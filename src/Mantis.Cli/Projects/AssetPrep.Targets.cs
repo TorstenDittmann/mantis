@@ -125,7 +125,7 @@ internal sealed partial class AssetPrep
                 throw Error($"Missing asset preparation receipt. Run {run}{before}.");
             return null;
         }
-        var prior = Previous(prep._assets) ?? throw Error("Missing prepared assets. Run prepare.");
+        var prior = prep.Previous(prep._assets) ?? throw Error("Missing prepared assets. Run prepare.");
         var active = prior.Target ?? "universal";
         if (target != null && active != "universal" && active != target)
             throw Error($"Assets were prepared for {active}. Run prepare --target {target} before exporting.");

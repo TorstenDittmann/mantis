@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Mantis.Core;
 using Mantis.Rendering;
 using Xunit;
 
@@ -227,6 +228,51 @@ public sealed class ImpactTests
         Assert.InRange(b.Ribbons, 1, a.Ribbons / 2);
         Assert.InRange(b.Debris, 1, a.Debris / 2);
         Assert.InRange(b.Particles, 1, a.Particles / 2);
+    }
+
+    [Fact]
+    public void AStepBackBringsAFadedDecalBack()
+    {
+        var effects = new ImpactEffects();
+        effects.Record(Hit, Shell with { Decal = Shell.Decal! with { Material = Scorch with { Lifetime = 120 } } });
+        foreach (var (time, decals) in ((float, int)[])[(Impact + 1, 1), (Impact + 3, 0), (Impact + 1.5f, 1), (Impact - 1, 0), (Impact + 1, 1)])
+        {
+            Frame(effects, time, Front);
+            Assert.Equal(decals, effects.Decals.Decals.Count);
+        }
+    }
+
+    [Fact]
+    public void ALongFightDrawsTheSameAfterEverySeek()
+    {
+        // Overlapping hits recorded out of order, some onto a wall that is only drawn later.
+        var random = new SeededRandom(5);
+        var brief = new ImpactEffect { Flash = new ImpactFlash(3, .2f), Light = new ImpactLight(new(1, .8f, .5f), 20, 8, .3f), Decal = new ImpactDecal(Scorch, "wall", new(1, 1)) };
+        var hidden = Shell with { Decal = new ImpactDecal(Scorch, "door", new(1, 1)) };
+        var hits = Enumerable.Range(0, 200).Select(i => (Event: Hit with { Id = (ulong)i, Time = random.Range(0, 60), Position = new(random.Range(-4, 4), random.Range(.5f, 2), .4f) },
+            Effect: (i % 3) switch { 0 => Shell, 1 => brief, _ => hidden })).ToArray();
+        ImpactEffects Set()
+        {
+            var set = new ImpactEffects();
+            foreach (var (e, effect) in hits) set.Record(e, effect);
+            return set;
+        }
+        var played = Set();
+        foreach (float time in (float[])[5, 5.02f, 5.04f, 31, 31.5f, 30.9f, 12, 59, 70, 200, 20, 20.3f])
+        {
+            var fresh = Set();
+            Assert.Equal(Signature(fresh, Frame(fresh, time, Front)), Signature(played, Frame(played, time, Front)));
+            Assert.Equal(fresh.Flash(), played.Flash());
+            Assert.Equal(fresh.Lights(), played.Lights());
+        }
+        // The door comes into view, so the marks on it appear as well.
+        int before = played.Decals.Decals.Count;
+        var scene = Frame(played, 20.3f, Front);
+        scene.Batches.Add(new(WallMesh, Wall.Instances) { Id = "door" });
+        played.Draw(scene);
+        Assert.True(played.Decals.Decals.Count > before);
+        Assert.True(played.Decals.Decals.All(d => d.Placed <= 20.3f * 60));
+        Assert.Equal(200 - hits.Count(h => h.Event.Time > 30), played.Count - played.RemoveWhere(e => e.Time > 30));
     }
 
     [Fact]

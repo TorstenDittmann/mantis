@@ -88,7 +88,7 @@ var pose = world[crate]; // Position, Orientation, Velocity, Sleeping...
 - Contacts come from a separating-axis test with face clipping (up to four points per shape pair). Each tick runs four sub-steps of a soft contact solver with warm starting and relaxation, so tall stacks stand without jitter.
 - Speculative contacts cover each body's motion up to half its thinnest shape. A body that moves farther is swept from its start pose to its end pose against everything except other fast bodies and stopped at the first touch. A body that already touches a surface sweeps a small sphere at its centroid, so a spinning plank cannot pass through a thin wall. Two fast bodies crossing each other within one tick are not swept against each other. A vehicle and what moves with it are swept by their relative motion.
 - Touching dynamic bodies form islands. An island sleeps after every member has stayed below `SleepVelocity` for `SleepSeconds`. An impulse, a new velocity, a teleport, a moving kinematic body or an awake body in contact wakes the whole island.
-- The solver uses scalar arithmetic in a fixed order and avoids trigonometry. The same inputs give bit-identical results in .NET on Linux, Windows and macOS and in WebAssembly. `Digest()` hashes every pose and velocity for replay checks. `Stats` reports pairs, contact points and the deepest overlap found at the start of the tick.
+- The solver uses scalar arithmetic in a fixed order and avoids trigonometry. The same inputs give bit-identical results in .NET on Linux, Windows and macOS and in WebAssembly. Values that your own ticks keep need [the same care](projects.md#keep-ticks-the-same-on-every-machine). `Digest()` hashes every pose and velocity for replay checks. `Stats` reports pairs, contact points and the deepest overlap found at the start of the tick.
 
 ### Choose a shape
 
@@ -162,6 +162,39 @@ int ground = world.AddTerrain(terrain, friction: .8f);
 - **Digging.** A body wakes when the ground under it is edited. It then falls into the pit, or rises if the ground was raised, because the ground is solid all the way down. Edits elsewhere leave it asleep.
 - **Streaming.** Bodies also stand on tiles that are not loaded, since the height function and the edits define them. Loading and unloading never changes a simulation. A body on an unloaded tile calls the height function on each tick until it sleeps. The ground therefore continues past the loaded tiles, so put a drop at the edge of a small level into the height function.
 - **Saves.** A world save does not contain the ground. Restore the edits with `Terrain.RestoreEdits` too, before or after the world.
+
+### Walk on anything
+
+`CharacterCapsule` is a character for a `RigidWorld`. It walks on and against whatever the world holds: turned walls, scanned meshes, hulls, terrain and moving bodies.
+
+```csharp
+var hero = new CharacterCapsule(world, feet: new(0, 0, 0), new() { Radius = .3f, Height = 1.8f });
+
+// Every tick, before the step.
+TraversalStep step = hero.Move(new(wish, Jump: jump, Grab: grab));
+world.Step();
+facing += hero.Turned;
+```
+
+`Move` takes the same `TraversalInput` as [`CharacterMotor.Move`](#climb-hang-and-mantle) and returns the same `TraversalStep`. The wish is a velocity over the ground, so a character with a wish of zero stays in its place on a turning ship.
+
+- **Slopes and steps.** `MaxSlope` is the steepest ground that carries the character, and steeper ground acts like a wall. `Climb.StepHeight` is the highest step.
+- **Ride.** The character follows the point it stands on, however the body moves, turns or tumbles. `Turned` is how far that turned it in the last tick. It keeps the motion when it jumps off. When the body tips too far or drops away, the character slides or falls.
+- **Weight.** Its mass follows from its size and `Density`. A dynamic body feels the weight where the feet are, so a plank tips.
+- **Push.** Walking against a dynamic body pushes it with at most `Push` times the character's weight, 0.8 unless you set it. Bodies below `KickShare` of its mass are kicked aside. A heavy body that hits the character throws it back.
+- **Squeezed.** Between a press and the floor there is no way out. `Squeezed` then says how deep the character is caught, and the game decides what that does.
+- **Ledges.** Holding `Grab` against a wall takes hold of an edge within reach, on a turned or moving body too. The character hangs, moves sideways, pulls itself up or lets go.
+- **Find it.** The world does not contain the character. If rays, triggers or other characters should find it, add a kinematic capsule on a layer that does not meet dynamic bodies, and set `Body` to its id. `Filter` picks what the character collides with.
+- **Save.** Store `hero.Save()` next to `world.Save()`. `Digest()` hashes its state for replay checks. The same inputs give the same bits in .NET and in WebAssembly.
+
+A `Move` takes about 2 µs on flat ground and 8 to 12 µs on a scanned hill with 12,800 triangles under 100 tilted boxes, measured in .NET on a shared cloud vCPU. Know the limits:
+
+- A surface must be thicker than the character moves in one tick if it moves itself. A character that moves is swept, but a wall that moves farther than about a radius per tick can end up behind it.
+- It takes hold of ledges only. To climb a whole wall, [swim](water.md) or use [links](navigation.md#jump-climb-and-drop), use `CharacterMotor` with boxes.
+- Triangles are open from behind, as for bodies.
+- In a pit of loose triangles that is steep on all sides, the character stands instead of sliding forever.
+
+[`NavMesh`](navigation.md#walk-on-any-geometry) finds routes for it through the same world.
 
 ### Joints
 
@@ -252,7 +285,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 
 ### Stress scenes
 
-`RigidStress.Create(name)` builds one of twelve repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
+The tests hold [twelve repeatable scenes](../tests/Support/RigidStress.cs). `RigidStress.Create(name)` builds one and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
 
 | Scene | Content | Penetration (max) | Tunneled | Settled at tick | .NET x64 mean / p95 ms | Chromium WebAssembly AOT mean / p95 ms |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -283,12 +316,12 @@ The drift peaks belong to the joints beside a repair and to the hinge that survi
 The sweep chooses earliest time of impact with stable input order breaking ties. Keep collider order deterministic across replays. The solver limits a move to eight iterations in narrow gaps and stops at the last resolved position. Exact parallel face contact allows sliding. A character uses `0.0001` world units for support and stair comparisons. Use local coordinates around the simulated area to keep float precision within this scale.
 
 ```sh
-dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PhysicsTests|FullyQualifiedName~TraversalTests|FullyQualifiedName~ClimbingTests|FullyQualifiedName~Rigid'
+dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PhysicsTests|FullyQualifiedName~TraversalTests|FullyQualifiedName~ClimbingTests|FullyQualifiedName~CharacterCapsuleTests|FullyQualifiedName~Rigid'
 dotnet run tests/physics-web-smoke.cs
 dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
 dotnet run tests/rigid-stress-web-smoke.cs
 ```
 
-The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [terrain tests](../tests/Mantis.Tests/RigidTerrainTests.cs) cover seams, slopes, ledges, rough ground, fast impacts, digging, streaming and saves. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [query tests](../tests/Mantis.Tests/RigidQueryTests.cs) compare rays, casts and overlaps with a march along the ray, with separating directions and with a search over every body on random worlds. The [shape tests](../tests/Mantis.Tests/RigidShapeTests.cs) cover capsules, cylinders and meshes, their seams and fast impacts. The [trigger tests](../tests/Mantis.Tests/RigidTriggerTests.cs) cover events, layers and saves, and the [slider, weld and motor tests](../tests/Mantis.Tests/RigidHeldTests.cs) compare loads and speeds with the formulas. The [vehicle tests](../tests/Mantis.Tests/VehicleTests.cs) compare acceleration, braking distance and turning radius with the formulas, and cover springs, curbs, crates, rough ground, lost wheels and saves. The [Overland check](../tests/overland-smoke.cs) repeats a drive at four frame rates and in Chromium. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 13,020 ticks on the CPU, replays them in Chromium, compares every tick's digest, trigger events and query results and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
+The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [terrain tests](../tests/Mantis.Tests/RigidTerrainTests.cs) cover seams, slopes, ledges, rough ground, fast impacts, digging, streaming and saves. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [query tests](../tests/Mantis.Tests/RigidQueryTests.cs) compare rays, casts and overlaps with a march along the ray, with separating directions and with a search over every body on random worlds. The [shape tests](../tests/Mantis.Tests/RigidShapeTests.cs) cover capsules, cylinders and meshes, their seams and fast impacts. The [trigger tests](../tests/Mantis.Tests/RigidTriggerTests.cs) cover events, layers and saves, and the [slider, weld and motor tests](../tests/Mantis.Tests/RigidHeldTests.cs) compare loads and speeds with the formulas. The [search tests](../tests/Mantis.Tests/RigidSearchTests.cs) keep the order of the pairs the same for rows, fields and towers of bodies, whatever finds them. The [capsule tests](../tests/Mantis.Tests/CharacterCapsuleTests.cs) walk on stairs, slopes, random triangle soups, mesh seams and tumbling slabs, and continue saves bit for bit. The [vehicle tests](../tests/Mantis.Tests/VehicleTests.cs) compare acceleration, braking distance and turning radius with the formulas, and cover springs, curbs, crates, rough ground, lost wheels and saves. The [Overland check](../tests/overland-smoke.cs) repeats a drive at four frame rates and in Chromium. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 13,020 ticks on the CPU, replays them in Chromium, compares every tick's digest, trigger events and query results and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
 
-The [C# tests](../tests/Mantis.Tests/TraversalTests.cs) include 1,800 units/s relative impacts, elevator reversals, insufficient headroom and uphill and downhill walking. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) repeat successful, blocked, cancelled and interrupted mantles on a rising and sliding block twice and require identical traces. The [WebAssembly probe](../tests/physics-web-smoke.cs) repeats three analytic cases along six signed axes at ten offsets. It checks positions and velocities to an absolute tolerance of 0.00001 on the CPU and compares every browser snapshot against that recording. See the [browser setup](testing.md#visual-checks-without-hardware-acceleration).
+The [C# tests](../tests/Mantis.Tests/TraversalTests.cs) include 1,800 units/s relative impacts, elevator reversals, insufficient headroom and uphill and downhill walking. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) repeat successful, blocked, cancelled and interrupted mantles on a rising and sliding block twice and require identical traces. The [WebAssembly probe](../tests/physics-web-smoke.cs) repeats three analytic cases along six signed axes at ten offsets. It checks positions and velocities to an absolute tolerance of 0.00001 on the CPU and compares every browser snapshot against that recording. It does the same for capsule characters on a rough mesh, a lift and a collapsing pile. See the [browser setup](testing.md#visual-checks-without-hardware-acceleration).

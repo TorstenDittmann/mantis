@@ -72,7 +72,7 @@ internal sealed partial class AssetPrep(string project)
     {
         var prep = new AssetPrep(Path.GetFullPath(root));
         prep.Recover(check: false);
-        string target = Previous(prep._assets)?.Target ?? "universal";
+        string target = prep.Previous(prep._assets)?.Target ?? "universal";
         prep.Build(false, target, TextWriter.Null, token);
     }
 
@@ -264,7 +264,7 @@ internal sealed partial class AssetPrep(string project)
             if (_outputs[Report].Length > 16 * MiB) throw Error("Generated metadata exceeds 16 MiB. Shorten IDs or credits.");
             _outputs[Receipt] = Encoding.ASCII.GetBytes(Digest(_outputs[Report]) + "\n");
             token.ThrowIfCancellationRequested();
-            if (!check) Publish(old);
+            if (!check) Publish(old, files);
         }
 
         output.WriteLine(JsonSerializer.Serialize(new

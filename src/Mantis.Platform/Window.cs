@@ -18,7 +18,7 @@ public sealed class Window : IDisposable
     private static PosixSignalRegistration[]? _signals;
     internal readonly WindowBackend Backend;
     private string _title;
-    private bool _relative, _text;
+    private bool _relative, _text, _holdsDisplay;
     private CursorState _cursor = new(true, CursorShape.Arrow, false);
     private WindowMode _mode;
 
@@ -86,6 +86,21 @@ public sealed class Window : IDisposable
             throw new PlatformNotSupportedException($"Unknown MANTIS_VIDEO_DRIVER '{driver}'. Linux supports x11 and wayland.");
         return string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) &&
             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) ? "wayland" : "x11";
+    }
+
+    /// <summary>
+    /// Keep the screen from dimming, sleeping or locking while this window has the focus and is not minimized. Off by
+    /// default. A desktop does not count gamepad input as activity, so a game wants this on. It takes effect as events
+    /// are polled.
+    /// </summary>
+    public bool KeepDisplayOn { get; set; }
+
+    private void HoldDisplay(bool hold)
+    {
+        if (_holdsDisplay == hold) return;
+        _holdsDisplay = hold;
+        if (hold) DisplaySleep.Hold();
+        else DisplaySleep.Release();
     }
 
     private static void Interrupt(PosixSignalContext context)
@@ -259,13 +274,18 @@ public sealed class Window : IDisposable
     {
         Window[] open;
         lock (Windows) open = [.. Windows];
-        foreach (var window in open) window.Backend.Pump();
+        foreach (var window in open)
+        {
+            window.Backend.Pump();
+            if (!window.Disposed) window.HoldDisplay(window.KeepDisplayOn && window.HasFocus && window.PixelSize.Width > 0);
+        }
     }
 
     public void Dispose()
     {
         if (Disposed) return;
         Disposed = true;
+        HoldDisplay(false);
         Backend.Dispose();
         lock (Windows)
         {

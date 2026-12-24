@@ -159,6 +159,33 @@ public sealed class AgentTests : IDisposable
     }
 
     [Fact]
+    public async Task APingIsAnsweredWhileAToolRuns()
+    {
+        File.WriteAllText(Path.Combine(_workspace.FullName, "Game.csproj"), "<Project/>");
+        _workspace.CreateSubdirectory("Art");
+        File.WriteAllText(Path.Combine(_workspace.FullName, "Art", "prepare.json"), """{"materials":{"red":"#ff0000"}}""");
+        var lines = new System.Collections.Concurrent.BlockingCollection<string>();
+        var replies = new System.Collections.Concurrent.BlockingCollection<string>();
+        using var input = new QueueReader(lines);
+        using var output = new QueueWriter(replies);
+        using var error = new StringWriter();
+        var server = Task.Run(() => AgentServer.Serve(input, output, error, _workspace.FullName, project: true));
+        string Next() => replies.TryTake(out var line, TimeSpan.FromSeconds(20)) ? line : throw new TimeoutException("No reply. " + error);
+        using (ProjectLease.Acquire(_workspace.FullName, default))
+        {
+            lines.Add(Init.ReplaceLineEndings(" "));
+            Next();
+            // The tool waits for the lease that this test holds.
+            lines.Add("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"prepare","arguments":{}}}""");
+            lines.Add("""{"jsonrpc":"2.0","id":2,"method":"ping"}""");
+            Assert.Equal(2, (int)JsonNode.Parse(Next())!["id"]!);
+        }
+        Assert.Equal(1, (int)JsonNode.Parse(Next())!["id"]!);
+        lines.CompleteAdding();
+        Assert.Equal(0, await server);
+    }
+
+    [Fact]
     public void UnmetExpectationReturnsAnInspectableTrace()
     {
         var failure = Call("run", new { delay = 30, expectComplete = true }, error: true);
@@ -250,5 +277,15 @@ public sealed class AgentTests : IDisposable
         Assert.Empty(error.ToString());
         return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => JsonNode.Parse(line)!).ToArray();
+    }
+
+    private sealed class QueueReader(System.Collections.Concurrent.BlockingCollection<string> lines) : TextReader
+    {
+        public override string? ReadLine() => lines.TryTake(out var line, Timeout.Infinite) ? line : null;
+    }
+
+    private sealed class QueueWriter(System.Collections.Concurrent.BlockingCollection<string> lines) : StringWriter
+    {
+        public override void WriteLine(string? value) => lines.Add(value ?? "");
     }
 }

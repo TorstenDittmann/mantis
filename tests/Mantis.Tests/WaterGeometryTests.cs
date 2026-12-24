@@ -249,6 +249,13 @@ public sealed class WaterGeometryTests
         Assert.InRange(points.Min(p => p.Z), fall.Foot.Z - .6f, fall.Foot.Z + .1f);
         Assert.All(points, p => Assert.True(float.IsFinite(p.X + p.Y + p.Z)));
 
+        // The foam goes to the graphics card again only when the fall changes.
+        ulong revision = Assert.Single(Named("boil")).Mesh.VertexRevision;
+        Assert.Equal(revision, Assert.Single(Named("boil")).Mesh.VertexRevision);
+        fall.Gate = .3f;
+        for (int i = 0; i < 120; i++) pool.Step();
+        Assert.NotEqual(revision, Assert.Single(Named("boil")).Mesh.VertexRevision);
+
         fall.Gate = 0;
         for (int i = 0; i < 600; i++)
         {

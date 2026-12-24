@@ -40,7 +40,7 @@ public partial class GpuHost
 
     /// <summary>Live render attachments owned by the host, excluding the atlas and swapchain.</summary>
     public int TargetCount { get; private set; }
-    /// <summary>Lifetime release requests. SDL defers destruction while commands are in flight.</summary>
+    /// <summary>Lifetime release requests. Destruction waits while commands are in flight.</summary>
     public int TargetReleases { get; private set; }
 
     /// <summary>RGBA8 atlas payload. Excludes any internal driver copies.</summary>
@@ -234,15 +234,7 @@ public partial class GpuHost
         if (plan.Has(FrameStage.Transparent))
         {
             if (lit && _litAlphaPipeline == 0)
-            {
-                var samples = LitSamples switch
-                {
-                    4 => GPUSampleCount.SampleCount4,
-                    2 => GPUSampleCount.SampleCount2,
-                    _ => GPUSampleCount.SampleCount1
-                };
-                _litAlphaPipeline = CreatePipeline("lit", LitSamplers, samples: samples, transparent: true);
-            }
+                _litAlphaPipeline = CreatePipeline("lit", LitSamplers, samples: LitSampleCount, transparent: true);
             if (!lit && _alphaPipeline == 0)
                 _alphaPipeline = CreatePipeline("scene", 1, transparent: true);
         }

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace Mantis.Game;
@@ -234,9 +235,9 @@ public sealed partial class Assets
             for (int i = 0; i < position.Count; i++)
             {
                 if (weights != null) weights.Add(Weights(joints, influence, paletteSize, i));
-                var point = Vector3.Transform(position.Vector(i), world);
+                var point = PortableMath.Transform(position.Vector(i), world);
                 Finite(point.LengthSquared());
-                var n = normal.Count == 0 ? Vector3.Zero : Unit(Vector3.TransformNormal(normal.Vector(i), normals));
+                var n = normal.Count == 0 ? Vector3.Zero : Unit(PortableMath.TransformNormal(normal.Vector(i), normals));
                 var tex = uv.Count == 0 ? Vector2.Zero : new Vector2(uv.Float(i, 0), uv.Float(i, 1));
                 var c = tint;
                 if (color.Count != 0)

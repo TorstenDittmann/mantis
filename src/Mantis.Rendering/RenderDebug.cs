@@ -3,8 +3,8 @@ using System.Numerics;
 namespace Mantis.Rendering;
 
 /// <summary>
-/// A debug capture shows one channel of the lit world instead of the shaded frame. Both hosts write the
-/// same encodings, so a pixel decodes to the same value on SDL and WebGL. See docs/render-debug.md.
+/// A debug capture shows one channel of the lit world instead of the shaded frame. Every host writes the
+/// same encodings, so a pixel decodes to the same value on the desktop and in the browser. See docs/render-debug.md.
 /// </summary>
 public enum DebugView
 {
@@ -147,9 +147,10 @@ public static class RenderDebug
             Grading = scene.Grading,
             DepthOfField = scene.DepthOfField,
             MotionBlur = scene.MotionBlur,
+            Resolve = scene.Resolve,
         };
-        // A splat has a color and nothing else that a debug view could show.
-        scene.HidesSplats = true;
+        // The debug views have no accumulation layer and no splats, which have a color and nothing else to show.
+        (scene.Resolve, scene.Debugged) = (null, true);
         scene.Bloom = null;
         scene.AutoExposure = null;
         scene.Grading = null;
@@ -173,14 +174,15 @@ public static class RenderDebug
         public ColorGrading? Grading { get; init; }
         public DepthOfField? DepthOfField { get; init; }
         public MotionBlur? MotionBlur { get; init; }
+        public ResolveEffect? Resolve { get; init; }
 
         public void Restore(Scene scene)
         {
-            scene.HidesSplats = false;
             scene.AutoExposure = AutoExposure;
             scene.Grading = Grading;
             scene.DepthOfField = DepthOfField;
             scene.MotionBlur = MotionBlur;
+            (scene.Resolve, scene.Debugged) = (Resolve, false);
             scene.HdrExposure = HdrExposure;
             scene.Bloom = Bloom;
             scene.Lens = Lens;

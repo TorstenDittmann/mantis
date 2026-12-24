@@ -37,6 +37,33 @@ public sealed class AudioFileTests
     }
 
     [Fact]
+    public void ADamagedLengthDoesNotTakeMemory()
+    {
+        // A page claims two billion frames, and its checksum is right.
+        byte[] ogg = File.ReadAllBytes(Fixture("tone-mono.ogg"));
+        int page = ogg.AsSpan().LastIndexOf("OggS"u8);
+        BinaryPrimitives.WriteInt64LittleEndian(ogg.AsSpan(page + 6), int.MaxValue);
+        ogg.AsSpan(page + 22, 4).Clear();
+        uint crc = 0;
+        foreach (byte b in ogg.AsSpan(page))
+        {
+            crc ^= (uint)b << 24;
+            for (int i = 0; i < 8; i++) crc = (crc << 1) ^ (crc >> 31) * 0x04c11db7;
+        }
+        BinaryPrimitives.WriteUInt32LittleEndian(ogg.AsSpan(page + 22), crc);
+        var error = Assert.ThrowsAny<Exception>(() => SoundClip.Load(ogg, stream: false));
+        Assert.Contains("length", error.GetBaseException().Message);
+
+        // A chunk of nearly four gigabytes would wrap the position of the next one.
+        byte[] wave = new byte[44];
+        "RIFF"u8.CopyTo(wave);
+        "WAVE"u8.CopyTo(wave.AsSpan(8));
+        "junk"u8.CopyTo(wave.AsSpan(12));
+        BinaryPrimitives.WriteUInt32LittleEndian(wave.AsSpan(16), uint.MaxValue - 8);
+        Assert.IsType<InvalidDataException>(Assert.ThrowsAny<Exception>(() => SoundClip.Load(wave, stream: false)).GetBaseException());
+    }
+
+    [Fact]
     public void VorbisCommentsSetLoopPointsAndStreamingMatchesTheFullDecode()
     {
         byte[] data = File.ReadAllBytes(Fixture("chirp-stereo.ogg"));

@@ -2,21 +2,7 @@
 // Temporal anti-aliasing resolve. Blend this frame's jittered world with the history reprojected
 // along the motion vectors. The history is clipped to the 3x3 neighborhood of the new frame, so
 // moving objects leave no trail and newly revealed surfaces take the new color. Bright pixels
-// are weighted down before blending, so highlights do not flicker. WebGL builds this program from
-// the same source with the post vertex stage of webgl.js.
-#ifdef WEB
-precision highp float;
-precision highp int;
-uniform highp sampler2D sceneColor;
-uniform highp sampler2D historyColor;
-uniform highp sampler2D motionVectors;
-uniform highp sampler2D previousMotion;
-// Feedback, exposure for the brightness weight, 1 on a history reset, unused.
-uniform vec4 temporalBlend;
-#define blend temporalBlend
-// WebGL textures start at the bottom row, like normalized device coordinates.
-const float rowDirection = .5;
-#else
+// are weighted down before blending, so highlights do not flicker.
 layout(set = 2, binding = 0) uniform sampler2D sceneColor;
 layout(set = 2, binding = 1) uniform sampler2D historyColor;
 layout(set = 2, binding = 2) uniform sampler2D motionVectors;
@@ -25,9 +11,8 @@ layout(set = 2, binding = 3) uniform sampler2D previousMotion;
 layout(location = 0) flat in vec4 blend;
 layout(location = 1) in vec2 texCoord;
 layout(location = 2) flat in vec4 sampleOffset;
-// SDL textures start at the top row. Positive Y in normalized device coordinates points up.
+// Textures start at the top row. Positive Y in normalized device coordinates points up.
 const float rowDirection = -.5;
-#endif
 layout(location = 0) out vec4 pixel;
 // Share of the clipped history in a pixel that does not move.
 #define STILL_CLIP .5
@@ -75,7 +60,6 @@ vec3 clipToBox(vec3 value, vec3 low, vec3 high) {
     return largest > 1. ? center + offset / largest : value;
 }
 
-#ifndef WEB
 // The projection shifts geometry by sampleOffset render pixels. Look up the
 // current sample there, but reproject the unjittered output pixel into history.
 vec4 reconstruct(vec2 uv, ivec2 size) {
@@ -125,16 +109,13 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
     float alpha = texelFetch(sceneColor, clamp(p, ivec2(0), size - 1), 0).a;
     return vec4(max(fromWeighted(fromYCoCg(now)), vec3(0.)), alpha);
 }
-#endif
 
 void main() {
     ivec2 size = textureSize(sceneColor, 0);
-#ifndef WEB
     if (blend.w > .5) {
         pixel = reconstruct(texCoord, size);
         return;
     }
-#endif
     ivec2 p = ivec2(gl_FragCoord.xy);
     vec4 current = texelFetch(sceneColor, p, 0);
     // A reset frame shows the new frame alone, exactly as it would look without TAA.

@@ -109,7 +109,7 @@ public sealed partial class NavCrowd
         ref var m = ref CollectionsMarshal.AsSpan(_members)[index];
         m.Wanted = default;
         // The path can be older than the last change if many agents wait for a plan.
-        if (m.Version != Mesh.Version && !Mesh.Holds(leap))
+        if (m.Stale && !Mesh.Holds(leap))
         {
             m.Path = null;
             return;
