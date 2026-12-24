@@ -40,8 +40,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Loose snow streams over the ground in long, low threads.
     vec2 f = vec2(p.x * .55 - blown.x * .55, p.z * 2.6 - blown.z * .9 + noise2(p.xz * .4) * 3.);
     float threads = smoothstep(.56, .86, noise2(f) * .6 + noise2(f * vec2(2.1, 2.7) + 7.) * .4) * smoothstep(.40, .62, noise2(p.xz * .16 - blown.xz * .13));
-    threads *= smoothstep(.12, .6, share.w + (broad - .5) * .6) * blown.w * smoothstep(1.2, 4., away);
-    s.baseColor = mix(s.baseColor, vec3(.80, .84, .91), threads * .62);
+    threads *= mix(.6, 1., smoothstep(.12, .6, share.w + (broad - .5) * .6)) * blown.w * smoothstep(1.2, 4., away);
+    s.baseColor = mix(s.baseColor, vec3(.80, .84, .91), threads * .8);
     // Damp earth around the snow.
     s.baseColor *= mix(1., .62, smoothstep(.05, .5, cover) * (1. - blend.w));
 

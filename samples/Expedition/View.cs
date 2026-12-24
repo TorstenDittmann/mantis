@@ -232,9 +232,9 @@ internal sealed class View
 
     private void Air(ProjectGame game, CameraPose camera, WindField wind, float tick, float blend)
     {
-        float seconds = tick / 60, gale = game.Gale(), strength = Math.Clamp((gale - .45f) / .6f, .12f, 1);
+        float seconds = tick / 60, strength = Math.Clamp(game.Gale() / 1.5f, .55f, 1);
         // Air moves on evenly, and gusts only sway what it carries, so that a seek finds every flake where it was.
-        var carried = new Vector3(-5.2f, -.35f, -1.4f) * seconds;
+        var carried = new Vector3(-10.5f, -.8f, -2.75f) * seconds;
         _globals["blown"] = new(carried, strength);
         var eye = camera.Eye;
         _scene.Batches.Add(new(_flakes, [new(Identity, Vector4.One)])
@@ -270,16 +270,26 @@ internal sealed class View
             puffs.Add(new(CreateScale(size) * CreateTranslation(at), new(p.Thick * left * left * Math.Clamp(age * 22, 0, 1), .7f, Peak.Pick(p.At + new Vector3(p.Tick), 4), 0)));
         }
         // Streamers of snow off the ground, each in its own cell of the air around the camera.
-        for (int i = 0; i < 44; i++)
+        for (int i = 0; i < 64; i++)
         {
             float a = Peak.Pick(new(i * 3.1f, 0, 1), 11), b = Peak.Pick(new(i * 1.7f, 0, 5), 12), c = Peak.Pick(new(i * 2.3f, 0, 9), 13);
             const float Room = 34;
             float x = a * Room + carried.X * (.75f + .4f * c), z = b * Room + carried.Z * (.75f + .4f * c);
             x = eye.X + Ring.Mod(x - eye.X, Room) - Room / 2;
             z = eye.Z + Ring.Mod(z - eye.Z, Room) - Room / 2;
-            float rim = 1 - Math.Clamp((Max(Abs(x - eye.X), Abs(z - eye.Z)) / (Room / 2) - .6f) / .4f, 0, 1), snow = Peak.Snow(x, z), high = .16f + .34f * c;
+            float rim = 1 - Math.Clamp((Max(Abs(x - eye.X), Abs(z - eye.Z)) / (Room / 2) - .6f) / .4f, 0, 1), snow = .45f + .55f * Peak.Snow(x, z), high = .3f + .7f * c * c;
             if (rim * snow < .05f || z > Peak.Edge(x) - .4f && z < 4) continue;
-            puffs.Add(new(CreateScale(2.2f + 2.6f * b, high, 1) * CreateTranslation(x, Peak.Height(x, z) + high * .45f, z), new(.62f * rim * snow * strength * (.4f + .6f * a), .9f, a, 1)));
+            puffs.Add(new(CreateScale(2.4f + 3.2f * b, high, 1) * CreateTranslation(x, Peak.Height(x, z) + high * .45f, z), new(.95f * rim * snow * strength * (.4f + .6f * a), .9f, a, 1)));
+        }
+        // Gusts lift whole veils of it over her head.
+        for (int i = 0; i < 9; i++)
+        {
+            float a = Peak.Pick(new(i * 2.9f, 0, 3), 14), b = Peak.Pick(new(i * 1.3f, 0, 8), 15), c = Peak.Pick(new(i * 3.7f, 0, 6), 16);
+            const float Room = 52;
+            float x = eye.X + Ring.Mod(a * Room + carried.X * (.9f + .3f * c) - eye.X, Room) - Room / 2, z = eye.Z + Ring.Mod(b * Room + carried.Z * (.9f + .3f * c) - eye.Z, Room) - Room / 2;
+            float off = Max(Abs(x - eye.X), Abs(z - eye.Z)), rim = Math.Clamp((off - 4) / 5, 0, 1) * (1 - Math.Clamp((off / (Room / 2) - .65f) / .35f, 0, 1)), high = 1.3f + 1.6f * c;
+            if (rim < .05f || z > Peak.Edge(x) - .4f && z < 8) continue;
+            puffs.Add(new(CreateScale(6 + 5 * b, high, 1) * CreateTranslation(x, Peak.Height(x, z) + high * .6f, z), new(.75f * rim * strength, 1, a, 1)));
         }
         if (puffs.Count > 0)
         {
@@ -307,7 +317,7 @@ internal sealed class View
 
     private static Mesh Flakes(ShaderMaterial shading)
     {
-        const int Count = 5200;
+        const int Count = 9000;
         var vertices = new Vertex[Count * 4];
         var indices = new uint[Count * 6];
         for (int i = 0; i < Count; i++)

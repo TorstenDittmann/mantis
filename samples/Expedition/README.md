@@ -58,7 +58,7 @@ The fixed cameras are the bookmarks for comparing pictures: `start`, `ridge`, `f
 
 **Light.** The sun and the sky come from [DaySky](../../docs/day-night.md). The haze takes the color of the sky on the side of the sun and across from it.
 
-**Air.** Loose snow streams over the ground and flakes fly past the camera with the [wind](../../docs/wind.md), which is weak behind the shoulder of the ridge and strong on the summit. Boots press prints into the snow and kick some of it up, and the wind fills the prints again. Her breath shows in the cold, faster after hard work.
+**Air.** Loose snow streams over the ground and flakes fly past the camera with the [wind](../../docs/wind.md), which storms over the open ridge, drops in the lee of the cliff and grows again on the way up. She leans against it. Low drifts and whole veils of snow run with it. Boots press prints into the snow and kick some of it up, and the wind fills the prints again. Her breath shows in the cold, faster after hard work.
 
 **Mountains.** [Range.cs](Range.cs) draws the Teton Range from measured elevations, seen from above a sea of clouds.
 
@@ -81,7 +81,7 @@ The [route test](../../tests/expedition-smoke.cs) requires that planted feet sli
 - [Climber.cs](Climber.cs) opens the rig and holds its fabrics, faces, animation graph and hair. [Dress.cs](Dress.cs) simulates what hangs from her.
 - [Peak.cs](Peak.cs) holds the lie of the land, [Wall.cs](Wall.cs) the cliff and [Range.cs](Range.cs) the mountains.
 - [View.cs](View.cs) lights and draws the scene. [Scenes.cs](Scenes.cs) opens the scans.
-- [Route.cs](Route.cs) is the recorded input, written as legs. [Sounds.cs](Sounds.cs) synthesizes wind, breath, steps and the flag.
+- [Route.cs](Route.cs) is the recorded input, written as legs. [Sounds.cs](Sounds.cs) holds the recordings of wind, breath, steps, cloth and rope, and the game mixes them by the strength of the wind.
 - [Art](Art) holds the surface functions and the scripts that rebuild the climber and the scans.
 
 ## Known limits

@@ -9,10 +9,11 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 from = mod(at - i.eye, box) - box * .5, there = i.eye + from;
     vec3 to = normalize(-from), way = normalize(vec3(breeze.x, breeze.y * .2 - .001, breeze.z));
     vec3 along = normalize(way - to * dot(way, to)), side = cross(to, along);
-    float size = mix(.0024, .0070, r * r) * (1. + .10 * length(from));
-    v.position = there + (along * i.local.x * 2.6 + side * i.local.y) * size;
+    // A flake crosses the picture so fast that the eye sees a short streak. Far ones never get thinner than about a pixel.
+    float size = max(mix(.0026, .0065, r * r), .0011 * length(from));
+    v.position = there + along * i.local.x * mix(.012, .042, own.y * own.y) + side * i.local.y * size;
     v.normal = to;
     vec3 rim = abs(from) / (box * .5);
-    float fade = (1. - smoothstep(.75, 1., max(rim.x, max(rim.y, rim.z)))) * smoothstep(.6, 1.7, length(from));
-    v.color = vec4(own, fade * step(r, blown.w) * .9);
+    float fade = (1. - smoothstep(.75, 1., max(rim.x, max(rim.y, rim.z)))) * smoothstep(1.2, 2.6, length(from));
+    v.color = vec4(own, fade * step(r, blown.w) * mix(.45, .95, own.x));
 }

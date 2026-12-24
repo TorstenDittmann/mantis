@@ -80,7 +80,7 @@ static JsonArray Headless(string project, string folder)
     var audit = JsonNode.Parse(scan.Output)!["audit"]!;
     Check.That((int)audit["errors"]! == 0, audit["issues"]!);
 
-    var story = frames.SelectMany(f => f!["events"]!.AsArray()).Select(e => $"{(string)e!["kind"]!} {(string)e["objectId"]!}").Where(e => !e.StartsWith("step") && !e.StartsWith("hold") && !e.StartsWith("pull"));
+    var story = frames.SelectMany(f => f!["events"]!.AsArray()).Select(e => $"{(string)e!["kind"]!} {(string)e["objectId"]!}").Where(e => !e.StartsWith("step") && !e.StartsWith("breath") && !e.StartsWith("hold") && !e.StartsWith("pull"));
     Check.Equal("grabbed wall, reached edge, reached summit, scene sunrise, scene sunrise, grabbed halyard, raised flag, released halyard, complete summit", string.Join(", ", story));
 
     int planted = 0;

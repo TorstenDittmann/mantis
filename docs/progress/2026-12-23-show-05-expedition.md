@@ -26,6 +26,9 @@ Ten mistakes worth knowing about:
 - A vertex function that moves a mesh around the camera needs `Batch.Bounds`. Without it the renderer tests the box of the mesh at rest, and the batch disappears whenever that box is out of view.
 - `Cloth` takes its colliders for new ones when their number changes. The wall that came and went between climbing and walking tore the skirt for a tick. It now stays in the list and waits far away.
 - A ledge that lies far behind the rim below it holds a hand but not the forearm, which goes through the rim. The search for holds now counts that rim.
+- The wind at the start had half its strength, and the amount of snow in the air was tied to it, so only one flake in six was drawn. The storm is now strongest on the open ridge. A flake is drawn as the short streak that the eye would see, and never thinner than a pixel.
+- Computed noise does not sound like weather. All sounds are CC0 recordings now. See [the list](../../samples/Expedition/ASSETS.md#sound).
+- Her lean against the wind has to end before she takes hold of the wall. It changes where her hands start, and with that every later hold.
 - A clip of a 6 m/s run played at 3 m/s has the pose of a sprint in slow motion. Mixing it with the walk does not help.
 
 Verify:

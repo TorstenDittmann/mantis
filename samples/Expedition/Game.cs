@@ -78,6 +78,7 @@ public sealed class ProjectGame : CommandGame
     private Mode _mode;
     private View? _view;
     private float _yaw, _pitch, _heading, _stride, _walked, _hour, _progress, _breath, _effort, _focus, _focusBefore, _calm;
+    private Vector2 _lean;
     private Vector3 _gaze, _shift, _mantleFrom, _mantleTo, _lipL, _lipR, _head;
     private Vector3 _haulFrom;
     private float _hauled, _haulHeading;
@@ -176,6 +177,7 @@ public sealed class ProjectGame : CommandGame
         _ascent = null;
         _mode = Mode.Walk;
         _pitch = _stride = _walked = _progress = _breath = _effort = _focus = _focusBefore = _calm = _hauled = _hauledBefore = 0;
+        _lean = default;
         _worstHold = _worstGap = _worstStep = _worstTurn = _worstSlip = _worstInside = 0;
         _prints.Clear();
         _puffs.Clear();
@@ -194,7 +196,7 @@ public sealed class ProjectGame : CommandGame
         _bones.CopyTo(_bonesBefore, 0);
         _shapes.CopyTo(_shapesBefore, 0);
         _placeBefore = _place;
-        _dress.Reset(_bones, _place, Weather.Wind(0), this);
+        _dress.Reset(_bones, _place, Weather.Wind(0) with { Velocity = Weather.Wind(0).Velocity * Gale() }, this);
         _camera.Look(-_yaw, 0);
         _camera.Cut(Follow, new(_motor.Feet));
         _last = _camera.Pose;
@@ -235,8 +237,8 @@ public sealed class ProjectGame : CommandGame
         if (_flagTick > 0 && Tick == _flagTick + Rest) Emit(new("complete", "summit"));
     }
 
-    /// <summary>The wind is weak behind the shoulder of the ridge and strong on top.</summary>
-    internal float Gale() => float.Lerp(.55f, 1.25f, Math.Clamp((_motor.Feet.Y - 4) / 15, 0, 1));
+    /// <summary>A storm crosses the open ridge. The cliff breaks it at its foot, and it grows again on the way up.</summary>
+    internal float Gale() => float.Lerp(float.Lerp(.75f, 1.45f, Math.Clamp((_motor.Feet.Y - Peak.Foot) / 10, 0, 1)), 2.1f, Ease(8, 22, _motor.Feet.Z));
 
     private static float Hours(float progress) => float.Lerp(5.94f, 7.0f, progress);
 
@@ -245,7 +247,11 @@ public sealed class ProjectGame : CommandGame
     {
         float work = _mode is Mode.Climb or Mode.Mantle ? .45f + .5f * Min(1, pace / .5f) : _mode == Mode.Haul ? .5f : pace > 2 ? .7f : pace > .3f ? .35f : .12f;
         _effort += (work - _effort) * (1 - Exp(-Dt / (work > _effort ? 2.5f : 7)));
+        float before = _breath - Floor(_breath);
         _breath += Dt * float.Lerp(.22f, .55f, _effort);
+        float now = _breath - Floor(_breath);
+        if (now < before) Emit(new("breath", "climber", "in"));
+        else if (before < .44f && now >= .44f) Emit(new("breath", "climber", "out"));
         float up = Math.Clamp((Peak.Start.Y - feet.Z) / (Peak.Start.Y - 2), 0, 1) * .34f;
         if (_mode is Mode.Climb or Mode.Mantle || _topped) up = .34f + .33f * Math.Clamp((feet.Y - Peak.Foot) / (Peak.Crest - Peak.Foot), 0, 1);
         if (_topped) up += .33f * Math.Clamp((Peak.Edge(0) - feet.Z) / 23, 0, 1);
@@ -657,12 +663,24 @@ public sealed class ProjectGame : CommandGame
         Nod(Spine, -air * depth);
         Nod(Climber.Chest, -air * depth * .7f);
         Nod(Climber.Neck, air * depth * 1.3f);
+        // On foot she leans against the wind, and every gust pushes her a little. In the lee of the cliff she stands straight.
+        var push = _mode == Mode.Walk ? Weather.Wind(Tick).At(_motor.Feet) * Gale() * (_topped ? -.0125f : -.0125f * Ease(4, 14, _motor.Feet.Z)) : default;
+        float sin = Sin(_heading), cos = Cos(_heading);
+        _lean += (new Vector2(push.X * sin - push.Z * cos, push.X * cos + push.Z * sin) - _lean) * (1 - Exp(-Dt / .35f));
+        float down = _lean.X + .35f * _lean.Length();
+        foreach (var (bone, share) in ((int, float)[])[(Spine, .55f), (Climber.Chest, .45f), (Climber.Neck, -.3f)])
+        {
+            Nod(bone, down * share);
+            Turn(bone, Vector3.UnitZ, _lean.Y * share);
+        }
         foreach (int bone in (ReadOnlySpan<int>)[CollarL, CollarR]) bones[bone] = bones[bone] with { Translation = bones[bone].Translation * (1 + air * depth * .5f) };
 
-        void Nod(int bone, float angle)
+        void Nod(int bone, float angle) => Turn(bone, Vector3.UnitX, angle);
+
+        void Turn(int bone, Vector3 about, float angle)
         {
-            // The turn happens about the rig's X axis, seen from the bone at rest.
-            var axis = Vector3.Transform(Vector3.UnitX, Quaternion.Inverse(Rests[bone]));
+            // The turn happens about an axis of the rig, seen from the bone at rest.
+            var axis = Vector3.Transform(about, Quaternion.Inverse(Rests[bone]));
             bones[bone] = bones[bone] with { Rotation = bones[bone].Rotation * Quaternion.CreateFromAxisAngle(axis, angle) };
         }
     }
@@ -837,21 +855,27 @@ public sealed class ProjectGame : CommandGame
 
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind switch
     {
-        "step" => new(item.Reason == "snow" ? Sounds.Snow : Sounds.Gravel, _motor.Feet, .42f, ReferenceDistance: 1.5f, MaxDistance: 25, Pitch: (int)(_stride * 2) % 2 == 0 ? 1 : .92f, Group: AudioGroup.Effects),
-        "hold" => new(item.ObjectId.EndsWith("hand", StringComparison.Ordinal) ? Sounds.Hand : Sounds.Gravel, _place.Translation + new Vector3(0, 1, 0), .34f, ReferenceDistance: 1.5f, MaxDistance: 25,
+        "step" => new(item.Reason == "snow" ? Pick(Sounds.Snow) : Pick(Sounds.Gravel), _motor.Feet, .9f, ReferenceDistance: 2, MaxDistance: 25, Pitch: .94f + .12f * Hash(Tick, 6), Group: AudioGroup.Effects),
+        "hold" => new(item.ObjectId.EndsWith("hand", StringComparison.Ordinal) ? Pick(Sounds.Grip) : Pick(Sounds.Gravel), _place.Translation + new Vector3(0, 1, 0), .6f, ReferenceDistance: 2, MaxDistance: 25,
             Pitch: .9f + .2f * Hash(Tick, 5), Group: AudioGroup.Effects),
-        "pull" or "grabbed" => new(Sounds.Hand, _place.Translation + new Vector3(0, 1.2f, 0), .4f, ReferenceDistance: 1.5f, MaxDistance: 25, Group: AudioGroup.Effects),
-        "raised" => new(Sounds.Hand, Pole + new Vector3(0, 4, 0), .6f, ReferenceDistance: 3, MaxDistance: 40, Pitch: .7f, Group: AudioGroup.Effects),
+        "pull" or "grabbed" => new(item.ObjectId == "halyard" ? Pick(Sounds.Rope) : Pick(Sounds.Grip), _place.Translation + new Vector3(0, 1.2f, 0), .75f, ReferenceDistance: 2, MaxDistance: 25, Group: AudioGroup.Effects),
+        "raised" => new(Pick(Sounds.Rope), Pole + new Vector3(0, 4, 0), .8f, ReferenceDistance: 3, MaxDistance: 40, Pitch: .8f, Group: AudioGroup.Effects),
+        "breath" => new(item.Reason == "in" ? Pick(Sounds.In) : Pick(Sounds.Out), _head, .14f + .55f * _effort, ReferenceDistance: 1.4f, MaxDistance: 14, Pitch: .82f + .30f * _effort, Group: AudioGroup.Effects),
         _ => null
     };
+
+    private SoundClip Pick(SoundClip[] takes) => takes[(int)(Hash(Tick, 8) * takes.Length) % takes.Length];
 
     public override void Loops(AudioLoops loops)
     {
         var eye = _camera.Pose.Eye;
-        float gust = Weather.Wind(Tick).At(eye).Length() / 5 * Gale();
-        loops.Add("wind", new(Sounds.Wind, eye + new Vector3(5, 1, 2), .42f * gust, ReferenceDistance: 8, MaxDistance: 70, Pitch: .9f + .15f * gust, Group: AudioGroup.Ambience));
-        loops.Add("breath", new(Sounds.Breath(_effort), _head, .10f + .34f * _effort, ReferenceDistance: 1.1f, MaxDistance: 14, Pitch: 1, Group: AudioGroup.Effects));
-        if (_topped) loops.Add("flag", new(Sounds.Flag, Pole + new Vector3(-.6f, FlagLow + _hauled, 0), .5f * gust, ReferenceDistance: 2, MaxDistance: 40, Pitch: 1, Group: AudioGroup.Ambience));
+        // One is a full storm. Two takes on two sides are as wide as the open ridge.
+        float blow = Weather.Wind(Tick).At(eye).Length() * Gale() / 10;
+        loops.Add("wind", new(Sounds.Wind[0], eye + new Vector3(6, 1, 1), 1.1f * blow, ReferenceDistance: 8, MaxDistance: 70, Pitch: .92f + .10f * blow, Group: AudioGroup.Ambience));
+        loops.Add("lee", new(Sounds.Wind[1], eye + new Vector3(-6, 1, -1), .8f * blow, ReferenceDistance: 8, MaxDistance: 70, Pitch: .90f + .08f * blow, Group: AudioGroup.Ambience));
+        loops.Add("whistle", new(Sounds.Whistle, eye + new Vector3(2, 2, -6), .14f + .5f * Math.Clamp(blow - .3f, 0, 1), ReferenceDistance: 8, MaxDistance: 70, Pitch: 1, Group: AudioGroup.Ambience));
+        loops.Add("coat", new(Sounds.Coat, _place.Translation + new Vector3(0, .8f, 0), .6f * Min(1, blow * blow), ReferenceDistance: 2.5f, MaxDistance: 20, Pitch: .85f + .2f * Min(1, blow), Group: AudioGroup.Effects));
+        if (_topped) loops.Add("flag", new(Sounds.Flag, Pole + new Vector3(-.6f, FlagLow + _hauled, 0), .7f * Min(1, .4f + blow), ReferenceDistance: 3, MaxDistance: 40, Pitch: 1, Group: AudioGroup.Ambience));
     }
 
     // ---- State and picture
