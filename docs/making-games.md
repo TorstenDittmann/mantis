@@ -66,10 +66,11 @@ Show it instead. A player reads a few words on a sign, one line of [dialogue](di
 
 A first version is a draft. Do at least three rounds before you show it.
 
-1. **Take pictures** of the start, the busiest moment, the darkest place and the end, with `capture` or `sequence`. Open the images and look at them. `sequence` can also [write the sound](audio.md#record-the-sound) of the same ticks to a file.
-2. **Name the three worst things,** as if somebody else had made it. Be exact: "the floor is one flat gray", "the guard slides when he turns", "nothing says that the door is open". "Could be more polished" is not a finding.
-3. **Fix the three,** the worst first.
-4. **Take the same pictures again** and compare. Keep only what became better.
+1. **Run [`mantis playtest`](playtest.md).** It finds faults such as flicker, buzzing sounds and a player who is stuck, and draws a sheet of the whole run.
+2. **Take pictures** of the start, the busiest moment, the darkest place and the end, with `capture` or `sequence`. Open the images and look at them. `sequence` can also [write the sound](audio.md#record-the-sound) of the same ticks to a file.
+3. **Name the three worst things,** as if somebody else had made it. Be exact: "the floor is one flat gray", "the guard slides when he turns", "nothing says that the door is open". "Could be more polished" is not a finding.
+4. **Fix the three,** the worst first.
+5. **Take the same pictures again** and compare. Keep only what became better.
 
 Ask these questions in each round:
 

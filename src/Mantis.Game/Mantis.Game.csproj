@@ -4,5 +4,7 @@
     <ProjectReference Include="../Mantis.Rendering/Mantis.Rendering.csproj" />
     <InternalsVisibleTo Include="mantis" />
     <InternalsVisibleTo Include="Mantis.Tests" />
+    <InternalsVisibleTo Include="Mantis.Headless" />
+    <InternalsVisibleTo Include="Mantis.Native" />
   </ItemGroup>
 </Project>

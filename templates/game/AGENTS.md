@@ -38,9 +38,10 @@ Mantis is a C# engine for 3D and 2D games. It most likely has the system that yo
 3. `run` with `{"verify":true,"expectComplete":true}` builds, plays the replay twice and compares. A compiler error leaves the last run available. Fix the reported line and try again.
 4. When something is wrong, `inspect` an object of `State` at a tick and `compare` two runs to find the first difference. `capture` with `"draw":"all"` shows colliders, routes and sight over the frame.
 5. **Look at it.** `capture` with `"includeImage":true` returns the picture of a tick, `sequence` a row of them. Numbers do not tell you that a wall is ugly or that an arm bends backward. Captures need a graphics device. On Linux without one, install a software driver, for example `apt-get install mesa-vulkan-drivers xvfb`, and start the command with `xvfb-run -a`.
-6. Name the three worst things in the pictures, fix them and look again. Do several rounds before you call it done.
+6. After each larger change call `playtest`. It plays the whole replay, looks for flicker, black pictures, buzzing or missing sound, a player who is stuck, slow ticks and crashes, and returns one sheet of pictures over time. Look at the sheet, fix what it lists, and only then ask the owner to play.
+7. Name the three worst things in the pictures, fix them and look again. Do several rounds before you call it done.
 
-The tools are the commands `check`, `run`, `inspect`, `compare`, `capture` and more. Connect them with `mantis mcp --project .` or type them:
+The tools are the commands `check`, `run`, `inspect`, `compare`, `capture`, `playtest` and more. Connect them with `mantis mcp --project .` or type them:
 
 ```sh
 mantis run --verify --expect-complete --save before.json

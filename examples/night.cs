@@ -21,6 +21,10 @@ public sealed class ProjectGame : CommandGame
     protected override void OnCommand(PlayerCommand input) { }
     public override JsonObject State => new() { ["street"] = new JsonObject { ["lamps"] = Lamps.Length } };
 
+    // A quiet bed of wind. The sound example shows how to make rich ones.
+    public override void Loops(AudioLoops loops) => loops.Add("wind", new(Wind, Volume: .6f + .3f * SeededNoise.Value(new Vector2(Tick / 180f, 0), 3), Group: AudioGroup.Ambience));
+    private static readonly SoundClip Wind = SoundClip.Hum(6000, 50, noise: .97f, volume: .1f);
+
     private static Mesh Box(PbrMaterial material) => Solid.Box(Vector3.One).With(material);
     private static Mesh Glow(Vector3 light) => Box(new(new(.02f, .02f, .02f, 1), 0, 1, light));
     private readonly Mesh _brick = Box(new(Vector4.One, 0, .9f)), _wet = Box(new(Vector4.One, 0, .28f)), _iron = Box(new(new(.05f, .055f, .06f, 1), .6f, .5f));
@@ -81,8 +85,8 @@ public sealed class ProjectGame : CommandGame
         })]));
         scene.Batches.Add(new(_bulb, [.. Lamps.Select(l => At(l + new Vector3(0, .05f, 0), new(.17f, .22f, .17f), Vector3.One))]));
 
-        // 6. Something always moves, even when nothing happens.
-        if (_dust == null || seconds < _dust.Time) _dust = new(EffectLibrary.Motes(new(4, 2, 9), 260).Brighten(.5f), 7, new(0, 2, -4), 0);
+        // 6. Something always moves, even when nothing happens. The dust started long before the game.
+        if (_dust == null || seconds < _dust.Time) _dust = new(EffectLibrary.Motes(new(4, 2, 9), 260).Brighten(.5f), 7, new(0, 2, -4), start: -8);
         _dust.Advance(seconds);
         _dust.Draw(scene);
         return scene;

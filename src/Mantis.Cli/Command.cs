@@ -83,6 +83,9 @@ public static class Command
         bake               Trace indirect light for static surfaces and probes into Assets/Baked, on the CPU.
                            Only changed parts are traced again. --check returns 1 for missing or stale light.
         --force            Trace everything again, without the cache in obj/.
+        playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
+                           facing the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
+                           pictures over time. --web also loads the exported page. Returns 1 when it finds a fault.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
                            --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
@@ -148,7 +151,7 @@ public static class Command
                     var change = ProjectTrace.Difference(ProjectTrace.Read(before), ProjectTrace.Read(after));
                     output.WriteLine(JsonSerializer.Serialize(new { equal = change == null, difference = change }));
                     return change == null ? 0 : 1;
-                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live", ..]:
+                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live" or "playtest", ..]:
                     throw new ArgumentException($"No game to {args[0]}. Add --project DIR or start in a folder with a Game.csproj. " +
                         "Create one with 'mantis new DIR', or try samples/LockedGate in the engine's repository.");
                 default:

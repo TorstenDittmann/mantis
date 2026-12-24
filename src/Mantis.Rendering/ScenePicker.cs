@@ -50,7 +50,7 @@ public sealed record PickMap(int Width, int Height, PickObject[] Objects, PickSi
 /// sampled at the nearest texel of the base level, so results can differ from filtered GPU coverage at
 /// cutout edges. Depth ties resolve like the renderers' less-or-equal test: the later draw wins.
 /// </summary>
-public static class ScenePicker
+public static partial class ScenePicker
 {
     /// <summary>Most layers reported per pixel.</summary>
     public const int MaxLayers = 6;
@@ -302,8 +302,12 @@ public static class ScenePicker
         private readonly Matrix4x4 _inverse;
         private readonly Vector3D[] _origins, _directions;
 
-        public Walk(Scene scene, int width, int height, int left, int top, int columns, int rows)
+        // Solid keeps only opaque draws, for Facing.
+        private readonly bool _solid;
+
+        public Walk(Scene scene, int width, int height, int left, int top, int columns, int rows, bool solid = false)
         {
+            _solid = solid;
             _scene = scene;
             _lod = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
             _width = width;
@@ -339,9 +343,44 @@ public static class ScenePicker
                 bool overlay = batch.Passes.HasFlag(RenderPass.Overlay);
                 bool world = (batch.Passes & ~RenderPass.Overlay) != 0;
                 bool sky = mesh.Surface == Surface.Sky && _scene.Lighting.HasValue;
+                if (_solid && (sky || !world || !Solid(batch))) continue;
                 if (world && _cameraValid) Draw(draw, batch, sky ? SkyStage : WorldStage);
-                if (overlay) Draw(draw, batch, OverlayStage);
+                if (overlay && !_solid) Draw(draw, batch, OverlayStage);
             }
+        }
+
+        private static bool Solid(Batch batch) =>
+            (batch.Passes & RenderPass.Color) != 0 && (batch.Passes & RenderPass.Transparent) == 0
+            && (batch.Mesh.Maps?.Alpha ?? AlphaMode.Opaque) == AlphaMode.Opaque
+            && batch.Mesh.Shading?.State is not { Blend: not (MaterialBlend.Pass or MaterialBlend.Opaque) }
+            // Its program places a particle or bends the geometry far from where it lies at rest.
+            && batch.Bounds == null;
+
+        /// <summary>The nearest surface of a pixel, in a walk over solid draws. Null where there is none.</summary>
+        public (int Draw, int Instance, bool Back, bool Averted)? Nearest(int pixel)
+        {
+            if (_worldCount[pixel] == 0) return null;
+            var e = _world[pixel * Slots];
+            if (e.Kind == BackFace)
+            {
+                // A sheet with a front on both sides hides nothing, and neither does a back that lies on another surface.
+                int next = 1;
+                while (next < _worldCount[pixel] && _world[pixel * Slots + next].Kind != Accepted) next++;
+                if (next == _worldCount[pixel] || _world[pixel * Slots + next].T - e.T > .01f * e.T) return (e.Draw, e.Instance, true, false);
+                e = _world[pixel * Slots + next];
+            }
+            var batch = _scene.Batches[e.Draw];
+            var vertices = batch.Mesh.Skin?.Deformed() ?? batch.Mesh.Vertices;
+            var indices = batch.Mesh.Indices;
+            var normal = vertices[indices[3 * e.Triangle]].Normal + vertices[indices[3 * e.Triangle + 1]].Normal + vertices[indices[3 * e.Triangle + 2]].Normal;
+            var model = batch.Instances[e.Instance].Model;
+            model.M44 = 1;
+            // The shader turns the normals of a mapped surface that shows its back, and a vertex function may make its own.
+            if (batch.Mesh.Maps != null || batch.Mesh.Shading?.Shader.Vertex != null || normal == Vector3.Zero || !Matrix4x4.Invert(model, out var inverse)) return (e.Draw, e.Instance, false, false);
+            var (_, direction) = Ray(WorldStage, _left + pixel % _columns, _top + pixel / _columns);
+            var world = Vector3.Normalize(Vector3.TransformNormal(normal, Matrix4x4.Transpose(inverse)));
+            var away = Vector3.Normalize(new((float)direction.X, (float)direction.Y, (float)direction.Z));
+            return (e.Draw, e.Instance, false, Vector3.Dot(world, away) > .3f);
         }
 
         public (Vector3D Origin, Vector3D Direction) Ray(int stage, int x, int y)
@@ -380,6 +419,8 @@ public static class ScenePicker
             bool shaded = stage == WorldStage && _scene.Lighting.HasValue;
             var maps = shaded && mesh.Material.HasValue ? mesh.Maps : null;
             bool cull = maps is { DoubleSided: false };
+            // The faces a surface material leaves out. A batch that mixes mirrored instances with others draws both.
+            var faces = shaded && mesh.Shading is { } shading && InstanceBlocks.Of(batch).Orientation != 0 ? shading.State.Cull : MaterialCull.None;
             bool mask = maps is { Alpha: AlphaMode.Mask };
             // A surface shader receives the instance color as a parameter. It does not scale coverage.
             bool shadedTint = maps != null && mesh.Shading != null;
@@ -431,7 +472,8 @@ public static class ScenePicker
                             continue;
                         byte kind = Accepted;
                         // Determinant sign gives the window winding. Mirrored instances flip the front face.
-                        if (cull && det > 0 == mirrored) kind = BackFace;
+                        bool back = det > 0 == mirrored;
+                        if (cull && back || faces == MaterialCull.Back && back || faces == MaterialCull.Front && !back) kind = BackFace;
                         else if (mask || discard)
                         {
                             float alpha = Alpha(mesh, vertices[ia], vertices[ib], vertices[ic], ia, ib, ic,

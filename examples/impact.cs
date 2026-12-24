@@ -120,6 +120,17 @@ public sealed class ProjectGame : CommandGame
     private readonly Mesh _floor = Solid.Box(new(20, 1, 20)).With(new(new(.07f, .06f, .055f, 1), 0, .9f));
     private readonly ImpactEffects _effects = new();
 
+    // Sparks and dust need shaders of their own. Show them while the game loads, so that the first blow does not stutter.
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        var ahead = new ProjectGame();
+        ahead.Reset();
+        ahead.StepCommand(new(Pressed: PlayerButtons.Fire));
+        while (ahead._blows.Count == 0) ahead.StepCommand(default);
+        for (int i = 0; i < 3; i++) ahead.StepCommand(default);
+        yield return ahead.Draw(is3D, aspect, 0, 1);
+    }
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         float seconds = (float)TickAt(blend) / 60;

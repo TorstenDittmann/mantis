@@ -11,8 +11,4 @@
 
 ## Checked
 
-`dotnet run tests/example-games-smoke.cs` puts each printed example into a new project, plays it twice and draws it on the CPU. A unit test checks that the instructions name only guides that exist. The pictures of all examples were looked at in software Vulkan.
-
-## Next
-
-Add the review tool to the steps in the template's AGENTS.md when it is merged.
+`dotnet run tests/example-games-smoke.cs` puts each printed example into a new project, plays it twice, draws it on the CPU and listens to it with a playtest. A unit test checks that the instructions name only guides that exist. The pictures of all examples were looked at in software Vulkan.

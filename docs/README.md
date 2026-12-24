@@ -164,6 +164,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 
+- [Playtests](playtest.md) that play a whole game and report flicker, black pictures, surfaces facing the wrong way, broken sound, slow spots and a stuck player, with one sheet of pictures over time
+
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
 
 - [Debug drawing](debug-drawing.md) of colliders, contacts, joints, routes, sight cones, sounds, lights and your own shapes over any frame

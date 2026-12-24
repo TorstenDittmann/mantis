@@ -92,7 +92,7 @@ public sealed class ProjectGame : CommandGame
         internal static readonly SoundClip[] Steps = [.. Enumerable.Range(0, 4).Select(take =>
         {
             var noise = new Noise(new Random(10 + take));
-            return new SoundClip([.. Enumerable.Range(0, Rate / 4).Select(i =>
+            return Safe((float[])[.. Enumerable.Range(0, Rate / 4).Select(i =>
             {
                 float t = (float)i / Rate, sole = MathF.Max(0, t - .06f - .008f * take);
                 float heel = MathF.Exp(-t * 60) * MathF.Min(1, t * 900), rest = sole > 0 ? MathF.Exp(-sole * 32) * MathF.Min(1, sole * 200) : 0;
@@ -115,7 +115,16 @@ public sealed class ProjectGame : CommandGame
                         float tone = MathF.Sin(MathF.Tau * hz * t) + .5f * MathF.Sin(MathF.Tau * hz * 1.003f * t) + .22f * MathF.Sin(MathF.Tau * hz * 2.001f * t);
                         samples[(index * seconds * Rate + i) % samples.Length] += tone * swell * swell * .035f;
                     }
-            return new(samples);
+            return Safe(samples);
+        }
+
+        // A clip refuses samples above 1. Bend loud ones over softly instead of cutting them off.
+        private static SoundClip Safe(ReadOnlySpan<float> samples)
+        {
+            var safe = samples.ToArray();
+            for (int i = 0; i < safe.Length; i++)
+                if (MathF.Abs(safe[i]) is > .7f and var loud) safe[i] = MathF.Sign(safe[i]) * (.7f + .3f * MathF.Tanh((loud - .7f) / .3f));
+            return new(safe);
         }
 
         // Compute a little more than the loop needs and fade its end into its start.
@@ -129,7 +138,7 @@ public sealed class ProjectGame : CommandGame
                 float t = (float)i / fade;
                 raw[i] = raw[i] * MathF.Sqrt(t) + raw[length + i] * MathF.Sqrt(1 - t);
             }
-            return new(raw.AsSpan(0, length));
+            return Safe(raw.AsSpan(0, length));
         }
 
         /// <summary>White noise through simple filters. It keeps their memory between samples.</summary>
@@ -174,7 +183,7 @@ public sealed class ProjectGame : CommandGame
             Lighting = new(Lighting.DirectionalShadow(Fire, moon, 30), new(eye, seconds), new(moon, 1), default, default),
             SunLight = new(.05f, .07f, .12f), Atmosphere = new() { Density = .012f, Ambient = new(.004f, .006f, .012f) }
         };
-        if (_flames == null || seconds < _flames.Time) _flames = new(EffectLibrary.Fire(.9f, shadows: true), 3, Fire, 0);
+        if (_flames == null || seconds < _flames.Time) _flames = new(EffectLibrary.Fire(.9f, shadows: true), 3, Fire, start: -5);
         _flames.Advance(seconds);
         scene.Batches.Add(new(_ground, [new(Matrix4x4.CreateTranslation(0, -.5f, 0), Vector4.One)]));
         scene.Batches.Add(new(_log, [.. Enumerable.Range(0, 5).Select(i => new Instance(Matrix4x4.CreateRotationZ(1.1f) * Matrix4x4.CreateTranslation(.25f, .2f, 0) * Matrix4x4.CreateRotationY(i * 1.257f), Vector4.One))]));
