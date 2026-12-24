@@ -486,7 +486,10 @@ public sealed partial class ProjectGame() : CommandGame(96)
             ref readonly var now = ref Now;
             return new()
             {
-                ["tick"] = Tick, ["stage"] = now.Stage.ToString(), ["ending"] = now.Ending.ToString(), ["piloted"] = Piloted,
+                ["crossing"] = new JsonObject
+                {
+                    ["clock"] = now.Clock, ["stage"] = now.Stage.ToString(), ["ending"] = now.Ending.ToString(), ["piloted"] = Piloted, ["power"] = now.Power, ["radio"] = now.Said.ToString()
+                },
                 ["ship"] = new JsonObject
                 {
                     ["x"] = R(now.Ship.Place.X), ["z"] = R(now.Ship.Place.Y), ["y"] = R(now.Ship.Height), ["heading"] = R(now.Ship.Heading, 3),
@@ -497,8 +500,7 @@ public sealed partial class ProjectGame() : CommandGame(96)
                     ["x"] = R(now.Walker.Feet.X), ["y"] = R(now.Walker.Feet.Y), ["z"] = R(now.Walker.Feet.Z), ["yaw"] = R(now.Walker.Yaw), ["helm"] = now.Walker.AtHelm,
                     ["deck"] = now.Walker.OnDeck, ["falls"] = now.Falls, ["reach"] = Within.ToString()
                 },
-                ["cargo"] = new JsonObject { ["loaded"] = Cargo.Loaded, ["aboard"] = Cargo.Aboard, ["loose"] = Cargo.Loose },
-                ["power"] = now.Power, ["radio"] = now.Said.ToString()
+                ["cargo"] = new JsonObject { ["loaded"] = Cargo.Loaded, ["aboard"] = Cargo.Aboard, ["loose"] = Cargo.Loose }
             };
         }
     }

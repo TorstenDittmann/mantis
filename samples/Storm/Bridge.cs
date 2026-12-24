@@ -17,7 +17,8 @@ internal sealed class Bridge
 {
     /// <summary>Seconds a wiper needs there and back.</summary>
     private const float Stroke = 1.7f;
-    private readonly List<Mesh> _room = [];
+    /// <summary>What closes the room against the light outside casts shadows. The things in it do not.</summary>
+    private readonly List<Mesh> _shell = [], _things = [];
     private readonly Mesh _glass, _radar, _chart, _conning, _dial, _night;
     private readonly Mesh[] _wheel, _lever, _wiper, _quadrant;
     private readonly Mesh _marks;
@@ -40,7 +41,7 @@ internal sealed class Bridge
         _conning = Take("conning", "conning");
         _dial = Take("dial", "dial");
         _night = Take("night", "glow", new() { Fog = false });
-        _room.AddRange(room.Select(p => p.Mesh));
+        foreach (var part in room) (part.Material is "wall" or "floor" or "trim" or "desk" ? _shell : _things).Add(part.Mesh);
         (_wheel, _lever, _wiper) = (Models.Part("bridge", "wheel"), Models.Part("bridge", "lever"), Models.Part("bridge", "wiper"));
         var quadrant = Models.Split("bridge", "quadrant");
         _marks = Models.With(quadrant.Single(p => p.Material == "night").Mesh, _night.Shading!);
@@ -49,15 +50,16 @@ internal sealed class Bridge
 
     public void Append(Scene scene, Matrix4x4 at, in Panel panel, ReadOnlySpan<Echo> echoes)
     {
-        void Solid(IEnumerable<Mesh> meshes, Matrix4x4 local, float light = 1)
+        void Solid(IEnumerable<Mesh> meshes, Matrix4x4 local, RenderPass pass = RenderPass.Color)
         {
-            Instance[] here = [new(local * at, new(light, light, light, 1))];
-            foreach (var mesh in meshes) scene.Batches.Add(new(mesh, here));
+            Instance[] here = [new(local * at, Vector4.One)];
+            foreach (var mesh in meshes) scene.Batches.Add(new(mesh, here) { Passes = pass });
         }
         void Lit(Mesh mesh, Matrix4x4 local, Vector4 a, Vector4 b = default, RenderPass pass = RenderPass.Color) =>
             scene.Batches.Add(new(mesh, [new(local * at, a)]) { Data = [b], Passes = pass });
 
-        Solid(_room, Identity);
+        Solid(_shell, Identity, RenderPass.Both);
+        Solid(_things, Identity);
         Solid(_wheel, CreateRotationX(-panel.Rudder * 2.4f) * CreateRotationZ(.42f) * CreateTranslation(-63.70f, 29.17f, 0));
         var throttle = CreateTranslation(-63.05f, 29.02f, .36f);
         Solid(_quadrant, throttle);

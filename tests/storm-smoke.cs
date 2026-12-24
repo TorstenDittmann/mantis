@@ -48,6 +48,8 @@ return await Check.Run(async () =>
     foreach (string kind in new[] { "radio", "slam", "snap", "bang", "splash", "drenched", "thunder", "step" })
         Check.That(story.Any(e => e.Event.StartsWith(kind)), $"nothing {kind}");
     Check.That(!story.Any(e => e.Event.StartsWith("swept") || e.Event.StartsWith("lost")), "the pilot holds on");
+    // A recording holds one object for each thing.
+    Check.That(pilot.State.All(p => p.Value is JsonObject), pilot.State.ToJsonString());
     // She is heavy: the bow dives into the swell, and with the bow to the waves she never rolls far.
     Check.That(bowIn is > 18 and < 45 && heel < .35 && pilot.Now.Hull > 80 && pilot.Cargo.Aboard is > 300 and < 376, (bowIn, heel, pilot.Now.Hull, pilot.Cargo.Aboard));
     Console.WriteLine($"Home at tick {home} with {pilot.Cargo.Aboard} of {pilot.Cargo.Loaded} containers. The bow went {bowIn:0} m deep and she rolled {heel * 57.3:0} degrees at most.");

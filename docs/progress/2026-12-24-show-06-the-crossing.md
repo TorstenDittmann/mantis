@@ -17,4 +17,6 @@ It passes on Linux x64 with software Vulkan and in Chromium. The pilot is home a
 
 The simulation takes 0.12 ms per tick on a cloud machine and 1.5 ms in the interpreter of WebAssembly.
 
+Frame times on a graphics card are open. As a first estimate, both versions ran on software Vulkan at 1280 × 720. A frame takes 770 to 890 ms, and one of the fishing boat's took 860 to 1,220 ms. On an M3 Pro the fishing boat averaged 12.2 ms. Containers cast the shadow of a plain box, and far rocks of the breakwaters have 56 triangles, which halved the cost of shadows.
+
 Not tested: sound by ear, controllers and a visible window on Windows. The issue stays open for a review by a person.

@@ -197,7 +197,7 @@ def scan(node, source, triangles, to, size=1024):
         known[mat] = g.material(mat, plain(scans.image(SOURCES, source, 'color', key), size), plain(scans.image(SOURCES, source, 'normal', key), size), plain(scans.image(SOURCES, source, 'arm', key), size))
     g.model(node, m, known)
 middle = lambda p: p
-scan('rock', 'namaqualand_boulder_03', 260, lambda p: p * 1.7)
+for name, triangles in ('rock', 260), ('pebble', 56): scan(name, 'namaqualand_boulder_03', triangles, lambda p: p * 1.7)
 scan('buoy', 'lateral_sea_marker', 3500, middle, 512)
 scan('breaker', 'power_box_01', 6000, lambda p: p * 1.7)
 g.save(OUT)

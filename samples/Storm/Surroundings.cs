@@ -10,11 +10,13 @@ namespace MantisProject;
 internal sealed class Surroundings
 {
     private static readonly MaterialState Dry = new() { Fog = true };
-    private readonly Mesh[] _tanker = Models.Part("world", "tanker"), _quay = Models.Part("world", "quay"), _rock = Models.Part("world", "rock"),
+    private readonly Mesh[] _tanker = Models.Part("world", "tanker"), _quay = Models.Part("world", "quay"), _rock = Models.Part("world", "rock"), _pebble = Models.Part("world", "pebble"),
         _buoy = Models.Part("world", "buoy"), _breaker = Models.Part("world", "breaker"), _island = Models.Part("world", "island");
     private readonly Mesh[] _light = Lit("light"), _cap = Lit("cap"), _crane = Lit("crane"), _town = Lit("town");
     private readonly Mesh _spout;
-    private readonly Instance[] _rocks, _caps;
+    /// <summary>The rocks of the breakwaters in groups, and the middle of each group.</summary>
+    private readonly (Vector2 Middle, Instance[] Rocks)[] _rocks;
+    private readonly Instance[] _caps;
     private readonly List<Echo> _echoes = [];
     /// <summary>Buoys that mark the way: place and which side.</summary>
     private static readonly (Vector2 Place, bool Red)[] Buoys = [.. from x in new[] { 3560f, 3780, 4000 } from side in new[] { -1, 1 } select (new Vector2(x, side * (92 + (4000 - x) * .05f)), side < 0)];
@@ -23,7 +25,7 @@ internal sealed class Surroundings
     {
         _spout = Models.Quad(Models.Assets.Surface("spout").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false })
             .With("billows", Ocean.Billows));
-        var rocks = new List<Instance>();
+        var groups = new List<(Vector2, Instance[])>();
         var caps = new List<Instance>();
         int n = 0;
         foreach (var line in new[] { Harbour.North, Harbour.South })
@@ -32,7 +34,16 @@ internal sealed class Surroundings
                 Vector2 a = line[i - 1], b = line[i], way = Vector2.Normalize(b - a), side = new(-way.Y, way.X);
                 float length = Vector2.Distance(a, b), turn = -Atan2(way.Y, way.X);
                 for (float s = 5; s < length; s += 10) caps.Add(new(CreateRotationY(turn) * CreateTranslation(a.X + way.X * s, 0, a.Y + way.Y * s), Vector4.One));
+                var rocks = new List<Instance>();
+                float start = 0;
                 for (float s = 0; s < length; s += 3.1f)
+                {
+                    if (s - start > 90)
+                    {
+                        groups.Add((a + way * ((start + s) / 2), [.. rocks]));
+                        rocks.Clear();
+                        start = s;
+                    }
                     for (int k = 0; k < 6; k++, n++)
                     {
                         float off = (Plan.Chance(n, 31) - .5f) * 2, across = off * 17;
@@ -42,8 +53,10 @@ internal sealed class Surroundings
                         float shade = .30f + .20f * Plan.Chance(n, 35);
                         rocks.Add(new(CreateScale(big) * CreateFromYawPitchRoll(Plan.Chance(n, 36) * 6.28f, Plan.Chance(n, 37) * 6.28f, Plan.Chance(n, 38) * 6.28f) * CreateTranslation(at.X, y, at.Y), new(shade, shade, shade, 1)));
                     }
+                }
+                groups.Add((a + way * ((start + length) / 2), [.. rocks]));
             }
-        (_rocks, _caps) = ([.. rocks], [.. caps]);
+        (_rocks, _caps) = ([.. groups], [.. caps]);
     }
 
     /// <summary>The meshes of a node, with windows and lamps that glow without any other light.</summary>
@@ -83,12 +96,17 @@ internal sealed class Surroundings
             bool on = (t + place.X * .01f) % 2.4f < .7f;
             if (on) lamps.Add(LocalLight.Point(Vector3.Transform(new Vector3(0, 7.4f, 0), m), (red ? new Vector3(1, .05f, .02f) : new(.05f, 1, .3f)) * 60, 42) with { Scatter = 1.2f });
         }
-        if (x > 2900) Haven(scene, lamps, game, t);
+        if (x > 2900) Haven(scene, lamps, game, eye, t);
     }
 
-    private void Haven(Scene scene, List<LocalLight> lamps, ProjectGame game, float t)
+    private void Haven(Scene scene, List<LocalLight> lamps, ProjectGame game, Vector3 eye, float t)
     {
-        foreach (var mesh in _rock) scene.Batches.Add(new(mesh, _rocks) { StaticTransforms = true });
+        // Far rocks have fewer triangles and no shadows.
+        foreach (var (middle, rocks) in _rocks)
+        {
+            float far = Vector2.Distance(middle, new(eye.X, eye.Z));
+            foreach (var mesh in far < 330 ? _rock : _pebble) scene.Batches.Add(new(mesh, rocks) { StaticTransforms = true, Passes = far < 330 ? RenderPass.Both : RenderPass.Color });
+        }
         foreach (var mesh in _cap) scene.Batches.Add(new(mesh, mesh.Shading is null ? _caps : [.. _caps.Select(c => c with { Color = new(5, 3.6f, 2, 1) })]) { StaticTransforms = true });
         Instance[] here = [new(Identity, Vector4.One)];
         foreach (var mesh in _island) scene.Batches.Add(new(mesh, here));

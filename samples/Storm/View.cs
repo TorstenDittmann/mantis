@@ -14,6 +14,8 @@ internal sealed class View
     private readonly Mesh[] _ship = Models.Part("ship", "ship", ("hull", Models.Shader("hull", 0, .5f)));
     private readonly Mesh[] _lashing = Models.Part("ship", "lashing"), _cabins = [.. Models.Part("ship", "cabins").Select(m => Models.With(m, Models.Shader("glow")))], _antenna = Models.Part("ship", "antenna");
     private readonly Mesh[][] _boxes = [.. Enumerable.Range(0, 5).Select(i => Models.Part("cargo", $"container-{i}", ("container", Models.Shader("container"))))];
+    /// <summary>Containers cast the shadow of a plain box, a little smaller, so that their ribs stay lit.</summary>
+    private readonly Mesh _shade = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, 1) };
     private readonly Bridge _bridge = new();
     private readonly Surroundings _around = new();
     private readonly Effects _effects = new();
@@ -215,11 +217,14 @@ internal sealed class View
     {
         var boxes = new List<Instance>[5];
         for (int i = 0; i < 5; i++) boxes[i] = [];
+        var shades = new List<Instance>();
+        var plain = CreateScale(Plan.BoxLength - .16f, Plan.BoxHeight - .12f, Plan.BoxWidth - .14f);
         var down = CreateTranslation(0, -Plan.BoxHeight / 2, 0);
         void Put(int id, Matrix4x4 m)
         {
             int kind = Plan.Chance(id, 2) < .16f ? 4 : (int)(Plan.Chance(id, 3) * 4);
             var paint = kind == 4 ? new Vector3(.46f, .46f, .43f) : Paints[(int)(Plan.Chance(id, 1) * 8)] * (.8f + .4f * Plan.Chance(id, 4));
+            shades.Add(new(plain * m, Vector4.One));
             boxes[kind].Add(new(down * (Plan.Chance(id, 5) > .5f ? CreateRotationY(PI) * m : m), new(paint, 1)));
         }
         for (int i = 0; i < game.Cargo.Boxes.Length; i++)
@@ -239,7 +244,8 @@ internal sealed class View
             }
         for (int i = 0; i < 5; i++)
             if (boxes[i].Count > 0)
-                foreach (var mesh in _boxes[i]) scene.Batches.Add(new(mesh, [.. boxes[i]]));
+                foreach (var mesh in _boxes[i]) scene.Batches.Add(new(mesh, [.. boxes[i]]) { Passes = RenderPass.Color });
+        scene.Batches.Add(new(_shade, [.. shades]) { Passes = RenderPass.Shadow });
     }
 
     private static void Lamps(List<LocalLight> lamps, ProjectGame game, Matrix4x4 at, float t, bool inside, in CameraPose camera, Vector3 forward)

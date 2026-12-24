@@ -19,7 +19,7 @@ internal sealed class Overlay
         Line.Island => (Haven, "Petrel, this is North Haven. The hospital has water for two more days. You are the only ship that sailed."),
         Line.Cargo => (Mate, "376 containers on deck. Water, medicine, generators. Everything they need, if we can keep it on board."),
         Line.Wheel => (Mate, "She's yours, Captain. Keep her bow into the waves. When they catch us from the side, the lashings break."),
-        Line.FirstWall => (Mate, "Something huge on the radar, off the starboard bow. That's one single wave. Turn into it!"),
+        Line.FirstWall => (Mate, "Something huge on the radar. That's one single wave. Turn her into it, Captain!"),
         Line.AfterWall => (Mate, "We're still afloat. I have never seen water stand up like that."),
         Line.Contacts => (Mate, "Containers in the water ahead. Somebody lost their load. Steer around them, they'll cut the hull open."),
         Line.Mayday => ("TANKER ARCTURUS", "Mayday, mayday. This is Arcturus. We are on fire and drifting. Stay clear of us. Stay clear!"),
@@ -252,11 +252,31 @@ internal sealed class Overlay
         float since = clock / 60 - Crossing.Intro / 60f;
         if (now.Stage == Stage.Open && now.Walker.AtHelm && !game.Piloted && since is > .5f and < 13)
         {
-            var shown = White with { W = In(since, .5f, 13) };
-            Say(w / 2, h * .66f, "A  D   WHEEL        W  S   ENGINE        MOUSE   LOOK        X   AUTOPILOT", 18, shown, .5f, true);
+            Hints(w / 2, h * .66f, In(since, .5f, 13), ("A D", "WHEEL"), ("W S", "ENGINE"), ("MOUSE", "LOOK"), ("X", "AUTOPILOT"));
         }
         if (now.Walker.OnDeck && !now.Power && (clock - now.StageAt) / 60 < 40 && now.Waves == 0)
-            Say(w / 2, h * .66f, "W A S D   WALK        SHIFT   RUN        SPACE   HOLD THE RAIL", 18, White, .5f, true);
+            Hints(w / 2, h * .66f, 1, ("W A S D", "WALK"), ("SHIFT", "RUN"), ("SPACE", "HOLD THE RAIL"));
+        // The first mate points at the wave until the bow does.
+        float wall = game.WallBearing;
+        if (now.Walker.AtHelm && !game.Piloted && float.IsFinite(wall) && Abs(wall) > .16f) Key(wall > 0 ? "D" : "A", "TURN INTO THE WAVE", Red, h * .30f);
+    }
+
+    /// <summary>A row of keys and what they do.</summary>
+    private void Hints(float middle, float y, float a, params ReadOnlySpan<(string Key, string Text)> keys)
+    {
+        const float Size = 17, Gap = 34;
+        float all = -Gap;
+        foreach (var (key, text) in keys) all += TextWidth(key, Size) + 28 + TextWidth(text, Size) + Gap;
+        float x = middle - all / 2;
+        _hud.Panel(new(x - 22, y - 11, all + 44, 48), new(new(0, .01f, .015f, .50f * a), Radius: 8));
+        foreach (var (key, text) in keys)
+        {
+            float wide = TextWidth(key, Size) + 18;
+            _hud.Panel(new(x, y, wide, 26), new(new(.02f, .03f, .035f, .72f * a), Amber with { W = a }, 1.3f, 5));
+            Say(x + 9, y + 2.5f, key, Size, Amber with { W = a }, 0, true);
+            Say(x + wide + 10, y + 2.5f, text, Size, White with { W = a }, 0, true);
+            x += wide + 10 + TextWidth(text, Size) + Gap;
+        }
     }
 
     private float TextWidth(string text, float size) => TextLayout.Create(text, new TextStyle(_title, size) { LetterSpacing = size * .08f }).Width;
