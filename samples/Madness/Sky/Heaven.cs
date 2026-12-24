@@ -63,7 +63,7 @@ internal sealed class Heaven
         float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
         scene.Atmosphere = new Atmosphere
         {
-            Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 5200, Distance = curtains ? Math.Clamp(.35f / thick, 6, 4000) : Math.Clamp(5 / thick, 40, 60000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 64 : detail == 0 ? 12 : 0,
+            Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 1300, Distance = curtains ? Math.Clamp(.35f / thick, 6, 4000) : Math.Clamp((storm || deep > .5f ? 5 : 2.2f) / thick, 40, 22000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 160 : detail == 0 ? 12 : 0,
             Ambient = mean * (day * (storm ? 1.02f : .80f)) + new Vector3(.0005f, .0006f, .0007f) * deep, SunIntensity = day * (storm ? .5f : .30f), LocalLights = deep > .5f ? .7f : curtains ? 7f : .35f,
         };
 
@@ -96,7 +96,7 @@ internal sealed class Heaven
         if (Reading) Reader(world, sight); else if (world.Hero.Lit) Torch(world, sight, _dim);
         Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
         Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
-        Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
+        Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0, world.Role is Fly ? 1.4f : 0); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
         scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);
         static float detailShare(int detail) => detail == 0 ? .5f : 1;
     }
@@ -128,16 +128,30 @@ internal sealed class Heaven
     }
 
     // A beam with a hot middle and a wide weak rim. What it hits sends light back into the room, so that shapes beside the beam come out of the black.
-    private static void Torch(World world, in Sight sight, float dim)
+    private void Torch(World world, in Sight sight, float dim)
     {
         var from = Lamp(world, sight); var full = Math.Clamp(world.Needs.Battery * 4, 0, 1); var colour = Vector3.Lerp(new(.55f, .28f, .10f), new(1, .80f, .56f), full);
         // An old battery lamp is never quite steady, and one that dies flickers.
         float beat = dim * (1 - .05f * MathF.Max(0, MathF.Sin(sight.Seconds * 23) * MathF.Sin(sight.Seconds * 3.1f))); beat *= (.2f + .8f * full) * (full < .5f && MathF.Sin(sight.Seconds * 31) + MathF.Sin(sight.Seconds * 47.3f) > .6f + 2 * full ? .35f : 1); var way = Beam(world, sight);
-        sight.Lights.Add(LocalLight.Spot(from, colour * (520 * beat), 55, way, .01f, .34f, shadows: true) with { Scatter = .6f, Specular = .4f }); sight.Lights.Add(LocalLight.Spot(from, colour * (60 * beat), 22, way, .08f, .95f) with { Scatter = .15f });
+        sight.Lights.Add(LocalLight.Spot(from, colour * (330 * beat), 55, way, .01f, .33f, shadows: true) with { Scatter = .6f, Specular = .4f }); sight.Lights.Add(LocalLight.Spot(from, colour * (165 * beat), 34, way, .01f, .62f, shadows: true) with { Scatter = .25f, Specular = .4f }); sight.Lights.Add(LocalLight.Spot(from, colour * (50 * beat), 24, way, .05f, 1.25f) with { Scatter = .12f, Specular = .5f });
+        Glimmer(world, sight, from, way, colour * beat);
         bool hits = world.Level.Rigid.CastRay(from, from + way * 30, out var hit); float near = hits ? hit.Fraction * 30 : 30;
         // A little of it falls back on the hands, and the eye that gets used to the wall must not lose them.
         float falls = beat / MathF.Pow(MathF.Max(.02f, dim), .6f);
-        sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .62f + new Vector3(0, .22f, 0), colour * (falls * (.42f + .6f / (1 + .35f * near * near))), 1.6f) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(from + way * .05f + new Vector3(0, .05f, 0), colour * (falls * .06f), .5f) with { Scatter = 0 }); if (!hits) return; float far = hit.Fraction * 30; var at = hit.Point + hit.Normal * MathF.Min(.5f, far * .3f);
+        sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .62f + new Vector3(0, .22f, 0), colour * (falls * (.42f + .6f / (1 + .35f * near * near))), 1.6f) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(from + way * .05f + new Vector3(0, .05f, 0), colour * (falls * .06f), .5f) with { Scatter = 0 }); if (!hits) return; float far = hit.Fraction * 30; var at = hit.Point + hit.Normal * MathF.Min(1.6f, far * .5f);
         sight.Lights.Add(LocalLight.Point(at, colour * (beat * 4.5f * far * far / (2 + far * far) * MathF.Min(1, 60 / (far * far + 20))), 11) with { Scatter = 0, Specular = 0 });
+    }
+
+    // Stone that the lamp lights sends some of it back. Four more patches around the beam do so, or everything beside it would be black.
+    private readonly float[] _patches = [4, 4, 4, 4]; private float _patched;
+    private void Glimmer(World world, in Sight sight, Vector3 from, Vector3 way, Vector3 light)
+    {
+        float passed = Math.Clamp(sight.Seconds - _patched, 0, .1f), keep = Still ? 0 : MathF.Exp(-passed * 9); _patched = sight.Seconds; if (world.Air.Deep < .3f && (world.Level.Room(sight.Eye)?.Shelter ?? 0) < .5f) return;
+        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var up = Vector3.Cross(side, way);
+        for (int k = 0; k < 4; k++)
+        {
+            var ray = Vector3.Normalize(way + (k == 0 ? side : k == 1 ? -side : k == 2 ? up : -up) * .55f); float far = world.Level.Rigid.CastRay(from, from + ray * 12, out var hit) ? hit.Fraction * 12 : 12; far = _patches[k] = far + (_patches[k] - far) * keep;
+            if (far < 11.5f) sight.Lights.Add(LocalLight.Point(from + ray * (far * .62f), light * (.9f * far * far / (1.5f + far * far)), 9) with { Scatter = 0, Specular = .3f });
+        }
     }
 }

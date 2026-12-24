@@ -18,8 +18,8 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= look.rgb;
     // Skin between the hairs of a beard is dark with roots, and so is the head below its hair.
     color = mix(color, beard.rgb, stubble * beard.w * mix(.45, 1., smoothstep(.35, .7, hairs)));
-    float scalp = smoothstep(.35, .95, (1. - i.color.a) * 1.25 - .55 * noise2(i.uv * 420.) + .1 * hairs);
-    color = mix(color, beard.rgb * mix(.5, 1.1, hairs), scalp * .94);
+    float scalp = smoothstep(.25, 1.1, (1. - i.color.a) * 1.3 - .38 * noise2(i.uv * vec2(2100., 700.)));
+    color = mix(color, mix(color * .5, beard.rgb * mix(.6, 1.1, hairs), .6), scalp * .9);
     // Closer than the picture can show: the net of lines in skin.
     float near = 1. - smoothstep(.35, 1.2, distance(i.position, cameraPosition()));
     const float e = .00011;

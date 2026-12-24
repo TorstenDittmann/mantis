@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern base, 86° 7' South. 25 January 1931")
 {
     public override Air Air => new() { SunHeight = 11, SunWay = 30, Wind = new(7, 3), Drift = .4f, Cloud = .4f, Cold = -18 };
-    public override string[] Packs => ["c01", "c05"];
+    public override string[] Packs => ["c01", "c05", .. Cockpit.Packs];
 
     public override Beat[] Beats { get; } = [new("wireless", new(0, 0, 3), 0, Wireless, "silence.none"), new("northwest", new(30, 0, 0), 0, Northwest, "silence.flown")];
     public override Place[] Places() => [new Rough((world, level) =>
