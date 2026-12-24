@@ -9,7 +9,14 @@ void vertex(inout Vertex v, VertexInput i) {
     Sea sea = waves(rest, i.time + crest.w, max(quad, .01));
     v.position = vec3(rest.x, crest.z, rest.y) + sea.offset;
     v.position.y += rippleAt(v.position.xz, i.instance).w;
+#ifndef MATERIAL_BOIL
     v.normal = vec3(0., 1., 0.);
+#endif
     v.color = vec4(rest, sea.offset.y, 1.);
+#ifdef MATERIAL_BOIL
+    // The grid of the sea differs from this one, so the foam comes a little toward the eye.
+    vec3 toEye = i.eye - v.position;
+    v.position += toEye * (.004 + .02 / max(length(toEye), .1));
+#endif
 #endif
 }

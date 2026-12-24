@@ -96,6 +96,8 @@ public partial class GpuHost
         _impostors = false;
         _globals = scene.Lighting.HasValue ? scene.Globals : null;
         KeepGlobals(_globals);
+        KeepScreen(scene.Lens?.Screen);
+        foreach (var view in scene.Views) KeepScreen(view.Lens?.Screen);
         _changedThisFrame.Clear();
         _reorderable.Clear();
         _keepOrder.Clear();
@@ -113,7 +115,9 @@ public partial class GpuHost
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
-            QueueGeometry(batch);
+            // Clusters bring their own vertices and indices.
+            if (batch.Clusters != null) Queue(instances, batch.InstanceRevision);
+            else QueueGeometry(batch);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
                 int start = _residentFrame.Count;
@@ -145,7 +149,7 @@ public partial class GpuHost
             bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
             {
-                Queue(mesh.Uv1!);
+                if (batch.Clusters == null) Queue(mesh.Uv1!);
                 // A surface shader replaces the mapped color programs. Shadows still use the cutout program.
                 KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
             }
@@ -157,7 +161,7 @@ public partial class GpuHost
             if (shaded)
                 KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null, mesh.Shading.State,
                     MaterialFaces(batch, mesh.Shading.State));
-            if (mesh.Ui is { } ui && (batch.Passes & RenderPass.Overlay) != 0) _uiNeeded.Add(ui);
+            if (mesh.Ui is { Feed: null } ui && (batch.Passes & RenderPass.Overlay) != 0) _uiNeeded.Add(ui);
         }
         // Allocate scratch for active lights first. A page still in the
         // scene may re-enter its cascade. Keep its bindings and their inputs together,

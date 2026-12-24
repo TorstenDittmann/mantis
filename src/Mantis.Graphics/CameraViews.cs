@@ -62,11 +62,17 @@ public partial class GpuHost
     private void PrepareViews(Scene scene)
     {
         _neededViews.Clear();
-        foreach (var view in scene.Views) _neededViews.Add(view.Target);
+        foreach (var view in scene.Views)
+        {
+            _neededViews.Add(view.Target);
+            view.Lens?.Screen?.AddViews(_neededViews);
+        }
+        scene.Lens?.Screen?.AddViews(_neededViews);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
-            if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0)
-                continue;
+            if (batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0) continue;
+            if (batch.Mesh.Ui?.Feed is { } shown) _neededViews.Add(shown);
+            if (batch.Mesh.Maps is not { } maps) continue;
             for (int i = 0; i < 5; i++)
                 if (maps[i]?.Image.Feed is { } feed) _neededViews.Add(feed);
         }

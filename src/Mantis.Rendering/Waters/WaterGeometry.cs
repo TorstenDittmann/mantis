@@ -10,7 +10,7 @@ namespace Mantis.Rendering;
 /// surface. The water refracts and reflects, absorbs light with depth, foams at shores and crests, and throws caustics
 /// on the ground. Drawing never changes the simulation.
 /// </summary>
-public sealed class WaterGeometry
+public sealed partial class WaterGeometry
 {
     // A sea tile has 32 by 32 quads. It splits while the eye is closer than one and a half times its size, so its quads
     // are never wider than a 48th of the distance, which the vertex program relies on.
@@ -27,7 +27,8 @@ public sealed class WaterGeometry
     private static SurfaceShader? _seaShader, _riverShader, _belowShader;
 
     private readonly Water _water;
-    private readonly TextureMap? _bed;
+    private readonly TextureMap? _bed, _ripple;
+    private static readonly PbrMaterial Factors = new(Vector4.One, 0, .1f);
     private readonly float[]? _floor;
     private readonly int _blocks;
     private readonly Dictionary<(int, int, int), float> _lowest = [];
@@ -70,16 +71,14 @@ public sealed class WaterGeometry
         }
         foreach (var river in water.Rivers) Build(river);
 
-        var grain = WaterPatterns.Grain;
-        var ripple = _ripples == null ? null : new TextureMap(_ripples, 0, 33071, 33071, 9729, 9729);
-        var factors = new PbrMaterial(Vector4.One, 0, .1f);
+        _ripple = _ripples == null ? null : new TextureMap(_ripples, 0, 33071, 33071, 9729, 9729);
         _sea = Create(ref _seaShader, "sea", new() { Blend = MaterialBlend.Mix, DepthWrite = true, Order = SeaOrder });
         _river = Create(ref _riverShader, "river", new() { Blend = MaterialBlend.Mix, DepthWrite = true, Order = RiverOrder });
         _below = Create(ref _belowShader, "below", new() { Blend = MaterialBlend.Mix, DepthTest = false, DepthWrite = false, Fog = false, Order = BelowOrder });
-
-        ShaderMaterial Create(ref SurfaceShader? shader, string name, MaterialState state) =>
-            (shader ??= Load(name)).CreateMaterial(factors, state).With("bed", _bed).With("ripple", ripple).With("grain", grain);
     }
+
+    private ShaderMaterial Create(ref SurfaceShader? shader, string name, MaterialState state) =>
+        (shader ??= Load(name)).CreateMaterial(Factors, state).With("bed", _bed).With("ripple", _ripple).With("grain", WaterPatterns.Grain);
 
     /// <summary>Look of the sea.</summary>
     public WaterLook Sea
@@ -138,6 +137,7 @@ public sealed class WaterGeometry
 
         int triangles = 0;
         if (_water.HasSea) triangles += AppendSea(scene, eye, level, crest, map);
+        triangles += AppendFalls(scene, eye, blend, crest, map);
         if (_stretches.Count == 0) return triangles;
         _riverInstance[0] = new(Matrix4x4.Identity, map);
         var shading = Reuse(ref _shownRiver, Style(_river, Rivers, default, calm, _water.Bed));
@@ -181,7 +181,8 @@ public sealed class WaterGeometry
         for (int z = z0; z <= z0 + 1; z++)
             for (int x = x0; x <= x0 + 1; x++) Visit(x, z, root);
 
-        var shading = Reuse(ref _shownSea, Style(_sea, Sea, Waves, crest, _water.Bed));
+        bool ends = Lip(eye, out var edge, out var span);
+        var shading = Reuse(ref _shownSea, Style(_sea, Sea, ends ? edge : Waves, ends ? crest with { X = span.X, Y = span.Y } : crest, _water.Bed));
         int triangles = 0;
         for (int edges = 0; edges < 16; edges++)
         {

@@ -21,7 +21,7 @@ public sealed partial class GameSession
     {
         Game = game;
         game.Seed = seed;
-        game.Reset();
+        ResetGame();
         if (game is CommandGame commandGame)
         {
             if (replay != null) throw new ArgumentException("A command game requires command inputs.", nameof(replay));
@@ -37,6 +37,12 @@ public sealed partial class GameSession
         }
     }
 
+    private void ResetGame()
+    {
+        Game.DebugDraw?.Restart();
+        Game.Reset();
+    }
+
     /// <summary>
     /// What a host prepares while the game loads: the current picture, then the game's <see cref="Game.Looks"/>. Showing
     /// one complete frame does not prepare the picture. The frames after it have a history and moving shadows and draw
@@ -44,7 +50,7 @@ public sealed partial class GameSession
     /// </summary>
     public IEnumerable<Mantis.Rendering.Scene> Opening(bool is3D, float aspect)
     {
-        yield return Game.Draw(is3D, aspect, 0, 1);
+        yield return Game.DrawFrame(is3D, aspect, 0);
         foreach (var look in Game.Looks(is3D, aspect)) yield return look;
     }
 
@@ -60,7 +66,7 @@ public sealed partial class GameSession
         RestoreCheckpoint(tick, ref restored);
         if (!restored)
         {
-            Game.Reset();
+            ResetGame();
             _next = 0;
             LastInput = GameInput.None;
             LastCommand = default;
@@ -90,7 +96,9 @@ public sealed partial class GameSession
         }
         LastInput = input ?? GameInput.None;
         _stepping = true;
+        Game.DebugDraw?.BeginTick(Game.Tick + 1);
         bool stepped = Game.Step(LastInput);
+        Game.DebugDraw?.EndTick();
         _stepping = false;
         if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();
@@ -117,7 +125,9 @@ public sealed partial class GameSession
         }
         LastCommand = command.GetValueOrDefault();
         _stepping = true;
+        Game.DebugDraw?.BeginTick(Game.Tick + 1);
         bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        Game.DebugDraw?.EndTick();
         _stepping = false;
         if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();

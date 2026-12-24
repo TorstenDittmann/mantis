@@ -1,6 +1,6 @@
 # Debug captures
 
-A debug capture draws one channel of the lit world instead of the shaded frame: albedo, normals, roughness, depth, object IDs, direct light, indirect light, reflections, shadows, motion, overdraw or light probes. The desktop and browser hosts write the same encodings, so a pixel means the same thing on both hosts. Use an object ID capture to trace a wrong pixel to the draw and input file behind it.
+A debug capture draws one channel of the lit world instead of the shaded frame: albedo, normals, roughness, depth, object IDs, direct light, indirect light, reflections, shadows, motion, overdraw or light probes. The desktop and browser hosts write the same encodings, so a pixel means the same thing on both hosts. Use an object ID capture to trace a wrong pixel to the draw and input file behind it. To see colliders, routes and other things a game computes, use [debug drawing](debug-drawing.md).
 
 ## Capture a pass
 

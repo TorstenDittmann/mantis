@@ -1,8 +1,8 @@
 # Water
 
-[Rigid bodies](physics.md#rigid-bodies) · [Terrain](terrain.md) · [Day and night](day-night.md) · [Tidewater](../samples/Tidewater) · [Water test](../tests/water-smoke.cs)
+[Rigid bodies](physics.md#rigid-bodies) · [Terrain](terrain.md) · [Day and night](day-night.md) · [Tidewater](../samples/Tidewater) · [Water test](../tests/water-smoke.cs) · [Flood test](../tests/flood-smoke.cs)
 
-One `Water` describes a sea with waves and a tide, rivers with a current, and ripples around the player. Gameplay reads it, `Buoyancy` makes rigid bodies float on it, and `WaterGeometry` draws it above and below the surface. All three use the same waves, so a boat sits on the wave that the player sees. The simulation runs without graphics and gives the same bits on every machine.
+One `Water` describes a sea with waves and a tide, rivers with a current, and ripples around the player. It can pour over a lip into another `Water`. Gameplay reads it, `Buoyancy` makes rigid bodies float on it and lets hulls fill, a `Swimmer` swims and dives in it, and `WaterGeometry` draws it above and below the surface. All of them use the same waves, so a boat sits on the wave that the player sees. The simulation runs without graphics and gives the same bits on every machine.
 
 [![A river, a beach, a splash, the waterline, the view under a boat and its wake](tidewater.jpg)](../samples/Tidewater)
 
@@ -40,6 +40,30 @@ var river = new River(path, speed: 2.6f) { Margin = 2.5f };
 
 A path can [change its width](terrain.md#cut-roads-and-riverbeds) from a brook to a wide river, and the water follows. `HalfWidth` is then the widest place, and `HalfWidthAt` answers for a point that `Path.Find` returned. The speed in the middle still follows only the slope.
 
+## Pour a waterfall
+
+A waterfall joins two waters at different levels. The upper one runs out over a lip between two points:
+
+```csharp
+Vector3 left = new(-2, 3.4f, 0), right = new(2, 3.4f, 0);          // Left and right when looking downstream.
+var bed = new WaterBed(corner, 64, hills.Height, 129).Basin(inside: new(0, 6), level: 4.4f, (left, right));
+var lake = new Water(level: 4, bed: bed) { Area = 260 };
+var pool = new Water(level: 0, bed: poolBed) { Area = 900, Ripples = new(128) };
+var fall = lake.PourInto(pool, left, right);
+
+// Once per tick, the upper water first:
+lake.Step();
+pool.Step();
+```
+
+The higher the upper water stands over the lip, the more runs out, by the formula for a broad weir. It falls with gravity, so it lands further out and later when it falls deeper. `Area` is the surface of a closed lake: its level then falls and that of the pool rises by the volume that moved, until they balance or the lip is dry. Leave `Area` out for a sea that keeps its level.
+
+`Basin` returns the bed of one lake. It finds the ground that the lake reaches from a point inside it and keeps every other valley below its level dry, in gameplay and in the picture. Give it the lips too, because the lake ends there.
+
+Set `fall.Gate` between 0 and 1 for a sluice. When it opens, the front of the water comes down first, and when it closes, the last water still falls. `Flow` is the volume that leaves the lip per second and `Landing` the volume that arrives. `Foot` and `ImpactSpeed` place sounds. `Sample(point, ...)` tells whether a point is inside the falling sheet.
+
+The pool boils around the foot: `Water.Sample` returns a current away from it and a rough surface there, and ripples run out from it. `Buoyancy` pushes bodies down and out under the sheet, and a swimmer goes under. A river can end at a fall if its path ends at the lip.
+
 ## Read it in gameplay
 
 ```csharp
@@ -68,6 +92,39 @@ Every dynamic body floats, sinks or drifts by its density. Water has a density o
 
 `RigidWorld.ApplyForce` and `ApplyTorque` last for one tick. Apply them again on each tick, and choose the size by the body's mass: a cubic unit of water weighs 1.
 
+## Let a hull fill
+
+```csharp
+var hull = floats.AddHull(boat, [bow, stern],                      // Convex spaces inside, in the frame of the body.
+[
+    new(new(-.7f, .42f, .7f), Area: .25f, Compartment: 0),         // The rim. Waves come over it.
+    new(new(0, 0, 0), Area: .05f, Compartment: 0, Other: 1)        // A door between both.
+]);
+int leak = hull.Open(new(new(1.4f, -.25f, .3f), .05f, 1));         // A rock tears a hole into the stern.
+hull.Close(leak);
+hull.Pour(1, -.01f);                                              // Bail it out.
+```
+
+The body still displaces its whole shape, so its density stands for the hull with the air in it. Water runs through each opening by the difference in height between its two sides, so a hole deep under the waterline fills a boat faster. It collects at the lowest place of its compartment while the boat rolls, weighs it down there and turns it. A bulkhead without an opening keeps the other half dry. A boat on the beach drains when the tide falls. A boat without openings never fills, so list the rim if waves should come over it.
+
+`Volume`, `VolumeIn`, `LevelIn` and `Inflow` are for pumps, warnings and sounds.
+
+## Swim and dive
+
+`Swimmer` moves a [CharacterMotor](physics.md) on land and in the water:
+
+```csharp
+var swimmer = new Swimmer(new CharacterMotor(feet, new(.25f, .85f, .25f)), water);
+
+// Once per tick, after water.Step():
+var step = swimmer.Step(new(move, Rise: dive ? -1 : 0, Jump: jump, Grab: grab), solids, terrain: ground);
+if (step.Event == SwimEvent.Dived) PlaySplash();
+```
+
+It walks on the ground, slows down while it wades, and swims once the water reaches `SwimDepth` of its height. `Rise` at -1 dives and at 1 comes back up. Without it a diver rises slowly. Currents, waves and falls carry it. `Jump` at the surface leaps, and `Grab` takes hold of a quay or a boat's side to [climb out](physics.md#climb-hang-and-mantle).
+
+`Mode` says what it does, for the animation. `Breath` counts down in seconds while the mouth is under water and fills again above. At zero the step reports `OutOfBreath`, and the game decides what that costs. `SwimSettings` has the speeds, the depth at which it floats and the seconds of breath.
+
 ## Ripples
 
 `WaterRipples` simulates a square around its `Focus`. Bodies push the water away when they enter, leave a wake when they move, and bob on each other's ripples. `Splash(center, radius, depth)` adds one by hand. Ripples follow a river's current, reflect from the shore and fade over `Fade` seconds. They cost nothing while the water is calm.
@@ -90,6 +147,16 @@ The water needs `Scene.Lighting`. It refracts the opaque world behind it, absorb
 | --- | ---: | --- |
 | `Sea`, `Rivers` | `WaterLook.Sea`, `WaterLook.River` | Look of each kind of water |
 | `Distance` | 2000 | The sea ends here. Keep it beyond the haze or the far plane. |
+| `Spray` | true | Waterfalls throw up droplets and mist |
+
+A fall is drawn with the water it lands in, so append both waters. Call `AppendHull` for each boat that can fill. It draws the water inside and keeps the sea out of a boat that lies below the waterline:
+
+```csharp
+_lake.Append(scene, blend);
+_pool.Append(scene, blend);
+_pool.AppendHull(scene, hull, position, orientation, blend);       // The pose that the boat is drawn with.
+scene.SortTransparent(eye);
+```
 
 A `WaterLook` has the `Absorption` of red, green and blue per unit, the `Scatter` color of deep water, `Turbidity` for mud, and the strength of `Foam` and `Caustics`. For muddy water, raise the turbidity to .5 and choose a brown scatter color.
 
@@ -97,7 +164,7 @@ A `WaterLook` has the `Absorption` of red, green and blue per unit, the `Scatter
 
 ## Save and rewind
 
-`water.Save()` holds the tick, the tide and the ripples. Restore it together with the [rigid world](physics.md#save-and-rewind), into water built from the same arguments. `Digest()` hashes it for replay checks.
+`water.Save()` holds the tick, the tide, the ripples and the water that is falling. `floats.Save()` holds the hulls with their openings and water, and `swimmer.Save()` the swimmer. Saves of a sea without falls or an `Area` have not changed. Restore it together with the [rigid world](physics.md#save-and-rewind), into water built from the same arguments. `Digest()` hashes it for replay checks.
 
 ## Cost
 
@@ -109,12 +176,22 @@ Measured in .NET on a shared cloud Linux x64 vCPU:
 | `water.Step()` with 160 × 160 active ripples | 1.0 ms per tick |
 | `floats.Step()` with 40 floating boxes | 0.5 to 0.6 ms per tick |
 | `Append` with 128 × 128 ripples and 98,000 triangles | 0.54 ms per frame |
+| One waterfall between two waters | 0.004 ms per tick |
+| Two joined compartments with moving water in a floating boat | 0.017 ms per tick |
+| One swimmer in open water | 0.003 ms per tick |
+| `Append` for one waterfall 4 units wide | 0.11 ms per frame |
 
 The sea draws tiles of 32 × 32 quads that double in size with distance. The cost on a physical GPU has not been measured.
 
 ## Limits
 
-- The surface is a height field. Waves do not curl over, and water does not fall, pour or fill a hull. A boat with a hole keeps floating.
+- The surface is a height field. Waves do not curl over.
+- A waterfall is one sheet from a straight lip. It does not break on rocks halfway down, and it falls through objects.
+- Water in a hull lies level at once and does not slosh. Air always escapes, so no bubble keeps a capsized boat afloat.
+- A camera inside a dry hull below the level of the sea shows the view under water.
+- Transparent things inside a hull with `AppendHull` are hidden if they draw after the water.
+- A lake with waves of its own ends at a lip as coarsely as its bed map. A calm one ends exactly, at the lip nearest to the camera.
+- The lower water does not show through the upper one.
 - Waves pass through objects and do not bend around islands. Ripples do reflect from the shore.
 - Only opaque things show through the water. Glass and smoke behind the surface disappear, and transparent things under water draw in front of the surface or not at all.
 - [Snow cover](weather.md) lies on the water like on the ground. Keep it at zero where a sea is in view.
@@ -126,7 +203,8 @@ The sea draws tiles of 32 × 32 quads that double in size with distance. The cos
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~Water|FullyQualifiedName~RigidStress'
 dotnet run tests/water-smoke.cs
+dotnet run tests/flood-smoke.cs
 dotnet run tools/particle-shaders.cs -- --check
 ```
 
-The [water test](../tests/water-smoke.cs) draws a beach at low and high tide, a river, one that widens from 3 to 12 units, the waterline and the view under water on the desktop and in the browser. It follows a floating crate, a moving boat and a splash without graphics, at 30, 60 and 144 frames per second and in WebAssembly, and requires identical digests. The GLSL is in [src/Mantis.Rendering/Waters](../src/Mantis.Rendering/Waters). `waves.glsl` has to match [WaterWaves.cs](../src/Mantis.Core/WaterWaves.cs).
+The [water test](../tests/water-smoke.cs) draws a beach at low and high tide, a river, one that widens from 3 to 12 units, the waterline and the view under water on the desktop and in the browser. It follows a floating crate, a moving boat and a splash without graphics, at 30, 60 and 144 frames per second and in WebAssembly, and requires identical digests. The [flood test](../tests/flood-smoke.cs) does the same for a lake that pours through a dam, a boat that sinks through a hole and a swimmer who walks in, dives and comes back. It also checks that a sound boat is dry inside. The GLSL is in [src/Mantis.Rendering/Waters](../src/Mantis.Rendering/Waters). `waves.glsl` has to match [WaterWaves.cs](../src/Mantis.Core/WaterWaves.cs).

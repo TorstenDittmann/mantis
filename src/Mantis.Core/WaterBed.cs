@@ -40,6 +40,68 @@ public sealed class WaterBed
         for (int i = 0; i < heights.Length; i++) _samples[i] = (ushort)Math.Floor((heights[i] - (double)Low) / _scale + .5);
     }
 
+    private WaterBed(WaterBed source, float[] heights, float low, float high)
+    {
+        (Corner, Size, Resolution, _step, Low, High) = (source.Corner, source.Size, source.Resolution, source._step, low, high);
+        _scale = ((double)High - Low) / 65535;
+        _samples = new ushort[heights.Length];
+        for (int i = 0; i < heights.Length; i++) _samples[i] = (ushort)Math.Floor((heights[i] - (double)Low) / _scale + .5);
+    }
+
+    /// <summary>
+    /// The bed of one lake in the hills. Ground that the lake cannot reach from a point inside it rises above its level, so
+    /// that other valleys stay dry. The lake ends at the lips over which it pours, given as for <see cref="Water.PourInto"/>.
+    /// </summary>
+    /// <param name="inside">X and Z of a point in the lake.</param>
+    /// <param name="level">The highest level that the lake may reach.</param>
+    public WaterBed Basin(Vector2 inside, float level, params ReadOnlySpan<(Vector3 Left, Vector3 Right)> lips)
+    {
+        int n = Resolution, x0 = (int)Math.Floor((inside.X - Corner.X) / _step + .5), z0 = (int)Math.Floor((inside.Y - Corner.Y) / _step + .5);
+        if (x0 < 0 || z0 < 0 || x0 >= n || z0 >= n || !(Of(z0 * n + x0) < level)) throw new ArgumentException("Expected a point under the level of the lake.", nameof(inside));
+        var wet = new bool[n * n];
+        var next = new Stack<int>();
+        Visit(z0 * n + x0);
+        while (next.TryPop(out int at))
+        {
+            int x = at % n, z = at / n;
+            // One sample beyond a lip stays wet, so the surface reaches the whole way to it.
+            if (Beyond(x, z, lips)) continue;
+            if (x > 0) Visit(at - 1);
+            if (x < n - 1) Visit(at + 1);
+            if (z > 0) Visit(at - n);
+            if (z < n - 1) Visit(at + n);
+        }
+        var heights = new float[n * n];
+        float dry = level + 3, low = float.PositiveInfinity, high = dry;
+        for (int i = 0; i < heights.Length; i++)
+        {
+            heights[i] = wet[i] ? Of(i) : MathF.Max(Of(i), dry);
+            (low, high) = (MathF.Min(low, heights[i]), MathF.Max(high, heights[i]));
+        }
+        return new(this, heights, low, high);
+
+        float Of(int i) => (float)(Low + _samples[i] * _scale);
+
+        void Visit(int at)
+        {
+            if (wet[at] || !(Of(at) < level)) return;
+            wet[at] = true;
+            next.Push(at);
+        }
+
+        bool Beyond(int x, int z, ReadOnlySpan<(Vector3 Left, Vector3 Right)> lips)
+        {
+            double px = Corner.X + x * _step, pz = Corner.Y + z * _step;
+            foreach (var (left, right) in lips)
+            {
+                double ax = (double)right.X - left.X, az = (double)right.Z - left.Z, width = Math.Sqrt(ax * ax + az * az);
+                double along = ((px - left.X) * ax + (pz - left.Z) * az) / width, over = ((px - left.X) * az - (pz - left.Z) * ax) / width;
+                if (over > 0 && over < 6 * _step + 2 && along > -2 * _step - 2 && along < width + 2 * _step + 2) return true;
+            }
+            return false;
+        }
+    }
+
     public Vector2 Corner { get; }
     public float Size { get; }
     public int Resolution { get; }

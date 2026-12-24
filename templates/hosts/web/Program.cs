@@ -124,10 +124,18 @@ internal static partial class Program
     public static void ResetHistory() => Renderer.ResetHistory();
 #endif
 
+    private static Mantis.Rendering.DebugLayers _layers;
+
+    /// <summary>Show views such as "colliders,routes" over the picture. Call it before the game is configured.</summary>
+    [JSExport]
+    public static void ShowDebugDraw(string names) => _layers = Mantis.Rendering.DebugDraw.ParseLayers(names);
+
+    private static Mantis.Rendering.DebugDraw? Shapes() => _layers == 0 ? null : new(_layers);
+
     [JSExport]
     public static int ConfigureLive(int seed)
     {
-        Mantis.Game.Game game = new ProjectGame();
+        Mantis.Game.Game game = new ProjectGame { DebugDraw = Shapes() };
         if (!game.Cinematic && game is IProfileGame player)
             player.Profile.OpenBrowser(ReadProfile, WriteProfile);
         _session = new GameSession(game, seed);
@@ -143,7 +151,7 @@ internal static partial class Program
     [JSExport]
     public static int Configure(int seed, string trace)
     {
-        var game = new ProjectGame();
+        var game = new ProjectGame { DebugDraw = Shapes() };
         _session = trace.Length == 0 ? new GameSession(game, seed) : GameSession.Verify(game, trace);
         return _session.LastTick;
     }
@@ -167,6 +175,7 @@ internal static partial class Program
         var (game, next) = Named(() =>
         {
             var game = (Mantis.Game.Game)Activator.CreateInstance(assembly.GetType(typeof(ProjectGame).FullName!, throwOnError: true)!)!;
+            game.DebugDraw = Shapes();
             return (game, new GameSession(game, _session?.Game.Seed ?? seed));
         });
         if (_session?.Game is { } running)
@@ -203,7 +212,7 @@ internal static partial class Program
         var next = _next!;
         _next = null;
         next.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        var scene = next.Game.Draw(is3D, (float)aspect, (float)yaw, 1);
+        var scene = next.Game.DrawFrame(is3D, (float)aspect, (float)yaw, 1);
         Renderer.ResetHistory();
         Renderer.Render(scene);
         (_session, _code) = (next, _nextCode);
@@ -591,6 +600,6 @@ internal static partial class Program
         float at = (float)Math.Clamp(blend, 0, 1);
         Renderer.Trace?.Blended(at);
         Renderer.Trace?.Enter(FramePhase.Scene);
-        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, at));
+        Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
     }
 }

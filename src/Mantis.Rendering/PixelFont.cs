@@ -40,11 +40,10 @@ public static class PixelFont
             {
                 if (c != ' ')
                 {
-                    int index = Symbols.IndexOf(c is >= 'a' and <= 'z' ? (char)(c - 32) : c);
-                    if (index < 0) index = Symbols.IndexOf('?');
+                    var glyph = Columns(c);
                     for (int col = 0; col < 5; col++)
                     {
-                        int bits = Font[index * 5 + col];
+                        int bits = glyph[col];
                         for (int row = 0; row < 7;)
                         {
                             if ((bits & 1 << row) == 0) { row++; continue; }
@@ -58,6 +57,14 @@ public static class PixelFont
             }
             y += LineHeight;
         }
+    }
+
+    /// <summary>The five columns of a letter, one bit per pixel, low bit at the top.</summary>
+    internal static ReadOnlySpan<byte> Columns(char c)
+    {
+        int index = Symbols.IndexOf(c is >= 'a' and <= 'z' ? (char)(c - 32) : c);
+        if (index < 0) index = Symbols.IndexOf('?');
+        return Font.AsSpan(index * 5, 5);
     }
 
     private const string Symbols = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" +
