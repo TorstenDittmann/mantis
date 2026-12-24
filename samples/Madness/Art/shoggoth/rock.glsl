@@ -2,7 +2,9 @@
 // Vertex colour: r how polished it is. Kind of the instance: 0 rock, 1 a slab with a sign, whose instance colour is (points of its star, seed).
 //   dots   where on a wall something has written with slime, and how far that reaches
 //   trail  where the shoggoth is, and how much slime lies there
-float lumps(vec3 p) { return .5 * (noise2(p.xy + p.z * .73) + noise2(p.yz * 1.03 - p.x * .61 + 17.)); }
+// The grid of the noise stands askew to the walls, or it would show as a weave.
+const mat3 askew = mat3(.8138, .4698, -.3420, -.5438, .8232, -.1632, .2049, .3188, .9254);
+float lumps(vec3 p) { p = askew * p; return .5 * (noise2(p.xy + p.z * .73) + noise2(p.yz * 1.03 - p.x * .61 + 17.)); }
 // Metres that the surface stands out.
 float relief(vec3 p, float polish) {
     float soft = lumps(p * .9) * .16 + lumps(p * 2.3 + 5.) * .035;
@@ -30,7 +32,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 color = mix(vec3(.040, .047, .049), vec3(.125, .128, .115), layer * layer * 1.5) * (.75 + .5 * grain); color = mix(color, vec3(.33, .34, .30), vein * .75); color *= mix(1.25, .8, polish);
     float rough = mix(.88 - .2 * layer, .17 + .20 * lumps(p * 1.3 + 30.) + .15 * layer, polish);
     // Slime: a thin skin that lies in pools on the floor, hangs from the roof and shimmers like oil.
-    float wet = lumps(p * 1.1 + 80.) + .25 * (lumps(p * 5.) - .5) + .10 * abs(n.y), film = smoothstep(.50, .62, wet) * polish * (slab ? .3 : 1.), fresh = trail.w * smoothstep(9., 2., distance(p, trail.xyz)); film = max(film, fresh * smoothstep(.30, .42, wet));
+    float wet = lumps(p * 1.1 + 80.) + .22 * (lumps(p * 2.7 + 11.) - .5) + .10 * abs(n.y), film = smoothstep(.44, .70, wet) * polish * (slab ? .3 : 1.), fresh = trail.w * smoothstep(9., 2., distance(p, trail.xyz)); film = max(film, fresh * smoothstep(.22, .58, wet));
     float rim = 1. - max(dot(n, i.view), 0.); vec3 shine = thin(.7 + rim * 1.6 + wet * 2.6);
     color = mix(color, color * .55 + mix(vec3(.5), shine, .45) * vec3(.030, .040, .034), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
     vec3 glow = vec3(0.);

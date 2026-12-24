@@ -137,7 +137,7 @@ internal sealed class Taken(Shoggoth it) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var to = Vector3.Normalize(it.Feet + new Vector3(0, 2.3f, 0) - sight.Eye); float flare = Math.Clamp(_age / 30f, 0, 1) * (1 - Math.Clamp((_age - Looks) / 22f, 0, 1)); var side = Vector3.Normalize(Vector3.Cross(to, Vector3.UnitY));
-        sight.Lights.Add(LocalLight.Point(sight.Eye + side * .8f + new Vector3(0, .7f, 0), new Vector3(.75f, .9f, .5f) * 34 * flare, 9) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(sight.Eye - side * 1.1f - new Vector3(0, .3f, 0), new Vector3(.25f, .8f, .25f) * 16 * flare, 9) with { Scatter = 0 });
+        sight.Lights.Add(LocalLight.Point(sight.Eye + side * .8f + new Vector3(0, .7f, 0), new Vector3(.75f, .9f, .5f) * 34 * flare, 9) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(sight.Eye - side * 1.1f - new Vector3(0, .3f, 0), new Vector3(.3f, .66f, .3f) * 11 * flare, 9) with { Scatter = 0 });
     }
 }
 

@@ -70,9 +70,9 @@ internal sealed class ShoggothFlesh
     {
         var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY));
         // The whole front shines, not a point in it. A small one inside the rim lights the walls that it touches.
-        float beat = Look.Y * (.85f + .15f * MathF.Sin(Flow * 5)) * (1 + Pain.X * .6f + Pain.Y * 6); yield return LocalLight.Area(at + way * 1.6f, new Vector3(.25f, .75f, .22f) * 3 * beat, 11, way, Shape.X * 1.5f, Shape.Y * 1.5f) with { Specular = .6f };
-        yield return LocalLight.Point(at + way * .3f, new Vector3(.25f, .75f, .22f) * 1.3f * beat, 7) with { Specular = 0 };
-        float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .7f, .3f) * .5f * beat, 7) with { Specular = .3f };
+        float beat = Look.Y * (.85f + .15f * MathF.Sin(Flow * 5)) * (1 + Pain.X * .6f + Pain.Y * 6); yield return LocalLight.Area(at + way * 1.6f, new Vector3(.27f, .62f, .26f) * 2 * beat, 11, way, Shape.X * 1.5f, Shape.Y * 1.5f) with { Specular = .6f };
+        yield return LocalLight.Point(at + way * .3f, new Vector3(.27f, .62f, .26f) * .85f * beat, 7) with { Specular = 0 };
+        float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .6f, .3f) * .33f * beat, 7) with { Specular = .3f };
     }
 
     public void Draw(Scene scene, string id = "shoggoth")

@@ -19,9 +19,12 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 skin = normalize(normalize(f.way) - (pull - n * dot(pull, n)) * (1. - inside) * 1.3), view = i.view; float facing = max(dot(skin, view), 0.), rim = 1. - facing, top = clamp(dot(skin, n) * .5 + .5, 0., 1.), open = mix(.35, 1., max(top * top * inside, .8 * flesh * (1. - inside)));
     // Pores, small blisters and slime over everything.
     vec3 wet = vec3(noise2(q.xy * 21. + q.z * 9.), noise2(q.yz * 23. - q.x * 7.), noise2(q.zx * 22. + i.time * .6)) - .5, pore = vec3(noise2(q.xy * 71. - q.z * 33.), noise2(q.yz * 67. + q.x * 29.), noise2(q.zx * 73.)) - .5;
-    float crease = 1. - inside; vec3 bump = normalize(skin + wet * mix(.10, .42, crease) + pore * mix(.05, .26, crease));
+    // What is finer than a pixel is no shape any more but roughness, or the highlights would break into grains.
+    float dot2 = .0011 * distance(q, cameraPosition()) / max(facing, .25), fine = 1. - smoothstep(.10, .45, dot2 * 72.), finer = 1. - smoothstep(.10, .45, dot2 * 150.), big = inside * smoothstep(.12, .30, max(f.radius, 0.) / size1);
+    // A big bubble is stretched tight: one smooth wet film lies over its grain.
+    float crease = 1. - inside; vec3 bump = normalize(skin + wet * mix(mix(.10, .035, big), .42, crease) + pore * mix(mix(.05, .008, big), .26, crease) * fine);
     // Skin has a grain. It is only there when one is close enough to see it.
-    float close2 = 1. - smoothstep(2., 6., distance(q, cameraPosition())); if (close2 > 0.) bump = normalize(bump + (vec3(noise2(q.xy * 210. + q.z * 90.), noise2(q.yz * 200. - q.x * 80.), noise2(q.zx * 220. + q.y * 70.)) - .5) * .30 * close2);
+    float close2 = 1. - smoothstep(2., 6., distance(q, cameraPosition())); close2 *= finer * mix(1., .10, big); if (close2 > 0.) { vec3 a2 = askew * q * 150., b2 = askew * askew * q.yzx * 83.; bump = normalize(bump + ((vec3(noise2(a2.xy + a2.z * .31), noise2(a2.yz + 7. - a2.x * .27), noise2(a2.zx + 13. + a2.y * .29)) - .5) * .13 + (vec3(noise2(b2.xy - b2.z * .37), noise2(b2.yz + 3. + b2.x * .33), noise2(b2.zx + 19. - b2.y * .35)) - .5) * .13) * close2); }
     vec3 dir = f.radius > 0. ? normalize(q - f.centre) : n; float r = max(f.radius, .001);
     // Into the bubble: the ray bends at the skin, passes what swims inside and meets the far side.
     vec3 into = refract(-view, bump, 1. / 1.35); float through = 2. * r * max(-dot(into, dir), 0.); vec3 far = q + into * through;
@@ -39,7 +42,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float wave = noise2(q.xy * .55 + vec2(0., i.time * .5)) * .6 + noise2(q.zy * .9 - i.time * .35) * .4; wave = smoothstep(.42, .75, wave); glow += green * look.y * (.004 + .030 * wave * wave) * (.35 + .65 * inside) * (.3 + .7 * rim);
     // Black, like oil on water: the body swallows the light, and only the wet skin breaks it into colours.
     vec3 tint = film(.55 + rim * 1.3 + noise2(q.xy * 2.1 + q.z) * 1.1 + tone * .5), jelly = mix(vec3(.060, .072, .052), vec3(.165, .105, .080), noise2(q.xz * 3.1 + q.y * 2.3)) * mix(1., 1.6 + 2.2 * flesh, crease);
-    s.metallic = mix(.30, .06, crease); s.baseColor = mix(jelly, mix(vec3(.42), tint, .38) * vec3(.36, .42, .40), mix(.30, .08, crease) + .30 * rim); s.roughness = mix(mix(.20, .38, noise2(q.xz * 6. + q.y * 5.)), .30, crease); s.specular = 1.;
+    s.metallic = mix(.30, .06, crease); s.baseColor = mix(jelly, mix(vec3(.42), tint, .38) * vec3(.36, .42, .40), mix(.30, .08, crease) + .30 * rim); s.roughness = mix(mix(mix(.17, .34, noise2(q.xz * 6. + q.y * 5.)), .15, big * .8), .30, crease); s.roughness = sqrt(s.roughness * s.roughness + (1. - fine) * mix(.012, .05, crease) + (1. - finer) * .010 * (1. - big)); s.specular = 1.;
     // Vessels under the skin of the bigger bubbles.
     vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 7. + f.id.xy * 20., .13), .55 * vessels(on2 * 19. + f.id.yz * 20., .15)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.)) * (own);
     s.baseColor = mix(s.baseColor, vec3(.050, .012, .014), vein * .6); glow *= 1. - .7 * vein; s.baseColor *= .30 + .55 * noise2(q.yz * 5. + q.x * 3.);
