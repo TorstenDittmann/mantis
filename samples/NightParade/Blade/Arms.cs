@@ -9,7 +9,7 @@ namespace MantisProject.Blade;
 internal static class Arms
 {
     private static readonly Limbs Limbs = new();
-    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(5, 2.6f, .9f)));
+    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(11, 7.5f, 3.6f)));
 
     public static void Draw(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
@@ -53,14 +53,19 @@ internal static class Arms
     // Iron on steel. Every spark flies on its own arc, and is as long as it is quick.
     private static void Sparks(Scene scene, Vector3 at, in Matrix4x4 eyes, float age)
     {
-        var all = new List<Instance>(); float t = age / 60;
-        for (int i = 0; i < 40; i++)
+        var all = new List<Instance>(); float t = age / 60; const float Air = 7, Down = 9;
+        for (int i = 0; i < 26; i++)
         {
             float A(float k) => MathF.Abs(MathF.Sin(i * 12.9898f + k * 78.233f) * 43758.547f) % 1;
-            float life = .12f + .25f * A(1); if (t > life) continue;
-            var way = Vector3.TransformNormal(new Vector3(A(2) * 2 - 1.2f, A(3) * 1.6f - .4f, -(A(4) * 1.4f - .3f)), eyes) * (1.5f + 5 * A(5)); var speed = way * MathF.Exp(-4 * t) - Vector3.UnitY * 6 * t;
-            var p = at + way * ((1 - MathF.Exp(-4 * t)) / 4) - Vector3.UnitY * 3 * t * t; float long_ = MathF.Max(.004f, speed.Length() * .011f), thin = .0016f * (1 - t / life) + .0004f;
-            all.Add(new(Matrix4x4.CreateScale(thin, long_, thin) * Canvas.Upright(Vector3.Normalize(speed + new Vector3(0, .001f, 0))) * Matrix4x4.CreateTranslation(p), Vector4.One));
+            float life = .07f + .14f * A(1); if (t > life) continue;
+            var way = Vector3.TransformNormal(new Vector3(A(2) * 2 - 1.2f, A(3) * 1.6f - .3f, -(A(4) * 1.4f - .4f)), eyes) * (1.5f + 8 * A(5) * A(5)); var from = at;
+            Vector3 At(float s) => from + way * ((1 - MathF.Exp(-Air * s)) / Air) - Vector3.UnitY * (Down * s * s);
+            // A trail of three pieces, so that it bends as it falls.
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3 a = At(MathF.Max(0, t - .007f * k)), b = At(MathF.Max(0, t - .007f * (k + 1))); var d = a - b; float l = d.Length(); if (l < .0004f) continue;
+                float thin = .00105f * (1 - t / life) * (1 - .28f * k) + .00018f; all.Add(new(Matrix4x4.CreateScale(thin, l * 1.04f, thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2), Vector4.One));
+            }
         }
         if (all.Count > 0) scene.Batches.Add(new(Spark, [.. all]) { FirstPerson = true });
     }

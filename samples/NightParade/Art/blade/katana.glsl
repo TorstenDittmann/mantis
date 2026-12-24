@@ -14,11 +14,14 @@ void surface(inout Surface s, SurfaceInput i) {
     // Folded steel: long grain like wood, with a knot now and then.
     float knots = noise2(vec2(y * 34., d * 420.)), grain = noise2(vec2(y * 120. + 5. * knots, d * 5200. + 16. * knots)), hair = noise2(vec2(y * 2600., d * 2600.));
     float hard = smoothstep(line + .0007, line - .0007, d + .0009 * (noise2(vec2(y * 900., d * 900.)) - .5)) * (1. - burnished), mist = exp(-abs(d - line) * 900.) * (1. - burnished);
-    color = mix(vec3(.46, .475, .50), vec3(.70, .71, .72), hard); color = mix(color, vec3(.40, .41, .43), burnished); color += .10 * mist * hair; color *= 1. - .10 * (1. - hard) * (1. - burnished) * grain;
+    color = mix(vec3(.37, .385, .41), vec3(.80, .80, .79), hard); color = mix(color, vec3(.40, .41, .43), burnished); color += .10 * mist * hair; color *= 1. - .10 * (1. - hard) * (1. - burnished) * grain;
     rough = mix(.205 + .05 * grain, .36, hard); rough = mix(rough, .085, burnished); rough = mix(rough, .27, point_ * (1. - hard)); rough += .10 * mist * hair; s.metallic = 1.;
     // The very edge catches light, and a few fine scratches run along with the cuts.
     rough = mix(rough, .16, smoothstep(.0009, .0002, d)); float scar = smoothstep(.93, .97, noise2(vec2(y * 21. + d * 900., d * 3300. - y * 140.))) * (1. - burnished); rough += .12 * scar;
     bumped = normalize(n + (vec3(noise2(vec2(y * 70., d * 260.)), noise2(vec2(y * 60. + 4., d * 300.)), noise2(vec2(y * 80. + 9., d * 240.))) - .5) * .012);
+    // What it mirrors: dark trunks around the horizon, leaves above them with sky between, and the ground.
+    vec3 seen = reflect(-i.view, bumped); float round_ = atan(seen.x, seen.z), trunks = smoothstep(.38, .62, noise2(vec2(round_ * 17., 2.)) * .7 + noise2(vec2(round_ * 43., 5.)) * .3), crowns = smoothstep(.40, .66, noise2(vec2(round_ * 15., seen.y * 17.)));
+    float wood = seen.y < 0. ? mix(.70, .50, smoothstep(0., -.35, seen.y)) : mix(mix(.38, 1.25, trunks), mix(.55, 1.7, crowns), smoothstep(.12, .38, seen.y)); color *= mix(1., wood, .85 * (1. - .55 * hard) * (1. - .5 * burnished));
     float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float run = noise2(vec2(y * 26., 2.)) * .5 + noise2(vec2(y * 90., d * 260.)) * .32 + .28 * smoothstep(.15, .75, y), lies = smoothstep(1. - blood * .72, 1.03 - blood * .72, run + .20 * smoothstep(.012, .0, d)); float thick = smoothstep(.985 - blood * .72, 1.25 - blood * .72, run + .20 * smoothstep(.012, .0, d) + .10 * noise2(vec2(y * 420., d * 700.))); color = mix(color, mix(color * vec3(.42, .030, .022), vec3(.030, .0016, .0014), thick), lies); rough = mix(rough, mix(.30, .12, thick), lies); s.metallic *= 1. - lies * mix(.25, .97, thick); }
     float glow = i.instance.z; s.emissive += glow * vec3(1., .30, .06) * (mist * 1.2 + .25 * hard);
 #elif defined(MATERIAL_BRASS)

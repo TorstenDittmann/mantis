@@ -418,6 +418,7 @@ internal sealed class Ape : Foe
         else { Fury = 1800; if (Mood is Mood.Stalk or Mood.Approach) _wait = 0; _game.Cue("roar", Head, 1.2f); }
     }
 
+    public override bool Hard(int part) => (Part)part == Part.Head;
     public override float Wound(int part, float force, Vector3 at, string how) => Wound((Part)part, force, at, how);
     public float Wound(Part part, float force, Vector3 at, string how)
     {

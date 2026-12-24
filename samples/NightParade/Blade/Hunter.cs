@@ -39,7 +39,8 @@ internal sealed class Hunter(ProjectGame game)
     private int _drag, _guard = 999, _dodge, _broken, _still, _stabs, _wantStep;
     private Vector3 _push, _dash;
     private Carry _from, _speed;
-    private float _through;
+    // How far the hands are through the stroke, and how far the blade is, which a body holds back.
+    private float _through, _steel;
     private bool _cut, _next, _wide, _stuck;
     private float _stride;
 
@@ -136,13 +137,13 @@ internal sealed class Hunter(ProjectGame game)
             case Act.Draw:
                 if (Ticks < Draws) break;
                 if (held && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + 13; if (Ticks == Draws + 14) game.Cue("ready", Eyes); break; }
-                Go(Act.Cut); _cut = _stuck = false; _through = 0;
+                Go(Act.Cut); _cut = _stuck = false; _through = _steel = 0; _drag = 0;
                 game.Cue(Heavy ? "whoosh-big" : "whoosh", Eyes + Sight, Heavy ? 1.1f : .8f);
                 _push += Scale(Ahead, (Way == Way.Thrust ? .055f : .04f) * (Seated ? 0 : 1) * (Heavy ? 1.6f : 1));
                 break;
             case Act.Cut:
                 if (fire) _next = true;
-                if (_through >= 1) { Go(Act.Recover); if (!_cut) Streak = 0; }
+                if (_steel >= 1) { Go(Act.Recover); if (!_cut) { Streak = 0; _push += Scale(Ahead, Heavy ? .03f : .016f); } }
                 break;
             case Act.Recover:
                 if (fire) _next = true;
@@ -195,9 +196,10 @@ internal sealed class Hunter(ProjectGame game)
         }
         if (Act is Act.Cut)
         {
-            // A body holds the steel for a moment.
-            _through = MathF.Min(1, _through + (_drag > 0 ? .45f : 1) / (Swing + (Heavy ? 1 : 0))); if (_drag > 0) _drag--;
-            Sword = Strokes.Cut(Way, _through);
+            // A body holds the steel. The hands go on a little, so the wrists give, and then it breaks through and the blade catches up.
+            float step = 1f / (Swing + (Heavy ? 1 : 0)); bool held = _drag > 0; if (held) _drag--;
+            _through = MathF.Min(1, _through + step * (held ? .26f : 1)); _steel = MathF.Min(_through, _steel + step * (held ? .03f : _cut ? 2.1f : 1));
+            Sword = Strokes.Cut(Way, _steel) with { Hilt = Strokes.Cut(Way, _through).Hilt };
             Bite();
             return;
         }
@@ -226,7 +228,7 @@ internal sealed class Hunter(ProjectGame game)
             _cut = true;
             Streak++; Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
             float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones);
-            _drag = Heavy ? 4 : 3; if (Blows.Count >= 12) Blows.RemoveAt(0);
+            _drag = foe.Hard(hit.Part) ? 10 : Heavy ? 5 : 4; if (Blows.Count >= 12) Blows.RemoveAt(0);
             Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;

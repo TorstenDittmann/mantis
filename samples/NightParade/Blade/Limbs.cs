@@ -82,7 +82,12 @@ internal sealed class Limbs
         if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); }
         if (far < .16f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.16f - far); way = wrist - shoulder; far = way.Length(); }
         way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); float raised = Math.Clamp((wrist.Y + .08f) / .28f, 0, 1); var pole = Vector3.Lerp(new(.55f, -1, .25f), new(1.5f, -.25f, -.1f), raised) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
-        float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a)); var elbow = shoulder + way * a + pole * h;
+        float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a));
+        // The elbow swings around the line from shoulder to wrist to where the wrist has to bend least, but not far from where it hangs.
+        var across = Vector3.Cross(way, pole); float Cost(float s) { var (sin, cos) = MathF.SinCos(s); var f = Vector3.Normalize(wrist - shoulder - way * a - (pole * cos + across * sin) * h); float bent = MathF.Acos(Math.Clamp(Vector3.Dot(f, hand), -1, 1)); return bent * bent + 4 * MathF.Max(0, bent - .9f) * MathF.Max(0, bent - .9f) + .22f * s * s; }
+        const float Step = .16f; float best = 0, least = float.MaxValue; for (int i = -9; i <= 9; i++) { float cost = Cost(i * Step); if (cost < least) (best, least) = (i * Step, cost); }
+        float below = Cost(best - Step), above = Cost(best + Step), curve = below + above - 2 * least; if (curve > 1e-5f) best += Math.Clamp((below - above) / (2 * curve), -.5f, .5f) * Step;
+        pole = pole * MathF.Cos(best) + across * MathF.Sin(best); var elbow = shoulder + way * a + pole * h;
         var u = Vector3.Normalize(elbow - shoulder); var f = Vector3.Normalize(wrist - elbow); var bones = side.Bones; var upper = Facing(u, -pole + u * .01f); var bend = Vector3.Cross(u, f); var fore = bend.LengthSquared() < 1e-5f ? upper : Quaternion.Normalize(Between(u, f) * upper);
         // The forearm shares the turn of the hand, more and more toward the wrist.
         var rest = Quaternion.Conjugate(fore) * turn; float roll = 2 * MathF.Atan2(rest.Z, rest.W); if (roll > MathF.PI) roll -= MathF.Tau; if (roll < -MathF.PI) roll += MathF.Tau;
