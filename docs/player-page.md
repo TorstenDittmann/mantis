@@ -40,6 +40,9 @@ This is the smallest page that works:
 | `#start` | The loaded game waits for a click on it. That click also lets the sound play and, with a mouse in a [CommandGame](commands.md), takes the pointer |
 | `#again` | Appears when the game is complete and starts a new one. Without it the game starts again by itself |
 | `#mute`, `#full` | Turn the sound off and fill the screen. `#mute` holds an icon that uses the symbols `#speaker` and `#silent` |
+| `#loaded` with `data-preparing` | Shows your own words instead of "Preparing" while the game builds its first scene |
+| `canvas` with `data-pointer="free"` | Never takes the pointer, for a CommandGame that does not look around with the mouse |
+| `canvas` with `data-pointer="follow"` | Passes on mouse movement before the first click too, for a game that draws its own pointer in its menus |
 | `#look-hint` | Tells the player to click to look around, in games that take the pointer |
 | `[data-input]`, `[data-command]` | Touch buttons for a direction or a command |
 
@@ -49,4 +52,8 @@ Style the page with these classes on `body`: `loading`, `waiting` for the click 
 
 The export copies license texts from `Assets/`, and from beside fonts in `Art/`, into `licenses/`. The name must contain `OFL` or `LICENSE`, such as `ui-OFL.txt`. Credits from the asset recipe go into `ASSETS.txt`. With `--player`, the project's `ASSETS.md` also goes beside the page as `CREDITS.txt`.
 
-[The Expedition](../samples/Expedition/Web) has a page of its own.
+## Examples
+
+[The Expedition](../samples/Expedition/Web) has a page of its own. [Spanbreaker](../samples/Spanbreaker/Web/release.cs) and [Oathbreaker](../samples/Oathbreaker/Web/release.cs) also make their textures or models smaller for the web, in a script that calls the same export.
+
+Serve `.wasm` files as `application/wasm` and compressed. Browsers keep the compiled game for the next visit only with that type.
