@@ -1,0 +1,194 @@
+using System.Numerics;
+using Mantis.Game;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject.Tale;
+
+/// <summary>
+/// The hand that writes everything on the picture: one typeface for words, one brush for names, strokes instead of bars and
+/// red stamps for the keys. Nothing gets a box. A soft shadow keeps light words readable on snow and on a white mane.
+/// </summary>
+internal sealed class Ink
+{
+    public static readonly Vector4 Paper = new(.95f, .92f, .84f, 1), Warm = new(1, .90f, .70f, 1), Faint = new(.80f, .78f, .72f, 1), Vermilion = new(.76f, .17f, .10f, 1), Black = new(.055f, .045f, .04f, 1);
+    private static readonly Typeface Mincho = new(Assets.Load(typeof(ProjectGame).Assembly).Font("mincho")), Brush = new(Assets.Load(typeof(ProjectGame).Assembly).Font("brush"));
+    private static readonly Dictionary<(string, float, bool, float, float), TextLayout> Laid = [];
+
+    public Hud Hud { get; } = new(640, 360);
+    public float Wide => Hud.Width;
+    public float High => Hud.Height;
+
+    // ---------------------------------------------------------------- words
+
+    public static TextLayout Lay(string text, float size, float width = 9999, bool brush = false, float lines = 1.42f)
+    {
+        var key = (text, size, brush, width, lines);
+        if (Laid.TryGetValue(key, out var known)) return known;
+        if (Laid.Count > 900) Laid.Clear();
+        return Laid[key] = TextLayout.Create(text, new TextStyle(brush ? Brush : Mincho, size) { LineHeight = brush ? 1.1f : lines, LetterSpacing = brush ? 0 : size * .012f }, width);
+    }
+
+    /// <summary>Light words on the world, with a shadow that has no edge.</summary>
+    public void Say(TextLayout text, float x, float y, Vector4 color)
+    {
+        float s = text.Style.Size;
+        for (int ring = 0; ring < 2; ring++)
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * MathF.Tau / 8 + ring * .39f, r = s * (ring == 0 ? .055f : .13f);
+                Hud.Text(text, x + MathF.Cos(a) * r, y + MathF.Sin(a) * r + s * .03f, new(0, 0, 0, color.W * (ring == 0 ? .17f : .07f)));
+            }
+        Hud.Text(text, x, y, color);
+    }
+    public void Say(string text, float x, float y, float size, Vector4 color) => Say(Lay(text, size), x, y, color);
+
+    /// <summary>Dark words on paper.</summary>
+    public float Write(string text, float x, float y, float size, Vector4 color, float width = 9999, bool brush = false, float lines = 1.3f)
+    {
+        var laid = Lay(text, size, width, brush, lines); Hud.Text(laid, x, y, color); return laid.Height;
+    }
+
+    /// <summary>Signs of the brush from top to bottom. They appear one after the other while <paramref name="shown"/> goes from 0 to 1.</summary>
+    public float Column(string signs, float x, float y, float size, Vector4 color, float shown = 1, bool shadow = true)
+    {
+        for (int i = 0; i < signs.Length; i++)
+        {
+            float a = Math.Clamp(shown * (signs.Length + 1.5f) - i, 0, 1.5f) / 1.5f; if (a <= 0) break;
+            var sign = Lay(signs[i].ToString(), size, brush: true);
+            if (shadow) Say(sign, x - sign.Width / 2, y + i * size * 1.02f, color with { W = color.W * a }); else Hud.Text(sign, x - sign.Width / 2, y + i * size * 1.02f, color with { W = color.W * a });
+        }
+        return signs.Length * size * 1.02f;
+    }
+
+    // ---------------------------------------------------------------- words with keys in them
+
+    /// <summary>What the hands press for a word in brackets. Mouse buttons are drawn, everything else is a stamp.</summary>
+    private static readonly Dictionary<string, string[]> Keys = new()
+    {
+        ["fire"] = ["<"], ["guard"] = [">"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"]
+    };
+    private readonly record struct Piece(string Word, string Key, float Width, bool Glued);
+
+    private static List<List<Piece>> Break(string text, float size, float width)
+    {
+        var rows = new List<List<Piece>> { new() }; float x = 0, gap = size * .30f;
+        foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pieces = new List<Piece>();
+            if (word.StartsWith('[') && word.IndexOf(']') is > 0 and var end && Keys.TryGetValue(word[1..end], out var keys))
+            {
+                foreach (string key in keys) pieces.Add(new("", key, KeyWidth(key, size), false));
+                if (end + 1 < word.Length) pieces.Add(new(word[(end + 1)..], "", Lay(word[(end + 1)..], size).Width, true));
+            }
+            else pieces.Add(new(word, "", Lay(word, size).Width, false));
+            float all = pieces.Sum(p => p.Width + (p.Glued ? 0 : gap));
+            if (x > 0 && x + all - gap > width) { rows.Add([]); x = 0; }
+            rows[^1].AddRange(pieces); x += all;
+        }
+        return rows;
+    }
+    private static float Length(List<Piece> row, float size) => row.Sum(p => p.Width) + row.Skip(1).Count(p => !p.Glued) * size * .30f;
+
+    /// <summary>
+    /// Words in the middle that grow upward from <paramref name="bottom"/>, with a key in place of each [word in brackets].
+    /// The rows are about equally long, because one single word on a line of its own is ugly. Returns where they begin.
+    /// </summary>
+    public float Middle(string text, float bottom, float size, Vector4 color, float width = 330)
+    {
+        if (color.W <= .01f || text == "") return bottom;
+        var rows = Break(text, size, width);
+        if (rows.Count > 1) for (float less = width - 12; less > width * .5f && Break(text, size, less) is var even && even.Count == rows.Count; less -= 12) rows = even;
+        float step = size * 1.42f, top = bottom - rows.Count * step, widest = rows.Max(r => Length(r, size));
+        Pool(Wide / 2, (top + bottom) / 2, widest / 2 + size * 6, rows.Count * step / 2 + size * 2.0f, .34f * color.W);
+        for (int i = 0; i < rows.Count; i++) Row(rows[i], (Wide - Length(rows[i], size)) / 2, top + i * step, size, color);
+        return top;
+    }
+    /// <summary>One line with keys in it, from the left. Returns its length.</summary>
+    public float Line(string text, float x, float y, float size, Vector4 color, bool measure = false)
+    {
+        var row = Break(text, size, 9999)[0]; if (!measure) Row(row, x, y, size, color); return Length(row, size);
+    }
+    private void Row(List<Piece> row, float x, float y, float size, Vector4 color)
+    {
+        bool first = true;
+        foreach (var p in row)
+        {
+            if (!first && !p.Glued) x += size * .30f; first = false;
+            if (p.Key != "") Key(p.Key, x, y + size * .10f, size, color.W); else Say(Lay(p.Word, size), x, y, color);
+            x += p.Width;
+        }
+    }
+
+    private static float KeyWidth(string key, float size) => key is "<" or ">" ? size * .86f : MathF.Max(size * 1.18f, Lay(key, size * .78f).Width + size * .62f);
+
+    /// <summary>A key as a stamp: vermilion, a little worn, the letter in paper.</summary>
+    public void Key(string key, float x, float y, float size, float strength)
+    {
+        float wide = KeyWidth(key, size), high = size * 1.18f;
+        if (key is "<" or ">")
+        {
+            // A mouse with one button inked in.
+            Hud.Panel(new(x + .3f, y + .4f, wide, high), new(new(0, 0, 0, .35f * strength), Radius: wide / 2));
+            Hud.PushClip(new(key == "<" ? x : x + wide / 2, y, wide / 2, high * .46f)); Hud.Panel(new(x, y, wide, high), new(Vermilion with { W = strength }, Radius: wide / 2)); Hud.PopClip();
+            Hud.Panel(new(x, y, wide, high), new(default, Paper with { W = .92f * strength }, size * .075f, wide / 2));
+            Hud.Fill(new(x + wide / 2 - size * .035f, y, size * .07f, high * .46f), Paper with { W = .92f * strength });
+            return;
+        }
+        Hud.Image(new(x - .4f, y - .2f, wide + 1.4f, high + 1.4f), Strokes.Stamp, tint: new(0, 0, 0, .4f * strength));
+        Hud.Image(new(x, y, wide, high), Strokes.Stamp, tint: Vermilion with { W = strength });
+        var letter = Lay(key, size * .78f);
+        Hud.Text(letter, x + (wide - letter.Width) / 2, y + high / 2 - size * .78f * .74f, new(1, .96f, .88f, strength));
+    }
+
+    // ---------------------------------------------------------------- strokes and stains
+
+    /// <summary>A soft darkness without an edge, to rest light words on.</summary>
+    public void Pool(float x, float y, float wide, float high, float strength) => Hud.Image(new(x - wide, y - high, wide * 2, high * 2), Strokes.Soft, tint: new(.01f, .012f, .02f, strength));
+
+    /// <summary>A stroke of the brush that is as long as what is left. Its end is always dry.</summary>
+    public void Stroke(float x, float y, float wide, float high, float full, Vector4 color)
+    {
+        full = Math.Clamp(full, 0, 1); if (full <= .004f) return;
+        const float Wet = .62f; var t = Strokes.Stroke; float tail = MathF.Min(wide * full, wide * .26f), body = wide * full - tail, share = body / (wide - wide * .26f);
+        if (body > .5f) Hud.Image(new(x, y, body, high), t, new(0, 0, t.Width * Wet * share, t.Height), color);
+        Hud.Image(new(x + body, y, tail, high), t, new(t.Width * (body > .5f ? Wet : 0), 0, t.Width * (body > .5f ? 1 - Wet : 1), t.Height), color);
+    }
+
+    public void Edges(Vector4 color) { if (color.W > .004f) Hud.Image(new(0, 0, Wide, High), Strokes.Edge, tint: color); }
+    public void FromLeft(float wide, Vector4 color) => Hud.Image(new(0, 0, wide, High), Strokes.Wash, tint: color);
+}
+
+/// <summary>The few painted shapes behind the words, made once from numbers. All are white, and only how much they cover differs.</summary>
+internal static class Strokes
+{
+    private static float Noise(float x, float y, uint seed) => SeededNoise.Value(new Vector2(x, y), seed);
+    private static float Step(float a, float b, float at) { at = Math.Clamp((at - a) / (b - a), 0, 1); return at * at * (3 - 2 * at); }
+    private static UiTexture Paint(int wide, int high, Func<float, float, float> cover)
+    {
+        var all = new byte[wide * high * 4];
+        for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) { int i = (y * wide + x) * 4; all[i] = all[i + 1] = all[i + 2] = 255; all[i + 3] = (byte)(Math.Clamp(cover((x + .5f) / wide, (y + .5f) / high), 0, 1) * 255 + SeededNoise.Hash(x, y) % 100 / 100f); }
+        return new(wide, high, UiTextureFormat.Rgba, all);
+    }
+
+    /// <summary>One pull of a flat brush: a round start, bristles, and paper that shows through where it runs dry.</summary>
+    public static readonly UiTexture Stroke = Paint(512, 48, (u, v) =>
+    {
+        float y = v * 2 - 1, wave = .09f * (Noise(u * 5, 0, 3) - .5f), half = .78f * MathF.Sqrt(Step(-.012f, .035f, u)) + .10f * (Noise(u * 9, y > 0 ? 4 : 7, 5) - .5f);
+        float body = Step(half + .07f, half - .07f, MathF.Abs(y + wave)), hair = Noise(u * 5, v * 21, 11) * .65f + Noise(u * 14, v * 44, 12) * .35f, dry = Step(.58f, 1.02f, u);
+        return body * Step(dry * 1.05f - .16f, dry * 1.05f + .05f, hair) * (.86f + .14f * hair);
+    });
+    public static readonly UiTexture Stamp = Paint(64, 64, (u, v) =>
+    {
+        float x = MathF.Abs(u * 2 - 1), y = MathF.Abs(v * 2 - 1), rough = (Noise(u * 11, v * 11, 21) - .5f) * .10f, edge = MathF.Pow(MathF.Pow(x, 7) + MathF.Pow(y, 7), 1 / 7f) + rough;
+        return Step(1, .90f, edge) * (1 - .55f * Step(.78f, .95f, Noise(u * 17, v * 17, 22)));
+    });
+    public static readonly UiTexture Soft = Paint(96, 48, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(1, 0, MathF.Sqrt(x * x + y * y)); });
+    /// <summary>What closes in from the edges when one is hurt.</summary>
+    public static readonly UiTexture Edge = Paint(256, 144, (u, v) =>
+    {
+        float x = u * 2 - 1, y = v * 2 - 1, far = MathF.Pow(MathF.Pow(MathF.Abs(x), 2.6f) + MathF.Pow(MathF.Abs(y), 2.6f), 1 / 2.6f), run = Noise(u * 9, v * 7, 31) * .6f + Noise(u * 23, v * 17, 32) * .4f;
+        return Step(.62f, 1.18f, far + (run - .5f) * .34f);
+    });
+    public static readonly UiTexture Wash = Paint(256, 64, (u, v) => Step(1, .15f, u + (Noise(u * 6, v * 3, 41) - .5f) * .12f));
+}

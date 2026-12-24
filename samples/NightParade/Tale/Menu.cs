@@ -189,29 +189,35 @@ public abstract class MenuGame : CommandGame, IProfileGame
 
     // ---------------------------------------------------------------- the picture
 
-    private readonly Hud _hud = new(640, 360);
+    private readonly Ink _ink = new();
 
-    /// <summary>Draw the menu over a finished scene.</summary>
+    /// <summary>Draw the menu over a finished scene: names in the brush, a stroke of vermilion under the line that is chosen, and the world beside it.</summary>
     protected Scene DrawMenu(Scene scene, float aspect)
     {
         if (Stage == Stage.Play) return scene;
-        Vector4 white = new(1, 1, 1, 1), gray = new(.75f, .78f, .82f, 1), blue = new(.45f, .75f, 1, 1);
-        _hud.Begin(aspect);
-        _hud.Fill(new(0, 0, _hud.Width, _hud.Height), new(.03f, .04f, .06f, .6f));
-        _hud.Text(48, 48, _page != Page.Main ? _page.ToString() : Stage == Stage.Pause ? "Paused" : Title, white, 4);
-        float y = 112;
+        var hud = _ink.Hud; hud.Begin(aspect); float l = hud.Height;
+        if (Stage == Stage.Pause) hud.Fill(new(0, 0, hud.Width, l), new(.01f, .012f, .02f, .45f));
+        _ink.FromLeft(hud.Width * .72f, new(.012f, .012f, .02f, .86f));
+        bool title = Stage == Stage.Title && _page == Page.Main; float x = 112, y;
+        _ink.Column("百鬼夜行", 62, 62, 52, Ink.Paper with { W = title ? 1 : .55f });
+        if (title) { _ink.Say(Title, x, 66, 34, Ink.Paper); y = 150; }
+        else { _ink.Say(_page != Page.Main ? _page.ToString() : "The night waits", x, 64, 21, Ink.Paper); y = 104; }
         if (_page == Page.Controls)
+        {
             foreach (string line in Controls)
             {
-                _hud.Text(48, y, line, gray, 2);
-                y += 24;
+                // Before the bar the keys, behind it what they do.
+                var parts = line.Split('|'); _ink.Line(parts[0].Trim(), x, y, 8.5f, Ink.Paper); if (parts.Length > 1) _ink.Say(parts[1].Trim(), x + 74, y, 8.5f, Ink.Faint); y += 17;
             }
+            y += 8;
+        }
         foreach (var (i, row) in Rows().Index())
         {
-            _hud.Text(48, y + 8, (i == _focus ? "> " : "  ") + row.Text, i == _focus ? blue : white, 2);
-            y += 28;
+            var text = Ink.Lay(row.Text, 13); bool on = i == _focus;
+            if (on) _ink.Stroke(x - 7, y + 8.5f, text.Width + 22, 11, 1, Ink.Vermilion with { W = .92f });
+            _ink.Say(text, x, y, on ? new(1, .97f, .9f, 1) : Ink.Faint with { W = .82f }); y += 23;
         }
-        _hud.AppendTo(scene);
+        hud.AppendTo(scene);
         return scene;
     }
 }

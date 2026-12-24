@@ -143,6 +143,7 @@ internal sealed class MillersDaughter : Hunt
         }
         return true;
     }
+    public override bool Asks(ProjectGame w) => Of(w).Kappa is { Mood: KappaMood.Kneel, Ticks: >= 90 };
     public override bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at)
     {
         if (foe is not Kappa { Mood: KappaMood.Kneel } k) return false; if (k.Ticks > 90) End(w, Verdict.Killed); return true;
