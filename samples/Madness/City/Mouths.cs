@@ -89,15 +89,16 @@ internal sealed class Mouths(Vector3 origin) : Place
     }
 
     public override void Lay(World world, Level level) { }
-    public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
-    private void Raise()
+    public override IEnumerable<float> Load(World world) { foreach (float done in Raise()) yield return done; }
+    private IEnumerable<float> Raise()
     {
-        var look = Megalopolis.Wall(origin); _meshes = [.. Work.Each([.. Enumerable.Range(0, Shapes)], Build).Select(m => new Mesh(m.Vertices, m.Order) { Shading = look })]; var plan = Plan();
-        _all = [.. Enumerable.Range(0, Shapes).Select(s => plan.Where(p => p.Shape == s).Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationY(MathF.Atan2(p.Out.X, p.Out.Z)) * Matrix4x4.CreateTranslation(p.At - origin), Vector4.One)).ToArray())];
+        var made = new (Vertex[] Vertices, uint[] Order)[Shapes]; foreach (float done in Work.Steps([.. Enumerable.Range(0, Shapes)], Build, made)) yield return .9f * done;
+        var look = Megalopolis.Wall(origin); _meshes = [.. made.Select(m => new Mesh(m.Vertices, m.Order) { Shading = look })]; var plan = Plan();
+        _all = [.. Enumerable.Range(0, Shapes).Select(s => plan.Where(p => p.Shape == s).Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationY(MathF.Atan2(p.Out.X, p.Out.Z)) * Matrix4x4.CreateTranslation(p.At - origin), Vector4.One)).ToArray())]; yield return 1;
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_meshes == null) Raise(); for (int s = 0; s < Shapes; s++) if (_all[s].Length > 0) scene.Batches.Add(new(_meshes![s], _all[s]) { Id = "mouths" });
+        if (_meshes == null) foreach (float _ in Raise()) { } for (int s = 0; s < Shapes; s++) if (_all[s].Length > 0) scene.Batches.Add(new(_meshes![s], _all[s]) { Id = "mouths" });
         // Snow blows out of the four that are nearest.
         if (scene.Atmosphere is not { } air) return; var eye = sight.Eye; float seconds = sight.Seconds; scene.Atmosphere = air with { Volumes = [.. air.Volumes, .. All.Where(m => Vector3.Distance(m.At, eye) < 1500).OrderBy(m => Vector3.DistanceSquared(m.At, eye)).Take(4).Select(m => new FogVolume(m.At + m.Out * (96 + 8 * MathF.Sin(seconds * .7f + m.At.Z)), m.Wide * 4, .0028f, new(.95f)) { Drift = m.Out * 9, Billows = 1 })] };
     }
