@@ -69,7 +69,7 @@ public sealed class Tower : Set
         Vector3[] paints = [new(1.2f, 1.25f, 1.25f), new(.55f, .70f, .78f), new(1.18f, 1.06f, .8f), new(.68f, .8f, .66f)];
         for (int i = 0; i < 10; i++) { float x = i < 5 ? -34 - (i % 5) * 20 : 30 + (i % 5) * 20; Works.House(new(x, .05f, 1.5f), 0, 12, 8.5f, 1 + i % 2, i % 2 == 0 ? Stuff.Siding : Stuff.Clapboard, paints[i % 4], new(.55f + .1f * (i % 2), .54f, .54f), Dice.In(.85f, 1.1f), i is 0 or 5); }
         for (int i = 0; i < 12; i++) Works.House(new(-120 + i * 20, .05f, -46), i % 2 * PI, 11, 8, 1 + i % 3 / 2, Stuff.Siding, paints[(i * 3) % 4], new(.6f, .56f, .54f), .85f, false);
-        string[] cars = ["wagon-1984.2", "sedan-1980.0", "van-1992.2"];
+        string[] cars = ["wagon.2", "saloon.0", "van.2"];
         for (int i = 0; i < 6; i++) Park(cars[i % 3], new(-38 + i * 13 + Dice.In(-2, 2), .05f, i % 2 == 0 ? 15.6f : 20.8f), i % 2 == 0 ? PI / 2 : -PI / 2, i % 3 == 0 ? new(.05f, .06f, .08f) : i % 3 == 1 ? new(.52f, .53f, .53f) : new(.32f, .03f, .02f));
         for (int i = 0; i < 130; i++) { float x = Dice.In(-130, 130), z = i < 26 ? Dice.In(26, 40) : Dice.In(-120, -10); if (Abs(x) < 17 && z > -20) x += 34 * MathF.Sign(x + .01f); if (z > 25 && Abs(x - 22) < 22) z += 40; Tree(z > -45 && Abs(x) < 70 ? "sugar-maple.0" : i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.5f, 1), new Vector3(.55f, .68f, .42f) * Dice.In(.8f, 1.1f)); }
         for (int i = 0; i < 26; i++) Tree("hazel-shrub.0", new(Dice.In(-12, 52), 0, i < 20 ? Dice.In(70, 90) : Dice.In(26, 34)), Dice.In(.4f, .95f), new Vector3(.55f, .66f, .42f) * Dice.In(.8f, 1.1f));

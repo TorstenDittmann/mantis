@@ -25,7 +25,7 @@ public sealed class Props(Look look)
             uint at = (uint)g.V.Count; bool mirrored = world.GetDeterminant() < 0;
             foreach (var v in p.Mesh.Vertices)
             {
-                var q = Vector3.Transform(v.Position, world); min = Vector3.Min(min, q); max = Vector3.Max(max, q);
+                var q = Vector3.Transform(v.Position, world); if (p.MaterialName != "aerial") { min = Vector3.Min(min, q); max = Vector3.Max(max, q); }
                 g.V.Add(v with { Position = q, Normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal, normal)) });
             }
             g.U.AddRange(p.Mesh.Uv1 ?? p.Mesh.Vertices.Select(v => v.UV));

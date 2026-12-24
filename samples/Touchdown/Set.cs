@@ -203,7 +203,7 @@ public abstract class Set
                     if (Dice.Next() < dense) Far.House(new(x, .05f, line + Dice.In(-1.5f, 1.5f)), row == 0 ? 0 : PI); else for (int i = 0; i < 3; i++) Garden(x + Dice.In(-7, 7), line + Dice.In(-7, 7), Dice.In(.7f, 1.1f));
                     float back = row == 0 ? -1 : 1;
                     Garden(x + Dice.In(-9, 9), line + back * Dice.In(8, 14), Dice.In(.6f, 1.05f)); if (Dice.Next() < .75f) Garden(x + 10 + Dice.In(-1, 1), line - back * Dice.In(4, 8), Dice.In(.45f, .85f));
-                    if (Dice.Next() < .3f && Clear(x, line) > 25) Props.Add(Dice.Pick(4) switch { 0 => "sedan-1988.2", 1 => "van-1992.2", 2 => "wagon-1984.2", _ => "pickup-1989.2" }, Turned(new(x + Dice.In(-5, 5), .13f, row == 0 ? z - 2.9f : z - pitch + 2.9f), PI / 2 * (row == 0 ? 1 : -1)), Paint(), .7f);
+                    if (Dice.Next() < .3f && Clear(x, line) > 25) Props.Add(Dice.Pick(4) switch { 0 => "sedan.2", 1 => "van.2", 2 => "wagon.2", _ => "pickup.2" }, Turned(new(x + Dice.In(-5, 5), .13f, row == 0 ? z - 2.9f : z - pitch + 2.9f), PI / 2 * (row == 0 ? 1 : -1)), Paint(), .7f);
                 }
             }
             for (float x = x0; x < x1; x += 38) if (Free(x, z) && Clear(x, z) > 6) Far.Mast(new(x, 0, z + W + 3.2f), Vector3.UnitX, 38);

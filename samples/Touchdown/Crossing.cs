@@ -49,7 +49,7 @@ public sealed class Crossing : Set
         for (int i = 0; i < 60; i++) { float fx = (i % 2 == 0 ? -1 : 1) * Dice.In(9, 60); Tree(i % 3 == 0 ? "plane-tree.2" : "sugar-maple.2", new(fx, 0, Dice.In(-280, -58)), Dice.In(.55f, 1), new Vector3(.52f, .64f, .42f) * Dice.In(.8f, 1.1f)); }
         for (int i = 0; i < 4; i++) Works.House(new(-26 - i * 22, .05f, -128), .1f * i, 12, 8.5f, 1 + i % 2, Stuff.Siding, new(.9f, .92f, .9f), new(.56f, .55f, .55f), 1, false);
         for (int i = 0; i < 3; i++) Works.House(new(22 + i * 22, .05f, -96), .2f * i, 12, 8.5f, 1 + i % 2, Stuff.Clapboard, new(.9f, .86f, .78f), new(.6f, .55f, .52f), .9f, false);
-        Props.Add("pickup-1989.0", Turned(new(-2.0f, Height(-2, 14), 14), PI), new(.05f, .08f, .12f), .8f, "stop", 9); Props.Add("sedan-1988.0", Turned(new(-2.0f, Height(-2, 22), 22.5f), PI + .05f), new(.5f, .5f, .5f), .7f, "stop", 9);
+        Props.Add("pickup.0", Turned(new(-2.0f, Height(-2, 14), 14), PI), new(.05f, .08f, .12f), .8f, "stop", 9); Props.Add("sedan.0", Turned(new(-2.0f, Height(-2, 22), 22.5f), PI + .05f), new(.5f, .5f, .5f), .7f, "stop", 9);
         Puffs.Fill(new(8, 16, -12), new(55, 18, 45), 2800); Puffs.Rain(1700); Strike(new(-260, 0, -620), 520, 1.6f); Strike(new(-90, 0, -900), 620, 4.9f);
         Rings = new(5.1f, 3, Rail + 4.6f); Score.Add(("horn", new(-7, 4, Rail), .8f, .7f)); Ready();
     }

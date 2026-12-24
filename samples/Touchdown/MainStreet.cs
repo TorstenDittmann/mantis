@@ -68,11 +68,11 @@ public sealed class MainStreet : Set
             foreach (int k in (int[])[8, 15]) Signal(rope, k);
         }
         // Parked and left: headlamps still on.
-        Props.Add("pickup-1985.0", Turned(new(-2.05f, .06f, -9.5f), .02f), new(.27f, .020f, .014f), .75f, "hero", 9);
+        Props.Add("pickup-lifted.0", Turned(new(-2.05f, .06f, -9.5f), .02f), new(.27f, .020f, .014f), .75f, "hero", 9);
         _pickup = new() { At = new(0, -90, 0), Free = false };
-        Props.Add("wagon-1984.0", Turned(new(4.35f, .02f, -4.5f), PI), new(.055f, .10f, .105f), .9f); Props.Add("sedan-1980.0", Turned(new(-4.45f, .02f, -19.5f), .03f), new(.42f, .43f, .43f), .8f);
-        Props.Add("van-1992.0", Turned(new(4.4f, .02f, -17.5f), PI - .04f), new(.20f, .23f, .20f), .8f); Props.Add("box-truck-1995.2", Turned(new(-4.4f, .02f, -48), .05f), new(.72f, .72f, .70f), .9f);
-        Props.Add("police-1980.2", Turned(new(2.0f, .06f, -58), PI + .5f), new(.30f, .29f, .27f), .7f, "lit", 9); Props.Add("coupe-1971.2", Turned(new(4.5f, .02f, -66), PI), new(.06f, .10f, .08f), .8f);
+        Props.Add("wagon.0", Turned(new(4.35f, .02f, -4.5f), PI), new(.055f, .10f, .105f), .9f); Props.Add("saloon.0", Turned(new(-4.45f, .02f, -19.5f), .03f), new(.42f, .43f, .43f), .8f);
+        Props.Add("van.0", Turned(new(4.4f, .02f, -17.5f), PI - .04f), new(.20f, .23f, .20f), .8f); Props.Add("box-truck.2", Turned(new(-4.4f, .02f, -48), .05f), new(.72f, .72f, .70f), .9f);
+        Props.Add("police.2", Turned(new(2.0f, .06f, -58), PI + .5f), new(.30f, .29f, .27f), .7f, "lit", 9); Props.Add("coupe.2", Turned(new(4.5f, .02f, -66), PI), new(.06f, .10f, .08f), .8f);
         // Street furniture.
         Props.Add("fire-hydrant.0", Turned(new(-6.35f, .14f, -1.5f), 1.4f), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(6.7f, .14f, 2.6f), -PI / 2), Vector3.One, .5f);
         Props.Add("dumpster.1", Turned(new(12, .02f, -31), .3f), Vector3.One, .8f);
