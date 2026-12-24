@@ -119,8 +119,8 @@ internal sealed class Heaven
     private static float Glare(World world, in Sight sight)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); var side = Right(sight); var up = Vector3.Cross(side, way); float sum = 0;
-        // Whoever stands in the beam counts like a wall, and white bodies more than that.
-        foreach (var being in world.Beings) { var to = being.Head - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .4f and < 9) sum += 1100 * .3f / MathF.PI / (along * along) * Math.Clamp(1.6f - beside / (.4f + .35f * along), 0, 1); }
+        // Whoever stands in the beam counts a little, but the room must not get dark because of a friend who comes near.
+        foreach (var being in world.Beings) { var to = being.Head - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .4f and < 9) sum += 420 * .3f / MathF.PI / (1.6f + along * along) * Math.Clamp(1.6f - beside / (.4f + .35f * along), 0, 1); }
         for (int k = 0; k < 5; k++)
         {
             var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); if (!world.Level.Rigid.CastRay(from, from + ray * 30, out var hit)) continue;
