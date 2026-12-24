@@ -10,10 +10,11 @@ namespace MantisProject;
 /// The wars. What comes from outside is made of other matter, and it closes again behind a single shot. Five of the disturbers at once undo it, so you lead
 /// four others: sing, and they fly to the points of a star. The star takes two seconds to close, and those who stand in it can be struck. In the sea it
 /// closes around the spawn, in the air around yourself, and there it makes the winged ones solid. The war is won, and what it cost is the way to the stars.
+/// The last part is in WarsGate.cs.
 /// </summary>
-internal sealed class Wars(Vector3 origin) : History(origin)
+internal sealed partial class Wars(Vector3 origin) : History(origin)
 {
-    protected override int Stages => 4;
+    protected override int Stages => 5;
 
     private sealed class Wing { public Vector3 At, Before; public int Point; public float Lit; public bool Dead, Taken; public int Daze; }
     private enum Reach { Rest, Curl, Strike, Cut }
@@ -34,7 +35,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
 
     protected override void Set(World world, int stage)
     {
-        _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), _ => Math.Max(2, _left) };
+        _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), 4 => 0, _ => Math.Max(2, _left) };
         Hang(world, stage switch { 0 => new(0, 14, 16), 1 => new(0, 4, 0), 2 => new(0, 30, 20), _ => new(0, 12, 0) }, 0, stage == 1 ? 1.1 : stage == 3 ? 1 : 0); _wings.Clear(); for (int i = 0; i < many; i++) _wings.Add(new() { Point = i + 1, At = world.Hero.Eye - O + new Vector3((i - 1.5f) * 3, 0, 4), Before = world.Hero.Eye - O });
         switch (stage)
         {
@@ -42,13 +43,14 @@ internal sealed class Wars(Vector3 origin) : History(origin)
             case 1: for (int i = 0; i < 52; i++) _slabs.Add(new() { At = new((Chance() - .5f) * 24, 16 + i * 5.4f, (Chance() - .5f) * 24), Size = new(4 + Chance() * 5, 2 + Chance() * 3, 4 + Chance() * 5), Fall = 3 + Chance() * 4 }); world.Aim("The new land sinks, and takes them with it. Up, out of the water", O + new Vector3(0, Top, 0)); break;
             case 2: world.Aim("Others come out of the sky. A shot goes through them, unless they strike"); break;
             case 3: _winged.Add(new() { At = new(0, 34, -14), Before = new(0, 34, -14), Now = Flight.Flee, Solid = 9999 }); world.Aim("It flees to the stars. After it"); break;
+            case 4: Dusk(world); break;
         }
     }
 
     private float Thin(float height) => Math.Clamp(1 - height / Heaven, 0, 1);
     protected override void Move(World world, in PlayerCommand command)
     {
-        float high = world.Hero.Eye.Y - O.Y;
+        float high = world.Hero.Eye.Y - O.Y; if (Stage == 4) { Tread(world, command); return; }
         if (Stage == 3 && _fail >= 0) { _fallen = MathF.Min(46, _fallen + 13 * World.Dt); Swim(world, command, 3, .03f, at => new(Math.Clamp(at.X, -50, 50), MathF.Max(9, at.Y - _fallen * World.Dt), Math.Clamp(at.Z, -50, 50))); world.Hero.Roll = SinCos(Since * .031).Sin * .5f * MathF.Min(1, _fallen / 20); return; }
         // In the last stage the air gets thin, and the wings find nothing to beat against.
         if (Stage == 3) { Swim(world, command, .4f + 14 * MathF.Sqrt(Thin(high)), .035f, at => new(Math.Clamp(at.X, -50, 50), Math.Clamp(at.Y, 9, Heaven), Math.Clamp(at.Z, -50, 50))); return; }
@@ -64,6 +66,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
             case 1: Rise(world, hero); break;
             case 2: Fly(world, hero); break;
             case 3: Leave(world, hero); break;
+            case 4: Flee(world); break;
         }
     }
 
@@ -184,7 +187,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
 
     protected override Vector3 Disturb(World world, Vector3 from, Vector3 way)
     {
-        var eye = from - O; float far = 70; int points = Points;
+        if (Stage == 4) return Spend(world, from, way); var eye = from - O; float far = 70; int points = Points;
         if (Stage == 2 && Calls && points >= 3)
         {
             // The star shines in all directions.
@@ -204,8 +207,8 @@ internal sealed class Wars(Vector3 origin) : History(origin)
         if (body != _mark) points = 1; body.Life -= points * points; body.Hit = Clock; world.Say(points > 1 ? "star" : "swallow", at, way, points / 5f, "spawn", $"{points}"); if (points > 1) { _flash = Clock; foreach (var w in _wings) w.Lit = 0; } if (body.Life > 0) return at; body.Dead = true; _mark = null; world.Say("banish", at, way, 1.4f, "spawn"); return at;
     }
 
-    public override IEnumerable<(string, string)> Prompts(World world) => Stage switch { 0 => _wave < 3 ? [("aim", "Close the star around it"), ("fire", "Cut an arm, or break it when all five points shine")] : [], 1 => [("aim", "Sing: bring back the ones who were struck")], 2 => _wave < 3 ? [("fire", "Shoot when they strike"), ("aim", "Close the star, then fire")] : [], _ => [] };
-    public override string Where(World world) => $"{base.Where(world)} wings {Alive} points {Points} city {_city:0.0} below {_below:0} {string.Join(" ", _spawn.Where(s => !s.Dead).Select(s => $"[{s.At:0} life {s.Life:0}]"))} {string.Join(" ", _winged.Where(s => !s.Dead).Select(s => $"[{s.Now} {s.At:0}]"))}";
+    public override IEnumerable<(string, string)> Prompts(World world) => Stage switch { 0 => _wave < 3 ? [("aim", "Close the star around it"), ("fire", "Cut an arm, or break it when all five points shine")] : [], 1 => [("aim", "Sing: bring back the ones who were struck")], 2 => _wave < 3 ? [("fire", "Shoot when they strike"), ("aim", "Close the star, then fire")] : [], 4 => Asks, _ => [] };
+    public override string Where(World world) => Stage == 4 ? $"{base.Where(world)} {Dusky}" : $"{base.Where(world)} wings {Alive} points {Points} city {_city:0.0} below {_below:0} {string.Join(" ", _spawn.Where(s => !s.Dead).Select(s => $"[{s.At:0} life {s.Life:0}]"))} {string.Join(" ", _winged.Where(s => !s.Dead).Select(s => $"[{s.Now} {s.At:0}]"))}";
 
     // ---- The one who plays by itself
 
@@ -224,6 +227,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
             case 2:
                 if (_winged.Where(w => !w.Dead && w.Now == Flight.Carry).OrderByDescending(w => w.At.Y).FirstOrDefault() is { } thief) return Shoot(thief.At, 1.2f, Walk.Toward(world, O + thief.At) with { MoveY = 1 }); if (_winged.Where(w => !w.Dead && w.Solid > 4 | w.Now == Flight.Dive).OrderBy(w => Length(w.At - hero)).FirstOrDefault() is { } diver && Length(diver.At - hero) < 60) return Shoot(diver.At, 1.2f, Walk.Toward(world, O + diver.At));
                 var home = new Vector3(0, 40, 0) - hero; var idle = Length(home) > 14 ? Fly(world, new Vector3(0, 46, -10), home) : Walk.Toward(world, O + (_winged.FirstOrDefault(w => !w.Dead)?.At ?? new(0, 50, -20))); return idle with { Held = PlayerButtons.Aim, Pressed = Calls && Points > Math.Max(2, Alive) && Ready && _winged.Any(w => !w.Dead) ? PlayerButtons.Fire : 0 };
+            case 4: return Shepherd(world);
             default: return _fail < 0 ? Walk.Toward(world, O + _winged[0].At) with { MoveY = 1 } : Walk.Toward(world, world.Hero.Eye + new Vector3(0, 10, -4));
         }
     }
@@ -250,21 +254,25 @@ internal sealed class Wars(Vector3 origin) : History(origin)
         Vector3 Tip(int k) { float a = .75f - k * .30f; return new(2.7f * MathF.Cos(a) * (1 - k * .06f), 1.7f * MathF.Sin(a), .25f + k * .22f); } for (int k = 0; k < 6; k++) { var tip = Tip(k); s.Rod([.. Enumerable.Range(0, 9).Select(i => tip * (i / 8f) + new Vector3(0, .22f * MathF.Sin(i / 8f * MathF.PI), 0))], [.. Enumerable.Range(0, 9).Select(i => .055f - .005f * i)], 6, Rind); if (k == 5) continue; var next = Tip(k + 1); for (int j = 1; j < 8; j++) { float t = j / 8f; Vector3 On(Vector3 to) => to * t + new Vector3(0, .22f * MathF.Sin(t * MathF.PI), 0); s.Rod([.. Enumerable.Range(0, 5).Select(i => Vector3.Lerp(On(tip), On(next), i / 4f))], [.. Enumerable.Repeat(.15f, 5)], 5, Living.Ochre * new Vector4(.55f, .5f, .5f, 1)); } }
     }).Done();
 
+    private static readonly (Vertex[], uint[])[] Tower = [.. Enumerable.Range(0, 4).Select(k => { var storey = new Houses().Storey(default, 1, 3.1f - k * .5f, 2.9f - k * .5f, 3.5f, k * .31f, k + 3); if (k == 3) storey.House(new(0, 3.4f, 0), 2.2f, 3.5f, 8); return storey.Done(); })];
     private static (Vertex[], uint[]) Town(bool land)
     {
-        var all = new List<(Vector3, Vector3)>(); for (int i = 3; i < 60; i++) { float a = i * 2.399963f, r = 8 + MathF.Sqrt(i) * 9.5f, high = (5 + i * 7 % 13) * (land ? .9f : 1.3f), wide = 5 + i % 4; var at = City + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r); int steps = 2 + i % 3; for (int k = 0; k < steps; k++) { float w = wide * (1 - k * .22f), h = high / steps; all.Add((at + new Vector3(-w / 2, h * k, -w / 2), at + new Vector3(w / 2, h * (k + 1), w / 2))); all.Add((at + new Vector3(-w / 2 - .25f, h * (k + 1) - .4f, -w / 2 - .25f), at + new Vector3(w / 2 + .25f, h * (k + 1), w / 2 + .25f))); } } return Living.Blocks(all);
+        // Under water they stand close and high, on land there are fewer and broader ones.
+        var town = new Houses(); Vector3 last = default; float before = 0; for (int i = 3; i < 60; i++) { float a = i * 2.399963f, r = 8 + MathF.Sqrt(i) * 9.5f, high = (8 + i * 7 % 13) * (land ? .9f : 1.35f), wide = 5.5f + i % 4; var at = City + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r); town.House(at, wide, high, i + (land ? 100 : 0)); if (i % 3 == 0 && last != default && Vector3.Distance(at, last) < 60) town.Bridge(last with { Y = MathF.Min(before, high) * .55f }, at with { Y = MathF.Min(before, high) * .55f }, .8f); if (i % 3 == 0) (last, before) = (at, high); } return town.Done();
     }
     private static (Vertex[], uint[]) Shaft() { var all = new List<(Vector3, Vector3)>(); for (int i = 0; i < 16; i++) for (int k = 0; k < 9; k++) { float a = i * MathF.Tau / 16, far = 31 + (i * 5 + k * 7) % 6 * 1.4f; var at = new Vector3(MathF.Cos(a) * far, 0, MathF.Sin(a) * far); all.Add((at + new Vector3(-7, k * 20 - 30, -7), at + new Vector3(7, k * 20 - 10, 7))); } return Living.Blocks(all); }
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        if (Stage == 4) { Night(scene, world, sight); return; }
         var stone = new List<Instance>(); var gold = new List<Instance>(); var stars = new List<Instance>(); var husks = new List<Instance>(); var vanes = new List<Instance>(); var shades = new List<Instance>(); var folds = new List<Instance>(); float blend = sight.Blend, time = Clock - 1 + blend; var hero = sight.Eye - O; float thin = Stage == 3 ? Thin(hero.Y) : 1; bool sea = Stage < 2; var whole = Matrix4x4.CreateTranslation(O);
         scene.Environment = new EnvironmentLighting(sea ? Water : Sky) { Intensity = .12f + .88f * thin }; scene.ClearColor = sea ? new(.012f, .030f, .034f, 1) : new Vector4(Vector3.Lerp(new(.006f, .008f, .013f), new(.120f, .074f, .040f), thin), 1);
         scene.Batches.Add(Living.Vault(sight.Eye, thin, sea)); if (Stage != 1)
         {
             if (_town == null || _landed != !sea) (_town, _landed) = (Town(!sea), !sea); scene.Batches.Add(Living.Thing(_town.Value, [new(whole, Vector4.One)], 1, "wars-town")); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "wars-bed"));
             // The three towers in the middle are what they tear at.
-            for (int i = 0; i < 3; i++) { var (s, c) = SinCos(i * Math.Tau / 3 + .5); for (int k = 0; k < 4; k++) { float gone = Math.Clamp((1 - _city) * 4 - (3 - k), 0, 1), w = 4.4f - k * .8f; if (gone < 1) stone.Add(new(Set(O + City + new Vector3(s * 5, 1.75f + k * 3.5f - gone * 3.4f, c * 5), new(w, 3.5f, w)), Vector4.One)); } }
+            List<Instance>[] towers = [[], [], [], []]; for (int i = 0; i < 3; i++) { var (s, c) = SinCos(i * Math.Tau / 3 + .5); for (int k = 0; k < 4; k++) { float gone = Math.Clamp((1 - _city) * 4 - (3 - k), 0, 1); if (gone < 1) towers[k].Add(new(Matrix4x4.CreateTranslation(O + City + new Vector3(s * 5, k * 3.5f - gone * 3.4f, c * 5)), Vector4.One)); } }
+            for (int k = 0; k < 4; k++) if (towers[k].Count > 0) scene.Batches.Add(Living.Thing(Tower[k], [.. towers[k]], 1, "wars-tower"));
         }
         else scene.Batches.Add(Living.Bed(_shaft ??= Shaft(), [new(whole, Vector4.One)], "wars-shaft"));
         foreach (var w in _wings)
@@ -306,8 +314,8 @@ internal sealed class Wars(Vector3 origin) : History(origin)
         if (Stage == 3) for (int i = 0; i < 260 && thin < .98f; i++) { float a = i * 2.399963f, up = (i + .5f) / 260, r = MathF.Sqrt(1 - up * up); var way = new Vector3(MathF.Cos(a) * r, up, MathF.Sin(a) * r); gold.Add(Living.Line(sight.Eye + way * 90, Vector3.Normalize(Vector3.Cross(way, Vector3.UnitX)) * ((1 - thin) * (.8f + i % 3 * .5f)), 7 * (1 - thin))); }
         if (sea) for (int i = 0; i < 90; i++) { var p = new Vector3((i * 37.1f) % 60 - 30, ((i * 13.7f + time * .02f) % 40 + 40) % 40 - 20 + hero.Y, (i * 23.3f) % 60 - 40); gold.Add(Living.Line(O + p, new(0, .10f, 0), .35f)); }
         if (Stage >= 2) { var clouds = new List<Instance>(); for (int i = 0; i < 46; i++) clouds.Add(new(Matrix4x4.CreateScale(1 + i % 3 * .5f, 1.4f, 1 + i % 3 * .4f) * Matrix4x4.CreateRotationY(i * 1.3f) * Matrix4x4.CreateTranslation(O + new Vector3((i * 47.3f + time * .02f) % 230 - 115, i % 4 == 3 ? 82 + i % 7 * 5 : 9 + i % 5 * 2.2f, (i * 61.7f) % 230 - 115)), Vector4.One)); scene.Batches.Add(Living.Thing(Cloud, [.. clouds], 1, "wars-clouds") with { Passes = RenderPass.Color }); }
-        if (sea && Stage == 0) { sight.Lights.Add(LocalLight.Spot(O + new Vector3(-50, 70, 40), new Vector3(.66f, 1, .84f) * 2.4f, 260, Vector3.Normalize(new(50, -70, -66)), .6f, .9f, shadows: true) with { Falloff = 0, Scatter = .2f }); sight.Lights.Add(LocalLight.Point(O + City + new Vector3(0, 6, 9), new Vector3(1, .62f, .30f) * 160, 34)); }
-        else if (!sea) sight.Lights.Add(LocalLight.Spot(O + new Vector3(-160, 74, 60), new Vector3(1, .62f, .34f) * (3.4f * (.25f + .75f * thin)), 420, Vector3.Normalize(new(160, -44, -80)), .6f, .9f, shadows: true) with { Falloff = 0, Scatter = 0 });
+        if (sea && Stage == 0) { sight.Lights.Add(LocalLight.Spot(O + new Vector3(-50, 70, 40), new Vector3(.66f, 1, .84f) * 2.4f, 260, Vector3.Normalize(new(50, -70, -66)), .6f, .9f, shadows: true) with { Falloff = 0, Scatter = .2f, Near = 25 }); sight.Lights.Add(LocalLight.Point(O + City + new Vector3(0, 6, 9), new Vector3(1, .62f, .30f) * 160, 34)); }
+        else if (!sea) sight.Lights.Add(LocalLight.Spot(O + new Vector3(-160, 74, 60), new Vector3(1, .62f, .34f) * (3.4f * (.25f + .75f * thin)), 420, Vector3.Normalize(new(160, -44, -80)), .6f, .9f, shadows: true) with { Falloff = 0, Scatter = 0, Near = 50 });
         float flash = 1 - (time - _flash) / 26; if (flash is > 0 and <= 1) sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * 6, new Vector3(1, .70f, .30f) * 1100 * flash, 60));
         if (stone.Count > 0) scene.Batches.Add(Living.Thing(Stone, [.. stone], 1, "wars-stone")); if (stars.Count > 0) scene.Batches.Add(Living.Thing(Star, [.. stars], 1, "wars-stars") with { Passes = RenderPass.Color }); if (husks.Count > 0) { scene.Batches.Add(Living.Thing(Husk, [.. husks], 1, "wars-husks")); scene.Batches.Add(Living.Thing(Vane, [.. vanes], 1, "wars-vanes")); }
         if (shades.Count > 0) { scene.Batches.Add(Living.Shade(Husk, [.. shades], "wars-shades")); scene.Batches.Add(Living.Shade(Vane, [.. folds], "wars-folds")); }
