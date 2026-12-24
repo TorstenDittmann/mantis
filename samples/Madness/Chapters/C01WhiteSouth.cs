@@ -21,6 +21,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         new("camp", Top, 0, Camp, "south.done"),
     ];
 
+    public override string[] Packs => ["c01", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("rubble"), Matter.Pack("glacier")];
     public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea, _cargo = new Cargo(_sea), _fall = new Collapse(), _mast, new Menagerie("dog")];
 
     public override void Set(World world)
