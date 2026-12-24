@@ -87,7 +87,7 @@ public sealed class ProjectGame : Game
             Add(ref _clock, (ulong)clock.Ticks);
         }
         _player.Advance(_world);
-        foreach (var cue in _player.Cues) Emit(new(cue.Name, ""));
+        foreach (var cue in _player.Cues) Emit(new(cue.Name, "story"));
         _shake.Tick();
         var pose = _shake.Apply(Shots.At(_player.At(.3f), default), .3f, .7f);
         Add(ref _camera, pose.Eye);
