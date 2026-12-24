@@ -1,6 +1,7 @@
 // SHOW-07, first half. Walk Crosstown's recorded courier through the traffic on the CPU, then again in the web export.
 // Every tick must have the same state, so cars, lights and people behave the same in WebAssembly.
 // Usage: dotnet run tests/crosstown-smoke.cs [-- --headless | --out DIR]
+// CI post (Crosstown): Cross Crosstown's traffic on foot and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

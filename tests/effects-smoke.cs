@@ -12,6 +12,7 @@
 // It also runs every effect together with TAA and bloom, then turns them off again, and with
 // --timings records per-effect frame times at 640 x 360.
 // Usage: dotnet run tests/effects-smoke.cs -- [--out NEW_DIRECTORY] [--timings]
+// CI post: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Runtime.InteropServices;

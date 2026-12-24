@@ -1,7 +1,7 @@
 namespace Mantis.Gpu;
 
-// Descriptors shaped after the SDL GPU API the renderer was written against, so the passes keep their
-// structure while the device underneath is WebGPU. Only what Mantis uses is defined.
+// Descriptors for the passes, over a WebGPU device. Their names follow the SDL GPU API that the renderer first used.
+// Only what Mantis uses is defined.
 public static partial class Api
 {
     public enum GPUShaderFormat : uint { Invalid = 0, WGSL = 1 }
@@ -95,6 +95,8 @@ public static partial class Api
         public uint VolumeSlots;
         /// <summary>Bit n samples all layers of a 2D depth array in slot n. Ordinary 2D slots see layer zero.</summary>
         public uint DepthArraySlots;
+        /// <summary>Compile the text when the first pipeline needs it, for a program that a run may never draw.</summary>
+        public bool AtFirstUse;
     }
 
     public struct GPUVertexBufferDescription

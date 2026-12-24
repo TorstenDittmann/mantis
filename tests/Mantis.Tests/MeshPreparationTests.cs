@@ -141,7 +141,7 @@ public sealed class MeshPreparationTests : IDisposable
                         "desktop":{"meshes":{"tile":{"source":"tile.obj","collision":true}}}},
              "licenses":{"missing.obj":"full", "tile.obj":"compact"}}
             """);
-        var tools = new AgentTools(_root.FullName, project: true);
+        var tools = new AgentTools(_root.FullName);
         var web = tools.Call("prepare", new() { ["target"] = "web" });
         Assert.False(web.IsError);
         Assert.Equal("tile", (string?)Assert.Single(web.Data["meshesBaked"]!.AsArray()));

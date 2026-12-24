@@ -22,6 +22,13 @@ public sealed partial class NavMesh
             _found = new bool[w * d];
         }
 
+        public void AddTo(ref Fnv hash)
+        {
+            foreach (float height in _heights) hash.Add(height);
+            foreach (bool found in _found) hash.Add(found ? 1ul : 2ul);
+            hash.Add((float)_limit);
+        }
+
         /// <summary>Covers a rectangle and its margin. Returns null if no tile there is resident.</summary>
         public static Patch? Read(Terrain terrain, Rect r)
         {

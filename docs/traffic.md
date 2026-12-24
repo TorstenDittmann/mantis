@@ -1,6 +1,6 @@
 # Street traffic and crowds
 
-[Engine overview](../README.md) · [Crosstown sample](../samples/Crosstown) · [Tests](../tests/Mantis.Tests/TrafficTests.cs) · [Navigation meshes and crowds](navigation.md)
+[Engine overview](../README.md) · [Crosstown sample](../samples/Crosstown) · [The Metropolis](../samples/Metropolis) · [Tests](../tests/Mantis.Tests/TrafficTests.cs) · [Navigation meshes and crowds](navigation.md)
 
 `Traffic` drives vehicles along the lanes of a `RoadMap`. They keep their distance, obey signals, take turns at junctions and stop for people. `StreetCrowd` walks a `NavCrowd` through the same streets, so people wait at the kerb and cross when it is safe. All of it runs inside `OnTick` and is deterministic, so a replay reproduces every car and every step.
 
@@ -75,6 +75,10 @@ Vehicles brake for anyone in front of them, on a crossing or not, with at most 8
 
 For a crowd without `StreetCrowd`, `CanCross`, `RequestCrossing` and `FreeUntil` answer the same questions, and `NavCrowd.SetFence` holds an agent behind a line even when others push.
 
+## Save and rewind
+
+`street.Save()` returns the people, the vehicles with their plans and turns, the tick and who is on which crossing. `Restore(bytes)` continues bit for bit, in the same street or in a new one with the same map, seed, mesh and settings. Bring back obstacles that you moved on the mesh first. `Traffic` and `NavCrowd` have the same two methods for games that use only one of them. Damaged data or another map throws `InvalidDataException` and changes nothing.
+
 ## Cost
 
 Mean time of one `StreetCrowd.Step` in .NET on a shared cloud Linux x64 machine with 4 cores, in cities of square blocks with 40 cars. `LookInterval` was 8.
@@ -89,6 +93,8 @@ People are the expensive part. 420 cars without people took 0.13 ms. The first t
 
 In headless Chromium on the same machine, a tick of Crosstown with 84 cars and 190 people took 3.3 ms with an ahead-of-time compiled build, including a snapshot of the state that the check reads. Nothing was timed on a phone or a laptop.
 
+[The Metropolis](../samples/Metropolis#density) has most of its people in one shopping street and around one crossing. `NavCrowd` looks for neighbors in a grid, so such a crowd costs less than half as much as before: 7.0 instead of 16.1 ms per tick for 3,000 people, with the same steps.
+
 ## Limits
 
 - Vehicles do not change lanes or overtake between junctions, reverse or park. Choose the lane with the turn.
@@ -97,7 +103,6 @@ In headless Chromium on the same machine, a tick of Crosstown with 84 cars and 1
 - People do not walk around cars outside crossings, and vehicles do not collide with each other or with rigid bodies.
 - In a dense crowd the people behind can push someone off the kerb early. With 3,000 people, 4 of 1,295 crossings began without a green light. The cars braked and nobody was hit.
 - A crossing is straight and joins two kerbs. Someone who has started to cross finishes, even at red.
-- The state cannot be saved. A seek replays from the start.
 
 ## Verify a change
 

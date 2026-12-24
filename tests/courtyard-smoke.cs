@@ -3,6 +3,8 @@
 // the battens and that the rain stops under cover. On the desktop and in Chromium, compare the same ticks: the
 // paving differs between rain and dry stone while the floor under cover does not, and both renderers agree.
 // Usage: dotnet run tests/courtyard-smoke.cs [-- --headless | --out NEW_DIRECTORY]
+// CI scenes (Courtyard): Compare The Courtyard in daylight, at sunset, in rain and dry on the desktop and in the browser
+// CI headless -- --headless: Walk The Courtyard's route in daylight, at sunset and in rain headless
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

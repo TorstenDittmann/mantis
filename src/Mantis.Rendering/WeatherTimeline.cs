@@ -128,7 +128,19 @@ public sealed class WeatherTimeline
     public WindField Wind(double tick)
     {
         if (!(tick >= 0 && tick <= int.MaxValue)) throw new ArgumentOutOfRangeException(nameof(tick));
-        // The mean changes linearly between keys, so its distance has a closed form and a seek costs nothing.
+        var (x, z) = Blown(tick);
+        var (a, b, t) = Span(tick);
+        return new()
+        {
+            Velocity = Lerp(a.Wind, b.Wind, t), Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
+            Travel = WindField.Wrap(x, z, GustSize),
+        };
+    }
+
+    // How far the mean wind has blown since tick zero. It changes linearly between keys, so the distance has a closed
+    // form and a seek costs nothing.
+    private (double X, double Z) Blown(double tick)
+    {
         double x = 0, z = 0;
         for (int i = 0; i < _keys.Length; i++)
         {
@@ -142,12 +154,7 @@ public sealed class WeatherTimeline
             var until = i + 1 < _keys.Length ? Lerp(key.Wind, _keys[i + 1].Wind, (float)(length / (end - key.Tick))) : key.Wind;
             Add(key.Wind, until, length);
         }
-        var (a, b, t) = Span(tick);
-        return new()
-        {
-            Velocity = Lerp(a.Wind, b.Wind, t), Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
-            Travel = WindField.Wrap(x, z, GustSize),
-        };
+        return (x, z);
 
         void Add(Vector2 from, Vector2 to, double ticks)
         {
@@ -273,12 +280,17 @@ public sealed class WeatherTimeline
             if (Strike(w) is not { } s) continue;
             int d = tick - s.Tick;
             if (d < 0 || d >= FlashTicks) continue;
-            float pulses = MathF.Exp(-d / 1.5f) + (d >= 5 ? .7f * MathF.Exp(-(d - 5) / 2f) : 0)
-                + (d >= 11 ? .45f * MathF.Exp(-(d - 11) / 3f) : 0);
-            sum += 1.5f * s.Strength * pulses;
+            sum += 1.5f * s.Strength * Glow(d);
         }
         return sum;
     }
+
+    /// <summary>
+    /// How bright a strike glows some ticks after it began, from 0 to 1: a flash and two weaker ones through the same
+    /// channel, over 24 ticks.
+    /// </summary>
+    public static float Glow(double age) => !(age >= 0 && age < FlashTicks) ? 0 : (float)(Math.Exp(-age / 1.5)
+        + (age >= 5 ? .7 * Math.Exp(-(age - 5) / 2) : 0) + (age >= 11 ? .45 * Math.Exp(-(age - 11) / 3) : 0));
 
     /// <summary>Scene weather for a tick: falling precipitation, surface state, wind and flash.</summary>
     public Weather Render(int tick, WeatherShelter[]? shelters = null)
@@ -293,6 +305,21 @@ public sealed class WeatherTimeline
             ShelteredWetness = s.ShelteredWetness, ShelteredSnow = s.ShelteredSnow,
             Shelters = shelters ?? []
         };
+    }
+
+    /// <summary>
+    /// The layer of clouds at a tick, which may lie between two ticks when drawing: carried by the mean wind since tick
+    /// zero, so that a change of wind bends their path. <paramref name="aloft"/> scales the wind near the ground to that
+    /// at the height of the clouds. Its cover and growth come from <see cref="CloudLayer.Under"/>, which
+    /// <see cref="DaySky.Frame.Apply"/> calls.
+    /// </summary>
+    public CloudLayer Clouds(double tick, CloudLayer layer, float aloft = 2)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        if (!(tick >= 0 && tick <= int.MaxValue)) throw new ArgumentOutOfRangeException(nameof(tick));
+        var (x, z) = Blown(tick);
+        var (a, b, t) = Span(tick);
+        return layer with { Wind = Lerp(a.Wind, b.Wind, t) * aloft, Travel = new((float)(x * aloft), (float)(z * aloft)) };
     }
 
     private (WeatherKey A, WeatherKey B, float T) Span(double tick)

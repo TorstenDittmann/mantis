@@ -25,7 +25,7 @@ public sealed class ScreenShader
     /// <param name="parameters">Parameter names in uniform order.</param>
     /// <param name="defaults">One default value per parameter.</param>
     /// <param name="wgsl">WebGPU fragment module for the engine's post-process vertex stage, with entry point main.</param>
-    /// <param name="glsl">Screen function and parameter macros appended to the WebGL template.</param>
+    /// <param name="glsl">The GLSL source the module was compiled from, with its parameter macros. Kept for reference.</param>
     /// <param name="textures">Named textures the function samples, in binding order.</param>
     public ScreenShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
         string wgsl, string glsl, IReadOnlyList<MaterialTextureSlot>? textures = null)

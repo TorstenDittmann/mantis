@@ -389,6 +389,8 @@ public sealed class DecalSet
     public long EvictedCount { get; private set; }
     public long ExpiredCount { get; private set; }
     public long RemovedCount { get; private set; }
+    // The latest tick at which a decal ended that is no longer here. Before it, the set lacks that decal.
+    internal int LastEnd { get; private set; } = int.MinValue;
 
     /// <summary>
     /// Project a decal onto instance <paramref name="instance"/> of <paramref name="target"/>, which must
@@ -443,6 +445,7 @@ public sealed class DecalSet
         for (int i = 0; fading > Capacity && i < _decals.Count; i++)
             if (_decals[i].Evicted != null)
             {
+                LastEnd = Math.Max(LastEnd, _decals[i].Ends ?? int.MinValue);
                 _decals.RemoveAt(i--);
                 fading--;
             }
@@ -502,6 +505,7 @@ public sealed class DecalSet
         RemovedCount += _decals.Count;
         _decals.Clear();
         Live = 0;
+        LastEnd = int.MinValue;
     }
 
     private void Drop(int index)
@@ -521,6 +525,7 @@ public sealed class DecalSet
         {
             if (_decals[i].Ends is not int end || tick < end) continue;
             if (_decals[i].Evicted == null) ExpiredCount++;
+            LastEnd = Math.Max(LastEnd, end);
             Drop(i);
             removed++;
         }

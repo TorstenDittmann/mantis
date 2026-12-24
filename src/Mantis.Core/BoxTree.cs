@@ -21,7 +21,7 @@ internal sealed class BoxTree
     private int[] _items = [];
     private float[] _keys = [];
     private int _count;
-    private readonly int[] _stack = new int[64];
+    private const int Deepest = 64;
 
     public void Build(ReadOnlySpan<int> items, ReadOnlySpan<Vector3> min, ReadOnlySpan<Vector3> max)
     {
@@ -88,28 +88,43 @@ internal sealed class BoxTree
     /// <summary>The items in nodes that meet a box, in ascending order. The caller still compares each item's own box.</summary>
     public ReadOnlySpan<int> Find(Vector3 min, Vector3 max, ref int[] found)
     {
-        int total = 0, depth = 0;
-        if (_count > 0) _stack[depth++] = 0;
+        int total = Find(min, max, ref found, 0);
+        return Sorted(found, total);
+    }
+
+    /// <summary>Add the items to a list that holds <paramref name="total"/> already, in no order, and return the new total.</summary>
+    public int Find(Vector3 min, Vector3 max, ref int[] found, int total)
+    {
+        int depth = 0;
+        Span<int> stack = stackalloc int[Deepest];
+        if (_count > 0) stack[depth++] = 0;
         while (depth > 0)
         {
-            int index = _stack[--depth];
+            int index = stack[--depth];
             ref readonly var node = ref _nodes[index];
             if (Apart(node, min, max)) continue;
-            Take(index, ref total, ref depth, ref found);
+            Take(index, stack, ref total, ref depth, ref found);
         }
-        return Sorted(found, total);
+        return total;
     }
 
     /// <summary>The items in nodes that a line from a point along a vector may cross, in ascending order.</summary>
     public ReadOnlySpan<int> FindAlong(Vector3 from, Vector3 along, ref int[] found)
     {
+        int total = FindAlong(from, along, ref found, 0);
+        return Sorted(found, total);
+    }
+
+    public int FindAlong(Vector3 from, Vector3 along, ref int[] found, int total)
+    {
         var to = from + along;
         Vector3 min = Vector3.Min(from, to), max = Vector3.Max(from, to);
-        int total = 0, depth = 0;
-        if (_count > 0) _stack[depth++] = 0;
+        int depth = 0;
+        Span<int> stack = stackalloc int[Deepest];
+        if (_count > 0) stack[depth++] = 0;
         while (depth > 0)
         {
-            int index = _stack[--depth];
+            int index = stack[--depth];
             ref readonly var node = ref _nodes[index];
             if (Apart(node, min, max)) continue;
             // Compare across the line too, with more room than rounding can use up.
@@ -118,25 +133,25 @@ internal sealed class BoxTree
             if (MathF.Abs(middle.Y * along.Z - middle.Z * along.Y) > half.Y * a.Z + half.Z * a.Y ||
                 MathF.Abs(middle.Z * along.X - middle.X * along.Z) > half.Z * a.X + half.X * a.Z ||
                 MathF.Abs(middle.X * along.Y - middle.Y * along.X) > half.X * a.Y + half.Y * a.X) continue;
-            Take(index, ref total, ref depth, ref found);
+            Take(index, stack, ref total, ref depth, ref found);
         }
-        return Sorted(found, total);
+        return total;
     }
 
-    private void Take(int index, ref int total, ref int depth, ref int[] found)
+    private void Take(int index, Span<int> stack, ref int total, ref int depth, ref int[] found)
     {
         ref readonly var node = ref _nodes[index];
         if (node.Count == 0)
         {
-            _stack[depth++] = node.First;
-            _stack[depth++] = index + 1;
+            stack[depth++] = node.First;
+            stack[depth++] = index + 1;
             return;
         }
         if (total + node.Count > found.Length) Array.Resize(ref found, Math.Max(32, found.Length * 2));
         for (int i = 0; i < node.Count; i++) found[total++] = _items[node.First + i];
     }
 
-    private static ReadOnlySpan<int> Sorted(int[] found, int total)
+    public static ReadOnlySpan<int> Sorted(int[] found, int total)
     {
         var span = found.AsSpan(0, total);
         span.Sort();

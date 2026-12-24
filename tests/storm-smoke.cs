@@ -3,6 +3,8 @@
 // fires and every rigid body must go the same way tick for tick. Seek through the trip, wreck the boat on purpose and
 // prepare frames without a GPU. With a browser, compare the trip in WebAssembly and the pictures of both renderers.
 // Usage: dotnet run -c Release tests/storm-smoke.cs [-- --headless | --out NEW_DIRECTORY]
+// CI weather (Storm) -c Release: Compare The Storm's lightning and burning pier on the desktop and in the browser, and its trip in WebAssembly
+// CI headless -c Release -- --headless: Sail The Storm and repeat its lightning strike headless
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Storm/Game.csproj
 #:property PublishAot=false

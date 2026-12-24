@@ -8,6 +8,8 @@ let runtime, adapter, device, canvas, context;
 const objects = [null];
 const free = [];
 const errors = [];
+// A lost device takes every object with it. The page opens another one, and C# then builds a new renderer on it.
+const loss = { options: {}, lost: false, generation: 0, times: [], restored: [] };
 // Buffers and textures released while a command buffer may still use them are destroyed after the next submit.
 let retired = [];
 // Staging buffers whose mapping lives only in wasm memory (see deviceCreateBuffer).
@@ -281,7 +283,13 @@ const COMPILE_LIMIT = Math.max(2, Math.min(4, THREADS - 2), Math.min(8, THREADS 
 class Pending { failed = false; }
 class ShaderSource {
     constructor(code, label) { this.code = code; this.label = label; }
-    get module() { return this.created ??= device.createShaderModule({ label: this.label, code: this.code }); }
+    get module() {
+        if (this.owner !== device) {
+            this.owner = device;
+            this.created = device.createShaderModule({ label: this.label, code: this.code });
+        }
+        return this.created;
+    }
 }
 const compiling = {
     background: false, queue: [], running: 0, started: 0, finished: 0, waiting: [],
@@ -293,12 +301,17 @@ const native = descriptor => ({
     vertex: { ...descriptor.vertex, module: descriptor.vertex.module.module },
     fragment: descriptor.fragment && { ...descriptor.fragment, module: descriptor.fragment.module.module },
 });
+// Why a pipeline of a lost device never arrives. The renderer that asked for it goes too, so nobody reports it.
+const gone = new Error('The device was lost.');
 function pump() {
     while (compiling.running < COMPILE_LIMIT && compiling.queue.length) {
-        const { create, resolve, reject } = compiling.queue.shift();
+        const { create, resolve, reject } = compiling.queue.shift(), owner = device;
+        const current = () => owner === device && !loss.lost;
         compiling.running++;
         // The descriptor is built here, so its shader modules are not created before their turn.
-        new Promise(done => done(device.createRenderPipelineAsync(create()))).then(resolve, reject).finally(() => {
+        new Promise(done => done(owner.createRenderPipelineAsync(create()))).then(
+            pipeline => current() ? resolve(pipeline) : reject(gone),
+            error => reject(current() ? error : gone)).finally(() => {
             compiling.running--;
             compiling.finished++;
             pump();
@@ -395,10 +408,14 @@ const openDatabase = () => {
 };
 const shadersOf = key => IDBKeyRange.bound([key], [key, []]);
 
+const adapterKey = () => {
+    const info = adapter.info ?? {};
+    return [info.vendor, info.architecture, info.device].map(part => part ?? '').join('|');
+};
+
 async function openCache(keep, defer) {
     const start = performance.now();
-    const info = adapter.info ?? {};
-    cache.key = [info.vendor, info.architecture, info.device].map(part => part ?? '').join('|');
+    cache.key = adapterKey();
     cache.driver = [adapterName(), navigator.userAgent, `recipe ${CACHE_FORMAT}`].join(' | ');
     cache.keep = keep;
     try {
@@ -454,7 +471,8 @@ async function openCache(keep, defer) {
             }));
             // A deferred warm-up keeps only pipelines nobody compiled at use in the meantime.
             if (!cache.served.has(key)) cache.warm.set(key, pipeline);
-        } catch {
+        } catch (error) {
+            if (error === gone) return;
             cache.entries.delete(key);
             cache.pruned++;
         } finally {
@@ -722,6 +740,7 @@ const imports = {
             // C# may have released the handle meanwhile, and another object may use its number.
             if (objects[id] === pending) objects[id] = pipeline;
         }, error => {
+            if (error === gone) return;
             // C# throws this at its next submit. Its draws stay left out without holding frames back.
             pending.failed = true;
             console.error('WebGPU:', error.message);
@@ -817,6 +836,64 @@ const imports = {
     addRef: id => references.set(id, (references.get(id) ?? 0) + 1),
 };
 
+// Open an adapter and a device on it, or leave both unset when the browser has none.
+async function connect() {
+    const found = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...loss.options });
+    if (!found) return false;
+    const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable']
+        .filter(feature => found.features.has(feature));
+    const requiredLimits = {};
+    for (const name of ['maxTextureDimension2D', 'maxBindGroups', 'maxSampledTexturesPerShaderStage',
+        'maxSamplersPerShaderStage', 'maxUniformBufferBindingSize', 'maxVertexBuffers', 'maxVertexAttributes',
+        'maxColorAttachmentBytesPerSample', 'maxInterStageShaderVariables'])
+        requiredLimits[name] = found.limits[name];
+    const opened = await found.requestDevice({ requiredFeatures, requiredLimits });
+    opened.addEventListener('uncapturederror', event => {
+        if (opened !== device || loss.lost) return;
+        console.error('WebGPU:', event.error.message);
+        errors.push(event.error.message);
+    });
+    [adapter, device] = [found, opened];
+    opened.lost.then(info => { if (opened === device) recover(info); });
+    return true;
+}
+
+// Browsers lose the device when the graphics driver restarts, their GPU process ends or the system changes the
+// graphics card. A device lost for the third time within a minute stays lost: the page itself is likely the cause.
+async function recover(info) {
+    loss.lost = true;
+    console.warn(`WebGPU: device lost: ${info.message || info.reason}`);
+    const now = performance.now();
+    loss.times = [...loss.times.filter(time => now - time < 60000), now];
+    let opened = false;
+    // A driver that restarts has no adapter for a moment.
+    for (let wait = 100; loss.times.length < 3 && !opened && wait <= 6400; wait *= 2) {
+        await new Promise(resolve => setTimeout(resolve, wait));
+        try { opened = await connect(); }
+        catch (error) { console.warn('WebGPU: no new device yet:', error.message); }
+    }
+    errors.length = 0;
+    retired = [];
+    if (opened) {
+        // Pipelines compile again where they are used. A record belongs to one adapter.
+        cache.warm.clear();
+        if (cache.key !== adapterKey()) cache.enabled = false;
+        compiling.skipped = compiling.held = false;
+        loss.generation++;
+    } else errors.push(`The graphics device was lost and could not be opened again. Reload the page. ${info.message}`);
+    loss.lost = false;
+    for (const done of loss.restored.splice(0)) done();
+}
+
+/** Whether the device is lost and no other one is open yet. Pages keep their last picture until restored() resolves. */
+export const deviceLost = () => loss.lost;
+/** How often another device replaced a lost one. */
+export const deviceGeneration = () => loss.generation;
+/** Resolves once a lost device is replaced or given up. The next submit reports the latter. */
+export const restored = () => loss.lost ? new Promise(resolve => loss.restored.push(resolve)) : Promise.resolve();
+/** The device in use. A lost one is replaced, so do not keep it. */
+export const currentDevice = () => device;
+
 /**
  * Open the adapter and device before .NET draws, then register the imports. Call once per page. A page may call
  * openDevice with the same options first, so that the device opens and recorded pipelines compile while it downloads.
@@ -842,28 +919,9 @@ export const openDevice = options => opening ??= open(options);
 
 async function open({ pipelineCache = true, background = false, ...options } = {}) {
     compiling.background = background;
-    adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...options });
-    if (adapter) {
-        const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable']
-            .filter(feature => adapter.features.has(feature));
-        const requiredLimits = {};
-        for (const name of ['maxTextureDimension2D', 'maxBindGroups', 'maxSampledTexturesPerShaderStage',
-            'maxSamplersPerShaderStage', 'maxUniformBufferBindingSize', 'maxVertexBuffers', 'maxVertexAttributes',
-            'maxColorAttachmentBytesPerSample', 'maxInterStageShaderVariables'])
-            requiredLimits[name] = adapter.limits[name];
-        device = await adapter.requestDevice({ requiredFeatures, requiredLimits });
-        device.addEventListener('uncapturederror', event => {
-            console.error('WebGPU:', event.error.message);
-            errors.push(event.error.message);
-        });
-        device.lost.then(info => {
-            if (info.reason === 'destroyed') return;
-            console.error(`WebGPU: device lost: ${info.message}`);
-            errors.push(`Device lost: ${info.message}`);
-        });
-        if (pipelineCache && typeof indexedDB !== 'undefined')
-            await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4, pipelineCache.defer === true);
-    }
+    loss.options = options;
+    if (await connect() && pipelineCache && typeof indexedDB !== 'undefined')
+        await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4, pipelineCache.defer === true);
     return device ?? null;
 }
 

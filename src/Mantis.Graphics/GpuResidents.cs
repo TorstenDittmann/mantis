@@ -182,7 +182,7 @@ public partial class GpuHost
         ReadOnlySpan<string> names = ["mark", "prefix", "scatter"];
         for (int i = 0; i < _residentKernels.Length; i++)
             if (_residentKernels[i] == 0)
-                _residentKernels[i] = Require(CreateGPUComputePipeline(_device, ShaderText("resident.comp"), names[i], 5, 3));
+                _residentKernels[i] = Kernel(ShaderText("resident.comp"), names[i], 5, 3);
         foreach (var target in _residentFrame) ResidentScratchBytes += target.Bytes;
         ShareResidents(commands);
         foreach (var list in _residentLists)

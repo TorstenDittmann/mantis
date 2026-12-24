@@ -1,6 +1,7 @@
-// WORLD-07 and AI-03. Check fast swept contacts analytically, and a chase over jumps, climbs and drops. Then replay
-// every tick of both in WebAssembly.
+// WORLD-07, AI-03 and PHYS-07. Check fast swept contacts analytically, a chase over jumps, climbs and drops, and capsule
+// characters on rough and moving geometry. Then replay every tick of all three in WebAssembly.
 // Usage: dotnet run tests/physics-web-smoke.cs
+// CI motion: Repeat fast moving contacts in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;
@@ -16,6 +17,7 @@ return await Check.Run(async () =>
         Console.WriteLine("Passed 180 high-speed contacts on the CPU.");
     });
     await Play("RooftopLinks", "links-web-fixture.cs", 1500, CheckChase);
+    await Play("AnyGeometry", "capsule-web-fixture.cs", 900, CheckCapsules);
 });
 
 static async Task Play(string name, string fixture, int ticks, Action<JsonArray> check)
@@ -67,6 +69,16 @@ static void CheckChase(JsonArray frames)
     double closed = heard.Where(h => h.Open == 0).Max(h => h.Bell), open = heard.Where(h => h.Open == 1).Min(h => h.Bell);
     Check.That(closed > 0 && closed < open, (closed, open));
     Console.WriteLine($"Passed a chase over {last["links"]} links on the CPU.");
+}
+
+static void CheckCapsules(JsonArray frames)
+{
+    var states = frames.Select(f => f!["state"]!).ToArray();
+    var last = states[^1]["world"]!;
+    Check.That((int)last["goals"]! >= 3 && (int)last["rode"]! > 200 && (int)last["mantles"]! >= 2, last.ToJsonString());
+    // Nobody falls through anything.
+    Check.That(states.All(s => new[] { "hiker", "climber", "runner" }.All(w => (double)s[w]!["y"]! > -.1)));
+    Console.WriteLine($"Passed {last["goals"]} routes over a mesh, {last["mantles"]} ledges and {last["rode"]} ticks on a collapsing pile on the CPU.");
 }
 
 static void CheckContacts(JsonNode frame)

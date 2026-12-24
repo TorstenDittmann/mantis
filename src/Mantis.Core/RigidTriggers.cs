@@ -73,6 +73,7 @@ public sealed partial class RigidWorld
         (_inside, _wasInside) = (_wasInside, _inside);
         _inside.Clear();
         var bodies = CollectionsMarshal.AsSpan(_bodies);
+        FindPassing(bodies);
         int before = 0;
         foreach (int trigger in _triggers)
         {
@@ -102,7 +103,7 @@ public sealed partial class RigidWorld
         }
     }
 
-    private readonly List<ulong> _crossed = [];
+    private readonly List<ulong> _passing = [], _crossed = [];
 
     private void FindInside(int trigger, Span<Body> bodies)
     {
@@ -122,30 +123,60 @@ public sealed partial class RigidWorld
         }
     }
 
+    // Triggers near the way of each body that moved this tick, in the order of the triggers and then of the bodies.
+    private void FindPassing(Span<Body> bodies)
+    {
+        _passing.Clear();
+        foreach (int i in _solving.AsSpan(0, _solvingCount))
+        {
+            ref readonly var b = ref bodies[i];
+            if (b.Trigger || !(Traveled(b) > LinearSlop)) continue;
+            var reach = new Vector3(b.MaxExtent);
+            Vector3 low = Vector3.Min(b.Center, b.StartCenter) - reach, high = Vector3.Max(b.Center, b.StartCenter) + reach;
+            foreach (int k in Near(low, high))
+            {
+                var part = _parts[k];
+                if (bodies[part.Body] is { Trigger: true, Disabled: false } && !Apart(part, low, high)) _passing.Add(TriggerPair(part.Body, i));
+            }
+        }
+        _passing.Sort();
+    }
+
     // Bodies that went all the way through since the start of the tick.
     private void FindCrossed(int trigger, Span<Body> bodies, int first)
     {
         _crossed.Clear();
         ref readonly var area = ref bodies[trigger];
-        if (area.Disabled) return;
-        foreach (int i in _solving.AsSpan(0, _solvingCount))
+        int at = _passing.BinarySearch(TriggerPair(trigger, 0));
+        ulong last = ulong.MaxValue;
+        for (int n = at < 0 ? ~at : at; n < _passing.Count && (int)(_passing[n] >> 32) == trigger; n++)
         {
-            ref readonly var b = ref bodies[i];
-            float travel = Length(b.Center - b.StartCenter) + TurnBound(b.DeltaRotation) * b.MaxExtent;
-            if (!(travel > LinearSlop) || !Triggers(trigger, i, bodies)) continue;
-            var reach = new Vector3(b.MaxExtent);
-            Vector3 low = Vector3.Min(b.Center, b.StartCenter) - reach, high = Vector3.Max(b.Center, b.StartCenter) + reach;
-            ulong pair = TriggerPair(trigger, i);
-            bool looked = false;
-            for (int p = area.FirstPart; p < area.FirstPart + area.PartCount && !looked; p++)
-            {
-                if (Apart(_parts[p], low, high)) continue;
-                if (CollectionsMarshal.AsSpan(_inside)[first..].BinarySearch(pair) >= 0 || _wasInside.BinarySearch(pair) >= 0) break;
-                for (int k = b.FirstPart; k < b.FirstPart + b.PartCount && !looked; k++) looked = Crosses(_parts[k].Probe, _parts[p], b, travel);
-            }
-            if (looked) _crossed.Add(pair);
+            // A body near several parts of the trigger is listed once for each.
+            ulong pair = _passing[n];
+            if (pair == last) continue;
+            last = pair;
+            int i = (int)(uint)pair;
+            if (!Triggers(trigger, i, bodies)) continue;
+            if (CollectionsMarshal.AsSpan(_inside)[first..].BinarySearch(pair) >= 0 || _wasInside.BinarySearch(pair) >= 0) continue;
+            if (PassesThrough(area, bodies[i])) _crossed.Add(pair);
         }
     }
+
+    private bool PassesThrough(in Body area, in Body b)
+    {
+        float travel = Traveled(b);
+        var reach = new Vector3(b.MaxExtent);
+        Vector3 low = Vector3.Min(b.Center, b.StartCenter) - reach, high = Vector3.Max(b.Center, b.StartCenter) + reach;
+        for (int p = area.FirstPart; p < area.FirstPart + area.PartCount; p++)
+        {
+            if (Apart(_parts[p], low, high)) continue;
+            for (int k = b.FirstPart; k < b.FirstPart + b.PartCount; k++)
+                if (Crosses(_parts[k].Probe, _parts[p], b, travel)) return true;
+        }
+        return false;
+    }
+
+    private static float Traveled(in Body b) => Length(b.Center - b.StartCenter) + TurnBound(b.DeltaRotation) * b.MaxExtent;
 
     // Whether a shape sinks deeper than the slop into another one on its way.
     private static bool Crosses(RigidPart probe, RigidPart area, in Body b, float travel)

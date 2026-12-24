@@ -209,6 +209,12 @@ public class DaySkyTests
         Assert.Equal(default, SkyWeather.From(new(0, 0, 0, default, 12, 1)));
         Assert.Equal(1, SkyWeather.From(new(1, 0, 0, default, 12, 1)).Clouds);
         Assert.Equal(.7f, SkyWeather.From(new(0, 0, 0, default, 12, .3f)).Clouds, .001f);
+
+        // A storm is darker than a gray day, and the picture keeps some of its gloom.
+        var storm = sky.At(12, new(1) { Storm = 1 });
+        Assert.InRange(Luminance(storm.SkyLight) / Luminance(gray.SkyLight), .3f, .5f);
+        Assert.True(Luminance(storm.SkyLight) * MathF.Pow(2, storm.Exposure) < .8f * Luminance(gray.SkyLight) * MathF.Pow(2, gray.Exposure));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.At(12, new(1) { Storm = 2 }));
     }
 
     private static Scene Lit() => new() { Lighting = new Lighting(Matrix4x4.Identity, new(1, 2, 3, 4), new(0, 1, 0, .5f), default, default) };
@@ -229,7 +235,7 @@ public class DaySkyTests
         Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Atmosphere));
         var fog = new AtmosphereBuffer();
         fog.Update(scene);
-        Assert.Equal([scene.SunLight.X, scene.SunLight.Y, scene.SunLight.Z, 0], fog.Data[^4..]);
+        Assert.Equal([scene.SunLight.X, scene.SunLight.Y, scene.SunLight.Z, 0], fog.Data[AtmosphereBuffer.SunOffset..(AtmosphereBuffer.SunOffset + 4)]);
 
         // A cloud layer casts its own shadows, so the sun keeps its light.
         scene = Lit();

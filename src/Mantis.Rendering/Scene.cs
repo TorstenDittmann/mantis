@@ -452,6 +452,28 @@ public sealed class Scene
         get;
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = 1;
+    /// <summary>
+    /// Captured scenes made of Gaussian splats, at most <see cref="SplatInstance.Limit"/>. They need Lighting and a
+    /// perspective camera, keep the light they were captured in, and hide and are hidden by meshes. Camera views do not
+    /// show them. See docs/splats.md.
+    /// </summary>
+    public List<SplatInstance> Splats { get; } = [];
+    /// <summary>Allowed error of coarser splats in render pixels. Zero always selects the finest ones.</summary>
+    public float SplatPixelError
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1;
+    /// <summary>
+    /// Most splats to draw in a frame, from 65,536 to 4,194,304. A view with more of them allows a larger error until they
+    /// fit, so the whole picture gets softer rather than losing a part.
+    /// </summary>
+    public int SplatBudget
+    {
+        get;
+        set => field = value is >= 65536 and <= 1 << 22 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1_500_000;
+    internal bool DrawsSplats => Splats.Count != 0 && !Debugged;
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
     /// <summary>
@@ -639,6 +661,33 @@ public sealed class Scene
     /// </summary>
     public ClusterStream? Clusters { get; set; }
     public List<Batch> Batches { get; } = [];
+    /// <summary>
+    /// The views of a split screen, at most <see cref="PaneArea.Limit"/>. Each is drawn at the pixels it covers with
+    /// everything a frame of its own would have, from sun shadows to its interface. This scene then draws under the
+    /// panes, where <see cref="ClearColor"/> fills what they leave free, and its own overlay batches draw over them. Keep
+    /// one scene for each player, because its histories follow it. A pane has no panes. See docs/split-screen.md.
+    /// </summary>
+    public List<ScenePane> Panes { get; } = [];
+
+    /// <summary>The scenes that show the world: those of the panes, or this one without any.</summary>
+    public IEnumerable<Scene> Shown => Panes.Count == 0 ? [this] : Panes.Select(static pane => pane.Scene);
+
+    /// <summary>Throws when the panes cannot be drawn together.</summary>
+    public void CheckPanes()
+    {
+        if (Panes.Count > PaneArea.Limit) throw new ArgumentException($"A scene accepts at most {PaneArea.Limit} panes.");
+        for (int i = 0; i < Panes.Count; i++)
+        {
+            var (scene, area) = Panes[i];
+            ArgumentNullException.ThrowIfNull(scene);
+            area.Check();
+            if (scene == this || scene.Panes.Count != 0) throw new ArgumentException("A pane cannot have panes of its own.");
+            for (int j = 0; j < i; j++)
+                if (Panes[j].Scene == scene) throw new ArgumentException("Every pane needs a scene of its own.");
+        }
+    }
+    /// <summary>A 2D picture between the world and the HUD, or null. See docs/2d.md.</summary>
+    public Canvas2D? Canvas { get; set; }
     /// <summary>Lines and labels to draw over the finished picture, or null. Game.DrawFrame sets it. See docs/debug-drawing.md.</summary>
     public DebugDraw? DebugDraw { get; set; }
     /// <summary>
@@ -646,6 +695,8 @@ public sealed class Scene
     /// own entry each frame until the swap that draws them.
     /// </summary>
     internal Dictionary<object, List<Batch>> Upcoming { get; } = [];
+    // A debug frame has no resolve function, so its accumulation draws wait.
+    internal bool Debugged { get; set; }
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
     /// <summary>

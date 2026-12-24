@@ -1,6 +1,7 @@
-// Check projected decals across a corner, fading, attachment, eviction and wall removal on SDL and WebGL.
+// Check projected decals across a corner, fading, attachment, eviction and wall removal on the desktop and the browser.
 // Repeats every frame with resident surfaces, where a breakable wall takes its own marks away.
 // Usage: dotnet run tests/decals-smoke.cs -- [--out NEW_DIRECTORY] [--measure]
+// CI materials: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -46,7 +47,7 @@ return await Check.Run(async () =>
         }
     }
     Check.That(samples["review"] == 1 && samples["cinematic"] > 1, (samples["review"], samples["cinematic"]));
-    Console.WriteLine($"SDL and WebGL passed {frames.Length} decal frames with 1 and {samples["cinematic"]} samples");
+    Console.WriteLine($"The desktop and the browser passed {frames.Length} decal frames with 1 and {samples["cinematic"]} samples");
 });
 
 static int Twin(int mode) => mode == Kept ? Full : mode - Resident;

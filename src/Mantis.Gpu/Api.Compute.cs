@@ -12,6 +12,7 @@ public static unsafe partial class Api
     {
         public nint Handle, Layout, GroupLayout;
         public uint ReadOnly, ReadWrite;
+        public int Holders = 1;
     }
 
     private sealed class ComputePass
@@ -103,10 +104,18 @@ public static unsafe partial class Api
         });
     }
 
+    /// <summary>Hold a pipeline once more. It then takes one more release to let it go.</summary>
+    public static nint HoldGPUComputePipeline(nint pipeline)
+    {
+        Get<ComputePipeline>(pipeline).Holders++;
+        return pipeline;
+    }
+
     public static void ReleaseGPUComputePipeline(nint device, nint pipeline)
     {
         if (pipeline == 0) return;
         var owned = Get<ComputePipeline>(pipeline);
+        if (--owned.Holders > 0) return;
         W.ComputePipelineRelease(owned.Handle);
         W.PipelineLayoutRelease(owned.Layout);
         W.BindGroupLayoutRelease(owned.GroupLayout);

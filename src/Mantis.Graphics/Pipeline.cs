@@ -18,14 +18,15 @@ public partial class GpuHost
     /// <summary>
     /// Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled. The auto preset's
     /// own choice leaves out scenes with <see cref="Scene.Temporal"/>, which smooth their edges already. Setting this,
-    /// the cinematic preset or MANTIS_MSAA decides for every scene.
+    /// the cinematic preset or MANTIS_MSAA decides for every scene. A change between frames, such as from a settings
+    /// screen, takes effect with the next lit scene. The first one after it may compile shaders.
     /// </summary>
     public bool AntialiasLitScenes
     {
         get => _antialias;
-        init => (_antialias, _antialiasFixed) = (value, true);
+        set => (_antialias, _antialiasFixed) = (value, true);
     }
-    private readonly bool _antialias, _antialiasFixed;
+    private bool _antialias, _antialiasFixed;
     // What the last lit scene got.
     private bool _multisample;
 
@@ -128,7 +129,7 @@ public partial class GpuHost
         bool shaded = surface != null && !depthOnly;
         // Prepared materials without their own vertex program need the matching engine
         // interface. Older fragments receive the draw constants through flat varyings.
-        string vertexName = program;
+        string vertexName = program == "clouds" ? "fog" : program;
         if (shaded && vertexCode == null)
         {
             bool mappedSurface = program == "mapped";
@@ -157,8 +158,8 @@ public partial class GpuHost
                 Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
                     transparent, cull, FeatureNames(variant)),
                 // The general program already proved the state, and lit programs bind depth and data textures that the
-                // validated variant would not fit.
-                AtFirstDraw = variant != default,
+                // validated variant would not fit. Fog draws a copy without clouds in most scenes, and never needs both.
+                AtFirstDraw = variant != default || program is "fog" or "clouds",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -288,6 +289,7 @@ public partial class GpuHost
             "fog.vert" or "fill.vert" => 0,
             "depth.vert" or "depth.frag" => 0,
             "fog.frag" => 2,
+            "clouds.frag" => 1,
             "ssao.frag" => 1,
             "effects.frag" => 1,
             "lit.frag" or "mapped.frag" or "impostor.frag" => 1,
@@ -295,7 +297,10 @@ public partial class GpuHost
             "impostor.vert" or "impostordepth.vert" or "impostormotion.vert" => 3,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };
-        return Shader(code, stage, samplers, uniforms, multisampled, depthArrays: variant.DepthArraySlots);
+        // The noise of the clouds.
+        uint volumes = name switch { "clouds.frag" => 1u << 1, "fog.frag" => 1u << 6, _ => 0 };
+        // Most scenes draw a copy of the fog program and never this one.
+        return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots, atFirstUse: name == "fog.frag");
     }
 
     // A prepared surface reads the local lights and its own parameter block.
@@ -316,7 +321,7 @@ public partial class GpuHost
     }
 
     private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0,
-        uint volumes = 0, uint depthArrays = 0)
+        uint volumes = 0, uint depthArrays = 0, bool atFirstUse = false)
     {
         var info = new GPUShaderCreateInfo
         {
@@ -326,7 +331,8 @@ public partial class GpuHost
             NumSamplers = samplers,
             MultisampledSlots = multisampled,
             VolumeSlots = volumes,
-            DepthArraySlots = depthArrays
+            DepthArraySlots = depthArrays,
+            AtFirstUse = atFirstUse
         };
         return Require(CreateGPUShader(_device, info, code, "main"));
     }

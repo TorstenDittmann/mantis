@@ -137,16 +137,15 @@ public sealed class StructureDesign
     // Identifies the design a save belongs to.
     internal ulong Signature()
     {
-        ulong hash = 14695981039346656037;
-        void Mix(float value) => hash = (hash ^ BitConverter.SingleToUInt32Bits(value)) * 1099511628211;
+        var hash = new Fnv();
         foreach (var p in _pieces)
         {
-            Mix(p.Position.X); Mix(p.Position.Y); Mix(p.Position.Z); Mix(p.Hull.Volume); Mix(p.Material.Density); Mix(p.Material.Tension);
+            hash.Add(p.Position.X); hash.Add(p.Position.Y); hash.Add(p.Position.Z); hash.Add(p.Hull.Volume); hash.Add(p.Material.Density); hash.Add(p.Material.Tension);
         }
         foreach (var s in Seams)
         {
-            Mix(s.A); Mix(s.B); Mix(s.Shape.Area);
+            hash.Add((float)s.A); hash.Add((float)s.B); hash.Add(s.Shape.Area);
         }
-        return hash;
+        return hash.Value;
     }
 }

@@ -26,6 +26,7 @@ public partial class GpuHost
         ArgumentNullException.ThrowIfNull(scene);
         ApplySampleCap();
         _preparing = true;
+        PreparePanes(scene);
         PlanGPUPipelines(_device, true);
         try
         {
@@ -49,6 +50,7 @@ public partial class GpuHost
             ReleaseStaticCascades();
             ReleaseLocalAtlas();
             ResetHistory();
+            foreach (var pane in _panes) pane.EndPlanning();
             _trace.Enter(FramePhase.Game);
         }
         return PendingPipelines;

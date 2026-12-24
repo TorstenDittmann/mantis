@@ -5,6 +5,7 @@
 // keep running through a syntax error and a game that cannot start. A project file edit must reload it at the same
 // tick. --out must write an update that a hosted page swaps in, list only the files that differ after a full build,
 // and cut a pack above the size limit into parts that load. --out here keeps a picture of the page.
+// CI web: Swap edits into a live page at its tick and host a build in parts with an update
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;

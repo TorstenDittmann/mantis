@@ -2,16 +2,6 @@
 // Blend a project resolve function over the world after the transparent pass. One full-screen
 // triangle reads the accumulation layer, the camera depth and the view ray of each pixel.
 // The function returns premultiplied color: world = color.rgb + world * (1 - color.a).
-#ifdef WEB
-precision highp float;
-precision highp int;
-uniform highp sampler2D accumulationLayer;
-uniform highp sampler2D sceneDepth;
-uniform mat4 resolveInverse;
-uniform vec4 resolveEye;
-uniform vec4 resolveSun;
-uniform vec4 resolveParameters[8];
-#else
 // Half-float sums from RenderPass.Accumulate batches, linearly filtered.
 layout(set=2, binding=0) uniform texture2D accumulationLayerTexture; layout(set=2, binding=1) uniform sampler accumulationLayerSampler;
 #define accumulationLayer sampler2D(accumulationLayerTexture, accumulationLayerSampler)
@@ -25,7 +15,6 @@ layout(set = 3, binding = 0, std140) uniform ResolveFrame {
     vec4 resolveSun;
     vec4 resolveParameters[8];
 };
-#endif
 layout(location = 0) out vec4 pixel;
 
 struct ResolveInput {
@@ -93,11 +82,7 @@ ivec2 mantisSize() { return textureSize(sceneDepth, 0); }
 
 // Texel p, counted from the top left on every backend.
 ivec2 mantisRow(ivec2 p) {
-#ifdef WEB
-    return ivec2(p.x, mantisSize().y - 1 - p.y);
-#else
     return p;
-#endif
 }
 
 // Accumulated values at pixel p, counted from the top left. Clamped to the edge.
@@ -107,9 +92,6 @@ vec4 layerTexel(ivec2 p) {
 
 // Accumulated values at uv, counted from the top left, filtered between the four nearest pixels.
 vec4 layerAt(vec2 uv) {
-#ifdef WEB
-    uv.y = 1. - uv.y;
-#endif
     return textureLod(accumulationLayer, uv, 0.);
 }
 
@@ -137,12 +119,7 @@ float sceneDistance(vec2 uv) { return distance(scenePoint(uv), resolveEye.xyz); 
 
 void main() {
     ivec2 size = mantisSize();
-#ifdef WEB
-    ivec2 frag = ivec2(gl_FragCoord.xy);
-    ivec2 position = ivec2(frag.x, size.y - 1 - frag.y);
-#else
     ivec2 position = min(ivec2(gl_FragCoord.xy), size - 1);
-#endif
     ResolveInput i;
     i.pixel = vec2(position) + .5;
     i.size = vec2(size);

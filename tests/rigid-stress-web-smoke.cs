@@ -1,6 +1,7 @@
 // PHYS-01, PHYS-02 and PHYS-06. Run every rigid-body stress scene on the CPU, then replay all of them in WebAssembly.
 // The browser must match every tick's digest and query answers and every scene's save bytes exactly. Prints the WebAssembly cost per tick.
 // Usage: dotnet run tests/rigid-stress-web-smoke.cs
+// CI motion: Replay every rigid-body stress scene in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;
@@ -15,6 +16,7 @@ return await Check.Run(async () =>
     File.Copy(Path.Combine(Repo.Root, "templates", "game", "Game.csproj"), Path.Combine(project, "Game.csproj"));
     CopyTree(Path.Combine(Repo.Root, "templates", "game", "Assets"), Path.Combine(project, "Assets"));
     File.Copy(Path.Combine(Repo.Tests, "rigid-stress-fixture.cs"), Path.Combine(project, "Game.cs"));
+    File.Copy(Path.Combine(Repo.Tests, "Support", "RigidStress.cs"), Path.Combine(project, "RigidStress.cs"));
     JsonNode Cli(params object[] options)
     {
         var result = Command.Run("dotnet", [Repo.Cli, .. options, "--project", project],

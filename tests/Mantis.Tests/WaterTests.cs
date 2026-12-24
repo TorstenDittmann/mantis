@@ -301,6 +301,30 @@ public class WaterTests
         Assert.Throws<InvalidDataException>(() => copy.Water.Restore(water.AsSpan(0, 60)));
     }
 
+    // After a move the grid looks up only the ground and the current that came into it. A restored one looks up everything.
+    [Fact]
+    public void RipplesThatMoveKeepTheirBedAndCurrents()
+    {
+        var path = new TerrainPath([new(-60, 3, -10), new(0, 1, 10), new(60, -1, -10)], width: 8, shoulder: 4, depth: 1.5f);
+        var bed = new WaterBed(new(-64, -64), 128, (x, z) => path.Shape(x, z, 1 - .08f * x), 129);
+        var river = new River(path, 2);
+        Water Build() => new(0, new WaterWaves(Vector2.UnitX, 12, .3f), bed, river) { Ripples = new(64) };
+        var moving = Build();
+        var focus = Vector2.Zero;
+        Vector2[] ways = [new(.21f, 0), new(0, .17f), new(-.3f, .05f), new(.1f, -.33f), new(-2.5f, 3), new(9, -20)];
+        for (int tick = 0; tick < 480; tick++)
+        {
+            focus += ways[tick / 80] * (tick < 320 ? 1 : tick % 40 == 0 ? 3 : 0);
+            if (tick % 6 == 0) moving.Ripples!.Splash(focus + new Vector2(MathF.Abs(tick % 24 - 12) * .4f, 1), .8f, .1f);
+            var fresh = Build();
+            fresh.Restore(moving.Save());
+            moving.Ripples!.Focus = fresh.Ripples!.Focus = focus;
+            moving.Step();
+            fresh.Step();
+            Assert.Equal(fresh.Digest(), moving.Digest());
+        }
+    }
+
     [Fact]
     public void ForcesBalanceGravityWithoutMotion()
     {

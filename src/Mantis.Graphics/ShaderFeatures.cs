@@ -38,10 +38,9 @@ public partial class GpuHost
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
 
-    private readonly Dictionary<nint, Func<ShaderVariant, nint>> _specializable = [];
-    private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _specialized = [];
-    // Programs that stand in for a simpler one that was never built.
-    private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _richer = [];
+    private Dictionary<nint, Func<ShaderVariant, nint>> _specializable => _pool.Specializable;
+    private Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _specialized => _pool.Specialized;
+    private Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _richer => _pool.Richer;
     private ShaderVariant _variant;
     private bool _anyLocalLights, _awaitsHistory;
 

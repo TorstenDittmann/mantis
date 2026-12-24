@@ -1,0 +1,34 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "d6a98f5a13f567d19dbe697589e2685de6987c632adad0ee352b69fe74d0058c",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions by the Mantis authors, MIT",
+  "dependencies": {
+    "castle.glsl": {
+      "sha256": "cbcb59bdaf0d2a856c8ff8ee3a6b9f24446a0cafa28fda57828ee86a43150191",
+      "bytes": 3621,
+      "license": null
+    },
+    "space-grotesk.woff2": {
+      "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+      "bytes": 22288,
+      "license": "OFL-1.1, Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+    }
+  },
+  "files": {
+    "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+    "Prepared/2162b5bc81709ea9bf8000a9bd2e8b0f85aafcd3766d67794a03397e2cfb0c84.surface": "0cfd26ce7d4870e44e1bf09bb35767afa6f03b604f056a4ab960838c74378f81",
+    "Prepared/24bf86d598461577d7ba84ee5e19794b86f0e3371a5c2b2d5b6cfd2eefb4afef.surface": "15b3326b6db053425da22fd2f8fbdf3bf6f5c52066cafcc2e4bea78480d5ed75",
+    "Prepared/35c160bb01dc39889ed0faa48382edacf4a2eff87a943a1903f494cf090a48ab.surface": "93eab19e54b85bc34e01bb943efd0fc4db11fba2bfbfe5f5f8de930b04c7f1dd",
+    "Prepared/57559a2c873e4aafda506e1301730d2f6d2c3732fbb41ee34ac047bd3aeebcb2.surface": "06be8fea8f10071c54cef608b60f406ecc0ddc637748f6d3b1e6c958e9d2a891",
+    "Prepared/63bbe9bec97a0cb4f0836181b577610db9593d7be67a0d6e0ea66f0ba3122b94.surface": "d7405fdee609dca16b5e571121d253cef3d347e0806d8f48bf85dfa363dc9dbb",
+    "Prepared/7c49dc808d014d9f81e8448fe81063d44ae25e27260c36fb746840f840bfbcb2.surface": "5816b22fe1b436031fca998c9c802aa40d40a94a102844958b2e61f06a40c8e1",
+    "Prepared/e0f45ed0146117b5c803d8a58188c05c40af14882f6cf415588796187131f65b.surface": "22d4e321110d734b87e66796c8c4e19ea589281e2a3af42fb425c2a836c4d6d5",
+    "Prepared/ee26e0004fe7e75e186426269d72247ee18342f304f02bea68b5ac033702e174.surface": "9e954ccd339ae0aa002ebb826a8c4e796b1567773bc3509d09daf5f77f366c7c",
+    "Prepared/fa683b10110faf89565ce674862ea18123a09d4a1f5b04898d3b8b5cd0bb4d40.surface": "0f6519027633e929642a8afe31ee752a787ed3e7b4e8d0a5ac80ad71d6c91b81",
+    "manifest.json": "6d4e5fdb8185d54460be62d809bccd4a0e0527d417283a2700a80e060b174630"
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}

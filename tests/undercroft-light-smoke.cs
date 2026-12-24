@@ -1,6 +1,7 @@
 // Play the breach and the repair of the Undercroft film on the desktop and compare its live light, tick by tick, with
 // light that the CPU baked for each state of the wall. Needs a WebGPU device, Lavapipe is enough.
 // Usage: dotnet run tests/undercroft-light-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Break and rebuild the wall of the Undercroft film and compare its live light with a bake on every tick
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

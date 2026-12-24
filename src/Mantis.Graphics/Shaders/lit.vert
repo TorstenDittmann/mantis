@@ -1,25 +1,9 @@
 #version 450
 // Older prepared fragments still read the original flat attributes. Keep their two
 // built-in vertex programs available until the application next prepares its assets.
-#if !defined(WGPU) || defined(LEGACY_DRAW)
+#ifdef LEGACY_DRAW
 #define FLAT_DRAW
 #endif
-#ifdef WEB
-precision highp float;
-#define VARY(n)
-uniform mat4 viewProjection;
-uniform mat4 lightViewProjection;
-uniform vec4 eyeTime;
-uniform vec4 sunExposure;
-uniform vec4 flash;
-uniform vec4 haze;
-uniform vec4 material;
-uniform vec4 pbrBase;
-uniform vec4 pbrEmissionNormal;
-uniform vec4 pbrFactors;
-uniform vec4 pbrRegion;
-uniform vec4 pbrTransmission;
-#else
 #define VARY(n) layout(location=n)
 layout(set=1, binding=0, std140) uniform Camera {
     mat4 viewProjection;
@@ -35,28 +19,21 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 pbrRegion;
     // Mapped transmission fraction, index of refraction and thickness.
     vec4 pbrTransmission;
-#ifdef WGPU
     vec4 pixelToNdc;
     vec4 pbrThin;
     vec4 pbrScatter;
     vec4 pbrFiber;
-#endif
 };
-#endif
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 color;
 layout(location=3) in vec2 uv;
-#ifdef WGPU
 // WGSL takes matrix attributes as four columns.
 layout(location=4) in vec4 model0;
 layout(location=5) in vec4 model1;
 layout(location=6) in vec4 model2;
 layout(location=7) in vec4 model3;
 #define model mat4(model0, model1, model2, model3)
-#else
-layout(location=4) in mat4 model;
-#endif
 layout(location=8) in vec4 tint;
 // Programs that draw a surface or unlit function in color read the batch's second vec4 per instance.
 #if !defined(SHADOW) && (defined(CUSTOM) || defined(VERTEX))
@@ -76,18 +53,12 @@ layout(location=12) in vec2 lightmapCharts;
 #ifdef VERTEX
 // A project vertex function follows this template, after its parameter macros. It moves world
 // positions and normals in the color, shadow, depth and motion programs alike. See docs/surface-shaders.md.
-#ifdef WEB
-uniform vec4 surfaceParameters[4];
-uniform vec4 mantisInputs;
-uniform vec4 mantisGlobals[16];
-#else
 // The same block as the fragment stage: parameters, scene input flags and the project's globals.
 layout(set=1, binding=1, std140) uniform SurfaceParameters {
     vec4 surfaceParameters[4];
     vec4 mantisInputs;
     vec4 mantisGlobals[16];
 };
-#endif
 struct Vertex {
     vec3 position;
     vec3 normal;
@@ -174,11 +145,9 @@ VARY(14) flat out vec4 mapRegion;
 #endif
 #endif
 
-#ifdef WGPU
 // The camera depth prepass and the color passes compile this stage with different defines. The
 // opaque pass continues on the prepass depth, so both must compute bit-identical positions.
 invariant gl_Position;
-#endif
 
 void main() {
 #ifdef VERTEX
@@ -292,12 +261,7 @@ void main() {
 #if defined(FLAT_DRAW) || defined(MAPPED)
     shadowCoord = (lightViewProjection * vec4(p + n*.022, 1.)).xyz;
     shadowCoord.xy = shadowCoord.xy * .5 + .5;
-#ifndef WEB
     shadowCoord.y = 1. - shadowCoord.y;
 #endif
-#endif
-#endif
-#ifdef WEB
-    gl_Position.z = 2. * gl_Position.z - gl_Position.w;
 #endif
 }

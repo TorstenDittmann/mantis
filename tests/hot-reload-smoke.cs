@@ -5,6 +5,7 @@
 // xdotool. Each edit must reload at the running tick with the recorded selection, a shader error must name its
 // source line and keep the last good frame on screen, and the final reload must match a fresh capture of the
 // rebuilt project at the same tick. --out keeps the project, captures and log in FOLDER.
+// CI materials: Hot reload a texture, model, material and shader in a running game, then repair a shader error
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;

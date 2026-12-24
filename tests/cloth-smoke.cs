@@ -4,6 +4,7 @@
 // same formula in C#, with its shadows and motion vectors. A seek must draw the frame that playing up to it draws, and
 // a coat that teleports with its wearer must leave no streak in the motion vectors.
 // Usage: dotnet run tests/cloth-smoke.cs -- [--out NEW_DIRECTORY]
+// CI motion: Blow a flag, a coat and a net, teleport the coat, seek, and match the flag to the last bit on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

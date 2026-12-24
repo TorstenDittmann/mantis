@@ -7,6 +7,7 @@
 // that shader's pipelines and draw the edit, and its stale entries must be pruned. A changed driver stamp must
 // discard the whole cache. Prints the first-use time of each feature, cold and warm.
 // Usage: dotnet run tests/pipeline-cache-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text;
