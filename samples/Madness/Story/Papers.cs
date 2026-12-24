@@ -54,15 +54,17 @@ internal sealed record Paper(string Id, string Text, float Wide, Leaves Stock, f
 }
 
 /// <summary>Papers that lie about in a place until somebody reads them. Add it to the places of a chapter.</summary>
-/// <param name="lies">What lies where: its spot, how high about, how it is turned, and the fact that must be known before it is there, or null.</param>
-internal sealed class Papers(params (Paper Paper, Vector3 At, float Turn, string? Since)[] lies) : Place
+internal sealed class Papers(params Papers.Left[] lies) : Place
 {
+    /// <summary>What lies where: about how high, how it is turned, and the fact that must be known before it is there, or null.</summary>
+    /// <param name="Or">Where it lies while there is nothing at its first spot to lie on.</param>
+    internal readonly record struct Left(Paper Paper, Vector3 At, float Turn, string? Since = null, Vector3? Or = null);
     private readonly Leaflet[] _leaves = [.. lies.Select(l => new Leaflet(l.Paper))]; private Vector3[] _spots = [];
 
     public override void Lay(World world, Level level)
     {
-        _spots = [.. lies.Select(l => level.Floor(level.On(l.At.X, l.At.Z) + new Vector3(0, l.At.Y + .3f, 0), .2f))];
-        for (int i = 0; i < lies.Length; i++) { var (paper, _, _, since) = lies[i]; level.Add(new("paper-" + paper.Id, _spots[i], paper.Text, w => w.Say("read", w.Hero.Eye, who: paper.Id)) { Stays = true, Again = true, Grip = "take", Reach = 1.9f, When = since == null ? null : w => w.Facts.Contains(since) }); }
+        _spots = [.. lies.Select(l => { var spot = Top(l.At); return l.Or is { } or && spot.Y < level.On(spot.X, spot.Z).Y + l.At.Y * .5f ? Top(or) : spot; })]; Vector3 Top(Vector3 at) => level.Floor(level.On(at.X, at.Z) + new Vector3(0, at.Y + .3f, 0), .2f);
+        for (int i = 0; i < lies.Length; i++) { var (paper, since) = (lies[i].Paper, lies[i].Since); level.Add(new("paper-" + paper.Id, _spots[i], paper.Text, w => w.Say("read", w.Hero.Eye, who: paper.Id)) { Stays = true, Again = true, Grip = "take", Reach = 1.9f, When = since == null ? null : w => w.Facts.Contains(since) }); }
     }
     public override IEnumerable<float> Load(World world) { for (int i = 0; i < _leaves.Length; i++) { while (!_leaves[i].Ready) yield return i / (float)_leaves.Length; } yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight)
