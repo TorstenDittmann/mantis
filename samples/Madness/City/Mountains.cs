@@ -48,13 +48,13 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     }
     private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
 
-    // Build the next square that a complete picture for this eye still lacks. True when it lacks none.
-    private bool Whole(Vector3 eye) { int before = _squares.Count; _left = 1; Choose(eye, false, null); return _squares.Count == before; }
+    // Build the next four squares that a complete picture for this eye still lacks. True when it lacks none.
+    private bool Whole(Vector3 eye) { int before = _squares.Count; (_left, _loading) = (4, true); Choose(eye, false, null); _loading = false; return _squares.Count == before; }
     // How many squares may still be built for this picture. The browser has one thread, which draws as well.
-    private int _left;
+    private int _left; private bool _loading; private static readonly bool s_alone = OperatingSystem.IsBrowser();
     private bool Ready(int l, int i, int j, bool now, out Square square)
     {
-        square = null!; if (OperatingSystem.IsBrowser() && !now) { if (!_squares.ContainsKey((l, i, j)) && (l < Levels - 1 && _left-- <= 0)) return false; now = true; }
+        square = null!; if (s_alone && !now) { if (!_squares.ContainsKey((l, i, j)) && (l < Levels - 1 || _loading) && _left-- <= 0) return false; now = true; }
         var task = Get(l, i, j, now); if (l == Levels - 1 || now) task.Wait(); if (!task.IsCompletedSuccessfully) return false; square = task.Result; return true;
     }
 
@@ -88,8 +88,8 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     public override IEnumerable<float> Load(World world)
     {
         Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
-        // One thread builds one square at a time, so that the page of the notebook goes on moving.
-        if (OperatingSystem.IsBrowser()) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
+        // One thread builds a few squares at a time, so that the page of the notebook goes on moving.
+        if (s_alone) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
         Choose(eye, true, null); yield return .8f; if (wide) Cast(); yield return 1;
     }
 
