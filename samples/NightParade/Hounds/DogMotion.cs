@@ -7,6 +7,8 @@ using static MantisProject.Hounds.Grain;
 
 namespace MantisProject.Hounds;
 
+using Bone = Mantis.Rendering.Bone;
+
 /// <summary>How a dog holds itself. Every number runs smoothly from one act to the next. Angles are in radians, up and right are positive.</summary>
 internal struct DogPose
 {
@@ -94,6 +96,9 @@ internal sealed class DogMotion(int seed = 0)
     /// <summary>The paws that came down in this tick, in the world. For prints, dust and steps.</summary>
     public List<(Vector3 At, bool Fore, bool Right)> Landed { get; } = [];
     public float Speed => _speed;
+
+    /// <summary>Stand still between two ticks.</summary>
+    public void Hold() { Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; }
 
     private struct Paw { public Vector3 Down, From, At; public float Step, Rate; public bool Air; }
     private readonly Paw[] _paws = new Paw[4];

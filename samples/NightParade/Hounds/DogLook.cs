@@ -4,6 +4,8 @@ using Mantis.Rendering;
 
 namespace MantisProject.Hounds;
 
+using Bone = Mantis.Rendering.Bone;
+
 /// <summary>The materials and models of the dog, made once and shared by all dogs.</summary>
 internal static class DogLook
 {

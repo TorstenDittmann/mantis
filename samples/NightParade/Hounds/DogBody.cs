@@ -5,6 +5,8 @@ using static MantisProject.Hounds.Grain;
 
 namespace MantisProject.Hounds;
 
+using Bone = Mantis.Rendering.Bone;
+
 /// <summary>
 /// The body of the dog: an old kind of Japanese hunting dog, 53 centimetres at the withers, with a broad brow, small ears that lean forward
 /// and a tail curled over the back. Ivory with red on the ears, the back and the tail. It looks north (-Z), its left side is at -X.

@@ -24,6 +24,7 @@ internal static class Show
     static Show()
     {
         // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
+        DogShape.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
     }
 }
