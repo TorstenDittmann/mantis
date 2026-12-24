@@ -10,6 +10,7 @@ A web game builds its scene on the page's only thread. A profile of the ahead-of
 - **Rain.** `SkyTables` built new tables in the frame where the haze reached a new level, at 80 ms each on this machine. It now works ahead for the haze as it did for the sun's height. A front of 20 seconds waits for none.
 - **Days that jump.** In Ridgeway the clock stands still for about seven frames and then jumps a day. The tables were prepared only while the clock moved, and the moon lands up to ten degrees further each day, so the year built tables within a frame 232 times. The preparation now goes on while the clock stands still, and the moon's glow fades out while the sun climbs from 4 to 10 degrees, where it adds less than about 1%. Its disc stays. The year now waits for no table after the first frame. The longest time to prepare a frame fell from 62 to 27 ms in autumn and from 96 to 57 ms in winter, on this machine with a software renderer.
 - **First frame.** A page compiled the shader that copies the picture to its canvas when it showed the first frame, with the blocking call on the thread that draws every tab. It now does that while the game loads.
+- **Shaders built twice.** Spanbreaker prepares its title before its race. The title has no screen-space reflections, so each surface got a program without them and then another one with them: 48 large lit programs, most of them in pairs. A richer program already stood in for a plainer one, but only if it came first. `Prepare` now also drops the planned programs that a later one covers. The page builds 27 large programs in place of about 50.
 
 | Longest block of the page, Chromium with software WebGPU | Before | Now |
 | --- | ---: | ---: |
@@ -19,6 +20,8 @@ A web game builds its scene on the page's only thread. A profile of the ahead-of
 **Verification**
 
 ```sh
+dotnet run tests/lighting-transitions.cs
+dotnet run tests/shader-stalls.cs
 dotnet test tests/Mantis.Tests -c Release
 dotnet run tests/bridge-wakes.cs
 dotnet run tests/daynight-smoke.cs

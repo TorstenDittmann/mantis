@@ -40,6 +40,20 @@ public static unsafe partial class Api
     }
 
     /// <summary>
+    /// Plan one pipeline for all that another one was planned for, and release the other one. The caller must know that
+    /// both draw the same. Returns false and changes nothing when the other one is compiled or about to be.
+    /// </summary>
+    public static bool ReplaceGPUPlannedPipeline(nint device, nint planned, nint replacement)
+    {
+        var owner = Get<Device>(device);
+        var (from, to) = (Get<Pipeline>(planned), Get<Pipeline>(replacement));
+        if (from.Variants.Count > 0 || owner.Builder.Planned.Keys.Any(k => k.Item1 == from)) return false;
+        foreach (var next in owner.Plan.Queue.Where(q => q.Pipeline == from).ToArray()) PlanVariant(to, next.Fragment, next.Vertex);
+        ReleaseGPUGraphicsPipeline(device, planned);
+        return true;
+    }
+
+    /// <summary>
     /// Compile planned pipelines on other threads while frames continue. Each call hands over what was planned since the
     /// last one and takes what is finished, so it returns at once, however long one pipeline takes. With
     /// <paramref name="wait"/> it helps and returns when all are ready. A page cannot wait for its background work.
