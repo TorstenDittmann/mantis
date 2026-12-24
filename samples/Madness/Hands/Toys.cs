@@ -84,6 +84,8 @@ internal sealed record Handrail(string Id, Vector3[] Points)
 /// <param name="Rot">How bad the ice is, from 0 to 1, by metres to the right of the middle and metres above the foot. Above .5 it breaks out.</param>
 internal sealed record IceWall(string Id, Vector3 Foot, Vector3 Top, Vector3 Out, float Wide, Vector3 Over, Func<float, float, float> Rot)
 {
+    /// <summary>Where axes have struck it.</summary>
+    public List<Bite> Bites { get; } = [];
     public float Tall { get; } = Length(Top - Foot);
     public Vector3 Up { get; } = Scale(Top - Foot, 1 / Length(Top - Foot));
     /// <summary>To the right of somebody who looks at the wall.</summary>
@@ -228,7 +230,8 @@ internal sealed class Toys(Level level)
          foreach (var (anchor, length) in Ropes) if (world.Role is not Rope rope || rope.Anchor != anchor) Rope(scene, anchor, anchor - new Vector3(0, length, 0));
         foreach (var wall in Walls)
         {
-            // Bad ice is white and full of air, and good ice is blue.
+            // Bad ice is white and full of air, and good ice is blue. Tiles stand there until the picture of the wall is made.
+            if (!Studio.Grey && IceFace.Draw(scene, world, wall, blend)) continue;
             int wide = Math.Max(1, (int)(wall.Wide / .5f)), tall = Math.Max(1, (int)(wall.Tall / .5f)); var tiles = new Instance[wide * tall]; var turn = Matrix4x4.CreateWorld(Vector3.Zero, wall.Out, wall.Up);
             for (int i = 0; i < wide; i++) for (int k = 0; k < tall; k++) { float u = (i + .5f) / wide * wall.Wide - wall.Wide / 2, v = (k + .5f) / tall * wall.Tall, bad = Math.Clamp(wall.Rot(u, v), 0, 1); tiles[i * tall + k] = new(Matrix4x4.CreateScale(wall.Wide / wide, wall.Tall / tall, .1f) * turn * Matrix4x4.CreateTranslation(wall.Point(u, v)), new(Vector3.Lerp(new(.36f, .62f, .78f), new(.92f, .93f, .94f), bad), 1)); }
             scene.Batches.Add(new(Cube, tiles) { Id = wall.Id });

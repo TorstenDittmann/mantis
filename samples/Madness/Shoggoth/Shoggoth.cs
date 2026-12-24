@@ -133,7 +133,7 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var front = Vector3.Lerp(_was, Feet, sight.Blend); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
-        _flesh.Flow = flow; _flesh.Look = new(Eyes, 1); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Begin();
+        _flesh.Flow = flow; _flesh.Look = new(Eyes, 1 - .55f * world.Air.Dark); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Begin();
         float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3);
         _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Lantern > 0) sight.Lights.Add(LocalLight.Point(rim + way * 2.4f + new Vector3(0, .6f, 0), new Vector3(.40f, .80f, .34f) * Lantern * (430 + 90 * MathF.Sin(sight.Seconds * 1.1f) + 45 * MathF.Sin(sight.Seconds * 2.7f)), 36) with { Shadows = true, Scatter = .35f, Specular = .5f });
         if (Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
