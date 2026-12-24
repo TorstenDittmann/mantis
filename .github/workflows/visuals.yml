@@ -42,7 +42,7 @@ jobs:
         # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds and detached bundles.
         # motion: WebAssembly physics, wall impacts, fire and smoke, poses, skinning and animation.
-        # geometry: eviction, terrain, impostors, residency, visibility, mesh memory and the render graph.
+        # geometry: eviction, terrain, impostors, residency, visibility, mesh memory, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.
         # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
@@ -72,11 +72,11 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
-      - name: Install Pillow for the JPEG textures of the photo scan
+      - name: Install Pillow and numpy for the photo scan
         if: matrix.shard == 'geometry'
         run: |
-          sudo apt-get install -y python3-pil
-          python3 -I -c "import PIL"
+          sudo apt-get install -y python3-pil python3-numpy
+          python3 -I -c "import PIL, numpy"
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
@@ -155,6 +155,11 @@ jobs:
       - name: Compare a photo scan drawn as clusters with every triangle of it on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/clusters-smoke.cs
+      - name: Compare captured scenes with splats drawn on the CPU and with a photo scan on both backends
+        if: matrix.shard == 'geometry'
+        run: |
+          dotnet run tests/splats-smoke.cs
+          dotnet run tests/splat-scan-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
