@@ -27,7 +27,7 @@ internal sealed class Barrier : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        _wall.Clear(); var line = Line(); const int part = 128; float mouth = South.Gully(South.Front).Middle; yield return .02f; WallShape.Foot(0);
+        _wall.Clear(); var line = Line(); const int part = 128; float mouth = South.Gully(South.Front).Middle; yield return .01f; foreach (float done in Looks.Prepare()) yield return .01f + .09f * done;
         for (int start = 0; start < line.Count - 1; start += part)
         {
             int count = Math.Min(part, line.Count - 1 - start), first = start; bool near = Enumerable.Range(start, count + 1).Any(k => MathF.Abs(line[k].At.X) < 245); int up = near ? 112 : 56; var at = new Vector3[count + 1, up + 3]; var tone = new Vector4[count + 1, up + 3]; var uv = new Vector2[count + 1, up + 3];
@@ -51,7 +51,11 @@ internal sealed class Barrier : Place
             float dx = x - Crater.X, dz = z - Crater.Z, r = MathF.Sqrt(dx * dx + dz * dz); var p = new Vector2(x, z); p += new Vector2(SeededNoise.Fractal(p / 3100, 3, 54), SeededNoise.Fractal(p / 3100, 3, 58)) * 1500; float ridge = 1 - MathF.Abs(SeededNoise.Fractal(p / 1900, 5, 55) * 2 - 1), folds = SeededNoise.Fractal(p / 5200, 4, 56) - .5f;
             float cone = 3700 / (1 + MathF.Pow(r / 5600, 1.75f)) + 420 * MathF.Exp(-r * r / (900f * 900f)), rim = r < 300 ? -200 * (1 - r / 300) : 0; return cone + rim + ((ridge - .7f) * 760 + folds * 900) * South.Smooth(200, 3800, r) * MathF.Exp(-r / 14000) - 420 * South.Smooth(9000, 15500, r);
         }
-        var peak = new Shape(); peak.Sheet((u, v) => { float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); float x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; return new(x, High(x, z), z); }, 260, 120, (u, v) => { float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); return new(MathF.Cos(a) * r / 40, MathF.Sin(a) * r / 40); }, (u, v) => { float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f), x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; float steep = MathF.Abs(High(x + 60, z) - High(x - 60, z)) / 120 + MathF.Abs(High(x, z + 60) - High(x, z - 60)) / 120, rough = SeededNoise.Fractal(new Vector2(x, z) / 420, 4, 57); return new(1 - .95f * South.Smooth(.78f, 1.08f, steep + (rough - .5f) * 1.5f), 0, 0, 1); });
+        var peak = new Shape(); const int strips = 20; for (int strip = 0; strip < strips; strip++)
+        {
+            float V(float v) => (strip + v) / strips; peak.Sheet((u, v) => { v = V(v); float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); float x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; return new(x, High(x, z), z); }, 260, 120 / strips, (u, v) => { v = V(v); float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); return new(MathF.Cos(a) * r / 40, MathF.Sin(a) * r / 40); }, (u, v) => { v = V(v); float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f), x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; float steep = MathF.Abs(High(x + 60, z) - High(x - 60, z)) / 120 + MathF.Abs(High(x, z + 60) - High(x, z - 60)) / 120, rough = SeededNoise.Fractal(new Vector2(x, z) / 420, 4, 57); return new(1 - .95f * South.Smooth(.78f, 1.08f, steep + (rough - .5f) * 1.5f), 0, 0, 1); });
+            yield return .8f + .1f * strip / strips;
+        }
         _peak = peak.Build(Looks.Land.With("span", new Vector4(700, 900, 260, 8)).With("tone", new Vector4(.30f, .28f, .28f, 0))); yield return .9f;
         _smoke = new(new ParticleEffect { Capacity = 160, Rate = .55f, Lifetime = 230, Shape = ParticleShape.Sphere, ShapeSize = new(120), Direction = Vector3.Normalize(new(.35f, 1, .1f)), Spread = .16f, Speed = new(9, 14), Gravity = new(.012f, 0, .006f), Drag = .004f, Size = new(330, 460), SizeCurve = new(.35f, 1.0f, 1.9f, 3.0f), Opacity = new(.0f, .75f, .42f, 0), StartColor = new(.52f, .50f, .49f), EndColor = new(.80f, .80f, .82f), Look = ParticleLook.Puff }, 11, Crater - new Vector3(0, 60, 0), -300); yield return 1;
     }
