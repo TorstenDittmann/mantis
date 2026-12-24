@@ -29,4 +29,6 @@ void surface(inout Surface s, SurfaceInput i) {
     s.occlusion *= .35 + .65 * ridge;
     s.roughness = .9;
     s.translucency = s.baseColor * .12;
+    // The vertex keeps its wear there, and a solid surface leaves no hole in a saved picture.
+    s.alpha = 1.;
 }

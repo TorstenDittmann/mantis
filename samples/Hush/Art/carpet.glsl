@@ -65,4 +65,6 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor += color * glow * .8;
     s.occlusion *= .5 + .5 * d.w;
     s.roughness = .96;
+    // The vertex keeps its wear there, and a solid surface leaves no hole in a saved picture.
+    s.alpha = 1.;
 }

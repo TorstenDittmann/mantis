@@ -38,4 +38,6 @@ void surface(inout Surface s, SurfaceInput i) {
     s.normal = normalize(to * vec3(bump.x, -bump.y, 1.));
     s.occlusion *= mix(1., d.w, .8);
     s.roughness = clamp(rough, .14, 1.);
+    // The vertex keeps its wear there, and a solid surface leaves no hole in a saved picture.
+    s.alpha = 1.;
 }

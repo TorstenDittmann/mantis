@@ -50,6 +50,14 @@ internal sealed class Pilot(ProjectGame game, int start)
         var hunter = game.Hunter;
         float far = Vector3.Distance(hunter.Feet, game.Feet);
         bool hunted = hunter.Mood is Mood.Chase or Mood.Alert or Mood.Seize or Mood.Reel;
+        if (game.Closet >= 0)
+        {
+            // Out through the gap, after the thing as far as the doors allow.
+            var line = hunter.Feet - game.Eye;
+            double front = Furnishing.Closets[game.Closet].Out.X > 0 ? PI / 2 : -PI / 2, aim = front + Clamp(IEEERemainder(Atan2(line.X, -line.Z) - front, Tau), -.5, .5);
+            _yaw += Clamp(IEEERemainder(aim - _yaw, Tau) * .06, -.05, .05);
+            _pitch *= .95;
+        }
         if (game.Closet >= 0) return Press(_wait == 0 && !hunted && far > 7 && _tap < game.Tick ? Tap() : 0);
         if (game.LockShare > 0) return Press(0);
 

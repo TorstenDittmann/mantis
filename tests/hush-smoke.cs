@@ -8,9 +8,9 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 640, Height = 360, Bars = 97, End = 7409;
+const int Width = 640, Height = 360, Bars = 97, End = 7533;
 // With the lamp of the hall and without it, in the bedroom with the hunter, and outside in the morning.
-const int Lit = 418, Out = 470, Bedroom = 3000, Morning = 7200;
+const int Lit = 418, Out = 470, Bedroom = 3000, Morning = 7320;
 
 return await Check.Run(async () =>
 {

@@ -104,7 +104,7 @@ Scans from Poly Haven, all CC0. The surface functions in `Art/` lay them on wall
 
 - The hunter comes from the foes of [Oathbreaker](../Oathbreaker/README.md), made with [Sculta](../../docs/sculta.md) from text. Its skeleton and its movement in `Creature/` belong to Hush.
 - The house, the doors, the stairs, the curtains, the keys, the garden and the sky are built by code when the game starts.
-- The files in `Art/sound` are sounds and music of Oathbreaker. [Its foundry](../Oathbreaker/Art/sound/foundry.cs) shows how each was made. Cries and growls come from the recordings in its `voices/cries`. Latches, bolts, the lock, the clock, the rain and the thunder are synthesized when the game starts, in [Sounds.cs](Sounds.cs).
+- The files in `Art/sound` are sounds and music of Oathbreaker. [Its foundry](../Oathbreaker/Art/sound/foundry.cs) shows how each was made. The cries and growls were generated for Oathbreaker with the open speech model [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) from the written descriptions in its `voices/cast.json`, so they copy no recording and no real person. Latches, bolts, the lock, the clock, the rain and the thunder are synthesized when the game starts, in [Sounds.cs](Sounds.cs).
 
 ## Typeface
 
