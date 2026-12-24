@@ -126,10 +126,10 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
             const float Reach = 40; float far = world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * Reach, out var hit) ? hit.Fraction * Reach : Reach; var warm = new Vector3(1, .82f, .60f);
             if (far < Reach) sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.1f, .2f + far * .12f), warm * (MathF.Min(1, far / 4) * 640 / (12 + far * far)), 20) with { Specular = 1, Scatter = 0 });
             // They stand off the middle, each to another side, or their highlights would look like lamps in a row.
-            foreach (var (ahead, side, up, strong) in ((float, float, float, float)[])[(4, .9f, 1.5f, 1.8f), (7.5f, -.7f, 3.2f, 4), (12, .5f, 2.6f, 6), (18, -.6f, 2.2f, 8), (26, .4f, 3, 10)])
+            foreach (var (ahead, side, up, strong) in ((float, float, float, float)[])[(4, .9f, 1.5f, 3.4f), (7.5f, -.7f, 3.2f, 7), (12, .5f, 2.6f, 10), (18, -.6f, 2.2f, 13), (26, .4f, 3, 16)])
             {
                 float share = Math.Clamp((far - ahead) / 4, 0, 1); if (share <= 0) continue; float s = path.Near(sight.Eye + sight.Forward * ahead).S;
-                sight.Lights.Add(LocalLight.Point(path.At(s) + path.Right(s) * side + new Vector3(0, up, 0), warm * (strong * share), 10) with { Specular = .6f, Scatter = 0 });
+                sight.Lights.Add(LocalLight.Point(path.At(s) + path.Right(s) * side + new Vector3(0, up, 0), warm * (strong * share), 13) with { Specular = .3f, Scatter = 0 });
             }
         }
     }
