@@ -59,6 +59,7 @@ public partial class GpuHost
         _reflections.Invalidate();
         _exposureHistory.Invalidate();
         _livePlan.Reset();
+        RestartLiveReflections();
     }
 
     /// <summary>

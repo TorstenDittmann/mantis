@@ -168,7 +168,7 @@ public partial class GpuHost
     private void CollectVisibleSkins(Scene scene, RenderPlan plan)
     {
         _visibleSkins.Clear();
-        bool all = !CullInstances || scene.Views.Count != 0 || _debug != DebugView.None;
+        bool all = !CullInstances || scene.Views.Count != 0 || scene.LiveReflections.Count != 0 || _debug != DebugView.None;
         bool shadows = plan.Has(FrameStage.Shadow);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {

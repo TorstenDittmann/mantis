@@ -67,7 +67,7 @@ public sealed partial class VoxelGeometry : IDisposable
                 scene.Batches.Add(batch);
     }
 
-    /// <summary>Set the camera and light first. Offscreen shadow casters remain in the shadow pass.</summary>
+    /// <summary>Set the camera, light and live reflections first. Offscreen shadow casters remain in the shadow pass.</summary>
     public void AppendVisible(Scene scene)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -76,7 +76,7 @@ public sealed partial class VoxelGeometry : IDisposable
         {
             var min = Origin(chunk);
             var max = min + size;
-            var passes = Geometry.Visible(min, max, scene.ViewProjection) ? RenderPass.Color : RenderPass.None;
+            var passes = Geometry.Visible(min, max, scene.ViewProjection) || scene.Reflects(min, max) ? RenderPass.Color : RenderPass.None;
             if (scene.VisibleToLight(min, max))
                 passes |= RenderPass.Shadow;
             if (passes != RenderPass.None && Get(chunk) is Batch batch)

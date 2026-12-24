@@ -72,7 +72,7 @@ public static class GameRunner
                         threshold = glow.Threshold, intensity = glow.Intensity, scatter = glow.Scatter, softness = glow.Softness
                     } : null;
                     temporal[view] = scene.Temporal is { } taa ? new { feedback = taa.Feedback, cameraShot = scene.CameraShot } : null;
-                    reflections[view] = scene.AmbientOcclusion is null && scene.Reflections is null && scene.ReflectionProbes.Count == 0
+                    reflections[view] = scene.AmbientOcclusion is null && scene.Reflections is null && scene.ReflectionProbes.Count == 0 && scene.LiveReflections.Count == 0
                         ? null : new
                         {
                             occlusion = scene.AmbientOcclusion is { } ao
@@ -87,7 +87,14 @@ public static class GameRunner
                                 center = new[] { p.Center.X, p.Center.Y, p.Center.Z },
                                 extents = new[] { p.Extents.X, p.Extents.Y, p.Extents.Z },
                                 blend = p.Blend, intensity = p.Intensity, size = p.Map.Size
-                            }).ToArray()
+                            }).ToArray(),
+                            live = scene.LiveReflections.Select(p => new
+                            {
+                                center = new[] { p.Center.X, p.Center.Y, p.Center.Z },
+                                extents = new[] { p.Extents.X, p.Extents.Y, p.Extents.Z },
+                                blend = p.Blend, intensity = p.Intensity, size = p.Size
+                            }).ToArray(),
+                            liveBudget = scene.LiveReflectionBudget
                         };
                     postEffects[view] = new
                     {

@@ -184,7 +184,7 @@ public sealed class TerrainGeometry : IDisposable
     }
 
     /// <summary>
-    /// Append the tiles that the camera or the sun sees. Set the scene's camera, lighting and pixel error first, and
+    /// Append the tiles that the camera or the sun sees. Set the scene's camera, lighting, live reflections and pixel error first, and
     /// pass the render size in pixels. Returns the number of triangles for the camera.
     /// </summary>
     public int AppendVisible(Scene scene, int width, int height) => AppendVisible(scene, width, height, null);
@@ -201,7 +201,7 @@ public sealed class TerrainGeometry : IDisposable
         {
             if (without?.Contains(tile) == true) continue;
             var entry = Get(tile);
-            if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection))
+            if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max))
             {
                 var batch = Build(tile, entry, entry.Color, projection);
                 scene.Batches.Add(batch with { Passes = RenderPass.Color });

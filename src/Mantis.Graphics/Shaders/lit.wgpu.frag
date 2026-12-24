@@ -176,6 +176,9 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches WeatherBuffer.Snow: first texel, spacing and texels per side of the tracks in snow, then the snow renewed
     // so far, their first column in localLightData, the thickness of a full cover and whether there are tracks.
     vec4 snowTracks[2];
+    // Matches LiveReflection.Write: the number of live reflections, then for each its center and blend, its extents
+    // and intensity, and its first texel in the environment atlas and face size.
+    vec4 liveProbes[13];
 };
 #ifdef IMPOSTOR
 // impostor.vert places a card, and impostor.glsl finds the mesh behind each of its pixels.
@@ -285,6 +288,7 @@ FEATURE(8, NO_TRANSMISSION)
 FEATURE(9, NO_DEBUG_VIEWS)
 FEATURE(10, NO_BAKED_LIGHT)
 FEATURE(13, NO_SMOKE_SHADOWS)
+FEATURE(14, NO_LIVE_REFLECTIONS)
 // These two follow the material instead of the pass.
 FEATURE(11, NO_SCATTER)
 FEATURE(12, NO_FIBER)
@@ -1408,6 +1412,96 @@ vec4 bakedIrradiance(vec3 n, vec3 v) {
     return vec4(skyLight[1].rgb, 1.) * (lightmapCoord.z > -.5 ? vec4(lightmapLight(n), 1.) : probeLight(n, v));
 }
 
+// Live reflections. Each step of .2 in roughness has a picture of its own, up to half the size of the one before.
+vec4 liveTexel(vec4 area, vec3 d, int level) {
+    float side = area.z, firstRow = 0.;
+    for (int i = 0; i < level; i++) {
+        firstRow += side + 2.;
+        side = max(.5 * side, 8.);
+    }
+    vec2 at = cubeFace(d, side + 2.) * (side + 2.);
+    return textureLod(environmentMap, (area.xy + vec2(at.x, at.y + firstRow)) / vec2(textureSize(environmentMap, 0)), 0.);
+}
+
+// Radiance weighted by how far the live reflections apply here. The mirror ray is followed through the distances
+// that the probe saw, so a car is reflected where it stands and not on the walls of a box.
+vec4 liveReflection(vec3 n, vec3 r, float roughness) {
+    vec4 liveSum = vec4(0.);
+    if (NO_LIVE_REFLECTIONS) return liveSum;
+    int count = int(liveProbes[0].x);
+    for (int i = 0; i < 4; i++) {
+        if (i >= count || liveSum.a >= 1.) break;
+        vec4 shape = liveProbes[1 + 3 * i], size = liveProbes[2 + 3 * i], area = liveProbes[3 + 3 * i];
+        vec3 inside = size.xyz - abs(world - shape.xyz);
+        float margin = min(inside.x, min(inside.y, inside.z));
+        if (margin <= 0.) continue;
+        float w = min(shape.w > 0. ? min(margin / shape.w, 1.) : 1., 1. - liveSum.a);
+        vec3 from = world - shape.xyz;
+        vec3 start = from + n * (.02 + .01 * length(from));
+        // Seen from the probe, the ray runs along an arc from its start to its direction. Even steps on the arc cannot
+        // miss anything wider than one of them, however far away it is.
+        float away = length(start);
+        vec3 side = start / away, across = r - dot(r, side) * side;
+        float rayBend = length(across), rayArc = atan(rayBend, dot(r, side));
+        across /= max(rayBend, 1e-4);
+        int steps = int(clamp(ceil(rayArc * 14.), 2., 40.));
+        // The start can be hidden from the probe. Wait until the ray comes out from behind what hides it.
+        bool open = away * liveTexel(area, side, 0).a < 1.04, rayHidden = !open;
+        float last = 0., hit = -1., texel = 3. / area.z;
+        // Where the ray went behind something, how far behind it, and how far that is from the probe.
+        float edge = 0., gap = 1e30, edgeFar = 0., rayRun = 0.;
+        vec3 at = r;
+        for (int k = 1; k <= 40; k++) {
+            if (k > steps) break;
+            float angle = rayArc * float(k) / float(steps);
+            vec3 d = cos(angle) * side + sin(angle) * across;
+            // How far the ray is from the probe here, over how far the probe sees.
+            float rayFar = away * rayBend / max(sin(rayArc - angle), 1e-5);
+            if (rayFar * liveTexel(area, d, 0).a <= 1.02) {
+                open = true;
+                rayHidden = false;
+                at = d;
+            } else if (open) {
+                float lo = last, hi = angle;
+                for (int b = 0; b < 5; b++) {
+                    float mid = .5 * (lo + hi);
+                    d = cos(mid) * side + sin(mid) * across;
+                    if (away * rayBend * liveTexel(area, d, 0).a > sin(rayArc - mid)) hi = mid; else lo = mid;
+                }
+                float beyond = liveTexel(area, cos(hi + texel) * side + sin(hi + texel) * across, 0).a;
+                rayRun = away * sin(hi) / max(sin(rayArc - hi), 1e-5);
+                at = cos(hi - texel) * side + sin(hi - texel) * across;
+                if (liveTexel(area, at, 0).a > .85 * beyond) {
+                    at = cos(hi) * side + sin(hi) * across;
+                    hit = rayRun;
+                    break;
+                }
+                // With a jump in distance the ray goes behind an edge.
+                open = false;
+                edge = hi;
+                edgeFar = 1. / max(beyond, 1e-4);
+                gap = away * rayBend / max(sin(rayArc - hi), 1e-5) - edgeFar;
+            }
+            // Things are about as deep as they are wide. A ray that stays closer than that runs into the hidden side, and
+            // others show what is beside the edge.
+            if (!open && gap < min(.7 * (angle - edge) * edgeFar, 1.)) {
+                at = cos(edge + texel) * side + sin(edge + texel) * across;
+                hit = rayRun;
+                break;
+            }
+            last = angle;
+        }
+        // Nothing sharp is known about a ray that the probe never saw. Otherwise the same cone covers more of the
+        // picture for something near the probe and far from the surface.
+        float coneWidth = rayHidden ? max(roughness, .5) : roughness;
+        if (hit >= 0.) coneWidth = min(roughness * sqrt(min(hit * liveTexel(area, at, 0).a, 4.)), 1.);
+        float level = 5. * coneWidth;
+        vec3 light = mix(liveTexel(area, at, int(floor(level))).rgb, liveTexel(area, at, int(ceil(level))).rgb, fract(level));
+        liveSum += vec4(light * size.w, 1.) * w;
+    }
+    return liveSum;
+}
+
 vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {
     float intensity = localLights[0].y;
     reflection = vec3(0.);
@@ -1463,7 +1557,8 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
         prefiltered *= mix(1., dark, baked.a);
         irradianceOverPi = mix(irradianceOverPi, baked.rgb, baked.a);
     }
-    prefiltered = mix(prefiltered, traced.rgb, traced.a);
+    vec4 liveLight = liveReflection(n, r, roughness);
+    prefiltered = mix(prefiltered * (1. - liveLight.a) + liveLight.rgb, traced.rgb, traced.a);
 
     // Split sum: F = F0 * A + B from the (NdotV, roughness) LUT.
     // F weights the reflection, leaving (1 - F) for dielectric diffuse.

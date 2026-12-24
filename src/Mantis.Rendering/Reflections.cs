@@ -201,6 +201,8 @@ public sealed class EnvironmentAtlas
     internal (int X, int Y) Baked { get; }
     /// <summary>One for the scene environment plus one per probe.</summary>
     public int Layers { get; }
+    /// <summary>Where each of <see cref="Scene.LiveReflections"/> starts.</summary>
+    internal (int X, int Y)[] Live { get; init; } = [];
 }
 
 /// <summary>
@@ -382,17 +384,64 @@ public sealed class ReflectionBuffer
         Data[offset + 3] = value.W;
     }
 
+    private EnvironmentAtlas? _extended, _extendedFrom;
+    private readonly List<int> _extendedSizes = [];
+
+    /// <summary>
+    /// The scene environment stacked with its probe maps, any baked light or room for live light, and room for live
+    /// reflections, or null without them. The same object is returned while they are unchanged, so hosts upload it once.
+    /// </summary>
+    public EnvironmentAtlas? Atlas(Scene scene)
+    {
+        var fixedParts = FixedAtlas(scene);
+        var live = scene.LiveReflections;
+        if (fixedParts == null || live.Count == 0 || scene.Environment == null)
+        {
+            _extended = _extendedFrom = null;
+            return fixedParts;
+        }
+        bool same = ReferenceEquals(fixedParts, _extendedFrom) && live.Count == _extendedSizes.Count;
+        for (int i = 0; same && i < live.Count; i++) same = live[i].Size == _extendedSizes[i];
+        if (same) return _extended;
+        _extendedFrom = fixedParts;
+        _extendedSizes.Clear();
+        foreach (var probe in live) _extendedSizes.Add(probe.Size);
+        return _extended = Extend(fixedParts, live, scene.Environment.Value.Map.Size + 2);
+    }
+
+    // Stack the live reflections below or beside everything else, whichever takes less room.
+    private static EnvironmentAtlas Extend(EnvironmentAtlas atlas, List<LiveReflection> live, int pitch)
+    {
+        int columns = 0, rows = 0;
+        foreach (var probe in live) (columns, rows) = (Math.Max(columns, probe.Block.Width), rows + probe.Block.Height);
+        const int limit = 8192;
+        long beside = (long)(atlas.Width + columns) * Math.Max(atlas.Height, rows), below = (long)Math.Max(atlas.Width, columns) * (atlas.Height + rows);
+        bool right = (beside <= below || atlas.Height + rows > limit) && atlas.Width + columns <= limit;
+        int width = right ? atlas.Width + columns : Math.Max(atlas.Width, columns);
+        int height = right ? Math.Max(atlas.Height, rows) : atlas.Height + rows;
+        if (width > limit || height > limit)
+            throw new ArgumentException($"The environment and its live reflections need a {width}x{height} image, more than {limit}. " +
+                "Use smaller live reflections.");
+        var pixels = new Half[width * height * 4];
+        for (int row = 0; row < atlas.Height; row++)
+            atlas.Pixels.AsSpan(row * atlas.Width * 4, atlas.Width * 4).CopyTo(pixels.AsSpan(row * width * 4));
+        var places = new (int, int)[live.Count];
+        int y = right ? 0 : atlas.Height;
+        for (int i = 0; i < places.Length; i++)
+        {
+            places[i] = (right ? atlas.Width : 0, y);
+            y += live[i].Block.Height;
+        }
+        return new(pixels, width, height, atlas.Layers, pitch, atlas.Baked) { Live = places };
+    }
+
     private EnvironmentAtlas? _atlas;
     private EnvironmentMap? _atlasEnvironment;
     // The baked light, or the size of the room that live light fills on the GPU.
     private object? _atlasBlock;
     private readonly List<EnvironmentMap> _atlasProbes = [];
 
-    /// <summary>
-    /// The scene environment stacked with its probe maps and any baked light or room for live light, or null without them. The
-    /// same object is returned while the maps are unchanged, so hosts upload it once.
-    /// </summary>
-    public EnvironmentAtlas? Atlas(Scene scene)
+    private EnvironmentAtlas? FixedAtlas(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
         var map = scene.Environment?.Map;

@@ -105,6 +105,7 @@ dotnet run tests/hdr-smoke.cs
 dotnet run tests/bloom-smoke.cs
 dotnet run tests/temporal-smoke.cs
 dotnet run tests/reflections-smoke.cs
+dotnet run tests/live-reflections-smoke.cs
 dotnet run tests/effects-smoke.cs
 dotnet run tests/pipeline-cache-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory

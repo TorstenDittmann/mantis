@@ -21,6 +21,8 @@ public partial class GpuHost
         public GPUTextureFormat Format;
         public int Samples;
         public bool Cleared;
+        // Draw over what the attachments hold.
+        public bool Load;
     }
 
     private readonly Dictionary<RenderTexture, ViewTarget> _views = [];
