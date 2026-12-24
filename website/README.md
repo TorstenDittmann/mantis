@@ -34,7 +34,7 @@ The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](..
 
 ## Deploy with orch
 
-[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it on every push to main. It reuses the exported players until the engine, their samples or the export script change. The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
+[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it when a push to main changes files in `website/`. Changes to the guides in `docs/`, the samples or the engine go out with the next deploy. Run the workflow by hand to publish them sooner. It reuses the exported players until the engine, their samples or the export script change. The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
 
 To deploy from your own computer, generate the full site first. Then run these commands in `website/`. `orch deploy` uploads whatever is in `build/` to your current orch target.
 

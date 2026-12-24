@@ -3,6 +3,7 @@ name: Deploy website
 on:
   push:
     branches: [main]
+    paths: ['website/**']
   # Rehearse the build when this workflow changes, without deploying.
   pull_request:
     paths: ['.github/workflows/deploy.yml']
