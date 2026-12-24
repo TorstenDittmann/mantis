@@ -1,7 +1,7 @@
 #!/usr/bin/env dotnet
 // Grow the skins of the arms from nothing but numbers: hemp and human skin. No photographs.
 // Usage: dotnet run -c Release --file skins.cs [-- hemp|skin]     Writes NAME.png and NAME-relief.png next to this file, which tile without a seam.
-// Then make JPEGs of them, which is what the game reads: for f in *.png; do ffmpeg -y -i $f -q:v 2 ${f%.png}.jpg; done; rm *.png
+// The game reads these PNG files as they are.
 // The first is how light the stuff is, around the middle grey. The second is the normal in red and green and the height in blue.
 #:property PublishAot=false
 #:include ../../../../tools/Support/Png.cs

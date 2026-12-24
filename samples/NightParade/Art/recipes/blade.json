@@ -3,10 +3,10 @@
     "blade/arm.glb": "blade/sculpt.cs",
     "blade/katana.glb": "blade/sculpt.cs",
     "blade/scabbard.glb": "blade/sculpt.cs",
-    "blade/skin.jpg": "blade/skins.cs",
-    "blade/skin-relief.jpg": "blade/skins.cs",
-    "blade/hemp.jpg": "blade/skins.cs",
-    "blade/hemp-relief.jpg": "blade/skins.cs"
+    "blade/skin.png": "blade/skins.cs",
+    "blade/skin-relief.png": "blade/skins.cs",
+    "blade/hemp.png": "blade/skins.cs",
+    "blade/hemp-relief.png": "blade/skins.cs"
   },
   "scenes": {
     "blade_skins": "blade/skins.gltf"
@@ -30,9 +30,9 @@
     "blade_horn": {"source": "blade/katana.glsl", "defines": ["HORN"]}
   },
   "licenses": {
-    "blade/hemp.jpg": "Made for this game with Art/blade/skins.cs",
-    "blade/hemp-relief.jpg": "Made for this game with Art/blade/skins.cs",
-    "blade/skin.jpg": "Made for this game with Art/blade/skins.cs",
-    "blade/skin-relief.jpg": "Made for this game with Art/blade/skins.cs"
+    "blade/hemp.png": "Made for this game with Art/blade/skins.cs",
+    "blade/hemp-relief.png": "Made for this game with Art/blade/skins.cs",
+    "blade/skin.png": "Made for this game with Art/blade/skins.cs",
+    "blade/skin-relief.png": "Made for this game with Art/blade/skins.cs"
   }
 }
