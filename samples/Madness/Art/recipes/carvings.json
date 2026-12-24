@@ -3,13 +3,17 @@
     "carvings/early.glb": "carvings/carve.cs",
     "carvings/late.glb": "carvings/carve.cs",
     "carvings/ornament.glb": "carvings/carve.cs",
-    "carvings/copy.glb": "carvings/carve.cs"
+    "carvings/copy.glb": "carvings/carve.cs",
+    "carvings/master.glb": "carvings/master.cs",
+    "carvings/mock.glb": "carvings/master.cs"
   },
   "scenes": {
     "carving_early": "carvings/early.glb",
     "carving_late": "carvings/late.glb",
     "carving_ornament": "carvings/ornament.glb",
-    "carving_copy": "carvings/copy.glb"
+    "carving_copy": "carvings/copy.glb",
+    "carving_master": "carvings/master.glb",
+    "carving_mock": "carvings/mock.glb"
   },
   "globals": {
     "lampone": [
@@ -52,6 +56,12 @@
           0,
           0,
           0
+        ],
+        "sheetsize": [
+          8,
+          8,
+          0,
+          0
         ]
       },
       "textures": {
@@ -67,7 +77,8 @@
       "carving_"
     ],
     "copies": [
-      "carving_copy"
+      "carving_copy",
+      "carving_mock"
     ]
   },
   "screens": {
