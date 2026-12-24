@@ -113,7 +113,9 @@ public partial class GpuHost
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
-            QueueGeometry(batch);
+            // Clusters bring their own vertices and indices.
+            if (batch.Clusters != null) Queue(instances, batch.InstanceRevision);
+            else QueueGeometry(batch);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
                 int start = _residentFrame.Count;
@@ -145,7 +147,7 @@ public partial class GpuHost
             bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
             {
-                Queue(mesh.Uv1!);
+                if (batch.Clusters == null) Queue(mesh.Uv1!);
                 // A surface shader replaces the mapped color programs. Shadows still use the cutout program.
                 KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
             }

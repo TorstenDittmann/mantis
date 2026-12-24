@@ -47,6 +47,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 - [Photo scans](scans.md) split into parts with levels that load as needed, and credits that reach the exported game
+- [Clusters](clusters.md) for very dense scans, where every place of the surface picks its own detail (experimental)
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
 - [Motion matching](motion-matching.md) for natural starts, stops and turns

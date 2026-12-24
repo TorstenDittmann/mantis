@@ -40,6 +40,7 @@ Each part of each instance draws the coarsest level whose error stays within `Sc
 | `triangles` | The most triangles in one part, 256 to 262,144. The default is 16,384. Small parts load in smaller steps and follow the camera more closely, but cost more draws. |
 | `lod` | One to four decreasing fractions of the source triangles. The default is `[0.25, 0.06]`. |
 | `collision` | Keep a mesh for ray queries, off by default. It is the finest level with at most 250,000 triangles. The report names its error. |
+| `clusters` | Add the data to draw the scan [as clusters](clusters.md) (experimental), off by default. It makes the file larger. |
 
 The [`textures`](preparation.md#prepare-large-textures) section applies to scans too. Without one they use its defaults. Scenes and scans from the same file share their textures.
 
