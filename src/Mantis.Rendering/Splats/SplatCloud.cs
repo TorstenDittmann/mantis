@@ -57,8 +57,10 @@ public sealed class SplatCloud
     private const uint Magic = 0x4c50534d; // MSPL
     private const int Version = 1, HeaderSize = 48;
     internal const int BlockSize = 256, BlockWords = 16, SplatWords = 4, GroupSize = 8192, MaxLevels = 4, MaxColliders = 65536;
-    /// <summary>Largest file, and largest size in memory.</summary>
+    /// <summary>Largest size in memory.</summary>
     public const int MaxBytes = 1024 * 1024 * 1024;
+    // Groups and colliders come on top.
+    internal const int MaxFile = MaxBytes + 32 * 1024 * 1024;
 
     /// <summary>Blocks of one level of a group. A level without blocks does not exist.</summary>
     [StructLayout(LayoutKind.Sequential)]

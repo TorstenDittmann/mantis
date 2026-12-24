@@ -11,7 +11,7 @@ public sealed class SplatTests
 {
     private static Vector3 Unit(Random random) => Vector3.Normalize(new(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f));
 
-    private static SplatSource Scatter(int count, int degree, int seed = 5)
+    internal static SplatSource Scatter(int count, int degree, int seed = 5)
     {
         var random = new Random(seed);
         Vector3 Point(float size) => size * new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f);
@@ -80,7 +80,7 @@ public sealed class SplatTests
     }
 
     // Splats at one, two and three along X in the encodings that the extension allows.
-    private static (string Json, byte[] Data) Gltf(string space = "srgb_rec709_display", string extra = "", string node = "")
+    internal static (string Json, byte[] Data) Gltf(string space = "srgb_rec709_display", string extra = "", string node = "")
     {
         using var data = new MemoryStream();
         using var writer = new BinaryWriter(data);

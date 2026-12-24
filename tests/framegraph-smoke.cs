@@ -76,7 +76,7 @@ void Breakdown(JsonNode result, string context, int flags, int index)
         ("hud", (flags & Hud) != 0 ? 1 : 0, (flags & Hud) != 0 ? 4 : 0),
         // Views, the atmosphere, motion, occlusion and the accumulation layer are covered by
         // views-smoke, atmosphere-smoke, temporal-smoke, reflections-smoke,
-        // accumulation-smoke and splat-smoke.
+        // accumulation-smoke and splats-smoke.
         ("depth", 0, 0), ("views", 0, 0), ("atmosphere", 0, 0), ("motion", 0, 0),
         ("occlusion", 0, 0), ("accumulate", 0, 0), ("resolve", 0, 0), ("splats", 0, 0),
     };
