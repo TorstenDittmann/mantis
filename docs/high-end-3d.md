@@ -161,6 +161,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
+[Nightcap](../samples/Nightcap) is the reference for [dialogue, subtitles and translations](dialogue.md). An innkeeper talks in English, German or Japanese, and the player changes the language in the middle of a line.
+
 [Switchback](../samples/Switchback) is the reference for [rewind, instant replays, ghosts and photo mode](rewind.md). In a stunt race the player goes back after a missed jump, watches it again from the trackside and races the best run so far.
 
 [Halves](../samples/Halves) is the reference for [cutting solids](cutting.md). One blade slices fruit, statues and pillars, and the score compares the volumes on both sides.
