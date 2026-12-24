@@ -33,6 +33,8 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     // the lean of its scales, how deep light reaches into it, and 1 or 2 for strands along V or along the normal.
     vec4 drawScatter;
     vec4 drawFiber;
+    // The layers of the draw, for LocalLight.Layers.
+    vec4 drawLayers;
 #ifdef IMPOSTOR
     vec4 impostorCenter;
     vec4 impostorShape;
@@ -51,6 +53,7 @@ vec4 mapRegion;
 #define drawThin vec4(0.)
 #define drawScatter vec4(0.)
 #define drawFiber vec4(0.)
+#define drawLayers vec4(1.)
 #endif
 
 #ifdef MAPPED
@@ -861,6 +864,75 @@ float localVisibility(float setting, bool spot, vec3 position, vec3 l, float dis
     return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1., fract(setting));
 }
 
+// Area lights. The light over a rectangle that arrives at a point, summed along its edges as the solid angle times the
+// mean direction. The rectangle is areaCenter away, and its half sides are areaSide and areaRise.
+vec3 areaEdge(vec3 a, vec3 b) {
+    vec3 areaPerp = cross(a, b);
+    float areaSine = length(areaPerp);
+    return areaPerp * (areaSine > 1e-4 ? atan(areaSine, dot(a, b)) / areaSine : 1.);
+}
+vec3 areaIrradiance(vec3 areaCenter, vec3 areaSide, vec3 areaRise) {
+    vec3 a = normalize(areaCenter - areaSide - areaRise), b = normalize(areaCenter + areaSide - areaRise);
+    vec3 c = normalize(areaCenter + areaSide + areaRise), d = normalize(areaCenter - areaSide + areaRise);
+    vec3 total = .5 * (areaEdge(a, b) + areaEdge(b, c) + areaEdge(c, d) + areaEdge(d, a));
+    return dot(total, areaCenter) < 0. ? -total : total;
+}
+
+// The cosine that a surface receives from a light of the given share of the hemisphere around a direction, with the part
+// below the horizon left out. This is the exact cosine for a sphere (Lagarde and de Rousiers 2014), and equal to the
+// upright one while the whole sphere stands above the horizon.
+float areaAboveHorizon(float upright, float areaShare) {
+    areaShare = clamp(areaShare, 1e-6, .9999);
+    if (upright * upright > areaShare) return max(upright, 0.);
+    float areaSlope = sqrt(max(1. - upright * upright, 1e-6)), areaCot = sqrt(1. / areaShare - 1.);
+    float areaCut = clamp(-areaCot * upright / areaSlope, -1., 1.), areaChord = areaSlope * sqrt(1. - areaCut * areaCut);
+    float areaSum = (upright * acos(areaCut) - areaCot * areaChord) * areaShare + atan(areaChord, areaCot);
+    return max(0., areaSum / (3.141592653589793 * areaShare));
+}
+
+// The highlight of an area light, for directBrdf's scale and a source of solidAngle. The lobe around the mirrored view
+// is a cosine lobe that is squeezed to the width of the GGX one, 2 a across the plane of view and 2 a cos in it. The
+// corners stretched by the same amount then show how much of the lobe the rectangle fills (Heitz et al. 2016 fit
+// this transform for a table). The ratio of the two lobes at the point nearest to the mirrored view corrects the rest.
+// A mirror shows the light at its own brightness, and a small light looks like a point. Rough surfaces have no such lobe
+// and take the light at that nearest point.
+vec3 areaHighlight(vec3 base, float metallic, float roughness, float highlight, vec3 n, vec3 v, vec3 areaCenter,
+    vec3 areaSide, vec3 areaRise, vec3 areaFacing, float solidAngle) {
+    vec3 areaMirror = reflect(-v, n);
+    float slant = dot(areaMirror, areaFacing), areaAhead = dot(areaCenter, areaFacing);
+    // A ray that misses the plane ends far away on it.
+    float reach = slant < -1e-4 ? areaAhead / slant : 1e4 * length(areaCenter);
+    vec3 areaPoint = areaMirror * reach - areaCenter;
+    vec3 nearest = areaCenter + areaSide * clamp(dot(areaPoint, areaSide) / dot(areaSide, areaSide), -1., 1.)
+        + areaRise * clamp(dot(areaPoint, areaRise) / dot(areaRise, areaRise), -1., 1.);
+    vec3 l = normalize(nearest), h = unitOr(v + l, n);
+    float nl = clamp(dot(n, l), 0., 1.), nv = clamp(dot(n, v), 0., 1.);
+    float nh = clamp(dot(n, h), 0., 1.), vh = clamp(dot(v, h), 0., 1.);
+    float a2 = roughness * roughness * roughness * roughness;
+    float f = (1. - nh * nh) + a2 * nh * nh;
+    float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
+    if (smith <= 0.) return vec3(0.);
+    float areaLobe = a2 / (3.141592653589793 * f * f) * (.5 / smith) * nl;
+    float areaFilled = 1. - exp(-min(areaLobe * solidAngle, 50.)), areaRough = smoothstep(.65, .9, roughness);
+    if (areaRough < 1.) {
+        vec3 areaAcross = unitOr(cross(v, n), abs(n.x) < .9 ? normalize(cross(n, vec3(1., 0., 0.))) : normalize(cross(n, vec3(0., 1., 0.))));
+        float areaWide = 2. * roughness * roughness, areaNarrow = areaWide * max(nv, .05);
+        // Rows are the axes of the lobe.
+        mat3 areaSqueeze = transpose(mat3(areaAcross / areaWide, cross(areaAcross, areaMirror) / areaNarrow, areaMirror));
+        vec3 areaGathered = areaIrradiance(areaSqueeze * areaCenter, areaSqueeze * areaSide, areaSqueeze * areaRise);
+        float areaShare = length(areaGathered);
+        vec3 areaToward = areaSqueeze * l;
+        float areaSpread = dot(areaToward, areaToward);
+        float areaDensity = max(areaToward.z, 0.) / (3.141592653589793 * areaWide * areaNarrow * areaSpread * areaSpread);
+        float areaInLobe = areaShare > 1e-9 ? areaShare / 3.141592653589793 * areaAboveHorizon(areaGathered.z / areaShare, areaShare / 3.141592653589793)
+            * min(areaLobe / max(areaDensity, 1e-9), 1.5) : 0.;
+        areaFilled = mix(areaInLobe, areaFilled, areaRough);
+    }
+    float schlick = pow(1. - vh, 5.);
+    vec3 areaFresnel = mix(vec3(.04 + .96 * schlick), mix(base, vec3(1.), schlick), metallic);
+    return areaFresnel * (highlight * areaFilled * 3.141592653589793 / max(solidAngle, 1e-9));
+}
+
 // Debug captures replace the shaded color with one channel. Values match Mantis.Rendering.DebugView.
 // Mapped programs carry the view and draw index above the material flags. See docs/render-debug.md.
 const int DEBUG_ALBEDO = 1, DEBUG_NORMALS = 2, DEBUG_ROUGHNESS = 3, DEBUG_DEPTH = 4, DEBUG_IDS = 5,
@@ -1622,11 +1694,26 @@ vec4 physicalColor() {
         float d2 = dot(delta, delta), r2 = source.w * source.w;
         if (d2 <= 1e-20 || d2 >= r2) continue;
         vec3 toward = delta * inversesqrt(d2);
-        if (dot(n, toward) <= 0. && !translucent && !isSoft && !isStrand) continue;
+        // Lights with layers, a falloff or a surface of their own keep three more texels ahead of the cluster ranges.
+        bool spot = intensity.w > .5, isArea = false;
+        vec4 lampMore = vec4(0.), areaSide = vec4(0.), areaRise = vec4(0.);
+        if (abs(intensity.w - .5) > 1.) {
+            int moreAt = int(localLights[1].w) + 3 * (i - int(localLights[0].x));
+            lampMore = lightTexel(moreAt);
+            if ((int(lampMore.x) & int(drawLayers.x)) == 0) continue;
+            isArea = lampMore.z > 0.;
+            if (isArea) {
+                spot = false;
+                areaSide = lightTexel(moreAt + 1);
+                areaRise = lightTexel(moreAt + 2);
+            }
+        }
+        bool litThrough = translucent || isSoft || isStrand;
+        if (dot(n, toward) <= 0. && !litThrough && !isArea) continue;
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .0001);
-        bool spot = intensity.w > .5;
+        if (lampMore.y != 0.) attenuation *= pow(max(d2, .0001), lampMore.y);
         vec4 cone = lightTexel(offset + 2);
         vec4 settings = lightTexel(offset + 3);
         float shadowSpread = 1.;
@@ -1642,12 +1729,34 @@ vec4 physicalColor() {
         float seen = 1.;
         if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), shadowSpread);
         attenuation *= seen;
+        vec3 lampHighlight = vec3(0.);
+        if (isArea) {
+            // It shines to one side.
+            if (dot(cone.xyz, toward) >= 0.) continue;
+            vec3 areaArriving = areaIrradiance(delta, areaSide.xyz, areaRise.xyz);
+            float solidAngle = length(areaArriving);
+            if (solidAngle <= 1e-9) continue;
+            toward = areaArriving / solidAngle;
+            attenuation *= max(d2, .0001) * solidAngle / lampMore.z;
+            float areaUpright = dot(n, toward);
+            if (!litThrough) {
+                // Part of a large light stands below the horizon of the surface, and the rest still reaches it.
+                float areaRisen = areaAboveHorizon(areaUpright, solidAngle / 3.141592653589793);
+                lampHighlight = areaHighlight(shadedBase, metallic, roughness, settings.w, n, v, delta, areaSide.xyz,
+                    areaRise.xyz, cone.xyz, solidAngle);
+                vec3 areaLeaning = toward - n * areaUpright;
+                float areaTilt = length(areaLeaning);
+                if (areaTilt > 1e-5) toward = n * areaRisen + areaLeaning * (sqrt(max(0., 1. - areaRisen * areaRisen)) / areaTilt);
+                settings.w = 0.;
+            }
+        }
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
         vec3 reflected;
         if (isStrand) reflected = strandLight(shadedBase, roughness, settings.w, strand, v, toward, seen);
         else if (isSoft) reflected = skinLight(shadedBase, roughness, settings.w, scatter, n, smoothNormal, v, toward)
             * (skinShadow(seen, scatter) / max(seen, 1e-5));
         else reflected = directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward);
+        reflected += lampHighlight;
         if (translucent) reflected += farBase * (.96 * max(-dot(n, toward), 0.));
         direct += reflected * intensity.rgb * (attenuation / 3.141592653589793);
     }
