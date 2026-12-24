@@ -91,7 +91,7 @@ internal sealed class Marks
             {
                 c[axis] = k * half[axis]; c[u] = x; c[v] = y; Vector3 corner = new(c[0], c[1], c[2]), inner = new(Inside(c[0], half[0]), Inside(c[1], half[1]), Inside(c[2], half[2])), n = Vector3.Normalize(corner - inner);
                 float edge = Math.Clamp((corner - inner).Length() / round - 1, 0, 1), gone = SeededNoise.Fractal(corner * 2.1f + new Vector3(seed * 7.3f), 3, 733); corner = inner + n * (round + .02f * gone - edge * .10f * MathF.Max(0, gone + .1f)); if (b.Raw > 0) { float lost = MathF.Max(0, .30f + SeededNoise.Fractal(corner * new Vector3(1.1f, .8f, .9f) + new Vector3(seed * 3.1f), 3, 734)) * 7, whole = MathF.Floor(lost), part = Math.Clamp((lost - whole) * 6, 0, 1); corner -= n * (b.Raw * .024f * (whole + part)); }
-                var way = b.X * n.X + b.Y * n.Y + b.Z * n.Z; points.Add(new(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, way, tone ?? new(b.Raw >= 1 ? .74f : .66f, 0, 0, 1 - .8f * edge), new(x, y)));
+                var way = b.X * n.X + b.Y * n.Y + b.Z * n.Z; points.Add(new(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, way, tone is { W: > 0 } own ? own : new(tone?.X ?? (b.Raw >= 1 ? .74f : .66f), 0, 0, 1 - .8f * edge), new(x, y)));
             }
             // Where beds have split off, the light must see the steps.
             if (b.Raw > 0) for (int j = 0; j < vs.Length; j++) for (int i = 0; i < us.Length; i++)

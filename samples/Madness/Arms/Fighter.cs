@@ -50,7 +50,7 @@ internal sealed class Fighter(Being me, Style style)
     private Mood _mood; private Perch _perch; private Hanging? _sheet; private float _tough; private int _aimed, _jinked, _chain, _climbed, _since, _side = 1, _turnBegan, _stagger = 78, _brave, _flick;
 
     /// <summary>What it does, for whoever draws it: the name of a <see cref="Blow"/>, "stalk", "watch", "shield", "stagger", "flee", "hold", "jink", "climb", "lurk", "tear" or "pipe".</summary>
-    public string Move => _mood switch { Mood.Blow => _blow!.Name, Mood.Stagger => "stagger", Mood.Flee => "flee", Mood.Holds => "hold", Mood.Shield => "shield", Mood.Wait => "watch", Mood.Jink => "jink", Mood.Climb => "climb", Mood.Lurk => "lurk", Mood.Tear => "tear", Mood.Crawl => "crawl", Mood.Errand when _works => "tear", _ => _call > 0 ? "pipe" : Me.Speed < .2f ? "watch" : "stalk" };
+    public string Move => _mood switch { Mood.Blow => _blow!.Name, Mood.Stagger => "stagger", Mood.Flee => "flee", Mood.Holds => "hold", Mood.Shield => "shield", Mood.Wait => Stance ?? "watch", Mood.Jink => "jink", Mood.Climb => "climb", Mood.Lurk => "lurk", Mood.Tear => "tear", Mood.Crawl => "crawl", Mood.Errand when _works => "tear", _ => _call > 0 ? "pipe" : Me.Speed < .2f ? "watch" : "stalk" };
     /// <summary>"windup", "strike", "recover" or "none".</summary>
     public string Phase => _mood != Mood.Blow ? "none" : _since < _windup ? "windup" : _since < _windup + _blow!.Strike ? "strike" : "recover";
     /// <summary>How far it is in the phase, from 0 to 1.</summary>
@@ -97,11 +97,13 @@ internal sealed class Fighter(Being me, Style style)
     public void Send(World world, Vector3[] way, float pace, int work = 0, Vector3? at = null, Action<World>? done = null) { world.Fray.Done(this, 0); (_errand, _stop, _pace, _work, _works, _toward, _done) = (way, 0, pace, work, false, at, done); Be(Mood.Errand); }
     /// <summary>It is on its way for somebody else, and whether it has nothing better to do.</summary>
     public bool Sent => _mood == Mood.Errand; public bool Works => Sent && _works;
+    /// <summary>What it does while it waits, one of the acts of its body, so that no two of them stand alike.</summary>
+    public string? Stance { get; set; }
     public bool Idle => _mood is Mood.Stalk or Mood.Wait or Mood.Shield;
     private Vector3[] _errand = []; private int _stop, _work; private float _pace; private bool _works; private Vector3? _toward; private Action<World>? _done;
     private void Run(World world)
     {
-        if (_works) { Walk(world, default, 0); if (_toward is { } it) Me.Look(it - Me.Feet, .1); if (--_work > 0) return; _works = false; var done = _done; _done = null; Be(Mood.Stalk); _calm = 90; done?.Invoke(world); return; }
+        if (_works) { Walk(world, default, 0); if (_toward is { } it) { var to2 = (it - Me.Feet) with { Y = 0 }; Me.Look(to2, .1); Reach = Me.Feet + Shorten(to2, 1.1f) + new Vector3(0, 1.5f, 0); } if (--_work > 0) return; _works = false; var done = _done; _done = null; Be(Mood.Stalk); _calm = 90; done?.Invoke(world); return; }
         _goal = _errand[_stop]; var to = _goal - Me.Feet; to.Y = 0; float left = Length(to); if (left < .7f || _since > 60 * 14) { if (++_stop >= _errand.Length) { if (_work > 0 && left < 1.6f) { _works = true; world.Say("tear", Me.Head, default, 1, Me.Id, "lamp"); } else { Be(Mood.Stalk); _calm = 60; } } return; }
         Walk(world, Scale(to, 1 / left), _pace); Me.Look(to, .14); if (_pace > Style.Walk * 1.5f && _since % 22 == 0) world.Say("rush", Me.Feet, to, 1, Me.Id, Below(world).ToString().ToLowerInvariant());
     }

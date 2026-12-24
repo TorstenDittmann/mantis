@@ -50,7 +50,7 @@ internal sealed class Cyclopean : Place
                 float r = body * (1.13f - .42f * MathF.Pow(off, .75f)), x = MathF.Sin(a) * 3, z = MathF.Cos(a) * 3; r -= .055f * Soft(.62f, .8f, Range.Noise(x + seed * 5, y * 2.3f + z)) * Soft(.5f, 0, off) + .012f * Range.Noise(x * 4 + seed, y * 9 + z * 4);
                 float cut = 0; for (int g = 0; g < 4; g++) { float v = (y - .55f - g * .45f) / .05f, u = (off - 1) * 3.2f; for (int q = 0; q < 5; q++) { float b = q * MathF.Tau / 5, du = u - 1.7f * MathF.Sin(b) * .55f, dv = v - 1.7f * MathF.Cos(b); cut = MathF.Max(cut, 1 - (du * du * 1.5f + dv * dv) / .45f); } } r -= .022f * Math.Clamp(cut * 2, 0, 1); dark[n] = 1 - .75f * Math.Clamp(cut * 2, 0, 1);
                 // The ends close to the middle: a worn dome where it is whole, a rough break where it is not.
-                float end = MathF.Max(0, j - (rows - 3)) / 3f; bool whole = to == 1; y -= whole ? -.05f * end : .16f * Range.Noise(MathF.Sin(a) * r * 9 + seed, MathF.Cos(a) * r * 9) * (j >= rows - 3 ? 1 : 0); r *= 1 - end; if (from > 0 && j == 0) r = 0; if (from == 0 && t < .04f) r *= 1.12f;
+                float end = MathF.Max(0, j - (rows - 3)) / 3f; bool whole = to == 1; y -= whole ? -.05f * end : .20f * Range.Noise(MathF.Sin(a) * 1.6f + seed, MathF.Cos(a) * 1.6f) * (j >= rows - 3 ? 1 : 0); r *= 1 - end; if (from > 0 && j == 0) r = 0; if (from == 0 && t < .04f) r *= 1.12f;
                 net[n] = Vector3.Transform(new(MathF.Sin(a) * r, y - (from == 0 ? .1f * (1 - t) : 0), MathF.Cos(a) * r), place);
             }
             pile.Net(net, Round + 1, new(1.7f, 1.8f, 1.66f), i => dark[i]);
@@ -127,7 +127,7 @@ internal sealed class Cyclopean : Place
                 for (int b = 0, i = 0; b < vs.Length; b++) for (int a = 0; a < wide; a++, i++)
                 {
                     float edge = MathF.Min(MathF.Min(us[a], s1 - s0 - us[a]), MathF.Min(vs[b], y1 - y0 - vs[b])), s = s0 + us[a], y = y0 + vs[b], rough = .045f * (Range.Noise(s * 2.1f + seed, y * 2.1f) - .6f) + .02f * (Range.Noise(s * 7 + seed, y * 7) - .5f), corner = MathF.Min(us[a], s1 - s0 - us[a]) + MathF.Min(vs[b], y1 - y0 - vs[b]), chip = .10f * Soft(.30f, .02f, corner + .35f * Range.Noise(s * 3 + seed * 3, y * 3));
-                    float round = .075f * (1 - MathF.Sqrt(1 - MathF.Pow(1 - MathF.Min(1, edge / .10f), 2) * .98f)); float d = push + rough - round - chip; if (hole > 0) d = push - .10f - hole * Soft(.02f, .06f, edge); if (burrow) { float dx = us[a] - (s1 - s0) / 2, dy = vs[b] - .5f, turn = MathF.Atan2(dx, dy), five = MathF.Sqrt(dx * dx + dy * dy) * MathF.Cos(turn - MathF.Tau / 5 * MathF.Round(turn / (MathF.Tau / 5))); d -= 1.9f * Soft(.44f, .41f, five) + .05f * Soft(.56f, .53f, five); } if (band) d += Carved(s, (y - y0) / (y1 - y0), seed); d = float.Lerp(lean - .11f, d, Soft(-.001f, .022f, edge)); net[i] = Bent(s, open ? y : MathF.Min(y, Crest(s)), d); clear[i] = hole > 0 ? edge < .03f ? .5f : .12f : d < lean - .5f ? .06f : Soft(-.01f, .06f, edge);
+                    float round = .10f * (1 - MathF.Sqrt(1 - MathF.Pow(1 - MathF.Min(1, edge / .16f), 2) * .98f)), upper = Soft(.22f, 0, y1 - y0 - vs[b]); round += .06f * upper * upper; float d = push + rough - round - chip; if (hole > 0) d = push - .10f - hole * Soft(.02f, .06f, edge); if (burrow) { float dx = us[a] - (s1 - s0) / 2, dy = vs[b] - .5f, turn = MathF.Atan2(dx, dy), five = MathF.Sqrt(dx * dx + dy * dy) * MathF.Cos(turn - MathF.Tau / 5 * MathF.Round(turn / (MathF.Tau / 5))); d -= 1.9f * Soft(.44f, .41f, five) + .05f * Soft(.56f, .53f, five); } if (band) d += Carved(s, (y - y0) / (y1 - y0), seed); d = float.Lerp(lean - (y0 > h.Street + 5 ? .10f : .20f), d, Soft(-.001f, .022f, edge)); net[i] = Bent(s, open ? y : MathF.Min(y, Crest(s)), d); clear[i] = hole > 0 ? edge < .03f ? .5f : .12f : d < lean - .5f ? .06f : Soft(-.02f, .13f, edge);
                 }
                 stone.Net(net, wide, hole > 0 ? colour * .55f : colour, i => clear[i], street ? at => { float up = at.Y - h.Street - .5f * Range.Noise(at.X / 2 + at.Z / 2, seed); return .5f + 1.05f * Soft(.35f, .8f, up) + 1.3f * Soft(.9f, 1.3f, up) * Soft(2.6f, 1.6f, up) + .5f * Soft(3.5f, 11, up); } : null);
                 // What is left of the top shows its whole thickness, with snow on it.
@@ -195,6 +195,15 @@ internal sealed class Cyclopean : Place
         }
     }
 
+    /// <summary>A bridge of one thick stone from house to house. At both ends two courses step out of the wall and hold it.</summary>
+    public void Lintel(Level level, Vector3 low, Vector3 high, float from, float to)
+    {
+        (low, high) = (Vector3.Min(low, high), Vector3.Max(low, high)); Add(level, low, high, -1000, false); for (int side = 0; side < 2; side++) for (int step = 0; step < 2; step++)
+        {
+            float wall = side == 0 ? from : to, into = side == 0 ? 1 : -1, reach = .95f - .45f * step, top = low.Y - .62f * step; Add(level, new(low.X - .28f, top - .62f, wall - into * .3f), new(high.X + .28f, top + .02f, wall + into * reach), -1000, false);
+        }
+    }
+
     // A way of slabs that leads up, on walls of blocks down to the street.
     private static void Slope(Pile flat, Pile stone, Vector3 from, Vector3 to, float wide)
     {
@@ -232,7 +241,7 @@ internal sealed class Cyclopean : Place
         });
         var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
         var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide); foreach (var piece in _stretches) Piece(flat, sides, piece);
-        _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = [.. Enumerable.Range(0, Left.Length).Select(k => Bound(rock, k))]; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
+        _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = [.. Enumerable.Range(0, Left.Length).Select(k => Bound(Matter.Round("sandstone", new Wear(.35f, .7f, .42f) { Snow = .55f, Hard = .4f, Uneven = 1, Relief = 1.5f, Tint = new(1.16f, 1.13f, 1.06f, .5f) }), k))]; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
     }
     private Mesh[] _parts = [];
     // An icicle of one metre with its root at the origin.
