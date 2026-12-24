@@ -17,6 +17,12 @@ foreach (string file in Directory.GetFiles(here, "*.glsl", SearchOption.AllDirec
         string to = Path.ChangeExtension(file, ".generated.glsl"), text = string.Join('\n', lines.Select(l => l.StartsWith("//+ ", StringComparison.Ordinal) ? File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, l[4..].Trim())) : l)) + "\n";
         if (!File.Exists(to) || File.ReadAllText(to) != text) File.WriteAllText(to, text);
     }
+// The surfaces that everybody shares are grown from numbers, see foundry/README.md. Only those that a chapter names with Matter.Pack("slate") are poured and packed,
+// and those in MAD_SURFACES=slate,pine, to look at one before anything uses it.
+var shared = JsonNode.Parse(File.ReadAllText(Path.Combine(here, "recipes", "foundry.json")))!["scenes"]!.AsObject().Select(s => s.Key["matter_".Length..]).ToArray();
+string code = string.Concat(Directory.GetFiles(Path.Combine(here, ".."), "*.cs", SearchOption.AllDirectories).Where(f => Path.GetRelativePath(Path.Combine(here, ".."), f).Split(Path.DirectorySeparatorChar)[0] is not ("Art" or "obj" or "bin" or "Matter.cs")).Select(File.ReadAllText));
+var wanted = shared.Where(n => code.Contains($"Matter.Pack(\"{n}\")") || (Environment.GetEnvironmentVariable("MAD_SURFACES") ?? "").Split(',').Contains(n)).ToArray();
+if (wanted.Length > 0) { using var pour = System.Diagnostics.Process.Start("dotnet", ["run", Path.Combine(here, "foundry", "foundry.cs"), "--", .. wanted]); pour.WaitForExit(); if (pour.ExitCode != 0) throw new InvalidOperationException("The foundry failed."); }
 // A piece that keeps its photographed surfaces as small JPEGs packs them with its own forge.cs, once in each checkout.
 foreach (string forge in Directory.GetFiles(here, "forge.cs", SearchOption.AllDirectories))
 {
@@ -33,6 +39,7 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         foreach (var (name, entry) in entries)
             if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
+foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remove("matter_" + name);
 // Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT. Everything else is CC0, see ASSETS.md";
@@ -48,10 +55,16 @@ void Sort()
         if (value is JsonObject entries) foreach (var (name, entry) in entries)
         {
             string? group = section == "materials" ? null : begins.Where(b => name.StartsWith(b.Begin, StringComparison.Ordinal)).OrderByDescending(b => b.Begin.Length).Select(b => b.Group).FirstOrDefault();
-            foreach (string path in Texts(entry)) if (File.Exists(Path.Combine(assets, path))) of[path] = !of.TryGetValue(path, out var other) || other == group ? group : null;
+            foreach (string path in Texts(entry).SelectMany(p => p.EndsWith(".glb", StringComparison.Ordinal) && File.Exists(Path.Combine(assets, p)) ? Pictures(Path.Combine(assets, p)).Append(p) : [p])) if (File.Exists(Path.Combine(assets, path))) of[path] = !of.TryGetValue(path, out var other) || other == group ? group : null;
         }
     var groups = new JsonObject(of.Where(p => p.Value != null).GroupBy(p => p.Value!, p => p.Key).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => KeyValuePair.Create(g.Key, (JsonNode?)new JsonArray([.. g.Order(StringComparer.Ordinal).Select(p => JsonValue.Create(p))]))));
     string to = Path.Combine(assets, "packs.json"); if (groups.Count > 0) File.WriteAllText(to, new JsonObject { ["groups"] = groups }.ToJsonString()); else File.Delete(to);
+}
+// The prepared pictures that a scene names. They lie beside it.
+static IEnumerable<string> Pictures(string scene)
+{
+    using var file = new BinaryReader(File.OpenRead(scene)); file.BaseStream.Position = 12; int length = file.ReadInt32(); file.ReadInt32();
+    foreach (var image in JsonNode.Parse(file.ReadBytes(length))!["images"]?.AsArray() ?? []) if ((string?)image!["uri"] is { } uri && uri.EndsWith(".mtex", StringComparison.Ordinal)) yield return "Prepared/" + Path.GetFileName(uri);
 }
 static IEnumerable<string> Texts(JsonNode? node) => node switch { JsonObject o => o.SelectMany(p => Texts(p.Value)), JsonArray a => a.SelectMany(Texts), JsonValue v when v.TryGetValue(out string? text) => [text], _ => [] };
 
