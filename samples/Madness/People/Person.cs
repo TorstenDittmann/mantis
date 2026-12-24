@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using static MantisProject.Exact;
 
 namespace MantisProject;
@@ -59,7 +60,12 @@ internal sealed partial class Person : Being
     {
         Mark(); if (_first) { _first = false; Begin(world); } if (Dead) return; if (Down) { Lie(world); return; } if (_dazed > 0) _dazed--; Nerve += Math.Clamp(Calm - Nerve, -.0004f, .0004f); Watch(world);
         if (Led) { Speed = 0; return; }
-        if (!Fight(world)) Wander(world);
+        if (!Fight(world)) Wander(world); Shine(world);
+    }
+
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        base.Draw(scene, world, sight); if (!Lit || !_shone || !Up) return; var at = At(sight.Blend) + new Vector3(0, 1.25f, 0); var to = Vector3.Lerp(_beamWas, _beam, sight.Blend); var way = Vector3.Normalize(to - at); sight.Lights.Add(LocalLight.Spot(at + way * .35f, new Vector3(1, .84f, .62f) * 45, 36, way, .14f, .50f, shadows: true));
     }
 
     private bool _first = true;

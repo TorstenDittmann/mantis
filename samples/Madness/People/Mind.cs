@@ -111,6 +111,19 @@ internal sealed partial class Person
     private float _choice = 1;
     private Vector3? Talker(World world) { if (world.Talk.Now is not { } line || line.Who == Id) return line0(world); if (line.Who == (world.Chapter.Eyes)) return Length(world.Hero.Eye - Head) < 12 ? world.Hero.Eye : null; foreach (var being in world.Beings) if (being.Id == line.Who && Length(being.Head - Head) < 12) return being.Head; return null; Vector3? line0(World w) => w.Talk.Now?.Who == Id && Length(w.Hero.Eye - Head) < 8 ? w.Hero.Eye : null; }
 
+    // His lamp follows the player's eyes, a little late, so that both light one thing.
+    private Vector3 _beam, _beamWas; private bool _shone;
+    private void Shine(World world)
+    {
+        _beamWas = _beam; if (!Lit) { _shone = false; return; } var hero = world.Hero; Vector3 to;
+        if (Gaze is { } seen && (_notice > 0 || _foe != null)) to = seen;
+        else if (Whom != null && Length(hero.Feet - Feet) < 9) { var end = hero.Eye + Scale(hero.Forward, 14); to = world.Level.Rigid.CastRay(hero.Eye, end, out var hit, new RigidFilter { Dynamic = false }) ? hit.Point : end; }
+        else to = Head + Scale(new Vector3(SinCos(Yaw).Sin, -.12f, -SinCos(Yaw).Cos), 9);
+        // What is almost beside him would twist his arm off.
+        var way = to - Head; float far = Length(way); if (far < 1.5f) way = Scale(way, 1.5f / MathF.Max(.01f, far)); if (MathF.Abs(Bearing(Head + way)) > 2) way = Scale(new Vector3(SinCos(Yaw).Sin, 0, -SinCos(Yaw).Cos), 6); float shake = (1 - Nerve) * .012f * Length(way); way += new Vector3(SinCos(world.Tick * .71).Sin, SinCos(world.Tick * .93).Cos, SinCos(world.Tick * .83).Sin) * shake;
+        _beam = _shone ? _beam + Scale(Head + way - _beam, .11f) : Head + way; if (!_shone) (_shone, _beamWas) = (true, _beam);
+    }
+
     // ---- Fighting
 
     /// <summary>What he shoots with, or null for empty hands, and what is left.</summary>
