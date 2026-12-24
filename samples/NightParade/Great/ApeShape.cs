@@ -6,29 +6,14 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Great;
 
-/// <summary>The grey ape, and the brides it has kept.</summary>
+/// <summary>The paper on the ape, and the brides it has kept.</summary>
 internal static class ApeShape
 {
-    public static void Draw(Canvas canvas, Ape ape)
+    /// <summary>The paper with its name, on its breast.</summary>
+    public static void Charm(Canvas canvas, Ape ape)
     {
-        Bone At(Part p) => new(canvas.Between(ape.Before[(int)p].A, ape.Body[(int)p].A), canvas.Between(ape.Before[(int)p].B, ape.Body[(int)p].B), ape.Body[(int)p].Radius);
-        // Not a grey giant with a number over its head: what is cut turns red.
-        Vector4 Color(Part p, Vector4 c) => Vector4.Lerp(c, Canvas.Red, Math.Clamp(ape.Hurt[(int)p] / 80, 0, .8f));
-        foreach (Part p in Enum.GetValues<Part>())
-        {
-            if (p == Part.Head) continue;
-            var b = At(p);
-            canvas.Limb(b.A, b.B, b.Radius, Color(p, Canvas.Skin), p is Part.ForeL or Part.ForeR ? 1.12f : 1);
-        }
-        var head = At(Part.Head);
-        var face = Vector3.Normalize(head.B - head.A); var side = Vector3.Normalize(Vector3.Cross(face, Vector3.UnitY)); var top = Vector3.Cross(side, face);
-        canvas.Limb(head.A, head.B, .24f, Color(Part.Head, Canvas.Skin)); canvas.Limb(head.B - top * .08f, head.B + face * .16f - top * .1f, .15f, Color(Part.Head, Canvas.Pale));
-        float laugh = ape.Mood == Mood.Laugh ? 1 : 0, open = ape.Mood is Mood.Laugh or Mood.Hold || ape.Threat is > .1f and < .6f ? .1f : 0;
-        canvas.Limb(head.B + face * .03f - top * (.2f + open), head.B + face * .17f - top * (.2f + open), .1f, Canvas.Dim);
-        if (laugh > 0) canvas.Limb(head.B + face * .2f + top * .02f, head.B + face * .13f + top * .19f, .13f, Canvas.Pale);
-        else if (ape.Mood is not (Mood.Dead or Mood.Rest))
-            foreach (int s in (int[])[-1, 1]) canvas.Glow(Matrix4x4.CreateScale(ape.Mood is Mood.Kneel or Mood.Dead ? .02f : ape.Fury > 0 || ape.Rage ? .05f : .036f) * Matrix4x4.CreateTranslation(head.B + face * .19f + top * .075f + side * .095f * s));
-        if (ape.Mood == Mood.Stuck) canvas.Lit(Matrix4x4.CreateScale(.16f, .42f, .02f) * Canvas.Upright(top) * Matrix4x4.CreateTranslation(ape.Heart + ape.Ahead * .5f + new Vector3(0, .1f, 0)));
+        var a = canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart); var up = Vector3.Normalize(a - ape.Body[(int)Part.Belly].A);
+        canvas.Lit(Matrix4x4.CreateScale(.16f, .42f, .02f) * Canvas.Upright(up) * Matrix4x4.CreateTranslation(a - up * .16f + ape.Ahead * .40f));
     }
 
     public static void Brides(Canvas canvas, ProjectGame game)
