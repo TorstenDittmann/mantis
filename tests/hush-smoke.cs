@@ -1,6 +1,6 @@
-// Play the recorded night of Hush: find three keys in a dark house while something hunts by light and sound.
-// Headless, check the story, that the hunter is fooled, hit and hidden from, and the rules one by one. On the desktop,
-// check that a room gets dark when a lamp goes out. In Chromium, replay the same ticks to the last bit and compare the
+// Play the recorded night of Hush: a creature that crawls over walls and ceilings takes the men who break into its house.
+// Headless, check the three visits, both ways of taking a man, and the rules one by one. On the desktop, check that a
+// room gets dark when a lantern breaks. In Chromium, replay the same ticks to the last bit and compare the
 // picture with the desktop. Needs `forge.cs` and `mantis prepare`, see samples/Hush/README.md.
 // Usage: dotnet run tests/hush-smoke.cs [-- --headless | --out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
@@ -9,8 +9,8 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 640, Height = 360, Bars = 97, End = 7533;
-// With the lamp of the hall and without it, in the bedroom with the hunter, and outside in the morning.
-const int Lit = 418, Out = 470, Bedroom = 3000, Morning = 7320;
+// By the light of a lantern and after it broke, on the way up with a man, and in the morning.
+const int Lit = 418, Out = 470, Haul = 3000, Morning = 7320;
 
 return await Check.Run(async () =>
 {
@@ -20,13 +20,13 @@ return await Check.Run(async () =>
     var frames = Headless(project, Path.Combine(scratch.Path, "night.json"));
     if (args.Contains("--headless"))
     {
-        Console.WriteLine($"Passed Hush headless: {End} ticks from the doormat into the morning.");
+        Console.WriteLine($"Passed Hush headless: {End} ticks from the first visit into the morning.");
         return;
     }
 
     var site = Path.Combine(scratch.Path, "site");
     Cli.Output(TimeSpan.FromSeconds(900), "export", "web", "--project", project, "--out", site, "--no-aot");
-    int[] shots = [Lit, Out, Bedroom, Morning];
+    int[] shots = [Lit, Out, Haul, Morning];
     var native = new Rgb[shots.Length];
     void Capture(int i)
     {
@@ -39,7 +39,7 @@ return await Check.Run(async () =>
     for (int i = 0; i < shots.Length; i++) Capture(i);
 
     double lit = Mean(native[0]), dark = Mean(native[1]), morning = Mean(native[3]);
-    Console.WriteLine($"Mean brightness: {lit:0.0} by the lamp, {dark:0.0} after it went out, {morning:0.0} in the morning of 255");
+    Console.WriteLine($"Mean brightness: {lit:0.0} by the lantern, {dark:0.0} after it broke, {morning:0.0} in the morning of 255");
     Check.That(lit > 1.5 * dark && morning > 3 * dark, (lit, dark, morning));
 
     int[] both = [Lit, Morning];
@@ -69,19 +69,20 @@ static JsonArray Headless(string project, string trace)
     var events = frames.SelectMany(f => f!["events"]!.AsArray().Select(e => (Tick: (int)f["tick"]!, Kind: (string)e!["kind"]!, Id: (string)e["objectId"]!))).ToArray();
     int Count(string kind) => events.Count(e => e.Kind == kind);
 
-    // Three keys, a wound, one death and the front door with its three locks.
-    Check.Equal("iron key brass key silver key", string.Join(' ', frames.SelectMany(f => f!["events"]!.AsArray()).Where(e => (string)e!["kind"]! == "key").Select(e => (string)e!["reason"]!)));
-    Check.Equal((1, 1, 1, 1), (Count("wound"), Count("caught"), Count("freed"), Count("complete")));
-    // The player uses the house: lamps go out, vases fly, and a wardrobe hides them while it searches the room.
-    Check.That(Count("snuffed") >= 3 && Count("throw") >= 1 && Count("struck") >= 2 && Count("shriek") >= 2, string.Join(' ', events.Select(e => e.Kind).Distinct()));
-    var hidden = frames.Where(f => (bool)f!["state"]!["player"]!["hidden"]!).ToArray();
-    Check.That(hidden.Length > 600 && hidden.Any(f => (string)f!["state"]!["hunter"]!["mood"]! == "search"), hidden.Length);
-    // Nobody leaves the house before the last lock opens, and nothing falls through a floor.
-    int freed = events.First(e => e.Kind == "freed").Tick;
+    // Three visits, and nobody is lost: whoever came in was taken or ran out of the front door.
+    var last = frames[^1]!["state"]!;
+    int taken = (int)last["taken"]!, escaped = (int)last["escaped"]!;
+    Check.That(taken >= 5 && taken + escaped >= 8 && (int)last["visit"]! == 2, last);
+    Check.That(Count("complete") == 1 && Count("dawn") == 1 && Count("seize") >= taken && Count("kill") >= 5, string.Join(' ', events.Select(e => e.Kind).Distinct()));
+    // It uses the house: hauls from the ceiling, pounces on the floor, hangs bodies, and puts out lamps.
+    Check.That(Count("reach") >= 2 && Count("lunge") >= 2 && Count("hang") >= 1 && Count("snuffed") >= 1 && Count("voice") >= 20, string.Join(' ', events.GroupBy(e => e.Kind).Select(g => $"{g.Key}:{g.Count()}")));
+    // It holds on to every side of a room, and never falls out of the house.
+    var on = frames.Select(f => (string)f!["state"]!["creature"]!["on"]!).ToHashSet();
+    Check.That(on.IsSupersetOf(["ceiling", "wall", "wood", "air"]), string.Join(' ', on));
     foreach (var frame in frames)
     {
-        var at = frame!["state"]!["player"]!["at"]!;
-        Check.That((double)at[1]! > -.4 && ((int)frame["tick"]! >= freed || (double)at[2]! < 7), $"the player at tick {frame["tick"]}: {at}");
+        var at = frame!["state"]!["creature"]!["at"]!;
+        Check.That((double)at[0]! is > -14 and < 14 && (double)at[1]! is > .1 and < 8.4 && (double)at[2]! is > -7 and < 7.6, $"the creature at tick {frame["tick"]}: {at}");
     }
 
     var rules = Command.Run("dotnet", ["run", "-c", "Release", Path.Combine(project, "Art", "rules.cs")]);

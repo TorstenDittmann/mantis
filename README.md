@@ -55,7 +55,7 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 [![A gaunt creature with white, blind eyes spreads its arms between the sofas of a red drawing room at night](docs/hush.jpg)](samples/Hush)
 
-[Hush](samples/Hush) is a first-person stealth game in a dark house. A blind hunter feels the light on your skin and hears every step.
+[Hush](samples/Hush) is a stealth game in which you are what lives in the dark house. Men break in with lanterns. You crawl over walls and ceilings, put out their lights and take them one by one.
 
 [![A climber in a long coat walks up a stormy ridge, climbs a cliff at sunrise and stands above the clouds](docs/expedition.jpg)](samples/Expedition)
 
