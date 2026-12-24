@@ -12,7 +12,7 @@ internal sealed class Heaven
     private sealed class Kit
     {
         /// <summary>Values that every surface function of the game can read, see Art/recipes/sky.json.</summary>
-        public readonly MaterialGlobals Shared = Stock.Core.CreateGlobals(); public readonly ScreenEffect Film = Stock.Core.Screen("sky_film").CreateEffect(); public readonly Mesh Box = Geometry.Cube; public readonly Flurry Flurry = new(); public readonly Drifts Drifts = new();
+        public readonly MaterialGlobals Shared = Stock.Core.CreateGlobals(); public readonly ScreenEffect Film = Stock.Core.Screen("sky_film").CreateEffect(); public readonly Mesh Box = Geometry.Cube; public readonly Flurry Flurry = new(); public readonly Drifts Drifts = new(); public readonly Banners Banners = new();
         public readonly ShaderMaterial Dome = Stock.Core.Surface("sky_dome").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false }).With("vapour", new TextureMap(Weave.Clouds(512), Anisotropy: 8));
         public Kit(Tracks tracks) { Shared.SetTexture("crust", new TextureMap(Weave.Crust(512), Anisotropy: 8)); Shared.SetTexture("tread", tracks.Map); }
     }
@@ -84,7 +84,7 @@ internal sealed class Heaven
     {
         var air = world.Air; float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
         if (world.Hero.Lit) Torch(world, sight);
-        Mist.Draw(scene, world, sight, Lamp(sight), Beam(sight)); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(sight), Beam(sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still);
+        Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(sight), Beam(sight)); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(sight), Beam(sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still);
         Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
         Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
         scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);
