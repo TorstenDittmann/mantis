@@ -149,7 +149,7 @@ internal sealed class Desk
     {
         var leaf = Open(name, left); float whole = Max(.01f, leaf.Sheet!.Seconds), before = left ? 0 : Open(spread.Left, true).Sheet!.Seconds; if (name != spread.Left && name != spread.Right) (written, before) = (1e6f, 0);
         float hand = (written - (left ? 0 : Min(before, 1.2f))) / whole; var mood = at.Mood;
-        var paper = leaf.Paper.With("leaf", new Vector4(leaf.Seed, Math.Clamp(mood.Damp, 0, .99f) + Floor(Math.Clamp(mood.Snow, 0, 1) * 10), mood.Frost, left ? 1 : 0)).With("written", new Vector4(Math.Clamp(hand, 0, 1.1f), Math.Clamp((written - Max(whole, 0) - .4f) * 2, 0, 1), at.Held && tip is { } point ? point.At.X / Sheet.Wide : 0, at.Held && tip is { } rests ? rests.At.Y / Sheet.Tall : 0)).With("pick", tip is { } on ? new Vector4(on.From, on.To, on.Under, 1) / Sheet.Wide : default).With("lies", at.Turn);
+        var paper = leaf.Paper.With("leaf", new Vector4(leaf.Seed, Math.Clamp(mood.Damp, 0, .99f) + Floor(Math.Clamp(mood.Snow, 0, 1) * 10) + (at.Gripped ? 100 : 0), mood.Frost, left ? 1 : 0)).With("written", new Vector4(Math.Clamp(hand, 0, 1.1f), Math.Clamp((written - Max(whole, 0) - .4f) * 2, 0, 1), at.Held && tip is { } point ? point.At.X / Sheet.Wide : 0, at.Held && tip is { } rests ? rests.At.Y / Sheet.Tall : 0)).With("pick", tip is { } on ? new Vector4(on.From, on.To, on.Under, 1) / Sheet.Wide : default).With("lies", at.Turn);
         scene.Add(new Mesh(face, _faceUp) { Shading = paper }, [new Instance(at.Matrix, new Vector4(at.Tone, at.Tone, at.Tone, 1))]);
     }
 
@@ -173,7 +173,7 @@ internal sealed class Desk
     }
 
     /// <summary>Where the book is in the world, and what has become of its paper there.</summary>
-    private readonly record struct Place(Matrix4x4 Matrix, Mood Mood, bool Held = false, float Tone = 1, float Seconds = 0)
+    private readonly record struct Place(Matrix4x4 Matrix, Mood Mood, bool Held = false, float Tone = 1, float Seconds = 0, bool Gripped = false)
     {
         /// <summary>How the book is turned, and the clock for the snow. The fourth number of a turn follows from the other three.</summary>
         public Vector4 Turn { get { var q = Quaternion.CreateFromRotationMatrix(Matrix); if (q.W < 0) q = -q; return new(q.X, q.Y, q.Z, Seconds % 600); } }
@@ -259,7 +259,7 @@ internal sealed class Desk
 
     /// <summary>Hold the book up before the eyes, in the light and the weather of the place where somebody opens it.</summary>
     /// <param name="wind">Metres per second that pull at the leaves.</param>
-    public void Hold(Scene scene, in CameraPose eye, float held, float seconds, float wind, Mood mood, Vector3 toSun, in OpenPages spread, Tip? tip, Leaflet? loose = null)
+    public void Hold(Scene scene, in CameraPose eye, float held, float seconds, float wind, Mood mood, Vector3 toSun, in OpenPages spread, Tip? tip, Leaflet? loose = null, bool hands = false)
     {
         float up = 1 - (1 - held) * (1 - held) * (1 - held); var look = Vector3.Normalize(eye.Target - eye.Eye); var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY)); var top = Vector3.Cross(right, look); float shiver = .0006f + .0014f * mood.Frost + .00010f * Min(wind, 18);
         // It comes up from the belt and leans back a little, and the arms are never quite still.
@@ -268,7 +268,17 @@ internal sealed class Desk
         var matrix = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); // Eyes get used to a page in the sun, and light comes through a page that has the sun behind it.
         float sun = Vector3.Dot(y, toSun), tone = sun > 0 ? 1 - .30f * Min(1, sun * 2.5f) : 1 + .22f * Min(1, -sun * 2);
         // A loose sheet comes as close as its writing needs.
-        if (loose != null) loose.Rise(scene, Matrix4x4.CreateTranslation(0, .30f - 1.30f * loose.Tall, 0) * matrix, Math.Clamp(wind / 14, 0, 1), mood.Frost, mood.Snow, seconds, tone); else Put(scene, new(matrix, mood, true, tone, seconds), spread, tip, Math.Clamp(wind / 14, 0, 1), seconds);
+        if (loose != null) loose.Rise(scene, Matrix4x4.CreateTranslation(0, .30f - 1.30f * loose.Tall, 0) * matrix, Math.Clamp(wind / 14, 0, 1), mood.Frost, mood.Snow, seconds, tone); else Put(scene, new(matrix, mood, true, tone, seconds, hands), spread, tip, Math.Clamp(wind / 14, 0, 1), seconds);
+        if (hands && loose == null) foreach (bool left in (bool[])[true, false]) Grasp(scene, matrix, left, mood.Frost, seconds);
         scene.DepthOfField = new DepthOfField(.31f, .05f, .011f * held);
+    }
+
+    // Two mittens hold the book by its outer edges: the fingers lie flat behind the cover, the thumbs on the margins.
+    private readonly Mitts _leftHand = new(true), _rightHand = new(false);
+    private void Grasp(Scene scene, in Matrix4x4 book, bool left, float frost, float seconds)
+    {
+        float side = left ? -1 : 1; Vector3 fingers = Vector3.Normalize(new(-side * .45f, -.05f, -1)), back = new(side * .7f, -1, 0); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); var across = Vector3.Cross(back, -fingers);
+        var palm = new Vector3(side * (Wide + .019f), -.004f, .070f + .0006f * Sin(seconds * .9f + side)); var bar = new Matrix4x4(across.X, across.Y, across.Z, 0, back.X, back.Y, back.Z, 0, -fingers.X, -fingers.Y, -fingers.Z, 0, palm.X, palm.Y, palm.Z, 1) * book;
+        (left ? _leftHand : _rightHand).Draw(scene, bar, Vector3.Transform(palm + new Vector3(side * .12f, -.06f, .24f), book), "hold", frost: frost, near: false);
     }
 }

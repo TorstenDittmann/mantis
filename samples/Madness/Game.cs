@@ -99,15 +99,15 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
-        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; scene.DepthOfField = null;
+        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)
         {
             _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
-            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) _aftermath.Draw(scene, _world, sight); if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey) _weaponry.Draw(scene, _world, sight); }
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) _aftermath.Draw(scene, _world, sight); if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); }
         }
-        if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null); }
+        if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null, _world.Role is not (Elder or History or Remember)); }
         _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
         float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Over => 1, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
