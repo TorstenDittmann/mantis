@@ -56,23 +56,23 @@ internal sealed class Heaven
         });
     }
 
-    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, North = Turn, MoonAge = 15.7f, MoonIntensity = .016f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
+    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
 
     /// <summary>The look of an hour. They are blended around the clock.</summary>
     private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
 
     private static readonly Tone[] Tones =
     [
-        new(0,     .15f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(0,     .25f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
         new(4.6f,  .35f, .0070f, .030f, 170, 2.4f, .70f, .100f, 1.3f, -.10f, 1.06f, .90f, new(.003f, .006f, .012f), new(.98f, 1, 1.03f)),
-        new(6.4f,  -.10f, .0022f, .020f, 500, 1.5f, .74f, .060f, 3f, .06f, 1.10f, 1.04f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
+        new(6.4f,  -.45f, .0022f, .020f, 500, 1.5f, .74f, .060f, 3f, .06f, 1.10f, 1.04f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
         new(8.5f,  .00f, .0022f, .015f, 700, 1.2f, .66f, .050f, .2f, .04f, 1.05f, 1.05f, default, Vector3.One),
         new(12,    -.10f, .0012f, .012f, 900, 1.0f, .60f, .015f, -.8f, .02f, 1.06f, 1.04f, default, Vector3.One),
         new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
         new(17.4f, .45f, .0040f, .020f, 420, 1.6f, .74f, .045f, .1f, .12f, 1.06f, 1.08f, new(.004f, .002f, .005f), new(1.03f, 1, .97f)),
         new(18.5f, 1.15f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
         new(20.2f, -.45f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
-        new(24,    .15f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(24,    .25f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
     ];
 
     private static Tone At(float hour)
@@ -96,6 +96,7 @@ internal sealed class Heaven
         float early = sight.Hour - 6.4f; double hour = Math.Floor((sight.Hour + .5f * MathF.Exp(-early * early)) * 120.0) / 120;
         var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? .25f * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
+        scene.LocalShadowSize = 512;
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
