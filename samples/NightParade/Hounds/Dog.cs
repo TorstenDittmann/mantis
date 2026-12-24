@@ -18,8 +18,8 @@ internal sealed class Dog(ProjectGame game)
     public Vector3 Eye;
     public float Gait, Low;
     private float _speed, _pace, _side = 1;
-    private bool _waits;
-    private int _still, _scent;
+    private bool _waits, _fetches, _wet;
+    private int _still, _scent, _shakes;
     /// <summary>Its body, as it is drawn. Nothing in the rules reads it.</summary>
     public DogMotion Motion { get; } = new(3);
 
@@ -74,7 +74,9 @@ internal sealed class Dog(ProjectGame game)
                 // Too far ahead it stops, looks back, and after a while it comes to fetch you.
                 _waits = lead > (_waits ? 7 : 12) && ahead > 7;
                 float left = Far(Feet, sign);
-                if (_waits) { Eye = hunter.Feet; want = 0; if (_still > 200 && ahead > 10) { goal = hunter.Feet; want = 4; _waits = _still < 320; } }
+                if (_still > 110 && _waits && ahead > 8) _fetches = true; if (ahead < 4.5f) _fetches = false;
+                if (_fetches) { Eye = goal = hunter.Feet; want = MathF.Max(4.6f, _pace + 1.2f); }
+                else if (_waits) { Eye = hunter.Feet; want = 0; }
                 else
                 {
                     // It sweeps from side to side over the trail, and stops for a breath where the scent is strong.
@@ -95,10 +97,12 @@ internal sealed class Dog(ProjectGame game)
                 goal = Feet + Scale(Right(Ahead), 2); want = Ticks % 120 < 60 ? 1.1f : 0;
                 if (Ticks % 200 == 100) game.Cue("whine", Feet, .7f);
                 if (!game.Trail.Scent(Feet, hunter.Feet).Lost) Go(Dogs.Lead);
-                else if (Far(Feet, hunter.Feet) > 12) { goal = hunter.Feet; want = 8; }
+                // It does not know the way either. Whichever one you choose, it comes along at your side.
+                else if (Far(Feet, hunter.Feet) is > 3.5f and var behind) { Eye = goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.3f); want = MathF.Min(8.6f, _pace + (behind - 2.5f) * .8f); }
                 break;
             case Dogs.Warn: if (Ticks % 80 == 5) game.Cue("growl", Feet); break;
-            case Dogs.Sit: Eye = hunter.Feet; break;
+            // After a pat it stays until you go on, and then it goes back to work by itself.
+            case Dogs.Sit: Eye = hunter.Feet; if (Ticks > 50 && foe == null && game.Chapter is not (Chapter.Judge or Chapter.Clearing) && Far(Feet, hunter.Feet) > 2.6f) Go(game.Chapter == Chapter.Trail ? Dogs.Lead : Dogs.Heel); break;
             case Dogs.Fight:
                 if (foe == null) { Go(Dogs.Heel); break; }
                 Eye = foe.Feet;
@@ -131,6 +135,9 @@ internal sealed class Dog(ProjectGame game)
                 if (Ticks > 420) Go(foe != null ? Dogs.Fight : Dogs.Heel);
                 break;
         }
+        // Out of the water, it stops and shakes itself, as every dog does beside the one person who is dry.
+        if (Feet.Y < 1.25f && MathF.Abs(Feet.Z - Valley.StreamZ) < 6) _wet = true; else if (_wet && MathF.Abs(Feet.Z - Valley.StreamZ) > 5 && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point)) { _wet = false; _shakes = 92; }
+        if (_shakes > 0) { _shakes--; if (foe == null) want = 0; else _shakes = 0; }
         _speed = Mix(_speed, want, .15f);
         var way = Flat(goal - Feet);
         if (Length(way) > .15f && _speed > .1f)
@@ -156,7 +163,7 @@ internal sealed class Dog(ProjectGame game)
         {
             // It glances up at you now and then, and sits down when you stay.
             case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 ? face : null; if (stands && _still > 320) (act, since) = ("sit", _still - 320); break;
-            case Dogs.Lead: if (_waits) { act = stands ? "wait" : null; watch = face; } else if (pace < 3.7f) act = "track"; break;
+            case Dogs.Lead: if (_waits && !_fetches) { act = stands ? "wait" : null; watch = face; } else if (pace < 3.7f) act = "track"; break;
             // First it stares at the find, then it asks with its eyes whether you have seen it.
             case Dogs.Point: act = stands ? "point" : "track"; watch = Ticks > 130 && Ticks % 150 < 55 ? face : Eye + new Vector3(0, .15f, 0); break;
             case Dogs.Lost: act = "lost"; break;
@@ -167,6 +174,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Hang: act = "hang"; break;
             case Dogs.Hurt: act = stands && Ticks % 260 > 110 ? "lick" : "hurt"; watch = face; break;
         }
+        if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
         Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Ground.On(p));
     }
 

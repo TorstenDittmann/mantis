@@ -31,12 +31,12 @@ internal sealed class Marks
     {
         ahead = Unit(Flat(ahead)); var right = Right(ahead); float half = Half[(int)what] * size, own = (_count++ * .618034f + .13f) % 1; int n = Math.Clamp((int)(half * 2 / .09f), 2, 9);
         var key = ((int)MathF.Floor(at.X / Square), (int)MathF.Floor(at.Z / Square)); if (!_sheets.TryGetValue(key, out var sheet)) _sheets[key] = sheet = new();
-        uint first = (uint)sheet.Points.Count; float lift = .006f + .0006f * (_count % 6);
+        uint first = (uint)sheet.Points.Count; float lift = .006f + .0006f * (_count % 6), dry = Math.Clamp((MathF.Abs(at.Z - Valley.StreamZ) - 5) / 9, 0, 1);
         for (int k = 0; k <= n; k++) for (int i = 0; i <= n; i++)
         {
             float u = (i / (float)n * 2 - 1) * half, v = (k / (float)n * 2 - 1) * half; var p = Ground.On(at + Scale(right, u) + Scale(ahead, v), lift);
             var up = Vector3.Normalize(new(Ground.Height(p.X - .2f, p.Z) - Ground.Height(p.X + .2f, p.Z), .4f, Ground.Height(p.X, p.Z - .2f) - Ground.Height(p.X, p.Z + .2f)));
-            sheet.Points.Add(new(p, up, new((int)what / 10f, own, clear, 1), new Vector2(left ? -u : u, v) / size));
+            sheet.Points.Add(new(p, up, new((int)what / 10f, own, clear, dry), new Vector2(left ? -u : u, v) / size));
         }
         for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) { uint a = first + (uint)(k * (n + 1) + i), b = a + (uint)n + 1; sheet.Faces.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
         sheet.Done = null; return this;
@@ -67,11 +67,14 @@ internal sealed class Marks
         for (int i = 0; i < trail.Blood.Count; i++)
         {
             var (at, size) = trail.Blood[i]; var way = Unit(Valley.At(Valley.Near(at).Along + 1) - Valley.At(Valley.Near(at).Along - 1)); if (Far(at, Valley.DeadEnd) + Far(at, Valley.Way[8]) < Far(Valley.DeadEnd, Valley.Way[8]) + .8f) way = Unit(Valley.DeadEnd - Valley.Way[8]);
-            m.Add(Mark.Drops, at, way, clear: .75f + .25f * SeededNoise.At(i, 61), size: .55f + size * 3.4f);
+            m.Add(Mark.Drops, at, way, clear: Fresh(at) - .15f * SeededNoise.At(i, 61), size: .55f + size * 3.4f);
         }
         foreach (var s in trail.Signs) m.At(s);
         return m;
     }
+
+    /// <summary>How wet the blood still is. It shines more, the closer the beast.</summary>
+    private static float Fresh(Vector3 at) => Math.Clamp(.15f + .85f * Valley.Near(at).Along / Valley.Near(Valley.Way[^1]).Along, 0, 1);
 
     private void Walk(Vector3 from, Vector3 to, int seed, float skip, bool twice = false)
     {

@@ -6,6 +6,7 @@
 #:property AssemblyName=rounds
 using System.Numerics;
 using MantisProject;
+using MantisProject.Great;
 using static MantisProject.Exact;
 
 var game = new ProjectGame(); game.Reset(); var replay = game.CommandReplay; int trail = 0, seen = 0, mood = -1; float longest = 0;

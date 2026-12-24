@@ -141,15 +141,15 @@ internal static class Finds
             float a = (u - .25f) * Tau * .30f, open = .34f * Grain.Cloud(V(a * 45, y * 9, 2));
             for (int bow = 0; bow < 2; bow++) for (int i = -4; i < 5; i++)
             {
-                bool fang = Abs(i) == 3; float at = i * .046f + .008f * (Craft.Roll(i + 9 + bow * 20, 1) - .5f), top = bow == 0 ? 2.76f - at * at * 2.4f : 2.16f + at * at * 2.0f, length = (bow == 0 ? .20f : .09f) * (fang ? 1.7f : .75f + .6f * Craft.Roll(i + 9 + bow * 20, 2)), t = (top - y) / length;
+                bool fang = Abs(i) == 3; float at = i * .046f + .008f * (Craft.Roll(i + 9 + bow * 20, 1) - .5f), top = bow == 0 ? 2.42f - at * at * 2.4f : 1.84f + at * at * 2.0f, length = (bow == 0 ? .20f : .09f) * (fang ? 1.7f : .75f + .6f * Craft.Roll(i + 9 + bow * 20, 2)), t = (top - y) / length;
                 if (t is < 0 or > 1) continue; float wide = (fang ? .021f : .015f) * Pow(1 - t, .6f) * Grain.Smooth(0, .12f, t) + .002f, off = Abs(a - at * (1 - .12f * t)) / wide; if (off < 1.5f) open = Max(open, (1.5f - off) * (fang ? 1.8f : 1.5f));
             }
             // Between the two rows a flap of bark came off with it.
-            float torn = 1 - Sqrt((a + .035f) * (a + .035f) / .0052f + (y - 2.34f) * (y - 2.34f) / .009f); return Max(open, .5f + 1.0f * torn + .9f * (Grain.Cloud(V(a * 60, y * 11, 7)) - .5f));
+            float torn = 1 - Sqrt((a + .035f) * (a + .035f) / .0052f + (y - 2.02f) * (y - 2.02f) / .009f); return Max(open, .5f + 1.0f * torn + .9f * (Grain.Cloud(V(a * 60, y * 11, 7)) - .5f));
         }
         Trunk(c, default, 6.5f, .32f, Scar, 420, 220);
         // Spit has run down from it and dried in threads.
-        for (int i = 0; i < 9; i++) { float x = -.13f + .032f * i, l = .15f + .4f * Craft.Roll(i, 1); c.Stalk(Stuff.Clay, [V(x, 2.63f, .285f), V(x + .004f, 2.63f - l * .5f, .292f), V(x, 2.63f - l, .296f)], .0030f, .0042f, 5, .95f); }
+        for (int i = 0; i < 9; i++) { float x = -.13f + .032f * i, l = .15f + .4f * Craft.Roll(i, 1); c.Stalk(Stuff.Clay, [V(x, 2.16f, .292f), V(x + .004f, 2.16f - l * .5f, .299f), V(x, 2.16f - l, .303f)], .0030f, .0042f, 5, .95f); }
         for (int i = 0; i < 26; i++) c.Leaf(Stuff.Bark, V(.9f * (Craft.Roll(i, 2) - .5f), .012f, .42f + .5f * Craft.Roll(i, 3)), V(Craft.Roll(i, 4) - .5f, .08f, Craft.Roll(i, 5) - .5f), Vector3.UnitY, .018f, .075f, .8f, .4f, false);
     }
 
