@@ -11,7 +11,7 @@ internal readonly record struct Palette(float Stops, float Warm, float Tint, flo
 {
     private static readonly Palette[] Chapters =
     [
-        new(.05f, .06f, 0, 1.06f, 1.10f, new(.004f, .008f, .016f), new(1.03f, 1.00f, .96f), .22f, .10f),     //  1 gold on blue ice
+        new(.00f, .05f, -.01f, 1.14f, 1.18f, new(.001f, .004f, .009f), new(1.05f, 1.00f, .94f), .22f, .10f),     //  1 gold on blue ice
         new(-.05f, .00f, 0, 1.12f, 1.02f, new(.002f, .005f, .010f), new(1.01f, 1.00f, 1.00f), .20f, .25f),    //  2 white noon, black holes
         new(.00f, .03f, 0, 1.08f, 1.04f, new(.002f, .004f, .009f), new(1.02f, 1.00f, .97f), .30f, .20f),     //  3 lamp in white stone and bone
         new(-.10f, -.01f, -.012f, 1.14f, .80f, new(.003f, .004f, .005f), new(1.00f, 1.00f, .99f), .36f, .60f),    //  4 lamplight, then grey nothing
