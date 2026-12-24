@@ -1,16 +1,88 @@
 {
-  "scenes": { "deep_surfaces": "deep/surfaces.gltf" },
+  "scenes": {
+    "deep_surfaces": "deep/surfaces.gltf",
+    "deep_bore": "deep/bore.gltf"
+  },
   "surfaces": {
     "deep_stone": {
       "source": "deep/stone.glsl",
-      "parameters": { "look": [0.2, 0.3, 0.6, 0], "grain": [2.4, 1, 0.3, 0] },
-      "textures": { "stone": "color", "stonedata": "2d", "over": "color", "overdata": "2d" }
+      "parameters": {
+        "look": [
+          0.2,
+          0.3,
+          0.6,
+          0
+        ],
+        "grain": [
+          2.4,
+          1,
+          0.3,
+          0
+        ]
+      },
+      "textures": {
+        "stone": "color",
+        "stonedata": "2d",
+        "over": "color",
+        "overdata": "2d"
+      }
     },
     "deep_rock": {
       "source": "deep/rock.glsl",
-      "parameters": { "look": [0, 0.5, 0.3, 0], "grain": [2.6, 1, 1, 0] },
-      "textures": { "rock": "color", "rockdata": "2d", "over": "color", "overdata": "2d" }
+      "parameters": {
+        "look": [
+          0,
+          0.5,
+          0.3,
+          0
+        ],
+        "grain": [
+          2.6,
+          1,
+          1,
+          0
+        ]
+      },
+      "textures": {
+        "rock": "color",
+        "rockdata": "2d",
+        "over": "color",
+        "overdata": "2d"
+      }
+    },
+    "deep_bore_slate": {
+      "source": "deep/bore.glsl",
+      "parameters": {
+        "soak": [
+          0.8,
+          0.7,
+          0.6,
+          1
+        ],
+        "dots": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "trail": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "stone": "color",
+        "stonedata": "2d",
+        "worn": "2d",
+        "fine": "2d"
+      }
     }
   },
-  "packs": { "deep": ["deep_"] }
+  "packs": {
+    "deep": [
+      "deep_"
+    ]
+  }
 }
