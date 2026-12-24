@@ -40,7 +40,7 @@ An object counts as large when one of its sides covers half a square of the prob
 
 ## What it costs
 
-One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes trace twice a tick after a change. The first frame, a seek and `ResetHistory` settle the box at once, which takes longer. Probes rest when nothing changes, and while the light differs by less than two percent from what they gathered last, so a slow sun costs little, and cost nothing then.
+One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes trace twice a tick after a change. The first frame, a seek and `ResetHistory` settle the box at once, which takes longer. Probes rest and cost nothing while the light differs by less than two percent from what they gathered last, so a slow sun costs little.
 
 `mantis check` counts what the light would trace at tick 0 without a GPU, under `liveLight`: `probes`, `spacing`, `reach`, `objects` and `triangles`. A [profile](render-profiling.md) reports a drawn frame under `liveLight`: `probes`, `updates`, `rays`, `unsettled`, `objects`, `triangles` and `bytes`. It is absent without live light. Hosts have the same numbers as `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled`, `LiveGeometry` and `LiveLightBytes`.
 
