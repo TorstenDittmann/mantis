@@ -100,6 +100,7 @@ smoke.Draw(scene);
 | `Puff` | Meaning |
 | --- | --- |
 | `Position`, `Size` | World center and width |
+| `Height` | Height, for a flat bank of gas or a tall column. 0, the default, makes the puff a ball. Seen from above it stays round. |
 | `Color` | Linear color from 0 to 1 |
 | `Cover` | Opacity through the middle |
 | `Seed` | Chooses the shape. Keep it for the life of the puff. |
@@ -127,7 +128,7 @@ Every puff casts, whether it comes from an emitter, an explosion or a `PuffField
 
 A lamp needs `shadows: true` for smoke to dim it. The flicker light of `EffectLibrary.Fire` has that with `shadows: true` in the call.
 
-The engine sums the smoke along the light on the CPU, into one map for the sun and one for each lamp. Each frame builds them from the scene alone, so a replay or a seek shows the same shadows. A puff casts the shadow of an even ball, so its shadow has none of the small lumps that you see in the smoke.
+The engine sums the smoke along the light on the CPU, into one map for the sun and one for each lamp. Each frame builds them from the scene alone, so a replay or a seek shows the same shadows. A puff casts the shadow of an even ball, as wide and as high as the puff, so its shadow has none of the small lumps that you see in the smoke.
 
 Surfaces prepared by an older SDK can't show the shadows. The frame then names the surface, and `mantis prepare` fixes it.
 

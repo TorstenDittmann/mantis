@@ -11,11 +11,12 @@ using System.Numerics;
 using Mantis.TestSupport;
 
 const int Width = 240, Height = 160;
-string[] rooms = ["fog", "fog-closed", "fog-spot", "fog-area", "fog-half", "fog-coarse", "fog-dust"];
-string[] shots = [.. rooms, "fog-open", "fog-open-closed", "fog-closed-dark", "fog-clear", "fog-clear-closed", "fog-clear-spot", "fog-clear-area",
+string[] rooms = ["fog", "fog-closed", "fog-spot", "fog-area", "fog-half", "fog-coarse", "fog-dust"], faces = ["fog-window", "fog-front", "fog-tube"];
+string[] shots = [.. rooms, .. faces, "fog-open", "fog-open-closed", "fog-closed-dark", "fog-clear", "fog-clear-closed", "fog-clear-spot", "fog-clear-area",
     "smoke", "smoke-one", "smoke-slant", "smoke-lamp", "smoke-bare", "smoke-bare-slant", "smoke-bare-lamp", "smoke-dark", "smoke-seen", "smoke-one-seen",
-    "smoke-side", "smoke-side-bare", "smoke-side-shaft", "smoke-side-shaft-bare", "smoke-again"];
-Ball[] cloud = [], single = [];
+    "smoke-side", "smoke-side-bare", "smoke-side-shaft", "smoke-side-shaft-bare", "smoke-again",
+    "smoke-wide", "smoke-wide-slant", "smoke-wide-lamp"];
+Ball[] cloud = [], single = [], flat = [];
 
 return await Check.Run(async () =>
 {
@@ -24,9 +25,10 @@ return await Check.Run(async () =>
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "air-shadows", web: false);
     Ball[] Balls(string which) => [.. RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(30), "puffs", which)).Select(l =>
-        new Ball(new((float)l[0]!, (float)l[1]!, (float)l[2]!), (double)l[3]! / 2, (double)l[4]!, (double)l[5]!))];
-    (cloud, single) = (Balls("all"), Balls("one"));
+        new Ball(new((float)l[0]!, (float)l[1]!, (float)l[2]!), (double)l[3]! / 2, (double)l[4]!, (double)l[5]!, (double)l[6]!))];
+    (cloud, single, flat) = (Balls("all"), Balls("one"), Balls("wide"));
     var references = rooms.ToDictionary(r => r, Fog);
+    foreach (var face in faces) references.Add(face, Face(face));
     // The host has drawn everything else before it draws the cloud again.
     RenderProbe.Native(native, TimeSpan.FromSeconds(120), shots);
     var desktop = shots.ToDictionary(s => s, s => Rgb.Load(Path.Combine(native, $"{s}.png")));
@@ -49,7 +51,7 @@ return await Check.Run(async () =>
     void Judge(Dictionary<string, Rgb> frames, string host)
     {
         // Lamps in fog, in 8-bit steps over blocks of 4 x 4 pixels, since neighbors take different samples.
-        foreach (var room in rooms)
+        foreach (var room in (string[])[.. rooms, .. faces])
         {
             var clear = frames[room.Contains("closed") ? "fog-clear-closed" : room.Contains("spot") ? "fog-clear-spot" : room.Contains("area") ? "fog-clear-area" : "fog-clear"];
             var (scattered, passed) = references[room];
@@ -57,7 +59,7 @@ return await Check.Run(async () =>
             for (int p = 0; p < want.Length; p++)
             {
                 double covered = 1 - passed[p];
-                want[p] = clear.Pixels[3 * p] * passed[p] + (covered > 1e-6 ? 255 * Srgb(scattered[p] / covered) * covered : 0);
+                want[p] = (faces.Contains(room) ? 0 : clear.Pixels[3 * p]) * passed[p] + (covered > 1e-6 ? 255 * Srgb(scattered[p] / covered) * covered : 0);
             }
             var got = Red(frames[room]);
             var (wantBlocks, gotBlocks) = (Blocks(want), Blocks(got));
@@ -86,6 +88,10 @@ return await Check.Run(async () =>
         Compare("smoke-one", "smoke-bare", (x, z) => Passed(single, new(x, 0, z), new(x, 100, z)), .01, .12);
         Compare("smoke-slant", "smoke-bare-slant", (x, z) => Passed(cloud, new(x, 0, z), new Vector3(x, 0, z) + 100 * Vector3.Normalize(new(1, 1, .5f))), .02, .06);
         Compare("smoke-lamp", "smoke-bare-lamp", (x, z) => Passed(cloud, new(x, 0, z), new(0, 7, 0)), .03, .25);
+        // Puffs that are wider or higher than a ball.
+        Compare("smoke-wide", "smoke-bare", (x, z) => Passed(flat, new(x, 0, z), new(x, 100, z)), .01, .12);
+        Compare("smoke-wide-slant", "smoke-bare-slant", (x, z) => Passed(flat, new(x, 0, z), new Vector3(x, 0, z) + 100 * Vector3.Normalize(new(1, 1, .5f))), .01, .2);
+        Compare("smoke-wide-lamp", "smoke-bare-lamp", (x, z) => Passed(flat, new(x, 0, z), new(0, 7, 0)), .02, .4);
         foreach (var name in (string[])["smoke", "smoke-one"])
         {
             // The noise makes single puffs ragged, so compare larger pieces and the sum.
@@ -167,12 +173,59 @@ static double[] Blocks(double[] values, int size = 4)
             var toward = Vector3.Normalize(to);
             double angle = -Vector3.Dot(axis, toward), cosine = Vector3.Dot(ray, toward);
             if (spot) light *= Smooth(Math.Cos(.7), Math.Cos(.5), angle);
-            if (area) light *= Smooth(0, 1, angle);
+            if (area) light *= Math.Max(angle, 0);
             if (light > 0 && walls.All(w => Enter(at, to, w.Low, w.High) >= 1))
                 sum += Math.Exp(-depth - .5 * fog * step) * fog * .9 * power * light * (1 - g * g) / (4 * Math.PI * Math.Pow(1 + g * g - 2 * g * cosine, 1.5)) * step;
             depth += fog * step;
         }
         (scattered[p], passed[p]) = (sum, Math.Exp(-depth));
+    });
+    return (scattered, passed);
+}
+
+// The same for a light with a wide face, summed over its rectangle. The room is black, and only the walls hide the air.
+(double[] Scattered, double[] Passed) Face(string shot)
+{
+    const double density = .08, g = .4;
+    const int samples = 200;
+    // The lights of air-shadows-fixture.cs.
+    var (lamp, axis, width, height, up) = shot switch
+    {
+        "fog-window" => (new Vector3(-1.2f, 1.5f, -.5f), Vector3.UnitX, 1.4f, 1.8f, Vector3.UnitY),
+        "fog-front" => (new(-1.5f, 1.5f, -1), new(.4f, 0, 1), 1.4f, 1.8f, Vector3.UnitY),
+        _ => (new(-1.2f, 1.6f, 1), new(.5f, -1, .5f), .06f, 2.4f, new Vector3(1, .2f, 0))
+    };
+    axis = Vector3.Normalize(axis);
+    var side = Vector3.Normalize(Vector3.Cross(up, axis));
+    var rise = Vector3.Normalize(Vector3.Cross(axis, side));
+    // Spots across and along the light.
+    var (wide, tall) = width < .1f ? (2, 48) : (9, 11);
+    var spots = Enumerable.Range(0, wide * tall).Select(i => lamp + side * ((i % wide + .5f) / wide - .5f) * width + rise * ((i / wide + .5f) / tall - .5f) * height).ToArray();
+    Vector3 eye = new(0, 1.5f, 7);
+    (Vector3 Low, Vector3 High)[] walls = [(new(-.1f, 0, -3), new(.1f, 3, -1)), (new(-.1f, 0, 0), new(.1f, 3, 3))];
+    double tan = Math.Tan(Math.PI / 6);
+    var (scattered, passed) = (new double[Width * Height], new double[Width * Height]);
+    Parallel.For(0, Width * Height, p =>
+    {
+        var ray = Vector3.Normalize(new((float)(((p % Width + .5) / Width * 2 - 1) * tan * Width / Height), (float)((1 - (p / Width + .5) / Height * 2) * tan), -1));
+        double end = 14;
+        if (ray.Y < 0) end = Math.Min(end, -1.5 / ray.Y);
+        foreach (var (low, high) in walls) end = Math.Min(end, Enter(eye, ray, low, high));
+        double step = end / samples, sum = 0;
+        for (int k = 0; k < samples; k++)
+        {
+            var at = eye + ray * (float)((k + .5) * step);
+            double r2 = (at - lamp).LengthSquared(), window = Math.Max(0, 1 - r2 * r2 / Math.Pow(7, 4)), light = 0;
+            if (window == 0 || Vector3.Dot(axis, at - lamp) <= 0) continue;
+            foreach (var spot in spots)
+            {
+                var from = at - spot;
+                double d2 = from.LengthSquared(), d = Math.Sqrt(d2), even = 1 + g * g + 2 * g * Vector3.Dot(ray, from) / d;
+                light += Vector3.Dot(axis, from) / (d * Math.Max(d2, 1e-3)) * (1 - g * g) / (4 * Math.PI * even * Math.Sqrt(even));
+            }
+            sum += Math.Exp(-density * (k + .5) * step) * density * .9 * 16 * window * window * light / spots.Length * step;
+        }
+        (scattered[p], passed[p]) = (sum, Math.Exp(-density * end));
     });
     return (scattered, passed);
 }
@@ -195,11 +248,13 @@ static double Enter(Vector3 from, Vector3 ray, Vector3 low, Vector3 high)
 // close to a normal distribution.
 static double Passed(Ball[] balls, Vector3 from, Vector3 to)
 {
-    var ray = Vector3.Normalize(to - from);
     double light = 1;
     foreach (var ball in balls)
     {
-        double r2 = Vector3.Cross(ball.Center - from, ray).LengthSquared() / (ball.Radius * ball.Radius);
+        // Squeezing space along Y makes a flat or tall puff a ball.
+        var squeeze = new Vector3(1, (float)(1 / ball.High), 1);
+        var ray = Vector3.Normalize((to - from) * squeeze);
+        double r2 = Vector3.Cross((ball.Center - from) * squeeze, ray).LengthSquared() / (ball.Radius * ball.Radius);
         if (r2 >= 1) continue;
         double z = Math.Sqrt(1 - r2), cover = 0, weight = 0;
         for (double n = -3; n <= 3; n += .1)
@@ -212,4 +267,4 @@ static double Passed(Ball[] balls, Vector3 from, Vector3 to)
     return light;
 }
 
-record struct Ball(Vector3 Center, double Radius, double Cover, double Wear);
+record struct Ball(Vector3 Center, double Radius, double Cover, double Wear, double High);

@@ -163,7 +163,9 @@ public sealed class Retargeter
             ?? throw new ArgumentException($"Unknown motion clip '{name}'.", nameof(clips)));
         var results = chosen.Select(c => (Clip: Retarget(c, out var report), Report: report)).ToArray();
         reports = [.. results.Select(r => r.Report)];
-        return new SkinnedModel([.. _target.Parts], [.. _target.Bones], [.. _target.Clips, .. results.Select(r => r.Clip)]) { Diagnostics = _target.Diagnostics };
+        MotionClip[] all = [.. _target.Clips, .. results.Select(r => r.Clip)];
+        return _target.Parts.Count == 0 ? new([.. _target.Bones], all) { Diagnostics = _target.Diagnostics }
+            : new SkinnedModel([.. _target.Parts], [.. _target.Bones], all) { Diagnostics = _target.Diagnostics };
     }
 
     /// <summary>Convert one clip of the source rig. The keys include the source's own and a regular grid.</summary>
