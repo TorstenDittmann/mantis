@@ -30,7 +30,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Build(World w)
     {
         w.Blow(w.Air with { Wind = new(16, 9), Gusts = .8f, Drift = .8f, Snow = .3f, Cloud = .8f }, 60); w.Speak(Lines04.Wind);
-        for (int i = 0; i < 3; i++) { var at = w.Level.On(34 + 7 * MathF.Cos(3 + i * 1.1f), 14 + 7 * MathF.Sin(3 + i * 1.1f)); w.Aim("Build a wall of snow around the dogs", at); yield return w.Near(at, 2.4f); w.Be(new Job("Stack blocks of snow", at, 6, "snow")); yield return w.Walking(); }
+        for (int i = 0; i < 3; i++) { var at = w.Level.On(34 + 5.6f * MathF.Cos(3 + i * 1.1f), 14 + 5.6f * MathF.Sin(3 + i * 1.1f)); w.Aim("Build a wall of snow around the dogs", at); yield return w.Near(at, 2.4f); w.Be(new Job("Stack blocks of snow", at, 6, "snow")); yield return w.Walking(); }
     }
     private static IEnumerable<Func<bool>> Storm(World w)
     {
