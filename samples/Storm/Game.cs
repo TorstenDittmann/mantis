@@ -725,7 +725,8 @@ public sealed partial class ProjectGame : CommandGame
         {
             if (stage == Stage.Lost) continue;
             scout.Visit(stage);
-            foreach (var kind in Enum.GetValues<MarkKind>()) if (stage == Stage.Fire) scout.Marks.Add(new((int)kind + 1, scout.Now.Clock - 30, kind, scout.Now.Ship.World(new(60, 14, -30)), new(0, 0, -1), 1));
+            // Every kind of water and fire, old enough that all of it is in the air.
+            if (stage == Stage.Fire) foreach (var kind in Enum.GetValues<MarkKind>()) scout.Marks.Add(new(++scout._marks, scout.Now.Clock - 60, kind, scout.Now.Ship.World(new(60, 14, -30)), new(0, 0, -1), 1));
             yield return scout.Draw(is3D, aspect, 0, 1);
             yield return scout.Draw(is3D, aspect, 0, 1);
         }
@@ -747,6 +748,7 @@ public sealed partial class ProjectGame : CommandGame
         Begin(stage);
         (now.StageAt, now.Armed, now.Spraying) = (now.Clock - 200, stage == Stage.Fire, stage == Stage.Fire);
         if (stage == Stage.Fire) for (int i = 0; i < Fires.Count; i++) now.Fires[i] = new() { Heat = .8f, At = now.Clock - 100 };
+        if (stage == Stage.Open) now.SpoutsAt = now.Clock - 900;
         if (stage >= Stage.Bow) (now.CalmAt, now.Second) = (now.Clock - Rescue.Down - 100, default);
         if (stage == Stage.Home) (now.HomeAt, now.Ship.Place, now.Lee) = (now.Clock - Rescue.Island - 200, new(3560, 210), Sea.Sheltered);
         Before = now;

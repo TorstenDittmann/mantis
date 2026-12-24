@@ -70,6 +70,9 @@ public sealed class Swash
         return sum;
     }
 
+    /// <summary>float.Lerp rounds once on machines that multiply and add in one step, and twice in browsers. This is the same everywhere.</summary>
+    private static float Mix(float a, float b, float part) => a + (b - a) * part;
+
     private static float Read(float[] table, float x, float y)
     {
         x = Math.Clamp((x + 104) / 8, 0, Lines - 1.001f);
@@ -77,7 +80,7 @@ public sealed class Swash
         int i = (int)x, k = (int)y * Lines;
         x -= i;
         y -= (int)y;
-        return float.Lerp(float.Lerp(table[k + i], table[k + i + 1], x), float.Lerp(table[k + Lines + i], table[k + Lines + i + 1], x), y);
+        return Mix(Mix(table[k + i], table[k + i + 1], x), Mix(table[k + Lines + i], table[k + Lines + i + 1], x), y);
     }
 
     public void Forget() => _fresh = true;
@@ -136,7 +139,7 @@ public sealed class Swash
     private void Press(in Ship ship, in SeaState sea)
     {
         Vector2 way = ship.Way, beam = ship.Beam;
-        float bow = Sea.Sin(ship.BowUp), heel = Sea.Sin(ship.Heel), calm = sea.Strength * float.Lerp(1, sea.Lee, Sea.Smooth(Sea.ShelterFrom, Sea.ShelterTo, ship.Place.X));
+        float bow = Sea.Sin(ship.BowUp), heel = Sea.Sin(ship.Heel), calm = sea.Strength * Mix(1, sea.Lee, Sea.Smooth(Sea.ShelterFrom, Sea.ShelterTo, ship.Place.X));
         Span<float> before = stackalloc float[Stations * 2];
         _area.CopyTo(before);
         Span<Vector2> flow = stackalloc Vector2[Stations * 2];
@@ -208,7 +211,7 @@ public sealed class Swash
                 float at = Math.Clamp((x - First) / Between, 0, Stations - 1.001f);
                 int station = (int)at;
                 at -= station;
-                float wide = float.Lerp(_wide[station * 2 + side], _wide[station * 2 + 2 + side], at), push = float.Lerp(_push[station * 2 + side], _push[station * 2 + 2 + side], at);
+                float wide = Mix(_wide[station * 2 + side], _wide[station * 2 + 2 + side], at), push = Mix(_push[station * 2 + side], _push[station * 2 + 2 + side], at);
                 float away = beside - wide;
                 if (x > -105 && x < 104 && away < 0) _hull[n] = true;
                 else if (x > First)
@@ -264,7 +267,7 @@ public sealed class Swash
                 z = Math.Clamp(z, 0, Deep - 1.001f);
                 int a = (int)x, b = (int)z, m = b * Wide + a;
                 (x, z) = (x - a, z - b);
-                float foam = float.Lerp(float.Lerp(_foam[m], _foam[m + 1], x), float.Lerp(_foam[m + Wide], _foam[m + Wide + 1], x), z);
+                float foam = Mix(Mix(_foam[m], _foam[m + 1], x), Mix(_foam[m + Wide], _foam[m + Wide + 1], x), z);
                 float dx = (_high[n + 1] - _high[n - 1]) / (2 * Cell), dz = (_high[n + Wide] - _high[n - Wide]) / (2 * Cell), steep = dx * dx + dz * dz;
                 if (steep > .09f && !_hull[n]) foam += MathF.Min((steep - .09f) * 8, 3) * Step;
                 // Fresh foam falls together fast. What is left lies on the water for long.
@@ -289,7 +292,7 @@ public sealed class Swash
         int a = (int)at.X, b = (int)at.Y, n = b * Wide + a;
         float x = at.X - a, z = at.Y - b;
         float part = Part(blend);
-        return float.Lerp(float.Lerp(One(n), One(n + 1), x), float.Lerp(One(n + Wide), One(n + Wide + 1), x), z);
+        return Mix(Mix(One(n), One(n + 1), x), Mix(One(n + Wide), One(n + Wide + 1), x), z);
 
         float One(int n) => Shown(_was[n] + (_high[n] - _was[n]) * part);
     }

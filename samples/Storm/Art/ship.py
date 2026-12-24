@@ -41,6 +41,10 @@ ts = np.concatenate([np.linspace(0, .7, 20), np.linspace(.73, 1, 12)])
 for s in (1, -1):
     p = lines(xs[None], ts[:, None]) * (1, 1, s)
     m.grid('hull', p, p[..., :2], flip=s < 0)
+    # Where the side rises to the raised deck, it is also seen from the main deck.
+    n = np.searchsorted(xs, 77)
+    q = p[:7, n - 1:n + 1] - (0, 0, .03 * s)
+    m.grid('hull', q, q[..., :2], flip=s > 0)
 z = np.linspace(-1, 1, 17)
 row = np.array([[(STERN - .5 * (1 - q * q) * (1 - t), *(lines(STERN, t)[1:] * (1, q))) for q in z] for t in np.linspace(0, 1, 20)])
 m.grid('hull', row, np.stack([row[..., 2] + 400, row[..., 1]], -1))
@@ -71,12 +75,13 @@ edge = np.array([breadth(v, FORE + .02) for v in x])
 fore = np.array([[(v - .25 * ((v - 77) / 27) ** 3, FORE, w * u) for u in np.linspace(-1, 1, 9)] for v, w in zip(x, edge)])
 m.grid('deck', fore, fore[..., [0, 2]] / 4, .9, flip=True)
 wall = np.array([[(77, y, w) for w in np.linspace(-edge[0], edge[0], 13)] for y in (FORE, DECK)])
-m.grid('white', wall, wall[..., [2, 1]] / 3.4, .8, flip=True)
+m.grid('white', wall, wall[..., [2, 1]] / 3.4, .8)
 for s in (1, -1):
     top = lines(np.linspace(77, STEM - .15, 40), np.zeros(40)) * (1, 1, s)
     inside = np.stack([top - (0, 0, .22 * s), np.stack([top[:, 0] - .3, np.full(40, FORE), top[:, 2] - .5 * s], -1)])
     m.grid('white', inside, inside[..., :2] / 3.4, (.78, .17, .10), flip=s > 0)
-    for a, b in zip(top[:-1:3], top[3::3]): m.bar('steel', a, b, .34, .12, .02, .7)
+    if s > 0: tip = inside[:, -1]
+    for a, b in zip(top[:-1:3], top[3::3]): m.bar('steel', a - (0, 0, .1 * s), b - (0, 0, .1 * s), .46, .12, .02, .7)
     for v in np.arange(79, 102, 1.9):
         e = breadth(v, FORE + 1)
         m.bar('white', (v, FORE, s * (e - 1.0)), (v, FORE + 1.35, s * (e - .3)), .05, .16, .01, .55)
@@ -87,7 +92,11 @@ for s in (1, -1):
     for u, w in zip(v, e): m.tube('steel', [(u, DECK, s * w), (u, DECK + 1.12, s * w)], .022, 6, .85)
     # The plate that keeps water off the side, and scuppers.
     lip = np.stack([np.stack([v, np.full_like(v, DECK + h), s * (e + .1)], -1) for h in (.16, 0)])
-    m.grid('steel', lip, lip[..., :2] / 1.6, .7, flip=s < 0)
+    for side in (True, False): m.grid('steel', lip, lip[..., :2] / 1.6, .7, flip=side)
+
+# Both sides of the bulwark meet at a plate in the tip of the bow.
+end = np.array([[p * (1, 1, w) for w in np.linspace(-1.1, 1.1, 5)] for p in tip])
+m.grid('white', end, end[..., [2, 1]] / 3.4, (.78, .17, .10))
 
 # Hatches under the containers. The outer rows stand on posts over the way along the side.
 for k, c in enumerate(BAYS):

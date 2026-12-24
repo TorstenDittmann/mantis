@@ -147,6 +147,17 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float broken = i.color.x, height = i.color.z;
     // The place this water comes back to. Foam and small waves ride on it.
     vec2 rest = i.position.xz - i.color.yw;
+    float beat = i.time;
+    if (hulltop.w > 0.) {
+        // Water on deck goes along with the ship. It only sloshes to the side that is lower, and drains slowly aft.
+        vec2 off = i.position.xz - hull.xy, aboard = vec2(dot(off, hull.zw), dot(off, vec2(-hull.w, hull.z)));
+        float deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 3.2 * step(77., aboard.x);
+        float beam = 16.2 * pow(max(1. - pow(clamp((aboard.x - 40.) / 62., 0., 1.), 2.2), 0.), .8);
+        if (abs(aboard.y) < beam && abs(aboard.x) < 102. && i.position.y > deck - .5) {
+            rest = aboard + 9. * hulltop.yz + vec2(.3 * i.time, 0.);
+            beat *= .3;
+        }
+    }
     vec3 v = i.view;
     vec3 path = i.position - cameraPosition();
     float dist = length(path);
@@ -158,9 +169,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
     // Small waves in two sizes. The wind blows along their first axis.
     const float WIND = 3.2;
     vec2 a = turned(rest, WIND) / 64., b = turned(rest, WIND + .55) / 17.3;
-    vec4 ra = texture(chop, vec3(a, i.time / 16.));
-    vec4 rb = texture(chop, vec3(b, i.time / 8.32));
-    vec4 rc = texture(chop, vec3(turned(rest, WIND - .4) / 171., i.time / 26.));
+    vec4 ra = texture(chop, vec3(a, beat / 16.));
+    vec4 rb = texture(chop, vec3(b, beat / 8.32));
+    vec4 rc = texture(chop, vec3(turned(rest, WIND - .4) / 171., beat / 26.));
     float pixel = wide / sqrt(grazing);
     float ka = 1. - smoothstep(.15, 1.2, pixel), kb = 1. - smoothstep(.05, .36, pixel), kc = 1. - smoothstep(.5, 4., pixel);
     vec2 slope = turned((ra.xy - .5) * 2.4, -WIND) * ka * 1.0 + turned((rb.xy - .5) * 2.4, -WIND - .55) * kb * .62

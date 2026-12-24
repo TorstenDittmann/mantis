@@ -33,6 +33,8 @@ def sign(model, k, middle, right, high, n, tint=1):
     middle, right, up = np.asarray(middle, float), np.asarray(right, float), np.array((0, high / 2, 0))
     a, b = k / len(SIGNS), (k + 1) / len(SIGNS)
     face(model, 'sign', [middle - right - up, middle + right - up, middle + right + up, middle - right + up], n, ((0, b), (1, b), (1, a), (0, a)), tint)
+    back = middle - .012 * np.asarray(n, float)
+    face(model, 'steel', [back - right - up, back + right - up, back + right + up, back - right + up], -np.asarray(n, float), tint=.8)
 
 
 def rail(model, path, posts=1.5, mat='yellow', high=1.08):

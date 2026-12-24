@@ -161,12 +161,61 @@ return await Check.Run(async () =>
         {
             var (a, b, c) = (At(i), At(i + 1), At(i + 2));
             var middle = (a + b + c) / 3;
-            if (middle is not { X: > -90 and < 90, Y: > -4 and < 10 }) continue;
+            // Where the side rises to the raised deck, it has plates on the inside too.
+            if (middle is not { X: > -90 and < 90, Y: > -4 and < 10 } || middle.X is > 76 and < 78) continue;
             Check.That(Vector3.Cross(b - a, c - a).Z * middle.Z > 0, (middle, "faces inwards"));
             plates++;
         }
         Check.That(plates > 2000, plates);
         Vector3 At(int i) => hull.Vertices[hull.Indices[i]].Position;
+
+        // On the way to the bow nobody looks through her either: before the step to the raised deck, on the way up, and at the foremast.
+        var game = Start();
+        var pose = game.Now.Ship.Pose;
+        Matrix4x4.Invert(Matrix4x4.CreateFromQuaternion(pose.Rotation) * Matrix4x4.CreateTranslation(pose.Position), out var back);
+        var faces = new List<(Vector3 A, Vector3 Ab, Vector3 Ac, bool Both)>();
+        foreach (var batch in game.Draw(true, 16f / 9, 0, 1).Batches)
+        {
+            if ((batch.Passes & RenderPass.Color) == 0 || batch.Mesh.Shading?.Shader.Name is not (null or "hull")) continue;
+            bool both = batch.Mesh.Shading == null && batch.Mesh.Maps is not { DoubleSided: false };
+            foreach (var instance in batch.Instances)
+            {
+                var model = instance.Model * back;
+                if (MathF.Abs(model.M41) > 130 || MathF.Abs(model.M42) > 60 || MathF.Abs(model.M43) > 40) continue;
+                for (int i = 0; i < batch.Mesh.Indices.Length; i += 3)
+                {
+                    var (a, b, c) = (Corner(i), Corner(i + 1), Corner(i + 2));
+                    if (MathF.Max(a.X, MathF.Max(b.X, c.X)) > 60) faces.Add((a, b - a, c - a, both));
+                }
+                Vector3 Corner(int i) => Vector3.Transform(batch.Mesh.Vertices[batch.Mesh.Indices[i]].Position, model);
+            }
+        }
+        foreach (var eye in new Vector3[] { new(68, 14.2f, 0), new(75.2f, 14.6f, 0), new(94.4f, 14.9f, .8f), new(99, 13.9f, -2) })
+        {
+            int seen = 0, through = 0;
+            Parallel.For(0, 500, n =>
+            {
+                float y = 1 - (2 * n + 1) / 500f, turn = n * 2.399963f, flat = MathF.Sqrt(1 - y * y);
+                var way = new Vector3(flat * MathF.Cos(turn), y, flat * MathF.Sin(turn));
+                float first = 1e9f, drawn = 1e9f;
+                foreach (var (a, ab, ac, both) in faces)
+                {
+                    var p = Vector3.Cross(way, ac);
+                    float turned = Vector3.Dot(ab, p);
+                    if (MathF.Abs(turned) < 1e-9f) continue;
+                    var s = eye - a;
+                    var q = Vector3.Cross(s, ab);
+                    float u = Vector3.Dot(s, p) / turned, v = Vector3.Dot(way, q) / turned, far = Vector3.Dot(ac, q) / turned;
+                    if (u < 0 || v < 0 || u + v > 1 || far < .02f) continue;
+                    first = MathF.Min(first, far);
+                    if (both || turned > 0) drawn = MathF.Min(drawn, far);
+                }
+                if (first < 1e9f) Interlocked.Increment(ref seen);
+                // The far side of a thin plate counts as closed.
+                if (drawn - first > .35f) Interlocked.Increment(ref through);
+            });
+            Check.That(seen > 200 && through < 3, (eye, seen, through, "looks through the ship"));
+        }
     }
 
     // The ship parts the sea: her bow throws water to both sides, a wave piles up on the side that it hits, and foam stays behind.
@@ -193,7 +242,13 @@ return await Check.Run(async () =>
     {
         var game = Start();
         int drawn = 0, heard = 0;
-        foreach (var look in game.Looks(true, 16f / 9)) Check.That(RenderGraph.ForScene(look) != null, "looks");
+        // Whatever shows up on the way was prepared before the start, so no frame waits for it.
+        var prepared = new HashSet<(string, RenderPass)>();
+        foreach (var look in game.Looks(true, 16f / 9))
+        {
+            Check.That(RenderGraph.ForScene(look) != null, "looks");
+            prepared.UnionWith(Shaders(look));
+        }
         while (game.StepCommand(Recorded(game.Tick)))
         {
             foreach (var e in game.Events)
@@ -205,10 +260,13 @@ return await Check.Run(async () =>
             if (game.Tick % 53 != 0) continue;
             var scene = game.Draw(true, 16f / 9, 0, .5f);
             Check.That(RenderGraph.ForScene(scene) != null && scene.Batches.Count > 12, (game.Tick, scene.Batches.Count));
+            foreach (var shader in Shaders(scene)) Check.That(prepared.Contains(shader), (game.Tick, shader, "was not prepared"));
             drawn++;
         }
         Check.That(heard > 300, heard);
         Console.WriteLine($"Prepared {drawn} frames and played {heard} sounds on the way.");
+
+        static IEnumerable<(string, RenderPass)> Shaders(Scene scene) => scene.Batches.Where(b => b.Mesh.Shading != null).Select(b => (b.Mesh.Shading!.Shader.Name, b.Passes));
     }
     if (args.Contains("--headless")) return;
 

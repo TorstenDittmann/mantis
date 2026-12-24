@@ -53,6 +53,8 @@ dotnet run -c Release tests/storm-smoke.cs -- --headless
 
 **The ship parts the sea.** The waves do not know the ship, so [Swash.cs](Swash.cs) adds what she does to them. It is a small water simulation on a grid of 232 by 104 cells that covers 464 by 208 m. The grid stays where the water is, and the hull moves through it. The hull pushes water out of the way at the bow and when it falls into a wave, and it stops what runs against its side. That water runs away as ridges on both sides, stands higher where a wave hits, lies lower on the other side, and leaves foam where it breaks. The shader of the sea reads the field from a picture that changes every frame. What the hull throws up may rise to the rail, but only a wave comes over it. Nothing in the game depends on the field.
 
+**Water on deck.** What comes aboard lies on the ship and goes along with her. The front of a wave is fast at the rail and slows down on its way across. The rest sloshes to the lower side, falls over the edges of the hatches and drains.
+
 **A heavy ship.** [Ship.cs](Ship.cs) averages the water under 208 m of hull, so that short waves pass below her. She heaves and pitches in eight seconds and rolls in thirteen. A cross swell from astern keeps her rolling a little. Waves from the side push in the rhythm of the roll, and waves from ahead do not. Without way the rudder has no grip.
 
 **The way.** [Route.cs](Route.cs) holds the floors, the walls and everything to hold on to, and names the next goal. The marker, the line at the top and the demo all read it, so they always agree. [Game.cs](Game.cs) starts each part when the captain gets there. [Crossing.cs](Crossing.cs) is one value that holds everything except the containers, so a checkpoint is a copy.
@@ -81,7 +83,7 @@ dotnet run -c Release tests/storm-smoke.cs -- --headless
 
 ## Showcase
 
-This is the scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). Its [test](../../tests/storm-smoke.cs) plays the whole way with the demo and with a player's keys, lets go before every wave, breaks all doses, walks everywhere to look for traps, checks that thunder arrives as late as its distance asks, and compares the game with the browser. Times on real hardware and a review are open.
+This is the scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). Its [test](../../tests/storm-smoke.cs) plays the whole way with the demo and with a player's keys, lets go before every wave, breaks all doses, walks everywhere to look for traps, looks for open places in the plates of the ship, checks that thunder arrives as late as its distance asks, and compares the game with the browser. A review is open.
 
 ## Known limits
 

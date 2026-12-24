@@ -45,23 +45,28 @@ void vertex(inout Vertex v, VertexInput i) {
         // Not the sea, but what a wave leaves in the walkway beside the captain. It slops about and drains.
         vec2 off = at - hull.xy, aboard = vec2(dot(off, hull.zw), dot(off, vec2(-hull.w, hull.z)));
         if (wash.w > 0.) {
-            // On the open hatches it runs from the starboard rail to port, first as a wall of foam and then as a film that drains.
-            float front = 14.5 - 12.5 * wash.z, behind = aboard.y - front, high = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 2.5;
-            float lumps = .72 + .28 * sin(aboard.x * 1.1 + 3. * sin(aboard.y * .7 + wash.z)) * sin(aboard.y * 1.6 - i.time * 5.);
+            // On the open hatches it runs from the starboard rail to port, first as a wall of foam that gets slower and lower, and then as a film that drains.
+            float front = 14.5 - 26. * (1. - exp(-wash.z * .70)), behind = aboard.y - front, high = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 2.5;
+            float lumps = .72 + .28 * sin(aboard.x * 1.1 + 3. * sin(aboard.y * .7 + wash.z)) * sin(aboard.y * 1.6 + i.time * 1.9);
             float wall = 1.55 * smoothstep(-1.4, .5, behind) * exp(-max(behind, 0.) / 3.6) * smoothstep(-13.4, -11., aboard.y) * lumps;
-            float film = .16 * smoothstep(-.5, 1.5, behind) * exp(-max(wash.z - 1.6, 0.) * .9) * (.7 + .3 * sin(aboard.x * 2.3 + i.time * 4.3) * sin(aboard.y * 1.9 + i.time * 3.));
-            float all = (wall * exp(-max(wash.z - 1.9, 0.) * 3.) + film) * smoothstep(17., 13., abs(aboard.x - wash.x)) * smoothstep(12.9, 12.2, abs(aboard.y));
-            v.position = vec3(at.x, high + (all > .03 ? all : -1.), at.y);
-            v.normal = normalize(vec3(.12 * cos(aboard.x * 2.3 + i.time * 4.3), 1., .3 * smoothstep(-1.4, .5, behind) - .3 * smoothstep(.5, 3., behind)));
-            v.color = vec4(clamp(.22 + .75 * smoothstep(-1.4, .2, behind) * exp(-max(behind, 0.) / 5.), 0., 1.), 0., 0., 0.);
+            float film = .16 * smoothstep(-.5, 1.5, behind) * exp(-max(wash.z - 2.2, 0.) * .75) * (.7 + .3 * sin(aboard.x * 2.3 + i.time * 1.1) * sin(aboard.y * 1.9 + i.time * .8));
+            float all = (wall * exp(-max(wash.z - 1.2, 0.) * 1.3) + film) * smoothstep(17., 13., abs(aboard.x - wash.x));
+            // The hatches end before the raised deck and at both sides. Water falls over their edges, and none of it hangs in the air behind them.
+            vec2 low = vec2(43.85, aboard.x < 57.5 ? -12.5 : -10.), brink = clamp(aboard, low, vec2(71.15, -low.y)), over = aboard - brink;
+            float past = length(over), drop = min(max(past - .7, 0.) * 4., 2.45);
+            bool dry = all < .03 || aboard.x > 57. && aboard.x < 58. && abs(aboard.y) > 9.1;
+            brink += (dry ? -.2 : .08) * sign(over);
+            v.position = vec3(hull.x + hull.z * brink.x - hull.w * brink.y, high + (dry ? -2.7 : all - drop), hull.y + hull.w * brink.x + hull.z * brink.y);
+            v.normal = normalize(vec3(.12 * cos(aboard.x * 2.3 + i.time * 1.1) + sign(over.x) * drop, 1., sign(over.y) * drop + .3 * smoothstep(-1.4, .5, behind) - .3 * smoothstep(.5, 3., behind)));
+            v.color = vec4(clamp(.22 + .75 * smoothstep(-1.4, .2, behind) * exp(-max(behind, 0.) / 5.) + .2 * drop, 0., 1.), 0., 0., 0.);
             return;
         }
         float place = (aboard.x - wash.x) / 24., deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y, across = aboard.y * wash.y;
         float edge = smoothstep(11.0, 12.2, across) * smoothstep(15.95, 15.5, across);
-        float film = wash.z * exp(-place * place) * edge * (.80 + .20 * sin(aboard.x * .9 - i.time * 3.1) + .12 * sin(aboard.x * 2.3 + aboard.y * 1.9 + i.time * 4.3) + .10 * sin(aboard.x * 4.1 - aboard.y * 3.3 + i.time * 6.1));
+        float film = wash.z * exp(-place * place) * edge * (.80 + .20 * sin(aboard.x * .9 + i.time * .6) + .12 * sin(aboard.x * 2.3 + aboard.y * 1.9 + i.time * 1.1) + .10 * sin(aboard.x * 4.1 - aboard.y * 3.3 + i.time * 1.7));
         v.position = vec3(at.x, deck + (film > .03 ? film : -1.), at.y);
-        v.normal = normalize(vec3(.10 * cos(aboard.x * 2.3 + i.time * 4.3), 1., .10 * sin(aboard.x * 1.7 - i.time * 3.)));
-        v.color = vec4(.24 + .16 * sin(aboard.x * 1.7 + i.time * 2.), 0., 0., 0.);
+        v.normal = normalize(vec3(.10 * cos(aboard.x * 2.3 + i.time * 1.1), 1., .10 * sin(aboard.x * 1.7 + i.time * .8)));
+        v.color = vec4(.24 + .16 * sin(aboard.x * 1.7 + i.time * .6), 0., 0., 0.);
         return;
     }
     float cells = i.instance.x;
