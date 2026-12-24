@@ -33,6 +33,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsShadowPool { get; }
     /// <summary>Whether the prepared code can read the heights of <see cref="Weather.Map"/>.</summary>
     internal bool ReadsRainMap { get; }
+    // Scene.SmokeShadows.
+    internal bool ReadsSmoke { get; }
     // PbrMaterial.Translucency, from the draw block.
     internal bool ReadsTranslucency { get; }
     // PbrMaterial.Scatter and Hair, from the draw block.
@@ -87,6 +89,7 @@ public sealed partial class SurfaceShader
         ReadsLightLayers = unlit || wgsl.Contains("drawLayers", StringComparison.Ordinal);
         ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
+        ReadsSmoke = wgsl.Contains("smokeMap", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;

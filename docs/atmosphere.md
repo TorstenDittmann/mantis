@@ -55,7 +55,7 @@ var dust = FogVolume.Box(center: new(0, 1.5f, -3), halfExtents: new(3, 1.5f, 3),
 scene.Atmosphere = new Atmosphere { Density = .01f, Volumes = [dust] };
 ```
 
-The box adds nothing outside its faces, so dust does not reach the street or the next room. The density rises from zero over `softness` units inside each face. Make the box as large as the room, or push a face into the wall by the softness to keep the dust dense up to that wall. Sunlight through a window draws shafts in it, because every sample looks up the sun's shadow map.
+The box adds nothing outside its faces, so dust does not reach the street or the next room. The density rises from zero over `softness` units inside each face. Make the box as large as the room, or push a face into the wall by the softness to keep the dust dense up to that wall. Sunlight through a window draws shafts in it, because every sample looks up the sun's shadow map. A lamp with a shadow [does the same](#lamps-behind-walls).
 
 | Setting | Sphere | Box | Effect |
 | --- | --- | --- | --- |
@@ -76,7 +76,15 @@ A room is short next to `Distance`, so evenly spaced samples would mostly miss i
 
 A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands. With [temporal anti-aliasing](temporal-antialiasing.md) the offset moves by eighths of a step from frame to frame, so the grain averages away. The sun's shadow and the cloud shadow are only looked up when sunlight reaches the fog, so a scene with `SunIntensity` 0 does not pay for them.
 
-The glow of [local lights](local-lights.md) in the fog needs no steps. Each lamp near the ray is summed on its own with five samples, spread by the angle at which the lamp sees the ray, so its halo is smooth at any step count. Without sunlight and volumes, sky light needs no steps either, and `Steps` has no effect. Shelters from rain and snow still need steps for the haze. Lamps light `Volumes` at every step, and there few steps show as grain close to a lamp.
+### Lamps behind walls
+
+A [local light](local-lights.md) made with `shadows: true` lights only the air it can see. A lantern behind a grate or a door left ajar draws shafts, and the air in the next room stays dark. Fog, dust in a `FogVolume` and falling rain and snow all read the lamp's own [shadow map](local-lights.md#budget-shadows), so there is nothing to turn on and no map to draw twice.
+
+A lamp without `Shadows` still shines through walls into the fog. Turn its shadow on, or give it a low [`Scatter`](local-lights.md#choose-intensity-range-and-cone). The same goes for a lamp that the shadow budget leaves out. Its shadow in the fog fades together with the one on the ground.
+
+### Steps and grain
+
+The glow of [local lights](local-lights.md) in the fog needs no steps. Each lamp near the ray is summed on its own with five samples, spread by the angle at which the lamp sees the ray, so its halo is smooth at any step count. A lamp with a shadow takes another 8 to 40 samples, more with more `Steps`, to find which part of the ray it lights. Low step counts show as grain at the edges of its shafts. Without sunlight and volumes, sky light needs no steps either, and `Steps` has no effect. Shelters from rain and snow still need steps for the haze. Lamps light `Volumes` at every step, and there few steps show as grain close to a lamp.
 
 Sky pixels beyond the fog also march the cloud slab with half the steps. Clouds fade out near the horizon.
 
@@ -92,14 +100,15 @@ Edges of light shafts and of lamp beams get about a pixel softer, and the grain 
 
 - The fog stops at the camera depth. Without a prepass that is the opaque pass's depth, so every batch flagged `Color` counts. With a prepass, an atmosphere makes it draw every batch flagged `Color` except smoke and sky surfaces, so those batches also cast [contact shadows](sun-shadows.md#contact-shadows) while the atmosphere is on.
 - Transparent surfaces receive fog for the opaque surface behind them.
-- Local lights scatter without their shadow maps. Spotlight cones are respected.
+- A lamp without a shadow lights the fog behind walls. Spotlight cones are always respected.
+- The fog's own volumes cast no shadows. [Smoke made of particles](fire-and-smoke.md#let-smoke-cast-shadows) can.
 - Camera views do not draw the atmosphere. Their surfaces still receive cloud shadows.
 - The cloud layer is a slab of 2D noise with a height profile. It has no 3D cloud shapes, and sunlight inside a cloud uses a single estimate of the cover above each sample.
 - Native Metal shaders were generated but not run on Apple hardware.
 
 ## Cost
 
-Each sample takes one shadow map tap. Clouds add three noise lookups, a volume with billows adds two and a local light adds one record read inside a volume. The march runs at full resolution unless `HalfResolution` is set.
+Each sample takes one shadow map tap. Clouds add three noise lookups, a volume with billows adds two and a local light adds one record read inside a volume, and one shadow map tap if it has a shadow. Outside volumes a lamp with a shadow takes 4 + `Steps` / 2 taps for each pixel it can reach, but no fewer than 8 and no more than 40. The march runs at full resolution unless `HalfResolution` is set.
 
 Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (software Vulkan, review quality, cascades), measured on the earlier SDL host:
 
