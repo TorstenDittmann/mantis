@@ -22,7 +22,7 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
 
     /// <summary>
     /// World units of leaves or cloth that light from the sun still passes behind a translucent surface, before its
-    /// shadow counts. Zero lets the front of a crown shade its whole back.
+    /// shadow counts. Zero lets the front of a crown shade its whole back. Contact shadows skip this distance on both sides.
     /// </summary>
     public float TranslucencyDepth { get; init; }
 

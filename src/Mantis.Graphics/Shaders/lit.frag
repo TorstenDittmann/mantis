@@ -25,7 +25,7 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     // the lean of its scales, how deep light reaches into it, and 1 or 2 for strands along V or along the normal.
     vec4 drawScatter;
     vec4 drawFiber;
-    // The layers of the draw, for LocalLight.Layers, and 1 for Batch.FirstPerson.
+    // The layers of the draw, for LocalLight.Layers, 1 for Batch.FirstPerson, and 1 without Batch.ReceiveSunShadow.
     vec4 drawLayers;
 #ifdef IMPOSTOR
     vec4 impostorCenter;
@@ -402,6 +402,9 @@ float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
 // occlusion that depth and normal biases remove where objects touch other surfaces.
 float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
     float reach = cascadeSettings.z;
+    // Leaves and cloth this close to a translucent surface let the light pass, on either side of it. Overlapping leaf cards
+    // would otherwise draw black edges on each other.
+    if (drawThin.w >= reach) return 1.;
     // Batch.FirstPerson draws hold their own depth, and the world behind them does not touch them.
     if (NO_CONTACT_SHADOWS || reach <= 0. || drawLayers.y > .5 || dot(n, l) <= 0.) return 1.;
     // A short ray can stay inside the receiver's own depth texel for every tap.
@@ -427,6 +430,7 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
     vec4 start = origin + cameraViewProjection * vec4(plane * (.02 * reach), 0.);
     for (int k = 1; k <= 8; k++) {
         float t = float(k) / 8.;
+        if (t * reach <= drawThin.w) continue;
         vec4 clip = start + delta * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
@@ -560,6 +564,7 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through
     vec3 l = unitOr(sun.xyz, vec3(0.));
     float clouds = cloudShadow(world, l, cloudLayer, cloudMap);
     clouds *= smokeSun(world + smokeBall.xyz + smokeBall.w * l);
+    if (drawLayers.z > .5) return clouds;
     if (NO_CASCADES || cascadeView.w < .5) {
 #ifndef MAPPED
         // Only a single sun map uses this projection. Mapped vertices keep their

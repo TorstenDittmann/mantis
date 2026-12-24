@@ -21,6 +21,27 @@ The tool copies its bundled source to a content-specific directory under the gam
 
 To create a package from source, run `dotnet pack src/Mantis.Cli -c Release -o artifacts/packages` in the engine repository. This is a local development package. It has no public feed dependency for Mantis itself.
 
+### Choose a starting point
+
+`mantis new` makes the duck rescue below, a small complete game. `--template` makes a plain base for a kind of game instead:
+
+```sh
+mantis new MyGame --template third-person
+```
+
+| Template | What works from the start |
+| --- | --- |
+| `duck-rescue` | A small game on a grid, in 2D and 3D. It is the default. |
+| `first-person` | Walk, run, jump and look around |
+| `third-person` | A character that runs and jumps, with a camera that orbits it and stays out of walls |
+| `platformer` | A 2D character that runs and jumps through a level made of letters |
+| `top-down` | Walk, aim and shoot, seen from above |
+| `driving` | A car with springs, engine and handbrake, with a camera that follows it |
+
+[![The five templates: plain boxes on a grid, and a 2D level](templates.jpg)](../templates)
+
+All but the duck rescue have a title, a pause menu, settings, sound, saving, a sun with shadows in 3D, and controls for keyboard, mouse and controller. There is nothing to win and there are no asset files, only plain shapes to replace. `Game.cs` holds the rules and the picture, and `Menu.cs` the rest. Each README names a first change to try.
+
 ### Check setup
 
 `mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` lists the available host files. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](beta-feedback.md).

@@ -28,6 +28,8 @@ return await Check.Run(() =>
     var source = Path.Combine(project, "Game.cs");
     var original = File.ReadAllText(source);
     Refused("new", project, "--title", "Replacement");
+    Check.That(Refused("new", project + " 2", "--template", "chess").Contains("third-person"), "The refusal names the templates");
+    Refused("new", project + " 2", "--template");
     Check.Equal(original, File.ReadAllText(source));
 
     // Load a real embedded resource from a nested path, independently of the working directory.
