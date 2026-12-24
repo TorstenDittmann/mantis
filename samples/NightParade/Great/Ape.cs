@@ -53,11 +53,17 @@ internal sealed class Ape : Foe
     public int Fury, Marked;
     public readonly List<Stone> Stones = [];
 
+    /// <summary>How it looks. The rules never read it.</summary>
+    public readonly ApeMotion Motion = new();
+    /// <summary>Only a lantern in the dark makes its eyes shine.</summary>
+    public bool Night => Skies.Air.Dark(_game);
+    private readonly Mantis.Rendering.SkinPose?[] _poses = new Mantis.Rendering.SkinPose?[3];
+
     private readonly ProjectGame _game;
     private readonly Nature _nature;
     private readonly SeededRandom _random;
     private Vector3 _right, _left, _leapFrom, _leapTo, _perch;
-    private float _crouch, _lean, _chin, _side = 1, _speed;
+    private float _side = 1, _speed;
     private int _wait, _combo, _evades, _until, _thrown, _steady, _wedged;
     private float _spent;
     private bool _landed, _back;
@@ -100,6 +106,7 @@ internal sealed class Ape : Foe
         for (int i = 0; i < 2; i++) (_foot[i], _step[i]) = (Hip(i), 0);
         Go(mood); Pose(1);
         Array.Copy(Body, Before, Bones);
+        Motion.Cut(); Motion.Tick(this, Hunter.Eyes);
     }
 
     public void Go(Mood mood, int until = 0)
@@ -164,6 +171,7 @@ internal sealed class Ape : Foe
         if (Mood is not (Mood.Gone or Mood.Prowl or Mood.Hold or Mood.Climb or Mood.Perch or Mood.Dead) && Lift < .5f && Far(Hunter.Feet, Feet) is var near && near < .95f)
             Hunter.Shove(Scale(near > .01f ? Scale(Flat(Hunter.Feet - Feet), 1 / near) : Ahead, .95f - near));
         Pose(.2f);
+        Motion.Tick(this, Hunter.Eyes);
     }
 
     private void Face(Vector3 toward, float most) => Ahead = Turn(Ahead, toward, most);
@@ -431,6 +439,7 @@ internal sealed class Ape : Foe
         else if (Open) d *= 1.3f;
         bool lame = Lame, right = Maimed(true), left = Maimed(false);
         Hurt[(int)part] += d;
+        Flinch(part, at, d);
         Health = MathF.Max(Floor, Health - d);
         _game.Cue("flesh", at, MathF.Min(1.3f, .6f + d / 20));
         if (!lame && Lame) _game.Tell("Its leg gives. It will not leap any more.");
@@ -463,8 +472,23 @@ internal sealed class Ape : Foe
     public override bool Bitten => Mood == Mood.Harried;
     public override void Gnaw() => Hurt[(int)Part.ShinR] += .6f;
     public override bool Reachable => Mood is not (Mood.Perch or Mood.Climb or Mood.Flee or Mood.Gone);
-    public override void Draw(Canvas canvas) => ApeShape.Draw(canvas, this);
+    public override void Draw(Canvas canvas) { ApeLook.Draw(canvas, this, _poses); if (Mood == Mood.Stuck) ApeShape.Charm(canvas, this); }
     public override void Stabbed(int count) { Wound(Part.ForeR, 2.2f, Hand(true), "stab"); if (count >= 5) Release(true); }
+
+    /// <summary>For the turntable: live one tick of a mood without a mind of its own.</summary>
+    internal void Study(Mood mood, Blow? blow, int ticks, int until)
+    {
+        Array.Copy(Body, Before, Bones);
+        var old = Feet; (Mood, Blow, Ticks, _until) = (mood, blow, ticks, until);
+        if (mood == Mood.Stalk) Move(Right(Ahead), 1.9f);
+        else if (mood == Mood.Approach) Move(Ahead, 4.3f);
+        else if (mood == Mood.Flee) Move(Ahead, 8.6f);
+        else if (mood == Mood.Reel) Move(Ahead, ticks < 16 ? -1.7f : 0);
+        else if (mood == Mood.Attack && blow is { } b && ticks - Wind(b) is >= 0 and var t) { if (b.Name == "leap") { if (t < b.Strike + b.Recover) Leap(b, t); } else if (t <= b.Strike) Move(Ahead, b.Lunge * 60 / b.Strike); }
+        _speed = Far(Feet, old) * 60;
+        Pose(.2f);
+        Motion.Tick(this, Hunter.Eyes);
+    }
 
     // ---------------------------------------------------------------- the body
 
@@ -472,81 +496,163 @@ internal sealed class Ape : Foe
     private Vector3 World(Vector3 local, float lift) => Feet + Scale(Right(Ahead), local.X) + Scale(Ahead, local.Z) + new Vector3(0, local.Y + lift, 0);
     private Vector3 Hip(int side) => Ground.On(Feet + Scale(Right(Ahead), side == 0 ? -.27f : .27f));
 
+    /// <summary>A number on a spring: it starts slowly, runs past its goal and settles.</summary>
+    private struct Spring
+    {
+        public float At, Speed;
+        public void To(float goal, float w) { Speed += (goal - At) * w * w - Speed * 1.45f * w; At += Speed; }
+        public void Set(float at) => (At, Speed) = (at, 0);
+    }
+
+    /// <summary>From -1 to 1 and back in so many ticks, soft at the ends.</summary>
+    private static float Wave(int t, int ticks) => Easing.Smooth(MathF.Abs(t % ticks / (ticks / 2f) - 1)) * 2 - 1;
+
+    private Spring _crouch, _lean, _chin, _twist, _sway;
+    private Vector3 _rightSpeed, _leftSpeed;
+    private int _age;
+
+    /// <summary>The body gives way where it was hit.</summary>
+    private void Flinch(Part part, Vector3 at, float force)
+    {
+        float much = MathF.Min(1, force / 14), side = Math.Clamp(Dot(at - Heart, Right(Ahead)) * 2.5f, -1, 1);
+        _hurtSide = side < 0 ? -1 : 1;
+        _twist.Speed += side * .07f * much;
+        if (part is Part.Head or Part.Chest) { _lean.Speed -= .05f * much; _chin.Speed += (part == Part.Head ? .13f : .04f) * much; }
+        else if (part == Part.Belly) { _lean.Speed += .05f * much; _crouch.Speed += .03f * much; }
+        else if (part >= Part.ThighL) { _crouch.Speed += .06f * much; _sway.Speed += (part < Part.ThighR ? -.014f : .014f) * much; }
+        else if (part < Part.ArmR) _leftSpeed += new Vector3(-.03f, -.02f, -.05f) * much; else _rightSpeed += new Vector3(.03f, -.02f, -.05f) * much;
+    }
+
+    private int _hurtSide = 1;
+
     private void Pose(float ease)
     {
-        float breath = Easing.Smooth(MathF.Abs(Ticks % 90 / 45f - 1)) * .05f;
-        float crouch = .2f, lean = .55f, chin = .1f;
-        Vector3 right = new(.72f, .62f + breath, .55f), left = new(-.72f, .62f + breath, .55f);
-        float quick = .16f;
+        _age++;
+        float breath = Easing.Smooth(MathF.Abs(_age % 90 / 45f - 1)) * .05f, walk = MathF.Min(1, _speed / 1.6f), step = Wave(_age, 52);
+        // Twist draws the right shoulder back, sway moves the weight to the right.
+        float crouch = .30f, lean = .68f, chin = .2f, twist = .16f * step * walk, sway = .07f * step * walk;
+        Vector3 right = new(.66f, .44f + breath + .10f * MathF.Max(0, step) * walk, .60f - .20f * step * walk), left = new(-.66f, .44f + breath + .10f * MathF.Max(0, -step) * walk, .60f + .20f * step * walk);
+        float quick = .16f, torso = 0;
         switch (Mood)
         {
             case Mood.Prowl: (crouch, lean, chin) = (.95f, 1.05f, .3f); (right, left) = (new(.5f, .15f, .8f), new(-.5f, .15f, .8f)); break;
             case Mood.Rest: (crouch, lean, chin) = (1.35f, .75f, -.4f); (right, left) = (new(.3f, .5f, .6f), new(-.45f, .1f, .6f)); break;
-            case Mood.Reel: (crouch, lean, chin) = (.15f, -.2f, .6f); (right, left) = (new(1.15f, 1.5f, -.2f), new(-1.1f, 1.7f, 0)); quick = .3f; break;
-            case Mood.Fall: (crouch, lean, chin) = (1.35f, 1.5f, -.2f); (right, left) = (new(.7f, .1f, 1.1f), new(-.7f, .1f, 1)); quick = .25f; break;
-            case Mood.Stuck: (crouch, lean, chin) = (.7f, .5f, .2f); (right, left) = (new(.9f, .9f, .4f), new(-.9f, .9f, .4f)); break;
-            case Mood.Kneel or Mood.Dead: (crouch, lean, chin) = (1.4f, 1.1f, -.3f); (right, left) = (new(.5f, .05f, .9f), new(-.5f, .05f, .9f)); quick = .06f; break;
+            case Mood.Reel:
+                float h = _hurtSide; var face = new Vector3(.10f, 1.50f, .92f); var prop = new Vector3(.62f, .10f, .80f);
+                if (Ticks < 10) { (crouch, lean, chin, twist, sway) = (.0f, -.40f, 1.1f, .60f * h, -.12f * h); (right, left) = (new(1.2f, 1.75f, -.1f), new(-1.25f, 1.35f, -.15f)); quick = .30f; }
+                else if (Ticks < _until - 14)
+                {
+                    // It folds over the pain, one hand at the face and one on the ground, and shakes its head.
+                    float shake = Ticks > 26 ? Wave(Ticks, 13) : 0; (crouch, lean, chin, twist, sway) = (.62f, .98f, -.45f + .12f * shake, -.30f * h + .16f * shake, .10f * h); quick = .16f;
+                    (right, left) = h > 0 ? (face, prop with { X = -prop.X }) : (prop, face with { X = -face.X });
+                }
+                else (crouch, lean, chin) = (.35f, .62f, .5f);
+                break;
+            case Mood.Fall:
+                if (Ticks < 12) { (crouch, lean, chin, twist) = (.75f, -.35f, 1.1f, .5f * _hurtSide); (right, left) = (new(1.1f, 1.7f, .3f), new(-1.1f, 1.7f, .2f)); quick = .3f; }
+                else if (Ticks < _until - 26) { (crouch, lean, chin) = (1.38f, 1.5f, -.25f + breath * 3); (right, left) = (new(.72f, .1f, 1.15f), new(-.62f, .1f, 1)); quick = .25f; }
+                else { (crouch, lean, chin, sway) = (.95f, 1.15f, .1f, .08f); (right, left) = (new(.6f, .1f, .8f), new(-.6f, .1f, .7f)); quick = .12f; }
+                break;
+            case Mood.Stuck:
+                float tug = Wave(Ticks, 22); (crouch, lean, chin, twist, sway) = (.62f, .45f, .35f + .3f * tug, .34f * tug, .05f * tug); (right, left) = (new(.95f, .95f + .12f * tug, .35f), new(-.95f, .95f - .12f * tug, .35f)); quick = .3f; break;
+            case Mood.Kneel or Mood.Dead when Ticks < 16: (crouch, lean, chin, twist) = (.35f, -.15f, .8f, .3f * _hurtSide); (right, left) = (new(.85f, .8f, .1f), new(-.85f, .9f, .1f)); quick = .14f; break;
+            case Mood.Kneel: (crouch, lean, chin) = (1.4f, 1.05f, -.3f + breath * 2); (right, left) = (new(.5f, .05f, .9f), new(-.5f, .05f, .9f)); quick = .09f; break;
+            case Mood.Dead: (crouch, lean, chin, sway) = (1.78f, 1.75f, -.75f, .05f); (right, left) = (new(.75f, .06f, 1.5f), new(-.85f, .06f, .75f)); quick = Ticks < 34 ? .08f : .13f; break;
             case Mood.Laugh:
-                float shake = (Ticks / 5 % 2) * .09f;
-                (crouch, lean, chin) = (.25f + shake, -.1f, 1); (right, left) = (new(.35f, 1.05f + shake, .6f), new(-.4f, 1.0f + shake, .6f)); quick = .35f; break;
-            case Mood.Harried: (crouch, lean, chin) = (.5f, 1, -.3f); (right, left) = (new(.8f, .5f + Ticks / 9 % 2 * .7f, .8f), new(-.6f, .7f, .7f)); quick = .25f; break;
-            case Mood.Hold: (crouch, lean, chin) = (.1f, .45f, .1f); (right, left) = (new(.28f, 1.35f, 1.2f), new(-.28f, 1.35f, 1.2f)); quick = .4f; break;
+                // It slaps its belly and rocks.
+                float ha = Wave(Ticks, 10), rock = Wave(Ticks, 46);
+                (crouch, lean, chin, twist, sway) = (.28f + .06f * ha, -.14f - .10f * rock, 1, .10f * rock, .05f * rock); (right, left) = (new(.30f, 1.02f + .07f * ha, .62f), new(-.34f, .96f - .07f * ha, .62f)); quick = .35f; break;
+            case Mood.Harried:
+                float swat = Wave(Ticks, 26); (crouch, lean, chin, twist, sway) = (.55f, 1, -.35f, .35f + .30f * swat, -.08f); (right, left) = (new(.85f, .55f + .45f * swat, .45f - .35f * swat), new(-.62f, .12f, .75f)); quick = .28f; break;
+            case Mood.Hold:
+                float jolt = Ticks % 42 is > 12 and < 31 ? Wave(Ticks, 9) : 0; (crouch, lean, chin, twist) = (.1f, .45f, .1f, .10f * jolt); (right, left) = (new(.28f, 1.35f, 1.2f), new(-.28f, 1.35f, 1.2f)); quick = .4f; break;
             case Mood.Flee: (crouch, lean) = (.55f, 1.1f); goto case Mood.Approach;
             case Mood.Approach:
-                // Knuckles to the ground in turns when it runs.
+                // Knuckles to the ground in turns when it runs, and the back rolls with them.
                 if (Mood == Mood.Approach) (crouch, lean) = (.45f, .95f);
-                float a = Easing.Smooth(MathF.Abs(Ticks % 26 / 13f - 1));
-                (right, left) = (new(.5f, .1f + .5f * a, .5f + 1.0f * a), new(-.5f, .6f - .5f * a, 1.5f - 1.0f * a)); quick = .4f; break;
+                float a = Easing.Smooth(MathF.Abs(Ticks % 26 / 13f - 1)), roll = Wave(Ticks, 26);
+                (right, left) = (new(.5f, .1f + .5f * a, .5f + 1.0f * a), new(-.5f, .6f - .5f * a, 1.5f - 1.0f * a)); quick = .4f; torso = .35f; twist = -.34f * roll; sway = .05f * roll; lean += .10f * Wave(Ticks, 13); crouch += .08f * Wave(Ticks + 4, 13); chin = .45f; break;
             case Mood.Climb: (crouch, lean) = Ticks < 34 ? (1, .9f) : (.6f, .5f); quick = .25f; break;
             case Mood.Perch:
                 int beat = Ticks % 92;
                 (crouch, lean, chin) = (.5f, .6f, 0);
-                if (beat < 24) right = new(.7f, .1f, .6f); else if (beat < 62) right = new(.75f, 2.4f, -.5f); else if (beat < 74) { right = new(-.2f, 1.3f, 1.2f); quick = .5f; }
+                if (beat < 24) { right = new(.7f, .1f, .6f); (crouch, lean) = (.85f, .95f); } else if (beat < 62) { right = new(.75f, 2.4f, -.5f); (lean, twist, chin) = (.1f, .6f, .3f); } else if (beat < 74) { right = new(-.2f, 1.3f, 1.2f); quick = .5f; (lean, twist) = (.95f, -.6f); torso = .4f; }
                 break;
             case Mood.Attack when Blow is { } b:
                 int wind = Wind(b), t = Ticks - wind;
-                Vector3 hand;
+                float to = b.Left && b.Right ? 0 : b.Right ? 1 : -1; bool back = b.Name == "backhand"; if (back) to = -to;
+                Vector3 hand; var rest = new Vector3(.62f, back ? .4f : .30f, .78f); if (b.Right) left = rest with { X = -rest.X }; if (b.Left) right = rest;
                 if (t < 0)
                 {
                     // Drawn back early and held there: that is the moment to read it.
-                    hand = b.Up; quick = Blow == Blow.Throw && Ticks < 18 ? .3f : _combo > 0 ? .24f : .13f;
-                    (lean, chin) = b == Blow.Slam ? (.05f, .5f) : b == Blow.Leap ? (1.1f, .2f) : (.3f, .3f);
-                    if (b == Blow.Leap) crouch = 1.15f;
-                    if (b == Blow.Throw && Ticks < 18) hand = new(.7f, .1f, .7f);
+                    hand = b.Up; quick = Blow == Blow.Throw && Ticks < 18 ? .3f : _combo > 0 ? .24f : .17f;
+                    (crouch, lean, chin, twist, sway) = (.42f, .30f, .3f, .72f * to, .13f * to);
+                    // First down, then up on its toes with everything it has.
+                    if (b == Blow.Slam) { (crouch, lean, chin) = Ticks < 13 ? (.75f, .8f, .1f) : (-.14f, -.18f, .5f); if (Ticks < 11) hand = new(.5f, .5f, .7f); }
+                    if (b == Blow.Grab) (crouch, lean, chin) = (.5f, .2f, .35f);
+                    if (b == Blow.Leap) (crouch, lean, chin) = (1.15f, 1.1f, .3f);
+                    if (b == Blow.Throw) { if (Ticks < 18) { hand = new(.7f, .1f, .7f); (crouch, lean, twist) = (.85f, 1.05f, -.2f); } else (crouch, lean, twist) = (.2f, .0f, .8f); }
                     float edge = Easing.InQuad((Ticks - wind + 9) / 9f);
-                    hand += Scale(new Vector3(.08f, .1f, -.12f), edge);
+                    hand += Scale(new Vector3(.08f, .1f, -.12f), edge); twist += .18f * edge * to;
                 }
-                else if (t <= b.Strike) { hand = Bend(b.Up, b.Over, b.End, Easing.InQuad(t / (float)b.Strike) * .5f + t / (float)b.Strike * .5f); quick = 1; (lean, chin) = (b.Lean + .35f, .1f); }
-                else { hand = b.End; quick = .3f; (lean, crouch, chin) = b == Blow.Slam || b == Blow.Leap ? (1.35f, .75f, -.2f) : (.75f, .3f, 0); }
+                else if (t <= b.Strike)
+                {
+                    // The hips go first, and the arm comes after them.
+                    hand = Bend(b.Up, b.Over, b.End, Easing.InQuad(t / (float)b.Strike) * .5f + t / (float)b.Strike * .5f); quick = 1; torso = .42f;
+                    (crouch, lean, chin, twist, sway) = (.35f, b.Lean + .35f, .1f, -.85f * to, -.14f * to);
+                    if (b.Name == "throw") twist = -.7f; if (b == Blow.Slam) (crouch, lean) = (.55f, 1.15f); if (b == Blow.Leap) (crouch, lean, chin) = (.35f, .5f, .4f);
+                }
+                else
+                {
+                    int after = t - b.Strike; hand = b.End; quick = after < 8 ? .22f : .14f;
+                    if (b == Blow.Slam || b == Blow.Leap) (lean, crouch, chin) = after < 26 ? (1.35f, .95f, -.2f) : (1.0f, .6f, .1f);
+                    else { (lean, crouch, chin, twist, sway) = after < 14 ? (.95f, .5f, -.05f, -.62f * to, -.12f * to) : (.7f, .3f, .1f, 0, 0); if (after > 16) hand = new(.62f, .42f, .7f); }
+                }
                 if (b.Right) right = hand;
                 if (b.Left) left = hand with { X = -hand.X };
                 break;
         }
         if (Maimed(true) && Mood is Mood.Stalk) right = new(.55f, .45f, .2f);
         if (Maimed(false) && Mood is Mood.Stalk) left = new(-.55f, .45f, .2f);
-        quick = MathF.Max(quick, ease == 1 ? 1 : 0);
-        float slow = MathF.Min(1, quick * 1.1f);
-        _crouch = Mix(_crouch, crouch, slow); _lean = Mix(_lean, lean, slow); _chin = Mix(_chin, chin, slow);
-        _right = Mix(_right, right, quick); _left = Mix(_left, left, quick);
+        if (ease == 1) { _crouch.Set(crouch); _lean.Set(lean); _chin.Set(chin); _twist.Set(twist); _sway.Set(sway); (_right, _left, _rightSpeed, _leftSpeed) = (right, left, default, default); }
+        else
+        {
+            float w = torso > 0 ? torso : Math.Clamp(quick * 1.35f, .1f, .5f);
+            _crouch.To(crouch, w); _lean.To(lean, w); _chin.To(chin, w); _twist.To(twist, w); _sway.To(sway, w);
+            Swing(ref _right, ref _rightSpeed, right, quick); Swing(ref _left, ref _leftSpeed, left, quick);
+        }
 
-        float limp = Lame && _speed > .5f ? MathF.Abs(Ticks % 40 / 20f - 1) * .14f : 0;
-        var hips = World(new(0, 1.08f - .42f * _crouch - limp, -.12f), Lift);
-        var up = Unit(Scale(Ahead, _lean) + new Vector3(0, 1.05f - MathF.Abs(_lean) * .45f, 0));
+        float limp = Lame && _speed > .5f ? MathF.Abs(_age % 40 / 20f - 1) * .14f : 0;
+        var side = Right(Ahead); var waist = Unit(side - Scale(Ahead, _twist.At * .4f)); var across = Unit(side - Scale(Ahead, _twist.At) - new Vector3(0, .5f * _sway.At, 0));
+        // A foot that lifts lowers the hip above it a little.
+        float dip = .035f * (Lifted(0) + Lifted(1));
+        var hips = World(new(_sway.At, 1.08f - .42f * _crouch.At - limp - dip, -.12f), Lift);
+        var up = Unit(Scale(Ahead, _lean.At) + Scale(side, _sway.At * .8f) + new Vector3(0, 1.05f - MathF.Abs(_lean.At) * .45f, 0));
         var chest = hips + Scale(up, .78f + breath);
-        var side = Right(Ahead);
-        var skull = chest + Scale(Unit(Scale(Ahead, .75f) + new Vector3(0, .55f + _chin * .6f, 0)), .5f);
+        var skull = chest + Scale(Unit(Scale(Ahead, .75f) + Scale(across - side, .12f) + new Vector3(0, .55f + _chin.At * .6f, 0)), .5f);
         Body[(int)Part.Belly] = new(hips, Mix(hips, chest, .5f), .36f);
         Body[(int)Part.Chest] = new(chest, chest - Scale(up, .2f), .46f);
-        Body[(int)Part.Head] = new(skull, skull + Scale(Unit(Scale(Ahead, .8f) + new Vector3(0, _chin * .5f - .15f, 0)), .16f), .25f);
-        Arm(Part.ArmR, chest + Scale(side, .5f) + new Vector3(0, .1f, 0), World(_right, Lift), side);
-        Arm(Part.ArmL, chest - Scale(side, .5f) + new Vector3(0, .1f, 0), World(_left, Lift), Scale(side, -1));
+        Body[(int)Part.Head] = new(skull, skull + Scale(Unit(Scale(Ahead, .8f) + new Vector3(0, _chin.At * .5f - .15f, 0)), .16f), .25f);
+        Arm(Part.ArmR, chest + Scale(across, .5f) + new Vector3(0, .1f, 0), World(_right, Lift), side);
+        Arm(Part.ArmL, chest - Scale(across, .5f) + new Vector3(0, .1f, 0), World(_left, Lift), Scale(side, -1));
         for (int i = 0; i < 2; i++)
         {
             Tread(i);
-            var hip = hips + Scale(side, i == 0 ? -.24f : .24f);
-            var foot = Lift > .05f ? World(new(i == 0 ? -.3f : .3f, -.1f + .25f * _crouch, -.35f), Lift) : _foot[i] + new Vector3(0, _step[i] > 0 ? .2f * (1 - MathF.Abs(_step[i] / 6f - 1)) : 0, 0);
+            var hip = hips + Scale(waist, i == 0 ? -.24f : .24f);
+            var foot = Lift > .05f ? World(new(i == 0 ? -.3f : .3f, -.1f + .25f * _crouch.At, -.35f), Lift) : _foot[i] + new Vector3(0, .2f * Lifted(i), 0);
             Leg(i == 0 ? Part.ThighL : Part.ThighR, hip, foot + new Vector3(0, .1f, 0));
         }
+    }
+
+    private float Lifted(int foot) => _step[foot] > 0 ? 1 - MathF.Abs(_step[foot] / 6f - 1) : 0;
+
+    /// <summary>A hand on a spring. In a strike it is led by the blow, and what speed is left carries it past the end.</summary>
+    private static void Swing(ref Vector3 at, ref Vector3 speed, Vector3 goal, float quick)
+    {
+        if (quick >= 1) { speed = Scale(goal - at, .55f); at = goal; return; }
+        float w = Math.Clamp(quick * 1.5f, .1f, .6f); speed += Scale(goal - at, w * w) - Scale(speed, 1.5f * w); at += speed;
+        // Nothing goes through the ground.
+        if (at.Y < .04f) { at.Y = .04f; speed.Y = MathF.Max(0, -speed.Y * .35f); }
     }
 
     private void Arm(Part upper, Vector3 shoulder, Vector3 hand, Vector3 outward)

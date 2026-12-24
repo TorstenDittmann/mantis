@@ -163,7 +163,7 @@ public sealed partial class ProjectGame : MenuGame
         var look = Look(input);
         if (Reading) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
