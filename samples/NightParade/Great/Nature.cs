@@ -1,4 +1,4 @@
-namespace MantisProject;
+namespace MantisProject.Great;
 
 /// <summary>
 /// What the beast is. All of them look alike in the dark. Each leaves other signs, fights in another way and wants

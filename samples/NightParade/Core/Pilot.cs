@@ -17,7 +17,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
         string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "3 .8").Split(' ');
-        return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture));
+        return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
     public static Replay<PlayerCommand> Recorded => Run.Value;
 
@@ -30,20 +30,22 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private bool _held, _stoneSeen;
 
     /// <summary>Play one whole hunt, from the title to the page behind it, and keep what was pressed.</summary>
-    public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null)
+    public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null, bool further = false)
     {
         var game = new ProjectGame();
         game.Reset();
-        var pilot = new Pilot(game, seed, skill, wish, wise);
+        var pilot = new Pilot(game, seed, skill, wish, wise) { Further = further };
         var inputs = new List<ScheduledInput<PlayerCommand>>();
         int over = 0;
+        // In the studio a minute is enough for a picture.
+        if (Show.Stage != null) most = 60 * 90;
         while (game.Tick < most && over < 240)
         {
             var command = pilot.Think();
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
             watch?.Invoke(game, command);
-            if (game.Chapter == Chapter.Page && game.Hunt >= hunts) over++;
+            if (further ? game.Fact("met.oyuki") != "" : game.Chapter == Chapter.Page && game.Hunt >= hunts) over++;
         }
         return new([.. inputs]);
     }
@@ -71,12 +73,13 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (_wait > 0) _wait--;
         if (game.Reading) return Leaf();
-        if (game.Chapter == Chapter.Page) return Press(game.Since == 260 && game.Hunt < 99 ? Interact : None);
+        if (game.Chapter == Chapter.Page) return Press(game.Since == 260 && game.Hunt < 99 ? Further ? Interact : Reload : None);
         if (game.Hunter.Act == Act.Down) return default;
         return game.Chapter switch
         {
             Chapter.Litter => Sit(),
             Chapter.Judge => Decide(),
+            Chapter.Free => game.Running?.Guide(game, _random, skill) ?? (Further && Show.Stage == null ? Stroll() : default),
             _ when game.Ape.Here && game.Ape.Mood is not (Mood.Flee or Mood.Rest) => Fight(),
             Chapter.Den when game.Ape.Mood == Mood.Rest => Creep(),
             _ => Follow()
@@ -135,13 +138,31 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         }
         _asked = 0;
         // Along the trail to the next sign, the way the dog shows, and by the stones where it cannot.
-        var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Land.Near(s.At).Along > game.Trail.Reached - 14);
-        var to = next == null ? Land.Den : next.At;
+        var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Valley.Near(s.At).Along > game.Trail.Reached - 14);
+        var to = next == null ? Valley.Den : next.At;
         var step = Far(h.Feet, to) < 7 ? to : game.Trail.Toward(h.Feet, to);
         return Walk(step, true);
     }
 
     private PlayerButtons Reset(PlayerButtons b) { _asked = 0; return b; }
+
+    /// <summary>Whether it goes on into the open island after the first hunt: down the road to the town, to talk to the oldest bride.</summary>
+    private bool Further { get; init; }
+
+    private PlayerCommand Stroll()
+    {
+        var h = game.Hunter;
+        var bride = game.Souls.First(s => s.Id == "oyuki");
+        if (bride.Here && Far(h.Feet, bride.Feet) < 30)
+        {
+            if (Far(h.Feet, bride.Feet) > 2) return Walk(bride.Feet, true);
+            Aim(bride.Feet + new Vector3(0, 1.45f, 0));
+            return Press(game.Offer?.Id == "soul.oyuki" && game.Tick % 30 == 0 && game.Fact("met.oyuki") == "" ? Interact : None);
+        }
+        var road = Isle.Beds.First();
+        int near = Enumerable.Range(0, road.Count).MinBy(i => Far(road[i], h.Feet));
+        return Walk(road[Min(road.Count - 1, near + 2)], true);
+    }
 
     private PlayerCommand Creep()
     {
