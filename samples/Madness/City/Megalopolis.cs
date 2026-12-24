@@ -161,7 +161,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         scene.Atmosphere = air with
         {
             Height = plateau + 45, Falloff = 1 / 95f, Density = .0005f, Distance = 45000, Anisotropy = .4f, Ambient = air.Ambient * .5f, SunIntensity = air.SunIntensity * 2.3f,
-            Clouds = new CloudLayer { Coverage = .72f - .28f * passed, Base = plateau + 240, Thickness = 460, Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(1250, 500), Shadow = .6f },
+            Clouds = new CloudLayer { Coverage = .72f - .28f * passed, Base = plateau + 240, Thickness = 460, Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
         };
     }
 }
