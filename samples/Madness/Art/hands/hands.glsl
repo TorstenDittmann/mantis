@@ -39,13 +39,14 @@ void surface(inout Surface s, SurfaceInput i) {
     hollow *= .45; float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.520, .335, .250), warm = vec3(.500, .225, .165);
     color = mix(pale, warm, clamp(red * (.42 + .5 * smoothstep(0., .4, ice)) + (broad - .5) * .5 + .18 * smoothstep(.0, .5, ice), 0., 1.)); color = mix(color, vec3(.50, .36, .335), smoothstep(.35, .9, ice) * .55); color = mix(color, vec3(.30, .20, .27), smoothstep(.55, 1., ice) * clamp(red * .8 + (fine - .5), 0., 1.) * .8);
     color *= mix(.86, 1.10, fine) * mix(1., .52, hollow) * mix(.90, 1.06, form.b); color = mix(color, color * vec3(.42, .36, .32), smoothstep(.58, .80, fine * .5 + broad * .3 + hollow * .55) * .45);
-    rough = .50 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.060, .045, .040); s.translucency = vec3(.010, .004, .003) * (.3 + .7 * edge);
+    rough = .50 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.060, .054, .050); s.translucency = vec3(.010, .004, .003) * (.3 + .7 * edge);
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.62, .36, .30), vec3(.66, .56, .46), smoothstep(.80, .92, t)); color = mix(color, vec3(.40, .27, .36), ice * .6); color *= mix(.8, 1., fine); rough = .30; bumped = normalize(mix(bumped, n, .8)); }
 #else
     // Oiled leather, black in its folds, worn to the hide on the palm and along the seams.
     float worn = clamp(paint * (.35 + .9 * smoothstep(.35, .7, fine * .5 + broad * .5)) + smoothstep(.2, .8, edge + (fine - .5) * .6) * .75, 0., 1.); color = mix(vec3(.058, .030, .016), vec3(.118, .062, .030), broad) * mix(.55, 1.25, light * .45); color = mix(color, vec3(.225, .135, .072) * mix(.7, 1.15, form.b), worn * .75); color *= mix(1., .42, hollow) * mix(.70, 1.08, form.b);
     rough = mix(.60, .80, worn) + .20 * (.5 - form.b) + .14 * (fine - .5);
 #endif
+    color *= dye.rgb;
     float blood = clamp(i.instance.w, 0., 1.); if (blood > 0.) { float lies = smoothstep(1.02 - blood * .75, 1.08 - blood * .75, broad * .55 + fine * .55 + .15 * paint); color = mix(color, vec3(.075, .004, .003), lies * .9); rough = mix(rough, .30, lies * .8); }
     float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .30, wet * .6);
     // Snow sticks to the weave and packs into folds, thickest on what looks up.
@@ -53,6 +54,11 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_SKIN
     frost *= .35;
 #endif
-    if (frost > 0.) { float up = i.normal.y * .5 + .5, grain = noise2(p.xz * 900. + p.y * 700.) * .5 + fine * .5, lies = smoothstep(1.18 - frost * .62, 1.42 - frost * .62, .42 * up + .40 * grain + .34 * broad + .25 * hollow + .22 * form.b); color = mix(color, vec3(.74, .79, .85) * mix(.85, 1., grain), lies); rough = mix(rough, .75, lies); bumped = normalize(mix(bumped, n + (grain - .5) * .5, lies * .6)); s.scatter = mix(s.scatter, vec3(.25, .3, .35), lies); }
+    if (frost > 0.) {
+        // Crusts lie in the folds and on what looks up, crumbs cling around them, and the wool of the seams holds the rest.
+        float up = i.normal.y * .5 + .5, lumps = cloud3(p * 95. + 11.), grit_ = cloud3(p * 420. + 3.), lying = .46 * up + .30 * broad + .26 * lumps + .40 * hollow + .10 * form.b + .10 * (1. - open);
+        float edgeOf = 1.14 - frost * .60, packed = smoothstep(edgeOf, edgeOf + .10, lying + (grit_ - .5) * .10), strewn = smoothstep(edgeOf - .16, edgeOf + .02, lying) * smoothstep(.60, .70, grit_) * .85, lies = max(packed, strewn);
+        color = mix(color * (1. - .25 * smoothstep(edgeOf - .22, edgeOf, lying)), vec3(.76, .80, .85) * mix(.80, 1., grit_), lies); rough = mix(rough, .78, lies); bumped = normalize(mix(bumped, n + (vec3(grit_, lumps, broad) - .5) * .7, lies * .7)); s.scatter = mix(s.scatter, vec3(.25, .30, .35), packed);
+    }
     s.baseColor = color; s.roughness = clamp(rough, .2, 1.); s.normal = bumped; s.occlusion = mix(.18, 1., smoothstep(0., .85, open)) * mix(.7, 1., form.b); s.specular = mix(.35, 1., open);
 }
