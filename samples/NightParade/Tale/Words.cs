@@ -7,6 +7,8 @@ namespace MantisProject.Tale;
 /// <summary>Everything that is written on the picture while one plays: lines, voices, keys, the scroll, and the page behind a hunt.</summary>
 internal sealed class Words(ProjectGame game, Scene scene)
 {
+    /// <summary>NIGHT_SAY="line|voice" shows words in pictures of any stage, to look at how they sit.</summary>
+    private static readonly string[]? Said = Environment.GetEnvironmentVariable("NIGHT_SAY")?.Split('|');
     private readonly Ink _ink = new();
     private float _health = 1, _guard = 1, _lost = 1, _bars;
     private string _line = "", _voice = "", _ask = "";
@@ -42,6 +44,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
             if (ask != _ask) (_ask, _askAt) = (ask, now);
             if (ask != "") bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
         }
+        if (Said is [var line, var voice]) { bottom = _ink.Middle(line, bottom, 9.5f, Ink.Paper) - 5; _ink.Middle(voice, bottom, 10.5f, Ink.Warm, 340); }
         if (game.LineTicks > 0) bottom = _ink.Middle(game.Line, bottom, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }) - 5;
         if (game.VoiceTicks > 0) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, 340);
 
@@ -125,7 +128,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
             _ink.Write($"{n.Name}, {n.Called}", x + 285, line, 11.5f, i == game.Named ? red : ink); line += 17;
             line += _ink.Write(body, x + 285, line, 9, ink, 262) + 9;
         }
-        string foot = !game.Camped ? "You need paper and a brush to write a name.    [scroll] Close" : game.Charms < 3 && game.Named >= 0 ? "The ink is dry.    [scroll] Close" : "[look] Write this name on your three papers    [scroll] Close";
+        string foot = !game.Camped ? "You need paper and a brush to write a name. ~ [scroll] Close" : game.Charms < 3 && game.Named >= 0 ? "The ink is dry. ~ [scroll] Close" : "[look] Write this name on your three papers ~ [scroll] Close";
         _ink.Line(foot, x + 20, l - 19, 8.5f, Ink.Paper);
     }
 
@@ -152,7 +155,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         { _ink.Say(s, x, y, 8.8f, Ink.Faint); y += 14; }
         if (game.Since <= 200) return;
         _ink.Middle("Behind the den the slope climbs to a ridge. Up there it is getting light.", l - 40, 10.5f, Ink.Warm);
-        const string Go = "[fire] Out onto the ridge      [scroll] Hunt another beast"; _ink.Line(Go, (w - _ink.Line(Go, 0, 0, 8.5f, default, true)) / 2, l - 28, 8.5f, Ink.Paper);
+        const string Go = "[fire] Out onto the ridge ~ [scroll] Hunt another beast"; _ink.Line(Go, (w - _ink.Line(Go, 0, 0, 8.5f, default, true)) / 2, l - 28, 8.5f, Ink.Paper);
     }
 }
 

@@ -76,6 +76,7 @@ internal sealed class Ink
         foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var pieces = new List<Piece>();
+            if (word == "~") { rows[^1].Add(new("", "", size * 1.5f, true)); x += size * 1.5f; continue; }
             if (word.StartsWith('[') && word.IndexOf(']') is > 0 and var end && Keys.TryGetValue(word[1..end], out var keys))
             {
                 foreach (string key in keys) pieces.Add(new("", key, KeyWidth(key, size), false));
@@ -91,7 +92,7 @@ internal sealed class Ink
     private static float Length(List<Piece> row, float size) => row.Sum(p => p.Width) + row.Skip(1).Count(p => !p.Glued) * size * .30f;
 
     /// <summary>
-    /// Words in the middle that grow upward from <paramref name="bottom"/>, with a key in place of each [word in brackets].
+    /// Words in the middle that grow upward from <paramref name="bottom"/>, with a key in place of each [word in brackets]. A lone ~ is a wide gap.
     /// The rows are about equally long, because one single word on a line of its own is ugly. Returns where they begin.
     /// </summary>
     public float Middle(string text, float bottom, float size, Vector4 color, float width = 330)
@@ -115,7 +116,7 @@ internal sealed class Ink
         foreach (var p in row)
         {
             if (!first && !p.Glued) x += size * .30f; first = false;
-            if (p.Key != "") Key(p.Key, x, y + size * .10f, size, color.W); else Say(Lay(p.Word, size), x, y, color);
+            if (p.Key != "") Key(p.Key, x, y + size * .10f, size, color.W); else if (p.Word != "") Say(Lay(p.Word, size), x, y, color);
             x += p.Width;
         }
     }
