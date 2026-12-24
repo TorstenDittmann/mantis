@@ -65,6 +65,8 @@ public sealed class ParticleEmitter
     /// <summary>The engine's prepared program of <see cref="ParticleLook.Haze"/>. It reads the opaque world's color.</summary>
     public static SurfaceShader HazeShader => LazyHaze.Value;
 
+    internal static Mesh QuadMesh(ShaderMaterial material) => new(Quad, QuadIndices) { Shading = material };
+
     internal static bool UsesParticleData(SurfaceShader shader) =>
         LazyShader.IsValueCreated && ReferenceEquals(shader, LazyShader.Value) ||
         LazyPuff.IsValueCreated && ReferenceEquals(shader, LazyPuff.Value) ||
@@ -120,7 +122,7 @@ public sealed class ParticleEmitter
             .With("ground", c is { Kill: false } bounce ? new Vector4(bounce.Normal, bounce.Offset) : Vector4.Zero)
             .With("grow", effect.SizeCurve.Keys)
             .With("wane", effect.Opacity.Keys);
-        var mesh = new Mesh(Quad, QuadIndices) { Shading = material };
+        var mesh = QuadMesh(material);
         _batch = _pool.Bind(mesh, effect.Look == ParticleLook.Accumulate ? RenderPass.Accumulate : RenderPass.Transparent)
             with { SoftDistance = effect.SoftDistance };
         if (gas) _batch = _batch with { Data = _data = new Vector4[capacity] };
@@ -164,6 +166,80 @@ public sealed class ParticleEmitter
         }
     }
 
+    /// <summary>
+    /// Seconds of its own path that a moving emitter remembers, for games that <see cref="Return"/> to an earlier time.
+    /// Zero, the default, remembers nothing. It takes 56 bytes for each <see cref="Advance"/> in that time plus the
+    /// longest lifetime.
+    /// </summary>
+    public float Memory
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Expected finite seconds of zero or more.");
+    }
+
+    // One call of Advance and the counters before it, enough to spawn the same particles into the same slots again.
+    private readonly record struct Step(float Time, float From, Vector3 Position, Vector3 Start, Vector3 Wind,
+        long Index, long Continuous, int Burst, int Written, int Overwritten);
+    private readonly List<Step> _path = [];
+    private int _pathStart;
+    // Whether the path no longer reaches back to the start.
+    private bool _pathCut;
+
+    /// <summary>
+    /// Go back to <paramref name="time"/> because the game did, for example in RestoreCheckpoint, and forget what came
+    /// after it, also a later <see cref="Stop"/>. With enough <see cref="Memory"/> the same particles come back in the same
+    /// places. Without it, this is an <see cref="Advance"/> to an earlier time.
+    /// </summary>
+    public void Return(float time)
+    {
+        if (!float.IsFinite(time)) throw new ArgumentOutOfRangeException(nameof(time), "Expected finite seconds.");
+        if (_stop > time) _stop = null;
+        if (time >= _time) return;
+        int end = _path.Count;
+        while (end > _pathStart && _path[end - 1].Time > time) end--;
+        if (Memory == 0 || end == _path.Count || _pathCut && end == _pathStart)
+        {
+            Advance(MathF.Max(time, Start));
+            return;
+        }
+        // The first step that ran past the time ran part of the way.
+        var last = _path[end];
+        var steps = _path.GetRange(_pathStart, end - _pathStart);
+        var first = steps.Count > 0 ? steps[0] : last;
+        bool cut = _pathCut;
+        Rewind();
+        _pathCut = cut;
+        (_time, _lastTime, _lastPosition) = (first.From, first.From, first.Start);
+        (_index, _continuous, _burst, _written, Overwritten) = (first.Index, first.Continuous, first.Burst, first.Written, first.Overwritten);
+        foreach (var step in steps)
+        {
+            (Position, Wind) = (step.Position, step.Wind);
+            Advance(step.Time);
+        }
+        if (time > _time)
+        {
+            Position = Vector3.Lerp(last.Start, last.Position, (time - last.From) / (last.Time - last.From));
+            Wind = last.Wind;
+            Advance(time);
+        }
+    }
+
+    private void Remember(float time)
+    {
+        if (time > _time || _path.Count == 0)
+            _path.Add(new(time, _lastTime, Position, _lastPosition, Wind, _index, _continuous, _burst, _written, Overwritten));
+        float oldest = time - Memory - Effect.MaxLifetime;
+        while (_path.Count - _pathStart > 1 && _path[_pathStart].Time <= oldest)
+        {
+            _pathStart++;
+            _pathCut = true;
+        }
+        if (_pathStart < 256 || _pathStart < _path.Count / 2) return;
+        _path.RemoveRange(0, _pathStart);
+        _pathStart = 0;
+    }
+
     /// <summary>Stop spawning at <paramref name="time"/>. Live particles finish their lives. Bursts after it never fire.</summary>
     public void Stop(float time)
     {
@@ -173,7 +249,7 @@ public sealed class ParticleEmitter
 
     /// <summary>
     /// Spawn every particle due by <paramref name="time"/>. Going back in time starts again from the effect's start at
-    /// the current position, so a stationary emitter rebuilds exactly after a seek.
+    /// the current position, so a stationary emitter rebuilds exactly after a seek. Use <see cref="Return"/> for a moving one.
     /// </summary>
     public void Advance(float time)
     {
@@ -181,6 +257,7 @@ public sealed class ParticleEmitter
         CheckFinite(Position, nameof(Position));
         CheckFinite(Wind, nameof(Wind));
         if (time < _time) Rewind();
+        if (Memory > 0) Remember(time);
         float end = Effect.Duration > 0 ? Start + Effect.Duration : float.PositiveInfinity;
         if (_stop is { } stop) end = MathF.Min(end, stop);
         float burstEnd = _stop ?? float.PositiveInfinity;
@@ -291,35 +368,8 @@ public sealed class ParticleEmitter
         var color = _values[slot].Color;
         float life = m.M24, age = time - m.M14;
         if (!(age >= 0 && age < life)) return null;
-        float k = Effect.Drag, contact = m.M34;
-        var p0 = new Vector3(m.M11, m.M12, m.M13);
-        var v0 = new Vector3(m.M21, m.M22, m.M23);
-        var a = new Vector3(m.M31, m.M32, m.M33);
-        Vector3 p, velocity;
-        if (age < contact)
-        {
-            var (e, f) = DragFactors(k, age);
-            p = p0 + v0 * e + a * f;
-            velocity = v0 * MathF.Exp(-k * age) + a * e;
-        }
-        else
-        {
-            var (ce, cf) = DragFactors(k, contact);
-            float after = age - contact;
-            var (e, f) = DragFactors(k, after);
-            var vb = new Vector3(m.M41, m.M42, m.M43);
-            p = p0 + v0 * ce + a * cf + vb * e + a * f;
-            velocity = vb * MathF.Exp(-k * after) + a * e;
-            if (Effect.Collision is { Kill: false } plane)
-            {
-                float below = Vector3.Dot(plane.Normal, p) - plane.Offset;
-                if (below < 0)
-                {
-                    p -= plane.Normal * below;
-                    velocity -= plane.Normal * MathF.Min(Vector3.Dot(plane.Normal, velocity), 0);
-                }
-            }
-        }
+        var ground = Effect.Collision is { Kill: false } plane ? new Vector4(plane.Normal, plane.Offset) : Vector4.Zero;
+        var p = PositionAt(m, age, Effect.Drag, ground, out var velocity);
         float t = age / life;
         float size = color.W * Effect.SizeCurve.Evaluate(t);
         float opacity = Math.Clamp(Effect.Opacity.Evaluate(t), 0, 1);
@@ -327,6 +377,52 @@ public sealed class ParticleEmitter
         var start = new Vector3(color.X, color.Y, color.Z);
         return new ParticleSample(p, velocity, size, Vector3.Lerp(start, UnpackColor(m.M44), t), opacity, age);
     }
+
+    // The closed form of motion.glsl for one instance.
+    internal static Vector3 PositionAt(in Matrix4x4 m, float age, float drag, Vector4 ground, out Vector3 velocity)
+    {
+        float contact = m.M34;
+        var p0 = new Vector3(m.M11, m.M12, m.M13);
+        var v0 = new Vector3(m.M21, m.M22, m.M23);
+        var a = new Vector3(m.M31, m.M32, m.M33);
+        if (age < contact)
+        {
+            var (e, f) = DragFactors(drag, age);
+            velocity = v0 * MathF.Exp(-drag * age) + a * e;
+            return p0 + v0 * e + a * f;
+        }
+        var (ce, cf) = DragFactors(drag, contact);
+        float after = age - contact;
+        var (ae, af) = DragFactors(drag, after);
+        var vb = new Vector3(m.M41, m.M42, m.M43);
+        var p = p0 + v0 * ce + a * cf + vb * ae + a * af;
+        velocity = vb * MathF.Exp(-drag * after) + a * ae;
+        var normal = new Vector3(ground.X, ground.Y, ground.Z);
+        float below = Vector3.Dot(normal, p) - ground.W;
+        if (below < 0)
+        {
+            p -= normal * below;
+            velocity -= normal * MathF.Min(Vector3.Dot(normal, velocity), 0);
+        }
+        return p;
+    }
+
+    // particleCurve in motion.glsl.
+    internal static float Curve(Vector4 keys, float t)
+    {
+        float x = Math.Clamp(t, 0, 1) * 3;
+        int segment = Math.Min((int)x, 2);
+        return float.Lerp(keys[segment], keys[segment + 1], x - segment);
+    }
+
+    // The packed heat curve of a puff at a share of its life, as in puff.glsl.
+    internal static float HeatAt(float packed, float t)
+    {
+        uint bits = (uint)packed;
+        return bits == 0 ? 0 : Curve(new Vector4(bits & 63, bits >> 6 & 63, bits >> 12 & 63, bits >> 18 & 63) / 63, t);
+    }
+
+    internal static bool IsPuff(SurfaceShader shader) => LazyPuff.IsValueCreated && ReferenceEquals(shader, LazyPuff.Value);
 
     /// <summary>Every live particle at <paramref name="time"/>.</summary>
     public IEnumerable<ParticleSample> Particles(float time)
@@ -365,6 +461,9 @@ public sealed class ParticleEmitter
         _time = _lastTime = Start;
         _lastPosition = Position;
         _boundsDirty = true;
+        _path.Clear();
+        _pathStart = 0;
+        _pathCut = false;
     }
 
     // Keyed random numbers in [0, 1): the same seed, index and channel always give the same value.

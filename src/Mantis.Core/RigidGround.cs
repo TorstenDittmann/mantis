@@ -119,7 +119,7 @@ public sealed partial class RigidWorld
                         penetration = MathF.Max(penetration, -point.Separation);
                         if (point.Separation < -.1f) deep++;
                     }
-                    AddManifold(key, ground, part.Body, normal, found, part.Shape.Hull is null);
+                    AddManifold(key, ground, part.Body, normal, found, part.Round);
                 }
                 ContinueGround(first, key);
             }

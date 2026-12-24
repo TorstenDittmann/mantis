@@ -52,7 +52,9 @@ public partial class GpuHost
 
     private void BindUi(nint pass, UiTexture texture)
     {
-        ReadOnlySpan<GPUTextureSamplerBinding> binding = [new() { Texture = _uiTextures[texture].Handle, Sampler = UiSampler }];
+        // PrepareViews owns the textures of camera views.
+        nint handle = texture.Feed is { } feed ? _views[feed].Image : _uiTextures[texture].Handle;
+        ReadOnlySpan<GPUTextureSamplerBinding> binding = [new() { Texture = handle, Sampler = UiSampler }];
         BindGPUFragmentSamplers(pass, 0, binding, 1);
     }
 

@@ -19,7 +19,11 @@ public static class RenderProbe
     {
         Directory.CreateDirectory(folder);
         File.Copy(Path.Combine(Repo.Tests, $"{name}-fixture.cs"), Path.Combine(folder, "Program.cs"));
-        foreach (var source in sources)
+        // A folder becomes the Assets of the fixture, embedded like those of a game.
+        var assets = "";
+        foreach (var folderSource in sources.Where(Directory.Exists))
+            assets += $"<EmbeddedResource Include=\"{folderSource}/**/*\" LogicalName=\"Assets/%(RecursiveDir)%(Filename)%(Extension)\" WithCulture=\"false\" />";
+        foreach (var source in sources.Where(s => !Directory.Exists(s)))
             File.Copy(Path.Combine(Repo.Root, source), Path.Combine(folder, Path.GetFileName(source)));
         var sdk = web ? "Microsoft.NET.Sdk.WebAssembly" : "Microsoft.NET.Sdk";
         var refs = web
@@ -47,7 +51,7 @@ public static class RenderProbe
                 <!-- Fixtures are thrown away after one run. Trimming them costs ~6s per publish and saves nothing. -->
                 <PublishTrimmed>false</PublishTrimmed>
               </PropertyGroup>
-              <ItemGroup>{refs}</ItemGroup>
+              <ItemGroup>{refs}{assets}</ItemGroup>
             </Project>
             """);
         // Resolve the pinned SDK from the repository, also when the runner has newer SDKs.

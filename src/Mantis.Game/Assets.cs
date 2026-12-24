@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace Mantis.Game;
@@ -360,24 +361,31 @@ public sealed partial class Assets
         var sceneBudget = new SceneBudget();
         var rigBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
-        var sceneTextures = new Dictionary<string, (string Path, PreparedTexture Texture)[]>(StringComparer.Ordinal);
+        var sceneTextures = new Dictionary<string, TextureInfo[]>(StringComparer.Ordinal);
+        var scanFiles = new Dictionary<string, Scan>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var surfaceFiles = new Dictionary<string, SurfaceShader>(StringComparer.Ordinal);
         var screenFiles = new Dictionary<string, ScreenShader>(StringComparer.Ordinal);
         var resolveFiles = new Dictionary<string, ResolveShader>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
+        var textTables = new List<TextTable>();
         var soundFiles = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
+            if (section.Name == "credits")
+            {
+                if (Group == AssetGroups.Core) ReadCredits(section.Value);
+                continue;
+            }
             if (section.Name == "globals")
             {
                 // Globals are shared by every group and live with the core assets.
                 if (Group == AssetGroups.Core) ReadGlobals(section.Value);
                 continue;
             }
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts" or "scans" or "texts" or "dialogues" or "captions"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -406,13 +414,13 @@ public sealed partial class Assets
                             // Prepared textures sit beside the GLB and are shared by every scene that names them.
                             string folder = scenePath[..(scenePath.LastIndexOf('/') + 1)];
                             sceneBudget.Open = name => open(folder + name);
+                            sceneBudget.Part = name => (at, bytes) => _source.ReadPart(folder + name, at, bytes);
                             sceneBudget.Used.Clear();
                             model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
                             sceneFiles.Add(scenePath, model);
-                            foreach (string imageName in sceneBudget.Used)
-                                _sceneImages.TryAdd(folder + imageName, sceneBudget.Textures[imageName]);
-                            sceneTextures.Add(scenePath, sceneBudget.Used.Select(name => (folder + name,
-                                sceneBudget.Textures[name].Prepared!)).ToArray());
+                            foreach (var used in sceneBudget.Used)
+                                _sceneImages.TryAdd(folder + used.Name, sceneBudget.Textures[used].Image);
+                            sceneTextures.Add(scenePath, Infos(folder, sceneBudget));
                         }
                         _scenes.Add(id, model);
                         foreach (var part in model.Primitives)
@@ -430,8 +438,10 @@ public sealed partial class Assets
                                 .Select(p => p.MaterialName).Take(128).ToArray(),
                             Diagnostics = model.Diagnostics,
                             Textures = sceneTextures[scenePath].Length == 0 ? null : sceneTextures[scenePath]
-                                .Select(t => TextureInfo.From(t.Path, t.Texture)).ToArray()
                         });
+                        break;
+                    case "scans":
+                        AddScan(id, value, open, sceneBudget, scanFiles);
                         break;
                     case "environments":
                         string mapPath = PathFor(value, id, ".mibl");
@@ -487,6 +497,21 @@ public sealed partial class Assets
                         var font = Decode(id, fontPath, open, stream => Rendering.Font.Load(stream));
                         _fonts.Add(id, font);
                         _metadata.Add(new("font", id, fontPath));
+                        break;
+                    case "texts":
+                        string textPath = PathFor(value, id, ".json");
+                        textTables.Add(Decode(id, textPath, open, stream => TextTable.Load(id, stream)));
+                        _metadata.Add(new("texts", id, textPath));
+                        break;
+                    case "dialogues":
+                        string talkPath = PathFor(value, id, ".json");
+                        _dialogues.Add(id, Decode(id, talkPath, open, Core.Dialogue.Load));
+                        _metadata.Add(new("dialogue", id, talkPath));
+                        break;
+                    case "captions":
+                        string captionPath = PathFor(value, id, ".vtt", ".srt");
+                        _captions.Add(id, Decode(id, captionPath, open, Rendering.Captions.Load));
+                        _metadata.Add(new("captions", id, captionPath));
                         break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
@@ -571,6 +596,8 @@ public sealed partial class Assets
                 if (section.Name != "prefabs") decoded?.Invoke(EntryPath(section.Name, value));
             }
         }
+        if (textTables.Count > 0) ReadTexts(textTables);
+        CheckDialogues();
         // Resolve references only after all asset IDs are known.
         if (prefabs.Count != 0) CompilePrefabs(prefabs, open);
         foreach (var source in prefabs.Values) decoded?.Invoke(source);

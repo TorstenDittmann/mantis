@@ -61,13 +61,15 @@ The following example includes a static mesh, a skinned model and license notes.
 - [Sculta-Pipe](sculta.md) programs can appear in `scenes` and `meshes`. Mantis compiles these sources into GLBs with the configured external compiler before loading the result. Read `scultaVersion` and `scultaCompiled` in the report.
 - `meshes` accepts OBJ, static GLB and VOX. `rigs` accepts skinned GLB. String paths copy model bytes unchanged and preflight them with the runtime loader. Use a [mesh object](mesh-details.md) such as `{"source":"urn.obj","lod":[0.5,0.2],"collision":true}` to bake tangents, detail levels and a ray collider offline. Materials embedded in an external library, texture references and automatic UV rewriting are outside this step.
 - [`scenes`](gltf.md) packs static glTF or GLB files with their buffers and images. See `scenesPacked` in the report and `scenes` in the metadata for the outputs and their dependencies.
+- [`scans`](scans.md) splits dense photo scans into parts with levels that load as the camera needs them.
 - [`prefabs`](prefabs.md) maps stable IDs to JSON files that place meshes, sprites and other prefabs. References can override materials by part path. The same preflight runs when preparing the recipe and loading the manifest.
 - [`surfaces`](surface-shaders.md) maps IDs to GLSL surface functions with optional named parameters. Preparation needs glslang and SPIRV-Cross only when a surface source, its parameters or the engine template changes. Read `surfacesCompiled` and `shaderTools` in the report.
 - [`screens`](screen-shaders.md) maps IDs to GLSL screen functions with up to eight named parameters. They compile like surfaces. Read `screensCompiled` in the report.
 - `sounds` maps IDs to WAV or Ogg Vorbis files. `prepare` copies each one and checks its header with the runtime loader. Games play them with `Assets.Sound(id)`, as in the [audio guide](audio.md#load-recorded-sounds). An entry is a path, or `{ "path": "theme.ogg", "stream": true, "loopStart": 12.0, "loopEnd": 96.0 }` with the same settings as in the manifest.
 - [`particles`](particles.md) maps IDs to JSON particle effects. `prepare` validates each one and copies it. Games read them with `Assets.Particles(id)`.
+- [`texts`, `dialogues` and `captions`](dialogue.md) map IDs to the words of each language, conversations and subtitles. `prepare` checks them together. The `texts` field of the result lists [missing translations](dialogue.md#find-missing-translations).
 - [`resolves`](accumulation.md) maps IDs to GLSL resolve functions that read the accumulation layer, with up to eight named parameters. They compile like screens. Read `resolvesCompiled` in the report.
-- `license` supplies default credits. Each `licenses` entry overrides the default for one exact input path. The command reports missing credits in `missingLicenses`. It cannot determine ownership or grant rights. Keep any required license texts and attribution visible as their terms require.
+- `license` supplies default credits. Each `licenses` entry overrides the default for one exact input path. An entry can also be an object with `title`, `author`, `license` and `source`, and then [reaches the exported game](scans.md#credits). The command reports missing credits in `missingLicenses`. It cannot determine ownership or grant rights. Keep any required license texts and attribution visible as their terms require.
 
 All input paths are relative to `Art/`. Use forward slashes, ASCII letters, numbers, underscores, periods, spaces and hyphens. Match filename case. Absolute paths, path traversal, symbolic links and case collisions are rejected. Keep private sources outside `Assets/`. Generated games embed the entire `Assets/` tree, including metadata and license notes, for both desktop and browser exports.
 
@@ -153,6 +155,7 @@ A host keeps one chain resident, so extra formats only cost disk and download. T
 | `Assets/Prepared/atlas.png` | RGBA8 atlas when the recipe includes sprites |
 | `Assets/Prepared/<sha256>.<ext>` | Byte-for-byte copies of declared models, rigs and prefab compositions |
 | `Assets/Prepared/<sha256>.glb` | Self-contained glTF scene with embedded PNG images when using `scenes` |
+| `Assets/Prepared/<sha256>.mscan` | Parts and levels of a photo scan when using `scans` |
 | `Assets/Prepared/<sha256>.mtex` | Prepared texture with mip chains per GPU format when using `textures` |
 | `Assets/Prepared/<filter-key>.mibl` | Versioned environment map and checksum, one per distinct source and filter combination |
 | `Assets/Prepared/metadata.json` | Source hashes, byte counts, credits, atlas dimensions, UVs, output digests and build fingerprint |

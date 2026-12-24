@@ -22,6 +22,28 @@ public sealed partial class RigidWorld
     /// <summary>Whether an id belongs to a body that has not been removed.</summary>
     public bool Contains(int id) => (uint)id < (uint)_bodies.Count && !_bodies[id].Removed;
 
+    /// <summary>One more than the highest id so far.</summary>
+    internal int BodySlots => _bodies.Count;
+
+    /// <summary>Whether a dynamic body lies still.</summary>
+    internal bool Rests(int id) => _bodies[id] is { Removed: false, Disabled: false, Sleeping: true, Motion: RigidMotion.Dynamic };
+
+    /// <summary>Upright boxes that enclose a body. See <see cref="Fracture.Cover"/>.</summary>
+    internal PhysicsBox[] Cover(int id, float strip)
+    {
+        var b = _bodies[id];
+        var boxes = new List<PhysicsBox>();
+        for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
+        {
+            var part = _parts[i];
+            if (part.Shape.Hull is { } hull)
+                boxes.AddRange(Fracture.Cover(hull, b.Center + RigidMath.Rotate(b.Rotation, part.LocalPosition),
+                    RigidMath.Normalize(b.Rotation * part.LocalRotation), strip));
+            else boxes.Add(PhysicsBox.FromBounds(part.Min, part.Max));
+        }
+        return [.. boxes];
+    }
+
     /// <summary>
     /// Turn a body into another motion type where it stands, such as a wall that comes loose. It keeps its pose and
     /// id. Anything that rests on it wakes.
@@ -32,6 +54,8 @@ public sealed partial class RigidWorld
         if (!Enum.IsDefined(motion)) throw new ArgumentOutOfRangeException(nameof(motion));
         if (b.Motion == motion) return;
         if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
+        if (b.Meshed) throw new InvalidOperationException("A triangle mesh stays static.");
+        if (b.Trigger && motion == RigidMotion.Dynamic) throw new InvalidOperationException("A trigger cannot be dynamic.");
         SetMass(ref b, motion);
         if (motion == RigidMotion.Static) b.Velocity = b.AngularVelocity = Vector3.Zero;
         Wake(ref b);
@@ -63,6 +87,8 @@ public sealed partial class RigidWorld
         // The slot may get a new body before the next step.
         if (_forced.Remove(id)) (b.Forced, b.Force, b.Torque) = (false, Vector3.Zero, Vector3.Zero);
         if (b.Terrain is not null) _groundSeen = -1;
+        LeaveTriggers(id);
+        _treeBuilt = false;
         _removedBodies++;
         int first = b.FirstPart, end = first + b.PartCount;
         _order.RemoveAll(part => part >= first && part < end);
@@ -105,6 +131,7 @@ public sealed partial class RigidWorld
     private static void SetMass(ref Body b, RigidMotion motion)
     {
         b.Motion = motion;
+        b.Load = 0;
         b.InverseMass = motion == RigidMotion.Dynamic ? 1 / b.Mass : 0;
         b.InverseInertia = motion == RigidMotion.Dynamic ? b.FreeInverseInertia : Mat3.Zero;
     }
@@ -124,6 +151,7 @@ public sealed partial class RigidWorld
     private void HideParts(int id)
     {
         var b = _bodies[id];
+        _treeFits = false;
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
         {
             _parts[i].Min = new(float.PositiveInfinity);
@@ -135,6 +163,7 @@ public sealed partial class RigidWorld
     private void ListParts()
     {
         _order.Clear();
+        _treeBuilt = false;
         _removedBodies = _removedJoints = 0;
         for (int i = 0; i < _bodies.Count; i++)
         {

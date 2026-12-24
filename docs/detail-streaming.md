@@ -1,6 +1,6 @@
 # Detail that loads as the camera moves
 
-[Documentation](README.md) · [Mesh memory](mesh-memory.md) · [Visibility and detail levels](visibility.md) · [Mesh detail](mesh-details.md)
+[Documentation](README.md) · [Mesh memory](mesh-memory.md) · [Visibility and detail levels](visibility.md) · [Mesh detail](mesh-details.md) · [Photo scans](scans.md)
 
 A large world holds more fine meshes and sharp textures than fit in memory. A `DetailStream` keeps them in their files, loads what the camera is about to need on worker threads, and stays within one budget for graphics memory and one for processor memory. Meanwhile the next coarser mesh or a blurred texture draws. It works the same on the desktop and in the browser.
 
@@ -55,7 +55,7 @@ var maps = new SurfaceMaps(new TextureMap(bark, Anisotropy: 8));
 
 A [prepared texture](preparation.md#prepare-large-textures) already holds its smaller levels. Those up to `preview` texels stay in memory. `span` is how many world units the whole image covers at an instance scale of one, such as the distance between two repeats. It decides how many levels a distance needs. When meshes with different UVs share an image, give the largest span. Material textures, the textures of [surface shaders](surface-shaders.md) and [global textures](surface-shaders.md#share-global-values) all stream. Global textures count as right in front of the camera.
 
-Levels arrive together: the image is sent again with all levels it needs, and then replaces the smaller one. Both are in memory for a moment. Textures inside a glTF scene still load whole.
+Levels arrive together: the image is sent again with all levels it needs, and then replaces the smaller one. Both are in memory for a moment. Textures inside a glTF scene stream with [`"stream": true`](gltf.md#load-texture-levels-as-needed) on the scene, and those of [photo scans](scans.md) always do.
 
 Web exports with separate files, the default, already fetch the sharper levels of a texture in the background, one texture per frame and only in the encoding the device samples. There `StreamedImage` leaves the work to them and `span` has no effect. See [web exports](assets.md#web-exports).
 
@@ -99,6 +99,6 @@ A browser build has no worker threads. It loads one detail with each frame, on t
 | Reads, returns without a read, evictions | none | 82, 0, 0 | 150, 11, 119 |
 | Worst frame: start, out, back | 27.6, 16.6, 2.7 ms | 44.0, 16.4, 2.9 ms | 46.2, 16.5, 4.9 ms |
 
-The first column uploaded everything before its first frame. The memory rows count loaded detail alone. A graphics card has not been measured.
+The first column uploaded everything before its first frame. The memory rows count loaded detail alone. On an RTX 5050 laptop at 1920 × 1080 the longest time with a standby was 233 ms with room for everything and 472 ms with the tight budget. The [hardware record](hardware/windows-webgpu-2026-12-24.md#detail-streaming) has the frame times.
 
 `dotnet run tests/detail-streaming-smoke.cs` walks the same lane on both backends. Wherever the camera rests, the picture is identical to one drawn with everything in memory, with and without `Wait`, with room for a third of the lane, and after jumps that stop loads. It also checks the budgets and a file that cannot be read.

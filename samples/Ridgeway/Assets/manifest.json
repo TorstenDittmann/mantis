@@ -1,6 +1,30 @@
 {
   "surfaces": {
-    "ground": "Prepared/1064083822b9d00a774716b665dd5d7f9f158e58440a43b6b730a1e94ca7d405.surface",
-    "plant": "Prepared/37632b279daef04550f8e12e4d4f3af1e136d3e7ea4f4b8707969bd338e8f4d9.surface"
+    "ground": "Prepared/d439b167ac64513aabafa06a36657de19a5397c921d4ce20ec4e23c2ae87d368.surface",
+    "land": "Prepared/1eb77d8c0e3179d3fe5c0af8ad1a9b3e928d73125728f28db2c95c6e38fd438a.surface",
+    "plant": "Prepared/d1c707284b5caf7ab7d0e1256e9fbc04e45123e5751441f702a47a54005bfeca.surface",
+    "shed": "Prepared/93225bf048f3df3275ab4177eaba7a705f085ac45a8f13aee1a2b17674348623.surface"
+  },
+  "globals": {
+    "turf": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "woods": [
+      0.1,
+      0.18,
+      0.05,
+      0
+    ],
+    "sight": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "pebbles": "color",
+    "litter": "color"
   }
 }

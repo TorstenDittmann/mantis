@@ -228,7 +228,9 @@ internal static class GroundCollision
     /// <summary>Find the contacts within a margin. The patch must cover the shape's box grown by it.</summary>
     public static void Collide(RigidPart part, GroundPatch patch, float margin, GroundContacts contacts)
     {
-        bool under = part.Shape.Hull is null && part.Center.Y < patch.HeightUnder(part.Center);
+        bool under = part.Shape.Kind == RigidShapeKind.Sphere && part.Center.Y < patch.HeightUnder(part.Center);
+        bool capsule = part.Shape.Kind == RigidShapeKind.Capsule;
+        bool underA = capsule && part.Points[0].Y < patch.HeightUnder(part.Points[0]), underB = capsule && part.Points[1].Y < patch.HeightUnder(part.Points[1]);
         Span<EdgeArc> arcs = stackalloc EdgeArc[part.Shape.Hull?.Edges.Length ?? 0];
         Prepare(part, arcs);
         for (int z = patch.Z0; z < patch.Z1; z++)
@@ -237,7 +239,13 @@ internal static class GroundCollision
                 {
                     var triangle = new GroundTriangle(patch, x, z, side == 0);
                     if (part.Min.Y - margin > MathF.Max(triangle.A.Y, MathF.Max(triangle.B.Y, triangle.C.Y))) continue;
-                    if (part.Shape.Hull is null) Sphere(part, patch, triangle, under, margin, contacts);
+                    if (capsule)
+                    {
+                        Sphere(part.Points[0], part.Shape.Radius, patch, triangle, underA, margin, contacts, 0);
+                        Sphere(part.Points[1], part.Shape.Radius, patch, triangle, underB, margin, contacts, 1);
+                        Middle(part, patch, triangle, margin, contacts);
+                    }
+                    else if (part.Shape.Hull is null) Sphere(part.Center, part.Shape.Radius, patch, triangle, under, margin, contacts, 0);
                     else Hull(part, arcs, patch, triangle, margin, contacts, (uint)((x * 73856093 ^ z * 19349663) * 2 + side));
                 }
     }
@@ -248,6 +256,7 @@ internal static class GroundCollision
     /// </summary>
     public static float Separation(RigidPart part, GroundPatch patch, float reach)
     {
+        if (part.Shape.Kind == RigidShapeKind.Capsule) return Capsule(part, patch, reach);
         bool round = part.Shape.Hull is null;
         if (round && part.Center.Y < patch.HeightUnder(part.Center))
         {
@@ -275,6 +284,24 @@ internal static class GroundCollision
         return least;
     }
 
+    private static float Capsule(RigidPart part, GroundPatch patch, float reach)
+    {
+        Vector3 a = part.Points[0], b = part.Points[1];
+        float low = MathF.Min(a.Y - patch.HeightUnder(a), b.Y - patch.HeightUnder(b)), least = reach + part.Shape.Radius;
+        Span<Vector3> corners = stackalloc Vector3[3];
+        for (int z = patch.Z0; z < patch.Z1; z++)
+            for (int x = patch.X0; x < patch.X1; x++)
+                for (int side = 0; side < 2; side++)
+                {
+                    var t = new GroundTriangle(patch, x, z, side == 0);
+                    if (part.Min.Y + part.Shape.Radius - MathF.Max(t.A.Y, MathF.Max(t.B.Y, t.C.Y)) >= least) continue;
+                    (corners[0], corners[1], corners[2]) = (t.A, t.B, t.C);
+                    least = MathF.Min(least, RigidDistance.Between(corners, part.Points).Distance);
+                }
+        // An end below the ground lies no deeper than straight up, and a sunken core counts as at least touching.
+        return (low < 0 ? MathF.Min(0, .5f * low) : least) - part.Shape.Radius;
+    }
+
     private static bool Covers(in GroundTriangle t, Vector3 p)
     {
         for (int i = 0; i < 3; i++)
@@ -285,15 +312,34 @@ internal static class GroundCollision
     // The horizontal direction out of the triangle across one of its edges.
     private static Vector3 Side(Vector3 from, Vector3 to) => new(from.Z - to.Z, 0, to.X - from.X);
 
-    private static void Sphere(RigidPart part, GroundPatch patch, in GroundTriangle t, bool under, float margin, GroundContacts contacts)
+    // The straight part of a capsule can lie across a crest between its ends.
+    private static void Middle(RigidPart part, GroundPatch patch, in GroundTriangle t, float margin, GroundContacts contacts)
     {
-        var c = part.Center;
-        float radius = part.Shape.Radius;
+        var points = part.Points;
+        int crests = patch.Crests(t);
+        for (int e = 0; e < 3; e++)
+        {
+            if ((crests & 1 << e) == 0) continue;
+            int next = (e + 1) % 3;
+            var (on, core) = RigidCollision.SegmentClosest(t[e], t[next], points[0], points[1]);
+            if (core == points[0] || core == points[1]) continue;
+            var d = core - on;
+            float distance = Length(d);
+            if (distance - part.Shape.Radius > margin || distance < 1e-6f) continue;
+            var normal = Scale(d, 1 / distance);
+            if (core.Y < patch.HeightUnder(core)) (normal, distance) = (-normal, -distance);
+            if (on == t[e] ? patch.Protrudes(t.Corner(e), normal) : on == t[next] ? patch.Protrudes(t.Corner(next), normal) : patch.Protrudes(t.Corner(e), t.Corner(next), normal))
+                contacts.Add(normal, Middle(on, normal, distance - part.Shape.Radius, 2));
+        }
+    }
+
+    private static void Sphere(Vector3 c, float radius, GroundPatch patch, in GroundTriangle t, bool under, float margin, GroundContacts contacts, uint id)
+    {
         if (under)
         {
             if (!Covers(t, c)) return;
             float depth = Dot(t.Normal, c - t.A);
-            contacts.Add(t.Normal, Middle(c - Scale(t.Normal, depth), t.Normal, depth - radius, 0));
+            contacts.Add(t.Normal, Middle(c - Scale(t.Normal, depth), t.Normal, depth - radius, id));
             return;
         }
         var surface = Closest(t, c, out int corners);
@@ -316,7 +362,7 @@ internal static class GroundCollision
             })) return;
         }
         else if (Dot(t.Normal, d) < 0) return;
-        contacts.Add(normal, Middle(surface, normal, distance - radius, 0));
+        contacts.Add(normal, Middle(surface, normal, distance - radius, id));
     }
 
     // Halfway between a point on the ground and the shape above it.
@@ -324,27 +370,29 @@ internal static class GroundCollision
         new() { Position = ground + Scale(normal, separation * .5f), Separation = separation, Id = id };
 
     // The closest point of a triangle, and a bit for each corner of the feature that it lies on (Ericson, 2005).
-    private static Vector3 Closest(in GroundTriangle t, Vector3 p, out int corners)
+    private static Vector3 Closest(in GroundTriangle t, Vector3 p, out int corners) => Closest(t.A, t.B, t.C, t.Normal, p, out corners);
+
+    internal static Vector3 Closest(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Vector3 p, out int corners)
     {
-        Vector3 ab = t.B - t.A, ac = t.C - t.A, ap = p - t.A, bp = p - t.B, cp = p - t.C;
+        Vector3 ab = b - a, ac = c - a, ap = p - a, bp = p - b, cp = p - c;
         float d1 = Dot(ab, ap), d2 = Dot(ac, ap), d3 = Dot(ab, bp), d4 = Dot(ac, bp), d5 = Dot(ab, cp), d6 = Dot(ac, cp);
         corners = 1;
-        if (d1 <= 0 && d2 <= 0) return t.A;
+        if (d1 <= 0 && d2 <= 0) return a;
         corners = 2;
-        if (d3 >= 0 && d4 <= d3) return t.B;
+        if (d3 >= 0 && d4 <= d3) return b;
         corners = 4;
-        if (d6 >= 0 && d5 <= d6) return t.C;
+        if (d6 >= 0 && d5 <= d6) return c;
         corners = 3;
         float vc = d1 * d4 - d3 * d2;
-        if (vc <= 0 && d1 >= 0 && d3 <= 0) return t.A + Scale(ab, d1 / (d1 - d3));
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) return a + Scale(ab, d1 / (d1 - d3));
         corners = 5;
         float vb = d5 * d2 - d1 * d6;
-        if (vb <= 0 && d2 >= 0 && d6 <= 0) return t.A + Scale(ac, d2 / (d2 - d6));
+        if (vb <= 0 && d2 >= 0 && d6 <= 0) return a + Scale(ac, d2 / (d2 - d6));
         corners = 6;
         float va = d3 * d6 - d5 * d4;
-        if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return t.B + Scale(t.C - t.B, (d4 - d3) / (d4 - d3 + (d5 - d6)));
+        if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return b + Scale(c - b, (d4 - d3) / (d4 - d3 + (d5 - d6)));
         corners = 7;
-        return p - Scale(t.Normal, Dot(t.Normal, ap));
+        return p - Scale(normal, Dot(normal, ap));
     }
 
     private struct Axes
@@ -446,7 +494,7 @@ internal static class GroundCollision
         return true;
     }
 
-    private struct ClipVertex
+    internal struct ClipVertex
     {
         public Vector3 Position;
         public uint Id;
@@ -537,7 +585,7 @@ internal static class GroundCollision
     }
 
     // Cut a polygon to the inner side of a plane.
-    private static int Clip(Span<ClipVertex> polygon, Span<ClipVertex> scratch, int count, Vector3 side, Vector3 on, uint tag)
+    internal static int Clip(Span<ClipVertex> polygon, Span<ClipVertex> scratch, int count, Vector3 side, Vector3 on, uint tag)
     {
         int kept = 0;
         for (int k = 0; k < count; k++)
@@ -553,7 +601,7 @@ internal static class GroundCollision
         return kept;
     }
 
-    private static uint Mix(uint a, uint b)
+    internal static uint Mix(uint a, uint b)
     {
         uint h = (a ^ b * 0x9E3779B1u) * 0x85EBCA6Bu;
         return (h ^ h >> 15) & 0x7FFF_FFFFu;

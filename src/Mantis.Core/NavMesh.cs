@@ -28,9 +28,15 @@ public readonly record struct NavSurface(Vector2 Min, Vector2 Max, float Height,
 
 /// <summary>
 /// The shortest route over the XZ plane, from the start to the end. When the goal cannot be reached,
-/// Complete is false and the route ends at the reachable point closest to it.
+/// Complete is false and the route ends at the reachable point closest to it. Length includes the cost of the links.
 /// </summary>
-public sealed record NavPath(IReadOnlyList<Vector3> Points, float Length, bool Complete);
+public sealed record NavPath(IReadOnlyList<Vector3> Points, float Length, bool Complete)
+{
+    /// <summary>The links on the way, in order. Each one leads from Points[Index] to the next point.</summary>
+    public IReadOnlyList<(int Index, NavLink Link)> Links { get; init; } = [];
+    internal NavLeap?[]? Leaps { get; init; }
+    internal NavLeap? LeapAt(int index) => Leaps?[index];
+}
 
 /// <summary>
 /// Walkable surfaces for one body size, built from the boxes and ramps that the character motor collides with.
@@ -50,16 +56,21 @@ public sealed partial class NavMesh : IDisposable
     public NavBody Body { get; }
     public float TileSize { get; }
 
-    /// <summary>Increases when the walkable surfaces change. Plan again when it differs from the version you planned with.</summary>
+    /// <summary>Increases when the walkable surfaces change. With links, any change to the solids increases it. Plan again when it differs from the version you planned with.</summary>
     public int Version { get { Refresh(); return _version; } }
 
     /// <summary>Total tiles built so far, including the first build. Pending changes are applied first.</summary>
     public int TilesBuilt { get { Refresh(); return _tilesBuilt; } }
     private int _tilesBuilt;
 
+    /// <summary>
+    /// Build a mesh. With <paramref name="moves"/> it also finds the jumps, climbs and drops between its surfaces.
+    /// </summary>
     public NavMesh(NavBody body, ReadOnlySpan<PhysicsBox> solids, ReadOnlySpan<WalkRamp> ramps = default, float tileSize = 8,
-        Terrain? terrain = null)
+        Terrain? terrain = null, NavMoves? moves = null)
     {
+        moves?.Validate();
+        (Moves, _finds) = (moves ?? NavMoves.Default, moves is not null);
         if (body.HalfSize == default) throw new ArgumentException("Initialize the body.", nameof(body));
         if (!float.IsFinite(tileSize) || tileSize < 2 * MathF.Max(body.HalfSize.X, body.HalfSize.Z))
             throw new ArgumentOutOfRangeException(nameof(tileSize), "A tile must be at least as wide as the body.");
@@ -295,8 +306,13 @@ public sealed partial class NavMesh : IDisposable
         foreach (var key in _dirty)
             if (_tiles.TryGetValue(key, out var tile) && tile.Solids.Count == 0 && tile.Ramps.Count == 0 && tile.Cells.Length == 0)
                 _tiles.Remove(key);
+        if (Linked) ForgetLinksAround(_dirty);
         _dirty.Clear();
-        if (relink.Count == 0) return;
+        if (relink.Count == 0)
+        {
+            if (Linked) _version++;
+            return;
+        }
         foreach (var key in relink)
             if (_tiles.TryGetValue(key, out var tile)) Connect(key, tile);
         _version++;

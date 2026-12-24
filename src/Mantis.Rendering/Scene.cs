@@ -65,7 +65,10 @@ public sealed class Mesh
     public UiTexture? Ui { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
     public SurfaceMaps? Maps { get; init; }
-    /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
+    /// <summary>
+    /// Immutable secondary coordinates, indexed like Vertices. Share the array across draws. It can be longer than the
+    /// vertices, so meshes whose maps all use UV0 can share one array of zeros.
+    /// </summary>
     public Vector2[]? Uv1 { get; init; }
     /// <summary>
     /// Set on the meshes of a pose in <see cref="SkinningMode.Gpu"/>. Vertices then hold the shared bind
@@ -328,6 +331,8 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     internal ResidentPage? Resident { get; init; }
     // Draw only while a resident placement does. Decals set it, so a mark hides with the level it lies on.
     internal ResidentVisibility? Shown { get; init; }
+    // Hosts that draw clusters choose them for each instance. For everything else the mesh is the coarsest version.
+    internal ClusterBatch? Clusters { get; init; }
     /// <summary>
     /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
     /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
@@ -374,6 +379,12 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// ones, whose texels are wider. Local light shadows ignore it. See docs/sun-shadows.md.
     /// </summary>
     public int ShadowCascades { get; init; } = AllCascades;
+    /// <summary>
+    /// The layers this batch belongs to, one bit each. A <see cref="LocalLight"/> lights the batch when they share a
+    /// layer, and the batch casts into the light's shadow when it shares one with <see cref="LocalLight.ShadowLayers"/>.
+    /// Layer 1, the default, also holds the fog and bounced light. The sun ignores layers. See docs/local-lights.md.
+    /// </summary>
+    public int Layers { get; init; } = 1;
     /// <summary>Every sun cascade.</summary>
     public const int AllCascades = (1 << SunShadows.MaxCascades) - 1;
     /// <summary>The last number of each transform is free for the vertex function. Everything else takes it as 1.</summary>
@@ -529,6 +540,11 @@ public sealed class Scene
     /// </summary>
     public Atmosphere? Atmosphere { get; set; }
     /// <summary>
+    /// Optional shadows from smoke, on surfaces, in fog and on the smoke itself. Requires Lighting. Null, the default, lets
+    /// all light through. See docs/fire-and-smoke.md#let-smoke-cast-shadows.
+    /// </summary>
+    public SmokeShadows? SmokeShadows { get; set; }
+    /// <summary>
     /// Optional rain, snow, wet surfaces, puddles, snow cover and lightning. Requires Lighting. Surface
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
@@ -617,7 +633,14 @@ public sealed class Scene
     /// shows only the previews of stored textures. See docs/detail-streaming.md.
     /// </summary>
     public DetailStream? Details { get; set; }
+    /// <summary>
+    /// Budgets for the surfaces of a <see cref="ClusterScene"/> (experimental). Keep one object for the whole game. Null
+    /// uses the defaults. See docs/clusters.md.
+    /// </summary>
+    public ClusterStream? Clusters { get; set; }
     public List<Batch> Batches { get; } = [];
+    /// <summary>Lines and labels to draw over the finished picture, or null. Game.DrawFrame sets it. See docs/debug-drawing.md.</summary>
+    public DebugDraw? DebugDraw { get; set; }
     /// <summary>
     /// Batches that hosts upload with this frame without drawing them, by who asked. ResidentGroups replaces its
     /// own entry each frame until the swap that draws them.

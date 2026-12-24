@@ -66,6 +66,11 @@ try
     var debug = mode is "capture" or "sequence" && Take("--pass") is { } pass ? RenderDebug.Parse(pass) : DebugView.None;
     if (mode == "sequence" && debug == DebugView.Motion)
         throw new ArgumentException("Capture motion one tick at a time. A sequence accepts the other debug passes.");
+    // Colliders, routes, sight cones and the game's own shapes over the picture. See docs/debug-drawing.md.
+    var shapes = mode is "play" or "capture" or "sequence" && Take("--draw") is { } views
+        ? new DebugDraw(DebugDraw.ParseLayers(views)) : null;
+    if (shapes != null && debug != DebugView.None)
+        throw new ArgumentException("Use --draw or --pass. A pass keeps every pixel to its own channel.");
     int pixelX = mode == "capture" ? Number("--x", -1, 0, 4095) : -1;
     int pixelY = mode == "capture" ? Number("--y", -1, 0, 4095) : -1;
     if ((pixelX < 0) != (pixelY < 0)) throw new ArgumentException("Use --x and --y together.");
@@ -113,13 +118,21 @@ try
     var assembly = typeof(ProjectGame).Assembly;
     if (mode == "play")
         crashes = new CrashReporter(assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product ?? "Game", assembly);
-    Mantis.Game.Game game = new ProjectGame();
+    Mantis.Game.Game game = new ProjectGame { DebugDraw = shapes };
     if (crashes != null) crashes.Title = game.Title;
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
+    // An invitation to an online room. The authority then owns the game's state. See docs/online.md.
+    string? join = commands && from == null && tick < 0 && reloadSignal == null ? Take("--join") : null;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
     if (options.Count != 0)
         throw new UsageException($"Unsupported option '{options.First().Key}' for {mode}.");
 
+    if (join != null)
+    {
+        if (game is not IOnlineGame online) throw new UsageException($"{game.Title} does not play online.");
+        try { online.Join(join); }
+        catch (FormatException e) { throw new UsageException(e.Message, e); }
+    }
     if (game.Cinematic) is3D = true;
     string? profiles = null;
     if (mode == "play" && !game.Cinematic && from == null && tick < 0 && game is IProfileGame player)
@@ -206,12 +219,20 @@ try
         game.Output = new(width, height);
         if (first < tick && game.Tick == first)
         {
-            host.Draw(game.Draw(is3D, (float)width / height, yaw));
+            host.Draw(game.DrawFrame(is3D, (float)width / height, yaw));
             if (session.Seek(tick) != tick)
                 throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
         }
-        drawn = game.Draw(is3D, (float)width / height, yaw);
+        drawn = game.DrawFrame(is3D, (float)width / height, yaw);
         host.Draw(drawn, png);
+    }
+    // What the last frame's debug shapes show. Without --draw, receipts keep their shape.
+    void AddShapes(JsonObject receipt)
+    {
+        if (shapes == null) return;
+        var found = new JsonObject();
+        foreach (var (name, count) in shapes.Found) found[name] = count;
+        receipt["draw"] = new JsonObject { ["found"] = found, ["shapes"] = shapes.Count, ["dropped"] = shapes.Dropped };
     }
     // The draw table of an object ID capture and the draw under the requested pixel.
     JsonObject? Inspection()
@@ -274,7 +295,7 @@ try
         game.Output = new(width, height);
         host.Trace.Blended(blend);
         host.Trace.Enter(FramePhase.Scene);
-        var scene = game.Draw(is3D, (float)width / height, yaw, blend);
+        var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
     }
     // Build and upload what the game says it will show behind a loading bar, so its first appearance does not stall play.
@@ -343,7 +364,7 @@ try
             if (host.LastFrameLit) RecordLitFrame();
             count++;
         }
-        string receipt = new JsonObject
+        var summary = new JsonObject
         {
             ["scenario"] = game.Title, ["path"] = path, ["width"] = width, ["height"] = height, ["seed"] = game.Seed,
             ["runId"] = runId, ["build"] = game.Build,
@@ -367,7 +388,9 @@ try
             ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
             ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
             ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases
-        }.ToJsonString();
+        };
+        AddShapes(summary);
+        string receipt = summary.ToJsonString();
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
         output.WriteLine(receipt);
         return 0;
@@ -380,7 +403,13 @@ try
     if (audio != null) Play(audio);
     else if (windowed) Play(null);
     JsonObject? measurements = windowed ? null : mode == "benchmark" ? Measure() : startupFrames > 0 ? StartupRun() : null;
-    string Receipt() => new JsonObject
+    string Receipt()
+    {
+        var receipt = Facts();
+        AddShapes(receipt);
+        return receipt.ToJsonString();
+    }
+    JsonObject Facts() => new()
     {
         ["scenario"] = game.Title, ["path"] = path, ["view"] = is3D ? "3d" : "2d", ["yaw"] = yaw, ["width"] = width,
         ["height"] = height,
@@ -397,12 +426,13 @@ try
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
+        ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
         ["pacing"] = host.Windowed || tracePath != null ? Section(host.WritePacing) : null, ["trace"] = tracePath,
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
         ["underruns"] = audio.Underruns, ["faults"] = audio.Faults }
-    }.ToJsonString();
+    };
     if (tracePath != null) File.WriteAllText(tracePath, host.TraceJson() + Environment.NewLine);
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
@@ -410,6 +440,7 @@ try
     void Play(NativeAudio? sound)
     {
         bool filling = false;
+        int cuts = 0;
         // Asks once for each change. A window system that refuses keeps the window as it is.
         void FillScreen()
         {
@@ -456,7 +487,8 @@ try
                     sound?.ToggleMute();
                     continue;
                 }
-                if (input.Value != 0 && (key == "p" || key == (controls == null ? "r" : "backspace")))
+                // A room goes on without this player, so there is no replay to watch or start over.
+                if (input.Value != 0 && join == null && (key == "p" || key == (controls == null ? "r" : "backspace")))
                 {
                     sound?.Stop();
                     pending.Clear();
@@ -487,7 +519,7 @@ try
                             "space" => GameInput.Use,
                             _ => GameInput.None
                         };
-                        if (action != GameInput.None && !game.IsComplete)
+                        if (action != GameInput.None && !session.Finished)
                         {
                             pending.Enqueue(action);
                             follow = false; // Idle ticks after takeover must also ignore replay inputs.
@@ -509,7 +541,7 @@ try
                     host.ResetHistory();
                     continue;
                 }
-                if (game.IsComplete) break;
+                if (session.Finished) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
                     : controls != null ? session.StepCommand(controls.Consume(editing))
@@ -525,19 +557,27 @@ try
                     editing = !editing;
                 }
                 stepped++;
-                effects?.Advance(game);
+                effects?.Advance(session);
+                if (!session.Played) continue;
                 foreach (var item in game.Events)
                     if (game.RumbleFor(item) is { } rumble)
                         host.Rumble(rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
             }
             // A finished or exhausted run holds its last tick instead of blending toward it.
-            held |= game.IsComplete && !(game.Cinematic && from == null)
+            held |= session.Finished && !(game.Cinematic && from == null)
                 || follow && from != null && game.Tick >= session.LastTick;
             if (held) sound?.HoldLoops();
             host.Trace.Stepped(game.Tick, stepped);
             host.Trace.Enter(FramePhase.Host);
-            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, held ? 1 : clock.Blend);
-            else DrawBlended(held ? 1 : clock.Blend);
+            float blend = session.Blend(held ? 1 : clock.Blend);
+            if (cuts != game.TimeControl.Cuts)
+            {
+                // An instant replay started or ended.
+                cuts = game.TimeControl.Cuts;
+                host.ResetHistory();
+            }
+            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, blend);
+            else DrawBlended(blend);
             // A benchmark measures the replay from its first tick, not from wherever it is after the first draw's compiles.
             if (windowed && host.Trace.Frame == 1) previous = timer.Elapsed;
             if (startupFrames > 0)

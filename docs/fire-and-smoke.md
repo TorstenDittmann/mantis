@@ -65,7 +65,7 @@ Run a plain `ParticleEffect` in a [`ParticleEmitter`](particles.md#start-an-emit
 
 Two particle looks draw the gas. Both work in any `ParticleEffect`, in code or [JSON](particles.md#define-effects-as-data).
 
-**`ParticleLook.Puff`** draws each particle as a ball of noisy gas. It covers as much as there is gas between the eye and the nearest solid surface, so it sinks into walls and floors without a seam. Sunlight, its shadows and local lights shine into it. It glows at its rim when the light is behind it.
+**`ParticleLook.Puff`** draws each particle as a ball of noisy gas. It covers as much as there is gas between the eye and the nearest solid surface, so it sinks into walls and floors without a seam, and it thins out toward its outline. Sunlight, its shadows and local lights shine into it. It glows at its rim when the light is behind it.
 
 - `Heat` runs over the life like the other curves. At 1 the gas gives off `HeatColor`. It cools through orange and dull red until only smoke is left at 0.
 - `Erosion` is how much of the puff has worn into wisps at the end of its life.
@@ -82,9 +82,58 @@ static readonly VisualEffect Torch = EffectLibrary.Fire(.25f) with
 };
 ```
 
+## Place the puffs yourself
+
+An emitter moves its own particles. When your simulation decides where the smoke is, for example a trail behind a shell or gas that fills a trench, hand every puff to a `PuffField`:
+
+```csharp
+// Once.
+var smoke = new PuffField(capacity: 400, new PuffStyle { Erosion = .7f, Translucency = .3f });
+
+// In Draw, after Scene.Lighting is set. The field reads the eye and the time from Lighting.EyeTime.
+smoke.Clear();
+foreach (var p in cloud)
+    smoke.Add(new Puff(p.Position, p.Size, Color: new(.35f), Cover: p.Density, Seed: p.Seed, Wear: p.Age / p.Life, Start: p.Born));
+smoke.Draw(scene);
+```
+
+| `Puff` | Meaning |
+| --- | --- |
+| `Position`, `Size` | World center and width |
+| `Color` | Linear color from 0 to 1 |
+| `Cover` | Opacity through the middle |
+| `Seed` | Chooses the shape. Keep it for the life of the puff. |
+| `Heat` | From 0 for smoke to 1 for white-hot gas, which gives off `PuffStyle.HeatColor` |
+| `Wear` | How far the puff has worn into wisps, times `PuffStyle.Erosion` |
+| `Start` | Scene seconds when the puff appeared. The gas boils from then on. |
+
+The field sorts its puffs from the farthest to the nearest and draws them as one batch, with the same program as `ParticleLook.Puff`. `Add` returns false when the field is full. Use one field for all smoke that can overlap, and call `scene.SortTransparent(eye)` when other clouds are near it.
+
+## Let smoke cast shadows
+
+Assign `Scene.SmokeShadows` and smoke darkens what lies behind it: the ground, other surfaces, the fog, falling rain and the rest of the smoke. It is off by default.
+
+```csharp
+scene.SmokeShadows = new SmokeShadows();
+```
+
+Every puff casts, whether it comes from an emitter, an explosion or a `PuffField`. The shadow is as dark as the smoke looks from the light, so thin wisps leave a faint one. Steam and other gas with a high `Translucency` lets more light through, and gas that still glows casts less.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `Strength` | 1 | Thickness of the smoke as light sees it, from 0 to 4. The smoke itself looks the same. |
+| `Distance` | 80 | Smoke further from the eye casts no shadow in sunlight. A shorter distance gives a sharper shadow where smoke is spread wide. |
+| `Lamps` | true | Whether smoke also dims lamps. Up to eight of them in a frame, the ones that matter most on screen. |
+
+A lamp needs `shadows: true` for smoke to dim it. The flicker light of `EffectLibrary.Fire` has that with `shadows: true` in the call.
+
+The engine sums the smoke along the light on the CPU, into one map for the sun and one for each lamp. Each frame builds them from the scene alone, so a replay or a seek shows the same shadows. A puff casts the shadow of an even ball, so its shadow has none of the small lumps that you see in the smoke.
+
+Surfaces prepared by an older SDK can't show the shadows. The frame then names the surface, and `mantis prepare` fixes it.
+
 ## Limits
 
-- Smoke casts no shadows, on the world or on itself.
+- Smoke casts shadows only with [`Scene.SmokeShadows`](#let-smoke-cast-shadows). Fog volumes, haze and other particle looks cast none.
 - [Fog](atmosphere.md) uses the distance of the opaque world, so it also covers smoke in front of the sky. Dark smoke looks washed out there in thick fog.
 - Haze bends opaque surfaces and the sky. It doesn't bend flames, smoke or water.
 - Haze reads [the scene's color](surface-shaders.md#read-the-scene-behind), which costs a copy of the frame. Remove that layer from small or distant fires.
@@ -95,8 +144,11 @@ static readonly VisualEffect Torch = EffectLibrary.Fire(.25f) with
 
 ## Verify
 
-[Unit tests](../tests/Mantis.Tests/VisualEffectTests.cs) validate the library from 0.01 to 100 units and check sorting, seeks, flicker, stopping and lights. The [render check](../tests/vfx-smoke.cs) draws every effect before a half white, half black wall, by day and by night, on the desktop over software Vulkan and in Chromium's WebGPU. It checks that each effect shows on both halves, that a partition cuts a ball of smoke in half, that haze moves the tiles without changing their brightness, and that both platforms agree. After a Release build:
+[Unit tests](../tests/Mantis.Tests/VisualEffectTests.cs) validate the library from 0.01 to 100 units and check sorting, seeks, flicker, stopping and lights. The [render check](../tests/vfx-smoke.cs) draws every effect before a half white, half black wall, by day and by night, on the desktop over software Vulkan and in Chromium's WebGPU. It checks that each effect shows on both halves, that a partition cuts a ball of smoke in half, that a dense ball fades out at its outline, that a placed puff looks like an emitted one, that haze moves the tiles without changing their brightness, and that both platforms agree. After a Release build:
 
 ```sh
 dotnet run tests/vfx-smoke.cs -- --out artifacts/vfx-review
+dotnet run tests/air-shadows-smoke.cs -- --out artifacts/air-shadows
 ```
+
+The [second check](../tests/air-shadows-smoke.cs) compares smoke shadows with exact rays through the same puffs, from the sun and from a lamp, and with how much the drawn smoke covers. It also compares [lamp shadows in fog](atmosphere.md#lamps-behind-walls) with a sum over many fine steps, and checks that a lamp in the next room leaves the fog here dark.

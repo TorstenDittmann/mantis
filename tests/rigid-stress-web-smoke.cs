@@ -1,5 +1,5 @@
-// PHYS-01 and PHYS-02. Run every rigid-body stress scene on the CPU, then replay all of them in WebAssembly.
-// The browser must match every tick's digest and every scene's save bytes exactly. Prints the WebAssembly cost per tick.
+// PHYS-01, PHYS-02 and PHYS-06. Run every rigid-body stress scene on the CPU, then replay all of them in WebAssembly.
+// The browser must match every tick's digest and query answers and every scene's save bytes exactly. Prints the WebAssembly cost per tick.
 // Usage: dotnet run tests/rigid-stress-web-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -31,8 +31,8 @@ return await Check.Run(async () =>
     var data = File.ReadAllBytes(recording);
     var frames = JsonNode.Parse(data)!["frames"]!.AsArray();
     var scenes = frames[^1]!["state"]!["done"]!.AsObject();
-    Check.Equal(11, scenes.Count);
-    Check.Equal(11, frames[^1]!["state"]!["saves"]!.AsObject().Count);
+    Check.Equal(12, scenes.Count);
+    Check.Equal(12, frames[^1]!["state"]!["saves"]!.AsObject().Count);
     foreach (var (name, scene) in scenes)
     {
         Check.That((int)scene!["tunneled"]! == 0, scene.ToJsonString());
@@ -65,7 +65,8 @@ static async Task Replay(string url, JsonArray frames, bool aot)
             const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
             const game = Mantis.Web.Program
             game.Seek(0)
-            const digests = [JSON.parse(game.Snapshot()).state.run.digest]
+            const key = run => run.digest + ' ' + run.answers
+            const digests = [key(JSON.parse(game.Snapshot()).state.run)]
             const cost = {}
             let scene = JSON.parse(game.Snapshot()).state.run.scene, ticks = []
             for (let i = 1; i <= last; i++) {
@@ -73,7 +74,7 @@ static async Task Replay(string url, JsonArray frames, bool aot)
                 if (game.Advance(1, -1) !== i) throw Error('Stopped before tick ' + i)
                 const elapsed = performance.now() - start
                 const state = JSON.parse(game.Snapshot()).state.run
-                digests.push(state.digest)
+                digests.push(key(state))
                 ticks.push(elapsed)
                 if (state.scene !== scene || i === last) {
                     cost[scene] = ticks
@@ -88,8 +89,8 @@ static async Task Replay(string url, JsonArray frames, bool aot)
     var digests = result["digests"]!.AsArray();
     Check.Equal(frames.Count, digests.Count);
     for (int i = 0; i < frames.Count; i++)
-        Check.That((string?)digests[i] == (string?)frames[i]!["state"]!["run"]!["digest"], (i, (string?)digests[i], frames[i]!["state"]!.ToJsonString()));
-    Console.WriteLine($"Matched {frames.Count} tick digests exactly in Chromium WebAssembly ({(aot ? "AOT" : "interpreter")}).");
+        Check.That((string?)digests[i] == $"{frames[i]!["state"]!["run"]!["digest"]} {frames[i]!["state"]!["run"]!["answers"]}", (i, (string?)digests[i], frames[i]!["state"]!.ToJsonString()));
+    Console.WriteLine($"Matched {frames.Count} tick digests and query answers exactly in Chromium WebAssembly ({(aot ? "AOT" : "interpreter")}).");
     Check.That(JsonNode.DeepEquals(result["saves"], frames[^1]!["state"]!["saves"]), result["saves"]!.ToJsonString());
     Console.WriteLine("Matched the save of every scene byte for byte.");
     foreach (var (scene, ticks) in result["cost"]!.AsObject())

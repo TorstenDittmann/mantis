@@ -2,13 +2,20 @@
   "surfaces": {
     "ground": {
       "source": "ground.glsl",
-      "textures": { "weights": "2d", "turf": "color", "stone": "color", "earth": "color" }
+      "textures": { "weights": "2d", "sward": "color", "cliff": "color", "earth": "color" }
     },
     "plant": {
       "source": "plant.glsl",
       "vertex": "sway.glsl",
-      "parameters": { "leaf": [0, 0], "bend": [0, 0, 0, 0], "stem": [1, 1] }
-    }
+      "parameters": { "leaf": [0, 0, 0], "bend": [0, 0, 0, 0], "stem": [1, 1, 0, 0], "cycle": [1, 1, 1, 0] }
+    },
+    "shed": {
+      "source": "plant.glsl",
+      "vertex": "shed.glsl",
+      "parameters": { "leaf": [0, 0, 0], "cycle": [1, 1, 1, 0] }
+    },
+    "land": { "source": "land.glsl" }
   },
+  "globals": { "turf": [1, 1, 1, 0], "woods": [0.1, 0.18, 0.05, 0], "sight": [0, 0, 0, 0], "pebbles": "color", "litter": "color" },
   "license": "Original surface functions by the Mantis authors, MIT"
 }

@@ -38,6 +38,7 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 pbrThin;
     vec4 pbrScatter;
     vec4 pbrFiber;
+    vec4 pbrLayers;
     // Center of the baked box, then half the width of a tile.
     vec4 impostorCenter;
     // Half the height of the box, columns, rows and the highest elevation in radians.
@@ -69,6 +70,8 @@ layout(location=12) in vec4 previousModel2;
 layout(location=13) in vec4 previousModel3;
 layout(location=4) out vec4 currentClip;
 layout(location=5) out vec4 previousClip;
+// Where the last camera saw the eye of this one, to move a point along the ray to it.
+layout(location=0) flat out vec4 previousEye;
 #elif !defined(SHADOW)
 layout(location=0) flat out vec3 instanceTint;
 layout(location=1) out vec3 cardWorld;
@@ -79,7 +82,8 @@ layout(location=5) flat out vec4 turn2;
 #endif
 // A point of the card and the eye around the center of the box, before the instance's transform.
 layout(location=6) out vec3 cardPoint;
-layout(location=7) flat out vec3 cardEye;
+// Behind the eye, the depth that points far away approach, or 9 for a camera with parallel rays.
+layout(location=7) flat out vec4 cardEye;
 // The direction and the weight of the three nearest views, then their columns and rows.
 layout(location=8) flat out vec4 view0;
 layout(location=9) flat out vec4 view1;
@@ -116,6 +120,13 @@ vec4 viewAt(vec2 cell, float weight) {
     float a = cell.x * 6.2831853 / impostorShape.y;
     float e = impostorShape.z > 1. ? cell.y * impostorShape.w / (impostorShape.z - 1.) : 0.;
     return vec4(sin(a) * cos(e), sin(e), cos(a) * cos(e), weight);
+}
+
+// Clip depth is far * w + near for every point, so the axis along which w grows gives far.
+float farDepth(mat4 m) {
+    vec3 w = vec3(m[0].w, m[1].w, m[2].w);
+    float along = dot(w, w);
+    return along > 1e-12 ? dot(vec3(m[0].z, m[1].z, m[2].z), w) / along : 9.;
 }
 
 invariant gl_Position;
@@ -174,19 +185,23 @@ void main() {
         }
     }
     cardPoint = at;
-    cardEye = eye;
+    cardEye = vec4(eye, 9.);
 
     vec3 p = place(m, local, TIME);
 #ifdef MOTION
     mat4 before = mat4(previousModel0, previousModel1, previousModel2, previousModel3);
     currentClip = viewProjection * vec4(p, 1.);
     previousClip = previousViewProjection * vec4(place(before, local, jitterTime.w), 1.);
+    previousEye = previousViewProjection * (before * vec4(impostorCenter.xyz + eye, 1.));
+    cardEye.w = farDepth(viewProjection);
     gl_Position = currentClip;
     gl_Position.xy += jitterTime.xy * currentClip.w;
     if (material.z > 0.) gl_Position = rasterProjection * vec4(p, 1.);
 #elif defined(SHADOW)
     gl_Position = lightViewProjection * vec4(p, 1.);
+    cardEye.w = farDepth(lightViewProjection);
 #else
+    cardEye.w = farDepth(viewProjection);
     instanceTint = tint.rgb;
     cardWorld = p;
     // The rest of the instance's transform, for the point that a pixel finds behind or before the card.

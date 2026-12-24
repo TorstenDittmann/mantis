@@ -68,26 +68,30 @@ public static class HairStrands
     /// <param name="keep">Share of the strands to build, above 0 and up to 1. Each share contains every smaller one.</param>
     /// <param name="segments">Pieces along a strand, or 0 for one between each two points.</param>
     /// <param name="sides">Sides of a tube, from 3.</param>
-    public static Mesh Build(IReadOnlyList<HairStrand> strands, PbrMaterial material, float keep = 1, int segments = 0, int sides = 3)
+    public static Mesh Build(IReadOnlyList<HairStrand> strands, PbrMaterial material, float keep = 1, int segments = 0, int sides = 3) =>
+        Build(strands, material, keep, segments, sides, null);
+
+    // Also tells which strand each ring of vertices belongs to and how far along it lies, from 0 to 1.
+    internal static Mesh Build(IReadOnlyList<HairStrand> strands, PbrMaterial material, float keep, int segments, int sides, List<(int Strand, float Along)>? rings)
     {
         ArgumentNullException.ThrowIfNull(strands);
         if (!(keep is > 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(keep), "Expected a share above 0 and up to 1.");
         ArgumentOutOfRangeException.ThrowIfNegative(segments);
         ArgumentOutOfRangeException.ThrowIfLessThan(sides, 3);
-        var kept = new List<HairStrand>();
+        var kept = new List<(HairStrand Strand, int Index)>();
         for (int i = 0; i < strands.Count; i++)
         {
             var strand = strands[i];
             if (strand.Points is not { Length: >= 2 } || !(strand.Width > 0 && float.IsFinite(strand.Width)))
                 throw new ArgumentException($"Strand {i} needs at least two points and a positive width.", nameof(strands));
             // Multiples of the golden ratio spread any share of the strands evenly over the list.
-            if (keep == 1 || i * .6180339887498949 % 1 < keep) kept.Add(strand);
+            if (keep == 1 || i * .6180339887498949 % 1 < keep) kept.Add((strand, i));
         }
-        long rings = kept.Sum(s => (segments > 0 ? segments : s.Points.Length - 1) + 1L);
-        var vertices = new Vertex[checked((int)(rings * sides))];
-        var indices = new uint[checked((int)((rings - kept.Count) * sides * 6))];
+        long count = kept.Sum(s => (segments > 0 ? segments : s.Strand.Points.Length - 1) + 1L);
+        var vertices = new Vertex[checked((int)(count * sides))];
+        var indices = new uint[checked((int)((count - kept.Count) * sides * 6))];
         int at = 0, next = 0;
-        foreach (var strand in kept)
+        foreach (var (strand, index) in kept)
         {
             var points = strand.Points;
             int pieces = segments > 0 ? segments : points.Length - 1;
@@ -97,6 +101,7 @@ public static class HairStrands
                 float along = (float)k / pieces, place = along * (points.Length - 1);
                 int low = Math.Min((int)place, points.Length - 2);
                 var p = Vector3.Lerp(points[low], points[low + 1], place - low);
+                rings?.Add((index, along));
                 // The direction at a point is the mean of the pieces on both sides of it.
                 float step = (points.Length - 1f) / pieces;
                 var tangent = Unit(Sample(points, place + step) - Sample(points, place - step), Vector3.UnitY);
@@ -121,6 +126,60 @@ public static class HairStrands
             }
         }
         return new(vertices, indices) { Material = material.Hair == null ? material with { Hair = new HairShading() } : material };
+    }
+
+    /// <summary>
+    /// Pick guide hairs for <see cref="HairDesign"/> out of strands, spread as evenly as possible. The same arguments
+    /// return the same guides.
+    /// </summary>
+    /// <param name="count">Guides to pick. 60 to 200 are enough for a head.</param>
+    /// <param name="points">Points along each guide, 3 to 64, at even distances. Curls and hair that bends far need more.</param>
+    public static Vector3[][] Guides(IReadOnlyList<HairStrand> strands, int count, int points = 10)
+    {
+        ArgumentNullException.ThrowIfNull(strands);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        if (points is < 3 or > 64) throw new ArgumentOutOfRangeException(nameof(points), "Expected 3 to 64 points.");
+        if (strands.Count == 0) throw new ArgumentException("Expected at least one strand.", nameof(strands));
+        count = Math.Min(count, strands.Count);
+        var guides = new Vector3[count][];
+        // Each guide is the strand that is farthest from all guides so far.
+        var off = new float[strands.Count];
+        Array.Fill(off, float.PositiveInfinity);
+        for (int g = 0, next = 0; g < count; g++)
+        {
+            var picked = strands[next].Points;
+            guides[g] = Even(picked, points);
+            var (root, way) = (picked[0], picked[^1] - picked[0]);
+            float farthest = -1;
+            for (int i = 0; i < off.Length; i++)
+            {
+                var strand = strands[i].Points;
+                off[i] = MathF.Min(off[i], Vector3.Distance(strand[0], root) + .3f * Vector3.Distance(strand[^1] - strand[0], way));
+                if (off[i] > farthest) (farthest, next) = (off[i], i);
+            }
+        }
+        return guides;
+    }
+
+    private static Vector3[] Even(Vector3[] line, int count)
+    {
+        float length = 0;
+        for (int k = 1; k < line.Length; k++) length += Vector3.Distance(line[k - 1], line[k]);
+        var even = new Vector3[count];
+        even[0] = line[0];
+        float passed = 0;
+        for (int i = 1, k = 1; i < count; i++)
+        {
+            float to = length * i / (count - 1), piece = Vector3.Distance(line[k - 1], line[k]);
+            while (k < line.Length - 1 && passed + piece < to)
+            {
+                passed += piece;
+                k++;
+                piece = Vector3.Distance(line[k - 1], line[k]);
+            }
+            even[i] = Vector3.Lerp(line[k - 1], line[k], piece > 0 ? Math.Clamp((to - passed) / piece, 0, 1) : 1);
+        }
+        return even;
     }
 
     private static Vector3 Sample(Vector3[] points, float place)

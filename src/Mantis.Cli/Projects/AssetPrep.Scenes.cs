@@ -8,12 +8,15 @@ internal sealed partial class AssetPrep
         /// <summary>Prepared texture files the GLB references, relative to Assets.</summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string[]? Textures { get; init; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public ScanCost? Scan { get; init; }
     }
 
     // A glTF file can name external buffers and images. Track them exactly like direct recipe inputs.
     private Dictionary<string, PackedScene> ReadSources(IEnumerable<string> paths,
-        SortedDictionary<string, string> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes,
-        TextureSettings? textures, Metadata? old, List<string> packed, CancellationToken token)
+        SortedDictionary<string, License> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes, HashSet<string> streamed,
+        SortedDictionary<string, string> scans, Dictionary<string, ScanBuilder.Settings> scanSettings,
+        TextureSettings? textures, string target, Metadata? old, List<string> packed, CancellationToken token)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new Dictionary<string, PackedScene>(StringComparer.Ordinal);
@@ -33,12 +36,10 @@ internal sealed partial class AssetPrep
             string format = IsSculta(path) ? ScultaFilter : SceneFormat;
             // Texture settings change every packed scene, including its prepared texture names.
             if (textures != null) format += $";{TextureFilter};{Digest(Encode(textures))}";
-            if (prior?.Format == format && Unchanged(path) && prior.Sources.Contains(path)
-                && prior.Sources.All(Unchanged) && old!.Files.TryGetValue(prior.Output, out var digest)
-                && prior.Output == $"Prepared/{digest}.glb" && (prior.Textures ?? []).All(t =>
-                    old.Files.ContainsKey(t) && old.Textures?.ContainsKey(t) == true))
+            if (streamed.Contains(path)) format += ";" + StreamFormat;
+            if (Current(prior, path, format, ".glb"))
             {
-                scene = prior;
+                scene = prior!;
                 if (IsSculta(path)) _priorModels.TryAdd(_dependencies[path].Sha256, scene.Output);
             }
             else
@@ -51,12 +52,8 @@ internal sealed partial class AssetPrep
                     prepared.Add("Prepared/" + file);
                     return file;
                 };
-                byte[] glb = IsSculta(path) ? ModelBytes(path, token) : GltfPack.Pack(path, name => { sources.Add(name); return Read(name); },
-                    (bytes, type) =>
-                    {
-                        token.ThrowIfCancellationRequested();
-                        return GltfImages.Normalize(bytes, type);
-                    }, prepare);
+                byte[] glb = IsSculta(path) ? ModelBytes(path, token) : Pack(path, sources, prepare);
+                if (streamed.Contains(path)) glb = GltfPack.Stream(glb, SpansOf(path, glb, out _));
                 scene = new(format, sources.Order(StringComparer.Ordinal).ToArray(), $"Prepared/{Digest(glb)}.glb")
                 {
                     Textures = prepared.Count > 0 ? [.. prepared] : null
@@ -73,9 +70,15 @@ internal sealed partial class AssetPrep
             files.Add(path, scene);
         }
 
+        PackScans(scans, scanSettings, textures ?? DefaultTextures(target), old, packed, Pack, Current, token);
+
         foreach (string path in licenses.Keys)
             if (!_inputs.ContainsKey(path) && !inactive.Contains(path)) throw Error($"License for unused source '{path}'.");
-        if (files.Count != 0)
+        foreach (var scan in _scanFiles.Values)
+            foreach (string source in scan.Sources)
+                // One entry for the document also covers the buffers and images that belong to it.
+                _dependencies[source] = _dependencies[source] with { License = _dependencies[source].License ?? scan.Scan!.License };
+        if (files.Count != 0 || scans.Count != 0)
         {
             // Cold loads visit views in file order. Cache hits visit sorted paths.
             var sorted = _dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
@@ -83,6 +86,19 @@ internal sealed partial class AssetPrep
             foreach (var pair in sorted) _dependencies.Add(pair.Key, pair.Value);
         }
         return files;
+
+        byte[] Pack(string path, HashSet<string> sources, Func<byte[], GltfPack.ImageUse, string>? prepare) =>
+            GltfPack.Pack(path, name => { sources.Add(name); return Read(name); }, (bytes, type) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return GltfImages.Normalize(bytes, type);
+            }, prepare);
+
+        bool Current(PackedScene? prior, string path, string format, string extension) =>
+            prior?.Format == format && Unchanged(path) && prior.Sources.Contains(path)
+                && prior.Sources.All(Unchanged) && old!.Files.TryGetValue(prior.Output, out var digest)
+                && prior.Output == $"Prepared/{digest}{extension}" && (prior.Textures ?? []).All(t =>
+                    old.Files.ContainsKey(t) && old.Textures?.ContainsKey(t) == true);
 
         bool Unchanged(string name)
         {
@@ -100,7 +116,7 @@ internal sealed partial class AssetPrep
             byte[] data = ReadSmall(file, remaining);
             remaining -= data.Length;
             _inputs.Add(path, data);
-            _dependencies.Add(path, new(Digest(data), data.Length, licenses.GetValueOrDefault(path)));
+            _dependencies.Add(path, new(Digest(data), data.Length, licenses.GetValueOrDefault(path)?.Name) { Credit = licenses.GetValueOrDefault(path)?.Credit });
             return data;
         }
     }

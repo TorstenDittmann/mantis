@@ -1,6 +1,7 @@
 // Light a room with live probes on the desktop and in the browser and compare it with a CPU bake of the same probes,
 // in daylight and at night. Checks that the light rests, that a reset repeats it and that moving on costs nothing.
 // Usage: dotnet run tests/live-light-smoke.cs -- [--out NEW_DIRECTORY]
+// Add --measure [WIDTH HEIGHT FRAMES] instead for the time that the light adds to a frame, one JSON line per hall and state.
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;
@@ -25,6 +26,14 @@ double[] Request((string Name, double[] Camera, bool Night, string Light, int Ti
 
 return await Check.Run(async () =>
 {
+    if (args is ["--measure", ..])
+    {
+        using var folder = new RenderProbe.Scratch("mantis-live-light-");
+        string probe = Path.Combine(folder.Path, "native");
+        RenderProbe.Build(probe, "live-light", web: false);
+        Console.Write(RenderProbe.Native(probe, TimeSpan.FromMinutes(5), ["measure", .. args.Length == 4 ? args[1..] : ["1920", "1080", "300"]]));
+        return;
+    }
     var output = RenderProbe.OutDirectory(args, "live-light-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-live-light-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");

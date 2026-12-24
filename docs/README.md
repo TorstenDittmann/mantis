@@ -1,21 +1,23 @@
 # Mantis documentation
 
-New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). To let a coding agent work on your game, [set up the MCP server](agents.md).
+New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
 
 ## Gameplay and simulation
 
 - [Game loop](projects.md#api) with a fixed 60 ticks per second, independent of the frame rate, and optional interpolation for smooth motion on faster displays
 - [Custom desktop loop](game-loop.md) with raw platform events and a configurable tick rate
-- [Rigid-body physics](physics.md#rigid-bodies) with spheres, convex hulls and compound shapes, plus [hinges, springs and ropes](physics.md#joints) that can break. The same inputs give bit-identical results on desktop and in WebAssembly
+- [Rigid-body physics](physics.md#rigid-bodies) with spheres, capsules, cylinders, convex hulls, compound shapes and fixed triangle meshes, plus [hinges, sliders, welds, motors, springs and ropes](physics.md#joints) that can break. [Queries](physics.md#ask-the-world) and [trigger areas](physics.md#watch-an-area) see every body, and [layers](physics.md#sort-bodies-into-layers) decide what meets. The same inputs give bit-identical results on desktop and in WebAssembly
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
-- [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
+- [Game AI](ai.md) with behavior trees, sight, [hearing around corners](ai.md#hear-around-corners), and decision traces that explain each change of action on a replay
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
-- [Water](water.md): waves, tides, rivers and ripples that rigid bodies float on, with the same result with and without graphics
+- [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
-- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Solids that can be cut and broken](cutting.md), again and again, with a blade or by a hard hit, and with a material of their own inside
+- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, agents that avoid each other, and [jumps, climbs and drops](navigation.md#jump-climb-and-drop) that disappear with their ledge
 - [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
+- [Online play](online.md) for browsers and desktop players in one room, over encrypted WebSockets with an invitation for each player
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
 - [Player profiles](saves.md) with save migration and recovery from a backup
 - [Crash reports](crash-reports.md) that name the error, versions and hardware, and play the crash again from its inputs
@@ -25,6 +27,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - Shared [WebGPU renderer](render-graph.md) for desktop and browser, with 2D sprites, 3D meshes and instancing
 - [Camera rigs](cameras.md) with follow and aim constraints, wall avoidance, blends and cuts
 - [Cinematic timeline](timeline.md) for cutscenes with shots, character clips, sound and effects that can be paused and skipped
+- [Shake, hit stop, slow motion](game-feel.md), easing, springs, seeded random numbers and noise
 - [Multiple cameras](camera-views.md), render textures, picture-in-picture views and lens effects
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
 - [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion
@@ -46,15 +49,18 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 ## Assets, materials and animation
 
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
+- [Photo scans](scans.md) split into parts with levels that load as needed, and credits that reach the exported game
+- [Clusters](clusters.md) for very dense scans, where every place of the surface picks its own detail (experimental)
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
 - [Motion matching](motion-matching.md) for natural starts, stops and turns
 - [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
-- [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
-- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away
+- [Cloth](cloth.md) for flags, coats and nets, with wind, collision, [layers that keep apart](cloth.md#keep-layers-apart) and a cheap form far away
+- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away, and [long hair that moves and collides](hair-fur-skin.md#let-hair-move)
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
+- [Shapes and curves](shapes.md) made in code, from capsules to pipes and solid text, each with a collider that fits
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
 - Desktop [hot reload](hot-reload.md) for meshes, textures, materials and shaders without losing the current tick or camera
 
@@ -64,6 +70,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Desktop windows](../src/Mantis.Platform/README.md) with monitor selection, fullscreen modes, mouse capture, clipboard and text input
 - [HUDs and menus](ui.md) with layouts, themes, form controls, dialogs and keyboard or gamepad navigation
 - [TTF, OTF, WOFF and WOFF2 fonts](fonts.md) with fallback faces, text wrapping and CJK line breaking
+- [Dialogue, subtitles and translations](dialogue.md) with choices, conditions, plural forms, and warnings for missing texts
 - [Spatial audio](audio.md) with WAV and Ogg Vorbis streaming, distance attenuation, occlusion and Doppler shift
 - [Rooms, portals and reverb](audio.md#rooms-portals-and-reverb) that change how sounds carry through a level
 - [Mixer buses](audio.md#buses-and-effects) with reverb, delay, filters, compression and limiting
@@ -71,11 +78,13 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 ## Replay, testing and debugging
 
 - [Deterministic replay](replay.md) with seeded runs, [recorded inputs](commands.md), [checkpoints](checkpoints.md) and live takeover
+- [Rewind, instant replays, ghosts and photo mode](rewind.md) in live play, within a memory budget
 - [Headless tests](testing.md) with state assertions, replay verification and an option to stop on a named event
 - [Recording comparisons](replay.md#find-the-first-difference) that report the first changed tick, object, field and values
 - [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
+- [Debug drawing](debug-drawing.md) of colliders, contacts, joints, routes, sight cones, sounds, lights and your own shapes over any frame
 - [Frame traces](frame-traces.md) that explain why a window or page stuttered
 - [CPU geometry audits](geometry-audit.md) and [frame profiling](render-profiling.md) with per-pass GPU timings on supported hardware
 - [MCP server](agents.md) for coding agents to build, run, inspect, compare and export projects

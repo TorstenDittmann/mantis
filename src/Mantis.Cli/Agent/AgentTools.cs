@@ -9,6 +9,9 @@ internal sealed class AgentTools
     private readonly bool project;
     private readonly Dictionary<string, Tool> _tools;
 
+    private const string DrawHelp = "Draw debug views over the frame: all, or a comma-separated list of colliders, contacts, joints, "
+        + "navmesh, routes, sight, sounds, lights and shapes (the game's own DebugDraw calls). The receipt's draw.found counts what each view shows. Not with pass.";
+
     public AgentTools(string workspace, bool project)
     {
         this.workspace = workspace;
@@ -63,6 +66,7 @@ internal sealed class AgentTools
             _tools["capture"].Fields.Add("pass", new("string",
                 "Draw one debug channel of the lit world instead of the frame. ids lists every draw with its color and source file.",
                 Choices: [.. Mantis.Rendering.RenderDebug.Passes]));
+            _tools["capture"].Fields.Add("draw", new("string", DrawHelp));
             _tools["capture"].Fields.Add("x", new("integer", "With y, report the pixel's value and the draw and source file under it."));
             _tools["capture"].Fields.Add("y", new("integer", "Pixel row from the top. Use with x."));
             _tools["profile"] = new("Profile simulation and desktop rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
@@ -87,7 +91,8 @@ internal sealed class AgentTools
                 ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096."),
                 ["pass"] = new("string", "Draw one debug channel of the lit world on every frame. Motion needs a capture per tick.",
-                    Choices: [.. Mantis.Rendering.RenderDebug.Passes.Where(p => p != "motion")])
+                    Choices: [.. Mantis.Rendering.RenderDebug.Passes.Where(p => p != "motion")]),
+                ["draw"] = new("string", DrawHelp)
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform, or for each listed target from this machine.", new()
             {
@@ -102,7 +107,7 @@ internal sealed class AgentTools
                 ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
             });
             _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
-            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light and impostors, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
+            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light and impostors, missing translations, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
             _tools["bake"] = new("Trace indirect light and draw impostors on the CPU into Assets/Baked, for every LightBake and ImpostorBake the game describes. Reports lightmap instances, probes, blocks traced, impostor sizes and time. An unchanged bake is skipped and an edit traces only what it lights.", new()
             {
                 ["id"] = new("string", "Bake one LightBake or ImpostorBake by its ID. Defaults to all."),
@@ -350,6 +355,7 @@ internal sealed class AgentTools
                     Option("until");
                     Option("stride");
                     Option("pass");
+                    Option("draw");
                     if (args["audio"]?.GetValue<bool>() == true) command.AddRange(["--audio", Path.Combine(sequenceOut, "audio.wav")]);
                 }
                 Option("tick");
@@ -362,6 +368,7 @@ internal sealed class AgentTools
                 command.AddRange(["--from", Trace("runId"), "--out", Capture(id)]);
                 Option("quality");
                 Option("pass");
+                Option("draw");
                 Option("x");
                 Option("y");
                 Option("tick");

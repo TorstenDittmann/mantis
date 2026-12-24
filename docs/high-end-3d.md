@@ -103,7 +103,7 @@ Start with a small courtyard door containing glass, painted timber and a brass h
 
 Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283) · [`LAND-04`](https://github.com/TorstenDittmann/mantis/issues/420)
 
-[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its grass, shrubs and pines are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks.
+[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its trees, flowers and grass are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks. The errand takes a [year](seasons.md), with blossom, falling leaves and snow.
 
 #### Atmosphere and weather
 
@@ -113,9 +113,9 @@ Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SK
 
 #### Water
 
-[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
+[Water](water.md) covers ENV-03, WATER-01 and WATER-02. The [flood test](../tests/flood-smoke.cs) pours a lake through a dam, sinks a boat through a hole and sends in a swimmer, with the same result at every frame rate. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
-Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
+Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288) · [`WATER-02`](https://github.com/TorstenDittmann/mantis/issues/541)
 
 #### Reusable effects
 
@@ -123,7 +123,7 @@ Issues: [`VFX-01`](https://github.com/TorstenDittmann/mantis/issues/289) · [`VF
 
 Start with [The Crossing](../samples/Crossing). Recreate one smoke burst through the reusable emitter API and use the existing breach tick as a timing reference. Let gameplay own damaging impacts and collision. Reconstruct cosmetic effects from recorded events with a documented warmup window where necessary.
 
-[Fire, smoke and explosions](fire-and-smoke.md) are ready to use, and [Tinderbox](../samples/Tinderbox) blows up a breakable store with them. The [render check](../tests/vfx-smoke.cs) draws every effect against white and black walls.
+[Fire, smoke and explosions](fire-and-smoke.md) are ready to use, and [Tinderbox](../samples/Tinderbox) blows up a breakable store with them. The [render check](../tests/vfx-smoke.cs) draws every effect against white and black walls. [Smoke can cast shadows](fire-and-smoke.md#let-smoke-cast-shadows) on the ground and on itself, and lamps [draw shafts in fog](atmosphere.md#lamps-behind-walls). Both cover LIT-05, and [their check](../tests/air-shadows-smoke.cs) compares them with exact rays.
 
 [Impact effects](impacts.md) rebuild a projectile's trail, spark ribbons, particles, a decal, debris, a shock ring and a flash from one recorded event at any time. The Crossing's breach uses them, and the [replay check](../tests/impacts-smoke.cs) seeks and cuts through a wall impact on the desktop and in the browser.
 
@@ -157,6 +157,12 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
 
+[Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
+
+[Switchback](../samples/Switchback) is the reference for [rewind, instant replays, ghosts and photo mode](rewind.md). In a stunt race the player goes back after a missed jump, watches it again from the trackside and races the best run so far.
+
+[Halves](../samples/Halves) is the reference for [cutting solids](cutting.md). One blade slices fruit, statues and pillars, and the score compares the volumes on both sides.
+
 ### Playable 3D showcases
 
 **Goal.** Keep seven original, redistributable scenes as permanent visual and performance regression tests. Each scene should exercise reusable engine APIs, support a repeatable route and let a reviewer take control. Judge the art direction, composition, material detail and motion alongside technical results.
@@ -179,6 +185,8 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 [After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
 
 [The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
+
+[The Storm](../samples/Storm) is the scene for SHOW-06. A fishing boat passes a pier that lightning sets on fire, and the pier falls into the channel. Its [test](../tests/storm-smoke.cs) checks buoyancy, that thunder arrives as late as its distance asks, and that a repeated strike moves every body the same way. Times on real hardware and a review are open.
 
 #### Evidence for each showcase
 

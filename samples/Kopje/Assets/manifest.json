@@ -1,0 +1,15 @@
+{
+  "scans": {
+    "boulder": "Prepared/3a7604b3f2ea844388cdbf85e933d63c20c59103b02fa6cdd787cb5c6c0cd68a.mscan"
+  },
+  "credits": [
+    {
+      "title": "Namaqualand Boulder 02",
+      "author": "Greg Zaal and Rico Cilliers",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "changes": "Split into parts with simplified levels, textures compressed."
+    }
+  ]
+}

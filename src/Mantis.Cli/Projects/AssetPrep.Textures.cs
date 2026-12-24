@@ -34,7 +34,7 @@ internal sealed partial class AssetPrep
             if (key.Name is not ("formats" or "anisotropy" or "maxSize"))
                 throw Error($"Unknown setting 'textures.{key.Name}'.");
         // Desktop GPUs decode BC. Mobile browsers mostly decode ASTC. Others decode from the first format.
-        string[] formats = target == "web" ? ["bc", "astc"] : ["bc"];
+        string[] formats = DefaultTextures(target).Formats;
         if (section.TryGetProperty("formats", out var list))
         {
             if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is < 1 or > PreparedTexture.MaxChains
@@ -56,6 +56,9 @@ internal sealed partial class AssetPrep
             return n;
         }
     }
+
+    private static TextureSettings DefaultTextures(string target) =>
+        new(target == "web" ? ["bc", "astc"] : ["bc"], 8, PreparedTexture.MaxSize);
 
     private static TextureFormat EncodingFor(string family, TextureRole role) => (family, role) switch
     {

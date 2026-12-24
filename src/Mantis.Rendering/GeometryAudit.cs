@@ -139,8 +139,8 @@ public static class GeometryAudit
             if (mesh.Maps is { } maps)
             {
                 if (mesh.Uv1 != null) bytes += Buffer(mesh.Uv1);
-                if (mesh.Uv1?.Length != vertices.Length)
-                    Issue("invalidUv1", null, "Secondary UV count differs from the vertex count.",
+                if (mesh.Uv1 is not { } secondary || secondary.Length < vertices.Length)
+                    Issue("invalidUv1", null, "There are fewer secondary UVs than vertices.",
                         "Supply one UV1 pair per vertex, using zeroes for unused coordinates.");
                 for (int i = 0; i < 5; i++)
                     if (maps[i] is { } map && !ValidTexture(map.Image))
@@ -171,7 +171,8 @@ public static class GeometryAudit
                         Issue("invalidParticle", i, "Non-finite particle parameters.",
                             "Check the spawn point, velocity, lifetime and collision response.");
                 }
-                else if (!ValidTransform(model, lit))
+                // Styled HUD items keep corners, radii and borders in the matrix.
+                else if (mesh.Ui != null ? !Finite(model) : !ValidTransform(model, lit))
                 {
                     Issue("invalidTransform", i, "Instance transform is non-finite, zero or invalid for lighting.",
                         "Rebuild the model matrix with finite values and nonzero scales for lit surfaces.");

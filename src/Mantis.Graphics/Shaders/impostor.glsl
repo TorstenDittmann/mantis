@@ -2,7 +2,7 @@
 // three views chosen in impostor.vert. Each view is a drawing along parallel lines, so its depth says where the line
 // from the eye meets the mesh, and the views agree on one point instead of showing it three times.
 layout(location=6) in vec3 cardPoint;
-layout(location=7) flat in vec3 cardEye;
+layout(location=7) flat in vec4 cardEye;
 layout(location=8) flat in vec4 view0;
 layout(location=9) flat in vec4 view1;
 layout(location=10) flat in vec4 view2;
@@ -58,6 +58,7 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
     float weight = view.w * base.a;
     if (weight <= 0.) return;
     sum.alpha += weight;
+    sum.reach += weight * reach;
 #ifdef IMPOSTOR
     vec4 shape = textureLod(impostorSurface, uv, lod);
     vec2 tilt = shape.rg * 2. - 1.;
@@ -71,16 +72,21 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
     sum.color += weight * base.rgb;
     sum.normal += weight * (right * tilt.x + up * tilt.y + d * sqrt(max(0., 1. - dot(tilt, tilt))));
     sum.material += weight * vec4(rough.rgb, shape.a);
-    sum.reach += weight * reach;
 #endif
 }
-// Returns the coverage. The point is relative to the center of the box, before the instance's transform.
+// How far from the card towards the eye the point of this pixel lies. 0 is the card and 1 the eye.
+float cardLift;
+float impostorLift() { return cardLift; }
+// Returns the coverage. The point is relative to the center of the box, before the instance's transform. Writes the
+// depth of that point, so that neighbors meet where their leaves do and not along the line where their cards cross.
 float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 point) {
     vec2 texels = .5 * impostorTile.xy / vec2(impostorCenter.w, impostorShape.x);
     vec3 dx = dFdx(cardPoint), dy = dFdy(cardPoint);
     // Averages of leaves look flat, so stay half a level finer than a photograph would.
     float lod = clamp(.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12)) + log2(max(texels.x, texels.y)) - .5, 0., impostorTile.z);
-    vec3 toward = normalize(cardEye - cardPoint);
+    vec3 ray = cardEye.xyz - cardPoint;
+    float range = length(ray);
+    vec3 toward = ray / range;
     ImpostorPoint sum = ImpostorPoint(vec3(0.), 0., vec3(0.), vec4(0.), 0.);
     impostorView(view0, vec2(viewColumns.x, viewRows.x), toward, lod, sum);
     // Half a pixel's coverage draws it. Stop when the other views cannot make up for what is missing.
@@ -91,5 +97,12 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     normal = sum.normal;
     material = sum.material * share;
     point = cardPoint + toward * (sum.reach * share);
+    cardLift = min(sum.reach * share / range, .95);
+    // Depth is far + near / w, and w shrinks evenly on the way to the eye.
+    gl_FragDepth = cardEye.w > 8. ? gl_FragCoord.z : clamp(cardEye.w + (gl_FragCoord.z - cardEye.w) / (1. - cardLift), 0., 1.);
+#ifdef IMPOSTOR
+    // The camera depth holds the same point. Rounding in another program must not hide it.
+    gl_FragDepth = max(gl_FragDepth - 2.4e-7, 0.);
+#endif
     return sum.alpha;
 }

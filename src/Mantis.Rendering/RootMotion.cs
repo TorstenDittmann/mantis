@@ -91,6 +91,19 @@ public sealed class RootMotion
         return step.Then(end);
     }
 
+    /// <summary>
+    /// The share of the clip's straight travel that is behind it at a normalized time, from 0 at the start to 1 at the end. A jump
+    /// clip can pace a navigation link with it, whatever the width of the gap. See <see cref="NavCrowd.Follow"/>.
+    /// </summary>
+    public float Share(float time)
+    {
+        var way = Cycle.Move;
+        float length = way.X * way.X + way.Y * way.Y;
+        if (length < 1e-8f) throw new InvalidOperationException("The clip does not travel.");
+        var at = At(Math.Clamp(time, 0, 1) * Duration).Move;
+        return (at.X * way.X + at.Y * way.Y) / length;
+    }
+
     internal RootMotion Scaled(float scale) => new(_times, [.. _path.Select(p => p with { Move = p.Move * scale })]);
 
     /// <summary>

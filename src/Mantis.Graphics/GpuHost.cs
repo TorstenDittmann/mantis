@@ -196,12 +196,14 @@ public partial class GpuHost : IDisposable
             RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
             try
             {
+                BeginClusters(scene);
                 BeginDetails(scene);
                 DrawScene(scene, pngPath, start);
             }
             finally
             {
                 EndDetails(scene);
+                EndClusters(scene);
                 debug?.Restore(scene);
             }
             // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
@@ -276,6 +278,7 @@ public partial class GpuHost : IDisposable
         _worldDepthReady = false;
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
         bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
+        bool shapes = PrepareDebugShapes(scene);
         bool download = pngPath is not null || KeepPixels;
         if (_preparing) download = false;
         else if (!download) Pixels = null;
@@ -301,6 +304,7 @@ public partial class GpuHost : IDisposable
             Upload(commands, scene, plan);
             UpdateLiveLight(commands, scene);
             CullResidents(commands);
+            UpdateClusters(commands, scene, plan, fitCamera);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
             // Every vertex function that reads the wind shares this slot for the whole frame.
@@ -338,8 +342,9 @@ public partial class GpuHost : IDisposable
                         break;
                     case FrameStage.Opaque:
                         Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0,
-                            keepDepth: opaqueDepth);
+                            keepDepth: opaqueDepth || shapes);
                         if (opaqueDepth) KeepSceneDepth(commands);
+                        if (shapes) KeepDepth(commands, _shapeDepth);
                         color = Elapsed(begin);
                         break;
                     case FrameStage.Transparent:
@@ -406,6 +411,7 @@ public partial class GpuHost : IDisposable
             }
             if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
+            if (shapes) DrawDebugShapes(commands, scene.DebugDraw!, fitCamera);
             if (download && !DebugMotion)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -429,6 +435,7 @@ public partial class GpuHost : IDisposable
             ReleaseStaticCascades();
             ReleaseUploads();
             ReleaseResidents();
+            ReleaseClusters();
             throw;
         }
 
@@ -444,6 +451,7 @@ public partial class GpuHost : IDisposable
             // The next draw must recreate any uploads and visibility lists from the failed frame.
             ReleaseStaticCascades();
             ReleaseResidents();
+            ReleaseClusters();
             ReleaseUploads();
             throw;
         }
@@ -511,7 +519,7 @@ public partial class GpuHost : IDisposable
         public Vector4 Material;
         public PbrUniforms Pbr;
         public Vector4 PixelToNdc;
-        public Vector4 Thin, Scatter, Fiber;
+        public Vector4 Thin, Scatter, Fiber, Layers;
         public ImpostorUniforms Impostor;
     }
 
@@ -638,7 +646,7 @@ public partial class GpuHost : IDisposable
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
         Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1,
-        bool late = false, int localTile = -1)
+        bool late = false, int localTile = -1, int castLayers = LocalLight.AllLayers)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -682,6 +690,7 @@ public partial class GpuHost : IDisposable
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
+        int previousLayers = 0;
         UiTexture? boundUi = null;
         // Surface and unlit functions read the camera depth and the opaque copy only in the main
         // transparent pass, where both hold the finished opaque world.
@@ -724,6 +733,8 @@ public partial class GpuHost : IDisposable
                 continue;
             // A sun cascade draws only the batches that cast into it.
             if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
+            // So does a local light with a caster mask.
+            if (localTile >= 0 && (batch.Layers & castLayers) == 0) continue;
             if (shadow && !camera && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
             {
                 CulledInstances += instances.Length;
@@ -742,7 +753,10 @@ public partial class GpuHost : IDisposable
             // A material that writes no depth stays out of the camera depth, as a transparent draw does.
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
             var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
-            int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
+            var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters,
+                active != null || residentView >= SunShadows.MaxCascades || shadow && !camera && cascade < 0 ? ElsewhereView : residentView);
+            int runs = batch.Clusters != null ? clusters is { Indices: > 0 } ? 1 : 0
+                : indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
             if (runs == 0 && _preparing)
             {
                 // Detail for another distance, or a page this view does not see. The program is what counts.
@@ -809,7 +823,7 @@ public partial class GpuHost : IDisposable
             }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
-                previousSoft != soft))
+                previousSoft != soft || previousLayers != batch.Layers))
             {
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
@@ -819,6 +833,7 @@ public partial class GpuHost : IDisposable
                     : mesh.Material?.Uniforms ?? default;
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
+                uniforms.Layers = new(batch.Layers, 0, 0, 0);
                 uniforms.Fiber = mesh.Material?.HairUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
@@ -840,10 +855,11 @@ public partial class GpuHost : IDisposable
                 previousMaterial = mesh.Material;
                 previousShading = shading;
                 previousSoft = soft;
+                previousLayers = batch.Layers;
             }
-            bindings[0] = new() { Buffer = VertexBuffer(mesh) };
+            bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
-            if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
+            if (maps != null) bindings[2] = batch.Clusters != null ? ClusterVertices : new() { Buffer = _buffers[mesh.Uv1!].Handle };
             uint buffers = maps != null ? 3u : 2u;
             // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
             if (own && !shadow)
@@ -855,6 +871,11 @@ public partial class GpuHost : IDisposable
                 bindings[(int)buffers++] = indirect != null ? VisibleAttributes(indirect) : new() { Buffer = _buffers[batch.Lightmap.Charts].Handle };
             }
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
+            if (batch.Clusters != null)
+            {
+                DrawClusters(pass, clusters);
+                continue;
+            }
             BindGeometry(pass, mesh, shadow && lit ? DepthIndices(mesh) : mesh.IndexStore);
             if (indirect != null)
             {
@@ -986,6 +1007,7 @@ public partial class GpuHost : IDisposable
             ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
             ReleaseLiveLight(pipelines: true);
+            ReleaseClusters();
             ReleaseResidents();
             ReleaseLighting();
             ReleaseTarget(_postColor);
@@ -998,6 +1020,7 @@ public partial class GpuHost : IDisposable
             ReleaseViews();
             ReleaseScreens();
             ReleaseAccumulation();
+            ReleaseDebugShapes(pipeline: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);
