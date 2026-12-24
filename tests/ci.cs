@@ -24,7 +24,7 @@ using Mantis.TestSupport;
 return await Check.Run(() =>
 {
     // "headless" is the job of that name in headless.yml. The others are the shards of visuals.yml, where a comment describes each.
-    string[] jobs = ["headless", "input", "export", "web", "motion", "geometry", "materials", "post", "scenes", "lighting", "weather"];
+    string[] jobs = ["headless", "input", "export", "web", "motion", "physics", "geometry", "materials", "post", "scenes", "lighting", "weather"];
 
     var checks = new List<(string Job, string? Sample, string File, string[] Options, string[] Arguments, string Title)>();
     var unused = new List<string>();
