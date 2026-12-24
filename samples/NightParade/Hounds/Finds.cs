@@ -15,11 +15,11 @@ internal static class Finds
 
     public static void Draw(Canvas canvas, Sign sign)
     {
-        if (!canvas.Sees(sign.At + new Vector3(0, 1, 0), 4, 60)) return;
+        if (!canvas.Sees(sign.At + new Vector3(0, 1, 0), 6, 60)) return;
         foreach (var batch in Known.GetValue(sign, s => Make(s.Look, s.At) is { } mesh ? [new(mesh, [new(Matrix4x4.CreateTranslation(s.At), Vector4.One)]) { Id = "find" }] : [])) canvas.Scene.Batches.Add(batch);
     }
 
-    private static readonly string[] All = ["branch", "stones", "jar", "camp", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
+    private static readonly string[] All = ["branch", "stones", "jar", "camp", "cords", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
     public static void Shows() { foreach (string look in All) { Mesh? mesh = null; Show.Add("find-" + look, c => c.Scene.Batches.Add(new(mesh ??= Make(look, null)!, [new(Matrix4x4.Identity, Vector4.One)]))); } }
 
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
@@ -31,7 +31,7 @@ internal static class Finds
         if (at is { } p) c.Bend = q => q with { Y = q.Y + Ground.Height(p.X + q.X, p.Z + q.Z) - p.Y };
         switch (look)
         {
-            case "branch": Branch(c); break; case "stones": Stones(c); break; case "jar": Jar(c); break; case "camp": Camp(c); break;
+            case "branch": Branch(c); break; case "stones": Stones(c); break; case "jar": Jar(c); break; case "camp": Camp(c); break; case "cords": Cords(c); break;
             case "Hihi0": Doll(c); break; case "Hihi1": Bitten(c); break; case "Hihi2": Hat(c); break; case "Hihi3": Mask(c); break;
             case "Satori0": Snares(c); break; case "Satori2": Pit(c); break; case "Satori3": Pine(c); break;
             case "Sarugami0": Offering(c); break; case "Sarugami1": Grave(c); break; case "Sarugami2": Combs(c); break;
@@ -98,6 +98,11 @@ internal static class Finds
 
     private static void Camp(Craft c)
     {
+        Shed(c); Hearth(c, V(-.6f, 0, 1.2f)); Chest(c, V(1.05f, 0, -.75f), .3f);
+        // On the post hangs a board with the sign for a name, and two strokes through it.
+        c.Place = Matrix4x4.CreateRotationZ(-.07f) * Matrix4x4.CreateTranslation(.5f, 1.38f, -2.44f); Board(c, .15f, .24f, .012f);
+        void Ink(float w, params Vector2[] way) => c.Stalk(Stuff.Ink, [.. way.Select(q => V(q.X * .16f, q.Y * .19f, .0135f))], w, w * .55f, 5, 0, 3);
+        Ink(.007f, new(-.10f, .90f), new(-.28f, .66f), new(-.55f, .45f)); Ink(.007f, new(-.18f, .74f), new(.36f, .76f), new(.05f, .35f), new(-.55f, .02f)); Ink(.006f, new(-.16f, .52f), new(.06f, .38f)); Ink(.007f, new(-.12f, .16f), new(-.12f, -.60f)); Ink(.007f, new(-.12f, .15f), new(.50f, .16f), new(.48f, -.62f)); Ink(.007f, new(-.12f, -.50f), new(.48f, -.50f)); Ink(.010f, new(-.80f, .70f), new(.10f, .05f), new(.82f, -.72f)); Ink(.010f, new(-.76f, -.62f), new(.02f, .06f), new(.80f, .66f)); c.Place = Matrix4x4.Identity;
         // Strips of paper on a line between two sticks, a brush in its dish, and two coils of rope with bells.
         var o = V(-.45f, 0, -.35f); c.Stalk(Stuff.Wood, o + V(-.45f, -.1f, 0), o + V(-.42f, .85f, 0), .014f, .010f, 6, .3f); c.Stalk(Stuff.Wood, o + V(.45f, -.1f, .05f), o + V(.43f, .80f, .05f), .014f, .010f, 6, .3f);
         c.Rope([o + V(-.42f, .82f, 0), o + V(0, .72f, .02f), o + V(.43f, .77f, .05f)], .004f, .7f);
@@ -112,6 +117,77 @@ internal static class Finds
             for (int b = 0; b < 3; b++) { c.Place = Matrix4x4.CreateRotationZ(1.2f + b) * Matrix4x4.CreateTranslation(.05f + k * .42f + .15f * Cos(b * 2.1f), .05f, .62f + .15f * Sin(b * 2.1f)); c.Carve(new Clay().Egg(0, default, V(.020f, .021f, .020f), .004f).Egg(0, V(0, .021f, 0), V(.006f, .008f, .003f), .004f).Cut(V(-.03f, -.012f, 0), V(.03f, -.012f, 0), .0022f, .0022f, .002f).Cut(V(0, -.012f, -.03f), V(0, -.012f, .03f), .0022f, .0022f, .002f), .0022f, (_, n) => (Stuff.Bronze, .8f, 1)); } c.Place = Matrix4x4.Identity;
         }
     }
+
+    private static void Board(Craft c, float wide, float tall, float thick)
+    {
+        // A split board: rough at its ends, a little hollow in the middle.
+        float Edge(float x) => tall + .012f * (Grain.Cloud(V(x * 60, 3, c.Dice(9) * 9)) - .5f);
+        for (int side = 0; side < 2; side++) c.Net(10, 14, false, (u, v) => { float x = (u * 2 - 1) * wide, rim = Pow(Abs(u * 2 - 1), 10), z = thick * (1 - rim) * (Abs(v * 2 - 1) > .99f ? .2f : 1); return V(x, (v * 2 - 1) * Edge(x), side == 0 ? z : -z); }, (_, _) => new((int)Stuff.Wood / 20f, .15f, .4f, 1), (u, v) => new(u * wide * 2, v * tall * 2), side == 1);
+    }
+
+    private static void Shed(Craft c)
+    {
+        // A beam over the two posts, poles that lean on it, and slabs of bark, some of them fallen in.
+        var a = V(3.75f, 2.03f, -1.41f); var b = V(.2f, 2.06f, -2.71f); var back = V(-.344f, 0, -.939f) * 2.3f; Vector3 On(float t, float s) => Vector3.Lerp(b, a, t) + back * s + V(0, -2.0f * s - .10f * Sin(t * 5) * s, 0);
+        c.Stalk(Stuff.Bark, [b, Vector3.Lerp(a, b, .5f) + V(0, -.05f, 0), a], .060f, .052f, 12, .4f); var over = V(-.344f, 0, -.939f) * -.18f + V(0, .16f, 0);
+        for (int i = 0; i < 8; i++) { float t = .05f + i * .128f; c.Stalk(Stuff.Bark, [On(t, 0) + over + V(0, .07f, 0), On(t + .01f, .5f) + V(0, .02f, 0), On(t + .02f * (Craft.Roll(i, 1) - .5f), 1.04f)], .030f, .022f, 7, .4f); }
+        for (int k = 0; k < 3; k++) c.Stalk(Stuff.Wood, On(.02f, .22f + k * .3f) + V(0, .05f, 0), On(.98f, .22f + k * .3f) + V(0, .05f, 0), .016f, .014f, 6, .2f);
+        for (int row = 0; row < 4; row++) for (int i = 0; i < 9; i++)
+        {
+            int n = row * 9 + i; if (n is 5 or 14 or 15 or 23 or 25) continue; float t0 = i * .109f + .01f * (Craft.Roll(n, 2) - .5f), t1 = t0 + .125f, s1 = .98f - row * .25f, s0 = s1 - .32f, lift = .085f + row * .012f + .02f * Craft.Roll(n, 3), slip = n is 6 or 16 ? .16f : 0;
+            c.Net(8, 8, false, (u, v) => { float w = v + .10f * (Grain.Cloud(V(u * 5, n * 3, 0)) - .5f) * (v > .5f ? 1 : -1); return On(float.Lerp(t0, t1, u) + slip * .2f * v, float.Lerp(s0, s1, w) + slip) + V(0, lift + .035f * Pow(Abs(u * 2 - 1), 2) - slip * .3f + .012f * Sin(u * 9 + n), 0); }, (_, _) => new((int)Stuff.Bark / 20f, .2f + .3f * Craft.Roll(n, 4), Craft.Roll(n, 5), .9f), (u, v) => new(u * .42f + n, v * .8f), both: true);
+        }
+        for (int i = 0; i < 3; i++) { c.Place = Matrix4x4.CreateRotationY(i * 1.9f) * Matrix4x4.CreateTranslation(1.2f + i * .75f, .03f, -2.75f - .2f * i); c.Net(8, 8, false, (u, v) => V((u - .5f) * .44f, .04f * Pow(Abs(u * 2 - 1), 2), (v - .5f) * .7f + .05f * Grain.Cloud(V(u * 5, i, 0))), (_, _) => new((int)Stuff.Bark / 20f, .2f, i * .3f, .9f), (u, v) => new(u * .44f, v * .7f), both: true); }
+        // Two beds of straw under it, long since flat.
+        for (int bed = 0; bed < 2; bed++) { c.Place = Matrix4x4.CreateRotationY(.35f) * Matrix4x4.CreateTranslation(1.35f + bed * 1.05f, .02f, -2.55f + bed * .38f); for (int i = 0; i < 240; i++) { float x = (Craft.Roll(i, 6 + bed) - .5f) * .75f, z = (Craft.Roll(i, 8 + bed) - .5f) * 1.5f, turn = (Craft.Roll(i, 10 + bed) - .5f) * 1.3f, l = .16f + .14f * Craft.Roll(i, 12); var way = V(Sin(turn), 0, Cos(turn)) * l; var p = V(x, .01f + .05f * Craft.Roll(i, 14), z); c.Stalk(Stuff.Straw, [p - way, p + V(0, .012f, 0), p + way with { Y = .015f * Craft.Roll(i, 15) }], .0026f, .0020f, 3, .2f + .3f * Craft.Roll(i, 16), 1); } }
+        c.Place = Matrix4x4.Identity;
+    }
+
+    private static void Hearth(Craft c, Vector3 at)
+    {
+        // Eight river stones, black toward the fire that has been out for years. Three bowls: two are turned over, for men who will not eat again.
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * Tau / 8 + .15f * (Craft.Roll(i, 1) - .5f), size = .11f + .045f * Craft.Roll(i, 2); var (s, q) = SinCos(a); float r = .47f + .05f * Craft.Roll(i, 3); var o = V(q * r, size * .22f, s * r); var toward = V(-q, 0, -s);
+            c.Place = Matrix4x4.CreateTranslation(at + o); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, i * 1.3f); Vector3 T(float x, float y, float z) => Vector3.Transform(V(x, y, z) * size, turn);
+            c.Carve(new Clay().Egg(0, default, V(1.0f, .68f, .85f) * size, .04f).Egg(0, T(.35f, .1f, .2f), V(.7f, .55f, .6f) * size, .05f).Egg(0, T(-.3f, -.05f, .3f), V(.6f, .5f, .7f) * size, .05f), .015f, (p, n) => (Vector3.Dot(n, toward) + p.Y * 3 > .42f + .2f * Grain.Cloud(p * 40) ? Stuff.Ink : Stuff.Stone, .05f, .9f));
+        }
+        c.Place = Matrix4x4.CreateTranslation(at);
+        for (int i = 0; i < 4; i++) { float a = i * 1.9f + .3f, l = .16f + .10f * Craft.Roll(i, 4); var (s, q) = SinCos(a); var m = V(.12f * Cos(i * 2.6f), .045f + .022f * i, .12f * Sin(i * 2.6f)); c.Stalk(Stuff.Ink, [m + V(q * l, -.012f, s * l), m + V(.01f, .008f, 0), m - V(q * l * .8f, .02f * i, s * l * .8f)], .034f, .015f, 8, .3f, 4); }
+        for (int i = 0; i < 70; i++) { float r = .33f * Sqrt(Craft.Roll(i, 5)), a = i * 2.4f; var p = V(r * Cos(a), .008f, r * Sin(a)); var w = V(Craft.Roll(i, 6) - .5f, .2f * Craft.Roll(i, 7), Craft.Roll(i, 8) - .5f) * .05f; c.Stalk(Stuff.Ink, p - w, p + w, .009f, .006f, 5, .2f); }
+        for (int i = 0; i < 90; i++) { float a = i * 2.4f, r = .30f + .42f * Craft.Roll(i, 9); c.Leaf(Stuff.Leaf, V(r * Cos(a), .015f + .03f * Craft.Roll(i, 10), r * Sin(a)), V(Craft.Roll(i, 11) - .5f, .1f, Craft.Roll(i, 12) - .5f), Vector3.UnitY, .024f, .065f, .9f, Craft.Roll(i, 13)); }
+        for (int i = 0; i < 3; i++)
+        {
+            bool over = i > 0; c.Place = Matrix4x4.CreateRotationX(over ? PI + .06f * i : .05f) * Matrix4x4.CreateTranslation(at + V(-.18f + .34f * i, over ? .066f : .004f, .80f - .10f * i * i));
+            c.Turn(Stuff.Lacquer, [new(0, 0), new(.001f, .034f), new(.014f, .032f), new(.020f, .050f), new(.052f, .068f), new(.064f, .070f), new(.063f, .066f), new(.026f, .046f), new(.022f, 0)], y => .12f + 1.2f * y, 40, .015f);
+        }
+        c.Place = Matrix4x4.Identity;
+    }
+
+    private static void Chest(Craft c, Vector3 at, float turn)
+    {
+        // A carrying chest for the back, with its lid beside it and one strap still on.
+        var home = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at);
+        void Side(float wide, float tall, Matrix4x4 how) { c.Place = how * home; Board(c, wide, tall, .009f); }
+        Side(.24f, .20f, Matrix4x4.CreateTranslation(0, .21f, .16f)); Side(.24f, .20f, Matrix4x4.CreateTranslation(0, .21f, -.16f)); Side(.155f, .20f, Matrix4x4.CreateRotationY(PI / 2) * Matrix4x4.CreateTranslation(.235f, .21f, 0)); Side(.155f, .20f, Matrix4x4.CreateRotationY(PI / 2) * Matrix4x4.CreateTranslation(-.235f, .21f, 0)); Side(.235f, .155f, Matrix4x4.CreateRotationX(PI / 2) * Matrix4x4.CreateTranslation(0, .03f, 0));
+        Side(.26f, .18f, Matrix4x4.CreateRotationX(1.15f) * Matrix4x4.CreateTranslation(.05f, .085f, .36f));
+        c.Place = home; c.Rope([V(-.20f, .37f, -.18f), V(-.24f, .22f, -.27f), V(-.16f, .03f, -.30f), V(-.05f, .015f, -.36f)], .011f, .2f); c.Rope([V(-.255f, .10f, .16f), V(-.255f, .11f, -.16f)], .010f, .2f); c.Rope([V(-.25f, .10f, .175f), V(.25f, .11f, .175f)], .010f, .2f); c.Place = Matrix4x4.Identity;
+    }
+
+    /// <summary>A red cord, tied twice round a thin cedar before the ford. A mother has walked this far and no further. Six older ones are under it.</summary>
+    private static void Cords(Craft c)
+    {
+        Trunk(c, default, 9, .13f); float Thick(float y) => .13f * (1 - .35f * y / 9) * (1 + .75f * Exp(-y * 4.5f)) + .012f;
+        for (int i = 0; i < 7; i++)
+        {
+            bool last = i == 6; float y = .62f + i * .095f + .02f * Craft.Roll(i, 1), r = Thick(y); var what = last ? Stuff.Lacquer : i > 3 ? Stuff.Rope : Stuff.Paper; float from = 1.35f + .5f * Craft.Roll(i, 2), thick = last ? .0085f : .0070f;
+            for (int turn = 0; turn < 2; turn++) { var ring = new Vector3[25]; for (int k = 0; k < 25; k++) { var (s, q) = SinCos(from + k / 24f * Tau); ring[k] = V(q * r, y + turn * thick * 1.7f + .010f * Sin(k * .5f + i), s * r); } c.Rope(ring, thick, last ? 1 : .4f, what: what); }
+            var knot = V(Cos(from) * (r + .006f), y + .008f, Sin(from) * (r + .006f)); var out_ = V(Cos(from), 0, Sin(from)); var side = V(-out_.Z, 0, out_.X);
+            for (int s = -1; s < 2; s += 2) { if (last || i > 2) c.Rope([knot, knot + side * s * .030f + out_ * .012f + V(0, .012f, 0), knot + side * s * .036f + out_ * .012f + V(0, -.014f, 0), knot], thick * .8f, last ? 1 : .4f, what: what); float l = last ? .15f : .05f + .07f * Craft.Roll(i, 3 + s); c.Rope([knot, knot + side * s * .012f + V(0, -l * .5f, 0) + out_ * .010f, knot + side * s * .020f + V(0, -l, 0)], thick * .8f, last ? 1 : .4f, what: what); }
+        }
+    }
+    private static readonly Sign Mother = new(Ground.On(new(6.9f, 0, -52.4f)), "cords", "", false);
+    public static void Along(Canvas canvas) => Draw(canvas, Mother);
 
     // ---- The laughing one
 
