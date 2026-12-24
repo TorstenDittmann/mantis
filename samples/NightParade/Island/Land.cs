@@ -24,7 +24,7 @@ internal sealed class Land
     public Land()
     {
         _woods = new(_near, Assets.Load(typeof(ProjectGame).Assembly), Season);
-        _farShape = new(_far, Tint) { Material = Plain };
+        _farShape = new(_far, Tint) { Shading = _woods.Beyond };
         static Matrix4x4 Box(Vector3 size, Vector3 at, float turn = 0) => Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at);
         _grey =
         [

@@ -5,7 +5,8 @@
     "island/made/moss.gltf": "island/grow.cs",
     "island/made/shingle.gltf": "island/grow.cs",
     "island/made/riverstone.gltf": "island/grow.cs",
-    "island/made/leaves.gltf": "island/grow.cs"
+    "island/made/leaves.gltf": "island/grow.cs",
+    "island/made/boughs.gltf": "island/grow.cs"
   },
   "scenes": {
     "island_cedarbark": "island/made/cedarbark.gltf",
@@ -13,7 +14,8 @@
     "island_moss": "island/made/moss.gltf",
     "island_shingle": "island/made/shingle.gltf",
     "island_riverstone": "island/made/riverstone.gltf",
-    "island_leaves": "island/made/leaves.gltf"
+    "island_leaves": "island/made/leaves.gltf",
+    "island_boughs": "island/made/boughs.gltf"
   },
   "surfaces": {
     "island_bark": {
@@ -29,6 +31,12 @@
         "stem": [
           1,
           1
+        ],
+        "wood": [
+          1,
+          1,
+          1,
+          0
         ]
       },
       "textures": {
@@ -65,6 +73,12 @@
         "weights": "2d",
         "litter": "color",
         "shingle": "color",
+        "rock": "color"
+      }
+    },
+    "island_far": {
+      "source": "island/far.generated.glsl",
+      "textures": {
         "rock": "color"
       }
     }
