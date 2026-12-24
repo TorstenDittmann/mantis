@@ -58,11 +58,11 @@
           </div>
         {/if}
       </div>
+      <a class="all" href="guides.html">All guides</a>
       <nav aria-label="Guides">
-        {#each data.sections as section, i (section.name)}
+        {#each data.sections as section (section.name)}
           <details
-            open={i < 2 ||
-              section.items.some((item) => item.slug === data.slug)}
+            open={section.items.some((item) => item.slug === data.slug)}
           >
             <summary>{section.name}</summary>
             {#each section.items as item (item.slug)}

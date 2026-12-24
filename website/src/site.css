@@ -137,7 +137,13 @@
   }
   [data-doc] :not(pre) > code {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+  [data-doc] table code {
+    overflow-wrap: normal;
+  }
+  [data-doc] td:first-child code {
+    white-space: nowrap;
   }
   [data-doc] table {
     overflow-wrap: normal;
@@ -301,7 +307,10 @@
     margin-bottom: 24px;
   }
   .prose {
-    max-width: 44em;
+    max-width: 56em;
+  }
+  .prose .tw {
+    max-width: none;
   }
   .prose > * + * {
     margin-top: 17px;
@@ -1589,5 +1598,100 @@
     fill: currentColor;
     stroke: none;
     height: auto;
+  }
+  .docs aside nav a {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .docs aside .all {
+    font-weight: 600;
+    color: var(--fg);
+    padding: 12px 0 8px;
+  }
+  .gstart {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 56px;
+  }
+  .gstart a {
+    display: grid;
+    gap: 28px;
+    padding: 20px 22px;
+    background: var(--card);
+    border-radius: var(--r);
+    text-decoration: none;
+    color: var(--fg);
+  }
+  .gstart small {
+    color: var(--soft);
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+  .gstart b {
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .gidx {
+    columns: 4;
+    column-gap: 40px;
+    padding-bottom: 110px;
+  }
+  .gidx section {
+    break-inside: avoid;
+    padding: 18px 0 22px;
+    border-top: 1px solid var(--line);
+  }
+  .gidx h2 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0;
+    margin-bottom: 8px;
+  }
+  .gidx a {
+    display: block;
+    padding: 4px 0;
+    color: var(--body);
+    text-decoration: none;
+  }
+  .gidx a:hover {
+    color: var(--fg);
+    text-decoration: underline;
+  }
+  @media (max-width: 1100px) {
+    .gidx {
+      columns: 3;
+    }
+  }
+  @media (max-width: 760px) {
+    .gstart {
+      grid-template-columns: 1fr;
+    }
+    .gstart a {
+      gap: 10px;
+    }
+    .gidx {
+      columns: 2;
+      column-gap: 24px;
+    }
+  }
+  .w.docs {
+    --wide: 1520px;
+    grid-template-columns: 220px minmax(0, 1fr) 200px;
+  }
+  @media (max-width: 1280px) {
+    .w.docs {
+      grid-template-columns: 220px minmax(0, 1fr);
+    }
+    .docs .toc {
+      display: none;
+    }
+  }
+  @media (max-width: 960px) {
+    .w.docs {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }

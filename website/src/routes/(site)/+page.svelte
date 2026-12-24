@@ -6,11 +6,11 @@
 
   // Footage under the headline. Each entry is a clip, its poster and the sample it shows.
   const reel = [
+    ["tornado", "tornado", "touchdown"],
     ["duel", "ob-duel", "oathbreaker"],
     ["race", "spanbreaker", "spanbreaker"],
     ["Pelagic", "pelagic", "pelagic"],
     ["year", "year-autumn", "ridgeway"],
-    ["onsen", "onsen", "onsen"],
     ["Ornithopter", "ornithopter", "ornithopter"],
   ].map(([clip, poster, id]) => ({ clip, poster, work: G[id] }));
   const commands = [
