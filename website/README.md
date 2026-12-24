@@ -16,7 +16,7 @@ A clean checkout has every still and clip on the home page. The game pages and t
 
 ## Pages
 
-The pages under `src/routes/(site)` share the light design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
+The pages under `src/routes/(site)` share the dark design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
 
 ## Generate the full site
 

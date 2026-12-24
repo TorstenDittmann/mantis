@@ -1,5 +1,6 @@
 // Check Batch.FirstPerson: a hand stays in front of a wall that reaches past it, while fog, occlusion, focus,
-// temporal anti-aliasing and soft edges still see it where it is.
+// temporal anti-aliasing and soft edges still see it where it is. Batch.ReceiveSunShadow keeps the sun's shadow off it, and
+// PbrMaterial.TranslucencyDepth keeps the contact shadows of overlapping leaves off each other.
 // Usage: dotnet run tests/first-person-smoke.cs -- [--out NEW_DIRECTORY]
 // CI materials: Draw first-person hands with a depth range of their own on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
@@ -7,7 +8,8 @@
 using Mantis.TestSupport;
 
 const int Width = 192, Height = 128;
-string[] shots = ["bare", "close", "close-own", "own", "plain", "full", "full-own", "full-fused", "full-fused-own", "sun", "contact", "contact-own"];
+string[] shots = ["bare", "close", "close-own", "own", "plain", "full", "full-own", "full-fused", "full-fused-own", "sun", "contact", "contact-own",
+    "sun-thin", "contact-thin", "sun-leaf", "contact-leaf", "sun-roof", "contact-roof-open", "sun-open"];
 
 return await Check.Run(async () =>
 {
@@ -62,6 +64,14 @@ void Verify(string host, string quality, byte[][] pngs, string? output)
     // Contact shadows do not touch the hand.
     int touched = Worst("sun", "contact"), free = Worst("sun", "contact-own");
     Check.That(free <= 1 && touched > 8, (label, "contact shadows", touched, free));
+    // Two leaves that overlap within their depth do not blacken each other.
+    int black = Worst("sun-thin", "contact-thin"), clear = Worst("sun-leaf", "contact-leaf");
+    Check.That(clear <= 1 && black > 8, (label, "contact shadows between leaves", black, clear));
+    // Neither the roof nor the hand itself shades a batch without the sun's shadow.
+    int shaded = Worst("sun-open", "sun-roof"), open = Worst("sun-open", "contact-roof-open");
+    Check.That(open <= 1 && shaded > 30, (label, "the sun's shadow", shaded, open));
+    Console.WriteLine($"{label}: contact shadows change a leaf by {clear}/255, without its depth by {black}/255; a roof changes a batch " +
+        $"without the sun's shadow by {open}/255, others by {shaded}/255");
     Console.WriteLine($"{label}: the hand holds {hand.Length} pixels in front of the wall, contact shadows change it by {free}/255, without its own depth by {touched}/255");
 }
 
