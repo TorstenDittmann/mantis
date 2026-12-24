@@ -75,8 +75,8 @@ public partial class GpuHost
         {
             ReadOnlySpan<GPUTextureSamplerBinding> textures = [SceneDepthBinding];
             var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-            Push(commands, new AccumulationCamera { ViewProjection = scene.ViewProjection, EyeTime = eye });
-            Matrix4x4.Invert(scene.ViewProjection, out var inverse);
+            Push(commands, new AccumulationCamera { ViewProjection = ReversedDepth.Of(scene.ViewProjection), EyeTime = eye });
+            ReversedDepth.Inverse(scene.ViewProjection, out var inverse);
             var frame = new AccumulationUniforms { Inverse = inverse, EyeSoft = new(eye.X, eye.Y, eye.Z, -1) };
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
             nint bound = 0;
@@ -85,6 +85,7 @@ public partial class GpuHost
                 if (batch.Passes != RenderPass.Accumulate) continue;
                 var (mesh, instances) = batch;
                 if (instances.Length == 0 || mesh.IndexCount == 0) continue;
+                if (scene.Lighting.HasValue) instances = DataInstances.Of(batch);
                 // A surface's vertex function moves the vertices and sets the value they add.
                 var moved = mesh.Shading;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Accumulate, false)
@@ -97,6 +98,7 @@ public partial class GpuHost
                 }
                 if (moved != null)
                 {
+                    _surfaceInputs.Z = instances != batch.Instances ? 1 : 0;
                     PushVertexSurface(commands, moved);
                     BindVertexTextures(pass, moved);
                 }
@@ -136,7 +138,7 @@ public partial class GpuHost
                 SceneDepthBinding
             ];
             BindGPUFragmentSamplers(pass, 0, textures, 2);
-            Matrix4x4.Invert(scene.ViewProjection, out var inverse);
+            ReversedDepth.Inverse(scene.ViewProjection, out var inverse);
             var lighting = scene.Lighting.GetValueOrDefault();
             _resolveUniforms[0] = new(inverse.M11, inverse.M12, inverse.M13, inverse.M14);
             _resolveUniforms[1] = new(inverse.M21, inverse.M22, inverse.M23, inverse.M24);

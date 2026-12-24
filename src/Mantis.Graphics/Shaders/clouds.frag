@@ -31,7 +31,7 @@ vec2 cloudSpan(vec3 eye, vec3 ray);
 vec4 marchClouds(vec3 eye, vec3 ray, vec2 span, float offset);
 
 const int NOISE = 64;
-const float SKY_DEPTH = .9999998;
+const float SKY_DEPTH = 0.;
 
 // Three random numbers for each cell, after Jarzynski and Olano, "Hash Functions for GPU Rendering" (2020).
 vec3 random3(ivec3 cell, int cells, uint seed) {
@@ -108,7 +108,7 @@ void main() {
     ivec2 size = textureSize(sceneDepth, 0), texel = 2 * ivec2(gl_FragCoord.xy);
     vec2 ndc = (vec2(texel) + 1.) / vec2(size) * 2. - 1.;
     ndc.y = -ndc.y;
-    vec4 far = fogMatrices[0] * vec4(ndc, 1., 1.);
+    vec4 far = fogMatrices[0] * vec4(ndc, 0., 1.);
     vec3 eye = EYE.xyz, ray = normalize(far.xyz / far.w - eye);
     vec2 span = cloudSpan(eye, ray);
     if (span.y <= span.x) {
@@ -121,7 +121,7 @@ void main() {
         for (int x = -4; x <= 5 && !seen; x += 3) {
             ivec2 at = clamp(texel + ivec2(x, y), ivec2(0), size - 1);
             float d = texelFetch(sceneDepth, at, 0).r;
-            if (d < SKY_DEPTH) {
+            if (d > SKY_DEPTH) {
                 vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
                 seen = dot(hit.xyz / hit.w - eye, ray) >= span.y;
             } else seen = true;

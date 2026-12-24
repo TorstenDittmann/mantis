@@ -46,6 +46,7 @@ public sealed class ResidentSceneTests
         var original = scene.Batches.ToArray();
         Assert.Equal(2, original.Length);
         Assert.Throws<ArgumentException>(() => world.Replace(a, Cell(2) with { Data = [] }));
+        Assert.Throws<ArgumentException>(() => world.Replace(a, Cell(2) with { FirstPerson = true }));
         scene.Batches.Clear();
         world.AppendTo(scene);
         Assert.Equal(original, scene.Batches);

@@ -243,7 +243,7 @@ public sealed class AtmosphereBuffer
         if (scene.Atmosphere is not { } fog || scene.Lighting is not { } sun) return;
         Active = true;
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan());
-        Matrix4x4.Invert(scene.ViewProjection, out var inverse);
+        ReversedDepth.Inverse(scene.ViewProjection, out var inverse);
         matrices[0] = inverse;
         matrices[1] = sun.LightViewProjection;
         Write(32, sun.EyeTime);

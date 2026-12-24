@@ -239,13 +239,15 @@ internal sealed partial class ShaderTools
         try
         {
             var programs = new string[VertexTemplates.Programs.Count];
+            // Only a function that may read i.data takes the transforms apart for it.
+            bool data = Identifiers(body).Contains("data");
             for (int i = 0; i < programs.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var (label, template, defines) = VertexTemplates.Programs[i];
                 string text = template();
                 int line = text.IndexOf('\n') + 1;
-                string source = text[..line] + "#define VERTEX\n" + defines + text[line..] + "\n" + body;
+                string source = text[..line] + "#define VERTEX\n" + (data ? "#define DATA\n" : "") + defines + text[line..] + "\n" + body;
                 programs[i] = Translate(folder.FullName, source, "vert", $"vertex function ({label})", path, token);
             }
             return new SurfaceVertex(body, programs[0], programs[1], programs[2], programs[3], programs[4], programs[5],

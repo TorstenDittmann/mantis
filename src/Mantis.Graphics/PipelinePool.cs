@@ -12,7 +12,7 @@ public partial class GpuHost
     private readonly record struct ProgramKey(string Program, GPUSampleCount Samples = GPUSampleCount.SampleCount1,
         GPUTextureFormat Format = default, object? Shader = null, string? VertexCode = null, bool Transparent = false,
         GPUCullMode Cull = GPUCullMode.None, MaterialState? Material = null, bool DepthOnly = false, bool Overdraw = false,
-        uint Samplers = 0, bool Post = false, bool Fog = false);
+        uint Samplers = 0, bool Post = false, bool Fog = false, bool Camera = true);
 
     private sealed class PooledProgram
     {

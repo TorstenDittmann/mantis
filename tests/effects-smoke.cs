@@ -455,7 +455,8 @@ static double[] MotionBlur(double[] radiance, float[] motion, double shutter, in
                     if (Length2(tiles, t) > Length2(dominant, y * w + x))
                         (dominant[(y * w + x) * 2], dominant[(y * w + x) * 2 + 1]) = (tiles[t * 2], tiles[t * 2 + 1]);
                 }
-    double DepthAt(int p) => motion[p * 4 + 3] > 0 ? motion[p * 4 + 2] : 1;
+    // Motion vectors store reversed depth: 1 at the near plane and 0 far away. Negated, nearer is smaller.
+    double DepthAt(int p) => motion[p * 4 + 3] > 0 ? -motion[p * 4 + 2] : 0;
     static float Cone(float gap, float s) => Math.Clamp(1 - gap / s, 0f, 1f);
     static float Cylinder(float gap, float s)
     {

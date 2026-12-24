@@ -175,3 +175,56 @@ public static class InstanceData
     /// <summary>Zero for arrays never marked changed.</summary>
     public static ulong RevisionOf(Vector4[] data) => Versions.TryGetValue(data, out var version) ? version.Value : 0;
 }
+
+/// <summary>
+/// Instances with <see cref="Batch.Data"/> in the last row of each transform, which an affine one leaves free. A vertex
+/// function reads it there in the color, shadow, depth and motion passes, and the last frame's copy tells the motion pass
+/// what the data was. See mantisData in lit.vert.
+/// </summary>
+internal static class DataInstances
+{
+    private sealed class Copy
+    {
+        public Instance[] Instances = [];
+        public ulong InstanceRevision, DataRevision, Revision;
+    }
+
+    // Weak in both arrays, so a copy goes with either.
+    private static readonly ConditionalWeakTable<Instance[], ConditionalWeakTable<Vector4[], Copy>> Copies = new();
+
+    /// <summary>Whether hosts draw a copy: the mesh has a vertex function that reads the batch's data.</summary>
+    public static bool Reads(in Batch batch) =>
+        batch.Data != null && batch.Mesh.Shading is { Shader.Vertex.ReadsData: true };
+
+    /// <summary>What the surface programs draw: the copy, or the batch's own array when none is needed.</summary>
+    public static Instance[] Of(in Batch batch) => Of(batch, out _);
+
+    /// <summary>The same with a revision that follows both arrays.</summary>
+    public static Instance[] Of(in Batch batch, out ulong revision)
+    {
+        revision = batch.InstanceRevision;
+        if (!Reads(batch) || batch.Instances.Length == 0) return batch.Instances;
+        var (instances, data) = (batch.Instances, batch.Data!);
+        if (data.Length != instances.Length)
+            throw new ArgumentException($"Batch.Data has {data.Length} entries for {instances.Length} instances.");
+        var copies = Copies.GetValue(instances, static _ => []);
+        ulong moved = batch.InstanceRevision, changed = InstanceData.RevisionOf(data);
+        lock (copies)
+        {
+            var copy = copies.GetValue(data, static _ => new Copy());
+            revision = copy.Revision;
+            if (copy.Instances.Length != 0 && copy.InstanceRevision == moved && copy.DataRevision == changed) return copy.Instances;
+            if (copy.Instances.Length == 0) copy.Instances = new Instance[instances.Length];
+            else revision = ++copy.Revision;
+            for (int i = 0; i < instances.Length; i++)
+            {
+                var item = instances[i];
+                var model = item.Model;
+                (model.M14, model.M24, model.M34, model.M44) = (data[i].X, data[i].Y, data[i].Z, data[i].W);
+                copy.Instances[i] = item with { Model = model };
+            }
+            (copy.InstanceRevision, copy.DataRevision) = (moved, changed);
+            return copy.Instances;
+        }
+    }
+}

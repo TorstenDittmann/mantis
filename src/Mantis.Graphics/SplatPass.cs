@@ -149,9 +149,10 @@ public partial class GpuHost
         return -(v.M41 * yw + v.M42 * wx + v.M44 * xy) / Vector3.Dot(x, yw);
     }
 
-    // Window depth is X + Y / w for every point in front of a perspective camera.
-    private static Vector2 DepthOf(in Matrix4x4 v)
+    // The camera's depth, reversed as everywhere, is X + Y / w for every point in front of a perspective camera.
+    private static Vector2 DepthOf(in Matrix4x4 camera)
     {
+        var v = ReversedDepth.Of(camera);
         Vector3 z = new(v.M13, v.M23, v.M33), w = new(v.M14, v.M24, v.M34);
         float a = Vector3.Dot(z, w) / w.LengthSquared();
         return new(a, v.M43 - a * v.M44);
@@ -245,7 +246,7 @@ public partial class GpuHost
         var (near, far) = _splatSelection.Range;
         var frame = new SplatFrame
         {
-            ViewProjection = scene.ViewProjection, Eye = eye, Blocks = blocks, Half = new(RenderWidth * .5f, RenderHeight * .5f),
+            ViewProjection = ReversedDepth.Of(scene.ViewProjection), Eye = eye, Blocks = blocks, Half = new(RenderWidth * .5f, RenderHeight * .5f),
             Far = MathF.Log2(far), Steps = 65534 / MathF.Max(MathF.Log2(far / near), 1e-3f)
         };
         Span<SplatPlace> places = stackalloc SplatPlace[scene.Splats.Count];
@@ -316,7 +317,7 @@ public partial class GpuHost
     {
         var target = new GPUDepthStencilTargetInfo
         {
-            Texture = _splatDepth, ClearDepth = 1, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
+            Texture = _splatDepth, ClearDepth = 0, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, target));
@@ -376,7 +377,7 @@ public partial class GpuHost
 
     private void DrawSplatMotion(nint commands, Scene scene)
     {
-        if (_motion == 0 || !_splatLayer || !Matrix4x4.Invert(scene.ViewProjection, out var inverse)) return;
+        if (_motion == 0 || !_splatLayer || !ReversedDepth.Inverse(scene.ViewProjection, out var inverse)) return;
         if (_splatMotionPipeline == 0) _splatMotionPipeline = SplatScreenPipeline("splatmotion", FloatColor, GPUSampleCount.SampleCount1);
         ReadOnlySpan<GPUColorTargetInfo> colors = [new() { Texture = _motion, LoadOp = GPULoadOp.Load, StoreOp = GPUStoreOp.Store }];
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
@@ -437,7 +438,7 @@ public partial class GpuHost
                 PrimitiveType = GPUPrimitiveType.TriangleStrip,
                 RasterizerState = new() { CullMode = GPUCullMode.None, EnableDepthClip = true },
                 MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
-                DepthStencilState = new() { EnableDepthTest = true, CompareOp = GPUCompareOp.LessOrEqual },
+                DepthStencilState = new() { EnableDepthTest = true, CompareOp = GPUCompareOp.GreaterOrEqual },
                 TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth }
             };
             GPUVertexBufferDescription[] buffers = [new() { Slot = 0, Pitch = SplatVertexBytes, InputRate = GPUVertexInputRate.Instance }];
@@ -477,7 +478,7 @@ public partial class GpuHost
                     DepthStencilState = new()
                     {
                         EnableDepthTest = farthest || blend && (several || keepDepth), EnableDepthWrite = farthest || keepDepth,
-                        CompareOp = several ? GPUCompareOp.LessOrEqual : GPUCompareOp.Always
+                        CompareOp = several ? GPUCompareOp.GreaterOrEqual : GPUCompareOp.Always
                     },
                     TargetInfo = new() { HasDepthStencilTarget = farthest || blend, DepthStencilFormat = Depth }
                 };

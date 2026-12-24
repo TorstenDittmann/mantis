@@ -68,7 +68,7 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
     vec3 lo = vec3(1e9), hi = vec3(-1e9), sum = vec3(0.);
     float weight = 0.;
     vec4 motion = vec4(0.);
-    float nearest = 2.;
+    float nearest = -1.;
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++) {
             ivec2 q = p + ivec2(x,y);
@@ -84,7 +84,7 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
             sum += c * w;
             weight += w;
             vec4 m = texelFetch(motionVectors, at, 0);
-            if (m.w > 0. && m.z < nearest) {
+            if (m.w > 0. && m.z > nearest) {
                 motion = m;
                 nearest = m.z;
             }
@@ -127,7 +127,7 @@ void main() {
     vec2 pixels = vec2(size) * .5;
     // The fastest motion around the pixel, counting a coverage change as motion.
     float moving = 0.;
-    float nearest = 2.;
+    float nearest = -1.;
     ivec2 closest = p;
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++) {
@@ -140,7 +140,7 @@ void main() {
             // Take the motion of the nearest surface around the pixel, so edges move with the object.
             vec4 m = texelFetch(motionVectors, clamp(q, ivec2(0), size - 1), 0);
             moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
-            if (m.w > 0. && m.z < nearest) {
+            if (m.w > 0. && m.z > nearest) {
                 nearest = m.z;
                 closest = clamp(q, ivec2(0), size - 1);
             }
