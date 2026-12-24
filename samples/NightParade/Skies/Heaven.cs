@@ -69,7 +69,7 @@ internal sealed class Heaven
         new(8.5f,  .00f, .0022f, .015f, 700, 1.2f, .66f, .050f, .2f, .04f, 1.05f, 1.05f, default, Vector3.One),
         new(12,    -.10f, .0012f, .012f, 900, 1.0f, .60f, .015f, -.8f, .02f, 1.06f, 1.04f, default, Vector3.One),
         new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
-        new(17.4f, .45f, .0040f, .020f, 420, 1.6f, .74f, .045f, .1f, .12f, 1.06f, 1.08f, new(.004f, .002f, .005f), new(1.03f, 1, .97f)),
+        new(17.4f, -.50f, .0040f, .020f, 420, 1.8f, .74f, .060f, .2f, .06f, 1.12f, 1.02f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
         new(18.5f, 1.15f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
         new(20.2f, -.45f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
         new(24,    .25f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
@@ -92,8 +92,8 @@ internal sealed class Heaven
     {
         var air = sight.Spell; var tone = At(sight.Hour);
         // The sun moves in steps, so that shadows are not drawn again for every frame.
-        // The sun of autumn comes early to the ridge, so that a hunt ends in its first light.
-        float early = sight.Hour - 6.4f; double hour = Math.Floor((sight.Hour + .5f * MathF.Exp(-early * early)) * 120.0) / 120;
+        // The sun of autumn comes early to the ridge, so that a hunt ends in its first light, and stays for the evening on the road.
+        float early = sight.Hour - 6.4f, late = (sight.Hour - 17.2f) / .8f; double hour = Math.Floor((sight.Hour + .5f * MathF.Exp(-early * early) - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
         var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? .25f * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.LocalShadowSize = 512;
@@ -111,13 +111,18 @@ internal sealed class Heaven
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
-        scene.Grading = new ColorGrading(tone.Warm, 0, tone.Contrast, tone.Colour) { Lift = tone.Lift, Gain = tone.Gain };
+        // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white.
+        float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
+        scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .05f * wet, 0, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * gray))
+        {
+            Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
+        };
         scene.Temporal = new TemporalAntialiasing();
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
-        sky.Apply(scene, tone.Stops);
+        sky.Apply(scene, tone.Stops - .45f * wet - .85f * white);
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2f : 2.1f) };
+        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White))) };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
         return sky;
     }

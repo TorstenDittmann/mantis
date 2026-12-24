@@ -19,7 +19,7 @@ internal static class Blood
 
     private static One[] Throw(Landed b)
     {
-        int n = b.Heavy ? 150 : 95; var all = new One[n]; float hard = 1 + b.Force * .05f;
+        int n = b.Force < 3 ? 34 : b.Heavy ? 150 : 95; var all = new One[n]; float hard = 1 + b.Force * .05f;
         for (int i = 0; i < n; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, i, k) & 0xffff) / 65535f;
@@ -44,7 +44,7 @@ internal static class Blood
             foreach (var d in all)
                 if (t < d.Lands)
                 {
-                    var now = d.Way - new Vector3(0, 9.8f * t, 0); float speed = now.Length(), length = d.Size * (1 + MathF.Min(6, speed * .75f)), thin = d.Size / MathF.Sqrt(1 + speed * .3f);
+                    var now = d.Way - new Vector3(0, 9.8f * t, 0); float speed = now.Length(), length = d.Size * (1.2f + MathF.Min(9, speed * 1.5f)), thin = d.Size * .72f / MathF.Sqrt(1 + speed * .45f);
                     fly.Add(new(Matrix4x4.CreateScale(thin, length, thin) * Canvas.Upright(now / MathF.Max(speed, .01f)) * Matrix4x4.CreateTranslation(d.From + d.Way * t - new Vector3(0, 4.9f * t * t, 0)), red));
                 }
                 else
