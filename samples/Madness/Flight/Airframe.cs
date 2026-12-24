@@ -172,12 +172,14 @@ internal static class Airframe
     }
 
     /// <summary>All panes. In a wreck most of the cockpit's are gone.</summary>
+    /// <summary>A place on the glass before the pilot, from the middle post (0) to the left (1) and from the sill (0) up.</summary>
+    public static Vector3 Pane(float u, float v) { Vector3 M(Vector3 p) => p with { X = -p.X }; return Vector3.Lerp(Vector3.Lerp(A0, M(B0), u), Vector3.Lerp(A1, M(B1), u), v); }
     public static Mesh Glass(ShaderMaterial look, bool broken = false, bool cockpit = true)
     {
         var points = new List<Vertex>(); var corners = new List<uint>();
         void Pane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, bool front)
         {
-            float w = Vector3.Distance(a, b), h = Vector3.Distance(a, d); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, (a + c) / 2 - new Vector3(0, 0, -4)) < 0) n = -n; uint f = (uint)points.Count; const int Cells = 6; var paint = new Vector4(MathF.Min(1, w / 2), MathF.Min(1, h / 2), front ? 1 : .3f, 1);
+            float w = Vector3.Distance(a, b), h = Vector3.Distance(a, d); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, (a + c) / 2 - new Vector3(0, 0, -4)) < 0) n = -n; uint f = (uint)points.Count; const int Cells = 6; var paint = new Vector4(MathF.Min(1, w / 2), MathF.Min(1, h / 2), front ? a.X == 0 && b.X < 0 ? 1 : .8f : .3f, 1);
             for (int y = 0; y <= Cells; y++) for (int x = 0; x <= Cells; x++) { float u = x / (float)Cells, v = y / (float)Cells; points.Add(new(Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), v), n, paint, new(u, v))); }
             for (uint y = 0; y < Cells; y++) for (uint x = 0; x < Cells; x++) { uint k = f + y * (Cells + 1) + x; corners.AddRange([k, k + 1, k + Cells + 2, k, k + Cells + 2, k + Cells + 1]); }
         }
