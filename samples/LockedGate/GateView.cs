@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 
-namespace Mantis.LockedGate.View;
+namespace MantisProject;
 
-/// <summary>Presentation only. Both cameras use the same state, tick, and gate schedule.</summary>
+/// <summary>Presentation only. Both cameras use the same state, tick and gate schedule.</summary>
 public sealed class GateView
 {
     private readonly PixelArt _sprites = new();
@@ -28,11 +28,10 @@ public sealed class GateView
         _shadow = g.Build();
     }
 
-    public Scene Draw(GateGame game, bool is3D, float aspect, float yaw, float blend, string? feedback)
+    public Scene Draw(ProjectGame game, double tick, bool is3D, float aspect, float yaw)
     {
         // Tiles and the gate state change on whole ticks. Floating, glowing and the opening bars move between them.
-        double tick = Math.Max(0, game.Tick - 1 + (double)blend);
-        float time = (float)tick / GateGame.TicksPerSecond;
+        float time = (float)tick / 60;
         _scene.Batches.Clear();
         _glows.Clear();
         _sparks.Clear();
@@ -44,7 +43,7 @@ public sealed class GateView
         float scale = Math.Max(_height / 240, _width / 512);
         Sprite(_sprites.Sky, 0, 0, .999f, scale);
 
-        var state = game.State;
+        var state = game.Room;
         // Retain a visible barrier right up to the tick that collision clears.
         float barrier = state.OpensAt is int end
             ? Math.Clamp((float)(end - tick) / game.Delay, 0, 1) : 1;
@@ -56,7 +55,7 @@ public sealed class GateView
         Submit(_sprites.Light, CollectionsMarshal.AsSpan(_glows));
         Submit(_sprites.Spark, CollectionsMarshal.AsSpan(_sparks));
 
-        string? label = feedback switch
+        string? label = game.Feedback switch
         {
             "locked" when state.Key == KeyStatus.Held => "USE KEY",
             "missing-key" or "locked" => "NEED KEY",

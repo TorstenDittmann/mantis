@@ -1,4 +1,4 @@
-namespace Mantis.Breach;
+namespace MantisProject;
 
 /// <summary>One occupancy rule drives both collision and the stone instances.</summary>
 internal static class Wall

@@ -1,4 +1,4 @@
-namespace Mantis.LockedGate.View;
+namespace MantisProject;
 
 internal sealed partial class PixelArt
 {

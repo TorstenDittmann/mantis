@@ -119,7 +119,7 @@ public sealed class ProjectGameTests
     }
 
     [Fact]
-    public void MissingProjectDoesNotFallBackToTheGate()
+    public void AMissingProjectNamesTheFileItLacks()
     {
         using var error = new StringWriter();
         Assert.Equal(2, Command.Execute(["run", "--project", Path.GetRandomFileName()], TextWriter.Null, error));

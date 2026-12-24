@@ -1,23 +1,24 @@
 # The breach
 
-Break through Sunward Keep and follow one geometry edit from the collision grid to the GPU. Two towers, arched posterns and a sun medallion frame a wall of individually removable stones. Press `Space` or `B` in the desktop player to open it, then `R` to restore it.
+Break through Sunward Keep and follow one geometry edit from the collision grid to the GPU. Two towers, arched posterns and a sun medallion frame a wall of individually removable stones. Press Space to open it, then `R` to restore it.
 
-Run the built-in scene from a source checkout using the [local CLI](../../docs/maintainers.md).
+Run it from the engine checkout.
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
 cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
-dotnet "$cli" play breach
-dotnet "$cli" capture breach --out intact.png
-dotnet "$cli" capture breach --breached --out open.png
-dotnet "$cli" benchmark breach --scale 2 --frames 60
+dotnet "$cli" play --project samples/Breach
+dotnet "$cli" run --project samples/Breach --save breach.json
+dotnet "$cli" capture --project samples/Breach --from breach.json --tick 0 --out intact.png
+dotnet "$cli" capture --project samples/Breach --from breach.json --tick 60 --out open.png
+dotnet "$cli" benchmark --project samples/Breach --frames 120
 ```
 
 ![Sunward Keep after breaking the wall](../../docs/breach.png)
 
 ## Inspect a breach
 
-Construct a `BreachScene(scale)` with an integer from 1 through 8. Each step adds one ring of 18 m square forest chunks around the same gatehouse. The camera keeps a 66 m far plane. At larger scales more chunks fall outside the view and require no draw calls.
+Set `Scale` in [Game.cs](Game.cs) to an integer from 1 through 8. Each step adds one ring of 18 m square forest chunks around the same gatehouse. The camera keeps a 66 m far plane. At larger scales more chunks fall outside the view and require no draw calls.
 
 | Scale | Grid | Total chunks |
 | ---: | ---: | ---: |

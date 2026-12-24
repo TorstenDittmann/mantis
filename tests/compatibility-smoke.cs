@@ -47,7 +47,7 @@ string Reproduce(string work, string name, params object[] options)
     Check.Json("""{"equal": true, "difference": null}""", Invoke("compare", old, fresh));
     // Compare only checks behavior. Also pin the recording dialect and replay parameters.
     var prior = JsonNode.Parse(File.ReadAllBytes(old))!;
-    foreach (var key in new[] { "format", "seed", "scenario", "delay", "ticksPerSecond", "tick", "succeeded" })
+    foreach (var key in new[] { "format", "seed", "scenario", "ticksPerSecond", "tick", "succeeded" })
         Check.That(JsonNode.DeepEquals(run[key], prior[key]), (key, run.ToJsonString()));
     Check.That((string?)run["runId"] != (string?)prior["runId"]);
     return fresh;
@@ -56,11 +56,11 @@ string Reproduce(string work, string name, params object[] options)
 string CheckProjects(string work)
 {
     var gate = Fixture("gate.trace.json");
-    var opened = Invoke("step", "--from", gate, "--tick", 5);
-    Check.That(opened["runId"] is null && (string?)opened["state"]!["gate"] == "open", opened);
-    var kinds = opened["events"]!.AsArray().Select(e => (string)e!["event"]!["kind"]!);
-    Check.That(kinds.SequenceEqual(["gate-opened", "moved"]), opened);
-    Reproduce(work, "gate", "locked-gate", "--delay", 1, "--expect-complete");
+    // The first recordings came from a puzzle inside the command line. That puzzle is now samples/LockedGate, and the file
+    // says which version still reads it.
+    foreach (object[] args in new object[][] { ["step", "--from", gate, "--tick", 5], ["inspect", gate, "gate", "--tick", 5], ["compare", gate, gate] })
+        Refused(args, "Mantis 0.4", "samples/LockedGate");
+    Refused(["run", "locked-gate", "--replay", Fixture("gate.inputs.json")], "No game to run", "--project");
 
     // Build copies without any historical obj/, SDK, local props or host executables.
     string rescue = Path.Combine(work, "Rescue"), endurance = Path.Combine(work, "Endurance");
