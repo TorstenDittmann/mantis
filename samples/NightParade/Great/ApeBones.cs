@@ -1,8 +1,9 @@
 using System.Numerics;
 using Mantis.Rendering;
-using Bone = Mantis.Rendering.Bone;
 
 namespace MantisProject.Great;
+
+using Bone = Mantis.Rendering.Bone;
 
 /// <summary>The skeleton of the giant ape as it was built: it looks north (-Z), its right side is at +X, and it stands with bent knees and hanging arms.</summary>
 internal static class ApeBones

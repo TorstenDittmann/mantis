@@ -18,18 +18,17 @@ internal static class ApeBody
         var parts = new List<SkinPart>(); var head = ApeClay.HeadClay(false); var body = ApeClay.BodyClay();
         // Deep under the mane nobody looks at skin.
         var face = head.Skin(.0040f * fine, p => p.Y > Head.Y - .36f + .30f * Math.Max(0, p.Z - Head.Z));
-        float Light(Clay c, Vector3 p, Vector3 n, float wide) => Math.Clamp((c.Distance(p + n * wide) / wide - .15f) / .75f, 0, 1);
         var flesh = new Flesh(); flesh.Add(face, p => head.At(p, .020f).Hold, (p, n) =>
         {
             var q = p - Head; var mouth = Math.Clamp(Smooth(-.150f, -.160f, q.Y) * Smooth(.100f, .080f, Abs(q.X)) * Smooth(-.02f, -.05f, q.Z), 0, 1); var gum = ApeClay.LipShare(q); bool wet = Inside(q, n) || gum is > .22f and < 1.6f && Abs(q.X) < .11f && q.Z < -.10f && q.Y > -.19f;
-            return new(ApeFace.Red(q), Light(head, p, n, .014f) * .6f + .4f * Light(head, p, n, .035f), wet ? ApeFace.Wet : ApeFace.Skin, wet ? 0 : ApeFace.Hairy(q));
+            return new(ApeFace.Red(q), Light(head, p, n, .014f) * .6f + .4f * Light(head, p, n, .035f), ApeFace.Skin, wet ? -1 : ApeFace.Hairy(q));
         }, (p, n) => { var q = p - Head; return new(Atan2(q.X, -q.Z) * .20f, q.Y); });
         parts.Add(flesh.Part("face", skin, At, null, ApeFace.Bend(face, "brow", "lift", "snarl", "grin", "pout")));
         var lip = new Flesh(); var shapes = ApeFace.Lip(lip); parts.Add(lip.Part("lip", skin, At, null, shapes));
         var rest = new Flesh(); ApeFace.Parts(rest); parts.Add(rest.Part("mouth", skin, At));
 
         var trunk = body.Skin(.021f * fine); var limbs = new Flesh();
-        limbs.Add(trunk, p => body.At(p, .035f).Hold, (p, n) => new(.0f, .8f, ApeFace.Skin, ApeCoat.Bare(p) < .5f ? 1 : 0), (p, n) => new(p.X + p.Z, p.Y));
+        limbs.Add(trunk, p => body.At(p, .035f).Hold, (p, n) => { float bare = 1 - Smooth(.15f, .75f, ApeCoat.Bare(p)); return new(.85f * bare, .8f, ApeFace.Skin, 1 - bare); }, (p, n) => new(p.X + p.Z, p.Y));
         for (int s = 0; s < 2; s++)
         {
             int side = s; var hand = ApeClay.HandClay(s); var foot = ApeClay.FootClay(s);
@@ -42,6 +41,9 @@ internal static class ApeBody
         return new([.. parts], Rest, []);
 
     }
+
+    /// <summary>How open a place is to the light, from what stands around it.</summary>
+    public static float Light(Clay c, Vector3 p, Vector3 n, float wide) => Math.Clamp((c.Distance(p + n * wide) / wide - .15f) / .75f, 0, 1);
 
     /// <summary>The wet inside of the mouth.</summary>
     public static bool Inside(Vector3 q, Vector3 n)

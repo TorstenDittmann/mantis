@@ -61,7 +61,7 @@ internal static class ApeFace
             float x = u * 2 - 1, wide = Abs(x), a = x * LipWide; var (top, low) = LipRows(wide); low += .0035f * (Grain.At(new(x * 5, 3, 1)) - .5f) * 2; float thick = .0165f * (1 - .55f * wide * wide * wide);
             // The way down the lip, from a little above its root to the edge, and whether this is the wet side.
             float s = v < LipEdge ? v / LipEdge : v < LipTurn ? 1 : 1 - (v - LipTurn) / (1 - LipTurn), turn = Math.Clamp((v - LipEdge) / (LipTurn - LipEdge), 0, 1); s = s * 1.12f - .12f;
-            var (outer, inner) = Side(s); float sink = .0050f * Smooth(.02f, -.10f, s) + .0070f * Smooth(.90f, 1, wide); outer.X -= sink;
+            var (outer, inner) = Side(s); float sink = .0110f * Smooth(.10f, -.10f, s) + .0070f * Smooth(.90f, 1, wide); outer.X -= sink;
             // The edge is round and a little swollen.
             var q = Vector2.Lerp(outer, inner, .5f - .5f * Cos(turn * PI)); if (turn is > 0 and < 1) { var over = Side(1.0f).Outer - Side(.93f).Outer; q += Vector2.Normalize(over) * Sin(turn * PI) * thick * .55f; }
             var p = Round(a * (shape == "pout" ? 1 - .22f * Smooth(0, 1, s) : 1), q.X, q.Y); return p + (shape is "out" or "over" ? default : Move(shape, p));

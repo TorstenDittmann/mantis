@@ -16,4 +16,18 @@ internal static class ApeLook
 
     /// <summary>0 up close, 1 across a clearing, 2 far away.</summary>
     public static SkinnedModel Model(int level) => Models[level] ??= ApeBody.Build(Skin, Hair, Tufts, level switch { 0 => 1, 1 => 2, _ => 4 });
+
+    /// <summary>Put an ape into the picture, between its last two ticks.</summary>
+    public static void Draw(Canvas canvas, Ape ape, SkinPose?[] poses, int? detail = null, Vector3 shift = default)
+    {
+        var motion = ape.Motion; var at = canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart) + shift; if (!canvas.Sees(at, 2.6f, 420)) return;
+        float far = Vector3.Distance(at, canvas.Eye); int level = detail ?? (far < 9 ? 0 : far < 26 ? 1 : 2); var model = Model(level); var pose = poses[level] ??= model.CreatePose(SkinningMode.Gpu);
+        Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < ApeFace.Shapes.Length; i++) face[model.FindMorph(ApeFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
+        var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) { bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend); bones[i] = bones[i] with { Translation = bones[i].Translation - at + shift }; }
+        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; float Blood(params Part[] parts) => Math.Clamp(parts.Sum(p => ape.Hurt[(int)p]) / 55, 0, 1);
+        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(Blood(Part.Head), ape.Night ? motion.Glow : 0, 0, 0));
+        // The coat is the last part. It knows where each wound is.
+        int coat = canvas.Scene.Batches.Count - 1; if (coat < first) return; var batch = canvas.Scene.Batches[coat];
+        canvas.Scene.Batches[coat] = batch with { Instances = [batch.Instances[0] with { Color = new(Blood(Part.Head), Blood(Part.Chest), Blood(Part.Belly), Blood(Part.ArmL, Part.ForeL)) }], Data = [new(Blood(Part.ArmR, Part.ForeR), Blood(Part.ThighL, Part.ShinL), Blood(Part.ThighR, Part.ShinR), 0)] };
+    }
 }

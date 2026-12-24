@@ -178,7 +178,10 @@ internal sealed class Clay
 }
 
 /// <summary>Up to four bones with their shares.</summary>
-internal readonly record struct Hold(int A, float a, int B = -1, float b = 0, int C = -1, float c = 0, int D = -1, float d = 0);
+internal readonly record struct Hold(int A, float a, int B = -1, float b = 0, int C = -1, float c = 0, int D = -1, float d = 0)
+{
+    public float Of(int bone) => (A == bone ? a : 0) + (B == bone ? b : 0) + (C == bone ? c : 0) + (D == bone ? d : 0);
+}
 
 /// <summary>A skin as triangles.</summary>
 internal sealed record Hide(Vector3[] At, Vector3[] Normal, uint[] Faces)

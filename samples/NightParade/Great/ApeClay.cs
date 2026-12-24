@@ -24,7 +24,7 @@ internal static class ApeClay
     /// <summary>Half the angle that the upper lip spans around the muzzle.</summary>
     public const float LipWide = 1.16f;
     /// <summary>Where the lip begins under the nose and where it ends, from the middle (0) to the corner of the mouth (1).</summary>
-    public static (float Top, float Low) LipRows(float a) { a = Min(1, a); return (-.088f - .030f * a * a, -.176f + .030f * a * a * a); }
+    public static (float Top, float Low) LipRows(float a) { a = Min(1, a); return (-.102f - .016f * a * a, -.176f + .030f * a * a * a); }
 
     /// <param name="lip">With the upper lip as part of the face, to lay the real one on. Without it one sees gums.</param>
     public static Clay HeadClay(bool lip)
@@ -85,13 +85,13 @@ internal static class ApeClay
             float skin = Smooth(.03f, .004f, Abs(d)) * Smooth(.03f, -.05f, p.Z); if (skin == 0) return d;
             // Three swollen ridges run down each side of the muzzle, with sharp grooves between them.
             float round = Atan2(x, p.Y + .100f), ridge = (round - .42f - .5f * (p.Z + .20f)) / .27f, on = Smooth(-.10f, .20f, ridge) * Smooth(3.25f, 2.9f, ridge) * Smooth(-.135f, -.175f, p.Z) * Smooth(-.286f, -.250f, p.Z);
-            d -= skin * on * (.0115f * Pow(Abs(Sin(ridge * PI)), .7f) - .0035f);
+            d -= skin * on * (.0115f * (Sqrt(Sin(ridge * PI) * Sin(ridge * PI) + .10f) - .20f) - .0028f);
             // Furrows across the forehead, which bend down in the middle and break off, and two deep ones between the brows.
-            float brow = Smooth(.090f, .112f, p.Y) * Smooth(.200f, .160f, p.Y) * Smooth(.125f, .05f, x), bend = p.Y - .55f * x * x - .012f * Hill(x, .022f) + .016f * (At(p * 14) - .5f), furrow = Pow(.5f + .5f * Cos(bend * 285), 5);
+            float brow = Smooth(.090f, .112f, p.Y) * Smooth(.200f, .160f, p.Y) * Smooth(.125f, .05f, x), bend = p.Y - .55f * x * x - .012f * Hill(x, .022f) + .016f * (At(p * 14) - .5f), furrow = Pow(.5f + .5f * Cos(bend * 250), 2.5f);
             d += skin * brow * furrow * .0052f * Smooth(.25f, .6f, At(p * 19 + new Vector3(4, 0, 0))); d += skin * .0070f * Hill(x - .0125f - .10f * (p.Y - .05f), .0040f) * Smooth(.030f, .048f, p.Y) * Smooth(.120f, .085f, p.Y);
             // Creases fan out from the corners of the eyes and cross the root of the nose.
-            var eye = new Vector2(x - .100f, p.Y - .010f); float far = eye.Length(), way = Atan2(eye.Y, eye.X); d += skin * .0040f * Smooth(.006f, .018f, far) * Smooth(.050f, .024f, far) * Smooth(1.4f, .7f, Abs(way)) * Pow(.5f + .5f * Cos(way * 11 + 2 * At(p * 30)), 4);
-            d += skin * .0034f * Hill(x, .017f) * Smooth(.000f, .012f, p.Y) * Smooth(.050f, .040f, p.Y) * Pow(.5f + .5f * Cos(p.Y * 560), 3);
+            var eye = new Vector2(x - .100f, p.Y - .010f); float far = eye.Length(), way = Atan2(eye.Y, eye.X); d += skin * .0034f * Smooth(.012f, .026f, far) * Smooth(.062f, .034f, far) * Smooth(1.4f, .7f, Abs(way)) * Pow(.5f + .5f * Cos(way * 8.5f + 1.6f * At(p * 26)), 2);
+            d += skin * .0026f * Hill(x, .017f) * Smooth(.000f, .012f, p.Y) * Smooth(.050f, .040f, p.Y) * Pow(.5f + .5f * Cos(p.Y * 470), 2);
             // A long fold from the nose to the corner of the mouth.
             var a = new Vector2(.052f, -.070f); var b = new Vector2(.112f, -.150f); var o = new Vector2(x, p.Y) - a; var w = b - a; float t = Math.Clamp(Vector2.Dot(o, w) / w.LengthSquared(), 0, 1); d += skin * .0070f * Hill((o - w * t).Length(), .0065f) * Smooth(0, .25f, t) * Smooth(-.03f, -.08f, p.Z);
             // Nothing alive is even.
@@ -145,7 +145,8 @@ internal static class ApeClay
             if (Abs(d) > .02f) return d; var q = Side(p, s) - Wrist; float x = Vector3.Dot(q, Across), y = Vector3.Dot(q, Along), z = Vector3.Dot(q, Palm); float skin = Smooth(.02f, .003f, Abs(d));
             // Lines in the palm and folds over the knuckles.
             d += skin * Smooth(.008f, .022f, z) * (.0036f * Hill(y - .100f - .20f * x, .0045f) + .0036f * Hill(y - .072f + .35f * x, .0045f) + .0030f * Hill(x - .040f + .35f * (y - .09f), .0040f)) * Smooth(.175f, .15f, y);
-            if (y > .15f) d += skin * .0011f * Cos(y * 520 + 2 * At(p * 40)) * Smooth(.004f, -.006f, z - (y - .16f) * .10f); return d + skin * .0020f * (At(p * 38) - .5f);
+            // Sinews run from the wrist to each knuckle.
+            for (int f = 0; f < 4; f++) { float at = float.Lerp(.022f - f * .014f, Fingers[f][0].X, Math.Clamp(y / .16f, 0, 1)); d -= skin * Smooth(.0f, -.02f, z) * .0040f * Hill(x - at, .0060f) * Smooth(.01f, .05f, y) * Smooth(.17f, .13f, y); } return d + skin * .0020f * (At(p * 38) - .5f);
         };
         return c;
     }
