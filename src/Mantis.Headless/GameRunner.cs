@@ -131,8 +131,10 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game),
-                    assets = assets.Metadata.Concat(assets.LoadAllGroups().SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
+                Assets[] sets = [assets, .. assets.LoadAllGroups()];
+                foreach (string warning in TextReport.Warnings(sets)) Console.Error.WriteLine(warning);
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game), texts = TextReport.Of(sets) is { } report ? JsonSerializer.SerializeToNode(report, JsonSerializerOptions.Web) : null,
+                    assets = assets.Metadata.Concat(sets.Skip(1).SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")

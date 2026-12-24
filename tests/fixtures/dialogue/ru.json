@@ -1,0 +1,8 @@
+{
+  "name": "Русский", "fallback": "en",
+  "texts": {
+    "name.innkeeper": "Марта", "inn.welcome": "Добро пожаловать!",
+    "inn.rooms": { "one": "Свободна {count} комната.", "few": "Свободны {count} комнаты.", "many": "Свободно {count} комнат.", "other": "Свободно {count} комнаты." },
+    "inn.key": "Вот {item}.", "item.key": "ключ"
+  }
+}
