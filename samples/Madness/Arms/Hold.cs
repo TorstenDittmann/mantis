@@ -41,6 +41,8 @@ internal sealed class Hold
     }
 
     // Where each weapon is held at the hip and along its sights, and while it is loaded.
+    // The axe before a blow: high on the right, low on the left, and with both hands over the head.
+    private static readonly Pose High = P(.34f, .02f, -.32f, 58, 22, -26), Low = P(-.16f, -.22f, -.34f, 44, -40, 52), Over = P(.06f, .21f, -.40f, 74, 0, -5);
     private static readonly Pose Below = P(.05f, -.42f, .10f, -45, 10, 10);
     private static (Pose Hip, Pose Sights, Pose Load) Places(Weapon weapon) => weapon.Id switch
     {
@@ -54,7 +56,7 @@ internal sealed class Hold
     };
 
     /// <summary>How far the act is, from 0 to 1, and its age in ticks.</summary>
-    private (float Share, float Age) Time(float blend) { float age = Math.Max(0, _arms.Since - 1 + blend); return (_arms.Long > 0 ? Math.Clamp(age / _arms.Long, 0, 1) : 0, age); }
+    private (float Share, float Age) Time(float blend) { float age = Math.Max(0, _arms.Since - 1 + (_arms.Sticks > 0 ? 1 : blend)); return (_arms.Long > 0 ? Math.Clamp(age / _arms.Long, 0, 1) : 0, age); }
 
     /// <summary>The weapon in the space of the eyes.</summary>
     public Matrix4x4 Weapon(float blend)
@@ -78,11 +80,13 @@ internal sealed class Hold
             case Act.Insert: return load + P(0, -.004f * Bump(.6f, .78f, 1, t), 0, -1.5f * Bump(.6f, .78f, 1, t), 0, 1.2f * Bump(.6f, .8f, 1, t));
             case Act.Close: return Pose.Mix(load, rest, Smooth(.35f, 1, t)) + P(0, .02f * Bump(.05f, .3f, .7f, t), 0, 9 * Bump(.05f, .32f, .7f, t), 0, 0);
             case Act.Butt: return Along([new(0, rest), new(.20f, P(.24f, -.02f, -.16f, 52, 34, 30)), new(.36f, P(-.02f, -.10f, -.46f, 8, 98, 74)), new(.52f, P(-.12f, -.16f, -.42f, 2, 112, 80)), new(1, rest)], t);
-            case Act.Raise: return Pose.Mix(hip, _arms.Left ? P(-.26f, .06f, -.34f, 74, 40, 50) : P(.30f, .10f, -.32f, 78, -14, -24), Smooth(0, 15, age));
+            case Act.Raise: return Pose.Mix(hip, Pose.Mix(_arms.Left ? Low : High, Over, Smooth(16, 30, age)), Smooth(0, 13, age));
             case Act.Swing: case Act.Heavy:
-                bool heavy = _arms.Act == Act.Heavy, left = !_arms.Left; float hit = heavy ? .41f : .37f; var from = left ? P(-.26f, .06f, -.34f, 74, 40, 50) : P(.30f, .10f, -.32f, 78, -14, -24); if (heavy) from = P(.08f, .20f, -.26f, 100, 0, 0);
-                var through = heavy ? P(.02f, -.16f, -.58f, -42, 0, 0) : left ? P(.20f, -.14f, -.56f, -26, 10, 74) : P(-.12f, -.16f, -.56f, -30, -6, -62);
-                return Along([new(0, from), new(hit * .45f, from + P(0, .02f, .03f, 8)), new(hit, through), new(hit + .14f, through + P(0, -.03f, .01f, -6)), new(1, hip)], t);
+                bool heavy = _arms.Act == Act.Heavy, left = !_arms.Left; float hit = heavy ? .41f : .37f; var from = heavy ? Over : left ? Low : High;
+                // The head of the axe arrives in the middle of the picture. What it hits holds it for a moment; if it hits nothing, it goes on down.
+                var meets = heavy ? P(.05f, -.27f, -.47f, -64, -6, 3) : left ? P(-.14f, -.25f, -.48f, -58, 36, -14) : P(.24f, -.25f, -.48f, -58, -34, 18); var ends = heavy ? P(.02f, -.42f, -.46f, -88, 0, 0) : left ? P(.32f, -.34f, -.40f, -70, 62, -40) : P(-.16f, -.36f, -.42f, -78, -58, 40);
+                float pull = _arms.Sticks > 0 ? MathF.Sin(_arms.Sticks * 1.9f) : 0; if (_arms.Bit) ends = meets + P(.02f, .03f, .10f, 14, 0, 0); if (pull != 0) meets += P(0, 0, .004f * pull, 1.4f * pull, 0, 1.8f * pull);
+                return Along([new(0, from), new(hit * .45f, from + P(0, .02f, .03f, 8)), new(hit, meets), new(hit + .20f, ends), new(1, hip)], t);
             case Act.Guard: return Pose.Mix(hip, sights, Smooth(0, 8, age));
             case Act.Light: return rest + P(-.10f * Bump(0, .5f, 1.4f, t), .03f * Bump(0, .5f, 1.4f, t), .06f * Bump(0, .5f, 1.4f, t), 0, 18 * Bump(0, .5f, 1.4f, t), 0);
             case Act.Lit when weapon.Id == "lamp": return Pose.Mix(rest, P(.30f, .05f, -.58f, 12, -8, -8), Smooth(0, 16, age));
@@ -135,7 +139,7 @@ internal sealed class Hold
                 if (_arms.Act == Act.Insert) { var top = On(w, new(.012f, .085f, -.085f), new(.4f, 1, 0), new(-.3f, -.6f, -1), "pinch", 1); right = Mix(Mix(new(new(.24f, -.44f, -.16f), Quaternion.CreateFromYawPitchRoll(0, -.9f, 0), "pinch", 1), top, Smooth(.12f, .66f, t)), new(new(.24f, -.44f, -.16f), Quaternion.CreateFromYawPitchRoll(0, -.9f, 0), "pinch", 1), Smooth(.86f, 1, t)); }
                 return (fore, right);
             }
-            case "axe": { var right = On(w, default, new(.9f, 0, .3f), new(-.35f, 0, -1), "shaft", 1); bool two = _arms.Act is Act.Heavy or Act.Guard; return (two ? On(w, new(0, .30f, 0), new(-.8f, 0, .5f), new(.5f, 0, -1), "shaft", _arms.Act == Act.Guard ? Smooth(0, 8, age) : 1 - Smooth(.7f, 1, t)) : free, right); }
+            case "axe": { var right = On(w, default, new(.9f, 0, .3f), new(-.35f, 0, -1), "shaft", 1); bool two = _arms.Act is Act.Heavy or Act.Guard; return (two ? On(w, new(0, _arms.Act == Act.Heavy ? -.095f : .30f, 0), new(-.8f, 0, .5f), new(.5f, 0, -1), "shaft", _arms.Act == Act.Guard ? Smooth(0, 8, age) : Smooth(0, .14f, t) * (1 - Smooth(.7f, 1, t))) : free, right); }
             case "disturber": return (On(w, new(-.12f, 0, 0), new(-1, .2f, 0), new(.2f, .1f, -1), "cup", 1), On(w, new(.12f, 0, 0), new(1, .2f, 0), new(-.2f, .1f, -1), "cup", 1));
             case "dynamite": case "bottle": case "lamp":
             {
