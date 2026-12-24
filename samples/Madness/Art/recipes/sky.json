@@ -1,0 +1,18 @@
+{
+  "globals": {
+    "sunward": [0, 1, 0, 1], "sunshine": [1, 1, 1, 0], "skylight": [0.4, 0.5, 0.6, 0.5], "windborne": [0, 0, 0, 0], "breeze": [1, 0, 2, 1], "treadat": [0.039, 0, 0, 0],
+    "crust": "2d", "tread": "2d"
+  },
+  "surfaces": {
+    "sky_ground": { "source": "sky/ground.generated.glsl" },
+    "sky_block": { "source": "sky/block.generated.glsl" },
+    "sky_dome": { "source": "sky/dome.glsl", "lighting": "unlit", "parameters": { "zenith": [0.1, 0.2, 0.5, 0.2], "horizon": [0.5, 0.6, 0.8, 1], "glow": [1, 0.8, 0.5, 0], "below": [0.6, 0.6, 0.7, 0] }, "textures": { "vapour": "2d" } },
+    "sky_flake": { "source": "sky/flake.glsl", "vertex": "sky/flake.vert.glsl", "parameters": { "carry": [0, 0, 0, 1], "gust": [0, 0, 0, 1], "gaze": [0, 0, -1, 0], "mote": [0] } },
+    "sky_stream": { "source": "sky/stream.glsl", "lighting": "unlit", "parameters": { "plot": [0, 0, 192, 0], "span": [0, 1, 1, 5], "waves": [1, 1, 1, 1] }, "textures": { "heights": "2d" } },
+    "sky_breath": { "source": "sky/breath.glsl", "lighting": "unlit", "parameters": { "lampat": [0, 0, 0, 0], "lampway": [0, 0, -1, 0] } },
+    "sky_mist": { "source": "sky/mist.glsl", "lighting": "unlit", "parameters": { "body": [0.4, 1, 0, 51.2], "lampat": [0, 0, 0, 0], "lampway": [0, 0, -1, 0], "friend": [0, 0, 0, 0] }, "textures": { "still": "2d" } }
+  },
+  "screens": {
+    "sky_film": { "source": "sky/film.glsl", "parameters": { "look": [0.02, 0.3, 0, 0] } }
+  }
+}
