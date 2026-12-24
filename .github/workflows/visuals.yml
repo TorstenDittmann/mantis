@@ -413,6 +413,9 @@ jobs:
       - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
         if: matrix.shard == 'post'
         run: dotnet run tests/crosstown-smoke.cs
+      - name: Raise three castles from their seeds and take a crown, and match every tick in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/castellan-smoke.cs
       - name: Compare The Storm's lightning and burning pier on the desktop and in the browser, and its trip in WebAssembly
         if: matrix.shard == 'weather'
         run: dotnet run -c Release tests/storm-smoke.cs

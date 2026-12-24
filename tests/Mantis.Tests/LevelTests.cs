@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using Mantis.Core;
+using MantisProject;
 using Xunit;
 
 namespace Mantis.Tests;
@@ -504,4 +505,16 @@ public class LevelTests
         Assert.Contains("MaxLot", Assert.Throws<ArgumentException>(() => new TownDesign(90, 90) { MinLot = 9, MaxLot = 12 }.Generate(1)).Message);
         Assert.Contains("turns", Assert.Throws<ArgumentException>(() => new PieceDesign(2, 2, [new("A", "", "", "", "") { Turns = 3 }]).Generate(1)).Message);
     }
+
+    // Walls of tiles, a keep and a village on one navigation mesh, as a game would combine them.
+    [Fact]
+    public void EveryCastleCanBeTaken() => Parallel.For(0, 1000, seed =>
+    {
+        using var castle = new Castle(seed);
+        Assert.Equal(2, castle.Keys.Count);
+        // Behind the locks, the crown is out of reach. With all doors open, nothing is.
+        Assert.False(castle.Mesh.Reaches(castle.Start, castle.Crown)[0], $"Seed {seed}");
+        Assert.True(castle.Mesh.Reaches(castle.Start, castle.Keys[0])[0], $"Seed {seed}");
+        Assert.True(castle.Unreachable().Count == 0, $"Seed {seed}\n{castle.Walls}\n{castle.Keep}\n{castle.Village}");
+    });
 }

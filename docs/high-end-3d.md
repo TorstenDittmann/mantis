@@ -161,6 +161,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [The Metropolis](../samples/Metropolis) is the reference for a [crowd in a few draws](animation.md#skin-a-crowd-in-one-draw). A trip leads from a shopping street over a scramble crossing and through the traffic to a view of the skyline, with 150, 1,000 or 3,000 people.
 
+[Castellan](../samples/Castellan) is the reference for [levels from a seed](levels.md). Tiles make a castle wall, a dungeon makes the keep inside it and a town makes the village at its gate. A knight finds the keys and takes the crown of every castle.
+
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
 [Nightcap](../samples/Nightcap) is the reference for [dialogue, subtitles and translations](dialogue.md). An innkeeper talks in English, German or Japanese, and the player changes the language in the middle of a line.
