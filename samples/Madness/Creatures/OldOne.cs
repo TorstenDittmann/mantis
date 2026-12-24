@@ -37,7 +37,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
         Move(world);
     }
     // What it does in a fight, in the words of its acts.
-    private string? Now => Dead || !Foe ? Doing : Fight.Move switch { "stagger" => "recoil", "flee" => "retreat", "hold" => "grab", "shield" => "spread", "watch" => "listen", "stalk" or "jink" => null, "lurk" => "prowl", var move => move };
+    private string? Now => Dead || !Foe ? Doing : Fight.Move switch { "stagger" => "recoil", "flee" => "retreat", "hold" => "grab", "shield" => "spread", "watch" => "listen", "stalk" or "jink" => null, "lurk" => "prowl", "crawl" => "mourn", var move => move };
 
     // ---- How it looks
 

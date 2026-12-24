@@ -37,12 +37,16 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
 #ifdef MATERIAL_BRIGHT
     // The bolt was never blued. Oil has browned it a little.
-    blue = mix(bare * vec3(.86, .82, .74), bare, big);
+    bare *= vec3(.60, .575, .54); blue = mix(bare * vec3(.80, .74, .64), bare, big);
 #endif
     float scratch = smoothstep(.80, .86, grit(vec3(p.x * .09 + p.y * .12, p.y * 2.3 - p.x * .22, p.z * 1.9))) * smoothstep(.45, .7, mid) * fine;
     float gone = clamp(rub * wear.x * 1.35 + smear * wear.x + scratch * .5 * wear.x, 0., 1.);
     vec3 color = mix(blue, bare, gone);
     float rough = mix(.30 + .16 * mid, .24 + .14 * small, gone);
+#ifdef MATERIAL_BRIGHT
+    // Cold breath and grease keep it dull, it never shines like chrome.
+    rough = .46 + .20 * mid + .08 * (big - .5);
+#endif
     // The strokes of the file and of the polishing wheel run along the barrel.
     float strokes = grit(vec3(p.x * .15, p.y * 5.1, p.z * 5.1));
     rough += (strokes - .5) * .10 * fine;
@@ -96,7 +100,7 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(1., .72, cutin * (1. - far));
     float hand = smoothstep(.45, .7, big) * .5 + smoothstep(.1, .5, edge) * .5;
     color = mix(color, color * 1.25 + .004, smoothstep(.12, .5, edge) * wear.x);
-    float rough = mix(.50, .34, hand) + .06 * pore + .1 * cutin;
+    float rough = mix(.58, .44, hand) + .06 * pore + .1 * cutin;
     color *= mix(1., .45, corner);
     s.metallic = 0.;
 #elif defined(MATERIAL_PAPER)

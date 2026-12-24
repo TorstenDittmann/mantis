@@ -126,6 +126,9 @@
           0
         ]
       }
+    },
+    "arms_mark": {
+      "source": "arms/mark.glsl"
     }
   }
 }

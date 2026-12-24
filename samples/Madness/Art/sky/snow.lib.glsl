@@ -57,7 +57,7 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
         vec3 face = normalize(n + vec3(turn.x, 0., turn.y) * 1.5), glance = normalize(sunward.xyz + i.view); grain *= smoothstep(.90, .985, dot(face, glance)); n = normalize(mix(n, face, grain)); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
     }
     // Blood sinks in, darkest where most of it fell, and freezes to a dull gloss.
-    if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.); c = mix(c, c * vec3(.80, .16, .13), smoothstep(0., .35, soak)); c = mix(c, vec3(.17, .010, .010), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }
+    if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.); float old1 = 1. - textureLod(tread, p.xz * treadat.x, 0.).a; c = mix(c, c * mix(vec3(.80, .16, .13), vec3(.20, .42, .24), old1), smoothstep(0., .35, soak)); c = mix(c, mix(vec3(.17, .010, .010), vec3(.010, .030, .016), old1), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }
 
     // Where little lies, it lies in the hollows of what is below.
     float cover = amount >= .995 ? 1. : smoothstep(.42, .60, amount + (loose.a - .5) * .34 + (fine.a - .5) * .22 * near + (hollow - .5) * .2);

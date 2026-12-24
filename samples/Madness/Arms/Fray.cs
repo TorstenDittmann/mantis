@@ -214,7 +214,7 @@ internal sealed class Fray
         }
         if (Held is { } holder) { Grip = MathF.Min(1, Grip + .0035f + .0015f * Step); if (holder.Me.Dead) Free(); else hero.Yaw += Turns(hero.Yaw, holder.Me.Head - hero.Eye) * .08; }
         bool any = false; foreach (var being in world.Beings) any |= being.Foe && !being.Dead; Quiet = any ? 0 : Quiet + 1;
-        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce") Log.Add((world.Time, cue));
+        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "case" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce") Log.Add((world.Time, cue));
         if (Log.Count > 160) Log.RemoveRange(0, Log.Count - 128);
     }
     public static double Turns(double yaw, Vector3 way) { double turn = Math.Atan2(way.X, -way.Z) - yaw; return Math.Round(turn - Math.Round(turn / Math.Tau) * Math.Tau, 5); }
