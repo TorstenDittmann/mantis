@@ -304,9 +304,7 @@ public sealed class Structure
             writer.Write(body.Orientation.W);
             writer.Write(body.Sleeping);
         }
-        ulong hash = 14695981039346656037;
-        foreach (byte b in stream.GetBuffer().AsSpan(0, (int)stream.Length)) hash = (hash ^ b) * 1099511628211;
-        writer.Write(hash);
+        writer.Write(Fnv.Of(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
         return stream.ToArray();
     }
 
@@ -318,9 +316,7 @@ public sealed class Structure
     public static Structure Load(StructureDesign design, RigidWorld world, ReadOnlySpan<byte> save, float friction = .6f)
     {
         var structure = new Structure(design, world, friction, false);
-        ulong hash = 14695981039346656037;
-        foreach (byte b in save[..Math.Max(save.Length - 8, 0)]) hash = (hash ^ b) * 1099511628211;
-        if (save.Length < 20 || hash != MemoryMarshal.Read<ulong>(save[^8..])) throw new InvalidDataException("The structure save is damaged.");
+        if (save.Length < 20 || Fnv.Of(save[..^8]) != MemoryMarshal.Read<ulong>(save[^8..])) throw new InvalidDataException("The structure save is damaged.");
         using var reader = new BinaryReader(new MemoryStream(save.ToArray()));
         if (reader.ReadUInt32() != SaveMagic) throw new InvalidDataException("This is not a supported structure save.");
         if (reader.ReadUInt64() != design.Signature()) throw new InvalidDataException("The save belongs to another structure.");

@@ -53,6 +53,7 @@ internal sealed partial class GameProject
     {
         if (options is not ([_] or [_, "--title", _]))
             throw new ArgumentException("Expected new DIR [--title NAME].");
+        if (options[0].StartsWith('-')) throw new ArgumentException($"Unknown option '{options[0]}'. Expected new DIR [--title NAME].");
         var dir = new DirectoryInfo(options[0]);
         if (dir.Exists || File.Exists(dir.FullName))
             throw new ArgumentException("Choose a new project directory.");
@@ -144,7 +145,7 @@ internal sealed partial class GameProject
             args = CameraBookmarks.Expand(path, args);
         // A stale SDK selection should still allow the agent to call doctor.
         if (args is ["mcp"])
-            return AgentServer.Serve(Console.In, output, error, path, project: true);
+            return AgentServer.Serve(Console.In, output, error, path);
         string source = FindEngine(path);
         if (args is ["live", .. var live])
             return Live(path, source, live, output, error, token);

@@ -1,4 +1,5 @@
-using Mantis.LockedGate;
+using Mantis.Game;
+using MantisProject;
 using Xunit;
 
 namespace Mantis.Tests;
@@ -8,51 +9,51 @@ public class GateGameTests
     [Fact]
     public void IdleTickClearsPreviousEventsAndLeavesTheRoomUnchanged()
     {
-        var game = new GateGame();
+        var game = Start();
         var start = new GateState(2, 2, KeyStatus.OnFloor, GatePhase.Locked, null, false);
-        Assert.Equal(start, game.State);
+        Assert.Equal(start, game.Room);
         Assert.Equal(0, game.Tick);
         Assert.True(game.Events.IsEmpty);
 
-        game.Step(GateInput.Use);
-        AssertEvents(game, new GateEvent("use-rejected", "gate", "missing-key"));
+        game.Step(GameInput.Use);
+        AssertEvents(game, new GameEvent("use-rejected", "gate", "missing-key"));
         Assert.True(game.Step());
         Assert.Equal(2, game.Tick);
-        Assert.Equal(start, game.State);
+        Assert.Equal(start, game.Room);
         Assert.True(game.Events.IsEmpty);
     }
 
     [Theory]
-    [InlineData(GateInput.North, 2, 1, GateInput.East)]
-    [InlineData(GateInput.West, 1, 2, GateInput.West)]
-    public void InteriorAndOuterWallsBlockMovement(GateInput move, int x, int y, GateInput intoWall)
+    [InlineData(GameInput.North, 2, 1, GameInput.East)]
+    [InlineData(GameInput.West, 1, 2, GameInput.West)]
+    public void InteriorAndOuterWallsBlockMovement(GameInput move, int x, int y, GameInput intoWall)
     {
-        var game = new GateGame();
+        var game = Start();
         game.Step(move);
-        Assert.Equal((x, y), (game.State.X, game.State.Y));
+        Assert.Equal((x, y), (game.Room.X, game.Room.Y));
 
         game.Step(intoWall);
-        Assert.Equal((x, y), (game.State.X, game.State.Y));
-        AssertEvents(game, new GateEvent("move-blocked", "wall", "solid"));
+        Assert.Equal((x, y), (game.Room.X, game.Room.Y));
+        AssertEvents(game, new GameEvent("move-blocked", "wall", "solid"));
     }
 
     [Fact]
     public void KeyCannotBeUsedDiagonallyOrCollectedTwice()
     {
-        var game = new GateGame();
-        game.Step(GateInput.South);
+        var game = Start();
+        game.Step(GameInput.South);
         var onKey = new GateState(2, 3, KeyStatus.Held, GatePhase.Locked, null, false);
-        Assert.Equal(onKey, game.State);
-        AssertEvents(game, new GateEvent("moved", "player"), new GateEvent("key-collected", "key"));
+        Assert.Equal(onKey, game.Room);
+        AssertEvents(game, new GameEvent("moved", "player"), new GameEvent("key-collected", "key"));
 
-        game.Step(GateInput.Use);
-        AssertEvents(game, new GateEvent("use-rejected", "gate", "not-adjacent"));
-        Assert.Equal(onKey, game.State);
+        game.Step(GameInput.Use);
+        AssertEvents(game, new GameEvent("use-rejected", "gate", "not-adjacent"));
+        Assert.Equal(onKey, game.Room);
 
-        game.Step(GateInput.North);
-        game.Step(GateInput.South);
-        AssertEvents(game, new GateEvent("moved", "player"));
-        Assert.Equal(onKey, game.State);
+        game.Step(GameInput.North);
+        game.Step(GameInput.South);
+        AssertEvents(game, new GameEvent("moved", "player"));
+        Assert.Equal(onKey, game.Room);
     }
 
     [Fact]
@@ -60,24 +61,24 @@ public class GateGameTests
     {
         var game = StartOpening(delay: 3);
         var opening = new GateState(2, 2, KeyStatus.Consumed, GatePhase.Opening, 6, false);
-        Assert.Equal(opening, game.State);
-        AssertEvents(game, new GateEvent("key-consumed", "key"), new GateEvent("gate-opening", "gate"));
+        Assert.Equal(opening, game.Room);
+        AssertEvents(game, new GameEvent("key-consumed", "key"), new GameEvent("gate-opening", "gate"));
 
-        game.Step(GateInput.Use);
-        AssertEvents(game, new GateEvent("use-rejected", "gate", "opening"));
-        Assert.Equal(opening, game.State);
-        game.Step(GateInput.East);
-        AssertEvents(game, new GateEvent("move-blocked", "gate", "opening"));
-        Assert.Equal(opening, game.State);
+        game.Step(GameInput.Use);
+        AssertEvents(game, new GameEvent("use-rejected", "gate", "opening"));
+        Assert.Equal(opening, game.Room);
+        game.Step(GameInput.East);
+        AssertEvents(game, new GameEvent("move-blocked", "gate", "opening"));
+        Assert.Equal(opening, game.Room);
 
         game.Step();
-        AssertEvents(game, new GateEvent("gate-opened", "gate"));
-        game.Step(GateInput.Use);
-        AssertEvents(game, new GateEvent("use-rejected", "gate", "open"));
-        game.Step(GateInput.South);
-        AssertEvents(game, new GateEvent("moved", "player"));
-        Assert.Equal(KeyStatus.Consumed, game.State.Key);
-        Assert.Equal(GatePhase.Open, game.State.Gate);
+        AssertEvents(game, new GameEvent("gate-opened", "gate"));
+        game.Step(GameInput.Use);
+        AssertEvents(game, new GameEvent("use-rejected", "gate", "open"));
+        game.Step(GameInput.South);
+        AssertEvents(game, new GameEvent("moved", "player"));
+        Assert.Equal(KeyStatus.Consumed, game.Room.Key);
+        Assert.Equal(GatePhase.Open, game.Room.Gate);
     }
 
     [Fact]
@@ -93,43 +94,50 @@ public class GateGameTests
             game.Step();
             Assert.True(game.Events.IsEmpty);
         }
-        Assert.Equal(new GateGame().State, game.State);
+        Assert.Equal(Start().Room, game.Room);
     }
 
     [Fact]
     public void ExitEndsRunExactlyOnceAndResetMakesTheRoomPlayableAgain()
     {
         var game = StartOpening(delay: 1);
-        game.Step(GateInput.East);
-        AssertEvents(game, new GateEvent("gate-opened", "gate"), new GateEvent("moved", "player"));
-        game.Step(GateInput.East);
-        Assert.True(game.Step(GateInput.East));
-        AssertEvents(game, new GateEvent("moved", "player"), new GateEvent("completed", "exit"));
+        game.Step(GameInput.East);
+        AssertEvents(game, new GameEvent("gate-opened", "gate"), new GameEvent("moved", "player"));
+        game.Step(GameInput.East);
+        Assert.True(game.Step(GameInput.East));
+        AssertEvents(game, new GameEvent("moved", "player"), new GameEvent("completed", "exit"));
         Assert.True(game.IsComplete);
-        var finished = game.State;
+        var finished = game.Room;
 
-        Assert.False(game.Step(GateInput.West));
+        Assert.False(game.Step(GameInput.West));
         Assert.True(game.Events.IsEmpty);
         Assert.Equal(6, game.Tick);
-        Assert.Equal(finished, game.State);
+        Assert.Equal(finished, game.Room);
 
         game.Reset();
         Assert.Equal(0, game.Tick);
-        Assert.Equal(new GateGame().State, game.State);
+        Assert.Equal(Start().Room, game.Room);
         Assert.False(game.IsComplete);
-        Assert.True(game.Step(GateInput.South));
-        Assert.Equal(KeyStatus.Held, game.State.Key);
+        Assert.True(game.Step(GameInput.South));
+        Assert.Equal(KeyStatus.Held, game.Room.Key);
     }
 
-    private static GateGame StartOpening(int delay)
+    private static ProjectGame Start(int delay = ProjectGame.OpeningTicks)
     {
-        var game = new GateGame(delay);
-        game.Step(GateInput.South);
-        game.Step(GateInput.North);
-        game.Step(GateInput.Use);
+        var game = new ProjectGame(delay);
+        game.Reset();
         return game;
     }
 
-    private static void AssertEvents(GateGame game, params GateEvent[] expected) =>
+    private static ProjectGame StartOpening(int delay)
+    {
+        var game = Start(delay);
+        game.Step(GameInput.South);
+        game.Step(GameInput.North);
+        game.Step(GameInput.Use);
+        return game;
+    }
+
+    private static void AssertEvents(ProjectGame game, params GameEvent[] expected) =>
         Assert.Equal(expected, game.Events.ToArray());
 }

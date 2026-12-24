@@ -70,8 +70,8 @@ public sealed class RenderGraphTests
         Reject(new RenderNode(Stage.Opaque, Resource.Geometry, Resource.Atlas));
         Reject(new RenderNode((Stage)0, External, Resource.OpaqueColor));
         Reject(new RenderNode((Stage)99, External, Resource.OpaqueColor));
-        Reject(new RenderNode(Stage.Opaque, (Resource)65536, Resource.OpaqueColor));
-        Reject(new RenderNode(Stage.Opaque, External, (Resource)65536));
+        Reject(new RenderNode(Stage.Opaque, (Resource)(1 << 17), Resource.OpaqueColor));
+        Reject(new RenderNode(Stage.Opaque, External, (Resource)(1 << 17)));
         Reject(new RenderNode((Stage)13, External, Resource.OpaqueColor));
     }
 

@@ -122,8 +122,9 @@ public sealed class AccumulationTests
         scene.Views.Add(new CameraView(new RenderTexture(8, 8), scene.ViewProjection, Vector3.One));
         scene.Temporal = new TemporalAntialiasing();
         scene.AmbientOcclusion = new AmbientOcclusion();
+        scene.Splats.Add(new(SplatCloud.Build(new([default], [Quaternion.Identity], [Vector3.One], [1], [default]))));
         plan = RenderGraph.ForScene(scene);
-        Assert.Equal((int)RenderGraph.LastStage, plan.Stages.Length);
+        Assert.Equal((int)RenderGraph.LastStage - 1, plan.Stages.Length);
 
         // Without the resolve function nothing reads the layer, and the stages leave the plan.
         scene = Lit();

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
@@ -167,6 +168,29 @@ public class AssetTests
                 Load("""{"atlas":"moss.png"}""", _ => new MemoryStream(data)));
             Assert.Contains("moss.png", error.Message);
         }
+    }
+
+    [Fact]
+    public void ADamagedPngDoesNotTakeMemoryForItsClaim()
+    {
+        var bytes = Convert.FromBase64String(Sheet);
+        for (int length = 0; length < bytes.Length; length++)
+            Assert.Throws<InvalidDataException>(() => Assets.ReadPng(new MemoryStream(bytes[..length])));
+
+        // The header claims 4,096 by 4,096 pixels, and its checksum is right.
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(16), 4096);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), 4096);
+        uint crc = uint.MaxValue;
+        foreach (byte b in bytes.AsSpan(12, 17))
+        {
+            crc ^= b;
+            for (int i = 0; i < 8; i++) crc = (crc >> 1) ^ (crc & 1) * 0xedb88320;
+        }
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(29), ~crc);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var error = Assert.Throws<InvalidDataException>(() => Assets.ReadPng(new MemoryStream(bytes)));
+        Assert.Contains("too little data", error.Message);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1 << 20);
     }
 
     [Theory]

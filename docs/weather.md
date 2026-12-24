@@ -55,6 +55,29 @@ Each 60-tick window holds at most one lightning strike. Its odds follow the stor
 
 Play thunder from `SpatialSoundFor` at a position along `Direction`, and keep rain and wind loops whose volume and pitch follow `Conditions(Tick)`. They come from the tick, never from a wall clock. The gusts travel over the ground: `Wind(tick)` returns the [wind field](wind.md) that bends plants, `Conditions(tick)` reads it at the world origin and `Conditions(tick, position)` somewhere else. `Flash(tick)` returns the lightning brightness: three fading pulses over 24 ticks after each strike. `Render` copies it into `Weather.Lightning`.
 
+## Lightning bolts
+
+[![A bolt behind a shed in the rain, and splashes and drips around its roof](storm-effects.jpg)](../tests/storm-effects-fixture.cs)
+
+`LightningBolts` draws a branching bolt for each strike and lights the ground around the eye from it. Roofs, trees and people cast shadows in that light. Record the strikes in the tick, or build them again from the timeline.
+
+```csharp
+private readonly LightningBolts _bolts = new();
+private readonly List<WeatherEvent> _recent = [];
+
+// In Draw, after Scene.Lighting and Scene.LocalLights are set:
+_recent.Clear();
+_weather.Events(Tick - WeatherTimeline.FlashTicks, Tick, _recent);
+var strikes = _recent.Where(e => e.Kind == WeatherEventKind.Lightning)
+    .Select(e => LightningStrike.From(e, center: Vector3.Zero)).ToArray();
+_bolts.Draw(scene, TickAt(blend), strikes);
+```
+
+`From` puts the strike where its thunder comes from, seen from a fixed point such as the middle of the level. Strikes of the timeline are 300 to 5,000 units away, so the camera's far plane must reach them. For a strike on a tower, make your own: `new LightningStrike(tick, towerTop, seed)`. Its seed gives its shape, so a replay and a seek show the same bolt.
+
+- **Light.** One spotlight with a shadow covers `LightRadius` around the eye, 60 units by default. A larger radius makes its shadow coarser. It takes one place in the [shadow budget](local-lights.md#budget-shadows) and lasts 24 ticks. Set `Light` to zero to leave it out. The flash from the sky in `Weather.Lightning` stays and lights everything further away.
+- **Bolt.** `Width`, `Branches` and `Color` set its look. A distant bolt is drawn about a pixel and a half wide, so that it does not flicker.
+
 ## Clouds
 
 Give the scene a [cloud layer](atmosphere.md#clouds) from the timeline, and let the [day](day-night.md) light it.
@@ -142,6 +165,21 @@ var rain = new RainMap(256) { Lookup = path => _town.HighestHit(path.At(100), pa
 rain.Invalidate(new BatchBounds(min, max));   // the wall that fell
 ```
 
+### Splashes and drips
+
+`RainSplashes` lets rain splash where it lands and water drip from the edges of roofs, walls and branches of the level. It needs a [`RainMap`](#shelter-from-the-scene) for both.
+
+```csharp
+private readonly RainSplashes _splashes = new(radius: 10);
+
+// At the end of Draw, after _rain.Update(scene, ...):
+_splashes.Draw(scene);
+```
+
+Splashes follow `Weather.Rain` within the radius around the eye. Rooms and archways stay free of them. A drip starts where the rain map drops by 0.8 units or more, falls straight down and splashes. Edges drip on after the rain until `Weather.Wetness` is gone. Every drop follows from its place and `Lighting.EyeTime.W`, so a seek shows the same drops.
+
+`density` is the number of drops per second on a square unit in full rain, and `DripRate` the drips per second along a unit of edge. `Size` and `Color` set the look of the drops.
+
 ### Draw your own drops
 
 Set `Streaks` or `Flakes` to zero when a game draws its own. The haze, the slant under shelters and the rings still follow `Rain` and `Snow`. To have rings without any other rain, leave `Rain` at zero and set `Ripples`.
@@ -165,12 +203,12 @@ void unlit(inout Unlit u, SurfaceInput i) {
 - Falling rain and snow need `Scene.Atmosphere`. Use `Density = 0` for no fog. Camera views show wet surfaces but no falling drops.
 - `Shelters` are boxes that ignore the scene. Use a [`RainMap`](#shelter-from-the-scene) for holes, arches and turned roofs.
 - The edge of a mapped shelter is as wide as the spacing of the heights, 0.125 units by default. Smaller gaps can leak or close, and ground within that distance of a wall can look dry.
-- A map keeps only the highest surface on each path. Rain does not splash, drip or run off an edge.
+- A map keeps only the highest surface on each path. Rain does not run down walls, and drips follow edges only as finely as the map's spacing.
 - The map rests in dry weather. `Weather.Cover` then answers from the boxes alone.
 - Puddles follow a noise pattern, not the terrain. They appear on any level physical surface in the open.
 - Snow covers surfaces as a material. It adds no geometry, depth or footprints.
 - Rain ripples need `Rain` above zero and puddles, and run without an atmosphere.
-- Lightning lights surfaces but casts no shadows and draws no bolt.
+- The light of a bolt covers a circle around the eye. Beyond it only the flash without shadows remains. It does not light the fog.
 - Native Metal shaders were generated but not run on Apple hardware.
 
 ## Cost
@@ -197,6 +235,12 @@ The [yard test](../tests/weather-smoke.cs) renders a stone yard with a roof on t
 
 ```sh
 dotnet run tests/weather-smoke.cs -- --out artifacts/weather
+```
+
+The [storm test](../tests/storm-effects-smoke.cs) strikes behind a shed on the desktop and in the browser. It checks the bolt, the shadow of the roof, splashes in the open, drips along the edge and exact repeats after a seek. `StormEffectTests` cover the rest without a GPU.
+
+```sh
+dotnet run tests/storm-effects-smoke.cs
 ```
 
 The [village test](../tests/rain-map-smoke.cs) looks straight down on the ground around a room, an archway and 57 roofs, in rain and snow, with and without wind. Every pixel away from an edge must be dry or wet as `Weather.Cover` says, on the desktop and in the browser. It also checks that no drop falls in the closed room, that rain falls through the open roof, and that a frame repeats exactly after others. `RainMapTests` compare a map that followed the eye with one drawn from nothing. Add `-- --measure` for the times above.

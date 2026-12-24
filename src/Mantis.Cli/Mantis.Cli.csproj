@@ -13,8 +13,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Mantis.Game/Mantis.Game.csproj" />
-    <Compile Include="../Mantis.Desktop/HostRequest.cs" Link="HostRequest.cs" />
-    <ProjectReference Include="../../benchmarks/Mantis.Benchmarks/Mantis.Benchmarks.csproj" />
     <InternalsVisibleTo Include="Mantis.Tests" />
     <EmbeddedResource Include="Review/Assets/*;Live/*" LogicalName="%(Filename)%(Extension)" />
     <!-- Prepared surface functions compile against the engine's lit template. -->
@@ -28,7 +26,6 @@
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/wind.glsl" LogicalName="wind.glsl" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/season.glsl" LogicalName="season.glsl" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
-    <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>
   <!-- The packaged SDK has no CLI project to read its version from. -->
   <Target Name="WriteSdkVersion" BeforeTargets="GenerateNuspec;_GetPackageFiles">
@@ -56,6 +53,7 @@
     <None Include="../../src/Mantis.Rendering/Skies/*.cs;../../src/Mantis.Rendering/Skies/*.glsl;../../src/Mantis.Rendering/Skies/*.gz" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Skies/" />
     <None Include="../../src/Mantis.Rendering/Waters/*.cs;../../src/Mantis.Rendering/Waters/*.glsl;../../src/Mantis.Rendering/Waters/*.gz" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Waters/" />
     <None Include="../../src/Mantis.Rendering/Text/*.cs;../../src/Mantis.Rendering/Text/*.gz;../../src/Mantis.Rendering/Text/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Text/" />
+    <None Include="../../src/Mantis.Rendering/Splats/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Splats/" />
     <None Include="../../src/Mantis.Rendering/Ui/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Ui/" />
     <None Include="../../src/Mantis.Gpu/*.cs;../../src/Mantis.Gpu/*.csproj;../../src/Mantis.Gpu/*.targets;../../src/Mantis.Gpu/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/" />
     <None Include="../../src/Mantis.Gpu/Native/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Native/" />

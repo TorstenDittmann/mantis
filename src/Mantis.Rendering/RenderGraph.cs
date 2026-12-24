@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Mantis.Rendering;
 
 /// <summary>
-/// Stable IDs shared by every host. Each consumes one nibble. New stages take
+/// Stable IDs that traces and saved measurements name. Each consumes one nibble. New stages take
 /// the next ID so older IDs stay unchanged. Execution order comes from the plan, not the ID.
 /// </summary>
 public enum FrameStage
@@ -45,7 +45,12 @@ public enum FrameStage
     /// What the renderer computes outside its passes: culling, the depth pyramid and skinning. Only GPU times name it.
     /// No plan contains it.
     /// </summary>
-    Compute
+    Compute,
+    /// <summary>
+    /// Captured scenes of <see cref="Scene.Splats"/>: sorted, blended in a layer of their own and laid over the opaque
+    /// world. Runs after the opaque pass, before transparent draws.
+    /// </summary>
+    Splats
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
@@ -72,7 +77,9 @@ public enum FrameResource
     /// <summary>Half-float RGBA sums that RenderPass.Accumulate batches added, one per pixel.</summary>
     AccumulationLayer = 16384,
     /// <summary>World color after the resolve function blended over it.</summary>
-    ResolvedColor = 32768
+    ResolvedColor = 32768,
+    /// <summary>World color with captured scenes over it, their layer and their depth in the world depth attachment.</summary>
+    SplattedColor = 65536
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -114,22 +121,22 @@ public sealed class RenderPlan
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
-    public const FrameStage LastStage = FrameStage.Resolve;
+    public const FrameStage LastStage = FrameStage.Splats;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
         FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion |
-        FrameResource.AccumulationLayer | FrameResource.ResolvedColor;
+        FrameResource.AccumulationLayer | FrameResource.ResolvedColor | FrameResource.SplattedColor;
     // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Hi-Z, contact shadows,
     // occlusion and reflections read the camera depth before or during the opaque pass, so they add
     // the depth prepass. Fog, soft edges, depth of field (Focus) and the accumulation and resolve stages read it afterwards.
     private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Prepass = 16, Views = 32, Fog = 64, Refract = 128,
         Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Soft = 4096,
-        Accumulation = 8192;
+        Accumulation = 8192, Splats = 16384;
     private const int EarlyDepth = Prepass | Occlusion | Reflect, LateDepth = Fog | Focus | Soft | Accumulation;
     // A game uses a handful of the possible plans, so each is built on first use. One key always gives one plan.
-    private static readonly RenderPlan?[] Plans = new RenderPlan?[16384];
+    private static readonly RenderPlan?[] Plans = new RenderPlan?[32768];
 
     /// <summary>
     /// True when the camera depth prepass holds every opaque surface rather than only shadow casters:
@@ -228,6 +235,17 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("A resolve function requires Scene.Lighting.");
             ArgumentNullException.ThrowIfNull(resolve.Shader);
             key |= Accumulation;
+        }
+        if (scene.DrawsSplats)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Scene.Splats requires Scene.Lighting.");
+            if (scene.Splats.Count > SplatInstance.Limit)
+                throw new ArgumentException($"A scene accepts at most {SplatInstance.Limit} splat instances.");
+            var view = scene.ViewProjection;
+            if (view.M14 == 0 && view.M24 == 0 && view.M34 == 0)
+                throw new ArgumentException("Scene.Splats needs a perspective camera.");
+            foreach (var splats in scene.Splats) splats.Validate();
+            key |= Splats;
         }
         if (scene.Weather is { } weather)
         {
@@ -409,7 +427,7 @@ public static class RenderGraph
             bool accumulate = batch.Passes == RenderPass.Accumulate;
             if (accumulate)
             {
-                if (scene.Resolve == null)
+                if (scene.Resolve == null && !scene.Debugged)
                     throw new ArgumentException("RenderPass.Accumulate requires Scene.Resolve to read the layer.");
                 if (batch.Mesh.Maps != null)
                     throw new ArgumentException("An accumulation draw takes plain vertices. Remove SurfaceMaps.");
@@ -501,7 +519,15 @@ public static class RenderGraph
         var copy = (key & (Refract | Alpha)) == (Refract | Alpha) ? FrameResource.RefractionColor : FrameResource.None;
         // Without a prepass, later depth readers sample a copy of the opaque pass's own depth.
         var opaqueDepth = !prepass && (key & LateDepth) != 0 ? FrameResource.SceneDepth : FrameResource.None;
-        nodes.Add(new(FrameStage.Opaque, world | occlusion, color | FrameResource.WorldDepth | copy | opaqueDepth));
+        // Captured scenes belong to the world behind glass and to the depth that later passes read.
+        bool splats = (key & Splats) != 0;
+        var after = copy | opaqueDepth;
+        nodes.Add(new(FrameStage.Opaque, world | occlusion, color | FrameResource.WorldDepth | (splats ? 0 : after)));
+        if (splats)
+        {
+            nodes.Add(new(FrameStage.Splats, Imports | color | FrameResource.WorldDepth, FrameResource.SplattedColor | after));
+            color = FrameResource.SplattedColor;
+        }
         world |= opaqueDepth;
         if ((key & Alpha) != 0)
         {
@@ -522,7 +548,7 @@ public static class RenderGraph
         var motion = FrameResource.None;
         if ((key & Motion) != 0)
         {
-            nodes.Add(new(FrameStage.Motion, Imports, FrameResource.MotionVectors));
+            nodes.Add(new(FrameStage.Motion, Imports | (splats ? FrameResource.SplattedColor : 0), FrameResource.MotionVectors));
             motion = FrameResource.MotionVectors;
         }
         if ((key & Post) != 0)
@@ -541,13 +567,15 @@ public static class RenderGraph
     public static RenderPlan Compile(params RenderNode[] nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        if (nodes.Length is 0 or > (int)LastStage) throw new ArgumentException($"Expected one to {(int)LastStage} render passes.");
+        // Every stage but Compute.
+        const int most = (int)LastStage - 1;
+        if (nodes.Length is 0 or > most) throw new ArgumentException($"Expected one to {most} render passes.");
         int declared = 0;
         var available = Imports;
         var produced = FrameResource.None;
         foreach (var node in nodes)
         {
-            if (node.Stage is < FrameStage.Shadow or > LastStage)
+            if (node.Stage is < FrameStage.Shadow or > LastStage or FrameStage.Compute)
                 throw new ArgumentException($"Unknown frame stage {node.Stage}.");
             int bit = 1 << (int)node.Stage;
             if ((declared & bit) != 0) throw new ArgumentException($"Duplicate stage {node.Stage}.");

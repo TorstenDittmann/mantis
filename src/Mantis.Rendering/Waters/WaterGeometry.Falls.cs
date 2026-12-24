@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Mantis.Core;
 
 namespace Mantis.Rendering;
@@ -11,7 +12,7 @@ public sealed partial class WaterGeometry
     private static SurfaceShader? _veilShader, _boilShader, _lidShader;
 
     private readonly List<Fall> _falls = [];
-    private readonly Dictionary<FloodedHull, Hold> _holds = [];
+    private readonly ConditionalWeakTable<FloodedHull, Hold> _holds = []; // Lets go of hulls that the game dropped.
     private ShaderMaterial? _veil, _boil, _hold, _lid;
 
     /// <summary>Whether waterfalls throw up spray and mist. Both are particles that sort with <see cref="Scene.SortTransparent"/>.</summary>
@@ -90,10 +91,12 @@ public sealed partial class WaterGeometry
         private readonly int _columns, _around;
         private readonly Mesh _sheet, _foam;
         private readonly float[] _speeds;
+        private readonly (float Deep, float Speed)[] _lip; // The water at the start of each column.
         private readonly DynamicInstances _layers = new([new(Matrix4x4.Identity, new(0, 1, 1, 1)), new(Matrix4x4.Identity, new(1, 1, 1, 1)), new(Matrix4x4.Identity, new(2, 1, 1, 1))]);
         private readonly DynamicInstances _placed = new(1);
         private readonly List<ParticleEmitter> _spray = [];
         private float _power = -1;
+        private (Vector3 Foot, float Reach, float Strength) _foamed;
         public readonly Waterfall Water;
         public ShaderMaterial? ShownVeil, ShownBoil;
 
@@ -103,6 +106,7 @@ public sealed partial class WaterGeometry
             _columns = Math.Clamp((int)MathF.Ceiling(water.Width / .3f), 6, 48);
             _around = 2 * _columns + 24;
             _speeds = new float[_columns + 1];
+            _lip = new (float, float)[_columns + 1];
             _sheet = Grid(_columns, Rows - 1);
             _foam = Grid(_around, Rings - 1);
         }
@@ -134,6 +138,8 @@ public sealed partial class WaterGeometry
             for (int column = 0; column <= _columns; column++)
             {
                 _speeds[column] = 1;
+                Water.Sheet((float)column / _columns, 0, blend, out _, out var first, out float deep);
+                _lip[column] = (deep, first.Length());
                 for (int row = 0; row < Rows - Before; row++)
                 {
                     Water.Sheet((float)column / _columns, row * end / (Rows - 1 - Before), blend, out _, out var velocity, out float thickness);
@@ -149,8 +155,7 @@ public sealed partial class WaterGeometry
                 {
                     float across = (float)column / _columns;
                     Water.Sheet(across, t, blend, out var at, out var velocity, out float thickness);
-                    Water.Sheet(across, 0, blend, out _, out var first, out float deep);
-                    float speed = first.Length();
+                    var (deep, speed) = _lip[column];
                     if (thickness > 0) _speeds[column] = Vector3.Dot(velocity, Water.Outward);
                     else
                     {
@@ -180,30 +185,36 @@ public sealed partial class WaterGeometry
             if (Water.Churn > .02f)
             {
                 var foot = Water.Foot;
-                float half = .5f * Water.Width, reach = Water.Reach, strength = Water.Churn;
-                vertices = _foam.Vertices;
-                for (int row = 0, v = 0; row < Rings; row++)
-                {
-                    float r = 4f * row * row / ((Rings - 1) * (Rings - 1));
-                    for (int column = 0; column <= _around; column++, v++)
-                    {
-                        // Around a line: along one side, around its end, and back.
-                        var (along, turn) = Around((float)column / _around, half);
-                        var away = Water.Across * turn.X + Water.Outward * turn.Y;
-                        var place = foot + Water.Across * along + away * (r * reach);
-                        vertices[v] = new(place, Vector3.Normalize(away + Vector3.UnitY), Vector4.One, new(r, strength));
-                    }
-                }
-                _foam.MarkVerticesChanged();
+                float half = .5f * Water.Width, reach = Water.Reach;
+                if (_foamed != (foot, reach, Water.Churn)) Foam(foot, half, reach, Water.Churn);
                 var room = new Vector3(half + 4 * reach, sway + .5f, half + 4 * reach);
                 _placed[0] = new(Matrix4x4.Identity, map);
                 if (Geometry.Visible(foot - room, foot + room, scene.ViewProjection))
                 {
-                    scene.Batches.Add(_placed.Bind(new(vertices, _foam.Indices) { Shading = boil }, RenderPass.Transparent) with { Bounds = new(foot - room, foot + room) });
+                    scene.Batches.Add(_placed.Bind(new(_foam.Vertices, _foam.Indices) { Shading = boil }, RenderPass.Transparent) with { Bounds = new(foot - room, foot + room) });
                     triangles += _foam.Indices.Length / 3;
                 }
             }
             return triangles;
+        }
+
+        private void Foam(Vector3 foot, float half, float reach, float strength)
+        {
+            var vertices = _foam.Vertices;
+            for (int row = 0, v = 0; row < Rings; row++)
+            {
+                float r = 4f * row * row / ((Rings - 1) * (Rings - 1));
+                for (int column = 0; column <= _around; column++, v++)
+                {
+                    // Around a line: along one side, around its end, and back.
+                    var (along, turn) = Around((float)column / _around, half);
+                    var away = Water.Across * turn.X + Water.Outward * turn.Y;
+                    var place = foot + Water.Across * along + away * (r * reach);
+                    vertices[v] = new(place, Vector3.Normalize(away + Vector3.UnitY), Vector4.One, new(r, strength));
+                }
+            }
+            _foam.MarkVerticesChanged();
+            _foamed = (foot, reach, strength);
         }
 
         // A stadium around the foot: the place along the line and the direction out of it. Half of the columns turn the ends.

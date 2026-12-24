@@ -266,7 +266,7 @@ internal sealed unsafe class X11Window : WindowBackend
     {
         XWarpPointer(_display, 0, _window, 0, 0, 0, 0, (int)Math.Round(x), (int)Math.Round(y));
         XFlush(_display);
-        if (!_grabbed) _lastX = int.MinValue;
+        if (!_relative) _lastX = int.MinValue;
         return true;
     }
 
@@ -696,8 +696,10 @@ internal sealed unsafe class X11Window : WindowBackend
         if (_grabbed)
         {
             int cx = _width / 2, cy = _height / 2;
-            if (x == cx && y == cy) return; // Our own warp.
-            EventQueue.Push(Event.Motion(x - cx, y - cy));
+            // Events count from the one before, because more can wait that happened before the last warp.
+            if (_lastX != int.MinValue && (x != cx || y != cy || !_relative)) EventQueue.Push(Event.Motion(x - _lastX, y - _lastY));
+            (_lastX, _lastY) = (x, y);
+            if (!_relative || x == cx && y == cy) return;
             XWarpPointer(_display, 0, _window, 0, 0, 0, 0, cx, cy);
             XFlush(_display);
             return;

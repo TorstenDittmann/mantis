@@ -226,14 +226,11 @@ public sealed class Swimmer
     /// <summary>FNV-1a over the position, velocity, mode and breath.</summary>
     public ulong Digest()
     {
-        ulong hash = 14695981039346656037;
+        var hash = new Fnv();
         Vector3 p = Motor.Feet, v = Motor.Velocity;
         foreach (float value in (ReadOnlySpan<float>)[p.X, p.Y, p.Z, v.X, v.Y, v.Z, Breath, (int)Mode])
-        {
-            uint bits = BitConverter.SingleToUInt32Bits(value);
-            for (int i = 0; i < 4; i++) hash = (hash ^ (bits >> (8 * i) & 0xFF)) * 1099511628211;
-        }
-        return hash;
+            hash.AddBytes(value);
+        return hash.Value;
     }
 }
 

@@ -123,6 +123,13 @@ return await Check.Run(async () =>
         return (page, errors, sockets);
     }
     static async Task<JsonNode> Room(IPage page) => JsonNode.Parse(await page.EvaluateAsync<string>("JSON.stringify(window.mantisRoom?.() ?? {})"))!;
+    static async Task<JsonNode> World(IPage page) => JsonNode.Parse(await page.EvaluateAsync<string>("""
+        async () => {
+            const runtime = getDotnetRuntime(0)
+            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+            return Mantis.Web.Program.Snapshot()
+        }
+        """))!;
     static async Task Until(IPage page, string condition)
     {
         try { await page.WaitForFunctionAsync($"() => {{ const room = window.mantisRoom?.(); return room && ({condition}); }}", null, new() { PollingInterval = 100 }); }
@@ -177,11 +184,24 @@ return await Check.Run(async () =>
         Check.Equal(1, (int)(await Room(second))["slot"]!);
         Say("the second player lost the connection and returned to the same seat");
 
-        for (int i = 0; i < 2; i++)
+        // Boules left in each hand. Both pages see all hands, and the higher number is right while one of them still predicts.
+        async Task<int[]> Left()
         {
-            await Task.Delay(400);
-            await Task.WhenAll(Throw(first, 520 + 60 * i), Throw(second, 480 + 40 * i), ThrowOnDesktop(400 + 90 * i));
+            var worlds = (await Task.WhenAll(World(first), World(second))).Select(world => world["state"]!).ToArray();
+            return [.. Enumerable.Range(1, 3).Select(player => worlds.Max(state => (int)state[$"player-{player}"]!["left"]!))];
         }
+        // A machine that stalls can swallow a press, as it would for a person, who then presses again.
+        int[] left = await Left();
+        int turns = 0;
+        for (; left.Any(n => n > 0) && turns < 12; turns++)
+        {
+            Say($"boules left {string.Join(", ", left)}");
+            await Task.WhenAll(left[0] > 0 ? Throw(first, 520) : Task.CompletedTask, left[1] > 0 ? Throw(second, 480) : Task.CompletedTask,
+                left[2] > 0 ? ThrowOnDesktop(400) : Task.CompletedTask);
+            await Task.Delay(1000);
+            left = await Left();
+        }
+        Check.That(left.All(n => n == 0), $"After {turns} turns the players still hold {string.Join(", ", left)} boules");
         string ended = Line("^Round 1 ended", 60);
         string hash = ended.Split(' ')[^1];
         var network = JsonNode.Parse(Line("^Round 1 network", 10).Split(": ", 2)[1])!;
@@ -227,13 +247,7 @@ return await Check.Run(async () =>
     var solo = await Open($"{pages.Url}index.html?tick={last}&capture=1");
     await solo.Page.WaitForSelectorAsync("body[data-ready]");
     Check.That(await solo.Page.EvaluateAsync<bool>("window.mantisRoom() === null"), "An offline game has no room");
-    var local = JsonNode.Parse(await solo.Page.EvaluateAsync<string>("""
-        async () => {
-            const runtime = getDotnetRuntime(0)
-            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-            return Mantis.Web.Program.Snapshot()
-        }
-        """))!;
+    var local = await World(solo.Page);
     Check.Equal((string)alone["state"]!["round"]!["hash"]!, (string)local["state"]!["round"]!["hash"]!);
     Check.That(solo.Sockets.Count == 0 && solo.Errors.Count == 0, string.Join('\n', [.. solo.Sockets, .. solo.Errors]));
     Say("the same export plays alone without a server");

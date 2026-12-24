@@ -61,7 +61,7 @@ jobs:
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
-          dotnet tool run mantis run locked-gate --verify --expect-complete
+          dotnet tool run mantis run --project samples/LockedGate --verify --expect-complete
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
         run: dotnet run tests/ci.cs -- headless

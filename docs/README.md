@@ -21,7 +21,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 
 - [Solids that can be cut and broken](cutting.md), again and again, with a blade or by a hard hit, and with a material of their own inside
-
+- [Soft bodies](soft-bodies.md) such as jelly, tires and creatures, which squash, keep their volume and spring back
 - [Dungeons, towns and tile layouts from a seed](levels.md), checked so that every room, key and exit can be reached
 
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, agents that avoid each other, and [jumps, climbs and drops](navigation.md#jump-climb-and-drop) that disappear with their ledge
@@ -93,6 +93,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 
 - [Photo scans](scans.md) split into parts with levels that load as needed, and credits that reach the exported game
+
+- [Captured scenes](splats.md) as Gaussian splats, sorted together with models, with hand-placed colliders
 
 - [Clusters](clusters.md) for very dense scans, where every place of the surface picks its own detail (experimental)
 
