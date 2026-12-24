@@ -14,6 +14,16 @@ internal static class RigidMath
 
     public static float Length(Vector3 v) => MathF.Sqrt(Dot(v, v));
 
+    /// <summary>The cube root of a positive number by Newton's method. MathF.Cbrt can differ between platforms.</summary>
+    public static float CubeRoot(float value)
+    {
+        if (!(value > 0)) return 0;
+        // A third of the exponent is within a factor of two.
+        float root = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(value) / 3 + 709921077);
+        for (int i = 0; i < 4; i++) root = (2 * root + value / (root * root)) / 3;
+        return root;
+    }
+
     public static Vector3 Scale(Vector3 v, float s) => new(v.X * s, v.Y * s, v.Z * s);
 
     public static Vector3 Normalize(Vector3 v)

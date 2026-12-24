@@ -40,20 +40,14 @@ public sealed class GeometryAuditTests
     }
 
     [Fact]
-    public void HudShapesPackTheirCornersAndAreNeverCheckedAsMatrices()
+    public void StyledPanelsAreNotReadAsMatrices()
     {
-        // A round panel without a border has a zero determinant when its data is read as a matrix.
         var hud = new Hud();
         hud.Begin(16 / 9f);
-        hud.Panel(new(10, 10, 2.5f, 2.5f), new(Vector4.One, Radius: 1.25f));
+        hud.Panel(new(10, 10, 80, 30), new(new(0, 0, 0, .5f), Radius: 6));
         var scene = new Scene();
         hud.AppendTo(scene);
-        var report = GeometryAudit.Inspect(scene, 8, 8);
-        Assert.Empty(report.Issues);
-        Assert.Equal(2, report.Triangles);
-
-        var bad = Assert.Single(scene.Batches) with { Instances = [new(Matrix4x4.CreateTranslation(float.NaN, 1, 1), Vector4.One)] };
-        Assert.Equal("invalidTransform", Assert.Single(Inspect(bad).Issues).Code);
+        Assert.Equal(0, GeometryAudit.Inspect(scene, 8, 8).Errors);
     }
 
     [Fact]

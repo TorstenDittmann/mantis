@@ -150,8 +150,6 @@ public static class GeometryAudit
             // ParticleEmitter stores origin, velocity, lifetime and bounce data in the instance
             // matrix. Even an all-zero slot is valid. Its vertex program constructs the quad.
             bool particles = mesh.Shading is { } material && ParticleEmitter.UsesParticleData(material.Shader);
-            // A HUD instance packs its corners, shape and clip rectangle the same way. See ui.vert.wgsl.
-            bool hud = mesh.Ui != null;
             bool lit = world && !sky && (mesh.Material.HasValue || scene.Lighting.HasValue);
             CheckVertices(mesh, lit);
             CheckTriangles(vertices, indices);
@@ -173,7 +171,8 @@ public static class GeometryAudit
                         Issue("invalidParticle", i, "Non-finite particle parameters.",
                             "Check the spawn point, velocity, lifetime and collision response.");
                 }
-                else if (hud ? !Finite(model) : !ValidTransform(model, lit))
+                // Styled HUD items keep corners, radii and borders in the matrix.
+                else if (mesh.Ui != null ? !Finite(model) : !ValidTransform(model, lit))
                 {
                     Issue("invalidTransform", i, "Instance transform is non-finite, zero or invalid for lighting.",
                         "Rebuild the model matrix with finite values and nonzero scales for lit surfaces.");
@@ -181,7 +180,7 @@ public static class GeometryAudit
             }
 
             if (world) Measure(batch, bytes, triangles, before, cameraValid && !particles, sky, overlay: false);
-            if (overlay) Measure(batch, bytes, triangles, before, !hud, false, overlay: true);
+            if (overlay) Measure(batch, bytes, triangles, before, true, false, overlay: true);
             return true;
         }
 

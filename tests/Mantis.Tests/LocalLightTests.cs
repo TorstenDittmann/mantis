@@ -16,6 +16,8 @@ public sealed class LocalLightTests
     private static readonly LocalLight Spot = LocalLight.Spot(new(-4, 5, 6), new(1, 2, 3), 18,
         new(0, -4, 0), .2f, .6f, shadows: true);
 
+    private static readonly LocalLight Panel = LocalLight.Area(new(1, 2, 3), new(4), 9, new(0, 0, 2), 4, 2);
+
     private static Scene Lit(params LocalLight[] lights) => new()
     {
         Lighting = new Lighting(Matrix4x4.Identity, default, default, default, default),
@@ -71,7 +73,17 @@ public sealed class LocalLightTests
             Spot with { InnerAngle = Spot.OuterAngle },
             Spot with { OuterAngle = .1f },
             Spot with { OuterAngle = MathF.PI / 2 },
-            Spot with { InnerAngle = 0, OuterAngle = 1e-7f } // Both cosines round to 1.
+            Spot with { InnerAngle = 0, OuterAngle = 1e-7f }, // Both cosines round to 1.
+            Point with { Layers = 0x10000 },
+            Point with { ShadowLayers = -1 },
+            Point with { Falloff = -.1f },
+            Point with { Falloff = float.NaN },
+            Point with { Falloff = 4.1f },
+            Panel with { Direction = Vector3.Zero },
+            Panel with { Size = new(0, 1) },
+            Panel with { Size = new(1, float.NaN) },
+            Panel with { Up = Panel.Direction },
+            Panel with { Up = Vector3.Zero }
         ];
         var scene = Lit(Point, Spot, Point with { Range = .01f }, Spot with { InnerAngle = 0 });
         RenderGraph.ForScene(scene);
@@ -80,6 +92,45 @@ public sealed class LocalLightTests
             scene.LocalLights[3] = light with { Shadows = false };
             Assert.ThrowsAny<ArgumentException>(() => RenderGraph.ForScene(scene));
         }
+    }
+
+    [Fact]
+    public void LayersFalloffAndAreasTakeThreeMoreTexelsAheadOfTheClusterRanges()
+    {
+        var plain = new LocalLightBuffer();
+        plain.Update(Lit(Point with { Shadows = false }, Spot with { Shadows = false }));
+        Assert.Equal(8f, Header(plain, 1).W);
+        var buffer = new LocalLightBuffer();
+        buffer.Update(Lit(Point with { Shadows = false }, Spot with { Shadows = false, Falloff = 1 }, Panel, Point with { Shadows = false, Layers = 6 }));
+        Assert.Equal(16f + 12, Header(buffer, 1).W);
+        var fields = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
+        // Plain lights keep their kind, so programs only look for more where there is more.
+        Assert.Equal(new[] { 0f, 2, 2, -1 }, new[] { fields[1].W, fields[5].W, fields[9].W, fields[13].W });
+        Assert.Equal(new Vector4(LocalLight.AllLayers, .5f, 0, 0), fields[16 + 3]);
+        Assert.Equal(new Vector4(LocalLight.AllLayers, 0, 8, 0), fields[16 + 6]);
+        Assert.Equal(new Vector4(2, 0, 0, 0), Vector4.Abs(fields[16 + 7]));
+        Assert.Equal(new Vector4(0, 1, 0, 0), Vector4.Abs(fields[16 + 8]));
+        Assert.Equal(new Vector4(6, 0, 0, 0), fields[16 + 9]);
+        // The fog belongs to layer 1, which this light leaves out.
+        Assert.Equal(new[] { 1f, 0 }, new[] { fields[11].Z, fields[15].Z });
+    }
+
+    [Fact]
+    public void AnAreaLightFindsAnUpDirectionForItself()
+    {
+        Assert.Equal(Vector3.UnitY, Panel.Up);
+        Assert.Equal(Vector3.UnitZ, LocalLight.Area(default, new(1), 5, -Vector3.UnitY, 1, 1).Up);
+        Assert.Equal(Vector3.UnitX, LocalLight.Area(default, new(1), 5, -Vector3.UnitY, 1, 1, Vector3.UnitX).Up);
+    }
+
+    [Fact]
+    public void BatchesTakeSixteenLayers()
+    {
+        var scene = Lit(Point);
+        scene.Batches.Add(new Batch(Geometry.Cube, [new(Matrix4x4.Identity, Vector4.One)]) { Layers = LocalLight.AllLayers });
+        RenderGraph.ForScene(scene);
+        scene.Batches[0] = scene.Batches[0] with { Layers = 0x10000 };
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
     }
 
     [Fact]
