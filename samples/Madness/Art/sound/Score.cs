@@ -95,10 +95,11 @@ static class Score
                 for (int k = 0; k < 4; k++) { int a = k * 40, low = new[] { 38, 38, 41, 37 }[k]; s.Note(Trombone, a, low + 6, 9, .85, .04, .5).Note(Horn, a, low + 13, 9, .85, .04, .5).Note(Tuba, a, low, 9, .85, .04, .5).Note(Trombone, a + 20, low + 7, 5, .9, .04, .4).Note(Horn, a + 20, low + 14, 5, .9, .04, .4).Note(Tuba, a + 20, low - 1, 5, .9, .04, .4); for (int i = 0; i < 10; i++) s.Note(ViolinsShort, a + 30 + i, 74 + i % 3 + i * .5, .6, .5 + .05 * i, 0, .1); s.Note(ViolinsShake, a, low + 37, 28, .55, 2, 1).Note(ViolinsShake, a, low + 38, 28, .5, 2, 1); }
             }));
 
-        // The thing from below. Brass that slides, seven beats that roll, and the call in a throat that is too large for it.
+        // The thing from below. Brass that slides, and the call in a throat that is too large for it.
         Piece("shoggoth", -18, Of(.31, 112, Stone, .3, s =>
             {
-                for (int bar = 0; bar < 16; bar++) { int a = bar * 7; foreach (var (b, f) in new[] { (0, .95), (2, .6), (4, .8), (5, .6) }) s.Put(Hit(f > .9 ? "VSCO 1 Percussion/drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff_1" : "VSCO 1 Percussion/drums/bass/bdrum_f_1", .62, f > .9 ? -12 : -18), a + b, .9).Note(BassShort, a + b, 28 + bar / 4 % 2, .9, f, 0, .3); }
+                // No drum: the arms of the thing itself strike the time, and the music keeps out of their way. One low stroke of the bows in four bars says that it goes on.
+                for (int bar = 0; bar < 16; bar += 4) s.Note(Bass, bar * 7, 26 + bar / 8, 26, .4, 4, 5);
                 for (int k = 0; k < 4; k++) s.Note(Tuba, k * 28, 26, 27, .6, 3, 3, t => .16 * t).Note(Bass, k * 28, 26, 27, .5, 3, 3, t => .16 * t);
             }, 1),
             Of(.31, 112, Stone, .4, s => { for (int k = 0; k < 4; k++) for (int j = 0; j < 4; j++) s.Note(Trombone, k * 28 + j * .4, 44 + j * 1.1, 24, .6, 1.5, 2, t => .18 * t + .25 * Sin(1.7 * t + j)).Note(CellosShake, k * 28 + j * .5, 38 + j, 25, .5, 2, 2, t => .18 * t); }),
