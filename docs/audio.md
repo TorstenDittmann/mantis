@@ -201,7 +201,7 @@ public override void Loops(AudioLoops loops) =>
 
 `Place` returns the sound to play. A sound in the listener's own space is unchanged apart from its bus. A sound in another space searches up to three portals for the most open path. With no open path it gets `WallOcclusion`, 1 by default: half the gain and a 600 Hz low-pass. Through open portals the occlusion falls to `PortalLoss` per portal, 0.15 by default, and the sound moves so that it arrives from the first portal on the listener's side, at the length of the path around the walls. A half-open door sits between the two. The stronger of the sound's own `Occlusion` and the computed one applies, a sound with its own `Bus` keeps it, and a sound without a position passes through untouched, so non-diegetic music stays dry. `Trace` returns the same path, distance and occlusion for a HUD, a test or the game's state.
 
-Everything here is a function of the rooms, the portals' openness and the positions, so replays send the same commands. The environment adds one bus and changes its reverb's settings, which glide within a block. Up to 32 rooms and 64 portals fit. Rooms are axis-aligned boxes. Give a curved or diagonal space several boxes, with open portals between them.
+Everything here is a function of the rooms, the portals' openness and the positions, so replays send the same commands. The environment adds one bus and changes its reverb's settings, which glide within a block. Up to 32 rooms and 64 portals fit. `Sound` holds the same rooms and portals for the [hearing of an AI](ai.md#hear-around-corners). Rooms are axis-aligned boxes. Give a curved or diagonal space several boxes, with open portals between them.
 
 ## Underruns
 

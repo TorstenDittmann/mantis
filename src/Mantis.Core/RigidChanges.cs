@@ -22,6 +22,28 @@ public sealed partial class RigidWorld
     /// <summary>Whether an id belongs to a body that has not been removed.</summary>
     public bool Contains(int id) => (uint)id < (uint)_bodies.Count && !_bodies[id].Removed;
 
+    /// <summary>One more than the highest id so far.</summary>
+    internal int BodySlots => _bodies.Count;
+
+    /// <summary>Whether a dynamic body lies still.</summary>
+    internal bool Rests(int id) => _bodies[id] is { Removed: false, Disabled: false, Sleeping: true, Motion: RigidMotion.Dynamic };
+
+    /// <summary>Upright boxes that enclose a body. See <see cref="Fracture.Cover"/>.</summary>
+    internal PhysicsBox[] Cover(int id, float strip)
+    {
+        var b = _bodies[id];
+        var boxes = new List<PhysicsBox>();
+        for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
+        {
+            var part = _parts[i];
+            if (part.Shape.Hull is { } hull)
+                boxes.AddRange(Fracture.Cover(hull, b.Center + RigidMath.Rotate(b.Rotation, part.LocalPosition),
+                    RigidMath.Normalize(b.Rotation * part.LocalRotation), strip));
+            else boxes.Add(PhysicsBox.FromBounds(part.Min, part.Max));
+        }
+        return [.. boxes];
+    }
+
     /// <summary>
     /// Turn a body into another motion type where it stands, such as a wall that comes loose. It keeps its pose and
     /// id. Anything that rests on it wakes.
