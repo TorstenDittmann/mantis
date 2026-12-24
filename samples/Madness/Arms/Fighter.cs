@@ -131,7 +131,7 @@ internal sealed class Fighter(Being me, Style style)
     // It counts the shots. While the bolt is back or the rifle is being loaded nobody can shoot, and that is when it comes.
     private void Heed(World world, Being? prey, Vector3 way, float far)
     {
-        if (!Style.Clever || prey != null || Dazzled > 0 || Beaten || _mood is not (Mood.Stalk or Mood.Close or Mood.Shield) || far is < 3.2f or > 13) return; var arms = world.Arms;
+        if (!Duel || prey != null || Dazzled > 0 || Beaten || _mood is not (Mood.Stalk or Mood.Close or Mood.Shield) || far is < 3.2f or > 13) return; var arms = world.Arms;
         if (arms.Now?.Id != "rifle" || arms.Since != 7 || arms.Act is not (Act.Fire or Act.Open) || !world.Fray.Dice.Chance(Knows("bullet") > 0 ? .8f : .45f) || !world.Level.Sees(Me.Head, world.Hero.Eye) || !world.Fray.Ask(this)) return;
         _turnBegan = world.Tick; _marked = false; _calm = 0; if (far <= 8.4f && Arms() >= 3 && Style.Blows.FirstOrDefault(b => b.Name == "rush") is { } rush) Begin(world, rush, .72f); else Be(Mood.Close);
     }
@@ -194,7 +194,7 @@ internal sealed class Fighter(Being me, Style style)
     private bool Choose(World world, float far, float up)
     {
         Span<float> often = stackalloc float[Style.Blows.Length]; float sum = 0; int arms = Arms();
-        for (int i = 0; i < often.Length; i++) { var b = Style.Blows[i]; bool fits = far >= b.Near && far <= b.Far && arms >= b.Arms && (b.Name != "grasp" || world.Fray.Step > 0 || _prey != null); if (b.Name == "throw" && (world.Tick - _turnBegan < 50 || world.Air.Deep > .5f || far > world.Fray.View)) fits = false; if (b.Name == "rush" && world.Tick - _turnBegan < 20) fits = false; often[i] = !fits ? 0 : _marked && b.Name == "grasp" ? 12 : _marked && b.Name == "throw" ? 0 : b.Often; sum += often[i]; }
+        for (int i = 0; i < often.Length; i++) { var b = Style.Blows[i]; bool fits = far >= b.Near && far <= b.Far && arms >= b.Arms && (b.Name != "grasp" || world.Fray.Step > 0 || _prey != null); if (b.Name == "throw" && (world.Tick - _turnBegan < 50 || world.Air.Deep > .5f || Duel && far > world.Fray.View)) fits = false; if (b.Name == "rush" && world.Tick - _turnBegan < 20) fits = false; often[i] = !fits ? 0 : _marked && b.Name == "grasp" ? 12 : _marked && b.Name == "throw" ? 0 : b.Often; sum += often[i]; }
         // Whoever can still come closer waits for the better blow.
         if (sum <= 0) return false; if (far > 3 && !world.Fray.Dice.Chance(.06f)) return false;
         Begin(world, Style.Blows[world.Fray.Dice.PickWeighted(often)], 1); return true;
@@ -214,7 +214,7 @@ internal sealed class Fighter(Being me, Style style)
         {
             // It follows the player with its eyes until shortly before the blow. Whoever moves in that last moment escapes.
             // In the sights it breaks off now and then, so that the shot goes past, and comes for good.
-            if (into == -12 && blow.Name == "rush" && !_feinted && prey == null && Knows("bullet") >= 2 && world.Arms.Aimed > .6f && world.Fray.Aimed(Me.Head, .985f) && world.Fray.Dice.Chance(.45f)) { _feinted = true; _side = -_side; _after = Mood.Close; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); return; }
+            if (Duel && into == -12 && blow.Name == "rush" && !_feinted && prey == null && Knows("bullet") >= 2 && world.Arms.Aimed > .6f && world.Fray.Aimed(Me.Head, .985f) && world.Fray.Dice.Chance(.45f)) { _feinted = true; _side = -_side; _after = Mood.Close; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); return; }
             if (into < -11) { Reach = at + new Vector3(0, 1, 0); Me.Look(way, .14); } Walk(world, blow.Name == "rush" || far < blow.Reach * .8f || far < .01f ? default : Scale(way, 1 / far), Style.Walk * .8f); return;
         }
         if (into < blow.Strike)
@@ -270,7 +270,7 @@ internal sealed class Fighter(Being me, Style style)
     {
         if (_since == 1) world.Fray.Done(this, 1.2f); var to = _leave is { } end ? end - Me.Feet : Scale(way, -1); to.Y = 0; float n = Length(to); Walk(world, n < .1f ? default : Scale(to, 1 / n), Style.Run);
         if (_leave != null) { if (n < 2 || far > world.Fray.View * 1.6f && _since > 120) { Me.Foe = false; world.Say("gone", Me.Feet, who: Me.Id); } return; }
-        if (_since > 60 && far > MathF.Min(22, world.Fray.View * 1.4f) || _since > 260) { Call(world); _calm = Duel ? world.Fray.Dice.Next(200, 380) : 120; _side = -_side; Be(Mood.Stalk); }
+        if (_since > 60 && far > MathF.Min(22, world.Fray.View * 1.4f) || _since > 260) { Call(world); _calm = Duel ? world.Fray.Dice.Next(200, 380) : 120; if (Duel) _side = -_side; Be(Mood.Stalk); }
     }
 
     // ---- Roofs and canvas
