@@ -86,8 +86,11 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Signs(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); var it = It(w, Round.At(Round.Length - 22), 0); if (!it.Foe) it.Chase(Chase.Along(Round, Round.Length - 22, Round.Length - 7, 2)); (me._lead, me._ahead) = (null, 0); Danforth(w).Follow(() => w.Hero.Feet, 1.6f, 5.6f);
+        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); w.Blow(w.Air with { Mist = .55f }, 1); var it = It(w, Round.At(Round.Length - 22), 0); if (!it.Foe) it.Chase(Chase.Along(Round, Round.Length - 22, Round.Length - 7, 2)); (me._lead, me._ahead) = (null, 0); Danforth(w).Follow(() => w.Hero.Feet, 1.6f, 5.6f);
         for (int i = 0; i < Burrows.Wrong.Length; i++) { var path = Burrows.Wrong[i]; Chase.Bar(w, path, path.Length * .4f, i % 2 == 0 ? "low" : "high"); Chase.Bar(w, path, path.Length * .66f, i % 2 == 0 ? "left" : "right"); }
+        // Birds live where the air is warm. Two stand in each wrong mouth, and whoever comes near drives them deeper into it.
+        var birds = new List<(Being Bird, Path Path, float S, float Side)>(); for (int i = 0; i < Burrows.Wrong.Length; i++) for (int k = 0; k < 2; k++) { var path = Burrows.Wrong[i]; float s = 5.2f + k * 1.7f, side = k == 0 ? -.9f : .9f; birds.Add((w.Bring(new Penguin($"mouth-{i}-{k}", w.Level.Floor(path.At(s) + path.Right(s) * side + new Vector3(0, .5f, 0)), i * 2 + k * 1.3f, true)), path, s, side)); }
+        me._each = x => { foreach (var (bird, path, s, side) in birds) { if (!bird.Arrived || path.Near(bird.Feet).S > s + 3 || Exact.Length(bird.Feet - x.Hero.Feet) > 6.5f) continue; bird.Go(3.2f, Chase.Along(path, s, MathF.Min(path.Length - 6, s + 11), 3)); x.Say("squawk", bird.Head, default, 1, bird.Id); } return true; };
         w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); w.Speak(Lines13.Which); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
     }
 
