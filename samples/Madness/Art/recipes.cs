@@ -38,13 +38,14 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         if (value is not JsonObject entries) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}' must be an object.");
         var target = whole[section] as JsonObject; if (target == null) whole[section] = target = [];
         foreach (var (name, entry) in entries)
-            if (!target.TryAdd(name, entry?.DeepClone()) && !JsonNode.DeepEquals(target[name], entry)) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
+            if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
 foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remove("matter_" + name);
 // Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT. Everything else is CC0, see ASSETS.md";
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+
 
 void Make(string made, string tool)
 {
