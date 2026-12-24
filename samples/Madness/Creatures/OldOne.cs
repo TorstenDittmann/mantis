@@ -55,6 +55,6 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); if (_motion.Bones[0].Name == null) return; float far = Vector3.Distance(at, sight.Eye); if (far > 900) return;
         bool near = far < 11; var pose = near ? _near ??= ElderLook.Near.CreatePose(SkinningMode.Gpu) : _far ??= ElderLook.Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
-        pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), 0, _motion.Glow, 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
+        pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), Math.Clamp(.65f - _frost, 0, 1), _motion.Glow, 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
     }
 }

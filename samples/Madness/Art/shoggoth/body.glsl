@@ -38,8 +38,8 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 n = cross(round, along) * (front ? -1. : 1.);
     if (front && a < .02 || tip && a > .985) n = vec3(0., 0., 1.);
     mat3 m = mat3(i.transform); p = i.origin + m * p; n = normalize(m * n);
-    vec3 focus = i.origin - m[2] * 1.1; float fore = front ? 1. - smoothstep(.95, 1.7, a) : 0., soft = .035 * i.data.w;
-    Foam f = foam(p, n, 0., focus, i.data.z, fore, i.data.w, slip.xyz, i.time, true); float high = soft * log(f.sum) * (front ? 1. : 1.);
+    vec3 focus = i.origin - m[2] * 1.1; float fore = front ? 1. - smoothstep(.95, 1.7, a) : 0., soft = softness * i.data.w, flesh = tissue(p, focus, fore, i.data.z, slip.xyz) * .10 * i.data.w;
+    Foam f = foam(p, n, 0., flesh, focus, i.data.z, fore, i.data.w, slip.xyz, i.time, true); float high = soft * log(f.sum) * (front ? 1. : 1.);
     if (front) high *= 1. - smoothstep(1.7, 2., a) * .3;
     p += n * high;
     // The rock presses the bubbles at the rim flat.
