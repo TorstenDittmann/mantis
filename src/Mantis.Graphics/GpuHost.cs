@@ -212,6 +212,7 @@ public partial class GpuHost : IDisposable
                 // Redraw every cached shadow tile, but keep which casters are known to stand still.
                 _staticValid = 0;
                 _sampledStatic = false;
+                _cloudNoiseDrawn = _cloudMapDrawn = false;
                 ResetHistory();
             }
         }
@@ -312,6 +313,7 @@ public partial class GpuHost : IDisposable
             // Cards read the wind too, but not the parameters of a vertex function before it.
             if (_impostors) PushGPUVertexUniformData(commands, 1, new byte[16], 16);
             RainMapBytes = 0;
+            DrawCloudMap(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);

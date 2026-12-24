@@ -353,7 +353,7 @@ public static unsafe partial class Api
         nint module = 0;
         string? hash = null;
         byte[]? text = null;
-        if (owner.Plan.Recording)
+        if (owner.Plan.Recording || info.AtFirstUse)
         {
             text = code.ToArray();
             if (owner.Cache != null) hash = Hash(code);
