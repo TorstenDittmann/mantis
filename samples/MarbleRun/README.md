@@ -4,7 +4,7 @@
 
 [![Marbles roll from a blue chute into a green bowl and drop into a glass pipe](../../docs/marble-run.jpg)](../../docs/shapes.md)
 
-Eight marbles race through a coil, down stairs, around a bowl, through a glass pipe and under three arches into a tray. Press Use to open the gate. The marbles settle a little differently before each start, so the order changes with the moment you choose.
+Eight marbles race through a coil, down stairs, around a bowl, through a glass pipe and under three arches into a tray. Press Space to open the gate. The marbles settle a little differently before each start, so the order changes with the moment you choose.
 
 The whole run is built from code with `Solid`, `Curve` and `Outline`. The only asset file is the font for the sign. Each solid gives the mesh that you see and the collider that the marbles touch.
 

@@ -23,7 +23,7 @@ public sealed class ProjectGame : Game
     private View? _view;
 
     public override string Title => "Marble Run";
-    public override bool Cinematic => true;
+    public override string ActionLabel => _opened == 0 ? "Open the gate" : "";
     public override bool SupportsViewSwitch => false;
     public override bool IsComplete => _finished.Count == Marbles && Tick >= _last + 240;
     public override Replay<GameInput> Replay { get; } = new([new(60, GameInput.None), new(61, GameInput.Use), new(Length, GameInput.None)]);

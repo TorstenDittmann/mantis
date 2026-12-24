@@ -98,8 +98,8 @@ internal sealed class View
         var target = Vector3.Lerp(new(0, 2.5f, 0), focus, near);
         var close = new Vector3(focus.X * .72f, focus.Y + 2.5f, focus.Z + 4.7f);
         var eye = Vector3.Lerp(new(1.2f, 5.6f, 12.4f), close, near);
-        // A tall screen needs more distance for the same width.
-        eye = target + (eye - target) * Max(1, 1.5f / aspect);
+        // The viewer can walk around the table, but not behind the backdrop. A tall screen needs more distance for the same width.
+        eye = target + Vector3.TransformNormal(eye - target, CreateRotationY(Math.Clamp(yaw, -1.2f, 1.2f))) * Max(1, 1.5f / aspect);
         _scene.ViewProjection = new CameraPose(eye, target, .72f).ViewProjection(aspect, .2f, 90);
         _scene.Lighting = new(Lighting.DirectionalShadow(Vector3.UnitY * 2, Sun, 14), new(eye, 0), new(Sun, 2.3f), default, default);
         for (int i = 0; i < ProjectGame.Marbles; i++) _marbles[i] = new(game.Marble(i, blend).Matrix, Paints[i]);
