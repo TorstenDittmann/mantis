@@ -14,7 +14,7 @@ namespace MantisProject;
 internal sealed class Album
 {
     /// <summary>What there is to photograph, by the names that <see cref="Fly.Sights"/> gives, and what Dyer writes below.</summary>
-    public static readonly (string Name, string Note)[] Plates = [("the round tower", "The tower. We were lower than its roof."), ("the ramparts", "The ramparts, which nobody built."), ("the dry river", "D. counted the bridges, and stopped.")];
+    public static readonly (string Name, string Note)[] Plates = [("the round tower", "The tower, from below its roof."), ("the ramparts", "The ramparts, which nobody built."), ("the dry river", "D. counted the bridges, and stopped.")];
     /// <summary>A plate below this has nothing on it.</summary>
     private const int Least = 3; private const float Wide = .070f, Tall = .0483f;
     private readonly RenderTexture?[] _taken = new RenderTexture?[Plates.Length]; private readonly CameraPose?[] _waits = new CameraPose?[Plates.Length]; private readonly int[] _good = new int[Plates.Length]; private readonly ShaderMaterial?[] _looks = new ShaderMaterial?[Plates.Length];
