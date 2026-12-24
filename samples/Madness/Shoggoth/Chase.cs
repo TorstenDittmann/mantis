@@ -109,6 +109,8 @@ internal sealed class Chase : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        // In the cave its light lies on the roof first, long before the thing itself is there.
+        if (world.Find<Shoggoth>("it") is { Lantern: > 0 } it) { float near = Math.Clamp(1.25f - Length(it.Feet - P) / 34, .12f, 1), beat = .8f + .2f * MathF.Sin(sight.Seconds * 1.1f); var to = it.Feet - P; float far = MathF.Max(1, Length(to)); foreach (float share in (float[])[.75f, .1f, -.6f]) sight.Lights.Add(LocalLight.Point(P + Scale(to, share * 8 / far) with { Y = 0 } + new Vector3(0, 4.9f, 0), new Vector3(.34f, .72f, .32f) * (it.Lantern * near * near * beat * (14 + 10 * share)), 15) with { Specular = .25f, Scatter = .2f }); }
         _signs ??= [.. Burrows.Forks.SelectMany(f => { float s = Burrows.Home.Near(f).S + 5.6f; return new[] { Sign(Burrows.Home, s, 1, 5), Sign(Burrows.Home, s, -1, 5) }; }), .. Burrows.Wrong.SelectMany((path, i) => new[] { Sign(path, 5.6f, 1, i == 1 ? 6 : 4), Sign(path, 5.6f, -1, i == 1 ? 6 : 4) })];
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
         for (int i = 0; i < 3; i++) if (Fell[i] >= 0)
