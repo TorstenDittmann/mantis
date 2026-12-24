@@ -99,7 +99,10 @@ internal sealed class AgentTools(string workspace)
             ["beforePickId"] = new("string", "pickId of a pick map from the before run at the review tick."),
             ["afterPickId"] = new("string", "pickId of a pick map from the after run at the review tick.")
         }),
-        ["export_web"] = new("Build a standalone playable web bundle from the local checkout and return its webId.", new()),
+        ["export_web"] = new("Build a standalone playable web bundle from the local checkout and return its webId.", new()
+        {
+            ["player"] = new("boolean", "Export the page for players: the game alone, without replay and debug controls. Leave it out for a bundle that review links to.")
+        }),
         ["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new()),
         ["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
         {
@@ -369,6 +372,7 @@ internal sealed class AgentTools(string workspace)
                 break;
             case "export_web":
                 command = ["export", "web", "--out", Artifact("web", id)];
+                if (args["player"]?.GetValue<bool>() == true) command.Add("--player");
                 break;
             case "benchmark":
                 command.Add("--headless");

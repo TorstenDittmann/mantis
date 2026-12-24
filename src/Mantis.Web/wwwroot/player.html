@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1013">
+  <title>Mantis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="loading">
+  <svg hidden>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m4 15 8-8 8 8"/></symbol>
+  </svg>
+  <main>
+    <canvas tabindex="0" aria-label="Game view">A browser with WebGPU is required to play.</canvas>
+    <div class="name" aria-hidden="true">Mantis</div>
+    <div class="notice" role="status" id="notice">
+      <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
+      <span id="loaded">Loading</span>
+    </div>
+    <nav aria-label="Sound and screen">
+      <button hidden id="mute" aria-label="Mute sound" aria-pressed="false"><svg><use href="#speaker"/></svg></button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen"><svg><use href="#expand"/></svg></button>
+    </nav>
+    <span id="look-hint">Click to look around</span>
+    <button hidden id="again">Play again</button>
+    <div class="touch">
+      <button data-input="north" aria-label="Forward"><svg><use href="#arrow"/></svg></button>
+      <button data-input="west" aria-label="Left"><svg><use href="#arrow"/></svg></button>
+      <button data-input="south" aria-label="Back"><svg><use href="#arrow"/></svg></button>
+      <button data-input="east" aria-label="Right"><svg><use href="#arrow"/></svg></button>
+    </div>
+    <div class="touch actions">
+      <button class="simple" data-input="use">Use</button>
+      <button class="command-only" data-command="Aim">Aim</button>
+      <button class="command-only" data-command="Fire">Fire</button>
+      <button class="command-only" data-command="Jump">Jump</button>
+      <button class="command-only" data-command="Interact">Interact</button>
+    </div>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

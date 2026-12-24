@@ -1,0 +1,56 @@
+/* The page of `mantis export web --player`: the game fills the window. */
+:root { color-scheme: dark; background: #0d1013; color: #f3f1ec; font: 500 14px/1.4 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+main { position: relative; height: 100%; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.idle canvas, .cinematic canvas { cursor: none; }
+.name { position: absolute; inset: 0 0 12%; display: grid; place-content: center; font-size: clamp(28px, 5vw, 60px); line-height: 1; text-align: center; }
+body:not(.loading) .name { display: none; }
+.notice {
+    position: absolute; left: 50%; top: 62%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    width: max-content; max-width: 86%; text-align: center; color: #b3b0a9; font-variant-numeric: tabular-nums;
+}
+.notice.error { color: #ffc0b8; font-size: 16px; }
+.loader { width: min(320px, 70vw); height: 3px; overflow: hidden; background: #ffffff1c; }
+.loader span { display: block; height: 100%; width: 0; background: currentColor; }
+.loader[aria-valuenow] span { width: calc(var(--share, 0) * 100%); transition: width .2s ease-out; }
+button {
+    border: 0; border-radius: 10px; background: #0d101399; color: inherit;
+    font: 600 14px/1 system-ui, sans-serif; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button:hover { background: #33383dd0; }
+button svg { width: 20px; height: 20px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* These fade while nobody moves the pointer. */
+nav { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(18px, env(safe-area-inset-top)); display: flex; gap: 6px; transition: opacity .4s; }
+nav button { width: 38px; height: 38px; }
+.loading nav, .cinematic nav, .idle nav:not(:focus-within) { opacity: 0; pointer-events: none; }
+#look-hint {
+    position: absolute; left: 50%; top: max(24px, env(safe-area-inset-top)); transform: translateX(-50%);
+    text-shadow: 0 1px 4px #000a; pointer-events: none; transition: opacity .4s;
+}
+body:not(.commands) #look-hint, .loading #look-hint, .looked #look-hint { opacity: 0; }
+#again { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 14px 22px; }
+.touch, body:not(.commands) .command-only, .commands .simple { display: none; }
+@media (pointer: coarse) {
+    #look-hint { display: none; }
+    body:not(.loading):not(.cinematic) .touch {
+        position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
+        display: grid; grid-template-columns: repeat(3, clamp(48px, 9vw, 68px)); grid-auto-rows: clamp(48px, 9vw, 68px); gap: 8px;
+    }
+    body:not(.loading):not(.cinematic) .touch.actions {
+        left: auto; right: max(16px, env(safe-area-inset-right));
+        grid-template-columns: repeat(2, clamp(64px, 11vw, 84px));
+    }
+    .touch button { touch-action: none; }
+    [data-input=north] { grid-column: 2; }
+    [data-input=west] { grid-column: 1; }
+    [data-input=west] svg { transform: rotate(-90deg); }
+    [data-input=south] svg { transform: rotate(180deg); }
+    [data-input=east] svg { transform: rotate(90deg); }
+    [data-input=use] { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
