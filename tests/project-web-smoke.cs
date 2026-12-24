@@ -1,5 +1,6 @@
 // Take a newly generated project from MCP to a static browser under a subpath.
 // Usage: dotnet run tests/project-web-smoke.cs
+// CI web: Export a project and take over its recorded run
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

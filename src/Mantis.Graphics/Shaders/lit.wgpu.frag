@@ -167,7 +167,7 @@ uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform vec4 cascadeSettings;
 uniform vec4 cloudLayer;
-uniform vec4 cloudMotion;
+uniform vec4 cloudMap;
 uniform vec4 weatherData[22];
 uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
@@ -191,7 +191,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeView;
     vec4 cascadeSettings;
     vec4 cloudLayer;
-    vec4 cloudMotion;
+    vec4 cloudMap;
     vec4 weatherData[22];
     // Matches ReflectionBuffer: this frame's camera and inverse, the previous frame's camera and
     // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
@@ -553,18 +553,27 @@ float softEdge() {
     return smoothstep(0., reach, gap);
 }
 
-// Shared with fog.frag: cloud cover over the ground plane and the sun's transmittance through it.
-float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
-    vec2 p = (xz - motion.xy * time) / motion.z;
-    float n = .5 * noise2(p) + .3 * noise2(p * 2.03 + 7.1) + .2 * noise2(p * 4.11 + 2.3);
-    return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
-}
-float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
-    if (NO_CLOUD_SHADOWS || layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
-    float t = (layer.x + .5 * layer.y - p.y) / l.y;
-    if (t <= 0.) return 1.;
-    float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
-    return mix(1., exp(-depth), motion.w);
+// Shared with fog.frag: the sun's light that passes the clouds on its way to a point. clouds.frag sums the optical depth
+// along the light above four heights of the layer. The map lies on the base of the layer, beside the light records.
+// The layer holds its base, its thickness and the corner of the map, and the map its texels per unit, its first
+// column, the light that passes beyond its edge and the strength of the shadow.
+float cloudShadow(vec3 p, vec3 l, vec4 layer, vec4 map) {
+    if (NO_CLOUD_SHADOWS || layer.y <= 0. || map.w <= 0. || l.y <= .01) return 1.;
+    float h = max((p.y - layer.x) / layer.y, 0.);
+    if (h >= 1.) return 1.;
+    vec2 at = (p.xz + l.xz * ((layer.x - p.y) / l.y) - layer.zw) * map.x - .5;
+    vec2 side = abs(at / 127.5 - 1.);
+    float inside = 1. - smoothstep(.85, .99, max(side.x, side.y));
+    float light = map.z;
+    if (inside > 0.) {
+        ivec2 texel = ivec2(at) + ivec2(int(map.y), 0);
+        vec2 f = fract(at);
+        vec4 depth = mix(mix(texelFetch(localLightData, texel, 0), texelFetch(localLightData, texel + ivec2(1, 0), 0), f.x),
+            mix(texelFetch(localLightData, texel + ivec2(0, 1), 0), texelFetch(localLightData, texel + ivec2(1, 1), 0), f.x), f.y);
+        int part = int(4. * h);
+        light = mix(light, exp(-mix(depth[part], part < 3 ? depth[part + 1] : 0., fract(4. * h))), inside);
+    }
+    return mix(1., light, map.w);
 }
 
 vec3 unitOr(vec3 v, vec3 fallback) {
@@ -632,7 +641,7 @@ float smokeLamp(int i, int smokeSlot, vec3 ray) {
 float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through) {
     // Zero without a sun, where clouds cast no shadow.
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    float clouds = cloudShadow(world, l, camera.w, cloudLayer, cloudMotion);
+    float clouds = cloudShadow(world, l, cloudLayer, cloudMap);
     clouds *= smokeSun(world + smokeBall.xyz + smokeBall.w * l);
     if (NO_CASCADES || cascadeView.w < .5) {
 #if defined(WGPU) && !defined(MAPPED)

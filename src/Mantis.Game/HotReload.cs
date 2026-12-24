@@ -19,6 +19,7 @@ public sealed partial class GameSession
     private int _historyLimit;
     private List<ScheduledInput<GameInput>>? _inputLog;
     private List<ScheduledInput<PlayerCommand>>? _commandLog;
+    private List<ScheduledInput<PartyCommand>>? _partyLog;
 
     /// <summary>
     /// Keep every applied input, live or recorded, so <see cref="Reload"/> can rebuild the current tick
@@ -58,7 +59,7 @@ public sealed partial class GameSession
     {
         lock (_historyGate)
         {
-            if (_inputLog == null && _commandLog == null) return null;
+            if (_inputLog == null && _commandLog == null && _partyLog == null) return null;
             var inputs = new JsonArray();
             bool hidden = false;
             int last = 0;
@@ -67,23 +68,29 @@ public sealed partial class GameSession
                 inputs.Add((JsonNode)new JsonObject { ["tick"] = tick, ["input"] = input });
                 last = tick;
             }
-            void AddCommand(int tick, PlayerCommand command)
+            PlayerCommand Hide(PlayerCommand command)
             {
-                if (System.Text.Rune.IsLetterOrDigit(command.Text) && command.Text.Value != 'x')
-                {
-                    command = command with { Text = new('x') };
-                    hidden = true;
-                }
-                Add(tick, command.ToJson());
+                if (!System.Text.Rune.IsLetterOrDigit(command.Text) || command.Text.Value == 'x') return command;
+                hidden = true;
+                return command with { Text = new('x') };
+            }
+            void AddCommand(int tick, PlayerCommand command) => Add(tick, Hide(command).ToJson());
+            void AddParty(int tick, PartyCommand party)
+            {
+                for (int i = 0; i < PartyCommand.MaxPlayers; i++) party = party.With(i, Hide(party[i]));
+                Add(tick, party.ToJson());
             }
             // While play goes back or replays, the log still holds the ticks after the current one.
+            foreach (var (tick, party) in _partyLog ?? [])
+                if (tick <= Game.Tick) AddParty(tick, party);
             foreach (var (tick, command) in _commandLog ?? [])
                 if (tick <= Game.Tick) AddCommand(tick, command);
             foreach (var (tick, input) in _inputLog ?? [])
                 if (tick <= Game.Tick) Add(tick, TraceData.Name(input));
             if (_stepping && Game.Tick > last)
             {
-                if (_commandLog != null && LastCommand != default) AddCommand(Game.Tick, LastCommand);
+                if (_partyLog != null && LastParty != default) AddParty(Game.Tick, LastParty);
+                else if (_commandLog != null && LastCommand != default) AddCommand(Game.Tick, LastCommand);
                 else if (_inputLog != null && LastInput != GameInput.None) Add(Game.Tick, TraceData.Name(LastInput));
             }
             return new JsonObject
@@ -95,7 +102,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Whether <see cref="Reload"/> can replay to the current tick without a checkpoint.</summary>
-    public bool HasInputHistory => (_inputLog != null || _commandLog != null) && !_historyCut;
+    public bool HasInputHistory => (_inputLog != null || _commandLog != null || _partyLog != null) && !_historyCut;
 
     partial void RestartHistory()
     {
@@ -108,7 +115,12 @@ public sealed partial class GameSession
         _historyCut = false;
         // Seek has reset the game or restored a checkpoint on the original recording.
         // Either way, the inputs consumed so far are the recording's first _next entries.
-        if (_commands != null)
+        if (_party != null)
+        {
+            _partyLog = [];
+            foreach (ref readonly var entry in _party.Inputs[.._next]) _partyLog.Add(entry);
+        }
+        else if (_commands != null)
         {
             _commandLog = [];
             foreach (ref readonly var entry in _commands.Inputs[.._next]) _commandLog.Add(entry);
@@ -122,7 +134,8 @@ public sealed partial class GameSession
 
     partial void RecordInput()
     {
-        if (_commandLog != null && LastCommand != default) Append(_commandLog, new(Game.Tick, LastCommand));
+        if (_partyLog != null && LastParty != default) Append(_partyLog, new(Game.Tick, LastParty));
+        else if (_commandLog != null && LastCommand != default) Append(_commandLog, new(Game.Tick, LastCommand));
         else if (_inputLog != null && LastInput != GameInput.None) Append(_inputLog, new(Game.Tick, LastInput));
     }
 
@@ -132,6 +145,7 @@ public sealed partial class GameSession
         lock (_historyGate)
         {
             _inputLog?.RemoveAll(entry => entry.Tick > tick);
+            _partyLog?.RemoveAll(entry => entry.Tick > tick);
             _commandLog?.RemoveAll(entry => entry.Tick > tick);
         }
     }
@@ -172,6 +186,7 @@ public sealed partial class GameSession
         {
             fresh.Reset();
             Game.CaptureTimeline().RestoreTo(fresh);
+            if (fresh is PartyGame party) party.Seats = ((PartyGame)Game).Seats;
             next.RestoreCheckpoint(running.CaptureCheckpoint());
             matched = JsonNode.DeepEquals(expected, Snapshot(fresh));
         }
@@ -203,7 +218,17 @@ public sealed partial class GameSession
     {
         fresh.Reset();
         int next = 0;
-        if (_commandLog != null)
+        if (_partyLog != null)
+        {
+            var game = (PartyGame)fresh;
+            while (fresh.Tick < tick)
+            {
+                var command = next < _partyLog.Count && _partyLog[next].Tick == fresh.Tick + 1
+                    ? _partyLog[next++].Input : default;
+                if (!game.StepValidated(command)) return;
+            }
+        }
+        else if (_commandLog != null)
         {
             var game = (CommandGame)fresh;
             while (fresh.Tick < tick)

@@ -1,6 +1,7 @@
 // PLAY-15. Digest random numbers, noise, easing, springs, slowed clocks and camera shake on the CPU, then in WebAssembly.
 // The browser must produce the same bits in every tick.
 // Usage: dotnet run tests/game-feel-web-smoke.cs
+// CI motion: Repeat random numbers, noise, slow motion and shake in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

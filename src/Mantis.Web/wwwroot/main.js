@@ -672,12 +672,12 @@ async function start() {
     const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
     const standalone = !live && !trace && !params.has('tick') && params.get('replay') !== '1';
     if (invitation && (!standalone || !game.Room)) throw new Error('An invitation opens a live game. Remove the replay from the address.');
-    // Rumble the controller the commands follow, where the Gamepad API offers dual-rumble.
+    // Rumble a player's controller, counted from 1, where the Gamepad API offers dual-rumble. 0 is the one the commands follow.
     runtime.setModuleImports('gamepad', {
-        rumble(strong, weak, duration) {
+        rumble(index, strong, weak, duration) {
             if (!navigator.getGamepads || document.hidden) return;
             try {
-                const pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard');
+                const pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard' && (!index || p.index === index - 1));
                 pad?.vibrationActuator?.playEffect('dual-rumble', {
                     duration, strongMagnitude: Math.min(1, Math.max(0, strong)), weakMagnitude: Math.min(1, Math.max(0, weak))
                 }).catch(() => {});

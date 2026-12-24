@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 shaders="scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
          mapped.vert mapped.frag cutout.vert cutout.frag custom.vert custommapped.vert legacy.vert legacymapped.vert \
-         litbaked.vert mappedbaked.vert custombaked.vert custommappedbaked.vert fog.vert fog.frag \
+         litbaked.vert mappedbaked.vert custombaked.vert custommappedbaked.vert fog.vert fog.frag clouds.frag \
          bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
          impostor.vert impostor.frag impostordepth.vert impostordepth.frag impostormotion.vert impostormotion.frag \
          taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag"
@@ -34,6 +34,7 @@ variant() { # shader: sets source, define and the functions that follow it
         impostor.frag) source=lit.frag; define=-DIMPOSTOR; append=impostor.glsl ;;
         impostordepth.frag) source=cover.frag; append=impostor.glsl ;;
         impostormotion.frag) source=cover.frag; define=-DMOTION; append=impostor.glsl ;;
+        fog.frag|clouds.frag) append=clouds.glsl ;;
         motionmapped.*) source=motion.${1#*.}; define=-DMAPPED ;;
     esac
 }

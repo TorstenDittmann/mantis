@@ -4,6 +4,7 @@
 // Its JPEG textures need Python 3 with Pillow.
 // Add --measure [WIDTH HEIGHT] instead for memory, uploads, the time with standbys and frame times, or --measure-cliff for the same
 // with a cliff of 1.5 million triangles. That one downloads about 80 MB from Poly Haven and checks it.
+// CI geometry: Compare a photo scan in parts with its source on both backends and find its credits in an export
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

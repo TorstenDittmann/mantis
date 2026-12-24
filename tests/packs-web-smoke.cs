@@ -4,6 +4,7 @@
 // Then draw one tick of Threshold with streamed textures and with embedded ones, which must match exactly. The page
 // also loses its graphics device: it draws the same picture on a new one, and says so when no device lasts.
 // Usage: dotnet run tests/packs-web-smoke.cs
+// CI web: Load separate asset files and packs in the browser and match the embedded export
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

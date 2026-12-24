@@ -1,3 +1,7 @@
 # Prepared sample assets and their sources are hashed byte for byte by the preparation receipts. Never convert line endings.
 samples/*/Assets/** -text
 samples/*/Art/** -text
+# Files of Aseprite, Tiled and LDtk, byte for byte.
+tests/fixtures/aseprite/** -text -whitespace
+tests/fixtures/tiled/** -text -whitespace
+tests/fixtures/ldtk/** -text -whitespace

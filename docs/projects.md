@@ -120,7 +120,7 @@ A scene contains a camera matrix, clear color, an optional RGBA atlas and ordere
 
 ### Smooth motion on fast displays
 
-Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. The frame rate is separate. While a game runs, desktop play draws at the display's refresh rate and the browser player draws on every `requestAnimationFrame` the device can keep up with. Every frame shows a moment between the last two ticks, so motion is as smooth as the display allows. There is nothing to turn on.
+Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. Avoid `float.Lerp`, `Vector3.Lerp` and `MultiplyAddEstimate` in `OnTick`: they round once on processors with fused multiply-add and twice in WebAssembly. Write `a + (b - a) * t`, which rounds the same everywhere. The frame rate is separate. While a game runs, desktop play draws at the display's refresh rate and the browser player draws on every `requestAnimationFrame` the device can keep up with. Every frame shows a moment between the last two ticks, so motion is as smooth as the display allows. There is nothing to turn on.
 
 The host passes `blend`, the fraction of a tick elapsed since the last step. A game that ignores it still runs, but its motion only advances 60 times per second. Use it in one of two ways:
 
