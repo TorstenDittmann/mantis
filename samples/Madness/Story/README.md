@@ -61,3 +61,12 @@ The text is that of *Astounding Stories*, 1936. These are its events and where t
 | The ramp, the violet mountains, the pass, what Danforth saw | Chapter 14 |
 
 What we add: Juno, the four notes as a dog's call, Gedney's diary, the four Old Ones that the two men kill, and the choice in chapter 6.
+
+## The notebook
+
+Outside of play everything happens on a real notebook on a table. `Notebook` holds what lies open, what is chosen and where the pencil points, in ticks. `Desk` draws the book, its leaves that turn, and the things beside it. `Pages` and `Menus` say what stands on each page, and `Sheet` writes it: pencil, print and red pencil, each mark with the moment at which the hand sets it. The shader `Art/story/paper.glsl` shows the marks up to that moment.
+
+- A new page is a method that fills a `Sheet`, or `pages.Set("name", sheet => ...)` for one that depends on the moment.
+- A new drawing is an entry in `Art/story/sketch.cs`: a small world of distance functions, a camera and a light. `dotnet run samples/Madness/Art/story/sketch.cs -- --look DIR NAME` draws it and writes a picture to look at. Commit the `.sketch` file.
+- `MAD_PAGE=draw:4,text:4` shows two pages, and `MAD_PRESS=down@60,interact@80` presses buttons in the menus.
+- `Hints` decides when the goal and the rounds are worth showing in play, `Overlay` draws them, the subtitles, the frost and the wounds. Nothing stays on the picture.

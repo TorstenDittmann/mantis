@@ -1,0 +1,10 @@
+{
+  "scenes": { "land_stone": "city/stone.gltf" },
+  "surfaces": {
+    "land_range": { "source": "city/range.glsl", "vertex": "city/range-lay.glsl", "parameters": { "cdhome": [0, 0, 0, 0], "cdspan": [2200, 0, 0, 0] }, "textures": { "cdcliff": "2d", "cdsnow": "2d" } }
+  },
+  "licenses": {
+    "city/stone.gltf": { "title": "Marble Cliff 05, Dark Rock 02, Rock Face 04 and Snow 02", "author": "Poly Haven", "license": "CC0-1.0", "source": "https://polyhaven.com/textures", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/" }
+  },
+  "packs": { "land": ["land_"], "c08": ["city_"] }
+}
