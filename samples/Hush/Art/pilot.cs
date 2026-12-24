@@ -34,7 +34,7 @@ if (args is ["all", ..])
 }
 bool full = args.Length > 2;
 string last = "";
-Pilot.Record(args.Length > 1 ? int.Parse(args[1]) : 43200, args.Length > 0 ? int.Parse(args[0]) : 262, (g, p) =>
+Pilot.Record(args.Length > 1 ? int.Parse(args[1]) : 43200, args.Length > 0 ? int.Parse(args[0]) : 300, (g, p) =>
 {
     string now = $"{g.Phase} {g.Wave + 1} {p.Plan} {g.Deed} [{string.Join(" ", g.Men.Where(m => m.Mode is not (Mode.Away or Mode.Gone)).Select(m => $"{m.Who.Name}:{m.Mode}{(m.Lit ? "*" : "")}{(m.HasHeart ? "♥" : "")}{(full ? $"{m.Feet:F1}" : "")}"))}]";
     if (now != last || g.Tick % 600 == 0) Console.WriteLine($"{g.Tick,6} {now} at {g.You.At:F1} {g.Under}{(g.You.Flies ? " flies" : "")} health {g.Health:F2} beam {g.Beam:F2} aims {g.Aimed} prey {g.Prey?.Who.Name}");

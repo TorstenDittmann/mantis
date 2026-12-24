@@ -41,6 +41,10 @@ public sealed partial class ProjectGame
     internal int Seen;
     private int _wave, _rest, _spoken = -9999;
     private readonly List<string> _escaped = [];
+    /// <summary>Who came with this visit and is taken or gone, also after the light has won, and who comes back with it.</summary>
+    private readonly HashSet<string> _done = [];
+    private string[] _back = [];
+    internal bool Fewer => _done.Count > 0;
     private readonly List<(int At, string Line, bool Shows)> _script = [];
     internal int WaveTicks => Tick - _wave;
     /// <summary>Who got away and stayed away. One who came back and was taken did not.</summary>
@@ -53,7 +57,13 @@ public sealed partial class ProjectGame
 
     private void Visit(int wave)
     {
-        if (wave != Wave) _mercy = 1;
+        if (wave != Wave)
+        {
+            _mercy = 1;
+            _done.Clear();
+            // Two who got away come back with the Canon.
+            _back = wave == 2 ? [.. _escaped.TakeLast(2)] : [];
+        }
         Wave = wave;
         _wave = Tick;
         _rest = 0;
@@ -61,15 +71,15 @@ public sealed partial class ProjectGame
         int k = 0;
         foreach (var man in Men)
         {
-            bool back = wave == 2 && man.Who.Wave < 2 && _escaped.TakeLast(2).Contains(man.Who.Name);
-            if (man.Who.Wave != wave && !back) continue;
+            bool back = _back.Contains(man.Who.Name);
+            if (man.Who.Wave != wave && !back || _done.Contains(man.Who.Name)) continue;
             man.Leaves = false;
             man.Arrive(new(k % 2 == 0 ? -.45f : .5f, 0, 8.4f), 20);
             // Into the hall, where they stand together for a moment and talk.
             Vector3[] circle = [new(-1.3f, 0, 3.6f), new(1.2f, 0, 3.2f), new(.1f, 0, 4.6f), new(-2.6f, 0, 4.8f), new(2.3f, 0, 4.6f), new(-1, 0, 5.4f), new(1.2f, 0, 5.4f), new(-2.4f, 0, 3)];
             man.Plan([new("stay", circle[k % 8], new(0, 1.6f, 2.6f), wave switch { 0 => 780, 1 => 640, _ => 900 } - k * 80)]);
             man.Plan(Route(man));
-            if (back) man.Fear = .25f;
+            man.Fear = MathF.Min(.4f, (back ? .25f : 0) + .1f * _done.Count + .4f * (1 - _mercy));
             k++;
         }
         // One leaf of the front door gives way.
@@ -146,7 +156,8 @@ public sealed partial class ProjectGame
     /// <summary>One of his lines of a kind, unless he or somebody more important is speaking.</summary>
     internal void Talk(Man man, string kind, int weight)
     {
-        if (Tick < man.Quiet && weight < 3) return;
+        // He finishes what he says, unless something worse happens to him.
+        if (Tick < man.Quiet && weight < 3 || Tick < man.Talks && weight <= man.Tone) return;
         int count = Lines.Count(man.Who.Name, kind);
         if (count > 0) Utter(man, $"{man.Who.Name}.{kind}.{_dice.Next(count)}", weight);
     }
@@ -163,6 +174,7 @@ public sealed partial class ProjectGame
         int length = (int)(line.Seconds * TicksPerSecond);
         man.Quiet = Tick + length + 50;
         man.Talks = Tick + length;
+        man.Tone = weight;
         _spoken = Tick + length;
         Emit(new("voice", id));
         Speech(id, man.Head, weight);
@@ -179,9 +191,12 @@ public sealed partial class ProjectGame
             if (other != man && other.Free && Length(other.Feet - man.Feet) < 8 && MathF.Abs(other.Feet.Y - man.Feet.Y) < 2) other.Rally(You.At);
     }
 
+    internal void Done(Man man) => _done.Add(man.Who.Name);
+
     internal void Lost(Man man)
     {
         if (!_escaped.Contains(man.Who.Name)) _escaped.Add(man.Who.Name);
+        _done.Add(man.Who.Name);
         man.Lit = false;
         Say("escaped", man.Who.Name, man.Feet);
         Tell(Wave == 2 ? $"{man.Who.Title} got away. He will never sleep again." : $"{man.Who.Title} got away. He will be back, and not alone.", null, 5);

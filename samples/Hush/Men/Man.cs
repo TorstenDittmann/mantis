@@ -38,13 +38,15 @@ internal sealed class Man(ProjectGame game, Person who, int number)
     /// <summary>Whether he sees it at this moment.</summary>
     public bool Knows { get; private set; }
     public bool Loaded = true;
-    public int Shot = -9999, Swung = -9999, Talks = -9999, Quiet;
+    public int Shot = -9999, Swung = -9999, Talks = -9999, Quiet, Tone;
     /// <summary>Hands busy with a lock, a lamp or a drawer.</summary>
     public bool Busy { get; private set; }
     /// <summary>A body: where it hangs, if it does, and whether claws hold it.</summary>
     public Vector3? Hung;
     public bool Held, HasHeart;
     public Vector3 Fling;
+    /// <summary>He lies or hangs somewhere. The dead of an earlier visit are out of the house once the light has won.</summary>
+    public bool Lies => Mode == Mode.Dead && (Hung != null || Feet != default);
     public bool Alive => Mode is not (Mode.Away or Mode.Dead or Mode.Gone);
     public bool Free => Alive && Mode != Mode.Taken;
     public Vector3 Head => Feet + new Vector3(0, Mode == Mode.Cower ? .85f : Tall * Who.Tall, 0) + Scale(Ahead, .1f);
@@ -193,7 +195,7 @@ internal sealed class Man(ProjectGame game, Person who, int number)
             Sight = Knows ? 1 : MathF.Max(0, Sight - .2f * ProjectGame.Dt);
             return;
         }
-        Sight = gain > 0 ? MathF.Min(1.1f, Sight + gain * ProjectGame.Dt) : MathF.Max(0, Sight - .28f * ProjectGame.Dt);
+        Sight = gain > 0 ? MathF.Min(1.1f, Sight + gain * game.Mercy * ProjectGame.Dt) : MathF.Max(0, Sight - .28f * ProjectGame.Dt);
         if (Sight >= 1) { Spot(); return; }
         // A shape at the edge of the light. He turns to it.
         if (Sight > .45f && gain > 0 && Mode is Mode.Work) { Turn(Mode.Listen); _turn = game.You.At; game.Answer(this, "hear"); }
@@ -225,7 +227,7 @@ internal sealed class Man(ProjectGame game, Person who, int number)
     {
         foreach (var other in game.Men)
         {
-            if (other.Mode != Mode.Dead || other.Held || _bodies.Contains(other.Number)) continue;
+            if (!other.Lies || other.Held || _bodies.Contains(other.Number)) continue;
             var at = other.Hung is { } high ? high - new Vector3(0, .8f, 0) : other.Feet + new Vector3(0, .25f, 0);
             var way = at - Head;
             float far = Length(way);
@@ -502,6 +504,7 @@ internal sealed class Man(ProjectGame game, Person who, int number)
     public void Die()
     {
         Turn(Mode.Dead);
+        game.Done(this);
         Lit = false;
         Speed = 0;
         if (HasHeart) game.LoseHeart(this);

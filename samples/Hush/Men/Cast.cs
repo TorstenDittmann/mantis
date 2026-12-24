@@ -25,10 +25,14 @@ internal sealed class Cast
     public void Tick(ProjectGame game)
     {
         if (_tick == game.Tick) return;
+        // Whoever looks in later finds the dead where they fell, and not on their way down.
+        for (int left = _tick < 0 && Actors.Any(a => a.Falls) ? 150 : 1; left > 0; left--)
+        {
+            foreach (var a in Actors) a.Tick(game, game.Men[a.Number]);
+            if (Actors.Any(a => a.Falls)) World.Step();
+            foreach (var a in Actors) a.Settle();
+        }
         _tick = game.Tick;
-        foreach (var a in Actors) a.Tick(game, game.Men[a.Number]);
-        if (Actors.Any(a => a.Falls)) World.Step();
-        foreach (var a in Actors) a.Settle();
     }
 }
 

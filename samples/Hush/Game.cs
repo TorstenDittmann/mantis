@@ -80,6 +80,8 @@ public sealed partial class ProjectGame : CommandGame
         _dice = new(7);
         _seenHints.Clear();
         _escaped.Clear();
+        _done.Clear();
+        _back = [];
         _mercy = 1;
         _runTicks = _snuffed = _thrown = _deaths = _burnt = _first = Seen = 0;
         (_line, _lineAt) = ("", -9999);
@@ -216,14 +218,15 @@ public sealed partial class ProjectGame : CommandGame
         Visit(0);
     }
 
-    /// <summary>After the light has won, the same visit begins again.</summary>
+    /// <summary>After the light has won, the same visit begins again, without those that it took and those that ran.</summary>
     private void Again()
     {
+        string[] dead = [.. Men.Where(m => m.Mode == Mode.Dead).Select(m => m.Who.Name)];
         Furnish();
         Enter(Phase.Play);
-        foreach (var man in Men) if (man.Who.Wave < Wave) man.Turn(_escaped.Contains(man.Who.Name) ? Mode.Gone : Mode.Dead);
-        // Those that came with this visit and left did not leave.
-        _escaped.RemoveAll(n => Men.First(m => m.Who.Name == n).Who.Wave >= Wave);
+        foreach (var man in Men)
+            if (dead.Contains(man.Who.Name)) man.Turn(Mode.Dead);
+            else if (_escaped.Contains(man.Who.Name)) man.Turn(Mode.Gone);
         // The later ones look up as soon as they are in the hall. It waits upstairs.
         if (Wave > 0) { You.Put(new(-8.6f, House.Attic, .2f), -Vector3.UnitY, new(1, 0, 0)); (_yaw, _pitch) = (Math.PI / 2, -.3); _focus = Focus; See(true); }
         Visit(Wave);
@@ -234,7 +237,7 @@ public sealed partial class ProjectGame : CommandGame
         if (_phase != Phase.Play) return;
         _deaths++;
         // The same visit gets a little easier every time.
-        _mercy = MathF.Max(.55f, _mercy - .12f);
+        _mercy = MathF.Max(.4f, _mercy - .12f);
         _burnt = Heart.Burned >= 1 ? 1 : 0;
         _health = 0;
         Release();
@@ -309,7 +312,7 @@ public sealed partial class ProjectGame : CommandGame
             // The eyes come after it when nobody moves them.
             if (agree < .45f && _quiet > 18 && Length(Flat(way)) > .5f)
             {
-                double goal = Math.Atan2(way.X, -way.Z), off = Math.IEEERemainder(goal - _yaw, Math.Tau);
+                double goal = Exact.Atan2(way.X, -way.Z), off = Math.IEEERemainder(goal - _yaw, Math.Tau);
                 _yaw += Math.Clamp(Math.Round(off, 6) * .06, -.05, .05);
             }
         }
@@ -490,6 +493,8 @@ public sealed partial class ProjectGame : CommandGame
     }
     private int _hurtAt = -9999;
     private float _mercy = 1;
+    /// <summary>Falls each time the light wins the same visit. They then see less, fear more and burn less.</summary>
+    internal float Mercy => _mercy;
     internal int HurtAt => _hurtAt;
 
     /// <summary>A blow or a shot meets it. It loses its hold.</summary>

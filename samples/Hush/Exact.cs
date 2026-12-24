@@ -20,6 +20,23 @@ internal static class Exact
         return ((float)s, (float)c);
     }
 
+    /// <summary>The angle of a direction. Halving the angle twice leaves a slope that a short series is exact enough for.</summary>
+    public static double Atan2(double y, double x)
+    {
+        double wide = Math.Abs(x), high = Math.Abs(y);
+        if (wide == 0 && high == 0) return 0;
+        double t = Math.Min(wide, high) / Math.Max(wide, high);
+        for (int i = 0; i < 2; i++) t /= 1 + Math.Sqrt(1 + t * t);
+        double square = t * t, sum = 0;
+        for (int n = 19; n >= 1; n -= 2) sum = 1.0 / n - square * sum;
+        double angle = 4 * t * sum;
+        if (high > wide) angle = Math.PI / 2 - angle;
+        if (x < 0) angle = Math.PI - angle;
+        return y < 0 ? -angle : angle;
+    }
+
+    public static double Asin(double v) => Atan2(v, Math.Sqrt(Math.Max(0, 1 - v * v)));
+
     /// <summary>A turn about one axis, counter-clockwise when the axis points at the viewer.</summary>
     public static Quaternion Turn(Vector3 axis, double angle)
     {

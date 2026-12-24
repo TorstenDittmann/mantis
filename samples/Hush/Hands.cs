@@ -80,7 +80,7 @@ public sealed partial class ProjectGame
                 Offer(Grip.Door, i, leaf.At + Rotate(new(.55f, 1.2f, 0), leaf.Turn), 1.5f, -.3f);
             }
         foreach (var man in Men)
-            if (man.Mode == Mode.Dead) Offer(Grip.Body, man.Number, man.Hung ?? man.Feet + new Vector3(0, .25f, 0), 1.5f, .1f);
+            if (man.Lies) Offer(Grip.Body, man.Number, man.Hung ?? man.Feet + new Vector3(0, .25f, 0), 1.5f, .1f);
         if (!Chandelier.Cut) Offer(Grip.Rope, 0, House.Cleat, 1.8f, .4f);
         return best.Kind == Grip.Nothing || Reaches(Lerp(where, You.At, .2f)) ? best : new(Grip.Nothing);
     }

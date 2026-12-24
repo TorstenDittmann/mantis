@@ -34,7 +34,7 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Hush
 - **Your heart.** The last visit knows what you are. A priest looks for your heart in the trophy room and wants to burn it in the drawing room.
 - **The chandelier** hangs on one rope.
 
-When the light wins, the same visit begins again.
+When the light wins, the same visit begins again, but whoever you took stays taken.
 
 ## Inspect the run
 

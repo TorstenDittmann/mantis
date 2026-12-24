@@ -311,7 +311,7 @@ internal sealed class View
         _scene.SunLight = Vector3.Lerp(new Vector3(.34f, .5f, .82f) * .9f, new Vector3(.72f, .84f, 1) * 9, flash);
         if (day > 0) _scene.SunLight = new Vector3(1, .62f, .34f) * 4.2f * day;
         _scene.SunShadows = new() { Cascades = 2, Distance = 20, Resolution = 2048, Softness = .03f, ContactLength = .1f, CasterReach = 40 };
-        _scene.Environment = day > 0 ? new(_dawn, Intensity: .1f + .7f * day) : new(_night, Intensity: 9 + 36 * flash);
+        _scene.Environment = day > 0 ? new(_dawn, Intensity: .1f + 2.4f * day) : new(_night, Intensity: 9 + 36 * flash);
         _scene.HdrExposure = float.Lerp(2.3f, .8f, day);
         _scene.AmbientOcclusion = new(.45f, 1.2f) { HalfResolution = true };
         _scene.Bloom = new(1.6f, .35f, .65f);
@@ -377,8 +377,8 @@ internal sealed class View
             Phase.Title => new Vector3(.62f) * Math.Clamp(t / 2.5f, 0, 1),
             Phase.Play => Vector3.Clamp(new Vector3(1, 1 - .20f * burn - .22f * feast, 1 - .42f * burn - .28f * feast), Vector3.Zero, Vector3.One) * (Math.Clamp(t / 1.4f, 0, 1) * (1 - .25f * hurt)),
             Phase.Dead => Vector3.Lerp(new Vector3(1, .78f, .5f), Vector3.Zero, Math.Clamp(t / 1.6f, 0, 1)),
-            Phase.Dawn => Vector3.One * (game.Morning <= 0 ? Math.Clamp(1.75f - t, 0, 1) : Math.Clamp((game.Morning - 1 + blend) / 160f, 0, 1) * float.Lerp(1, .55f, Math.Clamp((game.Morning - 1 + blend) / 90f - 2, 0, 1))),
-            Phase.Over => new Vector3(.55f),
+            Phase.Dawn => Vector3.One * (game.Morning <= 0 ? Math.Clamp(1.75f - t, 0, 1) : Math.Clamp((game.Morning - 1 + blend) / 160f, 0, 1) * float.Lerp(1, .74f, Math.Clamp((game.Morning - 1 + blend) / 90f - 2, 0, 1))),
+            Phase.Over => new Vector3(.74f),
             _ => null
         };
     }

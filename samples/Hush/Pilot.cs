@@ -25,7 +25,7 @@ internal sealed class Pilot(ProjectGame game, int start)
     public string Plan { get; private set; } = "";
 
     /// <summary>Play a whole game and keep what was pressed.</summary>
-    public static Replay<PlayerCommand> Record(int most, int start = 262, Action<ProjectGame, Pilot>? watch = null)
+    public static Replay<PlayerCommand> Record(int most, int start = 300, Action<ProjectGame, Pilot>? watch = null)
     {
         var game = new ProjectGame();
         game.Reset();
@@ -220,13 +220,14 @@ internal sealed class Pilot(ProjectGame game, int start)
             if (_stuck >= 2) { (_aside, _side, _stuck, _path) = (game.Tick + 45, -_side, 0, null); }
         }
         if (way.Length() < .05f) way = game.You.Ahead;
-        double heading = Atan2(way.X, -way.Z);
+        double heading = Exact.Atan2(way.X, -way.Z);
         if (game.Tick < _aside) heading += _side * 1.4;
         var eyes = look ?? game.You.At + Vector3.Normalize(way) * 4 + new Vector3(0, Ceiling ? -2.4f : -.1f, 0);
         var line = eyes - game.Camera.Eye;
-        Aim(look == null ? heading : Atan2(line.X, -line.Z), look == null ? Ceiling ? -.45 : -.22 : Asin(Clamp(line.Y / Max(.01f, line.Length()), -1, 1)));
+        Aim(look == null ? heading : Exact.Atan2(line.X, -line.Z), look == null ? Ceiling ? -.45 : -.22 : Exact.Asin(Clamp(line.Y / Max(.01f, line.Length()), -1, 1)));
         double off = heading - _yaw;
-        return new(Sin(off) * speed, Cos(off) * speed, _yaw, _pitch, 0, rush ? Sprint : 0, 0, 0, AbsoluteLook: true);
+        var (side, ahead) = Exact.SinCos(off);
+        return new(side * speed, ahead * speed, _yaw, _pitch, 0, rush ? Sprint : 0, 0, 0, AbsoluteLook: true);
     }
 
     private void Aim(double yaw, double pitch, double quick = 1)
@@ -249,7 +250,7 @@ internal sealed class Pilot(ProjectGame game, int start)
     private PlayerCommand Command(double x, double y, PlayerButtons pressed, Vector3 look)
     {
         var line = look - game.Camera.Eye;
-        Aim(Atan2(line.X, -line.Z), Asin(Clamp(line.Y / Max(.01f, line.Length()), -1, 1)), 1.5);
+        Aim(Exact.Atan2(line.X, -line.Z), Exact.Asin(Clamp(line.Y / Max(.01f, line.Length()), -1, 1)), 1.5);
         return new(x, y, _yaw, _pitch, 0, pressed, pressed, 0, AbsoluteLook: true);
     }
 

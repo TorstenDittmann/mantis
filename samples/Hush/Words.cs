@@ -314,7 +314,7 @@ internal sealed class Interface
         if (t < 0) return;
         _hud.Fill(new(0, 0, _hud.Width, h), new(0, 0, 0, Math.Clamp(t * 2, 0, 1)));
         Middle(game.HeartBurned ? "Your heart is ash." : "The light had you.", h * .36f, 22, Fade(Bone, t / .8f));
-        Middle(game.Wave switch { 0 => "But an old house forgets nothing. They stand at the door again.", 1 => "But an old house forgets nothing. Barlow stands at the door again.", _ => "But an old house forgets nothing. The Canon stands at the door again." }, h * .54f, 9, Fade(Dim, (t - .7f) / .8f), true);
+        Middle(game.Fewer ? "But an old house forgets nothing. Whom you took stays yours. The others stand at the door again." : game.Wave switch { 0 => "But an old house forgets nothing. They stand at the door again.", 1 => "But an old house forgets nothing. Barlow stands at the door again.", _ => "But an old house forgets nothing. The Canon stands at the door again." }, h * .54f, 9, Fade(Dim, (t - .7f) / .8f), true);
         Middle("Click to go on", h * .82f, 7.5f, Fade(Bone, (t - 1) / .6f) * new Vector4(1, 1, 1, .6f + .4f * Sin(t * 2.4f)), true);
     }
 
