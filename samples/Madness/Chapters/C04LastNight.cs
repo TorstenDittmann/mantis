@@ -30,8 +30,8 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     }
     private static IEnumerable<Func<bool>> Knife(World w)
     {
-        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table, 0).Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); w.Blow(w.Air with { Cloud = 1, SunHeight = 4, Wind = new(11, 6) }, 12); w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
-        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .72f; w.Play("wrong", 1); w.Speak(Lines04.Alive); yield return w.Walking(); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
+        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table, 0).Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); var before = w.Air; w.Blow(w.Air with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f }, 2); CampGround.Of(w).Shut = true; if (w.Find<Person>("lake") is { } lake) lake.Put(w.Level.On(Plan.Lab.X - 1.05f, Plan.Lab.Z + .1f), 1.57f); if (w.Find<Person>("atwood") is { } atwood) atwood.Put(w.Level.On(Plan.Mess.X, Plan.Mess.Z), 1); w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
+        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .72f; w.Play("wrong", 1); w.Speak(Lines04.Alive); yield return w.Walking(); CampGround.Of(w).Shut = false; w.Blow(before with { Cloud = .8f }, 3); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Build(World w)
     {

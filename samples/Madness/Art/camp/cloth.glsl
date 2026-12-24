@@ -26,13 +26,29 @@ void surface(inout Surface s, SurfaceInput i) {
                       noise2(q + vec2(0., e)) + .5 * noise2((q + vec2(0., e)) * 2.7 + 4.) + .25 * noise2((q + vec2(0., e)) * 6.1) - crease) / e;
     vec3 color = s.baseColor * (.62 + .6 * a.r) * (.78 + .38 * old);
     color = mix(color, color * vec3(.62, .55, .45), (stain * .55 + .25 * smoothstep(.6, 1., old)) * look.z);
-    vec2 bump = (d.xy * 2. - 1.) * .8 - slope * vec2(.16, .05);
+    // Widths of cloth are sewn together with two rows of thread, and the seam pulls.
+    float across = fract(i.uv.x / .74) * .74 - .37, seam = abs(across), wide = max(fwidth(i.uv.x), 1e-4);
+    float felled = 1. - smoothstep(.011, .011 + wide * 1.5, seam), row = min(abs(seam - .008), 1.);
+    float stitch = (1. - smoothstep(.0008, .0008 + wide, row)) * step(.35, fract(i.uv.y / .0065)) * clamp(1.4 - wide / .0016, 0., 1.);
+    float pull = smoothstep(.09, .012, seam) * (noise2(vec2(i.uv.y * 26., floor(i.uv.x / .74) * 7.)) - .5);
+    color *= mix(1., .86, felled) * (1. + .22 * pull);
+    color = mix(color, color * .35 + vec3(.05, .042, .03), stitch * .8);
+    // Smoke and breath: dark under the ridge, and rime near the ground that glitters.
+    float rime = 0.;
+    if (inside) {
+        float low = i.position.y + .5 * (cloud(i.uv * vec2(1.7, 1.1)) - .5) + .12 * (noise2(i.uv * 31.) - .5);
+        color *= mix(1., .55, smoothstep(1.9, 2.95, low) * look.z);
+        rime = smoothstep(.75, .05, low) * (.35 + .65 * smoothstep(.35, .7, noise2(i.uv * 90.)));
+    }
+    vec2 bump = (d.xy * 2. - 1.) * .8 - slope * (inside ? vec2(.055, .02) : vec2(.16, .05));
+    bump.x += sign(across) * .55 * felled * smoothstep(.004, .011, seam) + .5 * pull;
     vec3 normal = normalize(to * vec3(bump.x, -bump.y, 1.));
     float lies = 0.;
     if (!inside) {
         float up = n.y + .5 * (cloud(i.position.xz * 2.3 + i.position.y) - .5) + .35 * (crease - .85);
         lies = max(smoothstep(.66, .92, up), .55 * smoothstep(.62, .2, crease * .55 + .3 * a.a)) * look.y;
     }
+    lies = max(lies, rime * .8 * look.y);
     s.baseColor = mix(color, vec3(.80, .84, .89), lies);
     s.roughness = mix(.93, .82, lies);
     s.normal = normalize(mix(normal, n, lies * .5));

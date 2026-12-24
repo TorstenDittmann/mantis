@@ -56,7 +56,7 @@ internal sealed class Lamp(OldOne body) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27), power = MathF.Min(1, Flame * 2.2f) * beat; var ahead = sight.Forward; _hand = sight.Eye + ahead * .25f + new Vector3(0, -.12f, 0);
-        sight.Lights.Add(LocalLight.Spot(_hand, new Vector3(1, .66f, .34f) * (26 * power), 7, ahead, .10f, .42f, shadows: true));
+        sight.Lights.Add(LocalLight.Spot(_hand, new Vector3(1, .66f, .34f) * (10 * power), 7, ahead, .03f, .52f, shadows: true));
     }
     public override IEnumerable<(string, string)> Prompts(World world) { if (Flame < .4f) yield return ("interact", "Pump the lamp"); else if (Share < .06f) yield return ("look", "Hold the light where Lake cuts"); }
     public override PlayerCommand Guide(World world) => Walk.Toward(world, Stirs >= 0 && Since > 25 && Seen < 3 ? Part(Stirs) : Cut) with { Held = Flame < .2f || _pumps && Flame < .95f ? Pump(true) : Pump(false) };

@@ -6,7 +6,7 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>What the things of the camp are made of.</summary>
-internal enum Finish { Canvas, Tarp, Fur, Timber, Planks, Steel, Rope, Snow }
+internal enum Finish { Canvas, Tarp, Fur, Timber, Planks, Steel, Rope, Snow, Iron, Brass, Enamel, Leather, Paper, Ink, Flesh, Wet, Dark, Spirit, Glass, Flame }
 
 /// <summary>The surface functions of Art/camp with their photographed pictures. How rough the weather was is part of it.</summary>
 internal static class CampLook
@@ -34,6 +34,7 @@ internal static class CampLook
         {
             Finish.Canvas => Cloth(new(.5f), .55f), Finish.Tarp => Cloth(new(.05f), .04f), Finish.Fur => One("camp_cloth", "wool", "weave", new PbrMaterial(Vector4.One, 0, .95f)).With("look", new Vector4(0, .5f, 1, 0)),
             Finish.Timber => Hard("timber", 0, .8f, .9f, 1, .8f), Finish.Planks => Hard("planks", 0, .8f, 1.1f, 1, .8f), Finish.Steel => Hard("steel", .85f, .45f, .8f, .5f, .7f), Finish.Rope => Hard("canvas", 0, .95f, .12f, 1, .3f),
+            Finish.Iron => Hard("steel", .7f, .55f, .5f, .7f, 0), Finish.Brass => Hard("steel", 1, .3f, .3f, .35f, 0), Finish.Enamel => Hard("steel", 0, .22f, .6f, .16f, 0), Finish.Leather => Hard("wool", 0, .55f, .5f, .5f, 0), Finish.Paper => Hard("canvas", 0, .9f, .5f, .15f, 0),
             _ => One("camp_block", "snow", "grain", new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }),
         };
     }
@@ -53,6 +54,12 @@ internal sealed class Maker
     {
         var (points, corners) = Part(finish); uint first = (uint)points.Count;
         foreach (var v in mesh.Vertices) points.Add(new(Vector3.Transform(v.Position, at), Vector3.Normalize(Vector3.TransformNormal(v.Normal, at)), new(tone, 0), v.UV)); foreach (uint i in mesh.Indices) corners.Add(first + i); return this;
+    }
+
+    /// <summary>Everything that another one has made, moved.</summary>
+    public Maker Join(Maker other, Matrix4x4 at)
+    {
+        foreach (var (finish, (from, corners)) in other._parts) { var (points, all) = Part(finish); uint first = (uint)points.Count; foreach (var v in from) points.Add(v with { Position = Vector3.Transform(v.Position, at), Normal = Vector3.TransformNormal(v.Normal, at) }); foreach (uint i in corners) all.Add(first + i); } return this;
     }
 
     /// <summary>A beam with worn edges between two points.</summary>
@@ -111,7 +118,20 @@ internal sealed class Maker
         }, new(length, wide * 2), n, 12, Vector3.One);
     }
 
-    public (Finish Finish, Mesh Mesh)[] Done(bool after, bool looks = true) => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => (p.Key, looks ? new Mesh([.. p.Value.Points], [.. p.Value.Corners]) { Shading = CampLook.Of(p.Key, after) } : new Mesh([.. p.Value.Points], [.. p.Value.Corners])))];
+    /// <summary>What needs no picture: ink, flesh, glass, what is wet, and what glows.</summary>
+    private static PbrMaterial? Plain(Finish finish) => finish switch
+    {
+        Finish.Ink => new(Vector4.One, 0, .7f), Finish.Flesh => new(Vector4.One, 0, .38f) { Scatter = new(.30f, .22f, .12f), ScatterDepth = .008f }, Finish.Wet => new(Vector4.One, 0, .07f), Finish.Dark => new(Vector4.One, 0, .12f),
+        Finish.Spirit => new(new(1, 1, 1, .38f), 0, .06f), Finish.Glass => new(new(.75f, .8f, .78f, .13f), 0, .04f), Finish.Flame => new(Vector4.One, 0, 1, new Vector3(1, .52f, .16f) * 14), _ => null,
+    };
+    /// <summary>One sees through it.</summary>
+    public static bool Clear(Finish finish) => finish is Finish.Glass or Finish.Spirit;
+    private static Mesh Of(Finish finish, Vertex[] points, uint[] corners, bool after)
+    {
+        if (Plain(finish) is not { } plain) return new(points, corners) { Shading = CampLook.Of(finish, after) }; for (int i = 0; i < points.Length; i++) points[i] = points[i] with { Color = points[i].Color with { W = 1 } }; return new(points, corners) { Material = plain };
+    }
+
+    public (Finish Finish, Mesh Mesh)[] Done(bool after, bool looks = true) => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => (p.Key, looks ? Of(p.Key, [.. p.Value.Points], [.. p.Value.Corners], after) : new Mesh([.. p.Value.Points], [.. p.Value.Corners])))];
 }
 
 /// <summary>Meshes that stand still, and what they are called when somebody counts them.</summary>
@@ -119,7 +139,7 @@ internal sealed class Standing
 {
     private readonly List<Batch> _batches = [];
     private static readonly Instance[] Here = [new(Matrix4x4.Identity, Vector4.One)];
-    public void Add(string id, Maker maker, bool after) { foreach (var (finish, mesh) in maker.Done(after)) Add($"{id}-{finish}", mesh, Here); }
+    public void Add(string id, Maker maker, bool after, bool shadows = true) { foreach (var (finish, mesh) in maker.Done(after)) _batches.Add(new(mesh, Here) { Id = $"camp-{id}-{finish}", StaticTransforms = true, Passes = Maker.Clear(finish) ? RenderPass.Transparent : shadows ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color }); }
     public void Add(string id, Mesh mesh, Instance[] at) { if (at.Length > 0) _batches.Add(new(mesh, at) { Id = "camp-" + id, StaticTransforms = true }); }
     /// <summary>One of the scanned things of Art/camp/props.</summary>
     public void Thing(string name, params Matrix4x4[] at) { int i = 0; foreach (var part in Stock.Of("c03").Scene("camp_" + name).Primitives) Add($"{name}-{i++}", part.Mesh, [.. at.Select(m => new Instance(m, Vector4.One))]); }
