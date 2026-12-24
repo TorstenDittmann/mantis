@@ -72,10 +72,9 @@ internal static class WallShape
         return new(MathF.Max(.3f, hollow), Math.Clamp(blue, 0, 1), Math.Clamp(1 - .72f * cleft - .80f * inside - .28f * seam * (1 - cleft) - .16f * fall, .06f, 1), Smooth(.2f, 1.2f, small.Edge) * Smooth(.5f, .9f, mid.Id));
     }
 
-    // Made on first use: threads that wait for the start of this class would wait for ever.
-    private static readonly Lazy<float[]> _foots = new(Foots); private const int Reach = 480;
-    // How far inside the face the solid ground may rise without being seen: as far as the most hollow place above it.
-    private static float[] Foots() { var foot = new float[Reach * 2 + 1]; Parallel.For(0, foot.Length, i => { float s = South.Along(i - Reach), least = 99; for (float y = .5f; y < 60; y += 1.7f) least = MathF.Min(least, At(s, y, false).Out); foot[i] = least; }); return foot; }
+    // How far inside the face the solid ground may rise without being seen: as far as the most hollow place above it. Each metre is measured when somebody first asks for it.
+    private const int Reach = 480; private static readonly float[] _foots = new float[Reach * 2 + 1];
+    private static float Hollow(int i) { if (_foots[i] > 0) return _foots[i]; float s = South.Along(i - Reach), least = 99; for (float y = .5f; y < 60; y += 1.7f) least = MathF.Min(least, At(s, y, false).Out); return _foots[i] = least; }
     /// <summary>Metres before the plain line where the ice stops whoever walks there.</summary>
-    public static float Foot(float x) { float f = x + Reach; int i = (int)MathF.Floor(f); var _foot = _foots.Value; if (i < 0 || i >= _foot.Length - 1) return .3f; return MathF.Min(_foot[i], _foot[i + 1]); }
+    public static float Foot(float x) { float f = x + Reach; int i = (int)MathF.Floor(f); if (i < 0 || i >= _foots.Length - 1) return .3f; return MathF.Min(Hollow(i), Hollow(i + 1)); }
 }

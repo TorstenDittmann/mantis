@@ -85,5 +85,24 @@ internal sealed class Houses
         for (int j = 0; j < 12; j++) { Quad(On(0, j, wide), On(0, j + 1, wide), On(1, j + 1, wide), On(1, j, wide), Laid); for (int i = 0; i <= rings; i++) { float t = i / (float)rings, half = .22f / Vector3.Distance(from, to); Quad(On(t - half, j, wide * 1.14f), On(t - half, j + 1, wide * 1.14f), On(t + half, j + 1, wide * 1.14f), On(t + half, j, wide * 1.14f), Gilt); } } return this;
     }
     public Houses Block(Vector3 low, Vector3 high) { Beam((low + high) / 2, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, (high - low) / 2, Laid); var (a, b) = (low, high); Quad(new(b.X, a.Y, a.Z), new(a.X, a.Y, a.Z), new(a.X, b.Y, a.Z), new(b.X, b.Y, a.Z), Laid); return this; }
+    /// <summary>A piece that has broken out of a city, of a size, around zero: torn ground below, and on it whatever stood there. One mostly sees it from below.</summary>
+    public Houses Torn(Vector3 size, int seed)
+    {
+        var h = size / 2; float ground = -h.Y + size.Y * .42f; int wide = Math.Max(3, (int)(size.X / 1.7f)), deep = Math.Max(3, (int)(size.Z / 1.7f)); for (int i = 0; i < wide; i++) for (int j = 0; j < deep; j++)
+        {
+            // The foundation hangs in blocks of different length, the longest in the middle.
+            float x0 = -h.X + size.X * i / wide, z0 = -h.Z + size.Z * j / deep, far = MathF.Max(MathF.Abs(2 * (i + .5f) / wide - 1), MathF.Abs(2 * (j + .5f) / deep - 1)), low = -h.Y + size.Y * (.18f * far + .035f * Pick(seed, i * 17 + j, 7)); Block(new(x0 + .03f, low, z0 + .03f), new(x0 + size.X / wide - .03f, ground - .3f, z0 + size.Z / deep - .03f));
+        }
+        // Every second one still carries the star that they laid under a city.
+        if (seed % 2 == 0) { var hub = new Vector3(0, -h.Y - .55f, 0); var rim = Ring(new(0, -h.Y - .1f, 0), 1, MathF.Min(h.X, h.Z) * .78f, seed); var root = Ring(new(0, -h.Y + size.Y * .3f, 0), 1, MathF.Min(h.X, h.Z) * .78f, seed); for (int i = 0; i < 10; i++) { int j = (i + 1) % 10; Quad(hub, rim[i], rim[j], hub, Gilt); Quad(rim[j], rim[i], root[i], root[j], Gilt); } }
+        Block(new(-h.X - .12f, ground - .34f, -h.Z - .12f), new(h.X + .12f, ground, h.Z + .12f)); float left = h.Y - ground, r = MathF.Min(h.X, h.Z) * .86f;
+        switch (Pick(seed, 90, 3))
+        {
+            case 0: Storey(new(0, ground, 0), Pick(seed, 91, 3), r, r * .92f, left, seed * .4f, seed); break;
+            case 1: for (int i = 0; i < 5; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / 5 + seed); var foot = new Vector3(s * r * .8f, ground, c * r * .8f); float tall = left * (.45f + .11f * Pick(seed, 92 + i, 6)); Drum(foot, 0, .42f, .36f, tall, 0, Pale); Drum(foot, 0, .55f, .50f, .3f, 0, Gilt); if (tall > left * .85f) Drum(foot + new Vector3(0, tall - .3f, 0), 0, .42f, .6f, .3f, 0, Gilt); } break;
+            default: float half = h.X * .92f; Block(new(-half, ground, -h.Z * .8f), new(half, ground + left * .9f, -h.Z * .8f + .6f)); Block(new(-half, ground, -h.Z * .8f), new(-half + .6f, ground + left * .6f, h.Z * .7f)); int many = Math.Max(2, (int)(half * 2 / 1.8f)); for (int i = 0; i < many; i++) Window(new(-half + half * 2 * (i + .5f) / many, ground + left * .15f, -h.Z * .8f + .6f), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, .6f, left * .6f); break;
+        }
+        return this;
+    }
     public (Vertex[], uint[]) Done() => ([.. _points], [.. _order]);
 }

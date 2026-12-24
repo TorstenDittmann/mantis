@@ -18,10 +18,10 @@ internal static class Flights
     public static IEnumerable<Func<bool>> Gales(World w)
     {
         const float Sea = 60; w.Play("awe", .5f); w.Aim("Take her up"); w.Speak(Lines05.Flight, Lines05.Shaft);
-        var fly = new Fly([Above(w, 30, 0, 2), new(30, 120, -1800), new(-200, 420, -4600)], Pace) { Sea = Sea, Stays = true }; w.Be(fly, cut: true); yield return fly.There();
+        var fly = new Fly([Above(w, 30, 0, 2), new(30, 120, -1800), new(-200, 420, -4600)], Pace) { Sea = Sea, Mate = "mctighe", Stays = true }; w.Be(fly, cut: true); yield return fly.There();
         // The first gale: cloud with ice in it above, a calm layer full of blown snow and hills below. The player chooses.
         w.Aim("Get through the storm"); w.Speak(LinesFly.Gale); var fine = w.Air; w.Blow(fine with { Wind = new(24, 11), Gusts = .95f, Cloud = .9f, Snow = .35f, Mist = .25f }, 8);
-        fly = new Fly([new(-300, 1300, -5200), new(-700, 1350, -8200), new(-500, 1300, -11200)], Pace) { Sea = Sea, Stays = true, Fuel = .7f }; w.Be(fly, cut: true);
+        fly = new Fly([new(-300, 1300, -5200), new(-700, 1350, -8200), new(-500, 1300, -11200)], Pace) { Sea = Sea, Mate = "mctighe", Stays = true, Fuel = .7f }; w.Be(fly, cut: true);
         for (bool said = false; !fly.There()();) { bool low = fly.Plane.Over < 160; fly.Icing = low ? 0 : .021f; if (!said && fly.Plane.Ice > .35f) { said = true; w.Speak(Lines05.Ice); } yield return w.After(.5f); }
         fly.Icing = 0; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); fly.Send(w, new(-500, 1300, -11200), new(-300, 1250, -13200), new(-100, 1300, -15600)); yield return fly.There();
         // Out of the cloud, into copper light, and the mirage.
@@ -118,7 +118,7 @@ internal static class Flights
         var fly = new Fly([Above(w, plane.X, plane.Z, 2), Above(w, plane.X + 1500, plane.Z + 220, 45), Above(w, plane.X + 3000, plane.Z + 440, 150)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .3f : .16f, Endurance = 1500, Stays = true, Black = true }; w.Be(fly, cut: true);
         foreach (var e in fly.Plane.Engines) (e.Runs, e.Heat, e.Rate) = (false, .12f, 0); fly.Plane.Engines[0].Runs = true; fly.Plane.Engines[0].Heat = .3f;
         // It comes along the tracks of the skis, slower than a plane that rolls and faster than one that stands.
-        var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false;
+        var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false; yield return w.After(.5f);
         while (!fly.There()())
         {
             var p = fly.Plane; if (!told && fly.Dead < 0) { told = true; w.Aim("Take off"); w.Speak(Lines14.Starts); }
@@ -133,6 +133,6 @@ internal static class Flights
         w.Beings.Remove(it);
         fly = new Fly([gap + new Vector3(-150, 170, -3000), gap + new Vector3(-150, 160, -1400)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .2f : .09f, Endurance = 1500, Stays = true, Near = 500 }; w.Be(fly, cut: true); w.Aim("Bring the plane through the pass", gap); w.Speak(Lines14.Tower); yield return fly.There();
         w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(0, 130, 0), gap + new Vector3(0, 150, 1500)); fly.Seize(w, -1); int next = w.Tick + 60 * 9, times = 1;
-        while (!fly.There()()) { if (fly.Grab <= 0 && times < 4 && w.Tick >= next) { times++; next = w.Tick + 60 * 8; fly.Seize(w, times % 2 == 0 ? 1 : -1); } yield return w.After(.25f); } w.Be(new Walk(), cut: true);
+        fly.Rock = at => Cliffs.Within(at - gap); fly.Sun = .3f; while (!fly.There()()) { if (fly.Grab <= 0 && times < 4 && w.Tick >= next) { times++; next = w.Tick + 60 * 8; fly.Seize(w, times % 2 == 0 ? 1 : -1); } yield return w.After(.25f); } w.Be(new Walk(), cut: true);
     }
 }
