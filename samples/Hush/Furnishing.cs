@@ -62,13 +62,9 @@ internal static class Furnishing
     [
         (new(-13.85f, 0, -2.9f), Vector3.UnitX, Zone.Library, false), (new(13.85f, 0, 2.75f), -Vector3.UnitX, Zone.Drawing, true), (new(-13.85f, U, -2.6f), Vector3.UnitX, Zone.Bedroom, false),
     ];
-    /// <summary>Where a key can lie: the iron one downstairs, the brass one in the west rooms above, the silver one in the east rooms.</summary>
-    public static readonly Vector3[][] KeyPlaces;
     public static readonly Piece[] All;
     public static readonly LampPlan[] Lamps;
     public static readonly ItemPlan[] Items;
-    /// <summary>Wardrobes to hide in: where one stands inside, and the way out.</summary>
-    public static readonly (string Name, Vector3 Inside, Vector3 Out, PhysicsBox Box)[] Closets;
     /// <summary>What stops feet, and what stops light.</summary>
     public static readonly PhysicsBox[] Solids, Shades;
 
@@ -265,17 +261,6 @@ internal static class Furnishing
         Lights.Add(new("chandelier", null, House.Chandelier with { Y = House.Chandelier.Y - Chandelier.Candles - .24f }, Zone.Hall, 2.2f, 9));
         Lights.Add(new("fire", null, new(13.45f, .3f, 2.75f), Zone.Drawing, .7f, 5));
 
-        KeyPlaces =
-        [
-            [new(-6.95f, .82f, -1.2f), new(8.55f, 1.205f, -6.4f), new(-7.9f, .82f, 3.75f), new(11.0f, .575f, 3.1f), new(-9.05f, .585f, -2.65f)],
-            [new(-9.55f, U + .73f, -6.35f), new(-7.2f, U + 1.2f, 6.35f), new(-10.45f, U + .515f, -4.2f)],
-            [new(9.0f, U + .64f, -1.55f), new(9.75f, U + .805f, 4.2f), new(12.0f, U + 1.03f, 5.2f)],
-        ];
-        Closets =
-        [
-            ("bedroom wardrobe", new(-5.55f, U, -3.7f), -Vector3.UnitX, Made.First(p => p.Model == "wardrobe").Box(MantisProject.Model.All["wardrobe"].Min, MantisProject.Model.All["wardrobe"].Max)),
-            ("gothic cabinet", new(5.55f, U, -3.6f), Vector3.UnitX, Made.First(p => p.Model == "cabinet").Box(MantisProject.Model.All["cabinet"].Min, MantisProject.Model.All["cabinet"].Max)),
-        ];
         (All, Lamps, Items) = ([.. Made], [.. Lights], [.. Loose]);
 
         var solids = new List<PhysicsBox>();

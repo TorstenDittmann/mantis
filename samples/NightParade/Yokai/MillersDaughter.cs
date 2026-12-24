@@ -1,0 +1,222 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Core;
+using Mantis.Game;
+using static Mantis.Game.PlayerButtons;
+using static MantisProject.Exact;
+
+namespace MantisProject.Yokai;
+
+/// <summary>
+/// The contract at the mill pond. The miller wants a kappa dead that bows to his child. What he does not say: in the dry summer it turned
+/// his wheel for him, and he promised it the girl. One can fight it blade to blade, or bow to it, because it has to bow back. Halfway it
+/// lets the pond over the banks. In the end one kills it, binds it by its right name, or holds it to its own good manners.
+/// </summary>
+internal sealed class MillersDaughter : Hunt
+{
+    public override string Id => "mill";
+    public override string Title => "The miller's daughter";
+    public override Place Where => Isle.Of("mill");
+    public override Step[] Steps { get; } = [new("asked", Asked), new("signs", Signs), new("dusk", Dusk), new("fight", Fight)];
+
+    /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
+    private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside; public Vector3 Was; }
+    private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Kappa = null; n.Thrown = n.Told = false; n.Girl = default; n.Last = default; w.Bound = 0; }
+
+    // ---------------------------------------------------------------- the people
+
+    public static string Miller(ProjectGame w)
+    {
+        string now = w.Fact("hunt.mill");
+        if (now == "asked") w.Facts["mill.asked"] = "1";
+        return now switch
+        {
+            "killed" => "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”",
+            "bound" => "“You carry it about with you? Good. Far away, I hope.”",
+            "settled" => "“It turns. I did not ask who turns it. She brings it cucumbers, and I ... I count the bags.”",
+            _ when w.Fact("mill.sign.wheel") != "" => "“So you have read my tallies. A dry summer. One says a great deal in a dry summer.”",
+            _ => "“Something in the pond bows to my girl. Every evening, like to a lady. I pay forty mon, and I do not want to hear what it says.”"
+        };
+    }
+    public static string Suzu(ProjectGame w)
+    {
+        if (w.Fact("hunt.mill") is "asked" or "signs") w.Facts["mill.manners"] = "1";
+        return w.Fact("hunt.mill") switch
+        {
+            "killed" => "She looks at the water and does not answer.",
+            "bound" => "“Can it bow in there? There is no room to bow in there.”",
+            "settled" => "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”",
+            _ => "“If you bow, it has to bow too. It can not help it. You get low and look at your feet. But you must not be rude while it does. That is the rule.”"
+        };
+    }
+
+    // ---------------------------------------------------------------- the steps
+
+    private static Vector3 Bank => MillPond.Middle + Scale(Unit(new(1, 0, .75f)), MillPond.Wide - .2f);
+    private static Vector3 Shallow => MillPond.Middle + Scale(Unit(new(1, 0, .75f)), MillPond.Wide - 2.6f);
+
+    private static IEnumerable<Func<bool>> Asked(ProjectGame w) { yield return () => w.Fact("mill.asked") != ""; }
+
+    private static IEnumerable<Func<bool>> Signs(ProjectGame w)
+    {
+        yield return () => w.VoiceTicks < 60;
+        w.Tell("It comes when the light goes. Until then one can look around the pond.", 260);
+        yield return () => w.Fact("mill.dusk") != "";
+        w.Hour = 20.05f;
+    }
+
+    private static IEnumerable<Func<bool>> Dusk(ProjectGame w)
+    {
+        var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 17 + w.Falls * 13); w.Foes.Add(k); k.Eyes = Bank + new Vector3(0, 1, 0); k.Place(MillPond.Middle + Scale(Unit(Shallow - MillPond.Middle), 2.5f), Bank - MillPond.Middle, KappaMood.Lurk);
+        n.Girl = n.GirlBefore = Ground.On(Bank); n.GirlAhead = Unit(Flat(MillPond.Middle - Bank)); int t = 0; bool Late() => k.Hostile || k.Bows > 0;
+        yield return () => Far(w.Hunter.Feet, Bank) < 11 || Late(); w.Tell("Two eyes lie on the water. The girl stands on the bank and is not afraid.", 200);
+        t = 0; yield return () => ++t > 110 || Late(); if (!Late()) w.Speak("“Good evening, sir.”", 130);
+        t = 0; yield return () => ++t > 100 || Late(); if (!Late()) { k.Beside = Shallow; k.Go(KappaMood.Rise); w.Cue("splash", k.Feet, .5f); }
+        t = 0; yield return () => ++t > 190 || Late(); if (!Late()) w.Speak("“Good evening, child. All summer I turned the wheel. Your father gave his word.”", 330);
+        t = 0; yield return () => ++t > 300 || Late(); if (!Late()) w.Speak("“He said: when the maple is red, you may have what stands at my door in the morning.” She laughs. “That was me.”", 360);
+        // Whoever stands between them has made up his mind. Whoever does nothing watches her walk in.
+        t = 0; yield return () => ++t > 340 || Late() || Far(w.Hunter.Feet, k.Feet) < 3.2f;
+        if (!Late()) { w.Speak(t > 340 ? "She takes off her sandals and puts them side by side. That is enough." : "“You are not in this bargain,” it says. “Go home, bride-hunter.”", 260); k.Eyes = null; k.Go(KappaMood.Stalk); }
+        k.Eyes = null; yield return () => k.Mood is not (KappaMood.Rise or KappaMood.Lurk); n.Left = k.Feet; n.Pick = k.Bows; if (k.Bows > 0) yield return () => k.Mood is not KappaMood.Bow; n.Left = k.Feet;
+    }
+
+    private static IEnumerable<Func<bool>> Fight(ProjectGame w)
+    {
+        var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k); k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
+        if (w.Dog.Mood != Dogs.Hurt) w.Dog.Go(Dogs.Fight); yield return () => k.Mood == KappaMood.Kneel; w.Dog.Go(Dogs.Sit);
+        int t = 0; yield return () => ++t > 200; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“A promise is a bowl of water,” it says. “I have carried mine to the end. What has he done with his?”", 420); n.Told = true;
+        yield return () => false;
+    }
+
+    public override void Tick(ProjectGame w)
+    {
+        var n = Of(w); if (n.Kappa is not { } k || n.Girl == default) return; n.GirlBefore = n.Girl;
+        // As soon as blades are out she runs to the mill.
+        var goal = k.Hostile ? Where.At + new Vector3(5.2f, 0, 5.6f) : n.Girl; var way = Flat(goal - n.Girl); if (Length(way) > .4f) { n.GirlAhead = Turn(n.GirlAhead, Unit(way), .2f); n.Girl = Ground.Walk(n.Girl, Scale(n.GirlAhead, 3.2f / 60), .22f); }
+    }
+
+    // ---------------------------------------------------------------- the hands
+
+    private static readonly (string Id, float X, float Z, string Look, string Text)[] Clues =
+    [
+        ("steps", 9.6f, 3.4f, "Look at the mud", "Four toes, and skin between them. Beside every step a drop of water fell. Never to the left, never to the right. Whatever it was, it carried its head very straight."),
+        ("gift", 4.2f, 9.3f, "Look at the stone with the offerings", "Cucumbers, cut through by a beak in one bite. Nobody touched the fish. An otter would have taken the fish."),
+        ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "The wheel ground forty bags in July. In July the stream was dry. Under it, scratched out again: a promise, and the word “daughter”.")
+    ];
+    private static readonly (string Id, string Name, string Book)[] Names =
+    [
+        ("kappa", "Kappa", "Kappa, the child of the river. It carries its strength as water in its head and is very polite."),
+        ("kawauso", "Kawauso", "Kawauso, the river otter. It walks upright under a straw hat, begs at doors and steals fish."),
+        ("suiko", "Suiko", "Suiko, the water tiger. Arrows break on its scales. It never shows more than its knees, and it greets nobody.")
+    ];
+
+    public override IEnumerable<Handle> Handles(ProjectGame w)
+    {
+        // At night he only speaks through the shutter.
+        if (w.Fact("hunt.mill") == "asked" && !w.Souls.Any(s => s.Id == "miller" && s.Here)) yield return new("mill.knock", Door, "Knock at the shutter", g => { g.Cue("wood", Door, .8f); g.Speak(Miller(g) + " The shutter stays closed.", 330); });
+        if (w.Fact("hunt.mill") != "signs") yield break; var m = MillPond.Middle;
+        foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 420); g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 2.6f };
+        // Three strips of paper hang at the door. One of them can be taken along.
+        for (int i = 0; i < Names.Length; i++) { var name = Names[i]; if (w.Fact("mill.name") != name.Id) yield return new("mill.name." + name.Id, Strip(i), "Take the paper: " + name.Name, g => { g.Facts["mill.name"] = name.Id; g.Tell(name.Book, 420); g.Cue("paper", g.Hunter.Eyes, .8f); }); }
+        yield return new("mill.wait", Seat, "Sit down and wait for the dusk", g => { g.Facts["mill.dusk"] = "1"; g.Cue("wood", g.Hunter.Feet, .4f); }) { Reach = 2.6f };
+    }
+    private static Vector3 Strip(int i) => Ground.On(Isle.Of("mill").At + new Vector3(4.4f, 0, 3.2f + i * .75f), 1.35f);
+    private static Vector3 Door => Ground.On(Isle.Of("mill").At + new Vector3(6.8f, 0, 2.2f), 1.4f);
+    private static Vector3 Seat => Ground.On(MillPond.Middle + new Vector3(10.6f, 0, 6.6f), .4f);
+
+    private static bool Right_(ProjectGame w) => w.Fact("mill.name") == "kappa";
+
+    public override bool Hands(ProjectGame w, PlayerCommand input)
+    {
+        var n = Of(w); if (n.Kappa is not { } k) return false; bool Has(PlayerButtons b) => (input.Pressed & b) != 0;
+        if (k.Hostile && Has(Use) && w.Fact("mill.name") is { Length: > 0 } name && !n.Thrown)
+        {
+            var to = k.Heart - w.Hunter.Eyes; if (Length(to) > 12 || Dot(Unit(to), w.Hunter.Sight) < .86f) return true; n.Thrown = true; w.Cue("paper", w.Hunter.Eyes, 1); k.Named(Right_(w)); if (!Right_(w)) { w.Cue("burn", k.Heart, 1); w.Tell($"The paper burns. It is no {Names.First(x => x.Id == name).Name}, and it has never been so insulted.", 220); } else w.Tell("“Kappa.” Called by its name, it has to greet you.", 180); return true;
+        }
+        if (k.Mood != KappaMood.Kneel) return false; if (k.Ticks < 90) return true;
+        if ((input.Held & (Reload | Inventory)) != 0) { w.Bound += 1 / 75f; if (w.Bound >= 1) { w.Bound = 0; if (Right_(w)) End(w, Verdict.Bound); else w.Tell("The paper stays empty. That is not its name.", 160); } } else w.Bound = 0;
+        if (Has(Interact) && Far(w.Hunter.Feet, k.Feet) < 4)
+        {
+            if (k.Insulted) w.Speak("“No more promises,” it says. “I bowed to you, and you cut.”", 260); else if (!Right_(w)) w.Tell("You ask what it wants. It does not answer to the name that you use.", 200); else End(w, Verdict.Settled);
+        }
+        return true;
+    }
+    public override bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at)
+    {
+        if (foe is not Kappa { Mood: KappaMood.Kneel } k) return false; if (k.Ticks > 90) End(w, Verdict.Killed); return true;
+    }
+
+    private static void End(ProjectGame w, Verdict verdict)
+    {
+        var k = Of(w).Kappa!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("flesh", k.Heart, 1.3f); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", k.Heart, 1.2f); } else { w.Friends++; w.Cue("splash", k.Head, .8f); }
+        w.Facts["mill.insulted"] = k.Insulted ? "1" : "0"; w.Finish(verdict);
+        w.Speak(verdict switch
+        {
+            Verdict.Killed => "The water runs back between the stones. On the pier stand two small sandals, side by side. Behind you the wheel stops.",
+            Verdict.Bound => "The ink runs, and in the ink it bows. In the mill nothing turns any more. The miller laughs too loudly.",
+            _ => "You fill your hands from the pond and pour the water into its head. It thinks for a long time. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”"
+        }, 480);
+    }
+
+    // ---------------------------------------------------------------- the picture
+
+    /// <summary>The pond is always there, with or without a contract. The view asks for it.</summary>
+    public static void DrawPond(ProjectGame w, Canvas canvas) { if (canvas.Sees(MillPond.Middle, 26, 260)) PondPicture.Of(w).Draw(canvas, w, Of(w).Kappa); }
+
+    public override void Draw(ProjectGame w, Canvas canvas)
+    {
+        var n = Of(w); if (w.Fact("hunt.mill") == "signs") { for (int i = 0; i < 3; i++) canvas.Box(new(.02f, .42f, .13f), Strip(i), w.Fact("mill.name") == Names[i].Id ? Canvas.Dim : Canvas.Paper); canvas.Box(new(1.3f, .12f, .4f), Seat, Canvas.Wood, .8f); foreach (var c in Clues) canvas.Ball(Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .1f), .16f, Canvas.Wood); }
+        if (n.Girl == default) return; var at = canvas.Between(n.GirlBefore, n.Girl); var side = Right(n.GirlAhead); Vector3 P(float x, float y, float z) => at + side * x + n.GirlAhead * z + new Vector3(0, y, 0);
+        canvas.Limb(P(0, .35f, 0), P(0, .82f, 0), .14f, Canvas.Red); canvas.Ball(P(0, 1.03f, 0), .115f, Canvas.Pale); foreach (int s in (int[])[-1, 1]) { canvas.Limb(P(.06f * s, .3f, 0), P(.06f * s, .04f, 0), .045f, Canvas.Skin); canvas.Limb(P(.15f * s, .8f, 0), P(.17f * s, .48f, .04f), .04f, Canvas.Red); }
+    }
+
+    // ---------------------------------------------------------------- the pilot
+
+    public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
+    {
+        var n = Of(w); var h = w.Hunter; if (n.Wait > 0) n.Wait--; PlayerCommand Press(PlayerButtons b) { n.Wait = 24; return new(Held: b, Pressed: b); }
+        PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .16) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * share, -.12, .12) }; }
+        PlayerCommand Walk(Vector3 to, bool run = true)
+        {
+            n.Stuck = Far(n.Was, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Was = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 40 : -40; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside);
+            return Look(to with { Y = h.Eyes.Y - .35f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: run ? Sprint : None));
+        }
+        PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.9f ? Walk(at, Far(at, h.Feet) > 4) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
+        switch (w.Fact("hunt.mill"))
+        {
+            case "asked": var miller = w.Souls.First(s => s.Id == "miller"); if (!miller.Here) return Use_("mill.knock", Door); return Use_("soul.miller", miller.Feet + new Vector3(0, 1.45f, 0));
+            case "signs":
+                foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "" && skill > .5f) return Use_("mill." + c.Id, Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .5f));
+                if (n.Pick < 0) n.Pick = random.Value() < .3f + skill * .7f ? 0 : random.Chance(.5f) ? 1 : 2; if (w.Fact("mill.name") != Names[n.Pick].Id) return Use_("mill.name." + Names[n.Pick].Id, Strip(n.Pick));
+                return Use_("mill.wait", Seat);
+        }
+        if (n.Kappa is not { } k) return default; float far = Far(k.Feet, h.Feet);
+        if (!k.Hostile && k.Mood != KappaMood.Kneel) return far > 5.5f && Far(h.Feet, Bank) > 3.4f ? Walk(Bank, Far(h.Feet, Bank) > 8) : Look(k.Head, default);
+        if (k.Mood == KappaMood.Kneel)
+        {
+            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); var wish = Right_(w) && !(n.Wish == Verdict.Settled && k.Insulted) ? n.Wish : Verdict.Killed; if (k.Ticks < 240) return Look(k.Head, default, .06);
+            if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(k.Feet, false) with { Held = None }; return Look(k.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
+        }
+        if (h.Act == Act.Held) return n.Wait == 0 ? Press(Fire) with { } : default;
+        if (k.Mood != n.Last) { n.Last = k.Mood; n.Answer = random.Value() < skill ? 1 : random.Chance(.5f) ? 2 : 0; }
+        PlayerCommand Swing(Vector3 at) => far > 1.35f ? Walk(k.Feet, far > 3.5f) with { } : Look(at, h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4 ? new(Held: Fire, Pressed: Fire) : new(MoveY: far > 1.0f ? .4 : 0), .25);
+        int t = k.Ticks; bool good = n.Answer == 1;
+        switch (k.Mood)
+        {
+            case KappaMood.Swipe: if (good && t is >= 17 and < 33) return Look(k.Head, new(Held: Aim), .3); return !good && n.Answer == 2 && t < 34 ? Look(k.Head, new(Held: Aim)) : Look(k.Head, default);
+            case KappaMood.Reach: return good ? t is >= 28 and < 44 ? Look(k.Head, new(Held: Aim), .3) : Look(k.Head, default, .3) : Look(k.Head, new(MoveY: -.5));
+            case KappaMood.Push: return t == 24 && n.Answer > 0 ? Look(k.Head, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(k.Head, default);
+            case KappaMood.Leap: return t == 38 && n.Answer > 0 ? Look(k.Head, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(k.Head, default);
+            case KappaMood.Flood: return Look(k.Head, new(MoveY: far < 8 ? -1 : 0));
+            case KappaMood.Bow when !k.Insulted && skill > .5f: return Look(k.Head, new(MoveY: far > 1.6f ? .5 : 0));
+        }
+        if (k.Open || k.Mood is KappaMood.Dip or KappaMood.Fetch) return Swing(k.Heart);
+        // It stands and watches. Greet it, if one knows its manners. Or call it by its name.
+        if ((k.Mood == KappaMood.Stalk || k.Mood == KappaMood.Sumo && t < 45) && k.Bows < 2 && !k.Insulted && skill > .5f && far is > 2.2f and < 7) { bool turned = Dot(h.Ahead, Unit(Flat(k.Feet - h.Feet))) > .9f; var c = Look(turned ? h.Eyes + h.Ahead + new Vector3(0, -1.2f, 0) : k.Head, new(Held: turned ? Crouch : None), .2); return c; }
+        if (k.Mood == KappaMood.Stalk && !n.Thrown && k.Bows >= 2 && far < 7 && w.Fact("mill.name") != "" && Dot(Unit(k.Heart - h.Eyes), h.Sight) > .93f) return Press(Use);
+        if (w.Dog.Ready && far < 6 && k.Mood == KappaMood.Stalk && random.Chance(.02f)) return Press(Vault);
+        if (k.Mood == KappaMood.Stalk && random.Chance(.05f)) n.Aside = 0; return far < 2.4f && k.Mood == KappaMood.Stalk && t % 60 < 30 ? Swing(k.Head) : Look(k.Head, new(MoveY: far > 3.6f ? .7 : far < 1.6f ? -.6 : 0));
+    }
+}

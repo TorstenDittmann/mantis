@@ -259,6 +259,23 @@ public sealed class SunShadowTests
     }
 
     [Fact]
+    public void AViewOfAnotherShapeRefitsLikeANewOneAndAZoomDoesNot()
+    {
+        Vector3 eye = new(300, 2, 400), ahead = eye + new Vector3(.3f, -.1f, 1);
+        var scene = new Scene { SunShadows = new(), Lighting = new Lighting { EyeTime = new(eye, 0), SunExposure = new(Sunset, 1) } };
+        Matrix4x4 View(int width, int height, float fieldOfView = 1) =>
+            new CameraPose(eye, ahead, fieldOfView).ViewProjection(width / (float)height, .035f, 1000);
+        var pane = scene.FitSunCascades(View(160, 91)).ToArray();
+        // A player's pane grows from a quarter to the whole window, whose shape is almost the same.
+        var whole = scene.FitSunCascades(View(321, 181)).ToArray();
+        Assert.Equal(Fit(View(321, 181), eye, scene.SunShadows), whole);
+        Assert.NotEqual(pane[3].ViewProjection, whole[3].ViewProjection);
+        // The same shape at another size, turned and zoomed a little.
+        ahead = eye + new Vector3(.32f, -.1f, 1);
+        Assert.Equal(whole[3].ViewProjection, scene.FitSunCascades(View(642, 362, .99f)).ToArray()[3].ViewProjection);
+    }
+
+    [Fact]
     public void StaticShadowRequiresFixedInstancesVerticesAndNoSway()
     {
         var cube = new Mesh(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices);
