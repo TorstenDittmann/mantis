@@ -22,6 +22,10 @@ internal static class Lines04
         Barking = Of("c04.barking", ("carroll", "[from outside, shouting] Something's in with the dogs!")) with { Loud = true },
         Empty = Of("c04.empty", ("gedney", "[whispering] The tent cloth's flat."), ("gedney", "There were eight of them under there.")),
         They = Of("c04.they", ("gedney", "[hardly any breath] They're standing up."), ("gedney", "[screaming] Lake! They're standing up!")) with { Loud = true },
+        /// <summary>What Gedney says when he puts a paper down again, see <see cref="Papers"/>.</summary>
+        List = Of("c04.list", ("gedney", "[low] I folded those wings myself.")),
+        DogBook = Of("c04.dogbook", ("gedney", "[quietly] Looking out. Not in.")),
+        WindPage = Of("c04.windpage", ("gedney", "[barely] That's not the caves.")),
         Rope = Of("c04.rope", ("atwood", "[lost in the storm] Gedney! Keep hold of the rope!")),
         Lake = Of("c04.lake", ("lake", "[outside the light, astonished] Oh. Look at you."), ("lake", "[gently] It's all right. It's all right. I only wanted to...")),
         /// <summary>The end of the night. The storm drops for one breath.</summary>

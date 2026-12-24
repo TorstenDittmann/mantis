@@ -258,14 +258,16 @@ internal sealed class Desk
 
     /// <summary>Hold the book up before the eyes, in the light and the weather of the place where somebody opens it.</summary>
     /// <param name="wind">Metres per second that pull at the leaves.</param>
-    public void Hold(Scene scene, in CameraPose eye, float held, float seconds, float wind, Mood mood, Vector3 toSun, in OpenPages spread, Tip? tip)
+    public void Hold(Scene scene, in CameraPose eye, float held, float seconds, float wind, Mood mood, Vector3 toSun, in OpenPages spread, Tip? tip, Leaflet? loose = null)
     {
         float up = 1 - (1 - held) * (1 - held) * (1 - held); var look = Vector3.Normalize(eye.Target - eye.Eye); var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY)); var top = Vector3.Cross(right, look); float shiver = .0006f + .0014f * mood.Frost + .00010f * Min(wind, 18);
         // It comes up from the belt and leans back a little, and the arms are never quite still.
         var at = eye.Eye + look * (.300f + .02f * (1 - up)) - top * (.004f + .26f * (1 - up)) + right * (.0022f * Sin(seconds * .53f)) + top * (.0026f * Sin(seconds * .81f + 1)) + right * (shiver * (Q(seconds * 11, 3) + Q(seconds * 5, 8))) + top * (shiver * (Q(seconds * 12.7f, 5) + Q(seconds * 4.1f, 9)));
         float lean = .13f + .75f * (1 - up) + .008f * Sin(seconds * .67f), roll = -.022f + .006f * Sin(seconds * .43f + 2); var y = Vector3.Normalize(-look * Cos(lean) + top * Sin(lean)); var x = Vector3.Normalize(right * Cos(roll) + top * Sin(roll)); var z = Vector3.Normalize(Vector3.Cross(x, y)); y = Vector3.Cross(z, x);
         var matrix = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); // Eyes get used to a page in the sun, and light comes through a page that has the sun behind it.
-        float sun = Vector3.Dot(y, toSun); Put(scene, new(matrix, mood, true, sun > 0 ? 1 - .30f * Min(1, sun * 2.5f) : 1 + .22f * Min(1, -sun * 2), seconds), spread, tip, Math.Clamp(wind / 14, 0, 1), seconds);
+        float sun = Vector3.Dot(y, toSun), tone = sun > 0 ? 1 - .30f * Min(1, sun * 2.5f) : 1 + .22f * Min(1, -sun * 2);
+        // A loose sheet comes as close as its writing needs.
+        if (loose != null) loose.Rise(scene, Matrix4x4.CreateTranslation(0, .30f - 1.30f * loose.Tall, 0) * matrix, Math.Clamp(wind / 14, 0, 1), mood.Frost, mood.Snow, seconds, tone); else Put(scene, new(matrix, mood, true, tone, seconds), spread, tip, Math.Clamp(wind / 14, 0, 1), seconds);
         scene.DepthOfField = new DepthOfField(.31f, .05f, .011f * held);
     }
 }
