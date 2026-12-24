@@ -38,6 +38,10 @@ scene.LiveReflections.Add(_crossing);    // Before StaticGeometry.AppendVisible 
 
 A live reflection draws the scene from its center into the six faces of a cube. Lit PBR surfaces inside its box reflect that cube in place of the prepared probes and `Scene.Environment`. A car that drives past a puddle stays in the puddle after it has left the picture. Screen reflections still lie over it where they find something. Without them, live reflections work on their own.
 
+[Kerbside](../samples/Kerbside) shows this with a taxi and a guest at a wet kerb. A key switches the live reflection off and on.
+
+![A taxi and a guest who show only in the wet street and the polished stone](kerbside.jpg)
+
 Keep one `LiveReflection` object for each place and add it again every frame. The host keeps the pictures of an object it knows. A new object starts from nothing and draws all six faces in its first frame.
 
 - `center` is where it looks from. Choose an open place at about the height of what should be reflected, close to the reflecting floor. What the center cannot see is missing from the reflection.
