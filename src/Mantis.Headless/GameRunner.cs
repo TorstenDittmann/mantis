@@ -112,11 +112,13 @@ public static class GameRunner
                     } : null;
                     localLights[view] = scene.LocalLights.Select(l => new
                     {
-                        kind = l.IsSpot ? "spot" : "point",
+                        kind = l.IsArea ? "area" : l.IsSpot ? "spot" : "point",
                         position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
                         intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
                         range = l.Range, shadows = l.Shadows, scatter = l.Scatter, specular = l.Specular,
-                        direction = l.IsSpot ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
+                        layers = l.Layers, shadowLayers = l.ShadowLayers, falloff = l.Falloff,
+                        size = l.IsArea ? new[] { l.Size.X, l.Size.Y } : null,
+                        direction = l.IsSpot || l.IsArea ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
                         innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
                         outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
                     }).ToArray();
@@ -131,8 +133,10 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game),
-                    assets = assets.Metadata.Concat(assets.LoadAllGroups().SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
+                Assets[] sets = [assets, .. assets.LoadAllGroups()];
+                foreach (string warning in TextReport.Warnings(sets)) Console.Error.WriteLine(warning);
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game), texts = TextReport.Of(sets) is { } report ? JsonSerializer.SerializeToNode(report, JsonSerializerOptions.Web) : null,
+                    assets = assets.Metadata.Concat(sets.Skip(1).SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")

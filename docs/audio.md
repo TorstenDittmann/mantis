@@ -79,7 +79,7 @@ public override void Loops(AudioLoops loops)
 
 `SoundClip.Hum` builds a tone and filtered noise whose end meets its start. Any clip loops, but a clip with a fade-in or fade-out will pulse. `AudioMixer.CrossFade` returns equal-power gains, so a mix of two similar beds keeps its loudness through the change. Add up to 16 loops per tick, each with a unique key. Use constant strings for keys. A different clip under the same key restarts that loop. The [Outpost sample](../samples/Outpost/Game.cs) fades wind into the hangar hum as the shutter opens and spins up the extraction pad's fan after the pickup.
 
-Read game state in `Loops` and never change it. A loop is a function of the current tick, so replays, seeks and restarts play the same loops at the same volume and pitch, and the [same replay sends the same commands](../tests/Mantis.Tests/LoopingAudioTests.cs). The position within a loop's cycle is not part of that contract. Loops are silent while playback holds a tick, such as when paused, stepping or finished. The next played tick starts them again. Muting stops loops too. They return on the first tick after the sound comes back.
+Read game state in `Loops` and never change it. A loop is a function of the current tick, so replays, seeks and restarts play the same loops at the same volume and pitch, and the [same replay sends the same commands](../tests/Mantis.Tests/LoopingAudioTests.cs). The position within a loop's cycle is not part of that contract, except after a [rewind](rewind.md#sound). Loops are silent while playback holds a tick, such as when paused, stepping or finished. The next played tick starts them again. Muting stops loops too. They return on the first tick after the sound comes back.
 
 ## Start partway through a clip
 

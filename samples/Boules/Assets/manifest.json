@@ -1,0 +1,9 @@
+{
+  "scenes": {
+    "terrain": "terrain.glb",
+    "garden": "garden.glb"
+  },
+  "fonts": {
+    "ui": "ui.ttf"
+  }
+}

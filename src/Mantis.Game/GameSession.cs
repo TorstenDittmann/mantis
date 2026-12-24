@@ -73,64 +73,80 @@ public sealed partial class GameSession
         }
         _branched = _stepping = false;
         RestartHistory();
+        ForgetRewind();
         while (Game.Tick < tick && Step()) { }
+        if (Game is IRewindableGame) Game.TimeControl.Restart(Game.Tick);
         return Game.Tick;
     }
 
-    /// <summary>Null follows the recording. Explicit None advances a live idle tick.</summary>
+    /// <summary>
+    /// Null follows the recording. Explicit None advances a live idle tick. A game that implements
+    /// <see cref="IRewindableGame"/> decides first whether a live tick plays, goes back, replays or stands still. Returns
+    /// false once nothing more happens.
+    /// </summary>
     public bool Step(GameInput? input = null)
     {
-        if (Game.IsComplete) return false;
+        Played = false;
         if (_commands != null)
         {
+            if (Game.IsComplete && !CanTurnTime) return false;
             if (input is not (null or GameInput.None))
                 throw new InvalidOperationException("Use StepCommand with a command game.");
-            return AdvanceCommand(input.HasValue ? new PlayerCommand() : null);
+            if (input.HasValue) return StepCommand(default);
         }
+        else if (input.HasValue && Direct(default, input.Value) is { } directed) return directed;
+        if (!input.HasValue) FinishTimeControl();
+        if (Game.IsComplete) return false;
+        if (_commands != null) return AdvanceCommand(null);
         _branched |= input.HasValue;
         var inputs = _replay!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
-        {
-            input ??= inputs[_next].Input;
-            _next++;
-        }
-        LastInput = input ?? GameInput.None;
-        _stepping = true;
-        Game.DebugDraw?.BeginTick(Game.Tick + 1);
-        bool stepped = Game.Step(LastInput);
-        Game.DebugDraw?.EndTick();
-        _stepping = false;
-        if (stepped) RecordInput();
-        if (stepped && !_branched) RememberCheckpoint();
-        return stepped;
+        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) input ??= inputs[_next].Input;
+        return Advance(default, input ?? GameInput.None);
     }
 
     /// <summary>Replace exactly one replay tick with a live command, including an explicitly idle one.</summary>
     public bool StepCommand(PlayerCommand command)
     {
+        Played = false;
         if (_commands == null) throw new InvalidOperationException("Use Step with a simple-input game.");
-        if (Game.IsComplete) return false;
+        if (Game.IsComplete && !CanTurnTime) return false;
         command.Validate();
-        return AdvanceCommand(command);
+        if (Direct(command, GameInput.None) is { } directed) return directed;
+        return !Game.IsComplete && AdvanceCommand(command);
     }
 
     private bool AdvanceCommand(PlayerCommand? command)
     {
         _branched |= command.HasValue;
         var inputs = _commands!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
-        {
-            command ??= inputs[_next].Input;
-            _next++;
-        }
-        LastCommand = command.GetValueOrDefault();
+        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) command ??= inputs[_next].Input;
+        return Advance(command.GetValueOrDefault(), GameInput.None);
+    }
+
+    private bool Advance(PlayerCommand command, GameInput input)
+    {
+        bool stepped = Run(command, input);
+        if (!stepped) return false;
+        RecordInput();
+        if (!_branched) RememberCheckpoint();
+        KeepForRewind();
+        Played = true;
+        return true;
+    }
+
+    // Run one tick of the game without remembering it. A tick that runs again after going back uses this too.
+    private bool Run(PlayerCommand command, GameInput input)
+    {
+        int next = Game.Tick + 1;
+        if (_commands != null ? _next < _commands.Inputs.Length && _commands.Inputs[_next].Tick == next
+            : _next < _replay!.Inputs.Length && _replay.Inputs[_next].Tick == next) _next++;
+        LastCommand = command;
+        LastInput = input;
         _stepping = true;
-        Game.DebugDraw?.BeginTick(Game.Tick + 1);
-        bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        Game.DebugDraw?.BeginTick(next);
+        bool stepped = _commands != null ? ((CommandGame)Game).StepValidated(command) : Game.Step(input);
         Game.DebugDraw?.EndTick();
         _stepping = false;
-        if (stepped) RecordInput();
-        if (stepped && !_branched) RememberCheckpoint();
         return stepped;
     }
 

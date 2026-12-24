@@ -5,6 +5,7 @@ using System.Security;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Mantis.Game;
 
@@ -82,45 +83,73 @@ internal sealed partial class GameProject
         if (options.Platform == "desktop" && _owned == null &&
             !File.ReadAllText(ProjectFile).Contains("<PublishReadyToRun>false<", StringComparison.OrdinalIgnoreCase))
             properties = [.. properties, "-p:PublishReadyToRun=true"];
-        string? credits = ReadCredits(token);
+        var notices = ReadNotices(token);
         if (options.Targets.Length == 0)
         {
             return Hosts.Export(options.Platform, options.Out, output, project, _root, token, options.Aot, error, properties,
                 directory =>
                 {
-                    WriteCredits(directory, credits);
+                    notices.Write(directory);
                     if (packs) ReadAssets(assets => AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder)), token);
                     if (files) ReadAssets(assets => Link(Path.Combine(directory, "index.html"),
                         AssetFiles.Write(assets, Path.Combine(directory, AssetPacks.Folder))), token);
                 },
                 kind, Executable);
         }
-        return ExportTargets(options, project, properties, packs, credits, output, token);
+        return ExportTargets(options, project, properties, packs, notices, output, token);
     }
 
-    // The recipe's credits as text, or null when no asset names an author. The manifest holds them, so a game whose
-    // sources are elsewhere exports them too.
-    private string? ReadCredits(CancellationToken token)
+    // The recipe's credits as text, or null when no asset names an author, and the license texts that lie among the
+    // assets or beside a font in Art/. Prepared fonts leave their license there. The manifest holds the credits, so a
+    // game whose sources are elsewhere exports them too.
+    private Notices ReadNotices(CancellationToken token)
     {
-        string? text = null;
+        string? credits = null;
+        var texts = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         ReadAssets(assets =>
         {
+            Collect(assets, "Assets", _ => true);
             string manifest = Path.Combine(assets, "manifest.json");
             if (!File.Exists(manifest)) return;
             using var doc = JsonDocument.Parse(File.ReadAllBytes(manifest));
-            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("credits", out var credits))
-                text = AssetCredit.Format(Assets.CreditsOf(credits));
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("credits", out var list))
+                credits = AssetCredit.Format(Assets.CreditsOf(list));
         }, token);
-        return text;
+        Collect(Path.Combine(_path, "Art"), "Art", folder => Directory.EnumerateFiles(folder).Any(f =>
+            Path.GetExtension(f).ToLowerInvariant() is ".ttf" or ".otf" or ".woff" or ".woff2"));
+        return new(credits, texts);
+
+        void Collect(string root, string name, Func<string, bool> include)
+        {
+            if (!Directory.Exists(root)) return;
+            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                if (IsLicense(file) && include(Path.GetDirectoryName(file)!))
+                    texts.Add(name + "/" + Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllBytes(file));
+        }
     }
 
-    // Beside the other notices, or beside the page in a web export.
-    private static void WriteCredits(string directory, string? credits)
+    private sealed record Notices(string? Credits, SortedDictionary<string, byte[]> Texts)
     {
-        if (credits == null) return;
-        string notices = Path.Combine(directory, "licenses");
-        File.WriteAllText(Path.Combine(Directory.Exists(notices) ? notices : directory, "ASSETS.txt"), credits);
+        // The credits go beside the other notices, or beside the page in a web export. The texts go into licenses/.
+        public void Write(string directory)
+        {
+            string licenses = Path.Combine(directory, "licenses");
+            if (Credits != null) File.WriteAllText(Path.Combine(Directory.Exists(licenses) ? licenses : directory, "ASSETS.txt"), Credits);
+            foreach (var (path, text) in Texts)
+            {
+                string file = Path.Combine(licenses, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllBytes(file, text);
+            }
+        }
     }
+
+    // Such as OFL.txt, ui-OFL.txt, LICENSE and space-grotesk-LICENSE.txt.
+    private static bool IsLicense(string file) => Path.GetExtension(file).ToLowerInvariant() is "" or ".txt" or ".md" &&
+        LicenseName().IsMatch(Path.GetFileNameWithoutExtension(file));
+
+    [GeneratedRegex("(^|[-_. ])(OFL|UNLICENSE|LICEN[CS]ES?|COPYING|NOTICES?)([-_. ]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LicenseName();
 
     // Such a game passes its checks, which embed the assets, and then misses them in the export.
     private bool ReadsResources() => Directory.EnumerateFiles(_path, "*.cs", SearchOption.AllDirectories)
@@ -167,7 +196,7 @@ internal sealed partial class GameProject
         File.WriteAllText(page, html.Insert(at, $"  <meta name=\"mantis-assets\" content=\"{AssetPacks.Folder}/{index}\">\n"));
     }
 
-    private int ExportTargets(ExportOptions options, string project, string[] properties, bool packs, string? credits, TextWriter output, CancellationToken token)
+    private int ExportTargets(ExportOptions options, string project, string[] properties, bool packs, Notices notices, TextWriter output, CancellationToken token)
     {
         string destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Out));
         if (Path.Exists(destination)) throw new ArgumentException("Choose a new output directory for the desktop export.");
@@ -192,8 +221,8 @@ internal sealed partial class GameProject
                 token.ThrowIfCancellationRequested();
                 string folder = Path.Combine(done, target);
                 string entry = target.StartsWith("osx", StringComparison.Ordinal)
-                    ? MacApp(target, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, credits, token)
-                    : Plain(target, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, credits, token);
+                    ? MacApp(target, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, notices, token)
+                    : Plain(target, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, notices, token);
                 RunSignHook(info, target, folder, entry, token);
                 var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories);
                 var result = new JsonObject
@@ -236,7 +265,7 @@ internal sealed partial class GameProject
 
     // Windows and Linux: one folder with the game's executable, wgpu-native, native libraries, notices and packs.
     private string Plain(string rid, string folder, string publish, string project, string[] properties, ShipInfo info,
-        string? packs, string? credits, CancellationToken token)
+        string? packs, Notices notices, CancellationToken token)
     {
         Publish(PublishArguments(project, rid, publish, singleFile: true, properties), rid, token);
         bool windows = rid.StartsWith("win", StringComparison.Ordinal);
@@ -245,7 +274,7 @@ internal sealed partial class GameProject
         string entry = Path.Combine(publish, info.FileName + (windows ? ".exe" : ""));
         if (host != entry) File.Move(host, entry);
         if (packs != null) CopyDirectory(packs, Path.Combine(publish, AssetPacks.Folder));
-        WriteCredits(publish, credits);
+        notices.Write(publish);
         Directory.Move(publish, folder);
         return Path.Combine(folder, Path.GetFileName(entry));
     }
@@ -253,7 +282,7 @@ internal sealed partial class GameProject
     // macOS: Name.app with Info.plist, an icon and the packs in Contents/Resources. The universal app keeps
     // each architecture in Contents/MacOS/arm64 and x64 behind one executable with both slices.
     private string MacApp(string target, string folder, string publish, string project, string[] properties, ShipInfo info,
-        string? packs, string? credits, CancellationToken token)
+        string? packs, Notices notices, CancellationToken token)
     {
         string app = Path.Combine(folder, info.FileName + ".app");
         string contents = Path.Combine(app, "Contents");
@@ -295,7 +324,7 @@ internal sealed partial class GameProject
         string? icon = info.Icon == null ? null : info.FileName + ".icns";
         if (icon != null) Icns.Write(info.Icon!, Path.Combine(resources, icon));
         if (packs != null) CopyDirectory(packs, Path.Combine(resources, AssetPacks.Folder));
-        WriteCredits(resources, credits);
+        notices.Write(resources);
         File.WriteAllText(Path.Combine(contents, "Info.plist"), info.InfoPlist(icon));
         File.WriteAllText(Path.Combine(contents, "PkgInfo"), "APPL????");
         File.WriteAllText(Path.Combine(folder, "entitlements.plist"), ShipInfo.Entitlements);

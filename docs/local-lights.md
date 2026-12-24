@@ -77,6 +77,55 @@ On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.
 - `Scatter` scales the light in [fog](atmosphere.md), on top of `Atmosphere.LocalLights`. It is 1 by default. A lamp in a room can use 0.05 while the street lamps outside keep their glow. It also scales the light on falling rain and snow.
 - The same metallic-roughness response applies to sunlight and local illumination. `SunExposure.W` scales their sum, ambient and emission, so [dim the sun with `Scene.SunLight`](materials.md#dim-the-sun-or-moon) instead. Use `Scene.HdrExposure` for manual exposure before tone mapping.
 
+## Carry a beam further
+
+A light fades with the square of the distance, as light does. `Falloff` sets another power, from 0 to 4:
+
+```csharp
+var torch = LocalLight.Spot(chest, new Vector3(9, 8, 6), 45, ahead, .12f, .4f, shadows: true) with { Falloff = 1 };
+```
+
+Two is the default. At 1 the light at 40 meters is 1/40 of that at one meter instead of 1/1600, and at 0 the beam stays even until the range fades it out. The light one unit from the source is the same for all, so lower `Falloff` first and leave the intensity alone. The fog and bounced light follow it.
+
+## Choose what a light reaches
+
+`Batch.Layers` puts a batch in one or more of sixteen layers, one bit each. Layer 1 is the default. `LocalLight.Layers` says which layers the light reaches, and `LocalLight.ShadowLayers` which layers cast into its shadow. Both are all layers by default.
+
+```csharp
+const int World = 1, Soldiers = 2, Wearer = 4;
+pose.AddTo(scene, placement, Vector4.One, layers: World | Soldiers);
+arms.AddTo(scene, placement, Vector4.One, layers: Wearer);
+
+scene.LocalLights = [
+    rim with { Layers = Soldiers },                        // Lights the soldiers and nothing else.
+    torch with { ShadowLayers = LocalLight.AllLayers & ~Wearer }  // Passes the arms and the gun of whoever carries it.
+];
+```
+
+- A batch gets a light, or casts its shadow, if it shares at least one layer with it. So put what a light leaves out in a layer of its own, as the arms are above. The other lamps still light and shade them, because lights take all layers unless told otherwise.
+- The sun, the sky and reflections reach every layer.
+- Fog, rain, [baked](baked-light.md) and [live](live-light.md) light belong to layer 1. A light without it adds nothing there.
+- [Resident scenes](visibility.md#resident-scenes) keep batches of different layers in pages of their own.
+
+## Light with an area
+
+`LocalLight.Area` is a rectangle that shines to one side: a window, a neon sign, a screen or a long tube.
+
+```csharp
+LocalLight.Area(sign, new Vector3(6, 1, 3), 12, direction: Vector3.UnitZ, width: 3, height: .6f)
+```
+
+Nearby surfaces get soft light from the whole rectangle, and smooth ones mirror its shape. The intensity is that of a small light one unit in front, spread over the rectangle, so a wider light of the same intensity is dimmer per area. `Up` turns the rectangle. The light draws no rectangle of its own, so place a mesh with an emissive material there. A mirror shows the light with the radiance `intensity / (width × height)`, and an emissive color of that value matches it.
+
+- Its shadow starts at the middle of the rectangle and has a hard edge, and it takes six projections of [the budget](#budget-shadows) like a point light.
+- `Falloff` applies on top of the shape. The range and the shadow count from the middle.
+- The highlight stretches the rectangle to the width of the GGX lobe. It stays within a few percent of the exact one on smooth surfaces. Above a roughness of 0.65 it blends to the highlight of the nearest point, which can be off by a third where the light is large and close.
+- Fog and live light take it for a wide spotlight with a soft edge, and hair and skin for a light from its average direction. A light bake samples four points on it.
+
+An area light costs more per pixel than a point light. Use it where the shape shows.
+
+[Project surfaces](surface-shaders.md) prepared by an older SDK work as before until a light uses layers, another falloff or an area. Then the frame fails with a message that names the surface, and `mantis prepare` updates it.
+
 ## Budget shadows
 
 A spotlight's shadow takes one projection and a point light's takes six. `Scene.LocalShadowBudget` caps the projections of a frame. The default is 24, enough for four point lights or 24 spotlights, and the most is `LocalLight.ShadowFaceLimit`, 96. Lights over the budget still light the scene without a shadow.
@@ -113,13 +162,14 @@ The engine releases the atlas on the first frame with no active local shadows. M
 
 ## Inspect and verify
 
-Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. Read `localLights["3d"]` for the authored positions, ranges, RGB intensities, scatter, specular, spot parameters and shadow requests at tick zero. For actual work, inspect `measurements.lastFrame.localShadowFaces` in a native [profile](render-profiling.md) or `window.mantisProfile.localShadowFaces` in the browser. The shadow pass counts include the sun. The local face count excludes it. `localShadowRedraws` tells how many of those projections the frame drew, and `localShadowsDropped` how many lights in view asked and got no shadow. Set `GpuHost.CacheLocalShadows` to false to draw every projection every frame, for comparison.
+Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. Read `localLights["3d"]` for the authored positions, ranges, RGB intensities, scatter, specular, layers, falloff, spot and area parameters and shadow requests at tick zero. For actual work, inspect `measurements.lastFrame.localShadowFaces` in a native [profile](render-profiling.md) or `window.mantisProfile.localShadowFaces` in the browser. The shadow pass counts include the sun. The local face count excludes it. `localShadowRedraws` tells how many of those projections the frame drew, and `localShadowsDropped` how many lights in view asked and got no shadow. Set `GpuHost.CacheLocalShadows` to false to draw every projection every frame, for comparison.
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests|FullyQualifiedName~LocalShadowTests'
 dotnet run tests/local-lights-smoke.cs -- --out artifacts/courtyard-probe
 dotnet run tests/many-lights-smoke.cs -- --out artifacts/hall-probe
 dotnet run tests/shadow-pool-smoke.cs -- --out artifacts/street-probe
+dotnet run tests/area-lights-smoke.cs -- --out artifacts/area-probe
 ```
 
-Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.cs) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps. The [street fixture](../tests/shadow-pool-fixture.cs) lights a night street with 30 lamps that all ask for a shadow. It breaks and rebuilds a wall, moves a cart and a lamp, changes the budget and moves the camera. The [test](../tests/shadow-pool-smoke.cs) checks how many projections each step redraws, and that every frame matches one reached from the other direction with nothing kept.
+Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.cs) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps. The [street fixture](../tests/shadow-pool-fixture.cs) lights a night street with 30 lamps that all ask for a shadow. It breaks and rebuilds a wall, moves a cart and a lamp, changes the budget and moves the camera. The [test](../tests/shadow-pool-smoke.cs) checks how many projections each step redraws, and that every frame matches one reached from the other direction with nothing kept. The [area lights test](../tests/area-lights-smoke.cs) compares rectangles over a floor with the sum of 2,400 small lamps, and checks layers, casters and falloff.

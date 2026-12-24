@@ -166,6 +166,80 @@ public sealed class ParticleEmitter
         }
     }
 
+    /// <summary>
+    /// Seconds of its own path that a moving emitter remembers, for games that <see cref="Return"/> to an earlier time.
+    /// Zero, the default, remembers nothing. It takes 56 bytes for each <see cref="Advance"/> in that time plus the
+    /// longest lifetime.
+    /// </summary>
+    public float Memory
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Expected finite seconds of zero or more.");
+    }
+
+    // One call of Advance and the counters before it, enough to spawn the same particles into the same slots again.
+    private readonly record struct Step(float Time, float From, Vector3 Position, Vector3 Start, Vector3 Wind,
+        long Index, long Continuous, int Burst, int Written, int Overwritten);
+    private readonly List<Step> _path = [];
+    private int _pathStart;
+    // Whether the path no longer reaches back to the start.
+    private bool _pathCut;
+
+    /// <summary>
+    /// Go back to <paramref name="time"/> because the game did, for example in RestoreCheckpoint, and forget what came
+    /// after it, also a later <see cref="Stop"/>. With enough <see cref="Memory"/> the same particles come back in the same
+    /// places. Without it, this is an <see cref="Advance"/> to an earlier time.
+    /// </summary>
+    public void Return(float time)
+    {
+        if (!float.IsFinite(time)) throw new ArgumentOutOfRangeException(nameof(time), "Expected finite seconds.");
+        if (_stop > time) _stop = null;
+        if (time >= _time) return;
+        int end = _path.Count;
+        while (end > _pathStart && _path[end - 1].Time > time) end--;
+        if (Memory == 0 || end == _path.Count || _pathCut && end == _pathStart)
+        {
+            Advance(MathF.Max(time, Start));
+            return;
+        }
+        // The first step that ran past the time ran part of the way.
+        var last = _path[end];
+        var steps = _path.GetRange(_pathStart, end - _pathStart);
+        var first = steps.Count > 0 ? steps[0] : last;
+        bool cut = _pathCut;
+        Rewind();
+        _pathCut = cut;
+        (_time, _lastTime, _lastPosition) = (first.From, first.From, first.Start);
+        (_index, _continuous, _burst, _written, Overwritten) = (first.Index, first.Continuous, first.Burst, first.Written, first.Overwritten);
+        foreach (var step in steps)
+        {
+            (Position, Wind) = (step.Position, step.Wind);
+            Advance(step.Time);
+        }
+        if (time > _time)
+        {
+            Position = Vector3.Lerp(last.Start, last.Position, (time - last.From) / (last.Time - last.From));
+            Wind = last.Wind;
+            Advance(time);
+        }
+    }
+
+    private void Remember(float time)
+    {
+        if (time > _time || _path.Count == 0)
+            _path.Add(new(time, _lastTime, Position, _lastPosition, Wind, _index, _continuous, _burst, _written, Overwritten));
+        float oldest = time - Memory - Effect.MaxLifetime;
+        while (_path.Count - _pathStart > 1 && _path[_pathStart].Time <= oldest)
+        {
+            _pathStart++;
+            _pathCut = true;
+        }
+        if (_pathStart < 256 || _pathStart < _path.Count / 2) return;
+        _path.RemoveRange(0, _pathStart);
+        _pathStart = 0;
+    }
+
     /// <summary>Stop spawning at <paramref name="time"/>. Live particles finish their lives. Bursts after it never fire.</summary>
     public void Stop(float time)
     {
@@ -175,7 +249,7 @@ public sealed class ParticleEmitter
 
     /// <summary>
     /// Spawn every particle due by <paramref name="time"/>. Going back in time starts again from the effect's start at
-    /// the current position, so a stationary emitter rebuilds exactly after a seek.
+    /// the current position, so a stationary emitter rebuilds exactly after a seek. Use <see cref="Return"/> for a moving one.
     /// </summary>
     public void Advance(float time)
     {
@@ -183,6 +257,7 @@ public sealed class ParticleEmitter
         CheckFinite(Position, nameof(Position));
         CheckFinite(Wind, nameof(Wind));
         if (time < _time) Rewind();
+        if (Memory > 0) Remember(time);
         float end = Effect.Duration > 0 ? Start + Effect.Duration : float.PositiveInfinity;
         if (_stop is { } stop) end = MathF.Min(end, stop);
         float burstEnd = _stop ?? float.PositiveInfinity;
@@ -367,6 +442,9 @@ public sealed class ParticleEmitter
         _time = _lastTime = Start;
         _lastPosition = Position;
         _boundsDirty = true;
+        _path.Clear();
+        _pathStart = 0;
+        _pathCut = false;
     }
 
     // Keyed random numbers in [0, 1): the same seed, index and channel always give the same value.

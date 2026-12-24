@@ -14,7 +14,7 @@ Console.WriteLine(session.Snapshot());
 
 ## Opt in
 
-Add `ICheckpointableGame` to a `Game` or `CommandGame` subclass. The session stores the tick, ordered events, last input or command, and position in the recording. Your two methods handle the rest of the mutable game state. Include hidden timers, random generator state, pending effects and any data needed to draw that exact frame.
+Add `ICheckpointableGame` to a `Game` or `CommandGame` subclass. The session stores the tick, ordered events, last input or command, and position in the recording. Your two methods handle the rest of the mutable game state. Include hidden timers, random generator state, pending effects, the [camera](cameras.md) and any data needed to draw that exact frame.
 
 For the [starter boat game](../templates/game/Game.cs), add `, ICheckpointableGame` after `Game` in the class declaration, import `System.IO`, and add these methods.
 
@@ -52,6 +52,6 @@ By default, the session samples every 120 ticks and keeps up to 32 entries and 8
 
 The session skips oversized entries and evicts the least recently used entries to fit new samples. `Seek` restores the nearest retained checkpoint at or before the target, then replays the remaining inputs. If none is available, or the game has not opted in, it resets to tick zero. Completion can end a seek before the requested tick.
 
-Use `session.Step()` to follow the recording. An explicit input, even `session.Step(GameInput.None)` or `session.StepCommand(default)`, starts a live branch. That branch never writes checkpoints. The next `Seek` returns to the original recording and resumes sampling. Drive each game through a single session so it can track every change.
+Use `session.Step()` to follow the recording. An explicit input, even `session.Step(GameInput.None)` or `session.StepCommand(default)`, starts a live branch. That branch never writes these checkpoints. A game that should go back in live play uses [rewind](rewind.md), which keeps its own. The next `Seek` returns to the original recording and resumes sampling. Drive each game through a single session so it can track every change.
 
 To check a new implementation, compare snapshots from a warmed session and a fresh session with capture disabled. Compare the exact sampled tick and several subsequent ticks, including sparse input changes and live takeovers. [CheckpointTests](../tests/Mantis.Tests/CheckpointTests.cs) exercises both input formats.

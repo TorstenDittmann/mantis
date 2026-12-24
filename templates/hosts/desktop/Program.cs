@@ -121,10 +121,18 @@ try
     Mantis.Game.Game game = new ProjectGame { DebugDraw = shapes };
     if (crashes != null) crashes.Title = game.Title;
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
+    // An invitation to an online room. The authority then owns the game's state. See docs/online.md.
+    string? join = commands && from == null && tick < 0 && reloadSignal == null ? Take("--join") : null;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
     if (options.Count != 0)
         throw new UsageException($"Unsupported option '{options.First().Key}' for {mode}.");
 
+    if (join != null)
+    {
+        if (game is not IOnlineGame online) throw new UsageException($"{game.Title} does not play online.");
+        try { online.Join(join); }
+        catch (FormatException e) { throw new UsageException(e.Message, e); }
+    }
     if (game.Cinematic) is3D = true;
     string? profiles = null;
     if (mode == "play" && !game.Cinematic && from == null && tick < 0 && game is IProfileGame player)
@@ -425,6 +433,7 @@ try
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
+        ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
         ["pacing"] = host.Windowed || tracePath != null ? Section(host.WritePacing) : null, ["trace"] = tracePath,
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
@@ -438,6 +447,7 @@ try
     void Play(NativeAudio? sound)
     {
         bool filling = false;
+        int cuts = 0;
         // Asks once for each change. A window system that refuses keeps the window as it is.
         void FillScreen()
         {
@@ -484,7 +494,8 @@ try
                     sound?.ToggleMute();
                     continue;
                 }
-                if (input.Value != 0 && (key == "p" || key == (controls == null ? "r" : "backspace")))
+                // A room goes on without this player, so there is no replay to watch or start over.
+                if (input.Value != 0 && join == null && (key == "p" || key == (controls == null ? "r" : "backspace")))
                 {
                     sound?.Stop();
                     pending.Clear();
@@ -515,7 +526,7 @@ try
                             "space" => GameInput.Use,
                             _ => GameInput.None
                         };
-                        if (action != GameInput.None && !game.IsComplete)
+                        if (action != GameInput.None && !session.Finished)
                         {
                             pending.Enqueue(action);
                             follow = false; // Idle ticks after takeover must also ignore replay inputs.
@@ -537,7 +548,7 @@ try
                     host.ResetHistory();
                     continue;
                 }
-                if (game.IsComplete) break;
+                if (session.Finished) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
                     : controls != null ? session.StepCommand(controls.Consume(editing))
@@ -553,19 +564,27 @@ try
                     editing = !editing;
                 }
                 stepped++;
-                effects?.Advance(game);
+                effects?.Advance(session);
+                if (!session.Played) continue;
                 foreach (var item in game.Events)
                     if (game.RumbleFor(item) is { } rumble)
                         host.Rumble(rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
             }
             // A finished or exhausted run holds its last tick instead of blending toward it.
-            held |= game.IsComplete && !(game.Cinematic && from == null)
+            held |= session.Finished && !(game.Cinematic && from == null)
                 || follow && from != null && game.Tick >= session.LastTick;
             if (held) sound?.HoldLoops();
             host.Trace.Stepped(game.Tick, stepped);
             host.Trace.Enter(FramePhase.Host);
-            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, held ? 1 : clock.Blend);
-            else DrawBlended(held ? 1 : clock.Blend);
+            float blend = session.Blend(held ? 1 : clock.Blend);
+            if (cuts != game.TimeControl.Cuts)
+            {
+                // An instant replay started or ended.
+                cuts = game.TimeControl.Cuts;
+                host.ResetHistory();
+            }
+            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, blend);
+            else DrawBlended(blend);
             // A benchmark measures the replay from its first tick, not from wherever it is after the first draw's compiles.
             if (windowed && host.Trace.Frame == 1) previous = timer.Elapsed;
             if (startupFrames > 0)
