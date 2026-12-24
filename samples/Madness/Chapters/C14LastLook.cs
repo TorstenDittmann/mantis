@@ -26,7 +26,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     }
     private static IEnumerable<Func<bool>> Flight(World w)
     {
-        w.Play("danger", .8f); w.Speak(Lines14.Fly, Lines14.Scream); w.Aim("Bring the plane through the pass", Gap); w.Be(new Fly([w.Level.On(Plane.X, Plane.Z) + new Vector3(0, 2, 0), new(0, 120, 1100), new(0, 700, 3200), Gap, Gap + new Vector3(0, 40, 1200)], 90), cut: true); yield return w.Walking(); w.Rest(); yield return w.Hush();
+        foreach (var wait in Flights.Home(w, Plane, Gap)) yield return wait; w.Rest(); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Letter(World w) { w.Be(new Look(_ => new(0, 900, 0)), cut: true); w.Play("departure", .6f); w.Speak(Lines14.Warning, Lines14.Sail, Lines14.Mother, Lines14.Danforth, Lines14.End); yield return w.Hush(); yield return w.After(2); }
 }

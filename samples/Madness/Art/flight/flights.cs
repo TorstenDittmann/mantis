@@ -1,0 +1,23 @@
+#!/usr/bin/env dotnet
+// Fly a beat of the game without a picture and write down what the plane does, one line every few seconds.
+// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none]     "none" lets go of the stick, "hands" (default) flies as the guide does.
+#:property PublishAot=false
+#:property AssemblyName=flights
+#:project ../../Game.csproj
+using MantisProject;
+
+double every = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5; bool none = args.Length > 2 && args[2] == "none";
+var world = new World(); var journey = new Journey(world); journey.Reset(args[0]); int falls = 0; int number = world.Chapter.Number; float least = 9, most = -9, low = 9999, knock = 0; string beat = "";
+for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey.Phase is Phase.Play or Phase.Fallen; tick++)
+{
+    world.Cues.Clear(); var fly = world.Role as Fly; journey.Tick(none && fly != null ? default : journey.Guide());
+    foreach (var cue in world.Cues) if (cue.Who == "plane" && cue.Name is not ("shudder" or "prime")) Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
+    if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost}"); if (falls > 3) break; }
+    if (world.Beat.Name != beat) Console.WriteLine($"{beat = world.Beat.Name}: {world.Role.GetType().Name}"); if ((fly = world.Role as Fly) == null) continue;
+    var p = fly.Plane; least = Math.Min(least, p.Load.Y); most = Math.Max(most, p.Load.Y); low = Math.Min(low, p.Over); knock = Math.Max(knock, p.Knock);
+    if (tick % (int)(every * 60) == 0)
+    {
+        Console.WriteLine($"{tick / 60.0,6:0} {fly.Share,4:0.00} at {p.At.X,6:0} {p.At.Y,5:0} {p.At.Z,6:0} over {p.Over,5:0} v {p.Speed,4:0} up {p.Velocity.Y,5:0.0} nose {p.Nose * 57.3,4:0} roll {p.Roll * 57.3,4:0} a {p.Angle * 57.3,4:0.0} load {least,4:0.0}..{most,3:0.0} low {low,5:0} thr {p.Throttle:0.00} heat {p.Engines[0].Heat:0.00} ice {p.Ice:0.00} fuel {p.Fuel:0.00} wind {p.Wind.X,4:0} {p.Wind.Y,4:0.0} {p.Wind.Z,4:0} {(p.Stalled ? "STALL" : "")}{(p.Grounded ? "ground" : "")} bank {p.Bank:0.0} pull {p.Pull:0.0}");
+        (least, most, low, knock) = (9, -9, 9999, 0);
+    }
+}
