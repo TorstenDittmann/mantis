@@ -265,8 +265,8 @@ internal static class Climber
             }
         static float Frac(float x) => x - Floor(x);
         static float Hash(int i) => Frac(Sin(i * 127.1f + 311.7f) * 43758.547f);
-        var shading = assets.Surface("hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new(Depth: .02f, Backlight: .12f) })
-            .With("tone", new Vector4(.085f, .040f, .019f, .5f));
+        var shading = assets.Surface("hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new(Depth: .02f, Backlight: .05f) })
+            .With("tone", new Vector4(.040f, .019f, .009f, .55f));
         var mesh = HairStrands.Build(strands, shading.Factors, keep, keep < .5f ? 4 : 0);
         return new(mesh.Vertices, mesh.Indices) { Shading = shading };
     }
