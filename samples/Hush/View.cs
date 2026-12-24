@@ -20,7 +20,7 @@ public sealed partial class ProjectGame
     {
         _view ??= new(this);
         var scene = _view.Draw(this, Spectator ?? (_phase == Phase.Title ? Idle(blend) : Seen(blend)), aspect, blend);
-        if (Spectator == null) (_interface ??= new()).Draw(scene, this, aspect);
+        if (Spectator == null) (_interface ??= new()).Draw(scene, this, aspect, blend);
         return scene;
     }
 
@@ -34,7 +34,6 @@ public sealed partial class ProjectGame
             (_interface ??= new()).Prepare(scene, aspect);
             yield return scene;
         }
-        _view.Forget();
     }
 
     /// <summary>Behind the title a slow look through the hall, from the gallery down to the stairs.</summary>
@@ -57,8 +56,8 @@ public sealed partial class ProjectGame
         {
             eye.Y += float.Lerp(_eyeBefore, _eye, blend) - StandEye;
             eye += right * float.Lerp(_leanBefore, _lean, blend);
-            float bob = _step * PI;
-            eye += new Vector3(0, .016f * Abs(Sin(bob)) * Math.Clamp(_speed / WalkSpeed, 0, 1.6f), 0) + right * (.008f * Sin(bob) * Math.Clamp(_speed, 0, 1));
+            float bob = float.Lerp(_stepBefore, _step, blend) * PI, speed = float.Lerp(_speedBefore, _speed, blend);
+            eye += new Vector3(0, .016f * Abs(Sin(bob)) * Math.Clamp(speed / WalkSpeed, 0, 1.6f), 0) + right * (.008f * Sin(bob) * Math.Clamp(speed, 0, 1));
         }
         float roll = pose.Roll - float.Lerp(_leanBefore, _lean, blend) * .16f;
         if (_phase == Phase.Caught)
@@ -292,9 +291,6 @@ internal sealed class View
             }
     }
 
-    /// <summary>The next picture starts from nothing.</summary>
-    public void Forget() => _dread = 0;
-
     /// <param name="all">How far away to show the hunter in a picture of everything, or zero for the picture of the game.</param>
     public Scene Draw(ProjectGame game, CameraPose camera, float aspect, float blend, float all = 0)
     {
@@ -366,18 +362,16 @@ internal sealed class View
         return _scene;
     }
 
-    private float _dread;
 
     /// <summary>The picture closes in when it is near, goes black when it strikes, and warms in the morning.</summary>
     private void Mood(ProjectGame game, float blend)
     {
         float t = (game.PhaseTicks - 1 + blend) / 60f;
-        float near = game.Phase == Phase.Play && game.Hunter.Awake ? Math.Clamp(1 - Vector3.Distance(game.Feet, game.Hunter.Feet) / 9, 0, 1) * (game.Hunter.Knows ? 1 : .45f) : 0;
-        _dread += (near - _dread) * .04f;
+        float dread = float.Lerp(game.Signs.Before.Dread, game.Signs.Now.Dread, blend);
         // Blood in the eyes: strong at first, then with every beat of the heart.
         float hurt = game.Hurt <= 0 ? 0 : MathF.Min(1, game.Hurt * 3) * (.45f + .2f * MathF.Sin(t * 7) + .9f * MathF.Exp(-(1 - game.Hurt) * 40));
-        _scene.Lens = new(Vignette: .34f + .4f * MathF.Max(_dread, hurt));
-        _scene.Grading = new(0, 0, 1 + .1f * _dread, .95f - .5f * _dread);
+        _scene.Lens = new(Vignette: .34f + .4f * MathF.Max(dread, hurt));
+        _scene.Grading = new(0, 0, 1 + .1f * dread, .95f - .5f * dread);
         _scene.PostTint = game.Phase switch
         {
             Phase.Title => new Vector3(.62f) * Math.Clamp(t / 2.5f, 0, 1),

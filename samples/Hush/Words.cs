@@ -7,6 +7,17 @@ namespace MantisProject;
 
 public sealed partial class ProjectGame
 {
+    /// <summary>What the signs and the edge of the picture show: how lit and how loud the player is, and how close the end.</summary>
+    internal readonly record struct Sign(float Open, float Ring, float Dread);
+    internal (Sign Before, Sign Now) Signs { get; private set; }
+
+    private void Ease()
+    {
+        var now = Signs.Now;
+        float near = _phase == Phase.Play && Hunter.Awake ? Math.Clamp(1 - Vector3.Distance(Feet, Hunter.Feet) / 9, 0, 1) * (Hunter.Knows ? 1 : .45f) : 0, loud = Math.Clamp(_noise / 11, 0, 1);
+        Signs = (now, new(now.Open + (Math.Clamp(_exposure * 1.25f, 0, 1) - now.Open) * .12f, now.Ring + (loud - now.Ring) * (loud > now.Ring ? .5f : .1f), now.Dread + (near - now.Dread) * .04f));
+    }
+
     private string _line = "";
     private int _lineAt = -9999, _lineFor, _firstRun;
 
@@ -88,7 +99,7 @@ internal sealed class Interface
     private readonly Hud _hud = new();
     private readonly Typeface _text = new(Assets.Load(typeof(ProjectGame).Assembly).Font("text")), _whisper = new(Assets.Load(typeof(ProjectGame).Assembly).Font("whisper"));
     private readonly Dictionary<(string, float, bool), TextLayout> _words = [];
-    private float _open, _ring;
+    private float _open, _ring, _time;
 
     private TextLayout Words(string text, float size, bool whisper = false)
     {
@@ -108,8 +119,11 @@ internal sealed class Interface
 
     private static Vector4 Fade(Vector4 color, float share) => color with { W = color.W * Math.Clamp(share, 0, 1) };
 
-    public void Draw(Scene scene, ProjectGame game, float aspect)
+    public void Draw(Scene scene, ProjectGame game, float aspect, float blend)
     {
+        var (before, now) = game.Signs;
+        (_open, _ring) = (float.Lerp(before.Open, now.Open, blend), float.Lerp(before.Ring, now.Ring, blend));
+        _time = (game.PhaseTicks - 1 + blend) / 60f;
         _hud.Begin(aspect);
         switch (game.Phase)
         {
@@ -134,7 +148,7 @@ internal sealed class Interface
 
     private void Title(ProjectGame game)
     {
-        float t = game.PhaseTicks / 60f, h = _hud.Height;
+        float t = _time, h = _hud.Height;
         Middle("Hush", h * .20f, 58, Fade(Bone, (t - .6f) / 1.6f));
         Middle("It feels light. It hears every step.", h * .56f, 9.5f, Fade(Bone, (t - 2.2f) / 1.4f), true);
         float keys = (t - 3.4f) / 1.2f;
@@ -179,8 +193,6 @@ internal sealed class Interface
             }
         }
         // The eye opens with the light on the player, and a ring around it grows with the noise.
-        _open += (Math.Clamp(game.Exposure * 1.25f, 0, 1) - _open) * .12f;
-        _ring += (Math.Clamp(game.Noise / 11, 0, 1) - _ring) * (game.Noise / 11 > _ring ? .5f : .1f);
         Eye(new(w / 2, h - 13), game.Hunter.Knows, .35f + .5f * MathF.Max(_open, _ring));
 
         if (game.Closet < 0 && game.LockShare == 0) _hud.Panel(new(w / 2 - .7f, h / 2 - .7f, 1.4f, 1.4f), new(new(1, .97f, .9f, game.Aimed.Kind == Grip.Nothing ? .28f : .85f), Radius: .7f));
@@ -234,7 +246,7 @@ internal sealed class Interface
 
     private void Dead(ProjectGame game)
     {
-        float t = game.PhaseTicks / 60f;
+        float t = _time;
         if (game.Phase == Phase.Caught) return;
         _hud.Fill(new(0, 0, _hud.Width, _hud.Height), new(0, 0, 0, 1));
         Middle("It found you.", _hud.Height * .36f, 22, Fade(Bone, t / .8f));
@@ -244,7 +256,7 @@ internal sealed class Interface
 
     private void Escaped(ProjectGame game)
     {
-        float t = game.PhaseTicks / 60f + (game.Phase == Phase.Escaped ? 7 : 0), h = _hud.Height;
+        float t = _time + (game.Phase == Phase.Escaped ? 7 : 0), h = _hud.Height;
         if (game.Phase != Phase.Escaped) return;
         Middle("Morning", h * .16f, 34, Fade(Bone, (t - 7.6f) / 1.4f));
         int seconds = game.PlayTicks / 60;

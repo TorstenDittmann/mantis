@@ -32,7 +32,7 @@ public sealed partial class ProjectGame : CommandGame
     private bool _crouched;
     private Vector3 _shove;
     private double _yaw, _pitch;
-    private float _eye, _eyeBefore, _lean, _leanBefore, _height, _step, _exposure, _noise, _speed;
+    private float _eye, _eyeBefore, _lean, _leanBefore, _height, _step, _exposure, _noise, _speed, _stepBefore, _speedBefore;
 
     internal Door[] Doors = [];
     internal Lamp[] Lamps = [];
@@ -113,6 +113,7 @@ public sealed partial class ProjectGame : CommandGame
         _beat = _tense = _hunt = _roam = _fear = 0;
         _caught = _lock = _hidden = _runTicks = _snuffed = _thrown = _wound = _wounds = 0;
         _shove = default;
+        Signs = default;
         (_line, _lineAt, _firstRun) = ("", -9999, 0);
         Held = null;
         HideKeys(0);
@@ -129,6 +130,7 @@ public sealed partial class ProjectGame : CommandGame
     {
         _motor = new(Start, new(.2f, StandHeight / 2, .2f));
         (_crouched, _closet, _yaw, _pitch, _lean, _leanBefore, _step, _exposure, _noise, _speed) = (false, -1, 0, 0, 0, 0, 0, 0, 0, 0);
+        (_stepBefore, _speedBefore) = (0, 0);
         _eye = _eyeBefore = StandEye;
         _height = 0;
         _camera.Look(0, 0);
@@ -160,6 +162,7 @@ public sealed partial class ProjectGame : CommandGame
         _heard.Clear();
         _eyeBefore = _eye;
         _leanBefore = _lean;
+        (_stepBefore, _speedBefore) = (_step, _speed);
         foreach (var item in Items) item.Before = item.Now;
         foreach (var door in Doors) door.Before = door.Open;
         Chandelier.Before = Chandelier.Y;
@@ -209,6 +212,7 @@ public sealed partial class ProjectGame : CommandGame
         foreach (var lamp in Lamps) lamp.Step(Tick);
         Feel();
         Teach();
+        Ease();
         _height += (_motor.Feet.Y - _height) * .3f;
         float eye = _crouched ? CrouchEye : StandEye;
         _eye += (eye - _eye) * .16f;
