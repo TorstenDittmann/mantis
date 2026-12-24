@@ -12,9 +12,11 @@
 - Water on deck lies on the ship. Its foam used to stay where the sea was, so it raced aft at the speed of the ship. Now only the front of a wave is fast. The rest sloshes to the lower side, falls over the edges of the hatches and drains.
 - On a Mac the game stood still twice for about half a second, because spray and waterspouts were not prepared while loading. The test now checks that everything on the way was.
 - Lightning, lamps, a torch and a burning tanker light the night. Sound waits for its distance at 343 m/s.
+- `mantis playtest` found that the captain's eyes went through a pipe over the stairs out of the hold. The pipes now climb before the stairs. The test looks at every place where the captain can stand and asks for 20 cm of free space around the eyes. That also moved a beam over the stairs to port, and the captain now walks around the legs of the mast and of the landings in the hold.
+- The first thunder no longer stops the game for up to 59 ms. The game decodes short recordings while it loads, and recordings of three seconds or more decode in small pieces while they play.
 - Each place is a checkpoint. Waves that catch the captain without a hold break doses, and the doses that are left are the score.
 - 101 sounds and an orchestra score are mixed from 225 CC0 recordings. Scripts build all models from CC0 scans. [ASSETS.md](../../samples/Storm/ASSETS.md) lists them.
-- `mantis export web --player` builds the page for players, with the start screen in [Web/](../../samples/Storm/Web). It is [live](https://brilliant-bird-a0a6.yeet.page).
+- `mantis export web --player` builds the page for players, with the start screen in [Web/](../../samples/Storm/Web). It is [live](https://cool-tree-72cd.yeet.page).
 
 No engine file changed.
 
