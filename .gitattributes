@@ -1,2 +1,3 @@
-# Prepared sample assets are hashed byte for byte by their preparation receipts. Never convert line endings.
+# Prepared sample assets and their sources are hashed byte for byte by the preparation receipts. Never convert line endings.
 samples/*/Assets/** -text
+samples/*/Art/** -text

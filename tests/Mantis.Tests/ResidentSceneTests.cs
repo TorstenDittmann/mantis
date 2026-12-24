@@ -22,9 +22,11 @@ public sealed class ResidentSceneTests
         world.Add(Cell(3) with { ShadowCascades = 2 });
         world.Add(new(Geometry.Cube, [new(Matrix4x4.CreateScale(-1), Vector4.One)]));
         world.Add(Cell(4));
+        world.Add(Cell(5) with { Layers = 3 });
         var scene = new Scene();
         world.AppendTo(scene);
-        Assert.Equal(7, scene.Batches.Count);
+        Assert.Equal(8, scene.Batches.Count);
+        Assert.Single(scene.Batches, b => b.Layers == 3);
         Assert.Equal(new[] { Vector4.One, Vector4.UnitZ }, scene.Batches[0].Data);
         Assert.Equal("oak", scene.Batches[1].Id);
         Assert.Equal("ash", scene.Batches[2].Id);
