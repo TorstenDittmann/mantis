@@ -55,6 +55,29 @@ Each 60-tick window holds at most one lightning strike. Its odds follow the stor
 
 Play thunder from `SpatialSoundFor` at a position along `Direction`, and keep rain and wind loops whose volume and pitch follow `Conditions(Tick)`. They come from the tick, never from a wall clock. The gusts travel over the ground: `Wind(tick)` returns the [wind field](wind.md) that bends plants, `Conditions(tick)` reads it at the world origin and `Conditions(tick, position)` somewhere else. `Flash(tick)` returns the lightning brightness: three fading pulses over 24 ticks after each strike. `Render` copies it into `Weather.Lightning`.
 
+## Tracks in snow
+
+[![A cart and a walker leave tracks in the snow, and new snow fills them](snow-tracks.jpg)](../tests/snow-tracks-fixture.cs)
+
+`SnowTracks` presses the prints of feet and wheels into lying snow. Record each contact in the tick, and show the tracks when you draw.
+
+```csharp
+private readonly SnowTracks _tracks = new(weather);
+
+// In Tick: a foot from heel to toe, or the stretch that a wheel rolled in this tick.
+if (step is { } foot) _tracks.Press(new(Tick, foot.Heel, foot.Toe, Width: .12f, Depth: .7f));
+_tracks.Press(new(Tick, wheelBefore, wheelNow, Width: .2f));
+
+// In Draw, after Scene.Weather and Scene.Lighting are set:
+_tracks.Update(scene, Tick);
+```
+
+The points lie on the ground, and a track shows only on surfaces within 0.6 units of them in height, so the floor above stays untouched. `Depth` is the share of a full cover that the contact presses away. At 1 the ground shows. A shallower print leaves pressed snow with walls that catch the light. `Thickness` sets how deep a full cover looks, 0.1 units by default.
+
+New snow fills the tracks at the rate at which it settles in the timeline, and a thaw takes them with the snow around them. Both follow from the tick. **After a seek or a restored checkpoint** call `_tracks.Rewind(Tick)`, which forgets later contacts, or press the recorded contacts again. The same contacts then show the same snow. For a rule such as following a trail, ask `_tracks.Depth(point, Tick)`.
+
+The map covers 1024 × 1024 points at a spacing of 0.03 units, so 15 units in each direction from the eye. Tracks fade out toward its edge. For cars seen from far above, use a wider spacing: `new SnowTracks(weather, 1024, .1f)`. The map takes 8 MB on the GPU, and only squares of 32 points with new contacts, or that come into range, are drawn again.
+
 ## Lightning bolts
 
 [![A bolt behind a shed in the rain, and splashes and drips around its roof](storm-effects.jpg)](../tests/storm-effects-fixture.cs)
@@ -206,7 +229,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
 - A map keeps only the highest surface on each path. Rain does not run down walls, and drips follow edges only as finely as the map's spacing.
 - The map rests in dry weather. `Weather.Cover` then answers from the boxes alone.
 - Puddles follow a noise pattern, not the terrain. They appear on any level physical surface in the open.
-- Snow covers surfaces as a material. It adds no geometry, depth or footprints.
+- Snow covers surfaces as a material. It adds no geometry. [Tracks](#tracks-in-snow) change its light and color, not the silhouette, and cast no shadows.
 - Rain ripples need `Rain` above zero and puddles, and run without an atmosphere.
 - The light of a bolt covers a circle around the eye. Beyond it only the flash without shadows remains. It does not light the fog.
 - Native Metal shaders were generated but not run on Apple hardware.
@@ -241,6 +264,12 @@ The [storm test](../tests/storm-effects-smoke.cs) strikes behind a shed on the d
 
 ```sh
 dotnet run tests/storm-effects-smoke.cs
+```
+
+The [track test](../tests/snow-tracks-smoke.cs) sends a walker and a cart through a snowy yard on the desktop and in the browser. It checks that tracks appear where they were pressed and nowhere else, that new snow fills them until nothing is left, and that a seek repeats every pixel.
+
+```sh
+dotnet run tests/snow-tracks-smoke.cs
 ```
 
 The [village test](../tests/rain-map-smoke.cs) looks straight down on the ground around a room, an archway and 57 roofs, in rain and snow, with and without wind. Every pixel away from an edge must be dry or wet as `Weather.Cover` says, on the desktop and in the browser. It also checks that no drop falls in the closed room, that rain falls through the open roof, and that a frame repeats exactly after others. `RainMapTests` compare a map that followed the eye with one drawn from nothing. Add `-- --measure` for the times above.

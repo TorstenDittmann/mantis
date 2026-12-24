@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "5cfbf8d9e7f3a9533782c5c8a415f83ad0b2a8e8e81b56d37173822b0ecff73e",
+  "fingerprint": "8361e9372191af2cb411513daefc9b27a0512353a49a8938d623af9bc84f9a56",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT",
@@ -27,10 +27,10 @@
     }
   },
   "files": {
-    "Prepared/11c622bf36e6c11a6fe0959d5b5d2278ff876f84c83c1d2bf52c13c2377415f9.surface": "43b8b878273c1dc59df72c3708eade8dec9a78e7ce9ee0a0875bc2b53ed8d710",
-    "Prepared/c17187e9152049a65d2d69651d18c4b408431523c400727b8cc5e981b7bfe9b5.surface": "266a6c8111c457c8879484427df17fd41aa9e92fbd18d432fcef8852a3a506f5",
-    "Prepared/c97c616e09a13715e8bfe78e1c7fa8224c62e7393bd8dae24a439642c4410479.surface": "38eedf3da6360d2463047729c5d5117d02f32d2fef1848f24ec8d8b2537e644a",
-    "manifest.json": "8310a0cd025aa02e16c45536c5e2f90415983ef8f1a0c87038f93e013c7a030d"
+    "Prepared/5d669581b93f6d4b97377d32c68b826f822fc86e40a88cd1e17c5aec40e4a177.surface": "c06d11d07d29b6f19dc79928a07bfd08bdf732edf5423dd3d74c5be679cf7a4d",
+    "Prepared/b9988f33e097b01fcf58fc87d10f62422bd64f61134446341141a0d2a8d38c22.surface": "1c7bb2414cf24cce35b3f21702069380c60d1cbd9d367c255b55cd62592389bc",
+    "Prepared/ddc0085e546b6f04fb59ec525282695002a2b016685a7966187e410bc492ae13.surface": "034d10aff1b1a3bfdfa21b215a1cc36e01df502be17ed6a946c44050efabc5f1",
+    "manifest.json": "cf127526e5bfe7207b4b0489ad6c8117b154c09b63408f83ee155f8bece5fed9"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"
