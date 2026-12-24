@@ -22,8 +22,21 @@ internal sealed class Lamp(OldOne body) : Role
     /// <summary>Which part moves now, or -1, and for how many ticks.</summary>
     public int Stirs { get; private set; } = -1;
     public int Since { get; private set; }
-    /// <summary>The place Lake works at.</summary>
-    public Vector3 Cut => On(.15f + MathF.Min(1, Share * 1.02f) * -.5f + .28f * SinCos(Share * 16).Sin, .22f * SinCos(Share * 23 + 1).Sin);
+    /// <summary>The place Lake works at: first the cut along the ridge, then the star, then the furrow where a wing is folded, and at last the side that lies on the table.</summary>
+    public int Place => Share < .28f ? 0 : Share < .50f ? 1 : Share < .74f ? 2 : 3;
+    public Vector3 Cut
+    {
+        get
+        {
+            float a = SinCos(Share * 32).Sin, b = SinCos(Share * 46 + 1).Sin; var at = body.Feet;
+            return Place switch { 0 => On(.1f + .30f * a, .16f * b), 1 => at + new Vector3(.16f + .10f * b, 1.50f + .08f * a, -1.24f + .07f * a), 2 => at + new Vector3(.50f, 1.40f + .04f * b, .25f + .34f * a), _ => at + new Vector3(.46f, 1.08f + .02f * b, .05f + .30f * a) };
+        }
+    }
+    /// <summary>Where the player holds his head for it. He bends over the thing.</summary>
+    private Vector3 Lean => body.Feet + (Place switch { 0 => new Vector3(1.38f, 2.13f, .35f), 1 => new(1.16f, 1.98f, -.62f), 2 => new(1.30f, 1.80f, .45f), _ => new(1.34f, 1.34f, .42f) });
+    /// <summary>The lamps have gone out, all of them at once, and for how many more ticks.</summary>
+    public int Out { get; private set; }
+    private bool _died; private int _place, _rest = -1;
 
     private int _next = 60 * 7, _idle, _calls, _light; private Vector3 _hand;
     // The table runs north to south. Its own frame: X along it, from the foot to the head, and Z across.
@@ -37,17 +50,24 @@ internal sealed class Lamp(OldOne body) : Role
 
     public override void Tick(World world, in PlayerCommand command)
     {
-        Turn(world, command, -1.2f, -.12f, -MathF.PI / 2, 1.25f); bool pumps = (command.Held & PlayerButtons.Interact) != 0; float before = Flame; Flame = Math.Clamp(Flame + (pumps ? 1 / 2.2f : -1 / 26f * (Share > .5f ? 1.5f : 1)) * World.Dt, 0, 1); if (pumps && world.Tick % 26 == 0) world.Say("pump", world.Hero.Eye, who: "hero");
-        if (before > .25f && Flame <= .25f) world.Say("gutter", world.Hero.Eye, who: "lamp"); float light = pumps ? 0 : Light(world, Cut);
+        // Lake wants the light somewhere else. The head goes there by itself, slowly, and the hand has to find the place.
+        if (Place != _place) { _place = Place; _idle = _calls = 0; world.Say("tap", Cut, who: "lake", what: "steel"); if (_place < 4) world.Speak(_place switch { 1 => Lines04.Head, 2 => Lines04.Wing, _ => Lines04.Under }); }
+        var lean = Lean + new Vector3(0, .012f * SinCos(world.Tick * .021).Sin, .02f * SinCos(world.Tick * .013).Sin); world.Hero.Eye += (lean - world.Hero.Eye) * .022f;
+        // Once all flames go down together. When they come back, it has stopped dripping.
+        if (!_died && Share > .68f) { _died = true; Out = 135; Still(world); world.Say("gutter", world.Hero.Eye, who: "lamp"); world.Say("dark", world.Hero.Eye, who: "tent"); _rest = 2; } if (Out > 0 && --Out == 0) world.Say("light", world.Hero.Eye, who: "lamp"); if (!_died && world.Tick % 74 == 0) world.Say("drip", body.Feet + new Vector3(.62f, .7f, .52f), who: "table");
+        CampGround.Of(world).Glow = Out > 0 ? MathF.Max(.02f, (Out - 115) / 20f) : MathF.Min(1, CampGround.Of(world).Glow + .03f);
+        Turn(world, command, -1.2f, .25f, -MathF.PI / 2, 1.25f); bool pumps = (command.Held & PlayerButtons.Interact) != 0; float before = Flame; Flame = Math.Clamp(Flame + (pumps ? 1 / 2.2f : -1 / 26f * (Share > .5f ? 1.5f : 1)) * World.Dt, 0, 1); if (pumps && world.Tick % 26 == 0) world.Say("pump", world.Hero.Eye, who: "hero");
+        if (before > .25f && Flame <= .25f) world.Say("gutter", world.Hero.Eye, who: "lamp"); float light = pumps || Out > 0 ? 0 : Light(world, Cut);
         if (light > .35f) { Share += World.Dt / 62 * light; _idle = 0; if (++_light % 34 == 0) world.Say("cut", Cut, Vector3.UnitY, .4f + Share * .6f, "lake", "flesh"); } else if (++_idle == 60 * 5) { _idle = 0; if (_calls++ % 2 == 0) world.Say("tap", Cut, who: "lake", what: "steel"); }
 
         // Something stirs where the light is not. It is heard first.
-        body.Target = Stirs >= 0 ? Part(Stirs) + new Vector3(0, .15f * SinCos(Since * .12).Sin, 0) : null;
+        // An arm that moved in the dark lies elsewhere afterwards, and nobody says a word about it.
+        body.Target = Stirs >= 0 ? Part(Stirs) + new Vector3(0, .15f * SinCos(Since * .12).Sin, 0) : _rest >= 0 ? Part(_rest) - new Vector3(0, .1f, 0) : null;
         if (Stirs >= 0)
         {
-            Since++; if (Since == 1) world.Say("stir", Part(Stirs), Vector3.UnitY, .5f + Share * .5f, body.Id, "flesh"); if (Since > 14 && !pumps && Light(world, Part(Stirs)) > .3f) { Seen++; world.Say("seen", Part(Stirs), Vector3.UnitY, 1, body.Id); if (Seen == 1) world.Speak(Lines04.Flinch); Still(world); } else if (Since > 120) Still(world);
+            Since++; if (Since == 1) world.Say("stir", Part(Stirs), Vector3.UnitY, .5f + Share * .5f, body.Id, "flesh"); if (Since > 14 && !pumps && Light(world, Part(Stirs)) > .3f) { Seen++; world.Say("seen", Part(Stirs), Vector3.UnitY, 1, body.Id); if (Seen == 1) world.Speak(Lines04.Flinch); Still(world); } else if (Since > 120) { _rest = Stirs; Still(world); }
         }
-        else if (--_next <= 0 && Share < .93f) { int part = (Moves * 2 + 1) % Parts.Length; for (int i = 0; i < Parts.Length && Light(world, Part(part)) > 0; i++) part = (part + 1) % Parts.Length; (Stirs, Since) = (part, 0); Moves++; }
+        else if (Out == 0 && --_next <= 0 && Share < .93f) { int part = (Moves * 2 + 1) % Parts.Length; for (int i = 0; i < Parts.Length && Light(world, Part(part)) > 0; i++) part = (part + 1) % Parts.Length; (Stirs, Since) = (part, 0); Moves++; }
         // While he looks away or down at the pump, something leans on the roof. The player only ever finds the mark.
         if (Share > .5f && CampGround.Of(world) is { Marked: false } camp && new Vector3(Plan.Lab.X - 1.3f, body.Feet.Y + 2.5f, Plan.Lab.Z - .95f) - world.Hero.Eye is var there && (pumps && Flame > .3f || Dot(there, world.Hero.Forward) < .74f * Length(there))) { camp.Marked = true; world.Say("creak", world.Hero.Eye + there, who: "tent", what: "cloth"); }
         if (Share >= 1) world.Be(new Walk());
@@ -57,10 +77,10 @@ internal sealed class Lamp(OldOne body) : Role
     public override CameraPose Eyes(World world) { var hero = world.Hero; return new(hero.Eye, hero.Eye + hero.Forward, 1.0f, 0); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27), power = MathF.Min(1, Flame * 2.2f) * beat; var ahead = sight.Forward; _hand = sight.Eye + ahead * .25f + new Vector3(0, -.12f, 0);
+        float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27), power = MathF.Min(1, Flame * 2.2f) * beat * CampGround.Of(world).Glow; var ahead = sight.Forward; _hand = sight.Eye + ahead * .25f + new Vector3(0, -.12f, 0);
         sight.Lights.Add(LocalLight.Spot(_hand, new Vector3(1, .66f, .34f) * (10 * power), 7, ahead, .03f, .52f, shadows: true));
     }
-    public override IEnumerable<(string, string)> Prompts(World world) { if (Flame < .4f) yield return ("interact", "Pump the lamp"); else if (Share < .06f) yield return ("look", "Hold the light where Lake cuts"); }
+    public override IEnumerable<(string, string)> Prompts(World world) { if (Out > 0) yield break; if (Flame < .4f) yield return ("interact", "Pump the lamp"); else if (Share < .06f) yield return ("look", "Hold the light where Lake cuts"); }
     public override PlayerCommand Guide(World world) => Walk.Toward(world, Stirs >= 0 && Since > 25 && Seen < 3 ? Part(Stirs) : Cut) with { Held = Flame < .2f || _pumps && Flame < .95f ? Pump(true) : Pump(false) };
     private bool _pumps; private PlayerButtons Pump(bool on) { _pumps = on; return on ? PlayerButtons.Interact : 0; }
 }
