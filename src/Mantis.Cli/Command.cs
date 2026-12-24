@@ -42,7 +42,7 @@ public static class Command
                           [--audio FILE.wav] [--draw VIEWS]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
                         [--before-pick FILE --after-pick FILE] [--project DIR]
-          mantis export web --project DIR --out DIR [--aot|--no-aot] [--assets files|embedded|packs]
+          mantis export web --project DIR --out DIR [--player] [--aot|--no-aot] [--assets files|embedded|packs]
           mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
           mantis live --project DIR [--port N]
           mantis live --project DIR --out DIR [--update FILE] [--note TEXT]
@@ -87,6 +87,8 @@ public static class Command
                            osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.
         live               Serve a page that follows the replay and swaps in each edit at the running tick.
                            --out writes one build for a static host and lists the changed files instead.
+        --player           Export the page for players: the game alone, without replay and debug controls. The files in
+                           the project's Web/ folder become the page.
         --archive          Also write a .zip or .tar.gz per target with executable permissions.
         --assets           Embed Assets/ in the game or write asset packs beside it. Packs when Assets/packs.json exists.
         --expect-complete  Fail if the exit is not reached.

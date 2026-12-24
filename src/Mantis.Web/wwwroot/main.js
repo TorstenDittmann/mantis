@@ -1,6 +1,8 @@
-const $ = selector => document.querySelector(selector);
+import { $, player, quiet, start as started } from './page.js';
+
 const canvas = $('canvas'), notice = $('#notice'), seek = $('#seek');
-const url = new URL(location.href), params = url.searchParams;
+// A link to a player's page always opens the game itself.
+const url = new URL(player ? location.pathname : location.href, location.origin), params = url.searchParams;
 const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
 // Set by live.js on a `mantis live` page, which follows the replay and hands its tick to the next build.
 const live = window.mantisLive;
@@ -490,7 +492,7 @@ function addressWriter() {
         setTimeout(write, 600);
     };
 }
-const writeAddress = addressWriter();
+const writeAddress = player ? () => {} : addressWriter();
 
 // Gamepad input does not count as activity, so the screen would dim in the middle of a game. The browser lets go of the
 // lock when the page is hidden, and may refuse one, as on a low battery.
@@ -795,7 +797,7 @@ async function start() {
     // An edit can shorten the replay. Continue from its last tick then.
     const anchor = resume ? Math.min(resume.tick, last) : number('tick', 0, 0, trace ? last : 36000);
     const yaw = resume ? resume.yaw : number('yaw', 0, -10000, 10000, false);
-    document.title = film ? title : title + ' · Mantis';
+    document.title = film || player ? title : title + ' · Mantis';
     if (film && !paused && !trace && parent !== window && params.get('premiere') === '1')
         await premiere(game, runtime, stats, last);
     else if (film) await cinematic(game, anchor, paused, yaw, stats);
@@ -805,7 +807,7 @@ async function start() {
     }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
-    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
+    if (!player) console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
 async function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer, resume) {
@@ -845,7 +847,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     if (invitation) document.body.classList.add('online');
     if (commands) {
         document.body.classList.add('commands');
-        canvas.setAttribute('aria-label', title + '. Click to look, Escape to release. Open Controls for bindings.');
+        canvas.setAttribute('aria-label', player ? title : title + '. Click to look, Escape to release. Open Controls for bindings.');
         $('#keys').hidden = $('#step').hidden = false;
         $('#full').title = 'Fullscreen';
     }
@@ -853,6 +855,13 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     function update() {
         dirty = true;
         completed = game.Completed();
+        if (player) {
+            const again = document.querySelector('#again');
+            if (completed && live && !again && tick > 0 && !invitation) return rewind(0, true, true);
+            if (again) again.hidden = !completed || !!invitation;
+            if (completed) document.exitPointerLock?.();
+            document.body.classList.toggle('completed', completed);
+        }
         if (completed || (!live && tick === end)) playing = false;
         if (!playing) sounds?.hold();
         document.body.classList.toggle('live', live);
@@ -1037,6 +1046,11 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     $('#play').onclick = togglePlay;
     if (commands) $('#step').onclick = step;
     $('#restart').onclick = () => rewind(0, live && !trace, true);
+    // Only a player's page has this one.
+    if (player) $('#again').onclick = () => {
+        rewind(0, true, true);
+        canvas.focus({ preventScroll: true });
+    };
     $('#flat').onclick = () => changeView(false);
     $('#depth').onclick = () => changeView(true);
     $('#left').onclick = () => rotate(-Math.PI / 6);
@@ -1074,7 +1088,8 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
             if (key === 'Space' && event.target.closest('button')) return;
             if (key in movement) {
                 if (!event.repeat) act(movement[key]);
-            } else if (key === 'KeyP') togglePlay();
+            } else if (player && (key === 'KeyP' || key === 'KeyR')) return;
+            else if (key === 'KeyP') togglePlay();
             else if (key === 'KeyR') rewind(0, live && !trace, true);
             else if (key === 'Digit2' || key === 'Digit3') changeView(key === 'Digit3');
             else if (key === 'KeyV') changeView(!is3D);
@@ -1090,6 +1105,10 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         document.exitFullscreen() : document.documentElement.requestFullscreen();
     new ResizeObserver(() => { dirty = true; }).observe(canvas);
     document.addEventListener('visibilitychange', () => { previous = 0; });
+    if (player) {
+        await started(canvas, () => draw());
+        quiet(canvas);
+    }
     update();
     requestAnimationFrame(frame);
 }
