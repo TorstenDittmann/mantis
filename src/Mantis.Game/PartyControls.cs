@@ -54,6 +54,17 @@ public sealed class PartyControls
             if (forget) _released = 0;
         }
 
+        public void Tilt(string control, double value)
+        {
+            switch (control)
+            {
+                case "PadLeftX": LeftX = value; break;
+                case "PadLeftY": LeftY = value; break;
+                case "PadRightX": RightX = value; break;
+                default: RightY = value; break;
+            }
+        }
+
         private int Axis(string action)
         {
             foreach (string control in Down)
@@ -76,6 +87,8 @@ public sealed class PartyControls
     }
 
     private readonly Seat[] _seats;
+    // Where each controller's sticks are. Someone can hold one while they press the button that seats them.
+    private readonly Dictionary<(int Device, string Control), double> _sticks = [];
     // Someone sat down before any device was used, so the first one is theirs.
     private bool _open = true;
 
@@ -116,6 +129,7 @@ public sealed class PartyControls
     {
         bool stick = control is "PadLeftX" or "PadLeftY" or "PadRightX" or "PadRightY";
         if (stick) value = Math.CopySign(Math.Clamp((Math.Abs(value) - .18) / .82, 0, 1), value);
+        if (stick) _sticks[(device, control)] = value;
         bool down = stick ? value != 0 : value >= .5;
         if (control == "Escape")
         {
@@ -132,13 +146,7 @@ public sealed class PartyControls
             if (seat.Device != device) continue;
             if (stick)
             {
-                switch (control)
-                {
-                    case "PadLeftX": seat.LeftX = value; break;
-                    case "PadLeftY": seat.LeftY = value; break;
-                    case "PadRightX": seat.RightX = value; break;
-                    default: seat.RightY = value; break;
-                }
+                seat.Tilt(control, value);
                 meant |= down;
                 continue;
             }
@@ -222,10 +230,12 @@ public sealed class PartyControls
         return null;
     }
 
-    private static void Sit(Seat seat, int device)
+    private void Sit(Seat seat, int device)
     {
         seat.Release(true);
         seat.Device = seat.Last = device;
+        foreach (var ((from, control), value) in _sticks)
+            if (from == device) seat.Tilt(control, value);
     }
 
     /// <summary>Relative mouse motion in pixels, for the first player at the keyboard.</summary>
@@ -248,6 +258,7 @@ public sealed class PartyControls
     /// <summary>A controller is gone. Its player is away from the next tick on.</summary>
     public void Disconnect(int device)
     {
+        foreach (var key in _sticks.Keys.Where(key => key.Device == device).ToArray()) _sticks.Remove(key);
         foreach (var seat in _seats)
             if (seat.Device == device) Free(seat);
     }
