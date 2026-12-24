@@ -12,6 +12,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
 - [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
+- [Solids that can be cut and broken](cutting.md), again and again, with a blade or by a hard hit, and with a material of their own inside
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
 - [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits

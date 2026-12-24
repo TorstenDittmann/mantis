@@ -374,6 +374,9 @@ jobs:
       - name: Collapse Keystone in WebAssembly and stream the ruin out and back
         if: matrix.shard == 'motion'
         run: dotnet run tests/keystone-smoke.cs
+      - name: Cut and break solids in WebAssembly with the same bits and find the material inside
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/cutting-smoke.cs
       - name: Drive Overland at several frame rates and in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/overland-smoke.cs
