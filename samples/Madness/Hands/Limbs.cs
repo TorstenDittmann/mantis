@@ -111,24 +111,26 @@ internal sealed class Limbs
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, world.Hero, world.Needs); }
+        var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs); }
         float up = float.Lerp(_was, Torch, sight.Blend); if (up > .05f) ArmLook.DrawTorch(scene, ArmLook.TorchAt * Hand(world, true, sight), world.Hero.Lit ? .25f + .75f * MathF.Min(1, world.Needs.Battery * 3) : 0, Left.Frost, true);
     }
     /// <summary>An arm for the lamps of MAD_STAGE=show:hands-...</summary>
-    public static void Turntable(Scene scene, Side side, Matrix4x4 at) { Bend(side, side.At, side.Turn, 1); Add(scene, side, at, null, null); }
-    private static void Add(Scene scene, Side side, Matrix4x4 at, Hero? hero, Needs? needs)
+    public static void Turntable(Scene scene, Side side, Matrix4x4 at) { Bend(side, side.At, side.Turn, 1); Add(scene, side, at, false, null); }
+    internal static void Add(Scene scene, Side side, Matrix4x4 at, bool near, Needs? needs, SkinnedModel? model = null)
     {
-        var pose = side.Pose ??= ArmLook.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(side.Frost, 0, needs == null ? 0 : 1 - needs.Fingers, side.Blood))]; Instance[] fur = [new(at, Vector4.One)];
-        for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part is "mitt" or "fur" or "thread" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part == "fur" ? fur : one) { Id = "arm-" + part, FirstPerson = hero != null }); }
+        var pose = side.Pose ??= (model ?? ArmLook.Arm).CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(side.Frost, 0, needs == null ? 0 : 1 - needs.Fingers, side.Blood))]; Instance[] fur = [new(at, new(Vector3.Lerp(Vector3.One, new(2.6f, 3.4f, 4.6f), side.Frost * .75f), 1))];
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part is "mitt" or "fur" or "thread" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part == "fur" ? fur : one) { Id = "arm-" + part, FirstPerson = near }); }
     }
 
     // Two bones from the shoulder to the wrist, and then the fingers.
-    private static void Bend(Side side, Vector3 at, Quaternion turn, float blend)
+    internal static void Bend(Side side, Vector3 at, Quaternion turn, float blend, Vector3? lean = null)
     {
         var wrist = at - Vector3.Transform(Palm, turn); var shoulder = new Vector3(.195f, -.235f, .10f); const float Upper = ArmLook.Upper, Fore = ArmLook.Fore; var way = wrist - shoulder; float far = way.Length();
         // The shoulder follows a far reach.
         if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.12f - far); way = wrist - shoulder; far = way.Length(); } way /= far;
         var hand = Vector3.Transform(-Vector3.UnitZ, turn); var pole = new Vector3(.50f, -1, .25f) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way)); float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a)); var elbow = shoulder + way * a + pole * h;
+        // Whoever knows where the elbow is gets a shoulder that fits: behind it and above.
+        if (lean is { } given) { var along = Vector3.Normalize(wrist - given); elbow = wrist - along * Fore; pole = Vector3.Normalize(new Vector3(.25f, -1, 0) - along * Vector3.Dot(new(.25f, -1, 0), along)); shoulder = elbow - Vector3.Normalize(along - pole * .35f) * Upper; }
         var u = Vector3.Normalize(elbow - shoulder); var f = Vector3.Normalize(wrist - elbow); var bones = side.Bones; var upper = Facing(u, -pole + u * .01f); var bend = Vector3.Cross(u, f); var fore = bend.LengthSquared() < 1e-5f ? upper : Quaternion.Normalize(Between(u, f) * upper);
         // The forearm shares the turn of the hand, more and more toward the wrist.
         var rest = Quaternion.Conjugate(fore) * turn; float roll = 2 * MathF.Atan2(rest.Z, rest.W); if (roll > MathF.PI) roll -= MathF.Tau; if (roll < -MathF.PI) roll += MathF.Tau; fore = fore * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .25f); var twist = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .42f);
@@ -150,6 +152,8 @@ internal static class Fist
         ["pinch"] = [1.00f, .10f, .25f, .35f, .85f, .65f, .35f, .90f, .75f, .40f, 1.05f, .95f, .50f, 1.15f, 1.05f, .55f, .1f], ["cup"] = [.70f, .02f, .20f, .30f, .45f, .60f, .40f, .48f, .62f, .40f, .52f, .66f, .42f, .60f, .70f, .45f, .55f], ["palm"] = [.10f, -.10f, .05f, .10f, .08f, .22f, .12f, .08f, .20f, .12f, .10f, .22f, .12f, .14f, .26f, .14f, .8f],
         ["shaft"] = [1.00f, .15f, .45f, .55f, 1.05f, 1.35f, .75f, 1.12f, 1.38f, .75f, 1.16f, 1.38f, .75f, 1.20f, 1.38f, .75f, 0], ["pistol"] = [.75f, .12f, .25f, .25f, .25f, .85f, .45f, 1.05f, 1.30f, .70f, 1.10f, 1.32f, .70f, 1.15f, 1.32f, .70f, 0], ["stock"] = [.85f, .10f, .30f, .35f, .30f, .80f, .45f, .90f, 1.20f, .65f, .95f, 1.22f, .65f, 1.00f, 1.22f, .65f, 0],
         ["fore"] = [.35f, -.05f, .15f, .25f, .50f, .85f, .50f, .52f, .88f, .50f, .55f, .90f, .52f, .60f, .92f, .55f, .3f], ["stick"] = [.95f, .20f, .40f, .50f, 1.15f, 1.42f, .80f, 1.20f, 1.45f, .80f, 1.24f, 1.45f, .80f, 1.28f, 1.45f, .80f, 0], ["bottle"] = [.75f, .0f, .20f, .30f, .65f, .85f, .50f, .70f, .88f, .50f, .75f, .92f, .52f, .82f, .95f, .55f, .2f], ["wrap"] = [.95f, .15f, .30f, .40f, .80f, .90f, .45f, .85f, .95f, .50f, .95f, 1.05f, .55f, 1.05f, 1.10f, .60f, .1f], ["book"] = [.55f, -.30f, .25f, .40f, .10f, .22f, .15f, .10f, .24f, .15f, .12f, .26f, .16f, .14f, .30f, .18f, .7f], ["pencil"] = [1.02f, .12f, .35f, .45f, .95f, .80f, .45f, 1.02f, .95f, .55f, 1.10f, 1.05f, .60f, 1.18f, 1.10f, .62f, .05f],
+        // A bar of 15 mm in the mittens, a round knob of 20 mm, and a palm against somebody's chest.
+        ["bar"] = [1.00f, .15f, .40f, .50f, 1.00f, 1.25f, .70f, 1.06f, 1.28f, .70f, 1.10f, 1.28f, .70f, 1.14f, 1.28f, .70f, 0], ["knob"] = [.90f, .05f, .30f, .40f, .75f, 1.05f, .65f, .80f, 1.08f, .65f, .86f, 1.10f, .66f, .95f, 1.12f, .68f, .25f], ["push"] = [.05f, -.15f, .02f, .05f, -.12f, .12f, .06f, -.12f, .10f, .06f, -.12f, .12f, .06f, -.10f, .14f, .08f, 1.0f],
         ["point"] = [.90f, .25f, .50f, .50f, .05f, .10f, .05f, 1.20f, 1.40f, .80f, 1.25f, 1.42f, .80f, 1.30f, 1.42f, .80f, 0],
     };
     public static IEnumerable<string> Names => Poses.Keys;
@@ -175,13 +179,16 @@ internal static class ArmLook
     public const float Upper = .28f, Fore = .26f;
     private static readonly Dictionary<string, SurfaceMaps> Skins = Stock.Core.Scene("hands_skins").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
     private static ShaderMaterial Made(string surface, string skin, PbrMaterial start) => Stock.Core.Surface(surface).CreateMaterial(start, new MaterialState { Blend = MaterialBlend.Opaque }).With("weave", Skins[skin].BaseColor!).With("relief", Skins[skin].MetallicRoughness!);
-    private static SkinnedModel? _arm; private static Mesh? _metal, _mirror, _glass, _bulb;
+    private static readonly Dictionary<Vector3, SkinnedModel> Dyed = []; private static Mesh? _metal, _mirror, _glass, _bulb;
     public static Bone[] Rest { get; } = [.. Source.Bones];
     private static SkinnedModel Source => Stock.Core.Rig("hands_arm");
     /// <summary>Sleeve, knitted cuff, mitten, its fur and the bare hand.</summary>
-    public static SkinnedModel Arm => _arm ??= Build();
-    private static SkinnedModel Build()
+    public static SkinnedModel Arm => In(Vector3.One);
+    /// <summary>The same arm in another color, for another man.</summary>
+    public static SkinnedModel In(Vector3 dye) => Dyed.TryGetValue(dye, out var made) ? made : Dyed[dye] = Build(dye);
+    private static SkinnedModel Build(Vector3 dye)
     {
+        ShaderMaterial Made(string surface, string skin, PbrMaterial start) => ArmLook.Made(surface, skin, start).With("dye", new Vector4(surface is "hands_skin" or "hands_thread" ? Vector3.One : dye, 1));
         var parts = new List<SkinPart>(); var plain = new PbrMaterial(Vector4.One, 0, .8f);
         foreach (var part in Source.Parts)
         {
@@ -215,13 +222,24 @@ internal static class ArmLook
     [ModuleInitializer]
     internal static void Turntable()
     {
-        foreach (string name in Fist.Names) foreach (bool bare in (bool[])[false, true])
+        foreach (string name in Fist.Names) foreach (string kind in (string[])["mitt", "bare", "snow"])
         {
-            Limbs.Side? side = null; Show.Add((bare ? "bare-" : "mitt-") + name, (scene, tick) =>
+            bool bare = kind == "bare"; Limbs.Side? side = null; Show.Add($"{kind}-{name}", (scene, tick) =>
             {
-                side ??= new(false); side.Mitt = bare ? 0 : 1; side.At = side.WasAt = new(.16f, .06f, -.36f); side.Turn = side.WasTurn = Limbs.Facing(new(-.15f, .15f, -1), new(.1f, 1, .1f)); Fist.Of(name).CopyTo(side.Curl, 0); Fist.Of(name).CopyTo(side.WasCurl, 0); var at = Matrix4x4.CreateTranslation(-.16f, .14f, .36f); Limbs.Turntable(scene, side, at);
+                side ??= new(false); side.Mitt = bare ? 0 : 1; side.Frost = kind == "snow" ? .8f : 0; side.At = side.WasAt = new(.16f, .06f, -.36f); side.Turn = side.WasTurn = Limbs.Facing(new(-.15f, .15f, -1), new(.1f, 1, .1f)); Fist.Of(name).CopyTo(side.Curl, 0); Fist.Of(name).CopyTo(side.WasCurl, 0); var at = Matrix4x4.CreateTranslation(-.16f, .14f, .36f); Limbs.Turntable(scene, side, at);
                 if (name == "torch") { var m = Matrix4x4.CreateFromQuaternion(side.Turn); m.Translation = side.At; DrawTorch(scene, TorchAt * m * at, 1, 0, false); }
             }, .40f);
         }
+        Mitts[]? pair = null; Show.Add("wheel", (scene, tick) =>
+        {
+            pair ??= [new(true), new(false), new(false, new(.45f, .62f, .80f))]; var bar = Bar(.015f, .62f);
+            for (int i = 0; i < 3; i++) { var at = new Vector3(-.20f + .20f * i, .14f, 0); pair[i].Draw(scene, Matrix4x4.CreateTranslation(at), at + new Vector3(i == 0 ? -.05f : .05f, -.06f, .30f), i == 2 ? "push" : "bar", near: false); }
+            scene.Batches.Add(new(bar, [new(Matrix4x4.CreateTranslation(0, .14f, 0), Vector4.One)]) { Id = "bar" });
+        }, .5f);
+    }
+    private static Mesh Bar(float r, float wide)
+    {
+        var v = new List<Vertex>(); var t = new List<uint>(); const int N = 24; for (int i = 0; i <= N; i++) for (int e = 0; e < 2; e++) { float a = i * MathF.Tau / N; var n = new Vector3(0, MathF.Cos(a), MathF.Sin(a)); v.Add(new(n * r + new Vector3((e - .5f) * wide, 0, 0), n, Vector4.One, new(i / (float)N, e))); } for (uint i = 0; i < N; i++) t.AddRange([i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3]);
+        return new([.. v], [.. t]) { Material = new(new(.30f, .16f, .08f, 1), 0, .5f) };
     }
 }
