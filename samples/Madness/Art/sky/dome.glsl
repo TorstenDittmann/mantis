@@ -2,7 +2,7 @@
 // degrees with two mock suns on it, and a pillar. glow.w is how much ice there is, zenith.w the clouds, horizon.w how open the sky is.
 float bank(vec2 p) {
     vec4 warp = texture(vapour, p * .31); vec2 q = p + (warp.ba - .5) * .34;
-    return texture(vapour, q * .17).r * .60 + texture(vapour, q * .62 + gale.xz * 4e-5).g * .30 + texture(vapour, q * 2.3 + gale.xz * 1e-4).b * .14;
+    return texture(vapour, q * .17).r * .60 + texture(vapour, q * .62 + windborne.xz * 4e-5).g * .30 + texture(vapour, q * 2.3 + windborne.xz * 1e-4).b * .14;
 }
 void unlit(inout Unlit u, SurfaceInput i) {
     vec3 d = normalize(i.position - cameraPosition()), sun = sunward.xyz; float h = max(d.y, 0.), near = max(dot(d, sun), 0.), open = horizon.w, cloud = zenith.w;
@@ -15,7 +15,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     if (d.y > -.02) {
         // High ice cloud, combed by the wind, and torn banks below it that the sun lights from behind.
         vec2 plane = d.xz / (h + .13); vec2 along = vec2(dot(plane, breeze.xy), dot(plane, vec2(-breeze.y, breeze.x)));
-        float veil = texture(vapour, along * vec2(.035, .19) + gale.xz * 1.5e-5).r * .7 + texture(vapour, along * vec2(.12, .74) + .4).b * .5; veil = smoothstep(.62 - .25 * cloud, 1.02, veil) * smoothstep(.02, .25, h);
+        float veil = texture(vapour, along * vec2(.035, .19) + windborne.xz * 1.5e-5).r * .7 + texture(vapour, along * vec2(.12, .74) + .4).b * .5; veil = smoothstep(.62 - .25 * cloud, 1.02, veil) * smoothstep(.02, .25, h);
         vec3 lit = sunshine.rgb * .16 + glow.rgb * 1.3 * pow(near, 8.) + horizon.rgb * .5; c = mix(c, lit, veil * .65 * open * seen);
         float cover = 1. - (.12 + .62 * cloud), dense = smoothstep(cover - .04, cover + .22, bank(along * vec2(.5, .8) + 1.7)), ahead = smoothstep(cover - .04, cover + .22, bank((along + vec2(dot(to, breeze.xy), dot(to, vec2(-breeze.y, breeze.x))) * .16) * vec2(.5, .8) + 1.7));
         float face = clamp(.5 + 1.6 * (dense - ahead), 0., 1.); vec3 grey = mix(horizon.rgb, zenith.rgb, .5); vec3 body = mix(grey * .62, sunshine.rgb * .27 + horizon.rgb * .55, face * open) + glow.rgb * pow(near, 10.) * 2.2 * dense * exp(-2.6 * dense);

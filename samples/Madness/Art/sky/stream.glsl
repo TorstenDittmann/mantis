@@ -21,7 +21,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float toward = max(dot(way, sunward.xyz), 0.), gold = .20 + .75 * pow(toward, 5.) + .8 * pow(toward, 24.), sun = 1., before = from.y + way.y * at - landAt(from.xz + way.xz * at); vec3 light = vec3(0.), sky = skylight.rgb * mix(.80, 1.02, smoothstep(-.2, .7, way.y));
     for (int k = 0; k < N; k++) {
         float next = max(at, mild) * ratio, l = next - at, here = at + l * jump; vec3 p = from + way * here, q = from + way * next; float after = q.y - landAt(q.xz), up = max(mix(before, after, jump), 0.);
-        float g = gustAt(p.xz), tall = low * g; vec2 r = p.xz - gale.xz, w = vec2(dot(r, breeze.xy), dot(r, vec2(-breeze.y, breeze.x)));
+        float g = gustAt(p.xz), tall = low * g; vec2 r = p.xz - windborne.xz, w = vec2(dot(r, breeze.xy), dot(r, vec2(-breeze.y, breeze.x)));
         float near = between(before, after, tall), thick = near < .004 ? 0. : threads(w, g, up, here) * near * g * span.z * .55, veil = storm ? curtain(w, up) : 0.;
         if (k % 5 == 1) sun = cascadedVisibility(p, vec3(0.), vec3(0.), vec3(0.));
         // A thick curtain keeps the light from its own heart.

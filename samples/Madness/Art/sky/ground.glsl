@@ -1,5 +1,5 @@
 // The land. Vertex color: snow in R, how hard it is in G, ice in B. Without snow it is dark, frost-broken rock and gravel.
-//+ sky/snow.lib.glsl
+//+ snow.lib.glsl
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()), near = 1. - smoothstep(6., 22., away); vec3 side = i.normal * i.normal; side *= side; side /= side.x + side.y + side.z;
     vec4 stone = texture(crust, p.zy * .31) * side.x + texture(crust, p.xz * .31) * side.y + texture(crust, p.xy * .31) * side.z, small = texture(crust, p.xz * 1.9);

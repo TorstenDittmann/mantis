@@ -1,5 +1,5 @@
 // Things made of snow: walls of cut blocks, drifts, mounds, what lies on a crate. Instance color: how hard in R, how dirty in G, blood in B.
-//+ sky/snow.lib.glsl
+//+ snow.lib.glsl
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; vec3 side = i.normal * i.normal; side *= side; side /= side.x + side.y + side.z;
     vec4 cut = texture(crust, p.zy * .8) * side.x + texture(crust, p.xz * .8) * side.y + texture(crust, p.xy * .8) * side.z; vec2 g = (cut.rg - .5) * 1.1;

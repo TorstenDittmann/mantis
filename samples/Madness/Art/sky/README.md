@@ -31,9 +31,11 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 
 - **Land:** `Level.Land` draws it by itself from what its `Stuff` is. For your own terrain drawing use `Snow.Ground` with the vertex color from `Snow.Shade`: snow in R, how hard it is in G, ice in B.
 - **Things out of snow:** a mesh with `Shading = Snow.Block`. The instance color says how hard, how dirty and how bloody it is, each from 0 to 1.
-- **Snow on your own things:** put the line `//+ sky/snow.lib.glsl` at the top of your surface function and call `snow(s, i, snowLies(i.normal) * amount, hard)` at its end. `Art/recipes.cs` puts the file in. The material needs `Scatter = new(.10f, .13f, .17f), ScatterDepth = .012f`.
+- **Snow on your own things:** put the line `//+ ../sky/snow.lib.glsl` at the top of your surface function, name the copy `x.generated.glsl` in your recipe, and call `snow(s, i, snowLies(i.normal) * amount, hard)` at its end. `Art/recipes.cs` puts the file in. The material needs `Scatter = new(.10f, .13f, .17f), ScatterDepth = .012f`.
 - **Tracks:** everybody who walks leaves prints by itself, and each kind its own: boots, paws, feet with five points. Bodies, blasts and blood follow from the cues `land`, `hurt`, `dies`, `blast` and `impact`.
-- **Globals** that every surface function may read: `sunward`, `sunshine`, `skylight`, `gale`, `breeze`. The top of `snow.lib.glsl` says what is in them. Ten more values are free. Both textures are taken.
+- **Prints go again:** wind and snow fill what somebody walks in the game, in minutes on a calm day and in ten seconds in a storm. A `Press` that you add yourself stays, like an old one frozen hard.
+- **Drifts** pile up by themselves against every solid that stands on the land, in all chapters below zero degrees. They are soft, up to half a metre deep, and grow when somebody builds a wall.
+- **Globals** that every surface function may read: `sunward`, `sunshine`, `skylight`, `windborne`, `breeze`. The top of `snow.lib.glsl` says what is in them. Ten more values are free. Both textures are taken.
 
 ## Weather as rules
 
@@ -45,6 +47,12 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 | `Gale.Sight(world, at)` | metres at which a dark figure is lost in the air |
 | `Gale.Shows(world, from, to)` | whether one can make somebody out: no wall between, and the air lets it through |
 | `Gale.Lee(world, at)` | how well walls and drifts keep the wind off, from 0 to 1 |
+| `Gale.Fill(air)` | how much of a footprint the weather fills in a second |
+| `world.Trail.Next(from, after)` | the next step of the hero for a foe that follows the tracks, or null when the snow has covered them |
 | `Gale.Wind(world, at)` | what a body feels there, in metres a second |
 
 `Snow` at .3 only softens the distance, .5 hides what is 100 metres away, .7 leaves about 30 metres, .9 about 10, and 1 about 6. `Drift` is snow that streams along the ground: .3 to the ankle, 1 to the hip.
+
+## Mist and breath
+
+`Air.Mist` above .02 in the deep fills the floors that one can reach from the hero: .15 to the ankle, .45 to the hip, 1 over the head. Everybody who walks parts it, a wide `Girth` pushes it ahead, and it closes in a few seconds. Breath shows below four degrees, by itself, for `Person`, `Dog`, `Penguin`, `Seal` and the hero. An Old One and a shoggoth have none.

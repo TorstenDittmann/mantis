@@ -13,8 +13,8 @@ internal sealed class Heaven
     {
         /// <summary>Values that every surface function of the game can read, see Art/recipes/sky.json.</summary>
         public readonly MaterialGlobals Shared = Stock.Core.CreateGlobals(); public readonly ScreenEffect Film = Stock.Core.Screen("sky_film").CreateEffect(); public readonly Mesh Box = Geometry.Cube; public readonly Flurry Flurry = new(); public readonly Drifts Drifts = new();
-        public readonly ShaderMaterial Dome = Stock.Core.Surface("sky_dome").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false }).With("vapour", new TextureMap(Grain.Clouds(512), Anisotropy: 8));
-        public Kit(Tracks tracks) { Shared.SetTexture("crust", new TextureMap(Grain.Crust(512), Anisotropy: 8)); Shared.SetTexture("tread", tracks.Map); }
+        public readonly ShaderMaterial Dome = Stock.Core.Surface("sky_dome").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false }).With("vapour", new TextureMap(Weave.Clouds(512), Anisotropy: 8));
+        public Kit(Tracks tracks) { Shared.SetTexture("crust", new TextureMap(Weave.Crust(512), Anisotropy: 8)); Shared.SetTexture("tread", tracks.Map); }
     }
     private Kit Tools => field ??= new(Tracks);
     public Tracks Tracks { get; } = new();
@@ -66,7 +66,7 @@ internal sealed class Heaven
         // For everybody's surface functions.
         var shared = Tools.Shared; scene.Globals = shared; float speed = Gale.Speed(air); var way = speed > .01f ? air.Wind / speed : new Vector2(1, 0);
         shared["sunward"] = new(toSun, sky.Open * (1 - deep)); shared["sunshine"] = new(sky.Sun * day, deep); shared["skylight"] = new(mean * day, Math.Clamp((-air.Cold - 2) / 30, 0, 1));
-        shared["gale"] = new(gone.X, air.Drift * (1 - deep), gone.Z, air.Snow * (1 - deep)); shared["breeze"] = new(way.X, way.Y, speed, gust); Tracks.Update(sight.Eye); shared["treadat"] = new(1 / Tracks.Span, 1, sight.Eye.X, sight.Eye.Z);
+        shared["windborne"] = new(gone.X, air.Drift * (1 - deep), gone.Z, air.Snow * (1 - deep)); shared["breeze"] = new(way.X, way.Y, speed, gust); Tracks.Update(sight.Eye); shared["treadat"] = new(1 / Tracks.Span, 1, sight.Eye.X, sight.Eye.Z);
 
         if (deep < .999f)
         {

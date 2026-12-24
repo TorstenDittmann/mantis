@@ -1,10 +1,10 @@
-// The snow of the whole game. Put the line "//+ sky/snow.lib.glsl" at the top of a surface function and call
+// The snow of the whole game. Put the line "//+ ../sky/snow.lib.glsl" at the top of a surface function and call
 //     snow(s, i, amount, hard);
 // amount: how much of it lies here, 0 to 1. It gathers in hollows and thins out to grains at its edge. Use snowLies(normal) times what the place
 //         wants, so that it stays on what looks up. hard: 0 is fresh and soft, 1 is packed by wind or boots.
 // The material needs the factors of Snow.cs, or at least Scatter (.10, .13, .17) with ScatterDepth .012, or shaded snow looks like plaster.
 // Read these anywhere (globals): sunward xyz the way to the sun, w how open the sky is. sunshine rgb. skylight rgb, w frost from 0 to 1.
-//     gale xz metres that the wind has gone, y drift, w falling snow. breeze xy its direction on X and Z, z metres a second, w the gust now.
+//     windborne xz metres that the wind has gone, y drift, w falling snow. breeze xy its direction on X and Z, z metres a second, w the gust now.
 //     crust: slope of wind-cut snow in RG, height in B, loose noise in A. tread: tracks around the eye.
 float snowLies(vec3 n) { return smoothstep(.35, .72, n.y); }
 
@@ -46,7 +46,7 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     vec3 c = mix(vec3(.90, .915, .935), vec3(.74, .805, .875), old) * mix(.93, 1.03, fine.b * near + .5 * (1. - near));
     c *= mix(vec3(1.), vec3(.68, .80, .95), .8 * t.x); c = mix(c, c * vec3(.42, .54, .76), shade * sunward.w * .8);
     // Loose snow creeps over the hard crust in threads.
-    float creep = gale.y * smoothstep(.52, .8, texture(crust, vec2(w.x * .06 - dot(gale.xz, breeze.xy) * .06, w.y * .34)).a) * mid; c = mix(c, vec3(.90, .92, .945), creep * .6); n = normalize(mix(n, i.normal, creep * .5));
+    float creep = windborne.y * smoothstep(.52, .8, texture(crust, vec2(w.x * .06 - dot(windborne.xz, breeze.xy) * .06, w.y * .34)).a) * mid; c = mix(c, vec3(.90, .92, .945), creep * .6); n = normalize(mix(n, i.normal, creep * .5));
     float rough = mix(.92, .58, hard * (1. - creep)), gleam = mix(.35, .8, hard);
 
     // Crystals: a few cells of each size look some way of their own, as smooth as glass. One flashes when it happens to mirror the sun.

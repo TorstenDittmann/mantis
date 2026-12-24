@@ -5,7 +5,7 @@ namespace MantisProject;
 
 /// <summary>
 /// All the snow of the game. <see cref="Ground"/> is for land, <see cref="Block"/> for things made of snow or covered by it. Surface functions of other
-/// pieces get the same snow with the line "//+ sky/snow.lib.glsl", see that file.
+/// pieces get the same snow with the line "//+ ../sky/snow.lib.glsl", see that file.
 /// </summary>
 internal static class Snow
 {

@@ -4,7 +4,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>Pictures out of noise that repeat without a seam: the clouds, and the fine shape of snow.</summary>
-internal static class Grain
+internal static class Weave
 {
     /// <summary>Noise from 0 to 1 in several sizes. <paramref name="cells"/> is how many of the largest lie side by side.</summary>
     public static float[] Fractal(int size, int cells, int octaves, int seed, float fade = .55f)
