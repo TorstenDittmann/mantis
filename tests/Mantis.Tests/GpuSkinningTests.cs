@@ -177,7 +177,8 @@ public sealed class GpuSkinningTests
             ViewProjection = Matrix4x4.CreateLookAt(new(3, 1, 8), new(3, 1, 0), Vector3.UnitY)
                 * Matrix4x4.CreatePerspectiveFieldOfView(.8f, 1, .1f, 50)
         };
-        pose.AddTo(scene, Matrix4x4.Identity, Vector4.One, RenderPass.Color);
+        pose.AddTo(scene, Matrix4x4.Identity, Vector4.One, RenderPass.Color, layers: 5);
+        Assert.All(scene.Batches, b => Assert.Equal(5, b.Layers));
         Assert.Equal(3, scene.Batches.Count);
         Assert.All(scene.Batches, b => Assert.Same(scene.Batches[0].Instances, b.Instances));
         Assert.All(scene.Batches, b => Assert.Equal(RenderPass.Color, b.Passes));

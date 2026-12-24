@@ -1,0 +1,10 @@
+{
+  "name": "English",
+  "texts": {
+    "name.innkeeper": "Marta", "inn.welcome": "Welcome!", "inn.again": "Back so soon?",
+    "inn.rooms": { "=0": "We are full.", "one": "One room is free.", "other": "{count} rooms are free." },
+    "ask.night": { "one": "One night for {price}", "other": "{count} nights for {price}" },
+    "ask.week": { "one": "{count} night for {price}", "other": "{count} nights for {price}" },
+    "ask.leave": "Good night", "inn.bye": "Sleep well {{wherever}}.", "inn.key": "Here is {item}.", "item.key": "the key"
+  }
+}

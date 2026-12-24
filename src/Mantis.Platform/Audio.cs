@@ -79,22 +79,31 @@ public sealed class AudioDevice : IDisposable
     public void Dispose() => _output.Dispose();
 }
 
+/// <summary>The time an output measures its mixer against. A test replaces it, so that a busy computer cannot make a block late.</summary>
+internal class AudioClock
+{
+    public static readonly AudioClock System = new();
+    public virtual TimeSpan Now => Stopwatch.GetElapsedTime(0);
+    public virtual void Sleep(TimeSpan time) => Thread.Sleep(time);
+}
+
 /// <summary>A running output. Subclasses call <see cref="Mix"/> from their device thread.</summary>
-internal abstract class AudioOutput(int sampleRate, int channels, AudioMixer mixer) : IDisposable
+internal abstract class AudioOutput(int sampleRate, int channels, AudioMixer mixer, AudioClock? clock = null) : IDisposable
 {
     public readonly object Sync = new();
     public int SampleRate { get; } = sampleRate;
     public int Channels { get; } = channels;
+    protected AudioClock Clock { get; } = clock ?? AudioClock.System;
     private int _underruns;
     private bool _warm;
     public int Underruns => Volatile.Read(ref _underruns);
 
     protected void Mix(Span<float> interleaved)
     {
-        long start = Stopwatch.GetTimestamp();
+        TimeSpan start = Clock.Now;
         lock (Sync) mixer(interleaved);
         // A block that took longer to mix than to play has starved the device, whatever its buffering.
-        double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
+        double seconds = (Clock.Now - start).TotalSeconds;
         // The first block compiles the mixer and plays before the device has started its clock.
         if (_warm && seconds > (double)interleaved.Length / Channels / SampleRate) Underrun();
         _warm = true;
@@ -112,7 +121,7 @@ internal abstract class ThreadedOutput : AudioOutput
     private readonly Thread _thread;
     private volatile bool _stopping;
 
-    protected ThreadedOutput(int sampleRate, int channels, AudioMixer mixer, string name) : base(sampleRate, channels, mixer)
+    protected ThreadedOutput(int sampleRate, int channels, AudioMixer mixer, string name, AudioClock? clock = null) : base(sampleRate, channels, mixer, clock)
     {
         _thread = new Thread(Run) { IsBackground = true, Name = name, Priority = ThreadPriority.AboveNormal };
     }
@@ -146,21 +155,28 @@ internal abstract class ThreadedOutput : AudioOutput
 /// <summary>Consumes mixed blocks at the real-time rate and discards them.</summary>
 internal sealed class DummyOutput : ThreadedOutput
 {
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly TimeSpan _start;
     private long _frames;
 
-    public DummyOutput(int sampleRate, int channels, AudioMixer mixer) : base(sampleRate, channels, mixer, "Mantis dummy audio") => Start();
+    public DummyOutput(int sampleRate, int channels, AudioMixer mixer, AudioClock? clock = null)
+        : base(sampleRate, channels, mixer, "Mantis dummy audio", clock)
+    {
+        _start = Clock.Now;
+        Start();
+    }
+
+    private double Elapsed => (Clock.Now - _start).TotalSeconds;
 
     protected override bool Write(float[] block)
     {
         _frames += block.Length / Channels;
-        double ahead = (double)_frames / SampleRate - _clock.Elapsed.TotalSeconds;
-        if (ahead > 0) Thread.Sleep(TimeSpan.FromSeconds(ahead));
+        double ahead = (double)_frames / SampleRate - Elapsed;
+        if (ahead > 0) Clock.Sleep(TimeSpan.FromSeconds(ahead));
         else if (ahead < -(double)AudioDevice.BlockFrames / SampleRate)
         {
             // A real device would have played silence. Count it and continue from the clock.
             Underrun();
-            _frames = (long)(_clock.Elapsed.TotalSeconds * SampleRate);
+            _frames = (long)(Elapsed * SampleRate);
         }
         return true;
     }

@@ -63,6 +63,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float front = center - z * radius;
     cover *= clamp((sceneDistance(i.screen) - front) / (2. * z * radius), 0., 1.);
     s.alpha = opacity * cover;
+    // The smoke of other puffs shades this one. See SmokeShadows.
+    smokeBall = vec4(normalize(i.position - cameraPosition()) * (center - range), radius);
 
     vec3 n = normalize(right * o.x + up * o.y + v * z - (right * bump.x + up * bump.y + v * bump.z) * .9);
     // Sunlight that reaches this side through the gas, instead of a hard Lambert edge. Thin gas glows against the sun.

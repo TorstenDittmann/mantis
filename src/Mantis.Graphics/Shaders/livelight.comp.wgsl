@@ -5,7 +5,7 @@ struct Lamp {
     position: vec3f, range: f32,
     intensity: vec3f, spot: f32,
     axis: vec3f, inner: f32,
-    outer: f32, pad0: f32, pad1: f32, pad2: f32,
+    outer: f32, falloff: f32, pad1: f32, pad2: f32,
 }
 struct Frame {
     low: vec3f, reach: f32,
@@ -202,6 +202,7 @@ fn direct(p: vec3f, n: vec3f) -> vec3f {
         if (nl <= 0.0) { continue; }
         let cutoff = max(0.0, 1.0 - d2 * d2 / (r2 * r2));
         var amount = cutoff * cutoff / max(d2, 1e-4) * nl / PI;
+        if (frame.lamp[i].falloff != 0.0) { amount *= pow(max(d2, 1e-4), frame.lamp[i].falloff); }
         if (frame.lamp[i].spot > 0.0) {
             let s = clamp((-dot(l, frame.lamp[i].axis) - frame.lamp[i].outer) / (frame.lamp[i].inner - frame.lamp[i].outer), 0.0, 1.0);
             amount *= s * s * (3.0 - 2.0 * s);

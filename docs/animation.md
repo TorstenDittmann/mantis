@@ -282,6 +282,7 @@ _yaw += step.Turn;
 - `Follow` walks a `CharacterMotor` by the step with the usual [collisions, platforms, ramps and stairs](physics.md). `Requested` and `Moved` show how much of the step a wall blocked. Use it on the ground. In the air, keep calling `Traverse` so a jump keeps its momentum.
 - Height, pitch and roll stay in the pose. Use `RootCurve.Uniform` when the travel is on the hips. The root then moves at a steady rate and the pose keeps the sway.
 - Update the animator in the tick, not while drawing. The movement is then the same in a headless run and a replay. `Capture` and `Restore` cover the animator. Save the motor's state and the heading yourself.
+- `Share` returns how much of the clip's travel is done at a time. [Jumps on a route](navigation.md#jump-climb-and-drop) use it to fit a clip to any gap.
 - Extract before or after a retarget. Extracted travel scales with the clip.
 
 ## Export limits

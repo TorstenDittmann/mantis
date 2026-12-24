@@ -172,7 +172,7 @@ kbd { color: var(--cream); padding: 2px 6px; border-radius: 5px; background: #ff
 .live #seek { display: none; }
 .live #switch { background: #252d52; color: var(--cream); }
 .live #switch:hover { background: #343d66; }
-body:not(.commands) .command-only, .commands .simple { display: none; }
+body:not(.commands) .command-only, .commands .simple, .online .solo { display: none; }
 .commands canvas { cursor: crosshair; }
 #text-entry {
     position: absolute;

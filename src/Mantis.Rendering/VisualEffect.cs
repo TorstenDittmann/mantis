@@ -122,6 +122,22 @@ public sealed class VisualEmitter
         _time = time;
     }
 
+    /// <summary>Seconds of its path that a moving effect remembers, as <see cref="ParticleEmitter.Memory"/>.</summary>
+    public float Memory
+    {
+        get => _emitters[0].Memory;
+        set { foreach (var emitter in _emitters) emitter.Memory = value; }
+    }
+
+    /// <summary>Go back to <paramref name="time"/> with the game, as <see cref="ParticleEmitter.Return"/>.</summary>
+    public void Return(float time)
+    {
+        if (_stop > time) _stop = null;
+        foreach (var emitter in _emitters) emitter.Return(MathF.Max(time, emitter.Start));
+        _position = _emitters[0].Position - Effect.Layers[0].Offset;
+        _time = time;
+    }
+
     /// <summary>Stop spawning at <paramref name="time"/>. The smoke that is left drifts away and the light dies.</summary>
     public void Stop(float time)
     {

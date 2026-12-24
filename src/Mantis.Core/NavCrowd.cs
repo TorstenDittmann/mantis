@@ -11,14 +11,17 @@ public readonly record struct NavAgent(Vector3 Position, Vector3 Velocity, Vecto
 {
     /// <summary>The velocity it would have walked with alone, in units per second.</summary>
     public Vector3 Wanted { get; init; }
+
+    /// <summary>The jump, climb or drop that it is on.</summary>
+    public NavCrossing? Crossing { get; init; }
 }
 
 /// <summary>
 /// Moves agents along shortest paths on a mesh while they avoid each other. Agents plan again when the mesh
-/// changes and never leave it, so they cannot cross geometry. Each agent assumes that the other takes half of
+/// changes and leave it only on its links, so they cannot cross geometry. Each agent assumes that the other takes half of
 /// the evasion (ORCA, van den Berg et al. 2011). Agents are processed in the order they were added.
 /// </summary>
-public sealed class NavCrowd(NavMesh mesh)
+public sealed partial class NavCrowd(NavMesh mesh)
 {
     private const int MaxNeighbors = 10;
     private const float Skin = .001f;
@@ -34,6 +37,13 @@ public sealed class NavCrowd(NavMesh mesh)
         public Vector2 Wanted, Chosen;
         public bool Fenced;
         public Vector2 FencePoint, FenceNormal;
+        public NavLinkKind Links;
+        public NavLeap? Leap; // The link that it is on, with the time since it left the ground.
+        public float Seconds, FallSpeed;
+        public Vector3 Offset;
+        public int LeapVersion, Ticks;
+        public bool Driven, Falling;
+        public float Run; // The distance to the start of a link that it is about to take, else infinity.
     }
 
     /// <summary>The half plane of velocities to the left of a line.</summary>
@@ -76,7 +86,7 @@ public sealed class NavCrowd(NavMesh mesh)
         if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
         if (!(speed >= 0) || !float.IsFinite(speed)) throw new ArgumentOutOfRangeException(nameof(speed));
         if (!(r > 0) || !float.IsFinite(r)) throw new ArgumentOutOfRangeException(nameof(radius));
-        _members.Add(new() { Used = true, Position = position, Speed = speed, Radius = r });
+        _members.Add(new() { Used = true, Position = position, Speed = speed, Radius = r, Links = NavLinkKind.All });
         return _members.Count - 1;
     }
 
@@ -92,7 +102,11 @@ public sealed class NavCrowd(NavMesh mesh)
         get
         {
             ref var m = ref At(id);
-            return new(m.Position, m.Velocity, m.Goal, m.Path, m.Arrived) { Wanted = new(m.Wanted.X, 0, m.Wanted.Y) };
+            return new(m.Position, m.Velocity, m.Goal, m.Path, m.Arrived)
+            {
+                Wanted = new(m.Wanted.X, 0, m.Wanted.Y),
+                Crossing = m.Leap is { } leap ? new(leap.Link with { Cost = leap.Cost }, m.Seconds, leap.Duration) : null
+            };
         }
     }
 
@@ -141,12 +155,16 @@ public sealed class NavCrowd(NavMesh mesh)
 
     /// <summary>
     /// Set an agent's position. A game that moves a <see cref="CharacterMotor"/> with the agent's velocity calls
-    /// this with the motor's feet after every tick.
+    /// this with the motor's feet after every tick. On a mesh with links, use <see cref="Follow"/> instead. Placing an agent
+    /// that is on a link takes it off the link.
     /// </summary>
     public void Place(int id, Vector3 position)
     {
         if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
-        At(id).Position = position;
+        ref var m = ref At(id);
+        m.Position = position;
+        if (m.Leap is null && !m.Falling) return;
+        (m.Leap, m.Falling, m.Path) = (null, false, null);
     }
 
     /// <summary>Advance every agent by one tick.</summary>
@@ -161,10 +179,24 @@ public sealed class NavCrowd(NavMesh mesh)
         {
             ref var m = ref members[i];
             if (!m.Used) continue;
+            if (OffMesh(ref m))
+            {
+                (m.Outside, m.Wanted, m.Run) = (false, default, float.PositiveInfinity);
+                widest = MathF.Max(widest, m.Radius);
+                fastest = MathF.Max(fastest, m.Speed);
+                continue;
+            }
             // An obstacle placed on an agent leaves it farther off the mesh than rounding does.
             m.Outside = !Mesh.Nearest(m.Position, NavMesh.StartDistance, out m.Foot) || Flat(m.Foot - m.Position) > NavMesh.EdgeDistance;
             if (!m.Outside) m.Position = m.Foot;
             m.Wanted = Steer(ref m, i, seconds);
+            m.Run = float.PositiveInfinity;
+            if (m.Path?.LeapAt(m.Next) is { } leap)
+            {
+                float left = Flat(leap.Link.From - m.Position);
+                if (!m.Outside && left <= m.Radius) m.Run = left;
+                if (Ready(m, leap)) Depart(members, i, leap);
+            }
             widest = MathF.Max(widest, m.Radius);
             fastest = MathF.Max(fastest, m.Speed);
         }
@@ -172,12 +204,17 @@ public sealed class NavCrowd(NavMesh mesh)
         for (int i = 0; i < members.Length; i++)
         {
             ref var m = ref members[i];
-            if (m.Used) m.Chosen = Avoid(members, i, m.Radius + widest + (m.Speed + fastest) * Horizon, seconds);
+            if (m.Used && !OffMesh(ref m)) m.Chosen = Avoid(members, i, m.Radius + widest + (m.Speed + fastest) * Horizon, seconds);
         }
         for (int i = 0; i < members.Length; i++)
         {
             ref var m = ref members[i];
             if (!m.Used) continue;
+            if (OffMesh(ref m))
+            {
+                Cross(ref m, seconds);
+                continue;
+            }
             var before = m.Position;
             if (m.Outside)
             {
@@ -206,8 +243,8 @@ public sealed class NavCrowd(NavMesh mesh)
         {
             int i = (_planner + n) % members.Length;
             ref var m = ref members[i];
-            if (!m.Used || m.Goal is not { } goal || (m.Path is not null && m.Version == version && !m.Stale)) continue;
-            m.Path = Mesh.FindPath(m.Position, goal);
+            if (!m.Used || OffMesh(ref m) || m.Goal is not { } goal || (m.Path is not null && m.Version == version && !m.Stale)) continue;
+            m.Path = Mesh.FindPath(m.Position, goal, m.Links);
             (m.Next, m.Version, m.Stale) = (1, version, false);
             if (--left == 0) _planner = i + 1;
         }
@@ -218,11 +255,11 @@ public sealed class NavCrowd(NavMesh mesh)
         if (m.Path is not { } path || path.Points.Count < 2) return default;
         // Go to the farthest corner in sight. Evasion can push an agent off its line or past a corner.
         bool looks = LookInterval <= 1 || (_steps + index) % LookInterval == 0;
-        while (looks && m.Next + 1 < path.Points.Count && Mesh.Walkable(m.Position, path.Points[m.Next + 1])) m.Next++;
+        while (looks && m.Next + 1 < path.Points.Count && path.LeapAt(m.Next) is null && Mesh.Walkable(m.Position, path.Points[m.Next + 1])) m.Next++;
         var target = path.Points[m.Next];
         float dx = target.X - m.Position.X, dz = target.Z - m.Position.Z;
         float distance = MathF.Sqrt(dx * dx + dz * dz);
-        if (m.Next + 1 < path.Points.Count && distance <= Skin)
+        if (m.Next + 1 < path.Points.Count && path.LeapAt(m.Next) is null && Passes(m, distance))
         {
             m.Next++;
             target = path.Points[m.Next];
@@ -230,7 +267,7 @@ public sealed class NavCrowd(NavMesh mesh)
             distance = MathF.Sqrt(dx * dx + dz * dz);
         }
         if (distance <= Skin) return default;
-        if (looks && !Mesh.Walkable(m.Position, target)) m.Stale = true;
+        if (looks && !Sees(m, path, target)) m.Stale = true;
         float speed = MathF.Min(m.Speed, distance / seconds) / distance;
         // Two agents walking straight at each other need a reason to pick a side.
         float lean = distance > 1 ? .01f + .001f * (index % 7) : 0;
@@ -318,7 +355,14 @@ public sealed class NavCrowd(NavMesh mesh)
         }
         _firm = _planes.Count;
         for (int i = 0; i < _nearCount; i++)
-            _planes.Add(Reciprocal(m, members[_near[i].Index], self < _near[i].Index, seconds));
+        {
+            int index = _near[i].Index;
+            ref readonly var other = ref members[index];
+            // An agent slows down to step onto the start of a link, and evasion would push it off that point again. So
+            // the others make room for the one that is closest to its link.
+            if (Goes(m, self, other, index) && other is { Leap: null, Falling: false }) continue;
+            _planes.Add(Reciprocal(m, other, self < index, Goes(other, index, m, self) ? 1 : .5f, seconds));
+        }
 
         if (Closest(m.Wanted, m.Speed, 0, out var velocity)) return velocity;
         // Too crowded to avoid everyone. Find the smallest violation that every neighbor shares.
@@ -331,10 +375,12 @@ public sealed class NavCrowd(NavMesh mesh)
             else low = middle;
         }
         return velocity;
+
+        static bool Goes(in Member a, int i, in Member b, int j) => a.Run < b.Run || a.Run == b.Run && i < j && float.IsFinite(a.Run);
     }
 
-    // The velocities that avoid one neighbor for the whole horizon, if it takes the other half of the change.
-    private HalfPlane Reciprocal(in Member m, in Member other, bool first, float seconds)
+    // The velocities that avoid one neighbor for the whole horizon, if it takes the rest of the change.
+    private HalfPlane Reciprocal(in Member m, in Member other, bool first, float share, float seconds)
     {
         var offset = new Vector2(other.Position.X - m.Position.X, other.Position.Z - m.Position.Z);
         var relative = new Vector2(m.Velocity.X - other.Velocity.X, m.Velocity.Z - other.Velocity.Z);
@@ -359,7 +405,7 @@ public sealed class NavCrowd(NavMesh mesh)
                 : new Vector2(-offset.X * leg - offset.Y * radius, offset.X * radius - offset.Y * leg) / squared;
             change = direction * Dot(relative, direction) - relative;
         }
-        return new(new Vector2(m.Velocity.X, m.Velocity.Z) + change * .5f, direction);
+        return new(new Vector2(m.Velocity.X, m.Velocity.Z) + change * share, direction);
     }
 
     // The velocity closest to the wanted one within the speed limit and every half plane, moved out by a slack.
