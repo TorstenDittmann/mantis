@@ -10,7 +10,7 @@ internal sealed class Pass() : Chapter(7, "pass", "Over the Pass", "The mountain
     private static readonly Vector3 Middle = Flights.Middle;
     public override Beat[] Beats { get; } = [new("climb", new Vector3(20, 0, 30) - Middle, 0, Climb, "pass.climbed"), new("gap", new(120, 260, 3000), 0, Through, "pass.over"), new("city", new(-100, 60, -700), 0, Seen, "pass.city")];
     public override string[] Packs => ["c07", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), .. Cockpit.Packs];
-    public override Place[] Places() => [new Mountains(Middle, wide: true), new Megalopolis(Middle), new Crags(Middle), new Rough((world, level) => level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(-Middle.X, -16000 - Middle.Z), 30000, 64))];
+    public override Place[] Places() => [new Mountains(Middle, wide: true), new Megalopolis(Middle), new Crags(Middle), new Cliffs(), new Rough((world, level) => level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(-Middle.X, -16000 - Middle.Z), 30000, 64))];
     public override void Set(World world) { }
     // Everything about flying is in Flight/Flights.cs.
     private static IEnumerable<Func<bool>> Climb(World w) => Flights.Climb(w);
