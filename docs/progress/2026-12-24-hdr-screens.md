@@ -13,6 +13,8 @@ dotnet run tests/hdr-output-window.cs
 
 The first compares eight lamps with the tone curve in double precision, on software Vulkan and in Chromium's canvas. Every lamp was within 0.004. Smoothing lowered the mean squared error of tilted bars from 91.8 to 22.9 on the desktop and from 91.9 to 23.4 in the browser.
 
-Not measured yet: a real HDR screen. The macOS and Windows code compiles here and still has to run on both.
+On the built-in screen of an M3 Pro MacBook Pro the window check switched HDR on and off without errors. macOS first reported a headroom of 1.2 and raised it to 5.33 within two seconds of the switch, and the host followed it.
 
-Next: Run the window check on the M3 Pro Mac and the RTX 5050 PC.
+Not measured yet: the colors on that screen, and any HDR screen on Windows. The Windows code compiles here and still has to run.
+
+Next: Run the window check when an HDR screen on Windows is at hand, and compare its colors there and on a Mac.

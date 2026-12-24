@@ -73,12 +73,12 @@ The output takes eight bytes per pixel instead of four, and one more full-screen
 
 | System | Needs | Peak and white |
 | --- | --- | --- |
-| macOS | A screen with extended range, such as the built-in one of a MacBook Pro. | Both follow the screen's brightness, as macOS reports them. |
+| macOS | A screen with extended range, such as the built-in one of a MacBook Pro. | Both follow the screen's brightness, as macOS reports them. The peak rises over the first seconds after switching. |
 | Windows | HDR turned on in the display settings. | The screen's reported peak, and white from the SDR content brightness slider. |
 | Linux | A driver and compositor that offer an extended linear RGBA16F surface. | Neither is reported, so set `Peak`. |
 | Browser | A canvas with `toneMapping: { mode: 'extended' }`, and a page that matches `(dynamic-range: high)`. | The browser does not report the peak, so set `Peak`. |
 
-Other combinations report `unavailable` and keep the standard output.
+Other combinations report `unavailable` and keep the standard output. Switching and the reported peak were checked on the built-in screen of a MacBook Pro. The colors on a real HDR screen have not been measured yet, and the output has not run on one under Windows, Linux or in a browser.
 
 ## Bloom
 
