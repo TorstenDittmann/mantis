@@ -78,11 +78,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
     }
 
+    private bool _waiting;
+    public override bool Waiting => _waiting;
     public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
@@ -95,7 +97,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             float gone = _journey.Gone(blend), shut = gone - Journey.Shuts; var (last, _) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).End(_table, aspect, (float)TickAt(blend) / 60, last, gone, shut, _album);
             (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - 5) / 1.2f, 0, 1))); return _table;
         }
-        if (_journey.Phase is Phase.Title or Phase.Page)
+        // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
+        _waiting = _journey.Phase is Phase.Play or Phase.Fallen && (blend < 1 || OperatingSystem.IsBrowser()) && !Furnish(false, 60);
+        if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.
             Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);

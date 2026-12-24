@@ -38,6 +38,11 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public ViewOrbit ViewerOrbit { get; set; }
     /// <summary>Whether review controls should offer a 2D and 3D view switch.</summary>
     public virtual bool SupportsViewSwitch => true;
+    /// <summary>
+    /// Whether the picture still misses something that takes long, such as a level that downloads. While this is true, hosts keep drawing
+    /// but run no ticks, so nothing happens that the player cannot see. Decide it in Draw. Tools that only simulate never ask.
+    /// </summary>
+    public virtual bool Waiting => false;
     /// <summary>Override when completion can also mean defeat.</summary>
     public virtual bool Succeeded => IsComplete;
     public virtual string ActionLabel => "Use";

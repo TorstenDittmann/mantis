@@ -980,7 +980,8 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         if (live && playing) commands?.poll();
         // Hold the game on its last picture while the next one's shaders compile.
         const compiling = renderer.compiling;
-        if (compiling) previous = 0;
+        // A game that waits for a level still draws, but its time stands still.
+        if (compiling || game.Waiting?.()) previous = 0;
         if (playing && previous) {
             // Fixed 60 Hz gameplay, independent of display refresh rate.
             remainder += Math.min(time - previous, 250) * .06;
