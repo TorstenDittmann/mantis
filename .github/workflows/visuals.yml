@@ -66,7 +66,7 @@ jobs:
         # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
         # motion: WebAssembly physics, wall impacts, fire and smoke, poses, skinning, animation, hair and cloth.
-        # geometry: eviction, terrain, scans, clusters, residency, the Wilderness and the render graph.
+        # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.
         # post: HDR, bloom, TAA, reflections, grading, fonts, dynamic resolution and live light that changes.
@@ -98,22 +98,24 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
-      - name: Install Pillow for the JPEG textures of the photo scan
+      - name: Install Pillow and numpy for the photo scan
         if: matrix.shard == 'geometry'
         run: |
-          sudo apt-get install -y python3-pil
-          python3 -I -c "import PIL"
+          sudo apt-get install -y python3-pil python3-numpy
+          python3 -I -c "import PIL, numpy"
+      # The steps after the build do not need each other, so all of them run and one run shows every failure.
       - run: dotnet build -c Release
+        id: build
       # Every check names its shard in a "// CI" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the checks of this shard
         run: dotnet run tests/ci.cs -- ${{ matrix.shard }} $SINCE
       - name: Compile the engine's shaders and compare them with the committed ones
-        if: matrix.shard == 'materials' && needs.plan.outputs.software-rendering == 'true'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'materials' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           sh src/Mantis.Graphics/Shaders/compile.sh
           git diff --exit-code -- src/Mantis.Graphics/Shaders
       - name: Exercise world traversal and repeated edits within the software budgets
-        if: matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         env:
           LP_NUM_THREADS: '2'
           DOTNET_PROCESSOR_COUNT: '2'
@@ -130,7 +132,7 @@ jobs:
             artifacts/route-check/comparisons
           if-no-files-found: ignore
       - name: Check the self-contained desktop player
-        if: matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
           artifacts/standalone-desktop/Desktop capture --tick 121 --out artifacts/native-frame.png
@@ -140,7 +142,7 @@ jobs:
           test -s artifacts/standalone-desktop/licenses/wgpu-native-third-party.txt
           test -s artifacts/standalone-desktop/licenses/brotli.txt
       - name: Compare two captures from the standalone player on software Vulkan
-        if: matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           dotnet run tests/hardware-reference.cs
           dotnet run tests/route-check.cs

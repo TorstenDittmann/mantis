@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <EmbeddedResource Include="locked-gate.json" LogicalName="locked-gate.json" />
-    <ProjectReference Include="../../src/Mantis.Core/Mantis.Core.csproj" />
-  </ItemGroup>
-</Project>

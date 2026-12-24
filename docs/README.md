@@ -94,6 +94,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Photo scans](scans.md) split into parts with levels that load as needed, and credits that reach the exported game
 
+- [Captured scenes](splats.md) as Gaussian splats, sorted together with models, with hand-placed colliders
+
 - [Clusters](clusters.md) for very dense scans, where every place of the surface picks its own detail (experimental)
 
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)

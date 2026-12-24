@@ -30,6 +30,9 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<MeshLevelInfo>? Levels { get; init; }
+    /// <summary>Splats of a captured scene at each level of detail, finest first.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? Splats { get; init; }
     /// <summary>The asset group from Assets/packs.json, when not the core group.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Group { get; init; }
@@ -363,6 +366,7 @@ public sealed partial class Assets
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
         var sceneTextures = new Dictionary<string, TextureInfo[]>(StringComparer.Ordinal);
         var scanFiles = new Dictionary<string, Scan>(StringComparer.Ordinal);
+        var splatFiles = new Dictionary<string, SplatCloud>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var surfaceFiles = new Dictionary<string, SurfaceShader>(StringComparer.Ordinal);
         var screenFiles = new Dictionary<string, ScreenShader>(StringComparer.Ordinal);
@@ -386,7 +390,7 @@ public sealed partial class Assets
                 if (Group == AssetGroups.Core) ReadGlobals(section.Value);
                 continue;
             }
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts" or "scans" or "sheets" or "maps" or "texts" or "dialogues" or "captions"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts" or "scans" or "splats" or "sheets" or "maps" or "texts" or "dialogues" or "captions"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -443,6 +447,9 @@ public sealed partial class Assets
                         break;
                     case "scans":
                         AddScan(id, value, open, sceneBudget, scanFiles);
+                        break;
+                    case "splats":
+                        AddSplats(id, value, open, splatFiles);
                         break;
                     case "environments":
                         string mapPath = PathFor(value, id, ".mibl");

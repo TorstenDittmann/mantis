@@ -424,9 +424,11 @@ public sealed class DecalTests
 
         using var release = new ManualResetEventSlim();
         groups.Replace(wall, () => { release.Wait(); return Part(new Vector3(1, 0, 0)); });
+        // The other tests can keep the thread that prepares the part waiting for seconds.
+        var time = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; ; i++)
         {
-            Assert.True(i < 5000);
+            Assert.True(time.Elapsed < TimeSpan.FromSeconds(60));
             var frame = Lit();
             groups.Update(frame, wait: false);
             color.AppendTo(frame);

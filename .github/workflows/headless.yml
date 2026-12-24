@@ -79,22 +79,29 @@ jobs:
           enableCrossOsArchive: true
       - name: Check Blender reference tracking and safe reimport without Blender
         run: python3 -B tests/reimport-smoke.py
+      # The steps after the build do not need each other, so all of them run and one run shows every failure.
       - run: dotnet build -c Release
+        id: build
       - run: dotnet test -c Release --no-build
       - name: Verify the local tool without a display
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
-          dotnet tool run mantis run locked-gate --verify --expect-complete
+          dotnet tool run mantis run --project samples/LockedGate --verify --expect-complete
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run tests/ci.cs -- headless
       - name: Check managed allocations over a full warm Threshold loop
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Measure rigid-body contact quality and cost
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
 
   sdk-rebuild:

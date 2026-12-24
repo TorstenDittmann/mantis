@@ -4,22 +4,24 @@
 
 A gate opens 15 ticks after the player uses a key. Double the delay and the player reaches a locked gate on the same input. Use the recording to find when the game first scheduled the wrong opening, then watch the effect on screen.
 
-Run these commands from the repository root with a .NET 11 SDK. The built-in game and native benchmark require the engine checkout.
+The puzzle is an ordinary project in [samples/LockedGate](../samples/LockedGate). Run these commands from the repository root with a .NET 11 SDK.
 
 ## Play the puzzle
 
 ![The Locked Gate, rendered with Mesa Lavapipe](locked-gate.png)
 
-The Locked Gate is the default game when you run the CLI from the engine root. The headless test works without a display, graphics driver or audio device.
+Build the CLI once and define a shell function for it. On any platform you can also invoke the DLL directly with `dotnet`.
 
 ```sh
-dotnet run -c Release --project src/Mantis.Cli -- run --verify --expect-complete
+dotnet build src/Mantis.Cli -c Release
+mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
+mantis play --project samples/LockedGate
 ```
 
-For a native window, run the desktop project. Linux and Windows use Vulkan. macOS uses Metal. See [graphics setup and software rendering](../src/Mantis.Native/README.md).
+Linux and Windows use Vulkan. macOS uses Metal. See [graphics setup and software rendering](../src/Mantis.Native/README.md). The headless run works without a display, graphics driver or audio device.
 
 ```sh
-dotnet run -c Release --project src/Mantis.Desktop
+mantis run --project samples/LockedGate --verify --expect-complete
 ```
 
 Collect the gold key, use it next to the gate and walk through the mint portal.
@@ -38,21 +40,21 @@ The web build adds touch controls, camera dragging, pause, seeking and **Take co
 
 ## Use the CLI
 
-Build the CLI once. The examples below use the following shell function. On any platform you can also invoke the DLL directly with `dotnet`.
-
-```sh
-dotnet build src/Mantis.Cli -c Release
-mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
-mantis --help
-```
-
-The visual commands build the appropriate host from source. Run them from the repository root. After editing shared C# code, rebuild the CLI to refresh its simulation and restart any long-running MCP server.
+`mantis --help` lists the commands. Each one that needs a game builds it from source, so an edit takes effect at the next call. Inside the folder of a game you can leave out `--project`.
 
 ### Find the first difference
 
+Record the puzzle and take a picture of tick 165.
+
 ```sh
-mantis run --save before.json --verify --expect-complete
-mantis run --save after.json --delay 30
+mantis run --project samples/LockedGate --save before.json --verify --expect-complete
+mantis capture --project samples/LockedGate --from before.json --tick 165 --out artifacts/before.png
+```
+
+Now set `OpeningTicks` in [Game.cs](../samples/LockedGate/Game.cs) to 30 and record it again.
+
+```sh
+mantis run --project samples/LockedGate --save after.json
 mantis inspect after.json gate --tick 165
 mantis compare before.json after.json
 ```
@@ -63,7 +65,7 @@ The comparison intentionally exits with code 1. Doubling the 15-tick delay chang
 {"equal":false,"difference":{"tick":150,"objectId":"gate","field":"opensAt","expected":165,"actual":180}}
 ```
 
-In [the reference replay](../samples/Mantis.LockedGate/locked-gate.json), the first run reaches the exit at tick 225. The second is one step short. Append `{"tick":255,"input":"east"}` to a copy of the array and pass it via `--replay FILE --delay 30 --expect-complete` to complete the slower run.
+The first run reaches the exit at tick 225. The second is one step short. Add `new(255, GameInput.East)` to the end of `Replay` in the same file to let the slower run finish.
 
 ### Review a change
 
@@ -71,14 +73,13 @@ In [the reference replay](../samples/Mantis.LockedGate/locked-gate.json), the fi
 mantis review before.json after.json --tick 165 --out artifacts/review
 ```
 
-Open `artifacts/review/index.html` locally to compare state diagrams, inspect events, or jump to the first differing tick. This works before either visual host has been built. Each review has a stable index and an immutable pinned page. Use a new filename for each saved trace or capture.
+Open `artifacts/review/index.html` locally to compare every field of the state, inspect events, or jump to the first differing tick. This needs no graphics. Each review has a stable index and an immutable pinned page. Use a new filename for each saved trace or capture.
 
-For a review with native images and playable builds, run the following commands. Software Vulkan works for both captures on CPU-only Linux.
+For a review with native images and a playable build of the slower gate, run the following commands. A capture draws the game as it is now, which is why the picture for `before.json` came before the edit. Software Vulkan works for both captures on CPU-only Linux.
 
 ```sh
-mantis capture --from before.json --tick 165 --out artifacts/before.png
-mantis capture --from after.json --tick 165 --out artifacts/after.png
-mantis export web --out artifacts/game
+mantis capture --project samples/LockedGate --from after.json --tick 165 --out artifacts/after.png
+mantis export web --project samples/LockedGate --out artifacts/game
 mantis review before.json after.json --tick 165 --out artifacts/review \
   --before-png artifacts/before.png --after-png artifacts/after.png --web artifacts/game
 python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/review
@@ -93,7 +94,7 @@ Project reviews can also include [pick maps](picking.md#compare-before-and-after
 ### Export just the game
 
 ```sh
-mantis export web --out artifacts/standalone
+mantis export web --project samples/LockedGate --out artifacts/standalone
 python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/standalone
 ```
 
@@ -119,20 +120,20 @@ Use `mantis benchmark --project samples/Outpost --quality review --tick 66 --fra
 ## Try a larger scene
 
 ```sh
-mantis play breach --scale 2
-mantis benchmark breach --scale 4 --frames 120
+mantis play --project samples/Breach
+mantis benchmark --project samples/Breach --frames 120
 ```
 
-Press **B** to break the wall. Its collision and visible blocks change together. Only the affected chunk needs a new instance buffer. The [breach sample](../samples/Mantis.Breach/README.md) documents the chunk sizes, frustum culling and scope of collision detection.
+Press **Space** to break the wall. Its collision and visible blocks change together. Only the affected chunk needs a new instance buffer. The [breach sample](../samples/Breach/README.md) documents the chunk sizes, frustum culling and scope of collision detection.
 
 ![The central wall after the breach](breach.png)
 
 ## Engine modules
 
 - [Mantis.Game](../src/Mantis.Game) defines project games, host-independent sessions, assets, audio clips, [multiplayer prediction](network.md) and trace verification. [Mantis.Headless](../src/Mantis.Headless) runs the project on a CPU.
-- [Mantis.Core](../src/Mantis.Core) owns tick pacing, replay, reusable event storage, swept collisions and character movement. [The sample game](../samples/Mantis.LockedGate) defines movement, collision, timing and inventory.
-- [Mantis.Rendering](../src/Mantis.Rendering) defines meshes, cameras, lighting, animation, culled static geometry and the scene atlas. [The room view](../samples/Mantis.LockedGate.View) builds its pixel art and places its Sculta meshes in C#.
-- [Mantis.Native](../src/Mantis.Native) submits native draw calls. [Mantis.Web](../src/Mantis.Web) runs the same C# renderer in WebAssembly and draws through the browser's WebGPU. The optional web project is published separately from the desktop solution.
+- [Mantis.Core](../src/Mantis.Core) owns tick pacing, replay, reusable event storage, swept collisions and character movement. [The puzzle](../samples/LockedGate/Game.cs) defines movement, collision, timing and inventory.
+- [Mantis.Rendering](../src/Mantis.Rendering) defines meshes, cameras, lighting, animation, culled static geometry and the scene atlas. [The room view](../samples/LockedGate/GateView.cs) builds its pixel art and places its Sculta meshes in C#.
+- [Mantis.Native](../src/Mantis.Native) submits native draw calls. [Mantis.Web](../src/Mantis.Web) holds the page and the adapter that run the same C# renderer in WebAssembly and draw through the browser's WebGPU. `mantis export web` builds them with a project.
 - [Testing and performance](testing.md) covers correctness checks, visual tests and benchmark interpretation.
 
 ```sh

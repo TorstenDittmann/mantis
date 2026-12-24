@@ -82,7 +82,8 @@ return await Check.Run(async () =>
     Check.That(errors.Count == 0, string.Join('\n', errors));
     if (args is ["--out", var output])
         foreach (var (name, image) in images) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(output).FullName, name + ".png"), image.Png());
-    foreach (var (name, image) in images) Check.That(Red(image) > 300, (name, Red(image)));
+    // A post hides most of the red ball while it is squeezed, so ask for a small share of the picture, whatever its size.
+    foreach (var (name, image) in images) Check.That(Red(image) > image.Width * image.Height / 2500, (name, Red(image)));
 });
 
 static int Red(Rgb image)

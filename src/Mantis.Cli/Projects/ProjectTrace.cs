@@ -20,15 +20,17 @@ internal sealed class ProjectTrace
     public int Seed => Data["seed"]!.GetValue<int>();
     public string RunId => Data["runId"]!.GetValue<string>();
     public JsonObject Frame(int tick) => _archive?.Frame(tick) ?? Data["frames"]![tick]!.AsObject();
-    public static ProjectTrace Read(string path) => Directory.Exists(path)
-        ? new(new TraceArchive(path)) : new(TraceData.Parse(File.ReadAllText(path)));
-
-    public static bool IsProject(string path)
+    public static ProjectTrace Read(string path)
     {
-        if (Directory.Exists(path)) return true;
-        using var stream = File.OpenRead(path);
-        using var json = JsonDocument.Parse(stream);
-        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("format", out _);
+        if (Directory.Exists(path)) return new(new TraceArchive(path));
+        string text = File.ReadAllText(path);
+        // The command line once had this game built in, with a format of its own.
+        using (var json = JsonDocument.Parse(text))
+            if (json.RootElement.ValueKind == JsonValueKind.Object && !json.RootElement.TryGetProperty("format", out _)
+                && json.RootElement.TryGetProperty("scenario", out var scenario) && scenario.ValueEquals("locked-gate"))
+                throw new InvalidDataException($"'{path}' records the Locked Gate that Mantis 0.4 and earlier had built in. " +
+                    "Read it with that version, or record samples/LockedGate again.");
+        return new(TraceData.Parse(text));
     }
 
     public int Inspect(string id, int tick, TextWriter output)
