@@ -11,6 +11,7 @@ using System.IO.Compression;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using MantisProject;
+using Path = System.IO.Path;
 using static System.MathF;
 using static Shapes;
 
