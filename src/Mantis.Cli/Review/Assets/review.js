@@ -24,6 +24,27 @@ function text(tag, value) {
   return node;
 }
 
+// Safari stops a page that changes its address more than 100 times in 30 seconds, as while someone drags the seek bar.
+// Write at once most of the time, and every .6 s after 40 changes.
+function addressWriter() {
+  const times = [];
+  let next = '', waiting = false;
+  function write() {
+    waiting = false;
+    times.push(performance.now());
+    history.replaceState(null, '', next);
+  }
+  return address => {
+    next = String(address);
+    while (times.length && performance.now() - times[0] > 30000) times.shift();
+    if (waiting) return;
+    if (times.length < 40) return write();
+    waiting = true;
+    setTimeout(write, 600);
+  };
+}
+const writeAddress = addressWriter();
+
 const points = [];
 for (let t = 0; t <= last; t++) {
   if (runs.some(({run}) => run.frames[t]?.events.length)) points.push(t);
@@ -209,7 +230,7 @@ function seek(requested) {
   query.set('tick', tick);
   query.set('view', view);
   byId('pin').href = document.documentElement.dataset.pin + '?' + query;
-  if (location.protocol !== 'file:') history.replaceState(null, '', '?' + query);
+  if (location.protocol !== 'file:') writeAddress('?' + query);
 }
 
 // Scene inspector. Each pick map comes from `mantis pick --map` for the same build, run and tick,
@@ -441,7 +462,7 @@ const inspector = (() => {
     selected = [x, y];
     query.set('pick', x + ',' + y);
     byId('pin').href = document.documentElement.dataset.pin + '?' + query;
-    if (location.protocol !== 'file:') history.replaceState(null, '', '?' + query);
+    if (location.protocol !== 'file:') writeAddress('?' + query);
     refresh();
   }
   window.mantisSelect = select;

@@ -130,6 +130,12 @@ public static class Command
                 output.WriteLine(PackageVersion);
                 return 0;
             }
+            // A project's own arguments after play are its own business.
+            if (args is [not "play", .., "--help" or "-h"])
+            {
+                output.WriteLine(Help);
+                return 0;
+            }
             if (GameProject.Dispatch(ref args, output, error, discover, token) is int code) return code;
             switch (args)
             {

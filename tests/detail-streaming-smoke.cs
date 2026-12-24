@@ -59,10 +59,11 @@ static void Compare(bool web, string folder, string? output, Dictionary<string, 
         }
         Check.Equal("", (string)runs[mode][^1]["error"]!);
     }
-    // One boulder keeps its standby, and says why once.
+    // One boulder keeps its standby and says why. The game goes on, and the load runs again only after a pause.
     var failed = Images("failed");
     Check.That(failed[0].CountPixelsDifferingBy(plain[0], 0) > 20, (platform, "the failed mesh drew"));
     Check.That(((string)runs["failed"][^1]["error"]!).Contains("boulder 3") && ((string)runs["failed"][^1]["error"]!).Contains("The disk is gone."), (string)runs["failed"][^1]["error"]!);
+    Check.That((int)runs["failed"][^1]["failed"]! is > 0 and < 20, (platform, "failed loads", (string)runs["failed"][^1]["failed"]!.ToString()));
 
     foreach (var mode in new[] { "tight", "cut" })
     {

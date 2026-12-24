@@ -53,6 +53,7 @@ internal sealed partial class GameProject
     {
         if (options is not ([_] or [_, "--title", _]))
             throw new ArgumentException("Expected new DIR [--title NAME].");
+        if (options[0].StartsWith('-')) throw new ArgumentException($"Unknown option '{options[0]}'. Expected new DIR [--title NAME].");
         var dir = new DirectoryInfo(options[0]);
         if (dir.Exists || File.Exists(dir.FullName))
             throw new ArgumentException("Choose a new project directory.");
