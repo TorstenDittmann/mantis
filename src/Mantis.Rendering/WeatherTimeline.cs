@@ -280,12 +280,17 @@ public sealed class WeatherTimeline
             if (Strike(w) is not { } s) continue;
             int d = tick - s.Tick;
             if (d < 0 || d >= FlashTicks) continue;
-            float pulses = MathF.Exp(-d / 1.5f) + (d >= 5 ? .7f * MathF.Exp(-(d - 5) / 2f) : 0)
-                + (d >= 11 ? .45f * MathF.Exp(-(d - 11) / 3f) : 0);
-            sum += 1.5f * s.Strength * pulses;
+            sum += 1.5f * s.Strength * Glow(d);
         }
         return sum;
     }
+
+    /// <summary>
+    /// How bright a strike glows some ticks after it began, from 0 to 1: a flash and two weaker ones through the same
+    /// channel, over 24 ticks.
+    /// </summary>
+    public static float Glow(double age) => !(age >= 0 && age < FlashTicks) ? 0 : (float)(Math.Exp(-age / 1.5)
+        + (age >= 5 ? .7 * Math.Exp(-(age - 5) / 2) : 0) + (age >= 11 ? .45 * Math.Exp(-(age - 11) / 3) : 0));
 
     /// <summary>Scene weather for a tick: falling precipitation, surface state, wind and flash.</summary>
     public Weather Render(int tick, WeatherShelter[]? shelters = null)

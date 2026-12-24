@@ -54,6 +54,11 @@ public readonly record struct LocalLight
     /// carries a beam much further, and zero keeps it even. The light at one unit is the same for all.
     /// </summary>
     public float Falloff { get; init; } = 2;
+    /// <summary>
+    /// Nothing closer to the light than this casts its shadow. Zero, the default, chooses a small distance. Set it for a
+    /// light that stands hundreds of units away, whose shadow would otherwise be too coarse in depth.
+    /// </summary>
+    public float Near { get; init; }
     /// <summary>A rectangle that shines, from <see cref="Area"/>.</summary>
     public bool IsArea { get; private init; }
     /// <summary>Width and height of an area light in world units.</summary>
@@ -129,6 +134,8 @@ public readonly record struct LocalLight
             throw new ArgumentOutOfRangeException(nameof(Layers), "Expected light layers in bits 0 to 15.");
         if (!(Falloff is >= 0 and <= 4))
             throw new ArgumentOutOfRangeException(nameof(Falloff), "Expected a falloff from 0 to 4.");
+        if (!(Near >= 0 && Near < Range))
+            throw new ArgumentOutOfRangeException(nameof(Near), "Expected a near distance from zero to below the range.");
         if (IsArea)
         {
             if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
