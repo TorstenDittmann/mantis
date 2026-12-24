@@ -104,6 +104,9 @@ internal sealed class Sea : Place
         _level.Made(body, Stuff.Snow); var floe = new Floe(body, _rigid, rim, thick, seed, held) { Sway = sway, Phase = phase }; Floes.Add(floe); return floe;
     }
 
+    /// <summary>Put a floe somewhere, such as the ice at the edge of a beach. The outline goes around zero.</summary>
+    public Floe Set(List<Vector2> rim, Vector2 middle, float thick, uint seed) => Add(rim, middle, thick, seed, false, default, 0)!;
+
     /// <summary>Break a floe along a line through a point. Returns the pieces.</summary>
     public Floe[] Break(World world, Floe floe, Vector3 at, float turn, float kick = 1)
     {

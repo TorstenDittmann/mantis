@@ -48,13 +48,15 @@ internal static class South
     /// <summary>Half the width of the gully in the barrier, and where its middle is.</summary>
     public static (float Middle, float Half) Gully(float z) => (6 * MathF.Sin(z * .017f) - 1, 15 + 7 * Smooth(-150, -380, z) + 3 * SeededNoise.Value(z / 13, 5));
     public static float Slope(float z) => 2.4f + (Top - 2.4f) * MathF.Pow(Smooth(-108, -424, z), .92f);
+    /// <summary>A drift across the gully that a fast sledge leaves with both runners.</summary>
+    private static float Kick(float z, float at) => 1.25f * Smooth(at + 11, at + 1, z) * Smooth(at - 2.2f, at, z);
     public static float Height(float x, float z)
     {
         // The beach is a strip of black gravel. To the right the volcano's foot comes down to the sea.
         float beach = -15 + 6 * Smooth(110, 30, z) + 9.6f * Smooth(12, -38, z - 26 * Smooth(-60, -180, x) + 14 * Smooth(70, 200, x)) + 2.2f * Smooth(-44, -112, z), rough = .5f * SeededNoise.Fractal(new Vector2(x, z) / 9, 3, 8), rock = Smooth(130, 520, x) * (70 * SeededNoise.Fractal(new Vector2(x, z) / 160, 4, 9) + 30) * Smooth(30, -120, z);
         float low = beach + rough * Smooth(-4, 1, beach) + rock, edge = Edge(x); if (z > edge - 1.5f) return low;
         var (middle, half) = Gully(z); float inside = 1 - Smooth(half - 1, half + 1.5f, MathF.Abs(x - middle)), top = Plateau(x, z);
-        return MathF.Max(low, float.Lerp(top, MathF.Min(top, Slope(z) + .35f * SeededNoise.Fractal(new Vector2(x, z) / 5, 2, 10)), inside));
+        return MathF.Max(low, float.Lerp(top, MathF.Min(top, Slope(z) + Kick(z + .12f * x, -186) + Kick(z - .10f * x, -248) + Kick(z + .05f * x, -346) + .35f * SeededNoise.Fractal(new Vector2(x, z) / 5, 2, 10)), inside));
     }
     /// <summary>The top of the barrier: a plain of wind-packed snow that rises slowly inland.</summary>
     public static float Plateau(float x, float z) => Top + 1.6f * (SeededNoise.Fractal(new Vector2(x, z) / 70, 3, 11) - .5f) + 6 * Smooth(-400, -1400, z);

@@ -9,7 +9,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     public override Air Air => new() { SunHeight = 13, SunWay = 112, Wind = new(3, 2), Cold = -9, Cloud = .15f };
 
     private static readonly Vector3 Sled = new(6, 0, -62), Top = new(0, South.Top, -432), Mast = new(6, South.Top, -452);
-    private readonly Sea _sea = new(); private Whaleboat? _boat, _other; private Row? _row;
+    private readonly Sea _sea = new(); private Cargo _cargo = null!; private Collapse _fall = null!; private float _mast = -1; private Whaleboat? _boat, _other; private Row? _row;
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
     [
@@ -21,7 +21,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         new("camp", Top, 0, Camp, "south.done"),
     ];
 
-    public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea];
+    public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea, _cargo = new Cargo(_sea), _fall = new Collapse()];
 
     public override void Set(World world)
     {
@@ -111,18 +111,35 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     // ---- The beach
 
-    /// <summary>What stands on the ice foot, and what the expedition will miss if it goes down with it.</summary>
-    private static readonly (string Name, string Text, Vector2 At)[] Loads = [("dynamite", "Lift the dynamite", new(-2.6f, 1.6f)), ("fuel", "Lift the petrol", new(1.8f, 2.4f)), ("rifle", "Lift the rifle case", new(-.6f, 3.2f)), ("food", "Lift the dogs' food", new(3.2f, .4f)), ("rope", "Lift the ropes", new(-3.6f, -.4f))];
+    /// <summary>The ice in front of the beach breaks off, with everything on it that the first boats brought.</summary>
     private IEnumerable<Func<bool>> Beach(World w)
     {
-        foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -6, -52), ("gedney", 5, -58), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Feet = w.Level.On(x, z); man.Act("stand"); } w.Speak(Lines01.Landing); yield return w.After(1);
-        foreach (var (name, text, spot) in Loads) { var on = w.Level.Floor(new(-7 + spot.X, 3, -48 + spot.Y)); w.Level.Add(new(name, on + new Vector3(0, .5f, 0), text) { Hold = .4f, Grip = "take" }); }
-        foreach (var (load, _, _) in Loads)
+        foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -4.5f, -34), ("gedney", -11, -34), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Put(w.Level.On(x, z), MathF.PI); man.Act("stand"); }
+        var at = new Vector3(-10.5f, 0, -20); w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
+        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0;
+        yield return () =>
         {
-            w.Aim("Save the loads from the ice", handle: load); yield return w.Done(load); w.Hero.Held = load; w.Level.Add(new("sledge", w.Level.Floor(Sled with { Y = 5 }) + new Vector3(0, .6f, 0), $"Lash the {load} down") { Hold = .6f, Grip = "pull" }); w.Aim("Save the loads from the ice", handle: "sledge"); yield return w.Done("sledge"); w.Hero.Held = null; w.Know($"load.{load}");
-        }
+            float t = (w.Tick - start) / 60f; bool any = false; foreach (var load in _cargo.Loads) any |= load.Now is not (Cargo.State.Saved or Cargo.State.Sunk);
+            // Gedney runs along the edge to be where the player is, Lake stays.
+            if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
+            if (strikes < 2 && t > 34 + strikes * 22) { strikes++; Floe? aim = null; foreach (var load in _cargo.Loads) if (load is { Now: Cargo.State.Ice, On: { Gone: false } on } && on.At.Z > -23 && (aim == null || on.At.Z > aim.At.Z)) aim = on; if (aim != null) { w.Speak(strikes == 1 ? Lines01.Orcas : Lines01.Floe); w.Play("danger", .7f); fish.Strike(aim); } }
+            return !any || t > 130;
+        };
+        fish.Leave(); w.Play("", 0); int kept = _cargo.Loads.Count(l => l.Now == Cargo.State.Saved); if (kept == _cargo.Loads.Count) w.Know("load.all"); w.Be(new Walk()); w.Speak(kept > 3 ? Lines01.Kept : Lines01.Sunk); if (w.Find<Person>("gedney") is { } g) g.Go(3.4f, w.Level.On(3, -54)); w.Aim("Go to the sledge", Sled); yield return w.Near(Sled, 3);
     }
 
-    private static IEnumerable<Func<bool>> Barrier(World w) { w.Speak(Lines01.Barrier); w.Be(new Sledge(Top)); w.Aim("Drive the dogs up the barrier", Top); yield return w.Walking(); }
-    private static IEnumerable<Func<bool>> Camp(World w) { w.Play("awe", .4f); w.Aim("Raise the wireless mast", Mast); yield return w.Near(Mast, 3); w.Be(new Job("Haul on the rope", Mast + new Vector3(0, 3, 0), 6, "haul")); yield return w.Walking(); w.Speak(Lines01.Mast); w.Rest(); yield return w.Hush(); }
+    // ---- Up through the barrier
+
+    /// <summary>What is on the sledge: the tents and the wireless, and whatever was saved from the ice.</summary>
+    private static string[] Lashed(World w) => ["tents", "wireless", .. Cargo.Plan.Select(p => p.Name).Where(n => w.Facts.Contains($"load.{n}")).Reverse()];
+    private IEnumerable<Func<bool>> Barrier(World w)
+    {
+        w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
+        w.Be(sledge); w.Aim("Drive the dogs up the barrier", Top); w.Play("awe", .5f); yield return () => sledge.Team.At.Z < -136; w.Say("calve", new(0, 20, -120), Vector3.UnitZ, 3, "barrier"); _fall.Begin(-104); w.Play("danger", .9f); w.Speak(Lines01.Gully); yield return w.Walking(); w.Play("awe", .5f);
+    }
+
+    private IEnumerable<Func<bool>> Camp(World w)
+    {
+        if (w.Find<Person>("lake") is { } lake) lake.Put(w.Level.On(3, -441), 0); if (w.Find<Person>("gedney") is { } g) g.Put(w.Level.On(-2.5f, -446), 0); w.Play("awe", .4f); var mast = w.Level.On(Mast.X, Mast.Z); _mast = 0; w.Aim("Raise the wireless mast", mast + new Vector3(0, 0, 9)); yield return w.Near(mast + new Vector3(0, 0, 9), 2); w.Be(new Heave("Haul on the rope", mast + new Vector3(0, 4, 0), 9, done: (_, share) => _mast = share)); yield return w.Walking(); _mast = 1; w.Speak(Lines01.Mast); w.Rest(); yield return w.Hush();
+    }
 }

@@ -36,6 +36,12 @@ internal static class Lines01
         Landing = Of("c01.landing", ("lake", "[amused] Mind the penguins. They've never met a professor."), ("gedney", "They think you're one of them, sir.")),
         Juno = Of("c01.juno", ("gedney", "[fond] That's Juno. She picks who she works for."), ("whistle", "[four notes, whistled by Gedney, lightly]"), ("gedney", "See? She comes to that."), ("dyer", "Where did you get that tune?"), ("gedney", "Off the wind, sir. At Cape Adare. You heard it too."), ("dyer", "[a little too quickly] No.")),
         Load = Of("c01.load", ("pabodie", "[anxious] That's my drill. Carry it like your mother.")),
+        /// <summary>The ice with the loads on it breaks off the beach.</summary>
+        Shelf = Of("c01.shelf", ("lake", "[shouting] The ice is going! Our loads are on it!"), ("gedney", "[calling] Throw them, sir! I'll catch!")),
+        Kept = Of("c01.kept", ("lake", "[laughing] I've seen porters do worse.")),
+        Sunk = Of("c01.sunk", ("lake", "[after a pause] Well. We'll learn to do without.")),
+        /// <summary>The gully comes down behind the sledge.</summary>
+        Gully = Of("c01.gully", ("dyer", "[shouting to the dogs] It's coming down behind us! Hup! Hup!")) with { Loud = true },
         Barrier = Of("c01.barrier", ("dyer", "Up the ramp. Keep them moving.")),
         Edge = Of("c01.edge", ("lake", "[calling] Stay off the edge! It isn't holding on to anything!")),
         Top = Of("c01.top", ("danforth", "[quietly] There's nothing there."), ("lake", "Five million square miles of it."), ("danforth", "Nobody's ever stood here and looked at it."), ("lake", "[cheerful] Nobody we know of.")),
