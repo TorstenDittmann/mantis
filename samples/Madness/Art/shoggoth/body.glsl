@@ -21,8 +21,8 @@ vec3 hull(vec2 way, float a, VertexInput i) {
     float grow = exp2(fract(flow)); vec3 p = vec3(rim * s, 0.) / grow; float e = smoothstep(0., 1., fract(flow));
     float heave = mix(swell3(p * 1.1 + floor(flow) * 5.3), swell3(p * 2.2 + floor(flow) * 5.3 + 5.3), e), slow = swell3(vec3(rim * s * .55, i.time * .35 + i.data.w * 7.));
     float edge = smoothstep(.45, .95, s) * (1. - smoothstep(1., 1.6, a)), low = .5 - .5 * way.y;
-    z += (heave - .45) * 1.1 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 1.5 * (1. - max(a - 1., 0.)); z += edge * bulk.w * (.25 + .75 * low) * smoothstep(.35, .8, swell3(vec3(way * 1.9, flow * .5 + i.time * .2)));
-    return vec3(flat2 * (1. - .05 * heave * s), z);
+    z += (heave - .45) * 1.7 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 2.2 * (1. - max(a - 1., 0.)); z += edge * bulk.w * (.25 + .75 * low) * smoothstep(.35, .8, swell3(vec3(way * 1.9, flow * .5 + i.time * .2)));
+    float loose = swell3(vec3(way * 1.4 + 3., i.time * .3 + flow * .4)); return vec3(flat2 * (1. - (.04 + .16 * loose * smoothstep(1.4, .7, a)) * s), z);
 }
 vec3 bend(vec3 p, VertexInput i) {
     vec2 k = i.instance.xy; float curve = length(k); if (curve < 1e-4) return p;

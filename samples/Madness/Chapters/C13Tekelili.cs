@@ -119,9 +119,9 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     private static IEnumerable<Func<bool>> Light(World w)
     {
         // It is quiet for a breath. Then it comes, and there is nothing left but the light.
-        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); he.Stop().Act("frozen"); float s = Burrows.Arches[2]; var it = It(w, Out.At(s - 22), North, true); it.Go(2.8f, Chase.Along(Out, s - 22, s - 6, 2)); w.Say("piping", it.Feet, default, 2, "it");
+        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); he.Stop().Act("frozen"); float s = Burrows.Arches[2]; var it = It(w, Out.At(s - 15), North, true); it.Go(4, Chase.Along(Out, s - 15, s - 3, 2)); w.Say("piping", it.Feet, default, 2, "it");
         w.Level.Add(new("friend", he.Head, "Make him look", x => he.Act("shine").Face(() => it.Feet)) { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Both torches on it", handle: "friend"); int since = w.Tick; yield return () => w.Done("friend")() || w.Tick - since > 420; bool both = w.Done("friend")(); w.Level.Handles.RemoveAll(h => h.Id == "friend");
-        w.Speak(Lines13.Torches); it.Stop(); var dazzle = new Dazzle(it, both); w.Be(dazzle); w.Aim("Keep the light on its eyes"); yield return () => dazzle.Blind >= 1;
+        w.Speak(Lines13.Torches); it.Stop(); var dazzle = new Dazzle(it, both ? he : null); w.Be(dazzle); w.Aim("Keep the light on its eyes"); yield return () => dazzle.Blind >= 1;
         w.Say("burst", it.Head, default, 3, "it"); it.Act("burst"); w.Be(new Flee()); w.Speak(Lines13.Look, Lines13.Subway); w.Aim("Run", BlindBirds.Mouth + new Vector3(0, 0, 9), way: Chase.Along(Out, s + 4, Out.Length - 6)); (me._lead, me._ahead) = (Out, 4); it.Chase(Out.At(s)); it.Paces = (3.4f, 4.2f, 5.5f); it.Hold(w, 3.5f, "light");
         yield return w.Near(BlindBirds.Mouth, 3); w.Beings.Remove(it); me._lead = null; w.Rest(); w.Play("grief", .3f); yield return w.Hush();
     }

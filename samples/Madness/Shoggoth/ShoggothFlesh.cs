@@ -66,7 +66,7 @@ internal sealed class ShoggothFlesh
     /// <summary>The green light that its eyes throw on the walls.</summary>
     public IEnumerable<LocalLight> Glows(Vector3 at, Vector3 way)
     {
-        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); for (int i = 0; i < 3; i++) { float a = i * 2.1f + Flow * .7f; yield return LocalLight.Point(at + way * 1.9f + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .55f, new Vector3(.25f, .75f, .22f) * 1.6f * Look.Y * (.7f + .3f * MathF.Sin(Flow * 5 + i * 2)), 9); }
+        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); for (int i = 0; i < 3; i++) { float a = i * 2.1f + Flow * .7f; yield return LocalLight.Point(at + way * 2.3f + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .3f, new Vector3(.25f, .75f, .22f) * 2.2f * Look.Y * (.7f + .3f * MathF.Sin(Flow * 5 + i * 2)), 11); }
     }
 
     public void Draw(Scene scene, string id = "shoggoth")

@@ -124,8 +124,10 @@ internal sealed class Burrows : Place
                     int axis = e >> 2, u = e & 1, v = (e >> 1) & 1; var (ax, ay, az) = axis == 0 ? (0, u, v) : axis == 1 ? (u, 0, v) : (u, v, 0); var (cx, cy, cz) = axis == 0 ? (1, u, v) : axis == 1 ? (u, 1, v) : (u, v, 1);
                     float p = values[Index(x + ax, y + ay, z + az)], q = values[Index(x + cx, y + cy, z + cz)]; if (p < 0 == q < 0) continue; float t = p / (p - q); sum += new Vector3(x - 1 + ax + (cx - ax) * t, y - 1 + ay + (cy - ay) * t, z - 1 + az + (cz - az) * t); count++;
                 }
-                var spot = corner + Scale(sum, Cell / count); const float h = .05f; float d = Field(spot, bits); var way = new Vector3(Field(spot + new Vector3(h, 0, 0), bits) - d, Field(spot + new Vector3(0, h, 0), bits) - d, Field(spot + new Vector3(0, 0, h), bits) - d);
-                carved.Points.Add(spot); carved.Normals.Add(Scale(way, -1 / MathF.Max(1e-6f, Exact.Length(way)))); return found[key] = carved.Points.Count - 1;
+                // Onto the rock itself, or slopes would show steps.
+                var spot = corner + Scale(sum, Cell / count); var way = Vector3.UnitY; const float h = .05f;
+                for (int k = 0; k < 3; k++) { float d = Field(spot, bits); way = new(Field(spot + new Vector3(h, 0, 0), bits) - Field(spot - new Vector3(h, 0, 0), bits), Field(spot + new Vector3(0, h, 0), bits) - Field(spot - new Vector3(0, h, 0), bits), Field(spot + new Vector3(0, 0, h), bits) - Field(spot - new Vector3(0, 0, h), bits)); way = Scale(way, 1 / MathF.Max(1e-6f, Exact.Length(way))); if (k < 2) spot -= Scale(way, Math.Clamp(d, -.15f, .15f)); }
+                carved.Points.Add(spot); carved.Normals.Add(-way); return found[key] = carved.Points.Count - 1;
             }
             void Quad(int a, int b, int c, int d, bool turn) => carved.Order.AddRange(turn ? [a, c, b, a, d, c] : [a, b, c, a, c, d]);
             for (int z = 1; z <= Block; z++) for (int y = 1; y <= Block; y++) for (int x = 1; x <= Block; x++)

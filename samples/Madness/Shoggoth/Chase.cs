@@ -111,7 +111,8 @@ internal sealed class Chase : Place
 }
 
 /// <summary>Both torches full on it. The player steps back and keeps the beam on the knot of eyes that wanders over its front. Held long enough, they all burst at once.</summary>
-internal sealed class Dazzle(Shoggoth it, bool both) : Role
+/// <param name="friend">Who holds the second torch, or null.</param>
+internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
 {
     private readonly Walk _legs = new(); private int _age;
     /// <summary>How blind it is, from 0 to 1.</summary>
@@ -123,12 +124,15 @@ internal sealed class Dazzle(Shoggoth it, bool both) : Role
     public override void Tick(World world, in PlayerCommand command)
     {
         _age++; _legs.Tick(world, command with { Held = command.Held & ~PlayerButtons.Sprint, Pressed = command.Pressed & ~PlayerButtons.Crouch }); var hero = world.Hero; var to = Knot - hero.Eye; float far = Length(to), along = Dot(to, hero.Forward);
-        On = hero.Lit && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? both ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
+        On = hero.Lit && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? friend != null ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
         // It shrinks from the light and comes on without it.
-        var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On ? "recoil" : "hunt"); if (On ? gap < 9 : true) { float step = (On ? .9f : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
+        var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On ? "recoil" : "hunt"); if (On ? gap < 7 : true) { float step = (On ? .9f : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
         if (gap < 2.5f) world.Lose("caught");
     }
     public override CameraPose Eyes(World world) => _legs.Eyes(world);
-    public override void Draw(Scene scene, World world, in Sight sight) => _legs.Draw(scene, world, sight);
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        _legs.Draw(scene, world, sight); if (friend == null) return; var from = friend.Feet + new Vector3(0, 1.35f, 0); sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .86f, .66f) * 70, 45, Vector3.Normalize(Knot - from), .16f, .5f));
+    }
     public override PlayerCommand Guide(World world) { var look = Walk.Toward(world, Knot); return look with { LookX = look.LookX * 1.6, LookY = look.LookY * 1.6, MoveY = Length(it.Feet - world.Hero.Feet) < 5 ? -1 : 0 }; }
 }
