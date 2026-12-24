@@ -504,6 +504,106 @@ public class TerrainGeometryTests
         }
     }
 
+    // Fine ground around the origin, then coarser and coarser. One tile in the middle is coarse too.
+    private static int Rings(TerrainTile t) => t == new TerrainTile(1, 0) ? 8 : Math.Max(Math.Abs(t.X), Math.Abs(t.Z)) switch { 0 => 1, 1 => 2, 2 => 4, _ => 32 };
+
+    [Fact]
+    public void CoarseTilesReadFewSamplesAndMeetTheirNeighbors()
+    {
+        int reads = 0;
+        var terrain = new Terrain((x, z) => { reads++; return Hills.Height(x, z); }, .5f, coarseness: Rings);
+        terrain.Load(new(4, 4));
+        Assert.InRange(reads, 4, 40);
+        for (int z = -3; z <= 3; z++)
+            for (int x = -3; x <= 3; x++)
+            {
+                terrain.Load(new(x, z));
+                var tile = new TerrainTile(x, z);
+                var samples = terrain.Samples(tile);
+                // A copy of the border agrees with the neighbor that owns it, and with a tile that is not resident.
+                for (int j = 0; j < TerrainTile.Stride; j++)
+                    for (int i = 0; i < TerrainTile.Stride; i++)
+                    {
+                        int sx = x * 32 + i - 1, sz = z * 32 + j - 1;
+                        Assert.Equal(terrain.Sample(sx, sz), samples[j * TerrainTile.Stride + i]);
+                        if (((sx | sz) & 31) == 0) Assert.Equal(Hills.Height(sx * .5f, sz * .5f), terrain.Sample(sx, sz));
+                    }
+                // Flat between the samples it takes, away from edges with longer lines.
+                int n = Rings(tile);
+                for (int j = n; j + n < 32; j++)
+                    for (int i = n; i + n < 32; i++)
+                    {
+                        int sx = x * 32 + i, sz = z * 32 + j, u = i % n, v = j % n;
+                        float At(int dx, int dz) => Hills.Height((sx - u + dx) * .5f, (sz - v + dz) * .5f);
+                        float middle = u >= v ? At(n, 0) : At(0, n);
+                        Assert.Equal(At(0, 0) + (Math.Max(u, v) * (middle - At(0, 0)) + Math.Min(u, v) * (At(n, n) - middle)) / n, terrain.Sample(sx, sz), 1e-4f);
+                    }
+            }
+        // The edge follows the coarser side: a straight line over 8 cells beside the coarse tile in the middle.
+        for (int z = 0; z < 32; z++)
+        {
+            int low = z & -8;
+            Assert.Equal(float.Lerp(terrain.Sample(32, low), terrain.Sample(32, low + 8), (z - low) / 8f), terrain.Sample(32, z), 1e-4f);
+        }
+        Assert.Throws<InvalidDataException>(() => new Terrain(Hills.Height, coarseness: _ => 3).Load(default));
+    }
+
+    [Fact]
+    public void CoarseTilesDrawFewTrianglesAndTakeSharpEdits()
+    {
+        var terrain = new Terrain(Hills.Height, .5f, coarseness: Rings);
+        for (int z = -3; z <= 3; z++)
+            for (int x = -3; x <= 3; x++) terrain.Load(new(x, z));
+        using var geometry = new TerrainGeometry(terrain);
+        var near = Camera(new(0, 60, 1), Vector3.Zero, .001f);
+        Assert.Equal((0, 1, 2, 3, 5), (geometry.Level(default, near), geometry.Level(new(-1, 0), near), geometry.Level(new(0, 2), near),
+            geometry.Level(new(1, 0), near), geometry.Level(new(3, 3), near)));
+
+        // One raised sample of a coarse tile stays one sample wide, and the source behind it is the flat ground.
+        float before = terrain.Sample(3 * 32 + 9, 3 * 32 + 5), beside = terrain.Sample(3 * 32 + 10, 3 * 32 + 5);
+        Assert.True(terrain.Set(3 * 32 + 9, 3 * 32 + 5, before + 2));
+        Assert.Equal(beside, terrain.Sample(3 * 32 + 10, 3 * 32 + 5));
+        Assert.Equal(0, geometry.Level(new(3, 3), near));
+        var save = terrain.CaptureEdits();
+        var again = new Terrain(Hills.Height, .5f, coarseness: Rings);
+        again.RestoreEdits(save);
+        Assert.Equal(before + 2, again.Sample(3 * 32 + 9, 3 * 32 + 5));
+        Assert.Throws<InvalidDataException>(() => new Terrain(Hills.Height, .5f).RestoreEdits(save));
+        Assert.True(terrain.Set(3 * 32 + 9, 3 * 32 + 5, before));
+        Assert.Equal(0, terrain.EditCount);
+    }
+
+    [Fact]
+    public void ColorsKeepAFinerGridWhereTheyHaveEdges()
+    {
+        // Level ground with a dark path across one tile.
+        var terrain = new Terrain((_, _) => 0);
+        terrain.Load(default);
+        terrain.Load(new(1, 0));
+        Vector4 Color(Vector3 at, Vector3 _) => at.X is > 9 and < 12 ? new(.04f, .04f, .04f, 1) : Vector4.One;
+        using var plain = new TerrainGeometry(terrain, Color);
+        using var minds = new TerrainGeometry(terrain, Color) { ColorDetail = 1 };
+        int last = 0;
+        foreach (float far in (float[])[20, 100, 400, 1500, 60000])
+        {
+            var camera = Camera(new(10, far, 1), new(10, 0, 0));
+            Assert.Equal(5, plain.Level(default, camera));
+            Assert.Equal(5, minds.Level(new(1, 0), camera));
+            int level = minds.Level(default, camera);
+            Assert.True(level >= last);
+            last = level;
+            if (far == 20) Assert.Equal(0, level);
+        }
+        Assert.Equal(5, last);
+
+        // Heights that shelter and shade are as flat as before.
+        var above = Camera(new(10, 20, 1), new(10, 0, 0));
+        Assert.Equal(0, minds.Get(default, above).HeightError);
+        minds.ColorDetail = 0;
+        Assert.Equal(5, minds.Level(default, above));
+        Assert.Throws<ArgumentOutOfRangeException>(() => minds.ColorDetail = float.NaN);
+    }
+
     [Fact]
     public void ManySamplesAreOneEdit()
     {

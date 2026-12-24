@@ -88,6 +88,8 @@ public class Button : UiElement
     public HudRect? IconSource { get; set; }
     public float IconSize { get; set; } = 16;
     public WidgetLook? Look { get; set; }
+    /// <summary>Overrides the theme's text style, for example for a larger or bolder button. The color comes from the look.</summary>
+    public TextStyle? Style { get => _label.Style; set => _label.Style = value; }
     public int Clicks { get; private set; }
     public event Action<Button>? Clicked;
     public override bool Focusable => IsEnabled && IsVisible;
@@ -115,7 +117,7 @@ public class Button : UiElement
     {
         var look = CurrentLook;
         hud.Panel(Bounds, Fade(StateLook(look), opacity));
-        _label.Color = IsEnabled ? look.Text : look.DisabledText;
+        _label.Color = StateText(look);
         if (Icon != null)
         {
             var content = Padding.Shrink(Bounds);
@@ -179,7 +181,7 @@ public sealed class Toggle : UiElement
             hud.Panel(new(box.X + inset, box.Y + inset, box.Width - 2 * inset, box.Height - 2 * inset),
                 new PanelStyle(Fade(IsEnabled ? Theme.Accent : Theme.Field.DisabledText, opacity), Radius: 2));
         }
-        _label.Color = IsEnabled ? Theme.Field.Text : Theme.Field.DisabledText;
+        _label.Color = StateText(Theme.Field);
     }
 
     protected internal override void Activate()
@@ -452,11 +454,11 @@ public sealed class Dropdown : UiElement
     protected override void DrawSelf(Hud hud, float opacity)
     {
         hud.Panel(Bounds, Fade(IsOpen ? Theme.Field.Pressed : StateLook(Theme.Field), opacity));
-        _label.Color = IsEnabled ? Theme.Field.Text : Theme.Field.DisabledText;
+        _label.Color = StateText(Theme.Field);
         // A small downward triangle made of stacked bars, which panels can draw without rotation.
         var content = Padding.Shrink(Bounds);
         float size = Theme.Text.Size * .55f, cx = content.X + content.Width - size / 2, cy = content.Y + content.Height / 2;
-        var color = Fade(IsEnabled ? Theme.Field.Text : Theme.Field.DisabledText, opacity);
+        var color = Fade(StateText(Theme.Field), opacity);
         const int bars = 4;
         float bar = size * .5f / bars;
         for (int i = 0; i < bars; i++)

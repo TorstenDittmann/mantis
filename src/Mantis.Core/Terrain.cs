@@ -51,6 +51,7 @@ public sealed partial class Terrain
     }
 
     private readonly Func<float, float, float> _source;
+    private readonly Func<TerrainTile, int>? _coarseness;
     private readonly Dictionary<TerrainTile, Data> _tiles = [];
 
     /// <param name="height">World height at a world XZ position. Must return the same value every time.</param>
@@ -58,7 +59,13 @@ public sealed partial class Terrain
     /// <param name="capacity">Most tiles that can be resident at once.</param>
     /// <param name="editCapacity">Most samples that can differ from the height function, in all tiles together.</param>
     /// <param name="maxSlope">Steepest rise per unit that a character can walk on. One is 45°.</param>
-    public Terrain(Func<float, float, float> height, float cellSize = 1, int capacity = 256, int editCapacity = 65536, float maxSlope = 1)
+    /// <param name="coarseness">
+    /// Cells per quad in each tile: 1, 2, 4, 8, 16 or 32, the same every time. A tile with 4 reads the height function at every
+    /// fourth sample and is flat between them, so it costs a sixteenth to load and draws with coarse grids from close up.
+    /// The edge between two tiles follows the coarser one. Edits keep the full detail. Null gives every tile full detail.
+    /// </param>
+    public Terrain(Func<float, float, float> height, float cellSize = 1, int capacity = 256, int editCapacity = 65536, float maxSlope = 1,
+        Func<TerrainTile, int>? coarseness = null)
     {
         ArgumentNullException.ThrowIfNull(height);
         if (!(cellSize > 0 && cellSize <= 1024) || cellSize * 64 != MathF.Floor(cellSize * 64))
@@ -67,6 +74,7 @@ public sealed partial class Terrain
         ArgumentOutOfRangeException.ThrowIfNegative(editCapacity);
         if (!(maxSlope >= 0) || !float.IsFinite(maxSlope)) throw new ArgumentOutOfRangeException(nameof(maxSlope));
         _source = height;
+        _coarseness = coarseness;
         CellSize = cellSize;
         Capacity = capacity;
         EditCapacity = editCapacity;
@@ -266,6 +274,49 @@ public sealed partial class Terrain
             Loose.Read(x, z, 1, 1, one);
             return one[0];
         }
+        return _coarseness == null ? Exact(x, z) : Coarse(x, z, null);
+    }
+
+    // The height function between the samples that a coarse tile takes from it. Known holds what a fill has read already.
+    private float Coarse(int x, int z, Dictionary<(int, int), float>? known)
+    {
+        const int Inside = TerrainTile.Size - 1;
+        var tile = TerrainTile.FromQuad(x, z);
+        bool edgeX = (x & Inside) == 0, edgeZ = (z & Inside) == 0;
+        if (edgeX && edgeZ) return Known(x, z);
+        int cells = Cells(tile);
+        // Both tiles of an edge take the straight lines of the coarser one, so there is no gap between them.
+        if (edgeX) cells = Math.Max(cells, Cells(new(tile.X - 1, tile.Z)));
+        if (edgeZ) cells = Math.Max(cells, Cells(new(tile.X, tile.Z - 1)));
+        int x0 = x & -cells, z0 = z & -cells;
+        if (edgeX) return z == z0 ? Known(x, z) : Between(Known(x, z0), Known(x, z0 + cells), z - z0);
+        if (edgeZ) return x == x0 ? Known(x, z) : Between(Known(x0, z), Known(x0 + cells, z), x - x0);
+        if (x == x0 && z == z0) return Known(x, z);
+        // A corner on the tile's edge may lie on a longer line of the neighbor.
+        float low = Coarse(x0, z0, known), high = Coarse(x0 + cells, z0 + cells, known);
+        int u = x - x0, v = z - z0;
+        double middle = u >= v ? Coarse(x0 + cells, z0, known) : Coarse(x0, z0 + cells, known);
+        return (float)(low + (Math.Max(u, v) * (middle - low) + Math.Min(u, v) * (high - middle)) / cells);
+
+        float Between(float a, float b, int at) => (float)(a + at * ((double)b - a) / cells);
+
+        int Cells(TerrainTile t)
+        {
+            int count = _coarseness!(t);
+            return count is >= 1 and <= TerrainTile.Size && (count & count - 1) == 0 ? count
+                : throw new InvalidDataException($"The coarseness of {t} is {count}. Expected 1, 2, 4, 8, 16 or 32.");
+        }
+
+        float Known(int x, int z)
+        {
+            if (known == null) return Exact(x, z);
+            if (!known.TryGetValue((x, z), out float height)) known.Add((x, z), height = Exact(x, z));
+            return height;
+        }
+    }
+
+    private float Exact(int x, int z)
+    {
         float h = _source(x * CellSize, z * CellSize);
         // A bad source would otherwise surface much later as a lost character.
         if (!(MathF.Abs(h) <= MaxHeight)) throw new InvalidDataException($"The height function returned {h} at sample ({x}, {z}).");
@@ -308,10 +359,11 @@ public sealed partial class Terrain
             data.Measure();
             return;
         }
+        var known = _coarseness == null ? null : new Dictionary<(int, int), float>();
         for (int z = 0; z < Stride; z++)
             for (int x = 0; x < Stride; x++)
-                data.Heights[i++] = _edits.Count != 0 && _edits.TryGetValue((x0 + x, z0 + z), out var edit)
-                    ? edit.Height : Source(x0 + x, z0 + z);
+                data.Heights[i++] = _edits.Count != 0 && _edits.TryGetValue((x0 + x, z0 + z), out var edit) ? edit.Height
+                    : known == null ? Exact(x0 + x, z0 + z) : Coarse(x0 + x, z0 + z, known);
         data.Measure();
     }
 }

@@ -88,7 +88,6 @@ public class PlatformTests
             // The pads that are there already come before the first frame.
             Assert.Single(Gamepads.Connected());
             Assert.Equal(Environment.CurrentManagedThreadId, backend.Scans[0]);
-            backend.Gate.Reset();
             Assert.True(SpinWait.SpinUntil(() =>
             {
                 EventQueue.Pump();
@@ -98,14 +97,13 @@ public class PlatformTests
             for (int i = 0; i < 10; i++) EventQueue.Pump();
             Assert.Single(Gamepads.Connected());
             Assert.NotEqual(Environment.CurrentManagedThreadId, backend.Scans[1]);
-            backend.Gate.Set();
+            backend.Permits.Release();
             Assert.True(SpinWait.SpinUntil(() =>
             {
                 EventQueue.Pump();
                 return Gamepads.Connected().Length == 2;
             }, TimeSpan.FromSeconds(30)));
             // A scan that ends after the last frame closes what it found.
-            backend.Gate.Reset();
             Assert.True(SpinWait.SpinUntil(() =>
             {
                 EventQueue.Pump();
@@ -114,7 +112,7 @@ public class PlatformTests
         }
         finally { Gamepads.Quit(); }
         Assert.False(backend.Disposed);
-        backend.Gate.Set();
+        backend.Permits.Release();
         Assert.True(SpinWait.SpinUntil(() => backend.Disposed, TimeSpan.FromSeconds(30)));
         Assert.Equal(3, backend.Closed);
         EventQueue.Clear();
@@ -122,7 +120,8 @@ public class PlatformTests
 
     private sealed class SlowPads : PadBackend
     {
-        public readonly ManualResetEventSlim Gate = new(true);
+        // Each scan takes a permit, so one that starts early waits as well.
+        public readonly SemaphoreSlim Permits = new(1);
         public readonly System.Collections.Concurrent.ConcurrentQueue<int> Threads = new();
         public int Closed;
         public volatile bool Disposed;
@@ -131,7 +130,7 @@ public class PlatformTests
         public override IEnumerable<PadDevice> Scan()
         {
             Threads.Enqueue(Environment.CurrentManagedThreadId);
-            Gate.Wait();
+            Permits.Wait();
             return [new Pad(this)];
         }
 

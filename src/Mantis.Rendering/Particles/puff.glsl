@@ -3,6 +3,7 @@
 // and lets the engine light what is left. See docs/fire-and-smoke.md.
 //
 // i.data: spawn seconds, lifetime, seed and heat at ages 0, 1/3, 2/3 and 1 packed as four 6-bit numbers.
+// In a PuffField the last number is one heat, plus 64 times the code of the height over the width, 0 for a ball.
 // Material factors: metallic is the erosion, roughness the translucency, emissive the light of the hottest gas.
 // drift.w: noise cells across a puff. billow: xyz the slope of tileable noise, w its value.
 
@@ -42,7 +43,13 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // Two samples of tileable noise on the front of the ball. The gas rolls outward and boils as it ages.
     float spin = seed * 6.2832, c = cos(spin), k = sin(spin);
-    vec3 q = vec3(c * o.x - k * o.y, k * o.x + c * o.y, z * .7) * drift.w * .125;
+    // Lumps of a flat or tall puff are as large as in a ball that fits inside it, not drawn out with it.
+    vec2 w = o;
+    if (drift.y < 0. && i.data.w >= 64.) {
+        float high = exp2(floor(i.data.w / 64.) / 512. - 4.), steep = v.y * v.y;
+        w *= vec2(1., sqrt(high * high * (1. - steep) + steep)) / min(high, 1.);
+    }
+    vec3 q = vec3(c * w.x - k * w.y, k * w.x + c * w.y, z * .7) * drift.w * .125;
     vec3 shift = vec3(seed * 7.31, seed * 3.77, seed * 5.13 + age * .06);
     vec4 coarse = textureLod(billow, q * (1. - .25 * t) + shift, 0.);
     vec4 fine = textureLod(billow, q * 2.7 + shift.zxy * 1.7 + (coarse.xyz - .5) * .12, 0.);
@@ -85,7 +92,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.occlusion = mix(.45, 1., clamp(noise * 1.4, 0., 1.)) * mix(1., .7, z * opacity);
 
     // Burning gas: hottest in the thick middle, through orange to dull red at the edges and in the gaps.
-    float heat = puffHeat(i.data.w, t);
+    float heat = drift.y < 0. ? mod(i.data.w, 64.) / 63. : puffHeat(i.data.w, t);
     float hot = clamp(heat * (.45 + .55 * z) + (noise - .5) * 1.5 * heat, 0., 1.);
     vec3 fire = vec3(pow(hot, 2.4), .32 * pow(hot, 3.6), .09 * pow(hot, 5.));
     s.emissive = glow * fire;

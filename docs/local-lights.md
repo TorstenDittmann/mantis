@@ -122,7 +122,8 @@ Nearby surfaces get soft light from the whole rectangle, and smooth ones mirror 
 - Its shadow starts at the middle of the rectangle and has a hard edge, and it takes six projections of [the budget](#budget-shadows) like a point light.
 - `Falloff` applies on top of the shape. The range and the shadow count from the middle.
 - The highlight stretches the rectangle to the width of the GGX lobe. It stays within a few percent of the exact one on smooth surfaces. Above a roughness of 0.65 it blends to the highlight of the nearest point, which can be off by a third where the light is large and close.
-- Fog and live light take it for a wide spotlight with a soft edge, and hair and skin for a light from its average direction. A light bake samples four points on it.
+- In fog the whole rectangle glows, so a lit window has an even haze in front of it and no bright spot. Smoke and walls still shade that haze as if the light came from the middle.
+- Live light takes it for a wide spotlight with a soft edge, and hair and skin for a light from its average direction. A light bake samples four points on it.
 
 An area light costs more per pixel than a point light. Use it where the shape shows.
 
