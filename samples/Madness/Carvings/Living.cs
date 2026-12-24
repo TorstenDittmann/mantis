@@ -60,6 +60,8 @@ internal static class Living
         /// <param name="wide">Its half width at the ground, and how high it is.</param>
         /// <param name="time">Its own time in seconds. It stands still when that does.</param>
         public void Add(Vector3 at, float yaw, float wide, float tall, float skirt, float lean, float time, float number) { _heaps.Add(new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(at), new(wide, tall, skirt * wide, lean))); _heapData.Add(new(0, time, number, wide * .40f)); }
+        /// <summary>One that has been pulled into a shape, with the size that it has on each side.</summary>
+        public void Mound(Vector3 at, Vector3 size, float time, float number) { _heaps.Add(new(Matrix4x4.CreateScale(size.X * .56f, 1, size.Z * .56f) * Matrix4x4.CreateTranslation(at), new(1, size.Y, .22f, 0))); _heapData.Add(new(0, time, number, MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .42f)); }
         /// <summary>An arm along a curve, given by its two ends and two points that pull it.</summary>
         public void Reach(Vector3 from, Vector3 by, Vector3 past, Vector3 to, float root, float tip, float time, float number) { Vector3 a = by - from, b = past - from, c = to - from; _arms.Add(new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, from.X, from.Y, from.Z, 1), new(root, tip, 0, 0))); _armData.Add(new(1, time, number, root * 1.1f)); }
         /// <summary>An eye that looks along <paramref name="way"/>.</summary>
@@ -159,6 +161,15 @@ internal static class Living
     private static ShaderMaterial? _raw, _fire;
     /// <summary>Flames, cut like the leaves of a flower, that burn. The color of an instance is how hot it is, how far the wind bends it, and a number.</summary>
     public static Batch Fire(List<(Vector3 At, float Size, float Hot, float Bend)> at, string id) => new(new Mesh(Flame.Item1, Flame.Item2) { Shading = _fire ??= Of("carving_flame") }, [.. at.Select((f, i) => new Instance(Matrix4x4.CreateScale(f.Size) * Matrix4x4.CreateTranslation(f.At), new(f.Hot, f.Bend, i * .37f, 1)))]) { Id = id, Passes = RenderPass.Color };
+    /// <summary>Flames that lie as their matrix says. The color is again how hot, how bent, and a number.</summary>
+    public static Batch Blaze(Instance[] at, string id) => new(new Mesh(Flame.Item1, Flame.Item2) { Shading = _fire ??= Of("carving_flame") }, at) { Id = id, Passes = RenderPass.Color };
+    /// <summary>The bed of a sea that nobody has built on.</summary>
+    public static Batch Bed((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _bed ??= Of("carving_hall").With("alive", new Vector4(1, 0, -1000, 0)).With("crude", new Vector4(0, 1, 0, 0)) }, at) { Id = id, Passes = RenderPass.Color };
+    /// <summary>The young earth, seen from above its pole.</summary>
+    public static Batch Globe((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _globe ??= Of("carving_globe") }, at) { Id = id, Passes = RenderPass.Color };
+    private static ShaderMaterial? _bed, _globe;
+    /// <summary>Strokes of gold by themselves.</summary>
+    public static Batch Strokes(Instance[] at, string id) => new(Gilt, at) { Id = id, Passes = RenderPass.Color };
     private static readonly (Vertex[], uint[]) Flame = Leaves();
     private static (Vertex[], uint[]) Leaves()
     {
