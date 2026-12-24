@@ -44,6 +44,7 @@ internal sealed partial class Walk
         {
             case "pull" or "open": way.Z += .06f * MathF.Max(0, MathF.Sin(t)); hero.Limbs.Reach(left, way, new(-.75f * m, .1f, -.65f), new(.35f * m, .55f, -.75f), "shaft", 1.5f); break;
             case "strike": hero.Limbs.Reach(left, way + new Vector3(0, .10f * MathF.Cos(t * 1.6f), 0), new(-.5f * m, .2f, -.8f), new(.8f * m, .5f, 0), "fist", 2); break;
+            case "saw": hero.Limbs.Reach(left, way + new Vector3(.06f * m, .16f, .10f) - new Vector3(.40f * m, .30f, .85f) * (.075f * MathF.Sin(t * 1.1f)), new(-.25f * m, -.68f, -.70f), new(.90f * m, .20f, -.46f), "fist", 2.5f); break;
             case "wipe": way += new Vector3(MathF.Cos(t) * .07f, MathF.Sin(t) * .05f, 0); hero.Limbs.Reach(left, way, new(-.45f * m, .85f, -.25f), new(.1f * m, .25f, 1), "flat", 2); break;
             case "write": hero.Limbs.Reach(left, way + new Vector3(MathF.Sin(t * 2.2f) * .015f, MathF.Sin(t * 3.7f) * .006f, 0), new(-.55f * m, -.35f, -.75f), new(.55f * m, .75f, -.2f), "pinch", 2); break;
             case "take": hero.Limbs.Reach(left, way, new(-.35f * m, -.15f, -.9f), new(.75f * m, .6f, 0), "cup", 1.5f); break;
