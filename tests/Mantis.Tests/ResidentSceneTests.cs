@@ -209,7 +209,7 @@ public sealed class ResidentSceneTests
             batch with { StaticTransforms = false }, batch with { ShadowMotion = ShadowVertexMotion.Fixed }, batch with { SoftDistance = 1 },
             batch with { Bounds = new(default, Vector3.One) }, batch with { FirstPerson = true }, batch with { FreeValue = true },
             batch with { HeightError = 1 }, batch with { Shown = new(default, 0, 1, RangeMetric.Distance, null, default) },
-            batch with { Clusters = new(null!, null!) }
+            batch with { Clusters = new(null!, null!) }, batch with { ReceiveSunShadow = false }
         ];
         var settable = typeof(Batch).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(p => p.CanWrite);
         // Everything but Resident itself.
@@ -221,6 +221,17 @@ public sealed class ResidentSceneTests
         }
         scene.Batches[0] = batch;
         RenderGraph.ForScene(scene);
+    }
+
+    [Fact]
+    public void BatchesWithAndWithoutTheSunsShadowGetPagesOfTheirOwn()
+    {
+        var world = new ResidentScene();
+        world.Add(Cell(0));
+        world.Add(Cell(0) with { ReceiveSunShadow = false });
+        var scene = new Scene();
+        world.AppendTo(scene);
+        Assert.Equal([false, true], scene.Batches.Select(b => b.ReceiveSunShadow).Order());
     }
 
     [Fact]

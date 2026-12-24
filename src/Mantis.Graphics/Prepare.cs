@@ -6,8 +6,9 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    // The first frame has no history and no cached shadows. The second has both. In the third something casts a moving
-    // shadow. The fourth is a camera cut in the middle of that. Each keeps other features of the lit programs.
+    // The first frame has no history, and no cached shadows either unless the host drew this scene before. The second has
+    // both. Nothing casts a moving shadow in these two, whatever the scene holds. In the third something does. The fourth
+    // is a camera cut in the middle of that. Each keeps other features of the lit programs.
     private const int PlannedFrames = 4;
     private bool _preparing, _planMovers;
 
