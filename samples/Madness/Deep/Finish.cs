@@ -23,4 +23,13 @@ internal static class Finish
         return Stock.Of("deep").Surface("deep_stone").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back })
             .With("stone", color).With("stonedata", data).With("over", top).With("overdata", topData).With("look", look).With("grain", new Vector4(repeat, relief, over, polish));
     }
+
+    /// <summary>Living rock, for shapes without texture coordinates. Red in the vertex colour is polish, green litter, blue a fresh break.</summary>
+    /// <param name="look">Frost, damp, dust, and nothing yet.</param>
+    public static ShaderMaterial Rock(Vector4 look, float repeat = 2.6f, float relief = 1, float bright = 1)
+    {
+        var (color, data) = Picture("rock"); var (top, topData) = Picture("grit"); (top, topData) = (top with { Anisotropy = 4 }, topData with { Anisotropy = 4 });
+        return Stock.Of("deep").Surface("deep_rock").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back })
+            .With("rock", color with { Anisotropy = 4 }).With("rockdata", data with { Anisotropy = 4 }).With("over", top).With("overdata", topData).With("look", look).With("grain", new Vector4(repeat, relief, bright, 0));
+    }
 }

@@ -9,8 +9,8 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     public override string[] Packs => ["deep", "c12"];
 
     private static readonly Vector3 Bodies = BlindBirds.Polished + new Vector3(0, -5, -80);
-    public override Beat[] Beats { get; } = [new("four", BlindBirds.Polished + new Vector3(0, -1, -24), 0, Four, "chase.four"), new("run", Bodies + new Vector3(0, 0, 4), 3.14f, Run, "chase.birds"), new("light", BlindBirds.Polished + new Vector3(0, 0, 6), 3.14f, Light, "chase.away")];
-    public override Place[] Places() => [new DeepWay()];
+    public override Beat[] Beats { get; } = [new("four", BlindBirds.Polished + new Vector3(0, -.3f, -24), 0, Four, "chase.four"), new("run", Bodies + new Vector3(0, 0, 4), 3.14f, Run, "chase.birds"), new("light", BlindBirds.Polished + new Vector3(0, 0, 6), 3.14f, Light, "chase.away")];
+    public override Place[] Places() => [new DeepWay(cut: true), new Rough((_, level) => { var p = BlindBirds.Polished; level.Tunnel(p + new Vector3(0, 0, -19.2f), p + new Vector3(0, -8, -120), 4.6f, 4.6f, Stuff.Polished); level.Zones.Add(new("abyss", p + new Vector3(-4, -10, -121), p + new Vector3(4, 6, -19.4f), "tunnel") { Shelter = 1, Warmer = 14 }); })];
     public override void Set(World world)
     {
         world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1, .5f, world.Facts.Contains("chase.four") ? 2 : 1))))).Lit = true;
@@ -25,7 +25,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     private static IEnumerable<Func<bool>> Light(World w)
     {
         // Both torches full on it, for a breath, and you see it. Then up, through the birds.
-        var it = (Shoggoth)w.Bring(new Shoggoth("it", BlindBirds.Polished + new Vector3(0, -2.5f, -34), 3.14f)); it.Act("hunt").Go(2.4f, BlindBirds.Polished + new Vector3(0, 0, -13)); var mouth = BlindBirds.Mouth; w.Find<Person>("danforth")!.Go(4.1f, mouth, mouth + new Vector3(0, 0, 10)); w.Speak(Lines13.Subway); w.Aim("Up, to the vault", mouth); it.Follow(() => w.Hero.Feet, .5f, 3.3f);
+        var it = (Shoggoth)w.Bring(new Shoggoth("it", BlindBirds.Polished + new Vector3(0, -2.5f, -34), 3.14f)); it.Act("hunt").Go(2.4f, BlindBirds.Polished + new Vector3(0, 0, -13)); var mouth = BlindBirds.Mouth; w.Find<Person>("danforth")!.Go(4.1f, [.. Cavern.Walk(Cavern.End, mouth.Z), mouth + new Vector3(0, 0, 10)]); w.Speak(Lines13.Subway); w.Aim("Up, to the vault", mouth); it.Follow(() => w.Hero.Feet, .5f, 3.3f);
         yield return () => { if (it.Caught(w)) w.Lose("caught"); return w.Near(mouth, 4)(); }; w.Beings.Remove(it); w.Rest(); w.Play("grief", .3f); yield return w.Hush();
     }
 }

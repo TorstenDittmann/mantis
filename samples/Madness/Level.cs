@@ -57,7 +57,7 @@ internal sealed class Level(Place[] places)
     /// <summary>Whoever draws the ground sets this, and the grey one is gone.</summary>
     public bool GroundDrawn { get; set; }
 
-    private readonly Dictionary<int, Stuff> _stuff = [];
+    private readonly Dictionary<int, Stuff> _stuff = []; private readonly Dictionary<int, Func<Vector3, Stuff>> _places = [];
     private readonly List<Grey> _greys = [];
     private Func<float, float, Stuff>? _ground; private int _groundId = -1; private TerrainGeometry? _bare;
     /// <summary>A plain stand-in for something that a piece will build. It is solid and drawn.</summary>
@@ -87,6 +87,8 @@ internal sealed class Level(Place[] places)
     public int Solid(ReadOnlySpan<RigidShape> shapes, Vector3 at, Quaternion? turn, Stuff stuff) { int id = Rigid.Add(RigidMotion.Static, shapes, at, turn, friction: stuff is Stuff.Ice or Stuff.Polished or Stuff.Slime ? .2f : .8f); _stuff[id] = stuff; return id; }
     /// <summary>Say what a body is made of that was added to <see cref="Rigid"/> in another way.</summary>
     public void Made(int body, Stuff stuff) => _stuff[body] = stuff;
+    /// <summary>Say what a large body is made of, place by place.</summary>
+    public void Made(int body, Func<Vector3, Stuff> stuff) => _places[body] = stuff;
 
     /// <summary>A box as a stand-in, solid and drawn. Replace it by the real thing.</summary>
     public int Stub(Vector3 low, Vector3 high, Stuff stuff = Stuff.Stone, float turn = 0)
@@ -126,7 +128,7 @@ internal sealed class Level(Place[] places)
 
     public Handle? Handle(string id) { foreach (var handle in Handles) if (handle.Id == id) return handle; return null; }
     /// <summary>What a body is made of, or the ground at a point.</summary>
-    public Stuff Of(int body, Vector3 at) => body == _groundId && _ground != null ? _ground(at.X, at.Z) : _stuff.GetValueOrDefault(body, Stuff.Stone);
+    public Stuff Of(int body, Vector3 at) => body == _groundId && _ground != null ? _ground(at.X, at.Z) : _places.TryGetValue(body, out var made) ? made(at) : _stuff.GetValueOrDefault(body, Stuff.Stone);
     public Zone? Room(Vector3 at) { for (int i = Zones.Count - 1; i >= 0; i--) if (Zones[i].Holds(at)) return Zones[i]; return null; }
     private static readonly RigidFilter Still = new() { Dynamic = false };
     /// <summary>The floor below a point, or the point itself where there is none.</summary>

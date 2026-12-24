@@ -32,17 +32,3 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         w.Play("fight", 1); for (int i = 0; i < 5; i++) { var shed = w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (2.6f + i * .2f, .12f)); } w.Speak(Lines12.False); w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush();
     }
 }
-
-/// <summary>The way from the city down to the abyss: chapters 12 and 13 share it. By Deep.</summary>
-internal sealed class DeepWay : Place
-{
-    public override void Lay(World world, Level level)
-    {
-        level.Tunnel(new(0, 0, 5), new(0, 0, -8), 3.4f, 4, Stuff.Stone, Stuff.Stone); level.Tunnel(new(0, 0, -8), new(0, -8, -42), 3.4f, 4, Stuff.Stone, Stuff.Stone);
-        var (v, p) = (BlindBirds.Vault, BlindBirds.Polished); level.Stub(v + new Vector3(-16, -.6f, -16), v + new Vector3(16, 0, 17), Stuff.Rock); for (int i = 0; i < 20; i++) { float a = i * MathF.Tau / 20; if (i is 0 or 10) continue; var at = v + new Vector3(15.6f * MathF.Sin(a), 0, 15.6f * MathF.Cos(a)); level.Stub(at + new Vector3(-2.6f, 0, -.4f), at + new Vector3(2.6f, 12, .4f), Stuff.Rock, -a); }
-        level.Stub(v + new Vector3(-16, 15.2f, -16), v + new Vector3(16, 15.8f, 17), Stuff.Rock); level.Zones.Add(new("way", new(-3, -10, -42), new(3, 6, 6), "tunnel") { Shelter = 1 }); level.Zones.Add(new("vault", v - new Vector3(16, 1, 16), v + new Vector3(16, 16, 16), "vault") { Shelter = 1, Warmer = 6 });
-        level.Tunnel(v + new Vector3(0, 0, -15), p + new Vector3(0, 0, 11.4f), 4.6f, 4.6f, Stuff.Rock); level.Zones.Add(new("tunnel", new(-4, -22, p.Z + 11), new(4, -2, v.Z - 15), "tunnel") { Shelter = 1, Warmer = 10 });
-        level.Room(p + new Vector3(-7.6f, 0, -11.4f), p + new Vector3(7.6f, 7, 11.4f), Stuff.Polished, 4.6f, 4.6f, 4.6f, thick: .5f); level.Zones.Add(new("polished", p - new Vector3(9, 1, 12), p + new Vector3(9, 8, 12), "cave") { Shelter = 1, Warmer = 12 });
-        level.Tunnel(p + new Vector3(0, 0, -11.4f), p + new Vector3(0, -8, -120), 4.6f, 4.6f, Stuff.Polished); level.Zones.Add(new("abyss", p + new Vector3(-4, -10, -121), p + new Vector3(4, 6, -11.4f), "tunnel") { Shelter = 1, Warmer = 14 });
-    }
-}

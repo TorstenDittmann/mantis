@@ -5,6 +5,11 @@
       "source": "deep/stone.glsl",
       "parameters": { "look": [0.2, 0.3, 0.6, 0], "grain": [2.4, 1, 0.3, 0] },
       "textures": { "stone": "color", "stonedata": "2d", "over": "color", "overdata": "2d" }
+    },
+    "deep_rock": {
+      "source": "deep/rock.glsl",
+      "parameters": { "look": [0, 0.5, 0.3, 0], "grain": [2.6, 1, 1, 0] },
+      "textures": { "rock": "color", "rockdata": "2d", "over": "color", "overdata": "2d" }
     }
   },
   "packs": { "deep": ["deep_"] }

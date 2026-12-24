@@ -19,6 +19,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float away = distance(p, cameraPosition()), near = 1. - smoothstep(2.5, 7., away), light = i.color.a;
     vec3 a = texture(stone, uv).rgb, d = texture(stonedata, uv).rgb;
     vec3 a2 = texture(stone, uv * 4.3 + .37).rgb, d2 = texture(stonedata, uv * 4.3 + .37).rgb;
+    // The photograph is of warmer stone than this.
+    a = mix(a, vec3(dot(a, vec3(.3, .55, .15))), .75);
     vec3 tone = i.color.rgb * i.instance.rgb;
     vec3 color = tone * a * mix(vec3(1.), .35 + a2 * 2.1, .55 * near);
     vec2 bump = (d.xy * 2. - 1.) * grain.y + (d2.xy * 2. - 1.) * .6 * near * grain.y;
