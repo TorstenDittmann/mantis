@@ -100,6 +100,18 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
         if (_arms.Busy) _arms.Draw(scene, world, sight); else _walk.Draw(scene, world, sight);
     }
 
+    // Where to leave the floe: not straight at the goal, but where the water in between is narrowest.
+    private Vector3 Crossing(Vector3 from, Vector3 to)
+    {
+        if (sea.Under(from) is not { } own || sea.Under(to) == own) return to; var way = to - from; float whole = MathF.Atan2(way.X, -way.Z), best = 99; var goal = to;
+        for (int i = -7; i <= 7; i++)
+        {
+            var d = Direction(whole + i * .17f, 0); float left = 0, found = 0; for (float f = .3f; f < 9 && found == 0; f += .25f) { var p = from + d * f; if (Sea.Gap(own, p) < 0) left = f; else if (sea.Under(p, -.25f) != null || South.Height(p.X, p.Z) > -.3f) found = f; }
+            float cost = found - left + .22f * Math.Abs(i) + .05f * left; if (found > 0 && cost < best) (best, goal) = (cost, from + d * (found + 1));
+        }
+        return goal;
+    }
+
     public override PlayerCommand Guide(World world)
     {
         var hero = world.Hero; Vector3 to; if (Carried != null)
@@ -108,7 +120,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
             if (man != null && far < 6.5f) { var aim = Walk.Toward(world, to with { Y = hero.Eye.Y }); float need = Math.Clamp((MathF.Sqrt(far * 9.81f / .75f) - 3.4f) / (5.4f * (1 - Carried.Heavy * .45f)), .05f, 1); return Math.Abs(aim.LookX) < .01 ? aim with { Held = _swing < need ? PlayerButtons.Fire : 0 } : aim with { Held = _swing > 0 ? PlayerButtons.Fire : 0 }; }
         }
         else { Cargo.Piece? next = null; foreach (var load in cargo.Loads) if (load.Now is Cargo.State.Ice or Cargo.State.Beach && (next == null || hero.Flat(load.At) < hero.Flat(next.At))) next = load; if (next == null) return default; to = next.At; if (Length(next.At - hero.Eye) < 2.2f) { var look = Walk.Toward(world, next.At + new Vector3(0, .2f, 0)); return look with { Pressed = Near(world) == next && world.Tick % 10 == 0 ? PlayerButtons.Interact : 0 }; } }
-        var go = Walk.Toward(world, to with { Y = hero.Eye.Y - .3f }); var way = to - hero.Feet; way.Y = 0; way /= MathF.Max(.1f, Length(way)); var ahead = hero.Feet + way * .8f; bool on = sea.Under(hero.Feet, .2f) != null && hero.Feet.Y > -.3f, over = sea.Under(ahead) != null, gap = on ? !over && South.Height(ahead.X, ahead.Z) < -.5f : over && hero.Feet.Y < .1f; return go with { MoveY = Math.Abs(go.LookX) > .06 ? .1 : 1, Held = PlayerButtons.Sprint | (hero.Grounded ? 0 : PlayerButtons.Jump), Pressed = gap && world.Tick % 6 == 0 ? PlayerButtons.Jump : 0 };
+        to = Crossing(hero.Feet, to); var go = Walk.Toward(world, to with { Y = hero.Eye.Y - .3f }); var way = to - hero.Feet; way.Y = 0; way /= MathF.Max(.1f, Length(way)); var ahead = hero.Feet + way * .8f; bool on = sea.Under(hero.Feet, .2f) != null && hero.Feet.Y > -.3f, over = sea.Under(ahead) != null, gap = on ? !over && South.Height(ahead.X, ahead.Z) < -.5f : over && hero.Feet.Y < .1f; return go with { MoveY = Math.Abs(go.LookX) > .06 ? .1 : 1, Held = PlayerButtons.Sprint | (hero.Grounded ? 0 : PlayerButtons.Jump), Pressed = gap && world.Tick % 6 == 0 ? PlayerButtons.Jump : 0 };
     }
 }
 
