@@ -198,7 +198,7 @@ internal sealed class Burrows : Place
             var place = new Dictionary<int, uint>(); var points = new List<Vertex>(); var order = new List<uint>(); var middle = Vector3.Zero;
             foreach (int i in list) for (int k = 0; k < 3; k++)
             {
-                int from = rock.Order[i + k]; if (!place.TryGetValue(from, out uint to)) { place[from] = to = (uint)points.Count; var (p, n) = (rock.Points[from], rock.Normals[from]); middle += p; points.Add(new(p, n, new(1 - (MathF.Abs(p.X - P.X) < 6 ? Math.Clamp((p.Z - P.Z - 12) / 5, 0, 1) : 0), MathF.Max(MantisProject.Forks.Warm(p), Marks.Warm(p)), MathF.Max(MantisProject.Forks.Cold(p), Marks.Cold(p)), 1), MathF.Abs(n.Y) > .6f ? new(p.X, p.Z) : MathF.Abs(n.X) > MathF.Abs(n.Z) ? new(p.Z, p.Y) : new(p.X, p.Y))); }
+                int from = rock.Order[i + k]; if (!place.TryGetValue(from, out uint to)) { place[from] = to = (uint)points.Count; var (p, n) = (rock.Points[from], rock.Normals[from]); middle += p; points.Add(new(p, n, new(1 - (MathF.Abs(p.X - P.X) < 6 ? Math.Clamp((p.Z - P.Z - 12) / 5, 0, 1) : 0), MantisProject.Forks.Warm(p), MathF.Max(MantisProject.Forks.Cold(p), Marks.Cold(p)), 1), MathF.Abs(n.Y) > .6f ? new(p.X, p.Z) : MathF.Abs(n.X) > MathF.Abs(n.Z) ? new(p.Z, p.Y) : new(p.X, p.Y))); }
                 order.Add(to);
             }
             _parts.Add((new(new([.. points], [.. order]) { Shading = Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "burrow" }, middle / points.Count)); yield return ++done / (float)pieces.Count;
