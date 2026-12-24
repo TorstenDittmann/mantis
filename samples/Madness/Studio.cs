@@ -88,8 +88,8 @@ internal static class Show
         float size = thing.Size, turn = tick / 600 * MathF.Tau + .5f; var middle = new Vector3(0, size * .42f, 0); var eye = middle + new Vector3(MathF.Sin(turn), .22f, -MathF.Cos(turn)) * size * 1.75f; var key = Vector3.Normalize(new Vector3(.5f, .75f, -.6f));
         var scene = new Scene
         {
-            ViewProjection = new CameraPose(eye, middle, .72f).ViewProjection(aspect, .02f, 200), Lighting = new(Lighting.DirectionalShadow(middle, key, size * 3), new(eye, tick / 60), new(key, 1), default, default), SunLight = new Vector3(1, .95f, .88f) * 2.6f,
-            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = 1, ClearColor = new(.10f, .105f, .11f, 1), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
+            ViewProjection = (Studio.Eye ?? new CameraPose(eye, middle, .72f)).ViewProjection(aspect, .02f, 200), Lighting = new(Lighting.DirectionalShadow(middle, key, size * 3), new(Studio.Eye?.Eye ?? eye, tick / 60), new(key, 1), default, default), SunLight = new Vector3(1, .95f, .88f) * 2.6f,
+            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = -.7f, ClearColor = new(.10f, .105f, .11f, 1), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
         };
         scene.Add(Floor, [new Instance(Matrix4x4.CreateScale(size * 12, .1f, size * 12) * Matrix4x4.CreateTranslation(0, -.05f, 0), Vector4.One)]); thing.Draw(scene, tick); return scene;
     }
