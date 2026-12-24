@@ -220,6 +220,17 @@
       "source": "bead.glsl",
       "vertex": "streak.glsl",
       "lighting": "unlit"
+    },
+    "flood": {
+      "source": "flood.glsl"
+    },
+    "sheet": {
+      "source": "sheet.glsl",
+      "vertex": "streak.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "gas": "3d"
+      }
     }
   },
   "license": "Original shader functions by the project authors, MIT"

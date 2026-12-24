@@ -10,7 +10,7 @@ public sealed class Crossing : Set
         Weather = new() { Sun = Vector3.Normalize(new(-.85f, .36f, .25f)), Level = .76f, SunColor = new(.50f, .46f, .40f), Haze = new(.29f, .33f, .35f, .0012f), Rain = .7f, Puddles = .85f };
         Pieces.Ground = Height;
         // Road along z over the track along x, fields on both sides.
-        Land(-4.2f, -300, 4.2f, 90, 1.1f, Asphalt(1), Height, (x, z) => new(Abs(z - Rail) < 2 ? .5f : 0, 0, Abs(z - Rail) < 5 ? 0 : 1, .35f * Smooth(2.4f, 4.2f, Abs(x))), (x, z) => new(x, z));
+        Land(-4.2f, -300, 4.2f, 90, 1.1f, Asphalt(.6f), Height, (x, z) => new(Abs(z - Rail) < 2 ? .5f : 0, 0, Abs(z - Rail) < 5 ? 0 : 1, .35f * Smooth(2.4f, 4.2f, Abs(x))), (x, z) => new(x, z));
         for (int s = -1; s <= 1; s += 2)
         {
             Land(s < 0 ? -6 : 4.2f, -300, s < 0 ? -4.2f : 6, 90, 1.8f, Gravel(.6f), Height, (_, _) => new(.4f, 0, 0, 0));

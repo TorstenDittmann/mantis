@@ -10,7 +10,7 @@ public sealed class Props(Look look)
     readonly Dictionary<(string, string), int[]> _index = [];
     readonly List<(DynamicInstances? Live, Batch Batch)> _ready = [];
 
-    (Part[] Parts, Vector3 Min, Vector3 Max) File(string name)
+    internal static (Part[] Parts, Vector3 Min, Vector3 Max) File(string name)
     {
         lock (Files) if (Files.TryGetValue(name, out var done)) return done;
         if (name.EndsWith(".far")) { var near = File(name[..^4] + ".2"); (Part[], Vector3, Vector3) thin = ([.. near.Parts.Select(p => p.Material.Contains("leaves") ? p with { Mesh = Thin(p.Mesh) } : p)], near.Min, near.Max); lock (Files) return Files[name] = thin; }
@@ -79,19 +79,20 @@ public sealed class Props(Look look)
             {
                 if (keep != null && !keep(part.Material)) continue;
                 var source = part.Mesh; var factors = source.Material!.Value; string m = part.Material.ToLowerInvariant(); ShaderMaterial shading; var maps = source.Maps;
-                bool leafy = sway != null, glass = m.Contains("glass") && !m.Contains("mirror"), painted = m.StartsWith("paint"), lens = m.Contains("light_front") || m.Contains("reflector") || m == "lamp";
+                bool leafy = sway != null, clear = name.EndsWith(".0") || file.Parts.Any(x => x.Material == "seat_fabric" || x.Material == "belt"), glass = m.Contains("glass") && !m.Contains("mirror"), painted = m.StartsWith("paint"), lens = m.Contains("light_front") || m.Contains("reflector") || m == "lamp";
                 if (maps is { Alpha: AlphaMode.Blend }) maps = maps with { Alpha = leafy ? AlphaMode.Mask : AlphaMode.Opaque };
                 if (maps is { Transmission: > 0 }) maps = maps with { Transmission = 0 };
                 if (leafy) shading = look.Named("leaf", factors with { Roughness = Max(factors.Roughness, .5f) }).With("sway", sway!.Value);
                 else
                 {
-                    if (glass) { factors = new(new(.010f, .012f, .013f, 1), 0, .05f); maps = maps == null ? null : new SurfaceMaps(DoubleSided: true); }
-                    if (painted) factors = factors with { BaseColor = Vector4.One, Metallic = .15f, Roughness = .22f };
+                    if (glass) { factors = new(new(.016f, .020f, .020f, clear ? .62f : 1), 0, .16f); maps = new SurfaceMaps(DoubleSided: true, Alpha: clear ? AlphaMode.Blend : AlphaMode.Opaque); }
+                    if (painted) factors = factors with { BaseColor = Vector4.One, Metallic = .05f, Roughness = .5f };
+                    else if (!glass) factors = factors with { Roughness = Max(factors.Roughness, .34f) };
                     if (lens && glow > 0) factors = factors with { Emissive = new Vector3(1, .92f, .78f) * glow };
                     else if (m.Contains("lamp_red") && glow > 0) factors = factors with { Emissive = new Vector3(1, .03f, .02f) * glow * .16f };
-                    shading = look.Named("prop", factors).With("sort", new Vector4(painted ? 1 : 0, 1, 0, 0));
+                    shading = look.Named("prop", factors).With("sort", new Vector4(painted ? 1 : glass ? 3 : 0, 1, 0, 0));
                 }
-                _heaps.Add((part with { Mesh = new(source.Vertices, source.Indices) { Shading = shading, Maps = maps ?? new SurfaceMaps(), Uv1 = source.Uv1 } }, [], [])); list.Add(_heaps.Count - 1);
+                _heaps.Add((part with { Passes = glass && clear && !leafy ? RenderPass.Transparent : part.Passes, Mesh = new(source.Vertices, source.Indices) { Shading = shading, Maps = maps ?? new SurfaceMaps(), Uv1 = source.Uv1 } }, [], [])); list.Add(_heaps.Count - 1);
             }
             _index[(name, key)] = heaps = [.. list];
         }

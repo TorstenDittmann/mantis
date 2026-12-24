@@ -21,7 +21,7 @@ From [Poly Haven](https://polyhaven.com/license). `sky.jpg` is the upper half of
 
 ## Models
 
-From [tevy](https://tevy.dev), at the level of detail in the file name, with textures converted from KTX2 to JPEG and PNG: corn-row, delivery-van, diesel-locomotive, dumpster, family-minivan, family-sedan, fire-hydrant, grain-silos, grass-clump, guardrail-section, hay-barn, hazel-shrub, mailbox, meadow-grass-patch, pickup-truck, plane-tree, rail-tank-wagon, rail-track-straight, railway-crossing, street-lamp, sugar-maple and suv. Each has a page at `https://tevy.dev/models/NAME`.
+From [tevy](https://tevy.dev), at the level of detail in the file name, with textures converted from KTX2 to JPEG and PNG: armchair, back-bar-shelves, bathroom-vanity, bathtub, bentwood-cafe-chair, bookshelf, checkout-counter, classic-coupe, coffee-table, corn-row, delivery-van, diesel-locomotive, double-bed, dumpster, estate-car, family-minivan, family-sedan, fire-hydrant, floor-lamp, four-seat-restaurant-table, grain-silos, grass-clump, grocery-shelf-run, guardrail-section, hatchback, hay-barn, hazel-shrub, kitchen-base-unit-sink, kitchen-table, mailbox, marble-bistro-table, meadow-grass-patch, pickup-truck, plane-tree, rail-tank-wagon, rail-track-straight, railway-crossing, refrigerator, sofa, street-lamp, sugar-maple, suv, tavern-bar-counter, toilet, tv-stand, wardrobe, wood-stove, wooden-bed and wooden-chair. Each has a page at `https://tevy.dev/models/NAME`.
 
 ## Sounds
 

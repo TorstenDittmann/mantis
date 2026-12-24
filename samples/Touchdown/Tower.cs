@@ -5,7 +5,7 @@ public sealed class Tower : Set
 {
     const float High = 25, Radius = 5.6f; const int Legs = 6;
     readonly Pieces.Body _tank; readonly List<(int Piece, float Height)> _frame = [];
-    float _angle, _rate; Vector3 _axis = Vector3.UnitZ, _pivot; bool _falling, _burst; readonly int _shell; float _wet;
+    float _angle, _rate; Vector3 _axis = Vector3.UnitZ, _pivot; bool _falling, _burst; readonly int _shell; float _wet; readonly Flood _flood; readonly List<Pieces.Body> _cars = [];
     static readonly Vector3 Foot = new(0, .1f, 0);
 
     public Tower() : base(51, 170)
@@ -40,7 +40,7 @@ public sealed class Tower : Set
             Works.Beam(On(a, Radius + 1, base0 + 1.1f), On(a, Radius + 1, base0 + 2.2f), .05f, .05f, Stuff.Steel, 5000, -1, Vector3.UnitX, null, false);
             foreach (float y in (float[])[1.65f, 2.2f]) Works.Beam(On(a, Radius + 1, base0 + y), On(a + 2 * PI / N, Radius + 1, base0 + y), .045f, .045f, Stuff.Steel, 5000, -1, Vector3.UnitY, null, false);
         }
-        Works.Disc(new(0, base0 + 8.55f, 0), Radius * 2 + .2f, 2.5f, .04f, Stuff.Tank, new(.60f, .66f, .68f, 1), 5000); Works.Disc(new(0, base0 + .1f, 0), Radius * 2, -2.4f, .25f, Stuff.Tank, new(.72f, .77f, .78f, 1), 5000);
+        Works.Disc(new(0, base0 + 8.55f, 0), Radius * 2 + .2f, 2.5f, Stuff.Tank, new(.60f, .66f, .68f, 1), 5000); Works.Disc(new(0, base0 + .1f, 0), Radius * 2, -2.4f, Stuff.Tank, new(.72f, .77f, .78f, 1), 5000);
         Works.Pole(new(0, base0 + 9.7f, 0), new(0, base0 + 10.6f, 0), .5f, Stuff.Tank, 5000);
         int tank = _shell = Pieces.Count;
         // Legs lean outward toward the ground. Struts at three heights, rods crosswise between them.
@@ -69,17 +69,19 @@ public sealed class Tower : Set
         Vector3[] paints = [new(1.2f, 1.25f, 1.25f), new(.55f, .70f, .78f), new(1.18f, 1.06f, .8f), new(.68f, .8f, .66f)];
         for (int i = 0; i < 10; i++) { float x = i < 5 ? -34 - (i % 5) * 20 : 30 + (i % 5) * 20; Works.House(new(x, .05f, 1.5f), 0, 12, 8.5f, 1 + i % 2, i % 2 == 0 ? Stuff.Siding : Stuff.Clapboard, paints[i % 4], new(.55f + .1f * (i % 2), .54f, .54f), Dice.In(.85f, 1.1f), i is 0 or 5); }
         for (int i = 0; i < 12; i++) Works.House(new(-120 + i * 20, .05f, -46), i % 2 * PI, 11, 8, 1 + i % 3 / 2, Stuff.Siding, paints[(i * 3) % 4], new(.6f, .56f, .54f), .85f, false);
-        string[] cars = ["suv.1", "family-sedan.1", "family-minivan.2"];
-        for (int i = 0; i < 6; i++) Props.Add(cars[i % 3], Turned(new(-44 + i * 17 + Dice.In(-2, 2), .05f, i % 2 == 0 ? 15.6f : 20.8f), i % 2 == 0 ? PI / 2 : -PI / 2), i % 3 == 0 ? new(.05f, .06f, .08f) : i % 3 == 1 ? new(.52f, .53f, .53f) : new(.32f, .03f, .02f), .6f);
+        string[] cars = ["estate-car.1", "family-sedan.1", "family-minivan.2"];
+        for (int i = 0; i < 6; i++) Park(cars[i % 3], new(-38 + i * 13 + Dice.In(-2, 2), .05f, i % 2 == 0 ? 15.6f : 20.8f), i % 2 == 0 ? PI / 2 : -PI / 2, i % 3 == 0 ? new(.05f, .06f, .08f) : i % 3 == 1 ? new(.52f, .53f, .53f) : new(.32f, .03f, .02f));
         for (int i = 0; i < 130; i++) { float x = Dice.In(-130, 130), z = i < 26 ? Dice.In(26, 40) : Dice.In(-120, -10); if (Abs(x) < 17 && z > -20) x += 34 * MathF.Sign(x + .01f); if (z > 25 && Abs(x - 22) < 22) z += 40; Tree(z > -45 && Abs(x) < 70 ? "sugar-maple.0" : i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.5f, 1), new Vector3(.55f, .68f, .42f) * Dice.In(.8f, 1.1f)); }
-        for (int i = 0; i < 26; i++) Tree("hazel-shrub.0", new(Dice.In(-12, 52), 0, Dice.In(25.6f, 32)), Dice.In(.4f, .95f), new Vector3(.55f, .66f, .42f) * Dice.In(.8f, 1.1f));
+        for (int i = 0; i < 26; i++) Tree("hazel-shrub.0", new(Dice.In(-12, 52), 0, i < 20 ? Dice.In(70, 90) : Dice.In(26, 34)), Dice.In(.4f, .95f), new Vector3(.55f, .66f, .42f) * Dice.In(.8f, 1.1f));
         Tree("sugar-maple.0", new(41, 0, 27.5f), .75f, new(.56f, .68f, .42f));
         for (int i = 0; i < 14; i++) { float x = -150 + i * 21; if (Abs(x) > 20) Far.House(new(x, .05f, -22), PI); }
         Free = static (x, z) => z < -62 || Abs(x) > 135; Homes(-460, 460, -88, -700, [-172, -66, 40, 146, 252], 74, .94f); Homes(138, 460, 18.2f, -70, [252, 360]); Homes(-460, -138, 18.2f, -70, [-280]);
         Free = static (_, _) => true; Far.Church(new(66, 0, -140), -.2f); Far.Elevator(new(170, 0, -420), .2f); Centre(new(40, 0, -300), 14, 230); Woods(-900, 900, -730, 260, 420);
         Vector3[]? last = null; for (int i = 0; i < 6; i++) { var ties = UtilityPole(new(-70 + i * 30, .05f, 24.9f), Vector3.UnitX, 10); if (last != null) Wires(last, ties, 14); last = ties; }
+        // Where the water can run: over road and lawn, along the kerbs and around the houses.
+        _flood = new(Look, -34, -10, 62, 70, (x, z) => z is > 12 and < 14 or > 22.4f and < 24.4f ? .14f : z < 5.8f && (x is > 23.5f and < 36.5f or < -27.5f || x > 43.5f && x < 56.5f) || x is > -12 and < -7 && z is > 2.5f and < 9 ? 6 : z > 24.4f ? .05f + .10f * Forms.Noise(x * .16f, z * .16f, 6) + .06f * Forms.Noise(x * .6f, z * .6f, 7) : .05f + .05f * Forms.Noise(x * .3f, z * .3f, 8), (x, z) => (z is > 12 and < 24.4f ? .004f : .009f) * (.3f + 2 * Forms.Noise(x * .5f, z * .5f, 12)));
         Puffs.Fill(new(5, 20, 0), new(55, 22, 50), 2600); Puffs.Rain(800);
-        Score.Add(("groan", new(0, 14, 0), 1, .15f)); Score.Add(("groan", new(6, 12, 0), .9f, 2.1f)); Ready();
+        Score.Add(("groan", new(0, 14, 0), 1, .15f)); Score.Add(("groan", new(6, 12, 0), .9f, 1.4f)); Ready();
         _pivot = Foot;
     }
 
@@ -87,13 +89,13 @@ public sealed class Tower : Set
     {
         Bolt = new(-300, -700, 0, Flash(t, 1.1f)); Power = 0;
         var top = new Vector3(0, High + 4, 0); const float dt = 1f / 60;
-        if (!_falling && t > -.2f)
+        if (!_falling && t > -1.3f)
         {
             // Wind on tank and frame, against what the windward legs can hold back: anchor bolts in old concrete.
             var w = Storm.Wind(top, t); float moment = .6f * w.LengthSquared() * .7f * (2 * Radius * 8 + 60) * High, holds = 2600000 * 5.5f * .82f;
-            if (moment > holds || t > .55f)
+            if (moment > holds || t > -.6f)
             {
-                _falling = true; var d = Vector3.Normalize(new(w.X, 0, w.Z)); d = Vector3.Normalize(Vector3.Lerp(d, new(.9f, 0, .42f), .75f)); _axis = Vector3.Cross(Vector3.UnitY, d); _pivot = d * 5.5f; _rate = .13f; Puffs.Sparks(_pivot + new Vector3(0, 6, 0), Vector3.Zero, 9, 90, 1);
+                _falling = true; var d = Vector3.Normalize(new(w.X, 0, w.Z)); d = Vector3.Normalize(Vector3.Lerp(d, Vector3.Normalize(new(.42f, 0, .9f)), .88f)); _axis = Vector3.Cross(Vector3.UnitY, d); _pivot = d * 5.5f; _rate = .13f; Puffs.Sparks(_pivot + new Vector3(0, 6, 0), Vector3.Zero, 9, 90, 1);
                 // The knee of the leeward legs folds first.
                 foreach (var (p, h) in _frame) if (h < 7 && Vector3.Dot(Pieces.All[p].At, d) > 2.5f) { Pieces.Release(_tank, p, Storm, t); Pieces.All[p].Speed *= .2f; }
             }
@@ -109,19 +111,40 @@ public sealed class Tower : Set
         if (_tank.Free && !_burst && _tank.Hit > 1) { _burst = true; Score.Add(("burst", _tank.At, 1, t)); Pieces.Shake(_tank, Storm, t, 9); Pieces.Split(_tank, 7, Storm, t, i => i < _shell); for (int i = 0; i < 70; i++) { var a = Dice.In(0, 2 * PI); Puffs.Add(new Vector3(_tank.At.X, .6f, _tank.At.Z) + new Vector3(Cos(a), 0, Sin(a)) * 6, new Vector3(Cos(a), .3f, Sin(a)) * Dice.In(6, 16), 1.5f, 5, Dice.In(1, 2.2f), new(.52f, .50f, .46f), .6f); } }
         // The load sloshes out and the steel crumples: both take the swing out of the wreck, and the frame comes apart.
         if (_burst) { _wet += dt; _tank.Spin *= .82f; _tank.Speed *= .94f; _tank.Lift = 0; foreach (var (p, h) in _frame) if (Forms.Noise(p * 1.37f, 5, 2) < _wet * .9f) Pieces.Release(_tank, p, Storm, t); }
-        // Water: from the split seams while it falls, then the whole load outward over the ground.
-        float flow = _burst ? 30 * Exp(-_wet * 2.4f) : _falling && _angle > .35f ? 3 : 0;
-        for (int i = 0; i < (int)flow; i++)
+        // Water: from the split seams while it falls, over the rim once the roof has gone, then the whole load at once.
+        if (_falling && !_burst && _angle > .30f) for (int i = 0; i < 9; i++)
         {
-            float a = Dice.In(0, 2 * PI); var d = new Vector3(Cos(a), 0, Sin(a)); bool low = Dice.Next() < .75f; var from = _tank.At + Vector3.Transform(d * Radius + new Vector3(0, Dice.In(-3, 3), 0), _tank.Turn); from.Y = Max(from.Y, .3f);
-            Puffs.Spray(from, _burst ? d * Dice.In(9, 26) + new Vector3(0, low ? Dice.In(.5f, 3) : Dice.In(5, 15), 0) + _tank.Speed * .4f : _tank.Speed * .8f + d * 3, _burst ? Dice.In(.6f, 1.5f) : .4f, _burst ? 12 : 7);
+            float a = Dice.In(0, 2 * PI); var side = new Vector3(Cos(a), 0, Sin(a)); bool rim = _angle > .62f && i < 7; var o = Vector3.Transform(rim ? new Vector3(side.X, 0, side.Z) * Radius * Sqrt(Dice.Next()) * .95f + new Vector3(0, 4.2f, 0) : side * Radius + new Vector3(0, Dice.In(-3.4f, -2.2f), 0), _tank.Turn);
+            if (rim && o.Y > 2.4f) continue; var up = Vector3.Transform(Vector3.UnitY, _tank.Turn);
+            _flood.Throw(_tank.At + o, _tank.Speed * .92f + (rim ? up * Dice.In(2, 6) : Vector3.Normalize(o) * Dice.In(2, 5)) + Dice.Ball(), rim ? Dice.In(1.0f, 2.2f) : Dice.In(.3f, .7f), Dice.In(1.0f, 1.8f));
         }
+        if (_burst && _wet < .22f)
+        {
+            // 620 cubic metres. The heap collapses under its own weight; the solver does the rest.
+            var go = new Vector3(_tank.Speed.X, 0, _tank.Speed.Z); go *= 11 / Max(go.Length(), 1); _flood.Pour(new(_tank.At.X, 0, _tank.At.Z), 6.2f, 620 * dt / .22f, go, 11);
+        }
+        if (_burst && _wet < .8f) for (int i = 0; i < 60 * (1 - _wet / .85f); i++)
+        {
+            float a = Dice.In(0, 2 * PI), steep = Dice.Next(); var d = new Vector3(Cos(a), 0, Sin(a)); float fast = Dice.In(8, 21) * (1 - .35f * steep);
+            _flood.Throw(new Vector3(_tank.At.X, Dice.In(.3f, 3.5f), _tank.At.Z) + d * Dice.In(3, 6.4f), d * fast + new Vector3(0, 2.5f + 15 * steep * steep, 0) + new Vector3(_tank.Speed.X, 0, _tank.Speed.Z) * .35f, Dice.In(.9f, 2.4f), Dice.In(.9f, 1.4f));
+            if (i % 9 == 0) Puffs.Spray(new Vector3(_tank.At.X, 2, _tank.At.Z) + d * 5, d * fast * .9f + new Vector3(0, 4 + 9 * steep, 0), Dice.In(.5f, .9f), 16);
+        }
+        foreach (var car in _cars) _flood.Carry(car, dt);
+        _flood.Step(Storm, t);
     }
+
+    void Park(string name, Vector3 at, float yaw, Vector3 paint)
+    {
+        var (min, max) = Props.Size(name); var half = (max - min) * .5f; var body = new Pieces.Body { At = at + new Vector3(0, half.Y, 0), Half = half, Mass = 1500, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw), Asleep = true, Lift = .05f, Grip = .55f }; body.Was = body.At; body.Turned = body.Turn;
+        Pieces.Bodies.Add(body); _cars.Add(body); var offset = Matrix4x4.CreateTranslation(0, -half.Y, 0); Carried.Add((body, Props.Add(name, offset * body.Pose(1), paint, .6f), offset));
+    }
+
+    public override void Extra(Scene scene, float t) => _flood.Draw(scene, Clamp(t * 60 + Before - Tick + 1, 0, 1));
 
     protected override void Lamps(float t, List<LocalLight> lights) { }
 
     public override (Vector3, Vector3, float) Camera(float t)
     {
-        float k = Smooth(0, 6, t), fall = Smooth(1.5f, 4.4f, t); return (Vector3.Lerp(new(26, 7, 80), new(33, 8.5f, 76), k), Vector3.Lerp(new(-10, 29, 0), new(-2, 25, 0), fall), 58);
+        float k = Smooth(0, 6, t), fall = Smooth(.9f, 3.1f, t); return (Vector3.Lerp(new(24, 5.2f, 70), new(27, 3.6f, 64), k), Vector3.Lerp(new(-5, 25, 0), new(6, 15, 10), fall), 60);
     }
 }

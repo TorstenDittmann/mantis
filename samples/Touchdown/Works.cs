@@ -15,7 +15,7 @@ public sealed partial class Works
 
     static readonly (Vertex[], uint[])[] Boards = [Forms.Board(0), Forms.Board(1), Forms.Board(2), Forms.Board(3)];
     static readonly (Vertex[], uint[])[] Lumps = [Forms.Lump(1), Forms.Lump(2), Forms.Lump(3)];
-    static readonly (Vertex[], uint[]) Frame = Forms.Window(), Pipe = Forms.Tube(14), Smooth = Forms.Box(.012f), Placard = Forms.Placard(), Cone = Forms.Tube(36, .04f), Bowl = Forms.Tube(36, .22f);
+    static readonly (Vertex[], uint[]) Frame = Forms.Window(), Pipe = Forms.Tube(14), Smooth = Forms.Box(.012f), Placard = Forms.Placard(), Gore = Forms.Gore();
 
     int Place((Vertex[], uint[]) form, Stuff stuff, Vector3 at, Quaternion turn, Vector3 scale, Vector3 size, float mass, float strength, int support, Vector4 tint, Vector4 data)
     {
@@ -93,11 +93,15 @@ public sealed partial class Works
         return Place(Pipe, stuff, (a + b) * .5f, Axes(x, y), new(wide, length, wide), new(wide * .8f, length, wide * .8f), wide * wide * .78f * length * density, strength * Dice.In(.85f, 1.2f), support, tint ?? Plain, new(0, 0, 0, Dice.Next()));
     }
 
-    /// <summary>A shallow cone, such as the roof or the belly of a tank. A negative height points down.</summary>
-    public int Disc(Vector3 at, float wide, float high, float tip, Stuff stuff, Vector4 tint, float strength)
+    /// <summary>A shallow cone of twelve sheets, such as the roof or the belly of a tank. A negative height points down.</summary>
+    public void Disc(Vector3 at, float wide, float high, Stuff stuff, Vector4 tint, float strength)
     {
-        var form = high > 0 ? Cone : Bowl; var turn = high > 0 ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI); high = Abs(high);
-        return Place(form, stuff, at + new Vector3(0, high * .5f * (turn == Quaternion.Identity ? 1 : -1) * 1, 0), turn, new(wide, high, wide), new(wide * .7f, high, wide * .7f), wide * wide * 25, strength, -1, tint, new(0, 0, at.Y, Dice.Next()));
+        var flip = high > 0 ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI); at.Y += high * .5f; high = Abs(high);
+        for (int i = 0; i < 12; i++)
+        {
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, i * PI / 6) * flip;
+            Place(Gore, stuff, at + Vector3.Transform(new Vector3(0, 0, .3f * wide), turn), turn, new(wide, high, wide), new(wide * .24f, Max(high * .5f, .1f), wide * .45f), wide * wide * 6, strength, -1, tint, new(i * 1.7f, i * 2.3f, at.Y, Dice.Next()));
+        }
     }
 
     public int Block(Vector3 at, Vector3 size, Quaternion turn, Stuff stuff, float strength, int support = -1, Vector4? tint = null, float density = 300) =>
@@ -251,12 +255,7 @@ public sealed partial class Works
         // Chimney.
         float cx = l * (Dice.Next() < .5f ? .55f : -.5f); int stack = -1;
         for (int i = 0; i < 5; i++) stack = Block(P(cx, eave + rise * .3f + i * .52f + .2f, d * .28f), new(.72f, .53f, .72f), q, Stuff.Brick, (6200 - i * 450) * hold, stack, null, 1500);
-        // What was inside.
-        for (int i = 0; i < (detailed ? 9 : 3); i++)
-        {
-            var size = new Vector3(Dice.In(.5f, 1.9f), Dice.In(.4f, 1.1f), Dice.In(.4f, .9f)); var c = new Vector4(Dice.In(.3f, 1), Dice.In(.25f, .7f), Dice.In(.2f, .6f), 1);
-            Block(P(Dice.In(-l + 1, l - 1), f + size.Y * .5f + .05f, Dice.In(-d + 1, d - 1)), size, q * Quaternion.CreateFromAxisAngle(Vector3.UnitY, Dice.Pick(4) * PI / 2), i % 3 == 0 ? Stuff.Trim : i % 3 == 1 ? Stuff.Plywood : Stuff.Drywall, 2600 * hold, -1, c, 70);
-        }
+        Furnish(at, q, l, d, f, floors, storey, hold, detailed);
         int id = Building; Building = 0; BraceHouse(first, id, at, q, length, depth, floors, hold, slides); return id;
     }
 
@@ -274,7 +273,7 @@ public sealed partial class Works
     /// A brick shop on a street. x runs along its front, the street lies toward cross(x, up). Shop front below,
     /// windows with stone sills above, and a cornice.
     /// </summary>
-    public int Shop(Vector3 at, Vector3 x, float width, float depth, int floors, Stuff brick, Vector3 trimColor, Vector4 sign, Vector3 cloth, float hold = 1, float light = 1, bool awning = true)
+    public int Shop(Vector3 at, Vector3 x, float width, float depth, int floors, Stuff brick, Vector3 trimColor, Vector4 sign, Vector3 cloth, float hold = 1, float light = 1, bool awning = true, int trade = 0)
     {
         Building = Pieces.NewBuilding(); int first = Pieces.Count; x = Vector3.Normalize(x);
         Vector3 Y = Vector3.UnitY, n = Vector3.Cross(x, Y); float ground = 3.9f, storey = 3.3f, top = ground + (floors - 1) * storey + 1.1f; var q = Axes(x, Y);
@@ -342,6 +341,7 @@ public sealed partial class Works
                 Block(P(u + w / stripes * .5f, glassTop + .1f, -.05f) + down * 1.5f - Y * .11f, new(w / stripes, .24f, .01f), q, Stuff.Trim, 900 * hold, k, c, 90);
             }
         }
+        Stocked(at, x, n, width, depth, floors, trade, first);
         int id = Building; Building = 0; BraceShop(first, id, at, x, n, width, depth, floors, top, hold); return id;
     }
 
@@ -358,7 +358,8 @@ public sealed partial class Works
             ref var p = ref Pieces.All[i];
             if (p.State == Pieces.Mode.Held || p.State == Pieces.Mode.Rest && p.Was == p.At && p.Turn == p.Turned && _settled >= 0) continue;
             var (heap, slot, scale) = _drawn[i];
-            Stock.Set(heap, slot, p.State == Pieces.Mode.Gone ? Model(new(.0001f), Quaternion.Identity, new(0, -50, 0)) : Model(scale, Quaternion.Slerp(p.Turned, p.Turn, blend), Vector3.Lerp(p.Was, p.At, blend)), p.Curl);
+            var model = p.State == Pieces.Mode.Gone ? Model(new(.0001f), Quaternion.Identity, new(0, -50, 0)) : Model(scale, Quaternion.Slerp(p.Turned, p.Turn, blend), Vector3.Lerp(p.Was, p.At, blend));
+            Stock.Set(heap, slot, model, p.Curl); if ((Stuff)p.Look == Stuff.Thing && _more.TryGetValue(i, out var more)) foreach (var (h, k) in more) Stock.Set(h, k, model);
         }
         _settled = tick;
     }

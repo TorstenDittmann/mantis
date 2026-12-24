@@ -184,6 +184,18 @@ public static class Forms
         return b.Done;
     }
 
+    /// <summary>One of twelve sheets that make up a cone, about its own middle: tip at the top, rim at the bottom, seen from both sides.</summary>
+    public static (Vertex[], uint[]) Gore()
+    {
+        var b = new Builder(); var middle = new Vector3(0, 0, .3f); const int N = 3; const float A = PI / 6;
+        for (int s = -1; s <= 1; s += 2) for (int i = 0; i < N; i++)
+        {
+            float a = (i / (float)N - .5f) * A * 1.01f, c = ((i + 1) / (float)N - .5f) * A * 1.01f; Vector3 lift = new(0, s * .004f, 0), tip = new Vector3(0, .5f, 0) - middle + lift, l = new Vector3(Sin(a) * .5f, -.5f, Cos(a) * .5f) - middle + lift, r = new Vector3(Sin(c) * .5f, -.5f, Cos(c) * .5f) - middle + lift;
+            Vector3 N1(float q) => Vector3.Normalize(new Vector3(Sin(q), .5f, Cos(q))) * s; uint k = b.Put(tip, N1((a + c) * .5f), 4, .2f); b.Put(l, N1(a), 4, 0); b.Put(r, N1(c), 4, 0); if (s > 0) b.Tri(k, k + 1, k + 2); else b.Tri(k, k + 2, k + 1);
+        }
+        return b.Done;
+    }
+
     /// <summary>A tube along y from -0.5 to 0.5.</summary>
     public static (Vertex[], uint[]) Tube(int sides, float top = 1, bool caps = true)
     {

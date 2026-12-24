@@ -8,10 +8,10 @@ A tornado crosses a prairie town in five shots and 30 seconds. One wind field dr
 
 | Seconds | Shot | What the wind does |
 | --- | --- | --- |
-| 0–6 | [Main street](MainStreet.cs) | Neon in the puddles, a transformer fails and the town goes dark |
+| 0–6 | [Main street](MainStreet.cs) | Neon signs and headlights in the rain, a transformer fails and the town goes dark |
 | 6–12 | [Suburb](Suburb.cs) | Rows of wooden houses open up: roofs peel off, walls fold out, loose ones slide off their foundations |
 | 12–17 | [Pickup](Pickup.cs) | Brick shop fronts fall in slabs, and a truck is lifted, turned over and carried up around the funnel |
-| 17–23 | [Water tower](Tower.cs) | The legs buckle, the tank falls and bursts |
+| 17–23 | [Water tower](Tower.cs) | The legs buckle, the tank bursts and 620 cubic metres of water roll over the lawn |
 | 23–29 | [Railway](Crossing.cs) | A grain elevator loses its tin skin and topples in one piece, box cars leave the rails |
 | 29–30 | Black | The wind dies down |
 
@@ -39,7 +39,7 @@ Two environment variables help while you work on a shot:
 
 [Storm.cs](Storm.cs) is the wind: solid turning in a core, slower outside, air drawn in along the ground, an updraft in the core wall and three smaller vortices inside it, with gusts on top. [air.glsl](Art/air.glsl) uses the same axis and profile to draw the funnel and the dust, so the cloud you see is where the wind is.
 
-[Pieces.cs](Pieces.cs) holds up to 27,000 pieces in a shot. Each piece hangs on a support and has a strength in pascals. Every tick the wind gives it a pressure, a building that has opened up is also blown out from inside, and a piece that lets go takes away the hold of the pieces that hang on it. Loose pieces feel lift, drag and torque on each face, hit the ground at their corners, break what they hit and pile up as rubble. Cars, box cars and the tank are rigid bodies that carry pieces.
+[Pieces.cs](Pieces.cs) holds up to 31,000 pieces in a shot. Each piece hangs on a support and has a strength in pascals. Every tick the wind gives it a pressure, a building that has opened up is also blown out from inside, and a piece that lets go takes away the hold of the pieces that hang on it. Loose pieces feel lift, drag and torque on each face, hit the ground at their corners, break what they hit and pile up as rubble. Cars, box cars and the tank are rigid bodies that carry pieces.
 
 What a building is made of decides how it fails. [Bracing.cs](Bracing.cs) groups the pieces into framed sections: stretches of roof, wall panels, brick blocks, metal sheets, towers and whole houses. [Frames.cs](Frames.cs) compares the wind load on each section with its strength and with what still braces it.
 
@@ -49,10 +49,14 @@ What a building is made of decides how it fails. [Bracing.cs](Bracing.cs) groups
 | Badly anchored house | Slides off its foundation in one piece, then opens |
 | Brick shop | The parapet goes first, the roof deck lifts, and the walls topple as heavy slabs that shatter where they land |
 | Corrugated metal | Sheets curl up from one edge, flap and tear off |
-| Water tower | The legs buckle, the steel tank drops, splits and sheds its water |
+| Water tower | The legs buckle, the steel tank drops, splits and floods the ground |
 | Grain elevator | Loses its skin, then leans over at the base and breaks when it hits the ground |
 
 [Works.cs](Works.cs) builds houses and shops from plates that are cracked in advance. [Kit.cs](Kit.cs) cuts each plate into ragged shards that fit together, so a wall shows no seam until it breaks. [Look.cs](Look.cs) and [solid.glsl](Art/solid.glsl) lay scanned materials over whole walls and add streaks, bare edges and rain.
+
+[Rooms.cs](Rooms.cs) puts inner walls, floors and furniture into the houses and goods into the shops. Each thing is a loose piece that stands on the floor under it. The rooms shelter it until the walls or the roof have gone. A shop front is a section of its own that carries the wall above, so it goes down with the building.
+
+[Flood.cs](Flood.cs) is the water of the tower. It solves the shallow-water equations on a grid of 40-centimetre cells, three times per tick: the heap collapses, a wave runs ahead of it, grass brakes it and kerbs and houses steer it. The water pushes the parked cars. Sheets of water that the burst and the front of the wave throw up fly on their own and fall back in. [flood.glsl](Art/flood.glsl) draws the surface with mud and foam that travel with the current.
 
 [Backdrop.cs](Backdrop.cs) builds the rest of the town out to the horizon: homes, brick blocks, churches, silos and tree lines that stand still. A house there is a few plates instead of hundreds of loose pieces, and where the storm has already passed only floors and heaps of boards are left.
 

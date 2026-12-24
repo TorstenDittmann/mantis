@@ -3,7 +3,7 @@ namespace MantisProject;
 /// <summary>What a piece is made of: the scans on its front and on its other sides, and how the weather has treated it.</summary>
 public enum Stuff
 {
-    Brick, Buff, PaintedBrick, Siding, Clapboard, Roof, Lumber, Trim, Drywall, Plywood, Concrete, Corrugated, Tank, Steel, Car, Glass, Shop, Floor, Dark, Timber, Sign, Board, Neon, Lamp
+    Brick, Buff, PaintedBrick, Siding, Clapboard, Roof, Lumber, Trim, Drywall, Plywood, Concrete, Corrugated, Tank, Steel, Car, Glass, Shop, Floor, Dark, Timber, Sign, Board, Neon, Lamp, Thing
 }
 
 /// <summary>Materials, and one instance buffer for every mesh and material that the pieces of a set use.</summary>
@@ -81,6 +81,12 @@ public sealed class Stock(Look look)
         if (_index.TryGetValue((form.V, stuff), out int at)) return at;
         _heaps.Add(new() { Mesh = new(form.V, form.I) { Shading = look.Of(stuff) } });
         return _index[(form.V, stuff)] = _heaps.Count - 1;
+    }
+
+    public int Heap(Mesh mesh)
+    {
+        if (_index.TryGetValue((mesh, Stuff.Thing), out int at)) return at;
+        _heaps.Add(new() { Mesh = mesh }); return _index[(mesh, Stuff.Thing)] = _heaps.Count - 1;
     }
 
     public int Put(int heap, Matrix4x4 model, Vector4 tint, Vector4 data)

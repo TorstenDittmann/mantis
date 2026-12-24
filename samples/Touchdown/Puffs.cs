@@ -49,7 +49,7 @@ public sealed class Puffs
 
     public void Dust(Vector3 at, Vector3 speed, float size, Stuff stuff)
     {
-        var c = stuff switch { Stuff.Brick => new Vector3(.36f, .24f, .19f), Stuff.Drywall or Stuff.Concrete => new(.52f, .50f, .47f), Stuff.Glass or Stuff.Shop => new(.5f, .54f, .56f), Stuff.Roof => new(.25f, .235f, .22f), _ => new(.38f, .31f, .235f) };
+        var c = stuff switch { Stuff.Brick => new Vector3(.25f, .185f, .15f), Stuff.Drywall or Stuff.Concrete => new(.37f, .35f, .32f), Stuff.Glass or Stuff.Shop => new(.5f, .54f, .56f), Stuff.Roof => new(.25f, .235f, .22f), _ => new(.29f, .24f, .185f) };
         bool glass = stuff is Stuff.Glass or Stuff.Shop;
         Add(at, speed * .5f + _dice.Ball() * 1.5f, size * .7f, size * (glass ? 1 : 2.2f), glass ? .5f : _dice.In(1.2f, 2.8f), c, glass ? .22f : .55f);
     }

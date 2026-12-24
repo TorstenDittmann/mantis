@@ -33,7 +33,7 @@ public sealed partial class Works
         var whole = slides ? Pieces.NewSection(F.Whole, id, P(0, f, 0), X, Z, 2150 * hold) : null;
         for (int i = first; i < Pieces.Count; i++)
         {
-            ref var p = ref Pieces.All[i]; if (p.Strength > 1e8f) continue; var o = Vector3.Transform(p.At - at, back); var look = (Stuff)p.Look; Section? s;
+            ref var p = ref Pieces.All[i]; if (p.Strength > 1e8f) continue; if (p.Inside) { if (whole != null) { p.Panel = 0; Pieces.Join(whole, i); } continue; } var o = Vector3.Transform(p.At - at, back); var look = (Stuff)p.Look; Section? s;
             if (look == Stuff.Brick) { s = stack; if (stack.Parts.Count == 0) stack.Foot = p.At - Y * .27f; }
             else if (o.Z > d + .3f && o.Y < eave - .3f) s = porch;
             else if (Abs(o.X) > l - .16f && o.Y > eave && Abs(o.X) < l + .1f && look is Stuff.Siding or Stuff.Clapboard) s = wall[floors - 1, o.X > 0 ? 4 : 5];
@@ -60,15 +60,18 @@ public sealed partial class Works
         {
             if (all.TryGetValue((side, level, part), out var s)) return s;
             float y = level == 9 ? cap : level == 0 ? 0 : ground + (level - 1) * storey; var (foot, axis, outward) = side switch { 0 => (P(0, y, .12f), x, n), 1 => (P(width - .12f, y, 0), -n, x), 2 => (P(0, y, depth - .12f), -x, -n), _ => (P(.12f, y, 0), n, -x) };
-            all[(side, level, part)] = s = Pieces.NewSection(F.Masonry, id, foot, axis, outward, (level == 9 ? 2700 : 4300 - level * 350) * hold); return s;
+            all[(side, level, part)] = s = Pieces.NewSection(F.Masonry, id, foot, axis, outward, (level == 9 ? 2700 : side == 0 ? 4300 - level * 350 : level == 0 ? 2500 + 1500 * Dice.Next() : 3900 - level * 350) * hold); return s;
         }
         var roof = new Section[wide]; for (int i = 0; i < wide; i++) roof[i] = Pieces.NewSection(F.Roof, id, P(0, top - 1, depth - .2f), x, Y, 3000 * hold);
         var decks = Enumerable.Range(0, floors).Select(k => Pieces.NewSection(F.Timber, id, P(0, ground + k * storey, .2f), x, Y, 60000)).ToArray();
+        // The shop front carries nothing: it comes down when what stands on it goes, or when the wind is in the shop.
+        var fronts = new[] { 0, 1 }.Select(k => Pieces.NewSection(F.Timber, id, P(width * k * .5f, 0, .15f), x, n, 3300 * hold)).ToArray();
         for (int i = first; i < Pieces.Count; i++)
         {
-            ref var p = ref Pieces.All[i]; if (p.Strength > 1e8f) continue; var r = p.At - at; float u = Vector3.Dot(r, x), v = r.Y, back = -Vector3.Dot(r, n); var look = (Stuff)p.Look;
+            ref var p = ref Pieces.All[i]; if (p.Strength > 1e8f || p.Inside) continue; var r = p.At - at; float u = Vector3.Dot(r, x), v = r.Y, back = -Vector3.Dot(r, n); var look = (Stuff)p.Look;
             bool brick = look is Stuff.Brick or Stuff.Buff or Stuff.PaintedBrick, inside = u > .3f && u < width - .3f && back > .3f && back < depth - .3f; Section? s = null;
-            if (inside && !brick) { if (look is Stuff.Lumber or Stuff.Dark or Stuff.Floor) s = v > top - 1.5f ? roof[Math.Clamp((int)(u / width * wide), 0, wide - 1)] : decks[Math.Clamp((int)Round((v - ground) / storey), 0, floors - 1)]; }
+            if (v < ground - .15f && back < .85f && back > -.2f && look is Stuff.Trim or Stuff.Sign or Stuff.Shop && v < ground - .15f && back < .85f) s = fronts[u < width * .5f ? 0 : 1];
+            else if (inside && !brick) { if (look is Stuff.Lumber or Stuff.Dark or Stuff.Floor) s = v > top - 1.5f ? roof[Math.Clamp((int)(u / width * wide), 0, wide - 1)] : decks[Math.Clamp((int)Round((v - ground) / storey), 0, floors - 1)]; }
             else if (back < .5f)
             {
                 // The shop window, its posts and the awning are light: they go on their own, before the wall above them.
@@ -76,13 +79,14 @@ public sealed partial class Works
             }
             else { int side = back > depth - .5f ? 2 : u > width * .5f ? 1 : 3; float along = side == 2 ? u / width : back / depth; int parts = side == 2 ? 2 : deep; s = Wall(side, v > cap ? 9 : v < ground ? 0 : 1 + (int)((v - ground) / storey), Math.Clamp((int)(along * parts), 0, parts - 1)); }
             if (s == null) continue;
-            if (look != Stuff.Glass) p.Strength *= brick ? 4 : 2.4f; Pieces.Join(s, i);
+            if (look is not (Stuff.Glass or Stuff.Shop)) p.Strength *= brick ? 4 : 2.4f; Pieces.Join(s, i);
         }
         foreach (var (key, s) in all)
         {
             foreach (var r in roof) s.Brace.Add(r); int below = key.Level == 9 ? floors - 1 : key.Level - 1; if (below < 0) continue;
             foreach (var (k, o) in all) if (k.Side == key.Side && k.Level == below && (key.Side != 1 && key.Side != 3 || k.Part == key.Part)) s.Under.Add(o);
         }
+        foreach (var f in fronts) { foreach (var r in roof) f.Brace.Add(r); foreach (var (key, s) in all) if (key.Side == 0 && key.Level == (floors > 1 ? 1 : 9)) f.Under.Add(s); }
         foreach (var (key, s) in all) if (key.Side is 1 or 3 && key.Level == floors - 1) foreach (var r in roof) r.Under.Add(s);
         for (int k = 0; k < floors; k++) foreach (var (key, s) in all) if (key.Side is 1 or 3 && key.Level == k) decks[k].Under.Add(s);
     }

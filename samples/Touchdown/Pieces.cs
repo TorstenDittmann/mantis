@@ -27,6 +27,8 @@ public sealed partial class Pieces
         public float Dent;
         public float Bounce;
         public bool Heaped;
+        /// <summary>Stands in the lee of the walls until they open.</summary>
+        public bool Inside;
         /// <summary>The section that it stands or falls with, how that part breaks once a whole house has moved, and how far a sheet is bent.</summary>
         public int Section, Panel; public float Curl;
         /// <summary>How well the wind can carry it: bricks fall where they stood.</summary>
@@ -158,7 +160,7 @@ public sealed partial class Pieces
         float along = Vector3.Dot(w, n), q = .6f * speed2;
         // Pressure on the windward face, suction along and behind it. An opened building is also blown up from inside.
         float share = along * along / speed2, open = Buildings[p.Building].Open;
-        float load = q * (.45f + .75f * share + .55f * Max(n.Y, 0)) * (1 + .7f * Min(open * 2.5f, 1)) / Grade;
+        float shelter = p.Inside ? Clamp(open * 2.6f - .12f, 0, 1) : 1; float load = shelter * q * (.45f + .75f * share + .55f * Max(n.Y, 0)) * (1 + .7f * Min(open * 2.5f, 1)) / Grade;
         // The hold is not equally good everywhere, and gusts work it loose.
         p.Dent += Max(load / p.Strength - .78f, 0) * .03f;
         if (load > p.Strength * (.75f + .7f * Hash(i, 3)) * (1 - Min(p.Dent, .6f))) p.Falls = tick + 1 + (int)(Hash(i, 9) * 20);

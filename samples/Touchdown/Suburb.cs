@@ -37,7 +37,7 @@ public sealed class Suburb : Set
             int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Dice.In(.9f, 1.25f), fine, i % 6 == 2);
             var ahead = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var side = Vector3.Cross(Vector3.UnitY, ahead); var drive = new Vector3(x, 0, z) + side * (l * .5f + 2.2f) + ahead * (d * .5f - 1);
             float reach = 11; if (Abs(ahead.Z) > .5f) Land(drive.X - 1.6f, Min(drive.Z, drive.Z + ahead.Z * reach), drive.X + 1.6f, Max(drive.Z, drive.Z + ahead.Z * reach), 1.5f, walk, (_, _) => .085f, (_, _) => new(.35f, 0, 0, .2f));
-            string[] cars = ["suv.1", "family-sedan.1", "family-minivan.2", "pickup-truck.0", "delivery-van.1"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(fine ? 4 : 3)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));
+            string[] cars = ["suv.1", "classic-coupe.1", "family-minivan.2", "pickup-truck.0", "hatchback.1", "estate-car.1"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(6)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));
             // Foundation shrubs, and a path to the porch.
             for (int k = 0; k < (fine ? 5 : 2); k++) Tree("hazel-shrub.0", new Vector3(x, .05f, z) + side * Dice.In(-l * .5f, l * .5f) + ahead * (d * .5f + Dice.In(.7f, 1.2f)), Dice.In(.35f, .7f), new Vector3(.6f, .72f, .45f));
         }

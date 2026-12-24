@@ -48,26 +48,36 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 slope = (nr.rg * 2. - 1.) * sort.z * exp(-away * .012);
     float water = 0.;
     if (sort.x < 2.5) {
-        // Water stands along the kerb, in the tracks and in shallow dips.
-        float dip = mid.a * .55 + wide.a * .5 + i.color.a * .35 + (fine.a - .5) * .12 - .25 * texture(fronts, ua).g;
-        water = smoothstep(1.20 - sort.y * .55, 1.215 - sort.y * .55, dip) * min(soaked.y, 1.);
+        // Water stands along the kerb, in the tracks and in shallow dips. It gets deep slowly, so it has no hard rim.
+        float dip = mid.a * .55 + wide.a * .5 + i.color.a * .35 + (fine.a - .5) * .16 - .3 * texture(fronts, ua).g;
+        water = smoothstep(1.30 - sort.y * .5, 1.52 - sort.y * .5, dip) * min(soaked.y, 1.);
     } else {
         base *= mix(.75, 1.15, fine.g);
-        water = smoothstep(1. - sort.y * .5, 1.05 - sort.y * .5, mid.a * .6 + wide.a * .5) * soaked.y;
+        water = smoothstep(1.06 - sort.y * .5, 1.28 - sort.y * .5, mid.a * .6 + wide.a * .5) * soaked.y;
     }
-    base *= mix(1., .50, soaked.x);
-    rough = mix(rough, mix(.72, .42, smoothstep(.3, .7, mid.a)) + (nr.b - .7) * .4, soaked.x * (sort.x < 2.5 ? .9 : .35));
-    base = mix(base, base * .30 + vec3(.004, .0035, .003), water);
-    rough = mix(rough, .045, water);
-    slope *= 1. - water;
-    if (away < 14.) slope += rings(p, i.time).xy * .22 * soaked.z * mix(.05, 1., water) * smoothstep(14., 4., away);
-    // Wind ruffles the puddles.
-    slope += water * .035 * (vec2(noise2(p * 5. + i.time * 3.), noise2(p * 5.3 - i.time * 2.7)) - .5);
+    base *= mix(1., .60, soaked.x);
+    rough = mix(rough, mix(.82, .60, smoothstep(.3, .7, mid.a)) + (nr.b - .7) * .4, soaked.x * (sort.x < 2.5 ? .9 : .35));
+    // Rain water is brown with dirt: the ground shows through where it is shallow and is gone where it is deep.
+    float film = smoothstep(0., .25, water), deep = smoothstep(.15, 1., water);
+    vec3 silt = vec3(.052, .045, .034) * mix(.75, 1.25, mid.b);
+    base = mix(base * mix(1., .62, film), silt, deep * .8);
+    rough = mix(rough, mix(.34, .24, deep), film);
+    slope *= 1. - .85 * film;
+    // Gusts drive short waves over it, and the rain keeps the surface broken.
+    float near = exp(-away * .035);
+    vec2 blow = vec2(p.x * .8 + p.y * .6, p.y * .8 - p.x * .6);
+    vec2 wave = vec2(noise2(blow * vec2(2.2, 6.) + vec2(0., -i.time * 5.)), noise2(blow * vec2(2.9, 5.1) + vec2(7., -i.time * 4.1))) - .5;
+    vec2 chop = vec2(noise2(blow * vec2(9., 21.) + vec2(3., -i.time * 11.)), noise2(blow * vec2(11., 17.) - vec2(5., i.time * 9.))) - .5;
+    slope += film * (wave * .16 + chop * .20 * near);
+    if (sort.x < 1.5) rough += film * .10;
+    if (away < 22.) slope += (rings(p, i.time).xy * .5 + rings(p * 1.7 + 3.1, i.time * 1.2).xy * .35) * soaked.z * mix(.04, 1., film) * smoothstep(22., 5., away);
+    // Far away the waves are smaller than a pixel. They make the water duller instead.
+    rough += film * .16 * (1. - near);
     s.normal = normalize(n + vec3(slope.x, 0., -slope.y));
     s.baseColor = base;
-    s.roughness = clamp(rough, .04, 1.);
+    s.roughness = clamp(rough, .2, 1.);
     s.metallic = 0.;
-    // Houses and cars hide most of the low sky from rough ground. Still water shows them itself.
-    s.occlusion = mix(sort.x < 1.5 ? .34 : .5, 1., water);
+    // Houses and cars hide most of the low sky from the ground.
+    s.occlusion = mix(sort.x < 1.5 ? .34 : .5, .62, film);
     s.alpha = 1.;
 }

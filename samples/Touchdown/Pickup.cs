@@ -20,7 +20,7 @@ public sealed class Pickup : Set
             (9.5f, 1, Stuff.PaintedBrick, new(.24f, .44f, .42f), Sheet.Bakery, new(.45f, .3f, .1f), true, 1.15f), (9, 2, Stuff.Brick, new(.24f, .20f, .17f), Sheet.Hardware, new(.12f, .24f, .14f), false, 1.6f), (11, 3, Stuff.Buff, new(.7f, .68f, .6f), Sheet.Music, new(.1f, .1f, .3f), false, 2.1f)
         ];
         // Fronts look toward +z, so they run along +x.
-        float at = -29; foreach (var s in shops) { Works.Shop(new(at, .16f, -9.6f), Vector3.UnitX, s.W, 12, s.F, s.B, s.Trim, s.Sign, s.Cloth, s.Hold, 0, s.Awning); at += s.W + .05f; }
+        float at = -29; int trade = 0; foreach (var s in shops) { Works.Shop(new(at, .16f, -9.6f), Vector3.UnitX, s.W, 12, s.F, s.B, s.Trim, s.Sign, s.Cloth, s.Hold, 0, s.Awning, "30102"[trade++] - '0'); at += s.W + .05f; }
         // The street on both sides, and the blocks behind it, one row after the other into the dust.
         Stuff[] bricks = [Stuff.Brick, Stuff.Buff, Stuff.PaintedBrick]; Vector3[] trims = [new(.72f, .70f, .62f), new(.3f, .36f, .32f), new(.75f, .2f, .15f), new(.22f, .27f, .36f)];
         for (int row = 0; row < 5; row++) for (float x = -170; x < 170;)
@@ -30,7 +30,7 @@ public sealed class Pickup : Set
         void Backed(float x, float z, float w, int row) { int floors = 2 + Dice.Pick(row > 0 ? 3 : 2); Far.Block(new(x, .1f, z), row == 1 ? PI : 0, w, 13, floors, bricks[Dice.Pick(3)], trims[Dice.Pick(4)]); }
         Far.Church(new(-34, 0, -96), .3f); Far.Tower(new(38, 0, -120)); for (int i = 0; i < 40; i++) Tree("sugar-maple.2", new(Dice.In(-130, 130), 0, -30 - Dice.Pick(4) * 30 + Dice.In(-2, 2)), Dice.In(.6f, .95f), new Vector3(.52f, .62f, .42f));
         Vector3[]? last = null; for (int i = 0; i < 4; i++) { var ties = UtilityPole(new(-46 + i * 30, .16f, -6.5f), Vector3.UnitX, 9.5f); if (last != null) Wires(last, ties); last = ties; }
-        _truck = Car("pickup-truck.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.40f, .014f, .010f), 1900, 1.2063622f); _truck.Drag = .36f; Car("family-sedan.1", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("suv.1", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.05f, .07f, .1f), 2300, .3f);
+        _truck = Car("pickup-truck.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.27f, .020f, .014f), 1900, 1.2063622f); _truck.Drag = .36f; Car("family-sedan.1", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("suv.0", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.20f, .24f, .26f), 2300, .3f);
         Props.Add("fire-hydrant.0", Turned(new(-4.6f, .16f, -6.5f), 0), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(3.6f, .16f, -6.6f), 0), Vector3.One, .5f); Props.Add("street-lamp.0", Turned(new(6.5f, .16f, -6.2f), -PI / 2), Vector3.One, .4f);
         for (int i = 0; i < 420; i++)
         {
@@ -63,7 +63,7 @@ public sealed class Pickup : Set
 
     protected override void Lamps(float t, List<LocalLight> lights)
     {
-        for (int s = -1; s <= 1; s += 2) { var p = Vector3.Transform(new Vector3(s * .72f, 0, 2.75f), Drawn(t)); lights.Add(LocalLight.Spot(p, new Vector3(1, .9f, .74f) * 80, 36, Vector3.TransformNormal(new(0, -.06f, 1), Drawn(t)), .10f, .42f)); }
+        for (int s = -1; s <= 1; s += 2) { var p = Vector3.Transform(new Vector3(s * .72f, 0, 2.75f), Drawn(t)); lights.Add(LocalLight.Spot(p, new Vector3(1, .9f, .74f) * 34, 36, Vector3.TransformNormal(new(0, -.06f, 1), Drawn(t)), .10f, .42f)); }
     }
 
     public override (Vector3, Vector3, float) Camera(float t)

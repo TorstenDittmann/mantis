@@ -20,12 +20,14 @@ void surface(inout Surface s, SurfaceInput i) {
     // Some lamps die later than others.
     lit *= step(fract(seed * 13.7), i.instance.y);
     vec3 warm = mix(vec3(1., .74, .46), vec3(.86, .94, 1.), i.instance.z);
-    vec3 glow = inside * warm * lit;
+    // Without a lamp there is still the daylight that falls in through the windows.
+    vec3 day = hazecolor.rgb * sunward.w * (room.w < .5 ? .62 : .40);
+    vec3 glow = inside * (warm * lit + day);
     // Blinds or a curtain in some of the upper windows.
     if (room.w < .5) {
         float drawn = fract(seed * 5.3), blind = step(o.y / room.y, 1.) * step(1. - drawn * .8, fract(at.y / room.y));
         vec3 cloth = vec3(.34, .32, .28) * (.75 + .25 * sin(at.x * 60.));
-        glow = mix(glow, cloth * (lit * .5 + .02), blind * step(.35, drawn));
+        glow = mix(glow, cloth * (lit * .5 + day * 1.1), blind * step(.35, drawn));
         s.baseColor = mix(s.baseColor, cloth * .35, blind * step(.35, drawn));
     }
     vec4 dirt = texture(grunge, at * .37 + i.data.w), run = texture(grunge, vec2(at.x * .9, at.y * .08));
