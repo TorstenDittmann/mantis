@@ -119,7 +119,8 @@ internal sealed class AgentTools
             {
                 ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
                     Choices: ["universal", "web", "desktop"]),
-                ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")
+                ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs."),
+                ["rebuild"] = new("boolean", "Replace generated files under Assets/Prepared that no longer match their receipt, for example after a merge.")
             });
         }
     }
@@ -249,6 +250,7 @@ internal sealed class AgentTools
             case "prepare":
                 Option("target");
                 if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
+                if (args["rebuild"]?.GetValue<bool>() == true) command.Add("--rebuild");
                 break;
             case "run":
                 pending = staging?.Destination ?? Artifact("runs", id, ".tmp");

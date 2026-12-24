@@ -50,7 +50,7 @@ internal sealed partial class AssetPrep(string project)
 
     public static int Execute(string path, string[] options, TextWriter output, CancellationToken token = default)
     {
-        var (check, target) = Options(options);
+        var (check, rebuild, target) = Options(options);
         string root = Path.GetFullPath(path);
         // A Game project or a game-owned host (docs/game-loop.md). Preparation never builds or runs either.
         if (!File.Exists(Path.Combine(root, "Game.csproj")) && OwnedHost.Find(root) == null)
@@ -59,6 +59,7 @@ internal sealed partial class AssetPrep(string project)
         using var lease = check ? null : ProjectLease.Acquire(root, token);
         var prep = new AssetPrep(root);
         prep.Recover(check);
+        prep.Reconcile(check, rebuild);
         return prep.Build(check, target, output, token);
     }
 
@@ -70,6 +71,7 @@ internal sealed partial class AssetPrep(string project)
     {
         var prep = new AssetPrep(Path.GetFullPath(root));
         prep.Recover(check: false);
+        prep.Reconcile(check: false, rebuild: false);
         string target = prep.Previous(prep._assets)?.Target ?? "universal";
         prep.Build(false, target, TextWriter.Null, token);
     }

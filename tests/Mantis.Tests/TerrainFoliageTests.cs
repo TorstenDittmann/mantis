@@ -371,7 +371,7 @@ public class TerrainFoliageTests
         placed.Collect(terrain, new TerrainTile(-1, 0), one);
         Assert.Equal(one, copy);
         foreach (var wrong in new PlacedPlant[] { new(float.NaN, 0), new(1e9f, 0), new(0, 0) { Scale = 0 }, new(0, 0) { Stretch = -1 }, new(0, 0) { Rank = 2 },
-            new(0, 0) { Height = float.PositiveInfinity }, new(0, 0) { Value = float.NaN } })
+            new(0, 0) { Height = float.PositiveInfinity }, new(0, 0) { Value = float.NaN }, new(0, 0) { Depth = 0 }, new(0, 0) { Rotation = default(Quaternion) } })
             Assert.Throws<ArgumentException>(() => new PlacedPlants([wrong]));
     }
 
@@ -424,6 +424,46 @@ public class TerrainFoliageTests
         foliage.Append(scene = View(0));
         Assert.All(scene.Batches.Where(b => b.Mesh == Fine).SelectMany(b => b.Instances), i =>
             Assert.Equal(byPlace[(i.Model.M41, i.Model.M43)].Height ?? terrain.Height(i.Model.M41, i.Model.M43), i.Model.M42));
+    }
+
+    [Fact]
+    public void PlacedPlantsHaveADepthAndALeanOfTheirOwn()
+    {
+        var terrain = Load();
+        var lean = Quaternion.CreateFromYawPitchRoll(.7f, .4f, -.2f);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(new PlacedPlants([
+            new(3, 4) { Scale = 2, Stretch = 1.5f, Depth = .25f, Rotation = lean, Turn = .3f }, new(9, 4) { Scale = 2, Depth = 3, Turn = .25f }]), Levels) { Reach = 200, Tilt = 1 });
+        var scene = View(0);
+        foliage.Append(scene);
+        var drawn = scene.Batches.Where(b => b.Mesh == Fine).SelectMany(b => b.Instances).ToDictionary(i => i.Model.M41, i => i.Model);
+        // As a node of a map would stand: sized first, then rotated and moved.
+        var expected = Matrix4x4.CreateScale(2, 3, .5f) * Matrix4x4.CreateFromQuaternion(lean) * Matrix4x4.CreateTranslation(3, terrain.Height(3, 4), 4);
+        for (int i = 0; i < 16; i++) Assert.Equal(expected[i / 4, i % 4], drawn[3][i / 4, i % 4], 5);
+        Assert.Equal(2, new Vector3(drawn[9].M11, drawn[9].M12, drawn[9].M13).Length(), 4);
+        Assert.Equal(6, new Vector3(drawn[9].M31, drawn[9].M32, drawn[9].M33).Length(), 4);
+        // Without a rotation it follows the ground.
+        var points = new List<ScatterPoint>();
+        new PlacedPlants([new(9, 4)]).Collect(terrain, default(TerrainTile), points);
+        Assert.Equal(1, Vector3.Dot(points[0].Normal, Vector3.Normalize(new(drawn[9].M21, drawn[9].M22, drawn[9].M23))), 5);
+    }
+
+    [Fact]
+    public void SparsePlantsShareOneDrawPerLevel()
+    {
+        var terrain = Load();
+        var layers = Enumerable.Range(0, 3).Select(i => new FoliageLayer(new TerrainScatter((ulong)i, 5), Levels) { Reach = 90 }).ToArray();
+        using var foliage = new TerrainFoliage(terrain, layers);
+        var scene = View(0);
+        foliage.Append(scene);
+        Assert.True(foliage.Plants > 1000);
+        Assert.Equal(layers.Length * Levels.Length, scene.Batches.Count);
+        // Dense ones keep pages of a size that is quick to write again when a tile changes.
+        using var meadow = new TerrainFoliage(terrain, new FoliageLayer(new TerrainScatter(9, .5f), Levels) { Reach = 60 });
+        meadow.Append(scene = View(0));
+        int counted = scene.Batches.Sum(b => b.Instances.Length);
+        Assert.Equal(meadow.Plants * Levels.Length, counted);
+        Assert.All(scene.Batches, b => Assert.InRange(b.Instances.Length, 1, 4096));
+        Assert.InRange(scene.Batches.Count, counted / 4096, counted / 1024);
     }
 
     [Fact]
