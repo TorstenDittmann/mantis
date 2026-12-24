@@ -52,3 +52,21 @@ What a thrown thing knocks over is heard there and not at the player: `level.Rac
 | `Examine(at, draw, mark, found)` | turn a thing around and find its mark |
 
 A `Handle` with `Fine = true` needs bare fingers. The mitts come off by themselves, and bare hands freeze.
+
+## Arms
+
+`world.Hero.Limbs` are the two arms. A role says every tick where a hand should be, and springs bring it there. Say nothing, and the arms swing, hold the
+torch and shield the face from the wind. Call `world.Hero.Limbs.Draw(scene, world, sight)` in the `Draw` of your role.
+
+| Call | What it does |
+| --- | --- |
+| `Reach(left, at, fingers, back, pose, quick)` | A hand in the space of the eyes: the middle of its palm, where the fingers and the back of the hand point, and what the fingers do. `quick` is 1 for a calm man and 3 for a blow. |
+| `Hold(world, left, at, fingers, back, pose)` | The same for a place in the world. The hand stays there while the head moves. |
+| `Grip(left, at, thumb, back)` and `GripWorld(world, ...)` | Close a hand around something long. `at` lies on its axis, and `thumb` is the way along it to the thumb. |
+| `Hand(world, left, sight)` | The matrix of a palm, to draw what it holds. |
+| `Beam(world, sight)` | Where the torch shines from and to. |
+
+Poses: `loose open flat fist torch pinch cup palm shaft pistol stock fore stick bottle wrap point book pencil`. See each one with `MAD_STAGE=show:mitt-book`
+or `show:bare-book`. A weapon needs none of this: the arms follow `world.Arms.Hold` by themselves.
+
+`Art/hands/skins.cs` grows leather, cloth, wool and skin, and `Art/hands/sculpt.cs` makes the arm and the torch. Nothing is scanned or bought.
