@@ -29,7 +29,7 @@ internal static class Gale
     {
         // A little snow hardly hides anything, and a full storm hides everything but one's own hands.
         float snow = air.Snow * air.Snow, drift = air.Drift * air.Drift; gust = Math.Clamp(gust, .2f, 1.8f);
-        return (1 - air.Deep) * (.0001f + .36f * snow * snow * (.15f + .80f * gust * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
+        return (1 - air.Deep) * (1 - .66f * air.Lit) * (.0001f + .36f * snow * snow * (.15f + .80f * gust * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
     }
     /// <summary>How much of a footprint in the open the wind and new snow fill in a second: minutes on a calm day, half a minute in strong drift, ten seconds in a storm.</summary>
     public static float Fill(in Air air) => (1 - air.Deep) * (.002f + .030f * air.Drift * air.Drift + .080f * air.Snow * air.Snow);

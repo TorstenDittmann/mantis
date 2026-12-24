@@ -33,6 +33,8 @@ internal readonly record struct Air()
     /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.
     /// Deep inside there is no day, and it says how far the eyes have opened in the dark when no torch burns.</summary>
     public float Dark { get; init; }
+    /// <summary>How brightly a signal star of the flare pistol hangs in the storm, 0 without one. Its light carries much farther than a lamp. Arms sets it.</summary>
+    public float Lit { get; init; }
     /// <summary>Degrees Celsius.</summary>
     public float Cold { get; init; } = -15;
     /// <summary>1 deep inside, where no light of the sky arrives.</summary>
@@ -44,7 +46,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }
@@ -132,6 +134,7 @@ internal sealed class World
     {
         Tick++; Cut = false;
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
+        if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
         Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
@@ -188,7 +191,7 @@ internal sealed class World
         float near = Exact.Length(Hero.Eye - at); if (near < radius && Level.Sees(at + new Vector3(0, .3f, 0), Hero.Eye)) Wound(.8f * (1 - near / radius), at, 9 * (1 - near / radius));
     }
     /// <summary>Something hurt the player, and pushed him with so many metres per second.</summary>
-    public void Wound(float harm, Vector3 from, float push = 2) { Needs.Wound(harm); Arms.Struck(this, harm, from, push); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0) Lose("killed"); }
+    public void Wound(float harm, Vector3 from, float push = 2) { Needs.Wound(harm); Arms.Struck(this, harm, from, push); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0 && !Fray.Doomed) Lose("killed"); }
     /// <summary>Nobody attacks any more.</summary>
     public Func<bool> Won() => () => { foreach (var being in Beings) if (being.Foe) return false; return true; };
 

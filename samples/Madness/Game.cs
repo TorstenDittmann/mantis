@@ -69,6 +69,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Heaven _heaven = new();
     private readonly Weaponry _weaponry = new();
     private readonly Aftermath _aftermath = new();
+    private readonly Burning _burning = new();
     private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
     // The chapter whose places are built, and the rest of the work.
     private Level? _built; private IEnumerator<float>? _work;
@@ -111,7 +112,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (ready && _world.Level.Ready)
         {
             _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
-            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) _aftermath.Draw(scene, _world, sight); if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); }
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); }
         }
         if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null, _world.Role is not (Elder or History or Remember)); }
         _album.Expose(scene); _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
