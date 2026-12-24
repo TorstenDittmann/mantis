@@ -50,6 +50,7 @@ A soft body gets through a gap when the push is larger than its firmness allows.
 | --- | --- |
 | Volume of a body that falls, rolls or is squeezed to half its width | 3 % |
 | Volume at the bottom of a pile of 64 | 4 % |
+| Volume with `Firmness = 10` wedged in a pipe of .6 its width | 12 % |
 | Drawn mesh in the ground, at rest | 10 % of the spacing |
 | Drawn mesh in the ground, at the moment of a hard landing | 25 % of the spacing |
 
