@@ -27,6 +27,12 @@
     "creatures_bird": {
       "source": "creatures/bird.glsl"
     },
+    "creatures_orca": {
+      "source": "creatures/orca.glsl"
+    },
+    "creatures_seal": {
+      "source": "creatures/seal.glsl"
+    },
     "creatures_houndfur": {
       "source": "creatures/houndfur.glsl"
     }
