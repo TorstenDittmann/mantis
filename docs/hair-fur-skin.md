@@ -53,7 +53,7 @@ A strand shows a white highlight, a second one in its own color, and light that 
 
 ## Let hair move
 
-[![A bust with long hair and a cape, before, during and after a fast turn](hair-motion.jpg)](../tests/hair-motion-fixture.cs)
+[![A bust with long hair and a cape, before, during and long after a fast turn](hair-motion.jpg)](../tests/hair-motion-fixture.cs)
 
 `Hair` simulates some guide hairs in the tick, and `HairMesh` makes all strands follow the guides around them on the graphics card. Hair swings when the head turns, blows in the scene's [wind](wind.md) and slides over the same colliders as [cloth](cloth.md#colliders).
 
