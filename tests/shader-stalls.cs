@@ -1,7 +1,7 @@
 // dotnet run tests/shader-stalls.cs
 // What builds shaders in the middle of play, and what must not (see docs/pipeline-cache.md):
 // a menu without lighting between two lit frames, weather and lamps that Prepare has seen, a camera that turns to them,
-// water that leaves the view, terrain grids that start to move,
+// water that leaves the view, a live reflection, terrain grids that start to move,
 // and temporal antialiasing on a window that would otherwise multisample.
 // CI weather: Check that menus, prepared weather and antialiasing build no shaders in play
 #:project ../src/Mantis.Native/Mantis.Native.csproj
@@ -156,6 +156,34 @@ using (var host = Open())
     {
         foreach (bool water in new[] { true, false, true })
             for (int i = 0; i < 3; i++) host.Draw(Pool(water, i * .1f));
+    });
+}
+
+// A live reflection that comes into view, something that moves in it, a seek and its end.
+using (var host = Open())
+{
+    var puddle = new LiveReflection(new(0, 1.5f, -2), new(4, 4, 4), size: 32);
+    var sky = EnvironmentMap.Bake(2, 1, [new(.4f, .5f, .6f), new(.2f, .2f, .2f)], 8, 4);
+    Scene Wet(bool live, float x)
+    {
+        var scene = Street("clear", x);
+        scene.Environment = new EnvironmentLighting(sky);
+        if (live) scene.LiveReflections.Add(puddle);
+        return scene;
+    }
+    host.Prepare(Wet(true, 0));
+    host.BuildPrepared(wait: true);
+    host.Draw(menu);
+    Quiet(host, "A live reflection that starts and ends", () =>
+    {
+        foreach (bool live in new[] { false, true, false, true })
+        {
+            for (int i = 0; i < 4; i++) host.Draw(Wet(live, i * .1f));
+            Expect(host.LiveReflections == (live ? 1 : 0) && host.LiveReflectionFaces.Drawn > 0 == live, "The probe follows the scene.");
+        }
+        host.ResetHistory();
+        host.Draw(Wet(true, 0));
+        Expect(host.LiveReflectionFaces == (6, 6), $"A seek drew {host.LiveReflectionFaces}.");
     });
 }
 

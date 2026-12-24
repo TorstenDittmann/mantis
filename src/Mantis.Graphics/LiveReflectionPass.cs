@@ -20,7 +20,7 @@ public partial class GpuHost
         public readonly bool[] Moved = new bool[6];
         public readonly CameraView[] Views = new CameraView[6];
         public nint Light, Texels;
-        public readonly nint[] Kernels = new nint[LiveReflection.Levels];
+        public nint[] Kernels = [];
     }
 
     // A batch that has been the same for at least two frames can be kept. Bits name the faces that keep it.
@@ -59,6 +59,8 @@ public partial class GpuHost
     private EnvironmentAtlas? _liveReflectionImage;
     // Targets that one face after another uses, by size.
     private readonly Dictionary<int, ViewTarget> _liveWork = [];
+    // Blur programs by size. They stay when a scene drops its probes, because the next ones build nothing then.
+    private readonly Dictionary<int, nint[]> _liveBlurs = [];
     private nint _livePackPipeline, _liveRestorePipeline;
     // While a face is drawn: its bit, the layers it shows and whether it draws the scenery that it keeps.
     private int _liveBit, _liveLayers;
@@ -153,10 +155,16 @@ public partial class GpuHost
         var (width, height) = probe.Block;
         faces.Texels = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
             { Size = (uint)(width * height * 8), Usage = GPUBufferUsageFlags.Storage }));
-        string code = ShaderText("livereflection.comp").Replace("const size = 128u;", $"const size = {size}u;")
-            .Replace("const columns = 800u;", $"const columns = {width}u;");
-        for (int level = 0; level < faces.Kernels.Length; level++)
-            faces.Kernels[level] = Kernel(code, level == 0 ? "sharp" : $"blur{level}", 0, 1, false);
+        if (!_liveBlurs.TryGetValue(size, out var kernels))
+        {
+            string code = ShaderText("livereflection.comp").Replace("const size = 128u;", $"const size = {size}u;")
+                .Replace("const columns = 800u;", $"const columns = {width}u;");
+            kernels = new nint[LiveReflection.Levels];
+            _liveBlurs.Add(size, kernels);
+            for (int level = 0; level < kernels.Length; level++)
+                kernels[level] = Kernel(code, level == 0 ? "sharp" : $"blur{level}", 0, 1, false);
+        }
+        faces.Kernels = kernels;
         if (!_liveWork.ContainsKey(size))
         {
             var work = new ViewTarget(_localLights)
@@ -541,7 +549,6 @@ public partial class GpuHost
         }
         ReleaseTarget(faces.Light);
         ReleaseGPUBuffer(_device, faces.Texels);
-        foreach (nint kernel in faces.Kernels) ReleaseGPUComputePipeline(_device, kernel);
     }
 
     private void ReleaseLiveReflections(bool pipelines)
@@ -558,6 +565,10 @@ public partial class GpuHost
         _liveStill.Clear();
         _liveReflectionImage = null;
         if (!pipelines) return;
+        foreach (var kernels in _liveBlurs.Values)
+            foreach (nint kernel in kernels)
+                if (kernel != 0) ReleaseGPUComputePipeline(_device, kernel);
+        _liveBlurs.Clear();
         if (_livePackPipeline != 0) ReleasePipeline(_livePackPipeline);
         if (_liveRestorePipeline != 0) ReleasePipeline(_liveRestorePipeline);
         _livePackPipeline = _liveRestorePipeline = 0;
