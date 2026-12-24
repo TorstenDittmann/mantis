@@ -13,7 +13,7 @@ namespace MantisProject;
 /// <param name="way">Where the rope runs, from the tent to the end.</param>
 internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
 {
-    private const float High = 1.05f;
+    private const float High = 1.30f;
     /// <summary>Metres along the rope, and beside it to the right.</summary>
     public float Along { get; private set; }
     public float Aside { get; private set; }
@@ -47,9 +47,21 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         }
         if (_pace > .4f && _tick % 40 == 0) world.Say("step", hero.Feet, Vector3.UnitY, .6f, "hero", "snow");
         Dogs(world); Come(world);
-        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .45f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.35f : 1.62f, 0); _eye += (eye - _eye) * .2f; hero.Eye = _eye; hero.Speed = _pace; hero.Roll = Gust * .05f * SinCos(_tick * .13).Sin;
+        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .30f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.35f : 1.62f, 0); _eye += (eye - _eye) * .2f; hero.Eye = _eye; hero.Speed = _pace; hero.Roll = Gust * .05f * SinCos(_tick * .13).Sin;
+        Hands(world);
         if (Along > Whole - .6f && Holds) { hero.Roll = 0; world.Be(new Walk()); }
     }
+
+    // Hand over hand. One hand always holds, and in a gust both do, with the weight of the body on them.
+    private float _left, _right;
+    private void Hands(World world)
+    {
+        if (!Holds) { _left = _right = 0; return; } var limbs = world.Hero.Limbs; float t = world.Tick / 60f; var (_, ahead) = On(Along); var out_ = new Vector3(-ahead.Z, 0, ahead.X); if (_left == 0) (_left, _right) = (Along + .55f, Along + .22f);
+        if (_braced) { limbs.GripWorld(world, true, Line(world, Along + .52f, t), -ahead, out_ * -.35f + Vector3.UnitY * .8f - ahead * .3f, "stick", 2.4f); limbs.GripWorld(world, false, Line(world, Along + .22f, t), ahead, out_ * .7f + Vector3.UnitY * .6f, "stick", 2.4f); (_left, _right) = (Along + .52f, Along + .22f); return; }
+        // A hand lets go when the body has passed it, and reaches for a new place.
+        if (_left < Along + .16f) { _left = Along + .62f; } limbs.GripWorld(world, true, Line(world, _left, t), -ahead, out_ * -.35f + Vector3.UnitY * .8f - ahead * .3f, "stick", 1.8f);
+    }
+    private Vector3 Line(World world, float along, float time) { along = Math.Clamp(along, 0, Whole); var (at, _) = On(along); float sway = .05f + .07f * Gust, taut = Holds ? Math.Clamp(MathF.Abs(along - Along - .35f) / 1.4f, 0, 1) : 1, shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; return world.Level.On(at.X, at.Z) + new Vector3(0, High + sway * taut * MathF.Sin(along * .8f + time * 5) + shake, 0); }
 
     // One dog after another is silent.
     private void Dogs(World world)
@@ -81,8 +93,9 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // Only a few metres of it are seen.
-        var maker = new Maker(); float from = MathF.Max(0, Along - 3), to = MathF.Min(Whole, Along + 9), sway = .06f + .1f * Gust, time = sight.Seconds; var last = Point(from); for (float at = from + .6f; at <= to; at += .6f) { var next = Point(at); maker.Beam(Finish.Rope, last, next, .022f, .022f, Maker.Tone(0xb8a070)); last = next; }
+        var maker = new Maker(); float from = MathF.Max(0, Along - 3), to = MathF.Min(Whole, Along + 9), sway = .06f + .1f * Gust, time = sight.Seconds; var last = Point(from); for (float at = from + .2f; at <= to; at += .2f) { var next = Point(at); maker.Beam(Finish.Rope, last, next, .022f, .022f, Maker.Tone(0xb8a070)); last = next; }
         foreach (var (finish, mesh) in maker.Done(true)) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = $"rope-{finish}" });
-        Vector3 Point(float along) { var (at, _) = On(along); float shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; return world.Level.On(at.X, at.Z) + new Vector3(0, High + sway * MathF.Sin(along * .8f + time * 5) + shake, 0); }
+        world.Hero.Limbs.Draw(scene, world, sight);
+        Vector3 Point(float along) => Line(world, along, time);
     }
 }

@@ -53,8 +53,9 @@ internal static class ElderSkin
     private static float Slit(float a, float v) { float x = a * 5 + .22f * Sin(v * 3 + a * 9), d = (x - Round(x)) / .13f; return Exp(-d * d) * Smooth(.05f, .30f, v) * Smooth(.95f, .70f, v); }
     private static void Neck1(ElderFlesh to, int columns, int rows) => to.Sheet(columns, rows, true, (u, v) =>
     {
-        float way = -u * Tau, y = High - .035f + (Neck - High + .05f) * v, r = .150f + .048f * Sin(PI * Math.Clamp(v * .92f + .06f, 0, 1)) - .03f * v; float a = way * Sides / Tau; a -= Round(a);
-        r *= 1 + .05f * Cos(way * Sides); float slit = Slit(a, v); r += -.013f * slit + .004f; r += .008f * (Grain.Folds(new(Out(way).X * 3, y * 22, Out(way).Z * 3), 2) - .7f); return Out(way) * r + new Vector3(0, y, 0);
+        float way = -u * Tau, y = High - .035f + (Neck - High + .05f) * v, r = .172f + .036f * Sin(PI * Math.Clamp(v * 1.05f - .02f, 0, 1)) - .058f * Pow(v, 1.6f) - .060f * Pow(1 - Math.Min(1, v / .22f), 2); float a = way * Sides / Tau; a -= Round(a);
+        // Under the skin ten cords run up from the staves, cross over and hold the head. Every gill is a flap that overlaps the next one.
+        r *= 1 + .05f * Cos(way * Sides); float slit = Slit(a, v), body = Smooth(0, .15f, v) * Smooth(1, .85f, v), one = Pow(Abs(Cos(way * 5 + v * 1.5f)), 6), two = Pow(Abs(Cos(way * 5 - v * 1.5f + 1.1f)), 6), x = a * 5 + .22f * Sin(v * 3 + a * 9); x -= Floor(x); r += body * (.013f * Math.Max(one, two) + .013f * Pow(1 - x, 2.2f) - .017f * slit) + .003f * Sin(v * 40 + 3 * Grain.At(new(way * 2, v * 3, 1))) * body; r += .008f * (Grain.Folds(new(Out(way).X * 3, y * 22, Out(way).Z * 3), 2) - .7f); return Out(way) * r + new Vector3(0, y, 0);
     }, (_, v) => v < .5f ? new(Spine + SpineCount - 1, 1 - 2 * v, Throat, 2 * v) : new(Throat, 2 - 2 * v, Skull, 2 * v - 1), (u, v, p) => { float a = -u * Sides; a -= Round(a); float slit = Slit(a, v); return Paint(Gill, 1 - .75f * slit - .4f * Smooth(.2f, 0, v) - .3f * Smooth(.75f, 1, v), .2f, slit); }, new(1.1f, .2f));
 
     /// <summary>The bulb below the barrel, that the legs grow out of like roots.</summary>
@@ -96,7 +97,7 @@ internal static class ElderSkin
         {
             // Y points out of the globe, away from its tube. A lid covers one half on the side of Z.
             if (tissue == Ball) to.Sheet(sides * 2, sides, true, (u, v) => { var (s, c) = SinCos(-u * Tau); float t = PI * (1 - v); return new Vector3(c * Sin(t), Cos(t), s * Sin(t)) * r; }, (_, _) => new(bone, 1), (u, v, p) => Paint(Ball, p.Y / r * .5f + .5f, u, 0), new(.2f, .1f));
-            else to.Sheet(sides * 2, Math.Max(3, sides * 2 / 3), false, (u, v) => { float t = PI * u, w = PI * .56f * v; var (s, c) = SinCos(t); var (sw, cw) = SinCos(w); float thick = r * (1 + .07f * Exp(-Pow(v / .10f, 2)) - .02f * v + .015f * Sin(v * 24)); return new Vector3(c, s * sw * half * half, s * cw * half) * thick; }, (_, _) => new(bone, 1), (u, v, p) => Paint(Lid, .75f + .25f * v, .7f), new(.1f, .06f), flip: half > 0);
+            else to.Sheet(sides * 2, Math.Max(3, sides * 2 / 3), false, (u, v) => { float t = PI * u, w = PI * .56f * v - .55f * (1 - v) * Pow(Abs(Cos(t)), 5); var (s, c) = SinCos(t); var (sw, cw) = SinCos(w); float fold = Pow(Abs(Sin(v * 13 + 1.4f * Sin(u * 5 + 1) + 1.2f * Grain.At(new(u * 5, v * 3, side)))), .6f), thick = r * (1.02f + .20f * Exp(-Pow((v - .10f) / .07f, 2)) * (.8f + .4f * Grain.At(new(u * 9, side, 3))) + .15f * fold * Smooth(.10f, .3f, v) + .05f * Grain.Cloud(new(u * 14, v * 9, side), 2)); return new Vector3(c, s * sw * half * half, s * cw * half) * thick; }, (_, _) => new(bone, 1), (u, v, p) => Paint(Lid, Math.Clamp(.35f + .65f * Pow(Abs(Sin(v * 13 + 1.4f * Sin(u * 5 + 1) + 1.2f * Grain.At(new(u * 5, v * 3, side)))), .6f), 0, 1), .7f, 1 - Smooth(.06f, .18f, v)), new(.1f, .06f), flip: half > 0);
         }
     }
 

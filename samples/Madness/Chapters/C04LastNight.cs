@@ -30,8 +30,8 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     }
     private static IEnumerable<Func<bool>> Knife(World w)
     {
-        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table - new Vector3(0, LabTent.Low, 0), 0).Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); var before = w.Air; w.Blow(w.Air with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f, Snow = 0, Drift = 0 }, 2); CampGround.Of(w).Shut = true; if (w.Find<Person>("lake") is { } lake) { lake.Put(w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0), 1.57f); lake.Act("cut"); }; if (w.Find<Person>("atwood") is { } atwood) atwood.Put(w.Level.On(Plan.Mess.X, Plan.Mess.Z), 1); w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
-        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .72f; w.Play("wrong", 1); w.Speak(Lines04.Alive); yield return w.Walking(); CampGround.Of(w).Shut = false; w.Find<Person>("lake")?.Act(null); w.Blow(before with { Cloud = .8f }, 3); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
+        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table - new Vector3(0, LabTent.Low, 0), 0).Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); var before = w.Air; w.Blow(w.Air with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f, Snow = 0, Drift = 0 }, 2); CampGround.Of(w).Shut = true; if (w.Find<Person>("lake") is { } lake) { lake.Put(w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0), 1.57f); lake.Stop().Act("dissect"); } if (w.Find<Person>("atwood") is { } atwood) { atwood.Put(w.Level.On(Plan.Lab.X - .95f, Plan.Lab.Z + 1.25f), 1.35f); atwood.Stop().Act("write"); } w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
+        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .72f; w.Play("wrong", 1); w.Speak(Lines04.Alive); w.Find<Person>("lake")?.Act("lake-still"); w.Find<Person>("atwood")?.Act("frozen"); yield return w.Walking(); w.Find<Person>("atwood")?.Act(null); CampGround.Of(w).Shut = false; w.Find<Person>("lake")?.Act(null); w.Blow(before with { Cloud = .8f }, 3); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Build(World w)
     {
@@ -50,7 +50,9 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         w.Blow(w.Air with { Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .9f, Cloud = 1, SunHeight = 4 }, 20); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
         w.Speak(Lines04.Empty); var tent = w.Level.On(-10, -18); w.Aim("Get back to the tent", tent); yield return w.Near(tent, 5);
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
-        w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
+        w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
+        // The first comes alone, crosses the light of the tents and counts the shots. Then two more, whether it lives or not.
+        if (kin.Length > 0) { kin[0].Attack(5.5f); kin[0].Fight.Duel = true; yield return () => !kin[0].Foe || kin[0].Fight.Beaten; yield return w.After(4); } for (int i = 1; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
         yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
     }
 }

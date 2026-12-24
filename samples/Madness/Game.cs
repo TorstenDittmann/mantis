@@ -77,7 +77,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch([.. _world.Chapter.Packs, Desk.Pack], all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
     }
@@ -98,7 +98,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
-        float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; scene.DepthOfField = null;
+        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)

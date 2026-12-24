@@ -109,27 +109,25 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
         _threads = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.030f, .034f, .022f, 1), 0, .04f) { Translucency = new(.10f, .11f, .06f) } }, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
     }
 
+    /// <summary>A picture of the slate: "bore" with its colour or with its slope and height, "borewear" with how rough it is, or "borefine" for a close look.</summary>
+    public static TextureMap Picture(string name, bool color = false) { var maps = Stock.Of("deep").Scene("deep_bore").Primitives.First(p => p.MaterialName == name).Mesh.Maps!; return (color ? maps.BaseColor! : maps.MetallicRoughness!) with { Anisotropy = 8 }; }
     /// <summary>The slate of the tunnels. Set "dots" and "trail" as in <see cref="Burrows"/>.</summary>
-    public static ShaderMaterial Material()
-    {
-        var scene = Stock.Of("deep").Scene("deep_bore"); SurfaceMaps Of(string name) => scene.Primitives.First(p => p.MaterialName == name).Mesh.Maps!; TextureMap Sharp(TextureMap map) => map with { Anisotropy = 8 };
-        return Stock.Of("deep").Surface("deep_bore_slate").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back })
-            .With("stone", Sharp(Of("bore").BaseColor!)).With("stonedata", Sharp(Of("bore").MetallicRoughness!)).With("worn", Sharp(Of("borewear").MetallicRoughness!)).With("fine", Sharp(Of("borefine").MetallicRoughness!));
-    }
+    public static ShaderMaterial Material() => Stock.Of("deep").Surface("deep_bore_slate").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back })
+        .With("stone", Picture("bore", true)).With("stonedata", Picture("bore")).With("worn", Picture("borewear")).With("fine", Picture("borefine"));
 
     /// <summary>What the torch does in a wet tunnel. Call it once a frame.</summary>
     public static void Shine(World world, in Sight sight, Path path)
     {
         // What the torch lights shines back from everything that is wet. Down a long tunnel the rim of the beam lights the walls all the way, and they light each other.
-        if (world.Hero.Lit && path.Near(sight.Eye).Item2 < 12)
+        if (world.Hero.Lit && path.Near(sight.Eye).Off < 32)
         {
             const float Reach = 40; float far = world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * Reach, out var hit) ? hit.Fraction * Reach : Reach; var warm = new Vector3(1, .82f, .60f);
-            if (far < Reach) sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.1f, .2f + far * .12f), warm * (MathF.Min(1, far / 4) * 640 / (12 + far * far)), 20) with { Specular = 1, Scatter = 0 });
+            if (far < Reach) sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.1f, .2f + far * .12f), warm * (MathF.Min(1, far / 4) * 900 / (12 + far * far)), 26) with { Specular = 1, Scatter = 0 });
             // They stand off the middle, each to another side, or their highlights would look like lamps in a row.
-            foreach (var (ahead, side, up, strong) in ((float, float, float, float)[])[(4, .9f, 1.5f, 1.8f), (7.5f, -.7f, 3.2f, 4), (12, .5f, 2.6f, 6), (18, -.6f, 2.2f, 8), (26, .4f, 3, 10)])
+            foreach (var (ahead, side, up, strong) in ((float, float, float, float)[])[(4, .9f, 1.5f, 3.4f), (7.5f, -.7f, 3.2f, 7), (12, .5f, 2.6f, 10), (18, -.6f, 2.2f, 13), (26, .4f, 3, 16)])
             {
                 float share = Math.Clamp((far - ahead) / 4, 0, 1); if (share <= 0) continue; float s = path.Near(sight.Eye + sight.Forward * ahead).S;
-                sight.Lights.Add(LocalLight.Point(path.At(s) + path.Right(s) * side + new Vector3(0, up, 0), warm * (strong * share), 10) with { Specular = .6f, Scatter = 0 });
+                sight.Lights.Add(LocalLight.Point(path.At(s) + path.Right(s) * side + new Vector3(0, up, 0), warm * (strong * share), 13) with { Specular = .3f, Scatter = 0 });
             }
         }
     }

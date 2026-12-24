@@ -241,7 +241,7 @@ internal sealed class Halls : Place
         {
             var way = Vector3.Normalize(sight.Forward + right * x + up * y); if (!world.Level.Rigid.CastRay(sight.Eye, sight.Eye + way * 30, out var hit, Still_)) continue; float far = hit.Fraction * 30, spread = .3f + far * .3f;
             // As if the lit spot were a lamp that lies a little before the wall.
-            sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.6f, .35f + far * .22f), new Vector3(1, .80f, .58f) * (strength * share * 4.2f / (1 + far * far * .012f)), 9 + spread) with { Specular = 0, Scatter = .05f });
+            sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.6f, .35f + far * .22f), new Vector3(1, .80f, .58f) * (strength * share * 9f * MathF.Min(1, .25f + far * .25f) / (1 + far * far * .012f)), 9 + spread) with { Specular = 0, Scatter = .05f });
         }
     }
 

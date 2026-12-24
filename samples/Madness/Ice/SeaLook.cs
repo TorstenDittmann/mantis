@@ -7,22 +7,20 @@ namespace MantisProject;
 /// <summary>How the sea of chapter 1 looks: water, floes, brash ice, the boats, the pack out to the horizon, and what passes below.</summary>
 internal sealed class SeaLook(Sea sea)
 {
-    private WaterGeometry? _water; private readonly List<(Floe Floe, Mesh Mesh)> _drift = []; private readonly List<Mesh> _held = []; private readonly Mesh[] _far = new Mesh[5]; private readonly Instance[][] _pack = new Instance[5][];
-    private readonly Mesh[] _bits = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below;
+    private WaterGeometry? _water; private readonly Mesh[] _far = new Mesh[5]; private readonly Instance[][] _pack = new Instance[5][];
+    private readonly Mesh[] _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below;
 
     public IEnumerable<float> Load(World world)
     {
-        _drift.Clear(); _held.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
-        // The closed pack does not move, so it is one mesh for every sixty floes.
-        var shape = new Shape(); int n = 0; foreach (var floe in sea.Floes.ToArray()) { if (!floe.Held) { _drift.Add((floe, Cake(floe))); continue; } shape.Frame = floe.Pose(1); Cake(shape, floe.Rim, floe.Thick, floe.Seed, 1); if (++n % 60 == 0) { _held.Add(shape.Build(Looks.Ice)); shape = new(); yield return .2f; } }
-        if (shape.Triangles > 0) _held.Add(shape.Build(Looks.Ice)); yield return .3f;
+        _cakes.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
+        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); cake.Made[1] = Make(floe, 1); _cakes.Add(cake); if (++n % 24 == 0) yield return .3f * n / sea.Floes.Count; }
         for (int k = 0; k < 5; k++)
         {
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
-            var one = new Shape(); Cake(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Ice); _pack[k] = Pack(k);
+            var one = new Shape(); FloeShape.Add(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Floe); _pack[k] = Pack(k);
         }
         yield return .4f;
-        for (int k = 0; k < 4; k++) { var bit = new Shape { Tone = new(k == 0 ? .2f : .8f, .55f, 0, 1) }; bit.Lump(default, new(.5f, .3f, .42f), (uint)k + 3, .42f, 9, 6, .55f); _bits[k] = bit.Build(Looks.Ice); }
+        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe); }
         // Brash lies where floes grind on each other.
         for (int j = 0; j < 460; j++) for (int i = 0; i < 260; i++)
         {
@@ -30,34 +28,36 @@ internal sealed class SeaLook(Sea sea)
             var at = new Vector3(x, 0, z); float gap = 99; foreach (var floe in sea.Floes) gap = MathF.Min(gap, Sea.Gap(floe, at)); if (gap is < .05f or > 1.6f) continue; float s = SeededNoise.At(i, j, 4, 91); _brash.Add((at, .16f + .75f * s * s * MathF.Min(1, gap), SeededNoise.At(i, j, 5, 91) * MathF.Tau, (int)(SeededNoise.At(i, j, 6, 91) * 4)));
         }
         yield return .5f;
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .55f, .5f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .25f, .8f) }; yield return .6f;
     }
 
-    // ---- A cake of ice: trodden snow with a raised rim above, a waist at the waterline, and a blue foot below it.
+    // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
 
-    private static Mesh Cake(Floe floe) { var shape = new Shape(); Cake(shape, floe.Rim, floe.Thick, floe.Seed, 2); return shape.Build(Looks.Ice); }
-    /// <param name="fine">0 for the distance, 2 for what one can step on.</param>
-    private static void Cake(Shape shape, Vector2[] rim, float thick, uint seed, int fine)
+    private sealed class Cake(Floe floe) { public readonly Floe Floe = floe; public readonly Mesh?[] Made = new Mesh?[3]; public Task<Mesh>? Soon;
+        /// <summary>What was ground off its edge and swims around it: where on the floe's own plane, how large, which way round.</summary>
+        public readonly (Vector2 At, float Size, float Turn, int Kind)[] Crumbs = Crumble(floe); }
+    private static (Vector2, float, float, int)[] Crumble(Floe floe)
     {
-        // The outline with its corners rounded.
-        var line = new List<Vector2>(); float step = fine == 0 ? 3 : fine == 1 ? 1.4f : .7f;
-        for (int i = 0; i < rim.Length; i++) { Vector2 a = rim[i], b = rim[(i + 1) % rim.Length]; int n = Math.Max(1, (int)MathF.Round(Vector2.Distance(a, b) / step)); for (int k = 0; k < n; k++) line.Add(Vector2.Lerp(a, b, k / (float)n)); }
-        int count = line.Count; if (Sea.Area(line) > 0 && Turns(line) < 0) line.Reverse(); if (fine > 0) { var old = line.ToArray(); for (int i = 0; i < count; i++) line[i] = old[i] * .6f + (old[(i + 1) % count] + old[(i + count - 1) % count]) * .2f; }
-        float top = thick / 2, sea = thick / 2 - thick * .26f; var noise = new Vector2(seed % 977, seed % 613);
-        float High(Vector2 p, float r) => top + .10f * (SeededNoise.Fractal(p * .45f + noise, 3, 61) - .5f) * MathF.Min(1, (1 - r) * 6) + .055f * MathF.Exp(-(r - .93f) * (r - .93f) / .0016f) * SeededNoise.Value(p * .8f + noise, 62);
-        ReadOnlySpan<float> rings = fine == 0 ? [.6f, .97f] : fine == 1 ? [.4f, .75f, .92f, .985f] : [.2f, .4f, .6f, .78f, .88f, .93f, .97f, .995f];
-        uint heart = Top(default, 0), first = 0; for (int r = 0; r < rings.Length; r++) { uint row = 0; for (int i = 0; i <= count; i++) { uint id = Top(line[i % count] * rings[r], rings[r]); if (i == 0) row = id; } for (uint i = 0; i < count; i++) if (r == 0) shape.Face(heart, row + i, row + i + 1); else { shape.Face(first + i, row + i, row + i + 1); shape.Face(first + i, row + i + 1, first + i + 1); } first = row; }
-        uint Top(Vector2 p, float r) { const float e = .08f; float h = High(p, r); var n = new Vector3(High(p - new Vector2(e, 0), r) - High(p + new Vector2(e, 0), r), 2 * e, High(p - new Vector2(0, e), r) - High(p + new Vector2(0, e), r)); if (r > .98f) { var o = Vector2.Normalize(p); n = Vector3.Normalize(n) + new Vector3(o.X, 0, o.Y) * .5f; } return shape.Point(new(p.X, h, p.Y), n, p + noise, new(1, .2f, 0, 1)); }
-        // The side, from the rim down to the edge of the foot.
-        (float Out, float Y, float Snow, float Blue, float Up)[] side = fine == 0 ? [(.99f, top - .03f, .8f, .2f, .3f), (1.0f, sea - .2f, 0, .7f, 0), (.9f, -top, 0, .9f, -.4f)] : [(.998f, top - .03f, .9f, .15f, .6f), (1.004f, top - .11f, .5f, .25f, .1f), (.992f, sea + .07f, .05f, .5f, -.15f), (.975f, sea - .02f, 0, .75f, .2f), (1.02f, sea - .14f, 0, .55f, .9f), (1.05f, sea - .34f, 0, .7f, .5f), (1.02f, -top * .55f, 0, .9f, -.3f), (.93f, -top, 0, 1, -.8f)];
-        float along = 0; uint begin = 0; for (int i = 0; i <= count; i++)
+        var rim = floe.Rim; var list = new List<(Vector2, float, float, int)>(); int seed = (int)(floe.Seed % 99991); float all = 0; for (int i = 0; i < rim.Length; i++) all += Vector2.Distance(rim[i], rim[(i + 1) % rim.Length]); float s = 0;
+        for (int i = 0; i < rim.Length; i++)
         {
-            var p = line[i % count]; if (i > 0) along += Vector2.Distance(p, line[i - 1]); var d = line[(i + 1) % count] - line[(i + count - 1) % count]; var o = Vector2.Normalize(new Vector2(-d.Y, d.X)); if (Vector2.Dot(o, p) < 0) o = -o; float size = p.Length(), bite = fine == 0 ? 0 : .13f * (SeededNoise.Value(new Vector2(i * 1.7f % (count * 1.7f), seed % 91), 63) - .5f);
-            for (int k = 0; k < side.Length; k++) { var (out_, y, snow, blue, up) = side[k]; var q = p + o * ((out_ - 1) * 4 + (k > 0 ? bite * MathF.Min(1, k * .5f) : 0)); uint id = shape.Point(new(q.X, y + (k is > 0 and < 3 ? bite * .2f : 0), q.Y), new(o.X, up, o.Y), new(along + noise.X, y + noise.Y), new(snow, blue, 0, k > 5 ? .5f : 1)); if (i == 0 && k == 0) begin = id; }
+            Vector2 a = rim[i], b = rim[(i + 1) % rim.Length], way = Vector2.Normalize(b - a), o = new(-way.Y, way.X); if (Vector2.Dot(o, (a + b) / 2) < 0) o = -o; float long_ = Vector2.Distance(a, b);
+            for (float t = 0; t < long_; t += .028f) { int k = list.Count + (int)(t * 100) * 7 + i * 5003; float R(int n) => SeededNoise.At(k, n, seed, 94); float thick = FloeShape.Murk(new Vector2(s + t, seed % 77) * .55f, 3, 95), r = R(3); if (R(1) > (thick - .38f) * 4.2f) continue; float out_ = -.16f + 1.5f * R(2) * R(2) * thick; list.Add((a + way * t + o * out_, .018f + .15f * r * r * r * r * r, R(4) * MathF.Tau, (int)(R(5) * 4))); } s += long_;
         }
-        uint rows = (uint)side.Length; for (uint i = 0; i < count; i++) for (uint k = 0; k + 1 < rows; k++) { uint a = begin + i * rows + k; shape.Face(a, a + 1, a + rows + 1); shape.Face(a, a + rows + 1, a + rows); }
+        return [.. list];
     }
-    private static float Turns(List<Vector2> p) { float sum = 0; for (int i = 0; i < p.Count; i++) { var (a, b) = (p[i], p[(i + 1) % p.Count]); sum += b.X * a.Y - a.X * b.Y; } return sum; }
+    /// <summary>The shader wants to know which way a floe lies, so that its pattern turns with it.</summary>
+    private static Vector4 Lies(Quaternion turn, float swell = 0) { var x = Vector3.Normalize(Vector3.Transform(Vector3.UnitX, turn) * new Vector3(1, 0, 1)); return new(x.X, x.Z, 1 + swell, 1); }
+    // The height of the sea at the corner of a floe that is nearest to the eye.
+    private float Swell(Floe floe, Vector3 at, Quaternion turn, Vector3 eye) { float best = float.MaxValue; var where = at; foreach (var p in floe.Rim) { var q = at + Vector3.Transform(new(p.X, 0, p.Y), turn); float far = Vector3.DistanceSquared(q, eye); if (far < best) (best, where) = (far, q); } return Math.Clamp(sea.Height((where * 3 + at) / 4), -.4f, .4f); }
+    private static readonly Vector4 Loose = new(1, 0, 0, 1);
+    private readonly List<Cake> _cakes = [];
+    private static Mesh Make(Floe floe, int fine) { var shape = new Shape(); FloeShape.Add(shape, floe.Rim, floe.Thick, floe.Seed, fine, floe.Flat); return shape.Build(Looks.Floe); }
+    private Mesh Pick(Cake cake, float gap)
+    {
+        int fine = gap < 17 ? 2 : gap < 60 ? 1 : 0; if (cake.Made[fine] is { } made) return made; if (fine < 2 || Studio.Stage != null) return cake.Made[fine] = Make(cake.Floe, fine);
+        if (cake.Soon is { IsCompletedSuccessfully: true } done) { cake.Soon = null; return cake.Made[2] = done.Result; } _ = Looks.Floe; cake.Soon ??= Task.Run(() => Make(cake.Floe, 2)); return cake.Made[1] ??= Make(cake.Floe, 1);
+    }
 
     // The pack beyond the reach of any boat, closed in some places and open in others.
     private static Instance[] Pack(int kind)
@@ -66,8 +66,8 @@ internal sealed class SeaLook(Sea sea)
         for (int j = -14; j < 110; j++) for (int i = -80; i < 80; i++)
         {
             float x = (i + SeededNoise.At(i, j, 1, 41)) * 13, z = (j + SeededNoise.At(i, j, 2, 41)) * 13 - 10; if (SeededNoise.Hash(i, j, 3, 41) % 5 != kind) continue; var (far, _, _) = South.Find(x, z); if (far < 86 && z > -14 || MathF.Abs(x - 10) < 40 && z is > 232 and < 300 || x * x + (z - 330) * (z - 330) < 70 * 70) continue;
-            float ground = South.Height(x, z); if (ground > -1.2f || z < South.Edge(x) + 14) continue; float open = SeededNoise.Fractal(new Vector2(x, z) / 160, 3, 43); if (open < .40f + .25f * South.Smooth(250, 900, z) - .06f * SeededNoise.At(i, j, 6, 41)) continue; float s = .75f + 1.0f * SeededNoise.At(i, j, 4, 41);
-            list.Add(new(Matrix4x4.CreateScale(s, .9f, s) * Matrix4x4.CreateRotationY(SeededNoise.At(i, j, 5, 41) * MathF.Tau) * Matrix4x4.CreateTranslation(x, .31f - .6f + .02f, z), Vector4.One));
+            float ground = South.Height(x, z); if (ground > -1.2f || z < South.Edge(x) + 14) continue; float open = FloeShape.Murk(new Vector2(x, z) / 160, 3, 43); if (open < .40f + .25f * South.Smooth(250, 900, z) - .06f * SeededNoise.At(i, j, 6, 41)) continue; float s = .75f + 1.0f * SeededNoise.At(i, j, 4, 41);
+            list.Add(new(Matrix4x4.CreateScale(s, .9f, s) * Matrix4x4.CreateRotationY(SeededNoise.At(i, j, 5, 41) * MathF.Tau) * Matrix4x4.CreateTranslation(x, .31f - .6f + .02f, z), Lies(Quaternion.CreateFromAxisAngle(Vector3.UnitY, SeededNoise.At(i, j, 5, 41) * MathF.Tau))));
         }
         return [.. list];
     }
@@ -75,17 +75,27 @@ internal sealed class SeaLook(Sea sea)
     public void Draw(Scene scene, World world, in Sight sight)
     {
         if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
-        foreach (var mesh in _held) scene.Batches.Add(new(mesh, still) { StaticTransforms = true, Id = "ice_pack" }); for (int k = 0; k < 5; k++) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
-        foreach (var (floe, mesh) in _drift) if (!floe.Gone) scene.Batches.Add(new(mesh, [new(floe.Pose(sight.Blend), Vector4.One)]) { Id = "ice_floe" }); foreach (var floe in sea.Floes) if (!floe.Held && !_drift.Exists(d => d.Floe == floe)) _drift.Add((floe, Cake(floe))); _drift.RemoveAll(d => d.Floe.Gone);
+        for (int k = 0; k < 5; k++) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
+        foreach (var floe in sea.Floes) if (!_cakes.Exists(c => c.Floe == floe)) _cakes.Add(new(floe)); _cakes.RemoveAll(c => c.Floe.Gone);
+        foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Pick(cake, gap), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe" }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
+        // Crumbs of ice swim along every edge that is near.
+        var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float Level(Vector3 p) { var key = ((int)MathF.Floor(p.X * .8f), (int)MathF.Floor(p.Z * .8f)); if (!levels.TryGetValue(key, out float h)) levels[key] = h = sea.Height(new((key.Item1 + .5f) / .8f, 0, (key.Item2 + .5f) / .8f)); return h; }
+        foreach (var cake in _cakes)
+        {
+            var (at, turned) = cake.Floe.Place(sight.Blend); if (Vector3.Distance(at, sight.Eye) - cake.Floe.Radius > 16) continue; var x = Vector3.Transform(Vector3.UnitX, turned); float yaw = MathF.Atan2(-x.Z, x.X); var (sin, cos) = MathF.SinCos(yaw);
+            foreach (var (p, size, turn, kind) in cake.Crumbs) { var q = new Vector3(at.X + p.X * cos + p.Y * sin, 0, at.Z - p.X * sin + p.Y * cos); float far = Vector2.Distance(new(q.X, q.Z), new(sight.Eye.X, sight.Eye.Z)); if (far > 16 || far > 7 && size < .035f || Inside(q)) continue; q.Y = Level(q) - size * .12f; crumbs[kind].Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(turn * 5) * Matrix4x4.CreateRotationY(turn + yaw) * Matrix4x4.CreateTranslation(q), Loose)); }
+        }
+        for (int k = 0; k < 4; k++) if (crumbs[k].Count > 0) scene.Batches.Add(new(_crumb[k], [.. crumbs[k]]) { Passes = RenderPass.Color, Id = "ice_crumb" });
+        bool Inside(Vector3 p) { foreach (var boat in sea.Boats) { var l = boat.In(p with { Y = boat.At.Y }); if (MathF.Abs(l.Z) < Whaleboat.Long / 2 && MathF.Abs(l.X) < Whaleboat.Beam(l.Z / Whaleboat.Long * 2) + .05f) return true; } return false; }
         // Brash bobs, and makes way for a hull.
-        var bits = new List<Instance>[] { [], [], [], [] };
+        var bits = new List<Instance>[] { [], [], [], [], [], [], [], [] };
         foreach (var (at, size, turn, kind) in _brash)
         {
             var p = at; float dx = p.X - sight.Eye.X, dz = p.Z - sight.Eye.Z, far = dx * dx + dz * dz; if (far > 130 * 130 || far > 45 * 45 && size < .3f) continue; float tilt = 0; if (far < 50 * 50) { float a = sea.Height(p), b = sea.Height(p + new Vector3(.4f, 0, 0)); p.Y = a; tilt = (b - a) * 2; }
             foreach (var boat in sea.Boats) { var local = boat.In(p with { Y = boat.At.Y }); float l = local.Z / (Whaleboat.Long / 2 + size), w = Whaleboat.Beam(Math.Clamp(l, -1, 1)) + size * .5f + .04f; if (MathF.Abs(l) > 1 || MathF.Abs(local.X) > w) continue; var side = boat.Out(new(local.X < 0 ? -w : w, 0, local.Z)); (p.X, p.Z) = (side.X, side.Z); }
-            bits[kind].Add(new(Matrix4x4.CreateScale(size, size * .8f, size) * Matrix4x4.CreateRotationZ(tilt + .3f * MathF.Sin(turn * 7)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(p + new Vector3(0, -.03f * size, 0)), Vector4.One));
+            bits[far < 14 * 14 ? kind + 4 : kind].Add(new(Matrix4x4.CreateScale(size, size * .8f, size) * Matrix4x4.CreateRotationZ(tilt + .3f * MathF.Sin(turn * 7)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(p + new Vector3(0, -.03f * size, 0)), Loose));
         }
-        for (int k = 0; k < 4; k++) if (bits[k].Count > 0) scene.Batches.Add(new(_bits[k], [.. bits[k]]) { Id = "ice_brash" });
+        for (int k = 0; k < 8; k++) if (bits[k].Count > 0) scene.Batches.Add(new(k < 4 ? _bits[k] : _close[k - 4], [.. bits[k]]) { Id = "ice_brash" });
         foreach (var boat in sea.Boats) BoatLook.Draw(scene, boat, sight);
         if (sea.Below is { } below && _below != null) { var chain = new Instance[15]; var side = Vector3.Normalize(Vector3.Cross(below.Way, Vector3.UnitY)); for (int k = 0; k < 15; k++) { float t = k / 14f, wide = 5.2f * MathF.Pow(MathF.Sin(MathF.Pow(1 - t, 1.5f) * 2.9f + .16f), .7f); var p = below.At - below.Way * (t * 46 - 20) + side * (MathF.Sin(t * 5 - sight.Seconds * .9f) * 3.4f * t) + new Vector3(0, -1.6f * t, 0); chain[k] = new(Matrix4x4.CreateScale(wide, wide * .55f, 3.6f) * Matrix4x4.CreateRotationY(MathF.Atan2(-below.Way.X, -below.Way.Z)) * Matrix4x4.CreateTranslation(p), new(.5f)); } scene.Batches.Add(new(_below, chain) { Id = "below" }); }
         scene.Reflections ??= new ScreenReflections(1, 60); _water.Append(scene, sight.Blend); foreach (var boat in sea.Boats) { var (at, turn) = boat.Place(sight.Blend); _water.AppendHull(scene, boat.Hull, at, turn, sight.Blend); } scene.SortTransparent(sight.Eye);
@@ -95,6 +105,9 @@ internal sealed class SeaLook(Sea sea)
 /// <summary>A whaleboat with everything in it.</summary>
 internal static class BoatLook
 {
+    /// <summary>The steering oar in the world. It turns around the stern, its blade lies along +X, and its loom reaches 2 metres into the boat along -X.</summary>
+    public static Matrix4x4 Sweep(float steer, Matrix4x4 pose) => Matrix4x4.CreateRotationZ(-.21f) * Matrix4x4.CreateRotationY(-MathF.PI / 2 + steer * .24f) * Matrix4x4.CreateTranslation(.10f, 1.0f, Whaleboat.Long / 2 - .02f) * pose;
+
     private static readonly List<Mesh> Parts = []; private static Mesh? _oar, _stump, _sweep;
     public static void Load()
     {
@@ -120,7 +133,7 @@ internal static class BoatLook
         // An oar points along +X from its rowlock. Its flat blade stands upright.
         var oar_ = new Shape(); oar_.Tube([new(-.95f, 0, 0), new(-.75f, 0, 0), new(0, 0, 0), new(2.0f, 0, 0)], t => t < .1f ? .019f : .029f - .006f * t, 8); Blade(oar_, 1.95f, .75f, .085f); oar_.Tube(new(-.12f, 0, 0), new(.12f, 0, 0), .034f, 8); _oar = oar_.Build(Looks.Spar);
         var stump = new Shape(); stump.Tube([new(-.95f, 0, 0), new(0, 0, 0), new(.7f, 0, 0), new(.95f, .01f, 0)], t => t < .1f ? .019f : t > .9f ? .008f : .028f, 7); _stump = stump.Build(Looks.Spar);
-        var sweep = new Shape(); sweep.Tube([new(-1.5f, 0, 0), new(0, 0, 0), new(2.8f, 0, 0)], t => .024f + .010f * MathF.Sin(t * 3), 8); Blade(sweep, 2.7f, 1.1f, .10f); _sweep = sweep.Build(Looks.Spar);
+        var sweep = new Shape(); sweep.Tube([new(-2.05f, 0, 0), new(-1f, 0, 0), new(0, 0, 0), new(2.8f, 0, 0)], t => .024f + .010f * MathF.Sin(t * 3), 8); Blade(sweep, 2.7f, 1.1f, .10f); _sweep = sweep.Build(Looks.Spar);
         static void Blade(Shape s, float from, float length, float wide) { for (int f = -1; f <= 1; f += 2) s.Sheet((u, v) => { float t = f > 0 ? u : 1 - u, w = wide * MathF.Pow(MathF.Sin(Math.Clamp(t * .75f + .06f, 0, 1) * MathF.PI * .62f), .8f), y = (v * 2 - 1) * w; return new(from + t * length, y, f * (.013f * (1 - .6f * t)) * (1 - .7f * MathF.Pow(MathF.Abs(v * 2 - 1), 3))); }, 10, 6, (u, v) => new(v * wide * 2, u * length)); }
     }
 
@@ -138,6 +151,6 @@ internal static class BoatLook
         var pose = boat.Pose(sight.Blend); foreach (var part in Parts) scene.Batches.Add(new(part, [new(pose, Vector4.One)]) { Id = "whaleboat" });
         List<Instance> whole = [], broken = []; for (int i = 0; i < 4; i++) if (boat.Men[i]) (boat.Oars[i] ? whole : broken).Add(new(Oar(boat, i, sight.Blend), Vector4.One)); if (whole.Count > 0) scene.Batches.Add(new(_oar!, [.. whole]) { Id = "oars" }); if (broken.Count > 0) scene.Batches.Add(new(_stump!, [.. broken]) { Id = "stumps" });
         // The steering oar over the stern.
-        var sweep = Matrix4x4.CreateRotationZ(-.20f) * Matrix4x4.CreateRotationY(-MathF.PI / 2 + boat.Steer * .42f) * Matrix4x4.CreateTranslation(.10f, 1.0f, Whaleboat.Long / 2 - .02f) * pose; scene.Batches.Add(new(_sweep!, [new(sweep, Vector4.One)]) { Id = "steering-oar" });
+        var sweep = Sweep(boat.Swings(sight.Blend), pose); scene.Batches.Add(new(_sweep!, [new(sweep, Vector4.One)]) { Id = "steering-oar" });
     }
 }

@@ -20,7 +20,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Beds of slate, schist and lighter quartzite, tilted and folded.
     float fold = p.y + p.x * .05 + 620. * noise2(p.xz / 2600.) + 90. * noise2(p.xz / 430.) + p.z * .11, bed = noise2(vec2(fold / 74. + 2.6 * noise2(p.xz / 900. + p.y / 1100.), 1.)) * .5 * (.4 + noise2(p.xz / 1300. + p.y / 700.)) + noise2(vec2(fold / 17., 4.)) * .3 + noise2(vec2(fold / 5.3, 9.)) * .15;
     vec3 rock = mix(vec3(.013, .016, .022), vec3(.036, .040, .049), smoothstep(.25, .8, bed)); rock = mix(rock, vec3(.062, .065, .072), .4 * smoothstep(.72, .86, noise2(vec2(fold / 120., 20.)) * .7 + noise2(p.xz / 700.) * .3));
-    rock *= (tone * tone * 3.6 + .12) * vec3(.62, .68, .78);
+    rock *= (tone * tone * 3.6 + .12) * vec3(.70, .69, .69);
 
     // Snow lies where it is flat, sheltered and not too high. The wind has polished the glaciers down to blue ice.
     float height = p.y, broad = noise2(p.xz / 190.) * .6 + noise2(p.xz / 47.) * .4, fine = noise2(p.xz / 9.) * .5 + tone * .5, flatness = n.y + (tone - .5) * .22;

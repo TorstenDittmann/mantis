@@ -10,7 +10,7 @@ namespace MantisProject;
 ///   MAD_STAGE=camp                start in a chapter, by its name or number. "camp:graves" starts at a beat of it
 ///   MAD_STAGE=show:oldone         look at one thing under lamps, see <see cref="Show"/>
 ///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
-///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one
+///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one. Several with ";" between them take turns, tick by tick
 ///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep, dark
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
@@ -31,7 +31,10 @@ internal static class Studio
     public static readonly (string Paper, int At)? Paper = Read("READ")?.Split('@') is { } read ? (read[0], read.Length > 1 ? int.Parse(read[1]) : 60) : null;
     public static readonly bool Run = Read("RUN") != null, Grey = Read("GREY") != null;
     public static readonly string[] Facts = Read("FACTS")?.Split(',') ?? [];
-    public static readonly CameraPose? Eye = Pose(Read("EYE"));
+    private static readonly CameraPose[] Eyes = Read("EYE")?.Split(';').Select(e => Pose(e)!.Value).ToArray() ?? [];
+    /// <summary>The camera of MAD_EYE. Of several, each tick shows the next, so that one run of the game can take them all.</summary>
+    public static CameraPose? Eye => Eyes.Length == 0 ? null : Eyes[Turn % Eyes.Length];
+    public static int Turn { get; set; }
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
     public static readonly string[]? Page = Read("PAGE")?.Split(',');
     private static readonly string? Tally = Read("COUNT");

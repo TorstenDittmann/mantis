@@ -65,18 +65,23 @@ Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all
 
 ## Ice
 
-The brig, the boats, the floes, the barrier and Mount Erebus are built in code. Their materials read photographs that [Art/ice/looks.cs](Art/ice/looks.cs) packs into `Art/ice/looks.glb`, all CC0.
+Everything is made by us: the shapes and the inside of the ice in `Ice/`, the shaders in `Art/ice/`, and the surfaces in `Art/foundry/`.
+
+## People
+
+The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their clothes, hair, tools, sculpted faces and work at the table are our own, and their cloth comes from [the foundry](Art/foundry/README.md). These sources lie underneath, all CC0.
 
 | Source | In the game |
 | --- | --- |
-| [snow_02](https://polyhaven.com/a/snow_02), [snow_field_aerial](https://polyhaven.com/a/snow_field_aerial), [snow_floor](https://polyhaven.com/a/snow_floor) | relief of snow |
-| [Ice003](https://ambientcg.com/a/Ice003) | clear ice and its cracks |
-| [weathered_planks](https://polyhaven.com/a/weathered_planks) | hull, deck, boats, crates, spars |
-| [hessian_230](https://polyhaven.com/a/hessian_230) | sails, tarpaulins, ropes |
-| [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02) | iron, funnel, drums |
-| [gray_rocks](https://polyhaven.com/a/gray_rocks) | the beach |
+| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) and [Skins 1](https://static.makehumancommunity.org/assets/assetpacks/skins01.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body, skeleton, eyeballs, teeth, brows, lashes, and the skins of all men but Lake |
+| [Face units](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) | how a face moves |
+| [Pants 1](https://static.makehumancommunity.org/assets/assetpacks/pants01.html): Toigo's wool pants | trousers |
+| [Universal Animation Library 1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | the base of walking, running, talking and falling |
 
 ## Story
 
 The notebook, its typefaces and the things on the table are listed in [Story/ASSETS.md](Story/ASSETS.md).
 
+## Hands
+
+Sleeves, mittens, bare hands, the torch and the paraffin lamp are sculpted by [Art/hands/sculpt.cs](Art/hands/sculpt.cs). Leather, twill, wool and skin are grown by [Art/hands/skins.cs](Art/hands/skins.cs). There are no scans and no photographs.

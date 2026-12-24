@@ -29,6 +29,10 @@ internal sealed class Whaleboat : Adrift
     public bool Hard { get; set; }
     /// <summary>The steering oar: 1 turns to the right.</summary>
     public float Steer { get; set; }
+    /// <summary>Where the steering oar really is, from -1 to 1. It is long and heavy, and comes late.</summary>
+    public float Swung { get; private set; }
+    private float _swung;
+    public float Swings(float blend) => _swung + (Swung - _swung) * blend;
     public bool Shipped { get; set; }
 
     // ---- How the men do
@@ -91,6 +95,7 @@ internal sealed class Whaleboat : Adrift
             }
             if (!pulls || _jam[i] > 0 || Stroke > Drive) continue; float push = MathF.Sin(Stroke / Drive * MathF.PI) * (Hard && Wind > .02f && Pull > 0 ? 1.75f : 1.0f) * Pull * (Pull < 0 ? .7f : 1); _rigid.ApplyForce(Body, ahead * (push * mass * .74f), state.CenterOfMass + right * (side * .5f));
         }
+        _swung = Swung; Swung += (Steer - Swung) * .075f;
         // The steering oar works by the water that passes it, and by sculling when there is none.
         float bite = .55f + .55f * MathF.Min(2.6f, MathF.Abs(speed)); if (speed < -.2f) bite = -bite * .7f; var spin = state.AngularVelocity; float inertia = mass * (Long * Long + Wide * Wide) / 12; _rigid.ApplyTorque(Body, new(0, inertia * (-Steer * bite * .62f - spin.Y * 1.15f), 0));
         // The keel holds the line, the hull slows down by itself, and four backs keep her upright.

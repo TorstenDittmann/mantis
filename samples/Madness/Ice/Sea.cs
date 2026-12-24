@@ -32,6 +32,8 @@ internal sealed class Floe(int body, RigidWorld rigid, Vector2[] rim, float thic
     public Vector2 Home { get; set; } = new(rigid[body].Position.X, rigid[body].Position.Z);
     public float Radius { get; } = rim.Max(p => MathF.Sqrt(p.X * p.X + p.Y * p.Y));
     public bool Gone { get; set; }
+    /// <summary>Somebody walks on it, so it is drawn as flat as it is.</summary>
+    public bool Flat { get; init; }
     /// <summary>Which way it moves when the ice breathes, and when.</summary>
     public Vector2 Sway { get; init; }
     public float Phase { get; init; }
@@ -94,18 +96,18 @@ internal sealed class Sea : Place
         }
     }
 
-    private Floe? Add(List<Vector2> shape, Vector2 middle, float thick, uint seed, bool held, Vector2 sway, float phase, Quaternion? turn = null, float height = float.NaN)
+    private Floe? Add(List<Vector2> shape, Vector2 middle, float thick, uint seed, bool held, Vector2 sway, float phase, bool flat = false, Quaternion? turn = null, float height = float.NaN)
     {
         for (int i = shape.Count - 1; i >= 0; i--) { var d = shape[i] - shape[(i + 1) % shape.Count]; if (d.X * d.X + d.Y * d.Y < .09f) shape.RemoveAt(i); } if (shape.Count < 3) return null;
         // Around the middle of the area, so that it lies level.
         Vector2 sum = default; float whole = 0; for (int i = 0; i < shape.Count; i++) { var (a, b) = (shape[i], shape[(i + 1) % shape.Count]); float cross = a.X * b.Y - b.X * a.Y; whole += cross; sum += (a + b) * cross; } sum /= 3 * whole; var rim = shape.Select(p => p - sum).ToArray(); middle += sum;
         const float density = .74f; float top = thick * (1 - density); var points = new Vector3[rim.Length * 2]; for (int i = 0; i < rim.Length; i++) { points[i] = new(rim[i].X, thick / 2, rim[i].Y); points[i + rim.Length] = new(rim[i].X * .94f, -thick / 2, rim[i].Y * .94f); }
         int body = _rigid.Add(held ? RigidMotion.Static : RigidMotion.Dynamic, [RigidShape.Convex(ConvexHull.FromPoints(points), density: density)], new(middle.X, float.IsNaN(height) ? top - thick / 2 : height, middle.Y), turn, friction: .25f, layer: IceLayer);
-        _level.Made(body, Stuff.Snow); var floe = new Floe(body, _rigid, rim, thick, seed, held) { Sway = sway, Phase = phase }; Floes.Add(floe); return floe;
+        _level.Made(body, Stuff.Snow); var floe = new Floe(body, _rigid, rim, thick, seed, held) { Sway = sway, Phase = phase, Flat = flat }; Floes.Add(floe); return floe;
     }
 
     /// <summary>Put a floe somewhere, such as the ice at the edge of a beach. The outline goes around zero.</summary>
-    public Floe Set(List<Vector2> rim, Vector2 middle, float thick, uint seed) => Add(rim, middle, thick, seed, false, default, 0)!;
+    public Floe Set(List<Vector2> rim, Vector2 middle, float thick, uint seed) => Add(rim, middle, thick, seed, false, default, 0, true)!;
 
     /// <summary>Break a floe along a line through a point. Returns the pieces.</summary>
     public Floe[] Break(World world, Floe floe, Vector3 at, float turn, float kick = 1)
