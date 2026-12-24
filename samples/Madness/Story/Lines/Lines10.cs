@@ -13,6 +13,8 @@ internal static class Lines10
         Tin = Of("c10.tin", ("danforth", "[a breath] What was that?"), ("dyer", "A tin."), ("danforth", "Who kicked it?")),
         Camp = Of("c10.camp", ("dyer", "Tins. Matches. A burnt patch."), ("danforth", "They got lost too."), ("danforth", "They sat here and got lost, like us.")),
         Sketch = Of("c10.sketch", ("dyer", "It's our paper."), ("danforth", "Gedney couldn't draw a cat."), ("danforth", "[in spite of himself] This is beautiful.")),
+        /// <summary>What Gedney had in his pockets lies in a row, see <see cref="Finds"/>.</summary>
+        Pockets = Of("c10.pockets", ("dyer", "Somebody's turned out his pockets."), ("danforth", "[very quietly] Longest first.")),
         Tower = Of("c10.tower", ("dyer", "A round place. One way up, one down.")),
         Sledges = Of("c10.sledges", ("danforth", "The three sledges."), ("dyer", "Look at the knots. Better than ours.")),
         Gedney = Of("c10.gedney", ("dyer", "Don't look, Danforth."), ("danforth", "[dully] And Juno."), ("dyer", "They put plaster on his neck."), ("danforth", "Why would they do that?"), ("dyer", "[very quietly] So he would keep.")),
