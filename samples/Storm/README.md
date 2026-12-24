@@ -4,7 +4,7 @@
 
 [![The red bow of a container ship comes out of a wave at night, and water breaks over her deck](../../docs/storm.jpg)](View.cs)
 
-[Play it in the browser](https://clever-star-78bf.yeet.page), which needs WebGPU.
+[Play it in the browser](https://quick-moon-fcce.yeet.page), which needs WebGPU.
 
 A hurricane keeps every ship out of the harbour of North Haven, and its hospital has no medicine left. You are the captain of the container ship Petrel and have 200 doses on the bridge. A helicopter can pick them up, but only at the bow. Carry the case over 170 m of deck, in first person, in two to five minutes. How many doses arrive whole is your score.
 
@@ -14,7 +14,7 @@ One marker shows the way, and the line at the top shows how far it is. Six place
 | --- | --- |
 | The long walk | A walk under the containers with cold lamps. Waves come over the rail |
 | Fallen stacks | A way through an open container and over a hatch, where two loose containers slide with every roll |
-| Burning oil | A tanker blows up beside the ship. Put out three fires on the walk before the tank over it bursts |
+| Burning oil | A tanker blows up beside the ship and holes the tanks over the walk. Waves only beat the burning oil down, so put out three fires with foam |
 | The flooded hold | Lightning takes the power. Find the watertight door by torchlight. Water runs through when the bow goes up |
 | Open hatches | Nothing stops the waves here. Run from post to post, with waterspouts beside the ship |
 | The bow | Hold on to the mast in the last wave, then put the case into the basket |
@@ -65,13 +65,13 @@ dotnet run -c Release tests/storm-smoke.cs -- --headless
 
 **The autopilot.** [Autopilot.cs](Autopilot.cs) tries 17 courses against the waves and takes the best one. It turns the bow into the wall of water at the end.
 
-**The demo.** [Pilot.cs](Pilot.cs) plays the captain with the keys of a player: the way to the next goal, and both hands on something when a wave comes. The bundled replay has the case in the basket at tick 5,309 and ends at tick 7,110.
+**The demo.** [Pilot.cs](Pilot.cs) plays the captain with the keys of a player: the way to the next goal, and both hands on something when a wave comes. The bundled replay has the case in the basket at tick 5,293 and ends at tick 7,094.
 
 **Pictures.** The sample brings its own surfaces: the sea and the clouds, wet windows with wipers, radar and dials, waterspouts, water that breaks on the hull, and rain that flies through the beam of the searchlight. The engine adds physical materials, shadows, fog, fire and smoke, rain and the camera's lens. [Effects.cs](Effects.cs) draws the lightning bolts.
 
 **Water that hits.** Two impacts were computed as real fluid: a wave that runs into the side of the ship and up the stacks, and a bow that falls into a crest. [splash.cpp](Art/splash.cpp) follows up to four million particles of water around the hull with the FLIP method. [splash.py](Art/splash.py) keeps the paths of 24,576 pieces of each one in a picture, with the light that reaches them through the rest of the water. [Splash.cs](Splash.cs) and [spray.glsl](Art/spray.glsl) play them back on the graphics card. Every piece is a clump of torn water that closes to foam near the hull and tears into drops in the air. [Game.cs](Game.cs) marks the place, the time and the force of each hit, and the picture follows from these numbers alone, so any frame can be the first one. On deck [swell.glsl](Art/swell.glsl) lifts the sea over the rail, breaks it on the walkway and drains it, and [glass.glsl](Art/glass.glsl) lets the water run over the windows and the captain's eyes.
 
-**Sound.** [sounds.py](Art/sounds.py) mixes 99 sounds and an orchestra score from CC0 recordings, and [Sounds.cs](Sounds.cs) plays them. The bridge and the hold have their own sounds, muffled and with the hum of the ship, and the deck has wind, rain and sea in the open. A close thunder or a slam pushes everything else down for a moment. The score has three layers that follow the danger. Thunder and the blast arrive as late as their distance asks, at 343 m/s.
+**Sound.** [sounds.py](Art/sounds.py) mixes 101 sounds and an orchestra score from CC0 recordings, and [Sounds.cs](Sounds.cs) plays them. The bridge and the hold have their own sounds, muffled and with the hum of the ship, and the deck has wind, rain and sea in the open. A close thunder or a slam pushes everything else down for a moment. The score has three layers that follow the danger. Thunder and the blast arrive as late as their distance asks, at 343 m/s.
 
 **Assets.** Scripts in [Art/](Art) build the ship, the bridge, the containers and the harbour from scanned CC0 surfaces and models, and its sounds from CC0 recordings. See [ASSETS.md](ASSETS.md).
 

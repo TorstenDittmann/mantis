@@ -12,11 +12,13 @@ public enum Line : byte
     None, Island, Take, Deck, FirstWave, Wave, Stairs, Mayday, Slide, Blast, Below, Strike, Surge, Door, Open, Spout, Last, Rescue, Basket, Clipped, Thanks
 }
 
-/// <summary>Burning oil on the walk. Its place is in the route. Nobody gets past it before the heat is 0.</summary>
+/// <summary>Oil that leaks from a tank over the walk and burns. Its place is in the route. Nobody gets past it before the heat is 0.</summary>
 public struct Fire
 {
     public int At;
     public float Heat;
+    /// <summary>Clock when a wave last beats the flames down. Oil floats on water, so they come back.</summary>
+    public int Wet;
 }
 
 [InlineArray(Count)]
@@ -24,6 +26,8 @@ public struct Fires
 {
     public const int Count = 3;
     private Fire _first;
+    /// <summary>How hot each one is when it starts.</summary>
+    public static float First(int slot) => .42f + .20f * slot;
 }
 
 /// <summary>A container that slides from side to side with the roll of the ship.</summary>

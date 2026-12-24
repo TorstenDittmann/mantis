@@ -25,7 +25,7 @@ internal sealed class Overlay
         Line.Stairs => (Mate, "The stacks came down ahead of you. Take the stairs and go through the open container."),
         Line.Mayday => ("TANKER ARCTURUS", "Mayday, mayday. This is Arcturus. We are on fire. Stay clear of us. Stay clear!"),
         Line.Slide => (Mate, "Two containers broke loose. They slide with every roll. Let them go past, and then run!"),
-        Line.Blast => (Mate, "The tanker blew up! There's burning oil on the walk. Take the extinguisher from the red box."),
+        Line.Blast => (Mate, "The tanker blew up and holed our tanks! Oil burns on water, so the waves won't put it out. Get the foam from the red box!"),
         Line.Below => (Mate, "The deck is blocked ahead of you. Go down into the hold and come up again behind it."),
         Line.Strike => (Mate, "Lightning in the mast! No light, no pumps, and there is water in the hold. Find the watertight door."),
         Line.Surge => (Mate, "The water runs back when she lifts her bow. Hold on to a column!"),

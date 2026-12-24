@@ -731,6 +731,16 @@ def jet(_):
     return level(warm(m.x * 1.8), .12)
 
 
+@sound("hiss-1", "hiss-2")
+def hiss(i):
+    """Sea water on burning oil: a slap, a sharp hiss, and steam that dies away."""
+    m = Mix(2.8)
+    m.add(tone(die(cut(155516, [.5, 4.6][i], 1.9, [.62, .70][i], .03, .5), 1.1, .02), (200, -4), (900, 2), (2500, 5), (6000, 3), (12000, -5)), .06, 1.0)
+    m.add(tone(die(cut(155516, [8.4, 9.0][i], 2.0, .42, .15, .9), 1.7, .1), (100, 0), (500, 3), (1800, 2), (6000, -6)), .12, .7, .2)
+    m.add(low(hit(187767, 1.2, .8), 220), 0, .35)
+    return warm(peak(fade(m.room("sea", .16).x, .002, .9)) * 1.1)
+
+
 @sound("flare-1", "flare-2")
 def flare(i):
     """Something burning comes down on the deck: a thud of steel and a rush of flame."""

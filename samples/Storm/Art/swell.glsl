@@ -117,12 +117,14 @@ void vertex(inout Vertex v, VertexInput i) {
         v.normal = mix(vec3(0., 1., 0.), normalize(v.normal), .3);
         broken = max(broken, over > 0. ? .50 : 0.);
     }
-    else if (hulltop.w > 0. && side > -14.) {
+    else if (hulltop.w > 0. && side > (hulltop.w > 1.5 ? -44. : -14.)) {
         // A wave that stands over the rail leans on the ship like a hill, not like a wall: what is higher is in the air by now.
-        float hill = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + .7 - .62 * side + 24. * (smoothstep(64., 80., aboard.x) + smoothstep(-90., -106., aboard.x));
+        // Where the deck stays free, the hill starts below the rail.
+        vec2 lean = hulltop.w > 1.5 ? vec2(-2.6, .24) : vec2(.7, .62);
+        float hill = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + lean.x - lean.y * side + 24. * (smoothstep(64., 80., aboard.x) + smoothstep(-90., -106., aboard.x));
         float much = smoothstep(-1.6, 1.6, v.position.y - hill), way = aboard.y < 0. ? -1. : 1.;
         v.position.y = mix(v.position.y, hill, much) - 1.6 * much * (1. - much) * .6;
-        v.normal = normalize(mix(normalize(v.normal), normalize(vec3(.62 * hull.w * way, 1., -.62 * hull.z * way)), much * .8));
+        v.normal = normalize(mix(normalize(v.normal), normalize(vec3(lean.y * hull.w * way, 1., -lean.y * hull.z * way)), much * .8));
     }
     if (hulltop.w > 0.) {
         // White water along the hull, torn up by the bow, and the wake that she leaves.

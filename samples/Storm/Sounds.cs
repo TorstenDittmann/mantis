@@ -86,6 +86,7 @@ public sealed partial class ProjectGame
             case "surge": return new(Any("surge"), null, .85f, Pitch: vary) { Priority = 8 };
             case "clip": return new(Any("latch"), null, .9f) { Priority = 9 };
             case "ignite": return new(Any("flare"), Now.Ship.World(Route.Fires[item.ObjectId![5] - '1']), .85f, 40, 300, Pitch: vary) { Priority = 6, LowPass = dull };
+            case "hiss": return new(Any("hiss"), now.Ship.World(Route.Fires[item.ObjectId![5] - '1']), .8f, 14, 120, Pitch: vary) { Priority = 5 };
             case "burst": return new(Clips.Pick("blast"), now.Ship.World(new(9.5f, 14, -14.5f)), 1, 60, 500, Pitch: 1.25f) { Priority = 9 };
             case "slide": return new(Any("slide"), now.Ship.World(new(item.ObjectId == "first" ? Route.FirstSlide : Route.SecondSlide, 14, 0)), .8f, 14, 120, Pitch: vary) { Priority = 6 };
             case "stop": return new(Any("hull"), Last(MarkKind.Bang), .8f, 16, 160, Pitch: 1.1f * vary) { Priority = 6 };
@@ -225,7 +226,7 @@ public sealed partial class ProjectGame
         {
             ("gale", 0), ("whistle", 0), ("windows", 0), ("rain", 0), ("sea", 0), ("wall", 0), ("groan", 0), ("creak", 0), ("rigging", 0), ("engine", 0), ("fire", 0), ("jet", 0), ("bell", 0), ("alarm", 0), ("hold", 0), ("heli", 0), ("scrape", 0), ("hatch", 0),
             ("score-dark", 0), ("score-pulse", 0), ("score-hope", 0), ("strike", 0), ("blast", 0), ("door", 0), ("horn", 0), ("warning", 0),
-            ("crack", 5), ("crash", 4), ("roll", 4), ("slam", 4), ("under", 4), ("pane", 3), ("slap", 4), ("sweep", 2), ("splash", 3), ("rattle", 3), ("clink", 2), ("tap", 2), ("clank", 2), ("snap", 3), ("winch", 3), ("latch", 2), ("flare", 2),
+            ("crack", 5), ("crash", 4), ("roll", 4), ("slam", 4), ("under", 4), ("pane", 3), ("slap", 4), ("sweep", 2), ("splash", 3), ("rattle", 3), ("clink", 2), ("tap", 2), ("clank", 2), ("snap", 3), ("winch", 3), ("latch", 2), ("flare", 2), ("hiss", 2),
             ("bang", 4), ("hull", 2), ("deck", 4), ("floor", 4), ("wade", 4), ("surge", 2), ("slide", 2), ("squelch", 2)
         }.ToDictionary(s => s.Kind, s => new Lazy<SoundClip[]>(() => s.Count == 0 ? [Read(s.Kind)] : [.. Enumerable.Range(1, s.Count).Select(i => Read($"{s.Kind}-{i}"))]));
 

@@ -357,7 +357,7 @@ public sealed partial class ProjectGame : CommandGame
                     // The blast reaches the ship as late as sound does.
                     now.ShockAt = now.Clock;
                     now.Shake = 1;
-                    for (int i = 0; i < Fires.Count; i++) Ignite(i, .42f + .20f * i);
+                    for (int i = 0; i < Fires.Count; i++) Ignite(i, Fires.First(i));
                     for (int r = 0; r < 3; r++) Cargo.Shed(6, r);
                     Emit(new("shock", "petrel"));
                     Say(Line.Blast);
@@ -372,6 +372,7 @@ public sealed partial class ProjectGame : CommandGame
                     Cargo.Shed(4, 0);
                     Emit(new("burst", "tank"));
                 }
+                for (int i = 0; i < Fires.Count; i++) if (now.Fires[i].Heat > 0 && now.Fires[i].Wet == now.Clock) Emit(new("hiss", $"fire-{i + 1}"));
                 if (now.ShockAt > 0 && now.Fires[2].Heat <= 0) Say(Line.Below);
                 break;
             case Stage.Hold:
@@ -405,6 +406,8 @@ public sealed partial class ProjectGame : CommandGame
                 break;
         }
         if (now.CalmAt > 0) now.Strength = MathF.Max(.45f, now.Strength - .045f * Moment);
+        // The wreck of the tanker lies in the wind of the ship and keeps the worst of the sea off the fires.
+        else now.Strength += Math.Clamp((now.Stage == Stage.Fire || now.Stage == Stage.Fallen && feet.X > -11 ? .5f : 1) - now.Strength, -.13f * Moment, .13f * Moment);
         now.Light += Math.Clamp(MathF.Min((float)now.Stage, (float)Stage.Home) + (now.CalmAt > 0 && now.Stage == Stage.Bow ? .6f : 0) - now.Light, -.4f * Moment, .4f * Moment);
     }
 
@@ -539,13 +542,22 @@ public sealed partial class ProjectGame : CommandGame
         for (int i = 0; i < 8; i++)
         {
             float x = -78 + 42 * (i / 2) + 16 * Plan.Chance(now.Clock / 90, i), s = i % 2 * 2 - 1;
+            bool burning = now.Stage == Stage.Fire && s < 0 && x is > -10 and < 40;
             var at = now.Ship.World(new(x, 0, Plan.Half * s));
-            float over = Sea.Height(new(at.X, at.Z), sea) - at.Y;
-            if (over < 5) continue;
+            float over = Sea.Height(new(at.X, at.Z), sea) - at.Y, high = burning ? 3.6f : 5;
+            if (over < high) continue;
             at = Before.Ship.World(new(x, 0, Plan.Half * s));
             float before = Sea.Height(new(at.X, at.Z), earlier) - at.Y, speed = (over - before) / Moment;
-            if (before >= 5 || speed < 2.5f) continue;
-            Leave(MarkKind.Side, now.Ship.World(new(x, 5.5f, (Plan.Half + .5f) * s)), Math.Clamp(speed / 6, .4f, 1.4f), new(now.Ship.Beam.X * s, 0, now.Ship.Beam.Y * s));
+            if (before >= high || speed < 2.5f) continue;
+            float size = Math.Clamp(speed / 6, .4f, 1.4f);
+            if (burning)
+            {
+                // The stacks above lean out here and keep most of it off the walk. What gets in beats the flames down.
+                size *= .2f;
+                for (int f = 0; f < Fires.Count; f++)
+                    if (now.Fires[f].Heat > 0 && MathF.Abs(Route.Fires[f].X - x) < 11 && now.Clock > now.Fires[f].Wet + 150) now.Fires[f].Wet = now.Clock + 45;
+            }
+            Leave(MarkKind.Side, now.Ship.World(new(x, 5.5f, (Plan.Half + .5f) * s)), size, new(now.Ship.Beam.X * s, 0, now.Ship.Beam.Y * s));
             if (speed > 4.4f) Emit(new("slap", s < 0 ? "port" : "starboard"));
         }
         now.Shake = MathF.Max(0, now.Shake - .9f * Moment);

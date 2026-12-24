@@ -51,7 +51,7 @@ return await Check.Run(async () =>
     // The first job is in the player's hands at once, and every place has something of its own.
     Check.That(Seen("take:medicine") < Crossing.Intro + 60, "the way starts early");
     int Seen(string what) => story.First(e => e.Event == what).Tick;
-    foreach (string kind in new[] { "radio", "wave-call", "slam", "slap", "snap", "bang", "splash", "drenched", "surge", "slide", "stop", "wheel", "ignite", "thunder", "step" })
+    foreach (string kind in new[] { "radio", "wave-call", "slam", "slap", "snap", "bang", "splash", "drenched", "surge", "slide", "stop", "wheel", "ignite", "hiss", "thunder", "step" })
         Check.That(story.Any(e => e.Event.StartsWith(kind)), $"nothing {kind}");
     Check.That(!story.Any(e => e.Event.Split(':')[0] is "swept" or "hit" or "lost") && pilot.Now.Doses == Crossing.Full, "the demo breaks no glass");
     // A recording holds one object for each thing.

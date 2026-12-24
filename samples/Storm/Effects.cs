@@ -90,14 +90,31 @@ internal sealed class Effects
             new(EffectLibrary.Embers(size) with { Drag = 4, Gravity = new(0, 9, 0) }, new(0, .8f, 0))
         ]
     }.Brighten(Glow * .55f);
-    /// <summary>Powder from the extinguisher. The wind of this emitter is the way of the jet.</summary>
+    /// <summary>Burning drops that fall from the tank over the walk, and the steam where a wave meets the fire.</summary>
+    private static readonly VisualEffect Drip = new VisualEffect
+    {
+        Layers = [new(EffectLibrary.Flames(.34f) with { Capacity = 60, Rate = 44, Lifetime = new(.62f, .74f), ShapeSize = new(.05f), Speed = new(.1f, .4f), Gravity = new(0, -34, 0), Drag = 7.5f, Stretch = .5f, SizeCurve = new(.7f, .8f, .9f, 1), Opacity = new(.7f, .8f, .8f, .5f) }, default)]
+    }.Brighten(Glow * .7f);
+    private static readonly VisualEffect Steam = new()
+    {
+        Layers =
+        [
+            new(new ParticleEffect
+            {
+                Capacity = 150, Rate = 105, Lifetime = new(1.1f, 2.4f), Shape = ParticleShape.Disc, ShapeSize = new(.9f), Spread = .8f, Speed = new(1.5f, 4), Gravity = new(0, 9, 0), Drag = 5, Size = new(.7f, 1.3f),
+                SizeCurve = new(.5f, 1.5f, 2.6f, 3.6f), Opacity = new(0, .55f, .30f, 0), StartColor = new(.46f, .45f, .43f), EndColor = new(.34f, .35f, .37f), Look = ParticleLook.Puff, Erosion = .7f, Billows = 1.8f, SoftDistance = .4f
+            }, new(0, .3f, 0))
+        ]
+    };
+    /// <summary>Foam from the extinguisher. The wind of this emitter is the way of the jet.</summary>
     private static readonly ParticleEffect Jet = new()
     {
         Capacity = 170, Rate = 110, Lifetime = new(.45f, .95f), Shape = ParticleShape.Sphere, ShapeSize = new(.04f), Spread = 1, Speed = new(1.5f, 10), Drag = 8, Size = new(.14f, .30f), SizeCurve = new(.4f, 2.6f, 5.5f, 8),
         Opacity = new(.42f, .40f, .20f, 0), StartColor = new(.52f, .55f, .57f), EndColor = new(.46f, .49f, .50f), Look = ParticleLook.Puff, Erosion = .6f, Billows = 1.6f, SoftDistance = .25f
     };
-    private readonly VisualEmitter?[] _deck = new VisualEmitter?[Fires.Count], _high = new VisualEmitter?[Fires.Count];
-    private readonly int[] _lit = new int[Fires.Count];
+    private readonly VisualEmitter?[] _deck = new VisualEmitter?[Fires.Count], _high = new VisualEmitter?[Fires.Count], _drip = new VisualEmitter?[Fires.Count], _steam = new VisualEmitter?[Fires.Count];
+    private readonly int[] _lit = new int[Fires.Count], _wet = new int[Fires.Count];
+    private readonly Mesh _foam = Drop();
     private ParticleEmitter? _jet;
     private float _jetEnds;
     private readonly Mesh _chunk = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .9f) };
@@ -132,6 +149,8 @@ internal sealed class Effects
             _fires.Clear();
             Array.Clear(_deck);
             Array.Clear(_high);
+            Array.Clear(_drip);
+            Array.Clear(_steam);
             _jet = null;
             _impacts = new();
             (_take, _seen) = (game.Take, 0);
@@ -156,7 +175,7 @@ internal sealed class Effects
         OnDeck(scene, lamps, game, ship, eye, look, wind, t);
     }
 
-    /// <summary>What burns beside the walk, and the powder that puts it out.</summary>
+    /// <summary>The oil that burns on the walk, the waves that beat it down, and the foam that puts it out.</summary>
     private void OnDeck(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3 eye, Vector3 look, Vector3 wind, float t)
     {
         ref readonly var now = ref game.Now;
@@ -164,14 +183,21 @@ internal sealed class Effects
         for (int i = 0; i < Fires.Count; i++)
         {
             ref readonly var fire = ref now.Fires[i];
-            if (fire.Heat > 0 && _lit[i] != fire.At) (_deck[i], _lit[i]) = (new(Deck, 60 + (uint)i, default, fire.At / 60f), fire.At);
-            // High flames only while it is hot, so that the powder shows what it does.
-            if (fire.Heat > .40f && _high[i] is null) _high[i] = new(High, 70 + (uint)i, default, t);
-            Flames(ref _deck[i], Route.Fires[i], fire.Heat <= 0, ship);
-            Flames(ref _high[i], Route.Fires[i], fire.Heat < .34f, ship);
+            // A wave beats the flames down for a moment. The oil still leaks and lights again.
+            float since = fire.Wet > 0 ? t - fire.Wet / 60f : 99, down = since < 0 ? 0 : Min(1, since / .15f) * (1 - Sea.Smooth(1.5f, 3.6f, since)), heat = fire.Heat * (1 - down);
+            if (heat > 0 && down < .5f && _deck[i] is null) (_deck[i], _lit[i]) = (new(Deck, 60 + (uint)i, default, _lit[i] != fire.At ? fire.At / 60f : t), fire.At);
+            // High flames only while it is hot, so that the foam shows what it does.
+            if (heat > .40f && _high[i] is null) _high[i] = new(High, 70 + (uint)i, default, t);
+            if (fire.Heat > 0 && _drip[i] is null) _drip[i] = new(Drip, 80 + (uint)i, default, t);
+            if (since is >= 0 and < 1 && _wet[i] != fire.Wet) (_steam[i], _wet[i]) = (new(Steam, 90 + (uint)i, default, fire.Wet / 60f), fire.Wet);
+            Flames(ref _deck[i], Route.Fires[i], fire.Heat <= 0 || down > .6f, ship);
+            Flames(ref _high[i], Route.Fires[i], heat < .34f, ship);
+            Flames(ref _drip[i], Route.Fires[i] + new Vector3(.25f, 2.35f, .1f), fire.Heat <= 0, ship);
+            Flames(ref _steam[i], Route.Fires[i], since > 1.1f, ship);
+            if (fire.At > 0) Foam(scene, fire, i, ship);
             if (fire.Heat <= 0) continue;
-            Debris(scene, fire, Route.Fires[i], ship, t);
-            lamps.Add(LocalLight.Point(Vector3.Transform(Route.Fires[i] + new Vector3(0, 1.5f, -.6f), ship), new Vector3(1, .42f, .11f) * ((1.6f + 4.2f * fire.Heat) * (1 + .17f * Sin(t * 11.3f + i) + .12f * Sin(t * 17.9f + 2 * i))), 22) with { Scatter = .6f });
+            Debris(scene, fire with { Heat = heat }, Route.Fires[i], ship, t);
+            lamps.Add(LocalLight.Point(Vector3.Transform(Route.Fires[i] + new Vector3(0, 1.5f, -.6f), ship), new Vector3(1, .42f, .11f) * ((1.6f + 4.2f * heat) * (1 - .6f * down) * (1 + .17f * Sin(t * 11.3f + i) + .12f * Sin(t * 17.9f + 2 * i))), 22) with { Scatter = .6f });
         }
         void Flames(ref VisualEmitter? flames, Vector3 place, bool over, in Matrix4x4 ship)
         {
@@ -197,6 +223,42 @@ internal sealed class Effects
         _jet.Advance(t);
         _jet.Draw(scene);
         if (!now.Spraying && t > _jetEnds + 1.2f || _jet.Stopped is not null && now.Spraying) _jet = null;
+    }
+
+    /// <summary>Foam that covers the oil. There is more of it the longer one sprays.</summary>
+    private void Foam(Scene scene, in Fire fire, int slot, in Matrix4x4 ship)
+    {
+        float much = 1 - fire.Heat / Fires.First(slot);
+        if (much < .04f) return;
+        var blobs = new Instance[26];
+        for (int i = 0; i < blobs.Length; i++)
+        {
+            float a = Plan.Chance(fire.At + i, 95), b = Plan.Chance(fire.At + i, 96), c = Plan.Chance(fire.At + i, 97), grown = Math.Clamp(much * 1.9f - .9f * i / blobs.Length, 0, 1);
+            float far = Sqrt((i + .5f) / blobs.Length), turn = i * 2.4f + a;
+            blobs[i] = new(Matrix4x4.CreateScale(new Vector3(.30f + .30f * a, (.10f + .13f * b) * (1.25f - .7f * far), .28f + .26f * c) * grown) * Matrix4x4.CreateRotationY(a * 6)
+                * Matrix4x4.CreateTranslation(Route.Fires[slot] + new Vector3(1.25f * far * Cos(turn), -.09f, .72f * far * Sin(turn))) * ship, new(.74f, .76f, .76f, 1));
+        }
+        scene.Batches.Add(new(_foam, blobs) { Passes = RenderPass.Color });
+    }
+
+    /// <summary>A round drop of one meter across.</summary>
+    private static Mesh Drop()
+    {
+        const int Rows = 8, Columns = 14;
+        var points = new List<Vertex>();
+        var faces = new List<uint>();
+        for (int r = 0; r <= Rows; r++)
+            for (int c = 0; c <= Columns; c++)
+            {
+                float a = PI * r / Rows, b = 2 * PI * c / Columns;
+                Vector3 n = new(Sin(a) * Cos(b), Cos(a), Sin(a) * Sin(b));
+                points.Add(new(n * .5f, n, Vector4.One, new((float)c / Columns, (float)r / Rows)));
+                if (r == Rows || c == Columns) continue;
+                uint v = (uint)(r * (Columns + 1) + c), under = v + Columns + 1;
+                if (r > 0) faces.AddRange([v, v + 1, under + 1]);
+                if (r < Rows - 1) faces.AddRange([v, under + 1, under]);
+            }
+        return new([.. points], [.. faces]) { Material = new PbrMaterial(Vector4.One, 0, .8f) };
     }
 
     /// <summary>Charred pieces that lie in the burning oil, with glowing edges.</summary>
@@ -238,7 +300,7 @@ internal sealed class Effects
                 // The gale tears the tops off and carries them to the bridge.
                 if (size > .55f) _veils.Add(new(at + new Vector3(0, 6, 0), start + .35f, new(mark.Way.X, mark.Way.Z), Min(size, 1.3f)));
                 break;
-            case MarkKind.Side: Side(Math.Clamp(.52f + .42f * size, .6f, 1.08f), .12f); break;
+            case MarkKind.Side: Side(size < .3f ? .34f + .6f * size : Math.Clamp(.52f + .42f * size, .6f, 1.08f), .12f); break;
             case MarkKind.Rail:
                 // The whole length of the wave breaks, first where the captain stands.
                 Side(1.05f, .10f, 0);

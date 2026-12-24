@@ -20,7 +20,7 @@ The ship, the containers, the bridge, the hold, the helicopter, the case, the ca
 
 ## Sounds
 
-[sounds.py](Art/sounds.py) mixes the 99 sounds and the score from 225 recordings by 112 people on [Freesound](https://freesound.org). Each of them is published under CC0 1.0. The clips come from [FSD50K](https://zenodo.org/records/4060432), a research set that lists the license of every clip. Only the deepest bass and the noise of wet boots are computed.
+[sounds.py](Art/sounds.py) mixes the 101 sounds and the score from 225 recordings by 112 people on [Freesound](https://freesound.org). Each of them is published under CC0 1.0. The clips come from [FSD50K](https://zenodo.org/records/4060432), a research set that lists the license of every clip. Only the deepest bass and the noise of wet boots are computed.
 
 The number of a recording is its address: `https://freesound.org/s/418705/`.
 
