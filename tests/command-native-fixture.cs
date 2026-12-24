@@ -20,6 +20,7 @@ public sealed class ProjectGame : CommandGame
     private readonly List<PlayerCommand> _history = [];
     private readonly Scene _scene = new();
     private int _phase;
+    private bool _opened;
     private VirtualGamepad? _stick;
 
     protected override void OnReset() => _history.Clear();
@@ -38,7 +39,12 @@ public sealed class ProjectGame : CommandGame
         string? mode = Environment.GetEnvironmentVariable("MANTIS_PROBE");
         if (mode == null) return _scene;
         if (_phase == 0 && Mantis.Platform.Window.Current?.RelativeMouse != true)
-            throw new InvalidOperationException("Mouse capture is off.");
+        {
+            // The host draws the opening once while it prepares shaders, before it takes the mouse. Play starts after that.
+            if (_opened) throw new InvalidOperationException("Mouse capture is off.");
+            _opened = true;
+            return _scene;
+        }
         switch (mode)
         {
             case "remapped": Controls(_phase++, true); break;
