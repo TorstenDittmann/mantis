@@ -1,5 +1,7 @@
 // Wood, steel, rope and tin that stand in the snow. UV is in metres. The vertex colour tints the picture, and its alpha is 1 on an edge that wears.
-//   coat   metres that the picture covers, how much of it shows, snow on what looks up, frost
+//   span   metres that the picture covers along its U and V, and 1 when the grain of the thing runs along V
+//   even   one over the mean colour of the picture, and its contrast
+//   coat   nothing, how much of the picture shows, snow on what looks up, frost
 //   gale   the way the wind blows on X and Z, how far it has polished what faces it, how dark and wet
 mat3 frame(vec3 n, vec3 p, vec2 uv) {
     vec3 px = dFdx(p), py = dFdy(p), a = cross(py, n), b = cross(n, px);
@@ -13,14 +15,14 @@ float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15
 
 void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), p = i.position;
-    vec2 uv = i.uv / coat.x;
-    mat3 to = frame(n, p, i.uv);
+    vec2 metres = span.z > .5 ? i.uv.yx : i.uv, uv = metres / span.xy;
+    mat3 to = frame(n, p, metres);
     vec4 a = texture(skin, uv), d = texture(skindata, uv);
     float edge = i.color.a, high = a.a;
     vec3 tint = s.baseColor * i.instance.rgb;
-    vec3 color = tint * mix(vec3(1.), a.rgb * 1.65, coat.y);
+    vec3 color = tint * mix(vec3(1.), pow(clamp(a.rgb * even.rgb, vec3(.02), vec3(4.)), vec3(even.w)), coat.y);
     float rough = mix(s.roughness, d.z, .6), metal = s.metallic;
-    color *= mix(1., .72 + .5 * cloud(uv * 1.7 + 3.), .7);
+    color *= mix(1., .72 + .5 * cloud(metres * 1.9 + 3.), .7);
     color = mix(color, color * 1.7 + .03, smoothstep(.55, 1., edge + .4 * (high - .5)) * .5);
     // Ice for sand: the side toward the wind loses its paint and shines.
     float facing = clamp(dot(n.xz, -gale.xy), 0., 1.) * gale.z;
