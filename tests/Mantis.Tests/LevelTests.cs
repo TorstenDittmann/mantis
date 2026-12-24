@@ -240,6 +240,23 @@ public class LevelTests
         });
     }
 
+    // Heights such as 3.2 differ in the last bit when they are summed in another order. Stairs must still meet their floors.
+    [Fact]
+    public void StairsWorkAtAnyHeight()
+    {
+        var design = new DungeonDesign(12, 9, 2) { Rooms = 7, Gap = 0 };
+        Parallel.For(0, 300, seed =>
+        {
+            var d = design.Generate(seed);
+            foreach (var origin in new Vector3[] { new(-15, .2f, -54), new(.5f, .2f, 0), new(101.3f, -7.7f, 3.1f) })
+            {
+                var shell = d.Shell(new() { Origin = origin });
+                using var mesh = shell.BuildNavMesh(Body);
+                Assert.True(shell.Unreachable(mesh).Count == 0, $"Seed {seed} at {origin}\n{d}");
+            }
+        });
+    }
+
     [Fact]
     public void ACharacterWalksThroughTheWholeKeep()
     {
