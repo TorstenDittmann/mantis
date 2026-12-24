@@ -98,7 +98,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         {
             // The last page, and what becomes of the book.
             float gone = _journey.Gone(blend), shut = gone - Journey.Shuts; var (last, _) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).End(_table, aspect, (float)TickAt(blend) / 60, last, gone, shut, _album);
-            (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - 5) / 1.2f, 0, 1))); return _table;
+            (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - Desk.LampOut - 1.2f) / 1.6f, 0, 1))); return _table;
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
         _waiting = _journey.Phase is Phase.Play or Phase.Fallen && (blend < 1 || OperatingSystem.IsBrowser()) && !Furnish(false, 60);
