@@ -52,7 +52,7 @@ internal static class Studio
             air = name switch
             {
                 "height" => air with { SunHeight = value }, "way" => air with { SunWay = value }, "wind" => air with { Wind = Vector2.Normalize(air.Wind + new Vector2(.01f, 0)) * value }, "gusts" => air with { Gusts = value }, "snow" => air with { Snow = value },
-                "drift" => air with { Drift = value }, "cloud" => air with { Cloud = value }, "mist" => air with { Mist = value }, "cold" => air with { Cold = value }, "deep" => air with { Deep = value }, _ => throw new ArgumentException($"MAD_AIR: unknown '{name}'."),
+                "drift" => air with { Drift = value }, "cloud" => air with { Cloud = value }, "mist" => air with { Mist = value }, "cold" => air with { Cold = value }, "deep" => air with { Deep = value }, "dark" => air with { Dark = value }, _ => throw new ArgumentException($"MAD_AIR: unknown '{name}'."),
             };
         }
         return air;
