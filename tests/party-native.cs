@@ -8,10 +8,17 @@ public sealed partial class ProjectGame
 {
     private readonly List<VirtualGamepad> _sticks = [];
     private int _phase;
+    private bool _opened;
 
     partial void Drawn()
     {
         if (Environment.GetEnvironmentVariable("MANTIS_PROBE") != "party") return;
+        if (!_opened && Window.Current?.RelativeMouse != true)
+        {
+            // The host draws the opening once while it prepares shaders, before it takes the mouse. Play starts after that.
+            _opened = true;
+            return;
+        }
         switch (_phase++)
         {
             case 0:

@@ -3,14 +3,14 @@
     "hud": "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2"
   },
   "surfaces": {
-    "cobbles": "Prepared/53b0702a5b7b4026943123c39e5c3ca18bf524226240698c82bec065ca3cef52.surface",
-    "dirt": "Prepared/9c5cb93895f00dd20350c8c225b37599376ff0e56552ae85f28c9a85238cc1f0.surface",
-    "grass": "Prepared/ac0d9df0ba01860c07d60634d6d5e0343ca55bb3f5ff13b3f1ba438584be9ef1.surface",
-    "masonry": "Prepared/46eb72a87eaa994e95c8fcf6a88a519335482df9520081bb9705ce66ae2ad5b0.surface",
-    "planks": "Prepared/dd325a6501eae659a910fb70591fdfe3ff73a25c594149286e5f012057bff899.surface",
-    "plaster": "Prepared/55ff8df7a05029465466c06524b129de042063e88041ae2141f9ae3a7c47c635.surface",
-    "spire": "Prepared/4c4ed4d23b7d66ec9f4da60f3180cb98e6caaadc5090013da9407944e39c04f3.surface",
-    "tiles": "Prepared/cb0f40f30a1606a0b24079ee69f5ee39b020033cd05405a0c707c4c28dd477e0.surface",
-    "tower": "Prepared/2761af23d396dae06600aff31a8e760715853d97c8e5c084e4318f9b545fa645.surface"
+    "cobbles": "Prepared/ecaf8751f32dfcc8c1b088295a8f9a58a8f3d674346172737491896fc4149301.surface",
+    "dirt": "Prepared/4039165819fa72a17df57f37921d232a79f5a9ad7dd6af101b36b3ad97bd1f37.surface",
+    "grass": "Prepared/8bb3a086006d8efb02b416723393d9f5f083b0f7f0798ff8aad3a352bb33469b.surface",
+    "masonry": "Prepared/9b7a3f39127cb1ac6c7e547b3329ac08949dd5413d07c6a27dffcd4cfd863c10.surface",
+    "planks": "Prepared/903de2d1d687c797fc8d383d1dfa974c6eb77ed45b1d72347d98c9d03af2c89b.surface",
+    "plaster": "Prepared/0c7db52dd0b4bd4874bbd72705b043b8c52ca66a7390d726348c8be18ee95744.surface",
+    "spire": "Prepared/fb5f7493c0dcc6b792b05ed205a2765f0f80bdae797c97af2be2471cc1389223.surface",
+    "tiles": "Prepared/c33dca6b7eb8d1933311711a25903c4d4e940c8aa29e4d389a60ca2c6c0892ce.surface",
+    "tower": "Prepared/0c97e7bc83acab2d0b319d732c2f6014afe2f7934e2af758c04e5d862028f686.surface"
   }
 }

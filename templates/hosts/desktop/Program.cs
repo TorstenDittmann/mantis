@@ -1025,7 +1025,7 @@ internal sealed class LiveControls : ILiveControls
         return down;
     }
 
-    private static double Stick(double value) => InputControls.WithoutDeadZone((float)value);
+    private static double Stick(double value) => InputControls.WithoutDeadZone(value);
 
     private void ButtonsChanged()
     {

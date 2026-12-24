@@ -65,6 +65,7 @@ internal static unsafe partial class Xlib
     [LibraryImport(Lib)] public static partial nint XCreateFontCursor(nint display, uint shape);
     [LibraryImport(Lib)] public static partial int XFlush(nint display);
     [LibraryImport(Lib)] public static partial int XSync(nint display, int discard);
+    [LibraryImport("libXss.so.1")] public static partial void XScreenSaverSuspend(nint display, int suspend);
     [LibraryImport(Lib)] public static partial int XPending(nint display);
     [LibraryImport(Lib)] public static partial int XNextEvent(nint display, XEvent* e);
     [LibraryImport(Lib)] public static partial int XPeekEvent(nint display, XEvent* e);
