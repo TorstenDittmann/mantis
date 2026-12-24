@@ -534,11 +534,21 @@ internal sealed class Ape : Foe
         float quick = .16f, torso = 0;
         switch (Mood)
         {
-            case Mood.Prowl: (crouch, lean, chin) = (.95f, 1.05f, .3f); (right, left) = (new(.5f, .15f, .8f), new(-.5f, .15f, .8f)); break;
+            case Mood.Prowl:
+                float stroll = Wave(_age, 60); (crouch, lean, chin, twist, sway) = (.95f, 1.05f, .3f, .22f * stroll, .06f * stroll); (right, left) = (new(.5f, .08f + .16f * MathF.Max(0, stroll), .8f - .2f * stroll), new(-.5f, .08f + .16f * MathF.Max(0, -stroll), .8f + .2f * stroll));
+                if (Far(Feet, Valley.Litter) < 2.3f)
+                {
+                    // One fist on the frame, the nose at the slats: three short breaths in, and then it holds still and looks.
+                    int smell = _age % 150; float sniff = smell < 66 ? Wave(smell, 22) : 0; (crouch, lean, chin, twist, sway) = (1.32f, .98f, .22f + .16f * sniff, smell > 90 ? -.22f : .12f, smell > 90 ? -.09f : .05f);
+                    (right, left) = (new(.48f, 1.30f, 1.22f), new(-.52f, .06f, .66f)); quick = .11f;
+                }
+                break;
             case Mood.Rest: (crouch, lean, chin) = (1.35f, .75f, -.4f); (right, left) = (new(.3f, .5f, .6f), new(-.45f, .1f, .6f)); break;
             case Mood.Reel:
                 float h = _hurtSide; var face = new Vector3(.10f, 1.50f, .92f); var prop = new Vector3(.62f, .10f, .80f);
-                if (Ticks < 10) { (crouch, lean, chin, twist, sway) = (.0f, -.40f, 1.1f, .60f * h, -.12f * h); (right, left) = (new(1.2f, 1.75f, -.1f), new(-1.25f, 1.35f, -.15f)); quick = .30f; }
+                if (Ticks < 10) { 
+                    // First the head, then the shoulder, then the hips.
+                    (crouch, lean, chin, twist, sway) = (Ticks < 7 ? .30f : .05f, Ticks < 4 ? .55f : -.42f, 1.15f, Ticks < 3 ? 0 : .70f * h, Ticks < 7 ? 0 : -.15f * h); (right, left) = (new(1.2f, 1.75f, -.1f), new(-1.25f, 1.35f, -.15f)); quick = .30f; }
                 else if (Ticks < _until - 14)
                 {
                     // It folds over the pain, one hand at the face and one on the ground, and shakes its head.
@@ -587,7 +597,7 @@ internal sealed class Ape : Foe
                     hand = b.Up; quick = Blow == Blow.Throw && Ticks < 18 ? .3f : _combo > 0 ? .24f : .17f;
                     (crouch, lean, chin, twist, sway) = (.42f, .30f, .3f, .72f * to, .13f * to);
                     // First down, then up on its toes with everything it has.
-                    if (b == Blow.Slam) { (crouch, lean, chin) = Ticks < 13 ? (.75f, .8f, .1f) : (-.14f, -.18f, .5f); if (Ticks < 11) hand = new(.5f, .5f, .7f); }
+                    if (b == Blow.Slam) { (crouch, lean, chin) = Ticks < 13 ? (.80f, .85f, .1f) : (-.16f, -.30f, .75f); if (Ticks < 11) hand = new(.5f, .5f, .7f); }
                     if (b == Blow.Grab) (crouch, lean, chin) = (.5f, .2f, .35f);
                     if (b == Blow.Leap) (crouch, lean, chin) = (1.15f, 1.1f, .3f);
                     if (b == Blow.Throw) { if (Ticks < 18) { hand = new(.7f, .1f, .7f); (crouch, lean, twist) = (.85f, 1.05f, -.2f); } else (crouch, lean, twist) = (.2f, .0f, .8f); }
@@ -599,12 +609,12 @@ internal sealed class Ape : Foe
                     // The hips go first, and the arm comes after them.
                     hand = Bend(b.Up, b.Over, b.End, Easing.InQuad(t / (float)b.Strike) * .5f + t / (float)b.Strike * .5f); quick = 1; torso = .42f;
                     (crouch, lean, chin, twist, sway) = (.35f, b.Lean + .35f, .1f, -.85f * to, -.14f * to);
-                    if (b.Name == "throw") twist = -.7f; if (b == Blow.Slam) (crouch, lean) = (.55f, 1.15f); if (b == Blow.Leap) (crouch, lean, chin) = (.35f, .5f, .4f);
+                    if (b.Name == "throw") twist = -.7f; if (b == Blow.Slam) (crouch, lean) = (.10f, 1.10f); if (b == Blow.Leap) (crouch, lean, chin) = (.35f, .5f, .4f);
                 }
                 else
                 {
                     int after = t - b.Strike; hand = b.End; quick = after < 8 ? .22f : .14f;
-                    if (b == Blow.Slam || b == Blow.Leap) (lean, crouch, chin) = after < 26 ? (1.35f, .95f, -.2f) : (1.0f, .6f, .1f);
+                    if (b == Blow.Slam || b == Blow.Leap) (lean, crouch, chin) = after < 26 ? (1.35f, 1.12f, -.35f) : (1.0f, .6f, .1f);
                     else { (lean, crouch, chin, twist, sway) = after < 14 ? (.95f, .5f, -.05f, -.62f * to, -.12f * to) : (.7f, .3f, .1f, 0, 0); if (after > 16) hand = new(.62f, .42f, .7f); }
                 }
                 if (b.Right) right = hand;
@@ -634,11 +644,13 @@ internal sealed class Ape : Foe
         Body[(int)Part.Head] = new(skull, skull + Scale(Unit(Scale(Ahead, .8f) + new Vector3(0, _chin.At * .5f - .15f, 0)), .16f), .25f);
         Arm(Part.ArmR, chest + Scale(across, .5f) + new Vector3(0, .1f, 0), World(_right, Lift), side);
         Arm(Part.ArmL, chest - Scale(across, .5f) + new Vector3(0, .1f, 0), World(_left, Lift), Scale(side, -1));
+        // Its heels leave the ground when it stretches.
+        float rise = Math.Clamp(-.9f * _crouch.At, 0, .13f);
         for (int i = 0; i < 2; i++)
         {
             Tread(i);
             var hip = hips + Scale(waist, i == 0 ? -.24f : .24f);
-            var foot = Lift > .05f ? World(new(i == 0 ? -.3f : .3f, -.1f + .25f * _crouch.At, -.35f), Lift) : _foot[i] + new Vector3(0, .2f * Lifted(i), 0);
+            var foot = Lift > .05f ? World(new(i == 0 ? -.3f : .3f, -.1f + .25f * _crouch.At, -.35f), Lift) : _foot[i] + new Vector3(0, .2f * Lifted(i) + rise, 0);
             Leg(i == 0 ? Part.ThighL : Part.ThighR, hip, foot + new Vector3(0, .1f, 0));
         }
     }
@@ -671,7 +683,7 @@ internal sealed class Ape : Foe
         var way = foot - hip;
         float l = Length(way);
         if (l > a + b - .01f) { foot = hip + Scale(way, (a + b - .01f) / l); l = a + b - .01f; }
-        var knee = Knee(hip, foot, a, b, l, Unit(Ahead + new Vector3(0, .2f, 0)));
+        var knee = Knee(hip, foot, a, b, l, Unit(Ahead + Scale(Right(Ahead), upper == Part.ThighL ? -.62f : .62f) + new Vector3(0, .2f, 0)));
         Body[(int)upper] = new(hip, knee, .21f);
         Body[(int)upper + 1] = new(knee, foot, .15f);
     }

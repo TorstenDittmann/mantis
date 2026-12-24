@@ -19,6 +19,7 @@ public sealed partial class ProjectGame
             SunShadows = new SunShadows { Distance = 110 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing(), Bloom = new Bloom(1.2f, .25f)
         };
         private readonly Canvas _canvas = new(Scene);
+        private readonly bool _sculpting = Great.ApeLook.Warm();
         private readonly Air _air = new();
         private readonly Land _land = new();
         private readonly Words _words = new(game, Scene);
@@ -88,8 +89,11 @@ public sealed partial class ProjectGame
             {
                 // In the litter the lantern stands outside, where the bearers dropped it.
                 var lamp = Ground.On(new(.6f, 0, -4.2f), .4f);
-                _canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
+                _canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .13f, 0), new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
                 _canvas.Glow(lamp, .11f);
+                // A lamp that glows would keep its own light in, so the light sits just above it. A small paper lamp stands at the knees of the bride. What bends down to the slats is lit from below, with their shadows on its face.
+                float ember = 1 + .10f * MathF.Sin(time * 3.1f) + .06f * MathF.Sin(time * 7.7f); var small = Ground.On(new(.16f, 0, -.30f), .30f);
+                _canvas.Lights.Add(LocalLight.Point(small, new Vector3(1, .60f, .28f) * .13f * ember, 7, shadows: true)); _canvas.Glow(Matrix4x4.CreateScale(.028f, .045f, .028f) * Matrix4x4.CreateTranslation(small - new Vector3(0, .065f, 0)));
             }
             var fire = Ground.On(Valley.Den + new Vector3(2.6f, 0, 1.6f), .35f);
             if (game.Fire)
