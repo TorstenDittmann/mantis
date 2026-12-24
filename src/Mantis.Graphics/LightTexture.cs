@@ -10,7 +10,8 @@ public partial class GpuHost
     /// The RGBA32F data that lit and fog programs fetch by index. Light records and cluster lists fill the first 256
     /// columns. The rain and then the snow heights of a <see cref="RainMap"/> follow, four to a texel, because
     /// mapped materials with their own textures have no sampler slot left for another image. The smoke maps of
-    /// <see cref="SmokeShadowBuffer"/>, the map of cloud shadows and <see cref="SnowTracks"/>, two to a texel, come last.
+    /// <see cref="SmokeShadowBuffer"/>, the map of cloud shadows <see cref="SnowTracks"/> and
+    /// <see cref="GroundMist"/>, two to a texel, come last.
     /// </summary>
     private sealed class LightTexture
     {
@@ -20,6 +21,8 @@ public partial class GpuHost
         public readonly long[] Versions = new long[2];
         public SnowTracks? Snow;
         public long SnowVersion;
+        public GroundMist? Mist;
+        public int MistColumn;
     }
 
     private readonly LightTexture _lightData = new();
@@ -42,6 +45,8 @@ public partial class GpuHost
 
     private int SnowColumn => CloudColumn + (_cloudMap != 0 ? AtmosphereBuffer.CloudMapSide : 0);
 
+    private int MistColumn => SnowColumn + (_weather.Tracks?.Texels ?? 0) / 2;
+
     // Copy this frame's light records and cluster lists. Camera views keep their own copy, since the clusters
     // follow each camera.
     private int UploadLights(nint commands, LocalLightBuffer lights, LightTexture target)
@@ -53,9 +58,10 @@ public partial class GpuHost
         const int side = AtmosphereBuffer.CloudMapSide;
         bool clouds = _cloudMap != 0;
         var snow = _weather.Tracks;
-        if (rows == 0 && map == null && !smoke.Active && !clouds && snow == null) return 0;
-        int width = SnowColumn + (snow?.Texels ?? 0) / 2;
-        int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), Math.Max(smoke.Active ? SmokeShadowBuffer.MaxRows : 0, Math.Max(clouds ? side : 0, snow?.Texels ?? 0)));
+        var mist = _atmosphere.Mist;
+        if (rows == 0 && map == null && !smoke.Active && !clouds && snow == null && mist == null) return 0;
+        int width = MistColumn + (mist?.Side ?? 0) / 2;
+        int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), Math.Max(smoke.Active ? SmokeShadowBuffer.MaxRows : 0, Math.Max(clouds ? side : 0, Math.Max(snow?.Texels ?? 0, mist?.Side ?? 0))));
         if (width != target.Width || height > target.Rows)
         {
             ReleaseLightData(target);
@@ -71,6 +77,11 @@ public partial class GpuHost
                     0, 0, LocalLightBuffer.TextureWidth, rows);
             if (map != null) UploadHeights(pass, target, map);
             if (snow != null) UploadTracks(pass, target, snow);
+            if (mist != null && (!ReferenceEquals(target.Mist, mist) || target.MistColumn != MistColumn))
+            {
+                (target.Mist, target.MistColumn) = (mist, MistColumn);
+                CopyLightData(pass, target, MemoryMarshal.AsBytes(mist.Points), MistColumn, 0, mist.Side / 2, mist.Side);
+            }
             var (first, end) = smoke.Rows;
             if (end > first)
                 CopyLightData(pass, target, MemoryMarshal.AsBytes(smoke.Texels[(first * SmokeShadowBuffer.Columns)..(end * SmokeShadowBuffer.Columns)]),
@@ -183,5 +194,6 @@ public partial class GpuHost
         target.Width = target.Rows = target.TransferBytes = 0;
         target.Map = null;
         target.Snow = null;
+        target.Mist = null;
     }
 }

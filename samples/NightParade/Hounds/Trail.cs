@@ -60,6 +60,9 @@ internal sealed class Trail
         return (null, false);
     }
 
+    /// <summary>How many metres one is ahead of the other on the way to the den.</summary>
+    public float Lead(Vector3 dog, Vector3 hunter) => Valley.Near(dog).Along - Valley.Near(hunter).Along;
+
     /// <summary>The next step along the way to a sign.</summary>
     public Vector3 Toward(Vector3 from, Vector3 to)
     {

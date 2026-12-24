@@ -1,0 +1,107 @@
+using System.Numerics;
+using static MantisProject.Exact;
+
+namespace MantisProject.Blade;
+
+/// <summary>Where the sword is, in metres right of, above and ahead of the eyes: the right hand on its grip, where it points, and where its edge looks.</summary>
+internal readonly record struct Carry(Vector3 Hilt, Vector3 Point, Vector3 Edge)
+{
+    /// <summary>From one to the other, with directions that stay directions.</summary>
+    public static Carry Between(in Carry a, in Carry b, float t) => Upright(new(Mix(a.Hilt, b.Hilt, t), Mix(a.Point, b.Point, t), Mix(a.Edge, b.Edge, t)));
+    /// <summary>The edge stands square to the blade.</summary>
+    public static Carry Upright(in Carry c)
+    {
+        var point = Unit(c.Point); var edge = c.Edge - Scale(point, Dot(c.Edge, point));
+        return new(c.Hilt, point, Length(edge) > .02f ? Unit(edge) : Unit(Cross(point, new(0, 1, .01f))));
+    }
+}
+
+/// <summary>
+/// The movements of the sword, in plain arithmetic, because the sword in the picture is the one that cuts. A stroke is a curve through five poses:
+/// drawn back, halfway out, in front of you, through, and where its weight ends.
+/// </summary>
+internal static class Strokes
+{
+    /// <summary>From the right hand to the point.</summary>
+    public const float Long = .863f;
+    /// <summary>Ticks in which the weight runs out after a cut.</summary>
+    public const int After = 6;
+
+    private static Carry Pose(float hx, float hy, float hz, float px, float py, float pz, float ex, float ey, float ez) => Carry.Upright(new(new(hx, hy, hz), new(px, py, pz), new(ex, ey, ez)));
+    public static readonly Carry
+        Ready = Pose(.17f, -.19f, .47f, -.20f, .76f, .62f, -.62f, -.45f, .55f),
+        Low = Pose(.30f, -.62f, .30f, .1f, -.45f, .88f, 0, -.9f, -.45f),
+        Guard = Pose(.24f, -.10f, .42f, -.93f, .36f, .10f, .1f, .35f, .93f),
+        Reel = Pose(.34f, -.40f, .30f, .55f, -.15f, .80f, 0, -1, 0),
+        Seated = Pose(.20f, -.28f, .30f, -.15f, .25f, .95f, 0, -1, .2f),
+        Held = Pose(.30f, -.20f, .30f, -.2f, .5f, .8f, 0, -.8f, .6f),
+        Stab = Pose(.10f, -.12f, .70f, 0, .2f, 1, 0, -1, .2f),
+        Down = Pose(.45f, -.45f, .40f, 1, -.1f, .3f, 0, 0, 1),
+        // What a blow does to a guard, for one tick. A parry throws it aside, a block pushes it back.
+        Parry = new(new(-.035f, .035f, .030f), new(.10f, .16f, .10f), default),
+        Block = new(new(.012f, -.018f, -.050f), new(.02f, -.08f, -.10f), default);
+
+    private static readonly float[] Times = [0, .3f, .55f, 1, 1.5f];
+    private static readonly Carry[] FromRight =
+    [
+        Pose(.27f, .02f, .27f, .42f, .82f, -.38f, -.15f, .45f, .88f), Pose(.29f, -.07f, .46f, .74f, .62f, .26f, -.45f, .1f, .89f), Pose(.08f, -.23f, .60f, .12f, .44f, .90f, -.94f, -.33f, .1f), Pose(-.18f, -.27f, .50f, -.90f, -.10f, .42f, -.42f, -.35f, -.84f), Pose(-.22f, -.29f, .43f, -.98f, -.16f, -.02f, .05f, -.4f, -.9f)
+    ];
+    private static readonly Carry[] FromLeft =
+    [
+        Pose(-.13f, .02f, .29f, -.42f, .82f, -.38f, .15f, .45f, .88f), Pose(-.15f, -.07f, .48f, -.74f, .62f, .26f, .45f, .1f, .89f), Pose(.05f, -.23f, .60f, -.10f, .44f, .90f, .94f, -.33f, .1f), Pose(.28f, -.27f, .48f, .90f, -.10f, .42f, .42f, -.35f, -.84f), Pose(.32f, -.29f, .41f, .98f, -.16f, -.02f, -.05f, -.4f, -.9f)
+    ];
+    private static readonly Carry[] FromAbove =
+    [
+        Pose(.05f, .26f, .12f, .08f, .60f, -.80f, 0, .8f, .6f), Pose(.05f, .20f, .42f, .05f, .93f, .36f, 0, -.36f, .93f), Pose(.04f, -.12f, .58f, 0, .42f, .91f, 0, -.91f, .42f),
+        Pose(.03f, -.32f, .52f, -.05f, -.14f, .99f, 0, -.99f, -.14f), Pose(.03f, -.35f, .47f, -.06f, -.24f, .97f, 0, -.97f, -.24f)
+    ];
+    private static readonly Carry[] Forward =
+    [
+        Pose(.24f, -.18f, .14f, -.10f, .08f, 1, .75f, -.65f, 0), Pose(.17f, -.20f, .45f, -.09f, .12f, 1, .75f, -.65f, 0), Pose(.09f, -.20f, .76f, -.07f, .15f, 1, .75f, -.65f, 0),
+        Pose(.07f, -.20f, .82f, -.06f, .16f, 1, .75f, -.65f, 0), Pose(.09f, -.22f, .72f, -.07f, .20f, 1, .7f, -.7f, 0)
+    ];
+    private static Carry[] Of(Way way) => way switch { Way.Right => FromRight, Way.Left => FromLeft, Way.Down => FromAbove, _ => Forward };
+
+    /// <summary>Draw back from wherever the sword is. A heavy blow is held, and goes back a little further the longer it is.</summary>
+    public static Carry Wind(Way way, in Carry from, float t, float heavy)
+    {
+        t = MathF.Min(1, t); t = 1 - (1 - t) * (1 - t);
+        var back = Of(way)[0]; var c = Carry.Between(from, back, t);
+        // Not a straight line: the hands rise over the chest.
+        return c with { Hilt = c.Hilt + new Vector3(0, .05f * t * (1 - t) * 4, 0) + Scale(way == Way.Thrust ? new(.02f, 0, -.05f) : new(way == Way.Left ? -.03f : .03f, .03f, -.04f), heavy) };
+    }
+
+    /// <summary>A cut from 0 to 1, and to 1.5 while its weight runs out.</summary>
+    public static Carry Cut(Way way, float t)
+    {
+        var keys = Of(way); int i = 0; while (i < 3 && t > Times[i + 1]) i++;
+        float wide = Times[i + 1] - Times[i], u = MathF.Min(1, (t - Times[i]) / wide), uu = u * u, uuu = uu * u;
+        float a = 2 * uuu - 3 * uu + 1, b = uuu - 2 * uu + u, c = 3 * uu - 2 * uuu, d = uuu - uu;
+        Vector3 Along(Func<Carry, Vector3> part)
+        {
+            Vector3 Slope(int k) => k is 0 or 4 ? default : Scale(part(keys[k + 1]) - part(keys[k - 1]), 1 / (Times[k + 1] - Times[k - 1]));
+            return Scale(part(keys[i]), a) + Scale(Slope(i), b * wide) + Scale(part(keys[i + 1]), c) + Scale(Slope(i + 1), d * wide);
+        }
+        return Carry.Upright(new(Along(k => k.Hilt), Along(k => k.Point), Along(k => k.Edge)));
+    }
+
+    /// <summary>One tick of a sword that wants to be somewhere else: a spring that swings over a little and rests.</summary>
+    /// <param name="quick">From 0 for a slow hand to 1 for one that is there at once.</param>
+    public static (Carry At, Carry Speed) Swing(in Carry at, in Carry speed, in Carry to, float quick)
+    {
+        float keep = (1 - quick) * (1 - quick), pull = quick * quick * 1.25f;
+        Vector3 Go(Vector3 v, Vector3 a, Vector3 b) => Scale(v, keep) + Scale(b - a, pull);
+        var v = new Carry(Go(speed.Hilt, at.Hilt, to.Hilt), Go(speed.Point, at.Point, to.Point), Go(speed.Edge, at.Edge, to.Edge));
+        return (Carry.Upright(new(at.Hilt + v.Hilt, at.Point + v.Point, at.Edge + v.Edge)), v);
+    }
+}
+
+/// <summary>How the body moves under the sword: steps, a lean, and a sword that comes a little late when you turn. The rules never read it.</summary>
+internal sealed class Gait
+{
+    /// <summary>Metres walked, how fast, how far you lean to the right, and how far the sword is behind your look.</summary>
+    public (float Way, float Pace, float Lean, float Late, float Low) Now, Before;
+    public void Stand() => Before = Now;
+    public void Walk(float went, float lean, double yaw, double pitch) =>
+        Now = (Now.Way + went, Mix(Now.Pace, went * 60, .12f), Mix(Now.Lean, lean, .25f), Mix(Now.Late, Math.Clamp((float)yaw, -.12f, .12f), .22f), Mix(Now.Low, Math.Clamp((float)pitch, -.12f, .12f), .22f));
+}
