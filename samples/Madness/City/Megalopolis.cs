@@ -174,7 +174,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         scene.Atmosphere = air with
         {
             Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near), Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
-            Clouds = new CloudLayer { Coverage = (.72f - .28f * passed) * near, Base = plateau + 240, Thickness = 460, Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
+            Clouds = new CloudLayer { Coverage = (.84f - .40f * passed) * near, Base = plateau + 240, Thickness = float.Lerp(620, 460, passed), Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
         };
     }
 }
