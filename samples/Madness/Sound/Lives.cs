@@ -52,7 +52,7 @@ internal sealed class Lives
         }
         // After a blow the air stands still, and the engines alone go on.
         _calm *= .99f;
-        string role = world.Role.GetType().Name; if (role != "Fly") _engine = false; if (role == "Fly") { Loop("engine", "engine_in", null, _engine ? .85f - .3f * _calm : 0, .92f + .12f * Math.Clamp(_speed / 70, 0, 1)); Loop("wing", "wing_wind", null, Math.Clamp(_speed / 90, .1f, .7f) * (1 - .85f * _calm), .8f + .4f * Math.Clamp(_speed / 90, 0, 1)); }
+        string role = world.Role.GetType().Name; if (role != "Fly") _engine = false; if (world.Role is Shut) _loops.Clear(); if (role == "Fly") { Loop("engine", "engine_in", null, _engine ? .85f - .3f * _calm : 0, .92f + .12f * Math.Clamp(_speed / 70, 0, 1)); Loop("wing", "wing_wind", null, Math.Clamp(_speed / 90, .1f, .7f) * (1 - .85f * _calm), .8f + .4f * Math.Clamp(_speed / 90, 0, 1)); }
         if (role == "Soar") Loop("wing", "wing_wind", null, Math.Clamp(_speed / 28, 0, .8f), .7f + .5f * Math.Clamp(_speed / 30, 0, 1)); if (role == "Sledge") Loop("sledge", "sledge", null, Math.Clamp(_speed / 5, 0, 1), .75f + .05f * MathF.Min(_speed, 9)); if (role == "Haul") Loop("sledge", "sledge", null, Math.Clamp(_speed / 3, 0, 1) * (.14f + .38f * MathF.Pow(MathF.Abs(MathF.Sin(_tick * .038f)), 1.5f)), .6f + .05f * MathF.Min(_speed, 5));
         // The nearest tents beat in the wind.
         if (world.Air.Deep < .5f && wind > 6) { int n = 0; bool inside = world.Level.Room(ear)?.Echo == "tent"; foreach (var tent in world.Level.Zones.Where(z => z.Echo == "tent" && !z.Holds(ear)).OrderBy(z => Vector3.DistanceSquared((z.Low + z.High) / 2, ear)).Take(2)) if (Vector3.Distance((tent.Low + tent.High) / 2, ear) < 45) Loop($"canvas-{tent.Name}", $"canvas:{n++}", (tent.Low + tent.High) / 2 + new Vector3(0, 1, 0), Math.Clamp((wind - 6) / 20, 0, 1) * (inside ? .3f : 1), .85f + .012f * MathF.Min(wind, 30) + .06f * n, 5, 60); }
@@ -61,7 +61,7 @@ internal sealed class Lives
         if (world.Role is Job && world.Cues.Exists(c => c.Name == "drill")) _loops["drill"] = new("drill", null, 1, 1, 1, 1, 1); if (_loops.TryGetValue("drill", out var drill) && world.Role is Job) _loops["drill"] = drill with { Goal = drill.Level > .4f ? .35f : 0 };
         foreach (var (key, l) in _loops.ToArray()) { float level = l.Level + (l.Goal - l.Level) * (key.StartsWith("it_") ? .3f : key.StartsWith("pass-") ? l.Goal > l.Level ? .12f : .2f : _dark == 1 ? .2f : role == "Haul" ? .09f : .03f); if (level < .003f && l.Goal == 0) _loops.Remove(key); else _loops[key] = l with { Level = level }; }
 
-        if (Voices.Self(world) != "elder" && role is not ("Soar" or "Remember")) Body(world, danger, life, holds);
+        if (Voices.Self(world) != "elder" && role is not ("Soar" or "Remember" or "Shut")) Body(world, danger, life, holds);
     }
 
     private void Step(World world, Being being, string kind, float pace)

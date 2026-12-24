@@ -19,7 +19,9 @@ static class Speech
         ["c01"] = new(Place.Open, 0), ["c02"] = new(Place.Open, 0), ["c03"] = new(Place.Open, 0), ["c03.range"] = new(Place.Cabin, 0), ["c03.peaks"] = new(Place.Cabin, 0), ["c03.down"] = new(Place.Cabin, 0),
         ["c02.rope.2"] = new(Place.Hall, 0), ["c03.dark"] = new(Place.Hall, 0), ["c03.bones"] = new(Place.Hall, 0), ["c03.cut"] = new(Place.Hall, 0), ["c03.echo"] = new(Place.Hall, 0), ["c03.star"] = new(Place.Hall, 0), ["c03.barrel"] = new(Place.Hall, 0), ["c03.roof"] = new(Place.Hall, 0), ["c03.fourteen"] = new(Place.Hall, 0),
         ["c05"] = new(Place.Cabin, 0), ["c06"] = new(Place.Open, 0), ["c06.tent"] = new(Place.Tent, 0), ["c06.tent.2"] = new(Place.Open, 0), ["c06.book"] = new(Place.Tent, 0), ["c06.tins"] = new(Place.Tent, 0), ["c06.furs"] = new(Place.Tent, 0), ["c06.world"] = new(Place.Tent, 0), ["c06.told"] = new(Place.Tent, 0), ["c06.honest"] = new(Place.Tent, 0),
-        ["c07"] = new(Place.Cabin, 0), ["c08"] = new(Place.Open, 0), ["c09"] = new(Place.Hall, 0), ["c10"] = new(Place.Hall, 0), ["c12"] = new(Place.Tunnel, 0),
+        ["c07"] = new(Place.Cabin, 0), ["c08"] = new(Place.Open, 0), ["c09"] = new(Place.Hall, 0), ["c10"] = new(Place.Hall, 0), ["c12"] = new(Place.Tunnel, 0), ["c13"] = new(Place.Tunnel, 0),
+        // Behind the pass they sit side by side. The last thing he says is said into the dark, and nothing stands around it.
+        ["c14"] = new(Place.Open, 0), ["c14.pit"] = new(Place.Cabin, 0), ["c14.rim"] = new(Place.Cabin, 0), ["c14.wings"] = new(Place.Cabin, 0), ["c14.eyes"] = new(Place.Cabin, 0), ["c14.promise"] = new(Place.Cabin, 0), ["c14.dont"] = new(Place.Cabin, 0), ["c14.undying"] = new(Place.Page, -20),
     };
 
     public static void Make(Book book, string here)
