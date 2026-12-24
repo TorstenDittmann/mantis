@@ -24,8 +24,12 @@ internal static class Scenes
 
     private static Stream? Open(string path) => Assets.Open(typeof(ProjectGame).Assembly, path);
 
+    private static readonly ConcurrentDictionary<string, TextureMap> Grounds = new();
+
     /// <summary>A photographed ground with the height of its detail in alpha.</summary>
-    public static TextureMap Ground(string name)
+    public static TextureMap Ground(string name) => Grounds.GetOrAdd(name, Read);
+
+    private static TextureMap Read(string name)
     {
         using Stream color = Open(name + ".jpg")!, detail = Open(name + "-height.jpg")!;
         Atlas a = Assets.ReadJpeg(color), b = Assets.ReadJpeg(detail);

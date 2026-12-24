@@ -198,4 +198,32 @@ public sealed class TextureCodecTests
         Assert.InRange(top[1], 126, 130);
         Assert.Equal((0, 255), (top[2], top[3]));
     }
+
+    [Fact]
+    public void OddSizesStretchToWholeBlocks()
+    {
+        Assert.Equal((1256, 1256), TextureMips.Whole(1254, 1254));
+        Assert.Equal((2, 6), TextureMips.Whole(2, 6));
+        Assert.True(TextureMips.Stretches(2508, 2508, 2048));
+        Assert.False(TextureMips.Stretches(2508, 2508, 8192));
+        Assert.False(TextureMips.Stretches(2048, 1024, 512));
+
+        // Every other column is clear and black. The opaque ones keep their color.
+        var rgba = new byte[6 * 5 * 4];
+        for (int i = 0; i < 30; i++)
+            if (i % 6 % 2 == 0) (rgba[4 * i], rgba[4 * i + 3]) = (200, 255);
+        var color = TextureMips.Chain(rgba, 6, 5, TextureRole.Color, null, 8192, default, blocks: true);
+        Assert.Equal([(8, 8), (4, 4), (2, 2), (1, 1)], color.Select(l => (l.Width, l.Height)));
+        Assert.All(Enumerable.Range(0, 64), i => Assert.True(color[0].Pixels[4 * i + 3] == 0 || color[0].Pixels[4 * i] is >= 199 and <= 201));
+        Assert.InRange(Enumerable.Range(0, 64).Average(i => color[0].Pixels[4 * i + 3]), 120, 135);
+        Assert.Equal((6, 5), TextureMips.Chain(rgba, 6, 5, TextureRole.Color, null, 8192, default)[0] is var plain ? (plain.Width, plain.Height) : default);
+
+        var ramp = Enumerable.Range(0, 100).SelectMany(i => new byte[] { (byte)(i % 10 * 20), 7, 0, 255 }).ToArray();
+        var data = TextureMips.Chain(ramp, 10, 10, TextureRole.Data, null, 8192, default, blocks: true)[0].Pixels;
+        for (int x = 1; x < 11; x++)
+        {
+            Assert.InRange(data[4 * x], (x + .5f) * 10 / 12 * 20 - 11, (x + .5f) * 10 / 12 * 20 - 9);
+            Assert.Equal(7, data[4 * x + 1]);
+        }
+    }
 }

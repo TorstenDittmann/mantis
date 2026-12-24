@@ -670,6 +670,20 @@ internal static partial class Program
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
 
+    private static IEnumerator<float>? _loading;
+
+    /// <summary>Run the game's next loading step. Returns the share that is done, or -1 after the last step.</summary>
+    [JSExport]
+    public static double LoadStep()
+    {
+        _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
+        _loading ??= _session.Game.Loading().GetEnumerator();
+        if (_loading.MoveNext()) return Math.Clamp(_loading.Current, 0, 1);
+        _loading.Dispose();
+        _loading = null;
+        return -1;
+    }
+
     private static IEnumerator<Mantis.Rendering.Scene>? _looks;
     private static int _prepared;
 

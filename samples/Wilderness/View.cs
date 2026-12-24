@@ -54,6 +54,49 @@ internal sealed class View : IDisposable
 
     public int PlantCount => _plants.Plants;
 
+    /// <summary>
+    /// Everything that takes long, one piece at a time: the scans, the photographs, the light of the sky, and then the
+    /// ground and the plants around the eye. Draw builds what is missing. Yields how much is done, from 0 to 1.
+    /// </summary>
+    public static IEnumerable<float> Build(ProjectGame game, Func<View> view, Vector3 eye)
+    {
+        string[] scans = ["forest", "wardrobe"], grounds = ["gravel", "needles", "moss", "rock"];
+        float done = 0;
+        foreach (var name in scans)
+        {
+            Scenes.Load(name);
+            yield return done += .15f;
+        }
+        foreach (var name in grounds)
+        {
+            Scenes.Ground(name);
+            yield return done += .04f;
+        }
+        Sky.At(Hour);
+        yield return done += .06f;
+        var shown = view();
+        yield return done += .08f;
+        var around = new Scene { ViewProjection = new CameraPose(eye, eye - Vector3.UnitZ, 1).ViewProjection(16f / 9, .1f, 3200), LodPixelError = shown._scene.LodPixelError };
+        around.Lighting = new(Identity, new(eye, 0), default, default, default);
+        var projection = LodProjection.Create(around.ViewProjection, 1920, 1080, around.LodPixelError);
+        var tiles = game.Terrain.Tiles.Where(shown._ready.Add).ToArray();
+        for (int i = 0; i < tiles.Length; i++)
+        {
+            shown._ground.Get(tiles[i], projection);
+            if (i % 4 == 3) yield return done + .2f * i / tiles.Length;
+        }
+        done += .2f;
+        int all = 0;
+        do
+        {
+            around.Batches.Clear();
+            shown._plants.Append(around, 8);
+            all = Math.Max(all, shown._plants.Waiting);
+            yield return 1 - (1 - done) * shown._plants.Waiting / Math.Max(1, all);
+        }
+        while (shown._plants.Waiting > 0);
+    }
+
     public void Dispose()
     {
         _ground.Dispose();

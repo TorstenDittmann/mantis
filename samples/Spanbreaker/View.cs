@@ -67,6 +67,15 @@ public sealed partial class ProjectGame
         return scene;
     }
 
+    /// <summary>Hosts build the set with this before the first picture.</summary>
+    public override IEnumerable<float> Loading()
+    {
+        // The set asks for the same files again.
+        Assets.Load(typeof(ProjectGame).Assembly);
+        yield return 0;
+        foreach (float done in (_stage ??= new()).Steps()) yield return done;
+    }
+
     // The faintest glow stands in between two flashes. Without it every shader has a second version for the first one.
     private static void Glow(Scene scene) =>
         scene.Weather = (scene.Weather ?? new()) with { Lightning = Max(scene.Weather?.Lightning ?? 0, 1e-5f) };

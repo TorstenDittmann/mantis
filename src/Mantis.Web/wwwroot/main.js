@@ -569,6 +569,14 @@ async function prepareLooks(game, resize) {
     resize();
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     let total = 0, left;
+    // What the game builds itself. Fast steps share a turn of the page.
+    for (let done, shown = performance.now(); (done = game.LoadStep?.() ?? -1) >= 0;) {
+        if (performance.now() - shown < 50) continue;
+        progress(`${$('#loaded').dataset.preparing ?? 'Building'} ${Math.round(done * 100)}%`);
+        // A timer waits at least 4 ms each time.
+        await (globalThis.scheduler?.yield?.() ?? pause(0));
+        shown = performance.now();
+    }
     while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {
         total = left;
         progress($('#loaded').dataset.preparing ?? 'Preparing');
@@ -588,14 +596,15 @@ async function present(game, renderer, resize, draw, complete, redraw = () => {}
     if (!capturing && !live) await prepareLooks(game, resize);
     renderer.restored(redraw);
     await renderer.settle(draw, shaders);
-    if (!assets) return;
-    if (complete)
-        // The first frame can load more textures. Forget frames that were drawn with previews.
-        while (await assets.complete(game, (loaded, total) => progress('Loading textures', loaded, total))) {
-            game.ResetHistory();
-            await renderer.settle(draw, shaders);
-        }
-    assets.follow(game, redraw);
+    // The first frame can load more textures. Forget frames that were drawn with previews.
+    while (complete && await assets?.complete(game, (loaded, total) => progress('Loading textures', loaded, total))) {
+        game.ResetHistory();
+        await renderer.settle(draw, shaders);
+    }
+    assets?.follow(game, redraw);
+    // The graphics card still has to take in everything the first frame uploaded. Let it finish behind the notice, or
+    // play starts with a stall.
+    await renderer.idle();
 }
 
 // Fetch the runtime's WebAssembly through a reader that counts bytes against the boot config's payload sizes.

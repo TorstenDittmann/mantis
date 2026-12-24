@@ -324,6 +324,9 @@ public sealed class ProjectGame : CommandGame
         }
     }
 
+    /// <summary>Hosts build the valley with this before the first picture.</summary>
+    public override IEnumerable<float> Loading() => View.Build(this, () => _view ??= new(this), _camera.PoseAt(1).Eye);
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         var scene = (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), wait: blend == 1);

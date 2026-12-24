@@ -27,9 +27,10 @@ internal static class TextureMips
     /// <summary>
     /// Build all levels down to 1 × 1, first halving the source until neither side exceeds maxSize.
     /// A cutoff preserves alpha-test coverage. Normal levels hold X and Y with zero blue and opaque alpha.
+    /// With blocks the largest level gets the size that <see cref="Whole"/> gives, for GPUs that take only whole blocks.
     /// </summary>
     public static List<(int Width, int Height, byte[] Pixels)> Chain(byte[] rgba, int width, int height,
-        TextureRole role, float? cutoff, int maxSize, CancellationToken token)
+        TextureRole role, float? cutoff, int maxSize, CancellationToken token, bool blocks = false)
     {
         // The unscaled alpha of each level feeds the next. Only the published copy is rescaled.
         byte[] pixels = rgba;
@@ -38,6 +39,11 @@ internal static class TextureMips
         {
             token.ThrowIfCancellationRequested();
             (pixels, width, height) = Half(pixels, width, height, role);
+        }
+        if (blocks && Whole(width, height) is var whole && whole != (width, height))
+        {
+            pixels = Stretch(pixels, width, height, whole.Width, whole.Height, role);
+            (width, height) = whole;
         }
         float coverage = cutoff is { } c ? Coverage(pixels, c, 1) : 0;
         var levels = new List<(int, int, byte[])> { (width, height, Finish(pixels, role)) };
@@ -50,6 +56,56 @@ internal static class TextureMips
             levels.Add((width, height, Finish(published, role)));
         }
         return levels;
+    }
+
+    /// <summary>The next size with whole 4 × 4 blocks. Sides below four texels stay, because such an image is tiny as RGBA8 too.</summary>
+    public static (int Width, int Height) Whole(int width, int height) =>
+        width < 4 || height < 4 ? (width, height) : (width + 3 & ~3, height + 3 & ~3);
+
+    /// <summary>Whether Chain changes the size of the largest level for whole blocks.</summary>
+    public static bool Stretches(int width, int height, int maxSize)
+    {
+        for (; Math.Max(width, height) > maxSize; width = Math.Max(1, width / 2), height = Math.Max(1, height / 2)) { }
+        return Whole(width, height) != (width, height);
+    }
+
+    // Up to three more texels on a side. The image repeats across its edges, because most materials tile.
+    private static byte[] Stretch(byte[] source, int width, int height, int w, int h, TextureRole role)
+    {
+        var result = new byte[w * h * 4];
+        Parallel.For(0, h, y =>
+        {
+            float v = (y + .5f) * height / h - .5f;
+            int y0 = (int)MathF.Floor(v), y1 = (y0 + 1) % height;
+            float fy = v - y0;
+            y0 = (y0 + height) % height;
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + .5f) * width / w - .5f;
+                int x0 = (int)MathF.Floor(u), x1 = (x0 + 1) % width;
+                float fx = u - x0;
+                x0 = (x0 + width) % width;
+                Span<int> at = [(y0 * width + x0) * 4, (y0 * width + x1) * 4, (y1 * width + x0) * 4, (y1 * width + x1) * 4];
+                Span<float> share = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy];
+                int target = (y * w + x) * 4;
+                float alpha = 0;
+                for (int i = 0; i < 4; i++) alpha += share[i] * source[at[i] + 3];
+                for (int c = 0; c < 3; c++)
+                {
+                    float sum = 0;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        // As in Half, transparent texels cannot darken cutout edges.
+                        float weight = role == TextureRole.Color && alpha > 0 ? share[i] * source[at[i] + 3] / alpha : share[i];
+                        float value = source[at[i] + c];
+                        sum += weight * (role == TextureRole.Color ? Linear[(int)value] : value);
+                    }
+                    result[target + c] = role == TextureRole.Color ? Srgb(sum) : (byte)Math.Clamp(MathF.Round(sum), 0, 255);
+                }
+                result[target + 3] = (byte)Math.Clamp(MathF.Round(alpha), 0, 255);
+            }
+        });
+        return role == TextureRole.Normal ? Normalize(result) : result;
     }
 
     // Two-channel normal maps: the shader rebuilds Z, so every encoding stores the same values.
