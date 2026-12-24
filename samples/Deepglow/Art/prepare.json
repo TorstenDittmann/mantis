@@ -1,0 +1,156 @@
+{
+  "fonts": {
+    "hud": "space-grotesk.woff2"
+  },
+  "scenes": {
+    "barrel": "Models/barrel.glb",
+    "bucket": "Models/bucket.glb",
+    "crate": "Models/crate.glb",
+    "lantern": "Models/lantern.glb",
+    "pick": "Models/pick.glb",
+    "surfaces": "Models/surfaces.glb"
+  },
+  "textures": {
+    "formats": [
+      "bc",
+      "astc"
+    ],
+    "anisotropy": 8
+  },
+  "surfaces": {
+    "cave": {
+      "source": "cave.glsl",
+      "parameters": {
+        "lake": [
+          -3.35,
+          14
+        ],
+        "life": [
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "textures": {
+        "rock": "color",
+        "rockdata": "2d",
+        "ground": "color",
+        "grounddata": "2d"
+      }
+    },
+    "crystal": {
+      "source": "crystal.glsl",
+      "parameters": {
+        "core": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "cap": {
+      "source": "cap.glsl"
+    },
+    "timber": {
+      "source": "timber.glsl",
+      "parameters": {
+        "wood": [
+          1.4,
+          1,
+          0,
+          1
+        ]
+      },
+      "textures": {
+        "grain": "color",
+        "graindata": "2d"
+      }
+    }
+  },
+  "sounds": {
+    "sound_bell_0": "Sounds/bell_0.ogg",
+    "sound_blast_0": "Sounds/blast_0.ogg",
+    "sound_boom_0": "Sounds/boom_0.ogg",
+    "sound_cave": {
+      "path": "Sounds/cave.ogg",
+      "stream": true
+    },
+    "sound_chime_0": "Sounds/chime_0.ogg",
+    "sound_clank_0": "Sounds/clank_0.ogg",
+    "sound_cloth_0": "Sounds/cloth_0.ogg",
+    "sound_cloth_1": "Sounds/cloth_1.ogg",
+    "sound_crumble_0": "Sounds/crumble_0.ogg",
+    "sound_crumble_1": "Sounds/crumble_1.ogg",
+    "sound_crumble_2": "Sounds/crumble_2.ogg",
+    "sound_crumble_3": "Sounds/crumble_3.ogg",
+    "sound_crumble_4": "Sounds/crumble_4.ogg",
+    "sound_debris_0": "Sounds/debris_0.ogg",
+    "sound_drop_0": "Sounds/drop_0.ogg",
+    "sound_fuse": "Sounds/fuse.ogg",
+    "sound_glass_0": "Sounds/glass_0.ogg",
+    "sound_glass_1": "Sounds/glass_1.ogg",
+    "sound_glass_2": "Sounds/glass_2.ogg",
+    "sound_glass_3": "Sounds/glass_3.ogg",
+    "sound_land_0": "Sounds/land_0.ogg",
+    "sound_latch_0": "Sounds/latch_0.ogg",
+    "sound_latch_1": "Sounds/latch_1.ogg",
+    "sound_lurch_0": "Sounds/lurch_0.ogg",
+    "sound_motor": "Sounds/motor.ogg",
+    "sound_music": {
+      "path": "Sounds/music.ogg",
+      "stream": true
+    },
+    "sound_pebbles_0": "Sounds/pebbles_0.ogg",
+    "sound_pebbles_1": "Sounds/pebbles_1.ogg",
+    "sound_pick_0": "Sounds/pick_0.ogg",
+    "sound_pick_1": "Sounds/pick_1.ogg",
+    "sound_pick_2": "Sounds/pick_2.ogg",
+    "sound_pick_3": "Sounds/pick_3.ogg",
+    "sound_pick_4": "Sounds/pick_4.ogg",
+    "sound_pick_5": "Sounds/pick_5.ogg",
+    "sound_pick_6": "Sounds/pick_6.ogg",
+    "sound_pick_7": "Sounds/pick_7.ogg",
+    "sound_pickhall_0": "Sounds/pickhall_0.ogg",
+    "sound_pickhall_1": "Sounds/pickhall_1.ogg",
+    "sound_pickhall_2": "Sounds/pickhall_2.ogg",
+    "sound_pickhall_3": "Sounds/pickhall_3.ogg",
+    "sound_pickhall_4": "Sounds/pickhall_4.ogg",
+    "sound_shatter_0": "Sounds/shatter_0.ogg",
+    "sound_shatter_1": "Sounds/shatter_1.ogg",
+    "sound_shatter_2": "Sounds/shatter_2.ogg",
+    "sound_slide_0": "Sounds/slide_0.ogg",
+    "sound_slide_1": "Sounds/slide_1.ogg",
+    "sound_slide_2": "Sounds/slide_2.ogg",
+    "sound_slide_3": "Sounds/slide_3.ogg",
+    "sound_song": "Sounds/song.ogg",
+    "sound_splash_0": "Sounds/splash_0.ogg",
+    "sound_splash_1": "Sounds/splash_1.ogg",
+    "sound_splash_2": "Sounds/splash_2.ogg",
+    "sound_splash_3": "Sounds/splash_3.ogg",
+    "sound_step_0": "Sounds/step_0.ogg",
+    "sound_step_1": "Sounds/step_1.ogg",
+    "sound_step_2": "Sounds/step_2.ogg",
+    "sound_step_3": "Sounds/step_3.ogg",
+    "sound_step_4": "Sounds/step_4.ogg",
+    "sound_step_5": "Sounds/step_5.ogg",
+    "sound_step_6": "Sounds/step_6.ogg",
+    "sound_step_7": "Sounds/step_7.ogg",
+    "sound_step_8": "Sounds/step_8.ogg",
+    "sound_stone_0": "Sounds/stone_0.ogg",
+    "sound_stone_1": "Sounds/stone_1.ogg",
+    "sound_stone_2": "Sounds/stone_2.ogg",
+    "sound_stone_3": "Sounds/stone_3.ogg",
+    "sound_stone_4": "Sounds/stone_4.ogg",
+    "sound_swing_0": "Sounds/swing_0.ogg",
+    "sound_swing_1": "Sounds/swing_1.ogg",
+    "sound_swing_2": "Sounds/swing_2.ogg",
+    "sound_swing_3": "Sounds/swing_3.ogg",
+    "sound_swing_4": "Sounds/swing_4.ogg",
+    "sound_swing_5": "Sounds/swing_5.ogg"
+  },
+  "license": "CC0-1.0, see ASSETS.md",
+  "licenses": {
+    "space-grotesk.woff2": "OFL-1.1, Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+  }
+}
