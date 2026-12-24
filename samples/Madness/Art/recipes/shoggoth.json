@@ -1,0 +1,8 @@
+{
+  "surfaces": {
+    "shoggoth_flesh": {
+      "source": "shoggoth/flesh.generated.glsl", "vertex": "shoggoth/body.generated.glsl",
+      "parameters": { "gaze": [0, 1.6, 6, 0], "bulk": [2.3, 2.3, 4, 0.9], "look": [0.35, 1, 0, 0], "slip": [0, 0, 0, 0] }
+    }
+  }
+}
