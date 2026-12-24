@@ -67,6 +67,8 @@ internal sealed class Remember(string history, Vector3? wall = null) : Role
         if (_part == Part.Close) Stir(sight, Math.Clamp(1 - (ticks - 40) / 110, 0, 1), 1); if (_part == Part.Inside || _part == Part.Stir) Relief.Stirs = _part == Part.Stir ? Relief.Stirs : default; if (_part == Part.Stir) { world.Hero.Limbs.Draw(scene, world, sight); return; }
         var (clear, air, lights) = (scene.ClearColor, scene.Environment, sight.Lights.Count); bool inside = _part == Part.Inside; float open = _part == Part.Open ? Wide(ticks / Opens) : Wide(1 - ticks / (Closes - 20f));
         // The history is always drawn around its own eye, wherever the picture is taken from.
+        // The halls are kilometres away in there, and would only cost time.
+        if (inside) { scene.Batches.Clear(); sight.Lights.Clear(); }
         var eye = inside ? sight : sight with { Eye = _way.Over(sight.Eye), Forward = _way.Over(sight.Eye + sight.Forward) - _way.Over(sight.Eye) }; if (_part != Part.Close || ticks < Closes - 20) _game!.Draw(scene, world, eye); else return;
         if (inside) { if (ticks < Blends) Blend(scene, sight, clear, 1 - ticks / Blends); else Passage.Finish(scene, sight, Cut); return; }
         // The light of the other place comes into the hall as the wall opens.
