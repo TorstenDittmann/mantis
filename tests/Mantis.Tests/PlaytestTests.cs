@@ -21,6 +21,7 @@ public sealed class PlaytestTests
         public string Fault = "";
         private float _x;
         private int _drawn;
+        private bool _loaded;
 
         public override string Title => "Walk";
         public override bool IsComplete => Tick >= 700;
@@ -49,8 +50,20 @@ public sealed class PlaytestTests
             return scene;
         }
 
+        public override IEnumerable<float> Loading()
+        {
+            yield return .5f;
+            if (Fault == "loading") throw new InvalidOperationException("No such file.");
+            _loaded = true;
+        }
+
         public override SpatialSound? SpatialSoundFor(GameEvent item) => new(Thud, Vector3.Zero);
-        public override void Loops(AudioLoops loops) => loops.Add("hum", new(Fault == "restarts" ? Tone(2) : Hum, Vector3.Zero));
+        public override void Loops(AudioLoops loops)
+        {
+            // Stands for a clip that decodes on its first use, unless Loading did it.
+            if ((Fault == "late" || !_loaded) && Tick < 5) Thread.Sleep(20);
+            loops.Add("hum", new(Fault == "restarts" ? Tone(2) : Hum, Vector3.Zero));
+        }
     }
 
     private static Mesh Box(bool inward)
@@ -89,6 +102,8 @@ public sealed class PlaytestTests
 
     [Theory]
     [InlineData("crash", "crash")]
+    [InlineData("late", "slowSoundCalls")]
+    [InlineData("loading", "loadingCrash")]
     [InlineData("draw", "drawChangesState")]
     [InlineData("inward", "facesInward")]
     [InlineData("restarts", "soundRestarts")]
