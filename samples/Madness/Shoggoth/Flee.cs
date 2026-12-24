@@ -6,14 +6,13 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>
-/// Running for one's life. Walking, with three things more: crouch at a run is a slide, a blow or a fall slows the legs for a moment, and fear gives breath.
+/// Running for one's life. Walking, with fear on top: it gives breath, a blow or a fall slows the legs for a moment, the ground shakes under every grip of what
+/// comes behind, and the feet find their hold where they would slip on any other day.
 /// </summary>
 /// <param name="quiet">Only for whoever plays by itself: put out the light and creep.</param>
 internal sealed class Flee(bool quiet = false) : Role
 {
-    private readonly Walk _legs = new(); private int _slide, _stumble, _wait; private float _dip;
-    public const int Slide = 46;
-    public bool Slides => _slide > 0;
+    private readonly Walk _legs = new() { Slips = .7f }; private int _stumble; private float _dip, _jolt; private readonly Dictionary<string, int> _met = [];
     /// <summary>Ticks for which the legs do not do what they should.</summary>
     public void Stumble(World world, int ticks) { _stumble = Math.Max(_stumble, ticks); world.Say("stumble", world.Hero.Feet, Vector3.UnitY, ticks / 60f, "hero"); }
 
@@ -21,18 +20,23 @@ internal sealed class Flee(bool quiet = false) : Role
     public override void End(World world) => _legs.End(world);
     public override void Tick(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; var now = command; if (_wait > 0) _wait--;
-        if ((command.Pressed & PlayerButtons.Crouch) != 0 && hero.Speed > 3 && _slide == 0 && _wait == 0 && hero.Grounded) { _slide = Slide; _wait = Slide + 18; world.Say("slide", hero.Feet, hero.Forward, 1, "hero"); }
-        if (_slide > 0) { _slide--; now = now with { MoveY = 1, MoveX = command.MoveX * .4, Held = (command.Held | PlayerButtons.Sprint) & ~PlayerButtons.Jump, Pressed = command.Pressed & ~(PlayerButtons.Crouch | PlayerButtons.Jump) }; }
-        else if (hero.Speed > 3) now = now with { Pressed = command.Pressed & ~PlayerButtons.Crouch };
+        var hero = world.Hero; var now = command;
         if (_stumble > 0) { _stumble--; now = now with { MoveX = now.MoveX * .5, MoveY = now.MoveY * .6, Held = now.Held & ~(PlayerButtons.Sprint | PlayerButtons.Jump), Pressed = now.Pressed & ~PlayerButtons.Jump }; }
-        world.Needs.Breath = MathF.Max(world.Needs.Breath, .35f); _legs.Tick(world, now);
-        float dip = _slide > 6 ? .80f : _stumble > 0 ? .22f : 0; _dip += (dip - _dip) * (_slide > 0 ? .28f : .16f); if (_dip > .002f) hero.Eye -= new Vector3(0, _dip, 0);
-        hero.Roll += ((_slide > 0 ? .07f : _stumble > 0 ? -.10f * MathF.Min(1, _stumble / 20f) : 0) - hero.Roll) * .2f;
+        _legs.Behind = world.Find<Shoggoth>("it") is { Foe: true } it ? it.Feet + new Vector3(0, 2.1f, 0) : null; world.Needs.Breath = MathF.Max(world.Needs.Breath, .35f); _legs.Tick(world, now);
+        for (int i = 0; i < world.Cues.Count; i++) if (world.Cues[i] is { Name: "grip" } grip) _jolt = MathF.Max(_jolt, grip.Strength * grip.Strength);
+        _dip += ((_stumble > 0 ? .22f : 0) - _dip) * .16f; _jolt *= .84f; float down = _dip + _jolt * .035f; if (down > .002f) hero.Eye -= new Vector3(0, down, 0); if (_stumble > 0) hero.Roll += (-.10f * MathF.Min(1, _stumble / 20f) - hero.Roll) * .2f;
     }
     public override CameraPose Eyes(World world) => _legs.Eyes(world);
     public override void Draw(Scene scene, World world, in Sight sight) => _legs.Draw(scene, world, sight);
-    public override IEnumerable<(string, string)> Prompts(World world) => _legs.Prompts(world);
+    // The first two arms of a kind say how one gets past them. After that one knows.
+    public override IEnumerable<(string, string)> Prompts(World world)
+    {
+        foreach (var prompt in _legs.Prompts(world)) yield return prompt;
+        foreach (var being in world.Beings) if (being is Reach { Age: >= 0, Foe: true, Kind: "low" or "high" } arm && Dot(arm.Hole - world.Hero.Feet, Direction(world.Hero.Yaw, 0)) is > 0 and < 9)
+        {
+            if (!_met.ContainsKey(arm.Id)) _met[arm.Id] = _met.Keys.Count(id => world.Find<Reach>(id)?.Kind == arm.Kind); if (_met[arm.Id] < 2) { yield return arm.Kind == "low" ? ("jump", "Jump over it") : ("crouch", "Slide under it"); yield break; }
+        }
+    }
 
     // Whoever plays by itself runs along the goal, jumps, slides, keeps to the side that is free, and helps a friend up.
     private Goal? _goal; private int _passed;
@@ -50,6 +54,6 @@ internal sealed class Flee(bool quiet = false) : Role
             if (arm.Kind == "low") { if (time is < .20f and > .02f && hero.Grounded) press |= PlayerButtons.Jump; } else if (arm.Kind == "high") { if (time < .34f) press |= PlayerButtons.Crouch; }
             else { var right = new Vector3(-ahead.Z, 0, ahead.X); float gap = Dot(arm.End - hero.Feet, right), side = Dot(across, right) > 0 ? 1 : -1; if (gap * side > -.75f) aside = side * .8; }
         }
-        var look = Walk.Toward(world, new(at.X, hero.Eye.Y, at.Z)); return look with { MoveX = aside, MoveY = Math.Abs(look.LookX) > .085 ? .5 : 1, Held = PlayerButtons.Sprint, Pressed = press };
+        var look = Walk.Toward(world, new(at.X, hero.Eye.Y, at.Z)); return look with { Lean = Studio.Glances(world.Tick) ? 1 : 0, MoveX = aside, MoveY = Math.Abs(look.LookX) > .085 ? .5 : 1, Held = PlayerButtons.Sprint, Pressed = press };
     }
 }

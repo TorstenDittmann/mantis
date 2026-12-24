@@ -12,7 +12,7 @@ internal sealed class Mist
 {
     private const int N = 128; private const float Cell = .4f, Drop = 1.1f;
     private static readonly RigidFilter Still = new() { Dynamic = false, Kinematic = false };
-    private struct Air { public int X, Z; public float Floor, Thick; public byte State; } // State: 0 unknown, 1 floor, 2 wall
+    private struct Air { public int X, Z; public float Floor, Thick, Rest; public byte State; } // State: 0 unknown, 1 floor, 2 wall
     private Air[] _air = new Air[N * N], _next = new Air[N * N]; private Vector2[] _flow = new Vector2[N * N], _then = new Vector2[N * N];
     private readonly Queue<(int X, int Z, float From)> _edge = new(); private readonly Dictionary<string, Vector3> _were = []; private Level? _level; private Vector3 _feet; private int _turn;
     private readonly Atlas _picture = new(N, N, new byte[N * N * 4]); private ShaderMaterial Look => field ??= Stock.Core.Surface("sky_mist").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, DepthTest = false, Cull = MaterialCull.Front, Fog = false, Order = -4 }).With("still", new TextureMap(_picture, WrapS: 10497, WrapT: 10497));
@@ -41,7 +41,7 @@ internal sealed class Mist
         {
             ref var a = ref _air[Slot(e.X, e.Z)]; if (a.State == 1 && a.X == e.X && a.Z == e.Z || !Near(e.X, e.Z)) continue; rays--; var from = new Vector3((e.X + .5f) * Cell, e.From + Drop, (e.Z + .5f) * Cell);
             bool wall = level.Rigid.Overlaps(Finger, from, filter: Still); float floor = e.From; if (!wall) { if (level.Rigid.CastRay(from, from - new Vector3(0, Drop + 3, 0), out var hit, Still)) floor = hit.Point.Y; else wall = true; }
-            a = new() { X = e.X, Z = e.Z, Floor = floor, State = (byte)(wall ? 2 : 1), Thick = wall ? 0 : 1 }; _flow[Slot(e.X, e.Z)] = default; if (!wall) Beside(e.X, e.Z, floor, false);
+            a = new() { X = e.X, Z = e.Z, Floor = floor, State = (byte)(wall ? 2 : 1), Rest = wall ? 0 : level.Mist?.Invoke(new(from.X, floor, from.Z)) ?? 1 }; a.Thick = a.Rest; _flow[Slot(e.X, e.Z)] = default; if (!wall) Beside(e.X, e.Z, floor, false);
         }
         bool Near(int x, int z) => Math.Abs(x - cx) < N / 2 - 1 && Math.Abs(z - cz) < N / 2 - 1;
         void Beside(int x, int z, float floor, bool walls) { Try(x + 1, z); Try(x - 1, z); Try(x, z + 1); Try(x, z - 1); void Try(int i, int j) { ref var a = ref _air[Slot(i, j)]; if (a.X != i || a.Z != j || a.State == 0 || walls && a.State == 2) _edge.Enqueue((i, j, floor)); } }
@@ -71,7 +71,7 @@ internal sealed class Mist
             Add(ix, iz, (1 - fx) * (1 - fz)); Add(ix + 1, iz, fx * (1 - fz)); Add(ix, iz + 1, (1 - fx) * fz); Add(ix + 1, iz + 1, fx * fz);
             if (share > 0) { thick /= share; flow /= share; } else thick = a.Thick;
             // It evens out, and more of it creeps up from below.
-            float mean = 0; int count = 0; Mean(x + 1, z); Mean(x - 1, z); Mean(x, z + 1); Mean(x, z - 1); if (count > 0) thick += (mean / count - thick) * .035f; _next[k].Thick = thick + (1 - thick) * .0035f; _then[k] = flow * .982f;
+            float mean = 0; int count = 0; Mean(x + 1, z); Mean(x - 1, z); Mean(x, z + 1); Mean(x, z - 1); if (count > 0) thick += (mean / count - thick) * .035f; _next[k].Thick = thick + (a.Rest - thick) * (a.Rest == 1 ? .0035f : .03f); _then[k] = flow * .982f;
             void Add(int i, int j, float w) { int s = Slot(i, j); if (_air[s].State != 1) return; thick += _air[s].Thick * w; flow += _flow[s] * w; share += w; }
             void Mean(int i, int j) { int s = Slot(i, j); if (_air[s].State != 1) return; mean += _air[s].Thick; count++; }
         }
