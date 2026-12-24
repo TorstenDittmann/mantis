@@ -161,6 +161,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [The Metropolis](../samples/Metropolis) is the reference for a [crowd in a few draws](animation.md#skin-a-crowd-in-one-draw). A trip leads from a shopping street over a scramble crossing and through the traffic to a view of the skyline, with 150, 1,000 or 3,000 people.
 
+[Castellan](../samples/Castellan) is the reference for [levels from a seed](levels.md). Tiles make a castle wall, a dungeon makes the keep inside it and a town makes the village at its gate. A knight finds the keys and takes the crown of every castle.
+
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
 [Nightcap](../samples/Nightcap) is the reference for [dialogue, subtitles and translations](dialogue.md). An innkeeper talks in English, German or Japanese, and the player changes the language in the middle of a line.
@@ -193,6 +195,8 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 [After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
 
 [The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
+
+[Hush](../samples/Hush) covers SHOW-04 in place of The Workshop. In a dark house, a blind hunter feels the light and hears the steps that the player sees and hears. Its [test](../tests/hush-smoke.cs) checks that a room gets dark when its lamp goes out, 17 rules of the hunt, and that a browser replays the night to the last bit. Times on real hardware are open.
 
 [The Storm](../samples/Storm) is the scene for SHOW-06. A fishing boat passes a pier that lightning sets on fire, and the pier falls into the channel. Its [test](../tests/storm-smoke.cs) checks buoyancy, that thunder arrives as late as its distance asks, and that a repeated strike moves every body the same way. Times on real hardware and a review are open.
 
