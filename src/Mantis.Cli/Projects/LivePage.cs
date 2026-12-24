@@ -364,17 +364,19 @@ internal sealed partial class LivePage
         {
             using (body)
             {
-                response.ContentType = extension switch
-                {
-                    ".html" => "text/html; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8",
-                    ".json" => "application/json", ".wasm" => "application/wasm", ".txt" => "text/plain; charset=utf-8",
-                    _ => "application/octet-stream"
-                };
+                response.ContentType = ContentType(extension);
                 response.ContentLength64 = body.Length;
                 if (request.HttpMethod == "GET") body.CopyTo(response.OutputStream);
             }
         }
     }
+
+    internal static string ContentType(string extension) => extension switch
+    {
+        ".html" => "text/html; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8",
+        ".json" => "application/json", ".wasm" => "application/wasm", ".txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream"
+    };
 
     // Only files of a build are served. A path never leaves its folder.
     internal static string? Find(string root, string path)
