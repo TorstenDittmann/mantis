@@ -61,7 +61,8 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         level.Land(Height, new(20, -400), 660, 2, (x, z) => z is < -150 and > Lip && Range.Noise(x / 8 + 3, z / 19) + .35f * Range.Noise(x / 2.3f, z / 4) > .46f ? Stuff.Ice : Stuff.Snow); Planes.Lay(level, level.On(0, 0), 0, PlaneLook.Light);
         // Five points, three hundred feet from tip to tip, with walls five feet thick and eleven feet high. One gap to the south, one to the north.
         Star(level, _walls, Rampart);
-        foreach (var f in Fangs) { float r = f.Z * .8f; var turned = new Vector2(MathF.Cos(f.X), MathF.Sin(f.X)) * r; _walls.Wall(level, level.On, new Vector2(f.X, f.Y) - turned, new Vector2(f.X, f.Y) + turned, 1.6f + f.Z * 1.3f, r * 2, (int)f.X + 60, 0); }
+        // A row of great columns stood along the slope. The ice has broken them off.
+        foreach (var f in Fangs) _walls.Stump(level, level.On(f.X, f.Y), f.Z * .8f, 1.6f + f.Z * 3.4f * Masonry.Hash((int)f.X, 5, 88) + f.Z * .8f, f.X);
         void Block(float x0, float x1, float v0, float v1, float top, Stuff stuff = Stuff.Stone, float low = Floor - 2) 
         {
             if (stuff is Stuff.Stone or Stuff.Rock) _walls.Add(level, City(x0, v1, low), City(x1, v0, top), Sheet + Floor, top > 2 && x0 != 49.05f); else level.Stub(City(x0, v1, low), City(x1, v0, top), stuff);

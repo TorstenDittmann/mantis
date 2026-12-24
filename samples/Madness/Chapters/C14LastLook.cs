@@ -25,7 +25,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             float H(int n) => Masonry.Hash(k * 2 + row, side, 1400 + n); float wide = 13 + 9 * H(1), deep = 14 + 7 * H(2), near = (side < 0 ? 25 : 34) + row * 27 + 5 * H(3), z = -42 + k * 24 + 5 * H(4); if (z > 70) near += side < 0 ? 12 : 34; float x0 = side < 0 ? -near - wide : near, tall = row == 0 ? 3 + 13 * H(5) * H(5) : 8 + 20 * H(5); var at = level.On(x0 + wide / 2, z + deep / 2);
             _walls.Add(level, new(x0, at.Y - 4, z), new(x0 + wide, at.Y + tall, z + deep), at.Y, true);
         }
-        foreach (var (x, z) in ((float, float)[])[(9, 34), (-14, 52), (10, 78), (34, 104)]) _walls.Sheaf(level, level.On(x, z));
+        foreach (var (x, z, broken) in ((float, float, int)[])[(9, 34, 1), (-9, 41, 2), (10, 78, 2), (31, 104, 1)]) _walls.Sheaf(level, level.On(x, z), broken);
     }
     private static readonly Vector3[] Way = [new(4, 0, 40), new(12, 0, 90), new(22, 0, 121), new(17, 0, 155), new(27, 0, 186)];
     private static void Back(World w, Vector3 plane) => w.Aim("Back to the plane", plane, way: [.. Way.Where(p => p.Z > w.Hero.Feet.Z + 2).Select(p => w.Level.On(p.X, p.Z))]);

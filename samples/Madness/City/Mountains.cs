@@ -48,6 +48,16 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     }
     private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
 
+    // Build the next square that a complete picture for this eye still lacks. True when it lacks none.
+    private bool Whole(Vector3 eye) { int before = _squares.Count; _left = 1; Choose(eye, false, null); return _squares.Count == before; }
+    // How many squares may still be built for this picture. The browser has one thread, which draws as well.
+    private int _left;
+    private bool Ready(int l, int i, int j, bool now, out Square square)
+    {
+        square = null!; if (OperatingSystem.IsBrowser() && !now) { if (!_squares.ContainsKey((l, i, j)) && (l < Levels - 1 && _left-- <= 0)) return false; now = true; }
+        var task = Get(l, i, j, now); if (l == Levels - 1 || now) task.Wait(); if (!task.IsCompletedSuccessfully) return false; square = task.Result; return true;
+    }
+
     // Choose the squares for an eye. A square splits when all four quarters are there, or now if the picture must be complete.
     private void Choose(Vector3 eye, bool now, Scene? scene)
     {
@@ -58,10 +68,10 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
             if (now) Parallel.ForEach(want.Where(k => !_squares.ContainsKey(k)).ToArray(), k => Get(k.Item1, k.Item2, k.Item3, true)); var next = new List<(int, int, int)>();
             foreach (var (l, i, j) in want)
             {
-                var task = Get(l, i, j, now); if (!task.IsCompletedSuccessfully) { if (l == Levels - 1 || now) task.Wait(); else continue; } var square = task.Result; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
+                if (!Ready(l, i, j, now, out var square)) continue; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
                 if (l > 0 && Vector3.Distance(Vector3.Clamp(eye, square.Low, square.High), eye) < Reach * Finest * (1 << l - 1))
                 {
-                    bool there = true; for (int c = 0; c < 4; c++) there &= now || Get(l - 1, i * 2 + (c & 1), j * 2 + (c >> 1), false).IsCompletedSuccessfully;
+                    bool there = true; for (int c = 0; c < 4; c++) there &= now || Ready(l - 1, i * 2 + (c & 1), j * 2 + (c >> 1), false, out _);
                     if (there) { for (int c = 0; c < 4; c++) next.Add((l - 1, i * 2 + (c & 1), j * 2 + (c >> 1))); continue; }
                 }
                 _shown.Add((l, i, j));
@@ -77,7 +87,10 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
     public override IEnumerable<float> Load(World world)
     {
-        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; Choose(world.Beat.Feet + new Vector3(0, 20, 0), true, null); yield return .8f; if (wide) Cast(); yield return 1;
+        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
+        // One thread builds one square at a time, so that the page of the notebook goes on moving.
+        if (OperatingSystem.IsBrowser()) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
+        Choose(eye, true, null); yield return .8f; if (wide) Cast(); yield return 1;
     }
 
     // Coarse land for the sun alone, a little below what is drawn.
@@ -91,7 +104,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     {
         // Behind canvas, and in snow that hides them to the last hundredth, they cost nothing.
         if (world.Air.Deep > .5f || Gale.Thick(world.Air, .6f) > .0025f) return;
-        Prepare(); Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
+        Prepare(); _left = 1; Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
         if (wide && world.Air.Deep < .5f) { if (_casters == null) Cast(); scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
         // The highest quarter stands in cloud. Blown snow hides the clouds with the mountains, or these would be a grey shape before a clear sky.
         if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f * MathF.Min(1, clear * 1.6f), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };

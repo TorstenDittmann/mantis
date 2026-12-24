@@ -17,7 +17,7 @@ internal sealed class Cyclopean : Place
         /// <summary>Up to here the house is full of ice and rubble.</summary>
         public float Core => High.Y - (Ruin ? MathF.Min((High.Y - Low.Y) * .5f, 9) : .1f);
     }
-    private readonly List<House> _houses = []; private Mesh? _spikes, _sheaf; private Instance[] _hang = [];
+    private readonly List<House> _houses = []; private Mesh? _spikes; private Mesh[] _sheaf = []; private Instance[] _hang = [];
 
     /// <summary>Raise a house. The height of the street says where its doors stand and up to where the wall must keep to the box.</summary>
     public void Add(Level level, Vector3 low, Vector3 high, float street, bool ruin)
@@ -25,16 +25,36 @@ internal sealed class Cyclopean : Place
         (low, high) = (Vector3.Min(low, high), Vector3.Max(low, high)); level.Box(low, high); _houses.Add(new(low, high, street, ruin, _houses.Count * 37 + 5));
     }
 
-    private readonly List<Vector3> _sheaves = [];
-    /// <summary>A finial like a bound sheaf, as tall as something that stands.</summary>
-    public void Sheaf(Level level, Vector3 foot) { level.Box(foot - new Vector3(.33f, .1f, .33f), foot + new Vector3(.33f, 2.4f, .33f)); _sheaves.Add(foot); }
-    private static Mesh Bound(ShaderMaterial look)
+    private readonly List<(Matrix4x4 At, int Kind)> _sheaves = [];
+    // How much of a star stone still stands.
+    private static readonly float[] Left = [1, .62f, .34f, .62f, .34f];
+    /// <summary>A stone with five edges, a little thicker in its middle and as tall as something that stands. A broken one has its head beside it.</summary>
+    public void Sheaf(Level level, Vector3 foot, int broken = 0) { level.Box(foot - new Vector3(.33f, .1f, .33f), foot + new Vector3(.33f, 2.4f * Left[broken], .33f)); _sheaves.Add((Matrix4x4.CreateRotationY(_sheaves.Count * 1.7f) * Matrix4x4.CreateTranslation(foot), broken)); }
+    /// <summary>The stump of a great column with five edges. It fills a box of twice its radius.</summary>
+    public void Stump(Level level, Vector3 foot, float radius, float high, float turn)
     {
-        const int Round = 20, Rows = 34; var net = new Vector3[(Round + 1) * (Rows + 1)]; for (int j = 0, n = 0; j <= Rows; j++) for (int i = 0; i <= Round; i++, n++)
+        int kind = 3 + (_sheaves.Count & 1); level.Solid([RigidShape.Box(new(radius, high / 2 + .4f, radius))], foot + new Vector3(0, high / 2 - .4f, 0), Exact.Turn(Vector3.UnitY, turn), Stuff.Stone);
+        _sheaves.Add((Matrix4x4.CreateTranslation(0, .02f, 0) * Matrix4x4.CreateScale(radius / .31f, high / (2.4f * Left[kind]), radius / .31f) * Matrix4x4.CreateFromQuaternion(Exact.Turn(Vector3.UnitY, turn)) * Matrix4x4.CreateTranslation(foot - new Vector3(0, .5f, 0)), kind));
+    }
+    private static Mesh Bound(ShaderMaterial look, int broken)
+    {
+        // Seen from above it is a star with five blunt points. Dots in groups of five are cut into its flat sides, and its edges have lost pieces.
+        var pile = new Pile(); Star(0, Left[broken], broken, Matrix4x4.Identity);
+        if (broken is 1 or 2) Star(Left[broken] + .02f, 1, broken + 7, Matrix4x4.CreateTranslation(0, -2.4f * Left[broken] - .1f, 0) * Matrix4x4.CreateRotationZ(1.46f) * Matrix4x4.CreateRotationY(broken * 2.2f) * Matrix4x4.CreateTranslation(new Vector3(MathF.Sin(broken * 2.2f + 1.3f), 0, MathF.Cos(broken * 2.2f + 1.3f)) * .75f + new Vector3(0, .22f, 0)));
+        return pile.Mesh(look)!;
+        void Star(float from, float to, int seed, Matrix4x4 place)
         {
-            float t = (float)j / Rows, a = -i * MathF.Tau / Round, waist = .17f + .15f * MathF.Pow(MathF.Abs(t - .46f) * 2, 1.4f), r = j == Rows ? 0 : waist * (1 + .13f * MathF.Abs(MathF.Sin(a * 5 + t * 1.2f))) * (t > .9f ? MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow((t - .9f) * 10, 2))) * .9f + .1f : 1); if (MathF.Abs(t - .46f) < .05f) r = .235f; if (t < .05f) r = .33f; r *= .93f + .1f * Range.Noise(a * 2 + 9, t * 9); net[n] = new(MathF.Sin(a) * r, -.1f + 2.5f * t, MathF.Cos(a) * r);
+            const int Round = 80; int rows = (int)((to - from) * 70) + 6; var net = new Vector3[(Round + 1) * (rows + 1)]; var dark = new float[net.Length]; for (int j = 0, n = 0; j <= rows; j++) for (int i = 0; i <= Round; i++, n++)
+            {
+                float a = -i * MathF.Tau / Round, t = float.Lerp(from, to, MathF.Min(1, j / (rows - 3f))), y = 2.4f * t, turn = a / MathF.Tau * 5, off = MathF.Abs(turn - MathF.Round(turn)) * 2, body = .215f + .075f * MathF.Exp(-MathF.Pow((t - .45f) / .27f, 2));
+                float r = body * (1.13f - .42f * MathF.Pow(off, .75f)), x = MathF.Sin(a) * 3, z = MathF.Cos(a) * 3; r -= .055f * Soft(.62f, .8f, Range.Noise(x + seed * 5, y * 2.3f + z)) * Soft(.5f, 0, off) + .012f * Range.Noise(x * 4 + seed, y * 9 + z * 4);
+                float cut = 0; for (int g = 0; g < 4; g++) { float v = (y - .55f - g * .45f) / .05f, u = (off - 1) * 3.2f; for (int q = 0; q < 5; q++) { float b = q * MathF.Tau / 5, du = u - 1.7f * MathF.Sin(b) * .55f, dv = v - 1.7f * MathF.Cos(b); cut = MathF.Max(cut, 1 - (du * du * 1.5f + dv * dv) / .45f); } } r -= .022f * Math.Clamp(cut * 2, 0, 1); dark[n] = 1 - .75f * Math.Clamp(cut * 2, 0, 1);
+                // The ends close to the middle: a worn dome where it is whole, a rough break where it is not.
+                float end = MathF.Max(0, j - (rows - 3)) / 3f; bool whole = to == 1; y -= whole ? -.05f * end : .16f * Range.Noise(MathF.Sin(a) * r * 9 + seed, MathF.Cos(a) * r * 9) * (j >= rows - 3 ? 1 : 0); r *= 1 - end; if (from > 0 && j == 0) r = 0; if (from == 0 && t < .04f) r *= 1.12f;
+                net[n] = Vector3.Transform(new(MathF.Sin(a) * r, y - (from == 0 ? .1f * (1 - t) : 0), MathF.Cos(a) * r), place);
+            }
+            pile.Net(net, Round + 1, new(1.7f, 1.8f, 1.66f), i => dark[i]);
         }
-        var pile = new Pile(); pile.Net(net, Round + 1, new(.8f), _ => 1); return pile.Mesh(look)!;
     }
 
     private sealed class Pile
@@ -212,7 +232,7 @@ internal sealed class Cyclopean : Place
         }).ToArray();
         var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
         var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide); foreach (var piece in _stretches) Piece(flat, sides, piece);
-        _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = Bound(rock); _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
+        _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = [.. Enumerable.Range(0, Left.Length).Select(k => Bound(rock, k))]; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
     }
     private Mesh[] _parts = [];
     // An icicle of one metre with its root at the origin.
@@ -223,6 +243,6 @@ internal sealed class Cyclopean : Place
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_parts.Length == 0 && _houses.Count > 0) Raise(); foreach (var part in _parts) scene.Batches.Add(new(part, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "cyclopean" }); if (_sheaves.Count > 0) scene.Batches.Add(new(_sheaf!, [.. _sheaves.Select((f, i) => new Instance(Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(f), Vector4.One))]) { Id = "sheaves" }); if (_hang.Length > 0) scene.Batches.Add(new(_spikes!, _hang) { Id = "icicles" });
+        if (_parts.Length == 0 && _houses.Count > 0) Raise(); foreach (var part in _parts) scene.Batches.Add(new(part, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "cyclopean" }); for (int k = 0; k < _sheaf.Length; k++) if (_sheaves.Any(s => s.Kind == k)) scene.Batches.Add(new(_sheaf[k], [.. _sheaves.Where(s => s.Kind == k).Select(s => new Instance(s.At, Vector4.One))]) { Id = "sheaves" }); if (_hang.Length > 0) scene.Batches.Add(new(_spikes!, _hang) { Id = "icicles" });
     }
 }
