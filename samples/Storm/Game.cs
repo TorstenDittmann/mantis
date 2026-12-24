@@ -10,7 +10,7 @@ namespace MantisProject;
 /// The crossing. The captain of the MV Petrel brings relief containers to an island through a hurricane: at the wheel,
 /// and once out on deck, where a wave decides who holds on.
 /// </summary>
-public sealed partial class ProjectGame() : CommandGame(96)
+public sealed partial class ProjectGame : CommandGame
 {
     private const float Moment = 1 / 60f;
 
@@ -421,8 +421,6 @@ public sealed partial class ProjectGame() : CommandGame(96)
         now.Ship.Place += now.Ship.Beam * (swept * 2.2f * Moment);
         Cargo.Advance(now.Ship, Before.Ship, sea, _gale, green);
 
-        // Water that hits the bridge windows: from the bow in a dive, or torn up by a spout. The spout leaves enough to see it by.
-        float hit = MathF.Max(Math.Clamp((now.Ship.BowDepth - 18.5f) * .22f, 0, 1), Math.Clamp(MathF.Abs(swept) * .6f - .2f, 0, .4f));
         if (Before.Ship.BowDepth < 11 && now.Ship.BowDepth >= 11 && now.Ship.BowSpeed > 1.5f)
         {
             // The bow goes in and throws water to both sides.
@@ -434,8 +432,31 @@ public sealed partial class ProjectGame() : CommandGame(96)
         {
             Emit(new("slam", "bow"));
             now.Shake = MathF.Max(now.Shake, .5f);
+            // The gale carries what the bow has thrown up over the whole ship. It reaches the windows a moment later.
+            if (now.SprayAt < now.Clock) (now.SprayAt, now.Spray) = (now.Clock + 105, Math.Clamp(.45f + now.Ship.BowSpeed * .07f, .5f, 1));
         }
-        now.Sheet = MathF.Max(now.Sheet - (now.Walker.OnDeck ? .55f : .38f) * Moment, now.Walker.OnDeck ? 0 : hit);
+        // Water on the bridge windows: that spray, or what a spout tears up. The spout leaves enough to see it by.
+        float hit = Math.Clamp(MathF.Abs(swept) * .6f - .2f, 0, .4f);
+        if (now.Clock == now.SprayAt)
+        {
+            hit = now.Spray;
+            if (!now.Walker.OnDeck) Emit(new("spray", "bow"));
+        }
+        now.Sheet = MathF.Max(now.Sheet - (now.Walker.OnDeck ? .55f : .30f) * Moment, now.Walker.OnDeck ? 0 : hit);
+        // Waves that run into her sides climb them.
+        var earlier = SeaOf(Before);
+        for (int i = 0; i < 8; i++)
+        {
+            float x = -78 + 42 * (i / 2) + 16 * Plan.Chance(now.Clock / 90, i), s = i % 2 * 2 - 1;
+            var at = now.Ship.World(new(x, 0, Plan.Half * s));
+            float over = Sea.Height(new(at.X, at.Z), sea) - at.Y;
+            if (over < 5) continue;
+            at = Before.Ship.World(new(x, 0, Plan.Half * s));
+            float before = Sea.Height(new(at.X, at.Z), earlier) - at.Y, speed = (over - before) / Moment;
+            if (before >= 5 || speed < 2.5f) continue;
+            Leave(MarkKind.Side, now.Ship.World(new(x, 5.5f, (Plan.Half + .5f) * s)), Math.Clamp(speed / 6, .4f, 1.4f), new(now.Ship.Beam.X * s, 0, now.Ship.Beam.Y * s));
+            if (speed > 4.4f) Emit(new("slap", s < 0 ? "port" : "starboard"));
+        }
         now.Shake = MathF.Max(0, now.Shake - .9f * Moment);
         now.Unrest.Advance(now.Ship, Before.Ship, MathF.Max(0, now.Shake - Before.Shake), out int knocks);
         if (!now.Walker.OnDeck)

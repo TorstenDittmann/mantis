@@ -36,6 +36,9 @@ public struct Crossing
     public int StruckAt, PowerAt, BlastAt, ShockAt, HomeAt;
     /// <summary>Water on the windows or in the captain's eyes, 0 to 1.</summary>
     public float Sheet;
+    /// <summary>Clock when the spray of the last heavy blow reaches the bridge, and how much of it there is.</summary>
+    public int SprayAt;
+    public float Spray;
     public int Falls, Waves, NextWave;
     /// <summary>Ticks until a black cut is over. The captain moves at its middle.</summary>
     public int Cut;
@@ -53,7 +56,7 @@ public struct Crossing
     public float Drift;
 }
 
-public enum MarkKind : byte { Slam, Splash, Snap, Bang, Hull, Rail, Blast }
+public enum MarkKind : byte { Slam, Splash, Snap, Bang, Hull, Rail, Side, Blast }
 /// <summary>Something that the view shows with particles, and the clock when it happened.</summary>
 public readonly record struct Mark(int Id, int Clock, MarkKind Kind, Vector3 At, Vector3 Way, float Size);
 
