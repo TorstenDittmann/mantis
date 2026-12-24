@@ -49,7 +49,7 @@ internal sealed class Cockpit
     private static float Wall(float z) => z < -4.86f ? .94f + (z + 5.34f) / .48f * .06f : z < -4.2f ? 1.0f + (z + 4.86f) / .66f * .035f : 1.035f + (z + 4.2f) / 1.28f * .015f;
     private static void Room(Smith s, Font font)
     {
-        void Words(string text, float size, float x, float y, float tone = 0) => s.Add(Metal.Chalk, Solid.Text(text, font, size, .0008f, centered: true), Matrix4x4.CreateTranslation(x, y, Board + .0082f), 0, tone);
+        void Words(string text, float size, float x, float y, float tone = 0) => s.Letters(Metal.Chalk, text, font, size, .0008f, Matrix4x4.CreateTranslation(x, y, Board + .0082f), 0, tone);
         // The board, its padded brow, and what is screwed onto it.
         s.Box(Metal.Enamel, new(-1.02f, -.20f, Board - .03f), new(1.02f, .245f, Board), .006f, .35f); s.Pipe(Metal.Leather, [new(-1.0f, .262f, Board + .012f), new(-.5f, .268f, Board + .02f), new(.0f, .270f, Board + .024f), new(.5f, .268f, Board + .02f), new(1.0f, .262f, Board + .012f)], .030f, 14, .55f);
         s.Sheet(Metal.Leather, Smith.Steps(-1, 1, 12), [-5.52f, -5.3f, Board], (x, z) => new(x * .99f, .268f - .01f * x * x, z), (x, z) => new(x, z), _ => Vector3.UnitY, .2f, .75f);
@@ -57,8 +57,8 @@ internal sealed class Cockpit
         {
             var at = new Vector3(d.X, d.Y, Board); s.Lathe(d.X > .3f || d.Size > .07f ? Metal.Brass : Metal.Enamel, at, Vector3.UnitZ, [new(d.Size * 1.13f, 0), new(d.Size * 1.13f, .011f), new(d.Size * 1.05f, .021f), new(d.Size * .97f, .021f), new(d.Size * .95f, .003f)], 28, .65f); Disc(s, at + new Vector3(0, 0, .0035f), d.Size, d.Face == 5 || d.Face == 6 ? 4 : d.Face);
             for (int k = 0; k < 4; k++) { float a = (k + .5f) * MathF.PI / 2; s.Lathe(Metal.Iron, at + new Vector3(MathF.Sin(a), MathF.Cos(a), 0) * d.Size * 1.23f, Vector3.UnitZ, [new(.0045f, 0), new(.0045f, .002f), new(0, .003f)], 8, .7f); }
-            var numbers = d.Numbers.Split(' ', StringSplitOptions.RemoveEmptyEntries); for (int k = 0; k < numbers.Length; k++) { float turn = d.Face == 1 ? k / 10f : Sweep(k / 4f * .8f / .8f * 4 / 5 * 1.0f), a = (d.Face == 1 ? turn : Sweep(k * 20 / 80f * .8f)) * MathF.Tau; if (d.Face == 0 && k > 5) continue; s.Add(Metal.Chalk, Solid.Text(numbers[k], font, d.Size * .24f, .0006f, centered: true), Matrix4x4.CreateTranslation(d.X + MathF.Sin(a) * d.Size * .60f, d.Y + MathF.Cos(a) * d.Size * .60f - d.Size * .07f, Board + .0078f)); }
-            s.Add(Metal.Chalk, Solid.Text(d.Name, font, d.Size * (d.Name.Length > 5 ? .125f : .2f), .0006f, centered: true), Matrix4x4.CreateTranslation(d.X, d.Y - d.Size * (d.Face is 3 ? -.28f : d.Name.Length > 5 ? .30f : .46f), Board + .0078f));
+            var numbers = d.Numbers.Split(' ', StringSplitOptions.RemoveEmptyEntries); for (int k = 0; k < numbers.Length; k++) { float turn = d.Face == 1 ? k / 10f : Sweep(k / 4f * .8f / .8f * 4 / 5 * 1.0f), a = (d.Face == 1 ? turn : Sweep(k * 20 / 80f * .8f)) * MathF.Tau; if (d.Face == 0 && k > 5) continue; s.Letters(Metal.Chalk, numbers[k], font, d.Size * .24f, .0006f, Matrix4x4.CreateTranslation(d.X + MathF.Sin(a) * d.Size * .60f, d.Y + MathF.Cos(a) * d.Size * .60f - d.Size * .07f, Board + .0078f)); }
+            s.Letters(Metal.Chalk, d.Name, font, d.Size * (d.Name.Length > 5 ? .125f : .2f), .0006f, Matrix4x4.CreateTranslation(d.X, d.Y - d.Size * (d.Face is 3 ? -.28f : d.Name.Length > 5 ? .30f : .46f), Board + .0078f));
         }
         s.Lathe(Metal.Brass, Horizon, Vector3.UnitZ, [new(.088f, 0), new(.088f, .010f), new(.080f, .018f), new(.072f, .018f), new(.071f, -.02f)], 32, .6f); s.Box(Metal.Chalk, Horizon + new Vector3(-.03f, -.0014f, .011f), Horizon + new Vector3(.03f, .0014f, .014f), .0005f, 0); s.Box(Metal.Chalk, Horizon + new Vector3(-.0014f, -.014f, .011f), Horizon + new Vector3(.0014f, 0, .014f), .0005f, 0);
         // Switches, a clock without hands to spare, plates and a photograph.
@@ -146,7 +146,7 @@ internal sealed class Cockpit
     private static void Lever(Smith s) { s.Rod(Metal.Iron, new(0, -.02f, 0), new(0, .13f, 0), .006f, 8, .7f); s.Lathe(Metal.Brass, new(0, .125f, 0), Vector3.UnitY, [new(.008f, 0), new(.017f, .008f), new(.021f, .02f), new(.017f, .034f), new(0, .041f)], 16, .85f); }
     private static void Card(Smith s, Font font)
     {
-        s.Lathe(Metal.Dial, new(0, -.020f, 0), Vector3.UnitY, [new(.034f, 0), new(.040f, .002f), new(.040f, .040f), new(.02f, .044f)], 36, 0, 1); for (int k = 0; k < 24; k++) { float a = k * MathF.Tau / 24; s.At = Matrix4x4.CreateTranslation(0, 0, .0405f) * Matrix4x4.CreateRotationY(-a); if (k % 6 == 0) s.Add(Metal.Chalk, Solid.Text("NESW"[k / 6].ToString(), font, .026f, .0006f, centered: true), Matrix4x4.CreateRotationY(0) * Matrix4x4.CreateTranslation(0, -.004f, 0)); s.Box(Metal.Chalk, new(-.0006f, -.018f, 0), new(.0006f, k % 6 == 0 ? -.010f : k % 2 == 0 ? -.006f : -.012f, .0006f), .0001f); }
+        s.Lathe(Metal.Dial, new(0, -.020f, 0), Vector3.UnitY, [new(.034f, 0), new(.040f, .002f), new(.040f, .040f), new(.02f, .044f)], 36, 0, 1); for (int k = 0; k < 24; k++) { float a = k * MathF.Tau / 24; s.At = Matrix4x4.CreateTranslation(0, 0, .0405f) * Matrix4x4.CreateRotationY(-a); if (k % 6 == 0) s.Letters(Metal.Chalk, "NESW"[k / 6].ToString(), font, .026f, .0006f, Matrix4x4.CreateRotationY(0) * Matrix4x4.CreateTranslation(0, -.004f, 0)); s.Box(Metal.Chalk, new(-.0006f, -.018f, 0), new(.0006f, k % 6 == 0 ? -.010f : k % 2 == 0 ? -.006f : -.012f, .0006f), .0001f); }
         s.At = Matrix4x4.Identity;
     }
     // The man in the other seat: a coat, a hood with fur, goggles. He is only a guest here until People has a body for him.
