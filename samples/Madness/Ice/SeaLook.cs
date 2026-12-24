@@ -8,7 +8,7 @@ namespace MantisProject;
 internal sealed class SeaLook(Sea sea)
 {
     private WaterGeometry? _water; private readonly Mesh[] _far = new Mesh[10]; private readonly Instance[][] _pack = new Instance[10][];
-    private readonly Mesh[] _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below, _bed;
+    private readonly Mesh[] _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below, _bed, _eye;
 
     public IEnumerable<float> Load(World world)
     {
@@ -28,7 +28,7 @@ internal sealed class SeaLook(Sea sea)
             var at = new Vector3(x, 0, z); float gap = 99; foreach (var floe in sea.Floes) gap = MathF.Min(gap, Sea.Gap(floe, at)); if (gap is < .05f or > 1.6f) continue; float s = SeededNoise.At(i, j, 4, 91); _brash.Add((at, .16f + .75f * s * s * MathF.Min(1, gap), SeededNoise.At(i, j, 5, 91) * MathF.Tau, (int)(SeededNoise.At(i, j, 6, 91) * 4)));
         }
         yield return .5f;
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .25f, .8f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .25f, .8f) }; yield return .6f;
     }
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
@@ -74,6 +74,13 @@ internal sealed class SeaLook(Sea sea)
         return ([.. list], [.. horizon]);
     }
 
+    // A floe that is about to break wears the same skin with a line in it.
+    private static Mesh Cracked(Floe floe, Mesh whole)
+    {
+        if (floe.Split.W <= 0) return whole; var (s, c) = MathF.SinCos(floe.Split.X); var far = FloeShape.Shift(floe.Seed);
+        return new(whole.Vertices, whole.Indices) { Surface = whole.Surface, Shading = whole.Shading!.With("rift", new Vector4(floe.Split.X, floe.Split.Y + far.X * c + far.Y * s, floe.Split.Z - far.X * s + far.Y * c, floe.Split.W)) };
+    }
+
     public void Draw(Scene scene, World world, in Sight sight)
     {
         _busy = false; if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
@@ -81,7 +88,7 @@ internal sealed class SeaLook(Sea sea)
         scene.Batches.Add(new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" });
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
         foreach (var floe in sea.Floes) if (!_cakes.Exists(c => c.Floe == floe)) _cakes.Add(new(floe)); _cakes.RemoveAll(c => c.Floe.Gone);
-        foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Pick(cake, gap), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe" }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
+        foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe" }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
         // Crumbs of ice swim along every edge that is near.
         var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float Level(Vector3 p) { var key = ((int)MathF.Floor(p.X * .8f), (int)MathF.Floor(p.Z * .8f)); if (!levels.TryGetValue(key, out float h)) levels[key] = h = sea.Height(new((key.Item1 + .5f) / .8f, 0, (key.Item2 + .5f) / .8f)); return h; }
         foreach (var cake in _cakes)
@@ -101,7 +108,14 @@ internal sealed class SeaLook(Sea sea)
         }
         for (int k = 0; k < 8; k++) if (bits[k].Count > 0) scene.Batches.Add(new(k < 4 ? _bits[k] : _close[k - 4], [.. bits[k]]) { Id = "ice_brash" });
         foreach (var boat in sea.Boats) BoatLook.Draw(scene, boat, sight);
-        if (sea.Below is { } below && _below != null) { var chain = new Instance[15]; var side = Vector3.Normalize(Vector3.Cross(below.Way, Vector3.UnitY)); for (int k = 0; k < 15; k++) { float t = k / 14f, wide = 5.2f * MathF.Pow(MathF.Sin(MathF.Pow(1 - t, 1.5f) * 2.9f + .16f), .7f); var p = below.At - below.Way * (t * 46 - 20) + side * (MathF.Sin(t * 5 - sight.Seconds * .9f) * 3.4f * t) + new Vector3(0, -1.6f * t, 0); chain[k] = new(Matrix4x4.CreateScale(wide, wide * .55f, 3.6f) * Matrix4x4.CreateRotationY(MathF.Atan2(-below.Way.X, -below.Way.Z)) * Matrix4x4.CreateTranslation(p), new(.5f)); } scene.Batches.Add(new(_below, chain) { Id = "below" }); }
+        if (sea.Below is { } below && _below != null) { var chain = new Instance[15]; var side = Vector3.Normalize(Vector3.Cross(below.Way, Vector3.UnitY)); for (int k = 0; k < 15; k++) { float t = k / 14f, wide = 5.2f * sea.Bulk * MathF.Pow(MathF.Sin(MathF.Pow(1 - t, 1.5f) * 2.9f + .16f), .7f); var p = below.At - below.Way * (t * 46 - 20) + side * (MathF.Sin(t * 5 - sight.Seconds * .9f) * 3.4f * sea.Bulk * t) + new Vector3(0, -1.6f * sea.Bulk * t, 0); chain[k] = new(Matrix4x4.CreateScale(wide, wide * .55f, 3.6f) * Matrix4x4.CreateRotationY(MathF.Atan2(-below.Way.X, -below.Way.Z)) * Matrix4x4.CreateTranslation(p), new(.05f, .06f, .06f, 1)); }
+            // Lights open along its back like eyes, look about for a second or two, and close again.
+            var lights = new List<Instance>(); for (int k = 0; k < 90; k++)
+            {
+                float R(int n) => SeededNoise.At(k, n, 3, 97); float t = .06f + .84f * R(1), open = MathF.Sin(sight.Seconds * (.5f + .5f * R(2)) + 40 * R(3)); if (open < .25f) continue; float at = t * 14; int j = Math.Min(13, (int)at); var a = chain[j].Model; var b = chain[j + 1].Model; float wide = float.Lerp(a.M11 * a.M11 + a.M13 * a.M13, b.M11 * b.M11 + b.M13 * b.M13, at - j); wide = MathF.Sqrt(wide); float round = (R(4) - .5f) * 2.3f;
+                var p = Vector3.Lerp(a.Translation, b.Translation, at - j) + side * (wide * .97f * MathF.Sin(round)) + new Vector3(0, wide * .53f * MathF.Cos(round), 0); lights.Add(new(Matrix4x4.CreateScale((.05f + .15f * R(5) * R(5)) * MathF.Pow(sea.Bulk, .3f) * MathF.Min(1, (open - .25f) * 3)) * Matrix4x4.CreateTranslation(p), Vector4.One));
+            }
+            scene.Batches.Add(new(_below, chain) { Id = "below" }); if (lights.Count > 0) scene.Batches.Add(new(_eye!, [.. lights]) { Passes = RenderPass.Color, Id = "below_eyes" }); }
         scene.Reflections ??= new ScreenReflections(1, 60); _water.Append(scene, sight.Blend); foreach (var boat in sea.Boats) { var (at, turn) = boat.Place(sight.Blend); _water.AppendHull(scene, boat.Hull, at, turn, sight.Blend); } scene.SortTransparent(sight.Eye);
     }
 }

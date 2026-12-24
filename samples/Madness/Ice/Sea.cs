@@ -37,6 +37,12 @@ internal sealed class Floe(int body, RigidWorld rigid, Vector2[] rim, float thic
     /// <summary>Which way it moves when the ice breathes, and when.</summary>
     public Vector2 Sway { get; init; }
     public float Phase { get; init; }
+    /// <summary>How tired the ice is of whoever stands on it, from 0 to 1. At 1 it begins to break.</summary>
+    public float Worn { get; set; }
+    /// <summary>The crack that runs through it: the way across it on the floe's own plane as an angle, how far from the middle it lies, where on it the crack began, and how far it is, from 0 to 1.</summary>
+    public Vector4 Split { get; set; }
+    /// <summary>A crack can run through the area that it has.</summary>
+    public bool Large { get; } = !held && Sea.Area(rim) > 9;
 }
 
 /// <summary>The sea of chapter 1 with its ice: water that carries boats and floes, the pack that opens and closes, and what swims below.</summary>
@@ -125,6 +131,33 @@ internal sealed class Sea : Place
         static Quaternion Upright(Quaternion q) { float n = MathF.Sqrt(q.Y * q.Y + q.W * q.W); return n < 1e-3f ? Quaternion.Identity : new(0, q.Y / n, 0, q.W / n); }
     }
 
+    /// <summary>
+    /// Somebody stands on a floe. It leans to that side, and after a while it cracks between him and its middle. One hears that first, then sees it, then it breaks.
+    /// </summary>
+    /// <param name="heavy">1 for a man with empty hands.</param>
+    /// <param name="landed">He came down on it just now.</param>
+    public void Tread(World world, Floe floe, Vector3 at, float heavy, bool landed)
+    {
+        if (floe.Held || floe.Gone) return; var local = floe.In(at) with { Y = 0 }; float far = Length(local), area = Area(floe.Rim);
+        // Much more than ninety kilograms would do, or nobody would feel it. The same push up in the middle keeps the floe from sinking.
+        if (far > .1f) { float lean = MathF.Min(.24f, .115f * heavy * MathF.Sqrt(MathF.Sqrt(20 / area))) * MathF.Min(1, far / (floe.Radius * .8f)), push = 9.81f * area * area / (4 * MathF.PI) * lean / far; _rigid.ApplyForce(floe.Body, new(0, -push, 0), at); _rigid.ApplyForce(floe.Body, new(0, push * .9f, 0), _rigid[floe.Body].CenterOfMass); }
+        if (landed) { world.Say("strain", at, Vector3.UnitY, .35f, "floe"); Water.Ripples!.Splash(new(at.X, at.Z), 2.2f, .12f); }
+        if (!floe.Large || floe.Split.W > 0) return; float was = floe.Worn; floe.Worn += heavy * World.Dt / 9 * (.45f + .75f * MathF.Min(1, far / floe.Radius)) + (landed ? .12f * heavy : 0);
+        if (was < .55f && floe.Worn >= .55f) world.Say("strain", floe.At - new Vector3(0, 1, 0), Vector3.UnitY, .7f, "floe");
+        if (floe.Worn < 1) return; float angle = far > .3f ? MathF.Atan2(local.Z, local.X) + .5f * (SeededNoise.At((int)(floe.Seed % 9973), 1, 1, 61) - .5f) : SeededNoise.At((int)(floe.Seed % 9973), 2, 1, 61) * MathF.Tau; var (s, c) = SinCos(angle);
+        floe.Split = new(angle, (local.X * c + local.Z * s) * .35f, -local.X * s + local.Z * c, .001f); world.Say("strain", at - new Vector3(0, .6f, 0), Vector3.UnitY, 1.2f, "floe");
+    }
+    /// <summary>Seconds from the first sound of a crack to the break.</summary>
+    public const float Warning = 2.6f;
+    private void Open(World world)
+    {
+        foreach (var floe in Floes.ToArray())
+        {
+            if (floe.Split.W <= 0) continue; float was = floe.Split.W, now = was + World.Dt / Warning; floe.Split = floe.Split with { W = MathF.Min(1, now) }; var (s, c) = SinCos(floe.Split.X); var on = floe.Out(new(floe.Split.Y * c, floe.Thick / 2, floe.Split.Y * s));
+            if (was < .4f && now >= .4f || was < .72f && now >= .72f) world.Say("split", on, Vector3.UnitY, now, "floe"); if (now >= 1) Break(world, floe, on, floe.Split.X, .55f);
+        }
+    }
+
     /// <summary>The floe under a point, or null.</summary>
     public Floe? Under(Vector3 at, float margin = 0) { foreach (var floe in Floes) if (Inside(floe, at, margin)) return floe; return null; }
     public static bool Inside(Floe floe, Vector3 at, float margin) => Gap(floe, at) < margin;
@@ -153,6 +186,7 @@ internal sealed class Sea : Place
             // It lifts whatever floats and carries it along.
             foreach (var floe in Floes) if (!floe.Held) Lift(floe.Body, 1.1f); foreach (var boat in Boats) Lift(boat.Body, 1.6f); if (Wave > 280) Wave = float.NaN;
         }
+        Open(world); Pass();
         Water.Step(); Floats.Step();
     }
     private void Lift(int body, float strength) { var state = _rigid[body]; float off = state.Position.Z - Wave; if (MathF.Abs(off) > 7) return; float share = 1 - MathF.Abs(off) / 7; _rigid.ApplyForce(body, new(0, state.Mass * 9.81f * .45f * share * strength, state.Mass * 2.6f * share * strength), state.Position + new Vector3(0, 0, -off * .12f)); }
@@ -161,6 +195,13 @@ internal sealed class Sea : Place
 
     /// <summary>What passes below: the middle of it and the way it goes.</summary>
     public (Vector3 At, Vector3 Way)? Below { get; set; }
+    /// <summary>How thick it is there. 1 is the one that passes under the boat.</summary>
+    public float Bulk { get; set; } = 1;
+    // Ice that it touches rises a little and sinks again.
+    private void Pass()
+    {
+        if (Below is not { } it || Bulk >= 1) return; foreach (var floe in Floes) { if (floe.Held) continue; var off = floe.At - it.At; float along = Dot(off, it.Way), side = MathF.Abs(off.X * it.Way.Z - off.Z * it.Way.X); if (along is < -26 or > 20 || side > 3.4f) continue; var at = it.At + Scale(it.Way, Math.Clamp(along, -26, 20)); _rigid.ApplyForce(floe.Body, new(0, _rigid[floe.Body].Mass * 9.81f * .10f * (1 - side / 3.4f), 0), new(at.X, floe.At.Y, at.Z)); }
+    }
     private SeaLook? _look;
     public override IEnumerable<float> Load(World world) => (_look = new(this)).Load(world);
     public override void Draw(Scene scene, World world, in Sight sight) => _look?.Draw(scene, world, sight);
