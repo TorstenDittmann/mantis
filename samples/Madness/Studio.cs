@@ -11,7 +11,7 @@ namespace MantisProject;
 ///   MAD_STAGE=show:oldone         look at one thing under lamps, see <see cref="Show"/>
 ///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
 ///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one. Several with ";" between them take turns, tick by tick
-///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep
+///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep, dark
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
 ///   MAD_HISTORY=rebellion:2       with MAD_STAGE=walls, begin inside one of the four histories, at one of its stages
