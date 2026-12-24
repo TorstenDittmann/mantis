@@ -18,14 +18,15 @@ public partial class GpuHost
     /// <summary>
     /// Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled. The auto preset's
     /// own choice leaves out scenes with <see cref="Scene.Temporal"/>, which smooth their edges already. Setting this,
-    /// the cinematic preset or MANTIS_MSAA decides for every scene.
+    /// the cinematic preset or MANTIS_MSAA decides for every scene. A change between frames, such as from a settings
+    /// screen, takes effect with the next lit scene. The first one after it may compile shaders.
     /// </summary>
     public bool AntialiasLitScenes
     {
         get => _antialias;
-        init => (_antialias, _antialiasFixed) = (value, true);
+        set => (_antialias, _antialiasFixed) = (value, true);
     }
-    private readonly bool _antialias, _antialiasFixed;
+    private bool _antialias, _antialiasFixed;
     // What the last lit scene got.
     private bool _multisample;
 

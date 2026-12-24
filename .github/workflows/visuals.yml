@@ -233,6 +233,9 @@ jobs:
       - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
         if: matrix.shard == 'post'
         run: dotnet run tests/temporal-smoke.cs
+      - name: Change multisampling and texture filtering between frames on Vulkan
+        if: matrix.shard == 'post'
+        run: dotnet run tests/settings-smoke.cs
       - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
         if: matrix.shard == 'post'
         run: dotnet run tests/reflections-smoke.cs
