@@ -871,8 +871,8 @@ public sealed class ProjectGame : CommandGame
         var eye = _camera.Pose.Eye;
         // One is a full storm. Two takes on two sides are as wide as the open ridge.
         float blow = Weather.Wind(Tick).At(eye).Length() * Gale() / 10;
-        loops.Add("wind", new(Sounds.Wind[0], eye + new Vector3(6, 1, 1), 1.1f * blow, ReferenceDistance: 8, MaxDistance: 70, Pitch: .92f + .10f * blow, Group: AudioGroup.Ambience));
-        loops.Add("lee", new(Sounds.Wind[1], eye + new Vector3(-6, 1, -1), .8f * blow, ReferenceDistance: 8, MaxDistance: 70, Pitch: .90f + .08f * blow, Group: AudioGroup.Ambience));
+        loops.Add("wind", new(Sounds.Wind[0], eye + new Vector3(6, 1, 1), Min(1, 1.1f * blow), ReferenceDistance: 8, MaxDistance: 70, Pitch: .92f + .10f * blow, Group: AudioGroup.Ambience));
+        loops.Add("lee", new(Sounds.Wind[1], eye + new Vector3(-6, 1, -1), Min(1, .8f * blow), ReferenceDistance: 8, MaxDistance: 70, Pitch: .90f + .08f * blow, Group: AudioGroup.Ambience));
         loops.Add("whistle", new(Sounds.Whistle, eye + new Vector3(2, 2, -6), .14f + .5f * Math.Clamp(blow - .3f, 0, 1), ReferenceDistance: 8, MaxDistance: 70, Pitch: 1, Group: AudioGroup.Ambience));
         loops.Add("coat", new(Sounds.Coat, _place.Translation + new Vector3(0, .8f, 0), .6f * Min(1, blow * blow), ReferenceDistance: 2.5f, MaxDistance: 20, Pitch: .85f + .2f * Min(1, blow), Group: AudioGroup.Effects));
         if (_topped) loops.Add("flag", new(Sounds.Flag, Pole + new Vector3(-.6f, FlagLow + _hauled, 0), .7f * Min(1, .4f + blow), ReferenceDistance: 3, MaxDistance: 40, Pitch: 1, Group: AudioGroup.Ambience));
