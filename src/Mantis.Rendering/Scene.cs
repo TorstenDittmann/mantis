@@ -648,6 +648,17 @@ public sealed class Scene
     /// </summary>
     public List<ReflectionProbe> ReflectionProbes { get; } = [];
     /// <summary>
+    /// Up to <see cref="LiveReflection.Limit"/> probes that show the scene as it is now, moving things included. PBR
+    /// surfaces in their boxes reflect them in place of ReflectionProbes and Environment, and Reflections lie over
+    /// them. Requires Environment. Earlier ones take precedence where they overlap.
+    /// </summary>
+    public List<LiveReflection> LiveReflections { get; } = [];
+    /// <summary>
+    /// The most faces of LiveReflections that one frame draws, six by default. One of them renews scenery and the others
+    /// follow what moves. A new probe and the frame after a seek draw all six faces at once.
+    /// </summary>
+    public int LiveReflectionBudget { get; set; } = 6;
+    /// <summary>
     /// Change this number on a camera cut, such as a new shot in a cinematic. Temporal
     /// anti-aliasing then starts a new history instead of blending with the previous view.
     /// Derive it from game state so a replay resets at the same ticks.

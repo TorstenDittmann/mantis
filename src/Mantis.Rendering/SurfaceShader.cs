@@ -35,6 +35,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsRainMap { get; }
     // Scene.SmokeShadows.
     internal bool ReadsSmoke { get; }
+    /// <summary>False for a surface prepared before <see cref="Scene.LiveReflections"/>.</summary>
+    internal bool ReadsLiveReflections { get; }
     // The map of shadows from a CloudLayer.
     internal bool ReadsCloudMap { get; }
     // PbrMaterial.Translucency, from the draw block.
@@ -91,6 +93,7 @@ public sealed partial class SurfaceShader
         ReadsLightLayers = unlit || wgsl.Contains("drawLayers", StringComparison.Ordinal);
         ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
+        ReadsLiveReflections = wgsl.Contains("liveProbes", StringComparison.Ordinal);
         ReadsSmoke = wgsl.Contains("smokeMap", StringComparison.Ordinal);
         ReadsCloudMap = wgsl.Contains("cloudMap", StringComparison.Ordinal);
         Glsl = glsl;

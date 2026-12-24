@@ -13,8 +13,10 @@ public partial class GpuHost
     // Local lights followed by the cascades, the clouds and the weather, pushed as one fragment uniform block.
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
-        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats + WeatherBuffer.HeightFloats + SmokeShadowBuffer.Floats];
-    // The color of sunlight, the tint of baked light and the two haze colors. The rain map and the smoke map end the block.
+        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats + WeatherBuffer.HeightFloats + SmokeShadowBuffer.Floats
+        + LiveReflection.Floats];
+    // The color of sunlight, the tint of baked light and the two haze colors. The rain map, the smoke map and the live
+    // reflections end the block.
     private const int SkyLightFloats = 16;
     private readonly float[] _skyLight = new float[SkyLightFloats];
     private nint _sceneDepth;
@@ -91,16 +93,19 @@ public partial class GpuHost
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color, traces);
         _awaitsHistory = traces && _reflections is { Requested: true, Tracing: false };
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
-        int tail = _fragmentData.Length - SmokeShadowBuffer.Floats - WeatherBuffer.HeightFloats - SkyLightFloats;
+        int tail = _fragmentData.Length - LiveReflection.Floats - SmokeShadowBuffer.Floats - WeatherBuffer.HeightFloats - SkyLightFloats;
         var baked = _fragmentData.AsSpan(tail - BakedLight.Floats, BakedLight.Floats);
         baked.Clear();
         if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
         else if (_liveLight != null && _environmentMap != null) BakedLight.Write(baked, _environmentMap, _liveLight.Grid, _liveLight.Size.Width);
+        // Live reflections share the image too, so its width does not tell the environment's.
+        else if (_environmentMap != null) baked[15] = _environmentMap.Pitch;
         _skyLight.CopyTo(_fragmentData, tail);
         _weather.Heights.CopyTo(_fragmentData, tail + SkyLightFloats);
-        int smoke = _fragmentData.Length - SmokeShadowBuffer.Floats;
+        int smoke = _fragmentData.Length - LiveReflection.Floats - SmokeShadowBuffer.Floats;
         _localLights.Smoke.Data.CopyTo(_fragmentData, smoke);
         _fragmentData[smoke + 12] = SmokeColumn;
+        LiveReflectionData().CopyTo(_fragmentData.AsSpan(_fragmentData.Length - LiveReflection.Floats));
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 

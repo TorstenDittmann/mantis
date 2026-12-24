@@ -318,6 +318,7 @@ public partial class GpuHost : IDisposable
         _wind.Update(scene);
         PrepareLocalShadows(scene);
         PrepareViews(scene);
+        PrepareLiveReflections(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
         _worldDepthReady = false;
@@ -366,6 +367,7 @@ public partial class GpuHost : IDisposable
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);
+            UploadLiveReflectionLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
             _trace.Enter(FramePhase.Record);
             foreach (var stage in plan.Stages)
@@ -383,6 +385,7 @@ public partial class GpuHost : IDisposable
                         shadow = Elapsed(begin);
                         break;
                     case FrameStage.Views:
+                        DrawLiveReflections(commands, scene);
                         DrawViews(commands, scene, plan.Has(FrameStage.Transparent));
                         views = Elapsed(begin);
                         break;
@@ -656,7 +659,7 @@ public partial class GpuHost : IDisposable
         {
             Texture = multisample ? sampled : destination,
             ResolveTexture = resolve ? destination : resolveCopy ? _refractionColor : 0,
-            LoadOp = overlay || transparent ? GPULoadOp.Load : GPULoadOp.Clear,
+            LoadOp = overlay || transparent || view is { Load: true } ? GPULoadOp.Load : GPULoadOp.Clear,
             StoreOp = resolve ? GPUStoreOp.Resolve : resolveCopy ? GPUStoreOp.ResolveAndStore : GPUStoreOp.Store,
             ClearColor = new FColor { R = background.X, G = background.Y, B = background.Z, A = background.W }
         }];
@@ -666,7 +669,7 @@ public partial class GpuHost : IDisposable
                 : multisample ? _multisampleDepth : overlay ? OutputDepth : _depth,
             ClearDepth = shadow ? 1 : 0,
             // The main opaque pass continues on this frame's prepass depth.
-            LoadOp = transparent || _worldDepthReady && required == RenderPass.Color && view == null
+            LoadOp = transparent || view is { Load: true } || _worldDepthReady && required == RenderPass.Color && view == null
                 ? GPULoadOp.Load : GPULoadOp.Clear,
             StoreOp = shadow || retainForAlpha || keepDepth ? GPUStoreOp.Store : GPUStoreOp.DontCare,
             StencilLoadOp = GPULoadOp.DontCare,
@@ -679,7 +682,10 @@ public partial class GpuHost : IDisposable
         {
             // Lit programs leave out the features this pass's fragment block turns off.
             var uniforms = lit && !shadow ? FragmentUniforms(view, required) : default;
-            _variant = lit && !shadow ? new(Unused(MemoryMarshal.Cast<byte, float>(uniforms)), MovingSunDepth) : default;
+            var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) : default;
+            // Live reflections draw with the programs that the main camera needs anyway.
+            if (_liveBit != 0) unused &= MainUnused(required);
+            _variant = lit && !shadow ? new(unused, MovingSunDepth) : default;
             var pipeline = Specialized(required switch
             {
                 RenderPass.Shadow => _shadowPipeline,
@@ -792,6 +798,7 @@ public partial class GpuHost : IDisposable
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
+            if (_liveBit != 0 && !shadow && LiveSkips(index, batch, required)) continue;
             // Interface meshes draw only in the overlay, with their own program and texture.
             if (mesh.Ui is { } ui)
             {
@@ -1116,6 +1123,7 @@ public partial class GpuHost : IDisposable
             ReleaseReflections();
             ReleaseEffects(pipeline: true);
             ReleaseViews();
+            ReleaseLiveReflections(pipelines: true);
             ReleaseScreens();
             ReleaseAccumulation();
             ReleaseSplats(pipelines: true);

@@ -17,7 +17,7 @@ public enum FrameStage
     /// provides the camera depth.
     /// </summary>
     Depth,
-    /// <summary>Camera views drawn into render textures. Runs after the shadow maps, before the world.</summary>
+    /// <summary>Camera views drawn into render textures and the faces of live reflections. Runs after the shadow maps, before the world.</summary>
     Views,
     /// <summary>Volumetric fog, smoke, light shafts and clouds over the world. Runs after transparent draws.</summary>
     Atmosphere,
@@ -338,6 +338,9 @@ public static class RenderGraph
                 probe.Validate(environment.Map);
             }
         }
+        LiveReflection.Validate(scene);
+        // Their cameras draw into images of their own before the world, like any other view.
+        if (scene.LiveReflections.Count != 0) key |= Views;
         if (scene.PostTint is { } tint)
         {
             if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
@@ -400,6 +403,10 @@ public static class RenderGraph
                 && scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{sheltered.Name}' was prepared before surface shaders could read " +
                     "Weather.Map. Run mantis prepare with the current SDK.");
+            if (scene.LiveReflections.Count != 0 && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsLiveReflections: false } dull }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{dull.Name}' was prepared before surface shaders could read " +
+                    "Scene.LiveReflections. Run mantis prepare with the current SDK.");
             if (scene.SmokeShadows != null && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsSmoke: false } clear }
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{clear.Name}' was prepared before surface shaders could read " +
