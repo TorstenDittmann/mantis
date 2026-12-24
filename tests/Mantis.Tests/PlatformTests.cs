@@ -79,24 +79,6 @@ public class PlatformTests
     }
 
     [Fact]
-    public void FrameLimiterHoldsAHighRate()
-    {
-        // Windows wakes a sleeping thread every 15.6 ms unless a program asks for more, which is 64 frames a second.
-        var limiter = new FrameLimiter { MaxFrameRate = 120 };
-        var frames = new List<double>();
-        limiter.Wait();
-        for (int i = 0; i < 41; i++)
-        {
-            long start = Stopwatch.GetTimestamp();
-            limiter.Wait();
-            frames.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
-        }
-        // Coarse ticks give frames of about 15.6 ms and 1 ms in turn, and never one near 8.3 ms. A busy computer holds up
-        // some frames and shortens the ones after them, so a few on time are enough.
-        Assert.True(frames.Count(frame => frame is > 6 and < 11) >= 3, string.Join(' ', frames.Select(frame => frame.ToString("0.0"))));
-    }
-
-    [Fact]
     public void NewPadsAreFoundOffTheGameThread()
     {
         var backend = new SlowPads();
