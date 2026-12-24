@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 1, by Ice. The landing on Ross Island: boats between floes, penguins, dogs, and the sledges up the ice barrier.</summary>
 internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ross Island, Antarctica. 9 November 1930")
 {
-    public override string Page => "I am forced into speech because men of science have refused to follow my advice without knowing why. Doubt of the real facts, as I must reveal them, is inevitable; yet, if I suppressed what will seem extravagant and incredible, there would be nothing left.";
     public override Air Air => new() { SunHeight = 14, SunWay = 60, Wind = new(3, 2), Cold = -9, Cloud = .15f };
 
     // The sea is at height zero. The shore is at z -40, the barrier 55 metres high from z -130 on, and one ramp of snow leads up.
