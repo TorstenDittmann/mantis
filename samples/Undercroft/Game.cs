@@ -53,6 +53,9 @@ public sealed class ProjectGame : Game
 
     public override IEnumerable<LightBake> LightBakes() => Baked ? (_cellar ??= new()).Bakes() : [];
 
+    /// <summary>Hosts prepare the first wet footprints and the breach while loading.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect) => new[] { 120, Breach }.Select(tick => (_cellar ??= new()).Draw(tick, tick, aspect));
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_cellar ??= new()).Draw(Phase, (float)(TickAt(blend) % Length), aspect);
 }
 

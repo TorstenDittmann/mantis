@@ -272,6 +272,9 @@ jobs:
       - name: Check that menus, prepared weather and antialiasing build no shaders in play
         if: matrix.shard == 'weather'
         run: dotnet run tests/shader-stalls.cs
+      - name: Check that films and games prepare their shaders before play
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/late-shaders.cs -c Release
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         if: matrix.shard == 'scenes'
         run: dotnet run tests/light-route-smoke.cs
