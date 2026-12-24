@@ -153,8 +153,8 @@ internal sealed class Halls : Place
         foreach (var panel in Panels.Values) { var mason = new Mason(7); Flat(mason, panel); panel.Batch = Still(mason.Mesh(Relief(("story", 0, panel.Wide, panel.History)) ?? DeepFinish.Stone(panel.Room.Mood.Look))!, "history-" + panel.History); yield return 1; }
     }
     private static Batch Still(Mesh mesh, string id) => new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
-    // Carvings puts its material here.
-    private static ShaderMaterial? Relief((string Kind, int Seed, float Metres, string? History) band) => null;
+    // The carvings. In a chapter that does not load them the course stays plain.
+    private static ShaderMaterial? Relief((string Kind, int Seed, float Metres, string? History) band) => MantisProject.Relief.Band(band.Kind, band.Seed, band.Metres, band.History);
 
     private static IEnumerable<Batch?> Dress(Room room)
     {
