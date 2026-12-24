@@ -196,6 +196,22 @@ public sealed class Window : IDisposable
     }
 
     /// <summary>
+    /// How the window's screen shows HDR now, or null when the platform cannot tell, as on Linux. Cheap enough to read
+    /// every frame.
+    /// </summary>
+    public HdrDisplay? Hdr => Disposed ? null : Backend.Hdr;
+
+    /// <summary>
+    /// Tell the window that its GPU surface holds linear light with values above white, or standard colors again. Only
+    /// macOS needs to know.
+    /// </summary>
+    public void ShowHdr(bool hdr)
+    {
+        ObjectDisposedException.ThrowIf(Disposed, this);
+        Backend.ShowHdr(hdr);
+    }
+
+    /// <summary>
     /// Switch between windowed and fullscreen modes at runtime. <paramref name="monitor"/> picks the monitor to cover
     /// (or, when windowed, to move to); null keeps the current one. <paramref name="displayMode"/> changes the
     /// monitor's resolution and only applies to <see cref="WindowMode.ExclusiveFullscreen"/>. Returns false when the
@@ -327,6 +343,9 @@ internal abstract class WindowBackend : IDisposable
     public abstract bool SetClipboard(string text);
     public abstract void Pump();
     public abstract void Dispose();
+
+    public virtual HdrDisplay? Hdr => null;
+    public virtual void ShowHdr(bool hdr) { }
 
     /// <summary>Keep the display on through the window system itself, next to what <see cref="DisplaySleep"/> asks for.</summary>
     public virtual void HoldDisplay(bool hold) { }

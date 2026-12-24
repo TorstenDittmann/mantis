@@ -491,7 +491,7 @@ public sealed class SkinPose
                 {
                 Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
                 Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1
-            })];
+            }.KeepsIndices())];
         return _gpu ??= [.. parts.Select(p => new Mesh(p.Mesh.Vertices, p.Mesh.Indices)
             {
                 Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,

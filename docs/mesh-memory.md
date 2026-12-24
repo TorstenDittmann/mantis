@@ -31,9 +31,24 @@ Positions stay exact, so depth, shadows and motion vectors are the same bit for 
 house.CompressCpuCopy();
 ```
 
-Picking, decals, simplification and the game's own code can still read `Vertices` and `Indices`. A background thread compresses both arrays without loss a few seconds after the call. In a game's town of 41 million vertices, they shrank to under a third. Reading them expands them again, a few milliseconds per megabyte, and the result stays for a few seconds. Vertices of a compressed mesh cannot change in place. Browser builds have no background thread and keep the arrays.
+Picking, decals, simplification and the game's own code can still read `Vertices` and `Indices`. Background threads, up to four, compress both arrays without loss a few seconds after the call. In a game's town of 41 million vertices, they shrank to under a third. Reading them expands them again, a few milliseconds per megabyte, and the result stays for a few seconds. Vertices of a compressed mesh cannot change in place. Browser builds have no background thread and keep the arrays.
 
 Use it for meshes that something still reads now and then. For the rest, drop the copy.
+
+A world that is built faster than the background threads compress holds most of its arrays at once while it loads. Compress on the thread that builds the mesh instead:
+
+```csharp
+house.CompressCpuCopy(now: true); // both arrays are compressed when this returns
+```
+
+It takes longer to build, and the memory never rises as far. This is 400 meshes of 60,000 vertices each, built by three threads on a 4-core Linux container:
+
+| | Load | Heap after the load | Largest heap | Largest process |
+| --- | ---: | ---: | ---: | ---: |
+| `CompressCpuCopy()` | 0.3 s, compressed after 3.5 s | 1,236 MB | 1,544 MB | 1,794 MB |
+| `CompressCpuCopy(now: true)` | 1.4 s | 326 MB | 884 MB | 1,011 MB |
+
+The first draw expands the arrays again to upload them. Load an area in steps to keep that small too.
 
 ## Drop the CPU copy
 

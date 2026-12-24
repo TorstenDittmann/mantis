@@ -72,10 +72,10 @@ public sealed class SoftMesh
     private (Vertex[], Vector3[], (Vector3, Vector3, Vector3)[], Mesh) Own()
     {
         var vertices = (Vertex[])Rest.Vertices.Clone();
-        return (vertices, new Vector3[Design.Points.Length], new (Vector3, Vector3, Vector3)[Design.Points.Length], new(vertices, Rest.Indices)
+        return (vertices, new Vector3[Design.Points.Length], new (Vector3, Vector3, Vector3)[Design.Points.Length], new Mesh(vertices, Rest.Indices)
         {
             Surface = Rest.Surface, Material = Rest.Material, Shading = Rest.Shading, Maps = Rest.Maps, Uv1 = Rest.Uv1,
-        });
+        }.KeepsIndices());
     }
 
     private static SoftDesign Fill(Mesh source, float spacing)

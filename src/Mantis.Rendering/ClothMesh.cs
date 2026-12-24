@@ -85,10 +85,10 @@ public sealed class ClothMesh
         Mesh = Look(_vertices, Rest);
     }
 
-    private static Mesh Look(Vertex[] vertices, Mesh from) => new(vertices, from.Indices)
+    private static Mesh Look(Vertex[] vertices, Mesh from) => new Mesh(vertices, from.Indices)
     {
         Surface = from.Surface, Material = from.Material, Shading = from.Shading, Maps = from.Maps, Uv1 = from.Uv1,
-    };
+    }.KeepsIndices();
 
     /// <summary>
     /// A flat sheet, as <see cref="ClothDesign.Sheet"/> lays it out, for flags, banners and nets. Texture coordinates run

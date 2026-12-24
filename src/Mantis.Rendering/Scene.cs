@@ -110,24 +110,45 @@ public sealed class Mesh
     internal bool CpuCopyReadable => _vertices.Dropped is null or { Reload: not null } && _indices?.Dropped is null or { Reload: not null };
 
     internal GeometryStore<Vertex> VertexStore => _vertices;
+    /// <summary>Say that these indices outlast many changes of the vertices. See <see cref="GeometryStore.Lasting"/>.</summary>
+    internal Mesh KeepsIndices()
+    {
+        IndexStore.Lasting = true;
+        return this;
+    }
     internal GeometryStore<uint> IndexStore => _indices ?? throw new InvalidOperationException("The mesh has no indices.");
 
     /// <summary>
     /// Keep the vertex and index arrays compressed, without loss, at about a third of their size. Everything that reads
     /// them keeps working: <see cref="Vertices"/> and <see cref="Indices"/> expand the arrays when they are read, which
-    /// takes a few milliseconds per megabyte, and let go of them again a few seconds later. The compression happens on
-    /// a background thread a few seconds after the call. The memory is only freed when the game holds no reference to
-    /// the arrays either. Browser builds have no background thread and keep the arrays as they are.
+    /// takes a few milliseconds per megabyte, and let go of them again a few seconds later. The memory is only freed
+    /// when the game holds no reference to the arrays either. Browser builds have no background thread and keep the
+    /// arrays as they are.
     /// </summary>
-    public void CompressCpuCopy()
+    /// <param name="now">
+    /// Compress before the call returns, on the calling thread. Use it on the worker that builds the mesh, so that a
+    /// large map never holds all of its arrays at once. A renderer that draws the mesh soon after has to expand it.
+    /// By default background threads compress the arrays a few seconds after the call.
+    /// </param>
+    public void CompressCpuCopy(bool now = false)
     {
         if (Skin != null) throw new InvalidOperationException("A skinned mesh needs its CPU copy.");
         if (VertexRevision != 0) throw new InvalidOperationException("A mesh whose vertices change in place needs its CPU copy.");
         var store = IndexStore;
-        if (CpuCopyDropped || _vertices.Compact && store.Compact) return;
+        if (CpuCopyDropped) return;
+        bool marked = _vertices.Compact && store.Compact;
+        if (marked && !now) return;
         _vertices.Compact = store.Compact = true;
-        GeometryCompression.Later(_vertices);
-        GeometryCompression.Later(store);
+        if (!now)
+        {
+            GeometryCompression.Later(_vertices);
+            GeometryCompression.Later(store);
+            return;
+        }
+        // Whatever places the mesh next asks for its bounds, which would expand the arrays again.
+        InstanceBlocks.LocalBounds(this);
+        _vertices.Compress();
+        store.Compress();
     }
 
     /// <summary>

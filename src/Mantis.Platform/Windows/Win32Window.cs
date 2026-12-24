@@ -159,6 +159,9 @@ internal sealed unsafe partial class Win32Window : WindowBackend
                 if (!_minimized && ReadClientSize()) EventQueue.Push(Event.Of(EventKind.PixelSizeChanged));
                 if (_relative) UpdateClip();
                 return 0;
+            case WM_DISPLAYCHANGE:
+                _hdrMonitor = 0;
+                break;
             case WM_DPICHANGED:
                 var suggested = *(Rect*)lParam;
                 SetWindowPos(hwnd, 0, suggested.Left, suggested.Top, suggested.Right - suggested.Left,

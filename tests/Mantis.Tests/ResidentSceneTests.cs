@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using Xunit;
@@ -188,6 +189,56 @@ public sealed class ResidentSceneTests
         RenderGraph.ForScene(scene);
         scene.Batches[0] = scene.Batches[0] with { Instances = Cell(1).Instances };
         Assert.Throws<InvalidOperationException>(() => RenderGraph.ForScene(scene));
+    }
+
+    [Fact]
+    public void EveryChangeToAPackedBatchIsNoticed()
+    {
+        var world = new ResidentScene();
+        world.Add(Cell(0));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var batch = scene.Batches[0];
+        RenderGraph.ForScene(scene);
+        // A new property of Batch needs a line here and in ResidentPage.Same.
+        Batch[] changed =
+        [
+            batch with { Mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) }, batch with { Instances = [.. batch.Instances] },
+            batch with { Passes = RenderPass.Color }, batch with { Data = [Vector4.One] }, batch with { Id = "other" },
+            batch with { Layers = 2 }, batch with { ShadowCascades = 1 }, batch with { Lightmap = new(null!, [], []) },
+            batch with { StaticTransforms = false }, batch with { ShadowMotion = ShadowVertexMotion.Fixed }, batch with { SoftDistance = 1 },
+            batch with { Bounds = new(default, Vector3.One) }, batch with { FirstPerson = true }, batch with { FreeValue = true },
+            batch with { HeightError = 1 }, batch with { Shown = new(default, 0, 1, RangeMetric.Distance, null, default) },
+            batch with { Clusters = new(null!, null!) }
+        ];
+        var settable = typeof(Batch).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(p => p.CanWrite);
+        // Everything but Resident itself.
+        Assert.Equal(settable.Count() - 1, changed.Length);
+        foreach (var other in changed)
+        {
+            scene.Batches[0] = other;
+            Assert.Throws<InvalidOperationException>(() => RenderGraph.ForScene(scene));
+        }
+        scene.Batches[0] = batch;
+        RenderGraph.ForScene(scene);
+    }
+
+    [Fact]
+    public void APageThatPassedIsCheckedAgainWhenTheSceneChanges()
+    {
+        var world = new ResidentScene();
+        world.Add(Cell(0) with { Passes = RenderPass.Color });
+        var scene = new Scene { Lighting = default(Lighting) };
+        world.AppendTo(scene);
+        Assert.False(RenderGraph.ForScene(scene).Has(FrameStage.Depth));
+        scene.HierarchicalDepth = true;
+        Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Depth));
+        // Its mesh has no PBR material, which HDR needs.
+        scene.HdrExposure = 0;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.HdrExposure = null;
+        RenderGraph.ForScene(scene);
     }
 
     [Fact]

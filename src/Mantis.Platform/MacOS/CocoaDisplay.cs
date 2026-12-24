@@ -35,6 +35,7 @@ internal sealed unsafe partial class CocoaWindow
     [LibraryImport(Graphics)] private static partial void CGDisplayModeRelease(nint mode);
     [LibraryImport(Graphics)] private static partial nint CGDisplayModeRetain(nint mode);
     [LibraryImport(Graphics)] private static partial int CGWarpMouseCursorPosition(CGPoint point);
+    [LibraryImport(Graphics)] private static partial nint CGColorSpaceCreateWithName(nint name);
     [LibraryImport(CoreFoundation)] private static partial nint CFArrayGetCount(nint array);
     [LibraryImport(CoreFoundation)] private static partial nint CFArrayGetValueAtIndex(nint array, nint index);
     [LibraryImport(CoreFoundation)] private static partial void CFRelease(nint value);
@@ -174,6 +175,34 @@ internal sealed unsafe partial class CocoaWindow
         string? id = screen == 0 ? null : DisplayId(screen).ToString();
         var monitors = ListMonitors();
         return monitors.FirstOrDefault(m => m.Id == id) ?? (monitors.Count > 0 ? monitors[0] : null);
+    }
+
+    // The current headroom falls as the player turns the screen brighter, and grows for a moment after the window first
+    // asks for it. The potential one says whether the screen has any.
+    public override HdrDisplay? Hdr
+    {
+        get
+        {
+            using var pool = new Pool();
+            nint screen = Send(_window, Sel("screen"));
+            if (screen == 0 || SendBool(screen, Sel("respondsToSelector:"), Sel("maximumPotentialExtendedDynamicRangeColorComponentValue")) == 0)
+                return new(false, 1, null);
+            double potential = SendDouble(screen, Sel("maximumPotentialExtendedDynamicRangeColorComponentValue"));
+            double current = SendDouble(screen, Sel("maximumExtendedDynamicRangeColorComponentValue"));
+            return new(potential > 1, 1, (float)Math.Max(current, 1));
+        }
+    }
+
+    // The surface turns extended range on for RGBA16F by itself, but leaves the layer without a color space. Its values
+    // would then go to the screen as if already encoded for it.
+    public override void ShowHdr(bool hdr)
+    {
+        if (_layer == 0) return;
+        nint space = 0;
+        using var pool = new Pool();
+        if (hdr) space = CGColorSpaceCreateWithName(String("kCGColorSpaceExtendedLinearSRGB"));
+        Send(_layer, Sel("setColorspace:"), space);
+        if (space != 0) CFRelease(space);
     }
 
     public override void MoveToMonitor(Monitor monitor)

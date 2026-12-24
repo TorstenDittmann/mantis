@@ -127,7 +127,7 @@ public partial class GpuHost
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
         TemporalUpscalingActive = false;
-        _reconstruct = TemporalUpscaling && _temporalActive && _output != 0 &&
+        _reconstruct = TemporalUpscaling && _temporalActive && Scaled &&
             scene.AutoExposure == null && scene.DepthOfField == null && scene.MotionBlur == null;
         if (!_motionActive)
         {

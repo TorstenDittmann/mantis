@@ -14,7 +14,7 @@ public partial class GpuHost
     /// <summary>Interface textures resident on the device, such as glyph pages.</summary>
     public int UiTextures => _uiTextures.Count;
 
-    private nint UiPipeline => _uiPipeline != 0 ? _uiPipeline : _uiPipeline = CreatePipeline("ui", 1);
+    private nint UiPipeline => _uiPipeline != 0 ? _uiPipeline : _uiPipeline = CreatePipeline("ui", 1, format: _outputFormat);
 
     private nint UiSampler => _uiSampler != 0 ? _uiSampler : _uiSampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
     {
