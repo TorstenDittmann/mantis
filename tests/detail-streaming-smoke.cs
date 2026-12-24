@@ -2,7 +2,7 @@
 // Wherever the camera rests, the picture must match one drawn with everything in memory, within the memory budgets.
 // Usage: dotnet run tests/detail-streaming-smoke.cs -- [--native] [--out NEW_DIRECTORY]
 // Add --measure [WIDTH HEIGHT] instead for the time with standbys, the memory, the uploads and the worst frames of the walk.
-// CI geometry: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
+// CI web: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
