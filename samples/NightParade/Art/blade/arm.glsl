@@ -1,0 +1,74 @@
+// What the hunter wears and is: skin, indigo hemp with white stitches, vermilion cord, lacquered iron and sandalwood. It grew out of the arms of Madness.
+// A vertex keeps the place where it was sculpted, so that patterns stay on it when the arm bends: x and z in the UV, y in the alpha of the color.
+// Red is how open it is, green how it bends, blue what the sculptor painted.   instance: x blood, y wet, z how cold a hand is, w 1 for the left arm
+mat3 frame(vec3 n, vec3 p, vec2 uv) {
+    vec3 a = cross(dFdy(p), n), b = cross(n, dFdx(p)); vec2 ux = dFdx(uv), uy = dFdy(uv); float turn = dot(dFdx(p), a) < 0. ? -1. : 1.;
+    vec3 t = a * ux.x + b * uy.x, d = a * ux.y + b * uy.y; float size = turn * inversesqrt(max(max(dot(t, t), dot(d, d)), 1e-24)); return mat3(t * size, d * size, n);
+}
+float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
+float cloud3(vec3 p) { return (cloud(p.xz) + cloud(p.yz + 3.7) + cloud(p.xy + 9.1)) / 3.; }
+
+#ifdef MATERIAL_CLOTH
+// How far a point is from a line, and how far along it.
+vec2 seam(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; float l = length(d); d /= l; float t = clamp(dot(p - a, d), 0., l); return vec2(length(p - a - d * t), dot(p - a, d)); }
+// One running stitch: a thread that dives under the cloth and comes up again. Returns how much of it lies here.
+float stitch(vec2 s, float pitch, float wide) { float f = abs(fract(s.y / pitch) - .5) * pitch, long_ = pitch * .33; return smoothstep(wide, wide * .55, length(vec2(s.x, max(f - long_ + wide * .6, 0.)))); }
+// The hemp leaf, sewn in white on blue since long ago: triangles, and three lines from each corner to the middle.
+vec2 leaf(vec2 p, float size) {
+    vec2 g = vec2(1., 1.7320508) * size, best = vec2(9.); p = mod(p, g); 
+    vec2 q = p; if (q.y > g.y * .5) { q.y -= g.y * .5; q.x -= size * .5; } q.x = mod(q.x, size); float h = g.y * .5; vec2 a = vec2(0.), b = vec2(size, 0.), c = vec2(size * .5, h);
+    if (q.x * 1.7320508 < q.y) { a = vec2(-size * .5, h); b = vec2(0.); c = vec2(size * .5, h); } else if ((size - q.x) * 1.7320508 < q.y) { a = vec2(size * .5, h); b = vec2(size, 0.); c = vec2(size * 1.5, h); }
+    vec2 m = (a + b + c) / 3.; vec2 s = seam(q, a, b), t = seam(q, b, c); if (t.x < s.x) s = t; t = seam(q, c, a); if (t.x < s.x) s = t; t = seam(q, a, m); if (t.x < s.x) s = t; t = seam(q, b, m); if (t.x < s.x) s = t; t = seam(q, c, m); if (t.x < s.x) s = t; return s;
+}
+float sewn(vec3 p, float paint) {
+    float turn = atan(p.x, p.y / .87);
+    // Hemp leaves around the forearm between two bands of plain rows, and rows alone over the hand.
+    if (paint > .4) { float row = p.z / .0052; float d = abs(fract(row) - .5) * .0052; return stitch(vec2(d, p.x + floor(row) * .0021), .0042, .00052); }
+    float along = p.z + .43, r = .040, rows = abs(fract(p.z / .0050) - .5) * .0050; if (abs(along) > .066) return along < 0. ? stitch(vec2(rows, turn * r + floor(p.z / .0050) * .0019), .0042, .00050) : p.z < -.20 ? stitch(vec2(abs(fract(p.z / .0085) - .5) * .0085, turn * r * 1.3), .0046, .00050) : 0.;
+    // Fourteen leaves fit around.
+    return max(stitch(leaf(vec2(turn / 6.2831853 * 14. * .0180, along), .0180), .0036, .00052), stitch(vec2(abs(abs(along) - .0635), turn * r), .0040, .00055));
+}
+#endif
+
+void surface(inout Surface s, SurfaceInput i) {
+    vec3 n = normalize(i.normal); vec3 p = vec3(i.uv.x, i.color.a - .5, i.uv.y); float open = clamp(i.color.r, 0., 1.), bend = i.color.g * 2. - 1., paint = i.color.b;
+    float broad = cloud3(p * 14.), fine = cloud3(p * 70. + 5.), edge = clamp(bend * 2.2, 0., 1.), hollow = clamp(-bend * 2.4, 0., 1.), facing = clamp(dot(n, i.view), 0., 1.), height = 1.; vec3 bumped = n, color; float rough; s.metallic = 0.; s.scatter = vec3(0.); s.translucency = vec3(0.);
+#if defined(MATERIAL_CLOTH) || defined(MATERIAL_SKIN)
+    vec3 w = pow(abs(normalize(cross(dFdx(p), dFdy(p)) + 1e-12)), vec3(3.)); w /= w.x + w.y + w.z;
+#ifdef MATERIAL_CLOTH
+    float size = 15., deep = .95;
+#else
+    float size = 26., deep = .85;
+#endif
+    vec2 ua = p.xz * size, ub = p.yz * size, uc = p.xy * size; vec3 fa = texture(relief, ua).rgb, fb = texture(relief, ub).rgb, fc = texture(relief, uc).rgb, form = fa * w.y + fb * w.x + fc * w.z;
+    vec3 thread = texture(weave, ua).rgb * w.y + texture(weave, ub).rgb * w.x + texture(weave, uc).rgb * w.z; float light = dot(thread, vec3(.33)) / .32;
+    vec3 ga = frame(n, i.position, ua) * vec3((fa.rg * 2. - 1.) * vec2(1., -1.) * deep, 1.), gb = frame(n, i.position, ub) * vec3((fb.rg * 2. - 1.) * vec2(1., -1.) * deep, 1.), gc = frame(n, i.position, uc) * vec3((fc.rg * 2. - 1.) * vec2(1., -1.) * deep, 1.);
+    bumped = normalize(ga * w.y + gb * w.x + gc * w.z); height = form.b;
+#endif
+#ifdef MATERIAL_CLOTH
+    // Dyed twelve times and washed a hundred: nearly black in the folds, and pale where it rubs.
+    float faded = clamp(.30 * broad + .22 * fine + .75 * edge + .10 * paint - .12, 0., 1.); color = mix(vec3(.0050, .0088, .0205), vec3(.034, .056, .098), faded) * mix(.62, 1.30, light * .5) * mix(.55, 1.12, form.b); color *= mix(1., .45, hollow); color *= 1. + .55 * pow(1. - facing, 3.); rough = .90;
+    float e = sewn(p, paint); vec3 cotton = vec3(.56, .53, .46) * mix(.72, 1.05, fine) * mix(1., .62, smoothstep(.55, .8, broad)) * mix(.75, 1., open); color = mix(color * (1. - .25 * e), cotton, smoothstep(.35, .75, e) * .92);
+    bumped = normalize(bumped - (dFdx(e) * cross(dFdy(i.position), n) + dFdy(e) * cross(n, dFdx(i.position))) * .00035 / max(abs(dot(cross(dFdx(i.position), dFdy(i.position)), n)), 1e-12) * sign(dot(cross(dFdx(i.position), dFdy(i.position)), n)));
+#elif defined(MATERIAL_CORD)
+    // Silk cord, dyed with safflower and madder. It is the only red the hunter wears.
+    color = vec3(.30, .022, .012) * mix(.55, 1.18, fine) * mix(.75, 1.1, broad) * mix(.38, 1., open) * mix(.8, 1.35, edge); rough = .58; color *= 1. + .8 * pow(1. - facing, 3.);
+#elif defined(MATERIAL_BEADS)
+    // Turned from sandalwood, dark and smooth from years of a thumb.
+    float grain = noise2(vec2(p.x * 260. + 2. * broad, p.z * 1600. + 6. * noise2(p.xz * 700.))); color = mix(vec3(.085, .032, .014), vec3(.215, .095, .042), grain) * mix(.6, 1.1, broad) * mix(.45, 1., open); rough = .30 + .16 * grain;
+#elif defined(MATERIAL_IRON)
+    // Black lacquer over iron. On edges and rivets it has worn through to brown rust and bare metal.
+    float worn = smoothstep(.42, .78, edge * .85 + .50 * (fine - .5) + .30 * (broad - .5) + .10 * paint), bare_ = smoothstep(.70, 1.05, edge * .95 + .55 * (fine - .5) + .25 * broad), chips = smoothstep(.70, .735, cloud3(p * 230.) * .72 + .28 * broad + .22 * edge);
+    float under = max(worn, chips * .85); vec3 lacquer = vec3(.0125, .0105, .0100) * mix(.8, 1.3, broad), rust = mix(vec3(.085, .036, .018), vec3(.034, .024, .020), fine), steel = vec3(.40, .385, .37); color = mix(lacquer, rust, under); color = mix(color, steel, bare_ * worn * .85); s.metallic = bare_ * worn * .9; rough = mix(.24 + .22 * fine + .14 * hollow, .68, under); rough = mix(rough, .36, bare_ * worn); color *= mix(1., .5, hollow);
+    bumped = normalize(n + (vec3(noise2(p.xz * 900.), noise2(p.yz * 900. + 3.), noise2(p.xy * 900. + 7.)) - .5) * (.06 + .35 * under)); 
+#else
+    // Skin: red knuckles, pale hollows, dirt in the lines of a hand that sleeps outside.
+    hollow *= .95; float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.330, .196, .124), warm = vec3(.265, .078, .050);
+    color = mix(pale, warm, clamp(red * (1.15 + .5 * smoothstep(0., .4, ice)) + (broad - .5) * .5 + .18 * smoothstep(.0, .5, ice), 0., 1.)); color *= mix(.86, 1.10, fine) * mix(1., .52, hollow) * mix(.90, 1.06, form.b);
+    float vein = 1. - abs(2. * noise2(p.xz * vec2(95., 34.) + 1.6 * noise2(p.xz * 60.)) - 1.); color = mix(color, color * vec3(.74, .86, .92), smoothstep(.80, 1., vein) * smoothstep(.2, .8, n.y) * step(-.65, p.z) * .55); float cut1 = length(vec2(dot(p.xz - vec2(.006, -.590), vec2(.86, .51)) * step(abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86))), .017), max(abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86))) - .012, 0.) * 2.)) + step(.017, abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86)))), cut2 = length(vec2(dot(p.xz - vec2(-.020, -.655), vec2(.30, .95)), max(abs(dot(p.xz - vec2(-.020, -.655), vec2(-.95, .30))) - .007, 0.) * 2.)); float scar = smoothstep(.0014, .0005, min(cut1, cut2)) * step(0., n.y); color = mix(color, vec3(.43, .27, .20), scar * .8); color *= mix(1., .62, smoothstep(.06, .30, hollow)); float freckle = smoothstep(.80, .88, noise2(p.xz * 420.)) * smoothstep(.45, .7, broad); color *= mix(vec3(1.), vec3(.70, .58, .50), freckle * .6); float dirt = smoothstep(.55, .80, fine * .5 + broad * .3 + hollow * .6); color = mix(color, color * vec3(.40, .33, .28), dirt * .7); color *= .80 + .42 * cloud(p.xz * 46.); rough = .52 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.034, .024, .020); s.translucency = vec3(.010, .004, .003) * (.3 + .7 * edge);
+    if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.40, .215, .165), vec3(.44, .36, .28), smoothstep(.80, .92, t)); color *= mix(.72, 1., fine) * mix(1., .55, smoothstep(.90, .99, t)); rough = .32; bumped = normalize(mix(bumped, n, .8)); }
+#endif
+    float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float drops = smoothstep(.62, .66, cloud3(p * 160.) * .7 + .4 * blood * broad), lies = max(smoothstep(1.02 - blood * .60, 1.08 - blood * .60, broad * .55 + fine * .55), drops * smoothstep(0., .25, blood)); color = mix(color, vec3(.070, .004, .003), lies * .92); rough = mix(rough, .28, lies * .8); s.metallic *= 1. - lies; }
+    float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .28, wet * .6);
+    s.baseColor = color; s.roughness = clamp(rough, .2, 1.); s.normal = bumped; s.occlusion = mix(.18, 1., smoothstep(0., .85, open)) * mix(.7, 1., height); s.specular = mix(.35, 1., open);
+}
