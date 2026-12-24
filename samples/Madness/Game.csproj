@@ -33,5 +33,7 @@
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
     <!-- The drawings of the notebook. Art/story/sketch.cs makes them. -->
     <EmbeddedResource Include="Art/story/sketches/*.sketch" LogicalName="sketch/%(Filename)%(Extension)" WithCulture="false" />
+    <!-- Photographs that somebody else took. Art/story/print.cs makes them from pictures of the game. -->
+    <EmbeddedResource Include="Art/story/prints/*.print" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>

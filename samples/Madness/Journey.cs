@@ -133,7 +133,7 @@ internal sealed class Journey
 
     private void Next()
     {
-        if (Chapter.Number >= Book.Count) { bool honest = world.Facts.Contains("graves.honest"); _writes = Pages.Last(honest); Notes.Open("blank", honest ? "last:1" : "last:0", 0, write: true); Notes.Leave = null; Go(Phase.Over); return; }
+        if (Chapter.Number >= Book.Count) { bool honest = world.Facts.Contains("graves.honest"); _writes = Pages.Last(honest); Notes.Open(Album.Page(world), honest ? "last:1" : "last:0", 0, write: true); Notes.Leave = null; Go(Phase.Over); return; }
         var chapter = Book.Open(Chapter.Number + 1); Begin(chapter, chapter.Beats[0], world.Facts, false); Turn();
     }
 
