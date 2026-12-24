@@ -253,6 +253,7 @@ public sealed class ActionInput
     private void Rebuild()
     {
         _byControl.Clear();
+        _pressedControls.Clear();
         for (int i = 0; i < _map.Bindings.Count; i++)
         {
             var control = _map.Bindings[i].Control;

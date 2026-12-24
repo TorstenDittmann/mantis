@@ -35,9 +35,11 @@ public abstract class Example
         if (!Audited) return;
         var frame = Tool("audit", "--no-build", "--tick", 60);
         Check.That(frame.Code == 0 || AuditStopsAtLimit, (Name, frame.Error));
-        var report = JsonNode.Parse(frame.Output)!["audit"]!;
-        Check.That(AuditStopsAtLimit ? (int)report["errors"]! == 0 && report["issues"]!.AsArray().All(i => (string?)i!["code"] == "scanLimit")
-            : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (Name, report["issues"]));
+        var result = JsonNode.Parse(frame.Output)!;
+        // A split screen has a report for each player's view.
+        foreach (var report in new[] { result["audit"]! }.Concat(result["panes"]?.AsArray().Select(p => p!) ?? []))
+            Check.That(AuditStopsAtLimit ? (int)report["errors"]! == 0 && report["issues"]!.AsArray().All(i => (string?)i!["code"] == "scanLimit")
+                : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (Name, report["issues"]));
     }
 
     /// <summary>Run a command of the CLI on the sample, without a display.</summary>

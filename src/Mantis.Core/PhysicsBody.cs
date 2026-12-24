@@ -70,8 +70,8 @@ public struct PhysicsBody
         float spin = AngularVelocity.Length();
         if (spin > 0)
         {
-            var turn = Quaternion.CreateFromAxisAngle(AngularVelocity / spin, spin * seconds);
-            Orientation = Quaternion.Normalize(turn * Orientation);
+            // Quaternion.CreateFromAxisAngle rounds differently between platforms.
+            Orientation = RigidMath.Normalize(RigidMath.Multiply(RigidMath.Turn(AngularVelocity / spin, spin * seconds), Orientation));
         }
         var contact = Physics3D.Move(ref center, ref velocity, CollisionHalfSize, solids, seconds, restitution, friction);
         Center = center;

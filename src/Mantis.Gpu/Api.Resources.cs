@@ -311,7 +311,7 @@ public static unsafe partial class Api
             var pending = Begin(out var handle);
             try
             {
-                W.BufferMapAsync(readback.Buffer, N.MapMode.Read, 0, size, new N.BufferMapCallbackInfo
+                W.BufferMapAsync(readback.Buffer, N.MapMode.Read, 0, size + 4, new N.BufferMapCallbackInfo
                 {
                     Mode = N.CallbackMode.AllowSpontaneous,
                     Callback = (nint)(delegate* unmanaged<N.MapAsyncStatus, N.StringView, void*, void*, void>)&Mapped,
@@ -326,7 +326,14 @@ public static unsafe partial class Api
                 W.BufferRelease(readback.Buffer);
                 continue;
             }
-            var source = (byte*)W.BufferGetConstMappedRange(readback.Buffer, 0, size);
+            var source = (byte*)W.BufferGetConstMappedRange(readback.Buffer, 0, size + 4);
+            if (*(uint*)(source + size) != ReadbackMark)
+            {
+                ok = Fail("The GPU stopped before it finished this frame. Its memory is probably full.");
+                W.BufferUnmap(readback.Buffer);
+                W.BufferRelease(readback.Buffer);
+                continue;
+            }
             for (uint row = 0; row < readback.Rows; row++)
                 System.Buffer.MemoryCopy(source + row * readback.AlignedRowBytes,
                     transfer.Memory + readback.Offset + row * readback.RowBytes, readback.RowBytes, readback.RowBytes);

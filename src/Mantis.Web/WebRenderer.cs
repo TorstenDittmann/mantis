@@ -11,11 +11,34 @@ namespace Mantis.Web;
 internal sealed partial class WebRenderer : IDisposable
 {
     private GpuHost? _host;
+    private int _generation;
     private DebugView _debug;
     private static bool _profiling, _tracing;
 
     /// <summary>The renderer behind the canvas, with the same counters and statuses as a desktop host.</summary>
-    public GpuHost Host => _host ??= Open();
+    public GpuHost Host
+    {
+        get
+        {
+            // The page replaced a lost device. Everything the old renderer uploaded went with it.
+            if (_host != null && Generation() != _generation)
+            {
+                var previous = _host;
+                _host = null;
+                previous.Dispose();
+                Open(previous);
+            }
+            return _host ?? Open(null);
+        }
+    }
+
+    private GpuHost Open(GpuHost? previous)
+    {
+        _generation = Generation();
+        _host = Open();
+        if (previous != null) _host.ContinueFrom(previous);
+        return _host;
+    }
 
     /// <summary>The frame trace, or null before the first frame opened the renderer.</summary>
     public FrameTrace? Trace => _host?.Trace;
@@ -108,6 +131,14 @@ internal sealed partial class WebRenderer : IDisposable
     [JSImport("quality", "renderer")]
     private static partial string Quality();
 
+    /// <summary>Whether the page lost its device and has not opened another one yet.</summary>
+    [JSImport("lost", "renderer")]
+    private static partial bool Lost();
+
+    /// <summary>How often the page opened another device after a lost one.</summary>
+    [JSImport("generation", "renderer")]
+    private static partial int Generation();
+
     [JSImport("beginSubmission", "renderer")]
     private static partial void BeginSubmission();
 
@@ -124,6 +155,8 @@ internal sealed partial class WebRenderer : IDisposable
 
     public void Render(Scene scene)
     {
+        // The canvas keeps its last picture until the page has another device. Then the page draws again.
+        if (Lost()) return;
         if (_profiling) BeginSubmission();
         var host = Host;
         host.Debug = _debug;

@@ -88,15 +88,16 @@ internal static partial class Program
     private static DebugView ViewOf(int numbers) => numbers > 12 ? DebugView.Probes : DebugView.None;
 
     // Eye, target, place, light, tick, aspect, lamp and crate. Light is 0 for none, 1 for baked and 2 for live. The lamp
-    // scales the lights. A crate at zero is absent.
+    // scales the lights, and by day it turns the sun by its distance from 1, in radians. A crate at zero is absent.
     private static Scene Shot(float[] v)
     {
         Vector3 eye = new(v[0], v[1], v[2]), target = new(v[3], v[4], v[5]);
         int place = (int)v[6];
+        var sun = place == Day && v[10] != 1 ? Vector3.Transform(Sun, Matrix4x4.CreateRotationY(v[10] - 1)) : Sun;
         var scene = new Scene
         {
             ViewProjection = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1.05f, v[9], .1f, 60),
-            Lighting = new(Matrix4x4.Identity, new(eye, v[8] / 60), new(Sun, 1), default, default), SunLight = place == Day ? Vector3.One : default,
+            Lighting = new(Matrix4x4.Identity, new(eye, v[8] / 60), new(sun, 1), default, default), SunLight = place == Day ? Vector3.One : default,
             SunShadows = new SunShadows { Cascades = 2, Distance = 24 }, Environment = place == Day ? Sky : null, HdrExposure = 0,
             LocalLights = [.. LampsOf(place).Select(l => l with { Intensity = l.Intensity * v[10] })],
             BakedLight = v[7] == 1 ? Bakes[place] : null, LiveLight = v[7] == 2 ? place <= Night ? Yard : Rooms : null
