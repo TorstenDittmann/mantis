@@ -82,7 +82,7 @@ internal sealed class CrackedRoof
     public void Draw(Scene scene, in Sight sight, int[] fell, int[] fuse)
     {
         if (Burrows.Out.Near(sight.Eye).Off > 24) return;
-        _stones ??= [.. Enumerable.Range(0, 3).Select(i => Stones.Select((p, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Put(i, p), 900 + i * 40 + k, new Vector4(.16f, 0, 0, 1)); return new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }; }).ToArray())];
+        _stones ??= [.. Enumerable.Range(0, 3).Select(i => Stones.Select((p, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Put(i, p), 900 + i * 40 + k, new Vector4(.16f, 0, 0, 0)); return new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }; }).ToArray())];
         for (int i = 0; i < 3; i++)
         {
             float s = Burrows.Arches[i]; var foot = Way.At(s); if (Vector3.Distance(foot, sight.Eye) > 45) continue; var (right, way) = (Way.Right(s), Way.Way(s)); float age = fell[i] < 0 ? -1 : MathF.Max(0, sight.Tick - fell[i] + sight.Blend) / 60;

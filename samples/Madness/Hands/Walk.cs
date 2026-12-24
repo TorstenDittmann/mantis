@@ -10,6 +10,7 @@ namespace MantisProject;
 /// <param name="eyes">How high the eyes are.</param>
 internal partial class Walk(float eyes = Hero.EyeHeight) : Role
 {
+    public override bool Stands => true;
     /// <summary>How steep polished rock must be before the feet slip on it.</summary>
     public float Slips { get; init; } = .24f;
     public const float Pace = 2.0f, Run = 4.6f, Low = 1.25f;

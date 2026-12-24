@@ -87,7 +87,7 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 
 ### The end
 
-`Journey` ends in the phase `Over`: the last page is written, frost creeps over it for eleven seconds, and a stranger's mitten closes the book (`Desk.End`). Nothing stands over it. `MAD_STAGE=end` starts there, with `MAD_FACTS=graves.honest` for the other wording and `plate.0.7,plate.2.4` for the photographs.
+`Journey` ends in the phase `Over`: the last page is written, and after nine seconds Dyer closes the book with his own old hand, which lost two fingertips to the frost. It rests on the cover, then the lamp goes out (`Desk.End`). Nothing stands over it. `MAD_STAGE=end` starts there, with `MAD_FACTS=graves.honest` for the other wording and `plate.0.7,plate.2.4` for the photographs.
 
 `Album.cs` keeps the photographs. When the shutter falls in chapter 7, the world is drawn once more through that camera with a `CameraView`, and its picture stays for as long as the game runs. The fact `plate.N.Q` says in a save that plate N came out with quality Q from 0 to 9. After a restart the prints of `Art/story/prints` take their place, which `Art/story/print.cs` makes from pictures of the game.
 

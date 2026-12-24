@@ -29,7 +29,7 @@ void One(string name, Line first)
 foreach (var chapter in Book.All)
 {
     text.Append($"\n## {chapter.Number}. {chapter.Title}\n");
-    foreach (var field in typeof(Book).Assembly.GetType($"MantisProject.Lines{chapter.Number:00}")!.GetFields(BindingFlags.Public | BindingFlags.Static)) if (field.GetValue(null) is Line line) One(field.Name, line);
+    foreach (var field in typeof(Book).Assembly.GetType($"MantisProject.Lines{chapter.Number:00}")!.GetFields(BindingFlags.Public | BindingFlags.Static)) if (field.GetValue(null) is Line line) One(field.Name, line); else if (field.GetValue(null) is Line[] some) foreach (var each in some) if (!ids.Contains(each.Id)) One(field.Name, each);
 }
 text.Append("\n## Whenever it happens\n");
 foreach (var (cue, who, lines) in Script.Shouts) foreach (var line in lines) One($"{cue} {who}", line);

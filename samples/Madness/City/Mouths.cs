@@ -92,7 +92,7 @@ internal sealed class Mouths(Vector3 origin) : Place
     public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
     private void Raise()
     {
-        var look = Megalopolis.Wall(origin); _meshes = [.. Enumerable.Range(0, Shapes).AsParallel().AsOrdered().Select(Build).ToArray().Select(m => new Mesh(m.Vertices, m.Order) { Shading = look })]; var plan = Plan();
+        var look = Megalopolis.Wall(origin); _meshes = [.. Work.Each([.. Enumerable.Range(0, Shapes)], Build).Select(m => new Mesh(m.Vertices, m.Order) { Shading = look })]; var plan = Plan();
         _all = [.. Enumerable.Range(0, Shapes).Select(s => plan.Where(p => p.Shape == s).Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationY(MathF.Atan2(p.Out.X, p.Out.Z)) * Matrix4x4.CreateTranslation(p.At - origin), Vector4.One)).ToArray())];
     }
     public override void Draw(Scene scene, World world, in Sight sight)

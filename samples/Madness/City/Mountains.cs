@@ -55,7 +55,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private bool Ready(int l, int i, int j, bool now, out Square square)
     {
         square = null!; if (s_alone && !now) { if (!_squares.ContainsKey((l, i, j)) && (l < Levels - 1 || _loading) && _left-- <= 0) return false; now = true; }
-        var task = Get(l, i, j, now); if (l == Levels - 1 || now) task.Wait(); if (!task.IsCompletedSuccessfully) return false; square = task.Result; return true;
+        var task = Get(l, i, j, now || l == Levels - 1); if (l == Levels - 1 || now) task.Wait(); if (!task.IsCompletedSuccessfully) return false; square = task.Result; return true;
     }
 
     // Choose the squares for an eye. A square splits when all four quarters are there, or now if the picture must be complete.
@@ -90,7 +90,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     public override IEnumerable<float> Load(World world)
     {
         object which = (world.Chapter.Number, Stock.Of("land"), origin, walked, wide, camp, sink); if (s_last is { } last && last.Which.Equals(which)) (_squares, _casters, _look) = (last.Squares, last.Casters, last.Look);
-        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
+        Prepare(); yield return .1f; foreach (float done in RangeLight.Steps()) yield return .1f + .2f * done; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
         // One thread builds a few squares at a time, so that the page of the notebook goes on moving.
         if (s_alone) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
         Choose(eye, true, null); yield return .8f; if (wide && _casters == null) Cast(); s_last = (which, _squares, _casters, _look!); yield return 1;
