@@ -127,11 +127,11 @@ internal static class Brothers
     private static readonly Pose Plow = new Key(0) { Hips = V(-.015f, .905f, -.03f), Pelvis = V(-26, 4, 0), Chest = V(-34, 9, 1), Head = V(-3, 4, 0), Grip = V(-.24f, 1.04f, .22f), Tip = V(.20f, .62f, .76f), Edge = V(.1f, -.75f, .6f) }.On(Stances.Base);
     private static readonly Pose Hanging = new Key(0) { Hips = V(-.01f, .875f, -.04f), Pelvis = V(-24, 6, 0), Chest = V(-28, 12, 2), Head = V(-4, 6, 0), Grip = V(-.20f, 1.42f, .40f), Tip = V(.62f, -.30f, .60f), Edge = V(-.4f, .3f, .85f), ElbowR = .3f, ElbowL = .3f }.On(Stances.Base);
     /// <summary>Both hands on the pommel, the point between his feet.</summary>
-    public static readonly Pose Planted = new Key(0) { Hips = V(0, .965f, -.02f), Pelvis = V(0, 2, 0), Chest = V(0, 9, 0), Head = V(0, 20, 0), Grip = V(-.03f, 1.10f, .34f), Tip = V(0, -1, -.05f), Edge = V(1, 0, 0) }.On(Stances.Base);
+    public static readonly Pose Planted = new Key(0) { Hips = V(0, .965f, -.02f), Pelvis = V(0, 2, 0), Chest = V(0, 9, 0), Head = V(0, 20, 0), Grip = V(-.05f, 1.06f, .37f), Tip = V(.02f, -1, .05f), Edge = V(.40f, 0, .92f), ElbowR = .75f }.On(Stances.Base);
 
     public static readonly Kind Gate = new("ilie")
     {
-        Scale = 1.05f, Health = 540, Might = .43f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
+        Scale = 1.05f, Broad = .035f, Plated = true, Health = 540, Might = .43f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
         Stand = Plow, Calm = Planted, Guard = Hanging, Dash = Stances.Dash, CalmFeet = (V(.14f, .02f, 16), V(-.14f, .00f, -16)), Moves = Kind.Book(Wrath, Rising, Crown, Verdict, Point, Pommel, Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "wrath", [(Act.Heavy, When.Stand)] = "verdict", [(Act.Bash, When.Stand)] = "pommel", [(Act.SpecialA, When.Stand)] = "point", [(Act.SpecialB, When.Stand)] = "crown", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
