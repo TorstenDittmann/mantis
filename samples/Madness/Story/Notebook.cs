@@ -21,7 +21,7 @@ internal sealed class Notebook
     /// <summary>The last buttons came from a gamepad, so prompts name its buttons.</summary>
     public bool Pad { get; private set; }
     /// <summary>Where the first line of a menu stands on its page, and how far the next one is below it, in pixels of a <see cref="Sheet"/>.</summary>
-    public const float First = 380, Step = 106, Size = 62;
+    public const float First = 372, Step = 99, Size = 62;
     public Action? Leave { get; set; }
 
     public void Reset() { (Left, Right, _wasLeft, _wasRight, _back, _turned, _written, _now, _held, _wait, _whole, Rows, Chosen, _mouse, _moved, Leave) = ("title", "plain", null, null, false, -999, 0, 0, 0, 0, true, [], 0, false, -999, null); }

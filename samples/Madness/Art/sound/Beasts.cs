@@ -15,7 +15,7 @@ static class Beasts
 
     // ---- The Old Ones: reeds and glass, five at a time, over soft feet and leather
 
-    private static double[] Reeds(Dice d, double seconds, Func<double, double> note, double breath = .35, double jar = .6, double apart = .3, int mouths = 4)
+    public static double[] Reeds(Dice d, double seconds, Func<double, double> note, double breath = .35, double jar = .6, double apart = .3, int mouths = 4)
     {
         var y = Dsp.New(seconds);
         for (int k = 0; k < mouths; k++) { var tone = k % 2 == 0 ? Pipes.Bamboo : Pipes.Bamboo2; double off = k == 0 ? 0 : d.Between(-apart, apart), late = k == 0 ? 0 : d.Between(0, .035); y.Mix(Pipes.Play(tone.Read().High(170), tone.Note, seconds, t => note(t) + off, d.Unit()).Even(), late, k == 0 ? 1 : .55); }
