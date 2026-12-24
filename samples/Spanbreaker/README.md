@@ -32,7 +32,7 @@ To play in a browser, build the release page and serve the folder. It shows the 
 dotnet run samples/Spanbreaker/Web/release.cs -- artifacts/spanbreaker
 ```
 
-[release.cs](Web/release.cs) leaves out the largest level of nine textures and compresses the runtime, because many small static hosts do not. It needs the `wasm-tools` workload. `mantis export web` builds the engine's own page with [the same separate assets](../../docs/assets.md#web-exports) at full size.
+[release.cs](Web/release.cs) exports [the page for players](../../docs/player-page.md) without the largest level of nine textures. It needs the `wasm-tools` workload. Serve `.wasm` as `application/wasm` and compressed, or the first download is several times larger. `mantis export web` builds the engine's own page with [the same separate assets](../../docs/assets.md#web-exports) at full size.
 
 The race has lightning flashes and one bright flash at the finish.
 

@@ -101,6 +101,7 @@ public sealed class Window : IDisposable
         _holdsDisplay = hold;
         if (hold) DisplaySleep.Hold();
         else DisplaySleep.Release();
+        Backend.HoldDisplay(hold);
     }
 
     private static void Interrupt(PosixSignalContext context)
@@ -326,6 +327,9 @@ internal abstract class WindowBackend : IDisposable
     public abstract bool SetClipboard(string text);
     public abstract void Pump();
     public abstract void Dispose();
+
+    /// <summary>Keep the display on through the window system itself, next to what <see cref="DisplaySleep"/> asks for.</summary>
+    public virtual void HoldDisplay(bool hold) { }
 
     /// <summary>The monitor whose bounds overlap a rectangle the most, or the primary one.</summary>
     protected static Monitor? MostOverlap(IReadOnlyList<Monitor> monitors, int x, int y, int width, int height)

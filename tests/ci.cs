@@ -4,7 +4,7 @@
 //   // CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
 //   // CI headless -c Release -- --headless: Sail The Storm and repeat its lightning strike headless
 //
-// The word after CI is a shard of .github/workflows/visuals.yml, or "headless" for the linux job of headless.yml. Options
+// The word after CI is a shard of .github/workflows/visuals.yml, or "headless" for the job of that name in headless.yml. Options
 // for `dotnet run` come next, and the check's own arguments follow "--". A file may have several such lines.
 //
 //   // CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
@@ -23,7 +23,7 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
-    // "headless" is the linux job of headless.yml. The others are the shards of visuals.yml, where a comment describes each.
+    // "headless" is the job of that name in headless.yml. The others are the shards of visuals.yml, where a comment describes each.
     string[] jobs = ["headless", "input", "export", "web", "motion", "geometry", "materials", "post", "scenes", "lighting", "weather"];
 
     var checks = new List<(string Job, string? Sample, string File, string[] Options, string[] Arguments, string Title)>();

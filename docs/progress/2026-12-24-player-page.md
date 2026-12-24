@@ -13,4 +13,4 @@ dotnet run tests/player-page-smoke.cs
 
 The browser test plays the starter game to its end on the engine's page and on one of its own.
 
-Next: Spanbreaker and Oathbreaker still edit the scripts in their `Web/release.cs`, and that stops with the current page.
+Spanbreaker and Oathbreaker use it too. Their `Web/release.cs` still makes the textures and models smaller, and no longer edits the engine's scripts.

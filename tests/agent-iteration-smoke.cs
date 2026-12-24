@@ -220,20 +220,31 @@ static async Task BrowserReview(JsonNode review, JsonObject result, string? outp
     var page = await context.NewPageAsync();
     page.SetDefaultTimeout(60000);
     var errors = Browser.Errors(page);
-    await page.GotoAsync(site.Url + (string)review["pinned"]!);
-    await page.Locator("#after .play").ClickAsync();
-    await page.WaitForSelectorAsync("body[data-ready]");
-    await Assertions.Expect(page.Locator("body")).ToHaveAttributeAsync("data-seed", "17");
-    await Assertions.Expect(page.Locator("#check")).ToContainTextAsync("Matches trace");
-    await Assertions.Expect(page.Locator("#tick")).ToHaveTextAsync("Tick 15");
-    await Assertions.Expect(page.Locator("#flat")).ToHaveAttributeAsync("aria-pressed", "true");
-    if (output is not null)
-        await page.ScreenshotAsync(new() { Path = Path.Combine(output, "tick-15.png") });
-    await context.SetOfflineAsync(true);
-    await page.Locator("#switch").ClickAsync();
-    await Assertions.Expect(page.Locator("#mode")).ToHaveTextAsync("Live");
-    await page.WaitForFunctionAsync("Number(document.querySelector('#tick').textContent.split(' ')[1]) > 15");
-    Check.That(errors.Count == 0, string.Join("\n", errors));
+    var said = new List<string>();
+    page.Console += (_, message) => { lock (said) said.Add($"{message.Type}: {message.Text}"); };
+    try
+    {
+        await page.GotoAsync(site.Url + (string)review["pinned"]!);
+        await page.Locator("#after .play").ClickAsync();
+        await page.WaitForSelectorAsync("body[data-ready]");
+        await Assertions.Expect(page.Locator("body")).ToHaveAttributeAsync("data-seed", "17");
+        await Assertions.Expect(page.Locator("#check")).ToContainTextAsync("Matches trace");
+        await Assertions.Expect(page.Locator("#tick")).ToHaveTextAsync("Tick 15");
+        await Assertions.Expect(page.Locator("#flat")).ToHaveAttributeAsync("aria-pressed", "true");
+        if (output is not null)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(output, "tick-15.png") });
+        await context.SetOfflineAsync(true);
+        await page.Locator("#switch").ClickAsync();
+        await Assertions.Expect(page.Locator("#mode")).ToHaveTextAsync("Live");
+        await page.WaitForFunctionAsync("Number(document.querySelector('#tick').textContent.split(' ')[1]) > 15");
+        Check.That(errors.Count == 0, string.Join("\n", errors));
+    }
+    catch
+    {
+        // A page without a graphics device hides its buttons, and only the console says why.
+        lock (said) Console.WriteLine("The browser said:\n" + string.Join('\n', said));
+        throw;
+    }
     result["chromium"] = browser.Version;
     result["pinnedTick"] = 15;
     result["offlineTakeover"] = true;
