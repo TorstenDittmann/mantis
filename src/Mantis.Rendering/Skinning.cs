@@ -238,7 +238,7 @@ public sealed class SkinnedModel
     internal readonly int[][] MorphMaps;
 
     /// <summary>The first part's bind geometry. A multi-mesh rig has more in <see cref="Parts"/>.</summary>
-    public Mesh Mesh => _parts[0].Mesh;
+    public Mesh Mesh => _parts.Length > 0 ? _parts[0].Mesh : throw new InvalidOperationException("This rig has bones and no mesh.");
     public IReadOnlyList<SkinPart> Parts { get; }
     public IReadOnlyList<Bone> Bones { get; }
     public IReadOnlyList<MotionClip> Clips { get; }
@@ -263,12 +263,22 @@ public sealed class SkinnedModel
 
     /// <summary>A rig whose meshes share one skeleton. Each part has its own joint palette.</summary>
     public SkinnedModel(SkinPart[] parts, Bone[] bones, MotionClip[] clips)
+        : this(parts is { Length: 0 } ? throw new ArgumentException("Expected at least one part.", nameof(parts)) : parts, bones, clips, true) { }
+
+    /// <summary>
+    /// A rig without a mesh, for a figure that the game draws itself, such as rigid pieces on its joints. Clips, an
+    /// <see cref="Animator"/>, <see cref="BodyIk"/> and a <see cref="Ragdoll"/> move its bones as they do any other's. Read
+    /// where they are from <see cref="SkinPose.BoneWorld"/>.
+    /// </summary>
+    public SkinnedModel(Bone[] bones, MotionClip[]? clips = null) : this([], bones, clips ?? [], false) { }
+
+    private SkinnedModel(SkinPart[] parts, Bone[] bones, MotionClip[] clips, bool drawn)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(bones);
         ArgumentNullException.ThrowIfNull(clips);
-        if (parts.Length == 0 || parts.Any(p => p == null))
-            throw new ArgumentException("Expected at least one part.", nameof(parts));
+        if (drawn ? parts.Any(p => p == null) : bones.Length == 0)
+            throw new ArgumentException(drawn ? "Expected parts without gaps." : "Expected at least one bone.", drawn ? nameof(parts) : nameof(bones));
 
         _bones = bones.ToArray();
         for (int i = 0; i < bones.Length; i++)
@@ -432,10 +442,10 @@ public sealed class SkinPose
     private SkinningMode _mode;
 
     /// <summary>The first part's mesh. A multi-mesh rig has more in <see cref="Meshes"/>.</summary>
-    public Mesh Mesh => _meshes[0];
+    public Mesh Mesh => _meshes.Length > 0 ? _meshes[0] : throw new InvalidOperationException("This rig has bones and no mesh.");
     /// <summary>One mesh per rig part, in <see cref="SkinnedModel.Parts"/> order. Changing the mode replaces them.</summary>
     public IReadOnlyList<Mesh> Meshes => _meshes;
-    /// <summary>Rig-space bounds of all parts: exact on the CPU, conservative on the GPU.</summary>
+    /// <summary>Rig-space bounds of all parts: exact on the CPU, conservative on the GPU. Of the joints in a rig without a mesh.</summary>
     public Vector3 Min { get; private set; }
     public Vector3 Max { get; private set; }
 
@@ -669,6 +679,9 @@ public sealed class SkinPose
             min = Vector3.Min(min, bounds.Min);
             max = Vector3.Max(max, bounds.Max);
         }
+        if (parts.Count == 0)
+            foreach (ref readonly var bone in _world.AsSpan())
+                (min, max) = (Vector3.Min(min, bone.Translation), Vector3.Max(max, bone.Translation));
         Min = min;
         Max = max;
     }

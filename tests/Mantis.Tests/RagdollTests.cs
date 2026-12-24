@@ -21,6 +21,27 @@ public class RagdollTests
         return [.. boxes];
     }
 
+    [Fact]
+    public void AFigureWithoutAMeshFallsLikeOneWithIt()
+    {
+        var bare = new SkinnedModel([.. Rig.Bones], [.. Rig.Clips]);
+        Bone[][] fallen = [.. new[] { Rig, bare }.Select(rig =>
+        {
+            var world = new RigidWorld();
+            world.Add(RigidMotion.Static, [RigidShape.Box(new(9, .5f, 9))], new(0, -.5f, 0), friction: .7f);
+            var body = new Ragdoll(world, rig, Figure.Parts());
+            Bone[] shown = [.. rig.Bones];
+            body.Track(shown, Matrix4x4.Identity);
+            body.Fall();
+            body.Push(new(20, 0, 60), new(0, 1.3f, 0));
+            for (int i = 0; i < 120; i++) world.Step();
+            body.Apply(shown, Matrix4x4.Identity);
+            return shown;
+        })];
+        Assert.Equal(fallen[0], fallen[1]);
+        Assert.NotEqual(Rig.Bones, fallen[1]);
+    }
+
     // A character without a game around it: one collider, one clip at a time and the ragdoll on top.
     private sealed class Actor
     {

@@ -182,6 +182,19 @@ goals[1] = right.Update(holding ? wheel.Child(new(-.2f, 0, 0)) : null, 1 / 60f);
 
 `dotnet run tests/scramble-smoke.cs` replays the course and prints foot slip, the gap of planted feet, how far a sole sinks into the ground, the error of reachable goals and the largest joint movement per tick for each section.
 
+## Figures without a mesh
+
+A game that draws a figure as rigid pieces on its joints needs no skinned mesh. Give the bones alone, and clips if there are any:
+
+```csharp
+var rig = new SkinnedModel([new("hips", -1, new(0, .9f, 0), Quaternion.Identity, Vector3.One), /* ... */]);
+var pose = rig.CreatePose();
+ik.Solve(local, pose, placement, goals);
+Matrix4x4 thigh = pose.BoneWorld(rig.FindBone("thigh.L")) * placement;
+```
+
+`Animator`, `BodyIk`, `FootPlanter` and `Ragdoll` work as with any rig. `AddTo` draws nothing, and `Mesh` throws.
+
 ## Ragdolls
 
 A `Ragdoll` hands a character's pose to rigid bodies on an impact and back to its animation afterward. [Tumble](../samples/Tumble) falls down stairs, is hit again while it gets up and walks on.
