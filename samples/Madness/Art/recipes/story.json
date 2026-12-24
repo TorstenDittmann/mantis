@@ -7,7 +7,6 @@
     "story_typed": "story/typed.ttf"
   },
   "scenes": {
-    "story_table": "story/desk/table/table.gltf",
     "story_compass": "story/desk/compass/compass.gltf",
     "story_watch": "story/desk/watch/watch.gltf",
     "story_glasses": "story/desk/glasses/glasses.gltf"
@@ -55,7 +54,6 @@
     "story/fell-italic.woff2": "IM Fell DW Pica Italic by Igino Marini, OFL-1.1",
     "story/desk/compass/compass.gltf": "CC0-1.0, Seadogs Compass, Poly Haven",
     "story/desk/watch/watch.gltf": "CC0-1.0, Vintage Pocket Watch, Poly Haven",
-    "story/desk/glasses/glasses.gltf": "CC0-1.0, Round Spectacles, Poly Haven",
-    "story/desk/table/table.gltf": "CC0-1.0, Wood Table Worn, Poly Haven"
+    "story/desk/glasses/glasses.gltf": "CC0-1.0, Round Spectacles, Poly Haven"
   }
 }
