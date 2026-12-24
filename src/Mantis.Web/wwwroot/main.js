@@ -467,6 +467,27 @@ function setupAudio(runtime, game, external = false) {
     return { stop, hold: () => { if (open) game.AudioHold(); } };
 }
 
+// Safari stops a page that changes its address more than 100 times in 30 seconds, as while someone drags the seek bar.
+// Write at once most of the time, and every .6 s after 40 changes.
+function addressWriter() {
+    const times = [];
+    let next = '', waiting = false;
+    function write() {
+        waiting = false;
+        times.push(performance.now());
+        history.replaceState(null, '', next);
+    }
+    return address => {
+        next = String(address);
+        while (times.length && performance.now() - times[0] > 30000) times.shift();
+        if (waiting) return;
+        if (times.length < 40) return write();
+        waiting = true;
+        setTimeout(write, 600);
+    };
+}
+const writeAddress = addressWriter();
+
 // Gamepad input does not count as activity, so the screen would dim in the middle of a game. The browser lets go of the
 // lock when the page is hidden, and may refuse one, as on a low battery.
 function screenKeeper() {
@@ -834,7 +855,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         params.set('yaw', yaw.toFixed(4));
         if (!live) params.set('tick', tick);
         // A live page keeps its place itself, and its host may not allow a changed address.
-        if (!resume) history.replaceState(null, '', url);
+        if (!resume) writeAddress(url);
     }
 
     function connection() {
