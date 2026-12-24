@@ -254,6 +254,9 @@ jobs:
       - name: Load ground in view and compare the Wilderness' bookmarks on the desktop and in the browser
         if: matrix.shard == 'scenes'
         run: dotnet run tests/wilderness-smoke.cs
+      - name: Compare one picture of each season in Ridgeway on the desktop and in the browser
+        if: matrix.shard == 'input'
+        run: dotnet run tests/ridgeway-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
         run: dotnet run tests/pipeline-cache-smoke.cs
