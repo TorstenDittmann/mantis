@@ -15,5 +15,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float up = clamp(inside * (1. - dark) * smoothstep(.0, .5, dot(skin, n)), 0., 1.); Work w = stonework(p, up, clamp(1. - .85 * crease, .1, 1.), close); w.tone *= (1. - .7 * clamp(dark, 0., 1.)) * mix(1., .55, smoothstep(.5, 1., crease)); w.slope *= mix(1., .45, crease);
     painted(w, RED * .55, alive.x * smoothstep(.45, .95, crease) * .75, p, .62); painted(w, mix(GREEN, OCHRE, step(.55, f.id.z)), alive.x * .72 * step(.45, f.id.x) * big * smoothstep(.98, .85, r), p, .80); painted(w, BONE, alive.x * rose * step(r, .56) * .5, p, .6);
     skin = normalize(skin - out2 * slope * .55 * close - turn * around * .7 * close - x * w.slope.x - y * w.slope.y);
+    // What nobody ever carved: only where the light ends.
+    if (alive.x < 0.) { s.baseColor = vec3(0.); s.normal = n; s.roughness = 1.; s.specular = 0.; s.occlusion = 0.; return; }
     float edge = pow(1. - max(dot(normalize(f.way), i.view), 0.), 4.); w.tone *= 1. - .5 * edge; s.baseColor = w.tone; s.normal = skin; s.roughness = mix(.88, .32, w.sheen); s.occlusion = clamp(1. - .75 * crease - .4 * dark, .1, 1.); s.specular = mix(.5, 1.2, w.sheen);
 }
