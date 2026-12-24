@@ -90,8 +90,8 @@ static class Dress
     static Part Throat(Pose pose)
     {
         var c = pose.Body(.031f); var neck = pose["neck"]; foreach (int s in (int[])[1, -1]) { c.Line(.0050f, .009f, neck + V(s * .012f, -.030f, .062f), neck + V(s * .034f, -.024f, .060f), neck + V(s * .058f, -.017f, .050f)); c.Line(-.004f, .014f, neck + V(s * .050f, .004f, .048f), neck + V(s * .085f, .016f, .022f)); }
-        c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .045f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
-        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) part.Paint[i] = new(.75f, .12f, 0, 1); return part.On(Array.FindIndex(pose.Joints, j => j.Name == "chest"));
+        c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .030f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
+        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) part.Paint[i] = new(.75f, .02f, 0, 1); return part.On(Array.FindIndex(pose.Joints, j => j.Name == "chest"));
     }
 
     /// <summary>A narrow belt, wound twice and pulled over itself at the back, with a cord on it.</summary>
@@ -116,13 +116,31 @@ static class Dress
             for (int k = 0; k < Long; k++) for (int w = 0; w < Wide; w++) { int q = start + k * (Wide + 1) + w; index.AddRange([q, q + Wide + 1, q + 1, q + 1, q + Wide + 1, q + Wide + 2]); }
         }
         belt.At = [.. at]; belt.Uv = [.. uv]; belt.Index = [.. index]; belt.Normal = Smoothed(belt); var wound = new Part("belt", belt); for (int i = 0; i < at.Count; i++) wound.Paint[i] = new(.7f + .3f * Smooth(0, .012f, Min(at[i].Y - low, high - at[i].Y)), 0, 0, 1); parts.Add(wound.On(Array.FindIndex(pose.Joints, j => j.Name == "spine")));
-        var clay = new Clay();
-        // The knot at the back: the shell mouth, two folded ends that look out up and down.
-        var back = At((low + high) / 2, PI, .015f); clay.Add(new Slab(back + V(0, .006f, 0), V(.060f, .044f, .008f), .007f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .52f)), .003f); clay.Add(new Slab(back + V(.040f, .050f, -.004f), V(.045f, .032f, .0065f), .006f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .75f)), .002f); clay.Add(new Slab(back + V(-.042f, -.044f, -.004f), V(.036f, .036f, .0065f), .006f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .62f)), .002f);
-        var h = Mesher.Cast(clay, .0016f, 26000); h.Uv = [.. h.At.Select(p => { var d = p - Axis(p.Y); return new Vector2(d.X, p.Y - low); })]; var knots = new Part("belt", h); var q = Oven.Quick(clay, .02f); for (int i = 0; i < h.At.Length; i++) { float open = 0; for (int k = 1; k <= 4; k++) { float e = .002f * k * k; open += Clamp01(q(h.At[i] + h.Normal[i] * e) / e) / 4; } knots.Paint[i] = new(open, 0, 0, 1); } parts.Add(knots.On(Array.FindIndex(pose.Joints, j => j.Name == "spine")));
+        // The knot at the back, the shell mouth: a folded end that looks up, one that hangs down, and the turn between them that holds both. All of soft cloth.
+        var knots = new Hide(); var ka = new List<Vector3>(); var ku = new List<Vector2>(); var ki = new List<int>(); var kd = new List<float>(); var back = At((low + high) / 2, PI, .009f);
+        Fold(V(.012f, .004f, .003f), .62f, .088f, .043f, .011f, .3f); Fold(V(-.008f, -.004f, .001f), .62f + PI, .092f, .040f, .009f, 1.7f); Wrap(-.95f, .034f, .058f);
+        // A loop of the belt that goes out along one way, turns, and comes back above itself.
+        void Fold(Vector3 from, float turn, float length, float half, float puff, float seed)
+        {
+            const int Run = 44, Wide = 18; int start = ka.Count; var way = new Vector3(Sin(turn), Cos(turn), 0); var side = new Vector3(way.Y, -way.X, 0);
+            for (int k = 0; k <= Run; k++) for (int w = 0; w <= Wide; w++)
+            {
+                float t = 2f * k / Run, u = w / (Wide / 2f) - 1, out_ = t < 1 ? t : 2 - t, side_ = t < 1 ? 1 : -1, bow = Sqrt(Max(0, 1 - Pow(out_, 6))) * (puff * (.45f + .55f * Sin(out_ * PI)) + .0012f), pinch = Mix(.52f, 1, Smooth(0, .55f, out_)), pleat = .0030f * Sin(u * 9 + seed + out_ * 2) * Smooth(.75f, .05f, out_) + .0016f * Sin(u * 4 + seed * 3 + out_ * 7), droop = -.010f * out_ * out_ * u * u - .006f * out_ * out_;
+                ka.Add(back + from + way * (length * (out_ - .05f * u * u * out_ * Sin(seed))) + side * (u * half * pinch) + V(0, droop, 0) + V(0, 0, -(.006f + side_ * -bow * .5f + bow * .5f + pleat + .010f * Smooth(.6f, 0, out_)))); ku.Add(new(u * half * 1.05f + .8f, out_ * .10f + (side_ > 0 ? 0 : .012f))); kd.Add(Mix(.45f, 1, Smooth(0, .35f, out_)));
+            }
+            Weave(start, Run, Wide);
+        }
+        void Wrap(float turn, float half, float length)
+        {
+            const int Run = 30, Wide = 14; int start = ka.Count; var way = new Vector3(Sin(turn), Cos(turn), 0); var side = new Vector3(way.Y, -way.X, 0); for (int k = 0; k <= Run; k++) for (int w = 0; w <= Wide; w++) { float t = 2f * k / Run - 1, u = w / (Wide / 2f) - 1, high_ = .024f * Pow(Max(0, 1 - Pow(Abs(t), 2.6f)), .6f) * (1 - .16f * Pow(Abs(u), 4)); ka.Add(back + way * (t * length * .62f) + side * (u * half * (1 - .18f * (1 - t * t)) + .004f * t * t) + V(0, 0, -(high_ + .0016f * Sin(u * 8 + t * 2)))); ku.Add(new(u * half + .4f, (t + 1) * .05f)); kd.Add(Mix(1, .5f, Pow(Abs(t), 4))); } Weave(start, Run, Wide);
+        }
+        void Weave(int start, int run, int wide) { for (int k = 0; k < run; k++) for (int w = 0; w < wide; w++) { int q = start + k * (wide + 1) + w; ki.AddRange([q, q + wide + 1, q + 1, q + 1, q + wide + 1, q + wide + 2]); ki.AddRange([q, q + 1, q + wide + 1, q + 1, q + wide + 2, q + wide + 1]); } }
+        // Both sides of the cloth are seen, so each has its own points.
+        { int n = ka.Count; var front = new List<int>(); var rear = new List<int>(); for (int t = 0; t < ki.Count; t += 12) { front.AddRange(ki.GetRange(t, 6)); rear.AddRange(ki.GetRange(t + 6, 6).Select(i => i + n)); } knots.At = [.. ka, .. ka]; knots.Uv = [.. ku, .. ku]; knots.Index = [.. front, .. rear]; knots.Normal = Smoothed(knots); for (int i = 0; i < n; i++) knots.At[i + n] -= knots.Normal[i] * .0012f; }
+        var bow_ = new Part("knot", knots); for (int i = 0; i < bow_.Paint.Length; i++) bow_.Paint[i] = new(kd[i % ka.Count], 0, 0, 1); parts.Add(bow_.On(Array.FindIndex(pose.Joints, j => j.Name == "spine")));
         // A flat cord around the middle, with its knot a little to the side.
         var line = new List<Vector4>(); float mid = Mix(low, high, .54f); for (int i = 0; i <= 90; i++) { float a = .12f + Tau * i / 90; line.Add(new(At(mid + .004f * Sin(a), a, .0115f), .0036f)); } var cord = new Clay(); cord.Add(new Tube([.. line], 1), 0); var knot = At(mid, .12f, .015f); cord.Add(new Tube([new(knot + V(-.012f, .004f, 0), .0036f), new(knot + V(-.003f, .010f, .005f), .0036f), new(knot + V(.008f, .002f, .006f), .0036f), new(knot + V(.001f, -.009f, .005f), .0036f), new(knot + V(-.007f, -.001f, .008f), .0036f), new(knot + V(.004f, .006f, .010f), .0034f)], 5), .0006f);
-        cord.Add(new Tube([new(knot, .0034f), new(knot + V(.016f, -.012f, .006f), .0034f), new(knot + V(.024f, -.046f, .008f), .0033f), new(knot + V(.022f, -.072f, .006f), .0045f)], 5), .0006f); cord.Add(new Tube([new(knot, .0034f), new(knot + V(-.012f, -.016f, .007f), .0034f), new(knot + V(-.012f, -.040f, .010f), .0033f), new(knot + V(-.015f, -.060f, .008f), .0045f)], 5), .0006f);
+        cord.Add(new Tube([new(knot, .0034f), new(knot + V(.016f, -.012f, .006f), .0034f), new(knot + V(.024f, -.046f, .013f), .0033f), new(knot + V(.022f, -.072f, .012f), .0045f)], 5), .0006f); cord.Add(new Tube([new(knot, .0034f), new(knot + V(-.012f, -.016f, .007f), .0034f), new(knot + V(-.012f, -.040f, .010f), .0033f), new(knot + V(-.015f, -.060f, .013f), .0045f)], 5), .0006f);
         var g = Mesher.Cast(cord, .0011f, 9000); g.Uv = [.. g.At.Select(p => { var d = p - Axis(p.Y); return new Vector2(Atan2(d.X, d.Z) * .15f, p.Y - low); })]; Seam(g); var tie = new Part("cord", g); parts.Add(tie.On(Array.FindIndex(pose.Joints, j => j.Name == "spine")));
     }
     static Vector3[] Smoothed(Hide h)

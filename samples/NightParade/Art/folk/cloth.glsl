@@ -63,10 +63,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // Mended: hemp, a piece of somebody's blue, a piece of the lining.
     vec3 p = vec3(0.), q = vec3(0.), r = vec3(0.);
     if (panel == 2.) { p = patch_(uv, vec2(.115, .660), vec2(.046, .038), .06); q = patch_(uv, vec2(.205, .775), vec2(.030, .042), -.10); }
-    if (panel == 1.) { p = patch_(uv, vec2(-.150, .640), vec2(.040, .050), -.05); r = patch_(uv, vec2(-.225, .130), vec2(.026, .022), .3); }
+    if (panel == 1.) { p = patch_(uv, vec2(-.150, .640), vec2(.040, .050), -.05); }
     if (panel == 4.) { r = patch_(uv, vec2(.505, .305), vec2(.040, .032), .08); q = patch_(uv, vec2(-.520, .245), vec2(.034, .027), -.12); }
     if (panel == 0.) { p = patch_(uv, vec2(.100, .520), vec2(.050, .036), .04); q = patch_(uv, vec2(-.130, .880), vec2(.038, .048), -.06); }
-    vec3 hemp = vec3(.335, .262, .165) * (.80 + .4 * mid), blue = vec3(.040, .062, .115) * (.6 + 1.1 * mid), lining = vec3(.42, .115, .085) * (.7 + .5 * mid);
+    vec3 hemp = vec3(.335, .262, .165) * (.80 + .4 * mid), blue = vec3(.040, .062, .115) * (.6 + 1.1 * mid), lining = vec3(.26, .085, .065) * (.7 + .5 * mid);
     float all = max(p.x, max(q.x, r.x));
     vec3 coarse = weave(uv, 620., 1.2);
     c = mix(c, hemp * (.75 + .4 * coarse.x * near + .3 * (1. - near)), p.x);

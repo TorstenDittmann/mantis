@@ -49,7 +49,7 @@ static class Oven
             for (int i = 0; i < h.At.Length; i++) h.At[i] += lift; return part;
         }
         var full = Mesher.Cast(clay, .00055f, 110_000, Care); var mid = Mesher.Cast(clay, .0011f, 22_000, Care); var far = Mesher.Cast(clay, .0022f, 3_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
-        var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1500);
+        var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 3000);
         Glb.Write(Path.Combine(folder, "oyuki_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false), Finish("under", under, true, _ => true), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Mane.Bristles(clay, lift, bone)]);
         Glb.Write(Path.Combine(folder, "oyuki_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Eyes(lift, bone)]); Glb.Write(Path.Combine(folder, "oyuki_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }

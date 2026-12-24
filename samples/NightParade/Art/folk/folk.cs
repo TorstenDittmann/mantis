@@ -38,7 +38,7 @@ if (args is ["look", var file, ..])
 else if (args is ["seat", var seen, ..])
 {
     var parts = Dress.Seat(out var pose); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, "oyuki_seat.glb"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, "oyuki_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
-        Kimono.Picture(paper, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "comb" => new(.55f, .33f, .13f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), view, at, high, 600, 620);
+        Kimono.Picture(paper, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "comb" => new(.55f, .33f, .13f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), view, at, high, 600, 620);
 }
 else if (args is ["drape", var sheet, ..])
 {

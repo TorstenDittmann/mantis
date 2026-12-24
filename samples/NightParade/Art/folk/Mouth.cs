@@ -23,6 +23,8 @@ static class Inside
     }
     public static Clay Tongue()
     {
-        var c = new Clay(); c.Add(new Tube([new(0, -.074f, -.004f, .0062f), new(0, -.0735f, -.012f, .0085f), new(0, -.0745f, -.024f, .010f), new(0, -.079f, -.038f, .011f)], 5, Vector3.UnitY, .62f), 0); c.Line(-.0009f, .003f, Head.Mm(0, -69, -5), Head.Mm(0, -67.5f, -22)); return c;
+        var c = new Clay(); c.Add(new Tube([new(0, -.074f, -.004f, .0062f), new(0, -.0735f, -.012f, .0085f), new(0, -.0745f, -.024f, .010f), new(0, -.079f, -.038f, .011f)], 5, Vector3.UnitY, .62f), 0); c.Line(-.0009f, .003f, Head.Mm(0, -69, -5), Head.Mm(0, -67.5f, -22));
+        // The hollow behind the teeth, or one would look out through the back of her head.
+        var middle = Head.Mm(0, -71, -25); c.Add(new Free(middle, .034f, p => { var q = (p - middle) / V(.0245f, .0190f, .0270f); float shell = Abs((q.Length() - 1) * .0190f) - .0010f; return Max(shell, p.Z + .0100f) * .7f; }), 0); return c;
     }
 }

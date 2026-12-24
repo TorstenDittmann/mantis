@@ -30,8 +30,8 @@ static class Mane
         }
         var made = new Strand[seeds.Count]; Parallel.For(0, seeds.Count, i =>
         {
-            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool loose = a < .035f && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
-            float left = loose ? .05f + .10f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
+            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool loose = a < .022f && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
+            float left = loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
             for (int k = 0; k < 90; k++)
             {
                 var n = Out(at); Vector3 to; if (loose) to = at + new Vector3(s * .10f, -1, .12f); else

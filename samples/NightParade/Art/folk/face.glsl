@@ -12,6 +12,11 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 void surface(inout Surface s, SurfaceInput i) {
     vec3 color = texture(portrait, i.uv).rgb, shape = texture(facts, i.uv).rgb;
     float open = i.color.r, hair = i.color.g;
+    // Below the chin the picture turns a corner, and nothing may be read from the slope there.
+    float corner = smoothstep(.016, .004, abs(i.uv.y - .711));
+    open = max(open, .7 * max(corner, smoothstep(.705, .725, i.uv.y)));
+    // The neck ends in the collar bones without a line: its last centimetre is given away grain by grain.
+    if (i.uv.y > .812 + .030 * noise2(i.uv * 60.) + .022 * noise2(i.uv * 2600.)) discard;
     color *= look.rgb;
     // The head below the hair is dark with roots.
     // Single roots, where the hair is parted.
@@ -21,10 +26,13 @@ void surface(inout Surface s, SurfaceInput i) {
     const float e = .00022;
     float h = noise2(i.uv * 2100.) + .5 * noise2(i.uv * 4300. + 3.);
     vec2 tiny = vec2(noise2((i.uv + vec2(e, 0.)) * 2100.) + .5 * noise2((i.uv + vec2(e, 0.)) * 4300. + 3.) - h, noise2((i.uv + vec2(0., e)) * 2100.) + .5 * noise2((i.uv + vec2(0., e)) * 4300. + 3.) - h);
-    s.normal = bent(i.normal, i.position, i.uv, (shape.rg - .5) * 2. * look.w + tiny * .10 * near);
+    s.normal = bent(i.normal, i.position, i.uv, (shape.rg - .5) * 2. * look.w * (1. - corner) + tiny * .10 * near);
     // Deep in the folds light has been red several times.
     s.baseColor = color * mix(vec3(.80, .64, .58), vec3(1.), smoothstep(.0, .75, open)) * mix(.06, 1., smoothstep(.02, .30, open));
     s.roughness = clamp(shape.b + .05 * h - .03 + hair * .2, .14, 1.);
     s.metallic = 0.;
-    s.occlusion = mix(.12, 1., open);
+    // Behind the teeth it is dark: no sky shines there.
+    float deep = smoothstep(.22, .04, open);
+    s.roughness = mix(s.roughness, 1., deep);
+    s.occlusion = mix(.12, 1., open) * (1. - deep);
 }
