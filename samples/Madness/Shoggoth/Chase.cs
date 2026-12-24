@@ -17,7 +17,7 @@ internal sealed class Chase : Place
     /// <summary>Points along a path, a few metres apart.</summary>
     public static Vector3[] Along(Path path, float from, float to, float step = 4) { int n = Math.Max(1, (int)(MathF.Abs(to - from) / step)); return [.. Enumerable.Range(1, n).Select(i => path.At(from + (to - from) * i / n))]; }
 
-    public override void Lay(World world, Level level) { }
+    public override void Lay(World world, Level level) => CrackedRoof.Lay(level);
     public override void Tick(World world)
     {
         for (int i = 0; i < world.Beings.Count; i++)
@@ -59,6 +59,7 @@ internal sealed class Chase : Place
     private void Charges(World world)
     {
         for (int i = 0; i < 3; i++) if (_fuse[i] > 0 && --_fuse[i] == 0) world.Blast(world.Level.Handle($"arch-{i}")?.At ?? Arch(i), 4.5f, 5, "charge");
+        if (Shut >= 0) foreach (float push in CrackedRoof.Pushes) if (world.Time - Fell[Shut] == (int)(push * 60)) world.Say("shove", Arch(Shut), Vector3.UnitY, 1.5f, $"arch-{Shut}");
         for (int c = 0; c < world.Cues.Count; c++) if (world.Cues[c].Name == "blast") for (int i = 0; i < 3; i++) if (Fell[i] < 0 && Length(world.Cues[c].At - Arch(i) - new Vector3(0, 2, 0)) < 5) Fall(world, i);
     }
     private void Fall(World world, int i)
@@ -98,7 +99,7 @@ internal sealed class Chase : Place
 
     // ---- The picture: signs at the forks, stones that fall
 
-    private static readonly Mesh Slab = Slate(); private static readonly Mesh Boulder = Lump();
+    private static readonly Mesh Slab = Slate();
     /// <summary>A slab a metre and a half high, whose edges are broken off. UV is in metres from its middle, and green in the vertex colour marks its face.</summary>
     private static Mesh Slate()
     {
@@ -108,11 +109,7 @@ internal sealed class Chase : Place
         void Ring(Func<Vector2, Vector3> a, Func<Vector2, Vector3> b, bool face) { for (int i = 0; i < rim.Count; i++) { var (p, q) = (rim[i], rim[(i + 1) % rim.Count]); Vector3 A = a(p), B = a(q), C = b(q), D = b(p); var normal = face ? Vector3.UnitZ : Vector3.Normalize(Vector3.Cross(B - A, D - A)); if (Vector3.Dot(normal, new(A.X, A.Y, 1)) < 0) normal = -normal; uint at = (uint)v.Count; foreach (var x in new[] { A, B, C, D }) v.Add(new(x, normal, new(.5f, face ? 1 : 0, 0, 1), new(x.X, x.Y))); bool turn = Vector3.Dot(Vector3.Cross(C - A, D - A), normal) < 0; o.AddRange(turn ? [at, at + 2, at + 1, at, at + 3, at + 2] : [at, at + 1, at + 2, at, at + 2, at + 3]); } }
         Ring(_ => default, p => new(p * .955f, 0), true); Ring(p => new(p * .955f, 0), p => new(p, -.05f), false); Ring(p => new(p, -.05f), p => new(p, -.75f), false); return new([.. v], [.. o]);
     }
-    private Instance[]? _signs;
-    private static Mesh Lump()
-    {
-        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Color = new(1, 0, 0, 1), Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
-    }
+    private Instance[]? _signs; private readonly CrackedRoof _roof = new();
     private static Instance Sign(Path path, float s, float side, int points) { var (at, right, way) = (path.At(s), path.Right(s), path.Way(s)); var face = Vector3.Normalize(-way * .55f - right * side); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var p = at + right * side * 2.0f + new Vector3(0, 1.85f, 0) + face * .10f; const float big = 1.25f; return new(new(x.X * big, x.Y * big, x.Z * big, 0, 0, big, 0, 0, face.X, face.Y, face.Z, 0, p.X, p.Y, p.Z, 1), new(points, s % 7 + side, 0, 1)); }
 
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -123,10 +120,7 @@ internal sealed class Chase : Place
         // A torch that comes from the side draws every edge of what is cut into them.
         if (world.Hero.Lit) foreach (var sign in _signs) { var at = sign.Model.Translation; var to = at - sight.Eye; float far = to.Length(); if (far > 17 || Vector3.Dot(to, sight.Forward) < 0) continue; Vector3 x = Vector3.Normalize(new(sign.Model.M11, sign.Model.M12, sign.Model.M13)), face = new(sign.Model.M31, sign.Model.M32, sign.Model.M33); if (Vector3.Dot(face, to) > 0) continue; sight.Lights.Add(LocalLight.Point(at + x * (Vector3.Dot(x, to) > 0 ? -1.25f : 1.25f) + face * .42f + new Vector3(0, .9f, 0), new Vector3(1, .82f, .60f) * (1.5f * Math.Clamp((17 - far) / 4, 0, 1)), 3.2f) with { Scatter = 0, Specular = .4f }); }
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
-        for (int i = 0; i < 3; i++) if (Fell[i] >= 0)
-        {
-            var at = Arch(i); float age = MathF.Max(0, sight.Tick - Fell[i]) / 60; scene.Batches.Add(new(new Mesh(Boulder.Vertices, Boulder.Indices) { Shading = Burrows.Rock }, [.. Enumerable.Range(0, 34).Select(k => { float a = k * 2.399f, y = MathF.Max(k / 34f * 4.4f, 5 + k * .12f - 4.9f * age * age); return new Instance(Matrix4x4.CreateScale(.8f + k * 7 % 5 * .2f) * Matrix4x4.CreateFromYawPitchRoll(a * 3 + (y > k / 34f * 4.4f ? age * 3 : 0), a, a * 2) * Matrix4x4.CreateTranslation(at + new Vector3(MathF.Sin(a) * 1.9f, y, MathF.Cos(a) * 1.2f)), Vector4.One); })]) { Id = "rubble" });
-        }
+        _roof.Draw(scene, sight, Fell, _fuse);
     }
 }
 
