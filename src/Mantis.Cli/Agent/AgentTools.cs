@@ -207,7 +207,7 @@ internal sealed class AgentTools(string workspace)
         ["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
         {
             ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
-                Choices: ["universal", "web", "desktop"]),
+                Choices: ["universal", "web", "desktop", "phone"]),
             ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs."),
             ["rebuild"] = new("boolean", "Replace generated files under Assets/Prepared that no longer match their receipt, for example after a merge.")
         })

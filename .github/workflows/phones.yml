@@ -1,0 +1,110 @@
+name: Phones
+
+# Build a game as an Android and an iOS app and play it in an emulator and a simulator. Both take long to set up, so a pull
+# request runs this only when it changes a part of the engine that a phone runs differently from a computer.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/phones.yml
+      - global.json
+      - src/Mantis.Gpu/**
+      - src/Mantis.Native/**
+      - src/Mantis.Platform/**
+      - src/Mantis.Cli/Projects/GameProject*.cs
+      - src/Mantis.Game/TouchControls.cs
+      - templates/first-person/**
+      - templates/hosts/android/**
+      - templates/hosts/ios/**
+      - templates/shared/**
+      - tests/android-smoke.cs
+      - tests/ios-smoke.cs
+      - tests/Support/PhoneReports.cs
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+
+concurrency:
+  group: phones-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet
+      - uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages/mantis.wgpu-native
+          key: wgpu-phones-${{ runner.os }}-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
+      - name: Install the Android workload, platform and emulator
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME=$JAVA_HOME_21_X64
+          dotnet workload install android
+          tools=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "emulator" "system-images;android-36;google_apis;x86_64" | grep -v '%' || true
+          echo no | "$tools/avdmanager" create avd --name mantis --package "system-images;android-36;google_apis;x86_64" --device pixel_6
+      - name: Start the emulator
+        run: |
+          # Lets this user open /dev/kvm.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p artifacts/android
+          nohup "$ANDROID_HOME/emulator/emulator" -avd mantis -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim \
+            -camera-back none -memory 4096 -cores 4 > artifacts/android/emulator.txt 2>&1 &
+      - run: dotnet build src/Mantis.Cli -c Release
+      - name: Wait for the emulator
+        run: |
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          "$ANDROID_HOME/platform-tools/adb" shell settings put global window_animation_scale 0
+          "$ANDROID_HOME/platform-tools/adb" shell settings put secure immersive_mode_confirmations confirmed
+      - name: Play a game on Android
+        run: dotnet run tests/android-smoke.cs -- --out artifacts/android
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android
+          path: artifacts/android
+          if-no-files-found: warn
+
+  ios:
+    # The Xcode that the iOS workload of .NET 11 needs.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet
+      - uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages/mantis.wgpu-native
+          key: wgpu-phones-${{ runner.os }}-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
+      - name: Install the iOS workload
+        run: |
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          xcrun simctl list runtimes
+          dotnet workload install ios
+      - run: dotnet build src/Mantis.Cli -c Release
+      - name: Play a game on iOS
+        run: dotnet run tests/ios-smoke.cs -- --out artifacts/ios
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios
+          path: artifacts/ios
+          if-no-files-found: warn

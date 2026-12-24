@@ -78,6 +78,7 @@ public sealed partial class NativeHost : GpuHost
             {
                 Mantis.Platform.SurfaceKind.Win32 => SurfaceKind.Win32,
                 Mantis.Platform.SurfaceKind.MetalLayer => SurfaceKind.MetalLayer,
+                Mantis.Platform.SurfaceKind.AndroidWindow => SurfaceKind.AndroidWindow,
                 Mantis.Platform.SurfaceKind.Wayland => SurfaceKind.Wayland,
                 _ => SurfaceKind.Xlib
             };

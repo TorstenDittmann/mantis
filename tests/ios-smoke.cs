@@ -1,0 +1,103 @@
+// Export a new game with mantis export ios, for a phone and for the simulator, and run it in the simulator: the title, the
+// recorded run, away to another app and back. Apple's tools send no touches, so tests/phone-smoke.cs tests those.
+// .github/workflows/phones.yml runs it on a Mac with Xcode. It creates a simulator of its own and deletes it again.
+// Usage: dotnet run tests/ios-smoke.cs -- [--out DIR] [--skip-device]
+#:project Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Mantis.TestSupport;
+
+return await Check.Run(() =>
+{
+    Check.That(OperatingSystem.IsMacOS(), "iOS apps need a Mac with Xcode");
+    int at = Array.IndexOf(args, "--out");
+    using var scratch = new RenderProbe.Scratch("mantis-ios-");
+    string pictures = Directory.CreateDirectory(Path.GetFullPath(at >= 0 ? args[at + 1] : Path.Combine(scratch.Path, "pictures"))).FullName;
+    var environment = new Dictionary<string, string> { ["MANTIS_ROOT"] = Repo.Root };
+    string game = Path.Combine(scratch.Path, "Phone Test");
+    JsonNode Mantis(params string[] line)
+    {
+        var (code, output, error) = Cli.Run(TimeSpan.FromMinutes(20), environment, line);
+        Check.That(code == 0, (string.Join(' ', line), error, output));
+        return JsonNode.Parse(output)!;
+    }
+    string Run(string file, params string[] line)
+    {
+        var (code, output, error) = Command.Run(file, line, timeout: TimeSpan.FromMinutes(6));
+        Check.That(code == 0, (file, string.Join(' ', line), error, output));
+        return output.Trim();
+    }
+    Mantis("new", game, "--template", "first-person", "--title", "Phone Test");
+    var headless = Mantis("run", "--project", game, "--json");
+    string target = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "iossimulator-arm64" : "iossimulator-x64";
+    var export = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "app"), "--target", target);
+    Console.WriteLine(export.ToJsonString());
+    Check.That((string?)export["id"] == "com.example.phonetest" && (string?)export["signed"] == "none", export);
+    string app = Path.Combine(scratch.Path, "app", (string)export["entry"]!), id = (string)export["id"]!;
+
+    string phone = Run("xcrun", "simctl", "create", "Mantis test", Phone());
+    try
+    {
+        Run("xcrun", "simctl", "bootstatus", phone, "-b");
+        Run("xcrun", "simctl", "install", phone, app);
+        using var reports = new PhoneReports("xcrun", ["simctl", "launch", "--console-pty", phone, id],
+            new Dictionary<string, string> { ["SIMCTL_CHILD_MANTIS_REPORT_FRAMES"] = "10" });
+        void Picture(string name)
+        {
+            string file = Path.Combine(pictures, name + ".png");
+            Run("xcrun", "simctl", "io", phone, "screenshot", file);
+            PhoneReports.HasPicture(Rgb.Load(file), name);
+        }
+        try
+        {
+            var first = reports.Until("the game draws its title", r => (string?)r["state"]?["game"]?["stage"] == "title", 300);
+            Console.WriteLine(first.ToJsonString());
+            Check.That((string?)first["window"] == "ios" && ((string)first["driver"]!).Contains("metal", StringComparison.OrdinalIgnoreCase) && (string?)first["audio"] == "coreaudio", first);
+            Check.That((int)first["width"]! > (int)first["height"]!, "the game does not lie on its side");
+            Check.Json(headless["state"]!.ToJsonString(), first["recorded"]!["state"]);
+            Picture("title");
+
+            Run("xcrun", "simctl", "launch", phone, "com.apple.Preferences");
+            Thread.Sleep(3000);
+            int left = (int)reports.Until("the last report", _ => true)["tick"]!;
+            Thread.Sleep(4000);
+            Check.That((int)reports.Until("the last report", _ => true)["tick"]! == left, "the game played on behind another app");
+            // An app that runs comes to the front again.
+            Run("xcrun", "simctl", "launch", phone, id);
+            var back = reports.Until("the game comes back", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left);
+            Check.That((int)back["tick"]! < left + 400, $"the game caught up from tick {left} to {back["tick"]}");
+            Picture("back");
+            Console.WriteLine($"Played in the simulator: {back.ToJsonString()}");
+        }
+        catch
+        {
+            Command.Run("xcrun", ["simctl", "io", phone, "screenshot", Path.Combine(pictures, "failed.png")]);
+            File.WriteAllText(Path.Combine(pictures, "log.txt"), reports.Log + "\n" + Command.Run("xcrun",
+                ["simctl", "spawn", phone, "log", "show", "--last", "5m", "--predicate", "process == \"MantisApp\""]).Output);
+            throw;
+        }
+    }
+    finally
+    {
+        Command.Run("xcrun", ["simctl", "shutdown", phone]);
+        Command.Run("xcrun", ["simctl", "delete", phone]);
+    }
+
+    if (!args.Contains("--skip-device"))
+    {
+        var device = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "device"));
+        Console.WriteLine(device.ToJsonString());
+        string binary = Path.Combine(scratch.Path, "device", (string)device["entry"]!, "MantisApp");
+        Check.That(Run("xcrun", "vtool", "-show-build", binary).Contains("platform IOS\n"), "the app is not for a phone");
+        Check.That((string?)device["signed"] == "none", device);
+    }
+    return Task.CompletedTask;
+
+    // The newest iPhone that this Xcode can simulate.
+    string Phone()
+    {
+        var types = JsonNode.Parse(Run("xcrun", "simctl", "list", "devicetypes", "-j"))!["devicetypes"]!.AsArray();
+        return (string)types.Last(type => ((string)type!["name"]!).StartsWith("iPhone", StringComparison.Ordinal))!["identifier"]!;
+    }
+});

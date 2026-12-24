@@ -60,7 +60,7 @@ internal sealed partial class AssetPrep
     }
 
     private static TextureSettings DefaultTextures(string target) =>
-        new(target == "web" ? ["bc", "astc"] : ["bc"], 8, PreparedTexture.MaxSize);
+        new(target switch { "web" => ["bc", "astc"], "phone" => ["astc"], _ => ["bc"] }, 8, PreparedTexture.MaxSize);
 
     private static TextureFormat EncodingFor(string family, TextureRole role) => (family, role) switch
     {
