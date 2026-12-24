@@ -90,6 +90,9 @@ jobs:
       - name: Exercise relative mouse input, keyboard, focus and virtual controllers
         if: matrix.shard == 'input'
         run: dotnet run tests/command-native-smoke.cs
+      - name: Join a split screen with several controllers, unplug one and replay the live run
+        if: matrix.shard == 'input'
+        run: dotnet run tests/party-smoke.cs
       - name: Drive a game-owned loop with 35 remappable actions headless and in a window
         if: matrix.shard == 'input'
         run: dotnet run tests/picket-smoke.cs
@@ -250,6 +253,9 @@ jobs:
       - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/fonts-smoke.cs
+      - name: Compare every pane of a split screen with the same view drawn alone on Vulkan and WebGPU
+        if: matrix.shard == 'post'
+        run: dotnet run tests/panes-smoke.cs
       - name: Compare interface lines, routes, arcs, rings and polygons with an exact reference at 1x and 2x on Vulkan and WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/shapes-smoke.cs
