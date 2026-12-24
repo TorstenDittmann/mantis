@@ -53,9 +53,9 @@ return await Check.Run(() =>
     try
     {
         Launch();
-        var first = reports.Until("the game draws its title", r => (string?)r["state"]?["game"]?["stage"] == "title", 300);
+        var first = reports.Until("the game draws its title", r => (string?)r["state"]?["game"]?["stage"] == "title" && (int)r["tick"]! > 60, 300);
         Console.WriteLine(first.ToJsonString());
-        Check.That((string?)first["window"] == "android" && ((string)first["driver"]!).Contains("vulkan", StringComparison.OrdinalIgnoreCase) && (string?)first["audio"] == "aaudio", first);
+        Check.That((string?)first["window"] == "android" && ((string)first["driver"]!).Contains("vulkan", StringComparison.OrdinalIgnoreCase), first);
         Check.That((int)first["width"]! > (int)first["height"]!, "the game does not lie on its side");
         // The game's own replay ends in the same state as on this computer, in every last digit that the state shows.
         Check.Json(headless["state"]!.ToJsonString(), first["recorded"]!["state"]);
@@ -77,7 +77,8 @@ return await Check.Run(() =>
         double Way(JsonNode r) => Math.Abs((double)r["state"]!["hero"]!["x"]! - (double)play["state"]!["hero"]!["x"]!) +
             Math.Abs((double)r["state"]!["hero"]!["z"]! - (double)play["state"]!["hero"]!["z"]!);
         var walked = reports.Until("the stick walks", r => Way(r) > .5);
-        Check.That((int)walked["pauses"]! == 0, walked);
+        // The device opens with the first sound.
+        Check.That((int)walked["pauses"]! == 0 && (string?)walked["audio"] == "aaudio", walked);
         PhoneReports.HasPicture(Picture("play"), "the game");
 
         Adb("shell", "input", "keyevent", "KEYCODE_HOME");

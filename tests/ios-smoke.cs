@@ -51,9 +51,9 @@ return await Check.Run(() =>
         }
         try
         {
-            var first = reports.Until("the game draws its title", r => (string?)r["state"]?["game"]?["stage"] == "title", 300);
+            var first = reports.Until("the game draws its title", r => (string?)r["state"]?["game"]?["stage"] == "title" && (int)r["tick"]! > 60, 300);
             Console.WriteLine(first.ToJsonString());
-            Check.That((string?)first["window"] == "ios" && ((string)first["driver"]!).Contains("metal", StringComparison.OrdinalIgnoreCase) && (string?)first["audio"] == "coreaudio", first);
+            Check.That((string?)first["window"] == "ios" && ((string)first["driver"]!).Contains("metal", StringComparison.OrdinalIgnoreCase), first);
             Check.That((int)first["width"]! > (int)first["height"]!, "the game does not lie on its side");
             Check.Json(headless["state"]!.ToJsonString(), first["recorded"]!["state"]);
             Picture("title");
@@ -67,6 +67,7 @@ return await Check.Run(() =>
             Run("xcrun", "simctl", "launch", phone, id);
             var back = reports.Until("the game comes back", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left);
             Check.That((int)back["tick"]! < left + 400, $"the game caught up from tick {left} to {back["tick"]}");
+            Check.That((string?)back["audio"] == "coreaudio", back);
             Picture("back");
             Console.WriteLine($"Played in the simulator: {back.ToJsonString()}");
         }
