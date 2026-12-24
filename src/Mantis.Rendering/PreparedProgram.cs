@@ -44,7 +44,7 @@ internal static class PreparedProgram
     }
 
     internal static void Save(Stream output, string format, string name, string[] names, Vector4[] defaults,
-        string wgsl, string glsl)
+        string wgsl, string glsl, IReadOnlyList<MaterialTextureSlot>? textures = null)
     {
         using var json = new Utf8JsonWriter(output, new JsonWriterOptions { Indented = true });
         json.WriteStartObject();
@@ -62,6 +62,18 @@ internal static class PreparedProgram
             json.WriteEndObject();
         }
         json.WriteEndArray();
+        if (textures is { Count: > 0 })
+        {
+            json.WriteStartArray("textures");
+            foreach (var slot in textures)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", slot.Name);
+                json.WriteString("kind", SurfaceShader.KindName(slot.Kind));
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         json.WriteString("glsl", glsl);
         json.WriteString("wgsl", wgsl);
         json.WriteEndObject();
@@ -69,7 +81,7 @@ internal static class PreparedProgram
         output.WriteByte((byte)'\n');
     }
 
-    internal static (string Name, List<string> Names, List<Vector4> Defaults, string Wgsl, string Glsl)
+    internal static (string Name, List<string> Names, List<Vector4> Defaults, string Wgsl, string Glsl, List<MaterialTextureSlot> Textures)
         Read(Stream input, string format, string kind)
     {
         using var buffer = new MemoryStream();
@@ -95,7 +107,12 @@ internal static class PreparedProgram
                 if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
                 defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
             }
-            return (Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"));
+            var textures = new List<MaterialTextureSlot>();
+            if (root.TryGetProperty("textures", out var declared))
+                foreach (var slot in declared.EnumerateArray())
+                    textures.Add(new(Text(slot, "name"), SurfaceShader.ParseKind(Text(slot, "kind"))
+                        ?? throw new InvalidDataException("Unknown texture kind. Run mantis prepare again.")));
+            return (Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"), textures);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or InvalidOperationException)
         {

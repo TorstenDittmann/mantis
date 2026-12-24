@@ -21,7 +21,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 | **Point and spot lights with shadows** | **Skeletal animation** |
 | ![A lantern lights a courtyard at night](docs/lamplighter.jpg) | ![A manta ray swims over a coral reef](docs/pelagic.jpg) |
 
-- **Physics:** rigid bodies, breakable joints and structures, character movement and climbing
+- **Physics:** rigid bodies, trigger areas, breakable joints and structures, character movement and climbing
 - **Game AI:** behavior trees, sight and hearing, navigation meshes and crowds, and [street traffic](docs/traffic.md) that stops for people
 - **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, and seas and rivers that things float on
 - **Multiplayer:** server authority, client prediction and reconciliation
@@ -103,4 +103,4 @@ mantis run --project samples/Outpost --verify --expect-complete
 
 [Documentation](docs/README.md) · [Samples](samples) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
 
-Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.
+Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md), and so does [The Storm](samples/Storm/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.

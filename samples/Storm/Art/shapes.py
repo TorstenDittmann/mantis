@@ -266,6 +266,8 @@ class Glb:
             whole = np.c_[p[used], n[used], uv[used], c[used]].astype('f4')
             whole, back = np.unique(whole.round(4), axis=0, return_inverse=True)
             t = back.ravel()[t.reshape(-1)]
+            # A folded scan can leave a corner without a direction.
+            whole[np.linalg.norm(whole[:, 3:6], axis=1) < .01, 3:6] = 0, 1, 0
             prims.append({'attributes': {'POSITION': self.accessor(whole[:, :3], 'VEC3', True), 'NORMAL': self.accessor(unit(whole[:, 3:6]), 'VEC3'),
                 'TEXCOORD_0': self.accessor(whole[:, 6:8], 'VEC2'), 'COLOR_0': self.accessor(whole[:, 8:11].clip(0, 1), 'VEC3')},
                 'indices': self.accessor(t, 'SCALAR'), 'material': materials[mat]})

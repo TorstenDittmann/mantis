@@ -179,8 +179,7 @@ public sealed class Ragdoll
             var shapes = ordered[i].Part.Shapes.Select(s =>
             {
                 var place = RigidMath.Rotate(toBone, s.Position - at.Position);
-                return s.Hull is null ? RigidShape.Sphere(s.Radius, place, s.Density)
-                    : RigidShape.Convex(s.Hull, place, RigidMath.Multiply(toBone, s.Rotation), s.Density);
+                return s.At(place, s.Kind == RigidShapeKind.Sphere ? Quaternion.Identity : RigidMath.Multiply(toBone, s.Rotation));
             }).ToArray();
             bodies[i] = world.Add(RigidMotion.Dynamic, shapes, at.Position, at.Rotation, friction);
         }

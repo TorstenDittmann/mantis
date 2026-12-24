@@ -13,10 +13,18 @@ internal static class ScanBuilder
 {
     /// <summary>One source mesh in place. Indices follow the mesh.</summary>
     internal readonly record struct Input(Mesh Mesh, Matrix4x4 World, int Material);
-    internal sealed record Settings(int Triangles, float[] Lod, bool Collision);
+    internal sealed record Settings(int Triangles, float[] Lod, bool Collision)
+    {
+        // Left out while it is off, so that scans without clusters keep their recipe digest.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Clusters { get; init; }
+    }
 
     internal sealed record Result(byte[] Bytes, int SourceTriangles, int SourceVertices, int Parts, int[] LevelTriangles,
-        float[] LevelErrors, float Step, int CollisionTriangles, float CollisionError);
+        float[] LevelErrors, float Step, int CollisionTriangles, float CollisionError)
+    {
+        public ClusterBuilder.Cost? Clusters { get; init; }
+    }
 
     public static Result Build(IReadOnlyList<Input> inputs, Settings settings, byte[] materials, CancellationToken token)
     {
@@ -78,8 +86,16 @@ internal static class ScanBuilder
             }
             collider = MeshCollider.Build(new Mesh([.. vertices], [.. indices]), token);
         }
-        return new(ScanGeometry.Encode(parts, step, uvMin, uvSize, collider, materials), corners.Length / 3, points.Length, parts.Length,
-            triangles, errors, step, collider?.TriangleCount ?? 0, collisionError);
+        byte[]? clusters = null;
+        ClusterBuilder.Cost? cost = null;
+        if (settings.Clusters)
+        {
+            var built = ClusterBuilder.Build(points, corners, owners, ids, positions, step, uvMin, uvSize, token);
+            clusters = ClusterGeometry.Encode(built);
+            cost = ClusterBuilder.CostOf(built, clusters.Length);
+        }
+        return new(ScanGeometry.Encode(parts, step, uvMin, uvSize, collider, materials, clusters), corners.Length / 3, points.Length, parts.Length,
+            triangles, errors, step, collider?.TriangleCount ?? 0, collisionError) { Clusters = cost };
     }
 
     // A power of two keeps every position exact in a float. A 256th of an edge is far below what the picture shows.

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 
 namespace Mantis.Rendering;
 
@@ -8,8 +9,15 @@ namespace Mantis.Rendering;
 /// </summary>
 public readonly record struct CameraFocus(Vector3 Position, Vector3? AimAt = null);
 
-/// <summary>Speed curve of a <see cref="CameraDirector"/> blend.</summary>
-public enum CameraEase { Linear, Smooth, In, Out }
+/// <summary>
+/// Speed curve of a <see cref="CameraDirector"/> blend or a <see cref="TimelineKey{T}"/>. In and Out are quadratic.
+/// The others are the curves of the same name in <see cref="Easing"/>.
+/// </summary>
+public enum CameraEase
+{
+    Linear, Smooth, In, Out, Smoother, InOut, InCubic, OutCubic, InOutCubic, InExpo, OutExpo, InOutExpo,
+    InBack, OutBack, InOutBack, InElastic, OutElastic, InOutElastic, InBounce, OutBounce, InOutBounce
+}
 
 /// <summary>
 /// Reusable camera settings. A <see cref="CameraDirector"/> runs a rig against a <see cref="CameraFocus"/>

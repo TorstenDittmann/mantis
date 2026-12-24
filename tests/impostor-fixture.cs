@@ -161,6 +161,20 @@ public static partial class Program
     }
     private static readonly Mesh Simple = MakeCrown(Leaf, 80);
 
+    // Trees so close that their crowns grow into each other, red and blue by turns, without shadows.
+    private static readonly Instance[] Row = [.. Enumerable.Range(0, 9).Select(i => new Instance(
+        Matrix4x4.CreateRotationY(1.7f * i) * Matrix4x4.CreateTranslation(1.3f * (i - 4), 0, .5f * (i % 3 - 1)), i % 2 == 0 ? new(3, .1f, .1f, 1) : new(.1f, .1f, 6, 1)))];
+    private static Scene Hedge(string mode)
+    {
+        var scene = Look("empty", 0, 0);
+        var eye = new Vector3(9, 4, 21);
+        scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 3.5f, 0), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(.4f, (float)Width / Height, .5f, 120);
+        scene.Lighting = scene.Lighting!.Value with { EyeTime = new(eye, 0) };
+        Mesh[] meshes = mode switch { "mesh" => [Trunk, Crown], "impostor" => [Card.Mesh], _ => [] };
+        foreach (var mesh in meshes) scene.Batches.Add(new(mesh, Row) { Passes = RenderPass.Color });
+        return scene;
+    }
+
     // Two sheets that face the camera: one passes light and one does not. The sun shines from the camera or from behind.
     private static Scene Sheets(bool behind)
     {
@@ -178,9 +192,9 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets.</summary>
-    private const int Shots = 13;
-    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : Sheets(i == 12);
+    /// <summary>Six views with six steps in the last, then the sheets and the hedge.</summary>
+    private const int Shots = 14;
+    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12) : Hedge(mode);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
