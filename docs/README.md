@@ -59,6 +59,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away, and [long hair that moves and collides](hair-fur-skin.md#let-hair-move)
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
+- [Shapes and curves](shapes.md) made in code, from capsules to pipes and solid text, each with a collider that fits
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
 - Desktop [hot reload](hot-reload.md) for meshes, textures, materials and shaders without losing the current tick or camera
 
