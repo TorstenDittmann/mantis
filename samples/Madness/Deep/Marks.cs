@@ -22,11 +22,11 @@ internal sealed class Marks
     private static Vector3 Out(float s, float x, float y) => Way.At(s) + Scale(Way.Right(s), x) + new Vector3(0, y, 0);
     /// <summary>The hollows beside and above the way: their middles, half their sizes, and how round they are.</summary>
     public static readonly (Vector3 Middle, Vector3 Half, float Round)[] Hollows = [(s_near, new(1.9f, 1.6f, 1.9f), 1.2f), (s_far, new(2.0f, 1.5f, 2.0f), 1.3f), (s_shaft, new(1.5f, 5.2f, 1.5f), .9f)];
-    private static readonly Vector3 s_wall = Out(Ice, 2.3f, 2.4f);
+    private static readonly Vector3 s_wall = Out(Ice, 2.3f, 2.4f), s_roof = Out(Ice, 1.1f, 4.6f);
     /// <summary>How much slime glows around the side mouth.</summary>
     public static float Warm(Vector3 p) => Math.Clamp((3.4f - Vector3.Distance(p, s_near)) / 1.2f, 0, 1);
     /// <summary>How much frost has come down the shaft with the air from above.</summary>
-    public static float Cold(Vector3 p) { float ice = Math.Clamp((2.6f - Vector3.Distance(p, s_wall)) / 1.6f, 0, 1); if (ice > 0) return ice; float x = p.X - s_shaft.X, z = p.Z - s_shaft.Z; return Math.Clamp((3.2f - MathF.Sqrt(x * x + z * z)) / 2, 0, 1) * (p.Y > s_shaft.Y + 6 ? 0 : 1); }
+    public static float Cold(Vector3 p) { float ice = Math.Clamp((2.7f - MathF.Min(Vector3.Distance(p, s_wall), Vector3.Distance(p, s_roof))) / 1.4f, 0, 1); if (ice > 0) return ice; float x = p.X - s_shaft.X, z = p.Z - s_shaft.Z; return Math.Clamp((3.2f - MathF.Sqrt(x * x + z * z)) / 2, 0, 1) * (p.Y > s_shaft.Y + 6 ? 0 : 1); }
 
     // ---- Stones
 
@@ -70,8 +70,8 @@ internal sealed class Marks
         _stones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks" };
         points = []; order = []; var random = new Mason(417);
         // Water has run down the wall and frozen: columns that reach the floor, and many that do not.
-        foreach (float along in s_columns) Icicle(points, order, Out(Ice + along, 1.98f, 4.7f), 4.8f, .30f, .34f, random);
-        for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y), (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); }
+        foreach (float along in s_columns) Icicle(points, order, Out(Ice + along, 1.98f, 4.75f), 4.85f, .30f, .34f, random);
+        for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y + .04f), .1f + (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); }
         _ice = new(new Mesh([.. points], [.. order]) { Shading = Matter.Round("clearice", new Wear(.2f, 0, .35f), .5f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ice" };
         var hanging = new List<Instance>(); for (int i = 0; i < 40; i++) { float size = .2f + .8f * MathF.Pow(random.Next(), 2), thick = .02f + .03f * random.Next(); hanging.Add(new(Matrix4x4.CreateScale(thick, size, thick) * Matrix4x4.CreateRotationY(i) * Matrix4x4.CreateTranslation(Out(Side + (random.Next() - .5f) * 2.6f, 2.4f + 1.2f * random.Next(), 4.2f)), Vector4.One)); }
         _slime = new(Bore.Thread, [.. hanging]) { Id = "slime-side", Passes = RenderPass.Color, StaticTransforms = true };
@@ -105,7 +105,7 @@ internal sealed class Marks
         const int Turns = 16; int rows = Math.Max(6, (int)(size / .12f)); uint first = (uint)points.Count; float seed = random.Next() * 50;
         for (int r = 0; r <= rows; r++) for (int a = 0; a <= Turns; a++)
         {
-            float t = r / (float)rows, wide = (foot > 0 ? thick + (foot - thick) * t - .10f * MathF.Sin(t * MathF.PI) : thick * MathF.Pow(1 - t, .8f)) * (1 + .06f * MathF.Sin(t * size * 5 + seed)) + (foot > 0 ? .34f * MathF.Exp(-MathF.Max(0, size * (1 - t) - .35f) * 3.2f) + .22f * MathF.Exp(-t * size * 2.5f) : .7f * thick * MathF.Exp(-t * size * 9)); var (sin, cos) = MathF.SinCos(a % Turns * MathF.Tau / Turns); wide *= 1 + .55f * SeededNoise.Fractal(new Vector3(cos * 1.1f, t * size * .45f, sin * 1.1f) + new Vector3(seed), 2, 91);
+            float t = r / (float)rows, wide = (foot > 0 ? thick + (foot - thick) * t - .10f * MathF.Sin(t * MathF.PI) : thick * MathF.Pow(1 - t, .8f)) * (1 + .06f * MathF.Sin(t * size * 5 + seed)) + (foot > 0 ? .34f * MathF.Exp(-MathF.Max(0, size * (1 - t) - .35f) * 3.2f) + .22f * MathF.Exp(-t * size * 2.5f) : 1.3f * thick * MathF.Exp(-t * size * 11)); var (sin, cos) = MathF.SinCos(a % Turns * MathF.Tau / Turns); wide *= 1 + .55f * SeededNoise.Fractal(new Vector3(cos * 1.1f, t * size * .45f, sin * 1.1f) + new Vector3(seed), 2, 91);
             points.Add(new(top + new Vector3(cos * wide, -t * size, sin * wide), Vector3.Normalize(new(cos, .25f * MathF.Cos(t * size * 6 + seed), sin)), Vector4.One, new(a, t * size)));
         }
         for (int r = 0; r < rows; r++) for (int a = 0; a < Turns; a++) { uint i = first + (uint)(r * (Turns + 1) + a), j = i + Turns + 1; order.AddRange([i, i + 1, j + 1, i, j + 1, j]); }
@@ -114,7 +114,7 @@ internal sealed class Marks
     public void Draw(Scene scene, in Sight sight, ShaderMaterial rock)
     {
         var eye = sight.Eye; var (s, off) = Way.Near(eye); if (off > 12) return; if (_stones is { } stones) scene.Batches.Add(new(new Mesh(stones.Mesh.Vertices, stones.Mesh.Indices) { Shading = rock }, stones.Instances) { Id = "marks" });
-        if (MathF.Abs(s - Ice) < 35) { if (_ice is { } ice) scene.Batches.Add(ice); sight.Lights.Add(LocalLight.Point(Out(Ice, 1.75f, 2.2f), new Vector3(.45f, .70f, .85f) * 12, 8) with { Scatter = 0, Specular = .15f }); }
+        if (MathF.Abs(s - Ice) < 35) { if (_ice is { } ice) scene.Batches.Add(ice); sight.Lights.Add(LocalLight.Point(Out(Ice, 1.75f, 2.2f), new Vector3(.45f, .70f, .85f) * 9, 8) with { Scatter = 0, Specular = .15f }); }
         if (MathF.Abs(s - Side) < 35) { if (_slime is { } slime) scene.Batches.Add(slime); float breath = .6f + .4f * MathF.Sin(sight.Seconds * 1.3f); sight.Lights.Add(LocalLight.Point(s_near + new Vector3(0, .4f, 0), new Vector3(.45f, .80f, .36f) * (14 * breath), 8) with { Scatter = .35f }); }
         if (MathF.Abs(s - Shaft) > 35) return;
         // Snow comes down the shaft, from far above, and turns in the draught.
