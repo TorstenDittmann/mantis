@@ -3,8 +3,12 @@
 float speck(vec3 p) { vec3 c = floor(p), f = fract(p) - .5; vec3 h = hash33(mod(c, 289.)); return smoothstep(.34, .10, length(f - (h - .5) * .5)) * step(.45, h.x); }
 // Light that a thin film sends back, by its thickness in half waves.
 vec3 film(float t) { return .5 + .5 * cos(6.2832 * (t * vec3(1., 1.22, 1.48) + vec3(0., .02, .08))); }
-// Thin lines that branch, 1 in their middle.
-float vessels(vec2 p, float wide) { vec2 w = p + (vec2(noise2(p * 1.7), noise2(p * 1.7 + 19.)) - .5) * 1.1; return smoothstep(wide, wide * .2, abs(noise2(w) - .5)) * smoothstep(.25, .6, noise2(p * .6 + 5.)); }
+// Thin lines that branch, 1 in their middle: the borders of warped cells, thick near a few of them and gone elsewhere.
+float vessels(vec2 p, float wide) {
+    p += (vec2(noise2(p * 1.3), noise2(p * 1.3 + 19.)) - .5) * 1.3 + (vec2(noise2(p * 4.1 + 3.), noise2(p * 4.1 + 23.)) - .5) * .35; vec2 c = floor(p), f = p - c; float a = 9., b2 = 9.;
+    for (int k = 0; k < 9; k++) { vec2 g = vec2(k % 3, k / 3) - 1., o = g + vec2(hash21(c + g), hash21(c + g + 57.)) - f; float d = dot(o, o); if (d < a) { b2 = a; a = d; } else b2 = min(b2, d); }
+    float thick = wide * smoothstep(.30, .75, noise2(p * .7 + 5.)); return thick < .004 ? 0. : 1. - smoothstep(thick * .2, thick, sqrt(b2) - sqrt(a));
+}
 void surface(inout Surface s, SurfaceInput i) {
     float front = i.data.x < .5 ? 1. - smoothstep(.95, 1.7, i.uv.x) : 0., high = i.color.w, size1 = i.data.w; vec3 q = i.position, n = normalize(i.normal), hull = q - n * high;
     const float amount = .10; float thick = amount * size1, flesh = tissue(hull, i.color.xyz, front, i.data.z, slip.xyz), e = .012 + .003 * distance(q, cameraPosition());
@@ -16,25 +20,29 @@ void surface(inout Surface s, SurfaceInput i) {
     // Pores, small blisters and slime over everything.
     vec3 wet = vec3(noise2(q.xy * 21. + q.z * 9.), noise2(q.yz * 23. - q.x * 7.), noise2(q.zx * 22. + i.time * .6)) - .5, pore = vec3(noise2(q.xy * 71. - q.z * 33.), noise2(q.yz * 67. + q.x * 29.), noise2(q.zx * 73.)) - .5;
     float crease = 1. - inside; vec3 bump = normalize(skin + wet * mix(.10, .42, crease) + pore * mix(.05, .26, crease));
+    // Skin has a grain. It is only there when one is close enough to see it.
+    float close2 = 1. - smoothstep(2., 6., distance(q, cameraPosition())); if (close2 > 0.) bump = normalize(bump + (vec3(noise2(q.xy * 210. + q.z * 90.), noise2(q.yz * 200. - q.x * 80.), noise2(q.zx * 220. + q.y * 70.)) - .5) * .30 * close2);
     vec3 dir = f.radius > 0. ? normalize(q - f.centre) : n; float r = max(f.radius, .001);
     // Into the bubble: the ray bends at the skin, passes what swims inside and meets the far side.
     vec3 into = refract(-view, bump, 1. / 1.35); float through = 2. * r * max(-dot(into, dir), 0.); vec3 far = q + into * through;
     float murk = exp(-through * 9. / size1), grain = speck(far * 30. / size1) * .6 + speck((q + into * through * .45) * 41. / size1 + 7.);
     float pulse = .5 + .5 * sin(i.time * 1.3 + f.id.x * 30. + dot(f.centre, vec3(.8, .5, .7)) * 2.);
-    vec3 green = mix(vec3(.10, .55, .16), vec3(.42, .62, .10), f.id.y);
+    // Where two bubbles grow together, neither may show what is only its own, or a line would run between them.
+    float own = smoothstep(0., softness * 1.6, (f.best - f.second) / size1), tone = f.tone / f.sum;
+    vec3 green = mix(vec3(.10, .55, .16), vec3(.42, .62, .10), mix(tone, f.id.y, own));
     // Some of the bubbles are pustules of greenish light. It hangs in their middle like the yolk in an egg.
-    float lit = step(.72, fract(f.id.z * 3.3)) * step(look.x, f.id.y) * smoothstep(.2, .6, f.age); vec3 heart = f.centre - q; float yolk = r * .62, near = dot(heart, into), aside = max(dot(heart, heart) - near * near, 0.) / (yolk * yolk);
-    vec3 glow = green * inside * look.y * (murk * .03 + grain * .03 * (.3 + .7 * pulse) + lit * (.55 * exp(-aside * 2.2) + .05) * (.35 + .65 * pulse) * (.6 + .8 * noise2(far.xy * 23. / size1 + far.z * 17.)));
+    float lit = pustule(f.id, f.age); vec3 heart = f.centre - q; float yolk = r * .62, near = dot(heart, into), aside = max(dot(heart, heart) - near * near, 0.) / (yolk * yolk);
+    vec3 glow = green * inside * own * look.y * (murk * .03 + grain * .03 * (.3 + .7 * pulse) + lit * (.55 * exp(-aside * 2.2) + .05) * (.35 + .65 * pulse) * (.6 + .8 * noise2(far.xy * 23. / size1 + far.z * 17.)));
     // It shines through the thin places of the flesh around them.
-    glow += green * look.y * crease * (.004 + .035 * lit * smoothstep(-.35, .0, f.best / size1)) * (1. - .6 * flesh);
+    glow += green * look.y * crease * (.004 + .045 * f.lamp) * (1. - .6 * flesh);
     // Waves of light run over it from the middle outward. They give the black its shape from far away.
     float wave = noise2(q.xy * .55 + vec2(0., i.time * .5)) * .6 + noise2(q.zy * .9 - i.time * .35) * .4; wave = smoothstep(.42, .75, wave); glow += green * look.y * (.004 + .030 * wave * wave) * (.35 + .65 * inside) * (.3 + .7 * rim);
     // Black, like oil on water: the body swallows the light, and only the wet skin breaks it into colours.
-    vec3 tint = film(.55 + rim * 1.3 + noise2(q.xy * 2.1 + q.z) * 1.1 + f.id.z * .5 * inside), jelly = mix(vec3(.060, .072, .052), vec3(.165, .105, .080), noise2(q.xz * 3.1 + q.y * 2.3)) * mix(1., 1.6 + 2.2 * flesh, crease);
+    vec3 tint = film(.55 + rim * 1.3 + noise2(q.xy * 2.1 + q.z) * 1.1 + tone * .5), jelly = mix(vec3(.060, .072, .052), vec3(.165, .105, .080), noise2(q.xz * 3.1 + q.y * 2.3)) * mix(1., 1.6 + 2.2 * flesh, crease);
     s.metallic = mix(.30, .06, crease); s.baseColor = mix(jelly, mix(vec3(.42), tint, .38) * vec3(.36, .42, .40), mix(.30, .08, crease) + .30 * rim); s.roughness = mix(mix(.20, .38, noise2(q.xz * 6. + q.y * 5.)), .30, crease); s.specular = 1.;
     // Vessels under the skin of the bigger bubbles.
-    vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 9. + f.id.xy * 20., .055), .6 * vessels(on2 * 21. + f.id.yz * 20., .06)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.));
-    s.baseColor = mix(s.baseColor, vec3(.050, .012, .014), vein * .75); glow *= 1. - .7 * vein; s.baseColor *= .30 + .55 * noise2(q.yz * 5. + q.x * 3.);
+    vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 7. + f.id.xy * 20., .13), .55 * vessels(on2 * 19. + f.id.yz * 20., .15)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.)) * (own);
+    s.baseColor = mix(s.baseColor, vec3(.050, .012, .014), vein * .6); glow *= 1. - .7 * vein; s.baseColor *= .30 + .55 * noise2(q.yz * 5. + q.x * 3.);
     s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
     // An eye. It opens, looks for you, and is gone.
     float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
@@ -52,7 +60,7 @@ void surface(inout Surface s, SurfaceInput i) {
         vec3 bright = mix(ruff, deep, smoothstep(.12, .55, in01 + (fibre - .5) * .45)) * (.35 + 1.3 * fibre * fibre) * mix(1., .10, smoothstep(.62, 1., in01)) * mix(.5, 1.2, fract(f.id.x * 11.));
         vec3 light = bright * hole * iris;
         // Yellowed white, with blood in it, in the shadow of the lids.
-        vec2 white2 = on * 3.; float blood = max(vessels(white2 * 1.6 + f.id.xy * 30., .05), .7 * vessels(white2 * 4.1 + f.id.yz * 30., .06)) * smoothstep(wide, wide + .5, a); vec3 ball = mix(vec3(.30, .28, .17), vec3(.16, .15, .07), noise2(white2 * 1.3 + 40.)) * mix(1., .45, smoothstep(wide + .2, 1.4, a)); ball = mix(ball, vec3(.26, .02, .015), blood * .85);
+        vec2 white2 = on * 3.; float blood = max(vessels(white2 * 1.4 + f.id.xy * 30., .10), .7 * vessels(white2 * 3.6 + f.id.yz * 30., .12)) * smoothstep(wide, wide + .5, a); vec3 ball = mix(vec3(.30, .28, .17), vec3(.16, .15, .07), noise2(white2 * 1.3 + 40.)) * mix(1., .45, smoothstep(wide + .2, 1.4, a)); ball = mix(ball, vec3(.26, .02, .015), blood * .85);
         float shade = mix(.22, 1., smoothstep(0., .30, lid - off)); glow = mix(glow, light * .07 * look.y * wake * shade, bare); s.baseColor = mix(s.baseColor, mix(ball, light * .9 + .004, iris) * shade, bare); s.metallic = mix(s.metallic, 0., bare); s.roughness = mix(s.roughness, .06, bare); s.normal = mix(s.normal, normalize(dir + (e - dir) * .2), bare); s.occlusion = mix(s.occlusion, 1., bare * .8);
         float white = smoothstep(.5, 1., look.w); glow += bare * (look.w * (light * 1.6 + ball * .05) + white * vec3(.9, 1., .55) * (.25 + 1.6 * iris * hole));
         // A bright, wet edge where the lid ends.

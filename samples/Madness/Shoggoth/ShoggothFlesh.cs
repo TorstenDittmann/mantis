@@ -105,7 +105,7 @@ internal static class ShoggothShow
             scene.Lighting = new(Lighting.DirectionalShadow(eye, Vector3.UnitY, 60), new(eye, tick / 60), new(0, 1, 0, 1), default, default); scene.SunLight = default; scene.SunShadows = null; scene.Environment = new EnvironmentLighting(Dark); scene.ClearColor = new(0, 0, 0, 1); scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.Batches.Clear();
             scene.Atmosphere = new Atmosphere { Density = .02f, Distance = 60, Ambient = new(.0004f), SunIntensity = 0 };
             scene.Add(Rock, [Wall(new(-2.8f, 2.3f, 20), new(1, 6, 60)), Wall(new(2.8f, 2.3f, 20), new(1, 6, 60)), Wall(new(0, -.5f, 20), new(6, 1, 60)), Wall(new(0, 5.1f, 20), new(6, 1, 60))]);
-            flesh.Begin(); flesh.Flow = tick / 60 * 2; flesh.Gaze = new(eye, 1); var at = new Vector3(0, 2.3f, far + 1.5f); flesh.Head(at, -Vector3.UnitZ); flesh.Add(ShoggothFlesh.Arc(at + Vector3.UnitZ * 1.4f, Vector3.UnitZ, at + Vector3.UnitZ * 7, 1, 1, out _)); flesh.Draw(scene);
+            flesh.Begin(); flesh.Flow = tick / 60 * .9f; flesh.Gaze = new(eye, 1); var at = new Vector3(0, 2.3f, far + 1.5f); flesh.Head(at, -Vector3.UnitZ); flesh.Add(ShoggothFlesh.Arc(at + Vector3.UnitZ * 1.4f, Vector3.UnitZ, at + Vector3.UnitZ * 7, 1, 1, out _)); flesh.Draw(scene);
             scene.LocalLights = [LocalLight.Spot(eye + new Vector3(-.2f, -.2f, 0), new Vector3(1, .86f, .66f) * 560, 45, Vector3.Normalize(new Vector3(0, 2.2f, far) - eye), .16f, .5f) with { Scatter = .15f }, .. flesh.Glows(at, -Vector3.UnitZ)];
         }, 6);
     }
