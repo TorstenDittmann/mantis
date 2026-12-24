@@ -163,7 +163,7 @@ public sealed partial class ProjectGame : MenuGame
         var look = Look(input);
         if (Reading) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; (Hunter.FeetBefore, Hunter.EyeBefore, Hunter.HiltBefore, Hunter.PointBefore) = (Hunter.Feet, Hunter.Eye, Hunter.Hilt, Hunter.Point); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
@@ -210,7 +210,7 @@ public sealed partial class ProjectGame : MenuGame
         if (foe != Ape)
         {
             float cost = Running?.Met(this, foe, which, force, at) == true ? 0 : foe.Wound(which, force, at, "blade");
-            Stop(heavy || cost > 9 ? 6 : 3); Jolt(Hard, heavy ? .6f : .25f);
+            Stop(heavy ? 7 : cost > 9 ? 6 : 4); Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
             return;
         }
         var part = (Part)which;
@@ -219,8 +219,8 @@ public sealed partial class ProjectGame : MenuGame
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         if (asleep) Tell("It never heard you.");
-        Stop(heavy || done > 9 ? 6 : 3);
-        Jolt(Hard, heavy ? .6f : .25f, Scale(Right(Hunter.Ahead), Hunter.Way == Way.Left ? .01f : Hunter.Way == Way.Right ? -.01f : 0));
+        Stop(heavy ? 7 : done > 9 ? 6 : 4);
+        Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
     // ---------------------------------------------------------------- the litter

@@ -1,0 +1,103 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject.Blade;
+
+using Bone = Mantis.Rendering.Bone;
+
+/// <summary>
+/// The two arms that the player sees, and the sword between them. The sword leads: the hands close around its grip wherever it goes, and the elbows follow.
+/// Only the picture knows them. The rules know the sword alone.
+/// </summary>
+internal sealed class Limbs
+{
+    // The blade bends back from its grip, so the line from the hand to the point leaves the grip at a small angle.
+    private const float Lean = .0812f, Below = -.128f, Upper = .28f, Fore = .26f;
+    private static readonly Vector3 Palm = new(.002f, -.016f, -.060f);
+    private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
+
+    /// <summary>One arm, kept as if it were a right one. The left one is drawn in a mirror.</summary>
+    private sealed class Side { public SkinPose? Pose; public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Fist.Size]; }
+    private readonly Side _right = new(), _left = new();
+
+    /// <summary>How much blood is on the blade and on the arms, how wet they are, and how bright a charm on the steel glows.</summary>
+    public float Blood, Stained, Wet, Glow;
+    /// <summary>From 0 for hands that rest on the grip to 1 for hands that wring it.</summary>
+    public float Wring;
+    /// <summary>Where the shoulders are, and how far the body has turned with a blow, in radians. Positive turns to the left.</summary>
+    public Vector3 Shoulders = new(0, -.235f, .10f); public float Twist;
+
+    /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
+    public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
+    private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
+
+    /// <summary>The sword in the space of the eyes, where -Z is ahead: its left face, its grip and its edge as rows.</summary>
+    public static Matrix4x4 Sword(in Carry c)
+    {
+        var line = Vector3.Normalize(Eye(c.Point)); var edge = Eye(c.Edge); edge = Vector3.Normalize(edge - line * Vector3.Dot(edge, line)); var (sin, cos) = MathF.SinCos(Lean); var up = line * cos + edge * sin; var ahead = edge * cos - line * sin; var side = Vector3.Cross(up, ahead); var at = Eye(c.Hilt);
+        return new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, at.X, at.Y, at.Z, 1);
+    }
+
+    /// <summary>Draw both arms and the sword.</summary>
+    /// <param name="eyes">From the space of the eyes to the world.</param>
+    public void Draw(Scene scene, in Carry carry, in Matrix4x4 eyes, bool near = true)
+    {
+        var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
+        Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
+        Steel(scene, sword * eyes, near);
+    }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Id = "katana-" + name }); }
+
+    // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
+    // and the web beside them lies on its back.
+    private void Close(Side side, in Matrix4x4 sword, float down, bool left)
+    {
+        Vector3 x = -new Vector3(sword.M11, sword.M12, sword.M13), y = new(sword.M21, sword.M22, sword.M23), z = new(sword.M31, sword.M32, sword.M33), o = sword.Translation + y * down; if (left) (x, y, z, o) = (-Flip(x), Flip(y), Flip(z), Flip(o));
+        var g = left ? Lower : Higher; var back = x * g.Back.X + z * g.Back.Z; var fingers = x * g.Fingers.X + y * g.Fingers.Y + z * g.Fingers.Z; var turn = Facing(fingers, back); var at = o + back * g.Off - fingers * g.Reach;
+        for (int i = 0; i < Fist.Size; i++) side.Curl[i] = g.Curl[i] + (i is > 0 and < 16 ? .05f * Wring : 0);
+        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); Bend(side, at, turn, shoulder);
+    }
+    /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>
+    private sealed class Hold
+    {
+        public readonly Vector3 Back, Fingers; public readonly float Off, Reach; public readonly float[] Curl;
+        /// <param name="roll">How far the web beside the thumb lies on the back of the sword, in radians.</param>
+        /// <param name="slant">How far the knuckles stand up the blade.</param>
+        public Hold(float roll, float slant, float off, float reach, float down)
+        {
+            var (rs, rc) = MathF.SinCos(roll); var (ss, sc) = MathF.SinCos(slant); Back = new(rc, 0, -rs); Fingers = new(rs * sc, ss, rc * sc); (Off, Reach) = (off, reach);
+            // The same axes, seen from the hand.
+            var side = Vector3.Cross(Back, Fingers); Vector3 Seen(Vector3 v) => new(Vector3.Dot(v, side), Vector3.Dot(v, Back), -Vector3.Dot(v, Fingers));
+            float t = Math.Clamp((down + .205f) / .245f, 0, 1), waist = 1 - .085f * MathF.Sin(MathF.PI * t); Curl = Grasp.Close(Palm - Seen(Back * off - Fingers * reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new Vector2(.0116f, .0174f) * waist + new Vector2(.0016f), Fist.Of("right"));
+        }
+    }
+    private static readonly Hold Higher = new(.50f, .62f, .0155f, .012f, 0), Lower = new(.60f, .66f, .0155f, .012f, Below);
+    private static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z);
+
+    // Two bones from the shoulder to the wrist, and then the fingers.
+    private static void Bend(Side side, Vector3 at, Quaternion turn, Vector3 shoulder)
+    {
+        var wrist = at - Vector3.Transform(Palm, turn); var way = wrist - shoulder; float far = way.Length();
+        // The shoulder follows a far reach.
+        if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); }
+        if (far < .16f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.16f - far); way = wrist - shoulder; far = way.Length(); }
+        way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); float raised = Math.Clamp((wrist.Y + .08f) / .28f, 0, 1); var pole = Vector3.Lerp(new(.55f, -1, .25f), new(1.5f, -.25f, -.1f), raised) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+        float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a)); var elbow = shoulder + way * a + pole * h;
+        var u = Vector3.Normalize(elbow - shoulder); var f = Vector3.Normalize(wrist - elbow); var bones = side.Bones; var upper = Facing(u, -pole + u * .01f); var bend = Vector3.Cross(u, f); var fore = bend.LengthSquared() < 1e-5f ? upper : Quaternion.Normalize(Between(u, f) * upper);
+        // The forearm shares the turn of the hand, more and more toward the wrist.
+        var rest = Quaternion.Conjugate(fore) * turn; float roll = 2 * MathF.Atan2(rest.Z, rest.W); if (roll > MathF.PI) roll -= MathF.Tau; if (roll < -MathF.PI) roll += MathF.Tau;
+        fore *= Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .30f); var twist = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .45f);
+        bones[0] = bones[0] with { Translation = shoulder, Rotation = upper }; bones[1] = bones[1] with { Rotation = Quaternion.Conjugate(upper) * fore }; bones[2] = bones[2] with { Rotation = twist }; bones[3] = bones[3] with { Rotation = Quaternion.Conjugate(fore * twist) * turn };
+        Fist.Fill(bones, side.Curl);
+    }
+    private static Quaternion Between(Vector3 a, Vector3 b) { var c = Vector3.Cross(a, b); return Quaternion.Normalize(new(c, 1 + Vector3.Dot(a, b))); }
+
+    private void Add(Scene scene, Side side, in Matrix4x4 at, bool left, bool near)
+    {
+        var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, 0, left ? 1 : 0))];
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near }); }
+    }
+
+    /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>
+    public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Fist.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }
+}

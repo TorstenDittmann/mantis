@@ -13,7 +13,7 @@ internal enum Way { Left, Right, Down, Thrust }
 /// <summary>You: two legs, one blade. The blade in the picture is the one that cuts.</summary>
 internal sealed class Hunter(ProjectGame game)
 {
-    public const float Walk = 3.3f, Run = 5.9f, Tall = 1.62f, Edge = 1.12f;
+    public const float Walk = 3.3f, Run = 5.9f, Tall = 1.62f, Edge = Strokes.Long;
     private const int Window = 11, Draws = 9, Swing = 7, Rest = 14;
 
     public Vector3 Feet, FeetBefore;
@@ -23,13 +23,24 @@ internal sealed class Hunter(ProjectGame game)
     public Way Way;
     public int Ticks, Streak;
     public bool Heavy, Guarding, Crouched, Seated;
-    public Vector3 Hilt = new(.3f, -.3f, .45f), Point = new(-.15f, .75f, .65f), HiltBefore, PointBefore;
+    /// <summary>The sword that cuts, and where it was a tick ago. See <see cref="Carry"/>.</summary>
+    public Carry Sword = Strokes.Low, SwordBefore = Strokes.Low;
+    public Vector3 Hilt => Sword.Hilt;
+    public Vector3 Point => Sword.Point;
+    /// <summary>What only the picture shows: how the body moves under the sword.</summary>
+    public readonly Gait Gait = new();
+    /// <summary>How much blood is on the steel.</summary>
+    public float Blood;
+    /// <summary>The last blows that landed, the newest at the end.</summary>
+    public readonly List<Landed> Blows = [];
     public float Noise;
     public int SinceHurt = 999, SinceParry = 999;
 
-    private int _guard = 999, _dodge, _broken, _still, _stabs, _wantStep;
-    private Vector3 _push, _from, _fromPoint, _dash;
-    private bool _cut, _next, _wide;
+    private int _drag, _guard = 999, _dodge, _broken, _still, _stabs, _wantStep;
+    private Vector3 _push, _dash;
+    private Carry _from, _speed;
+    private float _through;
+    private bool _cut, _next, _wide, _stuck;
     private float _stride;
 
     public bool JustSwung => Act is Act.Draw && Ticks == 1;
@@ -45,8 +56,11 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
-        (Hilt, Point) = (new(.3f, -.3f, .45f), new(-.15f, .75f, .65f)); (HiltBefore, PointBefore) = (Hilt, Point);
+        (Sword, _speed, Blood) = (Strokes.Low, default, 0); Stand();
     }
+
+    /// <summary>Nothing moves in this tick.</summary>
+    public void Stand() { (FeetBefore, EyeBefore, SwordBefore) = (Feet, Eye, Sword); Gait.Stand(); }
 
     /// <summary>Turn to a point, for the few moments that take the view.</summary>
     internal void Face(Vector3 at)
@@ -73,12 +87,13 @@ internal sealed class Hunter(ProjectGame game)
 
     public void Tick(PlayerCommand input)
     {
-        (FeetBefore, EyeBefore, HiltBefore, PointBefore) = (Feet, Eye, Hilt, Point);
+        Stand();
         Ticks++; SinceHurt++; SinceParry++;
         if (_dodge > 0) _dodge--;
         if (_broken > 0) _broken--;
         if (_wantStep > 0) _wantStep--;
         Shake *= .9f;
+        if (game.Rival == null) Blood = MathF.Max(0, Blood - .0015f);
         if (Act == Act.Down) { Eye = Mix(Eye, .35f, .08f); Settle(); return; }
         if (Act == Act.Held) { Struggle(input); return; }
 
@@ -121,13 +136,13 @@ internal sealed class Hunter(ProjectGame game)
             case Act.Draw:
                 if (Ticks < Draws) break;
                 if (held && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + 13; if (Ticks == Draws + 14) game.Cue("ready", Eyes); break; }
-                Go(Act.Cut); _cut = false;
+                Go(Act.Cut); _cut = _stuck = false; _through = 0;
                 game.Cue(Heavy ? "whoosh-big" : "whoosh", Eyes + Sight, Heavy ? 1.1f : .8f);
                 _push += Scale(Ahead, (Way == Way.Thrust ? .055f : .04f) * (Seated ? 0 : 1) * (Heavy ? 1.6f : 1));
                 break;
             case Act.Cut:
                 if (fire) _next = true;
-                if (Ticks >= Swing + (Heavy ? 1 : 0)) { Go(Act.Recover); if (!_cut) Streak = 0; }
+                if (_through >= 1) { Go(Act.Recover); if (!_cut) Streak = 0; }
                 break;
             case Act.Recover:
                 if (fire) _next = true;
@@ -143,7 +158,7 @@ internal sealed class Hunter(ProjectGame game)
         _next = false; Heavy = false;
         Way = Seated || move.Z > .5f && MathF.Abs(move.X) < .4f ? Way.Thrust : move.Z < -.5f ? Way.Down : move.X > .3f ? Way.Right : move.X < -.3f ? Way.Left : _wide ? Way.Left : Way.Right;
         if (Way is Way.Left or Way.Right) _wide = Way == Way.Right;
-        (_from, _fromPoint) = (Hilt, Point);
+        _from = Sword;
         Go(Act.Draw);
     }
 
@@ -161,6 +176,7 @@ internal sealed class Hunter(ProjectGame game)
         var old = Feet;
         Feet = Ground.Walk(Feet, by, .34f);
         float went = Far(old, Feet);
+        Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
@@ -169,54 +185,49 @@ internal sealed class Hunter(ProjectGame game)
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
     }
 
-    // The blade, in metres right of, above and ahead of the eyes.
+    // Cuts follow their stroke. Between them the sword swings toward where the hands want it, with its own weight.
     private void Settle()
     {
-        // Held up against the beast, carried low on the trail and when it is over.
-        bool up = game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
-        Vector3 hilt = up ? new(.34f, -.34f, .47f) : new(.42f, -.5f, .5f), point = up ? new(-.22f, .55f, .82f) : new(-.1f, .16f, 1);
-        float quick = up ? .2f : .07f;
-        var (a, over, b, from, to) = Way switch
-        {
-            Way.Right => (new Vector3(1, .32f, .2f), new Vector3(0, .1f, 1.9f), new Vector3(-1, -.12f, .3f), new Vector3(.42f, -.08f, .3f), new Vector3(-.3f, -.22f, .42f)),
-            Way.Left => (new(-1, .3f, .2f), new(0, .08f, 1.9f), new(1, -.15f, .35f), new(-.22f, -.1f, .32f), new(.42f, -.22f, .42f)),
-            Way.Down => (new(.2f, 1, -.25f), new(.05f, .5f, 1.9f), new(-.15f, -.75f, .7f), new(.16f, .1f, .28f), new(.02f, -.38f, .5f)),
-            _ => (new(-.08f, .06f, 1), new(-.04f, .03f, 1), new(-.02f, .02f, 1), new(.27f, -.22f, .12f), new Vector3(.05f, -.12f, .86f))
-        };
         if (Act is Act.Draw)
         {
-            float t = Easing.OutQuad(Ticks / (float)Draws);
-            Hilt = Mix(_from, from, t); Point = Mix(_fromPoint, a, t);
-            if (Heavy) { Hilt -= new Vector3(0, 0, .06f); Hilt.X += (Ticks / 2 % 2 - .5f) * .006f; }
+            Sword = Strokes.Wind(Way, _from, Ticks / (float)Draws, Heavy ? MathF.Min(1, (Ticks - Draws - 13) / 30f) : 0);
             return;
         }
         if (Act is Act.Cut)
         {
-            float t = MathF.Min(1, Ticks / (float)Swing); t = t * t * (3 - 2 * t) * .4f + t * .6f;
-            Hilt = Mix(from, to, t); Point = Bend(a, over, b, t);
+            // A body holds the steel for a moment.
+            _through = MathF.Min(1, _through + (_drag > 0 ? .45f : 1) / (Swing + (Heavy ? 1 : 0))); if (_drag > 0) _drag--;
+            Sword = Strokes.Cut(Way, _through);
             Bite();
             return;
         }
-        if (Act is Act.Recover && Ticks < 5) return;
-        if (Guarding) (hilt, point, quick) = (new(.3f, -.14f, .44f), new(-.95f, .42f, .22f), .42f);
-        else if (_broken > 0 || Act == Act.Reel) (hilt, point) = (new(.45f, -.45f, .3f), new(.5f, -.2f, .7f));
-        else if (Act == Act.Held) (hilt, point) = Ticks < 7 && _stabs > 0 ? (new Vector3(.1f, -.1f, .8f), new Vector3(0, .2f, 1)) : (new Vector3(.35f, -.2f, .3f), new Vector3(-.2f, .5f, .8f));
-        else if (Seated) (hilt, point) = (new(.27f, -.32f, .36f), new(-.35f, .3f, .85f));
-        else if (Act == Act.Down) (hilt, point) = (new(.5f, -.5f, .4f), new(1, -.1f, .3f));
-        Hilt = Mix(Hilt, hilt, quick); Point = Mix(Point, point, quick);
+        if (Act is Act.Recover && Ticks <= Strokes.After && !_stuck) { Sword = Strokes.Cut(Way, 1 + .5f * Ticks / Strokes.After); _speed = default; return; }
+        // Held up against the beast, carried low on the trail and when it is over.
+        bool up = game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
+        var (to, quick) = Guarding ? (Strokes.Guard, .62f)
+            : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, .42f)
+            : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)
+            : Act == Act.Down ? (Strokes.Down, .2f)
+            : Seated ? (Strokes.Seated, .3f)
+            : up ? (Strokes.Ready, .34f) : (Strokes.Low, .2f);
+        (Sword, _speed) = Strokes.Swing(Sword, _speed, to, quick);
     }
+
+    private void Knock(Carry by) => _speed = new(_speed.Hilt + by.Hilt, _speed.Point + by.Point, _speed.Edge + by.Edge);
 
     private void Bite()
     {
         if (_cut) return;
-        var (h0, t0) = Blade(HiltBefore, PointBefore);
+        var (h0, t0) = Blade(SwordBefore.Hilt, SwordBefore.Point);
         var (h1, t1) = Blade(Hilt, Point);
         foreach (var foe in game.Foes)
         {
             if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
-            Streak++;
+            Streak++; Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
             float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones);
+            _drag = Heavy ? 4 : 3; if (Blows.Count >= 12) Blows.RemoveAt(0);
+            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;
         }
@@ -224,7 +235,7 @@ internal sealed class Hunter(ProjectGame game)
             if (p.Radius > .15f && Closest(h1, t1, p.Foot, p.Foot + new Vector3(0, p.Height, 0)).Distance < p.Radius && Far(p.Foot, Feet) - p.Radius < .75f)
             {
                 // A trunk stops a wide cut. A thrust goes past it.
-                if (Way is Way.Left or Way.Right) { _cut = true; Go(Act.Recover); game.Cue("wood", t1); Shake = .4f; }
+                if (Way is Way.Left or Way.Right) { _cut = true; _stuck = true; Go(Act.Recover); game.Cue("wood", t1); Shake = .4f; }
                 return;
             }
     }
@@ -240,7 +251,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             if (parry && _guard <= Window)
             {
-                SinceParry = 0; Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
+                SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
                 if (how != "stone") game.Tell("Turned away. Now.", 50);
@@ -248,7 +259,7 @@ internal sealed class Hunter(ProjectGame game)
             }
             Guard -= parry ? damage * 1.35f : 100;
             _push += Scale(to, -.07f);
-            SinceHurt = 0; Shake = 1;
+            SinceHurt = 0; Shake = 1; Knock(Strokes.Block);
             if (Guard > 0) { game.Cue("block", Eyes + Scale(Ahead, .7f)); game.Stop(3); return Answer.Blocked; }
             Guard = 0; _broken = 80; Guarding = false; damage *= .6f;
             game.Cue("break", Eyes, 1.2f);
