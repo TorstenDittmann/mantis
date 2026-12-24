@@ -2,7 +2,7 @@
 // follow it and that the way to the depot stays the same. On the desktop and in Chromium, draw a day of each season: grass
 // and leaves are green in summer and golden in autumn, winter is white, and both renderers agree. A seek must repeat a frame.
 // Usage: dotnet run tests/ridgeway-smoke.cs [-- --headless | --out NEW_DIRECTORY]
-// CI input: Compare one picture of each season in Ridgeway on the desktop and in the browser
+// CI input (Ridgeway): Compare one picture of each season in Ridgeway on the desktop and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

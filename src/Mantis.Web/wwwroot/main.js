@@ -688,9 +688,8 @@ async function start() {
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
     let game = Mantis.Web.Program;
-    // Project games export their seed. The original room takes a gate delay.
     const resume = await live?.resume;
-    const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
+    const setting = number('seed', 0, -2147483648, 2147483647);
     const standalone = !live && !trace && !params.has('tick') && params.get('replay') !== '1';
     if (invitation && (!standalone || !game.Room)) throw new Error('An invitation opens a live game. Remove the replay from the address.');
     // Rumble a player's controller, counted from 1, where the Gamepad API offers dual-rumble. 0 is the one the commands follow.

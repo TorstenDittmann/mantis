@@ -1,7 +1,7 @@
 // WORLD-11. Raise three castles on the CPU and let the knight take the crown of the third, then again in the web export.
 // Every tick must have the same state, so a seed gives the same castle and the same way through it in WebAssembly.
 // Usage: dotnet run tests/castellan-smoke.cs [-- --headless | --out DIR]
-// CI motion: Raise three castles from their seeds and take a crown, and match every tick in WebAssembly
+// CI motion (Castellan): Raise three castles from their seeds and take a crown, and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

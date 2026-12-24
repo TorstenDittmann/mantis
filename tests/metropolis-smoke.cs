@@ -1,6 +1,7 @@
 // SHOW-07. The trip through The Metropolis on the CPU: the film for every density of the town, and a player who walks and
 // rides the same way by hand. Then the start of the film again in the web export, where every state must be the same.
 // Usage: dotnet run tests/metropolis-smoke.cs [-- --headless | --out DIR]
+// CI weather -- --headless: Take the trip through The Metropolis at all three densities and by hand
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Metropolis/Game.csproj
 #:property PublishAot=false
@@ -10,6 +11,7 @@ using Mantis.Core;
 using Mantis.Game;
 using Mantis.TestSupport;
 using MantisProject;
+using Town = MantisProject.Town;
 
 return await Check.Run(async () =>
 {
