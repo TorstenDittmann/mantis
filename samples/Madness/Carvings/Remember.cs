@@ -64,7 +64,7 @@ internal sealed class Remember(string history, Vector3? wall = null) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         float ticks = _ticks - 1 + sight.Blend; if (_part == Part.Stir || _part == Part.Open) { float woken = _part == Part.Open ? 1 : Math.Clamp((ticks - 95) / 80, 0, 1), moved = _part == Part.Open ? 1 : Math.Clamp((ticks - 20) / 90, 0, 1); Stir(sight, MathF.Max(.02f, woken), moved); }
-        if (_part == Part.Close) Stir(sight, Math.Clamp(1 - (ticks - 40) / 110, 0, 1), 1); if (_part == Part.Inside || _part == Part.Stir) Relief.Stirs = _part == Part.Stir ? Relief.Stirs : default; if (_part == Part.Stir) return;
+        if (_part == Part.Close) Stir(sight, Math.Clamp(1 - (ticks - 40) / 110, 0, 1), 1); if (_part == Part.Inside || _part == Part.Stir) Relief.Stirs = _part == Part.Stir ? Relief.Stirs : default; if (_part == Part.Stir) { world.Hero.Limbs.Draw(scene, world, sight); return; }
         var (clear, air, lights) = (scene.ClearColor, scene.Environment, sight.Lights.Count); bool inside = _part == Part.Inside; float open = _part == Part.Open ? Wide(ticks / Opens) : Wide(1 - ticks / (Closes - 20f));
         // The history is always drawn around its own eye, wherever the picture is taken from.
         var eye = inside ? sight : sight with { Eye = _way.Over(sight.Eye), Forward = _way.Over(sight.Eye + sight.Forward) - _way.Over(sight.Eye) }; if (_part != Part.Close || ticks < Closes - 20) _game!.Draw(scene, world, eye); else return;

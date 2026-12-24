@@ -80,3 +80,6 @@ The brig, the boats, the floes, the barrier and Mount Erebus are built in code. 
 
 The notebook, its typefaces and the things on the table are listed in [Story/ASSETS.md](Story/ASSETS.md).
 
+## Hands
+
+Sleeves, mittens, bare hands, the torch and the paraffin lamp are sculpted by [Art/hands/sculpt.cs](Art/hands/sculpt.cs). Leather, twill, wool and skin are grown by [Art/hands/skins.cs](Art/hands/skins.cs). There are no scans and no photographs.

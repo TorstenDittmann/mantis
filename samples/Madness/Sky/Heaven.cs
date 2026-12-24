@@ -133,8 +133,9 @@ internal sealed class Heaven
         float beat = dim * (1 - .05f * MathF.Max(0, MathF.Sin(sight.Seconds * 23) * MathF.Sin(sight.Seconds * 3.1f))); beat *= (.2f + .8f * full) * (full < .5f && MathF.Sin(sight.Seconds * 31) + MathF.Sin(sight.Seconds * 47.3f) > .6f + 2 * full ? .35f : 1); var way = Beam(world, sight);
         sight.Lights.Add(LocalLight.Spot(from, colour * (520 * beat), 55, way, .01f, .34f, shadows: true) with { Scatter = .6f, Specular = .4f }); sight.Lights.Add(LocalLight.Spot(from, colour * (60 * beat), 22, way, .08f, .95f) with { Scatter = .15f });
         bool hits = world.Level.Rigid.CastRay(from, from + way * 30, out var hit); float near = hits ? hit.Fraction * 30 : 30;
-        // A little of it falls back on the hands.
-        sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .62f + new Vector3(0, .22f, 0), colour * (beat * (.05f + .5f / (1 + .35f * near * near))), 1.6f) with { Scatter = 0 }); if (!hits) return; float far = hit.Fraction * 30; var at = hit.Point + hit.Normal * MathF.Min(.5f, far * .3f);
+        // A little of it falls back on the hands, and the eye that gets used to the wall must not lose them.
+        float falls = beat / MathF.Pow(MathF.Max(.02f, dim), .6f);
+        sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .62f + new Vector3(0, .22f, 0), colour * (falls * (.42f + .6f / (1 + .35f * near * near))), 1.6f) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(from + way * .05f + new Vector3(0, .05f, 0), colour * (falls * .06f), .5f) with { Scatter = 0 }); if (!hits) return; float far = hit.Fraction * 30; var at = hit.Point + hit.Normal * MathF.Min(.5f, far * .3f);
         sight.Lights.Add(LocalLight.Point(at, colour * (beat * 4.5f * far * far / (2 + far * far) * MathF.Min(1, 60 / (far * far + 20))), 11) with { Scatter = 0, Specular = 0 });
     }
 }
