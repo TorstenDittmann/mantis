@@ -190,7 +190,7 @@ return await Check.Run(async () =>
             var worlds = (await Task.WhenAll(World(first), World(second))).Select(world => world["state"]!).ToArray();
             return [.. Enumerable.Range(1, 3).Select(player => worlds.Max(state => (int)state[$"player-{player}"]!["left"]!))];
         }
-        // A machine that stalls can swallow a press, as it would for a person, who then presses again.
+        // The room keeps late presses, but a machine that stalls can still swallow one before the game sees it.
         int[] left = await Left();
         int turns = 0;
         for (; left.Any(n => n > 0) && turns < 12; turns++)
@@ -221,12 +221,15 @@ return await Check.Run(async () =>
         Check.That((long)network["Unauthorized"]! >= 2, network);
         // Everybody said goodbye instead of timing out.
         Check.That((int)network["Connected"]! == 0 && (long)network["TimedOut"]! == 0, network);
-        // A release that arrives too late is lost, and the rules then throw a few ticks later. Before the time limit a
-        // round only ends once every hand is empty, so each player's button came through all three times.
+        // Before the time limit a round only ends once every hand is empty. Each boule took a press of its own, so none
+        // left a hand because the line stalled.
         var record = JsonNode.Parse(File.ReadAllText(At("record/round-1.json")))!;
         Check.That((int)record["ticks"]! < 60 * 180, record["ticks"]);
         for (int slot = 0; slot < 3; slot++)
-            Check.That(record["inputs"]!.AsArray().Any(i => ((int?)i!["slot"] ?? 0) == slot && ((int?)i["command"]?["held"] ?? 0) != 0), $"No input of player {slot + 1}");
+        {
+            int presses = record["inputs"]!.AsArray().Count(i => ((int?)i!["slot"] ?? 0) == slot && ((int?)i["command"]?["pressed"] ?? 0) != 0);
+            Check.That(presses >= 3, $"Player {slot + 1} threw 3 boules with {presses} presses");
+        }
         foreach (var page in opened) Check.That(page.Errors.Count == 0, string.Join('\n', page.Errors));
         Check.That(near.Lost > 0 && far.Lost > 0 && desk.Lost > 0, (near.Lost, far.Lost, desk.Lost));
         Say($"all three players hold the server's state after {near.Lost + far.Lost + desk.Lost} lost pieces");

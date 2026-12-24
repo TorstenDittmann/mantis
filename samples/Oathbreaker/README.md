@@ -30,7 +30,7 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/O
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Oathbreaker
 ```
 
-To play in a browser, build the release page and serve the folder. It needs the `wasm-tools` workload and a browser with WebGPU on a computer with a graphics card.
+To play in a browser, build the release page and serve the folder. It is [the page for players](../../docs/player-page.md) with the game's own curtain and lighter models. It needs the `wasm-tools` workload and a browser with WebGPU on a computer with a graphics card. Serve `.wasm` as `application/wasm` and compressed.
 
 ```sh
 dotnet run samples/Oathbreaker/Web/release.cs -- artifacts/oathbreaker
@@ -48,6 +48,8 @@ dotnet run samples/Oathbreaker/Art/story/looks.cs -- up-brisk
 ```
 
 `looks.cs` draws the walk as well, and fails when a moment needs a shader that [`Looks` in Game.cs](../../docs/pipeline-cache.md#prepare-what-a-game-will-need) did not prepare behind the loading screen.
+
+`dotnet run -c Release samples/Oathbreaker/Art/fight/arms.cs` moves the three brothers through every stance and blow and prints how deep their arms go into their breastplates.
 
 ## How it works
 

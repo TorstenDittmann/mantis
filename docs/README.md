@@ -16,6 +16,10 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
 
+- [Loose sand, snow and mud](loose-ground.md) that wheels, feet and ploughs push aside, that piles up and slides, and that keeps its ruts
+
+- [Caves and ground to sculpt](caves.md): smooth tunnels, overhangs and islands that stream, can be dug and filled, and carry rigid bodies and characters
+
 - [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
@@ -169,6 +173,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Self-contained desktop builds](shipping.md) for Windows, macOS and Linux, with cross-platform packaging
 
 - [Static web exports](projects.md#ship-a-build) with WebAssembly, WebGPU and optional ahead-of-time compilation
+
+- [A page for players](player-page.md) that shows only the game, with your own HTML and style if you like
 
 - [Embedded assets or external packs](assets.md#ship-assets-in-packs) with background loading
 

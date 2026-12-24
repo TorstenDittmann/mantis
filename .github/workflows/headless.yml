@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A merge starts a run without jobs that only cancels what the pull request still had waiting or running.
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -28,16 +30,17 @@ env:
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run. Main runs one commit at a time: a run that
+# A newer commit on the same PR cancels the older run, and so does its merge. Main runs one commit at a time: a run that
 # has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
 # The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
-  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
+  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged) && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # A pull request runs only what its files can affect. Everything runs on main and for a release.
   plan:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -90,10 +93,6 @@ jobs:
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
           dotnet tool run mantis run --project samples/LockedGate --verify --expect-complete
-      # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
-      - name: Run the headless checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: dotnet run tests/ci.cs -- headless
       - name: Check managed allocations over a full warm Threshold loop
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
@@ -103,6 +102,28 @@ jobs:
       - name: Measure rigid-body contact quality and cost
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
+
+  # The checks that need no display have a job beside the unit tests, so neither waits for the other.
+  headless:
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet python
+      # GitHub is slow with these archives when many jobs ask for them at once.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages/mantis.wgpu-native
+          key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
+          enableCrossOsArchive: true
+      - run: dotnet build -c Release
+      # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
+      - name: Run the headless checks
+        run: dotnet run tests/ci.cs -- headless
 
   sdk-rebuild:
     needs: plan
@@ -124,6 +145,14 @@ jobs:
           enableCrossOsArchive: true
       - name: Install Pillow for the CLI's JPEG conversion
         run: python3 -m pip install Pillow
+      # Without a Vulkan driver, Chrome on these machines destroys the graphics device of a page again and again.
+      - name: Install software rendering for the browser review
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -f "$driver"
+          echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
       - name: Test tag checks and simulate GitHub publication
         run: dotnet run tests/release.cs
       - name: Compare two isolated packages of this revision

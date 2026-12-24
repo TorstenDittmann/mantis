@@ -53,7 +53,7 @@ public sealed partial class RigidWorld
         ref var b = ref Get(id);
         if (!Enum.IsDefined(motion)) throw new ArgumentOutOfRangeException(nameof(motion));
         if (b.Motion == motion) return;
-        if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
+        if (b.IsGround) throw new InvalidOperationException("Ground cannot move.");
         if (b.Meshed) throw new InvalidOperationException("A triangle mesh stays static.");
         if (b.Trigger && motion == RigidMotion.Dynamic) throw new InvalidOperationException("A trigger cannot be dynamic.");
         if ((b.Motion == RigidMotion.Static) != (motion == RigidMotion.Static)) _treeBuilt = false;
@@ -87,7 +87,7 @@ public sealed partial class RigidWorld
         b.Removed = true;
         // The slot may get a new body before the next step.
         if (_forced.Remove(id)) (b.Forced, b.Force, b.Torque) = (false, Vector3.Zero, Vector3.Zero);
-        if (b.Terrain is not null) _groundSeen = -1;
+        if (b.IsGround) _groundSeen = -1;
         LeaveTriggers(id);
         _treeBuilt = false;
         _removedBodies++;
@@ -119,7 +119,7 @@ public sealed partial class RigidWorld
     /// <summary>Pairs of shapes that touched or were about to touch in the latest tick.</summary>
     public int ContactCount => _manifoldCount;
 
-    /// <summary>One contact of the latest tick, in a fixed order. Compound bodies report one for each pair of shapes, and terrain one for each direction it pushes in.</summary>
+    /// <summary>One contact of the latest tick, in a fixed order. Compound bodies report one for each pair of shapes, and ground one for each direction it pushes in.</summary>
     public RigidContact Contact(int index)
     {
         if ((uint)index >= (uint)_manifoldCount) throw new ArgumentOutOfRangeException(nameof(index));

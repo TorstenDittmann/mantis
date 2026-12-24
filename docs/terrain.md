@@ -281,11 +281,12 @@ Noise is most of the cost of a tile. Weights for four materials add 0.3 ms per t
 ## Limits
 
 - Detail levels are chosen by height alone, so far ground blurs vertex colors that change from one sample to the next. Put colors that must stay sharp in `Materials` or in a picture that the surface function reads by position.
-- A heightmap has one height per position. Use [voxels](voxels.md) or meshes for caves and overhangs.
+- Dug walls stay as steep as they are. Use [loose ground](loose-ground.md) for sand, snow and mud that wheels sink into and that slides.
+- A heightmap has one height per position. Use [sculpted ground](caves.md) for caves and overhangs.
 - `PhysicsBody` debris and `Physics3D.MoveWithPlatforms` do not collide with terrain. Use [rigid bodies](physics.md#stand-on-terrain).
 - Rigid bodies need contacts accurate to millimetres, so keep them within about 10,000 units of the origin.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
-- Plants switch levels at once in secondary views, when the CPU selects them, and with surfaces prepared by an early engine version.
+- Plants switch levels at once in secondary views and when the CPU selects them.
 - Shadows of plants do not blend. Give a layer one `Shadow` mesh, so that they have no levels.
 
 ## Verify a change

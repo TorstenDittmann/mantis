@@ -82,7 +82,7 @@ The [route test](../../tests/expedition-smoke.cs) requires that planted feet sli
 - [Peak.cs](Peak.cs) holds the lie of the land, [Wall.cs](Wall.cs) the cliff and [Range.cs](Range.cs) the mountains.
 - [View.cs](View.cs) lights and draws the scene. [Scenes.cs](Scenes.cs) opens the scans.
 - [Route.cs](Route.cs) is the recorded input, written as legs. [Sounds.cs](Sounds.cs) holds the recordings of wind, breath, steps, cloth and rope, and the game mixes them by the strength of the wind.
-- [Web/release.cs](Web/release.cs) builds the page that players get, without the replay and debug controls: `dotnet run samples/Expedition/Web/release.cs -- artifacts/expedition`.
+- [Web](Web) holds the page that players get, without the replay and debug controls: `mantis export web --player --project samples/Expedition --out artifacts/expedition`.
 - [Art](Art) holds the surface functions and the scripts that rebuild the climber and the scans.
 
 ## Showcase

@@ -197,7 +197,8 @@ public sealed class PostEffectTests
         {
             var clip = Vector4.Transform(new Vector4(point, 1), vp);
             var ndc = new Vector4(clip.X / clip.W, clip.Y / clip.W, clip.Z / clip.W, 1);
-            Assert.Equal(clip.W, 1 / Vector4.Dot(row, ndc), clip.W * 1e-3f);
+            // The host stores 1 at the near plane and 0 at the far one.
+            Assert.Equal(clip.W, 1 / Vector4.Dot(row, ndc with { Z = 1 - ndc.Z }), clip.W * 1e-3f);
         }
     }
 

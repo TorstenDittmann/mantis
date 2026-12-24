@@ -73,13 +73,13 @@ The job is `headless` or a shard of the [visual workflow](../.github/workflows/v
 
 ### What a pull request runs
 
-A pull request runs only what its files can affect. Main and releases run everything. Main runs one commit at a time: a run that has started always finishes, and only the newest merge waits behind it.
+A pull request runs only what its files can affect. Main and releases run everything. Main runs one commit at a time: a run that has started always finishes, and only the newest merge waits behind it. Merging a pull request cancels the runs that it still has.
 
 | Changed files | What runs |
 | --- | --- |
 | `docs/`, `website/`, Markdown in samples | The roadmap and link check |
 | A sample | The Linux build with unit tests and every headless check, plus the checks and jobs that name the sample |
-| A test or tool | The same Linux job, plus the checks and jobs that use the file. Unit tests also run on Windows and macOS. |
+| A test or tool | The same, plus the checks and jobs that use the file. Unit tests also run on Windows and macOS. |
 | `src/`, `templates/`, `benchmarks/` | Everything except the slow checks of samples that did not change |
 | Workflows, `tests/ci.cs`, `tests/Support`, pinned tools and files of a new kind | Everything |
 

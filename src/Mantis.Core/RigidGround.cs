@@ -24,28 +24,7 @@ public sealed partial class RigidWorld
     public int AddTerrain(Terrain terrain, float friction = .6f, float restitution = 0)
     {
         ArgumentNullException.ThrowIfNull(terrain);
-        if (!float.IsFinite(friction) || friction < 0) throw new ArgumentOutOfRangeException(nameof(friction));
-        if (!float.IsFinite(restitution) || restitution is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(restitution));
-        int id = FreeBody(0);
-        bool reused = id >= 0;
-        var body = new Body
-        {
-            Motion = RigidMotion.Static, Rotation = Quaternion.Identity, Friction = friction, Restitution = restitution,
-            Terrain = terrain, FirstPart = reused ? _bodies[id].FirstPart : _parts.Count
-        };
-        if (reused)
-        {
-            _bodies[id] = body;
-            _removedBodies--;
-        }
-        else
-        {
-            id = _bodies.Count;
-            _bodies.Add(body);
-            _grounds.Add(id);
-        }
-        _groundSeen = -1;
-        return id;
+        return AddSurface(new() { Terrain = terrain, Friction = friction, Restitution = restitution }, _grounds);
     }
 
     private Terrain? GroundOf(int id) => _bodies[id] is { Removed: false, Disabled: false } b ? b.Terrain : null;
@@ -54,9 +33,10 @@ public sealed partial class RigidWorld
     // terrain and the world, and a restored crater does not wake what already lay in it.
     private void WakeOnChangedGround()
     {
-        if (_grounds.Count == 0) return;
+        if (_grounds.Count == 0 && _caves.Count == 0) return;
         long revision = 0;
         foreach (int id in _grounds) revision += GroundOf(id)?.Revision ?? 0;
+        foreach (int id in _caves) revision += CaveOf(id)?.Revision ?? 0;
         if (revision == _groundSeen) return;
         _groundSeen = revision;
         var bodies = CollectionsMarshal.AsSpan(_bodies);
@@ -64,10 +44,10 @@ public sealed partial class RigidWorld
             if (bodies[i] is { Motion: RigidMotion.Dynamic, Sleeping: true, Disabled: false } && GroundUnder(i) != bodies[i].Ground) Wake(ref bodies[i]);
     }
 
-    // A hash of the heights under a body, or zero while it is clear of the ground.
+    // A hash of the ground under a body, or zero while it is clear of the ground.
     private ulong GroundUnder(int id)
     {
-        if (_grounds.Count == 0) return 0;
+        if (_grounds.Count == 0 && _caves.Count == 0) return 0;
         bool touches = false;
         var hash = new Fnv();
         var b = _bodies[id];
@@ -85,7 +65,7 @@ public sealed partial class RigidWorld
                         hash.Add(_patch.Height(x, z));
             }
         }
-        return touches ? hash.Value : 0;
+        return CavesUnder(id, ref hash) || touches ? hash.Value : 0;
     }
 
     private void CollideGround(float seconds, ref int pairs, ref int deep, ref float penetration)
@@ -108,6 +88,7 @@ public sealed partial class RigidWorld
                 }
                 float margin = SpeculativeDistance + Reach(b, seconds);
                 if (!_patch.Read(terrain, part.Min, part.Max, margin) || part.Min.Y - margin > _patch.Highest) continue;
+                if (b.Tread > 0 && terrain.Loose is not null) _patch.Flatten(b.Center, Rotate(b.Rotation, Vector3.UnitX), b.Tread / 2);
                 pairs++;
                 _touching.Clear();
                 int first = _manifoldCount;
@@ -121,6 +102,7 @@ public sealed partial class RigidWorld
                         if (point.Separation < -.1f) deep++;
                     }
                     AddManifold(key, ground, part.Body, normal, found, part.Round);
+                    if (terrain.Loose is { } loose) _manifolds[_manifoldCount - 1].Friction *= loose.GripAt(found[0].Position);
                 }
                 ContinueGround(first, key);
             }

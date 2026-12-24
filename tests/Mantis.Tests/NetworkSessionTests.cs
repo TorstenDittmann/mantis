@@ -55,6 +55,40 @@ public sealed class NetworkSessionTests
     }
 
     [Fact]
+    public void AnAuthorityCanCarryLatePressesToTheNextCommandOnce()
+    {
+        const PlayerButtons use = PlayerButtons.Use, jump = PlayerButtons.Jump;
+        foreach (bool carry in new[] { false, true })
+        {
+            var room = new NetworkAuthority<Sled>(default, 2, Pull, 8, carryLate: carry);
+            var peer = room.Join(0);
+            PlayerCommand Next() { room.Step(); return room.LastInputs[0]; }
+            for (int i = 0; i < 3; i++) Next();
+            var tap = new NetworkCommand(peer, 2, new(MoveY: 1, LookX: .25, Held: use, Pressed: use));
+            Assert.Equal(CommandReceipt.Late, room.Submit(peer, tap));
+            Assert.Equal(CommandReceipt.Late, room.Submit(peer, tap));
+            Assert.Equal(CommandReceipt.Late, room.Submit(peer, new(peer, 1, new(Pressed: jump))));
+            Assert.Equal(CommandReceipt.Late, room.Submit(peer, new(peer, 3, new(LookX: .25, Released: use))));
+            // A tick without a command stays neutral. The next command takes the press along, but no old movement.
+            Assert.Equal(default, Next());
+            room.Submit(peer, new(peer, 5, new(MoveY: -1, LookX: .5)));
+            Assert.Equal(carry ? new(MoveY: -1, LookX: 1, Pressed: use, Released: use) : new PlayerCommand(MoveY: -1, LookX: .5), Next());
+            room.Submit(peer, new(peer, 6, default));
+            Assert.Equal(default, Next());
+            // An applied tick that arrives again is no late press, and a press does not outlive its connection.
+            Assert.Equal(CommandReceipt.Late, room.Submit(peer, new(peer, 6, new(Pressed: jump))));
+            room.Submit(peer, new(peer, 7, default));
+            Assert.Equal(default, Next());
+            Next();
+            room.Submit(peer, new(peer, 8, new(Pressed: jump)));
+            room.Leave(peer);
+            peer = room.Join(0);
+            room.Submit(peer, new(peer, 9, default));
+            Assert.Equal(default, Next());
+        }
+    }
+
+    [Fact]
     public void AuthorityEnforcesSenderFirstAcceptanceDeadlinesAndNewConnections()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new NetworkAuthority<Sled>(default, 65, Pull));

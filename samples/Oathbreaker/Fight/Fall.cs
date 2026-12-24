@@ -46,7 +46,7 @@ internal sealed class Fall
         }
         // What the muscles still try: the knees give way and the trunk curls around the wound.
         Skeleton.Solve(new Pose { Hips = new(0, .60f, -.06f), Pelvis = new(.1f, .10f, .1f), Chest = new(.25f, .38f, .15f), Head = new(.2f, .75f, .1f), Grip = new(-.30f, .62f, .34f), Blade = Pose.Edge(new(-.5f, -.6f, .5f), -Vector3.UnitY), Fist = new(.10f, .86f, .32f), Board = Pose.Face(new(.8f, -.2f, .5f), Vector3.UnitY) },
-            new(new(.13f, 0, .10f), .2f, 0), new(new(-.15f, 0, -.20f), -.5f, .5f), kind.Paired, _curl, kind.Arms, kind.Legs, broad: kind.Broad);
+            new(new(.13f, 0, .10f), .2f, 0), new(new(-.15f, 0, -.20f), -.5f, .5f), kind.Paired, _curl, kind.Arms, kind.Legs, broad: kind.Broad, plated: kind.Plated);
         Scale(_curl, _curl, s);
         Rig.Resolve(now, here.At, here.Yaw, s, _joints); _drops = drops; if (kind.Weapon.Bone != Rig.Sword || kind.Weapon.Stuff != Stuff.Steel) return;
         var grip = _joints[Rig.Sword]; _sword = _world.Add(RigidMotion.Dynamic, [RigidShape.Box(new Vector3(.012f, .026f, (kind.Weapon.To.Z - .10f) / 2) * s, new Vector3(0, 0, (kind.Weapon.To.Z + .10f) / 2) * s, density: 3), RigidShape.Box(new Vector3(.016f, .10f, .016f) * s, new Vector3(0, 0, .095f) * s, density: 3), RigidShape.Box(new Vector3(.018f, .018f, .12f) * s, new Vector3(0, 0, -.03f) * s, density: 3)], grip.Position, grip.Rotation, friction: .45f, restitution: .22f);
@@ -92,7 +92,7 @@ internal sealed class Fall
 
     private static Build Make(Kind kind)
     {
-        float s = kind.Scale; var bones = new Bone[Rig.Count]; Skeleton.Solve(kind.Stand, new(new(.1f, 0, 0), 0, 0), new(new(-.1f, 0, 0), 0, 0), kind.Paired, bones, kind.Arms, kind.Legs, broad: kind.Broad);
+        float s = kind.Scale; var bones = new Bone[Rig.Count]; Skeleton.Solve(kind.Stand, new(new(.1f, 0, 0), 0, 0), new(new(-.1f, 0, 0), 0, 0), kind.Paired, bones, kind.Arms, kind.Legs, broad: kind.Broad, plated: kind.Plated);
         // The bind pose at the size and with the limbs of this kind.
         var at = new Vector3[Rig.Count]; for (int i = 0; i < bones.Length; i++) { var offset = (i == Rig.Hips ? Rig.At(Rig.Hips) + Vector3.UnitY * ((kind.Legs - 1) * (Rig.Thigh + Rig.Shin)) : bones[i].Translation) * s; bones[i] = bones[i] with { Translation = offset, Rotation = Quaternion.Identity }; at[i] = offset + (bones[i].Parent < 0 ? default : at[bones[i].Parent]); }
         Vector3 V(float x, float y, float z) => new Vector3(x, y, z) * s;

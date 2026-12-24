@@ -163,6 +163,16 @@ int ground = world.AddTerrain(terrain, friction: .8f);
 - **Streaming.** Bodies also stand on tiles that are not loaded, since the height function and the edits define them. Loading and unloading never changes a simulation. A body on an unloaded tile calls the height function on each tick until it sleeps. The ground therefore continues past the loaded tiles, so put a drop at the edge of a small level into the height function.
 - **Saves.** A world save does not contain the ground. Restore the edits with `Terrain.RestoreEdits` too, before or after the world.
 
+[Loose ground](loose-ground.md) puts sand, snow or mud on a terrain. Bodies sink into it, push it aside and leave ruts.
+
+### Dig under rigid bodies
+
+```csharp
+int cave = world.AddGround(ground, friction: .8f);
+```
+
+[Sculpted ground](caves.md) is a static body too, with floors, walls and ceilings. Everything above holds for it, including loaded and unloaded chunks. A body wakes when the ground around it is dug or filled. Something that gets buried moves toward the nearest air. Restore its edits with `SculptedGround.RestoreEdits`.
+
 ### Walk on anything
 
 `CharacterCapsule` is a character for a `RigidWorld`. It walks on and against whatever the world holds: turned walls, scanned meshes, hulls, terrain and moving bodies.
@@ -262,6 +272,7 @@ A `Vehicle` faces +Z and is made of ordinary bodies: a chassis and one ball per 
 - **Suspension.** `SuspensionHertz` and `SuspensionDamping` tune the springs, and each spring carries its share of the weight. `Bump` and `Droop` are the stops. `Travel` is zero while the vehicle stands level.
 - **Steering.** Every steered wheel turns by its own angle, so none is dragged through the turn. `Cornering` limits the angle at speed.
 - **Damage.** A wheel comes off when its load exceeds `BreakForce`, or with `world.BreakJoint(truck.WheelJoint(0))`. The vehicle drives on with the rest. `RepairJoint` mounts it again.
+- **Soft ground.** Give wheels a `Width` on [loose ground](loose-ground.md). They stand on the mean of the ground across the tread, sink in by their load and dig themselves in when they spin.
 - **Replay.** All state is in the world. Call `Drive` once per tick, never once per frame, and draw between ticks. The same controls then give the same drive at every frame rate. A world save covers the vehicle. Before a restore into a new world, build the same vehicle first.
 
 `Place` puts a vehicle back on its wheels. For a trailer axle or another layout, use `AddWheel` and `DriveWheel` of the world directly.

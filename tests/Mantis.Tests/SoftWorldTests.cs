@@ -177,6 +177,24 @@ public sealed class SoftWorldTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void BodiesLieInACaveAndNoticeWhenItIsDug()
+    {
+        var ground = new SculptedGround(Sculpture.Everything.Carve(Sculpture.Capsule(new(-6, 0, 0), new(6, 0, 0), 2)), .25f);
+        var world = new RigidWorld();
+        world.AddGround(ground);
+        var soft = new SoftWorld(world);
+        int id = soft.Add(Ball, new(.4f, 0, .3f), null, new() { Firmness = 8 });
+        Step(world, soft, 900, () => Assert.True(soft[id].Min.Y > -2.05f, $"{soft[id]}"));
+        Assert.True(soft[id].Sleeping);
+        Assert.InRange(soft[id].Center.Y, -1.7f, -1.4f);
+        ground.Dig(Sculpture.Sphere(2).Move(new(.4f, -2, 0)));
+        Step(world, soft, 1);
+        Assert.False(soft[id].Sleeping);
+        Step(world, soft, 300, () => Assert.True(soft[id].Min.Y > -4.1f, $"{soft[id]}"));
+        Assert.InRange(soft[id].Center.Y, -3.7f, -3.4f);
+    }
+
+    [Fact]
     public void ALoosePileComesToRest()
     {
         var (world, soft) = Floor();

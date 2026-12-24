@@ -66,7 +66,7 @@
     <None Include="../../src/Mantis.Graphics/*.cs;../../src/Mantis.Graphics/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/" />
     <None Include="../../src/Mantis.Graphics/Shaders/*.wgsl" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/Shaders/" />
     <None Include="../../src/Mantis.Web/WebRenderer.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/" />
-    <None Include="../../src/Mantis.Web/wwwroot/*.css;../../src/Mantis.Web/wwwroot/*.js;../../src/Mantis.Web/wwwroot/index.html" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/wwwroot/" />
+    <None Include="../../src/Mantis.Web/wwwroot/*.css;../../src/Mantis.Web/wwwroot/*.js;../../src/Mantis.Web/wwwroot/*.html" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/wwwroot/" />
     <None Include="../../templates/game/*.cs;../../templates/game/Game.csproj;../../templates/game/README.md;../../templates/game/AGENTS.md" Pack="true" PackagePath="$(SdkFolder)/templates/game/" />
     <None Include="../../templates/game/Assets/manifest.json" Pack="true" PackagePath="$(SdkFolder)/templates/game/Assets/" />
     <None Include="../../templates/hosts/desktop/*.csproj;../../templates/hosts/desktop/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/desktop/" />

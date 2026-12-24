@@ -14,9 +14,9 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // Moved has the surface function and a vertex function. Read has one that reads textures.
-// Placed has one that takes the strength from the free value of a placed plant. Still has only the same surface function.
+// Placed has one that takes the strength from the free value of a placed plant. Data has one that reads Batch.Data. Still has only the same surface function.
 // Wind holds the default "wind" parameter: strength, frequency and two unused components.
-internal sealed record Fixture(string Moved, string Read, string Placed, string Still, string Sky, float[] Wind, float Lift, float[] Times);
+internal sealed record Fixture(string Moved, string Read, string Placed, string Data, string Still, string Sky, float[] Wind, float Lift, float[] Times);
 
 [JsonSerializable(typeof(Fixture))]
 internal partial class FixtureJson : JsonSerializerContext { }
@@ -30,8 +30,13 @@ internal static partial class Program
     // so the gpu and cpu frames agree only if the vertex function runs in every pass. "read" bends them
     // with a vertex function that looks the same numbers up in the surface's and the globals' textures.
     // "compact" draws "gpu" from packed vertices. "placed" puts the same blades on a height function with PlacedPlants.
-    private static SurfaceShader? _moved, _read, _placed, _still, _sky;
+    // "data" writes the bend into Batch.Data each frame, by turns in place and as a new array. "resident" keeps it in a page.
+    private static SurfaceShader? _moved, _read, _placed, _data, _still, _sky;
     private static TerrainFoliage? _foliage;
+    private static ResidentScene? _page;
+    private static Instance[]? _blades;
+    private static Vector4[]? _values;
+    private static Mesh? _blade;
     private static MaterialGlobals? _globals;
     private static readonly Dictionary<int, Vertex[]> _bent = [];
     private static readonly Dictionary<int, Mesh> _meshes = [];
@@ -88,6 +93,7 @@ internal static partial class Program
         _moved ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Moved)));
         _read ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Read)));
         _placed ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Placed)));
+        _data ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Data)));
         _still ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Still)));
         _sky ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Sky)));
         var wind = new Vector4(fixture.Wind[0], fixture.Wind[1], fixture.Wind[2], fixture.Wind[3]);
@@ -134,6 +140,24 @@ internal static partial class Program
             var material = _read.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift)
                 .With("gust", new TextureMap(gust, 0, 33071, 33071, 9728, 9728));
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
+            return scene;
+        }
+        if (mode is "data" or "resident")
+        {
+            _blades ??= blades;
+            bool written = mode == "data";
+            Vector4 Value(int i) => new(_blades![i].Color.X, written ? time : 0, written ? 1 : 0, 1);
+            if (_values == null || frame % 2 == 0 && written) _values = new Vector4[_blades.Length];
+            else if (written) InstanceData.MarkChanged(_values);
+            var batch = new Batch(_blade ??= new Mesh(Blade, BladeIndices)
+                { Shading = _data.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift) }, _blades) { Data = _values };
+            if (written || _page == null) for (int i = 0; i < _values.Length; i++) _values[i] = Value(i);
+            if (written) scene.Batches.Add(batch);
+            else
+            {
+                if (_page == null) (_page = new ResidentScene()).Add(batch);
+                _page.AppendTo(scene);
+            }
             return scene;
         }
         if (mode == "placed")

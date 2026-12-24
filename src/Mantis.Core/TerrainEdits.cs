@@ -89,6 +89,7 @@ public sealed partial class Terrain
     // Validate everything first, so a rejected edit changes nothing.
     private int Write(List<(int X, int Z, float Height)> changes)
     {
+        if (Loose is not null) throw new InvalidOperationException("Dig and pour through the LooseGround. Its surface takes no edits.");
         var next = new List<((int, int) Key, Edit Edit)>();
         int count = EditCount, x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue;
         foreach (var (x, z, height) in changes)
@@ -152,6 +153,7 @@ public sealed partial class Terrain
     /// </summary>
     public void RestoreEdits(ReadOnlySpan<byte> data)
     {
+        if (Loose is not null) throw new InvalidOperationException("Restore the LooseGround instead of its surface.");
         if (data.Length < HeaderBytes || !data.StartsWith("MTR1"u8)) throw new InvalidDataException("Expected an MTR1 terrain edit snapshot.");
         int count = BinaryPrimitives.ReadInt32LittleEndian(data[4..]);
         if (count < 0 || count > EditCapacity || data.Length != HeaderBytes + (long)count * EntryBytes)

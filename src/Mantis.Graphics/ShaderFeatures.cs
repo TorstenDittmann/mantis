@@ -25,6 +25,7 @@ internal enum UnusedFeatures
     Transmission = 1 << 8,
     DebugViews = 1 << 9,
     BakedLight = 1 << 10,
+    SmokeShadows = 1 << 13,
     // These two depend on the material of a draw instead of the pass.
     Scatter = 1 << 11,
     Fiber = 1 << 12
@@ -130,6 +131,8 @@ public partial class GpuHost
         // A start or a cut has nothing to reflect for one frame. The programs of the next frame draw it too.
         if (data[reflections + 13] < .5f && !_awaitsHistory) unused |= UnusedFeatures.ScreenReflections;
         if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        // The setting decides, not the number of puffs, so a first puff needs no other program.
+        if (!_localLights.Smoke.Active) unused |= UnusedFeatures.SmokeShadows;
         // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
         if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
@@ -162,8 +165,7 @@ public partial class GpuHost
         // turns reflections off should not compile another copy of every material. Those
         // branches already test the frame uniforms. Only reuse in the richer -> simpler
         // direction and keep the exact binding layout, including the sun's array dimension.
-        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections | UnusedFeatures.ContactShadows |
-            UnusedFeatures.Transmission);
+        var disabled = variant.Unused & Tested;
         for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
         {
             var richer = variant with { Unused = variant.Unused & ~subset };
@@ -173,6 +175,30 @@ public partial class GpuHost
         }
         _specialized.Add((pipeline, variant), handle = create(variant));
         return handle;
+    }
+
+    // Features that every program with their code tests at run time, so it also draws without them.
+    private const UnusedFeatures Tested = UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
+        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows;
+
+    // Specialized only finds a richer program that came first. When a loading screen prepares a plain title before the
+    // game behind it, each surface would compile twice. Drop the planned programs that a later one can stand in for.
+    private void MergePlannedPrograms()
+    {
+        foreach (var programs in _specialized.GroupBy(p => p.Key.Pipeline).Where(g => g.Skip(1).Any()).ToList())
+            // The plainest first, so that each one ends at a program that stays.
+            foreach (var (key, handle) in programs.OrderByDescending(p => int.PopCount((int)p.Key.Variant.Unused)).ToList())
+            {
+                var (pipeline, variant) = key;
+                nint richer = programs.Where(p => p.Key.Variant != variant && _specialized.ContainsKey(p.Key)
+                    && (p.Key.Variant.Unused & ~variant.Unused) == 0
+                    && p.Key.Variant with { Unused = variant.Unused } == variant
+                    && (variant.Unused & ~p.Key.Variant.Unused & ~Tested) == 0).Select(p => p.Value).FirstOrDefault();
+                if (richer == 0 || !ReplaceGPUPlannedPipeline(_device, handle, richer)) continue;
+                _specialized.Remove(key);
+                _richer[key] = richer;
+                foreach (var other in _richer.Where(r => r.Value == handle).Select(r => r.Key).ToList()) _richer[other] = richer;
+            }
     }
 
     // Destroy a program and any specialized copies of it. ReleasePipeline keeps it for a later request instead.

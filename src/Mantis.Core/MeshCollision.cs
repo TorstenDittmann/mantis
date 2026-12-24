@@ -368,7 +368,14 @@ internal static class MeshCollision
     {
         var mesh = meshPart.Shape.Mesh!;
         var back = Conjugate(meshPart.Rotation);
-        Vector3 o = Rotate(back, from - meshPart.Center), d = Rotate(back, along);
+        if (!Ray(mesh, Rotate(back, from - meshPart.Center), Rotate(back, along), out fraction, out normal)) return false;
+        normal = Rotate(meshPart.Rotation, normal);
+        return true;
+    }
+
+    /// <summary>The same for a line in the mesh's own frame.</summary>
+    public static bool Ray(TriangleMesh mesh, Vector3 o, Vector3 d, out float fraction, out Vector3 normal)
+    {
         ref int[] found = ref Found();
         int hit = -1;
         fraction = 1;
@@ -382,7 +389,7 @@ internal static class MeshCollision
             float t = Dot(mesh.Normals[index], a) / speed;
             if (t >= 0 && (t < fraction || t == fraction && hit < 0)) (fraction, hit) = (t, index);
         }
-        normal = hit < 0 ? default : Rotate(meshPart.Rotation, mesh.Normals[hit]);
+        normal = hit < 0 ? default : mesh.Normals[hit];
         return hit >= 0;
     }
 }

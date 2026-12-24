@@ -7,7 +7,13 @@ namespace Mantis.Core;
 /// One wheel of a <see cref="VehicleDesign"/>. The position is the hub in the chassis frame while the vehicle stands on
 /// level ground. A handbrake locks only the wheels that have it.
 /// </summary>
-public readonly record struct VehicleWheel(Vector3 Position, float Radius, bool Steered = false, bool Driven = true, bool Handbrake = false);
+public readonly record struct VehicleWheel(Vector3 Position, float Radius, bool Steered = false, bool Driven = true, bool Handbrake = false)
+{
+    /// <summary>
+    /// Width of the tread, which sets the width of its ruts in <see cref="LooseGround"/>. Zero presses with the round shape of a sphere.
+    /// </summary>
+    public float Width { get; init; }
+}
 
 /// <summary>
 /// The controls of one tick. Throttle runs from full reverse at -1 to full forward at 1, and brakes first while the
@@ -114,6 +120,7 @@ public sealed class Vehicle
             float density = mass / (4f / 3 * MathF.PI * wheel.Radius * wheel.Radius * wheel.Radius);
             _bodies[i] = world.Add(RigidMotion.Dynamic, [RigidShape.Sphere(wheel.Radius, density: density)],
                 position + Rotate(chassis.Orientation, wheel.Position), chassis.Orientation, design.Grip);
+            if (wheel.Width > 0) world.SetTread(_bodies[i], wheel.Width);
             // Each spring is as stiff as its load asks for, so the vehicle stands level.
             float carried = _share[i] * chassis.Mass;
             _joints[i] = world.AddWheel(Chassis, _bodies[i], axle, up, carried * omega * omega, 2 * design.SuspensionDamping * carried * omega,
@@ -275,7 +282,8 @@ public sealed class Vehicle
         if (d.Chassis is not { Count: > 0 }) throw new ArgumentException("A vehicle needs a chassis.", nameof(d));
         if (d.Wheels is not { Count: > 0 }) throw new ArgumentException("A vehicle needs wheels.", nameof(d));
         foreach (var wheel in d.Wheels)
-            if (!Physics3D.Finite(wheel.Position) || !(wheel.Radius > 0) || !float.IsFinite(wheel.Radius)) throw new ArgumentException("Expected finite wheels with a radius.", nameof(d));
+            if (!Physics3D.Finite(wheel.Position) || !(wheel.Radius > 0) || !float.IsFinite(wheel.Radius) || !(wheel.Width >= 0 && wheel.Width <= 2 * wheel.Radius))
+                throw new ArgumentException("Expected finite wheels with a radius, and no tread wider than its wheel is high.", nameof(d));
         foreach (float value in (ReadOnlySpan<float>)[d.WheelMass, d.Grip, d.SuspensionDamping, d.Bump, d.Droop, d.Acceleration, d.ReverseSpeed, d.Braking, d.Coasting])
             if (!float.IsFinite(value) || value < 0) throw new ArgumentException("Expected finite tuning values that are not negative.", nameof(d));
         if (!(d.SuspensionHertz > 0) || !float.IsFinite(d.SuspensionHertz) || !(d.TopSpeed > 0) || !float.IsFinite(d.TopSpeed) || !(d.SteerSpeed > 0) || !(d.Cornering > 0))

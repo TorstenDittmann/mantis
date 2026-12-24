@@ -62,11 +62,14 @@ public sealed partial class ProjectGame
             Phase.Escape => stage.Draw(At(Min(74.9f, Launch + .02f + frame.Ticks / 60)), aspect),
             _ => stage.DrawRace(frame, race, aspect)
         };
-        // The faintest glow stands in between two flashes. Without it every shader has a second version for the first one.
-        scene.Weather = (scene.Weather ?? new()) with { Lightning = Max(scene.Weather?.Lightning ?? 0, 1e-5f) };
+        Glow(scene);
         (_hud ??= new()).Draw(scene, aspect, race, frame);
         return scene;
     }
+
+    // The faintest glow stands in between two flashes. Without it every shader has a second version for the first one.
+    private static void Glow(Scene scene) =>
+        scene.Weather = (scene.Weather ?? new()) with { Lightning = Max(scene.Weather?.Lightning ?? 0, 1e-5f) };
 
     // Ticks of the recorded run that show something for the first time. tests/spanbreaker-smoke.cs finds what is missing.
     private static readonly int[] Firsts = [40, 280, 700, 1360, 1640, 1960, 2280, 2440, 2800, 3280, 3600];
@@ -82,5 +85,10 @@ public sealed partial class ProjectGame
             for (; scout.race.Clock < first; scout.Remember()) scout.race.Step(CommandReplay.Inputs[scout.race.Clock].Input);
             yield return scout.Draw(is3D, aspect, 0, 1);
         }
+        // The film's last shot reflects. The film draws the camera's depth for that apart from its motion, with shaders
+        // that the race does not use.
+        var film = _stage.Draw(At(67), aspect);
+        Glow(film);
+        yield return film;
     }
 }

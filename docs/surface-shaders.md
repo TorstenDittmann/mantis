@@ -26,6 +26,7 @@ void surface(inout Surface s, SurfaceInput i) {
 | `vec3 baseColor`, `float alpha` | Material base color × vertex color × packed or [surface](#read-surface-maps) base map | Clamped to [0, 1] |
 | `vec3 normal` | World normal, perturbed by a packed or surface normal map | Normalized. Zero keeps the input normal. |
 | `float metallic`, `float roughness` | Factors × packed ORM map or surface metallic-roughness map | Clamped. Roughness has a 0.045 floor. |
+| `float specular` | 1 | Clamped to [0, 1]. Scales the white highlight of a surface that is not metal. See [Dull the highlight](#dull-the-highlight). |
 | `float occlusion` | Ambient occlusion with `OcclusionStrength` applied | Clamped to [0, 1]. Scales ambient and environment light. |
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
 | `vec3 translucency` | [`Translucency`](materials.md#let-light-through-leaves-and-cloth) of the factors | Clamped to [0, 1]. Set zero for bark next to leaves. |
@@ -44,6 +45,18 @@ void surface(inout Surface s, SurfaceInput i) {
 | `data` | `Batch.Data` of this instance, or zero. See [Override per instance](#override-per-instance). |
 
 The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, `rainShelter(vec3)` and `snowShelter(vec3)` for [shelter from the weather](weather.md#draw-your-own-drops), and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
+
+## Dull the highlight
+
+A surface that is not metal reflects 4% of the light that hits it straight on, and everything at a grazing angle. That holds for smooth plastic, but not for a crown of leaves or a mat of moss, whose many small gaps swallow the light. Against the sun they get a pale rim. Lower `s.specular` to take that reflection back, down to none at 0.
+
+```glsl
+void surface(inout Surface s, SurfaceInput i) {
+    s.specular = .3;
+}
+```
+
+It scales the reflection of the sun, lamps, the environment and the screen alike, and the light that no longer reflects goes into the color of the surface. It is the specular factor of glTF's `KHR_materials_specular`. The highlight of hair follows it too. Metals keep theirs, and so do water and snow that [weather](weather.md) puts on the surface.
 
 ## Specialize a procedural surface
 
@@ -109,6 +122,8 @@ mantis run --verify --expect-complete
 
 `prepare` compiles the function to SPIR-V with glslang and translates it to one WGSL module with naga, which the browser and the desktop both run. It writes `Assets/Prepared/<hash>.surface` and reports `surfacesCompiled` and `shaderTools`. The hash covers the source, parameter defaults, the asset ID and the engine template. An unchanged recipe reuses the prepared file without starting either compiler, so other machines and CI only need the committed `Assets/`. Games and exports never contain a compiler.
 
+Prepared files belong to the version of Mantis that wrote them. When an update changes the engine template in a way that old files cannot follow, the game stops at the first of them and asks for `mantis prepare`. Commit the new files together with the update.
+
 A [game-owned host](game-loop.md#prepare-and-watch-with-the-cli) prepares its functions the same way with `mantis prepare --project DIR`, checks them with `mantis check --project DIR` and edits them live with `mantis play --watch --project DIR`. [Picket](../samples/Picket/Art/turf.glsl) draws its ground with an unlit function that reads a global.
 
 A compile error fails preparation and leaves the previous assets in place. Diagnostics name the source file and line, for example `Art/copper.glsl:7: 'noise3' : no matching overloaded function found`. Lines reported as `engine template` usually mean a parameter name or macro collides with template code.
@@ -156,7 +171,7 @@ var monitor = new Mesh(screenVertices, screenIndices)
 - The material factors must not have a packed `Region`, as with any surface maps.
 - `Mask` cutouts discard before the function runs, using the sampled base alpha. With `Blend`, the function's `alpha` is the output alpha. Shadows use the shared cutout program, so they follow the base map, not the function.
 - `Instance.Color` reaches the function as `i.instance` and tints neither the base color nor the cutout, also in shadows.
-- Each shader keeps a separate program for meshes with maps. `mantis prepare` compiles both forms. A surface prepared by an older SDK still draws without maps. A scene that gives it maps is rejected until you run `mantis prepare` again.
+- Each shader keeps a separate program for meshes with maps. `mantis prepare` compiles both forms.
 
 ## Move vertices
 
@@ -189,10 +204,11 @@ Add it to the surface in `Art/prepare.json`. The vertex function reads the same 
 | `transform` | The instance's `mat4` model transform. `length(i.transform[1].xyz)` is its scale along local Y. For plants of a [`TerrainFoliage`](terrain.md#scatter-plants), `transform[3].w` is the plant's `Value`, otherwise 1. |
 | `uv`, `color` | Vertex texture coordinates and color |
 | `instance` | `Instance.Color` of this draw, as in the surface function |
+| `data` | `Batch.Data` of this instance, or zero, as in the surface function. See [Override per instance](#override-per-instance). |
 | `time` | `Lighting.EyeTime.W`, the same seconds the surface function reads |
 | `eye` | The position of the camera that draws the view, `Lighting.EyeTime.xyz`. Shadow passes see the main camera's eye, and a [camera view](camera-views.md) its own. |
 
-The engine compiles the function into every program that draws the mesh: the color and transparent passes, sun cascades, local light shadows, the camera depth prepass that ambient occlusion, contact shadows, fog and soft particles read, the motion vector pass and, for `RenderPass.Accumulate` batches, the accumulation layer. Shadows, occlusion and temporal anti-aliasing therefore follow the moved geometry. The motion pass runs the function twice, with this frame's transform, instance color, seconds and eye and with the previous frame's, so a vertex that moves only because time advanced still gets a motion vector. Parameters are this frame's in both calls.
+The engine compiles the function into every program that draws the mesh: the color and transparent passes, sun cascades, local light shadows, the camera depth prepass that ambient occlusion, contact shadows, fog and soft particles read, the motion vector pass and, for `RenderPass.Accumulate` batches, the accumulation layer. Shadows, occlusion and temporal anti-aliasing therefore follow the moved geometry. The motion pass runs the function twice, with this frame's transform, instance color, data, seconds and eye and with the previous frame's, so a vertex that moves only because time advanced still gets a motion vector. Parameters are this frame's in both calls.
 
 `hash21` and `noise2` are available. The function can also [read 2D textures](#read-textures-in-a-vertex-function). It cannot read the camera's projection or other vertices. A function that reads `i.eye` moves with the camera, so a camera view can see the vertex somewhere other than the main camera does. Keep it a pure function of its inputs and the parameters, so every pass computes the same position. A mesh with `SurfaceMaps` keeps its cutouts: shadows of a moved mesh with maps use the moved positions and the base map's alpha.
 
@@ -362,11 +378,13 @@ scene.Add(new Mesh(vessel.Vertices, vessel.Indices) { Shading = weathered }, row
 
 Use `DynamicInstances` to animate those values without creating new arrays.
 
-When four numbers are not enough, `Batch.Data` passes a second vec4 per instance, one entry for each instance, which the surface or unlit function reads as `i.data`. Batches without it read zero. After writing into an array a batch already drew, call `InstanceData.MarkChanged(array)` so hosts upload it again. Vertex functions cannot read it.
+When four numbers are not enough, `Batch.Data` passes a second vec4 per instance, one entry for each instance, which the surface or unlit function reads as `i.data`. Batches without it read zero. After writing into an array a batch already drew, call `InstanceData.MarkChanged(array)` so hosts upload it again. A [vertex function](#move-vertices) reads the same four numbers as `i.data` in every pass, for example how far a door has opened or when a plant was hit. A change moves the vertices with the right motion vectors, whether the game writes into the array or replaces it.
 
 ```csharp
 scene.Batches.Add(new(crop, plants) { Data = growth });
 ```
+
+A batch whose vertex function reads `i.data` costs a second copy of its instances, which is written again whenever its data or its transforms change. Its transforms must be affine, as `Matrix4x4.Create…` methods make them. Levels of detail of a [resident scene](visibility.md) switch at once in such a batch and do not dissolve.
 
 ## Draw the sky
 
@@ -388,7 +406,7 @@ Turn `Fog` off in its `MaterialState` unless the sky should fade into the haze. 
 - The function reads surface maps only at the mesh's own coordinates. Sample anywhere with [its own textures](#bind-textures), at most four, and two global textures.
 - The surface function runs per pixel. It cannot change depth. Move vertices with a [vertex function](#move-vertices).
 - Each distinct `SurfaceShader` is one program per pass type and material state. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
-- Scene depth and color reads work only in the main camera's transparent pass. Instance data and 3D textures do not reach vertex functions.
+- Scene depth and color reads work only in the main camera's transparent pass. 3D textures do not reach vertex functions.
 - WGSL output is generated by naga. Metal and Direct3D 12 run it through wgpu; neither has been run on hardware in CI yet.
 
 ## Inspect and verify
@@ -401,4 +419,4 @@ The [pixel regression](../tests/surface-smoke.cs) prepares a test function, chec
 
 [The inputs regression](../tests/inputs-smoke.cs) prepares unlit functions that read the camera depth, the opaque world, a 2D, an sRGB and a 3D texture, project globals, instance data with and without `Batch.Data`, and a shaded sky, plus a lit and a vertex function against the same declarations. It checks that bad texture and global recipes fail, then compares every input with a double-precision reference on WebGPU over software Vulkan and in Chromium's WebGPU, single-sampled and multisampled. Run it with `dotnet run tests/inputs-smoke.cs -- --out artifacts/inputs-review`.
 
-[The vertex function regression](../tests/vertex-smoke.cs) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades with the vertex function, with one that reads the same numbers from textures, and on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `dotnet run tests/vertex-smoke.cs -- --out artifacts/vertex-review`.
+[The vertex function regression](../tests/vertex-smoke.cs) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades with the vertex function, with one that reads the same numbers from textures, with one that reads them from `Batch.Data`, and on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `dotnet run tests/vertex-smoke.cs -- --out artifacts/vertex-review`.

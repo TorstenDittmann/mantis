@@ -1,3 +1,5 @@
+import { $, player } from './page.js';
+
 // Standard gamepad order. Codes identify positions, independent of printed labels.
 const padKeys = ['PadSouth', 'PadEast', 'PadWest', 'PadNorth', 'PadLeftShoulder', 'PadRightShoulder',
     'PadLeftTrigger', 'PadRightTrigger', 'PadBack', 'PadStart', 'PadLeftStick', 'PadRightStick',
@@ -10,8 +12,8 @@ const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
     const { buttons, current, escapePauses, party, render } = settings(game);
-    const hint = document.querySelector('#look-hint');
-    const help = document.querySelector('#bindings');
+    const hint = $('#look-hint');
+    const help = $('#bindings');
     const editor = document.createElement('input');
     editor.id = 'text-entry';
     editor.hidden = true;
@@ -191,7 +193,8 @@ export function bindCommands(canvas, game, host) {
         if (code === 'Tab' && e.target !== canvas) return;
         if (bound(code)) {
             if (!e.repeat && host.activate()) hold(code);
-        } else if (code === 'KeyP') {
+        } else if (player) return;
+        else if (code === 'KeyP') {
             if (!e.repeat) host.pause();
         } else if (code === 'Backspace') {
             if (!e.repeat) host.restart();
@@ -229,7 +232,8 @@ export function bindCommands(canvas, game, host) {
             if (escapePauses && host.active()) pause();
         }
         else if (!host.active()) document.exitPointerLock();
-        hint.textContent = locked() ? 'Esc to release' : 'Click to look';
+        if (player) document.body.classList.add('looked');
+        else hint.textContent = locked() ? 'Esc to release' : 'Click to look';
     });
     canvas.oncontextmenu = e => e.preventDefault();
     canvas.onmousedown = e => {
@@ -241,7 +245,7 @@ export function bindCommands(canvas, game, host) {
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
         if (bound('Mouse' + e.button)) hold('Mouse' + e.button);
-        if (locked() || requesting) return;
+        if (locked() || requesting || canvas.dataset.pointer === 'free') return;
         if (!canvas.requestPointerLock) return denied();
         requesting = true;
         try { canvas.requestPointerLock()?.catch(denied); }
@@ -249,7 +253,7 @@ export function bindCommands(canvas, game, host) {
     };
     window.addEventListener('mouseup', e => letGo('Mouse' + e.button));
     window.addEventListener('mousemove', e => {
-        if (locked() || ((e.buttons & 3) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
+        if (locked() || (((e.buttons & 3) || canvas.dataset.pointer === 'follow' && host.active()) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
             look(e.movementX, e.movementY);
     });
 
@@ -285,14 +289,15 @@ export function bindCommands(canvas, game, host) {
         };
     }
 
-    document.querySelector('#keys').onclick = () => {
+    $('#keys').onclick = () => {
         resume = host.playing();
         if (resume) host.pause();
         clear();
         render();
         help.showModal();
     };
-    help.onclose = () => { if (resume) host.pause(); };
+    // This arrives with the browser's next picture. A key pressed before it already continued the game.
+    help.onclose = () => { if (resume && !host.playing()) host.pause(); };
     return { clear, poll, advance, syncText };
 }
 
@@ -300,7 +305,7 @@ function settings(game) {
     const { players, party, choices, buttons, escapePauses } = JSON.parse(game.CommandOptions());
     // The player whose bindings the dialog shows.
     let player = 0;
-    const get = id => document.getElementById(id);
+    const get = id => $('#' + id);
     const list = get('binding-list'), message = get('binding-message');
     const current = Object.create(null);
     const isPad = code => code.startsWith('Pad');
