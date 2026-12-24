@@ -85,7 +85,7 @@ internal sealed class Surroundings
             Put(_tanker, CreateRotationX(.05f * Sin(t * .37f)) * CreateRotationZ(.03f * Sin(t * .29f + 1)) * CreateRotationY(-Tanker.Heading) * CreateTranslation(Tanker.Place.X, lift - .5f, Tanker.Place.Y));
         }
         if (x is > 850 and < 3300 && now.Stage != Stage.Open)
-            for (int i = 0; i < Spouts.Count; i++) Spout(scene, Spouts.Place(i, 0 * i + now.Clock), i, eye, x);
+            for (int i = 0; i < Spouts.Count; i++) Spout(scene, Spouts.Place(i, now.Clock), i, eye, x);
         foreach (var (place, red) in Buoys)
         {
             if (Abs(place.X - x) > 1000) continue;
@@ -131,7 +131,7 @@ internal sealed class Surroundings
 
     private void Spout(Scene scene, Vector2 place, int i, Vector3 eye, float ship)
     {
-        const float Wide = 112, Top = 430;
+        const float Wide = 148, Top = 430;
         // They come down from the clouds as the ship gets near.
         float strength = Sea.Smooth(850, 1250, ship) * Sea.Smooth(3300, 3000, ship);
         var to = new Vector2(place.X - eye.X, place.Y - eye.Z);

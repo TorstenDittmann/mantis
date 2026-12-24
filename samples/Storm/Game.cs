@@ -366,8 +366,8 @@ public sealed partial class ProjectGame() : CommandGame(96)
         now.Ship.Place += now.Ship.Beam * (swept * 2.2f * Moment);
         Cargo.Advance(now.Ship, Before.Ship, sea, _gale, green);
 
-        // Water that hits the bridge windows: from the bow in a dive, or torn up by a spout.
-        float hit = MathF.Max(Math.Clamp((now.Ship.BowDepth - 18.5f) * .22f, 0, 1), Math.Clamp(MathF.Abs(swept) * 1.2f - .3f, 0, 1));
+        // Water that hits the bridge windows: from the bow in a dive, or torn up by a spout. The spout leaves enough to see it by.
+        float hit = MathF.Max(Math.Clamp((now.Ship.BowDepth - 18.5f) * .22f, 0, 1), Math.Clamp(MathF.Abs(swept) * .6f - .2f, 0, .4f));
         if (Before.Ship.BowDepth < 11 && now.Ship.BowDepth >= 11 && now.Ship.BowSpeed > 1.5f)
         {
             // The bow goes in and throws water to both sides.
