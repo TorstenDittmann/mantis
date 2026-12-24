@@ -81,11 +81,12 @@ public sealed class ResolveEffect
 {
     private readonly Vector4[] _values;
 
-    internal ResolveEffect(ResolveShader shader, Vector4[] values)
+    internal ResolveEffect(ResolveShader shader, Vector4[] values, int distanceLayer = 0)
     {
         for (int i = 0; i < values.Length; i++) PreparedProgram.Finite(values[i], nameof(values), "resolve");
         Shader = shader;
         _values = values;
+        DistanceLayer = distanceLayer;
     }
 
     public ResolveShader Shader { get; }
@@ -100,9 +101,27 @@ public sealed class ResolveEffect
     {
         var values = (Vector4[])_values.Clone();
         values[Shader.IndexOf(parameter)] = value;
-        return new ResolveEffect(Shader, values);
+        return new ResolveEffect(Shader, values, DistanceLayer);
     }
 
     /// <inheritdoc cref="With(string, Vector4)"/>
     public ResolveEffect With(string parameter, float value) => With(parameter, new Vector4(value, 0, 0, 0));
+
+    /// <summary>
+    /// Return a new effect that takes the fog of <see cref="Scene.Atmosphere"/> at its own distance. Without this it takes
+    /// the fog of the opaque surface behind it, so smoke in front of a distant hill fades with the hill. One channel of the
+    /// accumulation layer holds a weight and another the weight times the distance from the eye, summed over the splats.
+    /// </summary>
+    /// <param name="distance">The channel of weight times distance, 0 to 3.</param>
+    /// <param name="weight">The channel of the weight, 0 to 3.</param>
+    public ResolveEffect AtDistance(int distance = 1, int weight = 0)
+    {
+        if (distance is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(distance), "Expected a channel from 0 to 3.");
+        if (weight is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(weight), "Expected a channel from 0 to 3.");
+        if (distance == weight) throw new ArgumentException("The distance and the weight need channels of their own.");
+        return new ResolveEffect(Shader, _values, 1 + distance + 4 * weight);
+    }
+
+    // Zero, or the two channels of AtDistance as the fog program reads them.
+    internal int DistanceLayer { get; }
 }

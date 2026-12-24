@@ -671,6 +671,8 @@ try
         var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
         var gpuOverlaps = new double[gpuTotals.Length];
         var gpuFrames = new int[gpuTotals.Length];
+        double gpuBetween = 0;
+        int gpuBetweenFrames = 0;
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
@@ -713,6 +715,7 @@ try
                     gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
                     gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
                 }
+            if (host.GpuBetweenPassesMs is double between) { gpuBetween += between; gpuBetweenFrames++; }
             totalUploadBytes += host.UploadedBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
@@ -825,6 +828,7 @@ try
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
             ["gpuOverlaps"] = GpuStages(stage => gpuFrames[(int)stage] == 0 ? null : gpuOverlaps[(int)stage] / gpuFrames[(int)stage]),
+            ["gpuBetweenMs"] = gpuBetweenFrames == 0 ? null : gpuBetween / gpuBetweenFrames,
             ["gpuLoss"] = GpuStages(stage => host.GpuStageLoss(stage)),
             ["localLights"] = new JsonObject
             {
