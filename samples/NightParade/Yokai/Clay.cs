@@ -166,7 +166,7 @@ internal sealed class Flesh
     }
 
     /// <summary>A net of points over u and v from 0 to 1, seen from both sides.</summary>
-    public void Sheet(int columns, int rows, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, Func<float, float, Vector2> facts, bool flip = false)
+    public void Sheet(int columns, int rows, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, Func<float, float, Vector2> facts, bool flip = false, Func<Vector3, bool>? gone = null)
     {
         int wide = columns + 1, first = _vertices.Count; var at = new Vector3[wide * (rows + 1)];
         for (int r = 0; r <= rows; r++) for (int c = 0; c <= columns; c++) at[r * wide + c] = point(c / (float)columns, r / (float)rows);
@@ -176,7 +176,7 @@ internal sealed class Flesh
             var n = Vector3.Cross(across, along); n = n.LengthSquared() < 1e-20f ? Vector3.UnitY : Vector3.Normalize(n); if (flip) n = -n; float u = c / (float)columns, v = r / (float)rows; var p = at[r * wide + c];
             _vertices.Add(new(p, n, paint(u, v, p), facts(u, v))); _weights.Add(Weigh(hold(u, v)));
         }
-        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) { uint a = (uint)(first + r * wide + c), b = a + (uint)wide; _indices.AddRange(flip ? [a, b, b + 1, a, b + 1, a + 1] : [a, a + 1, b + 1, a, b + 1, b]); }
+        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) { if (gone?.Invoke((at[r * wide + c] + at[(r + 1) * wide + c + 1]) / 2) == true) continue; uint a = (uint)(first + r * wide + c), b = a + (uint)wide; _indices.AddRange(flip ? [a, b, b + 1, a, b + 1, a + 1] : [a, a + 1, b + 1, a, b + 1, b]); }
     }
 
     public SkinPart Part(string name, ShaderMaterial? look, (Vector3 At, Quaternion Turn)[] bind) => Part(name, look, bind, new Mesh([.. _vertices], [.. _indices]), [.. _joints], [.. _weights]);
