@@ -17,6 +17,8 @@ foreach (string file in Directory.GetFiles(here, "*.glsl", SearchOption.AllDirec
         string to = Path.ChangeExtension(file, ".generated.glsl"), text = string.Join('\n', lines.Select(l => l.StartsWith("//+ ", StringComparison.Ordinal) ? File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, l[4..].Trim())) : l)) + "\n";
         if (!File.Exists(to) || File.ReadAllText(to) != text) File.WriteAllText(to, text);
     }
+// The surfaces that everybody shares are grown from numbers. It pours only what is missing or older than its recipe.
+{ using var pour = System.Diagnostics.Process.Start("dotnet", ["run", Path.Combine(here, "foundry", "foundry.cs")]); pour.WaitForExit(); if (pour.ExitCode != 0) throw new InvalidOperationException("The foundry failed."); }
 // A piece that keeps its photographed surfaces as small JPEGs packs them with its own forge.cs, once in each checkout.
 foreach (string forge in Directory.GetFiles(here, "forge.cs", SearchOption.AllDirectories))
 {
