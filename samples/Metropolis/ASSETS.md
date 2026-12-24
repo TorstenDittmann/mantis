@@ -1,6 +1,6 @@
 # The Metropolis assets
 
-Every imported asset is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so the sample can be redistributed without conditions. The credits are a courtesy.
+Every imported model, scan and clip is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The credits are a courtesy. The letters on the signs come from typefaces under the [SIL Open Font License](https://openfontlicense.org/), which puts no conditions on pictures made with them. The typefaces themselves are not in the repository. So the sample can be redistributed without conditions.
 
 ## People
 
@@ -20,21 +20,47 @@ Every imported asset is public domain under [CC0 1.0](https://creativecommons.or
 samples/Metropolis/Art/people.sh blender PACKS AnimationLibrary_Godot_Standard.glb samples/Metropolis/Assets
 ```
 
-## Buildings, vehicles and street furniture
+## Vehicles and street furniture
 
-All of these are models from [tevy.dev](https://tevy.dev) (CC0), version 1: `mixed-tenant-block`, `karaoke-building`, `pencil-building`, `izakaya-front`, `noodle-shop`, `corner-shop-block`, `apartment-block`, `office-tower`, `lattice-tv-tower`, `elevated-expressway-straight`, `elevated-expressway-ramp`, `horizontal-traffic-signal`, `walk-signal`, `city-street-lamp`, `highway-street-light`, `pedestrian-guardrail-straight`, `glass-bus-shelter`, `vending-machine-bank`, `city-litter-bin`, `concrete-planter`, `ginkgo-tree`, `giant-led-screen-corner`, `red-paper-lantern-string`, `vertical-sign-set`, `skate-helmet`, `motor-scooter`, `delivery-scooter`, `city-taxi`, `hatchback`, `estate-car`, `suv`, `kei-van`, `delivery-van` and `non-step-city-bus`.
+These are models from [tevy.dev](https://tevy.dev) (CC0), version 1: `lattice-tv-tower`, `elevated-expressway-straight`, `horizontal-traffic-signal`, `walk-signal`, `city-street-lamp`, `highway-street-light`, `pedestrian-guardrail-straight`, `vending-machine-bank`, `city-litter-bin`, `concrete-planter`, `ginkgo-tree`, `red-paper-lantern-string`, `skate-helmet`, `motor-scooter`, `delivery-scooter`, `city-taxi`, `hatchback`, `estate-car`, `suv`, `kei-van`, `delivery-van` and `non-step-city-bus`.
 
 The number in a file name is its level of detail at the source. [Art/models.mjs](Art/models.mjs) downloads a level and writes a plain GLB with JPEG or PNG pictures. [Art/vehicles.mjs](Art/vehicles.mjs) packs each vehicle into one body and one wheel for two levels, with the colors in the vertices, so that each vehicle type draws at once. They are Node scripts because the Meshopt and Basis decoders are JavaScript libraries. `node Art/models.mjs OUT kei-van:1 kei-van:2` and `node Art/vehicles.mjs OUT Assets kei-van:1:2` rebuild the same bytes as the checked-in file.
 
-## Ground
+These are scanned models from [Poly Haven](https://polyhaven.com/models) (CC0): `bar_chair_round_01`, `cardboard_box_01`, `exterior_aircon_unit`, `plastic_crate_02`, `potted_plant_01`, `potted_plant_02`, `security_camera_01`, `standing_chalkboard_01`, `trashbag`, `utility_box_01`, `utility_box_02` and `water_manhole_cover`. [Art/props.py](Art/props.py) downloads and reduces them in Blender 4.5. It also takes the photos of goods for the posters, from the Poly Haven models it lists under `ARTICLES`.
 
-| Use | Texture | Source |
-| --- | --- | --- |
-| Roads | `asphalt_02` | [Poly Haven](https://polyhaven.com/a/asphalt_02) |
-| Pavements, kerbs and concrete | `concrete_pavement_02` | [Poly Haven](https://polyhaven.com/a/concrete_pavement_02) |
+```sh
+blender -b --python samples/Metropolis/Art/props.py -- CACHE samples/Metropolis/Assets CACHE/articles
+```
 
-Each has its color in one picture, and its normal and roughness together in a second one.
+## Walls and ground
+
+[tools/metropolis-pictures.cs](../../tools/metropolis-pictures.cs) downloads these scans from [Poly Haven](https://polyhaven.com/textures) (CC0). The color goes into one picture. The normal and roughness go into a second one that ends in `-detail`.
+
+| Picture | Scan |
+| --- | --- |
+| `asphalt` | `asphalt_02` |
+| `paving` | `concrete_pavement_02` |
+| `tile-white`, `tile-dark`, `tile-red` | `long_white_tiles`, `rectangular_facade_tiles`, `exterior_wall_cladding_02` |
+| `granite`, `concrete`, `plaster` | `granite_tile_03`, `concrete_wall_006`, `painted_plaster_wall` |
+| `panel`, `shutter` | `concrete_tile_facade`, `painted_metal_shutter` |
+| `corrugated`, `bitumen` | `corrugated_iron_02`, `bitumen` |
+
+## Rooms, far towers and signs
+
+The same script makes three more sheets.
+
+| Picture | Made from |
+| --- | --- |
+| `rooms` | Sixteen [Poly Haven panoramas](https://polyhaven.com/hdris) (CC0): `comfy_cafe`, `warm_bar`, `phone_shop`, `decor_shop`, `witsand_woolshop`, `cowboy_town_saloon`, `warm_restaurant_night`, `gym_01`, `poly_haven_studio`, `hotel_room`, `lythwood_room`, `billiard_hall`, `reading_room`, `yoga_room`, `anniversary_lounge` and `newman_lobby` |
+| `towers`, `towers-night` | [ambientCG](https://ambientcg.com) (CC0) `Facade018B`, `Facade020B`, `Facade021B` and `Facade025B` |
+| `signs` | Drawn by the script with invented names, the photos of goods from `props.py`, the panorama `lythwood_room`, and typefaces from [Google Fonts](https://fonts.google.com) under the SIL Open Font License |
+
+The script expects the typefaces as TTF files in `CACHE/fonts`: Anton, Bebas Neue, Black Ops One, Dela Gothic One, DotGothic16, Hachi Maru Pop, Kaisei Decol, Kaushan Script, Lobster, Mochiy Pop One, Monoton, Noto Sans JP, Oswald, Pacifico, Playfair Display, Potta One, Rampart One, Reggae One, Righteous, RocknRoll One, Shippori Mincho, Train One, Yuji Syuku, Yusei Magic and Zen Kaku Gothic New.
+
+```sh
+dotnet run tools/metropolis-pictures.cs -- CACHE samples/Metropolis/Assets
+```
 
 ## Made by the sample
 
-The road markings, puddles, dirt, far skyline, water, bridge, sky and every sound are generated by the sample's code and the shaders in [Art](Art).
+The houses, shops, bridge, road markings, puddles, dirt, far shore, water, sky and every sound are generated by the sample's code and the shaders in [Art](Art).

@@ -4,7 +4,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float kind = floor(i.color.x + .5);
     vec2 p = abs(i.normal.y) > .5 ? i.position.xz : vec2(i.position.x + i.position.z, i.position.y);
     bool road = kind == 0. || kind == 3.;
-    vec2 at = road ? p / 4.2 : p / 2.4;
+    vec2 at = road ? p / 3. : p / 1.8;
     // A second, turned layer at another scale hides the repeat.
     vec2 far = vec2(at.y * .83 + at.x * .31, at.x * .83 - at.y * .31) * .37;
     vec3 base, more;
@@ -24,12 +24,19 @@ void surface(inout Surface s, SurfaceInput i) {
         base = mix(base, vec3(.06, .058, .055), gum * .7 * step(kind, 1.5));
         base *= mix(1., .6, smoothstep(.5, .85, stain));
     }
+    if (road) {
+        // Trenches that were dug and closed again, with a seam of tar.
+        vec2 lot = floor(p / vec2(9., 13.)), in_lot = fract(p / vec2(9., 13.)), low = vec2(.1 + .4 * hash21(lot), .1 + .4 * hash21(lot + 9.)), high = low + vec2(.12 + .3 * hash21(lot + 3.), .1 + .35 * hash21(lot + 5.));
+        vec2 inside = min(in_lot - low, high - in_lot) * vec2(9., 13.);
+        float rim = min(inside.x, inside.y), dug = step(.45, hash21(lot + 21.));
+        base *= 1. - dug * .3 * smoothstep(0., .05, rim) - dug * .6 * smoothstep(.07, .03, abs(rim + .03 * spot)) * (1. - .4 * fine);
+    }
     if (kind == 2.) base = mix(base, vec3(.36, .35, .33), .55) * (.7 + .4 * spot);
     if (kind == 5.) { base = mix(base, vec3(dot(base, vec3(.33))), .6); slope *= .25; }
     if (kind == 3.) {
         // Thermoplastic paint, cracked and worn off by tyres.
-        float wear = smoothstep(.38, .62, .55 * spot + .35 * fine + .3 * stain - .05 + (1. - d.b) * .25);
-        base = mix(vec3(.66, .65, .6) * (.75 + .3 * broad), base, wear * .85);
+        float wear = smoothstep(.62, .95, .3 * fine + .25 * spot + .25 * stain + (1. - d.b) * .7);
+        base = mix(vec3(.66, .65, .6) * (.75 + .3 * broad), base, wear * .8);
         rough = mix(.6, rough, wear);
         slope *= .35 + .65 * wear;
     }
@@ -40,10 +47,11 @@ void surface(inout Surface s, SurfaceInput i) {
         slope = dome * raised * 1.4;
         rough = .72;
     }
-    float moist = damp.x * smoothstep(.3, .72, broad * .75 + stain * .35);
-    float pool = abs(i.normal.y) > .5 ? damp.x * smoothstep(.79, .86, broad * .62 + stain * .3 + spot * .07 + i.color.y * .22 + (road ? .03 : -.05)) : 0.;
-    base *= 1. - .45 * max(moist, pool);
-    rough = mix(mix(rough, rough * .62, moist), .035, pool);
+    float moist = damp.x * (.45 + .55 * smoothstep(.3, .72, broad * .75 + stain * .35));
+    float pool = abs(i.normal.y) > .5 ? damp.x * smoothstep(.84, .98, broad * .6 + stain * .28 + spot * .06 + (1. - d.b) * .1 + i.color.y * .3 + (road ? 0. : -.06)) : 0.;
+    base *= 1. - .5 * max(moist, pool);
+    // The film of water fills the hollows between the stones first, so the road mirrors lamps as long streaks.
+    rough = mix(mix(rough, .16 + .3 * rough, moist), .05, pool);
     slope *= 1. - .95 * pool;
     s.baseColor = base;
     s.roughness = clamp(rough, .04, 1.);

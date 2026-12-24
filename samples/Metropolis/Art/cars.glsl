@@ -1,5 +1,5 @@
 // Traffic without pictures. The whole part of uv.x is four times the kind of part plus its metalness in thirds, the rest
-// its roughness. uv.y packs the part's color in 565 bits. The vertex color is the place on the vehicle and the baked shade.
+// its roughness. uv.y packs the part's color in 565 bits. The vertex color is the place on the vehicle, uv1.x the baked shade.
 // instance.rgb paints the body and instance.w switches lamps: 1 brake, 2 left, 4 right, 8 lights on, 16 as delivered.
 void surface(inout Surface s, SurfaceInput i) {
     float code = floor(i.uv.x), kind = floor(code / 4.), metal = (code - kind * 4.) / 3.;
@@ -31,7 +31,17 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = mix(base, dust, film * .72);
     s.roughness = mix(rough, .78, film * .85) + .05 * speck;
     s.metallic = metal * (1. - film * .8);
-    s.occlusion = i.color.a;
-    s.baseColor *= .45 + .55 * i.color.a;
+    s.occlusion = i.uv1.x;
+    s.baseColor *= .45 + .55 * i.uv1.x;
+    // Inside a wheel arch nothing shines, and behind the glass it is dark, with the seats as a shadow.
+    float shade = smoothstep(.75, .35, i.uv1.x);
+    s.metallic *= 1. - shade;
+    s.roughness = mix(s.roughness, .9, shade);
+    if (kind == 2.) {
+        float seats = smoothstep(.02, -.1, at.y - (.98 + .14 * sin(at.z * 6.3)));
+        s.baseColor = mix(vec3(.012, .015, .017), vec3(.03, .028, .026), seats) + dust * film * .12;
+        s.metallic = 0.;
+        s.roughness = .07 + .3 * film;
+    }
     s.emissive = dusk.w * glow * (1. - film * .5);
 }

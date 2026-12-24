@@ -58,6 +58,8 @@ public sealed class Life
     public (int Make, int Paint, int Rider)[] Cars { get; }
     /// <summary>Ticks that people wait before they walk on.</summary>
     private readonly int[] _until;
+    /// <summary>For how many ticks someone has stood on the road although they want to leave it.</summary>
+    private readonly int[] _stuck;
     private readonly int[] _ids;
     private readonly bool[] _express;
     private Stance[] _before, _now;
@@ -96,12 +98,13 @@ public sealed class Life
         _carsBefore = [.. _carsNow];
 
         // Boxes that lie in each other are fine for the walkers.
-        Crowd = new(new NavMesh(new NavBody(new(.24f, .85f, .24f), .2f), [.. Town.Floors, .. Town.Buildings]))
+        Crowd = new(new NavMesh(new NavBody(new(.24f, .85f, .24f), .2f), [.. Town.Floors, .. Town.Buildings, .. Town.Posts]))
         {
             LookInterval = density.People > 2000 ? 6 : 4, PlansPerTick = 16, Horizon = 1.3f
         };
         People = new Looks[density.People];
         _until = new int[People.Length];
+        _stuck = new int[People.Length];
         _speed = new float[People.Length];
         _now = new Stance[People.Length];
         for (int i = 0; i < People.Length; i++)
@@ -109,9 +112,9 @@ public sealed class Life
             int figure = _random.Next(Figures);
             // Some of the figures are short, so people of one body differ in height and still look like a crowd.
             People[i] = new(figure, 1 + _random.Next(4000), Heights[figure] * (.96f + .1f * _random.NextSingle()), _random.Next(5) == 0, _random.Next(5) < 3, _random.Next(3) == 0);
-            _speed[i] = 1.05f + .5f * _random.NextSingle();
+            _speed[i] = 1.15f + .4f * _random.NextSingle();
             var at = Somewhere(i);
-            Crowd.Add(at, _speed[i], .27f);
+            Crowd.Add(at, _speed[i], .3f);
             _until[i] = i % 4 == 0 ? _random.Next(900) : 0;
             if (_until[i] == 0) Crowd.SetGoal(i, Somewhere(i));
             _now[i] = new(Crowd[i].Position, _random.NextSingle() * MathF.Tau, 0, _random.NextSingle(), _random.NextSingle() * 20);
@@ -131,10 +134,13 @@ public sealed class Life
         float roll = _random.NextSingle(), t = _random.NextSingle(), u = _random.NextSingle();
         const float kerb = Town.Street / 2 + 1.2f, wall = Town.Street / 2 + Town.Pavement - .5f, walk = Town.KerbHeight;
         if (roll < .3f) return new((t * 2 - 1) * (Town.ArcadeHalf - .7f), walk, wall + u * (Town.Block - 2));
-        float along = kerb + (Town.Block - 2.4f) * (roll < .75f ? u * u : u), across = Between(kerb, wall, t);
+        // Thousands would fill the corners of the scramble until nobody can leave the road, so then more of them live elsewhere.
+        float busy = Density.People > 2000 ? .48f : .75f;
+        // Nobody stops right at the corner, where they would keep others from leaving the road.
+        float along = kerb + 9 + (Town.Block - 11.4f) * (roll < busy ? u * u : u), across = Between(kerb, wall, t);
         int sx = _random.Next(2) * 2 - 1, sz = _random.Next(2) * 2 - 1;
         // The four corners of the scramble and the pavements that lead there.
-        if (roll < .75f) return _random.Next(3) == 0 && sz < 0 ? new(sx * across, walk, sz * along) : new(sx * along, walk, sz * across);
+        if (roll < busy) return _random.Next(3) == 0 && sz < 0 ? new(sx * across, walk, sz * along) : new(sx * along, walk, sz * across);
         int x = _random.Next(Town.West, Town.East), z = _random.Next(Town.North, Town.South);
         var (x0, z0, x1, z1) = Town.Land(x, z);
         float d = across - Town.Street / 2;
@@ -171,6 +177,13 @@ public sealed class Life
             if (pace > .25f) heading += Math.Clamp(Stance.Wrap(MathF.Atan2(step.X, step.Z) - heading) * .16f, -.12f, .12f);
             float walk = last.Walk + Math.Clamp(MathF.Min(1, pace / .7f) - last.Walk, -.07f, .07f);
             _now[i] = new(agent.Position, heading, walk, last.Stride + step.Length(), last.Rest + 1 / 60f);
+            // Someone who finds the pavement full tries another way instead of holding up the traffic.
+            _stuck[i] = pace < .3f && Street.CrossingOf(i) >= 0 ? _stuck[i] + 1 : 0;
+            if (_stuck[i] == 120)
+            {
+                _stuck[i] = _until[i] = 0;
+                Crowd.SetGoal(i, Somewhere(i));
+            }
             if (_until[i] > 0)
             {
                 if (tick >= _until[i])

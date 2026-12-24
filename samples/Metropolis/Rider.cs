@@ -20,7 +20,7 @@ public sealed class Rider
     public static readonly Vector3 Start = new(.7f, Town.KerbHeight, 63), Parked = new(Town.Street / 2 + .55f, Town.KerbHeight, -23.5f);
 
     /// <summary>The way over the town. On foot to the scooter, then between the lanes of the avenue to the water, up the ramp and over the bridge.</summary>
-    private static readonly Vector2[] OnFoot = [new(-.8f, 50), new(1.6f, 36), new(-1.2f, 23), new(-4.6f, 13), new(-7.4f, 8.6f), new(7.4f, -8.2f), new(8.9f, -14), new(8.6f, -23.2f)];
+    private static readonly Vector2[] OnFoot = [new(-.8f, 50), new(1.6f, 36), new(-1.2f, 23), new(-4.7f, 12.8f), new(-7, 10.5f), new(-8, 8.3f), new(7.6f, -8.2f), new(8.9f, -14), new(8.6f, -23.2f)];
     private static readonly Vector2[] Riding =
     [
         new(6.6f, -30), new(3.3f, -44), new(3.2f, -70), new(3.2f, -146), new(3.9f, -153), new(6.4f, -157), new(11, -158.4f), new(20, -158.4f), new(44, -158.4f), new(56, -160.5f), new(63.5f, -164),
@@ -106,7 +106,7 @@ public sealed class Rider
             var to = OnFoot[Math.Min(_next, OnFoot.Length - 1)] - new Vector2(p.X, p.Z);
             if (to.Length() < .8f && _next < OnFoot.Length) _next++;
             // Over the scramble only with enough time left to reach the other side.
-            if (_next == 5 && p.Z > 7.9f && Town.Map.Crossings[^1].Signal is { } light && !(light.At(life.Traffic.Tick) == SignalLight.Green && light.UntilRed(life.Traffic.Tick) > 16.5f * 60))
+            if (_next == 6 && p.Z > 7.9f && Town.Map.Crossings[^1].Signal is { } light && !(light.At(life.Traffic.Tick) == SignalLight.Green && light.UntilRed(life.Traffic.Tick) > 20 * 60))
             {
                 Waits = true;
                 to = default;
@@ -229,7 +229,7 @@ public sealed class Rider
         float ground = Town.Ground(at.X, at.Z, p.Y);
         at.Y = p.Y + Math.Clamp(ground - p.Y, -.05f - Abs(speed) * .003f, .05f + Abs(speed) * .003f);
         float rise = Abs(speed) > .5f ? Atan2(at.Y - p.Y, Abs(speed) * Dt) : 0;
-        _now = new(at, Stance.Wrap(heading), speed, _now.Lean + (Atan(turn * speed / 9.8f) - _now.Lean) * .1f, _now.Steer + (Math.Clamp(turn / (1 + Abs(speed) * .3f), -.6f, .6f) - _now.Steer) * .15f,
+        _now = new(at, Stance.Wrap(heading), speed, _now.Lean + (Math.Clamp(Atan(turn * speed / 9.8f), -.3f, .3f) - _now.Lean) * .1f, _now.Steer + (Math.Clamp(turn / (1 + Abs(speed) * .3f), -.6f, .6f) - _now.Steer) * .15f,
             _now.Pitch + (rise - _now.Pitch) * .1f, _now.Stride, _now.Rolled + speed * Dt, seat);
         if (!Done && Vector3.Distance(at, Town.Lookout) < 9 && Abs(speed) < .3f) Done = true;
     }

@@ -159,45 +159,51 @@ internal sealed class Ground
             for (int i = from; i <= to; i++)
                 foreach (var (d, wet) in ((float, float)[])[(-Town.Street / 2, 1), (-Town.Street / 2 + 1.1f, 0), (0, .15f), (Town.Street / 2 - 1.1f, 0), (Town.Street / 2, 1)]) lines.Add((i * Town.Pitch + d, wet));
             lines.Add((to * Town.Pitch + 200, 0));
+            if (from == Town.North) lines.Insert(1, (Town.Quay, 0));
             return [.. lines.Where(l => l.Item1 >= Town.Quay)];
         }
     }
 
-    /// <summary>The road surface over the bay with its walls, and the wider places where the ramp joins and where one can stop.</summary>
+    /// <summary>The road over the bay, and the ramp up to it.</summary>
     public static Ground Bridge()
     {
         var g = new Ground();
-        const float east = Town.Highway + 9, west = Town.Highway - 9, wide = Town.RampX - 4.25f, y = Town.Deck, wall = .95f;
-        float bay0 = Town.Lookout.Z + 42, bay1 = Town.Lookout.Z - 42;
-        Span(Town.Quay - 12, Town.RampTop, west, true);
-        Span(Town.RampTop, Town.Merge, wide, true);
-        Span(Town.Merge, bay0, west, true);
-        Span(bay0, bay1, wide, true);
-        Span(bay1, Town.DeckNorth, west, true);
-        // Short walls close the wide places.
-        foreach (float z in (float[])[Town.Merge, bay0, bay1]) g.Box(Concrete, new(wide, y - 1.6f, z - .2f), new(west + .3f, y + wall, z + .2f));
+        const float y = Town.Deck, paint = y + .012f;
+        foreach (var (from, to, left) in Spans()) g.Flat(Asphalt, left + .3f, to, Town.Highway + 8.7f, from, y);
         for (float z = Town.Quay - 14; z > Town.DeckNorth; z -= 12)
-            foreach (float x in (float[])[-4.5f, 4.5f]) g.Strip(Paint, new(Town.Highway + x, y + .012f, z), new(Town.Highway + x, y + .012f, z - 5), .16f);
-        foreach (float x in (float[])[-8.3f, 8.3f]) g.Strip(Paint, new(Town.Highway + x, y + .012f, Town.Quay - 12), new(Town.Highway + x, y + .012f, Town.DeckNorth), .18f);
-        g.Strip(Paint, new(Town.Highway, y + .012f, Town.Quay - 12), new(Town.Highway, y + .012f, Town.DeckNorth), .16f);
-        // Piers in the water.
-        for (float z = Town.Quay - 40; z > Town.DeckNorth; z -= 48)
+            foreach (float x in (float[])[-4.5f, 4.5f]) g.Strip(Paint, new(Town.Highway + x, paint, z), new(Town.Highway + x, paint, z - 5), .16f);
+        g.Strip(Paint, new(Town.Highway + 8.3f, paint, Town.Quay - 12), new(Town.Highway + 8.3f, paint, Town.DeckNorth), .18f);
+        foreach (float x in (float[])[-.16f, .16f]) g.Strip(Paint, new(Town.Highway + x, paint, Town.Quay - 12), new(Town.Highway + x, paint, Town.DeckNorth), .13f);
+        // The edge line opens where the ramp joins and becomes a row of short blocks at the lay-by.
+        const float edge = Town.Highway - 8.3f;
+        g.Strip(Paint, new(edge, paint, Town.Quay - 12), new(edge, paint, Town.RampTop), .18f);
+        g.Strip(Paint, new(edge, paint, Town.Merge - 4), new(edge, paint, Bay0 + 2), .18f);
+        g.Strip(Paint, new(edge, paint, Bay1 - 2), new(edge, paint, Town.DeckNorth), .18f);
+        foreach (var (from, to) in ((float, float)[])[(Town.RampTop - 2, Town.Merge), (Bay0, Bay1)])
+            for (float z = from; z > to; z -= 3) g.Strip(Paint, new(edge, paint, z), new(edge, paint, z - 1.4f), .3f);
+        g.Strip(Paint, new(Wide + .75f, paint, Town.RampTop), new(Wide + .75f, paint, Town.Merge + 4), .18f);
+        g.Strip(Paint, new(Wide + .75f, paint, Bay0 - 2), new(Wide + .75f, paint, Bay1 + 2), .18f);
+        // The ramp follows its curve in short pieces.
+        const float step = 2.5f;
+        for (float z = Town.Quay; z > Town.RampTop; z -= step)
         {
-            g.Box(Concrete, new(Town.Highway - 7.5f, y - 3.2f, z - 1.4f), new(Town.Highway + 7.5f, y - 1.6f, z + 1.4f));
-            g.Box(Concrete, new(Town.Highway - 2.2f, -6, z - 1.1f), new(Town.Highway + 2.2f, y - 3, z + 1.1f));
+            float end = MathF.Max(z - step, Town.RampTop), a = Town.RampHeight(z), b = Town.RampHeight(end);
+            Slope(Asphalt, Town.RampX - Town.RampHalf - .4f, Town.RampX + Town.RampHalf + .4f, 0);
+            foreach (float x in (float[])[-3, 3]) Slope(Paint, Town.RampX + x - .08f, Town.RampX + x + .08f, .012f);
+            void Slope(int kind, float x0, float x1, float up) => g.Face(kind, new(x0, a + up, z), new(x1, a + up, z), new(x1, b + up, end), new(x0, b + up, end));
+        }
+        // Arrows on the ramp.
+        for (float z = Town.RampFoot - 14; z > Town.RampTop + 20; z -= 34)
+        {
+            float h0 = Town.RampHeight(z) + .014f, h1 = Town.RampHeight(z - 2.6f) + .014f, h2 = Town.RampHeight(z - 4.6f) + .014f, x = Town.RampX;
+            g.Face(Paint, new(x - .09f, h0, z), new(x + .09f, h0, z), new(x + .09f, h1, z - 2.6f), new(x - .09f, h1, z - 2.6f));
+            g.Face(Paint, new(x - .42f, h1, z - 2.6f), new(x + .42f, h1, z - 2.6f), new(x + .01f, h2, z - 4.6f), new(x - .01f, h2, z - 4.6f));
         }
         return g;
-
-        void Span(float from, float to, float left, bool _)
-        {
-            for (float z = from; z > to + .1f; z -= 40)
-            {
-                float end = MathF.Max(to, z - 40);
-                g.Flat(Asphalt, left + .3f, end, east - .3f, z, y);
-                g.Face(Concrete, new(left, y - 1.6f, end), new(east, y - 1.6f, end), new(east, y - 1.6f, z), new(left, y - 1.6f, z));
-                g.Box(Concrete, new(left, y - 1.6f, end), new(left + .3f, y + wall, z));
-                g.Box(Concrete, new(east - .3f, y - 1.6f, end), new(east, y + wall, z));
-            }
-        }
     }
+
+    /// <summary>The bay beside the lanes, from which one looks at the city.</summary>
+    public const float Bay0 = -585 + 42, Bay1 = -585 - 42, Wide = Town.RampX - 4.25f;
+    /// <summary>The pieces of the bridge from south to north, and how far each reaches to the left.</summary>
+    public static (float From, float To, float Left)[] Spans() => [(Town.Quay - 12, Town.RampTop, Town.Highway - 9), (Town.RampTop, Town.Merge, Wide), (Town.Merge, Bay0, Town.Highway - 9), (Bay0, Bay1, Wide), (Bay1, Town.DeckNorth, Town.Highway - 9)];
 }

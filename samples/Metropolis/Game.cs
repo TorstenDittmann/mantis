@@ -42,7 +42,7 @@ public sealed class ProjectGame : CommandGame
         _density = Math.Abs(Seed % Density.All.Length);
         Rider = new();
         Fill();
-        Hour = 17.42;
+        Hour = 18.24;
         (_yaw, _pitch, _look, _idle, _doneAt, _mountedAt, _steps, _crossed, _climbed) = (0, -.14f, 0, Patience, 0, 0, 0, false, false);
         Alone = true;
         _film.Reset(this);
@@ -77,12 +77,12 @@ public sealed class ProjectGame : CommandGame
         // The camera swings behind the rider when nobody turns it.
         if (Alone || Rider.Mounted && _look > 40 || !Rider.Mounted && _look > 150 && Rider.Now.Speed > .5f)
             _yaw = Stance.Wrap(_yaw + Stance.Wrap(Rider.Now.Heading - _yaw) * (Rider.Mounted ? .05f : .025f));
-        Hour += Math.Clamp(17.42 + 1.02 * Rider.Progress - Hour, 0, .00038);
+        Hour += Math.Clamp(18.24 + .5 * Rider.Progress - Hour, 0, .00038);
         _film.Step(this, _yaw, _pitch);
 
         if ((int)(Rider.Now.Stride / .62f) != (int)(before / .62f)) Emit(new("step", "rider", $"{_steps++ % 2}"));
         int into = Life.Traffic.Tick % Town.ScrambleCycle;
-        if (into < 11 * 60 && into % 75 == 20) Emit(new("call", "scramble", $"{into / 75 % 2}"));
+        if (into < 9 * 60 && into % 75 == 20) Emit(new("call", "scramble", $"{into / 75 % 2}"));
         if (Rider.Mounted && _mountedAt == 0)
         {
             _mountedAt = Tick;
@@ -174,8 +174,8 @@ public sealed class ProjectGame : CommandGame
     {
         _view ??= new();
         yield return _view.Draw(this, _film.Pose, 0, aspect, 1);
-        yield return _view.Draw(this, new(new(4, 2, -20), new(3, 2, -90), .9f), 0, aspect, 1, 17.95);
-        yield return _view.Draw(this, new(Town.Lookout + new Vector3(8, 3, 8), Town.Lookout, .9f), 0, aspect, 1, 18.4);
+        yield return _view.Draw(this, new(new(4, 2, -20), new(3, 2, -90), .9f), 0, aspect, 1, 18.6);
+        yield return _view.Draw(this, new(Town.Lookout + new Vector3(8, 3, 8), Town.Lookout, .9f), 0, aspect, 1, 18.6);
     }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new()).Draw(this, _film.At(blend), _film.Cuts, aspect, blend);

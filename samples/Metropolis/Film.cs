@@ -28,7 +28,7 @@ public sealed class Film
         Vector2 eye = new(camera.Eye.X, camera.Eye.Z), to = new Vector2(player.X, player.Z) - eye, at = new Vector2(person.X, person.Z) - eye;
         if (camera.Eye.Y > person.Y + 3.2f) return false;
         float length = to.Length(), along = Vector2.Dot(at, to) / MathF.Max(length, .01f);
-        return at.Length() < 1.15f || length < 6 && along > 0 && along < length - .5f && MathF.Abs(at.X * to.Y - at.Y * to.X) / length < .42f;
+        return at.Length() < 1.7f || length < 6 && along > 0 && along < length - .5f && MathF.Abs(at.X * to.Y - at.Y * to.X) / length < .42f;
     }
 
     private static float Ease(float t) => (t = Math.Clamp(t, 0, 1)) * t * (3 - 2 * t);

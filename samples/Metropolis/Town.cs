@@ -32,6 +32,8 @@ public static class Town
     /// <summary>The pavement as it is drawn, to the kerb.</summary>
     public static List<PhysicsBox> Paving { get; } = [];
     public static List<PhysicsBox> Buildings { get; } = [];
+    /// <summary>Signal posts and railings, which people walk around.</summary>
+    public static List<PhysicsBox> Posts { get; } = [];
     /// <summary>Ordinary lanes on the ground, for placing vehicles, and the lanes of the expressway.</summary>
     public static List<int> Roads { get; } = [];
     public static List<int> Express { get; } = [];
@@ -39,15 +41,16 @@ public static class Town
     public static List<(Vector3 Foot, Vector3 Way, RoadSignal Signal)> VehicleSignals { get; } = [];
     public static List<(Vector3 Foot, Vector3 Way, RoadSignal Signal)> WalkSignals { get; } = [];
 
-    public const int Cycle = 42 * Second, ScrambleCycle = 48 * Second;
-    private static readonly RoadSignal AcrossTown = new(ScrambleCycle, 22 * Second, 11 * Second, 3 * Second), Avenue = new(ScrambleCycle, 38 * Second, 6 * Second, 3 * Second);
-    /// <summary>Everyone on foot has the whole junction for 20 seconds, eleven of them to start.</summary>
-    public static RoadSignal Scramble { get; } = new(ScrambleCycle, 0, 11 * Second, 9 * Second);
+    public const int Cycle = 42 * Second, ScrambleCycle = 56 * Second;
+    private static readonly RoadSignal AcrossTown = new(ScrambleCycle, 26 * Second, 10 * Second, 3 * Second), Avenue = new(ScrambleCycle, 42 * Second, 7 * Second, 3 * Second);
+    /// <summary>Everyone on foot has the whole junction for 25 seconds, nine of them to start.</summary>
+    public static RoadSignal Scramble { get; } = new(ScrambleCycle, 0, 9 * Second, 16 * Second);
 
     static Town()
     {
         Pave();
         Lay();
+        foreach (var foot in VehicleSignals.Select(s => s.Foot).Concat(WalkSignals.Select(s => s.Foot + s.Way * .5f))) Posts.Add(PhysicsBox.FromBounds(foot + new Vector3(-.1f, -1, -.1f), foot + new Vector3(.1f, 4, .1f)));
         // The first traffic closes the map. From here on nothing changes it, so several towns can share it.
         _ = new Traffic(Map, 0);
     }
@@ -70,6 +73,9 @@ public static class Town
     public static (float X0, float Z0, float X1, float Z1) Land(int x, int z) =>
         (x * Pitch + Street / 2, z * Pitch + Street / 2, (x + 1) * Pitch - Street / 2, (z + 1) * Pitch - Street / 2);
 
+    /// <summary>Where they stand to the right of the middle. There are as many to the left.</summary>
+    public static (Vector3 From, Vector3 To)[] Railings { get; } = [(new(0, KerbHeight, Street / 2 + .3f), new(4.4f, KerbHeight, Street / 2 + .3f)), (new(4.4f, KerbHeight, Street / 2 + .3f), new(6.2f, KerbHeight, 8.9f))];
+
     private static void Pave()
     {
         const float furniture = .95f;
@@ -78,7 +84,7 @@ public static class Town
             {
                 var (x0, z0, x1, z1) = Land(x, z);
                 Paving.Add(Slab(x0, z0, x1, z1, KerbHeight));
-                Ring(x0, z0, x1, z1, furniture, Pavement);
+                Ring(x0, z0, x1, z1, furniture, Pavement - .95f);
                 float inner = Pavement;
                 bool east = x == -1 && z == 0, west = x == 0 && z == 0;
                 Buildings.Add(PhysicsBox.FromBounds(new(west ? ArcadeHalf : x0 + inner, -1, z0 + inner), new(east ? -ArcadeHalf : x1 - inner, 40, z1 - inner)));
@@ -86,11 +92,25 @@ public static class Town
         // The shopping street joins both roads.
         Paving.Add(Slab(-Street / 2, Street / 2, Street / 2, Pitch - Street / 2, KerbHeight));
         Floors.Add(Slab(-Street / 2 - .5f, Street / 2 + furniture, Street / 2 + .5f, Street / 2 + Pavement, KerbHeight));
-        Floors.Add(Slab(-ArcadeHalf + .25f, Street / 2 + Pavement, ArcadeHalf - .25f, Pitch - Street / 2 - Pavement, KerbHeight));
+        Floors.Add(Slab(-ArcadeHalf + .9f, Street / 2 + Pavement, ArcadeHalf - .9f, Pitch - Street / 2 - Pavement, KerbHeight));
         Floors.Add(Slab(-Street / 2 - .5f, Pitch - Street / 2 - Pavement, Street / 2 + .5f, Pitch - Street / 2 - furniture, KerbHeight));
         // The promenade along the water.
         Paving.Add(Slab(West * Pitch - Street / 2, Quay, East * Pitch + Street / 2, Quay + Pavement, KerbHeight));
         Floors.Add(Slab(West * Pitch, Quay + .8f, RampX - 7, Quay + Pavement - furniture, KerbHeight));
+
+        // A diagonal crossing begins on a slant. Without these railings people from the shopping street would step onto it from
+        // the side, where no light holds them back.
+        foreach (int s in (int[])[-1, 1])
+            foreach (var (from, to) in Railings)
+            {
+                int n = (int)MathF.Ceiling(Vector3.Distance(from, to) / .3f);
+                for (int i = 0; i <= n; i++)
+                {
+                    var p = from + (to - from) * ((float)i / n);
+                    p.X *= s;
+                    Posts.Add(PhysicsBox.FromBounds(p - new Vector3(.16f, 1, .16f), p + new Vector3(.16f, 1.1f, .16f)));
+                }
+            }
 
         static void Ring(float x0, float z0, float x1, float z1, float outer, float inner)
         {
@@ -153,8 +173,10 @@ public static class Town
                     Cross(c - side, c + side, width, signal);
                 }
         // Both diagonals of the scramble.
-        const float corner = Street / 2 + 1.1f;
-        foreach (int s in (int[])[-1, 1]) Cross(new(-corner * s, 0, corner), new(corner * s, 0, -corner), 5.2f, Scramble);
+        // They begin exactly at the kerb. Were a piece of pavement on them, people there would count as walking already. Being
+        // narrow, they stay clear of the nearest lane, whose drivers would else stop for everyone who waits.
+        const float corner = Street / 2 + .7f;
+        foreach (int s in (int[])[-1, 1]) Cross(new(-corner * s, 0, corner), new(corner * s, 0, -corner), 3.6f, Scramble);
 
         foreach (float side in (float[])[-6.3f, -2.7f, 2.7f, 6.3f])
             Express.Add(Map.AddLane([new(Highway + side, Deck, DeckSouth), new(Highway + side, Deck, DeckNorth)], Speedway));
@@ -187,8 +209,11 @@ public static class Town
             var p = from - axis * .8f + axis * (length * i / steps);
             float half = width / 2 * .72f;
             bool kerb = MathF.Abs(p.X) > Street / 2 && MathF.Abs(p.Z) > Street / 2;
-            Floors.Add(Slab(p.X - half, p.Z - half, p.X + half, p.Z + half, 0));
-            if (kerb) Floors.Add(Slab(p.X - MathF.Sign(p.X) * .2f, p.Z - MathF.Sign(p.Z) * .2f, p.X + MathF.Sign(p.X) * 2.2f, p.Z + MathF.Sign(p.Z) * 2.2f, KerbHeight));
+            // They keep a gap to the straight crossings, or people would change over in the gutter, where no light holds them back.
+            const float gap = 9;
+            float Keep(float v) => Math.Clamp(v, -gap, gap);
+            Floors.Add(Slab(Keep(p.X - half), Keep(p.Z - half), Keep(p.X + half), Keep(p.Z + half), 0));
+            if (kerb) Floors.Add(Slab(p.X - MathF.Sign(p.X) * .2f, p.Z - MathF.Sign(p.Z) * .2f, Keep(p.X + MathF.Sign(p.X) * 2.2f), Keep(p.Z + MathF.Sign(p.Z) * 2.2f), KerbHeight));
         }
     }
 
@@ -221,8 +246,9 @@ public static class Town
             return new(Math.Clamp(to.X, (wide ? RampX - RampHalf : Highway - DeckHalf) + radius, Highway + DeckHalf - radius), to.Y, MathF.Max(to.Z, -1150));
         }
         to = Vector3.Clamp(to, new(West * Pitch, 0, Quay + .6f), new(East * Pitch, 40, South * Pitch));
-        foreach (var wall in Buildings)
+        foreach (var wall in Buildings.Concat(Posts))
         {
+            if (MathF.Abs(to.X - (wall.Min.X + wall.Max.X) / 2) > 60 || wall.Max.Z < to.Z - 2 || wall.Min.Z > to.Z + 2) continue;
             var near = Vector3.Clamp(to, wall.Min, wall.Max) with { Y = to.Y };
             var off = to - near;
             float distance = off.Length();

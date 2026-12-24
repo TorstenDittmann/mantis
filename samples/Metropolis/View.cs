@@ -61,10 +61,10 @@ internal sealed class View
 
         var ground = assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("asphalt", Files.Jpeg("asphalt")).With("asphaltdetail", Files.Jpeg("asphalt-detail"))
             .With("paving", Files.Jpeg("paving")).With("pavingdetail", Files.Jpeg("paving-detail"));
-        var (towers, lights) = Skyline.Create(assets.Surface("tower").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)), new(75, 12, -470));
+        var (towers, lights) = Skyline.Create(assets.Surface("tower").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("facade", Files.Jpeg("towers")).With("night", Files.Jpeg("towers-night")), new(75, 12, -470));
         _globals.SetTexture("skyline", lights);
         Instance[] here = [new(Identity, Vector4.One)];
-        const float shore = 2200;
+        const float shore = 3000;
         var water = new Mesh([new(new(-shore, -1.6f, Town.Quay + 40), Vector3.UnitY, Vector4.One, default), new(new(shore, -1.6f, Town.Quay + 40), Vector3.UnitY, Vector4.One, default),
             new(new(shore, -1.6f, -shore), Vector3.UnitY, Vector4.One, default), new(new(-shore, -1.6f, -shore), Vector3.UnitY, Vector4.One, default)], [0, 1, 2, 0, 2, 3])
         { Shading = assets.Surface("bay").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f)) };
@@ -84,7 +84,7 @@ internal sealed class View
         _scene.Reflections = new(1, 60, 24, .5f, .32f);
         _scene.Bloom = new(1.15f, .22f, .72f);
         _scene.Temporal = new(.9f) { ShareDepth = true };
-        _scene.Grading = new(.0f, .01f, 1.07f, .95f);
+        _scene.Grading = new(.0f, .01f, 1.13f, 1.02f);
         _scene.HierarchicalDepth = true;
     }
 
@@ -93,72 +93,13 @@ internal sealed class View
     private void Furnish(SurfaceShader city)
     {
         var random = new Random(5);
-        var levels = new Dictionary<string, (Prop Near, Prop Far)>();
-        foreach (var (name, near) in new[] { ("mixed-tenant-block", 0), ("karaoke-building", 0), ("pencil-building", 1), ("izakaya-front", 0), ("noodle-shop", 0), ("corner-shop-block", 0), ("apartment-block", 1), ("office-tower", 1) })
-            levels[name] = (new($"{name}.{near}", city), new($"{name}.2", city));
-        string[] town = ["mixed-tenant-block", "karaoke-building", "pencil-building", "mixed-tenant-block", "pencil-building", "izakaya-front", "noodle-shop", "karaoke-building", "corner-shop-block", "apartment-block"];
-        string[] shops = ["izakaya-front", "karaoke-building", "noodle-shop", "mixed-tenant-block", "izakaya-front", "karaoke-building", "noodle-shop", "pencil-building"];
-
         void Place(Prop prop, Matrix4x4 at, Vector4 color, float from, float until, BatchBounds box)
         {
             foreach (var b in prop.At([new(at, color)]))
                 if (b.Passes != RenderPass.Transparent) _town.Add(b, from, until, box);
                 else if (from == 0) _panes.Add((b, box, until));
         }
-
-        void House(string name, Vector3 middle, Vector3 way, float stretch)
-        {
-            var (near, far) = levels[name];
-            // The front stands on the building line.
-            float tone = .82f + .3f * random.NextSingle(), warm = .05f * (random.NextSingle() - .5f);
-            var color = new Vector4(tone * (1 + warm), tone, tone * (1 - warm), random.NextSingle());
-            Matrix4x4 Stand(Prop p) => CreateTranslation(-(p.Min.X + p.Max.X) / 2, 0, -p.Max.Z) * CreateScale(stretch, 1, 1) * Face(way) * CreateTranslation(middle);
-            float reach = name is "office-tower" or "apartment-block" ? 60 : 50;
-            var box = near.Box(Stand(near));
-            Place(near, Stand(near), color, 0, reach, box);
-            Place(far, Stand(far), color, reach, float.PositiveInfinity, box);
-        }
-
-        // Fill a street front from left to right with houses that share the remaining width.
-        void Row(Vector3 from, Vector3 along, float length, Vector3 way, string[] kinds)
-        {
-            var row = new List<string>();
-            float used = 0;
-            for (int tries = 0; tries < 40; tries++)
-            {
-                var name = kinds[random.Next(kinds.Length)];
-                float width = Width(name);
-                if (row.Count > 0 && row[^1] == name || used + width > length + 1.5f) continue;
-                row.Add(name);
-                used += width;
-            }
-            float stretch = length / used, at = 0;
-            foreach (var name in row)
-            {
-                float width = Width(name) * stretch;
-                House(name, from + along * (at + width / 2), way, stretch);
-                at += width;
-            }
-        }
-        float Width(string name) => levels[name].Near.Max.X - levels[name].Near.Min.X;
-
-        for (int i = 0; i < Town.Buildings.Count; i++)
-        {
-            var b = Town.Buildings[i];
-            float x0 = b.Min.X, x1 = b.Max.X, z0 = b.Min.Z, z1 = b.Max.Z;
-            const float corner = 14.5f;
-            bool west = Abs(x1 + Town.ArcadeHalf) < .1f, east = Abs(x0 - Town.ArcadeHalf) < .1f;
-            // Along the shopping street the small fronts run through. Elsewhere the fronts to the north and south do.
-            if (west) Row(new(x1, 0, z1), -Vector3.UnitZ, z1 - z0, Vector3.UnitX, shops);
-            if (east) Row(new(x0, 0, z0), Vector3.UnitZ, z1 - z0, -Vector3.UnitX, shops);
-            float l = east ? x0 + corner : x0, r = west ? x1 - corner : x1;
-            Row(new(l, 0, z1), Vector3.UnitX, r - l, Vector3.UnitZ, town);
-            Row(new(r, 0, z0), -Vector3.UnitX, r - l, -Vector3.UnitZ, town);
-            if (!west) Row(new(x1, 0, z1 - corner), -Vector3.UnitZ, z1 - z0 - 2 * corner, Vector3.UnitX, town);
-            if (!east) Row(new(x0, 0, z0 + corner), Vector3.UnitZ, z1 - z0 - 2 * corner, -Vector3.UnitX, town);
-        }
-        // High offices look over the roofs in the middle of the blocks.
-        foreach (var b in Town.Buildings) if (random.Next(5) < 3) House("office-tower", new((b.Min.X + b.Max.X) / 2, 0, (b.Min.Z + b.Max.Z) / 2 + 14), Vector3.UnitZ, 1);
+        Raise(city, random);
 
         void Put(Prop prop, Matrix4x4 at, float until, Vector4? color = null) => Place(prop, at, color ?? Vector4.One, 0, until, prop.Box(at));
 
@@ -169,8 +110,8 @@ internal sealed class View
         var treeFar = new Prop("ginkgo-tree.2", null);
         var bin = new Prop("city-litter-bin.2", city, new(1, 0, 0, 0));
         var planter = new Prop("concrete-planter.1", city, new(1, 0, 0, 0));
+        Prop[] boxes = [new("utility_box_01", city, new(.8f, 0, 0, 0)), new("utility_box_02", city, new(.8f, 0, 0, 0))];
         var vending = new Prop("vending-machine-bank.1", city, new(.6f, .5f, 1.2f, 0));
-        var shelter = new Prop("glass-bus-shelter.2", city, new(.6f, .4f, 1, 0));
         for (int x = Town.West; x <= Town.East; x++)
             for (int z = Town.North; z <= Town.South; z++)
                 for (int d = 1; d <= 2; d++)
@@ -187,10 +128,10 @@ internal sealed class View
                         for (int k = 0; k < 3; k++)
                         {
                             float at = 21 + k * 19;
-                            if (Abs(At(at, 0).X - Town.RampX) < 6 && water) continue;
+                            if (Abs(At(at, 0).X - Town.RampX) < 6 && water || Vector3.Distance(At(at, .45f), Rider.Parked) < 5) continue;
                             Put(lamp, Face(-side) * CreateTranslation(At(at, .45f)), 170);
                             var head = At(at, -2.4f) + new Vector3(0, 8.7f, 0);
-                            _lights.Add(LocalLight.Spot(head, new Vector3(1, .74f, .46f) * 190, 15, -Vector3.UnitY, .75f, 1.25f) with { Specular = .5f });
+                            _lights.Add(LocalLight.Spot(head, new Vector3(1, .74f, .46f) * 420, 17, -Vector3.UnitY, .75f, 1.25f) with { Specular = .5f });
                         }
                         for (int k = 0; k < 6 && !under; k++)
                         {
@@ -202,15 +143,30 @@ internal sealed class View
                                 Place(tree, p, Vector4.One, 0, 38, box);
                                 Place(treeFar, p, Vector4.One, 38, 260, box);
                             }
-                            else if (random.Next(4) == 0) Put(random.Next(2) == 0 ? bin : planter, Face(-side) * CreateTranslation(At(at, .55f)), 60);
+                            else if (random.Next(4) == 0 && Vector3.Distance(At(at, .55f), Rider.Parked) > 4) Put(random.Next(4) switch { 0 => boxes[0], 1 => boxes[1], 2 => bin, _ => planter }, Face(-side) * CreateTranslation(At(at, .55f)), 60);
                         }
                         // Rails keep people off the road beside the crossings.
                         for (int k = 0; k < 6; k++)
                             foreach (float from in (float[])[18.4f, 49.4f])
                                 if (!water && !(x == 0 && z == -1 && d == 2 && s == 1 && from > 40)) Put(rail, Face(Town.Way(d + 1)) * CreateTranslation(At(from + k * 2.02f - (d == 1 ? 0 : 2), .3f)), 50);
                         if (random.Next(3) == 0 && !water) Put(vending, Face(side * -1) * CreateTranslation(At(28 + random.Next(20), Town.Pavement - .5f)), 90);
-                        if (d == 1 && random.Next(4) == 0 && !water) Put(shelter, Face(-side) * CreateTranslation(At(40, 1.3f)), 90);
                     }
+                }
+
+        // Covers of the drains and cables in the road.
+        var cover = new Prop("water_manhole_cover", city, new(.4f, 0, 0, 0));
+        foreach (int id in Town.Roads)
+            for (int k = 0; k < 3; k++)
+                Put(cover, CreateRotationY(random.NextSingle() * 6) * CreateTranslation(Town.Map.Lanes[id].At(6 + 50 * random.NextSingle()) + new Vector3(0, -cover.Max.Y + .012f, 0) + Vector3.UnitX * (random.NextSingle() - .5f)), 60);
+
+        // High lamps over every junction.
+        for (int x = Town.West; x <= Town.East; x++)
+            for (int z = Town.North; z <= Town.South; z++)
+                foreach (var (sx, sz) in ((int, int)[])[(-1, -1), (1, -1), (-1, 1), (1, 1)])
+                {
+                    if (x == 1) continue;
+                    var corner = Town.Junction(x, z) + new Vector3(sx * 4.6f, 9.5f, sz * 4.6f);
+                    _lights.Add(LocalLight.Spot(corner, new Vector3(1, .82f, .6f) * (x == 0 && z == 0 ? 520 : 330), 19, -Vector3.UnitY, .7f, 1.3f) with { Specular = .5f });
                 }
 
         // Lanterns and signs over the shopping street.
@@ -221,38 +177,14 @@ internal sealed class View
                 Put(lantern, CreateScale(1.02f, 1, 1) * CreateTranslation(-Town.ArcadeHalf + k * 3.73f, 5.4f + .3f * Sin(z), z), 80);
             _lights.Add(LocalLight.Point(new(0, 4.4f, z), new Vector3(1, .36f, .12f) * 16, 9) with { Specular = .4f });
         }
-        var signs = Files.Scene("vertical-sign-set.1").Nodes.Where(n => n.MeshIndex >= 0).Select(n => n.Name)
-            .Select(n => new Prop("vertical-sign-set.1", city, new(.6f, .35f, 1.15f, 0), k => k == n)).ToArray();
-        void Sign(Vector3 wall, Vector3 way)
-        {
-            var sign = signs[random.Next(signs.Length)];
-            Put(sign, CreateTranslation(-(sign.Min.X + sign.Max.X) / 2, -sign.Min.Y, -sign.Min.Z) * Face(way) * CreateTranslation(wall), 130);
-        }
-        for (float z = 13; z < 68; z += 3.1f)
-            foreach (int s in (int[])[-1, 1]) Sign(new(s * (Town.ArcadeHalf + .05f), 3.4f + 4.5f * random.NextSingle(), z + random.NextSingle()), new(-s, 0, 0));
-        foreach (var b in Town.Buildings)
-            for (int k = 0; k < 16; k++)
-            {
-                float t = random.NextSingle();
-                Vector3 up = new(0, 4 + 9 * random.NextSingle(), 0);
-                switch (k % 4)
-                {
-                    case 0: Sign(new Vector3(float.Lerp(b.Min.X, b.Max.X, t), 0, b.Max.Z) + up, Vector3.UnitZ); break;
-                    case 1: Sign(new Vector3(float.Lerp(b.Min.X, b.Max.X, t), 0, b.Min.Z) + up, -Vector3.UnitZ); break;
-                    case 2: Sign(new Vector3(b.Max.X, 0, float.Lerp(b.Min.Z, b.Max.Z, t)) + up, Vector3.UnitX); break;
-                    default: Sign(new Vector3(b.Min.X, 0, float.Lerp(b.Min.Z, b.Max.Z, t)) + up, -Vector3.UnitX); break;
-                }
-            }
-        // Screens on the corners that look at the scramble.
-        var screen = new Prop("giant-led-screen-corner.0", city, new(.2f, .8f, 1.5f, 0));
         foreach (int s in (int[])[-1, 1])
-        {
-            float corner = Town.Street / 2 + Town.Pavement;
-            // Its outside looks to +X and +Z.
-            var turn = s < 0 ? Identity : CreateRotationY(PI / 2);
-            Put(screen, turn * CreateTranslation(s * (corner + .6f), 9, -corner - .6f), 400);
-            _lights.Add(LocalLight.Point(new(s * (corner - 4), 11, -corner + 4), new Vector3(.5f, .75f, 1) * 130, 26) with { Specular = .5f });
-        }
+            foreach (var (from, to) in Town.Railings)
+            {
+                Vector3 mirror = new(s, 1, 1), a = from * mirror, along = to * mirror - a;
+                int n = Math.Max(1, (int)Round(along.Length() / 2.02f));
+                for (int k = 0; k < n; k++)
+                    Put(rail, CreateScale(along.Length() / n / 2, 1, 1) * CreateRotationY(Atan2(-along.Z, along.X)) * CreateTranslation(a + along * ((k + .5f) / n)), 60);
+            }
 
         // Signals. The arm reaches over the lanes from the right.
         var signal = new Prop("horizontal-traffic-signal.1", city, new(.8f, 0, 0, 0), n => n == "horizontal-traffic-signal", mirror: true);
@@ -265,13 +197,17 @@ internal sealed class View
         const float step = Town.Pitch / 3;
         for (float z = 13.333f + 7 * step; z > Town.Quay - 14; z -= step)
             Put(span, CreateTranslation(-15, 0, 0) * CreateScale(step / 30, 1, 1) * CreateRotationY(PI / 2) * CreateTranslation(Town.Highway, 0, z), 2000);
-        var ramp = new Prop("elevated-expressway-ramp.0", city, new(1, 0, 0, 0));
-        Put(ramp, CreateRotationY(-PI / 2) * CreateTranslation(Town.RampX, 0, Town.RampTop), 2000);
         var tall = new Prop("highway-street-light.2", city, new(.6f, 0, 5, 0));
         for (float z = Town.Quay - 30; z > -1000; z -= 34)
         {
             Put(tall, CreateRotationY(PI / 2) * CreateTranslation(Town.Highway + 9, Town.Deck, z), 700);
-            _lights.Add(LocalLight.Spot(new(Town.Highway + 7.7f, Town.Deck + 11.4f, z), new Vector3(1, .72f, .42f) * 1100, 27, new Vector3(-.35f, -1, 0), .8f, 1.3f) with { Specular = .5f });
+            _lights.Add(LocalLight.Spot(new(Town.Highway + 7.7f, Town.Deck + 11.4f, z), new Vector3(1, .72f, .42f) * 2300, 30, new Vector3(-.35f, -1, 0), .8f, 1.3f) with { Specular = .5f });
+        }
+        for (float z = Town.RampFoot - 12; z > Town.RampTop; z -= 26)
+        {
+            float up = Town.RampHeight(z);
+            Put(tall, CreateScale(.8f) * CreateRotationY(-PI / 2) * CreateTranslation(Town.RampX - 4.3f, up, z), 700);
+            _lights.Add(LocalLight.Spot(new(Town.RampX - 3.2f, up + 9.1f, z), new Vector3(1, .72f, .42f) * 800, 24, new Vector3(.3f, -1, 0), .8f, 1.3f) with { Specular = .5f });
         }
         // Two lamps on the other side light the place to stop.
         foreach (float z in (float[])[Town.Lookout.Z + 24, Town.Lookout.Z - 16])
@@ -281,6 +217,120 @@ internal sealed class View
         }
         Put(new Prop("lattice-tv-tower.1", city, new(.2f, 0, 1.5f, -1)), CreateTranslation(Skyline.Broadcast), 4000);
     }
+
+    // ---- Houses
+
+    private static readonly int[] Downtown = [Houses.Tenants, Houses.Office, Houses.Tenants, Houses.Flats, Houses.Brick, Houses.Glass, Houses.Tenants, Houses.Old],
+        Shopping = [Houses.Tenants, Houses.Old, Houses.Tenants, Houses.Brick, Houses.Old, Houses.Tenants];
+
+    private void Raise(SurfaceShader city, Random random)
+    {
+        var assets = Assets.Load(typeof(ProjectGame).Assembly);
+        SurfaceShader wall = assets.Surface("wall"), plain = assets.Surface("plain");
+        var materials = new Dictionary<string, ShaderMaterial>
+        {
+            ["glass"] = assets.Surface("glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f)).With("rooms", Files.Jpeg("rooms", 1)),
+            ["signs"] = assets.Surface("signs").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f)).With("sheet", Files.Jpeg("signs")),
+        };
+        // Repeats in a metre, relief, metal and dirt.
+        foreach (var (name, sheet) in new (string, Vector4)[]
+        {
+            ("tile-white", new(.787f, 1, 0, .75f)), ("tile-dark", new(.5f, 1, 0, .6f)), ("tile-red", new(.5f, 1.1f, 0, .7f)), ("granite", new(.556f, .8f, 0, .7f)), ("concrete", new(.5f, 1, 0, 1)),
+            ("plaster", new(.5f, 1, 0, 1)), ("panel", new(.478f, 1, 0, .8f)), ("shutter", new(.5f, 1.2f, .3f, .9f)), ("corrugated", new(.37f, 1.2f, .5f, .8f)), ("bitumen", new(.05f, .8f, 0, .4f)),
+        }) materials[name] = wall.CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("picture", Files.Jpeg(name)).With("relief", Files.Jpeg(name + "-detail")).With("measure", sheet);
+        // Metal, roughness, dirt and light.
+        foreach (var (name, look) in new (string, Vector4)[] { ("steel", new(.35f, .42f, .7f, 0)), ("duct", new(.9f, .4f, .6f, 0)), ("cloth", new(0, .9f, .5f, 0)), ("coated", new(.2f, .34f, .3f, 0)), ("lamp", new(0, .5f, .1f, 4)), ("flood", new(0, .6f, .5f, .55f)) })
+            materials[name] = plain.CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("plain", look);
+        var pieces = new Dictionary<string, Prop>();
+        var bridge = new Kit(true);
+        Crossing.Build(bridge);
+        foreach (var (material, vertices, indices) in bridge.Meshes()) _town.Add(new(new Mesh(vertices, indices) { Shading = materials[material] }, [new(Identity, Vector4.One)]));
+
+        for (int i = 0; i < Town.Buildings.Count; i++)
+        {
+            var b = Town.Buildings[i];
+            float x0 = b.Min.X, x1 = b.Max.X, z0 = b.Min.Z, z1 = b.Max.Z;
+            const float corner = 14.5f, deep = 13.8f;
+            bool west = Abs(x1 + Town.ArcadeHalf) < .1f, east = Abs(x0 - Town.ArcadeHalf) < .1f;
+            // Along the shopping street the fronts run through. Elsewhere those to the north and south do.
+            if (west) Row(new(x1, 0, z1), -Vector3.UnitZ, z1 - z0, Vector3.UnitX, Shopping, true, true, corner);
+            if (east) Row(new(x0, 0, z0), Vector3.UnitZ, z1 - z0, -Vector3.UnitX, Shopping, true, true, corner);
+            float l = east ? x0 + corner : x0, r = west ? x1 - corner : x1;
+            Row(new(l, 0, z1), Vector3.UnitX, r - l, Vector3.UnitZ, Downtown, !east, !west, deep, z1 < 0 && z1 > -20 ? x0 > 0 && x0 < 20 ? 0 : x1 < 0 && x1 > -20 ? 1 : -1 : -1);
+            Row(new(r, 0, z0), -Vector3.UnitX, r - l, -Vector3.UnitZ, Downtown, !west, !east, deep);
+            if (!west) Row(new(x1, 0, z1 - corner), -Vector3.UnitZ, z1 - z0 - 2 * corner, Vector3.UnitX, Downtown, false, false, deep);
+            if (!east) Row(new(x0, 0, z0 + corner), Vector3.UnitZ, z1 - z0 - 2 * corner, -Vector3.UnitX, Downtown, false, false, deep);
+            // High offices look over the roofs in the middle of the blocks.
+            if (random.Next(5) < 3)
+                Stand([(new House(random.Next(1 << 28), random.Next(2) == 0 ? Houses.Office : Houses.Glass, 21, 17, 13 + random.Next(8), true, true), CreateTranslation((x0 + x1) / 2 - 10.5f, 0, (z0 + z1) / 2 + 8.5f))]);
+        }
+
+        // Fill a street front from left to right with houses that share the remaining width.
+        void Row(Vector3 from, Vector3 along, float length, Vector3 way, int[] kinds, bool first, bool last, float depth, int store = -1)
+        {
+            var row = new List<(int Style, float Width)>();
+            float used = 0;
+            for (int tries = 0; tries < 60; tries++)
+            {
+                bool big = row.Count == 0 && first && kinds == Downtown && random.Next(3) == 0;
+                int style = big ? Houses.Store : kinds[random.Next(kinds.Length)];
+                float width = style switch
+                {
+                    Houses.Office => 11 + 6 * random.NextSingle(), Houses.Flats => 9.5f + 6 * random.NextSingle(), Houses.Glass => 13 + 6 * random.NextSingle(), Houses.Store => 19 + 4 * random.NextSingle(),
+                    Houses.Old => 6 + 2.5f * random.NextSingle(), Houses.Brick => 8 + 3 * random.NextSingle(), _ => 6.6f + 3.6f * random.NextSingle()
+                };
+                if (row.Count > 0 && row[^1].Style == style && style != Houses.Tenants || used + width > length + 1.5f) continue;
+                row.Add((style, width));
+                used += width;
+            }
+            // Two big stores with their screens look at the scramble.
+            if (store >= 0)
+            {
+                int k = store == 0 ? 0 : row.Count - 1;
+                used += 20 - row[k].Width;
+                row[k] = (Houses.Store, 20);
+            }
+            float at = 0;
+            var houses = new List<(House, Matrix4x4)>();
+            for (int k = 0; k < row.Count; k++)
+            {
+                var (style, width) = row[k];
+                width *= length / used;
+                bool low = kinds == Shopping;
+                int floors = style switch
+                {
+                    Houses.Office => 6 + random.Next(6), Houses.Flats => 5 + random.Next(6), Houses.Glass => 8 + random.Next(6), Houses.Store => 5, Houses.Old => 2 + random.Next(2), Houses.Brick => 4 + random.Next(2), _ => low ? 3 + random.Next(4) : 4 + random.Next(5)
+                };
+                houses.Add((new(random.Next(1 << 28), style, width, depth, floors, first && k == 0, last && k == row.Count - 1), Face(way) * CreateTranslation(from + along * at)));
+                at += width;
+            }
+            Stand(houses);
+        }
+
+        void Stand(List<(House House, Matrix4x4 At)> houses)
+        {
+            Kit fine = new(true), coarse = new(false);
+            foreach (var (house, at) in houses)
+            {
+                var place = at * CreateTranslation(0, Town.KerbHeight, 0);
+                Houses.Build(fine, house, place);
+                Houses.Build(coarse, house, place);
+            }
+            Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
+            foreach (var (_, vertices, _) in coarse.Meshes()) foreach (var v in vertices) (min, max) = (Vector3.Min(min, v.Position), Vector3.Max(max, v.Position));
+            const float reach = 62;
+            var box = new BatchBounds(min, max);
+            foreach (var (material, vertices, indices) in fine.Meshes()) _town.Add(new(new Mesh(vertices, indices) { Shading = materials[material] }, [new(Identity, Vector4.One)]), 0, reach, box);
+            foreach (var (material, vertices, indices) in coarse.Meshes()) _town.Add(new(new Mesh(vertices, indices) { Shading = materials[material] }, [new(Identity, Vector4.One)]), reach, float.PositiveInfinity, box);
+            foreach (var group in fine.Pieces.GroupBy(p => p.Name))
+            {
+                if (!pieces.TryGetValue(group.Key, out var prop)) pieces[group.Key] = prop = new(group.Key, city, new(.7f, 0, 0, 0));
+                foreach (var batch in prop.At([.. group.Select(p => new Instance(p.At, new(1, 1, 1, .3f)))])) _town.Add(batch, 0, 45, box);
+            }
+            foreach (var lamp in fine.Lamps) _lights.Add(LocalLight.Point(lamp.At, lamp.Color, lamp.Reach) with { Specular = .35f });
+        }
+    }
+
     /// <summary>Glass cannot stay on the graphics card with the rest. It is drawn while it is near.</summary>
     private readonly List<(Batch Batch, BatchBounds Box, float Until)> _panes = [];
 
@@ -334,7 +384,7 @@ internal sealed class View
         _scene.CameraShot = shot;
         _scene.Lighting = new(Lighting.DirectionalShadow(camera.Eye, sky.LightDirection, 60), new(camera.Eye, seconds), new(sky.LightDirection, 1), default, default);
         _scene.Atmosphere = new() { Density = .0028f, Height = 0, Falloff = .012f, Anisotropy = .72f, Distance = 420, SunIntensity = .4f, LocalLights = .25f, HalfResolution = true };
-        float stops = .3f + .1f * dusk;
+        float stops = .22f + .45f * dusk;
         sky.Apply(_scene, stops);
         // Lamps are given as bright as they should look. The eye gets used to the dark, so they shine less in it.
         _shine = Pow(2, -sky.Exposure - stops);
@@ -428,7 +478,7 @@ internal sealed class View
         {
             var at = life.Person(i, blend);
             float away = Vector3.Distance(at.Position, camera.Eye);
-            if (away > Far || away < 6 && !game.Rider.Mounted && Film.Hides(at.Position, camera, game.Rider.Now.Position) || !Seen(planes, at.Position + new Vector3(0, .9f, 0), 1.2f, sun, away < Middle ? 7 : 0)) continue;
+            if (away > Far || away < 6 && Film.Hides(at.Position, camera, game.Rider.Now.Position) || !Seen(planes, at.Position + new Vector3(0, .9f, 0), 1.2f, sun, away < Middle ? 7 : 0)) continue;
             ref readonly var looks = ref life.People[i];
             var figure = _figures[looks.Figure];
             float turns = at.Stride / (figure.Stride * looks.Height);

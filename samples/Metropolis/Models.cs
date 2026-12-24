@@ -88,15 +88,24 @@ internal sealed class Figure
         TextureMap color = Files.Jpeg(name, 4), relief = Files.Png(name + "-detail");
         byte[] paint = color.Image.Pixels, detail = relief.Image.Pixels, normal = new byte[detail.Length], rough = new byte[detail.Length];
         int width = color.Image.Width, small = relief.Image.Width, step = width / small;
-        for (int i = 0; i < width * color.Image.Height; i++) paint[i * 4 + 3] = detail[(i / width / step * small + i % width / step) * 4 + 3];
+        // Between a strand and a gap the picture would mix with the sky, so strands are a texel wider and hard at the edge.
+        int tall = relief.Image.Height;
+        bool Strand(int x, int y) => detail[(Math.Clamp(y, 0, tall - 1) * small + Math.Clamp(x, 0, small - 1)) * 4 + 3] > 100;
+        var solid = new byte[small * tall];
+        for (int i = 0; i < solid.Length; i++)
+        {
+            int x = i % small, y = i / small;
+            solid[i] = Strand(x, y) || Strand(x - 1, y) || Strand(x + 1, y) || Strand(x, y - 1) || Strand(x, y + 1) ? (byte)255 : (byte)0;
+        }
+        for (int i = 0; i < width * color.Image.Height; i++) paint[i * 4 + 3] = solid[i / width / step * small + i % width / step];
         for (int i = 0; i < detail.Length; i += 4)
         {
             float x = detail[i] / 127.5f - 1, y = detail[i + 1] / 127.5f - 1;
             (normal[i], normal[i + 1], normal[i + 2], normal[i + 3]) = (detail[i], detail[i + 1], (byte)(127.5f + 127.5f * MathF.Sqrt(MathF.Max(0, 1 - x * x - y * y))), 255);
             (rough[i + 1], rough[i + 3]) = (detail[i + 2], 255);
         }
-        var maps = new SurfaceMaps(color, new(new Atlas(small, small, normal), Anisotropy: 4), new(new Atlas(small, small, rough)), Alpha: AlphaMode.Mask, Cutoff: .4f, DoubleSided: true);
-        var material = surface.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
+        var maps = new SurfaceMaps(color, new(new Atlas(small, small, normal), Anisotropy: 4), new(new Atlas(small, small, rough)), Alpha: AlphaMode.Mask, Cutoff: .8f, DoubleSided: true);
+        var material = surface.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { Scatter = new(.45f, .17f, .09f), ScatterDepth = .006f });
         Levels = [.. rig.Parts.OrderBy(p => p.Name).Select(p => new Mesh(Pack(p, place), p.Mesh.Indices) { Shading = material, Maps = maps, Uv1 = new Vector2[p.Mesh.Vertices.Length] })];
     }
 
@@ -225,7 +234,7 @@ internal sealed class Vehicle
         {
             var mesh = scene.Primitives.Single(p => scene.Nodes[p.NodeIndex].Name == node).Mesh;
             // The shader needs to know where on the vehicle it is, for the lamps and the dirt.
-            return new(Array.ConvertAll(mesh.Vertices, v => v with { Color = new(v.Position, v.Color.W) }), mesh.Indices) { Shading = material };
+            return new(Array.ConvertAll(mesh.Vertices, v => v with { Color = new(v.Position, 1) }), mesh.Indices) { Shading = material, Uv1 = Array.ConvertAll(mesh.Vertices, v => new Vector2(v.Color.W, 0)) };
         }
         Body = [Take("body0"), Take("body1")];
         Wheel = [Take("wheel0"), Take("wheel1")];

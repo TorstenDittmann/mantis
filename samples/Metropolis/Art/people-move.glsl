@@ -13,12 +13,12 @@ vec3 dye(int part, float seed) {
         // Cloth: mostly muted, now and then a bright coat.
         float strong = part == 1 ? smoothstep(.45, 1., c) * .75 : c * .3;
         vec3 hue = clamp(abs(fract(vec3(b, b + .333, b + .667)) * 6. - 3.) - 1., 0., 1.);
-        return mix(vec3(1.), mix(vec3(.55), vec3(1.35), hue), strong) * (.62 + .75 * a);
+        return mix(vec3(1.), mix(vec3(.55), vec3(1.35), hue), strong) * (.55 + 1.7 * a * a);
     }
     if (part == 3) return mix(vec3(.6), mix(vec3(1.25, .95, .7), vec3(1.7, 1.65, 1.6), step(.8, b)), a * a);
     if (part == 4) return vec3(.55 + .7 * a);
     if (part == 6) return mix(vec3(.5), vec3(1.3, .9, .75), a) * (.6 + .8 * b);
-    return vec3(.9 + .16 * a);
+    return mix(vec3(.74, .66, .6), vec3(1.06, 1.04, 1.02), a);
 }
 
 void vertex(inout Vertex v, VertexInput i) {
