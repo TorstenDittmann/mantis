@@ -120,7 +120,7 @@ internal static class Sounds
             On($"reach:{kind}", new Sound("it_draws", 1, 8, 90) { Priority = 17, Through = true, Flat = true, Pitch = tone, Vary = .02f }, new Sound("it_crumbs", .7f, 5, 40) { After = .1f }); On($"lash:{kind}", new Sound("it_lash", 1, 7, 90) { Priority = 15, Flat = true, Pitch = MathF.Sqrt(tone) }, new Sound("it_grip", .8f, 6, 60) { After = .12f, Flat = true, Pitch = MathF.Sqrt(tone) });
         }
         // An arch: the charge, one second of nothing, and then all of it. What it buries complains when it is over.
-        On("blast@charge", new Sound("charge", 1, 14, 300) { Priority = 20, Dry = true }); foreach (string arch in new[] { "arch-0", "arch-1", "arch-2" }) On($"collapse@{arch}", new Sound("it_crumbs", .6f, 5, 40) { After = .5f }, new Sound("roof_falls", 1, 14, 400) { After = 1.05f, Priority = 20 });
+        On("blast@charge", new Sound("charge", 1, 14, 300) { Priority = 20, Dry = true }); foreach (string arch in new[] { "arch-0", "arch-1", "arch-2" }) { On($"collapse@{arch}", new Sound("it_crumbs", .6f, 5, 40) { After = .5f }, new Sound("roof_falls", 1, 14, 400) { After = 1.05f, Priority = 20 }); On($"shove@{arch}", new Sound("it_thud", 1, 14, 120) { Priority = 18, Through = true, Pitch = .8f }, new Sound("it_crumbs", .8f, 6, 50) { After = .08f }); }
         On("recoil:blast", new Sound("it_hurt", 1, 9, 140) { After = 1.3f, Priority = 16, Through = true, Flat = true }); On("recoil:rock", new Sound("it_roars", .8f, 12, 200) { After = 2.6f, Priority = 15, Through = true, Pitch = .8f, Dull = 700 });
         On("fall@danforth", new Sound("body_falls", .9f, 5, 60) { Priority = 13 }, new Sound("winded", 1, 6, 60) { After = .06f, Priority = 14, Flat = true }, new Sound("torch_rolls", .8f, 5, 40) { After = .3f, Priority = 8 });
         // What begins with a line. The wind says it in the pass before anybody speaks of it.
@@ -136,6 +136,8 @@ internal static class Sounds
 
         // Ice, stone and dynamite.
         On("blast", new Sound("blast", 1, 16, 500) { Until = 220, Priority = 20 }, new Sound("blast_far", 1, 160, 9000) { From = 45, Priority = 14, Through = true }, new Sound("rubble", .7f, 10, 150) { After = .7f }); On("crack", new Sound("crack", 1, 14, 700) { Priority = 15 });
+        // Sixty metres of ice go into the sea.
+        On("calve", new Sound("blast_far", 1, 260, 9000) { Pitch = .55f, Priority = 16, Through = true }, new Sound("rubble", 1, 220, 5000) { Pitch = .6f, After = .2f, Priority = 16, Through = true }, new Sound("ice_far", 1, 260, 5000) { Pitch = .6f, After = 1.4f, Priority = 14, Through = true });
         // Ice under one's feet: it groans from below before anything is to be seen, then it splits.
         On("strain", new Sound("ice_far", 1, 7, 160) { Pitch = .72f, Priority = 12, Through = true }, new Sound("load_creaks", .35f, 3, 40) { Pitch = .6f, After = .15f }); On("split", new Sound("chip", .8f, 5, 60) { Pitch = .6f, Priority = 12 }, new Sound("ice_far", .8f, 7, 160) { Pitch = 1.25f, Priority = 12, Through = true });
         On("collapse", new Sound("collapse", 1, 14, 600) { Priority = 18 }); On("gate", new Sound("stone_door", .9f, 7, 160) { Priority = 12 }); On("keystone", new Sound("rubble", 1, 8, 160)); On("cling", new Sound("rubble", .5f, 5, 60)); On("avalanche", new Sound("snow_falls", 1, 20, 900)); On("ice-off", new Sound("hit_ice", .7f) { Close = true });
@@ -191,7 +193,7 @@ internal static class Sounds
     {
         On("slide@sledge", new Sound("load_creaks", .55f, 3, 40) { Rest = 2.7f }); On("creak@tent", new Sound("load_creaks", .6f, 3, 30) { Rest = 2 }); On("creak@load", new Sound("load_shifts", 1, 4, 50) { Priority = 10, Flat = true }); On("slam@sledge", new Sound("sledge_slams", .9f, 4, 60) { Priority = 9 }); On("tumble@sledge", new Sound("sledge_tips", 1, 4, 70) { Priority = 10 });
         On("land@sledge", new Sound("sledge_slams", .9f, 4, 60) { Pitch = .85f, Priority = 9 }); On("heave@hero", new Sound("gedney_heaves", .7f) { Close = true, Rest = 1.4f, Flat = true }, new Sound("load_creaks", .5f, 3, 40)); On("knot", new Sound("knot", .8f, 3, 30) { Priority = 7 }); On("tug", new Sound("tug", .8f, 4, 40) { Priority = 8 }, new Sound("dog_growls", .5f, 4, 40) { Rest = 2.2f });
-        On("growl", new Sound("dog_growls", .8f, 5, 60) { Priority = 12, Flat = true, Rest = 1.5f }); On("yelp", new Sound("dog_hurt", .8f, 6, 120) { Priority = 12, Flat = true }); On("shout"); On("land-flare", new Sound("ignites", .5f, 6, 90) { Pitch = 1.3f });
+        On("growl", new Sound("dog_growls", .8f, 5, 60) { Priority = 12, Flat = true, Rest = 1.5f }); On("yelp", new Sound("dog_hurt", .8f, 6, 120) { Priority = 12, Flat = true }); On("shout"); On("star", new Sound("ignites", .9f, 20, 600) { Pitch = .8f }); On("land-flare", new Sound("ignites", .5f, 6, 90) { Pitch = 1.3f });
         On("cut@lake", new Sound("knife", 1, 3, 14) { Rest = 1.9f, Priority = 8, Vary = .07f });
         // In the dark of the tent: the arm, and behind it the wall of the tent. Lake has no time to say anything.
         On("claw@dark", new Sound("elder_lash", 1, 5, 60) { Priority = 14, Flat = true }, new Sound("winded", .7f, 5, 40) { After = .12f, Priority = 13, Pitch = .9f }, new Sound("tear", 1, 6, 60) { After = .55f, Priority = 13 }, new Sound("body_falls", .7f, 4, 40) { After = .8f });

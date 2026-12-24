@@ -69,6 +69,40 @@ internal sealed class CampGround : Place
     /// <summary>A tent whose roof is down.</summary>
     public void Fall(string tent) { _down.Add(tent); foreach (string name in _sheets.Keys) if (name.StartsWith(tent, StringComparison.Ordinal)) Set(name, Cloth.Gone); }
 
+    /// <summary>A bank of hard snow beside a wall, from which its blocks are cut one after the other.</summary>
+    internal sealed class SnowBank(Matrix4x4[] blocks, int[] bodies, Vector3 ahead)
+    {
+        public Matrix4x4[] Blocks { get; } = blocks; public int[] Bodies { get; } = bodies; public int Gone { get; set; }
+        /// <summary>The face of the next block, toward the wall.</summary>
+        public Vector3 Next => Blocks[Math.Min(Gone, Blocks.Length - 1)].Translation + Exact.Scale(ahead, .25f);
+    }
+    private readonly Dictionary<string, SnowBank> _banks = [];
+    /// <summary>The bank beside a wall. It is laid when somebody first asks for it.</summary>
+    public SnowBank Bank(string wall)
+    {
+        if (_banks.TryGetValue(wall, out var bank)) return bank; var plan = WallPlan.All.First(w => w.Name == wall); var middle = WallPlan.Quarry(wall); var nearest = plan.Path.MinBy(p => (p - middle).LengthSquared()); var (sin, cos) = Exact.SinCos(Math.Atan2(-(nearest.X - middle.X), -(nearest.Z - middle.Z))); var ahead = new Vector3(-sin, 0, -cos); var side = new Vector3(cos, 0, -sin); var blocks = new List<Matrix4x4>(); var bodies = new List<int>();
+        // From the top and from the side of the wall.
+        for (int row = 0; row < 2; row++) for (int high = 1; high >= 0; high--) for (int k = 0; k < 4; k++)
+        {
+            var at = On(middle + Exact.Scale(side, (k - 1.5f) * .745f) + Exact.Scale(ahead, .25f - row * .475f)) + new Vector3(0, .17f + high * .375f, 0); float turn = MathF.Atan2(-side.Z, side.X); blocks.Add(Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at)); bodies.Add(_level.Solid([RigidShape.Box(new(.37f, .19f, .235f))], at, Exact.Turn(Vector3.UnitY, Math.Atan2(-side.Z, side.X)), Stuff.Snow));
+        }
+        return _banks[wall] = new([.. blocks], [.. bodies], ahead);
+    }
+    /// <summary>One block less. When the bank is used up the wind has filled it again.</summary>
+    public void Cut(string wall)
+    {
+        var bank = Bank(wall); _level.Rigid.SetEnabled(bank.Bodies[bank.Gone], false); if (++bank.Gone < bank.Blocks.Length) return; bank.Gone = 0; foreach (int id in bank.Bodies) _level.Rigid.SetEnabled(id, true);
+    }
+    /// <summary>Draws a block in somebody's arms.</summary>
+    public void Carried(Scene scene, Matrix4x4 at) { if (_loads.Length > 0) scene.Batches.Add(new(_loads[0], [new(Matrix4x4.CreateScale(.82f, .90f, .86f) * at, Vector4.One)]) { Id = "camp-block" }); }
+    private Mesh[] _loads = [];
+
+    // The course that grows: where a block was set, and when. The men set theirs beside it, so it spreads from there.
+    private readonly Dictionary<string, (int Course, List<(Vector3 At, int Tick)> Set)> _fresh = [];
+    public void Lay(string wall, Vector3 at, int tick) { int course = Courses(wall); if (!_fresh.TryGetValue(wall, out var it) || it.Course != course) _fresh[wall] = it = (course, []); it.Set.Add((at, tick)); }
+    /// <summary>The wind took what was not finished.</summary>
+    public void Blown(string wall) => _fresh.Remove(wall);
+
     private void LayWall(Level level, WallPlan wall, int courses)
     {
         var bodies = new List<int>[WallPlan.Most]; for (int c = 0; c < WallPlan.Most; c++)
@@ -109,7 +143,7 @@ internal sealed class CampGround : Place
             var frame = Frame(tent, _after && tent.Name == "mess").Done(_after); if (tent.Name == "lab" && !_after) { _clean.Add("lab", frame, [new(Matrix4x4.Identity, Vector4.One)]); _marked.Add("lab", frame, [new(Matrix4x4.Identity, new(1, 1, 1, .5f))]); } else _standing.Add(tent.Name, frame, [new(Matrix4x4.Identity, Vector4.One)]); yield return done += .02f;
         }
         var bunks = new Maker(); for (int i = 0; i < 4; i++) { if (Flat(i)) Heap(bunks, On(Plan.Bunks[i]), i); else Bunk(bunks, On(Plan.Bunks[i]), i); yield return done += .02f; } _standing.Add("bunks", bunks, _after); yield return .6f;
-        foreach (var wall in WallPlan.All) { _blocks[wall.Name] = Blocks(wall); yield return done += .02f; }
+        foreach (var wall in WallPlan.All) { _blocks[wall.Name] = Blocks(wall); yield return done += .02f; } _loads = [.. _blocks[WallPlan.All[0].Name].Select(b => b.Mesh)];
         var drums = Drum().Done(_after); _standing.Add("drums", drums, [.. Stacks().Where(s => s.Thing == "drum").Select(s => new Instance(Matrix4x4.CreateRotationY(s.Turn) * Matrix4x4.CreateTranslation(On(s.At)), Vector4.One))]); yield return done += .01f;
         var stores = new Maker(); int number = 0; foreach (var (thing, at, half, turn) in Stacks()) if (thing != "drum") { stores.Join(Wares.Of(thing, half, ++number * 13), Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(On(at))); if (number % 4 == 0) yield return done += .01f; } _standing.Add("stores", stores, _after); yield return done += .01f;
         Furnish(); yield return .85f; _standing.Add("poles", Signs(), _after); yield return 1;
@@ -223,8 +257,8 @@ internal sealed class CampGround : Place
     }
     private Mesh Block(int seed)
     {
-        // A box whose faces are not flat and whose edges have crumbled.
-        var (corners, order) = Rounded(new(.365f, WallPlan.Course / 2, WallPlan.Thick / 2), .035f); var points = corners.Select(v => { var p = v.Position; float dent = .012f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .009f * MathF.Sin(p.Z * 17 + p.X * 13 + seed) + .008f * MathF.Sin(p.Y * 23 + seed * 5 + p.X * 7), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, corner > .01f ? 1 : 0), v.UV); }).ToArray();
+        // The saw leaves flat faces. Only the edges have crumbled, and the picture lies elsewhere on every kind.
+        var (corners, order) = Rounded(new(.365f, WallPlan.Course / 2, WallPlan.Thick / 2), .035f); var points = corners.Select(v => { var p = v.Position; float dent = .004f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .003f * MathF.Sin(p.Z * 17 + p.X * 13 + seed), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, MathF.Max(MathF.Abs(v.Normal.X), MathF.Max(MathF.Abs(v.Normal.Y), MathF.Abs(v.Normal.Z))) < .97f || corner > .02f ? 1 : 0), v.UV + new Vector2(seed * 1.37f + v.Normal.X * .61f, seed * .83f + v.Normal.Z * .47f)); }).ToArray();
         return new(points, order) { Shading = CampLook.Of(Finish.Snow, _after) };
     }
     // A box with round edges from 288 triangles, because a camp has hundreds of them. Its points lie close together only where it bends.
@@ -274,9 +308,11 @@ internal sealed class CampGround : Place
     public bool Marked { get; set; }
     /// <summary>Lake was dragged out through the wall, and what he lost lies in the hole.</summary>
     public bool Taken { get; set; }
-    private (Finish Finish, Mesh Mesh)[]? _boot;
+    private (Finish Finish, Mesh Mesh)[]? _boot, _saw;
     /// <summary>How brightly the lamps in Lake's tent burn.</summary>
     public float Glow { get; set; } = 1;
+    /// <summary>The lamps that are out, by the names of their tents.</summary>
+    public HashSet<string> Out { get; } = [];
     private Mesh? _flap; private (Finish Finish, Mesh Mesh)[] _lantern = [], _lamps = [];
     private Mesh Flap() { var foot = On(Plan.Lab) + new Vector3(0, 0, 2.84f); return new Maker().Sheet(Finish.Canvas, (u, v) => foot + new Vector3((u - .5f) * 1.36f, .02f + v * 2.12f, -.03f * MathF.Pow(MathF.Sin(u * 10 + v * 1.5f), 2) * (1 - v * .6f) - .02f * MathF.Pow(MathF.Sin(v * 4 + u * 3), 2)), new(1.36f, 2.1f), 60, 50, Sailcloth * .95f, (u, v) => .3f * (1 - v)).Done(false)[0].Mesh; }
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -290,8 +326,23 @@ internal sealed class CampGround : Place
         }
         if (Shut) scene.Batches.Add(new(_flap ??= Flap(), Still) { Id = "camp-flap" });
         _standing.AppendTo(scene); (Marked ? _marked : _clean).AppendTo(scene); foreach (var (name, sheet) in _sheets) if (sheet.Looks != null && sheet.State != Cloth.Gone) scene.Batches.Add(new(sheet.Looks[(int)sheet.State], Still) { Id = "camp-" + name });
-        foreach (var (name, kinds) in _blocks) foreach (var (mesh, courses) in kinds) for (int c = 0; c < _walls[name].Count; c++) if (courses[c].Length > 0) scene.Batches.Add(new(mesh, courses[c]) { Id = "camp-wall", StaticTransforms = true });
+        foreach (var (name, kinds) in _blocks) foreach (var (mesh, courses) in kinds) for (int c = 0; c < WallPlan.Most; c++)
+        {
+            bool stands = c < _walls[name].Count; if (courses[c].Length == 0) continue; if (!_fresh.TryGetValue(name, out var fresh) || fresh.Course != c) { if (stands) scene.Batches.Add(new(mesh, courses[c]) { Id = "camp-wall", StaticTransforms = true }); continue; }
+            // Each block spreads to both sides, a metre in a second and quicker when the course is full.
+            Instance[] there = [.. courses[c].Where(b => fresh.Set.Any(s => { var off = b.Model.Translation - s.At; float age = (world.Tick - s.Tick) / 60f; return MathF.Sqrt(off.X * off.X + off.Z * off.Z) < (stands ? .5f + age * 4 : MathF.Min(4, .5f + age)); }))]; if (there.Length > 0) scene.Batches.Add(new(mesh, there) { Id = "camp-wall-new" });
+        }
+        if (_loads.Length > 0) foreach (var (name, bank) in _banks) for (int k = 0; k < _loads.Length; k++) { int kind = k; Instance[] left = [.. bank.Blocks.Select((m, i) => (m, i)).Where(b => b.i >= bank.Gone && b.i % _loads.Length == kind).Select(b => new Instance(b.m, Vector4.One))]; if (left.Length > 0) scene.Batches.Add(new(_loads[k], left) { Id = "camp-bank" }); }
+        // One saw at each bank. It stands in the snow until somebody cuts, and then it is in the hand.
+        if (_banks.Count > 0)
+        {
+            _saw ??= Relics.SnowSaw().Done(false); foreach (var (name, bank) in _banks)
+            {
+                var at = world.Role is Walk { Share: > 0, Aimed: { } aimed } && aimed.Id == "cut-" + name ? Matrix4x4.CreateRotationY(-.42f) * Matrix4x4.CreateTranslation(-.004f, -.030f, .004f) * world.Hero.Limbs.Hand(world, false, sight) : Matrix4x4.CreateRotationZ(-MathF.PI / 2 + .22f) * Matrix4x4.CreateTranslation(0, .30f, 0) * bank.Blocks[^1];
+                foreach (var (finish, mesh) in _saw) scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = $"camp-saw-{finish}" });
+            }
+        }
         if (!_after && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 40) LabTent.Light(sight.Lights, On(Plan.Lab), sight.Seconds, Glow);
-        foreach (var at in Lamps().Skip(1)) { float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); }
+        foreach (var (at, i) in Lamps().Skip(1).Select((at, i) => (at, i))) { if (Out.Contains(i == 0 ? "mess" : "wireless")) continue; float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); }
     }
 }

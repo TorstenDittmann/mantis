@@ -16,7 +16,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     private Func<Side>? _page; private readonly Stack<(Func<Side> Page, int Chosen)> _before = new(); private string _left = "title";
 
     private void Show(Func<Side> page, int turn, int chosen = 0) { _page = page; var (left, name, rows, right) = page(); _left = left; book.Open(left, right ?? Write(name, rows), turn, rows: rows, chosen: chosen); }
-    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = _page == Now && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
+    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = (_page == Now || _page == Way) && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
     private void Into(Func<Side> page) { _before.Push((_page!, book.Chosen)); Show(page, 1); book.Leave = Back; }
     private void Back() { var (page, chosen) = _before.Pop(); Show(page, -1, chosen); if (_before.Count == 0) book.Leave = _leave; else book.Leave = Back; }
     private Action? _leave;
@@ -69,7 +69,8 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
 
     /// <summary>Open the book in the middle of play. Older leaves lie before this one: turn them with left and right.</summary>
     public void Pause() { _before.Clear(); _leave = journey.GoOn; Show(Now, 0); book.Leave = _leave; if (_fresh) book.Write(); }
-    private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
+    private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), .. (Pick[])(journey.Survey.Any(world) ? [new("The way so far", () => Into(Way))] : []), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
+    private Side Way() => new(pages.Set("way", journey.Survey.Draw(world)), "The way so far", [new("Back", Back)]);
     private Side Leaving() => new(_left, "Leave?", [new("No", Back), new("Yes, it is all written down", journey.ToTitle)]);
     // Entries that the player has already seen being written.
     private readonly HashSet<string> _seen = []; private bool _fresh;

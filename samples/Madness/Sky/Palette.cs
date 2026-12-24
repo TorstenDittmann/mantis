@@ -24,7 +24,7 @@ internal readonly record struct Palette(float Stops, float Warm, float Tint, flo
         new(.10f, -.06f, .10f, 1.04f, 1.28f, new(.006f, .000f, .014f), new(1.00f, .98f, 1.05f), .30f, 0),    // 11 colours no man has seen
         new(.05f, .02f, -.05f, 1.02f, .88f, new(.005f, .008f, .007f), new(1.01f, 1.00f, .96f), .42f, 0),     // 12 white bodies in mist
         new(.00f, .02f, -.10f, 1.16f, 1.05f, new(.000f, .005f, .003f), new(1.00f, 1.02f, .95f), .50f, 0),    // 13 torch, green slime
-        new(-.10f, .01f, .04f, 1.10f, .92f, new(.004f, .002f, .008f), new(1.02f, .985f, 1.02f), .34f, .35f), // 14 violet, the last red
+        new(-.30f, .02f, .11f, 1.16f, .92f, new(.006f, .001f, .009f), new(1.10f, .90f, 1.00f), .38f, .35f), // 14 violet, the last red
     ];
     public static Palette Of(int chapter) => Chapters[Math.Clamp(chapter, 1, Chapters.Length) - 1];
     public ColorGrading Grade => new(Warm, Tint, Contrast, Colour) { Lift = Lift, Gain = Gain };

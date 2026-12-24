@@ -18,7 +18,7 @@ internal sealed partial class Wars
     private sealed class Grasp { public Vector3 Root, Way; public int Age; public Reach Now = Reach.Curl; public Soul? Prey; }
 
     private const float Tallness = 8, Wide = 4.2f, Edge = 2.6f; private const int Warns = 74, Beat = 14;
-    private readonly List<Soul> _souls = []; private readonly List<Grasp> _grasps = []; private int _side, _turned, _shut, _soon, _toll; private float _mass, _gate, _shove; private bool _asked, _stood;
+    private readonly List<Soul> _souls = []; private readonly List<Grasp> _grasps = []; private int _side, _turned, _shut, _soon, _toll; private float _mass, _gate, _shove; private (Vector3 At, double Yaw, float Light, int Side, (Vector3 At, bool Dead)[] Souls)? _halfway; private bool _asked, _stood;
     private static Vector3 Camp(int side) => new(side * 40, 0, -66);
     // What still stands of the city. The roads to the two camps stay open.
     private static readonly (Vector3 At, float Size)[] Ruins = [.. Enumerable.Range(4, 92).Select(i => (At: new Vector3(MathF.Cos(i * 2.399963f) * MathF.Sqrt(i) * 7.6f, 0, -46 + MathF.Sin(i * 2.399963f) * MathF.Sqrt(i) * 6.2f), Size: 2.1f + i % 4 * .55f)).Where(r => r.At.Z < -9 && Roads(r.At) > 5.5f + r.Size)];
@@ -35,7 +35,9 @@ internal sealed partial class Wars
     {
         _souls.Clear(); _grasps.Clear(); (_side, _turned, _shut, _soon, _toll, _mass, _gate, _shove, _asked, _stood) = (0, -1, 0, 260, 1500, -92, 0, 3.4f, false, false); Stand(world, new(0, 0, -4), 0);
         foreach (int side in (int[])[-1, 1]) for (int i = 0; i < (side < 0 ? Math.Max(2, _left) : 4); i++) { var (s, c) = SinCos(i * 1.7 + side); var at = Camp(side) + new Vector3(s * 1.7f + side * 2.4f, 0, c * 1.7f); _souls.Add(new() { Side = side, Number = i, At = at, Before = at }); }
-        world.Aim("The city is lost, and one light is left. It reaches only one side");
+        if (_halfway is not { } half) { world.Aim("The city is lost, and one light is left. It reaches only one side"); return; }
+        // Whoever fell at the gate goes on from where the others began to run, with the same ones behind him.
+        Stand(world, half.At, half.Yaw); _side = half.Side; Charge = half.Light; for (int i = 0; i < _souls.Count; i++) { var s = _souls[i]; (s.At, s.Dead) = half.Souls[i]; s.Before = s.At; s.Follows = s.Side == _side; } Turn(world);
     }
 
     // Around what stands, and through the gate but not through its wall.
@@ -49,6 +51,10 @@ internal sealed partial class Wars
     private void Tread(World world, in PlayerCommand command)
     {
         var was = world.Hero.Feet - O; bool leads = _souls.Any(s => s.Follows && s.Out); Glide(world, command, Calls ? 2.6f : leads ? 3.8f : 5.4f, at => Keep(was, at)); if (Calls && _turned < 0) Charge = MathF.Max(0, Charge - .20f * World.Dt);
+    }
+    private void Turn(World world)
+    {
+        _turned = 0; foreach (var s in _souls) if (!s.Follows) s.Runs = true; world.Say("spawn", O + new Vector3(0, 6, _mass), Vector3.UnitZ, 1.5f, "spawn"); world.Aim("The others run after your light, and it comes behind them", O);
     }
     private void Step(Soul s, Vector3 to, float pace)
     {
@@ -64,7 +70,7 @@ internal sealed partial class Wars
         if (_turned < 0 && Since % 190 == 60) { int side = Since / 190 % 2 == 0 ? -1 : 1; if (side != _side && _souls.Any(s => s.Side == side && s.Out)) world.Say("afraid", O + Camp(side) + new Vector3(0, 2, 0), default, 1, "kin", side < 0 ? "star" : "young"); }
         if (_side == 0) foreach (var s in _souls) if (s.Out && Length(s.At - hero) < 8)
                 { _side = s.Side; foreach (var k in _souls) k.Follows = k.Side == _side; _soon = Math.Min(_soon, 90); world.Say("join", O + s.At, default, 1, "kin"); world.Aim("Lead them to the gate. They are safe only in the light", O); break; }
-        if (_turned < 0 && (_side != 0 && (hero.Z > -30 || hero.X * _side < -2) || Since > 5400)) { _turned = 0; foreach (var s in _souls) if (!s.Follows) s.Runs = true; world.Say("spawn", O + new Vector3(0, 6, _mass), Vector3.UnitZ, 1.5f, "spawn"); world.Aim("The others run after your light, and it comes behind them", O); }
+        if (_turned < 0 && (_side != 0 && (hero.Z > -30 || hero.X * _side < -2) || Since > 5400)) { _halfway = (hero, world.Hero.Yaw, MathF.Max(2, Charge), _side, [.. _souls.Select(s => (s.At, s.Dead))]); Turn(world); }
         Vector3 before = hero; foreach (var s in _souls)
         {
             if (s.Dead) continue; if (s.In) { Step(s, new(s.Side * (3.6f + s.Number % 2 * 1.9f), 0, 9 + s.Number * 1.7f), 3); continue; }

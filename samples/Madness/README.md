@@ -24,4 +24,6 @@ dotnet run samples/Madness/Art/recipes.cs -- packs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Madness
 ```
 
+The page for players has its own curtain in [Web](Web). After the same preparation, `dotnet run samples/Madness/Web/release.cs -- artifacts/madness` builds it. It needs the `wasm-tools` workload.
+
 `dotnet run samples/Madness/Art/play.cs` plays all chapters without a picture, by their goals, and reports how long each beat takes and where the player gets stuck.

@@ -48,12 +48,12 @@ void surface(inout Surface s, SurfaceInput i) {
     if (arm) {
         // The skin of an arm is drawn tight over the cords. It has folds across it, and vessels run along it.
         float on = i.data.z + i.uv.x * i.data.y; vec2 at = vec2(i.uv.y * 4., on * 2.6); float run = max(vessels(at + 3., .12), .6 * vessels(at * 2.7, .14)), fold = noise2(vec2(on * 26. + noise2(at * 3.) * 3., i.uv.y * 9.));
-        s.baseColor = mix(s.baseColor * (.4 + .6 * fold), mix(vec3(.38), tint, .28) * vec3(.22, .26, .24), .25 + .45 * rim) * crease + s.baseColor * inside; s.baseColor = mix(s.baseColor, vec3(.045, .010, .012), run * .55 * crease); s.metallic = mix(s.metallic, .28, crease); s.roughness = mix(s.roughness, .20 + .16 * fold, crease);
+        s.baseColor = mix(s.baseColor * (.4 + .6 * fold), mix(vec3(.38), tint, .28) * vec3(.22, .26, .24), .25 + .45 * rim) * crease + s.baseColor * inside; s.baseColor = mix(s.baseColor, vec3(.045, .010, .012), run * .55 * crease) * .5; s.metallic = mix(s.metallic, .28, crease); s.roughness = mix(s.roughness, .20 + .16 * fold, crease);
         glow += green * look.y * crease * .010 * smoothstep(.55, .8, noise2(at * 1.3 + 9.)) * (1. - run);
         // Bubbles run along inside it, from the body to the tip, and press against the skin.
         for (int k = 0; k < 2; k++) {
             float many = k == 0 ? 3. : 5.; vec2 c = vec2(i.uv.y * many, on * (k == 0 ? 3.1 : 5.7) - i.time * (k == 0 ? 1.3 : 2.1)), cell = floor(c), h = vec2(hash21(vec2(mod(cell.x, many), cell.y) + 3.), hash21(vec2(mod(cell.x, many), cell.y) + 41.)); vec2 off = fract(c) - .5 - (h - .5) * .4; float r2 = mix(.16, .34, h.y), d = length(off) / r2;
-            if (d < 1. && h.x > .30) { float ball = sqrt(1. - d * d), edge = smoothstep(.62, .96, d); s.baseColor = mix(s.baseColor, mix(vec3(.012, .016, .011), mix(vec3(.4), tint, .3) * vec3(.24, .28, .25), edge), .75 * crease); glow += green * look.y * crease * (h.x > .78 ? .16 * ball * ball * ball : .006 * edge); vec2 push = off / r2 * (.55 * d); vec3 along2 = normalize(cross(n, vec3(.31, .87, .39))); bump = normalize(bump + (along2 * push.x + cross(n, along2) * push.y) * .5 * crease); s.roughness = mix(s.roughness, .13, crease * (1. - edge)); }
+            if (d < 1. && h.x > .30) { float ball = sqrt(1. - d * d), edge = smoothstep(.62, .96, d); s.baseColor = mix(s.baseColor, mix(vec3(.012, .016, .011), mix(vec3(.4), tint, .3) * vec3(.24, .28, .25), edge), .75 * crease); glow += green * look.y * crease * (h.x > .78 ? .085 * ball * ball * ball : .006 * edge); vec2 push = off / r2 * (.55 * d); vec3 along2 = normalize(cross(n, vec3(.31, .87, .39))); bump = normalize(bump + (along2 * push.x + cross(n, along2) * push.y) * .5 * crease); s.roughness = mix(s.roughness, .13, crease * (1. - edge)); }
         }
     }
     // Vessels under the skin of the bigger bubbles.
@@ -62,6 +62,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // One looks into the middle of it, and there is nothing there but black and what looks back.
     float abyss = front * (1. - smoothstep(.10, .92, i.uv.x + .35 * (noise2(q.xy * 1.1 + q.z) - .5)));  s.baseColor *= 1. - .76 * abyss * (1. - .5 * look.w); glow *= 1. - .5 * abyss * crease;
     s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
+    // Whatever light falls on it stays in it. Only the wet film gives some of it back.
+    s.baseColor *= arm ? .16 : .20;
     // An eye. It opens, looks for you, and is gone.
     float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
     if (eye * wake > .01) {
@@ -101,6 +103,7 @@ void surface(inout Surface s, SurfaceInput i) {
         }
     }
     // Slip.w = 1 is for flesh out in the open: solid before any light, and black.
-    s.alpha = mix(s.alpha, 1., slip.w); s.baseColor *= mix(1., .16, slip.w);
     s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
+    // The vertex colour carries how high the skin stands, which is no transparency.
+    s.alpha = 1.;
 }

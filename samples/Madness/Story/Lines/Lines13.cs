@@ -17,6 +17,8 @@ internal static class Lines13
         Down = Of("c13.down", ("dyer", "[shouting] Up! Danforth! Up!"), ("danforth", "[polite, to somebody else] Mind the doors.")) with { Loud = true },
         /// <summary>Where the ways part.</summary>
         Which = Of("c13.which", ("dyer", "[shouting] Left or right?"), ("danforth", "[light, running] Change at Park Street."), ("dyer", "[shouting] The star! There!")) with { Loud = true },
+        /// <summary>When the player has run past a sign with four points, or with six. Five is right.</summary>
+        Astray = Of("c13.astray", ("danforth", "Four points. Wrong train.")), Astray6 = Of("c13.astray6", ("danforth", "Six points. Wrong train.")),
         Birds = Of("c13.birds", ("dyer", "[hissing] Light out. Now."), ("danforth", "[whispering, pleased] This is our stop."), ("dyer", "[hissing] Quiet.")),
         Roof = Of("c13.roof", ("dyer", "[shouting] Bring it down!")) with { Loud = true },
         Torches = Of("c13.torches", ("dyer", "[shouting] Its eyes! Both torches!")) with { Loud = true },

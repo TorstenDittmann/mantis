@@ -26,7 +26,7 @@ internal sealed class CaveWind
         _lip = lip; var range = Flights.Middle; _mouths = [Side(-1), Side(1)];
         Vector3[] Side(int side) => [.. Enumerable.Range(0, 7).Select(i =>
         {
-            float z = 1900 - i * 430, high = 150 + 70 * (i * 5 % 3), x = side * 60; while (MathF.Abs(x) < 1900 && Range.Height(lip.X + x + range.X, lip.Z + z + range.Z) - range.Y < lip.Y + high) x += side * 20; return lip + new Vector3(x - side * 25, high, z);
+            float z = 1900 - i * 430, high = 150 + 70 * (i * 5 % 3), x = side * 60; while (MathF.Abs(x) < 1900 && Range.Height(lip.X + x + range.X, lip.Z + z + range.Z) - range.Y < lip.Y + high) x += side * 20; float face = side * 60; while (MathF.Abs(face) < MathF.Abs(x) && !Cliffs.Within(lip + new Vector3(face, high, z))) face += side * 6; return lip + new Vector3(MathF.Abs(face) < MathF.Abs(x) ? face : x - side * 25, high, z);
         })];
     }
 

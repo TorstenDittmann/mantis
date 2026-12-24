@@ -17,6 +17,12 @@ internal static class Fencer
     {
         var (arms, hero, fray) = (world.Arms, world.Hero, world.Fray); if (arms.Has.Count == 0) return null; float skill = Skill == 0 ? .55f : Skill; int tick = world.Tick;
         if (fray.Held is { } holder) return Hold(world, holder);
+        // Told to light the sky, he does it as soon as nobody is upon him.
+        if (world.Goal?.Text == "Fire a flare into the sky" && arms.Count(Weapon.Flare) > 0 && !fray.Close(5))
+        {
+            var up = Walk.Toward(world, hero.Eye + Scale(Direction(hero.Yaw, .95), 10)); if (arms.Now != Weapon.Flare) return up with { Pressed = arms.Act == Act.Ready && tick % 30 == 0 ? PlayerButtons.Vault : 0 };
+            return up with { Pressed = arms.Act == Act.Ready && hero.Pitch > .8 ? PlayerButtons.Fire : arms.Rounds.In == 0 && !arms.Loading ? PlayerButtons.Reload : 0 };
+        }
         // Who is the greatest danger: somebody who winds up, somebody who holds a friend, and then whoever is close.
         Being? foe = null; float worst = float.MinValue; float view = MathF.Min(45, fray.View * 1.1f);
         foreach (var being in world.Beings)

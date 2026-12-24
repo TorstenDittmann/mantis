@@ -35,7 +35,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
 
     protected override void Set(World world, int stage)
     {
-        _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), 4 => 0, _ => Math.Max(2, _left) };
+        if (stage != 4) _halfway = null; _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), 4 => 0, _ => Math.Max(2, _left) };
         Hang(world, stage switch { 0 => new(0, 14, 16), 1 => new(0, 4, 0), 2 => new(0, 30, 20), _ => new(0, 12, 0) }, 0, stage == 1 ? 1.1 : stage == 3 ? 1 : 0); _wings.Clear(); for (int i = 0; i < many; i++) _wings.Add(new() { Point = i + 1, At = world.Hero.Eye - O + new Vector3((i - 1.5f) * 3, 0, 4), Before = world.Hero.Eye - O });
         switch (stage)
         {
@@ -321,5 +321,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         if (shades.Count > 0) { scene.Batches.Add(Living.Shade(Husk, [.. shades], "wars-shades")); scene.Batches.Add(Living.Shade(Vane, [.. folds], "wars-folds")); }
         Living.Cuts(scene, Rays, time, _ => -9999); foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(Vector3.Lerp(from, to, Math.Clamp(gone * 5, .3f, .96f)), new Vector3(1, .66f, .24f) * 40 * (1 - gone), 9)); }
         Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 1); if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "wars-gold"));
+        // Above the city the sea is not deep. The land sinks far down, and on the way up the light comes back.
+        if (sea) Shallows.Draw(scene, sight, O.Y + (Stage == 0 ? 46 : Top + 2), time, .5f, 1, new(.62f, 1, .80f));
     }
 }
