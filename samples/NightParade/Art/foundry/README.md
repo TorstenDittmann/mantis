@@ -33,7 +33,7 @@ var rock = new Mesh(points, corners) { Shading = Matter.Round("fieldstone", new 
 var paper = Matter.Of("washi", new Wear(.2f, 0) { Thin = new(.75f, .7f, .55f) });
 ```
 
-Nothing has to be declared: `Art/recipes.cs` makes every surface whose name stands in quotes in some file of the game. `Matter.Pictures(name)` gives the two pictures for a surface function of your own.
+Nothing has to be declared: `Art/recipes.cs` makes every surface that some file of the game asks for by its name in quotes, as in `Matter.Of("cedar", ...)`. `Matter.Pictures(name)` gives the two pictures for a surface function of your own.
 
 | `Wear` | What it does |
 | --- | --- |
