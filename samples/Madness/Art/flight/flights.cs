@@ -12,7 +12,7 @@ for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey
 {
     if (middle && world.Beat.Name == "gap" && world.Role is Fly low1 && world.Tick % 60 == 0) { var gap = default(System.Numerics.Vector3); if (low1.At.Z > gap.Z + 1200) low1.Send(world, low1.At, gap + new System.Numerics.Vector3(80, 170, 1000), gap + new System.Numerics.Vector3(80, 170, -1500)); }
     world.Cues.Clear(); var fly = world.Role as Fly; journey.Tick(none && fly != null ? default : journey.Guide());
-    foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name == "plate") Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
+    foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name is "plate" or "rub") Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
     if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost}"); if (falls > 3) break; }
     if (world.Beat.Name != beat) Console.WriteLine($"{beat = world.Beat.Name}: {world.Role.GetType().Name}"); if ((fly = world.Role as Fly) == null) continue;
     var p = fly.Plane; least = Math.Min(least, p.Load.Y); most = Math.Max(most, p.Load.Y); low = Math.Min(low, p.Over); knock = Math.Max(knock, p.Knock);

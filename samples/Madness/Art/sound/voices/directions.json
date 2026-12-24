@@ -145,5 +145,8 @@
  "c10.pockets.2": { "how": "very quiet, noticing a detail he would rather not notice", "says": "Longest first." },
  "c12.names": { "how": "quiet, thinking aloud", "says": "Lake gave them numbers." },
  "c12.names.2": { "how": "very quiet, slow, shaken, almost tender", "says": "They've put in the names." },
- "c12.names.3": { "how": "very low, after a long silence, ashamed", "says": "Lay it back." }
+ "c12.names.3": { "how": "very low, after a long silence, ashamed", "says": "Lay it back." },
+ "c04.head": { "how": "absorbed, quick, very low deep man's voice, already bent over his work, close", "says": "Now the head. Hold it over the head." },
+ "c04.wing": { "how": "slow, very low deep man's voice, close, the quiet delight of a finder", "says": "There, in the furrow. Something is folded in there." },
+ "c04.under": { "how": "very low deep man's voice, almost to himself, a little out of breath, close", "says": "Get down. I want to see what it's lying on." }
 }

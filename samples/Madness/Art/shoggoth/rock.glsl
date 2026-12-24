@@ -2,6 +2,8 @@
 // Vertex colour: r how polished it is. Kind of the instance: 0 rock, 1 a slab with a sign, whose instance colour is (points of its star, seed).
 //   dots   where on a wall something has written with slime, and how far that reaches
 //   trail  where the shoggoth is, and how much slime lies there
+// Where it is polished it shows the slate of the tunnel, Art/deep/slate.cs, from three sides of the world.
+#define SLATE(name, uv, k) textureGrad(name, (uv) / 4., gx.k / 4., gy.k / 4.).rgb
 float lumps(vec3 p) { return .5 * (noise2(p.xy + p.z * .73) + noise2(p.yz * 1.03 - p.x * .61 + 17.)); }
 // Metres that the surface stands out.
 float relief(vec3 p, float polish) {
@@ -29,6 +31,15 @@ void surface(inout Surface s, SurfaceInput i) {
     float vein = smoothstep(.028, .0, abs(lumps(p * .47 + 60.) - .5 + (lumps(p * 3.1) - .5) * .11)) * smoothstep(.45, .6, lumps(p * .8 + 9.));
     vec3 color = mix(vec3(.040, .047, .049), vec3(.125, .128, .115), layer * layer * 1.5) * (.75 + .5 * grain); color = mix(color, vec3(.33, .34, .30), vein * .75); color *= mix(1.25, .8, polish);
     float rough = mix(.88 - .2 * layer, .17 + .20 * lumps(p * 1.3 + 30.) + .15 * layer, polish);
+    if (!slab && polish > .01) {
+        vec3 gx = clamp(dFdx(p), -4., 4.), gy = clamp(dFdy(p), -4., 4.), w = abs(n); w *= w; w *= w; w = max(w - .3 * max(w.x, max(w.y, w.z)), vec3(0.)); w /= w.x + w.y + w.z; vec3 c = vec3(0.), bend = vec3(0.), d; float r = 0., high = 0.;
+        if (w.x > 0.) { c += w.x * SLATE(stone, p.zy, zy); d = SLATE(stonedata, p.zy, zy); bend += w.x * vec3(0., d.y - .5, d.x - .5); high += w.x * d.z; r += w.x * SLATE(worn, p.zy, zy).r; }
+        if (w.y > 0.) { vec2 at = p.zx + 1.7; c += w.y * SLATE(stone, at, zx); d = SLATE(stonedata, at, zx); bend += w.y * vec3(d.y - .5, 0., d.x - .5); high += w.y * d.z; r += w.y * SLATE(worn, at, zx).r; }
+        if (w.z > 0.) { vec2 at = p.xy + 2.9; c += w.z * SLATE(stone, at, xy); d = SLATE(stonedata, at, xy); bend += w.z * vec3(d.x - .5, d.y - .5, 0.); high += w.z * d.z; r += w.z * SLATE(worn, at, xy).r; }
+        // As in the tunnel: green-black, nearly a mirror, with light and dark over metres.
+        float shade = dot(c, vec3(.3, .6, .1)), wide = lumps(p * .37 + 12.); c = mix(vec3(shade), c, 1.15) * mix(vec3(.84, .94, .84), vec3(1.02, 1.04, .97), smoothstep(.03, .16, shade)) * (.95 + .9 * wide);
+        color = mix(color, c, polish); rough = mix(rough, clamp(r * .60 + .10 * (lumps(p * 1.3 + 30.) - .4), .08, 1.), polish); slope = mix(slope, slope * .8 + bend * 2.6, polish);
+    }
     // Slime: a thin skin that lies in pools on the floor, hangs from the roof and shimmers like oil.
     float wet = lumps(p * 1.1 + 80.) + .25 * (lumps(p * 5.) - .5) + .10 * abs(n.y), film = smoothstep(.50, .62, wet) * polish * (slab ? .3 : 1.), fresh = trail.w * smoothstep(9., 2., distance(p, trail.xyz)); film = max(film, fresh * smoothstep(.30, .42, wet));
     float rim = 1. - max(dot(n, i.view), 0.); vec3 shine = thin(.7 + rim * 1.6 + wet * 2.6);
@@ -37,7 +48,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (slab) {
         // The line is cut into the slab and filled with something pale.
         vec2 at = i.uv; float line = carved(at, i.instance), px = .006; vec2 side = vec2(carved(at + vec2(px, 0.), i.instance), carved(at + vec2(0., px), i.instance)) - line; vec3 right = normalize(cross(vec3(0., 1., 0.), n)); bool face = abs(at.x) < .75 && i.color.g > .5;
-        if (face) { float worn = smoothstep(.25, .5, lumps(p * 7. + i.instance.y)); color = mix(color, vec3(.52, .53, .46) * (.7 + .5 * grain), line * worn); rough = mix(rough, .6, line); slope -= (right * side.x + vec3(0., side.y, 0.)) * 1.1; }
+        if (face) { float left = smoothstep(.25, .5, lumps(p * 7. + i.instance.y)); color = mix(color, vec3(.52, .53, .46) * (.7 + .5 * grain), line * left); rough = mix(rough, .6, line); slope -= (right * side.x + vec3(0., side.y, 0.)) * 1.1; }
     } else if (dots.w > 0.) {
         // Groups of dots, as the Old Ones write them. These run.
         vec3 to = p - dots.xyz; vec2 at = vec2(abs(n.x) > abs(n.z) ? to.z : to.x, to.y); float near = 1. - smoothstep(dots.w * .8, dots.w, abs(at.x)); near *= 1. - smoothstep(dots.w * .42, dots.w * .5, abs(at.y));

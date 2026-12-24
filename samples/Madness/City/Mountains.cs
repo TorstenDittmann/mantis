@@ -27,7 +27,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private float High(float x, float z)
     {
         float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
-        if (camp) { var (dx, dz) = (MathF.Max(0, MathF.Max(w.X - x, x - w.Z)), MathF.Max(0, MathF.Max(w.Y - z, z - w.W))); high *= Range.Smooth(0, 1500, MathF.Sqrt(dx * dx + dz * dz)); }
+        if (camp) { high *= 1.33f; var (dx, dz) = (MathF.Max(0, MathF.Max(w.X - x, x - w.Z)), MathF.Max(0, MathF.Max(w.Y - z, z - w.W))); high *= Range.Smooth(0, 1500, MathF.Sqrt(dx * dx + dz * dz)); }
         float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - sink * Range.Smooth(4, 30 + sink, inside);
     }
 
@@ -91,6 +91,8 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     {
         Prepare(); Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
         if (wide && world.Air.Deep < .5f) { if (_casters == null) Cast(); scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
+        // The highest quarter stands in cloud.
+        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f, FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
         if (_squares.Count > 1400) Forget(sight.Eye);
     }
     // Let go of what lies far behind.
