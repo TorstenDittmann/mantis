@@ -53,6 +53,14 @@ public sealed record Monitor(string Id, string Name, int X, int Y, int Width, in
     }
 }
 
+/// <summary>How a screen shows HDR at the moment.</summary>
+/// <param name="Active">Whether it shows values above white. False when HDR is off in the system settings.</param>
+/// <param name="White">The desktop's white in the linear light of an RGBA16F surface: nits over 80 on Windows, 1 on macOS.</param>
+/// <param name="Headroom">
+/// How many times brighter than that white it can get, or null when unknown. It changes with the brightness on macOS.
+/// </param>
+public readonly record struct HdrDisplay(bool Active, float White, float? Headroom);
+
 /// <summary>The connected monitors. Lists are read fresh on each call.</summary>
 public static class Monitors
 {

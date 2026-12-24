@@ -84,6 +84,10 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
 
+- [HDR screens](hdr.md#show-highlights-on-an-hdr-screen) with highlights brighter than white
+
+- [Edge smoothing](edge-smoothing.md) in one cheap pass, for players without temporal anti-aliasing
+
 - [Impostors](impostors.md) that show distant trees as lit pictures on a few triangles
 
 - [Level of detail and occlusion culling](visibility.md), [breakable parts](visibility.md#breakable-parts), static shadow caching and [pipeline caching](pipeline-cache.md)

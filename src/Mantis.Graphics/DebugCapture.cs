@@ -30,6 +30,11 @@ public partial class GpuHost
 
     /// <summary>Keep the RGBA bytes of each captured frame in <see cref="Pixels"/>, top row first.</summary>
     public bool KeepPixels { get; set; }
+    /// <summary>
+    /// The same frame as RGBA16F while <see cref="HdrOutputStatus"/> is active, otherwise null. Colors are sRGB encoded
+    /// with one as white, and the encoding goes on above it. <see cref="Pixels"/> clips them at white.
+    /// </summary>
+    public Half[]? HdrPixels { get; private set; }
     /// <summary>The last frame read back with <see cref="KeepPixels"/>, or null.</summary>
     public byte[]? Pixels { get; private set; }
 
