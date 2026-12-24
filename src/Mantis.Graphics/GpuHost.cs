@@ -580,6 +580,7 @@ public partial class GpuHost : IDisposable
             LastTimings = Timings(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds, waitMs);
             foreach (var pane in _panes) LastTimings = LastTimings.With(pane.LastTimings);
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
+            _gpuBetweenMs = _gpuStagesReady ? GetGPUTimeBetweenPasses(_device) : double.NaN;
         }
         ReadResidentCounts();
         CountPanes();
