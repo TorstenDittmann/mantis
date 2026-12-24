@@ -164,7 +164,7 @@ internal static class LabTent
     /// <summary>A storm lantern: a tank, a burner, a globe between two wires that are also its pipes, a hood and a ring.</summary>
     public static void Hurricane(Maker m, Matrix4x4 to, float size)
     {
-        var at = Matrix4x4.CreateTranslation(0, -.17f, 0) * Matrix4x4.CreateScale(size) * to; var paint = Maker.Tone(0x46563f);
+        var at = Matrix4x4.CreateTranslation(0, -.17f, 0) * Matrix4x4.CreateScale(size) * to; var paint = Maker.Tone(0x1c2320);
         m.Add(Finish.Enamel, Solid.Turned([new(.002f, 0), new(.062f, 0), new(.072f, .006f), new(.076f, .016f), new(.076f, .034f), new(.071f, .046f), new(.052f, .056f), new(.03f, .062f), new(.03f, .070f), new(.002f, .070f)], 40), at, paint).Add(Finish.Brass, Solid.Turned([new(.002f, .068f), new(.026f, .068f), new(.030f, .074f), new(.030f, .086f), new(.024f, .092f), new(.02f, .104f), new(.012f, .110f), new(.002f, .110f)], 28), at, Brass);
         m.Add(Finish.Brass, Solid.Cylinder(.013f, .014f, 18), Matrix4x4.CreateTranslation(.045f, .062f, .02f) * at, Brass).Add(Finish.Iron, Solid.Turned([new(.034f, .088f), new(.047f, .088f), new(.049f, .092f), new(.047f, .096f), new(.034f, .096f)], 32, ring: true), at, Iron);
         m.Add(Finish.Enamel, Solid.Turned([new(.030f, .212f), new(.046f, .214f), new(.050f, .222f), new(.043f, .236f), new(.030f, .246f), new(.030f, .262f), new(.040f, .268f), new(.040f, .276f), new(.026f, .288f), new(.002f, .291f)], 36), at, paint * .8f);

@@ -12,7 +12,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class OnTable : Role
 {
-    public const float Whole = 17;
+    public const float Whole = 27;
     /// <summary>What the lamp looks for: the chest, the head, the arm, and what he is lying on.</summary>
     private static readonly Vector3[] Places = [new(.05f, 1.02f, .30f), new(.10f, 1.10f, -.62f), new(.50f, .98f, -.05f), new(.46f, .72f, .25f)];
     private Vector3 _table, _light; private OldOne? _holds, _cuts; private int _tick, _place = -1;
@@ -27,9 +27,9 @@ internal sealed class OnTable : Role
     }
     public override void Tick(World world, in PlayerCommand command)
     {
-        _tick++; Turn(world, command, -.35f, 1.35f, MathF.PI, .8f); int place = Math.Min(3, (int)(_tick / 60f / 3.8f)); if (place != _place) { _place = place; world.Say("tap", _table + Places[place], who: "cutter", what: "steel"); }
-        var to = _table + Places[place] + new Vector3(.16f, place == 3 ? .34f : .62f, 0); _light += (to - _light) * .035f; if (_holds != null) _holds.Target = _light; if (_cuts != null) _cuts.Target = _table + Places[place] + new Vector3(0, .12f + .05f * SinCos(_tick * .06).Sin, 0);
-        if (_tick % 74 == 0) world.Say("drip", _table + new Vector3(.62f, .33f, .52f), who: "cut"); if (_tick > 60 * 9 && _tick % 34 == 0 && Burns > 0) world.Say("cut", _table + Places[place], Vector3.UnitY, .6f, "cutter", "cloth");
+        _tick++; Turn(world, command, -.35f, 1.35f, MathF.PI, .8f); int place = Math.Min(3, (int)(_tick / 60f / 6.2f)); if (place != _place) { _place = place; world.Say("tap", _table + Places[place], who: "cutter", what: "steel"); }
+        var to = _table + Places[place] + new Vector3(.16f, place switch { 1 => .50f, 3 => .34f, _ => .62f }, place == 1 ? .16f : 0); _light += (to - _light) * .02f; if (_holds != null) _holds.Target = _light; if (_cuts != null) _cuts.Target = _table + Places[place] + new Vector3(place == 1 ? -.24f : 0, .12f + .05f * SinCos(_tick * .06).Sin, 0);
+        if (_tick % 74 == 0) world.Say("drip", _table + new Vector3(.62f, .33f, .52f), who: "cut"); if (_tick > 60 * 14 && _tick % 34 == 0 && Burns > 0) world.Say("cut", _table + Places[place], Vector3.UnitY, .6f, "cutter", "cloth");
         world.Hero.Eye = _table + new Vector3(0, .90f + .008f * SinCos(_tick * .05).Sin, -.98f); if (_tick == (int)((Whole - 1.6f) * 60)) world.Say("dark", world.Hero.Eye, who: "tent"); CampGround.Of(world).Glow = .10f * Burns; if (_tick >= Whole * 60) { world.Hero.Roll = 0; world.Be(new Look()); }
     }
     public override void Draw(Scene scene, World world, in Sight sight)
