@@ -7,19 +7,23 @@ namespace MantisProject;
 
 public sealed partial class ProjectGame
 {
-    /// <summary>What the signs and the edge of the picture show: how lit and how loud the player is, and how close the end.</summary>
-    internal readonly record struct Sign(float Open, float Ring, float Dread);
-    internal (Sign Before, Sign Now) Signs { get; private set; }
+    /// <summary>What the signs and the edge of the picture show: how lit and how loud the creature is, what the light does to it, and what blood does.</summary>
+    internal readonly record struct Sign(float Open, float Ring, float Hurt, float Burn, float Feast, float Health);
+    internal (Sign Before, Sign Now) Signs => (_signs.Before, _signs.Now);
+    private (Sign Before, Sign Now) _signs;
+    private int _feastAt = -9999;
 
     private void Ease()
     {
-        var now = Signs.Now;
-        float near = _phase == Phase.Play && Hunter.Awake ? Math.Clamp(1 - Vector3.Distance(Feet, Hunter.Feet) / 9, 0, 1) * (Hunter.Knows ? 1 : .45f) : 0, loud = Math.Clamp(_noise / 11, 0, 1);
-        Signs = (now, new(now.Open + (Math.Clamp(_exposure * 1.25f, 0, 1) - now.Open) * .12f, now.Ring + (loud - now.Ring) * (loud > now.Ring ? .5f : .1f), now.Dread + (near - now.Dread) * .04f));
+        var now = _signs.Now;
+        bool plays = _phase == Phase.Play;
+        static float Go(float from, float to, float up, float down) => from + (to - from) * (to > from ? up : down);
+        float loud = Math.Clamp(_noise / 9, 0, 1), feast = plays ? MathF.Exp(-(Tick - _feastAt) * .02f) : 0;
+        _signs = (now, new(Go(now.Open, Math.Clamp(_exposure * 1.25f, 0, 1), .12f, .12f), Go(now.Ring, loud, .5f, .1f), Go(now.Hurt, plays ? 1 - _health : 0, .2f, .03f), Go(now.Burn, plays ? Math.Clamp(_beam * 1.1f, 0, 1) : 0, .3f, .12f), Go(now.Feast, feast, .3f, .1f), now.Health + (_health - now.Health) * .15f));
     }
 
     private string _line = "";
-    private int _lineAt = -9999, _lineFor, _firstRun;
+    private int _lineAt = -9999, _lineFor;
 
     /// <summary>The line at the bottom of the picture, and how visible it is.</summary>
     internal (string Text, float Share) Line => (_line, Math.Clamp(MathF.Min((Tick - _lineAt) / 20f, (_lineAt + _lineFor - Tick) / 30f), 0, 1));
@@ -31,71 +35,69 @@ public sealed partial class ProjectGame
         (_line, _lineAt, _lineFor) = (text, Tick, seconds * TicksPerSecond);
     }
 
-    private bool Silent => Tick > _lineAt + _lineFor + 30;
+    private string _caption = "", _speaker = "";
+    private int _captionAt = -9999, _captionFor;
+    private bool _captionOwn;
+    /// <summary>What somebody says now, who it is, and how visible it is.</summary>
+    internal (string Text, string Who, bool Own, float Share) Spoken => (_caption, _speaker, _captionOwn, Math.Clamp(MathF.Min((Tick - _captionAt) / 8f, (_captionAt + _captionFor - Tick) / 16f), 0, 1));
+
+    private void Caption(string text, int ticks, string who, bool own = false)
+    {
+        (_caption, _speaker, _captionAt, _captionFor, _captionOwn) = (text, who, Tick, ticks + 35, own);
+    }
+
+    private bool Silent => Tick > _lineAt + _lineFor + 40;
 
     /// <summary>One thing at a time, at the moment it matters.</summary>
     private void Teach()
     {
         if (_phase != Phase.Play) return;
-        if (_runTicks == 40) Tell("The door is shut behind you. Three locks. Find three keys.", "start", 6);
-        if (Hunter.Knows && _runTicks > 600) Tell("It sees you. Get something between you and it.", "seen", 4);
-        if (!Silent || _runTicks < 480) return;
-        float near = Vector3.Distance(Hunter.Feet, _motor.Feet);
-        if (_exposure > .45f) Tell("It feels light. Put out the lamps you pass, or stay out of their reach.", "light", 6);
-        else if (_speed > 2.6f || _firstRun > 0 && Tick - _firstRun < 200) { _firstRun = Tick; Tell("It hears you run. Carpets are quiet, and a crouch makes no sound at all.", "run", 6); }
-        else if (Held != null) Tell("Throw it, and the noise is somewhere else. It also keeps its hands off you, once.", "throw", 7);
-        else if (Storm.Rumble > .6f) Tell("Thunder covers every sound. Now is the time to run.", "thunder", 5);
-        else if (Aimed.Kind == Grip.Door && Doors[Aimed.Index].Need < 0 && !Doors[Aimed.Index].Front) Tell("A bolted door holds it back for three blows. Crouch to open one without a sound.", "bolt", 7);
-        else if (Aimed.Kind == Grip.Closet) Tell("It does not search a wardrobe, unless it saw you go in.", "closet", 6);
-        else if (near < 6 && !Hunter.Knows) Tell("Keep still. It listens.", "near", 4);
+        if (Wave == 0 && WaveTicks == 390) Tell("They cannot see you up here. Crawl.", "start", 5);
+        if (!Silent) return;
+        if (Heart.Carrier != null) Tell("Take the one who carries your heart before he reaches the fire.", "carrier", 6);
+        else if (_beam > .3f) Tell("Their light burns you. Get out of the beam.", "beam", 5);
+        else if (_health < .6f && _beam < .1f) Tell("Darkness heals you. Blood heals you faster.", "heal", 5);
+        else if (Prey is { } man && Above(man)) Tell("Right above him. Click, and he is gone before he can scream.", "above", 6);
+        else if (Prey is { Ready: true }) Tell("He holds his light on you. From the front he will throw you off.", "ready", 5);
+        else if (Prey != null) Tell("Click to jump at him. The others will hear it.", "pounce", 5);
+        else if (_carried != null) Tell("F lets go of a body. On a ceiling it stays there, for the others to find. Click throws it.", "body", 7);
+        else if (WaveTicks > 420 && Wave == 0) Tell("Every wall is a floor to you. Space leaps to the place you look at.", "climb", 7);
+        else if (Aimed.Kind == Grip.Lamp) Tell("Put out the lamps. A man in the dark is half yours already.", "lamp", 6);
+        else if (Held != null) Tell("Click to throw it: at his lantern, at him, or where he should look.", "throw", 6);
+        else if (Taken > 0 && _runTicks > 2000) Tell("R speaks with the voice of the last man you took. A friend will come and look.", "voice", 7);
+        else if (Storm.Rumble > .6f && WaveTicks > 900) Tell("Thunder covers every sound.", "thunder", 4);
+        else if (Men.Any(m => m.Mode == Mode.Flee && !m.Leaves)) Tell("He runs for the front door. Shut it, or be faster.", "flee", 5);
+        else if (Taken == 0 && WaveTicks > 1500) Tell("You hear their hearts through the walls. The faster one beats, the closer he is to breaking.", "hearts", 7);
     }
 
-    private static readonly string[] Opens = ["It fits the west rooms upstairs.", "It fits the east rooms upstairs.", "All three. To the front door."];
-
-    /// <summary>What an event says to the player.</summary>
-    private void Speak(string kind, string id)
-    {
-        switch (kind)
-        {
-            case "key": Tell(Found == 3 ? Opens[2] : Opens[Math.Min(Found - 1, 1)], null, 6); break;
-            case "locked" when id == "front": Tell(Found == 0 ? "Three locks, and no key." : $"{(Found == 1 ? "One key" : "Two keys")}, three locks.", null, 4); break;
-            case "locked": Tell($"Locked. It wants the {Keys[Math.Max(0, Doors.First(d => d.Name == id).Need)].Title}.", null, 4); break;
-            case "turn": Tell("Hold still while the lock turns.", "turn", 4); break;
-            case "struck": Tell("That will not stop it for long. Get away.", "struck", 4); break;
-            case "wound": Tell("You tore loose. Once more, and it has you.", null, 5); break;
-            case "crash": Tell("It is pinned. Run.", "crash", 4); break;
-        }
-    }
-
-    /// <summary>What the hands could do now, by key.</summary>
+    /// <summary>What the claws could do now, by key.</summary>
     internal IEnumerable<(string Key, string Text)> Prompts()
     {
-        if (_phase != Phase.Play) yield break;
-        if (_closet >= 0) { yield return ("F", "Step out"); yield break; }
-        if (_turning) yield break;
+        if (_phase != Phase.Play || _deed != Deed.None) yield break;
+        if (_carried != null)
+        {
+            yield return ("F", You.Up.Y < -.6f ? "Hang him here" : "Let go");
+            yield return ("Click", "Throw him");
+            yield break;
+        }
         switch (Aimed.Kind)
         {
-            case Grip.Key: yield return ("F", $"Take the {Keys[Aimed.Index].Title}"); break;
             case Grip.Item: yield return ("F", $"Take the {Items[Aimed.Index].Title}"); break;
-            case Grip.Lamp: yield return ("F", Lamps[Aimed.Index].Lit ? "Put it out" : "Light it"); break;
-            case Grip.Closet: yield return ("F", "Hide"); break;
-            case Grip.Rope: yield return ("F", "Untie the chandelier"); break;
-            case Grip.Exit: yield return ("F", Found == 3 ? $"Turn lock {Math.Min(3, _lock + 1)} of 3" : "Try the door"); break;
-            case Grip.Door:
-                var door = Doors[Aimed.Index];
-                if (door.Need >= 0) { yield return ("F", Keys[door.Need].Taken ? "Unlock" : "Try the door"); break; }
-                yield return ("F", door.Goal > .5f ? "Close" : _crouched ? "Open slowly" : "Open");
-                yield return ("R", door.Bolted ? "Unbolt" : "Bolt");
-                break;
+            case Grip.Lamp: yield return ("F", "Put it out"); break;
+            case Grip.Door: yield return ("F", "Slam the door"); break;
+            case Grip.Body: yield return ("F", $"Lift {Men[Aimed.Index].Who.Title}"); break;
+            case Grip.Heart: yield return ("F", "Take back your heart"); break;
+            case Grip.Rope: yield return ("F", "Cut the chandelier"); break;
         }
         if (Held is { } held) yield return ("Click", $"Throw the {held.Title}");
+        else if (Prey is { } man) yield return ("Click", man.Ready ? "His light is on you" : Above(man) ? $"Pull {man.Who.Title} up" : $"Jump at {man.Who.Title}");
     }
 }
 
 /// <summary>The title, the few signs during play, and the last page.</summary>
 internal sealed class Interface
 {
-    private static readonly Vector4 Bone = new(.93f, .88f, .78f, 1), Dim = new(.62f, .58f, .5f, 1), Ink = new(.05f, .045f, .04f, 1);
+    private static readonly Vector4 Bone = new(.93f, .88f, .78f, 1), Dim = new(.62f, .58f, .5f, 1), Red = new(1, .13f, .07f, 1), Amber = new(1, .72f, .34f, 1);
     private readonly Hud _hud = new();
     private readonly Typeface _text = new(Assets.Load(typeof(ProjectGame).Assembly).Font("text")), _whisper = new(Assets.Load(typeof(ProjectGame).Assembly).Font("whisper"));
     private readonly Dictionary<(string, float, bool), TextLayout> _words = [];
@@ -127,10 +129,10 @@ internal sealed class Interface
         _hud.Begin(aspect);
         switch (game.Phase)
         {
-            case Phase.Title: Title(game); break;
-            case Phase.Play: Play(game); break;
-            case Phase.Caught or Phase.Dead: Dead(game); break;
-            default: Escaped(game); break;
+            case Phase.Title: Title(); break;
+            case Phase.Play: Play(scene, game, blend); break;
+            case Phase.Dead: Dead(game); break;
+            case Phase.Over: Over(game); break;
         }
         _hud.AppendTo(scene);
     }
@@ -139,22 +141,23 @@ internal sealed class Interface
     public void Prepare(Scene scene, float aspect)
     {
         _hud.Begin(aspect);
-        const string letters = "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ .,0123456789";
+        const string letters = "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ .,'!?0123456789";
         foreach (float size in (float[])[7.5f, 8, 8.5f, 9]) Middle(letters, 20, size, Bone, true);
         Middle(letters, 40, 6, Bone);
-        Eye(new(60, 60), true, 1);
+        Eye(new(60, 60), false, 1);
+        Heart(new(90, 60), 5, Red, 0, 1);
         _hud.AppendTo(scene);
     }
 
-    private void Title(ProjectGame game)
+    private void Title()
     {
         float t = _time, h = _hud.Height;
-        Middle("Hush", h * .20f, 58, Fade(Bone, (t - .6f) / 1.6f));
-        Middle("It feels light. It hears every step.", h * .56f, 9.5f, Fade(Bone, (t - 2.2f) / 1.4f), true);
+        Middle("Hush", h * .19f, 58, Fade(Bone, (t - .6f) / 1.6f));
+        Middle("Men have come to rob an old house. It is yours, and you are hungry.", h * .55f, 9.5f, Fade(Bone, (t - 2.2f) / 1.4f), true);
         float keys = (t - 3.4f) / 1.2f;
-        Row(h * .70f, keys, [("WASD", "Walk"), ("Shift", "Run"), ("C", "Crouch"), ("Q E", "Lean")]);
-        Row(h * .765f, keys, [("F", "Use"), ("R", "Bolt a door"), ("Click", "Throw")]);
-        Middle("Click to go inside", h * .88f, 8.5f, Fade(Bone, keys) * new Vector4(1, 1, 1, .62f + .38f * Sin(t * 2.2f)), true);
+        Row(h * .69f, keys, [("WASD", "Crawl, on any wall"), ("Shift", "Gallop"), ("Space", "Leap")]);
+        Row(h * .755f, keys, [("Click", "Take, throw"), ("F", "Use"), ("R", "Speak with his voice")]);
+        Middle("Click to begin", h * .88f, 8.5f, Fade(Bone, keys) * new Vector4(1, 1, 1, .62f + .38f * Sin(t * 2.2f)), true);
         Middle("Best with headphones, in a dark room", h * .945f, 5.4f, Fade(Dim, keys - .4f), true);
     }
 
@@ -178,35 +181,107 @@ internal sealed class Interface
         }
     }
 
-    private void Play(ProjectGame game)
+    private void Play(Scene scene, ProjectGame game, float blend)
     {
         float w = _hud.Width, h = _hud.Height;
-        if (game.Closet >= 0)
+        Hearts(scene, game, blend);
+        var (before, now) = game.Signs;
+        // The eye opens with the light on the creature, and a ring around it grows with its noise.
+        Eye(new(w / 2, h - 15), game.Men.Any(m => m.Knows), .35f + .5f * MathF.Max(_open, _ring));
+        // What is left of it.
+        float health = Math.Clamp(float.Lerp(before.Health, now.Health, blend), 0, 1);
+        if (health < .985f)
         {
-            // The doors of the wardrobe stand open by a hand's breadth.
-            float gap = w * .13f;
-            foreach (float side in (float[])[-1, 1])
-            {
-                float edge = w / 2 + side * gap;
-                _hud.Fill(new(side < 0 ? 0 : edge, 0, w / 2 - gap, h), new(.006f, .004f, .003f, 1));
-                for (int k = 0; k < 8; k++) _hud.Fill(new(side < 0 ? edge + k * 1.2f : edge - (k + 1) * 1.2f, 0, 1.2f, h), new(.006f, .004f, .003f, 1 - (k + 1) / 9f));
-            }
+            float half = 34 * health, pulse = .7f + .3f * game.PulseAt(blend);
+            _hud.Fill(new(w / 2 - 34, h - 6.4f, 68, .9f), new(1, 1, 1, .10f));
+            _hud.Fill(new(w / 2 - half, h - 6.6f, half * 2, 1.3f), new(1, .16f, .08f, .9f * pulse));
         }
-        // The eye opens with the light on the player, and a ring around it grows with the noise.
-        Eye(new(w / 2, h - 13), game.Hunter.Knows, .35f + .5f * MathF.Max(_open, _ring));
-
-        if (game.Closet < 0 && game.LockShare == 0) _hud.Panel(new(w / 2 - .7f, h / 2 - .7f, 1.4f, 1.4f), new(new(1, .97f, .9f, game.Aimed.Kind == Grip.Nothing ? .28f : .85f), Radius: .7f));
-        if (game.LockShare > 0)
-        {
-            _hud.Ring(new(w / 2, h / 2), 9, 1.2f, new(0, 0, 0, .5f));
-            _hud.Arc(new(w / 2, h / 2), 9, -PI / 2, Tau * game.LockShare, 1.2f, Bone);
-            Middle($"{game.Locks} of 3", h / 2 + 13, 6.5f, Bone);
-        }
+        if (game.Deed == Deed.None) _hud.Panel(new(w / 2 - .7f, h / 2 - .7f, 1.4f, 1.4f), new(new(1, .97f, .9f, game.Prey != null ? .95f : .35f), Radius: .7f));
         Row(h * .60f, 1, [.. game.Prompts()]);
+
+        var (said, who, own, clear) = game.Spoken;
+        if (said != "" && clear > 0)
+        {
+            var name = Words(who, 6.2f);
+            var text = Words(said, 8, true);
+            float x = w / 2 - (name.Width + 4 + text.Width) / 2, y = h * .80f;
+            _hud.Text(text, x + name.Width + 4.4f, y + .5f, new(0, 0, 0, .75f * clear));
+            _hud.Text(name, x, y + 1.7f, Fade(own ? Red : Amber, clear * .95f));
+            _hud.Text(text, x + name.Width + 4, y, Fade(Bone, clear));
+        }
         var (line, share) = game.Line;
-        if (line != "") Middle(line, h * .80f, 8, Fade(Bone, share), true);
-        // The keys that were found, by the metal they are made of.
-        for (int i = 0; i < 3; i++) Key(new(w - 34 + i * 10.5f, h - 13), i, game.Keys[i].Taken);
+        if (line != "" && game.Deed == Deed.None) Middle(line, h * .705f, 7.5f, Fade(Bone, share * .9f), true);
+
+        // Which visit it is, and who came.
+        float since = (game.WaveTicks + blend) / 60;
+        if (game.Rest == 0 && since < 5.2f)
+        {
+            float seen = MathF.Min((since - .6f) / .9f, (5 - since) / 1.2f);
+            Middle(game.Wave switch { 0 => "The first visit", 1 => "The second visit", _ => "The last visit" }, h * .09f, 13, Fade(Bone, seen));
+            string[] names = [.. game.Men.Where(m => m.Mode is not (Mode.Away or Mode.Dead or Mode.Gone)).Select(m => m.Who.Title)];
+            if (names.Length > 1) Middle($"{string.Join(", ", names[..^1])} and {names[^1]}", h * .185f, 7.5f, Fade(Dim, seen - .1f), true);
+        }
+        // One light for each of the eight.
+        for (int i = 0; i < game.Men.Length; i++)
+        {
+            var man = game.Men[i];
+            var at = new Vector2(w - 12 - (game.Men.Length - 1 - i) * 7.5f, 12);
+            if (man.Mode == Mode.Dead) { _hud.Line(at + new Vector2(-1.7f, -1.7f), at + new Vector2(1.7f, 1.7f), .8f, Fade(Red, .85f)); _hud.Line(at + new Vector2(1.7f, -1.7f), at + new Vector2(-1.7f, 1.7f), .8f, Fade(Red, .85f)); }
+            else if (man.Mode == Mode.Gone) _hud.Ring(at, 1.7f, .6f, Fade(Dim, .5f));
+            else if (man.Mode == Mode.Away) _hud.Panel(new(at.X - .6f, at.Y - .6f, 1.2f, 1.2f), new(Fade(Dim, .45f), Radius: .6f));
+            else _hud.Panel(new(at.X - 1.7f, at.Y - 1.7f, 3.4f, 3.4f), new(Fade(man.Lit ? Amber : Dim, .9f), Radius: 1.7f));
+        }
+        if (game.Heart.Burned > 0)
+        {
+            Middle("Your heart is burning", h * .10f, 9, Fade(Red, .75f + .25f * Sin(game.Tick * .2f)), true);
+            _hud.Fill(new(w / 2 - 40, h * .165f, 80, 1.2f), new(1, 1, 1, .15f));
+            _hud.Fill(new(w / 2 - 40, h * .165f, 80 * (1 - game.Heart.Burned), 1.2f), Red);
+        }
+        else if (game.Heart is { Carrier: not null } or { Home: false, Taken: false })
+            if (Place(scene, game.Heart.At + new Vector3(0, .3f, 0)) is { } at) { Heart(at, 4.5f, Red, game.PulseAt(blend), 1); _hud.Ring(at, 8, .7f, Fade(Red, .6f)); }
+    }
+
+    /// <summary>Where a point of the house is in the picture, or null behind the eyes.</summary>
+    private Vector2? Place(Scene scene, Vector3 at)
+    {
+        var p = Vector4.Transform(new Vector4(at, 1), scene.ViewProjection);
+        if (p.W < .3f) return null;
+        return new((p.X / p.W * .5f + .5f) * _hud.Width, (.5f - p.Y / p.W * .5f) * _hud.Height);
+    }
+
+    /// <summary>It hears every heart in the house. The ring around one fills while he notices something.</summary>
+    private void Hearts(Scene scene, ProjectGame game, float blend)
+    {
+        foreach (var man in game.Men)
+        {
+            if (!man.Free) continue;
+            var chest = Vector3.Lerp(man.Before, man.Feet, blend) + new Vector3(0, man.Mode == Mode.Cower ? .5f : 1.28f, 0);
+            float far = Vector3.Distance(chest, game.You.At);
+            if (Place(scene, chest) is not { } at || at.X < -20 || at.X > _hud.Width + 20) continue;
+            float near = Math.Clamp(1.15f - far / 26, .25f, 1), rate = 1.1f + 1.9f * man.Fear, t = (game.Tick - 1 + blend) / 60f * rate + man.Number * .37f;
+            t -= Floor(t);
+            float beat = Exp(-t * 6) + .5f * Exp(-Abs(t - .26f) * 16), size = Math.Clamp(20 / MathF.Max(2, far), 2, 4.2f);
+            Heart(at, size, Vector4.Lerp(Red, Bone, .35f * MathF.Max(0, man.Fear - .6f)), beat, near * (.5f + .5f * beat));
+            var over = at with { Y = at.Y - size * 1.5f - 8 };
+            if (man.Knows) { _hud.Line(over + new Vector2(0, -3.4f), over + new Vector2(0, 1), 1.3f, Red); _hud.Panel(new(over.X - .7f, over.Y + 2.3f, 1.4f, 1.4f), new(Red, Radius: .7f)); }
+            else if (man.Sight > .06f && man.Mode != Mode.Hunt) { _hud.Ring(over, 3, .8f, new(0, 0, 0, .4f)); _hud.Arc(over, 3, -PI / 2, Tau * MathF.Min(1, man.Sight), 1, Amber); }
+        }
+        if (game.Prey is { } prey && Place(scene, prey.Chest) is { } aim)
+        {
+            // Four claws close around whom it could take.
+            var color = prey.Ready ? Fade(Dim, .7f) : Fade(Bone, .95f);
+            float r = 11 + 1.5f * Sin(game.Tick * .15f);
+            for (int k = 0; k < 4; k++) _hud.Arc(aim, r, k * PI / 2 + PI / 4 - .28f, .56f, .9f, color);
+        }
+    }
+
+    private void Heart(Vector2 at, float size, Vector4 color, float beat, float strength)
+    {
+        float r = size * (.42f + .16f * beat);
+        color.W = strength;
+        _hud.Panel(new(at.X - size * 1.4f, at.Y - size * 1.4f, size * 2.8f, size * 2.8f), new(color with { W = strength * .16f }, Radius: size * 1.4f));
+        _hud.Panel(new(at.X - r, at.Y - r, r * 2, r * 2), new(color, Radius: r));
+        if (beat > .05f) _hud.Ring(at, size * (1.1f + .9f * (1 - beat)), .5f, color with { W = strength * beat * .6f });
     }
 
     private void Eye(Vector2 at, bool known, float strength)
@@ -233,36 +308,26 @@ internal sealed class Interface
                 }
     }
 
-    private void Key(Vector2 at, int number, bool found)
-    {
-        Vector3 tone = number switch { 0 => new(.62f, .6f, .57f), 1 => new(.95f, .7f, .32f), _ => new(.84f, .88f, .93f) };
-        var color = new Vector4(found ? tone : new Vector3(.5f, .48f, .45f), found ? .95f : .22f);
-        _hud.Ring(at + new Vector2(0, -4), 2, .75f, color);
-        _hud.Line(at + new Vector2(0, -2), at + new Vector2(0, 5.5f), .85f, color);
-        _hud.Line(at + new Vector2(0, 5), at + new Vector2(2.2f, 5), .85f, color);
-        _hud.Line(at + new Vector2(0, 3), at + new Vector2(number == 1 ? 2.2f : 1.5f, 3), .85f, color);
-        if (number == 2) _hud.Line(at + new Vector2(0, 1), at + new Vector2(2, 1), .85f, color);
-    }
-
     private void Dead(ProjectGame game)
     {
-        float t = _time;
-        if (game.Phase == Phase.Caught) return;
-        _hud.Fill(new(0, 0, _hud.Width, _hud.Height), new(0, 0, 0, 1));
-        Middle("It found you.", _hud.Height * .36f, 22, Fade(Bone, t / .8f));
-        Middle(game.Found == 0 ? "You wake on the doormat." : game.Found == 1 ? "You wake on the doormat, with one key." : $"You wake on the doormat, with {(game.Found == 2 ? "two" : "three")} keys.", _hud.Height * .54f, 9, Fade(Dim, (t - .7f) / .8f), true);
-        Middle("Click to go on", _hud.Height * .82f, 7.5f, Fade(Bone, (t - 1) / .6f) * new Vector4(1, 1, 1, .6f + .4f * Sin(t * 2.4f)), true);
+        float t = _time - 1.5f, h = _hud.Height;
+        if (t < 0) return;
+        _hud.Fill(new(0, 0, _hud.Width, h), new(0, 0, 0, Math.Clamp(t * 2, 0, 1)));
+        Middle(game.HeartBurned ? "Your heart is ash." : "The light had you.", h * .36f, 22, Fade(Bone, t / .8f));
+        Middle(game.Wave switch { 0 => "But an old house forgets nothing. They stand at the door again.", 1 => "But an old house forgets nothing. Barlow stands at the door again.", _ => "But an old house forgets nothing. The Canon stands at the door again." }, h * .54f, 9, Fade(Dim, (t - .7f) / .8f), true);
+        Middle("Click to go on", h * .82f, 7.5f, Fade(Bone, (t - 1) / .6f) * new Vector4(1, 1, 1, .6f + .4f * Sin(t * 2.4f)), true);
     }
 
-    private void Escaped(ProjectGame game)
+    private void Over(ProjectGame game)
     {
-        float t = _time + (game.Phase == Phase.Escaped ? 7 : 0), h = _hud.Height;
-        if (game.Phase != Phase.Escaped) return;
-        Middle("Morning", h * .16f, 34, Fade(Bone, (t - 7.6f) / 1.4f));
+        float t = _time, h = _hud.Height;
+        Middle("Morning", h * .15f, 34, Fade(Bone, (t - .6f) / 1.4f));
         int seconds = game.PlayTicks / 60;
-        string caught = game.CaughtTimes switch { 0 when game.Wounds == 0 => "It never laid a hand on you.", 0 => "It had you by the sleeve, and you tore loose.", 1 => "It found you once.", 2 => "It found you twice.", var n => $"It found you {n} times." };
-        Middle($"You were in the house for {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}.", h * .42f, 8.5f, Fade(Bone, t - 8.8f), true);
-        Middle(caught, h * .50f, 8.5f, Fade(Bone, t - 9.6f), true);
-        Middle($"You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")} and threw {game.Throws} {(game.Throws == 1 ? "thing" : "things")}.", h * .58f, 8.5f, Fade(Bone, t - 10.4f), true);
+        string[] count = ["Nobody", "One man", "Two men", "Three men", "Four men", "Five men", "Six men", "Seven men", "All eight"];
+        string fate = game.Escaped switch { 0 => "Nobody is left to tell of you.", 1 => "One got away. He will tell it all his life, and nobody will believe him.", var n => $"{count[Math.Min(n, 8)]} got away. The village will keep its children in." };
+        Middle($"{count[Math.Clamp(game.Taken, 0, 8)]} stayed in the house.", h * .41f, 9.5f, Fade(Bone, t - 1.8f), true);
+        Middle(fate, h * .49f, 9.5f, Fade(Bone, t - 2.8f), true);
+        Middle($"The night took {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}. You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")}, and were seen {(game.Seen == 1 ? "once" : $"{game.Seen} times")}.", h * .59f, 7.5f, Fade(Dim, t - 3.8f), true);
+        Middle(game.Deaths == 0 ? "The light never had you." : game.Deaths == 1 ? "The light had you once." : $"The light had you {game.Deaths} times.", h * .65f, 7.5f, Fade(Dim, t - 4.4f), true);
     }
 }

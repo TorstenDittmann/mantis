@@ -5,7 +5,8 @@
   },
   "rigs": {
     "hunter": "creature/strigoi.glb",
-    "hunter-far": "creature/strigoi_far.glb"
+    "hunter-far": "creature/strigoi_far.glb",
+    "man": "men/man.glb"
   },
   "scenes": {
     "armchair": "props/armchair.glb",
@@ -82,6 +83,7 @@
     "wardrobe": "props/wardrobe.glb",
     "whitevase": "props/whitevase.glb",
     "worktable": "props/worktable.glb",
+    "dress": "men/wardrobe.glb",
     "surfaces": "surfaces.glb"
   },
   "textures": {

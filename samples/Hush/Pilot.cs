@@ -7,25 +7,25 @@ using static System.Math;
 namespace MantisProject;
 
 /// <summary>
-/// Plays the game with the same buttons as a person: it looks where it goes, creeps when the thing is near, and hits it
-/// with a vase when it has to. The recorded run and the tests come from it.
+/// Plays the game with the same buttons as a person: it follows one man after the other through the house, climbs to the
+/// ceiling when it is in his room, and leaves when a lantern finds it. The recorded run and the tests come from it.
 /// </summary>
 internal sealed class Pilot(ProjectGame game, int start)
 {
-    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() => Record(60 * 60 * 12));
+    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() => Record(60 * 60 * 14));
     public static Replay<PlayerCommand> Recorded => Run.Value;
 
-    private readonly NavMesh Mesh = new(new(new(.24f, .87f, .24f), .28f), [.. House.Masonry, .. House.Panes, .. House.Slabs, .. House.Rails, .. Furnishing.Solids], House.Ramps);
-    private Vector3 _refuge;
-    private Vector3 _was;
-    private int _fled, _stuck, _aside, _side = 1;
+    private double _yaw = PI, _pitch = -.42;
     private NavPath? _path;
-    private int _next, _planned, _tap, _wait;
-    private readonly Dictionary<int, int> _tries = [];
-    private double _yaw, _pitch;
+    private int _next, _planned, _hide, _stuck, _leapt, _pressed, _aside, _side = 1;
+    private Vector3 _was, _refuge, _pathTo;
+    private Man? _target;
+    private readonly Random _dice = new(start);
+    /// <summary>What it is doing, for whoever watches.</summary>
+    public string Plan { get; private set; } = "";
 
     /// <summary>Play a whole game and keep what was pressed.</summary>
-    public static Replay<PlayerCommand> Record(int most, int start = 311, Action<ProjectGame, PlayerCommand>? watch = null)
+    public static Replay<PlayerCommand> Record(int most, int start = 260, Action<ProjectGame, Pilot>? watch = null)
     {
         var game = new ProjectGame();
         game.Reset();
@@ -36,125 +36,237 @@ internal sealed class Pilot(ProjectGame game, int start)
             var command = pilot.Think();
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
-            watch?.Invoke(game, command);
+            watch?.Invoke(game, pilot);
         }
         return new([.. inputs]);
     }
 
+    private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
+    private bool Ceiling => game.You.Up.Y < -.6f;
+
     private PlayerCommand Think()
     {
-        if (game.Phase is Phase.Title) return Press(game.Tick == start ? Fire : 0);
-        if (game.Phase is Phase.Dead) return Press(game.PhaseTicks == 70 ? Fire : 0);
+        if (game.Phase == Phase.Title) return Press(game.Tick == start ? Fire : 0);
+        if (game.Phase == Phase.Dead) { (_target, _path, _hide, _refuge, _lair) = (null, null, 0, default, default); return Press(game.PhaseTicks == 130 ? Fire : 0); }
         if (game.Phase != Phase.Play) return Press(0);
-        if (_wait > 0) _wait--;
-        var hunter = game.Hunter;
-        float far = Vector3.Distance(hunter.Feet, game.Feet);
-        bool hunted = hunter.Mood is Mood.Chase or Mood.Alert or Mood.Seize or Mood.Reel;
-        if (game.Closet >= 0)
-        {
-            // Out through the gap, after the thing as far as the doors allow.
-            var line = hunter.Feet - game.Eye;
-            double front = Furnishing.Closets[game.Closet].Out.X > 0 ? PI / 2 : -PI / 2, aim = front + Clamp(IEEERemainder(Atan2(line.X, -line.Z) - front, Tau), -.5, .5);
-            _yaw += Clamp(IEEERemainder(aim - _yaw, Tau) * .06, -.05, .05);
-            _pitch *= .95;
-        }
-        if (game.Closet >= 0) return Press(_wait == 0 && !hunted && far > 7 && _tap < game.Tick ? Tap() : 0);
-        if (game.LockShare > 0) return Press(0);
+        var you = game.You;
+        if (game.Deed != Deed.None || you.Flies) { Plan = "act"; return Press(0); }
 
-        // A thing in the face of the thing buys time, best from close by.
-        if (hunted && game.Held != null && hunter.Mood == Mood.Chase && far is > 1.8f and < 3.6f && game.Sees(game.Eye, hunter.Feet + new Vector3(0, .8f, 0)))
+        var men = game.Men.Where(m => m.Free).ToArray();
+        if (game.Aimed.Kind == Grip.Heart && game.Heart is { Home: false, Carrier: null, Taken: false }) return Tap(Interact);
+        // In the light, or seen by somebody with a light: away.
+        bool found = men.Any(m => m.Knows && m.Lit && Vector3.Distance(m.Feet, you.At) < 10);
+        if (game.Beam > .3f && game.Health < .85f || found || game.Health < .4f && men.Any(m => m.Lit && Vector3.Distance(m.Feet, you.At) < 6))
         {
-            var aim = hunter.Feet + new Vector3(0, .85f + far * .02f, 0);
-            var line = Vector3.Normalize(aim - game.Eye);
-            bool ready = Abs(Atan2(line.X, -line.Z) - IEEERemainder(_yaw, Tau)) < .1 && Abs(Asin(line.Y) - _pitch) < .12;
-            return Command(default, ready ? Fire : 0, 0, aim);
+            if (_hide < game.Tick) _refuge = Refuge(men);
+            _hide = game.Tick + 200;
         }
-        // Dark is better: it puts out what it passes when nothing is near.
-        if (!hunted && far > 5 && _tap < game.Tick && game.Aimed.Kind != Grip.Lamp)
-            foreach (var (i, lamp) in game.Lamps.Index())
-                if (lamp.Lit && !lamp.Broken && !lamp.Fixed && Vector3.Distance(lamp.Flame, game.Eye) < 1.9f && game.Sees(game.Eye, lamp.Flame + new Vector3(0, .1f, 0)) && _tries.GetValueOrDefault(i) < 60)
-                {
-                    _tries[i] = _tries.GetValueOrDefault(i) + 1;
-                    return Command(default, 0, 0, lamp.Flame - new Vector3(0, .1f, 0));
-                }
-        if (!hunted && game.Aimed.Kind == Grip.Lamp && _tap < game.Tick && game.Lamps[game.Aimed.Index].Lit) return Command(default, Tap(), 0, game.Lamps[game.Aimed.Index].Flame - new Vector3(0, .1f, 0));
+        if (_hide > game.Tick || game.Health < .5f)
+        {
+            Plan = "hide";
+            if (_refuge == default || Flat(you.At - _refuge).Length() < 2.5f && men.Any(m => Vector3.Distance(m.Feet, you.At) < 4.5f)) _refuge = Refuge(men);
+            if (game.Carried != null) return Tap(Interact);
+            return Lurk(_refuge, true);
+        }
 
-        // Something to throw first, then the keys, then the front door.
-        Vector3 goal;
-        var use = Grip.Nothing;
-        int which = -1;
-        if (hunted && game.Held == null && Shelter(far) is { } closet) (goal, use, which) = (Furnishing.Closets[closet].Inside + Furnishing.Closets[closet].Out * 1.1f, Grip.Closet, closet);
-        else if (hunted)
+        if (game.Carried is { })
         {
-            // Away from it, to where the way is shorter than for its claws.
-            if (game.Tick >= _fled) (_refuge, _fled) = (hunter.Places.OrderByDescending(p => Vector3.Distance(p, hunter.Feet) - 1.1f * Vector3.Distance(p, game.Feet) - (Vector3.Dot(p - game.Feet, hunter.Feet - game.Feet) > 0 ? 8 : 0)).First(), game.Tick + 80);
-            goal = _refuge;
+            Plan = "carry";
+            // The dead at the living, or up under the ceiling where they find him.
+            var close = men.Where(m => m.Lit && Vector3.Distance(m.Chest, you.At) is > 2 and < 8 && game.Sees(you.At, m.Chest)).MinBy(m => Vector3.Distance(m.Chest, you.At));
+            if (close != null) return Shot(close.Chest);
+            return Tap(Interact);
         }
-        else if (game.Held == null && Array.FindIndex(game.Items, i => !i.Broken && Vector3.Distance(i.Now.At, game.Feet) < 7 && Near(i.Now.At)) is >= 0 and var item) (goal, use, which) = (game.Items[item].Now.At, Grip.Item, item);
-        else if (game.Keys.Where(k => !k.Taken).OrderBy(k => k.Number).FirstOrDefault() is { } key) (goal, use, which) = (key.At, Grip.Key, key.Number);
-        else (goal, use) = (new(0, 0, 6.6f), Grip.Exit);
+        if (men.Length == 0)
+        {
+            Plan = "wait";
+            // Between the visits it puts out what still burns, and then waits where the stairs are.
+            for (int i = 0; i < game.Lamps.Length; i++)
+                if (game.Lamps[i] is { Lit: true, Broken: false } lamp && lamp.Plan.Name is not ("fire" or "chandelier")) return Douse(i);
+            return Lurk(new(-8.5f, House.Upper, -1), false);
+        }
+        // A light within reach is a light too many.
+        if (game.Aimed.Kind == Grip.Lamp && game.Lamps[game.Aimed.Index].Plan.Name != "chandelier" && !men.Any(m => Vector3.Distance(m.Feet, you.At) < 3.5f)) return Tap(Interact);
 
-        // Wait in the dark until it has passed.
-        bool near = far < 6.5f && !hunted && MathF.Abs(hunter.Feet.Y - game.Feet.Y) < 2.5f && hunter.Mood != Mood.Prelude;
-        if (near && far < 4 && game.Exposure < .12f && game.Tick % 1200 < 700) return Command(default, 0, game.Crouched ? 0 : Crouch, null);
-        if (game.Aimed.Kind == use && (which < 0 || game.Aimed.Index == which) && _tap < game.Tick) return Command(default, Tap(), 0, Point(goal, use, which));
-        var to = Point(goal, use, which);
-        // Close enough: only the eyes still have to find it.
-        if (use != Grip.Nothing && Vector3.Distance(game.Eye, to) < 1.75f) return Command(default, 0, game.Crouched && !near ? Crouch : 0, to, slow: true);
-        if (_path == null || game.Tick >= _planned)
+        // Over their heads in the hall nobody looks for it. It lets them pass.
+        if (Ceiling && you.At.Y > 7.8f && _hide < game.Tick && men.Any(m => Company(m) > 0 && House.At(m.Feet + new Vector3(0, .4f, 0)) is Zone.Hall or Zone.Outside))
         {
-            _path = Mesh.Nearest(goal, 2.5f, out var stand) || Mesh.Nearest(goal with { Y = goal.Y - .8f }, 2.5f, out stand) ? Mesh.FindPath(game.Feet, stand) : null;
-            (_next, _planned) = (1, game.Tick + 40);
+            Plan = "above";
+            return Command(0, 0, 0, men[0].Chest);
         }
-        if (_path is not { Points.Count: > 1 } path) return Command(default, 0, 0, to);
-        while (_next < path.Points.Count - 1 && Flat(path.Points[_next] - game.Feet) < .07f) _next++;
-        var way = path.Points[_next] - game.Feet;
-        // Open what is in the way.
-        foreach (var (i, door) in game.Doors.Index())
-            if (door.Blocks && door.Goal < .5f && !door.Front && (door.Need < 0 || game.Keys[door.Need].Taken) && Vector3.Distance(door.Middle, game.Eye) < 1.7f && Vector3.Dot(Vector3.Normalize(door.Middle - game.Eye), Vector3.Normalize(way with { Y = 0 })) > .3f)
-                return game.Aimed == new Target(Grip.Door, i) && _tap < game.Tick ? Command(default, Tap(), 0, door.Middle) : Command(default, 0, 0, door.Middle + new Vector3(0, .3f, 0), slow: true);
-        // Caught on a corner: a step to the side.
-        _stuck = Vector3.Distance(game.Feet, _was) < .002f ? _stuck + 1 : Max(0, _stuck - 1);
-        _was = game.Feet;
-        if (_stuck > 20) { (_aside, _stuck) = (game.Tick + 16, 0); _side = -_side; }
-        if (game.Tick < _aside) way = new Vector3(-way.Z, 0, way.X) * _side - way * .5f;
-        return Command(way, 0, near != game.Crouched ? Crouch : 0, null, runs: hunted);
+
+        if (_target is not { Free: true } || game.Tick % 60 == 0) _target = men.MinBy(Worth);
+        var man = _target!;
+        var to = man.Chest - you.At;
+        float flat = Flat(to).Length(), far = to.Length();
+        bool sees = game.Sees(you.At, man.Chest);
+        int company = Company(man);
+        bool urgent = man.HasHeart || man.Mode is Mode.Stagger or Mode.Cower;
+
+        // Whoever is in reach, if nobody would hold a light on it.
+        if (game.Prey is { Ready: false } prey)
+        {
+            float reach = Vector3.Distance(prey.Chest, you.At);
+            bool above = Ceiling && Flat(prey.Chest - you.At).Length() < 1.4f, behind = Vector3.Dot(Vector3.Normalize(you.At - prey.Head), prey.Look) < .15f;
+            if (above && !men.Any(m => m.Knows) || (Company(prey) == 0 || urgent && prey == man) && (above || reach < 4.4f && (behind || !prey.Lit || prey.Mode is Mode.Stagger or Mode.Cower or Mode.Flee))) { Plan = $"take {prey.Who.Name}"; return Tap(Fire, prey.Chest); }
+        }
+        // Something hard for his lantern.
+        if (game.Held != null && sees && man.Lit && far is > 2.5f and < 8) { Plan = "throw"; return Shot(man.Chest); }
+
+        bool same = House.At(man.Feet + new Vector3(0, .4f, 0)) == House.At(you.At) && Abs(Man.Floor(you.At) - man.Feet.Y) < 1.5f;
+        if (company == 0) _patience = 0;
+        else _patience++;
+        // After a while in the dark it dares to go above them.
+        if (company > 0 && !urgent && !(_patience > 800 && _patience % 2400 > 800))
+        {
+            // Too many lights. It waits in the dark next door, and its voice brings one of them.
+            Plan = "lurk";
+            var closest = men.MinBy(m => Vector3.Distance(m.Feet, you.At))!;
+            float near = Vector3.Distance(closest.Feet, you.At);
+            if (closest.Mode == Mode.Check && near < 7 && Company(closest) == 0) { _target = man = closest; to = man.Chest - you.At; flat = Flat(to).Length(); same = true; }
+            else
+            {
+                if (_lair == default || game.Tick > _lairAt + 1500 || men.Count(m => Vector3.Distance(m.Feet, _lair) < 5) > 1) (_lair, _lairAt) = (Lair(men), game.Tick);
+                if (Ceiling && game.CanCall && Flat(you.At - _lair).Length() < 1 && near is > 4 and < 13 && closest.Mode == Mode.Work && game.WaveTicks > 660) return Tap(Reload);
+                return Lurk(_lair, false);
+            }
+        }
+        _lair = default;
+        Plan = $"stalk {man.Who.Name}";
+        if (same && man.Mode is not (Mode.Flee or Mode.Cower))
+        {
+            if (!Ceiling) return Leap(1.15);
+            var over = man.Feet + man.Ahead * man.Moved * .35f;
+            // Not in front of his light. Wait for his back.
+            bool shows = men.Any(m => m.Lit && Vector3.Dot(Vector3.Normalize(you.At - m.Head), m.Look) > .8f && Vector3.Distance(m.Head, you.At) < 9 && game.Sees(m.Head, you.At));
+            if (shows && flat > 2) return Toward(you.At + Vector3.Cross(Vector3.UnitY, Flat(to)) * _side, false, 1);
+            return Toward(over, flat > 4 && man.Moved > 1, flat < .35f ? 0 : 1, man.Chest);
+        }
+        // A light comes this way. Up, over its edge.
+        if (men.Any(m => m.Lit && Vector3.Dot(Vector3.Normalize(you.At - m.Head), m.Look) > .7f && Vector3.Distance(m.Head, you.At) < 8 && game.Sees(m.Head, you.At)))
+        {
+            if (!Ceiling) return Leap(1.15);
+            if (_lair == default) _lair = Lair(men);
+            return Command(0, 0, 0, man.Chest);
+        }
+        return Go(man.Feet, far > 9 || man.Mode == Mode.Flee || man.HasHeart);
+    }
+    private Vector3 _lair;
+    private int _lairAt, _patience;
+
+    /// <summary>How many others would see what happens to him.</summary>
+    private int Company(Man man) => game.Men.Count(m => m != man && m.Free && m.Lit && Vector3.Distance(m.Feet, man.Feet) < 6 && game.Sees(m.Head, man.Chest));
+
+    private float Worth(Man man)
+    {
+        float far = Vector3.Distance(man.Feet, game.You.At) + (Abs(man.Feet.Y - Man.Floor(game.You.At)) > 2 ? 9 : 0) + 12 * Company(man);
+        if (man.HasHeart) far -= 60;
+        if (!man.Lit) far -= 5;
+        if (man.Mode is Mode.Hunt) far += 12;
+        if (man.Mode is Mode.Flee) far -= 6;
+        return far - (man == _target ? 4 : 0);
     }
 
-    private Vector3 Point(Vector3 goal, Grip use, int which) => use switch
-    {
-        Grip.Closet => Furnishing.Closets[which].Box.Center, Grip.Item => goal + Vector3.Transform(game.Items[which].Middle, game.Items[which].Now.Turn), Grip.Exit => new(0, 1.3f, 6.95f), _ => goal
-    };
-    private int? Shelter(float far)
-    {
-        for (int i = 0; i < Furnishing.Closets.Length; i++)
-            if (Vector3.Distance(game.Feet, Furnishing.Closets[i].Inside) is var way && way < 6 && way < far * 1.2f) return i;
-        return null;
-    }
-    private bool Near(Vector3 at) => Mesh.Nearest(at with { Y = at.Y - .8f }, 1.2f, out var stand) && MathF.Abs(stand.Y - at.Y) < 1.4f && Mesh.FindPath(game.Feet, stand) is { Complete: true, Length: < 9 };
-    private float Length(Vector3 at) => Mesh.FindPath(game.Feet, at with { Y = at.Y - .7f })?.Length ?? 99;
-    private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
-    private PlayerButtons Tap() { _tap = game.Tick + 30; return Interact; }
-    private PlayerCommand Press(PlayerButtons pressed) => new(0, 0, Round(_yaw, 4), Round(_pitch, 4), 0, pressed, pressed, pressed, AbsoluteLook: true);
+    private static readonly Vector3[] Rooms = [.. House.Rooms.Skip(1).Select(r => ((r.Min + r.Max) / 2) with { Y = r.Min.Y }).Select(at => Man.Mesh.Nearest(at, 3, out var stand) ? stand : at)];
+    private float Way(Vector3 at) => Vector3.Distance(at, game.You.At) + (Abs(at.Y - Man.Floor(game.You.At)) > 2 ? 9 : 0);
+    private Vector3 Refuge(Man[] men) => Rooms.MaxBy(at => men.Select(m => Min(14, Vector3.Distance(m.Feet, at))).DefaultIfEmpty(14).Min() - .45f * Way(at));
+    /// <summary>A dark room close to them, but not theirs.</summary>
+    private Vector3 Lair(Man[] men) => Rooms.MinBy(at => { float near = men.Min(m => Vector3.Distance(m.Feet, at)); return Abs(near - 8.5f) * 1.5f + .5f * Way(at) + 14 * game.LightAt(at + new Vector3(0, 3, 0)) + men.Sum(m => Abs(m.Feet.Y - at.Y) > 2 ? 3 : 0); });
 
-    private PlayerCommand Command(Vector3 way, PlayerButtons tap, PlayerButtons also, Vector3? look, bool slow = false, bool runs = false)
+    /// <summary>Go somewhere and hang from the ceiling there.</summary>
+    private PlayerCommand Lurk(Vector3 at, bool rush)
     {
-        var to = look is { } point ? point - game.Eye : way with { Y = 0 };
-        if (Flat(to) > .05f)
-        {
-            double aim = Atan2(to.X, -to.Z), tilt = look == null ? -.06 : Atan2(to.Y, Flat(to));
-            aim += Round((_yaw - aim) / Tau) * Tau;
-            _yaw += Clamp((aim - _yaw) * .14, -.09, .09);
-            _pitch += Clamp((tilt - _pitch) * .12, -.06, .06);
-        }
-        if (slow && Flat(to) > .75f) way = to;
-        double x = 0, y = 0;
-        if (Flat(way) > .02f)
-        {
-            double heading = Atan2(way.X, -way.Z) - _yaw, share = slow ? .5 : Max(.25, Cos(heading));
-            (x, y) = (Round(Sin(heading) * share, 3), Round(Cos(heading) * share, 3));
-        }
-        var pressed = tap | also;
-        return new(x, y, Round(_yaw, 4), Round(_pitch, 4), 0, pressed | (runs ? Sprint : 0), pressed, pressed, AbsoluteLook: true);
+        if (Flat(at - game.You.At).Length() > (Ceiling ? 1.6f : .9f) || Abs(Man.Floor(game.You.At) - at.Y) > 1.5f) return Go(at, rush);
+        return Ceiling ? Command(0, 0, 0, game.Men.Where(m => m.Free).Select(m => m.Chest).DefaultIfEmpty(at).MinBy(c => Vector3.Distance(c, at))) : Leap(1.15);
     }
+
+    private PlayerCommand Douse(int index)
+    {
+        var lamp = game.Lamps[index];
+        if (game.Aimed.Kind == Grip.Lamp && game.Aimed.Index == index) return Tap(Interact);
+        return Go(lamp.Plan.At with { Y = Man.Floor(lamp.Plan.At + new Vector3(0, .2f, 0)) }, false, lamp.Flame);
+    }
+
+    /// <summary>Along the floor to a place somewhere in the house.</summary>
+    private PlayerCommand Go(Vector3 to, bool rush, Vector3? look = null)
+    {
+        var you = game.You;
+        // From the roof of the hall it goes over the edge and down a wall. A leap would end between them.
+        if (you.At.Y > 5 && House.At(you.At) == Zone.Hall && you.Up.Y < .5f) return Toward(new(you.At.X < 0 ? -9 : 9, 0, Math.Clamp(you.At.Z, 1f, 4f)), rush, 1);
+        if (Ceiling || game.You.Up.Y < .5f && game.Tick < _aside) return Leap(-1.2);
+        var feet = you.At - new Vector3(0, .3f, 0);
+        if (_path == null || game.Tick > _planned + 70 || Vector3.Distance(_pathTo, to) > 1.5f)
+        {
+            (_planned, _pathTo, _next) = (game.Tick, to, feet.Y > Man.Floor(feet + new Vector3(0, .3f, 0)) + .35f ? 0 : 1);
+            // From a table or a shelf it has to get down first.
+            _path = Man.Mesh.Nearest(feet with { Y = Man.Floor(feet + new Vector3(0, .3f, 0)) }, 3, out var from) && Man.Mesh.Nearest(to, 2, out var stand) ? Man.Mesh.FindPath(from, stand) : null;
+        }
+        if (_path == null || _path.Points.Count < 2) return Toward(to, rush, 1, look);
+        while (_next < _path.Points.Count - 1 && Flat(_path.Points[_next] - feet).Length() < .45f) _next++;
+        var goal = _path.Points[_next];
+        if (_next == _path.Points.Count - 1 && Flat(goal - feet).Length() < .3f) return look is { } at ? Command(0, 0, 0, at) : Press(0);
+        return Toward(goal, rush, 1, look is { } l && Vector3.Distance(l, you.At) < 2.5f ? l : null);
+    }
+
+    /// <summary>Crawl toward a place, with the eyes on it or on something else.</summary>
+    private PlayerCommand Toward(Vector3 to, bool rush, float speed, Vector3? look = null)
+    {
+        var way = Flat(to - game.You.At);
+        // Whoever does not get anywhere tries another way around.
+        if (game.Tick % 40 == 0)
+        {
+            _stuck = speed > 0 && Vector3.Distance(_was, game.You.At) < .35f ? _stuck + 1 : 0;
+            _was = game.You.At;
+            if (_stuck >= 2) { (_aside, _side, _stuck, _path) = (game.Tick + 45, -_side, 0, null); }
+        }
+        if (way.Length() < .05f) way = game.You.Ahead;
+        double heading = Atan2(way.X, -way.Z);
+        if (game.Tick < _aside) heading += _side * 1.4;
+        var eyes = look ?? game.You.At + Vector3.Normalize(way) * 4 + new Vector3(0, Ceiling ? -2.4f : -.1f, 0);
+        var line = eyes - game.Camera.Eye;
+        Aim(look == null ? heading : Atan2(line.X, -line.Z), look == null ? Ceiling ? -.45 : -.22 : Asin(Clamp(line.Y / Max(.01f, line.Length()), -1, 1)));
+        double off = heading - _yaw;
+        return new(Sin(off) * speed, Cos(off) * speed, _yaw, _pitch, 0, rush ? Sprint : 0, 0, 0, AbsoluteLook: true);
+    }
+
+    private void Aim(double yaw, double pitch, double quick = 1)
+    {
+        double turn = IEEERemainder(yaw - _yaw, Tau);
+        _yaw += Clamp(turn * .16, -.075, .075) * quick;
+        _pitch += Clamp((Clamp(pitch, -1.25, 1.15) - _pitch) * .14, -.06, .06) * quick;
+    }
+
+    /// <summary>Look up or down, and leap there.</summary>
+    private PlayerCommand Leap(double pitch)
+    {
+        Aim(_yaw, pitch, 1.6);
+        bool ready = Abs(_pitch - pitch) < .16 && game.Tick > _leapt + 30;
+        if (!ready) return new(0, 0, _yaw, _pitch, 0, 0, 0, 0, AbsoluteLook: true);
+        _leapt = game.Tick;
+        return new(0, 0, _yaw, _pitch, 0, Jump, Jump, 0, AbsoluteLook: true);
+    }
+
+    private PlayerCommand Command(double x, double y, PlayerButtons pressed, Vector3 look)
+    {
+        var line = look - game.Camera.Eye;
+        Aim(Atan2(line.X, -line.Z), Asin(Clamp(line.Y / Max(.01f, line.Length()), -1, 1)), 1.5);
+        return new(x, y, _yaw, _pitch, 0, pressed, pressed, 0, AbsoluteLook: true);
+    }
+
+    /// <summary>Throw what it holds, once the eyes are on the mark.</summary>
+    private PlayerCommand Shot(Vector3 at)
+    {
+        var line = Vector3.Normalize(at - game.Camera.Eye);
+        bool ready = Vector3.Dot(line, game.Camera.Way) > .995f;
+        return Command(0, 0, ready ? Fire : 0, at);
+    }
+
+    private PlayerCommand Tap(PlayerButtons button, Vector3? look = null)
+    {
+        bool now = game.Tick > _pressed + 12;
+        if (now) _pressed = game.Tick;
+        return look is { } at ? Command(0, 0, now ? button : 0, at) : Press(now ? button : 0);
+    }
+
+    private PlayerCommand Press(PlayerButtons pressed) => new(0, 0, _yaw, _pitch, 0, pressed, pressed, 0, AbsoluteLook: true);
 }
