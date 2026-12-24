@@ -136,7 +136,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     {
         var plane = Plane; var ground = world.Level.Ground; Air.Tick(world); (_wasAt, _wasTurn) = (plane.At, plane.Turn);
         if (Yours) Hold(world, command); else Lead(world);
-        plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); Cockpit.Tick(world, this); Follow(); Weather(world); Hears?.Invoke(world);
+        plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); _shreds.Tick(); Cockpit.Tick(world, this); Follow(); Weather(world); Hears?.Invoke(world);
         // A hose from the engines keeps the cabin just warm enough, as long as they run.
         world.Needs.Warm(.22f * plane.Give);
         // The head turns in the cabin, and the cabin turns in the world.
@@ -163,7 +163,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     {
         var plane = Plane; if (plane.Grounded || !_flew) return; for (int s = 0; s < 2; s++)
         {
-            float side = s * 2 - 1; var way = Exact.Rotate(new Vector3(side, 0, 0), plane.Turn); var tip = plane.At + Exact.Scale(way, 11.4f); bool hits = ground != null && ground.Height(tip.X, tip.Z) > tip.Y || world.Level.Rigid.CastRay(plane.At + Exact.Scale(way, 3), tip, out _, Still) || Rock?.Invoke(tip) == true; if (!hits) continue;
+            float side = s * 2 - 1; var way = Exact.Rotate(new Vector3(side, 0, 0), plane.Turn); var tip = plane.At + Exact.Scale(way, 11.4f); bool hits = ground != null && ground.Height(tip.X, tip.Z) > tip.Y || world.Level.Rigid.CastRay(plane.At + Exact.Scale(way, 3), tip, out _, Still) || Rock?.Invoke(tip) == true; if (!hits) continue; _shreds.Strike(plane.At + Exact.Rotate(new Vector3(side * 11.4f, 1.42f, -1), plane.Turn), plane.Velocity, Exact.Scale(way, -1));
             plane.Scars[s] += .020f; plane.Velocity -= Exact.Scale(way, .85f); plane.Spin += new Vector3(0, -side * .012f, side * .035f); if (world.Tick % 5 == 0) world.Say("scrape", tip, Exact.Scale(way, -1), MathF.Min(1, plane.Scars[s]), "plane", s == 0 ? "left" : "right"); if (plane.Scars[s] >= 1) { world.Say("crash", tip, Vector3.UnitY, 3, "plane"); world.Lose("crashed"); }
         }
     }
@@ -234,7 +234,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     /// <summary>The plane between the last two ticks.</summary>
     public Matrix4x4 Frame(float blend) => Matrix4x4.CreateFromQuaternion(Exact.Lerp(_wasTurn, Plane.Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(_wasAt, Plane.At, blend));
-    public override void Draw(Scene scene, World world, in Sight sight) { Plumes.Draw(scene, sight, world, MathF.Max(world.Air.Snow, Icing * 20)); float back = (1 - sight.Blend) * World.Dt; var at = Frame(sight.Blend); Planes.Draw(scene, at, PlaneLook.Flown, [.. Plane.Engines.Select(e => e.Turns - e.Rate * back)], [.. Plane.Engines.Select(e => e.Rate)], false, Plane.Scars, (world.Tick + sight.Blend) / 60); Cockpit.Draw(scene, world, this, at, sight); }
+    private readonly Shreds _shreds = new();
+    public override void Draw(Scene scene, World world, in Sight sight) { _shreds.Draw(scene, sight); Plumes.Draw(scene, sight, world, MathF.Max(world.Air.Snow, Icing * 20)); float back = (1 - sight.Blend) * World.Dt; var at = Frame(sight.Blend); Planes.Draw(scene, at, PlaneLook.Flown, [.. Plane.Engines.Select(e => e.Turns - e.Rate * back)], [.. Plane.Engines.Select(e => e.Rate)], false, Plane.Scars, (world.Tick + sight.Blend) / 60); Cockpit.Draw(scene, world, this, at, sight); }
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
