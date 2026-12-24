@@ -4,7 +4,7 @@
   },
   "rigs": {
     "hands_arm": "hands/arm.glb",
-    "hands_torch": "hands/torch.glb"
+    "hands_torch": "hands/torch.glb", "hands_lantern": "hands/lantern.glb"
   },
   "surfaces": {
     "hands_cloth": {

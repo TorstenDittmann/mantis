@@ -80,3 +80,9 @@ _right.Draw(scene, bar, elbow, "bar", "push", blend, frost: .3f);
 ```
 
 The matrix is a point on the axis of what is held: X along it, +Y to the back of the hand, +Z to the wrist. Poses made for it are `bar` (15 mm), `knob` (20 mm) and `push`. `MAD_STAGE=show:wheel` shows three of them.
+
+### What the hands hold in a role of your own
+
+A role that is not `Walk` shows arms when its `Draw` calls `world.Hero.Limbs.Draw(scene, world, sight)` and its `Tick` says each tick where the hands are, with `Reach`, `Grip`, `Hold` or `GripWorld`. `Camp/LastLoad.cs` holds a bar that leans, `Camp/StormRope.cs` goes hand over hand, and `Boatman` works the steering oar and the hook of a whaleboat.
+
+`Lantern.Draw(scene, ring, power)` hangs a paraffin lamp from a point. `Lantern.Mantle(ring)` is where its light comes from.

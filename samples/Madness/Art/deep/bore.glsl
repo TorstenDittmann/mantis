@@ -83,7 +83,7 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // Wet slate is nearly black. What one sees of it is what it mirrors, so the light keeps to the edges and the ripples.
     float shade = dot(color, vec3(.3, .6, .1));
-    color = mix(vec3(shade), color, 1.25) * mix(.40, .66, smoothstep(.03, .16, shade));
+    color = mix(vec3(shade), color, 1.15) * mix(vec3(.84, .94, .84), vec3(1.02, 1.04, .97), smoothstep(.03, .16, shade));
     rough = mix(rough, rough * .72, polish);
 
     // Water. It stands in the hollows of the floor, hangs in beads on the walls, and runs down in threads.
@@ -118,7 +118,9 @@ void surface(inout Surface s, SurfaceInput i) {
     rough = mix(rough, mix(mix(.34, .15, body) + .14 * f.z, .06, fresh), slime);
     slope = mix(slope, slope * mix(.8, .15, body) + fold * vec2(.55, .35) * body, slime);
 
-    vec3 glow = vec3(0.);
+    // It has a light of its own, so weak that only the dark shows it. It wakes when the one that left it is near.
+    float wake = trail.w * smoothstep(26., 4., distance(p, trail.xyz));
+    vec3 glow = vec3(.10, .42, .13) * slime * (.25 + .75 * body) * smoothstep(.35, .75, cloud(o * vec2(5., 9.) + vec2(0., i.time * .05))) * (.010 + wake * (.09 + .05 * sin(i.time * 2.1 + o.x * 1.7)));
     if (dots.w > 0.) {
         // Groups of dots, as the Old Ones write them. These run.
         vec3 to = p - dots.xyz;
@@ -135,7 +137,7 @@ void surface(inout Surface s, SurfaceInput i) {
         mark *= on * step(.12, seed);
         color = mix(color, vec3(.012, .020, .012) + oil * .06, mark);
         rough = mix(rough, .06, mark);
-        glow = vec3(.10, .42, .13) * mark * (.10 + .08 * sin(i.time * 1.7 + seed * 20.));
+        glow += vec3(.10, .42, .13) * mark * (.10 + .08 * sin(i.time * 1.7 + seed * 20.));
     }
 
     // Beads lie on top of everything, and each has its own highlight.

@@ -43,7 +43,7 @@ internal sealed class Flurry
 
     /// <summary>Snow that streams over the ground. The picture of the land below it follows the eye.</summary>
     /// <summary>How much of the falling snow in a storm Stream draws, in curtains. The even fog of the engine keeps the rest.</summary>
-    public const float Share = .88f;
+    public const float Share = .96f;
     public static bool Storm(World world, Vector3 eye) => world.Air.Snow > .12f && world.Level.Ground is { } land && eye.Y > land.Height(eye.X, eye.Z) - 1;
     public void Stream(Scene scene, World world, in Sight sight, float seconds)
     {

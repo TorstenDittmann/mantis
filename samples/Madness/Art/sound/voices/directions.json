@@ -133,5 +133,8 @@
  "c01.shelf.2": { "how": "A young American man in his twenties with a low chest voice, calling out over ten metres of water, eager and out of breath, not high", "says": "Throw them, sir! I'll catch!" },
  "c01.kept": { "how": "An older gruff man with a low dry voice, quietly amused, almost to himself, low pitch", "says": "I've seen porters do worse." },
  "c01.sunk": { "how": "after a silence, making the best of it", "says": "Well... We'll learn to do without." },
- "c01.gully": { "how": "shouting to dogs and men at once, urgent", "says": "It's coming down behind us! Hup! Hup!" }
+ "c01.gully": { "how": "shouting to dogs and men at once, urgent", "says": "It's coming down behind us! Hup! Hup!" },
+ "c04.head": { "how": "absorbed, quick, very low deep man's voice, already bent over his work, close", "says": "Now the head. Hold it over the head." },
+ "c04.wing": { "how": "slow, very low deep man's voice, close, the quiet delight of a finder", "says": "There, in the furrow. Something is folded in there." },
+ "c04.under": { "how": "very low deep man's voice, almost to himself, a little out of breath, close", "says": "Get down. I want to see what it's lying on." }
 }

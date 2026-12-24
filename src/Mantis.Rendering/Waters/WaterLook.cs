@@ -8,7 +8,8 @@ namespace Mantis.Rendering;
 /// <param name="Turbidity">Extra loss of view per unit for all colors, from mud or plankton.</param>
 /// <param name="Foam">Strength of foam from 0 to 1.</param>
 /// <param name="Caustics">Strength of the web of sunlight on the ground and of the shafts under water, from 0 to 1.</param>
-public readonly record struct WaterLook(Vector3 Absorption, Vector3 Scatter, float Turbidity = .02f, float Foam = 1, float Caustics = 1)
+/// <param name="Ripple">Strength of the small ripples that gusts draw on the sea near the eye, from 0 to 1.</param>
+public readonly record struct WaterLook(Vector3 Absorption, Vector3 Scatter, float Turbidity = .02f, float Foam = 1, float Caustics = 1, float Ripple = 0)
 {
     public static WaterLook Sea { get; } = new(new(.36f, .075f, .055f), new(.012f, .065f, .088f));
     /// <summary>Clear water over stones, a little greener than the sea.</summary>
@@ -20,6 +21,7 @@ public readonly record struct WaterLook(Vector3 Absorption, Vector3 Scatter, flo
         if (!(Turbidity >= 0) || !float.IsFinite(Turbidity)) throw new ArgumentOutOfRangeException(nameof(Turbidity));
         if (Foam is not (>= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Foam));
         if (Caustics is not (>= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Caustics));
+        if (Ripple is not (>= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(Ripple));
 
         static bool Good(Vector3 v, float most) => v.X >= 0 && v.X <= most && v.Y >= 0 && v.Y <= most && v.Z >= 0 && v.Z <= most;
     }
