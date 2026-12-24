@@ -6,12 +6,17 @@
 - **Run `mantis prepare` once.** Project surfaces and resolve functions compiled by an earlier version compare depth the wrong way round, so the engine refuses them and says so. Their formats are now `mantis.surface/3` and `mantis.resolve/2`. Screen functions keep working.
 - With multisampling, contact shadows no longer speckle hills that are seen at a low angle. The camera depth kept the nearest of four samples wherever two triangles met, which can lie metres in front of the pixel's center. It now takes the mean unless the pixel really straddles an edge.
 - A waterfall uploads its sheet only when the water changes course. The clock of the falling streaks moved into its instances.
+- [Splats](../splats.md) sort, hide and blend against the same reversed depth.
+- Scenes without `Scene.SmokeShadows` get shaders without its code, which software renderers would otherwise pay for in every pixel. The setting decides, not the number of puffs, so the first puff compiles nothing.
+- Two builds that run at the same time no longer fail because one copies the wgpu library while the other reads it.
 
 ```sh
 dotnet test tests/Mantis.Tests --filter "ReversedDepthTests|WaterGeometryTests"
 dotnet run tests/geometry-smoke.cs
 dotnet run tests/reflections-smoke.cs
 dotnet run tests/resident-smoke.cs
+dotnet run tests/splats-smoke.cs
+dotnet run tests/air-shadows-smoke.cs
 dotnet run tools/particle-shaders.cs -- --check
 ```
 
