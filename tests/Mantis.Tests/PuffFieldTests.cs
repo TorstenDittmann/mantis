@@ -61,6 +61,30 @@ public sealed class PuffFieldTests
     }
 
     [Fact]
+    public void APuffWithAHeightKeepsItsSizeInTheWorldAndIsAsThickAsTheEyeSeesIt()
+    {
+        var field = new PuffField(1);
+        field.Add(new(Vector3.Zero, 4, Vector3.One, Height: 1));
+        Instance From(Vector3 eye)
+        {
+            var scene = At(eye, 1);
+            field.Draw(scene);
+            Assert.Equal(new BatchBounds(new(-2, -.5f, -2), new(2, .5f, 2)), scene.Batches[0].Bounds);
+            return scene.Batches[0].Instances[0];
+        }
+        var side = From(new(0, 0, 9));
+        Assert.Equal((4, 1, 4), (side.Model.M42, side.Model.M43, side.Color.W));
+        Assert.Equal(1, From(new(0, 9, 0)).Color.W);
+        Assert.InRange(From(new(0, 9, 9)).Color.W, 1.37f, 1.38f);
+
+        field.Clear();
+        field.Add(new(Vector3.Zero, 4, Vector3.One));
+        var scene = At(new(1, 7, 3), 1);
+        field.Draw(scene);
+        Assert.Equal((4, 4, 4), (scene.Batches[0].Instances[0].Model.M42, scene.Batches[0].Instances[0].Model.M43, scene.Batches[0].Instances[0].Color.W));
+    }
+
+    [Fact]
     public void AFullFieldRefusesMoreAndBadPuffsThrow()
     {
         var field = new PuffField(1, new PuffStyle { Billows = 3 });
@@ -69,7 +93,7 @@ public sealed class PuffFieldTests
         Assert.False(field.Add(puff));
         Assert.Equal(1, field.Count);
         foreach (var bad in (Puff[])[puff with { Size = 0 }, puff with { Position = new(float.NaN) }, puff with { Color = new(2) },
-            puff with { Cover = 1.1f }, puff with { Heat = -1 }, puff with { Wear = float.NaN }, puff with { Start = float.PositiveInfinity }])
+            puff with { Height = -1 }, puff with { Height = 17 }, puff with { Height = float.NaN }, puff with { Cover = 1.1f }, puff with { Heat = -1 }, puff with { Wear = float.NaN }, puff with { Start = float.PositiveInfinity }])
             Assert.Throws<ArgumentException>(() => field.Add(bad));
         Assert.Throws<ArgumentOutOfRangeException>(() => new PuffField(0));
         Assert.Throws<ArgumentException>(() => new PuffField(1, new PuffStyle { Billows = 20 }));

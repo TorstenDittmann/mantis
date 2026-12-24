@@ -152,7 +152,7 @@ public static class GeometryAudit
             bool particles = mesh.Shading is { } material && ParticleEmitter.UsesParticleData(material.Shader);
             bool lit = world && !sky && (mesh.Material.HasValue || scene.Lighting.HasValue);
             CheckVertices(mesh, lit);
-            CheckTriangles(vertices, indices);
+            CheckTriangles(vertices, indices, mesh.VertexStore.Morphs);
 
             // A batch may be submitted to both the world and HUD. Validate and count
             // shared storage once, then measure the two different projections separately.
@@ -259,7 +259,8 @@ public static class GeometryAudit
             }
         }
 
-        private void CheckTriangles(Vertex[] vertices, uint[] indices)
+        // A mesh that keeps its triangles while its vertices move folds some of them flat at the seam to a coarser neighbor. They open again.
+        private void CheckTriangles(Vertex[] vertices, uint[] indices, bool morphs)
         {
             if (indices.Length % 3 != 0)
                 Issue("incompleteTriangle", indices.Length / 3 * 3, "Index buffer ends with a partial triangle.",
@@ -273,7 +274,7 @@ public static class GeometryAudit
                 uint a = indices[i - 2], b = indices[i - 1], c = indices[i];
                 if (a >= vertices.Length || b >= vertices.Length || c >= vertices.Length) continue;
                 var p = vertices[a].Position;
-                if (Geometry.Degenerate(p, vertices[b].Position, vertices[c].Position))
+                if (!morphs && Geometry.Degenerate(p, vertices[b].Position, vertices[c].Position))
                     Issue("degenerateTriangle", i / 3, "Triangle has zero object-space area.",
                         "Remove collinear corners. For static meshes, use Geometry.RemoveDegenerateTriangles.", warning: true);
             }

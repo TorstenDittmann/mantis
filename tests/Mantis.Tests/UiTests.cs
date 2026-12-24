@@ -212,6 +212,50 @@ public class UiTests
     }
 
     [Fact]
+    public void ButtonTextHasItsOwnStyleAndAColorForEachState()
+    {
+        Vector4 plain = new(1, 1, 1, 1), hover = new(1, 0, 0, 1), focus = new(0, 1, 0, 1), pressed = new(0, 0, 1, 1), off = new(.5f, .5f, .5f, 1);
+        var clear = new PanelStyle(default);
+        var look = new WidgetLook(clear, clear, clear, clear, plain, off) { HoverText = hover, FocusText = focus, PressedText = pressed };
+        var small = new Button("Play") { Look = look };
+        var large = new Button("Play") { Look = look, Style = Theme.Text with { Size = 32, Color = new(0, 0, 0, 1) } };
+        var screen = new UiScreen(Theme, new Column(small, large) { Anchor = UiAnchor.TopLeft });
+        var hud = new Hud(400, 300, glyphs: new GlyphAtlas(256));
+        void Update(Action<UiInput>? fill = null)
+        {
+            var input = new UiInput();
+            fill?.Invoke(input);
+            screen.Update(input, 400, 300);
+            hud.Begin(4 / 3f);
+            screen.Draw(hud);
+        }
+        Vector4 Color(Button b) => ((Label)b.Children[0]).Color!.Value;
+        Update();
+        float smallText = small.Children[0].Bounds.Height, largeText = large.Children[0].Bounds.Height;
+        Assert.InRange(largeText, 1.9f * smallText, 2.1f * smallText);
+        Assert.Equal((plain, plain), (Color(small), Color(large)));
+
+        Vector2 at = new(small.Bounds.X + 4, small.Bounds.Y + 4);
+        Update(i => i.Pointer = at);
+        Assert.Equal((hover, plain), (Color(small), Color(large)));
+        Update(i => i.Button(true, at));
+        Assert.Equal(pressed, Color(small));
+        Update(i => i.Button(false, at));
+        Update(i => i.Press(UiKey.Down));
+        screen.Focus(large);
+        Update();
+        Assert.Equal((plain, focus), (Color(small), Color(large)));
+        large.Enabled = false;
+        Update();
+        Assert.Equal(off, Color(large));
+
+        // Without colors of their own, the states keep the one of the text.
+        small.Look = look with { HoverText = null, FocusText = null, PressedText = null };
+        Update(i => i.Button(true, at));
+        Assert.Equal(plain, Color(small));
+    }
+
+    [Fact]
     public void TogglesSlidersAndTextFieldsTakeKeysAndPointer()
     {
         var toggle = new Toggle("Music", true);

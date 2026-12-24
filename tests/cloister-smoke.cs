@@ -22,6 +22,14 @@ const string Probe = """
         if (data instanceof Float32Array) peaks.push(data.reduce((p, x) => Math.max(p, Math.abs(x)), 0))
         return post.call(this, data, ...rest)
     }
+    // Milliseconds that the page's thread was blocked each time, when longer than the shortest lead.
+    window.blocked = []
+    let last = performance.now()
+    setInterval(() => {
+        const now = performance.now()
+        if (now - last > 80) blocked.push(Math.round(now - last))
+        last = now
+    }, 5)
     """;
 
 return await Check.Run(async () =>
@@ -89,6 +97,7 @@ static async Task<List<JsonArray>> Play(IPage page, string url)
     await page.Locator("h1").ClickAsync();
     await page.WaitForFunctionAsync("window.mantisAudio?.() != null");
     await page.EvaluateAsync("new Promise(r => setTimeout(r, 300))");
+    await page.EvaluateAsync("blocked.length = 0");
     await page.Locator("#play").ClickAsync();
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 90000 });
     // Let the held loops release and the last blocks reach the worklet's report.
@@ -99,10 +108,15 @@ static async Task<List<JsonArray>> Play(IPage page, string url)
     Underruns = (int)status["underruns"]!;
     Lead = (double)status["lead"]!;
     int starved = (int)status["starvedFrames"]!, rate = (int)status["sampleRate"]!;
-    Console.WriteLine($"Underruns {Underruns}, starved frames {starved}, resyncs {status["resyncs"]}, lead {Lead}");
+    int[] blocked = await page.EvaluateAsync<int[]>("blocked");
+    Console.WriteLine($"Underruns {Underruns}, starved frames {starved}, resyncs {status["resyncs"]}, lead {Lead}, "
+        + $"page blocked for {(blocked.Length == 0 ? "no time" : string.Join(", ", blocked) + " ms")}");
     // A shared runner drawing WebGPU in software can stall the page for a moment. Playback must stay continuous:
-    // at most two short gaps per walk, under 20 ms of silence in all, recovered without reaching the largest lead.
-    Check.That(Underruns <= 2 && starved <= rate / 50 && Lead < .24, status.ToJsonString());
+    // at most two short gaps per walk, recovered without reaching the largest lead, and under 20 ms of silence in all
+    // beyond the stalls themselves. The page mixes every 20 ms and 80 ms ahead, so a stall is silent for all but 60 ms.
+    int stalled = blocked.Sum(ms => ms - 60);
+    Check.That(Underruns <= 2 && starved <= rate / 50 + (long)stalled * rate / 1000 && Lead < .24,
+        $"{status.ToJsonString()}, blocked {string.Join(", ", blocked)} ms");
     return [.. status["commands"]!.AsArray().Select(c => c!.AsArray())];
 }
 

@@ -14,7 +14,7 @@
 - Lightning, lamps, a torch and a burning tanker light the night. Sound waits for its distance at 343 m/s.
 - Each place is a checkpoint. Waves that catch the captain without a hold break doses, and the doses that are left are the score.
 - 101 sounds and an orchestra score are mixed from 225 CC0 recordings. Scripts build all models from CC0 scans. [ASSETS.md](../../samples/Storm/ASSETS.md) lists them.
-- `mantis export web --player` builds the page for players, with the start screen in [Web/](../../samples/Storm/Web). It is [live](https://fast-star-36e6.yeet.page).
+- `mantis export web --player` builds the page for players, with the start screen in [Web/](../../samples/Storm/Web). It is [live](https://brilliant-bird-a0a6.yeet.page).
 
 No engine file changed.
 

@@ -570,7 +570,7 @@ public sealed class Scene
     internal bool Reflects(Vector3 min, Vector3 max)
     {
         foreach (var probe in LiveReflections)
-            if (probe.Shows(min, max) && InUse(probe)) return true;
+            if (probe.Shows(min, max, ViewProjection) && InUse(probe)) return true;
         return false;
 
         bool InUse(LiveReflection probe)

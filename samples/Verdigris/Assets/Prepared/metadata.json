@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "f97a22553cf64d0136d9247f56aed77b71087d6356a63ba3a4ac9474e8ebb560",
+  "fingerprint": "f570e308d397401271cc415692b455a52f713dc5db84da5e5a353b114a4aaedb",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface function by the Mantis authors, MIT",
@@ -12,8 +12,8 @@
     }
   },
   "files": {
-    "Prepared/76cc8241ccf229550e3021e6c8b9d422103c3ecef55cd813ce4094fc5b8897d1.surface": "5cc1f3f6f3778d0f88b40ed56665c8b8cfd6b0ee350b7b70e6d30729e28a67bb",
-    "manifest.json": "cf51931b584f8ebe5fe6ddb71ea39a21bdf401879192113b168ac2083907f718"
+    "Prepared/5fa8f7fc0108cfb83f0457edae9bb54ccad18818581f2890048e59e3957048c3.surface": "33867295e016e4c047aef00dd048755876ec1d73b464d78e48af463e69e66a82",
+    "manifest.json": "eab9ee449670dfebf7f27f7fc3bab3b9f7f7ec92bf4b59756af5fea7031a6ecb"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"

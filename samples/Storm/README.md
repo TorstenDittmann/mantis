@@ -4,7 +4,7 @@
 
 [![The red bow of a container ship comes out of a wave at night, and water breaks over her deck](../../docs/storm.jpg)](View.cs)
 
-[Play it in the browser](https://fast-star-36e6.yeet.page), which needs WebGPU.
+[Play it in the browser](https://brilliant-bird-a0a6.yeet.page), which needs WebGPU.
 
 A hurricane keeps every ship out of the harbour of North Haven, and its hospital has no medicine left. You are the captain of the container ship Petrel and have 200 doses on the bridge. A helicopter can pick them up, but only at the bow. Carry the case over 170 m of deck, in first person, in two to five minutes. How many doses arrive whole is your score.
 
