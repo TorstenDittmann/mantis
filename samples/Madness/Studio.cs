@@ -17,6 +17,7 @@ namespace MantisProject;
 ///   MAD_HISTORY=rebellion:2       with MAD_STAGE=walls, begin inside one of the four histories, at one of its stages
 ///   MAD_GREY=1                    draw only the stand-ins and the solids
 ///   MAD_PAGE=text:4               look at a page of the notebook, or at two: draw:4,text:4
+///   MAD_READ=list@60            read a loose paper from this tick on, see Story/Papers.cs
 ///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
 /// </summary>
@@ -26,6 +27,8 @@ internal static class Studio
     public static readonly string? Stage = Read("STAGE") is { } stage && !stage.StartsWith("show:") ? stage : null;
     /// <summary>What to look at under lamps.</summary>
     public static readonly string? Showing = Read("STAGE") is { } stage && stage.StartsWith("show:") ? stage[5..] : null;
+    /// <summary>A paper to read, and when.</summary>
+    public static readonly (string Paper, int At)? Paper = Read("READ")?.Split('@') is { } read ? (read[0], read.Length > 1 ? int.Parse(read[1]) : 60) : null;
     public static readonly bool Run = Read("RUN") != null, Grey = Read("GREY") != null;
     public static readonly string[] Facts = Read("FACTS")?.Split(',') ?? [];
     public static readonly CameraPose? Eye = Pose(Read("EYE"));
