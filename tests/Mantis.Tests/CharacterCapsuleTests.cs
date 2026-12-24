@@ -46,6 +46,23 @@ public class CharacterCapsuleTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(from.Y, walker.Feet.Y, 4);
     }
 
+    [Fact]
+    public void ALaunchThrowsItOffTheGround()
+    {
+        var world = Floor();
+        var walker = new CharacterCapsule(world, default);
+        Run(world, walker, 30, default);
+        walker.Launch(new(3, 5, 0));
+        Assert.False(walker.Grounded);
+        float top = 0;
+        Run(world, walker, 40, new(3, 0), _ => top = MathF.Max(top, walker.Feet.Y));
+        Assert.InRange(top, 1.15f, 1.3f);
+        Assert.Equal(2, walker.Feet.X, 1);
+        Run(world, walker, 60, default);
+        Assert.True(walker.Grounded);
+        Assert.Throws<ArgumentOutOfRangeException>(() => walker.Launch(new(float.NaN, 0, 0)));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(30)]

@@ -29,8 +29,12 @@ void surface(inout Surface s, SurfaceInput i) {
     paper = mix(paper, vec3(.055, .053, .056), lead * .93); paper = mix(paper, vec3(.36, .035, .02), red * .85);
     // Frost that grows in from the corners.
     float ice = 0.; if (leaf.z > 0.) { float reach = min(edge.x, edge.y) + 1.8 * noise2(cm * .8 + seed) + .5 * noise2(cm * 5.) + .25 * noise2(cm * 17.); ice = smoothstep(leaf.z * 3.4, leaf.z * 3.4 - .9, reach); paper = mix(paper, vec3(.80, .85, .90), ice * (.35 + .5 * noise2(cm * 55.))); }
-    s.baseColor = paper * i.instance.rgb; s.roughness = mix(mix(.86, .48, lead * .8), .35, ice * .6); s.specular = mix(.55, 1., max(lead, ice));
+    // Held up in the open, the pencil throws a shadow that no shadow map is fine enough for.
+    if (written.w > 0.) { bool hand = written.z > 5.; float turn = hand ? 1.38 : 1.60, high = hand ? .35 : .15; vec2 way = vec2(sin(turn), cos(turn)), d = cm - (vec2(written.z - (hand ? 10. : 0.), written.w) * vec2(12.5, 18.75) + vec2(-.04, .20) * (1. + high)); float t = dot(d, way), off = abs(d.x * way.y - d.y * way.x), wide = .12 + min(t, 1.8) * .14, soft = .10 + max(t, 0.) * .035 + high * .4; paper *= 1. - .52 * smoothstep(-.1, .5, t) * smoothstep(wide + soft, wide - soft, off); }
+    s.baseColor = paper * i.instance.rgb; s.roughness = mix(mix(.86, .48, lead * .8), .35, ice * .6); s.specular = mix(.45, .8, max(lead, ice));
     // The tooth of the paper, the dents of the pencil and slow waves of damp.
     float h = tooth * .0000022 - lead * .000007 + noise2(cm * 1.1 + seed) * .00012 + ice * noise2(cm * 38.) * .00003;
-    vec3 dx = dFdx(i.position), dy = dFdy(i.position), n = i.normal, r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); s.normal = normalize(abs(det) * n - slope);
+    // Millimetres disappear in the coordinates of a wide land, so the slope comes from the place on the page and from how the book is turned.
+    vec3 across = vec3(1., 0., 0.) + 2. * cross(lies.xyz, cross(lies.xyz, vec3(1., 0., 0.)) + lies.w * vec3(1., 0., 0.)), along = vec3(0., 0., 1.) + 2. * cross(lies.xyz, cross(lies.xyz, vec3(0., 0., 1.)) + lies.w * vec3(0., 0., 1.)); vec2 ux = dFdx(uv), uy = dFdy(uv);
+    vec3 dx = across * ux.x * .125 + along * ux.y * .1875, dy = across * uy.x * .125 + along * uy.y * .1875, n = i.normal, r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); s.normal = normalize(abs(det) * n - slope);
 }
