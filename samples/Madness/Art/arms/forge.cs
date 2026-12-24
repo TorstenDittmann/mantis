@@ -125,14 +125,14 @@ internal static class Forge
 }
 
 /// <summary>
-/// Writes the parts of a weapon as Arms/Forging.cs reads them, packed with Brotli. A corner takes thirteen bytes: its place in 16 bits, its normal as a point
+/// Writes the parts of a weapon as Arms/Forging.cs reads them, deflated, because a browser cannot open Brotli. A corner takes thirteen bytes: its place in 16 bits, its normal as a point
 /// on an octahedron, and three shares: edge, open, mask. Everything else follows from the place.
 /// </summary>
 internal static class Pack
 {
     public static void Save(string path, IEnumerable<(string Name, string Stuff, Vector3 Pivot, Mesh Mesh)> parts)
     {
-        var all = parts.ToArray(); using var o = new BinaryWriter(new BrotliStream(File.Create(path), CompressionLevel.SmallestSize)); o.Write((byte)all.Length);
+        var all = parts.ToArray(); using var o = new BinaryWriter(new DeflateStream(File.Create(path), CompressionLevel.SmallestSize)); o.Write((byte)all.Length);
         foreach (var (name, stuff, pivot, mesh) in all)
         {
             // Corners in the order in which the triangles first use them, so that neighbours lie next to each other in the file.

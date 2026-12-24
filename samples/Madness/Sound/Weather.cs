@@ -8,7 +8,7 @@ internal sealed class Weather(Takes takes)
 {
     /// <summary>Single sounds that the place makes in this tick.</summary>
     public List<(string Family, Vector3 At, float Volume, float Pitch)> Now { get; } = [];
-    private readonly Dictionary<string, float> _level = []; private readonly Dictionary<string, (float Pitch, float Cut)> _tone = []; private uint _dice = 1; private int _tick; private float _gust = .5f, _hold = 1, _breath = 1;
+    private readonly Dictionary<string, float> _level = []; private readonly Dictionary<string, (float Pitch, float Cut)> _tone = []; private uint _dice = 1; private int _tick; private float _lee, _gust = .5f, _hold = 1, _breath = 1;
     private static readonly string[] Winds = ["bed_wind_calm", "bed_wind_fresh", "bed_wind_gale", "bed_wind_storm"]; private static readonly float[] Speeds = [2, 9, 17, 28];
 
     /// <summary>How hard it blows right now, in metres per second, with the gusts.</summary>
@@ -23,7 +23,7 @@ internal sealed class Weather(Takes takes)
     public bool Holds => _silent > 60 * 4.5f;
     private int _hush, _silent = -1, _push; private Vector3 _behind;
 
-    public void Reset() { Now.Clear(); _level.Clear(); _tone.Clear(); (_dice, _tick, _gust, _hold, _hush, _silent) = (1, 0, .5f, 1, 0, -1); (_breath, _push) = (1, 0); }
+    public void Reset() { Now.Clear(); _level.Clear(); _tone.Clear(); (_dice, _tick, _gust, _hold, _hush, _silent) = (1, 0, .5f, 1, 0, -1); (_breath, _push, _lee) = (1, 0, 0); }
     private float Chance() { _dice ^= _dice << 13; _dice ^= _dice >> 17; _dice ^= _dice << 5; return (_dice & 0xffff) / 65535f; }
 
     public void Tick(World world, Rooms rooms, Phase phase, bool cut)
@@ -41,7 +41,9 @@ internal sealed class Weather(Takes takes)
         if (_hush > 0) _hush--; float rests = world.Role is OnTable ? .3f : 1; _hold += ((_hush > 0 ? .06f : rests) - _hold) * (_hush > 0 ? .04f : .008f);
         // A storm that never lets go is only noise. Between two gusts it falls back, and one hears what else is out there.
         float mean = air.Wind.Length(), lull = Math.Clamp((mean - 8) / 12, 0, 1), swell = .5f + .5f * MathF.Sin(t * .52f + 1.9f * MathF.Sin(t * .137f)); foreach (var cue in world.Cues) if (cue.Name == "gust" && cue.Who != "pass") _push = 60 * 5; if (_push > 0) { _push--; swell = 1; }
-        float breath = world.Role is StormRope rope ? .2f + .8f * rope.Gust : 1 - lull * .86f * (1 - swell * swell * (3 - 2 * swell)); _breath += (breath - _breath) * (breath > _breath ? .035f : .014f);
+        float breath = world.Role is StormRope rope ? .2f + .8f * rope.Gust : 1 - lull * .86f * (1 - swell * swell * (3 - 2 * swell)); // In the lee of a wall it blows over one's head.
+        if (world.Tick % 10 == 0) _lee += ((world.Level.Room(world.Hero.Eye) == null ? Gale.Lee(world, world.Hero.Feet) : 0) - _lee) * .25f; breath *= 1 - .65f * _lee;
+        _breath += (breath - _breath) * (breath > _breath ? .035f : .014f);
         float master = phase switch { Phase.Play => 1, Phase.Title => .8f, Phase.Page => .25f, Phase.Over => .3f, _ => .12f } * _hold; float outside = (1 - deep) * master * _breath, closed = rooms.Shelter, open = 1 - closed;
         // Two of the four strengths are heard at a time.
         for (int i = 0; i < Winds.Length; i++)

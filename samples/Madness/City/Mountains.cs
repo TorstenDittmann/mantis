@@ -21,7 +21,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     // Squares of 64 by 64 cells. The finest have cells of five metres, and each next size covers twice as much.
     private const int Side = 64, Levels = 7; private const float Finest = 5, Reach = 230;
     private sealed class Square { public required Vector3 Low, High; public required Mesh Mesh; public Batch[] Batch = []; }
-    private readonly ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
+    private ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
     private static readonly uint[] Order = [.. Enumerable.Range(0, Side * Side).SelectMany(n => { uint a = (uint)(n / Side * (Side + 1) + n % Side), b = a + 1, c = a + Side + 1, d = c + 1; return (n % Side + n / Side) % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, c, d, a, d, b]; })];
 
     private float High(float x, float z)
@@ -55,7 +55,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private bool Ready(int l, int i, int j, bool now, out Square square)
     {
         square = null!; if (s_alone && !now) { if (!_squares.ContainsKey((l, i, j)) && (l < Levels - 1 || _loading) && _left-- <= 0) return false; now = true; }
-        var task = Get(l, i, j, now); if (l == Levels - 1 || now) task.Wait(); if (!task.IsCompletedSuccessfully) return false; square = task.Result; return true;
+        var task = Get(l, i, j, now || l == Levels - 1); if (l == Levels - 1 || now) task.Wait(); if (!task.IsCompletedSuccessfully) return false; square = task.Result; return true;
     }
 
     // Choose the squares for an eye. A square splits when all four quarters are there, or now if the picture must be complete.
@@ -85,19 +85,22 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
+    // The mountains of the last level. Whoever falls comes back below the same ones, and need not wait for them again.
+    private static (object Which, ConcurrentDictionary<(int, int, int), Task<Square>> Squares, Batch[]? Casters, ShaderMaterial Look)? s_last;
     public override IEnumerable<float> Load(World world)
     {
-        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
+        object which = (world.Chapter.Number, Stock.Of("land"), origin, walked, wide, camp, sink); if (s_last is { } last && last.Which.Equals(which)) (_squares, _casters, _look) = (last.Squares, last.Casters, last.Look);
+        Prepare(); yield return .1f; foreach (float done in RangeLight.Steps()) yield return .1f + .2f * done; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
         // One thread builds a few squares at a time, so that the page of the notebook goes on moving.
         if (s_alone) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
-        Choose(eye, true, null); yield return .8f; if (wide) Cast(); yield return 1;
+        Choose(eye, true, null); yield return .8f; if (wide && _casters == null) Cast(); s_last = (which, _squares, _casters, _look!); yield return 1;
     }
 
     // Coarse land for the sun alone, a little below what is drawn.
     private void Cast()
     {
         const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
-        _casters = [.. list.AsParallel().AsOrdered().Select(k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; })];
+        _casters = Work.Each(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; });
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

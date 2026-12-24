@@ -13,9 +13,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
     c += vec3(.16, .055, .06) * low * open * smoothstep(.1, -.9, across) * exp(-pow((h - .10) * 11., 2.)); c *= 1. - .25 * low * open * smoothstep(.1, -.9, across) * exp(-h * 22.);
     float seen = smoothstep(-.02, .05, d.y);
     if (d.y > -.02) {
-        // High ice cloud, combed by the wind, and torn banks below it that the sun lights from behind.
+        // High ice cloud, combed by the wind (a clear sky would only keep its thickest bits, as short white dashes), and torn banks below it that the sun lights from behind.
         vec2 plane = d.xz / (h + .13); vec2 along = vec2(dot(plane, breeze.xy), dot(plane, vec2(-breeze.y, breeze.x)));
-        float veil = texture(vapour, along * vec2(.035, .19) + windborne.xz * 1.5e-5).r * .7 + texture(vapour, along * vec2(.12, .74) + .4).b * .5; veil = smoothstep(.62 - .25 * cloud, 1.02, veil) * smoothstep(.02, .25, h);
+        float veil = texture(vapour, along * vec2(.035, .19) + windborne.xz * 1.5e-5).r * .7 + texture(vapour, along * vec2(.12, .74) + .4).b * .5; veil = smoothstep(.62 - .25 * cloud, 1.02, veil) * smoothstep(.02, .25, h) * smoothstep(.04, .22, cloud);
         vec3 lit = sunshine.rgb * .16 + glow.rgb * 1.3 * pow(near, 8.) + horizon.rgb * .5; c = mix(c, lit, veil * .65 * open * seen);
         float cover = 1. - (.12 + .62 * cloud), dense = smoothstep(cover - .04, cover + .22, bank(along * vec2(.5, .8) + 1.7)), ahead = smoothstep(cover - .04, cover + .22, bank((along + vec2(dot(to, breeze.xy), dot(to, vec2(-breeze.y, breeze.x))) * .16) * vec2(.5, .8) + 1.7));
         float face = clamp(.5 + 1.6 * (dense - ahead), 0., 1.); vec3 grey = mix(horizon.rgb, zenith.rgb, .5); vec3 body = mix(grey * .62, sunshine.rgb * .27 + horizon.rgb * .55, face * open) + glow.rgb * pow(near, 10.) * 2.2 * dense * exp(-2.6 * dense);

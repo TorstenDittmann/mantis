@@ -225,11 +225,11 @@ internal sealed class Cyclopean : Place
     public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
     private void Raise()
     {
-        var made = _houses.AsParallel().AsOrdered().Select(h =>
+        var made = Work.Each(_houses, h =>
         {
             var (stone, ice, snow, hang, roof) = (new Pile(), new Pile(), new Pile(), new List<Instance>(), new Pile()); Vector2 a = new(h.Low.X, h.Low.Z), b = new(h.High.X, h.Low.Z), c = new(h.High.X, h.High.Z), d = new(h.Low.X, h.High.Z);
             Side(stone, ice, snow, hang, h, 0, b, a); Side(stone, ice, snow, hang, h, 1, a, d); Side(stone, ice, snow, hang, h, 2, d, c); Side(stone, ice, snow, hang, h, 3, c, b); Roof(roof, h); return (stone, ice, snow, hang, roof);
-        }).ToArray();
+        });
         var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
         var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide); foreach (var piece in _stretches) Piece(flat, sides, piece);
         _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = [.. Enumerable.Range(0, Left.Length).Select(k => Bound(rock, k))]; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
