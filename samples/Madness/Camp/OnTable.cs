@@ -54,3 +54,16 @@ internal sealed class OnTable : Role
     public override CameraPose Eyes(World world) { var hero = world.Hero; return new(hero.Eye, hero.Eye + hero.Forward, 1.05f, hero.Roll); }
     public override PlayerCommand Guide(World world) => default;
 }
+
+/// <summary>One step into the tent, and then no further: the legs do not obey. Only the head turns.</summary>
+internal sealed class Doorway(Vector3 at) : Role
+{
+    private int _tick;
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        Turn(world, command); var hero = world.Hero; var step = at - hero.Feet; hero.Feet += Scale(step, .045f); hero.Eye = hero.Feet + new Vector3(0, 1.66f, 0); hero.Speed = Length(step) * 2;
+        // For the first second the eyes go to the table by themselves.
+        if (++_tick < 70) { hero.Yaw -= Math.Round(Math.IEEERemainder(hero.Yaw, Math.Tau) * .07, 5); hero.Pitch += (-.18 - hero.Pitch) * .07; }
+    }
+    public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
+}

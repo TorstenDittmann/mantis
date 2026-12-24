@@ -89,6 +89,8 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        // Behind canvas, and in a storm that lets less than a four hundredth of their light through on a kilometre, they cost nothing.
+        if (world.Air.Deep > .5f || Gale.Thick(world.Air, .6f) > .006f) return;
         Prepare(); Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
         if (wide && world.Air.Deep < .5f) { if (_casters == null) Cast(); scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
         if (_squares.Count > 1400) Forget(sight.Eye);

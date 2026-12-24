@@ -128,7 +128,12 @@ internal sealed class CampGround : Place
     private Maker Frame(TentPlan tent, bool wrecked)
     {
         var m = new Maker(); float x = tent.Long / 2, z = tent.Wide / 2, up = TentPlan.Wall, top = TentPlan.Ridge; Vector3 P(float a, float h, float b) => On(tent.Out(new(a, 0, b))) + new Vector3(0, h, 0); int bays = tent.Bays;
-        foreach (float end in (ReadOnlySpan<float>)[-x + .12f, x - .12f]) { m.Beam(Finish.Timber, P(end, -.2f, 0), P(end, top - .05f, 0), .085f, .085f, Pole); }
+        foreach (float end in (ReadOnlySpan<float>)[-x + .12f, x - .12f])
+        {
+            // The pole at the door stands on a crossbar between two legs, so that a man with a load comes through.
+            bool door = tent.Door == (end > 0 ? "e" : "w"); m.Beam(Finish.Timber, P(end, door ? 2.08f : -.2f, 0), P(end, top - .05f, 0), .085f, .085f, Pole);
+            if (door) { m.Beam(Finish.Timber, P(end, 2.10f, -.80f), P(end, 2.10f, .80f), .075f, .075f, Pole); foreach (float leg in (ReadOnlySpan<float>)[-.74f, .74f]) m.Beam(Finish.Timber, P(end, -.2f, leg), P(end, 2.10f, leg), .065f, .065f, Pole); }
+        }
         if (!wrecked) m.Beam(Finish.Timber, P(-x - .15f, top - .06f, 0), P(x + .15f, top - .06f, 0), .09f, .07f, Pole); else m.Beam(Finish.Timber, P(-x, top - .1f, 0), P(-.4f, .35f, .7f), .09f, .07f, Pole).Beam(Finish.Timber, P(.2f, .1f, -.4f), P(x - .3f, .5f, .9f), .09f, .07f, Pole);
         for (int i = 0; i <= bays; i++) foreach (float side in (ReadOnlySpan<float>)[-1, 1])
         {
