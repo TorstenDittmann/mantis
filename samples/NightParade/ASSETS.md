@@ -1,6 +1,6 @@
 # Assets of Night Parade
 
-There are no models and no textures yet. Every shape is a grey box, cylinder or ball made in [View.cs](View.cs).
+The surfaces grow from numbers in [the foundry](Art/foundry/README.md). There are no photographs and no scans. Whatever is not finished is still a grey box, cylinder or ball.
 
 ## Sound
 
