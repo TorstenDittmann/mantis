@@ -112,6 +112,17 @@
     "carving_eye": {
       "source": "carvings/eye.glsl"
     },
+    "carving_globe": {
+      "source": "carvings/globe.generated.glsl",
+      "parameters": {
+        "alive": [
+          1,
+          0,
+          0,
+          0
+        ]
+      }
+    },
     "carving_flame": {
       "source": "carvings/flame.glsl",
       "vertex": "carvings/flamebody.glsl"
