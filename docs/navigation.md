@@ -1,6 +1,6 @@
 # Navigation meshes and crowds
 
-[Engine overview](../README.md) · [Shortcut sample](../samples/Shortcut) · [Tests](../tests/Mantis.Tests/NavMeshTests.cs) · [Behavior trees and perception](ai.md)
+[Engine overview](../README.md) · [Shortcut sample](../samples/Shortcut) · [Tests](../tests/Mantis.Tests/NavMeshTests.cs) · [Link tests](../tests/Mantis.Tests/NavLinkTests.cs) · [Behavior trees and perception](ai.md)
 
 `NavMesh` finds shortest walking routes through the same `PhysicsBox` and `WalkRamp` geometry that `CharacterMotor` collides with. `NavCrowd` moves agents along those routes while they avoid each other. Both run inside `OnTick` and are deterministic, so a replay reproduces every route.
 
@@ -79,6 +79,54 @@ crowd.Place(id, motor.Feet);
 
 Make the mesh body 0.01 wider than the motor, so rounding at a corner does not catch it.
 
+## Jump, climb and drop
+
+Give the mesh the moves of its characters. It then finds the gaps they can jump, the walls they can climb and the ledges they can drop from:
+
+```csharp
+var mesh = new NavMesh(body, solids, moves: new NavMoves { JumpDistance = 3, ClimbHeight = 4, DropHeight = 3 });
+var crowd = new NavCrowd(mesh);
+
+crowd.Step();
+foreach (var guard in guards)
+{
+    TraversalStep step = crowd.Follow(guard.Id, guard.Motor, solids);
+    if (step.Hands.Holding) PoseArms(step.Hands.Left, step.Hands.Right);
+}
+```
+
+A link exists only if a `CharacterMotor` of the body's size can take it. The mesh tests that with the motor's own [jumps, holds and mantles](physics.md#climb-hang-and-mantle), and `Follow` drives the motor of your character with the same controls. When a ledge breaks or a beam blocks the jump, the link is gone and agents plan again. With links, `Version` increases with every change to the solids.
+
+- **Cost.** A link costs the distance that an agent could walk in the same time, plus `Effort`. A short walk around is preferred to a climb.
+- **Agents.** `SetLinks(id, NavLinkKind.Drop)` limits what one agent may use. `NavLinkKind.None` keeps it walking. `FindPath` takes the same argument.
+- **Progress.** `crowd[id].Crossing` holds the link and the time spent on it, and is null while the agent walks. `NavPath.Links` lists the links ahead.
+- **Without motors.** Leave out `Follow`, and `Step` moves agents along the way that the motor took in the test. If the link breaks under them, they fall to the floor below.
+- **Taking turns.** One agent at a time uses a link and those that cross it. Others make room for an agent that is about to take one.
+- **By hand.** `AddLink` adds a jump that the mesh does not look for, such as a diagonal one. `IsOpen` tells whether it can be taken now.
+
+To pace a jump with the [root motion](animation.md#root-motion) of a clip, pass the share of the way that the clip has covered. The clip then fits a gap of any width:
+
+```csharp
+float? along = null;
+if (crowd[id].Crossing is { Link.Kind: NavLinkKind.Jump } jump)
+    along = leapClip.Root!.Share((jump.Seconds + 1 / 60f) / jump.Duration);
+crowd.Follow(id, motor, solids, along: along);
+```
+
+While walking, `SetSpeed` with the clip's speed keeps the feet from sliding.
+
+## Walk around fallen bodies
+
+```csharp
+var debris = new RigidObstacles(mesh, world);
+
+world.Step();
+debris.Sync();
+crowd.Step();
+```
+
+A dynamic body of a [`RigidWorld`](physics.md#rigid-bodies) blocks the mesh while it sleeps and leaves it when something wakes it. A tilted body gets several narrow boxes. `Boxes(id)` and `AllBoxes` return them for `CharacterMotor`. Pass a filter to leave out bodies, such as those of a structure.
+
 ## Cost
 
 Measured in .NET on a shared cloud Linux x64 machine, for a 200 × 200 unit level with 2,000 random boxes (676 tiles, 10,032 surfaces):
@@ -93,11 +141,15 @@ Measured in .NET on a shared cloud Linux x64 machine, for a 200 × 200 unit leve
 
 Long paths across a large level are the expensive part. WebAssembly has not been measured.
 
+Links are tested when a search first reaches them. The same kind of level, with 10,910 surfaces, has 39,749 links. Testing them all takes about a second, and the longest first search took 214 ms. Read `mesh.Links` once while loading to test them ahead. After that, a path between random points takes 4.7 ms instead of 1.3 ms on average, and at most 68 ms. A door that opens and closes costs 9 ms with the next path instead of 2 ms. A mesh without moves costs the same as before.
+
 ## Limits
 
-- Solids are axis-aligned boxes and ramps. `RigidWorld` bodies are not included. Add a box obstacle for one that has come to rest. `StructureObstacles` does that for [breakable structures](structures.md#send-agents-around-the-debris).
+- Solids are axis-aligned boxes and ramps. A rigid body counts only while it rests. `StructureObstacles` does the same for [breakable structures](structures.md#send-agents-around-the-debris).
 - Like the motor, an agent can stand with its center up to half its width beyond a ledge. Pass the mesh an extra box as a railing to keep agents back.
-- Agents do not jump, climb or drop farther than the step height.
+- The mesh looks for links straight across the edges of its surfaces, `Spacing` apart. It does not find diagonal jumps, jumps from a hang or climbs along ramps and terrain slopes. Add diagonal jumps by hand.
+- Links ignore moving platforms and awake rigid bodies. A character that hits one can fall, and plans again where it lands.
+- A character that starts exactly at the outer edge of a ledge can slip off it, because the mesh is a little wider than the motor. Start it a few centimetres inside. In a stress run with 24,123 motor routes over links in random levels, 28 did not arrive. Some of them fell short of the same jump again and again.
 - Steps need treads at least 0.05 deep. In a stress run with 6,846 motor walks through random blocks, three got stuck where edges of several blocks lay within a few centimetres of each other.
 - Routes do not lead from terrain onto a ramp unless both have the same height there. Shape the ground instead, or use steps.
 - Where a solid's top crosses the ground, the crossing is decided once per terrain quad. A quad where the two differ by more than a step blocks both. In a stress run with 5,133 motor walks over terrain and random slabs, three got stuck at such a crossing.
@@ -107,8 +159,9 @@ Long paths across a large level are the expensive part. WebAssembly has not been
 ## Verify a change
 
 ```sh
-dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~NavMeshTests
+dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~NavMeshTests|FullyQualifiedName~NavLinkTests|FullyQualifiedName~RigidObstacleTests'
+dotnet run tests/physics-web-smoke.cs
 dotnet run tests/examples-smoke.cs
 ```
 
-The tests compare path lengths in 120 random levels with an exhaustive search, compare local updates with fresh builds and walk a `CharacterMotor` along routes over steps and ramps. The Shortcut replay checks that porters change their route after each change to the wall.
+The tests compare path lengths in 120 random levels with an exhaustive search, compare local updates with fresh builds and walk a `CharacterMotor` along routes over steps and ramps. The link tests break ledges, replay a chase over gaps and send motors over every kind of link in random levels. The browser check replays such a chase in WebAssembly and compares every tick. The Shortcut replay checks that porters change their route after each change to the wall.

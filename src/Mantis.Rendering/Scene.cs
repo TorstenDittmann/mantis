@@ -540,6 +540,11 @@ public sealed class Scene
     /// </summary>
     public Atmosphere? Atmosphere { get; set; }
     /// <summary>
+    /// Optional shadows from smoke, on surfaces, in fog and on the smoke itself. Requires Lighting. Null, the default, lets
+    /// all light through. See docs/fire-and-smoke.md#let-smoke-cast-shadows.
+    /// </summary>
+    public SmokeShadows? SmokeShadows { get; set; }
+    /// <summary>
     /// Optional rain, snow, wet surfaces, puddles, snow cover and lightning. Requires Lighting. Surface
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>

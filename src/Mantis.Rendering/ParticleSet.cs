@@ -12,6 +12,7 @@ public sealed class ParticleSet
 {
     private readonly List<ParticleEmitter> _emitters = [];
     private readonly Dictionary<int, Stack<DynamicInstances>> _pools = [];
+    private readonly List<(ParticleEmitter Emitter, float Finished)> _past = [];
     private int _pooled;
 
     /// <param name="budget">Most particle slots the live emitters may reserve together.</param>
@@ -42,6 +43,44 @@ public sealed class ParticleSet
     public int Reused { get; private set; }
 
     /// <summary>
+    /// Seconds that the set can <see cref="Return"/> to. Finished emitters stay that long and count toward
+    /// <see cref="Budget"/> until a new one needs their room, and new emitters get this <see cref="ParticleEmitter.Memory"/>.
+    /// Zero, the default, forgets them at once.
+    /// </summary>
+    public float Memory
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Expected finite seconds of zero or more.");
+    }
+
+    /// <summary>
+    /// Go back to <paramref name="time"/> because the game did, for example in RestoreCheckpoint. Emitters that started
+    /// later are gone, and those that have finished since then burn again. Pass the end of the restored tick, so that the
+    /// effects of its own events stay.
+    /// </summary>
+    public void Return(float time)
+    {
+        for (int i = _emitters.Count - 1; i >= 0; i--)
+            if (_emitters[i].Start > time) Remove(i);
+        for (int i = _past.Count - 1; i >= 0; i--)
+        {
+            var (emitter, finished) = _past[i];
+            if (emitter.Start > time) Forget(i);
+            else if (finished > time)
+            {
+                _past.RemoveAt(i);
+                _emitters.Add(emitter);
+            }
+        }
+        // The order of the draws is the order in which the emitters started.
+        var order = _emitters.OrderBy(e => e.Start).ToArray();
+        _emitters.Clear();
+        _emitters.AddRange(order);
+        foreach (var emitter in _emitters) emitter.Return(time);
+    }
+
+    /// <summary>
     /// Start an emitter, or return null and count a rejection when its capacity does not fit in the budget.
     /// Finished emitters are released first to make room.
     /// </summary>
@@ -51,6 +90,7 @@ public sealed class ParticleSet
         effect.Validate();
         int capacity = ParticleEmitter.CapacityFor(effect, Detail);
         if (Reserved + capacity > Budget) Release(time);
+        while (Reserved + capacity > Budget && _past.Count > 0) Forget(0);
         if (Reserved + capacity > Budget)
         {
             Rejected++;
@@ -62,7 +102,7 @@ public sealed class ParticleSet
             _pooled -= capacity;
             Reused++;
         }
-        var emitter = new ParticleEmitter(effect, seed, position, time, Detail, pool);
+        var emitter = new ParticleEmitter(effect, seed, position, time, Detail, pool) { Memory = Memory };
         _emitters.Add(emitter);
         Reserved += capacity;
         return emitter;
@@ -92,6 +132,7 @@ public sealed class ParticleSet
     /// <summary>Stop and remove every emitter, keeping pools within the budget.</summary>
     public void Clear()
     {
+        while (_past.Count > 0) Forget(_past.Count - 1);
         foreach (var emitter in _emitters) Recycle(emitter);
         Released += _emitters.Count;
         _emitters.Clear();
@@ -104,11 +145,35 @@ public sealed class ParticleSet
         {
             var emitter = _emitters[i];
             if (!emitter.Finished(time)) continue;
-            _emitters.RemoveAt(i);
-            Reserved -= emitter.Capacity;
-            Released++;
-            Recycle(emitter);
+            if (Memory > 0)
+            {
+                _emitters.RemoveAt(i);
+                _past.Add((emitter, time));
+            }
+            else Remove(i);
         }
+        while (_past.Count > 0 && _past[0].Finished < time - Memory) Forget(0);
+    }
+
+    private void Remove(int index)
+    {
+        var emitter = _emitters[index];
+        _emitters.RemoveAt(index);
+        Drop(emitter);
+    }
+
+    private void Forget(int index)
+    {
+        var emitter = _past[index].Emitter;
+        _past.RemoveAt(index);
+        Drop(emitter);
+    }
+
+    private void Drop(ParticleEmitter emitter)
+    {
+        Reserved -= emitter.Capacity;
+        Released++;
+        Recycle(emitter);
     }
 
     private void Recycle(ParticleEmitter emitter)

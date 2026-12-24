@@ -395,12 +395,15 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
+            {
+                AudioHold();
                 break;
+            }
             PlayEvents();
             if (action > 0)
                 action = (int)GameInput.None;
         }
-        return Stepped(_session.Game.Tick - before);
+        return Stepped(Math.Max(0, _session.Game.Tick - before));
     }
 
     [JSExport]
@@ -420,11 +423,15 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
-            if (!_session.StepCommand(command)) break;
+            if (!_session.StepCommand(command))
+            {
+                AudioHold();
+                break;
+            }
             if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
-        return Stepped(_session.Game.Tick - before);
+        return Stepped(Math.Max(0, _session.Game.Tick - before));
     }
 
     // Count the steps in the frame trace. What follows until the draw is the page's own time.
@@ -459,7 +466,8 @@ internal static partial class Program
     private static void PlayEvents()
     {
         var game = _session.Game;
-        _player?.Advance(game);
+        _player?.Advance(_session);
+        if (!_session.Played) return;
         foreach (var item in game.Events)
             if (game.RumbleFor(item) is { } rumble)
                 Rumble(rumble.Strong, rumble.Weak, rumble.Milliseconds);
@@ -571,7 +579,7 @@ internal static partial class Program
     }
 
     [JSExport]
-    public static bool Completed() => _session.Game.IsComplete;
+    public static bool Completed() => _session.Finished;
 
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
@@ -601,11 +609,19 @@ internal static partial class Program
     [JSExport]
     public static int BuildLooks() => Renderer.Host.BuildPrepared();
 
+    private static int _cuts;
+
     [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        float at = (float)Math.Clamp(blend, 0, 1);
+        float at = _session.Blend((float)Math.Clamp(blend, 0, 1));
+        if (_cuts != _session.Game.TimeControl.Cuts)
+        {
+            // An instant replay started or ended.
+            _cuts = _session.Game.TimeControl.Cuts;
+            Renderer.ResetHistory();
+        }
         Renderer.Trace?.Blended(at);
         Renderer.Trace?.Enter(FramePhase.Scene);
         Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));

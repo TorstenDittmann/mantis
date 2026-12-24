@@ -123,7 +123,7 @@ Issues: [`VFX-01`](https://github.com/TorstenDittmann/mantis/issues/289) · [`VF
 
 Start with [The Crossing](../samples/Crossing). Recreate one smoke burst through the reusable emitter API and use the existing breach tick as a timing reference. Let gameplay own damaging impacts and collision. Reconstruct cosmetic effects from recorded events with a documented warmup window where necessary.
 
-[Fire, smoke and explosions](fire-and-smoke.md) are ready to use, and [Tinderbox](../samples/Tinderbox) blows up a breakable store with them. The [render check](../tests/vfx-smoke.cs) draws every effect against white and black walls.
+[Fire, smoke and explosions](fire-and-smoke.md) are ready to use, and [Tinderbox](../samples/Tinderbox) blows up a breakable store with them. The [render check](../tests/vfx-smoke.cs) draws every effect against white and black walls. [Smoke can cast shadows](fire-and-smoke.md#let-smoke-cast-shadows) on the ground and on itself, and lamps [draw shafts in fog](atmosphere.md#lamps-behind-walls). Both cover LIT-05, and [their check](../tests/air-shadows-smoke.cs) compares them with exact rays.
 
 [Impact effects](impacts.md) rebuild a projectile's trail, spark ribbons, particles, a decal, debris, a shock ring and a flash from one recorded event at any time. The Crossing's breach uses them, and the [replay check](../tests/impacts-smoke.cs) seeks and cuts through a wall impact on the desktop and in the browser.
 
@@ -160,6 +160,10 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
 [Nightcap](../samples/Nightcap) is the reference for [dialogue, subtitles and translations](dialogue.md). An innkeeper talks in English, German or Japanese, and the player changes the language in the middle of a line.
+
+[Switchback](../samples/Switchback) is the reference for [rewind, instant replays, ghosts and photo mode](rewind.md). In a stunt race the player goes back after a missed jump, watches it again from the trackside and races the best run so far.
+
+[Halves](../samples/Halves) is the reference for [cutting solids](cutting.md). One blade slices fruit, statues and pillars, and the score compares the volumes on both sides.
 
 ### Playable 3D showcases
 
