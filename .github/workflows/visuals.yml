@@ -272,6 +272,9 @@ jobs:
       - name: Compare area lights with a sum of small lamps and check light layers
         if: matrix.shard == 'lighting'
         run: dotnet run tests/area-lights-smoke.cs
+      - name: Compare lamp shadows in fog and smoke shadows with exact rays, and check a lamp in the next room
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/air-shadows-smoke.cs
       - name: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
         if: matrix.shard == 'lighting'
         run: dotnet run tests/shadow-pool-smoke.cs
