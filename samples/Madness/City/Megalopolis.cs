@@ -128,10 +128,13 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
     {
         if (_look == null || _of != origin || _kinds == null)
         {
-            (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; var made = Task.Run(() => Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels).AsParallel().AsOrdered().Select(i => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels)).ToArray()); while (!made.IsCompleted) { made.Wait(20); yield return .3f; }
+            (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; int[] all = [.. Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels)]; (Vertex[] Vertices, uint[] Order) One(int i) => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels);
+            // A browser makes one after the other, so that its page stays alive.
+            Task<(Vertex[] Vertices, uint[] Order)[]> made; if (OperatingSystem.IsBrowser()) { var some = new (Vertex[], uint[])[all.Length]; foreach (int i in all) { some[i] = One(i); yield return .3f * i / all.Length; } made = Task.FromResult(some); }
+            else { made = Task.Run(() => Work.Each(all, One)); while (!made.IsCompleted) { made.Wait(20); yield return .3f; } }
             _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made.Result[k * Levels + l].Vertices, made.Result[k * Levels + l].Order) { Shading = _look }).ToArray())];
         }
-        yield return .5f; var plan = Task.Run(() => CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800)); while (!plan.IsCompleted) { plan.Wait(20); yield return .6f; }
+        yield return .5f; var plan = Work.Run(() => CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800)); while (!plan.IsCompleted) { plan.Wait(20); yield return .6f; }
         var houses = plan.Result; if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");
         var town = new ResidentScene(); foreach (var kind in houses.GroupBy(h => h.Kind).OrderBy(g => g.Key)) Settle(town, kind.Key, [.. kind]); _town = town; yield return 1;
     }

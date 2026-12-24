@@ -52,11 +52,13 @@ internal sealed class SeaLook(Sea sea)
     private float Swell(Floe floe, Vector3 at, Quaternion turn, Vector3 eye) { float best = float.MaxValue; var where = at; foreach (var p in floe.Rim) { var q = at + Vector3.Transform(new(p.X, 0, p.Y), turn); float far = Vector3.DistanceSquared(q, eye); if (far < best) (best, where) = (far, q); } return Math.Clamp(sea.Height((where * 3 + at) / 4), -.4f, .4f); }
     private static readonly Vector4 Loose = new(1, 0, 0, 1);
     private readonly List<Cake> _cakes = [];
+    // A browser makes at most one fine floe for each picture, because it has nobody to do that aside.
+    private bool _busy;
     private static Mesh Make(Floe floe, int fine) { var shape = new Shape(); FloeShape.Add(shape, floe.Rim, floe.Thick, floe.Seed, fine, floe.Flat); return shape.Build(Looks.Floe); }
     private Mesh Pick(Cake cake, float gap)
     {
         int fine = gap < 17 ? 2 : gap < 60 ? 1 : 0; if (cake.Made[fine] is { } made) return made; if (fine < 2 || Studio.Stage != null) return cake.Made[fine] = Make(cake.Floe, fine);
-        if (cake.Soon is { IsCompletedSuccessfully: true } done) { cake.Soon = null; return cake.Made[2] = done.Result; } _ = Looks.Floe; cake.Soon ??= Task.Run(() => Make(cake.Floe, 2)); return cake.Made[1] ??= Make(cake.Floe, 1);
+        if (cake.Soon is { IsCompletedSuccessfully: true } done) { cake.Soon = null; return cake.Made[2] = done.Result; } _ = Looks.Floe; if (!OperatingSystem.IsBrowser() || !_busy) { _busy = true; cake.Soon ??= Work.Run(() => Make(cake.Floe, 2)); } return cake.Made[1] ??= Make(cake.Floe, 1);
     }
 
     // The pack beyond the reach of any boat, closed in some places and open in others.
@@ -74,7 +76,7 @@ internal sealed class SeaLook(Sea sea)
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
+        _busy = false; if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
         // The land ends some hundred metres out. Without ground below it the sea would take on the colour of the sky, because fog looks for what stands behind.
         scene.Batches.Add(new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" });
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });

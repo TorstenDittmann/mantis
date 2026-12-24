@@ -46,19 +46,25 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         var corner = new Vector3(x0 - origin.X, 0, z0 - origin.Z); var mesh = new Mesh(vertices, Order) { Shading = _look };
         var (min, max) = (corner + new Vector3(0, low, 0), corner + new Vector3(size, most, size)); return new() { Low = min, High = max, Mesh = mesh, Batch = [new(mesh, [new(Matrix4x4.CreateTranslation(corner), new(cell, level == Levels - 1 ? 0 : 1, 0, 0))]) { Passes = RenderPass.Color, Id = "land", Bounds = new(min, max) }] };
     }
-    private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
+    private Task<Square> Get(int l, int i, int j, bool now)
+    {
+        // A browser has nobody to build a square aside, so there each picture builds one itself and the others wait for the next.
+        if (!now && OperatingSystem.IsBrowser() && !_squares.ContainsKey((l, i, j))) { if (_busy) return Later; _busy = now = true; }
+        return _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
+    }
+    private static readonly Task<Square> Later = new TaskCompletionSource<Square>().Task; private bool _busy;
 
     // Choose the squares for an eye. A square splits when all four quarters are there, or now if the picture must be complete.
     private void Choose(Vector3 eye, bool now, Scene? scene)
     {
-        _shown.Clear(); float size = Finest * (1 << Levels - 1) * Side; int x = (int)MathF.Floor((eye.X + origin.X) / size), z = (int)MathF.Floor((eye.Z + origin.Z) / size);
+        _busy = false; _shown.Clear(); float size = Finest * (1 << Levels - 1) * Side; int x = (int)MathF.Floor((eye.X + origin.X) / size), z = (int)MathF.Floor((eye.Z + origin.Z) / size);
         var want = new List<(int, int, int)>(); for (int j = z - 4; j <= z + 4; j++) for (int i = x - 4; i <= x + 4; i++) want.Add((Levels - 1, i, j));
         while (want.Count > 0)
         {
             if (now) Parallel.ForEach(want.Where(k => !_squares.ContainsKey(k)).ToArray(), k => Get(k.Item1, k.Item2, k.Item3, true)); var next = new List<(int, int, int)>();
             foreach (var (l, i, j) in want)
             {
-                var task = Get(l, i, j, now); if (!task.IsCompletedSuccessfully) { if (l == Levels - 1 || now) task.Wait(); else continue; } var square = task.Result; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
+                var task = Get(l, i, j, now || l == Levels - 1); if (!task.IsCompletedSuccessfully) { if (l == Levels - 1 || now) task.Wait(); else continue; } var square = task.Result; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
                 if (l > 0 && Vector3.Distance(Vector3.Clamp(eye, square.Low, square.High), eye) < Reach * Finest * (1 << l - 1))
                 {
                     bool there = true; for (int c = 0; c < 4; c++) there &= now || Get(l - 1, i * 2 + (c & 1), j * 2 + (c >> 1), false).IsCompletedSuccessfully;
@@ -84,7 +90,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private void Cast()
     {
         const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
-        _casters = [.. list.AsParallel().AsOrdered().Select(k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; })];
+        _casters = Work.Each(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; });
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

@@ -62,7 +62,7 @@ internal sealed class Crags(Vector3 origin = default) : Place
     public override IEnumerable<float> Load(World world) { foreach (float done in Raise()) yield return done; }
     private IEnumerable<float> Raise()
     {
-        var plan = Task.Run(Plan); while (!plan.IsCompleted) { plan.Wait(20); yield return .3f; } var look = Mountains.Rock(origin); var rocks = new ResidentScene(); if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{plan.Result.Count} crags");
+        var plan = Work.Run(Plan); while (!plan.IsCompleted) { plan.Wait(20); yield return .3f; } var look = Mountains.Rock(origin); var rocks = new ResidentScene(); if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{plan.Result.Count} crags");
         foreach (var group in plan.Result.GroupBy(p => p.Shape).OrderBy(g => g.Key)) Settle(rocks, look, group.Key, [.. group]); _rocks = rocks; yield return 1;
     }
     private void Settle(ResidentScene rocks, ShaderMaterial look, int shape, (int Shape, Matrix4x4 At)[] group)

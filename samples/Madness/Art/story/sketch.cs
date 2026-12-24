@@ -31,7 +31,7 @@ foreach (var picture in Pictures.All) if (names.Count == 0 || names.Contains(pic
 
 static void Save(string file, Picture picture, List<Drawing.Stroke> strokes)
 {
-    using var o = new BinaryWriter(new BrotliStream(File.Create(file), CompressionLevel.SmallestSize)); o.Write((ushort)(picture.Tall * 1000)); var all = strokes.SelectMany(Split).ToList(); o.Write(all.Count);
+    using var o = new BinaryWriter(new DeflateStream(File.Create(file), CompressionLevel.SmallestSize)); o.Write((ushort)(picture.Tall * 1000)); var all = strokes.SelectMany(Split).ToList(); o.Write(all.Count);
     foreach (var (wide, points) in all)
     {
         o.Write((byte)Math.Clamp(wide * 10, 1, 255)); o.Write((byte)points.Length); int x = 0, y = 0;
