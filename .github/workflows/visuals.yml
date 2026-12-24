@@ -152,6 +152,9 @@ jobs:
       - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
         if: matrix.shard == 'geometry'
         run: dotnet run tests/scan-smoke.cs
+      - name: Compare a photo scan drawn as clusters with every triangle of it on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/clusters-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -179,6 +182,9 @@ jobs:
       - name: Blow a flag, a coat and a net, teleport the coat, seek, and match the flag to the last bit on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/cloth-smoke.cs
+      - name: Turn and teleport a head with long hair and a cape, seek, let them rest, and match them to the last bit on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/hair-motion-smoke.cs
       - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/unlit-smoke.cs

@@ -48,13 +48,14 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 - [Photo scans](scans.md) split into parts with levels that load as needed, and credits that reach the exported game
+- [Clusters](clusters.md) for very dense scans, where every place of the surface picks its own detail (experimental)
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
 - [Motion matching](motion-matching.md) for natural starts, stops and turns
 - [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
-- [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
-- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away
+- [Cloth](cloth.md) for flags, coats and nets, with wind, collision, [layers that keep apart](cloth.md#keep-layers-apart) and a cheap form far away
+- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away, and [long hair that moves and collides](hair-fur-skin.md#let-hair-move)
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 - [Shapes and curves](shapes.md) made in code, from capsules to pipes and solid text, each with a collider that fits

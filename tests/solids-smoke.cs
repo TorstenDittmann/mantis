@@ -43,7 +43,7 @@ return await Check.Run(async () =>
     File.Move(recording, trace);
     Cli("export", "web", "--out", Path.Combine(site, "play"));
     await using var server = await StaticSite.Start(site);
-    await Replay($"{server.Url}play/?tick=0&trace=../{Path.GetFileName(trace)}", frames);
+    await Replay(Browser.Capture($"{server.Url}play/?tick=0&trace=../{Path.GetFileName(trace)}"), frames);
     Console.WriteLine("Matched every shape and every tick of the ball exactly in Chromium WebAssembly.");
 });
 
