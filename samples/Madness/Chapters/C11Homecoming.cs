@@ -7,7 +7,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 {
     public override string Eyes => "elder";
     public override Air Air => new() { SunHeight = 5, SunWay = 160, Wind = new(24, 12), Gusts = .9f, Snow = .8f, Drift = 1, Cloud = 1, Cold = -31 };
-    public override string[] Packs => [.. CampLook.Packs, "c08", "deep", "carvings", "c11"];
+    public override string[] Packs => [.. CampLook.Packs, "c08", .. DeepFinish.Packs, "carvings", "c11"];
 
     // First the camp, then the city from another side, far to the east of it, where the air still carries. Each part has ground of its own.
     private static readonly Vector3 City = new(2000, 300, 0);
