@@ -13,10 +13,11 @@ return await Check.Run(() =>
         "dotnet run samples/Madness/Art/recipes.cs",
         $"{mantis} prepare --project samples/Madness",
         "dotnet run samples/Madness/Art/recipes.cs -- packs",
-        "dotnet build samples/Madness -c Release -v q");
+        "dotnet build samples/Madness -c Release -v q",
+        // It builds the host of the game too, so it cannot run beside the others.
+        $"{mantis} run --project samples/Madness --verify");
     // These need nothing from each other.
     Parallel.Invoke(
-        () => Command.Steps($"{mantis} run --project samples/Madness --verify --no-build"),
         () => Command.Steps("dotnet run -c Release samples/Madness/Art/starts.cs"),
         () => Command.Steps("dotnet run -c Release samples/Madness/Art/play.cs"));
     return Task.CompletedTask;
