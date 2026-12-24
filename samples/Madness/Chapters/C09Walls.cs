@@ -23,7 +23,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         for (int i = 0; i < 3; i++) { var m = Middle(i); level.Room(m + new Vector3(-Wide / 2, 0, -4.4f), m + new Vector3(Wide / 2, High, 4.4f), Stuff.Stone, 2.6f, 2.6f, 3.7f); level.Tunnel(m + new Vector3(0, 0, 9.2f), m + new Vector3(0, 0, 4.9f), 2.6f, 3.7f, Stuff.Stone, Stuff.Stone); level.Zones.Add(new($"room-{i}", m - new Vector3(6, 1, 7), m + new Vector3(6, 7, 7), "hall") { Shelter = 1 }); }
         level.Tunnel(new(0, 0, -41), new(0, -9, -75), 3, 3.7f, Stuff.Stone, Stuff.Stone); level.Room(new(-30.5f, -9, -136.5f), new(30.5f, 9.3f, -75.5f), Stuff.Stone, 0, 3, 3.8f); level.Zones.Add(new("school", new(-31, -10, -137), new(31, 10, -75), "vault") { Shelter = 1 });
         for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
-    })];
+    }), new Memory()];
     public override void Set(World world) { world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {
