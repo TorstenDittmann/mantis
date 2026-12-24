@@ -26,7 +26,8 @@ public sealed class WebRoomRetryTests
         int port = ((IPEndPoint)closed.LocalEndpoint).Port;
         closed.Stop();
         using var player = new RoomClient<int>(Invitation.Parse($"ws://127.0.0.1:{port}/#{Invitation.NewTicket()}"),
-            new(Guid.NewGuid()), new Codec(), (state, _, _) => state);
+            // Eight attempts of five seconds and the 16 between them could take all of the minute below on Windows.
+            new(Guid.NewGuid(), HandshakeMs: 1000), new Codec(), (state, _, _) => state);
         for (var clock = Stopwatch.StartNew(); player.Status != RoomStatus.Lost; await Task.Delay(5))
         {
             Assert.True(clock.Elapsed.TotalSeconds < 60);

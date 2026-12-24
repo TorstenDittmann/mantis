@@ -234,9 +234,10 @@ internal sealed class View
         foreach (var grove in _groves) batches.Add(grove);
         if (hands) Hands(game, camera, way, blend, batches);
         Lamp(game, eye, way, seconds, blend, hands);
-        _ground!.AppendVisible(_scene, 1600, 900);
         Effects(game, eye, seconds, blend);
         _scene.LocalLights = [.. _lights];
+        // After the lamps, because they choose which ground throws shadows.
+        _ground!.AppendVisible(_scene, 1600, 900);
         _water!.Append(_scene, blend);
         _scene.SortTransparent(eye);
         Mood(game, blend);
