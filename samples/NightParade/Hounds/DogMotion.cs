@@ -147,7 +147,7 @@ internal sealed class DogMotion(int seed = 0)
         duty = Min(duty, .44f / stride); float beat = pace / 60 / stride; _phase = (_phase + beat) % 1;
         // In a gallop the body rocks around its middle: up in front while the hind legs push, and the back folds in the air.
         float one = Sin(Tau * _phase), two = Sin(Tau * 2 * _phase), rock = Cos(Tau * (_phase - .10f));
-        want.Heart += _go * (trot * (.011f * two - .010f) + walk * .005f * two + run * (.030f * one - .030f)); want.Rise += _go * (run * .15f * rock + trot * .02f * two); want.Loin += _go * run * -.27f * Cos(Tau * (_phase - .02f)); want.Rump += _go * run * -.30f * Cos(Tau * (_phase + .06f));
+        want.Heart += _go * (trot * (.014f * two - .012f) + walk * .005f * two + run * (.030f * one - .030f)); want.Rise += _go * (run * .15f * rock + trot * .02f * two); want.Loin += _go * run * -.27f * Cos(Tau * (_phase - .02f)); want.Rump += _go * run * -.30f * Cos(Tau * (_phase + .06f));
         want.Neck -= _go * (nose ? 0 : .20f * trot + .55f * run) + run * _go * .10f * rock; want.Nose += _go * (nose ? 0 : .04f * two * walk + .02f * two * trot); want.Ears += _go * run * .65f; want.Tail -= run * _go * .30f + trot * _go * .06f; want.Pant += _go * (nose ? 0 : trot * .35f + run * .8f);
         // Weight: it leans into a start, sits back into a stop and lies into a turn.
         want.Lean += _pull * .0035f; want.Heart -= Abs(_pull) * .0022f; want.Rise -= _pull * .008f;
@@ -240,8 +240,10 @@ internal sealed class DogMotion(int seed = 0)
             float to = s == 0 ? 1 : -1, flick = Max(0, Sin(time * 1.7f + s * 2.6f + _own * 20) - .95f) * 7, laid = Math.Clamp(p.Ears, -.45f, 1.15f), goal = -headLift * .02f - _pull * .008f + p.Spin * .6f * Sin(wring + s * 2);
             _earSpeed[s] += ((goal - _ears[s]) * 420 - _earSpeed[s] * 22) / 60; _ears[s] += _earSpeed[s] / 60; laid += Math.Clamp(_ears[s], -.4f, .4f);
             var q = Quaternion.CreateFromYawPitchRoll(to * (laid * .60f + flick * .35f), laid * .95f, to * (.05f + laid * .30f)); Put(Ear + s, On(Side(EarAt, s)), Quaternion.Normalize(turn * q), big);
+            // The brows rise when it looks up or asks for something, one a little before the other.
+            float ask = .0022f * Math.Clamp(_gazeY * 3 + .8f * _peer + .6f * Sin(time * .9f + s * .5f) * Sin(time * .37f), -1, 1.3f) - .0016f * p.Bristle; Put(Brow + s, On(Side(BrowAt, s)) + Vector3.Transform(new Vector3(to * .3f * ask, ask, 0), turn) * HeadSize, turn, big);
             var eye = On(Side(EyeAt, s)); Put(Lid + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .80f - p.Shut * 1.62f + Min(0, _gazeY) * .5f)), big * (.93f + .07f * Smooth(0, .2f, p.Shut)));
-            Put(Eye + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromYawPitchRoll(to * .14f - _gazeX, _gazeY, 0)), big);
+            Put(Eye + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromYawPitchRoll(to * -.10f - _gazeX, _gazeY + .06f, 0)), big);
         }
 
         // ---- The tail: a curl over the back whose pieces follow each other
@@ -264,7 +266,8 @@ internal sealed class DogMotion(int seed = 0)
             bool fore = l < 2; int s = l % 2; float outward = s == 0 ? -1 : 1, yaw = fore ? chestYaw : rumpYaw; var j = Joints[l / 2]; var hub = fore ? chestAt : hipAt; var home = Bind[fore ? Chest : Pelvis];
             var from = hub.At + Vector3.Transform(Vector3.Transform(Side(j[0], s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn); var paw = Local(_paws[l].At); float step = _paws[l].Step, air = _paws[l].Air ? Sin(PI * step) : 0, flat = fore ? p.ForeFlat : p.HindFlat, ground = paw.Y; paw.Y += j[3].Y;
             // A shoulder blade slides with the reach of its leg.
-            float reach = Math.Clamp(-(paw.Z - j[3].Z), -.3f, .3f); if (fore) from += new Vector3(0, .02f * Abs(reach), -reach * .22f); else from.Z -= reach * .08f;
+            float reach = Math.Clamp(-(paw.Z - j[3].Z), -.3f, .3f); if (fore) from += new Vector3(0, .02f * Abs(reach), -reach * .23f); else from.Z -= reach * .08f;
+            if (fore) { var top = hub.At + Vector3.Transform(Vector3.Transform(Side(BladeAt, s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn) + new Vector3(0, .010f * Abs(reach) * 3, reach * .10f); Set(Scapula + s, Frame(top, from, Right(yaw)), 1, Vector3.Distance(top, from) / Vector3.Distance(BladeAt, j[0])); }
             float held = fore && s == 1 ? p.Lift : 0; if (held > 0) { paw = Vector3.Lerp(paw, from + Way(yaw, 0) * .075f + new Vector3(0, -.175f, 0), held); air = Max(air, held * .9f); }
             // Wrist and hock fold in the air, stretch behind when they push off, and lie down with a dog that rests.
             var bone = Side(j[2] - j[3], s); float push = Max(0, -reach) * (1 - air), fold = fore ? air * (step < .55f || held > 0 ? 1.15f : .5f) - reach * .55f * (1 - air) + flat * 1.50f : -air * .30f + reach * 1.5f * (1 - air) + flat * 1.25f; fold = fore ? -fold : fold; if (fore) fold = held > 0 || air > 0 || flat > 0 ? fold : reach * .5f;
