@@ -2,7 +2,7 @@
 
 Three findings from a first-person game with dense plants:
 
-- **[`Prepare`](../render-profiling.md) covers frames after a moving object left.** While something moved, each planned frame had a moving shadow. With reflections switched on, about 40 programs without one were then built during play. The first two planned frames now leave moving shadows out, whatever the scene holds.
+- **[`Prepare`](../pipeline-cache.md#prepare-what-a-game-will-need) covers frames after a moving object left.** While something moved, each planned frame had a moving shadow. With reflections switched on, about 40 programs without one were then built during play. The first two planned frames now leave moving shadows out, whatever the scene holds.
 - **[`TranslucencyDepth`](../materials.md#let-light-through-leaves-and-cloth) keeps contact shadows away on both sides of a leaf.** Before, it did so only on the side that faces away from the sun, and leaf cards close to the camera drew black edges on each other. Contact shadows that start beyond the depth remain.
 - **[`Batch.ReceiveSunShadow = false`](../render-graph.md#keep-hands-in-front-of-the-world)** lights a batch as if nothing stood between it and the sun. Clouds, smoke and local lights still count.
 
