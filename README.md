@@ -25,7 +25,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 - **Game AI:** behavior trees, sight, hearing around corners, crowds that walk, jump, climb and drop on their routes, and [street traffic](docs/traffic.md) that stops for people
 
-- **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, [dungeons and towns from a seed](docs/levels.md), and seas and rivers that things float on
+- **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, [sand, snow and mud](docs/loose-ground.md) that hold ruts, [dungeons and towns from a seed](docs/levels.md), and seas and rivers that things float on
 
 - **Multiplayer:** server authority, client prediction and reconciliation, and [online rooms](docs/online.md) that browsers and desktop players share
 

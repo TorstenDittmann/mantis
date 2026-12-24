@@ -74,6 +74,13 @@ public sealed partial class Terrain
         _limit = (int)(MaxExtent / cellSize);
     }
 
+    // The surface of loose ground, which reads its heights from there and takes no edits of its own.
+    internal Terrain(LooseGround loose, float cellSize, int capacity, float maxSlope)
+        : this(static (_, _) => 0, cellSize, capacity, 0, maxSlope) => Loose = loose;
+
+    /// <summary>The loose ground that this is the surface of.</summary>
+    internal LooseGround? Loose { get; }
+
     private readonly int _limit;
 
     public float CellSize { get; }
@@ -253,6 +260,12 @@ public sealed partial class Terrain
 
     private float Source(int x, int z)
     {
+        if (Loose is not null)
+        {
+            Span<float> one = stackalloc float[1];
+            Loose.Read(x, z, 1, 1, one);
+            return one[0];
+        }
         float h = _source(x * CellSize, z * CellSize);
         // A bad source would otherwise surface much later as a lost character.
         if (!(MathF.Abs(h) <= MaxHeight)) throw new InvalidDataException($"The height function returned {h} at sample ({x}, {z}).");
@@ -270,9 +283,31 @@ public sealed partial class Terrain
         Changed?.Invoke(new(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
     }
 
+    // A square of the loose ground changed.
+    internal void Refresh(int x, int z)
+    {
+        Revision++;
+        // The extra samples around a tile belong to its neighbors.
+        for (int tz = z - 1; tz <= z + 1; tz++)
+            for (int tx = x - 1; tx <= x + 1; tx++)
+            {
+                if (!_tiles.TryGetValue(new(tx, tz), out var data)) continue;
+                Loose!.Copy(x, z, tx * TerrainTile.Size - 1, tz * TerrainTile.Size - 1, Stride, data.Heights);
+                data.Measure();
+            }
+        int x0 = x * TerrainTile.Size, z0 = z * TerrainTile.Size;
+        Changed?.Invoke(new(x0 - 1, z0 - 1, x0 + TerrainTile.Size, z0 + TerrainTile.Size, Edit: true));
+    }
+
     private void Fill(TerrainTile tile, Data data)
     {
         int x0 = tile.X * TerrainTile.Size - 1, z0 = tile.Z * TerrainTile.Size - 1, i = 0;
+        if (Loose is not null)
+        {
+            Loose.Read(x0, z0, Stride, Stride, data.Heights);
+            data.Measure();
+            return;
+        }
         for (int z = 0; z < Stride; z++)
             for (int x = 0; x < Stride; x++)
                 data.Heights[i++] = _edits.Count != 0 && _edits.TryGetValue((x0 + x, z0 + z), out var edit)

@@ -106,6 +106,7 @@ public sealed partial class RigidWorld
                 if (shape.Mesh is not null) codec.Value(shape.Mesh.Hash);
             }
             if (b.Trigger) codec.Value(b.Trigger);
+            if (b.Tread > 0) codec.Value(b.Tread);
         }
         return Fnv.Of(stream.GetBuffer().AsSpan(0, (int)stream.Length));
     }
