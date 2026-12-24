@@ -17,7 +17,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override bool EscapePauses => true;
     public override string BindingId => "mantis.madness";
     public override bool Fullscreen => _world.Settings.Full;
-    public override bool IsComplete => _journey.Phase == Phase.Over && _journey.Age > 300;
+    public override bool IsComplete => _journey.Closed || _journey.Phase == Phase.Over && _journey.Age > 300;
     public override Replay<PlayerCommand> CommandReplay => Tape.Value;
     public GameProfile Profile => _journey.Profile;
 
@@ -34,8 +34,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnCommand(PlayerCommand command)
     {
-        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide();
-        _journey.Tick(command); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false;
+        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.Press(command, (int)Tick);
+        _journey.Tick(command); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world);
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
@@ -57,7 +57,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private static readonly Lazy<Replay<PlayerCommand>> Tape = new(() =>
     {
         var game = new ProjectGame { Alone = false }; game.Reset(); var inputs = new List<ScheduledInput<PlayerCommand>>();
-        while (inputs.Count < 3600) { var command = game._journey.Guide(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
+        while (inputs.Count < 3600) { var command = Studio.Hands ? default : game._journey.Guide(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
         return new([.. inputs]);
     });
 
@@ -67,7 +67,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Scene _scene = new();
     private readonly List<LocalLight> _lights = [];
     private readonly Heaven _heaven = new();
-    private Overlay? _overlay;
+    private Overlay? _overlay; private Desk? _desk; private readonly Scene _table = new();
     // The chapter whose places are built, and the rest of the work.
     private Level? _built; private IEnumerator<float>? _work;
 
@@ -85,6 +85,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Showing is { } thing) return Show.Draw(thing, (float)TickAt(blend), aspect);
+        if (Studio.Page is { } pages) { (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, new(pages[0], pages[^1], (float)TickAt(blend) / 60)); return _table; }
+        if (_journey.Phase is Phase.Title or Phase.Page or Phase.Book)
+        {
+            // The chapter loads while its page is being read.
+            if (_journey.Phase != Phase.Book) Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
+            float dim = _journey.Phase == Phase.Page ? 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / (_journey.Phase == Phase.Book ? 12 : 60), 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); return _table;
+        }
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
@@ -97,8 +104,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) _world.Role.Draw(scene, _world, sight);
         }
         _heaven.Finish(scene, _world, sight);
-        float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Page or Phase.Over => 1, Phase.Title => .35f, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
-        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark);
+        float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Over => 1, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
+        scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
         Studio.Count(scene); return scene;
     }
 }

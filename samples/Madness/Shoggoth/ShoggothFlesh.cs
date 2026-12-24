@@ -8,7 +8,7 @@ namespace MantisProject;
 /// How a shoggoth looks: one skin of bubbles over a hull of pieces. A front that heaves, a body along a path that fills its tunnel, and arms that grow where it
 /// needs them. The graphics card does all of it, see Art/shoggoth. This class only says where the pieces lie, so it never touches the rules.
 /// </summary>
-internal sealed class Flesh
+internal sealed class ShoggothFlesh
 {
     /// <summary>A piece of a line: where it begins, which way it goes, how it bends, and how wide it is at both ends.</summary>
     internal readonly record struct Piece(Vector3 At, Vector3 Way, Vector3 Bend, float Length, float From, float To);
@@ -19,6 +19,8 @@ internal sealed class Flesh
     public Vector4 Shape { get; set; } = new(2.3f, 2.3f, 5, 1.1f);
     /// <summary>Which share of its bubbles are eyes, and how bright it glows.</summary>
     public Vector2 Look { get; set; } = new(.35f, 1);
+    /// <summary>How much it shrinks from light or fire, and how far its eyes are from bursting, both from 0 to 1.</summary>
+    public Vector2 Pain { get; set; }
     /// <summary>Added to where the skin sticks. Zero sticks to the walls. Out in the open it moves with the body.</summary>
     public Vector3 Slip { get; set; }
     /// <summary>How far the front has rolled on, in doublings of its bubbles.</summary>
@@ -66,13 +68,17 @@ internal sealed class Flesh
     /// <summary>The green light that its eyes throw on the walls.</summary>
     public IEnumerable<LocalLight> Glows(Vector3 at, Vector3 way)
     {
-        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); for (int i = 0; i < 3; i++) { float a = i * 2.1f + Flow * .7f; yield return LocalLight.Point(at + way * 1.9f + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .55f, new Vector3(.25f, .75f, .22f) * 1.6f * Look.Y * (.7f + .3f * MathF.Sin(Flow * 5 + i * 2)), 9); }
+        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY));
+        // The whole front shines, not a point in it. A small one inside the rim lights the walls that it touches.
+        float beat = Look.Y * (.85f + .15f * MathF.Sin(Flow * 5)) * (1 + Pain.X * .6f + Pain.Y * 6); yield return LocalLight.Area(at + way * 1.6f, new Vector3(.25f, .75f, .22f) * 3 * beat, 11, way, Shape.X * 1.5f, Shape.Y * 1.5f) with { Specular = .6f };
+        yield return LocalLight.Point(at + way * .3f, new Vector3(.25f, .75f, .22f) * 1.3f * beat, 7) with { Specular = 0 };
+        float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .7f, .3f) * .5f * beat, 7) with { Specular = .3f };
     }
 
     public void Draw(Scene scene, string id = "shoggoth")
     {
         _skin ??= Stock.Of("shoggoth").Surface("shoggoth_flesh").CreateMaterial(new PbrMaterial(Vector4.One, .7f, .2f));
-        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, 0, 0)).With("slip", new Vector4(Slip, 0));
+        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, 0));
         void Put(Mesh mesh, Instance[] pieces, Vector4[] data, string part) { if (pieces.Length > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = skin }, pieces) { Data = data, Passes = RenderPass.Color, Id = id + part }); }
         if (_any) Put(Front, [_front], [_frontData], "-front"); Put(Body, [.. _body], [.. _bodyData], "-body"); Put(Arm, [.. _arms], [.. _armData], "-arms");
     }
@@ -84,12 +90,12 @@ internal static class ShoggothShow
     [ModuleInitializer]
     internal static void Add()
     {
-        var flesh = new Flesh();
+        var flesh = new ShoggothFlesh();
         Show.Add("shoggoth", (scene, tick) =>
         {
             flesh.Begin(); flesh.Flow = tick / 60 * .5f; flesh.Gaze = new(MathF.Sin(tick * .01f) * 4, 1.6f, -7, 1); var at = new Vector3(0, 2.3f, 0); flesh.Head(at, -Vector3.UnitZ);
-            var way = Vector3.UnitZ; var last = at + way * 1.4f; foreach (var next in new Vector3[] { new(0, 2.3f, 4), new(1, 2.3f, 7), new(4, 2.3f, 9.4f) }) { flesh.Add(Flesh.Arc(last, way, next, 1, 1, out way)); last = next; }
-            var from = new Vector3(-1.2f, 1, -.8f); way = new(-.2f, .5f, -1); foreach (var next in new Vector3[] { new(-1.7f, 1.7f, -2.2f), new(-1, 2.2f, -3.3f), new(-.2f, 1.6f, -4) }) { bool tip = next.X > -.5f; flesh.Limb(Flesh.Arc(from, way, next, tip ? .2f : next.X < -1.5f ? .42f : .3f, next.X < -1.5f ? .3f : .2f, out way), tip, .45f); from = next; }
+            var way = Vector3.UnitZ; var last = at + way * 1.4f; foreach (var next in new Vector3[] { new(0, 2.3f, 4), new(1, 2.3f, 7), new(4, 2.3f, 9.4f) }) { flesh.Add(ShoggothFlesh.Arc(last, way, next, 1, 1, out way)); last = next; }
+            var from = new Vector3(-1.2f, 1, -.8f); way = new(-.2f, .5f, -1); foreach (var next in new Vector3[] { new(-1.7f, 1.7f, -2.2f), new(-1, 2.2f, -3.3f), new(-.2f, 1.6f, -4) }) { bool tip = next.X > -.5f; flesh.Limb(ShoggothFlesh.Arc(from, way, next, tip ? .2f : next.X < -1.5f ? .42f : .3f, next.X < -1.5f ? .3f : .2f, out way), tip, .45f); from = next; }
             flesh.Draw(scene);
         }, 6);
         // As the player meets it: down a burrow, by the light of a torch and its own.
@@ -99,7 +105,7 @@ internal static class ShoggothShow
             scene.Lighting = new(Lighting.DirectionalShadow(eye, Vector3.UnitY, 60), new(eye, tick / 60), new(0, 1, 0, 1), default, default); scene.SunLight = default; scene.SunShadows = null; scene.Environment = new EnvironmentLighting(Dark); scene.ClearColor = new(0, 0, 0, 1); scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.Batches.Clear();
             scene.Atmosphere = new Atmosphere { Density = .02f, Distance = 60, Ambient = new(.0004f), SunIntensity = 0 };
             scene.Add(Rock, [Wall(new(-2.8f, 2.3f, 20), new(1, 6, 60)), Wall(new(2.8f, 2.3f, 20), new(1, 6, 60)), Wall(new(0, -.5f, 20), new(6, 1, 60)), Wall(new(0, 5.1f, 20), new(6, 1, 60))]);
-            flesh.Begin(); flesh.Flow = tick / 60 * 2; flesh.Gaze = new(eye, 1); var at = new Vector3(0, 2.3f, far + 1.5f); flesh.Head(at, -Vector3.UnitZ); flesh.Add(Flesh.Arc(at + Vector3.UnitZ * 1.4f, Vector3.UnitZ, at + Vector3.UnitZ * 7, 1, 1, out _)); flesh.Draw(scene);
+            flesh.Begin(); flesh.Flow = tick / 60 * 2; flesh.Gaze = new(eye, 1); var at = new Vector3(0, 2.3f, far + 1.5f); flesh.Head(at, -Vector3.UnitZ); flesh.Add(ShoggothFlesh.Arc(at + Vector3.UnitZ * 1.4f, Vector3.UnitZ, at + Vector3.UnitZ * 7, 1, 1, out _)); flesh.Draw(scene);
             scene.LocalLights = [LocalLight.Spot(eye + new Vector3(-.2f, -.2f, 0), new Vector3(1, .86f, .66f) * 60, 45, ahead, .16f, .52f, shadows: true), .. flesh.Glows(at, -Vector3.UnitZ)];
         }, 6);
     }
