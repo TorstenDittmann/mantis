@@ -59,12 +59,13 @@ public sealed partial class ProjectGame
             roll += much * .8f * Sin(t / 60 * speed * .61f + 2);
         }
         float hit = t - _jarAt;
-        if (hit is >= 0 and < 40) Shake(_jar * Exp(-hit * .13f), 47);
-        if (_beam > .1f && _phase == Phase.Play) Shake(.006f * MathF.Min(1, _beam), 71);
+        if (hit is >= 0 and < 40) Shake(_jar * MathF.Min(1, hit / 2) * Exp(-hit * .13f), 47);
+        float burn = float.Lerp(_signs.Before.Burn, _signs.Now.Burn, blend);
+        if (burn > 0) Shake(.006f * burn, 71);
         if (_phase == Phase.Dead)
         {
             float d = (PhaseTicks - 1 + blend) / 60f;
-            Shake(.03f * Exp(-d * 1.6f), 43);
+            Shake(.03f * MathF.Min(1, d * 25) * Exp(-d * 1.6f), 43);
             eye.Y += .25f * Math.Clamp(d / 3, 0, 1);
             roll += .12f * Math.Clamp(d / 3, 0, 1);
         }
@@ -357,7 +358,7 @@ internal sealed class View
             batches.Add(_dome.Bind(_morning, RenderPass.Color));
             foreach (var emitter in Fire()) { emitter.Advance(1); emitter.Draw(_scene); }
         }
-        else if (game.Phase != Phase.Title) _skin.Draw(_scene, game.Creature, blend, eye);
+        else _skin.Draw(_scene, game.Creature, blend, eye);
         foreach (var emitter in _fire) { if (_seen[(int)Zone.Drawing]) { emitter.Advance(seconds); emitter.Draw(_scene); } }
         return _scene;
     }
@@ -395,7 +396,9 @@ internal sealed class View
         if (_cast == null || _castOf != game.Men) Watch(game);
         if (game.Phase == Phase.Title) return;
         foreach (var actor in _cast!.Actors)
-            if (actor.Shown && _seen[(int)House.At(actor.Middle)]) actor.Draw(_scene, blend, eye, _lantern, game.Men[actor.Number].Lit);
+            if (actor.Shown && _seen[(int)House.At(actor.Middle)] && !Inside(actor.Middle)) actor.Draw(_scene, blend, eye, _lantern, game.Men[actor.Number].Lit);
+        // Whoever the camera is about to run through is not drawn.
+        bool Inside(Vector3 middle) => MathF.Abs(eye.Y - middle.Y) < 1.2f && new Vector2(eye.X - middle.X, eye.Z - middle.Z).Length() < .62f;
         if (game.Heart.Taken) return;
         var (mesh, place) = _heart[0];
         float beat = game.PulseAt(blend);
@@ -563,7 +566,6 @@ internal sealed class View
         Lanterns(game, blend, seconds, lights);
         // It sees in the dark: a cold gray that falls off with the distance.
         lights.Add(LocalLight.Point(eye + new Vector3(0, .5f, 0) + back * 1.2f, new Vector3(.42f, .60f, .86f) * 2.6f, 17) with { Scatter = 0, Specular = 0, Falloff = 1.2f });
-        if (game.Phase != Phase.Title)
         {
             // A rim on the creature alone, so that its shape never drowns in the room behind it.
             var you = Vector3.Lerp(game.Creature.PlaceBefore.At, game.Creature.Place.At, blend) + game.You.Up * .4f;

@@ -442,7 +442,7 @@ internal sealed class Man(ProjectGame game, Person who, int number)
             Ahead = Unit(Lerp(Ahead, new(0, 0, 1), .2f), new(0, 0, 1));
             return;
         }
-        if (Feet.Z > 6.1f && Feet.Y < .5f && MathF.Abs(Feet.X) < .9f && !door.Blocks) { Slide(new(0, 0, pace)); return; }
+        if (Feet.Z > 6.1f && Feet.Y < .5f && MathF.Abs(Feet.X) < .9f && !door.Blocks) { Slide(new(Math.Clamp(-Feet.X * 3, -1.5f, 1.5f), 0, pace)); return; }
         Walk(new(0, 0, 6), pace);
     }
 

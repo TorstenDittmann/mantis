@@ -83,6 +83,7 @@ public sealed partial class ProjectGame : CommandGame
         (_caption, _speaker, _captionAt) = ("", "", -9999);
         Furnish();
         Enter(Phase.Title);
+        You.Put(new(.5f, 6.3f, House.North + .1f), Vector3.UnitZ, new(-.25f, -1, 0));
         foreach (var lamp in Lamps) lamp.Lit = lamp.Plan.Name is "landing" or "gallery" or "hall-west" or "hall-east" or "fire";
         Listen();
     }
@@ -181,7 +182,9 @@ public sealed partial class ProjectGame : CommandGame
                 foreach (var man in Men) man.Remember();
                 break;
         }
-        if (_phase != Phase.Title) Creature.Tick(this);
+        // Behind the title it sits on the big window and waits.
+        if (_phase == Phase.Title) You.Step(PhaseTicks % 900 is > 520 and < 610 ? new(0, PhaseTicks % 1800 < 900 ? -.8f : .8f, 0) : default, 12);
+        Creature.Tick(this);
         Carry();
         _world.Step();
         Follow();

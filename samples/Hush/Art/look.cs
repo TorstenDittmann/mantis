@@ -55,7 +55,7 @@ void Step(PlayerCommand command)
 {
     game.StepCommand(command);
     if (every > 0 && game.Tick % every == 0) Shot();
-    else if (game.Tick % 20 == 0) Draw();
+    else if (game.Tick % 90 == 0) Draw();
 }
 PlayerCommand Keys(string keys, bool first)
 {

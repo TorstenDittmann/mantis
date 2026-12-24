@@ -52,7 +52,7 @@ public sealed partial class ProjectGame
     private void Teach()
     {
         if (_phase != Phase.Play) return;
-        if (Wave == 0 && WaveTicks == 390) Tell("They cannot see you up here. Crawl.", "start", 5);
+        if (Wave == 0 && WaveTicks == 390 && You.Up.Y < -.6f) Tell("They cannot see you up here. Crawl.", "start", 5);
         if (!Silent) return;
         if (Heart.Carrier != null) Tell("Take the one who carries your heart before he reaches the fire.", "carrier", 6);
         else if (_beam > .3f) Tell("Their light burns you. Get out of the beam.", "beam", 5);
