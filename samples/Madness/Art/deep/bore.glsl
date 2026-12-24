@@ -27,8 +27,8 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 t = normalize(a * ux.x + b * uy.x + vec3(1e-9)), v = normalize(a * ux.y + b * uy.y + vec3(1e-9));
 
     // The two ways round meet in the middle of the roof. Stains take a place that is the same from both sides there, and nowhere else.
-    float swing = sin(uv.y * .392699);
-    vec2 o = vec2(uv.x + 1.7 * swing, abs(uv.y) + .8 * swing);
+    float about = sin(uv.y * .392699);
+    vec2 o = vec2(uv.x + 1.7 * about, abs(uv.y) + .8 * about);
     // One tile is four metres. The next one is turned round, so that nobody finds the same crack twice in a row.
     vec2 m = uv / 4.;
     float other = smoothstep(.42, .58, cloud(o * .31 + 40.));
