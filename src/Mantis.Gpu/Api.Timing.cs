@@ -20,7 +20,7 @@ public static unsafe partial class Api
 {
     /// <summary>Slots a host can attribute passes to, from 0.</summary>
     public const int GPUTimingSlotCount = 16;
-    private const int TimedPassLimit = 256;
+    private const int TimedPassLimit = 1024;
     // Up to three frames wait for the GPU, and a frame's readback then queues behind the ones submitted meanwhile.
     private const int TimingFramesInFlight = 8;
 

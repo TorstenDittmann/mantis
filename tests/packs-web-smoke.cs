@@ -3,6 +3,7 @@
 // report the same assets. A damaged file is fetched again, and a second visit takes every file from the cache.
 // Then draw one tick of Threshold with streamed textures and with embedded ones, which must match exactly.
 // Usage: dotnet run tests/packs-web-smoke.cs
+// CI web: Load separate asset files and packs in the browser and match the embedded export
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

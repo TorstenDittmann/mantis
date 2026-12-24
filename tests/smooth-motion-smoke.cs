@@ -1,6 +1,7 @@
 // Draw every sample between two ticks, on the CPU. A picture at blend 0 must continue the previous tick's
 // picture, one at blend 1 must match a whole-tick capture, and one at .5 must differ from both while anything moves.
 // Usage: dotnet run tests/smooth-motion-smoke.cs [-- Sample ...]
+// CI headless: Check that every showcase moves smoothly between ticks
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Transport/Mantis.Transport.csproj
 #:property PublishAot=false
@@ -14,11 +15,13 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
-    // A fresh checkout cannot draw a game whose assets `mantis prepare` still has to make. Astrolabe needs Sculta for that,
-    // and Oathbreaker and Hush need the shader tools, so the visual checks prepare them and name them here.
+    // A fresh checkout cannot draw a game whose assets `mantis prepare` still has to make. Such a sample keeps its Assets
+    // out of Git, and the visual checks prepare it and name it here.
+    static bool Prepared(string folder) => Path.Combine(folder, ".gitignore") is var ignore && File.Exists(ignore) &&
+        File.ReadLines(ignore).Any(line => line.TrimStart('/') is "Assets/" or "Assets/manifest.json");
     string[] samples = args.Length > 0 ? args : [.. Directory.GetFiles(Path.Combine(Repo.Root, "samples"), "Game.csproj",
         new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1 })
-        .Select(p => Path.GetFileName(Path.GetDirectoryName(p))!).Where(n => n is not ("Astrolabe" or "Oathbreaker" or "Hush")).Order()];
+        .Select(p => Path.GetDirectoryName(p)!).Where(folder => !Prepared(folder)).Select(folder => Path.GetFileName(folder)!).Order()];
     Check.That(samples.Length > 0);
     var lines = new ConcurrentBag<string>();
     var failures = new ConcurrentBag<string>();

@@ -1,6 +1,7 @@
 // Compare skin and hair on flat tiles with a scalar reference, then check skin, strands and fur under a light from
 // behind against the same shapes with a hard surface, on the desktop and in the browser.
 // Usage: dotnet run tests/hair-skin-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Compare skin and hair with a scalar reference and light skin, strands and fur from behind on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

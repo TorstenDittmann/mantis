@@ -2,6 +2,7 @@
 // A backlit surface still receives local lights, weather and ambient lighting.
 // Disabling transient effects must not compile a new program for each subset.
 // Neither must a start, a camera cut or turning reflections and contact shadows off.
+// CI lighting: Verify program reuse as rain and local lights switch off
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Numerics;

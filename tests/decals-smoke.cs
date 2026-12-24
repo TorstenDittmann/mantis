@@ -1,6 +1,7 @@
 // Check projected decals across a corner, fading, attachment, eviction and wall removal on SDL and WebGL.
 // Repeats every frame with resident surfaces, where a breakable wall takes its own marks away.
 // Usage: dotnet run tests/decals-smoke.cs -- [--out NEW_DIRECTORY] [--measure]
+// CI materials: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

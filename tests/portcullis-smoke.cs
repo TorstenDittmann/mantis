@@ -1,6 +1,7 @@
 // Play the Portcullis cutscene on the CPU: watch it, skip it at many ticks, and seek through it. The game must reach
 // the same state in every case, with the same lasting events in the same order, and hand the camera back in one piece.
 // Usage: dotnet run tests/portcullis-smoke.cs
+// CI headless: Watch, skip and seek a cutscene and compare the game after it
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Portcullis/Game.csproj
 #:property PublishAot=false

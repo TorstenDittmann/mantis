@@ -1,6 +1,7 @@
 // 2D-01. Digest 2D physics, a platform character, sprite clips and levels from Tiled, LDtk and Aseprite on the CPU, then
 // in WebAssembly. The browser must produce the same bits in every tick.
 // Usage: dotnet run tests/flat-web-smoke.cs
+// CI motion: Repeat 2D physics, sprite clips and imported levels in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

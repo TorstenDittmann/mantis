@@ -6,6 +6,7 @@
 // instead, which must have clusters. Without numbers it measures the boulder at 480 by 270.
 // --measure-dense WIDTH HEIGHT does the same with a rock wall of 1.5 million triangles that it computes, so it needs
 // neither a download nor Python.
+// CI geometry: Compare a photo scan drawn as clusters with every triangle of it on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;
