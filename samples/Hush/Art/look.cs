@@ -11,6 +11,8 @@
 //   around:NAME,DISTANCE,ANGLE,HEIGHT   look at a man, or at "you"
 //   out:NAME        his lantern goes out
 //   lamps           light every lamp
+//   heart:NAME      he carries the heart
+//   end:dead | end:dawn   the light wins, or the night is over
 //   shot            take a picture
 #:project ../Game.csproj
 #:project ../../../src/Mantis.Native/Mantis.Native.csproj
@@ -75,11 +77,14 @@ foreach (string step in steps)
     float[] Numbers(int skip = 0) => [.. rest.Split(',').Skip(skip).Select(float.Parse)];
     if (step == "shot") Shot();
     else if (step == "begin") { Step(default); Step(Keys("click", true)); (yaw, pitch) = (game.Yaw, game.Pitch); }
-    else if (what.StartsWith('@')) { foreach (var input in game.CommandReplay.Inputs) { if (input.Tick <= game.Tick) continue; if (input.Tick > int.Parse(what[1..])) break; game.StepCommand(input.Input); } Draw(); }
+    else if (what.StartsWith('@')) { Draw(); foreach (var input in game.CommandReplay.Inputs) { if (input.Tick <= game.Tick) continue; if (input.Tick > int.Parse(what[1..])) break; game.StepCommand(input.Input); } Draw(); }
     else if (what == "turn") { var v = Numbers(); (yaw, pitch) = (v[0] * Math.PI / 180, v[1] * Math.PI / 180); }
     else if (what == "put") { var v = Numbers(); game.Put(new(v[0], v[1], v[2]), new(v[3], v[4], v[5]), yaw, pitch); }
     else if (what == "man") { var v = Numbers(1); var man = game.Men.First(m => m.Who.Name == rest.Split(',')[0]); man.Arrive(new(v[0], v[1], v[2]), v.Length > 3 ? (int)v[3] : 0); }
     else if (what == "out") game.Men.First(m => m.Who.Name == rest).Lit = false;
+    else if (what == "heart") game.TakeHeart(game.Men.First(m => m.Who.Name == rest));
+    else if (step == "end:dead") game.Perish();
+    else if (step == "end:dawn") game.Finish();
     else if (step == "lamps") foreach (var lamp in game.Lamps) lamp.Lit = true;
     else if (step == "eye:off") eye = null;
     else if (what == "eye") { var v = Numbers(); float a = v[3] * MathF.PI / 180, b = v[4] * MathF.PI / 180; var at = new Vector3(v[0], v[1], v[2]); eye = () => new(at, at + new Vector3(MathF.Sin(a) * MathF.Cos(b), MathF.Sin(b), -MathF.Cos(a) * MathF.Cos(b)), 1.0f); }

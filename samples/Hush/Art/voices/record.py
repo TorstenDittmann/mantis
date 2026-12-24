@@ -4,7 +4,7 @@
     python record.py FOLDER [START]       # every line of cast.py once
 
 cast.py describes every voice in words, so nobody was copied. First each voice speaks a few sentences from its description alone. That
-recording is the reference for all of its lines. cut.py trims, levels and packs them.
+recording is the reference for all of its lines. cut.cs trims, levels and packs them.
 """
 import os, sys, time
 import numpy as np, soundfile, torch

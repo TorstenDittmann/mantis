@@ -374,8 +374,8 @@ internal sealed class View
         _scene.PostTint = game.Phase switch
         {
             Phase.Title => new Vector3(.62f) * Math.Clamp(t / 2.5f, 0, 1),
-            Phase.Play => new Vector3(1 + .5f * burn, 1 + .18f * burn - .22f * feast, 1 - .1f * burn - .28f * feast) * (Math.Clamp(t / 1.4f, 0, 1) * (1 - .25f * hurt)),
-            Phase.Dead => Vector3.Lerp(new Vector3(2.2f, 1.7f, 1.2f), Vector3.Zero, Math.Clamp(t / 1.6f, 0, 1)),
+            Phase.Play => Vector3.Clamp(new Vector3(1, 1 - .20f * burn - .22f * feast, 1 - .42f * burn - .28f * feast), Vector3.Zero, Vector3.One) * (Math.Clamp(t / 1.4f, 0, 1) * (1 - .25f * hurt)),
+            Phase.Dead => Vector3.Lerp(new Vector3(1, .78f, .5f), Vector3.Zero, Math.Clamp(t / 1.6f, 0, 1)),
             Phase.Over => new Vector3(float.Lerp(1, .55f, Math.Clamp(t / 1.5f, 0, 1))),
             _ => null
         };
@@ -440,7 +440,8 @@ internal sealed class View
         foreach (var actor in _cast.Actors)
         {
             var man = game.Men[actor.Number];
-            if (!actor.Shown) continue;
+            // Light only gets through open doors, and a room behind an open door is one that is drawn.
+            if (!actor.Shown || !_seen[(int)House.At(actor.Middle)]) continue;
             int own = 1 << (actor.Number + 1);
             var at = actor.Light(blend);
             if (man.Lit)
@@ -558,7 +559,7 @@ internal sealed class View
         if (count > 0) batches.Add(_flames.Bind(_flame, RenderPass.Color) with { Id = "flames" });
         _sources.Sort((a, b) => b.Weight.CompareTo(a.Weight));
         var lights = new List<LocalLight>();
-        for (int i = 0; i < Math.Min(8, _sources.Count); i++) lights.Add(_sources[i].Light);
+        for (int i = 0; i < Math.Min(6, _sources.Count); i++) lights.Add(_sources[i].Light);
         Lanterns(game, blend, seconds, lights);
         // It sees in the dark: a cold gray that falls off with the distance.
         lights.Add(LocalLight.Point(eye + new Vector3(0, .5f, 0) + back * 1.2f, new Vector3(.42f, .60f, .86f) * 2.6f, 17) with { Scatter = 0, Specular = 0, Falloff = 1.2f });

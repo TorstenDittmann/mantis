@@ -1,18 +1,17 @@
 # Hush
 
-![A gaunt creature with white, blind eyes spreads its arms between the sofas of a red drawing room at night.](../../docs/hush.jpg)
+![A gaunt creature hangs from the ceiling of a dark library and pulls up a man with a lantern.](../../docs/hush.jpg)
 
-A first-person stealth game of about ten minutes. The front door of an old house falls shut behind you. It has three locks, and the three keys lie somewhere in the dark. Something else lives in the house. It is blind, but it feels light on your skin and hears every step.
+Men have come to rob an old house, and you are what lives there. You crawl over walls and ceilings, their lanterns burn you, and in the dark they are yours. Three visits in one night, eight men, about ten minutes.
 
 | Keyboard and mouse | Action |
 | --- | --- |
-| W A S D, mouse | Walk and look |
-| Shift | Run |
-| C | Crouch. A crouching step is next to silent |
-| Q and E | Lean around a corner |
-| F | Open, take, hide, put out or light a lamp, turn a lock |
-| R | Bolt a door |
-| Left button | Throw what you hold |
+| W A S D, mouse | Crawl on any surface, and look |
+| Shift | Gallop. It is loud |
+| Space | Leap to the place you look at |
+| Left button | Pull up the man below you, jump at the one before you, or throw what you hold |
+| F | Put out a lamp, take a thing, lift or hang a body, slam a door |
+| R | Speak with the voice of the last man you took |
 
 From the repository root, play in a native window. The build packs the 42 surface pictures first and compresses them, which takes about a minute.
 
@@ -25,28 +24,30 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Hush
 
 ## The rules
 
-- **Light.** The eye at the bottom of the picture opens as you step into light, and what it shows is what the thing feels. Put lamps out, or break them from afar. Lightning lights every room with a window.
-- **Sound.** The arcs beside the eye show how far you were heard. Running carries ten meters, walking four, and carpets swallow half. Sound goes around corners through open doors, and a closed door dampens it. Thunder covers almost everything, a few seconds after the flash.
-- **Things.** A vase breaks where it lands and calls the hunter there. Thrown at the hunter, it makes it stagger. Held in the hand, it takes the first blow for you.
-- **Doors.** A closed door blocks its sight, and a bolted one holds for three blows. After that the door is gone.
-- **Wardrobes.** The hunter does not search one, unless it saw you go in.
-- **Its hands.** The first time you tear loose and bleed. If it gets you again before you recover, you wake up on the doormat. Found keys stay found.
-- **The chandelier.** Somebody could untie it from the gallery.
+- **Light.** A lantern burns you, and the longer it stays on you the worse it gets. The eye at the bottom of the picture opens as light falls on you. Darkness heals, and so does blood.
+- **From above.** Hang over a man and pull him up. He has no time to scream, and nobody next door hears it.
+- **From the floor.** A jump works from behind, or when his lantern is out. A man who sees you coming holds his light in your face, and that throws you off.
+- **Sound.** Claws make hardly a sound until you gallop. Sound goes around corners through open doors, and thunder covers almost everything.
+- **Things.** A vase in the face breaks a lantern and stuns its owner. So does a body.
+- **Fear.** You hear every heart through the walls, and it beats faster the more a man has seen. A body under the ceiling, a lamp that goes out, a scream from the next room: at some point he runs for the front door, or hides in a corner. Whoever gets away comes back with the last visit.
+- **Voices.** The dead still speak. Their friends come and look, unless they have found the body.
+- **Your heart.** The last visit knows what you are. A priest looks for your heart in the trophy room and wants to burn it in the drawing room.
+- **The chandelier** hangs on one rope.
 
-Where the keys lie depends on the moment you go inside.
+When the light wins, the same visit begins again.
 
 ## Inspect the run
 
-[Pilot.cs](Pilot.cs) plays with a player's buttons: it creeps, waits in the dark, puts out lamps, throws, hides and runs. The recorded run is one of its games.
+[Pilot.cs](Pilot.cs) plays with a player's buttons: it follows one man after the other, waits above doors, calls with stolen voices and flees from lanterns. The recorded run is one of its games.
 
 ```sh
 dotnet run -c Release samples/Hush/Art/rules.cs
-dotnet run -c Release samples/Hush/Art/pilot.cs -- all 16
+dotnet run -c Release samples/Hush/Art/pilot.cs -- all 12
 dotnet run -c Release samples/Hush/Art/looks.cs
 dotnet run tests/hush-smoke.cs
 ```
 
-`rules.cs` sets up one situation after the other and checks what the rules above promise. `pilot.cs` lets sixteen different games run at once and prints how each went. `looks.cs` fails when play needs a shader that was not built behind the loading bar. `look.cs` takes pictures from any place in the house.
+`rules.cs` sets up one situation after the other and checks what the rules above promise. `pilot.cs` lets twelve different games run at once and prints how each went. `looks.cs` fails when play needs a shader that was not built behind the loading bar. `look.cs` takes pictures from any place in the house.
 
 ## Showcase
 
@@ -55,8 +56,10 @@ This game covers [SHOW-04](https://github.com/TorstenDittmann/mantis/issues/314)
 ## How it works
 
 - [House.cs](House.cs) has the plan: walls, holes, rooms and stairs. [Mansion.cs](Mansion.cs) builds wallpaper, panelling, cornices, floors, curtains and the garden from it, and [Furnishing.cs](Furnishing.cs) places 74 models. [ASSETS.md](ASSETS.md) names their sources.
-- [Hunter.cs](Hunter.cs) decides. It senses light with the same lamps, walls and doors that the picture has, and hears along the [paths of the audio environment](../../docs/audio.md). It walks on a [navigation mesh](../../docs/navigation.md), and in a room it can climb to the ceiling and wait there.
-- `Creature/` moves its body. Four hands and feet find their own holds on floors, walls and ceilings, and the head turns to what it hears.
-- [View.cs](View.cs) draws. [Live light](../../docs/live-light.md) carries lamps and lightning around corners, so a room gets dark when you put its lamp out. Only rooms behind an open door are drawn.
-- [Sounds.cs](Sounds.cs) mixes three layers of music by how close it is to finding you, and places every sound in its room.
+- [Shell.cs](Shell.cs) is the climbing. The whole house is one closed surface that answers how far away it is and which way is out. A ball at the shoulders keeps to it and one at the hips follows, so floors, walls, ceilings and door frames are all the same to them.
+- `Men/` has the men. [Man.cs](Men/Man.cs) senses with the same lamps, walls and doors that the picture has, hears along the [paths of the audio environment](../../docs/audio.md), and walks on a [navigation mesh](../../docs/navigation.md). [Visits.cs](Men/Visits.cs) sends them in.
+- [Figure.cs](Men/Figure.cs) makes eight people from one body: faces, bellies, beards, dyed clothes, coats and hats. [Cast.cs](Men/Cast.cs) moves them with 21 clips, turns their eyes and lanterns, and hands them to a [ragdoll](../../docs/physics.md) once claws have them.
+- `Creature/` moves its body. Four hands and feet find their own holds on floors, walls and ceilings, reach out in a leap, and dig into whoever it takes.
+- [View.cs](View.cs) draws. [Live light](../../docs/live-light.md) carries lamps, lanterns and lightning around corners, so a room gets dark when you put its lamp out. Only rooms behind an open door are drawn.
+- [Sounds.cs](Sounds.cs) mixes three layers of music by how close the men are, and places every sound and every voice in its room.
 - Things that break or fall are [rigid bodies](../../docs/physics.md). [Exact.cs](Exact.cs) avoids library sines, so the browser and the desktop agree to the last bit.

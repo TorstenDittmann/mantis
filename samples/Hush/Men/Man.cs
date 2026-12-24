@@ -382,8 +382,12 @@ internal sealed class Man(ProjectGame game, Person who, int number)
         }
         if (Knows) Scare(.03f * ProjectGame.Dt, _last);
         if (Mode != Mode.Hunt) return;
+        // Something stands between his light and it. He goes around that, and does not wait there for ever.
+        _blocked = Knows && game.BeamAt(this, game.You.At, true) < .1f ? _blocked + 1 : Math.Max(0, _blocked - 2);
+        if (_blocked > 260) { _blocked = 0; Go(_last, 1.2f); return; }
         // Not too close, and not so far that the light gets thin.
-        if (Knows && flat < 2.3f && far < 3) Slide(Scale(Unit(Flat(to), Ahead), -1.5f));
+        if (_blocked > 30) Slide(Scale(Unit(Flat(to), Ahead), .5f) + Scale(Side, _blocked % 260 > 145 ? -1.3f : 1.3f));
+        else if (Knows && flat < 2.3f && far < 3) Slide(Scale(Unit(Flat(to), Ahead), -1.5f));
         else if (flat > 5.2f || lost > 40 && flat > 2) Walk(Stand(_last), 1.9f);
         else Slow();
         if (!Knows) return;
@@ -396,7 +400,7 @@ internal sealed class Man(ProjectGame game, Person who, int number)
         if (game.Tick - Swung == 16 && far < 2.3f) game.Struck(this, Who.Arm == Arm.Crowbar ? .3f : .18f, "blow");
     }
 
-    private int _aims;
+    private int _aims, _blocked;
     private void Shoot()
     {
         if (!Loaded) { if (game.Tick - Shot > 330) { Loaded = true; game.Say("cocked", Who.Name, Chest); } return; }

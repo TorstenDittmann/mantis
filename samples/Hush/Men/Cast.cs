@@ -82,7 +82,7 @@ internal sealed class Actor
         bool taken = man.Mode is Mode.Taken or Mode.Dead;
         if (taken && _doll.Mode == RagdollMode.Animated)
         {
-            if (_fresh) { Stand(game, man); _doll.Track(_now, _place); }
+            if (_fresh) { Stand(game, man); _doll.Track(_now, Rigid()); }
             Drop();
             _doll.Fall();
             _since = game.Tick;

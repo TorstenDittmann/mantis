@@ -16,7 +16,7 @@ internal sealed class Heart
     public bool Home => Carrier == null && !Taken && At == Box;
 }
 
-/// <summary>Three visits in one night. Who gets away from the first two comes back with the third.</summary>
+/// <summary>Three visits in one night. The last two that get away from the first ones come back with the third.</summary>
 public sealed partial class ProjectGame
 {
     internal static readonly (Zone Zone, Vector3[] Spots)[] Spots =
@@ -52,6 +52,7 @@ public sealed partial class ProjectGame
 
     private void Visit(int wave)
     {
+        if (wave != Wave) _mercy = 1;
         Wave = wave;
         _wave = Tick;
         _rest = 0;
@@ -59,25 +60,26 @@ public sealed partial class ProjectGame
         int k = 0;
         foreach (var man in Men)
         {
-            bool back = wave == 2 && man.Who.Wave < 2 && _escaped.Contains(man.Who.Name);
+            bool back = wave == 2 && man.Who.Wave < 2 && _escaped.TakeLast(2).Contains(man.Who.Name);
             if (man.Who.Wave != wave && !back) continue;
             man.Leaves = false;
             man.Arrive(new(k % 2 == 0 ? -.45f : .5f, 0, 8.4f), 20);
             // Into the hall, where they stand together for a moment and talk.
             Vector3[] circle = [new(-1.3f, 0, 3.6f), new(1.2f, 0, 3.2f), new(.1f, 0, 4.6f), new(-2.6f, 0, 4.8f), new(2.3f, 0, 4.6f), new(-1, 0, 5.4f), new(1.2f, 0, 5.4f), new(-2.4f, 0, 3)];
-            man.Plan([new("stay", circle[k % 8], new(0, 1.6f, 2.6f), wave switch { 0 => 520 - k * 30, 1 => 430, _ => 640 } - k * 70)]);
+            man.Plan([new("stay", circle[k % 8], new(0, 1.6f, 2.6f), wave switch { 0 => 780, 1 => 640, _ => 900 } - k * 80)]);
             man.Plan(Route(man));
             if (back) man.Fear = .25f;
             k++;
         }
         // One leaf of the front door gives way.
         Push(Front, true, .022f);
-        foreach (var (at, line) in wave switch
+        // They answer each other, one after the other.
+        int at = wave == 1 ? 130 : 160;
+        foreach (string line in wave switch { 0 => (string[])["one.1", "one.2", "one.3"], 1 => ["two.1", "two.2", "two.3"], _ => ["three.1", "three.2", "three.3"] })
         {
-            0 => ((int, string)[])[(150, "one.1"), (420, "one.2"), (610, "one.3")],
-            1 => [(130, "two.1"), (400, "two.2"), (560, "two.3")],
-            _ => [(170, "three.1"), (430, "three.2"), (560, "three.3")]
-        }) _script.Add((Tick + at, line, true));
+            _script.Add((Tick + at, line, true));
+            at += (int)(Lines.All[line].Seconds * TicksPerSecond) + 28;
+        }
     }
 
     private IEnumerable<Man.Task> Route(Man man)
@@ -124,7 +126,7 @@ public sealed partial class ProjectGame
         }
         if (Heart.Carrier is { } carrier) (Heart.Before, Heart.At) = (Heart.At, carrier.Chest + Scale(carrier.Ahead, .3f) + Scale(carrier.Side, .15f));
         else Heart.Before = Heart.At;
-        if (Men.Any(m => m.Alive)) return;
+        if (Men.Any(m => m.Alive) || _deed != Deed.None) return;
         if (_rest == 0)
         {
             if (Wave == 2) { Finish(); return; }

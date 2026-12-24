@@ -77,6 +77,7 @@ public sealed partial class ProjectGame : CommandGame
         _dice = new(7);
         _seenHints.Clear();
         _escaped.Clear();
+        _mercy = 1;
         _runTicks = _snuffed = _thrown = _deaths = _burnt = _first = Seen = 0;
         (_line, _lineAt) = ("", -9999);
         (_caption, _speaker, _captionAt) = ("", "", -9999);
@@ -223,6 +224,8 @@ public sealed partial class ProjectGame : CommandGame
     {
         if (_phase != Phase.Play) return;
         _deaths++;
+        // The same visit gets a little easier every time.
+        _mercy = MathF.Max(.55f, _mercy - .12f);
         _burnt = Heart.Burned >= 1 ? 1 : 0;
         _health = 0;
         Release();
@@ -231,7 +234,7 @@ public sealed partial class ProjectGame : CommandGame
     }
     internal bool HeartBurned => _burnt == 1;
 
-    private void Finish()
+    internal void Finish()
     {
         Release();
         Enter(Phase.Dawn);
@@ -405,13 +408,12 @@ public sealed partial class ProjectGame : CommandGame
         if (shows && _prey is { } prey)
         {
             var middle = _deed == Deed.Haul ? Lerp(You.At, prey.Chest, .45f) : You.At - new Vector3(0, .15f, 0);
-            if (DeedTicks == 1) { _spot = middle; _flank = Room(middle, right) >= Room(middle, Scale(right, -1)) ? 1 : -1; }
+            if (DeedTicks == 1) { _spot = middle; _side = Best(middle); }
             _spot = Lerp(_spot, middle, .2f);
         }
         if (_stage > .01f)
         {
-            var from = Unit(Scale(right, .8f * _flank) - Scale(Flat(way), .75f) - new Vector3(0, .12f, 0), right);
-            var stand = Clear(_spot, _shell.Free(_spot + Scale(from, 2.7f), ball));
+            var stand = Clear(_spot, _shell.Free(_spot + Scale(_side, 2.7f), ball));
             float s = Smooth(_stage);
             eye = Lerp(eye, stand, s);
             way = Unit(Lerp(way, Unit(_spot - eye, way), s), way);
@@ -422,7 +424,20 @@ public sealed partial class ProjectGame : CommandGame
         Camera = (cut ? eye : Lerp(Camera.Eye, eye, .55f), way, fov);
         if (cut) CameraBefore = Camera;
 
-        float Room(Vector3 at, Vector3 along) => _shell.Cast(at, along, 3, ball);
+        // From the side with the most room, and rather from where the eyes already are.
+        Vector3 Best(Vector3 at)
+        {
+            var best = right;
+            float most = -1;
+            var ahead = Unit(Flat(way), You.Ahead);
+            foreach (var (x, z) in ((float, float)[])[(.8f, -.75f), (-.8f, -.75f), (1, -.1f), (-1, -.1f), (.7f, .8f), (-.7f, .8f), (.1f, -1)])
+            {
+                var along = Unit(Scale(right, x) + Scale(ahead, z) - new Vector3(0, .12f, 0), right);
+                float room = _shell.Cast(at + Scale(along, .3f), along, 2.9f, .34f) - .25f * z;
+                if (room > most + .01f) (best, most) = (along, room);
+            }
+            return best;
+        }
         // Never through a wall or a floor.
         Vector3 Clear(Vector3 start, Vector3 end)
         {
@@ -431,8 +446,8 @@ public sealed partial class ProjectGame : CommandGame
             return far > .1f && _shell.Cast(start, Scale(line, 1 / far), far, .08f) is var free && free < far - .1f ? start + Scale(line, MathF.Max(0, free - .05f) / far) : end;
         }
     }
-    private float _down, _stage, _flank = 1;
-    private Vector3 _spot;
+    private float _down, _stage;
+    private Vector3 _spot, _side = new(1, 0, 0);
 
     // ---- What light does
 
@@ -452,7 +467,7 @@ public sealed partial class ProjectGame : CommandGame
         _beam += (MathF.Min(sum, 2) - _beam) * .3f;
         if (_beam > .22f)
         {
-            _health -= MathF.Min(.34f, .22f * _beam) * (_deed == Deed.None ? 1 : .35f) * Dt;
+            _health -= MathF.Min(.34f, .22f * _beam) * (_deed == Deed.None ? 1 : .35f) * _mercy * Dt;
             if (Tick % 26 == 0) Say("sear", "creature", You.At);
             if (Tick % 170 == 5) Say("shriek", "creature", You.At, "burn");
             _hurtAt = Tick;
@@ -461,6 +476,7 @@ public sealed partial class ProjectGame : CommandGame
         if (_health <= 0) Perish();
     }
     private int _hurtAt = -9999;
+    private float _mercy = 1;
     internal int HurtAt => _hurtAt;
 
     /// <summary>A blow or a shot meets it. It loses its hold.</summary>
