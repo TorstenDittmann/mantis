@@ -16,7 +16,7 @@ A clean checkout has every still and clip on the home page. The game pages and t
 
 ## Pages
 
-The pages under `src/routes/(site)` share the light design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
+The pages under `src/routes/(site)` share the dark design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
 
 ## Generate the full site
 
@@ -31,6 +31,19 @@ python3 -m http.server 4173 --directory build --bind 127.0.0.1
 Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
 
 The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](../samples/Spanbreaker) and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. Oathbreaker and Spanbreaker use their own release pages, `--games` builds only those two and `--films` only the scenes. Oathbreaker prepares its shaders first, which needs glslangValidator and naga. The games are compiled ahead of time, which needs the .NET `wasm-tools` workload. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+
+## Deploy with orch
+
+[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it when a push to main changes files in `website/`. Changes to the guides in `docs/`, the samples or the engine go out with the next deploy. Run the workflow by hand to publish them sooner. It reuses the exported players until the engine, their samples or the export script change. The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
+
+To deploy from your own computer, generate the full site first. Then run these commands in `website/`. `orch deploy` uploads whatever is in `build/` to your current orch target.
+
+```sh
+orch validate
+orch deploy --wait
+```
+
+`orch app history mantis-site` lists the deployed revisions and `orch rollback mantis-site REVISION` returns to one.
 
 ## The Bridge Wakes
 

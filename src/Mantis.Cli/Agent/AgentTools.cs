@@ -43,6 +43,14 @@ internal sealed class AgentTools(string workspace)
 
     private static readonly Dictionary<string, Tool> Tools = new()
     {
+        ["docs"] = new("Look up what Mantis can do and how, in the guides and examples of the installed version. Use it before writing "
+            + "a system yourself: movement, physics, AI, animation, lighting, weather, water, sound, menus, saves and more may exist already. "
+            + "Give search for a question, topic to read a guide, section or example, or nothing for the whole list.", new()
+        {
+            ["search"] = new("string", "Words to look for, e.g. climb a ledge."),
+            ["topic"] = new("string", "A name from the list or a search, e.g. physics, physics#joints or example-walk."),
+            ["all"] = new("boolean", "Return a long guide whole instead of its introduction and list of sections.")
+        }),
         ["run"] = new("Run the selected game headlessly. Save a trace and return its runId and a compact summary.", new()
         {
             ["until"] = new("integer", "Last tick. Up to 36000 or 216000 with segmented recording."),
@@ -140,6 +148,16 @@ internal sealed class AgentTools(string workspace)
             ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
             ["delete"] = new("boolean", "Delete the named bookmark.")
         }),
+        ["playtest"] = new("Play the game and look for faults: crashes, flicker, black or frozen pictures, surfaces facing the wrong way, broken sound, slow ticks and frames, a stuck player and long stretches without an event. Returns the faults with their tick and evidence, and one sheet of pictures over time as an image. Takes minutes on a large game.", new()
+        {
+            ["runId"] = RunId with { Required = false, Description = "Play a saved run. Defaults to the game's own replay." },
+            ["seed"] = Seed,
+            ["until"] = new("integer", "Last tick to play. Defaults to the whole replay."),
+            ["pictures"] = new("integer", "Pictures on the sheet, 2 to 48. Defaults to 12."),
+            ["quality"] = Quality,
+            ["web"] = new("boolean", "Also export the web page and load it in an installed Chromium browser as a player does, with its loading step. Slow."),
+            ["noBuild"] = NoBuild
+        }),
         ["profile"] = new("Profile simulation and desktop rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
         {
             ["runId"] = RunId with { Required = false },
@@ -219,6 +237,8 @@ internal sealed class AgentTools(string workspace)
         foreach (var (key, field) in fields)
             if (field.Required && !args.ContainsKey(key))
                 throw new ArgumentException($"Missing argument '{key}' for {name}.");
+
+        if (name == "docs") return Docs(args);
 
         var command = new List<string> { name };
         string id = Guid.NewGuid().ToString("N");
@@ -315,6 +335,16 @@ internal sealed class AgentTools(string workspace)
                 if (args["force"]?.GetValue<bool>() == true) command.Add("--force");
                 if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
                 break;
+            case "playtest":
+                command.AddRange(["--out", Artifact("playtests", id)]);
+                if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
+                Option("seed");
+                Option("until");
+                Option("pictures");
+                Option("quality");
+                if (args["web"]?.GetValue<bool>() == true) command.Add("--web");
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
+                break;
             case "audit":
                 if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
                 Option("bookmark");
@@ -402,7 +432,8 @@ internal sealed class AgentTools(string workspace)
             data["pickId"] = id;
         }
         if (diagnostics.Length > 0) data["diagnostics"] = diagnostics;
-        return (data, status != 0 && name != "compare");
+        // A comparison that differs and a playtest that finds faults have both done their work.
+        return (data, status != 0 && name is not ("compare" or "playtest"));
 
         string Trace(string key)
         {
@@ -416,6 +447,20 @@ internal sealed class AgentTools(string workspace)
             if (args[key] is { } value)
                 command.AddRange(["--" + key, value.ToString()]);
         }
+    }
+
+    // Needs no project, so it also answers while the game or its SDK selection is broken.
+    private static (JsonObject, bool) Docs(JsonObject args)
+    {
+        string? search = args["search"]?.ToString(), topic = args["topic"]?.ToString();
+        if (search != null && topic != null) throw new ArgumentException("Give search or topic, not both.");
+        using var output = new StringWriter();
+        var command = new List<string> { "--json" };
+        if (search != null) command.AddRange(["search", search]);
+        if (topic != null) command.Add(topic);
+        if (args["all"]?.GetValue<bool>() == true) command.Add("--all");
+        Guides.Execute([.. command], output);
+        return (JsonNode.Parse(output.ToString())!.AsObject(), false);
     }
 
     // A segmented recording writes its own temporary directory beside its

@@ -1,30 +1,60 @@
 # Working on this Mantis game
 
-Use the same Mantis version as the project owner. Run `mantis --version` and `mantis doctor --json` from this folder first. If Mantis is installed in a sibling tools directory use `../tools/mantis` or `../tools/mantis.exe`. Only run trusted project code.
+Mantis is a C# engine for 3D and 2D games. It most likely has the system that you are about to write, and it is newer than what you know about it. Look it up first.
 
-## Prove a gameplay change on a CPU
+## Look it up
 
-1. Read `Game.cs` for simulation, inputs and replay. Read `Harbor.cs` for visuals. Keep logic at 60 ticks per second, independent of rendering and elapsed wall time. For values that a tick keeps, use `PortableMath.Lerp` and `PortableMath.Transform` instead of `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix, and avoid `MathF.Sin`, `Cos` and `Atan2`, because their last bits differ between the desktop and the browser.
-2. Use the configured MCP server or launch `mantis mcp --project .` through the client's stdio configuration. Use `doctor` and `check` with empty arguments. Keep the server running while editing files with your workspace tools.
-3. Call `run` with `{"seed":17,"verify":true,"expectComplete":true}`. Save the returned run ID. Call `inspect` with the run ID, an object ID and a tick. The unmodified starter finishes at tick 210.
-4. Edit the source. Rebuild with `run` using the same inputs. Omit `noBuild` after edits. A compiler error leaves the earlier run available. Fix the reported line and retry.
-5. Call `compare` with `before` and `after` run IDs. Inspect the first changed object at that tick in both runs. For a starter exercise, changing RescueRange from 1 to 2 moves the first successful rescue to tick 15.
-   When the cause is a collider, a route or a sight check, call `capture` with `"draw":"all"` to see them over the frame. This needs a graphics device.
-6. Use `export_web` for a browser review. Serve the returned directory over HTTP and open `?tick=15&view=2d`. Ask before sharing game content externally.
-7. If the owner wants to watch, they can run `mantis live` on this computer. From a container, call `live` with a `note` after each change, then update their private page with the returned `changed` and `removed` files. With `update` set to true a code edit needs only the returned `update` file.
+- `mantis docs` lists the guides and examples of the installed version. `mantis docs search climb a ledge` finds one, `mantis docs physics#joints` prints a section and `mantis docs example-walk` a whole small game. The MCP tool `docs` does the same.
+- The engine's source is under `obj/mantis/sdk-*/src` after the first build. Search it for exact names and signatures. Do not edit it.
+- Read `mantis docs making-games` before you start on a game or its look. It says how to get from an idea to something worth playing.
 
-## Without MCP
+| For | Guides and examples |
+| --- | --- |
+| Moving and climbing, bodies, doors, ropes | `physics`, `example-walk`, `example-physics`, `soft-bodies`, `cutting`, `structures` |
+| Enemies, paths, crowds, traffic | `ai`, `navigation`, `traffic`, `example-enemy` |
+| People and animals | `example-figure`, `animation`, `motion-matching`, `faces`, `hair-fur-skin`, `cloth` |
+| Hits, shake, slow motion, explosions | `game-feel`, `impacts`, `fire-and-smoke`, `particles`, `example-impact` |
+| Models and surfaces from code | `shapes`, `materials`, `surface-shaders`, `sculta`, `example-materials` |
+| Light and air | `local-lights`, `day-night`, `atmosphere`, `live-light`, `hdr`, `post-effects`, `example-night` |
+| Land, weather, water | `terrain`, `caves`, `voxels`, `weather`, `seasons`, `wind`, `water`, `example-sea` |
+| Sound and music | `audio`, `example-sound` |
+| Camera, cutscenes, dialogue | `cameras`, `timeline`, `dialogue` |
+| Menus, text, controls, saves | `ui`, `bindings`, `saves`, `example-menu` |
+| 2D | `2d`, `example-platformer` |
+| Levels from a seed, several players | `levels`, `split-screen`, `online` |
 
-Use fresh recording and export paths. Exit code 1 from compare means the recordings differ.
+## Rules of the game code
+
+- The game runs at 60 ticks per second. Rules and movement belong in the tick. `Draw` only shows the state and never changes it, because it runs at another rate and not at all in a headless run.
+- The same inputs give the same result everywhere. In a tick use the seed and the tick number, never the clock or `Random`. Use `PortableMath.Lerp` and `PortableMath.Transform` instead of `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix, and avoid `MathF.Sin`, `Cos` and `Atan2`, because their last bits differ between the desktop and the browser.
+- `State` holds what you want to check later: positions, health, doors, whether the game is won. `Emit` an event for everything that makes a sound or an effect.
+- The replay plays the game from start to end. Change it when the game changes. It is how you test and how you get to the moment that you want to see.
+- Build meshes and textures once, keep them and draw them many times. For a color, start dark: a linear value of .05 to .25 is a normal surface.
+
+## Each change
+
+1. Run `mantis doctor --json` from this folder once at the start. If Mantis is in a sibling tools directory use `../tools/mantis` or `../tools/mantis.exe`. Only run trusted project code.
+2. Edit the source. The server or terminal can stay open.
+3. `run` with `{"verify":true,"expectComplete":true}` builds, plays the replay twice and compares. A compiler error leaves the last run available. Fix the reported line and try again.
+4. When something is wrong, `inspect` an object of `State` at a tick and `compare` two runs to find the first difference. `capture` with `"draw":"all"` shows colliders, routes and sight over the frame.
+5. **Look at it.** `capture` with `"includeImage":true` returns the picture of a tick, `sequence` a row of them. Numbers do not tell you that a wall is ugly or that an arm bends backward. Captures need a graphics device. On Linux without one, install a software driver, for example `apt-get install mesa-vulkan-drivers xvfb`, and start the command with `xvfb-run -a`.
+6. After each larger change call `playtest`. It plays the whole replay, looks for flicker, black pictures, buzzing or missing sound, a player who is stuck, slow ticks and crashes, and returns one sheet of pictures over time. Look at the sheet, fix what it lists, and only then ask the owner to play.
+7. Name the three worst things in the pictures, fix them and look again. Do several rounds before you call it done.
+
+The tools are the commands `check`, `run`, `inspect`, `compare`, `capture`, `playtest` and more. Connect them with `mantis mcp --project .` or type them:
 
 ```sh
-mantis check
-mantis run --seed 17 --verify --expect-complete --save before.json
-mantis inspect before.json duck-1 --tick 15
+mantis run --verify --expect-complete --save before.json
 # Edit the game here.
-mantis run --seed 17 --verify --expect-complete --save after.json
+mantis run --verify --expect-complete --save after.json
 mantis compare before.json after.json
-mantis export web --out artifacts/web
+mantis capture --tick 120 --out look.png
 ```
 
-Keep game source, assets and editable recipes in version control. Leave generated SDK files under obj, Mantis.local.props and build outputs alone. Back up saves before changing their schema. Review traces for private game data before attaching them to bug reports.
+Exit code 1 from compare means that the recordings differ. Use a new file name for each recording and picture.
+
+## Show it to the owner
+
+`mantis play` opens the game on their computer and `mantis live` keeps an open page up to date while you work. From a container, call `live` with a `note` after each change, then update their private page with the returned `changed` and `removed` files. With `update` set to true a code edit needs only the returned `update` file. `export_web` makes a site to serve over HTTP. Ask before you share the game with anyone else.
+
+Keep source, assets and recipes in version control. Leave `obj`, `Mantis.local.props` and build outputs alone. Back up saves before you change their format. Look for private data in recordings before you attach them to a bug report. What the starting files do, and a first edit to try, is in `README.md`.

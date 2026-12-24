@@ -27,10 +27,11 @@ public sealed class AgentTests : IDisposable
         JsonNode Result(string id) => Assert.Single(responses, r => r["id"]!.ToString() == id)["result"]!;
         Assert.Equal(Command.PackageVersion, (string?)Result("client")["serverInfo"]!["version"]);
         Assert.Equal("2025-06-18", Result("client")["protocolVersion"]!.GetValue<string>());
+        Assert.Contains("making-games", (string?)Result("client")["instructions"]);
         Assert.Empty(Result("0").AsObject());
         var tools = Result("1")["tools"]!.AsArray();
-        Assert.Equal(["audit", "bake", "benchmark", "bookmark", "capture", "check", "compare", "doctor", "export_desktop", "export_web",
-            "inspect", "live", "pick", "prepare", "profile", "review", "run", "sequence", "step"],
+        Assert.Equal(["audit", "bake", "benchmark", "bookmark", "capture", "check", "compare", "docs", "doctor", "export_desktop", "export_web",
+            "inspect", "live", "pick", "playtest", "prepare", "profile", "review", "run", "sequence", "step"],
             tools.Select(tool => tool!["name"]!.GetValue<string>()).Order());
         Assert.All(tools, tool => Assert.False(tool!["inputSchema"]!["additionalProperties"]!.GetValue<bool>()));
     }

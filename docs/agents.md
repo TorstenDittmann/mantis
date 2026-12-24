@@ -12,6 +12,12 @@ Allow time for the first `check`, `run` or `export_web` when setting your MCP cl
 
 For agent-authored models you can export GLB from Sculta directly and put that file in Art. Use a GLB recipe for independent builds. Use the external Sculta adapter below only for automatic rebuilds from text.
 
+## Look things up
+
+The tool carries the guides and [examples](../examples) of its own version, so an agent does not need a checkout, a network or its memory. Call `docs` with `{"search":"climb a ledge"}` for the sections that fit a question, with `{"topic":"physics#joints"}` for one section and with `{"topic":"example-walk"}` for a whole small game. A long guide answers with its introduction and a list of sections unless `all` is true. Without arguments the tool lists everything. It needs no project and also answers while the game does not build.
+
+The commands `mantis docs`, `mantis docs search climb a ledge` and `mantis docs physics#joints` do the same in a terminal, with `--json` for programs. For the way from an idea to a game that is worth playing, read [Make a good game](making-games.md).
+
 ## Start the server
 
 Build from the repository root with `dotnet build src/Mantis.Cli -c Release`. Point a local MCP client at the resulting DLL. For Codex, a configuration entry looks like this. Replace the example directory with the absolute checkout path.
@@ -53,6 +59,8 @@ cwd = "/path/to/mantis"
 6. To inspect motion, call `sequence` with `{"runId":"A","tick":168,"until":188,"stride":5,"width":640,"height":360}`. The project host verifies the trace, then writes five numbered PNGs and a JSON receipt under `artifacts/agent/sequences/`. The result includes the directory, tick range and stride. Add `"audio":true` to also mix the range's sound into `audio.wav` beside the frames, at 800 frames of 48 kHz stereo per tick. Add `"pass":"shadows"` or another [debug channel](render-debug.md) except motion to draw that channel on every frame. Choose the interval and dimensions with care on a CPU renderer.
 7. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
 8. For [render timings](render-profiling.md), call `profile` with `{"runId":"A","tick":168,"quality":"review","width":640,"height":360,"frames":12}`. Omit `runId` to follow the default replay. This requires the native WebGPU host with a Vulkan, Metal or Direct3D 12 device. Software Vulkan works for inspection. To inspect tick 69, send `{"tick":68,"frames":1,"quality":"review"}`. Read `measurements.lastFrame` for the actual tick, camera matrix, per-pass counts, uploads and texture sizes. Check `gpuStatus` before using any GPU durations. `capture` and `sequence` accept the same quality names.
+
+To [find faults in the whole game](playtest.md), call `playtest` with `{}`, or with `{"web":true}` to load the exported page as well. It returns `faults`, each with a tick, evidence and a way to fix it, and one sheet of pictures over time as an image. Read `skipped` to see which parts did not run.
 
 To [pick an object](picking.md), call `pick` with `{"runId":"A","tick":0,"width":640,"height":360,"x":319,"y":226}`. Read `hit.objectId`, `hit.source.file`, `hit.material` and `hit.decision`, then `layers` for the surfaces behind it. Save a camera with `bookmark` and `{"name":"entrance","tick":0,"width":640,"height":360}`, then pass `"bookmark":"entrance"` to `pick` or `audit`. For a material comparison, call `pick` with `"map":true` on each build and give the returned `pickId` values to `review` as `beforePickId` and `afterPickId`.
 

@@ -397,6 +397,12 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// </summary>
     public bool FirstPerson { get; init; }
     /// <summary>
+    /// Set to false to light this batch as if nothing stood between it and the sun: no shadow map and no contact shadow.
+    /// For the hands and the weapon of a first-person view, which are finer than the texels of a shadow map. Clouds and smoke
+    /// still dim the sun, local lights keep their shadows, and <see cref="Passes"/> decides whether the batch casts.
+    /// </summary>
+    public bool ReceiveSunShadow { get; init; } = true;
+    /// <summary>
     /// Baked indirect light on this batch's surfaces, set by <see cref="BakedLight.Apply(IEnumerable{Batch})"/>. It draws only while
     /// <see cref="Scene.BakedLight"/> is the light it came from.
     /// </summary>
@@ -570,7 +576,7 @@ public sealed class Scene
     internal bool Reflects(Vector3 min, Vector3 max)
     {
         foreach (var probe in LiveReflections)
-            if (probe.Shows(min, max) && InUse(probe)) return true;
+            if (probe.Shows(min, max, ViewProjection) && InUse(probe)) return true;
         return false;
 
         bool InUse(LiveReflection probe)

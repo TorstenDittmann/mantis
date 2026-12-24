@@ -14,6 +14,13 @@ CrashReporter? crashes = null;
 try
 {
     if (args.Length == 0) args = ["play"];
+    if (args[0] == "playtest")
+    {
+        // Keep the game's own messages out of the report.
+        var report = Console.Out;
+        Console.SetOut(Console.Error);
+        return PlaytestPictures.Run(args[1..], () => new ProjectGame(), report);
+    }
     if (args[0] is not ("play" or "capture" or "sequence" or "benchmark"))
         throw new ArgumentException("Expected play, capture, sequence or benchmark.");
     string mode = args[0];

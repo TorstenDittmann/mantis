@@ -105,7 +105,7 @@ Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LA
 
 [Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its trees, flowers and grass are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks. The errand takes a [year](seasons.md), with blossom, falling leaves and snow.
 
-[Loose ground](loose-ground.md) lays sand, snow and mud over a heightmap. Wheels, feet and ploughs push it aside, it slides at its own angle, and the ruts survive leaving and a save. It covers the engine half of [`LAND-05`](https://github.com/TorstenDittmann/mantis/issues/558).
+[Loose ground](loose-ground.md) lays sand, snow and mud over a heightmap. Wheels, feet and ploughs push it aside, it slides at its own angle, and the ruts survive leaving and a save. [Slipface](../samples/Slipface), a truck's way across dunes, a drying lake and a snowy pass, is the reference for [`LAND-05`](https://github.com/TorstenDittmann/mantis/issues/558).
 
 #### Atmosphere and weather
 
