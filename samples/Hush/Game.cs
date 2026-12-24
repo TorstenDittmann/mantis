@@ -47,6 +47,7 @@ public sealed partial class ProjectGame : CommandGame
     public override bool SupportsViewSwitch => false;
     public override string ActionLabel => "Use";
     /// <summary>The morning goes on until someone asks for another night, so the game itself never stops.</summary>
+    public override bool IsComplete => false;
     public override bool Succeeded => _phase == Phase.Over;
     internal bool Ended => _phase == Phase.Over && PhaseTicks > 240;
     public override Replay<PlayerCommand> CommandReplay => Pilot.Recorded;
