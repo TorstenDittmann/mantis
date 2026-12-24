@@ -156,11 +156,12 @@ public sealed partial class NavCrowd
                 }
             }
             m.Seconds += seconds;
-            // Tick zero stands at the start of the link, so the track lags its index by one.
+            // Tick zero stands at the start of the link, so the track lags its index by one. Vector3.Lerp rounds differently
+            // in WebAssembly, so write it out.
             float at = MathF.Min(m.Seconds / Physics3D.TickSeconds, leap.Track.Length);
             int tick = (int)at;
             var from = tick == 0 ? leap.Link.From : leap.Track[tick - 1];
-            m.Position = tick == leap.Track.Length ? from : Vector3.Lerp(from, leap.Track[tick], at - tick);
+            m.Position = tick == leap.Track.Length ? from : from + (leap.Track[tick] - from) * (at - tick);
             m.Position += m.Offset * (1 - at / leap.Track.Length);
             if (at >= leap.Track.Length - .001f)
             {

@@ -57,6 +57,7 @@ static void CheckChase(JsonArray frames)
     var states = frames.Select(f => f!["state"]!).ToArray();
     var kinds = states.SelectMany(s => new[] { (string?)s["runner"]!["link"], (string?)s["pursuer"]!["link"] }).OfType<string>().Distinct().Order();
     Check.Equal("Climb, Drop, Jump", string.Join(", ", kinds));
+    Check.That(states.Any(s => (string?)s["courier"]!["link"] == "Jump") && states.Any(s => (string?)s["courier"]!["link"] == "Climb"));
     var last = states[^1]["chase"]!;
     Check.That((int)last["links"]! >= 6 && (int)last["debris"]! > 0, last.ToJsonString());
     // Nobody falls off the roofs.

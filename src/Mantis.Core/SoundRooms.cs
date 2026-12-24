@@ -88,7 +88,10 @@ public sealed class SoundRooms
         float straight = Length(ear - noise.Position);
         if (from == to) return Heard(straight, 1, 0, 0, noise.Position);
         int walls = Walls(noise.Position, ear);
-        var best = Heard(straight, MathF.Pow(_wall, walls), walls, 0, noise.Position);
+        // MathF.Pow can round differently in WebAssembly.
+        float through = 1;
+        for (int i = 0; i < walls; i++) through *= _wall;
+        var best = Heard(straight, through, walls, 0, noise.Position);
 
         // Follow the ways in order of length. A way is worth keeping unless another one is shorter and passes as much.
         _open.Clear();

@@ -19,7 +19,7 @@ public sealed class ProjectGame : Game
 
     private PhysicsBox[] _roofs = [];
     private NavMesh _mesh = null!;
-    private NavCrowd _crowd = null!;
+    private NavCrowd _crowd = null!, _courier = null!;
     private RigidWorld _world = null!;
     private RigidObstacles _debris = null!;
     private SoundRooms _rooms = null!;
@@ -40,6 +40,9 @@ public sealed class ProjectGame : Game
         _motors = [new(new(-6, 6, 1), new(.3f, .9f, .3f)), new(new(-10, 6, -1), new(.3f, .9f, .3f))];
         _crowd.Add(_motors[0].Feet, 2.4f);
         _crowd.Add(_motors[1].Feet, 2.8f);
+        // This one has no motor, so the crowd moves it over the links.
+        _courier = new(_mesh);
+        _courier.Add(new(-9, 6, 2), 2.4f);
         _world = new();
         foreach (var roof in _roofs) _world.Add(RigidMotion.Static, [RigidShape.Box(roof.HalfSize)], roof.Center);
         _world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f, .4f, .9f))], new(3, 8, 1), Quaternion.CreateFromAxisAngle(Vector3.UnitY, .4f));
@@ -65,6 +68,8 @@ public sealed class ProjectGame : Game
         _crowd.SetGoal(1, _crowd[0].Position);
         bool on = _crowd[0].Crossing is not null;
         _crowd.Step();
+        _courier.SetGoal(0, Tick < 700 ? new(12, 8, 7) : new(3, 6, 8));
+        _courier.Step();
         PhysicsBox[] solids = [.. _roofs, .. _debris.AllBoxes];
         for (int i = 0; i < _motors.Length; i++) _crowd.Follow(i, _motors[i], solids);
         if (!on && _crowd[0].Crossing is not null) _links++;
@@ -75,9 +80,15 @@ public sealed class ProjectGame : Game
 
     public override JsonObject State => new()
     {
-        ["runner"] = Agent(0), ["pursuer"] = Agent(1),
+        ["runner"] = Agent(0), ["pursuer"] = Agent(1), ["courier"] = Courier(),
         ["guard"] = new JsonObject { ["loudness"] = _heard.Loudness, ["bell"] = _bell.Loudness, ["portals"] = _heard.Portals, ["walls"] = _heard.Walls, ["open"] = _rooms.Open(0) },
         ["chase"] = new JsonObject { ["links"] = _links, ["laps"] = _laps, ["debris"] = _debris.AllBoxes.Count() },
+    };
+
+    private JsonObject Courier() => new()
+    {
+        ["x"] = _courier[0].Position.X, ["y"] = _courier[0].Position.Y, ["z"] = _courier[0].Position.Z,
+        ["link"] = _courier[0].Crossing?.Link.Kind.ToString(),
     };
 
     private JsonObject Agent(int i) => new()

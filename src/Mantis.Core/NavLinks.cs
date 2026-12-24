@@ -125,7 +125,7 @@ internal sealed class NavLeap(NavLink link)
             if (Link.Kind == NavLinkKind.Drop) speed = MathF.Min(left / seconds, MathF.Max(speed, 1));
             else if (along is { } share)
             {
-                var at = Vector3.Lerp(Link.From, Link.To, Math.Clamp(share, 0, 1)) - motor.Feet;
+                var at = Link.From + (Link.To - Link.From) * Math.Clamp(share, 0, 1) - motor.Feet;
                 return new(new Vector2(at.X, at.Z) / seconds, jump);
             }
         }
