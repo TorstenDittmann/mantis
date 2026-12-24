@@ -40,7 +40,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     /// <summary>He falls. Whoever leaves him there loses him.</summary>
     private void Trip(World w)
     {
-        var he = Danforth(w); _down = 1; he.Stop().Act("fall"); w.Say("fall", he.Feet, Vector3.UnitY, 1, "danforth");
+        var he = Danforth(w); _down = 1; he.Stop().Act("fall"); w.Say("fall", he.Feet, Vector3.UnitY, 1, "danforth"); w.Speak(Lines13.Down);
         w.Level.Add(new("friend", he.Feet + new Vector3(0, .6f, 0), "Pull him up", x => { _down = 0; he.Act(null); x.Say("pull", he.Head, who: "danforth"); }) { Hold = .35f, Grip = "pull", Reach = 2.8f });
     }
     private Path? _lead; private float _ahead; private Func<World, bool>? _each;
@@ -91,7 +91,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         // Birds live where the air is warm. Two stand in each wrong mouth, and whoever comes near drives them deeper into it.
         var birds = new List<(Being Bird, Path Path, float S, float Side)>(); for (int i = 0; i < Burrows.Wrong.Length; i++) for (int k = 0; k < 2; k++) { var path = Burrows.Wrong[i]; float s = 5.2f + k * 1.7f, side = k == 0 ? -.9f : .9f; birds.Add((w.Bring(new Penguin($"mouth-{i}-{k}", w.Level.Floor(path.At(s) + path.Right(s) * side + new Vector3(0, .5f, 0)), i * 2 + k * 1.3f, true)), path, s, side)); }
         me._each = x => { foreach (var (bird, path, s, side) in birds) { if (!bird.Arrived || path.Near(bird.Feet).S > s + 3 || Exact.Length(bird.Feet - x.Hero.Feet) > 6.5f) continue; bird.Go(3.2f, Chase.Along(path, s, MathF.Min(path.Length - 6, s + 11), 3)); x.Say("squawk", bird.Head, default, 1, bird.Id); } return true; };
-        w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
+        w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); w.Speak(Lines13.Which); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
     }
 
     private static IEnumerable<Func<bool>> Birds(World w)

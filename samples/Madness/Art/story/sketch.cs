@@ -96,6 +96,17 @@ internal static class Shapes
         float d = Egg(p, new(0, 1.12f, 0), new(.25f, .40f, .19f)); d = Soft(d, Ball(p, new(0, 1.62f, .03f), .155f), .10f); d = Soft(d, Rod(p, new(-.11f, .85f, 0), new(-.12f, .10f, stride), .12f, .085f), .08f); d = Soft(d, Rod(p, new(.11f, .85f, 0), new(.12f, .10f, -stride), .12f, .085f), .08f);
         d = Soft(d, Rod(p, new(-.25f, 1.36f, 0), new(-.34f, .88f, arm), .085f, .075f), .06f); return Soft(d, Rod(p, new(.25f, 1.36f, 0), new(.34f, .88f, -arm + .1f), .085f, .075f), .06f);
     }
+    /// <summary>Head, two arms and two legs point to the five corners of a star.</summary>
+    public static float Man(Vector3 p)
+    {
+        var q = p with { X = Abs(p.X) }; float d = Rod(q, new(0, 0, .00f), new(.055f, .02f, .36f), .150f, .150f); d = Soft(d, Rod(q, new(0, 0, -.06f), new(.05f, 0, -.12f), .135f, .125f), .08f); d = Soft(d, Rod(q, new(0, .02f, .47f), new(.17f, .02f, .43f), .050f, .070f), .09f);
+        d = Soft(d, Rod(q, new(0, .02f, .48f), new(0, .04f, .60f), .060f, .055f), .05f); d = Soft(d, Egg(q, new(0, .05f, .71f), new(.082f, .10f, .118f)), .03f); d = Min(d, Egg(q, new(.084f, .03f, .70f), new(.014f, .02f, .032f)));
+        Vector3 arm = new(.951f, 0, .309f), leg = new(.500f, 0, -.866f), side = new(-.309f, 0, .951f), shoulder = new(.20f, .02f, .42f), hip = new(.10f, 0, -.16f); Vector3 A(float t, float across = 0, float up = 0) => shoulder + arm * t + side * across + new Vector3(0, up, 0);
+        d = Soft(d, Rod(q, A(0), A(.27f), .062f, .046f), .05f); d = Soft(d, Rod(q, A(.27f), A(.36f, .004f), .046f, .050f), .03f); d = Soft(d, Rod(q, A(.36f), A(.53f), .048f, .029f), .03f); d = Soft(d, Egg(Turn(q - A(.60f)), default, new(.052f, .022f, .046f)), .025f);
+        for (int k = 0; k < 4; k++) { float way = .50f - k * .32f; var root = A(.630f, .034f - k * .023f); d = Soft(d, Rod(q, root, root + Vector3.Normalize(arm + side * way) * (k == 0 ? .082f : k == 3 ? .070f : .098f), .0125f, .0100f), .004f); } d = Soft(d, Rod(q, A(.575f, .035f), A(.640f, .112f), .015f, .012f), .012f);
+        Vector3 G(float t, float across = 0) => hip + leg * t + new Vector3(.866f, 0, .5f) * across; d = Soft(d, Rod(q, G(0), G(.42f), .098f, .060f), .07f); d = Soft(d, Rod(q, G(.42f), G(.56f, .008f), .058f, .062f), .03f); d = Soft(d, Rod(q, G(.56f, .006f), G(.84f), .060f, .036f), .03f); d = Soft(d, Rod(q, G(.86f), G(.96f, .055f) + new Vector3(0, .05f, 0), .040f, .034f), .03f); return d;
+        Vector3 Turn(Vector3 v) => new(Vector3.Dot(v, arm), v.Y, Vector3.Dot(v, side));
+    }
     public static float Dog(Vector3 p, bool sits = false)
     {
         if (sits) { float s = Rod(p, new(0, .22f, -.12f), new(0, .52f, .10f), .15f, .115f); s = Soft(s, Rod(p, new(-.07f, .42f, .13f), new(-.07f, .03f, .17f), .05f, .035f), .05f); s = Soft(s, Rod(p, new(.07f, .42f, .13f), new(.07f, .03f, .17f), .05f, .035f), .05f); s = Soft(s, Ball(p, new(0, .70f, .16f), .10f), .09f); s = Soft(s, Rod(p, new(0, .68f, .22f), new(0, .65f, .34f), .055f, .035f), .04f); s = Min(s, Rod(p, new(-.055f, .77f, .14f), new(-.065f, .87f, .12f), .032f, .008f)); s = Min(s, Rod(p, new(.055f, .77f, .14f), new(.065f, .87f, .12f), .032f, .008f)); return Soft(s, Rod(p, new(0, .08f, -.24f), new(.16f, .10f, -.36f), .06f, .04f), .05f); }
@@ -400,6 +411,8 @@ internal static class Pictures
 
         new("star", .82f, new(0, 3.1f, -2.4f), new(0, 0, .05f), 42, new(-.7f, .55f, -.2f), p => { var d = new Vector2(Star(p, 1.05f, .16f) + .015f * Rough(p * 7), 1.66f); for (int k = 0; k < 40; k++) { float a = k * 2.39996f, r = .085f * Sqrt(k + .5f); if (r > .5f) break; d.X = Cut(d.X, Ball(p, new(Cos(a) * r, .17f, Sin(a) * r), .032f)); } d = Or(d, p.Y + .1f, 2.99f); return d; }) { Far = 20, Room = .35f, Fade = .06f },
         new("print", .75f, new(0, 3.0f, -2.2f), new(0, 0, 0), 46, new(-.8f, .38f, .1f), p => { float slab = Box(p, new(0, -.2f, 0), new(1.35f, .2f, .92f), .03f) + .10f * Rough(p * 1.6f) - .05f; float a = Atan2(p.X, p.Z + .62f), r = Sqrt(p.X * p.X + (p.Z + .62f) * (p.Z + .62f)); if (Abs(a) < .50f && r is > .12f and < 1.22f) slab += .06f * (.5f + .5f * Cos(a * 38)) * Math.Clamp((.50f - Abs(a)) * 14, 0, 1) * Math.Clamp((1.22f - r) * 10, 0, 1); var d = new Vector2(slab * .7f, 1.60f); return Or(d, p.Y + .4f, 2.99f); }) { Far = 20, Room = .35f, Fade = .06f },
+        // A man on a table, from straight above, laid out like a star. Outlines only: whoever drew this saw no light and no skin, only where he ends.
+        new("man", 1.0f, new(0, 4.6f, -.1f), new(0, 0, .02f), 25.5f, new(-.6f, .7f, .3f), p => Or(new Vector2(Man(p), 1.8f), p.Y + .16f, 2.99f)) { Far = 20, Lines = true, Fade = .0f, Loose = .15f },
         new("juno", 1.0f, new(-1.0f, .72f, 1.75f), new(0, .47f, 0), 34, new(-.6f, .6f, .5f), p => Or(new Vector2(Dog(p, true) + .006f * Noise(p * 60), 1.55f), (p.Y - .02f * Rough(p * 3)) * .8f, 2.99f)) { Far = 12, Room = .25f, Fade = .07f },
         new("sledge", .55f, new(-3.2f, 1.9f, -3.4f), new(0, .15f, 0), 34, new(-.6f, .7f, -.2f), p => Or(Sledge(p), (p.Y - .03f * Rough(p * 2)) * .8f, 1.98f)) { Far = 20, Room = .5f, Fade = .06f },
         new("plane", .55f, new(-15, 6.5f, 19), new(0, .1f, 0), 38, new(-.5f, .7f, .4f), p => Plane(p)) { Far = 60, Room = 1.2f, Fade = .03f },
