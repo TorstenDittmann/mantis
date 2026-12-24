@@ -31,7 +31,9 @@ public sealed class WaterGeometryTests
             foreach (var instance in batch.Instances)
             {
                 float size = instance.Model.M11;
-                if (size == 0) continue;
+                // The audit rejects a size of zero, so empty places only have a tiny one.
+                Assert.NotEqual(0, instance.Model.GetDeterminant());
+                if (size < 1) continue;
                 var corner = new Vector2(instance.Model.M41, instance.Model.M43);
                 var edge = new HashSet<Vector2>();
                 foreach (uint index in batch.Mesh.Indices)
@@ -64,14 +66,14 @@ public sealed class WaterGeometryTests
         var geometry = new WaterGeometry(new Water(0, bed: bed)) { Distance = 100 };
         var scene = Look(new(0, 2, 0));
         geometry.Append(scene);
-        var placed = Tiles(scene).SelectMany(b => b.Instances).Where(i => i.Model.M11 > 0).ToArray();
+        var placed = Tiles(scene).SelectMany(b => b.Instances).Where(i => i.Model.M11 >= 1).ToArray();
         Assert.NotEmpty(placed);
         // The bed is tested in blocks of eight samples, which are 16 units here.
         Assert.All(placed, i => Assert.True(i.Model.M41 + i.Model.M11 > -17, $"{i.Model.M41}"));
 
         var ahead = Look(new(0, 2, 0), new CameraPose(new(0, 2, 0), new(10, 1, 0), 1).ViewProjection(1.6f));
         geometry.Append(ahead);
-        Assert.True(Tiles(ahead).SelectMany(b => b.Instances).Count(i => i.Model.M11 > 0) < placed.Length);
+        Assert.True(Tiles(ahead).SelectMany(b => b.Instances).Count(i => i.Model.M11 >= 1) < placed.Length);
     }
 
     [Theory]
@@ -204,5 +206,83 @@ public sealed class WaterGeometryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Sea = WaterLook.Sea with { Foam = 2 });
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Sea = WaterLook.Sea with { Absorption = new(-1, 0, 0) });
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Append(Look(Vector3.UnitY), 2));
+    }
+
+    private static (Water Lake, Water Pool, Waterfall Fall) Dam()
+    {
+        Vector3 left = new(-2, 4, 0), right = new(2, 4, 0);
+        // A basin behind a dam at Z = 0, and valleys below the level of the lake beyond the ridge around it.
+        var bed = new WaterBed(new(-32, -32), 64, (x, z) => z < 1 && MathF.Abs(x) > 2.5f ? 8 : z < 0 ? -3 : MathF.Abs(x) < 8 && z < 12 ? 2 : MathF.Abs(x) < 12 && z < 16 ? 8 : 1, 129).Basin(new(0, 6), 5, (left, right));
+        var lake = new Water(4.5f, null, bed);
+        var pool = new Water(0);
+        return (lake, pool, lake.PourInto(pool, left, right));
+    }
+
+    [Fact]
+    public void ABasinKeepsALakeOutOfTheValleysBesideIt()
+    {
+        var (lake, _, _) = Dam();
+        Assert.True(lake.Sample(0, 6, out var here));
+        Assert.Equal(2.5f, here.Depth, .01f);
+        foreach (var (x, z) in ((float, float)[])[(0, -6), (20, 6), (-20, 6), (0, 25)]) Assert.False(lake.Sample(x, z, out _), $"{x} {z}");
+    }
+
+    [Fact]
+    public void AFallDrawsItsSheetAndFoamOnlyWhileWaterFalls()
+    {
+        var (lake, pool, fall) = Dam();
+        var geometry = new WaterGeometry(pool) { Spray = false };
+        Batch[] Named(string name)
+        {
+            var scene = Look(Vector3.Zero);
+            geometry.Append(scene);
+            return [.. scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == name)];
+        }
+
+        var sheet = Assert.Single(Named("veil"));
+        Assert.Single(Named("boil"));
+        // From just above the lip down to the pool, as wide as the lip, and out to the foot.
+        var points = sheet.Mesh.Vertices.Select(v => v.Position).ToArray();
+        Assert.InRange(points.Max(p => p.Y), 4.2f, 4.7f);
+        Assert.InRange(points.Min(p => p.Y), -.8f, 0);
+        Assert.Equal((-2f, 2f), (MathF.Round(points.Min(p => p.X), 1), MathF.Round(points.Max(p => p.X), 1)));
+        Assert.InRange(points.Min(p => p.Z), fall.Foot.Z - .6f, fall.Foot.Z + .1f);
+        Assert.All(points, p => Assert.True(float.IsFinite(p.X + p.Y + p.Z)));
+
+        fall.Gate = 0;
+        for (int i = 0; i < 600; i++)
+        {
+            lake.Step();
+            pool.Step();
+        }
+        Assert.Empty(Named("veil"));
+        Assert.Empty(Named("boil"));
+    }
+
+    [Fact]
+    public void AHullIsDrawnWithALidPerRoomAndASurfaceWhereItHoldsWater()
+    {
+        var world = new RigidWorld();
+        var water = new Water(0);
+        var floats = new Buoyancy(world, water);
+        int boat = world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(1, .5f, .5f), density: .3f)], default);
+        ConvexHull Room(float x) => ConvexHull.FromPoints([.. ConvexHull.Box(new(.45f, .4f, .4f)).Points.ToArray().Select(p => p + new Vector3(x, 0, 0))]);
+        var hull = floats.AddHull(boat, [Room(-.5f), Room(.5f)], []);
+        hull.Pour(1, .2f);
+        floats.Step();
+        var geometry = new WaterGeometry(water);
+        var scene = Look(Vector3.Zero);
+        geometry.Append(scene);
+        geometry.AppendHull(scene, hull, world[boat].Position, world[boat].Orientation);
+        Assert.Equal(2, scene.Batches.Count(b => b.Mesh.Shading!.Shader.Name == "lid"));
+        var surface = Assert.Single(scene.Batches, b => b.Mesh.Shading!.Shader.Name == "river");
+        Assert.All(surface.Mesh.Vertices, v =>
+        {
+            Assert.Equal(hull.LevelIn(1), v.Position.Y, .001f);
+            Assert.InRange(v.Position.X, .049f, .951f);
+        });
+        // The sea has to come after the lids, or it would show inside.
+        Assert.All(Tiles(scene), sea => Assert.All(scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "lid"),
+            lid => Assert.True(lid.Mesh.Shading!.State.Order < sea.Mesh.Shading!.State.Order)));
     }
 }

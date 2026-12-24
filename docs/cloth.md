@@ -62,10 +62,25 @@ Vertices that share a place share a point, so seams hold. A coat of one layer ne
 | `Sinking` | 0 | How fast it stops rising against what holds it, on top of `Settling`. About 20 keeps a heavy cloak down when its wearer drops or a leap ends. |
 | `Friction` | 0.4 | Grip on colliders |
 | `Room` | 0.02 | Distance it keeps from colliders. Raise it when a body shows between the points. |
+| `LayerRoom` | 0 | Distance that [layers of the cloth](#keep-layers-apart) keep from each other. 0 lets them pass through. |
 | `Gravity` | 9.81 | Downward acceleration |
 | `Steps` | 6 | Solver steps per tick. Fine cloth in a strong wind stretches less with more. |
 | `FadeTicks` | 30 | Time to change to and from the [far form](#far-away) |
 | `JumpDistance` | 1 | Farther moves in one tick count as a teleport |
+
+## Keep layers apart
+
+Folds pass through each other unless you set `LayerRoom`. Then a cape that swings around its wearer stays in one piece, and a net that falls in a heap lies on itself.
+
+```csharp
+_cloth = new Cloth(_coat.Design, slack, new() { Weight = .4f, LayerRoom = .01f });
+```
+
+- Use the drawn `thickness` or a little more, and less than the distance between two points. Points closer together along the cloth than twice this distance ignore each other.
+- All parts of one design count, including those that do not hang together. Two `Cloth` objects do not feel each other.
+- Layers grip each other with `Friction`.
+- Where the targets themselves cross, or something squeezes the cloth through itself, the layers let go of each other there and slide apart. That takes from a few ticks to a few seconds.
+- It is state like everything else: `Save`, `Load`, a seek and a teleport work as before, and the result is the same to the last bit on the desktop and in the browser.
 
 ## Teleport, pause and seek
 
@@ -103,7 +118,9 @@ When it comes back, the cloth starts from its targets and fades in the same way.
 
 ## Limits
 
-- Cloth does not collide with itself. Tight folds can pass through each other.
+- Layers can still cross when the wearer spins several times a second, and stay crossed until the cloth calms down.
+- A fading cloth moves toward its targets in a straight line, so its layers can cross on the way.
+- Two pieces of cloth do not collide with each other.
 - Colliders push points, not the triangles between them. Keep the points closer together than the thinnest collider.
 - Cloth does not push back. A cape does not slow its wearer.
 - The wind does not know about walls. Pass no wind for a flag indoors.
@@ -121,6 +138,17 @@ One tick on one core of the Linux container used for development, a flag in a st
 Short runs vary, as the first row shows. 200 points are enough for a flag or a coat that is not in close-up. Drawing uploads the changed vertices each frame.
 
 A body with many limbs costs less than their number suggests: each point only asks the capsules that it can reach in the tick, which never changes the result. The cloaks in [Oathbreaker](../samples/Oathbreaker), with 17 limbs under them, take a third less time that way. The solver has become faster since the table was measured: a cloak of 1,073 points with 18 limbs now takes 1.2 ms instead of 1.9, with the same folds to the last bit.
+
+`LayerRoom` costs more than the rest of the solver. It depends on how much of the cloth is close to itself. Measured the same way, with 6 steps:
+
+| Cloth | Points | Without | With `LayerRoom` |
+| --- | ---: | ---: | ---: |
+| A flag in the wind | 651 | 0.75 ms | 1.8 ms |
+| A sheet that falls over a ball | 625 | 0.43 ms | 2.2 ms |
+| A sheet in a heap on the ground | 625 | 0.44 ms | 8.7 ms |
+| A dense round cape that keeps turning | 1,425 | 1.5 ms | 12.7 ms |
+
+Give it to the cloth in close-up, and use a coarser cut for the rest. [Five capes of 495 points](hair-fur-skin.md#let-hair-move) take 20 ms together, which is more than a tick, so not every character in a crowd can have one.
 
 ## Verify
 

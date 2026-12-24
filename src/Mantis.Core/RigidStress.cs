@@ -26,13 +26,14 @@ public readonly record struct RigidStressReport(
 /// <summary>
 /// Repeatable rigid-body stress scenes: a tall stack, a pyramid, a pile of random convex hulls,
 /// a pile of compound bodies, projectiles against thin walls, a heavy impact into a resting stack, a
-/// suspended load, swinging doors, a mixed fall onto terrain that is then dug up and a truck on a rough trail. The load and the doors
+/// suspended load, swinging doors, a mixed fall onto terrain that is then dug up, a truck on a rough trail, a rough sea and a room of traps on a
+/// triangle mesh. The load and the doors
 /// overload their joints, break them and repair them.
 /// Each tick records penetration, tunneling and sleep, and the final digest shows reproducibility.
 /// </summary>
 public sealed class RigidStress
 {
-    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door", "hills", "trail", "water"];
+    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door", "hills", "trail", "water", "traps"];
 
     private readonly List<int> _tracked = [];
     private readonly List<Vector3> _start = [];
@@ -46,6 +47,8 @@ public sealed class RigidStress
     // Sets the controls before every tick.
     private Action<RigidStress>? _drive;
     private Buoyancy? _floats;
+    // Asks the world questions after every tick and folds the answers into a hash.
+    private Func<RigidStress, ulong>? _ask;
     private float _jointDrift, _jointAngle;
     private int _breaks, _recovered;
     private float _penetration;
@@ -71,6 +74,9 @@ public sealed class RigidStress
 
     public bool IsComplete => Tick >= Ticks;
 
+    /// <summary>A hash of the last tick's trigger events and query answers, or zero in a scene that asks nothing.</summary>
+    public ulong Answers { get; private set; }
+
     /// <summary>Bodies whose drift, escape and speed the report follows.</summary>
     public IReadOnlyList<int> Tracked => _tracked;
 
@@ -87,6 +93,7 @@ public sealed class RigidStress
         "hills" => Hills(),
         "trail" => Trail(),
         "water" => Sea(),
+        "traps" => Traps(),
         _ => throw new ArgumentException($"Unknown scenario '{name}'. Use {string.Join(", ", Names)}.", nameof(name))
     };
 
@@ -119,6 +126,7 @@ public sealed class RigidStress
         _floats?.Step();
         World.Step();
         Tick++;
+        Answers = _ask?.Invoke(this) ?? 0;
         var stats = World.Stats;
         // Contacts are measured before the solver runs, so they report the previous tick's result.
         _penetration = MathF.Max(_penetration, stats.MaxPenetration);
@@ -526,6 +534,120 @@ public sealed class RigidStress
             int id = run.Track(run.World.Add(RigidMotion.Dynamic, shapes, new(i % 6 * 3 - 20, 2 + i % 3, i / 6 * 3 - 6), random.Rotation()));
             run.World.SetVelocity(id, new(random.Range(-3, 3), random.Range(-8, 0), random.Range(-3, 3)));
         }
+        return run;
+    }
+
+    // Every shape falls into a bowl of triangles with a motor-driven blade, a piston, a welded gallows and a weight
+    // on a motor. Beams and plates report who touches them, and rays, casts and overlaps sweep the room.
+    private static RigidStress Traps()
+    {
+        static float Height(float x, float z) => .04f * (x * x + z * z) + (((int)MathF.Floor(x) + (int)MathF.Floor(z) & 1) == 0 ? .12f : 0);
+        const int half = 12;
+        const float cell = .5f;
+        var vertices = new List<Vector3>();
+        var indices = new List<int>();
+        for (int z = -half; z <= half; z++)
+            for (int x = -half; x <= half; x++) vertices.Add(new(x * cell, Height(x * cell, z * cell), z * cell));
+        for (int z = 0; z < 2 * half; z++)
+            for (int x = 0; x < 2 * half; x++)
+            {
+                int a = z * (2 * half + 1) + x, c = a + 2 * half + 1;
+                indices.AddRange([a, c, a + 1, a + 1, c, c + 1]);
+            }
+        // The lowest corner of the floor is at zero, so anything below it went through.
+        var run = new RigidStress("traps", 1500, Outside(6));
+        run.Bin(6);
+        var world = run.World;
+        const int Ghost = 1, Sensor = 2;
+        world.SetLayersMeet(Ghost, Ghost, false);
+        world.SetLayersMeet(Ghost, Sensor, false);
+        int floor = world.Add(RigidMotion.Static, [RigidShape.Triangles(new(vertices.ToArray(), indices.ToArray()))], default);
+
+        int blade = world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(1.6f, .12f, .05f), density: 4), RigidShape.Cylinder(.15f, .2f, default, new(.7071068f, 0, 0, .7071068f), 4)], new(0, 2.4f, 0));
+        int hinge = world.AddHinge(floor, blade, new(0, 2.4f, 0), Vector3.UnitZ);
+        int piston = world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.2f, .5f, .8f), density: 3)], new(-5, 1.9f, -2));
+        int slide = world.AddSlider(floor, piston, new(-5, 1.9f, -2), Vector3.UnitX, 0, 3);
+        int post = world.Add(RigidMotion.Dynamic, [RigidShape.Capsule(.6f, .15f)], new(4.5f, 3, 4.5f));
+        int arm = world.Add(RigidMotion.Dynamic, [RigidShape.Capsule(.5f, .1f, default, new(0, 0, .7071068f, .7071068f))], new(3.8f, 3.6f, 4.5f));
+        world.AddWeld(floor, post, new(4.5f, 2.4f, 4.5f));
+        world.AddWeld(post, arm, new(4.4f, 3.6f, 4.5f), breakTorque: 60);
+        int weight = world.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.3f, density: 3)], new(3, 4, -3));
+        int crane = world.AddMotor(floor, weight, 60, 20);
+
+        int beam = world.AddTrigger([RigidShape.Capsule(6, .02f, default, new(.7071068f, 0, 0, .7071068f))], new(-1.5f, .8f, 0), motion: RigidMotion.Kinematic, layer: Sensor);
+        world.SetVelocity(beam, new(.12f, 0, 0));
+        world.AddTrigger([RigidShape.Cylinder(.2f, 1)], new(0, .3f, 0));
+        world.AddTrigger([RigidShape.Box(new(1, 1, 6))], new(-4, 2, 0), layer: Sensor);
+
+        var random = new Lcg(0x54524150);
+        Span<Vector3> cloud = stackalloc Vector3[12];
+        for (int i = 0; i < 48; i++)
+        {
+            for (int k = 0; k < cloud.Length; k++) cloud[k] = new(random.Range(-.4f, .4f), random.Range(-.3f, .3f), random.Range(-.35f, .35f));
+            RigidShape[] shapes = (i % 6) switch
+            {
+                0 or 3 => [RigidShape.Capsule(random.Range(.1f, .4f), random.Range(.12f, .25f))],
+                1 or 4 => [RigidShape.Cylinder(random.Range(.08f, .3f), random.Range(.15f, .35f))],
+                2 => [RigidShape.Convex(ConvexHull.FromPoints(cloud))],
+                _ => [RigidShape.Capsule(.3f, .08f), RigidShape.Box(new(.2f, .1f, .15f), new(0, .4f, 0))]
+            };
+            int id = run.Track(world.Add(RigidMotion.Dynamic, shapes, new(i % 6 * 1.6f - 4, 3.6f + i / 24 * 1.5f, i / 6 % 4 * 1.8f - 2.7f), random.Rotation(), layer: i % 5 == 0 ? Ghost : 0));
+            world.SetVelocity(id, new(random.Range(-2, 2), random.Range(-8, 0), random.Range(-2, 2)));
+        }
+        // The machines run for ten seconds and stop, so that the pile can settle.
+        run._drive = r =>
+        {
+            if (r.Tick < 600)
+            {
+                r.World.RunJoint(hinge, r.Tick % 300 < 150 ? 5 : -5, 60);
+                r.World.RunJoint(slide, r.Tick % 240 < 120 ? 2 : -2, 200);
+                float round = r.Tick % 400 / 100f;
+                r.World.MoveMotor(crane, round < 2 ? new(3 - 3 * round, 2.6f, -3) : new(3 * round - 9, 2.6f, -3));
+            }
+            if (r.Tick == 600)
+            {
+                r.World.RunJoint(hinge, 0, 60);
+                r.World.RunJoint(slide, -1, 200);
+            }
+            if (r.Tick == 500) r.World.SetLayersMeet(Ghost, Ghost, true);
+        };
+        var hits = new List<RigidRayHit>();
+        var bodies = new List<int>();
+        run._ask = r =>
+        {
+            ulong hash = 14695981039346656037;
+            void Mix(uint value) => hash = (hash ^ value) * 1099511628211;
+            void Hit(in RigidRayHit hit)
+            {
+                foreach (float f in (ReadOnlySpan<float>)[hit.Fraction, hit.Point.X, hit.Point.Y, hit.Point.Z, hit.Normal.X, hit.Normal.Y, hit.Normal.Z])
+                    Mix(BitConverter.SingleToUInt32Bits(f));
+                Mix((uint)hit.Body);
+                Mix((uint)hit.Shape);
+            }
+            foreach (var e in r.World.TriggerEvents)
+            {
+                Mix((uint)e.Trigger);
+                Mix((uint)e.Body);
+                Mix(e.Entered ? 1u : 0);
+            }
+            float across = r.Tick % 120 * .08f - 4.8f;
+            r.World.CastRayAll(new(-5.9f, .9f, across), new(5.9f, .5f, -across), hits, new() { Triggers = true });
+            foreach (var hit in hits) Hit(hit);
+            RigidShape probe = (r.Tick % 4) switch
+            {
+                0 => RigidShape.Sphere(.3f),
+                1 => RigidShape.Capsule(.4f, .2f),
+                2 => RigidShape.Cylinder(.2f, .4f),
+                _ => RigidShape.Box(new(.3f, .2f, .5f))
+            };
+            var turn = RigidMath.Normalize(new Quaternion(across, 1, .5f, 2));
+            r.World.CastShapeAll(probe, new(across, 6, -3), new(-across, 0, 3), hits, turn);
+            foreach (var hit in hits) Hit(hit);
+            if (r.World.CastShape(probe, new(across, 6, 2), new(across, -1, 2), out var first, turn, new() { Layers = RigidFilter.Only(0) })) Hit(first);
+            r.World.Overlap(probe, new(across, .8f, across * .5f), bodies, turn);
+            foreach (int id in bodies) Mix((uint)id);
+            return hash;
+        };
         return run;
     }
 

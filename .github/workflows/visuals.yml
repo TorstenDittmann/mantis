@@ -72,6 +72,11 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
+      - name: Install Pillow for the JPEG textures of the photo scan
+        if: matrix.shard == 'geometry'
+        run: |
+          sudo apt-get install -y python3-pil
+          python3 -I -c "import PIL"
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
@@ -144,6 +149,12 @@ jobs:
       - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/detail-streaming-smoke.cs
+      - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/scan-smoke.cs
+      - name: Compare a photo scan drawn as clusters with every triangle of it on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/clusters-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -171,6 +182,9 @@ jobs:
       - name: Blow a flag, a coat and a net, teleport the coat, seek, and match the flag to the last bit on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/cloth-smoke.cs
+      - name: Turn and teleport a head with long hair and a cape, seek, let them rest, and match them to the last bit on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/hair-motion-smoke.cs
       - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/unlit-smoke.cs
@@ -243,6 +257,9 @@ jobs:
       - name: Load ground in view and compare the Wilderness' bookmarks on the desktop and in the browser
         if: matrix.shard == 'scenes'
         run: dotnet run tests/wilderness-smoke.cs
+      - name: Compare one picture of each season in Ridgeway on the desktop and in the browser
+        if: matrix.shard == 'input'
+        run: dotnet run tests/ridgeway-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
         run: dotnet run tests/pipeline-cache-smoke.cs
@@ -285,6 +302,9 @@ jobs:
       - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
         if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
+      - name: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/flood-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
@@ -330,6 +350,9 @@ jobs:
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'scenes'
         run: dotnet run tests/debug-smoke.cs
+      - name: Compare debug drawing on desktop and browser and capture a project's colliders, contacts and routes
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/debug-draw-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         if: matrix.shard == 'motion'
         run: dotnet run tests/pose-smoke.cs
@@ -342,6 +365,9 @@ jobs:
       - name: Repeat fast moving contacts in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/physics-web-smoke.cs
+      - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/game-feel-web-smoke.cs
       - name: Replay every rigid-body stress scene in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/rigid-stress-web-smoke.cs
@@ -354,6 +380,9 @@ jobs:
       - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
         if: matrix.shard == 'post'
         run: dotnet run tests/crosstown-smoke.cs
+      - name: Compare The Storm's lightning and burning pier on the desktop and in the browser, and its trip in WebAssembly
+        if: matrix.shard == 'weather'
+        run: dotnet run -c Release tests/storm-smoke.cs
       - name: Race Spanbreaker in WebAssembly, crash and fall off the bridge
         if: matrix.shard == 'web'
         run: dotnet run tests/spanbreaker-smoke.cs

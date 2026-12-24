@@ -24,6 +24,8 @@ public sealed class UiTexture
     internal int TexelBytes => Format == UiTextureFormat.Rgba ? 4 : 1;
     /// <summary>The unit quad that every interface batch of this texture draws.</summary>
     internal Mesh Quad { get; }
+    /// <summary>The render texture whose GPU copy hosts sample instead of Pixels.</summary>
+    internal RenderTexture? Feed { get; private init; }
 
     public UiTexture(int width, int height, UiTextureFormat format, byte[]? pixels = null)
     {
@@ -46,6 +48,16 @@ public sealed class UiTexture
     {
         ArgumentNullException.ThrowIfNull(atlas);
         return new UiTexture(atlas.Width, atlas.Height, UiTextureFormat.Rgba, atlas.Pixels);
+    }
+
+    /// <summary>
+    /// What a <see cref="CameraView"/> draws into <paramref name="view"/>, for <see cref="Hud"/> and widgets. Every call
+    /// returns the same texture. Tools without a GPU see opaque black.
+    /// </summary>
+    public static UiTexture FromView(RenderTexture view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return view.Interface ??= new UiTexture(view.Width, view.Height, UiTextureFormat.Rgba, view.Image.Pixels) { Feed = view };
     }
 
     /// <summary>Call after changing Pixels so hosts upload them again.</summary>

@@ -280,7 +280,8 @@ public partial class GpuHost
                 bloom != 0 ? new() { Texture = bloom, Sampler = _linearSampler } : new() { Texture = source, Sampler = _sampler },
                 new() { Texture = exposure != 0 ? exposure : source, Sampler = _sampler }
             ];
-            BindGPUFragmentSamplers(pass, 0, textures, 3);
+            BindGPUFragmentSamplers(pass, 0, textures, PostSamplers);
+            if (effect != null) BindScreenTextures(pass, effect);
             Push(commands, uniforms);
             if (effect != null) PushScreen(commands, effect, lens!.Value.Time);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
