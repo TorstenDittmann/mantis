@@ -4,6 +4,8 @@
 
 [![The ridge at sunrise, the climb, the close-up on the summit and the raised flag](../../docs/expedition.jpg)](../../docs/expedition.jpg)
 
+[Play it in the browser](https://warm-wave-8b0b.yeet.page), which needs WebGPU.
+
 A climber walks up a stony ridge before dawn, climbs a cliff while the sun rises and stands above the clouds. There the camera comes close to her face. Move at any moment and she is yours again, without a cut. A flag with the Appwrite logo at the cairn ends the expedition.
 
 One recorded route plays it in 1 minute 56 seconds.
