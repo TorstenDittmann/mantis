@@ -61,7 +61,7 @@ internal sealed class Lives
         if (world.Role is Job && world.Cues.Exists(c => c.Name == "drill")) _loops["drill"] = new("drill", null, 1, 1, 1, 1, 1); if (_loops.TryGetValue("drill", out var drill) && world.Role is Job) _loops["drill"] = drill with { Goal = drill.Level > .4f ? .35f : 0 };
         foreach (var (key, l) in _loops.ToArray()) { float level = l.Level + (l.Goal - l.Level) * (key.StartsWith("it_") ? .3f : key.StartsWith("pass-") ? l.Goal > l.Level ? .12f : .2f : _dark == 1 ? .2f : role == "Haul" ? .09f : .03f); if (level < .003f && l.Goal == 0) _loops.Remove(key); else _loops[key] = l with { Level = level }; }
 
-        if (Voices.Self(world) != "elder" && role != "Soar") Body(world, danger, life, holds);
+        if (Voices.Self(world) != "elder" && role is not ("Soar" or "Remember")) Body(world, danger, life, holds);
     }
 
     private void Step(World world, Being being, string kind, float pace)
