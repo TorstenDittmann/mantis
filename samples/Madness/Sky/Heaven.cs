@@ -28,10 +28,11 @@ internal sealed class Heaven
     private (int, int, int) _state = (-1, 0, 0); private EnvironmentMap? _around; private Task<EnvironmentMap>? _next; private (int, int, int) _wanted;
 
     /// <summary>After every tick: wind, and what was pressed into the snow.</summary>
-    public void Tick(World world)
+    /// <param name="reading">Somebody looks into the notebook: only the wind goes on.</param>
+    public void Tick(World world, bool reading = false)
     {
         if (_level != world.Level) { _level = world.Level; Tracks.Clear(); }
-        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; int steps = Tracks.Steps; Tracks.Tick(world); if (Tracks.Steps != steps && Tracks.Boots.Count > 0) { var (print, _) = Tracks.Boots[^1]; var toe = Vector2.Normalize(print.B - print.A); if (world.Level.Ground is { } land && Trail.Holds(world, new(print.B.X, land.Height(print.B.X, print.B.Y), print.B.Y))) Breath.Dust(world, new(print.B.X, land.Height(print.B.X, print.B.Y) + .06f, print.B.Y), new Vector3(toe.X, 0, toe.Y) * (.5f + .2f * world.Hero.Speed), .30f + .10f * MathF.Min(5, world.Hero.Speed)); } Mist.Tick(world); Breath.Tick(world, _wind);
+        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; if (reading) return; int steps = Tracks.Steps; Tracks.Tick(world); if (Tracks.Steps != steps && Tracks.Boots.Count > 0) { var (print, _) = Tracks.Boots[^1]; var toe = Vector2.Normalize(print.B - print.A); if (world.Level.Ground is { } land && Trail.Holds(world, new(print.B.X, land.Height(print.B.X, print.B.Y), print.B.Y))) Breath.Dust(world, new(print.B.X, land.Height(print.B.X, print.B.Y) + .06f, print.B.Y), new Vector3(toe.X, 0, toe.Y) * (.5f + .2f * world.Hero.Speed), .30f + .10f * MathF.Min(5, world.Hero.Speed)); } Mist.Tick(world); Breath.Tick(world, _wind);
     }
 
     private EnvironmentMap Around(in Air air)
@@ -47,7 +48,7 @@ internal sealed class Heaven
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
-        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
+        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
@@ -80,7 +81,7 @@ internal sealed class Heaven
         if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f);
         float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = Still ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
         // The eye adapts to what the lamp lights. A wall close by keeps its shapes, and the dark around it gets darker. By day the lamp gives way instead, or the whole tent would go dim.
-        float glare = world.Hero.Lit ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, deep), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float gives = 1 - .7f * deep; _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, air.Snow)); scene.HdrExposure = stops - _narrow * (1 - gives);
+        float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, deep), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float gives = 1 - .7f * deep; _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, air.Snow)); scene.HdrExposure = stops - _narrow * (1 - gives);
         if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
         float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
         scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };
@@ -89,8 +90,8 @@ internal sealed class Heaven
     /// <summary>After everything is drawn: lamps, snow in the air, and the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        var air = world.Air; float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
-        if (world.Hero.Lit) Torch(world, sight, _dim);
+        var air = world.Air; float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
+        if (Reading) Reader(world, sight); else if (world.Hero.Lit) Torch(world, sight, _dim);
         Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(sight), Beam(sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(sight), Beam(sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
         Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
         Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
@@ -114,6 +115,14 @@ internal sealed class Heaven
             float far = MathF.Max(.4f, hit.Fraction * 30), aim = .35f + .65f * MathF.Abs(Vector3.Dot(hit.Normal, ray)); sum += (k == 0 ? 520 : 260) * aim * .3f / MathF.PI / (far * far);
         }
         return sum / 5;
+    }
+
+    /// <summary>The notebook is open, so the torch hangs from a buttonhole and lights the page instead of the way.</summary>
+    public bool Reading { get; set; }
+    private static void Reader(World world, in Sight sight)
+    {
+        if (!world.Hero.Lit) return; float beat = 1 - .05f * MathF.Max(0, MathF.Sin(sight.Seconds * 23) * MathF.Sin(sight.Seconds * 3.1f)); var up = Vector3.Cross(Right(sight), sight.Forward); var from = sight.Eye - Right(sight) * .17f - up * .10f + sight.Forward * .10f;
+        sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .87f, .70f) * (.24f * beat), 6, Vector3.Normalize(sight.Forward * .24f + Right(sight) * .17f + up * .08f), .25f, 1.25f) with { Scatter = .1f }); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .6f - up * .5f, new Vector3(1, .82f, .60f) * (.10f * beat), 7) with { Scatter = 0, Specular = 0 });
     }
 
     // A beam with a hot middle and a wide weak rim. What it hits sends light back into the room, so that shapes beside the beam come out of the black.

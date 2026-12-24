@@ -14,10 +14,12 @@ public partial class GpuHost
     // docs/accumulation.md.
     private nint _accumulation, _accumulatePipeline, _accumulationSampler;
     private (int Width, int Height) _accumulationShape;
+    // What an effect with ResolveEffect.AtDistance draws, for the fog pass to blend over the world with fog of its own.
+    private nint _resolved;
     // One program per prepared resolve function and world format. Unused programs are released
     // after EvictionFrames, like screen and surface programs.
-    private readonly Dictionary<(ResolveShader Shader, GPUTextureFormat Format), (nint Handle, long Frame)> _resolvePipelines = [];
-    private readonly List<(ResolveShader, GPUTextureFormat)> _staleResolves = [];
+    private readonly Dictionary<(ResolveShader Shader, GPUTextureFormat Format, bool Apart), (nint Handle, long Frame)> _resolvePipelines = [];
+    private readonly List<(ResolveShader, GPUTextureFormat, bool)> _staleResolves = [];
     // Inverse camera, eye and time, sun, then eight parameters. Reused so a frame allocates nothing.
     private readonly Vector4[] _resolveUniforms = new Vector4[4 + 2 + ResolveShader.ParameterLimit];
 
@@ -43,16 +45,25 @@ public partial class GpuHost
     /// <summary>Accumulation draws submitted in the last frame.</summary>
     public int AccumulationDraws => _stats[(int)FrameStage.Accumulate].DrawCalls;
 
-    private long AccumulationBytes => _accumulation != 0 ? 8L * _accumulationShape.Width * _accumulationShape.Height : 0;
+    private long AccumulationBytes => _accumulation != 0 ? (_resolved != 0 ? 16L : 8L) * _accumulationShape.Width * _accumulationShape.Height : 0;
 
-    private void PrepareAccumulation(RenderPlan plan)
+    private void PrepareAccumulation(RenderPlan plan, Scene scene)
     {
         bool wanted = plan.Has(FrameStage.Accumulate);
         if (_accumulation != 0 && (!wanted || _accumulationShape != (RenderWidth, RenderHeight)))
         {
             ReleaseTarget(_accumulation);
             _accumulation = 0;
+            ReleaseTarget(_resolved);
+            _resolved = 0;
         }
+        bool apart = wanted && plan.Has(FrameStage.Atmosphere) && scene.Resolve is { DistanceLayer: not 0 };
+        if (!apart && _resolved != 0)
+        {
+            ReleaseTarget(_resolved);
+            _resolved = 0;
+        }
+        if (apart && _resolved == 0) _resolved = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
         if (wanted && _accumulation == 0)
         {
             _accumulation = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
@@ -126,12 +137,13 @@ public partial class GpuHost
         var effect = scene.Resolve!;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = _postColor != 0 ? _postColor : _color, LoadOp = GPULoadOp.Load, StoreOp = GPUStoreOp.Store
+            Texture = _resolved != 0 ? _resolved : _postColor != 0 ? _postColor : _color,
+            LoadOp = _resolved != 0 ? GPULoadOp.DontCare : GPULoadOp.Load, StoreOp = GPUStoreOp.Store
         }];
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            BindGPUGraphicsPipeline(pass, ResolvePipeline(effect.Shader));
+            BindGPUGraphicsPipeline(pass, ResolvePipeline(effect.Shader, _resolved != 0));
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
                 new() { Texture = _accumulation, Sampler = _accumulationSampler },
@@ -157,15 +169,15 @@ public partial class GpuHost
         finally { EndGPURenderPass(pass); }
     }
 
-    private nint ResolvePipeline(ResolveShader shader)
+    private nint ResolvePipeline(ResolveShader shader, bool apart)
     {
-        var key = (shader, _worldFormat);
+        var key = (shader, apart ? FloatColor : _worldFormat, apart);
         if (_resolvePipelines.TryGetValue(key, out var entry))
         {
             _resolvePipelines[key] = entry with { Frame = _surfaceFrame };
             return entry.Handle;
         }
-        nint handle = FullScreenPipeline(shader);
+        nint handle = FullScreenPipeline(shader, apart);
         _resolvePipelines.Add(key, (handle, _surfaceFrame));
         return handle;
     }
@@ -185,7 +197,8 @@ public partial class GpuHost
     private void ReleaseAccumulation()
     {
         ReleaseTarget(_accumulation);
-        _accumulation = 0;
+        ReleaseTarget(_resolved);
+        _accumulation = _resolved = 0;
         if (_accumulatePipeline != 0) ReleasePipeline(_accumulatePipeline);
         if (_accumulationSampler != 0) ReleaseGPUSampler(_device, _accumulationSampler);
         _accumulatePipeline = _accumulationSampler = 0;
@@ -260,10 +273,11 @@ public partial class GpuHost
     }
 
     // The atmosphere's full-screen vertex stage with a prepared resolve fragment, premultiplied over the world.
-    private nint FullScreenPipeline(ResolveShader shader) =>
-        Pooled(new("resolve", Format: _worldFormat, Shader: shader), () => BuildFullScreenPipeline(shader));
+    // Apart, it replaces what its own target held.
+    private nint FullScreenPipeline(ResolveShader shader, bool apart) =>
+        Pooled(new(apart ? "resolveapart" : "resolve", Format: apart ? FloatColor : _worldFormat, Shader: shader), () => BuildFullScreenPipeline(shader, apart));
 
-    private nint BuildFullScreenPipeline(ResolveShader shader)
+    private nint BuildFullScreenPipeline(ResolveShader shader, bool apart)
     {
         nint vertex = EngineShader("fog.vert", GPUShaderStage.Vertex, 0, 0), fragment = 0;
         try
@@ -276,7 +290,7 @@ public partial class GpuHost
             }
             var info = new GPUGraphicsPipelineCreateInfo
             {
-                Name = ProgramName("resolve", shader.Name, GPUSampleCount.SampleCount1, _worldFormat),
+                Name = ProgramName(apart ? "resolveapart" : "resolve", shader.Name, GPUSampleCount.SampleCount1, apart ? FloatColor : _worldFormat),
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -287,10 +301,10 @@ public partial class GpuHost
             };
             ReadOnlySpan<GPUColorTargetDescription> targets = [new()
             {
-                Format = _worldFormat,
+                Format = apart ? FloatColor : _worldFormat,
                 BlendState = new()
                 {
-                    EnableBlend = true,
+                    EnableBlend = !apart,
                     SrcColorBlendFactor = GPUBlendFactor.One, DstColorBlendFactor = GPUBlendFactor.OneMinusSrcAlpha,
                     SrcAlphaBlendFactor = GPUBlendFactor.Zero, DstAlphaBlendFactor = GPUBlendFactor.One,
                     ColorBlendOp = GPUBlendOp.Add, AlphaBlendOp = GPUBlendOp.Add

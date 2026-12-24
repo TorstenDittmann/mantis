@@ -20,10 +20,12 @@
     },
     "creatures_cilia": {
       "source": "creatures/cilia.glsl"
+    },
+    "creatures_hound": {
+      "source": "creatures/hound.glsl"
+    },
+    "creatures_houndfur": {
+      "source": "creatures/houndfur.glsl"
     }
-  },
-  "licenses": {
-    "creatures/hide-normal.jpg": "CC0, ambientCG Leather030",
-    "creatures/hide-data.jpg": "CC0, ambientCG Leather030"
   }
 }

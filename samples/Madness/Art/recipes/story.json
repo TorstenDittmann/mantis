@@ -33,13 +33,19 @@
           0,
           0,
           0
+        ],
+        "lies": [
+          0,
+          0,
+          0,
+          1
         ]
       },
       "textures": {
         "marks": "2d"
       }
     },
-    "story_leather": "story/leather.glsl"
+    "story_leather": { "source": "story/leather.glsl", "parameters": { "lies": [0, 0, 0, 1] } }
   },
   "licenses": {
     "story/hand.ttf": "Homemade Apple by Font Diner, Apache-2.0",
