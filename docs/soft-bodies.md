@@ -2,7 +2,7 @@
 
 [Engine overview](../README.md) · [Gloop sample](../samples/Gloop/README.md) · [Tests](../tests/Mantis.Tests/SoftWorldTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Cloth](cloth.md) · [Terrain](terrain.md)
 
-`SoftWorld` holds solid bodies that bend, squash and spring back: jelly, slime, tires, balloons, fruit and creatures. They keep their volume, collide with rigid bodies, terrain and each other, and move a drawn mesh of any detail. Everything runs on the CPU inside `OnTick` and is deterministic.
+`SoftWorld` holds solid bodies that bend, squash and spring back: jelly, slime, tires, balloons, fruit and creatures. They keep their volume, collide with rigid bodies, terrain, [caves](caves.md) and each other, and move a drawn mesh of any detail. Everything runs on the CPU inside `OnTick` and is deterministic.
 
 ![Jelly balls, one of which came through the gap between two posts, a ring that hangs from a hook and a green block of jelly that carries three crates](soft-bodies.jpg)
 

@@ -16,6 +16,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
 
+- [Caves and ground to sculpt](caves.md): smooth tunnels, overhangs and islands that stream, can be dug and filled, and carry rigid bodies and characters
+
 - [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
