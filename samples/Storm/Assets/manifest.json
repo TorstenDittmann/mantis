@@ -1,1 +1,121 @@
-{}
+{
+  "fonts": {
+    "text": "Prepared/2d2c4912162eaa41299aaf5063ecb92a26d76071fe6d1f77742b32c833daab99.woff2",
+    "title": "Prepared/0b281bf2f4179c06ba68f0a427f2341287c41eacc2ce9d534c6f5c513ac633fb.woff2"
+  },
+  "surfaces": {
+    "air": "Prepared/9f0ca11172bc8e0393a99949ba217914a56a29c72c6dc454c833dbe4fe2af85d.surface",
+    "bilge": "Prepared/ee3ce6d3ef9f19192764fd83aa6ce0a3f3afa80510c944fa7bdb5710ca883d27.surface",
+    "chart": "Prepared/f6a61958d6d7c76db0d3b874019db2b24d5230791ea007b82b562e420cd22e2b.surface",
+    "conning": "Prepared/d2b0636ecb18983d36478a2345113da4ca8027b888e09cb91a8d90308a3ec513.surface",
+    "container": "Prepared/7a4525daecd41884ef53bbcb61084d90669f835c01db3a768fab557bf29e903b.surface",
+    "dial": "Prepared/215dc13a11c9722573123873264867419c4db7be2acfb1671fa50017dcbd1a57.surface",
+    "glass": "Prepared/c1f0f81f2f47d2165c4f5656bf06a7b496eda71359ac57774a79b75efeb4e2b8.surface",
+    "glow": "Prepared/8b7be7f1514240a2dcbb15e8237ca7c9bfbe1f9eebf3368910ad62b77c8b64a8.surface",
+    "hull": "Prepared/b567a9401641d10e026e9dc69654dd46c0695242c1bc65450a0d4e84acee350f.surface",
+    "radar": "Prepared/464b4b86c84a3a90d18fafd418d01cd9dfa015ee5988fd18793bdf8deac757f0.surface",
+    "sea": "Prepared/a402b19c15168fcb5a9ffce591d2ce26292285cc04ff6a7188dee56e25cae86e.surface",
+    "sky": "Prepared/9c372489fe939cbb5d245a8867840ce51445bcca895f101401c2f798b82e317b.surface",
+    "splash": "Prepared/fb7ea968587db748db776fb61251f8efded258bd5d64ac4f75a66f9c0d848d9d.surface",
+    "spout": "Prepared/899322de6fda28fc0e548475271940f32959efc4cd09f03c06d04a46088e8e6b.surface",
+    "veil": "Prepared/d612e543864ba4bcde60e6e6802f9de02d506dec0760b96fa9b6d6b54eb841d1.surface"
+  },
+  "globals": {
+    "sea": [
+      1,
+      4350,
+      4700,
+      0.045
+    ],
+    "rogue": [
+      -1,
+      0,
+      0.02,
+      0
+    ],
+    "roguewhere": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "rogue2": [
+      -1,
+      0,
+      0.02,
+      0
+    ],
+    "rogue2where": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "dawn": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "mood": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "bolt": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bolt2": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "hull": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "hulltop": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "search": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "searchway": [
+      1,
+      0,
+      0,
+      0.99
+    ],
+    "fire": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "flood": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "wash": [
+      0,
+      1,
+      0,
+      0
+    ]
+  }
+}
