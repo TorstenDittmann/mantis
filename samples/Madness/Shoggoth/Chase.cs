@@ -25,8 +25,14 @@ internal sealed class Chase : Place
             if (world.Beings[i] is Shoggoth { Foe: true } it) it.Scent(Middle(world.Hero.Feet));
             else if (world.Beings[i] is Reach { Age: < 0 } arm) { var to = Exact.Lerp(arm.Hole, arm.End, .5f) - world.Hero.Feet; if (MathF.Abs(to.Y) < 3 && to.X * to.X + to.Z * to.Z < Early * Early) arm.Wake(world); }
         }
-        Charges(world); if (Prowls != null) Prowl(world, Prowls);
+        if (_taken != null && world.Role != _taken) world.Be(_taken); Charges(world); if (Prowls != null) Prowl(world, Prowls);
     }
+
+    // ---- Whoever it catches
+
+    private Taken? _taken;
+    /// <summary>It has the player. From now on nothing else happens until the light goes out.</summary>
+    public void Take(World world, Shoggoth it) { if (_taken == null) world.Be(_taken = new Taken(it)); }
 
     // ---- Arms
 
@@ -79,7 +85,7 @@ internal sealed class Chase : Place
         // The mist does not last.
         if (_long > 60 * 55) _sure = 150; if (_sure > 60) { _aim = hero.Feet; _bait = 0; }
         else if (_bait == 0 && it.Arrived) { _corner++; _aim = Corners[_corner % Corners.Length]; }
-        it.Act(_sure > 60 ? "hunt" : "search"); it.Go(_sure > 60 ? 3.1f : _bait > 0 ? 3.6f : 1.5f, _aim); if (_sure > 60 && far < 2.4f) world.Lose("caught");
+        it.Act(_sure > 60 ? "hunt" : "search"); it.Go(_sure > 60 ? 3.1f : _bait > 0 ? 3.6f : 1.5f, _aim); if (_sure > 60 && far < 2.4f) { Prowls = null; Take(world, it); }
     }
 
     // ---- The picture: signs at the forks, stones that fall
@@ -112,6 +118,29 @@ internal sealed class Chase : Place
     }
 }
 
+/// <summary>The end of somebody who was too slow. It is over him before he has turned round, waits for a breath with all of its eyes on him, and closes.</summary>
+internal sealed class Taken(Shoggoth it) : Role
+{
+    public const int Turned = 16, Looks = 62, Over = 88; private int _age; private Vector3 _from, _eye;
+    public override void Begin(World world) { if (_age > 0) return; _from = it.Feet; _eye = world.Hero.Eye; it.Rest(); it.Act("hunt"); it.Eyes = .62f; if (world.Find<Person>("danforth") is { } friend && world.Hero.Flat(friend.Feet) < 4) { var back = Direction(it.Yaw, 0); friend.Put(world.Hero.Feet + Scale(back, 1.6f), it.Yaw); } world.Say("catch", it.Head, world.Hero.Eye - it.Head, 2, it.Id); world.Say("stumble", world.Hero.Feet, Vector3.UnitY, 1, "hero"); }
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        var hero = world.Hero; _age++; var way = _eye - _from; way.Y = 0; float far = MathF.Max(.1f, Length(way)); way = Scale(way, 1 / far);
+        // Its front is a metre and a half before its feet.
+        float gap = _age < Looks ? 4.6f : 4.6f - 4.1f * MathF.Min(1, (_age - Looks) / 20f), t = Math.Clamp(_age / 14f, 0, 1); t = t * t * (3 - 2 * t); var at = _eye - Scale(way, _age < Looks ? far + (gap - far) * t : gap); it.Slide(new(at.X, _from.Y, at.Z)); it.Glare = Math.Clamp((_age - 20) / 40f, 0, .9f);
+        // He falls backward and looks up at it.
+        var to = Exact.Lerp(it.Feet, it.Head, .52f) - hero.Eye; double yaw = Math.Atan2(to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)), turn = yaw - hero.Yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; double pull = _age < Turned ? .2 : .12;
+        hero.Yaw += turn * pull; hero.Pitch += (pitch - hero.Pitch) * pull; float down = Math.Clamp(_age / 26f, 0, 1); down *= down; var (shake, _) = SinCos(_age * .9); hero.Eye = _eye - new Vector3(0, .78f * down, 0) + new Vector3(shake * .012f, 0, 0); hero.Roll = .14f * down; hero.Speed = 0;
+        if (_age == Looks) world.Say("engulf", hero.Eye, default, 3, it.Id); if (_age >= Over) world.Lose("caught");
+    }
+    // Its light flares up in his face.
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        var to = Vector3.Normalize(it.Feet + new Vector3(0, 2.3f, 0) - sight.Eye); float flare = Math.Clamp(_age / 30f, 0, 1) * (1 - Math.Clamp((_age - Looks) / 22f, 0, 1)); var side = Vector3.Normalize(Vector3.Cross(to, Vector3.UnitY));
+        sight.Lights.Add(LocalLight.Point(sight.Eye + side * .8f + new Vector3(0, .7f, 0), new Vector3(.75f, .9f, .5f) * 34 * flare, 9) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(sight.Eye - side * 1.1f - new Vector3(0, .3f, 0), new Vector3(.25f, .8f, .25f) * 16 * flare, 9) with { Scatter = 0 });
+    }
+}
+
 /// <summary>Both torches full on it. The player steps back and keeps the beam on the knot of eyes that wanders over its front. Held long enough, they all burst at once.</summary>
 /// <param name="friend">Who holds the second torch, or null.</param>
 internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
@@ -129,7 +158,7 @@ internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
         On = hero.Lit && Length(it.Feet - hero.Feet) < 11 && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? friend != null ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); it.Glare = Blind; if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
         // It shrinks from the light and comes on without it.
         var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On && gap < 7.5f ? "recoil" : "hunt"); if (!On || gap < 4.6f || gap > 5.4f) { float step = (On ? gap < 5 ? .9f : -MathF.Min(4.5f, gap - 5) : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
-        if (gap < 2.5f) world.Lose("caught");
+        if (gap < 3.5f) Chase.Of(world).Take(world, it);
     }
     public override CameraPose Eyes(World world) => _legs.Eyes(world);
     public override void Draw(Scene scene, World world, in Sight sight)
