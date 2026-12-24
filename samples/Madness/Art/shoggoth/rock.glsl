@@ -21,9 +21,10 @@ float star(vec2 p, float points) {
     float part = 6.28319 / points, a = mod(atan(p.x, p.y) + part * .5, part) - part * .5; vec2 q = length(p) * vec2(abs(sin(a)), cos(a)), tip = vec2(0., 1.), dent = .42 * vec2(sin(part * .5), cos(part * .5)), way = dent - tip, to = q - tip;
     float along = clamp(dot(to, way) / dot(way, way), 0., 1.); return length(to - way * along);
 }
+// How deep a mason has cut here, from 0 to 1: the star, a dot before each of its points, and a shallow border.
 float carved(vec2 p, vec4 sign) {
-    float line = smoothstep(.075, .02, star(p / .50, sign.x) - .01), part = 6.28319 / sign.x, a = mod(atan(p.x, p.y) + part * .5, part) - part * .5; vec2 q = length(p) * vec2(sin(a), cos(a)) - vec2(0., .60);
-    vec2 e = abs(p) - vec2(.66, .72); float frame = smoothstep(.022, .008, abs(max(e.x, e.y))); return max(max(line, smoothstep(.052, .034, length(q))), frame);
+    float line = 1. - smoothstep(.0, .105, star(p / .50, sign.x) - .012), part = 6.28319 / sign.x, a = mod(atan(p.x, p.y) + part * .5, part) - part * .5; vec2 q = length(p) * vec2(sin(a), cos(a)) - vec2(0., .60);
+    vec2 e = abs(p) - vec2(.665, .725); float frame = .35 * (1. - smoothstep(.0, .026, abs(max(e.x, e.y)))); return max(max(line, 1. - smoothstep(.022, .056, length(q))), frame);
 }
 void surface(inout Surface s, SurfaceInput i) {
     if (i.data.x > 1.5) {
@@ -31,20 +32,20 @@ void surface(inout Surface s, SurfaceInput i) {
         vec3 a = i.position, up = normalize(i.normal); vec3 wave = vec3(lumps(a * 9. + vec3(0., i.time * .12, 0.)), lumps(a * 11. + 7.), lumps(a * 10. + 13.)) - .5; up = normalize(up + wave * .5); float edge = 1. - max(dot(up, i.view), 0.);
         s.baseColor = vec3(.007, .010, .007) + thin(.5 + edge * 1.4 + lumps(a * 3.) * .9) * .030 * edge; s.metallic = .2; s.roughness = .07 + .08 * lumps(a * 30.); s.specular = 1.; s.normal = up; s.emissive = vec3(0.); s.occlusion = 1.; return;
     }
-    vec3 p = i.position, n = normalize(i.normal); bool slab = i.data.x > .5; float polish = slab ? .55 : i.color.r, e = .012 + .004 * distance(p, cameraPosition());
+    vec3 p = i.position, n = normalize(i.normal); bool slab = i.data.x > .5; float polish = slab ? .80 : i.color.r, e = .012 + .004 * distance(p, cameraPosition());
     vec3 q = p + (slab ? i.instance.y * 7. : 0.); float h = relief(q, polish); vec3 slope = vec3(relief(q + vec3(e, 0., 0.), polish), relief(q + vec3(0., e, 0.), polish), relief(q + vec3(0., 0., e), polish)) - h; slope /= e;
     // Layers of slate, bent by the weight of the land, with veins of quartz.
     float bent = p.y * 1.3 + p.x * .21 + lumps(p * .31) * 3.4 + lumps(p * 1.9) * .35, layer = noise2(vec2(bent * 2.7, 3.)) * .6 + noise2(vec2(bent * 9.1, 8.)) * .4, grain = lumps(p * 23.);
     float vein = smoothstep(.028, .0, abs(lumps(p * .47 + 60.) - .5 + (lumps(p * 3.1) - .5) * .11)) * smoothstep(.45, .6, lumps(p * .8 + 9.));
     vec3 color = mix(vec3(.040, .047, .049), vec3(.125, .128, .115), layer * layer * 1.5) * (.75 + .5 * grain); color = mix(color, vec3(.33, .34, .30), vein * .75); color *= mix(1.25, .8, polish);
     float rough = mix(.88 - .2 * layer, .17 + .20 * lumps(p * 1.3 + 30.) + .15 * layer, polish);
-    if (!slab && polish > .01) {
+    if (polish > .01) {
         vec3 gx = clamp(dFdx(p), -4., 4.), gy = clamp(dFdy(p), -4., 4.), w = abs(n); w *= w; w *= w; w = max(w - .3 * max(w.x, max(w.y, w.z)), vec3(0.)); w /= w.x + w.y + w.z; vec3 c = vec3(0.), bend = vec3(0.), d; float r = 0., high = 0.;
         if (w.x > 0.) { c += w.x * SLATE(stone, p.zy, zy); d = SLATE(stonedata, p.zy, zy); bend += w.x * vec3(0., d.y - .5, d.x - .5); high += w.x * d.z; r += w.x * SLATE(worn, p.zy, zy).r; }
         if (w.y > 0.) { vec2 at = p.zx + 1.7; c += w.y * SLATE(stone, at, zx); d = SLATE(stonedata, at, zx); bend += w.y * vec3(d.y - .5, 0., d.x - .5); high += w.y * d.z; r += w.y * SLATE(worn, at, zx).r; }
         if (w.z > 0.) { vec2 at = p.xy + 2.9; c += w.z * SLATE(stone, at, xy); d = SLATE(stonedata, at, xy); bend += w.z * vec3(d.x - .5, d.y - .5, 0.); high += w.z * d.z; r += w.z * SLATE(worn, at, xy).r; }
-        // As in the tunnel: green-black, nearly a mirror, with light and dark over metres.
-        float shade = dot(c, vec3(.3, .6, .1)), wide = lumps(p * .37 + 12.); c = mix(vec3(shade), c, 1.15) * mix(vec3(.84, .94, .84), vec3(1.02, 1.04, .97), smoothstep(.03, .16, shade)) * (.95 + .9 * wide);
+        // As in the tunnel: grey-black, nearly a mirror, with light and dark over metres.
+        float shade = dot(c, vec3(.3, .6, .1)), wide = lumps(p * .37 + 12.); c = mix(vec3(shade), c, .30) * mix(vec3(.31, .32, .35), vec3(.40, .39, .38), smoothstep(.03, .16, shade)) * (.95 + .9 * wide);
         color = mix(color, c, polish); rough = mix(rough, clamp(r * .60 + .10 * (lumps(p * 1.3 + 30.) - .4), .08, 1.), polish); slope = mix(slope, slope * .8 + bend * 2.6, polish);
     }
     // Slime: a thin skin that lies in pools on the floor, hangs from the roof and shimmers like oil.
@@ -53,9 +54,13 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(color, color * .55 + mix(vec3(.5), shine, .45) * vec3(.030, .040, .034), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
     vec3 glow = vec3(0.);
     if (slab) {
-        // The line is cut into the slab and filled with something pale.
-        vec2 at = i.uv; float line = carved(at, i.instance), px = .006; vec2 side = vec2(carved(at + vec2(px, 0.), i.instance), carved(at + vec2(0., px), i.instance)) - line; vec3 right = normalize(cross(vec3(0., 1., 0.), n)); bool face = abs(at.x) < .75 && i.color.g > .5;
-        if (face) { float left = smoothstep(.25, .5, lumps(p * 7. + i.instance.y)); color = mix(color, vec3(.52, .53, .46) * (.7 + .5 * grain), line * left); rough = mix(rough, .6, line); slope -= (right * side.x + vec3(0., side.y, 0.)) * 1.1; }
+        // Cut a thumb deep. Its upper edge throws a shadow into it, and frost has settled on the slope that looks up.
+        vec2 at = i.uv; vec3 right = normalize(cross(vec3(0., 1., 0.), n)); bool face = abs(at.x) < .75 && i.color.g > .5; color *= vec3(.62, .56, .56) * (.8 + .5 * lumps(p * 5.));
+        if (face) {
+            at += (vec2(lumps(p * 31.), lumps(p * 31. + 9.)) - .5) * .014; float line = carved(at, i.instance), px = .008; vec2 side = vec2(carved(at + vec2(px, 0.), i.instance), carved(at + vec2(0., px), i.instance)) - line; side /= px;
+            float worn2 = smoothstep(.12, .42, lumps(p * 5.3 + i.instance.y * 3.)), cut = line * worn2, looks = clamp(.5 + side.y * .06, 0., 1.), rime = smoothstep(.25, .75, line) * mix(.03, 1., smoothstep(.35, .8, looks)) * smoothstep(.22, .50, lumps(p * 19.) * .6 + lumps(p * 47.) * .4) * worn2;
+            color *= 1. - .80 * smoothstep(.05, .5, cut); color = mix(color, vec3(.44, .47, .49) * (.6 + .7 * grain), rime * .85); rough = mix(rough, .85, smoothstep(.1, .5, cut)); film *= 1. - cut; slope += (right * side.x + vec3(0., side.y, 0.)) * -.085 * worn2; s.metallic *= 1. - cut;
+        }
     } else if (dots.w > 0.) {
         // Groups of dots, as the Old Ones write them. These run.
         vec3 to = p - dots.xyz; vec2 at = vec2(abs(n.x) > abs(n.z) ? to.z : to.x, to.y); float near = 1. - smoothstep(dots.w * .8, dots.w, abs(at.x)); near *= 1. - smoothstep(dots.w * .42, dots.w * .5, abs(at.y));

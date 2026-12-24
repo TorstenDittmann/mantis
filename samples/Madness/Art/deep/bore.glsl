@@ -118,7 +118,7 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // Wet slate is nearly black. What one sees of it is what it mirrors, so the light keeps to the edges and the ripples.
     float shade = dot(color, vec3(.3, .6, .1));
-    color = mix(vec3(shade), color, 1.15) * mix(vec3(.84, .94, .84), vec3(1.02, 1.04, .97), smoothstep(.03, .16, shade));
+    color = mix(vec3(shade), color, .30) * mix(vec3(.31, .32, .35), vec3(.40, .39, .38), smoothstep(.03, .16, shade));
     rough = mix(rough, rough * .72, polish);
 
     // Water. It stands in the hollows of the floor, hangs in beads on the walls, and runs down in threads.
