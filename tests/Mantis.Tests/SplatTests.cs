@@ -257,6 +257,7 @@ public sealed class SplatTests
     [Fact]
     public void CoarseLevelsKeepShapeAndColor()
     {
+        const float Covered = .9f * 5 * 5;
         var cloud = SplatCloud.Build(Wall(256));
         Assert.Equal([65536, 16384, 4096, 1024], cloud.Detail.Select(static d => d.Splats));
         for (int l = 1; l < 4; l++)
@@ -264,6 +265,8 @@ public sealed class SplatTests
             // One step quadruples the area of a splat, so it moves the finer ones by about half its width.
             Assert.InRange(cloud.Detail[l].Error, cloud.Detail[l - 1].Error * 1.5f, 8f / 256 * (1 << l) * 2);
             var level = cloud.Unpack(l);
+            // A wall stays a wall: together the splats cover as much as before.
+            Assert.InRange(Enumerable.Range(0, level.Count).Sum(i => level.Opacities[i] * level.Scales[i].X * level.Scales[i].Y), .9f * Covered, 1.1f * Covered);
             for (int i = 0; i < level.Count; i++)
             {
                 Assert.True(MathF.Abs(level.Positions[i].Z) < .001f && Spread(level, i, Vector3.UnitZ).Length() < .01f);

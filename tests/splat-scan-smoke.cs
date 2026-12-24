@@ -15,7 +15,7 @@ double[] middle = [.1, .35, 0];
 (string Name, double[] Eye, double Error, double Least)[] views =
 [
     ("front", [0, 1.2, 4.2], 0, 34), ("right", [4.2, 1, .4], 0, 34), ("back", [-.6, 1.4, -4], 0, 34), ("left", [-4, 1, -.6], 0, 34),
-    ("above", [.4, 4.6, .8], 0, 34), ("close", [.9, .9, 1.7], 0, 27.5), ("far", [6, 5, 14], 1, 40)
+    ("above", [.4, 4.6, .8], 0, 34), ("close", [.9, .9, 1.7], 0, 27.5), ("far", [6, 5, 14], 1, 44)
 ];
 
 return await Check.Run(async () =>

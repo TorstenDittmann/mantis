@@ -47,7 +47,7 @@ internal static class SplatMerge
         var (positions, rotations, scales) = (new Vector3[count], new Quaternion[count], new Vector3[count]);
         var (opacities, colors, harmonics) = (new float[count], new Vector3[count], new Vector3[count * each]);
         var moved = new float[source.Count];
-        Span<double> c = stackalloc double[6];
+        Span<double> c = stackalloc double[6], between = stackalloc double[6];
         for (int m = 0; m < count; m++)
         {
             int first = 4 * m, last = Math.Min(first + 4, source.Count);
@@ -65,23 +65,49 @@ internal static class SplatMerge
             for (int k = 0; k < each; k++) harmonics[m * each + k] /= total;
             // The covariance of the sum: that of each splat, and that of their centers.
             c.Clear();
+            between.Clear();
             for (int i = first; i < last; i++)
             {
                 double weight = (source.Opacities[i] * Area(source.Scales[i]) + 1e-20f) / total;
                 var offset = source.Positions[i] - center;
                 moved[i] = offset.Length();
-                Add(c, offset, weight);
+                Add(between, offset, weight);
                 var axes = Matrix4x4.CreateFromQuaternion(source.Rotations[i]);
                 Add(c, new Vector3(axes.M11, axes.M12, axes.M13) * source.Scales[i].X, weight);
                 Add(c, new Vector3(axes.M21, axes.M22, axes.M23) * source.Scales[i].Y, weight);
                 Add(c, new Vector3(axes.M31, axes.M32, axes.M33) * source.Scales[i].Z, weight);
             }
-            (scales[m], rotations[m]) = Axes(c);
+            (scales[m], rotations[m]) = Joined(c, between, 1);
+            // A splat cannot cover more than fully. Side by side, four opaque splats fill a wider area than the exact sum has,
+            // and a wall would let light through. Move the centers apart until the splat covers what they did.
+            if (Area(scales[m]) < total)
+            {
+                double low = 1, high = Widest;
+                (scales[m], rotations[m]) = Joined(c, between, high);
+                for (int step = 0; step < 6 && Area(scales[m]) != total; step++)
+                {
+                    double middle = (low + high) / 2;
+                    var (s, r) = Joined(c, between, middle);
+                    if (Area(s) < total) low = middle;
+                    else (high, scales[m], rotations[m]) = (middle, s, r);
+                }
+            }
             (positions[m], colors[m]) = (center, color / total);
             opacities[m] = MathF.Min(1, total / MathF.Max(Area(scales[m]), 1e-20f));
         }
         Array.Sort(moved);
         return (new(positions, rotations, scales, opacities, colors, harmonics) { Linear = source.Linear }, moved[(moved.Length - 1) * 9 / 10]);
+    }
+
+    // How far the centers may move apart, as a factor for their variance. A square lattice whose splats overlap by a usual
+    // amount keeps its look with this one. More would blur stacks of splats that already overlap a lot.
+    private const double Widest = 4.6;
+
+    private static (Vector3, Quaternion) Joined(ReadOnlySpan<double> within, ReadOnlySpan<double> between, double apart)
+    {
+        Span<double> sum = stackalloc double[6];
+        for (int k = 0; k < 6; k++) sum[k] = within[k] + apart * between[k];
+        return Axes(sum);
     }
 
     private static float Area(Vector3 s) => s.X * s.Y + s.Y * s.Z + s.Z * s.X;

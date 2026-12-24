@@ -4,7 +4,7 @@ Mantis draws splats that were trained from photos. Few of those have a free lice
 splats from such a scan: one per lattice cell of its surface, so that a wall seen at an angle still gets its share. The
 result shows no more than the texture of the scan did, and nothing in it depends on the view.
 
-Usage: python3 -I tools/scan_to_splats.py SCAN OUT.ply --spacing METRES [--crop X Y Z X Y Z] [--saturation S] [--gain G]
+Usage: python3 -I tools/scan_to_splats.py SCAN OUT.ply --spacing METRES [--crop X Y Z X Y Z] [--textured]
 Needs numpy and Pillow. Lengths are in the units of the scan.
 """
 import argparse
@@ -90,6 +90,8 @@ def load(path):
         world = parent @ local(node)
         if "mesh" in node:
             for part in doc["meshes"][node["mesh"]]["primitives"]:
+                if part.get("mode", 4) != 4 or "indices" not in part:
+                    continue  # Loose points and lines have no surface.
                 at = part["attributes"]
                 positions = read(at["POSITION"]) @ world[:3, :3].T + world[:3, 3]
                 faces = read(part["indices"]).reshape(-1, 3)
@@ -205,14 +207,15 @@ def main():
     parser.add_argument("out")
     parser.add_argument("--spacing", type=float, required=True, help="distance between splats, in units of the scan")
     parser.add_argument("--crop", type=float, nargs=6, metavar=("X", "Y", "Z", "X2", "Y2", "Z2"))
-    parser.add_argument("--saturation", type=float, default=1)
-    parser.add_argument("--gain", type=float, default=1)
+    parser.add_argument("--textured", action="store_true", help="leave out parts without a texture, such as a pedestal")
     o = parser.parse_args()
     if not o.spacing > 0:
         parser.error("--spacing must be positive")
 
     found = []
     for triangles, uvs, pixels in load(o.scan):
+        if o.textured and pixels.size == 3:
+            continue
         if o.crop:
             inside = ((triangles.max(1) >= o.crop[:3]) & (triangles.min(1) <= o.crop[3:])).all(1)
             triangles, uvs = triangles[inside], uvs[inside]
@@ -270,8 +273,6 @@ def main():
     for _ in range(4):
         shown += target - (shown + sum(w * shown[n] for n, w in pull)) / total
         shown = shown.clip(0, 1)
-    gray = shown @ [.299, .587, .114]
-    shown = ((gray[:, None] + (shown - gray[:, None]) * o.saturation) * o.gain).clip(0, 1)
 
     names = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
     rows = np.concatenate([at, (shown - .5) / .28209479177387814, np.full((len(at), 1), 4.6), np.log(scales), rotation], 1).astype("<f4")
