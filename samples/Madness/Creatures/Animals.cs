@@ -1,8 +1,39 @@
 using System.Numerics;
+using Mantis.Rendering;
+using static MantisProject.Exact;
 
 namespace MantisProject;
 
-/// <summary>A penguin: a small one at the shore, or one of the six-foot blind white ones in the deep.</summary>
-internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind = false) : Being(id, feet, yaw) { public override float Tall => blind ? 1.85f : .7f; protected override (float, Vector3) Grey => (blind ? .75f : .3f, blind ? new(.85f, .84f, .80f) : new(.10f, .11f, .13f)); }
+/// <summary>
+/// A penguin: a small one at the shore, or one of the six-foot blind white ones in the deep. Acts: "call", "fear", "sleep", "peck", "bite", "preen" and
+/// "dead". It waddles by itself, as fast as it is moved, and turns its head toward what it hears.
+/// </summary>
+internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind = false) : Being(id, feet, yaw)
+{
+    public override float Tall => blind ? 1.85f : .7f;
+    public override float Girth => blind ? .34f : .15f;
+    protected override (float, Vector3) Grey => (blind ? .75f : .3f, blind ? new(.85f, .84f, .80f) : new(.10f, .11f, .13f));
+    private static int Seed(string id) { int h = 7; foreach (char c in id) h = (h * 31 + c) % 9973; return h; }
+
+    /// <summary>What it listens to. Without it, a blind one listens to the player who comes near.</summary>
+    public Vector3? Hark { get; set; }
+    /// <summary>How wet it is, from 0 to 1.</summary>
+    public float Wet { get; set; }
+
+    public override void Tick(World world)
+    {
+        base.Tick(world); var eye = world.Hero.Eye; float far = Length(eye - Head); _motion.Tick(new(Feet, Yaw, Doing, Since, Hark ?? (far < (blind ? 7 : 4) ? eye : null), Dead, blind), at => world.Level.Floor(at, .5f, 1));
+    }
+    public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Jolt(hit.Way); _blood = MathF.Min(1, _blood + .4f); return felt; }
+
+    private readonly BirdMotion _motion = new(Seed(id)); private readonly SkinPose?[] _poses = new SkinPose?[3]; private readonly float _own = Seed(id) * .37f % 1; private float _blood;
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); float far = Vector3.Distance(at, sight.Eye), turn = to.Turn - from.Turn, size = Tall / BirdBody.Tall; if (far > 500) return; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau;
+        int kind = far < 4.5f * size + 1 ? 0 : far < 16 * size + 2 ? 1 : 2; var pose = _poses[kind] ??= (kind == 0 ? BirdLook.Near : kind == 1 ? BirdLook.Middle : BirdLook.Far).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
+        // No two are as tall or as fat.
+        float high = size * (.94f + .11f * _own), wide = size * (blind ? .92f + .16f * (_own * 7 % 1) : 1.12f); pose.AddTo(scene, Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(blind ? 0 : 1, _blood, Wet, _own)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
+    }
+}
 
 internal sealed class Seal(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw) { public override float Tall => .7f; protected override (float, Vector3) Grey => (1.6f, new(.20f, .19f, .18f)); }
