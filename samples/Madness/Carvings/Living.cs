@@ -70,6 +70,7 @@ internal static class Living
         /// <summary>What came from outside: the same matter, but green and dark, with gold in its wounds.</summary>
         public void Foreign(Scene scene, float hurt, string id) { int step = (int)(Math.Clamp(hurt, 0, 1) * 8); if (!Wounds.TryGetValue(step, out var skin)) Wounds[step] = skin = Of("carving_mass").With("alive", new Vector4(1, 1, step / 8f, 0)); Draw(scene, 1, id, skin); }
         private static readonly Dictionary<int, ShaderMaterial> Wounds = [];
+        public void Young(Scene scene, string id) => Draw(scene, 1, id, Pale ??= Of("carving_mass").With("alive", new Vector4(1, 0, 0, 1))); private static ShaderMaterial? Pale;
         public void Draw(Scene scene, float alive, string id, ShaderMaterial? own = null)
         {
             var skin = own != null ? own : alive < 0 ? _nothing ??= Of("carving_mass").With("alive", new Vector4(-1, 0, 0, 0)) : Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
