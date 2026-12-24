@@ -14,7 +14,7 @@ void surface(inout Surface s, SurfaceInput i) {
     bool arm = i.data.x > 1.5 && i.data.x < 3.5, bulb = i.data.x > 3.5; const float amount = .10; float thick = amount * size1, flesh = tissue(hull, i.color.xyz, front, i.data.z, slip.xyz), e = .012 + .003 * distance(q, cameraPosition());
     Foam f = foam(q, n, high, flesh * thick + (arm ? sinew * size1 : 0.), i.color.xyz, i.data.z, front, i.data.w, slip.xyz, i.time, false);
     // An eye that an arm has made for itself. It is one bubble and nothing else.
-    if (bulb) { f.sum = 1.; f.way = normalize(q - i.color.xyz); f.best = softness * size1; f.second = -1.; f.centre = i.color.xyz; f.radius = i.data.y; f.id = vec3(.31, look.x * .5, .37); f.age = .3 + .4 * i.data.z; f.tone = .4; f.lamp = 0.; }
+    if (bulb) { f.sum = 1.; f.way = normalize(q - i.color.xyz); f.best = softness * size1; f.second = -1.; f.centre = i.color.xyz; f.radius = i.data.y; f.id = vec3(fract(i.data.y * 9.7), look.x * .5, .37); f.age = .3 + .4 * i.data.z; f.tone = .4; f.lamp = 0.; }
     vec3 pull = vec3(tissue(hull + vec3(e, 0., 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., e, 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., 0., e), i.color.xyz, front, i.data.z, slip.xyz)) - flesh; pull *= thick / e;
     // How much of a bubble this is, and how much the flesh between them.
     float inside = smoothstep(-softness * 1.3, softness * .3, f.best / size1);
@@ -65,11 +65,13 @@ void surface(inout Surface s, SurfaceInput i) {
     // Whatever light falls on it stays in it. Only the wet film gives some of it back.
     s.baseColor *= arm ? .16 : .20;
     // An eye. It opens, looks for you, and is gone.
-    float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
+    float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * (bulb ? 1. : smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3));
     if (eye * wake > .01) {
         vec3 to = normalize(gaze.xyz - f.centre), stray = (hash33(floor(vec3(i.time * (.7 + f.id.x) + f.id.z * 9., f.id.xy * 60.))) - .5); to = normalize(to + stray * (1. - gaze.w) * 1.6 + stray * .10);
         // The lids are part of the skin and draw back.
-        float off = acos(clamp(dot(dir, normalize(to + n * .35)), -1., 1.)), lid = wake * mix(.45, 1.05, fract(f.id.z * 5.1)), bare; lid *= 1. - .7 * look.z * (1. - look.w) * smoothstep(.15, .6, fract(f.id.x * 17.)); lid = mix(lid, 1.25, look.w); bare = (1. - smoothstep(lid - .10, lid, off)) * smoothstep(.02, .2, lid);
+        // On an eye that stands out they close from above and below, so that it is an eye and not a ball.
+        vec3 middle = normalize(to + n * (bulb ? 0. : .35)); float off = acos(clamp(dot(dir, middle), -1., 1.)); if (bulb) { vec3 out_ = dir - middle * dot(dir, middle); off *= 1. + .75 * abs(out_.y) / (length(out_) + .001); }
+        float lid = wake * mix(.45, 1.05, fract(f.id.z * 5.1)), bare; lid *= 1. - .7 * look.z * (1. - look.w) * smoothstep(.15, .6, fract(f.id.x * 17.)); lid = mix(lid, 1.25, look.w); bare = (1. - smoothstep(lid - .10, lid, off)) * smoothstep(.02, .2, lid);
         // The ball behind the clear skin.
         float br = r * .80; vec3 o = q - f.centre; float b = dot(o, into), c = dot(o, o) - br * br, d = b * b - c; vec3 e = d > 0. ? normalize(o + into * (-b - sqrt(d))) : dir;
         float a = acos(clamp(dot(e, to), -1., 1.)); vec3 u = normalize(cross(to, vec3(.12, 1., .07))), w = cross(u, to); vec2 on = vec2(dot(e, u), dot(e, w)); float angle = atan(on.y, on.x);

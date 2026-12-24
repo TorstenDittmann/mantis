@@ -114,6 +114,7 @@ internal sealed class CrackedRoof
                 var fire = split - right * (.14f + .12f * left) + new Vector3(0, .03f + .05f * left, 0); _sparks[i] ??= new(Sparks, (uint)(90 + i), fire, sight.Seconds - .3f); _sparks[i]!.Position = fire; _sparks[i]!.Advance(sight.Seconds); _sparks[i]!.Draw(scene); sight.Lights.Add(LocalLight.Point(fire, new Vector3(1, .62f, .26f) * (3 + 1.6f * MathF.Sin(sight.Seconds * 47) * MathF.Sin(sight.Seconds * 31)), 6) with { Scatter = .4f }); continue;
             }
             float open = i == shut ? Gap(age) : 0, through = i == 2 && broke >= 0 ? MathF.Max(0, sight.Tick - broke + sight.Blend) / 60 : -1;
+            if (open > .01f && through < 0) Peep.Draw(scene, sight, Way.At(s + .9f) + way * Pushed(age, GapHigh, .5f) + new Vector3(0, GapHigh, 0), way, GapWide, GapTall, open, sight.Eye);
             var groups = Heap.GroupBy(h => h.Kind); foreach (var group in groups)
             {
                 var list = new List<Instance>(); foreach (var h in group)
