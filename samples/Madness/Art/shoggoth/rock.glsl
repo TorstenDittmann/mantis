@@ -1,0 +1,49 @@
+// The rock of the burrows. A body fifteen feet wide has slid through them for a hundred million years, so it is as smooth as glass, and wet.
+// Vertex colour: r how polished it is. Kind of the instance: 0 rock, 1 a slab with a sign, whose instance colour is (points of its star, seed).
+//   dots   where on a wall something has written with slime, and how far that reaches
+//   trail  where the shoggoth is, and how much slime lies there
+float lumps(vec3 p) { return .5 * (noise2(p.xy + p.z * .73) + noise2(p.yz * 1.03 - p.x * .61 + 17.)); }
+// Metres that the surface stands out.
+float relief(vec3 p, float polish) {
+    float soft = lumps(p * .9) * .16 + lumps(p * 2.3 + 5.) * .035;
+    if (polish > .99) return soft + lumps(p * 9.) * .0016;
+    float edge = abs(lumps(p * 1.7 + 3.) - .5) * 2., crack = smoothstep(.05, 0., abs(lumps(p * 1.1 + 40.) - .5));
+    float raw = lumps(p * 1.3) * .22 + (1. - edge) * .12 + lumps(p * 6.1) * .05 + lumps(p * 17.) * .018 + lumps(p * 43.) * .007 - crack * .06;
+    return mix(raw, soft, polish);
+}
+vec3 thin(float t) { return .5 + .5 * cos(6.2832 * (t * vec3(1., 1.22, 1.48) + vec3(0., .02, .08))); }
+// A star with this many points: the distance to its outline, in units of its radius.
+float star(vec2 p, float points) {
+    float part = 6.28319 / points, a = mod(atan(p.x, p.y) + part * .5, part) - part * .5; vec2 q = length(p) * vec2(abs(sin(a)), cos(a)), tip = vec2(0., 1.), dent = .42 * vec2(sin(part * .5), cos(part * .5)), way = dent - tip, to = q - tip;
+    float along = clamp(dot(to, way) / dot(way, way), 0., 1.); return length(to - way * along);
+}
+float carved(vec2 p, vec4 sign) {
+    float line = smoothstep(.075, .02, star(p / .50, sign.x) - .01), part = 6.28319 / sign.x, a = mod(atan(p.x, p.y) + part * .5, part) - part * .5; vec2 q = length(p) * vec2(sin(a), cos(a)) - vec2(0., .60);
+    vec2 e = abs(p) - vec2(.66, .72); float frame = smoothstep(.022, .008, abs(max(e.x, e.y))); return max(max(line, smoothstep(.052, .034, length(q))), frame);
+}
+void surface(inout Surface s, SurfaceInput i) {
+    vec3 p = i.position, n = normalize(i.normal); bool slab = i.data.x > .5; float polish = slab ? .55 : i.color.r, e = .012 + .004 * distance(p, cameraPosition());
+    vec3 q = p + (slab ? i.instance.y * 7. : 0.); float h = relief(q, polish); vec3 slope = vec3(relief(q + vec3(e, 0., 0.), polish), relief(q + vec3(0., e, 0.), polish), relief(q + vec3(0., 0., e), polish)) - h; slope /= e;
+    // Layers of slate, bent by the weight of the land, with veins of quartz.
+    float bent = p.y * 1.3 + p.x * .21 + lumps(p * .31) * 3.4 + lumps(p * 1.9) * .35, layer = noise2(vec2(bent * 2.7, 3.)) * .6 + noise2(vec2(bent * 9.1, 8.)) * .4, grain = lumps(p * 23.);
+    float vein = smoothstep(.028, .0, abs(lumps(p * .47 + 60.) - .5 + (lumps(p * 3.1) - .5) * .11)) * smoothstep(.45, .6, lumps(p * .8 + 9.));
+    vec3 color = mix(vec3(.040, .047, .049), vec3(.125, .128, .115), layer * layer * 1.5) * (.75 + .5 * grain); color = mix(color, vec3(.33, .34, .30), vein * .75); color *= mix(1.25, .8, polish);
+    float rough = mix(.88 - .2 * layer, .17 + .20 * lumps(p * 1.3 + 30.) + .15 * layer, polish);
+    // Slime: a thin skin that lies in pools on the floor, hangs from the roof and shimmers like oil.
+    float wet = lumps(p * 1.1 + 80.) + .25 * (lumps(p * 5.) - .5) + .10 * abs(n.y), film = smoothstep(.50, .62, wet) * polish * (slab ? .3 : 1.), fresh = trail.w * smoothstep(9., 2., distance(p, trail.xyz)); film = max(film, fresh * smoothstep(.30, .42, wet));
+    float rim = 1. - max(dot(n, i.view), 0.); vec3 shine = thin(.7 + rim * 1.6 + wet * 2.6);
+    color = mix(color, color * .5 + shine * vec3(.050, .062, .055), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
+    vec3 glow = vec3(0.);
+    if (slab) {
+        // The line is cut into the slab and filled with something pale.
+        vec2 at = i.uv; float line = carved(at, i.instance), px = .006; vec2 side = vec2(carved(at + vec2(px, 0.), i.instance), carved(at + vec2(0., px), i.instance)) - line; vec3 right = normalize(cross(vec3(0., 1., 0.), n)); bool face = abs(at.x) < .75 && i.color.g > .5;
+        if (face) { float worn = smoothstep(.25, .5, lumps(p * 7. + i.instance.y)); color = mix(color, vec3(.52, .53, .46) * (.7 + .5 * grain), line * worn); rough = mix(rough, .6, line); slope -= (right * side.x + vec3(0., side.y, 0.)) * 1.1; }
+    } else if (dots.w > 0.) {
+        // Groups of dots, as the Old Ones write them. These run.
+        vec3 to = p - dots.xyz; vec2 at = vec2(abs(n.x) > abs(n.z) ? to.z : to.x, to.y); float near = 1. - smoothstep(dots.w * .8, dots.w, abs(at.x)); near *= 1. - smoothstep(dots.w * .42, dots.w * .5, abs(at.y));
+        vec2 unit = vec2(.30, .27), cell = floor(at / unit), in2 = fract(at / unit) - .5; float seed = hash21(cell + 3.), count = 2. + floor(seed * 4.), mark = 0.;
+        for (int k = 0; k < 5; k++) if (float(k) < count) { float a = float(k) * 6.2832 / count + seed * 9.; vec2 c = vec2(sin(a), cos(a)) * .25, d = (in2 - c) * unit; float r = .021 + .009 * hash21(cell + float(k) * 7.), run = d.y < 0. ? max(length(d) - r, 0.) : length(d) - r; mark = max(mark, smoothstep(.006, -.004, length(d) - r)); float long2 = .16 * hash21(cell * 1.7 + float(k)); mark = max(mark, smoothstep(.0045, .001, abs(d.x + .003 * sin(p.y * 40.))) * step(-long2, d.y) * step(d.y, 0.)); }
+        mark *= near * step(.12, seed); color = mix(color, vec3(.012, .020, .012) + shine * .06, mark); rough = mix(rough, .05, mark); s.metallic = mix(s.metallic, .5, mark); glow += vec3(.10, .42, .13) * mark * (.10 + .08 * sin(i.time * 1.7 + seed * 20.));
+    }
+    s.emissive = glow; s.baseColor = color; s.roughness = clamp(rough, .05, 1.); s.specular = 1.; s.normal = normalize(n - (slope - n * dot(slope, n)) * mix(.95, .55, polish)); s.occlusion = mix(clamp(.45 + h * 1.6, .3, 1.), 1., polish);
+}
