@@ -25,7 +25,7 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     // the lean of its scales, how deep light reaches into it, and 1 or 2 for strands along V or along the normal.
     vec4 drawScatter;
     vec4 drawFiber;
-    // The layers of the draw, for LocalLight.Layers.
+    // The layers of the draw, for LocalLight.Layers, and 1 for Batch.FirstPerson.
     vec4 drawLayers;
 #ifdef IMPOSTOR
     vec4 impostorCenter;
@@ -220,6 +220,7 @@ layout(location=0) out vec4 pixel;
 // A prepared surface function follows this template. Parameters come from the
 // material instance. The flash varying carries the raw instance color instead.
 // mantisInputs says which scene inputs this pass provides: x the camera depth, y the opaque color.
+// In z, vertex functions learn that the batch has data.
 // mantisGlobals holds the values the game sets once per frame, named by the project's globals.
 layout(set=3, binding=1, std140) uniform SurfaceParameters {
     vec4 surfaceParameters[4];
@@ -249,6 +250,7 @@ struct Surface {
     vec3 translucency;
     vec3 scatter;
     vec3 strand;
+    float specular;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -304,6 +306,13 @@ float pastOccluder(float gap) {
 
 // The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
 const float SKY_DEPTH = 0.;
+
+// Surface.specular: the share of the white highlight that a surface which is not metal keeps.
+#ifdef CUSTOM
+float keptSpecular = 1.;
+#else
+const float keptSpecular = 1.;
+#endif
 
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
@@ -409,7 +418,8 @@ float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
 // occlusion that depth and normal biases remove where objects touch other surfaces.
 float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
     float reach = cascadeSettings.z;
-    if (NO_CONTACT_SHADOWS || reach <= 0. || dot(n, l) <= 0.) return 1.;
+    // Batch.FirstPerson draws hold their own depth, and the world behind them does not touch them.
+    if (NO_CONTACT_SHADOWS || reach <= 0. || drawLayers.y > .5 || dot(n, l) <= 0.) return 1.;
     // A short ray can stay inside the receiver's own depth texel for every tap.
     // Fade by projected length so that only resolvable contacts supplement the sun map.
     vec2 size = vec2(textureSize(sceneDepth, 0));
@@ -688,6 +698,10 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         w = clamp(w, 0., 1.);
         base *= 1. - .5 * w * (1. - metallic);
         roughness = mix(roughness, min(roughness, .12), w);
+#ifdef CUSTOM
+        // Water on a dull surface shines all the same.
+        keptSpecular = mix(keptSpecular, 1., w);
+#endif
     }
     if (puddles > 0. && up > .9) {
         // Fill the lowest parts of the noise first. The edge stays soft so puddles grow smoothly.
@@ -695,6 +709,9 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         base *= 1. - .35 * water * (1. - metallic);
         metallic = mix(metallic, 0., water);
         roughness = mix(roughness, .02, water);
+#ifdef CUSTOM
+        keptSpecular = mix(keptSpecular, 1., water);
+#endif
         ao = mix(ao, 1., water);
         vec2 slope = rings > 0. ? rings * ripples(world.xz, camera.w) : vec2(0.);
         n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
@@ -712,6 +729,9 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         base = mix(base, vec3(.88, .9, .93), lying);
         metallic = mix(metallic, 0., lying);
         roughness = mix(roughness, .7, lying);
+#ifdef CUSTOM
+        keptSpecular = mix(keptSpecular, 1., lying);
+#endif
         ao = mix(ao, 1., lying);
         n = normalize(mix(n, geometric, lying));
     }
@@ -935,7 +955,7 @@ vec3 areaHighlight(vec3 base, float metallic, float roughness, float highlight, 
         areaFilled = mix(areaInLobe, areaFilled, areaRough);
     }
     float schlick = pow(1. - vh, 5.);
-    vec3 areaFresnel = mix(vec3(.04 + .96 * schlick), mix(base, vec3(1.), schlick), metallic);
+    vec3 areaFresnel = mix(vec3(keptSpecular * (.04 + .96 * schlick)), mix(base, vec3(1.), schlick), metallic);
     return areaFresnel * (highlight * areaFilled * 3.141592653589793 / max(solidAngle, 1e-9));
 }
 
@@ -1054,7 +1074,7 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec
     float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
     float specular = smith > 0. ? highlight * distribution * (.5 / smith) : 0.;
     float schlick = pow(1. - vh, 5.);
-    vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
+    vec3 dielectric = mix(base / pi, vec3(specular), keptSpecular * (.04 + .96 * schlick));
     vec3 metal = mix(base, vec3(1.), schlick) * specular;
     return pi * nl * mix(dielectric, metal, metallic);
 }
@@ -1066,7 +1086,7 @@ vec3 skinLight(vec3 base, float roughness, float highlight, vec3 scatter, vec3 n
     vec3 facing = mix(vec3(dot(n, l)), vec3(dot(smoothNormal, l)), min(2. * scatter, vec3(1.)));
     vec3 wrapLight = clamp((facing + scatter) / (1. + scatter), 0., 1.);
     vec3 wrapDiffuse = pow(max(wrapLight, vec3(1e-5)), 1. + scatter) * (2. + scatter) / (2. + 2. * scatter);
-    float fresnel = .04 + .96 * pow(1. - clamp(dot(v, h), 0., 1.), 5.);
+    float fresnel = keptSpecular * (.04 + .96 * pow(1. - clamp(dot(v, h), 0., 1.), 5.));
     return base * (1. - fresnel) * wrapDiffuse + directBrdf(vec3(0.), 0., roughness, highlight, n, v, l);
 }
 
@@ -1084,6 +1104,7 @@ float strandLobe(float width, float offset) {
     return .3989423 / width * exp(-.5 * offset * offset / (width * width));
 }
 vec3 strandLight(vec3 base, float roughness, float highlight, vec3 t, vec3 v, vec3 l, float shadow) {
+    highlight *= keptSpecular;
     float sinL = clamp(dot(t, l), -1., 1.), sinV = clamp(dot(t, v), -1., 1.);
     float cosD = cos(.5 * abs(asin(sinV) - asin(sinL)));
     vec3 lAcross = l - sinL * t, vAcross = v - sinV * t;
@@ -1367,7 +1388,7 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
             vec4 q = roughness * c0 + c1;
             float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
             vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
-            reflection = traced.rgb * traced.a * (mix(vec3(.04), base, metallic) * ab.x + ab.y) * ao;
+            reflection = traced.rgb * traced.a * (mix(vec3(.04 * keptSpecular), base, metallic) * ab.x + ab.y * mix(keptSpecular, 1., metallic)) * ao;
         }
         return ambient * ao + reflection;
     }
@@ -1413,8 +1434,8 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     // F weights the reflection, leaving (1 - F) for dielectric diffuse.
     vec2 lut = innerTile(vec2(clamp(dot(n, v), 0., 1.), roughness), pitch);
     vec2 ab = textureLod(environmentMap, (lut + vec2(0., 7.)) / grid, 0.).rg;
-    vec3 f0 = mix(vec3(.04), base, metallic);
-    vec3 f = f0 * ab.x + ab.y;
+    vec3 f0 = mix(vec3(.04 * keptSpecular), base, metallic);
+    vec3 f = f0 * ab.x + ab.y * mix(keptSpecular, 1., metallic);
     reflection = ao * prefiltered * f;
     return reflection + ao * irradianceOverPi * base * (1. - metallic) * (1. - f);
 }
@@ -1580,7 +1601,7 @@ vec4 physicalColor() {
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
-        drawScatter.rgb, strand);
+        drawScatter.rgb, strand, 1.);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1598,6 +1619,7 @@ vec4 physicalColor() {
     vec3 thin = clamp(s.translucency, 0., 1.);
     scatter = clamp(s.scatter, 0., 1.);
     strand = unitOr(s.strand, vec3(0., 1., 0.));
+    keptSpecular = clamp(s.specular, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
@@ -1784,7 +1806,7 @@ vec4 physicalColor() {
 #ifdef MAPPED
     if (transmittedFraction > 0.) {
         // Light fresnelLoss at the surface does not pass through it.
-        float fresnelLoss = .04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.);
+        float fresnelLoss = keptSpecular * (.04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.));
         radiance += transmittedLight(n, v, roughness) * base.rgb * (transmittedFraction * (1. - fresnelLoss));
     }
 #endif

@@ -461,6 +461,7 @@ public partial class GpuHost
                 Triangles++;
             }
             nint bound = 0;
+            bool firstPerson = false;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];
             var replaced = _temporal.ReplacedInstances;
             for (int i = 0; i < scene.Batches.Count; i++)
@@ -472,6 +473,7 @@ public partial class GpuHost
                 if (MotionInDepthPass && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
+                instances = DataInstances.Of(batch);
                 var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
@@ -491,6 +493,7 @@ public partial class GpuHost
                     BindGPUGraphicsPipeline(pass, wanted);
                     bound = wanted;
                 }
+                SetDepthRange(pass, _firstPerson && batch.FirstPerson, ref firstPerson);
                 if (maps != null) BindMaterial(pass, maps, true);
                 uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
                     : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
@@ -508,6 +511,7 @@ public partial class GpuHost
                 Push(commands, uniforms);
                 if (moved != null)
                 {
+                    _surfaceInputs.Z = instances != batch.Instances ? 1 : 0;
                     PushVertexSurface(commands, moved);
                     BindVertexTextures(pass, moved);
                 }

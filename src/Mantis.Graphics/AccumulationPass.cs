@@ -85,6 +85,7 @@ public partial class GpuHost
                 if (batch.Passes != RenderPass.Accumulate) continue;
                 var (mesh, instances) = batch;
                 if (instances.Length == 0 || mesh.IndexCount == 0) continue;
+                if (scene.Lighting.HasValue) instances = DataInstances.Of(batch);
                 // A surface's vertex function moves the vertices and sets the value they add.
                 var moved = mesh.Shading;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Accumulate, false)
@@ -97,6 +98,7 @@ public partial class GpuHost
                 }
                 if (moved != null)
                 {
+                    _surfaceInputs.Z = instances != batch.Instances ? 1 : 0;
                     PushVertexSurface(commands, moved);
                     BindVertexTextures(pass, moved);
                 }

@@ -340,6 +340,7 @@ public sealed class SurfaceVertex
         Accumulate = Check(accumulate, nameof(accumulate));
         ReadsTextures = SamplesTextures(Color);
         ReadsWind = UsesWind(Color);
+        ReadsData = Shadow.Contains("mantisData", StringComparison.Ordinal);
 
         static string Check(string wgsl, string argument)
         {
@@ -364,6 +365,9 @@ public sealed class SurfaceVertex
 
     /// <summary>True when the function reads Scene.Wind or Scene.PlantContacts through windAt, windBend or windFlag.</summary>
     public bool ReadsWind { get; }
+
+    /// <summary>True when the function may read <see cref="Batch.Data"/> as i.data.</summary>
+    public bool ReadsData { get; }
 
     // The wind block follows the pass's own block and the surface parameters.
     internal static bool UsesWind(string wgsl) => wgsl.Contains("@group(1) @binding(2)", StringComparison.Ordinal);

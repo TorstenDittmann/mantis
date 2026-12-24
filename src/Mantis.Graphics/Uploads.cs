@@ -116,7 +116,7 @@ public partial class GpuHost
             if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
             // Clusters bring their own vertices and indices.
-            if (batch.Clusters != null) Queue(instances, batch.InstanceRevision);
+            if (batch.Clusters != null) QueueInstances(batch);
             else QueueGeometry(batch);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
@@ -357,10 +357,19 @@ public partial class GpuHost
         FinishAreaImages(commands);
         PatchMips(commands);
 
+        void QueueInstances(in Batch batch)
+        {
+            var drawn = DataInstances.Of(batch, out ulong revision);
+            Queue(drawn, revision);
+            // The programs without a surface function take plain transforms.
+            if (drawn != batch.Instances && (!scene.Lighting.HasValue || (batch.Passes & RenderPass.Overlay) != 0))
+                Queue(batch.Instances, batch.InstanceRevision);
+        }
+
         void QueueGeometry(in Batch batch, bool preload = false)
         {
-            var (mesh, instances) = batch;
-            Queue(instances, batch.InstanceRevision);
+            var mesh = batch.Mesh;
+            QueueInstances(batch);
             // Detail comes when the camera needs it.
             if (preload && mesh.Stored != null && scene.Details != null) return;
             if (preload && CompactGeometry) RequirePrecision(mesh);

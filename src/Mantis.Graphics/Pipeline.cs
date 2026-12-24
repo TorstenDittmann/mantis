@@ -288,7 +288,7 @@ public partial class GpuHost
         uint uniforms = name switch
         {
             "fog.vert" or "fill.vert" => 0,
-            "depth.vert" or "depth.frag" => 0,
+            "depth.vert" or "depth.frag" or "neardepth.frag" or "neardepthcopy.frag" => 0,
             "fog.frag" => 2,
             "clouds.frag" => 1,
             "ssao.frag" => 1,

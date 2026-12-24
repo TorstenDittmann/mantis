@@ -44,6 +44,20 @@ The fade follows a smoothstep of the gap along each pixel's view ray, so it work
 
 The [pixel test](../tests/soft-smoke.cs) draws a glowing sheet that leans back into an emissive wall. It compares every pixel of soft, hard and perspective frames with an analytic reference on the desktop and in the browser, with and without multisampling, and checks that the camera depth target is released with the last soft draw. Run it from the repository root after a Release build with `dotnet run tests/soft-smoke.cs -- --out artifacts/soft-review`.
 
+## Keep hands in front of the world
+
+The hands and the weapon of a first-person view stand closer to a wall than the camera's body does, so they reach into it. Set `Batch.FirstPerson` on them:
+
+```csharp
+scene.Batches.Add(new Batch(hands, instances) { FirstPerson = true, Passes = RenderPass.Color });
+```
+
+They keep the nearest tenth of the depth values for themselves and hide the world wherever they cover it. Fog, ambient occlusion, depth of field, soft edges and temporal anti-aliasing still see them where they are, so they are lit and blurred like anything else at that distance. [Contact shadows](sun-shadows.md) leave them out. Leave `RenderPass.Shadow` away as well if the arms should not throw a shadow of their own.
+
+It works in the main camera with a perspective projection. [Camera views](camera-views.md), such as mirrors, and orthographic cameras draw the batch like any other. Among themselves the hands hide each other as usual. A [resident scene](resident-scenes.md) takes no such batch. World geometry within a tenth of the near plane's distance behind the near plane shares those depths, so do not let the camera get that close.
+
+The [pixel test](../tests/first-person-smoke.cs) holds a hand behind a wall and compares it with one in the open, then turns on every pass that reads depth and checks that none tells the difference, on the desktop and in the browser, with one and four samples. Run it with `dotnet run tests/first-person-smoke.cs -- --out artifacts/first-person-review`.
+
 ## Select stages
 
 [`Batch.Passes`](../src/Mantis.Rendering/Scene.cs) is a flag mask. The default `Both` is `Color | Shadow`. Use `None` to skip drawing, `Overlay` for HUD-only geometry or `Transparent | Shadow` for a translucent shadow caster. `Transparent` cannot combine with `Color` or `Overlay`. Unknown bits and invalid combinations throw even on an empty batch. A drawable batch needs both instances and mesh indices.
