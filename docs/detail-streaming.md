@@ -99,6 +99,6 @@ A browser build has no worker threads. It loads one detail with each frame, on t
 | Reads, returns without a read, evictions | none | 82, 0, 0 | 150, 11, 119 |
 | Worst frame: start, out, back | 27.6, 16.6, 2.7 ms | 44.0, 16.4, 2.9 ms | 46.2, 16.5, 4.9 ms |
 
-The first column uploaded everything before its first frame. The memory rows count loaded detail alone. A graphics card has not been measured.
+The first column uploaded everything before its first frame. The memory rows count loaded detail alone. On an RTX 5050 laptop at 1920 × 1080 the longest time with a standby was 233 ms with room for everything and 472 ms with the tight budget. The [hardware record](hardware/windows-webgpu-2026-12-24.md#detail-streaming) has the frame times.
 
 `dotnet run tests/detail-streaming-smoke.cs` walks the same lane on both backends. Wherever the camera rests, the picture is identical to one drawn with everything in memory, with and without `Wait`, with room for a third of the lane, and after jumps that stop loads. It also checks the budgets and a file that cannot be read.
