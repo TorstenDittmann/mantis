@@ -9,11 +9,11 @@
   "passes": ["shadows", "direct"],
   "segments": [
     { "name": "street", "tick": 600, "until": 660, "stride": 30 },
-    { "name": "scramble", "tick": 2760, "until": 2820, "stride": 30 },
-    { "name": "crossing", "tick": 3080, "until": 3140, "stride": 30 },
-    { "name": "avenue", "tick": 4400, "until": 4460, "stride": 30 },
-    { "name": "ramp", "tick": 5400, "until": 5460, "stride": 30 },
-    { "name": "view", "tick": 7440, "until": 7500, "stride": 30 }
+    { "name": "scramble", "tick": 3140, "until": 3200, "stride": 30 },
+    { "name": "crossing", "tick": 3640, "until": 3700, "stride": 30 },
+    { "name": "avenue", "tick": 5040, "until": 5100, "stride": 30 },
+    { "name": "ramp", "tick": 5900, "until": 5960, "stride": 30 },
+    { "name": "view", "tick": 7700, "until": 7760, "stride": 30 }
   ],
   "tolerance": [2, 2, 2, 0],
   "failedPixels": 0,

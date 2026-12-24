@@ -40,20 +40,19 @@ The seed picks how full the town is, and R changes it while you play.
 
 Higher seeds repeat the three with other people and cars.
 
-The three towns at the moment the scramble turns green (tick 2,751 to 2,760, 960 × 540, Standard quality). The machine has 4 shared cores and draws in software with Lavapipe, so the times only compare the towns with each other.
+The three towns at the moment the scramble turns green (tick 3,160, 960 × 540, Standard quality). The machine has 4 shared cores and draws in software with Lavapipe, so the times only compare the towns with each other.
 
 | | Quiet | Busy | Rush hour |
 | --- | ---: | ---: | ---: |
-| Triangles in all passes | 2.6 million | 5.6 million | 13.2 million |
-| Of these in the picture itself | 0.15 million | 0.8 million | 2.7 million |
-| Draws in all passes | 859 | 980 | 989 |
-| Upload per frame | 36 KB | 77 KB | 155 KB |
-| Moving everyone, per tick | 0.4 ms | 3.2 ms | 11.4 ms |
-| Building the scene | 0.6 ms | 1.5 ms | 1.1 ms |
-| Shadows | 0.3 s | 0.5 s | 1.3 s |
-| Frame, median and worst | 0.7 s, 0.7 s | 1.2 s, 1.3 s | 2.9 s, 3.0 s |
+| Triangles in all passes | 3.2 million | 7.0 million | 9.3 million |
+| Of these in the picture itself | 0.2 million | 1.2 million | 1.7 million |
+| Draws in all passes | 4,397 | 4,507 | 4,523 |
+| Upload per frame | 407 KB | 453 KB | 510 KB |
+| Moving everyone, per tick | 0.5 ms | 3.4 ms | 9.0 ms |
+| Shadows | 0.4 s | 0.7 s | 0.9 s |
+| Frame, median and worst | 1.3 s, 1.3 s | 1.9 s, 2.1 s | 2.5 s, 2.7 s |
 
-People add triangles and time on the CPU but hardly any draws. Shadows are the largest part of every frame. Repeat a column with `mantis benchmark --project samples/Metropolis --seed 2 --tick 2750 --frames 10 --quality standard --width 960 --height 540`.
+Most draws come from the houses, which have many materials. People add triangles and time on the CPU but hardly any draws. Shadows are the largest part of every frame. Repeat a column with `mantis benchmark --project samples/Metropolis --seed 2 --tick 3160 --frames 6 --quality standard --width 960 --height 540`.
 
 ## How it works
 

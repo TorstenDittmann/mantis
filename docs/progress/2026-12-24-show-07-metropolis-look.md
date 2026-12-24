@@ -17,6 +17,8 @@ dotnet run tests/crosstown-smoke.cs
 dotnet run tools/roadmap.cs -- --check
 ```
 
-RESULTS
+All 1,970 unit tests pass and 1 is skipped. The film finishes in all three densities (8,159, 8,085 and 8,217 ticks) and by hand. Chromium WebAssembly has the same states up to tick 900 at 12.9 ms per tick, and Crosstown matches on all of its 2,311 ticks. The new test `NobodyIsPushedOntoACrossingWhileWalkingPastIt` fails without the change to `StreetCrowd`.
+
+The new town needs about 4,500 draws per frame instead of 980, because its houses have many materials. The [readme](../../samples/Metropolis/README.md#density) has the measurements.
 
 **Remaining.** Nothing was timed on real hardware. In rush hour a car can still stand for a long time at a full crossing. The shared lists (workflows, the main readme and the maintainer guide) get their lines just before the merge.
