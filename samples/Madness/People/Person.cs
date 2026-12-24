@@ -15,7 +15,8 @@ namespace MantisProject;
 /// </para>
 /// <para>
 /// Acts: "row", "drill", "haul", "saw", "lift", "pass", "cut", "hold", "point", "kneel", "warm", "talk", "fold", "sit", "lie", "cover", "brace", "shout", "crawl",
-/// "grabbed", "overboard", "aim", "shoot", "load", "hurt", "dead", "photograph", "write", "drink", "smoke", "pray", "wave". Anything else, or null, is standing.
+/// "grabbed", "overboard", "aim", "shoot", "load", "hurt", "dead", "photograph", "write", "drink", "smoke", "pray", "wave". Lake: "dissect" plays his whole work at the table, or one of "lake-cut", "lake-lamp",
+/// "lake-tug", "lake-marvel", "lake-look", "lake-wipe", "lake-still". Anything else, or null, is standing.
 /// </para>
 /// </summary>
 internal sealed partial class Person : Being
@@ -35,6 +36,7 @@ internal sealed partial class Person : Being
     /// <summary>He keeps to his place and his act, whatever happens around him. For whoever a chapter leads by hand.</summary>
     public bool Led { get; set; }
 
+    public override bool Fair => base.Fair && Up && Bait;
     /// <summary>He is on his feet.</summary>
     public bool Up => !Dead && !Down;
     /// <summary>He lies there and needs help.</summary>
@@ -56,23 +58,51 @@ internal sealed partial class Person : Being
     /// <summary>A number from 0 to 1 that is his own for each <paramref name="k"/>, always the same.</summary>
     private float Own(int k) { uint h = (uint)(_seed * 73856093 ^ k * 19349663); h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15; return (h & 0xffff) / 65535f; }
 
-    public override void Tick(World world)
+    public override void Tick(World world) { Think(world); Embody(world); }
+    private void Think(World world)
     {
-        Mark(); if (_first) { _first = false; Begin(world); } if (Dead) return; if (Down) { Lie(world); return; } if (_dazed > 0) _dazed--; Nerve += Math.Clamp(Calm - Nerve, -.0004f, .0004f); Watch(world);
+        Mark(); if (_first) { _first = false; Begin(world); } if (Burning > 0) Burn(world); if (Dead) return; if (Down) { Lie(world); return; } if (_dazed > 0) _dazed--; Nerve += Math.Clamp(Calm - Nerve, -.0004f, .0004f); Watch(world);
+        if (Ally is { Held: not null } ally) { Speed = 0; _foe = ally.Held.Me; Gaze = _foe.Head; Nerve = MathF.Max(0, Nerve - .002f); Act("grabbed"); ally.Tick(world); if (ally.Held == null) Act(null); return; }
         if (Led) { Speed = 0; return; }
-        if (!Fight(world)) Wander(world); Shine(world);
+        if (!Battle(world)) Wander(world); Shine(world);
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        base.Draw(scene, world, sight); if (!Lit || !_shone || !Up) return; var at = At(sight.Blend) + new Vector3(0, 1.25f, 0); var to = Vector3.Lerp(_beamWas, _beam, sight.Blend); var way = Vector3.Normalize(to - at); sight.Lights.Add(LocalLight.Spot(at + way * .35f, new Vector3(1, .84f, .62f) * 45, 36, way, .14f, .50f, shadows: true));
+        if (Studio.Grey) base.Draw(scene, world, sight); else Show(scene, world, sight); if (!Lit || !_shone || !Up) return; var at = At(sight.Blend) + new Vector3(0, 1.25f, 0); var to = Vector3.Lerp(_beamWas, _beam, sight.Blend); var way = Vector3.Normalize(to - at); sight.Lights.Add(LocalLight.Spot(at + way * .35f, new Vector3(1, .84f, .62f) * 45, 36, way, .14f, .50f, shadows: true));
+    }
+
+    // ---- His body, which only the picture needs
+
+    /// <summary>Whose clothes he has on, by the names of <see cref="Outfit"/>. At his table Lake wears "lake-table".</summary>
+    public string Wears { get => _wears ?? Id; set { if (Wears != value) (_wears, _body) = (value, null); } }
+    private string? _wears; private Body? _body; private Vector3 _breeze; private float _frost;
+    private Line? _says;
+    /// <summary>Where his right or left hand is, for whatever he holds, or null as long as nobody has seen him.</summary>
+    public Matrix4x4? Hand(float blend, bool right = true) { if (_body == null) return null; _body.Solve(blend); return _body.Hand(right) * _body.Place(At(blend), Heading(blend)); }
+    private void Embody(World world)
+    {
+        if (_body == null) return; if (world.Talk.Now is { } line && line.Who == Id) _says = line; else _says = null;
+        if ((world.Tick + _seed) % 12 == 0) { _breeze = Gale.Wind(world, Feet); float lee = Gale.Lee(world, Feet), cold = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - world.Air.Deep * .6f); _frost += Math.Clamp(cold * (1 - lee) - _frost, -.004f, .004f); }
+        _body.Tick(Now(world));
+    }
+    private Bearing Now(World world)
+    {
+        var (act, since) = Doing == "dissect" ? LakeTable.Work(Since) : (Doing, Since); bool fights = Gun != null && _foe != null && Up; bool cold = _frost > .3f && !fights && Speed < .3f;
+        return new(Feet, Yaw, Speed, Lit && _shone && act == null && !fights ? "torch" : act, since, Gaze, _breeze, Nerve, Stroke, fights ? Gun!.Id : null, Kick, Loads, _says, _says == null ? 0 : world.Talk.Since, _frost, cold);
+    }
+    private void Show(Scene scene, World world, in Sight sight)
+    {
+        var at = At(sight.Blend); var way = at + new Vector3(0, 1, 0) - sight.Eye; float far = Length(way); if (far > 900 || far > 12 && Dot(way, sight.Forward) < 0) return;
+        if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
+        _body.Draw(scene, _body.Place(at, Heading(sight.Blend)), sight.Blend, far, Id);
     }
 
     private bool _first = true;
     // Danforth has a revolver as soon as the player has something to fight with, and every chapter leaves less of him.
     private void Begin(World world)
     {
-        if (Id != "danforth") return; if (Calm == 1) Nerve = Calm = world.Chapter.Number switch { <= 5 => 1, 6 => .85f, 7 => .8f, 8 => .7f, 9 => .6f, 10 => .5f, 12 => .4f, 13 => .15f, _ => .1f }; if (Gun == null && world.Arms.Has.Count > 0) Armed(Weapon.Revolver, 18);
+        if (Id == "lake" && world.Chapter.Number == 4 && _wears == null) Wears = "lake-table"; if (Id != "danforth") return; if (Calm == 1) Nerve = Calm = world.Chapter.Number switch { <= 5 => 1, 6 => .85f, 7 => .8f, 8 => .7f, 9 => .6f, 10 => .5f, 12 => .4f, 13 => .15f, _ => .1f }; if (Gun == null && world.Arms.Has.Count > 0) Armed(Weapon.Revolver, 18);
     }
 
     // ---- Hurt, down and up again
@@ -80,9 +110,9 @@ internal sealed partial class Person : Being
     private int _dazed;
     public override float Hurt(World world, in Hit hit)
     {
-        if (!Up || hit.Harm <= 0) return 0; Life -= hit.Harm; Nerve = MathF.Max(0, Nerve - .25f); _dazed = 28; world.Say("hurt", hit.At, hit.Way, hit.Harm, Id, hit.Kind); if (Life > 0) return hit.Harm;
+        if (!Up || hit.Harm <= 0) return 0; float harm = Bodies.Harm(this, hit); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; Nerve = MathF.Max(0, Nerve - .25f); _dazed = 28; world.Say("hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part); if (Life > 0) return harm; Ally?.Drop(world);
         (Life, Down, Left) = (.01f, true, (int)(Lies * 60)); Stop(); Act("hurt"); world.Say("down", Head, hit.Way, 1, Id); Call(world, "help", true);
-        world.Level.Add(new Handle($"help-{Id}", Feet + new Vector3(0, .5f, 0), $"Pull {Name(Id)} up", Raise) { Hold = Pull, Grip = "take", Reach = 2.6f, Stays = true, Again = true, When = _ => Down }); return hit.Harm;
+        world.Level.Add(new Handle($"help-{Id}", Feet + new Vector3(0, .5f, 0), $"Pull {Name(Id)} up", Raise) { Hold = Pull, Grip = "take", Reach = 2.6f, Stays = true, Again = true, When = _ => Down }); return harm;
     }
     private void Lie(World world)
     {

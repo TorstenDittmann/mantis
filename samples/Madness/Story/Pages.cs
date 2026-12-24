@@ -35,9 +35,10 @@ internal sealed class Pages
     }
 
     /// <summary>Lines to choose from.</summary>
-    public static void Menu(Sheet sheet, string? name, Pick[] rows)
+    /// <param name="chapter">The chapter whose drawing stands below them.</param>
+    public static void Menu(Sheet sheet, string? name, Pick[] rows, int chapter = 0)
     {
-        Head(sheet, false); if (name != null) { sheet.Write(name, Hand, 96, 180, 84, 1000, strong: 1.1f, pace: 0, slope: -.012f); }
+        Head(sheet, false); if (chapter > 0 && Drawing.Of($"chapter{chapter:00}") is { } drawing) { float wide = Math.Min(700, 640 / drawing.Tall); sheet.Sketch(drawing, 1130 - wide, 1090, wide, 0, 1.15f); } if (name != null) { sheet.Write(name, Hand, 96, 180, 84, 1000, strong: 1.1f, pace: 0, slope: -.012f); }
         for (int i = 0; i < rows.Length; i++)
         {
             float y = Notebook.First + i * Notebook.Step; sheet.Write(rows[i].Text, Hand, 106, y, Notebook.Size, 1080, pace: 0, line: 1.2f); if (rows[i].Value is { } value) sheet.Write(value, Hand, Value, y, Notebook.Size, 480, pace: 0, line: 1.2f);
@@ -65,6 +66,8 @@ internal sealed class Pages
 
     /// <summary>Gedney keeps his own book. After him it is Dyer's again.</summary>
     private static bool Gedney(int number) => number is 3 or 4;
+    /// <summary>The handwriting of a chapter.</summary>
+    public static Typeface Whose(int number) => Gedney(number) ? Quick : Hand;
     private static readonly string[] Captions =
     [
         "Erebus smoking. The ship is the Arkham, or the Miskatonic. Pabodie says I cannot draw ships.", "Pabodie's drill. Forty-one feet in an hour, and it weighs nothing.", "Down the hole. Thirty million years of bones and nobody had swept.", "Our street. That on the sledge is No. 7.",

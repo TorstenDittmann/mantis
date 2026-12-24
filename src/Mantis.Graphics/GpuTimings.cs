@@ -10,7 +10,7 @@ public partial class GpuHost
     private bool _gpuTimingTried, _gpuTiming, _gpuStagesReady;
     private readonly double[] _gpuStageMs = new double[GPUTimingSlotCount];
     private readonly double[] _gpuOverlapMs = new double[GPUTimingSlotCount];
-    private double _gpuTickNs;
+    private double _gpuTickNs, _gpuBetweenMs = double.NaN;
 
     /// <summary>
     /// How per-pass GPU times are measured: "timestamps" once results arrive, "calibrating" while
@@ -45,6 +45,12 @@ public partial class GpuHost
     public double? GpuOverlapMs(FrameStage stage) =>
         Timed(stage) && !double.IsNaN(_gpuOverlapMs[(int)stage])
             ? _gpuOverlapMs[(int)stage] : null;
+
+    /// <summary>
+    /// GPU milliseconds between the first and the last timed pass of a recent frame in which none ran, or null when not
+    /// measured. Copies outside passes, barriers and waits run there. The stages and this time add up to the frame's GPU span.
+    /// </summary>
+    public double? GpuBetweenPassesMs => _gpuStagesReady && !double.IsNaN(_gpuBetweenMs) ? _gpuBetweenMs : null;
 
     /// <summary>
     /// Share of the timed frames, from 0 to 1, in which the GPU left out a timestamp of a stage's passes, as Metal sometimes

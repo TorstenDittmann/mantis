@@ -17,6 +17,7 @@
     <Compile Remove="Art/**/*.cs;Web/**/*.cs" />
     <!-- The tools in Art/ look inside the game. A tool's assembly has the name of its file. -->
     <InternalsVisibleTo Include="play" />
+    <InternalsVisibleTo Include="duel" />
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="minds" />
     <InternalsVisibleTo Include="voices" />

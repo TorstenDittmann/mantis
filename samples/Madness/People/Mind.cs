@@ -30,7 +30,7 @@ internal sealed partial class Person
     {
         var whom = Whom!(); var hero = world.Hero; bool him = Length(whom - hero.Feet) < .05f; float far = Apart(whom);
         if (_crumbs.Count == 0 || Length(_crumbs[^1] - whom) > .7f) { _crumbs.Add(whom); if (_crumbs.Count > 120) _crumbs.RemoveAt(0); }
-        if (!him) { if (far > Near) March(world, paths, whom, MathF.Min(Pace, 1 + (far - Near) * 1.4f), false); else Rest(world, paths); return; }
+        if (!him) { if (far > Keep) March(world, paths, whom, MathF.Min(Pace, 1 + (far - Keep) * 1.4f), false); else Rest(world, paths); return; }
         bool crowds = far < .8f; if (--_think <= 0 || crowds && _think < 24) { _think = 30; Choose(world, paths, whom); }
         // He was left behind, by a rope, a gap or a leap. He comes after by himself and is there when the player looks round.
         if (_stuck > 200 || far > 45) { if (Rejoin(world, paths)) return; }
@@ -40,7 +40,7 @@ internal sealed partial class Person
     private static Vector3 Heading(World world) { var (s, c) = SinCos(world.Hero.Yaw); return new(s, 0, -c); }
     private void Choose(World world, Footing paths, Vector3 whom)
     {
-        var ahead = Heading(world); var right = new Vector3(-ahead.Z, 0, ahead.X); float best = float.MaxValue; bool moves = world.Hero.Speed > .4f; var was = _slot; float near = Math.Clamp(Near * .65f, 1.3f, 2.4f);
+        var ahead = Heading(world); var right = new Vector3(-ahead.Z, 0, ahead.X); float best = float.MaxValue; bool moves = world.Hero.Speed > .4f; var was = _slot; float near = Math.Clamp(Keep * .65f, 1.3f, 2.4f);
         // Right and left of him, a little back, or half a step ahead where it is wide, and behind.
         foreach (var (x, z, worth) in (ReadOnlySpan<(float, float, float)>)[(1, -.15f, 0), (-1, -.15f, .1f), (.8f, -.8f, .5f), (-.8f, -.8f, .6f), (1.05f, .35f, .5f), (-1.05f, .35f, .6f), (0, -1.5f, 1.3f), (0, -2.4f, 1.8f), (1.6f, -1.6f, 1.6f), (-1.6f, -1.6f, 1.7f), (.5f, 2.2f, 3.5f), (-.5f, 2.2f, 3.6f)])
         {
@@ -126,45 +126,41 @@ internal sealed partial class Person
 
     // ---- Fighting
 
-    /// <summary>What he shoots with, or null for empty hands, and what is left.</summary>
-    public Weapon? Gun { get; private set; }
-    public (int In, int Spare) Rounds { get; private set; }
-    /// <summary>He is loading, aiming, or has just fired: ticks until it is done.</summary>
-    public int Loads { get; private set; }
+    /// <summary>What he shoots with, or null for empty hands, and what is left. He fights the way of <see cref="MantisProject.Ally"/>.</summary>
+    public Weapon? Gun => Ally?.Weapon;
+    public (int In, int Spare) Rounds => Ally is { } ally ? (ally.In, ally.Spare) : default;
+    /// <summary>Ticks since he began to load, or 0, and ticks for which the last shot still shakes him.</summary>
+    public int Loads => Ally is { Doing: "load" } ally ? ally.Since + 1 : 0;
     public int Kick { get; private set; }
     /// <summary>He has the gun at his shoulder.</summary>
-    public bool Aims => _foe != null && Gun != null && Loads == 0;
-    /// <summary>Whom he should shoot at, or null to choose himself.</summary>
-    public Being? Target { get; set; }
-    private Being? _foe; private int _ready, _look, _wind;
+    public bool Aims => _foe != null && Ally is { Doing: "aim" or "ready" or "back" };
+    private Being? _foe; private int _look, _wind, _dry;
 
     /// <summary>Give him a gun and rounds. He then fights whatever attacks, and is as good as his nerve.</summary>
-    public Person Armed(Weapon gun, int rounds) { int load = Math.Min(rounds, gun.Holds); (Gun, Rounds) = (gun, (load, rounds - load)); return this; }
+    public Person Armed(Weapon gun, int rounds) { Arm(gun, rounds); return this; }
 
-    private bool Fight(World world)
+    private bool Battle(World world)
     {
-        if (Kick > 0) Kick--; if (Loads > 0 && --Loads == 0 && Gun != null) { int more = Math.Min(Gun.Holds - Rounds.In, Rounds.Spare); Rounds = (Rounds.In + more, Rounds.Spare - more); }
-        if (--_look <= 0 || _foe is { Dead: true } or { Foe: false }) { _look = 15; var was = _foe; _foe = Pick(world); if (_foe != null && was == null) { _ready = 30 + (int)(Own(world.Tick) * 30); Call(world, MathF.Abs(Side(world, _foe)) < .5f ? "foe" : Side(world, _foe) > 0 ? "right" : "left"); } }
-        if (_foe == null) return false; var foe = _foe; var paths = Footing.Of(world.Level); float far = Apart(foe.Feet); Nerve = MathF.Max(0, Nerve - (far < 6 ? .0006f : .0001f));
-        // Keep away from it, and close to the player if he follows him. Otherwise hold the place.
-        var away = Feet - foe.Feet; away.Y = 0; away = Scale(away, 1 / MathF.Max(.1f, Length(away))); float safe = foe.Girth + (Gun == null ? 9 : 6); var want = Vector3.Zero;
-        // He runs for a breath, then he stands and fights.
+        if (Kick > 0) Kick--; if (--_look <= 0 || _foe is { Dead: true } or { Foe: false }) { _look = 15; var was = _foe; _foe = Pick(world); if (was is { Dead: true }) Call(world, "killed"); if (_foe != null && was == null) Call(world, MathF.Abs(Side(world, _foe)) < .5f ? "foe" : Side(world, _foe) > 0 ? "right" : "left"); }
+        if (_foe is { } near) Nerve = MathF.Max(0, Nerve - (Apart(near.Feet) < 6 ? .0006f : .0001f));
+        if (Ally is { } ally)
+        {
+            // What a chapter told him goes first as long as nothing is close.
+            if (_dazed > 0 || Way.Count > 0 && (_foe == null || Apart(_foe.Feet) > 7)) return false; ally.Skill = .15f + .4f * Nerve; int had = ally.In; string did = ally.Doing; if (!ally.Tick(world)) return false;
+            if (ally.In < had) Kick = 14; if (ally.Doing != did && ally.Doing == "load") Call(world, "load"); if (ally.Doing == "empty" && _dry++ == 0) Call(world, "empty"); _speed = default; return true;
+        }
+        if (_foe is not { } foe) return false; var paths = Footing.Of(world.Level); float far = Apart(foe.Feet);
+        // With empty hands he keeps away from it, and close to the player if he follows him. He runs for a breath, then he stands.
+        var away = Feet - foe.Feet; away.Y = 0; away = Scale(away, 1 / MathF.Max(.1f, Length(away))); float safe = foe.Girth + 9; var want = Vector3.Zero;
         if (_wind < 0) _wind++; else if (far < safe * .6f) { if (++_wind > 100) _wind = -200; } else if (_wind > 0) _wind--;
-        if (far < safe) { want = Scale(away, Gun == null ? 3.4f : far < safe * .6f && _wind > 0 ? 3.6f : 1.1f); var side = new Vector3(-away.Z, 0, away.X); if (!paths.Straight(Feet, Feet + away * 1.2f, out _)) want = Scale(side, (paths.Straight(Feet, Feet + side * 1.5f, out _) ? 1 : -1) * Length(want)); }
-        else if (Whom != null && Apart(Whom()) > MathF.Max(6, Near + 2)) { March(world, paths, Whom(), MathF.Max(Pace, 3.4f), true); return true; }
+        if (far < safe) { want = Scale(away, _wind >= 0 ? 3.4f : 1.4f); var side = new Vector3(-away.Z, 0, away.X); if (!paths.Straight(Feet, Feet + away * 1.2f, out _)) want = Scale(side, (paths.Straight(Feet, Feet + side * 1.5f, out _) ? 1 : -1) * Length(want)); }
+        else if (Whom != null && Apart(Whom()) > MathF.Max(6, Keep + 2)) { March(world, paths, Whom(), MathF.Max(Pace, 3.4f), true); return true; }
         else if (Way.Count > 0) { Wander(world); return true; }
-        if (_dazed > 0) want = Scale(want, .4f); bool runs = Length(want) > 3; Move(world, paths, want, !runs); if (!runs) Turn(foe.Feet - Feet); if (Gun is not { } gun || Loads > 0 || _dazed > 0) return true;
-        if (Rounds.In == 0) { if (Rounds.Spare > 0) { Loads = (int)(gun.Load * (75 - 15 * Nerve)); world.Say("load", Head, who: Id, what: gun.Id); Call(world, "load"); } else { Call(world, "empty"); Gun = null; } return true; }
-        if (runs || --_ready > 0 || !world.Level.Sees(Head, foe.Feet + new Vector3(0, foe.Tall * .6f, 0))) return true;
-        // He never fires past the player's ear.
-        var from = Head - new Vector3(0, .12f, 0); var way = foe.Feet + new Vector3(0, foe.Tall * .55f, 0) - from; float long_ = Length(way); way = Scale(way, 1 / long_); foreach (var friend in Friends(world)) { var off = friend - from; float along = Dot(off, way); if (along > 0 && along < long_ && Length(off - Scale(way, along)) < .7f) { _ready = 12; var side = new Vector3(-way.Z, 0, way.X); Move(world, paths, Scale(side, Own(1) < .5f ? 1.6f : -1.6f), true); return true; } }
-        float stray = .008f + (1 - Nerve) * .05f; way += new Vector3(Own(world.Tick) - .5f, Own(world.Tick + 7) - .5f, Own(world.Tick + 13) - .5f) * (2 * stray); way = Scale(way, 1 / Length(way));
-        Rounds = Rounds with { In = Rounds.In - 1 }; Kick = 14; _ready = (int)(gun.Between * 60 * (2.2f - .8f * Nerve) + Own(world.Tick + 3) * 40); world.Say("shot", from, way, 1, Id, gun.Id); bool lived = !foe.Dead; world.Strike(new(from, way, gun.Harm * .45f, gun.Kind, Id), gun.Reach); if (lived && foe.Dead) Call(world, "killed"); return true;
+        if (_dazed > 0) want = Scale(want, .4f); bool runs = Length(want) > 3; Move(world, paths, want, !runs); if (!runs) Turn(foe.Feet - Feet); return true;
     }
-    private IEnumerable<Vector3> Friends(World world) { yield return world.Hero.Eye - new Vector3(0, .3f, 0); foreach (var being in world.Beings) if (being != this && !being.Foe && !being.Dead) yield return being.Feet + new Vector3(0, being.Tall * .6f, 0); }
     private Being? Pick(World world)
     {
-        if (Target is { Dead: false } told) return told; Target = null; Being? best = null; float near = 45;
+        Being? best = null; float near = MathF.Min(45, world.Fray.View * 1.15f);
         foreach (var being in world.Beings) { if (!being.Foe || being.Dead) continue; float far = Apart(being.Feet) + (being == _foe ? -3 : 0); if (far < near && (far < 6 || world.Level.Sees(Head, being.Feet + new Vector3(0, being.Tall * .6f, 0)))) (best, near) = (being, far); }
         return best;
     }

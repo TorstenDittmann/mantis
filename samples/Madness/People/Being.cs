@@ -34,17 +34,49 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public (float Pace, float Blow) Fierce { get; set; } = (3, .22f);
     /// <summary>Half as wide as it is, for shots.</summary>
     public virtual float Girth => Grey.Wide * .5f;
-    private int _blow;
+    // ---- Fighting, see Arms
+
+    /// <summary>Its mind while it attacks.</summary>
+    public Fighter Fight => _fight ??= new(this, Style);
+    private Fighter? _fight;
+    /// <summary>How its kind fights.</summary>
+    public virtual Style Style => Style.Man;
+    /// <summary>What a friend fights with, or null for a man who does not fight.</summary>
+    public Ally? Ally { get; private set; }
+    /// <summary>A foe may go for him: he fights, stands on his feet, and nobody has him yet.</summary>
+    public virtual bool Fair => Ally is { Held: null } && !Dead;
+    /// <summary>He fights beside the player from now on.</summary>
+    public Being Arm(Weapon weapon, int rounds) { Ally = new(this, weapon, rounds); return this; }
+    public void Disarm() => Ally = null;
+    /// <summary>The harm that each part of the body has taken, by its name.</summary>
+    public Dictionary<string, float> Harms { get; } = new(StringComparer.Ordinal);
+    /// <summary>An arm that has taken this much is gone.</summary>
+    public const float ArmLife = .6f;
+    /// <summary>The life it had when it was whole.</summary>
+    public float Whole { get => MathF.Max(_whole, Life); set => _whole = value; }
+    private float _whole = 1;
+    /// <summary>Ticks for which it goes on burning, and who lit it.</summary>
+    public int Burning { get; private set; }
+    private string _lit = "fire";
+    public void Ignite(World world, float seconds, string by) { if (Dead) return; if (Burning == 0) world.Say("alight", Feet, Vector3.UnitY, 1, Id); (Burning, _lit) = (Math.Max(Burning, (int)(seconds * 60)), by); }
+
+    /// <summary>Whether a straight line meets this body before <paramref name="far"/>, how far along, and which part. A blade is as wide as given.</summary>
+    public virtual bool Meets(Vector3 from, Vector3 way, float far, float wide, out float along, out string part) => Bodies.Meets(this, from, way, far, wide, out along, out part);
+
+    // What a mind in Arms moves its body with.
+    public void Halt() => _before = Feet;
+    public void Step(Vector3 feet, float speed) => (Feet, Speed) = (feet, speed);
+    public void Look(Vector3 way, double quick = .12) { if (way.X * way.X + way.Z * way.Z > 1e-4f) Yaw += (float)Math.Round(Fray.Turns(Yaw, way) * quick, 5); }
 
     // What it was told: points to pass and how fast, whom to stay with, and what to look at while it stands.
-    protected readonly Queue<Vector3> Way = new(); protected float Pace { get; private set; } = 1.7f; protected float Near { get; private set; } protected Func<Vector3>? Whom { get; private set; } protected Func<Vector3>? Facing { get; private set; } private Vector3 _before = feet; private float _yaw = yaw;
+    protected readonly Queue<Vector3> Way = new(); protected float Pace { get; private set; } = 1.7f; protected float Keep { get; private set; } protected Func<Vector3>? Whom { get; private set; } protected Func<Vector3>? Facing { get; private set; } private Vector3 _before = feet; private float _yaw = yaw;
 
     // ---- Orders
 
     /// <summary>Walk there, past the points before it.</summary>
     public Being Go(float pace, params ReadOnlySpan<Vector3> way) { Way.Clear(); (Pace, Whom) = (pace, null); foreach (var at in way) Way.Enqueue(at); return this; }
     /// <summary>Stay within some metres of somebody who moves.</summary>
-    public Being Follow(Func<Vector3> whom, float apart = 2.2f, float pace = 4.4f) { Way.Clear(); (Whom, Near, Pace) = (whom, apart, pace); return this; }
+    public Being Follow(Func<Vector3> whom, float apart = 2.2f, float pace = 4.4f) { Way.Clear(); (Whom, Keep, Pace) = (whom, apart, pace); return this; }
     public Being Stop() { Way.Clear(); Whom = null; return this; }
     /// <summary>Look at something while standing, or null to look ahead.</summary>
     public Being Face(Func<Vector3>? what) { Facing = what; return this; }
@@ -57,36 +89,28 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
 
     public virtual void Tick(World world)
     {
-        Mark(); if (Dead) return; if (Foe) { Hunt(world); return; }
-        Vector3? to = Way.Count > 0 ? Way.Peek() : Whom != null && world.Hero is not null && Apart(Whom()) > Near ? Whom() : null; Speed = 0;
+        Mark(); if (Burning > 0) Burn(world); if (Dead) return; Whole = MathF.Max(Whole, Life); if (Foe) { Hunt(world); return; } if (Ally != null && Ally.Tick(world)) return;
+        Vector3? to = Way.Count > 0 ? Way.Peek() : Whom != null && world.Hero is not null && Apart(Whom()) > Keep ? Whom() : null; Speed = 0;
         if (to is { } at)
         {
-            var way = at - Feet; way.Y = 0; float far = Length(way), pace = Whom != null ? MathF.Min(Pace, .6f + (far - Near) * 1.6f) : Pace, step = MathF.Max(0, pace) * World.Dt;
+            var way = at - Feet; way.Y = 0; float far = Length(way), pace = Whom != null ? MathF.Min(Pace, .6f + (far - Keep) * 1.6f) : Pace, step = MathF.Max(0, pace) * World.Dt;
             if (far <= step + .05f) { if (Way.Count > 0) Way.Dequeue(); }
             else { Feet = Settle(world, Feet + Scale(way, step / far)); Speed = pace; Turn(way); }
         }
         else if (Facing != null) Turn(Facing() - Feet);
     }
 
-    /// <summary>How it attacks. Whoever builds the creature overrides this with a mind.</summary>
-    protected virtual void Hunt(World world)
+    /// <summary>How it attacks. See <see cref="Fighter"/>.</summary>
+    protected virtual void Hunt(World world) => Fight.Tick(world);
+    protected void Burn(World world)
     {
-        var (prey, who) = Prey(world); var way = prey - Feet; way.Y = 0; float far = Length(way), near = Girth + 1.2f; Turn(way); Speed = 0; if (_blow > 0) _blow--;
-        if (far > near) { Feet = Settle(world, Feet + Scale(way, Fierce.Pace * World.Dt / far)); Speed = Fierce.Pace; }
-        else if (_blow == 0) { _blow = 75; world.Say("claw", Head, way, 1, Id); Maul(world, who, Fierce.Blow); }
+        Burning--; if (Burning % 30 != 0) return; bool fears = Style == Style.Shed; Hurt(world, new(Feet, Vector3.UnitY, fears ? .3f : Style == Style.Elder ? .1f : .08f, "burn", _lit) { At = Feet + new Vector3(0, Tall * .5f, 0) });
     }
-    /// <summary>Whom it goes for: the player, or one of the men if he is clearly closer. Null is the player. Nobody goes for a man who is down.</summary>
-    protected (Vector3 Feet, Person? Who) Prey(World world)
-    {
-        Person? who = null; float best = Apart(world.Hero.Feet) * .7f; foreach (var being in world.Beings) if (being is Person { Up: true, Bait: true } man && Apart(man.Feet) is var far && far < best) (who, best) = (man, far);
-        return (who?.Feet ?? world.Hero.Feet, who);
-    }
-    /// <summary>Its blow lands on one of the men, or on the player if <paramref name="who"/> is null.</summary>
-    protected void Maul(World world, Person? who, float harm) { if (who == null) { world.Wound(harm, Head); return; } var way = who.Head - Head; who.Hurt(world, new(Head, Scale(way, 1 / MathF.Max(.1f, Length(way))), harm, "claw", Id) { At = who.Head }); }
     /// <summary>Something hit it. Returns how much it felt it, from 0 for not at all.</summary>
     public virtual float Hurt(World world, in Hit hit)
     {
-        if (Dead) return 0; Life -= hit.Harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, hit.Harm, Id, hit.Kind); if (Dead) { Foe = false; Stop(); Act("dead"); } return hit.Harm;
+        if (Dead) return 0; float harm = Bodies.Harm(this, hit); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part);
+        if (Dead) { if (Foe) world.Fray.Done(Fight, 1.5f); if (world.Fray.Held == Fight) world.Fray.Free(); Foe = false; Stop(); Act("dead"); } else if (Foe && hit.Kind != "burn") Fight.Felt(world, hit, harm); return harm;
     }
 
     /// <summary>Bring it to the floor. Whoever flies or swims overrides this.</summary>

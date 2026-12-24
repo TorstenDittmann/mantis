@@ -20,7 +20,7 @@ internal static class LakeTable
         void Draw(Scene scene, float tick, string? act, float close)
         {
             // He stands at the origin and faces north, where the player is.
-            if (lake is not { } man || man.Tick > tick) man = (new("lake-table"), -1); while (man.Tick < (int)tick) { man.Tick++; int t = man.Tick; man.Body.Tick(new(default, 0, 0, act ?? Doing(t).Act, t - Doing(t).From, Glance(t), default, 1, 0, null, 0, 0, Said(t), t - From(t), 0, false)); } lake = man;
+            if (lake is not { } man || man.Tick > tick) man = (new("lake-table"), -1); while (man.Tick < (int)tick) { man.Tick++; int t = man.Tick; man.Body.Tick(new(default, 0, 0, act ?? Work(t).Act, act == null ? Work(t).Since : t, Glance(t), default, 1, 0, null, 0, 0, Said(t), t - From(t), 0, false)); } lake = man;
             var eye = Studio.Eye?.Eye ?? new Vector3(.12f, 1.62f, -close); var to = Studio.Eye?.Target ?? new Vector3(0, close < .8f ? 1.60f : 1.44f, 0);
             scene.ViewProjection = (Studio.Eye ?? new CameraPose(eye, to, close < .8f ? .62f : .84f)).ViewProjection(16 / 9f, .02f, 60);
             float beat = 1 + .04f * Sin(tick * .15f) + .03f * Sin(tick * .39f + 1); var lamp = new Vector3(-.42f, 1.42f, -.72f);
@@ -33,10 +33,10 @@ internal static class LakeTable
         Show.Add("lake", (scene, tick) => Draw(scene, tick, null, 1.25f)); Show.Add("lake-face", (scene, tick) => Draw(scene, tick, null, .62f)); foreach (string act in Body.Acts.Where(a => a.StartsWith("lake-"))) Show.Add("table-" + act, (scene, tick) => Draw(scene, tick, act, 1.25f));
         // What he looks at: the work, the lamp, Gedney.
         static Vector3? Glance(int t) => (t / 150 % 4) switch { 0 => new(.05f, 1.66f, -1.2f), 1 => new(.1f, .95f, -.55f), 2 => new(-.42f, 1.42f, -.72f), _ => new(.1f, .95f, -.45f) };
-        // The beat of chapter 4, as he plays it.
-        static (string Act, int From) Doing(int t) { (int At, string Act)[] plan = [(0, "lake-cut"), (400, "lake-lamp"), (592, "lake-cut"), (720, "lake-tug"), (984, "lake-marvel"), (1300, "lake-look"), (1540, "lake-wipe"), (1732, "lake-cut"), (1900, "lake-still")]; var now = plan.Last(p => p.At <= t); return (now.Act, now.At); }
         static Line? Said(int t) => null; static int From(int t) => 0;
     }
     /// <summary>Weak light from everywhere: white night through canvas above, and lamplight thrown back from the snow and the table.</summary>
     private static readonly EnvironmentMap Tent = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => i / 16 < 3 ? new Vector3(.050f, .055f, .062f) : i / 16 < 5 ? new(.034f, .028f, .022f) : new(.030f, .021f, .013f))]);
+    /// <summary>What he does so many ticks after he began, for "dissect": the beat of chapter 4.</summary>
+    public static (string Act, int Since) Work(int t) { (int At, string Act)[] plan = [(0, "lake-cut"), (400, "lake-lamp"), (592, "lake-cut"), (720, "lake-tug"), (984, "lake-marvel"), (1300, "lake-look"), (1540, "lake-wipe"), (1732, "lake-cut"), (1900, "lake-still")]; var now = plan.Last(p => p.At <= t); return (now.Act, t - now.At); }
 }
