@@ -13,7 +13,9 @@ return await Check.Run(() =>
         "dotnet run samples/Madness/Art/recipes.cs",
         $"{mantis} prepare --project samples/Madness",
         "dotnet run samples/Madness/Art/recipes.cs -- packs",
-        "dotnet build samples/Madness -c Release -v q");
+        "dotnet build samples/Madness -c Release -v q",
+        // Builds the headless host, which the replay below only finds and does not make.
+        $"{mantis} run --project samples/Madness --until 1");
     // These need nothing from each other.
     Parallel.Invoke(
         () => Command.Steps($"{mantis} run --project samples/Madness --verify --no-build"),

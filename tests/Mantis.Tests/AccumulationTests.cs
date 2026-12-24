@@ -60,6 +60,30 @@ public sealed class AccumulationTests
     }
 
     [Fact]
+    public void AnEffectKeepsItsDistanceChannels()
+    {
+        var effect = Shader("gain").CreateEffect();
+        var scene = new Scene { Lighting = default(Lighting), Atmosphere = new(), Resolve = effect };
+        Assert.Equal(0, Channels());
+        // One plus the distance channel plus four times the weight channel.
+        scene.Resolve = effect.AtDistance();
+        Assert.Equal(2, Channels());
+        scene.Resolve = effect.AtDistance(2, 3).With("gain", 2);
+        Assert.Equal(15, Channels());
+        Assert.Equal(2, scene.Resolve["gain"].X);
+        Assert.Throws<ArgumentOutOfRangeException>(() => effect.AtDistance(4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => effect.AtDistance(1, -1));
+        Assert.Throws<ArgumentException>(() => effect.AtDistance(1, 1));
+
+        float Channels()
+        {
+            var fog = new AtmosphereBuffer();
+            fog.Update(scene);
+            return fog.Data[AtmosphereBuffer.SmokeOffset];
+        }
+    }
+
+    [Fact]
     public void PreparedFilesRoundTripAndLoadThroughTheManifest()
     {
         var shader = Shader("flow", "foam");
