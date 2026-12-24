@@ -68,6 +68,18 @@ public sealed class GpuTimingTests
     }
 
     [Fact]
+    public void TimeBetweenPassesAndTheStagesAddUpToTheSpan()
+    {
+        // A gap of 10, a pass inside the one before it, then a gap of 25.
+        ulong[] ticks = [100, 140, 150, 300, 160, 200, 325, 400];
+        var (sums, first) = Run(ticks, [1, 2, 3, 4]);
+        Assert.Equal(35UL, Api.IdleTicks(ticks));
+        Assert.Equal(400UL - first, Api.IdleTicks(ticks) + sums[1] + sums[2] + sums[3] + sums[4]);
+        Assert.Equal(0UL, Api.IdleTicks([100, 140]));
+        Assert.Equal(0UL, Api.IdleTicks([]));
+    }
+
+    [Fact]
     public void AFrameMissingATimestampIsNotWhole()
     {
         ulong newest = 0;

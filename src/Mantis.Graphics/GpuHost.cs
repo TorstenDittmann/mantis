@@ -317,7 +317,7 @@ public partial class GpuHost : IDisposable
         PrepareTemporal();
         if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);
-        PrepareAccumulation(plan);
+        PrepareAccumulation(plan, scene);
         PrepareSplats(plan);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan, scene);
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
@@ -580,6 +580,7 @@ public partial class GpuHost : IDisposable
             LastTimings = Timings(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds, waitMs);
             foreach (var pane in _panes) LastTimings = LastTimings.With(pane.LastTimings);
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
+            _gpuBetweenMs = _gpuStagesReady ? GetGPUTimeBetweenPasses(_device) : double.NaN;
         }
         ReadResidentCounts();
         CountPanes();
