@@ -74,6 +74,7 @@ public static partial class Program
 
     private static View _view = null!;
     private static int _step, _settle, _quiet;
+    private static bool _everything;
 
     private static string? Walk(float aspect, Action<bool> draw)
     {
@@ -83,6 +84,8 @@ public static partial class Program
         bool rest = Rests.Contains(_step);
         // Loads that were told to stop hold their memory a little longer, and the next ones wait for it.
         _quiet = stats.Loading != 0 ? 0 : _quiet + 1;
+        // Sharper levels stay once they are there. A fast GPU would walk past some that "wait" loads on its way.
+        if (!rest && _everything && _quiet < 3 && _settle < 5000) return null;
         if (!rest || !_view.Details.Wait && _quiet < (stats.Fallbacks != 0 ? 40 : 3) && _settle < 5000)
         {
             if (rest) return null;
@@ -110,6 +113,7 @@ public static partial class Program
         {
             Setup(Renderer.Host);
             _view = new(mode);
+            _everything = mode == "stream";
         }
         return Walk(1.5f, _ => Renderer.Render(_view.At(_step, 1.5f))) ?? "";
     }
@@ -125,6 +129,7 @@ public static partial class Program
         using var host = new NativeHost(480, 320, true, "Scan", "review");
         Setup(host);
         _view = new(args[0]);
+        _everything = args[0] == "stream";
         for (int shot = 0; shot < Rests.Length;)
         {
             string file = $"{args[0]}-{shot}.png";

@@ -183,10 +183,12 @@ public static partial class Program
         _lane = new(mode);
         _stride = mode switch { "plain" or "cut" or "failed" => Steps / 2, "wait" => 10, _ => OperatingSystem.IsBrowser() ? 6 : 1 };
         _cuts = mode == "cut" ? 12 : 0;
+        _everything = mode == "stream";
     }
 
     private static Lane _lane = null!;
     private static int _step, _settle, _stride = 1, _cuts;
+    private static bool _everything;
     private static string? _error;
 
     // Draw the next frame of the walk. Returns a report when the camera rests and nothing is on its way.
@@ -206,6 +208,8 @@ public static partial class Program
         catch (InvalidOperationException error) when (_error == null) { _error = error.Message; }
         _settle++;
         var stats = _lane.Details.Stats;
+        // A fast GPU walks past a boulder before the disk answers, and the way back would then read it for the first time.
+        if (!rest && _everything && stats.Loading != 0 && _settle < 5000) return null;
         if (!rest || !_lane.Details.Wait && (stats.Loading != 0 || _settle < 3) && _settle < 5000)
         {
             if (rest) return null;
