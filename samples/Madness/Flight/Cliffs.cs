@@ -142,7 +142,7 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
         bool close = wall.Size < 1.5f; var steps = (close ? OperatingSystem.IsBrowser() ? new[] { 3, 7.5f } : [1.5f, 3, 7.5f] : [5f, 10]).Select(c => Make(c, RenderPass.Color)).OfType<Batch>().ToArray(); if (steps.Length == 0) return null; var shade = new Batch(steps[^1].Mesh, steps[^1].Instances) { Passes = RenderPass.Shadow, Id = "cliff shadow" };
         var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } return new Piece { Steps = steps, Shade = shade, Low = low, High = high };
     }
-    private static ShaderMaterial Look() => Stock.Core.Surface("flight_cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("cliff", Matter.Pictures("slate").Facts).With("bank", Matter.Pictures("glacier").Facts);
+    internal static ShaderMaterial Look() => Stock.Core.Surface("flight_cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("cliff", Matter.Pictures("slate").Facts).With("bank", Matter.Pictures("glacier").Facts);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         _pieces ??= Raise(); foreach (var p in _pieces) { var eye = sight.Eye - gap; float d = Vector3.Distance(Vector3.Clamp(eye, p.Low, p.High), eye); int step = p.Steps.Length == 3 ? d < 260 ? 0 : d < 800 ? 1 : 2 : d < 1700 ? 0 : 1; scene.Batches.Add(p.Steps[Math.Min(step, p.Steps.Length - 1)]); scene.Batches.Add(p.Shade); }
