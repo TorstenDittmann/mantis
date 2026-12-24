@@ -247,7 +247,7 @@ public static partial class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (args[0] == "measure")
         {
-            Measure(args[1]);
+            Measure(args[1], args.Length > 3 ? int.Parse(args[2]) : 0, args.Length > 3 ? int.Parse(args[3]) : 0);
             return;
         }
         using var host = new NativeHost(384, 256, true, "Detail streaming", "review");
@@ -264,9 +264,9 @@ public static partial class Program
 
     // A cold start, the walk to the far end and the way back at twice the speed, at up to 60 frames per second.
     // Pipelines are built first, and there are no shadows, so the frames cost what the detail costs.
-    private static void Measure(string mode)
+    private static void Measure(string mode, int width, int height)
     {
-        using var host = new NativeHost(160, 96, true, "Detail streaming", "review") { ProfileFrames = true };
+        using var host = new NativeHost(width > 0 ? width : 160, height > 0 ? height : 96, true, "Detail streaming", "review") { ProfileFrames = true };
         Setup(host);
         _lane = new(mode) { Shadows = false };
         host.Prepare(_lane.At(0));
@@ -283,6 +283,7 @@ public static partial class Program
         void Leg(string name, int[] steps)
         {
             double worst = 0, upload = 0;
+            var whole = new List<double>();
             int missing = 0;
             long sent = 0;
             foreach (int step in steps)
@@ -290,13 +291,14 @@ public static partial class Program
                 long start = System.Diagnostics.Stopwatch.GetTimestamp();
                 host.Draw(_lane.At(step));
                 double took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                whole.Add(took);
                 worst = Math.Max(worst, host.LastTimings.SubmissionMs);
                 upload = Math.Max(upload, host.LastTimings.UploadMs);
                 sent += host.UploadedBytes;
                 if (_lane.Details.Stats.Fallbacks != 0) missing++;
                 if (took < 16) Thread.Sleep(16 - (int)took);
             }
-            text.Append($" {name}: {missing}/{steps.Length} frames with a standby, {sent / 1e6:0.0} MB sent, worst upload {upload:0.0} ms, worst frame {worst:0.0} ms.");
+            text.Append($" {name}: {missing}/{steps.Length} frames with a standby, {sent / 1e6:0.0} MB sent, worst upload {upload:0.0} ms, worst submission {worst:0.0} ms, whole frames {whole.Order().ElementAt(whole.Count / 2):0.0} ms median and {whole.Max():0.0} ms worst.");
         }
     }
 #endif

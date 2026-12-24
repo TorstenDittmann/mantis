@@ -119,7 +119,7 @@ public static partial class Program
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (args[0] == "measure")
         {
-            Measure(args[1]);
+            Measure(args[1], args.Length > 3 ? int.Parse(args[2]) : 0, args.Length > 3 ? int.Parse(args[3]) : 0);
             return;
         }
         using var host = new NativeHost(480, 320, true, "Scan", "review");
@@ -135,9 +135,9 @@ public static partial class Program
     }
 
     // A cold start, the way in and the way back at up to 60 frames per second.
-    private static void Measure(string mode)
+    private static void Measure(string mode, int width, int height)
     {
-        using var host = new NativeHost(320, 214, true, "Scan", "review") { ProfileFrames = true };
+        using var host = new NativeHost(width > 0 ? width : 320, height > 0 ? height : 214, true, "Scan", "review") { ProfileFrames = true };
         Setup(host);
         _view = new(mode);
         host.Prepare(_view.At(0, 1.5f));
