@@ -12,6 +12,7 @@ namespace MantisProject;
 /// <param name="quiet">Only for whoever plays by itself: put out the light and creep.</param>
 internal sealed class Flee(bool quiet = false) : Role
 {
+    public override bool Stands => true;
     private readonly Walk _legs = new() { Slips = .7f }; private int _stumble; private float _dip, _jolt; private readonly Dictionary<string, int> _met = [];
     /// <summary>Ticks for which the legs do not do what they should.</summary>
     public void Stumble(World world, int ticks) { _stumble = Math.Max(_stumble, ticks); world.Say("stumble", world.Hero.Feet, Vector3.UnitY, ticks / 60f, "hero"); }

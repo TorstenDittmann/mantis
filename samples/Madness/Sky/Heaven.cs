@@ -86,7 +86,8 @@ internal sealed class Heaven
         float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark))); scene.HdrExposure = stops - _narrow * (1 - gives);
         if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
         float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
-        scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };
+        var body = Reading ? default : world.Needs.Eyes(sight.Blend);
+        scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, MathF.Max(cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 1.6f * body.X * body.X), 0)).With("body", body), Time = sight.Seconds };
     }
 
     /// <summary>After everything is drawn: lamps, snow in the air, and the order of what one can see through.</summary>

@@ -118,6 +118,24 @@ internal static class Wardrobe
         int[] joints = [.. used]; var place = new int[Rest.Length]; for (int i = 0; i < joints.Length; i++) place[joints[i]] = i;
         return new(name, mesh, joints, [.. joints.Select(j => Undo(Bind[j]))], [.. weights.Select(w => new SkinWeights(place[w.A], place[w.B], place[w.C], place[w.D], w.Weights))], shapes);
     }
+    /// <summary>What a man sees of himself when he looks down: his clothes without the hood, the shoulders and the arms.</summary>
+    public static SkinnedModel Below(string id)
+    {
+        if (Heads.TryGetValue(id + ":below", out var known)) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
+        foreach (var part in Cut(id, 0).Parts.Where(p => p.Name is "cloth" or "fur"))
+        {
+            bool[] off = [.. part.Influences.Select((w, i) => part.Mesh.Vertices[i].Position.Y > 1.47f || gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var keep = new List<uint>(); var all = part.Mesh.Indices!; for (int i = 0; i < all.Length; i += 3) if (!off[all[i]] && !off[all[i + 1]] && !off[all[i + 2]]) keep.AddRange([all[i], all[i + 1], all[i + 2]]);
+            if (keep.Count > 0) parts.Add(new(part.Name, new Mesh(part.Mesh.Vertices, [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))]));
+        }
+        return Heads[id + ":below"] = new([.. parts], Rest, []);
+        // Close below the belt a raised thigh folds the coat over itself, and from above one would look into the fold. There it stays with the hips.
+        static SkinWeights Calm(SkinPart part, SkinWeights w, float y)
+        {
+            float stay = Math.Clamp((y - .62f) / .30f, 0, 1); stay = stay * stay * (3 - 2 * stay); int hips = part.Palette.ToList().IndexOf(Bone("pelvis")); if (stay <= 0 || hips < 0) return w; Span<int> of = [w.A, w.B, w.C, w.D]; Span<float> much = [w.Weights.X, w.Weights.Y, w.Weights.Z, w.Weights.W]; float moved = 0; int low = 0;
+            for (int k = 0; k < 4; k++) if (Rest[part.Palette[of[k]]].Name.StartsWith("thigh")) { moved += much[k] * stay; much[k] *= 1 - stay; } if (moved <= 0) return w;
+            for (int k = 0; k < 4; k++) if (of[k] == hips && much[k] > 0) { low = k; break; } else if (much[k] < much[low]) low = k; if (of[low] != hips) { moved += much[low]; of[low] = hips; much[low] = 0; } much[low] += moved; return new(of[0], of[1], of[2], of[3], new(much[0], much[1], much[2], much[3]));
+        }
+    }
     private static Mesh With(Mesh mesh, ShaderMaterial look) => new(mesh.Vertices, mesh.Indices) { Shading = look };
     private static SkinPart With(SkinPart part, ShaderMaterial look) => new(part.Name, With(part.Mesh, look), [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences]);
 
@@ -127,7 +145,17 @@ internal static class Wardrobe
     private static SkinPart Cloth(Outfit man, int level)
     {
         string[] pieces = Pieces(man); string key = $"{level}:{string.Join('+', pieces)}"; if (Cloths.TryGetValue(key, out var known)) return known;
-        return Cloths[key] = Join("cloth", [.. pieces.Select(p => ((man.Head == "table" ? Tables : Levels)[level], p))]);
+        return Cloths[key] = Pockets(Join("cloth", [.. pieces.Select(p => ((man.Head == "table" ? Tables : Levels)[level], p))]));
+    }
+    // The pockets came out of Blender inside out, so they were black. They are the small loose pieces on the front of the coat that look into it.
+    private static SkinPart Pockets(SkinPart part)
+    {
+        var points = part.Mesh.Vertices; var order = part.Mesh.Indices!; var piece = new int[points.Length]; for (int i = 0; i < piece.Length; i++) piece[i] = i; int Of(int i) { while (piece[i] != i) i = piece[i] = piece[piece[i]]; return i; }
+        var same = new Dictionary<Vector3, int>(); for (int i = 0; i < points.Length; i++) if (!same.TryAdd(points[i].Position, i)) piece[Of(i)] = Of(same[points[i].Position]);
+        for (int i = 0; i < order.Length; i += 3) { int a = Of((int)order[i]); piece[Of((int)order[i + 1])] = a; piece[Of((int)order[i + 2])] = a; }
+        var turned = new HashSet<int>(); foreach (var g in Enumerable.Range(0, points.Length).GroupBy(Of)) { Vector3 low = new(9), high = new(-9), n = default; foreach (int i in g) { var p = points[i].Position; low = Vector3.Min(low, p); high = Vector3.Max(high, p); n += points[i].Normal; } if (low.Y > .55f && high.Y < 1.45f && low.Z > 0 && high.X - low.X < .17f && high.Y - low.Y < .20f && Min(Abs(low.X), Abs(high.X)) > .03f && Max(Abs(low.X), Abs(high.X)) < .22f && n.Z < 0) turned.Add(g.Key); }
+        if (turned.Count == 0) return part; var made = new Vertex[points.Length]; for (int i = 0; i < made.Length; i++) made[i] = turned.Contains(Of(i)) ? points[i] with { Normal = -points[i].Normal } : points[i]; uint[] ways = [.. order]; for (int i = 0; i < ways.Length; i += 3) if (turned.Contains(Of((int)ways[i]))) (ways[i + 1], ways[i + 2]) = (ways[i + 2], ways[i + 1]);
+        return new(part.Name, new Mesh(made, ways), [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences]);
     }
 
     /// <summary>Hair of the furs, near or from some metres away. The sway of a vertex that is fur says how long its hair is.</summary>

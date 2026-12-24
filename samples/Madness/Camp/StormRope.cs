@@ -13,6 +13,7 @@ namespace MantisProject;
 /// <param name="way">Where the rope runs, from the tent to the end.</param>
 internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
 {
+    public override bool Stands => true;
     private const float High = 1.30f;
     /// <summary>Metres along the rope, and beside it to the right.</summary>
     public float Along { get; private set; }

@@ -59,6 +59,7 @@ internal sealed class Cargo(Sea sea) : Place
 /// <summary>On foot with a load in the arms. A heavy one slows down. Hold the fire button and let go to throw it.</summary>
 internal sealed class Haul(Cargo cargo, Sea sea) : Role
 {
+    public override bool Stands => true;
     private readonly Walk _walk = new(); private readonly Porter _arms = new(); private float _swing; private int _wet;
     public Cargo.Piece? Carried { get; private set; }
     public float Swing => _swing;
@@ -109,6 +110,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
 /// <param name="rig">What hangs on the rope, if the player's hands should be on it.</param>
 internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.7f, Action<World, float>? done = null, Aerial? rig = null) : Role
 {
+    public override bool Stands => true;
     public float Share { get; private set; }
     private float _shown; private int _beat, _since = 999; private bool _good; private float Turn_ => _beat / (every * 60);
     /// <summary>From 0 to 1 through one call. The right moment is around .75.</summary>
