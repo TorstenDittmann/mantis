@@ -59,6 +59,8 @@ static class Night
             (T(146914, 6 + 11 * k, 6.5).Speed(d.Between(.82, .95)).High(45).Shape(t => Pow(Dsp.Ease(t / 1.3), 2) * Dsp.Ease((6.4 - t) / 3.6)).Even(0, .4), 1, 0),
             (T(45642, 1 + 1.6 * k, 5).Speed(.8).High(350).Shape(t => Dsp.Ease((t - .7) / .9) * Dsp.Ease((5.8 - t) / 3)).Even(0, .4), .22, 0),
             (T(574564, 24 + 8 * k, 5).High(1900).Shape(t => Dsp.Ease((t - .5) / .9) * Dsp.Ease((5 - t) / 3)).Even(0, .4), .3, .3)), -14);
+        // A tent from outside: wet canvas on a tight rope, which the wind beats like a drum that nobody can play.
+        book.Bed("canvas", 2, d => { var y = T(569539, 8 + 20 * d.Unit(), 19).High(70).Even(-14, .4); double at = .3; double[] slaps = [.45, 1.35, 3.6, 4.55, 5.2]; while (at < 17.4) { int n = 1 + d.Pick(5); for (int i = 0; i < n && at < 17.8; i++) { y.Mix(T(386796, slaps[d.Pick(5)], .4).Speed(d.Between(.38, .6)).Swell(.012, .2).Even(), at, d.Between(.25, 1)); if (d.Unit() < .4) y.Mix(T(483999, 0, .4).Strike().Speed(.55).Low(500).Even(), at + .01, .6); at += d.Between(.11, .3); } at += d.Between(.25, 1.5); } return Loop(new Stereo(y, y).Calm(-16, 3, .003, .15).L, 1.2); }, -24, 3);
         // The tarpaulin over the eight.
         book.Takes("tarpaulin", 5, (k, d) => { var y = Dsp.New(2.6); double at = .02; for (int i = 0; i < 5; i++) { y.Mix(T(386796, new[] { .45, 1.35, 3.6, 4.55, 5.2 }[(i + k) % 5], .5).Speed(d.Between(.45, .62)).Swell(.015, .2).Even(), at, d.Between(.5, 1) * (1 - .13 * i)); at += d.Between(.22, .5); } return y.Mix(T(495400, .5, 1.5).Speed(.75).Low(3500).Even(), 0, .5); }, -17);
     }

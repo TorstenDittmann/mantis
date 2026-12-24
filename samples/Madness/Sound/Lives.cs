@@ -18,7 +18,7 @@ internal sealed class Lives
     public void Reset() { Now.Clear(); Sounds.Clear(); _seen.Clear(); _loops.Clear(); (_dice, _tick, _breath, _beat, _speed, _fear, _engine, _talked) = (7, 0, 0, 0, 0, 0, false, 0); }
     private float Chance() { _dice ^= _dice << 13; _dice ^= _dice >> 17; _dice ^= _dice << 5; return (_dice & 0xffff) / 65535f; }
 
-    public void Tick(World world, Vector3 ear, bool cut, float life, bool holds)
+    public void Tick(World world, Vector3 ear, bool cut, float life, bool holds, float wind)
     {
         Now.Clear(); Sounds.Clear(); _tick++; if (cut) { _seen.Clear(); _loops.Clear(); _was = ear; _engine = false; } float moved = Vector3.Distance(ear, _was) * 60; _was = ear; _speed += ((moved > 200 ? 0 : moved) - _speed) * .08f;
         foreach (string key in _loops.Keys.ToArray()) _loops[key] = _loops[key] with { Goal = 0 };
@@ -39,10 +39,12 @@ internal sealed class Lives
 
         foreach (var cue in world.Cues) if (cue.Who == "plane") { if (cue.Name == "engine") _engine = true; else if (cue.Name is "engine-off" or "crash") _engine = false; }
         string role = world.Role.GetType().Name; if (role != "Fly") _engine = false; if (role == "Fly") { Loop("engine", "engine_in", null, _engine ? .85f : 0, .92f + .12f * Math.Clamp(_speed / 70, 0, 1)); Loop("wing", "wing_wind", null, Math.Clamp(_speed / 90, .1f, .7f), .8f + .4f * Math.Clamp(_speed / 90, 0, 1)); }
-        if (role == "Soar") Loop("wing", "wing_wind", null, Math.Clamp(_speed / 28, 0, .8f), .7f + .5f * Math.Clamp(_speed / 30, 0, 1)); if (role == "Sledge") Loop("sledge", "sledge", null, Math.Clamp(_speed / 5, 0, 1), .75f + .05f * MathF.Min(_speed, 9)); if (role == "Haul") Loop("sledge", "sledge", null, Math.Clamp(_speed / 3, 0, .9f), .62f + .04f * MathF.Min(_speed, 5));
-        if (world.Role is Lamp lamp) { Loop("lamp", "lamp", null, .25f + .6f * lamp.Flame, .8f + .2f * lamp.Flame); Loop("stove", "stove", world.Hero.Feet + new Vector3(-2.2f, .5f, 2.4f), .9f, 1, 3, 20); } if (role == "Row") Loop("oars", "oars", null, Math.Clamp(.25f + _speed / 2.4f, 0, 1), .95f);
+        if (role == "Soar") Loop("wing", "wing_wind", null, Math.Clamp(_speed / 28, 0, .8f), .7f + .5f * Math.Clamp(_speed / 30, 0, 1)); if (role == "Sledge") Loop("sledge", "sledge", null, Math.Clamp(_speed / 5, 0, 1), .75f + .05f * MathF.Min(_speed, 9)); if (role == "Haul") Loop("sledge", "sledge", null, Math.Clamp(_speed / 3, 0, 1) * (.14f + .38f * MathF.Pow(MathF.Abs(MathF.Sin(_tick * .038f)), 1.5f)), .6f + .05f * MathF.Min(_speed, 5));
+        // The nearest tents beat in the wind.
+        if (world.Air.Deep < .5f && wind > 6) { int n = 0; foreach (var tent in world.Level.Zones.Where(z => z.Echo == "tent" && !z.Holds(ear)).OrderBy(z => Vector3.DistanceSquared((z.Low + z.High) / 2, ear)).Take(2)) if (Vector3.Distance((tent.Low + tent.High) / 2, ear) < 45) Loop($"canvas-{tent.Name}", $"canvas:{n++}", (tent.Low + tent.High) / 2 + new Vector3(0, 1, 0), Math.Clamp((wind - 6) / 20, 0, 1), .85f + .012f * MathF.Min(wind, 30) + .06f * n, 5, 60); }
+        if (world.Role is Lamp lamp) { Loop("lamp", "lamp", null, .12f + .35f * lamp.Flame, .8f + .2f * lamp.Flame); Loop("stove", "stove", world.Hero.Feet + new Vector3(-2.2f, .5f, 2.4f), .9f, 1, 3, 20); } if (role == "Row") Loop("oars", "oars", null, Math.Clamp(.25f + _speed / 2.4f, 0, 1), .95f);
         if (world.Role is Job && world.Cues.Exists(c => c.Name == "drill")) _loops["drill"] = new("drill", null, 1, 1, 1, 1, 1); if (_loops.TryGetValue("drill", out var drill) && world.Role is Job) _loops["drill"] = drill with { Goal = drill.Level > .4f ? .35f : 0 };
-        foreach (var (key, l) in _loops.ToArray()) { float level = l.Level + (l.Goal - l.Level) * (key.StartsWith("it_") ? .06f : .03f); if (level < .003f && l.Goal == 0) _loops.Remove(key); else _loops[key] = l with { Level = level }; }
+        foreach (var (key, l) in _loops.ToArray()) { float level = l.Level + (l.Goal - l.Level) * (key.StartsWith("it_") ? .06f : role == "Haul" ? .09f : .03f); if (level < .003f && l.Goal == 0) _loops.Remove(key); else _loops[key] = l with { Level = level }; }
 
         if (Voices.Self(world) != "elder" && role != "Soar") Body(world, danger, life, holds);
     }
@@ -74,13 +76,14 @@ internal sealed class Lives
         if (--_beat <= 0) { _beat = (int)(60 * (.95f - .42f * Math.Clamp(_fear, 0, 1))); if (_fear > .3f) Sounds.Add((new("heart", Math.Clamp((_fear - .25f) * .6f, 0, .42f)) { Close = true, Dry = true, Vary = .01f, Flat = true, Priority = 4 }, world.Hero.Eye, 1)); }
     }
 
+    private static SoundClip? Clip(string family) => family.IndexOf(':') is > 0 and var i ? Takes.Get(family[..i], family[i + 1] - '0') : Takes.Get(family);
     private void Loop(string key, string family, Vector3? at, float goal, float pitch = 1, float near = 5, float far = 60)
     {
         var l = _loops.GetValueOrDefault(key); _loops[key] = (family, at, l.Level, Math.Clamp(goal, 0, 1), Math.Clamp(pitch, .5f, 2), near, far);
     }
     public void Loops(World world, AudioLoops loops, Vector3 ear)
     {
-        foreach (var (key, l) in _loops) if (l.Level > .004f && Takes.Get(l.Family) is { } clip && loops.Count < AudioLoops.Limit) loops.Add("life-" + key, l.At is { } at ? new(clip, at, l.Level, l.Near, l.Far, AudioGroup.Effects, l.Pitch) { DistanceLowPass = 1800, Occlusion = Rooms.Between(world, ear, at) * .6f, Priority = 13 } : new(clip, Volume: l.Level, Group: AudioGroup.Effects, Pitch: l.Pitch) { Priority = 12 });
+        foreach (var (key, l) in _loops) if (l.Level > .004f && Clip(l.Family) is { } clip && loops.Count < AudioLoops.Limit) loops.Add("life-" + key, l.At is { } at ? new(clip, at, l.Level, l.Near, l.Far, AudioGroup.Effects, l.Pitch) { DistanceLowPass = 1800, Occlusion = Rooms.Between(world, ear, at) * .6f, Priority = 13 } : new(clip, Volume: l.Level, Group: AudioGroup.Effects, Pitch: l.Pitch) { Priority = 12 });
 
     }
 }
