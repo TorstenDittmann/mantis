@@ -1,0 +1,38 @@
+#!/usr/bin/env dotnet
+// Let the pilot hunt and tell what happens.
+// dotnet run -c Release samples/NightParade/Art/rounds.cs -- [seed] [skill] [hunts] [verdict] [fool]   one run, told event by event
+// dotnet run -c Release samples/NightParade/Art/rounds.cs -- all [runs]               many runs of different skill, one line each
+#:project ../Game.csproj
+#:property PublishAot=false
+#:property AssemblyName=rounds
+using System.Diagnostics;
+using MantisProject;
+
+if (args is ["all", ..])
+{
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 12;
+    var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        float skill = (k % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f };
+        int hunts = k / 4 % 3 + 1;
+        ProjectGame game = null!;
+        var spent = new int[7]; int last = 0, before = 0, blows = 0; string kind = "", named = ""; Ape ape = null!;
+        Pilot.Record(60 * 60 * 40, k * 7 + 1, skill, (Verdict)(k % 3 + 1), k % 5 != 4, hunts, (g, _) => { game = g; if (g.Stage != Stage.Play) return; if (g.Ape != ape) { ape = g.Ape; before = 0; } if (g.Hunt == hunts - 1) { if (g.Ape.Blows > before) blows++; spent[(int)g.Chapter]++; last = g.Falls; kind = g.Nature.Name; named = g.RightName ? "right" : "wrong"; } before = g.Ape.Blows; });
+        lines[k] = $"{k,3} skill {skill:F2} {kind,-9} named {named} {game.Verdict,-8} falls {last}, damage {game.Taken,4:F0}, cuts {game.Hits,3}, blows {blows,3} | litter {spent[0] / 60,3}s clearing {spent[1] / 60,3}s trail {spent[2] / 60,3}s ambush {spent[3] / 60,3}s den {spent[4] / 60,3}s";
+    });
+    foreach (string line in lines) Console.WriteLine(line);
+    return;
+}
+string seen = "";
+var clock = Stopwatch.StartNew();
+int ticks = 0;
+Pilot.Record(60 * 60 * 40, args.Length > 0 ? int.Parse(args[0]) : 3, args.Length > 1 ? float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : .8f, (Verdict)(args.Length > 3 ? int.Parse(args[3]) : 3), args.Length < 5, args.Length > 2 ? int.Parse(args[2]) : 1, watch: (g, c) =>
+{
+    ticks = (int)g.Tick;
+    string now = $"{g.Chapter} {g.Ape.Mood} {g.Ape.Blow?.Name} dog {g.Dog.Mood} health {g.Hunter.Health / 10:F0} | {(g.LineTicks > 0 ? g.Line : "")} | {(g.VoiceTicks > 0 ? g.Voice : "")}";
+    if (now == seen) return;
+    seen = now;
+    Console.WriteLine($"{g.Tick,6} {now} | ape {g.Ape.Health:F0} at {g.Ape.Feet:F1}, you {g.Hunter.Feet:F1} {g.Hunter.Act}");
+});
+Console.WriteLine($"{ticks} ticks in {clock.ElapsedMilliseconds} ms");

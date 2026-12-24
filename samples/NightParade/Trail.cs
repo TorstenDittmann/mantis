@@ -1,0 +1,70 @@
+using System.Numerics;
+using Mantis.Core;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>What the wounded beast left on its way to the den: blood, signs, a stream that hides it and a false trail.</summary>
+internal sealed class Trail
+{
+    public readonly List<Sign> Signs = [];
+    public readonly List<(Vector3 At, float Size)> Blood = [];
+    /// <summary>The sign at the end of the false trail, and the old hunters' camp.</summary>
+    public readonly Sign Trick, Camp;
+    /// <summary>The farthest point of the way that the hunter has seen.</summary>
+    public float Reached;
+
+    public Trail(Nature nature)
+    {
+        Sign Add(float x, float z, string look, string text, bool telling = false, bool scent = true)
+        {
+            var sign = new Sign(Land.On(new(x, 0, z)), look, text, telling) { Scent = scent };
+            Signs.Add(sign);
+            return sign;
+        }
+        Add(4.5f, -19, "blood", "Blood, still warm. It runs on two legs and one hand.");
+        Add(-5, -34.5f, "branch", "Snapped above your head, by a shoulder that did not slow down.");
+        Add(-2, -45.5f, nature.Name + 0, nature.Signs[0], true);
+        Add(3.5f, -54.5f, "ford", "The blood ends at the water. The dog has nothing. Up the stream or down?");
+        Add(17, -60, "stones", "Stones, wet above the waterline. It waded up the stream.", scent: false);
+        Add(32, -74.5f, nature.Name + 1, nature.Signs[1], true);
+        Add(24, -91.5f, "jar", "Sake for the mountain, a full jar. It walked past.", true);
+        Trick = Add(Land.DeadEnd.X, Land.DeadEnd.Z, "back", "The prints end at the trunk. Then the same prints again, backwards. It walked in its own steps, and");
+        Add(15, -124.5f, nature.Name + 2, nature.Signs[2], true);
+        Camp = Add(Land.Camp.X - 1, Land.Camp.Z, "camp", "A hunters' camp, years old. Paper strips, a brush, two ropes with bells. On the post: WE GAVE IT THE WRONG NAME.");
+        Add(21.5f, -162.5f, nature.Name + 3, nature.Signs[3], true);
+
+        // Drops of blood, dense where it stood and none in the water. The false trail is the bloodiest.
+        var random = new SeededRandom(17);
+        void Drip(Vector3 a, Vector3 b, float gap)
+        {
+            for (float s = 0, l = Far(a, b); s < l; s += gap * random.Range(.6f, 1.4f))
+                Blood.Add((Land.On(Mix(a, b, s / l) + new Vector3(random.Range(-.5f, .5f), 0, random.Range(-.5f, .5f))), random.Range(.06f, .2f)));
+        }
+        for (int i = 0; i + 1 < Land.Way.Length; i++)
+            if (i is not (3 or 4 or 5 or 8)) Drip(Land.Way[i], Land.Way[i + 1], i > 8 ? 2.6f : 1.5f);
+        Drip(Land.Way[8], Land.DeadEnd, .8f);
+        Drip(Mix(Land.Way[8], Land.Way[9], .45f), Land.Way[9], 3);
+        Drip(Mix(Land.Way[5], Land.Way[6], .4f), Land.Way[6], 1.4f);
+    }
+
+    public int Read => Signs.Count(s => s.Read && s.Telling);
+    public int Telling => Signs.Count(s => s.Telling);
+
+    /// <summary>Where the dog wants to go, and whether it has lost the scent.</summary>
+    public (Vector3? Next, bool Lost) Scent(Vector3 dog, Vector3 hunter)
+    {
+        Reached = MathF.Max(Reached, Land.Near(hunter).Along);
+        foreach (var s in Signs)
+            if (!s.Read && Land.Near(s.At).Along > Reached - (s == Trick ? 14 : 9)) return s.Scent ? (s.At, false) : (null, true);
+        return (null, false);
+    }
+
+    /// <summary>The next step along the way to a sign.</summary>
+    public Vector3 Toward(Vector3 from, Vector3 to)
+    {
+        if (Far(from, to) < 9) return to;
+        float a = Land.Near(from).Along, b = Land.Near(to).Along;
+        return MathF.Abs(a - b) < 5 ? to : Land.At(a + (b > a ? 4 : -4));
+    }
+}

@@ -1,0 +1,27 @@
+# Assets of Night Parade
+
+There are no models and no textures yet. Every shape is a grey box, cylinder or ball made in [View.cs](View.cs).
+
+## Sound
+
+[Art/sound.cs](Art/sound.cs) cuts, pitches and levels every take in `Assets/Sounds`. The recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
+
+| Takes | Recording | Collection |
+| --- | --- | --- |
+| `roar`, `grunt` | Monster Growls and roars; slowed animal growl | [SSE Library, Creatures](https://archive.org/details/SSE_Library_CREATURES) |
+| `asleep` | Deep throated growls of a big cat slowed | [SSE Library, Creatures](https://archive.org/details/SSE_Library_CREATURES) |
+| `whimper` | Mythical beast groans and screams; lower | [SSE Library, Creatures](https://archive.org/details/SSE_Library_CREATURES) |
+| `pain`, `scream` | Chimpanzee Loud screams, Chimpanzee whimper and scream, Group of baboons talking and screaming, all slowed | [SSE Library, Animals](https://archive.org/details/SSE_Library_ANIMALS) |
+| `laugh` | Goofy aliens or gnomes or small animals laughing, at half speed | [SSE Library, Voices](https://archive.org/details/SSE_Library_VOICES) |
+| `breath` | R01-06-Big Animal Growling Performed by Human | [Red Library, Animals Misc](https://archive.org/details/Red_Library_Animals_Misc) |
+| `crickets` | R01-45-Far Away Crickets | [Red Library, Animals Misc](https://archive.org/details/Red_Library_Animals_Misc) |
+| `bark`, `growl`, `snarl`, `whine`, `yelp`, `pant`, `sniff` | R29-51, R11-45, R01-63, R01-13, R24-17 | [Red Library, Dogs](https://archive.org/details/Red_Library_Animals_Dogs) |
+| `whistle` | Wolf whistles | [SSE Library, Whistles](https://archive.org/details/SSE_Library_WHISTLES) |
+| `bell` | Glass bell; medium size | [SSE Library, Bells](https://archive.org/details/SSE_Library_BELLS) |
+| `stream` | Mountain stream gurgling and splashing | [SSE Library, Water](https://archive.org/details/SSE_Library_WATER) |
+
+Blades, wood, stone, paper and blows are takes of [Oathbreaker](../Oathbreaker/Sound/README.md), which computes them. Steps and the cries and gasps of the hunter come from [Hush](../Hush/ASSETS.md), wind and brushing cloth from [The Expedition](../Expedition/ASSETS.md#sound) and the fire from [Storm](../Storm).
+
+## Typefaces
+
+IM Fell under the [SIL Open Font License 1.1](Assets/fell-OFL.txt), the typeface of Oathbreaker, and Noto Sans under [its own copy of that license](Assets/ui-OFL.txt), as in Boules.

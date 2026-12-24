@@ -1,0 +1,211 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using static Mantis.Game.PlayerButtons;
+using static MantisProject.Exact;
+using static System.Math;
+
+namespace MantisProject;
+
+/// <summary>
+/// Plays the hunt with the same buttons as a person and sees only what a person sees: the raised arm, the dog, the signs.
+/// Skill is how often it answers a blow in time. The recorded run, the tests and the balance come from it.
+/// </summary>
+internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wish = Verdict.Settled, bool wise = true)
+{
+    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() =>
+    {
+        // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "3 .8").Split(' ');
+        return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture));
+    });
+    public static Replay<PlayerCommand> Recorded => Run.Value;
+
+    private readonly SeededRandom _random = new(seed, 5);
+    private double _yaw, _pitch;
+    private int _answer, _wait, _stuck, _aside, _asked;
+    private Blow? _seen;
+    private int _seenAt = -1;
+    private Vector3 _was;
+    private bool _held, _stoneSeen;
+
+    /// <summary>Play one whole hunt, from the title to the page behind it, and keep what was pressed.</summary>
+    public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null)
+    {
+        var game = new ProjectGame();
+        game.Reset();
+        var pilot = new Pilot(game, seed, skill, wish, wise);
+        var inputs = new List<ScheduledInput<PlayerCommand>>();
+        int over = 0;
+        while (game.Tick < most && over < 240)
+        {
+            var command = pilot.Think();
+            inputs.Add(new(game.Tick + 1, command));
+            game.StepCommand(command);
+            watch?.Invoke(game, command);
+            if (game.Chapter == Chapter.Page && game.Hunt >= hunts) over++;
+        }
+        return new([.. inputs]);
+    }
+
+    private static PlayerCommand Press(PlayerButtons buttons, double x = 0, double y = 0, PlayerButtons held = None) => new(MoveX: x, MoveY: y, Held: held | buttons, Pressed: buttons);
+
+    private void Aim(Vector3 at, double share = .16, double most = .11)
+    {
+        var to = at - game.Hunter.Eyes;
+        double yaw = Atan2(-to.X, -to.Z), pitch = Atan2(to.Y, Sqrt(to.X * to.X + to.Z * to.Z));
+        _yaw = Clamp(IEEERemainder(yaw - game.Hunter.Yaw, Tau) * share, -most, most);
+        _pitch = Clamp((pitch - game.Hunter.Pitch) * share, -most, most);
+    }
+
+    public PlayerCommand Think()
+    {
+        (_yaw, _pitch) = (0, 0);
+        var c = Choose();
+        // Right is positive for the mouse and negative for the yaw.
+        return c with { LookX = -_yaw, LookY = _pitch };
+    }
+
+    private PlayerCommand Choose()
+    {
+        if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
+        if (_wait > 0) _wait--;
+        if (game.Reading) return Leaf();
+        if (game.Chapter == Chapter.Page) return Press(game.Since == 260 && game.Hunt < 99 ? Interact : None);
+        if (game.Hunter.Act == Act.Down) return default;
+        return game.Chapter switch
+        {
+            Chapter.Litter => Sit(),
+            Chapter.Judge => Decide(),
+            _ when game.Ape.Here && game.Ape.Mood is not (Mood.Flee or Mood.Rest) => Fight(),
+            Chapter.Den when game.Ape.Mood == Mood.Rest => Creep(),
+            _ => Follow()
+        };
+    }
+
+    private PlayerCommand Sit()
+    {
+        Aim(game.Ape.Head, .12);
+        bool near = Far(game.Ape.Feet, game.Hunter.Feet) < 1.9f;
+        return Press(near && game.Since > 380 + seed % 5 * 90 && Dot(Unit(game.Ape.Head - game.Hunter.Eyes), game.Hunter.Sight) > .97f && game.Hunter.Act == Act.Ready ? Fire : None);
+    }
+
+    private PlayerCommand Leaf()
+    {
+        if (_wait > 0) return default;
+        _wait = 24;
+        if (!game.Camped) return Press(Reload);
+        int want = wise ? Array.IndexOf(Nature.All, game.Nature) : (Array.IndexOf(Nature.All, game.Nature) + 1) % 4;
+        return game.Focus == want ? Press(Interact) : Press(None, 0, -1);
+    }
+
+    private PlayerCommand Decide()
+    {
+        if (game.Since < 200) { Aim(game.Ape.Head, .05); return default; }
+        var verdict = game.RightName ? wish : Verdict.Killed;
+        Aim(game.Ape.Head, .1);
+        bool far = Far(game.Ape.Feet, game.Hunter.Feet) > (verdict == Verdict.Killed ? 1.7f : 3);
+        if (far) return new(MoveY: 1);
+        if (verdict == Verdict.Bound) return new(Held: Reload);
+        if (_wait > 0) return default;
+        _wait = 40;
+        return Press(verdict == Verdict.Settled ? Interact : Fire);
+    }
+
+    private PlayerCommand Walk(Vector3 to, bool run, bool low = false)
+    {
+        var h = game.Hunter;
+        Aim(to with { Y = h.Eyes.Y - .35f }, .1, .07);
+        _stuck = Far(_was, h.Feet) < .012f ? _stuck + 1 : Max(0, _stuck - 1); _was = h.Feet;
+        if (_stuck > 20) { _stuck = 0; _aside = _random.Chance(.5f) ? 34 : -34; }
+        double side = 0;
+        if (_aside != 0) { side = Sign(_aside); _aside -= Sign(_aside); }
+        bool facing = Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f;
+        return new(MoveX: side, MoveY: facing ? 1 : 0, Held: (run ? Sprint : None) | (low ? Crouch : None));
+    }
+
+    private PlayerCommand Follow()
+    {
+        var h = game.Hunter;
+        if (game.Near is { } sign)
+        {
+            Aim(sign.At);
+            _asked++;
+            return _asked > 24 ? Press(Reset(Interact)) : default;
+        }
+        _asked = 0;
+        // Along the trail to the next sign, the way the dog shows, and by the stones where it cannot.
+        var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Land.Near(s.At).Along > game.Trail.Reached - 14);
+        var to = next == null ? Land.Den : next.At;
+        var step = Far(h.Feet, to) < 7 ? to : game.Trail.Toward(h.Feet, to);
+        return Walk(step, true);
+    }
+
+    private PlayerButtons Reset(PlayerButtons b) { _asked = 0; return b; }
+
+    private PlayerCommand Creep()
+    {
+        var h = game.Hunter;
+        float far = Far(h.Feet, game.Ape.Feet);
+        if (game.Carried > 0 && far < 11 && !game.Nature.Hears && _wait == 0 && Dot(Unit(Flat(game.Ape.Feet - h.Feet)), h.Ahead) > .9f) { _wait = 60; return Press(Prone); }
+        if (far < 2.1f) { Aim(game.Ape.Head); return _held ? new PlayerCommand(Held: h.Act == Act.Draw && h.Heavy ? Crouch : Fire | Crouch) : Start(); }
+        return Walk(game.Ape.Feet, false, far < 13);
+    }
+
+    private PlayerCommand Start() { _held = true; return Press(Fire, 0, 0, Crouch); }
+
+    private PlayerCommand Fight()
+    {
+        _held = false;
+        var h = game.Hunter; var ape = game.Ape;
+        float far = Far(h.Feet, ape.Feet);
+        if (h.Act == Act.Held) return Press(game.Tick % 14 == 0 ? Fire : None);
+        Aim(ape.Mood is Mood.Fall or Mood.Laugh or Mood.Stuck ? ape.Head : Mix(ape.Heart, ape.Head, .4f), .2, .13);
+
+        // A stone comes: turn it back or step aside.
+        if (ape.Stones.FirstOrDefault(s => !s.Returned) is { } stone)
+        {
+            Aim(stone.At, .3, .2);
+            if (!_stoneSeen) { _stoneSeen = true; _answer = _random.Value() < skill ? 1 : 2; }
+            float left = Length(stone.At - h.Eyes) / MathF.Max(.01f, Length(stone.Speed));
+            return _answer == 1 && left < 7 ? new(Held: PlayerButtons.Aim) : _answer == 2 && left < 16 ? Press(_random.Chance(.5f) ? Jump : None, 1) : default;
+        }
+        _stoneSeen = false;
+
+        if (ape.Mood == Mood.Attack && ape.Blow is { } blow)
+        {
+            int at = ape.Wind(blow) - ape.Ticks;
+            if (_seen != blow || at > _seenAt) { _seen = blow; _answer = _random.Value() < skill ? 1 : _random.Value() < .5f ? 2 : 0; }
+            _seenAt = at;
+            int hits = blow.Name switch { "leap" => blow.Strike, "backhand" => 3, _ => 5 };
+            if (at > -blow.Strike - 1)
+            {
+                if (_answer != 1 && blow == Blow.Grab) return default;
+                if (_answer == 0) return Swing(far);
+                if (blow.Parry) return at + hits is < 7 && at + hits > -6 ? new(Held: _answer == 1 ? PlayerButtons.Aim : None) : _answer == 2 ? new(Held: PlayerButtons.Aim) : new(MoveY: far > 2.3f ? .3 : 0);
+                // Not to be stopped by a blade: to the side, or a thrust into the open arms.
+                if (blow == Blow.Grab && at is > 8 and < 26 && far < 2.6f && _answer == 1) return Swing(far, true);
+                return at + hits is <= 8 and > 2 && h.Act != Act.Cut ? Press(Jump, 1, blow.Name == "leap" ? -.3 : 0) : default;
+            }
+            return Swing(far);
+        }
+        if (ape.Mood is Mood.Perch or Mood.Climb) return far > 15 ? Walk(ape.Feet, false) : default;
+        if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper == null && _wait == 0) { _wait = 420; return Press(Use); }
+        if (game.Pictures > 0 && game.Called == 0 && far < 6 && game.Chapter == Chapter.Den) return Press(Reload);
+        if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380) return Press(Vault);
+        if (ape.Open) return Swing(far);
+        // Between the blows a little pressure, but not against one that hears it.
+        if (ape.Mood is Mood.Stalk && !game.Nature.Hears && _random.Chance(.03f * skill) && far < 4) return Swing(far);
+        double back = far < 2.6f ? -.7 : far > 4.8f ? .8 : 0;
+        return new(MoveX: .3 * Sin(game.Tick / 70.0) is var x ? Round(x, 3) : 0, MoveY: back);
+    }
+
+    private PlayerCommand Swing(float far, bool thrust = false)
+    {
+        var h = game.Hunter;
+        if (far > 2.0f && !thrust) return new(MoveY: 1, Held: far > 3 ? Sprint : None);
+        bool again = h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4;
+        double side = thrust || game.Tick / 40 % 3 == 0 ? 0 : game.Tick / 40 % 3 == 1 ? 1 : -1;
+        return again ? Press(Fire, side, thrust || side == 0 ? 1 : 0) : new(MoveY: far > 1.4f ? .4 : 0);
+    }
+}
