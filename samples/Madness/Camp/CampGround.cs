@@ -189,8 +189,20 @@ internal sealed class CampGround : Place
     private Mesh Block(int seed)
     {
         // A box whose faces are not flat and whose edges have crumbled.
-        var solid = Solid.RoundedBox(new(.73f, WallPlan.Course, WallPlan.Thick), .035f, 3).Mesh; var points = solid.Vertices.Select(v => { var p = v.Position; float dent = .012f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .009f * MathF.Sin(p.Z * 17 + p.X * 13 + seed) + .008f * MathF.Sin(p.Y * 23 + seed * 5 + p.X * 7), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, corner > .01f ? 1 : 0), v.UV); }).ToArray();
-        return new(points, solid.Indices) { Shading = CampLook.Of(Finish.Snow, _after) };
+        var (corners, order) = Rounded(new(.365f, WallPlan.Course / 2, WallPlan.Thick / 2), .035f); var points = corners.Select(v => { var p = v.Position; float dent = .012f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .009f * MathF.Sin(p.Z * 17 + p.X * 13 + seed) + .008f * MathF.Sin(p.Y * 23 + seed * 5 + p.X * 7), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, corner > .01f ? 1 : 0), v.UV); }).ToArray();
+        return new(points, order) { Shading = CampLook.Of(Finish.Snow, _after) };
+    }
+    // A box with round edges from 288 triangles, because a camp has hundreds of them. Its points lie close together only where it bends.
+    private static (Vertex[] Points, uint[] Order) Rounded(Vector3 half, float round)
+    {
+        var points = new List<Vertex>(); var order = new List<uint>(); float[] Steps(float h, int inner) => [-h, .. Enumerable.Range(0, inner).Select(i => float.Lerp(-h + round, h - round, i / (inner - 1f))), h]; float[][] steps = [Steps(half.X, 6), Steps(half.Y, 3), Steps(half.Z, 3)];
+        for (int face = 0; face < 6; face++)
+        {
+            int n = face / 2, a = (n + 1) % 3, b = (n + 2) % 3; float side = face % 2 == 0 ? 1 : -1; uint first = (uint)points.Count; var (us, vs) = (steps[a], steps[b]);
+            foreach (float u in us) foreach (float v in vs) { var p = Vector3.Zero; p[n] = side * half[n]; p[a] = u; p[b] = v; var core = Vector3.Clamp(p, -half + new Vector3(round), half - new Vector3(round)); var normal = Vector3.Normalize(p - core); points.Add(new(core + normal * round, normal, Vector4.One, new Vector2(u, v))); }
+            for (uint i = 0; i + 1 < us.Length; i++) for (uint j = 0; j + 1 < vs.Length; j++) { uint p = first + i * (uint)vs.Length + j, q = p + (uint)vs.Length; order.AddRange(side > 0 ? [p, q, q + 1, p, q + 1, p + 1] : [p, q + 1, q, p, p + 1, q + 1]); }
+        }
+        return ([.. points], [.. order]);
     }
 
     private Maker Drum()

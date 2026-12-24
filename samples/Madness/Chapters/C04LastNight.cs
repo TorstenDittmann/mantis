@@ -48,9 +48,21 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Storm(World w)
     {
         w.Blow(w.Air with { Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .9f, Cloud = 1, SunHeight = 4 }, 20); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
-        w.Speak(Lines04.Empty); var tent = w.Level.On(-10, -18); w.Aim("Get back to the tent", tent); yield return w.Near(tent, 5);
+        w.Speak(Lines04.Empty); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var door = lab + new Vector3(0, 0, 3.7f); w.Aim("Get back to the light in Lake's tent", door);
+        // Lake sleeps where he works. What lies on the table has stopped dripping.
+        var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake"); var body = (OldOne)w.Bring(new OldOne("cut", lab - new Vector3(0, LabTent.Low, 0), 0).Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
+        // Halfway somebody stands between him and the lamp, for as long as the wind takes to breathe in.
+        yield return w.Near(door, 30); if (w.Find<OldOne>("old-7") is { } stands) { var home = stands.Feet; var line = door - w.Hero.Feet; line.Y = 0; var at = w.Hero.Feet + Exact.Scale(line, 9 / MathF.Max(9, Exact.Length(line))); stands.Put(w.Level.On(at.X + .8f, at.Z), 0); stands.Act("shadow"); int since = 0; yield return () => ++since > 210 || w.Hero.Flat(stands.Feet) < 4.5f; stands.Put(home, 0); stands.Act("frozen"); }
+        yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.5f); w.Rest(); w.Aim("Stand still"); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
+        // The table is lower than the one it has learned to get up from, so the ground comes to meet its legs.
+        yield return () => { float up = Math.Clamp((body.Since / 60f - 6.3f) / 2.4f, 0, 1); if (body.Doing == "rise") body.Put(lab - new Vector3(0, LabTent.Low * (1 - up * up * (3 - 2 * up)), 0), 0); return body.Doing != "rise" || body.Dead; };
+        w.Speak(Lines04.Lake); lake.Go(.7f, lab + new Vector3(-.95f, 0, 1.15f)); yield return w.After(4.6f); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; yield return w.After(1.1f); w.Say("claw", lake.Head, default, 1, body.Id); yield return w.After(1.2f);
+        // When it is light again neither of them is there, and the wall is open.
+        w.Beings.Remove(lake); camp.Set("lab-b1", CampGround.Cloth.Torn); body.Put(w.Level.On(-24, -14), 1.5f); camp.Glow = 1; w.Say("light", w.Hero.Eye, who: "lamp"); yield return w.After(1.4f);
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
-        w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
+        w.Play("fight", 1); w.Speak(Lines04.They); w.Aim("Live"); body.Attack(4); yield return w.After(8); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 2 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(9); }
         yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
+        // At first it was on the table and they held the lamp.
+        w.Blow(w.Air with { Deep = .95f, Snow = 0, Drift = 0 }, .5f); w.Be(new OnTable()); yield return () => w.Role is Look;
     }
 }
