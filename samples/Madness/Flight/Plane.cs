@@ -62,6 +62,8 @@ internal sealed class Plane(Airfoil wing, Aloft air)
     public float Shudder { get; private set; }
     /// <summary>The hardest knock of this tick on the skis, in metres per second.</summary>
     public float Knock { get; private set; }
+    /// <summary>How much faster the air rises under the right wing than under the left one. The hands feel it in the wheel.</summary>
+    public float Twist { get; private set; }
     /// <summary>Radians right of north, up, and right wing down.</summary>
     public double Heading { get; private set; } public float Nose { get; private set; } public float Roll { get; private set; }
     public Vector3 Ahead => Exact.Rotate(-Vector3.UnitZ, Turn);
@@ -106,7 +108,7 @@ internal sealed class Plane(Airfoil wing, Aloft air)
         // An engine that is out pulls the nose to its side, ice makes one wing heavier, and a stall drops one.
         spin.Y += ((Engines[2].Power - Engines[1].Power) * .16f - Bank * Soft * .30f * (.25f + (Engines[1].Runs && Engines[2].Runs ? Give : 0))) * dt; spin.Z += (Ice * .25f * MathF.Min(1, press) + (Stalled ? (slip > 0 ? .9f : -.9f) : 0)) * dt;
         // Gusts take hold of the ends of the wings.
-        if (!Grounded && press > .1f) { float l = Air.Wind(null, At - Exact.Scale(right, 11)).Y, r = Air.Wind(null, At + Exact.Scale(right, 11)).Y; spin.Z += Math.Clamp((r - l) * .10f, -1.2f, 1.2f) * MathF.Min(1, grip) * dt; }
+        Twist = 0; if (!Grounded && press > .1f) { float l = Air.Wind(null, At - Exact.Scale(right, 11)).Y, r = Air.Wind(null, At + Exact.Scale(right, 11)).Y; Twist = r - l; spin.Z += Math.Clamp((r - l) * .10f, -1.2f, 1.2f) * MathF.Min(1, grip) * dt; }
 
         // ---- Skis on snow
         Knock = 0; bool touched = Grounded; Grounded = false; var before = force;
