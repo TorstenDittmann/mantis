@@ -203,6 +203,10 @@ public sealed class AssetFileTests : IDisposable
         AssetFiles.DetailsAdded -= Count;
         Assert.NotNull(maps);
         Assert.Equal(3, added);
+        // Another anisotropy is another set of maps with the same images.
+        var flat = Finishes.Find(typeof(Assert).Assembly, "brass", anisotropy: 1)!;
+        Assert.Equal((8, 1), (maps.Normal!.Anisotropy, flat.Normal!.Anisotropy));
+        Assert.Same(maps.Normal.Image, flat.Normal.Image);
         var details = AssetFiles.TakeDetails();
         Assert.Equal(3, details.Count);
         Assert.Empty(AssetFiles.TakeDetails());

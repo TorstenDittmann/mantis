@@ -108,11 +108,13 @@ internal sealed class FontFile
                 _tables[tag] = source;
                 continue;
             }
-            if (compressed > original) throw new InvalidDataException("Invalid WOFF table length.");
+            // Deflate shrinks data by a factor of 1,032 at most, so a larger claim is damage and not worth the memory.
+            if (compressed > original || original > compressed * 1032L) throw new InvalidDataException("Invalid WOFF table length.");
             using var input = new MemoryStream(source.Data, source.Start, source.Length, false);
             using var zlib = new ZLibStream(input, CompressionMode.Decompress);
             var table = new byte[original];
-            zlib.ReadExactly(table);
+            try { zlib.ReadExactly(table); }
+            catch (IOException e) { throw new InvalidDataException("The WOFF table data is damaged.", e); }
             _tables[tag] = new FontBytes(table);
         }
     }
@@ -225,8 +227,6 @@ internal static class Woff2Glyphs
     public static (byte[] Glyf, byte[] Loca, int[] XMin) Rebuild(FontBytes table)
     {
         int glyphs = table.U16(4);
-        int indexFormat = table.U16(6);
-        _ = indexFormat;
         int at = 36;
         FontBytes Stream(int size) { var s = table.Slice(at, size); at += size; return s; }
         var contours = Stream((int)table.U32(8));

@@ -44,6 +44,31 @@ public sealed class SaveStore
         lock (_gate) return Read(slot).Result;
     }
 
+    /// <summary>
+    /// Like <see cref="Load(string)"/>, but a slot whose copies are both unreadable starts empty instead of throwing.
+    /// Its files move aside, to the same names with <c>.damaged</c> at the end, and replace older ones there. An
+    /// in-memory slot drops them. A save from a newer version or a failed migration still throws.
+    /// </summary>
+    public SaveData? Load(string slot, out bool damaged)
+    {
+        Validate(slot);
+        lock (_gate)
+        {
+            damaged = false;
+            if (Find(slot, out var current, out var previous) is { } found) return found.Result;
+            if (current is null && previous is null) return null;
+            // Look again with the slot to ourselves, because another process may be in the middle of a save.
+            using var lease = Lease(slot);
+            if (Find(slot, out _, out _) is { } saved) return saved.Result;
+            damaged = true;
+            if (_directory is null) _memory.Remove(slot);
+            else
+                foreach (string path in new[] { PathFor(slot), PathFor(slot) + ".bak" })
+                    if (File.Exists(path)) File.Move(path, path + ".damaged", overwrite: true);
+            return null;
+        }
+    }
+
     /// <summary>Commit a complete current-schema profile. Never rotate a corrupt copy over a good backup.</summary>
     public void Save(string slot, JsonObject data)
     {
@@ -53,8 +78,7 @@ public sealed class SaveStore
         lock (_gate)
         {
             // Serialize writers sharing a directory, including other processes. Contention raises IOException.
-            using var lease = _directory is null ? null : new FileStream(PathFor(slot) + ".lock",
-                FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            using var lease = Lease(slot);
             var (existing, intact) = Read(slot);
             if (_directory is null)
                 _memory[slot] = new(bytes, intact);
@@ -62,6 +86,9 @@ public sealed class SaveStore
                 Commit(PathFor(slot), bytes, existing is { Recovered: false });
         }
     }
+
+    private FileStream? Lease(string slot) => _directory is null ? null : new FileStream(PathFor(slot) + ".lock",
+        FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
     /// <summary>Seed an unused in-memory slot from host storage. Validate the bytes on Load or Save.</summary>
     public void Import(string slot, SaveImage image)
@@ -119,13 +146,20 @@ public sealed class SaveStore
         return bytes;
     }
 
-    private (SaveData? Result, byte[]? Intact) Read(string slot)
+    // The first readable copy, or null when there is none.
+    private (SaveData Result, byte[] Intact)? Find(string slot, out byte[]? current, out byte[]? previous)
     {
         _memory.TryGetValue(slot, out var image);
-        byte[]? current = _directory is null ? image?.Current : ReadFile(PathFor(slot));
-        if (Decode(current, slot) is { } primary) return (primary, current);
-        byte[]? previous = _directory is null ? image?.Previous : ReadFile(PathFor(slot) + ".bak");
-        if (Decode(previous, slot) is { } backup) return (backup with { Recovered = true }, previous);
+        previous = null;
+        current = _directory is null ? image?.Current : ReadFile(PathFor(slot));
+        if (Decode(current, slot) is { } primary) return (primary, current!);
+        previous = _directory is null ? image?.Previous : ReadFile(PathFor(slot) + ".bak");
+        return Decode(previous, slot) is { } backup ? (backup with { Recovered = true }, previous!) : null;
+    }
+
+    private (SaveData? Result, byte[]? Intact) Read(string slot)
+    {
+        if (Find(slot, out var current, out var previous) is { } found) return found;
         if (current is null && previous is null) return (null, null);
         throw new InvalidDataException($"Slot '{slot}' has no intact save or backup.");
     }

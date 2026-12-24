@@ -90,6 +90,8 @@ Web exports write [each asset as its own file](assets.md#web-exports), and the s
 
 Web export produces a standalone site with .NET WebAssembly and WebGPU. Players need a browser with WebGPU. Serve the folder over HTTPS, or over HTTP from localhost, because browsers only offer WebGPU in a secure context. Add `?replay=1` to watch the reference run or `?tick=45&view=2d` to inspect the first rescue. Each export needs a new output path. The export compiles the game and engine ahead of time to WebAssembly when the `wasm-tools` workload is installed (`dotnet workload install wasm-tools`). On Outpost that made the simulation 7 to 10 times faster and the per-frame scene and submission work several times faster than the IL interpreter. The first compile of a project takes a minute or two, and later exports reuse it. Without the workload the export interprets IL and prints a note on stderr. Pass `--no-aot` for a quick interpreted build, or `--aot` to fail instead of falling back. The JSON result reports `aot`. The page asks the browser for its high-performance GPU on laptops with two. Both targets validate embedded assets and the initial draw lists before publishing. While the page loads, a bar shows the downloaded megabytes of the runtime and game and of the assets that the scene needs to start, then of `core.mpak` for packed exports, and the page checks each file's hash as the runtime would.
 
+A browser can lose the graphics device while a game runs, for example when the driver restarts or its GPU process ends. The page then keeps its last picture, holds the game, opens another device and goes on from the same tick with the same settings and texture levels. This takes as long as building the scene's shaders again. After three losses within a minute it gives up and asks the player to reload. `mantisRenderer.loseDevice()` in the page's console loses the device on purpose. A mesh that [gave up its CPU copy](mesh-memory.md) without a reload function cannot be drawn on the new device. Desktop games cannot do this yet: wgpu-native ends the process at the next submission after a loss.
+
 ## API
 
 Use [`mantis audit --project Tidepool --tick 15`](geometry-audit.md) to inspect geometry, diagnose bad normals or find draws with excessive detail without a GPU.
@@ -115,6 +117,18 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 Use arrays and typed fields for hot state. A plain run only asks for a final snapshot. Saving, comparing and verifying runs use full per-tick snapshots. Expose stable object fields for meaningful comparisons across builds. Hidden private state cannot be compared automatically.
 
 A scene contains a camera matrix, clear color, an optional RGBA atlas and ordered mesh batches. Reuse identical mesh and instance arrays for static content. For moving groups, use [a reusable model pose or dynamic instance buffer](gltf.md#reuse-a-pose-for-animation). Replace changed arrays when updating geometry or call `Mesh.MarkVerticesChanged()` after updating vertex data in place. [Skeletal poses](animation.md) do this automatically. See [asset preparation](preparation.md), [asset formats](assets.md), [Breakwater](../samples/Breakwater) and [Starfall](../samples/Starfall).
+
+### Keep ticks the same on every machine
+
+A replay from the desktop repeats in the browser only if every value that a tick keeps has the same bits there. Plain `+`, `-`, `*`, `/` and `MathF.Sqrt` always do. These do not, because they use whatever the processor or the platform's math library offers:
+
+| Avoid in `OnTick` | Use |
+| --- | --- |
+| `float.Lerp`, `Vector2.Lerp`, `Vector3.Lerp` | `PortableMath.Lerp` |
+| `Vector3.Transform` and `TransformNormal` with a `Matrix4x4` | `PortableMath.Transform` and `TransformNormal`. With a `Quaternion` they are fine. |
+| `MathF.Sin`, `Cos`, `Atan2`, `Acos`, `Pow`, `Cbrt` and `Quaternion.CreateFromAxisAngle` | [`SeededNoise` or `Easing`](game-feel.md), the angles and poses that [`RigidWorld`](physics.md#rigid-bodies) and [`Perception`](ai.md) report, or a rounded result, such as `MathF.Round(angle * 1024) / 1024`, which rarely lands on two sides of a step |
+
+`Draw` may use any of them, because nothing there reaches the next tick. `mantis run --verify` repeats a run on one machine and cannot find such a difference. Compare a recording with [a run in the browser](testing.md) instead.
 
 ### Smooth motion on fast displays
 

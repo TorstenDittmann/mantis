@@ -1,0 +1,9 @@
+{
+  "fonts": {
+    "race": "Prepared/f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59.ttf"
+  },
+  "surfaces": {
+    "earth": "Prepared/e73d9bbeaeb660f416271f237df3ad722948c16c17f2c021d444d29ec0dd80c7.surface",
+    "plant": "Prepared/17098b5db6fa6c702241ba063ccb66452c2b727e6135379d4582a3e1cb818573.surface"
+  }
+}
