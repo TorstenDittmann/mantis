@@ -56,6 +56,7 @@ public sealed partial class RigidWorld
         if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
         if (b.Meshed) throw new InvalidOperationException("A triangle mesh stays static.");
         if (b.Trigger && motion == RigidMotion.Dynamic) throw new InvalidOperationException("A trigger cannot be dynamic.");
+        if ((b.Motion == RigidMotion.Static) != (motion == RigidMotion.Static)) _treeBuilt = false;
         SetMass(ref b, motion);
         if (motion == RigidMotion.Static) b.Velocity = b.AngularVelocity = Vector3.Zero;
         Wake(ref b);
@@ -151,7 +152,7 @@ public sealed partial class RigidWorld
     private void HideParts(int id)
     {
         var b = _bodies[id];
-        _treeFits = false;
+        Unfit(b);
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
         {
             _parts[i].Min = new(float.PositiveInfinity);

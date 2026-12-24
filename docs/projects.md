@@ -116,6 +116,18 @@ Use arrays and typed fields for hot state. A plain run only asks for a final sna
 
 A scene contains a camera matrix, clear color, an optional RGBA atlas and ordered mesh batches. Reuse identical mesh and instance arrays for static content. For moving groups, use [a reusable model pose or dynamic instance buffer](gltf.md#reuse-a-pose-for-animation). Replace changed arrays when updating geometry or call `Mesh.MarkVerticesChanged()` after updating vertex data in place. [Skeletal poses](animation.md) do this automatically. See [asset preparation](preparation.md), [asset formats](assets.md), [Breakwater](../samples/Breakwater) and [Starfall](../samples/Starfall).
 
+### Keep ticks the same on every machine
+
+A replay from the desktop repeats in the browser only if every value that a tick keeps has the same bits there. Plain `+`, `-`, `*`, `/` and `MathF.Sqrt` always do. These do not, because they use whatever the processor or the platform's math library offers:
+
+| Avoid in `OnTick` | Use |
+| --- | --- |
+| `float.Lerp`, `Vector2.Lerp`, `Vector3.Lerp` | `PortableMath.Lerp` |
+| `Vector3.Transform` and `TransformNormal` with a `Matrix4x4` | `PortableMath.Transform` and `TransformNormal`. With a `Quaternion` they are fine. |
+| `MathF.Sin`, `Cos`, `Atan2`, `Acos`, `Pow`, `Cbrt` and `Quaternion.CreateFromAxisAngle` | [`SeededNoise` or `Easing`](game-feel.md), the angles and poses that [`RigidWorld`](physics.md#rigid-bodies) and [`Perception`](ai.md) report, or a rounded result, such as `MathF.Round(angle * 1024) / 1024`, which rarely lands on two sides of a step |
+
+`Draw` may use any of them, because nothing there reaches the next tick. `mantis run --verify` repeats a run on one machine and cannot find such a difference. Compare a recording with [a run in the browser](testing.md) instead.
+
 ### Smooth motion on fast displays
 
 Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. Avoid `float.Lerp`, `Vector3.Lerp` and `MultiplyAddEstimate` in `OnTick`: they round once on processors with fused multiply-add and twice in WebAssembly. Write `a + (b - a) * t`, which rounds the same everywhere. The frame rate is separate. While a game runs, desktop play draws at the display's refresh rate and the browser player draws on every `requestAnimationFrame` the device can keep up with. Every frame shows a moment between the last two ticks, so motion is as smooth as the display allows. There is nothing to turn on.
