@@ -11,30 +11,31 @@ using Mantis.Core;
 using Mantis.Native;
 using Mantis.Rendering;
 using MantisProject;
+using MantisProject.Island;
 using MantisProject.Skies;
 
 string output = args[0]; int width = int.Parse(args[1]), height = width * 9 / 16;
 var clock = Stopwatch.StartNew();
 var wood = new Wood();
-var heaven = new Heaven(Heaven.Lay(Land.Height, new(-128, -320), 2, 192));
+var heaven = new Heaven(Heaven.Lay(Isle.Shape, new(-128, -320), 2, 192));
 Console.WriteLine($"made in {clock.ElapsedMilliseconds} ms");
 var cameras = new Dictionary<string, (Vector3 Eye, Vector3 To, float View)>
 {
-    ["litter"] = (Land.On(new(4.5f, 0, 9), 1.6f), Land.On(new(-3, 0, -20), 3.2f), 1.05f),
-    ["trail"] = (Land.On(Land.At(26), 1.6f), Land.On(Land.At(50), 2.4f), 1.1f),
-    ["stream"] = (Land.On(new(-9, 0, -50), 1.6f), Land.On(new(26, 0, -64), 1.2f), 1.1f),
-    ["wood"] = (Land.On(Land.At(118), 1.6f), Land.On(Land.At(140), 3.4f), 1.1f),
-    ["back"] = (Land.On(Land.At(50), 1.6f), Land.On(Land.At(26), 2.4f), 1.1f),
-    ["den"] = (Land.On(Land.At(244), 1.6f), Land.On(Land.Den, 2), 1.1f),
-    ["moon"] = (Land.On(Land.Den + new Vector3(-3, 0, 9), 1.6f), Land.On(Land.Den + new Vector3(5.5f, 0, -8), 9.5f), 1.15f),
-    ["up"] = (Land.On(Land.At(26), 1.6f), Land.On(Land.At(40), 13f), 1.1f),
+    ["litter"] = (Ground.On(new(4.5f, 0, 9), 1.6f), Ground.On(new(-3, 0, -20), 3.2f), 1.05f),
+    ["trail"] = (Ground.On(Valley.At(26), 1.6f), Ground.On(Valley.At(50), 2.4f), 1.1f),
+    ["stream"] = (Ground.On(new(-9, 0, -50), 1.6f), Ground.On(new(26, 0, -64), 1.2f), 1.1f),
+    ["wood"] = (Ground.On(Valley.At(118), 1.6f), Ground.On(Valley.At(140), 3.4f), 1.1f),
+    ["back"] = (Ground.On(Valley.At(50), 1.6f), Ground.On(Valley.At(26), 2.4f), 1.1f),
+    ["den"] = (Ground.On(Valley.At(244), 1.6f), Ground.On(Valley.Den, 2), 1.1f),
+    ["moon"] = (Ground.On(Valley.Den + new Vector3(-3, 0, 9), 1.6f), Ground.On(Valley.Den + new Vector3(5.5f, 0, -8), 9.5f), 1.15f),
+    ["up"] = (Ground.On(Valley.At(26), 1.6f), Ground.On(Valley.At(40), 13f), 1.1f),
 };
 using var host = new NativeHost(width, height, true, "sky", "standard");
 int shot = 0;
 foreach (string text in args[2..])
 {
     clock.Restart();
-    var parts = text.Split('@', '/', '+'); float hour = float.Parse(parts[1], CultureInfo.InvariantCulture); int frames = 10, season = 0; var air = Air.Clear;
+    var parts = text.Split('@', '/', '+'); float hour = float.Parse(parts[1], CultureInfo.InvariantCulture); int frames = 10, season = 0; var air = Spell.Clear;
     foreach (string p in parts[2..])
         if (p[0] == 'f') frames = int.Parse(p[1..]); else if (p[0] == 's') season = int.Parse(p[1..]);
         else air = p switch { "rain" => air with { Rain = .8f, Clouds = .9f, Mist = .9f }, "snow" => air with { Snow = .7f, Clouds = .8f }, "thick" => air with { Mist = 1 }, "thin" => air with { Mist = .1f }, _ => air };
@@ -45,7 +46,7 @@ foreach (string text in args[2..])
         float seconds = 40 + i / 60f;
         var pose = new CameraPose(eye, to, view); var ahead = Vector3.Normalize(to - eye); var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
         var scene = new Scene { ViewProjection = pose.ViewProjection((float)width / height, .05f, 4000), CameraShot = shot };
-        var sky = heaven.Light(scene, new(eye, ahead, seconds, hour, season) { Air = air, Wakes = [new(new(eye.X, eye.Z), new(eye.X - ahead.X * 2, eye.Z - ahead.Z * 2), 1.6f)] });
+        var sky = heaven.Light(scene, new(eye, ahead, seconds, hour, season) { Spell = air, Wakes = [new(new(eye.X, eye.Z), new(eye.X - ahead.X * 2, eye.Z - ahead.Z * 2), 1.6f)] });
         if (i == 0) Console.WriteLine($"{text}: moon {sky.MoonDirection:F2} sun {sky.SunDirection:F2} light {sky.SunLight:F4} sky {sky.SkyLight:F5} exposure {sky.Exposure:F2}");
         wood.Append(scene, eye, ahead);
         // The lantern of the hunter at the left hip, and the one that the bearers dropped.
@@ -54,7 +55,7 @@ foreach (string text in args[2..])
         {
             float flicker = 1 + .05f * MathF.Sin(seconds * 11) + .03f * MathF.Sin(seconds * 23);
             lamps.Add(LocalLight.Point(eye - new Vector3(0, .65f, 0) - right * .5f + ahead * .35f, new Vector3(1, .56f, .22f) * .50f * flicker, 14, shadows: true) with { Scatter = .35f, Falloff = 1.3f });
-            var dropped = Land.On(new(.6f, 0, -4.2f), .35f); lamps.Add(LocalLight.Point(dropped, new Vector3(1, .56f, .22f) * .28f * flicker, 14, shadows: true) with { Scatter = .35f, Falloff = 1.3f }); wood.Lamp(scene, dropped);
+            var dropped = Ground.On(new(.6f, 0, -4.2f), .35f); lamps.Add(LocalLight.Point(dropped, new Vector3(1, .56f, .22f) * .28f * flicker, 14, shadows: true) with { Scatter = .35f, Falloff = 1.3f }); wood.Lamp(scene, dropped);
         }
         scene.LocalLights = [.. lamps];
         host.Draw(scene, i == frames - 1 ? path : null);
@@ -67,9 +68,11 @@ foreach (string text in args[2..])
 sealed class Wood
 {
     private static readonly PbrMaterial Bark = new(Vector4.One, 0, .9f), Leaf = new(Vector4.One, 0, .75f) { Translucency = new(.35f), TranslucencyDepth = .3f }, Stone = new(Vector4.One, 0, .8f), Glow = new(new(0, 0, 0, 1), 0, 1, new(.5f, .24f, .07f));
-    private readonly TerrainGeometry _ground = new(Land.Ground, (p, n) =>
+    private static readonly Pillar[] Stand = [.. Enumerable.Range(-6, 14).SelectMany(x => Enumerable.Range(-18, 21).SelectMany(z => Ground.In(x, z).Pillars))];
+    private static Terrain Soil() { var t = new Terrain(Isle.Shape, 1, 256); for (int x = -3; x <= 3; x++) for (int z = -9; z <= 1; z++) t.Load(new(x, z)); return t; }
+    private readonly TerrainGeometry _ground = new(Soil(), (p, n) =>
     {
-        float path = Math.Clamp((Land.Near(p).Off - .7f) / 1.4f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9), patch = SeededNoise.Value(new Vector2(p.X * .13f, p.Z * .13f), 19);
+        float path = Math.Clamp((Valley.Near(p).Off - .7f) / 1.4f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9), patch = SeededNoise.Value(new Vector2(p.X * .13f, p.Z * .13f), 19);
         return new(Vector3.Lerp(new(.10f, .075f, .05f), Vector3.Lerp(new(.055f, .075f, .03f), new(.12f, .07f, .035f), patch), path) * (.6f + .8f * speck), 1);
     }) { Material = Bark };
     private readonly Mesh[] _crowns = [Crown(1), Crown(2), Crown(3)];
@@ -126,20 +129,20 @@ sealed class Wood
     private Batch[] Still(Func<Vector3, bool> near)
     {
         static Batch All(Mesh mesh, IEnumerable<Instance> all) => new(mesh, [.. all]) { StaticTransforms = true };
-        var trunks = Land.Pillars.Where(p => p.Kind == Land.Trunk && near(p.Foot)).ToArray();
+        var trunks = Stand.Where(p => p.Kind == Pillar.Trunk && near(p.Foot)).ToArray();
         var ferns = new List<Instance>();
         for (int i = 0; i < 5200; i++)
         {
-            var p = Land.On(new(-60 + 130 * SeededNoise.At(i, 1), 0, 24 - 270 * SeededNoise.At(i, 2))); float off = Land.Near(p).Off; if (off < 1.6f || off > 46 || SeededNoise.Value(new Vector2(p.X * .12f, p.Z * .12f), 31) < .42f || MathF.Abs(p.Z - Land.StreamZ) < 3) continue;
+            var p = Ground.On(new(-60 + 130 * SeededNoise.At(i, 1), 0, 24 - 270 * SeededNoise.At(i, 2))); float off = Valley.Near(p).Off; if (off < 1.6f || off > 46 || SeededNoise.Value(new Vector2(p.X * .12f, p.Z * .12f), 31) < .42f || MathF.Abs(p.Z - Valley.StreamZ) < 3) continue;
             if (!near(p) || Vector3.DistanceSquared(p, _from.Item1) > 2500) continue; float s = .45f + .6f * SeededNoise.At(i, 3); ferns.Add(new(Matrix4x4.CreateScale(s) * Matrix4x4.CreateRotationY(i) * Matrix4x4.CreateTranslation(p), new(new Vector3(.05f, .085f, .025f) * (.7f + .6f * SeededNoise.At(i, 4)), 1)));
         }
         return
         [
             All(_trunk, trunks.Select(p => new Instance(Matrix4x4.CreateScale(p.Radius * 1.05f, p.Height * 1.25f, p.Radius * 1.05f) * Matrix4x4.CreateTranslation(p.Foot + new Vector3(0, p.Height * .625f - .4f, 0)), new(.105f, .068f, .048f, 1)))),
             .. Enumerable.Range(0, 3).Select(k => All(_crowns[k], trunks.Where((_, i) => i % 3 == k).Select((p, i) => new Instance(Matrix4x4.CreateScale(p.Height * 1.3f * (.9f + p.Radius * .7f), p.Height * 1.3f, p.Height * 1.3f * (.9f + p.Radius * .7f)) * Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(p.Foot), new(new Vector3(.030f, .052f, .022f) * (.8f + .4f * SeededNoise.At(i, 8)), 1))))),
-            All(_stone, Land.Pillars.Where(p => p.Kind == Land.Boulder).Select((p, i) => new Instance(Matrix4x4.CreateScale(p.Radius * 1.04f, p.Height, p.Radius * 1.04f) * Matrix4x4.CreateRotationY(i * 1.3f) * Matrix4x4.CreateTranslation(p.Foot), new(.10f, .11f, .09f, 1)))),
+            All(_stone, Stand.Where(p => p.Kind == Pillar.Boulder).Select((p, i) => new Instance(Matrix4x4.CreateScale(p.Radius * 1.04f, p.Height, p.Radius * 1.04f) * Matrix4x4.CreateRotationY(i * 1.3f) * Matrix4x4.CreateTranslation(p.Foot), new(.10f, .11f, .09f, 1)))),
             All(_fern, ferns),
-            All(_water, Enumerable.Range(-9, 20).Select(i => { float x = i * 5; float z = Land.StreamZ + (SeededNoise.Value(new Vector2(x / 14, 3), 8) - .5f) * 5; return new Instance(Matrix4x4.CreateScale(5.4f, .1f, 4.2f) * Matrix4x4.CreateTranslation(Land.On(new(x, 0, z), .12f)), Vector4.One); })),
+            All(_water, Enumerable.Range(-9, 20).Select(i => { float x = i * 5; float z = Valley.StreamZ + (SeededNoise.Value(new Vector2(x / 14, 3), 8) - .5f) * 5; return new Instance(Matrix4x4.CreateScale(5.4f, .1f, 4.2f) * Matrix4x4.CreateTranslation(Ground.On(new(x, 0, z), .12f)), Vector4.One); })),
         ];
     }
 }

@@ -65,7 +65,8 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas);
             }
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog);
-            _canvas.End();
+            _air.Finish(_canvas, game);
+            _canvas.End(); _air.Cover(_canvas);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt); }
             return Scene;
         }
@@ -76,7 +77,7 @@ public sealed partial class ProjectGame
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
             if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .9f, new Vector3(1, .85f, .6f) * (.7f - game.Hunter.SinceParry * .11f), 5));
             if (game.Chapter == Chapter.Litter || !Air.Dark(game)) return;
-            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .95f, 0) - right * .62f + new Vector3(front.X, 0, front.Z) * .1f, new Vector3(1, .62f, .3f) * .42f * flicker, 12) with { Scatter = .5f });
+            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .95f, 0) - right * .62f + new Vector3(front.X, 0, front.Z) * .1f, new Vector3(1, .58f, .25f) * .34f * flicker, 14, shadows: true) with { Scatter = .5f, Falloff = 1.3f });
         }
 
         /// <summary>What belongs to the first hunt.</summary>
