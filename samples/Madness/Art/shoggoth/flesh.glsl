@@ -43,6 +43,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Vessels under the skin of the bigger bubbles.
     vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 7. + f.id.xy * 20., .13), .55 * vessels(on2 * 19. + f.id.yz * 20., .15)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.)) * (own);
     s.baseColor = mix(s.baseColor, vec3(.050, .012, .014), vein * .6); glow *= 1. - .7 * vein; s.baseColor *= .30 + .55 * noise2(q.yz * 5. + q.x * 3.);
+    // One looks into the middle of it, and there is nothing there but black and what looks back.
+    float abyss = front * (1. - smoothstep(.10, .92, i.uv.x + .35 * (noise2(q.xy * 1.1 + q.z) - .5)));  s.baseColor *= 1. - .76 * abyss * (1. - .5 * look.w); glow *= 1. - .5 * abyss * crease;
     s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
     // An eye. It opens, looks for you, and is gone.
     float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
