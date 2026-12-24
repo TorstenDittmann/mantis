@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>Sizes of the ship, in meters. X points to the bow, Y up from the waterline and Z to starboard. Art/ship.py builds the same ship.</summary>
 public static class Plan
 {
-    public const float Deck = 10, Hatch = 12.5f, Bridge = 28, Stern = -104, Stem = 104, Half = 16, House = -62;
+    public const float Deck = 10, Hatch = 12.5f, Bridge = 28, Fore = 13.2f, Stern = -104, Stem = 104, Half = 16, House = -62;
     public const int Bays = 9, Rows = 12, Tiers = 5;
     public const float BoxLength = 12.19f, BoxHeight = 2.59f, BoxWidth = 2.44f;
 

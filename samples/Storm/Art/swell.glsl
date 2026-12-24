@@ -21,6 +21,18 @@ void vertex(inout Vertex v, VertexInput i) {
     if (i.instance.x < 0.) {
         // Not the sea, but what a wave leaves in the walkway beside the captain. It slops about and drains.
         vec2 off = at - hull.xy, aboard = vec2(dot(off, hull.zw), dot(off, vec2(-hull.w, hull.z)));
+        if (wash.w > 0.) {
+            // On the open hatches it runs from the starboard rail to port, first as a wall of foam and then as a film that drains.
+            float front = 14.5 - 12.5 * wash.z, behind = aboard.y - front, high = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 2.5;
+            float lumps = .72 + .28 * sin(aboard.x * 1.1 + 3. * sin(aboard.y * .7 + wash.z)) * sin(aboard.y * 1.6 - i.time * 5.);
+            float wall = 1.55 * smoothstep(-1.4, .5, behind) * exp(-max(behind, 0.) / 3.6) * smoothstep(-13.4, -11., aboard.y) * lumps;
+            float film = .16 * smoothstep(-.5, 1.5, behind) * exp(-max(wash.z - 1.6, 0.) * .9) * (.7 + .3 * sin(aboard.x * 2.3 + i.time * 4.3) * sin(aboard.y * 1.9 + i.time * 3.));
+            float all = (wall * exp(-max(wash.z - 1.9, 0.) * 3.) + film) * smoothstep(17., 13., abs(aboard.x - wash.x)) * smoothstep(12.9, 12.2, abs(aboard.y));
+            v.position = vec3(at.x, high + (all > .03 ? all : -1.), at.y);
+            v.normal = normalize(vec3(.12 * cos(aboard.x * 2.3 + i.time * 4.3), 1., .3 * smoothstep(-1.4, .5, behind) - .3 * smoothstep(.5, 3., behind)));
+            v.color = vec4(clamp(.22 + .75 * smoothstep(-1.4, .2, behind) * exp(-max(behind, 0.) / 5.), 0., 1.), 0., 0., 0.);
+            return;
+        }
         float place = (aboard.x - wash.x) / 24., deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y, across = aboard.y * wash.y;
         float edge = smoothstep(11.0, 12.2, across) * smoothstep(15.95, 15.5, across);
         float film = wash.z * exp(-place * place) * edge * (.80 + .20 * sin(aboard.x * .9 - i.time * 3.1) + .12 * sin(aboard.x * 2.3 + aboard.y * 1.9 + i.time * 4.3) + .10 * sin(aboard.x * 4.1 - aboard.y * 3.3 + i.time * 6.1));
@@ -57,6 +69,8 @@ void vertex(inout Vertex v, VertexInput i) {
         squeeze[0] += dd * c;
         for (int t = 1; t < 4; t++) squeeze[t] += dd * cos(now + speed * AGO[t]);
     }
+    // Walls of water break only at their crests. Their faces stay dark.
+    vec3 torn[4] = squeeze;
     for (int r = 0; r < 2; r++) {
         vec4 way = r == 0 ? rogue : rogue2, where = r == 0 ? roguewhere : rogue2where;
         if (way.w <= 0.) continue;
@@ -71,12 +85,15 @@ void vertex(inout Vertex v, VertexInput i) {
                 moved += a * vec3(-way.x * s, c, -way.y * s);
                 slope -= a * way.xy * (k * s + 2. * l * where.z * c);
             }
-            squeeze[t] += a * k * c * vec3(way.x * way.x, way.y * way.y, way.x * way.y);
+            vec3 dd = a * k * vec3(way.x * way.x, way.y * way.y, way.x * way.y);
+            float crest = c * c;
+            if (t == 0) squeeze[0] += dd * c;
+            if (c > 0.) torn[t] += dd * .82 * crest * crest;
         }
     }
     float broken = 0.;
     for (int t = 0; t < 4; t++) {
-        float open = (1. - squeeze[t].x) * (1. - squeeze[t].y) - squeeze[t].z * squeeze[t].z;
+        float open = (1. - torn[t].x) * (1. - torn[t].y) - torn[t].z * torn[t].z;
         broken = max(broken, LEFT[t] * clamp((.66 - open) * 2.4, 0., 1.));
     }
     v.position = vec3(at.x, 0., at.y) + moved;
@@ -92,6 +109,7 @@ void vertex(inout Vertex v, VertexInput i) {
     if (hulltop.w > 0. && side > 0. && aboard.x > -103. && aboard.x < 101.) {
         float deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 3.2 * smoothstep(76.2, 77.2, aboard.x);
         float over = v.position.y - deck;
+        if (hulltop.w > 1.5 && aboard.x < 77.) over = min(over, 0.);
         float run = clamp(over, 0., aboard.x > 77. ? 3.5 : 1.3) * exp(-side * (aboard.x > 77. ? .10 : .85));
         // A crest that is much higher than the bow buries it.
         if (aboard.x > 77.) run = mix(run, over, smoothstep(2.2, 5.5, over));

@@ -6,10 +6,10 @@ sealed class Storm : Example
 {
     protected override void Verify()
     {
-        // The demo plays the whole crossing. tests/storm-smoke.cs also loses the ship and compares the crossing with the browser.
-        var (_, frames) = Replay(23615);
-        Check.Equal("2310:wall 6532:blast 13564:struck 14360:power 15800:wall 22114:home", string.Join(" ",
-            Timeline(frames).Split(' ').Where(e => e[(e.IndexOf(':') + 1)..] is "wall" or "blast" or "struck" or "power" or "home" or "lost")));
-        Check.Equal(362, (int)State(frames, 23615)["cargo"]!["aboard"]!);
+        // The demo carries the medicine from the bridge to the bow. tests/storm-smoke.cs also loses it and compares the way with the browser.
+        var (_, frames) = Replay(7110);
+        Check.Equal("1620:blast 2309:burst 2491:struck 2843:open 4488:calm 5309:clip 6149:home", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => e[(e.IndexOf(':') + 1)..] is "blast" or "burst" or "struck" or "open" or "calm" or "clip" or "home" or "lost")));
+        Check.Equal(200, (int)State(frames, 7110)["medicine"]!["doses"]!);
     }
 }

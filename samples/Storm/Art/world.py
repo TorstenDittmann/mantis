@@ -1,6 +1,6 @@
 """Build what lies around the ship: python world.py SOURCES ../Assets/world.glb. SOURCES comes from scans.py.
 
-The burning tanker, the harbour with its light, rocks, cranes and town, the buoys, and the breaker on deck.
+The burning tanker, the harbour with its light, rocks, cranes and town and the buoys.
 """
 import sys
 import numpy as np
@@ -35,7 +35,7 @@ def half_hull(m, x0, x1, bow, tilt, drop, list_, at):
         near = np.exp(-np.abs(p[..., 0] - broken) / 5.)
         p = p + near[..., None] * rng.normal(size=p.shape) * (2.4, .9, 1.6)
         c = np.where(p[..., 1:2] > -1.5, (.20, .22, .25), (.62, .17, .11)) * (1 - .8 * np.exp(-np.abs(p[..., 0:1] - broken) / 22.))
-        m.grid('rust', place(p), p[..., :2] / 4, c.reshape(-1, 3), flip=s > 0)
+        m.grid('rust', place(p), p[..., :2] / 4, c.reshape(-1, 3), flip=s < 0)
         # The deck of this half, buckled near the break.
     z = np.linspace(-1, 1, 15)
     d = np.array([[(x, TOP + .02, 0) + side(x, 0.)[2] * np.array((0, 0, q)) for q in z] for x in xs])
@@ -44,7 +44,7 @@ def half_hull(m, x0, x1, bow, tilt, drop, list_, at):
     c = np.array((.42, .16, .11)) * (1 - .85 * np.exp(-np.abs(d[..., 0:1] - broken) / 26.))
     m.grid('rust', place(d), d[..., [0, 2]] / 4, c.reshape(-1, 3), flip=True)
     end = np.array([[side(broken, t) * (1, 1, q) + rng.normal(size=3) * (1.6, .4, .3) for q in z] for t in np.linspace(0, 1, 12)])
-    m.grid('rust', place(end), end[..., [2, 1]] / 4, .05, flip=bow)
+    m.grid('rust', place(end), end[..., [2, 1]] / 4, .05, flip=not bow)
     def put(kind, *a, **k):
         """Draw with the tools of Model and then move the new points."""
         t = part()
@@ -199,5 +199,4 @@ def scan(node, source, triangles, to, size=1024):
 middle = lambda p: p
 for name, triangles in ('rock', 260), ('pebble', 56): scan(name, 'namaqualand_boulder_03', triangles, lambda p: p * 1.7)
 scan('buoy', 'lateral_sea_marker', 3500, middle, 512)
-scan('breaker', 'power_box_01', 6000, lambda p: p * 1.7)
 g.save(OUT)

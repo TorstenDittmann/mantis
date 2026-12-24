@@ -3,7 +3,7 @@ import concurrent.futures, json, os, sys, urllib.request
 import numpy as np
 
 MODELS = '''binder_notebook binoculars clipboard desk_lamp_arm_01 fire_alarm hanging_industrial_lamp korean_fire_extinguisher_01 life_jacket modified_thermos plastic_thermos seadogs_compass wall_clock
-lateral_sea_marker namaqualand_boulder_03 power_box_01'''.split()
+lateral_sea_marker namaqualand_boulder_03 pastic_torch_6v Barrel_01 cardboard_box_01'''.split()
 PICTURES = '''blue_metal_plate metal_plate metal_plate_02 rusty_metal_03 rusty_metal_04 rusty_metal_05 rusty_metal_sheet container_side painted_concrete
 concrete_wall_006 fabric_leather_01 worn_planks aerial_grass_rock grey_roof_01'''.split()
 

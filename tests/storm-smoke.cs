@@ -1,11 +1,11 @@
-// Play The Storm's crossing on the CPU. The demo must bring the ship to the harbour, tick for tick the same each time, and
-// thunder and the tanker's blast must arrive as late as their distance asks. Play it once more with a player's keys: on foot
-// after five seconds, while the autopilot sails. Then stay inside, let the deck burn and let go of the rail, and come back at
-// the last checkpoint. Prepare frames without a GPU. With a browser, compare the crossing in WebAssembly and the pictures of
-// both renderers.
+// Play The Storm on the CPU. The demo must bring the medicine from the bridge to the helicopter at the bow, tick for tick the
+// same each time, and thunder and the tanker's blast must arrive as late as their distance asks. Play it once more with a
+// player's keys. Then let go before every wave, stand still until the case is empty, and come back at the last place. Walk
+// everywhere and look for traps, and look at the ship from the sea. Prepare frames without a GPU. With a browser, compare
+// the game in WebAssembly and the pictures of both renderers.
 // Usage: dotnet run -c Release tests/storm-smoke.cs [-- --headless | --out NEW_DIRECTORY]
-// CI headless -c Release -- --headless: Play The Storm to its harbour and lose the ship on purpose headless
-// CI weather (Storm) -c Release: Compare The Storm's wave on deck, waterspouts, darkness and harbour on the desktop and in the browser, and its crossing in WebAssembly
+// CI headless -c Release -- --headless: Play The Storm to its end and lose the medicine on purpose headless
+// CI weather (Storm) -c Release: Compare The Storm's wave on deck, flooded hold, open hatches and island on the desktop and in the browser, and its story in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Storm/Game.csproj
 #:property PublishAot=false
@@ -44,26 +44,24 @@ return await Check.Run(async () =>
     }
     Watch(pilot);
     while (pilot.StepCommand(Recorded(pilot.Tick))) Watch(pilot);
-    int home = Seen("home:petrel"), struck = Seen("struck:mast"), blast = Seen("blast:arcturus");
-    Check.That(pilot.IsComplete && pilot.Succeeded && pilot.Tick is > 21000 and < 26000, (pilot.Tick, pilot.State.ToJsonString()));
-    string[] beats = ["door:Deck", "wall:FirstWall", "stage:Wrecks", "blast:arcturus", "shock:petrel", "stage:Spouts", "struck:mast", "stage:Dark", "power:breaker", "stage:Mouth", "wall:SecondWall", "stage:Home", "home:petrel"];
+    int home = Seen("home:medicine"), clip = Seen("clip:medicine"), struck = Seen("struck:mast"), blast = Seen("blast:arcturus");
+    Check.That(pilot.IsComplete && pilot.Succeeded && clip is > 4000 and < 7000, (pilot.Tick, clip, pilot.State.ToJsonString()));
+    string[] beats = ["take:medicine", "stage:Cold", "stage:Fallen", "stage:Fire", "shock:petrel", "take:extinguisher", "out:fire-1", "out:fire-2", "out:fire-3", "burst:tank", "stage:Hold", "struck:mast", "open:bulkhead", "stage:Open", "stage:Bow", "calm:sea", "stage:Home", "home:medicine"];
     Check.Equal(string.Join(' ', beats), string.Join(' ', story.Select(e => e.Event).Where(beats.Contains)));
-    // There is work on deck at once, and later three fires.
-    Check.That(story.First(e => e.Event.StartsWith("fast")).Tick < 800, "work starts early");
-    Check.Equal(3, story.Count(e => e.Event.StartsWith("ignite")));
-    Check.Equal(3, story.Count(e => e.Event.StartsWith("out:")));
+    // The first job is in the player's hands at once, and every place has something of its own.
+    Check.That(Seen("take:medicine") < Crossing.Intro + 60, "the way starts early");
     int Seen(string what) => story.First(e => e.Event == what).Tick;
-    foreach (string kind in new[] { "radio", "wave-call", "slam", "slap", "snap", "bang", "splash", "drenched", "thunder", "step", "winch" })
+    foreach (string kind in new[] { "radio", "wave-call", "slam", "slap", "snap", "bang", "splash", "drenched", "surge", "slide", "stop", "wheel", "ignite", "thunder", "step" })
         Check.That(story.Any(e => e.Event.StartsWith(kind)), $"nothing {kind}");
-    Check.That(!story.Any(e => e.Event.StartsWith("swept") || e.Event.StartsWith("lost")), "the demo holds on");
+    Check.That(!story.Any(e => e.Event.Split(':')[0] is "swept" or "hit" or "lost") && pilot.Now.Doses == Crossing.Full, "the demo breaks no glass");
     // A recording holds one object for each thing.
     Check.That(pilot.State.All(p => p.Value is JsonObject), pilot.State.ToJsonString());
-    // She is heavy: the bow dives into the swell, and with the bow to the waves she never rolls far.
-    Check.That(bowIn is > 18 and < 45 && heel < .35 && pilot.Now.Hull > 90 && pilot.Cargo.Aboard is > 340 and < 376, (bowIn, heel, pilot.Now.Hull, pilot.Cargo.Aboard));
-    Console.WriteLine($"Home at tick {home} with {pilot.Cargo.Aboard} of {pilot.Cargo.Loaded} containers and {pilot.Now.Fastened} lashings tightened. The bow went {bowIn:0} m deep and she rolled {heel * 57.3:0} degrees at most.");
+    // She is heavy: the bow dives into the swell, and she rolls far only where the containers slide.
+    Check.That(bowIn is > 18 and < 45 && heel < .45, (bowIn, heel));
+    Console.WriteLine($"The helicopter had the case at tick {clip}. The bow went {bowIn:0} m deep and she rolled {heel * 57.3:0} degrees at most.");
     Console.WriteLine($"Heard {story.Count(e => e.Event.StartsWith("thunder"))} thunders on time. The blast needed {Seen("shock:petrel") - blast} ticks.");
 
-    Parallel.Invoke(Repeat, Player, Inside, Overboard, Frames);
+    Parallel.Invoke(Repeat, Player, Careless, Empty, Places, Body, Frames);
 
     // The same crossing once more, and jumps into it and back.
     void Repeat()
@@ -76,7 +74,7 @@ return await Check.Run(async () =>
         }
     }
 
-    // A player walks after five seconds, sooner with a key, and never steers. Their keys reach the harbour as well. Afterwards R sails again.
+    // A player walks after five seconds, sooner with a key. Their keys reach the bow as well. Afterwards R plays again.
     void Player()
     {
         foreach (int skip in new[] { 0, 60 })
@@ -89,45 +87,86 @@ return await Check.Run(async () =>
             Check.That(Vector3.Distance(stood, first.Now.Walker.Feet) > 1, (skip, stood, first.Now.Walker.Feet));
         }
         var (game, hands) = (Start(), new Pilot());
-        while (game.Now.Stage is not (Stage.Home or Stage.Lost) && game.Tick < 40000) Check.That(game.StepCommand(hands.Play(game)) && !game.Piloted, game.Tick);
-        Check.That(game.Now.Stage == Stage.Home && game.Cargo.Aboard > 340, (game.Now.Stage, game.Now.Ending, game.Cargo.Aboard));
+        while (game.Now.Stage is not (Stage.Home or Stage.Lost) && game.Tick < 9000) Check.That(game.StepCommand(hands.Play(game)) && !game.Piloted, game.Tick);
+        Check.That(game.Now.Stage == Stage.Home && game.Now.Doses == Crossing.Full, game.State.ToJsonString());
         for (int i = 0; i < 2400; i++) game.StepCommand(default);
         Check.That(!game.IsComplete, "the score stays until the player leaves");
         game.StepCommand(new(Pressed: PlayerButtons.Reload));
-        Check.That(game.Now.Stage == Stage.Open && game.Now.Clock == 0 && game.Cargo.Aboard == game.Cargo.Loaded, game.State.ToJsonString());
+        Check.That(game.Now.Stage == Stage.Bridge && game.Now.Clock == 0 && game.Now.Doses == Crossing.Full && !game.Now.Carrying, game.State.ToJsonString());
     }
 
-    // Whoever stays inside comes past the tanker without a scratch, but fires and waves take the cargo. Without power she is lost.
-    void Inside()
-    {
-        var game = Start();
-        while (game.Now.Power) Check.That(game.StepCommand(default), game.Tick);
-        int left = game.Cargo.Aboard;
-        Check.That(game.Now.Hull > 90 && game.Now.Fires[0].Heat > 0 && left is > 150 and < 330, (game.Now.Hull, left));
-        while (game.Now.Stage != Stage.Lost && game.Tick < 40000) game.StepCommand(default);
-        Check.That(game.Now.Stage == Stage.Lost && game.Now.Ending != Ending.Overboard, (game.Now.Stage, game.Now.Ending));
-        string how = $"{game.Now.Ending} at tick {game.Tick}";
-        for (int i = 0; i < 95; i++) game.StepCommand(new(Pressed: PlayerButtons.Reload));
-        Check.That(game.Now.Stage == Stage.Dark && !game.Now.Power && game.Now.Hull >= 45 && Math.Abs(game.Cargo.Aboard - left) < 5, game.State.ToJsonString());
-        Console.WriteLine($"Without a captain on deck {left} containers were left when the lightning struck. {how}, and back at the strike.");
-    }
-
-    // On deck, without a hand on the rail, the waves take the captain.
-    void Overboard()
+    // Without a hand on the rail every wave takes the captain and some of the medicine, but the way goes on.
+    void Careless()
     {
         var (game, hands) = (Start(), new Pilot());
         int swept = 0;
-        while (game.Now.Stage != Stage.Lost && game.Now.Stage != Stage.Mouth && game.Tick < 40000)
+        while (game.Now.Stage is not (Stage.Home or Stage.Lost) && game.Tick < 12000)
         {
-            // Until the lights go out the captain does everything right. Then they stand and look at the sea.
-            game.StepCommand(game.Now.Power || !game.Now.Walker.OnDeck ? hands.Play(game) : default);
-            if (game.Events.ToArray().Any(e => e.Kind == "swept")) swept++;
-            Check.That(MathF.Abs(game.Now.Walker.Feet.Z) < 16 && float.IsFinite(game.Now.Walker.Feet.X), game.Now.Walker.Feet);
+            var keys = hands.Play(game);
+            game.StepCommand(keys with { Held = keys.Held & ~PlayerButtons.Jump });
+            swept += game.Events.ToArray().Count(e => e.Kind == "swept");
+            Check.That(game.Now.Walker.Feet is { Z: > -16 and < 16, X: > -76 and < 100 }, game.Now.Walker.Feet);
         }
-        Check.That(game.Now.Ending == Ending.Overboard && swept == 4, (game.Now.Stage, game.Now.Ending, swept));
+        Check.That(game.Now.Stage == Stage.Home && swept >= 4 && game.Now.Falls == swept && game.Now.Doses is >= 80 and < Crossing.Full, (game.Now.Stage, swept, game.Now.Doses));
+        Console.WriteLine($"Swept away {swept} times without the rail, and {game.Now.Doses} doses were left.");
+    }
+
+    // Whoever stands on the open hatches and looks at the sea loses all of it, and starts again from there.
+    void Empty()
+    {
+        var (game, hands) = (Start(), new Pilot());
+        while (game.Now.Stage != Stage.Open) game.StepCommand(hands.Play(game));
+        for (int i = 0; i < 12000 && game.Now.Stage != Stage.Lost; i++) game.StepCommand(default);
+        Check.That(game.Now.Stage == Stage.Lost && game.Now.Doses == 0 && game.Now.Falls == 10, game.State.ToJsonString());
         for (int i = 0; i < 95; i++) game.StepCommand(new(Pressed: PlayerButtons.Reload));
-        Check.That(game.Now.Stage == Stage.Dark && game.Now.Falls == 0 && !game.Now.Power, game.State.ToJsonString());
-        Console.WriteLine("Swept away four times without the rail, and back at the strike.");
+        Check.That(game.Now.Stage == Stage.Open && game.Now.Doses == Crossing.Full && game.Now.Falls == 0 && !game.Now.Power, game.State.ToJsonString());
+        Console.WriteLine("The case was empty after ten falls, and back at the open hatches.");
+    }
+
+    // From every place that a person can walk to, they can also walk on to the next goal.
+    void Places()
+    {
+        foreach (var (area, from, goal) in new (Area, Vector3, Vector3)[]
+        {
+            (Area.Bridge, Route.Start, Route.WingDoor), (Area.Deck, Route.DeckDoor, Route.Hut), (Area.Hold, Route.Landing, Route.Ladder), (Area.Deck, Route.Out, Route.Circle)
+        })
+        {
+            var places = new Dictionary<(int, int, int), Vector3> { [Key(from)] = from };
+            var back = new Dictionary<(int, int, int), List<(int, int, int)>>();
+            var next = new Queue<Vector3>([from]);
+            while (next.TryDequeue(out var at))
+                for (int d = 0; d < 8; d++)
+                {
+                    var to = at;
+                    for (int n = 0; n < 2; n++) to = Route.Move(area, to, new Vector2(to.X, to.Z) + .1f * new Vector2(MathF.Cos(d * MathF.PI / 4), MathF.Sin(d * MathF.PI / 4)), []);
+                    if (Key(to) == Key(at)) continue;
+                    if (!back.TryGetValue(Key(to), out var list)) back[Key(to)] = list = [];
+                    list.Add(Key(at));
+                    if (places.TryAdd(Key(to), to)) next.Enqueue(to);
+                }
+            var good = places.Where(p => Vector3.Distance(p.Value, goal) < .8f).Select(p => p.Key).ToHashSet();
+            var open = new Queue<(int, int, int)>(good);
+            while (open.TryDequeue(out var key)) foreach (var before in back.GetValueOrDefault(key) ?? []) if (good.Add(before)) open.Enqueue(before);
+            Check.That(places.Count > 1000 && places.Keys.All(good.Contains), (area, places.Count, good.Count, places.FirstOrDefault(p => !good.Contains(p.Key)).Value));
+        }
+        static (int, int, int) Key(Vector3 p) => ((int)MathF.Round(p.X / .15f), (int)MathF.Round(p.Z / .15f), (int)MathF.Round(p.Y / 1.2f));
+    }
+
+    // Seen from the sea, the plates of the ship face the viewer. With their backs to them they are not drawn, and she has no body.
+    void Body()
+    {
+        var hull = Start().Draw(true, 16f / 9, 0, .5f).Batches.Single(b => b.Mesh.Shading?.Shader.Name == "hull").Mesh;
+        int plates = 0;
+        for (int i = 0; i < hull.Indices.Length; i += 3)
+        {
+            var (a, b, c) = (At(i), At(i + 1), At(i + 2));
+            var middle = (a + b + c) / 3;
+            if (middle is not { X: > -90 and < 90, Y: > -4 and < 10 }) continue;
+            Check.That(Vector3.Cross(b - a, c - a).Z * middle.Z > 0, (middle, "faces inwards"));
+            plates++;
+        }
+        Check.That(plates > 2000, plates);
+        Vector3 At(int i) => hull.Vertices[hull.Indices[i]].Position;
     }
 
     // Drawing reads the crossing and changes nothing. Any frame can be the first one.
@@ -144,9 +183,9 @@ return await Check.Run(async () =>
                 if (game.SpatialSoundFor(e) != null) heard++;
             }
             if (game.Tick % Every == 0) Check.Equal(states[game.Tick / Every], Text(game));
-            if (game.Tick % 173 != 0) continue;
+            if (game.Tick % 53 != 0) continue;
             var scene = game.Draw(true, 16f / 9, 0, .5f);
-            Check.That(RenderGraph.ForScene(scene) != null && scene.Batches.Count > 20, (game.Tick, scene.Batches.Count));
+            Check.That(RenderGraph.ForScene(scene) != null && scene.Batches.Count > 12, (game.Tick, scene.Batches.Count));
             drawn++;
         }
         Check.That(heard > 300, heard);
@@ -154,8 +193,8 @@ return await Check.Run(async () =>
     }
     if (args.Contains("--headless")) return;
 
-    // A wave that breaks on the side of the ship, waterspouts over the stacks, the deck by torchlight and the harbour before dawn.
-    int[] shots = [1140, 10900, struck + 300, home + 400];
+    // A wave that stands over the rail, the hold by torchlight, the open hatches with their waterspouts, and the island.
+    int[] shots = [Seen("drenched:captain") - 9, struck + 160, Seen("stage:Bow") - 100, home + 100];
     using var scratch = new RenderProbe.Scratch("mantis-storm-");
     var output = RenderProbe.OutDirectory([.. args], "tests/storm-smoke.cs");
     var project = Path.Combine(Repo.Root, "samples", "Storm");

@@ -17,29 +17,25 @@ public struct Box
     public Quaternion Turn;
     /// <summary>Seconds since it broke loose or fell into the water. Its speed is that on deck, and later that on the map.</summary>
     public float Age;
-    /// <summary>The ship has already hit it.</summary>
-    public bool Struck;
 }
 
 /// <summary>Something that hit something, for sounds and spray. Places are on the map.</summary>
 public readonly record struct Blow(Vector3 At, float Size, BlowKind Kind);
-public enum BlowKind : byte { Snap, Bang, Splash, Hull, Wave }
+public enum BlowKind : byte { Snap, Bang, Splash }
 
 /// <summary>
-/// The containers on deck. Lashings wear while the ship throws its stacks from side to side, and a stack whose lashings
-/// give way sheds its top containers. They tumble over the deck as rigid bodies in the ship's own frame, where gravity
-/// leans and swings, until they go over the side and float.
+/// The containers on deck. The storm has taken a part of them, and more go on the way: their stacks shed them, and they
+/// tumble over the deck as rigid bodies in the ship's own frame, where gravity leans and swings, until they go over the
+/// side and float.
 /// </summary>
 public sealed class Cargo
 {
-    public const int Slots = Plan.Bays * Plan.Rows * Plan.Tiers, MaxLoose = 20, Wrecked = 32;
-    private const float Step = 1 / 60f, Hold0 = .30f;
+    public const int Slots = Plan.Bays * Plan.Rows * Plan.Tiers, MaxLoose = 20;
+    private const float Step = 1 / 60f;
     private static readonly Vector3 HalfBox = new(Plan.BoxLength / 2, Plan.BoxHeight / 2, Plan.BoxWidth / 2);
 
-    /// <summary>All containers by slot, and after them the lost cargo of another ship.</summary>
-    public Box[] Boxes { get; } = new Box[Slots + Wrecked];
-    /// <summary>What is left of the lashings of each stack, from 1 to 0.</summary>
-    public float[] Lashing { get; } = new float[Plan.Bays * Plan.Rows];
+    /// <summary>All containers by slot.</summary>
+    public Box[] Boxes { get; } = new Box[Slots];
     public int Loaded { get; private set; }
     public int Aboard { get; private set; }
     public int Loose { get; private set; }
@@ -48,59 +44,44 @@ public sealed class Cargo
     private RigidWorld _world = null!;
     private readonly int[] _stowed = new int[Slots];
     private readonly Vector3[] _before = new Vector3[Slots];
+    /// <summary>Where lashings have snapped since the last tick.</summary>
+    private readonly List<Vector3> _shed = [];
 
     public static int Slot(int bay, int row, int tier) => (bay * Plan.Rows + row) * Plan.Tiers + tier;
     public static (int Bay, int Row, int Tier) Where(int slot) => (slot / (Plan.Rows * Plan.Tiers), slot / Plan.Tiers % Plan.Rows, slot % Plan.Tiers);
 
-    /// <summary>How many containers a stack starts with. They step down toward the bow, so that the bridge sees it.</summary>
+    /// <summary>How many containers a stack starts with. The third, fourth, eighth and ninth hatch are where the storm has been.</summary>
     public static int Height(int bay, int row)
     {
-        if (bay == 8 && row is 0 or Plan.Rows - 1) return 0;
-        return 5 - bay / 3 - bay / 6 * (bay - 6) / 2 - (Plan.Chance(bay, row + 40) > .7f ? 1 : 0);
+        int less = Plan.Chance(bay, row + 40) > .7f ? 1 : 0;
+        return bay switch
+        {
+            0 or 1 => 5 - less,
+            2 => row < 3 ? 2 + less : 0,
+            4 or 5 => 4 - less,
+            6 => 4 - less - (row is > 3 and < 8 ? 1 : 0),
+            _ => 0
+        };
     }
+
+    /// <summary>Tanks stand over the walk to port. Everything else is a container.</summary>
+    public static bool Tank(int bay, int row) => bay is 4 or 5 && row < 2;
+    /// <summary>The first two bays hold what has to stay cold.</summary>
+    public static bool Reefer(int bay) => bay < 2;
 
     public void Load()
     {
         Array.Clear(Boxes);
-        // The storm has worked on the lashings since the last port.
-        for (int i = 0; i < Lashing.Length; i++)
-        {
-            int bay = i / Plan.Rows, side = i % Plan.Rows * 2 / Plan.Rows;
-            // A few of them, first close to the door and then farther ahead, need a hand right away.
-            bool slack = (bay, side) is (0, 1) or (1, 1) or (3, 1) or (4, 0) or (6, 0) or (2, 0);
-            Lashing[i] = (slack ? .34f : .64f) + (slack ? .22f : .36f) * Plan.Chance(i, 72);
-        }
         Loaded = 0;
         for (int b = 0; b < Plan.Bays; b++)
             for (int r = 0; r < Plan.Rows; r++)
                 for (int t = 0; t < Height(b, r); t++, Loaded++)
                     Boxes[Slot(b, r, t)] = new() { Hold = Hold.Stowed, At = Middle(b, r, t), Turn = Quaternion.Identity };
         (Aboard, Loose) = (Loaded, 0);
-        Scatter();
         Build();
     }
 
     private static Vector3 Middle(int bay, int row, int tier) => Plan.Slot(bay, row, tier) + new Vector3(0, HalfBox.Y, 0);
-
-    /// <summary>The wreck field: containers across the route, with a winding way between them.</summary>
-    private void Scatter()
-    {
-        for (int i = 0, k = 0; i < Wrecked; k++)
-        {
-            float x = 960 + 440 * Plan.Chance(k, 501), z = -260 + 760 * Plan.Chance(k, 502);
-            if (MathF.Abs(z - Harbour.Route(x)) < 70) continue;
-            // A few lie close to the way, so that the wheel is needed.
-            if (i < 14 && MathF.Abs(z - Harbour.Route(x)) > 130) continue;
-            float turn = Sea.Turn * Plan.Chance(k, 503);
-            Boxes[Slots + i++] = new() { Hold = Hold.Afloat, At = new(x, 0, z), Turn = Tilt(turn, .2f * (Plan.Chance(k, 504) - .5f), .3f * (Plan.Chance(k, 505) - .5f)), Age = -10000 };
-        }
-    }
-
-    private static Quaternion Tilt(float yaw, float a, float b)
-    {
-        static Quaternion About(Vector3 axis, float angle) => new(axis * Sea.Sin(angle / 2), Sea.Cos(angle / 2));
-        return Quaternion.Normalize(About(Vector3.UnitY, yaw) * About(Vector3.UnitX, a) * About(Vector3.UnitZ, b));
-    }
 
     /// <summary>The deck, the hatches, the house and every stowed container as bodies.</summary>
     private void Build()
@@ -110,7 +91,7 @@ public sealed class Cargo
         Fixed(new(104, 1, 16), new(0, Plan.Deck - 1, 0));
         for (int b = 0; b < Plan.Bays; b++) Fixed(new(6.55f, 1.25f, b < 8 ? 12.5f : 10), new(Plan.Bay(b), Plan.Hatch - 1.25f, 0));
         Fixed(new(7, 12, 13), new(-69, 22, 0));
-        Fixed(new(13.5f, 2.6f, 14), new(91, Plan.Deck + 1.4f, 0));
+        Fixed(new(13.5f, 2.6f, 14), new(91, Plan.Fore - 2.6f, 0));
         for (int i = 0; i < Slots; i++)
         {
             _stowed[i] = -1;
@@ -120,47 +101,14 @@ public sealed class Cargo
         Loose = 0;
     }
 
-    /// <param name="gale">Wind of the waterspouts around each bay, from 0 to 1 and beyond.</param>
-    /// <param name="green">Water that runs over the bow with this force.</param>
-    public void Advance(in Ship ship, in Ship before, in SeaState sea, ReadOnlySpan<float> gale, float green)
+    public void Advance(in Ship ship, in Ship before, in SeaState sea)
     {
         Blows.Clear();
         var pose = ship.Pose;
-        float push = MathF.Abs(ship.Push);
-        for (int b = 0; b < Plan.Bays; b++)
-            for (int r = 0; r < Plan.Rows; r++)
-            {
-                int stack = b * Plan.Rows + r, top = Top(b, r);
-                if (top < 0) continue;
-                // Tall stacks and the outer rows carry the most. No two lashings are alike.
-                float load = push * (.82f + .06f * top + (r is 0 or Plan.Rows - 1 ? .10f : 0)) + .55f * gale[b] + (b >= 7 ? green * .5f : 0);
-                float wear = MathF.Max(0, load - Hold0) * (.20f + .75f * Plan.Chance(stack, 71));
-                Lashing[stack] -= wear * Step;
-                if (Lashing[stack] <= 0) Part(ship, b, r, top);
-            }
+        foreach (var at in _shed) Blows.Add(new(ship.World(at), 1, BlowKind.Snap));
+        _shed.Clear();
         if (Loose > 0) Tumble(ship, before, pose, sea);
-        Float(ship, pose, sea);
-    }
-
-    /// <summary>The weakest lashing that the walk on one side of a bay reaches, or 1 where nothing is left to hold.</summary>
-    public float Weakest(int bay, int side)
-    {
-        float least = 1;
-        for (int r = 0; r < Plan.Rows / 2; r++)
-            if (Top(bay, side < 0 ? r : Plan.Rows - 1 - r) >= 0) least = MathF.Min(least, Lashing[bay * Plan.Rows + (side < 0 ? r : Plan.Rows - 1 - r)]);
-        return least;
-    }
-
-    /// <summary>Somebody makes the lashings on one side of a bay fast again.</summary>
-    public void Fasten(int bay, int side)
-    {
-        for (int r = 0; r < Plan.Rows / 2; r++) Lashing[bay * Plan.Rows + (side < 0 ? r : Plan.Rows - 1 - r)] = 1;
-    }
-
-    /// <summary>Fire eats the lashings of the outer stacks.</summary>
-    public void Burn(int bay, int side)
-    {
-        for (int r = 0; r < 2; r++) Lashing[bay * Plan.Rows + (side < 0 ? r : Plan.Rows - 1 - r)] = 0;
+        Float(ship, sea);
     }
 
     public int Top(int bay, int row)
@@ -170,11 +118,11 @@ public sealed class Cargo
         return -1;
     }
 
-    /// <summary>A stack loses its top one or two containers, and its fall wears the lashings beside it.</summary>
-    private void Part(in Ship ship, int bay, int row, int top)
+    /// <summary>The lashings of a stack give way, and its top one or two containers go over the side.</summary>
+    public void Shed(int bay, int row)
     {
-        int stack = bay * Plan.Rows + row, side = ship.Push < 0 ? -1 : 1;
-        Lashing[stack] = .55f;
+        int stack = bay * Plan.Rows + row, side = row < Plan.Rows / 2 ? -1 : 1, top = Top(bay, row);
+        if (top < 0) return;
         for (int t = top, n = 0; t >= 0 && n < (Plan.Chance(stack, top) > .5f ? 2 : 1); t--, n++)
         {
             int slot = Slot(bay, row, t);
@@ -193,9 +141,7 @@ public sealed class Cargo
             _before[slot] = default;
             Loose++;
         }
-        Blows.Add(new(ship.World(Middle(bay, row, top)), 1, BlowKind.Snap));
-        int next = row + side;
-        if (next is >= 0 and < Plan.Rows) Lashing[bay * Plan.Rows + next] -= .30f;
+        _shed.Add(Middle(bay, row, top));
     }
 
     private void Tumble(in Ship ship, in Ship before, JointPose pose, in SeaState sea)
@@ -248,7 +194,7 @@ public sealed class Cargo
     }
 
     /// <summary>Containers float for a minute or so, low in the water, and turn with it.</summary>
-    private void Float(in Ship ship, JointPose pose, in SeaState sea)
+    private void Float(in Ship ship, in SeaState sea)
     {
         for (int i = 0; i < Boxes.Length; i++)
         {
@@ -279,22 +225,17 @@ public sealed class Cargo
             var lean = Vector3.Cross(own, up);
             var turn = new Quaternion(lean * (.5f * 1.4f * Step), 1) * new Quaternion(0, .5f * .12f * (Plan.Chance(i, 12) - .5f) * Step, 0, 1);
             box.Turn = Quaternion.Normalize(turn * box.Turn);
-            Collide(ref box, ship, i);
+            Collide(ref box, ship);
         }
     }
 
-    private void Collide(ref Box box, in Ship ship, int i)
+    private static void Collide(ref Box box, in Ship ship)
     {
         var local = ship.Local(box.At);
         if (local.X is < -106 or > 106) return;
         float half = Side(local.X) + 1.4f;
         if (MathF.Abs(local.Z) > half) return;
         int side = local.Z < 0 ? -1 : 1;
-        if (!box.Struck && (i >= Slots || box.Age > 6) && ship.Ahead > 2)
-        {
-            box.Struck = true;
-            Blows.Add(new(box.At, 1, BlowKind.Hull));
-        }
         // The hull shoves it aside.
         var beam = ship.Beam * side;
         box.At += new Vector3(beam.X, 0, beam.Y) * ((half - MathF.Abs(local.Z)) * .2f);
@@ -320,9 +261,9 @@ public sealed class Cargo
     public void Take(Cargo from)
     {
         from.Boxes.CopyTo(Boxes, 0);
-        from.Lashing.CopyTo(Lashing, 0);
         (Loaded, Aboard) = (from.Loaded, from.Aboard);
         Blows.Clear();
+        _shed.Clear();
         Build();
     }
 }

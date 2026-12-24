@@ -14,8 +14,8 @@ public readonly record struct Rogue(Vector2 Way, float Wavelength, float Height,
     public Vector4 Where => Height <= 0 ? default : new(Crest, Middle, 1 / (Length * Length), 1 / (Width * Width));
 }
 
-/// <summary>What the sea is doing at one moment. Waves are as high as Strength says and lower behind the breakwater.</summary>
-public readonly record struct SeaState(float Time, float Strength, Rogue First, Rogue Second);
+/// <summary>What the sea is doing at one moment. Waves are as high as Strength says, and Lee is the share of them that gets behind the breakwaters.</summary>
+public readonly record struct SeaState(float Time, float Strength, float Lee, Rogue First, Rogue Second);
 
 /// <summary>
 /// The long waves, as Art/swell.glsl draws them. The ship floats on these numbers, so the bow goes under where the
@@ -24,7 +24,7 @@ public readonly record struct SeaState(float Time, float Strength, Rogue First, 
 public static class Sea
 {
     public const float Gravity = 9.81f, Turn = 6.2831853f;
-    /// <summary>The breakwater keeps the waves out over this stretch of the route, down to this share.</summary>
+    /// <summary>The breakwaters keep the waves out over this stretch of the map, down to this share.</summary>
     public const float ShelterFrom = 4010, ShelterTo = 4350, Sheltered = .045f;
 
     /// <summary>Wave vector, amplitude and phase.</summary>
@@ -39,7 +39,7 @@ public static class Sea
 // end
     ];
 
-    public static Vector4 Settings(in SeaState sea) => new(sea.Strength, ShelterFrom, ShelterTo, Sheltered);
+    public static Vector4 Settings(in SeaState sea) => new(sea.Strength, ShelterFrom, ShelterTo, sea.Lee);
 
     public static float Smooth(float from, float to, float x)
     {
@@ -78,7 +78,7 @@ public static class Sea
     /// <summary>Where the water that rests at a point is now, relative to that point.</summary>
     public static Vector3 Displacement(Vector2 at, in SeaState sea)
     {
-        float calm = sea.Strength * float.Lerp(1, Sheltered, Smooth(ShelterFrom, ShelterTo, at.X));
+        float calm = sea.Strength * float.Lerp(1, sea.Lee, Smooth(ShelterFrom, ShelterTo, at.X));
         Vector3 moved = default;
         foreach (var wave in Waves)
         {

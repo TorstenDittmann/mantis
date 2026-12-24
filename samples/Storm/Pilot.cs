@@ -6,120 +6,119 @@ namespace MantisProject;
 /// <summary>Plays the captain with the same controls as a player. The replay, the tests and the demo use it.</summary>
 public sealed class Pilot
 {
-    /// <summary>Gaps between the bays, from the house to the bow. A captain can cross the ship in each of them.</summary>
-    private const int Gaps = Plan.Bays;
-    private static float Gap(int gap) => Plan.Bay(gap) - 7.1f;
-    private const float Walk = 13.7f;
-    private int _since;
+    private int _wait;
 
     public PlayerCommand Play(ProjectGame game)
     {
         ref readonly var now = ref game.Now;
         if (now.IntroLeft > 0 || now.Cut > 0 || now.Stage is Stage.Lost or Stage.Home) return default;
         ref readonly var walker = ref now.Walker;
-        var at = new Vector2(walker.Feet.X, walker.Feet.Z);
-        if (!walker.OnDeck)
+        var feet = walker.Feet;
+        // Water comes: hold on to what is at hand, or run to it.
+        float left = game.WaveIn;
+        if (left < 90)
         {
-            if (game.Within == ProjectGame.Reach.GoOut) return Tap();
-            return Go(walker, walker.Feet.X > -66 && at.Y > 10 ? new(-66.8f, at.Y) : at.Y < 12.4f ? new(-66.8f, 12.8f) : new(-68.2f, 14.4f));
+            var grip = Route.Grip(walker);
+            var near = grip ?? Route.NextGrip(walker);
+            float need = Route.Far(near, feet) / 4.4f + .9f;
+            if (grip is not null && left < Leg(now, feet) / 5 + .8f) return Hold(walker, now);
+            if (grip is null && left < need + .4f) return Go(walker, Beside(near, feet), true);
         }
-        // Nothing is worth a wave without a hand on the rail.
-        if (game.WaveIn is > -1.6f and < 1.5f)
-        {
-            float to = Sea.Wrap(Sea.Angle(-game.WaveWay.Y, -game.WaveWay.X) - now.Ship.Heading);
-            return new(LookX: Turn(walker, to), LookY: Tilt(walker, .10f), Held: PlayerButtons.Jump);
-        }
-        var (bay, side, reach) = Job(game);
-        if (reach != ProjectGame.Reach.Nothing && Vector2.Distance(at, Stand(at, bay, side, reach)) < 1.6f)
-        {
-            _since = game.Within == reach ? _since + 1 : 0;
-            var look = reach switch { ProjectGame.Reach.Fire => new(Plan.Bay(bay) + 2.4f, 10.7f, 13.5f * side), ProjectGame.Reach.Breaker => Walker.Breaker + new Vector3(0, 1.4f, 3), _ => new Vector3(Plan.Bay(bay), 12.4f, 12 * side) } - walker.Eye;
-            float flat = new Vector2(look.X, look.Z).Length();
-            return new(LookX: Turn(walker, Sea.Angle(look.Z, look.X)), LookY: Tilt(walker, look.Y / MathF.Max(flat, .5f)), Held: PlayerButtons.Interact, Pressed: _since == 1 ? PlayerButtons.Interact : 0);
-        }
-        _since = 0;
-        return Go(walker, Way(at, Stand(at, bay, side, reach), now.StruckAt > 0));
+        var reach = game.Within;
+        if (reach == ProjectGame.Reach.Fire) return Work(walker, Route.Fires[game.Burning] + new Vector3(0, .5f, 0));
+        if (reach == ProjectGame.Reach.Door) return Work(walker, new(42, 1.2f, 3));
+        if (reach != ProjectGame.Reach.Nothing) return ++_wait % 20 == 1 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default;
+        if (Way(now, feet) is { } to) return Go(walker, to, true);
+        // Watch the basket come down.
+        if (now.CalmAt > 0) return new(LookX: Turn(walker, .20f), LookY: Tilt(walker, 1.15f - 1.15f * Sea.Smooth(Rescue.Arrives + 40, Rescue.Down, now.Clock - now.CalmAt)));
+        return Go(walker, new(feet.X, feet.Z), false);
     }
 
-    /// <summary>The most urgent work: the breaker, a fire, and then the lashings that are weakest and near.</summary>
-    public static (int Bay, int Side, ProjectGame.Reach Reach) Job(ProjectGame game)
+    /// <summary>Meters to the next thing to hold on to.</summary>
+    private static float Leg(in Crossing now, Vector3 feet) => now.Stage switch { Stage.Open => 11, Stage.Hold => 8, Stage.Bow => 99, _ => 4 };
+
+    /// <summary>The next corner on the way, or nothing while it is better to wait.</summary>
+    private static Vector2? Way(in Crossing now, Vector3 feet)
     {
-        ref readonly var now = ref game.Now;
-        if (!now.Power) return (5, -1, ProjectGame.Reach.Breaker);
-        var feet = now.Walker.Feet;
-        (int, int, ProjectGame.Reach) best = (4, feet.Z < 0 ? -1 : 1, ProjectGame.Reach.Nothing);
-        float least = float.MaxValue;
-        for (int i = 0; i < Fires.Count; i++)
+        switch (now.Stage)
         {
-            ref readonly var fire = ref now.Fires[i];
-            if (fire.Heat <= 0) continue;
-            float cost = -1 - fire.Heat * .1f + Far(feet, fire.Bay, fire.Side) * .006f;
-            if (cost < least) (least, best) = (cost, (fire.Bay, fire.Side, ProjectGame.Reach.Fire));
+            case Stage.Bridge:
+                if (!now.Carrying) return feet.X < -63.4f && MathF.Abs(feet.Z - Route.Case.Z) > .4f ? new(-64, Route.Case.Z) : new(-63, Route.Case.Z);
+                return feet.X > -66 && feet.Z > 10 ? new(-66.8f, feet.Z) : feet.Z < 12.4f ? new(-66.8f, 12.8f) : new(-68.2f, 14.4f);
+            case Stage.Cold:
+                if (feet.X < -56.4f) return new(-56, 13.8f);
+                return feet.X < -27.4f ? new(-27, 13.35f) : new(-21.8f, 13.1f);
+            case Stage.Fallen:
+                if (feet.Z > 12) return feet.X < -21.7f ? new(-21.3f, 12.9f) : new(-20.9f, 11.6f);
+                if (feet.X < -19.9f && feet.Z > -1.6f) return new(-20.9f, -2.8f);
+                if (feet.X < -14.6f) return new(-14.4f, -4);
+                // At the gangway: wait until the first container has gone past, or stands far off.
+                if (feet.X < -13) return Clear(now.SlideA, feet.Z, 1.5f) ? new(Route.Lane, -4.3f) : null;
+                if (feet.X < Route.Lane - .4f) return new(Route.Lane, feet.Z - .5f);
+                if (feet.Z > -11.2f && feet.X < Route.Lane + .5f) return new(Route.Lane, -11.6f);
+                if (feet.Z > -12.2f) return Clear(now.SlideB, -11.6f, 1) ? new(-4.9f, -12.9f) : null;
+                return new(.4f, -13.15f);
+            case Stage.Fire:
+                if (!now.Armed) return new(3.2f, -13.7f);
+                for (int i = 0; i < Fires.Count; i++) if (now.Fires[i].Heat > 0) return new(Route.Fires[i].X - 3.2f, -13.8f);
+                return now.ShockAt > 0 ? new(26, -13.7f) : null;
+            case Stage.Hold:
+                if (feet.X < 42 && now.Door < 1) return feet.Y > .4f ? feet.X < 30.4f && MathF.Abs(feet.Z + 8) > .3f ? new(29.6f, -8) : new(36, -8) : feet.X < 37.4f && feet.Z < -4.5f ? new(37.4f, -4.2f) : new(41.2f, 3);
+                if (feet.X < 42.6f) return new(43.2f, 3);
+                if (feet.Y < .1f && (feet.Z < 7.4f || feet.X < 44.6f)) return feet.X > 45.4f ? new(44.6f, 6) : new(44.9f, 7.9f);
+                return feet.X < 50.2f ? new(50.8f, 8) : new(52.2f, 7.6f);
+            case Stage.Open:
+                foreach (var post in Route.Posts) if (post.X > feet.X + .9f) return Beside(post, feet);
+                return feet.X < 70.4f ? new(70.6f, 0) : new(78, 0);
+            case Stage.Bow:
+                if (now.CalmAt == 0) return Beside(Route.Mast, feet);
+                if (feet.X < 84.2f && feet.Z < 9.2f) return feet.X > 80 ? new(78.8f, MathF.Min(feet.Z + 2, 4.6f)) : feet.Z < 8.6f ? new(78, 9) : new(79.6f, 10.1f);
+                if (feet.X < 84.8f) return new(85, 9.8f);
+                if (feet.X < 87.8f && feet.Z > 7.8f) return new(87, 7.4f);
+                if (feet.X < 92.4f && feet.Z > 5) return new(93, 6.8f);
+                return Route.Far(feet, Route.Circle) > .8f ? new(95, 0) : null;
+            default: return null;
         }
-        for (int b = 0; b < Plan.Bays; b++)
-            for (int s = -1; s <= 1; s += 2)
-            {
-                float weak = game.Cargo.Weakest(b, s), cost = weak + Far(feet, b, s) * .005f;
-                if (weak < ProjectGame.Slack && cost < least) (least, best) = (cost, (b, s, ProjectGame.Reach.Lashing));
-            }
-        return best;
     }
 
-    private static float Far(Vector3 feet, int bay, int side) => MathF.Abs(feet.X - Plan.Bay(bay)) + (feet.Z * side < 0 ? 40 : 0);
-
-    /// <summary>Where the captain stands for it. Nobody walks into a fire.</summary>
-    private static Vector2 Stand(Vector2 at, int bay, int side, ProjectGame.Reach reach) => reach switch
+    /// <summary>A container that slides is no danger while it is far away and does not come closer.</summary>
+    private static bool Clear(in Slider box, float z, float seconds)
     {
-        ProjectGame.Reach.Breaker => new(Plan.Bay(5) + 2, -Walk),
-        ProjectGame.Reach.Fire => new(Math.Clamp(Plan.Bay(bay) + 2.4f + (at.X < Plan.Bay(bay) + 2.4f ? -3.6f : 3.6f), -60, 61), Walk * side),
-        _ => new(MathF.Min(Plan.Bay(bay), 61), Walk * side)
-    };
-
-    /// <summary>The next corner on the shortest way over the deck. Fallen containers close the walk at two gaps.</summary>
-    public static Vector2 Way(Vector2 at, Vector2 to, bool blocked)
-    {
-        bool Closed(int gap, int side) => blocked && Walker.Blocks.Any(b => MathF.Abs(b.X - Gap(gap)) < 1 && b.Z * side > 0);
-        bool Open(float a, float b, int side)
-        {
-            for (int g = 0; g < Gaps; g++) if (Gap(g) > MathF.Min(a, b) && Gap(g) < MathF.Max(a, b) && Closed(g, side)) return false;
-            return true;
-        }
-        int from = at.Y < 0 ? -1 : 1, goal = to.Y < 0 ? -1 : 1;
-        // Away from the rail and its posts.
-        if (MathF.Abs(at.Y) > 14.1f && MathF.Abs(to.X - at.X) > 1) return new(at.X + MathF.Sign(to.X - at.X) * .4f, 13.4f * from);
-        // Between the stacks: go on to the side that leads on.
-        if (MathF.Abs(at.Y) < 12.6f)
-        {
-            int gap = Enumerable.Range(0, Gaps).MinBy(g => MathF.Abs(Gap(g) - at.X));
-            int out0 = !Closed(gap, goal) && Open(Gap(gap), to.X, goal) ? goal : -goal;
-            if (at.X < -57.5f && at.Y > 8) return new(-58.6f, Walk);
-            return new(Gap(gap), Walk * out0);
-        }
-        if (from == goal && Open(at.X, to.X, from)) return to;
-        float best = float.MaxValue;
-        int cross = 0;
-        for (int g = 0; g < Gaps; g++)
-        {
-            if (Closed(g, -1) || Closed(g, 1) || !Open(at.X, Gap(g), from) || !(from != goal ? Open(Gap(g), to.X, goal) : true)) continue;
-            // The gap at the house is behind the door.
-            float way = MathF.Abs(at.X - Gap(g)) + MathF.Abs(Gap(g) - to.X) + (from == goal ? 60 : 0);
-            if (way < best) (best, cross) = (way, g);
-        }
-        return MathF.Abs(at.X - Gap(cross)) > .5f ? new(Gap(cross), Walk * from) : new(Gap(cross), -Walk * from);
+        float far = box.Z - z, soon = far + box.Speed * seconds;
+        return far > 5 && soon > 5 && box.Speed > -.5f;
     }
 
-    private static PlayerCommand Go(in Walker walker, Vector2 to)
+    /// <summary>A place at arm's length on the near side.</summary>
+    private static Vector2 Beside(Vector3 what, Vector3 feet)
+    {
+        Vector2 at = new(what.X, what.Z), off = new Vector2(feet.X, feet.Z) - at;
+        return off.LengthSquared() < .01f ? at + new Vector2(-.9f, 0) : at + Vector2.Normalize(off) * .9f;
+    }
+
+    private static PlayerCommand Hold(in Walker walker, in Crossing now)
+    {
+        // Look at what comes.
+        float to = now.Stage switch { Stage.Hold => 0, Stage.Bow => .1f, _ => 1.15f };
+        return new(LookX: Turn(walker, to), LookY: Tilt(walker, .08f), Held: PlayerButtons.Jump);
+    }
+
+    private static PlayerCommand Work(in Walker walker, Vector3 at)
+    {
+        var look = at - walker.Eye;
+        return new(LookX: Turn(walker, Sea.Angle(look.Z, look.X)), LookY: Tilt(walker, look.Y / MathF.Max(new Vector2(look.X, look.Z).Length(), .5f)), Held: PlayerButtons.Interact);
+    }
+
+    private static PlayerCommand Go(in Walker walker, Vector2 to, bool run)
     {
         var way = to - new Vector2(walker.Feet.X, walker.Feet.Z);
         float far = way.Length();
-        if (far < .25f) return default;
+        if (far < .2f) return default;
         way /= far;
         var ahead = walker.Ahead;
         float straight = Vector2.Dot(way, ahead), side = ahead.X * way.Y - ahead.Y * way.X;
-        return new(Math.Clamp(side, -1, 1), Math.Clamp(straight, -1, 1), Turn(walker, Sea.Angle(way.Y, way.X)), Tilt(walker, .02f), Held: far > 1.5f ? PlayerButtons.Sprint : 0);
+        return new(Math.Clamp(side, -1, 1), Math.Clamp(straight, -1, 1), Turn(walker, Sea.Angle(way.Y, way.X)), Tilt(walker, .02f), Held: run && far > 1.5f && straight > .5f ? PlayerButtons.Sprint : 0);
     }
 
-    private static PlayerCommand Tap() => new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact);
     private static double Turn(in Walker walker, float yaw) => Math.Clamp(Sea.Wrap(yaw - walker.Yaw) * .10f, -.075f, .075f);
-    private static double Tilt(in Walker walker, float pitch) => Math.Clamp((Math.Clamp(pitch, -.6f, .7f) - walker.Pitch) * .08f, -.03f, .03f);
+    private static double Tilt(in Walker walker, float pitch) => Math.Clamp((Math.Clamp(pitch, -.6f, 1.2f) - walker.Pitch) * .08f, -.03f, .03f);
 }

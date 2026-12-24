@@ -40,7 +40,7 @@ xs = np.concatenate([np.linspace(STERN, -60, 30), np.linspace(-58, 40, 26), 42 +
 ts = np.concatenate([np.linspace(0, .7, 20), np.linspace(.73, 1, 12)])
 for s in (1, -1):
     p = lines(xs[None], ts[:, None]) * (1, 1, s)
-    m.grid('hull', p, p[..., :2], flip=s > 0)
+    m.grid('hull', p, p[..., :2], flip=s < 0)
 z = np.linspace(-1, 1, 17)
 row = np.array([[(STERN - .5 * (1 - q * q) * (1 - t), *(lines(STERN, t)[1:] * (1, q))) for q in z] for t in np.linspace(0, 1, 20)])
 m.grid('hull', row, np.stack([row[..., 2] + 400, row[..., 1]], -1))
@@ -48,7 +48,7 @@ m.grid('hull', row, np.stack([row[..., 2] + 400, row[..., 1]], -1))
 a, q = np.meshgrid(np.linspace(0, TAU, 25), np.linspace(0, 1, 12))
 r = np.sqrt(np.clip(1 - q ** 2, 0, 1)) * 3.1
 b = np.stack([88 + 14 * q, -5.6 + r * np.cos(a) * 1.15, r * np.sin(a) * .8], -1)
-m.grid('hull', b, b[..., :2], flip=False)
+m.grid('hull', b, b[..., :2], flip=True)
 
 
 def breadth(x, y):
@@ -75,7 +75,7 @@ m.grid('white', wall, wall[..., [2, 1]] / 3.4, .8, flip=True)
 for s in (1, -1):
     top = lines(np.linspace(77, STEM - .15, 40), np.zeros(40)) * (1, 1, s)
     inside = np.stack([top - (0, 0, .22 * s), np.stack([top[:, 0] - .3, np.full(40, FORE), top[:, 2] - .5 * s], -1)])
-    m.grid('white', inside, inside[..., :2] / 3.4, .55, flip=s < 0)
+    m.grid('white', inside, inside[..., :2] / 3.4, (.78, .17, .10), flip=s > 0)
     for a, b in zip(top[:-1:3], top[3::3]): m.bar('steel', a, b, .34, .12, .02, .7)
     for v in np.arange(79, 102, 1.9):
         e = breadth(v, FORE + 1)
@@ -131,10 +131,11 @@ for s in (1, -1):
         for u in (-.6, .6): m.lathe('yellow', np.array((v + u, base, s * w)), [(.25, 0), (.25, .85), (.32, .87), (.32, 1), (0, 1)], 16, .7)
     # The breakwater: a low V of steel that throws water aside.
     a, b = np.array((86.2, FORE, 0.)), np.array((80.4, FORE, 11.6 * s))
-    p = np.array([[a + (b - a) * u + (.9 * h, 2.3 * h * (1 - .25 * u), 0) for u in np.linspace(0, 1, 9)] for h in (1, 0)])
+    # It leaves a way around its end to starboard.
+    p = np.array([[a + (b - a) * u + (.9 * h, 2.3 * h * (1 - .25 * u), 0) for u in np.linspace(0, .76 if s > 0 else 1, 9)] for h in (1, 0)])
     m.grid('white', p, np.stack([p[..., 2], p[..., 1]], -1) / 3.4, .6, flip=s < 0)
     m.grid('white', p - (.06, 0, 0), np.stack([p[..., 2], p[..., 1]], -1) / 3.4, .6, flip=s > 0)
-    for u in np.linspace(.06, .94, 6):
+    for u in np.linspace(.06, .72 if s > 0 else .94, 6):
         q = a + (b - a) * u
         m.bar('white', q + (-1.4, 0, 0), q + (.6, 1.7, 0), .06, .14, .01, .5)
 mast = np.array((84.2, FORE, 0.))
@@ -147,7 +148,7 @@ m.box('tread', mast + (0, 9.0, 0), (1.5, .07, 2.4), None, .01, .6)
 for h in np.arange(.4, 14, .33): m.tube('steel', [mast + (-.55, h, -.2), mast + (-.55, h, .2)], .014, 5, .7)
 for z in (-.2, .2): m.tube('steel', [mast + (-.55, .1, z), mast + (-.55, 14.2, z)], .02, 5, .7)
 m.lathe('black', mast + (0, 14.6, 0), [(.13, 0), (.13, .1), (.16, .12), (.16, .4), (.12, .44), (0, .44)], 14, .4)
-for u, w in ((80, 4), (88.6, 0), (94, 0), (79.4, -6)):
+for u, w in ((79.4, 7.4), (99.6, 0), (93.5, -7.2), (79.4, -6)):
     m.lathe('white', np.array((u, FORE, w)), [(.3, 0), (.3, .9), (.55, 1.0), (.55, 1.25), (0, 1.35)], 16, .6)
 
 # The house: six decks of cabins, with the bridge on top and wings to both sides. Somebody is awake behind half of the

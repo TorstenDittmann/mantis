@@ -16,6 +16,10 @@ internal sealed class Ocean
     /// <summary>Noise for clouds and waterspouts.</summary>
     public static VolumeTexture Billows => _billows ??= Volume("clouds.png", 64, 64);
 
+    private static VolumeTexture? _chop;
+    /// <summary>Slopes of small waves over time, for the sea and for the water in the hold.</summary>
+    public static VolumeTexture Chop => _chop ??= Volume("ripples.png", 128, 64);
+
     private static TextureMap? _foam;
     /// <summary>Lace, bubbles and streaks of foam, on the sea and on wet glass.</summary>
     public static TextureMap Foam => _foam ??= new(Picture("foam.png"), Anisotropy: 8);
@@ -23,9 +27,8 @@ internal sealed class Ocean
     public Ocean(Assets assets)
     {
         _globals = assets.CreateGlobals();
-        var chop = Volume("ripples.png", 128, 64);
         var sea = assets.Surface("sea").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, Cull = MaterialCull.None })
-            .With("chop", chop).With("foam", Foam);
+            .With("chop", Chop).With("foam", Foam);
         (_whole, _quarter) = (Grid(Cells, sea), Grid(Cells / 2, sea));
         var sky = assets.Surface("sky").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Fog = false }).With("billows", Billows);
         _sky = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = sky, Surface = Surface.Sky };
@@ -50,7 +53,8 @@ internal sealed class Ocean
         return new(size, size, depth, pixels);
     }
 
-    private static Mesh Grid(int cells, ShaderMaterial material)
+    /// <summary>A square of one meter from the origin along X and Z, cut into cells.</summary>
+    public static Mesh Grid(int cells, ShaderMaterial material)
     {
         int across = cells + 1;
         var vertices = new Vertex[across * across];
@@ -68,9 +72,10 @@ internal sealed class Ocean
         return new(vertices, [.. indices]) { Shading = material };
     }
 
-    /// <summary>The water that stands in the walkway around the captain. Art/swell.glsl gives it its height.</summary>
-    public void Walkway(Scene scene, float along, float side, in Matrix4x4 ship) => scene.Batches.Add(new(_whole,
-        [new(Matrix4x4.CreateScale(56, 1, 5.2f) * Matrix4x4.CreateTranslation(along - 28, Plan.Deck, side > 0 ? 10.9f : -16.1f) * ship, new(-1, 0, 0, 0))]) { Passes = RenderPass.Color });
+    /// <summary>The water that a wave leaves on deck around the captain: in the walk beside the rail, or over the open hatches. Art/swell.glsl gives it its height.</summary>
+    public void OnDeck(Scene scene, float along, float side, bool open, in Matrix4x4 ship) => scene.Batches.Add(new(_whole,
+        [new((open ? Matrix4x4.CreateScale(34, 1, 27) * Matrix4x4.CreateTranslation(along - 17, Plan.Hatch, -13.5f)
+            : Matrix4x4.CreateScale(56, 1, 5.2f) * Matrix4x4.CreateTranslation(along - 28, Plan.Deck, side > 0 ? 10.9f : -16.1f)) * ship, new(-1, 0, 0, 0))]) { Passes = RenderPass.Color });
 
     public void Append(Scene scene, Vector3 eye, in SeaState sea)
     {

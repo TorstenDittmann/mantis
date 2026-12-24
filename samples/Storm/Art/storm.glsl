@@ -230,7 +230,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         if (lamp.w <= 0.) continue;
         vec3 to = lamp.xyz - i.position;
         float far = length(to);
-        vec3 l = to / far, tint = s == 0 ? vec3(1., .97, .90) : vec3(1., .38, .10);
+        vec3 l = to / far, tint = s == 0 ? vec3(1., .97, .90) : vec3(1., .31, .06);
         float power = s == 0 ? lamp.w * .62 * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(-l, searchway.xyz)) / (1. + far * far * 2.0e-5) : lamp.w * 1.5 / (1. + far * far * 9e-5);
         if (power < .0004) continue;
         onFoam += power * tint * (.18 + .82 * max(dot(bump, l), 0.));

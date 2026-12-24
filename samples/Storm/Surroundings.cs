@@ -6,12 +6,12 @@ using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
-/// <summary>What the ship meets: the tanker, the waterspouts, the buoys, and North Haven with its island.</summary>
+/// <summary>What the ship meets: the tanker and the waterspouts. North Haven with its island is in the last picture.</summary>
 internal sealed class Surroundings
 {
     private static readonly MaterialState Dry = new() { Fog = true };
     private readonly Mesh[] _tanker = Models.Part("world", "tanker"), _quay = Models.Part("world", "quay"), _rock = Models.Part("world", "rock"), _pebble = Models.Part("world", "pebble"),
-        _buoy = Models.Part("world", "buoy"), _breaker = Models.Part("world", "breaker"), _island = Models.Part("world", "island");
+        _buoy = Models.Part("world", "buoy"), _island = Models.Part("world", "island");
     private readonly Mesh[] _light = Lit("light"), _cap = Lit("cap"), _crane = Lit("crane"), _town = Lit("town");
     private readonly Mesh _spout;
     /// <summary>The rocks of the breakwaters in groups, and the middle of each group.</summary>
@@ -66,7 +66,7 @@ internal sealed class Surroundings
         return [.. Models.Split("world", node).Select(p => p.Material is "window" or "lamp" ? Models.With(p.Mesh, glow) : p.Mesh)];
     }
 
-    public void Append(Scene scene, List<LocalLight> lamps, ProjectGame game, Matrix4x4 ship, in SeaState sea, Vector3 eye, float t)
+    public void Append(Scene scene, List<LocalLight> lamps, ProjectGame game, Matrix4x4 ship, in SeaState sea, Vector3 eye, float t, float blend)
     {
         void Put(Mesh[] meshes, Matrix4x4 m, float glow = 1)
         {
@@ -74,18 +74,20 @@ internal sealed class Surroundings
         }
         ref readonly var now = ref game.Now;
         float x = now.Ship.Place.X;
-        // The breaker on deck, with its light.
-        var spot = Walker.Breaker;
-        Put(_breaker, CreateRotationY(PI) * CreateTranslation(spot.X, Plan.Deck + 1.25f, -12.95f) * ship);
-
-        if (x is > 100 and < 2700)
+        if (Tanker.Near(now))
         {
-            // The wreck wallows. The sea is too big for it to follow quickly.
-            float lift = .45f * Sea.Height(Tanker.Place, sea with { Time = t - 1 });
-            Put(_tanker, CreateRotationX(.05f * Sin(t * .37f)) * CreateRotationZ(.03f * Sin(t * .29f + 1)) * CreateRotationY(-Tanker.Heading) * CreateTranslation(Tanker.Place.X, lift - .5f, Tanker.Place.Y));
+            // She wallows. The sea is too big for her to follow quickly.
+            var place = Tanker.Place(game, blend);
+            float lift = .45f * Sea.Height(place, sea with { Time = t - 1 });
+            Put(_tanker, CreateRotationX(.05f * Sin(t * .37f)) * CreateRotationZ(.03f * Sin(t * .29f + 1)) * CreateRotationY(-Tanker.Heading) * CreateTranslation(place.X, lift - .5f, place.Y));
         }
-        if (x is > 850 and < 3300 && now.Stage != Stage.Open)
-            for (int i = 0; i < Spouts.Count; i++) Spout(scene, Spouts.Place(i, now.Clock), i, eye, x);
+        if (now.SpoutsAt > 0 && now.Stage < Stage.Home)
+        {
+            // They come down from the clouds, and the calm takes them away.
+            float strength = Sea.Smooth(0, 7, t - now.SpoutsAt / 60f) * (now.CalmAt > 0 ? Sea.Smooth(9, 0, t - now.CalmAt / 60f) : 1);
+            for (int i = 0; i < Spouts.Count; i++) Spout(scene, game.Before.SpoutsAt > 0 ? Vector2.Lerp(Spouts.Place(i, game.Before), Spouts.Place(i, now), blend) : Spouts.Place(i, now), i, eye, strength);
+        }
+        if (now.Stage != Stage.Home) return;
         foreach (var (place, red) in Buoys)
         {
             if (Abs(place.X - x) > 1000) continue;
@@ -129,11 +131,9 @@ internal sealed class Surroundings
         }
     }
 
-    private void Spout(Scene scene, Vector2 place, int i, Vector3 eye, float ship)
+    private void Spout(Scene scene, Vector2 place, int i, Vector3 eye, float strength)
     {
         const float Wide = 148, Top = 430;
-        // They come down from the clouds as the ship gets near.
-        float strength = Sea.Smooth(850, 1250, ship) * Sea.Smooth(3300, 3000, ship);
         var to = new Vector2(place.X - eye.X, place.Y - eye.Z);
         float distance = to.Length();
         if (strength <= 0 || distance > 2600) return;
@@ -154,15 +154,12 @@ internal sealed class Surroundings
         ref readonly var now = ref game.Now;
         var ship = now.Ship.Place;
         foreach (ref readonly var box in game.Cargo.Boxes.AsSpan())
-            if (box.Hold == Hold.Afloat && !box.Struck && Vector2.Distance(new(box.At.X, box.At.Z), ship) is > 60 and < Radar.Range) _echoes.Add(new(new(box.At.X, box.At.Z), 11, .75f));
-        for (int i = -4; i <= 4; i++) _echoes.Add(new(Tanker.Place + Tanker.Way * (i * 20), 20, 1));
-        if (now.Stage is Stage.Wrecks or Stage.Spouts) for (int i = 0; i < Spouts.Count; i++) _echoes.Add(new(Spouts.Place(i, now.Clock), 46, .85f));
-        foreach (var line in new[] { Harbour.North, Harbour.South })
-            for (int i = 1; i < line.Length; i++)
-                for (float s = 0; s < 1; s += .1f) _echoes.Add(new(Vector2.Lerp(line[i - 1], line[i], s), 17, 1));
-        foreach (var (place, _) in Buoys) _echoes.Add(new(place, 9, .9f));
+            if (box.Hold == Hold.Afloat && Vector2.Distance(new(box.At.X, box.At.Z), ship) is > 60 and < Radar.Range) _echoes.Add(new(new(box.At.X, box.At.Z), 11, .75f));
+        // The tanker, as she keeps her course to port.
+        var tanker = Tanker.Beside(now.Ship, 0);
+        for (int i = -4; i <= 4; i++) _echoes.Add(new(tanker + Tanker.Way * (i * 20), 20, 1));
         foreach (var wall in new[] { now.First, now.Second })
-            if (wall.Height > 0 && now.Stage != Stage.Dark)
+            if (wall.Height > 0)
             {
                 // A wall of water is a long line.
                 Vector2 side = new(-wall.Way.Y, wall.Way.X), middle = wall.Way * wall.Crest + side * wall.Middle;

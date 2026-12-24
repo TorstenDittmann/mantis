@@ -130,6 +130,14 @@
     "hull": {
       "source": "hull.glsl"
     },
+    "bilge": {
+      "source": "bilge.glsl",
+      "vertex": "slosh.glsl",
+      "textures": {
+        "chop": "3d",
+        "foam": "2d"
+      }
+    },
     "glass": {
       "source": "glass.glsl",
       "lighting": "unlit",

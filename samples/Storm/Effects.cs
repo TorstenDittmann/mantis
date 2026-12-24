@@ -72,7 +72,7 @@ internal static class Lightning
 internal sealed class Effects
 {
     private const float Glow = .16f;
-    private static readonly ImpactEffect Boom = EffectLibrary.Explosion(85, floor: 0).Brighten(Glow), Sparks = EffectLibrary.Sparks(2.2f).Brighten(Glow * 1.6f), Snap = EffectLibrary.Sparks(1.1f).Brighten(Glow * 1.4f);
+    private static readonly ImpactEffect Boom = EffectLibrary.Explosion(85, floor: 0).Brighten(Glow), Burnt = EffectLibrary.Explosion(9).Brighten(Glow), Sparks = EffectLibrary.Sparks(2.2f).Brighten(Glow * 1.6f), Snap = EffectLibrary.Sparks(1.1f).Brighten(Glow * 1.4f);
     private static readonly VisualEffect Fire = EffectLibrary.Fire(17, shadows: false).Brighten(Glow), Oil = EffectLibrary.Fire(9, shadows: false).Brighten(Glow), Smoke = EffectLibrary.Smoke(21, .05f);
     /// <summary>Flames on the deck. The air drags them along with the ship.</summary>
     private static readonly VisualEffect Deck = Blazing(1.05f, 40, true), High = Blazing(1.5f, 42, false);
@@ -118,7 +118,7 @@ internal sealed class Effects
     /// <summary>The next picture starts without any of these effects.</summary>
     public void Forget() => _take = -1;
 
-    public void Append(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3 eye, Vector3 look, bool inside, List<Bolt> bolts, in SeaState sea, float t)
+    public void Append(Scene scene, List<LocalLight> lamps, ProjectGame game, in Matrix4x4 ship, Vector3 eye, Vector3 look, bool inside, List<Bolt> bolts, in SeaState sea, float t, float blend)
     {
         foreach (var bolt in bolts)
         {
@@ -152,7 +152,7 @@ internal sealed class Effects
         _impacts.Advance(t);
         lamps.AddRange(_impacts.Lights());
         _impacts.Draw(scene);
-        Burn(scene, lamps, game, sea, wind, t);
+        Burn(scene, lamps, game, sea, wind, t, blend);
         OnDeck(scene, lamps, game, ship, eye, look, wind, t);
     }
 
@@ -167,17 +167,17 @@ internal sealed class Effects
             if (fire.Heat > 0 && _lit[i] != fire.At) (_deck[i], _lit[i]) = (new(Deck, 60 + (uint)i, default, fire.At / 60f), fire.At);
             // High flames only while it is hot, so that the powder shows what it does.
             if (fire.Heat > .40f && _high[i] is null) _high[i] = new(High, 70 + (uint)i, default, t);
-            Flames(ref _deck[i], fire, fire.Heat <= 0, ship);
-            Flames(ref _high[i], fire, fire.Heat < .34f, ship);
+            Flames(ref _deck[i], Route.Fires[i], fire.Heat <= 0, ship);
+            Flames(ref _high[i], Route.Fires[i], fire.Heat < .34f, ship);
             if (fire.Heat <= 0) continue;
-            Debris(scene, fire, ship, t);
-            lamps.Add(LocalLight.Point(Vector3.Transform(fire.Place + new Vector3(0, 1.5f, .8f * fire.Side), ship), new Vector3(1, .42f, .11f) * ((1.6f + 4.2f * fire.Heat) * (1 + .17f * Sin(t * 11.3f + i) + .12f * Sin(t * 17.9f + 2 * i))), 22) with { Scatter = .6f });
+            Debris(scene, fire, Route.Fires[i], ship, t);
+            lamps.Add(LocalLight.Point(Vector3.Transform(Route.Fires[i] + new Vector3(0, 1.5f, -.6f), ship), new Vector3(1, .42f, .11f) * ((1.6f + 4.2f * fire.Heat) * (1 + .17f * Sin(t * 11.3f + i) + .12f * Sin(t * 17.9f + 2 * i))), 22) with { Scatter = .6f });
         }
-        void Flames(ref VisualEmitter? flames, in Fire fire, bool over, in Matrix4x4 ship)
+        void Flames(ref VisualEmitter? flames, Vector3 place, bool over, in Matrix4x4 ship)
         {
             if (flames is null) return;
             if (over) flames.Stop(t);
-            else flames.Position = Vector3.Transform(fire.Place, ship) + going * .13f;
+            else flames.Position = Vector3.Transform(place, ship) + going * .13f;
             flames.Wind = going + wind * .10f;
             if (t < flames.Start) return;
             if (flames.Finished(t)) { flames = null; return; }
@@ -199,8 +199,8 @@ internal sealed class Effects
         if (!now.Spraying && t > _jetEnds + 1.2f || _jet.Stopped is not null && now.Spraying) _jet = null;
     }
 
-    /// <summary>A few charred pieces of the tanker with glowing edges.</summary>
-    private void Debris(Scene scene, in Fire fire, in Matrix4x4 ship, float t)
+    /// <summary>Charred pieces that lie in the burning oil, with glowing edges.</summary>
+    private void Debris(Scene scene, in Fire fire, Vector3 at, in Matrix4x4 ship, float t)
     {
         var black = new Instance[5];
         var hot = new Instance[5];
@@ -208,7 +208,7 @@ internal sealed class Effects
         {
             float a = Plan.Chance(fire.At + i, 91), b = Plan.Chance(fire.At + i, 92), c = Plan.Chance(fire.At + i, 93);
             var size = new Vector3(.25f + .6f * a, .05f + .12f * b, .18f + .35f * c);
-            var place = Matrix4x4.CreateFromYawPitchRoll(a * 6, .5f * (b - .5f), .7f * (c - .5f)) * Matrix4x4.CreateTranslation(fire.Place + new Vector3((b - .5f) * 1.7f, .1f * i, (c - .5f) * 1.1f)) * ship;
+            var place = Matrix4x4.CreateFromYawPitchRoll(a * 6, .5f * (b - .5f), .7f * (c - .5f)) * Matrix4x4.CreateTranslation(at + new Vector3((b - .5f) * 1.7f, .1f * i, (c - .5f) * 1.1f)) * ship;
             black[i] = new(Matrix4x4.CreateScale(size) * place, new(.02f, .018f, .017f, 1));
             hot[i] = new(Matrix4x4.CreateScale(size * new Vector3(.9f, .5f, 1.03f)) * place, new(new Vector3(1.15f, .20f, .025f) * ((.25f + .75f * fire.Heat) * (.8f + .2f * Sin(t * 7 + i * 2))), 1));
         }
@@ -245,9 +245,14 @@ internal sealed class Effects
                 Side(.96f, -.16f, 1);
                 Side(.90f, -.30f, -1);
                 break;
-            case MarkKind.Splash or MarkKind.Hull: _bursts.Add(new(Form.Fall, at, chance * 2 * PI, start - .15f, .42f + .12f * size, 1, chance)); break;
+            case MarkKind.Over:
+                // No stacks stop it here. It stands over the hatches before it falls on them.
+                for (int i = -2; i <= 2; i++) if (_bursts.Count < 12) _bursts.Add(new(Form.Side, new(here.X + 10.5f * i, Plan.Deck - 1.5f - Abs(i), Plan.Half * (here.Z < 0 ? -1 : 1)), 0, start - .12f - .09f * i, 1.12f - .06f * Abs(i), 1, chance + .23f * i));
+                break;
+            case MarkKind.Splash: _bursts.Add(new(Form.Fall, at, chance * 2 * PI, start - .15f, .42f + .12f * size, 1, chance)); break;
             case MarkKind.Snap: _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Snap); break;
             case MarkKind.Bang: if (size > .45f) _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Sparks); break;
+            case MarkKind.Burst: _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Burnt); break;
             case MarkKind.Blast: _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Boom); break;
         }
     }
@@ -290,28 +295,36 @@ internal sealed class Effects
             new(veil.At, age))]) { Data = [new(veil.Way, 0, veil.Power)], Passes = RenderPass.Transparent });
     }
 
-    /// <summary>The fire as the sea and the clouds see it: a place, and how bright it is.</summary>
-    public static Vector4 Blaze(in Crossing now, float t)
+    /// <summary>Before the blast she burns at the stern. After it all of her burns, and the oil on the water too.</summary>
+    private static float Power(in Crossing now, float t)
     {
-        float x = now.Ship.Place.X, burst = now.BlastAt > 0 ? Max(0, 1 - (t - now.BlastAt / 60f) / 2.4f) : 0;
-        float power = (1 + .13f * Sin(t * 9.1f) + .09f * Sin(t * 14.7f + 1)) * (now.BlastAt > 0 ? 1.7f : 1) + 14 * burst * burst;
-        return new(Tanker.Place.X - Tanker.Way.X * 20, 16, Tanker.Place.Y - Tanker.Way.Y * 20, power * Sea.Smooth(250, 420, x) * Sea.Smooth(2500, 2250, x));
+        float burst = now.BlastAt > 0 ? Max(0, 1 - (t - now.BlastAt / 60f) / 2.4f) : 0;
+        return (1 + .13f * Sin(t * 9.1f) + .09f * Sin(t * 14.7f + 1)) * (now.BlastAt > 0 ? 1.7f : 1) + 14 * burst * burst;
     }
 
-    /// <summary>The tanker burns from the start. After the blast the oil around it burns too.</summary>
-    private void Burn(Scene scene, List<LocalLight> lamps, ProjectGame game, in SeaState sea, Vector3 wind, float t)
+    /// <summary>The fire as the sea and the clouds see it: a place, and how bright it is.</summary>
+    public static Vector4 Blaze(ProjectGame game, float t, float blend)
     {
-        float x = game.Now.Ship.Place.X;
-        if (x is < 250 or > 2500) return;
-        var way = Tanker.Way;
-        float blast = game.Now.BlastAt / 60f;
+        ref readonly var now = ref game.Now;
+        if (!Tanker.Near(now)) return default;
+        Vector2 place = Tanker.Place(game, blend) - Tanker.Way * 20;
+        // At the bow the last wave comes out of the dark.
+        return new(place.X, 16, place.Y, Power(now, t) * (1 - .7f * Sea.Smooth(5.1f, 5.8f, now.Light)) * Sea.Smooth(1000, 300, Vector2.Distance(place, now.Ship.Place)));
+    }
+
+    private void Burn(Scene scene, List<LocalLight> lamps, ProjectGame game, in SeaState sea, Vector3 wind, float t, float blend)
+    {
+        ref readonly var now = ref game.Now;
+        if (!Tanker.Near(now)) return;
+        Vector2 way = Tanker.Way, place = Tanker.Place(game, blend);
+        float blast = now.BlastAt / 60f;
         if (_fires.Count == 0)
         {
-            _fires.Add(new(Fire, 40, default, 0));
-            _fires.Add(new(Fire, 41, default, 0));
-            _fires.Add(new(Smoke, 42, default, 0));
+            _fires.Add(new(Fire, 40, default, Max(0, t - 6)));
+            _fires.Add(new(Fire, 41, default, Max(0, t - 6)));
+            _fires.Add(new(Smoke, 42, default, Max(0, t - 6)));
         }
-        if (game.Now.BlastAt > 0 && _fires.Count == 3)
+        if (now.BlastAt > 0 && _fires.Count == 3)
         {
             for (int i = 0; i < 6; i++) _fires.Add(new(Oil, 50 + (uint)i, default, blast + .8f + .9f * i));
             _fires.Add(new(Smoke, 43, default, blast + 1.5f));
@@ -321,8 +334,8 @@ internal sealed class Effects
             var fire = _fires[i];
             Vector2 at = i switch
             {
-                0 => Tanker.Place - way * 14, 1 => Tanker.Place - way * 55, 2 => Tanker.Place - way * 30, 9 => Tanker.Place + way * 8,
-                _ => Tanker.Slick + new Vector2(Cos(i * 1.05f + .4f), Sin(i * 1.05f + .4f)) * (34 + 17 * (i % 3))
+                0 => place - way * 14, 1 => place - way * 55, 2 => place - way * 30, 9 => place + way * 8,
+                _ => place - way * 10 + new Vector2(-way.Y, way.X) * 40 + new Vector2(Cos(i * 1.05f + .4f), Sin(i * 1.05f + .4f)) * (34 + 17 * (i % 3))
             };
             float water = Sea.Height(at, sea);
             fire.Position = new(at.X, i switch { 0 => 5, 1 => 17, 2 => 9, 9 => 6, _ => water + 1 }, at.Y);
@@ -331,15 +344,13 @@ internal sealed class Effects
             fire.Draw(scene);
         }
         // One strong light for the whole blaze.
-        float flicker = 1 + .16f * Sin(t * 9.1f) + .11f * Sin(t * 14.7f + 1), power = game.Now.BlastAt > 0 ? 1.7f : 1;
-        lamps.Add(LocalLight.Point(new(Tanker.Place.X - way.X * 20, 14, Tanker.Place.Y - way.Y * 20), new Vector3(1, .42f, .10f) * (130 * flicker * power), 160));
+        float power = Power(now, t);
+        lamps.Add(LocalLight.Point(new(place.X - way.X * 20, 14, place.Y - way.Y * 20), new Vector3(1, .42f, .10f) * (130 * Min(power, 5)), 160));
         // The glow on the ship comes from a lamp that stays near her, so the smoke over the fire does not catch it.
-        var ship = game.Now.Ship.Place;
-        float far = Tanker.Distance(ship);
-        if (far < 420)
-        {
-            var near = ship + Vector2.Normalize(Tanker.Place - ship) * Min(far * .5f, 75);
-            lamps.Add(LocalLight.Point(new(near.X, 30, near.Y), new Vector3(1, .42f, .12f) * (900 * flicker * power * Sea.Smooth(420, 90, far)), 150));
-        }
+        var ship = now.Ship.Place;
+        float far = Vector2.Distance(place, ship);
+        if (far > 620) return;
+        var near = ship + now.Ship.Way * 4 + Vector2.Normalize(place - ship) * 78;
+        lamps.Add(LocalLight.Point(new(near.X, 32, near.Y), new Vector3(1, .42f, .12f) * (1500 * power * Sea.Smooth(620, 180, far)), 150));
     }
 }

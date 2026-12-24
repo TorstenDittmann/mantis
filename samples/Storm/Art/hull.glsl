@@ -1,5 +1,5 @@
-// The ship's side: plates with weld seams, a red bottom, weed and salt at the waterline, rust under every opening, and
-// the name at the bow and the stern. UV is meters along the ship and above the waterline.
+// The ship's side: red plates with weld seams, a dark bottom, weed and salt at the waterline and rust under every opening.
+// Lamps under the rail light it. UV is meters along the ship and above the waterline.
 float line(float x, float every, float wide) { return 1. - smoothstep(wide * .5, wide, abs(fract(x / every + .5) - .5) * every); }
 
 void surface(inout Surface s, SurfaceInput i) {
@@ -7,11 +7,14 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 plate = floor(p / vec2(9.4, 2.35));
     float tone = hash21(plate + 3.7);
     float broad = noise2(p * vec2(.11, .25)) * .6 + noise2(p * vec2(.47, .9) + 9.) * .4;
-    vec3 top = vec3(.018, .034, .052), bottom = vec3(.115, .018, .012);
+    vec3 top = vec3(.36, .040, .014), bottom = vec3(.022, .026, .030);
     float wear = smoothstep(-.4, .3, p.y - .35 - .5 * noise2(vec2(p.x * .3, 1.)));
     vec3 c = mix(bottom, top, wear) * (.75 + .3 * tone + .35 * broad);
-    // Two white bands along the side.
-    c = mix(c, vec3(.42, .43, .41) * (.7 + .3 * broad), smoothstep(.04, .0, abs(p.y - 9.55) - .14));
+    // A white band below the rail, and three broad ones that lean aft behind the bow.
+    float stripe = smoothstep(.06, .0, abs(p.y - 9.3) - .34);
+    stripe = max(stripe, smoothstep(.2, -.2, abs(abs(p.x - .55 * p.y - 53.) - 5.5) - 1.6) * step(0., p.y));
+    stripe = max(stripe, smoothstep(.2, -.2, abs(p.x - .55 * p.y - 53.) - 1.6) * step(0., p.y));
+    c = mix(c, vec3(.50, .50, .47) * (.7 + .3 * broad), stripe);
     float seam = max(line(p.x, 9.4, .05), line(p.y, 2.35, .045));
     // Frames show through the plates where the sea has pushed them in.
     float dent = sin(p.x * 6.2831853 / .78);
@@ -25,6 +28,9 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, vec3(.022, .030, .014), weed * .55 * noise2(p * vec2(2.3, .8)));
     s.baseColor = c;
     s.roughness = mix(.42 + .25 * broad, .85, rust);
-    vec3 along = normalize(dFdx(i.position) * dFdy(p.y) - dFdy(i.position) * dFdx(p.y) + 1e-9);
+    // The frames stand across the ship, so the plates lean toward her bow and her stern.
+    vec3 along = normalize(vec3(hull.z, hulltop.y, hull.w));
     s.normal = normalize(i.normal + along * (.035 * cos(p.x * 6.2831853 / .78) * dent * smoothstep(9., 4., p.y)));
+    float pool = .45 + .55 * pow(.5 + .5 * cos((p.x - 5.2) * 6.2831853 / 14.2), 2.);
+    s.emissive = c * vec3(1., .80, .56) * (flood.x * 11. * pool * exp(-max(10.5 - p.y, 0.) / 6.));
 }

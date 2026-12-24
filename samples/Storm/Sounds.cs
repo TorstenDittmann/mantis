@@ -6,13 +6,14 @@ namespace MantisProject;
 
 /// <summary>
 /// The sound of the crossing. Art/sounds.py builds the clips from recordings. The storm has two sides: out on deck it is all
-/// there is, and in the bridge it leans on the panes while the ship creaks. Thunder and blasts arrive as late as their
+/// there is, and in the bridge it leans on the panes while the ship creaks. In the hold there is only water and steel. Thunder and blasts arrive as late as their
 /// distance asks.
 /// </summary>
 public sealed partial class ProjectGame
 {
     private Mantis.Rendering.CameraPose Ear => View.Look(this, Now.Ship.Pose, Models.Place(Now.Ship.Pose), Now.Clock / 60f, 1, Waves);
-    private bool Outside => Now.IntroLeft > 0 || Now.Walker.OnDeck || Now.Stage == Stage.Home && Now.Clock > Now.HomeAt + 150;
+    private bool Outside => Now.IntroLeft > 0 || Now.Walker.OnDeck;
+    private bool Below => Now.Walker.Area == Area.Hold;
 
     public ProjectGame() : base(96)
     {
@@ -74,20 +75,23 @@ public sealed partial class ProjectGame
             case "snap": return new(Any("snap"), Last(MarkKind.Snap), .6f, 60, 400, Pitch: vary) { Priority = 4, LowPass = Outside ? 0 : 3600 };
             case "bang": return new(Any("bang"), Last(MarkKind.Bang), .65f, 50, 400, Pitch: .8f + .35f * Plan.Chance(now.Clock, 5)) { Priority = 3, LowPass = dull };
             case "splash": return new(Any("splash"), Last(MarkKind.Splash), .65f, 50, 400, Pitch: vary) { Priority = 2, LowPass = dull };
-            case "hull": return new(Any("hull"), now.Ship.World(new(20, 0, 0)), 1, 120, 600, Pitch: vary) { Priority = 8 };
             case "drenched": return new(Any("sweep"), null, .75f, Pitch: 1.04f) { Priority = 8 };
             case "swept": return new(Any("sweep"), null, 1, Pitch: .92f) { Priority = 9 };
-            case "wave-call": return new(Clips.Pick("warning"), now.Ship.World(new(-68, 40, 0)), .38f, 90, 600) { Priority = 9 };
-            case "wall": return new(Clips.Pick("warning"), now.Ship.World(new(-68, 40, 0)), .40f, 90, 600) { Priority = 9, LowPass = Outside ? 0 : 1500 };
+            case "wave-call": return new(Clips.Pick("warning"), now.Ship.World(new(-68, 40, 0)), now.Stage == Stage.Bow ? .55f : .38f, 90, 600) { Priority = 9 };
             case "radio": return new(Any("squelch"), null, .22f, Group: AudioGroup.Dialogue) { Priority = 9 };
             case "door": return new(Clips.Pick("door"), null, .8f) { Priority = 7 };
-            case "winch": return new(Any("winch"), null, .62f, Pitch: .94f + .16f * Clamp01(now.Winch / Pull)) { Priority = 5 };
-            case "fast": return new(Any("latch"), null, .70f, Pitch: vary) { Priority = 6 };
-            case "ignite": return new(Any("flare"), Now.Ship.World(new(Plan.Bay(int.Parse(item.ObjectId!.AsSpan(4)) - 1), 13, 13 * Side)), .85f, 40, 300, Pitch: vary) { Priority = 6, LowPass = dull };
-            case "hit": return new(Any("bang"), null, .8f, Pitch: .8f) { Priority = 9 };
-            case "step": return new(Any(item.ObjectId == "deck" ? "deck" : "floor"), null, item.ObjectId == "deck" ? .40f : .30f, Pitch: .9f + .2f * Plan.Chance((int)(now.Walker.Stride * 2), 7));
-            case "power": return new(Clips.Pick("power"), null, .9f) { Priority = 9 };
-            case "home": return new(Clips.Pick("horn"), now.Ship.World(new(-68, 36, 0)), .5f, 120, 900) { Priority = 9 };
+            case "take": return new(Any("latch"), null, .75f, Pitch: item.ObjectId == "medicine" ? 1.1f : .9f) { Priority = 7 };
+            case "wheel": return new(Any("winch"), null, .62f, Pitch: .80f + .16f * now.Door) { Priority = 5 };
+            case "open": return new(Clips.Pick("hatch"), now.Ship.World(new(42, 1.3f, 3)), 1, 14, 80) { Priority = 8 };
+            case "surge": return new(Any("surge"), null, .85f, Pitch: vary) { Priority = 8 };
+            case "clip": return new(Any("latch"), null, .9f) { Priority = 9 };
+            case "ignite": return new(Any("flare"), Now.Ship.World(Route.Fires[item.ObjectId![5] - '1']), .85f, 40, 300, Pitch: vary) { Priority = 6, LowPass = dull };
+            case "burst": return new(Clips.Pick("blast"), now.Ship.World(new(9.5f, 14, -14.5f)), 1, 60, 500, Pitch: 1.25f) { Priority = 9 };
+            case "slide": return new(Any("slide"), now.Ship.World(new(item.ObjectId == "first" ? Route.FirstSlide : Route.SecondSlide, 14, 0)), .8f, 14, 120, Pitch: vary) { Priority = 6 };
+            case "stop": return new(Any("hull"), Last(MarkKind.Bang), .8f, 16, 160, Pitch: 1.1f * vary) { Priority = 6 };
+            case "hit": return new(Any("hull"), null, .8f, Pitch: 1.2f) { Priority = 9 };
+            case "step": return new(Any(item.ObjectId == "water" ? "wade" : item.ObjectId == "Bridge" ? "floor" : "deck"), null, item.ObjectId == "water" ? .55f : item.ObjectId == "Bridge" ? .30f : .40f, Pitch: .9f + .2f * Plan.Chance((int)(now.Walker.Stride * 2), 7));
+            case "stage" when item.ObjectId == "Home": return new(Clips.Pick("horn"), now.Ship.World(new(-68, 36, 0)), .5f, 120, 900) { Priority = 9 };
             case "lost": return new(Clips.Pick("under"), null, 1, Pitch: .7f) { Priority = 10 };
             default: return null;
         }
@@ -95,12 +99,12 @@ public sealed partial class ProjectGame
 
     public override Rumble? RumbleFor(GameEvent item) => item.Kind switch
     {
-        "struck" or "shock" => new(1, .8f, 500),
+        "struck" or "shock" or "burst" => new(1, .8f, 500),
         "slam" => new(.6f, .2f, 260),
-        "swept" or "drenched" => new(.8f, .6f, 420),
-        "hull" => new(1, .5f, 380),
+        "swept" or "drenched" or "surge" => new(.8f, .6f, 420),
+        "hit" or "stop" => new(1, .5f, 380),
         "snap" or "bang" => new(.3f, .3f, 90),
-        "power" => new(.3f, .6f, 160),
+        "wheel" or "clip" => new(.3f, .6f, 160),
         _ => null
     };
 
@@ -124,8 +128,8 @@ public sealed partial class ProjectGame
     public override void Loops(AudioLoops loops)
     {
         ref readonly var now = ref Now;
-        float t = now.Clock / 60f, x = now.Ship.Place.X, calm = 1 - .85f * Sea.Smooth(Harbour.Gate - 250, Harbour.Gate + 250, x), gust = .5f + .28f * Sin(t * .37f) + .22f * Sin(t * .23f + 1), under = Ducked();
-        bool outside = Outside, home = now.Stage == Stage.Home, lost = now.Stage == Stage.Lost;
+        bool outside = Outside, below = Below && !Outside, home = now.Stage == Stage.Home, lost = now.Stage == Stage.Lost, island = home && now.Clock > now.HomeAt + Rescue.Island;
+        float t = now.Clock / 60f, calm = island ? .12f : .35f + .65f * now.Strength, gust = .5f + .28f * Sin(t * .37f) + .22f * Sin(t * .23f + 1), under = Ducked();
         void Bed(string key, float volume, float pitch = 1, float low = 0, string? clip = null)
         {
             if (volume > .004f) loops.Add(key, new(Clips.Pick(clip ?? key), Volume: Min(volume * under, 1), Group: AudioGroup.Ambience, Pitch: pitch) { LowPass = low });
@@ -138,6 +142,13 @@ public sealed partial class ProjectGame
             Bed("rigging", .9f * (.25f + .75f * calm));
             Bed("rain", .30f * calm, 1.05f);
         }
+        else if (below)
+        {
+            // Water that runs from wall to wall, and the storm far above.
+            Bed("hold", .55f + .35f * Clamp01(Abs(now.Ship.Rolling) * 10 + Abs(now.Ship.Pitching) * 6));
+            Bed("gale", .10f + .10f * gust, .7f, 380);
+            Bed("creak", .35f + .6f * Clamp01(Abs(now.Ship.Rolling) * 12 + Abs(now.Ship.Pitching) * 5 - .1f), .7f);
+        }
         else
         {
             Bed("windows", (.40f + .28f * gust) * (.12f + .88f * calm), .94f + .12f * gust);
@@ -147,15 +158,13 @@ public sealed partial class ProjectGame
             Bed("creak", .20f + .8f * Clamp01(Abs(now.Ship.Rolling) * 12 + Abs(now.Ship.Pitching) * 5 - .1f), .88f + .3f * Clamp01(Abs(now.Ship.Heel) * 3));
         }
         // The deck and the stacks complain when she bends.
-        Bed("groan", (outside ? .45f : .75f) * Clamp01(Abs(now.Ship.Pitching) * 7 + Abs(now.Ship.Rolling) * 6 + .10f), .86f + .35f * Clamp01(Abs(now.Ship.Heel) * 2));
+        Bed("groan", (outside ? .45f : below ? 1 : .75f) * Clamp01(Abs(now.Ship.Pitching) * 7 + Abs(now.Ship.Rolling) * 6 + .10f), .86f + .35f * Clamp01(Abs(now.Ship.Heel) * 2));
         float turns = Max(now.Ship.Engine, 0), load = Clamp01(.5f - now.Ship.BowUp);
-        if (now.Power) Bed("engine", (outside ? .20f : .34f) * (.35f + .65f * turns), .74f + .26f * turns + .08f * load, outside ? 900 : 0);
+        if (now.Power) Bed("engine", (outside ? .20f : below ? .55f : .34f) * (.35f + .65f * turns), .74f + .26f * turns + .08f * load, outside ? 900 : 0);
         if (!now.Power && !lost)
         {
-            Bed("beeps", outside ? .06f : .8f, 1, outside ? 900 : 0);
-            if (!outside && now.Clock < now.StruckAt + 60 * 20) Bed("alarm", .5f);
+            if (below) Bed("alarm", .16f, .8f, 900);
         }
-        else if (float.IsFinite(WallBearing) && !now.Walker.OnDeck && now.IntroLeft <= 0) Bed("alarm", .32f);
 
         // Walls of water roar before they arrive.
         float roar = 0, dread = 0;
@@ -165,25 +174,32 @@ public sealed partial class ProjectGame
             if (wall.Height <= 0) continue;
             float left = Vector2.Dot(wall.Way, now.Ship.Place) - wall.Crest;
             roar = Max(roar, Clamp01(1 - Abs(left) / 330));
-            if (now.Stage != Stage.Dark) dread = Max(dread, Clamp01((now.Clock - (i == 0 ? now.FirstAt : now.SecondAt)) / 300f) * Clamp01(1 + left / 220));
+            if (now.Stage == Stage.Bow && now.CalmAt == 0) dread = Max(dread, Clamp01((now.Clock - now.StageAt) / 300f) * Clamp01(1 + left / 220));
         }
-        Bed("roar", roar * roar * (outside ? .9f : .7f), .9f, outside ? 0 : 900, "wall");
-        if (x is > 600 and < 2500)
-            loops.Add("fire", new(Clips.Pick("fire"), new Vector3(Tanker.Place.X, 14, Tanker.Place.Y), .9f * under, 130, 900, AudioGroup.Ambience) { LowPass = outside ? 0 : 1200 });
+        if (!below) Bed("roar", roar * roar * (outside ? .9f : .7f), .9f, outside ? 0 : 900, "wall");
+        // A surge in the hold comes closer.
+        else if (Clamp01(1 - Abs(Bilge.Surge(now, now.Clock) - now.Walker.Feet.X) / 16) is > 0 and var rush) loops.Add("surge", new(Clips.Pick("wall"), now.Ship.World(new(Bilge.Surge(now, now.Clock), 1, 0)), .8f * rush * under, 8, 60, AudioGroup.Ambience, 1.5f));
+        if (Tanker.Near(now) && !below)
+            loops.Add("fire", new(Clips.Pick("fire"), new Vector3(now.Tanker.X, 14, now.Tanker.Y), .9f * under, 130, 900, AudioGroup.Ambience) { LowPass = outside ? 0 : 1200 });
         for (int i = 0; i < Fires.Count; i++)
-            if (now.Fires[i].Heat > 0) loops.Add($"deck fire {i}", new(Clips.Pick("fire"), now.Ship.World(now.Fires[i].Place), (.45f + .5f * now.Fires[i].Heat) * under, 7, 70, AudioGroup.Ambience, 1.1f) { LowPass = outside ? 0 : 1200, StartOffset = 3 * i });
+            if (now.Fires[i].Heat > 0 && now.Stage == Stage.Fire) loops.Add($"deck fire {i}", new(Clips.Pick("fire"), now.Ship.World(Route.Fires[i]), (.45f + .5f * now.Fires[i].Heat) * under, 7, 70, AudioGroup.Ambience, 1.1f) { LowPass = outside ? 0 : 1200, StartOffset = 3 * i });
         // The jet of the extinguisher.
         if (now.Spraying) loops.Add("jet", new(Clips.Pick("jet"), null, .60f, Group: AudioGroup.Ambience));
-        if (now.Stage == Stage.Spouts)
+        // Containers scrape over the hatch while they slide.
+        if (now.Stage == Stage.Fallen)
+            foreach (var (key, box, x) in new[] { ("first", now.SlideA, Route.FirstSlide), ("second", now.SlideB, Route.SecondSlide) })
+                if (Abs(box.Speed) > .4f) loops.Add($"scrape {key}", new(Clips.Pick("scrape"), now.Ship.World(new(x, 13, box.Z)), Clamp01(Abs(box.Speed) / 5) * under, 9, 90, AudioGroup.Ambience, .85f + .05f * Abs(box.Speed)));
+        if (now.SpoutsAt > 0 && !home && outside)
         {
-            float near = 9999;
+            float near = 9999, come = Clamp01((now.Clock - now.SpoutsAt) / 420f) * (now.CalmAt > 0 ? Clamp01(1 - (now.Clock - now.CalmAt) / 480f) : 1);
             Vector2 where = default;
             for (int i = 0; i < Spouts.Count; i++)
-                if (Vector2.Distance(Spouts.Place(i, now.Clock), now.Ship.Place) is var d && d < near) (near, where) = (d, Spouts.Place(i, now.Clock));
-            loops.Add("spout", new(Clips.Pick("wall"), new Vector3(where.X, 20, where.Y), under, 90, 700, AudioGroup.Ambience, 1.3f) { LowPass = outside ? 0 : 1100 });
+                if (Vector2.Distance(Spouts.Place(i, now), now.Ship.Place) is var d && d < near) (near, where) = (d, Spouts.Place(i, now));
+            if (come > .01f) loops.Add("spout", new(Clips.Pick("wall"), new Vector3(where.X, 20, where.Y), come * under, 90, 700, AudioGroup.Ambience, 1.3f));
         }
-        if (x > 3300)
-            for (int i = 0; i < 2; i++) loops.Add(i == 0 ? "bell port" : "bell starboard", new(Clips.Pick("bell"), new Vector3(3780, 6, i == 0 ? -103 : 103), .8f, 70, 460, AudioGroup.Ambience, 1 - .07f * i) { LowPass = outside ? 0 : 2400, StartOffset = 5 * i });
+        if (Flight.Here(now)) loops.Add("helicopter", new(Clips.Pick("heli"), Flight.At(now, now.Clock, now.Ship.Pose.Position, now.Ship.Way).At, .95f * under, 34, 620, AudioGroup.Ambience));
+        if (island)
+            for (int i = 0; i < 2; i++) loops.Add(i == 0 ? "bell port" : "bell starboard", new(Clips.Pick("bell"), new Vector3(4160, 6, i == 0 ? -103 : 103), .5f, 70, 460, AudioGroup.Ambience, 1 - .07f * i) { StartOffset = 5 * i });
 
         // The score: dark strings below everything, the hunt when it gets tight, and light at the end.
         void Score(string key, float volume)
@@ -192,12 +208,12 @@ public sealed partial class ProjectGame
         }
         float since = (now.Clock - now.StageAt) / 60f, tight = now.Stage switch
         {
-            Stage.Wrecks => now.BlastAt > 0 ? .55f : .30f, Stage.Spouts => .60f, Stage.Dark => .85f, Stage.Mouth => .25f * Clamp01(1 - (x - 3300) / 500), _ => 0
+            Stage.Cold => .28f, Stage.Fallen => .42f, Stage.Fire => .60f, Stage.Hold => .50f, Stage.Open => .85f, _ => 0
         };
         tight = Max(tight * Clamp01(since / 5), dread);
         if (lost) tight = 0;
-        float light = Clamp01((x - 3750) / 500);
-        Score("score-dark", (home ? Clamp01(1 - (now.Clock - now.HomeAt) / 240f) : lost ? .7f : 1) * (.42f - .16f * tight) * (1 - .8f * light));
+        float light = now.CalmAt > 0 ? Clamp01((now.Clock - now.CalmAt - 300) / 480f) : 0;
+        Score("score-dark", (lost ? .7f : 1) * (.42f - .16f * tight) * (1 - .8f * light));
         Score("score-pulse", tight * .46f);
         Score("score-hope", .62f * light);
     }
@@ -207,10 +223,10 @@ public sealed partial class ProjectGame
     {
         private static readonly Dictionary<string, Lazy<SoundClip[]>> Kinds = new (string Kind, int Count)[]
         {
-            ("gale", 0), ("whistle", 0), ("windows", 0), ("rain", 0), ("sea", 0), ("wall", 0), ("groan", 0), ("creak", 0), ("rigging", 0), ("engine", 0), ("fire", 0), ("jet", 0), ("bell", 0), ("alarm", 0), ("beeps", 0),
-            ("score-dark", 0), ("score-pulse", 0), ("score-hope", 0), ("strike", 0), ("blast", 0), ("door", 0), ("power", 0), ("horn", 0), ("warning", 0),
+            ("gale", 0), ("whistle", 0), ("windows", 0), ("rain", 0), ("sea", 0), ("wall", 0), ("groan", 0), ("creak", 0), ("rigging", 0), ("engine", 0), ("fire", 0), ("jet", 0), ("bell", 0), ("alarm", 0), ("hold", 0), ("heli", 0), ("scrape", 0), ("hatch", 0),
+            ("score-dark", 0), ("score-pulse", 0), ("score-hope", 0), ("strike", 0), ("blast", 0), ("door", 0), ("horn", 0), ("warning", 0),
             ("crack", 5), ("crash", 4), ("roll", 4), ("slam", 4), ("under", 4), ("pane", 3), ("slap", 4), ("sweep", 2), ("splash", 3), ("rattle", 3), ("clink", 2), ("tap", 2), ("clank", 2), ("snap", 3), ("winch", 3), ("latch", 2), ("flare", 2),
-            ("bang", 4), ("hull", 2), ("deck", 4), ("floor", 4), ("squelch", 2)
+            ("bang", 4), ("hull", 2), ("deck", 4), ("floor", 4), ("wade", 4), ("surge", 2), ("slide", 2), ("squelch", 2)
         }.ToDictionary(s => s.Kind, s => new Lazy<SoundClip[]>(() => s.Count == 0 ? [Read(s.Kind)] : [.. Enumerable.Range(1, s.Count).Select(i => Read($"{s.Kind}-{i}"))]));
 
         /// <summary>One of the versions of a sound, by a number from 0 to 1.</summary>

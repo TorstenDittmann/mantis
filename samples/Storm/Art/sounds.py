@@ -560,6 +560,84 @@ def rigging(_):
     return level(warm(m.room("sea", .3).x * 1.5), .06)
 
 
+@sound("heli", mono=True)
+def heli(_):
+    """The helicopter of the coast guard: blades that beat the air, with the engine above them."""
+    n = 12
+    x = cloth("heli", [(187678, .1, 5.6, 1, .92), (187681, .1, 6.1, .8, .92)], n, 4)
+    y = cloth("blades", [(184412, .1, 5.8, 1, .88)], n, 5.5)
+    x = loop_tone(x, (25, 2), (60, 5), (200, 2), (1500, 0), (6000, 2)) + 1.1 * loop_tone(y, (25, 4), (80, 6), (300, 0), (3000, -3))
+    t = np.arange(len(x)) / RATE
+    # Four blades, eighteen times a second.
+    return level(warm(x * (1 + .30 * np.sin(2 * np.pi * 18 * t)) * 2), .15)
+
+
+@sound("hold")
+def hold(_):
+    """Water that runs from wall to wall in a steel hall, and drums that knock on each other."""
+    n = 28
+    m, rng = Mix(n, True), seeded("hold")
+    for j in range(26):
+        number, start, length = [(388014, 1.2, 2.4), (388014, 4.0, 2.6), (388014, 8.2, 3), (388014, 12.6, 2.4), (199444, .6, 1.6), (199444, 7.4, 1.8), (199443, .1, 1.4), (194914, 0, 1.2)][rng.integers(8)]
+        x = tone(cut(number, start, length, rng.uniform(.36, .62), .15, .9), (40, 2), (150, 3), (900, 0), (4000, -2), (9000, -8))
+        m.add(spread(level(x, .1), 301 + j, 1.2), j * n / 26 + rng.uniform(-.3, .3), rng.uniform(.5, 1.1))
+    m.add(loop_tone(bed("drain", [(388014, 1, 13, 1, .5), (45522, .1, 2.8, .4, .5)], n, 3), (60, -6), (300, 0), (3000, 0), (9000, -10)), 0, .32)
+    for t in (1.7, 6.2, 9.9, 13.1, 18.6, 22.4, 25.8):
+        m.add(low(hit([400866, 209772, 197955][rng.integers(3)], 1.6, rng.uniform(.6, .95), int(t)), 1300), t, rng.uniform(.10, .26), rng.uniform(-.8, .8))
+    m.room("hold", .75)
+    return level(warm(m.x * 1.8), .11)
+
+
+@sound("surge-1", "surge-2")
+def surge(i):
+    """A heap of water runs through the hold and breaks on a column."""
+    n = 5
+    m, name = Mix(n), f"surge{i}"
+    m.add(low(hit(187767, 2.4, .8), 240), 0, .7).add(low(hit(400866, 1.6, .7, i), 520), 0, .5)
+    m.add(spread(tone(cut(*[(376799, 5.0, 3.5), (399652, 1.6, 3.5)][i], .8, .02, 1.6), (40, 4), (300, 2), (6000, 0)), 321 + i, 1.3), 0, .9)
+    m.add(rush(name, n, (0, .3), (.08, 1), (.5, .5), (1.6, .18), (n, 0), speed=.95), 0, .6)
+    rains(m, name, .3, 2, .5, 14, (.5, .9))
+    return warm(peak(fade(m.room("hold", .6).x, .001, 1.8)) * 1.3)
+
+
+@sound("wade-1", "wade-2", "wade-3", "wade-4")
+def wade(i):
+    """One step through water that stands above the knees."""
+    m = Mix(1.1)
+    m.add(tone(cut(382649, [.1, 1.9, 4.2, 6.1][i], .9, .72, .03, .4), (90, 0), (400, 2), (3000, -3), (9000, -10)), 0, .8, [-.15, .15][i % 2])
+    m.add(low(cut(388014, [1.4, 5.5, 9.2, 12.8][i], .8, .7, .05, .4), 1500), .02, .5)
+    return peak(fade(m.room("hold", .3).x, .004, .4), .8)
+
+
+@sound("scrape", mono=True)
+def scrape(_):
+    """Tons of steel that slide on steel."""
+    n = 14
+    a = cloth("scrape", [(73257, 6.4, 8.4, 1, .55), (73257, 13.6, 15.8, 1, .55), (399453, .1, 3.3, .8, .5), (24800, .3, 8, .7, .7)], n, 1.6)
+    b = cloth("grind", [(417658, .2, 12, 1, .4), (172407, .3, 5, .8, .4)], n, 1.2)
+    x = loop_tone(a, (40, 0), (120, 4), (700, 2), (3000, 0), (8000, -10)) + .7 * loop_tone(b, (60, 2), (400, 0), (3000, -4), (8000, -14))
+    return level(warm(swell(x, "scrape", .4, 5) * 2.2), .14)
+
+
+@sound("slide-1", "slide-2")
+def slide(i):
+    """A container breaks away from the kerb: a jerk, and a long cry of steel."""
+    m = Mix(3.2)
+    m.add(low(hit(48980, 1.2, .6, fall=.8), 1400), 0, .9).add(low(hit(209772, 1.4, .6), 700), 0, .5)
+    m.add(tone(cut(73257, [9.0, 16.4][i], 1.7, .62, .06, 1.2), (80, -4), (400, 2), (2500, 0), (7000, -12)), .08, .7).add(tone(cut(429130, [.5, 3.2][i], 1.6, .6, .05, .8), (150, 0), (3000, 0), (8000, -10)), .15, .35)
+    return warm(peak(fade(m.room("sea", .25).x, .001, 1.4)) * 1.2)
+
+
+@sound("hatch")
+def hatch(_):
+    """The bolts of the watertight door go back, and the water throws it against the wall."""
+    m = Mix(5)
+    m.add(tone(hit(369924, 1.4, .72, 0), (60, 4), (900, 2), (7000, -6)), 0, .8).add(tone(cut(429130, .4, 2.2, .52, .1, .8), (120, 0), (1500, 2), (6000, -10)), .30, .55)
+    m.add(low(hit(48980, 1.2, .5, fall=.8), 1200), 1.22, 1).add(low(hit(400866, 2.4, .5, 1), 500), 1.22, .8).add(sub(1.2, 60, 32, 3.5), 1.22, .5)
+    m.add(rush("hatch", 5, (0, 0), (.4, .1), (1.2, .6), (2.2, .3), (5, 0), speed=.9), 0, .45)
+    return warm(peak(fade(m.room("hold", .6).x, .001, 2)) * 1.25)
+
+
 @sound("engine")
 def engine(_):
     """The main engine far below: big slow diesels from three ferries."""
@@ -596,15 +674,6 @@ def alarm(_):
     for t in (0, 4.7):
         m.add(cut(418705, 0, 4.7, .82, .005, .3), t, .7, .25)
     return level(m.room("bridge", .6).x, .08)
-
-
-@sound("beeps")
-def beeps(_):
-    """The panels complain about lost power."""
-    m = Mix(6, True)
-    for t, k in ((0, 1.18), (1.5, 1.18), (3, 1.18), (4.5, 1.18)):
-        m.add(tone(cut(15813, .02, .36, k, .003, .05), (300, -6), (3000, 0), (9000, -12)), t, .5, -.3)
-    return level(m.room("bridge", .5).x, .035)
 
 
 @sound("rattle-1", "rattle-2", "rattle-3")
@@ -759,15 +828,6 @@ def blast(_):
     for j in range(14):
         m.add(low(hit([340566, 340632, 340494, 209772, 78484][j % 5], 2, rng.uniform(.35, .6), j), 3000), 1 + 4 * rng.random() ** 1.4, rng.uniform(.08, .25), rng.uniform(-.8, .8))
     return warm(peak(falls(tone(fade(m.room("sea", .35).x, .001, 4), (300, 0), (1500, 4), (6000, 7)), (0, 0), (2, 0), (5, -8), (12, -20))) * 2.4)
-
-
-@sound("power")
-def power(_):
-    """The big switch, the starter, and the diesel catches."""
-    m = Mix(5.5)
-    m.add(hit(214232, 1.2, .9, 1, fall=.7), 0, .8).add(low(hit(414848, 1, .6), 900), 0, .6).add(sub(.7, 74, 40, 6), 0, .4)
-    m.add(tone(cut(340683, 0, 4.4, .72, .05, 1.8), (30, 3), (90, 3), (800, 0), (4000, -8)), .35, .9).add(tone(cut(386800, 0, 4, .7, .05, 1.5), (40, 3), (600, 0), (4000, -10)), .4, .6, .2)
-    return warm(peak(fade(m.room("bridge", .3).x, .001, 1.8)) * 1.6)
 
 
 @sound("horn")

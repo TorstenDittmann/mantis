@@ -132,18 +132,40 @@ def block(m, low, high, seed=0, skip=()):
             m.put('box', c, [n] * 4, t, [(0, 1, 2), (0, 2, 3)] if s else [(0, 2, 1), (0, 3, 2)])
 
 
-def container(k):
+def container(k, long=L, through=False):
+    """A container. A shorter one shows a part of the same pictures. One that is open at both ends has an inside."""
     m = Model({'box': 1})
-    x, z = L / 2, W / 2
+    x, z = long / 2, W / 2
+    share = WIDE * long / L
     y = k * SIDE
     for s in (1, -1):
         p = [(-x + .1, .12, s * (z - .035)), (x - .1, .12, s * (z - .035)), (x - .1, H - .1, s * (z - .035)), (-x + .1, H - .1, s * (z - .035))]
         if s < 0: p = [p[1], p[0], p[3], p[2]]
-        quad(m, p, (0, 0, s), (0, y, WIDE, y + SIDE))
-    quad(m, [(-x + .05, H - .03, z - .03), (x - .05, H - .03, z - .03), (x - .05, H - .03, -z + .03), (-x + .05, H - .03, -z + .03)], (0, 1, 0), (0, 5 * SIDE, WIDE, E))
+        quad(m, p, (0, 0, s), (0, y, share, y + SIDE))
+    quad(m, [(-x + .05, H - .03, z - .03), (x - .05, H - .03, z - .03), (x - .05, H - .03, -z + .03), (-x + .05, H - .03, -z + .03)], (0, 1, 0), (0, 5 * SIDE, share, E))
     quad(m, [(-x, .13, -z), (x, .13, -z), (x, .13, z), (-x, .13, z)], (0, -1, 0), (830, E, 2040, E + END))
-    quad(m, [(x - .04, .1, z - .05), (x - .04, .1, -z + .05), (x - .04, H - .1, -z + .05), (x - .04, H - .1, z - .05)], (1, 0, 0), (412, E, 824, E + END))
-    quad(m, [(-x + .05, .1, -z + .05), (-x + .05, .1, z - .05), (-x + .05, H - .1, z - .05), (-x + .05, H - .1, -z + .05)], (-1, 0, 0), (0, E, 412, E + END))
+    if through:
+        for s in (1, -1):
+            p = [(x - .1, .15, s * (z - .075)), (-x + .1, .15, s * (z - .075)), (-x + .1, H - .12, s * (z - .075)), (x - .1, H - .12, s * (z - .075))]
+            if s < 0: p = [p[1], p[0], p[3], p[2]]
+            quad(m, p, (0, 0, -s), (0, y, WIDE, y + SIDE))
+        quad(m, [(x - .05, H - .09, z - .05), (-x + .05, H - .09, z - .05), (-x + .05, H - .09, -z + .05), (x - .05, H - .09, -z + .05)], (0, -1, 0), (0, 5 * SIDE, WIDE, E))
+        quad(m, [(-x, .16, z - .05), (x, .16, z - .05), (x, .16, -z + .05), (-x, .16, -z + .05)], (0, 1, 0), (830, E, 2040, E + END))
+        # Its doors hang open at both ends, one of them by a single hinge.
+        for a in (1, -1):
+            for s in (1, -1):
+                t = 1.95 + .35 * a * s
+                way, off = np.array((a * np.sin(t), .10 * (a + s) / 2 - .06, -s * np.cos(t))), np.array((a * (x + .01), .12, s * (z - .02)))
+                out = np.array((way[2], 0, -way[0]))
+                for side in (1, -1):
+                    p = [off, off + way * 1.17, off + way * 1.17 + (0, H - .24, 0), off + (0, H - .24, 0)]
+                    p = [q + unit(out) * .025 * side for q in p]
+                    n = unit(out) * side
+                    if np.cross(p[1] - p[0], p[2] - p[0]) @ n < 0: p = [p[1], p[0], p[3], p[2]]
+                    quad(m, p, tuple(n), (0 if s > 0 else 206, E, 206 if s > 0 else 412, E + END))
+    else:
+        quad(m, [(x - .04, .1, z - .05), (x - .04, .1, -z + .05), (x - .04, H - .1, -z + .05), (x - .04, H - .1, z - .05)], (1, 0, 0), (412, E, 824, E + END))
+        quad(m, [(-x + .05, .1, -z + .05), (-x + .05, .1, z - .05), (-x + .05, H - .1, z - .05), (-x + .05, H - .1, -z + .05)], (-1, 0, 0), (0, E, 412, E + END))
     for a in (-1, 1):
         for s in (-1, 1):
             block(m, (a * x - (.14 if a > 0 else 0), 0, s * z - (.14 if s > 0 else 0)), (a * x + (0 if a > 0 else .14), H, s * z + (0 if s > 0 else .14)))
@@ -153,6 +175,7 @@ def container(k):
     for s in (-1, 1):
         block(m, (-x + .1, .02, s * (z - .035) - .035), (x - .1, .17, s * (z - .035) + .035), skip=((0, 0), (0, 1)))
         block(m, (-x + .1, H - .1, s * (z - .035) - .035), (x - .1, H - .02, s * (z - .035) + .035), skip=((0, 0), (0, 1)))
+    if through: return m
     # Doors with four bars and their handles.
     for w in (-.86, -.36, .36, .86):
         block(m, (-x - .03, .12, w - .022), (-x + .02, H - .1, w + .022), skip=((0, 1), (1, 0), (1, 1)))
@@ -163,8 +186,39 @@ def container(k):
     return m
 
 
+def tank():
+    """A tank in a frame, half as long as a container. Two of them stand in its place."""
+    m = Model({'box': 1})
+    long = 5.98
+    x, z = long / 2, W / 2
+    for a in (-1, 1):
+        for s in (-1, 1): block(m, (a * x - (.16 if a > 0 else 0), 0, s * z - (.16 if s > 0 else 0)), (a * x + (0 if a > 0 else .16), H, s * z + (0 if s > 0 else .16)))
+        for h in (0, H - .16): block(m, (a * (x - .08) - .08, h, -z + .1), (a * (x - .08) + .08, h + .16, z - .1))
+        for h in (.75, 1.75): block(m, (a * (x - .08) - .03, h, -z + .1), (a * (x - .08) + .03, h + .07, z - .1))
+    for s in (-1, 1):
+        for h in (0, H - .14): block(m, (-x + .1, h, s * (z - .07) - .07), (x - .1, h + .14, s * (z - .07) + .07))
+    # The tank with round ends. The picture is a plain piece of steel, once along it and three times around.
+    a = np.linspace(0, 2 * np.pi, 43)
+    out, R = np.stack([np.zeros(43), np.cos(a), np.sin(a)], 1), 1.12
+    rows = [(-x + .28, .02), (-x + .30, .55), (-x + .42, .88), (-x + .62, R)] + [(-x + .62 + (long - 1.24) * t, R) for t in np.linspace(0, 1, 8)[1:]] + [(x - .42, .88), (x - .30, .55), (x - .28, .02)]
+    p = np.array([out * r + (v, H / 2, 0) for v, r in rows])
+    n = np.array([unit(out * (1 if abs(v) < x - .6 else .75) + (0 if abs(v) < x - .6 else .66 * np.sign(v), 0, 0)) for v, r in rows])
+    t = np.stack([np.repeat([[845 + (v + x) / long * 1180] for v, _ in rows], 43, 1), np.repeat([[E + 20 + abs((k / 42 * 6) % 2 - 1) * (END - 40) for k in range(43)]], len(rows), 0)], -1)
+    i = (np.arange(len(rows) - 1)[:, None] * 43 + np.arange(42)).ravel()
+    m.put('box', p.reshape(-1, 3), n.reshape(-1, 3), uv(t[..., 0].reshape(-1), t[..., 1].reshape(-1)), np.stack([i, i + 1, i + 43, i + 1, i + 44, i + 43], 1))
+    for v in np.linspace(-x + .75, x - .75, 5):
+        q = np.array([out * r + (v + w, H / 2, 0) for w, r in ((-.05, R), (-.05, R + .035), (.05, R + .035), (.05, R))])
+        i = (np.arange(3)[:, None] * 43 + np.arange(42)).ravel()
+        m.put('box', q.reshape(-1, 3), np.tile(out, (4, 1)), uv(np.full(43 * 4, 900.), np.full(43 * 4, E + 60.)), np.stack([i, i + 1, i + 43, i + 1, i + 44, i + 43], 1))
+    block(m, (-.35, H / 2 + R - .02, -.35), (.35, H / 2 + R + .12, .35))
+    return m
+
+
 g = Glb()
 image = lambda a, size=None: (lambda i: i.resize(size, Image.LANCZOS) if size else i)(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)))
 mat = g.material('container', image(data), image(normal, (WIDE, TALL)), image(orm, (WIDE // 2, TALL // 2)))
 for k, brand in enumerate(BRANDS): g.model(f'container-{k}', container(k), {'box': mat})
+g.model('through', container(0, through=True), {'box': mat})
+g.model('short', container(0, 5.6), {'box': mat})
+g.model('tank', tank(), {'box': mat})
 g.save(OUT)

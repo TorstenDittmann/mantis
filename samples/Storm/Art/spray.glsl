@@ -25,7 +25,7 @@ vec3 lamps(vec3 p, vec3 eye, float shade) {
     vec3 lamp = p - search.xyz;
     float far = length(lamp);
     if (search.w > 0.) light += search.w * vec3(1., .97, .90) * .34 * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(lamp / far, searchway.xyz)) / (1. + far * far * 2.2e-5);
-    if (fire.w > 0.) light += fire.w * vec3(1., .38, .10) * .6 * shade / (1. + dot(p - fire.xyz, p - fire.xyz) * 9e-5);
+    if (fire.w > 0.) light += fire.w * vec3(1., .31, .06) * .6 * shade / (1. + dot(p - fire.xyz, p - fire.xyz) * 9e-5);
     return light;
 }
 
