@@ -6,7 +6,8 @@ namespace Mantis.Game;
 /// Dialogue, music and long effects on a cinematic timeline. Call <see cref="AddTo"/> from <see cref="Game.Loops"/>. A
 /// sound starts at the point of its recording that belongs to the current tick, so it lines up with the picture after a
 /// seek, a skip, a pause or a mute. For a short sound such as a footstep, use a cosmetic <see cref="TimelineCue"/> and
-/// an ordinary event instead.
+/// an ordinary event instead. When the timeline runs on a <see cref="Mantis.Core.GameClock"/>, its sounds slow down
+/// with it, whatever <see cref="AudioMixer.Speed"/> says. Below an eighth of the normal speed they pause.
 /// </summary>
 public sealed class TimelineSounds
 {
@@ -54,7 +55,10 @@ public sealed class TimelineSounds
             // Seconds already count the clip's speed. The sound's own pitch also changes how fast the recording passes.
             float at = sound.StartOffset + offset + (clip.Seconds - offset) * sound.Pitch;
             if (!clip.Loop && at >= sound.Clip.Duration) continue;
-            sound = sound with { StartOffset = at, Pitch = sound.Pitch * speed, Volume = sound.Volume * clip.Weight };
+            float pitch = sound.Pitch * speed * player.Rate;
+            if (player.Rate != 1 && pitch < SpatialSound.MinPitch) continue;
+            pitch = MathF.Min(pitch, SpatialSound.MaxPitch);
+            sound = sound with { StartOffset = at, Pitch = pitch, KeepSpeed = true, Volume = sound.Volume * clip.Weight };
             loops.Add(_keys[keys + clip.Index], place is null ? sound : place(sound));
         }
     }

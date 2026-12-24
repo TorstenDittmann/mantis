@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Mantis.Core;
 
 namespace Mantis.Rendering;
 
@@ -7,7 +8,11 @@ namespace Mantis.Rendering;
 /// <param name="Delivered">The last tick whose cues that matter to the game have been handed out.</param>
 /// <param name="Target">Where the next Advance jumps to, or -1.</param>
 /// <param name="Paused">Whether the timeline is held.</param>
-public readonly record struct TimelinePosition(int Tick, int Delivered, int Target, bool Paused);
+public readonly record struct TimelinePosition(int Tick, int Delivered, int Target, bool Paused)
+{
+    /// <summary>How far the picture is behind the tick, from 0 up to but excluding 1. Only slow motion makes it more than 0.</summary>
+    public double Lag { get; init; }
+}
 
 /// <summary>
 /// Plays a <see cref="Rendering.Timeline"/> on the fixed tick, and pauses, seeks and skips it. Keep one in game state:
@@ -27,6 +32,9 @@ public sealed class TimelinePlayer
 {
     private readonly List<TimelineCue> _cues = [];
     private int _tick, _previous, _delivered = -1, _target = -1;
+    // Under a slowed clock the shown moment trails the tick by less than one.
+    private double _lag, _previousLag;
+    private float _rate = 1;
     // The camera that shows a scripted shot since the last Direct.
     private CameraDirector? _directed;
     // Handover: another timeline or none has taken over since then. Restored: so has another moment.
@@ -69,6 +77,7 @@ public sealed class TimelinePlayer
         Playing = true;
         Paused = Ended = _jumped = false;
         _handover = true;
+        (_lag, _previousLag, _rate) = (0, 0, 1);
         _cues.Clear();
     }
 
@@ -80,6 +89,7 @@ public sealed class TimelinePlayer
         _delivered = _target = -1;
         _handover = true;
         Playing = Paused = Ended = _jumped = false;
+        (_lag, _previousLag, _rate) = (0, 0, 1);
         _cues.Clear();
     }
 
@@ -104,10 +114,26 @@ public sealed class TimelinePlayer
     }
 
     /// <summary>Move on by one tick, or make the requested jump. Call it once in every tick of the game.</summary>
-    public void Advance()
+    public void Advance() => Advance(1, 0, 1);
+
+    /// <summary>
+    /// Move on with a clock, which may run in slow motion or stand still. Advance the clock first, and call this once in
+    /// every tick of the game too. Cues arrive on the clock's whole ticks, and shots, curves and clips move between them.
+    /// </summary>
+    public void Advance(GameClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        Advance(clock.Ticks, clock.WholeTicks - clock.Time, clock.Rate);
+    }
+
+    /// <summary>The clock's speed in the last Advance: 1 at normal speed. Sounds use it to stay in step.</summary>
+    public float Rate => _rate;
+
+    private void Advance(int ticks, double lag, float rate)
     {
         _cues.Clear();
         _previous = _tick;
+        _previousLag = _lag;
         _jumped = Ended = false;
         if (!Playing) return;
         if (_target >= 0)
@@ -116,15 +142,23 @@ public sealed class TimelinePlayer
             Jumps++;
             _tick = _target;
             _target = -1;
+            _lag = 0;
         }
         else if (Paused) return;
-        else _tick++;
+        else
+        {
+            // Nothing has been shown before the first tick, so there is nothing to trail behind.
+            _tick = Math.Min(Timeline!.Length, _tick + ticks);
+            _lag = _tick <= 0 ? 0 : _tick == _previous ? Math.Min(_lag, lag) : lag;
+            _rate = rate;
+            if (_tick == _previous) return;
+        }
 
         foreach (var cue in Timeline!.CueSpan)
         {
             if (cue.Tick > _tick) break;
             // A cosmetic cue plays each time playback lands on it. The others arrive once, however far a jump went.
-            if (cue.Cosmetic ? cue.Tick == _tick : cue.Tick > _delivered) _cues.Add(cue);
+            if (cue.Cosmetic && _jumped ? cue.Tick == _tick : cue.Tick > (cue.Cosmetic ? _previous : _delivered)) _cues.Add(cue);
         }
         _delivered = Math.Max(_delivered, _tick);
         if (_tick < Timeline.Length) return;
@@ -136,7 +170,11 @@ public sealed class TimelinePlayer
     /// The timeline's moment part of the way from the previous tick of the game to the last one, for an interpolated
     /// Draw. A jump and a pause do not blend.
     /// </summary>
-    public double At(float blend) => _jumped || _previous >= _tick || _previous < 0 ? Tick : _previous + Math.Clamp(blend, 0, 1);
+    public double At(float blend)
+    {
+        double to = Tick - _lag, from = _previous - _previousLag;
+        return _jumped || from >= to || _previous < 0 ? to : from + (to - from) * Math.Clamp(blend, 0, 1);
+    }
 
     /// <summary>The active clips of a track at the last tick, or part of the way to it. None unless the timeline plays.</summary>
     public TimelineTrack<T>.Active Sample<T>(TimelineTrack<T> track, float blend = 1)
@@ -158,10 +196,13 @@ public sealed class TimelinePlayer
         // An end without a live shot leaves the timeline's camera abruptly, which is a cut too.
         bool cut = did && (_handover || !directs && !ReturnedLive(shots))
             || (directs || did) && (_restored || _jumped || shots.CutsBetween(_previous, _tick));
-        if (directs || cut) camera.Show(directs ? shots.At(_tick, camera.Pose) : camera.Pose, cut);
+        if (directs || cut) camera.Show(directs ? shots.At(Shown(shots), camera.Pose) : camera.Pose, cut);
         _directed = directs ? camera : null;
         _handover = _restored = false;
     }
+
+    // A new shot begins on its tick, even while the shown moment still trails behind it.
+    private double Shown(TimelineShots shots) => _lag == 0 ? _tick : Math.Max(_tick - _lag, shots.Shots[shots.IndexAt(_tick)].Start);
 
     private bool ReturnedLive(TimelineShots shots)
     {
@@ -170,7 +211,7 @@ public sealed class TimelinePlayer
     }
 
     /// <summary>The position to save in a checkpoint after a tick.</summary>
-    public TimelinePosition Capture() => new(_tick, _delivered, _target, Paused);
+    public TimelinePosition Capture() => new(_tick, _delivered, _target, Paused) { Lag = _lag };
 
     /// <summary>
     /// Continue a timeline from a saved position. Cues of that tick were handled before the checkpoint and do not
@@ -184,11 +225,12 @@ public sealed class TimelinePlayer
         if (timeline is null) return;
         int length = timeline.Length;
         if (position.Tick < -1 || position.Tick > length || position.Delivered < position.Tick || position.Delivered > length
-            || position.Target < -1 || position.Target > length)
+            || position.Target < -1 || position.Target > length || !(position.Lag is >= 0 and < 1))
             throw new ArgumentOutOfRangeException(nameof(position), $"{position} does not fit a timeline of {length} ticks.");
         Timeline = timeline;
         (_tick, _delivered, _target, Paused) = position;
         _previous = _tick;
+        _previousLag = _lag = position.Lag;
         Playing = _tick < length;
     }
 }

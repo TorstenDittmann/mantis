@@ -174,6 +174,8 @@ public sealed partial class GameSession
                     $"The reloaded game disagrees with the running game at tick {Game.Tick}. Keep gameplay state out of " +
                     "asset loading and drawing, and derive it only from the seed and inputs.");
         }
+        // Set after the replay, so the ticks it ran again do not draw their shapes a second time.
+        fresh.DebugDraw = Game.DebugDraw;
         verify?.Invoke(fresh);
         Game = fresh;
         _checkpoints = null;

@@ -96,6 +96,37 @@ internal static class RigidMath
         return Normalize(new Quaternion(axis.X * sin, axis.Y * sin, axis.Z * sin, cos));
     }
 
+    /// <summary>The rotation of a placement that only turns and shifts.</summary>
+    public static Quaternion Rotation(in Matrix4x4 m)
+    {
+        float trace = m.M11 + m.M22 + m.M33;
+        if (trace > 0) return Normalize(new Quaternion(m.M23 - m.M32, m.M31 - m.M13, m.M12 - m.M21, trace + 1));
+        if (m.M11 >= m.M22 && m.M11 >= m.M33) return Normalize(new Quaternion(1 + m.M11 - m.M22 - m.M33, m.M12 + m.M21, m.M13 + m.M31, m.M23 - m.M32));
+        if (m.M22 >= m.M33) return Normalize(new Quaternion(m.M12 + m.M21, 1 + m.M22 - m.M11 - m.M33, m.M23 + m.M32, m.M31 - m.M13));
+        return Normalize(new Quaternion(m.M13 + m.M31, m.M23 + m.M32, 1 + m.M33 - m.M11 - m.M22, m.M12 - m.M21));
+    }
+
+    /// <summary>The shortest turn that takes one unit vector to another.</summary>
+    public static Quaternion Arc(Vector3 from, Vector3 to)
+    {
+        float along = Dot(from, to);
+        // Opposite directions have no shortest turn. Any axis across them will do.
+        if (along < -.9999f)
+        {
+            var axis = Basis(from).T1;
+            return new(axis.X, axis.Y, axis.Z, 0);
+        }
+        var cross = Cross(from, to);
+        return Normalize(new Quaternion(cross.X, cross.Y, cross.Z, 1 + along));
+    }
+
+    /// <summary>Between two rotations along the shorter way, with a normalized linear blend.</summary>
+    public static Quaternion Between(Quaternion a, Quaternion b, float t)
+    {
+        float s = a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W < 0 ? -t : t, r = 1 - t;
+        return Normalize(new Quaternion(a.X * r + b.X * s, a.Y * r + b.Y * s, a.Z * r + b.Z * s, a.W * r + b.W * s));
+    }
+
     public static bool Finite(Quaternion q) =>
         float.IsFinite(q.X) && float.IsFinite(q.Y) && float.IsFinite(q.Z) && float.IsFinite(q.W);
 }
