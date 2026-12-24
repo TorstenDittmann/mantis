@@ -14,6 +14,11 @@ internal static class CityPlan
 
     /// <summary>The middle of the snow road (X) that leads down from the pass and into the first street. It stays free, the plane lands on it.</summary>
     public static float Road(float z) => float.Lerp(2450, Range.Landing.X, Range.Smooth(-21900, -24600, z));
+    /// <summary>True on the broad avenue that leaves the landing place to the east. Its ice stays free, because a plane that is too heavy for the slope needs a long run.</summary>
+    private static bool Avenue(float x, float z, float wider)
+    {
+        Vector2 at = new(x, z), a = new(Range.Landing.X, Range.Landing.Z), way = new(3010, 440); return Vector2.Distance(at, a + way * Math.Clamp(Vector2.Dot(at - a, way) / way.LengthSquared(), 0, 1)) < 70 + wider;
+    }
     // How deep a place lies in the city, in metres from its edge.
     private static float Deep(float x, float z) => Edge + 4300 * Range.Smooth(200, 620, MathF.Abs(x - Road(z))) + 420 * (Range.Noise(x / 340, z / 340) - .5f) - z;
     private static float Steep(float x, float z) { float h = Range.Height(x, z); return MathF.Max(MathF.Abs(Range.Height(x + 20, z) - h), MathF.Abs(Range.Height(x, z + 20) - h)) / 20; }
@@ -32,7 +37,7 @@ internal static class CityPlan
                 // Far away one large building stands for several.
                 float away = Vector2.Distance(new(x, z), new(2500, -21600)), keep = away < 8500 ? 1 : away < 14000 ? .42f : away < 23000 ? .18f : .07f, stand = away < 8500 ? 1 : away < 14000 ? 1.4f : away < 23000 ? 2 : 3.1f, thin = Range.Noise(px / 420 + 40, pz / 420) < .2f ? .35f : .95f; if (H(3) > thin * keep * (deep < 0 ? 1 : Range.Smooth(-200, 500, deep) * .7f + .3f)) continue;
                 // Around a great building nothing else has room.
-                if (Bare(x, z) || Among(x, z, 0)) continue; bool room = true; for (int b = -1; b <= 1 && room; b++) for (int a = -1; a <= 1; a++) if (Landmark((int)MathF.Floor(x / Big) + a, (int)MathF.Floor(z / Big) + b, Big) is { } mark && Vector2.Distance(new(mark.At.X, mark.At.Z), new(x, z)) < 25 * mark.Size.X + 12 || Landmark((int)MathF.Floor(x / Huge) + a, (int)MathF.Floor(z / Huge) + b, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 12) { room = false; break; }
+                if (Bare(x, z) || Among(x, z, 0) || Avenue(x, z, 10)) continue; bool room = true; for (int b = -1; b <= 1 && room; b++) for (int a = -1; a <= 1; a++) if (Landmark((int)MathF.Floor(x / Big) + a, (int)MathF.Floor(z / Big) + b, Big) is { } mark && Vector2.Distance(new(mark.At.X, mark.At.Z), new(x, z)) < 25 * mark.Size.X + 12 || Landmark((int)MathF.Floor(x / Huge) + a, (int)MathF.Floor(z / Huge) + b, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 12) { room = false; break; }
                 if (!room || away < 9000 && Steep(x, z) > .8f) continue;
                 float heart = Range.Noise(x / 900 + 3, z / 900 + 8), size = (.78f + .62f * H(4) * H(4) + .3f * heart) * stand, tall = size / MathF.Sqrt(stand) * (.6f + .5f * H(5) + .5f * H(10) * H(10) * H(10)) * (.38f + 1.5f * heart * heart * heart + .35f * heart); int kind = (int)(H(6) * Masonry.Kinds); if (kind % 9 == 8 && H(11) < .75f) kind -= 7; if (kind % 9 is 5 or 2 or 7) size *= .8f;
                 float sunk = deep < 0 ? (.25f + .5f * H(13)) * 14 * size : 0; list.Add(new(kind, new(x, Range.Height(x, z) - .5f - sunk, z), bend * 3 + MathF.Floor(H(7) * 4) * MathF.PI / 2 + (H(8) - .5f) * .15f, new(size, tall, size), (int)(H(9) * 1000)));
@@ -104,7 +109,7 @@ internal static class CityPlan
     /// <summary>A building that one sees over all the others. The greatest are like hills, and some of them were hills.</summary>
     private static House? Landmark(int a, int b, float grid)
     {
-        float H(int n) => Masonry.Hash(a, b, 500 + n + (int)grid); bool huge = grid == Huge; if (H(0) > (huge ? .85f : .8f)) return null; float x = (a + .2f + .6f * H(1)) * grid, z = (b + .2f + .6f * H(2)) * grid, size = huge ? 4.2f + 5 * H(3) * H(3) : 1.5f + 2.6f * H(3) * H(3); if (Deep(x, z) < (huge ? 350 : 60) || Range.River(x, z) < 130 + size * 30 || Steep(x, z) > .5f || Among(x, z, 26 * size)) return null;
+        float H(int n) => Masonry.Hash(a, b, 500 + n + (int)grid); bool huge = grid == Huge; if (H(0) > (huge ? .85f : .8f)) return null; float x = (a + .2f + .6f * H(1)) * grid, z = (b + .2f + .6f * H(2)) * grid, size = huge ? 4.2f + 5 * H(3) * H(3) : 1.5f + 2.6f * H(3) * H(3); if (Deep(x, z) < (huge ? 350 : 60) || Range.River(x, z) < 130 + size * 30 || Steep(x, z) > .5f || Among(x, z, 26 * size) || Avenue(x, z, 26 * size)) return null;
         if (!huge) for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (Landmark((int)MathF.Floor(x / Huge) + u, (int)MathF.Floor(z / Huge) + v, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 30 * size) return null;
         var kinds = huge ? Greatest : Great; return new(kinds[(int)(H(4) * kinds.Length)], new(x, Range.Height(x, z) - size, z), H(5) * 6.28f, new(size, size * (huge ? 1.05f + .8f * H(6) : .75f + .5f * H(6)), size), (int)(H(7) * 1000));
     }
@@ -128,10 +133,13 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
     {
         if (_look == null || _of != origin || _kinds == null)
         {
-            (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; var made = Task.Run(() => Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels).AsParallel().AsOrdered().Select(i => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels)).ToArray()); while (!made.IsCompleted) { made.Wait(20); yield return .3f; }
+            (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; int[] all = [.. Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels)]; (Vertex[] Vertices, uint[] Order) One(int i) => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels);
+            // A browser makes one after the other, so that its page stays alive.
+            Task<(Vertex[] Vertices, uint[] Order)[]> made; if (OperatingSystem.IsBrowser()) { var some = new (Vertex[], uint[])[all.Length]; foreach (int i in all) { some[i] = One(i); yield return .3f * i / all.Length; } made = Task.FromResult(some); }
+            else { made = Task.Run(() => Work.Each(all, One)); while (!made.IsCompleted) { made.Wait(20); yield return .3f; } }
             _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made.Result[k * Levels + l].Vertices, made.Result[k * Levels + l].Order) { Shading = _look }).ToArray())];
         }
-        yield return .5f; var plan = Task.Run(() => CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800)); while (!plan.IsCompleted) { plan.Wait(20); yield return .6f; }
+        yield return .5f; var plan = Work.Run(() => CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800)); while (!plan.IsCompleted) { plan.Wait(20); yield return .6f; }
         var houses = plan.Result; if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");
         var town = new ResidentScene(); foreach (var kind in houses.GroupBy(h => h.Kind).OrderBy(g => g.Key)) Settle(town, kind.Key, [.. kind]); _town = town; yield return 1;
     }
