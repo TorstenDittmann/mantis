@@ -77,6 +77,9 @@ public sealed class ResidentScene
     private List<Batch>? _held;
     // Every page in draw order, or null after an edit.
     private List<Page>? _order;
+    // What AppendTo adds, or null after an edit.
+    private List<Batch>? _drawn;
+    private bool _drawnDistance;
 
     /// <summary>Number of active registrations.</summary>
     public int Count => _locations.Count;
@@ -141,6 +144,7 @@ public sealed class ResidentScene
         _pages.Clear();
         _locations.Clear();
         _order = null;
+        _drawn = null;
     }
 
     public bool Remove(int handle)
@@ -153,6 +157,7 @@ public sealed class ResidentScene
     {
         if (!_locations.Remove(handle, out var page)) return false;
         _order = null;
+        _drawn = null;
         var cell = page.Cells[handle];
         page.Count -= cell.Batch.Instances.Length;
         page.Blocks -= cell.Blocks;
@@ -237,6 +242,7 @@ public sealed class ResidentScene
                 current.Count = count;
                 current.Blocks = size;
                 current.Packed = null;
+                _drawn = null;
                 return;
             }
         }
@@ -246,6 +252,7 @@ public sealed class ResidentScene
         if (page == null) pages.Add(page = new Page(key));
         page.Cells.Add(handle, cell);
         _order = null;
+        _drawn = null;
         page.Count += instances;
         page.Blocks += cell.Blocks;
         page.Packed = null;
@@ -262,6 +269,7 @@ public sealed class ResidentScene
     internal void Claim(ResidentGroups owner)
     {
         if (_owner != owner) _order = null;
+        _drawn = null;
         _owner = owner;
     }
 
@@ -271,9 +279,10 @@ public sealed class ResidentScene
         var shown = new List<Batch>();
         foreach (var page in Ordered()) shown.Add(page.Packed ??= Pack(page));
         _held = shown;
+        _drawn = null;
     }
 
-    internal void Show() => _held = null;
+    internal void Show() => _held = _drawn = null;
 
     internal IEnumerable<Page> Unpacked()
     {
@@ -300,22 +309,29 @@ public sealed class ResidentScene
     public void AppendTo(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        if (_held != null)
-            foreach (ref readonly var batch in CollectionsMarshal.AsSpan(_held)) Append(batch);
-        else
-            foreach (var page in Ordered()) Append(page.Packed ??= Pack(page));
-
-        void Append(in Batch batch)
-        {
+        var drawn = Drawn();
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn))
             if (batch.Mesh.VertexRevision != 0)
                 throw new InvalidOperationException("A resident mesh changed. Replace it with immutable geometry.");
-            if (batch.Resident!.UsesDistance && scene.Lighting == null)
-                throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
-            // Straight into the list: a batch is large, and Add would copy it twice.
-            int count = scene.Batches.Count;
-            CollectionsMarshal.SetCount(scene.Batches, count + 1);
-            CollectionsMarshal.AsSpan(scene.Batches)[count] = batch;
+        if (_drawnDistance && scene.Lighting == null)
+            throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
+        scene.Batches.AddRange(drawn);
+    }
+
+    // The packed pages in draw order. Kept until an edit, so that a frame copies them in one piece.
+    private List<Batch> Drawn()
+    {
+        if (_drawn != null) return _drawn;
+        var drawn = _held;
+        if (drawn == null)
+        {
+            var pages = Ordered();
+            drawn = new(pages.Count);
+            foreach (var page in pages) drawn.Add(page.Packed ??= Pack(page));
         }
+        _drawnDistance = false;
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn)) _drawnDistance |= batch.Resident!.UsesDistance;
+        return _drawn = drawn;
     }
 
     internal Batch Pack(Page page)
@@ -471,12 +487,23 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     // A record copy with different buffers would reuse stale culling bounds and GPU bindings.
     internal void Validate(in Batch batch, Scene scene)
     {
-        if ((batch with { Resident = null }) != packed || packed.Mesh.VertexRevision != 0 ||
-            packed.InstanceRevision != 0 || packed.Data != null && InstanceData.RevisionOf(packed.Data) != 0)
+        // Pack made the instances, so no DynamicInstances owns them.
+        if (!Same(batch, packed) || packed.Mesh.VertexRevision != 0 || packed.Data != null && InstanceData.RevisionOf(packed.Data) != 0)
             throw new InvalidOperationException("Change resident batches through ResidentScene.Replace.");
         if (UsesDistance && scene.Lighting == null)
             throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
     }
+
+    // Everything but Resident, without the copy of a whole batch that comparing records takes. This runs for each page and frame.
+    internal static bool Same(in Batch a, in Batch b) =>
+        ReferenceEquals(a.Mesh, b.Mesh) && ReferenceEquals(a.Instances, b.Instances) && a.Passes == b.Passes &&
+        ReferenceEquals(a.Data, b.Data) && a.Id == b.Id && a.Layers == b.Layers && a.ShadowCascades == b.ShadowCascades &&
+        ReferenceEquals(a.Lightmap, b.Lightmap) && a.StaticTransforms == b.StaticTransforms && a.ShadowMotion == b.ShadowMotion &&
+        a.SoftDistance == b.SoftDistance && a.Bounds == b.Bounds && a.FirstPerson == b.FirstPerson && a.FreeValue == b.FreeValue &&
+        a.HeightError == b.HeightError && ReferenceEquals(a.Shown, b.Shown) && ReferenceEquals(a.Clusters, b.Clusters);
+
+    /// <summary>What the scene used when RenderGraph.ForScene last found nothing wrong with this page.</summary>
+    internal RenderGraph.BatchChecks Passed;
 
     // With blend, whether the GPU draws any part of the instance. Otherwise the ranges switch at once.
     internal bool InRange(in ResidentBlock block, Vector3 eye, in LodProjection lod, int instance, bool blend = false)

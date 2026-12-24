@@ -69,6 +69,8 @@ public partial class GpuHost
         CacheLocalShadows = previous.CacheLocalShadows;
         FuseMotion = previous.FuseMotion;
         TemporalUpscaling = previous.TemporalUpscaling;
+        SmoothEdges = previous.SmoothEdges;
+        HdrOutput = previous.HdrOutput;
         Trace.Detailed = previous.Trace.Detailed;
     }
 

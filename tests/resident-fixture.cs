@@ -98,6 +98,39 @@ public static partial class Program
             host.Draw(Frame(i, args[0]), $"{args[0]}-{i}.png");
             Console.WriteLine(host.ProfileJson());
         }
+        OutOfReach(args[0] == "gpu");
+    }
+
+    // Casters outside every cascade that follow the eye: the same picture, no draw, and no pass for moving casters.
+    private static void OutOfReach(bool gpu)
+    {
+        using var host = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = gpu, GpuDrivenShadows = gpu, KeepPixels = true };
+        ResidentScene near = new(), away = new();
+        near.Add(new Batch(Cube, [Tower(0, 0, 1, Vector4.One)]));
+        near.Add(new Batch(Cube, [new(Matrix4x4.CreateScale(40, .1f, 40), Vector4.One)]) { Passes = RenderPass.Color });
+        away.Add(new Batch(Cube, [Tower(900, 0, 1, Vector4.One)]) { Passes = RenderPass.Shadow }, until: 5000);
+        byte[]? last = null;
+        for (int i = 0; i < 16; i++)
+        {
+            // Hold still, then walk. Each step draws without the far casters first.
+            var eye = new Vector3(Math.Max(0, i / 2 - 3) * .01f, 2, 5);
+            var scene = new Scene
+            {
+                ViewProjection = Matrix4x4.CreateLookAt(eye, eye + new Vector3(0, -.35f, -1), Vector3.UnitY)
+                    * Matrix4x4.CreatePerspectiveFieldOfView(.85f, 1.5f, .1f, 28),
+                Lighting = new(Matrix4x4.Identity, new(eye, 0), new(Vector3.Normalize(new(-.6f, .8f, .25f)), 1.5f), default, default),
+                SunShadows = new() { Cascades = 2, Distance = 16, Resolution = 512, CacheStatic = true, ReuseTiles = true }
+            };
+            near.AppendTo(scene);
+            if (i % 2 == 1) away.AppendTo(scene);
+            host.Draw(scene);
+            if (i % 2 == 1)
+            {
+                if (!last!.AsSpan().SequenceEqual(host.Pixels)) throw new InvalidOperationException($"A caster out of reach changed frame {i}.");
+                if (host.MovingSunDepth) throw new InvalidOperationException($"A caster out of reach counted as a moving one in frame {i}.");
+            }
+            last = [.. host.Pixels!];
+        }
     }
 #endif
 }

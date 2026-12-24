@@ -15,6 +15,13 @@ export async function openRenderer({ capture = false, pipelineCache = !capture, 
 /** Pipelines requested and compiled so far, for a loading notice. */
 export { compileState };
 
+// The value of a 16-bit float.
+const half = bits => {
+    const exponent = bits >> 10 & 31, fraction = bits & 1023;
+    const size = exponent ? 2 ** (exponent - 15) * (1 + fraction / 1024) : fraction * 2 ** -24;
+    return bits & 0x8000 ? -size : size;
+};
+
 const qualities = ['auto', 'review', 'standard', 'cinematic'];
 
 /**
@@ -23,11 +30,13 @@ const qualities = ['auto', 'review', 'standard', 'cinematic'];
  * cache in IndexedDB and compile what earlier visits used before returning; capturing pages, such as tests,
  * do not unless pipelineCache is true or { keep: n }. { defer: true } returns before the recorded pipelines
  * finish compiling, to compare startup with the default eager warm-up.
+ * hdr: true shows highlights brighter than white on an HDR screen, and smoothEdges: true runs FXAA over lit scenes.
  * background: true compiles new pipelines without freezing the browser. A frame that needs one is then held back:
  * draw it again through settle(), or once compiling is false.
  */
 export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false,
-    pipelineCache = !capture, resolution = '', playback = false, background = false } = {}) {
+    pipelineCache = !capture, resolution = '', playback = false, background = false,
+    hdr = false, smoothEdges = false } = {}) {
     if (!qualities.includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
     const device = await install(runtime, canvas, { pipelineCache, background });
@@ -48,12 +57,14 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. The page's halves apply over the film's
         // defaults, and an empty half keeps the one below, so a budget alone keeps the film's range.
         resolution: () => resolution,
+        hdr: () => hdr,
+        smoothEdges: () => smoothEdges,
         // Film playback at automatic quality aims for 60 fps from 0.4 scale on hardware. A software renderer
         // resizes the film's canvas instead, so its host keeps a fixed scale.
         filmResolution: () => !cinematic || !playback || quality !== 'auto' ? '' : software ? 'off|' : '16.7|0.4-1',
         // Read a frame only when the page asks for it. Reading every frame floods a slow device with copies.
-        frame: (texture, width, height) => {
-            shown = { texture, width, height };
+        frame: (texture, width, height, hdr) => {
+            shown = { texture, width, height, hdr };
             latest = null;
         },
         beginSubmission: () => {
@@ -72,8 +83,13 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
     // The output texture holds the last frame until the next one, so a later read still sees it.
     function pixels() {
         if (!shown) return null;
-        const { texture, width, height } = shown;
-        return latest ??= readTexture(texture, width, height).then(pixels => ({ width, height, pixels }));
+        const { texture, width, height, hdr } = shown;
+        return latest ??= readTexture(texture, width, height, hdr ? 8 : 4).then(pixels => {
+            if (!hdr) return { width, height, pixels };
+            // Values above one are brighter than white. A picture for a standard screen clips them.
+            const values = Float32Array.from(new Uint16Array(pixels.buffer), half);
+            return { width, height, pixels: Uint8ClampedArray.from(values, v => v * 255), values };
+        });
     }
     // Pages keep at most two frames in flight, so a slow device never builds a backlog. One frame is not enough:
     // Firefox notices finished work only when the next submission polls the device, or on a 100 ms timer, so a
@@ -144,7 +160,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         get frames() { return frames; },
         software,
         get submissions() { return submitted; },
-        /** The last captured frame as RGBA rows, or null before the first frame. */
+        /** The last captured frame as RGBA rows, or null before the first frame. An HDR frame also has its values as floats. */
         pixels,
         /** The last captured frame as base64 PNG, like canvas.toDataURL without its prefix. */
         png: async () => {

@@ -1,7 +1,7 @@
 // WORLD-07, AI-03 and PHYS-07. Check fast swept contacts analytically, a chase over jumps, climbs and drops, and capsule
 // characters on rough and moving geometry. Then replay every tick of all three in WebAssembly.
 // Usage: dotnet run tests/physics-web-smoke.cs
-// CI motion: Repeat fast moving contacts in WebAssembly
+// CI physics: Repeat fast moving contacts in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

@@ -29,7 +29,56 @@ mapped = clamp(x * (2.51*x + 0.03) / (x * (2.43*x + 0.59) + 0.14), 0, 1)
 display = linearToSrgb(mapped * tint)
 ```
 
-The default tint is white. Post-processing preserves alpha. The HUD draws last on the standard display target. The internal HDR buffer still produces an SDR image for a screenshot, browser or desktop window. This path uses manual exposure and does not negotiate an HDR display mode.
+The default tint is white. Post-processing preserves alpha. The HUD draws last on the standard display target. By default the frame goes out as eight bits per channel for a standard screen, however bright the world is. An [HDR screen](#show-highlights-on-an-hdr-screen) can show more of it.
+
+## Show highlights on an HDR screen
+
+Set `HdrOutput` on the host to let lamps, sparks and the sun get brighter than white. It is a player's choice, like the resolution, so it belongs to the host and not to a scene.
+
+```csharp
+host.Renderer.HdrOutput = new HdrOutput();                              // White as bright as the desktop's.
+host.Renderer.HdrOutput = new HdrOutput(Brightness: 1.5f, Peak: 6);     // A settings page with two sliders.
+host.Renderer.HdrOutput = null;                                         // The standard output, the default.
+```
+
+| Setting | Default | Range | Effect |
+| --- | --- | --- | --- |
+| `Brightness` | 1 | 0.25–4 | The brightness of white, such as menu text, as a multiple of the desktop's own white. |
+| `Peak` | null | 1–100 | How many times brighter than white a highlight may get. Null takes what the screen reports, or 4 where it reports nothing. |
+
+A change takes effect with the next frame, without a restart. The setting can stay on: the host switches when the window reaches a screen that shows HDR, and back when it leaves or the player turns HDR off in the system settings.
+
+For a settings page, read these properties of the host each time the page draws.
+
+| Property | Meaning |
+| --- | --- |
+| `HdrScreen.Active` | Whether the window's screen shows HDR now. Hide or gray out the option while it is false. |
+| `HdrScreen.Headroom` | How many times brighter than white that screen can get, or null when the system does not say. |
+| `HdrOutputStatus`, `HdrOutputReason` | `off`, `active`, or `unavailable` with the reason. |
+| `HdrHeadroom` | The limit the last frame used. 1 on a standard output. |
+
+A page passes `hdr: true` to `createRenderer`, or uses `WebRenderer.Host.HdrOutput` later. Exported pages also accept `?hdr=1`. `MANTIS_HDR=1` turns the output on for any desktop game.
+
+### What changes in the picture
+
+- The tone curve is the same up to an exposed value of 0.5, so shadows and midtones match the standard output. Above that, highlights approach the peak instead of white. Colors keep more of their hue, since a channel clips later.
+- The interface keeps its colors and blending. White stays white and never uses the headroom.
+- Only scenes with `HdrExposure` have values above white. Everything else looks as before.
+- [Screen functions](screen-shaders.md) and grades with a lookup table run before the output. A screen function may now read values above one. One that clamps its result to one shows no highlights.
+- `Pixels`, screenshots and films stay at eight bits and clip at white. `GpuHost.HdrPixels` has the whole range as RGBA16F. [Debug views](debug-captures.md) use the standard output.
+
+The output takes eight bytes per pixel instead of four, and one more full-screen pass writes it to the window. With `HdrOutput` null nothing is compiled, allocated or drawn for it.
+
+### Where it works
+
+| System | Needs | Peak and white |
+| --- | --- | --- |
+| macOS | A screen with extended range, such as the built-in one of a MacBook Pro. | Both follow the screen's brightness, as macOS reports them. The peak rises over the first seconds after switching. |
+| Windows | HDR turned on in the display settings. | The screen's reported peak, and white from the SDR content brightness slider. |
+| Linux | A driver and compositor that offer an extended linear RGBA16F surface. | Neither is reported, so set `Peak`. |
+| Browser | A canvas with `toneMapping: { mode: 'extended' }`, and a page that matches `(dynamic-range: high)`. | The browser does not report the peak, so set `Peak`. |
+
+Other combinations report `unavailable` and keep the standard output. Switching and the reported peak were checked on the built-in screen of a MacBook Pro. The colors on a real HDR screen have not been measured yet, and the output has not run on one under Windows, Linux or in a browser.
 
 ## Bloom
 
@@ -82,8 +131,11 @@ Run the [visual test setup](testing.md#visual-checks-without-hardware-accelerati
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~HdrTests'
 dotnet run tests/hdr-smoke.cs -- --out artifacts/hdr-grid
 dotnet run tests/bloom-smoke.cs -- --out artifacts/bloom-grid
+dotnet run tests/hdr-output-smoke.cs -- --out artifacts/hdr-output
 ```
 
 The [numeric reference](../tests/hdr-smoke.cs) checks every pixel of a 320 × 192 interior with a gray ramp, bright panes, translucent glass and a HUD. The allowed maximum error is two levels out of 255 per channel. The HUD must remain byte-identical across exposure changes. The Linux software tests cover single and multisample rendering, and toggling HDR. These checks verify the rendering math independently of physical device qualification.
 
 The [bloom test](../tests/bloom-smoke.cs) runs the same filter chain in double precision and compares every pixel of seven frames on both hosts, at review and 4x cinematic quality. It covers the defaults, zero intensity, lower exposure, a hard and wide setting, a pixelated lens, and turning bloom off and on. The glow must reach past a lamp strip and an LED but not lift a panel below the soft knee.
+
+The [HDR output test](../tests/hdr-output-smoke.cs) compares eight lamps, from 0.05 to 64 times white, with the tone curve calculated in double precision. It reads the desktop frame and the browser's canvas texture, and checks that the interface, split screens and 2D canvases keep their pixels. No software renderer has an HDR screen, so check a real one by eye with `dotnet run tests/hdr-output-window.cs`. It prints what the screen reports and switches HDR on and off every three seconds.

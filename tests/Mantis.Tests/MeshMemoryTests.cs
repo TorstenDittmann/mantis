@@ -314,6 +314,49 @@ public sealed class MeshMemoryTests
         Assert.Throws<InvalidOperationException>(() => variant.Vertices);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACopyCanCompressBeforeTheCallReturns(bool alreadyWaiting)
+    {
+        var vertices = Enumerable.Range(0, 4000).Select(i => new Vertex(new(i % 63, 0, i / 63), Vector3.UnitY, Vector4.One, default)).ToArray();
+        var indices = Enumerable.Range(0, 6000).Select(i => (uint)i % 4000).ToArray();
+        var mesh = new Mesh([.. vertices], [.. indices]);
+        if (alreadyWaiting) mesh.CompressCpuCopy();
+        mesh.CompressCpuCopy(now: true);
+        Assert.True(mesh.VertexStore is { Data: null, Resident: true } && mesh.IndexStore is { Data: null, Resident: true });
+        // Placing the mesh reads its bounds, which must not bring the arrays back.
+        new ResidentScene().Add(new Batch(mesh, [new(Matrix4x4.Identity, Vector4.One)]));
+        Assert.True(mesh.VertexStore.Data == null && mesh.IndexStore.Data == null);
+        Assert.Equal(vertices, mesh.Vertices);
+        Assert.Equal(indices, mesh.Indices);
+    }
+
+    [Fact]
+    public async Task SeveralWaitingCopiesCompressInTheBackground()
+    {
+        var meshes = Enumerable.Range(0, 24).Select(_ => new Mesh([.. Enumerable.Range(0, 4000).Select(i =>
+            new Vertex(new(i % 63, 0, i / 63), Vector3.UnitY, Vector4.One, default))], [.. Enumerable.Range(0, 6000).Select(i => (uint)i % 4000)])).ToArray();
+        foreach (var mesh in meshes) mesh.CompressCpuCopy();
+        // Two seconds after the call at the earliest. The limit only ends a test that hangs.
+        for (int i = 0; i < 600 && meshes.Any(static m => m.VertexStore.Data != null || m.IndexStore.Data != null); i++)
+            await Task.Delay(100);
+        Assert.All(meshes, static m => Assert.True(m.VertexStore.Data == null && m.IndexStore.Data == null));
+    }
+
+    [Fact]
+    public void TheWeldedCopyOfACompressedMeshCompressesToo()
+    {
+        // Quads that share corners in space but not their vertices.
+        var vertices = Enumerable.Range(0, 1500).SelectMany(q => new[] { (0, 0), (1, 0), (1, 1), (0, 1) }.Select(c =>
+            new Vertex(new(q % 30 + c.Item1, 0, q / 30 + c.Item2), Vector3.UnitY, Vector4.One, default))).ToArray();
+        var mesh = new Mesh(vertices, [.. Enumerable.Range(0, 1500).SelectMany(q => new[] { 0, 1, 2, 0, 2, 3 }.Select(c => (uint)(q * 4 + c)))]);
+        mesh.CompressCpuCopy(now: true);
+        var welded = GpuHost.PositionIndices(mesh);
+        Assert.NotSame(mesh.IndexStore, welded);
+        Assert.True(welded.Compact);
+    }
+
     [Fact]
     public void MeshesThatChangeKeepTheirCopy()
     {

@@ -25,6 +25,7 @@ public partial class GpuHost
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(scene);
         ApplySampleCap();
+        ApplyHdrOutput();
         _preparing = true;
         PreparePanes(scene);
         PlanGPUPipelines(_device, true);

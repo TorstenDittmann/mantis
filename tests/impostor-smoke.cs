@@ -81,6 +81,25 @@ return await Check.Run(async () =>
             }
         Console.WriteLine($"{host} hedge: the share of each tree in {blocks} blocks differs by {mix / blocks:P1}");
         Check.That(blocks > 40 && mix / blocks < .07, (host, "the crowns cut each other", blocks, mix / blocks));
+        // Fog before the hedge ends at its leaves, in the camera depth too. With the depth of the sky it hides them.
+        double[] dim = [Contrast("mesh"), Contrast("impostor")];
+        Console.WriteLine($"{host} fog: the hedge stands out by {dim[0]:0.0} as meshes and {dim[1]:0.0} as impostors");
+        Check.That(dim[0] > 10 && Math.Abs(dim[0] - dim[1]) < .1 * dim[0], (host, "fog misses the cards", dim[0], dim[1]));
+        // How far the hedge is from the fogged sky, over the pixels that it covers without fog.
+        double Contrast(string mode)
+        {
+            double sum = 0;
+            int seen = 0;
+            for (int y = 0; y < 168; y++)
+                for (int x = 0; x < 480; x++)
+                {
+                    if (shots[mode][13].Pixel(x, y) == shots["empty"][13].Pixel(x, y)) continue;
+                    var (p, q) = (shots[mode][14].Pixel(x, y), shots["empty"][14].Pixel(x, y));
+                    seen++;
+                    sum += (Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B)) / 3.0;
+                }
+            return sum / seen;
+        }
         (int Seen, int Red) Reds(Rgb shot, int left, int top)
         {
             int seen = 0, red = 0;

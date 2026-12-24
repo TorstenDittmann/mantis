@@ -17,6 +17,10 @@ public interface IGpuWindow : IDisposable
     (uint Width, uint Height) Pixels();
     /// <summary>The refresh rate of the display the window is on, in Hz, or null when unknown.</summary>
     double? RefreshRate => null;
+    /// <summary>The screen the window is on, or null when only the surface can tell whether it shows HDR.</summary>
+    HdrScreen? HdrScreen => null;
+    /// <summary>Called when the surface changes between eight bits and RGBA16F in linear light, before its next image.</summary>
+    void ShowHdr(bool hdr) { }
 }
 
 /// <summary>Draws scenes with WebGPU on the calling thread. Use one host at a time.</summary>
@@ -132,7 +136,10 @@ public partial class GpuHost : IDisposable
 
     protected bool Disposed => _disposed;
 
-    /// <summary>The RGBA8 texture the last frame was drawn into, as a Mantis.Gpu texture handle.</summary>
+    /// <summary>
+    /// The texture the last frame was drawn into, as a Mantis.Gpu texture handle: RGBA8, or RGBA16F while
+    /// <see cref="HdrOutputStatus"/> is active.
+    /// </summary>
     public nint OutputTexture => Output;
 
     /// <summary>True when the host presents to a window or canvas.</summary>
@@ -196,6 +203,7 @@ public partial class GpuHost : IDisposable
         _drawStart = Stopwatch.GetTimestamp();
         ClearCounts();
         _trace.Enter(FramePhase.Prepare, _drawStart);
+        ApplyHdrOutput();
         if (_window != null && _presents.Lost && !ExplicitCapture(pngPath) && !ProbeDrawable())
         {
             LastTimings = default;
@@ -301,10 +309,11 @@ public partial class GpuHost : IDisposable
         for (int i = 0; i < _cascades.Count; i++)
             _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
                 scene.SunShadows!.LodTexelError);
+        ReachCascades(scene);
         _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
         MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
-        MotionInDepthPass = plan.Has(FrameStage.Depth) && CanShareMotion(scene);
+        MotionInDepthPass = CanShareMotion(scene, plan.Has(FrameStage.Depth));
         PrepareTemporal();
         if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);
@@ -321,6 +330,7 @@ public partial class GpuHost : IDisposable
         PrepareLiveReflections(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
+        PreparePicture(plan, scene);
         _worldDepthReady = false;
         _firstPerson = HasFirstPerson(scene);
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
@@ -330,7 +340,7 @@ public partial class GpuHost : IDisposable
         if (_preparing) download = false;
         else if (!download) Pixels = null;
         if (download && _download == 0)
-            _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
+            _download = Transfer(checked(Width * Height * OutputPixelBytes), GPUTransferBufferUsage.Download);
         bool upscaled = false, canvas = false;
 
         if (_parent != null) (_gpuTimingTried, _gpuTiming) = (_parent._gpuTimingTried, _parent._gpuTiming);
@@ -448,15 +458,16 @@ public partial class GpuHost : IDisposable
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
-                        DrawPost(commands, world, upscaled ? Output : _color, _postPipeline, new(
+                        DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
-                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, 0, 0))
+                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, _headroom, 0))
                             {
                                 Balance = new(grade[0], grade[1], grade[2], grade[3]),
                                 Lift = new(grade[4], grade[5], grade[6], grade[7]),
                                 Gamma = new(grade[8], grade[9], grade[10], grade[11]),
                                 Gain = new(grade[12], grade[13], grade[14], grade[15])
                             }, glow, scene.Lens, exposure: ExposureMap);
+                        if (!upscaled) SmoothPicture(commands);
                         post = Elapsed(begin);
                         break;
                     }
@@ -690,7 +701,7 @@ public partial class GpuHost : IDisposable
             {
                 RenderPass.Shadow => _shadowPipeline,
                 RenderPass.Transparent => lit ? _litAlphaPipeline : _alphaPipeline,
-                _ => lit ? _litPipeline : _pipeline
+                _ => lit ? _litPipeline : overlay ? OverlayPipeline : _pipeline
             });
             BindGPUGraphicsPipeline(pass, pipeline);
             if (!shadow)
@@ -788,10 +799,14 @@ public partial class GpuHost : IDisposable
         // Surface and unlit functions read the camera depth and the opaque copy only in the main
         // transparent pass, where both hold the finished opaque world.
         _surfaceInputs = new Vector4(softPass && _sceneDepth != 0 ? 1 : 0, softPass && _sampleRefraction ? 1 : 0, 0, 0);
-        int index = -1;
-        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
+        var batches = CollectionsMarshal.AsSpan(scene.Batches);
+        // A cascade looks only at the batches that can reach it, and the other passes leave out pure shadow casters.
+        var chosen = cascade >= 0 ? _cascadeCasters[cascade] : required != RenderPass.Shadow || camera ? _shownBatches : null;
+        int listed = chosen?.Count ?? batches.Length;
+        for (int at = 0; at < listed; at++)
         {
-            index++;
+            int index = chosen == null ? at : chosen[at];
+            ref readonly var batch = ref batches[index];
             if (camera && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
@@ -825,11 +840,9 @@ public partial class GpuHost : IDisposable
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
                 continue;
-            // A sun cascade draws only the batches that cast into it.
-            if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
             // So does a local light with a caster mask.
             if (localTile >= 0 && (batch.Layers & castLayers) == 0) continue;
-            if (shadow && !camera && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
+            if (shadow && !camera && cascade < 0 && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
             {
                 CulledInstances += instances.Length;
                 continue;
@@ -1058,6 +1071,11 @@ public partial class GpuHost : IDisposable
         }
         else Check(WaitAndAcquireGPUSwapchainTexture(commands, _surface, out screen, out width, out height));
         if (screen == 0) return false;
+        if (_outputFormat != Rgba)
+        {
+            PresentHdr(commands, screen, width, height);
+            return true;
+        }
         BlitGPUTexture(commands, new GPUBlitInfo
         {
             Source = new() { Texture = Output, W = (uint)Width, H = (uint)Height },
@@ -1073,6 +1091,16 @@ public partial class GpuHost : IDisposable
         nint pixels = Require(MapGPUTransferBuffer(_device, _download, false));
         try
         {
+            HdrPixels = null;
+            if (_outputFormat == FloatColor)
+            {
+                var halves = new ReadOnlySpan<Half>((void*)pixels, checked(Width * Height * 4));
+                if (KeepPixels) HdrPixels = halves.ToArray();
+                byte[] standard = Clip(halves);
+                if (KeepPixels) Pixels = standard;
+                if (path != null) Png.Save(path, Width, Height, standard);
+                return;
+            }
             if (KeepPixels) Pixels = CopyDownload(pixels);
             if (path is null) return;
             Png.Save(path, Width, Height, new ReadOnlySpan<byte>((void*)pixels, checked(Width * Height * 4)));
@@ -1129,6 +1157,7 @@ public partial class GpuHost : IDisposable
             ReleaseSplats(pipelines: true);
             ReleaseDebugShapes(pipeline: true);
             ReleaseCanvas(pipelines: true);
+            ReleasePicture(pipelines: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);

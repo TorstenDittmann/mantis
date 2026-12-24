@@ -2,7 +2,7 @@
 
 [Render graph](render-graph.md) · [Color pipeline](hdr.md) · [Testing](testing.md)
 
-Temporal anti-aliasing (TAA) smooths edges that multisampling cannot reach: railings and wires thinner than a pixel, masked foliage and shader-made detail. Each frame moves the camera by a different sub-pixel offset. A motion pass records where every pixel was in the previous frame, and the resolve blends the new frame with that reprojected history.
+Temporal anti-aliasing (TAA) smooths edges that multisampling cannot reach: railings and wires thinner than a pixel, masked foliage and shader-made detail. Each frame moves the camera by a different sub-pixel offset. A motion pass records where every pixel was in the previous frame, and the resolve blends the new frame with that reprojected history. For players who prefer no history at all, there is [simple edge smoothing](edge-smoothing.md).
 
 ## Turn it on
 
@@ -72,7 +72,7 @@ Transparent batches have no motion of their own. They use the motion of the surf
 
 Set `ShareDepth` on the scene's settings, `scene.Temporal = new(.9f) { ShareDepth = true }`, to write velocity in an existing full, single-sample camera depth prepass. Code that owns the host can set `GpuHost.FuseMotion = true` for every scene instead. A lit scene using ambient occlusion or hierarchical depth is a good candidate. The shader uses the jittered camera matrix for coverage and the two unjittered cameras for velocity. With hierarchical depth the late draws load both depth and motion from the occluders. This can change rounding at moving edges.
 
-Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sky geometry and explicit material face culling keep the separate pass. A custom sky with `DepthWrite = false`, and the dome of [DaySky](day-night.md), draws in neither depth nor motion and allows the world to share the prepass. Its pixels follow the camera's rotation, so the sky needs no geometry of its own there. Clouds or stars that move within such a sky have no motion vectors. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
+Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sky geometry and solid draws without a depth test keep the separate pass, which draws the whole world once more. One such batch is enough, and `GpuHost.SeparateMotion` names it. Materials that cull faces share the pass. A custom sky with `DepthWrite = false`, and the dome of [DaySky](day-night.md), draws in neither depth nor motion and allows the world to share the prepass. Its pixels follow the camera's rotation, so the sky needs no geometry of its own there. Clouds or stars that move within such a sky have no motion vectors. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
 
 `GpuHost.ReuseDepthVertices` independently enables position sharing in the depth, shadow and motion passes. Static meshes with at least 20% repeated positions get a second index buffer. Masked surfaces, custom vertex functions, skinned meshes and meshes with vertex updates keep their original indices. Check `DepthIndexBytes` in the [profile](render-profiling.md) when weighing the memory cost.
 
