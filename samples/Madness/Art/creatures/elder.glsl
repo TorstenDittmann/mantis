@@ -8,7 +8,7 @@ float cloud2(vec2 p) { return .5 * noise2(p) + .27 * noise2(p * 2.07 + 7.3) + .1
 float folds2(vec2 p) { return min(1., abs(2. * wave2(p) - 1.) * 2.4); }
 
 void surface(inout Surface s, SurfaceInput i) {
-    float t = floor(i.color.x + .5), open = clamp(i.color.y, 0., 1.), thin = i.color.z, worn = i.color.w; vec2 uv = i.uv;
+    s.alpha = 1.; float t = floor(i.color.x + .5), open = clamp(i.color.y, 0., 1.), thin = i.color.z, worn = i.color.w; vec2 uv = i.uv;
     vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
     if (t > 5.5 && t < 6.5) {
         // A glassy globe with a red iris. y holds how far a point looks ahead, z the angle around.

@@ -50,6 +50,13 @@ static class Beasts
             for (int i = 0; i < count && at < 2; i++) { double next = N + scale[d.Pick(6)], s = d.Between(.13, .5), from = note; y.Mix(Reeds(d, s, t => from + (next - from) * Up(t, s * .3, s * .7), .3, .45, .1, 3).Swell(.03, .06), at, d.Between(.6, 1)); at += s * d.Between(.85, 1.3); note = next; }
             return y;
         }, -19);
+        // The same voices over a piece of work: low, short, unhurried. One says a thing, and there is no feeling in it that a man would know.
+        book.Takes("elder_works", 9, (k, d) =>
+        {
+            var y = Dsp.New(2.4); double[] scale = [0, 2.4, 4.8, -2.4]; double at = .02, note = N - 12 + scale[k % 4]; int count = 2 + k % 3;
+            for (int i = 0; i < count; i++) { double next = N - 12 + scale[d.Pick(4)], s = d.Between(.28, .52), from = note; y.Mix(Reeds(d, s, t => from + (next - from) * Up(t, s * .5, s * .9), .28, .7, .06, 2).Low(2400).Swell(.06, .12), at, i == 0 ? 1 : .8); at += s + d.Between(.04, .16); note = next; }
+            return y;
+        }, -24);
         // Leather wings that have not been opened for a long time, and arms that are whips.
         book.Takes("elder_wings", 6, (k, d) => Rows(.9, (T(498180, 24 + 3 * k, .8).Shape(t => Pow(Sin(PI * t / .8), 2)).Speed(d.Between(.8, 1)).Even(), 1, 0), (T(244979, .05, .4).Speed(d.Between(.45, .6)).Even(), .8, .08), (T(501012, .3 + .2 * k, .5).Speed(.7).Even(), .3, .1)), -17);
         book.Takes("elder_lash", 6, (k, d) => Rows(.6, (T(422512, 0, .3).Speed(d.Between(.65, .9)).Even(), 1, 0), (T(485274, 0, .3).Speed(d.Between(.6, .8)).Even(), .8, .07), (T(501012, 1.1, .3).Even(), .25, .1)), -15);
@@ -100,6 +107,32 @@ static class Beasts
             var y = Dsp.New(20); for (int k = 0; k < 16; k++) { double note = Pipes.Home + new[] { -24, -12, -7.2, -4.8, 0, 2.4, 7.2 }[d.Pick(7)], s = d.Between(1.4, 3.6), to = d.Between(-3, 3); bool horn = d.Unit() < .4; var tape = horn ? T(507467, 1.8, 3) : d.Unit() < .5 ? Pipes.Jar.Read() : Pipes.Bamboo.Read(); double own = horn ? 64.5 : tape.Length > 5 * Dsp.Rate ? 42.4 : 59.9; y.Mix(Pipes.Play(tape, own, s, t => note + to * t / s + .5 * Sin(Tau * 5 * t), d.Unit()).Even().Swell(s * .4, s * .5), k * 1.05 + d.Between(0, .8), d.Between(.3, 1)); }
             return Loop(y, 18);
         }, -21, 4);
+        // Its arms pull it along. One takes hold: a heavy wet cloth on wood, slowed until it weighs as much as a man, the push of it, and fingers that close. Short, because the
+        // next one comes before it has rung out: this is the drum of the chase. What crumbles under it falls afterwards.
+        var slaps = Hits(98155, 10, .3, 18.6, .5, .5); int[] squeeze = [589661, 589664, 589777, 589805], crumbs = [569738, 569739, 569740, 569741, 569742, 569743, 569744];
+        book.Takes("it_grip", 10, (k, d) =>
+        {
+            double s = d.Between(.5, .62); var push = Dsp.New(.34); double low = d.Between(47, 56); for (int i = 0; i < push.Length; i++) { double t = (double)i / Dsp.Rate; push[i] = Sin(Tau * (low * t + 2.4 * (1 - Exp(-t * 26)))) * Exp(-t * 11) * Min(1, t * 700); }
+            return Rows(.72, (slaps[k].Speed(s).Even(), 1, 0), (T(532139, 0, .5).Speed(d.Between(.42, .55)).Low(1400).Even(), .55, .004), (push.Even(), .62, 0), (T(569503, 0, .4).Speed(d.Between(.5, .62)).Low(900).Even(), .35, .002), (T(squeeze[k % 4], 0, .5).Speed(d.Between(.5, .7)).Even(), .42, .07)).Shape(t => .3 * Exp(-Max(0, t - .22) * 7) + .9 * Exp(-t * 15)).Drive(1.2).Fade(.001, .08);
+        }, -11, 5);
+        // The same arm when it is still far down the tunnel: the rock hands on the blow and keeps the rest.
+        book.Takes("it_thud", 6, (k, d) => Rows(.9, (slaps[k].Speed(d.Between(.36, .44)).Low(420).Even(), 1, 0), (T(569502, 0, .7).Speed(d.Between(.38, .46)).Low(260).Even(), .8, .004)).Shape(t => .25 * Exp(-t * 4) + .9 * Exp(-t * 14)).Fade(.002, .1), -14, 4);
+        book.Takes("it_crumbs", 7, (k, d) => Rows(1.5, (T(crumbs[k], d.Between(0, .5), 1.4).Speed(d.Between(.72, .95)).Even(), 1, 0), (T(crumbs[(k + 3) % 7], .2, .9).Speed(.55).Even(), .5, .1)).Shape(t => Dsp.Ease(t / .03) * Exp(-t * 1.6)).Fade(.004, .3), -21);
+        // An arm that barred the way lets go: fingers off the rock, one after the other, and the wet length of it that is drawn back. And one that missed: only its air, and what it lost in passing.
+        book.Takes("it_lets_go", 4, (k, d) => { var y = Dsp.New(1.7); double at = 0; for (int i = 0; i < 4; i++) { y.Mix(T(squeeze[(k + i) % 4], .02, .2).Speed(d.Between(.8, 1.2)).Even(), at, 1 - .15 * i); at += d.Between(.05, .12); } return y.Mix(T(squeeze[(k + 2) % 4], 0, .7).Speed(.48).Even().Shape(t => Dsp.Ease(t / .25) * Exp(-t * 1.4)), .3, .8).Mix(T(422512, 0, .35).Speed(.34).Even().Shape(t => Dsp.Ease(t / .3)), .25, .5).Mix(T(crumbs[k], .2, 1.1).Speed(.8).Even(), .1, .35); }, -16);
+        book.Takes("it_misses", 5, (k, d) => Rows(1.2, (T(422512, 0, .35).Speed(d.Between(.5, .62)).Even(), 1, 0), (T(485274, 0, .3).Speed(.5).Low(900).Even(), .8, .1), (T(squeeze[k % 4], .1, .4).Speed(1.2).High(500).Even(), .35, .34), (T(squeeze[(k + 1) % 4], .1, .2).Speed(1.6).High(700).Even(), .25, .62)), -13);
+        // The tunnel ahead of whoever runs from it says it once more, too late and too low.
+        var pipe = new Hall(2.6, 1.1, 900, 1.35, .05);
+        book.Takes("it_answers", 5, (k, d) => Pipes.Mono(pipe.Around(new Stereo(.8).Add(Rows(.7, (slaps[k + 4].Speed(.33).Low(700).Even(), 1, 0), (T(569502, 0, .6).Speed(.45).Low(400).Even(), .7, .01)), 0), 1.2, 2.2)).Low(800), -20);
+        // A charge of dynamite in the crack of an arch: short, because what follows is a second of nothing.
+        book.Takes("charge", 3, (k, d) => Rows(1.1, (T(162363, 0, .5).Even(), 1, 0), (T(258195, 0, .7).Speed(.9).Even(), .9, 0), (T(156500, 0, .8).Even(), .8, .003)).Shape(t => Exp(-Max(0, t - .12) * 9)).Drive(1.15), -8, 5);
+        // Then all of it comes down, and dust after it for a long time.
+        book.Takes("roof_falls", 3, (k, d) => Rows(7.5, (T(258195, 0, 2.6).Speed(.55).Even(), 1, 0), (T(569502, 0, 1).Speed(.42).Even(), 1, .0), (T(569503, 0, 1).Speed(.38).Even(), .95, .28 + .05 * k), (T(569507, 0, 1).Speed(.45).Even(), .85, .7), (T(620195, 0, 3.8).Speed(.7).Swell(.02, 2.6).Even(), .9, .05), (T(513236, 0, 2.8).Speed(.45).Swell(.05, 3).Even(), .8, .4), (T(569743, 0, 4.2).Speed(.8).Swell(.6, 2).Even(), .30, 1.7), (T(569744, 0, 2.4).Speed(.7).Swell(.3, 1.4).Even(), .25, 3.9)).Drive(1.1), -8, 5);
+        // A man falls who was running: the ground takes all his breath at once, and the torch rolls on alone.
+        book.Takes("winded", 3, (k, d) => Rows(1.6, (T(474647, new[] { 16.55, 14.2, 24.4 }[k], .45).Speed(1.12).High(140).Swell(.01, .25).Even(), 1, .05), (T(582433, new[] { 14.35, 18.1, 15.9 }[k], .8).High(200).Swell(.2, .3).Even(), .35, .7)), -17);
+        book.Takes("torch_rolls", 2, (k, d) => Rows(5, (T(423750, 2.0, .5).High(90).Even(), .7, 0), (T(423750, 2.42, 4.4).High(140).Speed(k == 0 ? 1 : .92).Swell(.05, .5).Even(), 1, .4)), -20);
+        // Its breath in the neck of a man: hot, wet, in and out, and close.
+        book.Takes("it_pants", 6, (k, d) => { double p = d.Between(.6, .72), at = new[] { 14.2, 16.55, 19.3, 24.4, 14.2, 19.3 }[k]; return Rows(2.1, (T(474647, at, 1.05).Speed(p).Low(3800).Even(0, .3), 1, 0), (T(437937, 4 + k % 4, 1).Speed(.42).Low(700).Swell(.2, .5).Even(), .55, .25), (T(456806, 1 + 1.7 * k, 1.6).Speed(.8).Swell(.3, .7).Even(0, .4), .4, .15), (T(455551, .4 + .5 * k, .8).Speed(.4).Low(500).Even(0, .3), .5, .1)).Fade(.03, .3); }, -16);
         book.Takes("it_eye", 8, (k, d) => Rows(.6, (T(589425, 0, .25).Speed(d.Between(.5, .8)).Even(), 1, 0), (T(589538, .02, .4).Speed(d.Between(.6, .9)).Even(), .7, .04), (T(367720, .15, .3).Speed(d.Between(.7, 1)).Even(), .3, .02)), -20);
         book.Takes("it_lash", 5, (k, d) => Rows(1, (T(422512, 0, .35).Speed(d.Between(.4, .5)).Even(), 1, 0), (T(217328, .08, .7).Speed(d.Between(.55, .7)).Even(), .9, .28), (Wet(d, .5, .6), .4, .3)), -13);
         book.Takes("it_draws", 4, (k, d) => { double s = .9; return Rows(s, (T(455551, .4 + k, 1.4).Speed(1.5).Even(), .5, 0), (Pipes.Play(T(507467, 1.8, 3), 64.5, s, t => Pipes.Home - 12 + 15 * Pow(t / s, 2)).Even(), .8, 0), (Wet(d, s, .7), .5, 0)).Shape(t => Pow(t / s, 1.8)).Fade(.01, .03); }, -14);

@@ -12,21 +12,16 @@ internal enum Finish { Canvas, Tarp, Fur, Timber, Planks, Steel, Rope, Snow, Iro
 internal static class CampLook
 {
     private static readonly Dictionary<(Finish, bool, bool), ShaderMaterial> Made = [];
-    private static readonly Dictionary<string, (TextureMap Color, TextureMap Data)> Pictures = [];
 
     /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when it shows the camp.</summary>
-    public static readonly string[] Packs = ["c03", Matter.Pack("canvas"), Matter.Pack("blanket"), Matter.Pack("rope"), Matter.Pack("pine"), Matter.Pack("tin"), Matter.Pack("gunsteel"), Matter.Pack("brass"), Matter.Pack("paint"), Matter.Pack("leather"), Matter.Pack("paper")];
+    /// <summary>What the mountains above the camp need as well.</summary>
+    public static string[] Wide => [.. Packs, "land", Matter.Pack("slate"), Matter.Pack("glacier")];
+    public static readonly string[] Packs = ["c03", Matter.Pack("canvas"), Matter.Pack("blanket"), Matter.Pack("rope"), Matter.Pack("pine"), Matter.Pack("tin"), Matter.Pack("gunsteel"), Matter.Pack("brass"), Matter.Pack("paint"), Matter.Pack("leather"), Matter.Pack("paper"), Matter.Pack("glacier")];
     /// <summary>One over the mean colour of a shared surface, so that the tint of a thing decides its colour, and how much its contrast grows.</summary>
     private static Vector4 Even(string name) => name switch { "canvas" => new(1 / .532f, 1 / .462f, 1 / .321f, 2), "blanket" => new(1 / .136f, 1 / .117f, 1 / .087f, 1.6f), "rope" => new(1 / .283f, 1 / .197f, 1 / .087f, 1.3f), "pine" => new(.70f / .301f, .74f / .229f, .84f / .151f, 1.35f), "tin" => new(1 / .381f, 1 / .395f, 1 / .399f, 2.5f), "gunsteel" => new(1 / .068f, 1 / .073f, 1 / .084f, 1.6f), "brass" => new(1 / .405f, 1 / .25f, 1 / .065f, 1.5f), "paint" => new(1 / .659f, 1 / .632f, 1 / .569f, 1.8f), "leather" => new(1 / .053f, 1 / .021f, 1 / .008f, 1.4f), _ => new(1 / .655f, 1 / .569f, 1 / .413f, 2) };
 
-    /// <summary>One of the photographs of snow and stone that Art/camp/forge.cs packs, such as "lime": colour with height, then slopes, roughness and occlusion.</summary>
-    public static (TextureMap Color, TextureMap Data) Picture(string name)
-    {
-        if (Pictures.Count == 0) foreach (var p in Stock.Of("c03").Scene("camp_surfaces").Primitives) Pictures[p.MaterialName] = (p.Mesh.Maps!.BaseColor! with { Anisotropy = 8 }, p.Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 });
-        return Pictures[name];
-    }
     /// <summary>Forget the pictures when a chapter without them begins, so that their memory is free.</summary>
-    public static void Forget() { Made.Clear(); Pictures.Clear(); }
+    public static void Forget() { Made.Clear(); }
 
     /// <param name="after">After the great wind: paint is gone, metal shines, and snow lies in every fold.</param>
     /// <param name="inside">In a warm tent: no snow, and no frost.</param>
@@ -35,7 +30,7 @@ internal static class CampLook
         if (Made.TryGetValue((finish, after, inside), out var ready)) return ready; var gale = new Vector4(.3f, .954f, after ? 1 : 0, 0);
         var cull = new MaterialState { Blend = MaterialBlend.Opaque };
         ShaderMaterial Cloth(string name, Vector3 thin, float light, float snow, float dirt) { var (color, facts, tile) = Matter.Pictures(name); return Stock.Of("c03").Surface("camp_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }, cull).With("weave", color).With("weavedata", facts).With("even", Even(name)).With("look", new Vector4(light, inside ? 0 : snow, dirt, 1 / tile.X)); }
-        ShaderMaterial Snow() { var (color, data) = Picture("snow"); return Stock.Of("c03").Surface("camp_block").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }, cull).With("grain", color).With("graindata", data); }
+        ShaderMaterial Snow() { var (color, data, _) = Matter.Pictures("glacier"); return Stock.Of("c03").Surface("camp_block").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }, cull).With("grain", color).With("graindata", data); }
         // The grain of our beams runs along V, and that of the picture along U.
         ShaderMaterial Hard(string name, float metal, float rough, float shows, float snow, bool turned = false, float scale = 1) { var (color, facts, tile) = Matter.Pictures(name); return Stock.Of("c03").Surface("camp_solid").CreateMaterial(new PbrMaterial(Vector4.One, metal, rough), cull).With("skin", color).With("skindata", facts).With("even", Even(name)).With("span", new Vector4(tile * scale, turned ? 1 : 0, 0)).With("coat", new Vector4(1, shows, inside ? 0 : after ? 1 : snow, inside ? .05f : after ? .8f : .45f)).With("gale", gale); }
         return Made[(finish, after, inside)] = finish switch
@@ -99,13 +94,13 @@ internal sealed class Maker
 
     /// <summary>A sheet of cloth. <paramref name="at"/> gives the place for U and V from 0 to 1, and the cloth says how loose it is and where it is gone.</summary>
     /// <param name="size">Metres along U and V, for the weave.</param>
-    public Maker Sheet(Finish finish, Func<float, float, Vector3> at, Vector2 size, int columns, int rows, Vector3 tone, Func<float, float, float>? loose = null, Func<float, float, bool>? gone = null)
+    public Maker Sheet(Finish finish, Func<float, float, Vector3> at, Vector2 size, int columns, int rows, Vector3 tone, Func<float, float, float>? loose = null, Func<float, float, bool>? gone = null, Func<float, float, Vector2>? weave = null)
     {
         var (points, corners) = Part(finish); uint first = (uint)points.Count; const float e = .004f; float shift = Hash((int)(at(0, 0).X * 31), (int)(at(1, 1).Z * 57)) * 9;
         for (int y = 0; y <= rows; y++) for (int x = 0; x <= columns; x++)
         {
             float u = x / (float)columns, v = y / (float)rows; var normal = Vector3.Cross(at(u + e, v) - at(u - e, v), at(u, v + e) - at(u, v - e)); float n = normal.Length();
-            points.Add(new(at(u, v), n > 1e-9f ? normal / n : Vector3.UnitY, new(tone, loose?.Invoke(u, v) ?? 0), new Vector2(u * size.X, v * size.Y) + new Vector2(shift)));
+            points.Add(new(at(u, v), n > 1e-9f ? normal / n : Vector3.UnitY, new(tone, loose?.Invoke(u, v) ?? 0), (weave?.Invoke(u, v) ?? new Vector2(u * size.X, v * size.Y)) + new Vector2(shift)));
         }
         for (int y = 0; y < rows; y++) for (int x = 0; x < columns; x++)
         {
@@ -150,7 +145,5 @@ internal sealed class Standing
     public void Add(string id, Maker maker, bool after, bool shadows = true, bool inside = false) => Add(id, maker.Done(after, inside: inside), Here, shadows);
     public void Add(string id, (Finish, Mesh)[] parts, Instance[] at, bool shadows = true) { foreach (var (finish, mesh) in parts) _batches.Add(new(mesh, at) { Id = $"camp-{id}-{finish}", StaticTransforms = true, Passes = Maker.Clear(finish) ? RenderPass.Transparent : shadows ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color }); }
     public void Add(string id, Mesh mesh, Instance[] at) { if (at.Length > 0) _batches.Add(new(mesh, at) { Id = "camp-" + id, StaticTransforms = true }); }
-    /// <summary>One of the scanned things of Art/camp/props.</summary>
-    public void Thing(string name, params Matrix4x4[] at) { int i = 0; foreach (var part in Stock.Of("c03").Scene("camp_" + name).Primitives) Add($"{name}-{i++}", part.Mesh, [.. at.Select(m => new Instance(m, Vector4.One))]); }
     public void AppendTo(Scene scene) { foreach (var batch in _batches) scene.Batches.Add(batch); }
 }

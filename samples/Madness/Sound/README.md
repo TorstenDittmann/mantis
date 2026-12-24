@@ -10,6 +10,9 @@ Say a cue, and it is heard: `world.Say("crack", at, direction, strength, who, wh
 - **Wind** follows `World.Air`: speed, gusts, `Drift`, `Snow` and `Deep`.
 - **Silence.** `world.Say("hush", at, strength: 6)` takes the breath of the place away for six seconds: wind, drips, far ice. Use it before something happens.
 - **Lines** play when a recording `say_<id>` exists, and a line is as long as its recording.
+- **What begins with a line.** `says:c07.piping` plays when that line begins, so a sound can answer the talk without a cue from the chapter.
+- **What lasts** (`pipe`, `gust` with who `pass`, `scrape`) is said again every few ticks. It is a loop that follows the strength, and it stops when nobody says it any more.
+- **The chase.** `grip` of a shoggoth is its pulse: a thud through the rock from far away, a wet hand close by. Its music has no drum, so nothing else beats the time.
 
 ## Hear it without a window
 

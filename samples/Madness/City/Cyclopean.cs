@@ -1,5 +1,7 @@
 using System.Numerics;
 using Mantis.Rendering;
+using Mantis.Core;
+using System.Runtime.InteropServices;
 
 namespace MantisProject;
 
@@ -39,11 +41,11 @@ internal sealed class Cyclopean : Place
     {
         private readonly List<Vertex> _points = []; private readonly List<uint> _order = [];
         /// <summary>A net of points, `wide` in each row, with normals from the net itself.</summary>
-        public void Net(Vector3[] at, int wide, Vector3 colour, Func<int, float> open)
+        public void Net(Vector3[] at, int wide, Vector3 colour, Func<int, float> open, Func<Vector3, float>? tone = null)
         {
             int high = at.Length / wide; uint first = (uint)_points.Count; for (int j = 0, n = 0; j < high; j++) for (int i = 0; i < wide; i++, n++)
             {
-                var u = at[j * wide + Math.Min(i + 1, wide - 1)] - at[j * wide + Math.Max(i - 1, 0)]; var v = at[Math.Min(j + 1, high - 1) * wide + i] - at[Math.Max(j - 1, 0) * wide + i]; var normal = Vector3.Cross(u, v); float l = normal.Length(); _points.Add(new(at[n], l > 1e-9f ? normal / l : Vector3.UnitY, new(colour, open(n)), new(at[n].X, at[n].Z)));
+                var u = at[j * wide + Math.Min(i + 1, wide - 1)] - at[j * wide + Math.Max(i - 1, 0)]; var v = at[Math.Min(j + 1, high - 1) * wide + i] - at[Math.Max(j - 1, 0) * wide + i]; var normal = Vector3.Cross(u, v); float l = normal.Length(); _points.Add(new(at[n], l > 1e-9f ? normal / l : Vector3.UnitY, new(colour * (tone?.Invoke(at[n]) ?? 1), open(n)), new(at[n].X, at[n].Z)));
             }
             for (int j = 0; j + 1 < high; j++) for (int i = 0; i + 1 < wide; i++) { uint a = first + (uint)(j * wide + i), b = a + 1, c = a + (uint)wide, d = c + 1; _order.AddRange([a, b, d, a, d, c]); }
         }
@@ -52,6 +54,20 @@ internal sealed class Cyclopean : Place
 
     private static float H(int a, int b, int c) => Masonry.Hash(a, b, 3100 + c);
     private static float Soft(float a, float b, float x) => Range.Smooth(a, b, x);
+
+    // The band above the doors: a line of zigzag below and above, and between them groups of dots, always in fives. `t` runs from its foot to its top.
+    private static float Carved(float s, float t, int seed)
+    {
+        float saw = MathF.Abs(s / .34f - MathF.Floor(s / .34f) - .5f) * .16f, cut = 0; cut = MathF.Max(cut, 1 - MathF.Abs(t - .10f - saw) / .045f); cut = MathF.Max(cut, 1 - MathF.Abs(t - .74f - saw) / .045f); int group = (int)MathF.Floor(s / 1.15f); float x = s - (group + .5f) * 1.15f, y = (t - .49f) * 1.05f;
+        if (H(seed, group, 25) > .14f) for (int q = 0; q < 5; q++) { float a = q * MathF.Tau / 5 + 6.28f * H(seed, group, 26), far = q < 4 || H(seed, group, 27) > .3f ? .165f : 0; float dx = x - far * MathF.Sin(a), dy = y - far * MathF.Cos(a); cut = MathF.Max(cut, 1.3f * (1 - (dx * dx + dy * dy) / .0056f)); }
+        float worn = Soft(.25f, .6f, Range.Noise(s / 2.7f + seed * 5, 4.4f)); return -.055f * Math.Clamp(cut, 0, 1) * (.35f + .65f * worn);
+    }
+    private static List<float> Doors(int seed, float length) { var doors = new List<float>(); for (float s = 2.5f + 4 * H(seed, 0, 1); s < length - 4; s += 6.5f + 6 * H(seed, doors.Count, 2)) doors.Add(s); return doors; }
+    /// <summary>The door in the east wall of a house that is nearest to a place: the middle of its sill, and it looks along +X.</summary>
+    public Vector3 Door(Vector3 near)
+    {
+        var best = near; float most = float.MaxValue; foreach (var h in _houses) if (MathF.Abs(h.High.X - near.X) < .1f) foreach (float d in Doors(h.Seed * 8 + 3, h.High.Z - h.Low.Z)) { var at = new Vector3(h.High.X, h.Street, h.High.Z - d - .95f); if (Vector3.Distance(at, near) < most) (best, most) = (at, Vector3.Distance(at, near)); } return best;
+    }
 
     // One side of a house, from one corner to the next, with the street to its right hand.
     private static void Side(Pile stone, Pile ice, Pile snow, List<Instance> hang, House h, int side, Vector2 from, Vector2 to)
@@ -66,12 +82,12 @@ internal sealed class Cyclopean : Place
         }
         // Above the reach of a man each few courses step out, so that the street gets narrower toward the sky.
         float Lean(float y) { float over = y - h.Street; return !street || over < 3.2f ? 0 : .38f * MathF.Floor(1 + (over - 3.2f) / 4.4f); }
-        var doors = new List<float>(); if (street) for (float s = 2.5f + 4 * H(seed, 0, 1); s < length - 4; s += 6.5f + 6 * H(seed, doors.Count, 2)) doors.Add(s);
+        var doors = street ? Doors(seed, length) : [];
         // The courses. The first two are as high as a door.
         var rows = new List<float> { h.Low.Y }; if (street) { rows.Add(h.Street); rows.Add(h.Street + 1.35f); rows.Add(h.Street + 2.7f); rows.Add(h.Street + 3.75f); } while (rows[^1] < h.High.Y - .9f) rows.Add(MathF.Min(h.High.Y, rows[^1] + 1.15f + 1.15f * H(seed, rows.Count, 3))); if (rows[^1] < h.High.Y) rows[^1] = h.High.Y; float Crest(float s) => !h.Ruin ? 99 : h.High.Y - MathF.Min(tall * .5f, 9) * MathF.Pow(Range.Noise(s / 4.5f + seed * 7, 3.3f), 1.6f);
         for (int k = 0; k + 1 < rows.Count; k++)
         {
-            float y0 = rows[k], y1 = rows[k + 1]; if (y1 <= h.Street - .8f) continue; bool door = street && k is 1 or 2, lintel = street && k == 3, band = street && k == 4;
+            float y0 = rows[k], y9 = rows[k + 1]; if (y9 <= h.Street - .8f) continue; bool door = street && k is 1 or 2, lintel = street && k == 3, band = street && k == 4;
             var cuts = new List<float> { 0 }; int n = 0; float next = 0; while (next < length)
             {
                 float wide = lintel ? 1.6f + 1.2f * H(seed, k * 64 + n, 4) : 1.3f + 2.1f * H(seed, k * 64 + n, 4); n++; float end = next + wide;
@@ -80,27 +96,31 @@ internal sealed class Cyclopean : Place
             }
             for (int j = 0; j + 1 < cuts.Count; j++)
             {
-                float s0 = cuts[j], s1 = cuts[j + 1]; if (y1 > Crest((s0 + s1) / 2) + .2f && y0 > h.Street + 3) continue; bool open = door && doors.Exists(d => s0 > d - .02f && s0 < d + .5f && s1 < d + 2.1f), window = !open && y0 > h.Street + 5 && H(seed, k * 64 + j, 6) < .045f, top = y1 + .1f >= h.High.Y || rows.Count > k + 2 && h.Ruin && rows[k + 2] > Crest((s0 + s1) / 2) + .2f;
-                float lean = Lean(y0 + .05f), push = lean + (y0 < h.Street + 3 ? -.05f + .07f * H(seed, k * 64 + j, 7) : -.06f + .16f * H(seed, k * 64 + j, 7)) + (band ? .16f : 0), hole = open ? .95f : window ? .8f : 0; float tone = .55f + .75f * H(seed, k * 64 + j, 8) * H(seed, k * 64 + j, 18) + .2f * H(seed, k, 19); var colour = new Vector3(tone, tone * (.96f + .05f * H(seed, k * 64 + j, 9)), tone * (.90f + .10f * H(seed, k * 64 + j, 10)));
-                float[] Steps(float size) { float worn = .035f + .05f * H(seed, k * 64 + j, 11); int m = Math.Max(2, (int)(size / .30f)); var t = new List<float> { 0, worn * .35f, worn, worn * 2.4f }; for (int q = 1; q < m; q++) { float at = size * q / m; if (at > worn * 3.2f && at < size - worn * 3.2f) t.Add(at); } t.AddRange([size - worn * 2.4f, size - worn, size - worn * .35f, size]); return [.. t]; }
+                float y1 = y9, s0 = cuts[j], s1 = cuts[j + 1]; if (y1 > Crest((s0 + s1) / 2) + .2f && y0 > h.Street + 3) continue; bool open = door && doors.Exists(d => s0 > d - .02f && s0 < d + .5f && s1 < d + 2.1f), window = !open && y0 > h.Street + 5 && H(seed, k * 64 + j, 6) < .045f, top = y1 + .1f >= h.High.Y || rows.Count > k + 2 && h.Ruin && rows[k + 2] > Crest((s0 + s1) / 2) + .2f;
+                if (open) { if (k == 2) continue; y1 = rows[3]; } bool burrow = !open && street && k == 1 && s1 - s0 > 1.5f && H(seed, k * 64 + j, 28) < .3f;
+                float lean = Lean(y0 + .05f), push = lean + (y0 < h.Street + 3 ? -.05f + .07f * H(seed, k * 64 + j, 7) : -.06f + .16f * H(seed, k * 64 + j, 7)) + (band ? .16f : 0), hole = open ? MathF.Min(h.High.X - h.Low.X, h.High.Z - h.Low.Z) > 7 ? 2.1f : .95f : window ? .8f : 0; float tone = .55f + .75f * H(seed, k * 64 + j, 8) * H(seed, k * 64 + j, 18) + .2f * H(seed, k, 19); tone *= .72f + .5f * Range.Noise(s0 / 9 + seed, y0 / 5) + (H(seed, k * 64 + j, 24) < .07f ? .38f : 0);  var colour = new Vector3(tone, tone * (.96f + .05f * H(seed, k * 64 + j, 9)), tone * (.90f + .10f * H(seed, k * 64 + j, 10)));
+                float[] Steps(float size) { if (band || burrow) { int fine = Math.Max(4, (int)(size / .055f)); return [.. Enumerable.Range(0, fine + 1).Select(q => size * q / fine)]; } float worn = .035f + .05f * H(seed, k * 64 + j, 11); int m = Math.Max(2, (int)(size / .30f)); var t = new List<float> { 0, worn * .35f, worn, worn * 2.4f }; for (int q = 1; q < m; q++) { float at = size * q / m; if (at > worn * 3.2f && at < size - worn * 3.2f) t.Add(at); } t.AddRange([size - worn * 2.4f, size - worn, size - worn * .35f, size]); return [.. t]; }
                 float[] us = Steps(s1 - s0), vs = Steps(y1 - y0); int wide = us.Length; var net = new Vector3[wide * vs.Length]; var clear = new float[net.Length];
                 for (int b = 0, i = 0; b < vs.Length; b++) for (int a = 0; a < wide; a++, i++)
                 {
                     float edge = MathF.Min(MathF.Min(us[a], s1 - s0 - us[a]), MathF.Min(vs[b], y1 - y0 - vs[b])), s = s0 + us[a], y = y0 + vs[b], rough = .045f * (Range.Noise(s * 2.1f + seed, y * 2.1f) - .6f) + .02f * (Range.Noise(s * 7 + seed, y * 7) - .5f), corner = MathF.Min(us[a], s1 - s0 - us[a]) + MathF.Min(vs[b], y1 - y0 - vs[b]), chip = .10f * Soft(.30f, .02f, corner + .35f * Range.Noise(s * 3 + seed * 3, y * 3));
-                    float round = .10f * (1 - MathF.Sqrt(1 - MathF.Pow(1 - MathF.Min(1, edge / .10f), 2) * .98f)); float d = push + rough - round - chip; if (hole > 0) d = push - .10f - hole * Soft(.02f, .06f, edge); d = float.Lerp(lean - .17f, d, Soft(-.001f, .022f, edge)); net[i] = Bent(s, y, d); clear[i] = hole > 0 ? edge < .03f ? .5f : .12f : Soft(-.01f, .06f, edge);
+                    float round = .10f * (1 - MathF.Sqrt(1 - MathF.Pow(1 - MathF.Min(1, edge / .10f), 2) * .98f)); float d = push + rough - round - chip; if (hole > 0) d = push - .10f - hole * Soft(.02f, .06f, edge); if (burrow) { float dx = us[a] - (s1 - s0) / 2, dy = vs[b] - .5f, turn = MathF.Atan2(dx, dy), five = MathF.Sqrt(dx * dx + dy * dy) * MathF.Cos(turn - MathF.Tau / 5 * MathF.Round(turn / (MathF.Tau / 5))); d -= 1.9f * Soft(.44f, .41f, five) + .05f * Soft(.56f, .53f, five); } if (band) d += Carved(s, (y - y0) / (y1 - y0), seed); d = float.Lerp(lean - .17f, d, Soft(-.001f, .022f, edge)); net[i] = Bent(s, y, d); clear[i] = hole > 0 ? edge < .03f ? .5f : .12f : d < lean - .5f ? .06f : Soft(-.01f, .06f, edge);
                 }
-                stone.Net(net, wide, hole > 0 ? colour * .55f : colour, i => clear[i]);
+                stone.Net(net, wide, hole > 0 ? colour * .55f : colour, i => clear[i], street ? at => { float up = at.Y - h.Street - .5f * Range.Noise(at.X / 2 + at.Z / 2, seed); return .5f + 1.05f * Soft(.35f, .8f, up) + 1.3f * Soft(.9f, 1.3f, up) * Soft(2.6f, 1.6f, up) + .5f * Soft(3.5f, 11, up); } : null);
                 // What is left of the top shows its whole thickness, with snow on it.
                 if (top) stone.Net([On(s0, y1 - .03f, push - .05f), On(s1, y1 - .03f, push - .05f), On(s0, y1 + .02f, -.6f), On(s1, y1 + .02f, -.6f), On(s0, y1 - .02f, -1.7f), On(s1, y1 - .02f, -1.7f), On(s0, y0 - .5f, -1.8f), On(s1, y0 - .5f, -1.8f)], 2, colour, _ => 1);
                 if (top) foreach (float s in (ReadOnlySpan<float>)[s0, s1]) { Vector3 A = On(s, y0, push), B = On(s, y0, -1.7f), C = On(s, y1 - .03f, push), D = On(s, y1 - .03f, -1.7f); if (s == s0) (A, B, C, D) = (B, A, D, C); stone.Net([A, B, C, D], 2, colour, _ => .7f); }
                 // Above the floor of a ruin one sees the wall from within as well.
                 if (y1 > h.Core) stone.Net([On(s1, MathF.Max(y0 - .1f, h.Core - .4f), -1.7f), On(s0, MathF.Max(y0 - .1f, h.Core - .4f), -1.7f), On(s1, y1, -1.7f), On(s0, y1, -1.7f)], 2, colour, _ => .8f);
+                // Nor does the sky shine through the joints of a wall without a house behind it.
+                if (y1 > h.Core) stone.Net([On(MathF.Max(.3f, s0 - .4f), y0 - .5f, -1.3f), On(MathF.Min(length - .3f, s1 + .4f), y0 - .5f, -1.3f), On(MathF.Max(.3f, s0 - .4f), y1 - .05f, -1.3f), On(MathF.Min(length - .3f, s1 + .4f), y1 - .05f, -1.3f)], 2, new(.1f), _ => 0);
                 // A step of the wall shows its underside, and long icicles hang from it.
                 float before = Lean(y0 - .05f); if (lean > before + .1f && y0 > h.Street + 2) { stone.Net([On(s0, y0 + .05f, before - .9f), On(s1, y0 + .05f, before - .9f), On(s0, y0, push - .05f), On(s1, y0, push - .05f)], 2, colour * .8f, _ => .4f); for (int q = 0; q < 9; q++) { float r = H(seed, k * 640 + j * 10 + q, 12), s = s0 + (s1 - s0) * H(seed, k * 640 + j * 10 + q, 13); if (Range.Noise(s / 2.2f + seed, y0) < .45f) continue; hang.Add(new(Matrix4x4.CreateScale(.5f + r * .8f, .25f + 1.7f * r * r * r, .5f + r * .8f) * Matrix4x4.CreateTranslation(On(s, y0 + .03f, push - .06f - .1f * r)), Vector4.One)); } }
             }
         }
         // Nothing shines through the joints.
-        if (tall > 1.5f) stone.Net([On(.5f, h.Low.Y, -1.15f), On(length - .5f, h.Low.Y, -1.15f), On(.5f, h.Core, -1.15f), On(length - .5f, h.Core, -1.15f)], 2, new(.1f), _ => 0);
+        float core = MathF.Min(h.High.X - h.Low.X, h.High.Z - h.Low.Z) > 7 ? 2.5f : 1.15f;
+        if (tall > 1.5f) stone.Net([On(.5f, h.Low.Y, -core), On(length - .5f, h.Low.Y, -core), On(.5f, h.Core, -core), On(length - .5f, h.Core, -core)], 2, new(.1f), _ => 0);
         // Old ice fills the doors up to the sill of the snow and higher.
         foreach (float d in doors)
         {
@@ -112,23 +132,84 @@ internal sealed class Cyclopean : Place
     // The rows of a net from the other end, so that its front looks up.
     private static Vector3[] Turned(List<Vector3> net, int wide) { var turned = new List<Vector3>(); for (int j = net.Count / wide - 1; j >= 0; j--) turned.AddRange(net.GetRange(j * wide, wide)); return [.. turned]; }
 
+    // One worn block of a wall, from its four corners.
+    private static void Face(Pile pile, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 front, int seed, float deep)
+    {
+        const int M = 11; var net = new Vector3[M * M]; float w = Vector3.Distance(a, b), t = MathF.Max(Vector3.Distance(a, c), Vector3.Distance(b, d)); float tone = 1.1f + 1.1f * H(seed, 1, 31); float[] cut = [0, .03f, .09f, .22f, .36f, .5f, .64f, .78f, .91f, .97f, 1];
+        for (int j = 0, i = 0; j < M; j++) for (int k = 0; k < M; k++, i++) { float u = cut[k], v = cut[j], edge = MathF.Min(MathF.Min(u, 1 - u) * w, MathF.Min(v, 1 - v) * t); var at = Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(c, d, u), v); float slack = MathF.Min(1, MathF.Min(w, t)); at += slack * new Vector3(.22f * (Range.Noise(at.Z / 1.1f + at.Y * 1.3f, at.X / 1.1f + 7) - .5f), .34f * (Range.Noise(at.X / 1.3f + 3, at.Z / 1.3f + at.Y * .4f) - .5f), .22f * (Range.Noise(at.X / 1.1f - at.Y * 1.3f, at.Z / 1.1f + 19) - .5f)); float corner = (MathF.Min(u, 1 - u) * w + MathF.Min(v, 1 - v) * t) * 1.6f; net[i] = at - front * (.16f * Soft(.5f, .05f, corner + .4f * H(seed, i % M / 5 * 2 + i / M / 5, 33)) + deep * .5f * H(seed, 0, 30) + .09f * Soft(.09f, 0, edge) + .03f * Range.Noise(at.X * 1.7f + seed, at.Z * 1.7f + at.Y)); }
+        pile.Net(net, M, new(tone), i => i % M is 0 or M - 1 || i / M is 0 or M - 1 ? .1f : 1);
+    }
+
+    // A free wall that stands in pieces, each as high as its solid. Both sides, both ends and the snow on top.
+    private static void Piece(Pile flat, Pile stone, Stretch t)
+    {
+        var way = t.To - t.From; float length = way.Length(); way /= length; var right = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var half = right * (t.Thick / 2); int rows = Math.Max(1, (int)MathF.Round(t.High / 1.1f)), wide = Math.Max(1, (int)MathF.Round(length / 1.9f)); int seed = t.Seed * 97;
+        Vector3 At(float s, float y, float side) => t.From + way * s + half * side + new Vector3(0, y, 0);
+        for (int k = -1; k < rows; k++)
+        {
+            float y0 = k < 0 ? -1.6f : t.High * k / rows, y1 = t.High * (k + 1) / rows; if (k < 0) y1 = 0;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float cut = k % 2 == 0 && wide > 1 ? .45f : 0; for (int j = 0; j <= wide; j++)
+                {
+                    float a = Math.Clamp((j - cut) * length / wide, 0, length), b = Math.Clamp((j + 1 - cut) * length / wide, 0, length); if (b - a < .05f) continue;
+                    if (side > 0) Face(stone, At(a, y0, 1), At(b, y0, 1), At(a, y1, 1), At(b, y1, 1), right, seed + k * 13 + j + 3, .07f); else Face(stone, At(b, y0, -1), At(a, y0, -1), At(b, y1, -1), At(a, y1, -1), -right, seed + k * 13 + j + 51, .07f);
+                }
+            }
+            Face(stone, At(length, y0, 1), At(length, y0, -1), At(length, y1, 1), At(length, y1, -1), way, seed + k + 81, .07f); Face(stone, At(0, y0, -1), At(0, y0, 1), At(0, y1, -1), At(0, y1, 1), -way, seed + k + 91, .07f);
+        }
+        Face(flat, At(0, t.High, -1), At(0, t.High, 1), At(length, t.High, -1), At(length, t.High, 1), Vector3.UnitY, seed + 95, .04f);
+    }
+    private readonly record struct Stretch(Vector3 From, Vector3 To, float High, float Thick, int Seed);
+    private readonly List<Stretch> _stretches = [];
+    /// <summary>A free wall between two points on the land. It has lost blocks, so that its pieces differ in height.</summary>
+    public void Wall(Level level, Func<float, float, Vector3> on, Vector2 from, Vector2 to, float high, float thick, int seed, float ruin = .5f)
+    {
+        float length = Vector2.Distance(from, to); int n = Math.Max(1, (int)MathF.Round(length / 3.8f)); for (int i = 0; i < n; i++)
+        {
+            Vector2 a = Vector2.Lerp(from, to, (float)i / n), b = Vector2.Lerp(from, to, (float)(i + 1) / n), m = (a + b) / 2; float y = on(m.X, m.Y).Y, h = high * (1 - ruin * H(seed, i, 40) * H(seed, i, 41)); h = MathF.Max(1.1f, MathF.Round(h / 1.1f) * 1.1f); var way = b - a; float half = way.Length() / 2;
+            level.Solid([RigidShape.Box(new(half, h / 2 + .8f, thick / 2))], new(m.X, y + h / 2 - .8f, m.Y), Exact.Turn(Vector3.UnitY, -MathF.Atan2(way.Y, way.X)), Stuff.Stone); _stretches.Add(new(new(a.X, y, a.Y), new(b.X, y, b.Y), h, thick, seed * 40 + i));
+        }
+    }
+
+    // A way of slabs that leads up, on walls of blocks down to the street.
+    private static void Slope(Pile flat, Pile stone, Vector3 from, Vector3 to, float wide)
+    {
+        var way = to - from; float length = way.Length(); way /= length; var right = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var up = Vector3.Cross(right, way); int n = Math.Max(2, (int)(length / 1.7f));
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 p = from + way * (length * i / n), q = from + way * (length * (i + 1) / n); float half = wide / 2, split = half * (.5f * H(i, 7, 32) - .25f); Vector3 l = right * -half, m = right * split, r = right * half;
+            Face(flat, p + l, p + m, q + l, q + m, up, i * 2 + 900, .05f); Face(flat, p + m, p + r, q + m, q + r, up, i * 2 + 901, .05f);
+            // The two sides, as many courses as there is room for below the slabs.
+            foreach (int side in (ReadOnlySpan<int>)[1, -1]) for (float y = from.Y - .3f; y < q.Y - .05f; y += .95f)
+            {
+                Vector3 A = p + right * (side * half), B = q + right * (side * half); float a1 = MathF.Min(A.Y, y + .95f), b1 = MathF.Min(B.Y, y + .95f); if (MathF.Max(a1, b1) < y + .05f) continue; a1 = MathF.Max(a1, y); var (a, b, c, d) = (A with { Y = y }, B with { Y = y }, A with { Y = a1 }, B with { Y = b1 }); if (side < 0) (a, b, c, d) = (b, a, d, c);
+                Face(stone, a, b, c, d, right * side, i * 40 + (int)(y * 3) + side + 2000, .08f);
+            }
+        }
+    }
+    private readonly List<(Vector3 From, Vector3 To, float Wide)> _slopes = [];
+    /// <summary>A ramp of slabs from one point up to another.</summary>
+    public void Slope(Level level, Vector3 from, Vector3 to, float wide) { level.Ramp(from, to, wide, Stuff.Rock, drawn: false); _slopes.Add((from, to, wide)); }
+
     // Flat stones that one walks on, never more than two fingers from the box.
     private static void Roof(Pile stone, House h)
     {
         float y = h.Ruin ? h.Core : h.High.Y; for (float x = h.Low.X; x < h.High.X - .3f;) { float x1 = x + 1.6f + 1.4f * H(h.Seed, (int)(x * 8), 20); if (x1 > h.High.X - .9f) x1 = h.High.X; for (float z = h.Low.Z; z < h.High.Z - .3f;) { float z1 = z + 1.5f + 1.8f * H(h.Seed, (int)(x * 8) * 97 + (int)(z * 8), 21); if (z1 > h.High.Z - .9f) z1 = h.High.Z; float up = -.05f + .05f * H(h.Seed, (int)(x * 8) + (int)(z * 8) * 89, 22), tone = .6f + .4f * H(h.Seed, (int)(x * 8) + (int)(z * 8) * 83, 23); const float e = .06f; var net = new List<Vector3>(); foreach (float b in (ReadOnlySpan<float>)[z1, z1 - e, z + e, z]) foreach (float a in (ReadOnlySpan<float>)[x, x + e, x1 - e, x1]) net.Add(new(a, y + up - (a == x || a == x1 || b == z || b == z1 ? .06f : 0), b)); stone.Net([.. net], 4, new(tone), i => i % 4 is 1 or 2 && i / 4 is 1 or 2 ? 1 : .3f); z = z1; } x = x1; }
     }
 
-    public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); }
+    public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); _slopes.Clear(); _stretches.Clear(); }
     public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
     private void Raise()
     {
         var made = _houses.AsParallel().AsOrdered().Select(h =>
         {
-            var (stone, ice, snow, hang) = (new Pile(), new Pile(), new Pile(), new List<Instance>()); Vector2 a = new(h.Low.X, h.Low.Z), b = new(h.High.X, h.Low.Z), c = new(h.High.X, h.High.Z), d = new(h.Low.X, h.High.Z);
-            Side(stone, ice, snow, hang, h, 0, b, a); Side(stone, ice, snow, hang, h, 1, a, d); Side(stone, ice, snow, hang, h, 2, d, c); Side(stone, ice, snow, hang, h, 3, c, b); Roof(stone, h); return (stone, ice, snow, hang);
+            var (stone, ice, snow, hang, roof) = (new Pile(), new Pile(), new Pile(), new List<Instance>(), new Pile()); Vector2 a = new(h.Low.X, h.Low.Z), b = new(h.High.X, h.Low.Z), c = new(h.High.X, h.High.Z), d = new(h.Low.X, h.High.Z);
+            Side(stone, ice, snow, hang, h, 0, b, a); Side(stone, ice, snow, hang, h, 1, a, d); Side(stone, ice, snow, hang, h, 2, d, c); Side(stone, ice, snow, hang, h, 3, c, b); Roof(roof, h); return (stone, ice, snow, hang, roof);
         }).ToArray();
-        var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .85f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
-        _parts = [.. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = Bound(rock); _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
+        var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
+        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide); foreach (var piece in _stretches) Piece(flat, sides, piece);
+        _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = Bound(rock); _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
     }
     private Mesh[] _parts = [];
     // An icicle of one metre with its root at the origin.

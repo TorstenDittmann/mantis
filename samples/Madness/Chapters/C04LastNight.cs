@@ -6,53 +6,63 @@ namespace MantisProject;
 internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake's camp. 24 January 1931")
 {
     public override string Eyes => "gedney";
-    public override Air Air => new() { SunHeight = 9, SunWay = 140, Wind = new(9, 5), Gusts = .5f, Drift = .5f, Cloud = .5f, Cold = -28 };
-    public override string[] Packs => CampLook.Packs;
+    public override Air Air => new() { SunHeight = 6, SunWay = 262, Wind = new(9, 5), Gusts = .5f, Drift = .4f, Cloud = .7f, Cold = -28, Dark = .1f };
+    public override string[] Packs => CampLook.Wide;
 
     public override Beat[] Beats { get; } =
     [
-        new("haul", new(-150, 0, -228), 2.6f, Drag, "night.hauled"),
+        new("haul", Plan.Trail[0], .35f, Drag, "night.hauled"),
         new("table", new(-13, 0, -13), 0, Knife, "night.cut"),
         new("walls", new(20, 0, -2), 2, Build, "night.walls"),
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
-        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(-152, -226), 2.6f)); else for (int i = 0; i < 8; i++) world.Bring(new OldOne($"old-{i}", world.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen"));
+        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(Plan.Trail[0].X - 2, Plan.Trail[0].Z + 2), .35f)); else for (int i = 0; i < 8; i++) if (i != 4 || !world.Facts.Contains("night.seven")) world.Bring(new OldOne($"old-{i}", world.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen"));
     }
     private static IEnumerable<Func<bool>> Drag(World w)
     {
-        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); var way = Plan.Poles.Reverse().Append(new Vector3(-22, 0, -20)).Select(p => w.Level.On(p.X, p.Z)).ToArray();
+        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
         w.Aim("Bring the last of them to the camp, and let no dog near it", way[^1]); w.Be(new LastLoad(way)); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking();
     }
     private static IEnumerable<Func<bool>> Knife(World w)
     {
-        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table - new Vector3(0, LabTent.Low, 0), 0).Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); var before = w.Air; w.Blow(w.Air with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f, Snow = 0, Drift = 0 }, 2); CampGround.Of(w).Shut = true; if (w.Find<Person>("lake") is { } lake) { lake.Put(w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0), 1.57f); lake.Stop().Act("dissect"); } if (w.Find<Person>("atwood") is { } atwood) { atwood.Put(w.Level.On(Plan.Lab.X - .95f, Plan.Lab.Z + 1.25f), 1.35f); atwood.Stop().Act("write"); } w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
-        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .72f; w.Play("wrong", 1); w.Speak(Lines04.Alive); w.Find<Person>("lake")?.Act("lake-still"); w.Find<Person>("atwood")?.Act("frozen"); yield return w.Walking(); w.Find<Person>("atwood")?.Act(null); CampGround.Of(w).Shut = false; w.Find<Person>("lake")?.Act(null); w.Blow(before with { Cloud = .8f }, 3); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
+        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table, 0) { Bench = LabTent.Top }.Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); var before = w.Air; w.Blow(w.Air with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f, Dark = 0, Snow = 0, Drift = 0 }, 2); CampGround.Of(w).Shut = true; if (w.Find<Person>("lake") is { } lake) { lake.Put(w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0), 1.57f); lake.Stop().Act("dissect"); } if (w.Find<Person>("atwood") is { } atwood) { atwood.Put(w.Level.On(Plan.Lab.X - .95f, Plan.Lab.Z + 1.25f), 1.35f); atwood.Stop().Act("write"); } w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
+        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .54f; w.Play("wrong", 1); w.Speak(Lines04.Alive); w.Find<Person>("lake")?.Act("lake-still"); w.Find<Person>("atwood")?.Act("frozen"); yield return w.Hush(); if (w.Role == lamp) w.Find<Person>("lake")?.Act("dissect"); yield return w.Walking(); w.Find<Person>("atwood")?.Act(null); CampGround.Of(w).Shut = false; w.Find<Person>("lake")?.Act(null); w.Blow(before with { Cloud = .8f }, 3); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Build(World w)
     {
-        w.Blow(w.Air with { Wind = new(16, 9), Gusts = .8f, Drift = .8f, Snow = .2f, Cloud = .8f }, 20); w.Speak(Lines04.Wind); var works = new Works(w); yield return works.Tick; works.End();
+        w.Blow(w.Air with { Wind = new(16, 9), Gusts = .8f, Drift = .8f, Snow = .2f, Cloud = .9f, Dark = .15f }, 12); w.Speak(Lines04.Wind); var works = new Works(w); yield return works.Tick; works.End();
     }
     private static IEnumerable<Func<bool>> Line(World w)
     {
-        w.Blow(White, 6); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
+        w.Blow(Gale.Nightfall(w.Air, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
         var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(29.5f, 0, 6.5f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
         // The ring is broken from the inside. Only Juno is left, and she knows where they went.
         w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(10); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
     }
-    private static Air White => new() { SunHeight = 4, SunWay = 140, Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .95f, Cloud = 1, Mist = .5f, Cold = -34 };
     private static IEnumerable<Func<bool>> Storm(World w)
     {
-        w.Blow(w.Air with { Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .9f, Cloud = 1, SunHeight = 4 }, 20); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
-        w.Speak(Lines04.Empty); var tent = w.Level.On(-10, -18); w.Aim("Get back to the tent", tent); yield return w.Near(tent, 5);
+        w.Blow(Gale.Nightfall(w.Air, 1), 4); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
+        w.Speak(Lines04.Empty); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var door = lab + new Vector3(0, 0, 3.7f); w.Aim("Get back to the light in Lake's tent", door);
+        // Lake sleeps where he works. What lies on the table has stopped dripping.
+        var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake" or "atwood"); var body = (OldOne)w.Bring(new OldOne("cut", lab, 0) { Bench = LabTent.Top, Stray = 5 }.Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
+        // Halfway somebody stands between him and the lamp, for as long as the wind takes to breathe in.
+        yield return w.Near(door, 30); if (w.Find<OldOne>("old-7") is { } stands) { var home = stands.Feet; var line = door - w.Hero.Feet; line.Y = 0; var at = w.Hero.Feet + Exact.Scale(line, 9 / MathF.Max(9, Exact.Length(line))); stands.Put(w.Level.On(at.X + .8f, at.Z), 0); stands.Act("shadow"); int since = 0; yield return () => ++since > 210 || w.Hero.Flat(stands.Feet) < 4.5f; stands.Put(home, 0); stands.Act("frozen"); }
+        yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Air; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
+        yield return () => body.Doing != "rise" || body.Dead;
+        w.Speak(Lines04.Lake); lake.Go(.7f, lab + new Vector3(-.95f, 0, 1.15f)); yield return w.After(4.6f); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; yield return w.After(1.1f); w.Say("claw", lake.Head, default, 1, body.Id); w.Say("tear", lab + new Vector3(2.3f, 1, -1.5f), default, 1, body.Id, "cloth"); stand.Calls = lab + new Vector3(2.3f, .95f, -1.5f); yield return w.After(1.2f);
+        // When it is light again neither of them is there, and the wall is open.
+        w.Beings.Remove(lake); camp.Set("lab-a0", CampGround.Cloth.Torn); camp.Taken = true; body.Put(w.Level.On(-5, -29), 1.5f); camp.Glow = 1; w.Blow(night, 2); w.Say("light", w.Hero.Eye, who: "lamp"); yield return w.After(3.2f); w.Be(new Walk());
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
-        w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
+        w.Play("fight", 1); w.Speak(Lines04.They); w.Aim("Live"); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
         // The first comes alone, crosses the light of the tents and counts the shots. Then two more, whether it lives or not.
-        if (kin.Length > 0) { kin[0].Attack(5.5f); kin[0].Fight.Duel = true; yield return () => !kin[0].Foe || kin[0].Fight.Beaten; yield return w.After(4); } for (int i = 1; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
+        body.Attack(5.5f); body.Fight.Duel = true; yield return () => !body.Foe || body.Fight.Beaten; yield return w.After(4); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 2 && i < kin.Length; i++) { kin[i].Attack(4 + i); yield return w.After(7); }
         yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
+        // At first it was on the table and they held the lamp.
+        w.Blow(w.Air with { Deep = .95f, Dark = 0, Snow = 0, Drift = 0 }, .5f); w.Be(new OnTable()); yield return () => w.Role is Look;
     }
 }

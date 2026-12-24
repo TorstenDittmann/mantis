@@ -215,6 +215,22 @@ internal sealed class Body
         Limb(Wardrobe.Bone("upperarm" + s), Wardrobe.Bone("lowerarm" + s), hand, Vector3.Lerp(_world[hand].Translation, to, k), Quaternion.Slerp(Turned(hand), turn, k), new Vector3(left ? .35f : -.35f, -1, -.25f)); Wardrobe.Worlds(_bones, _world);
     }
 
+    /// <summary>What his left and right fist must close around, in the world, or null.</summary>
+    public (Vector3 Left, Vector3 Right)? Grips { get; set; }
+    private static readonly int[] ArmL = [.. new[] { "upperarm_l", "lowerarm_l", "hand_l", "middle_01_l", "middle_03_l" }.Select(Wardrobe.Bone)], ArmR = [.. new[] { "upperarm_r", "lowerarm_r", "hand_r", "middle_01_r", "middle_03_r" }.Select(Wardrobe.Bone)];
+    // Bend the arms until the fists are there. The hands keep the turn that the clip gave them.
+    private void Grasp(in Matrix4x4 place)
+    {
+        if (Grips is not { } grips || !Matrix4x4.Invert(place, out var back)) return; Arm(ArmL, Vector3.Transform(grips.Left, back)); Arm(ArmR, Vector3.Transform(grips.Right, back)); Wardrobe.Worlds(_bones, _world);
+        void Arm(int[] arm, Vector3 to)
+        {
+            Vector3 shoulder = At(arm[0]), elbow = At(arm[1]), wrist = At(arm[2]), fist = (At(arm[3]) + At(arm[4])) / 2; var goal = to - (fist - wrist); var bent = TwoBonePose.Solve(shoulder, goal, elbow - (shoulder + wrist) / 2, Vector3.Distance(shoulder, elbow), Vector3.Distance(elbow, wrist));
+            var one = Arc(elbow - shoulder, bent.Joint - shoulder); var two = Arc(Vector3.Transform(wrist - elbow, one), bent.End - bent.Joint); Spin(arm[0], one); Spin(arm[1], two); Spin(arm[2], Quaternion.Conjugate(Quaternion.Normalize(two * one)));
+        }
+        Vector3 At(int bone) => _world[bone].Translation;
+        static Quaternion Arc(Vector3 a, Vector3 b) { a = Vector3.Normalize(a); b = Vector3.Normalize(b); float d = Vector3.Dot(a, b); return d < -.9999f ? Quaternion.Identity : Quaternion.Normalize(new Quaternion(Vector3.Cross(a, b), 1 + d)); }
+    }
+
     /// <summary>Where his rig stands in the world.</summary>
     public Matrix4x4 Place(Vector3 feet, float yaw) => Matrix4x4.CreateScale(Outfit.Of(Id).Tall) * Matrix4x4.CreateRotationY(PI - yaw) * Matrix4x4.CreateTranslation(feet);
     /// <summary>A hand after <see cref="Solve"/>, in the space of the rig: what he holds goes there. Its +X is where a barrel points, +Y is up from the fist.</summary>
@@ -225,7 +241,7 @@ internal sealed class Body
     /// <param name="far">Metres from the eye.</param>
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
-        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend);
+        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Grasp(place);
         if (level < 3)
         {
             for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); if (level < 2) pose.SetLocal(_bones, _shape);

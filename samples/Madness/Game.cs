@@ -92,13 +92,14 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         {
             // The chapter loads while its page is being read.
             Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
-            float dim = _journey.Phase == Phase.Page ? 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); return _table;
+            // Chapter 4 ends in the dark, and the torn page comes out of it.
+            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); return _table;
         }
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
-        float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; scene.DepthOfField = null;
+        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Core;
+using Mantis.Game;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -23,7 +24,24 @@ internal sealed class Cockpit
         new(.46f, .150f, .078f, 0, "AIR SPEED", "0 20 40 60 80 100", p => Sweep(p.Speed * MathF.Sqrt(p.Thick) / 80)), new(.88f, .150f, .078f, 1, "ALTITUDE", "0 1 2 3 4 5 6 7 8 9", p => (float)(p.Air.Above(p.At.Y) / .3048 / 1000 % 10 / 10), p => (float)(p.Air.Above(p.At.Y) / .3048 / 10000 % 10 / 10)),
     ];
     private static readonly Vector3 Horizon = new(-.67f, .150f, Board), Compass = new(0, .345f, -5.16f), Foot = new(0, -.56f, -4.86f), Pump = new(-.16f, -.34f, -4.28f), Charm = new(-.13f, 1.045f, -4.62f);
-    private static Mesh? _room, _needle, _wheel, _column, _lever, _card, _ball, _pump, _pedal, _body, _head, _bubble, _pane, _charm; private static ShaderMaterial? _skin;
+    private static Mesh? _needle, _lever, _card, _ball, _pedal, _bubble, _pane, _charm; private static ShaderMaterial? _skin;
+    private static Piece? _room, _wheel, _column, _pump, _body, _head;
+
+    // Leather, wood and cloth come from the foundry, metal and paint from the skin of the plane.
+    /// <summary>What a chapter names in its Packs when somebody sits in here.</summary>
+    public static string[] Packs => [Matter.Pack("leather"), Matter.Pack("walnut"), Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("gabardine"), Matter.Pack("paint")];
+    private sealed record Piece(Mesh Rest, List<(string Name, Mesh Shape)> Dressed);
+    private static readonly Dictionary<string, (Assets Of, ShaderMaterial Look)> Looks = [];
+    private static ShaderMaterial Look(string name)
+    {
+        var from = Stock.Of(Matter.Pack(name)); if (Looks.TryGetValue(name, out var had) && had.Of == from) return had.Look;
+        var wear = name switch
+        {
+            "leather" => new Wear(.30f, .55f, .04f) { Tint = new(.62f, .66f, .60f, 1), Uneven = .25f }, "walnut" => new(.35f, .85f, .05f), "pine" => new(.60f, .80f, .10f) { Tint = new(.62f, .60f, .54f, 1) },
+            "canvas" => new(.50f, .30f, .08f) { Tint = new(.50f, .50f, .40f, 1), Uneven = .9f }, "gabardine" => new(.35f, .45f, .10f) { Tint = new(.55f, .47f, .38f, 1) }, _ => new Wear(.55f, .85f, .10f) { Tint = new(.23f, .28f, .20f, 1), Uneven = .8f },
+        };
+        var look = Matter.Of(name, wear); Looks[name] = (from, look); return look;
+    }
 
     // ---- What does not move
 
@@ -31,7 +49,7 @@ internal sealed class Cockpit
     private static float Wall(float z) => z < -4.86f ? .94f + (z + 5.34f) / .48f * .06f : z < -4.2f ? 1.0f + (z + 4.86f) / .66f * .035f : 1.035f + (z + 4.2f) / 1.28f * .015f;
     private static void Room(Smith s, Font font)
     {
-        void Words(string text, float size, float x, float y, float tone = 0) => s.Add(Metal.Chalk, Solid.Text(text, font, size, .0008f, centered: true), Matrix4x4.CreateTranslation(x, y, Board + .0082f), 0, tone);
+        void Words(string text, float size, float x, float y, float tone = 0) => s.Letters(Metal.Chalk, text, font, size, .0008f, Matrix4x4.CreateTranslation(x, y, Board + .0082f), 0, tone);
         // The board, its padded brow, and what is screwed onto it.
         s.Box(Metal.Enamel, new(-1.02f, -.20f, Board - .03f), new(1.02f, .245f, Board), .006f, .35f); s.Pipe(Metal.Leather, [new(-1.0f, .262f, Board + .012f), new(-.5f, .268f, Board + .02f), new(.0f, .270f, Board + .024f), new(.5f, .268f, Board + .02f), new(1.0f, .262f, Board + .012f)], .030f, 14, .55f);
         s.Sheet(Metal.Leather, Smith.Steps(-1, 1, 12), [-5.52f, -5.3f, Board], (x, z) => new(x * .99f, .268f - .01f * x * x, z), (x, z) => new(x, z), _ => Vector3.UnitY, .2f, .75f);
@@ -39,8 +57,8 @@ internal sealed class Cockpit
         {
             var at = new Vector3(d.X, d.Y, Board); s.Lathe(d.X > .3f || d.Size > .07f ? Metal.Brass : Metal.Enamel, at, Vector3.UnitZ, [new(d.Size * 1.13f, 0), new(d.Size * 1.13f, .011f), new(d.Size * 1.05f, .021f), new(d.Size * .97f, .021f), new(d.Size * .95f, .003f)], 28, .65f); Disc(s, at + new Vector3(0, 0, .0035f), d.Size, d.Face == 5 || d.Face == 6 ? 4 : d.Face);
             for (int k = 0; k < 4; k++) { float a = (k + .5f) * MathF.PI / 2; s.Lathe(Metal.Iron, at + new Vector3(MathF.Sin(a), MathF.Cos(a), 0) * d.Size * 1.23f, Vector3.UnitZ, [new(.0045f, 0), new(.0045f, .002f), new(0, .003f)], 8, .7f); }
-            var numbers = d.Numbers.Split(' ', StringSplitOptions.RemoveEmptyEntries); for (int k = 0; k < numbers.Length; k++) { float turn = d.Face == 1 ? k / 10f : Sweep(k / 4f * .8f / .8f * 4 / 5 * 1.0f), a = (d.Face == 1 ? turn : Sweep(k * 20 / 80f * .8f)) * MathF.Tau; if (d.Face == 0 && k > 5) continue; s.Add(Metal.Chalk, Solid.Text(numbers[k], font, d.Size * .24f, .0006f, centered: true), Matrix4x4.CreateTranslation(d.X + MathF.Sin(a) * d.Size * .60f, d.Y + MathF.Cos(a) * d.Size * .60f - d.Size * .07f, Board + .0078f)); }
-            s.Add(Metal.Chalk, Solid.Text(d.Name, font, d.Size * (d.Name.Length > 5 ? .125f : .2f), .0006f, centered: true), Matrix4x4.CreateTranslation(d.X, d.Y - d.Size * (d.Face is 3 ? -.28f : d.Name.Length > 5 ? .30f : .46f), Board + .0078f));
+            var numbers = d.Numbers.Split(' ', StringSplitOptions.RemoveEmptyEntries); for (int k = 0; k < numbers.Length; k++) { float turn = d.Face == 1 ? k / 10f : Sweep(k / 4f * .8f / .8f * 4 / 5 * 1.0f), a = (d.Face == 1 ? turn : Sweep(k * 20 / 80f * .8f)) * MathF.Tau; if (d.Face == 0 && k > 5) continue; s.Letters(Metal.Chalk, numbers[k], font, d.Size * .24f, .0006f, Matrix4x4.CreateTranslation(d.X + MathF.Sin(a) * d.Size * .60f, d.Y + MathF.Cos(a) * d.Size * .60f - d.Size * .07f, Board + .0078f)); }
+            s.Letters(Metal.Chalk, d.Name, font, d.Size * (d.Name.Length > 5 ? .125f : .2f), .0006f, Matrix4x4.CreateTranslation(d.X, d.Y - d.Size * (d.Face is 3 ? -.28f : d.Name.Length > 5 ? .30f : .46f), Board + .0078f));
         }
         s.Lathe(Metal.Brass, Horizon, Vector3.UnitZ, [new(.088f, 0), new(.088f, .010f), new(.080f, .018f), new(.072f, .018f), new(.071f, -.02f)], 32, .6f); s.Box(Metal.Chalk, Horizon + new Vector3(-.03f, -.0014f, .011f), Horizon + new Vector3(.03f, .0014f, .014f), .0005f, 0); s.Box(Metal.Chalk, Horizon + new Vector3(-.0014f, -.014f, .011f), Horizon + new Vector3(.0014f, 0, .014f), .0005f, 0);
         // Switches, a clock without hands to spare, plates and a photograph.
@@ -51,7 +69,12 @@ internal sealed class Cockpit
         for (int k = 0; k < 9; k++) s.Box(Metal.Wood, new(-1.02f + k * .2275f, -.625f, -5.35f), new(-1.02f + k * .2275f + .222f, -.60f, -2.92f), .004f, .55f, .3f); s.Quad(Metal.Enamel, new(-1.03f, -.62f, -5.34f), new(1.03f, -.62f, -5.34f), new(1.03f, .24f, -5.34f), new(-1.03f, .24f, -5.34f), Vector3.UnitZ, .1f, .1f);
         foreach (float e in (float[])[-1, 1])
         {
-            s.Sheet(Metal.Enamel, [-5.34f, -4.86f, -4.2f, -2.92f], [-.62f, .235f], (z, y) => new(e * Wall(z), y, z), (z, y) => new(z, y), _ => new(-e, 0, 0), .1f, .85f); s.Sheet(Metal.Leather, [-4.75f, -4.2f, -3.2f], [-.12f, .16f], (z, y) => new(e * (Wall(z) - .008f), y, z), (z, y) => new(z, y), _ => new(-e, 0, 0), .4f, .2f);
+            s.Sheet(Metal.Enamel, [-5.34f, -4.86f, -4.2f, -2.92f], [-.62f, .235f], (z, y) => new(e * Wall(z), y, z), (z, y) => new(z, y), _ => new(-e, 0, 0), .1f, .85f); 
+            // A pad against the cold: horsehair under leather, sewn down in pipes, with a welt around it and a tack at each end of a seam.
+            float Pad(float z, float y) { float u = (z + 4.75f) / 1.55f * 11, across = MathF.Abs(u - MathF.Round(u)) * 2, high = MathF.Min(1, MathF.Min(y + .125f, .165f - y) / .035f); float worn = .82f + .18f * MathF.Sin(MathF.Floor(u) * 2.7f + 1); return .006f + .024f * worn * MathF.Sqrt(MathF.Max(0, across * (2 - across))) * MathF.Sqrt(MathF.Max(0, high * (2 - high))); }
+            s.Sheet(Metal.Leather, Smith.Steps(-4.75f, -3.2f, 132), Smith.Steps(-.125f, .165f, 18), (z, y) => new(e * (Wall(z) - Pad(z, y)), y, z), (z, y) => new(z, y), _ => new(-e, 0, 0), .4f, .2f);
+            foreach (float y in (float[])[-.125f, .165f]) { s.Pipe(Metal.Leather, [.. Smith.Steps(-4.75f, -3.2f, 8).Select(z => new Vector3(e * (Wall(z) - .009f), y, z))], .0065f, 8, .7f, .5f); for (int k = 0; k <= 11; k++) { float z = -4.75f + 1.55f * k / 11; s.Lathe(Metal.Brass, new(e * (Wall(z) - .015f), y, z), new(-e, 0, 0), [new(.0060f, 0), new(.0052f, .0022f), new(.0030f, .0036f), new(0, .0040f)], 10, .7f); } }
+            foreach (float z in (float[])[-4.75f, -3.2f]) s.Pipe(Metal.Leather, [new(e * (Wall(z) - .009f), -.125f, z), new(e * (Wall(z) - .009f), .165f, z)], .0065f, 8, .7f, .5f);
             foreach (float z in (float[])[-4.86f, -4.02f, -3.1f]) s.Box(Metal.Smooth, new(MathF.Min(e * 1.0f, e * 1.05f), -.61f, z - .016f), new(MathF.Max(e * 1.0f, e * 1.05f), .235f, z + .016f), .005f, .4f, 2); s.Box(Metal.Leather, new(MathF.Min(e * .985f, e * 1.06f), .225f, -5.05f), new(MathF.Max(e * .985f, e * 1.06f), .262f, -2.95f), .014f, .75f);
             foreach (float y in (float[])[-.30f, -.335f, -.37f]) s.Rod(Metal.Iron, new(e * 1.012f, y, -5.3f), new(e * 1.02f, y + .03f, -2.95f), .0035f, 5, .8f); s.Pipe(Metal.Brass, [new(e * 1.01f, -.2f, -5.1f), new(e * 1.01f, -.21f, -4.6f), new(e * 1.0f, -.48f, -4.4f), new(e * 1.01f, -.5f, -3.4f)], .008f, 8, .5f);
             // Seats: iron, and leather that has gone soft.
@@ -123,28 +146,32 @@ internal sealed class Cockpit
     private static void Lever(Smith s) { s.Rod(Metal.Iron, new(0, -.02f, 0), new(0, .13f, 0), .006f, 8, .7f); s.Lathe(Metal.Brass, new(0, .125f, 0), Vector3.UnitY, [new(.008f, 0), new(.017f, .008f), new(.021f, .02f), new(.017f, .034f), new(0, .041f)], 16, .85f); }
     private static void Card(Smith s, Font font)
     {
-        s.Lathe(Metal.Dial, new(0, -.020f, 0), Vector3.UnitY, [new(.034f, 0), new(.040f, .002f), new(.040f, .040f), new(.02f, .044f)], 36, 0, 1); for (int k = 0; k < 24; k++) { float a = k * MathF.Tau / 24; s.At = Matrix4x4.CreateTranslation(0, 0, .0405f) * Matrix4x4.CreateRotationY(-a); if (k % 6 == 0) s.Add(Metal.Chalk, Solid.Text("NESW"[k / 6].ToString(), font, .026f, .0006f, centered: true), Matrix4x4.CreateRotationY(0) * Matrix4x4.CreateTranslation(0, -.004f, 0)); s.Box(Metal.Chalk, new(-.0006f, -.018f, 0), new(.0006f, k % 6 == 0 ? -.010f : k % 2 == 0 ? -.006f : -.012f, .0006f), .0001f); }
+        s.Lathe(Metal.Dial, new(0, -.020f, 0), Vector3.UnitY, [new(.034f, 0), new(.040f, .002f), new(.040f, .040f), new(.02f, .044f)], 36, 0, 1); for (int k = 0; k < 24; k++) { float a = k * MathF.Tau / 24; s.At = Matrix4x4.CreateTranslation(0, 0, .0405f) * Matrix4x4.CreateRotationY(-a); if (k % 6 == 0) s.Letters(Metal.Chalk, "NESW"[k / 6].ToString(), font, .026f, .0006f, Matrix4x4.CreateRotationY(0) * Matrix4x4.CreateTranslation(0, -.004f, 0)); s.Box(Metal.Chalk, new(-.0006f, -.018f, 0), new(.0006f, k % 6 == 0 ? -.010f : k % 2 == 0 ? -.006f : -.012f, .0006f), .0001f); }
         s.At = Matrix4x4.Identity;
     }
     // The man in the other seat: a coat, a hood with fur, goggles. He is only a guest here until People has a body for him.
-    private static (Mesh Body, Mesh Head) Man(ShaderMaterial skin)
+    private static Piece Split(Smith smith, bool man = false)
+    {
+        var (rest, dressed) = smith.Split(_skin!, (metal, tone) => metal switch { Metal.Leather => "leather", Metal.Wood => tone > .25f && !man ? "pine" : "walnut", Metal.Felt or Metal.Web => "canvas", Metal.Wool when tone < .5f => "gabardine", Metal.Enamel when tone > .5f => "paint", _ => null }, true); return new(rest, dressed);
+    }
+    private static (Piece Body, Piece Head) Man()
     {
         var chest = Sculpture.Union(.07f, Sculpture.Capsule(new(0, -.62f, .06f), new(0, -.22f, .02f), .185f, .19f).Stretch(new(1.12f, 1, .86f)), Sculpture.Capsule(new(-.17f, -.24f, .02f), new(.17f, -.24f, .02f), .095f), Sculpture.Path([new(-.19f, -.24f, .02f), new(-.25f, -.48f, -.10f)], [.088f, .076f], .02f), Sculpture.Path([new(.19f, -.24f, .02f), new(.26f, -.48f, -.10f)], [.088f, .076f], .02f), Sculpture.Path([new(-.10f, -.80f, .02f), new(-.13f, -.78f, -.42f), new(-.13f, -1.12f, -.55f)], [.105f, .095f, .07f], .03f), Sculpture.Path([new(.10f, -.80f, .02f), new(.13f, -.78f, -.42f), new(.13f, -1.12f, -.55f)], [.105f, .095f, .07f], .03f)).Rough(.012f, .10f);
         var body = new Smith(); body.Add(Metal.Wool, Solid.Sculpted(chest, 96), Matrix4x4.Identity, .3f, .15f); body.Add(Metal.Wool, Solid.Torus(.115f, .050f, 28, 12), Matrix4x4.CreateRotationX(.25f) * Matrix4x4.CreateTranslation(0, -.145f, .015f), 0, .9f, .5f);
         var hood = Sculpture.Sphere(.142f).Stretch(new(.92f, 1.12f, 1.08f)).Join(Sculpture.Capsule(new(0, -.10f, .03f), new(0, -.17f, .02f), .10f), .05f).Carve(Sculpture.Sphere(.108f).Stretch(new(.95f, 1.2f, 1)).Move(new(0, -.01f, -.085f)), .02f).Rough(.006f, .05f); var face = Sculpture.Union(.02f, Sculpture.Sphere(.092f).Stretch(new(.86f, 1.18f, 1)).Move(new(0, -.005f, -.030f)), Sculpture.Capsule(new(0, .0f, -.115f), new(0, -.026f, -.132f), .012f, .017f), Sculpture.Sphere(.045f).Move(new(0, -.085f, -.070f)));
         var head = new Smith(); head.Add(Metal.Wool, Solid.Sculpted(hood, 64), Matrix4x4.Identity, .3f, .15f); head.Add(Metal.Leather, Solid.Sculpted(face, 56), Matrix4x4.Identity, .3f, .25f); head.Add(Metal.Wool, Solid.Sculpted(Sculpture.Torus(.105f, .026f).Turn(Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)).Stretch(new(.95f, 1.2f, 1)).Move(new(0, -.01f, -.080f)).Rough(.014f, .012f, 2), 72), Matrix4x4.Identity, 0, .02f); head.Add(Metal.Wool, Solid.Sculpted(Sculpture.Box(new(.13f, .075f, .10f), .035f).Move(new(0, -.085f, -.068f)).Rough(.005f, .02f), 40), Matrix4x4.Identity, 0, 1);
         foreach (float e in (float[])[-1, 1]) { head.Lathe(Metal.Iron, new(e * .034f, .022f, -.098f), new(e * .22f, 0, -1), [new(.030f, 0), new(.032f, .018f), new(.027f, .022f), new(.026f, .017f)], 20, .6f); head.Lathe(Metal.Rubber, new(e * .034f, .022f, -.098f), new(e * .22f, 0, -1), [new(.026f, .014f), new(0, .018f)], 20); } head.Pipe(Metal.Leather, [new(-.066f, .022f, -.100f), new(-.092f, .024f, -.04f), new(-.088f, .024f, .02f)], .010f, 6, .5f); head.Pipe(Metal.Leather, [new(.066f, .022f, -.100f), new(.092f, .024f, -.04f), new(.088f, .024f, .02f)], .010f, 6, .5f);
-        return (body.Done(skin), head.Done(skin));
+        return (Split(body, true), Split(head, true));
     }
 
     private static void Build()
     {
-        if (_room != null) return; var font = Stock.Core.Font("story_text"); _skin = Planes.Skin(new(.05f, 0, 0, .35f), new(.3f, .95f, 0, 0)); Mesh Make(Action<Smith> what) { var smith = new Smith(); what(smith); return smith.Done(_skin!); }
+        if (_room != null) return; var font = Stock.Core.Font("story_text"); _skin = Planes.Skin(new(.05f, 0, 0, .35f), new(.3f, .95f, 0, 0)); Mesh Make(Action<Smith> what) { var smith = new Smith(); what(smith); return smith.Done(_skin!); } Piece Dressed(Action<Smith> what) { var smith = new Smith(); what(smith); return Split(smith); }
         _needle = Make(s => { s.Sheet(Metal.Chalk, [-1, 0, 1], [-.22f, 0, .80f, .92f], (x, y) => new(x * (y < 0 ? .055f : y < .81f ? .040f : 0), y, x == 0 ? .02f : 0), (x, y) => new(x, y), _ => Vector3.UnitZ); s.Lathe(Metal.Iron, default, Vector3.UnitZ, [new(.09f, 0), new(.09f, .03f), new(0, .05f)], 14, .4f); });
-        _wheel = Make(Wheel); _column = Make(Column); _lever = Make(Lever); _card = Make(s => Card(s, font)); _pump = Make(s => { s.Rod(Metal.Iron, default, new(0, .05f, .02f), .008f, 8, .7f); s.Rod(Metal.Wood, new(-.075f, .055f, .02f), new(.075f, .055f, .02f), .015f, 12, .8f); }); _pedal = Make(s => { s.Slab(Metal.Smooth, default, new(.10f, .16f, .018f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), .006f, .9f, .5f); s.Rod(Metal.Iron, new(0, -.02f, -.01f), new(0, -.16f, -.12f), .012f, 8, .5f); });
+        _wheel = Dressed(Wheel); _column = Dressed(Column); _lever = Make(Lever); _card = Make(s => Card(s, font)); _pump = Dressed(s => { s.Rod(Metal.Iron, default, new(0, .05f, .02f), .008f, 8, .7f); s.Rod(Metal.Wood, new(-.075f, .055f, .02f), new(.075f, .055f, .02f), .015f, 12, .8f); }); _pedal = Make(s => { s.Slab(Metal.Smooth, default, new(.10f, .16f, .018f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), .006f, .9f, .5f); s.Rod(Metal.Iron, new(0, -.02f, -.01f), new(0, -.16f, -.12f), .012f, 8, .5f); });
         _ball = Make(s => { foreach (var (from, metal, tone) in (ReadOnlySpan<(float, Metal, float)>)[(0, Metal.Rubber, 0f), (.5f, Metal.Smooth, .4f)]) s.Sheet(metal, [0, 1], Smith.Steps(from + .25f, from + .75f, 18), (r, a) => new Vector3(MathF.Sin(a * MathF.Tau), MathF.Cos(a * MathF.Tau), 0) * r * .0745f, (r, a) => new(r * .1f, a), _ => Vector3.UnitZ, 0, tone); s.Box(Metal.Chalk, new(-.075f, -.0016f, 0), new(.075f, .0016f, .0015f), .0004f); }); _bubble = Make(s => s.Lathe(Metal.Iron, default, Vector3.UnitZ, [new(.0075f, 0), new(.006f, .004f), new(0, .006f)], 12, 1));
         _charm = Make(s => { s.Pipe(Metal.Leather, [new(-.004f, 0, 0), new(-.0035f, -.09f, .001f), new(0, -.170f, 0), new(.0035f, -.09f, -.001f), new(.004f, 0, 0)], .0014f, 6, .3f, .4f); s.Pipe(Metal.Iron, [.. Enumerable.Range(0, 10).Select(k => new Vector3(.011f * MathF.Sin(k * MathF.Tau / 10), -.181f + .013f * MathF.Cos(k * MathF.Tau / 10), 0))], .0026f, 8, .8f, 0, true); s.Rod(Metal.Iron, new(0, -.193f, 0), new(0, -.246f, 0), .0030f, 10, .8f); s.Box(Metal.Iron, new(0, -.243f, -.0013f), new(.014f, -.231f, .0013f), .0005f, .8f); s.Box(Metal.Iron, new(.004f, -.2385f, -.0020f), new(.0085f, -.2355f, .0020f), .0003f, .2f); s.Lathe(Metal.Iron, new(0, -.193f, 0), -Vector3.UnitY, [new(.003f, 0), new(.0052f, .002f), new(.0052f, .004f), new(.003f, .006f)], 12, .9f); });
-        (_body, _head) = Man(_skin); _room = Make(s => Room(s, font));
+        (_body, _head) = Man(); _room = Dressed(s => Room(s, font));
     }
 
     // ---- Every tick, only for the picture
@@ -176,8 +203,8 @@ internal sealed class Cockpit
     /// <summary>Draw the inside of the plane, under the transform of the plane.</summary>
     public void Draw(Scene scene, World world, Fly fly, Matrix4x4 at, in Sight sight)
     {
-        Build(); var p = fly.Plane; float back = 1 - sight.Blend; void One(Mesh mesh, params Instance[] all) => scene.Batches.Add(new(mesh, all) { Id = "cockpit" }); Instance I(Matrix4x4 m) => new(m * at, Vector4.One);
-        One(_room!, I(Matrix4x4.Identity));
+        Build(); var p = fly.Plane; float back = 1 - sight.Blend; void One(Mesh mesh, params Instance[] all) => scene.Batches.Add(new(mesh, all) { Id = "cockpit" }); void Whole(Piece piece, params Instance[] all) { One(piece.Rest, all); for (int k = 0; k < piece.Dressed.Count; k++) { var (name, shape) = piece.Dressed[k]; var look = Look(name); if (shape.Shading != look) piece.Dressed[k] = (name, shape = new Mesh(shape.Vertices, shape.Indices) { Shading = look }); One(shape, all); } } Instance I(Matrix4x4 m) => new(m * at, Vector4.One);
+        Whole(_room!, I(Matrix4x4.Identity));
         // Needles tremble with the engines.
         var needles = new List<Instance>(); for (int n = 0; n < Dials.Length; n++) { var d = Dials[n]; float shiver = _thrown[n] + .0022f * p.Give * MathF.Sin(world.Tick * (1.9f + n * .13f)); void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-(turn + shiver) * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(d.Needle(p), d.Size); if (d.Second != null) Hand(d.Second(p), d.Size * .62f); }
         // A key on a boot lace, for a door in Arkham.
@@ -187,13 +214,13 @@ internal sealed class Cockpit
         One(_ball!, I(Matrix4x4.CreateTranslation(0, Math.Clamp(-p.Nose * .11f, -.045f, .045f), 0) * Matrix4x4.CreateRotationZ(p.Roll) * Matrix4x4.CreateTranslation(Horizon + new Vector3(0, 0, .0035f)))); One(_card!, I(Matrix4x4.CreateRotationY(MathF.PI + _card1 + (_card2 - _card1) * back + MathF.PI) * Matrix4x4.CreateTranslation(Compass)));
         // Column, wheels, levers and pedals.
         float lean = -.14f * p.Pull + _jolt, roll = -p.Bank * 1.15f + _kick; var columns = new List<Instance>(); var wheels = new List<Instance>(); var pedals = new List<Instance>(); var hub = new Matrix4x4[2]; for (int k = 0; k < 2; k++) { float x = k == 0 ? -.56f : .56f; var tilt = Matrix4x4.CreateRotationX(-lean) * Matrix4x4.CreateTranslation(Foot + new Vector3(x, 0, 0)); columns.Add(I(tilt)); hub[k] = Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationX(-.18f) * Matrix4x4.CreateTranslation(0, .755f, .10f) * tilt; wheels.Add(I(hub[k])); foreach (float e in (float[])[-1, 1]) pedals.Add(I(Matrix4x4.CreateTranslation(x + e * .11f, -.44f, -5.13f + e * p.Bank * .035f))); }
-        One(_column!, [.. columns]); One(_wheel!, [.. wheels]); One(_pedal!, [.. pedals]); var levers = new Vector3[3]; var lever = new List<Instance>(); int[] order = [1, 0, 2]; for (int k = 0; k < 3; k++) { var e = p.Engines[order[k]]; float a = -.55f + 1.1f * p.Throttle * (e.Runs ? 1 : .5f); var m = Matrix4x4.CreateRotationX(-a) * Matrix4x4.CreateTranslation(-.045f + k * .09f, -.155f, -4.77f); lever.Add(I(m)); levers[k] = Vector3.Transform(new(0, .145f, 0), m); } One(_lever!, [.. lever]);
-        float stroke = fly.Prime > 0 ? .5f + .5f * MathF.Sin(world.Tick * .35f) : 0; var pump = Pump + new Vector3(0, .02f + .11f * stroke, 0); One(_pump!, I(Matrix4x4.CreateTranslation(pump)));
+        Whole(_column!, [.. columns]); Whole(_wheel!, [.. wheels]); One(_pedal!, [.. pedals]); var levers = new Vector3[3]; var lever = new List<Instance>(); int[] order = [1, 0, 2]; for (int k = 0; k < 3; k++) { var e = p.Engines[order[k]]; float a = -.55f + 1.1f * p.Throttle * (e.Runs ? 1 : .5f); var m = Matrix4x4.CreateRotationX(-a) * Matrix4x4.CreateTranslation(-.045f + k * .09f, -.155f, -4.77f); lever.Add(I(m)); levers[k] = Vector3.Transform(new(0, .145f, 0), m); } One(_lever!, [.. lever]);
+        float stroke = fly.Prime > 0 ? .5f + .5f * MathF.Sin(world.Tick * .35f) : 0; var pump = Pump + new Vector3(0, .02f + .11f * stroke, 0); Whole(_pump!, I(Matrix4x4.CreateTranslation(pump)));
         // Hands. The left one stays on the wheel. The right one goes to what it works. The other man has his on the second wheel.
         float mine = fly.Pilot ? -1 : 1, rime = .10f + .5f * p.Ice; if (fly.Pilot) Hands(scene, world, at, hub[0], levers, pump, fly, rime);
         float wild = _shove, x1 = -mine * .56f; var seat = Matrix4x4.CreateRotationZ(-mine * -wild * .22f) * Matrix4x4.CreateTranslation(x1 + mine * wild * .20f, .56f, -3.98f - wild * .10f);
         foreach (int e in (int[])[-1, 1]) { var grip = Grip(e, hub[fly.Pilot ? 1 : 0]); if (wild > .01f) grip = e * -mine > 0 ? grip * Matrix4x4.CreateTranslation(mine * wild * .4f, wild * .22f, wild * .12f) : Between(grip, Grip(-mine, hub[0]), wild); _his[(e + 1) / 2].Draw(scene, grip * at, Vector3.Transform(Vector3.Transform(new(e * .27f, -.46f, -.10f), seat), at), "bar", "loose", e * -mine > 0 ? wild : 0, rime, near: false); }
-        One(_body!, I(seat)); One(_head!, I(Matrix4x4.CreateRotationX(_nod - .05f) * Matrix4x4.CreateRotationY(-mine * (_turnHead + wild * .7f)) * seat));
+        Whole(_body!, I(seat)); Whole(_head!, I(Matrix4x4.CreateRotationX(_nod - .05f) * Matrix4x4.CreateRotationY(-mine * (_turnHead + wild * .7f)) * seat));
         // Breath, and what it leaves on the glass.
         _breath.Clear(); if (scene.Lighting is { } light) { float time = world.Tick / 60f + sight.Blend / 60; foreach (var (mouth, beat, off) in (ReadOnlySpan<(Vector3, float, float)>)[(new(mine * .56f, .50f, -4.30f), 3.4f, 0), (new(-mine * .48f, .44f, -4.10f), 2.9f, 1.3f)]) for (int k = 0; k < 9; k++) { float since = (time + off) % beat - k * .09f; if (since is < 0 or > 1.6f) continue; float share = since / 1.6f; var where = mouth + new Vector3(.03f * MathF.Sin(k * 2.1f) * (1 + share), -.03f + .10f * share, -.10f - .32f * MathF.Sqrt(share)); _breath.Add(new(Vector3.Transform(where, at), .07f + .26f * share, new(.80f, .84f, .90f), .055f * (1 - share), k * .11f, Wear: .4f + .5f * share, Start: light.EyeTime.W - since - .3f)); } _breath.Draw(scene); }
         float mist = .35f + .25f * MathF.Sin(world.Tick / 60f / 3.4f * MathF.Tau); _pane ??= Airframe.Glass(Planes.Glass(default)); var pane = Planes.Glass(new(Math.Clamp(.22f + .40f * p.Ice + .62f * fly.Rime, 0, 1), mist * (1 - fly.Rubs), 1, fly.Hole)); scene.Batches.Add(new(new Mesh(_pane.Vertices, _pane.Indices) { Shading = pane }, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });

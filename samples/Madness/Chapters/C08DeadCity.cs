@@ -1,3 +1,4 @@
+using Mantis.Rendering;
 using System.Numerics;
 
 namespace MantisProject;
@@ -29,14 +30,14 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     public override Beat[] Beats { get; } =
     [
         new("landing", new(3, 0, 6), 0, Landing, "city.rampart"),
-        new("down", new(30, 0, -132), 0, Down, "city.down"),
+        new("down", new(30, 0, -100), 0, Down, "city.down"),
         new("roofs", Roofs, 0, Over, "city.roofs"),
         new("alleys", Foot, 0, Alleys, "city.rope"),
         new("square", City(40, 118), 0, Fight, "city.fought"),
         new("arch", City(40, 150), 0, Archway, "city.in"),
     ];
 
-    private readonly Loose _loose = new(); private readonly Cyclopean _walls = new(); private Watcher? _watcher; private readonly int[] _stood = new int[15];
+    private readonly Loose _loose = new(); private readonly Cyclopean _walls = new(); private Watcher? _watcher; private (Being Body, Vector3 Door)? _still; private readonly int[] _stood = new int[15];
     private static readonly string Safe = "010" + "110" + "100" + "110" + "010";
     /// <summary>Where the stones come down, beside the way over the white ice.</summary>
     private static readonly Vector2[] Falling = [new(42.6f, 100.5f), new(41.2f, 103.5f), new(37.3f, 109.5f)];
@@ -45,16 +46,16 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         // The panes over the drowned street: white ice holds, clear ice does not.
         for (int row = 0; row < 5; row++) for (int c = 0; c < 3; c++) _loose.Add($"pane-{row * 3 + c}", City(36 + c * 2.7f, 96 + row * 3, Floor - .3f), City(38.65f + c * 2.7f, 98.95f + row * 3), Stuff.Ice, Safe[row * 3 + c] == '1' ? 2 : 1);
         for (int i = 0; i < 3; i++) _loose.Add($"roof-{i}", City(Falling[i].X - 1, Falling[i].Y - .8f, 3), City(Falling[i].X + 1, Falling[i].Y + .8f, 4.4f));
-        for (int i = 0; i < 5; i++) _loose.Add($"bridge-{i}", City(20 + i * 8, 147.3f, -8.4f), City(28 + i * 8, 144.7f, -7.5f)); for (int i = 0; i < 3; i++) _loose.Add($"bridge-pillar-{i}", City(39.2f, 146.8f, Floor + i * 1.85f), City(40.8f, 145.2f, Floor + 1.85f + i * 1.85f));
-        return [_walls, new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140)];
+        _loose.Add("late", City(38.4f, 93, 3), City(40.2f, 91.4f, 4.3f)); for (int i = 0; i < 5; i++) _loose.Add($"bridge-{i}", City(20 + i * 8, 147.3f, -8.4f), City(28 + i * 8, 144.7f, -7.5f)); for (int i = 0; i < 3; i++) _loose.Add($"bridge-pillar-{i}", City(39.2f, 146.8f, Floor + i * 1.85f), City(40.8f, 145.2f, Floor + 1.85f + i * 1.85f));
+        return [_walls, new Parked(), new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140)];
     }
 
     private void Lay(Level level)
     {
-        level.Land(Height, new(20, -400), 660, 2, (_, z) => z is < -150 and > Lip ? Stuff.Ice : Stuff.Snow); level.Stub(level.On(0, 0) + new Vector3(-1.4f, 0, -7), level.On(0, 0) + new Vector3(1.4f, 3, 7), Stuff.Metal);
+        level.Land(Height, new(20, -400), 660, 2, (x, z) => z is < -150 and > Lip && Range.Noise(x / 8 + 3, z / 19) + .35f * Range.Noise(x / 2.3f, z / 4) > .46f ? Stuff.Ice : Stuff.Snow); Planes.Lay(level, level.On(0, 0), 0, PlaneLook.Light);
         // Five points, three hundred feet from tip to tip, with walls five feet thick and eleven feet high. One gap to the south, one to the north.
-        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return Rampart + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); var m = level.On((p.X + q.X) / 2, (p.Z + q.Z) / 2); float half = (q - p).Length() / 2; level.Stub(m - new Vector3(half, 1, .75f), m + new Vector3(half, 3.3f, .75f), Stuff.Stone, MathF.Atan2(q.Z - p.Z, q.X - p.X)); }
-        foreach (var f in Fangs) { var at = level.On(f.X, f.Y); float r = f.Z * .8f; level.Stub(at - new Vector3(r, 2, r), at + new Vector3(r, 1.6f + f.Z * 1.3f, r), Stuff.Stone, f.X); }
+        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return Rampart + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); _walls.Wall(level, level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
+        foreach (var f in Fangs) { float r = f.Z * .8f; var turned = new Vector2(MathF.Cos(f.X), MathF.Sin(f.X)) * r; _walls.Wall(level, level.On, new Vector2(f.X, f.Y) - turned, new Vector2(f.X, f.Y) + turned, 1.6f + f.Z * 1.3f, r * 2, (int)f.X + 60, 0); }
         void Block(float x0, float x1, float v0, float v1, float top, Stuff stuff = Stuff.Stone, float low = Floor - 2) 
         {
             if (stuff is Stuff.Stone or Stuff.Rock) _walls.Add(level, City(x0, v1, low), City(x1, v0, top), Sheet + Floor, top > 2 && x0 != 49.05f); else level.Stub(City(x0, v1, low), City(x1, v0, top), stuff);
@@ -63,11 +64,22 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         Block(28, 44, 5, 22, 0); Block(35.2f, 36.8f, -1, 6, .1f, low: -.4f); Block(25, 43, 24.5f, 38.5f, .3f); Block(33.5f, 34.6f, 21, 25.5f, .25f, low: -.2f); Block(29, 47, 40, 56, .9f); Block(35.4f, 36.7f, 37.5f, 41, .6f, low: .1f); Block(31, 49, 64, 80, .9f);
         // Finials like bound sheaves, as tall as something that stands.
         foreach (var (x, v, y) in ((float, float, float)[])[(29, 20.5f, 0), (43, 7, 0), (26.5f, 26, .3f), (41.5f, 37, .3f), (30.5f, 54, .9f), (45.5f, 42, .9f), (45.5f, 54, .9f), (32.5f, 66, .9f), (47.5f, 78, .9f), (13, 14, 3), (58, 30, 5), (11, 48, 2.5f)]) _walls.Sheaf(level, City(x, v, y));
+        foreach (var f in Stones) _walls.Sheaf(level, level.On(f.X, f.Y));
         // Higher houses to both sides, the alley between two of them, the square and the wall with the archway.
         for (int k = 0; k < 4; k++) { Block(2, 22, 4 + k * 20, 20 + k * 20, 3 + k * 37 % 17); Block(52, 72, 3 + k * 20, 20 + k * 20, 5 + k * 53 % 21); Block(-24, -3, 6 + k * 21, 22 + k * 21, 12 + k * 31 % 23); Block(78, 98, 4 + k * 22, 22 + k * 22, 9 + k * 41 % 29); }
         Block(14, 36, 84, 124, 3); Block(44, 66, 84, 124, 5); Block(0, 20, 126, 166, 8); Block(60, 82, 126, 166, 11); Block(20, 49.05f, 164, 190, 9); Block(50.95f, 80, 164, 190, 14); Block(49.05f, 50.95f, 164, 190, 14, low: Floor + 3.05f); Block(-10, 14, 86, 122, 17); Block(66, 90, 88, 122, 19);
-        level.Ramp(City(23, 127), City(23, 143.6f, -7.5f), 3.6f, Stuff.Rock); Block(20, 26, 143.4f, 149, -7.5f, Stuff.Rock, -8.5f); Block(31, 33.5f, 133, 135.5f, Floor + 1.3f, Stuff.Rock); Block(51, 54, 136, 138, Floor + 1.1f, Stuff.Rock); Block(46, 48, 153, 155, Floor + 1.4f, Stuff.Rock);
+        _walls.Slope(level, City(23, 127), City(23, 143.6f, -7.5f), 3.6f); Block(20, 26, 143.4f, 149, -7.5f, Stuff.Rock, -8.5f); Heap(level);
+        Block(31, 33.5f, 133, 135.5f, Floor + 1.3f, Stuff.Rock); Block(51, 54, 136, 138, Floor + 1.1f, Stuff.Rock); Block(46, 48, 153, 155, Floor + 1.4f, Stuff.Rock);
         level.Zones.Add(new("alley", City(14, 125, -16), City(66, 80, 3), "alley") { Shelter = .8f }); level.Zones.Add(new("square", City(20, 164, -16), City(60, 125, 4), "alley") { Shelter = .5f }); level.Zones.Add(new("arch", City(49, 190, -16), City(51, 164, -10), "tunnel") { Shelter = 1 });
+    }
+
+    // What came down from the crests lies in the corners of the square.
+    private void Heap(Level level)
+    {
+        foreach (var (x, v, wide, n) in ((float, float, float, int)[])[(26, 158, 5, 13), (56.5f, 157.5f, 4, 9), (56.5f, 129.5f, 4, 9), (25, 129.5f, 3, 6)]) for (int i = 0; i < n; i++)
+        {
+            float H(int k) => Masonry.Hash((int)(x * 3) + i, (int)v, 3300 + k); float a = H(0) * 6.28f, r = MathF.Sqrt(H(1)) * wide * .5f, half = .35f + .75f * H(2) * H(2), up = MathF.Max(0, 1.5f - r * .8f) * H(3); var at = City(x + r * MathF.Sin(a), v + r * MathF.Cos(a), Floor + up); _walls.Add(level, at - new Vector3(half * 1.3f, .6f, half), at + new Vector3(half * 1.3f, half * 1.1f, half), -1000, false);
+        }
     }
 
     // Three of these fit in the bag, and what stays behind is not there when it is needed.
@@ -78,13 +90,20 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     ];
     public override void Set(World world)
     {
-        world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Axe, 0); foreach (var item in Load) if (world.Facts.Contains("city.took." + item.Id)) item.Give(world); world.Needs.Paper = 40;
+        (_third, _spare, _wiped, _still) = (null, null, false, null);         world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Axe, 0); foreach (var item in Load) if (world.Facts.Contains("city.took." + item.Id)) item.Give(world); world.Needs.Paper = 40;
         world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, 1, .4f)))).Follow(() => world.Hero.Feet, 2.6f);
     }
 
+    // The track of somebody who walks beside the player, only where the player does not look, and the standing stone that is none.
+    private sealed class Third(Vector3 at) { public Vector3 At = at; public int Steps; }
+    private Third? _third; private OldOne? _spare; private bool _wiped;
+    private static readonly Vector2[] Stones = [new(24.4f, -109), new(35.4f, -117), new(24, -125), new(36, -139)]; private static readonly Vector2 Spare = new(24.6f, -135);
     public override void Tick(World world)
     {
-        _watcher?.Tick(world); var feet = world.Hero.Feet; float v = Lip - feet.Z, y = feet.Y - Sheet; if (world.Role is Walk && v is > 95 and < 112 && y < Floor - 3 || world.Role is Walk && v is > .5f and < 80 && y < -6) { world.Lose("fell"); return; }
+        if (_third is { } third) { var way = world.Hero.Feet - third.At; way.Y = 0; float far = Exact.Length(way); if (far > .62f) { way = Exact.Scale(way, 1 / far); third.At = world.Hero.Feet; int n = third.Steps++; var side = new Vector3(-way.Z, 0, way.X); world.Say("print", world.Hero.Feet - Exact.Scale(way, 3.4f) + Exact.Scale(side, 1.7f + (n % 2) * .5f), way, 1, "nobody", "star"); } }
+        // Nobody sees it go.
+        if (_wiped && _spare is { } it2) { var to = it2.Feet - world.Hero.Feet; to.Y = 0; if (Vector3.Dot(world.Hero.Forward, to) < .45f * Exact.Length(to)) { world.Beings.Remove(it2); for (int i = 0; i < 12; i++) world.Say("print", it2.Feet + new Vector3(.3f * i + (i % 2) * .5f, 0, -1 - i * .9f), new(.3f, 0, -1), 1, "nobody", "star"); _spare = null; _wiped = false; } }
+        _watcher?.Tick(world); var feet = world.Hero.Feet; if (_still is { } it && feet.Z < it.Door.Z - 3.5f && world.Hero.Forward.Z < 0) { world.Beings.Remove(it.Body); world.Say("scrape", it.Door, Vector3.UnitX, .7f, "watcher", "ice"); _still = null; } float v = Lip - feet.Z, y = feet.Y - Sheet; if (world.Role is Walk && v is > 95 and < 112 && y < Floor - 3 || world.Role is Walk && v is > .5f and < 80 && y < -6) { world.Lose("fell"); return; }
         if (world.Role is not Walk || v is < 96 or > 111 || MathF.Abs(y - Floor) > .4f) return; int row = (int)((v - 96) / 3), c = Math.Clamp((int)((feet.X - 36) / 2.7f), 0, 2), at = row * 3 + c; if (row > 4 || Safe[at] == '1' || !_loose.Holds($"pane-{at}")) return;
         int stood = ++_stood[at]; if (stood is 6 or 26 or 44) world.Say("crack", feet, Vector3.UnitY, stood / 40f, "pane", "ice"); if (stood > 58) _loose.Drop(world, $"pane-{at}");
     }
@@ -96,14 +115,21 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         while (took < 3) { int before = took; string next = Load.First(i => !w.Facts.Contains("city.took." + i.Id)).Id; w.Aim($"Three things fit in the bag. {(took == 0 ? "" : took == 1 ? "Two more. " : "One more. ")}", handle: "take." + next); yield return () => took > before; }
         // A print in the snow, on the way that nobody has gone.
         var print = w.Level.On(38, -44); w.Level.Add(new("print", print + new Vector3(0, .15f, 0), "Kneel down to the mark in the snow") { Hold = 1, Grip = "wipe" }); w.Aim("Go to the star-shaped rampart", handle: "print"); yield return w.Done("print"); w.Speak(Lines08.Print);
-        var inside = w.Level.On(Rampart.X, Rampart.Z); w.Aim("Look at the star-shaped rampart", inside, way: [w.Level.On(37, -68)]); yield return w.Near(inside, 16); w.Speak(Lines08.Rampart); yield return w.Near(inside, 5); yield return w.Hush();
+        var inside = w.Level.On(Rampart.X, Rampart.Z); var me = (DeadCity)w.Chapter;
+        // They leave two tracks. Whoever turns round finds a third one beside them, and it ends a few steps behind.
+        me._third = new(w.Hero.Feet); w.Aim("Look at the star-shaped rampart", inside, way: [w.Level.On(37, -68)]); yield return w.Near(w.Level.On(37, -68), 4); w.Find<Person>("danforth")!.Stop(); w.Aim("Look back at your tracks", w.Level.On(38, -46)); yield return () => w.Hero.Forward.Z > .75f; me._third = null; w.Rest(); w.Say("hush", w.Hero.Feet, Vector3.UnitY, 4); w.Play("dread", .4f); yield return w.After(3.2f); w.Find<Person>("danforth")!.Follow(() => w.Hero.Feet, 2.6f);
+        w.Aim("Look at the star-shaped rampart", inside); yield return w.Near(inside, 16); w.Speak(Lines08.Rampart); yield return w.Near(inside, 5); yield return w.Hush();
         // Inside the star every step comes back from the walls. One comes back too much.
         w.Speak(Lines08.Steps); int still = 0; w.Rest(); yield return () => (still = w.Hero.Speed < .2f ? still + 1 : 0) > 50; var behind = w.Hero.Feet - Exact.Scale(w.Hero.Forward, 9); for (int i = 0; i < 3; i++) { w.Say("step", behind, Vector3.UnitY, .9f - i * .1f, "nobody", "snow"); yield return w.After(.55f); } yield return w.Hush();
     }
 
     private static IEnumerable<Func<bool>> Down(World w)
     {
-        w.Play("city", .5f); var brink = w.Level.On(Brink.X, Brink.Z); w.Aim("Look down at the city", brink); w.Speak(Lines08.Walk); yield return w.Near(brink, 1.5f);
+        w.Play("city", .5f); var brink = w.Level.On(Brink.X, Brink.Z); var me = (DeadCity)w.Chapter;
+        // Standing stones line the way to the edge, like bound sheaves. There is one more of them than there will be.
+        var spare = new OldOne("stone", w.Level.On(Spare.X, Spare.Y)); spare.Put(spare.Feet, MathF.PI * .8f); w.Bring(spare.Act("frozen")); me._spare = spare; var stone = w.Level.On(Stones[1].X, Stones[1].Y) + new Vector3(-.4f, 1.3f, 0);
+        w.Level.Add(new("stone", stone, "Wipe the snow off the standing stone") { Hold = 1.4f, Grip = "wipe" }); w.Aim("Look at the standing stones", handle: "stone"); yield return w.Done("stone"); me._wiped = true;
+        w.Aim("Look down at the city", brink); w.Speak(Lines08.Walk); yield return w.Near(brink, 1.5f);
         // The crust breaks, and the ice below it is as smooth as glass.
         var friend = w.Find<Person>("danforth")!; friend.Stop(); w.Say("crack", brink, Vector3.UnitY, 1, "crust", "ice"); w.Aim("Stop before the edge"); w.Play("danger", .8f); w.Be(new Slide(Height, Fangs, -535, Lip + .4f)); float along = brink.Z, fast = 3; float line = 34;
         yield return () =>
@@ -130,9 +156,14 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     private static IEnumerable<Func<bool>> Alleys(World w)
     {
         var me = (DeadCity)w.Chapter; w.Play("city", .3f); w.Speak(Lines08.Below); w.Aim("Cross the ice. The white ice holds", City(40, 116), way: [City(40, 92), City(40, 97.5f), City(39.2f, 100.5f), City(37.4f, 103.5f), City(37.6f, 106.5f), City(40, 109.5f), City(40, 112)]);
+        // Something stands in one of the doors. Whoever has gone past it and looks back finds the door empty.
+        var door = me._walls.Door(City(36, 90)); var still = new OldOne("door", door + new Vector3(-1.25f, 0, 0)); still.Put(still.Feet, MathF.PI / 2); w.Bring(still.Act("frozen")); me._still = (still, door);
+        // Somebody went in there, on five toes, and did not come out.
+        yield return w.After(.1f); for (int i = 0; i < 27; i++) { float t = i / 26f; var at = Exact.Lerp(City(41, 116), door + new Vector3(.6f, 0, 0), t); at.X += 3 * t * (1 - t); w.Say("print", at + new Vector3(i % 2 * .5f - .25f, 0, 0), new(-t * t, 0, 1), 1, "nobody", "star"); }
         // It is above them, and it lets stones fall.
         for (int i = 0; i < 3; i++) { float from = 97 + i * 3.6f; yield return () => Lip - w.Hero.Feet.Z > from || Lip - w.Hero.Feet.Z > 112; var at = City(Falling[i].X, Falling[i].Y); w.Say("scrape", at + new Vector3(0, 18, 0), -Vector3.UnitY, 1, "watcher", "stone"); yield return w.After(.5f); me._loose.Drop(w, $"roof-{i}", new(0, -2, 0)); yield return w.After(1.6f); int hit = (int)((Falling[i].Y - 96) / 3) * 3 + (int)((Falling[i].X - 36) / 2.7f); if (me._loose.Drop(w, $"pane-{hit}")) w.Say("smash", at, Vector3.UnitY, 1, "pane", "ice"); }
-        yield return w.Near(City(40, 116), 3); w.Rest(); yield return w.Hush();
+        // The wind stops as if somebody held their breath. Then one more stone comes down, where the player was a moment ago.
+        yield return w.Near(City(40, 115), 3); w.Say("hush", w.Hero.Feet, Vector3.UnitY, 5); w.Rest(); yield return w.After(3); me._loose.Drop(w, "late", new(0, -2, 0)); yield return w.After(1.5f); yield return w.Hush();
     }
 
     private static IEnumerable<Func<bool>> Fight(World w)
@@ -156,5 +187,17 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         for (int i = 0; i < 2; i++) { w.Say("step", City(40, 112), Vector3.UnitY, 1, "nobody", "ice"); yield return w.After(.6f); }
     }
 
-    private static IEnumerable<Func<bool>> Archway(World w) { w.Play("wonder", .4f); w.Aim("Look for an open door", Arch); yield return w.Near(Arch, 5); w.Speak(Lines08.Arch); w.Level.Add(new("paper", Arch + new Vector3(-1.4f, 1.1f, 0), "Drop a piece of paper", x => x.Needs.Paper--) { Grip = "write" }); w.Aim("Drop a piece of paper", handle: "paper"); yield return w.Done("paper"); w.Aim("Go in", City(50, 174)); yield return w.Near(City(50, 174), 2); w.Rest(); }
+    private static IEnumerable<Func<bool>> Archway(World w)
+    {
+        w.Play("wonder", .4f); w.Aim("Look for an open door", Arch); yield return w.Near(Arch, 15);
+        // They stop. Somebody above the arch stops a little later.
+        w.Rest(); w.Speak(Lines08.Quiet); int still = 0; yield return () => (still = w.Hero.Speed < .2f ? still + 1 : 0) > 40; w.Say("hush", w.Hero.Feet, Vector3.UnitY, 5); for (int i = 0; i < 4; i++) { w.Say("step", City(43 + i * 1.5f, 165, 9), Vector3.UnitY, 1 - i * .1f, "nobody", "stone"); yield return w.After(.7f); } yield return w.Hush(); w.Aim("Look for an open door", Arch); yield return w.Near(Arch, 5); w.Speak(Lines08.Arch); w.Level.Add(new("paper", Arch + new Vector3(-1.4f, 1.1f, 0), "Drop a piece of paper", x => x.Needs.Paper--) { Grip = "write" }); w.Aim("Drop a piece of paper", handle: "paper"); yield return w.Done("paper"); w.Aim("Go in", City(50, 174)); yield return w.Near(City(50, 174), 2); w.Rest();
+    }
+}
+
+/// <summary>The plane that brought them, on its skis at the edge of the city.</summary>
+internal sealed class Parked : Place
+{
+    public override void Lay(World world, Level level) { }
+    public override void Draw(Scene scene, World world, in Sight sight) { if (sight.Eye.LengthSquared() < 400 * 400) Planes.Draw(scene, Planes.Standing(world.Level.On(0, 0), 0), PlaneLook.Light); }
 }

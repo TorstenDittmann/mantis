@@ -31,6 +31,9 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
         return (new(x * sign, y), new(nx * sign, ny));
     }
 
+    /// <summary>The outline of a tunnel by metres around from the middle of the floor, 7.98 to each side: to the side and up, and the way out of the rock.</summary>
+    public static (Vector2 At, Vector2 In) Outline(float w) => Rim(w);
+
     // Long shallow swellings, as a river leaves them in its bed. The floor has less of them.
     private static float Swell(float s, float w)
     {
@@ -95,6 +98,15 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
 
     // Slime hangs from the roof in threads, most of them where an arch gives it an edge to hang from.
     private Batch? _threads;
+    /// <summary>A thread of slime that hangs from the origin, one long and with a drop at its end.</summary>
+    public static Mesh Thread { get; } = Drip();
+    private static Mesh Drip()
+    {
+        // From the root down: wide, thin, and a drop at the end. The unit is one long.
+        (float Y, float R)[] shape = [(.02f, 2.1f), (-.02f, 1.25f), (-.07f, .74f), (-.17f, .42f), (-.36f, .26f), (-.62f, .17f), (-.80f, .19f), (-.89f, .34f), (-.94f, .46f), (-.98f, .36f), (-1, 0)]; const int Sides = 9; var points = new List<Vertex>(); var order = new List<uint>();
+        for (int r = 0; r < shape.Length; r++) for (int k = 0; k <= Sides; k++) { var (sin, cos) = MathF.SinCos(k * MathF.Tau / Sides); points.Add(new(new(sin * shape[r].R, shape[r].Y, cos * shape[r].R), Vector3.Normalize(new Vector3(sin, r < 3 ? -.7f : r > 8 ? -.9f : 0, cos)), Vector4.One, new(k / (float)Sides, r / 10f))); if (r + 1 < shape.Length && k < Sides) { uint a = (uint)(r * (Sides + 1) + k), b = a + (uint)Sides + 1; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } }
+        return new([.. points], [.. order]) { Material = new PbrMaterial(new(.030f, .034f, .022f, 1), 0, .04f) { Translucency = new(.10f, .11f, .06f) } };
+    }
     private void Hang()
     {
         var random = new Mason(733); var all = new List<Instance>();
@@ -103,10 +115,7 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
             float s = from + random.Next() * (to - from), w = (random.Next() - .5f) * 6.4f + Around / 2; if (random.Next() < .72f) s = MathF.Round(s / Bay) * Bay + random.Next(.12f, .34f) * (random.Next() < .5f ? -1 : 1); if (s < from + 1 || s > to - 1) continue; if (w > Around / 2) w -= Around;
             if (SeededNoise.Fractal(new Vector2(s * .8f, w * .5f), 2, 505) < -.12f) continue; float long_ = .09f + .55f * MathF.Pow(random.Next(), 3), thick = .018f + .020f * random.Next(); var p = Point(s, w) + new Vector3(0, .008f, 0); all.Add(new(Matrix4x4.CreateScale(thick, long_, thick) * Matrix4x4.CreateRotationY(random.Next() * 6) * Matrix4x4.CreateTranslation(p), new(.9f + .2f * random.Next(), 1, 1, 1)));
         }
-        // From the root down: wide, thin, and a drop at the end. The unit is one long.
-        (float Y, float R)[] shape = [(.02f, 2.1f), (-.02f, 1.25f), (-.07f, .74f), (-.17f, .42f), (-.36f, .26f), (-.62f, .17f), (-.80f, .19f), (-.89f, .34f), (-.94f, .46f), (-.98f, .36f), (-1, 0)]; const int Sides = 9; var points = new List<Vertex>(); var order = new List<uint>();
-        for (int r = 0; r < shape.Length; r++) for (int k = 0; k <= Sides; k++) { var (sin, cos) = MathF.SinCos(k * MathF.Tau / Sides); points.Add(new(new(sin * shape[r].R, shape[r].Y, cos * shape[r].R), Vector3.Normalize(new Vector3(sin, r < 3 ? -.7f : r > 8 ? -.9f : 0, cos)), Vector4.One, new(k / (float)Sides, r / 10f))); if (r + 1 < shape.Length && k < Sides) { uint a = (uint)(r * (Sides + 1) + k), b = a + (uint)Sides + 1; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } }
-        _threads = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.030f, .034f, .022f, 1), 0, .04f) { Translucency = new(.10f, .11f, .06f) } }, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
+        _threads = new(Thread, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
     }
 
     /// <summary>A picture of the slate: "bore" with its colour or with its slope and height, "borewear" with how rough it is, or "borefine" for a close look.</summary>

@@ -15,7 +15,7 @@ internal static class LabTent
     public static readonly Vector3 Lantern = new(0, 2.32f, .15f), Bench = new(-.42f, 1.02f, -2.56f), Fire = new(-1.40f, .42f, 2.02f);
 
     /// <summary>The table is this much lower than others, because what lies on it is so high.</summary>
-    public const float Low = .37f;
+    public const float Low = .37f, Top = 1 - Low;
 
     private static Matrix4x4 At(float x, float y, float z, float turn = 0, float pitch = 0, float roll = 0) => Matrix4x4.CreateFromYawPitchRoll(turn, pitch, roll) * Matrix4x4.CreateTranslation(x, y, z);
     private static float Hash(int a, int b = 0) => Maker.Hash(a, b);
@@ -27,6 +27,8 @@ internal static class LabTent
 
     /// <summary>Both lamps. They throw no shadow of themselves, because their flame stands in the middle of them.</summary>
     public static Maker Hanging() { var m = new Maker(); Hurricane(m, Matrix4x4.CreateTranslation(Lantern), 1); var top = Lantern + new Vector3(0, .2f, 0); m.Add(Finish.Iron, Solid.Tube(Curve.Through([top + new Vector3(-.012f, .022f, 0), top + new Vector3(-.010f, .004f, 0), top + new Vector3(.004f, -.004f, 0), top + new Vector3(.013f, .008f, 0), top + new Vector3(.004f, .03f, 0), top + new Vector3(0, .07f, 0)]), .0032f, sides: 7), Matrix4x4.Identity, Iron); m.Rope(top + new Vector3(0, .055f, 0), top + new Vector3(0, .33f, 0), 0, .005f); return m; }
+    /// <summary>The same lantern around its own flame, for whoever carries it.</summary>
+    public static Maker Held() { var m = new Maker(); Hurricane(m, Matrix4x4.CreateTranslation(0, -.05f, 0), .9f); return m; }
     public static Maker Standing() { var m = new Maker(); Hurricane(m, At(Bench.X, Bench.Y - .15f + .17f * .8f, Bench.Z, .4f), .8f); return m; }
     /// <summary>The gusts shake the ridge, the lantern swings under it, and every shadow in the tent goes along.</summary>
     public static Matrix4x4 Swing(float seconds)
@@ -35,12 +37,12 @@ internal static class LabTent
         var pivot = new Vector3(Lantern.X, 2.86f, Lantern.Z); return Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationZ(a) * Matrix4x4.CreateRotationX(b) * Matrix4x4.CreateTranslation(pivot);
     }
     /// <summary>What lights it: the lantern, the lamp on the bench, the stove, and what the canvas sends back.</summary>
-    public static void Light(List<LocalLight> to, Vector3 at, float seconds)
+    public static void Light(List<LocalLight> to, Vector3 at, float seconds, float glow)
     {
         float a = 1 + .035f * MathF.Sin(seconds * 9) + .03f * MathF.Sin(seconds * 23), b = 1 + .05f * MathF.Sin(seconds * 7 + 2) + .04f * MathF.Sin(seconds * 19 + 1), c = 1 + .16f * MathF.Sin(seconds * 5) + .1f * MathF.Sin(seconds * 13 + 3);
-        to.Add(LocalLight.Point(at + Vector3.Transform(Lantern + new Vector3(0, -.035f, 0), Swing(seconds)), new Vector3(1, .60f, .27f) * (7 * a), 9, shadows: true)); to.Add(LocalLight.Point(at + Bench + new Vector3(0, .02f, 0), new Vector3(1, .57f, .24f) * (2.6f * b), 6, shadows: true)); to.Add(LocalLight.Point(at + Fire + new Vector3(.12f, .02f, -.12f), new Vector3(1, .30f, .08f) * (2.2f * c), 4.5f));
-        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.5f, 1.55f, .9f), new(-1.5f, 1.5f, -.4f), new(.9f, 1.4f, -1.9f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .66f, .38f) * (1.3f * a), 5.5f)); // Light from the canvas and the floor reaches below the table too.
-        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.05f, .75f, .95f), new(.55f, .55f, -1.75f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .62f, .34f) * (.75f * a), 3.2f));
+        to.Add(LocalLight.Point(at + Vector3.Transform(Lantern + new Vector3(0, -.035f, 0), Swing(seconds)), new Vector3(1, .60f, .27f) * (7 * a * glow), 9, shadows: true)); to.Add(LocalLight.Point(at + Bench + new Vector3(0, .02f, 0), new Vector3(1, .57f, .24f) * (2.6f * b * glow), 6, shadows: true)); to.Add(LocalLight.Point(at + Fire + new Vector3(.12f, .02f, -.12f), new Vector3(1, .30f, .08f) * (2.2f * c), 4.5f));
+        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.5f, 1.55f, .9f), new(-1.5f, 1.5f, -.4f), new(.9f, 1.4f, -1.9f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .66f, .38f) * (1.3f * a * glow), 5.5f)); // Light from the canvas and the floor reaches below the table too.
+        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.05f, .75f, .95f), new(.55f, .55f, -1.75f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .62f, .34f) * (.75f * a * glow), 3.2f));
     }
 
     // ---- The tent itself
@@ -73,7 +75,7 @@ internal static class LabTent
         void Boards(float x, float z, int n, float length, float turn) { for (int i = 0; i < n; i++) { float a = (i - (n - 1) / 2f) * .135f, h = .012f * Hash(i, (int)(x * 9)); var q = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, 0, z); Vector3 P(float p, float y, float r) => Vector3.Transform(new(p, y, r), q); m.Beam(Finish.Planks, P(a, .105f + h, -length / 2 + .03f * Hash(i, 7)), P(a, .105f + h * .3f, length / 2 - .04f * Hash(i, 8)), .118f, .024f, Deal * (.55f + .25f * Hash(i, 3))); } foreach (float r in (ReadOnlySpan<float>)[-.4f, .4f]) { var q = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, 0, z); m.Beam(Finish.Timber, Vector3.Transform(new(-n * .07f, .075f, r * length), q), Vector3.Transform(new(n * .07f, .075f, r * length), q), .05f, .035f, Deal * .5f); } }
         Boards(1.32f, .3f, 5, 1.75f, .02f); Boards(-1.12f, .05f, 5, 1.9f, -.03f);
         // Snow that boots have carried in, along the walls and at the door.
-        foreach (var (a, b, h, w, s) in ((Vector3, Vector3, float, float, int)[])[(new(-2.25f, .02f, -2.9f), new(-2.25f, .02f, 2.9f), .13f, .22f, 3), (new(2.25f, .02f, 2.9f), new(2.25f, .02f, -2.9f), .12f, .2f, 5), (new(-2.2f, .02f, -2.95f), new(2.2f, .02f, -2.95f), .16f, .24f, 8), (new(-.7f, .03f, 2.75f), new(.75f, .03f, 2.8f), .05f, .35f, 11)]) m.Bank(a, b, h, w, s);
+        foreach (var (a, b, h, w, s) in ((Vector3, Vector3, float, float, int)[])[(new(-2.25f, .02f, -2.9f), new(-2.25f, .02f, 2.9f), .13f, .22f, 3), (new(2.25f, .02f, 2.9f), new(2.25f, .02f, -2.9f), .12f, .2f, 5), (new(-2.2f, .02f, -2.95f), new(2.2f, .02f, -2.95f), .16f, .24f, 8), (new(-.7f, .03f, 2.75f), new(.75f, .03f, 2.8f), .05f, .35f, 11)]) m.Bank(a - new Vector3(0, .035f, 0), b - new Vector3(0, .035f, 0), h, w, s);
     }
 
     // What he has drawn since noon hangs on the gable behind the bench and on the pole, each held by a pin.
@@ -162,7 +164,7 @@ internal static class LabTent
     /// <summary>A storm lantern: a tank, a burner, a globe between two wires that are also its pipes, a hood and a ring.</summary>
     public static void Hurricane(Maker m, Matrix4x4 to, float size)
     {
-        var at = Matrix4x4.CreateTranslation(0, -.17f, 0) * Matrix4x4.CreateScale(size) * to; var paint = Maker.Tone(0x46563f);
+        var at = Matrix4x4.CreateTranslation(0, -.17f, 0) * Matrix4x4.CreateScale(size) * to; var paint = Maker.Tone(0x1c2320);
         m.Add(Finish.Enamel, Solid.Turned([new(.002f, 0), new(.062f, 0), new(.072f, .006f), new(.076f, .016f), new(.076f, .034f), new(.071f, .046f), new(.052f, .056f), new(.03f, .062f), new(.03f, .070f), new(.002f, .070f)], 40), at, paint).Add(Finish.Brass, Solid.Turned([new(.002f, .068f), new(.026f, .068f), new(.030f, .074f), new(.030f, .086f), new(.024f, .092f), new(.02f, .104f), new(.012f, .110f), new(.002f, .110f)], 28), at, Brass);
         m.Add(Finish.Brass, Solid.Cylinder(.013f, .014f, 18), Matrix4x4.CreateTranslation(.045f, .062f, .02f) * at, Brass).Add(Finish.Iron, Solid.Turned([new(.034f, .088f), new(.047f, .088f), new(.049f, .092f), new(.047f, .096f), new(.034f, .096f)], 32, ring: true), at, Iron);
         m.Add(Finish.Enamel, Solid.Turned([new(.030f, .212f), new(.046f, .214f), new(.050f, .222f), new(.043f, .236f), new(.030f, .246f), new(.030f, .262f), new(.040f, .268f), new(.040f, .276f), new(.026f, .288f), new(.002f, .291f)], 36), at, paint * .8f);
@@ -210,7 +212,7 @@ internal static class LabTent
         for (int i = 0; i < 6; i++) { float w = .028f + .022f * Hash(i, 4), h = .2f + .05f * Hash(i, 5), z = -.02f - i * .047f; bool leans = i == 5; Book(m, At(-2.10f, top, z - .02f * (leans ? 1 : 0), 0, leans ? -.22f : 0), w, h, .15f, Vector3.Lerp(Hide, Blue, Hash(i, 6) > .6f ? .9f : .15f * Hash(i, 7))); }
         Pail(m, At(-1.45f, .045f, -2.55f, 1), .16f, .3f, Steel * .7f, Finish.Steel, .1f);
     }
-    private static void Book(Maker m, Matrix4x4 at, float wide, float high, float deep, Vector3 tone)
+    public static void Book(Maker m, Matrix4x4 at, float wide, float high, float deep, Vector3 tone)
     {
         m.Add(Finish.Leather, Solid.RoundedBox(new(deep, high, .004f), .0015f, 2), Matrix4x4.CreateTranslation(0, high / 2, -wide / 2) * at, tone).Add(Finish.Leather, Solid.RoundedBox(new(deep, high, .004f), .0015f, 2), Matrix4x4.CreateTranslation(0, high / 2, wide / 2) * at, tone).Add(Finish.Leather, Solid.Cylinder(wide / 2 + .002f, high, 16), Matrix4x4.CreateScale(.4f, 1, 1) * Matrix4x4.CreateTranslation(deep / 2, high / 2, 0) * at, tone).Add(Finish.Paper, Solid.Box(new(deep - .01f, high - .012f, wide - .005f)), Matrix4x4.CreateTranslation(-.002f, high / 2, 0) * at, Leaf * .8f);
         foreach (float y in (ReadOnlySpan<float>)[.2f, .38f, .62f, .8f]) m.Add(Finish.Brass, Solid.Torus(wide / 2 + .002f, .0012f, 16, 5), Matrix4x4.CreateScale(.42f, 1, 1) * Matrix4x4.CreateTranslation(deep / 2, high * y, 0) * at, Brass * .7f);
@@ -228,7 +230,7 @@ internal static class LabTent
         m.Add(Finish.Timber, Solid.Cylinder(.0035f, .15f, 6), Matrix4x4.CreateRotationZ(1.57f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(.05f, .018f, .06f) * at, Maker.Tone(0xa8401c));
     }
 
-    private static void Microscope(Maker m, Matrix4x4 at)
+    public static void Microscope(Maker m, Matrix4x4 at)
     {
         // A horseshoe foot, a pillar, an arm that is a bow, the tube with its two lenses, a stage and a mirror.
         m.Add(Finish.Iron, Solid.RoundedBox(new(.034f, .022f, .13f), .008f, 3), Matrix4x4.CreateTranslation(-.038f, .011f, -.01f) * at, Iron).Add(Finish.Iron, Solid.RoundedBox(new(.034f, .022f, .13f), .008f, 3), Matrix4x4.CreateTranslation(.038f, .011f, -.01f) * at, Iron).Add(Finish.Iron, Solid.RoundedBox(new(.11f, .024f, .045f), .009f, 3), Matrix4x4.CreateTranslation(0, .012f, .06f) * at, Iron).Add(Finish.Brass, Solid.Cylinder(.012f, .075f, 20), Matrix4x4.CreateTranslation(0, .06f, .055f) * at, Brass);
@@ -259,7 +261,7 @@ internal static class LabTent
     private static IEnumerable<Vector2> Teeth() { yield return new(-.2f, .02f); for (int i = 0; i < 40; i++) { float x = -.2f + i * .0085f; bool gone = Hash(i, 77) < .38f; yield return new(x, gone ? .002f : -.004f); yield return new(x + .006f, .001f + (gone ? .002f : 0)); } yield return new(.15f, .001f); yield return new(.15f, .04f); yield return new(.0f, .046f); yield return new(-.18f, .036f); }
 
     // A petrol drum with a door cut into it, and its pipe through a plate in the roof.
-    private static void Stove(Maker m)
+    public static void Stove(Maker m)
     {
         var at = At(1.62f, .14f, -2.25f, .75f); var rust = Maker.Tone(0x3c2a22); foreach (float x in (ReadOnlySpan<float>)[-.18f, .18f]) foreach (float z in (ReadOnlySpan<float>)[-.15f, .15f]) m.Add(Finish.Iron, Solid.Cylinder(.014f, .2f, 10), Matrix4x4.CreateTranslation(x, 0, z) * at, Iron);
         m.Add(Finish.Iron, Solid.Turned([new(.004f, .04f), new(.24f, .04f), new(.25f, .05f), new(.25f, .24f), new(.258f, .25f), new(.25f, .26f), new(.25f, .47f), new(.258f, .48f), new(.25f, .49f), new(.25f, .66f), new(.262f, .67f), new(.262f, .69f), new(.24f, .695f), new(.004f, .695f)], 48), at, rust); m.Add(Finish.Iron, Solid.Turned([new(.05f, .695f), new(.105f, .695f), new(.108f, .702f), new(.06f, .706f), new(.05f, .706f)], 32, ring: true), at, Iron);

@@ -73,6 +73,12 @@ static class Pipes
         return y;
     }
 
+    /// <summary>The wind over the mouths of the caves. It is always the same recording, so that one knows it again.</summary>
+    private static Stereo Wind()
+    {
+        var d = new Dice(1931); var y = Choir(d, Home, 1.75, .55, .08, .05, .55, attack: .08); var air = Tapes.Mono(500763, 1.6, 6); double end = y.Seconds; return y.Add(air.Low(1600).Shape(t => Pow(Sin(PI * Clamp(t / Min(end, 5), 0, 1)), 1.5)).Even(), 0, .4);
+    }
+
     /// <summary>What has the call from them. Beasts and pipes at once, with a throat too large for it.</summary>
     public static Stereo Throat(Dice dice, double low, double pace = 1.15, double rage = .5)
     {
@@ -106,7 +112,9 @@ static class Pipes
         book.Said("say_c04.last.3", d => close.Around(Choir(d, Home, 1.04, .5, .05, .03, .7), .16, .8), -19, 4);
         book.Said("say_c11.answer", d => cave.Around(Choir(d, Home, 1.18, .35, .07, .05, .6, attack: .1), .35, 3), -21, 4);
         book.Said("say_c11.voice", d => peaks.Around(Throat(d, Home - 12, 1.45, .2).Dark(900), 1.5, 6, .15), -22, 4);
-        book.Said("say_c13.voice", d => { var x = new Stereo(5.2).Add(Throat(d, Home, 1, .9), 0).Add(Throat(d, Home + 2.4, .92, 1), 2.15); return cave.Around(x, .5, 3); }, -13, 5);
+        // First it is only the wind, note for note as it played in the caves of the pass. Then the same notes have a throat.
+        book.Said("say_c13.voice", d => { var x = new Stereo(8.6).Add(Wind().Dark(3200), 0, .55).Add(Wind(), 3.5, .5).Add(Throat(d, Home, 1.75, .35), 3.5, .8).Add(Throat(d, Home, 1.1, 1), 6.4, 1.25).Each(c => c.Shape(t => Dsp.Ease((8.7 - t) / .7))); return cave.Around(x, .3, 1.4); }, -13, 5);
+        book.Said("wind_calls", _ => peaks.Around(Wind(), .28, 5, .9), -17, 4);
         // The wireless: twice in exactly the same way.
         foreach (string id in new[] { "c05.signal", "c05.signal.4" }) book.Said("say_" + id, _ => { var d = new Dice(5); var x = Mono(Choir(d, Home + 12, 1.1, .1, .05, .03, .3)); return Radio.Air(x, d, .5, 1.1, 1.2); }, -20, 4);
 
