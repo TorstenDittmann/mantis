@@ -131,9 +131,130 @@ internal static partial class Program
     [JSExport]
     public static int Updates() => Renderer.Host.LiveProbeUpdates;
 #else
+    // What the light adds to a frame of a hall with columns: at rest, while its lamp switches all the time, and with the
+    // same probes from a bake, which surfaces read the same way. A plain
+    // hall has only blocks. A dense one has 2,000 objects and nearly as many triangles as the light takes.
+    // "measure" WIDTH HEIGHT FRAMES.
+    private static void Measure(int width, int height, int frames)
+    {
+        foreach (var (hall, half, spacing, dense) in new[]
+            { ("small", 4f, 1f, false), ("small", 4f, 1f, true), ("medium", 8f, 1f, false), ("medium", 8f, 1f, true), ("large", 27f, 1f, true) })
+        {
+            using var host = new NativeHost(width, height, true, "Live", "review") { ProfileFrames = true };
+            var light = new LiveLight(new(new(-half + .3f, .3f, -half + .3f), new(half - .3f, 3.7f, half - .3f)), spacing);
+            var batches = Hall(half, dense);
+            var lamp = LocalLight.Point(new(.5f, 3, .5f), new(20, 17, 12), half * 1.5f);
+            var (baked, _) = LightBaker.Bake(new LightBake("hall") { LocalLights = [lamp], ProbeSpacing = spacing, ProbeVolume = light.Box, Bounces = 1, Samples = 16 }
+                .Add(batches, lightmap: false));
+            int tick = 0;
+            foreach (var (mode, live, busy) in new[] { ("without", false, false), ("rest", true, false), ("busy", true, true), ("baked", false, false), ("without again", false, false), ("rest again", true, false), ("baked again", false, false) })
+            {
+                double first = 0;
+                List<double> frame = [], submit = [], compute = [], gpu = [];
+                long updates = 0;
+                // The light comes to rest and the GPU times arrive during the first frames. 512 probes trace in each.
+                int settle = 150 + (live ? light.Probes * 70 / 512 : 0);
+                for (int i = -settle; i < frames; i++)
+                {
+                    tick++;
+                    float on = busy && tick / 20 % 2 == 1 ? .2f : 1;
+                    var eye = new Vector3(-half + 1, 2, half - 1);
+                    var scene = new Scene
+                    {
+                        ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 1.2f, 0), Vector3.UnitY)
+                            * Matrix4x4.CreatePerspectiveFieldOfView(1.05f, width / (float)height, .1f, 120),
+                        Lighting = new(Matrix4x4.Identity, new(eye, tick / 60f), new(Sun, 1), default, default), SunLight = default, HdrExposure = 0,
+                        LocalLights = [lamp with { Intensity = lamp.Intensity * on }], LiveLight = live ? light : null,
+                        BakedLight = mode.StartsWith("baked") ? baked : null
+                    };
+                    scene.Batches.AddRange(batches);
+                    host.Draw(scene);
+                    var t = host.LastTimings;
+                    if (i == -settle) first = t.SubmissionMs + t.WaitMs;
+                    if (i < 0) continue;
+                    updates += host.LiveProbeUpdates;
+                    frame.Add(t.SubmissionMs + t.WaitMs);
+                    submit.Add(t.SubmissionMs);
+                    if (host.GpuTimingStatus != "timestamps") continue;
+                    compute.Add(host.GpuStageMs(FrameStage.Compute) ?? 0);
+                    gpu.Add(host.TimedStages.Sum(s => host.GpuStageMs(s) ?? 0));
+                }
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    hall, dense, mode, driver = host.Driver, probes = host.LiveProbes, objects = host.LiveGeometry.Objects, triangles = host.LiveGeometry.Triangles,
+                    bytes = host.LiveLightBytes, updates = updates / (double)frames, firstMs = Math.Round(first, 2), frameMs = Spread(frame),
+                    submitMs = Spread(submit), computeMs = Spread(compute), gpuMs = Spread(gpu),
+                    loss = Math.Round(host.GpuStageLoss(FrameStage.Compute), 3)
+                }));
+            }
+        }
+
+        // Median, 95th percentile and worst.
+        static double[] Spread(List<double> values)
+        {
+            if (values.Count == 0) return [];
+            values.Sort();
+            return [.. new[] { .5, .95, 1 }.Select(p => Math.Round(values[Math.Max(0, (int)Math.Ceiling(p * values.Count) - 1)], 3))];
+        }
+    }
+
+    private static Batch[] Hall(float half, bool dense)
+    {
+        var batches = new List<Batch>
+        {
+            new(Ground, [Block(new(-half, -.3f, -half), new(half, 0, half))]),
+            new(White,
+            [
+                Block(new(-half, 4, -half), new(half, 4.3f, half)), Block(new(-half, 0, -half - .3f), new(half, 4, -half)),
+                Block(new(-half, 0, half), new(half, 4, half + .3f)), Block(new(-half - .3f, 0, -half), new(-half, 4, half))
+            ]),
+            new(Red, [Block(new(half, 0, -half), new(half + .3f, 4, half))])
+        };
+        // Objects stand on a square grid. In a dense hall every fiftieth is a finely divided ball.
+        int count = dense ? 2000 : 24, side = (int)Math.Ceiling(Math.Sqrt(count));
+        var blocks = new List<Instance>();
+        for (int i = 0; i < count; i++)
+        {
+            float x = ((i % side + .5f) / side * 2 - 1) * (half - .5f), z = ((i / side + .5f) / side * 2 - 1) * (half - .5f), r = half * .6f / side;
+            var place = Block(new(x - r, 0, z - r), new(x + r, .6f + i % 7 * .3f, z + r));
+            if (dense && i % 50 == 25) batches.Add(new(Ball(32, i / 50), [place]));
+            else blocks.Add(place);
+        }
+        batches.Add(new(White, [.. blocks]));
+        return [.. batches];
+    }
+
+    // A bumpy ball in a unit cube, of 6 * cells * cells triangles.
+    private static Mesh Ball(int cells, int seed)
+    {
+        var vertices = new List<Vertex>();
+        var indices = new List<uint>();
+        int around = cells * 2, rings = cells * 3 / 2;
+        for (int y = 0; y <= rings; y++)
+            for (int x = 0; x <= around; x++)
+            {
+                float a = MathF.Tau * x / around, b = MathF.PI * y / rings;
+                var n = new Vector3(MathF.Sin(b) * MathF.Cos(a), MathF.Cos(b), MathF.Sin(b) * MathF.Sin(a));
+                float r = .44f + .05f * MathF.Sin(n.X * 9 + seed) * MathF.Sin(n.Y * 8 + n.Z * 5);
+                vertices.Add(new(n * r, n, Vector4.One, new Vector2(x / (float)around, y / (float)rings)));
+            }
+        for (int y = 0; y < rings; y++)
+            for (int x = 0; x < around; x++)
+            {
+                uint a = (uint)(y * (around + 1) + x), b = a + 1, c = a + (uint)around + 1, d = c + 1;
+                indices.AddRange([a, b, d, a, d, c]);
+            }
+        return new([.. vertices], [.. indices]) { Material = new PbrMaterial(new(.7f, .6f + seed % 4 * .08f, .5f, 1), 0, .8f) };
+    }
+
     // WIDTH HEIGHT, then one array of twelve numbers per shot. An empty array resets the history.
     public static void Main(string[] args)
     {
+        if (args[0] == "measure")
+        {
+            Measure(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3]));
+            return;
+        }
         for (int place = 0; place < Names.Length; place++)
         {
             var bake = new LightBake(Names[place])
