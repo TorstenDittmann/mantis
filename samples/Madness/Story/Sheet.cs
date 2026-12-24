@@ -53,6 +53,9 @@ internal sealed class Sheet
 
     private void Add(float time, Action<float, float> mark) => _marks.Add((time, mark));
 
+    /// <summary>The hand rests.</summary>
+    public void Wait(float seconds) => Add(seconds, (_, _) => { });
+
     /// <summary>Set all marks in their order. Nothing can be added afterwards.</summary>
     public Sheet Finish()
     {
