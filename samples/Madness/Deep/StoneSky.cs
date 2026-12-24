@@ -69,7 +69,7 @@ internal sealed class StoneSky(Vector3 middle, float wide, float high)
         float step = _then < 0 ? 0 : Math.Clamp(sight.Seconds - _then, 0, .1f); _then = sight.Seconds; float time = sight.Seconds; var beam = world.Hero.Limbs.Beam(world, sight); bool on = world.Hero.Lit;
         float all = Glow(_stars, _held, _now); Glow(_lines, _heldLines, _nowLines);
         // What they give back falls on the floor. The more of the sky somebody has woken, the more of the room there is to see.
-        sight.Lights.Add(LocalLight.Point(middle + new Vector3(0, high * .16f, 0), new Vector3(.52f, .68f, .88f) * (34 + MathF.Min(150, all * .9f)), 30) with { Scatter = 0, Specular = 0 });
+        sight.Lights.Add(LocalLight.Point(middle + new Vector3(0, high * .16f, 0), new Vector3(.52f, .68f, .88f) * (70 + MathF.Min(260, all * 1.4f)), 44) with { Scatter = 0, Specular = 0 });
         scene.Batches.Add(new(_star, _now) { Id = "stars", Passes = RenderPass.Color }); scene.Batches.Add(new(_line, _nowLines) { Id = "star-lines", Passes = RenderPass.Color });
         float Glow(List<Star> stars, float[] held, Instance[] now)
         {
