@@ -14,6 +14,7 @@
     <!-- The tools in Art/ look inside the game. A tool's assembly has the name of its file. -->
     <InternalsVisibleTo Include="play" />
     <InternalsVisibleTo Include="looks" />
+    <InternalsVisibleTo Include="minds" />
     <InternalsVisibleTo Include="voices" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>

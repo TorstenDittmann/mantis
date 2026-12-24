@@ -76,7 +76,7 @@ internal sealed class Walk(float eyes = Hero.EyeHeight) : Role
     private Goal? _goal; private int _passed, _stuck; private Vector3 _was;
     public override PlayerCommand Guide(World world)
     {
-        var hero = world.Hero; if (Fight(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default;
+        var hero = world.Hero; if (Person.Help(world) is { } help) return help; if (Fight(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default;
         if (goal != _goal) (_goal, _passed, _stuck) = (goal, 0, 0); var way = goal.Way ?? []; while (_passed < way.Length && hero.Flat(way[_passed]) < 1.2f) _passed++;
         bool last = _passed >= way.Length; var at = last ? end : way[_passed]; var handle = goal.Handle is { } id ? world.Level.Handle(id) : null; if (last && handle != null) at = handle.At;
         float stop = handle != null ? handle.Reach * .75f : .4f; var way3 = at - hero.Eye; bool there = last && (handle != null ? Length(way3) < stop : hero.Flat(at) < stop);

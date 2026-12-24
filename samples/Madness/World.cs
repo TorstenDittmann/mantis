@@ -75,6 +75,8 @@ internal sealed class World
     public HashSet<string> Facts { get; } = new(StringComparer.Ordinal);
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
+    /// <summary>All that happened during the tick before. Minds listen to it, because a chapter speaks after them.</summary>
+    public List<Cue> Heard { get; } = [];
     /// <summary>What the player chose in the menu. Rules never read it.</summary>
     public Settings Settings { get; } = new();
     /// <summary>Why the player went down, or null. The journey then begins the beat again.</summary>
@@ -91,7 +93,7 @@ internal sealed class World
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Score = ("", 0);
+        Beings.Clear(); Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Score = ("", 0);
         Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
@@ -120,7 +122,7 @@ internal sealed class World
         Role.Tick(this, command); Level.Step();
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
-        Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
+        Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell(); Heard.Clear(); Heard.AddRange(Cues);
     }
 
     // ---- What chapters and places call
@@ -149,11 +151,11 @@ internal sealed class World
     /// <summary>Send a blow or a shot on its way. The first body or wall that it meets takes it.</summary>
     public Being? Strike(Hit hit, float reach)
     {
-        float far = reach; Being? met = null; bool wall = Level.Rigid.CastRay(hit.From, hit.From + Exact.Scale(hit.Way, reach), out var at, Still); if (wall) far = at.Fraction * reach;
+        float far = reach; Being? met = null; bool friend = hit.By == "hero" || Find<Person>(hit.By) != null, wall = Level.Rigid.CastRay(hit.From, hit.From + Exact.Scale(hit.Way, reach), out var at, Still); if (wall) far = at.Fraction * reach;
         foreach (var being in Beings)
         {
             // Friends step aside for now.
-            if (being.Dead || being.Id == hit.By || hit.By == "hero" && !being.Foe) continue; var to = being.Feet - hit.From; float flat = hit.Way.X * hit.Way.X + hit.Way.Z * hit.Way.Z, along = Math.Clamp(flat < 1e-4f ? 0 : (to.X * hit.Way.X + to.Z * hit.Way.Z) / flat, 0, far), wide = being.Girth + (hit.Kind == "axe" ? .5f : 0);
+            if (being.Dead || being.Id == hit.By || !being.Foe && friend) continue; var to = being.Feet - hit.From; float flat = hit.Way.X * hit.Way.X + hit.Way.Z * hit.Way.Z, along = Math.Clamp(flat < 1e-4f ? 0 : (to.X * hit.Way.X + to.Z * hit.Way.Z) / flat, 0, far), wide = being.Girth + (hit.Kind == "axe" ? .5f : 0);
             float x = hit.Way.X * along - to.X, y = hit.Way.Y * along - to.Y, z = hit.Way.Z * along - to.Z; if (x * x + z * z < wide * wide && y > -.1f && y < being.Tall + .1f) (far, met) = (along, being);
         }
         var point = hit.From + Exact.Scale(hit.Way, far); if (hit.Kind == "blast") { Blast(point, 6, hit.Harm, hit.By); return met; }
@@ -172,7 +174,8 @@ internal sealed class World
     public Func<bool> Won() => () => { foreach (var being in Beings) if (being.Foe) return false; return true; };
 
     public T? Find<T>(string id) where T : Being { foreach (var being in Beings) if (being.Id == id && being is T found) return found; return null; }
-    public Being Bring(Being being) { Beings.Add(being); return being; }
+    /// <summary>Somebody comes on stage. A man who has died in an earlier chapter does not: he takes his orders, and nobody sees him.</summary>
+    public Being Bring(Being being) { if (being is not Person { Id: var id } || !Facts.Contains($"lost.{id}")) Beings.Add(being); return being; }
 
     // ---- What a beat can wait for
 
