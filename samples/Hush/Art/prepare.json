@@ -1,0 +1,279 @@
+{
+  "fonts": {
+    "whisper": "fell-italic.woff2",
+    "text": "fell.woff2"
+  },
+  "rigs": {
+    "hunter": "creature/strigoi.glb",
+    "hunter-far": "creature/strigoi_far.glb"
+  },
+  "scenes": {
+    "armchair": "props/armchair.glb",
+    "barrel": "props/barrel.glb",
+    "basket": "props/basket.glb",
+    "bed": "props/bed.glb",
+    "book": "props/book.glb",
+    "bottle": "props/bottle.glb",
+    "broom": "props/broom.glb",
+    "bull": "props/bull.glb",
+    "bust": "props/bust.glb",
+    "cabinet": "props/cabinet.glb",
+    "candelabra": "props/candelabra.glb",
+    "candles": "props/candles.glb",
+    "candlestick": "props/candlestick.glb",
+    "chandelier": "props/chandelier.glb",
+    "chess": "props/chess.glb",
+    "chest": "props/chest.glb",
+    "chesterfield": "props/chesterfield.glb",
+    "chinacabinet": "props/chinacabinet.glb",
+    "chinacommode": "props/chinacommode.glb",
+    "clock": "props/clock.glb",
+    "commode": "props/commode.glb",
+    "console": "props/console.glb",
+    "crate": "props/crate.glb",
+    "cup": "props/cup.glb",
+    "daybed": "props/daybed.glb",
+    "drawers": "props/drawers.glb",
+    "dresser": "props/dresser.glb",
+    "elephant": "props/elephant.glb",
+    "encyclopedia": "props/encyclopedia.glb",
+    "goblet": "props/goblet.glb",
+    "gothictable": "props/gothictable.glb",
+    "greenchair": "props/greenchair.glb",
+    "heater": "props/heater.glb",
+    "horse": "props/horse.glb",
+    "ironbed": "props/ironbed.glb",
+    "jug": "props/jug.glb",
+    "lamp": "props/lamp.glb",
+    "landscape": "props/landscape.glb",
+    "lantern": "props/lantern.glb",
+    "lion": "props/lion.glb",
+    "mantelclock": "props/mantelclock.glb",
+    "mirror": "props/mirror.glb",
+    "nightstand": "props/nightstand.glb",
+    "nurserychair": "props/nurserychair.glb",
+    "nurserytable": "props/nurserytable.glb",
+    "oval": "props/oval.glb",
+    "pan": "props/pan.glb",
+    "plant": "props/plant.glb",
+    "pot": "props/pot.glb",
+    "rack": "props/rack.glb",
+    "rocker": "props/rocker.glb",
+    "roundtable": "props/roundtable.glb",
+    "saint": "props/saint.glb",
+    "screen": "props/screen.glb",
+    "settee": "props/settee.glb",
+    "shelves": "props/shelves.glb",
+    "shield": "props/shield.glb",
+    "sidetable": "props/sidetable.glb",
+    "sofa": "props/sofa.glb",
+    "spinning": "props/spinning.glb",
+    "stool": "props/stool.glb",
+    "stove": "props/stove.glb",
+    "suitcases": "props/suitcases.glb",
+    "sword": "props/sword.glb",
+    "table": "props/table.glb",
+    "teaset": "props/teaset.glb",
+    "throne": "props/throne.glb",
+    "treasure": "props/treasure.glb",
+    "urn": "props/urn.glb",
+    "vase": "props/vase.glb",
+    "village": "props/village.glb",
+    "wardrobe": "props/wardrobe.glb",
+    "whitevase": "props/whitevase.glb",
+    "worktable": "props/worktable.glb",
+    "surfaces": "surfaces.glb"
+  },
+  "textures": {
+    "formats": [
+      "bc"
+    ],
+    "anisotropy": 8
+  },
+  "surfaces": {
+    "wall": {
+      "source": "wall.glsl",
+      "parameters": {
+        "ink": [
+          0.5,
+          0.4,
+          0.3,
+          0.6
+        ],
+        "ruin": [
+          0.1,
+          0.5,
+          0,
+          0
+        ],
+        "heights": [
+          3.9,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "paper": "color",
+        "paperdata": "2d",
+        "plaster": "color",
+        "plasterdata": "2d"
+      }
+    },
+    "wood": {
+      "source": "wood.glsl",
+      "parameters": {
+        "look": [
+          0.2,
+          0.4,
+          0.5,
+          0.7
+        ]
+      },
+      "textures": {
+        "grain": "color",
+        "graindata": "2d"
+      }
+    },
+    "floor": {
+      "source": "floor.glsl",
+      "parameters": {
+        "look": [
+          2,
+          0.4,
+          0.6,
+          1
+        ],
+        "marble": [
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "laid": "color",
+        "laiddata": "2d"
+      }
+    },
+    "carpet": {
+      "source": "carpet.glsl",
+      "parameters": {
+        "halves": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "figures": [
+          0.3,
+          0.3,
+          0.3,
+          0
+        ]
+      },
+      "textures": {
+        "pile": "color",
+        "piledata": "2d"
+      }
+    },
+    "drape": {
+      "source": "drape.glsl",
+      "textures": {
+        "pile": "color",
+        "piledata": "2d"
+      }
+    },
+    "metal": {
+      "source": "metal.glsl",
+      "parameters": {
+        "chips": [
+          0.2,
+          0.5,
+          0.5,
+          0
+        ]
+      },
+      "textures": {
+        "rust": "color",
+        "rustdata": "2d"
+      }
+    },
+    "pane": {
+      "source": "pane.glsl",
+      "parameters": {
+        "tempest": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "flesh": {
+      "source": "creature/flesh.glsl",
+      "parameters": {
+        "pale": [
+          0.39,
+          0.34,
+          0.31,
+          0.44
+        ],
+        "dead": [
+          0.085,
+          0.048,
+          0.052,
+          0.72
+        ],
+        "blood": [
+          0.055,
+          0.004,
+          0.003,
+          0.22
+        ],
+        "look": [
+          1,
+          0.55,
+          0.35,
+          0
+        ]
+      },
+      "textures": {
+        "hide": "2d"
+      }
+    },
+    "cloth": {
+      "source": "creature/cloth.glsl",
+      "parameters": {
+        "thread": [
+          0.15,
+          0.13,
+          0.102,
+          0.93
+        ],
+        "dirt": [
+          0.024,
+          0.018,
+          0.013,
+          0.85
+        ],
+        "span": [
+          30,
+          1,
+          0.5,
+          0.35
+        ],
+        "look": [
+          0,
+          0,
+          0,
+          0.5
+        ]
+      },
+      "textures": {
+        "weave": "2d"
+      }
+    }
+  },
+  "license": "Furniture and surface photos from Poly Haven, CC0. Hunter, surface functions and sounds by the Mantis authors, MIT. Fell types by Igino Marini, SIL Open Font License."
+}
