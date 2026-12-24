@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 12, by Deep, with Creatures and Shoggoth. Warm air, birds without eyes, a floor that something has polished.</summary>
 internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below the city. 26 January 1931")
 {
-    public override string Page => "We should have gone back. But we had seen the map, and we had to look into that abyss once, if only once. Then a penguin called in the dark.";
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 2, Mist = .15f };
     public override string[] Packs => ["deep", "c12"];
 
@@ -30,7 +29,7 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         var niche = Polished + new Vector3(-9, 0, 2); w.Speak(Lines12.Smell); w.Level.Add(new("niche", niche + new Vector3(0, 1.4f, 0), "Press yourself into the niche", x => { x.Hero.Lit = false; x.Be(new Look()); }) { Hold = .4f, Reach = 3 }); w.Aim("Hide, and put out the light", handle: "niche"); yield return w.Done("niche"); w.Play("shoggoth", .8f);
         var it = (Shoggoth)w.Bring(new Shoggoth("it", Polished + new Vector3(24, 0, -4))); it.Act("search").Go(2.6f, Polished + new Vector3(-24, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); yield return () => it.Arrived; w.Beings.Remove(it); w.Be(new Walk()); w.Hero.Lit = true; w.Speak(Lines12.After);
         // What it left on the floor crawls after them.
-        w.Play("fight", 1); for (int i = 0; i < 5; i++) { var shed = w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (2.6f + i * .2f, .12f)); } w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush();
+        w.Play("fight", 1); for (int i = 0; i < 5; i++) { var shed = w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (2.6f + i * .2f, .12f)); } w.Speak(Lines12.False); w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush();
     }
 }
 

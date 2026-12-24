@@ -1,15 +1,25 @@
+using static MantisProject.Line;
+
 namespace MantisProject;
 
-/// <summary>What is said in chapter 12. First words, for Story to make better.</summary>
+/// <summary>What is said in chapter 12. Blind and warm.</summary>
 internal static class Lines12
 {
+    public static readonly Line Page = new("c12.page", "book", "We covered Gedney again, and stood there like fools.\n\nThen, out of the dark, from the direction of the tunnel, came the most ordinary sound in the world. I think that if it had been any other sound, we should have run.");
+
     public static readonly Line
-        Sound = new("c12.sound", "dyer", "That was a bird. That was only a penguin."),
-        Penguin = new("c12.penguin", "danforth", "Six feet tall, and white, and it has no eyes. It never needed them."),
-        Vault = new("c12.vault", "dyer", "A hundred feet across. And there is the mouth of the great tunnel, just where they carved it."),
-        Warm = new("c12.warm", "danforth", "It is warm. Feel the air. It comes up as if something breathed."),
-        Floor = new("c12.floor", "dyer", "No dust. No rubble. The floor is polished. Something goes up and down here, all the time."),
-        Carvings = new("c12.carvings", "danforth", "These carvings are wrong. Somebody has copied them who did not know what they mean."),
-        Smell = new("c12.smell", "danforth", "That smell. Out with the light. Out with it!"),
-        After = new("c12.after", "dyer", "I saw nothing. Neither did you. Go on, quickly, or we never shall.");
+        Sound = Of("c12.sound", ("danforth", "[rigid] What was that?"), ("dyer", "[almost laughing] A penguin."), ("danforth", "Down here?")),
+        Penguin = Of("c12.penguin", ("danforth", "It's as tall as I am."), ("danforth", "It's got no eyes."), ("dyer", "It never needed them.")),
+        Birds = Of("c12.birds", ("dyer", "[low] Watch the birds. They hear it before we do.")),
+        Vault = Of("c12.vault", ("dyer", "There. Just where they carved it.")),
+        Warm = Of("c12.warm", ("danforth", "The air's warm."), ("danforth", "It comes and goes."), ("dyer", "Don't.")),
+        Floor = Of("c12.floor", ("dyer", "No dust. No rubble."), ("danforth", "Who sweeps it?")),
+        Carvings = Of("c12.carvings", ("danforth", "These are wrong. They're copies."), ("dyer", "By a bad workman."), ("danforth", "By something that had only watched.")),
+        Quiet = Of("c12.quiet", ("danforth", "[hardly a breath] The birds have stopped.")),
+        Smell = Of("c12.smell", ("danforth", "That isn't them. That's something else."), ("danforth", "Light out. Light out!")) with { Loud = true },
+        After = Of("c12.after", ("danforth", "Did you see it?"), ("dyer", "No."), ("danforth", "[after a pause] No. Nor did I.")),
+        /// <summary>What it has shed calls with voices that it has heard. Each line is one that Lake or Gedney said in chapter 4.</summary>
+        False = Of("c12.false", ("shed-lake", "[Lake's voice, every word right and the tune wrong] Nearer with the lamp."), ("danforth", "That's Lake."), ("dyer", "Lake's dead."), ("shed-lake", "[again, exactly the same] Nearer with the lamp.")),
+        False2 = Of("c12.false2", ("shed-gedney", "[Gedney's voice, from low on the floor] Good girl. Stay.")),
+        Burn = Of("c12.burn", ("dyer", "[shouting] Burn it! Don't listen, burn it!")) with { Loud = true };
 }
