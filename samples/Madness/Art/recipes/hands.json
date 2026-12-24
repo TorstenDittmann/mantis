@@ -47,14 +47,26 @@
         "relief": "2d"
       }
     },
-    "hands_metal": "hands/metal.glsl"
+    "hands_metal": "hands/metal.glsl",
+    "hands_thread": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "THREAD"
+      ],
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    }
   },
   "licenses": {
-    "hands/leather.jpg": "CC0, Poly Haven through the Expedition sample",
-    "hands/leather-relief.jpg": "CC0, Poly Haven through the Expedition sample",
-    "hands/twill.jpg": "CC0, Poly Haven through the Expedition sample",
-    "hands/twill-relief.jpg": "CC0, Poly Haven through the Expedition sample",
-    "hands/knit.jpg": "Made for the Expedition sample, MIT",
-    "hands/knit-relief.jpg": "Made for the Expedition sample, MIT"
+    "hands/leather.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/leather-relief.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/twill.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/twill-relief.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/knit.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/knit-relief.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/skin.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/skin-relief.jpg": "Made for this game with Art/hands/skins.cs"
   }
 }

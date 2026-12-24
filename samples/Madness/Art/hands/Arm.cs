@@ -33,7 +33,7 @@ static class Arm
         var kiln = new Kiln("arm", Joints(), Bones());
         kiln.Clay("sleeve", "sleeve", Sleeve(), .0021f, 17000, ["upper", "fore", "twist"], .085f, paint: (p, n) => Smooth(-.43f, -.452f, p.Z));
         kiln.Clay("knit", "knit", Knit(), .0018f, 3600, ["twist", "hand"], .05f);
-        kiln.Clay("mitt", "mitt", Mitt(), .0013f, 24000, Hand, .022f, care: p => p.Z < Wrist ? 2 : 1, paint: Palm);
+        var mitt = Mitt(); var sleeve = Sleeve(); kiln.Add("thread", "thread", Threads(mitt), Hand, .022f); kiln.Add("hems", "hems", Hems(sleeve), ["upper", "fore", "twist"], .085f); kiln.Clay("mitt", "mitt", mitt, .0011f, 34000, Hand, .022f, care: p => p.Z < Wrist ? 2 : 1, paint: Palm);
         kiln.Add("rim", "fur", Sheet.Loft(56, 14, (u, v) => { float a = -u * Tau, b = v * Tau, r = .0070f; var c = V(Cos(a) * .0660f, Sin(a) * .0580f, -.402f); var out_ = V(Cos(a), Sin(a), 0); return c + out_ * (Cos(b) * r) + V(0, 0, -Sin(b) * r * 1.8f); }, .2f, true, true), ["twist"]);
         kiln.Clay("bare", "bare", Bare(), .0010f, 30000, Hand, .013f, care: p => p.Z < Wrist - .06f ? 2.5f : 1, paint: Nails);
         kiln.Fire(folder);
@@ -52,7 +52,7 @@ static class Arm
         var c = new Clay(); c.Add(new Tube([new(V(0, -.004f, .09f), .084f), new(V(0, -.002f, 0), .078f), new(V(0, 0, -.14f), .070f), new(V(0, -.003f, Elbow), .066f), new(V(0, -.002f, -.36f), .0600f), new(V(0, 0, -.42f), .0500f), new(V(0, 0, -.470f), .0440f)], 6, Vector3.UnitY, .93f), 0);
         // The hem: turned over, stitched, and open at the end.
         c.Cut(new Slab(V(0, 0, -.570f), V(.2f, .2f, .094f), .001f), .004f); c.Cut(new Tube([new(V(0, 0, -.45f), .0365f), new(V(0, 0, -.60f), .0385f)], 1, Vector3.UnitY, .93f), .004f);
-        c.Raise(Ring(.0440f, -.4520f, .92f), -.0016f, .0035f); c.Skin(.016f, Fold); return c;
+        c.Raise(Ring(.0440f, -.4520f, .92f), -.0016f, .0035f); c.Line(-.0016f, .0055f, Seam); c.Line(.0024f, .0030f, Seam); c.Skin(.016f, Fold); return c;
     }
     static Free Ring(float radius, float z, float flat) => new(V(0, 0, z), radius + .02f, p => { float r = Sqrt(p.X * p.X + p.Y * p.Y / (flat * flat)) - radius, d = p.Z - z; return Sqrt(r * r * .02f + d * d); });
     static Clay Knit()
@@ -61,31 +61,54 @@ static class Arm
         c.Skin(.004f, p => (Cloud(V(p.X * 9, p.Y * 9, p.Z * 40), 2) - .5f) * .005f); return c;
     }
 
+    /// <summary>How thick the wool under the leather is.</summary>
+    const float Wool = .0072f;
+    // The back and the palm are two pieces of leather. Their seam runs around the pouch of the last three fingers, from the wrist on one side to the wrist on the other.
+    static Vector3[] Around()
+    {
+        var a = Finger(2); var b = Finger(4); var c = Finger(3); float r = .0088f + Wool; return [W + V(-.030f, .004f, -.006f), W + V(-.026f, .002f, -.078f), a[0] + V(-r * .8f, .001f, -.012f), a[1] + V(-r * 1.02f, 0, 0), a[2] + V(-r * .98f, 0, 0), a[3] + V(-r * .55f, 0, -.004f), Vector3.Lerp(a[3], c[3], .5f) + V(.002f, 0, -.0085f), c[3] + V(r * .5f, 0, -.004f), b[3] + V(.004f, 0, -.004f), b[2] + V(r * .95f, 0, 0), b[1] + V(r * 1.02f, 0, 0), b[0] + V(r * 1.05f, 0, 0), W + V(.047f, 0, -.045f), W + V(.041f, .001f, -.004f)];
+    }
+    static Vector3[] ForThumb() => [W + V(-.030f, .017f, -.020f), W + V(-.040f, .013f, -.045f), W + V(-.045f, .000f, -.066f), W + V(-.038f, -.014f, -.080f), W + V(-.020f, -.024f, -.080f), W + V(-.004f, -.027f, -.060f), W + V(.001f, -.025f, -.030f)];
+    static Vector3[] ForIndex() { var i = Finger(1); float r = .0092f + Wool * .85f; return [i[0] + V(-.004f, r * .98f, .020f), i[1] + V(0, r, 0), i[2] + V(0, r * .97f, 0), i[3] + V(0, r * .55f, .002f)]; }
     static Clay Mitt()
     {
-        var c = new Clay(); const float More = .0052f;
-        // The gauntlet reaches over the sleeve.
-        c.Add(new Tube([new(V(0, 0, -.395f), .0680f), new(V(0, 0, -.43f), .0640f), new(V(0, 0, -.485f), .0530f), new(W + V(0, .001f, .012f), .0400f), new(W + V(0, 0, -.02f), .0410f)], 6, Vector3.UnitY, .86f), 0);
-        c.Add(new Slab(W + V(.003f, -.001f, -.050f), V(.046f, .0205f, .050f), .0195f), .020f); c.Muscle(W + V(-.012f, -.014f, .000f), Finger(0)[1] + V(.004f, -.004f, .006f), .0245f, .018f, ends: .6f); c.Muscle(W + V(.030f, -.010f, -.006f), W + V(.036f, -.010f, -.075f), .019f, .016f, ends: .6f);
-        for (int f = 4; f >= 0; f--)
+        var c = new Clay();
+        // The gauntlet reaches over the sleeve and is open there.
+        c.Add(new Tube([new(V(0, 0, -.36f), .0690f), new(V(0, 0, -.40f), .0680f), new(V(0, 0, -.435f), .0640f), new(V(0, 0, -.485f), .0540f), new(W + V(0, .001f, .012f), .0425f), new(W + V(0, 0, -.02f), .0430f)], 6, Vector3.UnitY, .87f), 0); c.Cut(new Slab(V(0, 0, -.300f), V(.2f, .2f, .100f), .001f), .003f); c.Cut(new Tube([new(V(0, 0, -.38f), .0610f), new(V(0, 0, -.435f), .0560f), new(V(0, 0, -.475f), .0400f)], 5, Vector3.UnitY, .86f), .003f);
+        c.Add(new Slab(W + V(.003f, -.001f, -.050f), V(.0475f, .0235f, .052f), .0225f), .022f); c.Muscle(W + V(-.010f, -.014f, .002f), Finger(0)[1] + V(.004f, -.004f, .006f), .0265f, .020f, ends: .6f); c.Muscle(W + V(.030f, -.010f, -.006f), W + V(.036f, -.010f, -.075f), .020f, .018f, ends: .6f);
+        for (int f = 0; f < 5; f++)
         {
-            var p = Finger(f); float r = Fingers[f].Thick + More; var end = p[3] + Vector3.Normalize(p[3] - p[2]) * .003f; float soft = f >= 2 ? .017f : f == 1 ? .009f : .012f;
-            c.Cone(p[0], p[1], r * 1.08f, r * 1.02f, soft); c.Cone(p[1], p[2], r * 1.02f, r * .98f, f == 1 ? .005f : soft); c.Cone(p[2], end - Vector3.Normalize(end - p[2]) * r * .6f, r * .98f, r * .90f, f == 1 ? .004f : soft);
+            var p = Finger(f); float r = Fingers[f].Thick + Wool * (f == 1 ? .85f : 1); var way = Vector3.Normalize(p[3] - p[2]); var end = p[3] + way * .005f; float soft = f >= 2 ? .026f : f == 1 ? .007f : .014f; if (f == 1) continue;
+            c.Cone(p[0], p[1], r * 1.06f, r * 1.03f, soft); c.Cone(p[1], p[2], r * 1.03f, r * 1.00f, soft); c.Cone(p[2], end - way * r * .7f, r * 1.00f, r * .93f, soft);
         }
-        // Between the last three fingers the leather is one piece.
-        c.Add(new Slab((Finger(2)[1] + Finger(4)[2]) / 2 + V(0, 0, .010f), V(.026f, .0125f, .034f), .0115f, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.10f)), .014f);
-        // The strap across the wrist and its buckle.
-        c.Raise(Ring(.0400f, Wrist + .010f, .86f), -.0050f, .017f); var strap = new Free(W + V(0, 0, .010f), .06f, p => { float r = Sqrt(p.X * p.X + p.Y * p.Y / .72f) - .0375f, d = Abs(p.Z - Wrist - .010f) - .0075f; return Max(Abs(r) - .0022f, d) * .85f; }); c.Add(strap, .0015f);
-        // Seams: around the thumb, along the index finger, over the back in three darts, and where the gauntlet is sewn on.
-        var t = Finger(0); var i = Finger(1); c.Line(-.0014f, .0028f, W + V(-.034f, .012f, -.030f), W + V(-.044f, .004f, -.052f), W + V(-.043f, -.010f, -.070f), W + V(-.026f, -.022f, -.078f), W + V(-.006f, -.024f, -.058f), W + V(.000f, -.023f, -.024f));
-        for (int k = 1; k < 4; k++) { var p = Finger(k); c.Line(.0021f, .0032f, W + V(Fingers[k].At.X * .72f, .0235f, -.028f), p[0] + V(0, .0190f, .012f), Vector3.Lerp(p[0], p[1], .55f) + V(0, .0160f, 0)); }
-        c.Line(-.0012f, .0024f, i[0] + V(-.0155f, 0, .012f), i[1] + V(-.0145f, 0, 0), i[2] + V(-.0140f, 0, 0), i[3] + V(-.010f, 0, .004f)); c.Raise(Ring(.0510f, -.480f, .86f), -.0014f, .0030f);
-        c.Skin(.008f, p =>
+        // One pouch for the last three fingers, a little flat, full at the end.
+        var q = Finger(2); var s = Finger(4); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.075f); c.Add(new Slab((q[0] + s[2]) / 2 + V(-.001f, 0, -.006f), V(.0360f, .0170f, .052f), .0165f, turn), .016f);
+        // The finger for the trigger.
+        { var p = Finger(1); float r = Fingers[1].Thick + Wool * .85f; var way = Vector3.Normalize(p[3] - p[2]); c.Cone(p[0], p[1], r * 1.10f, r * 1.02f, .010f); c.Cone(p[1], p[2], r * 1.02f, r, .005f); c.Cone(p[2], p[3] + way * (.004f - r * .7f), r, r * .92f, .004f); }
+        // The strap across the wrist.
+        c.Raise(Ring(.0425f, Wrist + .010f, .87f), -.0052f, .018f); c.Add(new Free(W + V(0, 0, .010f), .06f, p => { float r = Sqrt(p.X * p.X + p.Y * p.Y / .757f) - .0405f, d = Abs(p.Z - Wrist - .010f) - .0078f; return Max(Abs(r) - .0020f, d) * .85f; }), .0010f);
+        // Every seam stands up a little, with a furrow beside it where the thread pulls.
+        foreach (var seam in (Vector3[][])[Around(), ForThumb(), ForIndex()]) { c.Line(-.0022f, .0062f, seam); c.Line(.0034f, .0023f, seam); }
+        c.Raise(Ring(.0555f, -.480f, .87f), -.0018f, .0050f); c.Raise(Ring(.0555f, -.480f, .87f), .0026f, .0020f);
+        for (int k = 2; k < 5; k++) { var p = Finger(k); c.Line(-.0016f, .0036f, W + V(Fingers[k].At.X * .70f, .0245f, -.030f), p[0] + V(0, .0205f, .014f), Vector3.Lerp(p[0], p[1], .30f) + V(0, .0185f, 0)); }
+        c.Skin(.009f, p =>
         {
-            float turn = Atan2(p.X, p.Y), low = Smooth(-.60f, -.52f, p.Z), wrist = Bell(p.Z - Wrist - .030f, .030f) + .8f * Bell(p.Z - Wrist + .020f, .018f), knuckles = Bell(p.Z - Wrist + .105f, .02f) + Bell(p.Z - Wrist + .140f, .018f), palm = Smooth(.008f, -.010f, p.Y) * Smooth(Wrist, Wrist - .02f, p.Z);
-            float a = Pow(1 - Abs(2 * Noise(V(Sin(turn) * 1.3f, Cos(turn) * 1.3f, p.Z * 46 + 3 * Cloud(p * 26, 2))) - 1), 2.4f), b = Pow(1 - Abs(2 * Cloud(V(p.X * 24, p.Y * 20 + 4, p.Z * 95), 2) - 1), 3); return (a - .35f) * .0040f * (.12f * low + wrist) + (b - .4f) * .0017f * (.25f + knuckles + .8f * palm) + (Cloud(p * 38, 3) - .5f) * .0045f;
+            // Creases lie across every joint and are deep inside the bend. The wrist is full of them.
+            float around = Atan2(p.X, p.Y), low = Smooth(-.60f, -.52f, p.Z), wrist = Bell(p.Z - Wrist - .034f, .026f) + .9f * Bell(p.Z - Wrist + .022f, .016f), palm = Smooth(.010f, -.012f, p.Y) * Smooth(Wrist, Wrist - .02f, p.Z), joint = 0; for (int f = 0; f < 5; f++) { var j = Finger(f); for (int k = f == 0 ? 1 : 0; k < 3; k++) joint = Max(joint, Bell(Vector3.Distance(p, j[k] + V(0, -.004f, 0)) - .010f, .012f)); }
+            float a = Pow(1 - Abs(2 * Noise(V(Sin(around) * 1.2f, Cos(around) * 1.2f, p.Z * 52 + 2.4f * Cloud(p * 24, 2))) - 1), 1.7f), b = Pow(1 - Abs(2 * Cloud(V(p.X * 26 + 9, p.Y * 22, p.Z * 105 + p.X * 30), 2) - 1), 3.2f); return (a - .45f) * .0050f * (.10f * low + wrist) + (b - .42f) * .0030f * (.10f + .75f * joint * (.55f + .45f * palm) + .30f * palm) + (Cloud(p * 34, 3) - .5f) * .0052f;
         }); return c;
     }
+    static Hide Threads(Clay clay)
+    {
+        var parts = new List<Hide>(); foreach (var (line, off) in ((Vector3[], float)[])[(Around(), .0036f), (Around(), -.0036f), (ForThumb(), .0034f), (ForIndex(), .0032f), (ForIndex(), -.0032f), (Hoop(.0560f, -.4755f, .87f), 0), (Hoop(.0405f, Wrist + .0160f, .87f), 0), (Hoop(.0405f, Wrist + .0040f, .87f), 0), (Hoop(.069f, -.4200f, .87f), 0)]) parts.Add(Stitches.Along(clay, line, off, .0036f, .00055f)); return Stitches.Together(parts);
+    }
+    static Hide Hems(Clay clay)
+    {
+        var parts = new List<Hide>(); foreach (var (line, off) in ((Vector3[], float)[])[(Hoop(.0470f, -.4440f, .93f), 0), (Hoop(.0480f, -.4390f, .93f), 0), (Seam, .0028f), (Seam, -.0028f)]) parts.Add(Stitches.Along(clay, line, off, .0034f, .00042f)); return Stitches.Together(parts);
+    }
+    static Vector3[] Hoop(float radius, float z, float flat) => [.. Enumerable.Range(0, 25).Select(i => V(Cos(i * Tau / 24) * radius, Sin(i * Tau / 24) * radius * flat, z))];
+    // The seam of the sleeve runs down the outside.
+    static readonly Vector3[] Seam = [V(.062f, .050f, .05f), V(.058f, .046f, -.10f), V(.052f, .043f, -.22f), V(.050f, .040f, Elbow), V(.047f, .038f, -.36f), V(.037f, .032f, -.436f)];
     // The palm and the inside of the fingers are worn.
     static float Palm(Vector3 p, Vector3 n) => Clamp01(Smooth(.1f, -.5f, n.Y) * Smooth(Wrist + .01f, Wrist - .02f, p.Z) + (p.Z > Wrist + .0015f && p.Z < Wrist + .0185f && Sqrt(p.X * p.X + p.Y * p.Y / .72f) < .0415f ? .0f : 0));
 
@@ -102,15 +125,15 @@ static class Arm
             c.Ball(p[0] + up * .0012f, r * (f == 0 ? 1.12f : 1.17f), .008f); c.Cone(p[0], p[1], r * 1.04f, r * .96f, soft); c.Muscle(p[0] - up * r * .30f, p[1] - up * r * .22f, r * .86f, .004f, ends: .5f); c.Ball(p[1] + up * .0006f, r * 1.045f, .004f); c.Cone(p[1], p[2], r * .95f, r * .86f, .003f); c.Muscle(p[1] - up * r * .28f, p[2] - up * r * .20f, r * .76f, .003f, ends: .5f); c.Ball(p[2] + up * .0002f, r * .93f, .003f);
             var tip = p[3] - way * r * .74f; c.Cone(p[2], tip, r * .86f, r * .74f, .003f); c.Add(new Egg(Vector3.Lerp(p[2], p[3], .60f) - up * r * .22f, V(r * .82f, r * .68f, r * 1.25f), Look(way, up)), .004f);
             // The nail lies in its bed.
-            var bed = Vector3.Lerp(p[2], p[3], .66f) + up * r * .60f; var at = Look(Vector3.Normalize(way - up * .10f), up); c.Cut(new Egg(bed + up * .0011f, V(r * .74f, .0016f, r * .98f), at), .0012f); c.Add(new Egg(bed + way * r * .06f - up * .0002f, V(r * .67f, .0011f, r * .92f), at), .0004f);
+            var bed = Vector3.Lerp(p[2], p[3], .66f) + up * r * .60f; var at = Look(Vector3.Normalize(way - up * .10f), up); c.Cut(new Egg(bed + up * .0011f, V(r * .72f, .0011f, r * .95f), at), .0016f); c.Add(new Egg(bed + way * r * .06f - up * .0002f, V(r * .67f, .0011f, r * .92f), at), .0004f);
             // Folds over and under the joints.
             for (int k = 1; k < 3; k++) { if (f == 0 && k == 2) continue; var side = Vector3.Normalize(Vector3.Cross(way, up)); for (int j = -1; j <= 1; j++) { var m = p[k] + way * (j * .0026f) + up * r * .93f; c.Line(-.00055f, .0014f, m - side * r * .55f - up * r * .16f, m + way * .0006f * (j == 0 ? 0 : j), m + side * r * .55f - up * r * .16f); } var u = p[k] - up * r * .86f; c.Line(-.0011f, .0020f, u - side * r * .75f + up * r * .3f, u, u + side * r * .75f + up * r * .3f); }
-            if (f > 0) { var side = Vector3.Normalize(Vector3.Cross(way, up)); var u = p[0] + way * .020f - up * r * .95f; c.Line(-.0012f, .0022f, u - side * r * .8f + up * r * .3f, u, u + side * r * .8f + up * r * .3f); c.Line(.0011f, .0040f, W + V(Fingers[f].At.X * .42f, .0165f, -.006f), W + V(Fingers[f].At.X * .8f, .0150f, -.055f), p[0] + V(0, r * 1.1f, .004f)); }
+            if (f > 0) { var side = Vector3.Normalize(Vector3.Cross(way, up)); var u = p[0] + way * .020f - up * r * .95f; c.Line(-.0012f, .0022f, u - side * r * .8f + up * r * .3f, u, u + side * r * .8f + up * r * .3f); c.Line(.0010f, .0075f, W + V(Fingers[f].At.X * .42f, .0165f, -.006f), W + V(Fingers[f].At.X * .8f, .0150f, -.055f), p[0] + V(0, r * 1.1f, .004f)); }
         }
         // Lines of the palm.
         c.Line(-.0013f, .0028f, W + V(-.030f, -.014f, -.072f), W + V(-.012f, -.0175f, -.062f), W + V(.004f, -.0170f, -.038f), W + V(.004f, -.0170f, -.012f)); c.Line(-.0012f, .0025f, W + V(-.030f, -.014f, -.074f), W + V(-.004f, -.0165f, -.068f), W + V(.034f, -.018f, -.050f)); c.Line(-.0012f, .0025f, W + V(-.014f, -.015f, -.090f), W + V(.008f, -.0165f, -.078f), W + V(.040f, -.014f, -.070f)); for (int j = 0; j < 2; j++) c.Line(-.0009f, .0020f, W + V(-.022f, -.013f, .004f + j * .006f), W + V(0, -.0205f, .001f + j * .006f), W + V(.022f, -.013f, .004f + j * .006f));
         // Veins over the back.
-        c.Line(.0009f, .0030f, W + V(.012f, .0195f, .040f), W + V(.006f, .0185f, -.004f), W + V(.010f, .0165f, -.034f), W + V(.004f, .0155f, -.066f)); c.Line(.0008f, .0026f, W + V(.007f, .0180f, -.022f), W + V(-.010f, .0165f, -.044f), W + V(-.017f, .0145f, -.074f)); c.Line(.0007f, .0024f, W + V(.010f, .0165f, -.034f), W + V(.022f, .0145f, -.052f), W + V(.026f, .0115f, -.070f));
+        c.Line(.0007f, .0052f, W + V(.012f, .0195f, .040f), W + V(.006f, .0185f, -.004f), W + V(.010f, .0165f, -.034f), W + V(.004f, .0155f, -.066f)); c.Line(.0006f, .0048f, W + V(.007f, .0180f, -.022f), W + V(-.010f, .0165f, -.044f), W + V(-.017f, .0145f, -.074f)); c.Line(.0005f, .0044f, W + V(.010f, .0165f, -.034f), W + V(.022f, .0145f, -.052f), W + V(.026f, .0115f, -.070f));
         c.Skin(.0008f, p => (Cloud(p * 120, 3) - .5f) * .0010f); return c;
     }
     static Vector3 Up(int f) { var p = Finger(f); var way = Vector3.Normalize(p[1] - p[0]); var up = f == 0 ? V(-.62f, .78f, 0) : Vector3.UnitY; return Vector3.Normalize(up - way * Vector3.Dot(up, way)); }
@@ -121,4 +144,27 @@ static class Arm
         // How red it is: knuckles, tips and the palm.
         float red = 0; for (int f = 0; f < 5; f++) { var q = Finger(f); red = Max(red, Max(Bell(Vector3.Distance(p, q[0]), .014f) * (n.Y > 0 ? 1 : .4f), Max(Bell(Vector3.Distance(p, q[1]), .010f), Max(Bell(Vector3.Distance(p, q[2]), .008f), Bell(Vector3.Distance(p, q[3]), .013f))))); } return .45f * red;
     }
+}
+
+/// <summary>A seam that can be counted: short thick threads that lie on the surface, each a little askew.</summary>
+static class Stitches
+{
+    public static Hide Along(Clay clay, Vector3[] line, float aside, float pitch, float thick)
+    {
+        var smooth = Tube.Spline([.. line.Select(p => new Vector4(p, 0))], 8); var at = new List<Vector3>(); float left = 0; for (int i = 0; i + 1 < smooth.Length; i++) { Vector3 a = new(smooth[i].X, smooth[i].Y, smooth[i].Z), b = new(smooth[i + 1].X, smooth[i + 1].Y, smooth[i + 1].Z); float l = Vector3.Distance(a, b); while (left < l) { at.Add(Vector3.Lerp(a, b, left / l)); left += pitch; } left -= l; }
+        var parts = new List<Hide>(); Vector3 last = default; for (int i = 0; i + 1 < at.Count; i++)
+        {
+            var way = Vector3.Normalize(at[i + 1] - at[i]); var up = Normal(clay, On(clay, at[i])); var side = Vector3.Normalize(Vector3.Cross(way, up)); float j = Hash(i, 3, 5) - .5f, k = Hash(i, 7, 5) - .5f; var a = On(clay, at[i] + side * (aside + j * .0004f)); var b = On(clay, at[i] + way * (pitch * (.72f + .10f * k)) + side * (aside + k * .0005f)); if (Vector3.Distance(a, at[i]) > .0085f || Vector3.Distance(a, b) > pitch * 1.05f || Vector3.Distance(a, b) < pitch * .45f || last != default && Vector3.Distance(a, last) > pitch * 1.7f && Vector3.Distance(a, last) < .02f) { last = a; continue; } last = a; parts.Add(One(a, b, Normal(clay, (a + b) / 2), thick));
+        }
+        return Together(parts);
+    }
+    static Vector3 Normal(Clay c, Vector3 p) { const float e = .0008f; return Vector3.Normalize(V(c.At(p + V(e, 0, 0)) - c.At(p - V(e, 0, 0)), c.At(p + V(0, e, 0)) - c.At(p - V(0, e, 0)), c.At(p + V(0, 0, e)) - c.At(p - V(0, 0, e))) + V(0, 1e-9f, 0)); }
+    static Vector3 On(Clay c, Vector3 p) { for (int i = 0; i < 12; i++) { float d = c.At(p); if (Abs(d) < .00005f) break; p -= Normal(c, p) * (d * .8f); } return p; }
+    // One thread: it comes out of its hole, lies over the leather and goes in again.
+    static Hide One(Vector3 a, Vector3 b, Vector3 up, float r)
+    {
+        const int Rows = 4, Sides = 4; var way = b - a; var side = Vector3.Normalize(Vector3.Cross(way, up)); var p = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>(); for (int i = 0; i <= Rows; i++) { float u = i / (float)Rows, h = Sin(PI * u), wide = r * (.65f + .45f * h); var c = a + way * u + up * (r * (1.3f * h - .7f)); for (int k = 0; k < Sides; k++) { float g = k * Tau / Sides; var o = side * Cos(g) + up * Sin(g); p.Add(c + o * wide); n.Add(o); } }
+        for (int i = 0; i < Rows; i++) for (int k = 0; k < Sides; k++) { int x = i * Sides + k, y = i * Sides + (k + 1) % Sides; t.AddRange([x, y, x + Sides, y, y + Sides, x + Sides]); } return new() { At = [.. p], Normal = [.. n], Index = [.. t] };
+    }
+    public static Hide Together(List<Hide> parts) { var p = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>(); foreach (var h in parts) { int s = p.Count; p.AddRange(h.At); n.AddRange(h.Normal); t.AddRange(h.Index.Select(i => i + s)); } return new() { At = [.. p], Normal = [.. n], Index = [.. t] }; }
 }

@@ -12,13 +12,13 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal); vec3 p = vec3(i.uv.x, i.color.a - .5, i.uv.y); float open = clamp(i.color.r, 0., 1.), bend = i.color.g * 2. - 1., paint = i.color.b;
     vec3 flat_ = abs(normalize(cross(dFdx(p), dFdy(p)) + 1e-12)); vec3 w = pow(flat_, vec3(3.)); w /= w.x + w.y + w.z;
 #ifdef MATERIAL_KNIT
-    float size = 13., deep = .95;
+    float size = 16., deep = 1.1;
 #elif defined(MATERIAL_CLOTH)
-    float size = 9., deep = .7;
+    float size = 23., deep = .75;
 #elif defined(MATERIAL_SKIN)
-    float size = 26., deep = .22;
+    float size = 26., deep = .40;
 #else
-    float size = 15., deep = 1.;
+    float size = 19., deep = .8;
 #endif
     vec2 ua = p.xz * size, ub = p.yz * size, uc = p.xy * size; vec3 fa = texture(relief, ua).rgb, fb = texture(relief, ub).rgb, fc = texture(relief, uc).rgb, form = fa * w.y + fb * w.x + fc * w.z;
     vec3 thread = texture(weave, ua).rgb * w.y + texture(weave, ub).rgb * w.x + texture(weave, uc).rgb * w.z; float light = dot(thread, vec3(.33)) / .32;
@@ -31,12 +31,15 @@ void surface(inout Surface s, SurfaceInput i) {
     rough = .88 - .12 * edge; color *= 1. + .35 * pow(1. - facing, 3.);
 #elif defined(MATERIAL_KNIT)
     color = vec3(.085, .090, .098) * mix(.65, 1.3, light * .5) * mix(.45, 1.1, form.b) * mix(.8, 1.2, broad); rough = .95; color *= 1. + .9 * pow(1. - facing, 3.);
+#elif defined(MATERIAL_THREAD)
+    // Waxed linen, dark from hands.
+    color = mix(vec3(.30, .235, .145), vec3(.13, .095, .058), clamp(broad * .9 + (1. - open) * .5, 0., 1.)) * mix(.7, 1.15, fine); rough = .62; bumped = n;
 #elif defined(MATERIAL_SKIN)
     // Red knuckles, pale hollows, and in the cold first red and then white and blue.
-    float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.555, .345, .245), warm = vec3(.56, .205, .145);
+    hollow *= .45; float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.520, .335, .250), warm = vec3(.500, .225, .165);
     color = mix(pale, warm, clamp(red * (.42 + .5 * smoothstep(0., .4, ice)) + (broad - .5) * .5 + .18 * smoothstep(.0, .5, ice), 0., 1.)); color = mix(color, vec3(.50, .36, .335), smoothstep(.35, .9, ice) * .55); color = mix(color, vec3(.30, .20, .27), smoothstep(.55, 1., ice) * clamp(red * .8 + (fine - .5), 0., 1.) * .8);
     color *= mix(.86, 1.10, fine) * mix(1., .52, hollow) * mix(.90, 1.06, form.b); color = mix(color, color * vec3(.42, .36, .32), smoothstep(.58, .80, fine * .5 + broad * .3 + hollow * .55) * .45);
-    rough = .50 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.26, .13, .09); s.translucency = vec3(.03, .010, .007) * (.3 + .7 * edge);
+    rough = .50 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.060, .045, .040); s.translucency = vec3(.010, .004, .003) * (.3 + .7 * edge);
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.62, .36, .30), vec3(.66, .56, .46), smoothstep(.80, .92, t)); color = mix(color, vec3(.40, .27, .36), ice * .6); color *= mix(.8, 1., fine); rough = .30; bumped = normalize(mix(bumped, n, .8)); }
 #else
     // Oiled leather, black in its folds, worn to the hide on the palm and along the seams.

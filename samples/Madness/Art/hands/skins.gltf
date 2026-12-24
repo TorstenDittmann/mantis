@@ -46,6 +46,15 @@
      },
      "indices": 3,
      "material": 2
+    },
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 3
     }
    ]
   }
@@ -83,6 +92,17 @@
      "index": 5
     }
    }
+  },
+  {
+   "name": "skin",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 6
+    },
+    "metallicRoughnessTexture": {
+     "index": 7
+    }
+   }
   }
  ],
  "textures": [
@@ -109,6 +129,14 @@
   {
    "source": 5,
    "sampler": 0
+  },
+  {
+   "source": 6,
+   "sampler": 0
+  },
+  {
+   "source": 7,
+   "sampler": 0
   }
  ],
  "images": [
@@ -129,6 +157,12 @@
   },
   {
    "uri": "knit-relief.jpg"
+  },
+  {
+   "uri": "skin.jpg"
+  },
+  {
+   "uri": "skin-relief.jpg"
   }
  ],
  "samplers": [

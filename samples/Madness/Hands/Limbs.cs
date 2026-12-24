@@ -122,7 +122,7 @@ internal sealed class Limbs
     private static void Add(Scene scene, Side side, Matrix4x4 at, Hero? hero, Needs? needs)
     {
         var pose = side.Pose ??= ArmLook.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(side.Frost, 0, needs == null ? 0 : 1 - needs.Fingers, side.Blood))]; Instance[] fur = [new(at, Vector4.One)];
-        for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part == "mitt" && side.Mitt < .5f || part == "fur" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part == "fur" ? fur : one) { Id = "arm-" + part, FirstPerson = hero != null }); }
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part is "mitt" or "fur" or "thread" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part == "fur" ? fur : one) { Id = "arm-" + part, FirstPerson = hero != null }); }
     }
 
     // Two bones from the shoulder to the wrist, and then the fingers.
@@ -193,7 +193,7 @@ internal static class ArmLook
                 const int Shells = 22; var hair = FurShells.Build(new Mesh([.. bare.Vertices.Select(v => v with { Color = Vector4.One })], bare.Indices), new PbrMaterial(new(.36f, .27f, .18f, 1), 0, .55f) { Hair = new HairShading(Depth: .012f, Backlight: 1.2f) }, FurShells.Map(256, 44, .7f, 5), .021f, 26, Shells, v => new Vector3(.25f * MathF.Sin(v.Position.X * 160), -.15f, .55f) * .6f);
                 parts.Add(new("fur", hair, joints, inverse, [.. Enumerable.Range(0, Shells + 1).SelectMany(_ => weights)])); continue;
             }
-            string name = part.Name.Split('.')[0]; var shading = name switch { "sleeve" => Made("hands_cloth", "twill", plain), "knit" => Made("hands_knit", "knit", plain), "bare" => Made("hands_skin", "leather", plain with { Scatter = new(.26f, .13f, .09f), ScatterDepth = .0025f, Translucency = new(.05f) }), _ => Made("hands_leather", "leather", plain) };
+            string name = part.Name.Split('.')[0]; var shading = name switch { "sleeve" => Made("hands_cloth", "twill", plain), "knit" => Made("hands_knit", "knit", plain), "thread" or "hems" => Made("hands_thread", "twill", plain), "bare" => Made("hands_skin", "skin", plain with { Scatter = new(.06f, .045f, .04f), ScatterDepth = .0015f, Translucency = new(.01f) }), _ => Made("hands_leather", "leather", plain) };
             parts.Add(new(name, new Mesh(bare.Vertices, bare.Indices) { Shading = shading }, joints, inverse, weights));
         }
         return new([.. parts], Rest, []);
@@ -221,9 +221,9 @@ internal static class ArmLook
         {
             Limbs.Side? side = null; Show.Add((bare ? "bare-" : "mitt-") + name, (scene, tick) =>
             {
-                side ??= new(false); side.Mitt = bare ? 0 : 1; side.At = side.WasAt = new(.16f, .06f, -.36f); side.Turn = side.WasTurn = Grasp.Facing(new(-.15f, .15f, -1), new(.1f, 1, .1f)); Fist.Of(name).CopyTo(side.Curl, 0); Fist.Of(name).CopyTo(side.WasCurl, 0); var at = Matrix4x4.CreateTranslation(-.16f, .09f, .34f); Limbs.Turntable(scene, side, at);
+                side ??= new(false); side.Mitt = bare ? 0 : 1; side.At = side.WasAt = new(.16f, .06f, -.36f); side.Turn = side.WasTurn = Grasp.Facing(new(-.15f, .15f, -1), new(.1f, 1, .1f)); Fist.Of(name).CopyTo(side.Curl, 0); Fist.Of(name).CopyTo(side.WasCurl, 0); var at = Matrix4x4.CreateTranslation(-.16f, .14f, .36f); Limbs.Turntable(scene, side, at);
                 if (name == "torch") { var m = Matrix4x4.CreateFromQuaternion(side.Turn); m.Translation = side.At; DrawTorch(scene, TorchAt * m * at, 1, 0, false); }
-            }, .30f);
+            }, .40f);
         }
     }
 }
