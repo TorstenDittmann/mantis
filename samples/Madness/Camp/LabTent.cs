@@ -26,7 +26,7 @@ internal static class LabTent
     }
 
     /// <summary>Both lamps. They throw no shadow of themselves, because their flame stands in the middle of them.</summary>
-    public static Maker Hanging() { var m = new Maker(); Hurricane(m, Matrix4x4.CreateTranslation(Lantern), 1); return m; }
+    public static Maker Hanging() { var m = new Maker(); Hurricane(m, Matrix4x4.CreateTranslation(Lantern), 1); var top = Lantern + new Vector3(0, .2f, 0); m.Add(Finish.Iron, Solid.Tube(Curve.Through([top + new Vector3(-.012f, .022f, 0), top + new Vector3(-.010f, .004f, 0), top + new Vector3(.004f, -.004f, 0), top + new Vector3(.013f, .008f, 0), top + new Vector3(.004f, .03f, 0), top + new Vector3(0, .07f, 0)]), .0032f, sides: 7), Matrix4x4.Identity, Iron); m.Rope(top + new Vector3(0, .055f, 0), top + new Vector3(0, .33f, 0), 0, .005f); return m; }
     public static Maker Standing() { var m = new Maker(); Hurricane(m, At(Bench.X, Bench.Y - .15f + .17f * .8f, Bench.Z, .4f), .8f); return m; }
     /// <summary>The gusts shake the ridge, the lantern swings under it, and every shadow in the tent goes along.</summary>
     public static Matrix4x4 Swing(float seconds)

@@ -48,8 +48,8 @@ internal sealed class Lamp(OldOne body) : Role
             Since++; if (Since == 1) world.Say("stir", Part(Stirs), Vector3.UnitY, .5f + Share * .5f, body.Id, "flesh"); if (Since > 14 && !pumps && Light(world, Part(Stirs)) > .3f) { Seen++; world.Say("seen", Part(Stirs), Vector3.UnitY, 1, body.Id); if (Seen == 1) world.Speak(Lines04.Flinch); Still(world); } else if (Since > 120) Still(world);
         }
         else if (--_next <= 0 && Share < .93f) { int part = (Moves * 2 + 1) % Parts.Length; for (int i = 0; i < Parts.Length && Light(world, Part(part)) > 0; i++) part = (part + 1) % Parts.Length; (Stirs, Since) = (part, 0); Moves++; }
-        // Behind his back something leans on the roof. The player only ever finds the mark.
-        if (Share > .5f && CampGround.Of(world) is { Marked: false } camp && new Vector3(Plan.Lab.X - 1.3f, body.Feet.Y + 2.5f, Plan.Lab.Z - .95f) - world.Hero.Eye is var there && Dot(there, world.Hero.Forward) < .72f * Length(there)) { camp.Marked = true; world.Say("creak", world.Hero.Eye + there, who: "tent", what: "cloth"); }
+        // While he looks away or down at the pump, something leans on the roof. The player only ever finds the mark.
+        if (Share > .5f && CampGround.Of(world) is { Marked: false } camp && new Vector3(Plan.Lab.X - 1.3f, body.Feet.Y + 2.5f, Plan.Lab.Z - .95f) - world.Hero.Eye is var there && (pumps && Flame > .3f || Dot(there, world.Hero.Forward) < .74f * Length(there))) { camp.Marked = true; world.Say("creak", world.Hero.Eye + there, who: "tent", what: "cloth"); }
         if (Share >= 1) world.Be(new Walk());
     }
     private void Still(World world) { Stirs = -1; _next = (int)(60 * (9.5f - 4 * Share)); }
