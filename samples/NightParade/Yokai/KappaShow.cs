@@ -8,8 +8,8 @@ internal static class KappaShow
     /// <summary>What a line says when something happens for the first time.</summary>
     public static string Teach(string what) => what switch
     {
-        "kappa-sumo" => "It stamps like a wrestler. After the stamp it comes, and no guard holds it. Step to the side. [step]", "kappa-swipe" => "A hand goes back. Turn it away, and its water spills. [guard]", "kappa-reach" => "One arm grows while the other shrinks. Cut it, or turn it away. [guard]",
-        "kappa-leap" => "It leaps like a frog. Step aside when it comes down. [step]", "kappa-shell" => "That is the shell. It only laughs at that.", "kappa-full" => "With a full head it hardly feels the blade. What keeps the water in there?", _ => ""
+        "kappa-sumo" => "[step] After the stamp it comes, and no guard holds it", "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks",
+        "kappa-leap" => "[step] Aside, when it comes down", "kappa-shell" => "That was the shell.", "kappa-full" => "It hardly feels the blade. What keeps the water in there?", _ => ""
     };
     public static void Add()
     {

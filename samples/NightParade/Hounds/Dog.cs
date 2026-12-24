@@ -34,7 +34,7 @@ internal sealed class Dog(ProjectGame game)
     public void Call()
     {
         game.Cue("whistle", game.Hunter.Eyes, .8f);
-        if (Mood == Dogs.Hurt) { game.Tell("Not now. It licks its paw."); return; }
+        if (Mood == Dogs.Hurt) { game.Once("Not now. It licks its paw."); return; }
         if (game.Rival != null && Mood == Dogs.Fight)
         {
             if (Ready) Go(Dogs.Spring); else if (Rest > 0) game.Cue("whine", Feet, .5f);
@@ -117,7 +117,7 @@ internal sealed class Dog(ProjectGame game)
                 Eye = foe.Feet; goal = foe.Feet; want = 10.5f;
                 if (Far(Feet, foe.Feet) < 1.25f)
                 {
-                    if (foe.Bite()) { Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Tell("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
+                    if (foe.Bite()) { Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
                 }
                 else if (Ticks > 150) Go(Dogs.Fight);
                 break;

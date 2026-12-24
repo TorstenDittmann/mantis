@@ -28,10 +28,10 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             Laughs = true,
             Signs =
             [
-                "A straw doll on a branch, with a face of charcoal. Something sat in front of it for hours.",
-                "Teeth marks in the bark, higher than your head, and spit above them. The lip that did this reaches the brow.",
-                "Prints in a ring round a scarecrow's hat. It danced here.",
-                "A theatre mask, licked clean. The mouth is laughing."
+                "Something sat in front of this for hours.",
+                "Teeth marks, and spit far above them. A lip that long would reach the brow.",
+                "Prints in a ring, round and round a hat.",
+                "Licked clean. Only the laughing mouth."
             ],
             Voice = "Somewhere ahead somebody laughs, much too long.",
             Plea = "“It never hurt us,” says the oldest bride. “It wanted somebody to laugh with.”",
@@ -43,10 +43,10 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             Hears = true, Taunts = ["“Now you cut.”", "“From the left, you think.”", "“You hope I did not hear that.”", "“No. Not there either.”", "“You are thinking of the dog.”"],
             Signs =
             [
-                "Five snares in a row, set by a trapper. The prints step neatly around every one.",
-                "It stood here and waited. Its toes point at the spot where you are standing now.",
-                "A trapper's pit with fresh leaves on it. It walked up to the edge, and round.",
-                "A fallen pine cone, trampled to dust, and hair on it. This one hit it. Nobody threw it."
+                "Five snares. The prints step round every one.",
+                "It waited here. Its toes point at the spot where you stand now.",
+                "A pit under fresh leaves. It walked up to the edge, and round.",
+                "A pine cone, trampled to dust, with hair on it. Nobody threw it."
             ],
             Voice = "“You will look to the left now,” says somebody between the trees.",
             Plea = "“It hears the whole valley think,” says the oldest bride. “It was the first that ever knew what we wanted.”",
@@ -58,10 +58,10 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             FearsDog = true,
             Signs =
             [
-                "A piece of holy rope and trampled offering rice. It was given this. It did not steal it.",
-                "The village buried a dog here. Every print of the beast keeps ten steps away from the stone.",
-                "Seven bridal combs in a row on a root, one for each autumn.",
-                "Your dog's bark has scared something here: the prints jump three metres to the side."
+                "Holy rope and rice. This was given, not stolen.",
+                "A dog’s grave. The prints keep ten steps away from it.",
+                "Seven bridal combs, in a row.",
+                "The dog barked here once. The prints jump three metres aside."
             ],
             Voice = "“Is the dog here tonight?” asks something in the dark. It does not ask you.",
             Plea = "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”",

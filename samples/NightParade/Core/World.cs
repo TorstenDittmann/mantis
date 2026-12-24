@@ -20,6 +20,11 @@ public sealed partial class ProjectGame
     /// <summary>The place where the hunter is, or null between two of them.</summary>
     internal Place? Here { get; private set; }
     internal Handle? Offer { get; private set; }
+    /// <summary>The last place that was new, and when. Only the words on the picture look at it.</summary>
+    internal Place? Arrived { get; private set; }
+    internal long ArrivedAt { get; private set; }
+    /// <summary>Whether something kneels and waits for its ending.</summary>
+    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true;
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
     private int _stage;
@@ -29,7 +34,7 @@ public sealed partial class ProjectGame
         Facts.Clear();
         if (saved?["facts"] is JsonObject facts) foreach (var (name, value) in facts) Facts[name] = (string)value!;
         Hour = (float)((double?)saved?["hour"] ?? 22.2);
-        (Running, _story, Here, Offer) = (null, null, null, null);
+        (Running, _story, Here, Offer, Arrived) = (null, null, null, null, null);
         Souls = Soul.All();
     }
     private JsonObject Remembered() { var all = new JsonObject(); foreach (var (name, value) in Facts) all[name] = value; return all; }
@@ -69,7 +74,7 @@ public sealed partial class ProjectGame
         if (Since % 10 == 0)
         {
             var here = Isle.Places.FirstOrDefault(p => Far(p.At, Hunter.Feet) < p.Radius);
-            if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { Tell(here.Name, 200); Cue("bell", Hunter.Eyes, .2f); }
+            if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { (Arrived, ArrivedAt) = (here, Tick); Cue("bell", Hunter.Eyes, .2f); }
             Here = here;
         }
         Offer = Rival != null ? null : Reach();
