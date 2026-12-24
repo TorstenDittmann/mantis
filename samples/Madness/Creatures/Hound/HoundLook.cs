@@ -12,7 +12,7 @@ internal static class HoundLook
     private static ShaderMaterial Fur => field ??= Stock.Core.Surface("creatures_houndfur").CreateMaterial(new PbrMaterial(Vector4.One, 0, .46f) { Hair = new HairShading(Depth: .018f, Backlight: .8f) }, new MaterialState { Blend = MaterialBlend.Opaque });
     private static SkinnedModel? _near, _middle, _far;
     public static SkinnedModel Near => _near ??= HoundBody.Build(Skin, Fur, .008f, 30000, .0034f);
-    public static SkinnedModel Middle => _middle ??= HoundBody.Build(Skin, Fur, .014f, 7000, .0075f);
+    public static SkinnedModel Middle => _middle ??= HoundBody.Build(Skin, Fur, .015f, 4200, .0098f);
     public static SkinnedModel Far => _far ??= HoundBody.Build(Skin, Fur, .022f, 1200, .018f);
 
     [ModuleInitializer]
