@@ -1,5 +1,7 @@
 // dotnet run benchmarks/web-loading.cs -- BROWSER VISITS SITE[@N] [SITE...]
 // SITE@8 lets the page compile eight shaders at once, whatever its own limit is.
+// MANTIS_TRACE=1 also records what the browser's processes do and prints the longest work of each thread, in all and in the
+// four seconds after the start. Tracing slows the browser down, so don't compare those times with others.
 // Opens each exported site in a fresh Chrome or Edge profile, visits it several times and prints how long it took to start
 // and which frames of the first 15 seconds took longest. Serves the files compressed from loopback at about 50 Mbit/s.
 // Keep the window in front, because a browser draws no frames for a hidden page.
@@ -10,10 +12,13 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 string chrome = args[0];
 int visits = int.Parse(args[1]);
+bool tracing = Environment.GetEnvironmentVariable("MANTIS_TRACE") == "1";
+const int TraceSeconds = 90;
 const double BytesPerSecond = 50e6 / 8;
 const string Probe = """
 <script>
@@ -70,15 +75,25 @@ foreach (string site in args[2..])
         for (int visit = 1; visit <= visits; visit++)
         {
             var start = new ProcessStartInfo(chrome);
-            foreach (string a in new[] { $"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--window-size=1280,760", $"--app=http://localhost:{port}/index.html" })
+            foreach (string a in new[] { $"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+                // Edge signs a new profile in with the Windows account and starts to sync it.
+                "--disable-sync", "--disable-features=msImplicitSignin", "--window-size=1280,760", $"--app=http://localhost:{port}/index.html" })
                 start.ArgumentList.Add(a);
+            string trace = Path.Combine(profile, $"trace-{visit}.json");
+            if (tracing)
+                foreach (string a in new[] { "--trace-startup=toplevel,gpu,gpu.dawn,dawn,disabled-by-default-gpu.dawn,blink.user_timing", "--trace-startup-format=json",
+                    $"--trace-startup-file={trace}", $"--trace-startup-duration={TraceSeconds}", "--trace-startup-record-mode=record-as-much-as-possible" })
+                    start.ArgumentList.Add(a);
             using var browser = Process.Start(start)!;
             bool done = reports.TryTake(out string? report, TimeSpan.FromSeconds(200));
             Console.WriteLine($"{Path.GetFileName(site)} visit {visit}: {(done ? report : "no report")}");
+            // The browser writes a trace only once its time is over.
+            for (int i = 0; tracing && i < 2 * TraceSeconds + 120 && !Whole(trace); i++) Thread.Sleep(1000);
             // Let the browser write its caches before it closes.
             Thread.Sleep(3000);
             if (!browser.HasExited && !browser.CloseMainWindow()) browser.Kill(true);
             if (!browser.WaitForExit(8000)) browser.Kill(true);
+            if (tracing) Summarize(trace);
             Thread.Sleep(1500);
         }
     }
@@ -130,6 +145,49 @@ foreach (string site in args[2..])
         }
         catch (Exception e) when (e is HttpListenerException or IOException or ObjectDisposedException or InvalidOperationException) { }
     }
+}
+
+static bool Whole(string path)
+{
+    try
+    {
+        // The file is empty or locked until it is complete.
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        if (file.Length < 1000) return false;
+        file.Seek(-1, SeekOrigin.End);
+        return file.ReadByte() is '}' or '\n';
+    }
+    catch (IOException) { return false; }
+}
+
+static void Summarize(string path)
+{
+    if (!File.Exists(path)) { Console.WriteLine("  no trace"); return; }
+    using var file = File.OpenRead(path);
+    using var json = JsonDocument.Parse(file);
+    var names = new Dictionary<(long, long), string>();
+    var work = new List<((long, long) Thread, string Name, double Start, double Ms)>();
+    var open = new Dictionary<(long, long), Stack<(string, double)>>();
+    double ready = 0;
+    foreach (var e in json.RootElement.GetProperty("traceEvents").EnumerateArray())
+    {
+        string name = e.GetProperty("name").GetString()!, kind = e.GetProperty("ph").GetString()!;
+        var thread = (e.GetProperty("pid").GetInt64(), e.GetProperty("tid").GetInt64());
+        double at = e.TryGetProperty("ts", out var ts) ? ts.GetDouble() / 1000 : 0;
+        if (name == "thread_name") names[thread] = e.GetProperty("args").GetProperty("name").GetString()!;
+        else if (name == "mantis-ready") ready = at;
+        else if (kind == "X") work.Add((thread, name, at, e.TryGetProperty("dur", out var dur) ? dur.GetDouble() / 1000 : 0));
+        else if (kind == "B") (open.TryGetValue(thread, out var stack) ? stack : open[thread] = []).Push((name, at));
+        else if (kind == "E" && open.TryGetValue(thread, out var begun) && begun.TryPop(out var top)) work.Add((thread, top.Item1, top.Item2, at - top.Item2));
+    }
+    void Print(string title, IEnumerable<((long, long) Thread, string Name, double Start, double Ms)> of)
+    {
+        Console.WriteLine($"  {title}");
+        foreach (var g in of.GroupBy(w => (Thread: names.GetValueOrDefault(w.Thread, "?"), w.Name)).OrderByDescending(g => g.Sum(w => w.Ms)).Take(40))
+            Console.WriteLine($"    {g.Key.Thread} | {g.Key.Name}: {g.Count()} times, {g.Sum(w => w.Ms):f0} ms, longest {g.Max(w => w.Ms):f0} ms at {g.MaxBy(w => w.Ms).Start - ready:f0}");
+    }
+    Print("whole visit, times relative to the start of play", work);
+    Print("the four seconds after the start", work.Where(w => w.Start > ready - 50 && w.Start < ready + 4000 && w.Ms > 5));
 }
 
 // All requests share one line.

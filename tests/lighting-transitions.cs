@@ -86,3 +86,24 @@ foreach (var (shot, rich, what) in new[] { (0, true, "the first frame"), (0, tru
         throw new Exception($"Compiled an unnecessary variant for {what}");
 }
 Console.WriteLine($"Starts, cuts and turned off reflections kept {begun} specialized pipelines.");
+
+// A loading screen that prepares a plain title before the richer game behind it builds each program once too.
+using var order = new NativeHost(128, 128, true, "Prepared order", "standard");
+int title = order.Prepare(Shot(0, false)), both = order.Prepare(Shot(1, true));
+using (var alone = new NativeHost(128, 128, true, "Prepared alone", "standard"))
+    if (alone.Prepare(Shot(1, true)) is var needed && needed != both)
+        throw new Exception($"A plain look first makes {both} pipelines of {needed}. It needs {title} itself.");
+int programs = order.SpecializedPipelines;
+order.BuildPrepared(wait: true);
+int built = order.BuiltPipelines.Count;
+foreach (bool rich in new[] { false, true, false })
+{
+    var pixels = order.Read(Shot(0, rich)).ToArray();
+    if (!rich)
+        for (int i = 0; i < pixels.Length; i++)
+            if (Math.Abs(pixels[i] - plain[0][i]) > 1)
+                throw new Exception($"Prepared mismatch at byte {i}");
+}
+if (order.SpecializedPipelines != programs || order.BuiltPipelines.Count != built)
+    throw new Exception("The prepared programs do not cover both looks: " + string.Join(", ", order.BuiltPipelines.Skip(built).Select(b => b.Name)));
+Console.WriteLine($"A plain look before a rich one kept {both} pipelines.");
