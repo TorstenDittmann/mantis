@@ -72,6 +72,11 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
+      - name: Install Pillow for the JPEG textures of the photo scan
+        if: matrix.shard == 'geometry'
+        run: |
+          sudo apt-get install -y python3-pil
+          python3 -I -c "import PIL"
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
@@ -144,6 +149,9 @@ jobs:
       - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/detail-streaming-smoke.cs
+      - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/scan-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -156,6 +164,9 @@ jobs:
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
         if: matrix.shard == 'materials'
         run: dotnet run tests/surface-smoke.cs
+      - name: Compare skin and hair with a scalar reference and light skin, strands and fur from behind on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/hair-skin-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/vertex-smoke.cs
@@ -348,6 +359,9 @@ jobs:
       - name: Drive Overland at several frame rates and in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/overland-smoke.cs
+      - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
+        if: matrix.shard == 'post'
+        run: dotnet run tests/crosstown-smoke.cs
       - name: Race Spanbreaker in WebAssembly, crash and fall off the bridge
         if: matrix.shard == 'web'
         run: dotnet run tests/spanbreaker-smoke.cs

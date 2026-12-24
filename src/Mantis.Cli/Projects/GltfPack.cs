@@ -121,7 +121,7 @@ internal static class GltfPack
         foreach (var item in accessors)
         {
             var accessor = Object(item);
-            if (Number(accessor, "count") is < 1 or > 3_000_000)
+            if (Number(accessor, "count") is < 1 or > 48_000_000)
                 throw new InvalidDataException("Invalid glTF accessor count.");
             if (accessor.ContainsKey("bufferView")) Check(accessor);
             if (accessor["sparse"] is JsonObject sparse)
@@ -434,6 +434,39 @@ internal static class GltfPack
         }
     }
 
+    /// <summary>Record how many world units each prepared image covers, which makes the game load its levels as needed.</summary>
+    public static byte[] Stream(byte[] glb, IReadOnlyDictionary<string, float> spans)
+    {
+        var (root, chunk) = Parse(glb, binary: true);
+        Stamp(root, spans);
+        int length = Number(Object(Table(root, "buffers")[0]), "byteLength");
+        return Assemble(root, length, [chunk]);
+    }
+
+    /// <summary>The materials of a packed scene without its geometry.</summary>
+    public static byte[] Materials(byte[] glb, IReadOnlyDictionary<string, float> spans)
+    {
+        var (root, _) = Parse(glb, binary: true);
+        Stamp(root, spans);
+        foreach (string name in root.Select(static p => p.Key).Where(static k => k is not ("asset" or "images" or "textures" or "samplers" or "materials")).ToArray())
+            root.Remove(name);
+        return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
+    private static void Stamp(JsonObject root, IReadOnlyDictionary<string, float> spans)
+    {
+        foreach (var item in Table(root, "images"))
+        {
+            var image = Object(item);
+            // Extras belong to the tool that exported the file. A value from there must not reach the game.
+            var extras = image["extras"] as JsonObject;
+            extras?.Remove(Assets.SpanProperty);
+            if (image["uri"]?.GetValue<string>() is not { } uri || !spans.TryGetValue(uri, out float span)) continue;
+            if (extras == null) image["extras"] = extras = [];
+            extras[Assets.SpanProperty] = span;
+        }
+    }
+
     private static bool IsPng(ReadOnlySpan<byte> data) =>
         data.Length >= 8 && BinaryPrimitives.ReadUInt64BigEndian(data) == 0x89504e470d0a1a0a;
 
@@ -492,6 +525,11 @@ internal static class GltfPack
         }
         if (size == 0) throw new InvalidDataException("No glTF bufferViews or images to pack.");
         root["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = size });
+        return Assemble(root, size, payloads);
+    }
+
+    private static byte[] Assemble(JsonObject root, int size, List<ReadOnlyMemory<byte>> payloads)
+    {
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(root);
         int padded = Align(json.Length);
         if (padded > MaxJson || 28 + padded + size > MaxBytes)

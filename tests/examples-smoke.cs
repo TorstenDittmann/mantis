@@ -76,7 +76,7 @@ return await Check.Run(() =>
     }
     {
         // Foot sliding and seeks into fades are measured by tests/drillyard-smoke.cs.
-        var (end, frames) = Replay("Drillyard", 1380);
+        var (end, frames) = Replay("Drillyard", 2880);
         Check.Equal("600:jump 600:state 618:state 639:land 639:state 720:drill 748:state 900:drill 900:state 924:reload",
             Timeline(frames).Split(' ').Where(e => int.Parse(e.Split(':')[0]) is >= 600 and <= 924).Aggregate((a, b) => a + " " + b));
         Check.Equal("reload", (string?)State(frames, 940)["runner"]!["upper"]);
@@ -127,6 +127,13 @@ return await Check.Run(() =>
         var (_, frames) = Replay("Verdigris", 720);
         Loops("Verdigris", frames, 360);
         Check.Equal("360:reversed 720:reversed", Timeline(frames));
+    }
+    {
+        // The light walks behind the bather before the camera draws back to the cheapest level of detail.
+        var (_, frames) = Replay("Onsen", 1500);
+        Check.Equal("450:light 1110:camera", Timeline(frames, "objectId"));
+        Check.That((double)State(frames, 300)["light"]!["behind"]! == 0 && (double)State(frames, 900)["light"]!["behind"]! == 1, "Onsen light");
+        Check.That((int)State(frames, 900)["camera"]!["detail"]! == 0 && (int)State(frames, 1500)["camera"]!["detail"]! == 2, "Onsen detail");
     }
     {
         var (_, frames) = Replay("Meridian", 960);
@@ -369,9 +376,21 @@ return await Check.Run(() =>
             Timeline(frames).Split(' ').Where(e => !e.EndsWith("clank"))));
         Check.That(!(bool)State(frames, 768)["traveller"]!["control"]! && (bool)State(frames, 769)["traveller"]!["control"]!, "control");
     }
+    {
+        // The courier crosses at a green light and then walks out in front of a car, which brakes.
+        // tests/crosstown-smoke.cs compares every tick with the browser.
+        var (_, frames) = Replay("Crosstown", 2311);
+        Check.Equal("392:stepped-out 558:crossed 2073:stepped-out 2074:braked 2239:crossed 2311:delivered", Timeline(frames));
+        Check.That((int)State(frames, 2311)["people"]!["arrivals"]! > 10, State(frames, 2311)["people"]);
+    }
+    {
+        // tests/scan-smoke.cs compares the pictures.
+        var (_, frames) = Replay("Kopje", 900);
+        Check.Equal("420:arrived 540:left 900:returned", Timeline(frames));
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -380,7 +399,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

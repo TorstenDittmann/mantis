@@ -22,7 +22,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 | ![A lantern lights a courtyard at night](docs/lamplighter.jpg) | ![A manta ray swims over a coral reef](docs/pelagic.jpg) |
 
 - **Physics:** rigid bodies, breakable joints and structures, character movement and climbing
-- **Game AI:** behavior trees, sight and hearing, navigation meshes and crowds
+- **Game AI:** behavior trees, sight and hearing, navigation meshes and crowds, and [street traffic](docs/traffic.md) that stops for people
 - **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, and seas and rivers that things float on
 - **Multiplayer:** server authority, client prediction and reconciliation
 - **Rendering:** 2D sprites and 3D meshes, PBR materials, HDR and custom shaders
@@ -31,7 +31,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 - **Animation:** state machines, blend spaces, full-body IK and retargeting
 - **Audio:** spatial sound, room acoustics, reverb and mixer buses
 - **Input and UI:** keyboard, mouse, gamepad and touch, with menus and HUDs
-- **Assets:** glTF, OBJ and MagicaVoxel import with hot reload on desktop
+- **Assets:** glTF, OBJ and MagicaVoxel import with hot reload on desktop, and photo scans that load in parts
 - **Debugging:** deterministic replay, tick-by-tick comparison and frame profiling
 
 The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.12.

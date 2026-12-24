@@ -37,27 +37,33 @@ public sealed partial class Assets
         public long TextureBytes = 2L << 30;
         /// <summary>Resolves prepared texture names relative to the GLB. Null for self-contained scenes.</summary>
         public Func<string, Stream?>? Open;
-        public readonly Dictionary<string, Atlas> Textures = new(StringComparer.Ordinal);
-        public readonly List<string> Used = [];
+        /// <summary>Reads a part of a prepared texture later. Null keeps every texture whole.</summary>
+        public Func<string, ReadPart>? Part;
+        /// <summary>By name and span, because a scene that streams a texture and one that does not cannot share it.</summary>
+        public readonly Dictionary<(string Name, float Span), (Atlas Image, TextureInfo Info)> Textures = [];
+        public readonly List<(string Name, float Span)> Used = [];
     }
 
     internal static bool PreparedImageName(string name) =>
         name.Length == 69 && name.EndsWith(".mtex", StringComparison.Ordinal) && name[..64].All(char.IsAsciiHexDigitLower);
 
     // Names come from the GLB, so accept only the content-addressed form that preparation writes.
-    private static Atlas ReadPreparedImage(string uri, SceneBudget budget)
+    private static Atlas ReadPreparedImage(string uri, float span, SceneBudget budget)
     {
         if (budget.Open == null)
             throw new InvalidDataException("Load prepared textures through the asset manifest or a sibling resolver.");
         if (!PreparedImageName(uri))
             throw new InvalidDataException($"Invalid prepared texture name '{uri}'.");
-        if (!budget.Used.Contains(uri)) budget.Used.Add(uri);
-        if (budget.Textures.TryGetValue(uri, out var cached)) return cached;
+        if (budget.Part == null) span = 0;
+        if (!budget.Used.Contains((uri, span))) budget.Used.Add((uri, span));
+        if (budget.Textures.TryGetValue((uri, span), out var cached)) return cached.Image;
         using var stream = budget.Open(uri) ?? throw new InvalidDataException($"Missing prepared texture '{uri}'.");
-        var texture = PreparedTexture.Load(stream, budget.TextureBytes);
-        budget.TextureBytes -= texture.Chains.Sum(c => (long)c.Data.Length);
-        var atlas = new Atlas(texture);
-        budget.Textures.Add(uri, atlas);
+        // The preview of a web export gets its sharper levels from the page. See StreamedImage.
+        bool streams = span > 0 && stream is not AssetStream { Preview: true };
+        var texture = PreparedTexture.Load(stream, streams ? 2L << 30 : budget.TextureBytes);
+        var atlas = streams ? texture.Stream(budget.Part!(uri), span, name: uri) : new Atlas(texture);
+        budget.TextureBytes -= atlas.Prepared!.Chains.Sum(c => (long)c.Data.Length);
+        budget.Textures.Add((uri, span), (atlas, TextureInfo.From(uri, texture)));
         AssetStream.Loaded(stream, atlas);
         return atlas;
     }

@@ -1,0 +1,163 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "6d37f4bd33b5056c3fb5219d2ac7deba7c0676f79c86bf5de1d706add7b949db",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": null,
+  "dependencies": {
+    "namaqualand_boulder_02.bin": {
+      "sha256": "0f6daa7ec9b1a92207c0b09b737ff1eec904aebc1c1eada778afa6e5eacd55c0",
+      "bytes": 2297768,
+      "license": "CC0-1.0"
+    },
+    "namaqualand_boulder_02_2k.gltf": {
+      "sha256": "e181b722c8c8bd56f98ab8883b283b3cb3c437c372af3b831aec2f94c22fe0f2",
+      "bytes": 2818,
+      "license": "CC0-1.0",
+      "credit": {
+        "title": "Namaqualand Boulder 02",
+        "author": "Greg Zaal and Rico Cilliers",
+        "license": "CC0-1.0",
+        "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "changes": "Split into parts with simplified levels, textures compressed."
+      }
+    },
+    "textures/namaqualand_boulder_02_arm_2k.jpg": {
+      "sha256": "2314bc882e140adba4ee2eae2873f11458b359208b59240a04ae85f2e5766014",
+      "bytes": 2914937,
+      "license": "CC0-1.0"
+    },
+    "textures/namaqualand_boulder_02_diff_2k.jpg": {
+      "sha256": "0f81c51224deb025079f10dad21530e77e42baad541eb766922fe8fc6e46a88e",
+      "bytes": 3867934,
+      "license": "CC0-1.0"
+    },
+    "textures/namaqualand_boulder_02_nor_gl_2k.jpg": {
+      "sha256": "3067767374241dec6612ad60cc806cb9e30594f784d74f19a7cda4cdc2d28cc0",
+      "bytes": 3919158,
+      "license": "CC0-1.0"
+    }
+  },
+  "files": {
+    "Prepared/1aadd79a8111d5a63ca6300024e729d08ab68d76116c6a5ff1e6d094c0e6c26d.mtex": "6fa13f1c35926db122b7a82545bb22e7cfb29771c54176aaa21557fec620df01",
+    "Prepared/3a7604b3f2ea844388cdbf85e933d63c20c59103b02fa6cdd787cb5c6c0cd68a.mscan": "3a7604b3f2ea844388cdbf85e933d63c20c59103b02fa6cdd787cb5c6c0cd68a",
+    "Prepared/879369c413d07ed5f69385c049df887ecaca72027cb35a3f7e6c83de98febff0.mtex": "f34a128b11aa004a4de3904355aacac22ec4352829deaa714d258c5e2ad58743",
+    "Prepared/a11190b9e7d9e39ec008c8fbaafcf9ffccd7c297ab884973ac58b82f2136f760.mtex": "92e0af159743a021c4a17bcf344dd7322b949ab6652b6059c4e8779dc132adb1",
+    "manifest.json": "ac7d207add28c3c5a78a4b111bb27d9e6a2c1ad6fbb3fc7e25a53e29814f76f8"
+  },
+  "scans": {
+    "boulder": {
+      "format": "mantis.scan/1;47593e735f0fb6784a0fc6ac93da2dbf3b13a1281eff69e9c27eeab4bbb04377;mantis.texture/1;2ac0a7c5ae52e81edcbf3e399a233a80fbaa1d43e1f674f826edfa8ac59d3d0c",
+      "sources": [
+        "namaqualand_boulder_02.bin",
+        "namaqualand_boulder_02_2k.gltf",
+        "textures/namaqualand_boulder_02_arm_2k.jpg",
+        "textures/namaqualand_boulder_02_diff_2k.jpg",
+        "textures/namaqualand_boulder_02_nor_gl_2k.jpg"
+      ],
+      "output": "Prepared/3a7604b3f2ea844388cdbf85e933d63c20c59103b02fa6cdd787cb5c6c0cd68a.mscan",
+      "textures": [
+        "Prepared/1aadd79a8111d5a63ca6300024e729d08ab68d76116c6a5ff1e6d094c0e6c26d.mtex",
+        "Prepared/879369c413d07ed5f69385c049df887ecaca72027cb35a3f7e6c83de98febff0.mtex",
+        "Prepared/a11190b9e7d9e39ec008c8fbaafcf9ffccd7c297ab884973ac58b82f2136f760.mtex"
+      ],
+      "scan": {
+        "license": "CC0-1.0",
+        "parts": 6,
+        "vertices": 53437,
+        "levels": [
+          {
+            "triangles": 97964,
+            "error": 0
+          },
+          {
+            "triangles": 24490,
+            "error": 0.007128418
+          },
+          {
+            "triangles": 5876,
+            "error": 0.022727227
+          }
+        ],
+        "step": 3.0517578E-05,
+        "collisionTriangles": 97964,
+        "collisionError": 0,
+        "bytes": 5926626
+      }
+    }
+  },
+  "textures": {
+    "Prepared/1aadd79a8111d5a63ca6300024e729d08ab68d76116c6a5ff1e6d094c0e6c26d.mtex": {
+      "scene": "namaqualand_boulder_02_2k.gltf",
+      "image": "textures/namaqualand_boulder_02_diff_2k.jpg",
+      "role": "color",
+      "source": [
+        2048,
+        2048
+      ],
+      "width": 2048,
+      "height": 2048,
+      "levels": 12,
+      "anisotropy": 8,
+      "diskBytes": 5592460,
+      "downloadBytes": 5571760,
+      "fallbackGpuBytes": 22369620,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 5592432,
+          "gpuBytes": 5592432
+        }
+      ]
+    },
+    "Prepared/879369c413d07ed5f69385c049df887ecaca72027cb35a3f7e6c83de98febff0.mtex": {
+      "scene": "namaqualand_boulder_02_2k.gltf",
+      "image": "textures/namaqualand_boulder_02_nor_gl_2k.jpg",
+      "role": "normal",
+      "source": [
+        2048,
+        2048
+      ],
+      "width": 2048,
+      "height": 2048,
+      "levels": 12,
+      "anisotropy": 8,
+      "diskBytes": 5592460,
+      "downloadBytes": 5799693,
+      "fallbackGpuBytes": 22369620,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 5592432,
+          "gpuBytes": 5592432
+        }
+      ]
+    },
+    "Prepared/a11190b9e7d9e39ec008c8fbaafcf9ffccd7c297ab884973ac58b82f2136f760.mtex": {
+      "scene": "namaqualand_boulder_02_2k.gltf",
+      "image": "textures/namaqualand_boulder_02_arm_2k.jpg",
+      "role": "data",
+      "source": [
+        2048,
+        2048
+      ],
+      "width": 2048,
+      "height": 2048,
+      "levels": 12,
+      "anisotropy": 8,
+      "diskBytes": 5592460,
+      "downloadBytes": 4992516,
+      "fallbackGpuBytes": 22369620,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 5592432,
+          "gpuBytes": 5592432
+        }
+      ]
+    }
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}

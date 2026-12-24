@@ -139,8 +139,8 @@ public static class GeometryAudit
             if (mesh.Maps is { } maps)
             {
                 if (mesh.Uv1 != null) bytes += Buffer(mesh.Uv1);
-                if (mesh.Uv1?.Length != vertices.Length)
-                    Issue("invalidUv1", null, "Secondary UV count differs from the vertex count.",
+                if (mesh.Uv1 is not { } secondary || secondary.Length < vertices.Length)
+                    Issue("invalidUv1", null, "There are fewer secondary UVs than vertices.",
                         "Supply one UV1 pair per vertex, using zeroes for unused coordinates.");
                 for (int i = 0; i < 5; i++)
                     if (maps[i] is { } map && !ValidTexture(map.Image))

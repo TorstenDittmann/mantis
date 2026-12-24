@@ -13,6 +13,8 @@ struct Camera {
     pbrTransmission: vec4<f32>,
     pixelToNdc: vec4<f32>,
     pbrThin: vec4<f32>,
+    pbrScatter: vec4<f32>,
+    pbrFiber: vec4<f32>,
 }
 
 struct gl_PerVertex {

@@ -147,13 +147,15 @@ Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`P
 
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)
 
-Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. [Footlight](../samples/Footlight) speaks and emotes in close-up with [morph targets](faces.md). [Scramble](../samples/Scramble) puts [full-body IK and foot placement](animation.md#full-body-ik) on stairs, rubble and a ladder. [Tumble](../samples/Tumble) falls down stairs as a [ragdoll](animation.md#ragdolls) and gets up again. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
+Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin and compares them with [motion matching](motion-matching.md) on stops and turns. [Footlight](../samples/Footlight) speaks and emotes in close-up with [morph targets](faces.md). [Scramble](../samples/Scramble) puts [full-body IK and foot placement](animation.md#full-body-ik) on stairs, rubble and a ladder. [Tumble](../samples/Tumble) falls down stairs as a [ragdoll](animation.md#ragdolls) and gets up again. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
 
 [Portcullis](../samples/Portcullis) is the reference for the [cinematic timeline](timeline.md). A cutscene takes over from play, can be skipped scene by scene and hands the same game and camera back either way.
 
 [Watchpost](../samples/Watchpost) is the reference for [behavior trees, perception and decision traces](ai.md). A guard hears a noise, loses sight of the intruder behind a wall and resumes its patrol, and `inspect` shows the rule and observations behind each transition on the recorded trace.
 
 [Shortcut](../samples/Shortcut) is the reference for [navigation meshes and crowds](navigation.md). Porters change their route when a wall breaks and again when a gate closes.
+
+[Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
 
 ### Playable 3D showcases
 
@@ -178,7 +180,7 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 
 [The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
 
-[The Workshop](../samples/Workshop) is the scene for SHOW-04. One recorded visit swings the lamp, moves the tools, knocks four boards out of the wall and puts everything back. Its [test](../tests/workshop-smoke.cs) checks that bounced light and echo follow the wall and return when it closes. Times on real hardware and a review are open.
+[The Storm](../samples/Storm) is the scene for SHOW-06. A fishing boat passes a pier that lightning sets on fire, and the pier falls into the channel. Its [test](../tests/storm-smoke.cs) checks buoyancy, that thunder arrives as late as its distance asks, and that a repeated strike moves every body the same way. Times on real hardware and a review are open.
 
 #### Evidence for each showcase
 
