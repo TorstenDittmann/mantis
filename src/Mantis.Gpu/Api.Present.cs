@@ -109,6 +109,8 @@ public static unsafe partial class Api
             window.PresentModes = new Span<N.PresentMode>(capabilities.PresentModes, (int)capabilities.PresentModeCount).ToArray();
             W.SurfaceCapabilitiesFreeMembers(capabilities);
         }
+        // A page would otherwise compile this for the first frame of play, on the thread that draws every tab.
+        if (source.Kind == SurfaceKind.Canvas) BlitPipeline(owner, window.Format);
         owner.Windows.Add(window);
         return Handle(window);
     }
