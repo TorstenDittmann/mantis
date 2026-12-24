@@ -22,7 +22,7 @@ for (int i = 0; i < 900; i++)
     game.StepCommand(default);
     double ms = Stopwatch.GetElapsedTime(at).TotalMilliseconds;
     (worst, sum) = (Math.Max(worst, ms), sum + ms);
-    if (!game.Loading && loaded == 0) Console.WriteLine($"loaded at {loaded = game.Tick}");
+    if (!game.StillLoading && loaded == 0) Console.WriteLine($"loaded at {loaded = game.Tick}");
     if (i % 100 == 99) { Console.WriteLine($"{game.Tick} worst {worst:F1} mean {sum / 100:F2} ms {game.State.ToJsonString()}"); worst = sum = 0; }
 }
 foreach (var s in Cave.Sprouts) Console.Write($"{s.Hue}:{s.At.X:F0},{s.At.Y:F0},{s.At.Z:F0}/{s.Size:F1} ");
