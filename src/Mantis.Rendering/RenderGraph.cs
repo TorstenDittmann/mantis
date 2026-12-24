@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Mantis.Rendering;
 
 /// <summary>
-/// Stable IDs shared with the WebGL command decoder. Each consumes one nibble. New stages take
+/// Stable IDs that traces and saved measurements name. Each consumes one nibble. New stages take
 /// the next ID so older IDs stay unchanged. Execution order comes from the plan, not the ID.
 /// </summary>
 public enum FrameStage

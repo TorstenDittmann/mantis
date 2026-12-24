@@ -1,7 +1,7 @@
 namespace Mantis.Gpu;
 
-// Descriptors shaped after the SDL GPU API the renderer was written against, so the passes keep their
-// structure while the device underneath is WebGPU. Only what Mantis uses is defined.
+// Descriptors for the passes, over a WebGPU device. Their names follow the SDL GPU API that the renderer first used.
+// Only what Mantis uses is defined.
 public static partial class Api
 {
     public enum GPUShaderFormat : uint { Invalid = 0, WGSL = 1 }

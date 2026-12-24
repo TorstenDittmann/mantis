@@ -78,6 +78,11 @@ jobs:
           sudo apt-get install -y python3-pil
           python3 -I -c "import PIL"
       - run: dotnet build -c Release
+      - name: Compile the engine's shaders and compare them with the committed ones
+        if: matrix.shard == 'materials'
+        run: |
+          sh src/Mantis.Graphics/Shaders/compile.sh
+          git diff --exit-code -- src/Mantis.Graphics/Shaders
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
         run: dotnet run tests/native-smoke.cs

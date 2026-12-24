@@ -4,6 +4,7 @@ const padKeys = ['PadSouth', 'PadEast', 'PadWest', 'PadNorth', 'PadLeftShoulder'
     'PadDPadUp', 'PadDPadDown', 'PadDPadLeft', 'PadDPadRight'];
 const direction = { north: 'Forward', south: 'Backward', west: 'Left', east: 'Right' };
 const clamp = v => Math.max(-1, Math.min(1, v));
+// The same as InputControls.WithoutDeadZone.
 const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
