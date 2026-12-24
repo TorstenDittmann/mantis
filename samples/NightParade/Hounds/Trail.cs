@@ -2,7 +2,7 @@ using System.Numerics;
 using Mantis.Core;
 using static MantisProject.Exact;
 
-namespace MantisProject;
+namespace MantisProject.Hounds;
 
 /// <summary>What the wounded beast left on its way to the den: blood, signs, a stream that hides it and a false trail.</summary>
 internal sealed class Trail
@@ -18,7 +18,7 @@ internal sealed class Trail
     {
         Sign Add(float x, float z, string look, string text, bool telling = false, bool scent = true)
         {
-            var sign = new Sign(Land.On(new(x, 0, z)), look, text, telling) { Scent = scent };
+            var sign = new Sign(Ground.On(new(x, 0, z)), look, text, telling) { Scent = scent };
             Signs.Add(sign);
             return sign;
         }
@@ -29,9 +29,9 @@ internal sealed class Trail
         Add(17, -60, "stones", "Stones, wet above the waterline. It waded up the stream.", scent: false);
         Add(32, -74.5f, nature.Name + 1, nature.Signs[1], true);
         Add(24, -91.5f, "jar", "Sake for the mountain, a full jar. It walked past.", true);
-        Trick = Add(Land.DeadEnd.X, Land.DeadEnd.Z, "back", "The prints end at the trunk. Then the same prints again, backwards. It walked in its own steps, and");
+        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "The prints end at the trunk. Then the same prints again, backwards. It walked in its own steps, and");
         Add(15, -124.5f, nature.Name + 2, nature.Signs[2], true);
-        Camp = Add(Land.Camp.X - 1, Land.Camp.Z, "camp", "A hunters' camp, years old. Paper strips, a brush, two ropes with bells. On the post: WE GAVE IT THE WRONG NAME.");
+        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "A hunters' camp, years old. Paper strips, a brush, two ropes with bells. On the post: WE GAVE IT THE WRONG NAME.");
         Add(21.5f, -162.5f, nature.Name + 3, nature.Signs[3], true);
 
         // Drops of blood, dense where it stood and none in the water. The false trail is the bloodiest.
@@ -39,13 +39,13 @@ internal sealed class Trail
         void Drip(Vector3 a, Vector3 b, float gap)
         {
             for (float s = 0, l = Far(a, b); s < l; s += gap * random.Range(.6f, 1.4f))
-                Blood.Add((Land.On(Mix(a, b, s / l) + new Vector3(random.Range(-.5f, .5f), 0, random.Range(-.5f, .5f))), random.Range(.06f, .2f)));
+                Blood.Add((Ground.On(Mix(a, b, s / l) + new Vector3(random.Range(-.5f, .5f), 0, random.Range(-.5f, .5f))), random.Range(.06f, .2f)));
         }
-        for (int i = 0; i + 1 < Land.Way.Length; i++)
-            if (i is not (3 or 4 or 5 or 8)) Drip(Land.Way[i], Land.Way[i + 1], i > 8 ? 2.6f : 1.5f);
-        Drip(Land.Way[8], Land.DeadEnd, .8f);
-        Drip(Mix(Land.Way[8], Land.Way[9], .45f), Land.Way[9], 3);
-        Drip(Mix(Land.Way[5], Land.Way[6], .4f), Land.Way[6], 1.4f);
+        for (int i = 0; i + 1 < Valley.Way.Length; i++)
+            if (i is not (3 or 4 or 5 or 8)) Drip(Valley.Way[i], Valley.Way[i + 1], i > 8 ? 2.6f : 1.5f);
+        Drip(Valley.Way[8], Valley.DeadEnd, .8f);
+        Drip(Mix(Valley.Way[8], Valley.Way[9], .45f), Valley.Way[9], 3);
+        Drip(Mix(Valley.Way[5], Valley.Way[6], .4f), Valley.Way[6], 1.4f);
     }
 
     public int Read => Signs.Count(s => s.Read && s.Telling);
@@ -54,9 +54,9 @@ internal sealed class Trail
     /// <summary>Where the dog wants to go, and whether it has lost the scent.</summary>
     public (Vector3? Next, bool Lost) Scent(Vector3 dog, Vector3 hunter)
     {
-        Reached = MathF.Max(Reached, Land.Near(hunter).Along);
+        Reached = MathF.Max(Reached, Valley.Near(hunter).Along);
         foreach (var s in Signs)
-            if (!s.Read && Land.Near(s.At).Along > Reached - (s == Trick ? 14 : 9)) return s.Scent ? (s.At, false) : (null, true);
+            if (!s.Read && Valley.Near(s.At).Along > Reached - (s == Trick ? 14 : 9)) return s.Scent ? (s.At, false) : (null, true);
         return (null, false);
     }
 
@@ -64,7 +64,7 @@ internal sealed class Trail
     public Vector3 Toward(Vector3 from, Vector3 to)
     {
         if (Far(from, to) < 9) return to;
-        float a = Land.Near(from).Along, b = Land.Near(to).Along;
-        return MathF.Abs(a - b) < 5 ? to : Land.At(a + (b > a ? 4 : -4));
+        float a = Valley.Near(from).Along, b = Valley.Near(to).Along;
+        return MathF.Abs(a - b) < 5 ? to : Valley.At(a + (b > a ? 4 : -4));
     }
 }

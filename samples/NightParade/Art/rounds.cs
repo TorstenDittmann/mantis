@@ -7,7 +7,30 @@
 #:property AssemblyName=rounds
 using System.Diagnostics;
 using MantisProject;
+using MantisProject.Great;
+using MantisProject.Island;
 
+if (args is ["roads"])
+{
+    // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
+    int bad = 0;
+    foreach (var bed in Isle.Beds)
+        foreach (var way in new[] { bed, bed.Reverse().ToArray() })
+        {
+            var p = Ground.On(way[0]); int stuck = 0;
+            foreach (var to in way.Skip(1))
+            {
+                int n = 0;
+                while (Exact.Far(p, to) > 1.2f && n++ < 600) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .08f), .35f);
+                if (n >= 600) { stuck++; Console.WriteLine($"stuck at {p:F1} on the way to {to:F1}, slope {Ground.Slope(p.X, p.Z):F2}"); p = Ground.On(to); }
+            }
+            bad += stuck;
+        }
+    float lowest = Isle.Places.Min(q => Ground.Height(q.At.X, q.At.Z));
+    foreach (var q in Isle.Places) if (Ground.Height(q.At.X, q.At.Z) < Isle.Sea + 1) { bad++; Console.WriteLine($"{q.Id} is under water"); }
+    Console.WriteLine($"{Isle.Beds.Count()} roads, {Isle.Places.Length} places, lowest {lowest:F1}, {bad} mistakes");
+    return bad > 0 ? 1 : 0;
+}
 if (args is ["all", ..])
 {
     int runs = args.Length > 1 ? int.Parse(args[1]) : 12;
@@ -22,7 +45,7 @@ if (args is ["all", ..])
         lines[k] = $"{k,3} skill {skill:F2} {kind,-9} named {named} {game.Verdict,-8} falls {last}, damage {game.Taken,4:F0}, cuts {game.Hits,3}, blows {blows,3} | litter {spent[0] / 60,3}s clearing {spent[1] / 60,3}s trail {spent[2] / 60,3}s ambush {spent[3] / 60,3}s den {spent[4] / 60,3}s";
     });
     foreach (string line in lines) Console.WriteLine(line);
-    return;
+    return 0;
 }
 string seen = "";
 var clock = Stopwatch.StartNew();
@@ -36,3 +59,4 @@ Pilot.Record(60 * 60 * 40, args.Length > 0 ? int.Parse(args[0]) : 3, args.Length
     Console.WriteLine($"{g.Tick,6} {now} | ape {g.Ape.Health:F0} at {g.Ape.Feet:F1}, you {g.Hunter.Feet:F1} {g.Hunter.Act}");
 });
 Console.WriteLine($"{ticks} ticks in {clock.ElapsedMilliseconds} ms");
+return 0;

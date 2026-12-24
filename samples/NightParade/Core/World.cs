@@ -1,0 +1,156 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>The open island: hours, places, people, contracts, and what the world remembers.</summary>
+public sealed partial class ProjectGame
+{
+    /// <summary>What the world remembers, by name. All of it is saved.</summary>
+    internal readonly SortedDictionary<string, string> Facts = new(StringComparer.Ordinal);
+    internal string Fact(string name) => Facts.GetValueOrDefault(name, "");
+    /// <summary>The time of day in hours. An hour lasts two and a half minutes.</summary>
+    internal float Hour = 22.2f;
+    /// <summary>How many great hunts have ended. Each moves the season of the whole island on by one.</summary>
+    internal int Season => Isle.Places.Count(p => p.Kind == "great" && Fact("hunt." + p.Id) is "killed" or "bound" or "settled");
+    /// <summary>What the sky does. Skies decides.</summary>
+    internal string Weather = "clear";
+    internal Hunt? Running { get; private set; }
+    /// <summary>The place where the hunter is, or null between two of them.</summary>
+    internal Place? Here { get; private set; }
+    internal Handle? Offer { get; private set; }
+    internal Soul[] Souls = [];
+    private IEnumerator<Func<bool>>? _story;
+    private int _stage;
+
+    private void Remember(JsonObject? saved)
+    {
+        Facts.Clear();
+        if (saved?["facts"] is JsonObject facts) foreach (var (name, value) in facts) Facts[name] = (string)value!;
+        Hour = (float)((double?)saved?["hour"] ?? 22.2);
+        (Running, _story, Here, Offer) = (null, null, null, null);
+        Souls = Soul.All();
+    }
+    private JsonObject Remembered() { var all = new JsonObject(); foreach (var (name, value) in Facts) all[name] = value; return all; }
+
+    /// <summary>The foe that everybody watches: the closest one that means harm.</summary>
+    private void Choose() => Rival = Foes.Where(f => f.Here && (f.Hostile || f == Ape && Chapter is not Chapter.Free)).MinBy(f => Far(f.Feet, Hunter.Feet));
+
+    private JsonObject Spot() => new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)Hunter.Feet.X, ["z"] = (double)Hunter.Feet.Z, ["yaw"] = Hunter.Yaw, ["contract"] = Running?.Id };
+
+    /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
+    private void Roam(JsonObject from)
+    {
+        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false;
+        double yaw = (double)from["yaw"]!;
+        Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
+        Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Dogs.Heel);
+        Running = (string?)from["contract"] is { } id ? MantisProject.Hunt.Of(id) : null; _story = null;
+        if (Running != null) Open(Fact("hunt." + Running.Id));
+    }
+
+    /// <summary>From the page of the first hunt to the ridge, where the island lies open in the first light.</summary>
+    private void GoOut()
+    {
+        Hour = 6.1f; Verdict = Verdict.None;
+        var ridge = Isle.Of("ridge").At;
+        // Toward the town and the mountain behind it.
+        _check = new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)ridge.X, ["z"] = (double)ridge.Z, ["yaw"] = 1.75 };
+        Set((JsonObject)_check.DeepClone());
+        if (Profile.Enabled) Save();
+    }
+
+    private void Wander()
+    {
+        Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
+        foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
+        if (Since % 10 == 0)
+        {
+            var here = Isle.Places.FirstOrDefault(p => Far(p.At, Hunter.Feet) < p.Radius);
+            if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { Tell(here.Name, 200); Cue("bell", Hunter.Eyes, .2f); }
+            Here = here;
+        }
+        Offer = Rival != null ? null : Reach();
+        Follow();
+        if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
+    }
+
+    /// <summary>What the hands could do now: the handle nearest to the middle of the view.</summary>
+    private Handle? Reach()
+    {
+        Handle? best = null; float near = .8f;
+        void Try(Handle h)
+        {
+            var to = h.At - Hunter.Eyes; float far = Length(to);
+            if (far > h.Reach || h.When?.Invoke(this) == false) return;
+            float straight = Dot(Unit(to), Hunter.Sight);
+            if (straight > near) (best, near) = (h, straight);
+        }
+        if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
+        foreach (var soul in Souls)
+            if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
+                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + soul.Name, w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
+        return best;
+    }
+
+    // ---------------------------------------------------------------- contracts
+
+    private void Follow()
+    {
+        if (Running == null)
+        {
+            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && h.Ready(this)) is { } next) { Running = next; Open(next.Steps[0].Name); }
+            return;
+        }
+        Running.Tick(this);
+        // A story goes on as long as what it waits for is already true, but not for ever in one tick.
+        for (int i = 0; i < 16 && Running != null && _story != null; i++)
+        {
+            if (_story.Current is { } wait && !wait()) return;
+            if (_story.MoveNext()) continue;
+            if (Running == null) return;
+            if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
+        }
+    }
+
+    /// <summary>Begin a step of the contract that runs. A fall comes back to this moment.</summary>
+    internal void Open(string step)
+    {
+        if (Running == null) return;
+        Running.Clear(this);
+        _stage = Math.Max(0, Array.FindIndex(Running.Steps, s => s.Name == step));
+        Facts["hunt." + Running.Id] = Running.Steps[_stage].Name;
+        _story = Running.Steps[_stage].Tell(this).GetEnumerator();
+        _check = Spot();
+        if (Profile.Enabled && Stage == Stage.Play) Save();
+    }
+
+    /// <summary>A contract ends. What was done stays known on the whole island.</summary>
+    internal void Finish(Verdict verdict)
+    {
+        if (Running == null) return;
+        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant();
+        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        if (Profile.Enabled) Save();
+    }
+
+    // ---------------------------------------------------------------- the studio
+
+    private JsonObject? Studio()
+    {
+        if (Show.Stage is not { } stage) return null;
+        var parts = stage.Split('@'); if (parts.Length > 1) Hour = Show.Number(parts[1]);
+        var words = parts[0].Split(':');
+        Vector3 at; double yaw = 0; string? contract = null;
+        switch (words[0])
+        {
+            case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
+            case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
+            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
+            case "show": at = default; break;
+            default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
+        }
+        return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["yaw"] = Math.Round(yaw, 4), ["contract"] = contract };
+    }
+}

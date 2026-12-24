@@ -23,7 +23,7 @@ public sealed partial class ProjectGame
         };
         // Your own body sounds in your ears, not in front of you.
         bool own = Length(at - Hunter.Eyes) < .5f;
-        float behind = own || name is "roar" or "bark" or "laugh" ? 0 : Land.Hidden(Hunter.Eyes, at) ? .35f : 0;
+        float behind = own || name is "roar" or "bark" or "laugh" ? 0 : Ground.Hidden(Hunter.Eyes, at) ? .35f : 0;
         _heard.Add(new(take.Clip, own ? null : at, Math.Clamp(strength, 0, 1.4f), near, range, Pitch: 1 + (take.Chance - .5f) * wander * 2) { Priority = priority, Occlusion = behind });
     }
 
@@ -44,10 +44,11 @@ public sealed partial class ProjectGame
         void Around(string name, Vector3 at, float volume, float near, float range) { if (volume > 0 && Takes.Get(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience)); }
         if (Stage == Stage.Pause) return;
         // The crickets stop when it is near.
-        float near = Ape.Here && Ape.Mood != Mood.Rest ? Math.Clamp((Far(Ape.Feet, Hunter.Feet) - 12) / 25, 0, 1) : 1;
-        Bed("night", .8f); Bed("crickets", .6f * near);
-        Around("stream", Land.On(new(Math.Clamp(Hunter.Feet.X, -30, 40), 0, Land.StreamZ)), .8f, 3, 40);
-        if (Fire) Around("camp", Land.On(Land.Den, .5f), .9f, 2, 26);
+        float near = Rival is { } foe && Ape.Mood != Mood.Rest ? Math.Clamp((Far(foe.Feet, Hunter.Feet) - 12) / 25, 0, 1) : 1;
+        bool dark = Air.Dark(this);
+        Bed("night", dark ? .8f : .35f); if (dark) Bed("crickets", .6f * near);
+        if (Far(Hunter.Feet, Valley.Camp) < 200) Around("stream", Ground.On(new(Math.Clamp(Hunter.Feet.X, -30, 40), 0, Valley.StreamZ)), .8f, 3, 40);
+        if (Fire) Around("camp", Ground.On(Valley.Den, .5f), .9f, 2, 26);
         if (Ape.Mood == Mood.Rest) Around("asleep", Ape.Head, 1, 3, 30);
         if (Hunter.Health < 40 && Hunter.Act != Act.Down) Bed("gasp", .5f);
     }
