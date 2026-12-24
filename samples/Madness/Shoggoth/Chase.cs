@@ -17,7 +17,7 @@ internal sealed class Chase : Place
     /// <summary>Points along a path, a few metres apart.</summary>
     public static Vector3[] Along(Path path, float from, float to, float step = 4) { int n = Math.Max(1, (int)(MathF.Abs(to - from) / step)); return [.. Enumerable.Range(1, n).Select(i => path.At(from + (to - from) * i / n))]; }
 
-    public override void Lay(World world, Level level) { }
+    public override void Lay(World world, Level level) => CrackedRoof.Lay(level);
     public override void Tick(World world)
     {
         for (int i = 0; i < world.Beings.Count; i++)
@@ -90,7 +90,7 @@ internal sealed class Chase : Place
 
     // ---- The picture: signs at the forks, stones that fall
 
-    private static readonly Mesh Slab = Slate(); private static readonly Mesh Boulder = Lump();
+    private static readonly Mesh Slab = Slate();
     /// <summary>A slab a metre and a half high, whose edges are broken off. UV is in metres from its middle, and green in the vertex colour marks its face.</summary>
     private static Mesh Slate()
     {
@@ -100,11 +100,7 @@ internal sealed class Chase : Place
         void Ring(Func<Vector2, Vector3> a, Func<Vector2, Vector3> b, bool face) { for (int i = 0; i < rim.Count; i++) { var (p, q) = (rim[i], rim[(i + 1) % rim.Count]); Vector3 A = a(p), B = a(q), C = b(q), D = b(p); var normal = face ? Vector3.UnitZ : Vector3.Normalize(Vector3.Cross(B - A, D - A)); if (Vector3.Dot(normal, new(A.X, A.Y, 1)) < 0) normal = -normal; uint at = (uint)v.Count; foreach (var x in new[] { A, B, C, D }) v.Add(new(x, normal, new(.5f, face ? 1 : 0, 0, 1), new(x.X, x.Y))); bool turn = Vector3.Dot(Vector3.Cross(C - A, D - A), normal) < 0; o.AddRange(turn ? [at, at + 2, at + 1, at, at + 3, at + 2] : [at, at + 1, at + 2, at, at + 2, at + 3]); } }
         Ring(_ => default, p => new(p * .955f, 0), true); Ring(p => new(p * .955f, 0), p => new(p, -.05f), false); Ring(p => new(p, -.05f), p => new(p, -.75f), false); return new([.. v], [.. o]);
     }
-    private Instance[]? _signs;
-    private static Mesh Lump()
-    {
-        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Color = new(1, 0, 0, 1), Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
-    }
+    private Instance[]? _signs; private readonly CrackedRoof _roof = new();
     private static Instance Sign(Path path, float s, float side, int points) { var (at, right, way) = (path.At(s), path.Right(s), path.Way(s)); var face = Vector3.Normalize(-way * .55f - right * side); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var p = at + right * side * 1.95f + new Vector3(0, 1.75f, 0) + face * .10f; return new(new(x.X, x.Y, x.Z, 0, 0, 1, 0, 0, face.X, face.Y, face.Z, 0, p.X, p.Y, p.Z, 1), new(points, s % 7 + side, 0, 1)); }
 
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -113,10 +109,7 @@ internal sealed class Chase : Place
         if (world.Find<Shoggoth>("it") is { Lantern: > 0 } it) { float near = Math.Clamp(1.25f - Length(it.Feet - P) / 34, .12f, 1), beat = .8f + .2f * MathF.Sin(sight.Seconds * 1.1f); var to = it.Feet - P; float far = MathF.Max(1, Length(to)); foreach (float share in (float[])[.75f, .1f, -.6f]) sight.Lights.Add(LocalLight.Point(P + Scale(to, share * 8 / far) with { Y = 0 } + new Vector3(0, 4.9f, 0), new Vector3(.34f, .72f, .32f) * (it.Lantern * near * near * beat * (90 + 60 * share)), 15) with { Specular = .25f, Scatter = .2f }); }
         _signs ??= [.. Burrows.Forks.SelectMany(f => { float s = Burrows.Home.Near(f).S + 5.6f; return new[] { Sign(Burrows.Home, s, 1, 5), Sign(Burrows.Home, s, -1, 5) }; }), .. Burrows.Wrong.SelectMany((path, i) => new[] { Sign(path, 5.6f, 1, i == 1 ? 6 : 4), Sign(path, 5.6f, -1, i == 1 ? 6 : 4) })];
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
-        for (int i = 0; i < 3; i++) if (Fell[i] >= 0)
-        {
-            var at = Arch(i); float age = MathF.Max(0, sight.Tick - Fell[i]) / 60; scene.Batches.Add(new(new Mesh(Boulder.Vertices, Boulder.Indices) { Shading = Burrows.Rock }, [.. Enumerable.Range(0, 34).Select(k => { float a = k * 2.399f, y = MathF.Max(k / 34f * 4.4f, 5 + k * .12f - 4.9f * age * age); return new Instance(Matrix4x4.CreateScale(.8f + k * 7 % 5 * .2f) * Matrix4x4.CreateFromYawPitchRoll(a * 3 + (y > k / 34f * 4.4f ? age * 3 : 0), a, a * 2) * Matrix4x4.CreateTranslation(at + new Vector3(MathF.Sin(a) * 1.9f, y, MathF.Cos(a) * 1.2f)), Vector4.One); })]) { Id = "rubble" });
-        }
+        _roof.Draw(scene, sight, Fell);
     }
 }
 
