@@ -13,6 +13,9 @@ SAMPLER(4) uniform sampler2D localShadowMap;
 // The clouds at half resolution and the noise that shapes them, for the pixels which that picture leaves out.
 SAMPLER(5) uniform sampler2D cloudImage;
 SAMPLER(6) uniform sampler3D cloudNoise;
+// What a resolve function drew, premultiplied, and the accumulation layer that says how far away it is. See SMOKE_LAYER.
+SAMPLER(7) uniform sampler2D resolvedSmoke;
+SAMPLER(8) uniform sampler2D accumulationLayer;
 // The same block as lit.frag. This program skips the fields it does not name below.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
@@ -58,6 +61,8 @@ layout(location=0) out vec4 pixel;
 #define CLOUD_MOTION fogData[7]
 #define VOLUME(v, field) fogData[8 + 5 * (v) + (field)]
 #define SUN_LIGHT fogData[48].rgb
+// Zero, or one plus the channel of weight times distance plus four times the channel of weight.
+#define SMOKE_LAYER int(fogData[48].w)
 // 0 marches and blends every pixel, 1 marches one ray for each 2x2 pixels, 2 blends those over the world.
 #define PASS int(fogData[52].w)
 // Moves the first sample of every ray while temporal anti-aliasing averages frames, in eighths of a step.
@@ -609,10 +614,9 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
 }
 
 // Marches the fog and the volumes over limit units from the eye. Neighbors differ in offset, which hides the steps.
-void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
+void march(vec3 eye, vec3 ray, vec3 l, float limit, int steps, float offset, ivec2 tile,
            out vec3 scattered, out float transmittance) {
     float time = EYE.w, g = FOG_SHAPE.z;
-    int steps = max(int(FOG_LIGHT.z), 1);
     int volumes = int(AMBIENT.w);
     bool clouds = CLOUD_LAYER.y > 0. && CLOUD_MOTION.w > 0.;
     float sunPhase = pi * (dot(l, l) > 0. ? FOG_LIGHT.x : 0.) * phase(g, dot(ray, l));
@@ -767,6 +771,11 @@ bool blendMarched(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out 
     return true;
 }
 
+// Fog as a display color with its coverage.
+vec3 fogDisplay(vec3 radiance, float coverage) {
+    return coverage > 1e-5 ? linearToSrgb(radiance / coverage) * coverage : vec3(0.);
+}
+
 vec2 cloudSpan(vec3 eye, vec3 ray);
 vec4 marchClouds(vec3 eye, vec3 ray, vec2 span, float offset);
 
@@ -818,13 +827,28 @@ void main() {
         scattered = blended.rgb;
         transmittance = blended.a;
     } else {
-        march(eye, ray, l, limit, offset, tile, scattered, transmittance);
+        march(eye, ray, l, limit, steps, offset, tile, scattered, transmittance);
     }
     if (PASS == 1) {
         pixel = vec4(clamp(scattered, 0., 65504.), transmittance);
         return;
     }
     float clearing = transmittance;
+    // Smoke that a resolve function drew has less air in front of it than the surface behind it, and needs its own fog.
+    vec4 smoke = vec4(0.), air = vec4(0., 0., 0., 1.);
+    float smokeAt = dist;
+    if (SMOKE_LAYER > 0) {
+        smoke = texelFetch(resolvedSmoke, texel, 0);
+        smoke.a = clamp(smoke.a, 0., 1.);
+        air = vec4(scattered, transmittance);
+        if (smoke.a > 0. || any(greaterThan(smoke.rgb, vec3(0.)))) {
+            vec4 layered = texelFetch(accumulationLayer, texel, 0);
+            float weight = layered[(SMOKE_LAYER - 1) / 4];
+            if (weight > 1e-4) smokeAt = clamp(layered[(SMOKE_LAYER - 1) & 3] / weight, 1e-3, dist);
+            // The way is shorter and the smoke soft, so fewer steps do.
+            if (smokeAt < limit) march(eye, ray, l, smokeAt, clamp(steps / 3, 1, 16), offset, tile, air.rgb, air.a);
+        }
+    }
     bool layer = CLOUD_LAYER.y > 0.;
     if (NO_CLOUD_SHADOWS) layer = false;
     if (layer) {
@@ -837,6 +861,7 @@ void main() {
             if (cloud.a < 0.) cloud = marchClouds(eye, ray, span, offset);
             scattered += transmittance * cloud.rgb;
             transmittance *= cloud.a;
+            if (smokeAt > span.y) air = vec4(air.rgb + air.a * cloud.rgb, air.a * cloud.a);
         }
     }
     // Drops in front of the fog catch sky light, sunlight, nearby lamps and lightning.
@@ -847,22 +872,26 @@ void main() {
         vec4 flakes = precipitation(eye, ray, dist, time, l, tile, clouds, clearing, limit, pixelAngle, glow);
         scattered = scattered * (1. - flakes.a) + flakes.rgb;
         transmittance *= 1. - flakes.a;
+        air = vec4(air.rgb * (1. - flakes.a) + flakes.rgb, air.a * (1. - flakes.a));
         glow *= SUN.w;
     }
-    vec3 radiance = scattered * SUN.w;
+    vec3 radiance = scattered * SUN.w, nearer = air.rgb * SUN.w;
+    // The world shows through what the smoke leaves open. The smoke covers the fog behind it as well.
+    float open = 1. - smoke.a;
     if (FOG_LIGHT.w > .5) {
-        pixel = vec4(clamp(radiance + glow, 0., 65504.), transmittance);
+        pixel = vec4(clamp(radiance * open + nearer * smoke.a + smoke.rgb * air.a + glow, 0., 65504.), transmittance * open);
         return;
     }
     // Display-encoded worlds blend fog as a display color with coverage 1 - transmittance,
     // like the legacy haze, so a fogged pixel keeps its brightness ordering.
     // Half a code value of the same dither breaks up 8-bit bands in smooth fog gradients.
     float coverage = 1. - transmittance;
-    vec3 display = coverage > 1e-5 ? linearToSrgb(radiance / coverage) * coverage : vec3(0.);
+    vec3 display = fogDisplay(radiance, coverage);
     display = max(display + (offset - .5) / 255. * coverage, 0.);
+    if (SMOKE_LAYER > 0) display = display * open + fogDisplay(nearer, 1. - air.a) * smoke.a + smoke.rgb * air.a;
     // Streaks add light in linear color. Stand in for that with a screen blend, which never darkens
     // what is behind them. Half the encoded value suits middle tones.
     vec3 added = .5 * linearToSrgb(glow);
     float veil = min(added.r, min(added.g, added.b));
-    pixel = vec4(display * (1. - veil) + added, transmittance * (1. - veil));
+    pixel = vec4(display * (1. - veil) + added, transmittance * open * (1. - veil));
 }

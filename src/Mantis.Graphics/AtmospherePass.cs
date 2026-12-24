@@ -16,8 +16,8 @@ public partial class GpuHost
     private nint _marchedFog;
     private (int Width, int Height) _marchedShape;
     // Camera depth, the sun's depth map, the local light records, the marched rays, the depth maps of the lamps, the
-    // picture of the clouds and their noise.
-    private const uint FogSamplers = 7;
+    // picture of the clouds and their noise, what a resolve function drew and the layer it read.
+    private const uint FogSamplers = 9;
 
     private long AtmosphereBytes => (_marchedFog != 0 ? 8L * _marchedShape.Width * _marchedShape.Height : 0) + CloudBytes;
 
@@ -82,7 +82,9 @@ public partial class GpuHost
                 step == 2 ? new() { Texture = _marchedFog, Sampler = _sampler } : LightData,
                 new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
                 new() { Texture = CloudPicture, Sampler = CloudSampler },
-                CloudNoiseBinding
+                CloudNoiseBinding,
+                _resolved != 0 ? new() { Texture = _resolved, Sampler = _sampler } : LightData,
+                _resolved != 0 ? new() { Texture = _accumulation, Sampler = _sampler } : LightData
             ];
             BindGPUFragmentSamplers(pass, 0, textures, FogSamplers);
             var lighting = FragmentUniforms();

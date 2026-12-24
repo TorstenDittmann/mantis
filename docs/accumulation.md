@@ -175,6 +175,19 @@ scene.Resolve = sheet;
 
 `Scene.Resolve` requires `Scene.Lighting`. Setting it adds an `Accumulate` stage and a `Resolve` stage to the [render graph](render-graph.md). They run after `Transparent` and before `Atmosphere`, so fog, bloom, grading, temporal anti-aliasing and screen functions all see the resolved result. Without accumulation batches the layer stays zero, and the function still runs.
 
+## Stand in fog
+
+The [atmosphere](atmosphere.md) runs after the resolve and fogs each pixel up to the opaque surface behind it. So smoke 20 units away in front of a hill 500 units away fades with the hill. Tell the effect where the layer keeps its distance, and it takes only the fog in front of it:
+
+```csharp
+// The second channel holds weight times distance and the first the weight, as in the splats above.
+var smoke = assets.Resolve("sheet").CreateEffect().AtDistance(distance: 1, weight: 0);
+```
+
+The distance runs from the eye along the view ray, in world units. The fog pass divides the two channels. Splats that overlap give their weighted mean, so two layers of smoke far apart in one pixel share one distance. A pixel without weight takes the fog of the surface behind it, as before.
+
+This costs 8 more bytes per pixel, and a second, shorter march with a third of the steps in the pixels that the effect draws. Without `Scene.Atmosphere` it changes nothing.
+
 ## Limits
 
 - The layer has the main camera's size and costs 8 bytes per pixel. Each splat fragment reads the scene depth once. The resolve function runs once per pixel of the main camera.
@@ -185,4 +198,4 @@ scene.Resolve = sheet;
 
 ## Verify
 
-The [pixel regression](../tests/accumulation-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders the [fixture](../tests/accumulation-fixture.cs) with WebGPU on the desktop over software Vulkan and in Chromium. An orthographic camera looks at a wall over half the frame. Two splats overlap in front of the sky, one sits behind the wall's edge and one fades softly just in front of it. The first splat is drawn away from its place with half its value, and a prepared vertex function moves it back, by a distance it reads from the eye, and doubles it. Every pixel is compared with a reference of the footprint, computed in C# by the fixture, depth test, soft fade, gain and blending. A probe band checks that `ray`, `depth`, `sky` and `scenePoint` agree, and another checks the noise helpers, `time` and filtered layer reads. An HDR frame checks that the result is tone mapped like the world. Run it from the repository root after a Release build with `dotnet run tests/accumulation-smoke.cs -- --out artifacts/accumulation-review`. [Unit tests](../tests/Mantis.Tests/AccumulationTests.cs) cover effects, the prepared file, the stage order and the validation rules.
+The [pixel regression](../tests/accumulation-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders the [fixture](../tests/accumulation-fixture.cs) with WebGPU on the desktop over software Vulkan and in Chromium. It also stands the splats in even fog, at full and half resolution, and compares them with the closed form. An orthographic camera looks at a wall over half the frame. Two splats overlap in front of the sky, one sits behind the wall's edge and one fades softly just in front of it. The first splat is drawn away from its place with half its value, and a prepared vertex function moves it back, by a distance it reads from the eye, and doubles it. Every pixel is compared with a reference of the footprint, computed in C# by the fixture, depth test, soft fade, gain and blending. A probe band checks that `ray`, `depth`, `sky` and `scenePoint` agree, and another checks the noise helpers, `time` and filtered layer reads. An HDR frame checks that the result is tone mapped like the world. Run it from the repository root after a Release build with `dotnet run tests/accumulation-smoke.cs -- --out artifacts/accumulation-review`. [Unit tests](../tests/Mantis.Tests/AccumulationTests.cs) cover effects, the prepared file, the stage order and the validation rules.
