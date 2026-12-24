@@ -59,3 +59,14 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 ## Mist and breath
 
 `Air.Mist` above .02 in the deep fills the floors that one can reach from the hero: .15 to the ankle, .45 to the hip, 1 over the head. Everybody who walks parts it, a wide `Girth` pushes it ahead, and it closes in a few seconds. Breath shows below four degrees, by itself, for `Person`, `Dog`, `Penguin`, `Seal` and the hero. An Old One and a shoggoth have none.
+
+## Weather that goes on by itself
+
+`Sky/Hours.cs` holds the hour of every chapter and what its weather does while it is played. A chapter names its first air, the table changes it from beat to beat, and
+`World.Blow` still works for a moment of its own. A save that begins in the middle finds the right sky.
+
+A gust with an edge is a squall: `Gale.Strike(world, at, after, stays)` sends a wall of snow over the land that is here after some seconds. The wind holds its breath
+before it, so one can see it come. The rules and the picture read the same squall through `Gale.Gust`.
+
+Light under water is `Shallows.Draw(scene, sight, surface, ticks)`: threads on whatever lies below, shafts and the surface from beneath. It works on the finished picture and
+needs nothing from what it falls on. `carved: 1` draws the threads like cut lines.

@@ -111,6 +111,6 @@ internal static class Looks
     public static ShaderMaterial Floe => Of("floe", () => Stock.Of("c01").Surface("ice_floe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.10f, .14f, .18f), ScatterDepth = .02f }).With("within", Within));
     private static TextureMap? _inside; private static TextureMap Within => _inside ??= new(FloeShape.Inside(1024), Anisotropy: 8);
     /// <summary>The barrier: larger patterns, and layers that can be counted from the ship.</summary>
-    public static ShaderMaterial Cliff => Of("cliff", () => Ice.With("years", new Vector4(.55f, .42f, 5, 31)).With("deep", new Vector4(.06f, .33f, .50f, 1)));
+    public static ShaderMaterial Cliff => Of("cliff", () => Stock.Of("c01").Surface("ice_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.04f, .07f, .10f), ScatterDepth = .05f }).With("grain", Matter.Pictures("glacier").Color).With("within", Within));
     public static ShaderMaterial Land => Of("land", () => Stock.Of("c01").Surface("ice_land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("rock", Matter.Pictures("rubble").Color).With("span", new Vector4(2, 9, 1.7f, 1)).With("tone", new Vector4(1.25f, 1.27f, 1.32f, 1)));
 }
