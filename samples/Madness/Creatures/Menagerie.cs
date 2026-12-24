@@ -9,11 +9,11 @@ internal sealed class Menagerie(params string[] kinds) : Place
     public override void Lay(World world, Level level) { }
     public override IEnumerable<float> Load(World world)
     {
-        foreach (string kind in kinds) switch (kind)
+        // Nobody knows how many steps there are, so the bar comes closer and closer to its end.
+        float done = 0; foreach (string kind in kinds) foreach (bool _ in kind switch
         {
-            case "oldone": _ = ElderLook.Far; yield return .5f; _ = ElderLook.Near; yield return 1; break;
-            case "dog": _ = HoundLook.Far; yield return .3f; _ = HoundLook.Middle; yield return .6f; _ = HoundLook.Near; yield return 1; break;
-            default: throw new ArgumentException($"No creature is called '{kind}'.");
-        }
+            "oldone" => ElderLook.Load(), "dog" => HoundLook.Load(), "bird" => BirdLook.Load(false), "penguin" => BirdLook.Load(true), "seal" => SealBody.Load(), "orca" => OrcaBody.Load(), _ => throw new ArgumentException($"No creature is called '{kind}'."),
+        }) yield return done += (1 - done) * .015f;
+        yield return 1;
     }
 }
