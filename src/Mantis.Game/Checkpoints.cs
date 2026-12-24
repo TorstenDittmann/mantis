@@ -23,7 +23,7 @@ public sealed partial class GameSession
     private long _checkpointBudget = DefaultBytes;
 
     private sealed record Checkpoint(Game.TimelineCheckpoint Timeline, int Next, GameInput Input,
-        PlayerCommand Command, byte[] Payload, long Bytes);
+        PlayerCommand Command, PartyCommand Party, PartySeats Seats, byte[] Payload, long Bytes);
 
     // Least recently used first. No allocation for games that don't implement the interface.
     private List<Checkpoint>? _checkpoints;
@@ -68,7 +68,8 @@ public sealed partial class GameSession
             CheckpointBytes -= entries[0].Bytes;
             entries.RemoveAt(0);
         }
-        entries.Add(new(Game.CaptureTimeline(), _next, LastInput, LastCommand, payload.ToArray(), bytes));
+        entries.Add(new(Game.CaptureTimeline(), _next, LastInput, LastCommand, LastParty,
+            (Game as PartyGame)?.Seats ?? default, payload.ToArray(), bytes));
         CheckpointBytes += bytes;
     }
 
@@ -91,6 +92,8 @@ public sealed partial class GameSession
         _next = saved.Next;
         LastInput = saved.Input;
         LastCommand = saved.Command;
+        LastParty = saved.Party;
+        if (game is PartyGame party) party.Seats = saved.Seats;
         game.RestoreCheckpoint(saved.Payload);
         entries.RemoveAt(index);
         entries.Add(saved);

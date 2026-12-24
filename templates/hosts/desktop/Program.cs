@@ -124,6 +124,8 @@ try
     // An invitation to an online room. The authority then owns the game's state. See docs/online.md.
     string? join = commands && from == null && tick < 0 && reloadSignal == null ? Take("--join") : null;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
+    // Each player at a shared screen has their own bindings.
+    int bindPlayer = commands && (bind ?? swap) != null ? Number("--player", 1, 1, (game as PartyGame)?.MaxPlayers ?? 1) - 1 : 0;
     if (options.Count != 0)
         throw new UsageException($"Unsupported option '{options.First().Key}' for {mode}.");
 
@@ -168,11 +170,17 @@ try
     if (session.Seek(first) != first)
         throw new UsageException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
-    var controls = commands && game is CommandGame project
-        ? new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses) : null;
+    ILiveControls? controls = !commands ? null : game switch
+    {
+        PartyGame party => new PartyLive(session, new(party, [.. Enumerable.Range(0, party.MaxPlayers)
+            .Select(i => LocalBindings.Load(party, i == bindPlayer ? bind : null, i == bindPlayer ? swap : null, i))])),
+        CommandGame project => new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses),
+        _ => null
+    };
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
-        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0
+        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0,
+        EveryPad = game is PartyGame
     };
     crashes?.Attach(host);
     host.Trace.Detailed = tracePath != null;
@@ -543,7 +551,7 @@ try
                 if (game.IsComplete) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
-                    : controls != null ? session.StepCommand(controls.Consume(editing))
+                    : controls != null ? controls.Step(session, editing)
                     : session.Step(pending.TryDequeue(out var action) ? action : GameInput.None);
                 if (!advanced)
                 {
@@ -559,7 +567,7 @@ try
                 effects?.Advance(game);
                 foreach (var item in game.Events)
                     if (game.RumbleFor(item) is { } rumble)
-                        host.Rumble(rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
+                        Shake(item, rumble);
             }
             // A finished or exhausted run holds its last tick instead of blending toward it.
             held |= game.IsComplete && !(game.Cinematic && from == null)
@@ -579,6 +587,14 @@ try
                 if (presented >= startupFrames || windowed && held) return;
             }
         }
+    }
+
+    // In a game for several players, only the controller of the one it happened to shakes.
+    void Shake(GameEvent item, Rumble rumble)
+    {
+        var time = TimeSpan.FromMilliseconds(rumble.Milliseconds);
+        if (game is not PartyGame party || party.PlayerFor(item) is not { } player) host.Rumble(rumble.Strong, rumble.Weak, time);
+        else if ((controls as PartyLive)?.PadOf(player) is { } pad) host.Rumble(pad, rumble.Strong, rumble.Weak, time);
     }
 
     // The frames after the first one shown in a startup run: where first-use compiles and uploads land in play.
@@ -856,9 +872,46 @@ internal static class PeakMemory
     private static extern int GetResourceUsage(int who, [System.Runtime.InteropServices.Out] long[] usage);
 }
 
+internal interface ILiveControls
+{
+    void Reset();
+    /// <summary>Whether someone meant the input, which takes over a replay.</summary>
+    bool Handle(NativeInput input);
+    bool Step(GameSession session, bool editing);
+}
+
+// Several players at one screen. The engine seats them, so a browser follows the same rules.
+internal sealed class PartyLive(GameSession session, PartyControls controls) : ILiveControls
+{
+    // A reload during play replaces the game.
+    private PartyGame Game => (PartyGame)session.Game;
+
+    public void Reset() => controls.Restart();
+
+    public uint? PadOf(int player) => controls.DeviceOf(player) is > 0 and var pad ? (uint)pad : null;
+
+    public bool Handle(NativeInput input)
+    {
+        switch (input.Name)
+        {
+            case "text": controls.Text.Append(input.Text!); return true;
+            case "text.backspace": controls.Text.Backspace(); return true;
+            case "text.submit": controls.Text.Submit(); return true;
+            case "text.cancel": controls.Text.Cancel(); return true;
+            case "blur": controls.Release(); return false;
+            case "disconnected": controls.Disconnect((int)input.Pad); return false;
+            case "motion": return controls.Move(Game, input.Value, input.Y);
+        }
+        return input.Code is { } code &&
+            controls.Set(Game, input.Pad == 0 ? PartyControls.Keyboard : (int)input.Pad, code, input.Value);
+    }
+
+    public bool Step(GameSession session, bool editing) => session.StepParty(controls.Take(Game, editing));
+}
+
 // Events can arrive between simulation ticks. Keep each physical source down
 // independently so releasing Ctrl while C is held doesn't release crouch.
-internal sealed class LiveControls
+internal sealed class LiveControls : ILiveControls
 {
     private readonly HashSet<string> _down = [];
     private readonly TextInputQueue _text = new();
@@ -884,6 +937,8 @@ internal sealed class LiveControls
         "ShiftLeft" => "lshift", "ShiftRight" => "rshift",
         "ControlLeft" => "lctrl", "ControlRight" => "rctrl",
         "Mouse0" => "mouse.left", "Mouse2" => "mouse.right",
+        "Enter" => "return", "Quote" => "apostrophe", "BracketLeft" => "leftbracket", "BracketRight" => "rightbracket",
+        "Equal" => "equals", _ when code.StartsWith("Numpad", StringComparison.Ordinal) => "kp" + code[6..].ToLowerInvariant(),
         _ when code.StartsWith("Key", StringComparison.Ordinal) => code[3..].ToLowerInvariant(),
         _ when code.StartsWith("Arrow", StringComparison.Ordinal) => code[5..].ToLowerInvariant(),
         _ when CommandBindings.IsPad(code) => "pad." + code[3..],
@@ -957,7 +1012,9 @@ internal sealed class LiveControls
 
     private int Axis(string action) => _directions.Contains(action) ? 1 : 0;
 
-    public PlayerCommand Consume(bool editing)
+    public bool Step(GameSession session, bool editing) => session.StepCommand(Consume(editing));
+
+    private PlayerCommand Consume(bool editing)
     {
         if (editing) return new() { Text = _text.Take() };
         var command = new PlayerCommand(
