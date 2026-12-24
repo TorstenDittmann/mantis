@@ -160,12 +160,14 @@ internal sealed class Cockpit
     }
 
     // The air twists the ailerons, and the cables bring it into the wheel: a short hard turn that the arms catch. A push from below jerks the column.
-    private float _kick, _kicks, _jolt, _jolts; private Vector3 _bob = new(0, -1, 0), _bobs;
+    private readonly float[] _thrown = new float[Dials.Length], _throws = new float[Dials.Length]; private float _kick, _kicks, _jolt, _jolts; private Vector3 _bob = new(0, -1, 0), _bobs;
     private void Feel(Plane p, float t)
     {
         const float dt = World.Dt; float hard = MathF.Min(1, p.Speed / 45), snow = p.Grounded ? MathF.Min(1, p.Speed / 25) : 0;
         float turn = Math.Clamp(p.Twist * .085f, -.42f, .42f) * hard + (p.Shudder * .10f + snow * .05f) * Aloft.Noise(t * 9, 31, 0); _kicks += ((turn - _kick) * 260 - _kicks * 11) * dt; _kick += _kicks * dt;
         float pull = Math.Clamp((p.Load.Y - 1) * .045f, -.05f, .05f) * hard + (p.Shudder * .012f + snow * .006f) * Aloft.Noise(t * 11, 37, 0); _jolts += ((pull - _jolt) * 220 - _jolts * 13) * dt; _jolt += _jolts * dt;
+        // Every needle hangs on a spring of its own: the engines make it tremble, a gust throws it, and it swings out.
+        for (int k = 0; k < _thrown.Length; k++) { float own = 11 + k * 7 % 13, weight = .6f + k * 5 % 7 * .12f, push = ((p.Load.Y - 1) * (k % 2 == 0 ? 1 : -.7f) + p.Load.X * .8f) * .035f * hard + (p.Shudder * .030f + snow * .020f + p.Give * .0035f) * Aloft.Noise(t * (13 + k % 5 * 2), 50 + k * 3, 0); _throws[k] += ((Math.Clamp(push, -.06f, .06f) * weight - _thrown[k]) * own * own - _throws[k] * 3.2f) * dt; _thrown[k] += _throws[k] * dt; }
         // What hangs from the roof knows best where down is.
         _bobs += (-p.Load * 9.8f / .20f - _bobs * 1.1f) * dt; _bobs -= _bob * Vector3.Dot(_bobs, _bob); _bob = Vector3.Normalize(_bob + _bobs * dt); if (_bob.Y > -.2f) _bob = Vector3.Normalize(_bob with { Y = -.2f });
     }
@@ -177,7 +179,7 @@ internal sealed class Cockpit
         Build(); var p = fly.Plane; float back = 1 - sight.Blend; void One(Mesh mesh, params Instance[] all) => scene.Batches.Add(new(mesh, all) { Id = "cockpit" }); Instance I(Matrix4x4 m) => new(m * at, Vector4.One);
         One(_room!, I(Matrix4x4.Identity));
         // Needles tremble with the engines.
-        var needles = new List<Instance>(); float shiver = .004f * p.Give * MathF.Sin(world.Tick * 1.9f) + p.Shudder * .02f * MathF.Sin(world.Tick * 1.1f); foreach (var d in Dials) { void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-(turn + shiver) * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(d.Needle(p), d.Size); if (d.Second != null) Hand(d.Second(p), d.Size * .62f); }
+        var needles = new List<Instance>(); for (int n = 0; n < Dials.Length; n++) { var d = Dials[n]; float shiver = _thrown[n] + .0022f * p.Give * MathF.Sin(world.Tick * (1.9f + n * .13f)); void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-(turn + shiver) * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(d.Needle(p), d.Size); if (d.Second != null) Hand(d.Second(p), d.Size * .62f); }
         // A key on a boot lace, for a door in Arkham.
         { var side = Vector3.Normalize(Vector3.Cross(_bob, Vector3.UnitZ)); var front = Vector3.Cross(side, _bob); One(_charm!, I(new Matrix4x4(side.X, side.Y, side.Z, 0, -_bob.X, -_bob.Y, -_bob.Z, 0, front.X, front.Y, front.Z, 0, Charm.X, Charm.Y, Charm.Z, 1))); }
         One(_needle!, [.. needles]); One(_bubble!, I(Matrix4x4.CreateTranslation(-.46f + Math.Clamp(p.Load.X, -.35f, .35f) * -.10f, -.066f, Board + .0112f)));

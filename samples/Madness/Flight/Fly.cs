@@ -198,13 +198,16 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public static readonly Vector3 Seat = new(-.56f, .62f, -4.15f);
     private double _yaw, _pitch; private Vector3 _head; private CameraPose _pose;
 
+    private Vector3 _neck, _necks;
     private void See(World world)
     {
         var plane = Plane; var hero = world.Hero;
         // The body gives way to every push, and the neck keeps the eyes a little more level than the cabin.
         var push = new Vector3(Math.Clamp(-plane.Load.X, -1, 1) * .05f, Math.Clamp(1 - plane.Load.Y, -1.4f, 1.4f) * .035f, Math.Clamp(-plane.Load.Z, -1, 1) * .05f); _head += (push - _head) * .12f;
         float shake = plane.Shudder * .008f + (plane.Grounded ? MathF.Min(1, plane.Speed / 30) * .005f : 0) + plane.Give * .0006f, t = world.Tick; var jitter = new Vector3(Aloft.Noise(t * .37f, 3, 0), Aloft.Noise(t * .41f, 9, 0), 0) * shake;
-        var cabin = Exact.Mul(plane.Turn, Exact.Turn(Vector3.UnitZ, plane.Roll * .22)); var ahead = Exact.Rotate(Exact.Direction(_yaw, _pitch), cabin); var (s, c) = Exact.SinCos(_yaw); var right = Exact.Rotate(new Vector3(c, 0, s), cabin);
+        // The neck comes after the cabin: a gust throws the horizon first, and the eyes catch it.
+        var lag = new Vector3((float)Math.Clamp(-plane.Spin.X * .055, -.05, .05), (float)Math.Clamp(-plane.Spin.Y * .05, -.05, .05), (float)Math.Clamp(-plane.Spin.Z * .10, -.09, .09)); _necks += ((lag - _neck) * 150 - _necks * 15) * World.Dt; _neck += _necks * World.Dt;
+        var cabin = Exact.Mul(plane.Turn, Exact.Turn(Vector3.UnitZ, plane.Roll * .22 + _neck.Z)); var ahead = Exact.Rotate(Exact.Direction(_yaw + _neck.Y, _pitch + _neck.X), cabin); var (s, c) = Exact.SinCos(_yaw); var right = Exact.Rotate(new Vector3(c, 0, s), cabin);
         hero.Eye = plane.At + Exact.Rotate(Seat with { X = Pilot ? Seat.X : -Seat.X } + _head + new Vector3(0, -.02f, -.13f) * Rubs + jitter, plane.Turn); hero.Feet = plane.At; hero.Speed = 0; float flat = MathF.Max(1e-4f, MathF.Sqrt(ahead.X * ahead.X + ahead.Z * ahead.Z)); hero.Yaw = Aloft.Arc(ahead.X, -ahead.Z); hero.Pitch = Aloft.Arc(ahead.Y, flat);
         var level = new Vector3(-ahead.Z / flat, 0, ahead.X / flat); var up = new Vector3(level.Y * ahead.Z - level.Z * ahead.Y, level.Z * ahead.X - level.X * ahead.Z, level.X * ahead.Y - level.Y * ahead.X); hero.Roll = (float)Aloft.Arc(-Exact.Dot(right, up), Exact.Dot(right, level));
         _pose = new(hero.Eye, hero.Eye + ahead, 1.15f, hero.Roll);
