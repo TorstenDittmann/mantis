@@ -120,6 +120,17 @@ internal sealed class Interface
         _hud.AppendTo(scene);
     }
 
+    /// <summary>All letters in their sizes, so that none is cut while the game plays.</summary>
+    public void Prepare(Scene scene, float aspect)
+    {
+        _hud.Begin(aspect);
+        const string letters = "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ .,0123456789";
+        foreach (float size in (float[])[7.5f, 8, 8.5f, 9]) Middle(letters, 20, size, Bone, true);
+        Middle(letters, 40, 6, Bone);
+        Eye(new(60, 60), true, 1);
+        _hud.AppendTo(scene);
+    }
+
     private void Title(ProjectGame game)
     {
         float t = game.PhaseTicks / 60f, h = _hud.Height;

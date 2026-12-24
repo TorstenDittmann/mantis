@@ -24,6 +24,19 @@ public sealed partial class ProjectGame
         return scene;
     }
 
+    /// <summary>Everything at once, so that no shader and no picture is missing when play needs it.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        _view ??= new(this);
+        foreach (bool near in (bool[])[true, false])
+        {
+            var scene = _view.Draw(this, new(new(0, 1.6f, 5.8f), new(0, 2.6f, 0), 1.13f), aspect, 1, near ? 1 : 20);
+            (_interface ??= new()).Prepare(scene, aspect);
+            yield return scene;
+        }
+        _view.Forget();
+    }
+
     /// <summary>Behind the title a slow look through the hall, from the gallery down to the stairs.</summary>
     private CameraPose Idle(float blend)
     {
@@ -156,7 +169,7 @@ internal sealed class View
         m.Beam(Stuff.Book, default, Vector3.UnitY, .024f, .024f, new(.12f, .09f, .055f), .008f);
         _rope = m.Single(Stuff.Book);
         (_sky, _morning) = (Night.Dome(false), Night.Dome(true));
-        _fire = [new(EffectLibrary.Flames(.42f), 3, new(13.68f, .2f, 2.75f), 0), new(EffectLibrary.Embers(.4f), 5, new(13.68f, .25f, 2.75f), 0)];
+        _fire = Fire();
 
         (_night, _dawn) = (Night.Around(false), Night.Around(true));
         _inside = new(Night.Room(), new(0, 4.2f, 0), new(14, 4.4f, 7), .3f);
@@ -164,6 +177,7 @@ internal sealed class View
         _scene.LiveLight = _light;
     }
 
+    private static ParticleEmitter[] Fire() => [new(EffectLibrary.Flames(.42f), 3, new(13.68f, .2f, 2.75f), 0), new(EffectLibrary.Embers(.4f), 5, new(13.68f, .25f, 2.75f), 0)];
     private static Batch Still(Mesh mesh, Matrix4x4 place) => new(mesh, [new(place, Vector4.One)]) { StaticTransforms = true };
 
     /// <summary>Cut a mesh into eighths, so that a lamp redraws only the part it reaches.</summary>
@@ -248,11 +262,16 @@ internal sealed class View
             }
     }
 
-    public Scene Draw(ProjectGame game, CameraPose camera, float aspect, float blend)
+    /// <summary>The next picture starts from nothing.</summary>
+    public void Forget() => _dread = 0;
+
+    /// <param name="all">How far away to show the hunter in a picture of everything, or zero for the picture of the game.</param>
+    public Scene Draw(ProjectGame game, CameraPose camera, float aspect, float blend, float all = 0)
     {
         var eye = camera.Eye;
         float seconds = (float)((game.Tick - 1 + blend) / 60.0);
         Find(game, eye);
+        if (all > 0) Array.Fill(_seen, true);
         var storm = game.Storm;
         float flash = storm.Flash;
         _scene.ViewProjection = camera.ViewProjection(aspect, .04f, 260);
@@ -304,7 +323,14 @@ internal sealed class View
         Things(game, blend, batches);
         Lamps(game, eye, seconds, batches);
         Hang(game, blend, batches);
-        if (game.Hunter.Awake && _seen[(int)House.At(Vector3.Lerp(game.Hunter.Before, game.Hunter.Feet, blend) + game.Hunter.Up * .3f)]) _skin.Draw(_scene, game.Creature, blend, eye);
+        if (all > 0)
+        {
+            _skin.Draw(_scene, game.Creature, 1, game.Creature.Place.At + new Vector3(0, all, 0));
+            batches.Add(_pieces.Bind(_shards, RenderPass.Color));
+            batches.Add(_dome.Bind(_morning, RenderPass.Color));
+            foreach (var emitter in Fire()) { emitter.Advance(1); emitter.Draw(_scene); }
+        }
+        else if (game.Hunter.Awake && _seen[(int)House.At(Vector3.Lerp(game.Hunter.Before, game.Hunter.Feet, blend) + game.Hunter.Up * .3f)]) _skin.Draw(_scene, game.Creature, blend, eye);
         foreach (var emitter in _fire) { if (_seen[(int)Zone.Drawing]) { emitter.Advance(seconds); emitter.Draw(_scene); } }
         return _scene;
     }
