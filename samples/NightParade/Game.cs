@@ -195,6 +195,9 @@ public sealed partial class ProjectGame : MenuGame
         if (text != "" && _taught.Add(blow)) Tell(text, 200);
     }
 
+    /// <summary>Says it only the first time. After that the eyes know it.</summary>
+    internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
+
     internal void Speak(string text, int ticks) => (Voice, VoiceTicks) = (text, ticks);
     internal void Quake(Vector3 at, float strength) => Shaking.AddAt(Hard, at, Hunter.Eyes, 14, MathF.Min(1, strength * .8f));
 

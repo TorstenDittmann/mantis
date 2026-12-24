@@ -71,7 +71,7 @@ internal sealed class MillersDaughter : Hunt
     {
         var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 17 + w.Falls * 13); w.Foes.Add(k); k.Eyes = Bank + new Vector3(0, 1, 0); k.Place(MillPond.Middle + Scale(Unit(Shallow - MillPond.Middle), 2.5f), Bank - MillPond.Middle, KappaMood.Lurk);
         n.Girl = n.GirlBefore = Ground.On(Bank); n.GirlAhead = Unit(Flat(MillPond.Middle - Bank)); int t = 0; bool Late() => k.Hostile || k.Bows > 0;
-        yield return () => Far(w.Hunter.Feet, Bank) < 11 || Late(); w.Tell("Two eyes lie on the water. The girl stands on the bank and is not afraid.", 200);
+        yield return () => Far(w.Hunter.Feet, Bank) < 11 || Late(); 
         t = 0; yield return () => ++t > 110 || Late(); if (!Late()) w.Speak("“Good evening, sir.”", 130);
         t = 0; yield return () => ++t > 100 || Late(); if (!Late()) { k.Beside = Shallow; k.Go(KappaMood.Rise); w.Cue("splash", k.Feet, .5f); }
         t = 0; yield return () => ++t > 190 || Late(); if (!Late()) w.Speak("“Good evening, child. All summer I turned the wheel. Your father gave his word.”", 330);

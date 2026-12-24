@@ -100,8 +100,8 @@ internal sealed class Words(ProjectGame game, Scene scene)
         _ink.Pool(x, y + signs.Length * size / 2 + 8, 62, signs.Length * size * .5f + 50, .34f * leave);
         float down = _ink.Column(signs, x, y, size, Ink.Paper with { W = leave }, since / 70f);
         float name = Math.Clamp((since - 55) / 30f, 0, 1) * leave; if (name <= 0) return;
-        var said = Ink.Lay(place.Name, 9.5f); _ink.Stroke(x - 11, y + down + 6, 22, 3, name, Ink.Vermilion with { W = name });
-        _ink.Say(said, MathF.Max(20, x - said.Width / 2), y + down + 13, Ink.Paper with { W = name });
+        var said = Ink.Lay(place.Name, 9.5f); _ink.Stroke(x - 11, y + down + 11, 22, 3, name, Ink.Vermilion with { W = name });
+        _ink.Say(said, MathF.Max(20, x - said.Width / 2), y + down + 18, Ink.Paper with { W = name });
     }
 
     private void Scroll(float w, float l)
