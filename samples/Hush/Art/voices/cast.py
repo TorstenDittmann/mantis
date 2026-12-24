@@ -79,7 +79,7 @@ STORY = [
 
 CRIES = {  # Without words: a direction for each throat, and what the model reads.
     "gasp": ("a man gasps sharply in terror, one short intake of breath", "Hah!"), "whimper": ("a terrified man whimpers and sobs quietly, breath shaking", "Hh... hh... oh... hh..."),
-    "scream": ("a man screams in mortal terror, long, raw, throat tearing", "Aaaaaaaaah!"), "choke": ("a man's scream is cut off and he chokes, gurgling", "Aaah! Ghhk... hhk..."),
+    "scream": ("a man screams in mortal terror, long, raw, throat tearing", "Aaaaaaaaah!"), "choke": ("a man's scream is cut off and he chokes, gurgling", "Aaagh! Gaah... aah... aah..."),
     "grunt": ("a man grunts hard as something hits him", "Ugh!"),
 }
 

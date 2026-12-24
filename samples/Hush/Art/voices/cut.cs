@@ -34,6 +34,8 @@ Parallel.For(0, lines.Length, new() { MaxDegreeOfParallelism = 3 }, i =>
     var clip = new float[raw.Length / 4];
     Buffer.BlockCopy(raw, 0, clip, 0, clip.Length * 4);
     clip = Trim(clip);
+    // Nobody chokes for long, and nobody sobs for half a minute.
+    if (parts[1] is "choke" or "whimper") clip = Shorten(clip, parts[1] == "choke" ? 3.4f : 8);
     Level(clip, parts.Length == 2 ? .115f : parts[1] switch { "see" or "panic" or "scream" => .16f, "choke" => .14f, "body" or "call" or "search" => .12f, "whimper" or "mutter" => .075f, _ => .095f });
     var bytes = new byte[clip.Length * 4];
     Buffer.BlockCopy(clip, 0, bytes, 0, bytes.Length);
@@ -64,6 +66,15 @@ static float[] Trim(float[] clip)
     var cut = clip[(from * step)..(to * step)];
     for (int i = 0; i < 320 && i < cut.Length; i++) cut[i] *= i / 320f;
     for (int i = 0; i < 2400 && i < cut.Length; i++) cut[^(i + 1)] *= i / 2400f;
+    return cut;
+}
+
+static float[] Shorten(float[] clip, float seconds)
+{
+    int most = (int)(seconds * 32000), fade = 16000;
+    if (clip.Length <= most) return clip;
+    var cut = clip[..most];
+    for (int i = 0; i < fade; i++) cut[^(i + 1)] *= i / (float)fade;
     return cut;
 }
 
