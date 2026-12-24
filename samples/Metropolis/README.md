@@ -6,7 +6,7 @@
 
 An evening trip through a city. Walk down a crowded shopping street and over the scramble crossing. Take the scooter at the kerb, ride between the lanes to the waterfront, up the ramp and out onto the bridge. There is a place to stop with a view of the far shore as its lights come on.
 
-If you touch nothing, the trip plays like a film of two minutes and sixteen seconds. Any key takes over, and after 20 seconds without input the rider goes on alone.
+If you touch nothing, the trip plays like a film of two minutes and seventeen seconds. Any key takes over, and after 20 seconds without input the rider goes on alone.
 
 | Control | On foot | On the scooter |
 | --- | --- | --- |
