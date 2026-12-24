@@ -529,7 +529,11 @@ public partial class GpuHost
     private ReadOnlySpan<float> LiveReflectionData()
     {
         if (LiveReflections == 0 || _liveBit != 0 || _environmentMap == null) Array.Clear(_liveReflectionData);
-        else LiveReflection.Write(_liveReflectionData, _shownReflections, _environmentMap);
+        else
+        {
+            LiveReflection.Write(_liveReflectionData, _shownReflections, _environmentMap);
+            _liveReflectionData[1] = _temporalActive ? 1 + TemporalFrame % 64 : 0;
+        }
         return _liveReflectionData;
     }
 
