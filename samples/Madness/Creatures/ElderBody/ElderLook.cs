@@ -20,11 +20,11 @@ internal static class ElderLook
     internal static void Turntable()
     {
         SkinPose? pose = null; var bones = new Bone[Elderly.Bones]; var body = new ElderPose();
-        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, .6f, 0, 1)); Dim(scene, name); }, size);
+        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, .6f, 0, name.EndsWith("-snow") ? 1.6f : 1)); Dim(scene, name); }, size);
         Add("oldone", t => body.Calm(t)); Add("oldone-asleep", t => body.Asleep());
         Add("oldone-wings", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .15f, .25f); return body; }, 4.4f);
         Add("oldone-flight", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .35f * MathF.Sin(t * 4), 1.35f); return body; }, 4.4f);
-        Add("oldone-lamp", t => body.Calm(t)); Add("oldone-dusk", t => body.Calm(t));
+        Add("oldone-lamp", t => body.Calm(t)); Add("oldone-dusk", t => body.Calm(t)); Add("oldone-snow", t => body.Calm(t));
         // Every act and every move of a fight, as it runs: MAD_STAGE=show:act-tear and so on. A move takes a second for each of its phases.
         foreach (string act in (string[])["frozen", "lying", "cut", "thaw", "listen", "pipe", "examine", "prowl", "shadow", "tear", "grab", "carve", "warm", "mourn", "recoil", "retreat", "fly", "dead", "headless", "climb", "rise", "shield", "jink"]) Act(act, "none", act == "jink" ? 3 : 0); Act("crawl", "none", .6f); foreach (string move in (string[])["lash", "grasp", "slam", "throw", "spread", "drop"]) Act(move, "fight");
         Act("glide", "none", 1.1f); Act("rush", "none", 4.6f);

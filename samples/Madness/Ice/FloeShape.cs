@@ -1,0 +1,109 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// The body of a floe. Snow rolls over its edge like a quilt, the waves have eaten a notch at the waterline, and below it a shelf of clear ice reaches out
+/// into the sea. Blocks that the pack pushed up lie half buried on top. One grid runs from the middle over the edge to the foot, so there is no seam.
+/// </summary>
+internal static class FloeShape
+{
+    /// <summary>The share of its thickness that a floe shows above the water.</summary>
+    public const float Dry = .235f;
+    /// <summary>Noise in several sizes, from 0 to 1.</summary>
+    internal static float Murk(Vector2 p, int octaves, uint seed, float gain = .5f, int period = 0) => Math.Clamp(.5f + .75f * SeededNoise.Fractal(p, octaves, seed, gain, period), 0, 1);
+    internal static float Murk(Vector3 p, int octaves, uint seed) => Math.Clamp(.5f + .75f * SeededNoise.Fractal(p, octaves, seed), 0, 1);
+    private static readonly float[] Levels = [.62f, .28f, .08f];
+
+    /// <param name="fine">2 for what lies beside a boat, 1 for the middle distance, 0 for the horizon.</param>
+    /// <param name="flat">For ice that somebody walks on: what is drawn stays close to what carries.</param>
+    public static void Add(Shape shape, Vector2[] rim, float thick, uint seed, int fine, bool flat = false)
+    {
+        var line = Outline(rim, Levels[fine]); int count = line.Length; float top = thick / 2, sea = top - thick * Dry, foot = -top; var far = new Vector2(seed % 977, seed % 613) * 1.37f; var middle = Vector2.Zero; foreach (var p in line) middle += p / count; float along = 0;
+        float N(Vector2 p, float size, uint salt) => SeededNoise.Value(p / size + far, salt); float relief = flat ? .35f : 1;
+        // Where blocks were pushed up. Snow lies against them in the lee.
+        var heaps = new List<(Vector2 At, float Wide, float High)>(); float radius = rim.Max(p => p.Length()); int many = flat || radius < 4 ? 0 : (int)(SeededNoise.At((int)(seed % 9973), 1, 0, 501) * 4.4f);
+        for (int h = 0; h < many; h++) { float a = SeededNoise.At((int)(seed % 9973), h, 2, 501) * MathF.Tau, r = radius * (.25f + .40f * SeededNoise.At((int)(seed % 9973), h, 3, 501)); heaps.Add((middle + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r, .5f + .7f * SeededNoise.At((int)(seed % 9973), h, 4, 501), .16f + .22f * SeededNoise.At((int)(seed % 9973), h, 5, 501))); }
+        float Snow(Vector2 p) => (.07f + .17f * N(p, 2.9f, 502)) * (flat ? .4f : 1);
+        float High(Vector2 p, float inset)
+        {
+            float h = top + Snow(p), in_ = MathF.Min(1, inset / .7f); var w = new Vector2(p.X * .8f + p.Y * .6f, -p.X * .6f + p.Y * .8f); float ridge = 1 - MathF.Abs(2 * Murk(new Vector2(w.X / 2.1f, w.Y / .62f) + far, 3, 503) - 1);
+            h += relief * in_ * (.085f * (ridge * ridge - .4f) + .10f * (Murk(p / 1.9f + far, 3, 504) - .5f)); foreach (var (at, wide, high) in heaps) { var d = p - at; float lee = Vector2.Dot(d, new(.8f, .6f)), side = Vector2.Dot(d, new(-.6f, .8f)); lee = lee > 0 ? lee * .42f : lee * 1.1f; h += high * MathF.Exp(-(lee * lee + side * side) / (wide * wide)) * in_; } return h;
+        }
+        int rings = fine == 2 ? 26 : fine == 1 ? 9 : 3, curl = fine == 2 ? 8 : fine == 1 ? 4 : 2; ReadOnlySpan<float> ice = fine == 2 ? [.22f, .18f, .145f, .115f, .09f, .065f, .04f, .015f, -.01f, -.035f, -.06f, -.09f, -.12f, -.16f, -.20f, -.25f, -.31f, -.38f, -.46f, -.56f, -.68f, -.82f, -1] : fine == 1 ? [.2f, .11f, .03f, -.05f, -.13f, -.24f, -.42f, -.68f, -1] : [.06f, -.2f, -1];
+        int rows = rings + curl + ice.Length, wide_ = count + 1; var at_ = new Vector3[wide_ * rows]; var tone = new Vector4[at_.Length]; var uv = new Vector2[at_.Length];
+        for (int i = 0; i < count; i++)
+        {
+            var p = line[i]; var way = line[(i + 1) % count] - line[(i + count - 1) % count]; var o = Vector2.Normalize(new Vector2(-way.Y, way.X)); if (Vector2.Dot(o, p - middle) < 0) o = -o; if (i > 0) along += Vector2.Distance(p, line[i - 1]);
+            // The line of the map is what boats touch. The shelf below the water reaches it, the snow stays behind it here and there.
+            float bay = N(p, 2.3f, 505), back = flat ? .04f : .24f * bay * bay + .07f * Murk(p / .5f + far, 2, 506); if (!flat) { var c = SeededNoise.Cells(p / 1.15f + far, 514); back += .26f * c.Id * c.Id * Smooth(0, .22f, c.Second - c.Nearest); } var edge = p - o * back; float snow = Snow(edge), roll = Math.Clamp(snow * .55f + .02f, .035f, .13f), lip = (.01f + .11f * N(p, 1.05f, 507)) * relief;
+            float notch = (.05f + .30f * MathF.Pow(N(p, 1.35f, 508), 1.6f)) * (fine == 0 ? .5f : 1), shelf = back + .06f + .36f * N(p, 1.9f, 509), crown = High(edge, 0); int n = 0;
+            var start = edge + o * (lip - roll); float length = Vector2.Distance(start, middle);
+            for (int k = 0; k < rings; k++) { float g = MathF.Pow(1 - k / (float)rings, 1.75f); if (k == 0) g = .985f; var q = start + (middle - start) * g; Put(i, n++, new(q.X, High(q, length * g), q.Y), new(1, .06f, 0, 1)); }
+            for (int k = 0; k < curl; k++) { float a = MathF.PI / 2 - (k + 0f) / (curl - 1) * 2.35f; var q = start + o * (roll * MathF.Cos(a)); float bulge = .022f * (SeededNoise.Value(new Vector3(q.X, a, q.Y) * 4.1f, 510) - .5f) * relief; Put(i, n++, new(q.X + o.X * bulge, crown - roll + roll * MathF.Sin(a), q.Y + o.Y * bulge), new(1, .1f + .25f * k / curl, .25f + .6f * k / curl, 1 - .35f * MathF.Max(0, k / (float)curl - .5f) * 2)); }
+            float under = crown - roll * 1.75f; for (int k = 0; k < ice.Length; k++)
+            {
+                float y = ice[k] > 0 ? sea + (under - .03f - sea) * ice[k] / .22f : sea - (sea - foot) * MathF.Pow(-ice[k], 1.12f), h = y - sea; float eaten = notch * MathF.Exp(-(h - .02f) * (h - .02f) / (h > .02f ? .0085f : .07f)), reach = shelf * Smooth(.24f, .48f, -h) * (1 - .95f * Smooth(.55f, sea - foot, -h)), out_ = -.03f - eaten + reach; var q = edge + o * out_;
+                if (fine > 0) { var r = new Vector3(q.X, y, q.Y); float d = .085f * (Murk(r * 2.6f + new Vector3(far.X, 0, far.Y), 3, 511) - .5f); if (h < .05f) { float cup = SeededNoise.Cells(new Vector3(r.X, r.Y * 1.3f, r.Z) * 2.7f + new Vector3(far.X, 0, far.Y), 512).Nearest; d += .085f * (cup - .45f) * Smooth(-.05f, .2f, -h); } else { float drip = N(new(along, seed % 71), .16f, 513); d += .035f * (drip - .5f) * Smooth(.05f, .15f, h); } q += o * d;
+                    // It broke along planes, so it stands in steps and corners.
+                    var piece = SeededNoise.Cells(new Vector3(r.X, r.Y * 1.5f, r.Z) * 1.55f + new Vector3(far.X, 0, far.Y), 515); var small = SeededNoise.Cells(r * 4.3f + new Vector3(far.X, 0, far.Y), 516); float gap = Smooth(0, .10f, piece.Second - piece.Nearest); q += o * (((piece.Id - .5f) * .20f - .05f * (1 - gap) + (small.Id - .5f) * .055f) * (fine == 2 ? 1 : .6f)); }
+                float dim = h > .01f ? .45f + .4f * Smooth(.05f, .22f, h) : 1 - .55f * MathF.Exp(-(h + .02f) * (h + .02f) / .003f); Put(i, n++, new(q.X, y, q.Y), new(.5f * Smooth(.10f, .24f, h), .22f + .35f * MathF.Exp(-h * h / .03f) + .30f * Smooth(0, .06f, -h) + .40f * Smooth(.1f, .9f, -h), h > 0 ? .55f : Math.Clamp(1 - (-h) * 1.1f, 0, 1), dim));
+            }
+            void Put(int column, int row, Vector3 v, Vector4 t) { int id = row * wide_ + column; at_[id] = v; tone[id] = t; uv[id] = new Vector2(v.X, v.Z) + far; }
+        }
+        for (int r = 0; r < rows; r++) { at_[r * wide_ + count] = at_[r * wide_]; tone[r * wide_ + count] = tone[r * wide_]; uv[r * wide_ + count] = uv[r * wide_]; }
+        // Normals from the neighbours, the side turned outward.
+        bool clock = Vector3.Cross(at_[(rings - 2) * wide_ + 1] - at_[(rings - 2) * wide_], at_[(rings - 1) * wide_] - at_[(rings - 2) * wide_]).Y < 0; var ids = new uint[at_.Length];
+        for (int r = 0; r < rows; r++) for (int i = 0; i <= count; i++) { int id = r * wide_ + i; var across = at_[r * wide_ + (i + 1) % count] - at_[r * wide_ + (i % count + count - 1) % count]; var down = at_[Math.Min(rows - 1, r + 1) * wide_ + i] - at_[Math.Max(0, r - 1) * wide_ + i]; if (r == 0) down = at_[2 * wide_ + i] - at_[wide_ + i]; var n = Vector3.Cross(across, down); if (clock) n = -n; if (r < 2 || n.LengthSquared() < 1e-14f) n = Vector3.UnitY; ids[id] = shape.Point(at_[id], n, uv[id], tone[id]); }
+        for (int r = 0; r + 1 < rows; r++) for (int i = 0; i < count; i++) { uint a = ids[r * wide_ + i], b = ids[r * wide_ + i + 1], c = ids[(r + 1) * wide_ + i + 1], d = ids[(r + 1) * wide_ + i]; if (clock) { shape.Face(a, c, b); shape.Face(a, d, c); } else { shape.Face(a, b, c); shape.Face(a, c, d); } }
+        shape.Above = far; if (fine > 0) foreach (var (at, wide, high) in heaps) for (int b = 0; b < 3; b++) Block(shape, new(at.X, High(at, 9), at.Y), wide * (1 - .28f * b), seed + (uint)b * 7919, b, fine); shape.Above = null;
+        static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    }
+
+    /// <summary>A block of ice that was broken off, tilted and drifted in: flat on two sides, rough where it broke.</summary>
+    private static void Block(Shape shape, Vector3 at, float size, uint seed, int turn, int fine)
+    {
+        float R(int k) => SeededNoise.At((int)(seed % 99991), k, 0, 520); var old = shape.Frame; var half = new Vector3(size * (.55f + .3f * R(1)), size * (.17f + .10f * R(2)), size * (.4f + .3f * R(3))); float spin = R(4) * MathF.Tau; var off = new Vector3(MathF.Cos(spin), 0, MathF.Sin(spin)) * size * .7f * turn;
+        shape.Frame = Matrix4x4.CreateRotationX(.25f + .55f * R(5)) * Matrix4x4.CreateRotationY(spin) * Matrix4x4.CreateTranslation(at + off + new Vector3(0, size * (.10f - .06f * turn), 0)) * old; Chunk(shape, half, seed, fine == 2 ? 3 : 1, new(.5f, .12f, .3f, 1)); shape.Frame = old;
+    }
+
+    /// <summary>A broken piece of ice with faces, edges that melted round, and a coarse skin.</summary>
+    public static void Chunk(Shape shape, Vector3 half, uint seed, int fine, Vector4 tone, float melt = .16f)
+    {
+        // Planes cut a round body, as breaking does. The distance to the nearest one gives the surface.
+        Span<Vector4> cuts = stackalloc Vector4[13]; for (int i = 0; i < 6; i++) cuts[i] = new(i / 2 == 0 ? 1 - i % 2 * 2 : 0, i / 2 == 1 ? 1 - i % 2 * 2 : 0, i / 2 == 2 ? 1 - i % 2 * 2 : 0, .92f + .08f * SeededNoise.At(i, (int)(seed % 9973), 2, 521)); for (int i = 6; i < 13; i++) { float R(int k) => SeededNoise.At(i, (int)(seed % 9973), k, 522) * 2 - 1; var n = Vector3.Normalize(new Vector3(R(1), R(2) * .7f, R(3)) + new Vector3(.01f)); cuts[i] = new(n, .82f + .34f * MathF.Abs(R(4))); }
+        var planes = cuts.ToArray(); int around = 10 + fine * 9, up = 6 + fine * 6; var far = new Vector3(seed % 97, seed % 89, seed % 83); shape.Sheet((u, v) =>
+        {
+            float a = u * MathF.Tau, b = (v - .5f) * MathF.PI; var d = new Vector3(-MathF.Cos(a) * MathF.Cos(b), MathF.Sin(b), MathF.Sin(a) * MathF.Cos(b)); float sum = 0; foreach (var c in planes) { float t = Vector3.Dot(new(c.X, c.Y, c.Z), d) / c.W; if (t > 0) sum += MathF.Pow(t, 1.6f / melt); } float r = MathF.Pow(sum, -melt / 1.6f);
+            r *= 1 + .16f * (Murk(d * 2.1f + far, 3, 523) - .5f) + (fine > 1 ? .05f * (Murk(d * 7 + far, 2, 524) - .5f) : 0); return d * r * half;
+        }, around, up, (u, v) => new(u * (half.X + half.Z) * 3 + far.X, v * (half.Y + half.X) * 1.6f + far.Y), (_, _) => tone);
+    }
+
+    // The outline with rounded corners and points at even distances.
+    private static Vector2[] Outline(Vector2[] rim, float step)
+    {
+        var line = rim.ToList(); for (int pass = 0; pass < 3; pass++) { var next = new List<Vector2>(line.Count * 2); float cut = pass == 0 ? .14f : .25f; for (int i = 0; i < line.Count; i++) { Vector2 a = line[i], b = line[(i + 1) % line.Count]; next.Add(Vector2.Lerp(a, b, cut)); next.Add(Vector2.Lerp(a, b, 1 - cut)); } line = next; }
+        float all = 0; for (int i = 0; i < line.Count; i++) all += Vector2.Distance(line[i], line[(i + 1) % line.Count]); int count = Math.Max(12, (int)(all / step)); float each = all / count, want = 0, gone = 0; var even = new Vector2[count]; int k = 0;
+        for (int i = 0; i < line.Count && k < count; i++) { Vector2 a = line[i], b = line[(i + 1) % line.Count]; float d = Vector2.Distance(a, b); while (k < count && want <= gone + d) { even[k++] = d > 1e-6f ? Vector2.Lerp(a, b, (want - gone) / d) : a; want += each; } gone += d; } while (k < count) even[k++] = line[^1]; return even;
+    }
+
+    /// <summary>
+    /// What is inside the ice, as a picture that repeats: broken planes in R, clouds of air in G, the cups that melting leaves in B, and single bubbles in A.
+    /// </summary>
+    public static Atlas Inside(int size)
+    {
+        var pixels = new byte[size * size * 4]; Parallel.For(0, size, y =>
+        {
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2(x, y) / size; var warp = new Vector2(Murk(p * 6, 4, 531, .5f, 6), Murk(p * 6, 4, 532, .5f, 6)) - new Vector2(.5f); float crack = 0;
+                foreach (var (cells, wide, share, salt) in (ReadOnlySpan<(int, float, float, uint)>)[(3, .012f, 1, 533), (7, .016f, .75f, 534), (17, .03f, .5f, 535)]) { var c = SeededNoise.Cells(p * cells + warp * (cells * .11f), salt, 1, cells); float edge = c.Second - c.Nearest, there = Math.Clamp((Murk(p * 9, 2, salt + 9, .5f, 9) - .42f) * 5, 0, 1); crack = MathF.Max(crack, share * there * (MathF.Exp(-edge / wide) + .22f * MathF.Exp(-edge / (wide * 6)))); }
+                float cloud = Murk(p * 5 + warp * .8f, 6, 536, .55f, 5); cloud = Math.Clamp((cloud - .28f) / .46f, 0, 1); float cup = 0; { var c = SeededNoise.Cells(p * 9 + warp * .7f, 537, 1, 9); var d = SeededNoise.Cells(p * 23 + warp * 1.2f, 538, 1, 23); cup = .72f * MathF.Min(1, c.Nearest * c.Nearest * 1.7f) + .28f * MathF.Min(1, d.Nearest * d.Nearest * 1.7f); }
+                float drop = 0; foreach (var (cells, salt) in (ReadOnlySpan<(int, uint)>)[(38, 539), (90, 540)]) { var c = SeededNoise.Cells(p * cells, salt, .9f, cells); float r = .10f + .24f * c.Id * c.Id; drop = MathF.Max(drop, Math.Clamp((r - c.Nearest) / .08f, 0, 1) * (c.Id > .45f ? 1 : 0)); }
+                int i = (y * size + x) * 4; pixels[i] = Pack(crack); pixels[i + 1] = Pack(cloud); pixels[i + 2] = Pack(cup); pixels[i + 3] = Pack(drop);
+            }
+        }); return new(size, size, pixels); static byte Pack(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
+    }
+}

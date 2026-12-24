@@ -126,7 +126,7 @@ internal sealed class Hold
         {
             case "rifle":
             {
-                var stock = On(w, new(0, -.004f, 0), new(1, .25f, .1f), new(-.1f, -.55f, -1), "stock", 1); var fore = On(w, new(0, .012f, -.36f), new(-.35f, -1, 0), new(1, .1f, -.55f), "fore", 1);
+                var stock = On(w, new(.010f, -.022f, .012f), new(1, -.35f, .25f), new(-.25f, -.30f, -1), "stock", 1); var fore = On(w, new(0, .012f, -.36f), new(-.35f, -1, 0), new(1, .1f, -.55f), "fore", 1);
                 var parts = Parts(blend); var knob = On(w, Armory.Knob(parts), new(.8f, .6f, 0), new(-.5f, .1f, -1), "pinch", 1);
                 float bolt = _arms.Act == Act.Fire ? Smooth(.18f, .3f, t) * (1 - Smooth(.84f, .97f, t)) : _arms.Act == Act.Open ? Smooth(.1f, .3f, t) * (1 - Smooth(.85f, 1, t)) : _arms.Act == Act.Close ? 1 - Smooth(.5f, .75f, t) : 0; var right = Mix(stock, knob, bolt);
                 if (_arms.Act == Act.Insert) { var top = On(w, new(.012f, .085f, -.085f), new(.4f, 1, 0), new(-.3f, -.6f, -1), "pinch", 1); right = Mix(Mix(new(new(.24f, -.44f, -.16f), Quaternion.CreateFromYawPitchRoll(0, -.9f, 0), "pinch", 1), top, Smooth(.12f, .66f, t)), new(new(.24f, -.44f, -.16f), Quaternion.CreateFromYawPitchRoll(0, -.9f, 0), "pinch", 1), Smooth(.86f, 1, t)); }
