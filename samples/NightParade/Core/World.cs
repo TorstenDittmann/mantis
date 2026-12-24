@@ -89,6 +89,7 @@ public sealed partial class ProjectGame
             if (straight > near) (best, near) = (h, straight);
         }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
+        if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
                 Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + soul.Name, w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
@@ -138,9 +139,11 @@ public sealed partial class ProjectGame
 
     // ---------------------------------------------------------------- the studio
 
+    /// <summary>Begin at a stage like those of <see cref="Show.Stage"/>, for tests that play one contract.</summary>
+    internal string? Staged;
     private JsonObject? Studio()
     {
-        if (Show.Stage is not { } stage) return null;
+        if ((Staged ?? Show.Stage) is not { } stage) return null;
         var parts = stage.Split('@'); if (parts.Length > 1) Hour = Show.Number(parts[1]);
         var words = parts[0].Split(':');
         Vector3 at; double yaw = 0; string? contract = null;
