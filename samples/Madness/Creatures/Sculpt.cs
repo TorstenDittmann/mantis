@@ -18,7 +18,7 @@ internal sealed class Sculpt
     /// <param name="flow">The way its hair lies.</param>
     public Sculpt Add(int bone, Vector3 a, Vector3 b, float ra, float rb, float wide = 1, float soft = .03f, Vector3 flow = default)
     {
-        _limbs.Add(new(bone, a, b, ra, rb, wide, soft, flow)); var r = new Vector3(Max(ra, rb) + .03f); _low = Vector3.Min(_low, Vector3.Min(a, b) - r); _high = Vector3.Max(_high, Vector3.Max(a, b) + r); return this;
+        _limbs.Add(new(bone, a, b, ra, rb, wide, soft, flow)); var r = new Vector3(Max(ra, rb)) * new Vector3(Max(1, wide), 1, 1) + new Vector3(.03f + soft * .25f); _low = Vector3.Min(_low, Vector3.Min(a, b) - r); _high = Vector3.Max(_high, Vector3.Max(a, b) + r); return this;
     }
 
     private static float Far(in Limb l, Vector3 p)
@@ -41,26 +41,29 @@ internal sealed class Sculpt
     }
 
     /// <summary>The skin as triangles about <paramref name="cell"/> metres wide.</summary>
-    public (Vector3[] At, Vector3[] Normal, uint[] Faces) Skin(float cell)
+    public (Vector3[] At, Vector3[] Normal, uint[] Faces) Skin(float cell) { (Vector3[], Vector3[], uint[]) made = default; foreach (var _ in Skin(cell, new(), s => made = s)) { } return made; }
+
+    /// <summary>The same in small steps, for a page that must not stutter.</summary>
+    public IEnumerable<bool> Skin(float cell, Sip sip, Action<(Vector3[] At, Vector3[] Normal, uint[] Faces)> done)
     {
         var size = (_high - _low) / cell; int nx = (int)size.X + 2, ny = (int)size.Y + 2, nz = (int)size.Z + 2; var far = new float[nx * ny * nz]; int I(int x, int y, int z) => x + nx * (y + ny * z);
-        Parallel.For(0, nz, z => { for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) far[I(x, y, z)] = Distance(_low + new Vector3(x, y, z) * cell); });
+        for (int from = 0, many = 4; from < nz; from += many) { Parallel.For(from, Math.Min(nz, from + many), z => { for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) far[I(x, y, z)] = Distance(_low + new Vector3(x, y, z) * cell); }); if (sip.Full) yield return true; }
         var cells = new int[far.Length]; Array.Fill(cells, -1); var at = new List<Vector3>(); var faces = new List<uint>();
-        for (int z = 0; z < nz - 1; z++) for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++)
+        for (int z = 0; z < nz - 1; z++) { if (sip.Full) yield return true; for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++)
         {
             int inside = 0; for (int c = 0; c < 8; c++) if (far[I(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))] < 0) inside++; if (inside is 0 or 8) continue; cells[I(x, y, z)] = at.Count; at.Add(_low + new Vector3(x + .5f, y + .5f, z + .5f) * cell);
-        }
+        } }
         var skin = at.ToArray(); var normal = new Vector3[skin.Length];
         // Each point falls onto the skin along the steepest way.
-        Parallel.For(0, skin.Length, i => { var p = skin[i]; for (int k = 0; k < 4; k++) p -= Normal(p) * Distance(p); var from = skin[i]; var off = p - from; float most = cell * .75f; if (off.Length() > most) off *= most / off.Length(); skin[i] = from + off; normal[i] = Normal(skin[i]); });
-        for (int z = 1; z < nz - 1; z++) for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++)
+        for (int start = 0; start < skin.Length; start += 1500) { Parallel.For(start, Math.Min(skin.Length, start + 1500), i => { var p = skin[i]; for (int k = 0; k < 4; k++) p -= Normal(p) * Distance(p); var from = skin[i]; var off = p - from; float most = cell * .75f; if (off.Length() > most) off *= most / off.Length(); skin[i] = from + off; normal[i] = Normal(skin[i]); }); if (sip.Full) yield return true; }
+        for (int z = 1; z < nz - 1; z++) { if (sip.Full) yield return true; for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++)
         {
             bool here = far[I(x, y, z)] < 0;
             if (here != far[I(x + 1, y, z)] < 0) Quad(I(x, y - 1, z - 1), I(x, y, z - 1), I(x, y, z), I(x, y - 1, z), here);
             if (here != far[I(x, y + 1, z)] < 0) Quad(I(x - 1, y, z - 1), I(x - 1, y, z), I(x, y, z), I(x, y, z - 1), here);
             if (here != far[I(x, y, z + 1)] < 0) Quad(I(x - 1, y - 1, z), I(x, y - 1, z), I(x, y, z), I(x - 1, y, z), here);
-        }
-        return (skin, normal, [.. faces]);
+        } }
+        done((skin, normal, [.. faces]));
         void Quad(int a, int b, int c, int d, bool turn) { uint p = (uint)cells[a], q = (uint)cells[b], r = (uint)cells[c], s = (uint)cells[d]; faces.AddRange(turn ? [p, q, r, p, r, s] : [p, r, q, p, s, r]); }
     }
 
@@ -75,4 +78,13 @@ internal sealed class Sculpt
             yield return (skin.At[i] * a + skin.At[j] * b + skin.At[k] * c, Vector3.Normalize(skin.Normal[i] * a + skin.Normal[j] * b + skin.Normal[k] * c), Next());
         }
     }
+}
+
+/// <summary>Says when a piece of work has taken long enough, so that the page behind which it runs can draw a picture.</summary>
+internal sealed class Sip(float milliseconds = 14)
+{
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    public bool Full { get { if (_clock.Elapsed.TotalMilliseconds < milliseconds) return false; _clock.Restart(); return true; } }
+    /// <summary>All of it at once.</summary>
+    public static T Whole<T>(IEnumerable<T?> steps) where T : class { T? last = null; foreach (var step in steps) last = step ?? last; return last!; }
 }

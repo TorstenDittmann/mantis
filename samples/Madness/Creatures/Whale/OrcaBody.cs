@@ -50,6 +50,8 @@ internal static class OrcaBody
     private static SkinnedModel? _model;
     private static ShaderMaterial Skin => field ??= Stock.Core.Surface("creatures_orca").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f), new MaterialState { Blend = MaterialBlend.Opaque });
 
+    public static IEnumerable<bool> Load() { _model ??= Build(); yield return true; }
+
     private static SkinnedModel Build()
     {
         var body = new ElderFlesh();

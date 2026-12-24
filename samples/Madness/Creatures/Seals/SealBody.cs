@@ -40,6 +40,8 @@ internal static class SealBody
     public static SkinnedModel Near => field ??= Build(96, 170, true);
     public static SkinnedModel Far => field ??= Build(28, 44, false);
 
+    public static IEnumerable<bool> Load() { _ = Far; yield return true; _ = Near; yield return true; }
+
     private static SkinnedModel Build(int around, int along, bool fine)
     {
         // The vertex color is where a point lies on the resting body, and its kind: 0 fur, 1 a flipper, 2 a claw, 3 an eye, 4 a whisker.
