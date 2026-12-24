@@ -11,7 +11,8 @@ A first-person horror and action game that plays the whole of H. P. Lovecraft's 
 | F | Y | Use, help, take |
 | Shift | L3 | Run |
 | C or Ctrl | B | Crouch and crawl |
-| Space | A | Climb |
+| Space | A | Jump, climb |
+| X | D-pad down | Torch |
 
 From the repository root, play in a native window.
 
