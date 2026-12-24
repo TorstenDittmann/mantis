@@ -90,6 +90,7 @@ public partial class GpuHost
             var lighting = FragmentUniforms();
             PushGPUFragmentUniformData(commands, 0, lighting, (uint)lighting.Length);
             _atmosphere.Data[AtmosphereBuffer.PassOffset] = step + (_temporalActive ? AtmosphereBuffer.PhaseOf(_temporal.Frame) : 0);
+            _atmosphere.Data[AtmosphereBuffer.MistOffset + 3] = MistColumn;
             var fog = MemoryMarshal.AsBytes(_atmosphere.Data.AsSpan());
             PushGPUFragmentUniformData(commands, 1, fog, (uint)fog.Length);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);

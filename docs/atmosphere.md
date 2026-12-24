@@ -68,6 +68,32 @@ Walking through a door does not pop. The fog a ray crosses grows with its length
 
 **More than eight volumes.** List every dusty room of a village and let each frame choose. Volumes rank by size on screen and by how much they hide, and the one around the eye comes first. A volume near the limit fades with its rank. The choice depends only on the frame, so a seek shows the same fog. Volumes outside the view or beyond `Distance` are not drawn. Those just outside the view can still hold a place, as with [shadows](local-lights.md#budget-shadows), so a frame may draw fewer than eight. Two volumes that rank exactly the same with room for one both fade out.
 
+## Lay mist on the ground
+
+`Atmosphere.Mist` draws mist that fills hollows and leaves ridges free. A `GroundMist` says where it lies: the height of its surface and an amount for each point of a square grid. Make it once for a level. A `MistLayer` says how it looks in one frame.
+
+```csharp
+// Points two units apart. Hollows narrower than about 40 units fill, and level land gets .5 units.
+var ground = GroundMist.Over(land.Height, corner: new(-256, -256), spacing: 2, side: 256, reach: 40, depth: .5f);
+
+scene.Atmosphere = new Atmosphere
+{
+    Mist = new MistLayer(ground)
+    {
+        Density = .12f, Travel = wind * seconds, Churn = seconds * .03f,
+        Wakes = [new(player, playerEarlier, radius: 1.5f)]
+    }
+};
+```
+
+- `Rise` lifts and sinks the whole surface, so mist can climb at dusk and thin out by day.
+- `Billows` tears the sheet into banks and wisps. With zero the mist is even, and `DensityAt` returns its exact density.
+- `Travel` and `Churn` move the billows. Give the distance, not the speed, so that a seek shows the same mist and a change of wind moves nothing at once.
+- Up to six `Wakes` part the mist around bodies. It closes again along the line to where the body has been.
+- Outside its grid there is no mist. Let the amount fall to zero at the border.
+
+Mist takes the steps of the fog, and it reads its map and two layers of noise at each step below its surface.
+
 ## How it is drawn
 
 The plan adds `Atmosphere`, which runs after transparent draws and before post-processing. It reads the camera depth, which the opaque pass provides, or the `Depth` prepass when contact shadows, occlusion or reflections need one anyway. One full-screen triangle marches each view ray from the eye to that depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
@@ -120,7 +146,9 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 `HalfResolution` marches one ray for each 2 x 2 pixels into a half-size RGBA16F image. The pass over the world then blends the four rays around each pixel. A ray counts when little fog lies between its end and the pixel's own surface, so a tree in front of far mountains keeps a sharp edge. A pixel that no ray fits, such as a thin twig, is marched on its own. Rays on both sides of the edge of a fog box are never blended, so no dust leaks past a wall. Rain and snow are drawn at full resolution. Clouds are always drawn at half resolution, except where a hill or a building stands inside them.
 
-Edges of light shafts and of lamp beams get about a pixel softer, and the grain between steps gets finer. Use it for wide, soft fog at 1080p and above. Hosts without RGBA16F targets march every pixel. `AtmosphereHalfResolution` on the host says whether the last frame used it.
+Without volumes the pass first tries 4 x 4 rays with the weights of a cubic spline, which hides the grain of long steps, and falls back to four where too few of them fit.
+
+Edges of light shafts and of lamp beams get about two pixels softer, and the grain between steps gets finer. Use it for wide, soft fog at 1080p and above. Hosts without RGBA16F targets march every pixel. `AtmosphereHalfResolution` on the host says whether the last frame used it.
 
 ## Limits
 
@@ -159,8 +187,11 @@ The [cloud test](../tests/clouds-smoke.cs) draws hills under clouds at noon, at 
 ```sh
 dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere
 dotnet run tests/fog-box-smoke.cs -- --out artifacts/fog-box
+dotnet run tests/ground-mist-smoke.cs -- --out artifacts/ground-mist
 ```
 
 The [room test](../tests/fog-box-smoke.cs) fills a turned room with dust and compares it with its own CPU reference at 12, 24 and 48 steps. It checks that no pixel changes next door or beside the door on the street, and follows the fog over 51 steps of a walk through the door.
+
+The [mist test](../tests/ground-mist-smoke.cs) compares mist over a floor with a CPU reference, with and without a body that parts it. It checks that nothing changes where no mist lies, that billows travel and that a repeat draws the same picture.
 
 They need the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.
