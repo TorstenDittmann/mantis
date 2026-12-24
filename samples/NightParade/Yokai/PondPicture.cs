@@ -12,7 +12,7 @@ internal sealed class PondPicture
     private static readonly ConditionalWeakTable<ProjectGame, PondPicture> All = [];
     public static PondPicture Of(ProjectGame w) => All.GetValue(w, _ => new());
 
-    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.5f, 1.15f, 1.9f), Scatter = new(.020f, .024f, .010f), Turbidity = .30f, Foam = .25f };
+    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.5f, 1.15f, 1.9f), Scatter = new(.020f, .024f, .010f), Turbidity = 7, Foam = .25f };
     private readonly Water _water; private readonly WaterGeometry _drawn; private long _tick = -1; private Vector3 _hunter, _kappa;
     private readonly (Vector2 At, float Turn, float Size, float Tint)[] _leaves;
 
@@ -35,10 +35,22 @@ internal sealed class PondPicture
         }
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];
         for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = s.Depth > 0 ? s.Height : MillPond.Level; var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
-        canvas.Scene.Batches.Add(new(Leaf, list)); canvas.Scene.SortTransparent(canvas.Eye);
+        canvas.Scene.Batches.Add(new(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])); canvas.Scene.Batches.Add(new(Leaf, list)); canvas.Scene.SortTransparent(canvas.Eye);
     }
     private void Wade(Vector3 at, ref Vector3 was, float radius, float depth) { float went = Exact.Far(at, was); was = at; if (went is > .008f and < .5f && MillPond.Depth(at, _water.Level - MillPond.Level) > .05f) Splash(at, radius, depth * Math.Min(1, went * 18)); }
     private void Splash(Vector3 at, float radius, float depth) { if (Exact.Far(at, MillPond.Middle) < 11) _water.Ripples!.Splash(new(at.X, at.Z), radius, depth); }
+
+    /// <summary>
+    /// A hand below the surface the pond is only mud. That hides what stands in it, as in a real mill pond.
+    /// It also keeps the mist right: mist counts up to the first solid thing, and without this it would count through the water and show everything under it as a pale shape.
+    /// </summary>
+    private static Mesh Murk => field ??= Disc();
+    private static Mesh Disc()
+    {
+        const int n = 64; float wide = MillPond.Yard + 1.5f; var v = new List<Vertex> { new(default, Vector3.UnitY, Vector4.One, default) }; var f = new List<uint>();
+        for (int i = 0; i < n; i++) { var (s, c) = SinCos(i * Tau / n); v.Add(new(new(s * wide, 0, c * wide), Vector3.UnitY, Vector4.One, default)); f.AddRange([0, (uint)i + 1, (uint)((i + 1) % n) + 1]); }
+        return new([.. v], [.. f]) { Material = new PbrMaterial(new(.030f, .034f, .016f, 1), 0, 1) };
+    }
 
     /// <summary>A leaf of a red maple: seven fingers, a little curled at the tips.</summary>
     private static Mesh Leaf => field ??= Maple();
