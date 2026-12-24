@@ -115,7 +115,7 @@ internal sealed class Heaven
     private static Vector3 Right(in Sight sight) => Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY));
     // The left hand holds the lamp, and it shines at what lies nine metres before the eyes.
     private static Vector3 Lamp(World world, in Sight sight) => world.Hero.Limbs.Beam(world, sight).At;
-    private static Vector3 Beam(World world, in Sight sight) => Vector3.Normalize(Vector3.Lerp(world.Hero.Limbs.Beam(world, sight).Way, Vector3.Normalize(sight.Eye + sight.Forward * 9 - Lamp(world, sight)), .8f));
+    private static Vector3 Beam(World world, in Sight sight) => Vector3.Normalize(Vector3.Lerp(world.Hero.Limbs.Beam(world, sight).Way, Vector3.Normalize(sight.Eye + sight.Forward * 9 - Right(sight) * (4.5f * world.Hero.Stoop) - Lamp(world, sight)), .8f));
 
     /// <summary>The notebook is open, so the torch hangs from a buttonhole and lights the page instead of the way.</summary>
     public bool Reading { get; set; }
@@ -143,7 +143,7 @@ internal sealed class Heaven
     private static float Spares(World world, in Sight sight, float bright)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); float most = 0;
-        foreach (var being in world.Beings) { var to = Vector3.Lerp(being.Feet, being.Head, .7f) - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .3f and < 14) most = MathF.Max(most, 95 / (.6f + along * along) * Math.Clamp(1.7f - beside / (.5f + .33f * along), 0, 1)); }
+        foreach (var being in world.Beings) { var to = Vector3.Lerp(being.Feet, being.Head, .7f) - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .3f and < 14) most = MathF.Max(most, 95 / (.6f + along * along) * Math.Clamp(1.7f - beside / (.5f + .33f * along), 0, 1)); float near = to.Length(); if (being is Person && along > -.1f && near < 2.4f) most = MathF.Max(most, 60 / (.4f + near * near) * Math.Clamp((2.4f - near) / 1.2f, 0, 1)); }
         return 1 / MathF.Max(1, most * bright / .45f);
     }
 

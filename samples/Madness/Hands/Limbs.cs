@@ -139,7 +139,7 @@ internal sealed class Limbs
     {
         var wrist = at - Vector3.Transform(Palm, turn); var shoulder = new Vector3(.195f, -.235f, .10f); const float Upper = ArmLook.Upper, Fore = ArmLook.Fore; var way = wrist - shoulder; float far = way.Length();
         // The shoulder follows a far reach.
-        if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.12f - far); way = wrist - shoulder; far = way.Length(); } way /= far;
+        if (far > Upper + Fore - .015f) { shoulder.Y -= MathF.Min(.13f, (far - Upper - Fore + .015f) * .6f); way = wrist - shoulder; far = way.Length(); shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.12f - far); way = wrist - shoulder; far = way.Length(); } way /= far;
         var hand = Vector3.Transform(-Vector3.UnitZ, turn); var pole = new Vector3(.50f, -1, .25f) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way)); float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a)); var elbow = shoulder + way * a + pole * h;
         // Whoever knows where the elbow is gets a shoulder that fits: behind it and above.
         if (lean is { } given) { var along = Vector3.Normalize(wrist - given); elbow = wrist - along * Fore; pole = Vector3.Normalize(new Vector3(.25f, -1, 0) - along * Vector3.Dot(new(.25f, -1, 0), along)); shoulder = elbow - Vector3.Normalize(along - pole * .35f) * Upper; }

@@ -14,7 +14,7 @@ internal sealed partial class Walk
 
     private void Hands(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; var limbs = hero.Limbs; foreach (var cue in world.Cues) if (cue.Name == "use" || cue.Name == "take") { _last = cue.Name == "use" ? _held ?? Aimed ?? _last : null; _touch = _last?.Grip == "pull" && _friend != null ? 38 : 20; _spot = cue.At; } else if (cue.Name == "throw") _cast = 22;
+        var hero = world.Hero; var limbs = hero.Limbs; foreach (var cue in world.Cues) if (cue.Name == "use" || cue.Name == "take") { _last = cue.Name == "use" ? _held ?? Aimed ?? _last : null; _touch = _last?.Grip == "pull" && _friend != null ? 12 : 20; _spot = cue.At; } else if (cue.Name == "throw") _cast = 22;
         if (_touch > 0) _touch--; if (_cast > 0) _cast--; if (Aimed != null) _last = Aimed;
         if (Rail is { } rail)
         {
@@ -40,11 +40,11 @@ internal sealed partial class Walk
     private static void Grasps(World world, bool left, Vector3 at, Handle? handle, float time)
     {
         var hero = world.Hero; float m = left ? -1 : 1; var way = Limbs.Local(world, at - hero.Eye); var from = new Vector3(.19f * m, -.22f, .06f); var arm = way - from; float far = arm.Length(); if (far > .60f) way = from + arm * (.60f / far); way += new Vector3(.02f * m, 0, .03f); float t = time * 5;
-        // A man is taken by the arm, a hand's width above his wrist, and pulled.
+        // A man is taken by the coat at his shoulder, and pulled.
         if (handle?.Grip == "pull" && Friend(world, handle.At) is { } friend)
         {
-            Vector3? near = null; foreach (bool right in (ReadOnlySpan<bool>)[true, false]) if (friend.Hand(1, right) is { } hand && (near is not { } was || Vector3.Distance(hand.Translation, hero.Eye) < Vector3.Distance(was, hero.Eye))) near = hand.Translation;
-            if (near is { } wrist) { var up = Vector3.Normalize(friend.Feet + new Vector3(0, 1.38f, 0) - wrist); var back = hero.Eye - wrist with { Y = hero.Eye.Y - .4f }; var pull = Vector3.Normalize(back) * (.10f * MathF.Max(0, MathF.Sin(t))); hero.Limbs.GripWorld(world, left, wrist + up * .15f + pull, up, back + Vector3.UnitY * .4f, "bottle", 2.2f); return; }
+            // By the shoulder, from behind or from the side, wherever he is nearer. Beyond an arm's length the hand waits for the legs.
+            var head = friend.Feet + new Vector3(0, friend.Doing == "fall" ? .82f : 1.34f, 0); var back = hero.Eye - head; back.Y = 0; back = back.Length() < .01f ? -hero.Forward : Vector3.Normalize(back); var right = Vector3.Cross(hero.Forward, Vector3.UnitY); var hold = head + new Vector3(0, -.27f, 0) + back * .10f + right * (.03f * m) + (back + Vector3.UnitY * .8f) * (.05f * MathF.Max(0, MathF.Sin(t))); var to = hold - hero.Eye; float off = to.Length(); if (off > .74f) hold = hero.Eye + to * (.74f / off); hero.Limbs.GripWorld(world, left, hold, Vector3.Normalize(-back + Vector3.UnitY * .45f - right * (.35f * m)), Vector3.UnitY + back * .55f, "cup", 2.2f); return;
         }
         switch (handle?.Grip)
         {

@@ -28,7 +28,7 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         // Whoever climbs out of a plane or a boat stands on the ground next to it.
         var hero = world.Hero; hero.Roll = 0; if (hero.Capsule == null || Length(hero.Capsule.Feet - hero.Feet) > .1f) hero.Place(world, hero.Feet, hero.Yaw); _height = hero.Feet.Y;
     }
-    public override void End(World world) { world.Hero.Slides = false; world.Hero.Roll = 0; }
+    public override void End(World world) { world.Hero.Slides = false; world.Hero.Roll = 0; world.Hero.Stoop = 0; }
 
     public override void Tick(World world, in PlayerCommand given)
     {
@@ -97,8 +97,8 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         if (_peek != 0) { var to = new Vector3(c, 0, s) * (_peek * .42f); var from = hero.Eye; if (world.Level.Rigid.CastRay(from, from + to + Scale(to, .4f), out var wall, Still)) to = Scale(to, MathF.Max(0, wall.Fraction * 1.4f - .4f)); hero.Eye = from + to - new Vector3(0, MathF.Abs(_peek) * .07f, 0); } hero.Roll = _peek * .16f;
 
         // Whoever pulls a man up bends down to him.
-        _stoop += ((_friend != null ? 1 : 0) - _stoop) * .12f; if (_stoop < .002f) _stoop = 0; else if (_friend is { } man) _bent = man.Feet;
-        if (_stoop > 0) { var to = _bent - hero.Feet; float far = MathF.Sqrt(to.X * to.X + to.Z * to.Z), near = MathF.Min(.42f, MathF.Max(0, far - .75f)) * _stoop; var ahead = far < .01f ? default : new Vector3(to.X / far * near, 0, to.Z / far * near); if (ahead != default && world.Level.Rigid.CastRay(hero.Eye, hero.Eye + Scale(ahead, 1.8f), out _, Still)) ahead = default; hero.Eye += ahead - new Vector3(0, .56f * _stoop * (_eye / _tall), 0); hero.Roll += .05f * _stoop; }
+        _stoop += ((_friend != null ? 1 : 0) - _stoop) * .12f; if (_stoop < .002f) _stoop = 0; else if (_friend is { } man) _bent = man.Feet; hero.Stoop = _stoop;
+        if (_stoop > 0) { var to = _bent - hero.Feet; float far = MathF.Sqrt(to.X * to.X + to.Z * to.Z), near = MathF.Min(.45f, MathF.Max(0, far - .85f)) * _stoop; var ahead = far < .01f ? default : new Vector3(to.X / far * near, 0, to.Z / far * near); if (ahead != default && world.Level.Rigid.CastRay(hero.Eye, hero.Eye + Scale(ahead, 1.8f), out _, Still)) ahead = default; hero.Eye += ahead - new Vector3(0, .56f * _stoop * (_eye / _tall), 0); hero.Roll += .05f * _stoop; }
         if (hero.Feet.Y < -400) world.Lose("fell"); if (hero.Carries == null) world.Arms.Tick(world, given); Reach(world, command); Hands(world, command);
     }
     // The capsule tips over an edge. That is a step into the air and not a slope.
