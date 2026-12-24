@@ -65,6 +65,8 @@ internal sealed class World
     public Role Role { get; private set; } = new Look();
     /// <summary>True for the tick in which the picture jumps somewhere else.</summary>
     public bool Cut { get; set; }
+    /// <summary>Ticks that the player spent with the notebook. Nothing happens in them, but snow goes on falling. Rules never read it.</summary>
+    public int Idle { get; set; }
     public List<Being> Beings { get; } = [];
     public Needs Needs { get; } = new();
     public Arms Arms { get; } = new();

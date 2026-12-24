@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Path = System.IO.Path;
 using MantisProject;
 
 var text = new StringBuilder("# At the Mountains of Madness: everything that is said\n\nWritten by `samples/Madness/Art/story/script.cs` from `Story/Lines`. The id is the name of the recording. How it is said stands in square brackets.\n");
