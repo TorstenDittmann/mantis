@@ -1,0 +1,3 @@
+# Impostors and light through thin surfaces
+
+**Checks:** [Impostor guide](../impostors.md), [materials](../materials.md#let-light-through-leaves-and-cloth), `ImpostorTests`, `PbrMaterialTests`, `dotnet run tests/impostor-smoke.cs` and `dotnet run tests/bake-agent-smoke.cs`. When `Impostor.Bake` draws something else, raise `Impostor.Algorithm` and run `mantis bake` on Ridgeway and the Wilderness. [impostor.vert](../../src/Mantis.Graphics/Shaders/impostor.vert), [impostor.glsl](../../src/Mantis.Graphics/Shaders/impostor.glsl) and the end of the draw blocks in `lit.frag` and `cover.frag` follow [Impostor.cs](../../src/Mantis.Rendering/Impostor.cs).

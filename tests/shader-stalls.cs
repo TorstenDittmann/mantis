@@ -3,6 +3,7 @@
 // a menu without lighting between two lit frames, weather and lamps that Prepare has seen, a camera that turns to them,
 // water that leaves the view, terrain grids that start to move,
 // and temporal antialiasing on a window that would otherwise multisample.
+// CI weather: Check that menus, prepared weather and antialiasing build no shaders in play
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Diagnostics;

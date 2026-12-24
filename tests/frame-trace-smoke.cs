@@ -1,5 +1,6 @@
 // Play a small scene in a real window, stall it on purpose and check that the frame trace blames the right thing.
 // Usage: dotnet run tests/frame-trace-smoke.cs. On Linux it runs itself under Xvfb with software Vulkan.
+// CI input: Stall a window on purpose and check that the frame trace names the cause
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false

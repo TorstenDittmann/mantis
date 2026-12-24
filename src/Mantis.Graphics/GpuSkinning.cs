@@ -135,8 +135,7 @@ public partial class GpuHost
             }
             if (copy != 0) EndGPUCopyPass(copy);
 
-            _skinPipeline = _skinPipeline != 0 ? _skinPipeline : Require(CreateGPUComputePipeline(_device,
-                ShaderText("skin.comp"), "main", readOnlyBuffers: 5, readWriteBuffers: 1));
+            _skinPipeline = _skinPipeline != 0 ? _skinPipeline : Kernel(ShaderText("skin.comp"), "main", 5, 1);
             var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
             try
             {

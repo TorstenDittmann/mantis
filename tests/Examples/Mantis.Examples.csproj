@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One file per sample. A new sample adds a file here and edits no list. -->
+  <ItemGroup>
+    <ProjectReference Include="../Support/Mantis.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

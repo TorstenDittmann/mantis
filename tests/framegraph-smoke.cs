@@ -1,5 +1,6 @@
 // Exercise every frame graph stage on the desktop and in the browser with live attachment accounting.
 // Usage: dotnet run tests/framegraph-smoke.cs
+// CI geometry: Check render graph output, resizing and attachment release
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

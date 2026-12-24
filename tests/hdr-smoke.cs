@@ -1,5 +1,6 @@
 // Check HDR exposure, tone mapping, grading and attachment formats on the desktop and in the browser.
 // Usage: dotnet run tests/hdr-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Check HDR exposure, tone mapping, display conversion and the HUD
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -76,6 +76,10 @@ The [route test](../../tests/after-rain-smoke.cs) replays all four seeds and req
 - [Traveller.cs](Traveller.cs) dresses the skinned figure and holds its animation graph. [Sounds.cs](Sounds.cs) synthesizes the rain, the gutters and the footsteps.
 - [Route.cs](Route.cs) is the recorded input, written as legs. [Game.cs](Game.cs) holds the rules, cameras and state.
 
+## Showcase
+
+This sample covers [SHOW-02](https://github.com/TorstenDittmann/mantis/issues/312). Its [test](../../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows.
+
 ## Known limits
 
 - It misses 60 FPS at 1080p on an Apple M3 Pro: p95 is 25 to 31 ms on the wet street. A window lowers its render scale to make up for it. The [handoff](../../docs/progress/2026-12-22-show-02-after-the-rain.md#frame-times) has every number.
