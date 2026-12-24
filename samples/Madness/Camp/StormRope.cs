@@ -47,21 +47,23 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         }
         if (_pace > .4f && _tick % 40 == 0) world.Say("step", hero.Feet, Vector3.UnitY, .6f, "hero", "snow");
         Dogs(world); Come(world);
-        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .30f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.35f : 1.62f, 0); _eye += (eye - _eye) * .2f; hero.Eye = _eye; hero.Speed = _pace; hero.Roll = Gust * .05f * SinCos(_tick * .13).Sin;
+        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .30f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.46f : 1.62f, 0); _eye += (eye - _eye) * .2f; _out = On(Along).Ahead; _load += ((!Holds ? 0 : _braced ? .35f + .65f * Gust : .3f * Gust) - _load) * .11f; hero.Eye = _eye + Scale(right, (.07f + .03f * SinCos(_tick * .31).Sin) * _load); hero.Speed = _pace; hero.Roll = Gust * .05f * SinCos(_tick * .13).Sin;
         Hands(world);
         if (Along > Whole - .6f && Holds) { hero.Roll = 0; world.Be(new Walk()); }
     }
 
     // Hand over hand. One hand always holds, and in a gust both do, with the weight of the body on them.
-    private float _left, _right;
+    private float _left, _right, _load; private int _held;
     private void Hands(World world)
     {
-        if (!Holds) { _left = _right = 0; return; } var limbs = world.Hero.Limbs; float t = world.Tick / 60f; var (_, ahead) = On(Along); var out_ = new Vector3(-ahead.Z, 0, ahead.X); if (_left == 0) (_left, _right) = (Along + .55f, Along + .22f);
-        if (_braced) { limbs.GripWorld(world, true, Line(world, Along + .52f, t), -ahead, out_ * -.35f + Vector3.UnitY * .8f - ahead * .3f, "stick", 2.4f); limbs.GripWorld(world, false, Line(world, Along + .22f, t), ahead, out_ * .7f + Vector3.UnitY * .6f, "stick", 2.4f); (_left, _right) = (Along + .52f, Along + .22f); return; }
-        // A hand lets go when the body has passed it, and reaches for a new place.
-        if (_left < Along + .16f) { _left = Along + .62f; } limbs.GripWorld(world, true, Line(world, _left, t), -ahead, out_ * -.35f + Vector3.UnitY * .8f - ahead * .3f, "stick", 1.8f);
+        if (!Holds) { _left = _right = 0; return; } var limbs = world.Hero.Limbs; float t = world.Tick / 60f; var (_, ahead) = On(Along); var out_ = new Vector3(-ahead.Z, 0, ahead.X); if (_left == 0) (_left, _right) = (Along + .70f, Along + .42f);
+        // A hand lets go when the body has passed it, and reaches over the other one for a new place. In a gust none does.
+        if (!_braced) { if (_left < Along + .34f && _held++ > 9) (_left, _held) = (Along + .76f, 0); else if (_right < Along + .18f && _held++ > 9) (_right, _held) = (Along + .58f, 0); } else { _left += (Along + .70f - _left) * .12f; _right += (Along + .47f - _right) * .12f; }
+        float quick = _braced ? 3 : 2; limbs.GripWorld(world, true, Line(world, _left, t), -ahead, out_ * -.35f + Vector3.UnitY * .8f - ahead * .3f, "stick", quick); limbs.GripWorld(world, false, Line(world, _right, t), ahead, out_ * .7f + Vector3.UnitY * .6f, "stick", quick);
     }
-    private Vector3 Line(World world, float along, float time) { along = Math.Clamp(along, 0, Whole); var (at, _) = On(along); float sway = .05f + .07f * Gust, taut = Holds ? Math.Clamp(MathF.Abs(along - Along - .35f) / 1.4f, 0, 1) : 1, shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; return world.Level.On(at.X, at.Z) + new Vector3(0, High + sway * taut * MathF.Sin(along * .8f + time * 5) + shake, 0); }
+    private Vector3 Line(World world, float along, float time) { along = Math.Clamp(along, 0, Whole); var (at, _) = On(along); float sway = .05f + .07f * Gust, taut = Holds ? Math.Clamp(MathF.Abs(along - Along - .35f) / 1.4f, 0, 1) : 1, shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; return world.Level.On(at.X, at.Z) + new Vector3(0, High + sway * taut * MathF.Sin(along * .8f + time * 5) + shake - .05f * Bend(along), 0) + new Vector3(-_out.Z, 0, _out.X) * (.24f * Bend(along)); }
+    // The weight of a man who hangs on it with his whole body pulls it out of its line.
+    private float Bend(float along) => _load * MathF.Max(0, 1 - MathF.Abs(along - Along - .35f) / 2.6f); private Vector3 _out;
 
     // One dog after another is silent.
     private void Dogs(World world)
