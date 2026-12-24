@@ -4,9 +4,12 @@
 // Its JPEG textures need Python 3 with Pillow.
 // --measure PREPARED_ASSETS WIDTH HEIGHT prints frame times, triangles and memory for the scan "scan" of another project
 // instead, which must have clusters. Without numbers it measures the boulder at 480 by 270.
+// --measure-dense WIDTH HEIGHT does the same with a rock wall of 1.5 million triangles that it computes, so it needs
+// neither a download nor Python.
 // CI geometry: Compare a photo scan drawn as clusters with every triangle of it on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
@@ -22,6 +25,15 @@ return await Check.Run(async () =>
         RenderProbe.Build(native, "clusters", web: false, game: true, args.Length > 1 ? Path.GetFullPath(args[1]) : Prepare(scratch.Path));
         string width = args.Length > 3 ? args[2] : "480", height = args.Length > 3 ? args[3] : "270";
         foreach (var mode in new[] { "lit-levels", "lit-stream" }) Console.Write(RenderProbe.Native(native, TimeSpan.FromMinutes(5), "measure", mode, width, height));
+        return;
+    }
+    if (args is ["--measure-dense", var wide, var high])
+    {
+        string root = Path.Combine(scratch.Path, "wall");
+        Directory.CreateDirectory(Path.Combine(root, "Art"));
+        Wall(Path.Combine(root, "Art"));
+        RenderProbe.Build(native, "clusters", web: false, game: true, PrepareScan(root, "wall.gltf"));
+        foreach (var mode in new[] { "lit-source", "lit-levels", "lit-stream" }) Console.Write(RenderProbe.Native(native, TimeSpan.FromMinutes(5), "measure", mode, wide, high));
         return;
     }
     bool nativeOnly = args.Contains("--native"), webOnly = args.Contains("--web");
@@ -107,22 +119,107 @@ static int Cracks(Rgb image, Rgb whole)
 
 static string Prepare(string scratch)
 {
-    const string File = "namaqualand_boulder_02_2k.gltf";
     string root = Path.Combine(scratch, "prepared"), art = Path.Combine(Repo.Root, "samples", "Kopje", "Art");
     foreach (var file in Directory.GetFiles(art, "*", SearchOption.AllDirectories))
     {
         string target = Path.Combine(root, "Art", Path.GetRelativePath(art, file));
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        System.IO.File.Copy(file, target);
+        File.Copy(file, target);
     }
-    System.IO.File.WriteAllText(Path.Combine(root, "Game.csproj"), "<Project/>");
-    System.IO.File.WriteAllText(Path.Combine(root, "Art", "prepare.json"), $$"""
+    return PrepareScan(root, "namaqualand_boulder_02_2k.gltf");
+}
+
+static string PrepareScan(string root, string file)
+{
+    File.WriteAllText(Path.Combine(root, "Game.csproj"), "<Project/>");
+    File.WriteAllText(Path.Combine(root, "Art", "prepare.json"), $$"""
         {
           "textures": { "formats": ["bc"] },
-          "scans": { "scan": { "source": "{{File}}", "collision": true, "clusters": true } },
-          "licenses": { "{{File}}": { "title": "Scan", "author": "Poly Haven", "license": "CC0-1.0", "source": "https://polyhaven.com/a/namaqualand_boulder_02" } }
+          "scans": { "scan": { "source": "{{file}}", "collision": true, "clusters": true } },
+          "licenses": { "{{file}}": { "title": "Scan", "author": "{{(file == "wall.gltf" ? "This test" : "Poly Haven")}}", "license": "CC0-1.0", "source": "https://polyhaven.com/a/namaqualand_boulder_02" } }
         }
         """);
     Console.WriteLine(Cli.Json("prepare", "--project", root)["scans"]!["scan"]!.ToJsonString());
     return Path.Combine(root, "Assets");
+}
+
+// A rock wall of 40 by 20 meters with ledges, from noise. Every machine computes about the same one.
+static void Wall(string art)
+{
+    const int Columns = 1240, Rows = 620, Side = 512;
+    var data = new MemoryStream();
+    var write = new BinaryWriter(data);
+    var points = new Vector3[(Columns + 1) * (Rows + 1)];
+    Parallel.For(0, Rows + 1, y =>
+    {
+        for (int x = 0; x <= Columns; x++)
+        {
+            var at = new Vector2(x * 40f / Columns, y * 20f / Rows);
+            float depth = 0, size = 3;
+            for (int octave = 0; octave < 8; octave++, size *= .5f) depth += (Noise(at / size + new Vector2(octave * 17, octave * 31)) - .5f) * size * .7f;
+            // Ledges lean out and fall back.
+            float ledge = at.Y / 2.5f + Noise(at / 6) * 2;
+            points[y * (Columns + 1) + x] = new(at.X - 20, at.Y, depth + (ledge - MathF.Floor(ledge)) * .8f - at.Y * .25f);
+        }
+    });
+    Vector3 low = new(float.MaxValue), top = new(float.MinValue);
+    foreach (var p in points)
+    {
+        (low, top) = (Vector3.Min(low, p), Vector3.Max(top, p));
+        write.Write(p.X); write.Write(p.Y); write.Write(p.Z);
+    }
+    for (int y = 0; y <= Rows; y++)
+        for (int x = 0; x <= Columns; x++)
+        {
+            Vector3 At(int c, int r) => points[Math.Clamp(r, 0, Rows) * (Columns + 1) + Math.Clamp(c, 0, Columns)];
+            var n = Vector3.Normalize(Vector3.Cross(At(x + 1, y) - At(x - 1, y), At(x, y + 1) - At(x, y - 1)));
+            write.Write(n.X); write.Write(n.Y); write.Write(n.Z);
+        }
+    for (int y = 0; y <= Rows; y++)
+        for (int x = 0; x <= Columns; x++) { write.Write((float)x / Columns); write.Write((float)y / Rows); }
+    for (int y = 0; y < Rows; y++)
+        for (int x = 0; x < Columns; x++)
+        {
+            int a = y * (Columns + 1) + x, b = a + Columns + 1;
+            foreach (int i in (ReadOnlySpan<int>)[a, a + 1, b + 1, a, b + 1, b]) write.Write(i);
+        }
+    File.WriteAllBytes(Path.Combine(art, "wall.bin"), data.ToArray());
+    var pixels = new byte[Side * Side * 4];
+    for (int i = 0; i < Side * Side; i++)
+    {
+        float light = .3f + .4f * Noise(new Vector2(i % Side, i / Side) / 9);
+        (pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2], pixels[i * 4 + 3]) = ((byte)(light * 255), (byte)(light * 220), (byte)(light * 180), 255);
+    }
+    File.WriteAllBytes(Path.Combine(art, "wall.png"), PngWriter.Encode(Side, Side, pixels));
+    int count = points.Length, indices = Columns * Rows * 6;
+    string box = FormattableString.Invariant($"\"min\":[{low.X},{low.Y},{low.Z}],\"max\":[{top.X},{top.Y},{top.Z}]");
+    File.WriteAllText(Path.Combine(art, "wall.gltf"), $$"""
+        {
+          "asset": { "version": "2.0" }, "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
+          "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2 }, "indices": 3, "material": 0 }] }],
+          "materials": [{ "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 }, "metallicFactor": 0 } }],
+          "textures": [{ "source": 0 }], "images": [{ "uri": "wall.png" }],
+          "buffers": [{ "uri": "wall.bin", "byteLength": {{data.Length}} }],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": 0, "byteLength": {{count * 12}} }, { "buffer": 0, "byteOffset": {{count * 12}}, "byteLength": {{count * 12}} },
+            { "buffer": 0, "byteOffset": {{count * 24}}, "byteLength": {{count * 8}} }, { "buffer": 0, "byteOffset": {{count * 32}}, "byteLength": {{indices * 4}} }],
+          "accessors": [
+            { "bufferView": 0, "componentType": 5126, "count": {{count}}, "type": "VEC3", {{box}} }, { "bufferView": 1, "componentType": 5126, "count": {{count}}, "type": "VEC3" },
+            { "bufferView": 2, "componentType": 5126, "count": {{count}}, "type": "VEC2" }, { "bufferView": 3, "componentType": 5125, "count": {{indices}}, "type": "SCALAR" }]
+        }
+        """);
+}
+
+static float Noise(Vector2 at)
+{
+    static float Hash(int x, int y)
+    {
+        uint h = unchecked((uint)x * 374761393u + (uint)y * 668265263u);
+        h = unchecked((h ^ h >> 13) * 1274126177u);
+        return ((h ^ h >> 16) & 0xffff) / 65535f;
+    }
+    int x = (int)MathF.Floor(at.X), y = (int)MathF.Floor(at.Y);
+    var f = at - new Vector2(x, y);
+    f = f * f * (new Vector2(3) - 2 * f);
+    return float.Lerp(float.Lerp(Hash(x, y), Hash(x + 1, y), f.X), float.Lerp(Hash(x, y + 1), Hash(x + 1, y + 1), f.X), f.Y);
 }
