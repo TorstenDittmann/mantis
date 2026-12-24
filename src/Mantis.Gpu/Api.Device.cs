@@ -136,7 +136,7 @@ public static unsafe partial class Api
                 "metal" => N.BackendType.Metal,
                 "d3d12" => N.BackendType.D3D12,
                 "gl" or "opengl" => N.BackendType.OpenGL,
-                // Windows prefers Vulkan: Direct3D 12 differs from the reference captures (docs/progress/2026-12-19-webgpu-desktop.md).
+                // Windows prefers Vulkan: Direct3D 12 starts slower, takes more GPU time and draws differently (docs/progress/2026-12-24-direct3d-12-and-gpu-gaps.md).
                 _ when OperatingSystem.IsWindows() => N.BackendType.Vulkan,
                 _ => N.BackendType.Undefined
             };
