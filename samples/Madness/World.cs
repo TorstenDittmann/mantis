@@ -108,13 +108,14 @@ internal sealed class World
     {
         Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
+        Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);
-        Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
+        Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
     }
 
-    private void Start(Beat beat) { Beat = beat; Level.Handles.RemoveAll(h => !h.Stays); _story = beat.Play(this).GetEnumerator(); _until = null; Tell(); }
+    private int _began;
+    private void Start(Beat beat) { (Beat, _began) = (beat, Tick); Level.Handles.RemoveAll(h => !h.Stays); _story = beat.Play(this).GetEnumerator(); _until = null; Tell(); }
 
     // The story goes on until it has to wait again.
     private void Tell()
@@ -134,7 +135,7 @@ internal sealed class World
     {
         Tick++; Cut = false;
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
-        if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
+        Hours.Tick(this, Tick - _began); if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
         Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
@@ -148,6 +149,10 @@ internal sealed class World
     /// <summary>Do something else from now on. The camera glides there unless it is far away or <paramref name="cut"/> is set.</summary>
     public void Be(Role role, bool cut = false) { Role.End(this); Role = role; Cut |= cut; role.Begin(this); }
 
+    /// <summary>The wall of snow that runs over the land, see <see cref="Gale.Strike"/>.</summary>
+    public Squall? Squall { get; set; }
+    /// <summary>The weather that is on its way, or the one that is here.</summary>
+    public Air Coming => _since < _length ? _to : Air;
     /// <summary>Let the weather change to another one within some seconds.</summary>
     public void Blow(Air to, float seconds) { (_from, _to, _since, _length) = (Air, to, 0, (int)(seconds * 60)); if (_length == 0) Air = to; }
 
