@@ -384,7 +384,7 @@ When four numbers are not enough, `Batch.Data` passes a second vec4 per instance
 scene.Batches.Add(new(crop, plants) { Data = growth });
 ```
 
-A batch whose vertex function reads `i.data` costs a second copy of its instances, which is written again whenever its data or its transforms change. Its transforms must be affine, as `Matrix4x4.Create…` methods make them. Levels of detail of a [resident scene](resident-scenes.md) switch at once in such a batch and do not dissolve.
+A batch whose vertex function reads `i.data` costs a second copy of its instances, which is written again whenever its data or its transforms change. Its transforms must be affine, as `Matrix4x4.Create…` methods make them. Levels of detail of a [resident scene](visibility.md) switch at once in such a batch and do not dissolve.
 
 ## Draw the sky
 
