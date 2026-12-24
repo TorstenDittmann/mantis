@@ -87,6 +87,40 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public Scene Draw(bool is3D, float aspect, float yaw) => Draw(is3D, aspect, yaw, 1);
 
     /// <summary>
+    /// Lines, shapes and labels over the picture, or null, as in every ordinary run. Call it from ticks or Draw as
+    /// <c>DebugDraw?.Line(from, to)</c>. Hosts set it before the first reset when asked to, for example by
+    /// mantis capture --draw. Ticks must not read it back. See docs/debug-drawing.md.
+    /// </summary>
+    public DebugDraw? DebugDraw { get; set; }
+
+    /// <summary>
+    /// Show this game's colliders, joints, routes and lights in the views that <see cref="DebugDraw.Layers"/> asks for.
+    /// By default this finds the physics and navigation objects in the game's fields and lists. Override it to add what
+    /// is computed elsewhere, such as solids that a method returns, and call the base to keep the rest.
+    /// Never change gameplay state here.
+    /// </summary>
+    protected virtual void DrawDebug(DebugDraw draw) => DebugFinder.Draw(this, draw);
+
+    /// <summary>What hosts call to draw a frame: Draw, with the debug shapes when <see cref="DebugDraw"/> is set.</summary>
+    public Scene DrawFrame(bool is3D, float aspect, float yaw, float blend = 1)
+    {
+        if (DebugDraw is not { } draw)
+        {
+            var plain = Draw(is3D, aspect, yaw, blend);
+            plain.DebugDraw = null;
+            return plain;
+        }
+        draw.BeginFrame();
+        var scene = Draw(is3D, aspect, yaw, blend);
+        draw.Lights(scene);
+        DebugFinder.Sounds(this, draw);
+        DrawDebug(draw);
+        draw.EndFrame();
+        scene.DebugDraw = draw;
+        return scene;
+    }
+
+    /// <summary>
     /// The looks play can change to: a scene for each new place, effect or character. Hosts build their shaders and
     /// upload their meshes and images while the game loads, so the first appearance of something does not stall play.
     /// They take one scene at a time, so each may reuse the last one's objects. Tools and captures skip this. Leave the

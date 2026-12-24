@@ -21,7 +21,7 @@ public sealed partial class GameSession
     {
         Game = game;
         game.Seed = seed;
-        game.Reset();
+        ResetGame();
         if (game is CommandGame commandGame)
         {
             if (replay != null) throw new ArgumentException("A command game requires command inputs.", nameof(replay));
@@ -37,6 +37,12 @@ public sealed partial class GameSession
         }
     }
 
+    private void ResetGame()
+    {
+        Game.DebugDraw?.Restart();
+        Game.Reset();
+    }
+
     partial void RestoreCheckpoint(int tick, ref bool restored);
     partial void RememberCheckpoint();
     partial void RestartHistory();
@@ -49,7 +55,7 @@ public sealed partial class GameSession
         RestoreCheckpoint(tick, ref restored);
         if (!restored)
         {
-            Game.Reset();
+            ResetGame();
             _next = 0;
             LastInput = GameInput.None;
             LastCommand = default;
@@ -79,7 +85,9 @@ public sealed partial class GameSession
         }
         LastInput = input ?? GameInput.None;
         _stepping = true;
+        Game.DebugDraw?.BeginTick(Game.Tick + 1);
         bool stepped = Game.Step(LastInput);
+        Game.DebugDraw?.EndTick();
         _stepping = false;
         if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();
@@ -106,7 +114,9 @@ public sealed partial class GameSession
         }
         LastCommand = command.GetValueOrDefault();
         _stepping = true;
+        Game.DebugDraw?.BeginTick(Game.Tick + 1);
         bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        Game.DebugDraw?.EndTick();
         _stepping = false;
         if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();

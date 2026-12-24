@@ -157,6 +157,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
 
+[Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
+
 ### Playable 3D showcases
 
 **Goal.** Keep seven original, redistributable scenes as permanent visual and performance regression tests. Each scene should exercise reusable engine APIs, support a repeatable route and let a reviewer take control. Judge the art direction, composition, material detail and motion alongside technical results.

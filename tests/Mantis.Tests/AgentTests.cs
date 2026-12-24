@@ -71,6 +71,10 @@ public sealed class AgentTests : IDisposable
         Assert.Equal(Mantis.Rendering.RenderDebug.Passes, schemas["capture"]["pass"]!["enum"]!.AsArray().Select(q => q!.GetValue<string>()));
         Assert.Equal(Mantis.Rendering.RenderDebug.Passes.Where(p => p != "motion"),
             schemas["sequence"]["pass"]!["enum"]!.AsArray().Select(q => q!.GetValue<string>()));
+        foreach (string name in new[] { "capture", "sequence" })
+            foreach (string view in Mantis.Rendering.DebugDraw.LayerNames)
+                Assert.Contains(view, schemas[name]["draw"]!["description"]!.GetValue<string>());
+        Assert.Null(schemas["profile"]["draw"]);
         Assert.Equal("integer", schemas["capture"]["x"]!["type"]!.GetValue<string>());
         Assert.Equal("integer", schemas["profile"]["frames"]!["type"]!.GetValue<string>());
         Call("profile", new { quality = "ultra" }, error: true, project: true);

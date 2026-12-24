@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 
 namespace Mantis.Rendering;
 
@@ -175,10 +176,21 @@ public sealed class CameraDirector
     /// Point the scene's camera: ViewProjection from <see cref="PoseAt"/>, <see cref="Scene.CameraShot"/>
     /// from <see cref="Shot"/>, and the eye in Lighting when the scene is lit. Returns the pose it drew.
     /// </summary>
-    public CameraPose Apply(Scene scene, float aspect, float blend = 1)
+    public CameraPose Apply(Scene scene, float aspect, float blend = 1) => Point(scene, aspect, PoseAt(blend));
+
+    /// <summary>
+    /// Point the scene's camera with a shake on top. The rig underneath does not feel it, so aim and collision
+    /// avoidance stay steady. <paramref name="amount"/> is the player's setting, from 0, off, to 1.
+    /// </summary>
+    public CameraPose Apply(Scene scene, float aspect, float blend, CameraShake shake, float amount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(shake);
+        return Point(scene, aspect, shake.Apply(PoseAt(blend), blend, amount));
+    }
+
+    private CameraPose Point(Scene scene, float aspect, CameraPose pose)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        var pose = PoseAt(blend);
         scene.ViewProjection = pose.ViewProjection(aspect, Rig.Near, Rig.Far);
         scene.CameraShot = Shot;
         if (scene.Lighting is { } lighting)
@@ -194,6 +206,23 @@ public sealed class CameraDirector
             CameraEase.Smooth => t * t * (3 - 2 * t),
             CameraEase.In => t * t,
             CameraEase.Out => t * (2 - t),
+            CameraEase.Smoother => Easing.Smoother(t),
+            CameraEase.InOut => Easing.InOutQuad(t),
+            CameraEase.InCubic => Easing.InCubic(t),
+            CameraEase.OutCubic => Easing.OutCubic(t),
+            CameraEase.InOutCubic => Easing.InOutCubic(t),
+            CameraEase.InExpo => Easing.InExpo(t),
+            CameraEase.OutExpo => Easing.OutExpo(t),
+            CameraEase.InOutExpo => Easing.InOutExpo(t),
+            CameraEase.InBack => Easing.InBack(t),
+            CameraEase.OutBack => Easing.OutBack(t),
+            CameraEase.InOutBack => Easing.InOutBack(t),
+            CameraEase.InElastic => Easing.InElastic(t),
+            CameraEase.OutElastic => Easing.OutElastic(t),
+            CameraEase.InOutElastic => Easing.InOutElastic(t),
+            CameraEase.InBounce => Easing.InBounce(t),
+            CameraEase.OutBounce => Easing.OutBounce(t),
+            CameraEase.InOutBounce => Easing.InOutBounce(t),
             _ => t
         };
     }

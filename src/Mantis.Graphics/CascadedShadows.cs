@@ -369,6 +369,8 @@ public partial class GpuHost
         if ((count && !_countedStatic) || CullInstances != _culledStatic) _staticValid = 0;
         _countedStatic = count;
         _culledStatic = CullInstances;
+        // Clusters that arrived or left change the depth of a caster that did not move.
+        _staticValid &= ~_clusterCascades;
         _staticRedraws = changed | (all & ~_staticValid);
         // Each tile reused only the blocks that survived culling when it was populated.
         for (int i = 0; i < _cascades.Count; i++)
