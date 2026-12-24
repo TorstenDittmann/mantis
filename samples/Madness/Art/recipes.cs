@@ -3,6 +3,7 @@
 // Usage: dotnet run samples/Madness/Art/recipes.cs
 // A recipe may also name asset groups: "packs": { "c03": ["camp_"] } puts every asset whose name begins with camp_ into the group c03. The longest
 // beginning wins, and an asset without a group is always in memory. After `mantis prepare`, run it again with the word "packs" to sort the files.
+// "make": { "carvings/sheets.glb": "carvings/carve.cs" } names a file that a tool draws. It is drawn again whenever the tool has changed, and stays out of Git.
 // A shader with a line "//+ other.glsl" gets the lines of that file there, in a copy named x.generated.glsl. The recipe names the copy.
 #:property PublishAot=false
 using System.Runtime.CompilerServices;
@@ -29,11 +30,11 @@ foreach (string forge in Directory.GetFiles(here, "forge.cs", SearchOption.AllDi
     string folder = Path.GetDirectoryName(forge)!, surfaces = Path.Combine(folder, "surfaces"), packed = Path.Combine(folder, "surfaces.glb"); if (!Directory.Exists(surfaces) || File.Exists(packed) && Directory.GetFiles(surfaces).All(f => File.GetLastWriteTimeUtc(f) <= File.GetLastWriteTimeUtc(packed))) continue;
     using var run = System.Diagnostics.Process.Start("dotnet", ["run", forge, "--", folder]); run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidOperationException($"{forge} failed.");
 }
-var whole = new JsonObject();
+var whole = new JsonObject(); var ran = new HashSet<string>();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))
     foreach (var (section, value) in JsonNode.Parse(File.ReadAllText(file))!.AsObject().ToArray())
     {
-        if (section == "packs") continue;
+        if (section == "packs") continue; if (section == "make") { foreach (var (made, tool) in value!.AsObject()) Make(made, (string)tool!); continue; }
         if (value is not JsonObject entries) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}' must be an object.");
         var target = whole[section] as JsonObject; if (target == null) whole[section] = target = [];
         foreach (var (name, entry) in entries)
@@ -44,6 +45,14 @@ foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remov
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT. Everything else is CC0, see ASSETS.md";
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+
+
+void Make(string made, string tool)
+{
+    string file = Path.Combine(here, made), stamp = file + ".stamp", now = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(here, tool)))); if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp) == now) return;
+    if (ran.Add(tool)) { using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", "-c", "Release", "--file", Path.Combine(here, tool)]))!; run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidDataException($"{tool} failed."); }
+    if (!File.Exists(file)) throw new InvalidDataException($"{tool} did not make {made}."); File.WriteAllText(stamp, now);
+}
 
 // Write Assets/packs.json from the manifest. A file that two groups share stays with what is always there.
 void Sort()
