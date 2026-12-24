@@ -298,7 +298,8 @@ public partial class GpuHost
         };
         // The noise of the clouds.
         uint volumes = name switch { "clouds.frag" => 1u << 1, "fog.frag" => 1u << 6, _ => 0 };
-        return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots);
+        // Most scenes draw a copy of the fog program and never this one.
+        return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots, atFirstUse: name == "fog.frag");
     }
 
     // A prepared surface reads the local lights and its own parameter block.
@@ -319,7 +320,7 @@ public partial class GpuHost
     }
 
     private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0,
-        uint volumes = 0, uint depthArrays = 0)
+        uint volumes = 0, uint depthArrays = 0, bool atFirstUse = false)
     {
         var info = new GPUShaderCreateInfo
         {
@@ -329,7 +330,8 @@ public partial class GpuHost
             NumSamplers = samplers,
             MultisampledSlots = multisampled,
             VolumeSlots = volumes,
-            DepthArraySlots = depthArrays
+            DepthArraySlots = depthArrays,
+            AtFirstUse = atFirstUse
         };
         return Require(CreateGPUShader(_device, info, code, "main"));
     }

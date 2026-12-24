@@ -212,6 +212,7 @@ public partial class GpuHost : IDisposable
                 // Redraw every cached shadow tile, but keep which casters are known to stand still.
                 _staticValid = 0;
                 _sampledStatic = false;
+                _cloudNoiseDrawn = _cloudMapDrawn = false;
                 ResetHistory();
             }
         }
