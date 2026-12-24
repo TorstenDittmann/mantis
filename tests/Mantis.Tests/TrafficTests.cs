@@ -451,4 +451,28 @@ public class TrafficTests
         for (int tick = 0; tick < 60 * 25; tick++) crowd.Step();
         Assert.All(Enumerable.Range(0, 40), i => Assert.True(crowd[i].Position.X > 10));
     }
+
+    /// <summary>Two crowds pass each other along the kerb. Where a crossing begins they must not push each other onto it at red.</summary>
+    [Fact]
+    public void NobodyIsPushedOntoACrossingWhileWalkingPastIt()
+    {
+        var map = new RoadMap();
+        map.AddLane([new(-50, 0, 0), new(50, 0, 0)], 10);
+        map.AddCrossing(new(0, 0, -4), new(0, 0, 4), 6, new(6000, 0, 1, 1));
+        var crowd = new NavCrowd(new NavMesh(new(new(.25f, .9f, .25f)), [PhysicsBox.FromBounds(new(-40, -1, -12), new(40, 0, -4)), PhysicsBox.FromBounds(new(-3, -1, -4), new(3, 0, 4))]));
+        var street = new StreetCrowd(crowd, new Traffic(map));
+        for (int i = 0; i < 120; i++)
+        {
+            float side = i % 2 == 0 ? -1 : 1, row = i / 2 % 5 * .55f;
+            int id = crowd.Add(new(side * (6 + i / 10 * .8f), 0, -4.4f - row), 1.4f);
+            crowd.SetGoal(id, new(-side * (6 + i / 10 * .8f), 0, -4.4f - row));
+        }
+        Run(street.Traffic, 60);
+        for (int tick = 0; tick < 60 * 20; tick++)
+        {
+            street.Step();
+            for (int i = 0; i < 120; i++) Assert.True(street.CrossingOf(i) < 0, $"Person {i} is on the road at {crowd[i].Position} in tick {tick}.");
+        }
+        Assert.True(Enumerable.Range(0, 120).Count(i => crowd[i].Position.X * (i % 2 == 0 ? 1 : -1) > 3) > 100);
+    }
 }

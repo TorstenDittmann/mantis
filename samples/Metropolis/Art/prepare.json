@@ -1,0 +1,16 @@
+{
+  "surfaces": {
+    "people": { "source": "people.glsl", "vertex": "people-move.glsl" },
+    "cars": { "source": "cars.glsl" },
+    "ground": { "source": "ground.glsl", "textures": { "asphalt": "color", "asphaltdetail": "2d", "paving": "color", "pavingdetail": "2d" } },
+    "city": { "source": "city.glsl", "parameters": { "grime": [0.8, 0.3, 1.0, 1] } },
+    "wall": { "source": "wall.glsl", "textures": { "picture": "color", "relief": "2d" }, "parameters": { "measure": [0.5, 1, 0, 1] } },
+    "plain": { "source": "plain.glsl", "parameters": { "plain": [0, 0.5, 0.5, 0] } },
+    "glass": { "source": "glass.glsl", "textures": { "rooms": "color" } },
+    "signs": { "source": "signs.glsl", "textures": { "sheet": "color" } },
+    "tower": { "source": "tower.glsl", "textures": { "facade": "color", "night": "color" } },
+    "bay": { "source": "bay.glsl" }
+  },
+  "globals": { "dusk": [0, 0, 0, 0], "damp": [1, 0, 0, 0], "skyline": "color", "bones": "2d" },
+  "license": "Original surface functions for The Metropolis, MIT"
+}

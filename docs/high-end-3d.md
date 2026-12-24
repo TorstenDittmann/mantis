@@ -159,6 +159,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
 
+[The Metropolis](../samples/Metropolis) is the reference for a [crowd in a few draws](animation.md#skin-a-crowd-in-one-draw). A trip leads from a shopping street over a scramble crossing and through the traffic to a view of the skyline, with 150, 1,000 or 3,000 people.
+
 [Castellan](../samples/Castellan) is the reference for [levels from a seed](levels.md). Tiles make a castle wall, a dungeon makes the keep inside it and a town makes the village at its gate. A knight finds the keys and takes the crown of every castle.
 
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.

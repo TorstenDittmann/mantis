@@ -6,7 +6,7 @@ Recording needs the same native renderer as [frame profiling](render-profiling.m
 
 ## Describe a route
 
-A route is a JSON file. It lists segments of the default replay, or of a trace named by `from`, in tick order. The checked-in routes are [Glasshouse](../tools/routes/glasshouse.json), [First Light](../tools/routes/first-light.json), [The Courtyard in rain](../tools/routes/courtyard.json), [After the Rain](../tools/routes/after-the-rain.json) and [The Wilderness](../tools/routes/wilderness.json).
+A route is a JSON file. It lists segments of the default replay, or of a trace named by `from`, in tick order. The checked-in routes are [Glasshouse](../tools/routes/glasshouse.json), [First Light](../tools/routes/first-light.json), [The Courtyard in rain](../tools/routes/courtyard.json), [After the Rain](../tools/routes/after-the-rain.json), [The Wilderness](../tools/routes/wilderness.json) and [The Metropolis](../tools/routes/metropolis.json).
 
 ```json
 {
