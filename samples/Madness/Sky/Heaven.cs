@@ -31,7 +31,7 @@ internal sealed class Heaven
     public void Tick(World world)
     {
         if (_level != world.Level) { _level = world.Level; Tracks.Clear(); }
-        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; Tracks.Tick(world); Mist.Tick(world); Breath.Tick(world, _wind);
+        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; int steps = Tracks.Steps; Tracks.Tick(world); if (Tracks.Steps != steps && Tracks.Boots.Count > 0) { var (print, _) = Tracks.Boots[^1]; var toe = Vector2.Normalize(print.B - print.A); if (world.Level.Ground is { } land && Trail.Holds(world, new(print.B.X, land.Height(print.B.X, print.B.Y), print.B.Y))) Breath.Dust(world, new(print.B.X, land.Height(print.B.X, print.B.Y) + .06f, print.B.Y), new Vector3(toe.X, 0, toe.Y) * (.5f + .2f * world.Hero.Speed), .30f + .10f * MathF.Min(5, world.Hero.Speed)); } Mist.Tick(world); Breath.Tick(world, _wind);
     }
 
     private EnvironmentMap Around(in Air air)

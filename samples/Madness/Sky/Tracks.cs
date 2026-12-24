@@ -31,12 +31,14 @@ internal sealed class Tracks
     public void Clear() { _presses.Clear(); _walkers.Clear(); Boots.Clear(); _blown = 0; Array.Fill(_shown, (int.MinValue, 0)); }
 
     /// <summary>The latest boots, for the lumps that they break loose.</summary>
-    public List<Press> Boots { get; } = [];
+    public List<(Press Print, int Tick)> Boots { get; } = [];
+    /// <summary>How many boots have come down so far.</summary>
+    public int Steps { get; private set; }
     /// <summary>What is left of a print, from 1 to 0.</summary>
     public float Left(in Press press) => press.Born < 0 ? 1 : Math.Clamp(1 - (_blown - press.Born), 0, 1);
     public void Add(in Press press)
     {
-        if (press.Shape is Press.Kind.Boot or Press.Kind.Star) { if (Boots.Count >= 240) Boots.RemoveAt(0); Boots.Add(press); }
+        if (press.Shape is Press.Kind.Boot or Press.Kind.Star) { if (Boots.Count >= 240) Boots.RemoveAt(0); Boots.Add((press, _tick)); Steps++; }
         float reach = press.Width * 1.6f + .06f; var low = Vector2.Min(press.A, press.B) - new Vector2(reach); var high = Vector2.Max(press.A, press.B) + new Vector2(reach);
         for (int z = (int)Floor(low.Y / Patch); z <= (int)Floor(high.Y / Patch); z++) for (int x = (int)Floor(low.X / Patch); x <= (int)Floor(high.X / Patch); x++)
         {
@@ -45,7 +47,7 @@ internal sealed class Tracks
     }
 
     // How much snow has blown over the land since the chapter began. Prints go with it, one square after another.
-    private float _blown; private int _turn; private readonly List<(int, int)> _living = [];
+    private float _blown; private int _turn, _tick; private readonly List<(int, int)> _living = [];
     private void Add(in Press press, bool fades) => Add(fades ? press with { Born = _blown } : press);
     private void Fade()
     {
@@ -59,7 +61,7 @@ internal sealed class Tracks
     /// <summary>Follow everybody who walked in this tick, and what the cues tell.</summary>
     public void Tick(World world)
     {
-        if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
+        _tick = world.Tick; if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
         if (world.Role is Walk or Elder && world.Hero.Grounded) Walked("hero", world.Hero.Feet, world.Hero.Yaw, world.Role is Elder ? 3 : 0, world);
         foreach (var being in world.Beings) if (!being.Dead) Walked(being.Id, being.Feet, being.Yaw, being switch { Dog => 1, Penguin => 2, OldOne => 3, Seal => 4, Shed or Shoggoth => 4, _ => 0 }, world);
         foreach (var cue in world.Cues)

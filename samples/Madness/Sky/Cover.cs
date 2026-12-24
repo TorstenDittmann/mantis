@@ -23,7 +23,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         if (world.Level.Ground is not { CellSize: <= 4 } land || world.Air.Deep > .6f) return; var eye = sight.Eye; if (MathF.Abs(eye.Y - land.Height(eye.X, eye.Z)) > 9) return;
         if (_level != world.Level || _drifted != drifts.Changes || MathF.Abs(eye.X - _plot.X) > 3 || MathF.Abs(eye.Z - _plot.Y) > 3) Survey(world.Level, land, eye);
         int first = detail == 0 ? 1 : 0; var nets = _nets[first] ??= Weave(first); float x = MathF.Round(eye.X / Coarsest) * Coarsest, z = MathF.Round(eye.Z / Coarsest) * Coarsest; var at = new Vector3(x, 0, z);
-        var look = Look.With("plot", _plot).With("span", new Vector4(_low, _range, Reach, 0)); float y = land.Height(eye.X, eye.Z); var turn = new Vector2(sight.Forward.X, sight.Forward.Z); if (detail > 0) Crumbs(scene, eye, new Vector4(_low, _range, Reach, 0));
+        var look = Look.With("plot", _plot).With("span", new Vector4(_low, _range, Reach, 0)); float y = land.Height(eye.X, eye.Z); var turn = new Vector2(sight.Forward.X, sight.Forward.Z); if (detail > 0) Crumbs(scene, eye, new Vector4(_low, _range, Reach, 0), world.Tick - 1 + sight.Blend);
         foreach (var (mesh, middle) in nets)
         {
             // Leave out what lies behind the back.
@@ -35,17 +35,19 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
     private ShaderMaterial Broken => field ??= Stock.Core.Surface("sky_clod").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f) { Scatter = new(.12f, .15f, .19f), ScatterDepth = .012f }).With("lies", new TextureMap(_heights, WrapS: 33071, WrapT: 33071));
     private Mesh Lump => field ??= Clod();
     // What a boot breaks loose lies around its print, most of it before the toe.
-    private void Crumbs(Scene scene, Vector3 eye, Vector4 span)
+    private void Crumbs(Scene scene, Vector3 eye, Vector4 span, float now)
     {
         var all = new List<Instance>();
-        foreach (var boot in tracks.Boots)
+        foreach (var (boot, tick) in tracks.Boots)
         {
             float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
             var way = boot.B - boot.A; float length = way.Length(); way /= length; var side = new Vector2(-way.Y, way.X); int count = 26 + random.Next(26);
             for (int k = 0; k < count; k++)
             {
                 float around = (R() + R() - 1) * 2.6f, far = boot.Width * 1.25f + .10f * R() * R() * R() + .012f; var at = (boot.A + boot.B) / 2 + way * (MathF.Cos(around) * (length * .5f + far + .02f * R())) + side * (MathF.Sin(around) * far); float large = (.0028f + .0140f * MathF.Pow(R(), 4f)) * MathF.Min(1, left * 1.5f);
-                var turn = Matrix4x4.CreateFromYawPitchRoll(R() * 6.28f, R() * 6.28f, R() * 6.28f); all.Add(new(Matrix4x4.CreateScale(large * (.8f + .7f * R()), large * (.55f + .4f * R()), large * (.7f + .6f * R())) * turn * Matrix4x4.CreateTranslation(at.X, 0, at.Y), Vector4.One));
+                // In the first moments it still flies from the toe.
+                float flight = .16f + .26f * R(), t = Math.Clamp((now - tick) / 60 / flight, 0, 1), high = 0; if (t < 1) { at = Vector2.Lerp((boot.A + boot.B) / 2 + way * length * .3f, at, t); high = 4 * t * (1 - t) * (.02f + .45f * flight * flight); }
+                var turn = Matrix4x4.CreateFromYawPitchRoll(R() * 6.28f, R() * 6.28f, R() * 6.28f); all.Add(new(Matrix4x4.CreateScale(large * (.8f + .7f * R()), large * (.55f + .4f * R()), large * (.7f + .6f * R())) * turn * Matrix4x4.CreateTranslation(at.X, high, at.Y), Vector4.One));
             }
         }
         if (all.Count > 0) scene.Batches.Add(new(new Mesh(Lump.Vertices, Lump.Indices) { Shading = Broken.With("plot", _plot).With("span", span) }, [.. all]) { Passes = RenderPass.Color, Bounds = new(eye - new Vector3(8), eye + new Vector3(8)), Id = "clods" });
