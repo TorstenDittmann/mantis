@@ -166,7 +166,7 @@ public sealed partial class ProjectGame
             Howl = Loop(8, 37, (t, n) => .34f * Sin(Tau * (412 * t + 14 * Sin(Tau * t / 4))) * (.5f + .5f * Sin(Tau * t / 8)) + .24f * Sin(Tau * (623 * t + 21 * Sin(Tau * t / 8 + 1))) * (.5f + .5f * Sin(Tau * t / 4 + 2)) + .05f * n.High()),
             Sea = Loop(8, 12, (t, n) => .9f * n.Low(260 + 160 * Sin(Tau * t / 4)) * (.6f + .4f * Sin(Tau * t / 4)) + .06f * n.High() * (.5f + .5f * Sin(Tau * t / 4))),
             Rain = Loop(3, 13, (_, n) => .3f * n.High() + .1f * n.Low(3000)),
-            Roar = Loop(5, 38, (t, n) => 1.3f * n.Low(130 + 40 * Sin(Tau * t / 5)) + .30f * n.Low(900) * (.7f + .3f * Sin(Tau * t / 2.5f))),
+            Roar = Loop(5, 38, (t, n) => .50f * n.Low(130 + 40 * Sin(Tau * t / 5)) + .13f * n.Low(900) * (.7f + .3f * Sin(Tau * t / 2.5f))),
             Engine = Loop(2, 14, (t, n) =>
             {
                 float beat = t * 7.5f % 1;
