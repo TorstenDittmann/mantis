@@ -17,11 +17,12 @@ dotnet run tests/scan-smoke.cs -- --measure 1620 1080
 
 Live light traces in at most 0.55 ms a frame. Reading its probes costs 2 to 12 ms, the same as reading a bake.
 
+The 22 fixed views are approved references for that laptop, with a tolerance of 2 of 255 per color. That completes ART-08.
+
 Remaining:
 
 - No speed was measured on the Mac.
 - `wind` has not passed on hardware. naga is missing on the Windows laptop, and on the Mac a package cache got in the way.
-- Nobody has approved the pictures or set tolerances, so there are no reviewed references.
 - No physical controller, Safari, Firefox, AMD card or Linux graphics card was tried, and no budgets for memory, startup and download size exist.
 
-Next: review the pictures for ART-08 and agree on budgets for REL-06.
+Next: agree on budgets for REL-06.

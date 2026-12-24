@@ -1,6 +1,6 @@
 # Windows WebGPU hardware record, 2026-12-24
 
-What live bounce light, detail streaming and eight sample games cost on an RTX 5050 laptop, and whether their pictures repeat. It follows the [candidate record](../releases.md#candidate-record) fields. No budget has been agreed, so it approves none, and nobody has reviewed the pictures as references yet.
+What live bounce light, detail streaming and eight sample games cost on an RTX 5050 laptop, and whether their pictures repeat. It follows the [candidate record](../releases.md#candidate-record) fields. No budget has been agreed, so it approves none. The pictures are reviewed references for this machine.
 
 ## Machine
 
@@ -117,7 +117,7 @@ The worst frames of 1,465, 511 and 111 ms were not looked into.
 
 ## Fixed views
 
-22 views from eight games were drawn twice each, and all 22 were identical to the last pixel. The [sheet](windows-rtx-5050-2026-12-24.jpg) shows them reduced, and the [list](windows-rtx-5050-2026-12-24.sha256) holds the SHA-256 of each full picture. The names end in the seed, for the Courtyard, and the tick. Nobody has set tolerances or approved the pictures, so [ART-08](https://github.com/TorstenDittmann/mantis/issues/223) stays open.
+22 views from eight games were drawn twice each, and all 22 were identical to the last pixel. The [sheet](windows-rtx-5050-2026-12-24.jpg) shows them reduced, and the [list](windows-rtx-5050-2026-12-24.sha256) holds the SHA-256 of each full picture. The names end in the seed, for the Courtyard, and the tick. **Reviewed references.** Torsten Dittmann approved all 22 on 2026-12-24 from the reduced sheet, with a tolerance of 2 of 255 in red, green and blue. Alpha must match exactly. The approval holds for this GPU with driver 610.91. The second run is the first comparison against them, and it passed with no difference. For later comparisons use `--tolerance 2 2 2 0`, as [described here](../hardware-references.md). The full pictures stay on the test machine, so a comparison elsewhere has to draw them again at 4caa4b9 and check them against the list.
 
 ## Rendering tests
 
