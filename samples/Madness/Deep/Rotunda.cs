@@ -56,7 +56,7 @@ internal sealed class DeepWay : Place
         yield return Put(0, 5.72f, .62f, .10f, 7.9f, 1.05f, 1.60f, .8f); yield return Put(0, 6.52f, .72f, .16f, 6.6f, .62f, 1.60f, .6f); yield return Put(0, 7.10f, .74f, .2f, 4.4f, .60f, 1.40f, .9f);
     }
     // A head of the makers as those saw it who came last and were afraid: five arms around a mouth with slits, a lidded eye on each, and the lower ones hang down like roots.
-    private static void Face(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed)
+    private static void Face(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float bow = 0)
     {
         const int Rings = 72, Turns = 240; int first = points.Count; float lean = SeededNoise.Fractal(new Vector2(seed * 3.3f, 1), 2, 61) * .35f; static float Hill(float x, float wide) => MathF.Exp(-x * x / (wide * wide)); static float Step(float x) => Math.Clamp(x, 0, 1);
         for (int r = 0; r <= Rings; r++) for (int t = 0; t <= Turns; t++)
@@ -68,7 +68,9 @@ internal sealed class DeepWay : Place
             high += .12f * Hill(d - .245f, .05f); float pit = 1 / (1 + MathF.Exp((d - .16f) / .012f)); high = high * (1 - pit) + .02f * pit; high -= .10f * Hill(MathF.Sin(2.5f * (a - lean + MathF.PI / 5)) * d, .016f) * Hill(d - .27f, .08f);
             if (d is < .19f and > .06f) high = MathF.Max(high, .02f + .24f * Step(1 - MathF.Abs(across) / (.05f * Step((d - .06f) / .12f) + 1e-4f)));
             float socket = 1 / (1 + MathF.Exp((eye - .155f) / .008f)); high = high * (1 - socket) + socket * (eye < .125f ? .12f + .155f * MathF.Sqrt(1 - eye * eye / .015625f) + (out_ > .015f ? .03f : 0) : .10f) + .06f * Hill(eye - .185f, .02f) + .05f * Hill(out_ - .13f, .03f) * Hill(across, .12f) + .02f * SeededNoise.Fractal(new Vector2(x * 6 + seed, y * 6), 3, 63);
-            if (r == Rings) high = -.12f; if (y < 0) y *= 1.2f; points.Add(new(at + new Vector3(x, y - .06f, high) * size, Vector3.UnitZ, Vector4.One, new(x * size + seed, y * size)));
+            // Some arms broke off long ago, and a rough scar shows where they were.
+            int limb = (int)((part % 5 + 5) % 5); if (((limb * 7 + seed * 5) % 11) < 2 && bow == 0) { float rough = SeededNoise.Fractal(new Vector2(x * 9 + seed * 3, y * 9), 3, 64), gone = Step((along - .40f - rough * .10f) * 22); high = high * (1 - gone) + gone * (.11f + .08f * rough); }
+            if (r == Rings) high = bow == 0 ? -.12f : -.75f; if (y < 0) y *= 1.2f; points.Add(new(at + new Vector3(x, y - .06f, high) * size, Vector3.UnitZ, Vector4.One, new(x * size + seed, y * size)));
         }
         for (int r = 0; r <= Rings; r++) for (int t = 0; t <= Turns; t++)
         {
@@ -76,6 +78,8 @@ internal sealed class DeepWay : Place
             float deep = Math.Clamp((points[k].Position.Z - at.Z) / size * 3.6f, .05f, 1); points[k] = points[k] with { Normal = n, Color = new(.60f * deep, .62f * deep, .59f * deep, 1) };
         }
         for (int r = 0; r < Rings; r++) for (int t = 0; t < Turns; t++) { uint a = (uint)(first + r * (Turns + 1) + t), b = a + Turns + 1; order.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
+        // The head bows, so that it looks at whoever stands below it.
+        if (bow != 0) { var turn = Matrix4x4.CreateRotationX(bow); for (int k = first; k < points.Count; k++) points[k] = points[k] with { Position = at + Vector3.Transform(points[k].Position - at, turn) + new Vector3(0, 0, MathF.Sin(bow) * size * .55f), Normal = Vector3.TransformNormal(points[k].Normal, turn) }; }
     }
     // Clockwise from the south, seen from above: 0 is the way in, half a turn is the tunnel.
     private static Vector3 Direction(double turn) { var (s, c) = Exact.SinCos(turn); return new(s, 0, c); }
@@ -101,7 +105,7 @@ internal sealed class DeepWay : Place
         foreach (var s in _dome) { uint first = (uint)dark.Count; foreach (var p in s) { var out_ = Vector3.Normalize(p - V - new Vector3(0, Drum, 0)); dark.Add(new(p + out_ * .12f, -out_, new(.1f, .1f, .1f, .2f), new(p.X, p.Z))); } for (uint i = 1; i + 1 < s.Length; i++) faces.AddRange([first, first + i, first + i + 1]); } _behind = Batch(new([.. dark], [.. faces]) { Shading = DeepFinish.Stone(Warm.Look, 0) }, "behind-dome"); yield return .55f;
         _sky.Load();
         var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1));
-        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++);
+        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
         _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;
     }
