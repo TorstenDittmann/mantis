@@ -34,10 +34,10 @@ internal static class Living
             if (act != _was) (_was, _since) = (act, 0); if (_done < 0 || tick < _done || tick - _done > 90) _done = tick - 60;
             for (; _done < tick; _done++) _motion.Tick(new(feet, yaw, act, _since++, "none", 0, target, watch, false, dead), at => at with { Y = feet.Y });
         }
-        public void Draw(Scene scene, Vector3 eye, float blend, float alive, string id, float crude = 0, float close = 9)
+        public void Draw(Scene scene, Vector3 eye, float blend, float alive, string id, float crude = 0, float close = 9, float size = 1)
         {
             var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < close;
-            var pose = near ? _near ??= Near.CreatePose(SkinningMode.Gpu) : _far ??= Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, blend)) * Matrix4x4.CreateTranslation(at), new(0, crude, alive, 1));
+            var pose = near ? _near ??= Near.CreatePose(SkinningMode.Gpu) : _far ??= Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, blend)) * Matrix4x4.CreateTranslation(at), new(0, crude, alive, 1));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
         }
     }
@@ -70,6 +70,7 @@ internal static class Living
         /// <summary>What came from outside: the same matter, but green and dark, with gold in its wounds.</summary>
         public void Foreign(Scene scene, float hurt, string id) { int step = (int)(Math.Clamp(hurt, 0, 1) * 8); if (!Wounds.TryGetValue(step, out var skin)) Wounds[step] = skin = Of("carving_mass").With("alive", new Vector4(1, 1, step / 8f, 0)); Draw(scene, 1, id, skin); }
         private static readonly Dictionary<int, ShaderMaterial> Wounds = [];
+        public void Young(Scene scene, string id) => Draw(scene, 1, id, Pale ??= Of("carving_mass").With("alive", new Vector4(1, 0, 0, 1))); private static ShaderMaterial? Pale;
         public void Draw(Scene scene, float alive, string id, ShaderMaterial? own = null)
         {
             var skin = own != null ? own : alive < 0 ? _nothing ??= Of("carving_mass").With("alive", new Vector4(-1, 0, 0, 0)) : Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
