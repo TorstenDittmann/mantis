@@ -77,10 +77,10 @@ internal static class Climber
     {
         ["coat"] = new("wool", 3.6f, .85f, .9f, Loden, .9f, .55f, .9f),
         ["skirt"] = new("wool", 3.6f, .85f, .9f, Loden, .9f, .55f, .9f),
-        ["scarf"] = new("knit", 5.5f, 2.0f, .93f, Crimson, .9f, .4f, 1.3f, Mud: .15f),
-        ["tail0"] = new("knit", 5.5f, 2.0f, .93f, Crimson, .9f, .4f, 1.3f, Mud: .15f),
-        ["tail1"] = new("knit", 5.5f, 2.0f, .93f, Crimson, .9f, .4f, 1.3f, Mud: .15f),
-        ["hat"] = new("knit", 5.5f, 1.3f, .94f, new(.50f, .43f, .32f), .9f, .3f, 1.3f, Mud: .2f),
+        ["scarf"] = new("knit", 24, 1.0f, .93f, Crimson, .9f, .4f, 1.3f, Mud: .15f),
+        ["tail0"] = new("knit", 24, 1.0f, .93f, Crimson, .9f, .4f, 1.3f, Mud: .15f),
+        ["tail1"] = new("knit", 24, 1.0f, .93f, Crimson, .9f, .4f, 1.3f, Mud: .15f),
+        ["hat"] = new("knit", 24, 1.0f, .94f, new(.50f, .43f, .32f), .9f, .3f, 1.3f, Mud: .2f),
         ["canvas"] = new("canvas", 4, 1, .88f, new(.105f, .115f, .062f), .8f, .9f, .25f, Mud: .75f),
         ["blanket"] = new("tweed", 3.2f, 1.1f, .95f, new(.30f, .25f, .20f), 1, .3f, 1, Mud: .35f),
         ["trousers"] = new("twill", 8, 1, .88f, new(.052f, .048f, .046f), .8f, .7f, .5f, Mud: .85f, Spread: 2),
@@ -102,6 +102,7 @@ internal static class Climber
             string name = Model.Parts[i].Name;
             var bare = pose.Meshes[i];
             if (name is "scalp" or "skirt" or "tail0" or "tail1") continue;
+            if (name == "hat") Ribs(bare.Vertices);
             var (mesh, passes) = name switch
             {
                 "skin" => (Shaded(bare, Skin(assets)), RenderPass.Both),
@@ -115,6 +116,18 @@ internal static class Climber
             parts.Add((name, mesh, passes));
         }
         return parts;
+    }
+
+    // Ribs of wool are finer than a pixel from a few steps away. Alpha tells the surface how far each of them turns to a side,
+    // so that it can smooth them out there.
+    private static void Ribs(Vertex[] vertices)
+    {
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var v = vertices[i];
+            Vector2 out_ = Vector2.Normalize(new(v.Position.X, v.Position.Z - .01f)), n = new(v.Normal.X, v.Normal.Z);
+            vertices[i] = v with { Color = v.Color with { W = .5f + .5f * Math.Clamp(out_.X * n.Y - out_.Y * n.X, -1, 1) } };
+        }
     }
 
     private static Mesh Shaded(Mesh bare, ShaderMaterial look) => new(bare.Vertices, bare.Indices) { Skin = bare.Skin, Shading = look };
@@ -131,7 +144,7 @@ internal static class Climber
         paint ??= f.Paint is { } file ? Scenes.Look(file) : null;
         var look = assets.Surface(paint == null ? "cloth" : "painted").CreateMaterial(new PbrMaterial(Vector4.One, 0, f.Rough))
             .With("look", new Vector4(f.Tiles, f.Relief, f.Rough, f.Spread)).With("tint", new Vector4(f.Tint, f.Thread))
-            .With("wear", new Vector4(f.Wear, f.Fuzz, f.Polish, 0)).With("soil", new Vector4(.135f, .115f, .095f, f.Mud))
+            .With("wear", new Vector4(f.Wear, f.Fuzz, f.Polish, name == "hat" ? 1 : 0)).With("soil", new Vector4(.135f, .115f, .095f, f.Mud))
             .With("weave", Scenes.Look(f.Weave + ".jpg")).With("relief", Scenes.Look(f.Weave + "-relief.jpg"));
         return paint == null ? look : look.With("paint", paint);
     }
@@ -143,59 +156,117 @@ internal static class Climber
 
     // ---- Hair
 
+    /// <summary>How far the skin of head and neck is from an upright axis, without the ears. An angle of zero is the front.</summary>
+    private static class Skull
+    {
+        public const float Middle = .035f;
+        private const int Sides = 64, Rows = 30;
+        private const float Low = 1.50f, Step = .01f;
+        private static readonly float[] Radius = Measure();
+
+        private static float[] Measure()
+        {
+            var points = new List<Vector3>();
+            foreach (var v in Model.Parts[Part("skin")].Mesh.Vertices)
+            {
+                var p = v.Position - new Vector3(0, 0, Middle);
+                if (Abs(p.X) > .066f && p.Y is > 1.60f and < 1.705f || p.Y < Low - .02f) continue;
+                points.Add(new(Atan2(p.X, p.Z), p.Y, Sqrt(p.X * p.X + p.Z * p.Z)));
+            }
+            var radius = new float[Sides * Rows];
+            for (int j = 0; j < Rows; j++)
+                for (int i = 0; i < Sides; i++)
+                {
+                    float sum = 0, all = 1e-20f, angle = i * Tau / Sides - PI;
+                    foreach (var p in points)
+                    {
+                        float a = Abs(p.X - angle);
+                        a = Min(a, Tau - a) * .08f;
+                        float weight = Exp(-(a * a + (p.Y - Low - j * Step) * (p.Y - Low - j * Step)) / .00016f);
+                        (sum, all) = (sum + weight * p.Z, all + weight);
+                    }
+                    radius[j * Sides + i] = sum / all;
+                }
+            return radius;
+        }
+
+        public static float At(float angle, float y)
+        {
+            float a = (angle / Tau + .5f) * Sides, b = Math.Clamp((y - Low) / Step, 0, Rows - 1.001f);
+            int i = (int)Floor(a), j = (int)b;
+            (a, b) = (a - i, b - j);
+            float R(int k, int l) => Radius[l * Sides + (k % Sides + Sides) % Sides];
+            return float.Lerp(float.Lerp(R(i, j), R(i + 1, j), a), float.Lerp(R(i, j + 1), R(i + 1, j + 1), a), b);
+        }
+    }
+
     /// <summary>
-    /// Shoulder-length strands that come out below the hat and end in the scarf, in the space of the rig at rest. They move
-    /// with the bone of the head.
+    /// Hair tied low behind her head and tucked into the scarf, with a few loose locks at the temples, in the space of the rig
+    /// at rest. Nothing leaves the wool of the hat: strands start below its edge or run under it along the skull. The green
+    /// of a strand says how freely the wind moves it.
     /// </summary>
     public static Mesh Hair(Assets assets, float keep)
     {
         var scalp = Model.Parts[Part("scalp")].Mesh;
-        var roots = HairStrands.Scatter(scalp, 9000, 5);
         var strands = new List<HairStrand>();
-        // The lowest edge of the hat around the head. Hair above it stays below the wool.
+        // The lowest edge of the hat around the head.
         const int Sides = 48;
         var brim = new float[Sides];
         Array.Fill(brim, float.MaxValue);
-        foreach (var v in Model.Parts[Part("hat")].Mesh.Vertices) brim[Side(v.Position)] = Min(brim[Side(v.Position)], v.Position.Y);
-        static int Side(Vector3 p) => (int)((Atan2(p.X, p.Z) / Tau + .5f) * Sides) % Sides;
-        Vector3 skull = new(0, 1.712f, .018f), size = new(.083f, .118f, .103f);
-        foreach (var root in roots)
+        foreach (var v in Model.Parts[Part("hat")].Mesh.Vertices) brim[Side(Atan2(v.Position.X, v.Position.Z - Skull.Middle))] = Min(brim[Side(Atan2(v.Position.X, v.Position.Z - Skull.Middle))], v.Position.Y);
+        static int Side(float angle) => (int)((angle / Tau + .5f) * Sides) % Sides;
+        foreach (var root in HairStrands.Scatter(scalp, 14000, 5))
         {
             var p = root.Position;
-            // What starts under the crown of the hat never shows.
-            if (p.Y > 1.785f) continue;
-            float r = root.Random, turn = Atan2(p.X, p.Z), behind = .5f - .5f * Cos(turn);
-            float tress = Floor(turn * 7 + p.Y * 40), clump = Sin(turn * 23) * .6f + Sin(turn * 41 + 1.3f) * .4f, wave = tress * 2.4f + r * .9f;
-            float length = .165f + .05f * behind + .03f * Sin(r * 91) + .012f * clump;
-            const int Joints = 8;
+            float r = root.Random, turn = Atan2(p.X, p.Z - Skull.Middle), edge = brim[Side(turn)];
+            // What starts high under the hat never shows.
+            if (p.Y > edge + .022f) continue;
+            float side = turn < 0 ? -1 : 1, lock_ = Floor(p.Y * 260 + Abs(turn) * 5), u = Frac(Sin(lock_ * 12.9898f) * 43758.547f), v = Frac(Sin(r * 78.233f + lock_) * 12543.17f);
+            const int Joints = 10;
             var points = new Vector3[Joints];
             points[0] = p;
-            var way = Vector3.Normalize(root.Normal * .3f + new Vector3(p.X * 2.2f, -1.1f, p.Z - .02f));
-            var at = p;
+            // All of it runs back around the head to one place in the nape, in thin locks that lie over each other.
+            float from = Abs(turn), to = PI - .10f - .22f * u, low = 1.575f - .012f * v, lift = .0015f + .0055f * u + .0035f * v;
             for (int j = 1; j < Joints; j++)
             {
-                float t = j / (Joints - 1f);
-                // Strands part in front and fall beside the face.
-                var side = new Vector3(Sign(p.X) * .55f * Max(0, Cos(turn)) * (1 - t), 0, -.35f * Max(0, Cos(turn)) * (1 - t));
-                var curl = new Vector3(Sin(wave + t * 5.5f + clump), 0, Cos(wave * 1.7f + t * 4.7f)) * (.30f + .08f * clump);
-                way = Vector3.Normalize(way * .55f + new Vector3(0, -.62f, 0) + side * .3f + curl * .35f);
-                at += way * (length / (Joints - 1));
-                // Stay outside the head and the neck, in locks of different depth.
-                bool hidden = at.Y > brim[Side(at)] - .004f;
-                float shell = hidden ? .90f : 1.0f + .035f * r + .02f * clump;
-                var out_ = (at - skull) / (size * (1.0f + .035f * r + .02f * clump));
-                float d = out_.Length();
-                if (d < 1) at = skull + out_ / d * size * shell;
-                else if (hidden && d > shell) at = skull + out_ / d * size * shell;
-                var neck = new Vector2(at.X, at.Z + .005f);
-                float around = neck.Length(), clear = .064f + .012f * r;
-                if (at.Y < 1.64f && around < clear) (at.X, at.Z) = (neck.X / around * clear, neck.Y / around * clear - .005f);
-                points[j] = at;
+                float t = j / (Joints - 1f), around = from + (to - from) * (1 - Pow(1 - t, 1.35f)), down = t * t * (.55f + .45f * t);
+                float y = p.Y + (low - p.Y) * down + .004f * Sin(t * 7 + u * 6) * (1 - t);
+                var way = new Vector3(side * Sin(around), 0, Cos(around));
+                y = Min(y, brim[Side(side * around)] - .002f + .02f * Max(0, 1 - t * 5));
+                // Close to the head under the wool, and fuller towards the knot.
+                float out_ = Skull.At(around, y) + lift * Min(1, t * 4) * (1 + 1.4f * Sin(PI * t));
+                points[j] = new Vector3(0, y, Skull.Middle) + way * out_;
             }
-            strands.Add(new(points, .00055f + .0002f * r) { Root = new(r, r, r), Tip = new(r, r, r) });
+            strands.Add(new(points, .00050f + .00022f * r) { Root = new(r, 0, r), Tip = new(.35f + .5f * r, 0, r) });
         }
+        // Locks that have come loose in front of the ears and curl towards the jaw.
+        int seed = 0;
+        foreach (var (at, count, length, spread) in ((float, int, float, float)[])[(1.08f, 34, .13f, .005f), (1.24f, 30, .10f, .004f), (.92f, 9, .10f, .003f)])
+            foreach (float side in (ReadOnlySpan<float>)[-1, 1])
+            {
+                float bend = Hash(seed++) - .5f, own = length * (.85f + .3f * Hash(seed++));
+                for (int i = 0; i < count; i++)
+                {
+                    float a = Hash(seed++), b = Hash(seed++), c = Hash(seed++), turn = at + .10f * (a - .5f) + .05f * bend, edge = brim[Side(side * turn)];
+                    const int Joints = 11;
+                    var points = new Vector3[Joints];
+                    float mine = own * (.35f + .8f * b);
+                    for (int j = 0; j < Joints; j++)
+                    {
+                        float t = j / (Joints - 1f), y = edge + .012f - mine * t, wave = Sin(t * 5.2f + bend * 5 + a * .7f);
+                        // Along the side of the face, a little in front of it, thinner towards the end.
+                        float around = turn + (.10f * t - .16f * t * t) * (1 + bend) + .035f * wave * t;
+                        var way = new Vector3(side * Sin(around), 0, Cos(around));
+                        float away = .0022f + .012f * t * (1 - .4f * t);
+                        points[j] = new Vector3(spread * (c - .5f) * t, y, Skull.Middle) + way * (Skull.At(around, y) + away + spread * (b - .5f) * (.5f + t));
+                    }
+                    strands.Add(new(points, .00044f + .00018f * c) { Root = new(a, 0, b), Tip = new(.4f + .6f * a, 1, b) });
+                }
+            }
+        static float Frac(float x) => x - Floor(x);
+        static float Hash(int i) => Frac(Sin(i * 127.1f + 311.7f) * 43758.547f);
         var shading = assets.Surface("hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new(Depth: .02f, Backlight: .12f) })
-            .With("tone", new Vector4(.020f, .010f, .0055f, .5f));
+            .With("tone", new Vector4(.085f, .040f, .019f, .5f));
         var mesh = HairStrands.Build(strands, shading.Factors, keep, keep < .5f ? 4 : 0);
         return new(mesh.Vertices, mesh.Indices) { Shading = shading };
     }

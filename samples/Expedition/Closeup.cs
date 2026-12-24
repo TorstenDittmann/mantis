@@ -10,6 +10,7 @@ namespace MantisProject;
 /// </summary>
 internal readonly record struct Ring(float Angle, float Radius, float Height, Vector3 Aim, float FieldOfView)
 {
+    public static float Mod(float a, float b) => a - b * Floor(a / b);
     public static float Wrap(float a) => a - Tau * Floor((a + PI) / Tau);
 
     public static Ring From(CameraPose pose, Vector3 head)

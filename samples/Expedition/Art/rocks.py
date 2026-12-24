@@ -1,51 +1,21 @@
-"""Reduce the scanned cliff and stones from Poly Haven, and measure the cliff for climbing. Run in Blender 4.5:
-  blender -b --factory-startup -P rocks.py -- SOURCES OUTPUT_FOLDER WALL.bin
+"""Reduce the scanned stones from Poly Haven. Run in Blender 4.5:
+  blender -b --factory-startup -P rocks.py -- SOURCES OUTPUT_FOLDER
 
 SOURCES holds one folder per model id with its glTF file. Every rock becomes one .npz with its triangles at each detail
-level, Y up, in meters. WALL.bin holds how far the cliff stands out at every place of a fine grid, seen from the front.
+level, Y up, in meters.
 """
-import bpy, glob, struct, sys
+import bpy, glob, sys
 import numpy as np
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 
-SOURCE, OUT, WALL = sys.argv[sys.argv.index('--') + 1:]
-# rock: model, triangles per level, size. A size of None keeps the scan as it is, otherwise its largest side in meters.
+SOURCE, OUT = sys.argv[sys.argv.index('--') + 1:]
+# rock: model, triangles per level, its largest side in meters or None to keep the scan as it is
 ROCKS = {
-    'wall': ('mountainside', [110000, 34000, 9000], None),
-    'boulder': ('namaqualand_boulder_02', [9000, 2200, 500], None),
-    'stone': ('boulder_01', [6000, 1400, 300], None),
+    'crag': ('namaqualand_boulder_04', [58000, 14000, 2600], None),
+    'boulder': ('namaqualand_boulder_03', [40000, 8000, 1200], 1.5),
+    'slab': ('namaqualand_boulder_05', [40000, 7000, 900], None),
+    'stone': ('namaqualand_boulder_06', [24000, 3600, 500], 1.3),
 }
-# Spacing of the grid from the front and of the one from above.
-STEP, TOP = .04, .1
-
-
-def calm(o, keep=.4, reach=.45, step=.1):
-    """Take out most of the wide bulges of the cliff and keep its ledges, so that a person can climb straight up."""
-    tree = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
-    co = np.array([v.co for v in o.data.vertices])
-    low, high = co.min(0), co.max(0)
-    w, h = int((high[0] - low[0]) / step) + 1, int((high[2] - low[2]) / step) + 1
-    depth, there = np.zeros((h, w)), np.zeros((h, w))
-    for j in range(h):
-        for i in range(w):
-            hit = tree.ray_cast(Vector((low[0] + i * step, low[1] - 1, low[2] + j * step)), Vector((0, 1, 0)))[0]
-            if hit is not None: depth[j, i], there[j, i] = hit.y, 1
-    n = int(reach / step * 3)
-    k = np.exp(-.5 * (np.arange(-n, n + 1) * step / reach) ** 2)
-
-    def wide(a):
-        a = np.pad(a, n, mode='edge')
-        a = np.apply_along_axis(np.convolve, 0, a, k, 'same')
-        return np.apply_along_axis(np.convolve, 1, a, k, 'same')[n:-n, n:-n]
-    bulge = wide(depth) / np.maximum(wide(there), 1e-3)
-    bulge -= bulge[there > 0].mean()
-    x, y = np.clip((co[:, 0] - low[0]) / step, 0, w - 1.001), np.clip((co[:, 2] - low[2]) / step, 0, h - 1.001)
-    i, j = x.astype(int), y.astype(int)
-    a, b = x - i, y - j
-    co[:, 1] -= (1 - keep) * ((bulge[j, i] * (1 - a) + bulge[j, i + 1] * a) * (1 - b) + (bulge[j + 1, i] * (1 - a) + bulge[j + 1, i + 1] * a) * b)
-    o.data.vertices.foreach_set('co', co.ravel())
-    o.data.update()
 
 
 def join(p, n, uv):
@@ -84,11 +54,9 @@ for name, (model, levels, size) in ROCKS.items():
     bpy.ops.mesh.remove_doubles(threshold=.0002)
     bpy.ops.object.mode_set(mode='OBJECT')
     bpy.ops.object.shade_smooth()
-    if name == 'wall': calm(o)
-    else:
-        low, high = [np.array([f(v.co[k] for v in o.data.vertices) for k in range(3)]) for f in (min, max)]
-        middle = (low + high) / 2
-        for v in o.data.vertices: v.co = Vector(v.co) - Vector((middle[0], middle[1], low[2]))
+    low, high = [np.array([f(v.co[k] for v in o.data.vertices) for k in range(3)]) for f in (min, max)]
+    middle, scale = (low + high) / 2, size / (high - low).max() if size else 1
+    for v in o.data.vertices: v.co = (Vector(v.co) - Vector((middle[0], middle[1], low[2]))) * scale
     o.data.calc_loop_triangles()
     whole = len(o.data.loop_triangles)
     out = {}
@@ -100,27 +68,3 @@ for name, (model, levels, size) in ROCKS.items():
         print('ROCK', name, level, len(out[f'{level}/p']), len(out[f'{level}/t']))
         o.modifiers.remove(m)
     np.savez_compressed(f'{OUT}/{name}.npz', **out)
-    if name == 'wall':
-        # Measured on the first level, which is the one the hands touch on screen.
-        p, t = out['0/p'], out['0/t']
-        tree = BVHTree.FromPolygons([tuple(v) for v in p], [tuple(f) for f in t.tolist()])
-        low, high = p.min(0), p.max(0)
-        w, h = int((high[0] - low[0]) / STEP), int((high[1] - low[1]) / STEP)
-        far = high[2] + 1
-        grid = np.zeros((h, w), np.uint16)
-        for j in range(h):
-            for i in range(w):
-                hit = tree.ray_cast(Vector((low[0] + i * STEP, low[1] + j * STEP, far)), Vector((0, 0, -1)))[0]
-                # In millimeters in front of the back. Zero is a hole.
-                if hit is not None: grid[j, i] = max(1, round((hit.z - low[2]) * 1000))
-        with open(WALL, 'wb') as f:
-            f.write(struct.pack('<iiffff', w, h, STEP, *map(float, low)) + grid.astype('<u2').tobytes())
-            # Its height seen from above, in millimeters over its lowest point, for the ground on top.
-            wide, deep = int((high[0] - low[0]) / TOP), int((high[2] - low[2]) / TOP)
-            crown = np.zeros((deep, wide), np.uint16)
-            for j in range(deep):
-                for i in range(wide):
-                    hit = tree.ray_cast(Vector((low[0] + i * TOP, high[1] + 1, low[2] + j * TOP)), Vector((0, -1, 0)))[0]
-                    if hit is not None: crown[j, i] = max(1, round((hit.y - low[1]) * 1000))
-            f.write(struct.pack('<iif', wide, deep, TOP) + crown.astype('<u2').tobytes())
-        print('WALL', w, h, low, high, (grid == 0).mean())

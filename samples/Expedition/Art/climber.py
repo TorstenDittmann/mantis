@@ -590,7 +590,9 @@ H = joint['head']
 crown = max(co[i].co.z for i in helper['body'])
 hc = Vector((0, sum(co[i].co.y for i in helper['scalp']) / len(helper['scalp']), H.z + .085))
 HAT = []
-HN = 72
+# Two purl and two knit columns make a rib. Five points across each of them.
+RIBS = 72
+HN = RIBS * 5
 
 
 def skull(a, e, out):
@@ -615,26 +617,42 @@ def brim(a, up, out):
     return Vector((hc.x, hc.y, z)) + ahead * (r + out)
 
 
-for up, out in ((.012, .001), (.0, .003), (-.002, .009), (.004, .0145), (.018, .0165), (.034, .0162), (.046, .0145), (.0515, .0115), (.050, .0085)):
-    HAT.append(even([brim(TAU * i / HN, up, out) for i in range(HN)], 5))
-start = HAT[-1]
-apex = Vector((0, hc.y + .018, crown + .026))
-for k in range(1, 15):
-    t = k / 14
+def ribbed(ring, center, tall):
+    """Push every fifth point in, along the way out from the middle."""
+    out = []
+    for i, p in enumerate(ring):
+        d = Vector((p.x - center.x, p.y - center.y, 0)).normalized()
+        out.append(p + d * tall * (math.cos(TAU * i / 5) * .75 + .25 * math.cos(2 * TAU * i / 5)))
+    return out
+
+
+for up, out, tall in ((.016, .001, 0), (.006, .002, .0006), (.0, .0035, .001), (-.0028, .0062, .0016), (-.0012, .0098, .0019), (.004, .0122, .0021), (.014, .0134, .0022), (.026, .0138, .0022), (.038, .0137, .0022),
+                      (.050, .0132, .0022), (.057, .0118, .002), (.0605, .0094, .0016), (.0600, .0070, .001), (.0570, .0058, .0010)):
+    ring = even([brim(TAU * i / HN, up, out) for i in range(HN)], 60)
+    # The turned edge is worn unevenly.
+    ring = [p + Vector((0, 0, .0022 * math.sin(3 * TAU * i / HN + .8) + .0012 * math.sin(7 * TAU * i / HN + 2.1))) for i, p in enumerate(ring)]
+    HAT.append(ribbed(ring, hc, tall))
+start = even(HAT[-1], 30)
+apex = Vector((0, hc.y + .020, crown + .034))
+for k in range(1, 33):
+    t = k / 32
     ring = []
     for i, p in enumerate(start):
         a = TAU * i / HN
         flat = (p - Vector((hc.x, hc.y, p.z)))
-        q = Vector((hc.x, hc.y, p.z)).lerp(Vector((apex.x, apex.y, p.z)), t) + flat * max(math.cos(t * math.pi / 2) ** .80 * (1 + .10 * math.sin(t * math.pi) ), .004)
-        q.z = p.z + (apex.z - p.z) * math.sin(t * math.pi / 2) ** 1.0
-        # The knit slumps into a few soft folds behind.
-        back = max(0, -(-math.cos(a)) * 0 + (1 - math.cos(a)) / 2)
-        q += flat.normalized() * (.0035 * math.sin(t * math.pi) * math.sin(5 * a + 4 * t) + .006 * back * math.sin(math.pi * t) * math.sin(t * 8 + .5))
+        q = Vector((hc.x, hc.y, p.z)).lerp(Vector((apex.x, apex.y, p.z)), t) + flat * max(math.cos(t * math.pi / 2) ** .66 * (1 + .07 * math.sin(min(1, t * 1.6) * math.pi)), .004)
+        q.z = p.z + (apex.z - p.z) * math.sin(t * math.pi / 2) ** .92
+        # The knit slumps into a few soft folds behind and over the turned edge.
+        back, d = (1 - math.cos(a)) / 2, flat.normalized()
+        q += d * .0030 * math.sin(math.pi * t) * math.sin(3 * a + 5 * t + 1)
+        q += (d * .8 + Vector((0, 0, .5))) * .0065 * (.25 + .75 * back) * math.sin(math.pi * t) * math.sin(t * 9.5 - 1.2 * math.cos(a - .6) + .4)
+        q += d * .004 * noise.noise(Vector((d.x * 2.2, d.y * 2.2, t * 3 + 5)))
         ring.append(q)
-    HAT.append(ring)
+    HAT.append(ribbed(ring, Vector((hc.x + (apex.x - hc.x) * t, hc.y + (apex.y - hc.y) * t, 0)), .0021 * min(1, t * 6) * min(1, (1 - t) * 3.2)))
 hat = tube('hat', HAT)
-s = hat.modifiers.new('s', 'SUBSURF'); s.levels = 1
-apply(hat, {'SUBSURF'})
+# Eight columns of stitches on the picture of the knit, one for every rib.
+KNIT = 24
+for loop in hat.data.loops: hat.data.uv_layers[0].data[loop.index].uv.x = loop.vertex_index % (HN + 1) / HN * RIBS / 8 / KNIT
 rigid(hat, 'head')
 
 # ---- Rucksack: canvas with leather straps and a rolled blanket on top

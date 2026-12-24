@@ -9,9 +9,9 @@
   "passes": ["shadows", "direct"],
   "segments": [
     { "name": "ridge", "tick": 1340, "until": 1400, "stride": 30 },
-    { "name": "climb", "tick": 2690, "until": 2750, "stride": 30 },
-    { "name": "close-up", "tick": 4120, "until": 4180, "stride": 30 },
-    { "name": "flag", "tick": 5940, "until": 6000, "stride": 30 }
+    { "name": "climb", "tick": 3000, "until": 3060, "stride": 30 },
+    { "name": "close-up", "tick": 4660, "until": 4720, "stride": 30 },
+    { "name": "flag", "tick": 6700, "until": 6760, "stride": 30 }
   ],
   "tolerance": [2, 2, 2, 0],
   "failedPixels": 0,

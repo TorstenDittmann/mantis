@@ -12,7 +12,16 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 void surface(inout Surface s, SurfaceInput i) {
     vec2 p = i.uv * look.x;
     vec3 thread = texture(weave, p).rgb / .32, form = texture(relief, p).rgb;
-    float open = i.color.r, mud = i.color.g, edge = i.color.b;
+    // From afar the ribs of the hat and the stitches run together.
+    float blur = smoothstep(.0012, .0045, max(length(dFdx(i.position)), length(dFdy(i.position))));
+    form.rg = mix(form.rg, vec2(.5), blur);
+    form.b = mix(form.b, .55, blur);
+    vec3 normal = i.normal;
+    if (wear.w > 0.) {
+        vec3 beside = normalize(cross(vec3(0., 1., 0.), i.normal) + vec3(1e-4, 0., 0.));
+        normal = normalize(normal + beside * (i.color.a * 2. - 1.) * blur);
+    }
+    float open = mix(i.color.r, max(i.color.r, .8), blur * wear.w), mud = i.color.g, edge = i.color.b * (1. - blur * wear.w);
     vec2 q = i.uv * look.w;
     float broad = noise2(q * 7.) * .5 + noise2(q * 19. + 3.) * .3 + noise2(q * 53.) * .2;
     float fine = noise2(q * 170.) * .6 + noise2(q * 410.) * .4;
@@ -32,12 +41,13 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(color, dust, soiled * .72);
     // Damp and shade in the folds.
     color *= mix(.55, 1., open);
-    float facing = clamp(dot(i.normal, i.view), 0., 1.);
+    float facing = clamp(dot(normal, i.view), 0., 1.);
     // Loose fibers catch the light at the outline.
     color *= 1. + wear.y * pow(1. - facing, 3.);
     s.baseColor = color;
     s.roughness = clamp(look.z + (fine - .5) * .14 + soiled * .2 - worn * wear.z + (form.b - .5) * .1, .2, 1.);
     s.metallic = 0.;
     s.occlusion = mix(.3, 1., open) * mix(.65, 1., form.b);
-    s.normal = bent(i.normal, i.position, i.uv, (form.rg * 2. - 1.) * look.y);
+    s.alpha = 1.;
+    s.normal = bent(normal, i.position, i.uv, (form.rg * 2. - 1.) * look.y);
 }

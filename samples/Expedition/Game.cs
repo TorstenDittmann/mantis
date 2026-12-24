@@ -49,6 +49,7 @@ public sealed class ProjectGame : CommandGame
     ];
 
     private static readonly IkLimb[] Limbs = MakeLimbs();
+    private static readonly int[] Ends = [.. Limbs.Select(l => Climber.Model.FindBone(l.End))];
     /// <summary>The pole beside the cairn. She stands south of it, and the halyard runs down on her side.</summary>
     internal static readonly Vector3 Pole = new(Peak.Cairn.X - 1.15f, Peak.Height(Peak.Cairn.X - 1.15f, Peak.Cairn.Y + .5f), Peak.Cairn.Y + .5f);
     internal const float PoleHeight = 4.7f, FlagWidth = 1.5f, FlagHeight = .95f, FlagLow = 1.75f, FlagHigh = 4.55f;
@@ -59,6 +60,7 @@ public sealed class ProjectGame : CommandGame
     private readonly BodyIk _ik = new(Climber.Model, "pelvis", ["spine_01", "spine_02", "spine_03"],
         [Leg("left foot", "l"), Leg("right foot", "r")]) { MaxHipShift = .2f };
     private readonly BodyIk _grip = new(Climber.Model, "pelvis", ["spine_01", "spine_02", "spine_03"], Limbs) { MaxHipShift = .16f, MaxSpineTurn = .3f };
+    private readonly Grip _body = new();
     private readonly FootPlanter _feet;
     private readonly Dress _dress = new();
     private readonly Face _face = Climber.Faces.CreateFace(new Blinking("blink", 3.4f, 11));
@@ -84,10 +86,17 @@ public sealed class ProjectGame : CommandGame
     private Ring _from, _shown;
     private CameraPose _last;
     // The worst of the visit, for the checks.
-    private float _worstHold, _worstGap, _worstStep, _worstTurn, _worstSlip;
+    private float _worstHold, _worstGap, _worstStep, _worstTurn, _worstSlip, _worstInside;
     private readonly int[] _planted = new int[2];
     private readonly Vector3[] _sole = new Vector3[2];
     private int _plants;
+    // What she leaves behind, for the picture: prints in the snow, breath and what her boots and hands stir up.
+    internal readonly record struct Print(Vector3 At, float Heading, float Snow, int Tick, bool Left);
+    internal readonly record struct Puff(Vector3 At, Vector3 Way, Vector3 Wind, int Tick, float Size, float Thick, float Life, float Fall);
+    private readonly List<Print> _prints = [];
+    private readonly List<Puff> _puffs = [];
+    internal IReadOnlyList<Print> Prints => _prints;
+    internal IReadOnlyList<Puff> Puffs => _puffs;
 
     public ProjectGame()
     {
@@ -121,7 +130,13 @@ public sealed class ProjectGame : CommandGame
     {
         var bones = Climber.Model.Bones;
         Vector3 Knuckle(string side) => bones[Climber.Model.FindBone("middle_01_" + side)].Translation * .95f;
-        Vector3 Toe(string side) => bones[Climber.Model.FindBone("ball_" + side)].Translation;
+        // Boots stand on the tips of their soles.
+        Vector3 Toe(string side)
+        {
+            Matrix4x4 ankle = Dress.World(CollectionsMarshal.AsSpan([.. bones]), Climber.Model.FindBone("foot_" + side)), ball = Dress.World(CollectionsMarshal.AsSpan([.. bones]), Climber.Model.FindBone("ball_" + side));
+            Matrix4x4.Invert(ankle, out var local);
+            return Vector3.Transform(new(ball.Translation.X, .012f, ball.Translation.Z + .060f), local);
+        }
         return
         [
             new("left hand", "upperarm_l", "lowerarm_l", "hand_l", new(.7f, -1, -.3f)) { Contact = Knuckle("l") },
@@ -155,12 +170,15 @@ public sealed class ProjectGame : CommandGame
         _motor = new(On(Peak.Start.X, Peak.Start.Y, 0), Body);
         _animator.Reset();
         _feet.Reset();
+        _body.Reset();
         _scene.Stop();
         _face.Restore(Climber.Faces.CreateFace(new Blinking("blink", 3.4f, 11)).Capture());
         _ascent = null;
         _mode = Mode.Walk;
         _pitch = _stride = _walked = _progress = _breath = _effort = _focus = _focusBefore = _calm = _hauled = _hauledBefore = 0;
-        _worstHold = _worstGap = _worstStep = _worstTurn = _worstSlip = 0;
+        _worstHold = _worstGap = _worstStep = _worstTurn = _worstSlip = _worstInside = 0;
+        _prints.Clear();
+        _puffs.Clear();
         _plants = _planted[0] = _planted[1] = 0;
         _yaw = -.25f;
         _heading = -.3f;
@@ -212,6 +230,7 @@ public sealed class ProjectGame : CommandGame
         _animator.Update(Dt);
         Pose(feet);
         _dress.Step(_bones, _place, Weather.Wind(Tick) with { Velocity = Weather.Wind(Tick).Velocity * Gale() }, _mode == Mode.Climb ? Wall.Body(_place.Translation.X, _place.Translation.Y - Peak.Rock + .5f) - .14f : null, this);
+        Vapor();
         Film(command, feet);
         if (_flagTick > 0 && Tick == _flagTick + Rest) Emit(new("complete", "summit"));
     }
@@ -324,7 +343,9 @@ public sealed class ProjectGame : CommandGame
         // Push against the cliff to take hold of it.
         if (!_topped && wish.Y < -.45f && Abs(feet.X) < Ascent.Sides + .25f && feet.Z - Wall.Body(feet.X, Peak.Foot - Peak.Rock + .5f) < Climber.Reach + .42f && _motor.Grounded)
         {
-            _ascent = new(new(Math.Clamp(feet.X, -Ascent.Sides, Ascent.Sides), 0), feet.Y - Peak.Rock, feet.Z);
+            Span<Vector3> limbs = stackalloc Vector3[4];
+            for (int i = 0; i < 4; i++) limbs[i] = Vector3.Transform(Limbs[i].Contact, Dress.World(_bonesBefore, Ends[i]) * _placeBefore) - new Vector3(0, Peak.Rock, 0);
+            _ascent = new(new(Math.Clamp(feet.X, -Ascent.Sides, Ascent.Sides), 0), feet.Y - Peak.Rock, feet.Z, limbs);
             _mode = Mode.Climb;
             _climbs++;
             _shift = new(feet.X - _ascent.Place.X, 0, 0);
@@ -366,9 +387,13 @@ public sealed class ProjectGame : CommandGame
         float lip = Lip(a.Place.X, out _), most = lip - ground - 1.57f;
         a.Step(stick, most, Dt);
         if (a.Took >= 0) Emit(new("hold", a.Took switch { 0 => "left hand", 1 => "right hand", 2 => "left foot", _ => "right foot" }, a.Limbs[a.Took].Ledge > .02f ? "ledge" : "rock"));
+        // Snow and grit fall from the ledge that she takes.
+        if (a.Took >= 0)
+            for (int i = 0; i < 5; i++)
+                Stir(a.Limbs[a.Took].At + new Vector3((Hash(Tick, i) - .5f) * .12f, Peak.Rock - .01f, .03f), new((Hash(Tick, i + 9) - .5f) * .4f, -.1f, .25f + .3f * Hash(Tick, i + 20)), .012f + .016f * Hash(Tick, i + 30), .16f, .8f, 2.2f);
         _animator.SetFloat("lean", Math.Clamp((a.Limbs[0].At.Y - a.Limbs[1].At.Y) / .36f, -1, 1));
         Turn(0, 4);
-        var feet = new Vector3(a.Place.X, ground + a.Place.Y, a.Out);
+        var feet = new Vector3(a.Place.X, ground + a.Place.Y, a.Out + _body.Press);
         if (a.Place.Y >= most - .02f && stick.Y > .3f)
         {
             _mode = Mode.Mantle;
@@ -462,6 +487,37 @@ public sealed class ProjectGame : CommandGame
         return feet;
     }
 
+    private void Tread(Vector3 at, bool left)
+    {
+        foreach (var p in _prints) if (p.Left == left && Tick - p.Tick < 90 && Vector3.DistanceSquared(p.At, at) < .04f) return;
+        if (_prints.Count == 260) _prints.RemoveAt(0);
+        float snow = Ease(.30f, .62f, Peak.Snow(at.X, at.Z));
+        _prints.Add(new(at with { Y = _terrain.Height(at.X, at.Z) }, _heading + (left ? -.10f : .10f), snow, Tick, left));
+        // Powder and grit jump up in front of the boot.
+        for (int i = 0; i < 4; i++)
+            Stir(at + new Vector3((Hash(Tick, i) - .5f) * .14f, .03f, (Hash(Tick, i + 9) - .5f) * .14f),
+                new Vector3(Sin(_heading) * .7f + Hash(Tick, i + 20) - .5f, .35f + .5f * Hash(Tick, i + 30), -Cos(_heading) * .7f + Hash(Tick, i + 40) - .5f), .05f + .05f * snow, .10f + .26f * snow, .75f, .9f);
+    }
+
+    private void Stir(Vector3 at, Vector3 way, float size, float thick, float life, float fall)
+    {
+        if (_puffs.Count == 160) _puffs.RemoveAt(0);
+        _puffs.Add(new(at, way, Weather.Wind(Tick).At(at) * Gale(), Tick, size, thick, life, fall));
+    }
+
+    // Warm air leaves her mouth in the second half of every breath.
+    private void Vapor()
+    {
+        _puffs.RemoveAll(p => Tick - p.Tick > p.Life * 60);
+        float phase = _breath - Floor(_breath);
+        if (phase is < .46f or > .86f || Tick % 3 != 0) return;
+        var head = Dress.World(_bones, Climber.Head) * _place;
+        var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.Transform(Vector3.UnitZ, Quaternion.Inverse(Rests[Climber.Head])), head));
+        var up = Vector3.Normalize(Vector3.TransformNormal(Vector3.Transform(Vector3.UnitY, Quaternion.Inverse(Rests[Climber.Head])), head));
+        float hard = Sin(PI * (phase - .46f) / .40f);
+        Stir(head.Translation + front * .115f - up * .035f, front * (.7f + .8f * _effort) * hard - up * .18f + new Vector3(0, .04f, 0), .022f, (.13f + .13f * _effort) * hard, 1.5f, -.05f);
+    }
+
     // Everything solid within reach of the body and of the camera behind it.
     private void Surround()
     {
@@ -504,30 +560,37 @@ public sealed class ProjectGame : CommandGame
             _place = Matrix4x4.CreateRotationX(-lean) * Matrix4x4.CreateRotationY(PI - _heading) * Matrix4x4.CreateTranslation(at);
             _animated.CopyTo(_bones, 0);
             Span<IkGoal> goals = stackalloc IkGoal[4];
+            Span<bool> holding = [true, true];
             int count = 0;
+            if (_mode == Mode.Climb) _body.Lean(_bones, _ascent!, Dt);
             if (_mode == Mode.Climb)
                 for (int i = 0; i < 4; i++)
                 {
                     var hold = _ascent!.Limbs[i].At;
                     // The sole of the boot ends behind the ball, and fingers bend over the edge.
-                    goals[count++] = new(i, new Vector3(hold.X, hold.Y + Peak.Rock, hold.Z) + (i < 2 ? new Vector3(0, .012f, .022f) : new(0, .035f, .035f)));
+                    var at_ = Grip.At(i, hold);
+                    float there = _ascent.Limbs[i].T, near = Max(Ease(.65f, 1, there), 1 - Ease(0, .25f, there));
+                    var animated = Quaternion.CreateFromRotationMatrix(Dress.World(_bones, Ends[i]) * _place);
+                    goals[count++] = new(i, at_) { Rotation = _body.Lay(i, at_, animated, near, Dt) };
+                    if (i < 2) holding[i] = there > .8f;
                 }
             else
             {
                 float went = Math.Clamp(_mantle * Dt / Climber.MantleSeconds, 0, 1) * Climber.MantlePath;
                 float hands = Ease(1.72f, 1.35f, went), feet = Ease(.55f, .1f, went), reach = Ease(0, .32f, went);
-                goals[count++] = new(0, Vector3.Lerp(Held(0), _lipL, reach) + Arc(reach)) { Weight = hands };
-                goals[count++] = new(1, Vector3.Lerp(Held(1), _lipR, reach) + Arc(reach)) { Weight = hands };
-                if (feet > 0)
+                for (int i = 0; i < 4; i++)
                 {
-                    goals[count++] = new(2, Held(2)) { Weight = feet };
-                    goals[count++] = new(3, Held(3)) { Weight = feet };
+                    var free = Vector3.Transform(Limbs[i].Contact, Dress.World(_bones, Ends[i]) * _place);
+                    var hold = i < 2 ? Vector3.Lerp(Held(i), i == 0 ? _lipL : _lipR, reach) + Arc(reach) : Held(i);
+                    goals[count++] = new(i, _body.Over(i, Vector3.Lerp(free, hold, i < 2 ? hands : feet), Dt));
                 }
             }
             _grip.Solve(_bones.AsSpan(), _place, goals[..count]);
+            _body.Settle(_bones, _place, holding, Dt);
+            if (_mode == Mode.Climb && _fade == 0) _worstInside = Max(_worstInside, _body.Inside);
             if (_mode == Mode.Climb && _fade == 0)
                 foreach (var c in _grip.Contacts)
-                    if (_ascent!.Limbs[c.Limb].T >= 1) _worstHold = Max(_worstHold, c.Error);
+                    if (_ascent!.Limbs[c.Limb] is { T: >= 1 } l && !Grip.Free(l.At)) _worstHold = Max(_worstHold, c.Error);
         }
         else
         {
@@ -543,6 +606,7 @@ public sealed class ProjectGame : CommandGame
                     var at_ = _ik.Contacts[i].Position;
                     var ground = _feet.Contacts[i];
                     _planted[i] = ground is { Planted: true, Supported: true } ? _planted[i] + 1 : 0;
+                    if (_planted[i] == 3) Tread(at_, i == 0);
                     if (_planted[i] > 12)
                     {
                         _worstSlip = Max(_worstSlip, Vector2.Distance(new(at_.X, at_.Z), new(_sole[i].X, _sole[i].Z)));
@@ -551,6 +615,7 @@ public sealed class ProjectGame : CommandGame
                     }
                     _sole[i] = at_;
                 }
+            if (_mode != Mode.Walk) _planted[0] = _planted[1] = 0;
             if (_mode == Mode.Haul)
             {
                 float on = Ease(14, 40, _haulTick), s = _hauled / Stroke, f = s - (int)s;
@@ -573,7 +638,8 @@ public sealed class ProjectGame : CommandGame
         Look();
     }
 
-    private Vector3 Held(int limb) => _ascent!.Limbs[limb].At + new Vector3(0, Peak.Rock, 0) + (limb < 2 ? new Vector3(0, .012f, .022f) : new(0, .035f, .035f));
+
+    private Vector3 Held(int limb) => Grip.At(limb, _ascent!.Limbs[limb].At);
     private static Vector3 Arc(float t) => new(0, .05f * Sin(PI * t), .10f * Sin(PI * t));
 
     private static float Ease(float a, float b, float x)
@@ -804,7 +870,7 @@ public sealed class ProjectGame : CommandGame
                     ["mode"] = _scene.Playing ? "scene" : _mode.ToString().ToLowerInvariant(), ["x"] = Q(at.X), ["y"] = Q(at.Y), ["z"] = Q(at.Z), ["heading"] = Q(_heading),
                     ["walked"] = Q(_walked), ["holding"] = _mode == Mode.Climb ? _ascent!.Holding : 0, ["moves"] = _ascent?.Moves ?? 0, ["climbs"] = _climbs, ["topped"] = _topped, ["effort"] = Q(_effort),
                 },
-                ["contact"] = new JsonObject { ["hold"] = Q(_worstHold), ["gap"] = Q(_worstGap), ["slip"] = Q(_worstSlip), ["planted"] = _plants },
+                ["contact"] = new JsonObject { ["hold"] = Q(_worstHold), ["gap"] = Q(_worstGap), ["slip"] = Q(_worstSlip), ["inside"] = Q(_worstInside), ["planted"] = _plants },
                 ["cloth"] = _dress.State(),
                 ["face"] = new JsonObject
                 {

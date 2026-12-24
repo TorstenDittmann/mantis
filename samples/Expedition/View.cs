@@ -19,7 +19,8 @@ internal sealed class View
     private readonly TerrainGeometry _ground;
     private readonly TerrainFoliage _stones;
     private readonly List<Batch> _still = [];
-    private readonly (Mesh Near, Mesh Middle, Matrix4x4 Place)[] _walls;
+    // The cliff in strips from side to side, each at four levels of detail.
+    private readonly (Mesh[] Levels, float From, float To)[] _walls;
     private readonly MaterialGlobals _globals;
     private readonly Scene _scene = new();
     private readonly DetailStream _details = new() { Ahead = 12 };
@@ -28,6 +29,7 @@ internal sealed class View
     private readonly (ClothMesh Cut, Mesh Mesh)[] _cloths;
     private readonly (ClothMesh Cut, Mesh Mesh) _flag;
     private readonly Mesh _hair, _hairFar, _line;
+    private readonly Mesh _print, _puff, _flakes;
     private readonly Matrix4x4 _headAtRest;
     private readonly Hud _hud = new();
     private readonly Typeface _type;
@@ -39,29 +41,30 @@ internal sealed class View
         _type = new(assets.Font("ui"));
         _globals = assets.CreateGlobals();
         _globals.SetTexture("drift", Scenes.Ground("snow"));
+        _globals.SetTexture("grain", Scenes.Ground("grain"));
         _ground = new(game.Terrain)
         {
             Materials = Peak.Ground,
             Shading = assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
-                .With("scree", Scenes.Ground("scree")).With("stones", Scenes.Ground("stones")).With("bedrock", Scenes.Ground("bedrock")),
+                .With("scree", Scenes.Ground("scree")).With("stones", Scenes.Ground("stones")),
         };
         var rock = assets.Surface("rock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
-        ShaderMaterial wall = rock.With("tone", new Vector4(1, .42f, 1, 0)), loose = rock.With("tone", new Vector4(.95f, .52f, 1, 0)), bare = rock.With("tone", new Vector4(1, .15f, .8f, 0));
+        ShaderMaterial loose = rock.With("tone", new Vector4(.95f, .52f, 1, 0)), bare = rock.With("tone", new Vector4(1, .15f, .8f, 0));
         _stones = new(game.Terrain, Layer(Peak.Boulders, "boulder", loose, 90, .9f), Layer(Peak.Stones, "stone", loose, 70, .7f),
             new FoliageLayer(Peak.Pebbles, new FoliageLevel(0, Rock("stone-1", bare)), new FoliageLevel(.004f, Rock("stone-2", bare))) { Reach = 26, Dense = .45f, Tilt = 1, ShadowReach = 0 }) { Background = true };
 
-        // One cliff, set beside itself at other angles. A turn by half a circle shows its other end up, never a mirror image.
-        Mesh near = Rock("wall-0", wall), middle = Rock("wall-1", wall), low = Rock("wall-2", wall);
-        _walls = [(near, middle, CreateTranslation(0, Peak.Rock, 0))];
-        foreach (var (x, y, z, scale, turn, over) in ((float, float, float, float, float, bool)[])
-            [(-9.8f, -1.3f, -.5f, 1.30f, .20f, false), (9.4f, -1.9f, -.5f, 1.05f, -.22f, false), (-20.5f, -3.4f, -3.6f, 1.15f, .42f, false), (20, -4.6f, -4, 1.62f, -.46f, false),
-             (-6.6f, -1.6f, -2.1f, 1.12f, .55f, false), (6.8f, -1.8f, -2.2f, 1.14f, -.6f, false), (-31, -9, -10, 1.6f, .8f, false), (31.5f, -10, -11, 1.6f, -.85f, false)])
+        var cliff = assets.Surface("cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("tone", new Vector4(1, .40f, 1, 0));
+        foreach (string name in (ReadOnlySpan<string>)["blocks", "slabs"])
+            cliff = cliff.With(name, Scenes.Picture(name + ".jpg")).With(name + "relief", Scenes.Picture(name + "-relief.jpg"));
+        const int Strips = 8;
+        int strip = (Wall.Columns - 1) / Strips;
+        _walls = [.. Enumerable.Range(0, Strips).AsParallel().AsOrdered().Select(i =>
         {
-            var place = (over ? CreateTranslation(0, -5.06f, 0) * CreateRotationZ(PI) * CreateTranslation(0, 5.06f, 0) : Identity) * CreateScale(scale) * CreateRotationZ(-.011f * Clamp(x)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Rock + y, z);
-            _still.Add(new(Abs(x) < 15 ? middle : low, [new(place, Vector4.One)]) { Id = "flank" });
-        }
-        // Outcrops: the largest boulders, stretched and set deep into the ground.
-        Mesh crag = Rock("boulder-0", loose), slab = Rock("stone-0", loose);
+            Mesh[] levels = [.. ((ReadOnlySpan<int>)[1, 2, 4, 8]).ToArray().Select(step => Wall.Cut(i * strip, (i + 1) * strip, step, cliff))];
+            return (levels, levels[3].Vertices.Min(v => v.Position.X), levels[3].Vertices.Max(v => v.Position.X));
+        })];
+        // Outcrops: the largest boulders, set deep into the ground.
+        Mesh crag = Rock("crag-0", loose), slab = Rock("slab-0", loose);
         var size = Extent(crag);
         var flat = Extent(slab);
         var crags = new List<Instance>();
@@ -70,16 +73,17 @@ internal sealed class View
             [(-5.7f, 2.0f, 2.9f, 2.4f, .6f), (6.0f, 2.2f, 3.2f, 2.0f, 2.3f), (-12.5f, 6, 5, 3.4f, 4), (12.5f, 8, 5.4f, 3.6f, 1), (-10, 17, 4, 2.4f, 5.2f), (10.5f, 25, 4.6f, 3, 3.1f),
              (-11.5f, 36, 5, 3.2f, .3f), (11.5f, 43, 4.4f, 2.6f, 2), (-10.5f, -8, 3.8f, 2.6f, 1.7f), (-11.5f, -20, 4.4f, 3, 4.4f), (12.5f, -17, 4.4f, 3, .9f), (5.8f, -34, 4, 2.4f, 2.8f),
              (-5.5f, -34.5f, 4, 2.2f, 5.7f), (13.5f, -6, 4, 2.4f, 3.6f), (5.9f, -3.5f, 3.2f, 2.6f, 4.2f), (8.8f, -4.4f, 4, 3, .7f), (-14, 27, 5, 3.6f, 1.4f), (14.5f, 34, 5, 3.8f, 5.1f)])
-            crags.Add(new(CreateScale(wide / size.X, high / size.Y, wide * .8f / size.Z) * CreateRotationZ(.16f * Sin(turn * 3)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .18f * high, z), Vector4.One));
+            crags.Add(new(CreateScale(wide / size.X) * CreateScale(1, Math.Clamp(high / size.Y / (wide / size.X), .8f, 1.3f), 1) * CreateRotationZ(.16f * Sin(turn * 3)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .18f * high, z), Vector4.One));
         foreach (var (x, z, wide, high, turn) in ((float, float, float, float, float)[])
             [(-3.5f, 2.9f, 1.5f, .8f, .4f), (4.2f, 3.2f, 1.7f, .7f, 2.1f), (-7.5f, 11, 2.2f, 1.2f, 3.3f), (7.6f, 16, 2.4f, 1.1f, 5), (-8.2f, 28, 2.6f, 1.3f, 1.2f), (6.9f, 35, 2, 1.1f, 4.1f), (-6.6f, 46, 2, 1, 2.9f), (7.4f, 5, 2.2f, 1.2f, 1.1f),
              (5.0f, -2.6f, 1.6f, 1.2f, 2.6f), (-5.5f, -5, 1.6f, .8f, .8f), (8, -8.5f, 2.2f, 1, 3.9f), (-6.9f, -14, 2.4f, 1, 2.2f), (7.9f, -24, 2.2f, 1, 5.5f), (-2.6f, -30, 1.8f, .8f, .2f)])
-            slabs.Add(new(CreateScale(wide / flat.X, high / flat.Y, wide * .7f / flat.Z) * CreateRotationX(.2f * Sin(turn * 5)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .12f * high, z), Vector4.One));
+            slabs.Add(new(CreateScale(wide / flat.X) * CreateScale(1, Math.Clamp(high / flat.Y / (wide / flat.X), .8f, 1.3f), 1) * CreateRotationX(.2f * Sin(turn * 5)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .12f * high, z), Vector4.One));
         _still.Add(new(crag, [.. crags]) { Id = "crags" });
         _still.Add(new(slab, [.. slabs]) { Id = "slabs" });
-        _still.Add(new(Land(assets.Surface("land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))), [new(Identity, Vector4.One)]) { Passes = RenderPass.Color, Id = "land" });
+        foreach (var part in Range.Build(assets.Surface("land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f)).With("strata", Scenes.Ground("strata"))))
+            _still.Add(new(part, [new(Identity, Vector4.One)]) { Passes = RenderPass.Color, Id = "land" });
         _still.Add(new(Sea(assets.Surface("cloud").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { Scatter = new(.5f, .5f, .5f), ScatterDepth = 2 })), [new(CreateTranslation(0, Peak.Clouds, 0), Vector4.One)]) { Passes = RenderPass.Color, Id = "clouds" });
-        _still.Add(Cairn(Rock("stone-0", bare)));
+        _still.Add(Cairn(Rock("slab-1", bare)));
 
         // The pole is weathered wood, and its lines are hemp.
         var tube = Tube();
@@ -96,6 +100,9 @@ internal sealed class View
         _figure = Climber.Dress(_pose, assets);
         _cloths = [.. game.Clothes.Pieces.Select(p => Shade(p.Cut, Climber.Cloth(Climber.Model.Parts[p.Part].Name, assets)))];
         _flag = Shade(game.Clothes.FlagCut, Climber.Cloth("canvas", assets, new(Emblem(), Anisotropy: 8)).With("look", new Vector4(4, 1.1f, .85f, 1.2f)).With("tint", new Vector4(1, 1, 1, .9f)).With("wear", new Vector4(0, .5f, 0, 0)));
+        _print = Patch(assets.Surface("track").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)), .075f, .16f);
+        _puff = Patch(assets.Surface("puff").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { Scatter = new(.5f, .5f, .5f), ScatterDepth = 1 }), 1, 1);
+        _flakes = Flakes(assets.Surface("flake").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)));
         _hair = Climber.Hair(assets, 1);
         _hairFar = Climber.Hair(assets, .3f);
         Invert(Dress.World([.. Climber.Model.Bones], Climber.Head), out _headAtRest);
@@ -113,7 +120,7 @@ internal sealed class View
 
     private static Mesh Rock(string name, ShaderMaterial shading)
     {
-        var bare = Scenes.Load(name.StartsWith("wall", StringComparison.Ordinal) ? "cliff" : "rocks").Primitives.Single(p => p.MeshName == name).Mesh;
+        var bare = Scenes.Load(name.StartsWith("crag", StringComparison.Ordinal) ? "crags" : "rocks").Primitives.Single(p => p.MeshName == name).Mesh;
         return new(bare.Vertices, bare.Indices) { Shading = shading, Material = bare.Material, Maps = bare.Maps, Uv1 = bare.Uv1 };
     }
 
@@ -143,11 +150,11 @@ internal sealed class View
         _scene.Batches.Clear();
         _scene.ViewProjection = camera.ViewProjection(aspect, .08f, Far);
         _scene.CameraShot = shot;
-        _scene.Lighting = new(Lighting.DirectionalShadow(camera.Eye, sky.LightDirection, 60), new(camera.Eye, seconds), new(sky.LightDirection, 1), default, new(Air(1), .000055f));
-        _scene.HazeAway = Air(-1);
+        _scene.Lighting = new(Lighting.DirectionalShadow(camera.Eye, sky.LightDirection, 60), new(camera.Eye, seconds), new(sky.LightDirection, 1), default, new(Haze(1), .000055f));
+        _scene.HazeAway = Haze(-1);
 
         // The air takes the color of the sky above the horizon, on the side of the sun and across from it.
-        Vector3 Air(float side)
+        Vector3 Haze(float side)
         {
             var toward = sky.SunDirection with { Y = 0 } * side;
             var light = sky.Radiance(Vector3.Normalize(Vector3.Normalize(toward) + new Vector3(0, .07f, 0)));
@@ -171,12 +178,111 @@ internal sealed class View
         for (int i = _scene.Batches.Count - 1; i >= first; i--)
             if (_scene.Batches[i].Passes == RenderPass.Shadow) _scene.Batches.RemoveAt(i);
         _stones.Append(_scene);
-        foreach (var (near, middle, place) in _walls)
-            _scene.Batches.Add(new(Vector3.Distance(camera.Eye, new(0, Math.Clamp(camera.Eye.Y, Peak.Rock, Peak.Crest), 0)) < 13 ? near : middle, [new(place, Vector4.One)]) { Id = "wall" });
+        foreach (var (levels, from, to) in _walls)
+        {
+            var eye = camera.Eye - new Vector3(0, Peak.Rock, 0);
+            float near = Vector3.Distance(eye, new(Math.Clamp(eye.X, from, to), Math.Clamp(eye.Y, 0, 10), Wall.Body(Math.Clamp((from + to) / 2, -10, 10), 5)));
+            _scene.Batches.Add(new(levels[near < 6 ? 0 : near < 16 ? 1 : near < 40 ? 2 : 3], [new(CreateTranslation(0, Peak.Rock, 0), Vector4.One)]) { Id = "wall" });
+        }
+        _globals["sunward"] = new(sky.SunDirection, 0);
         _scene.Batches.AddRange(_still);
+        Air(game, camera, wind, (float)tick, blend);
         Climbing(game, climber, wind, camera, away, blend);
         Interface(game, aspect, tick);
         return _scene;
+    }
+
+    // ---- What the wind carries
+
+    private void Air(ProjectGame game, CameraPose camera, WindField wind, float tick, float blend)
+    {
+        float seconds = tick / 60, gale = game.Gale(), strength = Math.Clamp((gale - .45f) / .6f, .12f, 1);
+        // Air moves on evenly, and gusts only sway what it carries, so that a seek finds every flake where it was.
+        var carried = new Vector3(-5.2f, -.35f, -1.4f) * seconds;
+        _globals["blown"] = new(carried, strength);
+        var eye = camera.Eye;
+        _scene.Batches.Add(new(_flakes, [new(Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "flakes" });
+
+        var prints = new List<Instance>();
+        foreach (var p in game.Prints)
+        {
+            float age = tick - p.Tick;
+            // A boot covers its print until it lifts, and the wind fills it in time.
+            float fresh = Math.Clamp(age / 8, 0, 1) * (1 - .75f * Math.Clamp((age - 900) / 2400, 0, 1));
+            if (Vector3.DistanceSquared(p.At, eye) > 900) continue;
+            float d = .12f, slopeX = (Peak.Height(p.At.X + d, p.At.Z) - Peak.Height(p.At.X - d, p.At.Z)) / (2 * d), slopeZ = (Peak.Height(p.At.X, p.At.Z + d) - Peak.Height(p.At.X, p.At.Z - d)) / (2 * d);
+            var up = Vector3.Normalize(new(-slopeX, 1, -slopeZ));
+            var ahead = Vector3.Normalize(new Vector3(Sin(p.Heading), 0, -Cos(p.Heading)) - up * Vector3.Dot(up, new(Sin(p.Heading), 0, -Cos(p.Heading))));
+            var side = Vector3.Cross(ahead, up) * (p.Left ? -1 : 1);
+            prints.Add(new(new(side.X, side.Y, side.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, up.X, up.Y, up.Z, 0, p.At.X, p.At.Y + .004f, p.At.Z, 1), new(p.Snow, fresh, Peak.Pick(p.At, 3), 1)));
+        }
+        if (prints.Count > 0) _scene.Batches.Add(new(_print, [.. prints]) { Passes = RenderPass.Transparent, Id = "prints" });
+
+        var puffs = new List<Instance>();
+        foreach (var p in game.Puffs)
+        {
+            float age = (tick - p.Tick) / 60, left = 1 - age / p.Life;
+            if (age < 0 || left <= 0) continue;
+            // Drag slows it, and then it goes with the wind.
+            float slow = (1 - Exp(-4.5f * age)) / 4.5f;
+            var at = p.At + p.Way * slow + p.Wind * (age - slow) * .55f - new Vector3(0, p.Fall * .5f * age * age, 0);
+            float size = p.Size * (1 + 5.5f * Sqrt(age));
+            puffs.Add(new(CreateScale(size) * CreateTranslation(at), new(p.Thick * left * left * Math.Clamp(age * 22, 0, 1), .7f, Peak.Pick(p.At + new Vector3(p.Tick), 4), 0)));
+        }
+        // Streamers of snow off the ground, each in its own cell of the air around the camera.
+        for (int i = 0; i < 44; i++)
+        {
+            float a = Peak.Pick(new(i * 3.1f, 0, 1), 11), b = Peak.Pick(new(i * 1.7f, 0, 5), 12), c = Peak.Pick(new(i * 2.3f, 0, 9), 13);
+            const float Room = 34;
+            float x = a * Room + carried.X * (.75f + .4f * c), z = b * Room + carried.Z * (.75f + .4f * c);
+            x = eye.X + Ring.Mod(x - eye.X, Room) - Room / 2;
+            z = eye.Z + Ring.Mod(z - eye.Z, Room) - Room / 2;
+            float rim = 1 - Math.Clamp((Max(Abs(x - eye.X), Abs(z - eye.Z)) / (Room / 2) - .6f) / .4f, 0, 1), snow = Peak.Snow(x, z), high = .16f + .34f * c;
+            if (rim * snow < .05f || z > Peak.Edge(x) - .4f && z < 4) continue;
+            puffs.Add(new(CreateScale(2.2f + 2.6f * b, high, 1) * CreateTranslation(x, Peak.Height(x, z) + high * .45f, z), new(.62f * rim * snow * strength * (.4f + .6f * a), .9f, a, 1)));
+        }
+        if (puffs.Count > 0)
+        {
+            puffs.Sort((p, q) => Vector3.DistanceSquared(q.Model.Translation, eye).CompareTo(Vector3.DistanceSquared(p.Model.Translation, eye)));
+            _scene.Batches.Add(new(_puff, [.. puffs]) { Passes = RenderPass.Transparent, SoftDistance = .25f, Id = "puffs" });
+        }
+        // Banks of cloud lie between the mountains.
+        var banks = new List<Instance>();
+        for (int i = 0; i < 26; i++)
+        {
+            float a = Peak.Pick(new(i * 5.3f, 0, 2), 21), b = Peak.Pick(new(i * 4.1f, 0, 7), 22), c = Peak.Pick(new(i * 7.7f, 0, 3), 23);
+            float turn = i * Tau / 26 + a * .2f + seconds * .0006f, r = 900 + 2600 * b;
+            banks.Add(new(CreateScale(260 + 420 * c + r * .06f, 26 + 44 * a, 1) * CreateTranslation(Sin(turn) * r, Peak.Clouds + 4 + 60 * c * a, Cos(turn) * r), new(.42f + .25f * b, .8f, b, 1)));
+        }
+        banks.Sort((p, q) => q.Model.Translation.LengthSquared().CompareTo(p.Model.Translation.LengthSquared()));
+        _scene.Batches.Add(new(_puff, [.. banks]) { Passes = RenderPass.Transparent, SoftDistance = 60, Id = "banks" });
+    }
+
+    /// <summary>A flat card. Its texture coordinates are its places, in its own units.</summary>
+    private static Mesh Patch(ShaderMaterial shading, float wide, float high)
+    {
+        Vertex At(float x, float y) => new(new(x * wide, y * high, 0), Vector3.UnitZ, Vector4.One, new(x * wide, y * high));
+        return new([At(-1, -1), At(1, -1), At(1, 1), At(-1, 1)], [0, 1, 2, 0, 2, 3]) { Shading = shading };
+    }
+
+    private static Mesh Flakes(ShaderMaterial shading)
+    {
+        const int Count = 5200;
+        var vertices = new Vertex[Count * 4];
+        var indices = new uint[Count * 6];
+        for (int i = 0; i < Count; i++)
+        {
+            float R(int k) => Peak.Pick(new(i * .731f, 0, i * .117f + k * 9.7f), 40 + k);
+            var own = new Vector4(R(0), R(1), R(2), R(3));
+            for (int k = 0; k < 4; k++)
+            {
+                var at = new Vector2(k is 1 or 2 ? 1 : -1, k > 1 ? 1 : -1);
+                vertices[i * 4 + k] = new(new(at, 0), Vector3.UnitZ, own, at);
+            }
+            uint b = (uint)i * 4;
+            ((uint[])[b, b + 1, b + 2, b, b + 2, b + 3]).CopyTo(indices, i * 6);
+        }
+        return new(vertices, indices) { Shading = shading };
     }
 
     private void Climbing(ProjectGame game, Moment m, WindField wind, CameraPose camera, float away, float blend)
@@ -286,32 +392,9 @@ internal sealed class View
         return new(vertices, [.. indices]);
     }
 
-    private static readonly TerrainNoise Peaks = new(9, 0, new TerrainLayer(1500, 620, 7, Ridged: true));
-
-    // Mountains that stand out of the clouds, on a ring around the ridge.
-    private static Mesh Land(ShaderMaterial shading)
-    {
-        const int Turns = 720, Rings = 170;
-        var points = new Vector3[(Turns + 1) * Rings];
-        Parallel.For(0, Rings, j =>
-        {
-            float r = 480 * Pow(17, j / (Rings - 1f));
-            for (int i = 0; i <= Turns; i++)
-            {
-                var (sin, cos) = SinCos(i % Turns * Tau / Turns);
-                float x = sin * r, z = cos * r, near = Math.Clamp((r - 480) / 1500, 0, 1);
-                // Leave the sunrise a gap to come through.
-                float gap = Exp(-Pow(Ring.Wrap(i * Tau / Turns - PI / 2 - .05f) / .30f, 2));
-                float high = Peaks.Height(x + 700, z - 300) * (.35f + .65f * near) - 330 + 210 * near * (1 - .75f * gap) - 170 * gap;
-                points[j * (Turns + 1) + i] = new(x, high, z);
-            }
-        });
-        return Sheet(points, Turns + 1, Rings, shading);
-    }
-
     private static Mesh Sea(ShaderMaterial shading)
     {
-        const int Turns = 256, Rings = 190;
+        const int Turns = 768, Rings = 420;
         var points = new Vector3[(Turns + 1) * Rings];
         for (int j = 0; j < Rings; j++)
             for (int i = 0; i <= Turns; i++)

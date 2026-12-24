@@ -9,9 +9,9 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 640, Height = 360, Bars = 97, End = 6073;
+const int Width = 640, Height = 360, Bars = 97, End = 6953;
 // The ridge at sunrise and her face.
-int[] shots = [1400, 4180];
+int[] shots = [1400, 4720];
 
 return await Check.Run(async () =>
 {
@@ -20,9 +20,10 @@ return await Check.Run(async () =>
     var output = RenderProbe.OutDirectory([.. args.Where(a => a != "--headless")], "tests/expedition-smoke.cs");
     var frames = Headless(project, scratch.Path);
     TakeOver(project, scratch.Path, frames);
+    OtherLines(project, scratch.Path, frames);
     if (args.Contains("--headless"))
     {
-        Console.WriteLine($"Passed The Expedition headless: {End} ticks and seven ways to take over.");
+        Console.WriteLine($"Passed The Expedition headless: {End} ticks, seven ways to take over and four other lines up the cliff.");
         return;
     }
 
@@ -92,8 +93,8 @@ static JsonArray Headless(string project, string folder)
         planted = (int)Num(state, "contact", "planted");
     }
     var last = State(frames, End);
-    double slip = Num(last, "contact", "slip"), gap = Num(last, "contact", "gap"), hold = Num(last, "contact", "hold"), stretch = Num(last, "cloth", "stretch");
-    Check.That(planted > 2000 && slip < .005 && gap < .045 && hold < .01, last["contact"]);
+    double slip = Num(last, "contact", "slip"), gap = Num(last, "contact", "gap"), hold = Num(last, "contact", "hold"), inside = Num(last, "contact", "inside"), stretch = Num(last, "cloth", "stretch");
+    Check.That(planted > 2000 && slip < .005 && gap < .045 && hold < .01 && inside < .03, last["contact"]);
     Check.That(stretch < .06, last["cloth"]);
     var (step, turn) = Camera(frames, 0, End);
     Check.That(step < .14 && turn < .05 && (int)last["camera"]!["cuts"]! == 0, last["camera"]);
@@ -101,9 +102,45 @@ static JsonArray Headless(string project, string folder)
     Check.That(new[] { "strain", "wonder", "smile" }.All(faces.Contains), string.Join(' ', faces));
     foreach (var (shape, least) in new[] { ("smile", .4), ("wonder", .3), ("blink", .8), ("strain", .3) })
         Check.That(Enumerable.Range(0, End + 1).Max(t => Num(State(frames, t), "face", shape)) > least, shape);
-    Console.WriteLine($"Feet slip {slip * 1000:0} mm and stay within {gap * 100:0.0} cm of the ground in {planted} contacts, hands and boots within {hold * 1000:0} mm of their holds");
+    Console.WriteLine($"Feet slip {slip * 1000:0} mm and stay within {gap * 100:0.0} cm of the ground in {planted} contacts, hands and boots within {hold * 1000:0} mm of their holds, and the body at most {inside * 100:0.0} cm in the rock");
     Console.WriteLine($"At most {stretch:P1} of a garment's edges stretch by half, and the camera moves at most {step * 100:0} cm and {turn:0.000} rad in a tick without a cut");
     return frames;
+}
+
+// The rock is the same everywhere, so she has to get up along any line, not only along the recorded one.
+static void OtherLines(string project, string folder, JsonArray route)
+{
+    int begins = Enumerable.Range(0, End).First(t => Mode(route, t) == "climb") + 1;
+    (string Name, Func<int, (double X, double Y)> Stick)[] lines =
+    [
+        ("left", t => (t < 500 ? -1 : 0, 1)), ("right", t => (t < 500 ? 1 : 0, 1)), ("zigzag", t => (t / 260 % 2 == 0 ? .8 : -.8, .8)),
+        // Up, down again for a while, and across with pauses.
+        ("doubts", t => t % 900 < 500 ? (0, 1) : t % 900 < 640 ? (0, -1) : t % 900 < 700 ? (0, 0) : (-.7, .4)),
+    ];
+    Parallel.ForEach(lines, new ParallelOptions { MaxDegreeOfParallelism = 3 }, line =>
+    {
+        int until = begins + 4200;
+        var inputs = new JsonArray();
+        for (int tick = 1; tick <= until; tick++)
+        {
+            var input = route[Math.Min(tick, begins)]!["input"]!.DeepClone().AsObject();
+            if (tick >= begins)
+            {
+                (input["lookX"], input["lookY"]) = (0, 0);
+                (input["moveX"], input["moveY"]) = line.Stick(tick - begins);
+            }
+            inputs.Add(new JsonObject { ["tick"] = tick, ["input"] = input });
+        }
+        string replay = Path.Combine(folder, $"line-{line.Name}.json"), trace = Path.Combine(folder, $"climbed-{line.Name}.json");
+        File.WriteAllText(replay, inputs.ToJsonString());
+        Cli.Json(["run", "--project", project, "--no-build", "--replay", replay, "--until", $"{until}", "--save", trace]);
+        var frames = JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
+        int top = Enumerable.Range(begins, until - begins).FirstOrDefault(t => (bool)State(frames, t)["climber"]!["topped"]!);
+        var state = State(frames, top == 0 ? until : top);
+        double hold = Num(state, "contact", "hold"), inside = Num(state, "contact", "inside");
+        Console.WriteLine($"Line '{line.Name}': on top after {(top - begins) / 60.0:0} s, holds within {hold * 1000:0} mm, the body at most {inside * 100:0.0} cm in the rock");
+        Check.That(top > 0 && hold < .01 && inside < .08, $"{line.Name}: {state["climber"]} {state["contact"]}");
+    });
 }
 
 // Give the player's stick a push at another moment of the close-up each time.

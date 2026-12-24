@@ -6,9 +6,10 @@ import glob, io, json, os, struct, sys
 import numpy as np
 from PIL import Image, ImageFilter
 
-MODELS = {'mountainside': '2k', 'namaqualand_boulder_02': '1k', 'boulder_01': '1k'}
-PICTURES = dict.fromkeys(['rocks_ground_02', 'gray_rocks', 'rocks_ground_05', 'snow_02', 'caban', 'brown_leather'], '2k') \
-    | dict.fromkeys(['knitted_fleece', 'hessian_230', 'wool_boucle', 'poly_wool_herringbone'], '1k')
+MODELS = dict.fromkeys(['namaqualand_boulder_03', 'namaqualand_boulder_04', 'namaqualand_boulder_05', 'namaqualand_boulder_06'], '4k')
+PICTURES = dict.fromkeys(['marble_cliff_03', 'marble_cliff_05', 'marble_cliff_06', 'rock_face_03', 'gray_rocks'], '4k') \
+    | dict.fromkeys(['rocks_ground_02', 'snow_02', 'caban', 'brown_leather'], '2k') \
+    | dict.fromkeys(['hessian_230', 'wool_boucle', 'poly_wool_herringbone'], '1k')
 
 
 def fetch(folder):
@@ -26,10 +27,6 @@ def fetch(folder):
         scene = files['gltf'][size]['gltf']
         save(f'{name}/{name}.gltf', scene['url'])
         for path, item in scene['include'].items(): save(f'{name}/{path}', item['url'])
-        # The cliff fills the picture, so its color and slopes are finer.
-        if name == 'mountainside':
-            for path, item in files['gltf']['4k']['gltf']['include'].items():
-                if 'diff' in path or 'nor_gl' in path: save(f'{name}4/{os.path.basename(path)}', item['url'])
     for name, size in PICTURES.items():
         files = json.loads(get(f'https://api.polyhaven.com/files/{name}'))
         for kind in ('Diffuse', 'nor_gl', 'Rough', 'Displacement'):
@@ -124,26 +121,30 @@ def tuned(im, mean, hue, contrast=1.0):
     return Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8))
 
 
-# rock: model, size of its color, normal and surface pictures, mean light, share of its own hue
-ROCKS = {'wall': ('mountainside4', 'mountainside', 4096, 2048, 1024, .17, .55), 
-         'boulder': ('namaqualand_boulder_02', None, 2048, 2048, 1024, .18, .4), 'stone': ('boulder_01', None, 1024, 1024, 512, .19, .5)}
-# The cliff has a file of its own, because the engine decodes at most 128 MiB of pictures for one file.
-files = {'cliff': Glb(), 'rocks': Glb()}
-for name, (model, packed, color, normal, surface, mean, hue) in ROCKS.items():
-    z = np.load(f'{SHAPES}/{name}.npz')
-    g = files['cliff' if name == 'wall' else 'rocks']
-    m = g.material(name, tuned(of(model, 'diff', color), mean, hue), of(model, 'nor_gl', normal), of(packed or model, 'arm', surface))
-    for level in sorted({k.split('/')[0] for k in z.files}):
-        g.mesh(f'{name}-{level}', [(*(z[f'{level}/{k}'] for k in ('p', 'n', 'uv', 't')), None, m)])
-for name, g in files.items(): g.save(f'{OUT}/{name}.glb')
+# file: rock: model, size of its color, normal and surface pictures, mean light, share of its own hue. The engine decodes at most
+# 128 MiB of pictures for one file.
+FILES = {
+    'crags': {'crag': ('namaqualand_boulder_04', 4096, 2048, 1024, .19, .50)},
+    'rocks': {'boulder': ('namaqualand_boulder_03', 2048, 2048, 1024, .19, .42), 'slab': ('namaqualand_boulder_05', 2048, 2048, 1024, .20, .35),
+              'stone': ('namaqualand_boulder_06', 2048, 1024, 1024, .18, .40)},
+}
+for file, rocks in FILES.items():
+    g = Glb()
+    for name, (model, color, normal, surface, mean, hue) in rocks.items():
+        z = np.load(f'{SHAPES}/{name}.npz')
+        m = g.material(name, tuned(of(model, 'diff', color), mean, hue), of(model, 'nor_gl', normal), of(model, 'arm', surface))
+        for level in sorted({k.split('/')[0] for k in z.files}):
+            g.mesh(f'{name}-{level}', [(*(z[f'{level}/{k}'] for k in ('p', 'n', 'uv', 't')), None, m)])
+    g.save(f'{OUT}/{file}.glb')
 
-# picture of the ground: source, mean light, share of its own hue, contrast
-GROUND = {'scree': ('rocks_ground_02', .17, .5, 1), 'stones': ('gray_rocks', .19, .4, 1.05), 'bedrock': ('rocks_ground_05', .20, .5, .9), 'snow': ('snow_02', .74, .1, .8)}
-for name, (source, mean, hue, contrast) in GROUND.items():
-    a = tuned(Image.open(glob.glob(f'{SOURCES}/{source}/Diffuse.*')[0]).convert('RGB').resize((1024, 1024), Image.LANCZOS), mean, hue, contrast)
-    a.save(f'{OUT}/{name}.jpg', quality=86)
-    h = np.asarray(Image.open(glob.glob(f'{SOURCES}/{source}/Displacement.*')[0])).astype(float)
+# picture that repeats: source, size, mean light, share of its own hue, contrast. Its height goes to a second picture.
+GROUND = {'scree': ('rocks_ground_02', 2048, .17, .5, 1), 'stones': ('gray_rocks', 2048, .19, .4, 1.05), 'grain': ('rock_face_03', 2048, .19, .35, 1.05),
+          'strata': ('marble_cliff_05', 2048, .20, .5, 1.25), 'snow': ('snow_02', 2048, .74, .1, .8)}
+for name, (source, size, mean, hue, contrast) in GROUND.items():
+    a = tuned(Image.open(glob.glob(f'{SOURCES}/{source}/Diffuse.*')[0]).convert('RGB').resize((size, size), Image.LANCZOS), mean, hue, contrast)
+    a.save(f'{OUT}/{name}.jpg', quality=84)
+    h = np.asarray(Image.open(glob.glob(f'{SOURCES}/{source}/Displacement.*')[0])).astype(np.float32)
     h = h if h.ndim == 2 else h[..., 0]
     low, high = np.percentile(h, (1, 99))
-    h = Image.fromarray((np.clip((h - low) / (high - low), 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)
+    h = Image.fromarray((np.clip((h - low) / (high - low), 0, 1) * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS)
     h.convert('RGB').save(f'{OUT}/{name}-height.jpg', quality=88)

@@ -6,13 +6,13 @@ namespace MantisProject;
 
 /// <summary>
 /// The lie of the land: a stony ridge that climbs to the foot of a cliff, and a summit with a cairn above it. -Z leads up. The
-/// scanned cliff stands at the origin, and everything falls away into the clouds. A pure function of the position.
+/// cliff stands at the origin, and everything falls away into the clouds. A pure function of the position.
 /// </summary>
 internal static class Peak
 {
     /// <summary>Height of the foot of the cliff. The walk starts near zero.</summary>
     public const float Foot = 9;
-    /// <summary>Where the lowest rock of the scan stands, a little below the ground.</summary>
+    /// <summary>Where the coordinates of the cliff begin, a little below the ground.</summary>
     public const float Rock = Foot - .35f;
     /// <summary>The ground on top.</summary>
     public const float Crest = Rock + 10.15f;
@@ -36,8 +36,8 @@ internal static class Peak
     /// <summary>Where the cliff ends and the summit begins.</summary>
     public static float Edge(float x)
     {
-        float aside = -3.4f - .06f * Max(0, Abs(x) - 5) * Abs(x) * .3f;
-        return float.Lerp(Wall.Back(x), Max(aside, -30), Smooth(4, 4.9f, Abs(x)));
+        float most = Math.Clamp(x, -Wall.Half, Wall.Half);
+        return Max(Wall.Back(most) - .4f * Abs(x - most), -30);
     }
 
     public static float Aside(float x, float z)

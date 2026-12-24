@@ -35,12 +35,12 @@ internal static class Route
         Go(Peak.Way[5], 1.4, .02, .30);
         Go(new(.45f, 2.0f), 1.2, 0, .32);
         // The climb. The camera comes round to the side of the sun.
-        Stick(180, 0, 1, -.55, .30);
-        Stick(300, .15, 1, -.95, .10);
-        Stick(110, 1, .35, -.6, .12);
-        Stick(220, -.1, 1, .55, .05);
-        Stick(130, -.9, .5, .85, -.10);
-        Stick(230, .05, 1, .45, -.25);
+        Stick(300, 0, 1, -.55, .30);
+        Stick(430, .15, 1, -.95, .10);
+        Stick(160, 1, .35, -.6, .12);
+        Stick(330, -.1, 1, .55, .05);
+        Stick(190, -.9, .5, .85, -.10);
+        Stick(640, .05, 1, .45, -.25);
         Wait(130, .3, -.05);
         // From the edge to the outlook.
         (_x, _z) = (.37, -.98);

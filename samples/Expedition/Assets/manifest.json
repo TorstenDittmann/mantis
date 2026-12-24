@@ -3,15 +3,19 @@
     "ui": "Prepared/5918d9ccfd6daac5a12c40cfa731df7fb68458c5a1b1d0df88159a59662423e6.ttf"
   },
   "surfaces": {
-    "cloth": "Prepared/8b77770c4f0b83c377aed9ebc85e342f90e871ab69492129bff2fb986ad1106b.surface",
-    "cloud": "Prepared/e145bf65cc774818e8534e953f1edb8463148804056f0533cfd87694997f969e.surface",
-    "eyes": "Prepared/8a9795ef65eabc90cdc6e03a541fa9530f9480a13a0141708eac908e206f9a5e.surface",
-    "ground": "Prepared/c77605693d64fd820a83d340989da4f0a7247877227cdb0b9ab925937273517a.surface",
-    "hair": "Prepared/557f9714f55c85acbed4000c4217c240058fe4f8c7976b221d69132813a7d304.surface",
-    "land": "Prepared/f84e210dbb005de7edcba8f59142a46f2f8af299440708d607e62655e48278d0.surface",
-    "painted": "Prepared/c86b95ef5e079387111f919fa12651b111ee9f5863a5223e8cc8a1e8ffa8b918.surface",
-    "rock": "Prepared/f94ff3c8cba7dbe58cf12cf7b69189d4bc2c6f1c6c3df42af86cf3dd0bcd459a.surface",
-    "skin": "Prepared/b2f7fd0247194ae6c91a59301bd5755e82286c2332bcad2d952f5f15d702e987.surface"
+    "cliff": "Prepared/2ef772d6f9f64f65221b087635528ec2fc025515145438b73e657dca279bd0f7.surface",
+    "cloth": "Prepared/8726e04c38ad30476795e0e99d938dfe0db8dc464b3584f1f8736c21cd967440.surface",
+    "cloud": "Prepared/4cdaf92dc2ebfab9b191fc745f2cf236cf65c491592cc1968d5e8e99d8ab64d5.surface",
+    "eyes": "Prepared/c046b593e8443f0048208865698a4fd0f0b954289f71a64d47209e418fa98cb3.surface",
+    "flake": "Prepared/7f883ff1087d3c80ac9e41403018d18d8711ff078d93b2fa31aaf61a59b96724.surface",
+    "ground": "Prepared/a50f8f1582c2812b9119edb62cb0f6dd57b476ab006896973b442d119eee53a7.surface",
+    "hair": "Prepared/73167dc27fab9f0ee3bd65dd90dcc24eb7ca16ac9311d3ea77405274138ee91d.surface",
+    "land": "Prepared/578425b33cde9bb34d7cb257a404c37696a1c0fc2a8e031eefcc9265ccdd6a43.surface",
+    "painted": "Prepared/a7b4b6d3e89f86a2e421dcaea9656adb3d6c2b75c98dad63f4c762148ff2a2f0.surface",
+    "puff": "Prepared/0cae075af954ddff76956485740bbabca6fa62d3a4a0fe30823f72dd5882ba77.surface",
+    "rock": "Prepared/1558ccf723d3097b4c4fe264794b49f1f287d84f8ba4fd94965cf37af1480b4a.surface",
+    "skin": "Prepared/90965f97124e42efa9730661a62f7e00de3d022ff46fbd8e9724d36fcc2a7c9a.surface",
+    "track": "Prepared/d9bb1d6efc2570521a4208e12960824086cc153b1cc11e067361009301c7366b.surface"
   },
   "globals": {
     "breeze": [
@@ -20,6 +24,19 @@
       0,
       0
     ],
-    "drift": "color"
+    "sunward": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "blown": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "drift": "color",
+    "grain": "color"
   }
 }

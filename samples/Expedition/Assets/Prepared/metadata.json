@@ -1,23 +1,33 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "d0a1ce3322f880f11faaae6c16662792a61359034bc76e11c441122447954f75",
+  "fingerprint": "24077090dd7711d4127641edc4ae6c3339121f34cdd15fcd6b24a96f9022ffff",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT",
   "dependencies": {
     "billow.glsl": {
-      "sha256": "40e43eac489791ff6751db39ba05144974629b95a0c371de7091e8d5293809bb",
-      "bytes": 506,
+      "sha256": "6cec2352dac0bfef79e9aeeb64f541d9f2b26cb321e18e79dc1f323e915644ef",
+      "bytes": 1079,
+      "license": null
+    },
+    "blow.glsl": {
+      "sha256": "9c6969c31d1a1e70158e2a585c1ff45773bb0eb22aaebcb1d5fb2bc92000ed4f",
+      "bytes": 1194,
+      "license": null
+    },
+    "cliff.glsl": {
+      "sha256": "7b58ff292c88aa4731abc8afa07f7712d8b25835407f7d5a8747128adc9b5b10",
+      "bytes": 4323,
       "license": null
     },
     "cloth.glsl": {
-      "sha256": "9309cfdb30e01350734bdd42145bbc52337e055393c06a77755e21027b2ad04e",
-      "bytes": 2181,
+      "sha256": "0e35a24333a821e2758a884b6f397d431e3c894c44e87259266625ebc4023b52",
+      "bytes": 2729,
       "license": null
     },
     "cloud.glsl": {
-      "sha256": "1e05eb1574e02f2e2eaffa271299da70ce185fc04f67fe4995b10c5c8a9f2176",
-      "bytes": 990,
+      "sha256": "8572998073af12139d5dd5ff272628d2a296de42dc247be9694a5bf39c734d90",
+      "bytes": 1347,
       "license": null
     },
     "eyes.glsl": {
@@ -25,9 +35,19 @@
       "bytes": 309,
       "license": null
     },
+    "face.glsl": {
+      "sha256": "39d0f8e236f2d5b062e2bfb9de5a8ba6997dcdccc07adebc7f15aa93fe0e6cbf",
+      "bytes": 302,
+      "license": null
+    },
+    "flake.glsl": {
+      "sha256": "577ff625c9a6d4c2b431421383a5485f8b72ed323beba481450cf2df9366d9a6",
+      "bytes": 281,
+      "license": null
+    },
     "ground.glsl": {
-      "sha256": "ca93728ddf6dd2cf9578821e726dda66021cf643c229ca5428f9e51f38e973c4",
-      "bytes": 2905,
+      "sha256": "39a3c1d4813d96343bee3c96beecb0f4c6785ae638093128c43335c464450ab4",
+      "bytes": 4436,
       "license": null
     },
     "hair.glsl": {
@@ -36,13 +56,23 @@
       "license": null
     },
     "land.glsl": {
-      "sha256": "2fc2016310f94615b8ec1316535c52d4aa95fa173a3402382992d14281c92b41",
-      "bytes": 637,
+      "sha256": "85d192c1f713c5c3f2fda0b0a58f0024543956ae2b00ed3a98ea724ac0dc4c68",
+      "bytes": 2026,
+      "license": null
+    },
+    "lay.glsl": {
+      "sha256": "eae1465212a0426748d85ca7c0d09ab7f34b5d17d1c87674a3b2b86c365d5c2d",
+      "bytes": 222,
+      "license": null
+    },
+    "puff.glsl": {
+      "sha256": "7ce6b14b39ebc944b853f09f8f50d91bfcf17ddb244ca12a821b5cc60af706fc",
+      "bytes": 1084,
       "license": null
     },
     "rock.glsl": {
-      "sha256": "924dc91f0a3c4d1af86f9bbf2bbe76dc52cc195ef0e1588b37bc17a80142c258",
-      "bytes": 1717,
+      "sha256": "22a41072ddcdb7c62a6928ca9fc09e55080109951a410dfd48478b1ab06cf795",
+      "bytes": 2279,
       "license": null
     },
     "skin.glsl": {
@@ -51,8 +81,13 @@
       "license": null
     },
     "sway.glsl": {
-      "sha256": "7a08b567f1717c179bd83d1244b36d831fed041c3383e9f698fbda5afb0bd6c6",
-      "bytes": 479,
+      "sha256": "4c6beb5f6ebb1916aa6b74191f3d80a973edf43ab11639ac266978fcb5b4b3af",
+      "bytes": 542,
+      "license": null
+    },
+    "track.glsl": {
+      "sha256": "08232c58c087c0e4ffdc57b68e3dc1ca3391b517da5f7578834dd9eabbf1dc1b",
+      "bytes": 3287,
       "license": null
     },
     "ui.ttf": {
@@ -62,17 +97,21 @@
     }
   },
   "files": {
-    "Prepared/557f9714f55c85acbed4000c4217c240058fe4f8c7976b221d69132813a7d304.surface": "446f8b537b34c8a84b3402baae1ef3b3e680d04819bf4bea59bedd008467255a",
+    "Prepared/0cae075af954ddff76956485740bbabca6fa62d3a4a0fe30823f72dd5882ba77.surface": "ccbd1894509e5330f9fb02ded6dbb12adc979c466ae69692cb9810c5ba513ec3",
+    "Prepared/1558ccf723d3097b4c4fe264794b49f1f287d84f8ba4fd94965cf37af1480b4a.surface": "9a518ee482c266b6e8a79c48531505f1ede53513c3afe8398d157d5f9eb6ee74",
+    "Prepared/2ef772d6f9f64f65221b087635528ec2fc025515145438b73e657dca279bd0f7.surface": "c2df04c8725bd19cf144cffdd1b6137b6808bef1f673919e86aed2bdb0c17f89",
+    "Prepared/4cdaf92dc2ebfab9b191fc745f2cf236cf65c491592cc1968d5e8e99d8ab64d5.surface": "8c18ec07f30b2d94695b0eeb2e905190c0a71a44c57adb440a62ccf354efec26",
+    "Prepared/578425b33cde9bb34d7cb257a404c37696a1c0fc2a8e031eefcc9265ccdd6a43.surface": "b1cbf958e7c1a1475aee592b3f43f140562046a8a78d2f9f99f74a588057f16e",
     "Prepared/5918d9ccfd6daac5a12c40cfa731df7fb68458c5a1b1d0df88159a59662423e6.ttf": "5918d9ccfd6daac5a12c40cfa731df7fb68458c5a1b1d0df88159a59662423e6",
-    "Prepared/8a9795ef65eabc90cdc6e03a541fa9530f9480a13a0141708eac908e206f9a5e.surface": "34585971866e2de84e0fd7e91762bb1d842ae35a1724d25bc124d8000f9c00e3",
-    "Prepared/8b77770c4f0b83c377aed9ebc85e342f90e871ab69492129bff2fb986ad1106b.surface": "4647ca6dda1cee912e7f558efdb8b324ea63d9f086ffc48be41a367b3723a7f6",
-    "Prepared/b2f7fd0247194ae6c91a59301bd5755e82286c2332bcad2d952f5f15d702e987.surface": "f9a88a2678341bcfa9b65b6083eea2a30bc1332af99197354c043c71389edb8a",
-    "Prepared/c77605693d64fd820a83d340989da4f0a7247877227cdb0b9ab925937273517a.surface": "ba84e13b06c332b2a7f0cfe25e1bd6394cf6f3e0aa39b564b9f58a2133a3b0db",
-    "Prepared/c86b95ef5e079387111f919fa12651b111ee9f5863a5223e8cc8a1e8ffa8b918.surface": "bf12d10a4973a8fa7c7d7c2ed2ed6ddbc516a1f884b7594ed4db1063d8a18189",
-    "Prepared/e145bf65cc774818e8534e953f1edb8463148804056f0533cfd87694997f969e.surface": "8816d961717318b2efa5144f6f38b89eef123bbd77057a5f63ca9cbd741267de",
-    "Prepared/f84e210dbb005de7edcba8f59142a46f2f8af299440708d607e62655e48278d0.surface": "aca048f74166c207a4eb2bfaf78ba89eaa5ce775649f7c848d418579fb5163f0",
-    "Prepared/f94ff3c8cba7dbe58cf12cf7b69189d4bc2c6f1c6c3df42af86cf3dd0bcd459a.surface": "cb9d4c712e4d8013a95921f24eefc89c76907d1293eff8a73942167d6974e150",
-    "manifest.json": "8bd1720e3555ec2b4afa194bf2866f0f3262cd6067c9a66b03088349337ff3cf"
+    "Prepared/73167dc27fab9f0ee3bd65dd90dcc24eb7ca16ac9311d3ea77405274138ee91d.surface": "9ddb7bfd04b874d1c980b12811aa7acc0b2b4daac755755a35d9d4f78adfe272",
+    "Prepared/7f883ff1087d3c80ac9e41403018d18d8711ff078d93b2fa31aaf61a59b96724.surface": "b3605ed0dafeb198d564002ed8c43559f9acf3f19221f296d67231665c15019a",
+    "Prepared/8726e04c38ad30476795e0e99d938dfe0db8dc464b3584f1f8736c21cd967440.surface": "a693f4e307bbf4d0ba258df7ef75d5358339bf82eda0986e30cff06c705f09ef",
+    "Prepared/90965f97124e42efa9730661a62f7e00de3d022ff46fbd8e9724d36fcc2a7c9a.surface": "1788438728e5f53bf97fe0c2b82cc7ac868d45ff29d7a847ac9cda353a85ad32",
+    "Prepared/a50f8f1582c2812b9119edb62cb0f6dd57b476ab006896973b442d119eee53a7.surface": "1e47b631da6e13bfd7bc2e1ee2fc6877d771bac54c554200936122079d4a0a7c",
+    "Prepared/a7b4b6d3e89f86a2e421dcaea9656adb3d6c2b75c98dad63f4c762148ff2a2f0.surface": "1c69f7f119c73ff45fcf7db611070275a26ad79dfe5257c71de5fc48e35c8cde",
+    "Prepared/c046b593e8443f0048208865698a4fd0f0b954289f71a64d47209e418fa98cb3.surface": "f30f7dc976bd87bf9d8bfbf1686fabcc622effa342442b6331043b6d71241d13",
+    "Prepared/d9bb1d6efc2570521a4208e12960824086cc153b1cc11e067361009301c7366b.surface": "e6874d5d49899e91962a17ec9efd3e452653cef0bffdfda5f81d8433059e5d2b",
+    "manifest.json": "500b63c9530b1e7d79c48bfd566bb75219a4c710965f4b036ad86a5545dac8a0"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"

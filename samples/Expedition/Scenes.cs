@@ -32,6 +32,13 @@ internal static class Scenes
         return new(file.EndsWith(".png", StringComparison.Ordinal) ? Assets.ReadPng(stream) : Assets.ReadJpeg(stream), Anisotropy: 8);
     });
 
+    /// <summary>A picture in a file of its own.</summary>
+    public static TextureMap Picture(string file)
+    {
+        using var stream = Open(file)!;
+        return new(Assets.ReadJpeg(stream), Anisotropy: 8);
+    }
+
     /// <summary>A photographed ground with the height of its detail in alpha.</summary>
     public static TextureMap Ground(string name)
     {
