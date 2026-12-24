@@ -95,7 +95,7 @@ The home page uses stills and short clips of the samples, drawn by the native re
 | `Pelagic.mp4`, `Ornithopter.mp4` | [Pelagic](../samples/Pelagic), [Ornithopter](../samples/Ornithopter) | Seed 0, ticks 0 to 599 | cinematic, 1920 × 1080 |
 | `day.mp4`, `sunset.mp4`, `rain.mp4` | [Courtyard](../samples/Courtyard) | Seeds 0, 1 and 2, ticks 1500 to 1979, stride 2 | cinematic, 1920 × 1080 |
 | `Cloth.mp4` | [First Light](../samples/FirstLight) | Seed 0, ticks 640 to 1119, stride 2 | cinematic, 1920 × 1080 |
-| `tornado.mp4` | [Touchdown](../samples/Touchdown) | Seconds 12.5 to 24.5 of the 1080p film | 1920 × 1080 at 60 frames |
+| `tornado.mp4` | [Touchdown](../samples/Touchdown) | The 1080p film from 0.7 to 29 seconds, without its fades | 1920 × 1080 at 60 frames |
 | `destruction` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=hall`, `OATH_BREAK=2,4`, `OATH_EYE=3,3.4,-52:-5,7,-70:54`, tick 210 | cinematic, 1280 × 800 |
 | `oathbreaker`, `oathbreaker-side` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=throne`, tick 1310, without the black bars and the subtitle | cinematic, 2560 × 1440 |
 | `spanbreaker` | [Spanbreaker](../samples/Spanbreaker) | Seed 0, tick 9160 | cinematic, 1920 × 1080 |

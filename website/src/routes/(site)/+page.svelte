@@ -38,8 +38,12 @@
   $effect(() => {
     if (chosen || matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
-    const timer = setInterval(() => (shown = (shown + 1) % reel.length), 9000);
-    return () => clearInterval(timer);
+    // Touchdown plays in full, the others for nine seconds.
+    const timer = setTimeout(
+      () => (shown = (shown + 1) % reel.length),
+      shown === 0 ? 28300 : 9000,
+    );
+    return () => clearTimeout(timer);
   });
 </script>
 
