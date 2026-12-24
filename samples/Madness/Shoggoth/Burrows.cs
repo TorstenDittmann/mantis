@@ -181,14 +181,14 @@ internal sealed class Burrows : Place
     /// <summary>The way down in full detail, by Deep: before and behind the hole that leads around.</summary>
     private readonly Bore[] _bores = [new(Down, 3.2f, 38), new(Down, 47, 104, (54, "master"), (62, "mock"))];
     /// <summary>Rock that the burrows are cut from. Instances with 1 in the first value of their data are slabs with a sign.</summary>
-    internal static ShaderMaterial Rock => s_rock ??= Stock.Of("shoggoth").Surface("burrow_rock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back });
+    internal static ShaderMaterial Rock => s_rock ??= Stock.Of("shoggoth").Surface("burrow_rock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back }).With("stone", MantisProject.Bore.Picture("bore", true)).With("stonedata", MantisProject.Bore.Picture("bore")).With("worn", MantisProject.Bore.Picture("borewear"));
     private static ShaderMaterial? s_rock;
     /// <summary>Where on a wall something has written with slime, and how far that reaches.</summary>
     public Vector4 Dots { get; set; }
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
-        var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
+        s_rock = null; var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
         foreach (var bore in _bores) foreach (float part in bore.Load()) yield return part * .5f; bool Covered(int i) { foreach (var bore in _bores) if (bore.Covers(rock.Points[rock.Order[i]]) && bore.Covers(rock.Points[rock.Order[i + 1]]) && bore.Covers(rock.Points[rock.Order[i + 2]])) return true; return false; }
         for (int i = 0; i < rock.Order.Count; i += 3) { if (Covered(i)) continue; var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
         int done = 0;
