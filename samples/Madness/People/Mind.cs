@@ -9,24 +9,24 @@ internal sealed partial class Person
 {
     // ---- Walking
 
-    private Vector2 _speed; private float _fall; private List<Vector3>? _path; private int _passed, _stuck, _think; private Paths.Search? _search; private Vector3 _goal, _slot; private bool _placed;
+    private Vector2 _speed; private float _fall; private List<Vector3>? _path; private int _passed, _stuck, _think; private Footing.Search? _search; private Vector3 _goal, _slot; private bool _placed;
     private readonly List<Vector3> _crumbs = [];
 
     public override void Put(Vector3 feet, float yaw) { if (Length(feet - Feet) > .8f) { _path = null; _search = null; _speed = default; _crumbs.Clear(); _placed = false; } base.Put(feet, yaw); }
 
     private void Wander(World world)
     {
-        var paths = Paths.Of(world.Level); var hero = world.Hero; if (Whom != null) { Accompany(world, paths); return; }
+        var paths = Footing.Of(world.Level); var hero = world.Hero; if (Whom != null) { Accompany(world, paths); return; }
         if (Way.Count > 0) { var at = Way.Peek(); if (Apart(at) < (Way.Count > 1 ? .8f : .35f) || _stuck > 240) { Way.Dequeue(); (_path, _search, _stuck) = (null, null, 0); } else { March(world, paths, at, _dazed > 0 ? Pace * .5f : Pace, Way.Count > 1); return; } }
         // Out of the way of whoever wants to pass.
         if (!(world.Role is Walk) || Doing != null) { Rest(world, paths); return; } var off = Feet - hero.Feet; off.Y = 0; float far = Length(off); if (far < .75f && far > .01f && hero.Speed > .3f) { Move(world, paths, Scale(off, 1.4f / far)); return; } Rest(world, paths);
     }
-    private void Rest(World world, Paths paths) { Move(world, paths, default); if (_speed.LengthSquared() < .02f) { if (Facing != null) Turn(Facing() - Feet); else if (Gaze is { } at && Doing == null && MathF.Abs(Bearing(at)) > 1.1f) Turn(at - Feet); } }
+    private void Rest(World world, Footing paths) { Move(world, paths, default); if (_speed.LengthSquared() < .02f) { if (Facing != null) Turn(Facing() - Feet); else if (Gaze is { } at && Doing == null && MathF.Abs(Bearing(at)) > 1.1f) Turn(at - Feet); } }
     /// <summary>How far to his right something is, in radians.</summary>
     private float Bearing(Vector3 at) { double turn = Math.Atan2(at.X - Feet.X, -(at.Z - Feet.Z)) - Yaw; return (float)(turn - Math.Round(turn / Math.Tau) * Math.Tau); }
 
     // Beside the player if there is room, behind him if not, never in a door and never in the picture's middle.
-    private void Accompany(World world, Paths paths)
+    private void Accompany(World world, Footing paths)
     {
         var whom = Whom!(); var hero = world.Hero; bool him = Length(whom - hero.Feet) < .05f; float far = Apart(whom);
         if (_crumbs.Count == 0 || Length(_crumbs[^1] - whom) > .7f) { _crumbs.Add(whom); if (_crumbs.Count > 120) _crumbs.RemoveAt(0); }
@@ -38,7 +38,7 @@ internal sealed partial class Person
         March(world, paths, _slot, MathF.Min(MathF.Max(Pace, hero.Speed + .8f), (moves ? hero.Speed : .5f) + gap * 1.3f), moves);
     }
     private static Vector3 Heading(World world) { var (s, c) = SinCos(world.Hero.Yaw); return new(s, 0, -c); }
-    private void Choose(World world, Paths paths, Vector3 whom)
+    private void Choose(World world, Footing paths, Vector3 whom)
     {
         var ahead = Heading(world); var right = new Vector3(-ahead.Z, 0, ahead.X); float best = float.MaxValue; bool moves = world.Hero.Speed > .4f; var was = _slot; float near = Math.Clamp(Near * .65f, 1.3f, 2.4f);
         // Right and left of him, a little back, or half a step ahead where it is wide, and behind.
@@ -53,7 +53,7 @@ internal sealed partial class Person
         }
         if (best == float.MaxValue) _slot = _crumbs.Count > 3 ? _crumbs[^3] : whom;
     }
-    private bool Rejoin(World world, Paths paths)
+    private bool Rejoin(World world, Footing paths)
     {
         var hero = world.Hero; bool Seen(Vector3 at) { var way = at + new Vector3(0, 1.2f, 0) - hero.Eye; float far = Length(way); return far < 60 && Dot(way, hero.Forward) > far * .55f && world.Level.Sees(hero.Eye, at + new Vector3(0, 1.4f, 0)); }
         if (Seen(Feet) && Apart(hero.Feet) < 45) return false; for (int i = _crumbs.Count - 2; i >= 0; i--) if (Length(_crumbs[i] - hero.Feet) is > 2.2f and < 14 && !Seen(_crumbs[i]) && paths.Stand(_crumbs[i].X, _crumbs[i].Z, _crumbs[i].Y, out float y)) { var was = _crumbs.ToArray(); Put(_crumbs[i] with { Y = y }, (float)hero.Yaw); _crumbs.AddRange(was); _stuck = 0; return true; }
@@ -61,7 +61,7 @@ internal sealed partial class Person
     }
 
     /// <summary>Go there by whatever way there is.</summary>
-    private void March(World world, Paths paths, Vector3 to, float pace, bool flows)
+    private void March(World world, Footing paths, Vector3 to, float pace, bool flows)
     {
         if (Length(to - _goal) > 1.2f || _path == null && _search == null) { if (_search == null || Length(to - _search.To) > 4) { _goal = to; _search = null; _path = paths.Straight(Feet, to, out _, 18) ? [to] : null; _passed = 0; if (_path == null) _search = new(paths, Feet, to); } }
         if (_search != null && _search.Go()) { (_path, _passed, _search) = (_search.Way, 0, null); }
@@ -76,7 +76,7 @@ internal sealed partial class Person
     }
 
     /// <summary>One tick on foot. He gathers speed, turns where he goes, slides along walls and falls where there is no floor.</summary>
-    private void Move(World world, Paths paths, Vector3 want, bool looks = false)
+    private void Move(World world, Footing paths, Vector3 want, bool looks = false)
     {
         float most = 7 * World.Dt, dx = want.X - _speed.X, dz = want.Z - _speed.Y, n = MathF.Sqrt(dx * dx + dz * dz); if (n > most) (dx, dz) = (dx * most / n, dz * most / n); _speed = new(_speed.X + dx, _speed.Y + dz); float go = MathF.Sqrt(_speed.X * _speed.X + _speed.Y * _speed.Y);
         if (go < .02f) { (_speed, Speed) = (default, 0); Drop(world, paths); return; }
@@ -85,7 +85,7 @@ internal sealed partial class Person
         float mx = Feet.X - was.X, mz = Feet.Z - was.Z; Speed = MathF.Sqrt(mx * mx + mz * mz) / World.Dt; if (Speed < go * .5f) _speed *= .8f; if (!looks || Speed > 1.2f) Turn(new(_speed.X, 0, _speed.Y)); Drop(world, paths);
         bool Step(float sx, float sz) { if (sx * sx + sz * sz < 1e-9f || !paths.Stand(Feet.X + sx, Feet.Z + sz, Feet.Y, out float y) || MathF.Abs(y - Feet.Y) > .75f) return false; Feet = new(Feet.X + sx, Feet.Y, Feet.Z + sz); return true; }
     }
-    private void Drop(World world, Paths paths)
+    private void Drop(World world, Footing paths)
     {
         float floor = Settle(world, Feet).Y, off = floor - Feet.Y; if (off >= -.35f) { Feet = Feet with { Y = Feet.Y + off * .3f }; _fall = 0; return; }
         _fall += 9.81f * World.Dt; float y = Feet.Y - _fall * World.Dt; if (y <= floor) { if (_fall > 5) world.Say("land", Feet, Vector3.UnitY, _fall / 8, Id); (y, _fall) = (floor, 0); } Feet = Feet with { Y = y };
@@ -145,7 +145,7 @@ internal sealed partial class Person
     {
         if (Kick > 0) Kick--; if (Loads > 0 && --Loads == 0 && Gun != null) { int more = Math.Min(Gun.Holds - Rounds.In, Rounds.Spare); Rounds = (Rounds.In + more, Rounds.Spare - more); }
         if (--_look <= 0 || _foe is { Dead: true } or { Foe: false }) { _look = 15; var was = _foe; _foe = Pick(world); if (_foe != null && was == null) { _ready = 30 + (int)(Own(world.Tick) * 30); Call(world, MathF.Abs(Side(world, _foe)) < .5f ? "foe" : Side(world, _foe) > 0 ? "right" : "left"); } }
-        if (_foe == null) return false; var foe = _foe; var paths = Paths.Of(world.Level); float far = Apart(foe.Feet); Nerve = MathF.Max(0, Nerve - (far < 6 ? .0006f : .0001f));
+        if (_foe == null) return false; var foe = _foe; var paths = Footing.Of(world.Level); float far = Apart(foe.Feet); Nerve = MathF.Max(0, Nerve - (far < 6 ? .0006f : .0001f));
         // Keep away from it, and close to the player if he follows him. Otherwise hold the place.
         var away = Feet - foe.Feet; away.Y = 0; away = Scale(away, 1 / MathF.Max(.1f, Length(away))); float safe = foe.Girth + (Gun == null ? 9 : 6); var want = Vector3.Zero;
         // He runs for a breath, then he stands and fights.

@@ -96,7 +96,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
 
     /// <summary>Between the last two ticks.</summary>
     protected Vector3 At(float blend) => Vector3.Lerp(_before, Feet, blend);
-    protected float Turned(float blend) { double turn = Yaw - _yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; return _yaw + (float)turn * blend; }
+    protected float Heading(float blend) { double turn = Yaw - _yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; return _yaw + (float)turn * blend; }
     protected virtual (float Wide, Vector3 Colour) Grey => (.5f, new(.30f, .22f, .15f));
     public virtual void Draw(Scene scene, World world, in Sight sight)
     {

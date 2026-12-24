@@ -73,15 +73,15 @@ internal sealed class Walk(float eyes = Hero.EyeHeight) : Role
         var command = Toward(world, foe.Feet + new Vector3(0, foe.Tall * .6f, 0)); bool on = Math.Abs(command.LookX) < .006 && Math.Abs(command.LookY) < .006; return command with { MoveY = arms.Now!.Holds == 0 ? near > 1.6f ? 1 : 0 : near < 5 ? -1 : 0, MoveX = near < 6 ? world.Tick / 90 % 2 == 0 ? .6 : -.6 : 0, Held = PlayerButtons.Aim, Pressed = on && arms.Wait == 0 ? PlayerButtons.Fire : 0 };
     }
 
-    private Goal? _goal; private int _passed, _stuck; private Vector3 _was;
+    private Goal? _goal; private Vector3[] _way = []; private int _passed, _stuck; private Vector3 _was;
     public override PlayerCommand Guide(World world)
     {
         var hero = world.Hero; if (Person.Help(world) is { } help) return help; if (Fight(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default;
-        if (goal != _goal) (_goal, _passed, _stuck) = (goal, 0, 0); var way = goal.Way ?? []; while (_passed < way.Length && hero.Flat(way[_passed]) < 1.2f) _passed++;
+        if (goal != _goal || _stuck > 240) { (_goal, _passed, _stuck) = (goal, 0, 0); _way = goal.Way ?? Paths.Find(world.Level, hero.Feet, end, goal.Handle != null ? 1.5f : .4f, goal.Handle != null); } var way = _way; while (_passed < way.Length && hero.Flat(way[_passed]) < (_passed + 1 < way.Length ? .45f : .7f)) _passed++;
         bool last = _passed >= way.Length; var at = last ? end : way[_passed]; var handle = goal.Handle is { } id ? world.Level.Handle(id) : null; if (last && handle != null) at = handle.At;
         float stop = handle != null ? handle.Reach * .75f : .4f; var way3 = at - hero.Eye; bool there = last && (handle != null ? Length(way3) < stop : hero.Flat(at) < stop);
         var command = Toward(world, there ? at : new(at.X, hero.Eye.Y + (handle != null && hero.Flat(at) < 4 ? at.Y - hero.Eye.Y : 0), at.Z)); if (there) return handle == null ? command : command with { Held = PlayerButtons.Interact, Pressed = Aimed == handle && world.Tick % 20 == 0 ? PlayerButtons.Interact : 0 };
-        _stuck = Length(hero.Feet - _was) > .5f ? 0 : _stuck + 1; if (_stuck == 0) _was = hero.Feet; bool leap = _stuck > 40;
-        return command with { MoveY = Math.Abs(command.LookX) > .08 ? .3 : 1, MoveX = leap ? _stuck / 90 % 2 == 0 ? .7 : -.7 : 0, Held = hero.Flat(at) > 12 && world.Needs.Breath > (hero.Speed > 3 ? .1f : .5f) ? PlayerButtons.Sprint : leap ? PlayerButtons.Jump : 0, Pressed = leap && _stuck % 40 == 0 ? PlayerButtons.Jump : 0 };
+        _stuck = hero.Flat(_was) > .5f ? 0 : _stuck + 1; if (_stuck == 0) _was = hero.Feet; bool leap = _stuck > 40;
+        return command with { MoveY = Math.Abs(command.LookX) > .08 ? .3 : 1, MoveX = leap ? _stuck / 90 % 2 == 0 ? .7 : -.7 : 0, Held = hero.Flat(at) > 12 && world.Needs.Breath > (hero.Speed > 3 ? .1f : .5f) ? PlayerButtons.Sprint : leap && _stuck % 60 < 20 ? PlayerButtons.Jump : 0, Pressed = leap && _stuck % 40 == 0 ? PlayerButtons.Jump : 0 };
     }
 }

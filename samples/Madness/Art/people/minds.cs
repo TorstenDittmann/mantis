@@ -17,7 +17,7 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = 3 }, sta
         world.Cues.Clear(); journey.Tick(journey.Guide()); if (world.Find<Person>("danforth") is not { } him || world.Role is not Walk) { was = default; continue; } float apart = Vector3.Distance(him.Feet, world.Hero.Feet);
         if (was != default && world.Beat.Name == beat && Vector3.Distance(was, him.Feet) > .5f) jumps++; (was, beat) = (him.Feet, world.Beat.Name); if (journey.Phase != Phase.Play) continue; stood++;
         sum += apart; if (apart > most) (most, worst) = (apart, $"{world.Beat.Name} hero {world.Hero.Feet:0.0} him {him.Feet:0.0}"); if (apart > 8) far++; if (apart < .7f) close++; var way = him.Head - world.Hero.Eye; if (apart < 3 && Vector3.Dot(Vector3.Normalize(way with { Y = 0 }), Vector3.Normalize(world.Hero.Forward with { Y = 0 })) > .94f) middle++;
-        var paths = Paths.Of(world.Level); if (him.Speed < .2f && paths.Room(him.Feet, world.Hero.Feet - him.Feet) < .9f) door++; if (!paths.Stand(him.Feet.X, him.Feet.Z, him.Feet.Y, out _)) inside++;
+        var paths = Footing.Of(world.Level); if (him.Speed < .2f && paths.Room(him.Feet, world.Hero.Feet - him.Feet) < .9f) door++; if (!paths.Stand(him.Feet.X, him.Feet.Z, him.Feet.Y, out _)) inside++;
     }
     string S(int n) => $"{n / 60f:0.0} s"; lock (stages) { Console.WriteLine($"{stage,-14}{tick / 60} s, with him {S(stood)}, {sum / Math.Max(1, stood):0.0} m away, at most {most:0.0} ({worst}). Farther than 8 m {S(far)}, closer than .7 m {S(close)}, in the middle of the view {S(middle)}, in a door {S(door)}, inside of something {S(inside)}, brought back {jumps}, falls {journey.Falls}"); }
 });

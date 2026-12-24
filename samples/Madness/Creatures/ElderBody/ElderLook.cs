@@ -1,0 +1,39 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Game;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>The materials and the models of the Old Ones, made once.</summary>
+internal static class ElderLook
+{
+    private static SkinnedModel? _near, _far;
+    public static ShaderMaterial Flesh => field ??= Stock.Core.Surface("creatures_elder").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Scatter = new(.30f, .16f, .12f), ScatterDepth = .012f, Translucency = new(.3f) }, new MaterialState { Blend = MaterialBlend.Opaque }).With("hide", Skins["hide"].Normal!).With("hidedata", Skins["hide"].MetallicRoughness!);
+    /// <summary>The pictures of Art/creatures/skins.gltf.</summary>
+    private static readonly Dictionary<string, SurfaceMaps> Skins = Stock.Core.Scene("creatures_skins").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
+    public static ShaderMaterial Hair => field ??= Stock.Core.Surface("creatures_cilia").CreateMaterial(new PbrMaterial(Vector4.One, 0, .28f) { Hair = new HairShading(Depth: .02f, Backlight: 1.2f) }, new MaterialState { Blend = MaterialBlend.Opaque });
+    public static SkinnedModel Near => _near ??= ElderSkin.Build(Flesh, Hair, 1);
+    public static SkinnedModel Far => _far ??= ElderSkin.Build(Flesh, Hair, .3f);
+
+    [ModuleInitializer]
+    internal static void Turntable()
+    {
+        SkinPose? pose = null; var bones = new Bone[Elderly.Bones]; var body = new ElderPose();
+        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, 0, 0, 1)); }, size);
+        Add("oldone", t => body.Calm(t)); Add("oldone-asleep", t => body.Asleep());
+        Add("oldone-wings", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .15f, .25f); return body; }, 4.4f);
+        Add("oldone-flight", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .35f * MathF.Sin(t * 4), 1.35f); return body; }, 4.4f);
+        // Every act and every move of a fight, as it runs: MAD_STAGE=show:act-tear and so on. A move takes a second for each of its phases.
+        foreach (string act in (string[])["frozen", "lying", "cut", "thaw", "listen", "pipe", "examine", "prowl", "shadow", "tear", "grab", "carve", "warm", "mourn", "recoil", "retreat", "fly", "dead", "headless", "climb"]) Act(act, "none"); foreach (string move in (string[])["lash", "grasp", "slam", "throw", "spread"]) Act(move, "fight");
+        Act("glide", "none", 1.1f); Act("rush", "none", 4.6f);
+        static void Act(string name, string kind, float pace = 0)
+        {
+            ElderMotion? motion = null; SkinPose? pose = null; int done = 0; Show.Add("act-" + name, (scene, tick) =>
+            {
+                motion ??= new(3); while (done <= tick) { int t = done % 180; string phase = kind == "none" ? "none" : t < 60 ? "windup" : t < 120 ? "strike" : "recover"; var feet = new Vector3(0, name == "fly" ? .8f : 0, -pace * done / 60f); motion.Tick(new(feet, 0, pace > 0 ? null : name, done, phase, t % 60 / 60f, feet + new Vector3(.25f, kind == "none" ? 1.35f : 1.5f, kind == "none" ? -1.25f : -2.1f), feet + new Vector3(1, 1.6f, -3), kind != "none", name == "dead"), at => at with { Y = 0 }); done++; }
+                pose ??= Near.CreatePose(SkinningMode.Gpu); pose.SetLocal(motion.Bones); pose.AddTo(scene, Matrix4x4.Identity, new(name is "frozen" or "lying" ? .75f : 0, 0, motion.Glow, 1));
+            }, 3.6f);
+        }
+    }
+}

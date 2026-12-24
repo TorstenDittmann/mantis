@@ -9,17 +9,17 @@ namespace MantisProject;
 /// Ways over real ground for anybody who walks. The ground is looked at only where somebody wants to go, half a metre at a time, and remembered.
 /// A chapter's land is far too wide for a mesh of all of it, and rubble has no plan.
 /// </summary>
-internal sealed class Paths
+internal sealed class Footing
 {
     public const float Cell = .5f; private const float Climb = .46f, Tall = 1.75f, Wide = .26f;
-    private static readonly ConditionalWeakTable<Level, Paths> All = [];
+    private static readonly ConditionalWeakTable<Level, Footing> All = [];
     /// <summary>The ways through one level. Everybody in it shares them.</summary>
-    public static Paths Of(Level level) => All.GetValue(level, static l => new(l));
+    public static Footing Of(Level level) => All.GetValue(level, static l => new(l));
 
     private static readonly RigidFilter Still = new() { Dynamic = false };
     private static readonly RigidShape Body = RigidShape.Capsule((Tall - .5f) / 2 - Wide, Wide);
     private readonly Level _level; private readonly Dictionary<(int, int, int), float> _known = []; private int _bodies;
-    private Paths(Level level) => _level = level;
+    private Footing(Level level) => _level = level;
 
     // ---- One step
 
@@ -58,7 +58,7 @@ internal sealed class Paths
     // ---- A long way
 
     /// <summary>A search that goes on for as many ticks as it needs.</summary>
-    internal sealed class Search(Paths paths, Vector3 from, Vector3 to)
+    internal sealed class Search(Footing paths, Vector3 from, Vector3 to)
     {
         private readonly PriorityQueue<(int X, int Z, int Y), (float, int)> _open = new(); private readonly Dictionary<(int, int, int), (float Cost, float Height, (int, int, int) Before)> _seen = [];
         private (int, int, int) _best; private float _near = float.MaxValue; private int _count, _order;
