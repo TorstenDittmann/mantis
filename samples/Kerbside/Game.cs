@@ -79,8 +79,6 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         }
     }
 
-    public override void Loops(AudioLoops loops) => loops.Add("street", new(Files.Sound("avenue"), Volume: .5f, Group: AudioGroup.Ambience));
-
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         double tick = TickAt(blend);

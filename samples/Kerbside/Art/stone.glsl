@@ -18,7 +18,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Shoes have dulled the way along the kerb, and drops that dried left faint rims.
     float worn = smoothstep(.35, .8, broad * .6 + stain * .5), dry = smoothstep(.62, .7, spot) * smoothstep(.8, .72, spot);
     s.baseColor = mix(base, vec3(.012), joint);
-    s.roughness = mix(.025 + .045 * worn + .04 * dry + .015 * fine, .75, joint);
+    s.roughness = mix(.044 + .012 * worn + .02 * dry, .75, joint);
     vec2 tilt = (vec2(hash21(slab + 11.), hash21(slab + 17.)) - .5) * .0065 + (vec2(noise2(p * 1.9), noise2(p * 1.9 + 31.)) - .5) * .004;
     s.normal = normalize(vec3(tilt.x, 1., tilt.y));
     if (!top) { s.roughness = .4; s.normal = normalize(i.normal); }

@@ -23,6 +23,5 @@
     <Shared Include="tile-white.jpg;tile-white-detail.jpg;tile-dark.jpg;tile-dark-detail.jpg;tile-red.jpg;tile-red-detail.jpg;concrete.jpg;concrete-detail.jpg" />
     <Shared Include="plaster.jpg;plaster-detail.jpg;panel.jpg;panel-detail.jpg;shutter.jpg;shutter-detail.jpg;corrugated.jpg;corrugated-detail.jpg;bitumen.jpg;bitumen-detail.jpg" />
     <EmbeddedResource Include="@(Shared->'$(MSBuildThisFileDirectory)../Metropolis/Assets/%(Identity)')" LogicalName="Assets/%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Metropolis/Assets/Sounds/avenue.ogg" LogicalName="Assets/Sounds/avenue.ogg" WithCulture="false" />
   </ItemGroup>
 </Project>

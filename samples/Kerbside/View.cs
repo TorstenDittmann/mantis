@@ -30,10 +30,14 @@ internal sealed class View
     private readonly float _shine;
 
     /// <summary>
-    /// One probe for the whole place. It stands low over the stone below the camera, so it sees cars and people from
-    /// below as the floor does, and hardly anything hides behind them. Its box holds the forecourt and the lane beside it.
+    /// One mirror for the polished forecourt and one for the water in the road, which lies a step lower. The surfaces
+    /// decide how much of it shows: joints and rough asphalt blur it.
     /// </summary>
-    private readonly LiveReflection _probe = new(new(0, .25f, 5.3f), new(13, 6, 9), blend: 2, size: 256);
+    private readonly LiveReflection[] _live =
+    [
+        LiveReflection.Floor(new(0, Street.Step, (Street.Kerb + Street.Hotel) / 2), new(13, .03f, (Street.Hotel - Street.Kerb) / 2)),
+        LiveReflection.Floor(new(0, 0, (Street.Across + Street.Kerb) / 2), new(40, .03f, (Street.Kerb - Street.Across) / 2)),
+    ];
 
     public View()
     {
@@ -120,8 +124,9 @@ internal sealed class View
         }
         _fixed.AddRange(post.At([.. posts]));
         for (int i = 0; i < _fixed.Count; i++) _fixed[i] = _fixed[i] with { Mesh = Geometry.RemoveDegenerateTriangles(_fixed[i].Mesh) };
+        Vector3 middle = new(0, 0, 5.3f);
         // The nearest first, because a scene has room for a limited number.
-        _lights.Sort((a, b) => Vector3.DistanceSquared(a.Position, _probe.Center).CompareTo(Vector3.DistanceSquared(b.Position, _probe.Center)));
+        _lights.Sort((a, b) => Vector3.DistanceSquared(a.Position, middle).CompareTo(Vector3.DistanceSquared(b.Position, middle)));
         if (_lights.Count > 56) _lights.RemoveRange(56, _lights.Count - 56);
     }
 
@@ -134,7 +139,7 @@ internal sealed class View
         Strip(0, .12f, Street.Across + .5f, -4.4f, 0, top);
         Strip(0, .3f, -4.4f, Street.Kerb, 0, top);
         Strip(0, .5f, Street.Across, Street.Across + .5f, 0, top);
-        for (float x = -end; x < end; x += 5) Strip(3, .1f, -3.62f, -3.5f, .004f, top, x, x + 2.4f);
+        for (float x = -end; x < end; x += 5) Strip(3, .1f, -3.62f, -3.5f, .003f, top, x, x + 2.4f);
         // Kerb stones face the road.
         Strip(2, .1f, Street.Across - .18f, Street.Across, Street.Step);
         Strip(1, .2f, Street.Shops - .6f, Street.Across - .18f, Street.Step, top);
@@ -172,9 +177,9 @@ internal sealed class View
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, 400);
         _scene.Lighting = new(Lighting.DirectionalShadow(camera.Eye, Evening.LightDirection, 40), new(camera.Eye, seconds), new(Evening.LightDirection, 1), default, default);
         // Eyes and cameras adapt to the dark stone.
-        Evening.Apply(_scene, Stops + 3.2f * (Street.Pitch(tick) - .05f));
+        Evening.Apply(_scene, Stops + 2.6f * (Street.Pitch(tick) - .05f));
         _scene.LiveReflections.Clear();
-        if (live) _scene.LiveReflections.Add(_probe);
+        if (live) _scene.LiveReflections.AddRange(_live);
         _scene.Batches.AddRange(_fixed);
 
         var cars = Street.Cars(tick);

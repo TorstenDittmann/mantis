@@ -319,7 +319,7 @@ public partial class GpuHost : IDisposable
         _wind.Update(scene);
         PrepareLocalShadows(scene);
         PrepareViews(scene);
-        PrepareLiveReflections(scene);
+        PrepareLiveReflections(scene, fitCamera);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
         _worldDepthReady = false;

@@ -16,8 +16,8 @@ mantis export web --project samples/Kerbside --player --out artifacts/kerbside-w
 
 ## How it is made
 
-- One [`LiveReflection`](View.cs) with 256 pixels for each face covers the kerb and the forecourt. It sits 25 cm above the ground, near the camera and in front of everything that is reflected, so that it sees the sides that the mirror shows.
-- With the default budget of six faces in a frame, one probe is always current. A lower `Scene.LiveReflectionBudget` makes reflections older, up to three frames with a budget of three.
+- Two [floor mirrors](View.cs) show the world upside down: `LiveReflection.Floor` for the polished stone, and another for the water in the road, which lies 10 cm lower. Each is one picture of 1024 × 1024 pixels, drawn for the camera of the film in every frame. Reflections are as sharp as the world itself and never old.
+- Screen reflections stay on for the cars and windows. Without the mirrors they also fill the puddle, and then lose what leaves the picture.
 - [Street.cs](Street.cs) holds every movement as a function of the tick. A seek to any tick shows the picture that playing shows.
 - The [ground](Art/ground.glsl) has a hollow along the kerb that holds water. Only that water is a mirror. The asphalt around it is wet but rough. The [stone](Art/stone.glsl) is polished, with a joint between slabs.
 - The houses, people and cars come from [The Metropolis](../Metropolis). See the [credits](ASSETS.md).
