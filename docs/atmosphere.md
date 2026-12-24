@@ -146,7 +146,7 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 `HalfResolution` marches one ray for each 2 x 2 pixels into a half-size RGBA16F image. The pass over the world then blends the four rays around each pixel. A ray counts when little fog lies between its end and the pixel's own surface, so a tree in front of far mountains keeps a sharp edge. A pixel that no ray fits, such as a thin twig, is marched on its own. Rays on both sides of the edge of a fog box are never blended, so no dust leaks past a wall. Rain and snow are drawn at full resolution. Clouds are always drawn at half resolution, except where a hill or a building stands inside them.
 
-Without volumes the pass first tries 4 x 4 rays with the weights of a cubic spline, which hides the grain of long steps, and falls back to four where too few of them fit.
+Without volumes the pass first tries 4 x 4 rays with the weights of a cubic spline, which hides the grain of long steps, and falls back to four where too few of them fit. Rays that end behind thick fog count even when their length differs.
 
 Edges of light shafts and of lamp beams get about two pixels softer, and the grain between steps gets finer. Use it for wide, soft fog at 1080p and above. Hosts without RGBA16F targets march every pixel. `AtmosphereHalfResolution` on the host says whether the last frame used it.
 
