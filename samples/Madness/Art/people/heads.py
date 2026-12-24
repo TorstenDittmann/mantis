@@ -1,8 +1,8 @@
-"""Build the faces of the expedition on the body of man.py: the head with its shapes, eyes, teeth, brows and lashes, and the picture of the skin.
+"""Build the faces of the expedition on the body of man.py: the head with its shapes, eyes, teeth, brows and lashes.
 
   blender -b --python heads.py -- PACKS OUTPUT [NAME ...]
 
-Writes OUTPUT/head_NAME.glb without pictures, and OUTPUT/skin_NAME.jpg. All heads have the same points in the same order and the same skeleton as the
+Writes OUTPUT/head_NAME.glb, which sculpt.py finishes and paints. All heads have the same points in the same order and the same skeleton as the
 man, so his clips fit all of them. Nobody here is a real person: each face is a set of numbers for the CC0 MakeHuman base.
 """
 import bpy, bmesh, glob, math, os, sys
@@ -19,26 +19,26 @@ scene = bpy.context.scene
 # Which numbers make which face. The names are MakeHuman's targets: "folder/name", and l- and r- are added where a face has two of them.
 FACES = {
     # A geologist of fifty-four, long and dry, who has slept badly for a year.
-    'dyer': dict(skin='middleage_caucasian_male', brows='eyebrow008', shape={'head/head-rectangular': .55, 'head/head-age-incr': .55, 'head/head-fat-decr': .5, 'nose/nose-hump-incr': .45, 'nose/nose-scale-vert-incr': .30, 'nose/nose-point-width-decr': .2,
+    'dyer': dict(brows='eyebrow008', shape={'head/head-rectangular': .55, 'head/head-age-incr': .55, 'head/head-fat-decr': .5, 'nose/nose-hump-incr': .45, 'nose/nose-scale-vert-incr': .30, 'nose/nose-point-width-decr': .2,
         'cheek/cheek-inner-decr': .5, 'cheek/cheek-bones-incr': .4, 'mouth/mouth-upperlip-volume-decr': .4, 'mouth/mouth-lowerlip-volume-decr': .3, 'mouth/mouth-angles-down': .25, 'eyes/eye-bag-incr': .5, 'eyes/eye-eyefold-down': .4, 'chin/chin-height-incr': .25,
         'forehead/forehead-scale-vert-incr': .3, 'ears/ear-scale-incr': .25, 'mouth/mouth-laugh-lines-in': .5}),
     # Twenty-three, quick and thin, all eyes. The one people like at once.
-    'danforth': dict(skin='young_caucasian_male', brows='eyebrow010', shape={'head/head-oval': .5, 'head/head-fat-decr': .55, 'head/head-triangular': .3, 'cheek/cheek-bones-incr': .35, 'cheek/cheek-volume-decr': .4, 'nose/nose-width2-decr': .35, 'nose/nose-point-up': .15,
+    'danforth': dict(brows='eyebrow010', shape={'head/head-oval': .5, 'head/head-fat-decr': .55, 'head/head-triangular': .3, 'cheek/cheek-bones-incr': .35, 'cheek/cheek-volume-decr': .4, 'nose/nose-width2-decr': .35, 'nose/nose-point-up': .15,
         'nose/nose-scale-horiz-decr': .25, 'eyes/eye-scale-incr': .30, 'eyes/eye-height2-incr': .25, 'mouth/mouth-scale-horiz-incr': .15, 'mouth/mouth-angles-up': .25, 'chin/chin-width-decr': .35, 'chin/chin-prominent-incr': .15, 'ears/ear-wing-incr': .45, 'asym/asym-brown-1-l': .3}),
     # A biologist of fifty who fills a tent: broad, bearded, never in doubt.
-    'lake': dict(skin='jartur69_middleage_slavic_male_with_genitals_and_beard', brows='eyebrow006', shape={'head/head-square': .55, 'head/head-fat-incr': .35, 'head/head-age-incr': .35, 'nose/nose-scale-horiz-incr': .35, 'nose/nose-volume-incr': .35, 'nose/nose-curve-convex': .3,
+    'lake': dict(brows='eyebrow006', shape={'head/head-square': .55, 'head/head-fat-incr': .35, 'head/head-age-incr': .35, 'nose/nose-scale-horiz-incr': .35, 'nose/nose-volume-incr': .35, 'nose/nose-curve-convex': .3,
         'chin/chin-width-incr': .5, 'chin/chin-prominent-incr': .35, 'forehead/forehead-scale-vert-incr': .35, 'forehead/forehead-temple-incr': .3, 'eyebrows/eyebrows-trans-down': .3, 'eyes/eye-bag-incr': .25, 'neck/neck-scale-horiz-incr': .3, 'cheek/cheek-volume-incr': .3}),
     # Twenty-four, freckled, cheerful, with a gap in his moustache.
-    'gedney': dict(skin='toigo_light_skin_male_freckles', brows='eyebrow002', shape={'head/head-round': .5, 'head/head-fat-incr': .15, 'nose/nose-point-up': .45, 'nose/nose-scale-vert-decr': .3, 'nose/nose-width3-incr': .25, 'cheek/cheek-volume-incr': .35, 'cheek/cheek-bones-incr': .2,
+    'gedney': dict(brows='eyebrow002', shape={'head/head-round': .5, 'head/head-fat-incr': .15, 'nose/nose-point-up': .45, 'nose/nose-scale-vert-decr': .3, 'nose/nose-width3-incr': .25, 'cheek/cheek-volume-incr': .35, 'cheek/cheek-bones-incr': .2,
         'mouth/mouth-angles-up': .45, 'mouth/mouth-scale-horiz-incr': .3, 'mouth/mouth-dimples-in': .5, 'chin/chin-cleft-incr': .4, 'chin/chin-height-decr': .2, 'ears/ear-wing-incr': .3, 'eyes/eye-trans-out': .15}),
     # An engineer of forty-five with a boxer's nose and a level look.
-    'pabodie': dict(skin='toigo_light_skin_male_bronze', brows='eyebrow004', shape={'head/head-square': .35, 'head/head-age-incr': .3, 'head/head-diamond': .2, 'nose/nose-scale-horiz-incr': .25, 'nose/nose-hump-incr': .35, 'nose/nose-compression-compress': .25, 'asym/asym-nose-1-l': .5,
+    'pabodie': dict(brows='eyebrow004', shape={'head/head-square': .35, 'head/head-age-incr': .3, 'head/head-diamond': .2, 'nose/nose-scale-horiz-incr': .25, 'nose/nose-hump-incr': .35, 'nose/nose-compression-compress': .25, 'asym/asym-nose-1-l': .5,
         'chin/chin-prominent-incr': .45, 'chin/chin-width-incr': .3, 'chin/chin-cleft-incr': .3, 'mouth/mouth-upperlip-volume-decr': .3, 'eyebrows/eyebrows-trans-down': .35, 'eyes/eye-eyefold-down': .35, 'cheek/cheek-bones-incr': .45, 'cheek/cheek-inner-decr': .3}),
     # Four more faces for all the others, whom beard, cap and glasses tell apart.
-    'old': dict(skin='old_caucasian_male', brows='eyebrow008', shape={'head/head-age-incr': .8, 'head/head-rectangular': .3, 'nose/nose-volume-incr': .4, 'nose/nose-point-down': .3, 'ears/ear-scale-incr': .4, 'eyes/eye-bag-incr': .5, 'mouth/mouth-lowerlip-volume-decr': .3, 'cheek/cheek-inner-decr': .4}),
-    'broad': dict(skin='jartur69_old_slavic_male_with_genitals_and_beard', brows='eyebrow006', shape={'head/head-round': .4, 'head/head-fat-incr': .4, 'nose/nose-width2-incr': .4, 'nose/nose-scale-vert-decr': .2, 'cheek/cheek-bones-incr': .5, 'eyes/eye-height2-decr': .35, 'chin/chin-width-incr': .4, 'head/head-age-incr': .3}),
-    'dark': dict(skin='mindfront_skin_male_african_middleage', brows='eyebrow004', shape={'head/head-oval': .3, 'nose/nose-scale-horiz-incr': .6, 'nose/nose-flaring-incr': .4, 'mouth/mouth-upperlip-volume-incr': .5, 'mouth/mouth-lowerlip-volume-incr': .5, 'cheek/cheek-bones-incr': .4, 'forehead/forehead-nubian-incr': .3, 'chin/chin-prognathism-incr': .15}),
-    'lean': dict(skin='mindfront_aksel_skin', brows='eyebrow010', shape={'head/head-invertedtriangular': .4, 'head/head-fat-decr': .3, 'nose/nose-greek-incr': .4, 'nose/nose-scale-depth-incr': .2, 'cheek/cheek-inner-decr': .3, 'chin/chin-height-incr': .3, 'eyes/eye-corner1-up': .3, 'mouth/mouth-scale-horiz-decr': .2, 'ears/ear-lobe-incr': .3}),
+    'old': dict(brows='eyebrow008', shape={'head/head-age-incr': .8, 'head/head-rectangular': .3, 'nose/nose-volume-incr': .4, 'nose/nose-point-down': .3, 'ears/ear-scale-incr': .4, 'eyes/eye-bag-incr': .5, 'mouth/mouth-lowerlip-volume-decr': .3, 'cheek/cheek-inner-decr': .4}),
+    'broad': dict(brows='eyebrow006', shape={'head/head-round': .4, 'head/head-fat-incr': .4, 'nose/nose-width2-incr': .4, 'nose/nose-scale-vert-decr': .2, 'cheek/cheek-bones-incr': .5, 'eyes/eye-height2-decr': .35, 'chin/chin-width-incr': .4, 'head/head-age-incr': .3}),
+    'dark': dict(brows='eyebrow004', shape={'head/head-oval': .3, 'nose/nose-scale-horiz-incr': .6, 'nose/nose-flaring-incr': .4, 'mouth/mouth-upperlip-volume-incr': .5, 'mouth/mouth-lowerlip-volume-incr': .5, 'cheek/cheek-bones-incr': .4, 'forehead/forehead-nubian-incr': .3, 'chin/chin-prognathism-incr': .15}),
+    'lean': dict(brows='eyebrow010', shape={'head/head-invertedtriangular': .4, 'head/head-fat-decr': .3, 'nose/nose-greek-incr': .4, 'nose/nose-scale-depth-incr': .2, 'cheek/cheek-inner-decr': .3, 'chin/chin-height-incr': .3, 'eyes/eye-corner1-up': .3, 'mouth/mouth-scale-horiz-decr': .2, 'ears/ear-lobe-incr': .3}),
 }
 # What no line and no fear of this story needs stays out of the file.
 SKIP = {'jawForward', 'jawLeft', 'jawRight', 'tongueOut', 'mouthLeft', 'mouthRight', 'mouthShrugUpper', 'eyeLookInLeft', 'eyeLookInRight', 'eyeLookOutLeft', 'eyeLookOutRight', 'mouthRollUpper'}
@@ -238,20 +238,5 @@ def build(name, face):
     print('EYES', name, *[tuple(round(x, 4) for x in centers[s]) for s in 'lr'])
 
 
-def picture(name, folder):
-    """The part of the sheet with the head, 1024 wide."""
-    files = [f for f in glob.glob(f'{DATA}/skins/{folder}/*') if f.lower().endswith(('.png', '.jpg')) and not any(w in f.upper() for w in ('_NRM', '_SPEC', 'NORMAL'))]
-    image = bpy.data.images.load(max(files, key=os.path.getsize))
-    w, h = image.size; a = np.empty(w * h * 4, np.float32); image.pixels.foreach_get(a); a = a.reshape(h, w, 4)
-    x0, x1, y0, y1 = .63574, 1, .16992, .85596
-    a = a[int((1 - y1) * h):int((1 - y0) * h), int(x0 * w):int(x1 * w)].copy()
-    # A label of the makers stands in a corner that no head uses.
-    a[:int(.045 * a.shape[0]), int(.55 * a.shape[1]):, :3] = a[int(.06 * a.shape[0]), int(.5 * a.shape[1]), :3]
-    a[..., 3] = 1
-    out = bpy.data.images.new('crop', a.shape[1], a.shape[0]); out.pixels.foreach_set(a.ravel()); out.scale(1024, 1024 if a.shape[0] < 1500 else 2048)
-    out.filepath_raw = f'{OUT}/skin_{name}.jpg'; out.file_format = 'JPEG'; scene.render.image_settings.quality = 90; out.save(quality=90)
-    print('SKIN', name, w, h, a.shape, os.path.basename(files[0]))
-
-
 for name in ONLY or FACES:
-    build(name, FACES[name]); picture(name, FACES[name]['skin'])
+    build(name, FACES[name])

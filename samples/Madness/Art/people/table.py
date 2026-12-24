@@ -126,9 +126,18 @@ for v in apron.data.vertices:
     elif tie > .4: pins[v.index] = tie
 settle(apron, 40, grow=-.012, stiff=34, bend=9, pins=pins)
 s = apron.modifiers.new('s', 'SUBSURF'); s.levels = 1
+apply(apron, {'SUBSURF'})
+# The bib is worn soft and lies on his chest.
+chest = tree_of(sweater)
+for v in apron.data.vertices:
+    at, n = chest.find_nearest(v.co)[:2]; near = ease(WAIST + .02, WAIST + .11, v.co.z)
+    if n.dot(v.co - at) > .007: v.co = v.co.lerp(at + n * .007, near)
+    # Below the string it has room for the hem of the sweater, down to where that ends.
+    room = .022 * ease(WAIST - .012, WAIST - .045, v.co.z)
+    if abs(at.z - v.co.z) < .004 and n.dot(v.co - at) < room: v.co = v.co + n * (room - n.dot(v.co - at))
 m = apron.modifiers.new('t', 'SOLIDIFY'); m.thickness, m.offset = .0032, 1
-apply(apron, {'SUBSURF', 'SOLIDIFY'}); unwrap(apron); front_ = tree_of(apron)
-weights_from(body, apron, 6, only=['pelvis', 'spine_01', 'spine_02', 'spine_03', 'thigh_l', 'thigh_r'])
+apply(apron, {'SOLIDIFY'}); unwrap(apron); front_ = tree_of(apron)
+weights_from(sweater, apron, 4)
 for v in apron.data.vertices:
     # The skirt follows his hips and not each leg by itself.
     t = ease(WAIST, WAIST - .15, v.co.z)
