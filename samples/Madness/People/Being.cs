@@ -102,7 +102,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     /// <summary>Something hit it. Returns how much it felt it, from 0 for not at all.</summary>
     public virtual float Hurt(World world, in Hit hit)
     {
-        if (Dead) return 0; float harm = Bodies.Harm(this, hit); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part);
+        if (Dead) return 0; float harm = Bodies.Harm(this, hit); if (Foe) harm = Fight.Spare(harm, hit.Kind); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part);
         if (Dead) { if (Foe) world.Fray.Done(Fight, 1.5f); if (world.Fray.Held == Fight) world.Fray.Free(); Foe = false; Stop(); Act("dead"); } else if (Foe && hit.Kind != "burn") Fight.Felt(world, hit, harm); return harm;
     }
 
