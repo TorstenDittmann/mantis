@@ -400,10 +400,27 @@ return await Check.Run(() =>
             Timeline(frames).Split(' ').Where(e => e.EndsWith("struck") || e.EndsWith("exploded") || e.EndsWith("home"))));
     }
     {
+        // The crate holds the gate open, a laser and a blade strike once each, and the block shades the way past the other laser.
+        var (_, frames) = Replay("Gauntlet", 1313);
+        Check.Equal("128:opened 271:reached 420:hurt 495:recovered 885:reached 953:hurt 1028:recovered 1313:escaped", Timeline(frames));
+        Check.Equal("laser blade", string.Join(" ", Events(frames).Where(e => (string?)e["kind"] == "hurt").Select(e => (string)e["reason"]!)));
+        Check.That((double)State(frames, 600)["lasers"]!["steadyEnd"]! > 3.3 && (double)State(frames, 780)["lasers"]!["steadyEnd"]! < -2.8, "shadow");
+        var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", "Gauntlet"), "--no-build", "--tick", 60],
+            Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
+        var report = JsonNode.Parse(frame.Output)!["audit"]!;
+        Check.That(frame.Code == 0 && !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (frame.Error, report["issues"]));
+    }
+    {
         // One cut, plain and then with every effect. Slow motion makes the straw's fall longer, never the way to the cut.
         var (_, frames) = Replay("Haymaker", 620);
         Check.Equal("70:whoosh 77:cut 118:land 340:whoosh 347:cut 347:boom 466:land", Timeline(frames));
         Check.That((double)State(frames, 80)["time"]!["rate"]! == 1 && (double)State(frames, 400)["time"]!["rate"]! < .2, "Haymaker");
+    }
+    {
+        // The lantern, the bell and the key follow from what the traveller says. tests/nightcap-smoke.cs compares the languages.
+        var (_, frames) = Replay("Nightcap", 3499);
+        Check.Equal("590:soup 1170:wireless 2420:lamp 2620:bell 2800:key 3170:sleep", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => !e.EndsWith("say"))));
     }
     {
         // The run cuts every fruit, statue and pillar. The digest covers all pieces.
@@ -421,7 +438,7 @@ return await Check.Run(() =>
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "Nightcap" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -433,7 +450,7 @@ return await Check.Run(() =>
             : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Nightcap and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

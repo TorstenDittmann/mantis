@@ -1,0 +1,80 @@
+{
+  "start": "door",
+  "variables": ["coins", "rooms", "ate", "heard", "lamp", "bed"],
+  "speakers": { "oda": "name.oda" },
+  "nodes": {
+    "door": [
+      { "event": "mood", "target": "surprised" },
+      { "say": "door.hello", "by": "oda" },
+      { "event": "mood", "target": "smile" },
+      { "say": "door.rooms", "by": "oda", "with": { "count": "rooms", "price": { "text": "price.room" } } },
+      { "goto": "ask" }
+    ],
+    "ask": [
+      { "say": "ask.what", "by": "oda" },
+      { "choose": [
+        { "text": "ask.room", "with": { "price": { "text": "price.room" } }, "if": "coins >= 3", "locked": true, "goto": "room" },
+        { "text": "ask.soup", "with": { "price": { "text": "price.soup" } }, "if": "coins >= 1 && !ate", "goto": "soup" },
+        { "text": "ask.wireless", "if": "!heard", "goto": "wireless" },
+        { "text": "ask.worried", "if": "heard", "goto": "worried" },
+        { "text": "ask.hearth", "with": { "count": "coins" }, "if": "coins >= 1 && coins < 3", "goto": "hearth" },
+        { "text": "ask.leave", "goto": "leave" }
+      ] }
+    ],
+    "soup": [
+      { "set": { "coins": "coins - 1", "ate": 1 } },
+      { "event": "soup" },
+      { "event": "mood", "target": "smile" },
+      { "say": "soup.here", "by": "oda" },
+      { "goto": "ask" }
+    ],
+    "wireless": [
+      { "say": "wireless.on", "by": "oda" },
+      { "event": "wireless" }
+    ],
+    "after": [
+      { "set": { "heard": 1 } },
+      { "event": "mood", "target": "sad" },
+      { "say": "after.quiet", "by": "oda" },
+      { "goto": "ask" }
+    ],
+    "worried": [
+      { "event": "mood", "target": "sad" },
+      { "say": "worried.boat", "by": "oda" },
+      { "say": "worried.dark", "by": "oda" },
+      { "choose": [
+        { "text": "worried.lantern", "goto": "lamp" },
+        { "text": "worried.fine" }
+      ] },
+      { "say": "worried.hope", "by": "oda" },
+      { "goto": "ask" }
+    ],
+    "lamp": [
+      { "set": { "lamp": 1 } },
+      { "event": "lamp" },
+      { "event": "mood", "target": "surprised" },
+      { "say": "lamp.window", "by": "oda" },
+      { "event": "bell" },
+      { "event": "mood", "target": "smile" },
+      { "say": "lamp.bell", "by": "oda" },
+      { "set": { "rooms": "rooms - 1", "bed": 1 } },
+      { "event": "key" },
+      { "say": "lamp.key", "by": "oda", "with": { "item": { "text": "item.key" } } },
+      { "say": "lamp.coins", "by": "oda", "if": "coins > 0", "with": { "count": "coins" } }
+    ],
+    "room": [
+      { "set": { "coins": "coins - 3", "rooms": "rooms - 1", "bed": 1 } },
+      { "event": "key" },
+      { "say": "room.key", "by": "oda", "with": { "item": { "text": "item.key" } } }
+    ],
+    "hearth": [
+      { "set": { "coins": "coins - 1", "bed": 2 } },
+      { "event": "mood", "target": "smile" },
+      { "say": "hearth.yes", "by": "oda" }
+    ],
+    "leave": [
+      { "event": "mood", "target": "sad" },
+      { "say": "leave.sorry", "by": "oda" }
+    ]
+  }
+}

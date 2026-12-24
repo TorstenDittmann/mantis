@@ -55,6 +55,17 @@ Each 60-tick window holds at most one lightning strike. Its odds follow the stor
 
 Play thunder from `SpatialSoundFor` at a position along `Direction`, and keep rain and wind loops whose volume and pitch follow `Conditions(Tick)`. They come from the tick, never from a wall clock. The gusts travel over the ground: `Wind(tick)` returns the [wind field](wind.md) that bends plants, `Conditions(tick)` reads it at the world origin and `Conditions(tick, position)` somewhere else. `Flash(tick)` returns the lightning brightness: three fading pulses over 24 ticks after each strike. `Render` copies it into `Weather.Lightning`.
 
+## Clouds
+
+Give the scene a [cloud layer](atmosphere.md#clouds) from the timeline, and let the [day](day-night.md) light it.
+
+```csharp
+scene.Atmosphere = new Atmosphere { Clouds = _weather.Clouds(TickAt(blend), new CloudLayer()) };
+_sky.At(hours, SkyWeather.From(_weather.Conditions(Tick))).Apply(scene);
+```
+
+`Clouds` carries the layer with the mean wind since tick zero, so clouds turn with the wind instead of jumping. Its last argument is how much stronger the wind blows up there, twice by default. `Apply` closes the sky as rain or snow sets in. As `Storm` rises, clouds grow taller, denser and darker, and lightning lights them from inside. `CloudLayer.Under(weather)` returns the same layer when you do not use `DaySky`.
+
 ## Surfaces
 
 `Surfaces(tick)` reports five values in [0, 1].

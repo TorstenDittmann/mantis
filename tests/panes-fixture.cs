@@ -98,7 +98,11 @@ internal sealed class World
         scene.SunShadows = new() { Cascades = 3, Distance = 40, ContactLength = .3f };
         scene.Environment = _sky;
         scene.LocalLights = [LocalLight.Point(new(-1, 2.5f, 1), new(6, 3, 1), 9) with { Shadows = true }];
-        scene.Atmosphere = new() { Density = .02f, Distance = 40 };
+        scene.Atmosphere = new()
+        {
+            Density = .02f, Distance = 40,
+            Clouds = new CloudLayer { Coverage = .6f, Base = 12, Thickness = 8, Density = .2f, FeatureSize = 14, Wind = new(3, 1) }
+        };
         scene.HdrExposure = 0;
         scene.Bloom = new(.3f);
         scene.Temporal = new();

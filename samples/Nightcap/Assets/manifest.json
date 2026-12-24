@@ -1,0 +1,6 @@
+{
+  "fonts": { "body": "fonts/NotoSerifJP-Subset.woff2" },
+  "texts": { "en": "texts/en.json", "de": "texts/de.json", "ja": "texts/ja.json" },
+  "dialogues": { "innkeeper": "talks/innkeeper.json" },
+  "captions": { "harbour": "talks/harbour.vtt" }
+}
