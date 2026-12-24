@@ -37,12 +37,21 @@ internal static class Flights
     {
         // Wind from the east climbs the western side of the valley.
         w.Blow(w.Air with { Wind = new(-12, 4), Gusts = .6f }, 0); w.Play("awe", .5f); w.Aim("Take her up, toward the pass", Range.Gap); w.Speak(Lines07.Start);
-        var fly = new Fly([Above(w, 20, 30, 2), new(60, 160, -2200), Above(w, 500, -5200, 420)], Pace) { Ceiling = Top, Stays = true, Fuel = .8f, Endurance = 2600 }; w.Be(fly, cut: true); yield return fly.There();
-        var gap = Range.Gap; var from = new Vector3(gap.X, gap.Y - 900, gap.Z + 10000);
-        w.Speak(LinesFly.Lift, Lines07.Cubes, Lines07.Windows, Lines07.Caves); w.Aim("Find air that rises, and climb as high as the pass", gap); fly = new Fly([from, new(gap.X - 200, gap.Y - 500, gap.Z + 7500), gap + new Vector3(-300, 200, 4800)], Pace) { Ceiling = Top, Stays = true, Fuel = .6f, Endurance = 2600, Near = 900 }; w.Be(fly, cut: true); Columns(w, fly); yield return fly.There();
+        var fly = new Fly([Above(w, 20, 30, 2), new(60, 150, -1500), Above(w, 200, -2700, 300)], Pace) { Ceiling = Top, Stays = true, Fuel = .8f, Endurance = 2600 }; w.Be(fly, cut: true); yield return fly.There();
+        var gap = Range.Gap; var from = new Vector3(gap.X, gap.Y - 560, gap.Z + 9400);
+        w.Speak(LinesFly.Lift, Lines07.Cubes, Lines07.Windows, Lines07.Caves); w.Aim("Find air that rises, and climb as high as the pass", gap); fly = new Fly([from, new(gap.X - 200, gap.Y - 500, gap.Z + 7500), gap + new Vector3(120, 200, 3000)], Pace) { Ceiling = Top, Stays = true, Fuel = .6f, Endurance = 2600, Near = 900, Low = 40 }; w.Be(fly, cut: true); Columns(w, fly); fly.Loose = Cargo;
+        int began = w.Tick; bool said = false; while (!fly.There()()) { if (!said && w.Tick - began > 60 * 110) { said = true; w.Speak(Lines07.Weight); } yield return w.After(.5f); }
     }
+    // The first is missed the least. All of it is missed later.
+    private static readonly (string, string)[] Cargo = [("pass.threw.food", "the food"), ("pass.threw.blankets", "the blankets"), ("pass.threw.petrol", "the spare petrol")];
     // Snow and ice dust that turn upward show them.
-    private static void Columns(World w, Fly fly) { var gap = Range.Gap; fly.Air.Columns.Add(new(Above(w, gap.X - 700, gap.Z + 7600, 0), 640, 12)); fly.Air.Columns.Add(new(Above(w, gap.X + 550, gap.Z + 5200, 0), 470, 14)); }
+    private static void Columns(World w, Fly fly)
+    {
+        var gap = Range.Gap; foreach (var (x, z, wide, fast) in new[] { (-700f, 7600f, 640f, 12f), (420, 4300, 470, 14) }) { var foot = Above(w, gap.X + x, gap.Z + z, 0); fly.Air.Columns.Add(new(foot, wide, fast)); fly.Plumes.Banners.Add(new(foot, new(0, fast, 0), 110, 110, 90, wide * .5f)); }
+        // The pass itself: a banner from each shoulder and a fall of snow through the middle, as long as it blows. In the lull they are gone.
+        float Hard(int tick) => (Blows(tick) - .16f) / .84f; fly.Plumes.Banners.Add(new(gap + new Vector3(-820, 760, 0), new(4, -3, 24), 130, 55, 70, 0, Hard)); fly.Plumes.Banners.Add(new(gap + new Vector3(900, 700, 200), new(-5, -4, 24), 130, 55, 70, 0, Hard));
+        fly.Plumes.Banners.Add(new(gap + new Vector3(80, 330, 100), new(0, -11, 22), 120, 40, 60, 0, Hard)); fly.Plumes.Banners.Add(new(gap + new Vector3(-500, -60, 1500), new(0, 11, 3), 70, 45, 50, 0, Hard));
+    }
 
     /// <summary>
     /// The gap. The wind falls through it in long breaths and takes the middle of the pass down with it. It climbs the left wall, close to the rock.
@@ -50,17 +59,20 @@ internal static class Flights
     /// </summary>
     public static IEnumerable<Func<bool>> Gap(World w)
     {
-        w.Play("danger", .8f); w.Aim("Bring the plane through the pass", Range.Gap); w.Blow(w.Air with { Wind = new(6, 9), Gusts = .8f }, 8); var gap = Range.Gap; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(-300, 260, 4800), gap + new Vector3(-400, 220, 2200), gap + new Vector3(-390, 170, 300), gap + new Vector3(0, 200, -1200)];
-        if (fly == null) { w.Be(fly = new Fly(way, Pace) { Ceiling = Top, Stays = true, Fuel = .5f, Endurance = 2600, Near = 420 }, cut: true); Columns(w, fly); } else fly.Send(w, way);
-        int began = w.Tick, tries = 1; bool inside = false; fly.Air.More = (tick, at, wind) => Breath(tick - began, at, wind); w.Speak(LinesFly.Breath);
+        w.Play("danger", .8f); w.Aim("Bring the plane through the pass", Range.Gap); w.Blow(w.Air with { Wind = new(6, 9), Gusts = .8f }, 8); var gap = Range.Gap; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(120, 260, 3000), gap + new Vector3(-400, 220, 1500), gap + new Vector3(-390, 170, 300), gap + new Vector3(0, 200, -1200)];
+        if (fly == null) { w.Be(fly = new Fly(way, Pace) { Ceiling = Top, Stays = true, Fuel = .5f, Endurance = 2600, Near = 420 }, cut: true); Columns(w, fly); } else fly.Send(w, way); (fly.Near, fly.Low) = (420, 260);
+        if (fly.Loose.Length == 0) fly.Loose = Cargo; int tries = 1; bool inside = false, soft = false; fly.Air.More = (tick, at, wind) => Breath(tick, at, wind); w.Speak(LinesFly.Breath);
         while (!fly.There()())
         {
             var to = fly.At - gap; if (!inside && to.Z < 2300) { inside = true; w.Speak(tries == 1 ? Lines07.Take : Lines07.Piping); }
             // Thrown back: below the lip, or out again on the near side.
             if (inside && to.Z > 100 && (to.Y < -260 || to.Z > 3000)) { inside = false; tries++; w.Speak(tries == 2 ? LinesFly.Again : LinesFly.Wall); }
+            // Past the lip the cold takes the cables. The rest of the pass is flown with half the controls.
+            if (!soft && inside && to.Z < 900 && to.Y > -100) { soft = true; w.Say("cable", fly.At, who: "plane"); w.Speak(Lines07.Rudder); }
+            fly.Plane.Soft = soft ? MathF.Min(1, fly.Plane.Soft + .12f) : 0;
             yield return w.After(.25f);
         }
-        fly.Air.More = null; w.Know("pass.tries." + Math.Min(tries, 9));
+        fly.Air.More = null; w.Know("pass.tries." + Math.Min(tries, 9)); if (fly.Thrown == 0) w.Know("pass.kept");
     }
     /// <summary>How hard the pass breathes out now, from 0 to 1. A breath takes 26 seconds, and the lull in it nine.</summary>
     public static float Blows(int tick) { float t = (tick / 60f + 6) / 26; t -= MathF.Floor(t); float up = Math.Clamp(t / .14f, 0, 1), down = Math.Clamp((.66f - t) / .12f, 0, 1); up = up * up * (3 - 2 * up); down = down * down * (3 - 2 * down); return .16f + .84f * MathF.Min(up, down); }
@@ -71,22 +83,48 @@ internal static class Flights
         float middle = Bell((to.X - 80) / 330), wall = Bell((to.X + 470) / 170); return new(wind.X * (1 - along), wind.Y + along * hard * (wall * 8 - middle * 17), wind.Z + along * hard * 24 * (1 - .55f * wall));
     }
 
-    /// <summary>The city, from the air: down to where the wind is still, low over it, and a landing on the snow above.</summary>
+    /// <summary>
+    /// The city, from the air: Danforth has the plates ready, and the best pictures are taken low, slow and level between towers that nobody has a map of.
+    /// Then a landing on the snow above. How many plates are good is known later, as the fact plates.N.
+    /// </summary>
     public static IEnumerable<Func<bool>> City(World w)
     {
-        w.Play("city", 1); w.Blow(w.Air with { Wind = new(4, 0), Gusts = .2f }, 6); w.Rest(); var gap = Range.Gap; var land = Range.Landing; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(0, 200, -1200), land + new Vector3(-900, 620, 3200), land + new Vector3(-1500, 330, -2200), land + new Vector3(-1200, 210, -5200)];
-        if (fly == null) w.Be(fly = new Fly(way, Pace) { Ceiling = Top, Fuel = .4f, Endurance = 2600, Stays = true }, cut: true); else fly.Send(w, way); yield return fly.Past(.12f);
-        w.Speak(Lines07.City, Lines07.City2, Lines07.River); yield return fly.There();
-        w.Aim("Land on the snowfield above the city", land); w.Speak(LinesFly.Land); fly.Send(w, land + new Vector3(-1200, 210, -5200), land + new Vector3(-200, 240, -6400), land + new Vector3(500, 100, -4600), land + new Vector3(200, -140, -2900), Above(w, land.X, land.Z - 900, 2)); yield return fly.There(); w.Hero.Feet = land; w.Be(new Walk(), cut: true); w.Rest();
+        w.Play("city", 1); w.Blow(w.Air with { Wind = new(4, 0), Gusts = .2f }, 6); w.Rest(); var gap = Range.Gap; var land = Range.Landing; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(0, 200, -1200), land + new Vector3(-900, 340, 3000), land + new Vector3(-1300, -80, -900), land + new Vector3(-1000, -90, -3600)];
+        if (fly == null) w.Be(fly = new Fly(way, Pace) { Ceiling = Top, Fuel = .4f, Endurance = 2600, Stays = true }, cut: true); else fly.Send(w, way);
+        while (!fly.Past(.12f)()) { fly.Plane.Soft = MathF.Max(0, fly.Plane.Soft - .06f); yield return w.After(.25f); } fly.Plane.Soft = 0; fly.Loose = [];
+        fly.Sights = [(Above(w, land.X - 1500, land.Z - 1500, 40), 130, "the ramparts"), (Above(w, land.X - 950, land.Z - 2700, 60), 150, "the round tower"), (Above(w, land.X - 1500, land.Z - 3900, 20), 170, "the dry river")];
+        w.Speak(Lines07.City, Lines07.City2, LinesFly.Plates); w.Aim("Photograph the city, low and level"); yield return fly.There();
+        w.Aim("Land on the snowfield above the city", land); w.Speak(LinesFly.Land); fly.Send(w, land + new Vector3(-1000, -90, -3600), land + new Vector3(-300, 60, -4700), land + new Vector3(450, 20, -3600), land + new Vector3(200, -140, -2500), Above(w, land.X, land.Z - 700, 2)); yield return fly.There();
+        w.Know("plates." + fly.Plates.Count(p => p > .3f)); w.Hero.Feet = land; w.Be(new Walk(), cut: true); w.Rest();
     }
 
     // ---- Chapter 14: home
 
-    /// <summary>Off the ground through what comes up the ramp, and over the pass once more, with one hand on the wheel and one on Danforth.</summary>
+    /// <summary>
+    /// Off the ground through what comes up the ramp. The engines are cold, two have to be pumped, and whatever reaches the plane climbs on and has to be
+    /// thrown off again. Then the pass once more, with one hand on the wheel and one on Danforth, who has looked back.
+    /// </summary>
     public static IEnumerable<Func<bool>> Home(World w, Vector3 plane, Vector3 gap)
     {
-        w.Play("danger", .8f); w.Aim("Take off", gap); w.Speak(Lines14.Fly); float sea = 20000 * .3048f; var fly = new Fly([Above(w, plane.X, plane.Z, 2), new(1500, 40, 520), new(3000, 150, 700)], Pace) { Sea = sea, Ceiling = 7750, Fuel = .3f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); yield return fly.There();
-        fly = new Fly([gap + new Vector3(-150, 170, -3000), gap + new Vector3(-150, 160, -1400)], Pace) { Sea = sea, Ceiling = 7750, Fuel = .2f, Endurance = 1500, Stays = true, Near = 500 }; w.Be(fly, cut: true); w.Aim("Bring the plane through the pass", gap); yield return fly.There();
-        w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(0, 130, 0), gap + new Vector3(0, 150, 1500)); yield return fly.There(); w.Be(new Walk(), cut: true);
+        w.Play("danger", 1); w.Aim("Start the engines", gap); w.Speak(Lines14.Hurry, Lines14.Fly); float sea = 20000 * .3048f; bool petrol = !w.Facts.Contains("pass.threw.petrol");
+        var fly = new Fly([Above(w, plane.X, plane.Z, 2), new(1500, 40, 520), new(3000, 150, 700)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .3f : .16f, Endurance = 1500, Stays = true, Black = true }; w.Be(fly, cut: true);
+        foreach (var e in fly.Plane.Engines) (e.Runs, e.Heat, e.Rate) = (false, .12f, 0); fly.Plane.Engines[0].Runs = true; fly.Plane.Engines[0].Heat = .3f;
+        // It comes along the tracks of the skis, slower than a plane that rolls and faster than one that stands.
+        var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false;
+        while (!fly.There()())
+        {
+            var p = fly.Plane; if (!told && fly.Dead < 0) { told = true; w.Aim("Take off"); w.Speak(Lines14.Starts); }
+            if (!off && p.Over > 25) { off = true; w.Speak(Lines14.Caves); }
+            if (wait > 0) wait--; else if (!off)
+            {
+                var way = p.At - it.Feet; way.Y = 0; float far = Exact.Length(way); if (far < 9) { p.Ice = MathF.Min(1, p.Ice + .4f); holds++; wait = 50; w.Say("cling", p.At, strength: 1, who: "ramp"); it.Put(Above(w, it.Feet.X - 45, it.Feet.Z, 0), 1.57f); if (holds > 3) w.Lose("taken"); }
+                else { gone = MathF.Min(13, gone + .4f); float step = MathF.Min(far, gone * .1f); it.Put(Above(w, it.Feet.X + way.X / far * step, it.Feet.Z + way.Z / far * step, 0), 1.57f); }
+            }
+            yield return w.After(.1f);
+        }
+        w.Beings.Remove(it);
+        fly = new Fly([gap + new Vector3(-150, 170, -3000), gap + new Vector3(-150, 160, -1400)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .2f : .09f, Endurance = 1500, Stays = true, Near = 500 }; w.Be(fly, cut: true); w.Aim("Bring the plane through the pass", gap); w.Speak(Lines14.Promise); yield return fly.There();
+        w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(0, 130, 0), gap + new Vector3(0, 150, 1500)); fly.Seize(w, -1); int next = w.Tick + 60 * 9, times = 1;
+        while (!fly.There()()) { if (fly.Grab <= 0 && times < 4 && w.Tick >= next) { times++; next = w.Tick + 60 * 8; fly.Seize(w, times % 2 == 0 ? 1 : -1); } yield return w.After(.25f); } w.Be(new Walk(), cut: true);
     }
 }

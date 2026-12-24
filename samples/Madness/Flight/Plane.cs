@@ -46,6 +46,8 @@ internal sealed class Plane(Wing wing, Aloft air)
     public float Ceiling { get; set; } = 8000;
     /// <summary>How well the stick is answered, from 0 to 1.</summary>
     public float Obeys { get; set; } = 1;
+    /// <summary>How soft the rudder and the ailerons have gone, from 0 to 1. Then the outer engine has to push the nose around, and the stick works both.</summary>
+    public float Soft { get; set; }
     /// <summary>What the pilot asks for: bank to the right and pull, each from -1 to 1.</summary>
     public float Bank { get; set; } public float Pull { get; set; }
 
@@ -97,11 +99,11 @@ internal sealed class Plane(Wing wing, Aloft air)
         float hold = MathF.Sqrt(1 - climb * climb) / MathF.Max(.42f, MathF.Abs(up.Y)), want = (up.Y < 0 ? .3f : hold) + (Pull > 0 ? Pull * 1.0f : Pull * .9f), most = float.Lerp(.140f, edge * 1.12f, Math.Clamp(Pull, 0, 1));
         float aim = Math.Clamp(Wing.Angle(want / MathF.Max(.12f, press)), -.16f, most), path = Speed > 8 ? (Exact.Dot(force, up) - G * up.Y) / Speed : 0, torn = Stalled ? .35f : 1;
         spin.X += ((press * 14 * (aim - angle)) * Obeys + 4.2f * grip * (path - spin.X) - (Stalled ? 1.1f : 0)) * dt;
-        float bank = (float)Aloft.Arc(-right.Y, bankNow), over = Bank * .98f - (up.Y < 0 ? MathF.CopySign(1.4f, bank) : bank), roll = Math.Clamp(over * 1.5f, -.75f, .75f) * MathF.Min(1.1f, grip) * torn * Obeys;
+        float bank = (float)Aloft.Arc(-right.Y, bankNow), over = Bank * .98f - (up.Y < 0 ? MathF.CopySign(1.4f, bank) : bank), roll = Math.Clamp(over * 1.5f, -.75f, .75f) * MathF.Min(1.1f, grip) * torn * Obeys * (1 - .72f * Soft);
         spin.Z += (2.6f * MathF.Min(1.2f, grip) + .2f) * (-roll - spin.Z) * dt;
         float slip = Speed > 6 ? Exact.Dot(wind, right) / MathF.Max(6, Exact.Length(wind)) : 0, around = Speed > 10 ? -G * (-right.Y) / Speed : 0; spin.Y += (press * 5.5f * -slip + 2.6f * grip * (around - spin.Y)) * dt;
         // An engine that is out pulls the nose to its side, ice makes one wing heavier, and a stall drops one.
-        spin.Y += (Engines[2].Power - Engines[1].Power) * .16f * dt; spin.Z += (Ice * .25f * MathF.Min(1, press) + (Stalled ? (slip > 0 ? .9f : -.9f) : 0)) * dt;
+        spin.Y += ((Engines[2].Power - Engines[1].Power) * .16f - Bank * Soft * .30f * (.25f + (Engines[1].Runs && Engines[2].Runs ? Give : 0))) * dt; spin.Z += (Ice * .25f * MathF.Min(1, press) + (Stalled ? (slip > 0 ? .9f : -.9f) : 0)) * dt;
         // Gusts take hold of the ends of the wings.
         if (!Grounded && press > .1f) { float l = Air.Wind(null, At - Exact.Scale(right, 11)).Y, r = Air.Wind(null, At + Exact.Scale(right, 11)).Y; spin.Z += Math.Clamp((r - l) * .10f, -1.2f, 1.2f) * MathF.Min(1, grip) * dt; }
 

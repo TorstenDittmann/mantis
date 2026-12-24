@@ -49,6 +49,8 @@ internal sealed class Aloft(float sea)
             up += c.Speed * (1 - r) / (1 + r * r) * MathF.Min(1, 4 * (1 - y));
         }
         wind.Y = 0; if (More != null) { var more = More(_tick, at, new(wind.X, up, wind.Z)); (wind, up) = (more, more.Y); strong = MathF.Sqrt(wind.X * wind.X + wind.Z * wind.Z); }
+        // Nothing blows into the ground.
+        if (up < 0 && ground != null) up *= Math.Clamp((at.Y - ground.Height(at.X, at.Z)) / 90, 0, 1);
         // Rough air: large slow swells and short knocks, from what the wind has to spare.
         float rough = strong * (.10f + .30f * _field.Gusts); float t = _travel.X + _travel.Y;
         float swell = Noise((at.X - _travel.X) / 170, at.Y / 130, (at.Z - _travel.Y) / 170), knock = Noise((at.X - _travel.X) / 38 + 71, at.Y / 38, (at.Z - _travel.Y) / 38), side = Noise((at.Z - t) / 90, 13 + at.Y / 90, (at.X + t) / 90);
