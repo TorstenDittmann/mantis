@@ -212,6 +212,7 @@ public partial class GpuHost : IDisposable
                 // Redraw every cached shadow tile, but keep which casters are known to stand still.
                 _staticValid = 0;
                 _sampledStatic = false;
+                _cloudNoiseDrawn = _cloudMapDrawn = false;
                 ResetHistory();
             }
         }
@@ -284,7 +285,7 @@ public partial class GpuHost : IDisposable
         else if (!download) Pixels = null;
         if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
-        bool upscaled = false;
+        bool upscaled = false, canvas = false;
 
         if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried && !_preparing)
         {
@@ -312,6 +313,7 @@ public partial class GpuHost : IDisposable
             // Cards read the wind too, but not the parameters of a vertex function before it.
             if (_impostors) PushGPUVertexUniformData(commands, 1, new byte[16], 16);
             RainMapBytes = 0;
+            DrawCloudMap(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);
@@ -401,6 +403,8 @@ public partial class GpuHost : IDisposable
                     case FrameStage.Hud:
                         // Menus and the HUD draw at the output size over the scaled world.
                         if (!upscaled) upscaled = Upscale(commands);
+                        DrawCanvas(commands, scene);
+                        canvas = true;
                         // Debug captures inspect the world only.
                         if (_debug == DebugView.None) Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
@@ -411,6 +415,7 @@ public partial class GpuHost : IDisposable
             }
             if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
+            if (!canvas) DrawCanvas(commands, scene);
             if (shapes) DrawDebugShapes(commands, scene.DebugDraw!, fitCamera);
             if (download && !DebugMotion)
             {
@@ -1021,6 +1026,7 @@ public partial class GpuHost : IDisposable
             ReleaseScreens();
             ReleaseAccumulation();
             ReleaseDebugShapes(pipeline: true);
+            ReleaseCanvas(pipelines: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);

@@ -61,7 +61,7 @@ return await Check.Run(async () =>
             const step = (held = 0, pressed = 0, x = 0) => game.AdvanceCommands(1, x, 0, 0, 0, 0, 0, 0, held, pressed, 0)
             const world = () => JSON.stringify(JSON.parse(game.Snapshot()).state.world)
             const wave = tick => Math.sin(tick) > 0 ? 1 : -1
-            game.ConfigureLive(0)
+            game.ConfigureLive(0, '')
             game.AudioOpen(48000, true)
             game.AudioEnable(true)
             const seen = [world()], fail = text => { throw Error(text) }

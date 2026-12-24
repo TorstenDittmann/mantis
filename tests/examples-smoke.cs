@@ -305,6 +305,15 @@ return await Check.Run(() =>
         Check.That(!(bool)wreck["moving"]! && (bool)wreck["burning"]!, wreck);
     }
     {
+        // The torch lasts from brazier to brazier, the crate holds the gate open and the sixth fire opens the door.
+        var (end, frames) = Replay("Emberdeep", 3512);
+        Check.Equal("104:kindle 533:kindle 1934:kindle 2281:press 2423:kindle 2441:flare 2872:kindle 3214:door 3363:home", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => e.Split(':')[1] is "kindle" or "press" or "release" or "flare" or "door" or "hurt" or "home")));
+        JsonNode MineAt(int tick) => State(frames, tick)["mine"]!;
+        Check.That(!(bool)MineAt(2280)["gate"]! && (bool)MineAt(2400)["gate"]! && (int)MineAt(2400)["braziers"]! == 3, MineAt(2400));
+        Check.That((int)end["state"]!["mine"]!["cinders"]! == 11 && (int)end["state"]!["mine"]!["deaths"]! == 0, end["state"]);
+    }
+    {
         // The courier turns back from its detour once the cut is open, and the cut survives eviction. A year passes meanwhile.
         var (_, frames) = Replay("Ridgeway", 2568);
         var baked = Command.Run("dotnet", [Repo.Cli, "bake", "--check", "--project", Path.Combine(Repo.Root, "samples", "Ridgeway"), "--no-build"], Repo.Root, unset: unset);
@@ -377,6 +386,16 @@ return await Check.Run(() =>
         Check.That(!(bool)State(frames, 768)["traveller"]!["control"]! && (bool)State(frames, 769)["traveller"]!["control"]!, "control");
     }
     {
+        // tests/marble-run-smoke.cs opens the gate at other ticks and compares every tick with the browser.
+        var (_, frames) = Replay("MarbleRun", 1913);
+        string[] events = Timeline(frames).Split(' '), finished = [.. events.Where(e => e.EndsWith(":finished"))];
+        Check.Equal("61:open 865:stairs 1394:finished 1673:finished", $"{events[0]} {events[1]} {finished[0]} {finished[^1]}");
+        var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", "MarbleRun"), "--no-build", "--tick", 60],
+            Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
+        var report = JsonNode.Parse(frame.Output)!["audit"]!;
+        Check.That(frame.Code == 0 && !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (frame.Error, report["issues"]));
+    }
+    {
         // The courier crosses at a green light and then walks out in front of a car, which brakes.
         // tests/crosstown-smoke.cs compares every tick with the browser.
         var (_, frames) = Replay("Crosstown", 2311);
@@ -400,16 +419,27 @@ return await Check.Run(() =>
             Timeline(frames).Split(' ').Where(e => e.EndsWith("struck") || e.EndsWith("exploded") || e.EndsWith("home"))));
     }
     {
+        // The crate holds the gate open, a laser and a blade strike once each, and the block shades the way past the other laser.
+        var (_, frames) = Replay("Gauntlet", 1313);
+        Check.Equal("128:opened 271:reached 420:hurt 495:recovered 885:reached 953:hurt 1028:recovered 1313:escaped", Timeline(frames));
+        Check.Equal("laser blade", string.Join(" ", Events(frames).Where(e => (string?)e["kind"] == "hurt").Select(e => (string)e["reason"]!)));
+        Check.That((double)State(frames, 600)["lasers"]!["steadyEnd"]! > 3.3 && (double)State(frames, 780)["lasers"]!["steadyEnd"]! < -2.8, "shadow");
+        var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", "Gauntlet"), "--no-build", "--tick", 60],
+            Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
+        var report = JsonNode.Parse(frame.Output)!["audit"]!;
+        Check.That(frame.Code == 0 && !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (frame.Error, report["issues"]));
+    }
+    {
         // One cut, plain and then with every effect. Slow motion makes the straw's fall longer, never the way to the cut.
         var (_, frames) = Replay("Haymaker", 620);
         Check.Equal("70:whoosh 77:cut 118:land 340:whoosh 347:cut 347:boom 466:land", Timeline(frames));
         Check.That((double)State(frames, 80)["time"]!["rate"]! == 1 && (double)State(frames, 400)["time"]!["rate"]! < .2, "Haymaker");
     }
     {
-        // tests/marble-run-smoke.cs opens the gate at other ticks and compares every tick with the browser.
-        var (_, frames) = Replay("MarbleRun", 1913);
-        Check.Equal("61:open 865:stairs 1394:finished 1673:finished", string.Join(" ", Timeline(frames).Split(' ')
-            .GroupBy(e => e[(e.IndexOf(':') + 1)..]).SelectMany(g => g.Key == "finished" ? new[] { g.First(), g.Last() } : g.Key == "dropped" ? [] : [g.First()])));
+        // The lantern, the bell and the key follow from what the traveller says. tests/nightcap-smoke.cs compares the languages.
+        var (_, frames) = Replay("Nightcap", 3499);
+        Check.Equal("590:soup 1170:wireless 2420:lamp 2620:bell 2800:key 3170:sleep", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => !e.EndsWith("say"))));
     }
     {
         // The run cuts every fruit, statue and pillar. The digest covers all pieces.
@@ -427,7 +457,7 @@ return await Check.Run(() =>
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "MarbleRun" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "Nightcap", "Emberdeep" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -439,7 +469,7 @@ return await Check.Run(() =>
             : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Marble Run and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Nightcap, Emberdeep and the Drillyard drill.");
     return Task.CompletedTask;
 });
 
