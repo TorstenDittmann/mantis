@@ -1,0 +1,107 @@
+using System.Numerics;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>On the back down a slope of glazed ice. Left and right steer, the axe brakes. It ends when the player has stopped beyond <paramref name="end"/>.</summary>
+/// <param name="ground">Height of the ice over X and Z.</param>
+/// <param name="fangs">What stands in the way: X, Z and its radius.</param>
+/// <param name="end">The slide goes north. Here (Z) the ice gets level.</param>
+/// <param name="lip">Whoever slides beyond this Z falls.</param>
+internal sealed class Slide(Func<float, float, float> ground, Vector3[] fangs, float end, float lip) : Role
+{
+    private Vector3 _at, _speed; private double _lean; private int _numb, _loose; private bool _air;
+    /// <summary>How hard the axe bites, from 0 to 1, for Hands.</summary>
+    public float Bite { get; private set; }
+    /// <summary>Metres per second, and how far the body leans to the right, from -1 to 1.</summary>
+    public float Speed => Length(_speed);
+    public float Lean => (float)_lean;
+    public bool Air => _air;
+
+    public override void Begin(World world) { var hero = world.Hero; _at = hero.Feet; _speed = new(0, 0, -2.5f); hero.Crouched = false; world.Say("crack", _at, Vector3.UnitY, 1.2f, "crust", "ice"); }
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        const float dt = World.Dt; var hero = world.Hero; Turn(world, command, -.7f, .8f, 0, 1.1f);
+        bool dig = (command.Held & (PlayerButtons.Aim | PlayerButtons.Fire | PlayerButtons.Interact)) != 0 || command.MoveY < -.3; if (_numb > 0) { _numb--; dig = false; }
+        Bite += ((dig && !_air ? 1 : 0) - Bite) * .07f; double wish = Math.Clamp(command.MoveX, -1, 1) * (_numb > 0 ? .3 : 1); _lean += (wish - _lean) * .09;
+        float x = _at.X, z = _at.Z, h = ground(x, z), gx = (ground(x + .6f, z) - ground(x - .6f, z)) / 1.2f, gz = (ground(x, z + .6f) - ground(x, z - .6f)) / 1.2f, fast = MathF.Sqrt(_speed.X * _speed.X + _speed.Z * _speed.Z);
+        if (_air) _speed.Y -= 9.8f * dt;
+        else
+        {
+            // Down the slope, against the drag of the air, the ice and the axe. The faster, the wider the turns.
+            _speed.X += (-9.8f * gx + (float)_lean * (4.2f + fast * .22f)) * dt; _speed.Z -= 9.8f * gz * dt; float drag = .16f + fast * fast * .0042f + Bite * 5.2f, keep = fast < .01f ? 0 : MathF.Max(0, 1 - drag * dt / fast); _speed.X *= keep * (1 - .9f * dt); _speed.Z *= keep;
+            float climb = _speed.X * gx + _speed.Z * gz; if (climb < _speed.Y - .9f && fast > 7) { _air = true; world.Say("slide-leap", _at, _speed, 1, "hero"); } else _speed.Y = climb;
+        }
+        _at += _speed * dt; h = ground(_at.X, _at.Z); if (_air && _at.Y <= h) { _air = false; world.Say("land", _at, Vector3.UnitY, MathF.Min(1.5f, -_speed.Y / 6), "hero", "ice"); if (_speed.Y < -9) world.Wound(.12f, _at); _speed.Y = 0; } if (!_air) _at.Y = h;
+        foreach (var fang in fangs)
+        {
+            float dx = _at.X - fang.X, dz = _at.Z - fang.Y, near = MathF.Sqrt(dx * dx + dz * dz), wide = fang.Z + .4f; if (near > wide || near < .01f) { if (near < wide + 1.1f && fast > 8 && world.Tick - _loose > 30) { _loose = world.Tick; world.Say("whoosh", new(fang.X, _at.Y + 1, fang.Y), _speed, fast / 16, "fang"); } continue; }
+            float nx = dx / near, nz = dz / near, into = _speed.X * nx + _speed.Z * nz; (_at.X, _at.Z) = (fang.X + nx * wide, fang.Y + nz * wide); if (into > 0) continue;
+            _speed.X -= nx * into * 1.35f; _speed.Z -= nz * into * 1.35f; if (into < -2) { _numb = 40; world.Say("impact", _at + new Vector3(0, .8f, 0), new(nx, 0, nz), -into / 6, "hero", "stone"); world.Wound(Math.Clamp((-into - 1.5f) * .075f, .05f, .7f), new(fang.X, _at.Y + 1, fang.Y)); }
+        }
+        if (world.Tick % 12 == 0) world.Say(Bite > .4f ? "chip" : "slide", _at, -_speed, Math.Clamp(fast / 14, .1f, 1.5f), "hero", "ice");
+        hero.Feet = _at; hero.Speed = 0; hero.Noise = 14; hero.Roll = (float)Math.Round(_lean * .16, 5); hero.Eye = _at + new Vector3(0, .95f - .2f * Bite, .3f);
+        if (_at.Z < lip) world.Lose("fell"); else if (_at.Z < end && fast < .5f) world.Be(new Walk());
+    }
+    public override CameraPose Eyes(World world) => base.Eyes(world) with { FieldOfView = 1.15f + MathF.Min(.3f, Speed * .016f) };
+    public override IEnumerable<(string, string)> Prompts(World world) => [("move", "Steer"), ("aim", "Dig the axe in")];
+    public override PlayerCommand Guide(World world)
+    {
+        // Look for the freest line ahead, a second or two away.
+        float fast = MathF.Max(4, Speed), best = -1e9f, go = 0; for (int i = -6; i <= 6; i++) { float x = _at.X + i * 1.5f, free = -MathF.Abs(i) * .25f - MathF.Abs(x - 30) * .08f; foreach (var f in fangs) { float ahead = _at.Z - f.Y; if (ahead > -1 && ahead < fast * 2.6f && MathF.Abs(x - f.X) < f.Z + 2) free -= (f.Z + 2 - MathF.Abs(x - f.X)) * 4; } if (free > best) (best, go) = (free, i * 1.5f); }
+        bool stop = _at.Z < (end + lip) / 2 + Speed * Speed / 9 + 4; return Walk.Toward(world, _at + new Vector3(0, .9f, -20)) with { MoveX = Math.Clamp(go * .5 - _speed.X * .22, -1, 1), Held = stop || Speed > 15 ? PlayerButtons.Aim : 0 };
+    }
+}
+
+/// <summary>A friend hangs over the edge on the rope around the player's waist. Dig in when his weight comes, and pull while it is off the rope.</summary>
+/// <param name="edge">Where the rope runs over the edge. It is north of the player.</param>
+internal sealed class Rescue(string friend, Vector3 edge, Vector3 safe) : Role
+{
+    private const float Deep = 7.5f; private float _slip = 3.6f, _slide; private int _tick, _late; private Vector3 _side;
+    /// <summary>Metres of rope that are in, from 0 to 1, how hard the axe bites, and how hard he pulls just now.</summary>
+    public float Share { get; private set; }
+    public float Bite { get; private set; }
+    public float Pull { get; private set; }
+    private const int Swing = 170, Warn = 34, Hang = 62;
+    public bool Coming => _tick % Swing > Swing - Hang - Warn && _tick % Swing <= Swing - Hang + 20;
+    public override void Begin(World world) { _side = world.Hero.Feet - edge; _side.Y = 0; _slip = MathF.Max(3.6f, Length(_side)); _side = Scale(_side, 1 / MathF.Max(.1f, Length(_side))); world.Say("rope", edge, -Vector3.UnitY, 1.5f, friend, "jerk"); world.Hero.Pitch = -.2; }
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        const float dt = World.Dt; var hero = world.Hero; Turn(world, command, -1, .8f, 0, 1); _tick++; int at = _tick % Swing; bool warn = at == Swing - Hang - Warn, heavy = at >= Swing - Hang, dig = (command.Held & (PlayerButtons.Aim | PlayerButtons.Crouch)) != 0, haul = (command.Held & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && !dig;
+        if (warn) world.Say("rope", edge, -Vector3.UnitY, .7f, friend, "creak"); if (at == Swing - Hang) world.Say("rope", edge, -Vector3.UnitY, 1.4f, friend, "jerk");
+        Bite += ((dig ? 1 : 0) - Bite) * .16f; Pull += ((heavy ? 1 : .2f) - Pull) * .25f; float hold = 1 - Bite; _slide += ((heavy ? 2.1f * hold : 0) - _slide) * .3f; _slip -= _slide * dt; if (heavy && hold > .5f && _late++ % 14 == 0) world.Say("slide", hero.Feet, new(0, 0, -1), 1, "hero", "ice");
+        // The first jerk drags the player to the edge.
+        if (_slip > 3.7f) { _slip = MathF.Max(3.6f, _slip - 11 * dt); _tick = 0; if (world.Tick % 8 == 0) world.Say("slide", hero.Feet, new(0, 0, -1), 1.3f, "hero", "ice"); }
+        else if (haul && !heavy) { Share = MathF.Min(1, Share + dt / 7.5f); if (_tick % 26 == 0) { world.Say("haul", hero.Eye, _side, Share, "hero"); _slip = MathF.Min(3.6f, _slip + .06f); } }
+        hero.Feet = new Vector3(edge.X, hero.Feet.Y, edge.Z) + Scale(_side, _slip); hero.Eye = hero.Feet + new Vector3(0, .85f - Bite * .2f, 0); hero.Roll = 0; hero.Speed = 0;
+        if (world.Find<Person>(friend) is { } man) { man.Stop(); man.Put(edge + new Vector3(0, -2.2f - (1 - Share) * Deep, -.5f), 3.14f); if (Share >= 1) man.Put(world.Level.Floor(edge + Scale(_side, 1.4f)), 3.14f); }
+        if (_slip < .1f) { world.Lose("fell"); return; } if (Share >= 1) { hero.Feet = safe; world.Say("land", edge, Vector3.UnitY, .6f, friend, "ice"); world.Be(new Walk()); }
+    }
+    public override IEnumerable<(string, string)> Prompts(World world) => [("aim", "Dig in"), ("interact", $"Haul  {(int)(Share * 100)} %")];
+    public override PlayerCommand Guide(World world) => Walk.Toward(world, edge) with { Held = _tick % Swing > Swing - Hang - Warn + 8 ? PlayerButtons.Aim : PlayerButtons.Interact };
+}
+
+/// <summary>Down a wall on a rope. Hold crouch to let the rope run, kick off from ledges with jump. Somebody above may cut it.</summary>
+/// <param name="cut">Seconds until the rope goes, or null.</param>
+internal sealed class Descend(Vector3 top, Vector3 foot, Vector3 wall, float? cut = null) : Role
+{
+    private float _down, _speed, _out, _push; private int _tick; private bool _gone;
+    /// <summary>Metres of rope that are out, how fast it runs, and how far the feet are from the wall.</summary>
+    public float Out => _down;
+    public float Runs => _speed;
+    public float Off => _out;
+    public override void Begin(World world) { world.Hero.Yaw = Math.Atan2(-wall.X, wall.Z); world.Say("rope", top, -Vector3.UnitY, .6f, "hero", "creak"); }
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        const float dt = World.Dt; var hero = world.Hero; float deep = top.Y - foot.Y; Turn(world, command); _tick++;
+        if (!_gone && cut is { } c && _tick > c * 60) { _gone = true; world.Say("rope", top, -Vector3.UnitY, 2, "hero", "snap"); }
+        bool run = (command.Held & PlayerButtons.Crouch) != 0 || command.MoveY < -.3 || (command.Held & PlayerButtons.Sprint) != 0; float want = run ? _out > .15f ? 5.4f : 2.6f : 0; _speed = _gone ? _speed + 9.8f * dt : _speed + (want - _speed) * .09f;
+        if ((command.Pressed & PlayerButtons.Jump) != 0 && _out < .1f && !_gone) { _push = 2.4f; world.Say("land", hero.Feet, wall, .5f, "hero", "stone"); } _push -= 4.2f * dt; _out = MathF.Max(0, _out + _push * dt); if (_out == 0) { if (_push < -1) world.Say("land", hero.Feet, wall, .4f, "hero", "stone"); _push = 0; }
+        _down += _speed * dt; if (_tick % 30 == 0 && _speed > .5f) world.Say("rope", hero.Eye, Vector3.UnitY, _speed / 4, "hero", "runs"); hero.Feet = top + new Vector3(0, -_down, 0) + Scale(wall, .55f + _out); hero.Eye = hero.Feet + new Vector3(0, 1.4f, 0); hero.Roll = 0; hero.Speed = 0;
+        if (_down < deep) return; if (_speed > 4.2f) world.Wound(MathF.Min(.75f, (_speed - 3.6f) * .11f), foot); world.Say("land", foot, Vector3.UnitY, _speed / 5, "hero", "ice"); hero.Feet = foot; if (world.Needs.Life > 0) world.Be(new Walk());
+    }
+    public override IEnumerable<(string, string)> Prompts(World world) => [("crouch", "Let the rope run"), ("jump", "Kick off")];
+    public override PlayerCommand Guide(World world) => new(Held: PlayerButtons.Crouch, Pressed: _tick % 50 == 20 && top.Y - foot.Y - _down > 6 ? PlayerButtons.Jump : 0);
+}

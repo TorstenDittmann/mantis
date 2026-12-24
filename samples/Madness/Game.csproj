@@ -19,6 +19,9 @@
     <InternalsVisibleTo Include="play" />
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="voices" />
+    <InternalsVisibleTo Include="listen" />
+    <!-- The heights of the mountains, which the rules read too. Art/city/range.cs makes them. -->
+    <EmbeddedResource Include="City/range.bin" LogicalName="city/range.bin" WithCulture="false" />
     <InternalsVisibleTo Include="script" />
     <InternalsVisibleTo Include="flights" />
     <InternalsVisibleTo Include="sketch" />

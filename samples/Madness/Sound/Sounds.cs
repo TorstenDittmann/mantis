@@ -1,0 +1,130 @@
+namespace MantisProject;
+
+/// <summary>One recording that a cue plays.</summary>
+/// <param name="Family">A family of recordings in Art/sound/ogg, or "tail" for what the room sends back.</param>
+/// <param name="Volume">From 0 to 1, before the strength of the cue.</param>
+/// <param name="Near">Up to how many metres it is as loud as it can be.</param>
+/// <param name="Far">Where it can no longer be heard.</param>
+internal sealed record Sound(string Family, float Volume = 1, float Near = 3, float Far = 60)
+{
+    /// <summary>How far the pitch wanders from take to take: .06 is a semitone up or down.</summary>
+    public float Vary { get; init; } = .05f;
+    public float Pitch { get; init; } = 1;
+    /// <summary>What is left of its brightness far away, in hertz.</summary>
+    public float Dull { get; init; } = 3500;
+    /// <summary>Seconds that it begins later.</summary>
+    public float After { get; init; }
+    /// <summary>Seconds in which the same source does not make it again.</summary>
+    public float Rest { get; init; }
+    public int Priority { get; init; }
+    /// <summary>It is at the ear, such as the player's own hands.</summary>
+    public bool Close { get; init; }
+    /// <summary>It leaves no echo, because it is inside the head.</summary>
+    public bool Dry { get; init; }
+    /// <summary>No wall takes anything from it.</summary>
+    public bool Through { get; init; }
+    /// <summary>The strength of the cue does not change it.</summary>
+    public bool Flat { get; init; }
+    /// <summary>It is only heard from this distance on, and only up to the other. A blast next to you and one behind the hills are two recordings.</summary>
+    public float From { get; init; }
+    public float Until { get; init; } = float.MaxValue;
+}
+
+/// <summary>
+/// Which recordings belong to which cue. The most exact entry counts: "hurt@dog" is a dog that is hurt, "shot:revolver" a shot of a revolver, and "shot" any
+/// other. After the @ stands the class of the being that did it, or its id where there is no such being: hero, plane, it. Whoever builds a new thing says a
+/// new cue and adds a line here, or asks Sound for one.
+/// </summary>
+internal static class Sounds
+{
+    private static readonly Dictionary<string, Sound[]> Of = new(StringComparer.Ordinal);
+    private static readonly Sound[] None = [];
+    public static Sound[] For(in Cue cue, string? kind = null) => kind != null && Of.TryGetValue($"{cue.Name}@{kind}", out var own) ? own : cue.What != null && Of.TryGetValue($"{cue.Name}:{cue.What}", out var exact) ? exact : Of.GetValueOrDefault(cue.Name, None);
+    public static bool Known(string name) => Of.ContainsKey(name);
+    /// <summary>What kind of being did it.</summary>
+    public static string? Kind(World world, string? who) => who == null ? null : world.Beings.Find(b => b.Id == who)?.GetType().Name.ToLowerInvariant() ?? who;
+    public static void On(string cue, params Sound[] sounds) => Of[cue] = sounds;
+
+    static Sounds()
+    {
+        foreach (string stuff in Enum.GetNames<Stuff>().Select(s => s.ToLowerInvariant()))
+        {
+            On($"step:{stuff}", new Sound($"step_{stuff}", .8f, 2.2f, 34) { Dull = 2600 });
+            On($"land:{stuff}", new Sound($"land_{stuff}", .8f, 3, 40) { Priority = 2 });
+        }
+        On("step", new Sound("step_stone", .8f, 2.2f, 34)); On("land", new Sound("land_stone", .8f, 3, 40));
+
+        // Weapons. The crack is at the ear, the tail comes from everywhere.
+        var tail = new Sound("tail", .55f, 12, 900) { Close = true, Dry = true, Flat = true, Priority = 8 }; var far = new Sound("tail_far", .5f, 40, 2500) { Close = true, Dry = true, Flat = true, After = .28f, Priority = 5 };
+        On("shot:revolver", new Sound("shot_revolver", .95f, 9, 700) { Priority = 12, Vary = .03f }, tail);
+        On("shot:rifle", new Sound("shot_rifle", 1, 14, 1400) { Priority = 12, Vary = .03f }, tail with { Volume = .8f }, far, new Sound("bolt", .6f) { After = .55f, Priority = 9 });
+        On("shot:flare", new Sound("shot_flare", .9f, 8, 600) { Priority = 12 }); On("shot", new Sound("shot_revolver", .95f, 9, 700) { Priority = 12, Vary = .03f }, tail);
+        On("empty", new Sound("empty_revolver", .7f) { Close = true, Priority = 9, Flat = true });
+        On("load:revolver", new Sound("load_revolver", .7f) { Close = true, Priority = 9, Flat = true, Vary = 0 }); On("load:rifle", new Sound("load_rifle", .7f) { Close = true, Priority = 9, Flat = true, Vary = 0 }); On("load", new Sound("bolt", .6f) { Close = true, Priority = 9 });
+        On("draw", new Sound("draw", .6f) { Close = true, Priority = 6 });
+        // The parts of loading that Arms tells one by one.
+        On("round", new Sound("bolt", .35f) { Close = true, Priority = 7, Pitch = 1.7f }); On("close", new Sound("drum", .7f) { Close = true, Priority = 9 }); On("eject", new Sound("drum", .6f) { Close = true, Priority = 7 });
+        On("swing", new Sound("swing", .8f) { Close = true, Priority = 9 }); On("guard", new Sound("touch", .9f) { Close = true, Priority = 6 }); On("parry", new Sound("guard", .95f) { Close = true, Priority = 12, Flat = true });
+        On("match", new Sound("match", .8f) { Close = true, Priority = 9 }); On("fuse", new Sound("match", .7f) { Close = true, Priority = 9 }); On("throw", new Sound("swing", .6f) { Close = true, Priority = 6, Pitch = .85f });
+        On("bounce", new Sound("hit_wood", .4f, 3, 50)); On("ignite", new Sound("ignites", 1, 8, 160) { Priority = 12 }); On("shatter:glass", new Sound("glass", .9f, 5, 90) { Priority = 8 }); On("shatter", new Sound("hit_ice", .9f, 5, 90) { Priority = 8 }); On("fizzle", new Sound("wipe", .5f));
+
+        // What is hit.
+        foreach (string stuff in Enum.GetNames<Stuff>().Select(s => s.ToLowerInvariant())) On($"impact:{stuff}", new Sound("hit_" + Under(stuff), .8f, 5, 120) { Priority = 7 });
+        foreach (string stuff in new[] { "rock", "stone", "polished", "metal" }) On($"impact:{stuff}", [.. Of[$"impact:{stuff}"], new Sound("ricochet", .3f, 5, 160) { Rest = .5f }]);
+        On("impact", new Sound("hit_stone", .8f, 5, 120) { Priority = 7 }); var flesh = new Sound("hit_flesh", .85f, 4, 70) { Priority = 9 }; var slime = new Sound("hit_slime", .9f, 4, 80) { Priority = 9 };
+        On("hurt", flesh); On("dies", flesh, new Sound("body_falls", .8f, 4, 60) { After = .5f }); On("down", new Sound("body_falls", .8f, 4, 60) { Priority = 6 }); On("fall", new Sound("body_falls", .8f, 4, 60) { Priority = 6 }); On("splash", slime);
+
+        // Who fights. Each kind says that it has heard you, that it comes, that it is about to strike and that it has lost you. Those four go before all
+        // else, and no wall hides the third.
+        void Foe(string kind, string voice, float far, Sound[] strikes, Sound[] hurt, Sound[] dies, params string[] names)
+        {
+            var hears = new Sound(voice + "_hears", .75f, 7, far) { Priority = 15, Flat = true }; var comes = new Sound(voice + "_comes", .85f, 7, far) { Priority = 16, Flat = true, Rest = .8f };
+            var draws = new Sound(voice + "_draws", .95f, 6, far * .7f) { Priority = 18, Through = true, Flat = true, Vary = .02f }; var lost = new Sound(voice + "_lost", .7f, 7, far) { Priority = 14, Flat = true };
+            On($"hears@{kind}", hears); On($"piping@{kind}", hears); foreach (string name in names) On($"piping:{name}", hears); On($"behind@{kind}", comes); On($"comes@{kind}", comes); On($"windup@{kind}", draws); On($"lost@{kind}", lost); On($"flees@{kind}", lost); On($"gone@{kind}", lost);
+            On($"claw@{kind}", strikes); On($"hurt@{kind}", hurt); On($"dies@{kind}", dies); On($"stagger@{kind}", hurt[^1]); On($"shield@{kind}", strikes[0] with { Volume = .5f });
+        }
+        Sound lash = new("elder_lash", .95f, 5, 60) { Priority = 14, Flat = true }, wings = new("elder_wings", .7f, 5, 80) { Priority = 6 };
+        Foe("oldone", "elder", 110, [lash, wings with { After = .05f }], [flesh, new("elder_hurt", .9f, 6, 120) { Priority = 13, Flat = true }], [flesh, new("elder_dies", .9f, 7, 140) { Priority = 14, Flat = true }, new("body_falls", 1, 5, 80) { After = 1.1f, Pitch = .75f }]);
+        Foe("shed", "shed", 45, [new("shed_strikes", .9f, 4, 45) { Priority = 13, Flat = true }], [slime, new("shed_hurt", .8f, 4, 50) { Priority = 11, Flat = true }], [slime, new("shed_dies", .8f, 4, 50) { Priority = 11, Flat = true }]);
+        On("hears@dog", new Sound("dog_growls", .8f, 5, 60) { Priority = 14, Flat = true }); On("piping@dog", Of["hears@dog"]); On("windup@dog", new Sound("dog_draws", .95f, 5, 50) { Priority = 17, Through = true, Flat = true }); On("behind@dog", new Sound("dog_barks", .9f, 7, 200) { Priority = 15, Flat = true }); On("claw@dog", new Sound("dog_barks", .8f, 5, 90) { Priority = 12, Flat = true, Pitch = .9f });
+        On("hurt@dog", flesh with { Volume = .6f }, new Sound("dog_hurt", .8f, 6, 120) { Priority = 12, Flat = true }); On("dies@dog", flesh, new Sound("dog_hurt", .9f, 6, 120) { Priority = 12, Flat = true, Pitch = .85f }); On("lost@dog", new Sound("dog_whines", .6f, 5, 50)); On("flees@dog", Of["lost@dog"]); On("gone@dog", Of["lost@dog"]);
+        var man = new Sound("man_hurt", .8f, 5, 80) { Priority = 12, Flat = true }; On("hurt@person", flesh, man); On("dies@person", flesh, man with { Pitch = .9f }, new Sound("body_falls", .9f, 4, 60) { After = .55f }); On("down@person", man, new Sound("body_falls", .8f, 4, 60) { After = .4f });
+        On("claw", lash); On("rush", new Sound("elder_step", .9f, 4, 50) { Pitch = .85f }); On("slam", new Sound("rubble", .9f, 7, 140) { Priority = 12 }, new Sound("hit_snow", 1, 6, 90) { Pitch = .7f }); On("hurl", lash with { Pitch = .8f }); On("alight", new Sound("land_snow", 1, 5, 80) { Pitch = .7f }, wings);
+        On("grab", new Sound("grabs", .95f) { Close = true, Priority = 15, Flat = true }); On("taken", new Sound("grabs", .9f, 5, 70) { Priority = 12, Flat = true }); On("freed", new Sound("touch", .9f, 4, 50)); On("free", new Sound("grabs", .6f) { Close = true, Priority = 10, Pitch = 1.3f, Flat = true });
+        On("wound", new Sound("wound", 1) { Close = true, Dry = true, Priority = 17 }, new Sound("man_hurt", .6f) { Close = true, Priority = 10, Rest = 1.2f, After = .06f, Flat = true }); On("dodge", new Sound("touch", 1) { Close = true, Priority = 5, Pitch = .8f }, new Sound("step_packed", .8f) { Close = true });
+        On("bind", new Sound("tear", .4f) { Close = true, Pitch = 1.4f }); On("bound", new Sound("pull", .5f) { Close = true }); On("drip", new Sound("drip", .25f) { Close = true, Rest = 1.5f });
+
+        // The call of four notes.
+        On("piping", new Sound("piping", .8f, 8, 60) { Until = 40, Priority = 14, Vary = .015f }, new Sound("piping_far", .8f, 60, 900) { From = 40, Priority = 14, Vary = .015f, Through = true });
+        foreach (string it in new[] { "it", "shoggoth", "other" }) On($"piping@{it}", new Sound("piping_it", 1, 14, 120) { Until = 60, Priority = 18, Vary = .02f, Through = true, Flat = true }, new Sound("piping_it_far", .95f, 90, 900) { From = 60, Priority = 18, Vary = .02f, Through = true, Flat = true });
+        foreach (string elder in new[] { "kin-0", "kin-1", "kin-2" }) On($"talks@{elder}", new Sound("elder_talks", .6f, 5, 45)); On("talks", new Sound("elder_talks", .6f, 5, 45));
+
+        // The shoggoth.
+        On("lash", new Sound("it_lash", 1, 7, 90) { Priority = 15, Flat = true }); On("reach", new Sound("it_draws", 1, 7, 90) { Priority = 17, Through = true, Flat = true }); On("rear", new Sound("it_draws", 1, 9, 120) { Priority = 17, Through = true, Flat = true }); On("recoil", new Sound("it_hurt", 1, 9, 140) { Priority = 16, Flat = true });
+        On("sear", new Sound("it_hurt", .7f, 9, 120) { Rest = .9f }); On("burst", new Sound("it_bursts", .9f, 7, 110) { Priority = 13 }); On("burst-open", new Sound("it_roars", 1, 12, 300) { Priority = 18 }, new Sound("it_bursts", 1, 9, 150)); On("whimper", new Sound("it_whimpers", .8f, 6, 60)); On("eye", new Sound("it_eye", .5f, 5, 40));
+        On("crush", new Sound("it_crushes", 1, 10, 260) { Priority = 14 }); On("swallow", new Sound("it_bursts", .7f, 6, 80) { Pitch = .8f }); On("divide", new Sound("it_bursts", 1, 10, 200) { Pitch = .75f }, new Sound("it_roars", .9f, 12, 300)); On("obey", new Sound("it_whimpers", .9f, 9, 120) { Pitch = .7f }); On("banish", new Sound("it_hurt", 1, 12, 200) { Pitch = .8f });
+        On("drown", new Sound("it_wet", .9f, 9, 160), new Sound("it_throats", .8f, 9, 160)); On("breath@it", new Sound("it_breathes", .9f, 9, 120) { Priority = 13, Through = true }); On("hurt@shoggoth", slime, new Sound("it_hurt", .8f, 9, 140) { Rest = 1.2f, Priority = 12 }); On("dies@shoggoth", new Sound("it_roars", 1, 12, 400));
+
+        // Animals.
+        On("squawk", new Sound("penguin_calls", .85f, 6, 110) { Priority = 8 }); On("howl", new Sound("dogs_howl", 1, 24, 900) { Priority = 12, Through = true }); On("bark", new Sound("dog_barks", .8f, 7, 250)); On("orca", new Sound("orca_breathes", 1, 9, 160) { Priority = 12 });
+
+        // Hands.
+        foreach (string grip in new[] { "touch", "take", "pull", "wipe", "write" }) On($"use:{grip}", new Sound(grip, .8f, 2.5f, 25) { Priority = 7 }); On("use", new Sound("touch", .8f, 2.5f, 25)); On("click", new Sound("click", .7f) { Close = true, Priority = 7 }); On("fact", new Sound("write", .45f) { Close = true, After = .4f, Rest = 4 });
+        On("page", new Sound("page", .7f) { Close = true }); On("plate", new Sound("camera", .9f) { Close = true, Priority = 8 }); On("tear", new Sound("tear", 1, 8, 90) { Priority = 12 }); On("cut", new Sound("tear", .4f, 3, 30) { Pitch = 1.3f }); On("rope", new Sound("rope", .7f, 3, 30)); On("tin", new Sound("tin_rolls", .8f, 5, 60) { Priority = 13 });
+        On("haul", new Sound("rope", .7f, 3, 30), new Sound("wipe", .6f, 3, 30) { Pitch = .8f }); On("chip", new Sound("chip", .9f, 3, 40) { Priority = 7 }); On("snow", new Sound("wipe", .8f, 3, 30)); On("splash@hero", new Sound("splash", .8f) { Close = true });
+
+        // Ice, stone and dynamite.
+        On("blast", new Sound("blast", 1, 16, 500) { Until = 220, Priority = 20 }, new Sound("blast_far", 1, 160, 9000) { From = 45, Priority = 14, Through = true }, new Sound("rubble", .7f, 10, 150) { After = .7f }); On("crack", new Sound("crack", 1, 14, 700) { Priority = 15 });
+        On("collapse", new Sound("collapse", 1, 14, 600) { Priority = 18 }); On("gate", new Sound("stone_door", .9f, 7, 160) { Priority = 12 }); On("keystone", new Sound("rubble", 1, 8, 160)); On("cling", new Sound("rubble", .5f, 5, 60)); On("avalanche", new Sound("snow_falls", 1, 20, 900)); On("ice-off", new Sound("hit_ice", .7f) { Close = true });
+
+        // Planes.
+        On("engine-start", new Sound("engine_starts", .9f, 10, 500) { Priority = 13, Vary = .02f }); On("engine-cough", new Sound("engine_coughs", .9f, 9, 300) { Priority = 13 }); On("engine-fail", new Sound("engine_dies", 1, 10, 500) { Priority = 15, Vary = .02f }, new Sound("engine_coughs", .9f, 9, 300)); On("engine-off", new Sound("engine_dies", .7f, 12, 500) { Vary = .02f });
+        On("shudder", new Sound("shudders", .8f) { Close = true, Rest = .7f }); On("stall", new Sound("shudders", 1) { Close = true, Rest = 1.2f, Pitch = .8f }); On("touch", new Sound("shudders", 1) { Close = true }, new Sound("land_packed", 1) { Close = true, Pitch = .6f }); On("crash", new Sound("crash", 1) { Close = true, Priority = 20 });
+        On("glide", new Sound("elder_wings", .6f) { Close = true }); On("swoop", new Sound("elder_wings", 1) { Close = true, Priority = 9 }, new Sound("swing", .7f) { Close = true, Pitch = .6f }); On("wings", new Sound("elder_wings", .8f) { Close = true, Priority = 6 }); On("slide", new Sound("wipe", 1) { Close = true, Pitch = .75f }); On("stumble", new Sound("body_falls", .7f) { Close = true, Flat = true }); On("fallen", new Sound("body_falls", 1) { Close = true, Flat = true });
+        On("static", new Sound("static", .6f, 3, 30)); On("remember", new Sound("piping_far", .5f) { Close = true, Dry = true, Pitch = .5f, Flat = true }); On("disturb", new Sound("disturb", .6f) { Close = true, Priority = 14, Vary = .02f, Flat = true }); On("empty:disturber", new Sound("elder_step", .8f) { Close = true });
+        On("call@hero", new Sound("elder_talks", .8f) { Close = true, Rest = 1.6f, Priority = 10, Flat = true }); On("call@likeness", new Sound("elder_talks", .8f, 8, 90) { Pitch = .82f, Priority = 12 }); foreach (string friend in new[] { "friend-0", "friend-1", "friend" }) On($"call@{friend}", new Sound("elder_talks", .8f, 8, 90) { Priority = 12 });
+        On("headless", new Sound("it_bursts", .8f, 7, 90) { Pitch = 1.3f }, new Sound("elder_dies", .8f, 7, 120)); foreach (string silent in new[] { "goal", "beat", "line", "history", "remember-end", "engine", "drill", "hush", "call" }) On(silent);
+    }
+    /// <summary>What a blow meets.</summary>
+    public static string Under(string stuff) => stuff switch { "snow" or "packed" => "snow", "ice" => "ice", "wood" => "wood", "metal" => "metal", "cloth" => "cloth", "water" => "water", "slime" => "slime", _ => "stone" };
+}
