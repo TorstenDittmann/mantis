@@ -63,7 +63,7 @@ public partial class GpuHost
         try
         {
             BindGPUGraphicsPipeline(pass, _shapePipeline);
-            Push(commands, new ShapeCamera { ViewProjection = camera, Viewport = new(Width, Height, 0, 0) });
+            Push(commands, new ShapeCamera { ViewProjection = ReversedDepth.Of(camera), Viewport = new(Width, Height, 0, 0) });
             ReadOnlySpan<GPUTextureSamplerBinding> depth = [new() { Texture = _shapeDepth, Sampler = _sampler }];
             BindGPUFragmentSamplers(pass, 0, depth, 1);
             ReadOnlySpan<GPUBufferBinding> shapes = [new() { Buffer = _shapeBuffer }];

@@ -3,7 +3,7 @@
 struct Move {
     // From this frame's jittered clip space to the clip space of this frame and the previous one, without jitter.
     current: mat4x4f, previous: mat4x4f,
-    // Window depth is x + y / w. Then the size of the picture.
+    // Stored depth, 1 near and 0 far, is x + y / w. Then the size of the picture.
     depth: vec2f, size: vec2f,
 }
 @group(2) @binding(0) var layerColor: texture_2d<f32>;

@@ -259,7 +259,7 @@ public sealed class SunShadowTests
             Assert.Equal(buffer.Cascades[i].Far, buffer.Data[96 + i]);
             Assert.Equal(buffer.Cascades[i].Texel, buffer.Data[100 + i]);
         }
-        Assert.Equal(scene.ViewProjection, buffer.Matrix(5));
+        Assert.Equal(ReversedDepth.Of(scene.ViewProjection), buffer.Matrix(5));
         Assert.Equal(3, buffer.Data[111]);
         Assert.Equal(.07f, buffer.Data[113]);
         Assert.Equal(.2f, buffer.Data[114]);
@@ -268,7 +268,7 @@ public sealed class SunShadowTests
         scene.SunShadows = null;
         buffer.Update(scene);
         Assert.Equal(0, buffer.Count);
-        Assert.Equal(scene.ViewProjection, buffer.Matrix(5));
+        Assert.Equal(ReversedDepth.Of(scene.ViewProjection), buffer.Matrix(5));
         Assert.All(buffer.Data[..64].Concat(buffer.Data[96..]), value => Assert.Equal(0, value));
     }
 

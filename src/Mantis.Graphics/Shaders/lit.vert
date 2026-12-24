@@ -188,9 +188,9 @@ void main() {
 #else
     gl_Position = viewProjection * vec4(p, 1.);
 #ifndef MAPPED
-    if (material.x == 7.) gl_Position.z = gl_Position.w;
+    if (material.x == 7.) gl_Position.z = 0.;
 #ifdef CUSTOM
-    if (material.x == 12.) gl_Position.z = gl_Position.w;
+    if (material.x == 12.) gl_Position.z = 0.;
 #endif
 #endif
     vec3 n = vec3(0.,1.,0.);

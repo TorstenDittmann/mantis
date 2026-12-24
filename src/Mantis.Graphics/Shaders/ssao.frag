@@ -15,9 +15,8 @@ layout(set = 3, binding = 0, std140) uniform Occlusion {
 layout(location = 0) out vec4 pixel;
 
 const float pi = 3.141592653589793;
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
 // A hemisphere around +Z. Short offsets come first, so eight samples still cover the range.
 const vec3 kernel[16] = vec3[16](
     vec3(0.0237, 0.0000, 0.1008),
@@ -71,21 +70,24 @@ vec3 reconstructNormal(ivec2 p, vec3 center, vec3 eye) {
 }
 
 // The first draw keeps each traced pixel's depth beside its occlusion, so the second reads one image instead of two.
-// 24 bits hold a distance to far less than the blur's tolerance. The sky is all ones, which no other depth reaches.
+// 24 bits of its root hold a distance to far less than the blur's tolerance. The sky is zero, which no other depth reaches.
 vec3 packDepth(float depth) {
-    float bits = floor(depth * 16777215. + .5);
+    float bits = floor(sqrt(depth) * 16777215. + .5);
     float high = floor(bits / 65536.), rest = bits - high * 65536.;
     float middle = floor(rest / 256.);
     return vec3(high, middle, rest - middle * 256.) / 255.;
 }
-float unpackDepth(vec3 v) { return dot(floor(v * 255. + .5), vec3(65536., 256., 1.)) / 16777215.; }
+float unpackDepth(vec3 v) {
+    float root = dot(floor(v * 255. + .5), vec3(65536., 256., 1.)) / 16777215.;
+    return root * root;
+}
 
 int stride() { return max(int(occlusionData[1].w), 1); }
 
 vec4 trace(ivec2 traced) {
     ivec2 p = min(traced * stride(), size() - 1);
     float depth = depthAt(p);
-    if (depth >= SKY_DEPTH) return vec4(1.);
+    if (depth <= SKY_DEPTH) return vec4(1., 0., 0., 0.);
     vec3 eye = occlusionData[1].xyz;
     vec3 center = positionAt(p, depth);
     vec3 n = reconstructNormal(p, center, eye);
@@ -112,7 +114,7 @@ vec4 trace(ivec2 traced) {
         if (any(greaterThan(abs(ndc.xy), vec2(1.)))) continue;
         ivec2 q = ivec2(floor(toUV(ndc.xy) * vec2(size())));
         float d = depthAt(q);
-        if (d >= SKY_DEPTH) continue;
+        if (d <= SKY_DEPTH) continue;
         vec3 surface = positionAt(q, d);
         // The stored surface hides the sample from the eye. Distant occluders fade out.
         float hidden = distance(eye, s) - distance(eye, surface);
@@ -127,7 +129,7 @@ vec4 trace(ivec2 traced) {
 
 float blur(ivec2 p) {
     float depth = depthAt(p);
-    if (depth >= SKY_DEPTH) return 1.;
+    if (depth <= SKY_DEPTH) return 1.;
     // Distance along the view direction. The x and y of a pixel do not change it, with a perspective or an
     // orthographic camera, so it is a ratio of two lines in the stored depth and each neighbor stays cheap.
     mat4 unproject = occlusionMatrices[1];
@@ -144,7 +146,7 @@ float blur(ivec2 p) {
             ivec2 traced = clamp(middle + ivec2(x, y), ivec2(0), last);
             vec4 raw = texelFetch(rawOcclusion, traced, 0);
             float d = unpackDepth(raw.gba);
-            if (d >= SKY_DEPTH) continue;
+            if (d <= SKY_DEPTH) continue;
             along = start + slope * d;
             if (abs(along.x / along.y - reference) > tolerance) continue;
             sum += raw.r;

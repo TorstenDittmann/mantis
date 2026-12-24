@@ -172,7 +172,7 @@ public sealed partial class SurfaceShader
     }
 
     /// <summary>Format tag of a prepared surface file.</summary>
-    public const string Format = "mantis.surface/2";
+    public const string Format = "mantis.surface/3";
     private const int MaxFileBytes = 4 * 1024 * 1024;
 
     /// <summary>Write the prepared JSON form read by <see cref="Load"/>.</summary>

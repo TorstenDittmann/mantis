@@ -33,7 +33,7 @@ public sealed class ProjectGame : OnlineGame<Round>
 | `Companion(state, tick, slot)` | Input for the other slots while the game is played alone |
 | `Guess(state, tick, slot)` | What another player probably does next. Repeating what they hold down looks better than neutral input |
 
-The rules must give the same result on every machine. Use `+`, `-`, `*`, `/` and square roots, and avoid `MathF.Sin` and similar functions, whose last bits differ between platforms. `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix also round differently in WebAssembly than on many desktop processors, so write out the sum. `Vector3.Dot`, `Cross`, `Length` and `Normalize` give the same bits. Return a finished state unchanged. Change the build ID in the policy with every change to the rules or the codec, and older clients are turned away with a message.
+The rules must give the same result on every machine. Use `+`, `-`, `*`, `/` and square roots, and avoid `MathF.Sin` and similar functions, whose last bits differ between platforms. `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix also round differently in WebAssembly than on many desktop processors, so use [`PortableMath`](projects.md#keep-ticks-the-same-on-every-machine) for them. `Vector3.Dot`, `Cross`, `Length` and `Normalize` give the same bits. Return a finished state unchanged. Change the build ID in the policy with every change to the rules or the codec, and older clients are turned away with a message.
 
 Alone, the same class is an ordinary game with replays, captures and reviews. An online session depends on when messages arrive, so it cannot be replayed from the player's side. Record the inputs on the authority instead, as Boules does.
 

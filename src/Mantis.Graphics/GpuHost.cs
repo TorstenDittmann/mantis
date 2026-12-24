@@ -663,7 +663,7 @@ public partial class GpuHost : IDisposable
         {
             Texture = shadow ? _shadowMap : view != null ? multisample ? view.MultisampleDepth : view.Depth
                 : multisample ? _multisampleDepth : overlay ? OutputDepth : _depth,
-            ClearDepth = 1,
+            ClearDepth = shadow ? 1 : 0,
             // The main opaque pass continues on this frame's prepass depth.
             LoadOp = transparent || _worldDepthReady && required == RenderPass.Color && view == null
                 ? GPULoadOp.Load : GPULoadOp.Clear,
@@ -736,7 +736,7 @@ public partial class GpuHost : IDisposable
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
         {
-            Camera = active?.ViewProjection ?? scene.ViewProjection,
+            Camera = ReversedDepth.Of(active?.ViewProjection ?? scene.ViewProjection),
             Lighting = active?.LightingFor(scene.Lighting.GetValueOrDefault()) ?? scene.Lighting.GetValueOrDefault(),
             PixelToNdc = new(2f / (active?.Target.Width ?? RenderWidth), -2f / (active?.Target.Height ?? RenderHeight), -1, 1)
         };
@@ -744,17 +744,17 @@ public partial class GpuHost : IDisposable
         bool overlay = required == RenderPass.Overlay;
         bool lit = !overlay && scene.Lighting.HasValue;
         if (light is { } projection)
-            uniforms.Lighting = uniforms.Lighting with { LightViewProjection = projection };
+            uniforms.Lighting = uniforms.Lighting with { LightViewProjection = camera ? ReversedDepth.Of(projection) : projection };
         // Each pass keeps only the instance blocks inside the volume it rasterizes. Clipping drops
         // everything outside it anyway, so the image does not change.
         // Planning looks at the whole scene, since the camera may turn to any of it.
         bool cull = CullInstances && !overlay && !_preparing;
         var volume = shadow && !camera ? uniforms.Lighting.LightViewProjection
-            : camera ? scene.ViewProjection : uniforms.Camera;
+            : active?.ViewProjection ?? scene.ViewProjection;
         int residentView = !shadow || camera ? MainView :
             localTile >= 0 ? SunShadows.MaxCascades + localTile : Math.Max(0, cascade);
         uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
-        if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
+        if (!lit) Push(commands, overlay ? ReversedDepth.Of(Matrix4x4.Identity) : uniforms.Camera);
         Surface? previous = null;
         PbrMaterial? previousMaterial = null;
         ShaderMaterial? previousShading = null;
@@ -811,7 +811,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
-                Push(commands, Matrix4x4.Identity);
+                Push(commands, ReversedDepth.Of(Matrix4x4.Identity));
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))

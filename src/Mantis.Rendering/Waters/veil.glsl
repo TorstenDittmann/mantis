@@ -1,14 +1,15 @@
 // A sheet of falling water. The mesh follows the path of the water, and its texture coordinates hold the place across the
-// lip and the second at which the water left it, so every streak falls with the speed of the water that carries it.
+// lip and minus the seconds since the water left it. With the clock of the instance, every streak falls with the speed of
+// the water that carries it.
 //   color  thickness, distance fallen, speed, and the distance to the nearer side of the sheet
-//   instance  number of the layer, its share of the water, strength of the whole
+//   instance  number of the layer, its share of the water, clock in seconds
 void surface(inout Surface s, SurfaceInput i) {
     float thick = i.color.x, fallen = i.color.y, layer = i.instance.x;
     vec3 absorb = emissionNormal.rgb;
     if (thick <= .0005) discard;
     // The water tears into strands and then into drops, sooner where the sheet is thin.
     float torn = clamp(fallen / (.8 + 6. * thick), 0., 2.5) * .4;
-    vec2 q = vec2(i.uv.x + layer * 3.71, i.uv.y + layer * 1.375);
+    vec2 q = vec2(i.uv.x + layer * 3.71, i.uv.y + i.instance.z + layer * 1.375);
     vec2 bend = (textureLod(grain, vec2(q.x * .11, q.y * .375), 1.).rg - .5) * (.1 + .5 * torn);
     q.x += bend.x;
     vec4 wide = texture(grain, vec2(q.x * .19, q.y * .625)), mid = texture(grain, vec2(q.x * .53 + .37, q.y * 1.5 + bend.y)),

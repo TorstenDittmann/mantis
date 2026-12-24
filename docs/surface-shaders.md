@@ -109,6 +109,8 @@ mantis run --verify --expect-complete
 
 `prepare` compiles the function to SPIR-V with glslang and translates it to one WGSL module with naga, which the browser and the desktop both run. It writes `Assets/Prepared/<hash>.surface` and reports `surfacesCompiled` and `shaderTools`. The hash covers the source, parameter defaults, the asset ID and the engine template. An unchanged recipe reuses the prepared file without starting either compiler, so other machines and CI only need the committed `Assets/`. Games and exports never contain a compiler.
 
+Prepared files belong to the version of Mantis that wrote them. When an update changes the engine template in a way that old files cannot follow, the game stops at the first of them and asks for `mantis prepare`. Commit the new files together with the update.
+
 A [game-owned host](game-loop.md#prepare-and-watch-with-the-cli) prepares its functions the same way with `mantis prepare --project DIR`, checks them with `mantis check --project DIR` and edits them live with `mantis play --watch --project DIR`. [Picket](../samples/Picket/Art/turf.glsl) draws its ground with an unlit function that reads a global.
 
 A compile error fails preparation and leaves the previous assets in place. Diagnostics name the source file and line, for example `Art/copper.glsl:7: 'noise3' : no matching overloaded function found`. Lines reported as `engine template` usually mean a parameter name or macro collides with template code.
@@ -156,7 +158,7 @@ var monitor = new Mesh(screenVertices, screenIndices)
 - The material factors must not have a packed `Region`, as with any surface maps.
 - `Mask` cutouts discard before the function runs, using the sampled base alpha. With `Blend`, the function's `alpha` is the output alpha. Shadows use the shared cutout program, so they follow the base map, not the function.
 - `Instance.Color` reaches the function as `i.instance` and tints neither the base color nor the cutout, also in shadows.
-- Each shader keeps a separate program for meshes with maps. `mantis prepare` compiles both forms. A surface prepared by an older SDK still draws without maps. A scene that gives it maps is rejected until you run `mantis prepare` again.
+- Each shader keeps a separate program for meshes with maps. `mantis prepare` compiles both forms.
 
 ## Move vertices
 
