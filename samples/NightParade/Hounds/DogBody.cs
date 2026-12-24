@@ -17,7 +17,7 @@ internal static class DogBody
 
     /// <summary>The joints of the back, the neck and the head.</summary>
     public static readonly Vector3 Root = new(0, .478f, .272f), Middle = new(0, .462f, .06f), Heart = new(0, .455f, -.10f), Withers = new(0, .470f, -.215f), Nape = new(0, .628f, -.318f),
-        Snout = new(0, .636f, -.512f), Hinge = new(0, .628f, -.395f), Chin = new(0, .619f, -.490f), EarAt = new(.0370f, .7020f, -.362f), EyeAt = new(.0258f, .6815f, -.4155f), BrowAt = new(.0255f, .6965f, -.4120f), BladeAt = new(.046f, .462f, -.185f), Knot = new(0, .463f, -.3420f);
+        Snout = new(0, .636f, -.4956f), Hinge = new(0, .628f, -.395f), Chin = new(0, .619f, -.476f), EarAt = new(.0370f, .7020f, -.362f), EyeAt = new(.0258f, .6815f, -.4155f), BrowAt = new(.0255f, .6965f, -.4120f), BladeAt = new(.046f, .462f, -.185f), Knot = new(0, .463f, -.3420f);
     /// <summary>The joints of the right legs, forelegs first: shoulder or hip, elbow or knee, wrist or hock, paw, toes.</summary>
     public static readonly Vector3[][] Joints =
     [
@@ -48,7 +48,7 @@ internal static class DogBody
     {
         var x = Vector3.UnitX; var b = new (Vector3, Quaternion)[Bones];
         b[Pelvis] = Frame(Middle, Root, x); b[Loin] = Frame(Middle, Heart, x); b[Chest] = Frame(Heart, Withers, x); b[Neck] = Frame(Withers, Nape, x);
-        b[Skull] = Frame(Nape, Snout, x); b[Jaw] = Frame(Hinge, Chin, x); b[Tongue] = (new(0, .6380f, -.47f), Quaternion.Identity); b[Tag] = (Knot, Quaternion.Identity);
+        b[Skull] = Frame(Nape, Snout, x); b[Jaw] = Frame(Hinge, Chin, x); b[Tongue] = (new(0, .6380f, -.46f), Quaternion.Identity); b[Tag] = (Knot, Quaternion.Identity);
         for (int s = 0; s < 2; s++) { b[Ear + s] = (Side(EarAt, s), Quaternion.Identity); b[Brow + s] = (Side(BrowAt, s), Quaternion.Identity); b[Scapula + s] = Frame(Side(BladeAt, s), Side(Joints[0][0], s), x); b[Lid + s] = b[Eye + s] = (Side(EyeAt, s), Quaternion.Identity); }
         for (int k = 0; k < TailCount; k++) b[Tail + k] = Frame(Root + TailWay * TailPiece * k, Root + TailWay * TailPiece * (k + 1), x);
         for (int l = 0; l < 4; l++) for (int k = 0; k < 4; k++) b[Leg + l * 4 + k] = Frame(Side(Joints[l / 2][k], l % 2), Side(Joints[l / 2][k + 1], l % 2), x);
@@ -99,32 +99,32 @@ internal static class DogBody
         // The case of the brain, low and long, and the neck that carries it.
         c.Egg(Skull, new(0, .6700f, -.3700f), new(.0500f, .0400f, .0580f), .02f, flow).Rod(Neck, new(0, .600f, -.300f), new(0, .640f, -.345f), .064f, .050f, .95f, .05f, Vector3.Normalize(new(0, -.5f, .8f)));
         // The bridge of the nose, straight and level.
-        c.Rod(Skull, new(0, .6720f, -.428f), new(0, .6610f, -.4920f), .0145f, .0108f, 1.15f, .010f, flow);
+        c.Rod(Skull, new(0, .6720f, -.428f), new(0, .6610f, -.4796f), .0145f, .0108f, 1.15f, .010f, flow);
         for (int e = 0; e < 2; e++)
         {
             Vector3 S(float x, float y, float z) => Side(new(x, y, z), e);
             // A flat forehead of two plates with a furrow between them, which ends in the stop.
             c.Rod(Skull, S(.0215f, .6880f, -.3440f), S(.0190f, .6905f, -.4060f), .0270f, .0215f, 1.05f, .007f, flow)
             // Cheekbones, the muscle of the jaw behind them, and the ridge over the eye that can move.
-             .Rod(Skull, S(.0235f, .6650f, -.4400f), S(.0500f, .6650f, -.3850f), .0100f, .0105f, 1, .016f, flow).Egg(Skull, S(.0345f, .6480f, -.3800f), new(.0230f, .0260f, .0400f), .026f, Vector3.Normalize(S(.45f, -.25f, 1)))
-             .Rod(Brow + e, S(.0160f, .6965f, -.4225f), S(.0370f, .6925f, -.4030f), .0072f, .0060f, 1, .012f, flow)
+             .Rod(Skull, S(.0235f, .6650f, -.4380f), S(.0500f, .6650f, -.3850f), .0100f, .0105f, 1, .016f, flow).Egg(Skull, S(.0345f, .6480f, -.3800f), new(.0230f, .0260f, .0400f), .026f, Vector3.Normalize(S(.45f, -.25f, 1)))
+             .Rod(Brow + e, S(.0160f, .6965f, -.4225f), S(.0370f, .6925f, -.4030f), .0048f, .0042f, 1, .016f, flow)
             // The muzzle is a wedge with flat sides, and the lips hang over the jaw.
-             .Rod(Skull, S(.0150f, .6575f, -.4240f), S(.0082f, .6535f, -.4900f), .0185f, .0128f, 1, .008f, flow).Rod(Skull, S(.0205f, .6490f, -.4220f), S(.0092f, .6470f, -.4880f), .0110f, .0094f, .9f, .006f, Vector3.Normalize(S(.2f, -.25f, 1)));
+             .Rod(Skull, S(.0150f, .6575f, -.4240f), S(.0082f, .6535f, -.4780f), .0185f, .0112f, 1, .008f, flow).Rod(Skull, S(.0205f, .6490f, -.4220f), S(.0092f, .6470f, -.4764f), .0110f, .0080f, .9f, .006f, Vector3.Normalize(S(.2f, -.25f, 1)));
         }
         // The furrow between the brows, the sockets and the nose with its nostrils.
-        c.Cut(new(0, .7230f, -.360f), new(0, .7040f, -.4400f), .0040f, .0050f, .012f);
+        c.Cut(new(0, .7230f, -.360f), new(0, .7040f, -.4380f), .0040f, .0050f, .012f);
         for (int e = 0; e < 2; e++) c.Cut(Side(EyeAt, e), Side(EyeAt + new Vector3(.008f, .001f, -.016f), e), .0060f, .0100f, .008f);
-        c.Egg(Skull, new(0, .6590f, -.5000f), new(.0130f, .0098f, .0098f), .004f, flow);
-        for (int e = 0; e < 2; e++) c.Cut(Side(new(.0060f, .6590f, -.5160f), e), Side(new(.0056f, .6600f, -.5060f), e), .0030f, .0021f, .003f).Cut(Side(new(.0068f, .6585f, -.5115f), e), Side(new(.0125f, .6560f, -.5035f), e), .0016f, .0008f, .002f);
-        c.Cut(new(0, .6545f, -.5150f), new(0, .6390f, -.5040f), .0011f, .0011f, .003f);
+        c.Egg(Skull, new(0, .6590f, -.4860f), new(.0130f, .0098f, .0098f), .004f, flow);
+        for (int e = 0; e < 2; e++) c.Cut(Side(new(.0060f, .6590f, -.4988f), e), Side(new(.0056f, .6600f, -.4908f), e), .0030f, .0021f, .003f).Cut(Side(new(.0068f, .6585f, -.4952f), e), Side(new(.0125f, .6560f, -.4888f), e), .0016f, .0008f, .002f);
+        c.Cut(new(0, .6545f, -.4980f), new(0, .6390f, -.4892f), .0011f, .0011f, .003f);
         return c;
     }
     /// <summary>The lower jaw: two thin straight bones that meet under the lip.</summary>
     private static Clay Chops()
     {
         var c = new Clay(); var flow = Vector3.Normalize(new(0, -.2f, 1));
-        c.Rod(Jaw, new(0, .6300f, -.4000f), new(0, .6315f, -.4800f), .0080f, .0066f, 1.2f, .008f, flow);
-        for (int e = 0; e < 2; e++) c.Rod(Jaw, Side(new(.0200f, .6350f, -.4020f), e), Side(new(.0062f, .6365f, -.4820f), e), .0080f, .0058f, .9f, .006f, flow);
+        c.Rod(Jaw, new(0, .6300f, -.4000f), new(0, .6315f, -.4700f), .0080f, .0066f, 1.2f, .008f, flow);
+        for (int e = 0; e < 2; e++) c.Rod(Jaw, Side(new(.0200f, .6350f, -.4020f), e), Side(new(.0062f, .6365f, -.4716f), e), .0080f, .0058f, .9f, .006f, flow);
         return c;
     }
 
@@ -146,7 +146,7 @@ internal static class DogBody
             red = Smooth(.660f, .712f, p.Y + n * .045f + fine * .014f) * Smooth(-.468f, -.415f, p.Z + fine * .02f) * Smooth(.0065f, .0165f, Vector3.Distance(p, brow) + fine * .006f);
             // Behind the cheeks it runs into the red of the neck.
             red = Max(red, Smooth(-.392f, -.340f, p.Z + n * .05f + fine * .02f) * Smooth(.610f, .668f, p.Y + n * .04f + fine * .02f));
-            red = Max(red, .55f * (1 - Smooth(.004f, .014f, Abs(p.X))) * Smooth(.664f, .674f, p.Y) * Smooth(-.525f, -.48f, p.Z)); tips = red * .25f;
+            red = Max(red, .55f * (1 - Smooth(.004f, .014f, Abs(p.X))) * Smooth(.664f, .674f, p.Y) * Smooth(-.500f, -.465f, p.Z)); tips = red * .25f;
         }
         else if (OnTail(p))
         {
@@ -166,7 +166,7 @@ internal static class DogBody
     }
 
     /// <summary>How far a point is from the bare nose, which ends at 1.</summary>
-    private static float Snub(Vector3 p) => ((p - new Vector3(0, .6585f, -.5005f)) / new Vector3(.0142f, .0108f, .0122f)).Length();
+    private static float Snub(Vector3 p) => ((p - new Vector3(0, .6585f, -.4864f)) / new Vector3(.0142f, .0108f, .0122f)).Length();
 
     /// <summary>How long the coat is, in metres.</summary>
     private static float Fur(Vector3 p, Vector3 n)
@@ -182,7 +182,7 @@ internal static class DogBody
         float feather = p.Z < 0 && p.Y < .30f ? Smooth(.10f, .22f, p.Y) * Smooth(.2f, .8f, n.Z) * .010f : 0;
         // The rope presses the ruff down.
         float rope = p.Z < -.20f && p.Y > .42f ? float.Lerp(.25f, 1, Smooth(.004f, .020f, Abs(Vector3.Dot(p - Collar, CollarWay)))) : 1;
-        return (float.Lerp(p.Y < .035f ? .0035f : .0075f, .0240f, leg) + breeches + ruff + belly + feather) * rope;
+        return (float.Lerp(p.Y < .035f ? .0035f : .0075f, .0240f, leg) + breeches + ruff + .012f * OnNeck(p) * Smooth(.52f, .59f, p.Y) + belly + feather) * rope;
     }
 
     /// <summary>One amount of detail.</summary>
@@ -217,18 +217,18 @@ internal static class DogBody
             var out_ = Vector3.Normalize(new Vector3(to * .50f, .06f, -1)); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, -out_)) * -to; var y = Vector3.Normalize(Vector3.Cross(x, out_)); if (y.Y < 0) y = -y;
             body.Sheet(28, 5, true, (u, v) =>
             {
-                var (sn, cs) = SinCos(u * Tau); float a = .0082f, b = sn > 0 ? .0044f : .0034f; float ex = a * cs, ey = b * sn * (1 - .30f * cs * cs) + .40f * ex;
-                float wide = 1 + v * .50f; var flat = x * ex * wide + y * ey * wide;
+                var (sn, cs) = SinCos(u * Tau); float a = .0082f, b = sn > 0 ? .0050f : .0036f; float ex = a * cs, ey = b * sn * (1 - .30f * cs * cs) + .40f * ex;
+                float wide = 1 + v * .30f; var flat = x * ex * wide + y * ey * wide;
                 float r = EyeSize * 1.045f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
                 if (v < .01f) return on; var skinned = head.Onto(on); return Vector3.Lerp(on + out_ * .0009f * Sin(v * PI), skinned - out_ * .0005f, Smooth(0, 1, v));
-            }, (_, _) => new(Skull, 1), (u, v, p) => new(Max(.6f, Coat(p).X), 0, 0, Smooth(.10f, .55f, v) * .62f), side == 1);
+            }, (_, _) => new(Skull, 1), (u, v, p) => new(Max(.6f, Coat(p).X), 0, 0, Smooth(.25f, 1, v) * .42f), side == 1);
             // The lid that shuts is a shell inside that almond.
             body.Sheet(16, 8, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .5f); return eye + new Vector3(cs * flat * to, up, -sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.8f, 0, 0, .45f), side == 0);
             // Ears: a thick cupped leaf with a back and an inside.
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(12, 12, false, (u, v) => Leaf(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(inner == 0 ? 1 : .15f, inner == 0 ? .3f : 0, 0, inner == 0 ? 1 : .9f), (side == 0) == (inner == 0)); }
             for (int t = 0; t < 6; t++)
             {
-                float z = -.4880f + t * .0110f, xx = .0098f + t * .0012f, big = t == 1 ? .0130f : t == 0 ? .0045f : .0050f;
+                float z = -.4760f + t * .0088f, xx = .0098f + t * .0012f, big = t == 1 ? .0130f : t == 0 ? .0045f : .0050f;
                 Tooth(S(new(xx, .6440f, z)), -big, Skull); Tooth(S(new(xx - .0030f, .6350f, z + .0045f)), big * .60f, Jaw);
             }
             for (int l = 0; l < 2; l++) for (int t = 0; t < 4; t++)
@@ -242,7 +242,7 @@ internal static class DogBody
         body.Sheet(12, 12, true, (u, v) =>
         {
             var (sn, cs) = SinCos(u * Tau); float w = Pow(Sin(Min(1, v * .93f + .06f) * PI), .55f);
-            return new(cs * .0098f * w, .6400f + sn * .0026f * w + (Abs(cs) - .4f) * .0016f * w, -.410f - v * .072f);
+            return new(cs * .0098f * w, .6400f + sn * .0026f * w + (Abs(cs) - .4f) * .0016f * w, -.408f - v * .062f);
         }, (_, v) => { float t = Smooth(.35f, .75f, v); return t <= 0 ? new(Jaw, 1) : new(Jaw, 1 - t + .001f, Tongue, t); }, (_, _, _) => new(0, 0, 3, 1), true);
         Rope(body, trunk); Charm(body);
 
@@ -303,7 +303,7 @@ internal static class DogBody
             // Whiskers: four rows on each lip and a few over the eye, thick at the root.
             if (d.Hairs > 9000) for (int s = 0; s < 2; s++) for (int i = 0; i < 18; i++)
             {
-                bool brow = i > 14; float dice = Dice(i, 7 + s), row = i % 3, column = i / 3; var from_ = brow ? new Vector3(.026f + (i - 15) * .004f, .7065f, -.4120f) : new(.0165f - column * .0009f, .6460f + row * .0040f, -.4600f - column * .0054f);
+                bool brow = i > 14; float dice = Dice(i, 7 + s), row = i % 3, column = i / 3; var from_ = brow ? new Vector3(.026f + (i - 15) * .004f, .7065f, -.4120f) : new(.0165f - column * .0009f, .6460f + row * .0040f, -.4530f - column * .0044f);
                 var p = head.Onto(Side(from_, s)); var n = head.Normal(p); var way = Vector3.Normalize(n * .8f + new Vector3(0, brow ? .7f : -.22f + row * .12f, brow ? .1f : .75f) + new Vector3(0, dice - .5f, 0) * .25f); float length = brow ? .024f : .026f + .024f * (1 - column / 5) + .010f * dice;
                 var c = new Vector3(.2f, 1, .8f + dice * .19f); strands.Add(new([p - n * .001f, p + way * length * .45f, p + way * length + new Vector3(0, -.18f, .25f) * length], .00042f) { Root = c, Tip = c }); holds.Add(from.Weigh(new(Skull, 1)));
             }
@@ -320,7 +320,7 @@ internal static class DogBody
                     var (hold, flow) = clay.At(p); var lie = Lie(p, n, flow);
                     // Hairs of one lock lean the same way.
                     var lock_ = new Vector3(At3(p * 38), At3(p * 38 + new Vector3(9, 0, 0)), At3(p * 38 + new Vector3(0, 9, 0))) * .55f; var stray = new Vector3(dice - .5f, dice * 7.3f % 1 - .5f, dice * 31.7f % 1 - .5f) * .35f;
-                    length *= .92f + .38f * (dice * 13.7f % 1); var one = Vector3.Normalize(lie + n * .80f + lock_ * .5f + stray); var two = Vector3.Normalize(lie + n * .22f + lock_ + stray); var c = Coat(p) with { Z = dice };
+                    length *= .92f + .38f * (dice * 13.7f % 1); var one = Vector3.Normalize(lie + n * (.80f - .50f * OnNeck(p)) + lock_ * .5f + stray); var two = Vector3.Normalize(lie + n * .22f + lock_ + stray); var c = Coat(p) with { Z = dice };
                     var mid = p + one * length * .42f; strands.Add(new([p - n * .001f, mid, mid + two * length * .62f], d.Width * thin) { Root = c, Tip = c }); holds.Add(from.Weigh(hold));
                 }
             }
@@ -331,8 +331,9 @@ internal static class DogBody
         void Tooth(Vector3 at, float high, int bone) => body.Sheet(6, 3, true, (u, v) => { var (sn, cs) = SinCos(-u * Tau); float r = .0026f * (1 - v * v); return at + new Vector3(cs * r, v * high, sn * r + v * v * .0015f); }, (_, _) => new(bone, 1), (_, _, _) => new(0, 0, 4, 1), high < 0);
     }
 
+    private static float OnNeck(Vector3 p) => OnHead(p) || p.Z > 0 ? 0 : Smooth(.44f, .50f, p.Y) * Smooth(-.17f, -.23f, p.Z);
     /// <summary>How far the hair stands off the skin: flat on the muzzle, full on the body.</summary>
-    private static float Stand(Vector3 p) => OnHead(p) ? float.Lerp(.30f, .62f, Smooth(-.440f, -.360f, p.Z)) : .62f;
+    private static float Stand(Vector3 p) => OnNeck(p) is > 0 and var neck ? float.Lerp(.62f, .34f, neck) : OnHead(p) ? float.Lerp(.30f, .62f, Smooth(-.440f, -.360f, p.Z)) : .62f;
     /// <summary>The way the hair lies on the skin.</summary>
     private static Vector3 Lie(Vector3 p, Vector3 n, Vector3 flow)
     {
