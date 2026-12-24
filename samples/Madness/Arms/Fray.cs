@@ -42,7 +42,7 @@ internal sealed record Tinder(string Id, Vector3 At, float Wide, float Seconds, 
 internal readonly record struct Perch(Vector3 At, Vector3 Below);
 
 /// <summary>A wall of canvas between two points on the ground. Foes cut it open, and then <paramref name="Opens"/> removes the wall from the level.</summary>
-internal sealed record Sheet(string Id, Vector3 A, Vector3 B, float High, Action<World>? Opens = null)
+internal sealed record Hanging(string Id, Vector3 A, Vector3 B, float High, Action<World>? Opens = null)
 {
     public bool Torn { get; set; }
     /// <summary>Where it was cut.</summary>
@@ -68,7 +68,7 @@ internal sealed class Fray
     public List<Flame> Flames { get; } = [];
     public List<Tinder> Tinders { get; } = [];
     public List<Perch> Perches { get; } = [];
-    public List<Sheet> Sheets { get; } = [];
+    public List<Hanging> Sheets { get; } = [];
     /// <summary>Who holds the player, or null, and how much of the grip is left.</summary>
     public Fighter? Held { get; private set; }
     public float Grip { get; private set; }
@@ -117,8 +117,8 @@ internal sealed class Fray
     // ---- Canvas and roofs
 
     /// <summary>The first whole sheet between two places, and where the way meets it.</summary>
-    public (Sheet Sheet, Vector3 At)? Between(Vector3 from, Vector3 to) { (Sheet, Vector3)? best = null; float near = 2; foreach (var sheet in Sheets) if (!sheet.Torn && sheet.Cross(from, to) is { } t && t < near) (near, best) = (t, (sheet, from + Scale(to - from, t))); return best; }
-    public void Rip(World world, Sheet sheet, Vector3 at, Vector3 way, string by) { if (sheet.Torn) return; (sheet.Torn, sheet.Cut) = (true, at); world.Say("tear", at, way, 1, by, sheet.Id); sheet.Opens?.Invoke(world); }
+    public (Hanging Hanging, Vector3 At)? Between(Vector3 from, Vector3 to) { (Hanging, Vector3)? best = null; float near = 2; foreach (var sheet in Sheets) if (!sheet.Torn && sheet.Cross(from, to) is { } t && t < near) (near, best) = (t, (sheet, from + Scale(to - from, t))); return best; }
+    public void Rip(World world, Hanging sheet, Vector3 at, Vector3 way, string by) { if (sheet.Torn) return; (sheet.Torn, sheet.Cut) = (true, at); world.Say("tear", at, way, 1, by, sheet.Id); sheet.Opens?.Invoke(world); }
     /// <summary>Whether another foe is on this roof or on its way there.</summary>
     public bool Taken(Fighter who, in Perch perch) { foreach (var being in _world.Beings) if (being.Foe && !being.Dead && being.Fight != who && being.Fight.Uses(perch)) return true; return false; }
 

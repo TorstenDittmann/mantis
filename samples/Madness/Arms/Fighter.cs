@@ -47,7 +47,7 @@ internal sealed class Fighter(Being me, Style style)
     private enum Mood { Wait, Stalk, Close, Blow, Stagger, Flee, Holds, Shield, Jink, Climb, Lurk, Tear }
     public Being Me { get; } = me;
     public Style Style { get; set; } = style;
-    private Mood _mood; private Perch _perch; private Sheet? _sheet; private float _tough; private int _aimed, _jinked, _chain, _climbed, _since, _side = 1, _turnBegan, _stagger = 78, _brave, _flick;
+    private Mood _mood; private Perch _perch; private Hanging? _sheet; private float _tough; private int _aimed, _jinked, _chain, _climbed, _since, _side = 1, _turnBegan, _stagger = 78, _brave, _flick;
 
     /// <summary>What it does, for whoever draws it: the name of a <see cref="Blow"/>, "stalk", "watch", "shield", "stagger", "flee", "hold", "jink", "climb", "lurk", "tear" or "pipe".</summary>
     public string Move => _mood switch { Mood.Blow => _blow!.Name, Mood.Stagger => "stagger", Mood.Flee => "flee", Mood.Holds => "hold", Mood.Shield => "shield", Mood.Wait => "watch", Mood.Jink => "jink", Mood.Climb => "climb", Mood.Lurk => "lurk", Mood.Tear => "tear", _ => _call > 0 ? "pipe" : Me.Speed < .2f ? "watch" : "stalk" };
@@ -157,7 +157,7 @@ internal sealed class Fighter(Being me, Style style)
         if (world.Fray.Between(Me.Feet, Me.Feet + way) is { } wall && far > .5f)
         {
             // Canvas is no wall. It goes to where the way is shortest and opens it.
-            var sheet = wall.Sheet; var gap = sheet.Closest(wall.At); gap.Y = Me.Feet.Y; var there = gap - Me.Feet; float left = Length(there); if (left < Me.Girth + .55f) { _sheet = sheet; Be(Mood.Tear); return; }
+            var sheet = wall.Hanging; var gap = sheet.Closest(wall.At); gap.Y = Me.Feet.Y; var there = gap - Me.Feet; float left = Length(there); if (left < Me.Girth + .55f) { _sheet = sheet; Be(Mood.Tear); return; }
             Me.Look(there, .16); Walk(world, Scale(there, 1 / left), Style.Walk * 1.5f); if (_since % 24 == 0) world.Say("rush", Me.Feet, way, .6f, Me.Id, "snow"); return;
         }
         if (world.Fray.Fire(Me.Feet, 2.2f) is { } fire && Style.Fears && Knows("fire") < 3 && Dot(fire.At - Me.Feet, way) > 0) { world.Fray.Done(this, .3f); _brave = world.Tick + 120; Be(Mood.Flee); return; }
