@@ -22,7 +22,8 @@ internal static class AgentServer
             try
             {
                 var request = JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false });
-                if (inbox == null) Dispatch(request, default);
+                // A client asks for a sign of life while a tool runs, which can take minutes. Answer at once.
+                if (inbox == null || request is JsonObject { } message && Text(message["method"]) == "ping") Dispatch(request, default);
                 else inbox.Submit(request, Dispatch, WriteError);
             }
             // Escaped strings are decoded lazily. An invalid surrogate can fail

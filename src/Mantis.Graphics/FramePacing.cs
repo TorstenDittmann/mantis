@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using static Mantis.Gpu.Api;
 
 namespace Mantis.Graphics;
@@ -7,7 +8,7 @@ namespace Mantis.Graphics;
 /// Spaces frames at most <see cref="MaxFrameRate"/> per second. Deadlines advance by whole intervals, so short sleeps
 /// do not drift, and a late frame starts a new schedule instead of rushing to catch up.
 /// </summary>
-public sealed class FrameLimiter
+public sealed partial class FrameLimiter
 {
     private double _maxFrameRate;
     private long _next;
@@ -46,9 +47,26 @@ public sealed class FrameLimiter
         var delay = Delay(Stopwatch.GetTimestamp());
         if (delay <= TimeSpan.Zero) return;
         long until = Stopwatch.GetTimestamp() + (long)(delay.TotalSeconds * Stopwatch.Frequency);
-        if (delay.TotalMilliseconds > 2) Thread.Sleep(delay - TimeSpan.FromMilliseconds(1.5));
+        if (delay.TotalMilliseconds > 2)
+        {
+            FineSleep();
+            Thread.Sleep(delay - TimeSpan.FromMilliseconds(1.5));
+        }
         while (Stopwatch.GetTimestamp() < until) Thread.SpinWait(64);
     }
+
+    private static bool _fine;
+
+    // A sleep on Windows ends on a timer tick, and those come 15.6 ms apart until a program asks for shorter ones.
+    // A cap of 120 frames a second would give 64. Windows restores the ticks when the process ends.
+    private static void FineSleep()
+    {
+        if (_fine || !OperatingSystem.IsWindows()) return;
+        _fine = true;
+        _ = timeBeginPeriod(1);
+    }
+
+    [LibraryImport("winmm.dll")] private static partial uint timeBeginPeriod(uint milliseconds);
 }
 
 public partial class GpuHost

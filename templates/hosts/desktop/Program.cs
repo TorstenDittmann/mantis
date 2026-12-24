@@ -836,7 +836,12 @@ try
 catch (Exception ex)
 {
     Console.Error.WriteLine($"Mantis native host: {ex.Message}");
-    if (ex is not UsageException && crashes?.Report(ex) is { } report) Console.Error.WriteLine($"Crash report: {report}");
+    if (ex is not UsageException)
+    {
+        if (crashes?.Report(ex) is { } report) Console.Error.WriteLine($"Crash report: {report}");
+        // Captures and renders write no report, so say where it happened.
+        else if (ex is not (ArgumentException or InvalidDataException or IOException)) Console.Error.WriteLine(ex);
+    }
     return 2;
 }
 

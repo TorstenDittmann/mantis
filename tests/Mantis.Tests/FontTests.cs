@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
 using Mantis.Rendering;
@@ -67,6 +68,49 @@ public class FontTests
         Assert.True(checkedGlyphs > 40, $"{checkedGlyphs} glyphs");
     }
 
+    // Fonts cut from a variable font keep strokes that overlap. The edges inside other strokes used to show as seams.
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(.73f)]
+    public void StrokesThatOverlapLeaveNoSeams(float scale)
+    {
+        static void Bar(GlyphOutline o, float x0, float y0, float x1, float y1, float lean = 0)
+        {
+            o.MoveTo(x0, y0);
+            o.LineTo(x0 + lean, y1);
+            o.LineTo(x1 + lean, y1);
+            o.LineTo(x1, y0);
+            o.Close();
+        }
+        var overlapping = new GlyphOutline();
+        Bar(overlapping, 20, 0, 40, 60);
+        Bar(overlapping, 0, 20, 60, 40);
+        // On top of the crossbar's end, with common edges.
+        Bar(overlapping, 40, 30, 60, 40);
+        var merged = new GlyphOutline();
+        merged.MoveTo(20, 0);
+        foreach (var (x, y) in ((float, float)[])[(20, 20), (0, 20), (0, 40), (20, 40), (20, 60), (40, 60), (40, 40), (60, 40), (60, 20), (40, 20), (40, 0)])
+            merged.LineTo(x, y);
+        merged.Close();
+        var (a, b) = (GlyphRaster.Render(overlapping, scale)!.Value, GlyphRaster.Render(merged, scale)!.Value);
+        Assert.Equal((b.Width, b.Height, b.Left, b.Top), (a.Width, a.Height, a.Left, a.Top));
+        // Pixels that a corner of two strokes covers in part differ a little.
+        for (int i = 0; i < a.Values.Length; i++) Assert.InRange(a.Values[i] - b.Values[i], -6, 6);
+
+        Bar(overlapping, 5, 5, 25, 55, 20);
+        var slanted = GlyphRaster.Render(overlapping, scale)!.Value;
+        // The slanted bar only adds to the letter.
+        for (int i = 0; i < a.Values.Length; i++) Assert.InRange(slanted.Values[i], a.Values[i] - 6, 255);
+
+        // A hole that runs the other way stays a hole.
+        var ring = new GlyphOutline();
+        Bar(ring, 0, 0, 60, 60);
+        Bar(ring, 40, 20, 20, 40);
+        Bar(ring, 0, 0, 30, 10);
+        var holed = GlyphRaster.Render(ring, 1)!.Value;
+        Assert.InRange(holed.Values[(int)(30 - holed.Top - 60) * holed.Width + (int)(30 - holed.Left)], 0, 20);
+    }
+
     [Fact]
     public void LoadsEveryContainerToTheSameOutlines()
     {
@@ -83,6 +127,21 @@ public class FontTests
         Assert.Throws<InvalidDataException>(() => Font.Load(bytes[..(bytes.Length / 2)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => Font.Load(File.ReadAllBytes(Path.Combine(Fixtures, "NotoSans-Regular.ttf")), 1));
         Assert.Equal(1, Font.CountFaces(bytes));
+
+        // Damage anywhere in the packed tables is an error about the file, not about the end of a stream.
+        var packed = File.ReadAllBytes(Path.Combine(Fixtures, "NotoSans-Regular.woff"));
+        for (int i = 0; i < packed[13]; i++)
+        {
+            var damaged = (byte[])packed.Clone();
+            int entry = 44 + i * 20, at = (int)BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 4));
+            uint size = BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 8));
+            if (size == BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 12))) continue;
+            damaged.AsSpan(at + 2, (int)size - 2).Fill(0xff);
+            Assert.Throws<InvalidDataException>(() => Font.Load(damaged));
+            damaged = (byte[])packed.Clone();
+            BinaryPrimitives.WriteUInt32BigEndian(damaged.AsSpan(entry + 12), int.MaxValue);
+            Assert.Throws<InvalidDataException>(() => Font.Load(damaged));
+        }
     }
 
     [Fact]

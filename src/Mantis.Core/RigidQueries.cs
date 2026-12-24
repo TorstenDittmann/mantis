@@ -40,10 +40,13 @@ public readonly record struct RigidFilter()
 public sealed partial class RigidWorld
 {
     // The tree only narrows a search. It follows the bodies while they move and is built again once in a while.
-    private readonly BoxTree _tree = new();
+    // Scenery has a tree of its own, so a character that moves and looks does not refit a whole level.
+    private readonly BoxTree _tree = new(), _scenery = new();
+    private int[] _movingParts = [], _stillParts = [];
+    private int _movingCount, _stillCount;
     private Vector3[] _treeMin = [], _treeMax = [];
-    private bool _treeBuilt, _treeFits;
-    private int _treeAge;
+    private bool _treeBuilt, _treeFits, _sceneryFits;
+    private int _treeAge, _sceneryAge;
     private int[] _near = new int[64];
     private RigidPart? _asked;
     private readonly List<RigidRayHit> _hits = [];
@@ -358,31 +361,66 @@ public sealed partial class RigidWorld
     private ReadOnlySpan<int> Near(Vector3 min, Vector3 max)
     {
         FitTree();
-        return _tree.Find(min, max, ref _near);
+        return Around(min, max);
     }
 
     private ReadOnlySpan<int> Along(Vector3 from, Vector3 d)
     {
         FitTree();
-        return _tree.FindAlong(from, d, ref _near);
+        int found = _scenery.FindAlong(from, d, ref _near, _tree.FindAlong(from, d, ref _near, 0));
+        return BoxTree.Sorted(_near, found);
+    }
+
+    private ReadOnlySpan<int> Around(Vector3 min, Vector3 max)
+    {
+        int found = _scenery.Find(min, max, ref _near, _tree.Find(min, max, ref _near, 0));
+        return BoxTree.Sorted(_near, found);
+    }
+
+    private ReadOnlySpan<int> AroundOrMoving(Vector3 min, Vector3 max)
+    {
+        int found = _scenery.Find(min, max, ref _near, 0);
+        if (_near.Length < found + _movingCount) Array.Resize(ref _near, found + _movingCount);
+        _movingParts.AsSpan(0, _movingCount).CopyTo(_near.AsSpan(found));
+        return BoxTree.Sorted(_near, found + _movingCount);
+    }
+
+    private void Unfit(in Body b)
+    {
+        if (b.Motion == RigidMotion.Static) _sceneryFits = false;
+        else _treeFits = false;
     }
 
     private void FitTree()
     {
-        if (_treeBuilt && _treeFits) return;
+        if (_treeBuilt && _treeFits && _sceneryFits) return;
         if (_treeMin.Length < _parts.Count)
         {
             _treeMin = new Vector3[Math.Max(_parts.Count, _treeMin.Length * 2)];
             _treeMax = new Vector3[_treeMin.Length];
+            (_movingParts, _stillParts) = (new int[_treeMin.Length], new int[_treeMin.Length]);
         }
-        for (int i = 0; i < _parts.Count; i++) (_treeMin[i], _treeMax[i]) = (_parts[i].Min, _parts[i].Max);
+        if (!_treeBuilt)
+        {
+            _movingCount = _stillCount = 0;
+            foreach (int part in _order)
+                if (_bodies[_parts[part].Body].Motion == RigidMotion.Static) _stillParts[_stillCount++] = part;
+                else _movingParts[_movingCount++] = part;
+        }
+        if (!_treeBuilt || !_treeFits) Fit(_tree, _movingParts.AsSpan(0, _movingCount), ref _treeAge);
+        if (!_treeBuilt || !_sceneryFits) Fit(_scenery, _stillParts.AsSpan(0, _stillCount), ref _sceneryAge);
+        _treeBuilt = _treeFits = _sceneryFits = true;
+    }
+
+    private void Fit(BoxTree tree, ReadOnlySpan<int> items, ref int age)
+    {
+        foreach (int i in items) (_treeMin[i], _treeMax[i]) = (_parts[i].Min, _parts[i].Max);
         // Bodies that drift apart make the boxes grow.
-        if (_treeBuilt && ++_treeAge < 60) _tree.Refit(_treeMin, _treeMax);
+        if (_treeBuilt && ++age < 60) tree.Refit(_treeMin, _treeMax);
         else
         {
-            _tree.Build(CollectionsMarshal.AsSpan(_order), _treeMin, _treeMax);
-            (_treeBuilt, _treeAge) = (true, 0);
+            tree.Build(items, _treeMin, _treeMax);
+            age = 0;
         }
-        _treeFits = true;
     }
 }

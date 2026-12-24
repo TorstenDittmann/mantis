@@ -278,12 +278,13 @@ public static unsafe partial class Api
         uint bytes = checked((uint)arguments.Length * 4);
         if (bytes == 0 || transfer.Size < bytes) throw new ArgumentException("Expected space for every indirect count.");
         var descriptor = N.BufferDescriptor.Init;
-        descriptor.Size = bytes;
+        descriptor.Size = bytes + 4;
         descriptor.Usage = N.BufferUsage.CopyDst | N.BufferUsage.MapRead;
         nint buffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
         transfer.Pending.Add(new Readback(buffer, 0, bytes, bytes, 1));
         for (int i = 0; i < arguments.Length; i++)
             W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i].Buffer).Handle, arguments[i].Offset + 4, buffer, (uint)i * 4, 4);
+        MarkReadback(commands, buffer, bytes);
     }
 
     public static void DownloadFromGPUTexture(nint copyPass, in GPUTextureRegion source, in GPUTextureTransferInfo destination)
@@ -296,7 +297,7 @@ public static unsafe partial class Api
         var (rowBytes, rows) = Footprint(texture.Format, source.W, source.H);
         uint aligned = (rowBytes + 255) & ~255u;
         var descriptor = N.BufferDescriptor.Init;
-        descriptor.Size = aligned * rows;
+        descriptor.Size = aligned * rows + 4;
         descriptor.Usage = N.BufferUsage.CopyDst | N.BufferUsage.MapRead;
         nint buffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
         var from = new N.TexelCopyTextureInfo
@@ -311,7 +312,19 @@ public static unsafe partial class Api
         };
         var size = new N.Extent3D { Width = source.W, Height = source.H, DepthOrArrayLayers = 1 };
         W.CommandEncoderCopyTextureToBuffer(commands.Encoder, &from, &to, &size);
+        MarkReadback(commands, buffer, aligned * rows);
         transfer.Pending.Add(new Readback(buffer, destination.Offset, rowBytes, aligned, rows));
+    }
+
+    // The device writes this behind every readback. Metal can give up on a command buffer, for example when its memory
+    // is full, and wgpu-native reports nothing: the readback just keeps its zeros.
+    private const uint ReadbackMark = 0x4B52414D;
+
+    private static void MarkReadback(CommandBuffer commands, nint readback, uint offset)
+    {
+        var (staging, memory, at) = Stage(commands, 4, 4);
+        *(uint*)(memory + at) = ReadbackMark;
+        W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, at, readback, offset, 4);
     }
 
     public static void PushGPUVertexUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data, uint length) =>
