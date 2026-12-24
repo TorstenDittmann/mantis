@@ -30,6 +30,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Camera rigs](cameras.md) with follow and aim constraints, wall avoidance, blends and cuts
 - [Cinematic timeline](timeline.md) for cutscenes with shots, character clips, sound and effects that can be paused and skipped
 - [Shake, hit stop, slow motion](game-feel.md), easing, springs, seeded random numbers and noise
+- [Split screen](split-screen.md) for two to four players, each with their own controller, bindings, view and interface
 - [Multiple cameras](camera-views.md), render textures, picture-in-picture views and lens effects
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
 - [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion

@@ -51,8 +51,7 @@ public partial class GpuHost
             if (multi)
                 text = text.Replace("texture_2d<f32>", "texture_multisampled_2d<f32>")
                     .Replace("const samples = 1u;", "let samples = textureNumSamples(depth);");
-            _depthKernels[first + i] = Require(CreateGPUComputePipeline(_device, text,
-                i == 0 ? "fine" : "coarse", 0, 1, multi));
+            _depthKernels[first + i] = Kernel(text, i == 0 ? "fine" : "coarse", 0, 1, multi);
         }
         var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
         try

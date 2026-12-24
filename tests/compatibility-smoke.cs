@@ -7,7 +7,7 @@ using Mantis.TestSupport;
 
 var fixtures = Path.Combine(Repo.Tests, "fixtures", "compatibility");
 string[] unset = ["DISPLAY", "WAYLAND_DISPLAY", "MANTIS_ROOT", "MANTISROOT"];
-string[] formats = ["Unsupported trace format", "mantis.game/99", "mantis.game/1", "mantis.game/2"];
+string[] formats = ["Unsupported trace format", "mantis.game/99", "mantis.game/1", "mantis.game/2", "mantis.game/3"];
 
 return await Check.Run(() =>
 {

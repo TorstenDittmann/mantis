@@ -134,7 +134,9 @@ public partial class GpuHost
         finally { EndGPURenderPass(pass); }
     }
 
-    private nint CreateDepthResolve()
+    private nint CreateDepthResolve() => Pooled(new("depth resolve"), BuildDepthResolve);
+
+    private nint BuildDepthResolve()
     {
         var vertex = Shader("depth.vert", GPUShaderStage.Vertex);
         nint fragment = 0;

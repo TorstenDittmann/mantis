@@ -1,0 +1,67 @@
+{
+  "surfaces": {
+    "masonry": {
+      "source": "castle.glsl",
+      "defines": [
+        "MASONRY"
+      ]
+    },
+    "tower": {
+      "source": "castle.glsl",
+      "defines": [
+        "MASONRY",
+        "ROUND"
+      ]
+    },
+    "planks": {
+      "source": "castle.glsl",
+      "defines": [
+        "PLANKS"
+      ]
+    },
+    "tiles": {
+      "source": "castle.glsl",
+      "defines": [
+        "TILES"
+      ]
+    },
+    "spire": {
+      "source": "castle.glsl",
+      "defines": [
+        "TILES",
+        "ROUND"
+      ]
+    },
+    "plaster": {
+      "source": "castle.glsl",
+      "defines": [
+        "PLASTER"
+      ]
+    },
+    "grass": {
+      "source": "castle.glsl",
+      "defines": [
+        "GRASS"
+      ]
+    },
+    "dirt": {
+      "source": "castle.glsl",
+      "defines": [
+        "DIRT"
+      ]
+    },
+    "cobbles": {
+      "source": "castle.glsl",
+      "defines": [
+        "COBBLES"
+      ]
+    }
+  },
+  "fonts": {
+    "hud": "space-grotesk.woff2"
+  },
+  "license": "Original surface functions by the Mantis authors, MIT",
+  "licenses": {
+    "space-grotesk.woff2": "OFL-1.1, Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+  }
+}

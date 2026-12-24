@@ -66,6 +66,8 @@ public static unsafe partial class Api
     private sealed class Texture : Bindable
     {
         public nint Handle, View;
+        // Hosts that draw the same images together each hold them.
+        public int Holders = 1;
         public GPUTextureFormat Format;
         public N.TextureFormat Native;
         public uint Width, Height, Levels, Samples;
@@ -125,6 +127,8 @@ public static unsafe partial class Api
         // Where it starts in the chunk it shares with others. See Api.SharedBuffers.cs.
         public ulong Offset;
         public SharedChunk? Shared;
+        // Hosts that draw the same geometry together each hold it.
+        public int Holders = 1;
     }
 
     private sealed class TransferBuffer

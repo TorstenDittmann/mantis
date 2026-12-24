@@ -24,10 +24,32 @@ public partial class GpuHost
 
     // Enough for the programs of several large scenes. Hot reloads replace shaders, so idle programs need a limit.
     private const int IdlePrograms = 512;
-    private readonly Dictionary<ProgramKey, PooledProgram> _programs = [];
-    private readonly Dictionary<nint, PooledProgram> _pooled = [];
-    private int _idlePrograms;
-    private long _programClock;
+
+    // One for a window and the panes of its split screen, so a view that a player opens finds every program built.
+    private sealed class ProgramPool
+    {
+        public readonly Dictionary<ProgramKey, PooledProgram> Programs = [];
+        public readonly Dictionary<nint, PooledProgram> Pooled = [];
+        public int Idle;
+        public long Clock;
+        public readonly Dictionary<nint, Func<ShaderVariant, nint>> Specializable = [];
+        public readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> Specialized = [];
+        // Programs that stand in for a simpler one that was never built.
+        public readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> Richer = [];
+        public readonly Dictionary<(string Code, string Entry), nint> Kernels = [];
+    }
+
+    private readonly ProgramPool _pool;
+    private Dictionary<ProgramKey, PooledProgram> _programs => _pool.Programs;
+    private Dictionary<nint, PooledProgram> _pooled => _pool.Pooled;
+
+    // The compute program with this code. The pool holds it too, so releasing one keeps it for the next request.
+    private nint Kernel(string code, string entry, uint readOnly, uint readWrite, bool? multisampledDepth = null)
+    {
+        if (!_pool.Kernels.TryGetValue((code, entry), out nint kernel))
+            _pool.Kernels.Add((code, entry), kernel = Require(CreateGPUComputePipeline(_device, code, entry, readOnly, readWrite, multisampledDepth)));
+        return HoldGPUComputePipeline(kernel);
+    }
 
     // The program for this key, compiled only if the host does not hold it. ReleasePipeline gives it back.
     private nint Pooled(in ProgramKey key, Func<nint> create)
@@ -38,7 +60,7 @@ public partial class GpuHost
             _programs.Add(key, program);
             _pooled.Add(program.Handle, program);
         }
-        else if (program.Owners == 0) _idlePrograms--;
+        else if (program.Owners == 0) _pool.Idle--;
         program.Owners++;
         return program.Handle;
     }
@@ -52,14 +74,14 @@ public partial class GpuHost
             return;
         }
         if (--program.Owners > 0) return;
-        program.IdleSince = ++_programClock;
-        if (++_idlePrograms <= IdlePrograms) return;
+        program.IdleSince = ++_pool.Clock;
+        if (++_pool.Idle <= IdlePrograms) return;
         PooledProgram oldest = program;
         foreach (var candidate in _programs.Values)
             if (candidate.Owners == 0 && candidate.IdleSince < oldest.IdleSince) oldest = candidate;
         _programs.Remove(oldest.Key);
         _pooled.Remove(oldest.Handle);
-        _idlePrograms--;
+        _pool.Idle--;
         DestroyPipeline(oldest.Handle);
     }
 
@@ -68,7 +90,9 @@ public partial class GpuHost
         foreach (var program in _programs.Values) DestroyPipeline(program.Handle);
         _programs.Clear();
         _pooled.Clear();
-        _idlePrograms = 0;
+        _pool.Idle = 0;
+        foreach (var kernel in _pool.Kernels.Values) ReleaseGPUComputePipeline(_device, kernel);
+        _pool.Kernels.Clear();
     }
 
     // Names say what a report's reader needs to tell programs apart: the sample count and format only when unusual.
