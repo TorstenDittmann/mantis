@@ -23,7 +23,7 @@ internal sealed class Rope(Vector3 anchor, float length, Vector3? goal, Vector3 
     public Vector3? Wall { get; private set; }
     /// <summary>Metres a second that it runs through the hands. Downward is positive.</summary>
     public float Runs { get; private set; }
-    private Vector3 _v = velocity, _was; private int _age, _kick, _dry; private float _step;
+    private Vector3 _v = velocity, _was; private int _age, _kick, _dry; private float _step, _grip;
     private static readonly RigidFilter Still = new() { Dynamic = false };
 
     public override void Begin(World world)
@@ -62,9 +62,11 @@ internal sealed class Rope(Vector3 anchor, float length, Vector3? goal, Vector3 
             if ((command.Pressed & PlayerButtons.Jump) != 0) { _kick = 50; _v += Scale(wall, 4.6f) + new Vector3(0, 1, 0); Wall = null; world.Say("jump", from, wall, 1, "hero", "wall"); hero.Feel.Push(new(0, -.05f, .02f), new(-.08f, 0, 0)); }
         }
         else if (_age > 12 && (command.Pressed & (PlayerButtons.Jump | PlayerButtons.Interact)) != 0 && _kick < 40) { Hands = at; Leave(world, (command.Pressed & PlayerButtons.Jump) != 0 ? _v + new Vector3(0, 1.8f, 0) : _v); return; }
-        Hands = at; hero.Feet = Hands - new Vector3(0, Grip, 0); hero.Eye = Hands - new Vector3(0, Grip - Hero.EyeHeight, 0); hero.Speed = 0; hero.Roll = Math.Clamp(Dot(_v, new(c, 0, s)) * -.012f, -.1f, .1f);
+        Hands = at; hero.Feet = Hands - new Vector3(0, Grip, 0); hero.Eye = Hands - new Vector3(0, Grip - Hero.EyeHeight, 0) - Scale(new Vector3(s, 0, -c), .50f * MathF.Min(1, _age / 24f)); hero.Speed = 0; hero.Roll = Math.Clamp(Dot(_v, new(c, 0, s)) * -.012f, -.1f, .1f);
         // ---- Ground under the boots. Whoever swings pulls the knees up.
         if (_age > 20 && world.Level.Rigid.CastRay(Hands + belly, hero.Feet + new Vector3(0, _v.X * _v.X + _v.Z * _v.Z > 1.4f && !drops ? .66f : -.06f, 0), out var floor, Still) && floor.Normal.Y > .5f && Runs > -.1f) { hero.Feet = floor.Point + new Vector3(0, .02f, 0); if (Runs > 3) world.Say("land", hero.Feet, Vector3.UnitY, Runs / 6, "hero"); Leave(world, new(_v.X * .6f, 0, _v.Z * .6f)); return; }
+        // Hand over hand, or both locked while it runs.
+        _grip += MathF.Abs(Runs) * World.Dt / .45f; if (_grip >= 2) _grip -= 2; var rope = Scale(Anchor - Hands, 1 / MathF.Max(.01f, Length(Anchor - Hands))); foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1, on = MathF.Abs(Runs) > 2 ? .5f : MathF.Abs((_grip + (left ? 1 : 0)) % 2 - 1); if (Runs > 0) on = 1 - on; var spot = Hands - rope * (.42f - (left ? .06f : -.06f) - .22f * on); hero.Limbs.GripWorld(world, left, spot, rope, new Vector3(c, 0, s) * m - new Vector3(s, 0, -c) * .5f, quick: 3); }
         // The hands give up when the breath is gone.
         _dry = world.Needs.Breath <= .001f && up ? _dry + 1 : 0; if (_dry > 60) Runs = MathF.Max(Runs, 2);
     }
@@ -73,7 +75,7 @@ internal sealed class Rope(Vector3 anchor, float length, Vector3? goal, Vector3 
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var hands = Vector3.Lerp(_was, Hands, sight.Blend); Toys.Rope(scene, Anchor, hands); if (length > Out) Toys.Rope(scene, hands, hands - new Vector3(0, length - Out, 0));
+        var hands = Vector3.Lerp(_was, Hands, sight.Blend); Toys.Rope(scene, Anchor, hands); if (length > Out) Toys.Rope(scene, hands, hands - new Vector3(0, length - Out, 0)); world.Hero.Limbs.Draw(scene, world, sight);
     }
     public override IEnumerable<(string, string)> Prompts(World world) => Wall != null ? [("move", "Walk on the wall"), ("jump", "Kick off")] : [("move", "Swing"), ("sprint", "Climb"), ("crouch", "Slide down"), ("jump", "Let go")];
 

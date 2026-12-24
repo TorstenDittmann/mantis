@@ -32,7 +32,7 @@ internal sealed class Climb(IceWall wall) : Role
     public override void Tick(World world, in PlayerCommand command)
     {
         Turn(world, command, middle: (float)_face, reach: 1.5f); _age++; _was = _body; var hero = world.Hero; var needs = world.Needs;
-        if (_top > 0) { Over(world); return; }
+        if (_top > 0) { if (_top < 30) Hands(world); Over(world); return; }
         for (int i = 0; i < 2; i++)
         {
             ref var axe = ref Axes[i]; if (axe.Swing > 0 && --axe.Swing == 0) Land(world, ref axe, i);
@@ -45,7 +45,7 @@ internal sealed class Climb(IceWall wall) : Role
         // The body hangs under what holds it, and pulls itself up when both hold.
         var hang = left && right ? (Axes[0].At + Axes[1].At) / 2 - new Vector2(0, .22f) : left ? Axes[0].At + new Vector2(.12f, -.42f) : right ? Axes[1].At + new Vector2(-.12f, -.42f) : _body; hang.Y -= _sink; _sink *= .9f; var pull = hang - _body; float speed = left && right ? .05f : .03f; _body += pull * speed;
         if (needs.Breath < .5f && left && right && Axes[0].Swing + Axes[1].Swing == 0) needs.Breath = MathF.Min(.5f, needs.Breath + World.Dt * .02f);
-        Stand(world, MathF.Min(1, _age / 24f));
+        Stand(world, MathF.Min(1, _age / 24f)); Hands(world);
         if (left && right && MathF.Min(Axes[0].At.Y, Axes[1].At.Y) > Wall.Tall - .42f) { _top = 1; _start = hero.Eye; world.Say("mantle", hero.Eye, default, 1, "hero"); }
     }
     private void Stand(World world, float t)
@@ -72,11 +72,17 @@ internal sealed class Climb(IceWall wall) : Role
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_top > 30) return; for (int i = 0; i < 2; i++)
-        {
-            var axe = Axes[i]; float t = axe.Swing > 0 ? 1 - (axe.Swing - sight.Blend) / Blow : 1, back = axe.Swing > 0 ? MathF.Sin(MathF.Min(1, t) * MathF.PI) * .3f : 0; var at = axe.Swing > 0 ? Vector2.Lerp(axe.At, axe.To, Math.Clamp(t, 0, 1)) : axe.Bites ? axe.At : _body + new Vector2(i == 0 ? -.3f : .3f, .1f); if (!axe.Bites && axe.Swing == 0) back = .12f;
-            var head = Wall.Point(at.X, at.Y) + Wall.Out * (.03f + back); var grip = head + Wall.Out * .10f - Wall.Up * .42f; scene.Batches.Add(new(Wood, [Toys.Piece(head + Wall.Out * .02f, grip, .013f)]) { FirstPerson = true, Id = "axe" }); scene.Batches.Add(new(Iron, [Toys.Piece(head - Wall.Out * .05f - Wall.Up * .01f, head + Wall.Out * .14f + Wall.Up * .02f, .012f)]) { FirstPerson = true, Id = "axe" });
-        }
+        world.Hero.Limbs.Draw(scene, world, sight); if (_top <= 30) for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, sight.Blend); scene.Batches.Add(new(Wood, [Toys.Piece(head + Wall.Out * .02f, grip, .013f)]) { FirstPerson = true, Id = "axe" }); scene.Batches.Add(new(Iron, [Toys.Piece(head - Wall.Out * .05f - Wall.Up * .01f, head + Wall.Out * .14f + Wall.Up * .02f, .012f)]) { FirstPerson = true, Id = "axe" }); }
+    }
+    // Where an axe is: its head and the end of its shaft.
+    private (Vector3 Head, Vector3 Grip) Shaft(int i, float blend)
+    {
+        var axe = Axes[i]; float t = axe.Swing > 0 ? 1 - (axe.Swing - blend) / Blow : 1, back = axe.Swing > 0 ? MathF.Sin(MathF.Min(1, t) * MathF.PI) * .3f : 0; var at = axe.Swing > 0 ? Vector2.Lerp(axe.At, axe.To, Math.Clamp(t, 0, 1)) : axe.Bites ? axe.At : _body + new Vector2(i == 0 ? -.3f : .3f, .1f); if (!axe.Bites && axe.Swing == 0) back = .12f;
+        var head = Wall.Point(at.X, at.Y) + Wall.Out * (.03f + back); return (head, head + Wall.Out * .10f - Wall.Up * .42f);
+    }
+    private void Hands(World world)
+    {
+        for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, 0); var way = Vector3.Normalize(head - grip); world.Hero.Limbs.GripWorld(world, i == 0, grip + way * .07f, way, Wall.Side * (i == 0 ? -1 : 1) + Wall.Out * .35f, quick: Axes[i].Swing > 0 ? 6 : 3); }
     }
     private static readonly Mesh Wood = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.34f, .22f, .12f, 1), 0, .7f)), Iron = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.4f, .41f, .42f, 1), 1, .45f));
     public override IEnumerable<(string, string)> Prompts(World world) => [("aim", "Left axe"), ("fire", "Right axe")];

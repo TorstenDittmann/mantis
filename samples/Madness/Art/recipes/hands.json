@@ -1,0 +1,60 @@
+{
+  "scenes": {
+    "hands_skins": "hands/skins.gltf"
+  },
+  "rigs": {
+    "hands_arm": "hands/arm.glb",
+    "hands_torch": "hands/torch.glb"
+  },
+  "surfaces": {
+    "hands_cloth": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "CLOTH"
+      ],
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_leather": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "LEATHER"
+      ],
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_knit": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "KNIT"
+      ],
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_skin": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "SKIN"
+      ],
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_metal": "hands/metal.glsl"
+  },
+  "licenses": {
+    "hands/leather.jpg": "CC0, Poly Haven through the Expedition sample",
+    "hands/leather-relief.jpg": "CC0, Poly Haven through the Expedition sample",
+    "hands/twill.jpg": "CC0, Poly Haven through the Expedition sample",
+    "hands/twill-relief.jpg": "CC0, Poly Haven through the Expedition sample",
+    "hands/knit.jpg": "Made for the Expedition sample, MIT",
+    "hands/knit-relief.jpg": "Made for the Expedition sample, MIT"
+  }
+}

@@ -91,7 +91,7 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         _peek += ((turns || hero.Speed > 2.4f || hero.Posture is Posture.Crawl or Posture.Squeeze ? 0 : (float)lean) - _peek) * .14f; if (MathF.Abs(_peek) < .002f) _peek = 0;
         if (_peek != 0) { var to = new Vector3(c, 0, s) * (_peek * .42f); var from = hero.Eye; if (world.Level.Rigid.CastRay(from, from + to + Scale(to, .4f), out var wall, Still)) to = Scale(to, MathF.Max(0, wall.Fraction * 1.4f - .4f)); hero.Eye = from + to - new Vector3(0, MathF.Abs(_peek) * .07f, 0); } hero.Roll = _peek * .16f;
 
-        if (hero.Feet.Y < -400) world.Lose("fell"); if (hero.Carries == null) world.Arms.Tick(world, command); Reach(world, command);
+        if (hero.Feet.Y < -400) world.Lose("fell"); if (hero.Carries == null) world.Arms.Tick(world, command); Reach(world, command); Hands(world, command);
     }
     // The capsule tips over an edge. That is a step into the air and not a slope.
     private static bool Edge(World world) { var feet = world.Hero.Feet; return !world.Level.Rigid.CastRay(feet + new Vector3(0, .4f, 0), feet - new Vector3(0, .7f, 0), out var hit, Still) || hit.Normal.Y > .93f; }

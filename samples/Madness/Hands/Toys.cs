@@ -87,7 +87,7 @@ internal sealed record IceWall(string Id, Vector3 Foot, Vector3 Top, Vector3 Out
     public float Tall { get; } = Length(Top - Foot);
     public Vector3 Up { get; } = Scale(Top - Foot, 1 / Length(Top - Foot));
     /// <summary>To the right of somebody who looks at the wall.</summary>
-    public Vector3 Side => new(-Out.Z, 0, Out.X);
+    public Vector3 Side => new(Out.Z, 0, -Out.X);
     public Vector3 Point(float u, float v) => Foot + Scale(Side, u) + Scale(Up, v);
 }
 
@@ -219,7 +219,13 @@ internal sealed class Toys(Level level)
     {
         foreach (var thing in Things) if (!thing.Gone && !thing.Held) Show(scene, thing, thing.Placed(blend));
         foreach (var slab in Slabs) { var pose = level.Rigid[slab.Body]; var at = Matrix4x4.CreateFromQuaternion(pose.Orientation) * Matrix4x4.CreateTranslation(Vector3.Lerp(slab.Was, pose.Position, blend)); if (slab.Shows is { } own) own(scene, at); else scene.Batches.Add(new(Cube, [new(Matrix4x4.CreateScale(slab.Half * 2) * at, new(.3f, .31f, .31f, 1))]) { Id = slab.Id }); }
-        foreach (var line in Lines) Rope(scene, line.Points); foreach (var (anchor, length) in Ropes) if (world.Role is not Rope rope || rope.Anchor != anchor) Rope(scene, anchor, anchor - new Vector3(0, length, 0));
+        foreach (var line in Lines)
+        {
+            if (world.Role is not Walk { Rail: { } held } walk || held != line) { Rope(scene, line.Points); continue; }
+            // A hand lifts it out of its line, and it falls back a step before and behind.
+            var (near, way) = line.Near(walk.Lifts); float Along(Vector3 p) => Vector3.Dot(p - near, way); var points = new List<Vector3>(); bool lifted = false; for (int i = 0; i < line.Points.Length; i++) { points.Add(line.Points[i]); if (lifted || i + 1 == line.Points.Length || Along(line.Points[i]) > 0 || Along(line.Points[i + 1]) < 0) continue; lifted = true; if (Along(line.Points[i]) < -1.3f) points.Add(near - way * 1.2f); points.Add(walk.Lifts); if (Along(line.Points[i + 1]) > 1.3f) points.Add(near + way * 1.2f); } Rope(scene, [.. points]);
+        }
+         foreach (var (anchor, length) in Ropes) if (world.Role is not Rope rope || rope.Anchor != anchor) Rope(scene, anchor, anchor - new Vector3(0, length, 0));
         foreach (var wall in Walls)
         {
             // Bad ice is white and full of air, and good ice is blue.

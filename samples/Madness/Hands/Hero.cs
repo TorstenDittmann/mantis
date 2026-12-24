@@ -53,6 +53,8 @@ internal sealed class Hero
     public float Shake { get; set; }
     /// <summary>What the body adds to the view: steps, breath, wind, landing. Only the picture reads it.</summary>
     public Feel Feel { get; } = new();
+    /// <summary>The arms that the player sees.</summary>
+    public Limbs Limbs { get; } = new();
 
     /// <summary>Put the player on a floor, standing still.</summary>
     public void Place(World world, Vector3 feet, double yaw)
@@ -90,7 +92,7 @@ internal sealed class Hero
     /// <summary>After the role has moved the body.</summary>
     public void Tick(World world)
     {
-        Footing = _dazed > 0 ? 1 - .75f * _daze * MathF.Min(1, _dazed-- / 20f) : 1; Feel.Tick(world);
+        Footing = _dazed > 0 ? 1 - .75f * _daze * MathF.Min(1, _dazed-- / 20f) : 1; Feel.Tick(world); Limbs.Tick(world);
     }
 
     /// <summary>From the space of the eyes (x right, y up, -z ahead) to the world, with breath, steps, landing, wind and shivering. For everything that the hands hold.</summary>
