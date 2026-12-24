@@ -71,6 +71,12 @@ public sealed partial class ProjectGame
             eye.Y -= .55f * Math.Clamp((t - .5f) / 1.2f, 0, 1);
             roll += .25f * Math.Clamp((t - .5f) / 1.2f, 0, 1);
         }
+        else if (_wound > WoundTicks - 60)
+        {
+            float t = (WoundTicks - _wound + blend) / 60f, fade = Exp(-t * 4.5f);
+            way += (right * Sin(t * 38) + Vector3.UnitY * Sin(t * 45 + 1)) * .05f * fade;
+            roll += .3f * fade * Sin(t * 9);
+        }
         return new(eye, eye + way, pose.FieldOfView, roll);
     }
 }
@@ -283,8 +289,8 @@ internal sealed class View
         _scene.SunLight = Vector3.Lerp(new Vector3(.34f, .5f, .82f) * .9f, new Vector3(.72f, .84f, 1) * 9, flash);
         if (day > 0) _scene.SunLight = new Vector3(1, .62f, .34f) * 4.2f * day;
         _scene.SunShadows = new() { Cascades = 2, Distance = 20, Resolution = 2048, Softness = .03f, ContactLength = .1f, CasterReach = 40 };
-        _scene.Environment = day > 0 ? new(_dawn, Intensity: .1f + .9f * day) : new(_night, Intensity: 1 + 40 * flash);
-        _scene.HdrExposure = 1.35f;
+        _scene.Environment = day > 0 ? new(_dawn, Intensity: .1f + .9f * day) : new(_night, Intensity: 4 + 40 * flash);
+        _scene.HdrExposure = 2.3f;
         _scene.AmbientOcclusion = new(.45f, 1.2f) { HalfResolution = true };
         _scene.Bloom = new(1.6f, .35f, .65f);
         _scene.Temporal = new(.9f);
@@ -343,12 +349,14 @@ internal sealed class View
         float t = (game.PhaseTicks - 1 + blend) / 60f;
         float near = game.Phase == Phase.Play && game.Hunter.Awake ? Math.Clamp(1 - Vector3.Distance(game.Feet, game.Hunter.Feet) / 9, 0, 1) * (game.Hunter.Knows ? 1 : .45f) : 0;
         _dread += (near - _dread) * .04f;
-        _scene.Lens = new(Vignette: .34f + .4f * _dread);
-        _scene.Grading = new(-.03f, 0, 1.05f + .08f * _dread, .95f - .5f * _dread);
+        // Blood in the eyes: strong at first, then with every beat of the heart.
+        float hurt = game.Hurt <= 0 ? 0 : MathF.Min(1, game.Hurt * 3) * (.45f + .2f * MathF.Sin(t * 7) + .9f * MathF.Exp(-(1 - game.Hurt) * 40));
+        _scene.Lens = new(Vignette: .34f + .4f * MathF.Max(_dread, hurt));
+        _scene.Grading = new(0, 0, 1 + .1f * _dread, .95f - .5f * _dread);
         _scene.PostTint = game.Phase switch
         {
             Phase.Title => new Vector3(.62f) * Math.Clamp(t / 2.5f, 0, 1),
-            Phase.Play => new Vector3(Math.Clamp(t / 1.4f, 0, 1)),
+            Phase.Play => new Vector3(1, 1 - .3f * hurt, 1 - .36f * hurt) * Math.Clamp(t / 1.4f, 0, 1),
             Phase.Caught => new Vector3(1, .75f, .7f) * Math.Clamp((2.3f - t) / .8f, 0, 1),
             Phase.Dead => Vector3.Zero,
             Phase.Escaped => new Vector3(float.Lerp(1, .55f, Math.Clamp(t / 1.5f, 0, 1))),
@@ -477,7 +485,7 @@ internal sealed class View
         var lights = new List<LocalLight>();
         for (int i = 0; i < Math.Min(8, _sources.Count); i++) lights.Add(_sources[i].Light);
         // Eyes that are used to the dark make out what is close.
-        lights.Add(LocalLight.Point(eye + new Vector3(0, .1f, 0), new Vector3(.5f, .62f, .8f) * .035f, 5) with { Scatter = 0, Specular = 0 });
+        lights.Add(LocalLight.Point(eye + new Vector3(0, .1f, 0), new Vector3(.5f, .62f, .8f) * .42f, 10) with { Scatter = 0, Specular = 0 });
         _scene.LocalLights = [.. lights];
     }
 

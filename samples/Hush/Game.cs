@@ -17,7 +17,7 @@ public sealed partial class ProjectGame : CommandGame
 {
     internal const float Dt = 1f / TicksPerSecond;
     private const float Reach = 2.1f, StandHeight = 1.74f, CrouchHeight = .7f, StandEye = 1.62f, CrouchEye = .6f, WalkSpeed = 1.95f, CrouchSpeed = 1.05f, RunSpeed = 4.1f, StepHeight = .28f;
-    internal const int LockTicks = 55;
+    internal const int LockTicks = 55, WoundTicks = 75 * TicksPerSecond;
     internal static readonly Vector3 Start = new(0, 0, 5.9f);
 
     private readonly CameraDirector _camera;
@@ -28,8 +28,9 @@ public sealed partial class ProjectGame : CommandGame
     private CharacterMotor _motor = new(Start, new(.2f, StandHeight / 2, .2f));
     private RigidWorld _world = null!;
     private Phase _phase;
-    private int _since, _caught, _closet, _lock, _hidden, _runTicks, _snuffed, _thrown;
+    private int _since, _caught, _closet, _lock, _hidden, _runTicks, _snuffed, _thrown, _wound, _wounds;
     private bool _crouched;
+    private Vector3 _shove;
     private double _yaw, _pitch;
     private float _eye, _eyeBefore, _lean, _leanBefore, _height, _step, _exposure, _noise, _speed;
 
@@ -76,6 +77,9 @@ public sealed partial class ProjectGame : CommandGame
     internal int PlayTicks => _runTicks;
     internal int Snuffed => _snuffed;
     internal int Throws => _thrown;
+    internal int Wounds => _wounds;
+    /// <summary>How badly the player bleeds, from 1 right after the claws to 0 when it is over.</summary>
+    internal float Hurt => _wound / (float)WoundTicks;
     internal AudioEnvironment Acoustics => _acoustics;
     private Vector3 Sideways => Direction(_yaw + Math.PI / 2, 0);
 
@@ -107,7 +111,8 @@ public sealed partial class ProjectGame : CommandGame
         _heard.Clear();
         _takes.Reset();
         _beat = _tense = _hunt = _roam = _fear = 0;
-        _caught = _lock = _hidden = _runTicks = _snuffed = _thrown = 0;
+        _caught = _lock = _hidden = _runTicks = _snuffed = _thrown = _wound = _wounds = 0;
+        _shove = default;
         (_line, _lineAt, _firstRun) = ("", -9999, 0);
         Held = null;
         HideKeys(0);
@@ -160,6 +165,8 @@ public sealed partial class ProjectGame : CommandGame
                 break;
             case Phase.Play:
                 _runTicks++;
+                // It heals only while nothing hunts.
+                if (_wound > 0 && Hunter.Mood is not (Mood.Chase or Mood.Seize or Mood.Alert)) _wound--;
                 Play(command);
                 Hunter.Step();
                 break;
@@ -253,7 +260,8 @@ public sealed partial class ProjectGame : CommandGame
         float x = (float)command.MoveX, y = (float)command.MoveY, length = MathF.Sqrt(x * x + y * y);
         float speed = (_crouched ? CrouchSpeed : runs ? RunSpeed : WalkSpeed) / MathF.Max(1, length) * (y < 0 ? .8f : 1);
         var feet = _motor.Feet;
-        _motor.Traverse(new((s * y + c * x) * speed, (-c * y + s * x) * speed), Boxes, ramps: House.Ramps, stepHeight: StepHeight, acceleration: _crouched ? 9 : 15);
+        _shove = Scale(_shove, .9f);
+        _motor.Traverse(new((s * y + c * x) * speed + _shove.X, (-c * y + s * x) * speed + _shove.Z), Boxes, ramps: House.Ramps, stepHeight: StepHeight, acceleration: _crouched ? 9 : 15);
         var moved = _motor.Feet - feet;
         _speed = MathF.Sqrt(moved.X * moved.X + moved.Z * moved.Z) / Dt;
         Stride(_speed);
@@ -385,6 +393,6 @@ public sealed partial class ProjectGame : CommandGame
         ["doors"] = new JsonObject(Doors.Select(d => KeyValuePair.Create(d.Name, (JsonNode?)(d.Broken ? "broken" : d.Bolted ? "bolted" : d.Open > .5f ? "open" : "closed")))),
         ["lamps"] = new JsonObject(Lamps.Select(l => KeyValuePair.Create(l.Plan.Name, (JsonNode?)(l.Broken ? "broken" : l.Lit ? "lit" : "out")))),
         ["storm"] = new JsonObject { ["flash"] = Q(Storm.Flash), ["rumble"] = Q(Storm.Rumble) },
-        ["caught"] = _caught, ["seconds"] = Math.Round(_runTicks / 60.0, 1), ["bodies"] = _world.Digest().ToString("x16")
+        ["caught"] = _caught, ["wounds"] = _wounds, ["hurt"] = Q(Hurt), ["seconds"] = Math.Round(_runTicks / 60.0, 1), ["bodies"] = _world.Digest().ToString("x16")
     };
 }

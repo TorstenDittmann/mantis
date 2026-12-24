@@ -38,7 +38,7 @@ public sealed partial class ProjectGame
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _heard.Count ? _heard[i] : null;
     public override Rumble? RumbleFor(GameEvent item) => item.Kind switch
     {
-        "caught" => new(1, 1, 600), "crash" or "burst" => new(1, .8f, 350), "batter" => new(.7f, .4f, 160), "beat" => new(.25f, 0, 70), "thunder" => new(.3f, .1f, 900), "smash" or "shatter" => new(.2f, .5f, 90), _ => null
+        "caught" => new(1, 1, 600), "wound" => new(1, .9f, 320), "crash" or "burst" => new(1, .8f, 350), "batter" => new(.7f, .4f, 160), "beat" => new(.25f, 0, 70), "thunder" => new(.3f, .1f, 900), "smash" or "shatter" => new(.2f, .5f, 90), _ => null
     };
 
     /// <summary>Play the next take of a family, through the rooms and doors between it and the ear.</summary>
@@ -85,6 +85,7 @@ public sealed partial class ProjectGame
             case "throw": Own("swing_light", .22f, .85f); break;
             case "key": Play(Synth.Metal, at, .55f, pitch: 1.5f); Play("chain", at, .8f, pitch: 1.4f); break;
             case "caught": Own("hurt", .8f); Own("flesh", .8f, .85f); Own("tear", .5f); break;
+            case "wound": Own("hurt", .85f, 1.05f); Own("tear", .7f, .9f); Own("flesh", .4f, 1.1f); break;
             case "beat": Own("heart", .2f + .75f * _fear, .9f + .12f * _fear, 0); break;
             // ---- Doors
             case "open": Play("creak", at, .3f, 2, 30, 1.1f, .1f); Play(Synth.Latch, at, .4f, pitch: 1.1f); break;
@@ -140,6 +141,10 @@ public sealed partial class ProjectGame
     {
         float near = _phase == Phase.Play && Hunter.Awake ? Math.Clamp(1 - (Length(Hunter.Feet - _motor.Feet) - 1.5f) / 8, 0, 1) : 0;
         float fear = _phase == Phase.Play ? MathF.Max(near * (Hunter.Knows ? 1 : .7f), Hunter.Mood is Mood.Chase or Mood.Alert or Mood.Seize ? .8f : 0) : 0;
+        // Whoever bleeds hears their own heart, and their breath now and then.
+        fear = MathF.Max(fear, .55f * MathF.Min(1, Hurt * 2));
+        if (Hurt > .2f && _phase == Phase.Play && Tick % 170 == 0) Own("inhale", .16f, .9f);
+        if (Hurt > .2f && _phase == Phase.Play && Tick % 170 == 62) Own("exhale", .18f, .85f);
         _fear += (fear - _fear) * (fear > _fear ? .04f : .008f);
         _tense += ((_phase == Phase.Play ? MathF.Max(Hunter.Doubt, near * .6f) : 0) - _tense) * .012f;
         _hunt += ((_phase == Phase.Play && Hunter.Mood is Mood.Chase or Mood.Alert or Mood.Seize ? 1 : 0) - _hunt) * (Hunter.Mood is Mood.Chase or Mood.Alert ? .06f : .012f);

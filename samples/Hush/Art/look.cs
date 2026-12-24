@@ -12,6 +12,7 @@ using MantisProject;
 
 string folder = args[0];
 int W = 960, H = 540, ticks = 30;
+int settle = 30;
 bool dark = false;
 var views = new List<float[]>();
 var played = new List<float[]>();
@@ -19,6 +20,7 @@ for (int i = 1; i < args.Length; i++)
 {
     if (args[i] == "--size") (W, H) = (int.Parse(args[++i]), int.Parse(args[++i]));
     else if (args[i] == "--tick") ticks = int.Parse(args[++i]);
+    else if (args[i] == "--settle") settle = int.Parse(args[++i]);
     else if (args[i] == "--dark") dark = true;
     else if (args[i] == "--moods") { Moods(); return; }
     else if (args[i][0] == '@') played.Add([.. args[i][1..].Split(',').Select(float.Parse)]);
@@ -32,6 +34,8 @@ using var host = new NativeHost(W, H, true, "Hush", "standard");
 if (dark) foreach (var lamp in game.Lamps) lamp.Lit = false;
 if (views.Count > 0) for (int i = 0; i < ticks; i++) game.StepCommand(default);
 Console.WriteLine($"ready {clock.Elapsed.TotalSeconds:F1} s");
+// The light in the rooms gathers over some frames.
+if (views.Count > 0) { game.Spectator = new(new(0, 1.6f, 3), new(0, 1.6f, 0), .1f); for (int i = 0; i < settle; i++) { game.StepCommand(default); host.Draw(game.Draw(true, (float)W / H, 0, 1)); } }
 int n = 0;
 foreach (var v in views)
 {

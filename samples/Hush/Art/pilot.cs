@@ -11,19 +11,22 @@ if (args is ["all", ..])
     Parallel.For(0, args.Length > 1 ? int.Parse(args[1]) : 16, new() { MaxDegreeOfParallelism = 4 }, k =>
     {
         var clock = Stopwatch.StartNew();
-        int lit = 0, chased = 0, chases = 0, near = 0;
+        int hits = 0, hid = 0, closet = -1, lit = 0, chased = 0, chases = 0, near = 0;
         var before = Mood.Rest;
         ProjectGame game = null!;
-        Pilot.Record(45000, 90 + k * 17, (g, c) =>
+        Pilot.Record(28000, 90 + k * 17, (g, c) =>
         {
             game = g;
+            if (g.Hunter.Mood == Mood.Reel && before != Mood.Reel) hits++;
+            if (g.Closet >= 0 && closet < 0) hid++;
+            closet = g.Closet;
             if (g.Exposure > .2f) lit++;
             if (g.Hunter.Mood == Mood.Chase) chased++;
             if (System.Numerics.Vector3.Distance(g.Hunter.Feet, g.Feet) < 6) near++;
             if (g.Hunter.Mood == Mood.Alert && before != Mood.Alert) chases++;
             before = g.Hunter.Mood;
         });
-        Console.WriteLine($"{k,3} {game.Phase,-8} {game.PlayTicks / 60 / 60.0:F1} min, caught {game.CaughtTimes}, keys {game.Found}, seen {chases}, chased {chased * 100 / game.Tick}%, near {near * 100 / game.Tick}%, lit {lit * 100 / game.Tick}%, at {game.Feet:F1}, {clock.Elapsed.TotalSeconds:F1} s");
+        Console.WriteLine($"{k,3} {game.Phase,-8} {game.PlayTicks / 60 / 60.0:F1} min, caught {game.CaughtTimes}, torn {game.Wounds}, lamps {game.Snuffed}, thrown {game.Throws}, hits {hits}, hid {hid}, keys {game.Found}, seen {chases}, chased {chased * 100 / game.Tick}%, near {near * 100 / game.Tick}%, lit {lit * 100 / game.Tick}%, at {game.Feet:F1}, {clock.Elapsed.TotalSeconds:F1} s");
     });
     return;
 }

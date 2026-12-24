@@ -259,9 +259,24 @@ public sealed partial class ProjectGame
         return true;
     }
 
+    /// <summary>The first grip tears a sleeve and throws the player to the side. Returns false if they still bleed from the last one.</summary>
+    internal bool Wound(Vector3 from)
+    {
+        if (_wound > 0) return false;
+        _wound = WoundTicks;
+        _wounds++;
+        _turning = false;
+        var away = (_motor.Feet - from) with { Y = 0 };
+        float far = MathF.Max(.05f, Length(away));
+        _shove = Scale(away, 6.5f / far);
+        Say("wound", "player", Eye);
+        return true;
+    }
+
     internal void Catch()
     {
         _caught++;
+        _wound = 0;
         if (_closet >= 0) _closet = -1;
         Held = null;
         _turning = false;

@@ -25,7 +25,7 @@ internal sealed class Hunter(ProjectGame game)
     private readonly HashSet<Zone> _shut = [];
 
     /// <summary>Where it goes when nothing calls it, room by room.</summary>
-    private static readonly Vector3[] Haunts =
+    internal static readonly Vector3[] Haunts =
     [
         new(-3.6f, 0, -3), new(3.4f, 0, 3.6f), new(0, 0, 4.2f), new(0, House.Landing, -5), new(-4.3f, House.Upper, 4), new(4.3f, House.Upper, 2.6f), new(1.5f, House.Upper, 5.8f),
         new(-6.4f, 0, -2.2f), new(-11.8f, 0, -4.8f), new(-10.8f, 0, -.6f), new(-12.9f, 0, 2), new(-6.4f, 0, 3.2f), new(-10, 0, 5.9f),
@@ -53,11 +53,11 @@ internal sealed class Hunter(ProjectGame game)
     public Vector3 Head => Feet + Scale(Up, .75f) + Scale(Ahead, .45f);
 
     private NavPath? _path;
-    private int _next, _planned, _looks, _seenAt, _pressure, _calm, _heardAt, _closetSeen = -1, _breath;
+    private int _next, _planned, _looks, _seenAt, _sawAt = -999, _pressure, _calm, _heardAt, _closetSeen = -1, _breath;
     private Vector3 _goal, _last, _from, _to;
     private Door? _door;
     private Mood _after;
-    private float _pace;
+    private float _pace, _fury;
     private readonly Queue<Vector3> _spots = [];
 
     /// <summary>It gets faster with every key.</summary>
@@ -89,7 +89,7 @@ internal sealed class Hunter(ProjectGame game)
         _shut.Remove(door.Wall.High);
     }
 
-    private IEnumerable<Vector3> Places => Haunts.Where(p => !_shut.Contains(House.At(p + new Vector3(0, .4f, 0))));
+    internal IEnumerable<Vector3> Places => Haunts.Where(p => !_shut.Contains(House.At(p + new Vector3(0, .4f, 0))));
 
     public void Rest() => Remember();
 
@@ -154,7 +154,7 @@ internal sealed class Hunter(ProjectGame game)
     }
 
     /// <summary>The player closed a wardrobe. If it was close behind, it knows which.</summary>
-    public void Vanish(int closet) => _closetSeen = Mood == Mood.Chase && game.Tick - _seenAt < 50 ? closet : -1;
+    public void Vanish(int closet) => _closetSeen = Mood == Mood.Chase && game.Tick - _sawAt < 50 ? closet : -1;
 
     /// <summary>A key was taken from its place, and it feels that.</summary>
     public void Stir(int found)
@@ -220,7 +220,7 @@ internal sealed class Hunter(ProjectGame game)
         if (Mood == Mood.Chase)
         {
             Knows = clear && (light > .02f || far < 4.5f || ahead > .5f && far < 7);
-            if (Knows) (_last, _seenAt) = (game.Feet, game.Tick);
+            if (Knows) (_last, _seenAt, _sawAt) = (game.Feet, game.Tick, game.Tick);
             return;
         }
         if (Mood == Mood.Alert) return;
@@ -237,6 +237,7 @@ internal sealed class Hunter(ProjectGame game)
         if (Mood is Mood.Hang or Mood.Climb) { Fall(); return; }
         if (Mood is Mood.Chase or Mood.Alert or Mood.Seize or Mood.Drop) return;
         Turn(Mood.Alert);
+        _fury = 0;
         game.Say("shriek", "hunter", Head, "near");
     }
 
@@ -276,7 +277,7 @@ internal sealed class Hunter(ProjectGame game)
             case Mood.Kill: Slow(); Face(game.Feet, .2f); break;
             case Mood.Reel:
                 Slow();
-                if (Ticks > _breath) { Turn(Mood.Chase); (_last, _seenAt) = (game.Feet, game.Tick - 40); }
+                if (Ticks > _breath) { Turn(Mood.Chase); _fury = 0; (_last, _seenAt) = (game.Feet, game.Tick - 40); }
                 break;
             case Mood.Pinned:
                 Speed = 0;
@@ -375,7 +376,7 @@ internal sealed class Hunter(ProjectGame game)
     private void Chase()
     {
         int lost = game.Tick - _seenAt;
-        if (game.Closet >= 0 && _closetSeen < 0 && lost < 20) _closetSeen = game.Closet;
+        if (game.Closet >= 0 && _closetSeen < 0 && game.Tick - _sawAt < 20) _closetSeen = game.Closet;
         if (_closetSeen >= 0 && game.Closet == _closetSeen)
         {
             var closet = Furnishing.Closets[_closetSeen];
@@ -387,7 +388,9 @@ internal sealed class Hunter(ProjectGame game)
         if (lost < 40) _last = game.Feet;
         var way = game.Feet - Feet;
         if (game.Closet < 0 && Length(way) < 1.75f && MathF.Abs(way.Y) < 1.1f && game.Sees(Head, game.Chest)) { Reach(); return; }
-        bool there = Walk(Stand(_last), 4.5f + Rage);
+        // Fury grows for as long as it feels its prey. A person outruns it for a few seconds, and a door buys the next few.
+        _fury = lost < 40 ? MathF.Min(1, _fury + ProjectGame.Dt / 9) : MathF.Max(0, _fury - ProjectGame.Dt / 4);
+        bool there = Walk(Stand(_last), 3.7f + 1.3f * _fury + .5f * Rage);
         if (Ticks % 150 == 149) game.Say("snarl", "hunter", Head);
         if (there && lost > 40 || lost > 420) { game.Say("hiss", "hunter", Head); Rummage(Feet, 4); Doubt = .8f; }
     }
@@ -409,6 +412,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             if (game.Closet < 0 && (Length(way) > 1.9f || !game.Sees(Head, game.Chest))) { Turn(Mood.Chase); return; }
             if (game.Closet < 0 && game.Defend(Head)) { Turn(Mood.Reel); _breath = 260; return; }
+            if (game.Closet < 0 && game.Wound(Feet)) { Turn(Mood.Reel); _breath = 150; return; }
             Turn(Mood.Kill);
             game.Catch();
         }
@@ -548,6 +552,7 @@ internal sealed class Hunter(ProjectGame game)
             if (House.Ray(Feet + new Vector3(0, .6f, 0), Scale(way, 1.4f), door.Closed.Min, door.Closed.Max) > 1) continue;
             _after = Mood;
             _door = door;
+            _fury *= .4f;
             Turn(Mood.Batter);
             return false;
         }

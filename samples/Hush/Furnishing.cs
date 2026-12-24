@@ -147,7 +147,7 @@ internal static class Furnishing
         Item("goblet", new(-8.5f, .79f, 3.8f));
         Item("cup", new(-11.2f, .79f, 4.4f));
         Item("bottle", new(-8.2f, .79f, 4.35f));
-        Put("chinacabinet", -13.5f, 0, 4.0f, 90);
+        Put("chinacabinet", -5.4f, 0, 5.75f, 270);
         var commode = Put("commode", -7.2f, 0, 6.5f, 180);
         Lamp("dining-side", "candlestick", On(commode, .3f), .55f, 4.5f);
         Item("jug", On(commode, -.25f), 200);

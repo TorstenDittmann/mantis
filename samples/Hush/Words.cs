@@ -32,7 +32,7 @@ public sealed partial class ProjectGame
         float near = Vector3.Distance(Hunter.Feet, _motor.Feet);
         if (_exposure > .45f) Tell("It feels light. Put out the lamps you pass, or stay out of their reach.", "light", 6);
         else if (_speed > 2.6f || _firstRun > 0 && Tick - _firstRun < 200) { _firstRun = Tick; Tell("It hears you run. Carpets are quiet, and a crouch makes no sound at all.", "run", 6); }
-        else if (Held != null) Tell("Throw it, and the noise is somewhere else. It also buys you one escape from its hands.", "throw", 7);
+        else if (Held != null) Tell("Throw it, and the noise is somewhere else. It also keeps its hands off you, once.", "throw", 7);
         else if (Storm.Rumble > .6f) Tell("Thunder covers every sound. Now is the time to run.", "thunder", 5);
         else if (Aimed.Kind == Grip.Door && Doors[Aimed.Index].Need < 0 && !Doors[Aimed.Index].Front) Tell("A bolted door holds it back for three blows. Crouch to open one without a sound.", "bolt", 7);
         else if (Aimed.Kind == Grip.Closet) Tell("It does not search a wardrobe, unless it saw you go in.", "closet", 6);
@@ -50,7 +50,8 @@ public sealed partial class ProjectGame
             case "locked" when id == "front": Tell(Found == 0 ? "Three locks, and no key." : $"{(Found == 1 ? "One key" : "Two keys")}, three locks.", null, 4); break;
             case "locked": Tell($"Locked. It wants the {Keys[Math.Max(0, Doors.First(d => d.Name == id).Need)].Title}.", null, 4); break;
             case "turn": Tell("Hold still while the lock turns.", "turn", 4); break;
-            case "struck": Tell("That will not stop it for long.", "struck", 4); break;
+            case "struck": Tell("That will not stop it for long. Get away.", "struck", 4); break;
+            case "wound": Tell("You tore loose. Once more, and it has you.", null, 5); break;
             case "crash": Tell("It is pinned. Run.", "crash", 4); break;
         }
     }
@@ -247,7 +248,7 @@ internal sealed class Interface
         Middle("Morning", h * .16f, 34, Fade(Bone, (t - 3.2f) / 1.6f));
         if (game.Phase != Phase.Escaped) return;
         int seconds = game.PlayTicks / 60;
-        string caught = game.CaughtTimes switch { 0 => "It never laid a hand on you.", 1 => "It found you once.", 2 => "It found you twice.", var n => $"It found you {n} times." };
+        string caught = game.CaughtTimes switch { 0 when game.Wounds == 0 => "It never laid a hand on you.", 0 => "It had you by the sleeve, and you tore loose.", 1 => "It found you once.", 2 => "It found you twice.", var n => $"It found you {n} times." };
         Middle($"You were in the house for {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}.", h * .42f, 8.5f, Fade(Bone, t - 7.4f), true);
         Middle(caught, h * .50f, 8.5f, Fade(Bone, t - 8.2f), true);
         Middle($"You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")} and threw {game.Throws} {(game.Throws == 1 ? "thing" : "things")}.", h * .58f, 8.5f, Fade(Bone, t - 9), true);
