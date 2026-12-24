@@ -1,13 +1,141 @@
 using System.Numerics;
+using Mantis.Rendering;
 using static MantisProject.Exact;
 
 namespace MantisProject;
 
-/// <summary>The shoggoth. It fills a tunnel fifteen feet wide and is as long as it wants to be. Acts: "still", "search", "hunt".</summary>
+/// <summary>
+/// The shoggoth. It fills a tunnel fifteen feet wide and is as long as it wants to be. It cannot be killed. Fire, light and falling rock hold it off, and it
+/// learns: what stopped it for three seconds stops it for one the next time. Acts: "still", "search", "hunt", "recoil", "burst".
+/// </summary>
+/// <remarks>Go and Follow move it like anybody else. <see cref="Chase"/> sends it along a trail through the tunnels instead.</remarks>
 internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw)
 {
     public override float Tall => 4.4f;
+    public override float Girth => 2.1f;
     protected override (float, Vector3) Grey => (4.4f, new(.03f, .035f, .03f));
     /// <summary>It has the player.</summary>
-    public bool Caught(World world) => Length(world.Hero.Feet - Feet) < 2.6f;
+    public bool Caught(World world) => Foe && Held == 0 && Length(world.Hero.Feet - Feet) < 2.5f;
+
+    // ---- Along a trail
+
+    private readonly List<Vector3> _trail = []; private int _next;
+    /// <summary>Metres to the end of the trail it follows.</summary>
+    public float Gap { get; private set; } = 99;
+    /// <summary>Ticks for which something holds it back.</summary>
+    public int Held { get; private set; }
+    /// <summary>How fast it is when it is near, at a middle distance and far behind, in metres per second. A runner makes 4.2.</summary>
+    public (float Near, float Middle, float Far) Paces { get; set; } = (3.5f, 4.35f, 6.5f);
+    private readonly Dictionary<string, int> _known = [];
+
+    /// <summary>Follow a trail from where it is. Points can be added at its end with <see cref="Scent"/>.</summary>
+    public Shoggoth Chase(params ReadOnlySpan<Vector3> trail) { _trail.Clear(); _trail.AddRange(trail); _next = 0; Foe = true; Act("hunt"); return this; }
+    public void Scent(Vector3 at) { if (_trail.Count == 0 || Length(at - _trail[^1]) > .8f) _trail.Add(at); }
+    /// <summary>Something holds it back for some seconds, and for less each time.</summary>
+    public void Hold(World world, float seconds, string by)
+    {
+        int times = _known.GetValueOrDefault(by); _known[by] = times + 1; Held = Math.Max(Held, (int)(seconds * 60 * MathF.Pow(.6f, times))); Act("recoil"); world.Say("recoil", Head, default, seconds, Id, by);
+    }
+
+    /// <summary>Something else moves it, and it faces the other way of where it comes from.</summary>
+    public void Slide(Vector3 at) => Feet = at;
+    /// <summary>It lets go of the trail.</summary>
+    public Shoggoth Rest() { Foe = false; _trail.Clear(); _next = 0; Stop(); return this; }
+
+    protected override void Hunt(World world)
+    {
+        Speed = 0; float gap = 0; var at = Feet; for (int i = _next; i < _trail.Count; i++) { gap += Length(_trail[i] - at); at = _trail[i]; } Gap = gap + Length(world.Hero.Feet - at);
+        if (Held > 0) { if (--Held == 0) Act("hunt"); return; }
+        var (near, middle, far) = Paces; float pace = Gap < 9 ? near + (middle - near) * Math.Clamp((Gap - 3) / 6, 0, 1) : middle + (far - middle) * Math.Clamp((Gap - 9) / 14, 0, 1), left = pace * World.Dt; Speed = pace;
+        while (left > 0 && _next < _trail.Count)
+        {
+            var way = _trail[_next] - Feet; float long_ = Length(way); if (long_ > .01f) Turn(way);
+            if (long_ <= left) { Feet = _trail[_next++]; left -= long_; } else { Feet += Scale(way, left / long_); left = 0; }
+        }
+    }
+
+    public override float Hurt(World world, in Hit hit)
+    {
+        switch (hit.Kind)
+        {
+            case "fire": Hold(world, 2.6f, "fire"); break;
+            case "blast": Hold(world, 2.4f, "blast"); break;
+            default: world.Say("splash", hit.At, hit.Way, hit.Harm, Id, hit.Kind); break;
+        }
+        return hit.Harm;
+    }
+
+    // ---- The body. None of this reaches the rules.
+
+    private readonly List<Vector3> _behind = []; private float _flow, _flowBefore; private readonly Flesh _flesh = new(); private Vector3 _was = feet, _gaze = feet;
+    /// <summary>How far its body reaches back, and how much of it is eyes.</summary>
+    public float Long { get; set; } = 14;
+    public float Eyes { get; set; } = .35f;
+
+    public override void Tick(World world)
+    {
+        _was = Feet; base.Tick(world); _flowBefore = _flow; _flow += (Speed / 2.3f * .8f + (Held > 0 ? .5f : .16f)) * World.Dt; _gaze += (world.Hero.Eye - _gaze) * .12f;
+        if (_behind.Count == 0 || Length(Feet - _behind[^1]) > .5f) { _behind.Add(Feet); if (_behind.Count > Long * 2 + 2) _behind.RemoveAt(0); }
+    }
+
+    /// <summary>A point of its back, some metres behind the front.</summary>
+    private Vector3 Back(Vector3 front, float far, Vector3 way)
+    {
+        for (int i = _behind.Count - 1; i >= 0; i--) { float step = Length(_behind[i] - front); if (step >= far) return front + Scale(_behind[i] - front, far / step); far -= step; if (step > .01f) way = Scale(_behind[i] - front, 1 / step); front = _behind[i]; }
+        return front + Scale(way, far);
+    }
+
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        var front = Vector3.Lerp(_was, Feet, sight.Blend); var up = new Vector3(0, 2.3f, 0); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
+        _flesh.Flow = flow; _flesh.Look = new(Eyes, 1); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Begin();
+        // The rim of the front lies a little behind its nose.
+        var rim = Back(front, 1.3f, tail); var second = Back(front, 2.6f, tail); var way = Vector3.Normalize(rim - second); _flesh.Head(rim + up, way); int pieces = Math.Max(1, (int)(Long / 2.4f)); var at = rim - way * 1.3f;
+        for (int i = 0; i < pieces; i++) { var to = Back(front, 2.6f + (i + 1) * 2.4f, tail); var after = Back(front, 2.6f + (i + 2) * 2.4f, tail); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - Back(front, 2.6f + (i - 1) * 2.4f, tail))) * 1.2f); _flesh.Add(Flesh.Arc(at + up, leave, to + up, 1, 1, out _)); at = to; }
+        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim + up, way)) sight.Lights.Add(light);
+    }
+}
+
+/// <summary>
+/// An arm that comes out of a hole in the wall and bars a tunnel. First the hole glows and drips, then the arm lashes across, holds, and draws back.
+/// Jump over a low one, slide under a high one, go past the tip of one that leaves a gap. A shot, an axe or fire makes it draw back.
+/// </summary>
+/// <param name="hole">Where it comes out, and where its tip ends.</param>
+internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) : Being(id, hole)
+{
+    public const int Warn = 48, Lash = 12, Stay = 170, Leave = 40;
+    public string Kind { get; } = kind;
+    public Vector3 Hole { get; } = hole;
+    public Vector3 End { get; } = end;
+    /// <summary>Ticks since it noticed somebody, or -1 while it waits.</summary>
+    public int Age { get; private set; } = -1;
+    public override float Tall => .5f;
+    public override float Girth => .5f;
+    private bool _hit;
+    /// <summary>How far across it is, from 0 to 1.</summary>
+    public float Out(float age) => age < Warn ? 0 : age < Warn + Lash ? (age - Warn) / Lash : age < Warn + Lash + Stay ? 1 : Math.Clamp(1 - (age - Warn - Lash - Stay) / Leave, 0, 1);
+    public bool Bars => Age >= 0 && Out(Age) > .3f;
+    public void Wake(World world) { if (Age >= 0) return; Age = 0; Foe = true; world.Say("reach", Hole, End - Hole, 1, Id, Kind); }
+    public override float Hurt(World world, in Hit hit) { if (Age < 0) return 0; Age = Math.Max(Age, Warn + Lash + Stay); world.Say("splash", hit.At, hit.Way, hit.Harm, Id, hit.Kind); return hit.Harm; }
+
+    public override void Tick(World world)
+    {
+        if (Age < 0) return; Age++; if (Age == Warn) world.Say("lash", Hole, End - Hole, 1, Id, Kind); if (Age > Warn + Lash + Stay + Leave) { Foe = false; return; }
+        var tip = Exact.Lerp(Hole, End, Out(Age)); Feet = Exact.Lerp(Hole, tip, .6f) - new Vector3(0, .25f, 0); if (_hit || Out(Age) < .2f) return;
+        // The player is a pillar from the feet to just above the eyes.
+        var hero = world.Hero; float x = tip.X - Hole.X, z = tip.Z - Hole.Z, t = Math.Clamp(((hero.Feet.X - Hole.X) * x + (hero.Feet.Z - Hole.Z) * z) / MathF.Max(1e-4f, x * x + z * z), 0, 1), ox = Hole.X + x * t - hero.Feet.X, oz = Hole.Z + z * t - hero.Feet.Z, y = Hole.Y + (tip.Y - Hole.Y) * t;
+        if (ox * ox + oz * oz > .42f * .42f || hero.Feet.Y > y + .16f || hero.Eye.Y + .08f < y - .18f) return;
+        _hit = true; world.Wound(.16f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
+    }
+
+    private readonly Flesh _flesh = new() { Shape = new(1, 1, 2, 0) };
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (Age < 0 || !Foe) return; float age = Age - 1 + sight.Blend, share = Out(age), warn = MathF.Min(1, age / Warn); var across = End - Hole; float whole = across.Length(), length = MathF.Max(.25f * warn, whole * share); across /= whole;
+        _flesh.Flow = sight.Seconds * .4f; _flesh.Look = new(.3f, 1.2f); _flesh.Gaze = new(world.Hero.Eye, 1); _flesh.Slip = -across * length; _flesh.Begin();
+        // It sags a little, and its tip curls.
+        var way = Vector3.Normalize(across + new Vector3(0, .35f * share, 0)); var at = Hole - across * .3f; var middle = Hole + across * length * .55f + new Vector3(0, .10f * share, 0); var tip = Hole + across * length;
+        _flesh.Limb(Flesh.Arc(at, way, middle, .30f, .20f, out way), false, .40f); _flesh.Limb(Flesh.Arc(middle, way, tip, .20f, .16f, out _), true, .36f); _flesh.Draw(scene, Id);
+        sight.Lights.Add(LocalLight.Point(Hole + across * .4f, new Vector3(.25f, .8f, .22f) * (.6f + 1.4f * warn) * (1 - Math.Clamp((age - Warn - Lash - Stay) / Leave, 0, 1)), 6));
+    }
 }
