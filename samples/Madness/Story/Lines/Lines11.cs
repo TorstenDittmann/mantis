@@ -20,6 +20,8 @@ internal static class Lines11
         Home = Of("c11.home", ("elder", "No lamp."), ("elder", "No voice."), ("elder", "Ice, up to the third floor.")),
         House = Of("c11.house", ("elder", "This was a door. Someone lived here who sang.")),
         Deep = Of("c11.deep", ("elder", "The last wall says where they went."), ("elder", "Down. To the water.")),
+        /// <summary>It lays down Lake's list on the way, with their names on it. Dyer finds it there in chapter 12.</summary>
+        Names = Of("c11.names", ("elder", "The small ones counted us."), ("elder", "We have names.")),
         Voice = Of("c11.voice", ("shoggoth", "[the four notes, from far below]"), ("elder", "There. Someone calls."), ("elder", "Someone is alive.")),
         False = Of("c11.false", ("elder", "It has our voice."), ("elder", "It has no one's face.")),
         Lost = Of("c11.lost", ("elder", "We made you.")) with { Loud = true };

@@ -40,7 +40,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     /// <summary>He falls. Whoever leaves him there loses him.</summary>
     private void Trip(World w)
     {
-        var he = Danforth(w); _down = 1; he.Stop().Act("fall"); w.Say("fall", he.Feet, Vector3.UnitY, 1, "danforth");
+        var he = Danforth(w); _down = 1; he.Stop().Act("fall"); w.Say("fall", he.Feet, Vector3.UnitY, 1, "danforth"); w.Speak(Lines13.Down);
         w.Level.Add(new("friend", he.Feet + new Vector3(0, .6f, 0), "Pull him up", x => { _down = 0; he.Act(null); x.Say("pull", he.Head, who: "danforth"); }) { Hold = .35f, Grip = "pull", Reach = 2.8f });
     }
     private Path? _lead; private float _ahead; private Func<World, bool>? _each;
@@ -88,7 +88,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     {
         var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); var it = It(w, Round.At(Round.Length - 22), 0); if (!it.Foe) it.Chase(Chase.Along(Round, Round.Length - 22, Round.Length - 7, 2)); (me._lead, me._ahead) = (null, 0); Danforth(w).Follow(() => w.Hero.Feet, 1.6f, 5.6f);
         for (int i = 0; i < Burrows.Wrong.Length; i++) { var path = Burrows.Wrong[i]; Chase.Bar(w, path, path.Length * .4f, i % 2 == 0 ? "low" : "high"); Chase.Bar(w, path, path.Length * .66f, i % 2 == 0 ? "left" : "right"); }
-        w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
+        w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); w.Speak(Lines13.Which); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
     }
 
     private static IEnumerable<Func<bool>> Birds(World w)

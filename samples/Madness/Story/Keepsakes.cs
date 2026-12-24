@@ -13,10 +13,10 @@ internal static class Keepsakes
     // ---- A lathe and a wire
 
     /// <summary>A place on a profile: how far from the axis, how high, and how deep the teeth of a knurl are there.</summary>
-    private readonly record struct Cut(float R, float Y, float Teeth = 0);
+    internal readonly record struct Cut(float R, float Y, float Teeth = 0);
 
     /// <summary>Turn a profile around Y, from the inside below to the inside above. Corners sharper than 40 degrees stay sharp.</summary>
-    private static Mesh Turned(ShaderMaterial? look, Cut[] line, int sides = 96, int teeth = 0, float tile = 1)
+    internal static Mesh Turned(ShaderMaterial? look, Cut[] line, int sides = 96, int teeth = 0, float tile = 1)
     {
         var v = new List<Vertex>(); var ids = new List<uint>(); var across = new Vector2[line.Length - 1]; for (int k = 0; k + 1 < line.Length; k++) { var d = Vector2.Normalize(new Vector2(line[k + 1].R - line[k].R, line[k + 1].Y - line[k].Y)); across[k] = new(d.Y, -d.X); }
         if (teeth > 0) sides = teeth * 6; float along = 0; Vector2 Out(int seg, int at) { int other = at == seg ? seg - 1 : seg + 1; return other < 0 || other >= across.Length || Vector2.Dot(across[seg], across[other]) < .766f ? across[seg] : Vector2.Normalize(across[seg] + across[other]); }
@@ -34,7 +34,7 @@ internal static class Keepsakes
     }
 
     /// <summary>Wire along points, round, and thinner or thicker on the way.</summary>
-    private static Mesh Wire(PbrMaterial? steel, ShaderMaterial? look, Vector3[] way, Func<float, float> thick, bool ring = false, int sides = 14)
+    internal static Mesh Wire(PbrMaterial? steel, ShaderMaterial? look, Vector3[] way, Func<float, float> thick, bool ring = false, int sides = 14)
     {
         int n = way.Length; var v = new List<Vertex>(); var ids = new List<uint>(); Vector3 At(int k) => ring ? way[(k % n + n) % n] : way[Math.Clamp(k, 0, n - 1)]; int rows = ring ? n + 1 : n; var side = Vector3.Zero; float along = 0;
         for (int k = 0; k < rows; k++)

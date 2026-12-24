@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -16, Mist = .1f };
-    public override string[] Packs => [.. DeepFinish.Packs, "carvings", "c10"];
+    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "carvings", "c10"];
 
     // The round tower is 200 feet wide and open to the sky. Its ramp winds up 60 feet to the ice.
     public static readonly Vector3 Tower = new(-26, 0, -110); public const float Round = 30.5f;
@@ -19,7 +19,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         for (int i = 0; i < 30; i++) { float a = i * MathF.Tau / 30; if (MathF.Abs(MathF.Cos(a) - 1) < .02f) continue; var at = Tower + new Vector3(Round * MathF.Sin(a), 0, Round * MathF.Cos(a)); if (i == 15) continue; level.Stub(at + new Vector3(-3.3f, 0, -.5f), at + new Vector3(3.3f, 24, .5f), Stuff.Stone, -a); }
         for (int i = 0; i < 44; i++) { Vector3 P(int k) { float a = 1.9f + k * .16f; return Tower + new Vector3((Round - 3) * MathF.Sin(a), k * 18.3f / 44, (Round - 3) * MathF.Cos(a)); } level.Ramp(P(i), P(i + 1), 4, Stuff.Stone); }
         for (int i = 0; i < 3; i++) level.Stub(new(-34 + i * 3, 0, -122), new(-33 + i * 3, .7f, -119), Stuff.Wood); level.Zones.Add(new("tower", Tower - new Vector3(31, 1, 31), Tower + new Vector3(31, 40, 31), "tower") { Shelter = .8f });
-    })];
+    }), new Finds(new Finds.Left(Laid.Pockets, new(2.0f, 0, -42.3f), -.6f))];
     public override void Set(World world) { world.Arms.Give(Weapon.Revolver, 24); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 3); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1, .5f, 1.4f)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Smell(World w) { w.Play("dread", .4f); yield return w.After(2); w.Speak(Lines10.Smell); w.Aim("Follow the smell", new(0, 0, -36)); yield return w.Near(new(0, 0, -36), 2); }
     private static IEnumerable<Func<bool>> Room(World w)
