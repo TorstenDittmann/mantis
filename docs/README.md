@@ -1,6 +1,6 @@
 # Mantis documentation
 
-New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). To let a coding agent work on your game, [set up the MCP server](agents.md).
+New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
 
 ## Gameplay and simulation
 
@@ -8,13 +8,13 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Custom desktop loop](game-loop.md) with raw platform events and a configurable tick rate
 - [Rigid-body physics](physics.md#rigid-bodies) with spheres, capsules, cylinders, convex hulls, compound shapes and fixed triangle meshes, plus [hinges, sliders, welds, motors, springs and ropes](physics.md#joints) that can break. [Queries](physics.md#ask-the-world) and [trigger areas](physics.md#watch-an-area) see every body, and [layers](physics.md#sort-bodies-into-layers) decide what meets. The same inputs give bit-identical results on desktop and in WebAssembly
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
-- [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
+- [Game AI](ai.md) with behavior trees, sight, [hearing around corners](ai.md#hear-around-corners), and decision traces that explain each change of action on a replay
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
 - [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Solids that can be cut and broken](cutting.md), again and again, with a blade or by a hard hit, and with a material of their own inside
 - [Dungeons, towns and tile layouts from a seed](levels.md), checked so that every room, key and exit can be reached
-- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, agents that avoid each other, and [jumps, climbs and drops](navigation.md#jump-climb-and-drop) that disappear with their ledge
 - [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
@@ -71,6 +71,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Desktop windows](../src/Mantis.Platform/README.md) with monitor selection, fullscreen modes, mouse capture, clipboard and text input
 - [HUDs and menus](ui.md) with layouts, themes, form controls, dialogs and keyboard or gamepad navigation
 - [TTF, OTF, WOFF and WOFF2 fonts](fonts.md) with fallback faces, text wrapping and CJK line breaking
+- [Dialogue, subtitles and translations](dialogue.md) with choices, conditions, plural forms, and warnings for missing texts
 - [Spatial audio](audio.md) with WAV and Ogg Vorbis streaming, distance attenuation, occlusion and Doppler shift
 - [Rooms, portals and reverb](audio.md#rooms-portals-and-reverb) that change how sounds carry through a level
 - [Mixer buses](audio.md#buses-and-effects) with reverb, delay, filters, compression and limiting
@@ -78,6 +79,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 ## Replay, testing and debugging
 
 - [Deterministic replay](replay.md) with seeded runs, [recorded inputs](commands.md), [checkpoints](checkpoints.md) and live takeover
+- [Rewind, instant replays, ghosts and photo mode](rewind.md) in live play, within a memory budget
 - [Headless tests](testing.md) with state assertions, replay verification and an option to stop on a named event
 - [Recording comparisons](replay.md#find-the-first-difference) that report the first changed tick, object, field and values
 - [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work

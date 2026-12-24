@@ -201,8 +201,7 @@ public abstract class UiElement
     protected internal virtual void Activate() { }
     protected internal virtual void OnFocusChanged(bool focused) { }
 
-    protected static PanelStyle Fade(PanelStyle style, float opacity) =>
-        opacity >= 1 ? style : style with { Fill = style.Fill with { W = style.Fill.W * opacity }, Border = style.Border with { W = style.Border.W * opacity } };
+    protected static PanelStyle Fade(PanelStyle style, float opacity) => style.Faded(opacity);
 
     protected static Vector4 Fade(Vector4 color, float opacity) => color with { W = color.W * opacity };
 
