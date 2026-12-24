@@ -14,17 +14,17 @@ internal readonly record struct Palette(float Stops, float Warm, float Tint, flo
         new(.05f, .06f, 0, 1.06f, 1.10f, new(.004f, .008f, .016f), new(1.03f, 1.00f, .96f), .22f, .10f),     //  1 gold on blue ice
         new(-.05f, .00f, 0, 1.12f, 1.02f, new(.002f, .005f, .010f), new(1.01f, 1.00f, 1.00f), .20f, .25f),    //  2 white noon, black holes
         new(.00f, .03f, 0, 1.08f, 1.04f, new(.002f, .004f, .009f), new(1.02f, 1.00f, .97f), .30f, .20f),     //  3 lamp in white stone and bone
-        new(-.10f, -.04f, 0, 1.06f, .86f, new(.003f, .006f, .011f), new(.99f, 1.00f, 1.01f), .36f, .60f),    //  4 lamplight, then grey nothing
-        new(-.05f, .12f, .04f, 1.08f, 1.00f, new(.008f, .005f, .008f), new(1.05f, .99f, .92f), .32f, .30f),  //  5 copper sky
+        new(-.10f, -.01f, -.012f, 1.14f, .80f, new(.003f, .004f, .005f), new(1.00f, 1.00f, .99f), .36f, .60f),    //  4 lamplight, then grey nothing
+        new(-.05f, .08f, .01f, 1.10f, .88f, new(.005f, .004f, .005f), new(1.03f, .995f, .95f), .32f, .30f),  //  5 copper sky
         new(-.05f, -.05f, 0, .96f, .66f, new(.010f, .012f, .014f), new(.98f, 1.00f, 1.00f), .30f, .45f),     //  6 flat and shadowless
-        new(-.15f, -.08f, 0, 1.12f, 1.08f, new(.000f, .002f, .010f), new(1.00f, 1.00f, 1.03f), .34f, .50f),  //  7 deep blue to black
+        new(-.15f, -.01f, -.012f, 1.12f, .82f, new(.000f, .002f, .004f), new(1.00f, 1.00f, 1.00f), .34f, .50f),  //  7 cold grey to black
         new(-.15f, .05f, .03f, 1.12f, 1.04f, new(.003f, .003f, .012f), new(1.05f, .98f, .95f), .36f, .30f),  //  8 low red sun, long blue alleys
         new(.00f, .04f, 0, 1.10f, .95f, new(.002f, .003f, .005f), new(1.03f, 1.00f, .95f), .42f, .05f),      //  9 two torches, raking light
         new(.00f, .10f, 0, 1.06f, .84f, new(.006f, .004f, .002f), new(1.04f, .99f, .90f), .40f, 0),          // 10 brown dusk
         new(.10f, -.06f, .10f, 1.04f, 1.28f, new(.006f, .000f, .014f), new(1.00f, .98f, 1.05f), .30f, 0),    // 11 colours no man has seen
         new(.05f, .02f, -.05f, 1.02f, .88f, new(.005f, .008f, .007f), new(1.01f, 1.00f, .96f), .42f, 0),     // 12 white bodies in mist
         new(.00f, .02f, -.10f, 1.16f, 1.05f, new(.000f, .005f, .003f), new(1.00f, 1.02f, .95f), .50f, 0),    // 13 torch, green slime
-        new(-.10f, .02f, .12f, 1.08f, 1.12f, new(.006f, .001f, .014f), new(1.04f, .96f, 1.04f), .34f, .35f), // 14 violet, the last red
+        new(-.10f, .01f, .04f, 1.10f, .92f, new(.004f, .002f, .008f), new(1.02f, .985f, 1.02f), .34f, .35f), // 14 violet, the last red
     ];
     public static Palette Of(int chapter) => Chapters[Math.Clamp(chapter, 1, Chapters.Length) - 1];
     public ColorGrading Grade => new(Warm, Tint, Contrast, Colour) { Lift = Lift, Gain = Gain };
