@@ -29,7 +29,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (rest < -.5 - 3. * swell) discard;
 #endif
     vec3 n;
-    vec2 small;
+    vec2 small, fine = vec2(0.);
     float rough = .045, white, blur = 0., level;
     float near = 1. / (1. + footprint * 1.5);
 #ifdef MATERIAL_RIVER
@@ -56,6 +56,16 @@ void surface(inout Surface s, SurfaceInput i) {
     float strength = clamp(swell * 1.4 + .15, .15, .8);
     small = slopeAt(p.xz * .21 + wind * .06) + slopeAt(p.zx * .57 - wind.yx * .11) + .6 * slopeAt(p.xz * 1.63 + wind * .23);
     small *= .16 * strength;
+    // Gusts roughen the water in patches. The ripples fade before they are smaller than a pixel. See WaterLook.Ripple.
+    float fresh = (1. - baseFactor.a) * (1. - smoothstep(.012, .07, footprint));
+    if (fresh > 0.) {
+        vec2 go = seaway.w > 0. ? seaway.xy : vec2(1., 0.), across = vec2(-go.y, go.x), q = vec2(dot(p.xz, go), dot(p.xz, across));
+        float gust = smoothstep(.25, .75, noise2(q * vec2(.11, .19) - vec2(seconds * .16, 0.)));
+        // Crests lie across the wind, so the pattern is stretched that way.
+        vec2 ripples = slopeAt(q * vec2(.95, .55) - vec2(seconds * .34, 0.)) + .8 * slopeAt(q * vec2(2.7, 1.6) + vec2(-seconds * .62, .3)) + .55 * slopeAt(q.yx * vec2(5.1, 6.3) + vec2(0., -seconds * .9));
+        fine = (go * ripples.x * 1.3 + across * ripples.y * .7) * fresh * mix(.13, .30, gust);
+        small += fine;
+    }
     // Crests turn white where the sideways motion squeezes the surface.
     float squeeze = sea.stretch.x * sea.stretch.z - sea.stretch.y * sea.stretch.y;
     white = foamAt(p.xz - wind * .1, smoothstep(.62, .12, squeeze) * smoothstep(.15, .5, swell * crest.x) * near, seconds);
@@ -108,7 +118,8 @@ void surface(inout Surface s, SurfaceInput i) {
 
     if (dot(n, i.view) < .02) n = normalize(n + i.view * (.02 - dot(n, i.view)));
     // Bend the view of what lies below, unless something in front of the water is there.
-    vec2 bend = n.xz * vec2(1., 1.) * clamp(reach, 0., 1.5) * .22 / max(dist * .35, 1.);
+    // Ripples are too small to shift it far.
+    vec2 bend = (n.xz - fine * near * .75) * clamp(reach, 0., 1.5) * .22 / max(dist * .35, 1.);
     vec2 uv = clamp(i.screen + bend, .002, .998);
     if (sceneDistance(uv) < dist) uv = i.screen;
     vec3 below = sceneAt(uv, ray);
@@ -150,7 +161,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.metallic = 0.;
     s.occlusion = 1.;
     // The last centimetres thin out, so the waterline has no hard edge.
-    s.alpha = smoothstep(0., .06, max(shallow, path * .3));
+    s.alpha = smoothstep(0., mix(.02, .06, baseFactor.a), max(shallow, path * .3));
     // From under water, a ray can leave through one wave and meet the top of the next. Little of that is left far away.
     if (camera.y < level - max(seaway.w, 0.)) s.alpha *= exp(-(absorb.z + finish.w) * dist * 2.);
 #ifdef MATERIAL_RIVER
