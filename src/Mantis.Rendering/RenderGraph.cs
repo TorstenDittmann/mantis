@@ -347,12 +347,18 @@ public static class RenderGraph
                 throw new ArgumentOutOfRangeException(nameof(scene.PostTint), "Expected finite RGB values in [0, 1].");
             key |= Post;
         }
+        var checks = BatchChecks.Of(scene, tinted, extended, pooled, hazed, dulled);
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
-            batch.Resident?.Validate(batch, scene);
-            if (scene.HierarchicalDepth && scene.Lighting.HasValue && batch.Resident is { Occluder: false }
-                && (batch.Passes & RenderPass.Color) != 0)
-                key |= Prepass;
+            if (batch.Resident is { } page)
+            {
+                page.Validate(batch, scene);
+                if (scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder && (batch.Passes & RenderPass.Color) != 0)
+                    key |= Prepass;
+                // Nothing in a page changes. One that passed adds no other stage, as it holds opaque world geometry only.
+                if (page.Passed == checks) continue;
+                page.Passed = default;
+            }
             ValidateMask(batch.Passes);
             if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
                 throw new ArgumentException($"Unknown surface {batch.Mesh.Surface}.");
@@ -473,10 +479,31 @@ public static class RenderGraph
                 if (batch.Mesh.Maps is { Transmits: true }) key |= Refract | Post;
             }
             if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
+            if (batch.Resident != null) batch.Resident.Passed = checks;
         }
         return Volatile.Read(ref Plans[key]) ?? AddPlan(key);
 
         static bool Light(Vector3 c) => c.X is >= 0 and <= 65504 && c.Y is >= 0 and <= 65504 && c.Z is >= 0 and <= 65504;
+    }
+
+    // All that the checks of a page of a ResidentScene read from the scene. A new check that reads more has to add it here.
+    // Uses is never zero, so the default stands for a page that has not passed.
+    internal readonly record struct BatchChecks(int Uses, int AtlasWidth, int AtlasHeight)
+    {
+        public static BatchChecks Of(Scene scene, params ReadOnlySpan<bool> more)
+        {
+            int uses = 1;
+            void Add(bool used) => uses = uses << 1 | (used ? 1 : 0);
+            Add(scene.Lighting.HasValue);
+            Add(scene.HdrExposure.HasValue);
+            Add(scene.BakedLight != null || scene.LiveLight != null);
+            Add(scene.Weather?.Map != null);
+            Add(scene.LiveReflections.Count != 0);
+            Add(scene.SmokeShadows != null);
+            Add(scene.Atmosphere?.Clouds is { Shadow: > 0, Coverage: > 0 });
+            foreach (bool used in more) Add(used);
+            return new(uses, scene.Texture.Width, scene.Texture.Height);
+        }
     }
 
     private static RenderPlan AddPlan(int key)

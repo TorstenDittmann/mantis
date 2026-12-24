@@ -116,14 +116,14 @@ public partial class GpuHost
         public readonly SharedBuffer Attributes = new(16, GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Vertex);
         // Header, one record per target, then packed work items. Integer words travel in the floats' bits.
         public Vector4[] Table = [];
-        public ulong Revision;
-        public int Items, Targets;
+        public readonly SharedBuffer TableBuffer = new(16, GPUBufferUsageFlags.Storage);
+        public int Rows, Items, Targets;
         public readonly List<ResidentTarget> Work = [];
         public readonly nint[] Bound = new nint[8];
         public nint Bindings;
     }
 
-    private const int TargetRows = 13, BlocksPerItem = 16, DrawWords = 10, MarkWords = 6;
+    private const int TargetRows = 15, BlocksPerItem = 16, DrawWords = 20, MarkWords = 6;
     private readonly List<ResidentList> _residentLists = [];
 
     // A new list always has room: a page holds at most 65,536 instances, twice when they dissolve.
@@ -173,7 +173,31 @@ public partial class GpuHost
         list.Targets--;
     }
 
-    // After the frame's targets are known and before their tables upload.
+    // Where the draws of a page find its geometry, once in the color passes and once in those that only write depth or
+    // motion, which can use other indices. Compute writes it into their arguments, so the buffers they share with others
+    // stay bound. A buffer that no start fits begins at the page's own offset instead, as before.
+    private readonly record struct ResidentStarts(GPUIndirectStart Color, GPUIndirectStart Depth);
+
+    private ResidentStarts StartsOf(ResidentTarget target)
+    {
+        ref readonly var batch = ref target.Batch;
+        var mesh = batch.Mesh;
+        var vertices = _buffers.TryGetValue(mesh.VertexStore, out var held) ? held : default;
+        // Second coordinates lie at another place in their buffer.
+        uint vertex = mesh.Maps != null || vertices.Handle == 0 ? 0
+            : GPUBufferElement(vertices.Handle, (uint)GPUVertexSize(vertices.Form.Layout));
+        uint instance = _firstInstances ? (uint)target.Visible : 0;
+        // So do the attributes that color programs read for each instance.
+        bool plain = mesh.Shading == null && batch.Lightmap == null;
+        return new(new(First(mesh.IndexStore), batch.Lightmap == null ? vertex : 0, plain ? instance : 0),
+            new(First(_sceneLit ? DepthIndices(mesh) : mesh.IndexStore), vertex, instance));
+
+        uint First(GeometryStore<uint> indices) => _buffers.TryGetValue(indices, out var buffer) && buffer.Handle != 0
+            ? GPUBufferElement(buffer.Handle, buffer.Form.Short ? 2u : 4u) : 0;
+    }
+    private bool _firstInstances;
+
+    // After the frame's buffers are known and before its first compute pass.
     private void ListResidents()
     {
         // An unloaded level must not keep its share of the buffers.
@@ -183,6 +207,15 @@ public partial class GpuHost
                 ReleaseShared(_residentLists[i]);
                 _residentLists.RemoveAt(i);
             }
+        _firstInstances = GPUIndirectFirstInstance(_device);
+        foreach (var target in _residentFrame)
+        {
+            var starts = StartsOf(target);
+            if (starts == target.Starts) continue;
+            target.Starts = starts;
+            // The arguments of an earlier frame name the old places.
+            target.Compacted = 0;
+        }
         foreach (var list in _residentLists)
         {
             // Results in a buffer that is about to be replaced have to be made again.
@@ -200,19 +233,11 @@ public partial class GpuHost
                 items += (target.Batch.Resident!.BlockCount + BlocksPerItem - 1) / BlocksPerItem;
             }
             list.Items = items;
-            if (list.Work.Count == 0)
-            {
-                // Nothing keeps the table's buffer now, and the next one may get the same handle.
-                DropBindings(list);
-                continue;
-            }
+            if (list.Work.Count == 0) continue;
             int firstItem = 1 + list.Work.Count * TargetRows;
             int rows = firstItem + (items + 3) / 4;
-            if (list.Table.Length < rows)
-            {
-                list.Table = new Vector4[Math.Max(64, rows + rows / 4)];
-                DropBindings(list);
-            }
+            if (list.Table.Length < rows) list.Table = new Vector4[Math.Max(64, rows + rows / 4)];
+            list.Rows = rows;
             var table = MemoryMarshal.Cast<Vector4, uint>(list.Table.AsSpan());
             table[0] = (uint)firstItem;
             table[1] = (uint)items;
@@ -233,10 +258,14 @@ public partial class GpuHost
                 words[5] = (uint)target.Attributes;
                 words[6] = (uint)blocks;
                 words[7] = target.FadeOffset;
+                Write(words[8..], target.Starts.Color);
+                Write(words[12..], target.Starts.Depth);
                 for (int chunk = 0; chunk * BlocksPerItem < blocks; chunk++) item[next++] = (uint)(t | chunk << 16);
             }
-            list.Revision++;
         }
+
+        void Write(Span<uint> words, in GPUIndirectStart start) =>
+            (words[0], words[1], words[2], words[3]) = (start.Index, start.Vertex, start.Instance, start.Instance != 0 ? 1u : 0);
 
         static bool Grows(SharedBuffer buffer) => buffer.Ranges.End > buffer.Capacity;
     }
@@ -248,8 +277,22 @@ public partial class GpuHost
         try
         {
             foreach (var list in _residentLists)
+            {
                 if (Share(list.Sources) | Share(list.Blocks) | Share(list.Data) |
                     Grow(list.Draws) | Grow(list.Visible) | Grow(list.Attributes)) DropBindings(list);
+                if (list.Work.Count == 0) continue;
+                var table = list.TableBuffer;
+                if (table.Capacity < list.Rows)
+                {
+                    ReleaseGPUBuffer(_device, table.Handle);
+                    table.Capacity = list.Table.Length;
+                    table.Handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)table.Bytes, Usage = table.Usage }));
+                    DropBindings(list);
+                }
+                var bytes = MemoryMarshal.AsBytes(list.Table.AsSpan(0, list.Rows));
+                bytes.CopyTo(StageGPUBuffer(Copy(), new GPUBufferRegion { Buffer = table.Handle, Size = (uint)bytes.Length }));
+                UploadedBytes += bytes.Length;
+            }
         }
         finally { if (copy != 0) EndGPUCopyPass(copy); }
 
@@ -302,7 +345,7 @@ public partial class GpuHost
     private nint ResidentBindings(ResidentList list)
     {
         // All three kernels declare the same explicit group layout. The early pages have no depth to test against.
-        nint table = _buffers[list.Table].Handle;
+        nint table = list.TableBuffer.Handle;
         ReadOnlySpan<nint> wanted = [table, list.Blocks.Buffer.Handle, list.Sources.Buffer.Handle, list.Data.Buffer.Handle,
             list.Late ? _hierarchy : table, list.Draws.Handle, list.Visible.Handle, list.Attributes.Handle];
         if (list.Bindings != 0 && wanted.SequenceEqual(list.Bound)) return list.Bindings;
@@ -327,6 +370,6 @@ public partial class GpuHost
     {
         DropBindings(list);
         foreach (var buffer in (ReadOnlySpan<SharedBuffer>)[list.Sources.Buffer, list.Blocks.Buffer, list.Data.Buffer,
-            list.Draws, list.Visible, list.Attributes]) ReleaseGPUBuffer(_device, buffer.Handle);
+            list.Draws, list.Visible, list.Attributes, list.TableBuffer]) ReleaseGPUBuffer(_device, buffer.Handle);
     }
 }

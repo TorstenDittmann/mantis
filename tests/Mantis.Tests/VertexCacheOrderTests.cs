@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Mantis.Graphics;
+using Mantis.Rendering;
 using Xunit;
 
 namespace Mantis.Tests;
@@ -51,6 +52,24 @@ public sealed class VertexCacheOrderTests
         Assert.True(before > 2.5, $"before {before}");
         // A regular grid allows about 0.5; a 32-entry cache gets within reach of that.
         Assert.True(after < .8, $"after {after}");
+    }
+
+    [Fact]
+    public void MeshesThatChangeInPlaceAreNotSorted()
+    {
+        static Mesh Grid() => new(new Vertex[41 * 41], ShuffledGrid(40, 3));
+        var still = Grid();
+        Assert.True(GpuHost.WorthSorting(still));
+
+        // A path that grows comes with new indices every time.
+        var grown = Grid();
+        grown.MarkVerticesChanged();
+        Assert.False(GpuHost.WorthSorting(grown));
+
+        // Cloth and posed meshes move their vertices and keep one index array for good.
+        var posed = Grid().KeepsIndices();
+        posed.MarkVerticesChanged();
+        Assert.True(GpuHost.WorthSorting(posed));
     }
 
     [Fact]

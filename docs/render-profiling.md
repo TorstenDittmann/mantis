@@ -135,11 +135,17 @@ Each report represents one browser draw. `simulationMs` accumulates simulation a
 
 The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
 
+## Windows on a sleeping display
+
+Without display sync, a window whose screen is in standby can wait 475 to 870 ms for its next image, as measured on Windows with an RTX 5050 laptop. The [frame trace](frame-traces.md) counts that as `acquire`. Nothing is wrong with the game, but the averages of the run are useless. Keep the screen awake while you measure, or measure offscreen with `mantis benchmark`.
+
 ## Vertex reuse
 
 The GPU keeps the results of recently shaded vertices and reuses them when the next triangle shares a vertex. Meshes from exporters and generators often list triangles in an order that defeats this, so the same vertex is shaded two or three times. The desktop and browser hosts therefore upload the index buffer of each lit 3D mesh with at least 64 triangles in vertex cache order. They use Tom Forsyth's linear-speed algorithm. Every triangle keeps its corners and winding, and the mesh's own `Indices` array does not change.
 
 Order still decides which of two coplanar triangles of one mesh wins a pixel. So meshes drawn in the overlay, transparent or accumulation passes, and every mesh in an unlit scene such as a 2D game, keep the game's order. Ordering costs about 0.3 ms per thousand triangles on the CPU, once for each index array, on the frame that first uploads it. The ordered copy stays cached while the array lives.
+
+A mesh that called `MarkVerticesChanged` keeps the game's order, because it often comes with a new index array as well and would pay that cost each time. Cloth, soft bodies and posed meshes hold one index array for good, so the renderer still orders theirs once.
 
 On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA, 600 frames from tick 1500), ordering saved about 0.72 ms of GPU time per frame: 0.31 ms in the opaque pass, 0.31 ms in shadows and 0.11 ms in the depth prepass. The first frame took about 0.6 s longer. A capture of tick 1500 changed 182 of 921,600 pixels, by at most 20 of 255.
 
