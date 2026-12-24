@@ -67,8 +67,9 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         {
             if (stuff is Stuff.Stone or Stuff.Rock) _walls.Add(level, City(x0, v1, low), City(x1, v0, top), Sheet + Floor, top > 2 && x0 != 49.05f); else level.Stub(City(x0, v1, low), City(x1, v0, top), stuff);
         }
+        void Bridge(float x0, float x1, float v0, float v1, float top, float from, float to) => _walls.Lintel(level, City(x0, v1, top - .85f), City(x1, v0, top), City(0, to).Z, City(0, from).Z);
         // The roofs that lead over the first alleys, and what bridges the gaps.
-        Block(28, 44, 5, 22, 0); Block(35.2f, 36.8f, -1, 6, .1f, low: -.4f); Block(25, 43, 24.5f, 38.5f, .3f); Block(33.5f, 34.6f, 21, 25.5f, .25f, low: -.2f); Block(29, 47, 40, 56, .9f); Block(35.4f, 36.7f, 37.5f, 41, .6f, low: .1f); Block(31, 49, 64, 80, .9f);
+        Block(28, 44, 5, 22, 0); Bridge(35.2f, 36.8f, -1, 6, .1f, .4f, 5); Block(25, 43, 24.5f, 38.5f, .3f); Bridge(33.5f, 34.6f, 21, 25.5f, .25f, 22, 24.5f); Block(29, 47, 40, 56, .9f); Bridge(35.4f, 36.7f, 37.5f, 41, .6f, 38.5f, 40); Block(31, 49, 64, 80, .9f);
         // Finials like bound sheaves, as tall as something that stands.
         foreach (var (x, v, y) in ((float, float, float)[])[(29, 20.5f, 0), (43, 7, 0), (26.5f, 26, .3f), (41.5f, 37, .3f), (30.5f, 54, .9f), (45.5f, 42, .9f), (45.5f, 54, .9f), (32.5f, 66, .9f), (47.5f, 78, .9f), (13, 14, 3), (58, 30, 5), (11, 48, 2.5f)]) _walls.Sheaf(level, City(x, v, y));
         foreach (var f in Stones) _walls.Sheaf(level, level.On(f.X, f.Y));

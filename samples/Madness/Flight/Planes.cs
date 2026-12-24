@@ -116,6 +116,12 @@ internal static class Planes
         foreach (var look in Enum.GetValues<PlaneLook>()) Show.Add("plane-" + look.ToString().ToLowerInvariant(), (scene, _) => Draw(scene, Standing(default, 0), look), 9);
         Show.Add("plane-far", (scene, _) => Draw(scene, Standing(default, 0), PlaneLook.Whole, eye: new(0, 0, 500)), 9);
         Show.Add("scars", (scene, tick) => { var at = Matrix4x4.CreateTranslation(0, 2.35f, 0); Draw(scene, at, PlaneLook.Flown, scars: [.8f, .2f], time: tick / 60f); }, 9);
+        // A wing on the rock, 50 metres in a second. At tick 20 the plane is in the middle, whatever tick it is it has touched since the eighth.
+        Show.Add("touch", (scene, tick) =>
+        {
+            var way = new Vector3(0, 0, -50); Vector3 At(float t) => way * ((t - 20) / 60) + new Vector3(0, 2.35f, 0); var shreds = new Shreds(); for (int t = 8; t < tick; t++) { if (t < 26) shreds.Strike(At(t) + new Vector3(-11.4f, 1.42f, -1), way, Vector3.UnitX); shreds.Tick(); }
+            var at = Matrix4x4.CreateTranslation(At(tick)); Draw(scene, at, PlaneLook.Flown, scars: [Math.Clamp((tick - 8) * .03f, 0, .6f), 0], time: tick / 60f); shreds.Draw(scene, new Sight(At(tick), -Vector3.UnitZ, tick, 1, []));
+        }, 9);
         Show.Add("engine", (scene, _) => scene.Batches.Add(new(Part("engine", s => Airframe.Engine(s, true), Skin(new(.1f, 0, .1f, 0), new(.3f, .954f, .4f, 0))), [new(Matrix4x4.CreateTranslation(0, .8f, 0), Vector4.One)])), 1.6f);
     }
 }

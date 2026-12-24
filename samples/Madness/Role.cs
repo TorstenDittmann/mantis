@@ -16,6 +16,8 @@ internal abstract class Role
     public virtual void End(World world) { }
     /// <summary>The camera after this tick. The game blends between the last two.</summary>
     public virtual CameraPose Eyes(World world) { var hero = world.Hero; return new(hero.Eye + new Vector3(0, hero.Feel.Bob, 0), hero.Eye + new Vector3(0, hero.Feel.Bob, 0) + hero.Forward, world.Settings.Field, hero.Roll + hero.Feel.Tilt); }
+    /// <summary>The player stands or walks on his own feet in it, so he has legs and a shadow.</summary>
+    public virtual bool Stands => false;
     /// <summary>Hands, tools, a cockpit: whatever belongs to the one who looks.</summary>
     public virtual void Draw(Scene scene, World world, in Sight sight) { }
     /// <summary>The buttons that do something now, for the bottom of the picture. The key is an action of <see cref="PlayerButtons"/> or "move" or "look".</summary>
