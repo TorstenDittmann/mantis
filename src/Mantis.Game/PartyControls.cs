@@ -128,7 +128,7 @@ public sealed class PartyControls
     public bool Set(PartyGame game, int device, string control, double value)
     {
         bool stick = control is "PadLeftX" or "PadLeftY" or "PadRightX" or "PadRightY";
-        if (stick) value = Math.CopySign(Math.Clamp((Math.Abs(value) - .18) / .82, 0, 1), value);
+        if (stick) value = InputControls.WithoutDeadZone(value);
         if (stick) _sticks[(device, control)] = value;
         bool down = stick ? value != 0 : value >= .5;
         if (control == "Escape")
