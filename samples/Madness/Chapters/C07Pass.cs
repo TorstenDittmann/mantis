@@ -9,7 +9,7 @@ internal sealed class Pass() : Chapter(7, "pass", "Over the Pass", "The mountain
 
     private static readonly Vector3 Gap = Range.Gap;
     public override Beat[] Beats { get; } = [new("climb", new(20, 0, 30), 0, Climb, "pass.climbed"), new("gap", Gap + new Vector3(-300, 200, 5200), 0, Through, "pass.over"), new("city", Gap + new Vector3(100, 120, -900), 0, Seen, "pass.city")];
-    public override string[] Packs => ["c07", "land"];
+    public override string[] Packs => ["c07", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier")];
     public override Place[] Places() => [new Mountains(wide: true), new Megalopolis(), new Crags(), new Rough((world, level) => level.Land(Range.Height, new(0, -16000), 30000, 64))];
     public override void Set(World world) { }
     private static IEnumerable<Func<bool>> Climb(World w) { w.Play("awe", .5f); w.Aim("Fly toward the pass", Gap); w.Speak(Lines07.Start, Lines07.Cubes, Lines07.Caves); w.Be(new Fly([w.Level.On(20, 30) + new Vector3(0, 2, 0), new(20, 80, -900), new(600, 1500, -7000), new(1900, 3000, -14500), Gap + new Vector3(-300, 200, 5200)], 260, pilot: false), cut: true); yield return w.Walking(); }

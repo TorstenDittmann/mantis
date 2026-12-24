@@ -112,7 +112,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
 {
     private static Mesh[][]? _kinds; private static ShaderMaterial? _look; private static Vector3 _of; private ResidentScene? _town;
     /// <summary>The stone of the city for a chapter with this origin.</summary>
-    public static ShaderMaterial Wall(Vector3 origin) => Stock.Of("land").Surface("land_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, 0)).With("cdslab", Stone.Map("slab")).With("cdgrit", Stone.Map("grit")).With("cdsnow", Stone.Map("snow"));
+    public static ShaderMaterial Wall(Vector3 origin) => Stock.Of("land").Surface("land_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, 0)).With("cdslab", Matter.Pictures("sandstone").Facts).With("cdgrit", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
     public override void Lay(World world, Level level) { }
     public override IEnumerable<float> Load(World world) { foreach (float done in Raise()) yield return done; }
