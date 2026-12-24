@@ -1,0 +1,136 @@
+{
+  "make": {
+    "carvings/early.glb": "carvings/carve.cs",
+    "carvings/late.glb": "carvings/carve.cs",
+    "carvings/ornament.glb": "carvings/carve.cs",
+    "carvings/copy.glb": "carvings/carve.cs",
+    "carvings/master.glb": "carvings/master.cs",
+    "carvings/mock.glb": "carvings/master.cs"
+  },
+  "scenes": {
+    "carving_early": "carvings/early.glb",
+    "carving_late": "carvings/late.glb",
+    "carving_ornament": "carvings/ornament.glb",
+    "carving_copy": "carvings/copy.glb",
+    "carving_master": "carvings/master.glb",
+    "carving_mock": "carvings/mock.glb"
+  },
+  "globals": {
+    "lampone": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "lamptwo": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "stirs": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "swing": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaces": {
+    "carving_band": {
+      "source": "carvings/band.glsl",
+      "parameters": {
+        "course": [
+          0,
+          0,
+          8,
+          1
+        ],
+        "finish": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "sheetsize": [
+          8,
+          8,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "cutface": "2d",
+        "cutdeep": "2d",
+        "rockhue": "color",
+        "rockgrit": "2d"
+      }
+    }
+  },
+  "packs": {
+    "carvings": [
+      "carving_early",
+      "carving_late",
+      "carving_ornament",
+      "carving_passage"
+    ],
+    "copies": [
+      "carving_copy"
+    ],
+    "masterwork": [
+      "carving_master",
+      "carving_mock"
+    ]
+  },
+  "screens": {
+    "carving_passage": {
+      "source": "carvings/passage.glsl",
+      "parameters": {
+        "ahead": [
+          0,
+          0,
+          -1,
+          0
+        ],
+        "aside": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "above": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "plane": [
+          0,
+          0,
+          1,
+          -1
+        ],
+        "spot": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "finish": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "textures": {
+        "past": "color"
+      }
+    }
+  }
+}

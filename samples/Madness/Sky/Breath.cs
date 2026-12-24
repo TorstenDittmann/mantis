@@ -11,6 +11,9 @@ internal sealed class Breath
     private ShaderMaterial Look => field ??= Stock.Core.Surface("sky_breath").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, DepthWrite = false, Order = 4 });
     private Mesh Quad => field ??= new([new(new(-1, -1, 0), Vector3.UnitZ, Vector4.One, new(-1, -1)), new(new(1, -1, 0), Vector3.UnitZ, Vector4.One, new(1, -1)), new(new(1, 1, 0), Vector3.UnitZ, Vector4.One, new(1, 1)), new(new(-1, 1, 0), Vector3.UnitZ, Vector4.One, new(-1, 1))], [0, 1, 2, 0, 2, 3]);
 
+    /// <summary>Powder that a step throws up. The wind takes it.</summary>
+    public void Dust(World world, Vector3 at, Vector3 go, float much) { for (int k = 0; k < 3; k++) { float own = (world.Tick * .618f + k * .37f) % 1; _puffs.Add(new(at + new Vector3(own - .5f, .1f, (own * 7 % 1) - .5f) * .16f, go * (.5f + own * .6f) + new Vector3(0, .35f, 0), world.Tick / 60f, .55f + .5f * own, .13f, much * (.6f + .4f * own), own)); } }
+
     public void Tick(World world, Vector3 wind)
     {
         if (_level != world.Level) { _level = world.Level; _puffs.Clear(); _lungs.Clear(); _spent = 0; }
