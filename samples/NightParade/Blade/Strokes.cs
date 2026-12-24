@@ -34,6 +34,8 @@ internal static class Strokes
         Guard = Pose(.24f, -.10f, .42f, -.93f, .36f, .10f, .1f, .35f, .93f),
         Reel = Pose(.34f, -.40f, .30f, .55f, -.15f, .80f, 0, -1, 0),
         Seated = Pose(.20f, -.28f, .30f, -.15f, .25f, .95f, 0, -1, .2f),
+        // In the litter, before it has found you: low across your knees.
+        Lap = Pose(.30f, -.50f, .34f, -.70f, .13f, .66f, 0, -1, .2f),
         Held = Pose(.30f, -.20f, .30f, -.2f, .5f, .8f, 0, -.8f, .6f),
         Stab = Pose(.10f, -.12f, .70f, 0, .2f, 1, 0, -1, .2f),
         Down = Pose(.45f, -.45f, .40f, 1, -.1f, .3f, 0, 0, 1),
@@ -42,7 +44,7 @@ internal static class Strokes
         Block = new(new(.012f, -.018f, -.050f), new(.02f, -.08f, -.10f), default);
 
     /// <summary>The steel is raised beside the head, and thrown down to the side, so that the blood leaves it.</summary>
-    private static readonly Carry Raised = Pose(.20f, -.06f, .40f, .30f, .90f, .16f, .75f, -.30f, .30f), Thrown = Pose(.05f, -.17f, .52f, .88f, -.24f, .40f, -.10f, -.95f, -.25f);
+    private static readonly Carry Raised = Pose(.20f, -.06f, .40f, .30f, .90f, .16f, .75f, -.30f, .30f), Thrown = Pose(.10f, -.15f, .50f, .86f, -.30f, .40f, -.10f, -.70f, -.70f);
     /// <summary>Ticks of that movement: up, down, and how long it stands.</summary>
     public const int Lift = 20, Snap = 5, Stands = 34;
     /// <summary>The sword at one tick of it.</summary>
@@ -57,11 +59,11 @@ internal static class Strokes
     private static readonly float[] Times = [0, .3f, .55f, 1, 1.5f];
     private static readonly Carry[] FromRight =
     [
-        Pose(.27f, .02f, .27f, .42f, .82f, -.38f, -.15f, .45f, .88f), Pose(.29f, -.07f, .46f, .74f, .62f, .26f, -.45f, .1f, .89f), Pose(.08f, -.23f, .60f, .12f, .44f, .90f, -.94f, -.33f, .1f), Pose(-.18f, -.27f, .50f, -.90f, -.10f, .42f, -.42f, -.35f, -.84f), Pose(-.22f, -.29f, .43f, -.98f, -.16f, -.02f, .05f, -.4f, -.9f)
+        Pose(.31f, -.08f, .30f, .46f, .82f, -.30f, -.15f, .40f, .90f), Pose(.31f, -.17f, .45f, .58f, .62f, .52f, -.60f, -.05f, .80f), Pose(.18f, -.29f, .57f, -.20f, .37f, .91f, -.94f, -.33f, .1f), Pose(-.18f, -.27f, .50f, -.90f, -.10f, .42f, -.42f, -.35f, -.84f), Pose(-.22f, -.29f, .43f, -.98f, -.16f, -.02f, .05f, -.4f, -.9f)
     ];
     private static readonly Carry[] FromLeft =
     [
-        Pose(-.13f, .02f, .29f, -.42f, .82f, -.38f, .15f, .45f, .88f), Pose(-.15f, -.07f, .48f, -.74f, .62f, .26f, .45f, .1f, .89f), Pose(.05f, -.23f, .60f, -.10f, .44f, .90f, .94f, -.33f, .1f), Pose(.28f, -.27f, .48f, .90f, -.10f, .42f, .42f, -.35f, -.84f), Pose(.32f, -.29f, .41f, .98f, -.16f, -.02f, -.05f, -.4f, -.9f)
+        Pose(-.17f, -.13f, .33f, -.52f, .82f, -.22f, .15f, .35f, .92f), Pose(-.12f, -.18f, .46f, -.58f, .62f, .52f, .60f, -.05f, .80f), Pose(-.04f, -.29f, .57f, .10f, .37f, .92f, .94f, -.33f, .1f), Pose(.28f, -.27f, .48f, .90f, -.10f, .42f, .42f, -.35f, -.84f), Pose(.32f, -.29f, .41f, .98f, -.16f, -.02f, -.05f, -.4f, -.9f)
     ];
     private static readonly Carry[] FromAbove =
     [
@@ -70,8 +72,8 @@ internal static class Strokes
     ];
     private static readonly Carry[] Forward =
     [
-        Pose(.24f, -.18f, .14f, -.10f, .08f, 1, .75f, -.65f, 0), Pose(.17f, -.20f, .45f, -.09f, .12f, 1, .75f, -.65f, 0), Pose(.09f, -.20f, .76f, -.07f, .15f, 1, .75f, -.65f, 0),
-        Pose(.07f, -.20f, .82f, -.06f, .16f, 1, .75f, -.65f, 0), Pose(.09f, -.22f, .72f, -.07f, .20f, 1, .7f, -.7f, 0)
+        Pose(.32f, -.24f, .14f, -.24f, .22f, 1, 0, -1, .2f), Pose(.28f, -.25f, .40f, -.25f, .25f, 1, 0, -1, .2f), Pose(.20f, -.23f, .70f, -.27f, .30f, 1, 0, -1, .2f),
+        Pose(.17f, -.22f, .78f, -.26f, .30f, 1, 0, -1, .2f), Pose(.20f, -.24f, .67f, -.25f, .32f, 1, 0, -1, .2f)
     ];
     private static Carry[] Of(Way way) => way switch { Way.Right => FromRight, Way.Left => FromLeft, Way.Down => FromAbove, _ => Forward };
 

@@ -28,11 +28,9 @@ internal sealed class Land
         static Matrix4x4 Box(Vector3 size, Vector3 at, float turn = 0) => Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at);
         _grey =
         [
-            // The den: a black mouth between two rocks. The camp: a roof on two posts, a box, a cold hearth.
+            // The den: a black mouth between two rocks. What stands in the camp is in Hounds/Finds.cs.
             new(_box, [
-                new(Box(new(6, 4.5f, .5f), Ground.On(Valley.Cave, 2) + new Vector3(0, 0, -.9f)), new(.01f, .01f, .012f, 1)), new(Box(new(9, 1.6f, 4), Ground.On(Valley.Cave, 5.1f)), new(.25f, .255f, .27f, 1)),
-                new(Box(new(3.8f, .08f, 2.2f), Ground.On(Valley.Camp + new Vector3(1, 0, -2), 2.05f)), Canvas.Wood), new(Box(new(.9f, .45f, .5f), Ground.On(Valley.Camp + new Vector3(-.4f, 0, -.4f), .2f), .3f), Canvas.Wood),
-                .. Enumerable.Range(0, 7).Select(i => new Instance(Box(new(.22f), Ground.On(Valley.Camp + new Vector3(-1.6f + .5f * MathF.Sin(i * .9f), 0, 1.2f + .5f * MathF.Cos(i * .9f)), .08f), i), new(.3f, .3f, .3f, 1)))
+                new(Box(new(6, 4.5f, .5f), Ground.On(Valley.Cave, 2) + new Vector3(0, 0, -.9f)), new(.01f, .01f, .012f, 1)), new(Box(new(9, 1.6f, 4), Ground.On(Valley.Cave, 5.1f)), new(.25f, .255f, .27f, 1))
             ]) { StaticTransforms = true }
         ];
     }
