@@ -628,6 +628,8 @@ public sealed class Scene
     /// </summary>
     public ClusterStream? Clusters { get; set; }
     public List<Batch> Batches { get; } = [];
+    /// <summary>A 2D picture between the world and the HUD, or null. See docs/2d.md.</summary>
+    public Canvas2D? Canvas { get; set; }
     /// <summary>Lines and labels to draw over the finished picture, or null. Game.DrawFrame sets it. See docs/debug-drawing.md.</summary>
     public DebugDraw? DebugDraw { get; set; }
     /// <summary>
