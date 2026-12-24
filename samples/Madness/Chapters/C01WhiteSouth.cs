@@ -32,12 +32,12 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         level.Stub(new(-.25f, 4.6f, 80), new(.25f, 26, 80.5f), Stuff.Wood); level.Stub(new(-.25f, 4.6f, 95), new(.25f, 24, 95.5f), Stuff.Wood);
         level.Stub(new(-300, -.4f, -36), new(300, -.1f, 300), Stuff.Water); for (int i = 0; i < 24; i++) { var at = new Vector3((i * 53 % 90 - 45) * 1.6f, 0, 40 - i * 41 % 70); if (MathF.Abs(at.X) > 7) level.Stub(at - new Vector3(2.5f + i % 3, .3f, 2 + i % 4), at + new Vector3(2.5f + i % 3, .5f, 2 + i % 4), Stuff.Ice, i); }
         level.Stub(new(7, 2, -73), new(9, 2.6f, -69), Stuff.Wood);
-    })];
+    }), new Menagerie("dog")];
 
     public override void Set(World world)
     {
         world.Bring(new Person("pabodie", world.Level.Floor(new(2, 4.6f, 80)))); world.Bring(new Person("lake", world.Level.On(-6, -62))); world.Bring(new Person("gedney", world.Level.On(5, -66), 2)); world.Bring(new Person("danforth", world.Level.On(-3, -440)));
-        for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(6 + i % 2, -78 - i * 1.1f)));
+        for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(6 + i % 2, -78 - i * 1.1f)));
     }
 
     private static IEnumerable<Func<bool>> Deck(World w)
