@@ -16,7 +16,7 @@ float curtain(vec2 w, float up) { float a = noise2(vec2(w.x - up * .8, w.y) * ve
 float rush(vec3 way, float far, float all) {
     float ahead = dot(way.xz, breeze.xy); vec2 across = vec2(dot(way.xz, vec2(-breeze.y, breeze.x)), way.y + ahead * .04); float wide = max(length(across), 1e-3), turn = atan(across.x, across.y) * far, along = ahead / wide * far - dot(windborne.xz, breeze.xy);
     float slow = noise2(vec2(along * .055, turn * .30) + far), body = noise2(vec2(along * .10 + slow * 1.5, turn * .95 + slow * 1.2) + far * 3.1), hair = noise2(vec2(along * .22 + body, turn * 3.1 + slow * 2.) + far * 7.7);
-    return (smoothstep(.18, .84, slow * .46 + body * .36 + hair * .18) - .5) * smoothstep(.10, .42, wide) * smoothstep(.6, 1.4, all * wide / far);
+    return (smoothstep(.18, .84, slow * .46 + body * .36 + hair * .18) - .5) * mix(.0, 1., smoothstep(.12, .85, wide)) * smoothstep(.6, 1.4, all * wide / far);
 }
 void unlit(inout Unlit u, SurfaceInput i) {
     vec2 pixel = floor(i.screen / vec2(abs(dFdx(i.screen.x)), abs(dFdy(i.screen.y))));
@@ -34,7 +34,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         float near = between(before, after, tall), thick = near < .004 ? 0. : threads(w, g, up, here) * near * g * span.z * .55, veil = storm ? curtain(w, up) : 0.;
         if (k % 5 == 1) sun = cascadedVisibility(p, vec3(0.), vec3(0.), vec3(0.));
         // A thick curtain keeps the light from its own heart.
-        float falling = fog * veil * (.35 + .65 * g), lost = 1. - exp(-(thick + falling) * l); vec3 lit = storm ? sky * mix(1.28, .52, clamp(veil * .32, 0., 1.)) : skylight.rgb * .92;
+        float falling = fog * veil * (.15 + .80 * g * g), lost = 1. - exp(-(thick + falling) * l); vec3 lit = storm ? sky * mix(1.28, .52, clamp(veil * .32, 0., 1.)) : skylight.rgb * .92;
         light += clear * lost * (lit + sunshine.rgb * gold * sun); clear *= 1. - lost; at = next; before = after;
     }
     if (storm && all > end) { float lost = 1. - exp(-fog * min(all - end, 4000.)); light += clear * lost * (sky + sunshine.rgb * gold); clear *= 1. - lost; }
