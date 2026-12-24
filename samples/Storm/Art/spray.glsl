@@ -59,7 +59,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     vec3 way = vec3(cos(dawn.w), 0., sin(dawn.w));
     float ahead = dot(normalize(d.xz + 1e-4), way.xz);
     vec3 round = mix(vec3(.075, .094, .100), vec3(.0165, .0215, .0240), mood.x);
-    vec3 haze = mix(vec3(.060, .078, .084), vec3(.020, .027, .031), mood.x) * (.75 + .35 * ahead) + dawn.rgb * (.30 * smoothstep(.35, 1., ahead) + .22 * pow(max(ahead, 0.), 24.));
+    vec3 haze = mix(vec3(.060, .078, .084), vec3(.020, .027, .031), mood.x) * (.75 + .35 * ahead) + dawn.rgb * (.13 * smoothstep(.35, 1., ahead) + .20 * pow(max(ahead, 0.), 24.));
     round = mix(round, haze, .35);
     // Water lets the light behind it through.
     float glare = .10 + .55 * pow(max(ahead, 0.), 4.);
@@ -79,6 +79,12 @@ void unlit(inout Unlit u, SurfaceInput i) {
             vec4 strike = k == 0 ? bolt : bolt2;
             if (strike.w > 0.) lit += strike.w * vec3(.62, .74, 1.) * .22 * (.4 + .6 * shade);
         }
+        // Lamps on deck, the searchlight and the blaze.
+        vec3 ship = p - vec3(hull.x, p.y, hull.y), lamp = p - search.xyz;
+        lit += flood.x * vec3(1., .74, .45) * .5 * shade * exp(-max(length(ship.xz) - 60., 0.) / 45.);
+        float far = length(lamp);
+        lit += search.w * vec3(1., .97, .90) * .5 * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(lamp / far, searchway.xyz)) / (1. + far * far * 2.2e-5);
+        if (fire.w > 0.) lit += fire.w * vec3(1., .38, .10) * .5 * shade / (1. + dot(p - fire.xyz, p - fire.xyz) * 9e-5);
         lit = mix(lit, haze, 1. - exp(-at * .0006 * (1. + mood.y)));
         sum += left * (1. - open) * lit;
         left *= open;

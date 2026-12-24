@@ -1,6 +1,7 @@
 """Build the room that the ship is steered from: python bridge.py SOURCES ../Assets/bridge.glb. SOURCES comes from scans.py.
 
-It stands in the ship's own meters, like ship.py. Bridge.cs moves the wheel, the lever, the wipers and the needles.
+It stands in the ship's own meters, like ship.py. Bridge.cs moves the wheel, the lever, the wipers, the needles, and
+all that swings or rolls about when the ship heels.
 """
 import sys
 import numpy as np
@@ -213,21 +214,19 @@ m.shade(rays=40, reach=2.4, dark=.32, blockers={'wall', 'floor', 'desk', 'dark',
 # Things from Poly Haven.
 g = Glb()
 props = {}
-def prop(name, triangles, to, size=512, keep=None):
-    """Put a scan into the room as its own material. to places its points."""
+def prop(name, triangles, to, size=512, into=m):
+    """Put a scan into the room, or into a part that moves, as its own material. to places its points."""
     for k, (key, (p, n, uv, t)) in enumerate(scans.scan(SOURCES, name, triangles).items()):
         mat = f'{name}-{k}'
         q, w = to(p), to(p + n * .01)
         w = unit(w - q)
-        if mat not in m.tiles: m.tiles[mat] = 1
-        m.put(mat, q, w, uv, t)
+        into.tiles[mat] = 1
+        into.put(mat, q, w, uv, t)
         props.setdefault(mat, (name, size, key))
 def at(x, y, z, turn=0., scale=1., tilt=None):
     r = spin((0, 1, 0), turn)
     if tilt is not None: r = tilt @ r
     return lambda p: (p * scale) @ r + (x, y, z)
-prop('binoculars', 2500, at(-62.75, FLOOR + 1.06, -2.0, .8))
-prop('modified_thermos', 1500, at(-61.95, FLOOR + .89, 4.7, 1.1))
 prop('korean_fire_extinguisher_01', 2000, at(-75.0, FLOOR, 4.6, TAU / 4))
 prop('life_jacket', 1500, at(-75.25, FLOOR + 1.0, -7.2, TAU / 4))
 prop('life_jacket', 1500, at(-75.2, FLOOR + 1.0, 7.3, TAU / 4 + .06))
@@ -236,8 +235,26 @@ prop('fire_alarm', 900, at(BACK + .07, FLOOR + 1.5, 3.9, TAU / 4))
 prop('desk_lamp_arm_01', 2500, at(-70.8, FLOOR + .95, 3.45, -.4))
 prop('binder_notebook', 2500, at(-70.35, FLOOR + .955, 5.75, 1.2))
 prop('seadogs_compass', 1800, at(-70.2, FLOOR + .955, 4.0, .5, 1.3))
-prop('clipboard', 1000, at(-62.95, FLOOR + .99, 2.95, TAU / 4, 1, spin((0, 0, 1), .26)))
-prop('plastic_thermos', 1200, at(-61.95, FLOOR + .89, -5.2, 2.1))
+
+# Things that do not stay in their places. Those that roll lie along X with their middle at the origin, the others stand on it.
+def lying(middle, scale=1.):
+    r = spin((0, 0, 1), TAU / 4)
+    return lambda p: ((p - middle) * scale) @ r
+flask, jug, bottle, glasses, clip, lamp = (part() for _ in range(6))
+prop('modified_thermos', 1500, lying((0, .15, 0)), into=flask)
+prop('plastic_thermos', 1200, lying((0, .16, 0)), into=jug)
+prop('korean_fire_extinguisher_01', 2000, lying((0, .30, 0)), into=bottle)
+prop('binoculars', 2500, at(0, 0, 0, .5), into=glasses)
+prop('clipboard', 1000, at(0, 0, 0, TAU / 4), into=clip)
+prop('hanging_industrial_lamp', 1800, at(0, 0, 0, 0, .42), into=lamp)
+# A handset at the end of its curly cord. The hook is the origin.
+cord = part()
+k = np.linspace(0, 1, 260)
+cord.tube('dark', np.stack([.017 * np.cos(k * 34 * TAU) * np.minimum(1, 8 * k), -.60 * k, .017 * np.sin(k * 34 * TAU) * np.minimum(1, 8 * k)], 1), .0035, 6, .7)
+cord.box('dark', (0, -.69, 0), (.045, .17, .05), None, .014, .9)
+cord.box('dark', (-.012, -.63, 0), (.06, .055, .062), None, .016, .8)
+cord.box('steel', (-.043, -.63, 0), (.004, .03, .036), None, .001, .8)
+cord.box('red', (.0, -.70, .028), (.02, .05, .008), None, .003, .8)
 
 # Pictures: a paper chart of the way to North Haven, and signs.
 def chart():
@@ -295,5 +312,6 @@ for mat, (name, size, key) in props.items():
     try: mats[mat] = g.material(mat, picture('color'), picture('normal'), picture('arm'), 1, 1)
     except KeyError: mats[mat] = mats['dark']      # The glass of a clock has no pictures.
 g.model('room', m, mats)
-for name, model in (('wheel', wheel), ('lever', lever), ('quadrant', quadrant), ('wiper', wiper)): g.model(name, model, mats)
+for name, model in (('wheel', wheel), ('lever', lever), ('quadrant', quadrant), ('wiper', wiper), ('flask', flask), ('jug', jug), ('bottle', bottle),
+                    ('glasses', glasses), ('clip', clip), ('lamp', lamp), ('cord', cord)): g.model(name, model, mats)
 g.save(OUT)

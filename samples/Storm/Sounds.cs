@@ -37,10 +37,17 @@ public sealed partial class ProjectGame
         switch (item.Kind)
         {
             case "thunder":
-                if (Storm.Heard(now.Clock, now.Ship.Place) is not { } stroke) return null;
-                float far = Vector2.Distance(stroke.Place, now.Ship.Place), loud = Clamp01(1.15f - far / 3800) * (.55f + .45f * stroke.Power);
+                var stroke = now.Sky[int.Parse(item.ObjectId!.AsSpan(7)) % Storm.Kept];
+                float far = Vector2.Distance(stroke.Place, now.Ship.Place), loud = Clamp01(1.2f - far / 4200) * (.55f + .45f * stroke.Power) * (stroke.Hidden ? .75f : 1);
                 var from = Vector2.Normalize(stroke.Place - now.Ship.Place) * 40;
-                return new(far < 1300 ? Clips.Crash : Clips.Roll, Ear.Eye + new Vector3(from.X, 12, from.Y), loud * .9f, 45, 500, Pitch: vary) { Priority = 6, LowPass = Outside ? 0 : 900 };
+                // A close one cracks through the windows. Air and clouds leave only the low part of a far one.
+                float open = Outside ? 0 : float.Lerp(3200, 700, Clamp01((far - 350) / 1300));
+                return new(stroke.Hidden || far > 1500 ? Clips.Roll : far > 720 ? Clips.Crash : Clips.Crack, Ear.Eye + new Vector3(from.X, 12, from.Y), Min(loud, 1), 60, 500, Pitch: vary) { Priority = 7, LowPass = open };
+            case "rattle": return new(Clips.Rattle, now.Ship.World(new(-61.4f, 29.8f, 0)), .5f, 6, 40, Pitch: vary) { Priority = 4 };
+            case "knock":
+                // What rolls about on the bridge hits the end of its way.
+                int thing = item.ObjectId![0] - '0';
+                return new(thing < 2 ? Clips.Clink : thing < 4 ? Clips.Tap : Clips.Clank, now.Ship.World(new(thing == 4 ? -66.6f : -62.5f, 29, now.Unrest.Loose[thing].At)), thing == 4 ? .8f : .55f, 3, 30, Pitch: vary * (thing is 1 or 3 ? .84f : 1)) { Priority = 1 };
             case "struck": return new(Clips.Strike, null, 1) { Priority = 10 };
             case "blast": return null;
             case "shock": return new(Clips.Blast, null, 1) { Priority = 10, LowPass = Outside ? 0 : 2600 };
@@ -91,7 +98,8 @@ public sealed partial class ProjectGame
         Bed("sea", Clips.Sea, (outside ? .60f : .22f) * (.35f + .65f * calm), .85f, outside ? 0 : 520);
         Bed("rain", Clips.Rain, (outside ? .26f : .20f) * calm, outside ? 1 : .7f);
         // The deck and the stacks complain when she bends.
-        Bed("groan", Clips.Groan, (outside ? .18f : .26f) * Clamp01(Abs(now.Ship.Pitching) * 7 + Abs(now.Ship.Rolling) * 5 + .12f), .8f + .5f * Clamp01(Abs(now.Ship.Heel) * 2));
+        Bed("groan", Clips.Groan, (outside ? .22f : .36f) * Clamp01(Abs(now.Ship.Pitching) * 7 + Abs(now.Ship.Rolling) * 6 + .12f), .8f + .5f * Clamp01(Abs(now.Ship.Heel) * 2));
+        if (!outside) Bed("creak", Clips.Creak, .30f * calm * Clamp01(Abs(now.Ship.Rolling) * 11 - .08f), .75f + .6f * Clamp01(Abs(now.Ship.Heel) * 3));
         float turns = Max(now.Ship.Engine, 0), load = Clamp01(.5f - now.Ship.BowUp);
         if (now.Power) Bed("engine", Clips.Engine, (outside ? .20f : .27f) * (.35f + .65f * turns), .62f + .32f * turns + .10f * load, outside ? 900 : 420);
         if (!outside && now.Power) Bed("hum", Clips.Hum, .07f);
@@ -147,6 +155,11 @@ public sealed partial class ProjectGame
         public static readonly SoundClip
             Crash = Make(4.5f, 3, (t, n) => 1.5f * n.High() * Exp(-t * 9) + 1.2f * n.Low(2400 * Exp(-t * 5) + 90) * Exp(-t * 1.5f) + .8f * n.High() * Exp(-Abs(t - .16f) * 40) + .7f * Sin(Tau * 41 * t) * Exp(-t * 2.2f)),
             Roll = Make(6, 4, (t, n) => 1.5f * n.Low(120 + 160 * Exp(-t * 1.2f)) * Min(1, t * 3) * Exp(-t * .7f) * (1 + .55f * Sin(Tau * 1.7f * t + 3 * Sin(t * 2.3f)))),
+            Crack = Make(5.5f, 44, (t, n) => 2.2f * n.High() * (Exp(-t * 22) + .8f * Exp(-Abs(t - .07f) * 60) + .7f * Exp(-Abs(t - .19f) * 34) + .4f * Exp(-Abs(t - .43f) * 18)) + 1.6f * n.Low(3400 * Exp(-t * 4.2f) + 70) * Exp(-t * 1.05f) * (1 + .4f * Sin(Tau * 2.3f * t)) + .8f * Sin(Tau * (31 * t + 1.5f * (1 - Exp(-t * 6)))) * Exp(-t * 1.5f)),
+            Rattle = Make(1.3f, 45, (t, n) => .5f * n.High() * Exp(-t * 4) * (.25f + .75f * Exp(-(t * 31 % 1) * 5)) + .20f * Sin(Tau * 1730 * t) * Exp(-(t * 31 % 1) * 9) * Exp(-t * 4.5f)),
+            Clink = Make(.7f, 46, (t, n) => .30f * Metal(t, 870, 11) + .24f * Metal(Max(t - .11f, 0), 940, 16) * Min(1, t * 9) + .5f * n.Low(700) * Exp(-t * 40)),
+            Tap = Make(.35f, 47, (t, n) => .9f * n.Low(900) * Exp(-t * 34) + .22f * Sin(Tau * 240 * t) * Exp(-t * 26)),
+            Clank = Make(1.4f, 48, (t, n) => .45f * Metal(t, 212, 6.5f) + .8f * n.Low(420) * Exp(-t * 24) + .2f * Metal(Max(t - .16f, 0), 228, 9) * Min(1, t * 6)),
             Strike = Make(4.2f, 21, (t, n) => 2.4f * n.High() * Exp(-t * 16) + 1.5f * n.Low(3800 * Exp(-t * 6) + 80) * Exp(-t * 1.6f) + .5f * Square(100 * t) * n.High() * (Exp(-Abs(t - .4f) * 14) + Exp(-Abs(t - .72f) * 22)) + .9f * Sin(Tau * 36 * t) * Exp(-t * 1.6f)),
             Blast = Make(4, 5, (t, n) => 1.2f * Sin(Tau * (28 * t + 3.4f * (1 - Exp(-t * 11)))) * Exp(-t * 1.9f) + 1.4f * n.Low(1700 * Exp(-t * 4) + 90) * Exp(-t * 1.3f) + .7f * n.High() * Exp(-t * 30)),
             Slam = Make(3, 6, (t, n) => 1.3f * Sin(Tau * (33 * t + 1.6f * (1 - Exp(-t * 9)))) * Exp(-t * 2.7f) + 1.1f * n.Low(300 + 1300 * Exp(-t * 2.2f)) * Min(1, t * 16) * Exp(-t * 1.7f) + .3f * n.High() * Min(1, t * 5) * Exp(-t * 2.4f)),
@@ -176,6 +189,12 @@ public sealed partial class ProjectGame
             Beep = Loop(1.2f, 40, (t, _) => t < .16f ? .5f * Sin(Tau * 1320 * t) * Min(1, t * 120) * Min(1, (.16f - t) * 120) : 0),
             Fire = Loop(4, 15, (_, n) => .8f * n.Low(420) + (n.Pop() ? .8f : 0) * n.High()),
             Groan = Loop(6, 16, (t, n) => .7f * n.Low(110) * (.5f + .5f * Sin(Tau * t / 3)) + .30f * Soften(47 * t + .9f * Sin(Tau * t / 3)) * Pulsed(t, 6, .1f) + .26f * Soften(71 * t + 1.6f * Sin(Tau * t / 2)) * Pulsed(t, 6, .52f) + .16f * Soften(118 * t + 2.2f * Sin(Tau * t / 1.5f)) * Pulsed(t, 6, .78f)),
+            // Steel that sticks and slips: short knocks that follow each other faster and slower.
+            Creak = Loop(7, 49, (t, n) =>
+            {
+                float turns = 27 * t + 11 * Sin(Tau * t / 7) + 3 * Sin(Tau * 2 * t / 7 + 1), u = (turns - Floor(turns)) / 27, grip = Pulsed(t, 7, .16f) + .8f * Pulsed(t, 7, .45f) + .9f * Pulsed(t, 7, .8f);
+                return grip * (.55f * Sin(Tau * 330 * u) * Exp(-u * 95) + .40f * Sin(Tau * 815 * u) * Exp(-u * 150) + .22f * Sin(Tau * 1490 * u) * Exp(-u * 210) + .06f * n.High());
+            }),
             Bell = Loop(4, 17, (t, _) => Ring(t) + .6f * Ring(t - 1.7f)),
             Dark = Song(16, 41, (t, n) =>
             {

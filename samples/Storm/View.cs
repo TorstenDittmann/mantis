@@ -22,17 +22,19 @@ internal sealed class View
     private readonly Overlay _overlay = new();
     private readonly Mesh _eyes = Models.Quad(Models.Assets.Surface("glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
         new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false, Order = 9 }));
+    private readonly Mesh _air = Models.Quad(Models.Assets.Surface("air").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
+        new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false, Order = 4 }).With("billows", Ocean.Billows));
     private readonly Dictionary<Mood, EnvironmentMap> _light = [];
     public CameraPose Camera { get; private set; }
 
     private static readonly Vector3[] Paints = [new(.30f, .035f, .022f), new(.025f, .07f, .19f), new(.32f, .12f, .02f), new(.045f, .13f, .085f), new(.34f, .33f, .30f), new(.09f, .10f, .11f), new(.16f, .05f, .03f), new(.05f, .16f, .20f)];
 
-    /// <summary>The light along the way: darker toward the middle of the storm, and a dawn over the island.</summary>
+    /// <summary>The light along the way: a night that gets darker toward the middle of the storm, and the first light of a dawn over the island.</summary>
     private static readonly (float X, Mood Mood)[] Moods =
     [
-        (0, new(new(.21f, .205f, .165f), -.12f, 1, .5f, 1, 1)), (900, new(new(.17f, .165f, .135f), -.10f, 1, .55f, 1, 1)), (1750, new(new(.15f, .16f, .145f), -.05f, 1, .5f, .9f, 1)),
-        (2600, new(new(.075f, .085f, .085f), .05f, 1, .7f, 1, 1)), (3100, new(new(.12f, .115f, .09f), .10f, 1, .6f, 1, 1)), (3700, new(new(.26f, .20f, .12f), .12f, .95f, .5f, .9f, .9f)),
-        (4150, new(new(.40f, .26f, .13f), .12f, .85f, .38f, .6f, .7f)), (4450, new(new(.50f, .28f, .125f), .12f, .72f, .20f, .15f, .5f))
+        (0, new(new(.030f, .040f, .050f), -.12f, 1.12f, .5f, 1, 1)), (900, new(new(.022f, .030f, .038f), -.10f, 1.15f, .55f, 1, 1)), (1750, new(new(.018f, .026f, .034f), -.05f, 1.15f, .5f, .9f, 1)),
+        (2600, new(new(.012f, .018f, .024f), .05f, 1.2f, .7f, 1, 1)), (3100, new(new(.020f, .025f, .030f), .10f, 1.15f, .6f, 1, 1)), (3700, new(new(.040f, .038f, .037f), .12f, 1.10f, .5f, .9f, .9f)),
+        (4150, new(new(.120f, .072f, .042f), .12f, 1.05f, .34f, .6f, .7f)), (4450, new(new(.26f, .135f, .055f), .12f, .98f, .16f, .15f, .5f))
     ];
 
     private static Mood MoodAt(float x)
@@ -74,11 +76,20 @@ internal sealed class View
         float flash = bolts.Sum(b => b.Flash);
         var forward = Vector3.Normalize(camera.Target - camera.Eye);
         var haze = Mood.Display(mood.Haze(forward));
+        // A strike is the sun for a moment, so frames and containers throw hard shadows.
+        var sun = Vector3.Normalize(new(Cos(mood.Gap), .22f, Sin(mood.Gap)));
+        var glare = mood.Dawn * .16f;
+        if (flash > .02f)
+        {
+            sun = Vector3.Normalize(bolts[0].Foot + new Vector3(0, 230, 0) - camera.Eye);
+            if (sun.Y < .16f) sun = Vector3.Normalize(sun with { Y = .16f });
+            glare = new Vector3(.62f, .74f, 1) * Min(flash * 1.9f, 4);
+        }
         var scene = new Scene
         {
             ViewProjection = camera.ViewProjection(aspect, .12f, 14000),
-            Lighting = new(Identity, new(camera.Eye, sea.Time), new(Vector3.Normalize(new(Cos(mood.Gap), .22f, Sin(mood.Gap))), 1), default, new(haze, float.Lerp(.00020f, .00085f, mood.Thick))),
-            SunLight = mood.Dawn * .16f, HazeAway = haze, HazeGlow = default,
+            Lighting = new(Identity, new(camera.Eye, sea.Time), new(sun, 1), default, new(haze, float.Lerp(.00020f, .00085f, mood.Thick))),
+            SunLight = glare, HazeAway = haze, HazeGlow = default,
             SunShadows = new SunShadows { Distance = 260, Cascades = 3, CasterReach = 60 },
             Environment = new EnvironmentLighting(Light(pose.Position.X)),
             AmbientOcclusion = new AmbientOcclusion(),
@@ -94,7 +105,7 @@ internal sealed class View
         scene.Weather = new Weather
         {
             Rain = .7f * mood.Rain, Streaks = inside ? 0 : .5f * mood.Rain, Wetness = inside ? 0 : .9f * mood.Rain, Puddles = inside ? 0 : .12f * mood.Rain, Ripples = 0, Wind = new(-16 * mood.Wind, 3),
-            Lightning = Min(flash * .30f, 1.4f) * (inside ? .3f : 1), Shelters = []
+            Lightning = Min(flash * .20f, 1) * (inside ? .3f : 1), Shelters = []
         };
         var globals = _ocean.Globals;
         globals["dawn"] = new(mood.Dawn, mood.Gap);
@@ -102,15 +113,27 @@ internal sealed class View
         globals["bolt"] = bolts.Count > 0 ? bolts[0].Cloud : default;
         globals["bolt2"] = bolts.Count > 1 ? bolts[1].Cloud : default;
         Hull(globals, at);
+        float grid = now.Power ? Grid(now, clock) : 0;
+        // The searchlight stands on the roof. It turns with the ship and takes up part of her pitching, but it always shines over the containers.
+        float aim = now.Ship.Heading + float.Lerp(game.Before.Unrest.Beam, now.Unrest.Beam, blend), dip = Max(-.088f + .35f * now.Ship.BowUp, now.Ship.BowUp - .012f);
+        Vector3 beam = Vector3.Transform(new Vector3(-63.2f, 33.6f, 3.2f), at), beamway = Vector3.Normalize(new(Cos(aim), dip, Sin(aim)));
+        float search = 1.7f * grid * Sea.Smooth(4350, 3900, pose.Position.X);
+        globals["search"] = new(beam, search);
+        globals["searchway"] = new(beamway, .9985f);
+        globals["fire"] = Effects.Blaze(now, t);
+        globals["flood"] = new(.075f * grid, 0, 0, 0);
 
         var lamps = new List<LocalLight>();
         _ocean.Append(scene, camera.Eye, sea);
         DrawShip(scene, at, t, now.Power);
         DrawCargo(scene, game, at);
-        Lamps(lamps, game, at, t, inside, camera, forward);
+        Lamps(lamps, game, at, t, grid, camera, forward);
+        if (search > .01f) lamps.Add(LocalLight.Spot(beam, new Vector3(1, .97f, .90f) * (45000 * search), 900, beamway, .02f, .055f, shadows: false) with { Scatter = 0 });
         _around.Append(scene, lamps, game, at, sea, camera.Eye, t);
-        if (inside || now.IntroLeft > 0) Room(scene, lamps, game, at, mood, t, flash);
+        if (inside || now.IntroLeft > 0) Room(scene, lamps, game, at, mood, t, grid, blend);
         _effects.Append(scene, lamps, game, camera.Eye, forward, inside, bolts, sea, t);
+        Vector3 rain = new Vector3(-17 * mood.Wind, -9, 3) - new Vector3(now.Ship.Way.X, 0, now.Ship.Way.Y) * now.Ship.Ahead;
+        Pane(scene, _air, camera, .3f, aspect, new(rain, inside ? .55f * mood.Rain : 0), new(.34f * grid, Min(flash, 2) * .10f, 0, 0));
         if (now.Walker.OnDeck && now.IntroLeft <= 0) Wet(scene, camera, now.Sheet, mood.Rain, aspect);
         scene.LocalLights = [.. lamps];
         scene.SortTransparent(camera.Eye);
@@ -175,13 +198,14 @@ internal sealed class View
         float stride = walker.Stride * 4.1f;
         if (!walker.AtHelm) eye += new Vector3(0, .028f * Sin(stride * 2), .018f * Sin(stride) * Cos(yaw));
         if (walker.AtHelm) eye += new Vector3(.10f, .16f, 0);
+        eye += Vector3.Lerp(game.Before.Unrest.Sway, now.Unrest.Sway, blend);
         float shake = now.Shake * now.Shake;
         yaw += shake * .035f * (Sin(t * 47) + .6f * Sin(t * 71 + 1));
         pitch += shake * .040f * (Sin(t * 53 + 2) + .6f * Sin(t * 83));
         Vector3 to = new(Cos(pitch) * Cos(yaw), Sin(pitch), Cos(pitch) * Sin(yaw));
         var forward = Vector3.TransformNormal(to, at);
         // The body takes up part of the roll.
-        var up = Vector3.Normalize(Vector3.Lerp(Vector3.TransformNormal(Vector3.UnitY, at), Vector3.UnitY, .35f));
+        var up = Vector3.Normalize(Vector3.Lerp(Vector3.TransformNormal(Vector3.UnitY, at), Vector3.UnitY, .15f));
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
         float roll = Asin(Math.Clamp(Vector3.Dot(right, up), -1, 1)) + walker.Down * .22f + shake * .03f * Sin(t * 61);
         var place = Vector3.Transform(eye, at);
@@ -248,7 +272,7 @@ internal sealed class View
         scene.Batches.Add(new(_shade, [.. shades]) { Passes = RenderPass.Shadow });
     }
 
-    private static void Lamps(List<LocalLight> lamps, ProjectGame game, Matrix4x4 at, float t, bool inside, in CameraPose camera, Vector3 forward)
+    private static void Lamps(List<LocalLight> lamps, ProjectGame game, Matrix4x4 at, float t, float grid, in CameraPose camera, Vector3 forward)
     {
         ref readonly var now = ref game.Now;
         Vector3 L(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), at);
@@ -260,10 +284,10 @@ internal sealed class View
             float back = now.PowerAt > 0 ? (now.Clock - now.PowerAt) / 60f : 99;
             foreach (float z in new[] { -10.5f, -4, 4, 10.5f })
                 if (back > 1.2f)
-                    lamps.Add(LocalLight.Spot(L(-61.2f, 27.4f, z), new Vector3(1, .80f, .55f) * 420, 170, Vector3.TransformNormal(Vector3.Normalize(new(1, -.16f, z * .008f)), at), .3f, .62f, shadows: z is -4 or 4) with { Scatter = .5f });
+                    lamps.Add(LocalLight.Spot(L(-61.2f, 27.4f, z), new Vector3(1, .80f, .55f) * (420 * grid), 170, Vector3.TransformNormal(Vector3.Normalize(new(1, -.16f, z * .008f)), at), .3f, .62f, shadows: z is -4 or 4) with { Scatter = .5f });
             for (int b = 0; b < 8; b++)
                 foreach (float z in new[] { -13.4f, 13.4f })
-                    if (back > .25f + .1f * Abs(b - 5)) lamps.Add(LocalLight.Point(L(Plan.Bay(b) + 5.2f, 12.1f, z), new Vector3(1, .70f, .38f) * 5.5f, 11) with { Scatter = .4f });
+                    if (back > .25f + .1f * Abs(b - 5)) lamps.Add(LocalLight.Point(L(Plan.Bay(b) + 5.2f, 12.1f, z), new Vector3(1, .70f, .38f) * (5.5f * grid), 11) with { Scatter = .4f });
         }
         else
         {
@@ -282,19 +306,28 @@ internal sealed class View
         }
     }
 
-    private void Room(Scene scene, List<LocalLight> lamps, ProjectGame game, Matrix4x4 at, Mood mood, float t, float flash)
+    private void Room(Scene scene, List<LocalLight> lamps, ProjectGame game, Matrix4x4 at, Mood mood, float t, float grid, float blend)
     {
         ref readonly var now = ref game.Now;
         Vector3 L(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), at);
-        float power = now.Power ? now.PowerAt > 0 && now.Clock < now.PowerAt + 100 ? .3f : 1 : 0;
+        float power = now.Power ? now.PowerAt > 0 && now.Clock < now.PowerAt + 100 ? .3f : grid : 0;
         void Red(float x, float z, float light, float range) => lamps.Add(LocalLight.Point(L(x, 30.7f, z), new Vector3(1, .12f, .05f) * light, range));
-        float red = power > 0 ? .75f : .45f * (.6f + .4f * Sin(t * 5));
+        float red = power > 0 ? .55f * power : .45f * (.6f + .4f * Sin(t * 5));
         Red(-64.4f, -3.6f, red, 6);
         Red(-64.4f, 3.6f, red, 6);
         Red(-68.3f, 0, red, 7);
         if (power > 0)
         {
-            lamps.Add(LocalLight.Point(L(-73, 30.6f, 3.2f), new Vector3(1, .72f, .42f) * .6f, 6));
+            // The lamps swing, and the shadows with them.
+            void Hanging(Vector3 hook, Vector3 down, float light, bool shadows)
+            {
+                var bulb = Vector3.Transform(hook + down * .53f, at);
+                var way = Vector3.TransformNormal(down, at);
+                lamps.Add(LocalLight.Spot(bulb, new Vector3(1, .60f, .27f) * (light * power), 9, way, .55f, 1.22f, shadows));
+                lamps.Add(LocalLight.Point(bulb, new Vector3(1, .60f, .27f) * (.10f * light * power), 3.5f));
+            }
+            Hanging(Bridge.Lamp, Bridge.Down(game.Before.Unrest.Lamp, now.Unrest.Lamp, blend), .85f, true);
+            Hanging(Bridge.Table, Bridge.Down(game.Before.Unrest.Table, now.Unrest.Table, blend), 2.0f, true);
             lamps.Add(LocalLight.Point(L(-63.4f, 29.5f, -1), new Vector3(.15f, 1, .5f) * .14f, 3));
             lamps.Add(LocalLight.Point(L(-63.4f, 29.5f, 1), new Vector3(.3f, .7f, 1) * .14f, 3));
         }
@@ -303,18 +336,37 @@ internal sealed class View
         var ship = now.Ship;
         var echoes = _around.Echoes(game, t);
         _bridge.Append(scene, at, new(ship.Ahead * 1.94f, ship.Rudder, now.Lever, ship.Engine, ship.Heel, ship.BowUp, 62 + 9 * Sin(t * .31f) + 5 * Sin(t * 1.3f), ship.Turning * 25,
-            power, mood.Rain, now.Sheet, game.WallBearing, ship.Place, ship.Way, t), echoes);
+            power, mood.Rain, now.Sheet, game.WallBearing, ship.Place, ship.Way, t), game.Before.Unrest, now.Unrest, blend, echoes);
     }
 
     /// <summary>Water in the captain's eyes, on a pane just before the camera.</summary>
     private void Wet(Scene scene, in CameraPose camera, float sheet, float rain, float aspect)
     {
+        Pane(scene, _eyes, camera, .2f, aspect, new(.5f * rain, 0, sheet, 0), new(0, 0, 0, 1));
+    }
+
+    /// <summary>A pane that covers the whole view, for a shader that draws what hangs in the air.</summary>
+    private static void Pane(Scene scene, Mesh mesh, in CameraPose camera, float near, float aspect, Vector4 instance, Vector4 data)
+    {
         var forward = Vector3.Normalize(camera.Target - camera.Eye);
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
         var up = Vector3.Cross(right, forward);
-        float high = 2 * Tan(camera.FieldOfView / 2) * .2f * 1.35f, wide = high * Max(aspect, 1);
-        var middle = camera.Eye + forward * .2f;
+        float high = 2 * Tan(camera.FieldOfView / 2) * near * 1.35f, wide = high * Max(aspect, 1);
+        var middle = camera.Eye + forward * near;
         var m = new Matrix4x4(right.X * wide, right.Y * wide, right.Z * wide, 0, up.X * high, up.Y * high, up.Z * high, 0, forward.X, forward.Y, forward.Z, 0, middle.X, middle.Y, middle.Z, 1);
-        scene.Batches.Add(new(_eyes, [new(m, new(.5f * rain, 0, sheet, 0))]) { Data = [new(0, 0, 0, 1)], Passes = RenderPass.Transparent });
+        scene.Batches.Add(new(mesh, [new(m, instance)]) { Data = [data], Passes = RenderPass.Transparent });
+    }
+
+    /// <summary>The lamps of the ship. They flicker after a stroke close by and after a hard blow.</summary>
+    private static float Grid(in Crossing now, float clock)
+    {
+        float low = 0;
+        foreach (ref readonly var stroke in now.Sky[..])
+        {
+            float age = clock - stroke.At;
+            if (stroke.Power > 0 && !stroke.Hidden && age is > 2 and < 60) low = Max(low, Sea.Smooth(900, 450, Vector2.Distance(stroke.Place, now.Ship.Place)) * Sea.Smooth(60, 20, age));
+        }
+        low = Max(low, Sea.Smooth(.45f, .9f, now.Shake));
+        return 1 - low * .8f * Plan.Chance((int)(clock / 4), 71);
     }
 }

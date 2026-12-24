@@ -6,7 +6,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>A stroke that glows now: its foot, how bright it is, its shape and the light that it leaves in the clouds.</summary>
-internal readonly record struct Bolt(Vector3 Foot, float Height, float Flash, int Shape, float Distance)
+internal readonly record struct Bolt(Vector3 Foot, float Height, float Flash, int Shape, float Distance, bool Hidden = false)
 {
     public Vector4 Cloud => new(Foot.X, 560, Foot.Z, Flash * 1.15f);
 }
@@ -23,11 +23,14 @@ internal static class Lightning
             var mast = now.Ship.World(new(-68, 44.5f, 0));
             list.Add(new(mast, 420, 2.6f * near, 5, Vector3.Distance(eye, mast)));
         }
-        if (now.Stage != Stage.Home && Storm.Latest((int)clock) is { } stroke && Storm.Pulse(clock - stroke.At) is > .01f and var pulse)
+        foreach (ref readonly var stroke in now.Sky[..])
         {
+            if (stroke.Power <= 0 || Storm.Pulse(clock - stroke.At) is not (> .01f and var pulse)) continue;
             var foot = new Vector3(stroke.Place.X, -4, stroke.Place.Y);
-            list.Add(new(foot, 520, stroke.Power * pulse, stroke.Shape, Vector3.Distance(eye, foot)));
+            list.Add(new(foot, 520, stroke.Power * pulse, stroke.Shape, Vector3.Distance(eye, foot), stroke.Hidden));
         }
+        // The sea and the clouds know two of them.
+        list.Sort((a, b) => b.Flash.CompareTo(a.Flash));
         return list;
     }
 
@@ -98,7 +101,7 @@ internal sealed class Effects
         _look = look;
         foreach (var bolt in bolts)
         {
-            Lightning.Draw(scene, _bar, bolt, eye);
+            if (!bolt.Hidden) Lightning.Draw(scene, _bar, bolt, eye);
             if (bolt.Distance < 300) lamps.Add(LocalLight.Point(bolt.Foot + new Vector3(0, 6, 0), new Vector3(.62f, .74f, 1) * ((inside ? 180 : 4200) * bolt.Flash), 420) with { Scatter = .3f });
         }
         if (_take != game.Take || t < 1)
@@ -180,6 +183,14 @@ internal sealed class Effects
         float wide = half * 2;
         scene.Batches.Add(new(_spray, [new(new(right.X * wide, right.Y * wide, right.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, forward.X, forward.Y, forward.Z, 0, place.X, place.Y, place.Z, 1),
             new(burst.At, age))]) { Data = [new(burst.Way, burst.Half, burst.Speed)], Passes = RenderPass.Transparent });
+    }
+
+    /// <summary>The fire as the sea and the clouds see it: a place, and how bright it is.</summary>
+    public static Vector4 Blaze(in Crossing now, float t)
+    {
+        float x = now.Ship.Place.X, burst = now.BlastAt > 0 ? Max(0, 1 - (t - now.BlastAt / 60f) / 2.4f) : 0;
+        float power = (1 + .13f * Sin(t * 9.1f) + .09f * Sin(t * 14.7f + 1)) * (now.BlastAt > 0 ? 1.7f : 1) + 14 * burst * burst;
+        return new(Tanker.Place.X - Tanker.Way.X * 20, 16, Tanker.Place.Y - Tanker.Way.Y * 20, power * Sea.Smooth(250, 420, x) * Sea.Smooth(2500, 2250, x));
     }
 
     /// <summary>The tanker burns from the start. After the blast the oil around it burns too.</summary>

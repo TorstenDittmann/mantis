@@ -20,7 +20,8 @@ internal sealed class Bridge
     /// <summary>What closes the room against the light outside casts shadows. The things in it do not.</summary>
     private readonly List<Mesh> _shell = [], _things = [];
     private readonly Mesh _glass, _radar, _chart, _conning, _dial, _night;
-    private readonly Mesh[] _wheel, _lever, _wiper, _quadrant;
+    private readonly Mesh[] _wheel, _lever, _wiper, _quadrant, _flask, _jug, _bottle, _glasses, _clip, _cord, _shade;
+    private readonly Mesh _bulb;
     private readonly Mesh _marks;
     private readonly Radar _echo = new();
 
@@ -46,9 +47,24 @@ internal sealed class Bridge
         var quadrant = Models.Split("bridge", "quadrant");
         _marks = Models.With(quadrant.Single(p => p.Material == "night").Mesh, _night.Shading!);
         _quadrant = [.. quadrant.Where(p => p.Material != "night").Select(p => p.Mesh)];
+        (_flask, _jug, _bottle) = (Models.Part("bridge", "flask"), Models.Part("bridge", "jug"), Models.Part("bridge", "bottle"));
+        (_glasses, _clip, _cord) = (Models.Part("bridge", "glasses"), Models.Part("bridge", "clip"), Models.Part("bridge", "cord"));
+        var lamp = Models.Split("bridge", "lamp");
+        _bulb = Models.With(lamp[^1].Mesh, _night.Shading!);
+        _shade = [.. lamp.SkipLast(1).Select(p => p.Mesh)];
     }
 
-    public void Append(Scene scene, Matrix4x4 at, in Panel panel, ReadOnlySpan<Echo> echoes)
+    /// <summary>Hooks in the ceiling: the lamp over the console, the lamp over the chart table, and the cord of a handset.</summary>
+    public static readonly Vector3 Lamp = new(-62.62f, 30.93f, -.86f), Table = new(-70.4f, 30.93f, 4.6f), Cord = new(-62.70f, 30.93f, 1.12f);
+
+    /// <summary>Which way something hangs, in the ship's own frame.</summary>
+    public static Vector3 Down(in Swing before, in Swing now, float blend)
+    {
+        var lean = Vector2.Lerp(before.Lean, now.Lean, blend);
+        return Vector3.Normalize(new(lean.Y, -1, lean.X));
+    }
+
+    public void Append(Scene scene, Matrix4x4 at, in Panel panel, in Unrest before, in Unrest now, float blend, ReadOnlySpan<Echo> echoes)
     {
         void Solid(IEnumerable<Mesh> meshes, Matrix4x4 local, RenderPass pass = RenderPass.Color)
         {
@@ -65,6 +81,34 @@ internal sealed class Bridge
         Solid(_quadrant, throttle);
         Lit(_marks, throttle, new(.2f + .8f * panel.Power));
         Solid(_lever, CreateRotationZ(-panel.Order * .9f) * throttle);
+
+        // What swings.
+        void Hang(Mesh[] meshes, Vector3 hook, Vector3 down, float twist)
+        {
+            var axis = Vector3.Cross(-Vector3.UnitY, down);
+            var lean = axis.Length() is > 1e-4f and var s ? CreateFromAxisAngle(axis / s, MathF.Asin(MathF.Min(s, 1))) : Identity;
+            Solid(meshes, CreateRotationY(twist) * lean * CreateTranslation(hook));
+        }
+        Vector3 over = Down(before.Lamp, now.Lamp, blend), table = Down(before.Table, now.Table, blend), wire = Down(before.Cord, now.Cord, blend);
+        Hang(_shade, Lamp, over, 0);
+        Hang(_shade, Table, table, 1);
+        Hang(_cord, Cord, wire, 2.6f * wire.X + 3.4f * wire.Z);
+        var warm = new Vector4(1.7f, .95f, .38f, 1) * (panel.Power + .004f);
+        foreach (var (hook, down) in new[] { (Lamp, over), (Table, table) })
+        {
+            var axis = Vector3.Cross(-Vector3.UnitY, down);
+            Lit(_bulb, (axis.Length() is > 1e-4f and var s ? CreateFromAxisAngle(axis / s, MathF.Asin(MathF.Min(s, 1))) : Identity) * CreateTranslation(hook), warm);
+        }
+
+        // What rolls and slides.
+        Span<float> z = stackalloc float[Unrest.Rovers];
+        for (int i = 0; i < z.Length; i++) z[i] = float.Lerp(before.Loose[i].At, now.Loose[i].At, blend);
+        Solid(_flask, CreateRotationX(z[0] / .052f) * CreateTranslation(-62.04f, 28.937f, z[0]));
+        Solid(_jug, CreateRotationX(z[1] / .055f) * CreateTranslation(-62.04f, 28.940f, z[1]));
+        var slope = CreateRotationZ(.26f);
+        Solid(_glasses, CreateRotationY(.7f * z[2]) * slope * CreateTranslation(-63.13f, 28.955f, z[2]));
+        Solid(_clip, CreateRotationY(.35f * MathF.Sin(2 * z[3])) * slope * CreateTranslation(-63.16f, 28.945f, z[3]));
+        Solid(_bottle, CreateRotationX(1.6f + .8f * MathF.Sin(z[4] * 2.3f)) * CreateRotationY(.25f * MathF.Sin(z[4] * 1.1f)) * CreateTranslation(-66.6f, 28.12f, z[4]));
 
         // The blades of the middle windows. glass.glsl wipes the drops at the same places.
         const float Wide = 2 * 15.8f / 17;

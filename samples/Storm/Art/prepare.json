@@ -69,6 +69,30 @@
       0,
       0,
       0
+    ],
+    "search": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "searchway": [
+      1,
+      0,
+      0,
+      0.99
+    ],
+    "fire": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "flood": [
+      0,
+      0,
+      0,
+      0
     ]
   },
   "surfaces": {
@@ -148,6 +172,13 @@
     },
     "spray": {
       "source": "spray.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "billows": "3d"
+      }
+    },
+    "air": {
+      "source": "air.glsl",
       "lighting": "unlit",
       "textures": {
         "billows": "3d"

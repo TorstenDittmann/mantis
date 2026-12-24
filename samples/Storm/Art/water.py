@@ -83,6 +83,8 @@ def waves():
     spread = np.where(length > 130, .2, np.where(length > 60, .42, .8))
     turn = np.clip(rng.normal(size=len(length)), -1.6, 1.6) * spread
     turn[:6] = [-.16, .1, -.02, .22, -.3, .34]
+    # An old swell comes from the starboard quarter. It rolls the ship while she holds her bow into the storm.
+    length[4], height[4], turn[4] = 205, 1.8, -1.93
     phase = rng.random(len(length)) * TAU
     rows = [(-np.cos(a) * TAU / l, np.sin(a) * TAU / l, h, f) for l, h, a, f in zip(length, height, turn, phase)]
     print("waves: significant height", 4 * np.sqrt((height ** 2).sum() / 2), "steepness", (height * TAU / length).sum())

@@ -49,7 +49,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + t * 7.31);
     vec2 way = vec2(cos(dawn.w), sin(dawn.w));
     float ahead = dot(normalize(d.xz), way);
-    vec3 dull = mix(vec3(.060, .078, .084), vec3(.020, .027, .031), mood.x) * (.75 + .35 * ahead) + dawn.rgb * (.30 * smoothstep(.35, 1., ahead) + .22 * pow(max(ahead, 0.), 24.));
+    vec3 dull = mix(vec3(.060, .078, .084), vec3(.020, .027, .031), mood.x) * (.75 + .35 * ahead) + dawn.rgb * (.13 * smoothstep(.35, 1., ahead) + .20 * pow(max(ahead, 0.), 24.));
     float left = 1.;
     vec3 sum = vec3(0.);
     for (int n = 0; n < STEPS && left > .02; n++) {
@@ -70,6 +70,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
             vec4 strike = k == 0 ? bolt : bolt2;
             if (strike.w > 0.) lit += strike.w * vec3(.62, .74, 1.) * (.03 + .06 * shade);
         }
+        vec3 lamp = p - search.xyz;
+        float far = length(lamp);
+        lit += search.w * vec3(1., .97, .90) * (.05 + .10 * thick.z + .2 * spray) * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(lamp / far, searchway.xyz)) / (1. + far * far * 1.1e-5);
         // Up under the clouds it is as dark as they are.
         float up = smoothstep(.25, .8, p.y / TOP);
         lit *= mix(1., .42, up);

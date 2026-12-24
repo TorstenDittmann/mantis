@@ -3,16 +3,25 @@
 //
 // Globals. dawn.rgb is the pale gap under the clouds in the direction of dawn.w, a compass angle. mood is how dark the
 // clouds are, how thick the air is, how hard it rains and how strong the wind blows. bolt and bolt2 are lights inside
-// the clouds: a place and a brightness.
+// the clouds: a place and a brightness. search is the searchlight of the ship and searchway where it points, with the cosine of
+// its cone. fire is the burning tanker. flood is how bright the lamps on deck are.
 
 vec3 horizonWay() { return vec3(cos(dawn.w), 0., sin(dawn.w)); }
+
+// A blaze behind the rain colors the air around it.
+vec3 fireLight(vec3 d) {
+    if (fire.w <= 0.) return vec3(0.);
+    vec3 to = fire.xyz - cameraPosition();
+    float far = length(to), near = clamp(dot(normalize(d), to / far), 0., 1.);
+    return vec3(1., .36, .085) * fire.w * (.020 * pow(near, 5.) + .085 * pow(near, 60.) + .11 * pow(near, 700.)) / (1. + far * .0011);
+}
 
 // Light along the horizon, without clouds. Haze has this color.
 vec3 hazeLight(vec3 d) {
     float ahead = dot(normalize(d.xz + 1e-4), horizonWay().xz);
     float wide = smoothstep(.35, 1., ahead);
     vec3 dull = mix(vec3(.060, .078, .084), vec3(.020, .027, .031), mood.x);
-    return dull * (.75 + .35 * ahead) + dawn.rgb * (.30 * wide + .22 * pow(max(ahead, 0.), 24.));
+    return dull * (.75 + .35 * ahead) + dawn.rgb * (.13 * wide + .20 * pow(max(ahead, 0.), 24.)) + fireLight(d);
 }
 
 // What the clouds and the rain do to the light of a strike.
@@ -23,7 +32,7 @@ vec3 strikeLight(vec3 d, float inside) {
         if (s.w <= 0.) continue;
         vec3 to = s.xyz - cameraPosition();
         float near = max(0., dot(d, normalize(to)));
-        c += s.w * vec3(.62, .74, 1.) * (.10 * pow(near, 6.) + .55 * pow(near, 60.) * inside + .03);
+        c += s.w * vec3(.60, .72, 1.) * (.055 * pow(near, 7.) + .10 * pow(near, 40.) + .55 * pow(near, 60.) * inside + .006);
     }
     return c;
 }
@@ -37,7 +46,7 @@ vec3 mirrorSky(vec3 d, float rough) {
     float high = .030 + .05 * max(ahead, 0.), smeared = high + rough;
     float gap = exp(-pow(up / smeared, 1.3)) * high / smeared * smoothstep(.3, 1., ahead);
     vec3 c = mix(hazeLight(d), roof, smoothstep(.0, .22, up));
-    c += dawn.rgb * gap * .75;
+    c += dawn.rgb * gap * 1.3;
     return c + strikeLight(d, .4) * (1. - .5 * up);
 }
 
@@ -62,8 +71,8 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float ahead = dot(normalize(d.xz + 1e-4), way.xz);
     float up = max(d.y, 0.);
     // Clear air far away under the clouds.
-    vec3 behind = haze + dawn.rgb * exp(-pow(up / .085, 1.4)) * smoothstep(-.1, 1., ahead) * 1.35;
-    behind = mix(behind, dawn.rgb * .5 + haze, smoothstep(.02, .3, up) * .5);
+    vec3 behind = haze + dawn.rgb * exp(-pow(up / .085, 1.4)) * smoothstep(-.1, 1., ahead) * 2.6;
+    behind = mix(behind, dawn.rgb * .05 + haze, smoothstep(.02, .3, up) * .5);
     vec3 c = behind;
     if (d.y > -.02) {
         // The clouds bend down with the earth, so their floor meets the horizon.
@@ -90,8 +99,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
                 vec4 s = b == 0 ? bolt : bolt2;
                 if (s.w <= 0.) continue;
                 float r = length((p - s.xyz) * vec3(1., 1.5, 1.));
-                lit += s.w * vec3(.60, .72, 1.) * (1.5 * exp(-r / 230.) + .35 * exp(-r / 900.)) * (.35 + .65 * exp(-dense * 1.5));
+                lit += s.w * vec3(.60, .72, 1.) * (1.7 * exp(-r / 210.) + .22 * exp(-r / 800.)) * (.35 + .65 * exp(-dense * 1.5));
             }
+            if (fire.w > 0.) lit += vec3(1., .36, .085) * fire.w * .075 * exp(-length((p - fire.xyz) * vec3(1., .7, 1.)) / 420.) * (1.2 - h);
             float fogged = 1. - exp(-at * .00011 * (1. + mood.y));
             lit = mix(lit, behind, fogged * .85);
             sum += left * (1. - open) * lit;
@@ -204,6 +214,27 @@ void unlit(inout Unlit u, SurfaceInput i) {
         float spread = max(rough * rough, .012);
         float e = max(dot(fine, half1), 0.);
         water += power * vec3(.62, .74, 1.) * (.05 + .16 * exp((e * e - 1.) / (spread * e * e + 1e-4)) / (spread * 12.));
+    }
+    // The searchlight, the blaze and the lamps on deck.
+    for (int s = 0; s < 2; s++) {
+        vec4 lamp = s == 0 ? search : fire;
+        if (lamp.w <= 0.) continue;
+        vec3 to = lamp.xyz - i.position;
+        float far = length(to);
+        vec3 l = to / far, tint = s == 0 ? vec3(1., .97, .90) : vec3(1., .38, .10);
+        float power = s == 0 ? lamp.w * 1.6 * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(-l, searchway.xyz)) / (1. + far * far * 2.0e-5) : lamp.w * 1.5 / (1. + far * far * 9e-5);
+        if (power < .0004) continue;
+        onFoam += power * tint * (.18 + .82 * max(dot(bump, l), 0.));
+        float e = max(dot(fine, normalize(l + v)), 0.), spread = max(rough * rough, .012);
+        water += power * tint * (.022 + .10 * exp((e * e - 1.) / (spread * e * e + 1e-4)) / (spread * 12.));
+    }
+    if (flood.x > 0.) {
+        vec2 off = i.position.xz - hull.xy;
+        float along = dot(off, hull.zw), beside = abs(dot(off, vec2(-hull.w, hull.z)));
+        float near = length(vec2(max(abs(along + 5.) - 70., 0.), max(beside - 15., 0.)));
+        float spill = flood.x * exp(-near / 17.);
+        onFoam += spill * vec3(1., .72, .42);
+        water += spill * vec3(.05, .048, .034);
     }
     vec3 c = mix(water, vec3(.80, .85, .86) * onFoam, white);
 

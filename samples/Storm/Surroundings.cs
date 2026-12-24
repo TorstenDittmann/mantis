@@ -107,15 +107,15 @@ internal sealed class Surroundings
             float far = Vector2.Distance(middle, new(eye.X, eye.Z));
             foreach (var mesh in far < 330 ? _rock : _pebble) scene.Batches.Add(new(mesh, rocks) { StaticTransforms = true, Passes = far < 330 ? RenderPass.Both : RenderPass.Color });
         }
-        foreach (var mesh in _cap) scene.Batches.Add(new(mesh, mesh.Shading is null ? _caps : [.. _caps.Select(c => c with { Color = new(5, 3.6f, 2, 1) })]) { StaticTransforms = true });
+        foreach (var mesh in _cap) scene.Batches.Add(new(mesh, mesh.Shading is null ? _caps : [.. _caps.Select(c => c with { Color = new(9, 6.2f, 3.2f, 1) })]) { StaticTransforms = true });
         Instance[] here = [new(Identity, Vector4.One)];
         foreach (var mesh in _island) scene.Batches.Add(new(mesh, here));
-        foreach (var mesh in _town) scene.Batches.Add(new(mesh, mesh.Shading is null ? here : [new(Identity, new(3.2f, 3.2f, 3.2f, 1))]));
+        foreach (var mesh in _town) scene.Batches.Add(new(mesh, mesh.Shading is null ? here : [new(Identity, new(8, 7.2f, 5.8f, 1))]));
         var quays = new Instance[9];
         for (int i = 0; i < quays.Length; i++) quays[i] = new(CreateTranslation(4420 + 40 * i, 0, 78), Vector4.One);
         foreach (var mesh in _quay) scene.Batches.Add(new(mesh, quays));
         Instance[] cranes = [new(CreateTranslation(4490, 0, 78), Vector4.One), new(CreateTranslation(4590, 0, 78), Vector4.One), new(CreateTranslation(4690, 0, 78), Vector4.One)];
-        foreach (var mesh in _crane) scene.Batches.Add(new(mesh, mesh.Shading is null ? cranes : [.. cranes.Select(c => c with { Color = new(9, 8, 6.4f, 1) })]));
+        foreach (var mesh in _crane) scene.Batches.Add(new(mesh, mesh.Shading is null ? cranes : [.. cranes.Select(c => c with { Color = new(16, 14, 11, 1) })]));
         foreach (var crane in cranes) lamps.Add(LocalLight.Spot(crane.Model.Translation + new Vector3(0, 48, -8), new Vector3(1, .88f, .7f) * 2600, 130, -Vector3.UnitY, .5f, 1.05f, shadows: false) with { Scatter = .6f });
         for (int i = 0; i < 2; i++)
         {

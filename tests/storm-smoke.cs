@@ -30,12 +30,13 @@ return await Check.Run(async () =>
         (bowIn, heel) = (Math.Max(bowIn, ship.BowDepth), Math.Max(heel, Math.Abs(ship.Heel)));
         foreach (var e in game.Events)
         {
-            // Light arrives at once. Sound takes a second for 343 meters.
+            // Light arrives at once. Sound takes a second for 343 meters, and in a tick the ship comes a little closer to it.
             if (e.Kind != "thunder") continue;
             int shape = int.Parse(e.ObjectId.Split('-')[1]);
-            var stroke = Storm.In((shape - 3) / 7)!.Value;
+            var stroke = game.Now.Sky[shape % Storm.Kept];
+            Check.Equal(shape, stroke.Shape);
             double late = Vector2.Distance(stroke.Place, game.Now.Ship.Place) / 343 * 60;
-            Check.That(Math.Abs(game.Now.Clock - stroke.At - late) < 1.01, (game.Tick, stroke, late));
+            Check.That(Math.Abs(game.Now.Clock - stroke.At - late) < 1.1, (game.Tick, stroke, late));
         }
     }
     Watch(pilot);
@@ -139,7 +140,7 @@ return await Check.Run(async () =>
     }
     if (args.Contains("--headless")) return;
 
-    // The wave ahead of the bow with the burning tanker behind it, waterspouts, the deck by torchlight and the harbour at dawn.
+    // The wave ahead of the bow with the burning tanker behind it, waterspouts, the deck by torchlight and the harbour before dawn.
     int[] shots = [3560, 10900, struck + 1400, home + 400];
     using var scratch = new RenderProbe.Scratch("mantis-storm-");
     var output = RenderProbe.OutDirectory([.. args], "tests/storm-smoke.cs");

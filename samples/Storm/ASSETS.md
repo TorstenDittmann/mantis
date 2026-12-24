@@ -6,7 +6,7 @@ The ship, the containers, the bridge, the tanker, the harbour, the town and the 
 
 | Use | Models |
 | --- | --- |
-| Bridge | `binder_notebook`, `binoculars`, `clipboard`, `desk_lamp_arm_01`, `fire_alarm`, `korean_fire_extinguisher_01`, `life_jacket`, `modified_thermos`, `plastic_thermos`, `seadogs_compass`, `wall_clock` |
+| Bridge | `binder_notebook`, `binoculars`, `clipboard`, `desk_lamp_arm_01`, `fire_alarm`, `hanging_industrial_lamp`, `korean_fire_extinguisher_01`, `life_jacket`, `modified_thermos`, `plastic_thermos`, `seadogs_compass`, `wall_clock` |
 | Breaker, buoys and breakwaters | `power_box_01`, `lateral_sea_marker`, `namaqualand_boulder_03` |
 
 | Surface | Textures |

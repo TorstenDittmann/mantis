@@ -45,6 +45,10 @@ public struct Crossing
     /// <summary>One bit for each line that has been said.</summary>
     public uint Heard;
     public float Shake;
+    /// <summary>The last strokes of lightning, and how many there were in all.</summary>
+    public Strokes Sky;
+    public int Struck;
+    public Unrest Unrest;
     /// <summary>The angle at which the rudder is stuck in the dark.</summary>
     public float Drift;
 }

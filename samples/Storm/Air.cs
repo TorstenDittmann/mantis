@@ -16,7 +16,7 @@ public readonly record struct Mood(Vector3 Dawn, float Gap, float Dark, float Th
     {
         float ahead = Vector3.Dot(Vector3.Normalize(new(d.X + 1e-4f, 0, d.Z + 1e-4f)), Way);
         var dull = Vector3.Lerp(new(.060f, .078f, .084f), new(.020f, .027f, .031f), Dark);
-        return dull * (.75f + .35f * ahead) + Dawn * (.30f * Sea.Smooth(.35f, 1, ahead) + .22f * MathF.Pow(MathF.Max(ahead, 0), 24));
+        return dull * (.75f + .35f * ahead) + Dawn * (.13f * Sea.Smooth(.35f, 1, ahead) + .20f * MathF.Pow(MathF.Max(ahead, 0), 24));
     }
 
     /// <summary>mirrorSky in Art/storm.glsl, without strikes.</summary>
@@ -26,7 +26,7 @@ public readonly record struct Mood(Vector3 Dawn, float Gap, float Dark, float Th
         var roof = Vector3.Lerp(new(.075f, .094f, .100f), new(.0165f, .0215f, .0240f), Dark);
         float ahead = Vector3.Dot(Vector3.Normalize(new(d.X + 1e-4f, 0, d.Z + 1e-4f)), Way), high = .030f + .05f * MathF.Max(ahead, 0);
         float gap = MathF.Exp(-MathF.Pow(d.Y / high, 1.3f)) * Sea.Smooth(.3f, 1, ahead);
-        return Vector3.Lerp(Haze(d), roof, Sea.Smooth(0, .22f, d.Y)) + Dawn * (gap * .75f);
+        return Vector3.Lerp(Haze(d), roof, Sea.Smooth(0, .22f, d.Y)) + Dawn * (gap * 1.3f);
     }
 
     public EnvironmentMap Bake()

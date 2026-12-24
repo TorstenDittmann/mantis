@@ -137,6 +137,8 @@ internal sealed class Overlay
         // Cargo and hull.
         float y = 50;
         int left = game.Cargo.Aboard, lost = game.Cargo.Loaded - left;
+        // The lamp that swings from the ceiling can come behind it.
+        _hud.Panel(new(26, y - 27, TextWidth($"{left}", 42) + TextWidth($"OF {game.Cargo.Loaded} CONTAINERS", 15) + 36, now.Hull < 99.5f ? 84 : 52), new(new(0, .01f, .015f, .42f), Radius: 8));
         var size = Say(40, y - 20, $"{left}", 42, White, 0, true);
         Say(48 + size.X, y + 1, $"OF {game.Cargo.Loaded} CONTAINERS", 15, Soft, 0, true);
         if (now.Hull < 99.5f)

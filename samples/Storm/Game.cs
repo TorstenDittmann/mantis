@@ -58,7 +58,7 @@ public sealed partial class ProjectGame() : CommandGame(96)
         {
             IntroLeft = Crossing.Intro, Hull = 100, Power = true, Lever = .85f,
             Ship = new() { Ahead = 11, Engine = .85f, Place = new(-60, 0) },
-            Walker = new() { Feet = Walker.Wheel, AtHelm = true }
+            Walker = new() { Feet = Walker.Wheel, AtHelm = true }, Unrest = Unrest.Start()
         };
         Cargo.Load();
         Piloted = false;
@@ -107,6 +107,7 @@ public sealed partial class ProjectGame() : CommandGame(96)
 
         Look(command);
         Use(command);
+        Weather();
         Story();
         Walls();
         Move(command, Steer(command));
@@ -236,11 +237,63 @@ public sealed partial class ProjectGame() : CommandGame(96)
         if (stage != Stage.Home) Save();
     }
 
+    /// <summary>Lightning falls, and thunder arrives as late as its distance asks.</summary>
+    private void Weather()
+    {
+        ref var now = ref Now;
+        var ship = now.Ship;
+        for (int i = 0; i < Storm.Kept; i++)
+        {
+            var stroke = now.Sky[i];
+            if (!Storm.Arrives(stroke, now.Clock, Before.Ship.Place, ship.Place)) continue;
+            Emit(new("thunder", $"stroke-{stroke.Shape}"));
+            // Close ones go through the ship.
+            float near = Sea.Smooth(950, 300, Vector2.Distance(stroke.Place, ship.Place));
+            if (near <= 0 || stroke.Hidden) continue;
+            now.Shake = MathF.Max(now.Shake, .55f * near);
+            if (!now.Walker.OnDeck) Emit(new("rattle", "windows"));
+        }
+        now.Unrest.Search(now.Clock, WallBearing);
+        if (now.Stage == Stage.Lost) return;
+        float x = ship.Place.X, calm = Sea.Smooth(3500, 4100, x);
+        float busy = now.Stage switch { Stage.Open => .55f, Stage.Wrecks => .58f, Stage.Spouts => .64f, Stage.Dark => .70f, Stage.Mouth => .64f - .36f * calm, _ => .2f };
+        if (Storm.Due(now.Clock, busy) is { } due) Strike(ship.Place + To(ship.Heading + due.Bearing) * (due.Far + 2200 * calm), due.Power * (1 - .35f * calm), due.Hidden);
+        if (now.IntroLeft > 0 && now.Clock is 62 or 285 or 500) Strike(ship.Place + To(ship.Heading + (now.Clock == 285 ? 2.6f : .25f)) * 620, 1, false);
+
+        // Lightning behind a wall of water shows how high it is.
+        Behind(now.First, now.FirstAt, now.Clock);
+        Behind(now.Second, now.SecondAt, now.Clock);
+        void Behind(in Rogue wall, int at, int clock)
+        {
+            if (wall.Height <= 0 || Now.Stage == Stage.Dark || clock - at is not (90 or 500 or 930 or 1190)) return;
+            float left = Vector2.Dot(wall.Way, ship.Place) - wall.Crest;
+            Strike(ship.Place - wall.Way * (MathF.Max(left, 0) + 420) + new Vector2(-wall.Way.Y, wall.Way.X) * (clock - at == 500 ? 190 : -70), 1.1f, false);
+        }
+        if (now.Stage == Stage.Dark && now.Walker.OnDeck && now.NextWave - now.Clock is 430 or 95) Strike(ship.Place - now.First.Way * 700, 1, false);
+        // Behind the nearest waterspout ahead.
+        if (now.Stage != Stage.Spouts || (now.Clock - now.StageAt) % 260 != 40) return;
+        float best = 700;
+        Vector2 to = default;
+        for (int i = 0; i < Spouts.Count; i++)
+        {
+            var off = Spouts.Place(i, now.Clock) - ship.Place;
+            if (off.Length() is var d && d < best && Vector2.Dot(off, ship.Way) > .25f * d) (best, to) = (d, off / d);
+        }
+        if (best < 700) Strike(ship.Place + to * (best + 480), 1, false);
+
+        static Vector2 To(float angle) => new(Sea.Cos(angle), Sea.Sin(angle));
+    }
+
+    private void Strike(Vector2 place, float power, bool hidden)
+    {
+        Now.Struck++;
+        Now.Sky[Now.Struck % Storm.Kept] = new(Now.Clock, place, power, Now.Struck, hidden);
+    }
+
     /// <summary>The stages follow the way that the ship has made.</summary>
     private void Story()
     {
         ref var now = ref Now;
-        if (Storm.Heard(now.Clock, now.Ship.Place) is { } stroke) Emit(new("thunder", $"stroke-{stroke.Shape}"));
         float x = now.Ship.Place.X, since = (now.Clock - now.StageAt) * Moment;
         if (now.Clock == 90) Say(Line.Island);
         if (now.Clock == 420) Say(Line.Cargo);
@@ -382,6 +435,10 @@ public sealed partial class ProjectGame() : CommandGame(96)
         }
         now.Sheet = MathF.Max(now.Sheet - (now.Walker.OnDeck ? .55f : .38f) * Moment, now.Walker.OnDeck ? 0 : hit);
         now.Shake = MathF.Max(0, now.Shake - .9f * Moment);
+        now.Unrest.Advance(now.Ship, Before.Ship, MathF.Max(0, now.Shake - Before.Shake), out int knocks);
+        if (!now.Walker.OnDeck)
+            for (int i = 0; i < Unrest.Rovers; i++)
+                if ((knocks >> i & 1) != 0) Emit(new("knock", i.ToString()));
         foreach (var blow in Cargo.Blows)
         {
             if (blow.Kind == BlowKind.Hull)
@@ -500,7 +557,8 @@ public sealed partial class ProjectGame() : CommandGame(96)
                     ["x"] = R(now.Walker.Feet.X), ["y"] = R(now.Walker.Feet.Y), ["z"] = R(now.Walker.Feet.Z), ["yaw"] = R(now.Walker.Yaw), ["helm"] = now.Walker.AtHelm,
                     ["deck"] = now.Walker.OnDeck, ["falls"] = now.Falls, ["reach"] = Within.ToString()
                 },
-                ["cargo"] = new JsonObject { ["loaded"] = Cargo.Loaded, ["aboard"] = Cargo.Aboard, ["loose"] = Cargo.Loose }
+                ["cargo"] = new JsonObject { ["loaded"] = Cargo.Loaded, ["aboard"] = Cargo.Aboard, ["loose"] = Cargo.Loose },
+                ["unrest"] = new JsonObject { ["strokes"] = now.Struck, ["lamp"] = R(now.Unrest.Lamp.Lean.X, 3), ["sway"] = R(now.Unrest.Sway.Z, 3), ["flask"] = R(now.Unrest.Loose[0].At), ["beam"] = R(now.Unrest.Beam, 3) }
             };
         }
     }
