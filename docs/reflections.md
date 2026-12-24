@@ -65,11 +65,15 @@ After `ResetHistory()`, which the templates call after a replay seek, the next f
 
 A plain cube map places everything at one distance. Live reflections also keep distances. The lit shader follows the mirror ray through them, so a car is reflected where it stands and touches the ground at its wheels. The probe sees only one side of a thing. The shader assumes that things are about as deep as they are wide, up to a meter, and shows the visible side for the hidden one. Reflections in rough surfaces read blurred pictures, and are sharper close to the thing they show.
 
+The pixels of a probe are larger than those of the picture, so edges in a mirror-like surface show steps. With [temporal anti-aliasing](temporal-antialiasing.md) the rays vary by about one of these pixels from frame to frame, and the edges become smooth. Nothing is known about what a thing hides from the probe. A ray that ends there shows a blurred picture of what is beside the thing.
+
+For a floor that people see from one side, place the center low over the floor on the side of the camera. It then sees things from below, as the floor does, and little hides behind them.
+
 ### Cost
 
 Scenes without live reflections run the same programs as before and draw nothing for them.
 
-A frame draws its faces like small [camera views](camera-views.md), with draws only for batches that a face sees. Each frame that draws a face also blurs that probe once in a compute pass. Lit pixels inside a box take up to 40 steps through the distances and read the pictures twice. Outside the boxes a pixel pays only a comparison.
+A frame draws its faces like small [camera views](camera-views.md), with draws only for batches that a face sees. Each frame that draws a face also blurs that probe once in a compute pass. Lit pixels inside a box take up to 56 steps through the distances, most of them where the ray comes close to something, and read the pictures twice. Outside the boxes a pixel pays only a comparison.
 
 One probe takes 3.3 MB at size 128 without MSAA and HDR, plus 1.4 MB in the environment image. `NativeHost.LiveReflectionBytes` and the profile's `liveReflections.bytes` report the first number. `LiveReflectionFaces` and `LiveReflectionAge` report the faces of the last frame and the age of the oldest one. The browser profile has them as `liveReflections` with `probes`, `faces`, `scenery`, `age` and `bytes`.
 

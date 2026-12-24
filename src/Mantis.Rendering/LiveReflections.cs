@@ -100,7 +100,7 @@ public sealed class LiveReflection
         }
     }
 
-    // The uniform block: the number of probes, then for each its center and blend, its extents and intensity, and its
+    // The uniform block: the number of probes and the frame of temporal anti-aliasing, which the host adds, then for each its center and blend, its extents and intensity, and its
     // place in the atlas and face size.
     internal const int Floats = 4 * (1 + 3 * Limit);
 
