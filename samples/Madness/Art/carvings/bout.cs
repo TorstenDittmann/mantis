@@ -14,7 +14,7 @@ for (; !game.Over && tick < most * 3600; tick++)
     if (args.Contains("--where") && tick % 60 == 0) Console.WriteLine($"{Time(tick)}   {game.Where(world)}");
     if (game.Stage != stage || game.Falls != falls) { if (stage >= 0) Sum(); (stage, falls, began) = (game.Stage, game.Falls, tick); Console.WriteLine($"{Time(tick)}  stage {stage}, falls {falls}"); }
     world.Cues.Clear(); world.Advance(world.Role.Guide(world));
-    foreach (var cue in world.Cues) { counts[cue.Name] = counts.GetValueOrDefault(cue.Name) + 1; if (all || cue.Name is "headless" or "gate" or "banish" or "drown" or "divide" or "keystone" or "crush" or "goal" or "fallen" or "history") Console.WriteLine($"{Time(tick)}      {cue.Name} {cue.Who} {cue.What}{(cue.Name == "goal" ? world.Goal?.Text : "")}"); }
+    foreach (var cue in world.Cues) { counts[cue.Name] = counts.GetValueOrDefault(cue.Name) + 1; if (all || cue.Name is "placed" or "shaped" or "splash" or "fall-back" or "spring" or "burn" or "wound" or "headless" or "gate" or "banish" or "drown" or "divide" or "keystone" or "crush" or "goal" or "fallen" or "history") Console.WriteLine($"{Time(tick)}      {cue.Name} {cue.Who} {cue.What}{(cue.Name == "goal" ? world.Goal?.Text : "")}"); }
 }
 Sum(); Console.WriteLine($"{Time(tick)}  {(game.Over ? "over" : $"NOT OVER, hero at {world.Hero.Feet - Memory.Rebellion:0.0}")}, {game.Falls} falls"); return game.Over ? 0 : 1;
 void Sum() { Console.WriteLine($"          {Time(tick - began)}: {string.Join(", ", counts.Where(c => c.Key is not ("glide" or "goal")).Select(c => $"{c.Key} {c.Value}"))}, life {game.Life:0.00}"); counts.Clear(); }

@@ -26,7 +26,7 @@ internal abstract class History(Vector3 origin) : Role
     /// <summary>Whether this history gives the player the disturbance.</summary>
     protected virtual bool Armed => true;
     protected const float Tall = 2.25f;
-    private int _wait, _rest, _swoop, _cool, _hurt, _stride; private Vector3 _dash, _knock; private float _eye = Tall, _lean;
+    private int _wait, _rest, _swoop, _cool, _hurt, _stride; private Vector3 _dash, _knock, _drift; private float _eye = Tall, _lean;
     /// <summary>Where the last shots went, for the picture.</summary>
     protected readonly List<(Vector3 From, Vector3 To, int At)> Rays = [];
     protected int Clock { get; private set; }
@@ -42,7 +42,7 @@ internal abstract class History(Vector3 origin) : Role
     protected abstract PlayerCommand Think(World world);
 
     public override void Begin(World world) { world.Hero.Lit = false; Enter(world, Studio.History?.Split(':') is [_, var at] ? int.Parse(at) : 0); }
-    protected void Enter(World world, int stage) { (Stage, Since, Life, Charge, Down, _knock, _swoop) = (stage, 0, 1, 5, -1, default, 0); if (stage >= Stages) { Over = true; return; } Set(world, stage); }
+    protected void Enter(World world, int stage) { (Stage, Since, Life, Charge, Down, _knock, _drift, _swoop, _hurt) = (stage, 0, 1, 5, -1, default, default, 0, 0); if (stage >= Stages) { Over = true; return; } Set(world, stage); }
     protected void Next(World world) { world.Say("history", world.Hero.Eye, strength: (Stage + 1f) / Stages, what: GetType().Name.ToLowerInvariant()); Enter(world, Stage + 1); }
     protected void Stand(World world, Vector3 at, double yaw) { world.Hero.Place(world, O + at, yaw); _eye = Tall; world.Hero.Eye = world.Hero.Feet + new Vector3(0, Tall, 0); }
 
@@ -62,7 +62,7 @@ internal abstract class History(Vector3 origin) : Role
     }
 
     // It glides rather than walks, and its wings carry it aside when something comes.
-    private void Move(World world, in PlayerCommand command)
+    protected virtual void Move(World world, in PlayerCommand command)
     {
         var hero = world.Hero; var body = hero.Capsule!; var (s, c) = SinCos(hero.Yaw); float x = (float)command.MoveX, y = (float)command.MoveY, long_ = MathF.Max(1, MathF.Sqrt(x * x + y * y)); x /= long_; y /= long_;
         var way = new Vector3(s * y + c * x, 0, -c * y + s * x); if (_cool > 0) _cool--; if (_swoop > 0) _swoop--;
@@ -71,6 +71,16 @@ internal abstract class History(Vector3 origin) : Role
         _lean += ((_swoop > 0 ? (float)(_dash.X * c + _dash.Z * s) * .13f : x * .025f) - _lean) * .12f; hero.Roll = _lean; _eye += (Tall - (_swoop > 0 ? .5f : 0) - _eye) * .15f; hero.Eye = hero.Feet + new Vector3(0, _eye + SinCos(Clock * .045).Sin * .035f, 0);
         if (hero.Speed > 1 && ++_stride % 34 == 0) world.Say("glide", hero.Feet, Vector3.UnitY, .5f, "hero");
     }
+    /// <summary>Go where the eyes look, in water or in air, with some drift. <paramref name="keep"/> holds the body inside the place, measured from the origin.</summary>
+    protected void Swim(World world, in PlayerCommand command, float pace, float hold, Func<Vector3, Vector3> keep)
+    {
+        var hero = world.Hero; var (s, c) = SinCos(hero.Yaw); float x = (float)command.MoveX, y = (float)command.MoveY, long_ = MathF.Max(1, MathF.Sqrt(x * x + y * y)); x /= long_; y /= long_; var way = Scale(hero.Forward, y) + Scale(new Vector3(c, 0, s), x); if (_cool > 0) _cool--; if (_swoop > 0) _swoop--;
+        if ((command.Pressed & (PlayerButtons.Jump | PlayerButtons.Sprint)) != 0 && _cool == 0) { _dash = Length(way) > .2f ? Scale(way, 1 / Length(way)) : hero.Forward; (_swoop, _cool) = (24, 70); world.Say("swoop", hero.Eye, _dash, 1, "hero"); }
+        _drift = Exact.Lerp(_drift, Scale(way, pace), hold); var go = _drift + Scale(_dash, _swoop > 0 ? pace * 2 * (_swoop / 24f) : 0) + _knock; _knock = Scale(_knock, .93f); var at = keep(hero.Eye - O + Scale(go, World.Dt)) + O; hero.Speed = Length(at - hero.Eye) / World.Dt; hero.Grounded = false; hero.Eye = at; hero.Feet = at - new Vector3(0, Tall, 0);
+        _lean += (x * .10f - _lean) * .07f; hero.Roll = _lean; if (hero.Speed > 1 && ++_stride % 50 == 0) world.Say("glide", hero.Feet, Vector3.UnitY, .5f, "hero");
+    }
+    /// <summary>Put the player into open water or air, where there is no floor.</summary>
+    protected void Hang(World world, Vector3 eye, double yaw, double pitch = 0) { var hero = world.Hero; hero.Place(world, O + eye, yaw); hero.Pitch = pitch; hero.Eye = O + eye; hero.Feet = hero.Eye - new Vector3(0, Tall, 0); }
     private void Weapon(World world, in PlayerCommand command)
     {
         Calls = (command.Held & PlayerButtons.Aim) != 0; if (Calls && Clock % 45 == 0) world.Say("call", world.Hero.Eye, world.Hero.Forward, 1, "hero"); if (!Armed) return;
@@ -123,7 +133,7 @@ internal abstract class History(Vector3 origin) : Role
 /// <summary>The places of the four histories. They lie far below the halls, where nobody sees them.</summary>
 internal sealed class Memory : Place
 {
-    public static readonly Vector3 Rebellion = new(1200, -200, 0);
+    public static readonly Vector3 Rebellion = new(1200, -200, 0), Coming = new(2400, -200, 0), Wars = new(3600, -200, 0), Cold = new(4800, -200, 0);
     public override void Lay(World world, Level level) => MantisProject.Rebellion.Lay(level, Rebellion);
     public override void Tick(World world) { if (Studio.History is { } which && world.Tick == 2 && world.Role is Walk) world.Be(new Remember(which.Split(':')[0])); }
 }
