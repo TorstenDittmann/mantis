@@ -5,8 +5,8 @@ namespace MantisProject;
 /// <param name="Who">Who speaks, as for <see cref="Person"/>, "radio-lake" for a voice on the wireless, "book" for what Dyer writes later, "elder" for a thought of an Old One, or "whistle" for the four notes.</param>
 internal sealed record Line(string Id, string Who, string Text)
 {
-    /// <summary>How long it takes. Sound puts the length of the recording here.</summary>
-    public float Seconds { get; set; } = MathF.Max(1.3f, .6f + Text.Length / 15f);
+    /// <summary>How long it takes: as long as its recording, which ends in a second of silence, or a guess where there is none.</summary>
+    public float Seconds => Takes.Get("say_" + Id) is { } clip ? MathF.Max(.6f, clip.Duration - 1) : MathF.Max(1.3f, .6f + Text.Length / 15f);
     /// <summary>How it is said, for the one who records it.</summary>
     public string How { get; init; } = "";
     /// <summary>What is answered. Whoever says the first line of an exchange gets all of it.</summary>
@@ -47,6 +47,8 @@ internal sealed class Talk
     public bool Hushed => _next.Count == 0 && (Now == null || Passing);
     /// <summary>Ticks since anybody spoke.</summary>
     public int Silence => _quiet;
+    /// <summary>What was said last, for the notebook.</summary>
+    public Queue<Line> Last { get; } = new();
 
     public void Add(World world, Line line)
     {
@@ -58,7 +60,7 @@ internal sealed class Talk
     public bool Murmur(Line line) { if (Now != null || _next.Count > 0) return false; foreach (var part in line.All) _aside.Enqueue(part); return true; }
     public void Quiet() { _next.Clear(); _aside.Clear(); (Now, Since, Passing, _quiet) = (null, 0, false, 0); _asides.Reset(); }
     /// <summary>Forget what was said, for a new game.</summary>
-    public void Forget() { Quiet(); _told.Clear(); _again = false; }
+    public void Forget() { Quiet(); _told.Clear(); Last.Clear(); _again = false; }
     /// <summary>The player comes back to this beat after a fall.</summary>
     public void Return() => (_again, _back) = (true, true);
     /// <summary>A beat begins. What was said in it before a fall counts only until the next one.</summary>
@@ -70,7 +72,7 @@ internal sealed class Talk
         Since++; _quiet = Now == null ? _quiet + 1 : 0; _asides.Tick(world, this);
         if (Now != null && Since < Now.Seconds * 60 + (_next.Count > 0 || _aside.Count > 0 ? Pause : 0)) return;
         if (Now != null) _told.Add(Now.Id); bool main = _next.TryDequeue(out var line); if (main) _aside.Clear(); else _aside.TryDequeue(out line);
-        (Now, Passing) = (line, !main); if (line == null) return; Since = 0;
+        (Now, Passing) = (line, !main); if (line == null) return; Since = 0; Last.Enqueue(line); if (Last.Count > 6) Last.Dequeue();
         Being? by = null; foreach (var being in world.Beings) if (being.Id == line.Who) by = being; world.Say("line", by?.Head ?? world.Hero.Eye, who: line.Who, what: line.Id);
     }
 }

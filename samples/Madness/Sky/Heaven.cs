@@ -3,29 +3,107 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
-/// <summary>Light, air and the finish of the picture. A plain first version that follows <see cref="World.Air"/>. Sky makes it the Antarctic.</summary>
+/// <summary>Light, air, weather and the finish of the picture. It follows <see cref="World.Air"/>, and <see cref="Palette"/> says how each chapter looks.</summary>
 internal sealed class Heaven
 {
-    // Seventy degrees south in December: the sun goes round and never sets.
-    private static readonly DaySky Sky = new(new DaySkySettings { Latitude = -66, DayOfYear = 356, Ground = new(.72f, .76f, .82f), MaxExposure = 1.4f });
-    private static readonly EnvironmentMap Night = EnvironmentMap.Bake(16, 8, [.. Enumerable.Repeat(new Vector3(.004f, .0045f, .005f), 128)]);
+    /// <summary>The picture is one frame taken for review, so nothing may rely on the frames before it.</summary>
+    private static readonly bool Still = (Studio.Stage != null || Studio.Eye != null) && Environment.GetEnvironmentVariable("MAD_STILL") != "0";
+    /// <summary>What the picture needs. A game that only counts ticks never makes it.</summary>
+    private sealed class Kit
+    {
+        /// <summary>Values that every surface function of the game can read, see Art/recipes/sky.json.</summary>
+        public readonly MaterialGlobals Shared = Stock.Core.CreateGlobals(); public readonly ScreenEffect Film = Stock.Core.Screen("sky_film").CreateEffect(); public readonly Mesh Box = Geometry.Cube; public readonly Flurry Flurry = new(); public readonly Drifts Drifts = new();
+        public readonly ShaderMaterial Dome = Stock.Core.Surface("sky_dome").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false }).With("vapour", new TextureMap(Weave.Clouds(512), Anisotropy: 8));
+        public Kit(Tracks tracks) { Shared.SetTexture("crust", new TextureMap(Weave.Crust(512), Anisotropy: 8)); Shared.SetTexture("tread", tracks.Map); }
+    }
+    private Kit Tools => field ??= new(Tracks);
+    public Tracks Tracks { get; } = new();
+    private Mist Mist { get; } = new();
+    private Breath Breath { get; } = new();
+
+    // How far the wind has carried the air since the chapter began. It adds up tick by tick, so a gust moves snow without a jump.
+    private Vector3 _gone, _before; private Level? _level; private Vector3 _wind;
+    // The light that skies throw on things takes a few milliseconds to work out, so it follows in steps on another thread.
+    private (int, int, int) _state = (-1, 0, 0); private EnvironmentMap? _around; private Task<EnvironmentMap>? _next; private (int, int, int) _wanted;
+
+    /// <summary>After every tick: wind, and what was pressed into the snow.</summary>
+    public void Tick(World world)
+    {
+        if (_level != world.Level) { _level = world.Level; Tracks.Clear(); }
+        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; Tracks.Tick(world); Mist.Tick(world); Breath.Tick(world, _wind);
+    }
+
+    private EnvironmentMap Around(in Air air)
+    {
+        var state = ((int)MathF.Round(Math.Clamp(air.SunHeight, 0, 60)), (int)MathF.Round(air.Cloud * 10), (int)MathF.Round(air.Snow * 10)); if (_around != null && state == _state) return _around;
+        if (_around == null || Still) { (_state, _next) = (state, null); return _around = Make(state); }
+        if (_next is { IsCompleted: true }) { (_around, _state, _next) = (_next.Result, _wanted, null); if (state == _state) return _around; }
+        if (_next == null) { _wanted = state; if (OperatingSystem.IsBrowser()) (_around, _state) = (Make(state), state); else _next = Task.Run(() => Make(state)); }
+        return _around;
+        static EnvironmentMap Make((int Height, int Cloud, int Snow) s) => Firmament.At(new Air { SunHeight = s.Height, Cloud = s.Cloud / 10f, Snow = s.Snow / 10f }).Bake();
+    }
 
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
-        // The hour of the morning at which the sun stands about as high as it should.
-        var air = world.Air; var sky = Sky.At(3 + Math.Clamp(air.SunHeight, 0, 46) / 5.2, new SkyWeather(Clouds: air.Cloud));
-        scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(0, 1, 0, 1), default, default); scene.SunShadows = new SunShadows { Distance = 120 };
-        scene.Atmosphere = new Atmosphere { Density = .0002f + .05f * air.Mist * air.Mist + .03f * air.Snow * air.Snow, Distance = 300 };
-        if (air.Deep < .5f) { sky.Apply(scene); return; }
-        // Nothing of the sky arrives in the deep. Only lamps do.
-        scene.SunLight = default; scene.Environment = new EnvironmentLighting(Night); scene.HdrExposure = 1; scene.ClearColor = new(.001f, .001f, .0015f, 1); scene.Atmosphere = scene.Atmosphere with { Ambient = new(.0004f), SunIntensity = 0 };
+        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
+        var gone = Vector3.Lerp(_before, _gone, sight.Blend);
+
+        // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
+        var flat = sky.Ground / .82f; float bright = Vector3.Dot(flat, new(.2126f, .7152f, .0722f)), stops = MathF.Log2(.74f / bright) * .78f; stops = float.Lerp(stops, .15f, deep) + script.Stops - .5f * Math.Clamp((air.Snow - .15f) / .6f, 0, 1) * (1 - deep);
+        scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; scene.ClearColor = new(sky.Horizon * day, 1);
+        scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toSun, 60), new(sight.Eye, sight.Seconds), new(toSun, 1), default, default);
+        scene.SunShadows = new SunShadows { Cascades = detail == 0 ? 3 : 4, Distance = detail == 0 ? 80 : 160, Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = 220, SplitBlend = .85f, ReuseTiles = true };
+        scene.Environment = new EnvironmentLighting(Around(air), -MathF.Atan2(toSun.Z, toSun.X), MathF.Max(.004f, day));
+
+        float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
+        scene.Atmosphere = new Atmosphere
+        {
+            Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 5200, Distance = Math.Clamp(5 / thick, 40, 60000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 64 : detail == 0 ? 12 : 0,
+            Ambient = mean * (day * (storm ? 1.02f : .80f)) + new Vector3(.0005f, .0006f, .0007f) * deep, SunIntensity = day * (storm ? .5f : .30f), LocalLights = deep > .5f ? .7f : curtains ? 2.5f : .35f,
+        };
+
+        // For everybody's surface functions.
+        var shared = Tools.Shared; scene.Globals = shared; float speed = Gale.Speed(air); var way = speed > .01f ? air.Wind / speed : new Vector2(1, 0);
+        shared["sunward"] = new(toSun, sky.Open * (1 - deep)); shared["sunshine"] = new(sky.Sun * day, deep); shared["skylight"] = new(mean * day, Math.Clamp((-air.Cold - 2) / 30, 0, 1));
+        shared["windborne"] = new(gone.X, air.Drift * (1 - deep), gone.Z, air.Snow * (1 - deep)); shared["breeze"] = new(way.X, way.Y, speed, gust); Tracks.Update(sight.Eye); shared["treadat"] = new(1 / Tracks.Span, 1, sight.Eye.X, sight.Eye.Z);
+
+        if (deep < .999f)
+        {
+            var dome = Tools.Dome.With("zenith", new Vector4(sky.Zenith * day, air.Cloud)).With("horizon", new Vector4(sky.Horizon * day, sky.Open)).With("glow", new Vector4(sky.Glow * day, Math.Clamp((-air.Cold - 8) / 22, 0, 1) * (.35f + .65f * Math.Clamp(air.Drift * 2 + air.Snow, 0, 1)))).With("below", new Vector4(sky.Ground * day, air.Snow));
+            scene.Batches.Add(new(new Mesh(Tools.Box.Vertices, Tools.Box.Indices) { Surface = Surface.Sky, Shading = dome }, [new(Matrix4x4.CreateScale(100), Vector4.One)]) { Passes = RenderPass.Color, Id = "sky" });
+        }
+        scene.Grading = script.Grade; scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
+        scene.AmbientOcclusion = new AmbientOcclusion(.85f, 1.3f, detail == 0 ? 6 : 10) { HalfResolution = true }; scene.Bloom = new Bloom(1.25f, .32f, .74f, .5f);
+        float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
+        scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };
     }
 
-    /// <summary>After everything is drawn: lamps, snow in the air, lens and colour.</summary>
+    /// <summary>After everything is drawn: lamps, snow in the air, and the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        if (world.Hero.Lit) { var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Spot(sight.Eye + right * .22f - Vector3.UnitY * .18f, new Vector3(1, .86f, .66f) * 60, 45, sight.Forward, .16f, .52f, shadows: true)); }
-        scene.LocalLights = [.. sight.Lights]; scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.2f) { HalfResolution = true };
+        var air = world.Air; float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
+        if (world.Hero.Lit) Torch(world, sight);
+        Mist.Draw(scene, world, sight, Lamp(sight), Beam(sight)); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(sight), Beam(sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still);
+        Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
+        Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
+        scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);
+        static float detailShare(int detail) => detail == 0 ? .5f : 1;
+    }
+
+    // Where the hand holds the lamp, and where it shines: at what lies nine metres before the eyes.
+    private static Vector3 Right(in Sight sight) => Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY));
+    private static Vector3 Lamp(in Sight sight) => sight.Eye + Right(sight) * .24f - Vector3.UnitY * .22f + sight.Forward * .12f;
+    private static Vector3 Beam(in Sight sight) => Vector3.Normalize(sight.Forward * 9 - Right(sight) * .24f + Vector3.UnitY * .22f);
+
+    // A beam with a hot middle and a wide weak rim. What it hits sends light back into the room, so that shapes beside the beam come out of the black.
+    private static void Torch(World world, in Sight sight)
+    {
+        var from = Lamp(sight); var colour = new Vector3(1, .80f, .56f);
+        // An old battery lamp is never quite steady.
+        float beat = 1 - .05f * MathF.Max(0, MathF.Sin(sight.Seconds * 23) * MathF.Sin(sight.Seconds * 3.1f)); var way = Beam(sight);
+        sight.Lights.Add(LocalLight.Spot(from, colour * (520 * beat), 55, way, .01f, .34f, shadows: true) with { Scatter = .6f }); sight.Lights.Add(LocalLight.Spot(from, colour * (60 * beat), 22, way, .08f, .95f) with { Scatter = .15f });
+        if (!world.Level.Rigid.CastRay(from, from + way * 30, out var hit)) return; float far = hit.Fraction * 30; var at = hit.Point + hit.Normal * MathF.Min(.5f, far * .3f);
+        sight.Lights.Add(LocalLight.Point(at, colour * (beat * 4.5f * far * far / (2 + far * far) * MathF.Min(1, 60 / (far * far + 20))), 11) with { Scatter = 0, Specular = 0 });
     }
 }

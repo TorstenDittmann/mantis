@@ -20,7 +20,14 @@
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="minds" />
     <InternalsVisibleTo Include="voices" />
+    <InternalsVisibleTo Include="listen" />
+    <!-- The heights of the mountains, which the rules read too. Art/city/range.cs makes them. -->
+    <EmbeddedResource Include="City/range.bin" LogicalName="city/range.bin" WithCulture="false" />
     <InternalsVisibleTo Include="script" />
+    <InternalsVisibleTo Include="sketch" />
+    <InternalsVisibleTo Include="saves" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
+    <!-- The drawings of the notebook. Art/story/sketch.cs makes them. -->
+    <EmbeddedResource Include="Art/story/sketches/*.sketch" LogicalName="sketch/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>
