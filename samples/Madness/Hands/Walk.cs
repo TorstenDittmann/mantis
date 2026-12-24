@@ -10,6 +10,8 @@ namespace MantisProject;
 /// <param name="eyes">How high the eyes are.</param>
 internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
 {
+    /// <summary>How steep polished rock must be before the feet slip on it.</summary>
+    public float Slips { get; init; } = .24f;
     public const float Pace = 2.0f, Run = 4.6f, Low = 1.25f;
     private readonly float _tall = eyes; private float _eye = eyes, _height, _peek, _back; private int _dash, _side; private bool _ran;
 
@@ -17,6 +19,8 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
     public Handrail? Rail { get; private set; }
     /// <summary>From 0 to 1, how far the head is turned back over the shoulder while the body runs on.</summary>
     public float Back => _back;
+    /// <summary>What it looks back at. Without it, it looks almost straight behind.</summary>
+    public Vector3? Behind { get; set; }
 
     public override void Begin(World world)
     {
@@ -49,9 +53,9 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         var goal = wish * top;
 
         // ---- Sliding
-        bool slick = stuff is Stuff.Ice or Stuff.Polished or Stuff.Slime; float hold = stuff == Stuff.Polished ? .24f : slick ? .16f : stuff is Stuff.Snow or Stuff.Packed ? hero.Crouched && speed0 > 2 ? .22f : .85f : .95f; if (_dash > 0) _dash--;
+        bool slick = stuff is Stuff.Ice or Stuff.Polished or Stuff.Slime; float hold = stuff == Stuff.Polished ? Slips : slick ? .16f : stuff is Stuff.Snow or Stuff.Packed ? hero.Crouched && speed0 > 2 ? .22f : .85f : .95f; if (_dash > 0) _dash--;
         if (!hero.Slides && body.Grounded && (_dash > 0 || !Edge(world)) && (_dash > 0 || steep > hold && (fall.X * hero.Pace.X + fall.Y * hero.Pace.Y > .2f || steep > hold * (speed0 > 1.5f ? 2.2f : 1.4f)))) hero.Slides = true;
-        else if (hero.Slides && body.Grounded && _dash == 0 && (speed0 < 1.3f && steep < hold || speed0 < 2.6f && steep < .1f)) { hero.Slides = false; if (!Held(PlayerButtons.Crouch, command)) hero.Crouched = false; }
+        else if (hero.Slides && body.Grounded && _dash == 0 && (speed0 < 1.3f && steep < hold || speed0 < 2.6f && steep < .1f || runs && Slips > .5f && steep < hold)) { hero.Slides = false; if (!Held(PlayerButtons.Crouch, command)) hero.Crouched = false; }
 
         // ---- Weight
         var pace = hero.Pace;
@@ -143,7 +147,10 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
 
     public override CameraPose Eyes(World world)
     {
-        var hero = world.Hero; var arms = world.Arms; var (s, c) = SinCos(hero.Yaw); float turn = _back * _back * (3 - 2 * _back) * 2.75f * (_side < 0 ? -1 : 1); var ahead = Direction(hero.Yaw + turn + arms.Kick.Y, hero.Pitch * (1 - _back) + arms.Kick.X); float sway = MathF.Sin(hero.Feel.Stride * MathF.PI) * .012f * world.Settings.Shake * MathF.Min(1, hero.Speed / 2); var eye = hero.Eye + new Vector3(c * sway, hero.Feel.Bob, s * sway);
+        var hero = world.Hero; var arms = world.Arms; var (s, c) = SinCos(hero.Yaw); float to = 2.75f, drop = 0; int side = _side < 0 ? -1 : 1;
+        // A neck turns that way round which the player asked for, but not all the way.
+        if (Behind is { } it && _back > 0) { var way = it - hero.Eye; float flat = MathF.Sqrt(way.X * way.X + way.Z * way.Z), off = (float)(Math.Atan2(way.X, -way.Z) - hero.Yaw) * side; off -= MathF.Floor(off / MathF.Tau) * MathF.Tau; if (off < 3.6f) to = MathF.Max(1.8f, off); else to = 3.6f; drop = MathF.Atan2(way.Y, MathF.Max(1, flat)) * .7f; }
+        float turn = _back * _back * (3 - 2 * _back) * to * side; var ahead = Direction(hero.Yaw + turn + arms.Kick.Y, hero.Pitch * (1 - _back) + drop * _back + arms.Kick.X); float sway = MathF.Sin(hero.Feel.Stride * MathF.PI) * .012f * world.Settings.Shake * MathF.Min(1, hero.Speed / 2); var eye = hero.Eye + new Vector3(c * sway, hero.Feel.Bob, s * sway);
         return new(eye, eye + ahead, world.Settings.Field * (1 + .05f * Math.Clamp((hero.Speed - 3) / 6, 0, 1) * world.Settings.Shake) * arms.Zoom, hero.Roll + hero.Feel.Tilt + arms.Kick.Z);
     }
 }
