@@ -28,7 +28,7 @@ internal static class Bodies
             var fight = being.Foe ? being.Fight : null; bool shields = fight?.Shields == true; Try("body", new(0, .55f, 0), new(0, 1.65f, 0), .44f); Try("foot", new(0, .12f, 0), new(0, .3f, 0), .5f); Try("head", new(0, 2.05f, 0), new(0, 2.25f, 0), .3f);
             for (int i = 0; i < 5; i++)
             {
-                var (s, c) = SinCos(being.Yaw + i * Math.Tau / 5); var o = new Vector3(s, 0, -c); if (!shields) Try($"eye{i}", o * .33f + new Vector3(0, 2.22f, 0), o * .36f + new Vector3(0, 2.24f, 0), .07f, .12f);
+                var (s, c) = SinCos((being is OldOne old ? old.Turned : being.Yaw) + i * Math.Tau / 5); var o = new Vector3(s, 0, -c); if (!shields) Try($"eye{i}", o * .33f + new Vector3(0, 2.22f, 0), o * .36f + new Vector3(0, 2.24f, 0), .07f, .12f);
                 if (being.Harms.GetValueOrDefault($"arm{i}") >= Being.ArmLife) continue; bool strikes = fight?.Phase is "windup" or "strike" && fight.Arm == i;
                 // Raised arms cover the eyes, and the one that strikes reaches ahead.
                 if (shields) Try($"arm{i}", o * .5f + new Vector3(0, 1.4f, 0), o * .42f + new Vector3(0, 2.3f, 0), .2f, .1f); else Try($"arm{i}", o * .45f + new Vector3(0, 1.25f, 0), o * (strikes ? 1.3f : .95f) + new Vector3(0, strikes ? 1.9f : .85f, 0), .09f);

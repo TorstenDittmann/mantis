@@ -136,7 +136,7 @@ internal sealed class Arms
         if (weapon.Holds == 0) { Axe(world, weapon, pressed, held, aims); return; }
         if (Long > 0 && Since >= Long) Turn(world, weapon, pressed);
         // Whoever is in a hurry closes the weapon with what is in it.
-        if (Act == Act.Insert && pressed && Rounds.In > 0) { Begin(Act.Close, Ticks(weapon.Close)); world.Say("close", hero.Eye, who: "hero", what: weapon.Id); return; }
+        if (Act == Act.Insert && pressed && Rounds.In > 0) { Begin(Act.Close, Math.Max(8, Ticks(weapon.Close))); world.Say("close", hero.Eye, who: "hero", what: weapon.Id); return; }
         if (Act != Act.Ready) return;
         bool reload = (command.Pressed & PlayerButtons.Reload) != 0 && !weapon.Thrown;
         if (reload || pressed && Rounds.In == 0) { Load(world, weapon); return; }

@@ -92,7 +92,7 @@ internal sealed class Fighter(Being me, Style style)
         _since++; Clock = world.Tick - _since; Me.Halt(); if (Dazzled > 0) Dazzled--; if (_call > 0) _call--; if (_calm > 0) _calm--; if (_jinked > 0) _jinked--; if (_climbed > 0) _climbed--; _tough = MathF.Max(0, _tough - .0016f); _poise = MathF.Max(0, _poise - .004f); _pushed *= .88f; var fray = world.Fray;
         _body ??= new(world.Level.Rigid, Me.Feet + new Vector3(0, .02f, 0), new CapsuleSettings { Radius = Math.Clamp(Me.Girth * .72f, .22f, .5f), Height = Me.Tall, MaxSlope = 1.1f, Climb = new() { StepHeight = MathF.Min(.6f, Me.Tall * .3f), Acceleration = 26 } });
         if (Length(_body.Feet - Me.Feet) > .3f) _body.Place(Me.Feet + new Vector3(0, .02f, 0));
-        var prey = Prey(world); var at = prey?.Feet ?? world.Hero.Feet; var way = at - Me.Feet; float up = way.Y; way.Y = 0; float far = Length(way);
+        var prey = Prey(world); var at = prey?.Feet ?? world.Hero.Feet; _goal = at; var way = at - Me.Feet; float up = way.Y; way.Y = 0; float far = Length(way);
         // Whoever has been in the sights for a moment does not wait for the shot.
         bool aimed = _mood is Mood.Stalk or Mood.Close && far is > 4 and < 30 && prey == null && Dazzled <= 0 && fray.Aimed(Me.Head, .99f); _aimed = aimed ? _aimed + 1 : 0;
         if (_aimed > (int)((30 - Math.Min(4, Knows("bullet")) * 3) * fray.Patience) && _jinked == 0 && !Style.Small) { _side = fray.Dice.Chance(.5f) ? 1 : -1; _jinked = fray.Dice.Next(80, 170); _aimed = 0; _after = _mood; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); }
@@ -283,6 +283,13 @@ internal sealed class Fighter(Being me, Style style)
     // It walks where it wants to, around what stands in the way and around fire.
     private void Walk(World world, Vector3 way, float pace)
     {
+        // Whoever runs against a wall for half a second tries to pass it on one side, then on the other, and then looks for a way.
+        if (_blocked > 30 && world.Tick > _asked)
+        {
+            _blocked = 0; _tries = world.Tick < _asked + 300 ? _tries + 1 : 0; _asked = world.Tick + 120; _side = -_side; if (_tries % 3 == 2) { _route = Paths.Find(world.Level, Me.Feet, _goal, 1.5f, most: 700); _passed = 0; }
+        }
+        if (world.Tick < _asked && _route.Length == 0 && pace > 0) { var (s, c) = SinCos(1.25f * _side); way = new(way.X * c - way.Z * s, 0, way.X * s + way.Z * c); }
+        while (_passed < _route.Length && Length((_route[_passed] - Me.Feet) with { Y = 0 }) < .6f) _passed++; if (_passed < _route.Length && world.Tick < _asked + 200 && pace > 0) { var on = _route[_passed] - Me.Feet; on.Y = 0; way = Scale(on, 1 / Length(on)); } else _route = [];
         var body = _body!; if (pace > 0 && Dot(way, way) > .01f)
         {
             float best = float.MaxValue; var pick = way; float look = 1.2f + pace * .55f; var from = Me.Feet + new Vector3(0, MathF.Min(.9f, Me.Tall * .5f), 0);
@@ -293,8 +300,9 @@ internal sealed class Fighter(Being me, Style style)
             }
             way = pick;
         }
-        if (Dazzled > 0) pace *= .5f; if (Me.Harms.GetValueOrDefault("foot") > 1) pace *= .75f; var before = body.Feet; body.Move(new(new(way.X * pace + _pushed.X, way.Z * pace + _pushed.Y))); var moved = body.Feet - before; moved.Y = 0; Me.Step(body.Feet, Length(moved) / World.Dt); if (Me.Speed > .4f && _mood is Mood.Stalk or Mood.Flee or Mood.Close) Me.Look(moved, .1);
+        if (Dazzled > 0) pace *= .5f; if (Me.Harms.GetValueOrDefault("foot") > 1) pace *= .75f; var before = body.Feet; body.Move(new(new(way.X * pace + _pushed.X, way.Z * pace + _pushed.Y))); var moved = body.Feet - before; moved.Y = 0; _blocked = pace > 1 && Length(moved) < pace * World.Dt * .35f ? _blocked + 1 : Math.Max(0, _blocked - 2); Me.Step(body.Feet, Length(moved) / World.Dt); if (Me.Speed > .4f && _mood is Mood.Stalk or Mood.Flee or Mood.Close) Me.Look(moved, .1);
     }
+    private Vector3[] _route = []; private int _passed, _blocked, _asked, _tries; private Vector3 _goal;
     private static readonly RigidFilter Still = new() { Dynamic = false };
 
     // ---- What a hit does to the fight
