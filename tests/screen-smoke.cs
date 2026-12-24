@@ -22,12 +22,23 @@ const string Source = """
     }
 
     """;
+// Samples one texture of each kind: a data image, a color image, the camera view as a color image, and a volume.
+const string TexturedSource = """
+    void screen(inout vec3 color, ScreenInput i) {
+        if (i.uv.x < .25) color = texture(mask, vec2(i.uv.x * 4., i.uv.y)).rgb;
+        else if (i.uv.x < .5) color = texture(dirt, vec2(i.uv.x * 4. - 1., i.uv.y)).rgb;
+        else if (i.uv.x < .75) color = texture(feed, vec2(i.uv.x * 4. - 2., i.uv.y)).rgb;
+        else color = texture(lut, vec3(i.uv.x * 4. - 3., i.uv.y, .75)).rgb;
+        color *= gain.x;
+    }
+
+    """;
 string[] parameterNames = ["tone", "dither", "lid"];
 // Values for the view effect, then the main screen effect.
 Effect[] effects = [new([1, .5, 1, .75], .3, .125), new([.5, 1, 1, 1], .6, 0)];
 const double Time = .2;
-const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3;
-int[] frames = [Plain, ViewScreen, MainScreen, Rows, ViewScreen];
+const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3, Textured = 4;
+int[] frames = [Plain, ViewScreen, MainScreen, Rows, ViewScreen, Textured, MainScreen];
 (int R, int G, int B)[] quadrants = [(200, 40, 30), (30, 180, 60), (40, 70, 210), (230, 170, 40)];
 (int R, int G, int B) blue = (0, 0, 255);
 const int Left = 32, Top = 16, Size = 64, Width = 192, Height = 96;
@@ -38,20 +49,21 @@ return await Check.Run(async () =>
     using var scratch = new RenderProbe.Scratch("mantis-screen-");
     var root = scratch.Path;
     var prepared = Convert.ToBase64String(Prepare(root));
+    var textured = Convert.ToBase64String(PrepareTextured(root));
     Diagnostics(root);
     // Each effect's values in parameter order: tone, then dither and lid as four-vectors.
     var flat = string.Join(",", effects.SelectMany(e => e.Tone.Concat([e.Dither, 0, 0, 0, e.Lid, 0, 0, 0]))
         .Select(v => v.ToString(CultureInfo.InvariantCulture)));
     string native = Path.Combine(root, "native"), browser = Path.Combine(root, "browser");
     RenderProbe.Build(native, "screen", web: false);
-    var request = new JsonObject { ["screen"] = prepared, ["effects"] = flat, ["time"] = Time };
+    var request = new JsonObject { ["screen"] = prepared, ["textured"] = textured, ["effects"] = flat, ["time"] = Time };
     var stdout = RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(120), request.ToJsonString(), [.. frames.Select(f => f.ToString())]);
     // One program for the view texture and one for the screen, kept across frames.
-    Check.Json("""{"screenPipelines": 2}""", RenderProbe.Lines(stdout)[^1]);
+    Check.Json("""{"screenPipelines": 3}""", RenderProbe.Lines(stdout)[^1]);
     Verify([.. frames.Select((_, i) => File.ReadAllBytes(Path.Combine(native, $"{i}.png")))], "sdl", output);
     RenderProbe.Build(browser, "screen", web: true);
     var pngs = (await RenderProbe.WebGpu(browser, "screen",
-        [("screen", new { frames, screen = prepared, effects = flat, time = Time })]))["screen"]!.AsArray();
+        [("screen", new { frames, screen = prepared, textured, effects = flat, time = Time })]))["screen"]!.AsArray();
     Verify([.. pngs.Select(p => Convert.FromBase64String((string)p!))], "webgl", output);
 });
 
@@ -60,7 +72,7 @@ JsonObject Defaults() => new()
     ["tone"] = new JsonArray(1, 1, 1, 1), ["dither"] = new JsonArray(0), ["lid"] = new JsonArray(0),
 };
 
-string Project(string root, string source = Source, JsonObject? parameters = null)
+string Project(string root, string source = Source, JsonObject? parameters = null, JsonObject? textures = null)
 {
     var folder = Path.Combine(root, "project");
     if (Directory.Exists(folder))
@@ -68,9 +80,11 @@ string Project(string root, string source = Source, JsonObject? parameters = nul
     Directory.CreateDirectory(Path.Combine(folder, "Art"));
     File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
     File.WriteAllText(Path.Combine(folder, "Art", "crt.glsl"), source);
+    var screen = new JsonObject { ["source"] = "crt.glsl", ["parameters"] = parameters ?? Defaults() };
+    if (textures != null) screen["textures"] = textures;
     var recipe = new JsonObject
     {
-        ["screens"] = new JsonObject { ["crt"] = new JsonObject { ["source"] = "crt.glsl", ["parameters"] = parameters ?? Defaults() } },
+        ["screens"] = new JsonObject { ["crt"] = screen },
         ["license"] = "Test fixture",
     };
     File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"), recipe.ToJsonString());
@@ -98,6 +112,19 @@ byte[] Prepare(string root)
     report = JsonNode.Parse(stdout)!;
     Check.That((string?)report["status"] == "current" && report["shaderTools"] is null, report.ToJsonString());
     Console.WriteLine("prepare: compiled once, reused without tools");
+    return File.ReadAllBytes(screen);
+}
+
+byte[] PrepareTextured(string root)
+{
+    var folder = Project(root, TexturedSource, new JsonObject { ["gain"] = new JsonArray(1) },
+        new JsonObject { ["mask"] = "2d", ["dirt"] = "color", ["feed"] = "color", ["lut"] = "3d" });
+    var report = Cli.Json("prepare", "--project", folder);
+    var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
+    var screen = Path.Combine(folder, "Assets", (string)manifest["screens"]!["crt"]!);
+    // The order of the recipe is the order of the slots.
+    Check.Json("""[{"name": "mask", "kind": "2d"}, {"name": "dirt", "kind": "color"}, {"name": "feed", "kind": "color"}, {"name": "lut", "kind": "3d"}]""",
+        JsonNode.Parse(File.ReadAllText(screen))!["textures"]);
     return File.ReadAllBytes(screen);
 }
 
@@ -171,8 +198,30 @@ static double[] Lensed(int width, int height, int blockSize, int x, int y, Func<
     return Screen(Sample(center), (x + .5, y + .5), (width, height), (bx, by), blockSize, center, Sample, effect);
 }
 
+// Four strips, 48 pixels wide. Colors come back as linear light, so the expected bytes decode them.
+static double[] Strip(int x, int y, (int R, int G, int B)[] quadrants)
+{
+    double u = (x % 48 + .5) / 48, v = (y + .5) / Height;
+    int across = u < .5 ? 0 : 1, down = v < .5 ? 0 : 1;
+    int[] cell = [50 + 100 * across, 60 + 100 * down, 128];
+    var texel = quadrants[(int)(u * 16) / 8 + 2 * ((int)(v * 16) / 8)];
+    int scale = ((int)(u * 16) + (int)(v * 16)) % 2 == 0 ? 2 : 1;
+    int[] feed = [texel.R * scale / 2, texel.G * scale / 2, texel.B * scale / 2];
+    return (x / 48) switch
+    {
+        0 => [.. cell.Select(c => (double)c)],
+        1 => [.. cell.Select(Linear)],
+        2 => [.. feed.Select(Linear)],
+        _ => [200, 50 + 100 * across, 60 + 100 * down],
+    };
+
+    static double Linear(int value) => 255 * (value <= 10.31 ? value / 255.0 / 12.92 : Math.Pow((value / 255.0 + .055) / 1.055, 2.4));
+}
+
 double[] Expected(int x, int y, int mode)
 {
+    if (mode == Textured)
+        return Strip(x, y, quadrants);
     if (mode == MainScreen)
         return Lensed(Width, Height, 16, x, y, PlainPixel, effects[1]);
     if (mode == ViewScreen && Left <= x && x < Left + Size && Top <= y && y < Top + Size)
