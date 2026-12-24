@@ -10,6 +10,7 @@ using Mantis.Core;
 using Mantis.Game;
 using Mantis.TestSupport;
 using MantisProject;
+using Town = MantisProject.Town;
 
 return await Check.Run(async () =>
 {

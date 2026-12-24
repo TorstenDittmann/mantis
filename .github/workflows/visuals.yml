@@ -413,6 +413,9 @@ jobs:
       - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
         if: matrix.shard == 'post'
         run: dotnet run tests/crosstown-smoke.cs
+      - name: Take the trip through The Metropolis at all three densities and by hand
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/metropolis-smoke.cs -- --headless
       - name: Compare The Storm's lightning and burning pier on the desktop and in the browser, and its trip in WebAssembly
         if: matrix.shard == 'weather'
         run: dotnet run -c Release tests/storm-smoke.cs
