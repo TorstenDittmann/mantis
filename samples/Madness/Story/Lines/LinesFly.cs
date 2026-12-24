@@ -12,6 +12,9 @@ internal static class LinesFly
         Breath = Of("c07.breath", ("danforth", "It breathes. See the plume on the ridge?"), ("danforth", "It blows. And then it stops.")),
         Again = Of("c07.again", ("danforth", "[breathless] Threw us out like a rat."), ("dyer", "Again.")),
         Wall = Of("c07.wall", ("danforth", "It goes up on the left. Along the rock."), ("dyer", "How close?"), ("danforth", "Closer.")),
+        Left = Of("c07.left", ("danforth", "[shouting] The caves! On the left! It's coming!")) with { Loud = true },
+        Right = Of("c07.right", ("danforth", "[shouting] The caves! On the right! It's coming!")) with { Loud = true },
+        Early = Of("c07.early", ("danforth", "[shouting] Now! Now, it's coming!"), ("dyer", "It isn't. Listen to the rock.")) with { Loud = true },
         Plates = Of("c07.plates", ("danforth", "The camera's on its strap. Nobody will believe us without plates."), ("danforth", "Lower. Hold her level, and take them when they fill the glass.")),
         Land = Of("c07.land", ("danforth", "There. Above the last roofs. Flat as a table."), ("danforth", "[lightly] After you, Professor."));
 }

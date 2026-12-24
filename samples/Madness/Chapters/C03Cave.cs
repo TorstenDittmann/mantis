@@ -5,7 +5,7 @@ namespace MantisProject;
 /// <summary>Chapter 3, by Camp. Gedney flies west with Lake, is forced down below mountains that no map has, and falls into a cave of bones.</summary>
 internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 113° 10' East. 23 January 1931")
 {
-    public override string[] Packs => CampLook.Packs;
+    public override string[] Packs => CampLook.Wide;
     public override string Eyes => "gedney";
     public override Air Air => new() { SunHeight = 12, SunWay = 100, Wind = new(9, 3), Gusts = .5f, Drift = .4f, Cloud = .35f, Cold = -26 };
 
@@ -17,7 +17,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         new("bones", Hole + new Vector3(0, 0, 4), 0, Bones, "cave.bones"),
         new("stones", new(-164, Under, -262), 0, Stones, "cave.found"),
     ];
-    public override Place[] Places() => [new CampGround(), new Rough((world, level) =>
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Rough((world, level) =>
     {
         // The hollow is seven or eight feet high and goes on in all directions. A shaft leads down into it.
         float top = level.Ground!.Height(Hole.X, Hole.Z); level.Zones.Add(new("cave", new(-200, Under - 1, -330), new(-120, Under + 3, -238), "cave") { Shelter = 1, Warmer = 8 });

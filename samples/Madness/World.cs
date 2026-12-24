@@ -30,7 +30,8 @@ internal readonly record struct Air()
     public float Drift { get; init; } = .1f;
     public float Cloud { get; init; } = .2f;
     public float Mist { get; init; }
-    /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.</summary>
+    /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.
+    /// Deep inside there is no day, and it says how far the eyes have opened in the dark when no torch burns.</summary>
     public float Dark { get; init; }
     /// <summary>Degrees Celsius.</summary>
     public float Cold { get; init; } = -15;
@@ -64,6 +65,8 @@ internal sealed class World
     /// <summary>What the player is doing: walking, flying, remembering. It reads the buttons and moves the camera.</summary>
     /// <summary>The hero's steps in the snow, for whoever follows them. By Sky.</summary>
     public Trail Trail { get; } = new();
+    /// <summary>How many times in a row this beat has been lost.</summary>
+    public int Again { get; private set; }
     public Role Role { get; private set; } = new Look();
     /// <summary>True for the tick in which the picture jumps somewhere else.</summary>
     public bool Cut { get; set; }
@@ -101,6 +104,7 @@ internal sealed class World
     /// <summary>Enter a chapter at one of its beats. What earlier beats left behind must already be among the <see cref="Facts"/>.</summary>
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
+        Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
         Beings.Clear(); Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);

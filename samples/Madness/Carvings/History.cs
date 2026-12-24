@@ -15,7 +15,7 @@ internal abstract class History(Vector3 origin) : Role
     protected Vector3 O { get; } = origin;
     /// <summary>The body of the player here: what is left of it, and the five points of the weapon that fill again when it rests.</summary>
     public float Life { get; private set; } = 1;
-    public float Charge { get; private set; } = 5;
+    public float Charge { get; protected set; } = 5;
     public int Stage { get; private set; }
     public int Falls { get; private set; }
     public bool Over { get; private set; }
