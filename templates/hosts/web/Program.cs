@@ -670,6 +670,10 @@ internal static partial class Program
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
 
+    /// <summary>Whether the page has to hold the simulation until the picture is complete.</summary>
+    [JSExport]
+    public static bool Waiting() => _session.Game.Waiting;
+
     private static IEnumerator<float>? _loading;
 
     /// <summary>Run the game's next loading step. Returns the share that is done, or -1 after the last step.</summary>
