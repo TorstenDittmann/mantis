@@ -1,5 +1,6 @@
 // Check 117 clustered lamps against point-light radiometry and compare SDL with the web.
 // Usage: dotnet run tests/many-lights-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Match 117 clustered lamps with the analytic sum
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -2,6 +2,7 @@
 // shadow on the desktop (Vulkan) and in the browser (WebGPU). Every frame must equal, bit for bit, one drawn
 // from new images with the same pixels, and the upload must stay close to the changed area.
 // Usage: dotnet run tests/images-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Change parts of interface, material, atlas and cutout images and match full uploads on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

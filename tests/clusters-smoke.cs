@@ -4,6 +4,7 @@
 // Its JPEG textures need Python 3 with Pillow.
 // --measure PREPARED_ASSETS WIDTH HEIGHT prints frame times, triangles and memory for the scan "scan" of another project
 // instead, which must have clusters. Without numbers it measures the boulder at 480 by 270.
+// CI geometry: Compare a photo scan drawn as clusters with every triangle of it on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -56,6 +56,10 @@ A hull that takes too many knocks, or a boat that stays upside down, repeats the
 
 **First look.** The game prepares the bolt, the blast and the fires behind the loading bar, so they do not stall play.
 
+## Showcase
+
+This is the scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). Its [test](../../tests/storm-smoke.cs) checks buoyancy, that thunder arrives as late as its distance asks, and that a repeated strike moves every body the same way. Times on real hardware and a review are open.
+
 ## Known limits
 
 - The simulation takes 3 ms per tick on average on a cloud machine, and up to 48 ms while a blast breaks the pier.

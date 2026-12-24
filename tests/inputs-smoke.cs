@@ -2,6 +2,7 @@
 // project globals, per-instance data and a shaded sky, then compare each with a scalar reference on the
 // desktop and in the browser.
 // Usage: dotnet run tests/inputs-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Prepare functions that read scene depth and color, their own 2D and 3D textures, globals, instance data and the sky, and compare each with a reference on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;

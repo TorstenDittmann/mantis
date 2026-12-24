@@ -73,6 +73,17 @@ Test("handoff names and links", root =>
     }
 });
 
+Test("links of the area files", root =>
+{
+    Fixture(root);
+    var areas = Directory.CreateDirectory(Path.Combine(root, "docs", "areas")).FullName;
+    var area = Path.Combine(areas, "test.md");
+    File.WriteAllText(area, "# Test\n\n**Checks:** [the guide](../progress.md#guide).\n");
+    Expect(Run(root, "--check"), 0);
+    File.WriteAllText(area, "# Test\n\n**Checks:** [gone](../missing.md).\n");
+    Expect(Run(root, "--check"), 1, "missing target");
+});
+
 Console.WriteLine(failures == 0 ? "roadmap: all tests passed" : $"roadmap: {failures} failed");
 return failures == 0 ? 0 : 1;
 
