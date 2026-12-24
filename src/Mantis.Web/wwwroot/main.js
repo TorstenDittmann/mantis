@@ -558,6 +558,7 @@ async function prepareLooks(game) {
 async function present(game, renderer, draw, complete, redraw = () => {}) {
     // Captures draw one picture and a live page starts often. Neither waits for what comes later.
     if (!capturing && !live) await prepareLooks(game);
+    renderer.restored(redraw);
     await renderer.settle(draw, shaders);
     if (!assets) return;
     if (complete)
