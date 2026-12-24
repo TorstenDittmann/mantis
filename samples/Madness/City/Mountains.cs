@@ -13,7 +13,8 @@ namespace MantisProject;
 /// <param name="walked">The ground that the chapter draws by itself, as least X, least Z, most X and most Z in coordinates of the chapter.</param>
 /// <param name="wide">Let the mountains cast shadows on each other over kilometres. For flights: everything close by gets softer shadows.</param>
 /// <param name="camp">The land around the walked part is as flat as the part itself and rises slowly from it, for the snowfield of the camp.</param>
-internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false, bool camp = false) : Place
+/// <param name="sink">How deep the land lies below the walked part. More than the usual where that part is dug into the ice.</param>
+internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false, bool camp = false, float sink = 12) : Place
 {
     /// <summary>The point of the range below which Lake's camp stands: a snowfield some six kilometres before the first peaks, so that one has to look up at them.</summary>
     public static readonly Vector3 Camp = new(-600, Range.Height(-600, -9300), -9300);
@@ -27,7 +28,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     {
         float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
         if (camp) { var (dx, dz) = (MathF.Max(0, MathF.Max(w.X - x, x - w.Z)), MathF.Max(0, MathF.Max(w.Y - z, z - w.W))); high *= Range.Smooth(0, 1500, MathF.Sqrt(dx * dx + dz * dz)); }
-        float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - 12 * Range.Smooth(4, 30, inside);
+        float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - sink * Range.Smooth(4, 30 + sink, inside);
     }
 
     private Square Build(int level, int i, int j)
