@@ -4,7 +4,8 @@
 // DynamicInstances, a leaf whose instance array the game replaces each frame and a quad whose vertices
 // move in place. The test compares motion vectors with the fixture's CPU projection, measures edge
 // error against a 4x supersampled frame and frame-to-frame flicker, looks for trails behind the moving
-// box and for ghosts of a tower against an empty background while the camera turns, and requires history resets on a camera cut, a requested reset (as after a replay seek) and a
+// box and for ghosts of a tower against an empty background while the camera turns, checks that a sky stays put
+// while the camera walks and that the motion pass skips what is behind the camera, and requires history resets on a camera cut, a requested reset (as after a replay seek) and a
 // resize to match a frame drawn without TAA exactly.
 // Usage: dotnet run tests/temporal-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
@@ -87,6 +88,9 @@ static Shot[] Study()
         shots.Add(At("stopped", TurnFrames - 1));
         shots.AddRange(Enumerable.Range(0, TurnFrames).Select(i => At($"reference-{i}", i) with { Feedback = null }));
     }
+    // Walk sideways under a sky. It is as far away as the empty background, however close its box is.
+    shots.AddRange(Enumerable.Range(0, 5).Select(i => new Shot($"walk-{i}", Camera: (.3 * i, 0), Cut: 4, Yaw: .02 * i, Sky: true, Motion: i > 0)));
+    shots.Add(new("walk-reference", null, (1.2, 0), Cut: 4, Yaw: .08, Sky: true));
     return [.. shots];
 }
 
@@ -112,7 +116,7 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
     var worst = 0.0;
     var kinds = new SortedSet<string>();
     var turns = new[] { "turn", "spin" };
-    foreach (var name in turns.SelectMany(t => Enumerable.Range(1, TurnFrames - 1).Select(i => $"{t}-{i}")).Concat(["moving-10", "moving-11"]))
+    foreach (var name in turns.SelectMany(t => Enumerable.Range(1, TurnFrames - 1).Select(i => $"{t}-{i}")).Concat(["moving-10", "moving-11", "walk-1", "walk-2", "walk-3", "walk-4"]))
     {
         var frame = Frame(name);
         Check.That((int)frame["Frame"]! > 0, (label, name, (int)frame["Frame"]!));
@@ -133,7 +137,11 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
             kinds.Add((string)probe["Kind"]!);
         }
     }
-    Check.That(kinds.SetEquals(["background", "camera", "dynamic", "replaced", "cutout", "vertices"]), string.Join(",", kinds));
+    Check.That(kinds.SetEquals(["background", "camera", "dynamic", "replaced", "cutout", "sky", "vertices"]), string.Join(",", kinds));
+
+    // The motion pass draws what the camera sees, not the 500 boxes behind it.
+    long still = (long)Frame("walk-reference")["Triangles"]!, walking = (long)Frame("walk-4")["Triangles"]!;
+    Check.That(walking <= 2 * still + 16 && walking < 6000, (label, "triangles", still, walking));
 
     // A reset frame is the frame without TAA, pixel for pixel.
     foreach (var (name, reference) in new[] { ("start", "aliased"), ("restart", "moving-reference"), ("cut", "cut-reference"),
@@ -221,13 +229,13 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
 }
 
 record Shot(string Name, double? Feedback = .9, (double X, double Y) Camera = default, double Box = -2, double Leaf = 0,
-    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null)
+    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null, bool Sky = false)
 {
     public JsonObject Json() => new()
     {
         ["Name"] = Name, ["Feedback"] = Feedback, ["CameraX"] = Camera.X, ["CameraY"] = Camera.Y, ["BoxX"] = Box,
         ["LeafX"] = Leaf, ["Wave"] = Wave, ["CameraShot"] = Cut, ["Reset"] = Reset,
-        ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion, ["Yaw"] = Yaw,
+        ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion, ["Yaw"] = Yaw, ["Sky"] = Sky,
     };
 }
 
