@@ -2,6 +2,7 @@
 // from four sides and close up, on the desktop and in the browser.
 // Usage: dotnet run tests/splat-scan-smoke.cs -- [--out NEW_DIRECTORY]
 // Needs Python 3 with numpy and Pillow.
+// CI geometry: Compare splats made from a photo scan with the scan on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;

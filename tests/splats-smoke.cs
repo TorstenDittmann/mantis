@@ -2,6 +2,7 @@
 // pictures must match the same splats drawn exactly on the CPU, from several sides, at coarser levels, in linear light,
 // with several samples per pixel, with temporal anti-aliasing and with two clouds in each other.
 // Usage: dotnet run tests/splats-smoke.cs -- [--out NEW_DIRECTORY]
+// CI geometry: Compare captured scenes with splats drawn on the CPU on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;
@@ -9,7 +10,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 480, Height = 300, All = 37_500;
-const int Splats = 1, Meshes = 2, Hdr = 4, Temporal = 8, Glass = 16, Linear = 32, Two = 128, Fog = 256;
+const int Splats = 1, Meshes = 2, Hdr = 4, Temporal = 8, Glass = 16, Linear = 32, Two = 128, Fog = 256, Split = 512;
 double[] near = [3, 2.2, 5, 0, 1, 0], side = [-6, 1.2, -1, 0, 1, 0], above = [.5, 9, 1, 0, 0, 0], away = [25, 12, 40, 0, 1, 0];
 // The last numbers: how close the picture must come to the exact one in decibels, and at how many times its size that one
 // is drawn. A pixel of the renderer shows what lies in it rather than at its center, so four times is the fair comparison.
@@ -19,7 +20,8 @@ double[] near = [3, 2.2, 5, 0, 1, 0], side = [-6, 1.2, -1, 0, 1, 0], above = [.5
     ("meshes-near", near, Splats | Meshes, 0, 46, 1), ("meshes-side", side, Splats | Meshes, 0, 40, 1), ("meshes-above", above, Splats | Meshes, 0, 40, 1),
     ("levels-near", near, Splats, 1, 45, 4), ("levels-away", away, Splats, 1, 46, 4),
     ("linear", near, Splats | Linear, 0, 39, 1), ("two", near, Splats | Meshes | Two, 0, 42, 1), ("hdr", near, Splats | Hdr, 0, 30, 1),
-    ("glass", near, Splats | Meshes | Glass, 0, 0, 0), ("fog", near, Splats | Meshes | Fog, 0, 0, 0), ("everything", near, Splats | Meshes | Glass | Hdr | Fog, 1, 0, 0)
+    ("glass", near, Splats | Meshes | Glass, 0, 0, 0), ("fog", near, Splats | Meshes | Fog, 0, 0, 0), ("everything", near, Splats | Meshes | Glass | Hdr | Fog, 1, 0, 0),
+    ("split", near, Splats | Meshes | Split, 0, 0, 0)
 ];
 
 return await Check.Run(async () =>
@@ -50,6 +52,10 @@ return await Check.Run(async () =>
     int Index(string name) => Array.FindIndex(shots, s => s.Name == name);
     Check.That(desktop[Index("glass")].CountPixelsDifferingBy(desktop[Index("meshes-near")], 8) > 5000, "the glass is missing");
     Check.That(desktop[Index("fog")].CountPixelsDifferingBy(desktop[Index("meshes-near")], 8) > Width * Height / 2, "the fog does not reach the splats");
+    // Both halves of the split screen show the whole height of the scene, and as much of its width as fits.
+    var (whole, halves) = (desktop[Index("meshes-near")], desktop[Index("split")]);
+    foreach (var left in new[] { 0, Width / 2 })
+        Check.That(halves.Crop(left, 0, left + Width / 2, Height).CountPixelsDifferingBy(whole.Crop(Width / 4, 0, Width * 3 / 4, Height), 4) < 200, ("split", left));
 
     // Four samples: the edge of a mesh in front of splats blends with them. Temporal: 24 frames settle to the same picture.
     var again = Run(native, 4, [[.. near, Splats | Meshes, 0, (double)Width / Height, 4]]);

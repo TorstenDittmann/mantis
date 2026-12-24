@@ -18,7 +18,7 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     [Flags]
-    private enum Look { Splats = 1, Meshes = 2, Hdr = 4, Temporal = 8, Glass = 16, Linear = 32, Depth = 64, Two = 128, Fog = 256 }
+    private enum Look { Splats = 1, Meshes = 2, Hdr = 4, Temporal = 8, Glass = 16, Linear = 32, Depth = 64, Two = 128, Fog = 256, Split = 512 }
 
     private static readonly SplatSource Source = Courtyard();
     private static readonly SplatCloud Cloud = SplatCloud.Build(Source), LinearCloud = SplatCloud.Build(InLinear(Source));
@@ -116,6 +116,17 @@ internal static partial class Program
         if (look.HasFlag(Look.Meshes))
             foreach (var (low, high, mesh) in Boxes) scene.Batches.Add(new(mesh, [new(Placed(low, high), Vector4.One)]));
         if (look.HasFlag(Look.Glass)) scene.Batches.Add(new(Pane, [new(Placed(new(-1.5f, .2f, 2), new(1.5f, 2, 2.05f)), Vector4.One)]) { Passes = RenderPass.Transparent });
+        // The same picture in the two halves of a split screen, one of which draws the splats of the other a second time.
+        if (look.HasFlag(Look.Split))
+        {
+            var half = v.ToArray();
+            half[6] = (int)(look & ~Look.Split);
+            half[8] /= 2;
+            var areas = PaneArea.Split(2, sideBySide: true);
+            var both = new Scene();
+            foreach (var area in areas) both.Panes.Add(new(Shot(half), area));
+            return both;
+        }
         return scene;
     }
 

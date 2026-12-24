@@ -68,7 +68,7 @@ The cloud is split into groups of 8,192 neighboring splats. Each group draws the
 
 ### Memory
 
-A splat takes 16 bytes, plus 12, 24 or 48 for degree 1, 2 or 3. The coarser levels add a third. A million splats need about 21 MB at degree 0 and 85 MB at degree 3, once in main memory and once on the graphics card, and nearly the same in the exported game. One cloud holds at most 1 GiB. The whole cloud stays in memory: [detail streaming](detail-streaming.md) does not load splats in parts.
+A splat takes 16 bytes, plus 12, 24 or 48 for degree 1, 2 or 3. The coarser levels add a third. A million splats need about 21 MB at degree 0 and 85 MB at degree 3, once in main memory and once on the graphics card, and nearly the same in the exported game. One cloud holds at most 1 GiB. Each player of a [split screen](split-screen.md) keeps a copy on the graphics card. The whole cloud stays in memory: [detail streaming](detail-streaming.md) does not load splats in parts.
 
 ## Splats without a capture
 
@@ -90,4 +90,4 @@ The result cannot show more than the scan did, and its colors do not depend on t
 
 ## Checks
 
-`dotnet run tests/splats-smoke.cs` compares the renderer with splats drawn one by one on the CPU as the glTF extension describes, from four sides, with meshes in front, inside and behind, at coarser levels, in linear light, with multisampling and with temporal anti-aliasing. `dotnet run tests/splat-scan-smoke.cs` turns the boulder of [Kopje](../samples/Kopje) into 200,000 splats and compares them with the textured scan from seven places. Pictures at the usual distance are 34 dB or closer to the scan. Both tests require the browser to match the desktop.
+`dotnet run tests/splats-smoke.cs` compares the renderer with splats drawn one by one on the CPU as the glTF extension describes, from four sides, with meshes in front, inside and behind, at coarser levels, in linear light, in a split screen, with multisampling and with temporal anti-aliasing. `dotnet run tests/splat-scan-smoke.cs` turns the boulder of [Kopje](../samples/Kopje) into 200,000 splats and compares them with the textured scan from seven places. Pictures at the usual distance are 34 dB or closer to the scan. Both tests require the browser to match the desktop.

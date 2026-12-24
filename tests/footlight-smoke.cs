@@ -2,6 +2,7 @@
 // open vowels, that no shape jumps between ticks, and that seeks into words, blinks and changing expressions give the
 // same face as an uninterrupted run.
 // Usage: dotnet run tests/footlight-smoke.cs
+// CI headless: Match a puppet's lips to its words and seek into them
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Footlight/Game.csproj
 #:property PublishAot=false

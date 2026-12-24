@@ -1,6 +1,7 @@
 // Exercise command recordings through the public MCP transport, without graphics.
 // Usage: dotnet run tests/commands-smoke.cs -- [--visual]
 //   --visual  also capture native sequences, profiles and a cinematic frame
+// CI input -- --visual: Check archived command replay and native frames
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

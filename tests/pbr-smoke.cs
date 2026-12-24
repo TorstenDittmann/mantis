@@ -1,5 +1,6 @@
 // Compare every pixel of the native and browser material grids with a scalar reference.
 // Usage: dotnet run tests/pbr-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Compare two lighting directions with the metallic-roughness reference
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

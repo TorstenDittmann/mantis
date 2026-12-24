@@ -230,7 +230,9 @@ public partial class GpuHost
         // share the very same array with an opaque batch from an earlier camera.
         foreach (var indices in _keepOrder) QueueStore(indices, 0);
         foreach (var indices in _reorderable.Keys) QueueStore(indices, 1);
-        KeepAreas(scene.Lighting.HasValue, depthGeometry);
+        // What is streamed for a split screen shows in its panes.
+        KeepAreas(scene.Lighting.HasValue || _panes.Exists(static pane => pane._sceneLit),
+            depthGeometry || ReuseDepthVertices && _panes.Exists(static pane => pane._sceneLit));
         EvictSurfaces();
         if (!changed && atlas.Revision != _textureRevision)
             PatchChanges(ref size, _atlas, atlas.Pixels, atlas.Width, atlas.Height, 4, atlas.Changes, _textureRevision);
@@ -248,7 +250,7 @@ public partial class GpuHost
             if (UploadCacheLimit > 0 && !_evicted.Contains(array) && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
                 GeometryStore<Vertex> or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
                 Retain(new(new(array), buffer, default))) continue;
-            if (_pending.Count != 0 && _retired.Count < 64 && !IsGPUBufferShared(buffer.Handle)) _retired.Add((array, buffer));
+            if (_pending.Count != 0 && _retired.Count < 64 && !IsGPUBufferShared(buffer.Handle) && IsGPUBufferHeldOnce(buffer.Handle)) _retired.Add((array, buffer));
             else ReleaseGPUBuffer(_device, buffer.Handle);
         }
         _evicted.Clear();
@@ -297,12 +299,13 @@ public partial class GpuHost
                     Region(_atlas, atlas.Width, atlas.Height), false);
             foreach (var (source, bytes, existing, revision, form) in _pending)
             {
-                bool reuse = existing.Handle != 0 && existing.Bytes == bytes
+                bool reuse = existing.Handle != 0 && existing.Bytes == bytes && Overwritable(source, existing, form)
                     && !(source is GeometryStore { Computed: true } && IsGPUBufferShared(existing.Handle));
                 // The previous pose must have the layout that this frame's draws use.
                 var handle = !reuse ? TakeBuffer(source, bytes, revision, form)
                     : existing.Form == form ? KeepPrevious(source, existing.Handle, bytes) : existing.Handle;
                 _buffers[source] = new(handle, revision, bytes, form) { Used = _uploads };
+                if (reuse) Relabel(source, handle, revision);
                 if (existing.Handle != 0 && !reuse)
                 {
                     ReleaseGPUBuffer(_device, existing.Handle);
@@ -379,6 +382,7 @@ public partial class GpuHost
             if (store.Dropped != null && store.Resident) _dropping.Add(store);
             held = held || Restore(store, revision, out buffer);
             // What was uploaded stays when nothing is left to upload it from.
+            if (!held && !store.Resident && store.Dropped is { CanReload: false }) held = BorrowPinned(store, out buffer);
             if (held && !store.Resident && store.Dropped is { CanReload: false })
             {
                 GeometryBytes += buffer.Bytes;
@@ -388,6 +392,7 @@ public partial class GpuHost
             int bytes = BytesOf(store, form);
             GeometryBytes += bytes;
             if (held && buffer.Revision == revision && buffer.Form == form && !(store.Computed && IsGPUBufferShared(buffer.Handle))) return;
+            if (Borrow(store, buffer, bytes, revision, form)) return;
             _pending.Add((store, bytes, buffer, revision, form));
             // Its sorted indices must not stay behind at full size.
             if (store.Compact && store.Dropped == null) _dropping.Add(store);
@@ -401,6 +406,7 @@ public partial class GpuHost
             GeometryBytes += bytes;
             if (held && buffer.Revision == revision) return;
             if (!held && Restore(data, revision, out _)) return;
+            if (Borrow(data, buffer, bytes, revision, default)) return;
             _pending.Add((data, bytes, buffer, revision, default));
             _direct = checked(_direct + bytes);
         }

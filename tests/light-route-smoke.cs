@@ -5,6 +5,7 @@
 // work, light data, shadow faces and overflow. A last frame overflows the light texture on purpose.
 // Pass --hardware on a machine with a GPU to use its Vulkan or Metal device and WebGPU adapter.
 // Usage: dotnet run tests/light-route-smoke.cs -- [--out NEW_DIRECTORY] [--hardware]
+// CI scenes: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;

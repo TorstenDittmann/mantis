@@ -2,6 +2,7 @@
 // browser. Then compare the tracks of the boat, the swimmer and both waters without graphics, at 30, 60 and 144 frames per
 // second and in the browser.
 // Usage: dotnet run tests/flood-smoke.cs -- [--out NEW_DIRECTORY]
+// CI weather: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

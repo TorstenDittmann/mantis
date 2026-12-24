@@ -4,6 +4,7 @@
 // shadows, ambient occlusion and motion vectors must match, and must differ from the plants at rest. A seek must draw
 // the frame that playing up to it draws. Still shadows in the far cascade must stay cached while the near ones move.
 // Usage: dotnet run tests/wind-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Bend a field, a hedge and a tree in the wind and match the same bend in C#, a seek and cached far shadows on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

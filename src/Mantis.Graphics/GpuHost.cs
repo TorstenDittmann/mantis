@@ -25,6 +25,7 @@ public partial class GpuHost : IDisposable
     private const GPUTextureFormat Rgba = GPUTextureFormat.R8G8B8A8Unorm;
     private const GPUTextureFormat Depth = GPUTextureFormat.D32Float;
     private readonly nint _device, _sampler, _pipeline;
+    private bool _sceneLit;
     private readonly IGpuWindow? _window;
     private nint _surface;
     private nint _color, _depth;
@@ -73,6 +74,9 @@ public partial class GpuHost : IDisposable
     public GpuHost(int width, int height, string quality, IGpuWindow? window)
     {
         _window = window;
+        _trace = new(Stopwatch.GetTimestamp());
+        _pool = new();
+        _family = [this];
         try
         {
             Quality = ValidateQuality(quality);
@@ -104,14 +108,7 @@ public partial class GpuHost : IDisposable
             _color = Target(RenderWidth, RenderHeight, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
             _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             ResizeOutput();
-            _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
-            {
-                MinFilter = GPUFilter.Nearest,
-                MagFilter = GPUFilter.Nearest,
-                AddressModeU = GPUSamplerAddressMode.ClampToEdge,
-                AddressModeV = GPUSamplerAddressMode.ClampToEdge,
-                AddressModeW = GPUSamplerAddressMode.ClampToEdge
-            }));
+            _sampler = NearestSampler();
             _pipeline = CreatePipeline("scene", 1);
             _hostMs = SinceCreated;
         }
@@ -121,6 +118,15 @@ public partial class GpuHost : IDisposable
             throw;
         }
     }
+
+    private nint NearestSampler() => Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
+    {
+        MinFilter = GPUFilter.Nearest,
+        MagFilter = GPUFilter.Nearest,
+        AddressModeU = GPUSamplerAddressMode.ClampToEdge,
+        AddressModeV = GPUSamplerAddressMode.ClampToEdge,
+        AddressModeW = GPUSamplerAddressMode.ClampToEdge
+    }));
 
     private (uint Width, uint Height) WindowPixels() => _window?.Pixels() ?? (0, 0);
 
@@ -153,6 +159,22 @@ public partial class GpuHost : IDisposable
         public double? AccumulationMs { get; init; }
         /// <summary>Sorting and drawing captured scenes, null when absent.</summary>
         public double? SplatsMs { get; init; }
+
+        // The time a pane spent in each part of the frame, on top of these.
+        internal FrameTimings With(in FrameTimings pane)
+        {
+            return new(SubmissionMs, WaitMs, UploadMs + pane.UploadMs, Sum(ShadowMs, pane.ShadowMs), ColorMs + pane.ColorMs,
+                Sum(OverlayMs, pane.OverlayMs))
+            {
+                TransparentMs = Sum(TransparentMs, pane.TransparentMs), PostProcessMs = Sum(PostProcessMs, pane.PostProcessMs),
+                DepthMs = Sum(DepthMs, pane.DepthMs), ViewsMs = Sum(ViewsMs, pane.ViewsMs),
+                AtmosphereMs = Sum(AtmosphereMs, pane.AtmosphereMs), MotionMs = Sum(MotionMs, pane.MotionMs),
+                OcclusionMs = Sum(OcclusionMs, pane.OcclusionMs), AccumulationMs = Sum(AccumulationMs, pane.AccumulationMs),
+                SplatsMs = Sum(SplatsMs, pane.SplatsMs)
+            };
+
+            static double? Sum(double? a, double? b) => a is null ? b : a + (b ?? 0);
+        }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -172,16 +194,7 @@ public partial class GpuHost : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _drawStart = Stopwatch.GetTimestamp();
-        long start = ProfileFrames ? _drawStart : 0;
-        UploadedBytes = DrawCalls = 0;
-        Triangles = CulledInstances = 0;
-        Array.Clear(_stats);
-        Array.Clear(_cascadeStats);
-        Array.Clear(_cachedStats);
-        _staticRedraws = 0;
-        StaticCascadeBypassed = false;
-        ReusedSunDepth = false;
-        StaticCascadeCopyBytes = 0;
+        ClearCounts();
         _trace.Enter(FramePhase.Prepare, _drawStart);
         if (_window != null && _presents.Lost && !ExplicitCapture(pngPath) && !ProbeDrawable())
         {
@@ -192,34 +205,61 @@ public partial class GpuHost : IDisposable
         BeginStartupFrame();
         try
         {
-            ApplySampleCap();
-            ApplyRenderScale();
+            PreparePanes(scene);
             TracePose(scene);
-            RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
-            try
-            {
-                BeginClusters(scene);
-                BeginDetails(scene);
-                DrawScene(scene, pngPath, start);
-            }
-            finally
-            {
-                EndDetails(scene);
-                EndClusters(scene);
-                debug?.Restore(scene);
-            }
-            // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
-            if (HeldFrame)
-            {
-                // Redraw every cached shadow tile, but keep which casters are known to stand still.
-                _staticValid = 0;
-                _sampledStatic = false;
-                _cloudNoiseDrawn = _cloudMapDrawn = false;
-                ResetHistory();
-            }
+            DrawWorld(scene, pngPath);
         }
-        finally { CancelProbe(); }
+        finally
+        {
+            CancelProbe();
+            ReleaseLeavingPanes();
+        }
     }
+
+    private void ClearCounts()
+    {
+        UploadedBytes = DrawCalls = 0;
+        Triangles = CulledInstances = 0;
+        Array.Clear(_stats);
+        Array.Clear(_cascadeStats);
+        Array.Clear(_cachedStats);
+        _staticRedraws = 0;
+        StaticCascadeBypassed = false;
+        ReusedSunDepth = false;
+        StaticCascadeCopyBytes = 0;
+    }
+
+    // Everything a frame of one scene needs, for the whole output or one pane of it.
+    private void DrawWorld(Scene scene, string? pngPath)
+    {
+        ApplySampleCap();
+        ApplyRenderScale();
+        RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
+        try
+        {
+            BeginClusters(scene);
+            BeginDetails(scene);
+            DrawScene(scene, pngPath, ProfileFrames ? _drawStart : 0);
+        }
+        finally
+        {
+            EndDetails(scene);
+            EndClusters(scene);
+            debug?.Restore(scene);
+        }
+        // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
+        if (_heldDraws)
+        {
+            // Redraw every cached shadow tile, but keep which casters are known to stand still.
+            _staticValid = 0;
+            _sampledStatic = false;
+            _cloudNoiseDrawn = _cloudMapDrawn = false;
+            RestartHistory();
+        }
+    }
+
+    // Whether this view, not one of its panes, drew with a pipeline that is still compiling.
+    private bool _heldDraws;
 
     private readonly WindBuffer _wind = new();
 
@@ -236,7 +276,7 @@ public partial class GpuHost : IDisposable
         try
         {
             DrawPlan(scene, plan, pngPath, start, fitCamera);
-            submittedFrame = _preparing || !HeldFrame;
+            submittedFrame = _preparing || !_heldDraws;
         }
         finally
         {
@@ -253,6 +293,7 @@ public partial class GpuHost : IDisposable
 
     private void DrawPlan(Scene scene, RenderPlan plan, string? pngPath, long start, Matrix4x4 fitCamera)
     {
+        _sceneLit = scene.Lighting.HasValue;
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
             atmosphere = null, motion = null, occlusion = null, accumulation = null, splats = null;
@@ -290,19 +331,23 @@ public partial class GpuHost : IDisposable
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
         bool upscaled = false, canvas = false;
 
-        if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried && !_preparing)
+        if (_parent != null) (_gpuTimingTried, _gpuTiming) = (_parent._gpuTimingTried, _parent._gpuTiming);
+        else if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried && !_preparing)
         {
             _gpuTimingTried = true;
             _gpuTiming = EnableGPUTimings(_device, true);
         }
         _trace.Enter(FramePhase.QueueWait);
-        nint commands = FrameCommands();
+        nint commands = _parent?._commands ?? FrameCommands();
+        _commands = commands;
         _trace.Enter(FramePhase.Upload);
         bool timing = _gpuTiming && !_preparing;
         if (timing) SetGPUTimingFrame(commands, _trace.Frame);
-        bool motionCapture = false, shown = false;
+        bool motionCapture = false, shown = false, joined = scene.Panes.Count == 0;
         try
         {
+            // The panes come first, so that what this scene no longer draws is still there for them to share.
+            DrawPanes(scene);
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             StretchTemporal(commands);
             Upload(commands, scene, plan);
@@ -414,6 +459,7 @@ public partial class GpuHost : IDisposable
                     case FrameStage.Hud:
                         // Menus and the HUD draw at the output size over the scaled world.
                         if (!upscaled) upscaled = Upscale(commands);
+                        if (!joined) joined = JoinPanes(commands);
                         DrawCanvas(commands, scene);
                         canvas = true;
                         // Debug captures inspect the world only.
@@ -426,6 +472,7 @@ public partial class GpuHost : IDisposable
             }
             if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
+            if (!joined) JoinPanes(commands);
             if (!canvas) DrawCanvas(commands, scene);
             if (shapes) DrawDebugShapes(commands, scene.DebugDraw!, fitCamera);
             if (download && !DebugMotion)
@@ -439,19 +486,27 @@ public partial class GpuHost : IDisposable
             {
                 motionCapture = DownloadMotion(commands);
                 DownloadResidentCounts(commands);
-                HeldFrame = TakeGPUHeldDraws();
+                _heldDraws = TakeGPUHeldDraws();
+                HeldFrame = _heldDraws || _panes.Exists(static pane => pane._heldDraws);
+            }
+            if (_parent != null)
+            {
+                // The rest happens once, for the whole frame.
+                LastPlan = plan;
+                LastFrameLit = plan.Has(FrameStage.Shadow);
+                if (ProfileFrames) LastTimings = Timings(0, 0);
+                return;
             }
             _trace.Enter(FramePhase.Acquire);
             if (_window != null && !HeldFrame && !_preparing) shown = Present(commands);
         }
         catch
         {
+            // The frame that the pane belongs to stops as well, and cancels the commands of both.
+            if (_parent != null) throw;
             CancelGPUCommandBuffer(commands);
             // Nothing queued by this frame reached the device.
-            ReleaseStaticCascades();
-            ReleaseUploads();
-            ReleaseResidents();
-            ReleaseClusters();
+            ReleaseFrame();
             throw;
         }
 
@@ -461,14 +516,12 @@ public partial class GpuHost : IDisposable
         {
             Check(SubmitGPUCommandBuffer(commands, out presentTicks));
             EndUploads();
+            foreach (var pane in _panes) pane.EndUploads();
         }
         catch
         {
             // The next draw must recreate any uploads and visibility lists from the failed frame.
-            ReleaseStaticCascades();
-            ReleaseResidents();
-            ReleaseClusters();
-            ReleaseUploads();
+            ReleaseFrame();
             throw;
         }
         // A planned frame only submits its uploads. Nothing was shown, so it is no sample of anything.
@@ -490,8 +543,9 @@ public partial class GpuHost : IDisposable
         _trace.Enter(FramePhase.Finish);
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
-        LastPlan = plan;
-        LastFrameLit = plan.Has(FrameStage.Shadow);
+        // A split screen's passes are those of its panes.
+        LastPlan = scene.Panes.Count > 0 ? _panes[0].LastPlan : plan;
+        LastFrameLit = plan.Has(FrameStage.Shadow) || _panes.Exists(static pane => pane.LastFrameLit);
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
         bool wait = _window == null || download || motionCapture;
@@ -508,22 +562,36 @@ public partial class GpuHost : IDisposable
         if (ProfileFrames)
         {
             double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
-            LastTimings = new(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds,
-                waitMs, upload, shadow, color, overlay)
-                {
-                    TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
-                    AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation,
-                    SplatsMs = splats
-                };
+            LastTimings = Timings(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds, waitMs);
+            foreach (var pane in _panes) LastTimings = LastTimings.With(pane.LastTimings);
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
         }
         ReadResidentCounts();
+        CountPanes();
         if (download && !DebugMotion)
             SaveImage(pngPath);
         if (motionCapture) ReadMotion();
         if (download && DebugMotion) SaveMotion(pngPath);
         EndTrace(HeldFrame ? FrameTrace.Result.Held : _window == null ? FrameTrace.Result.Offscreen
             : shown ? FrameTrace.Result.Presented : FrameTrace.Result.Missed);
+
+        FrameTimings Timings(double submissionMs, double waitMs) => new(submissionMs, waitMs, upload, shadow, color, overlay)
+        {
+            TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
+            AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation,
+            SplatsMs = splats
+        };
+    }
+
+    // Let go of everything a failed frame may have left incomplete, in its panes too.
+    private void ReleaseFrame()
+    {
+        ReleaseStaticCascades();
+        ReleaseUploads();
+        ReleaseResidents();
+        ReleaseClusters();
+        foreach (var pane in _panes) pane.ReleaseFrame();
+        if (_parent != null) RestartHistory();
     }
 
     // Matches the shared std140 vertex block. Both passes use the same
@@ -1015,9 +1083,12 @@ public partial class GpuHost : IDisposable
         if (_disposed) return;
         _disposed = true;
         ReleasePlatform();
+        foreach (var pane in _panes) pane.Dispose();
+        _panes.Clear();
         if (_device != 0)
         {
-            WaitForGPUIdle(_device);
+            // A pane goes while the window plays on.
+            if (_parent == null) WaitForGPUIdle(_device);
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads(closing: true);
@@ -1044,12 +1115,13 @@ public partial class GpuHost : IDisposable
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);
             ReleaseDepthResolve();
-            ReleasePrograms();
+            if (_parent == null) ReleasePrograms();
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
             ReleaseOutput();
             if (_depth != 0) ReleaseTarget(_depth);
             if (_color != 0) ReleaseTarget(_color);
-            DestroyGPUDevice(_device);
+            ReleaseSpareTargets(0);
+            if (_parent == null) DestroyGPUDevice(_device);
         }
         _window?.Dispose();
         GC.SuppressFinalize(this);

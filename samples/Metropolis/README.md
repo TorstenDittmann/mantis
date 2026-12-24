@@ -1,6 +1,6 @@
 # The Metropolis
 
-[Traffic guide](../../docs/traffic.md) · [Checks](../../tests/metropolis-smoke.cs) · [Assets](ASSETS.md)
+[Crowd in a few draws](../../docs/animation.md#skin-a-crowd-in-one-draw) · [Traffic guide](../../docs/traffic.md) · [Checks](../../tests/metropolis-smoke.cs) · [Assets](ASSETS.md)
 
 [![A crowd crosses a scramble crossing between lit shops at dusk](../../docs/metropolis.jpg)](../../docs/metropolis.jpg)
 
