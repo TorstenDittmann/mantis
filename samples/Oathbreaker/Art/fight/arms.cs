@@ -1,5 +1,6 @@
 #!/usr/bin/env dotnet
-// Go through everything a fighter does, without a picture, and measure how deep the steel of his arms and hands goes into his own trunk.
+// Go through everything a fighter does, without a picture, and measure how deep the steel of his arms and hands goes into his own trunk,
+// and how long an arm is right before his face.
 // Usage: dotnet run -c Release samples/Oathbreaker/Art/fight/arms.cs -- [KIND...] [--all]   Kinds: ilie matei toma knight radu
 // It needs the prepared models. --all prints every movement, not only those that go deeper than a centimetre and a half.
 #:project ../../Game.csproj
@@ -43,9 +44,12 @@ sealed class Body
     }
     private static int Slot(Vector3 at) => (int)((MathF.Atan2(at.X, at.Z - Middle) / MathF.Tau + 1) * Around) % Around;
 
-    private (float Deep, int Part) Look(ReadOnlySpan<Bone> bones)
+    private (float Deep, int Part, bool Blind) Look(ReadOnlySpan<Bone> bones)
     {
-        var joints = new JointPose[Rig.Count]; Rig.Resolve(bones, default, 0, 1, joints); (float, int) worst = (0, 0);
+        var joints = new JointPose[Rig.Count]; Rig.Resolve(bones, default, 0, 1, joints); (float, int) worst = (0, 0); bool blind = false;
+        // An elbow or a forearm right before the visor.
+        var face = joints[Rig.Head].Position + Vector3.Transform(new(0, .06f, .09f), joints[Rig.Head].Rotation);
+        foreach (int fore in (int[])[Rig.ForeL, Rig.ForeR]) for (int k = 0; k < 3; k++) blind |= Vector3.Distance(Vector3.Lerp(joints[fore].Position, joints[fore + 1].Position, .3f * k), face) < .24f;
         foreach (var (at, bone, part) in _points)
         {
             var p = joints[bone].Position + Vector3.Transform(at - Rig.At(bone), joints[bone].Rotation);
@@ -55,7 +59,7 @@ sealed class Body
                 float deep = _far[(int)((q.Y - Low) / Tall), Slot(q)] - new Vector2(q.X, q.Z - Middle).Length(); if (deep > worst.Item1) worst = (deep, part);
             }
         }
-        return worst;
+        return (worst.Item1, worst.Item2, blind);
     }
 
     public string Tell(bool all)
@@ -72,10 +76,10 @@ sealed class Body
             if (act != "turn") for (int i = 0; i < 40; i++) self.Step(world, will);
             var gesture = act.StartsWith("story/") ? Gestures.All.First(g => "story/" + g.Name == act) : null; int length = 90; if (_kind.Moves.TryGetValue(act, out var move)) { self.Start(move); length = move.Length + 20; } if (gesture != null) length = Math.Min(gesture.Move.Length, 330);
             if (act is "reel" or "crush" or "broken") self.Knock(world, act == "reel" ? Heft.Light : Heft.Heavy, -Vector3.UnitZ, Vector3.UnitX, act == "broken"); if (act == "fell") self.Knock(world, Heft.Fell, -Vector3.UnitZ, Vector3.UnitX); if (act.StartsWith("death")) self.Die(world, act == "death" ? -Vector3.UnitZ * 2 : new(2.4f, 0, -.4f));
-            (float Deep, int Part) worst = default; int when = 0, spent = 0;
-            for (int t = 0; t < length; t++) { if (gesture != null) self.Acting = gesture.At(_kind, t); self.Step(world, will); var now = Look(self.Bones); ticks++; if (now.Deep > .015f) { inside++; spent++; } if (now.Deep > worst.Deep) (worst, when) = (now, t); }
+            (float Deep, int Part, bool Blind) worst = default; int when = 0, spent = 0, blind = 0;
+            for (int t = 0; t < length; t++) { if (gesture != null) self.Acting = gesture.At(_kind, t); self.Step(world, will); var now = Look(self.Bones); ticks++; if (now.Blind) blind++; if (now.Deep > .015f) { inside++; spent++; } if (now.Deep > worst.Deep) (worst, when) = (now, t); }
             string limb = worst.Deep <= 0 ? "nothing" : worst.Part == 0 ? "upper arm" : worst.Part == 1 ? "forearm" : "hand"; most = MathF.Max(most, worst.Deep);
-            if (all || worst.Deep > .015f) told.Add($"  {act,-16} {worst.Deep * 100,5:0.0} cm at tick {when,3}, {limb,-9}, inside for {spent} of {length} ticks");
+            if (all || worst.Deep > .015f || blind > 0) told.Add($"  {act,-16} {worst.Deep * 100,5:0.0} cm at tick {when,3}, {limb,-9}, inside for {spent} of {length} ticks{(blind > 0 ? $", before his face for {blind}" : "")}");
         }
         return $"{_name}: at most {most * 100:0.0} cm, inside for {100f * inside / ticks:0}% of all ticks\n{string.Join('\n', told)}";
     }

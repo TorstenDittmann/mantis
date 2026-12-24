@@ -150,7 +150,7 @@ internal static class Skeleton
         Set(turn, at, local, Rig.Belly, Quaternion.Slerp(pelvis, chest, .68f));
         Set(turn, at, local, Rig.Chest, chest);
         Set(turn, at, local, Rig.Neck, Quaternion.Slerp(chest, head, .45f));
-        Set(turn, at, local, Rig.Head, head);
+        Set(turn, at, local, Rig.Head, head); var face = at[Rig.Head] + Vector3.Transform(new(0, .06f, .09f), turn[Rig.Head]);
 
         Leg(turn, at, local, Rig.ThighL, left, 1); Leg(turn, at, local, Rig.ThighR, right, -1);
         void Leg(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, int thigh, Sole sole, float side)
@@ -305,7 +305,7 @@ internal static class Skeleton
             var way = Vector3.Transform(axis, Quaternion.Conjugate(chest)); var easy = new Vector3(side * (.34f + .40f * Max(0, way.Y) + .60f * lift), -way.Z - .30f + .55f * lift, way.Y - .12f);
             var first = Vector3.Transform(easy, chest); first -= axis * Vector3.Dot(first, axis); if (first.LengthSquared() < 1e-5f) first = Vector3.Transform(-Vector3.UnitY, chest) - axis * Vector3.Dot(axis, Vector3.Transform(-Vector3.UnitY, chest)); first = Vector3.Normalize(first); var second = Vector3.Cross(axis, first);
             if (was.LengthSquared() > .02f) { was -= axis * Vector3.Dot(was, axis); if (was.LengthSquared() > .02f) was = Vector3.Normalize(was); else was = default; }
-            var toChest = Quaternion.Conjugate(chest); const float Clear = 26;
+            var toChest = Quaternion.Conjugate(chest); const float Clear = 26, Visor = .27f;
             float Strain(float angle)
             {
                 var (sin, cos) = SinCos(angle); var bend = first * cos + second * sin; var joint = rest + axis * along + bend * off; var fore = Vector3.Normalize(joint - wrist);
@@ -313,7 +313,12 @@ internal static class Skeleton
                 var body = Vector3.Transform(joint - middle, toChest); float inside = Max(0, .235f - side * body.X) * Max(0, 1 - Abs(body.Z) / .20f) * (body.Y < .12f ? 1 : 0);
                 float high = Max(0, Vector3.Transform(bend, toChest).Y - .15f - 1.2f * Max(0, way.Y) - 1.1f * Max(0, lift));
                 float strain = .80f * (1 - cos) + .16f * turned * turned + 1.5f * Pow(Max(0, turned - 1.15f), 2) + .80f * folded * folded + 1.6f * Pow(Max(0, folded - .45f), 2) + .9f * (held.Fold - folded) + 1.2f * high + 9 * inside;
-                if (cuirass is { } plate) for (int k = 0; k < 6; k++) strain += Clear * Beside(plate, rest, joint, wrist, k).Length();
+                if (cuirass is { } plate)
+                {
+                    for (int k = 0; k < 6; k++) strain += Clear * Beside(plate, rest, joint, wrist, k).Length();
+                    // Around the plate must not mean across the visor.
+                    for (int k = 0; k < 3; k++) strain += Clear * Max(0, Visor - Vector3.Distance(Vector3.Lerp(joint, wrist, .3f * k), face));
+                }
                 return was == default ? strain : strain + .35f * (1 - Vector3.Dot(was, bend));
             }
             float best = 0, least;

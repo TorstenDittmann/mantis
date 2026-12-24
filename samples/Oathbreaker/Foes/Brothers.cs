@@ -125,7 +125,7 @@ internal static class Brothers
     };
 
     private static readonly Pose Plow = new Key(0) { Hips = V(-.015f, .905f, -.03f), Pelvis = V(-26, 4, 0), Chest = V(-34, 9, 1), Head = V(-3, 4, 0), Grip = V(-.24f, 1.04f, .22f), Tip = V(.20f, .62f, .76f), Edge = V(.1f, -.75f, .6f) }.On(Stances.Base);
-    private static readonly Pose Hanging = new Key(0) { Hips = V(-.01f, .875f, -.04f), Pelvis = V(-24, 6, 0), Chest = V(-28, 12, 2), Head = V(-4, 6, 0), Grip = V(-.20f, 1.42f, .40f), Tip = V(.62f, -.30f, .60f), Edge = V(-.4f, .3f, .85f), ElbowR = .3f, ElbowL = .3f }.On(Stances.Base);
+    private static readonly Pose Hanging = new Key(0) { Hips = V(-.01f, .875f, -.04f), Pelvis = V(-24, 6, 0), Chest = V(-28, 12, 2), Head = V(-4, 6, 0), Grip = V(-.12f, 1.33f, .52f), Tip = V(.62f, -.30f, .60f), Edge = V(-.4f, .3f, .85f), ElbowR = .3f, ElbowL = .1f }.On(Stances.Base);
     /// <summary>Both hands on the pommel, the point between his feet.</summary>
     public static readonly Pose Planted = new Key(0) { Hips = V(0, .965f, -.02f), Pelvis = V(0, 2, 0), Chest = V(0, 9, 0), Head = V(0, 20, 0), Grip = V(-.05f, 1.06f, .37f), Tip = V(.02f, -1, .05f), Edge = V(.40f, 0, .92f), ElbowR = .75f }.On(Stances.Base);
 
