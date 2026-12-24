@@ -73,6 +73,10 @@ The [route test](../../tests/wilderness-smoke.cs) requires that the traveller ne
 - [Traveller.cs](Traveller.cs) dresses the skinned figure. [Sounds.cs](Sounds.cs) synthesizes the wind and the footsteps.
 - [Art](Art) holds the surface functions and the scripts that rebuild the scans.
 
+## Showcase
+
+This is the scene for [SHOW-03](https://github.com/TorstenDittmann/mantis/issues/313). Its [test](../../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
+
 ## Known limits
 
 - It does not reach 60 FPS on an Apple M3 Pro. In a 1920 × 1080 window at Standard it runs at 21 to 24 FPS among trees, ferns and tall grass, 36 on the climb and 45 on the ridge. [The timings](../../docs/progress/2026-12-22-wilderness-timings.md) say what costs the most. A software renderer counts 1.1 to 1.4 million triangles in most frames and 2.2 to 2.3 million when a far shadow map is redrawn.

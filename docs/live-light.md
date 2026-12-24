@@ -44,6 +44,8 @@ One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes
 
 `mantis check` counts what the light would trace at tick 0 without a GPU, under `liveLight`: `probes`, `spacing`, `reach`, `objects` and `triangles`. A [profile](render-profiling.md) reports a drawn frame under `liveLight`: `probes`, `updates`, `rays`, `unsettled`, `objects`, `triangles` and `bytes`. It is absent without live light. Hosts have the same numbers as `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled`, `LiveGeometry` and `LiveLightBytes`.
 
+`dotnet run tests/live-light-smoke.cs -- --measure` times frames of a small, a medium and a large hall without the light, with it at rest, while a lamp keeps switching, and with a bake of the same probes. On an RTX 5050 laptop at 1920 × 1080 tracing took 0.2 to 0.55 ms a frame while the light changed, and nothing at rest. Reading the probes on every surface took 2 to 12 ms, as much as with a bake. The [hardware record](hardware/windows-webgpu-2026-12-24.md#live-bounce-light) has every hall.
+
 The light follows game time in `Lighting.EyeTime.W`, so it does not depend on the frame rate. Never read it back into the simulation.
 
 Clouds do not dim the sun that the probes see, and reflections stay with the environment and its [probes](reflections.md).

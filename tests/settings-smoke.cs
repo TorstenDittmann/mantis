@@ -1,6 +1,7 @@
 // Change multisampling and anisotropic filtering between frames, as a settings screen does. Every picture must equal that
 // of a renderer which started with the same settings.
 // Usage: dotnet run tests/settings-smoke.cs
+// CI post: Change multisampling and texture filtering between frames on Vulkan
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using Mantis.TestSupport;

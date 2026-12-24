@@ -46,7 +46,9 @@ public partial class GpuHost
         if (details.TryGetValue(image, out var current) && current.Levels >= PreparedTexture.LevelCount(width, height)) return;
         details.AddOrUpdate(image, preview.RestoreLevels(format, width, height, prefix));
         // Cached sun depth holds cutouts drawn with the preview's alpha.
-        if (preview.Role == TextureRole.Color) _staticValid = 0;
+        if (preview.Role != TextureRole.Color) return;
+        _staticValid = 0;
+        foreach (var pane in _panes) pane._staticValid = 0;
     }
 
     /// <summary>The encoding this device would use of those a prepared texture has, in order of preference.</summary>
@@ -135,6 +137,13 @@ public partial class GpuHost
                     prepared = refined;
                 if (!_images.TryGetValue(key, out var resident) || (resident.Streamed ? !HoldsImage(key) : resident.Levels != prepared.Levels))
                 {
+                    if (BorrowImage(key, prepared.Levels, exact: true) is { } lent)
+                    {
+                        if (resident.Handle != 0) ReleaseGPUTexture(_device, resident.Handle);
+                        _images[key] = lent;
+                        MaterialBytes += lent.Bytes;
+                        continue;
+                    }
                     var (chain, format) = ChooseEncoding(prepared, key.Srgb);
                     var handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
                     {
@@ -152,7 +161,12 @@ public partial class GpuHost
                 continue;
             }
             int levels = mip ? 1 + BitOperations.Log2((uint)Math.Max(image.Width, image.Height)) : 1;
-            if (!_images.TryGetValue(key, out var texture) || texture.Levels < levels)
+            if ((!_images.TryGetValue(key, out var texture) || texture.Levels < levels) && BorrowImage(key, levels, exact: false) is { } shared)
+            {
+                if (texture.Handle != 0) ReleaseGPUTexture(_device, texture.Handle);
+                _images[key] = texture = shared;
+            }
+            if (texture.Handle == 0 || texture.Levels < levels)
             {
                 var handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
                 {
@@ -178,6 +192,10 @@ public partial class GpuHost
                     PatchChanges(ref size, texture.Handle, image.Pixels, image.Width, image.Height, 4, image.Changes,
                         texture.Revision, mips: texture.Levels > 1);
                     _images[key] = texture with { Revision = image.Revision };
+                    // The same texture shows in the other panes, which need not patch it again.
+                    foreach (var other in _family)
+                        if (other != this && other._images.TryGetValue(key, out var same) && same.Handle == texture.Handle)
+                            other._images[key] = same with { Revision = image.Revision };
                 }
             }
             MaterialBytes += texture.Bytes;

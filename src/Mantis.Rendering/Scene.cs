@@ -540,6 +540,11 @@ public sealed class Scene
     /// </summary>
     public Atmosphere? Atmosphere { get; set; }
     /// <summary>
+    /// Optional shadows from smoke, on surfaces, in fog and on the smoke itself. Requires Lighting. Null, the default, lets
+    /// all light through. See docs/fire-and-smoke.md#let-smoke-cast-shadows.
+    /// </summary>
+    public SmokeShadows? SmokeShadows { get; set; }
+    /// <summary>
     /// Optional rain, snow, wet surfaces, puddles, snow cover and lightning. Requires Lighting. Surface
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
@@ -634,6 +639,33 @@ public sealed class Scene
     /// </summary>
     public ClusterStream? Clusters { get; set; }
     public List<Batch> Batches { get; } = [];
+    /// <summary>
+    /// The views of a split screen, at most <see cref="PaneArea.Limit"/>. Each is drawn at the pixels it covers with
+    /// everything a frame of its own would have, from sun shadows to its interface. This scene then draws under the
+    /// panes, where <see cref="ClearColor"/> fills what they leave free, and its own overlay batches draw over them. Keep
+    /// one scene for each player, because its histories follow it. A pane has no panes. See docs/split-screen.md.
+    /// </summary>
+    public List<ScenePane> Panes { get; } = [];
+
+    /// <summary>The scenes that show the world: those of the panes, or this one without any.</summary>
+    public IEnumerable<Scene> Shown => Panes.Count == 0 ? [this] : Panes.Select(static pane => pane.Scene);
+
+    /// <summary>Throws when the panes cannot be drawn together.</summary>
+    public void CheckPanes()
+    {
+        if (Panes.Count > PaneArea.Limit) throw new ArgumentException($"A scene accepts at most {PaneArea.Limit} panes.");
+        for (int i = 0; i < Panes.Count; i++)
+        {
+            var (scene, area) = Panes[i];
+            ArgumentNullException.ThrowIfNull(scene);
+            area.Check();
+            if (scene == this || scene.Panes.Count != 0) throw new ArgumentException("A pane cannot have panes of its own.");
+            for (int j = 0; j < i; j++)
+                if (Panes[j].Scene == scene) throw new ArgumentException("Every pane needs a scene of its own.");
+        }
+    }
+    /// <summary>A 2D picture between the world and the HUD, or null. See docs/2d.md.</summary>
+    public Canvas2D? Canvas { get; set; }
     /// <summary>Lines and labels to draw over the finished picture, or null. Game.DrawFrame sets it. See docs/debug-drawing.md.</summary>
     public DebugDraw? DebugDraw { get; set; }
     /// <summary>

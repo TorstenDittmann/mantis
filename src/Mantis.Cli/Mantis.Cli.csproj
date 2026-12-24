@@ -45,6 +45,9 @@
   <ItemGroup>
     <None Include="../../tools/mantis_blender.py;../../tools/mantis_reimport.py" Pack="true" PackagePath="$(SdkFolder)/tools/" />
     <None Include="../../LICENSE;../../Directory.Build.props" Pack="true" PackagePath="$(SdkFolder)/" />
+    <None Include="../../src/Mantis.Core/Flat/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Core/Flat/" />
+    <None Include="../../src/Mantis.Game/Flat/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Game/Flat/" />
+    <None Include="../../src/Mantis.Rendering/Flat/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Flat/" />
     <None Include="../../src/Mantis.Core/*.cs;../../src/Mantis.Core/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Core/" />
     <None Include="../../src/Mantis.Game/*.cs;../../src/Mantis.Game/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Game/" />
     <None Include="../../src/Mantis.Transport/*.cs;../../src/Mantis.Transport/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Transport/" />

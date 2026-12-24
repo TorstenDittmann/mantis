@@ -62,6 +62,12 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// state, never change it here, and vary Volume and Pitch across ticks to fade or bend a loop.
     /// </summary>
     public virtual void Loops(AudioLoops loops) { }
+    private TimeControl? _time;
+    /// <summary>
+    /// What time does in live play: whether it runs, goes back, replays or stands still. It only changes in a game that
+    /// implements <see cref="IRewindableGame"/>. Read it in Draw, never in ticks.
+    /// </summary>
+    public TimeControl TimeControl => _time ??= new();
     public abstract Replay<GameInput> Replay { get; }
     /// <summary>
     /// Pixel size of the window, canvas or capture the next Draw fills. Hosts set it before each
@@ -107,16 +113,21 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
         if (DebugDraw is not { } draw)
         {
             var plain = Draw(is3D, aspect, yaw, blend);
+            foreach (var pane in plain.Panes) pane.Scene.DebugDraw = null;
             plain.DebugDraw = null;
             return plain;
         }
         draw.BeginFrame();
         var scene = Draw(is3D, aspect, yaw, blend);
-        draw.Lights(scene);
+        // The panes of a split screen show the same world, so the shapes of one belong in all.
+        // The 2D views have one canvas, which is the first player's when the panes have their own.
+        draw.Canvas = scene.Canvas ?? scene.Shown.First().Canvas;
+        draw.Lights(scene.Shown.First());
         DebugFinder.Sounds(this, draw);
         DrawDebug(draw);
         draw.EndFrame();
-        scene.DebugDraw = draw;
+        scene.DebugDraw = null;
+        foreach (var shown in scene.Shown) shown.DebugDraw = draw;
         return scene;
     }
 

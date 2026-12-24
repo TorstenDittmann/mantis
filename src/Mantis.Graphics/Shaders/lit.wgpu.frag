@@ -167,7 +167,7 @@ uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform vec4 cascadeSettings;
 uniform vec4 cloudLayer;
-uniform vec4 cloudMotion;
+uniform vec4 cloudMap;
 uniform vec4 weatherData[22];
 uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
@@ -175,6 +175,7 @@ uniform vec4 bakedLight[4];
 uniform vec4 skyLight[2];
 uniform vec4 hazeColors[2];
 uniform vec4 rainMap[3];
+uniform vec4 smokeMap[4];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -190,7 +191,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeView;
     vec4 cascadeSettings;
     vec4 cloudLayer;
-    vec4 cloudMotion;
+    vec4 cloudMap;
     vec4 weatherData[22];
     // Matches ReflectionBuffer: this frame's camera and inverse, the previous frame's camera and
     // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
@@ -206,6 +207,9 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches WeatherBuffer.Heights: first texel and slant of the rain and of the snow heights, then their spacing,
     // texels per side and which of the two are drawn.
     vec4 rainMap[3];
+    // Matches SmokeShadowBuffer: the sun's smoke map as three rows that give column, row and depth in slices, then its
+    // first column in localLightData, texels per side and whether the sun has one.
+    vec4 smokeMap[4];
 };
 #endif
 #ifdef IMPOSTOR
@@ -358,6 +362,9 @@ bool entersSurface() {
 }
 // Moves the point that shadows are tested at, clear of the surface's own curve.
 vec3 shadowOffset = vec3(0.);
+// A ball of gas asks for the smoke in front of it, not for its own: from the point to the middle of the ball along the
+// view, then the ball's radius toward the light. Zero for other surfaces.
+vec4 smokeBall = vec4(0.);
 // What passes an occluder that stands this far in front of the point.
 float pastOccluder(float gap) {
     return gap <= 0. ? 1. : exp(-gap / max(lightDepth, 1e-6));
@@ -546,18 +553,27 @@ float softEdge() {
     return smoothstep(0., reach, gap);
 }
 
-// Shared with fog.frag: cloud cover over the ground plane and the sun's transmittance through it.
-float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
-    vec2 p = (xz - motion.xy * time) / motion.z;
-    float n = .5 * noise2(p) + .3 * noise2(p * 2.03 + 7.1) + .2 * noise2(p * 4.11 + 2.3);
-    return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
-}
-float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
-    if (NO_CLOUD_SHADOWS || layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
-    float t = (layer.x + .5 * layer.y - p.y) / l.y;
-    if (t <= 0.) return 1.;
-    float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
-    return mix(1., exp(-depth), motion.w);
+// Shared with fog.frag: the sun's light that passes the clouds on its way to a point. clouds.frag sums the optical depth
+// along the light above four heights of the layer. The map lies on the base of the layer, beside the light records.
+// The layer holds its base, its thickness and the corner of the map, and the map its texels per unit, its first
+// column, the light that passes beyond its edge and the strength of the shadow.
+float cloudShadow(vec3 p, vec3 l, vec4 layer, vec4 map) {
+    if (NO_CLOUD_SHADOWS || layer.y <= 0. || map.w <= 0. || l.y <= .01) return 1.;
+    float h = max((p.y - layer.x) / layer.y, 0.);
+    if (h >= 1.) return 1.;
+    vec2 at = (p.xz + l.xz * ((layer.x - p.y) / l.y) - layer.zw) * map.x - .5;
+    vec2 side = abs(at / 127.5 - 1.);
+    float inside = 1. - smoothstep(.85, .99, max(side.x, side.y));
+    float light = map.z;
+    if (inside > 0.) {
+        ivec2 texel = ivec2(at) + ivec2(int(map.y), 0);
+        vec2 f = fract(at);
+        vec4 depth = mix(mix(texelFetch(localLightData, texel, 0), texelFetch(localLightData, texel + ivec2(1, 0), 0), f.x),
+            mix(texelFetch(localLightData, texel + ivec2(0, 1), 0), texelFetch(localLightData, texel + ivec2(1, 1), 0), f.x), f.y);
+        int part = int(4. * h);
+        light = mix(light, exp(-mix(depth[part], part < 3 ? depth[part + 1] : 0., fract(4. * h))), inside);
+    }
+    return mix(1., light, map.w);
 }
 
 vec3 unitOr(vec3 v, vec3 fallback) {
@@ -565,12 +581,68 @@ vec3 unitOr(vec3 v, vec3 fallback) {
     return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
 }
 
+vec4 lightTexel(int index) {
+    return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
+}
+
+// Shared by lit.frag and fog.frag: how much light passes the smoke on its way to a point. Mantis.Rendering.SmokeShadowBuffer
+// sums the optical depth of every puff along the light up to eight planes, and keeps the eight sums of a texel in two
+// neighboring texels of localLightData.
+float smokePass(vec4 smokeNear, vec4 smokeFar, float at) {
+    at = clamp(at, 0., 8.);
+    int k = min(int(at), 7);
+    float before = k == 0 ? 0. : k <= 4 ? smokeNear[k - 1] : smokeFar[k - 5];
+    float smokeAfter = k < 4 ? smokeNear[k] : smokeFar[k - 4];
+    return exp(-mix(before, smokeAfter, at - float(k)));
+}
+float smokeSun(vec3 p) {
+    if (smokeMap[3].z < .5) return 1.;
+    float at = dot(smokeMap[2], vec4(p, 1.));
+    vec2 uv = vec2(dot(smokeMap[0], vec4(p, 1.)), dot(smokeMap[1], vec4(p, 1.)));
+    // The outermost texels are empty.
+    if (at <= 0. || any(lessThan(uv, vec2(0.))) || any(greaterThanEqual(uv, vec2(smokeMap[3].y - 1.)))) return 1.;
+    ivec2 a = ivec2(uv), side = ivec2(2, 1), corner = ivec2(int(smokeMap[3].x), 0) + a * side;
+    vec2 f = uv - vec2(a);
+    vec4 smokeNear = vec4(0.), smokeFar = vec4(0.);
+    for (int n = 0; n < 4; n++) {
+        ivec2 smokeStep = ivec2(n & 1, n >> 1), texel = corner + smokeStep * side;
+        float share = (smokeStep.x == 1 ? f.x : 1. - f.x) * (smokeStep.y == 1 ? f.y : 1. - f.y);
+        smokeNear += share * texelFetch(localLightData, texel, 0);
+        smokeFar += share * texelFetch(localLightData, texel + ivec2(1, 0), 0);
+    }
+    return smokePass(smokeNear, smokeFar, at);
+}
+// The smoke around a lamp, on an octahedron of 64 x 64 directions. The planes are spheres around the lamp, and the lamp's
+// other two extra texels say where the first one lies and how many fit into one unit.
+float smokeLamp(int i, int smokeSlot, vec3 ray) {
+    int smokeMore = int(localLights[1].w) + 3 * (i - int(localLights[0].x));
+    float at = (length(ray) - lightTexel(smokeMore + 1).w) * lightTexel(smokeMore + 2).w;
+    if (at <= 0.) return 1.;
+    vec3 o = ray / max(abs(ray.x) + abs(ray.y) + abs(ray.z), 1e-9);
+    vec2 q = o.z >= 0. ? o.xy : (1. - abs(o.yx)) * vec2(o.x >= 0. ? 1. : -1., o.y >= 0. ? 1. : -1.);
+    vec2 uv = (.5 * q + .5) * 64. - .5, first = floor(uv), f = uv - first;
+    ivec2 origin = ivec2(int(smokeMap[3].x) + 128 * (smokeSlot % 2), int(smokeMap[3].y) + 64 * (smokeSlot / 2));
+    vec4 smokeNear = vec4(0.), smokeFar = vec4(0.);
+    for (int n = 0; n < 4; n++) {
+        ivec2 smokeStep = ivec2(n & 1, n >> 1), texel = ivec2(first) + smokeStep;
+        float share = (smokeStep.x == 1 ? f.x : 1. - f.x) * (smokeStep.y == 1 ? f.y : 1. - f.y);
+        // Past an edge of the octahedron the map continues on the same edge, mirrored.
+        if (texel.x < 0 || texel.x > 63) texel = ivec2(clamp(texel.x, 0, 63), 63 - texel.y);
+        if (texel.y < 0 || texel.y > 63) texel = ivec2(63 - texel.x, clamp(texel.y, 0, 63));
+        texel = origin + clamp(texel, ivec2(0), ivec2(63)) * ivec2(2, 1);
+        smokeNear += share * texelFetch(localLightData, texel, 0);
+        smokeFar += share * texelFetch(localLightData, texel + ivec2(1, 0), 0);
+    }
+    return smokePass(smokeNear, smokeFar, at);
+}
+
 // Take the derivatives before any alpha test discards a pixel of the quad. Light that passes through leaves
 // starts a distance closer to the sun, so that the front of a crown does not shade its whole back.
 float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through) {
     // Zero without a sun, where clouds cast no shadow.
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    float clouds = cloudShadow(world, l, camera.w, cloudLayer, cloudMotion);
+    float clouds = cloudShadow(world, l, cloudLayer, cloudMap);
+    clouds *= smokeSun(world + smokeBall.xyz + smokeBall.w * l);
     if (NO_CASCADES || cascadeView.w < .5) {
 #if defined(WGPU) && !defined(MAPPED)
         // Only a single sun map uses this projection. Mapped vertices keep their
@@ -819,10 +891,6 @@ int pointFace(vec3 ray) {
     if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
     if (a.y >= a.z) return ray.y >= 0. ? 2 : 3;
     return ray.z >= 0. ? 4 : 5;
-}
-
-vec4 lightTexel(int index) {
-    return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
 }
 
 // The projection of one tile of the shadow atlas. The matrices follow the light records.
@@ -1753,6 +1821,8 @@ vec4 physicalColor() {
         }
         float seen = 1.;
         if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), shadowSpread);
+        // A lamp with smoke in its reach keeps more texels too, and the last of the first one names its smoke map.
+        if (lampMore.w > .5) seen *= smokeLamp(i, int(lampMore.w) - 1, world + smokeBall.xyz + smokeBall.w * toward - source.xyz);
         attenuation *= seen;
         vec3 lampHighlight = vec3(0.);
         if (isArea) {

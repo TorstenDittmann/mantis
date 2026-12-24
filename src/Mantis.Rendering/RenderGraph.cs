@@ -234,6 +234,11 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("Weather requires Scene.Lighting.");
             weather.Validate();
         }
+        if (scene.SmokeShadows is { } smoke)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Smoke shadows require Scene.Lighting.");
+            smoke.Validate();
+        }
         WindBuffer.Validate(scene);
         if (scene.Lens is { } lens)
         {
@@ -377,6 +382,14 @@ public static class RenderGraph
                 && scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{sheltered.Name}' was prepared before surface shaders could read " +
                     "Weather.Map. Run mantis prepare with the current SDK.");
+            if (scene.SmokeShadows != null && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsSmoke: false } clear }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{clear.Name}' was prepared before surface shaders could read " +
+                    "Scene.SmokeShadows. Run mantis prepare with the current SDK.");
+            if (scene.Atmosphere?.Clouds is { Shadow: > 0, Coverage: > 0 } && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsCloudMap: false } flat }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{flat.Name}' was prepared before clouds had a shape and cannot show " +
+                    "their shadows. Run mantis prepare with the current SDK.");
             if ((hazed || dulled) && batch.Mesh.Shading is { Shader.ReadsHazeColors: false } fixedLook
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
             {

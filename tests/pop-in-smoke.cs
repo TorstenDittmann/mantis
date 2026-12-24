@@ -2,6 +2,7 @@
 // switch at once and when they blend. Compare motion vectors with full detail and shadows between both, on the desktop
 // and in the browser.
 // Usage: dotnet run tests/pop-in-smoke.cs -- [--out NEW_DIRECTORY]
+// CI scenes: Walk through a forest and look for levels of detail that change at once on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

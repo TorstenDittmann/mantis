@@ -2,6 +2,7 @@
 // the browser. Checks how fast live light follows, that it settles where a bake does, that the closed room stays dark,
 // that a rolling crate does not make the picture flicker and that a seek repeats a tick.
 // Usage: dotnet run tests/live-light-change-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Break and restore a wall, switch a lamp and roll a crate and check how fast live light follows
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;

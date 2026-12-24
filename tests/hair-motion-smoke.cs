@@ -4,6 +4,7 @@
 // hosts must show the same hair, and a simulation that only gets basic arithmetic must end in the same bits. A seek must
 // draw the frame that playing up to it draws. Hair on the move must reach the motion vectors, and hair at rest must not.
 // Usage: dotnet run tests/hair-motion-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Turn and teleport a head with long hair and a cape, seek, let them rest, and match them to the last bit on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

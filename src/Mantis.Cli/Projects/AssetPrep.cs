@@ -78,11 +78,11 @@ internal sealed partial class AssetPrep(string project)
     {
         string recipe = SafePath(project, RecipePath);
         if (!File.Exists(recipe))
-            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, scan, environment, surface, screen, resolve, particle, font, sound or material IDs first.");
+            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, scan, environment, surface, screen, resolve, particle, font, sound, sheet, map, text, dialogue, caption or material IDs first.");
         using var doc = ReadRecipe(recipe);
         var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "scans" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "sounds" or "textures" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "scans" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "sounds" or "sheets" or "maps" or "texts" or "dialogues" or "captions" or "textures" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -96,6 +96,11 @@ internal sealed partial class AssetPrep(string project)
         var prefabs = Entries("prefabs");
         var particles = Entries("particles");
         var fonts = Entries("fonts");
+        var sheets = Entries("sheets");
+        var maps = Entries("maps");
+        var texts = Entries("texts");
+        var dialogues = Entries("dialogues");
+        var captions = Entries("captions");
         var sounds = ReadSounds(spec, out var playback);
         var scenes = ReadScenes(spec, out var streamedScenes);
         var scans = ReadScans(spec, out var scanSettings);
@@ -108,7 +113,8 @@ internal sealed partial class AssetPrep(string project)
         var textures = ReadTextures(spec, target);
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
         int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count
-            + surfaces.Count + screens.Count + resolves.Count + particles.Count + fonts.Count + sounds.Count + scans.Count;
+            + surfaces.Count + screens.Count + resolves.Count + particles.Count + fonts.Count + sounds.Count + scans.Count
+            + texts.Count + dialogues.Count + captions.Count + sheets.Count + maps.Count;
         if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
         Paths(sprites, ".png");
         Paths(meshes, ".obj", ".glb", ".vox", ".sculta");
@@ -117,14 +123,20 @@ internal sealed partial class AssetPrep(string project)
         Paths(particles, ".json");
         Paths(fonts, ".ttf", ".otf", ".woff", ".woff2");
         Paths(sounds, ".wav", ".ogg");
+        Paths(sheets, ".aseprite", ".ase");
+        Paths(maps, ".tmx", ".tmj", ".ldtk");
+        Paths(texts, ".json");
+        Paths(dialogues, ".json");
+        Paths(captions, ".vtt", ".srt");
         Paths(scenes, ".glb", ".gltf", ".sculta");
         Paths(scans, ".glb", ".gltf");
         var old = previous ?? Previous(_assets);
         var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
         var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values).Concat(particles.Values).Concat(fonts.Values).Concat(sounds.Values)
+            .Concat(texts.Values).Concat(dialogues.Values).Concat(captions.Values).Concat(sheets.Values)
             .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source))
-            .Concat(surfaces.Values.Where(s => s.Vertex != null).Select(s => s.Vertex!)).Concat(screens.Values.Select(s => s.Source)).Concat(resolves.Values.Select(s => s.Source)), licenses, inactive, scenes, streamedScenes, scans, scanSettings, textures, target, compatible, packed, token);
+            .Concat(surfaces.Values.Where(s => s.Vertex != null).Select(s => s.Vertex!)).Concat(screens.Values.Select(s => s.Source)).Concat(resolves.Values.Select(s => s.Source)), licenses, inactive, maps, scenes, streamedScenes, scans, scanSettings, textures, target, compatible, packed, token);
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.
@@ -136,7 +148,10 @@ internal sealed partial class AssetPrep(string project)
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         if (particles.Count != 0) key = Digest(Encode(new { key, particles }));
         if (fonts.Count != 0) key = Digest(Encode(new { key, fonts }));
+        if (sheets.Count != 0) key = Digest(Encode(new { key, sheets }));
+        if (maps.Count != 0) key = Digest(Encode(new { key, maps }));
         if (sounds.Count != 0) key = Digest(Encode(new { key, sounds }));
+        if (texts.Count + dialogues.Count + captions.Count != 0) key = Digest(Encode(new { key, texts, dialogues, captions }));
         if (playback.Count != 0) key = Digest(Encode(new { key, playback }));
         if (environments.Count != 0)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
@@ -180,6 +195,11 @@ internal sealed partial class AssetPrep(string project)
             if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
             if (particles.Count > 0) manifest.Add("particles", CopyFiles(particles));
             if (fonts.Count > 0) manifest.Add("fonts", CopyFiles(fonts));
+            if (sheets.Count > 0) manifest.Add("sheets", CopyFiles(sheets));
+            if (maps.Count > 0) manifest.Add("maps", KeepMaps(maps));
+            if (texts.Count > 0) manifest.Add("texts", CopyFiles(texts));
+            if (dialogues.Count > 0) manifest.Add("dialogues", CopyFiles(dialogues));
+            if (captions.Count > 0) manifest.Add("captions", CopyFiles(captions));
             if (sounds.Count > 0) manifest.Add("sounds", CopySounds(sounds, playback));
             if (scenes.Count > 0)
             {
@@ -242,11 +262,12 @@ internal sealed partial class AssetPrep(string project)
             fingerprint = key, cached, atlasReused = reuse,
             manifest = "Assets/" + Manifest, metadata = "Assets/" + Report,
             atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },
-            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, meshesBaked, rigs = rigs.Count, prefabs = prefabs.Count, particles = particles.Count, fonts = fonts.Count, sounds = sounds.Count,
+            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, meshesBaked, rigs = rigs.Count, prefabs = prefabs.Count, particles = particles.Count, fonts = fonts.Count, sounds = sounds.Count, sheets = sheets.Count, maps = maps.Count,
             scenes = scenes.Count, scenesPacked = packed,
             scans = scans.Count == 0 ? null : _scanFiles.ToDictionary(kv => kv.Key, kv => kv.Value.Scan),
             scultaVersion = sculta ? Sculta.RequiredVersion : null, scultaCompiled = _scultaCompiled,
             environments = environments.Count, environmentsBaked = bakes,
+            dialogues = dialogues.Count, captions = captions.Count, texts = texts.Count == 0 ? null : Texts(),
             surfaces = surfaces.Count, surfacesCompiled = _surfacesCompiled,
             screens = screens.Count, screensCompiled = _screensCompiled,
             resolves = resolves.Count, resolvesCompiled = _resolvesCompiled, shaderTools = _shaderTools?.Version,
@@ -256,6 +277,13 @@ internal sealed partial class AssetPrep(string project)
             missingLicenses = _dependencies.Where(d => license == null && d.Value.License == null).Select(d => d.Key)
         }, Command.Json));
         return check && !cached ? 1 : 0;
+
+        // A cached run reports the same missing translations as the one that wrote the files.
+        TextReport? Texts()
+        {
+            using var manifest = new MemoryStream(Encode(new { texts, dialogues }));
+            return TextReport.Of(Assets.Load(manifest, path => _inputs.TryGetValue(path, out var data) ? new MemoryStream(data, false) : null));
+        }
 
         void KeepScene(string source, PackedScene scene)
         {

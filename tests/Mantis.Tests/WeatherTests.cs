@@ -21,6 +21,26 @@ public sealed class WeatherTests
         new WeatherKey(4800) { Sun = 1, Temperature = 15 });
 
     [Fact]
+    public void CloudsTravelWithTheMeanWind()
+    {
+        var weather = new WeatherTimeline(1,
+            new WeatherKey(60) { Wind = new(6, 0) }, new WeatherKey(180) { Wind = new(0, 6) }, new WeatherKey(600) { Wind = new(0, 6), Storm = 1 });
+        var layer = new CloudLayer();
+        Assert.Equal(new Vector2(6, 0), weather.Clouds(60, layer, 1).Travel);
+        // Two seconds of turning wind add the middle of both winds.
+        var turned = weather.Clouds(180, layer, 1);
+        Assert.Equal(new Vector2(12, 6), turned.Travel);
+        Assert.Equal(new Vector2(0, 6), turned.Wind);
+        Assert.Equal(new Vector2(24, 12), weather.Clouds(180, layer).Travel);
+        Assert.Equal(new Vector2(12, 6 + 120), weather.Clouds(1380, layer, 1).Travel);
+        // The path never jumps, and only the wind and its path change.
+        for (double tick = 0; tick < 700; tick += .5)
+            Assert.InRange(Vector2.Distance(weather.Clouds(tick, layer, 1).Travel!.Value, weather.Clouds(tick + .5, layer, 1).Travel!.Value), 0, .0502f);
+        Assert.Equal(layer, turned with { Wind = layer.Wind, Travel = null });
+        Assert.Throws<ArgumentOutOfRangeException>(() => weather.Clouds(-1, layer));
+    }
+
+    [Fact]
     public void RainWetsOpenGroundFirstThenFillsPuddlesAndSunDriesItAgain()
     {
         var t = Storm();

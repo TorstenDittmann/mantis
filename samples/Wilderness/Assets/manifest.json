@@ -1,9 +1,9 @@
 {
   "surfaces": {
-    "fir": "Prepared/fa47e209672c814752e7785612e05fb0a3f2258f3f9ce704dcf4e258edf9bf6f.surface",
-    "ground": "Prepared/a41a4495bdb3900ee177614359de1f76f8dd6ff5094878c76a4232cd69c9fe9a.surface",
-    "land": "Prepared/4fa02e01c222cdff9fd1b26c3a994c661720ed5d1b10b267edb227327548721e.surface",
-    "plant": "Prepared/e5bcdff8833d6a96cf961f2c146699e4ff79b52fd7541481f31a217df7c3efbc.surface"
+    "fir": "Prepared/a902a844d9216b2d8be5996c66bec04a80cf0da131724402aca281f2614d1bfa.surface",
+    "ground": "Prepared/bf465b5c0383e2b88afe5ddf491003bbce4cd6737c4a2425b0d719ece64fcadc.surface",
+    "land": "Prepared/544e99bc511280f494d36af0a6d6a38a0405a345e35c955463fbfbe01a29b003.surface",
+    "plant": "Prepared/542815212916c7ef340650e0d449ac8f3c58079a94d546f23bda707168d8f721.surface"
   },
   "globals": {
     "gravel": "color"

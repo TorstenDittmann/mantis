@@ -1,0 +1,7 @@
+# Shapes and curves
+
+**Guide:** [Shapes and curves](../shapes.md).
+
+**Read first:** [Solid](../../src/Mantis.Rendering/Solid.cs), [Curve](../../src/Mantis.Core/Curve.cs), [Outline](../../src/Mantis.Core/Outline.cs) and [collider parts](../../src/Mantis.Core/ShapeParts.cs).
+
+**Checks:** Run `SolidTests` and `CurveTests`, then `dotnet run tests/solids-smoke.cs`. Use `ShapeMath` instead of `Math.Sin` or `Vector3.Dot`, or the browser builds other bytes.

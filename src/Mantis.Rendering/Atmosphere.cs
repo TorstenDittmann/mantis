@@ -5,7 +5,7 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// Opt-in participating media for a lit scene: height fog lit by the shadowed sun, which forms light
-/// shafts, by unshadowed local lights and by an ambient term, plus local smoke volumes and a moving
+/// shafts, by local lights with their shadows and by an ambient term, plus local smoke volumes and a moving
 /// cloud layer that also shadows the sun. Assign to <see cref="Scene.Atmosphere"/>. Distances are in
 /// world units and densities are extinction per world unit. Colors are linear.
 /// </summary>
@@ -30,7 +30,7 @@ public sealed record Atmosphere
     public float SunIntensity { get; init; } = 1;
     /// <summary>Unshadowed linear sky radiance scattered by the fog, independent of the sun.</summary>
     public Vector3 Ambient { get; init; } = new(.05f, .06f, .075f);
-    /// <summary>Scale for scattered local lights, times each light's <see cref="LocalLight.Scatter"/>. Fog does not use local shadow maps.</summary>
+    /// <summary>Scale for scattered local lights, times each light's <see cref="LocalLight.Scatter"/>. Lights with a shadow leave the air behind walls dark.</summary>
     public float LocalLights { get; init; } = 1;
     /// <summary>Longest marched path from the eye. Surfaces and sky beyond it get the fog of this distance.</summary>
     public float Distance { get; init; } = 80;
@@ -134,21 +134,42 @@ public readonly record struct FogVolume(Vector3 Center, float Radius, float Dens
 }
 
 /// <summary>
-/// A horizontal cloud slab between Base and Base + Thickness, moved by Wind in units per second.
-/// Feature size sets the width of the largest cloud cells. Its shadow follows the sun direction.
+/// Clouds between Base and Base + Thickness. They have a shape in all three dimensions: sunlight passes through them,
+/// their shadows match them, and mountains and cameras can reach into them. Everything follows from these settings and
+/// the time, so a seek shows the same sky. See docs/atmosphere.md.
 /// </summary>
 public sealed record CloudLayer
 {
     /// <summary>Fraction of the sky covered, in [0, 1].</summary>
     public float Coverage { get; init; } = .5f;
-    public float Base { get; init; } = 120;
-    public float Thickness { get; init; } = 60;
+    /// <summary>World height of the flat undersides.</summary>
+    public float Base { get; init; } = 600;
+    /// <summary>Height of the layer, which the tallest clouds fill when <see cref="Towers"/> is one.</summary>
+    public float Thickness { get; init; } = 600;
     /// <summary>Extinction per unit inside a cloud.</summary>
-    public float Density { get; init; } = .04f;
-    public float FeatureSize { get; init; } = 160;
-    public Vector2 Wind { get; init; } = new(6, 2);
+    public float Density { get; init; } = .03f;
+    /// <summary>Width of the largest clouds.</summary>
+    public float FeatureSize { get; init; } = 800;
+    /// <summary>How high clouds grow, from 0 for a low, flat sheet to 1 for storm clouds that rise through the whole layer.</summary>
+    public float Towers { get; init; } = .4f;
+    /// <summary>Movement on X and Z in units per second.</summary>
+    public Vector2 Wind { get; init; } = new(12, 4);
+    /// <summary>
+    /// How far the clouds have moved on X and Z. Null moves them by <see cref="Wind"/> since time zero. Set it when the
+    /// wind changes, because a new wind would otherwise move the whole sky at once. <see cref="WeatherTimeline.Clouds"/> does.
+    /// </summary>
+    public Vector2? Travel { get; init; }
     /// <summary>How strongly clouds dim direct sunlight on surfaces and in fog, in [0, 1].</summary>
     public float Shadow { get; init; } = 1;
+
+    /// <summary>This layer under a kind of weather: its cover, and taller, denser clouds as a storm builds.</summary>
+    public CloudLayer Under(SkyWeather weather) => this with
+    {
+        Coverage = weather.Clouds, Towers = Towers + (1 - Towers) * weather.Storm, Density = Density * (1 + weather.Storm),
+        Thickness = Thickness * (1 + weather.Storm)
+    };
+
+    internal Vector2 TravelAt(float time) => Travel ?? Wind * time;
 
     internal void Validate()
     {
@@ -164,6 +185,10 @@ public sealed record CloudLayer
             throw new ArgumentOutOfRangeException(nameof(FeatureSize), "Expected a positive feature size.");
         if (!float.IsFinite(Wind.X) || !float.IsFinite(Wind.Y))
             throw new ArgumentOutOfRangeException(nameof(Wind), "Expected a finite wind.");
+        if (!(Towers is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(Towers), "Expected cloud towers in [0, 1].");
+        if (Travel is { } moved && !(float.IsFinite(moved.X) && float.IsFinite(moved.Y)))
+            throw new ArgumentOutOfRangeException(nameof(Travel), "Expected a finite cloud travel.");
         if (!(Shadow is >= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(Shadow), "Expected a cloud shadow strength in [0, 1].");
     }
@@ -172,17 +197,26 @@ public sealed record CloudLayer
 /// <summary>
 /// Shared native and browser uniform data for the atmosphere pass, std140 like fog.frag: the inverse
 /// camera, the single sun map, eye and time, sun and exposure, fog color and density, fog shape,
-/// lighting, ambient with the volume count, the cloud layer and motion, then <see cref="VolumeFloats"/> numbers per
-/// volume and the color of sunlight with the pass.
-/// The cloud vectors also follow the cascades in the lit block, so surfaces get the same cloud shadows.
+/// lighting, ambient with the volume count, the cloud layer and its travel, then <see cref="VolumeFloats"/> numbers per
+/// volume, the color of sunlight, the shape of the clouds, where they stand, the corner of their shadow map, and
+/// lightning with the pass.
+/// <see cref="CloudShadow"/> follows the cascades in the lit block, so surfaces and fog get the same cloud shadows.
 /// </summary>
 public sealed class AtmosphereBuffer
 {
     /// <summary>Center and bounding radius, albedo and density, drift and billows, inverse rotation, half extents and softness.</summary>
     public const int VolumeFloats = 20;
-    public const int Floats = 64 + VolumeFloats * Atmosphere.MaxVolumes + 4;
+    public const int Floats = 64 + VolumeFloats * Atmosphere.MaxVolumes + 20;
     /// <summary>Offset of the two cloud vectors.</summary>
     public const int CloudOffset = 56;
+    /// <summary>Offset of the color of sunlight.</summary>
+    public const int SunOffset = Floats - 20;
+    /// <summary>Offset of the growth, travel and reach of the clouds and whether the half-size picture of them exists.</summary>
+    public const int CloudShapeOffset = SunOffset + 4;
+    private const int CloudMapOffset = CloudShapeOffset + 8, FlashOffset = CloudMapOffset + 4;
+    /// <summary>Texels per side of the map of cloud shadows, and how many of them the largest clouds span.</summary>
+    public const int CloudMapSide = 256;
+    private const float CloudMapDetail = 14;
     /// <summary>Offset of the step count, filled in by a host when the scene leaves it at zero.</summary>
     public const int StepsOffset = 50;
     /// <summary>Offset of the output flag: one when the world stores linear HDR color.</summary>
@@ -197,12 +231,15 @@ public sealed class AtmosphereBuffer
     private readonly FogVolumeSlots _volumes = new();
     /// <summary>True when the last update found Scene.Atmosphere.</summary>
     public bool Active { get; private set; }
+    /// <summary>True when it has a layer of clouds to draw.</summary>
+    public bool HasClouds => Data[CloudOffset + 1] > 0;
 
     /// <summary>Fill the buffer for a scene. Hosts then set the steps for their quality and the output flag.</summary>
     public void Update(Scene scene)
     {
         Array.Clear(Data);
         Active = false;
+        Array.Clear(CloudShadow);
         if (scene.Atmosphere is not { } fog || scene.Lighting is not { } sun) return;
         Active = true;
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan());
@@ -216,12 +253,8 @@ public sealed class AtmosphereBuffer
         Write(48, new Vector4(fog.SunIntensity, fog.LocalLights, fog.Steps, 0));
         _volumes.Update(scene, fog);
         Write(52, new Vector4(fog.Ambient, _volumes.Count));
-        if (fog.Clouds is { } c)
-        {
-            Write(CloudOffset, new Vector4(c.Base, c.Thickness, c.Coverage, c.Density));
-            Write(CloudOffset + 4, new Vector4(c.Wind, c.FeatureSize, c.Shadow));
-        }
-        Write(Floats - 4, new Vector4(scene.SunLight, 0));
+        Write(SunOffset, new Vector4(scene.SunLight, 0));
+        if (fog.Clouds is { Coverage: > 0, Density: > 0 } c) UpdateClouds(scene, c, sun, fog.Height);
         for (int i = 0; i < _volumes.Count; i++)
         {
             var v = fog.Volumes[_volumes.Drawn[i]];
@@ -235,6 +268,51 @@ public sealed class AtmosphereBuffer
             Write(at + 16, new Vector4(v.HalfExtents, v.Softness));
         }
     }
+
+    private void UpdateClouds(Scene scene, CloudLayer c, in Lighting sun, float ground)
+    {
+        var travel = c.TravelAt(sun.EyeTime.W);
+        Write(CloudOffset, new Vector4(c.Base, c.Thickness, c.Coverage, c.Density));
+        Write(CloudOffset + 4, new Vector4(travel, c.FeatureSize, c.Shadow));
+        // Clouds end where haze hides them, which lies further away for a layer of larger clouds.
+        Write(CloudShapeOffset, new Vector4(c.Towers, travel.Length() / c.FeatureSize, 24 * (c.Thickness + c.FeatureSize), 0));
+        Write(CloudShapeOffset + 4, new Vector4(CloudLevel(c.Coverage), CloudSlope, 0, 0));
+        if (scene.Weather is { Lightning: > 0 } weather) Write(FlashOffset, new Vector4(weather.LightningColor * weather.Lightning, 0));
+        var l = new Vector3(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z);
+        l = l.LengthSquared() > 1e-12f ? Vector3.Normalize(l) : default;
+        if (c.Shadow <= 0 || l.Y <= .01f || scene.SunLight == Vector3.Zero) return;
+        // The map lies on the base of the layer around the point that shades the ground below the eye.
+        // It moves with the clouds in whole texels, so shadows do not swim.
+        float texel = c.FeatureSize / CloudMapDetail;
+        var eye = new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z);
+        var middle = new Vector2(eye.X, eye.Z) + new Vector2(l.X, l.Z) * (MathF.Max(c.Base - MathF.Min(eye.Y, ground), 0) / l.Y);
+        var corner = Snap(middle - travel) * texel + travel;
+        // Shadows end before the sun does, when its light grazes the layer.
+        float strength = c.Shadow * WeatherShelter.SmoothStep(.01f, .06f, l.Y);
+        // Beyond the map the light is even: what passes between the clouds, whose sides also stand in its way.
+        float mean = MathF.Pow(1 - c.Coverage, 1.3f);
+        Write(CloudMapOffset, new Vector4(corner, 1 / texel, 0));
+        new Vector4(c.Base, c.Thickness, corner.X, corner.Y).CopyTo(CloudShadow, 0);
+        new Vector4(1 / texel, 0, mean, strength).CopyTo(CloudShadow, 4);
+
+        Vector2 Snap(Vector2 v) => new(MathF.Floor(v.X / texel) - CloudMapSide / 2, MathF.Floor(v.Y / texel) - CloudMapSide / 2);
+    }
+
+    private const float CloudSlope = 4;
+
+    // The value of the noise above which clouds stand, for the share of the sky that they should cover.
+    // Fitted to the share of vertical lines through the layer that lose half of their light.
+    private static float CloudLevel(float coverage)
+    {
+        coverage = Math.Clamp(coverage, .003f, .997f);
+        return .438f - .08f * MathF.Log(coverage / (1 - coverage));
+    }
+
+    /// <summary>
+    /// The map of cloud shadows for the lit and fog programs: base, thickness and corner, then texels per unit, the
+    /// column that the host adds, the light beyond the map and the strength. All zero without cloud shadows.
+    /// </summary>
+    public float[] CloudShadow { get; } = new float[8];
 
     /// <summary>Set the steps for a host quality preset unless the scene chose them, and the output flag.</summary>
     public void Configure(string quality, bool linear)
@@ -252,7 +330,4 @@ public sealed class AtmosphereBuffer
 
     private void Write(int offset, Vector4 v) =>
         (Data[offset], Data[offset + 1], Data[offset + 2], Data[offset + 3]) = (v.X, v.Y, v.Z, v.W);
-
-    /// <summary>The two cloud vectors that follow the cascades in the lit fragment block.</summary>
-    public ReadOnlySpan<float> Clouds => Data.AsSpan(CloudOffset, 8);
 }
