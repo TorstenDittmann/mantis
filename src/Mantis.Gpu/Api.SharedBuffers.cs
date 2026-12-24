@@ -139,16 +139,25 @@ public static unsafe partial class Api
     /// <summary>True when the buffer is a part of a larger one. Compute passes cannot bind it.</summary>
     public static bool IsGPUBufferShared(nint buffer) => Get<Buffer>(buffer).Shared != null;
 
+    /// <summary>Where a buffer starts inside the larger one that it shares, in elements, or 0 for one of its own.</summary>
+    public static uint GPUBufferElement(nint buffer, uint stride)
+    {
+        var part = Get<Buffer>(buffer);
+        return part.Shared != null && part.Offset % stride == 0 ? (uint)(part.Offset / stride) : 0;
+    }
+
     private static nint Whole(Buffer buffer) => buffer.Shared == null ? buffer.Handle
         : throw new InvalidOperationException("A compute pass cannot bind a buffer created with a stride.");
 
     // Bind the vertex and index buffers that the next draw reads. A direct draw reaches into a shared chunk through its
-    // own offsets, so the chunk stays bound from one mesh to the next. The arguments of an indirect one are the game's.
-    private static void FlushBuffers(RenderPass pass, bool direct)
+    // own offsets, so the chunk stays bound from one mesh to the next. The arguments of an indirect one are already on
+    // the GPU, so its caller says where they start.
+    private static void FlushBuffers(RenderPass pass, bool direct, GPUIndirectStart start = default)
     {
-        if (!pass.BuffersDirty && pass.BuffersDirect == direct) return;
+        if (!pass.BuffersDirty && pass.BuffersDirect == direct && pass.BuffersStart == start) return;
         pass.BuffersDirty = false;
         pass.BuffersDirect = direct;
+        pass.BuffersStart = start;
         var pipeline = pass.Pipeline!;
         long vertex = direct ? Base(pass, pipeline, GPUVertexInputRate.Vertex) : 0;
         long instance = direct ? Base(pass, pipeline, GPUVertexInputRate.Instance) : 0;
@@ -159,9 +168,11 @@ public static unsafe partial class Api
             uint slot = description.Slot;
             ref var wanted = ref pass.VertexBuffers[slot];
             if (wanted.Buffer is not { } buffer) continue;
-            bool based = (description.InputRate == GPUVertexInputRate.Vertex ? vertex : instance) != 0;
+            bool perVertex = description.InputRate == GPUVertexInputRate.Vertex;
             nint handle = buffer.Handle;
-            ulong offset = based ? 0 : buffer.Offset + wanted.Offset;
+            ulong offset = (perVertex ? vertex : instance) != 0 ? 0 : buffer.Offset + wanted.Offset;
+            if ((perVertex ? start.Vertex : start.Instance) is > 0 and var first)
+                offset = Before(offset, (ulong)first * Stride(pass, pipeline, description));
             ref var bound = ref pass.BoundVertexBuffers[slot];
             if (bound == (handle, offset)) continue;
             bound = (handle, offset);
@@ -177,6 +188,7 @@ public static unsafe partial class Api
                 pass.BaseIndex = (uint)(offset / size);
                 offset = 0;
             }
+            offset = Before(offset, (ulong)start.Index * size);
             var bound = (indices.Handle, offset, pass.IndexBuffer.Size);
             if (pass.BoundIndexBuffer == bound) return;
             pass.BoundIndexBuffer = bound;
@@ -184,6 +196,12 @@ public static unsafe partial class Api
                 offset, (indices.Shared?.Size ?? indices.Size) - offset);
         }
     }
+
+    private static uint Stride(RenderPass pass, Pipeline pipeline, in GPUVertexBufferDescription description) =>
+        pipeline.DrawsVertices && HoldsVertices(description) ? (uint)GPUVertexSize(pass.Layout) : description.Pitch;
+
+    private static ulong Before(ulong offset, ulong skipped) => offset >= skipped ? offset - skipped
+        : throw new InvalidOperationException("An indirect draw starts after the beginning of a bound buffer.");
 
     // The element at which every buffer of one step rate starts inside its chunk, or 0 when they do not agree.
     private static long Base(RenderPass pass, Pipeline pipeline, GPUVertexInputRate rate)
@@ -194,7 +212,7 @@ public static unsafe partial class Api
             if (description.InputRate != rate) continue;
             ref var wanted = ref pass.VertexBuffers[description.Slot];
             if (wanted.Buffer is not { Shared: not null } buffer) return 0;
-            uint stride = pipeline.DrawsVertices && HoldsVertices(description) ? (uint)GPUVertexSize(pass.Layout) : description.Pitch;
+            uint stride = Stride(pass, pipeline, description);
             ulong offset = buffer.Offset + wanted.Offset;
             if (stride == 0 || offset % stride != 0) return 0;
             long first = (long)(offset / stride);

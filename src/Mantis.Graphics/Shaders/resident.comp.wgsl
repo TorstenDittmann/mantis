@@ -9,14 +9,15 @@ struct Block {
     cellLo: vec3f, start: f32, cellHi: vec3f, end: f32,
 }
 struct Pyramid { size: vec2u, levels: array<vec2u, 8>, depths: array<f32> }
-// A page's words in "draw": five for drawIndexedIndirect of the solid instances, five for those that dissolve, then
-// for every block its solid survivors (low, high, index of the first one) and its dissolving ones (the same).
-const firstMark = 10u;
+// A page's words in "draw": five for drawIndexedIndirect of the solid instances and five for those that dissolve, both
+// once for the color passes and once for those that only write depth or motion. Then for every block its solid
+// survivors (low, high, index of the first one) and its dissolving ones (the same).
+const firstMark = 20u;
 const markWords = 6u;
 // A group tests this many blocks at once, one per lane, before it looks at the instances of any.
 const itemBlocks = 16u;
 
-// First item row and item count. Then 13 rows per page, then the packed items: page | item of the page << 16.
+// First item row and item count. Then 15 rows per page, then the packed items: page | item of the page << 16.
 @group(0) @binding(0) var<storage, read> pages: array<vec4u>;
 @group(0) @binding(1) var<storage, read> blocks: array<Block>;
 @group(0) @binding(2) var<storage, read> source: array<Instance>;
@@ -34,7 +35,7 @@ struct Page {
 var<private> page: Page;
 
 fn open(index: u32) {
-    let row = 1u + index * 13u;
+    let row = 1u + index * 15u;
     let a = pages[row + 11u];
     let b = pages[row + 12u];
     page = Page(row, a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w);
@@ -48,6 +49,9 @@ fn open(index: u32) {
 //  9 whether to test the pyramid, the number of blocks, the error per W, and 1 plus the shift of the dissolve pattern
 //    or 0 to switch at once
 // 10 clip W
+// 11 and 12 the page itself, see open
+// 13 the first index, base vertex and first instance of the color passes, and whether they use a first instance
+// 14 the same for the other passes
 fn camera(row: u32) -> vec4f { return bitcast<vec4f>(pages[page.row + row]); }
 
 // Open the item's page. Return its first block and how many follow.
@@ -252,14 +256,16 @@ fn prefix(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
         offset += count;
     }
     if (lane == 127u) {
-        for (var kind = 0u; kind < 2u; kind++) {
-            let at = page.draw + 5u * kind;
+        for (var i = 0u; i < 4u; i++) {
+            let kind = i & 1u;
+            let start = pages[page.row + 13u + (i >> 1u)];
+            let at = page.draw + 5u * i;
             draw[at] = pages[page.row + 6u].w;
             draw[at + 1u] = offset[kind];
-            draw[at + 2u] = 0u;
-            draw[at + 3u] = 0u;
-            // Portable without the optional indirect-first-instance feature.
-            draw[at + 4u] = 0u;
+            draw[at + 2u] = start.x;
+            draw[at + 3u] = start.y;
+            // Zero without the optional indirect-first-instance feature.
+            draw[at + 4u] = start.z + start.w * kind * page.fade;
         }
     }
 }

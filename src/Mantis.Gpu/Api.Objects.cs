@@ -26,6 +26,8 @@ public static unsafe partial class Api
         public uint MaxTextureSize = 8192;
         public long MaxStorageBinding = 128 << 20;
         public bool Bc, Astc;
+        // Whether the arguments of an indirect draw may name a first instance.
+        public bool IndirectFirstInstance;
         public readonly ConcurrentQueue<string> Errors = new();
         public GCHandle Self;
         public nint EmptyLayout, EmptyGroup;
@@ -252,6 +254,7 @@ public static unsafe partial class Api
         public readonly (nint Handle, Buffer? Buffer, uint Offset)[] VertexBuffers = new (nint, Buffer?, uint)[8];
         public (nint Handle, Buffer? Buffer, uint Offset, GPUIndexElementSize Size) IndexBuffer;
         public bool BuffersDirty = true, BuffersDirect;
+        public GPUIndirectStart BuffersStart;
         // Where the bound buffers start inside their chunks. See Api.SharedBuffers.cs.
         public int BaseVertex;
         public uint BaseIndex, BaseInstance;

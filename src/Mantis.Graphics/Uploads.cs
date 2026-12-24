@@ -17,6 +17,8 @@ public partial class GpuHost
     // Index arrays this frame may upload in vertex cache order, with their vertex counts, and those that must keep theirs.
     private readonly Dictionary<GeometryStore<uint>, int> _reorderable = [];
     private readonly HashSet<GeometryStore<uint>> _keepOrder = [];
+    // Those of meshes that change too often to sort them, unless another mesh wants it.
+    private readonly HashSet<GeometryStore<uint>> _unsorted = [];
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GeometryStore, uint[]> CacheOrdered = new();
     // Meshes below this size gain nothing measurable from reordering.
     private const int ReorderTriangles = 64;
@@ -101,6 +103,7 @@ public partial class GpuHost
         _changedThisFrame.Clear();
         _reorderable.Clear();
         _keepOrder.Clear();
+        _unsorted.Clear();
         _uiNeeded.Clear();
         _patches.Clear();
         EndSkinFrame();
@@ -181,9 +184,6 @@ public partial class GpuHost
             ReleaseResident(target);
             _residentTargets.Remove(key);
         }
-        ListResidents();
-        foreach (var list in _residentLists)
-            if (list.Work.Count > 0) Queue(list.Table, list.Revision);
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)
         {
@@ -228,6 +228,8 @@ public partial class GpuHost
         }
         // Triangle order is part of the upload. A later transparent or unlit draw can
         // share the very same array with an opaque batch from an earlier camera.
+        foreach (var indices in _unsorted)
+            if (!_reorderable.ContainsKey(indices)) _keepOrder.Add(indices);
         foreach (var indices in _keepOrder) QueueStore(indices, 0);
         foreach (var indices in _reorderable.Keys) QueueStore(indices, 1);
         // What is streamed for a split screen shows in its panes.
@@ -375,7 +377,7 @@ public partial class GpuHost
             if (preload && CompactGeometry) RequirePrecision(mesh);
             QueueStore(mesh.VertexStore, mesh.VertexRevision);
             // A hint must never change the order of a visible batch.
-            if (!preload || !_reorderable.ContainsKey(mesh.IndexStore) && !_keepOrder.Contains(mesh.IndexStore))
+            if (!preload || !_reorderable.ContainsKey(mesh.IndexStore) && !_keepOrder.Contains(mesh.IndexStore) && !_unsorted.Contains(mesh.IndexStore))
                 NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
             if (!depthGeometry || (batch.Passes & RenderPass.Both) == 0) return;
             var depth = PositionIndices(mesh);
@@ -599,9 +601,18 @@ public partial class GpuHost
     // so any batch that draws the same indices in another pass keeps the game's order for all of them.
     private void NoteIndexOrder(Mesh mesh, RenderPass passes, bool lit)
     {
-        if (Reorders(mesh, passes, lit)) _reorderable.TryAdd(mesh.IndexStore, mesh.VertexCount);
+        if (Reorders(mesh, passes, lit))
+        {
+            if (WorthSorting(mesh)) _reorderable.TryAdd(mesh.IndexStore, mesh.VertexCount);
+            else _unsorted.Add(mesh.IndexStore);
+        }
         else _keepOrder.Add(mesh.IndexStore);
     }
+
+    // A mesh that changes in place often comes with new indices as well, such as a path that grows. Sorting those would
+    // cost the frame more than the draw saves.
+    internal static bool WorthSorting(Mesh mesh) =>
+        mesh.VertexRevision == 0 || mesh.IndexStore.Lasting || CacheOrdered.TryGetValue(mesh.IndexStore, out _);
 
     private static bool Reorders(Mesh mesh, RenderPass passes, bool lit) =>
         lit && (passes & ~RenderPass.Both) == 0 && mesh.IndexCount >= ReorderTriangles * 3;

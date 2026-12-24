@@ -43,7 +43,13 @@ public partial class GpuHost
             welded = DepthVariants.GetOrAdd(vertices, static _ => new()).GetOrAdd(indices,
                 static (_, data) => GeometryStore<uint>.Of(WeldPositions(data.source, data.from)), (source, from));
         }
-        // The welded copy goes and comes back with the mesh's own.
+        // The welded copy stays compressed when the mesh's own indices do.
+        if (welded != indices && indices.Compact && !welded.Compact && welded.Dropped == null)
+        {
+            welded.Compact = true;
+            GeometryCompression.Later(welded);
+        }
+        // It goes and comes back with the mesh's own.
         if (welded != indices && welded.Dropped == null && vertices.Dropped is { } dropped && indices.Dropped != null)
         {
             welded.Dropped = WeldAgain(dropped, vertices.Length, welded.Length);

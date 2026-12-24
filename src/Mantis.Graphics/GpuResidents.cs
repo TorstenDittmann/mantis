@@ -54,6 +54,8 @@ public partial class GpuHost
         public ResidentList? List;
         public int FirstInstance, FirstBlock, FirstData, Arguments, Visible, Attributes;
         public ulong Compacted;
+        // What its arguments say, besides the number of instances.
+        public ResidentStarts Starts;
         public long Bytes;
         public int Stages;
         public bool Active, Late, StaticDraw;
@@ -171,7 +173,7 @@ public partial class GpuHost
         target.Revision++;
     }
 
-    // Two draws, then what mark keeps for each block.
+    // Four draws, then what mark keeps for each block.
     private static int ArgumentBytes(ResidentPage page) => (DrawWords + page.BlockCount * MarkWords) * sizeof(uint);
 
     private ResidentTarget? ResidentTargetFor(in Batch batch, int view = MainView) =>
@@ -183,6 +185,7 @@ public partial class GpuHost
     private void CullResidents(nint commands)
     {
         PrepareHierarchy();
+        ListResidents();
         if (_residentFrame.Count == 0) return;
 
         ReadOnlySpan<string> names = ["mark", "prefix", "scatter"];
@@ -224,7 +227,11 @@ public partial class GpuHost
     // Draw the solid instances, or the dissolving ones after binding their program and buffers.
     private void DrawResident(nint pass, ResidentTarget target, FrameStage stage, bool dissolving = false)
     {
-        DrawGPUIndexedPrimitivesIndirect(pass, target.List!.Draws.Handle, (uint)target.Arguments * 4 + (dissolving ? 20u : 0));
+        // Two draws for the color passes, then two for the others.
+        bool color = stage == FrameStage.Opaque;
+        var start = color ? target.Starts.Color : target.Starts.Depth;
+        if (dissolving && start.Instance != 0) start = start with { Instance = start.Instance + target.FadeOffset };
+        DrawGPUIndexedPrimitivesIndirect(pass, target.List!.Draws.Handle, ((uint)target.Arguments + (color ? 0u : 10u) + (dissolving ? 5u : 0u)) * 4, start);
         target.Stages |= 1 << (int)stage;
         if (stage == FrameStage.Shadow)
         {

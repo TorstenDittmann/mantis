@@ -194,6 +194,8 @@ public static partial class Api
 
     public struct GPUTextureSamplerBinding { public nint Texture, Sampler; }
     public struct GPUBufferBinding { public nint Buffer; public uint Offset; }
+    /// <summary>The first index, base vertex and first instance in the arguments of an indirect draw.</summary>
+    public readonly record struct GPUIndirectStart(uint Index, uint Vertex, uint Instance);
     public struct GPUBufferLocation { public nint Buffer; public uint Offset; }
     public struct GPUBufferRegion { public nint Buffer; public uint Offset, Size; }
     public struct GPUTransferBufferLocation { public nint TransferBuffer; public uint Offset; }

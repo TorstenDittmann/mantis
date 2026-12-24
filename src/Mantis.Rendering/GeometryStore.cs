@@ -32,6 +32,11 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     /// Preparing it plans the pipelines of both.
     /// </summary>
     public bool Morphs;
+    /// <summary>
+    /// Set for indices that stay while the vertices over them change in place, as those of a character do. Renderers
+    /// then take the time to sort them. New indices with every change are not worth it.
+    /// </summary>
+    public bool Lasting;
     /// <summary>Set for the bind pose of a skin. A compute pass may read it, which needs a GPU buffer of its own.</summary>
     public bool Computed;
     public void Require(GeometryPrecision precision)

@@ -24,21 +24,38 @@ internal static class GeometryCompression
     }
 
     private static readonly ConcurrentQueue<(WeakReference<IWaiting> Target, long Since)> Waiting = [];
-    private static int _running;
+    // A map that loads queues thousands of meshes at once. Leave the other half of the cores to the game.
+    private static readonly int Workers = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+    private static int _working;
 
     /// <summary>
-    /// Call back in two seconds, on a background thread where there is one. Stores then compress what no renderer has
+    /// Call back in two seconds, on background threads where there are any. Stores then compress what no renderer has
     /// taken and released, and let go of arrays that were expanded for a reader.
     /// </summary>
     public static void Later(IWaiting target)
     {
         Waiting.Enqueue((new(target), Stopwatch.GetTimestamp()));
-        if (Interlocked.Exchange(ref _running, 1) == 0) _ = Task.Run(Work);
+        AddWorker();
+    }
+
+    private static void AddWorker()
+    {
+        int working = Volatile.Read(ref _working);
+        while (working < Workers && !Waiting.IsEmpty)
+        {
+            int seen = Interlocked.CompareExchange(ref _working, working + 1, working);
+            if (seen == working)
+            {
+                _ = Task.Run(Work);
+                return;
+            }
+            working = seen;
+        }
     }
 
     private static async Task Work()
     {
-        do
+        try
         {
             while (Waiting.TryDequeue(out var next))
             {
@@ -46,10 +63,10 @@ internal static class GeometryCompression
                 if (left > TimeSpan.Zero) await Task.Delay(left).ConfigureAwait(false);
                 if (next.Target.TryGetTarget(out var target)) target.Idle();
             }
-            Volatile.Write(ref _running, 0);
-            // Something can have arrived between the last look and the line above.
         }
-        while (!Waiting.IsEmpty && Interlocked.Exchange(ref _running, 1) == 0);
+        finally { Interlocked.Decrement(ref _working); }
+        // Something can have arrived between the last look and the line above.
+        AddWorker();
     }
 
     /// <summary>

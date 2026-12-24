@@ -840,7 +840,7 @@ const imports = {
 async function connect() {
     const found = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...loss.options });
     if (!found) return false;
-    const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable']
+    const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable', 'indirect-first-instance']
         .filter(feature => found.features.has(feature));
     const requiredLimits = {};
     for (const name of ['maxTextureDimension2D', 'maxBindGroups', 'maxSampledTexturesPerShaderStage',
