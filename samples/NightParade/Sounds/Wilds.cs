@@ -37,6 +37,9 @@ internal sealed class Wilds
         yield return ("bed_rain", .85f * air.Rain);
     }
 
+    /// <summary>How much of the sea is still, from 0 to 1.</summary>
+    public float Quiet;
+
     public void Tick(ProjectGame w, float calm)
     {
         Now.Clear(); var feet = w.Hunter.Feet; bool first = _tick == 0;
@@ -60,7 +63,8 @@ internal sealed class Wilds
     {
         float roof = rooms.Shelter, open = .35f + .65f * (1 - roof); foreach (var (name, volume) in _now) bed(name, volume * open);
         if (_now.GetValueOrDefault("bed_rain") > .02f && roof > .3f) bed("bed_eaves", _now["bed_rain"] * roof);
-        if (_coast > 0) at("bed_shore", _sea, .9f, 20, 260);
+        // In the bay of Amagaura it only laps, and when the rain has stopped one hears nothing of it.
+        float bay = Easing.Smooth((Coast.Bay.Off(w.Hunter.Feet.X, w.Hunter.Feet.Z) - 40) / 90); if (_coast > 0) at("bed_shore", _sea, .9f * (.28f * (1 - .85f * Quiet) * (1 - bay) + bay), 20, 260);
         if (Isle.Of("bamboo") is var grove && Far(grove.At, w.Hunter.Feet) < 70) at("bed_bamboo", grove.At + new Vector3(0, 6, 0), .7f, 12, 60);
     }
 }

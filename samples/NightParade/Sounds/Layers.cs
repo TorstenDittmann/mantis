@@ -141,6 +141,9 @@ internal static class Layers
         // Four men who run away. See Bearers.
         On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
         On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
+        // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
+        On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
+        On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
         On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
         On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
