@@ -102,7 +102,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
                     for (int tick = 0; tick < 45; tick++) StepCommand(_journey.Guide()); var scene = Draw(is3D, aspect, 0, 1);
                     // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
                     if (scene.Atmosphere is { Clouds: null } air && _world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
-                    if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, _world.Hero.Feet, (float)TickAt(1) / 60); }
+                    if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, _world.Hero.Feet, (float)TickAt(1) / 60); Limbs.Every(scene, _world.Hero.Feet); }
                     yield return scene;
                 }
         }

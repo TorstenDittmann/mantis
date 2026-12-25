@@ -86,7 +86,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
             found = grave == MantisProject.Mounds.His; if (!found) { w.Speak(Lines06.Other); yield return w.Hush(); }
         }
         w.Rest(); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Named); yield return w.Hush(); var his = mounds.At(MantisProject.Mounds.His); Plate(w, "grave", "the grave", w.Hero.Feet + new Vector3(0, 1.1f, 0) + Exact.Scale(his - w.Hero.Feet, .3f), his + new Vector3(0, .25f, 0), 1.6f); w.Aim("Photograph the grave", handle: "plate-grave"); yield return w.Done("plate-grave"); yield return w.Walking();
-        w.Rest(); w.Speak(Lines06.Missing); yield return w.Hush();
+        w.Rest(); w.Speak(Lines06.Missing); yield return w.Hush(); w.Say("names", w.Hero.Eye); yield return () => w.Facts.Contains(Crew.Counted);
 
         // Upright, with the star of the head just above what was the ground.
         OldOne Rise(int i) => (OldOne)w.Bring(new OldOne($"grave-{i}", mounds.At(i) - new Vector3(0, 1.62f, 0), i * 1.3f).Act("frozen"));
