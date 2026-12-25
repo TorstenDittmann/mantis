@@ -58,6 +58,7 @@ internal sealed class Arms
     /// <summary>Take what a chapter's story gives, and nothing else.</summary>
     public void Reset()
     {
+        Spared = null;
         Has.Clear(); _rounds.Clear(); (Now, Act, Since, Long, Aiming, Aimed, Left, Spent, Burnt) = (null, Act.Ready, 0, 0, false, 0, false, 0, 0);
         (Shove, Kick, _kickSpeed, Bleeding, Dressings, Dodged, Tally, _steady, _swung) = (default, default, default, 0, 2, 999, default, 0, 0);
     }
@@ -228,6 +229,8 @@ internal sealed class Arms
 
     /// <summary>What somebody who can fight would press now, or null while there is nobody to fight.</summary>
     public PlayerCommand? Guide(World world) => Fencer.Guide(world);
+    /// <summary>Where a dead man lies whom no gun may point at. It hangs beside the leg while the player stands over him in peace.</summary>
+    public Vector3? Spared { get; set; }
     /// <summary>Where the weapon and both hands are, in the space of the eyes. Null without a weapon.</summary>
     public Hold? Hold => Now == null ? null : field ??= new(this);
 }

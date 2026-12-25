@@ -49,12 +49,12 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     {
         w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 2.5f); w.Play("city", .4f); w.Aim("Follow the tracks", RoundTower.Bend); yield return w.Near(RoundTower.Bend, 3); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false; // There is daylight here, and the battery is precious.
         // The heap of stones has hidden them until now.
-        w.Speak(Lines10.Sledges); w.Aim("Look at the sledges", Yard); yield return w.Near(Yard, 1.6f); w.Level.Add(new("tarpaulin", RoundTower.Stand(2) + new Vector3(.42f, .72f, -.38f), "Lift the tarpaulin", x => x.Know(RoundTower.Bare)) { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush(); w.Say("names", w.Hero.Eye, what: "gedney"); yield return () => w.Facts.Contains(Crew.Found);
+        w.Speak(Lines10.Sledges); w.Aim("Look at the sledges", Yard); yield return w.Near(Yard, 1.6f); w.Level.Add(new("tarpaulin", RoundTower.Stand(2) + new Vector3(.42f, .72f, -.38f), "Lift the tarpaulin", x => x.Know(RoundTower.Bare)) { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Arms.Spared = RoundTower.Stand(2) + new Vector3(0, .8f, 0); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush(); w.Say("names", w.Hero.Eye, what: "gedney"); yield return () => w.Facts.Contains(Crew.Found);
     }
     // Whoever falls in this fight begins here again, beside the sledges and not at the gate.
     private static IEnumerable<Func<bool>> Keepers(World w)
     {
-        w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 1); w.Hero.Lit = false; var friend = w.Find<Person>("danforth"); if (friend != null) friend.Lit = false;
+        w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 1); w.Hero.Lit = false; var friend = w.Find<Person>("danforth"); if (friend != null) friend.Lit = false; w.Arms.Spared = RoundTower.Stand(2) + new Vector3(0, .8f, 0);
         // He needs room for his own gun, and must not stand before the player's.
         friend?.Follow(() => w.Hero.Feet, 4.5f);
         // What the hands do until they are here is up to the player: fill bottles, take the dynamite, or cover him again.
