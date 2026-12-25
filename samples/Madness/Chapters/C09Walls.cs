@@ -30,7 +30,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         var school = halls.Box("school", new(-30.5f, -9, -136.5f), new(30.5f, 9.3f, -75.5f), mood with { History = "cold", Frost = .1f }, 40, 2.4f); halls.Door(ramp, school, new(0, -9, -75)); halls.History(school, new(0, -9, -136.5f), "cold", 10.97f, 5.49f);
         // The roof has come down in a corner of every room, and small stuff lies along the walls.
         for (int i = 0; i < 3; i++) { var m = Middle(i); float x = i % 2 == 0 ? -1 : 1; halls.Rubble.Heap(m + new Vector3(x * 3.4f, 0, -3.2f), 1.9f, 1.1f, 42, .9f, 5 + i).Scatter(m + new Vector3(-4.5f, 0, 4.2f), m + new Vector3(-4.5f, 0, -4.2f), -2.4f, 60, .22f, 9 + i).Scatter(m + new Vector3(4.5f, 0, -4.2f), m + new Vector3(4.5f, 0, 4.2f), -2.4f, 60, .22f, 19 + i); }
-        return [halls, _maze, new Rough((world, level) =>
+        return [halls, _maze, new Menagerie("living"), new Rough((world, level) =>
         {
             foreach (var room in halls.Rooms) level.Zones.Add(new(room.Name, room.Low - Vector3.One, room.Top + Vector3.One, room.Name == "school" ? "vault" : room.Name.StartsWith("room") ? "hall" : "tunnel") { Shelter = 1 });
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
