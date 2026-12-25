@@ -26,7 +26,7 @@ internal sealed class LampPicture
         {
             var at = canvas.Between(lamp.Before, lamp.At); bool up = lamp.Where == LampAt.Hand;
             // At the hip it hangs a little further out than one sees, or your own body would stand in it.
-            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); canvas.Lights.Add(LocalLight.Point(up ? at - new Vector3(0, .36f, 0) : at - new Vector3(0, .15f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f, new Vector3(1, .54f, .2f) * (up ? .80f : 1.05f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
+            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); canvas.Lights.Add(LocalLight.Point(lamp.Where != LampAt.Hip ? at - new Vector3(0, .36f, 0) : at - new Vector3(0, .15f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f, new Vector3(1, .54f, .2f) * (up ? .80f : 1.05f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.

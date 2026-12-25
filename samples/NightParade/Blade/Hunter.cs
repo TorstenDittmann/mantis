@@ -37,6 +37,8 @@ internal sealed class Hunter(ProjectGame game)
     public readonly List<Landed> Blows = [];
     /// <summary>How far the left hand has let go of the grip. Only the picture shows it.</summary>
     public float Loose, LooseBefore;
+    /// <summary>How far the left hand is at the lantern instead. Only the picture shows it.</summary>
+    public float Lifts, LiftsBefore;
     /// <summary>The blood you last shook off the steel.</summary>
     public Landed? Shed;
     public float Noise;
@@ -73,7 +75,7 @@ internal sealed class Hunter(ProjectGame game)
     }
 
     /// <summary>Nothing moves in this tick.</summary>
-    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore) = (Feet, Eye, Sword, Loose); Gait.Stand(); }
+    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore, LiftsBefore) = (Feet, Eye, Sword, Loose, Lifts); Gait.Stand(); }
 
     /// <summary>Turn to a point, for the few moments that take the view.</summary>
     internal void Face(Vector3 at)
@@ -139,6 +141,7 @@ internal sealed class Hunter(ProjectGame game)
         // When it is over, you shake the blood off the steel. Whatever you do next goes first.
         if (_flick < 0 && _put < 0 && _calm > 80 && Blood > .12f) Flick(); else if (_calm == 80 && Blood > 0) Put();
         if (Act != Act.Ready || Guarding || _dodge > 0 || Seated || _put >= 0 && game.Rival != null && !Drill.On) _flick = _put = -1;
+        Lifts = Math.Clamp(Lifts + (Lamp.Held > 6 || Lamp.Where is LampAt.Hand || Lamp.Where is LampAt.Thrown && Lamp.Since < 9 ? .20f : -.10f), 0, 1);
         Loose = Math.Clamp(Loose + (_flick >= 0 || _put >= 0 ? .10f : -.09f), 0, 1);
         Settle();
     }
