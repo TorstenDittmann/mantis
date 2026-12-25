@@ -28,6 +28,7 @@ internal static class Plans
         ["bathhouse"] = Pass.Nobody.Solids,
         ["icefall"] = Pass.Harp.Solids,
         ["watch"] = Pass.Watch.Solids,
+        ["castle"] = Pass.Castle.Solids,
         ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); },
         ["amagaura"] = Coast.Amagaura.Solids,
         ["reeds"] = Coast.Landings.Solids,

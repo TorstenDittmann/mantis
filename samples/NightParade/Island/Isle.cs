@@ -32,7 +32,7 @@ internal static class Isle
         // White valley and the shut pass.
         [new(-1478, 577), new(-1380, 660), new(-1211, 718)],
         [new(-1478, 577), new(-1530, 420), new(-1560, 260), new(-1540, 90), new(-1570, -80), new(-1478, -282)],
-        [new(-1478, -282), new(-1370, -210), new(-1267, -127)],
+        [new(-1478, -282), new(-1370, -210), new(-1338, -168), new(-1331, -132), new(-1317, -111)],
         // The way up the dark mountain, from the south.
         [new(-780, 600), new(-800, 480), new(-732, 434), new(-812, 392), new(-728, 350), new(-820, 300), new(-734, 264), new(-814, 226), new(-774, 150)]
     ];
@@ -252,7 +252,7 @@ internal static class Isle
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
     public static float Shape(float x, float z) => Graves.Dig(x, z, Whole(x, z));
     /// <summary>The same before anybody dug graves into it.</summary>
-    internal static float Whole(float x, float z) => Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, Terraces.Raise(x, z, Built(x, z))))))));
+    internal static float Whole(float x, float z) => Pass.Castle.Dig(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, Terraces.Raise(x, z, Built(x, z)))))))));
     private static float Built(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;
