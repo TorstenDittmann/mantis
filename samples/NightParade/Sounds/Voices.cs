@@ -56,6 +56,7 @@ internal static class Voices
         if (w.Beans.Mood is Yokai.BeanMood.Counts or Yokai.BeanMood.Seen) return w.Beans.Feet + new Vector3(0, .4f, 0);
         if (w.Walker.Here) return Head(w.Walker.Feet) - new Vector3(0, .5f, 0);
         if (id == "" && w.Rival is { } foe) return foe is Ape ape ? ape.Head : Head(foe.Feet) - new Vector3(0, .4f, 0);
+        if (w.Running is Tale.Parting || Tale.Parting.Of(w).Sit) people = people.Concat(Tale.Parting.Of(w).Men.Where(m => !m.Gone).Select(m => (m.Id, Head(m.Body.Feet, m.Body.Sits))));
         var near = people.Where(p => id == "" || p.Id == id).OrderBy(p => Far(p.At, w.Hunter.Feet)).Take(1).ToArray(); return near.Length > 0 && Far(near[0].At, w.Hunter.Feet) < 30 ? near[0].At : null;
     }
 }

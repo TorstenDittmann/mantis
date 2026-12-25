@@ -65,6 +65,8 @@ internal sealed class Wake : Hunt
     private static readonly Lazy<Vector3> Into = new(() => Unit(Flat(Homes.Momiji.On(0, 0) - Homes.Momiji.On(Homes.Street.Wake, 0))));
     internal static Vector3 On(float u, float v, float up = 0) => Homes.Momiji.On(Homes.Street.Wake - u, u > 32 ? -v - .13f : Homes.Street.Across(v), up);
     internal static Vector3 Along => Into.Value;
+    /// <summary>From the houses of the teahouse side out into the street.</summary>
+    internal static Vector3 Across => Scale(Right(Along), -1);
     private static Vector3 Board => On(6.7f, 0, 1.25f);
     private static Vector3 Rice => On(6.0f, 0, .62f);
     private static Vector3 Seat => On(-3.9f, -1.55f, .4f);
