@@ -29,7 +29,7 @@ internal sealed class Kuzuha
     /// <summary>It is night, one has seen the vixen before, and not only just now.</summary>
     private static bool Ready(ProjectGame w)
     {
-        if (w.Fact("fox.first") != "" || w.Fact("fox") == "" || w.Hour is > 5 and < 18.6f || w.Rival != null || w.Running != null) return false;
+        if (!Snowed.Lies(w, w.Hunter.Feet) || w.Fact("fox.first") != "" || w.Fact("fox") == "" || w.Hour is > 5 and < 18.6f || w.Rival != null || w.Running != null) return false;
         return w.Fact("fox.hour") is not { Length: > 0 } at || MathF.Abs(float.Parse(at, System.Globalization.CultureInfo.InvariantCulture) - w.Hour) > 1.2f;
     }
     private const float Leaves = 73;
