@@ -21,6 +21,9 @@ internal sealed class Site(string id)
     public Func<Vector3, bool>? Open { get; init; }
     public Func<Vector3, bool>? Bare { get; init; }
 
+    /// <summary>The height of the land where yours digs into it, heaps it up or makes it level. It gets x, z and the height until now, and gives back the new one. Far away it must give back what it got.</summary>
+    public Func<float, float, float, float>? Dig { get; init; }
+
     /// <summary>Sixty times in each second, before the hands are asked.</summary>
     public Action<ProjectGame>? Tick { get; init; }
     /// <summary>A new game or a saved one begins: let go of all that is kept outside the facts.</summary>
