@@ -7,7 +7,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_LOCK
     // The cap below the locks: dark, dull, and closed.
     if (i.color.b > .5) {
-        s.baseColor = tone.rgb * .55;
+        s.baseColor = tone.rgb * .26;
         s.roughness = .95;
         s.occlusion = .35;
         s.specular = 0.;
