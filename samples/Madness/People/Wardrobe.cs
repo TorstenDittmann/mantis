@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Mantis.Game;
@@ -91,7 +92,7 @@ internal static class Wardrobe
     public static readonly Bone[] Rest = [.. Man.Bones];
     private static readonly Matrix4x4[] Bind = Worlds(Rest);
     private static readonly Dictionary<string, SurfaceMaps> Looks = Stock.Core.Scene("people_looks").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
-    private static readonly Dictionary<string, SkinPart> Cloths = []; private static readonly Dictionary<string, SkinPart> Furs = []; private static readonly Dictionary<string, SkinnedModel> Heads = [];
+    private static readonly ConcurrentDictionary<string, SkinPart> Cloths = []; private static readonly ConcurrentDictionary<string, SkinPart> Furs = []; private static readonly ConcurrentDictionary<string, Lazy<SkinnedModel>> Heads = [];
 
     /// <summary>Lake at the table: his clips, and the scalpel and the forceps in his hands. From Art/people/lakeacts.py.</summary>
     public static readonly SkinnedModel Work = Stock.Core.Rig("people_lake_acts");
@@ -126,9 +127,10 @@ internal static class Wardrobe
     }
     private const float Chest = 1.43f;
     /// <summary>What a man sees of himself when he looks down: his clothes without the hood, the shoulders and the arms.</summary>
-    public static SkinnedModel Below(string id)
+    public static SkinnedModel Below(string id) => Heads.GetOrAdd(id + ":below", _ => new(() => Look(id))).Value;
+    private static SkinnedModel Look(string id)
     {
-        if (Heads.TryGetValue(id + ":below", out var known)) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
+        string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
         foreach (var part in (SkinPart[])[Cut(id, Closest).Parts.First(p => p.Name == "cloth"), .. Cut(id, 1).Parts.Where(p => p.Name == "fur")])
         {
             // Cut straight across the chest, so that the edge is one line, and leave out the arms.
@@ -142,7 +144,7 @@ internal static class Wardrobe
             }
             if (keep.Count > 0) parts.Add(new(part.Name, new Mesh([.. made], [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. weigh]));
         }
-        return Heads[id + ":below"] = new([.. parts], Rest, []);
+        return new([.. parts], Rest, []);
         // Close below the belt a raised thigh folds the coat over itself, and from above one would look into the fold. There it stays with the hips.
         static SkinWeights Calm(SkinPart part, SkinWeights w, float y)
         {
@@ -377,10 +379,18 @@ internal static class Wardrobe
     public static readonly int Closest = OperatingSystem.IsBrowser() || Environment.GetEnvironmentVariable("MAD_LIGHT") != null ? 1 : 0;
 
     /// <summary>A man's model near (0), across a table (1), from some metres away (2) and far away (3).</summary>
-    public static SkinnedModel Cut(string id, int hairs)
+    public static SkinnedModel Cut(string id, int hairs) => Heads.GetOrAdd($"{id}:{hairs}", _ => new(() => Sew(id, hairs))).Value;
+    /// <summary>Dress everybody whom the chapter begins with, near and far, and the player himself, while the chapter loads. Else the picture stops for half a second when somebody comes close for the first time.</summary>
+    public static IEnumerable<float> Load(World world)
+    {
+        string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth"); var all = men.SelectMany(m => Enumerable.Range(Closest, 4 - Closest).Select(k => (Man: m, Level: k))).ToArray();
+        // His own look needs the others, so it comes last.
+        foreach (float done in MantisProject.Work.Steps(all, m => Cut(m.Man, m.Level), new SkinnedModel[all.Length])) yield return done; if (men.Contains(self)) foreach (float done in MantisProject.Work.Steps([self], Below, new SkinnedModel[1])) yield return done;
+    }
+    private static SkinnedModel Sew(string id, int hairs)
     {
         int level = Math.Max(0, hairs - 1);
-        string key = $"{id}:{hairs}"; if (Heads.TryGetValue(key, out var known)) return known; var man = Outfit.Of(id); var core = Stock.Core; var weaves = Looks["weaves"]; var opaque = new MaterialState { Blend = MaterialBlend.Opaque };
+        var man = Outfit.Of(id); var core = Stock.Core; var weaves = Looks["weaves"]; var opaque = new MaterialState { Blend = MaterialBlend.Opaque };
         var cloth = core.Surface("people_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f), opaque).With("coat", new Vector4(man.Coat, man.Worn)).With("legs", new Vector4(man.Legs, man.Dark)).With("wool", new Vector4(man.Wool, 0)).With("pelt", new Vector4(man.Pelt, 0)).With("weaves", weaves.BaseColor!).With("reliefs", weaves.MetallicRoughness!);
         var head = core.Rig("people_own_" + man.Face); var hair = man.Hair; float shade = man.Beard switch { Beard.None => .06f, Beard.Stubble => .34f, Beard.Moustache => .28f, Beard.Walrus => .34f, _ => .75f };
         var skin = core.Surface("people_face").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.27f, .14f, .10f), ScatterDepth = .0024f }, opaque).With("look", new Vector4(man.Skin, 1)).With("beard", new Vector4(hair * .7f, shade)).With("portrait", Looks["face_" + man.Face].BaseColor!).With("relief", Looks["face_" + man.Face].MetallicRoughness!);
@@ -422,7 +432,7 @@ internal static class Wardrobe
                 var teeth = head.Parts.First(p => p.Name == "teeth"); parts.Add(Remapped(teeth, head, new Mesh(teeth.Mesh.Vertices, teeth.Mesh.Indices) { Material = new(Vector4.One, 0, .28f), Uv1 = Array.ConvertAll(teeth.Mesh.Vertices, v => v.UV), Maps = new(Looks["teeth"].BaseColor!) }));
             }
         }
-        var made = new SkinnedModel([.. parts], Rest, []); if (Environment.GetEnvironmentVariable("MAD_CUT") != null) foreach (var q in parts) Console.Error.WriteLine($"CUT {id} {hairs} {q.Name} {q.Mesh.Indices?.Length / 3} triangles, {q.Mesh.Vertices.Length} x {q.Morphs.Count}: {string.Join(" ", q.Morphs)}"); return Heads[key] = made;
+        var made = new SkinnedModel([.. parts], Rest, []); if (Environment.GetEnvironmentVariable("MAD_CUT") != null) foreach (var q in parts) Console.Error.WriteLine($"CUT {id} {hairs} {q.Name} {q.Mesh.Indices?.Length / 3} triangles, {q.Mesh.Vertices.Length} x {q.Morphs.Count}: {string.Join(" ", q.Morphs)}"); return made;
         static SkinPart Shade(SkinPart part, ShaderMaterial look) { return part.Morphs.Count == 0 ? With(part, look) : Reshaped(part, look); }
     }
     // The same part with another material. Shapes are read back from a pose.
