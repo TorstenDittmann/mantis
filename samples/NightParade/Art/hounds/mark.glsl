@@ -1,4 +1,4 @@
-// Prints and blood on the ground. UV: metres from the middle of the mark, V ahead. Vertex color: x what it is, y a number of its own, z how clear or how wet it is, w 0 beside the water and 1 on dry earth.
+// Prints and blood on the ground. UV: metres from the middle of the mark, V ahead. Vertex color: x what it is and the share of path, y a number of its own and the share of moss, z how clear or how wet it is, w 0 beside the water and 1 on dry earth.
 //   0 foot of the great ape, 1 its knuckles, 2 paw of a dog, 3 hoof of a deer, 4 straw sandal, 5 scuffed earth, 6 drops of blood, 7 smeared blood, 8 pool of blood, 9 bare foot, 10 wooden sandal
 float rod(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * t) - mix(ra, rb, t); }
 float egg(vec2 p, vec2 at, vec2 r) { vec2 q = (p - at) / r; float l = length(q); return l < 1e-4 ? -min(r.x, r.y) : l * (l - 1.) / length(q / r); }
@@ -32,15 +32,24 @@ float shape(vec2 p, float kind, float own) {
     float d = join(egg(p, vec2(0., -.075), vec2(.027, .033)), egg(p, vec2(.004, .045), vec2(.042, .036)), .05); d = join(d, rod(p, vec2(.018, -.06), vec2(.024, .03), .020, .024), .02);
     d = min(d, egg(p, vec2(-.028, .098), vec2(.013, .016))); for (int k = 0; k < 4; k++) { float s = float(k); d = min(d, egg(p, vec2(-.006 + s * .0155, .101 - s * s * .0035), vec2(.0082 - s * .0006, .0098))); } return d;
 }
-// Blood: a thick drop, its splash ahead of it, and small ones that flew on.
-float blood(vec2 p, float kind, float own) {
+// Blood: a thick drop, its splash ahead of it, and small ones that flew on. Down is the way the ground falls, as long as it is steep.
+float blood(vec2 p, float kind, float own, vec2 down) {
     float d; vec2 q = p + (vec2(noise2(p * 38. + own * 70.), noise2(p * 38. + own * 70. + 17.)) - .5) * .020;
     if (kind < 6.5) {
         d = egg(q, vec2(0.), vec2(.030 + .014 * dice(own, 1.), .040 + .020 * dice(own, 2.)));
         for (int k = 0; k < 7; k++) { float f = float(k), way = (dice(own, f + 3.) - .5) * 1.9, far = .045 + .13 * dice(own, f + 13.) * dice(own, f + 33.), r = .0035 + .011 * dice(own, f + 23.) * (1. - far * 4.); vec2 to = vec2(sin(way), cos(way)); d = join(d, rod(q, to * far, to * (far + r * 1.8), max(r, .002), max(r * .35, .001)), .010); }
     }
     else if (kind < 7.5) { d = 1.; for (int k = 0; k < 5; k++) { float f = float(k); d = join(d, rod(q, vec2(-.07 + f * .034, -.10 + .05 * dice(own, f)), vec2(-.075 + f * .040, .10 + .09 * dice(own, f + 9.)), .016, .004), .014); } d += (noise2(p * vec2(140., 16.) + own * 9.) - .45) * .018; }
-    else { d = egg(q, vec2(0.), vec2(.17, .20)) + (noise2(p * 13. + own * 31.) - .5) * .13; for (int k = 0; k < 6; k++) { float f = float(k), way = dice(own, f) * 6.28; d = join(d, length(q - vec2(sin(way), cos(way)) * (.18 + .09 * dice(own, f + 8.))) - .010 - .022 * dice(own, f + 5.), .022); } }
+    else { d = egg(q, vec2(0.), vec2(.15, .18)) + (noise2(p * 13. + own * 31.) - .5) * .13; for (int k = 0; k < 6; k++) { float f = float(k), way = dice(own, f) * 6.28; d = join(d, length(q - vec2(sin(way), cos(way)) * (.18 + .09 * dice(own, f + 8.))) - .010 - .022 * dice(own, f + 5.), .022); } }
+    // On a slope it runs: threads that wander round what lies in their way, and a heavy drop at the end of each.
+    float steep = length(down); if (steep > .03) {
+        vec2 to = down / steep; float t = dot(p, to), x = dot(p, vec2(to.y, -to.x)), big = kind > 7.5 ? 1. : kind > 6.5 ? .55 : .42;
+        for (int k = 0; k < 4; k++) {
+            float f = float(k), from = (f - 1.5) * .060 * big + (dice(own, f + 70.) - .5) * .05 * big, far = big * (.16 + .30 * dice(own, f + 75.)) * smoothstep(.03, .28, steep) + .05 * big; if (dice(own, f + 80.) > .8) continue;
+            float bend = x - from - (noise2(vec2(t * 24., own * 50. + f * 7.)) - .5) * .055 * smoothstep(0., .12, t) - (noise2(vec2(t * 85., own * 30. + f * 3.)) - .5) * .014, along = clamp(t / far, 0., 1.), thick = mix(.019, .009, along) * sqrt(big) + .011 * sqrt(big) * smoothstep(.84, .97, along);
+            d = join(d, max(length(vec2(bend, max(t - far, 0.))) - thick, -t - .02), .016);
+        }
+    }
     return d;
 }
 // A dead leaf that the foot pressed in, or that came to lie at its edge: how far outside, and where along it.
@@ -58,7 +67,6 @@ float weight(vec2 p, float kind, float own) {
     if (kind < 1.5) return clamp(1.1 + p.y * 9. + p.x * side, .5, 1.8); return clamp(1. + (p.y * (dice(own, 62.) - .3) * 9. + p.x * side), .5, 1.6);
 }
 float high(vec2 p, float kind, float own) {
-    if (kind > 5.5 && kind < 8.5) { float d = blood(p, kind, own); return .0022 * smoothstep(.0010, -.012, d) * (.6 + .4 * noise2(p * 60. + own * 9.)); }
     float d = shape(p, kind, own), big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : kind < 4.5 ? .6 : kind < 5.5 ? .9 : .6, floor0 = smoothstep(.001, -.010 * big, d), press = weight(p, kind, own);
     float crumb = noise2(p * 210. + own * 13.) * .6 + noise2(p * 90. + own * 7.) * .7, clod = noise2(p * 38. + own * 17.);
     // The earth gives way to one side, so the rim is high there and torn, and nearly nothing across from it.
@@ -71,27 +79,42 @@ float high(vec2 p, float kind, float own) {
     vec3 l; float w; float f = leaves(p, kind, own, l, w); if (f < .004) h += .0022 * smoothstep(.0008, -.0012, f) - .0008 * smoothstep(.0014, 0., abs(l.y)) * smoothstep(0., -.002, f);
     return h;
 }
+// The floor of the forest at a place, as Island draws it: the color, and the height of what lies there. A macro, because a function cannot take a texture on every backend.
+#define FLOOR(at, into) { vec4 a0 = texture(litter, (at) / 1.25), b0 = texture(mossy, (at) / 1.1); float fine = cloud((at) * 3.1), wide = cloud((at) * .23), crumbs = texture(shingle, (at).yx / .9).a; vec4 e0 = vec4(mix(vec3(.050, .034, .022), vec3(.095, .068, .045), fine) * (.75 + .5 * crumbs), .30 + .25 * crumbs); e0 = mix(e0, vec4(a0.rgb * .8, a0.a), smoothstep(.55, .85, a0.a + .5 * (wide - .5)) * .8); a0.rgb *= mix(vec3(.62, .60, .60), vec3(1.15, 1.05, .95), wide); b0.rgb *= mix(vec3(.45, .52, .42), vec3(.82, .76, .55), fine); vec3 r0 = vec3(a0.a, b0.a * .9 + .1, e0.a) * .6 + share; r0 *= step(vec3(.004), share); float t0 = max(r0.x, max(r0.y, r0.z)); r0 = max(r0 - t0 + .16, 0.); r0 /= r0.x + r0.y + r0.z; into = a0 * r0.x + b0 * r0.y + e0 * r0.z; }
+float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 void surface(inout Surface s, SurfaceInput i) {
-    vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv), p = i.uv;
-    float kind = floor(i.color.x * 10. + .5), own = i.color.y, clear = i.color.z, damp = 1. - i.color.w, det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
-    vec3 across = (px * uy.y - py * ux.y) / det, along = (py * ux.x - px * uy.x) / det;
-    float e = max(.0010, .5 * max(length(ux), length(uy))), h = high(p, kind, own), pond = 0.;
-    vec3 n = normalize(i.normal); vec3 up = n; n = normalize(n - (across * (high(p + vec2(e, 0.), kind, own) - h) + along * (high(p + vec2(0., e), kind, own) - h)) / e * smoothstep(.02, .003, e));
-    float grain = noise2(p * 300. + own * 50.);
+    vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv), p = i.uv, ground = i.position.xz;
+    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., clear = i.color.z, damp = 1. - i.color.w, det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
+    vec3 across = (px * uy.y - py * ux.y) / det, along = (py * ux.x - px * uy.x) / det, up = normalize(i.normal);
+    float path = fract(what), moss = fract(mine) * (1. - path); vec3 share = vec3(max(0., 1. - path - moss), moss, path); float e = max(.0010, .5 * max(length(ux), length(uy))), near = smoothstep(.02, .003, e), grain = noise2(p * 300. + own * 50.);
+    vec4 here; FLOOR(ground, here);
     if (kind > 5.5 && kind < 8.5) {
-        // Blood sinks into the earth and leaves a dark stain. Only where it is thick and new it stands wet.
-        float d = blood(p, kind, own), wet = smoothstep(.25, .9, clear) * smoothstep(-.004, -.012, d) * smoothstep(.25, .5, noise2(p * 46. + own * 21.) + clear * .35), soak = smoothstep(.016, -.002, d + .010 * noise2(p * 120.));
-        s.baseColor = mix(vec3(.050, .012, .007), mix(vec3(.020, .0040, .0026), vec3(.022, .0014, .0010), clear), smoothstep(.001, -.004, d)) * (.75 + .5 * grain); s.roughness = mix(.88, .10, wet); s.alpha = max(soak * .50, smoothstep(.0012, -.0010, d) * .95);
+        // It fills what is low between needles and leaves first, and what stands out of it stays dry. Around it the ground has drunk.
+        vec3 fall = vec3(up.x, 0., up.z) / max(up.y, .2); vec2 down = vec2(dot(fall, across), dot(fall, along)); float d = blood(p, kind, own, down), fill = max(d, -.045) + (here.a - .45) * mix(.050, .085, smoothstep(-.012, -.030, d)), k = max(e, .0012);
+        float film = smoothstep(k, -k, fill), thick = smoothstep(-.004, -.034, fill), soak = smoothstep(.030, -.004, d + .016 * noise2(p * 90.) + (here.a - .4) * .02), wet = smoothstep(.2, .8, clear);
+        vec3 c = here.rgb * mix(vec3(1.), vec3(.62, .36, .30), soak), red = mix(vec3(.050, .011, .006), vec3(.066, .0030, .0014), clear); c = mix(c, mix(here.rgb * vec3(.55, .09, .06) + red * .35, red * mix(1., .55, thick), .35 + .65 * thick), film);
+        float d1 = blood(p + vec2(e, 0.), kind, own, down) - d, d2 = blood(p + vec2(0., e), kind, own, down) - d;
+        // Thick blood has a round edge and lies level.
+        s.normal = normalize(up + (across * d1 + along * d2) / e * film * (1. - thick) * .22 * near); s.baseColor = c * (.85 + .3 * grain * (1. - thick)); s.roughness = mix(mix(.92, .74, soak), mix(.66, mix(.44, .11, thick), wet), film);
+        s.alpha = max(soak * .92, film); s.occlusion = mix(mix(.55, 1., here.a), 1., film); s.metallic = 0.; return;
     }
-    else {
-        float d = shape(p, kind, own), deep = smoothstep(.003, -.010, d), rim = smoothstep(.034, .004, d), lift = smoothstep(.001, .010, h);
-        s.baseColor = mix(vec3(.082, .056, .036), vec3(.030, .020, .013), deep) * (.65 + .7 * grain) * mix(1., .72, damp); s.roughness = mix(.95, mix(.74, .42, damp), deep); s.alpha = clear * max(deep * .94, rim * max(lift * .9, rim * (.08 + .35 * grain * grain)));
-        if (kind > 4.5 && kind < 5.5) s.alpha = clear * .62 * smoothstep(.01, -.075, d) * smoothstep(.15, .75, noise2(p * 24. + own * 5.) + .35 * grain);
-        vec3 l; float w, f = leaves(p, kind, own, l, w), on = smoothstep(.0008, -.0008, f) * step(d, .035);
-        s.baseColor = mix(s.baseColor, mix(vec3(.135, .052, .016), vec3(.075, .044, .022), w) * (.6 + .5 * noise2(p * 160.)) * mix(1., .55, deep), on); s.roughness = mix(s.roughness, .62, on); s.alpha = max(s.alpha, on * smoothstep(.1, .4, clear));
-        // Beside the stream the ground water comes up and fills what is deepest.
-        pond = smoothstep(.55, .95, damp) * smoothstep(-.0185, -.0215, h) * clear; s.baseColor = mix(s.baseColor, vec3(.006, .007, .007), pond); s.roughness = mix(s.roughness, .035, pond); s.alpha = max(s.alpha, pond); n = normalize(mix(n, up, pond));
-        s.occlusion = mix(mix(1., .45, smoothstep(.002, -.008, d)), 1., pond);
-    }
-    s.normal = n; s.metallic = 0.;
+    float h = high(p, kind, own); vec2 slope = vec2(high(p + vec2(e, 0.), kind, own) - h, high(p + vec2(0., e), kind, own) - h) / e;
+    float d = shape(p, kind, own), big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : .7, deep = smoothstep(.003 * big, -.011 * big, d), rim = smoothstep(.040 * big, .004 * big, d) * (1. - deep), scuffed = step(4.5, kind) * step(kind, 5.5);
+    // The needles went aside with the foot, so the picture is drawn out over the rim and lies on its side there.
+    vec2 pushed = ground - (across.xz * slope.x + along.xz * slope.y) * .012 * rim * near; vec4 beside; FLOOR(pushed, beside);
+    // What the foot held is pressed flat into dark damp earth. Where the weight was, the earth itself shows.
+    float bare = smoothstep(.35, .75, weight(p, kind, own) * .55 + noise2(p * 42. + own * 12.) * .55 - here.a * .35 + damp * .25), clod = noise2(p * 120. + own * 5.); vec3 mud = mix(vec3(.046, .028, .016), vec3(.086, .053, .029), clod * .6 + grain * .4) * mix(1., .68, damp);
+    vec3 flat_ = mix(here.rgb * vec3(.58, .50, .45), mud, bare * mix(.55, .80, path)), c = mix(beside.rgb * mix(1., 1.22, rim), flat_, deep);
+    // Earth that came up lies in crumbs on the rim.
+    float up_ = smoothstep(.002, .010, h) * smoothstep(.42, .62, clod * .6 + grain * .5); c = mix(c, mud * 1.25, up_ * .55);
+    if (scuffed > .5) { deep = smoothstep(.01, -.09, d) * smoothstep(.2, .6, noise2(p * 24. + own * 5.) + .3 * grain); c = mix(beside.rgb, mud, deep * .85); }
+    vec3 l; float w, f = leaves(p, kind, own, l, w), on = smoothstep(.0008, -.0008, f) * step(d, .035);
+    c = mix(c, mix(vec3(.135, .052, .016), vec3(.075, .044, .022), w) * (.6 + .5 * noise2(p * 160.)) * mix(1., .55, deep), on);
+    // The heights of the needles bend the light beside the print, and hardly any more under it.
+    const float q = .0045; vec4 hx, hz; FLOOR(pushed + vec2(q, 0.), hx); FLOOR(pushed + vec2(0., q), hz); float relief = .022 * mix(1.2, .30, deep) / q * near;
+    vec3 n = normalize(up - (across * slope.x + along * slope.y) * near - relief * vec3(hx.a - beside.a, 0., hz.a - beside.a));
+    s.baseColor = c; s.roughness = mix(mix(.90, mix(.80, .46, max(damp, bare * .45)), deep), .62, on); s.occlusion = mix(mix(.45, 1., beside.a), mix(.55, .85, smoothstep(-.030, -.012, h)), deep);
+    s.alpha = clear * max(max(deep, rim), up_ * .9); if (scuffed > .5) s.alpha = clear * smoothstep(.03, -.06, d); s.alpha = max(s.alpha, on * smoothstep(.1, .4, clear));
+    // Beside the stream the ground water comes up and fills what is deepest.
+    float pond = smoothstep(.55, .95, damp) * smoothstep(-.0185, -.0215, h) * clear; s.baseColor = mix(s.baseColor, vec3(.012, .012, .010), pond); s.roughness = mix(s.roughness, .035, pond); s.alpha = max(s.alpha, pond); s.normal = normalize(mix(n, up, pond)); s.occlusion = mix(s.occlusion, 1., pond); s.metallic = 0.;
 }
