@@ -30,6 +30,9 @@ public sealed partial class ProjectGame
         ("beans:still@10", true, [1000]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
+        ("place:terraces@9", false, [20]),
+        ("place:bamboo@9", false, [20]),
+        ("place:graves@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
@@ -99,7 +102,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 121, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 124, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {

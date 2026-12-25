@@ -271,7 +271,7 @@ internal static class Terraces
         bool night = !Day(w); if (night && end != "weeds")
         {
             // The lamp hangs in the shed, or it stands on the bank beside him.
-            var lamp = Takes(w) && end == "" ? Ground.On(Own + new Vector3(-5.3f, 0, Oz), .42f) : Ground.On(Shed + new Vector3(1.0f, 0, 1.3f), 1.9f); Finds.Lantern(canvas, lamp, .55f); burn(lamp, .22f, .004f, 1.2f, 24); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .1f, 0), new Vector3(1, .54f, .22f) * .34f * (1 + .06f * MathF.Sin(t * 7.3f)), 7, false) with { Scatter = .10f });
+            var lamp = Takes(w) && end == "" ? Ground.On(Own + new Vector3(-5.3f, 0, Oz), .42f) : Ground.On(Shed + new Vector3(1.0f, 0, 1.3f), 1.9f); Finds.Lantern(canvas, lamp, .55f); burn(lamp, .22f, .004f, 1.2f, 24); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .1f, 0), new Vector3(1, .54f, .22f) * .95f * (1 + .06f * MathF.Sin(t * 7.3f)), 10, false) with { Scatter = .10f });
         }
         if (Feet(w) is not { } feet) return; var eyes = w.Hunter.Eyes; bool near = Vector3.Distance(eyes, feet) < 5 && !(Takes(w) && end == "");
         People.Draw(canvas, new("isaku/steps", feet, near && !Sits(w) ? Unit(Flat(eyes - feet)) : Sits(w) ? new(.25f, 0, 1) : new(-.9f, 0, .4f), near ? eyes : null, Sits(w), Bow: near || Sits(w) ? 0 : .62f, Holds: !Sits(w)));
