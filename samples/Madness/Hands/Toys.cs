@@ -86,6 +86,12 @@ internal sealed record IceWall(string Id, Vector3 Foot, Vector3 Top, Vector3 Out
 {
     /// <summary>Metres from the top in which most of the daylight is lost, for a wall deep in a crack. 0 for one in the open.</summary>
     public float Dark { get; init; }
+    /// <summary>Metres above the foot from which on one plate of ice, that looked good, comes out under the axe. It happens once. Infinite for a wall that does not.</summary>
+    public float Plate { get; set; } = float.PositiveInfinity;
+    /// <summary>Where a plate of ice came out, so that nothing holds there any more.</summary>
+    public List<(Vector2 At, float Wide)> Gone { get; } = [];
+    /// <summary>How bad the ice is now, with what has come out.</summary>
+    public float Bad(float u, float v) { foreach (var (at, wide) in Gone) if ((new Vector2(u, v) - at).Length() < wide) return 1; return Rot(u, v); }
     /// <summary>Where axes have struck it.</summary>
     public List<Bite> Bites { get; } = [];
     public float Tall { get; } = Length(Top - Foot);

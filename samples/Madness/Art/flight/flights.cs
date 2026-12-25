@@ -9,7 +9,7 @@ using MantisProject;
 // "load" measures the steps in which the places of this folder are built, with MAD_ALONE=1 as in a browser.
 if (args[0] == "load")
 {
-    foreach (var place in (Place[])[new Cliffs(), new Tempest(), new Hut(), new Shelf(Flights.Middle)])
+    foreach (var place in (Place[])[new Cliffs(), new Tempest(), new Mirage(), new Hut(), new Shelf(Flights.Middle)])
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); var steps = new List<double>(); using var load = place.Load(null!).GetEnumerator(); while (true) { double from = watch.Elapsed.TotalMilliseconds; bool more = load.MoveNext(); steps.Add(watch.Elapsed.TotalMilliseconds - from); if (!more) break; }
         Console.WriteLine($"{place.GetType().Name}: {steps.Count} steps, {steps.Sum():0} ms, longest {string.Join(", ", steps.Select((s, i) => (s, i)).OrderByDescending(s => s.s).Take(8).Select(s => $"{s.s:0} (#{s.i})"))}");
@@ -22,7 +22,7 @@ for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey
 {
     if (middle && world.Beat.Name == "gap" && world.Role is Fly low1 && world.Tick % 60 == 0) { var gap = default(System.Numerics.Vector3); if (low1.At.Z > gap.Z + 1200) low1.Send(world, low1.At, gap + new System.Numerics.Vector3(80, 170, 1000), gap + new System.Numerics.Vector3(80, 170, -1500)); }
     // Under the storm of chapter 5, between the rocks.
-    if (deck && world.Beat.Name is "gale" or "second" && world.Role is Fly low2 && world.Tick % 30 == 0) { float z = low2.At.Z; System.Numerics.Vector3 On(float to) => new(Tempest.Way(to), world.Level.Ground!.Height(Tempest.Way(to), to) + 95, to); if (z > Tempest.End) low2.Send(world, low2.At, On(z - 260), On(z - 520), On(z - 900)); }
+    if (deck && world.Beat.Name == "gale" && world.Role is Fly low2 && world.Tick % 30 == 0) { float z = low2.At.Z; System.Numerics.Vector3 On(float to) => new(Tempest.Way(to), world.Level.Ground!.Height(Tempest.Way(to), to) + 95, to); if (z > Tempest.End) low2.Send(world, low2.At, On(z - 260), On(z - 520), On(z - 900)); }
     if (bent && world.Role is Fly { Plane: not null } hurt) { hurt.Bend(.7f); bent = false; }
     // Beside the smooth way, over the ridges.
     if (args.Length > 2 && args[2] == "ridges" && world.Beat.Name == "shelf" && world.Role is Fly low3 && world.Tick % 60 == 0 && low3.Strip > 0 && !low3.Rests && low3.Left < 1500 && low3.Left > 1300) { var shelf = (Shelf)world.Level.Places.First(p => p is Shelf); System.Numerics.Vector3 On(float along, float over) => shelf.At(along, Shelf.Way(along) - 48, over); low3.Send(world, low3.At, On(1200, 14), On(950, 2), On(500, 2), On(30, 2)); }
