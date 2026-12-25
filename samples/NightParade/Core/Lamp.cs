@@ -11,7 +11,7 @@ internal enum LampAt { Hip, Hand, Thrown, Ground }
 /// The one lantern that you own. A tap of the key lights it or puts it out, held down it is raised. While it is raised, fire throws it and interact sets it down.
 /// It costs both hands: who holds it up has no guard. In the dark a yokai sees you late, and you see little.
 /// </summary>
-internal sealed class Lamp(ProjectGame game)
+internal sealed class HandLamp(ProjectGame game)
 {
     public const PlayerButtons Key = PlayerButtons.Prone;
     public LampAt Where { get; private set; } public bool Lit = true;

@@ -10,6 +10,7 @@ internal static class Plans
     /// <summary>The real ones, by the id of the place. Add yours in one line.</summary>
     private static readonly Dictionary<string, Action<Plan>> Real = new()
     {
+        ["mill"] = Farmhouse.Solids,
     };
 
     public static Plan Build(Place place)

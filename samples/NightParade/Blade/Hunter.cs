@@ -29,8 +29,8 @@ internal sealed class Hunter(ProjectGame game)
     public Vector3 Point => Sword.Point;
     /// <summary>What only the picture shows: how the body moves under the sword.</summary>
     public readonly Gait Gait = new();
-    /// <summary>Your lantern, see <see cref="MantisProject.Lamp"/>.</summary>
-    public readonly Lamp Lamp = new(game);
+    /// <summary>Your lantern, see <see cref="MantisProject.HandLamp"/>.</summary>
+    public readonly HandLamp Lamp = new(game);
     /// <summary>How much blood is on the steel.</summary>
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
