@@ -170,7 +170,8 @@ public sealed partial class ProjectGame : MenuGame
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
         var look = Look(input);
-        if (Reading) { Hunter.Look(0, 0); Leaf(input); }
+        // The press that puts the scroll away does nothing else, or the same key would take it out again.
+        if (Reading) { Hunter.Look(0, 0); Leaf(input); input = default; }
         else Hunter.Look(look.X, look.Y);
         if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;

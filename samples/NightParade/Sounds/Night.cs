@@ -47,7 +47,7 @@ internal sealed class Night
     public void Loops(ProjectGame w, AudioLoops loops, Rooms rooms)
     {
         float open = 1 - rooms.Shelter, quiet = 1 - .85f * w.Hushed; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
-        float world = w.Aloud * w.Aloud;
+        float world = w.Aloud * w.Aloud * (1 - w.Table.Held);
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
         float gust = .75f + .25f * SeededNoise.Value(new Vector2(_tick / 340f, 2), 9);

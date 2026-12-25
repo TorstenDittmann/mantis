@@ -76,6 +76,12 @@ internal static class Layers
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
         On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .45f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
+        // ---- Behind a door in the town, where one stands and does not go in.
+        On("door", new Layer("door", .8f, 2, 30));
+        On("knock", new Layer("bar_knock", .7f, 2, 40), new Layer("bar_knock", .55f, 2, 40) { After = .34f }, new Layer("bar_knock", .75f, 2, 40) { After = .72f });
+        On("old-laugh", new Layer("old_laugh", .8f, 2, 18) { Dull = 1200, Vary = .02f, Hush = .5f });
+        On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
+        On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
         On("whoosh", new Layer("blade_swing", .34f) { Close = true, Parts = .85f });
         On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
         On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });

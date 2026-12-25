@@ -24,6 +24,14 @@ static class Folks
         }
         book.Bed("wake_snore", 1, d => { var x = T(413721, 21.95, 9.9).High(70).Low(4200); return new Stereo(x, (double[])x.Clone()).Weave(.3).L; }, -23, 3);
         book.Takes("cup", 6, (k, d) => Cup(k, d), -20);
+        // An old woman who has not laughed for years: it begins with breath, comes slower than it used to, and runs out.
+        book.Takes("old_laugh", 2, (k, d) => (k == 0 ? T(235103, .02, 1.95) : T(235101, .04, 2.35)).High(150).Low(5200).Speed(.77 - .03 * k).Even().Fade(.02, .2), -18);
+        // A chest of drawers in the next room. It runs on wood and stops against wood.
+        book.Takes("drawer", 4, (k, d) => T(134893, new[] { .25, 3.55, 7.25, 11.25 }[k], new[] { 1.4, 2.2, 2.5, 1.9 }[k]).High(90).Low(6000).Speed(d.Between(.86, .94)).Even().Fade(.03, .3), -20);
+        // A door of wood and paper in its groove: the long run, and the post at the end of it.
+        book.Takes("door", 4, (k, d) => T(134893, new[] { .25, 3.55, 7.25, 11.25 }[k], new[] { 1.4, 2.2, 2.5, 1.9 }[k]).Low(4200).Speed(d.Between(.6, .68)).High(70).Even().Fade(.03, .4), -16);
+        // One leaf of an account book, turned back.
+        book.Takes("page", 5, (k, d) => (k < 4 ? T(390927, new[] { 1.62, 3.6, 5.72, 7.85 }[k], new[] { 1.05, 1.15, 1.15, 1.25 }[k]) : T(43668, .5, 1.1)).High(200).Low(9000).Even().Fade(.02, .15), -20);
     }
 
     /// <summary>A small cup of fired clay, put down on a board.</summary>

@@ -92,18 +92,18 @@ internal sealed class Homecoming : Hunt
             w.Finish(Verdict.None); yield break;
         }
         n.With = false; bool friend = n.Door == "suma"; var door = friend ? Town.Suma : Town.Head; var street = Unit(Flat(Wake.On(friend ? 16.5f : 31, 0) - door)); old.Goal = Ground.On(door + Scale(street, 1.3f)); old.Look = door;
-        t = 0; yield return () => ++t > 170; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; w.Cue("wood", door, .7f);
+        t = 0; yield return () => ++t > 170; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; w.Cue("door", door, .7f);
         if (friend)
         {
             // Two old women look at each other. Then the door closes, and what comes after that needs its time.
-            t = 0; yield return () => { o.Look = old.Feet; return ++t > 260; }; n.Other = null; n.Shut = true; w.Cue("wood", door, 1); t = 0; yield return () => ++t > 560;
-            n.Shut = false; n.Other = o; w.Cue("wood", door, .5f); t = 0; yield return () => ++t > 80; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Cue("wood", door, .5f);
-            w.Facts["oyuki.home"] = "suma"; t = 0; yield return () => ++t > 300; if (Far(w.Hunter.Feet, door) < 9) { w.Cue("laugh", door, .12f); w.Speak("Behind the door somebody laughs. It has not been used for a long time, that laugh.", 300); }
+            t = 0; yield return () => { o.Look = old.Feet; return ++t > 260; }; n.Other = null; n.Shut = true; w.Cue("door", door, 1); t = 0; yield return () => { if (++t == 310) w.Cue("drawer", door, 1); return t > 560; };
+            n.Shut = false; n.Other = o; w.Cue("door", door, .6f); t = 0; yield return () => ++t > 80; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Cue("door", door, .6f);
+            w.Facts["oyuki.home"] = "suma"; t = 0; yield return () => ++t > 300; if (Far(w.Hunter.Feet, door) < 9) { w.Cue("old-laugh", door, .8f); w.Speak("Behind the door somebody laughs. It has not been used for a long time, that laugh.", 300); }
         }
         else
         {
             t = 0; yield return () => ++t > 60; w.Speak("“And who is this?” asks the headman.", 200); t = 0; yield return () => ++t > 250; w.Speak("“Page one,” says Oyuki.", 220);
-            t = 0; yield return () => ++t > 260; n.Other = null; t = 0; yield return () => { if (++t is 60 or 130 or 210) w.Cue("paper", door, .8f); return t > 330; }; n.Other = o; t = 0; yield return () => ++t > 70;
+            t = 0; yield return () => ++t > 260; n.Other = null; t = 0; yield return () => { if (++t is 60 or 135 or 235) w.Cue("page", door, t == 60 ? 1 : t == 135 ? .9f : .8f); return t > 360; }; n.Other = o; t = 0; yield return () => ++t > 70;
             w.Speak("He has the account book in his hand, open at the front. He steps aside, and it takes him a while.", 330); t = 0; yield return () => ++t > 300; old.Goal = door; t = 0; yield return () => ++t > 130; n.Old = n.Other = null; w.Facts["oyuki.home"] = "headman";
         }
         t = 0; yield return () => ++t > 200; w.Finish(Verdict.None);
@@ -129,7 +129,7 @@ internal sealed class Homecoming : Hunt
         if (Far(old.Feet, Town.Suma) < 5) yield return new("home.suma", Ground.On(Town.Suma, 1.3f), "Knock for her", g => Knock(g, "suma")) { Reach = 2.6f };
         if (Far(old.Feet, Town.Head) < 5) yield return new("home.head", Ground.On(Town.Head, 1.3f), "Knock for her", g => Knock(g, "head")) { Reach = 2.6f };
     }
-    private static void Knock(ProjectGame w, string door) { Of(w).Door = door; w.Cue("wood", door == "suma" ? Town.Suma : Town.Head, .9f); }
+    private static void Knock(ProjectGame w, string door) { Of(w).Door = door; w.Cue("knock", door == "suma" ? Town.Suma : Town.Head, .9f); }
 
     public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.Old is { } a) WakePicture.Body(canvas, a, w); if (n.Other is { } b) WakePicture.Body(canvas, b, w); }
 
