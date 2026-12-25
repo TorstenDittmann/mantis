@@ -111,17 +111,20 @@ public sealed partial class ProjectGame : MenuGame
         if (Profile.Enabled) Save();
     }
 
+    /// <summary>Where the bearers dropped their lantern. Whoever takes it up keeps it.</summary>
+    internal static Vector3 Dropped => Ground.On(new(.6f, 0, -4.2f));
+
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Dog = new(this); Trail = new(Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
         {
-            Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true;
+            Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true; Hunter.Lamp.Leave(Dropped);
             Ape.Place(new(-3, 0, -17), new(0, 0, 1), Mood.Prowl);
             _sprung = false; Settle();
             return;
@@ -168,13 +171,14 @@ public sealed partial class ProjectGame : MenuGame
         var look = Look(input);
         if (Reading) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
+        input = Hunter.Lamp.Tick(Reading ? default : input);
         Hunter.Tick(Reading ? default : Still(input));
         if (!Reading && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
@@ -209,7 +213,7 @@ public sealed partial class ProjectGame : MenuGame
     private static readonly Shake Hard = Shake.Hit with { Move = Shake.Hit.Move * 2, Turn = Shake.Hit.Turn * 2 };
     private void Jolt(Shake shake, float strength, Vector3 push = default) => Shaking.Add(shake, MathF.Min(1, strength), push);
 
-    private void Enter(Chapter chapter, bool mark = true) { (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
+    private void Enter(Chapter chapter, bool mark = true) { if (Chapter == Chapter.Clearing) Hunter.Lamp.Take(); (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
 
     /// <summary>The hunter's blade met something.</summary>
     internal void Struck(Foe foe, int which, float force, Vector3 at, bool heavy)
@@ -276,6 +280,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Has(Interact))
         {
             if (Near is { } sign) Read(sign);
+            else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
             else if (Offer is { } handle) handle.Use(this);
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
@@ -422,7 +427,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Ape.Mood == Mood.Rest)
         {
             if (Dog.Mood is Dogs.Lead or Dogs.Point) Dog.Go(Dogs.Heel);
-            bool heard = far < (Nature.Hears ? 9 : 3 + Hunter.Noise * 9) && far < 13;
+            bool heard = far < (Nature.Hears ? 9 : 3 * Hunter.Lamp.Seen + Hunter.Noise * 9) && far < 13;
             if (!heard) return;
             Ape.Go(Mood.Stalk); Cue("roar", Ape.Head, 1.3f);
             Dog.Go(Dogs.Fight);
@@ -514,6 +519,7 @@ public sealed partial class ProjectGame : MenuGame
         ["hunt"] = Hunt, ["chapter"] = Chapter.ToString(), ["verdict"] = Verdict.ToString(), ["falls"] = Falls, ["named"] = Named, ["right"] = RightName, ["hits"] = Hits,
         ["signs"] = Trail.Signs.Count(s => s.Read), ["clock"] = Clock,
         ["hunter"] = new JsonObject { ["x"] = Math.Round(Hunter.Feet.X, 3), ["y"] = Math.Round(Hunter.Feet.Y, 3), ["z"] = Math.Round(Hunter.Feet.Z, 3), ["health"] = Math.Round(Hunter.Health, 2), ["act"] = Hunter.Act.ToString() },
+        ["lamp"] = new JsonObject { ["where"] = Hunter.Lamp.Where.ToString(), ["lit"] = Hunter.Lamp.Lit, ["x"] = Math.Round(Hunter.Lamp.At.X, 3), ["y"] = Math.Round(Hunter.Lamp.At.Y, 3), ["z"] = Math.Round(Hunter.Lamp.At.Z, 3) },
         ["ape"] = new JsonObject { ["x"] = Math.Round(Ape.Feet.X, 3), ["z"] = Math.Round(Ape.Feet.Z, 3), ["health"] = Math.Round(Ape.Health, 2), ["mood"] = Ape.Mood.ToString() },
         ["hour"] = Math.Round(Hour, 3), ["place"] = Here?.Id, ["contract"] = Running?.Id, ["step"] = Running == null ? null : Fact("hunt." + Running.Id),
         ["dog"] = new JsonObject { ["x"] = Math.Round(Dog.Feet.X, 3), ["z"] = Math.Round(Dog.Feet.Z, 3), ["mood"] = Dog.Mood.ToString() }

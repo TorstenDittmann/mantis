@@ -25,6 +25,7 @@ internal static class Drill
         {
             "right" => Do(now ? Fire : None, now ? 1 : 0), "left" => Do(now ? Fire : None, now ? -1 : 0), "down" => Do(now ? Fire : None, 0, now ? -1 : 0), "thrust" => Do(now ? Fire : None, 0, now ? 1 : 0),
             "heavy" => Do(now ? Fire : None, now ? 1 : 0, 0, t < 27 ? Fire : None), "guard" or "block" or "parry" => Do(None, 0, 0, t < 30 && (name != "parry" || t > 7) ? Aim : None),
+            "lamp" => Do(now ? HandLamp.Key : None, 0, 0, HandLamp.Key), "throw" => Do(t == 30 ? Fire : None, 0, 0, t <= 30 ? HandLamp.Key : None), "set" => Do(t == 30 ? Interact : None, 0, 0, t <= 30 ? HandLamp.Key : None), "dark" => Do(None, 0, 0, t < 5 ? HandLamp.Key : None),
             "step" => Do(now ? Jump : None, now ? -1 : 0), "walk" => Do(None, 0, 1), "run" => Do(None, 0, 1, Sprint), "look" => Do(None, look: t < 14 ? .05 : 0), _ => default
         };
     }

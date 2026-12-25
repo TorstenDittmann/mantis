@@ -64,6 +64,7 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
             {
+                Yokai.WalkerPicture.Draw(game, _canvas);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
                 game.Running?.Draw(game, _canvas);
@@ -84,8 +85,7 @@ public sealed partial class ProjectGame
         {
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
             if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .6f, new Vector3(1, .78f, .5f) * (.09f - game.Hunter.SinceParry * .014f), 6) with { Scatter = .25f });
-            if (game.Chapter == Chapter.Litter || !Air.Dark(game)) return;
-            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .80f, 0) - right * .70f - new Vector3(front.X, 0, front.Z) * .25f, new Vector3(1, .54f, .2f) * .30f * flicker, 9, shadows: true) with { Scatter = .35f });
+            Yokai.LampPicture.Draw(_canvas, game, Air.Dark(game));
         }
 
         /// <summary>What belongs to the first hunt.</summary>
@@ -95,8 +95,8 @@ public sealed partial class ProjectGame
             if (game.Chapter == Chapter.Litter)
             {
                 // In the litter the lantern stands outside, where the bearers dropped it.
-                var lamp = Ground.On(new(.6f, 0, -4.2f), .16f);
-                _canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
+                var lamp = Ground.On(new(.6f, 0, -4.2f), .4f);
+                _canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .13f, 0), new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f, Layers = LocalLight.AllLayers & ~Yokai.LanternShape.Own });
                 // Inside it is dark. The light belongs to what comes down to the slats: it lies on the ape alone, from below, as the lantern on the ground would throw it.
                 var it = game.Ape; float near = Math.Clamp((3.2f - Exact.Far(it.Feet, Valley.Litter)) / .6f, 0, 1);
                 if (near > 0) _canvas.Lights.Add(LocalLight.Point(Ground.On(Valley.Litter, .30f) + Exact.Right(it.Ahead) * .75f + it.Ahead * .1f, new Vector3(1, .56f, .26f) * .085f * near * flicker, 4) with { Layers = 2 });
