@@ -30,6 +30,9 @@ internal sealed class ShoggothFlesh
     /// <summary>How far the front has rolled on, in doublings of its bubbles.</summary>
     public float Flow { get; set; }
 
+    /// <summary>It runs under the open sky: no tunnel gives it a form, so it swells and thins as it likes, and its arms take hold of the ground.</summary>
+    public bool Open { get; set; }
+
     private ShaderMaterial? _skin;
     private readonly List<Instance> _body = [], _arms = []; private readonly List<Vector4> _bodyData = [], _armData = [];
     private Instance _front; private Vector4 _frontData; private bool _any;
@@ -115,7 +118,9 @@ internal sealed class ShoggothFlesh
         float beat = seconds * (1.1f + .12f * speed), stroke = beat - MathF.Floor(beat), throw_ = stroke < .3f ? stroke / .3f : 1 - (stroke - .3f) / .7f; throw_ *= throw_ * (3 - 2 * throw_);
         Head(rim + up + way * (throw_ - .5f) * MathF.Min(.9f, .15f + speed * .16f), way, 1.3f + .5f * throw_, 1, turn.LengthSquared() > 1e-5f ? -Vector3.Normalize(turn) * sharp : default);
         int pieces = Math.Max(1, (int)(body / 2.4f)); var at = rim - way * 1.3f;
-        for (int i = 0; i < pieces; i++) { var to = line(-2.6f - (i + 1) * 2.4f); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - line(-2.6f - (i - 1) * 2.4f))) * 1.2f); Add(Arc(at + up, leave, to + up, 1, 1, out _)); at = to; }
+        // In the open a swelling runs back along it with every pull, and it ends in a tail that drags over the ground.
+        float Wide(int i) => !Open || i == 0 ? 1 : (1 + .20f * MathF.Sin(i * 1.9f - beat * 3.1f)) * MathF.Sqrt(MathF.Max(.02f, 1 - MathF.Pow(i / (pieces + .15f), 2.4f)));
+        for (int i = 0; i < pieces; i++) { var to = line(-2.6f - (i + 1) * 2.4f); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - line(-2.6f - (i - 1) * 2.4f))) * 1.2f); Add(Arc(at + up * Wide(i), leave, to + up * Wide(i + 1), Wide(i), Wide(i + 1), out _)); at = to; }
         const float every = 1.15f, far = 4.7f; float calm = 1 - Pain.X;
         for (int k = (int)MathF.Ceiling((went - .4f) / every); k * every < went + far; k++)
         {
@@ -123,9 +128,9 @@ internal sealed class ShoggothFlesh
             // Shot out, held, and swallowed. Every one goes to another side of the tunnel.
             float share = Math.Clamp((far - d) / 1.1f, 0, 1); share = 1 - (1 - share) * (1 - share); share *= room; float held = Math.Clamp((share - .85f) / .15f, 0, 1); share *= calm;
             float angle = k * 2.399f + .5f * MathF.Sin(k * 7.7f); var ahead = line(d + .3f) - line(d - .3f); ahead = ahead.LengthSquared() > 1e-4f ? Vector3.Normalize(ahead) : way; var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); var over = Vector3.Cross(side, ahead);
-            var (s, c) = MathF.SinCos(angle); float n = Shape.Z, wide = MathF.Pow(MathF.Pow(MathF.Abs(c), n) + MathF.Pow(MathF.Abs(s), n), -1 / n); var outward = side * c + over * s; var hold = line(d) + up + outward * wide * (Shape.X - .10f);
+            var (s, c) = MathF.SinCos(angle); float n = Shape.Z, wide = MathF.Pow(MathF.Pow(MathF.Abs(c), n) + MathF.Pow(MathF.Abs(s), n), -1 / n); var outward = side * c + over * s; var hold = Open ? line(d) + side * c * Shape.X * 1.35f + new Vector3(0, .12f, 0) : line(d) + up + outward * wide * (Shape.X - .10f);
             // The rock keeps what it has touched, also when it draws the arm back.
-            if (held > 0) { var wall = -Vector3.Normalize(side * MathF.Pow(MathF.Abs(c * wide), n - 1) * MathF.Sign(c) + over * MathF.Pow(MathF.Abs(s * wide), n - 1) * MathF.Sign(s)); float since = (far - 1.1f - d) / MathF.Max(speed, 2); Print(hold + outward * wide * .07f, wall, ahead, held * (1.1f + .5f * MathF.Min(1, since * 1.5f))); Crumble(hold, wall, line(d).Y, since, k); }
+            if (held > 0 && !Open) { var wall = -Vector3.Normalize(side * MathF.Pow(MathF.Abs(c * wide), n - 1) * MathF.Sign(c) + over * MathF.Pow(MathF.Abs(s * wide), n - 1) * MathF.Sign(s)); float since = (far - 1.1f - d) / MathF.Max(speed, 2); Print(hold + outward * wide * .07f, wall, ahead, held * (1.1f + .5f * MathF.Min(1, since * 1.5f))); Crumble(hold, wall, line(d).Y, since, k); }
             if (share < .04f) continue;
             var side0 = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var root = rim + up + way * .1f + (side0 * c + Vector3.Cross(side0, way) * s) * wide * Shape.X * .60f; var tip = Vector3.Lerp(root, hold, share); if ((tip - root).Length() < .5f) continue;
             float thick = .19f + .09f * MathF.Abs(MathF.Sin(k * 3.1f)); var middle = Vector3.Lerp(root, tip, .5f) - outward * ((.30f + .25f * MathF.Sin(k * 4.3f)) * share) + side * (.35f * MathF.Sin(k * 5.9f) + .12f * MathF.Sin(seconds * 5 + k * 2) * (1.2f - share)); var upper = Arc(root, way - outward * .25f, middle, thick * 1.7f, thick * .85f, out var leaves); Limb(upper, false, .16f); var lower = Arc(middle, leaves, tip, thick * .85f, thick * .42f, out leaves); Limb(lower, true, .16f, upper.Length); float all = upper.Length + lower.Length;

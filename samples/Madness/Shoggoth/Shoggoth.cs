@@ -84,6 +84,8 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     private static (float, float, float) Seen(Stare eye) => (eye.Shut ? 0 : eye.Lit > 0 ? .92f - .62f * eye.Blind : 1 - .4f * eye.Blind, eye.Shut || eye.Lit <= 0 ? 0 : Math.Clamp(eye.Lit / 4f, 0, 1) * Math.Clamp((44 - eye.Lit) / 14f, .12f, 1), eye.Bare);
     /// <summary>How much of a cave it lights by itself, from 0 to 1, for those who meet it in the dark.</summary>
     public float Lantern { get; set; }
+    /// <summary>It is under the open sky, so it has no tunnel that gives it a form, and the sun throws its shadow.</summary>
+    public bool Open { get => _flesh.Open; init { _flesh.Open = value; if (value) _flesh.Shape = new(2.7f, 2.0f, 2.3f, 1.8f); } }
 
     public override void Tick(World world)
     {
@@ -100,7 +102,12 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
         var ahead = Direction(Yaw, 0); world.Say("grip", Feet + Scale(ahead, 2.5f) + new Vector3(0, (grip & 1) * 2.4f + .6f, 0), ahead, near, Id); if (Gap < 5.5f && world.Tick - _breath > 150) { _breath = world.Tick; world.Say("breath", Head, ahead, 1, Id); }
     }
 
-    private static readonly Mesh Limb = Ball();
+    private static readonly Mesh Limb = Ball(); private readonly Instance[] _shade = new Instance[7];
+    private void Shade(Scene scene, Func<float, Vector3> line)
+    {
+        for (int i = 0; i < _shade.Length; i++) { float t = i / (_shade.Length - 1f), wide = 2.5f * MathF.Sqrt(1.02f - t * t); _shade[i] = new(Matrix4x4.CreateScale(wide, wide * .75f, wide) * Matrix4x4.CreateTranslation(line(-1 - t * (Long - 2)) + new Vector3(0, wide * .7f, 0)), Vector4.One); }
+        scene.Batches.Add(new(Limb, _shade) { Passes = RenderPass.Shadow, Id = Id + "-shade" });
+    }
     private static Mesh Ball()
     {
         const int rows = 8, round = 12; var points = new List<Vertex>(); var order = new List<uint>();
@@ -132,9 +139,9 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     {
         var front = Vector3.Lerp(_was, Feet, sight.Blend); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
         _flesh.Flow = flow; _flesh.Look = new(Eyes, 1 - .55f * world.Air.Dark); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Phase = Stares != null ? Phase : null; _flesh.Eyes3 = Stares is { } three ? [Seen(three[0]), Seen(three[1]), Seen(three[2])] : null; _flesh.Begin();
-        float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3);
+        float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3); if (Open) Shade(scene, d => d < 0 ? Back(front, -d, tail) : front);
         _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Lantern > 0) sight.Lights.Add(LocalLight.Point(rim + way * 2.4f + new Vector3(0, .6f, 0), new Vector3(.40f, .80f, .34f) * Lantern * (430 + 90 * MathF.Sin(sight.Seconds * 1.1f) + 45 * MathF.Sin(sight.Seconds * 2.7f)), 36) with { Shadows = true, Scatter = .35f, Specular = .5f });
-        if (Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
+        if (!Open && Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
     }
 }
 
