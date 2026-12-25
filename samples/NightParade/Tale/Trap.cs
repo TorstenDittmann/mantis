@@ -104,7 +104,7 @@ internal sealed class Trap
     // ---------------------------------------------------------------- the picture
 
     // Water that stands between clods is brown, and an eel is olive with a pale belly.
-    private static readonly Look Murk = new("ash", default) { Plain = new(new(.048f, .035f, .024f, 1), 0, .10f, default) }, Skin = new("ash", default) { Plain = new(new(.21f, .185f, .085f, 1), 0, .17f, default) }, Belly = new("ash", default) { Plain = new(new(.52f, .43f, .24f, 1), 0, .24f, default) };
+    private static readonly Look Murk = new("ash", default) { Plain = new(new(.012f, .010f, .008f, 1), 0, .06f, default) }, Skin = new("ash", default) { Plain = new(new(.21f, .185f, .085f, 1), 0, .17f, default) }, Belly = new("ash", default) { Plain = new(new(.52f, .43f, .24f, 1), 0, .24f, default) };
     private const float Long = .78f, Wide = .105f; private static float Round(float t) => Wide * (t < .12f ? .78f + 1.8f * t : 1 - .72f * Pow(Max(0, t - .45f) / .55f, 1.6f));
     private static readonly House Cage = new("eel-trap", (m, fine, _) =>
     {
@@ -120,7 +120,7 @@ internal sealed class Trap
     private static readonly House Ditch = new("eel-ditch", (m, _, _) =>
     {
         var (at, on) = Place.Value; float turn = Atan2(on.X, on.Z); float G(float x, float z) => Ground.Height(at.X + x * Cos(turn) + z * Sin(turn), at.Z - x * Sin(turn) + z * Cos(turn)) - at.Y;
-        m.Sheet(Murk, (u, v) => { float a = u * Tau, r = v * (1 + .10f * Sin(a * 3 + 1) + .06f * Sin(a * 7)); float x = Cos(a) * .36f * r, z = Sin(a) * 1.15f * r; return new(x, .035f - .05f * v * v * v + .0035f * (Maker.Wave(x * 9, z * 9, 797) - .5f), z); }, 90, 24, Vector3.UnitY, (u, v) => new(u, v), (_, _) => Vector4.One);
+        m.Sheet(Murk, (u, v) => { float a = u * Tau, r = v * (1 + .10f * Sin(a * 3 + 1) + .06f * Sin(a * 7)); float x = Cos(a) * .36f * r, z = Sin(a) * 1.15f * r; return new(x, .035f - .05f * Pow(v, 9) + .0016f * (Maker.Wave(x * 7, z * 5, 797) - .5f), z); }, 90, 24, Vector3.UnitY, (u, v) => new(u, v), (_, _) => Vector4.One);
         for (int i = 0; i < 26; i++) { float a = i * Tau / 26 + .1f * Maker.Dice(i, 794), x = Cos(a) * .40f, z = Sin(a) * 1.22f, size = .035f + .06f * Maker.Dice(i, 795); m.Stone(Looks.Field, new(x, G(x, z) + size * .15f, z), new(size * 1.4f, size, size * 1.2f), i, .5f, new Vector3(.5f, .5f, .44f) * (.7f + .5f * Maker.Dice(i, 796)), 9); }
     }, 1);
     // Eight moments of its winding, that it does not have to be made anew in every picture.

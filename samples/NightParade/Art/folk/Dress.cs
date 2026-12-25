@@ -62,9 +62,9 @@ static class Dress
     /// <summary>The clothes with hands and feet, as they are in a talk, and light ones for people at a table or in a street.</summary>
     public static void Write(string path, (string, int, Vector3)[] joints, List<Part> parts)
     {
-        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 22000, "left" or "right" => 7500, "sock" or "tabi" => 1400, "belt" => 8000, "knot" => 4000, "cord" => 3000, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 9000, "left" or "right" => 1500, "sock" or "tabi" => 400, "belt" => 1500, "knot" => 700, "cord" => 800, "comb" => 900, _ => 100_000 })));
+        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 22000, "left" or "right" => 7500, "sock" or "tabi" => 1400, "belt" => 8000, "knot" => 4000, "cord" => 3000, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 5000, "left" or "right" => 900, "sock" or "tabi" => 250, "belt" => 800, "knot" => 400, "cord" => 400, "comb" => 400, _ => 100_000 })));
         // From ten metres on a person is cloth, belt and two hands, and the shadow of whoever is nearer comes from this one too.
-        Glb.Write(path + "_far.glb", joints, parts.Where(p => p.Name is "silk" or "left" or "right" or "belt" or "knot").Select(p => Reducer.Thin(p, p.Name switch { "silk" => 1500, "belt" => 260, "knot" => 120, _ => 140 })));
+        Glb.Write(path + "_far.glb", joints, parts.Where(p => p.Name is "silk" or "left" or "right" or "belt" or "knot").Select(p => Reducer.Thin(p, p.Name switch { "silk" => 1000, "belt" => 160, "knot" => 70, _ => 140 })));
     }
 
     /// <summary>Her hair behind the tie: it hangs over the collar and down her back, thin at the end. Rows of points, as in Mane.</summary>

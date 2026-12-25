@@ -221,6 +221,47 @@ sealed record Who
         Tone = new(.575f, .375f, .262f), Blood = new(.610f, .245f, .180f), Flush = 1.7f, Spots = .08f, Rough = .3f, Lips = new(.520f, .215f, .180f)
     };
 
-    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu"];
-    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, _ => Oyuki };
+    /// <summary>Isaku fishes through the ice of the winter country, 72. Long and dry, a hooked nose, and eyes that have been screwed up against the snow all his life.</summary>
+    public static Who Isaku => new()
+    {
+        Gaps = true, Name = "isaku", Seed = 72, Hair = Cut.Fold, Hairs = 5200, Brow = 14, Loose = 2.0f, Thick = .85f, Brows = 1000, BrowThick = 2.1f,
+        Bone =
+        [
+            (new(0, -38, 16), 13, new(0, -4.5f, 2.6f)), (new(0, -14, 8), 12, new(0, 0, 3.4f)), // a hooked nose
+            (new(0, -104, 4), 24, new(0, -7, 5)), (new(32, -98, -20), 22, new(-1, -3, 1)), (new(48, -82, -50), 26, new(-3, 0, 0)), (new(45, -52, -18), 17, new(-5, 0, -7)), (new(54, -18, -22), 14, new(4, 1, 4.5f)), // cheeks that have sunk in below the bone
+            (new(0, 30, 7), 16, new(0, 0, 3)), (new(26, 24, 4), 13, new(0, -2.5f, 5)), (new(57, 27, -36), 18, new(-4.5f, 0, -2)), (new(0, 62, -3), 28, new(0, 2, -3))
+        ],
+        NoseWide = 1.02f, Bridge = 4.6f, Tip = 1.08f, Lift = -4.2f, Open = .54f, Under = .72f, Hood = 1.6f, Slant = -1.2f, MouthWide = 1.02f, Corner = -1.0f, Uneven = 1.5f, UpperLip = .50f, LowerLip = .70f, Folds = 1.45f, Lines = 1.65f, Cords = 1.6f, Neck = 1.0f, Throat = 3.4f, Ears = 1.22f,
+        Tone = new(.400f, .225f, .135f), Blood = new(.470f, .150f, .100f), Flush = 1.9f, Spots = 1.7f, Rough = 1.4f, Beard = 1.0f, Lips = new(.330f, .150f, .120f)
+    };
+
+    /// <summary>Tokuji sits at the next hole in the ice, 66, and tells him what he caught when he was young. Round, red from the wind, with a mouth that laughs without teeth.</summary>
+    public static Who Tokuji => new()
+    {
+        Gaps = true, Name = "tokuji", Seed = 65, Hair = Cut.Fold, Hairs = 5600, Brow = 12, Loose = 2.6f, Thick = .9f, Brows = 620, BrowThick = 1.6f,
+        Bone =
+        [
+            (new(0, -38, 14), 15, new(0, 2.6f, 2.0f)), // a small round nose
+            (new(0, -104, 4), 24, new(0, 6, 5)), (new(0, -66, 9), 13, new(0, 1.2f, -3.6f)), (new(22, -66, 5), 12, new(0, 1, -2.4f)), (new(32, -98, -20), 26, new(6, 4, 3)), (new(48, -82, -50), 28, new(7.5f, 2, 2)), // the chin comes up to the mouth
+            (new(44, -40, -12), 19, new(5.5f, 3, 7)), (new(55, -20, -26), 18, new(5, 1, 3.5f)), (new(19, -108, -45), 26, new(5, -5, 4)), (new(0, -109, -30), 22, new(0, -6, 3)), (new(26, 24, 4), 13, new(0, 1.5f, 1.5f)), (new(0, 50, 4), 32, new(0, 0, 2))
+        ],
+        NoseWide = 1.38f, Bridge = -2.2f, Tip = 1.42f, Lift = 1.6f, Open = .56f, Under = .60f, Hood = 1.2f, Slant = -1.5f, MouthWide = 1.12f, Corner = 2.6f, Parted = .7f, Uneven = 1.3f, UpperLip = .55f, LowerLip = .85f, Folds = 1.15f, Lines = 1.35f, Cords = .6f, Neck = 1.22f, Throat = .8f, Ears = 1.18f,
+        Tone = new(.450f, .258f, .165f), Blood = new(.560f, .165f, .115f), Flush = 2.3f, Spots = 1.2f, Rough = 1.2f, Beard = .8f, Lips = new(.390f, .165f, .135f)
+    };
+
+    /// <summary>Koyuki, 7, comes with the soup for her grandfather. Cheeks like apples from the frost, small eyes set wide apart, and she breathes through her mouth.</summary>
+    public static Who Koyuki => new()
+    {
+        Gaps = true, Name = "koyuki", Seed = 6, Hair = Cut.Short, Hairs = 11000, Brow = 1, Loose = 1.7f, Brows = 340, BrowThick = .8f,
+        Bone =
+        [
+            (new(0, -104, 4), 30, new(0, 16, -2)), (new(30, -98, -22), 26, new(-1, 14, 1)), (new(48, -82, -50), 28, new(-3, 10, 3)), (new(43, -44, -12), 21, new(5.5f, 2, 6.5f)), (new(55, -20, -26), 18, new(1.5f, 0, 2.5f)), // apples
+            (new(0, 45, 6), 36, new(0, 0, 3)), (new(44, 50, -14), 28, new(3, 0, 3)), (new(30, 24, 4), 14, new(0, 0, -2.6f)), (new(0, -34, 8), 12, new(0, 1.6f, -1.6f)), (new(0, -8, 4), 12, new(0, 0, -1.6f))
+        ],
+        NoseWide = 1.0f, Bridge = -3.0f, Tip = .90f, Lift = 1.5f, Open = 1.10f, Under = 1.0f, Hood = 1.0f, Slant = 1.4f, MouthWide = .84f, Corner = .7f, Parted = .4f, UpperLip = 1.15f, LowerLip = 1.08f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.04f, Uneven = .7f,
+        Tone = new(.590f, .385f, .275f), Blood = new(.640f, .200f, .150f), Flush = 2.2f, Spots = .1f, Rough = .4f, Lips = new(.540f, .200f, .165f)
+    };
+
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, _ => Oyuki };
 }
