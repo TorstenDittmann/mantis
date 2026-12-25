@@ -11,8 +11,9 @@ internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float
 internal static class Blood
 {
     private const int Lies = 60 * 40;
-    private static readonly PbrMaterial Wet = new(Vector4.One, 0, .16f), Dry = new(Vector4.One, 0, .34f);
-    private static readonly Mesh Drop = Solid.Sphere(1, 9, 6).With(Wet), Spot = Solid.Sphere(1, 11, 4).With(Dry);
+    private static readonly PbrMaterial Wet = new(Vector4.One, 0, .27f), Dry = new(Vector4.One, 0, .34f);
+    // Round in front, and drawn out thin behind.
+    private static readonly Mesh Drop = Solid.Turned([new(0, -1.5f), new(.10f, -1.1f), new(.27f, -.55f), new(.62f, .05f), new(.80f, .42f), new(.66f, .76f), new(.34f, .95f), new(0, 1)], 8).With(Wet), Spot = Solid.Sphere(1, 11, 4).With(Dry);
     private static readonly Dictionary<Landed, One[]> Known = [];
     /// <summary>One drop: how it flies, how large it is, and when and where it meets the ground.</summary>
     private readonly record struct One(Vector3 From, Vector3 Way, float Size, float Lands, Vector3 Rest, Vector3 Up, float Turn);
@@ -21,14 +22,14 @@ internal static class Blood
     {
         // It leaves the coat on the side that you see, with the steel and a little toward you. A blade that is shaken throws it where it goes.
         var seen = Vector3.Normalize(eye - b.At); bool cut = b.Force >= 3; var way0 = cut ? Vector3.Normalize(b.Way with { Y = MathF.Max(b.Way.Y, -.15f) } + seen * .55f + new Vector3(0, .35f, 0)) : b.Way; var from = cut ? b.At + seen * .11f : b.At;
-        int n = b.Force < 3 ? 26 : b.Heavy ? 120 : 76; var all = new One[n]; float hard = 1 + b.Force * .05f; var lift = Vector3.Normalize(Vector3.UnitY + seen * .5f);
+        int n = b.Force < 3 ? 26 : b.Heavy ? 170 : 110; var all = new One[n]; float hard = 1 + b.Force * .05f; var lift = Vector3.Normalize(Vector3.UnitY + seen * .5f);
         for (int i = 0; i < n; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, i, k) & 0xffff) / 65535f;
             var round = new Vector3(R(1) * 2 - 1, R(2) * 2 - 1, R(3) * 2 - 1); float quick = R(4), large = R(6) * R(7);
             // Most tears off the sheet, each on its own arc, and the large drops are slow. The rest wells out and falls close by.
             var way = i % 4 == 0 ? round * .7f + new Vector3(0, .4f, 0) : Vector3.Normalize(way0 + lift * (cut ? .9f * R(5) : 0) + round * .22f) * ((.9f + 4.4f * quick * quick) * hard * (1 - .55f * large)) + round * .25f;
-            all[i] = Fall(from + round * .02f, way, (.0017f + .0088f * large), R(8));
+            all[i] = Fall(from + round * .02f, way, (.0010f + .0062f * large * large + .0016f * R(9)), R(8));
         }
         return all;
     }
@@ -38,7 +39,7 @@ internal static class Blood
     private static void Sheet(List<Instance> fly, Landed b, Vector3 eye, float t, Vector4 red)
     {
         var seen = Vector3.Normalize(eye - b.At); var way = Vector3.Normalize(b.Way with { Y = MathF.Max(b.Way.Y, -.15f) } + seen * .35f); var up = Vector3.Normalize(Vector3.UnitY + seen * .5f); up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var flat = Vector3.Cross(way, up);
-        const int Pieces = 26; float torn = t / Torn, open = b.Heavy ? 1.25f : 1;
+        const int Pieces = 34; float torn = t / Torn, open = b.Heavy ? 1.25f : 1;
         for (int i = 0; i < Pieces; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, 900 + i, k) & 0xffff) / 65535f;
