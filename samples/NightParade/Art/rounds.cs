@@ -76,6 +76,20 @@ if (args is ["gate"])
     Is("no word about the hunter yet", !Use("hunter")); g.Facts["hunt.ape"] = "settled"; Is("a new tablet", Use("hunter")); Is("through the gate and behind the tree", Walk((.6f, 5), (0, 1.5f), (0, -2.5f), (-1.6f, -5.2f), (-3.3f, -5.0f))); Is("somebody has read them", Use("sorted")); Is("the shelf", Walk((-1.6f, -5.2f), (0, -2.5f), (0, 3), (-1.6f, 6), (-2.7f, 6.0f)));
     Is("nobody walks through the trees", !(Exact.Far(Ground.Walk(MantisProject.Mountain.Gate.On(3.5f, 0, 2.2f), MantisProject.Mountain.Gate.On(3.5f, 0, 0) - MantisProject.Mountain.Gate.On(3.5f, 0, 2.2f), .34f), MantisProject.Mountain.Gate.On(3.5f, 0, 0)) < .8f)); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
 }
+if (args is ["hall"])
+{
+    // Walk in, sit down, carry water with and without a kept bargain, slowly and in a hurry, and go to every seat.
+    var g = new ProjectGame { Staged = "hall:road@11" }; g.Reset(); int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
+    for (int i = 0; i < 700; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 0 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default);
+    // Hunters move before the hall counts what was spilled, so the speed is told by the distance to the tick before.
+    float pace = .055f; bool Walk(params (float Angle, float R)[] way) { foreach (var (angle, r) in way) { var (s, c) = Exact.SinCos(angle * Math.PI / 180); var to = MantisProject.Mountain.Hall.On(s * r, 0, c * r); int n = 0; while (Exact.Far(g.Hunter.Feet, to) > .3f && n++ < 1500) { var was = g.Hunter.Feet; g.Hunter.Feet = Ground.Walk(was, Exact.Scale(Exact.Unit(Exact.Flat(to - was)), pace), .34f); g.Hunter.FeetBefore = was; MantisProject.Mountain.Hall.Step(g); if (n % 4 == 0) { var now = g.Hunter.Feet; g.StepCommand(default); g.Hunter.Feet = now; } } if (n >= 1500) { Console.WriteLine($"stuck at {g.Hunter.Feet:F2} on the way to {to:F2}"); return false; } } return true; }
+    bool Can(string id) { var h = Isle.Of("hall").Plan.Handles.FirstOrDefault(h => h.Id == "hall." + id); return h != null && h.When?.Invoke(g) != false && Vector3.Distance(h.At, g.Hunter.Feet + new Vector3(0, 1.5f, 0)) <= h.Reach + 1.0f; } bool Use(string id) { if (!Can(id)) return false; Isle.Of("hall").Plan.Handles.First(h => h.Id == "hall." + id).Use(g); return true; } void Wait(int n) { for (int i = 0; i < n; i++) g.StepCommand(default); }
+    Is("up the steps", Walk((0, 17), (0, 13), (0, 8), (30, 3.7f))); Is("take the dipper", Use("take")); Is("nothing to fill yet", !Can("again")); Is("to the dry bowl", Walk((38, 7.7f))); Is("pour", Use("pour")); float had = MantisProject.Mountain.Hall.Water(g).Bowl; Is($"something was spilled on the way, {had:F2} left", had is > .75f and < 1); Wait(1500); Is($"it goes away again, {MantisProject.Mountain.Hall.Water(g).Bowl:F2}", MantisProject.Mountain.Hall.Water(g).Bowl == 0 && g.Fact("hall.bowl") == "");
+    g.Facts["hunt.mill"] = "settled"; Is("back", Walk((30, 3.7f))); Is("fill", Use("again")); pace = .10f; Is("in a hurry", Walk((38, 7.7f)) && Use("pour")); float less = MantisProject.Mountain.Hall.Water(g).Bowl; Is($"less has arrived, {less:F2}", less < had - .15f && g.Fact("hall.bowl") == ""); pace = .055f; Is("once more", Walk((30, 3.7f)) && Use("again") && Walk((38, 7.7f)) && Use("pour")); Wait(1500); Is("now it stays", g.Fact("hall.bowl") == "full" && MantisProject.Mountain.Hall.Water(g).Bowl == 1); Is("and nobody needs more", Walk((30, 3.7f)) && Use("again") && Walk((38, 7.7f)) && !Can("pour")); Is("lay it back", Walk((30, 3.7f)) && Use("back"));
+    Is("the dog lies beside the seat", g.Dog.Lies); Is("sit down", Walk((32, 7.6f), (34, 9.2f)) && Use("sit") && g.Hunter.Seated && g.Fact("hall.sat") == "1"); Wait(200); Is("it stays so", g.Hunter.Seated); for (int i = 0; i < 5; i++) g.StepCommand(new(MoveY: 1)); Is("stand up", !g.Hunter.Seated); Wait(20);
+    foreach (int seat in (int[])[80, 120, 160, 200, 240, 280, 320]) Is($"the seat at {seat}", Walk((seat - 20, 5.5f), (seat - 9, 7.2f), (seat - 20, 5.5f))); Is("nobody walks through a pillar", Exact.Far(Ground.Walk(MantisProject.Mountain.Hall.On(4, 0, 10), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f) - MantisProject.Mountain.Hall.On(4, 0, 10), .34f), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f)) > .3f);
+    Is("the crater is deep", Ground.Height(-787, 90) < Ground.Height(-774, 150) - 35); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
+}
 if (args is ["roads"])
 {
     // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
@@ -147,6 +161,17 @@ if (args is ["dolls"])
     return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+// The lord's hall behind it, before the hunt: every way between the posts, each basin, and what can be read and heard.
+if (args is ["hall"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var o = MantisProject.Pass.Castle.Hall; Vector3 At(float x, float z) => o + new Vector3(x, 0, z);
+    void Goes(string what, params Vector3[] way) { var p = way[0]; foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 2500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 2500) { Is($"{what}: stuck at {p - o:F2} on the way to {to - o:F2}", false); return; } } Is($"{what}, at height {p.Y - o.Y:F2}", MathF.Abs(p.Y - o.Y) < .05f); }
+    Goes("up the middle", At(0, 15), At(0, -9)); Goes("behind the posts and round all of it", At(0, 11), At(-10, 11), At(-10, -14.5f), At(-6, -15.5f), At(-5.4f, -8), At(5.4f, -8), At(6, -15), At(10.5f, -14), At(10, 11), At(0, 11)); foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 4; i++) Goes($"between two posts, {s} {i}", At(s * 4, -10.2f + 6.8f * i + 1.4f), At(s * 10, -10.2f + 6.8f * i + 1.4f));
+    var g = new ProjectGame { Staged = "place:castle@12" }; g.Reset(); for (int i = 0; i < 100; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default);
+    void Use(string id, Vector3 from) { g.Hunter.Feet = g.Hunter.FeetBefore = from; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = MantisProject.Pass.Castle.Handles(g).FirstOrDefault(h => h.Id == id); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"{id} from {far:0.0} m: {h?.Text}", h != null && far < h.Reach); if (h == null) return; h.Use(g); for (int i = 0; i < 90; i++) g.StepCommand(default); if (g.LineTicks > 0) Console.WriteLine("    " + g.Line); }
+    var basins = MantisProject.Pass.Castle.Basins; for (int i = 0; i < basins.Length; i++) Use("castle.basin" + i, o + basins[i] + new Vector3(basins[i].X < 0 ? 1.1f : -1.1f, 0, 0)); Is("all of them burn", g.Fact("castle.fires").Length == 6); Use("castle.letter", At(2.9f, -11.2f)); Use("castle.small", At(11.7f, -11)); Use("castle.small", At(11.7f, -11));
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 // The castle in the ice on foot: over the dam, through the gate, to each of the four and up to the door. What one takes out of the air, and who sits at the fire afterwards.
 if (args is ["castle"])
 {
@@ -538,6 +563,19 @@ if (args is ["mikoshi"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["prints"])
+{
+    // Wet earth: walk, let somebody read it, go back in the same prints, step onto stone, carry a load, and wait for the rain.
+    var w = new ProjectGame { Staged = "prints:rain@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
+    for (int i = 0; i < 60 && w.Stage != Stage.Play; i++) w.StepCommand(default); var p = Prints.Of(w); var h = w.Hunter; var start = h.Feet + new System.Numerics.Vector3(-14, 0, 3); h.Place(Ground.On(start), new(-1, 0, 0)); w.StepCommand(default); float load = 0; bool stone = false;
+    void Go(float x, float z) { var to = Ground.On(new(start.X + x, 0, start.Z + z)); for (int n = 0; n < 900 && Exact.Far(h.Feet, to) > .06f; n++) { var on = h.Feet + Exact.Scale(Exact.Unit(Exact.Flat(to - h.Feet)), .05f); h.Feet = Ground.On(on, stone ? .3f : 0); p.Load = load; p.Treads(w, h, MantisProject.Hounds.Mark.Sandal, h.Feet, .35f + .55f * load); } }
+    Print[] Mine() => [.. p.All.Where(q => q.Who == h)]; Go(-12, 0); Go(-12, 9); int went = Mine().Length; Is($"a print for each step: {went} on 21 m", went is > 24 and < 34); Is("left and right take turns", Mine().Zip(Mine().Skip(1)).All(q => q.First.Left != q.Second.Left));
+    long at = 0; var nose = start; int read = 0; float off = 0; while (p.Next(h, at, nose, 1.6f) is { } next) { (at, nose) = (next.Number, next.At); read++; off = MathF.Max(off, MathF.Min(Exact.Far(nose, new(nose.X, 0, start.Z)), Exact.Far(nose, new(start.X - 12, 0, nose.Z)))); } Is($"somebody reads {read} of them in order, round the corner", read == went && Exact.Far(nose, h.Feet) < 1 && off < .3f);
+    Go(-12, 0); Go(-6, 0); Is($"back in the same prints leaves {Mine().Length - went} new ones, {Mine().Count(q => q.Again > 0)} deeper", Mine().Length - went <= 4 && Mine().Count(q => q.Again > 0) > 12);
+    stone = true; int before = Mine().Length; Go(-6, -5); stone = false; Is("none on stone", Mine().Length == before); load = 1; Go(-6, -12); var deep = Mine()[^3]; Is($"heavy ones are deep: {deep.Deep:0.00}", deep.Deep > .65f); Is("the youngest near the hunter is theirs, and the dog is told only of others", p.Freshest(h.Feet, 2, h) != null && p.Freshest(h.Feet, 2, not: h) is null);
+    h.Place(h.Feet, new(-1, 0, 0)); int Left() => Mine().Count(q => q.Clear); int light = 0, heavy = 0; for (int i = 1; i < 60 * 330; i++) { w.StepCommand(default); if (light == 0 && Mine().Count(q => q.Clear && q.Again == 0 && q.Deep < .5f) == 0) light = i / 60; if (heavy == 0 && Left() == 0) heavy = i / 60; } Is($"rain takes light prints after {light} s and the last heavy one after {heavy} s", light is > 60 and < 110 && heavy is > 140 and < 300);
+    Console.WriteLine($"{wrong} mistakes"); return wrong;
+}
 if (args is ["silk", ..])
 {
     // The silk house: take the threads off and lay them on one of three things, cut them, go on resting, go in at the back, cut in the loft, or stay on the road.
@@ -676,6 +714,21 @@ if (args is ["evening"])
         }
         string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("bath.seen") == "1" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, says {w.Fact("bath.count")}{tells}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade"])
+{
+    // The last row of the parade by five people, eight times each: how long, how often they were asked, and how much of the time somebody stared.
+    int bad = 0; foreach (float skill in new[] { 1, .8f, .55f, .35f, 0 })
+    {
+        string row = ""; int passed = 0, asked = 0; for (int seed = 0; seed < 8; seed++)
+        {
+            var w = new ProjectGame { Staged = "hunt:parade:row@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(seed + 3, 4); int asks = 0, lost = 0, stares = 0, i = 0, in_ = 0, from = -1; bool was = false;
+            for (; i < 60 * 240 && w.Fact("parade.row") == ""; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.In && from < 0) from = i; if (n.Asks && !was) asks++; lost = Math.Max(lost, n.Lost); was = n.Asks; if (n.In) in_++; if (n.Doubt > .26f) stares++; w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+            row += $" {w.Fact("parade.row")} {(i - from) / 60}s asked {asks} left behind {lost} stared {stares / 60}s;"; asked += asks; if (w.Fact("parade.row") == "passed") passed++; else if (w.Fact("parade.row") == "") bad++;
+        }
+        bool right = skill > .7f ? asked == 0 && passed == 8 : skill > .5f ? asked <= 8 && passed >= 6 : skill > 0 || asked >= 8; if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: passed {passed} of 8, asked {asked} times:{row}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }

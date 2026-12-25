@@ -36,24 +36,44 @@ internal static class SatoriBones
         [new(.0290f, .0320f, .0100f), new(.0520f, .0700f, .0250f), new(.0620f, .1080f, .0330f)]
     ];
 
-    public static readonly (Vector3 At, Quaternion Turn)[] Bind = Build();
-    public static readonly Bone[] Rest = [.. Bind.Select((b, i) => new Bone($"s{i}", -1, b.At, b.Turn, Vector3.One))];
+    /// <summary>The measures of one body, for whatever is built and hung up as Satori is.</summary>
+    public static readonly Physique Body = new() { Hips = Hips, Back = Back, Top = Top, Head = Head, Hinge = Hinge, EyeAt = EyeAt, EarAt = EarAt, Open = Open, Shoulder = Shoulder, Elbow = Elbow, Wrist = Wrist, Hip = Hip, Knee = Knee, Ankle = Ankle, Fingers = Fingers };
+    public static readonly (Vector3 At, Quaternion Turn)[] Bind = Body.Bind;
+    public static readonly Bone[] Rest = Body.Rest;
     public static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At);
     /// <summary>The bone of a piece of a finger. The fourth finger is the thumb.</summary>
     public static int Piece(int side, int finger, int piece) => finger == 4 ? Thumb + side * 2 + piece : Finger + side * 12 + finger * 3 + piece;
+}
 
-    private static (Vector3, Quaternion)[] Build()
+/// <summary>
+/// The measures of a body with the bones of Satori: a thin old spirit, or a god four metres tall. Whoever has more bones hangs them behind these and says where they are.
+/// </summary>
+internal sealed class Physique
+{
+    public required Vector3 Hips, Back, Top, Head, Hinge, EyeAt, EarAt, Shoulder, Elbow, Wrist, Hip, Knee, Ankle; public required float Open; public required Vector3[][] Fingers;
+    /// <summary>What hangs on this body besides: each bone from one point to the next.</summary>
+    public (Vector3 From, Vector3 To)[] More = [];
+    public Vector3 Along => Vector3.Normalize(Wrist - Elbow);
+    public Vector3 Across => Vector3.Normalize(Vector3.Cross(Vector3.Cross(Along, new(-.55f, 0, -.85f)), Along));
+    public Vector3 Palm => Vector3.Normalize(Vector3.Cross(Across, Along));
+    public Vector3 OnHand(Vector3 p) => Wrist + Across * p.X + Along * p.Y + Palm * p.Z;
+    public float UpperArm => Vector3.Distance(Shoulder, Elbow);
+    public float LowerArm => Vector3.Distance(Elbow, Wrist);
+    public (Vector3 At, Quaternion Turn)[] Bind => field ??= Build();
+    public Bone[] Rest => field ??= [.. Bind.Select((b, i) => new Bone($"s{i}", -1, b.At, b.Turn, Vector3.One))];
+
+    private (Vector3, Quaternion)[] Build()
     {
-        var x = Vector3.UnitX; var b = new (Vector3, Quaternion)[Count];
-        b[Pelvis] = Frame(Hips, Back, x); b[Loin] = Frame(Back, Top, x); b[Chest] = Frame(Top, Top + new Vector3(0, 1, -.2f), x); b[Neck] = Frame(Top, Head, x); b[Skull] = (Head, Quaternion.Identity); b[Jaw] = (Hinge, Quaternion.Identity);
+        var x = Vector3.UnitX; var b = new (Vector3, Quaternion)[SatoriBones.Count + More.Length];
+        b[SatoriBones.Pelvis] = Frame(Hips, Back, x); b[SatoriBones.Loin] = Frame(Back, Top, x); b[SatoriBones.Chest] = Frame(Top, Top + new Vector3(0, 1, -.2f), x); b[SatoriBones.Neck] = Frame(Top, Head, x); b[SatoriBones.Skull] = (Head, Quaternion.Identity); b[SatoriBones.Jaw] = (Hinge, Quaternion.Identity);
         for (int s = 0; s < 2; s++)
         {
             int side = s; Vector3 S(Vector3 v) => Side(v, side);
-            b[Lid + s * 2] = b[Lid + s * 2 + 1] = b[Eye + s] = (Head + S(EyeAt), Quaternion.Identity); b[Ear + s] = (Head + S(EarAt), Quaternion.Identity);
-            b[Collar + s] = Frame(S(new(.025f, 1.325f, -.070f)), S(Shoulder), Vector3.UnitZ); b[Arm + s] = Frame(S(Shoulder), S(Elbow), S(Across)); b[Fore + s] = Frame(S(Elbow), S(Wrist), S(Across)); b[Hand + s] = Frame(S(Wrist), S(Wrist + Along), S(Across));
-            b[Thigh + s] = Frame(S(Hip), S(Knee), x); b[Shin + s] = Frame(S(Knee), S(Ankle), x); b[Foot + s] = (S(Ankle), Quaternion.Identity); b[Toes + s] = (S(new(Ankle.X + .008f, .022f, Ankle.Z - .135f)), Quaternion.Identity);
-            for (int f = 0; f < 5; f++) for (int k = 0; k < Fingers[f].Length - 1; k++) b[Piece(s, f, k)] = Frame(S(OnHand(Fingers[f][k])), S(OnHand(Fingers[f][k + 1])), S(Across));
+            b[SatoriBones.Lid + s * 2] = b[SatoriBones.Lid + s * 2 + 1] = b[SatoriBones.Eye + s] = (Head + S(EyeAt), Quaternion.Identity); b[SatoriBones.Ear + s] = (Head + S(EarAt), Quaternion.Identity);
+            b[SatoriBones.Collar + s] = Frame(S(new(.025f, Top.Y, Top.Z - .070f)), S(Shoulder), Vector3.UnitZ); b[SatoriBones.Arm + s] = Frame(S(Shoulder), S(Elbow), S(Across)); b[SatoriBones.Fore + s] = Frame(S(Elbow), S(Wrist), S(Across)); b[SatoriBones.Hand + s] = Frame(S(Wrist), S(Wrist + Along), S(Across));
+            b[SatoriBones.Thigh + s] = Frame(S(Hip), S(Knee), x); b[SatoriBones.Shin + s] = Frame(S(Knee), S(Ankle), x); b[SatoriBones.Foot + s] = (S(Ankle), Quaternion.Identity); b[SatoriBones.Toes + s] = (S(new(Ankle.X + .008f, .022f, Ankle.Z - .135f)), Quaternion.Identity);
+            for (int f = 0; f < 5; f++) for (int k = 0; k < Fingers[f].Length - 1; k++) b[SatoriBones.Piece(s, f, k)] = Frame(S(OnHand(Fingers[f][k])), S(OnHand(Fingers[f][k + 1])), S(Across));
         }
-        return b;
+        for (int i = 0; i < More.Length; i++) b[SatoriBones.Count + i] = Frame(More[i].From, More[i].To, x); return b;
     }
 }

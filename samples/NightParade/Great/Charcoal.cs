@@ -96,7 +96,7 @@ internal static class Charcoal
     private static readonly House Cup = new("charcoal-bowl", (m, _, _) => { Bowl(m, Looks.Bowl, .066f, .062f, new(.30f, .25f, .20f)); m.Sheet(Looks.Water, (u, v) => new(Cos(u * Tau) * v * .054f, .046f, Sin(u * Tau) * v * .054f), 20, 1, Vector3.UnitY, (u, v) => new(u, v)); }, .3f);
 
     /// <summary>Trodden ground: nothing tall grows here.</summary>
-    public static bool Tended(Vector3 p) => Exact.Far(p, Isle.Of("charcoal").At) < 24 && Exact.Far(p, Fire + new Vector3(.6f, 0, .2f)) < 5.6f;
+    public static bool Tended(Vector3 p) => Exact.Far(p, Isle.Of("charcoal").At) < 24 && Exact.Far(p, Fire + new Vector3(.6f, 0, .2f)) < 5.6f || Shrine.Tended(p);
 
     public static void Solids(Plan plan)
     {
