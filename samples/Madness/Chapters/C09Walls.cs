@@ -85,6 +85,12 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         var next = Middle(2) + new Vector3(0, 0, 5.4f); w.Aim("Go on to the third picture", next, way: [Maze.Out, new(2, 0, Maze.Out.Z)]); yield return w.Near(next, 1.4f);
         bool In(Vector3 room) => MathF.Abs(w.Hero.Feet.X - room.X) < 2.5f && MathF.Abs(w.Hero.Feet.Z - room.Z) < 2.5f && MathF.Abs(w.Hero.Feet.Y) < 1;
     }
+    /// <summary>One of those who only come later, by the light of the torch, and the room below the maze with everything that waits in it.</summary>
+    public override void Rehearse(World world)
+    {
+        if (world.Beat.Name == "rebellion") ((OldOne)world.Bring(new OldOne("rehearsed", world.Level.Floor(world.Hero.Eye + Exact.Scale(world.Hero.Forward, 3))))).Act("frozen");
+        if (world.Beat.Name == "maze") world.Hero.Place(world, Maze.Den + new Vector3(0, .1f, 3.2f), 0);
+    }
     public override void Set(World world) { _passed.Since = null; _guest = null; _dead.Clear(); (_fell, _seen, _back, _dark, _round) = (false, false, false, 0, 0); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {

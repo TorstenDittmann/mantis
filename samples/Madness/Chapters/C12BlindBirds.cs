@@ -15,6 +15,8 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
     private Harken _harken = new(); private float _glow;
     /// <summary>Something that shines goes by at the end of the tunnel: from 1, when it comes, to 0, when it is gone.</summary>
     public float Glow => _glow;
+    /// <summary>The sheet of paper on the landing.</summary>
+    public override void Rehearse(World world) { if (world.Beat.Name == "bird") world.Hero.Place(world, new(-2.4f, -3.4f, -22.6f), 0); }
     public override void Set(World world)
     {
         (_harken, _glow) = (new(), 0);
