@@ -97,7 +97,7 @@ internal sealed class Knocks
     /// <summary>Where the voice comes from: close over the water, beside the place where it knocked.</summary>
     internal static Vector3? Voice(ProjectGame w, string text)
     {
-        var n = Of(w); return n.Now != Part.None && (text.Contains("beside the boat") || text.Contains("says the voice") || text.Contains("“Thank you,” says somebody")) && Skiff.Of(w) is { } boat ? boat.To(new Vector3(n.Side * (text.Contains("further away") ? 5 : 1.05f), .15f, -.35f)) : null;
+        var n = Of(w); return n.Now != Part.None && (text.Contains("beside the boat") || text.Contains("says the voice") || text.Contains("the first ladle comes back")) && Skiff.Of(w) is { } boat ? boat.To(new Vector3(n.Side * (text.Contains("further away") ? 5 : 1.05f), .15f, -.35f)) : null;
     }
     private void Ask(ProjectGame w) => w.Speak(_asked++ switch
     {

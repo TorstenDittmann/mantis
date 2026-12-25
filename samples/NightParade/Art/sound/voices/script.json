@@ -1187,7 +1187,6 @@
   "who": "priest",
   "says": "Good morning. No.",
   "text": "“Good morning,” says the priest, to the tree and not to you. He waits for a while. “No,” he says.",
-  "how": "polite, hopeful, then disappointed",
   "parts": [
    [
     "priest",
@@ -1198,6 +1197,7 @@
     "No."
    ]
   ],
+  "how": "polite, hopeful, then disappointed",
   "gap": 1.4
  },
  {
@@ -2241,6 +2241,207 @@
   "how": "quiet, clear, one word said to an old man who waits for it"
  },
  {
+  "id": "abb403e1",
+  "who": "yohei",
+  "says": "Do you hear them?",
+  "text": "“Do you hear them?” asks the watchman.",
+  "how": "eager, listening into the dark"
+ },
+ {
+  "id": "cfc63d18",
+  "who": "yohei",
+  "says": "Mind the fire!",
+  "text": "“Mind the fire!” calls the watchman into the dark.",
+  "how": "loud, calling far over the roofs of a town at night, drawn out"
+ },
+ {
+  "id": "78efd4df",
+  "who": "yohei",
+  "says": "The gates are shut, all is well!",
+  "text": "“The gates are shut, all is well!” he calls.",
+  "how": "loud, calling far over the roofs of a town at night, drawn out"
+ },
+ {
+  "id": "43704c3a",
+  "who": "yohei",
+  "says": "Mind the fire!",
+  "text": "“Mind the fire!” he calls.",
+  "how": "loud, calling far over the roofs of a town at night, drawn out"
+ },
+ {
+  "id": "9d138315",
+  "who": "hunter",
+  "says": "Yes.",
+  "text": "“Yes,” you say.",
+  "how": "quiet, plain"
+ },
+ {
+  "id": "99954683",
+  "who": "yohei",
+  "says": "Good. Everybody hears them. Only I do not.",
+  "text": "“Good,” says the watchman. “Everybody hears them. Only I do not.”",
+  "how": "glad, then very quiet"
+ },
+ {
+  "id": "4e8fca1a",
+  "who": "yohei",
+  "says": "Good.",
+  "text": "“Good,” he says, and does not look at you.",
+  "how": "short, does not believe it"
+ },
+ {
+  "id": "99abb097",
+  "who": "hunter",
+  "says": "No.",
+  "text": "“No,” you say.",
+  "how": "quiet, plain"
+ },
+ {
+  "id": "f453a852",
+  "who": "yohei",
+  "says": "The wind. They will strike again.",
+  "text": "“The wind,” says the watchman. “They will strike again.”",
+  "how": "sure, patient"
+ },
+ {
+  "id": "9aa861d3",
+  "who": "yohei",
+  "says": "The wind.",
+  "text": "“The wind,” says the watchman.",
+  "how": "quiet"
+ },
+ {
+  "id": "5966b4f3",
+  "who": "hunter",
+  "says": "There is no town.",
+  "text": "“There is no town,” you say.",
+  "how": "quiet, plain"
+ },
+ {
+  "id": "76afe03b",
+  "who": "yohei",
+  "says": "No.",
+  "text": "“No,” says the watchman.",
+  "how": "very quiet, he has always known"
+ },
+ {
+  "id": "634508f5",
+  "who": "yohei",
+  "says": "Twelve winters. It came down in the night, and I had the watch.",
+  "text": "“Twelve winters. It came down in the night, and I had the watch.”",
+  "how": "quiet, slow, plain"
+ },
+ {
+  "id": "0d83b587",
+  "who": "yohei",
+  "says": "What do you think I am burning?",
+  "text": "“What do you think I am burning?”",
+  "how": "quiet, bitter, tired"
+ },
+ {
+  "id": "b0612875",
+  "who": "yohei",
+  "says": "Everybody brings me greetings from them. You are the first who has not.",
+  "text": "“Everybody brings me greetings from them,” he says. “You are the first who has not.”",
+  "how": "quiet, almost thankful"
+ },
+ {
+  "id": "cdaef01f",
+  "who": "yohei",
+  "says": "Then I can sleep.",
+  "text": "“Then I can sleep.”",
+  "how": "very tired, relieved"
+ },
+ {
+  "id": "b5fa9fb7",
+  "who": "yohei",
+  "says": "They have answered.",
+  "text": "“They have answered,” says the watchman.",
+  "how": "hardly believes it, moved"
+ },
+ {
+  "id": "8b326152",
+  "who": "yohei",
+  "says": "Good. Good.",
+  "text": "“Good,” he says. “Good.”",
+  "how": "very quiet, close to tears"
+ },
+ {
+  "id": "10d490c0",
+  "who": "yohei",
+  "says": "Then I am relieved.",
+  "text": "“Then I am relieved.”",
+  "how": "a soldier who reports, very quiet, moved"
+ },
+ {
+  "id": "0d3b1697",
+  "who": "-",
+  "says": "Yes.",
+  "text": "“Yes.”"
+ },
+ {
+  "id": "1a020021",
+  "who": "-",
+  "says": "There is no town.",
+  "text": "“There is no town.”"
+ },
+ {
+  "id": "aeb90184",
+  "who": "yohei",
+  "says": "I am relieved.",
+  "text": "“I am relieved,” he says.",
+  "how": "very quiet, at peace"
+ },
+ {
+  "id": "b63b7517",
+  "who": "yohei",
+  "says": "So that they find home.",
+  "text": "“So that they find home,” says the watchman, and lays on another piece.",
+  "how": "warm, matter-of-fact"
+ },
+ {
+  "id": "12457f6a",
+  "who": "yohei",
+  "says": "They used to strike back. Two strokes, always a little late.",
+  "text": "“They used to strike back,” he says. “Two strokes, always a little late.”",
+  "how": "quiet, remembering"
+ },
+ {
+  "id": "b0d09f24",
+  "who": "yohei",
+  "says": "There are clappers in the tower as well. Somebody only has to be awake.",
+  "text": "“There are clappers in the tower as well,” he says. “Somebody only has to be awake.”",
+  "how": "quiet, a hint"
+ },
+ {
+  "id": "28a2f5f8",
+  "who": "yohei",
+  "says": "You come over the pass. Then you have not seen them yet. A good town. Loud.",
+  "text": "“You come over the pass,” says the watchman. “Then you have not seen them yet. A good town. Loud.”",
+  "how": "warm, proud"
+ },
+ {
+  "id": "5845bcbc",
+  "who": "yohei",
+  "says": "By day I fetch wood. There is always some down there.",
+  "text": "“By day I fetch wood,” he says. “There is always some down there.”",
+  "how": "evasive"
+ },
+ {
+  "id": "2c246cf7",
+  "who": "yohei",
+  "says": "You heard them. So.",
+  "text": "“You heard them,” he says. “So.”",
+  "how": "slow, does not quite believe"
+ },
+ {
+  "id": "f70f56d7",
+  "who": "yohei",
+  "says": "Come at night. At night one hears further.",
+  "text": "“Come at night,” he says. “At night one hears further.”",
+  "how": "friendly"
+ },
+ {
   "id": "c6bfeffb",
   "who": "tokuji",
   "says": "It was as long as my arm, and it looked at me.",
@@ -3106,12 +3307,6 @@
   "says": "I can not come in with you. I am supposed to be crying.",
   "text": "“I can not come in with you,” she says. “I am supposed to be crying.”",
   "how": "matter-of-fact, dry"
- },
- {
-  "id": "0d3b1697",
-  "who": "-",
-  "says": "Yes.",
-  "text": "“Yes.”"
  },
  {
   "id": "655f7a40",

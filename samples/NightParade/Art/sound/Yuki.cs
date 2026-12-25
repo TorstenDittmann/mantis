@@ -83,6 +83,13 @@ static class Yuki
             y.Mix(T(264420, 3.85, 3).Speed(.9).High(700).Fade(.05, 1.2).Even(), .5, .4).Mix(T(135446, great[3], .5).Speed(.42).High(35).Low(900).Fade(.002, .35).Even(), 2.42, 1).Mix(T(135446, great[4], .42).Speed(.7).High(60).Fade(.002, .3).Even(), 2.5, .9);
             return y.Mix(T(264420, 7.75, 2.2).Speed(.8).High(500).Fade(.02, 1.4).Even(), 2.5, .5).Mix(T(434978, .05, 1.8).Speed(.8).High(60).Low(6500).Fade(.01, 1).Even(), 2.55, .6).Even().Drive(.7);
         }, -10);
+        // Forty men who have stood in the ice for a long time breathe out together. Seven real breaths, slowed, over and under each other, none of them quite at the same moment.
+        (int Tape, double At, double Long)[] breaths = [(318083, 2.03, 1.15), (318091, .78, 1.5), (540800, 5.18, 1.2), (513854, .16, 1.5), (513854, 3.74, 1.6), (361869, 3.64, 1.1), (540800, 9.38, 1.2)];
+        book.Takes("ice_breath", 3, (k, d) =>
+        {
+            var y = Dsp.New(5.2); for (int i = 0; i < 40; i++) { var b = breaths[(i * 3 + k) % 7]; double late = .55 * Pow(d.Unit(), 1.4), far = d.Between(0, 1); y.Mix(T(b.Tape, b.At, b.Long).Speed(d.Between(.42, .66)).High(160).Low(3800 - 2400 * far).Fade(.16, .7).Even(), late, d.Between(.5, 1) * (1 - .5 * far)); }
+            return y.Walls(d, .30, .03, .24, 14, 2200).Shape(t => 1 - .75 * Dsp.Ease((t - 1.6) / 1.9)).Fade(.05, 1.2);
+        }, -20, 4);
         // A cord round a village, with a hundred little bells of brass, so that they hear when something small comes in. A stretch of it shakes at once, and two or three of them are late.
         double[] shaken = [2.9, 3.53, 4.78, 5.5, 7.74, 9.19, 11.17, 12.3, 13.53, 14.64, 15.98, 17.92], muffled = [.8, 1.66, 2.85, 3.58, 4.78, 5.46, 6.5, 7.82, 8.82, 9.5];
         book.Takes("cord_bells", 6, (k, d) =>

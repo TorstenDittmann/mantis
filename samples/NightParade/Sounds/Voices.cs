@@ -24,7 +24,7 @@ internal static class Voices
     internal static Vector3? Mouth(ProjectGame w, string text)
     {
         // The few words that the hunter ever says aloud are in his own ears, not in front of him.
-        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”" or "“Nobody.”" or "“A hunter,” you say." or "“It is hair,” you say.") return null;
+        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”" or "“Nobody.”" || text.StartsWith('“') && text.EndsWith(",” you say.")) return null;
         Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);
         string id = (w.Running is Tale.Wake ? Tale.Wake.Teller(text) : null) ?? Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));

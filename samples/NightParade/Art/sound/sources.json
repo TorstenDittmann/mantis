@@ -701,6 +701,12 @@
     "split": "train",
     "row": 40175
   },
+  "186316": {
+    "title": "Nighttime Bonfire 1.",
+    "by": "samararaine",
+    "license": "CC0-1.0",
+    "sha256": "01a63f54a040697d0f95e4e5a0e2d73c3451a58e7a22d075415780a46ee8ccf4"
+  },
   "186921": {
     "title": "Angry Ram.",
     "by": "ReadeOnly",
@@ -860,6 +866,12 @@
     "sha256": "c5c8473ee0915af2b20530f6d56152048f7b25d012e848cc651c0609b6c613e3",
     "split": "train",
     "row": 103087
+  },
+  "234548": {
+    "title": "Bonfire Flames.",
+    "by": "Electroviolence",
+    "license": "CC0-1.0",
+    "sha256": "24ff5211d36fba5d8784b7953105080259c2d7e44bd687decfcfbce1101dd89c"
   },
   "235101": {
     "title": "laugh3.",
@@ -1205,6 +1217,18 @@
     "split": "train",
     "row": 5905
   },
+  "318083": {
+    "title": "Sigh 1 Male.",
+    "by": "Drkvixn91",
+    "license": "CC0-1.0",
+    "sha256": "a97c3cca60f0b17ca1eb950d31b358c5cba024e066ef901081f5a78389be9fa2"
+  },
+  "318091": {
+    "title": "Sigh 5 Male.",
+    "by": "Drkvixn91",
+    "license": "CC0-1.0",
+    "sha256": "dc78837e27aec803070d1148365e5b9e8dc9696769aa325d55cef9f7f1fdfae5"
+  },
   "325252": {
     "title": "Ding 4.",
     "by": "deleted_user_2104797",
@@ -1324,6 +1348,12 @@
     "sha256": "69cf8a7f5385c8fa08e5977e6c5632c336ae0fdb96fba1a2dcb80bef54259dd6",
     "split": "train",
     "row": 69929
+  },
+  "361869": {
+    "title": "breathing.",
+    "by": "Unstoppable0",
+    "license": "CC0-1.0",
+    "sha256": "8e9b3dae55f21b8fa946332b0ae8b60faf2de9dada0d52d486d4c430d393b7b7"
   },
   "361918": {
     "title": "Japan Kashiwa Birds 24Bit 96KHz MS-Stereo.",
@@ -2231,11 +2261,23 @@
     "split": "test",
     "row": 3121
   },
+  "513280": {
+    "title": "Bonfire HQ.",
+    "by": "tosha73",
+    "license": "CC0-1.0",
+    "sha256": "030e5b68af65277909232ceb7ea2ac6b4a19a25760007671e5487fdb5fdbbeed"
+  },
   "513563": {
     "title": "Cow moo #5.",
     "by": "spurioustransients",
     "license": "CC0-1.0",
     "sha256": "5f1d09eabe9d8b0d54594ca10c8133d07f70447b5e08ccf8074af7626edceb6e"
+  },
+  "513854": {
+    "title": "blowing smoke 3.",
+    "by": "ivanmilic",
+    "license": "CC0-1.0",
+    "sha256": "4c7fa415f487328cf4c814bf4c928a4b3628a761594f8fb2d13d21d9c6880e92"
   },
   "515392": {
     "title": "Acorns falling.",
@@ -2466,6 +2508,12 @@
     "sha256": "9c31eef292055b2350f42741382c64874dca35e5a14b037bc323d049a8237aa8",
     "split": "test",
     "row": 31725
+  },
+  "540800": {
+    "title": "DELCLAUD Antoine 2020 2021 Breath.",
+    "by": "univ_lyon3",
+    "license": "CC0-1.0",
+    "sha256": "81c338acf1c6b532214d66d057c600c9bf7444423aa68a7cf82d62aa0a6275a4"
   },
   "543699": {
     "title": "Heavy sand impacts.",

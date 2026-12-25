@@ -50,6 +50,12 @@ static class Folks
         book.Takes("ring_laugh", 3, (k, d) => { double beat = 7.5; return Stack((T(508674, new[] { 7.2, 9.2, 11.2 }[k], 1.9).Speed(.86).High(130).Shape(t => (.35 + .65 * Pow(Abs(Sin(PI * beat * t * (1 - .12 * t))), 3)) * (1 - Dsp.Ease((t - 1.5) / .7))).Even(), 1, 0), (T(344369, 19.4, 1.2).Speed(.55).Low(2600).Even(), .5, .05)); }, -18);
         book.Takes("ring_snap", 4, (k, d) => Stack((T(13843, 5.3, .5).Speed(d.Between(.62, .75)).Even(), 1, .04), (T(508674, 4.4 + .3 * k, .4).Speed(.6).Fade(.02, .1).Even(), .8, 0)), -15);
         book.Takes("ring_fall", 2, (k, d) => Stack((T(13852, k == 0 ? 3.4 : 1.8, 2).Speed(.7).Fade(.02, .6).Even(), 1, 0), (T(13843, 5.3, .5).Speed(.5).Low(1800).Even(), .7, .05)), -18);
+        // A fire as high as a man, on an open hill: the air that it draws, and big wood that bursts in it.
+        book.Bed("bed_bonfire", 1, d =>
+        {
+            Stereo Turn(int id, double from, double low, double high) { var x = T(id, from, 17).High(high).Low(low); return new Stereo(x, (double[])x.Clone()).Loop(15); }
+            var y = Dsp.New(15).Mix(Turn(186316, 26, 6500, 55).L.Even(0, .3).Drive(1.2), 0, .8).Mix(Turn(513280, 58, 9000, 220).L.Even().Drive(1.8), 0, .55); var roar = Dsp.New(20); for (int i = 0; i < 2; i++) roar.Mix(T(234548, 1.4, 11).Speed(.95 + .04 * i).High(45).Low(1500).Fade(1.6, 1.6).Even(0, .3), i * 8.6); return y.Mix(new Stereo(roar, (double[])roar.Clone()).Loop(15).L, 0, .5);
+        }, -18, 2);
         book.Bed("bed_flame", 1, d => { var x = Dsp.New(17).Mix(T(185418, 14.3, 5.4).High(70).Low(3200).Fade(1, 1.2)).Mix(T(185418, 24.4, 5.6).High(70).Low(3200).Fade(1, 1.2), 4.6).Mix(T(185418, 5, 5).High(70).Low(3200).Fade(1, 1.2), 9.4); return new Stereo(x, (double[])x.Clone()).Loop(13.4).L; }, -24, 2);
     }
 
