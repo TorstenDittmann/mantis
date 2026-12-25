@@ -108,7 +108,7 @@ internal static class Matter
     internal static void Shown()
     {
         var farm = Farmhouse.Made; Show.Add("farmhouse", c => farm.Draw(c, Matrix4x4.Identity));
-        Litter.Show();
+        Litter.Show(); Hounds.Sling.Show();
         foreach (string name in All.Keys)
         {
             List<(Mesh Ball, Mesh Block)>? made = null;
