@@ -43,7 +43,7 @@ internal static class Stock
     /// <summary>The same for a body that moves: skin, hair and all. Its geometry is shared by everybody who has it, so say it when the last of them is made or when the others only take the part with <see cref="SkinPart.With"/>.</summary>
     public static SkinnedModel Drawn(this SkinnedModel model) { if (Work.Light) lock (s_ahead) s_ahead.Enqueue(([.. model.CreatePose(SkinningMode.Gpu).Meshes], () => model.DropCpuCopy())); return model; }
 
-    private static readonly Queue<(IReadOnlyList<Mesh> Meshes, Action Gone)> s_ahead = []; private static readonly Queue<Mesh> s_send = []; private static IEnumerator<bool>? s_leaving;
+    private static readonly Queue<(IReadOnlyList<Mesh> Meshes, Action Gone)> s_ahead = []; private static readonly Queue<(Mesh Mesh, long Weight)> s_send = []; private static IEnumerator<bool>? s_leaving;
     /// <summary>How much still waits to leave the memory.</summary>
     public static int Leaving => s_ahead.Count + s_send.Count + (s_leaving == null ? 0 : 1);
     /// <summary>
@@ -55,11 +55,16 @@ internal static class Stock
     {
         long end = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(spare / 1000 * System.Diagnostics.Stopwatch.Frequency);
         do { if (s_leaving == null) { lock (s_ahead) { if (!s_ahead.TryDequeue(out var next)) break; s_leaving = Go(next.Meshes, next.Gone).GetEnumerator(); } } if (!s_leaving.MoveNext()) s_leaving = null; } while (System.Diagnostics.Stopwatch.GetTimestamp() < end);
-        for (long room = 12 << 20; room > 0 && s_send.TryDequeue(out var mesh);) { room -= mesh.VertexCount * 80L; scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
+        for (long room = 12 << 20; room > 0 && s_send.TryDequeue(out var next);) { room -= next.Weight; scene.Batches.Add(new(next.Mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
         static IEnumerable<bool> Go(IReadOnlyList<Mesh> meshes, Action gone) 
         {
-            var (coarser, drawn) = (new List<Mesh>(), new List<Mesh>()); foreach (var mesh in meshes) foreach (bool _ in Thrift.Leave(mesh, coarser, drawn)) yield return true;
-            foreach (var mesh in coarser) mesh.DropCpuCopy(); gone(); foreach (var mesh in drawn) s_send.Enqueue(mesh); foreach (var mesh in meshes) s_send.Enqueue(mesh); yield return true;
+            var (coarser, drawn) = (new List<Mesh>(), new List<Mesh>()); var send = new List<(Mesh, long)>();
+            foreach (var mesh in meshes)
+            {
+                // All pieces of a net share its points, so only the first one brings them along.
+                drawn.Clear(); foreach (bool _ in Thrift.Leave(mesh, coarser, drawn)) yield return true; long points = mesh.VertexCount * 80L; foreach (var piece in drawn) { send.Add((piece, points + piece.IndexCount * 4L)); points = 0; } send.Add((mesh, points + mesh.IndexCount * 4L));
+            }
+            foreach (var mesh in coarser) mesh.DropCpuCopy(); gone(); foreach (var one in send) s_send.Enqueue(one); yield return true;
         }
     }
 
