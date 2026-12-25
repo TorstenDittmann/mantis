@@ -54,6 +54,9 @@ internal sealed class Kawauso
     }
     /// <summary>The light stays, and it is gone.</summary>
     public void Go(ProjectGame w) => Off(w);
+    /// <summary>It stands and looks at something. How deep it bows, and whether its light is out.</summary>
+    public void Stand(Vector3 at) { Before = Feet; Ticks++; _gait *= .9f; Face = Unit(Face + Scale(Unit(Flat(at - Feet)), .08f)); }
+    public float Bow; public bool Dark;
     private float _gait, _steps;
     public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .95f)), Feet); w.Cue("yelp", Feet, .35f); w.Speak("“Not me,” it says.", 170); }
 
@@ -121,9 +124,9 @@ internal sealed class Kawauso
         if (Now == Does.Leads)
         {
             // It waddles from one foot to the other, as somebody does who is not used to it.
-            var feet = canvas.Between(Before, Feet); float beat = _steps * MathF.PI, roll = .11f * _gait * MathF.Sin(beat); var set = Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z) + .10f * _gait * MathF.Sin(beat + .6f)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, .022f * _gait * MathF.Abs(MathF.Cos(beat)), 0));
+            var feet = canvas.Between(Before, Feet); float beat = _steps * MathF.PI, roll = .11f * _gait * MathF.Sin(beat); var set = Matrix4x4.CreateRotationX(.62f * Bow) * Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z) + .10f * _gait * MathF.Sin(beat + .6f)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, .022f * _gait * MathF.Abs(MathF.Cos(beat)), 0));
             Sits.Draw(canvas, set); Rush.Draw(canvas, Matrix4x4.CreateScale(.72f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .10f) * Matrix4x4.CreateTranslation(0, .572f, .020f) * set); var hand = Matrix4x4.CreateRotationY(-.35f) * Matrix4x4.CreateTranslation(-.035f, .345f, .125f) * set; Stick.Draw(canvas, hand);
-            Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin(beat))); return;
+            if (Dark) return; Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin(beat))); return;
         }
         if (!Shows) return; var at = canvas.Between(Before, Feet); float turn = MathF.Atan2(Face.X, Face.Z); bool up = Now is Does.Eats or Does.Seen or Does.Held;
         if (!up) { float gait = Ticks * (Now == Does.Runs ? .40f : .33f); (MathF.Sin(gait) > 0 ? Long : Round).Draw(canvas, Matrix4x4.CreateRotationX(-.10f * MathF.Cos(gait)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at + new Vector3(0, .05f * MathF.Max(0, MathF.Sin(gait)), 0))); return; }
