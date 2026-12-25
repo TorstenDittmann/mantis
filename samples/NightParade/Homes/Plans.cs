@@ -10,7 +10,7 @@ internal static class Plans
     /// <summary>The real ones, by the id of the place. Add yours in one line.</summary>
     private static readonly Dictionary<string, Action<Plan>> Real = new()
     {
-        ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); }, ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); }, ["teahouse"] = Ruin.Solids, ["lanterns"] = Seven.Solids, ["ridge"] = Ridge.Solids, ["foxgate"] = FoxGate.Solids,
+        ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); }, ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); }, ["teahouse"] = Ruin.Solids, ["lanterns"] = Seven.Solids, ["ridge"] = Ridge.Solids, ["foxgate"] = FoxGate.Solids, ["charcoal"] = Great.Charcoal.Solids,
     };
 
     public static Plan Build(Place place)
