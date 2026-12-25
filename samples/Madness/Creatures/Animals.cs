@@ -50,7 +50,7 @@ internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); float far = Vector3.Distance(at, sight.Eye), turn = to.Turn - from.Turn, size = Tall / BirdBody.Tall; if (far > 500) return; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau;
-        int kind = far < 4.5f * size + 1 ? 0 : far < 16 * size + 2 ? 1 : 2; var pose = _poses[kind] ??= BirdLook.Of(!blind, kind).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
+        int kind = far < 1.5f * size + .7f ? 0 : far < 16 * size + 2 ? 1 : 2; var pose = _poses[kind] ??= BirdLook.Of(!blind, kind).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
         // No two are as tall or as fat.
         float high = size * (.94f + .11f * _own), wide = size * (blind ? .92f + .16f * (_own * 7 % 1) : 1.12f); pose.AddTo(scene, Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(blind ? 0 : 1, _blood, Wet, _own)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
     }

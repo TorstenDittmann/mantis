@@ -1,19 +1,43 @@
 #!/usr/bin/env dotnet
-// What a chapter costs on the processor for each picture and each tick, by place and by kind of being, in milliseconds. A browser has one thread and is two to three times slower.
-// Usage: MAD_RUN=1 MAD_STAGE=south:floes dotnet run samples/Madness/Art/cost.cs -c Release [TICK]     It lets the game play itself until that tick (default 300), then measures 60 pictures.
+// What the graphics card really gets for a picture, over a whole chapter that plays itself: the triangles of every pass after the renderer has left out what a pass can't see.
+// Usage: MAD_RUN=1 MAD_LIGHT=1 MAD_STAGE=city dotnet run samples/Madness/Art/cost.cs -c Release -- [--every SECONDS=30] [--from TICK] [--until TICK] [--top 6]
+//   It prints a line for each moment: all triangles, those of the shadows, the depth, the picture and what is transparent, the draws, the faces of lamps with shadows, and the things that cost most.
+//   With --pictures DIR it saves each moment twice, without the savings of Thrift.cs (a) and with them (b), and prints what both cost.
+//   What a thing costs is measured by drawing it alone with the same lamps, so it counts all its passes. Needs a graphics card, or VK_ICD_FILENAMES with a software one.
 #:property PublishAot=false
 #:property AssemblyName=play
 #:project ../../../src/Mantis.Native/Mantis.Native.csproj
 #:project ../Game.csproj
-using System.Diagnostics; using System.Reflection; using Mantis.Game; using MantisProject;
+using System.Diagnostics; using System.Reflection; using Mantis.Game; using Mantis.Graphics; using Mantis.Native; using Mantis.Rendering; using MantisProject;
 const BindingFlags All = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
-int from = args.Length > 0 ? int.Parse(args[0]) : 300; var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); game.Output = new(1280, 720); foreach (float _ in game.Loading()) { }
-var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var guide = held.GetType().GetMethod("Guide", All)!; var spent = new Dictionary<string, List<double>>();
-void Time(string name, Action what) { long at = Stopwatch.GetTimestamp(); what(); if (!spent.TryGetValue(name, out var list)) spent[name] = list = []; list.Add(Stopwatch.GetElapsedTime(at).TotalMilliseconds); }
-for (int t = 0; t < from; t++) { game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); if (t % 10 == 0) game.Draw(true, 16f / 9, 0, 1); }
-for (int t = 0; t < 60; t++)
+int Option(string name, int other) => Array.IndexOf(args, name) is >= 0 and var at ? int.Parse(args[at + 1]) : other;
+int every = Option("--every", 30) * 60, from = Option("--from", 240), until = Option("--until", 200000), top = Option("--top", 6);
+var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); game.Output = new(1920, 1080); foreach (float _ in game.Loading()) { }
+int shots = Array.IndexOf(args, "--pictures"); string? into = shots < 0 ? null : args[shots + 1]; if (into != null) Directory.CreateDirectory(into);
+using var host = new NativeHost(into == null ? 256 : Option("--size", 1280), into == null ? 144 : Option("--size", 1280) * 9 / 16, true, "Madness", "standard");
+var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var guide = held.GetType().GetMethod("Guide", All)!; int first = game.World.Chapter.Number; var watch = Stopwatch.StartNew(); string M(long n) => $"{n / 1e6,6:0.00}";
+while (game.World.Chapter.Number == first && game.Tick < until && game.Journey.Phase is not (Phase.Title or Phase.Over))
 {
-    var command = (PlayerCommand)guide.Invoke(held, null)!; Time("one tick, everything", () => game.StepCommand(command)); Mantis.Rendering.Scene scene = null!; Time("one picture, everything", () => scene = game.Draw(true, 16f / 9, 0, 1)); var world = game.World;
-    var sight = new Sight(world.Hero.Eye, Exact.Direction(world.Hero.Yaw, 0), world.Tick, 1, []); foreach (var place in world.Level.Places) Time("  draw " + place.GetType().Name, () => place.Draw(scene, world, sight)); foreach (var being in world.Beings) Time("  draw " + being.GetType().Name + "s together", () => being.Draw(scene, world, sight));
+    game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); if (game.Tick % 10 == 0) game.Draw(true, 16f / 9, 0, 1);
+    // The picture before warms the shadows that stay from one picture to the next.
+    int left = (game.Tick - from) % every; if (game.Tick < from - 1 || left != 0 && left != every - 1 && game.Tick != from - 1) continue;
+    if (into != null)
+    {
+        if (left != 0) continue; string line = "";
+        foreach (bool off in (bool[])[true, false])
+        {
+            Thrift.Off = off; for (int again = 0; again < 2; again++) { var shot = game.Draw(true, 16f / 9, 0, 1); shot.Temporal = null; shot.MotionBlur = null; host.Draw(shot, again < 1 ? null : $"{into}/{game.World.Chapter.Number:00}-{game.Tick:00000}{(off ? 'a' : 'b')}.png"); }
+            line += $" {M(host.Triangles)} (shadow {M(host.PassStats(FrameStage.Shadow).Triangles)}, picture {M(host.PassStats(FrameStage.Opaque).Triangles)}, {host.DrawCalls} draws)";
+        }
+        Console.WriteLine($"{game.World.Chapter.Number,2} {game.World.Beat.Name,-10} tick {game.Tick,6} |{line}"); continue;
+    }
+    var scene = game.Draw(true, 16f / 9, 0, 1); host.Draw(scene, null); if (left != 0) continue;
+    if (Array.IndexOf(args, "--list") >= 0) foreach (var b in scene.Batches.OrderByDescending(b => (long)b.Mesh.IndexCount * b.Instances.Length).Take(400)) Console.WriteLine($"   {b.Mesh.IndexCount / 3,7} x {b.Instances.Length,-4} of {b.Mesh.VertexCount,7} points {b.Passes,-6} {(b.Mesh.Shading?.Shader.Vertex != null ? "bends " : "")}{(b.Mesh.Skin != null ? "bones " : "")}{(b.Mesh.VertexRevision != 0 ? "changes " : "")}{b.Id}");
+    long whole = host.Triangles; long S(FrameStage s) => host.PassStats(s).Triangles; int faces = host.LocalShadowFaces, draws = host.DrawCalls;
+    Console.WriteLine($"{game.World.Chapter.Number,2} {game.World.Beat.Name,-10} {game.Tick / 3600}:{game.Tick / 60 % 60:00} tick {game.Tick,6} | {M(whole)} = shadow {M(S(FrameStage.Shadow))} depth {M(S(FrameStage.Depth))} motion {M(S(FrameStage.Motion))} views {M(S(FrameStage.Views))} picture {M(S(FrameStage.Opaque))} clear {M(S(FrameStage.Transparent))} | {draws,4} draws, {faces,2} faces | {watch.Elapsed.TotalSeconds:0} s");
+    if (top == 0) continue; var batches = scene.Batches.ToArray(); string Name(Batch b) => new([.. (b.Id ?? "?").Where(c => !char.IsAsciiDigit(c))]); scene.Batches.Clear(); host.Draw(scene, null); long nothing = host.Triangles;
+    var costs = new List<(string Name, long Whole, long Shadow, int Draws, long Full)>();
+    foreach (var group in batches.GroupBy(Name).Select(g => (g.Key, Batches: g.ToArray(), Full: g.Sum(b => (long)(b.Mesh.Indices?.Length ?? 0) / 3 * b.Instances.Length))).OrderByDescending(g => g.Full).Take(top + 10))
+    { scene.Batches.Clear(); scene.Batches.AddRange(group.Batches); host.Draw(scene, null); costs.Add((group.Key, host.Triangles - nothing, S(FrameStage.Shadow), group.Batches.Length, group.Full)); }
+    scene.Batches.Clear(); scene.Batches.AddRange(batches); foreach (var c in costs.OrderByDescending(c => c.Whole).Take(top)) Console.WriteLine($"      {M(c.Whole)} (shadow {M(c.Shadow)}, {c.Draws} draws, {M(c.Full).Trim()} full)  {c.Name}");
 }
-foreach (var (name, list) in spent.OrderByDescending(s => s.Value.Sum())) { list.Sort(); if (list.Sum() / 60 > .03) Console.WriteLine($"{list.Sum() / 60,8:0.00} ms a picture, {list[^1],7:0.0} at most   {name}"); }
