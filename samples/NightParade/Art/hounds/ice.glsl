@@ -21,7 +21,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float edge = smoothstep(.35, .02, i.color.r), milk = cloud(p * .7 + 11.); vec3 deep = mix(vec3(.010, .020, .026), vec3(.05, .085, .10), .35 * milk + .5 * edge);
     float white = clamp(line * .8 + hair + air * fine, 0., 1.); vec3 c = mix(deep, vec3(.52, .62, .68), white); float rough = mix(.07 + .10 * milk, .35, white);
     // Where the wind has left it. It lies in long tongues, and all along the shore.
-    float drift = cloud(vec2(p.x * .22 + p.y * .10, p.y * .55 - p.x * .16) + 4.), snow = smoothstep(.47, .60, drift + .45 * edge + .05 * noise2(p * 9.));
+    float drift = cloud(vec2(p.x * .22 + p.y * .10, p.y * .55 - p.x * .16) + 4.), grain = fine * (.075 * (noise2(p * 21.) - .5) + .11 * (1. - smoothstep(2., 8., away)) * (noise2(p * 83.) - .5)), snow = smoothstep(mix(.47, .505, fine), mix(.60, .565, fine), drift + .45 * edge + .05 * noise2(p * 9.) + grain);
 
     // It opens: first lines that run out from under the feet, then rings, then water with plates in it.
     vec2 d = p - i.instance.xy; float r = length(d), come = i.instance.z, open = i.instance.w, a = atan(d.y, d.x);
