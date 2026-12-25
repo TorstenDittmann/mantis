@@ -30,6 +30,16 @@ internal sealed class StoneSky(Vector3 middle, float wide, float high)
         [(20, 58), (50, 68), (110, 72), (170, 74), (230, 70), (270, 62), (292, 52)],
     ];
 
+    /// <summary>The meshes of one star and of one strip between two stars, both two units wide and with y away from the stone. The colour of an instance is its light.</summary>
+    public static (Mesh Star, Mesh Line) Cut()
+    {
+        // Five rays with a ridge, a little proud of the stone.
+        var points = new List<Vertex>(); var order = new List<uint>(); var top = new Vector3(0, .16f, 0);
+        for (int k = 0; k < 10; k++) { Vector3 Edge(int j) { var (s, c) = MathF.SinCos(j * MathF.PI / 5); float r = j % 2 == 0 ? 1 : .40f; return new(s * r, 0, c * r); } var (a, b) = (Edge(k), Edge(k + 1)); var n = Vector3.Normalize(Vector3.Cross(a - top, b - top)); if (n.Y < 0) n = -n; uint first = (uint)points.Count; points.Add(new(top, n, new(0, 0, 0, 1), default)); points.Add(new(a, n, Vector4.One, default)); points.Add(new(b, n, Vector4.One, default)); order.AddRange([first, first + 1, first + 2]); }
+        var shade = Stock.Of("deep").Surface("deep_star").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
+        var star = new Mesh([.. points], [.. order]) { Shading = shade }; var line = new Mesh([.. Geometry.Cube.Vertices.Select(v => v with { Position = v.Position * 2, Color = new(.4f, 0, 0, 1) })], Geometry.Cube.Indices) { Shading = shade }; return (star, line);
+    }
+
     public void Load()
     {
         var random = new Mason(1931); _stars.Clear(); _lines.Clear();
@@ -51,11 +61,7 @@ internal sealed class StoneSky(Vector3 middle, float wide, float high)
             Set(_stars, around, up, .05f + .13f * MathF.Pow(random.Next(), 3), random.Next(), .75f);
         }
         _held = new float[_stars.Count]; _heldLines = new float[_lines.Count]; _now = new Instance[_stars.Count]; _nowLines = new Instance[_lines.Count];
-        // Five rays with a ridge, a little proud of the stone.
-        var points = new List<Vertex>(); var order = new List<uint>(); var top = new Vector3(0, .16f, 0);
-        for (int k = 0; k < 10; k++) { Vector3 Edge(int j) { var (s, c) = MathF.SinCos(j * MathF.PI / 5); float r = j % 2 == 0 ? 1 : .40f; return new(s * r, 0, c * r); } var (a, b) = (Edge(k), Edge(k + 1)); var n = Vector3.Normalize(Vector3.Cross(a - top, b - top)); if (n.Y < 0) n = -n; uint first = (uint)points.Count; points.Add(new(top, n, new(0, 0, 0, 1), default)); points.Add(new(a, n, Vector4.One, default)); points.Add(new(b, n, Vector4.One, default)); order.AddRange([first, first + 1, first + 2]); }
-        var shade = Stock.Of("deep").Surface("deep_star").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
-        _star = new([.. points], [.. order]) { Shading = shade }; _line = new([.. Geometry.Cube.Vertices.Select(v => v with { Position = v.Position * 2, Color = new(.4f, 0, 0, 1) })], Geometry.Cube.Indices) { Shading = shade };
+        (_star, _line) = Cut();
         void Set(List<Star> to, float around, float up, float size, float hue, float most)
         {
             var (at, n) = On(around, up); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, n)); var z = Vector3.Cross(x, n); float turn = size > .19f ? 0 : hue * 9; var (s, c) = MathF.SinCos(turn); var (u, v) = (x * c + z * s, z * c - x * s); var tone = hue > .86f ? new Vector3(1, .72f, .42f) : hue > .5f ? new Vector3(.62f, .80f, 1) : new Vector3(.80f, .90f, 1);

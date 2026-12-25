@@ -33,7 +33,7 @@ internal readonly record struct ShedIntent(Vector3 Feet, float Yaw, string? Doin
 internal sealed class ShedMotion(int seed)
 {
     private const int Links = 5; private struct Shape { public Vector3 A, B, C, D, E, HandL, HandR, Crown; public float Turn, Wide, Rise, Sink, Grip; }
-    private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0), Solid = 1 }; private readonly Vector3[] _spine = new Vector3[Links]; private readonly Vector3[] _hand = new Vector3[2], _from = new Vector3[2], _to = new Vector3[2]; private readonly float[] _swing = [1, 1];
+    private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) }; private readonly Vector3[] _spine = new Vector3[Links]; private readonly Vector3[] _hand = new Vector3[2], _from = new Vector3[2], _to = new Vector3[2]; private readonly float[] _swing = [1, 1];
     private Shape _was, _is; private bool _started; private Vector3 _speed, _jolt, _look; private float _rise, _wide = 1, _hop, _pain, _dead, _burn, _grip = 1; private int _tick = seed * 77; private readonly float _own = seed * .37f % 1;
     private static float Soft(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
     public void Jolt(Vector3 way) { _jolt += Vector3.Normalize(way) * .16f; _pain = 1; }
