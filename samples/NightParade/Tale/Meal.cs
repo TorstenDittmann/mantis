@@ -30,6 +30,8 @@ internal sealed class Meal
     private static Vector3 Hers => Momiji.On(13.90f, -3.66f, High);
     private static Vector3 Tray => Momiji.On(13.38f, -3.55f, High);
     private static Vector3 Step => Momiji.On(13.62f, -2.45f);
+    /// <summary>Where the cup lies that she had in her hand.</summary>
+    public static Vector3 Fell => Momiji.On(13.86f, -3.22f, High + .004f);
     private static Vector3 Door => Momiji.On(16.8f, -3.05f);
     private static Vector3 Before => Momiji.On(16.6f, -1.9f);
 
@@ -70,7 +72,7 @@ internal sealed class Meal
     public void End() { if (Now == Does.Rests) (Now, Ticks) = (Does.Takes, 0); }
     public bool Over => Now is Does.Stands or Does.Gone;
     /// <summary>The cup that she had in her hand.</summary>
-    public void Break(ProjectGame w) { Broke = 0; var at = Momiji.On(13.95f, -2.35f); w.Cue("cup-break", at); w.Cue("cup", at, 1.6f); w.Cue("cup", at + new Vector3(.2f, 0, 0), 1.0f); }
+    public void Break(ProjectGame w) { Broke = 0; var at = Fell; w.Cue("cup-break", at); w.Cue("cup", at, 1.6f); w.Cue("cup", at + new Vector3(.2f, 0, 0), 1.0f); }
 
     public IEnumerable<Handle> Handles(ProjectGame w)
     {
@@ -101,7 +103,7 @@ internal sealed class Meal
         Things.Put(m, AtDish + new Vector3(0, Board, 0), 0, q => { q.Turned(Looks.Celadon, default, [new(0, 0), new(.026f, 0), new(.052f, .012f), new(.054f, .015f), new(.028f, .005f), new(0, .004f)]); for (int i = 0; i < 5; i++) q.Turned(Looks.Cake, new(-.022f + i * .011f, .009f + .003f * i, .004f * (i % 2)), [new(0, .0022f), new(.0165f, .0022f), new(.0185f, 0), new(.0165f, -.0022f), new(0, -.0022f)], new(1.05f, .62f, .06f), 24, Quaternion.CreateFromYawPitchRoll(i * .2f, .10f, .55f)); });
     }, .4f), Cup_ = new("tea-cup", (m, _, _) => { m.Turned(Looks.Jar, default, [new(0, 0), new(.022f, 0), new(.030f, .012f), new(.033f, .040f), new(.034f, .068f), new(.031f, .068f), new(.029f, .040f), new(.020f, .010f), new(0, .008f)], null, 32); m.Turned(Looks.Water, default, [new(0, .054f), new(.030f, .054f), new(.029f, .050f)], new(.8f, .75f, .3f), 24); }, .2f),
     // A little heap on a dish as large as a coin, as it stands beside a door.
-    Salt_ = new("tea-salt", (m, _, _) => { m.Turned(Looks.Bowl, default, [new(0, .002f), new(.018f, 0), new(.034f, .008f), new(.035f, .011f), new(.020f, .005f), new(0, .004f)], null, 28); m.Sheet(Looks.Cake, (u, v) => { float t = u * Tau, r = .021f * v; return new(Cos(t) * r, .005f + .034f * (1 - v) * (1 - .15f * Sin(v * PI)) + .0009f * Maker.Wave(Cos(t) * r * 900, Sin(t) * r * 900, 771), Sin(t) * r); }, 40, 20, Vector3.UnitY, (u, v) => new(u * .1f, v * .04f), (u, v) => new(1.35f, 1.35f, 1.4f, 1)); }, .2f),
+    Salt_ = new("tea-salt", (m, _, _) => { m.Turned(Looks.Black, default, [new(0, .002f), new(.018f, 0), new(.034f, .008f), new(.035f, .011f), new(.020f, .005f), new(0, .004f)], null, 28); m.Sheet(Looks.Cake, (u, v) => { float t = u * Tau, r = .023f * v; return new(Cos(t) * r, .005f + .046f * (1 - v) * (1 - .15f * Sin(v * PI)) + .0009f * Maker.Wave(Cos(t) * r * 900, Sin(t) * r * 900, 771), Sin(t) * r); }, 40, 20, Vector3.UnitY, (u, v) => new(u * .1f, v * .04f), (u, v) => new(1.35f, 1.35f, 1.4f, 1)); }, .2f),
     Shards_ = new("tea-shards", (m, _, _) => { for (int i = 0; i < 11; i++) { float turn = i * 2.4f, r = .03f + .022f * i * Maker.Dice(i, 772), wide = .35f + .5f * Maker.Dice(i, 773), high = .018f + .034f * Maker.Dice(i, 774); var was = m.At; m.At = Matrix4x4.CreateRotationZ(1.2f + .5f * Maker.Dice(i, 775)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Cos(turn) * r, .012f, Sin(turn) * r) * was; foreach (float o in (float[])[0, .003f]) m.Sheet(Looks.Jar, (u, v) => { float t = (u - .5f) * wide * 2; return new Vector3(Sin(t) * (.033f - o), (v - .5f) * high * (1 + .5f * Sin(u * 7 + i)), Cos(t) * (.033f - o) - .033f); }, 8, 4, o == 0 ? Vector3.UnitZ : -Vector3.UnitZ, (u, v) => new(u * .05f, v * .04f)); m.At = was; } m.Sheet(Looks.Water, (u, v) => { float t = u * Tau, r = v * (.16f + .04f * Sin(t * 3) + .025f * Sin(t * 5 + 1)); return new(Cos(t) * r, .006f - .004f * v * v, Sin(t) * r); }, 40, 6, Vector3.UnitY, (u, v) => new(u, v)); }, .4f);
     private static readonly House[] Rice_ = [.. Enumerable.Range(0, Bowls + 1).Select(i => new House("tea-rice" + i, (m, _, _) => Rice(m, i), .2f))];
     private static readonly Lazy<Mesh[]>[] Near = [.. Enumerable.Range(0, Bowls + 1).Select(i => new Lazy<Mesh[]>(() => { var m = new Maker(); Rice(m, i); return m.Done(); }))];
@@ -130,7 +132,7 @@ internal sealed class Meal
         var at = On(default, Tray); if (she.Holds) { if (!Folk.People.Has("otama")) return; at = Matrix4x4.CreateTranslation(0, -.004f, .055f) * Folk.People.Held("otama"); }
         Tray_.Draw(canvas, at); var up = new Vector3(0, Board, 0); void Put(House what, Vector3 on) => what.Draw(canvas, Matrix4x4.CreateTranslation(on + up) * at);
         Put(Cup_, AtCup); if (!InHand(canvas.Blend)) Put(Rice_[Math.Min(Bites, Bowls)], AtRice); if (Salt > 0) { var salt = AtSalt - up + new Vector3(0, -.001f, 0); if (she.Holds || Now != Does.Rests) salt = new(-.12f, 0, -.09f); Put(Salt_, salt); }
-        if (Broke >= 0) Shards_.Draw(canvas, On(default, Momiji.On(13.95f, -2.35f, .004f)));
+        if (Broke >= 0) Shards_.Draw(canvas, On(default, Fell));
     }
 
     private bool InHand(float blend) => Sat && Bite + blend < Bitten - 6;
