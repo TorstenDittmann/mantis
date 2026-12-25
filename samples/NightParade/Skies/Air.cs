@@ -56,6 +56,8 @@ internal sealed class Air
         // At the marsh the rain stops, and a deaf man hears it.
         if (Tale.Parting.Falls(w) is > 0 and var falls) here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, falls);
         if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);
+        // In Amagaura it rains while one sits down, and then it stops.
+        if (Tale.Seat.Weather(w) is { Over: > 0 } own) { here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, own.Over); here = Spell.Mix(here, here with { Rain = 0 }, own.Dry); }
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
     }

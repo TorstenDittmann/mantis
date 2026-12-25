@@ -170,7 +170,7 @@ internal sealed class Neighbours
             bool small = a.Id is "sango" or "umi", sleeps = small && late && post is { Sits: true, Does: Work.None }; float far = Vector3.Distance(feet, canvas.Eye); int seed = a.Id.Sum(c => c);
             Vector3? look = post?.Sees ?? (post?.Face is { } face && this[face] is { Here: true } other ? canvas.Between(other.Before, other.Feet) + new Vector3(0, other.Settled && other.At?.Sits == true ? .78f : 1.35f, 0) : null);
             if (post?.Does is null or Work.None or Work.Claps && far < 4.5f && a.Id != "nami" && (canvas.Time + seed) % 9 < 4) look = canvas.Eye;
-            var does = post?.Does ?? Work.None; People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beat : null));
+            var said = Tale.Seat.Lips(w, a.Id); if (said != null) look = canvas.Eye; var does = post?.Does ?? Work.None; People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Says: said?.Text, Since: said?.Since ?? 0, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beat : null));
         }
     }
 }

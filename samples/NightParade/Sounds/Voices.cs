@@ -30,6 +30,7 @@ internal static class Voices
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
         if (Tale.WayBack.Caller(w, text) is { } mother) return mother;
         if (w.Asides.Voice(text) is { } tree) return tree;
+        if (Tale.Seat.Voice(w, text) is { } fisher) return fisher;
         if (Tale.Evening.Voice(w, text) is { } bather) return bather;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
