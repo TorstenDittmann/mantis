@@ -12,7 +12,7 @@ namespace MantisProject.Coast;
 internal static class Boat
 {
     public const float Half = 3.3f;
-    private static readonly Look Hull = new("cedar", new Wear(.60f, .60f, .10f, .55f) { Uneven = 1, Tint = new(.50f, .43f, .37f, 1) }), Inside = new("cedar", new Wear(.5f, .75f, .05f, .7f) { Uneven = 1, Tint = new(.66f, .57f, .47f, 1) }), Tarred = new("smoked", new Wear(.4f, .35f, .08f, .6f) { Uneven = .9f, Tint = new(.62f, .58f, .54f, 1) });
+    internal static readonly Look Hull = new("cedar", new Wear(.60f, .60f, .10f, .55f) { Uneven = 1, Tint = new(.50f, .43f, .37f, 1) }), Inside = new("cedar", new Wear(.5f, .75f, .05f, .7f) { Uneven = 1, Tint = new(.66f, .57f, .47f, 1) }), Tarred = new("smoked", new Wear(.4f, .35f, .08f, .6f) { Uneven = .9f, Tint = new(.62f, .58f, .54f, 1) });
     /// <summary>Rain that stands in it: brown, still, and a mirror.</summary>
     private static readonly Look Rain = new("ash", default) { Plain = new(new(.020f, .019f, .014f, 1), 0, .04f) };
 
