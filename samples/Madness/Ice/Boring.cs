@@ -50,7 +50,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
     public bool Holds { get; private set; } public bool Seen { get; private set; } public bool Gave { get; private set; }
     /// <summary>Somebody stands there and waits for it.</summary>
     public bool Wanted { get; set; }
-    private float _roll = 1.9f, _rolled = 1.9f; private int _seen; private static readonly Vector3 Lap = new(0, -.12f, -.43f);
+    private float _roll = 1.9f, _rolled = 1.9f; private int _seen; private static readonly Vector3 Lap = new(0, -.10f, -.47f);
     // The side with the marks is toward his eyes.
     private bool Shows { get { double off = _roll + Derrick.Marks - 1.2; off -= Math.Round(off / Math.Tau) * Math.Tau; return Math.Abs(off) < .4; } }
     private int _tick, _in, _turns, _wait; private Vector3 _from; private float _give; private double _low;
@@ -89,7 +89,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
                 rig.Next = 0; rig.Rev += (.45f - rig.Rev) * .05f; float up = Math.Clamp((_in - 12) / 74f, 0, 1); up = up * up * (3 - 2 * up); rig.Yoke = Derrick.Top - Derrick.Rod * (1 - up); if (_in % 24 == 12) world.Say("rope", rig.At(0, 3, 0), Vector3.UnitY, .7f, "drill", "creak"); if (_in == 60) rig.Rev = 0.0f; if (_in == 58) { world.Say("click", rig.Engine, Vector3.UnitY, 1, "drill", "clutch"); } if (_in > 60) { rig.Next = 1; rig.Rev = 0; } if (_in == 62 && Rod == 2) rig.Tube = true; if (_in > 90) { Share = 0; Go(Rod == 2 ? Phase.Core : Phase.Take); } break;
             case Phase.Core:
                 _rolled = _roll; if (!Holds && !Gave) { if (use) { Holds = true; rig.Tube = false; _in = 0; world.Say("knock", rig.At(0, 1.2f, 0), Vector3.UnitY, 1, "hero", "steel"); world.Say("take", rig.At(0, 1.0f, .1f), Vector3.UnitY, 1, "hero", "stone"); } break; }
-                if (Holds) { if (fire) { _roll += .021f; if (_tick % 26 == 0) world.Say("scrape", hero.Eye, -Vector3.UnitY, .12f, "hero", "stone"); } if (Shows && ++_seen > 34) Seen = true; if (use && Wanted && _in > 50) { Holds = false; Gave = true; _in = 0; world.Say("set", hero.Eye, Vector3.UnitY, .5f, "hero", "stone"); } } else if (_in > 40) Go(Phase.Take); break;
+                if (Holds) { if (fire) { _roll += .021f; if (_tick % 26 == 0) world.Say("scrape", hero.Eye, -Vector3.UnitY, .12f, "hero", "stone"); } if (Shows && ++_seen > 34) Seen = true; if (use && Wanted && _in > 50) { Holds = false; Gave = true; _in = 0; world.Say("set", hero.Eye, Vector3.UnitY, .5f, "hero", "stone"); } } else if (_in > 95) Go(Phase.Take); break;
             case Phase.Take:
                 if (rig.Next <= 1 && !use) break; if (rig.Next <= 1) { world.Say("take", rig.At(-.62f, 1.1f, .18f), Vector3.UnitY, 1, "hero", "steel"); _in = 0; } rig.Next = MathF.Min(2, 1.001f + _in / 34f); if (rig.Next >= 2) { world.Say("clatter", rig.At(0, Derrick.Top - Derrick.Rod, 0), Vector3.UnitY, .7f, "hero", "steel"); _turns = 0; _wait = 0; Go(Phase.Screw); } break;
             case Phase.Screw:
@@ -120,7 +120,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
     }
     public override PlayerCommand Guide(World world)
     {
-        var look = Walk.Toward(world, rig.At(0, .25f, .05f)); if (_tick < 40) return look; return Now switch { Phase.Down => look with { Held = Bind > .35f ? PlayerButtons.Aim : Weight < Takes(Rod, Share + .03f) - .10f ? PlayerButtons.Fire : 0 }, Phase.Stuck => look with { Held = PlayerButtons.Aim }, Phase.Core => look with { Held = Holds && !Seen ? PlayerButtons.Fire : 0, Pressed = _tick % 12 == 0 && (!Holds && _in > 40 || Seen && Wanted) ? PlayerButtons.Interact : 0 }, Phase.Take or Phase.Screw => look with { Pressed = _tick % 12 == 0 ? PlayerButtons.Interact : 0 }, _ => look };
+        var look = Walk.Toward(world, rig.At(0, .25f, .05f)); if (_tick < 40) return look; return Now switch { Phase.Down => look with { Held = Bind > .35f ? PlayerButtons.Aim : Weight < Takes(Rod, Share + .03f) - .10f ? PlayerButtons.Fire : 0 }, Phase.Stuck => look with { Held = PlayerButtons.Aim }, Phase.Core => Walk.Toward(world, rig.At(.8f, 1.15f, -3)) with { Held = Holds && !Seen ? PlayerButtons.Fire : 0, Pressed = _tick % 12 == 0 && (!Holds && _in > 40 || Seen && Wanted) ? PlayerButtons.Interact : 0 }, Phase.Take or Phase.Screw => look with { Pressed = _tick % 12 == 0 ? PlayerButtons.Interact : 0 }, _ => look };
     }
 }
 
