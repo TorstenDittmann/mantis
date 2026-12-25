@@ -116,6 +116,8 @@ internal sealed class Wake : Hunt
         ("tadasuke", "speech", "“... a person of few words,” the headman tries, under his breath. “No. A person of great courage.”"),
         ("gonta", "", "“And if it did not work?” “Eat.”")
     ];
+    // The bearer dreams of the tree in which one met him.
+    private static IEnumerable<(string By, string Fact, string Text)> Talks(ProjectGame w) => Talk.Select(t => t.By == "jinbei" && Great.Asides.Dreams(w) is { } dream ? (t.By, t.Fact, dream) : t);
     /// <summary>What everybody knows about the miller. Two of them can not both be right.</summary>
     private static readonly (string By, string Whom, string Text)[] Known =
     [
@@ -139,7 +141,7 @@ internal sealed class Wake : Hunt
         bool closed = id == "tadasuke" && w.Fact("wake.pay") == "paid"; n.Left--; w.Facts["asked." + id] = closed ? "paid" : "1"; string text = closed ? Paid : Known.First(k => k.By == id).Text; w.Speak(text, 170 + text.Length * 2);
     }
     /// <summary>Who says a line at the tables, for the picture of the mouth.</summary>
-    internal static string? Teller(string text) => text == Paid ? "tadasuke" : text == Boy ? "kichi" : Talk.FirstOrDefault(t => t.Text == text).By ?? Known.FirstOrDefault(t => t.Text == text).By;
+    internal static string? Teller(string text) => text == Paid ? "tadasuke" : text == Boy ? "kichi" : text.Contains("in his sleep") ? "jinbei" : Talk.FirstOrDefault(t => t.Text == text).By ?? Known.FirstOrDefault(t => t.Text == text).By;
     private static Guest[] Everybody() =>
     [
         new("gonta", -4.0f, 2.75f, true, .25f), new("sada", -2.6f, 2.75f, true, .35f), new("otama", -.5f, 2.95f, false), new("genzo", 1.1f, 2.75f, true), new("jinbei", -1.4f, -2.75f, true, 1), new("suma", .6f, -2.75f, true),
@@ -268,7 +270,7 @@ internal sealed class Wake : Hunt
         }
         if (n.Eyes >= 4) { Hush(w); return; }
         // Talk goes on, and it carries about three steps.
-        if (w.VoiceTicks == 0 && n.Ticks > 200 && ++n.Wait > 70) foreach (var (by, fact, text) in Talk) if (!n.Heard.Contains(text) && n.Guests.First(g => g.Id == by) is { Knows: false } g && Far(g.Feet, h.Feet) < 3.7f) { n.Heard.Add(text); n.Wait = 0; if (fact != "") w.Facts["heard." + fact] = "1"; w.Speak(text, 150 + text.Length * 2); break; }
+        if (w.VoiceTicks == 0 && n.Ticks > 200 && ++n.Wait > 70) foreach (var (by, fact, text) in Talks(w)) if (!n.Heard.Contains(text) && n.Guests.First(g => g.Id == by) is { Knows: false } g && Far(g.Feet, h.Feet) < 3.7f) { n.Heard.Add(text); n.Wait = 0; if (fact != "") w.Facts["heard." + fact] = "1"; w.Speak(text, 150 + text.Length * 2); break; }
     }
 
     // ---------------------------------------------------------------- the hands

@@ -102,6 +102,7 @@ public sealed partial class ProjectGame
             float straight = Dot(Unit(to), Hunter.Sight);
             if (straight > near) (best, near) = (h, straight);
         }
+        if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
         foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h);
         if (Here?.Id == "momiji") foreach (var h in Tale.Town.Handles(this)) Try(h);
