@@ -14,9 +14,11 @@ internal static class Town
     /// <summary>Points of the street, in the measures of <see cref="Wake.On"/>: along it into the town, and to the right.</summary>
     public static Vector3 Board(float along = 0, float up = 1.45f) => Wake.On(13.3f + along, 4.6f, up);
     public static Vector3 Suma => Wake.On(2.6f, -4.1f);
-    public static Vector3 Head => Wake.On(38.5f, -1.6f);
+    public static Vector3 Head => Wake.On(38.4f, -1.6f);
     public static Vector3 Tea => Wake.On(9.6f, 4.0f);
     public static Vector3 Smith => Wake.On(-27, -3.6f);
+    /// <summary>Where one knocks.</summary>
+    public static Vector3 Knock(bool suma) => Ground.On((suma ? Suma : Head) - Scale(Out(suma), .6f), 1.3f);
     /// <summary>The way out of the door of Granny Suma, or of the headman, whose house closes the street.</summary>
     public static Vector3 Out(bool suma) => suma ? Right(Wake.Along) : Scale(Wake.Along, -1);
 
@@ -128,8 +130,8 @@ internal sealed class Homecoming : Hunt
     {
         var n = Of(w); if (n.Old is not { } old || n.Door != "") yield break;
         if (!n.With) { yield return new("home.with", old.Feet + new Vector3(0, 1.35f, 0), "Walk with her", g => Of(g).With = true) { Reach = 2.8f }; yield break; }
-        if (Far(old.Feet, Town.Suma) < 5) yield return new("home.suma", Ground.On(Town.Suma, 1.3f), "Knock for her", g => Knock(g, "suma")) { Reach = 2.6f };
-        if (Far(old.Feet, Town.Head) < 5) yield return new("home.head", Ground.On(Town.Head, 1.3f), "Knock for her", g => Knock(g, "head")) { Reach = 2.6f };
+        if (Far(old.Feet, Town.Suma) < 5) yield return new("home.suma", Town.Knock(true), "Knock for her", g => Knock(g, "suma")) { Reach = 2.6f };
+        if (Far(old.Feet, Town.Head) < 5) yield return new("home.head", Town.Knock(false), "Knock for her", g => Knock(g, "head")) { Reach = 2.6f };
     }
     private static void Knock(ProjectGame w, string door) { Of(w).Door = door; w.Cue("wood", door == "suma" ? Town.Suma : Town.Head, .9f); }
 
@@ -146,31 +148,24 @@ internal sealed class Homecoming : Hunt
         }
         PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.9f ? Walk(at) : Look(at, w.Offer?.Id == id && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         if (n.Old is not { } old || n.Door != "") return default; if (!n.With) return Use_("home.with", old.Feet + new Vector3(0, 1.35f, 0));
-        if (Far(old.Feet, h.Feet) > 6) return default; return n.Pick switch { 0 => Use_("home.suma", Ground.On(Town.Suma, 1.3f)), 1 => Use_("home.head", Ground.On(Town.Head, 1.3f)), _ => Walk(Wake.On(-26, 0)) };
+        if (Far(old.Feet, h.Feet) > 6) return default; return n.Pick switch { 0 => Use_("home.suma", Town.Knock(true)), 1 => Use_("home.head", Town.Knock(false)), _ => Walk(Wake.On(-26, 0)) };
     }
 }
 
-/// <summary>The board under the eave: posts, a small roof, and strips of paper that move a little.</summary>
+/// <summary>Homes builds the board under the eave of the teahouse and the old strips on it. The papers that somebody can take away hang in the gap between them.</summary>
 internal static class TownPicture
 {
-    private static readonly Dictionary<string, Mesh> Made = [];
-    private static Mesh Make(string name, Func<Mesh> make) => Made.TryGetValue(name, out var known) ? known : Made[name] = make();
+    private static Mesh? _paper, _nail, _ink;
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 140)) return; var u = Wake.Along; var back = Right(u); var foot = Town.Board(0, 0);
-        void Put(Mesh mesh, Vector3 at, float turn = 0) => canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateRotationZ(turn) * Matrix4x4.CreateRotationY(MathF.Atan2(-u.Z, u.X)) * Matrix4x4.CreateTranslation(foot + Vector3.Transform(at, Matrix4x4.CreateRotationY(MathF.Atan2(-u.Z, u.X)))), Vector4.One)]));
-        // Along the street is X, and the back of the board is Z.
-        var post = Make("post", () => Matter.Dress(Solid.RoundedBox(new(.10f, 2.25f, .10f), .012f, 2).Mesh, Matter.Of("cedar", new Wear(.5f, .8f, .3f)), 3, true)); foreach (float x in (float[])[-1.0f, 1.0f]) Put(post, new(x, 1.0f, .10f));
-        for (int i = 0; i < 5; i++) { int k = i; Put(Make("plank" + i, () => Matter.Dress(Solid.RoundedBox(new(1.94f, .195f, .026f), .006f, 2).Mesh, Matter.Of("cedar", new Wear(.35f, .6f)), k * 5)), new(.004f * (i % 2), .96f + i * .20f, .055f + .003f * (i % 3))); }
-        foreach (int s in (int[])[-1, 1]) canvas.Scene.Batches.Add(new(Make("roof", () => Matter.Dress(Solid.RoundedBox(new(2.4f, .035f, .42f), .008f, 2).Mesh, Matter.Of("cedar", new Wear(.7f, .9f, .6f)), 12)), [new(Matrix4x4.CreateRotationX(s * .42f) * Matrix4x4.CreateRotationY(MathF.Atan2(-u.Z, u.X)) * Matrix4x4.CreateTranslation(foot + new Vector3(0, 2.18f, 0) + back * (.10f + s * .175f)), Vector4.One)]));
-        float wind = canvas.Time; (float X, float Up, int Age)[] papers = [(-.62f, 1.62f, 2), (-.36f, 1.30f, 1), (.40f, 1.58f, 0), (.66f, 1.28f, 0), (-.10f, 1.66f, 2), (.16f, 1.18f, 2)];
-        foreach (var (x, up, age) in papers) Paper(x, up, age); if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(0, 1.46f, 0);
-        if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(-.10f, 1.80f, 0);
-        void Paper(float x, float up, int age)
+        if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 90)) return;
+        if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(.02f, 1.36f, .03f); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(.22f, 1.40f, -.05f);
+        void Paper(float x, float up, float lean)
         {
-            var sheet = Make("paper" + age, () => Matter.Dress(Solid.RoundedBox(new(age == 2 ? .10f : .135f, age == 2 ? .20f : .30f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.2f + .3f * age, .4f) { Tint = age == 2 ? new(.80f, .80f, .78f, .8f) : new(.92f, .84f, .66f, .9f) }), age)); float turn = .05f * MathF.Sin(x * 37) + .012f * MathF.Sin(wind * 2.1f + x * 9);
-            Put(sheet, new(x, up, .036f), turn); if (age == 2) return; int lines = 3;
-            for (int i = 0; i < lines; i++) Put(Make("ink" + i, () => Solid.Text("山水夜"[i].ToString() + "", Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .055f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f))), new(x, up + .055f - i * .068f, .0345f), turn + MathF.PI * 0);
+            _paper ??= Matter.Dress(Solid.RoundedBox(new(.150f, .34f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.15f, .3f) { Tint = new(.95f, .88f, .70f, .9f) })); _nail ??= Matter.Dress(Solid.Sphere(.006f, 10, 8).Mesh, Matter.Of("castiron", new Wear(.6f, .5f)));
+            _ink ??= Solid.Text("水車", Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .085f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f));
+            var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X), sway = lean + .010f * MathF.Sin(canvas.Time * 1.9f + x * 20); var at = Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)); void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]));
+            Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); if (lean > 0) Put(_ink, Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .02f, -.0014f));
         }
     }
 }
