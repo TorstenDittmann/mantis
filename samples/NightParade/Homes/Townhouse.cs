@@ -121,8 +121,10 @@ internal sealed class Townhouse(int seed, Opening[] front)
         });
     }
 
+    /// <summary>The bay behind which somebody always sits up late, or none.</summary>
+    public int Awake = -1;
     /// <summary>In a third of the rooms nobody sits. Lamp oil is dear.</summary>
-    private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); return Dice((int)Round(at.X * 10) + 57) < .36f; }
+    private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); if (Awake >= 0 && Abs(at.X + X - Awake * Ken) < .3f) return false; return Dice((int)Round(at.X * 10) + 57) < .36f; }
     /// <summary>Paper that has a lamp behind it at night.</summary>
     private void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {
