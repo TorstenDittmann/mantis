@@ -13,7 +13,7 @@ namespace MantisProject.Pass;
 internal static class Breath
 {
     internal sealed class Cloud(Vector3 at, Vector3 way, long tick, float much) { public readonly Vector3 At = at, Way = way; public readonly long Tick = tick; public readonly float Much = much; public long Froze = -1; }
-    private sealed class Now { public readonly List<Cloud> Clouds = []; public int Waits = 120, Held, Spent; }
+    private sealed class Now { public readonly List<Cloud> Clouds = []; public int Waits = 120, Held, Spent, Count; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
@@ -27,9 +27,11 @@ internal static class Breath
     /// <summary>Whether one has to breathe for a moment before one can hold it again.</summary>
     public static bool Spent(ProjectGame w) => Of(w).Spent > 0;
     /// <summary>You breathe out now.</summary>
-    public static void Out(ProjectGame w, float much) { var n = Of(w); n.Waits = 200; n.Held = 0; var h = w.Hunter; n.Clouds.Add(new(h.Eyes - new Vector3(0, .10f, 0) + Scale(h.Sight, .22f), h.Sight, w.Tick, much)); }
+    public static void Out(ProjectGame w, float much) { var n = Of(w); n.Waits = 200; n.Held = 0; n.Count++; var h = w.Hunter; n.Clouds.Add(new(h.Eyes - new Vector3(0, .10f, 0) + Scale(h.Sight, .22f), h.Sight, w.Tick, much)); }
     /// <summary>The middle of the last cloud, if it still stands in the air.</summary>
     public static Vector3? Last(ProjectGame w) => Of(w).Clouds is { Count: > 0 } all ? Middle(all[^1], 40) : null;
+    /// <summary>How often you have breathed out here, and how large the last cloud was.</summary>
+    public static int Count(ProjectGame w) => Of(w).Count; public static float Much(ProjectGame w) => Of(w).Clouds is { Count: > 0 } all ? all[^1].Much : 0;
     /// <summary>All clouds that still hang there, and how warm each is.</summary>
     public static IEnumerable<(Vector3 At, float Warm, Cloud Of)> Hanging(ProjectGame w) { float life = Life(w); foreach (var c in Of(w).Clouds) if (c.Froze < 0) yield return (Middle(c, w.Tick - c.Tick), c.Much * (1 - (w.Tick - c.Tick) / life), c); }
     /// <summary>Everything that hangs near this place becomes snow and falls. Returns how large the largest cloud was.</summary>
@@ -38,9 +40,9 @@ internal static class Breath
 
     public static void Tick(ProjectGame w)
     {
-        var n = Of(w); float life = Life(w); n.Clouds.RemoveAll(c => w.Tick - c.Tick > life || c.Froze >= 0 && w.Tick - c.Froze > Falls); if (Skies.Air.Over(w, w.Hunter.Feet).White < .5f || w.Reading) return; var h = w.Hunter;
+        var n = Of(w); float life = Life(w); n.Clouds.RemoveAll(c => w.Tick - c.Tick > life || c.Froze >= 0 && w.Tick - c.Froze > Falls); if (Skies.Air.Over(w, w.Hunter.Feet).White < .5f && !Tale.Parade.Cold(w) || w.Reading) return; var h = w.Hunter;
         if (n.Spent > 0) n.Spent--;
-        if (ColdWater.Hunts(w) && h.Crouched && n.Spent == 0 && h.Act is not (Blade.Act.Down or Blade.Act.Thrown or Blade.Act.Reel))
+        if ((ColdWater.Hunts(w) || Tale.Parade.Cold(w)) && h.Crouched && n.Spent == 0 && h.Act is not (Blade.Act.Down or Blade.Act.Thrown or Blade.Act.Reel))
         {
             if (++n.Held == 1) w.Cue("breath-hold", h.Eyes, 1); if (n.Held > Most * .7f) h.Shake = MathF.Max(h.Shake, .5f * (n.Held - Most * .7f) / (Most * .3f));
             if (n.Held >= Most) { Out(w, Large); n.Spent = 150; w.Cue("breath-burst", h.Eyes, 1); } return;
