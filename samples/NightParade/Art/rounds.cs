@@ -216,6 +216,45 @@ if (args is ["boat"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["hook"])
+{
+    // The boat hook: both hands, a lantern at the bow, a long thrust, and a pull that brings the boat to the pier.
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var w = new ProjectGame { Staged = "skiff:out@13" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var boat = MantisProject.Coast.Skiff.Of(w); var h = w.Hunter;
+    void Go(int ticks, PlayerButtons press = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(Held: press, Pressed: i == 0 ? press : 0)); } void Use(string id) => MantisProject.Coast.Skiff.Handles(w).First(x => x.Id == id).Use(w);
+    void At(System.Numerics.Vector3 to) { var d = to - h.Eyes; h.Yaw = Math.Atan2(-d.X, -d.Z); h.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)); }
+    Go(60); Use("skiff.hook"); Go(40); Is("the hook is in both hands, and the lantern hangs at the bow", h.Hook.Out && h.Lamp.Hung && Exact.Far(h.Lamp.At, h.Feet) > 2); Go(1, PlayerButtons.Fire); Is("the sword stays away", h.Act == Act.Ready && h.Hook.Does == Hooks.Thrusts); float reach = 0; for (int i = 0; i < 34; i++) { Go(1); if (h.Hook.Does != Hooks.Rests) reach = MathF.Max(reach, System.Numerics.Vector3.Distance(h.Eyes, h.Hook.Pole(h.Hook.Ticks).Tip)); }
+    Is($"it reaches {reach:F2} m", reach is > 2.3f and < 2.7f); Use("skiff.pull"); Go(16); Is("whoever pulls on the rope has laid it down first", !h.Hook.Out && boat.Pulling > 0 && !h.Lamp.Hung && h.Lamp.Yours); Go(60);
+    int pulls = 0; while (boat.Out > 4.0f && !boat.Tied && pulls++ < 60) { Use("skiff.pull"); Go(46); } Is($"{pulls} pulls on the rope bring it near, {boat.Out:F1} m", !boat.Tied); for (int i = 0; i < 90; i++) w.StepCommand(new(MoveY: 1)); 
+    Use("skiff.hook"); Go(40); int caught = 0, tries = 0; while (!boat.Tied && tries++ < 12) { At(MantisProject.Coast.Skiff.Post); for (int i = 0; i < 60; i++) { w.StepCommand(new(MoveY: i < 14 ? 1 : 0, Held: i == 0 ? PlayerButtons.Aim : 0, Pressed: i == 0 ? PlayerButtons.Aim : 0)); if (i == 20 && h.Hook.Has == "pier") caught++; } Console.WriteLine($"try {tries}: {h.Hook.Has} boat {boat.Out:F2} m, point {System.Numerics.Vector3.Distance(h.Hook.Pole(0).Tip, MantisProject.Coast.Skiff.Post):F2} m"); }
+    Is($"the hook brings it to the post in {tries} strokes, {caught} of them held", boat.Tied && caught > 0); Go(200); Use("skiff.out"); Go(60); Is("on the pier one has the sword and the lantern again, and the hook lies in the boat", !h.Hook.Out && h.Lamp.Yours && !boat.Aboard); Go(12, PlayerButtons.Fire); Is("and the sword cuts", h.Act != Act.Ready);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["knocks"])
+{
+    // Those who ask for a ladle have got a whole one, or no answer. What becomes of the boat, by what the hands do.
+    foreach (string gives in new[] { "whole", "silent" }) foreach (string does in new[] { "nothing", "bail", "hook .3", "hook .6", "hook .9", "bail and hook .6" })
+    {
+        var ends = new List<string>(); for (int seed = 0; seed < 4; seed++)
+        {
+            var w = new ProjectGame { Staged = gives == "whole" ? "skiff:out:whole@20.2" : "skiff:out@20.2" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var boat = MantisProject.Coast.Skiff.Of(w); var knocks = MantisProject.Coast.Knocks.Of(w); var h = w.Hunter; var dice = new Random(seed + 5); int began = -1; float full = 0; string end = "goes on"; float skill = does.Contains("hook") ? float.Parse(does[^2..], System.Globalization.CultureInfo.InvariantCulture) : 0; int waits = 0, strokes = 0;
+            for (int i = 0; i < 60 * 200; i++)
+            {
+                if (knocks.Now == MantisProject.Coast.Knocks.Part.Asks && gives == "whole") MantisProject.Coast.Knocks.Handles(w).FirstOrDefault(x => x.Id == "ladle.give")?.Use(w);
+                bool pours = knocks.Now == MantisProject.Coast.Knocks.Part.Pours; if (pours && began < 0) began = i; var press = PlayerButtons.None; double on = 0;
+                void Use(string id) => MantisProject.Coast.Skiff.Handles(w).FirstOrDefault(x => x.Id == id)?.Use(w);
+                if (began >= 0 && !boat.Aboard) { end = $"sinks after {(i - began) / 60} s"; break; } if (began >= 0 && !pours) { end = $"they go after {(i - began) / 60} s"; break; }
+                if (pours && !boat.Busy) { full = MathF.Max(full, boat.Full);
+                    if (does.StartsWith("bail") && (skill == 0 || boat.Full > .45f || h.Hook.Change == 0 && !h.Hook.Out && boat.Full > .25f)) { if (h.Hook.Change == 0) Use("skiff.bail"); }
+                    else if (skill > 0 && h.Hook.Change == 0) { if (!h.Hook.Out) Use("skiff.hook"); else if (--waits <= 0 && h.Hook.Does == Hooks.Rests) { var all = knocks.Up().Select(p => boat.To(p)).OrderBy(p => Exact.Far(p, h.Feet)).ToList(); if (all.Count > 0) { var d = all[0] - h.Eyes; float off = (1 - skill) * .45f; h.Yaw = Math.Atan2(-d.X, -d.Z) + off * (dice.NextDouble() * 2 - 1); h.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)) + off * (dice.NextDouble() * 2 - 1); press = gives == "whole" ? PlayerButtons.Aim : PlayerButtons.Fire; waits = (int)(12 + 60 * (1 - skill)); strokes++; } } } }
+                w.StepCommand(new(MoveY: on, Held: press, Pressed: press));
+            }
+            ends.Add($"{end}, {full:P0} full, {strokes} strokes for {knocks.Taken}");
+        }
+        Console.WriteLine($"{gives,-7}{does,-18}{string.Join(" | ", ends)}");
+    }
+    return 0;
+}
 if (args is ["slide"])
 {
     // Wet ground: a cut out of a run slides on and reaches further, a short stand before it takes that away, and a sidestep goes a little further.
@@ -458,7 +497,7 @@ if (args is ["hour", ..])
             (event_, last) = (g.Tick, what + " " + value); Console.WriteLine($"{At(g.Tick)} {g.Tick,6} {g.Hour,4:F1}h {what,-7} {value}   [{g.Hunter.Feet.X:F0},{g.Hunter.Feet.Z:F0}]");
         }
         See("chapter", g.Chapter.ToString()); See("place", g.Arrived?.Id ?? ""); See("line", g.LineTicks > 0 ? g.Line : ""); See("voice", g.VoiceTicks > 0 ? g.Voice : ""); See("foe", g.Rival == null ? "" : g.Rival.GetType().Name + " is there");
-        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("lights", g.Fact("lights")); See("bowl", g.Fact("night.bowl")); See("eel", MantisProject.Tale.Trap.Of(g).State); See("bed", MantisProject.Tale.WayBack.Shown(g) ? "the cucumbers" : ""); See("meal", MantisProject.Yokai.Otama.Of(g).Meal is { } meal ? $"{meal.Now} {meal.Bites}" : ""); See("knock", g.Fact("night.knock")); See("dog", g.Chapter != Chapter.Litter || g.Dog.Mood != MantisProject.Hounds.Dogs.Bars ? "" : g.Smell != ProjectGame.Nose.Leaves ? "runs from what fell on the roof" : g.Dog.Holds ? "holds its breath" : g.SmellTicks >= 620 ? "hears something above" : "comes to the bars"); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
+        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("lights", g.Fact("lights")); See("bowl", g.Fact("night.bowl")); See("fox", MantisProject.Hounds.Vixen.Of(g).Now is MantisProject.Hounds.Vixen.Does.Hunts ? "" : MantisProject.Hounds.Vixen.Of(g).Now.ToString()); See("road", MantisProject.Hounds.Roadside.Of(g).News); See("eel", MantisProject.Tale.Trap.Of(g).State); See("bed", MantisProject.Tale.WayBack.Shown(g) ? "the cucumbers" : ""); See("meal", MantisProject.Yokai.Otama.Of(g).Meal is { } meal ? $"{meal.Now} {meal.Bites}" : ""); See("knock", g.Fact("night.knock")); See("dog", g.Chapter != Chapter.Litter || g.Dog.Mood != MantisProject.Hounds.Dogs.Bars ? "" : g.Smell != ProjectGame.Nose.Leaves ? "runs from what fell on the roof" : g.Dog.Holds ? "holds its breath" : g.SmellTicks >= 620 ? "hears something above" : "comes to the bars"); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
         See("brook", g.Asides.Now is MantisProject.Great.Asides.Does.Waits or MantisProject.Great.Asides.Does.Gone ? "" : g.Asides.Now == MantisProject.Great.Asides.Does.Washes && MantisProject.Exact.Far(g.Hunter.Feet, MantisProject.Great.Asides.Bank) > 34 ? "" : g.Asides.Now.ToString());
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
