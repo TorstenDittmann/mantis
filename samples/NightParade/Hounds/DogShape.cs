@@ -9,7 +9,9 @@ internal static class DogShape
 
     public static void Draw(Canvas canvas, Dog dog)
     {
-        if (canvas.Sees(dog.Feet, 1, 160)) Sights.GetValue(dog.Motion, m => new(m)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        if (!canvas.Sees(dog.Feet, 1, 160)) return;
+        // In the crown of the cedar the moon shines straight on it. Its coat is damp from the mist there, or it would be white like a toy.
+        var sight = Sights.GetValue(dog.Motion, m => new(m)); sight.Wet = dog.Mood == Dogs.Taken ? .35f : 0; sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend);
     }
 
     public static void Shows()
