@@ -29,6 +29,9 @@ internal abstract class Chapter(int number, string name, string title, string ca
     public abstract Beat[] Beats { get; }
     /// <summary>New places for a new visit. They lay their ground, walls and rooms, and draw them.</summary>
     public abstract Place[] Places();
+    /// <summary>The ground a beat is played on. When it changes from one beat to the next, the level is left for good and <see cref="Places"/> is asked again, with the new name in <see cref="Here"/>. The picture is dark meanwhile.</summary>
+    public virtual string Ground(string beat) => "";
+    public string Here { get; set; } = "";
     /// <summary>Who and what is there whichever beat begins. Look at <see cref="World.Facts"/> for what has already happened.</summary>
     public virtual void Set(World world) { }
     public virtual void Tick(World world) { }
