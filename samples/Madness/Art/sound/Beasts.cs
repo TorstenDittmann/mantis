@@ -144,6 +144,17 @@ static class Beasts
         book.Takes("it_bursts", 4, (k, d) => Rows(2.2, (T(217328, .08, 1.5).Speed(.45).Even(), 1, 0), (T(587269, .2, 2.4).Speed(d.Between(.7, .9)).Even(), .9, .02), (T(258195, 0, 1).Speed(.7).Low(300).Even(), .7, 0), (Wet(d, 1.6, .55).Shape(t => 1 - t / 1.6), .7, .3)), -11, 5);
         book.Takes("it_whimpers", 5, (k, d) => Stolen(d, 542008, .15, .65, .8 + .1 * k, 1.5).Swell(.15, .7).Low(3000), -21);
         // One breath of something as wide as the tunnel.
+        // A feeler before the face, six seconds: three pulls of wet skin, a lid that comes unstuck, almost nothing, and gone. Every time is that of the arm itself.
+        book.Takes("it_feels", 3, (k, d) =>
+        {
+            var y = Dsp.New(6.1); double[] Skin(double from, double speed, double length) => T(new[] { 456806, 456806, 540301 }[k], from + (k == 1 ? 1.1 : 0), length * speed).Speed(speed).High(160).Even(0, .5);
+            foreach (var (at, length, gain) in new[] { (0.0, .62, .75), (.66, .55, .9), (1.25, .5, 1.0) }) y.Mix(Skin(1 + 2.3 * at, .55, length).Swell(.7 * length, .08), at, gain).Mix(T(455551, .4 + at, length * .5).Speed(.5).High(220).Even().Swell(.8 * length, .06), at, .45);
+            y.Mix(T(589538, .02, .4).Speed(.62).Even(), 2.1, .85).Mix(T(589538, .06, .3).Speed(.9).Low(5000).Even(), 2.27, .45).Mix(Wet(d, .5, .5).Shape(t => 1 - t / .5), 2.2, .4);
+            double when = 2.75; while (when < 4.55) { y.Mix(T(589538, .02, .12).Speed(d.Between(1.3, 2)).Low(4200).Even(), when, d.Between(.05, .13)); when += d.Between(.22, .6); }
+            y.Mix(T(474647, 14.2 + 2.9 * k, .95).Speed(.5).Low(1300).Even(0, .4).Swell(.9, .8), 2.75, .16);
+            y.Mix(Skin(7, .95, .95).Swell(.12, .75), 4.7, .85).Mix(T(455551, 1.6, .9).Speed(1.0).High(200).Even(0, .3).Swell(.05, .7), 4.72, .4);
+            return y.Fade(.01, .15);
+        }, -27);
         book.Takes("it_breathes", 4, (k, d) => Rows(4.6, (T(474647, 14.2 + 2.9 * k, 2.2).Speed(.42).Low(1500).Even(0, .4), .9, 0), (T(455551, .4, 1.4).Speed(.35).Even(0, .4), .4, .2), (Pipes.Play(Pipes.Jar.Read(), 42.4, 4, t => Pipes.Home - 24 - 2 * Sin(PI * t / 4)).Even().Swell(1.4, 1.8), .35, .1)), -21);
         book.Takes("it_crushes", 4, (k, d) => Rows(3, (T(258195, 0, 2.5).Speed(d.Between(.8, .95)).Even(), 1, 0), (T(569503, 0, 1).Speed(.6).Even(), .7, 0), (T(569502, 0, 1).Speed(.5).Even(), .6, .12), (T(217328, .08, 1).Speed(.45).Even(), .8, .05), (T(513236, .4 * k, 1.6).Speed(.7).Even(), .4, .3)), -10, 5);
     }

@@ -38,6 +38,7 @@ internal sealed class Weather(Takes takes)
         bool black = phase == Phase.Play && world.Role is Shut; if (black) _hold = 0; if (black || world.Cues.Exists(c => c.Name == "first")) _silent = -1;
         if (_silent >= 0 && ++_silent == 60 * 7 && phase == Phase.Play) { _silent = -1; Now.Add(("first_step", _behind, .6f, 1)); }
         foreach (var cue in world.Cues) if (cue.Name == "hush" && cue.Who == null) _hush = (int)(60 * MathF.Max(1, cue.Strength)); // The lamps go out, and for two seconds the canvas does not move either.
+        if (world.Cues.Exists(c => c.Name == "feel")) _hush = Math.Max(_hush, 60 * 6);
         foreach (var cue in world.Cues) if (cue.Name == "dark" && cue.Who == "tent") (_hush, _hold) = (Math.Max(_hush, 130), .1f);
         if (_hush > 0) _hush--; float rests = world.Role is OnTable ? .3f : 1; _hold += ((_hush > 0 ? .06f : rests) - _hold) * (_hush > 0 ? .04f : .008f);
         // A storm that never lets go is only noise. Between two gusts it falls back, and one hears what else is out there.

@@ -38,7 +38,7 @@ internal sealed class Lives
             if (_tick >= next && !being.Dead) { next = kind == "Person" && being.Doing == "lift" ? _tick + 170 + (int)(Chance() * 260) : _tick + 420 + (int)(Chance() * 900); if (far < 40) Idle(world, being, kind, life); }
             _seen[being.Id] = (being.Feet, walked, being.Foe, next);
         }
-        if (it != null) { float near = Math.Clamp(1 - itFar / 140, 0, 1), roll = Math.Clamp(it.Speed / 7, .15f, 1); foreach (var cue in world.Cues) if (cue.Name == "grip" && cue.Who == it.Id) _pull = 1; if (world.Cues.Exists(c => c.Name == "blast" && c.Who == "charge")) _dumb = 75; if (_dumb > 0) { _dumb--; _pull = 1.4f; } _pull *= .93f;
+        if (it != null) { float near = Math.Clamp(1 - itFar / 140, 0, 1), roll = Math.Clamp(it.Speed / 7, .15f, 1); foreach (var cue in world.Cues) if (cue.Name == "grip" && cue.Who == it.Id) _pull = 1; if (world.Cues.Exists(c => c.Name == "blast" && c.Who == "charge")) _dumb = 75; if (world.Cues.Exists(c => c.Name == "feel")) (_dumb, _breath) = (330, 330); if (_dumb > 0) { _dumb--; _pull = 1.4f; } _pull *= .93f;
             // It gives way for an instant when an arm strikes, so that the strikes stand out of the rolling.
             float give = MathF.Max(0, 1 - .7f * _pull); Loop("it_weight", "it_weight", it.Feet + new Vector3(0, 1.5f, 0), .11f * roll * give, .8f + .3f * roll, 6, 160); Loop("it_wet", "it_wet", it.Head, .28f * near * give, .9f + .2f * roll, 4, 50); Loop("it_throats", "it_throats", it.Head, (.05f + .16f * near) * give, 1, 6, 120); danger = MathF.Max(danger, near); }
         if (shed != null) Loop("shed", "shed_crawls", shed.Head, shed.Speed > .2f ? .8f : .25f, 1, 3, 30);
