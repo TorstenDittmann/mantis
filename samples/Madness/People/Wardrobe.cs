@@ -546,7 +546,7 @@ internal static class Wardrobe
             var p = points[i].Position; if (p.Y > nose - .005f || p.Y < nose - .15f || Abs(p.X) > .12f || near.At(p) is not (>= 0 and var k)) continue; var skin = outer[k];
             float off = Vector3.Dot(p - skin.Position, skin.Normal); if ((p - skin.Position).LengthSquared() < .0016f && off < .005f) points[i] = points[i] with { Position = p + skin.Normal * ((.005f - off) * Smooth((off + .014f) / .008f)) }; // What lies deep in the jaw stays there, where nobody sees it.
         }
-        return new(cloth.Name, new Mesh(points, cloth.Mesh.Indices), [.. cloth.Palette], [.. cloth.Palette.Select(j => Undo(Bind[j]))], [.. cloth.Influences]);
+        return new(cloth.Name, new Mesh(points, [.. cloth.Mesh.Indices]) /* his own, because he may leave the memory before the coat */, [.. cloth.Palette], [.. cloth.Palette.Select(j => Undo(Bind[j]))], [.. cloth.Influences]);
     }
     private static SkinPart Remapped(SkinPart part, SkinnedModel of, Mesh mesh)
     {

@@ -10,7 +10,7 @@ namespace MantisProject;
 internal static class Thrift
 {
     private static readonly bool Never = Environment.GetEnvironmentVariable("MAD_THRIFT") == "0"; internal static bool Off { get; set; } = Never;
-    private const int Worth = 1500, Whole = 24000, Levels = 17; private const float Finest = .00125f;
+    private const int Worth = 1500, Least = 200, Whole = 24000, Levels = 17; private const float Finest = .00125f;
     // Order is null once the net has left the memory. Its pieces then have all they will ever have.
     private sealed class Net { public required object Of; public uint[]? Order; public int Seen; public float Size; public bool Leaves; public Joint? Points; public Piece[]? Pieces; public Job<Piece[]>? Cutting; }
     // Own is the net of a piece alone, and null for a piece that is the whole. A level that saves nothing is None.
@@ -92,7 +92,7 @@ internal static class Thrift
 
     private static void One(in Batch batch, Vector3 eye, float pixel)
     {
-        var mesh = batch.Mesh; bool darkens = (batch.Passes & RenderPass.Shadow) != 0; if (mesh.IndexCount / 3 < Worth && !darkens) { Out.Add(batch); return; }
+        var mesh = batch.Mesh; bool darkens = (batch.Passes & RenderPass.Shadow) != 0; bool light = mesh.IndexCount / 3 < Least || (long)mesh.IndexCount / 3 * batch.Instances.Length < Worth; if (light && !darkens) { Out.Add(batch); return; }
         // How near is the nearest of them, and how large the largest?
         var blocks = InstanceBlocks.Of(batch); Vector3 low = blocks.Min(0), high = blocks.Max(0); for (int i = 1; i < blocks.Count; i++) (low, high) = (Vector3.Min(low, blocks.Min(i)), Vector3.Max(high, blocks.Max(i)));
         float far = Vector3.Distance(eye, Vector3.Clamp(eye, low, high)), scale = 0; foreach (ref readonly var at in batch.Instances.AsSpan()) scale = MathF.Max(scale, MathF.Max(Row(at.Model.M11, at.Model.M12, at.Model.M13), MathF.Max(Row(at.Model.M21, at.Model.M22, at.Model.M23), Row(at.Model.M31, at.Model.M32, at.Model.M33))));
@@ -100,7 +100,7 @@ internal static class Thrift
         var net = Find(mesh); if (net == null) { net = Meet(mesh, 12); if (net == null) { Out.Add(batch); return; } }
         // The host still draws what is dropped here into the picture. Close to a lamp even a cord throws a large shadow.
         if (darkens && net.Size * scale * 12 < Lamp(low, high) && net.Size * scale < far * pixel * 1.5f) { if (batch.Passes == RenderPass.Shadow) return; Out.Add(batch with { Passes = RenderPass.Color }); return; }
-        if (mesh.IndexCount / 3 < Worth || net.Seen++ < 2 && !_waits || mesh.Maps is { Alpha: not AlphaMode.Opaque } or { DoubleSided: true }) { Out.Add(batch); return; }
+        if (light || net.Seen++ < 2 && !_waits || mesh.Maps is { Alpha: not AlphaMode.Opaque } or { DoubleSided: true }) { Out.Add(batch); return; }
 
         // Whatever bends in a shader of its own may leave its box, so it goes as one piece.
         bool cuts = batch.Instances.Length == 1 && batch.Bounds == null && mesh.Skin == null && mesh.Shading?.Shader.Vertex == null && mesh.IndexCount / 3 >= Whole && net.Size * scale > 6;
@@ -110,7 +110,7 @@ internal static class Thrift
         {
             var part = batch; float away = far; var order = piece.Order; var (a, b) = (low, high);
             if (cuts && net.Pieces.Length > 1) { (a, b) = Box(piece.Low, piece.High, batch.Instances[0].Model); part = batch with { Bounds = new(a, b) }; away = Vector3.Distance(eye, Vector3.Clamp(eye, a, b)); }
-            bool shows = (batch.Passes & RenderPass.Color) != 0; Mesh plain = shows ? Fewer(net, piece, mesh, away * pixel / scale, false) : mesh, dark = darkens ? Fewer(net, piece, mesh, (Math.Clamp(Lamp(a, b) * .03f, .002f, .02f) + away * pixel * 4) / scale, true) : mesh;
+            bool shows = (batch.Passes & RenderPass.Color) != 0; Mesh plain = shows ? Fewer(net, piece, mesh, away * pixel / scale, false) : mesh, dark = darkens ? Fewer(net, piece, mesh, (Math.Clamp(Lamp(a, b) * .045f, .002f, .02f) + away * pixel * 4) / scale, true) : mesh;
             if (dark.IndexCount == 0) { if (shows) Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); }
             else if (darkens && dark.IndexCount < plain.IndexCount * .7f && shows) { Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); Out.Add(part with { Mesh = Over(piece, mesh, dark, 1), Passes = RenderPass.Shadow }); }
             else Out.Add(part with { Mesh = Over(piece, mesh, shows ? plain : dark, 0) });
@@ -119,25 +119,25 @@ internal static class Thrift
     private static Net? Meet(Mesh mesh, int most) { var nets = Known.GetOrCreateValue(mesh.VertexIdentity); if (nets.All.Count >= most) return null; var net = new Net { Of = mesh.IndexIdentity!, Order = mesh.Indices, Size = Extent(mesh.Vertices) }; nets.All.Add(net); return net; }
 
     // What a net gets that leaves: how coarse its nets for the eye and for shadows are, from .4 cm to 32.
-    private static readonly int[] Eye = [3, 8, 12, 16], Lamplight = [5, 8, 12, 16];
+    private static readonly int[] Eye = [3, 8, 12, 16], Lamplight = [4, 6, 8, 10, 13, 16];
     /// <summary>Makes the coarser nets of a mesh that is about to leave the memory, in small steps. Nothing can be made afterwards.</summary>
     /// <param name="coarser">The new nets, which can leave the memory too.</param>
     /// <param name="drawn">The same with the skin and the material of this mesh, as they are drawn.</param>
     public static IEnumerable<bool> Leave(Mesh mesh, List<Mesh> coarser, List<Mesh> drawn)
     {
         if (Never || mesh is not { Stored: null, CpuCopyDropped: false, VertexRevision: 0, IndexCount: >= 3 }) yield break; var net = Find(mesh) ?? Meet(mesh, 64); if (net == null || net.Leaves) yield break; net.Leaves = true;
-        if (mesh.IndexCount / 3 >= Worth && mesh.Maps is not ({ Alpha: not AlphaMode.Opaque } or { DoubleSided: true }))
+        if (mesh.IndexCount / 3 >= Least && mesh.Maps is not ({ Alpha: not AlphaMode.Opaque } or { DoubleSided: true }))
         {
             var all = mesh.Vertices; var order = mesh.Indices; Piece[]? pieces = null;
             if (mesh.Skin == null && mesh.Shading?.Shader.Vertex == null && order.Length / 3 >= Whole && net.Size > 6) foreach (var cut in Cut(all, order)) { pieces = cut; yield return true; }
             pieces ??= [new Piece { Order = order, Count = order.Length }]; net.Pieces = pieces; Joint? points = null; foreach (var step in Joined(all, net)) { points = step; yield return true; }
             foreach (var piece in pieces)
             {
-                if (piece.Count / 3 >= Worth / 2) foreach (bool dark in (bool[])[false, true])
+                if (piece.Count / 3 >= Least) foreach (bool dark in (bool[])[false, true])
                 {
                     var from = piece.Order!; foreach (int level in dark ? Lamplight : Eye)
                     {
-                        float cell = Finest * MathF.Pow(2, level * .5f); if (cell > net.Size / 14 * 1.5f) break; uint[] few = from; foreach (var step in Gather(all, from, cell, points!, dark)) { if (step != null) few = step; else yield return true; }
+                        float cell = Finest * MathF.Pow(2, level * .5f); if (cell > net.Size / (dark ? 8 : 14) * 1.5f) break; uint[] few = from; foreach (var step in Gather(all, from, cell, points!, dark)) { if (step != null) few = step; else yield return true; }
                         // The next one begins with these, which is much less work.
                         if (few == from) continue; from = few; (dark ? piece.Dark : piece.Plain)[level] = few.Length == 0 ? None : new Mesh(all, few); if (few.Length == 0) break;
                     }
@@ -161,7 +161,7 @@ internal static class Thrift
     // The triangles that are left when points nearer to each other than this become one.
     private static Mesh Fewer(Net net, Piece piece, Mesh mesh, float cell, bool dark)
     {
-        var whole = piece.Own ?? mesh; int level = (int)MathF.Floor(MathF.Log2(MathF.Min(cell, net.Size / 14) / Finest) * 2); if (level < 0 || piece.Count / 3 < Worth / 2) return whole; level = Math.Min(level, Levels - 1); var made = dark ? piece.Dark : piece.Plain;
+        var whole = piece.Own ?? mesh; int level = (int)MathF.Floor(MathF.Log2(MathF.Min(cell, net.Size / (dark ? 8 : 14)) / Finest) * 2); if (level < 0 || piece.Count / 3 < Least) return whole; level = Math.Min(level, Levels - 1); var made = dark ? piece.Dark : piece.Plain;
         if (made[level] == null && !net.Leaves && !mesh.CpuCopyDropped)
         {
             ref var job = ref piece.Making[level + (dark ? Levels : 0)]; job ??= new(Few(net, mesh.Vertices, piece.Order!, Finest * MathF.Pow(2, level * .5f), dark)); if (job.Look() is { } few) { made[level] = few == piece.Order ? whole : few.Length == 0 ? None : new Mesh(mesh.Vertices, few); job = null; }
