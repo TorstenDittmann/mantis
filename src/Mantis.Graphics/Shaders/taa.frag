@@ -8,6 +8,8 @@ layout(set = 2, binding = 1) uniform sampler2D historyColor;
 layout(set = 2, binding = 2) uniform sampler2D motionVectors;
 // The previous frame's motion vectors, to recognize history that belonged to another surface.
 layout(set = 2, binding = 3) uniform sampler2D previousMotion;
+// The fastest motion in each 32 x 32 tile of this frame (red) and of the previous one (green), from the tile step.
+layout(set = 2, binding = 4) uniform sampler2D motionTiles;
 layout(location = 0) flat in vec4 blend;
 layout(location = 1) in vec2 texCoord;
 layout(location = 2) flat in vec4 sampleOffset;
@@ -16,6 +18,10 @@ const float rowDirection = -.5;
 layout(location = 0) out vec4 pixel;
 // Share of the clipped history in a pixel that does not move.
 #define STILL_CLIP .5
+// Render pixels along a tile of motion. GpuHost.MotionTile has the same number.
+const int TILE = 32;
+// The fastest motion that a tile can tell, in pixels. The rings below ask for at most ten.
+const float TILE_REACH = 16.;
 
 float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 // Compress bright values before comparing and blending. Invert with fromWeighted.
@@ -25,6 +31,34 @@ vec3 toYCoCg(vec3 c) {
     return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0., -.5)), dot(c, vec3(-.25, .5, -.25)));
 }
 vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+
+// Motion of a texel in pixels, counting a coverage change as motion.
+float speed(vec4 m, vec2 pixels) {
+    return length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.;
+}
+
+// Rounded up to a step that an 8-bit target holds too, so a tile never claims less motion than it has.
+vec4 motionTile(ivec2 tile) {
+    ivec2 size = textureSize(motionVectors, 0);
+    ivec2 start = tile * TILE, end = min(start + TILE, size);
+    vec2 most = vec2(0.), pixels = vec2(size) * .5;
+    for (int y = start.y; y < end.y; y++)
+        for (int x = start.x; x < end.x; x++) {
+            ivec2 p = ivec2(x, y);
+            most = max(most, vec2(speed(texelFetch(motionVectors, p, 0), pixels), speed(texelFetch(previousMotion, p, 0), pixels)));
+        }
+    // The quarter step keeps half floats from rounding below the step.
+    vec2 steps = min(ceil(most / TILE_REACH * 255.) + .25, 255.);
+    return vec4(mix(vec2(0.), steps / 255., greaterThan(most, vec2(0.))), 0., 1.);
+}
+
+// The fastest motion within 13 pixels of a texel, or a little further out, in this frame and in the previous one.
+vec2 motionNear(ivec2 p, ivec2 size) {
+    ivec2 low = clamp(p - 13, ivec2(0), size - 1) / TILE, high = clamp(p + 13, ivec2(0), size - 1) / TILE;
+    vec2 most = max(max(texelFetch(motionTiles, low, 0).xy, texelFetch(motionTiles, high, 0).xy),
+        max(texelFetch(motionTiles, ivec2(low.x, high.y), 0).xy, texelFetch(motionTiles, ivec2(high.x, low.y), 0).xy));
+    return most * TILE_REACH;
+}
 
 vec3 neighbor(ivec2 p, ivec2 size) {
     return toYCoCg(toWeighted(max(texelFetch(sceneColor, clamp(p, ivec2(0), size - 1), 0).rgb, vec3(0.))));
@@ -111,6 +145,10 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
 }
 
 void main() {
+    if (blend.w > 1.5) {
+        pixel = motionTile(ivec2(gl_FragCoord.xy));
+        return;
+    }
     ivec2 size = textureSize(sceneColor, 0);
     if (blend.w > .5) {
         pixel = reconstruct(texCoord, size);
@@ -139,7 +177,7 @@ void main() {
             high = max(high, c);
             // Take the motion of the nearest surface around the pixel, so edges move with the object.
             vec4 m = texelFetch(motionVectors, clamp(q, ivec2(0), size - 1), 0);
-            moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
+            moving = max(moving, speed(m, pixels));
             if (m.w > 0. && m.z > nearest) {
                 nearest = m.z;
                 closest = clamp(q, ivec2(0), size - 1);
@@ -171,13 +209,17 @@ void main() {
     const float fullClip = .25;
     if (moving < fullClip && any(notEqual(raw, past))) {
         ivec2 origin = ivec2(previous * vec2(size));
-        for (int y = -1; y <= 1; y++)
+        // Where nothing near moves, no search would end early, so the tiles say which ones can find anything. This history
+        // lies at most a pixel away, so the tiles around the pixel also cover the places around its history.
+        vec2 around = motionNear(p, size);
+        if (around.y > moving) for (int y = -1; y <= 1; y++)
             for (int x = -1; x <= 1; x++) {
                 vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(x, y), ivec2(0), size - 1), 0);
-                moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
+                moving = max(moving, speed(m, pixels));
             }
         for (int ring = 0; ring < 3 && moving < fullClip; ring++) {
             float radius = 3. * float(1 << ring);
+            if (max(around.x, around.y) < radius - 2.) break;
             for (int k = 0; k < 16 && moving < fullClip; k++) {
                 float angle = float(k) * .3926991;
                 ivec2 offset = ivec2(round(vec2(cos(angle), sin(angle)) * radius));

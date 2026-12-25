@@ -42,6 +42,18 @@ public sealed class SurfaceShaderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.CreateMaterial(Copper with { Roughness = 2 }));
     }
 
+    [Theory]
+    [InlineData("vec3<f32>, 16", "16 vec3 (192 bytes)")]
+    [InlineData("f32, 17", "17 float (68 bytes)")]
+    [InlineData("mat2x2<f32>, 5", "5 mat2x2 (80 bytes)")]
+    [InlineData("f32, 16", null)]
+    public void LargeConstantTablesThatAShaderCopiesAreNamed(string type, string? expected)
+    {
+        // The second variable is one that a function declares for itself.
+        string wgsl = $"fn main_1() {{\n    var indexable_1: array<{type}>;\n    var own: array<vec4<f32>, 64>;\n}}\n";
+        Assert.Equal(expected == null ? [] : [expected], ShaderTools.CopiedTables(wgsl));
+    }
+
     [Fact]
     public void VertexFunctionsThatReadDataDrawACopyOfTheInstances()
     {

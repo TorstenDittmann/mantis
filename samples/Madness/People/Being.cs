@@ -77,6 +77,8 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public Being Go(float pace, params ReadOnlySpan<Vector3> way) { Way.Clear(); (Pace, Whom) = (pace, null); foreach (var at in way) Way.Enqueue(at); return this; }
     /// <summary>Stay within some metres of somebody who moves.</summary>
     public Being Follow(Func<Vector3> whom, float apart = 2.2f, float pace = 4.4f) { Way.Clear(); (Whom, Keep, Pace) = (whom, apart, pace); return this; }
+    /// <summary>It walks backwards, with its eyes on what lies behind.</summary>
+    public bool Backs { get; set; }
     public Being Stop() { Way.Clear(); Whom = null; return this; }
     /// <summary>Look at something while standing, or null to look ahead.</summary>
     public Being Face(Func<Vector3>? what) { Facing = what; return this; }
@@ -95,7 +97,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
         {
             var way = at - Feet; way.Y = 0; float far = Length(way), pace = Whom != null ? MathF.Min(Pace, .6f + (far - Keep) * 1.6f) : Pace, step = MathF.Max(0, pace) * World.Dt;
             if (far <= step + .05f) { if (Way.Count > 0) Way.Dequeue(); }
-            else { Feet = Settle(world, Feet + Scale(way, step / far)); Speed = pace; Turn(way); }
+            else { Feet = Settle(world, Feet + Scale(way, step / far)); Speed = pace; Turn(Backs ? -way : way); }
         }
         else if (Facing != null) Turn(Facing() - Feet);
     }

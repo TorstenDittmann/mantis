@@ -61,13 +61,18 @@ internal sealed class DrillSite : Place
         for (int k = 0; k < 22; k++) m.Add(Finish.Rope, Solid.Torus(.098f, .010f, 24, 6), lies * Matrix4x4.CreateTranslation(middle + axis * (-.24f + k * .0205f)), Maker.Tone(0xb09a70) * (.85f + .2f * Maker.Hash(k, 4))); foreach (float s in (ReadOnlySpan<float>)[-1, 1]) m.Add(Finish.Iron, Solid.Cylinder(.15f, .014f, 30), lies * Matrix4x4.CreateTranslation(middle + axis * (s * .30f)), Iron);
         var crank = b + axis * .15f; m.Beam(Finish.Iron, crank, crank + new Vector3(0, -.28f, 0), .03f, .014f, Iron).Add(Finish.Timber, Solid.Cylinder(.017f, .16f, 14), lies * Matrix4x4.CreateTranslation(crank + new Vector3(0, -.28f, 0) + axis * .08f), Pine * .8f); m.Rope(middle + new Vector3(0, .09f, 0), new(.03f, 4.32f, 0), -.02f, .010f); return m;
     }
-    private Maker Engine()
+    /// <summary>Pabodie's engine. Without its wheels, whoever draws it turns them with <see cref="Flywheel"/> himself.</summary>
+    internal static Maker Engine(bool wheels = true, bool hose = true)
     {
         // One cylinder, two flywheels, a hopper of water that steams, and the pump for the drill.
         var m = new Maker(); foreach (float s in (ReadOnlySpan<float>)[-1, 1]) m.Beam(Finish.Timber, new(-.62f, .06f, s * .24f), new(.62f, .06f, s * .24f), .11f, .12f, Pine * .55f); m.Add(Finish.Enamel, Solid.RoundedBox(new(.52f, .34f, .30f), .05f, 4), At(new(-.05f, .30f, 0)), Green).Add(Finish.Enamel, Solid.RoundedBox(new(.27f, .30f, .27f), .03f, 4), At(new(.22f, .52f, 0)), Green * 1.1f).Add(Finish.Dark, Solid.RoundedBox(new(.20f, .01f, .20f), .004f, 2), At(new(.22f, .672f, 0)), new(.02f));
-        foreach (float s in (ReadOnlySpan<float>)[-1, 1]) { var hub = new Vector3(-.18f, .38f, s * .24f); m.Add(Finish.Enamel, Solid.Torus(.265f, .030f, 44, 12), At(hub, 0, MathF.PI / 2), Red).Add(Finish.Iron, Solid.Cylinder(.045f, .08f, 20), At(hub, 0, MathF.PI / 2), Iron); for (int k = 0; k < 6; k++) { var (sn, c) = SinCos(k * Math.Tau / 6 + .2); m.Beam(Finish.Enamel, hub, hub + new Vector3(sn * .25f, c * .25f, 0), .035f, .018f, Red * .9f); } }
+        if (wheels) foreach (float s in (ReadOnlySpan<float>)[-1, 1]) m.Join(Flywheel(), Matrix4x4.CreateTranslation(-.18f, .38f, s * .24f));
         m.Add(Finish.Iron, Solid.Tube(Curve.Through([new(.36f, .50f, 0), new(.50f, .52f, 0), new(.54f, .66f, 0), new(.54f, 1.02f, .02f)]), .026f, sides: 14), Matrix4x4.Identity, Iron * .8f).Add(Finish.Iron, Solid.Cylinder(.05f, .22f, 20), At(new(.54f, .86f, .012f)), Iron).Add(Finish.Enamel, Solid.Cylinder(.095f, .34f, 28), At(new(-.05f, .60f, 0), 0, MathF.PI / 2), Red * .8f).Add(Finish.Brass, Solid.Cylinder(.022f, .03f, 16), At(new(-.05f, .70f, 0)), Maker.Tone(0xb0883c)).Add(Finish.Brass, Solid.Cylinder(.018f, .07f, 14), At(new(.05f, .50f, .155f)), Maker.Tone(0xb0883c));
-        m.Add(Finish.Leather, Solid.Tube(Curve.Through([new(-.35f, .25f, .1f), new(-.75f, .04f, .3f), new(-.9f, .035f, -.6f), new(-.2f, .035f, -1.3f), new(1.1f, .035f, -1.6f), new(2.2f, .10f, -2.0f)]), .019f, sides: 12), Matrix4x4.Identity, Maker.Tone(0x2a2624)); return m;
+        if (hose) m.Add(Finish.Leather, Solid.Tube(Curve.Through([new(-.35f, .25f, .1f), new(-.75f, .04f, .3f), new(-.9f, .035f, -.6f), new(-.2f, .035f, -1.3f), new(1.1f, .035f, -1.6f), new(2.2f, .10f, -2.0f)]), .019f, sides: 12), Matrix4x4.Identity, Maker.Tone(0x2a2624)); return m;
+    }
+    internal static Maker Flywheel()
+    {
+        var m = new Maker().Add(Finish.Enamel, Solid.Torus(.265f, .030f, 44, 12), At(default, 0, MathF.PI / 2), Red).Add(Finish.Iron, Solid.Cylinder(.045f, .08f, 20), At(default, 0, MathF.PI / 2), Iron); for (int k = 0; k < 6; k++) { var (sn, c) = SinCos(k * Math.Tau / 6 + .2); m.Beam(Finish.Enamel, default, new Vector3(sn * .25f, c * .25f, 0), .035f, .018f, Red * .9f); } return m;
     }
     private static (Finish, Mesh)[]? _tool, _rod;
     /// <summary>The drill in his hands: a cast cylinder with ribs, a bar with leather on it, and a hose that brings the air.</summary>

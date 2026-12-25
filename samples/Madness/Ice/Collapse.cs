@@ -114,8 +114,8 @@ internal sealed class Collapse(Barrier barrier) : Place
             {
                 float open = Math.Clamp((done - when) * 2.2f, 0, 1); if (open <= 0) continue; var along = to - from; float far = along.Length(); if (far < .01f) continue; along /= far; var across = Vector3.Normalize(Vector3.Cross(way, along)); var up = Vector3.Cross(along, across); var middle = Vector3.Lerp(from, to, .5f * MathF.Min(1, open * 3)); float half = far * .62f * MathF.Min(1, open * 3); across *= wide * open * .8f; up *= .08f; along *= half;
                 gaps.Add(new(new(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, middle.X, middle.Y, middle.Z, 1), new(.018f, .085f, .135f, 1)));
-                // Along its edges the ice is crushed to white grains.
-                across *= 2.1f + 1.3f * SeededNoise.At(gaps.Count, (int)tower.Seed, 3, 436); up *= .45f; gaps.Add(new(new(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X * .96f, along.Y * .96f, along.Z * .96f, 0, middle.X, middle.Y, middle.Z, 1), new(.46f, .60f, .70f, 1)));
+                // Along its edges the ice is crushed to white grains, here more, there less, and in places not at all.
+                float much = SeededNoise.At(gaps.Count, (int)tower.Seed, 3, 436), side = SeededNoise.At(gaps.Count, (int)tower.Seed, 4, 436) - .5f; if (much < .14f) continue; middle += across * side * 1.3f; across *= 1.05f + 3.1f * much * much; along *= .55f + .5f * SeededNoise.At(gaps.Count, (int)tower.Seed, 5, 436); up *= .45f; gaps.Add(new(new(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X * .96f, along.Y * .96f, along.Z * .96f, 0, middle.X, middle.Y, middle.Z, 1), new(.46f, .60f, .70f, 1)));
             }
             if (t >= Warning) scene.Batches.Add(new(tower.Scar!, [new(Matrix4x4.Identity, Piece)]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_scar" });
             for (int i = 0; i < 12; i++)

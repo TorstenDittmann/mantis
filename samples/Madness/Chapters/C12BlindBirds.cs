@@ -74,7 +74,7 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         w.Blow(w.Air with { Mist = .12f }, 2.5f); w.Play("fight", 1); foreach (var shed in sheds) if (!shed.Dead) shed.Foe = true; w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush(); yield return w.After(2.2f);
         // They were five, and he has counted five. The sixth has waited behind his back, and it has learned what a man says to his dog.
         var (left, right) = (Polished + new Vector3(-5, 0, -9), Polished + new Vector3(4.6f, 0, -9)); float Behind(Vector3 at) { var to = at - w.Hero.Feet; return Vector3.Dot(to, w.Hero.Forward) / MathF.Max(1, Exact.Length(to)) + (Exact.Length(to) < 5 ? 2 : 0); }
-        var last = (Shed)w.Bring(new Shed("shed-5", Behind(left) < Behind(right) ? left : right, 3.14f)); (last.Life, last.Fierce) = (1, (3.2f, .12f)); last.Act("call"); w.Speak(Lines12.False2); yield return w.Hush(); yield return w.After(.7f);
+        var last = (Shed)w.Bring(new Shed("shed-5", Behind(left) < Behind(right) ? left : right, 3.14f)); (last.Life, last.Fierce) = (1, (3.2f, .12f)); last.Act("call"); last.Perch(w); w.Speak(Lines12.False2); yield return w.Hush(); yield return w.After(.7f);
         last.Foe = true; w.Play("fight", .7f); w.Aim("Burn it"); yield return w.Won(); w.Rest(); w.Blow(w.Air with { Mist = .4f }, 8); yield return w.Hush();
     }
 }
