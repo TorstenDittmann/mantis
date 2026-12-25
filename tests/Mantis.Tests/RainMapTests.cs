@@ -315,6 +315,31 @@ public class RainMapTests
     }
 
     [Fact]
+    public void AChangingSceneReusesTheMemoryOfARedraw()
+    {
+        var map = new RainMap();
+        var weather = new Weather { Rain = 1 };
+        var roof = Geometry.Cube;
+        var casters = new List<Batch>();
+        for (int i = 0; i < 400; i++)
+            casters.Add(new(roof, [new(Matrix4x4.CreateTranslation(i % 20 * 3, 4, i / 20 * 3), Vector4.One)]));
+        var moved = new Batch[20];
+        for (int i = 0; i < moved.Length; i++)
+            moved[i] = new(roof, [new(Matrix4x4.CreateTranslation(i, 6, 1), Vector4.One)]);
+        for (int i = 0; i < 10; i++) Step(i);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 10; i < 20; i++) Step(i);
+        long each = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
+        Assert.True(each < 12_000, $"A redraw with one changed caster among 400 allocates {each} bytes.");
+
+        void Step(int i)
+        {
+            casters[7] = moved[i];
+            map.Update(weather, default, casters);
+        }
+    }
+
+    [Fact]
     public void OnlySolidCastersOfTheNearestDetailShelter()
     {
         var center = new Vector3(0, 3, 0);
