@@ -71,6 +71,7 @@ internal sealed class Woods
         for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }), leaf, broad)); }
         var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }]), leaf, broad));
 
+        Slab = Undergrowth.Stone(stone, 12, 30);
         for (int k = 0; k < 3; k++)
         {
             uint seed = 5 + 7 * (uint)k; int me = k; Mesh[] levels = [Undergrowth.Stone(stone, seed, 34), Undergrowth.Stone(stone, seed, 17), Undergrowth.Stone(stone, seed, 9)];
@@ -166,7 +167,7 @@ internal sealed class Woods
     }
 
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
-    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.50f, .70f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
     /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
     private static float Worn(float x, float z)
@@ -183,6 +184,8 @@ internal sealed class Woods
     private static float Town(Vector3 p) { float best = 99; foreach (var place in Isle.Places) if (place.Kind is "town" or "village") best = Min(best, Max(0, place.Kind == "town" ? Fields.Street(p) - 21 : Exact.Far(p, place.At) - place.Radius * .8f)); return best; }
     private static float Patch(Vector3 p, float size, uint seed) => .5f + .65f * SeededNoise.Fractal(new Vector2(p.X, p.Z) / size, 3, seed);
     /// <summary>Whether plants may stand here: not in houses, camps, arenas and under the sea.</summary>
+    /// <summary>A boulder of radius one, for whatever is built of rock.</summary>
+    public Mesh Slab { get; }
     private static float Room(Vector3 p)
     {
         if (p.Y < Isle.Sea + 1.3f) return 0;

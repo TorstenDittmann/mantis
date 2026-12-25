@@ -15,7 +15,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // What the wind has blown on it, most of all between the wheels and at the edges.
     e = mix(e, vec4(a.rgb * .85, a.a), smoothstep(.52, .80, a.a + .5 * (wide - .5) + .22 * ridge - .3 * rut + .2 * (1. - trod)) * .75);
     vec4 rise = (vec4(a.a, b.a * .9 + .1, e.a, d.a) * .6 + share) * step(.004, share); float top = max(max(rise.x, rise.y), max(rise.z, rise.w)); vec4 blend = max(rise - top + mix(.16, .5, far), 0.); blend /= blend.x + blend.y + blend.z + blend.w;
-    a.rgb *= mix(vec3(.62, .60, .60), vec3(1.15, 1.05, .95), wide); b.rgb *= mix(vec3(.45, .52, .42), vec3(.82, .76, .55), fine);
+    a.rgb = mix(vec3(dot(a.rgb, vec3(.35, .5, .15))) * vec3(1.35, .98, .66), a.rgb, .55); a.rgb *= mix(vec3(.95, .90, .86), vec3(1.75, 1.55, 1.35), wide); b.rgb *= mix(vec3(.62, .72, .55), vec3(1.10, 1.05, .72), fine);
     s.baseColor = a.rgb * blend.x + b.rgb * blend.y + e.rgb * blend.z + d.rgb * blend.w;
     float high = dot(blend, vec4(a.a, b.a, .55 + e.a, d.a));
     // The slope of the heights bends the light. A few steps beside the place are smoother than the difference between two pixels.

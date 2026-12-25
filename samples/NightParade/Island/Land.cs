@@ -30,8 +30,10 @@ internal sealed class Land
         [
             // The den: a black mouth between two rocks. What stands in the camp is in Hounds/Finds.cs.
             new(_box, [
-                new(Box(new(6, 4.5f, .5f), Ground.On(Valley.Cave, 2) + new Vector3(0, 0, -.9f)), new(.01f, .01f, .012f, 1)), new(Box(new(9, 1.6f, 4), Ground.On(Valley.Cave, 5.1f)), new(.25f, .255f, .27f, 1))
-            ]) { StaticTransforms = true }
+                new(Box(new(6, 4.5f, .5f), Ground.On(Valley.Cave, 2) + new Vector3(0, 0, -.9f)), new(.01f, .01f, .012f, 1))
+            ]) { StaticTransforms = true },
+            // Three slabs that have slid against each other carry the roof.
+            new(_woods.Slab, [new(Box(new(5.6f, 1.25f, 2.6f), Ground.On(Valley.Cave, 5.0f) + new Vector3(-.4f, 0, .3f), .10f), Vector4.One), new(Box(new(4.4f, 1.5f, 2.4f), Ground.On(Valley.Cave, 6.1f) + new Vector3(1.6f, 0, -.8f), -.32f), new(.92f, .92f, .92f, 1)), new(Box(new(3.6f, 1.1f, 2), Ground.On(Valley.Cave, 6.3f) + new Vector3(-3, 0, -.9f), .5f), new(.85f, .85f, .85f, 1))]) { StaticTransforms = true }
         ];
     }
 
@@ -46,7 +48,7 @@ internal sealed class Land
         return h - 1;
     }
 
-    private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.6f, .63f, .68f), new(.062f, .060f, .064f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
+    private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.44f, .47f, .52f), new(.062f, .060f, .064f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
 
     /// <summary>The colour of a season at a point. The regions flow into each other where they meet.</summary>
     private static Vector3 Of(Vector3[] colors, Vector3 p)
