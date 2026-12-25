@@ -79,7 +79,7 @@ internal sealed class Homecoming : Hunt
     internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); }
+    public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Facts.Remove("door.23"); w.Facts.Remove("door.31"); }
 
     private static IEnumerable<Func<bool>> Street(ProjectGame w)
     {
@@ -96,19 +96,19 @@ internal sealed class Homecoming : Hunt
             w.Finish(Verdict.None); yield break;
         }
         n.With = false; bool friend = n.Door == "suma"; var door = friend ? Town.Suma : Town.Head; var street = Town.Out(friend); old.Goal = Ground.On(door + Scale(street, 1.3f)); old.Look = door;
-        t = 0; yield return () => ++t > 170; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; w.Cue("door", door, .7f);
+        t = 0; yield return () => ++t > 170; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; string leaf = friend ? "door.23" : "door.31"; w.Facts[leaf] = "open"; w.Cue("door", door, .7f);
         if (friend)
         {
             // Two old women look at each other. Then the door closes, and what comes after that needs its time.
-            t = 0; yield return () => { o.Look = old.Feet; return ++t > 260; }; n.Other = null; n.Shut = true; w.Cue("door", door, 1); t = 0; yield return () => { if (++t == 310) w.Cue("drawer", door, 1); return t > 560; };
-            n.Shut = false; n.Other = o; w.Cue("door", door, .6f); t = 0; yield return () => ++t > 80; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Cue("door", door, .6f);
+            t = 0; yield return () => { o.Look = old.Feet; return ++t > 260; }; n.Other = null; n.Shut = true; w.Facts.Remove(leaf); w.Cue("door", door, 1); t = 0; yield return () => { if (++t == 310) w.Cue("drawer", door, 1); return t > 560; };
+            n.Shut = false; w.Facts[leaf] = "open"; n.Other = o; w.Cue("door", door, .6f); t = 0; yield return () => ++t > 80; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Facts.Remove(leaf); w.Cue("door", door, .6f);
             w.Facts["oyuki.home"] = "suma"; t = 0; yield return () => ++t > 300; if (Far(w.Hunter.Feet, door) < 9) w.Cue("old-laugh", door, .8f);
         }
         else
         {
             t = 0; yield return () => ++t > 60; w.Speak("“And who is this?” asks the headman.", 200); t = 0; yield return () => ++t > 250; w.Speak("“Page one,” says Oyuki.", 220);
             t = 0; yield return () => ++t > 260; n.Other = null; t = 0; yield return () => { if (++t is 60 or 135 or 235) w.Cue("page", door, t == 60 ? 1 : t == 135 ? .9f : .8f); return t > 360; }; n.Other = o; t = 0; yield return () => ++t > 70;
-            w.Speak("He steps aside. It takes him a while.", 330); t = 0; yield return () => ++t > 300; old.Goal = door; t = 0; yield return () => ++t > 130; n.Old = n.Other = null; w.Facts["oyuki.home"] = "headman";
+            w.Speak("He steps aside. It takes him a while.", 330); t = 0; yield return () => ++t > 300; old.Goal = door; t = 0; yield return () => ++t > 130; n.Old = n.Other = null; w.Facts.Remove(leaf); w.Cue("door", door, .5f); w.Facts["oyuki.home"] = "headman";
         }
         t = 0; yield return () => ++t > 200; w.Finish(Verdict.None);
     }
