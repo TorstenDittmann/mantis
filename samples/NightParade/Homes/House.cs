@@ -30,6 +30,9 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         }
     }
 
+    /// <summary>Makes one of its parts that is still missing, so that a place can be made in steps while one is far away. False when nothing is missing.</summary>
+    public bool Ahead() { if (Plain < float.PositiveInfinity && _plain == null) { _ = Simple; return true; } if (_made == null) { _ = Made; return true; } return false; }
+
     /// <param name="copy">Tells several of one kind apart.</param>
     /// <param name="light">How bright its lit paper is.</param>
     public void Draw(Canvas canvas, Matrix4x4 at, RenderPass passes = RenderPass.Both, bool moves = false, int copy = 0, float light = 1)
