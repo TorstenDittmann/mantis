@@ -38,9 +38,9 @@ internal sealed class Cold(Vector3 origin) : History(origin)
         Put(world, stage == 2 ? 0 : 0);
         switch (stage)
         {
-            case 0: _feet = new(1.5f, 0, 18); Put(world, -.12); _gust = 60; _flame = Falls == 0 ? 0 : 1; _held = false; for (int i = 0; i < 6; i++) _fires.Add(new(new(i % 2 == 0 ? -4.5f : 4.5f, 0, 12 - i * 14), i == 0 ? 1 : i is 1 or 3 ? 0 : .7f)); _first = Falls == 0 ? new() { At = new(-2.6f, 0, 11), Before = new(-2.6f, 0, 11), Wait = 1 << 20, Teaches = true } : null; if (Falls > 0) _fires[1].Burns = .7f; for (int i = 0; i < 18; i++) _walkers.Add(new() { Side = (i % 3 - 1) * 1.5f, Wait = 120 + i * 170, At = new((i % 3 - 1) * 1.5f, 0, 26), Before = new((i % 3 - 1) * 1.5f, 0, 26) }); world.Rest(); break;
-            case 1: for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5); _fires.Add(new(Mouth + new Vector3(s * Ring, 0, MathF.Max(c * Ring, -5.6f)), .8f)); } for (int i = 0; i < Math.Max(10, _left); i++) { var (s, c) = SinCos(i * 2.4); var at = Mouth + new Vector3(s * (1.5f + i * .3f), 0, c * (1.5f + i * .3f)); _walkers.Add(new() { At = at, Before = at, Wait = 260 + i * 300 }); } _dark.Add(new() { Way = 2.2, Back = 300 }); world.Rest(); break;
-            case 2: world.Rest(); break;
+            case 0: _feet = new(1.5f, 0, 18); Put(world, -.12); _gust = 60; _flame = Falls == 0 ? 0 : 1; _held = false; for (int i = 0; i < 6; i++) _fires.Add(new(new(i % 2 == 0 ? -4.5f : 4.5f, 0, 12 - i * 14), i == 0 ? 1 : i is 1 or 3 ? 0 : .7f)); _first = Falls == 0 ? new() { At = new(-2.6f, 0, 11), Before = new(-2.6f, 0, 11), Wait = 1 << 20, Teaches = true } : null; if (Falls > 0) _fires[1].Burns = .7f; for (int i = 0; i < 18; i++) _walkers.Add(new() { Side = (i % 3 - 1) * 1.5f, Wait = 120 + i * 170, At = new((i % 3 - 1) * 1.5f, 0, 26), Before = new((i % 3 - 1) * 1.5f, 0, 26) }); world.Rest(); world.Play("dread", .4f); break;
+            case 1: for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5); _fires.Add(new(Mouth + new Vector3(s * Ring, 0, MathF.Max(c * Ring, -5.6f)), .8f)); } for (int i = 0; i < Math.Max(10, _left); i++) { var (s, c) = SinCos(i * 2.4); var at = Mouth + new Vector3(s * (1.5f + i * .3f), 0, c * (1.5f + i * .3f)); _walkers.Add(new() { At = at, Before = at, Wait = 260 + i * 300 }); } _dark.Add(new() { Way = 2.2, Back = 300 }); world.Rest(); world.Play("dread", .7f); break;
+            case 2: world.Rest(); world.Play("", 0); break;
         }
     }
     private void Put(World world, double yaw) { var hero = world.Hero; hero.Place(world, O + _feet, yaw); hero.Feet = O + _feet with { Y = Floor(_feet) }; hero.Eye = hero.Feet + new Vector3(0, Tall, 0); }
@@ -137,7 +137,7 @@ internal sealed class Cold(Vector3 origin) : History(origin)
     {
         // The dark comes down behind you as fast as you are when you do not look after the flame.
         if (Since > 150) _chase -= (_flame > 0 ? 4.3f : 7) * World.Dt; if (Since == 150) world.Say("dread", O + Mouth, default, 1, "dark"); if (_chase < _feet.Z - 2 && !_down) { Harm(world, 2, O + new Vector3(0, 0, _chase), 0); return; }
-        if (_feet.Z < Shore + 3 && !_down) { _down = true; world.Say("shore", O + _feet, default, 1, "water"); world.Aim("Nobody came back to finish this"); _saved = Since; } if (_down && Since - _saved > 420) Next(world);
+        if (_feet.Z < Shore + 3 && !_down) { _down = true; world.Play("grief", .6f); world.Say("shore", O + _feet, default, 1, "water"); world.Aim("Nobody came back to finish this"); _saved = Since; } if (_down && Since - _saved > 420) Next(world);
     }
 
     protected override Vector3 Disturb(World world, Vector3 from, Vector3 way)

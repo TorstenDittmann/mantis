@@ -16,6 +16,9 @@ public partial class GpuHost
     private nint _impostorMotionPipeline;
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
+    // The fastest motion in each tile of the render size, which lets still areas skip a search. taa.frag has the same size.
+    private const int MotionTile = 32;
+    private nint _motionTiles;
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
     /// <summary>Resolve jittered samples into output-resolution history when the world is scaled.
     /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.</summary>
@@ -119,7 +122,8 @@ public partial class GpuHost
 
     private long TemporalBytes => (_motion != 0 ? 16L * RenderWidth * RenderHeight : 0)
         + (_motionDepth != 0 ? 4L * RenderWidth * RenderHeight : 0)
-        + (_history[0] != 0 ? 2L * _historyShape.OutputWidth * _historyShape.OutputHeight * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
+        + (_history[0] != 0 ? 2L * _historyShape.OutputWidth * _historyShape.OutputHeight * (_historyShape.Format == FloatColor ? 8 : 4) : 0)
+        + (_motionTiles != 0 ? (long)Blocks(RenderWidth, MotionTile) * Blocks(RenderHeight, MotionTile) * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
 
     // Jitter the camera for every pass of this frame. Returns the unjittered matrix to restore.
     private Matrix4x4? BeginTemporal(RenderPlan plan, Scene scene)
@@ -176,7 +180,7 @@ public partial class GpuHost
             _mappedMotionPipeline = _mappedMotionPipeline != 0 ? _mappedMotionPipeline : CreateMotionPipeline(true);
             _farMotionPipeline = _farMotionPipeline != 0 ? _farMotionPipeline : CreateFarMotionPipeline();
             _temporalPipeline = _temporalPipeline != 0 ? _temporalPipeline
-                : CreatePipeline("taa", 4, post: true, format: _temporalFormat = _worldFormat);
+                : CreatePipeline("taa", 5, post: true, format: _temporalFormat = _worldFormat);
             _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
             _motion = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
             _previousMotion = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
@@ -186,6 +190,7 @@ public partial class GpuHost
             {
                 _history[0] = Target(w, h, _worldFormat, SampledColor);
                 _history[1] = Target(w, h, _worldFormat, SampledColor);
+                _motionTiles = Target(Blocks(RenderWidth, MotionTile), Blocks(RenderHeight, MotionTile), _worldFormat, SampledColor);
             }
             _historyShape = shape;
             _freshHistory = !stretch;
@@ -241,7 +246,8 @@ public partial class GpuHost
         ReleaseTarget(_motionDepth);
         ReleaseTarget(_history[0]);
         ReleaseTarget(_history[1]);
-        _motion = _previousMotion = _motionDepth = _history[0] = _history[1] = 0;
+        ReleaseTarget(_motionTiles);
+        _motion = _previousMotion = _motionDepth = _motionTiles = _history[0] = _history[1] = 0;
         _historyShape = default;
         if (!_motionActive || pipelines)
         {
@@ -479,7 +485,7 @@ public partial class GpuHost
                 var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
-                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : 1;
+                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : indirect.Empty && !_preparing ? 0 : 1;
                 if (runs == 0)
                 {
                     CulledInstances += instances.Length;
@@ -569,9 +575,21 @@ public partial class GpuHost
         nint previous = _history[_historyIndex], next = _history[_historyIndex ^ 1];
         _historyIndex ^= 1;
         bool reset = _temporal.Reset || _freshHistory;
+        // The path that builds a larger picture has a search of its own.
+        if (!reset && !_reconstruct) TemporalStep(commands, _motionTiles, _postColor, _postColor, new(new(0, 1, 0, 2), Vector4.Zero));
+        var feedback = scene.Temporal.GetValueOrDefault().Feedback;
+        var jitter = _temporal.Jitter;
+        TemporalStep(commands, next, previous, _motionTiles, new(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
+            new(jitter.X, -jitter.Y, 0, 0)));
+        return next;
+    }
+
+    // Draw the motion tiles or the resolve. Both are one program, so the tiles cost no pipeline of their own.
+    private void TemporalStep(nint commands, nint target, nint history, nint tiles, PostUniforms uniforms)
+    {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = next, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
+            Texture = target, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
         }];
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
@@ -580,20 +598,17 @@ public partial class GpuHost
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
                 new() { Texture = _postColor, Sampler = _sampler },
-                new() { Texture = previous, Sampler = _linearSampler },
+                new() { Texture = history, Sampler = _linearSampler },
                 new() { Texture = _motion, Sampler = _sampler },
-                new() { Texture = _previousMotion, Sampler = _sampler }
+                new() { Texture = _previousMotion, Sampler = _sampler },
+                new() { Texture = tiles, Sampler = _sampler }
             ];
-            BindGPUFragmentSamplers(pass, 0, textures, 4);
-            var feedback = scene.Temporal.GetValueOrDefault().Feedback;
-            var jitter = _temporal.Jitter;
-            Push(commands, new PostUniforms(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
-                new(jitter.X, -jitter.Y, 0, 0)));
+            BindGPUFragmentSamplers(pass, 0, textures, 5);
+            Push(commands, uniforms);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
             Triangles++;
         }
         finally { EndGPURenderPass(pass); }
-        return next;
     }
 }

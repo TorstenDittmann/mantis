@@ -864,7 +864,7 @@ public partial class GpuHost : IDisposable
             var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters,
                 active != null || residentView >= SunShadows.MaxCascades || shadow && !camera && cascade < 0 ? ElsewhereView : residentView);
             int runs = batch.Clusters != null ? clusters is { Indices: > 0 } ? 1 : 0
-                : indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
+                : indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : indirect.Empty ? 0 : 1;
             if (runs == 0 && _preparing)
             {
                 // Detail for another distance, or a page this view does not see. The program is what counts.
@@ -1047,6 +1047,7 @@ public partial class GpuHost : IDisposable
 
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
+        if (CullInstances && !page.Intersects(volume)) return 0;
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
         var (eye, lod) = Detail(volume, scene, view, residentView);
         return page.Visible(volume, eye, CullInstances, _runs, lod);
@@ -1056,7 +1057,7 @@ public partial class GpuHost : IDisposable
     private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) :
+        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) : _liveBit != 0 ? _liveLod :
             LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError));
     }
 

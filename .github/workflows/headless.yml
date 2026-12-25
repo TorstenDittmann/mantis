@@ -122,6 +122,9 @@ jobs:
           key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
           enableCrossOsArchive: true
       - run: dotnet build -c Release
+      # Two samples have pictures that the CLI can only convert with it.
+      - name: Install Pillow for the CLI's PNG and JPEG conversion
+        run: python3 -m pip install Pillow
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
         run: dotnet run tests/ci.cs -- headless

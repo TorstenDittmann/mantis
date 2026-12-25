@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>The sledge with its lashed loads, the harness and the traces, and the snow that the runners throw up.</summary>
 internal sealed class SledgeLook
 {
-    private static readonly List<Mesh> Frame = []; private static readonly Dictionary<string, List<Mesh>> Goods = []; private static ShaderMaterial? _made; private static Mesh? _rope;
+    private static readonly List<Mesh> Frame = []; private static readonly Dictionary<string, List<Mesh>> Goods = Stock.Passing(new Dictionary<string, List<Mesh>>()); private static ShaderMaterial? _made; private static Mesh? _rope;
     /// <summary>What fell off and lies in the snow.</summary>
     public List<(Vector3 At, float Yaw, string Load)> Fallen { get; } = [];
     private ParticleEmitter? _left, _right;
@@ -46,7 +46,7 @@ internal sealed class SledgeLook
     }
     public static void Good(Scene scene, string name, Matrix4x4 at) { foreach (var part in Good(name)) scene.Batches.Add(new(part, [new(at, Vector4.One)]) { Id = "load" }); }
     /// <summary>Where the loads lie on the sledge, the first at the back.</summary>
-    private static readonly Vector3[] Places = [new(0, .355f, .62f), new(0, .355f, .02f), new(0, .355f, -.58f), new(0, .78f, .35f), new(0, .74f, -.25f), new(0, .70f, -.72f)];
+    internal static readonly Vector3[] Places = [new(0, .355f, .62f), new(0, .355f, .02f), new(0, .355f, -.58f), new(0, .78f, .35f), new(0, .74f, -.25f), new(0, .70f, -.72f)];
 
     /// <summary>The sledge alone, for one that stands somewhere.</summary>
     public static void Still(Scene scene, Matrix4x4 pose, IReadOnlyList<string> loads) { Make(); foreach (var part in Frame) scene.Batches.Add(new(part, [new(pose, Vector4.One)]) { Id = "sledge" }); for (int i = 0; i < loads.Count && i < Places.Length; i++) Good(scene, loads[i], Matrix4x4.CreateTranslation(Places[i]) * pose); }

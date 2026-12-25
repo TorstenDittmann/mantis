@@ -11,7 +11,7 @@ internal enum Finish { Canvas, Tarp, Fur, Timber, Planks, Steel, Rope, Snow, Iro
 /// <summary>The surface functions of Art/camp with their photographed pictures. How rough the weather was is part of it.</summary>
 internal static class CampLook
 {
-    private static readonly Dictionary<(Finish, bool, bool), ShaderMaterial> Made = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Finish, bool, bool), ShaderMaterial> Made = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<(Finish, bool, bool), ShaderMaterial>());
 
     /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when it shows the camp.</summary>
     /// <summary>What the mountains above the camp need as well.</summary>

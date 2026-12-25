@@ -17,7 +17,7 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
 {
     private enum Part { Stir, Open, Inside, Close }
     private const int Stirs = 190, Opens = 210, Blends = 40, Closes = 170; private const float First = .10f, Last = 170;
-    private Part _part; private int _ticks; private readonly List<Being> _others = []; private Vector3 _feet, _eye, _spot, _normal; private double _yaw, _toward; private bool _lit; private string? _held; private Air _air; private History? _game; private Passage _way;
+    private Part _part; private int _ticks; private readonly List<Being> _others = []; private Vector3 _feet, _eye, _spot, _normal; private double _yaw, _toward; private bool _lit; private string? _held; private Air _air; private (string Theme, float Press) _score; private History? _game; private Passage _way;
     public string Which => history;
     public History? Game => _game;
     /// <summary>Whether the hall is gone. The ears need it.</summary>
@@ -25,7 +25,7 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
 
     public override void Begin(World world)
     {
-        var hero = world.Hero; (_feet, _eye, _yaw, _lit, _held, _air) = (hero.Feet, hero.Eye, hero.Yaw, hero.Lit, hero.Held, world.Air); world.Say("remember", hero.Eye, what: history);
+        var hero = world.Hero; (_feet, _eye, _yaw, _lit, _held, _air) = (hero.Feet, hero.Eye, hero.Yaw, hero.Lit, hero.Held, world.Air); _score = world.Score; world.Say("remember", hero.Eye, what: history);
         // The wall that the player looks at, or else a wall one could think of.
         var way = wall is { } at ? at - hero.Eye : hero.Forward; way = Scale(way, 1 / MathF.Max(.01f, Length(way)));
         if (world.Level.Rigid.CastRay(hero.Eye, hero.Eye + Scale(way, 12), out var hit) && MathF.Abs(hit.Normal.Y) < .3f) { _spot = hit.Point; _normal = hit.Normal with { Y = 0 }; } else { _spot = hero.Eye + Scale(way with { Y = 0 }, 3); _normal = Scale(way with { Y = 0 }, -1); } _normal = Scale(_normal, 1 / MathF.Max(.01f, Length(_normal)));
@@ -54,7 +54,7 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
                 _game!.Tick(world, command); var eye = _way.Back(hero.Eye); bool through = Dot(eye - _spot, _normal) < .4f; if (_ticks < Opens && !through) return; _part = Part.Inside; _ticks = _ticks < Opens ? Blends : 0; Leave(world); return;
             case Part.Inside:
                 _game!.Tick(world, command); if (!_game.Over) return;
-                double turned = hero.Yaw, up = Math.Clamp(hero.Pitch, -.5, .5); var there = hero.Eye; world.Beings.Clear(); world.Beings.AddRange(_others); world.Blow(_air, 0); hero.Place(world, _feet, _yaw); hero.Pitch = up; (hero.Lit, hero.Held) = (_lit, _held); _way = Passage.Between(hero.Eye, _yaw, there, turned); _part = Part.Close; _ticks = 0; world.Say("wall-closes", _spot, _normal, 1, what: history); return;
+                double turned = hero.Yaw, up = Math.Clamp(hero.Pitch, -.5, .5); var there = hero.Eye; world.Beings.Clear(); world.Beings.AddRange(_others); world.Play(_score.Theme, _score.Press); world.Blow(_air, 0); hero.Place(world, _feet, _yaw); hero.Pitch = up; (hero.Lit, hero.Held) = (_lit, _held); _way = Passage.Between(hero.Eye, _yaw, there, turned); _part = Part.Close; _ticks = 0; world.Say("wall-closes", _spot, _normal, 1, what: history); return;
             case Part.Close: Turn(world, command, -.8f, .8f, (float)_toward, .9f); if (_ticks < Closes) return; world.Know($"walls.{history}"); world.Say("remember-end", hero.Eye, what: history); world.Be(new Walk()); return;
         }
     }

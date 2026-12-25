@@ -1,0 +1,5 @@
+{
+  "surfaces": {
+    "homes_dye": { "source": "homes/dye.glsl" }
+  }
+}

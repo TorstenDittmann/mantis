@@ -288,6 +288,7 @@ internal sealed partial class AssetPrep(string project)
             surfaces = surfaces.Count, surfacesCompiled = _surfacesCompiled,
             screens = screens.Count, screensCompiled = _screensCompiled,
             resolves = resolves.Count, resolvesCompiled = _resolvesCompiled, shaderTools = _shaderTools?.Version,
+            shaderWarnings = _shaderTools is { Warnings.Count: > 0 } tools ? tools.Warnings : null,
             textures = TextureReport(cached ? old?.Textures : _textureCosts),
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
                 .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),

@@ -174,6 +174,14 @@ public partial class GpuHost
         foreach (var (key, target) in _residentTargets)
         {
             if (target.Active) continue;
+            // A page that leaves the camera's view keeps its list, so turning back costs no more than moving.
+            if (target.View == MainView && _colorPages.Contains(key.Page))
+            {
+                Queue(key.Page.Blocks);
+                if (target.CullData is { } data) Queue(data, data == target.Batch.Data ? InstanceData.RevisionOf(data) : 0);
+                ResidentScratchBytes += target.Bytes;
+                continue;
+            }
             if (target.View != MainView && _shadowPages.Contains(key.Page) &&
                 ShadowScratchBytes + target.Bytes <= ShadowScratchLimit)
             {

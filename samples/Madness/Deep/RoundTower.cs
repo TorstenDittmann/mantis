@@ -128,6 +128,8 @@ internal sealed class RoundTower : Place
     public static Vector3 Stand(int i) { var side = Vector3.TransformNormal(Vector3.UnitX, Matrix4x4.CreateRotationY(Heads)); var at = new Vector3(-20.5f, 0, -8.6f) + side * ((i - 1) * 1.22f) + new Vector3(0, 0, .3f * (Hash(i, 33) - .5f)); return T + at with { Y = Floor(at.X, at.Z) }; }
     // Their fronts point at the way down.
     private const float Heads = -.76f;
+    /// <summary>A place on the long box of the second sledge, so far along it from its middle.</summary>
+    public static Vector3 Shelf(float along) => Vector3.Transform(SledgeLook.Places[4] + new Vector3(.03f * MathF.Sign(along), .195f, along), Pose(1));
     private static Matrix4x4 Pose(int i) => Matrix4x4.CreateRotationY(Heads + .05f * (Hash(i, 34) - .5f)) * Matrix4x4.CreateTranslation(Stand(i));
     // The third carries nothing but what lies below its tarpaulin.
     private static readonly string[][] Loads = [["fuel", "food", "wireless", "rope", "books"], ["books", "tent", "dynamite", "fuel", "rifle"], []];

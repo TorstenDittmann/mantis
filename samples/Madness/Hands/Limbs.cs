@@ -124,7 +124,9 @@ internal sealed class Limbs
     public void Draw(Scene scene, World world, in Sight sight)
     {
         world.Hero.Trunk.Draw(scene, world, sight); if (Away) return;
-        var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs); }
+        // What shines from behind him has his own back in the way before it comes to his hands.
+        var hands = sight.Eye + sight.Forward * .4f - new Vector3(0, .3f, 0); float behind = 0; foreach (var light in sight.Lights) if (Vector3.Dot(light.Position - sight.Eye, sight.Forward) < -.8f) behind += Lamps.Falls(light, hands); float shade = .8f * behind / (behind + 1.2f);
+        var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs, shade: shade); }
         float up = float.Lerp(_was, Torch, sight.Blend); if (up > .05f) ArmLook.DrawTorch(scene, ArmLook.TorchAt * Hand(world, true, sight), world.Hero.Lit ? .25f + .75f * MathF.Min(1, world.Needs.Battery * 3) : 0, Left.Frost, true);
     }
     private static Side? _spare;
@@ -135,9 +137,9 @@ internal sealed class Limbs
     }
     /// <summary>An arm for the lamps of MAD_STAGE=show:hands-...</summary>
     public static void Turntable(Scene scene, Side side, Matrix4x4 at) { Bend(side, side.At, side.Turn, 1); Add(scene, side, at, false, null); }
-    internal static void Add(Scene scene, Side side, Matrix4x4 at, bool near, Needs? needs, SkinnedModel? model = null)
+    internal static void Add(Scene scene, Side side, Matrix4x4 at, bool near, Needs? needs, SkinnedModel? model = null, float shade = 0)
     {
-        var pose = side.Pose ??= (model ?? ArmLook.Arm).CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(side.Frost, 0, needs == null ? 0 : 1 - needs.Fingers, side.Blood))]; Instance[] fur = [new(at, new(Vector3.Lerp(Vector3.One, new(2.6f, 3.4f, 4.6f), side.Frost * .75f), 1))];
+        var pose = side.Pose ??= (model ?? ArmLook.Arm).CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(side.Frost, 0, side.Mitt > .5f ? -shade : needs == null ? 0 : 1 - needs.Fingers, side.Blood))]; Instance[] fur = [new(at, new(Vector3.Lerp(Vector3.One, new(2.6f, 3.4f, 4.6f), side.Frost * .75f) * (1 - shade), 1))];
         for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part is "mitt" or "fur" or "thread" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part == "fur" ? fur : one) { Id = "arm-" + part, FirstPerson = near }); }
     }
 
