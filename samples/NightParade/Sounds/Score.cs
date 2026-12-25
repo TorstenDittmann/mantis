@@ -20,7 +20,7 @@ internal sealed class Score
     /// <summary>Which family of phrases belongs to this moment, or none.</summary>
     internal static string? Fits(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free || w.Rival != null || w.Walker.Here || w.Reading || w.Hunter.Seated || w.Hunter.Health < 40 || w.Fact("hunt.wake") == "wake") return null;
+        if (w.Chapter != Chapter.Free || w.Rival != null || w.Walker.Here || w.Mikoshi is { Here: true, High: > 2.5f } || w.Reading || w.Hunter.Seated || w.Hunter.Health < 40 || w.Fact("hunt.wake") == "wake") return null;
         if (w.Here?.Kind is "town" or "village") return Air.Dark(w) ? null : "tune_town";
         if (w.Hour is > 4.2f and < 8.5f) return "tune_dawn";
         return Air.Dark(w) && Isle.At(w.Hunter.Feet) != Region.Dark ? "tune_night" : null;

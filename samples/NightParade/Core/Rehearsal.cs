@@ -19,6 +19,8 @@ public sealed partial class ProjectGame
         ("at:-101,-70,-45@7.5", false, [20]),
         ("at:-498,-362,180@9", false, [20]),
         ("at:-433,8,-145@6.2", false, [20]),
+        ("mikoshi:up@6.6", true, [520, 690]),
+        ("beans:still@10", true, [1000]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
