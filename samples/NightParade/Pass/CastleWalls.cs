@@ -113,8 +113,8 @@ internal static partial class Castle
     private static float Fract(float x) => x - Floor(x);
     private static void Window(Maker m, Vector3 at, int seed)
     {
-        const float w = .62f, h = .62f; m.Quad(Looks.Dark, at + new Vector3(-w, -h, .03f), at + new Vector3(w, -h, .03f), at + new Vector3(w, h, .03f), at + new Vector3(-w, h, .03f), Vector3.UnitZ, Vector4.One, default, new(1, 0), Vector2.One, new(0, 1)); if (m.Coarse) return;
-        foreach (int s in (int[])[-1, 1]) { m.Timber(Tarred, at + new Vector3(s * w, -h - .1f, .07f), at + new Vector3(s * w, h + .1f, .07f), .12f, .17f, Vector3.UnitX, null, 0); m.Timber(Tarred, at + new Vector3(-w - .1f, s * h, .07f), at + new Vector3(w + .1f, s * h, .07f), .12f, .19f, Vector3.UnitY, null, 0); } for (int i = 0; i < 4; i++) { float x = at.X - w + (i + 1) * 2 * w / 5; m.Timber(Plaster, new(x, at.Y - h, at.Z + .09f), new(x, at.Y + h, at.Z + .09f), .11f, .09f, Vector3.UnitX, new(.8f), 0); }
+        const float w = .62f, h = .62f; m.Quad(Looks.Dark, at + new Vector3(-w, -h, .03f), at + new Vector3(w, -h, .03f), at + new Vector3(w, h, .03f), at + new Vector3(-w, h, .03f), Vector3.UnitZ, Vector4.One, default, new(1, 0), Vector2.One, new(0, 1)); for (int i = 0; i < 4; i++) { float x = at.X - w + (i + 1) * 2 * w / 5; m.Timber(Plaster, new(x, at.Y - h, at.Z + .09f), new(x, at.Y + h, at.Z + .09f), .11f, .09f, Vector3.UnitX, new(.8f), 0); } if (m.Coarse) return;
+        foreach (int s in (int[])[-1, 1]) { m.Timber(Tarred, at + new Vector3(s * w, -h - .1f, .07f), at + new Vector3(s * w, h + .1f, .07f), .12f, .17f, Vector3.UnitX, null, 0); m.Timber(Tarred, at + new Vector3(-w - .1f, s * h, .07f), at + new Vector3(w + .1f, s * h, .07f), .12f, .19f, Vector3.UnitY, null, 0); }
     }
 
     /// <summary>A fall that has frozen on its way from an eave to whatever is below it: folds, and between them hollows.</summary>

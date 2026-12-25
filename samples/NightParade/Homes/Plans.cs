@@ -13,6 +13,7 @@ internal static class Plans
         ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); },
         ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); },
         ["teahouse"] = Ruin.Solids,
+        ["silk"] = Yokai.SilkHouse.Solids,
         ["lanterns"] = Seven.Solids,
         ["ridge"] = Ridge.Solids,
         ["wolves"] = Pass.Wolves.Solids,
@@ -31,6 +32,10 @@ internal static class Plans
         ["reeds"] = Coast.Landings.Solids,
         ["tokowa"] = White.Tokowa.Solids,
         ["northshore"] = Island.Driftwood.Solids,
+        ["fireflies"] = Blade.Truce.Solids,
+        ["terraces"] = Island.Terraces.Solids,
+        ["bamboo"] = Island.Hushed.Solids,
+        ["graves"] = Island.Graves.Solids,
     };
 
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";

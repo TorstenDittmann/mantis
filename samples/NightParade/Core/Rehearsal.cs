@@ -39,6 +39,12 @@ public sealed partial class ProjectGame
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
+        ("silk:six@20", true, [30]),
+        ("silk:pulls@20", true, [120]),
+        ("silk:free@20", true, [40]),
+        ("place:terraces@9", false, [20]),
+        ("place:bamboo@9", false, [20]),
+        ("place:graves@9", false, [20]),
         ("hermit:tidy@16", false, [20]),
         ("hermit:door@21", false, [20]),
         ("at:-745,363,280@16", false, [20]),
