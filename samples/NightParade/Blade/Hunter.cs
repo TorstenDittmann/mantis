@@ -293,7 +293,7 @@ internal sealed class Hunter(ProjectGame game)
         Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
         _stride += went;
-        if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("splash", Feet, Crouched ? .12f : .28f); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
+        if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
         Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall, .2f);
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });

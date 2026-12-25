@@ -80,7 +80,7 @@ internal sealed class Bow(ProjectGame game)
         else if (held && !_let && h.Act == Act.Ready && !h.Dodging)
         {
             if (Arrows == 0) { if ((input.Pressed & Fire) != 0) game.Tell("No arrows. Some stick where you shot them.", 90); }
-            else if (Since >= Nocks) { Drawn++; if (Drawn == 3) game.Cue("wood", h.Eyes, .25f); if (Drawn == Full) game.Cue("ready", h.Eyes, .5f); }
+            else if (Since >= Nocks) { Drawn++; if (Drawn == 3) game.Cue("bow-draw", h.Eyes, 1); if (Drawn == Full) game.Cue("ready", h.Eyes, .5f); }
         }
         else if (!held && Drawn > 0) { if (Drawn >= 14) Loose(h); Drawn = 0; }
         return input with { Held = input.Held & ~(Fire | Aim | Key | (Drawn > 0 ? Sprint : None)), Pressed = input.Pressed & ~(Fire | Aim | Key | Use) };
@@ -141,7 +141,7 @@ internal sealed class Bow(ProjectGame game)
             if (game.Shot(hit.Foe, hit.Part, 3 + 8 * a.Pull, out_) <= 0) a.Broken = true; return;
         }
         a.At = next;
-        if (first <= 1) { a.At = Mix(a.Before, next, first); a.Sticks = true; game.Cue("wood", a.At, .8f); }
+        if (first <= 1) { a.At = Mix(a.Before, next, first); a.Sticks = true; game.Cue("arrow-wood", a.At, 1); }
         else if (Ground.Floor(next with { Y = next.Y + .1f }) is var floor && next.Y <= floor) { a.At = next with { Y = floor + .02f }; a.Sticks = true; game.Cue("foot", a.At, .7f); }
         else if (a.Ticks > 400) a.Broken = true;
     }
