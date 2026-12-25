@@ -41,6 +41,9 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>It runs to somebody by itself, sits down before them and waits there, until you whistle or <see cref="Leave"/> is called.</summary>
     /// <param name="stroked">A hand lies on its head.</param>
     public void Visit(Vector3 at, Vector3 face, bool stroked = false) { if (_visit == null) Go(Dogs.Sit); _visit = (Ground.On(at), face, stroked); }
+    /// <summary>Where it visits, or is on its way to.</summary>
+    public Vector3? Goes => _visit?.At;
+    private readonly Onward _onward = new(game);
     public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
@@ -56,6 +59,8 @@ internal sealed class Dog(ProjectGame game)
             return;
         }
         if (_visit != null) { Leave(); return; }
+        // Behind the valley there is no scent. It runs ahead to where people are.
+        if (_onward.Begin()) return;
         if (Mood is Dogs.Heel or Dogs.Point or Dogs.Sit) Go(Dogs.Lead);
         else if (Mood == Dogs.Lost) game.Cue("whine", Feet);
     }
@@ -64,7 +69,7 @@ internal sealed class Dog(ProjectGame game)
     {
         game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick();
         (Before, AheadBefore) = (Feet, Ahead);
-        Ticks++;
+        Ticks++; _onward.Tick();
         if (Rest > 0) Rest--;
         var hunter = game.Hunter;
         var foe = game.Rival;

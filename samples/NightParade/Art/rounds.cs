@@ -243,6 +243,29 @@ if (args is ["read", ..])
     }
     Console.WriteLine($"{texts.Select(t => t.Text).Distinct().Count()} texts"); return 0;
 }
+if (args is ["lost", ..])
+{
+    // rounds.cs -- lost [seconds]: at every step of the first hour somebody does not know what to do. It walks up and down within a few metres, looks round and presses nothing. What does the game do to help, and when?
+    int waits = 60 * (args.Length > 1 ? int.Parse(args[1]) : 90); var steps = new List<(int At, string What)>(); string last = "";
+    Newcomer.Record(60 * 60 * 40, 3, .55f, (Verdict)3, (g, n) => { string now = $"{g.Chapter} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))} | {g.Near?.Text ?? g.Offer?.Text}"; if (now != last && (now.Split('|')[0] != last.Split('|')[0] || now.Split('|')[1].Trim() != "")) steps.Add(((int)g.Tick, now)); last = now; });
+    Console.WriteLine($"{steps.Count} steps"); var told = new string[steps.Count];
+    Parallel.For(0, steps.Count, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        // The same person up to here, and lost a second later.
+        ProjectGame? w = null; long from = 0; var said = new List<string>(); int first = -1, falls = 0; var moods = new List<string>(); var heard = new List<string>(); string where = "", end = ""; int told2 = 0; string line = "", voice = "", hand = "", stage = "";
+        Newcomer.Lost(steps[k].At + 60, waits, 3, .55f, (Verdict)3, (g, t) =>
+        {
+            if (w == null) { told2 = g.Told.Count; (w, from, line, voice, falls) = (g, g.Tick, g.LineTicks > 0 ? g.Line : "", g.VoiceTicks > 0 ? g.Voice : "", g.Falls); stage = $"{g.Chapter} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))}"; hand = g.Offer?.Text ?? g.Near?.Text ?? ""; }
+            if (t == waits * 60 - 1 || t == waits - 1) end = $"ends {g.Hunter.Feet.X:0},{g.Hunter.Feet.Z:0}"; moods.Add($"{g.Dog.Mood}@{(int)(System.Numerics.Vector3.Distance(g.Dog.Feet, g.Hunter.Feet) / 5) * 5}m"); for (; told2 < g.Told.Count; told2++) if (g.Told[told2] is var c && c.Contains(" at ") && c[0] != ' ' && !c.StartsWith("foot")) { double m = double.Parse(c.Split(" at ")[1].Split(" m")[0]); if (m > 2) heard.Add(c.Split(' ')[0] + "@" + (int)(m / 5) * 5); } if (where == "") where = $"at {g.Hunter.Feet.X:0},{g.Hunter.Feet.Z:0} hour {g.Hour:0.0}";
+            void Say(string what) { if (first < 0) first = (int)(g.Tick - from) / 60; if (said.Count < 6) said.Add($"{(g.Tick - from) / 60}s {what}"); }
+            string l = g.LineTicks > 0 ? g.Line : "", v = g.VoiceTicks > 0 ? g.Voice : "", h = g.Offer?.Text ?? g.Near?.Text ?? "", s = $"{g.Chapter} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))}";
+            if (l != line) { line = l; if (l != "") Say(l); } if (v != voice) { voice = v; if (v != "") Say(v); } if (h != hand) { hand = h; if (h != "") Say("hand: " + h); } if (s != stage) { stage = s; Say("goes on: " + s); } if (g.Falls > falls) { falls = g.Falls; Say("falls"); }
+        }, args is [_, _, "dog"]);
+        string dogs = string.Join(",", moods.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(3).Select(x => x.Key + " " + x.Count() / 60 + "s")), cues = string.Join(" ", heard.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(9).Select(x => x.Key + "x" + x.Count()));
+        told[k] = $"{steps[k].At / 3600,2}:{steps[k].At / 60 % 60:00} {steps[k].What}\n        {(first < 0 ? "NOTHING" : $"first after {first} s")}  {string.Join(" / ", said)}\n        {where} DOG {dogs} {end} HEARD {cues}";
+    });
+    foreach (string t in told) Console.WriteLine(t); return 0;
+}
 if (args is ["novice", ..])
 {
     // rounds.cs -- novice [runs] [den]: the first two fights, and with den also the last one, by somebody who has never held a sword in a game. It can walk, look and press the button that cuts. What else there is it knows only
