@@ -754,6 +754,23 @@ if (args is ["parade", "breath"] or ["parade", "all"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "gate"])
+{
+    // At the first gate: with what is written about the hunter in the sleeve, with everything given on, and with everything kept.
+    int bad = 0; foreach (string has in new[] { "", ":taken" }) foreach (float skill in new[] { 1, .35f, 0 })
+    {
+        var w = new ProjectGame { Staged = "hunt:parade:gate" + has + "@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(3, 4); int i = 0; float most = 0; bool tell = Environment.GetEnvironmentVariable("TELL") != null && has == "" && skill == .35f;
+        for (; i < 60 * 300 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); most = Math.Max(most, n.Doubt); if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: {MantisProject.Exact.Far(w.Hunter.Feet, MantisProject.Mountain.Gate.On(0, 0, MantisProject.Tale.Reading.Yours)):0.0} from the place, asks {n.Asks}, doubt {n.Doubt:0.00}, voice {w.VoiceTicks} {w.Voice}"); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+        string end = w.Fact("parade.gate"); bool right = end == (skill > 0 ? "passed" : "late") && w.Running == null && w.Fact("parade.heard") == (skill == 1 ? has == "" ? "012" : "01" : skill > 0 ? has == "" ? "0123" : "013" : ""); if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {(has == "" ? ":all" : has)}, skill {skill}: {end} after {i / 60} s, heard {w.Fact("parade.heard")}, kept {w.Fact("parade.kept")}, doubt at most {most:0.00}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "road"])
+{
+    for (float s = 0; s < 420; s += 15) { var (at, ahead) = MantisProject.Tale.Parade.Along(s); Console.WriteLine($"{s}: {at:F0} {ahead:F2} gate {MantisProject.Exact.Far(at, new(-800, 0, 480)):0} ground {MantisProject.Ground.Height(at.X, at.Z):0.0}"); }
+    var w = new ProjectGame { Staged = "hunt:parade:row@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(3, 4); int row = -1;
+    for (int i = 0; i < 60 * 400 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.Row != row) { row = n.Row; Console.WriteLine($"row {row} at {i / 60} s, hunter {MantisProject.Tale.Parade.Find(w.Hunter.Feet).S:0}, from {n.From:0}"); } w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, 1)); } Console.WriteLine($"end at {MantisProject.Tale.Parade.Find(w.Hunter.Feet).S:0} {w.Hunter.Feet:F0}"); return 0;
+}
 if (args is ["parade", "dolls"])
 {
     // The small ones, with the coat and without: how often the dog came to the wrong whistle.

@@ -16,7 +16,7 @@ using Limbs = MantisProject.Blade.Limbs;
 internal sealed class ParadePicture
 {
     private static readonly ConditionalWeakTable<ProjectGame, ParadePicture> All = [];
-    public static void Draw(ProjectGame w, Parade.Now n, Canvas canvas) { if (n.S > 0) All.GetValue(w, _ => new()).Show(w, n, canvas); }
+    public static void Draw(ProjectGame w, Parade.Now n, Canvas canvas) { if (n.S > 0 || n.Row == 4) All.GetValue(w, _ => new()).Show(w, n, canvas); if (n.Row == 4) Reading.Draw(w, n, canvas); }
 
     private readonly RankShape _ranks = new(); private readonly LongNeckPicture _neck = new(); private readonly Dictionary<int, (LanternMotion Motion, LanternShape Shape)> _lamps = []; private readonly KappaMotion _pond = new(); private readonly KappaShape _wet = new(); private long _tick = -1; private int _woke; private Parade.Now? _of;
 
@@ -55,7 +55,7 @@ internal sealed class ParadePicture
                     // Their spears stand upright, and only the hat turns.
                     var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break;
                 case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls); break;
-                case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true)); if (!Folk.People.Has(a.Id)) break;
+                case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true, Holds: n.Row == 4 && a.Took < .05f, Takes: a.Takes, Took: a.Took)); if (!Folk.People.Has(a.Id)) break;
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
                     float tall = a.Id.StartsWith("monk") ? 1 : .95f, nods = .05f * Sin(went / Parade.Pace * 60 / Parade.Beat * Tau); baskets.Add(new(Matrix4x4.CreateRotationX(.06f + nods * go + .10f * looks + .5f * bows) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, (1.31f - .16f * bows) * tall, 0) + a.Ahead * (.035f + .34f * bows)), Vector4.One)); break;
                 case Parade.Kind.Doll: Small(n, w, a, feet, went, looks, go, canvas); break;
@@ -63,7 +63,7 @@ internal sealed class ParadePicture
                 case Parade.Kind.Wet: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, looks > .3f ? canvas.Eye : null, Bow: .22f + .2f * bows, Holds: true, Ragged: true, Years: .4f)); Arms(n, a, feet, went, canvas); break;
             }
         }
-        if (n.Dressed) Coat(w, canvas);
+        if (w.Fact("dolls.coat") == "dog") Coat(w, canvas);
         _ranks.Show(canvas, "parade-men"); int k = 0; if (kasa.Count > 0) foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "parade-kasa" + k++ }); if (baskets.Count > 0) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [.. baskets]) { Id = "parade-hood" + k++ }); if (balls.Count > 0) canvas.Scene.Batches.Add(new(Eye, [.. balls]));
     }
     /// <summary>How far somebody has to turn the head to see the hunter, in radians to the left.</summary>
@@ -89,6 +89,10 @@ internal sealed class ParadePicture
             {
                 float t = Mantis.Core.Easing.Smooth(float.Lerp(n.OutBefore, n.Out, canvas.Blend)), fist = Mantis.Core.Easing.Smooth(float.Lerp(n.FistBefore, n.Fist, canvas.Blend)), high = float.Lerp(n.LevelBefore, n.Level, canvas.Blend); var over = new Vector3(.93f, high + .012f * Sin(canvas.Time * 1.1f), .06f);
                 hangs = Vector3.Lerp(hangs, over, t) + new Vector3(0, 0, .28f * Sin(t * PI)); turn = Quaternion.Slerp(turn, Limbs.Facing(new(1, .05f + .22f * fist, .04f), new(0, -1, .1f)), t); curl = new float[Blade.Curls.Size]; for (int i = 0; i < curl.Length; i++) curl[i] = float.Lerp(Slack[i], float.Lerp(Spread[i], Fist[i], fist), t);
+            }
+            if (side < 0 && a.Takes is { } wants && a.Took > 0)
+            {
+                Matrix4x4.Invert(place, out var into); var to = Vector3.Transform(wants, into) * new Vector3(-1, 1, 1) - shoulder; float far_ = to.Length(); to = shoulder + to / far_ * Min(far_, 1.45f); float t = Mantis.Core.Easing.Smooth(a.Took); hangs = Vector3.Lerp(hangs, to, t) + new Vector3(0, 0, .2f * Sin(t * PI)); turn = Quaternion.Slerp(turn, Limbs.Facing(Vector3.Normalize(to - shoulder), new(0, 1, .1f)), t);
             }
             int key = a.Seed * 2 + (side > 0 ? 1 : 0); if (!_arms.TryGetValue(key, out var arm)) _arms[key] = arm = ([.. Yokai.Drowned.Arm.Bones], Yokai.Drowned.Arm.CreatePose(SkinningMode.Gpu)); var flip = Matrix4x4.CreateScale(side, 1, 1);
             Yokai.Drowned.Bend(arm.Bones, hangs, turn, shoulder, curl, size); arm.Pose.SetLocal(arm.Bones); arm.Pose.AddTo(canvas.Scene, flip * place, new(a.Seed % 5, 1, 0, 0));
