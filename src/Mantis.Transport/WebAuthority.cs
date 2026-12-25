@@ -151,9 +151,9 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
                     ServerCertificate = _identity, EnabledSslProtocols = SslProtocols.Tls13,
                     ApplicationProtocols = [SslApplicationProtocol.Http11], AllowRenegotiation = false, AllowTlsResume = false
                 }, token).ConfigureAwait(false);
-            var opened = await WebHandshake.AcceptAsync(stream, _origins, token).ConfigureAwait(false);
-            if (opened == WebHandshake.Result.ForbiddenOrigin) Interlocked.Increment(ref _denied);
-            if (opened == WebHandshake.Result.Malformed) Interlocked.Increment(ref _protocol);
+            // A refusal is counted before its answer leaves, so whoever reads the answer also finds it in the statistics.
+            var opened = await WebHandshake.AcceptAsync(stream, _origins, why => Interlocked.Increment(
+                ref why == WebHandshake.Result.ForbiddenOrigin ? ref _denied : ref _protocol), token).ConfigureAwait(false);
             if (opened != WebHandshake.Result.Accepted) return;
             using var socket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions
             {
