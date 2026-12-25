@@ -142,7 +142,7 @@ internal static class Layers
         On("ring-snap", new Layer("ring_snap", 1, 3, 50) { Priority = 4 }, new Layer("arm_swing", .4f, 2, 24)); On("ring-fall", new Layer("ring_fall", 1, 3, 40) { Priority = 3, Hush = .5f });
         On("gasp", new Layer("walker_gasp", .8f, 2, 22) { Pitch = .92f, Vary = .12f });
         // ---- A town by day
-        On("anvil", new Layer("anvil", 1, 16, 190) { Dull = 2600, Vary = .015f }); On("broom", new Layer("broom", .5f, 7, 60)); On("broom-tokowa", new Layer("broom", 1, 11, 90) { Clear = true }); On("drip", new Layer("drip", .8f, 2.6f, 15) { Vary = .03f, Clear = true }); On("chop", new Layer("chop", .9f, 7, 60)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
+        On("anvil", new Layer("anvil", 1, 16, 190) { Dull = 2600, Vary = .015f }); On("broom", new Layer("broom", .5f, 7, 60)); On("broom-tokowa", new Layer("broom", 1, 11, 90) { Clear = true }); On("drip", new Layer("drip", 1, 5, 24) { Vary = .03f, Clear = true }); On("chop", new Layer("chop", .9f, 7, 60)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
         On("last-broom", new Layer("last_broom", 1, 14, 130) { Vary = 0, Priority = 3, Hush = .5f }); On("bench", new Layer("bench", .8f, 3, 45) { Vary = .08f });
         // ---- The mill. The knock of the wood goes further than the water, and further than one can see.
         // The wheel the wrong way round, the pond that comes over its bank, and the wedge that ends both.

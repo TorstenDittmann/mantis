@@ -1,5 +1,54 @@
 [
  {
+  "id": "bc88d3b7",
+  "who": "ferryman",
+  "says": "Thirty years. I thought it was the wood.",
+  "text": "He puts the pole into the ground beside the boat and leaves his hand on it. “Thirty years,” says the ferryman. “I thought it was the wood.”",
+  "how": "very quiet, slowly, he has just understood it"
+ },
+ {
+  "id": "969582ea",
+  "who": "ferryman",
+  "says": "It is an old boat. It lies as it likes.",
+  "text": "“It is an old boat,” says the ferryman. “It lies as it likes.”",
+  "how": "flat, quiet, few words"
+ },
+ {
+  "id": "e338d598",
+  "who": "ferryman",
+  "says": "Stand where you like. Not on that seat. It is wet.",
+  "text": "“Stand where you like,” says the ferryman. “Not on that seat. It is wet.”",
+  "how": "flat, quiet, few words"
+ },
+ {
+  "id": "0c458360",
+  "who": "ferryman",
+  "says": "Three. That is what it costs.",
+  "text": "The boat comes up under you. “Three,” says the ferryman, and does not turn his head. “That is what it costs.”",
+  "how": "flat, not turning his head"
+ },
+ {
+  "id": "82ac4666",
+  "who": "ferryman",
+  "says": "Not from the wet.",
+  "text": "“Not from the wet,” says the ferryman. He does not look at your hand. He looks at your sleeves.",
+  "how": "quiet, definite"
+ },
+ {
+  "id": "28e6d9ce",
+  "who": "ferryman",
+  "says": "Then with nothing. The boat does not know.",
+  "text": "“Then with nothing,” says the ferryman. “The boat does not know.”",
+  "how": "flat, quiet, few words"
+ },
+ {
+  "id": "68a23acd",
+  "who": "ferryman",
+  "says": "Dry.",
+  "text": "He turns the coins over, one after the other. “Dry,” says the ferryman, as if that did not happen often.",
+  "how": "as if it did not happen often"
+ },
+ {
   "id": "0715bd6d",
   "who": "boat",
   "says": "Thank you. It will be empty soon.",
@@ -993,6 +1042,117 @@
   "text": "“I do not know where she is.”"
  },
  {
+  "id": "601200c5",
+  "who": "-",
+  "says": "Ogami Maru.",
+  "text": "“Ogami Maru.” Cedar from the south, all of one tree. The last board is dated nine winters ago."
+ },
+ {
+  "id": "74e9ee18",
+  "who": "-",
+  "says": "Momoyo Maru.",
+  "text": "“Momoyo Maru.” Whatever was red on her is still red."
+ },
+ {
+  "id": "fa79155c",
+  "who": "-",
+  "says": "Chidori Maru.",
+  "text": "“Chidori Maru.” The rack is empty. The sand in front of it is swept."
+ },
+ {
+  "id": "b416cec5",
+  "who": "-",
+  "says": "Yachi Maru.",
+  "text": "“Yachi Maru.” Between the boards somebody has put the ship's spoons, eleven of them."
+ },
+ {
+  "id": "c22fbce3",
+  "who": "-",
+  "says": "Tsuki Maru.",
+  "text": "“Tsuki Maru.” Tarred, and heavy. Nobody painted a ship black who wanted to be seen."
+ },
+ {
+  "id": "3563c382",
+  "who": "-",
+  "says": "The Chidori has come in.",
+  "text": "“The Chidori has come in.”"
+ },
+ {
+  "id": "91b9b6b3",
+  "who": "shorewoman",
+  "says": "It is dry enough.",
+  "text": "She goes in and comes back with the board. She did not have to look for it. “It is dry enough,” she says.",
+  "how": "flat, quick, she knew where it was"
+ },
+ {
+  "id": "d059e6ec",
+  "who": "-",
+  "says": "Your house has no door.",
+  "text": "“Your house has no door.”"
+ },
+ {
+  "id": "a2a9617f",
+  "who": "shorewoman",
+  "says": "For whom should I close it?",
+  "text": "“For whom should I close it?” she says. Then she measures the opening with her arms, and for the first time she looks at the empty rack as if it were wood.",
+  "how": "dry, then quiet"
+ },
+ {
+  "id": "fc824244",
+  "who": "shorewoman",
+  "says": "It burns like any other.",
+  "text": "“It burns like any other,” she says.",
+  "how": "flat, holding it in"
+ },
+ {
+  "id": "69131a66",
+  "who": "shorewoman",
+  "says": "Four hinges. I have hinges from nine ships.",
+  "text": "“Four hinges,” says the woman. “I have hinges from nine ships.”",
+  "how": "practical, a little warmer"
+ },
+ {
+  "id": "1eb27a90",
+  "who": "shorewoman",
+  "says": "Tomorrow I will take the rack down too. There is always something else coming in.",
+  "text": "“Tomorrow I will take the rack down too,” she says. “There is always something else coming in.”",
+  "how": "calm"
+ },
+ {
+  "id": "9da4730d",
+  "who": "shorewoman",
+  "says": "It sticks when it rains. I like that. One has to want to go out.",
+  "text": "“It sticks when it rains,” says the woman. “I like that. One has to want to go out.”",
+  "how": "almost smiling"
+ },
+ {
+  "id": "230977bb",
+  "who": "shorewoman",
+  "says": "By the wood, never by the paint. Every ship gets a rack of her own. Then nobody lies with strangers.",
+  "text": "“By the wood, never by the paint,” says the woman. “Every ship gets a rack of her own. Then nobody lies with strangers.”",
+  "how": "dry, practical"
+ },
+ {
+  "id": "fe85db72",
+  "who": "shorewoman",
+  "says": "I wait for one board. When it comes I will know that she is down. Until then she is late.",
+  "text": "“I wait for one board,” she says. “When it comes I will know that she is down. Until then she is late.”",
+  "how": "quiet, sober"
+ },
+ {
+  "id": "4c4cd80c",
+  "who": "shorewoman",
+  "says": "Nineteen years. The wind is not always right.",
+  "text": "“Nineteen years,” she says. “The wind is not always right.”",
+  "how": "quiet, dry"
+ },
+ {
+  "id": "bd289b2b",
+  "who": "-",
+  "says": "Chidori Maru.",
+  "text": "A board, wrapped in a child's coat. “Chidori Maru.” At one end the wood is worn smooth, as wide as a hand."
+ },
+ {
   "id": "3e5506e9",
   "who": "-",
   "says": "From here on it rains. Take one, bring one back.",
@@ -1015,6 +1175,135 @@
   "who": "-",
   "says": "Watch the sea. Never look at us.",
   "text": "“Watch the sea. Never look at us.”"
+ },
+ {
+  "id": "827ee890",
+  "who": "-",
+  "says": "When it snows, one hand on the rope. Never let go to look who is behind you.",
+  "text": "“When it snows, one hand on the rope. Never let go to look who is behind you.”"
+ },
+ {
+  "id": "7c6b0dca",
+  "who": "priest",
+  "says": "Good morning. No.",
+  "text": "“Good morning,” says the priest, to the tree and not to you. He waits for a while. “No,” he says.",
+  "how": "polite, hopeful, then disappointed",
+  "parts": [
+   [
+    "priest",
+    "Good morning."
+   ],
+   [
+    "priest",
+    "No."
+   ]
+  ],
+  "gap": 1.4
+ },
+ {
+  "id": "2f395de0",
+  "who": "priest",
+  "says": "That is the one from over the hill.",
+  "text": "The priest says it aloud, and listens. “That is the one from over the hill,” he says.",
+  "how": "dry, polite"
+ },
+ {
+  "id": "16a2552c",
+  "who": "priest",
+  "says": "They would have fallen anyway.",
+  "text": "The priest says it aloud. A few petals fall. “They would have fallen anyway,” he says.",
+  "how": "dry"
+ },
+ {
+  "id": "797a0a45",
+  "who": "priest",
+  "says": "That one was my aunt.",
+  "text": "The priest says it aloud. “That one was my aunt,” he says after a while.",
+  "how": "after a while, a little ashamed"
+ },
+ {
+  "id": "302cfde0",
+  "who": "priest",
+  "says": "It is a good name for somebody else.",
+  "text": "The priest says it aloud, and nothing answers. “It is a good name for somebody else,” he says.",
+  "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "790c3778",
+  "who": "priest",
+  "says": "So short. I looked for something longer.",
+  "text": "“So short,” says the priest. “I looked for something longer.”",
+  "how": "astonished, moved"
+ },
+ {
+  "id": "b23c7f8b",
+  "who": "priest",
+  "says": "Good morning.",
+  "text": "“Good morning,” says the priest, and says the name. It sounds as if somebody bites into something.",
+  "how": "happy, astonished"
+ },
+ {
+  "id": "3dbaa5cb",
+  "who": "priest",
+  "says": "They told him that they did not need him any more. One can also forget somebody out of politeness.",
+  "text": "“They told him that they did not need him any more,” says the priest. “One can also forget somebody out of politeness.”",
+  "how": "quiet, sad"
+ },
+ {
+  "id": "ae4dcccc",
+  "who": "priest",
+  "says": "Take one. They are his. He has said yes to worse people.",
+  "text": "“Take one,” he says. “They are his. He has said yes to worse people.”",
+  "how": "cheerful"
+ },
+ {
+  "id": "6888cb13",
+  "who": "priest",
+  "says": "Now hang it up. I have waited for forty years, I can wait until you have found the right one.",
+  "text": "“Now hang it up,” says the priest. “I have waited for forty years, I can wait until you have found the right one.”",
+  "how": "patient, excited underneath"
+ },
+ {
+  "id": "45bab60d",
+  "who": "priest",
+  "says": "The paper is for rubbing stones. My master took it for gravestones. He said that a stone remembers better under a hand.",
+  "text": "“The paper is for rubbing stones,” says the priest. “My master took it for gravestones. He said that a stone remembers better under a hand.”",
+  "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "e5600378",
+  "who": "priest",
+  "says": "Stones. Or anything else that has been cut and does not show it.",
+  "text": "“Stones,” he says. “Or anything else that has been cut and does not show it.”",
+  "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "f2e8bc9e",
+  "who": "priest",
+  "says": "I greet him every morning. It would be easier with a name.",
+  "text": "“I greet him every morning,” says the priest. “It would be easier with a name.”",
+  "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "32880697",
+  "who": "priest",
+  "says": "It has been in flower for forty years. It waits until somebody says to whom it belongs. Then it can go on.",
+  "text": "“It has been in flower for forty years,” he says. “It waits until somebody says to whom it belongs. Then it can go on.”",
+  "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "2c1864d1",
+  "who": "priest",
+  "says": "These seven are left. The others lie behind the tree. I write slowly, and he says no quickly.",
+  "text": "“These seven are left,” he says and nods at the tablets. “The others lie behind the tree. I write slowly, and he says no quickly.”",
+  "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "1b690ed0",
+  "who": "priest",
+  "says": "The oldest tree has known him longest. But trees do not talk to priests.",
+  "text": "“The oldest tree has known him longest,” he says. “But trees do not talk to priests.”",
+  "how": "quiet, friendly, wry"
  },
  {
   "id": "1b92216b",
@@ -1480,11 +1769,25 @@
   "how": "low, flat, a bargain, no pity"
  },
  {
+  "id": "4e5ba158",
+  "who": "shino",
+  "says": "Five are dead. Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.",
+  "text": "“Five are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”",
+  "how": "low, flat, a bargain, no pity"
+ },
+ {
   "id": "0b900844",
   "who": "shino",
   "says": "Four are dead. Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.",
   "text": "“Four are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”",
   "how": "low, flat, a bargain, no pity"
+ },
+ {
+  "id": "3d1cb4b4",
+  "who": "shino",
+  "says": "Then it is one more. The price stays the same.",
+  "text": "“Then it is one more,” says Shino. “The price stays the same.”",
+  "how": "flat, businesslike"
  },
  {
   "id": "8d796fe8",
@@ -1838,6 +2141,20 @@
   "says": "Go on. I am at the third row.",
   "text": "“Go on,” he says. “I am at the third row.”",
   "how": "quiet, busy, friendly"
+ },
+ {
+  "id": "c53764ff",
+  "who": "guard",
+  "says": "He is still thinking about the word.",
+  "text": "“He is still thinking about the word,” says the guard.",
+  "how": "dry, patient"
+ },
+ {
+  "id": "b01b9452",
+  "who": "guard",
+  "says": "He has gone round. I saw nothing.",
+  "text": "“He has gone round,” says the guard. “I saw nothing.”",
+  "how": "dry, official"
  },
  {
   "id": "bae6e681",
@@ -2440,6 +2757,20 @@
   "says": "What?",
   "text": "“What?” says the old man with the net.",
   "how": "loud, flat, annoyed"
+ },
+ {
+  "id": "1a933bd0",
+  "who": "toyo",
+  "says": "Leave it there. He will want it when he gets out.",
+  "text": "“Leave it there,” says Toyo. “He will want it when he gets out.”",
+  "how": "dry, matter-of-fact, sure of it"
+ },
+ {
+  "id": "82eb1ab3",
+  "who": "toyo",
+  "says": "He will be cold in that.",
+  "text": "“He will be cold in that,” says Toyo.",
+  "how": "dry, practical"
  },
  {
   "id": "3a5a7224",
@@ -3059,6 +3390,202 @@
   "says": "Kichi! Come in! Who is still out there?",
   "text": "“Kichi! Come in! Who is still out there?”",
   "how": "a mother calling loudly across dark fields to her little son, long drawn out, warm, not angry"
+ },
+ {
+  "id": "a7fa6b37",
+  "who": "sen",
+  "says": "I look at her every morning now. We get on.",
+  "text": "“I look at her every morning now,” says Sen. “We get on.”",
+  "how": "quiet, a little warmer"
+ },
+ {
+  "id": "58dd6c5d",
+  "who": "denzo",
+  "says": "Kume went first. We had forgotten how one digs.",
+  "text": "“Kume went first,” says Denzo. “We had forgotten how one digs.”",
+  "how": "quiet, almost relieved"
+ },
+ {
+  "id": "3937f8db",
+  "who": "umeno",
+  "says": "It stands there and does not cry. I would like it better if it cried.",
+  "text": "“It stands there and does not cry,” says Umeno. “I would like it better if it cried.”",
+  "how": "low, uneasy"
+ },
+ {
+  "id": "e77822f8",
+  "who": "kyubei",
+  "says": "Somebody has to look.",
+  "text": "“Somebody has to look,” says Kyubei. He looks at the road, and not at you.",
+  "how": "dry, exact"
+ },
+ {
+  "id": "a09dad01",
+  "who": "kume",
+  "says": "Last night it came as far as the cord.",
+  "text": "“Last night it came as far as the cord,” says Kume.",
+  "how": "low, quick, frightened, still sweeping"
+ },
+ {
+  "id": "d15f1d56",
+  "who": "sen",
+  "says": "So she is still there.",
+  "text": "“So she is still there,” says Sen. She does not lift her eyes.",
+  "how": "even, absent"
+ },
+ {
+  "id": "c1d91e78",
+  "who": "sen",
+  "says": "Turn her round again, please. She is always cold.",
+  "text": "“Turn her round again, please,” says Sen. “She is always cold.”",
+  "how": "quiet, asking"
+ },
+ {
+  "id": "7a2d360f",
+  "who": "sen",
+  "says": "You have seen how old I am. Do not tell the others. They know.",
+  "text": "“You have seen how old I am,” says Sen. “Do not tell the others. They know.”",
+  "how": "even, absent"
+ },
+ {
+  "id": "90662af4",
+  "who": "sen",
+  "says": "Is it a good back? I polish it every day. Two cranes, for a long life.",
+  "text": "“Is it a good back?” says Sen. “I polish it every day. Two cranes, for a long life.”",
+  "how": "even, absent"
+ },
+ {
+  "id": "942df91c",
+  "who": "sen",
+  "says": "I know what I look like. I looked like this yesterday.",
+  "text": "“I know what I look like,” says Sen. “I looked like this yesterday.”",
+  "how": "even, absent"
+ },
+ {
+  "id": "013c2374",
+  "who": "sen",
+  "says": "Leave it as it hangs.",
+  "text": "“Leave it as it hangs,” says Sen.",
+  "how": "even, absent"
+ },
+ {
+  "id": "6c48ba88",
+  "who": "umeno",
+  "says": "How small?",
+  "text": "“How small?” says Umeno. She has stopped sewing.",
+  "how": "quiet, too interested"
+ },
+ {
+  "id": "ab9ffff1",
+  "who": "umeno",
+  "says": "Then this will be too large.",
+  "text": "“Then this will be too large,” says Umeno, and undoes the seam.",
+  "how": "calm, busy sewing"
+ },
+ {
+  "id": "e34eb0e4",
+  "who": "umeno",
+  "says": "They are for the bridge. It is cold there, over the water.",
+  "text": "“They are for the bridge,” says Umeno. She bites off the thread. “It is cold there, over the water.”",
+  "how": "quiet, matter-of-fact"
+ },
+ {
+  "id": "b19ffad2",
+  "who": "umeno",
+  "says": "No, there are no children here. We have bells against that.",
+  "text": "“No, there are no children here,” says Umeno. “We have bells against that.”",
+  "how": "friendly, without any feeling"
+ },
+ {
+  "id": "25402c84",
+  "who": "umeno",
+  "says": "This one would be thirty nine now.",
+  "text": "“This one would be thirty nine now,” says Umeno.",
+  "how": "calm, counting"
+ },
+ {
+  "id": "03f94e95",
+  "who": "kyubei",
+  "says": "One each day. I have no use for a spoon.",
+  "text": "“One each day,” says Kyubei. “I have no use for a spoon.”",
+  "how": "dry, exact"
+ },
+ {
+  "id": "23a970f8",
+  "who": "kyubei",
+  "says": "I split wood until noon, and then I carve. In the evening I count.",
+  "text": "“I split wood until noon, and then I carve,” says Kyubei. “In the evening I count.”",
+  "how": "dry, exact"
+ },
+ {
+  "id": "13767891",
+  "who": "kyubei",
+  "says": "Fourteen thousand six hundred and four. You may check.",
+  "text": "“Fourteen thousand six hundred and four,” says Kyubei. “You may check.”",
+  "how": "exact, a little proud"
+ },
+ {
+  "id": "22dd2851",
+  "who": "kume",
+  "says": "It is always the same spring. They fall every day.",
+  "text": "“It is always the same spring,” says Kume, and sweeps. “They fall every day.”",
+  "how": "brisk, friendly"
+ },
+ {
+  "id": "f3e3ff4e",
+  "who": "kume",
+  "says": "Did the bells ring for you? Or was something with you?",
+  "text": "“Did the bells ring for you?” says Kume. “Or was something with you?”",
+  "how": "brisk, friendly"
+ },
+ {
+  "id": "fa57b66b",
+  "who": "kume",
+  "says": "Mind the heap.",
+  "text": "“Mind the heap,” says Kume.",
+  "how": "brisk, friendly"
+ },
+ {
+  "id": "8ba7457e",
+  "who": "denzo",
+  "says": "The one who cooked it did not eat. He digs. You will find him at the graves.",
+  "text": "“The one who cooked it did not eat,” says Denzo. “He digs. You will find him at the graves.”",
+  "how": "quiet, turns away"
+ },
+ {
+  "id": "5e126377",
+  "who": "denzo",
+  "says": "It was a hungry winter. Somebody brought meat. In a hungry winter one does not ask.",
+  "text": "“It was a hungry winter,” says Denzo. “Somebody brought meat. In a hungry winter one does not ask.”",
+  "how": "slow, calm, hiding something"
+ },
+ {
+  "id": "72ca933d",
+  "who": "denzo",
+  "says": "It was sweet. We tied the lid on afterwards.",
+  "text": "“It was sweet,” says Denzo. “We tied the lid on afterwards.”",
+  "how": "very quiet, remembers the taste"
+ },
+ {
+  "id": "9fad482b",
+  "who": "denzo",
+  "says": "Nobody dies here. Ask the others. They will tell you the same, and they will tell it for a long time.",
+  "text": "“Nobody dies here,” says Denzo. “Ask the others. They will tell you the same, and they will tell it for a long time.”",
+  "how": "friendly, tired underneath"
+ },
+ {
+  "id": "9d96d50f",
+  "who": "denzo",
+  "says": "You are young. Do you have children? No? Good. Then come in.",
+  "text": "“You are young,” says Denzo. “Do you have children? No? Good. Then come in.”",
+  "how": "friendly, a little too eager"
+ },
+ {
+  "id": "fcd1836b",
+  "who": "denzo",
+  "says": "Stay as long as you like. We did.",
+  "text": "“Stay as long as you like,” says Denzo. “We did.”",
+  "how": "warm, friendly"
  },
  {
   "id": "ff085c96",
