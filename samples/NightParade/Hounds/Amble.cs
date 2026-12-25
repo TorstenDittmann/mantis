@@ -17,6 +17,54 @@ internal sealed class Amble(ProjectGame game)
     public bool Smells { get; private set; }
     public Vector3 Spot => _spot;
 
+    // ---- Something in the wood
+
+    /// <summary>From how far it smells what lies off the road, how far it goes at a time, and for how long it stares first and looks back afterwards, in ticks.</summary>
+    private const float Scent = 45, Leg = 6; private const int Stares = 80, Asks = 330;
+    private string? _find; private Vector3 _what, _to; private float _room; private int _since;
+    /// <summary>What it does about the thing in the wood: "point", "track" or "wait". Null when it has noticed nothing.</summary>
+    public string? Act { get; private set; }
+    public Vector3 Watch => Act == "wait" ? game.Hunter.Eyes : _what + new Vector3(0, .8f, 0);
+
+    /// <summary>Whether it may leave your side now. Not in a fight, not while somebody talks and not when something is in your hands.</summary>
+    private bool Quiet => game.Chapter == Chapter.Free && game.Rival == null && game.Running == null && game.Offer == null && !game.Reading && !game.Hunter.Seated && game.LineTicks == 0 && game.VoiceTicks == 0;
+
+    /// <summary>
+    /// It knows of the things off the roads (<see cref="Island.Finds.Spots"/>) before you do. It stops, looks into the wood, goes a few steps and looks back. Whoever comes is led on, whoever
+    /// walks by is not asked twice: each of them it shows once.
+    /// </summary>
+    private (Vector3 Goal, float Want)? Notice(Vector3 feet)
+    {
+        var h = game.Hunter;
+        if (_find == null)
+        {
+            // It shows a thing only while you can see it do so.
+            if (game.Tick % 30 != 0 || !Quiet || Dot(Unit(Flat(feet - h.Feet)), h.Ahead) < .5f) return null; string shown = game.Fact("dog.finds");
+            foreach (var (name, x, z, room) in Island.Finds.Spots)
+            {
+                var at = new Vector3(x, 0, z); float far = Far(h.Feet, at); if (far > Scent || shown.Contains(name)) continue;
+                game.Facts["dog.finds"] = shown == "" ? name : shown + "," + name; if (far < room + 4) return null;
+                (_find, _what, _to, _room, _since) = (name, Ground.On(at), feet, room, 0); Smells = false; game.Cue("sniff", feet, .8f); break;
+            }
+            if (_find == null) return null;
+        }
+        _since++; float left = Far(feet, _what);
+        if (!Quiet || Far(h.Feet, feet) > 20 || Act == "wait" && _since > Asks) { Forget(); return null; }
+        if (Act is null or "point") { Act = "point"; if (_since > Stares) Step(feet); return (feet, 0); }
+        if (Act == "track")
+        {
+            if (Far(feet, _to) > .5f && _since < 420) { if (_since % 50 == 20) game.Cue("sniff", feet, .5f); return (_to, 3); }
+            // A bank or a wall is in the way, so there it gives up.
+            if (_since >= 420) { Forget(); return null; }
+            (Act, _since) = ("wait", 0); game.Cue("bell", feet + new Vector3(0, .5f, 0), .22f);
+        }
+        // You came after it: on, until one sees the thing itself.
+        if (Far(h.Feet, feet) < 4 && _since > 30) { if (left < _room + 3) { Forget(); return null; } Step(feet); }
+        return (feet, 0);
+    }
+    private void Step(Vector3 feet) { (Act, _since) = ("track", 0); _to = Ground.On(feet + Scale(Unit(Flat(_what - feet)), MathF.Min(MathF.Max(Leg, Far(feet, _what) * .3f), MathF.Max(.6f, Far(feet, _what) - _room)))); }
+    private void Forget() { (_find, Act) = (null, null); _left = 200; }
+
     public (Vector3 Goal, float Want) Tick(Vector3 feet, float pace)
     {
         var h = game.Hunter; var step = Flat(h.Feet - h.FeetBefore); float gone = Length(step);
@@ -25,6 +73,7 @@ internal sealed class Amble(ProjectGame game)
         if (game.Chapter != Chapter.Free || game.Rival != null || _walks < 240) { Smells = false; _left = 0; (_toAlong, _toSide) = (1.5f + MathF.Min(1.6f, pace * .4f), _side < 0 ? -1.25f : 1.25f); }
         else if (--_left <= 0) Next(feet);
         else if (Smells && Dot(h.Feet - _spot, _way) > 6) { Smells = false; _left = 200; }
+        if (Notice(feet) is { } wood) return wood;
         _along = Mix(_along, _toAlong, .03f); _side = Mix(_side, _toSide, .03f);
         if (Smells) { float to = Far(feet, _spot); return (_spot, to > .45f ? MathF.Min(4, 1.2f + to * 1.4f) : 0); }
         var goal = h.Feet + Scale(Right(_way), _side) + Scale(_way, _along);

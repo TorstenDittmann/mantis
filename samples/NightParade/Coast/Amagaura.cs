@@ -9,7 +9,7 @@ namespace MantisProject.Coast;
 internal static class Amagaura
 {
     private static readonly Vector4 Unseen = new(1, 1, 1, 0);
-    private static readonly float Turn = MathF.Atan2(Bay.Out.X, Bay.Out.Z);
+    internal static readonly float Turn = MathF.Atan2(Bay.Out.X, Bay.Out.Z);
     /// <summary>The last board of the pier: 48 metres from the middle of the village.</summary>
     private static readonly Vector3 End = Bay.Village + Scale(Bay.Out, 48) + new Vector3(0, Isle.Sea + Pier.High, 0);
     /// <summary>A point in the numbers of the pier: X to the left of who looks out to sea, Z out to sea, Y from the boards up.</summary>
@@ -21,7 +21,7 @@ internal static class Amagaura
     private static readonly House Moored = new("coast-boat", (m, fine, _) => Boat.Build(m, fine, Draught + .10f), 3.6f) { Plain = 40 };
 
     private static readonly LiveReflection Mirror = Still(LiveReflection.Floor(new(-190, Isle.Sea, 720), new(160, .30f, 165), 12, 1024));
-    private static LiveReflection Still(LiveReflection one) { one.Layers = Shades.Mirrored; one.LodError = 7; return one; }
+    private static LiveReflection Still(LiveReflection one) { one.Layers = Shades.Mirrored & ~Shades.Around; one.LodError = 7; return one; }
 
     public static void Solids(Plan plan)
     {
@@ -35,7 +35,7 @@ internal static class Amagaura
         Wall(0, -Shed.Deep, 2 * Shed.Half + .3f, .25f); foreach (int s in (int[])[-1, 1]) Wall(s * (Shed.Half + .12f), -Shed.Deep / 2, .25f, Shed.Deep);
         for (int i = 0; i <= 6; i++) foreach (float z in (float[])[0, Shed.Deep - .15f]) plan.Post(In(-Shed.Half + i * Shed.Bay, -.8f, z), .16f, 4);
         for (int bay = 0; bay < 6; bay++) if (bay != Shed.Kept) plan.Box(In(Shed.Middle(bay), Low(Shed.Middle(bay), .3f), .3f), new(1.5f, .95f, 6.4f), Turn, Unseen);
-        foreach (var rock in Strand.All.Value) if (rock.Size > .8f) plan.Post(rock.At - new Vector3(0, rock.Size * .5f, 0), rock.Size * .42f, rock.Size * .85f);
+        Isa.Solids(plan); foreach (var rock in Strand.All.Value) if (rock.Size > .8f) plan.Post(rock.At - new Vector3(0, rock.Size * .5f, 0), rock.Size * .42f, rock.Size * .85f);
     }
 
     // The shed stands beside the pier, with its open side to the water. Its numbers are those of Shed.
@@ -45,17 +45,22 @@ internal static class Amagaura
     public static Vector3 In(float x, float y, float z) => On(Aside + x, 0, Behind + z) with { Y = Level + y };
     private static float Low(float x, float z) { var p = In(x, 0, z); return Ground.Height(p.X, p.Z) - Level; }
     private static Matrix4x4 Stand(Vector3 at, float turn = 0, float pitch = 0) => Matrix4x4.CreateRotationX(pitch) * Matrix4x4.CreateRotationY(turn + Turn) * Matrix4x4.CreateTranslation(In(at.X, at.Y, at.Z));
-    private static readonly House Roofed = Shed.Made(Low), Dry = new("coast-dry", (m, fine, _) => Boat.Build(m, fine, 0, false), 3.6f) { Plain = 26 };
+    private static readonly House Roofed = Shed.Made(Low), Dry = new("coast-dry", (m, fine, _) => Boat.Build(m, fine, 0, false), 3.6f) { Plain = 15, Within = Shades.Rooms };
+
+    /// <summary>From how far one sees the village. Whoever comes nearer has it made for him then, and sees it when all of it is there.</summary>
+    private const float Reach = 420, Late = 90;
+    public static bool Stands { get; private set; }
 
     public static void Draw(Canvas canvas, float hour)
     {
-        float t = canvas.Time; Strand.Draw(canvas); if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
+        float t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside());
+        Strand.Draw(canvas); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
         // The water lies so still that it shows the hills on the other shore.
         if (Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 40) canvas.Scene.LiveReflections.Add(Mirror);
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, t, hour);
+        Beach(canvas, t, hour); Isa.Draw(canvas, hour);
     }
 
     private static void Beach(Canvas canvas, float t, float hour)

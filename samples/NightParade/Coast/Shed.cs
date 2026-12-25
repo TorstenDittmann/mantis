@@ -20,12 +20,12 @@ internal static class Shed
     public static readonly Vector3 Lamp = new(Middle(Kept), 1.92f, .35f);
 
     private static readonly Look Post = new("cedar", new Wear(.7f, .5f, .2f, .7f) { Uneven = 1, Relief = 1.3f, Tint = new(.60f, .54f, .47f, 1) }), Tar = new("smoked", new Wear(.5f, .3f, .05f, .7f) { Uneven = 1, Tint = new(.55f, .52f, .50f, 1) }), Board = new("cedar", new Wear(.75f, .3f, .2f, .7f) { Uneven = 1, Tint = new(.50f, .46f, .42f, 1) });
-    private static readonly Look Net = new("rope", new Wear(.5f, 0) { Uneven = .8f, Tint = new(.34f, .26f, .19f, .7f) }), Sand = new("loam", new Wear(.05f, 0) { Uneven = .25f, Tint = new(1.65f, 1.42f, 1.10f, .5f) }), Bleached = new("hinoki", new Wear(.4f, .4f) { Uneven = .8f, Tint = new(.62f, .56f, .48f, 1) });
+    private static readonly Look Cords = new("rope", new Wear(.5f, 0) { Uneven = .8f, Tint = new(.34f, .26f, .19f, .7f) }), Sand = new("loam", new Wear(.05f, 0) { Uneven = .25f, Tint = new(1.65f, 1.42f, 1.10f, .5f) }), Bleached = new("hinoki", new Wear(.4f, .4f) { Uneven = .8f, Tint = new(.62f, .56f, .48f, 1) });
     private static readonly Look Pane = new("washi", new Wear(.15f, 0) { Both = true, Uneven = .5f, Tint = new(.95f, .86f, .68f, 1) }) { Plain = new(new(.80f, .62f, .38f, 1), 0, .9f, new(2.1f, 1.05f, .34f)) };
     private static float Dice(int k) => Maker.Dice(k, 940);
 
     /// <param name="ground">How high the ground lies at a point of the shed.</param>
-    public static House Made(Func<float, float, float> ground) => new("coast-shed", (m, fine, _) => { Frames(m, fine, ground); Walls(m, ground); Roof(m, fine); Place(m, fine, ground); Things_(m, fine, ground); }, 10) { Plain = 30 };
+    public static House Made(Func<float, float, float> ground) => new("coast-shed", (m, fine, _) => { Frames(m, fine, ground); Walls(m, ground); Roof(m, fine); Place(m, fine, ground); Things_(m, fine, ground); }, 10) { Plain = 21, Within = Shades.Rooms };
 
     private static void Frames(Maker m, Maker fine, Func<float, float, float> ground)
     {
@@ -66,22 +66,29 @@ internal static class Shed
         foreach (float y in (float[])[.9f, 2.1f]) m.Timber(Post, new(-Half, y, -Deep + .06f), new(Half, y, -Deep + .06f), .09f, .06f, Vector3.UnitY, null, .006f);
     }
 
-    private static readonly ThatchRoof Reed = new() { Long = Half + .95f, Deep = Deep + 1.0f, Eave = Plate + .16f, Ridge = Plate + 3.45f, Gable = Plate + 2.35f, Top = Half - 1.1f, Thick = .42f };
+    /// <summary>Reed that rain and salt have turned grey.</summary>
+    public static readonly Look Salted = new("thatch", new Wear(.30f, .1f, .26f) { Uneven = 1, Relief = 1.3f, Tint = new(1.22f, 1.06f, .84f, .8f) });
+    private static readonly ThatchRoof Reed = new() { Long = Half + .95f, Deep = Deep + 1.0f, Eave = Plate + .16f, Ridge = Plate + 3.45f, Gable = Plate + 2.35f, Top = Half - 1.1f, Thick = .42f, Straw = Salted };
 
     private static void Roof(Maker m, Maker fine)
     {
         Reed.Build(m, fine, 2600);
-        // The wind from the sea takes a roof in one piece. An old net lies over it, and stones hang from its edge.
+        Net(m, fine, Reed, 15, 0);
+    }
+
+    /// <summary>The wind from the sea takes a roof in one piece. An old net lies over it, and stones hang from its edge.</summary>
+    public static void Net(Maker m, Maker fine, ThatchRoof Reed, int many, int seed)
+    {
         foreach (int z in (int[])[-1, 1])
         {
             Vector3 Over(float t, float s) => Reed.Slope(z, t, s) + new Vector3(0, .030f, z * .022f);
-            const int many = 15; for (int i = 0; i <= many; i++)
+            for (int i = 0; i <= many; i++)
             {
-                float t = -.90f + 1.80f * i / many + .03f * (Dice(i + z * 20 + 820) - .5f); var line = new Vector3[17]; for (int q = 0; q <= 16; q++) line[q] = Over(t + .012f * Sin(q * 1.7f + i), q / 16f * .90f); m.Tube(Net, line, _ => .017f, null, 5, null, i, false, .06f);
-                float drop = .62f + .28f * Dice(i + z * 30 + 860); var edge = Over(t, 0) + new Vector3(0, -.02f, z * .05f); m.Tube(Net, [edge, edge + new Vector3(0, -.2f, z * .015f), edge + new Vector3(.01f, -drop, 0)], _ => .012f, null, 5, null, i, false, .06f);
-                float r = .20f + .10f * Dice(i + z * 40 + 900); m.Stone(Looks.Field, edge + new Vector3(.01f, -drop - r * .42f, 0), new Vector3(r, r * .85f, r * .9f), Dice(i + 910) * 6, .4f, new Vector3(.85f, .84f, .80f) * (.6f + .5f * Dice(i + 930)), 12); fine.Lash(Net, edge + new Vector3(.01f, -drop - r * .35f, 0), Vector3.UnitZ, r * .50f, .009f, 2, false);
+                float t = -.90f + 1.80f * i / many + .03f * (Dice(i + z * 20 + 820 + seed) - .5f); var line = new Vector3[17]; for (int q = 0; q <= 16; q++) line[q] = Over(t + .012f * Sin(q * 1.7f + i), q / 16f * .90f); m.Tube(Cords, line, _ => .017f, null, 5, null, i, false, .06f);
+                float drop = .62f + .28f * Dice(i + z * 30 + 860 + seed); var edge = Over(t, 0) + new Vector3(0, -.02f, z * .05f); m.Tube(Cords, [edge, edge + new Vector3(0, -.2f, z * .015f), edge + new Vector3(.01f, -drop, 0)], _ => .012f, null, 5, null, i, false, .06f);
+                float r = .20f + .10f * Dice(i + z * 40 + 900 + seed); m.Stone(Looks.Field, edge + new Vector3(.01f, -drop - r * .42f, 0), new Vector3(r, r * .85f, r * .9f), Dice(i + 910 + seed) * 6, .4f, new Vector3(.85f, .84f, .80f) * (.6f + .5f * Dice(i + 930 + seed)), 12); fine.Lash(Cords, edge + new Vector3(.01f, -drop - r * .35f, 0), Vector3.UnitZ, r * .50f, .009f, 2, false);
             }
-            foreach (float s in (float[])[.10f, .30f, .50f, .70f]) { var line = new Vector3[61]; for (int q = 0; q <= 60; q++) line[q] = Over(-.93f + 1.86f * q / 60, s + .012f * Sin(q * .9f)) + new Vector3(0, .012f, 0); m.Tube(Net, line, _ => .017f, null, 5, null, 40, false, .06f); }
+            foreach (float s in (float[])[.10f, .30f, .50f, .70f]) { var line = new Vector3[61]; for (int q = 0; q <= 60; q++) line[q] = Over(-.93f + 1.86f * q / 60, s + .012f * Sin(q * .9f)) + new Vector3(0, .012f, 0); m.Tube(Cords, line, _ => .017f, null, 5, null, 40, false, .06f); }
         }
     }
 
