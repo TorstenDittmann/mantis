@@ -84,6 +84,7 @@ public sealed partial class ProjectGame
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Vixen.Draw(game, _canvas); Tarn.Draw(game, _canvas); Kuzuha.Draw(game, _canvas); Coldfire.Draw(game, _canvas); Whiteout.Draw(game, _canvas); Roadside.Draw(game, _canvas); } Weight.Of("dog", Scene);
             Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
+            if (Tale.Parade.Dark(game) is > 0 and var row) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - 1.4f * row - 7 * Tale.Parade.Lid(game, blend);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
             _canvas.End(); Weight.Of("simple shapes", Scene);

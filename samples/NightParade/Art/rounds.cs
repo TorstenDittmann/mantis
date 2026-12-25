@@ -635,6 +635,21 @@ if (args is ["evening"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade"])
+{
+    // The last row of the parade by five people, eight times each: how long, how often they were asked, and how much of the time somebody stared.
+    int bad = 0; foreach (float skill in new[] { 1, .8f, .55f, .35f, 0 })
+    {
+        string row = ""; int passed = 0, asked = 0; for (int seed = 0; seed < 8; seed++)
+        {
+            var w = new ProjectGame { Staged = "hunt:parade:row@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(seed + 3, 4); int asks = 0, lost = 0, stares = 0, i = 0, in_ = 0, from = -1; bool was = false;
+            for (; i < 60 * 240 && w.Fact("parade.row") == ""; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.In && from < 0) from = i; if (n.Asks && !was) asks++; lost = Math.Max(lost, n.Lost); was = n.Asks; if (n.In) in_++; if (n.Doubt > .26f) stares++; w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+            row += $" {w.Fact("parade.row")} {(i - from) / 60}s asked {asks} left behind {lost} stared {stares / 60}s;"; asked += asks; if (w.Fact("parade.row") == "passed") passed++; else if (w.Fact("parade.row") == "") bad++;
+        }
+        bool right = skill > .7f ? asked == 0 && passed == 8 : skill > .5f ? asked <= 8 && passed >= 6 : skill > 0 || asked >= 8; if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: passed {passed} of 8, asked {asked} times:{row}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["seat"])
 {
     // The evening in Amagaura in four ways, see Tale.Seat.Guide. Then each step once more from a saved game.
