@@ -87,7 +87,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
             // One fills the whole passage. Nobody can get past, and behind you the gate is down.
             case 1: Close(world, "back"); Stand(world, new(0, 0, -21.4f), 0); _masses.Add(new(new(0, 0, -40), 2.4f, MathF.PI)); world.Aim("Force it back through the passage"); world.Play("danger", .8f); break;
             // Two of them, two gates, two friends at the wheels.
-            case 2: Close(world, "end"); Close(world, "last"); Stand(world, new(0, 0, -60.5f), 0); _masses.Add(new(new(-6, 0, -76), 2.2f, MathF.PI)); _masses.Add(new(new(24, 0, -72), 2.2f, -MathF.PI / 2) { Mood = Mood.Work }); _friends.Add(new("west", WheelWest with { Y = 0, X = -12 }, -1.57f)); _friends.Add(new("east", WheelEast with { Y = 0, X = 12 }, 1.57f)); world.Aim("Drive them behind the gates, before they reach your friends"); break;
+            case 2: Close(world, "end"); Close(world, "last"); Stand(world, new(0, 0, -60.5f), 0); _masses.Add(new(new(-6, 0, -76), 2.2f, MathF.PI)); _masses.Add(new(new(24, 0, -72), 2.2f, -MathF.PI / 2) { Mood = Mood.Work }); _friends.Add(new("west", WheelWest with { Y = 0, X = -12 }, -1.57f)); _friends.Add(new("east", WheelEast with { Y = 0, X = 12 }, 1.57f)); world.Aim("Drive them behind the gates, before they reach your friends"); world.Play("danger", .6f); break;
             // The great one, and the well. When it falls in the first time, it divides.
             case 3: Close(world, "shut"); Stand(world, new(0, 0, -94.4f), 0); _masses.Add(new(new(0, 0, -119), 3.2f, MathF.PI)); world.Aim("Drive it into the well"); world.Play("shoggoth", 1); break;
             case 4: Close(world, "shut"); Stand(world, new(0, 0, -100), 0); _masses.Add(new(new(0, 0, -119), 2.6f, MathF.PI) { Mood = Mood.Tame }); world.Aim("Speak to it"); world.Play("", 0); break;
@@ -120,7 +120,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     {
         if (_again > Up) return true; _again++; var gate = O + new Vector3(-14.3f, 0, -72); if (_again == 1) { world.Rest(); world.Play("", 0); _masses.Add(new(new(-18.4f, 0, -72), 2.6f, MathF.PI / 2) { Mood = Mood.Work, Seed = 41 }); }
         if (_again == 70) world.Say("dread", gate, default, 1, "west"); if (_again > 100 && _again % 60 == 0) world.Say("gate", gate, Vector3.UnitY, .5f, "west"); if (_again < Up) return false;
-        _again++; Lift(world, "west"); _west = 0; var mass = _masses[^1]; mass.Be(Mood.Lash); mass.Lash = Vector3.UnitX; world.Say("lash", gate, Vector3.UnitX, 1.4f, "shoggoth"); world.Play("shoggoth", .8f); world.Aim("Take the west gate again"); return false;
+        _again++; Lift(world, "west"); _west = 0; var mass = _masses[^1]; mass.Be(Mood.Lash); mass.Lash = Vector3.UnitX; world.Say("lash", gate, Vector3.UnitX, 1.4f, "shoggoth"); world.Play("danger", 1); world.Aim("Take the west gate again"); return false;
     }
     private const int Up = 380;
     // How far it has the gate up: it heaves, and the gate slips back a little each time.

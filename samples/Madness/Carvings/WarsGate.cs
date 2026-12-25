@@ -54,7 +54,7 @@ internal sealed partial class Wars
     }
     private void Turn(World world)
     {
-        _turned = 0; foreach (var s in _souls) if (!s.Follows) s.Runs = true; world.Say("spawn", O + new Vector3(0, 6, _mass), Vector3.UnitZ, 1.5f, "spawn"); world.Play("shoggoth", 1); world.Aim("The others run after your light, and it comes behind them", O);
+        _turned = 0; foreach (var s in _souls) if (!s.Follows) s.Runs = true; world.Say("spawn", O + new Vector3(0, 6, _mass), Vector3.UnitZ, 1.5f, "spawn"); world.Play("danger", 1); world.Aim("The others run after your light, and it comes behind them", O);
     }
     private void Step(Soul s, Vector3 to, float pace)
     {
