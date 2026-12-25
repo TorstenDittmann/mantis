@@ -12,10 +12,10 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Parked(Vector2 at) : Place
 {
-    private Hood[]? _hoods; private readonly int[] _off = [-1, -1, -1]; private readonly double[] _turns = [.1, .23, .36]; private readonly float[] _kicks = new float[3]; private int _tick;
+    private Hood[]? _hoods; private readonly int[] _off = [-1, -1, -1]; private readonly double[] _turns = [.1, .23, .36], _before = [.1, .23, .36]; private readonly float[] _kicks = new float[3]; private int _tick;
 
     /// <summary>Put the covers back on. Say it in the Set of the chapter.</summary>
-    public void Cover() { Array.Fill(_off, -1); Array.Clear(_kicks); (_turns[0], _turns[1], _turns[2]) = (.1, .23, .36); _hoods = null; }
+    public void Cover() { Array.Fill(_off, -1); Array.Clear(_kicks); (_turns[0], _turns[1], _turns[2]) = (.1, .23, .36); _turns.CopyTo(_before, 0); _hoods = null; }
     /// <summary>All covers were pulled off before this moment.</summary>
     public void Open() => Array.Fill(_off, _tick);
     /// <summary>Whether nothing covers an engine any more: 0 at the nose, 1 left, 2 right.</summary>
@@ -36,12 +36,12 @@ internal sealed class Parked(Vector2 at) : Place
     }
     public override void Tick(World world)
     {
-        _tick++; for (int i = 0; i < 3; i++) { if (_kicks[i] > 0) { _kicks[i] = Max(0, _kicks[i] - 1 / 75f); _turns[i] += .07f * _kicks[i] * (1 + .6f * Sin(_tick * .9f)); } if (_off[i] >= 0) _hoods?[i].Fall(_tick - _off[i]); }
+        _tick++; _turns.CopyTo(_before, 0); for (int i = 0; i < 3; i++) { if (_kicks[i] > 0) { _kicks[i] = Max(0, _kicks[i] - 1 / 75f); _turns[i] += .07f * _kicks[i] * (1 + .6f * Sin(_tick * .9f)); } if (_off[i] >= 0) _hoods?[i].Fall(_tick - _off[i]); }
     }
     public override IEnumerable<float> Load(World world) { foreach (float part in Planes.Ready(PlaneLook.Light)) yield return part * .8f; var hoods = new Hood[3]; for (int i = 0; i < 3; i++) { hoods[i] = new(Pose(world), i); yield return .85f + .05f * i; } _hoods = hoods; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (world.Role is Fly || Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), at) >= 400) return; var pose = Pose(world); Planes.Draw(scene, pose, PlaneLook.Light, _turns, eye: sight.Eye);
+        if (world.Role is Fly || Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), at) >= 400) return; var pose = Pose(world); float blend = sight.Blend; Planes.Draw(scene, pose, PlaneLook.Light, [.. _turns.Select((to, i) => _before[i] + (to - _before[i]) * blend)], eye: sight.Eye);
         _hoods ??= [new(pose, 0), new(pose, 1), new(pose, 2)]; foreach (var hood in _hoods) hood.Draw(scene, sight.Blend);
     }
 
