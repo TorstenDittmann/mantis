@@ -45,7 +45,26 @@ internal static class Lights
             var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(.7f, far * (.0090f + .0048f * (i * 5 % 3))); var out_ = to / far; var side = Unit(Vector3.Cross(Vector3.UnitY, out_)); var up = Vector3.Cross(out_, side);
             all.Add(new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, out_.X, out_.Y, out_.Z, 0, at.X, at.Y, at.Z, 1), new(on * Math.Clamp(1.25f - far / 900, .3f, 1), i * .37f, 0, 1)));
         }
+        Village(w, canvas, all);
         if (all.Count > 0) canvas.Scene.Batches.Add(new(Flame, [.. all]));
+    }
+    /// <summary>
+    /// From the ridge the paper windows of Momiji are smaller than a point of the picture. Each is drawn as large as one still sees it,
+    /// and gives way to the real window when one comes near. A house in four has gone to bed, late at night all but the headman's.
+    /// </summary>
+    private static void Village(ProjectGame w, Canvas canvas, List<Instance> all)
+    {
+        if (w.Hour is > 5.7f and < 17.6f) return; bool sleeps = Yokai.Otama.Sleeps(w);
+        foreach (var (house, at, along, out_) in Homes.Momiji.Walls.Value)
+        {
+            var to = canvas.Eye - at; float far = to.Length(), near = Math.Clamp((far - 90) / 70, 0, 1); if (near <= 0 || Vector3.Dot(to, out_) <= 0 || (sleeps ? house != 31 : house * 7 % 4 == 1 && house != 31)) continue;
+            for (int k = 0; k < 2; k++)
+            {
+                if (k == 1 && (sleeps || house % 3 == 0)) continue; var p = at + Scale(along, (k == 0 ? -.45f : .5f) + .1f * MathF.Sin(house)) + Scale(out_, .8f) + new Vector3(0, 1.1f + .5f * k, 0); p += Scale(Unit(canvas.Eye - p), 3.4f);
+                var way = Unit(canvas.Eye - p); var side = Unit(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side); float wide = MathF.Max(1.6f, far * (.0085f + .003f * ((house + k) % 3)));
+                all.Add(new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, way.X, way.Y, way.Z, 0, p.X, p.Y, p.Z, 1), new(near * (k == 0 ? .8f : .5f) * Math.Clamp(1.25f - far / 900, .3f, 1), house + k * .5f, 1, 1)));
+            }
+        }
     }
     private static Mesh Flame => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X - .5f, q.Y - .5f, 0), Vector3.UnitZ, Vector4.One, q))], [0, 1, 2, 0, 2, 3])
         { Shading = Assets.Load(typeof(ProjectGame).Assembly).Surface("tale_ember").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Add, Fog = false }) };

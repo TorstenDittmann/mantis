@@ -78,6 +78,14 @@ internal sealed class Heaven
         new(24,    .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
     ];
 
+    /// <summary>How far one looks out over the land from here: 0 in a wood or a valley, 1 when the ground around falls thirty metres.</summary>
+    internal float Over(Vector3 eye)
+    {
+        float low = 0; int n = 0;
+        for (int i = 0; i < 12; i++) { float a = i * MathF.Tau / 12, r = i % 2 == 0 ? 90 : 170, land = Mist.At(eye.X + r * MathF.Cos(a), eye.Z + r * MathF.Sin(a)).Surface; if (land != 0) { low += Math.Clamp(eye.Y - land, -20, 45); n++; } }
+        return n == 0 ? 0 : Easing.Smooth((low / n - 8) / 12);
+    }
+
     private static Tone At(float hour)
     {
         hour -= 24 * MathF.Floor(hour / 24);
@@ -94,6 +102,9 @@ internal sealed class Heaven
     public DaySky.Frame Light(Scene scene, in Sight sight)
     {
         var air = sight.Spell; var tone = At(sight.Hour);
+        // The night's mist belongs to the wood one stands in. From a ridge one looks over it into a dark, clear valley.
+        float over = Over(sight.Eye) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7.6f) / 1.5f);
+        if (over > 0) tone = tone with { Fog = float.Lerp(tone.Fog, .0016f, over), Mist = float.Lerp(tone.Mist, .06f, over), Stops = float.Lerp(tone.Stops, -1.1f, over), Contrast = float.Lerp(tone.Contrast, 1.12f, over) };
         // The sun moves in steps, so that shadows are not drawn again for every frame.
         // The sun of autumn is up when a hunt ends, and then it takes its time: the ridge, the road of lanterns and the town lie in one light.
         float late = (sight.Hour - 17.2f) / .8f, slow = sight.Hour is < 4.6f or > 9.5f ? sight.Hour : sight.Hour < 6 ? float.Lerp(4.6f, 6.84f, (sight.Hour - 4.6f) / 1.4f) : sight.Hour < 7.8f ? float.Lerp(6.84f, 7.36f, (sight.Hour - 6) / 1.8f) : float.Lerp(7.36f, 9.5f, (sight.Hour - 7.8f) / 1.7f);

@@ -29,6 +29,8 @@ if (args is ["lights"])
 {
     var eye = MantisProject.Homes.Loft.Pillow + new Vector3(0, .25f, 0); var f = Exact.Unit(Exact.Flat(MantisProject.Homes.Loft.Window - eye)); var r = Exact.Right(f); foreach (var p in MantisProject.Tale.Lights.Points()) { var to = p - eye; float d = Vector3.Dot(to, f); float free = 9; for (int i = 5; i < 98; i++) { var q = Vector3.Lerp(eye, p, i / 100f); free = MathF.Min(free, q.Y - Ground.Height(q.X, q.Z)); } Console.WriteLine($"{p:F0} side {Vector3.Dot(to, r) / d:F3} up {to.Y / d:F3} far {to.Length():F0} free {free:F1}"); } return 0;
 }
+// How far one looks out over the land from each place, which is how much of the night's mist is left out of the picture there.
+if (args is ["over"]) { foreach (var p in Isle.Places) Console.WriteLine($"{p.Id,-12} {MantisProject.Skies.Air.Made.Value.Over(MantisProject.Ground.On(p.At, 1.65f)):0.00} {MantisProject.Ground.On(p.At, 1.65f):0.0}"); return 0; }
 if (args is ["roads"])
 {
     // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
