@@ -46,10 +46,10 @@ internal static class WakePicture
         heap.Put(Dish, Matrix4x4.CreateTranslation(at + new Vector3(0, up, 0))); if (n.Lit) Flame(canvas, at + new Vector3(.035f, up + .055f, 0), 1);
     }
     /// <summary>What she has carried all the way through the night: a rice bowl with water up to its edge and a little over it.</summary>
-    public static void Brimful(Canvas canvas, Matrix4x4 at)
+    public static void Brimful(Canvas canvas, Matrix4x4 at, bool full = true)
     {
         canvas.Scene.Batches.Add(new(Bowl(1), [new(at, Vector4.One)]));
-        canvas.Scene.Batches.Add(new(Brim, [new(at, Vector4.One)]) { Passes = RenderPass.Color });
+        if (full) canvas.Scene.Batches.Add(new(Brim, [new(at, Vector4.One)]) { Passes = RenderPass.Color });
     }
     private static Mesh Brim => Make("brim", () => { var m = Solid.Turned([new(.0600f, .0598f), new(.0585f, .0612f), new(.050f, .0622f), new(.030f, .0628f), new(0, .0630f)], 40).Mesh; return new(m.Vertices, m.Indices) { Material = new PbrMaterial(new Vector4(.012f, .018f, .022f, 1), 0, .05f) }; });
     /// <summary>A stick and a bundle of twigs, held at a third of its length.</summary>
