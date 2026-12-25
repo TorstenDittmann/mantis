@@ -621,5 +621,8 @@
  "c02.low": { "how": "low, firm, close to his ear, over the wind", "says": "There are two of them on the old bridge. One rope, Dyer." },
  "c02.thin": { "how": "calling down from far above, alarmed", "says": "That end is thin! Lie down on it!" },
  "c02.opens": { "how": "shouting down from far above, desperate", "says": "It's opening! Get on the wall!" },
- "c02.gone": { "how": "very low, quiet, stunned, out of breath", "says": "He's gone." }
+ "c02.gone": { "how": "very low, quiet, stunned, out of breath", "says": "He's gone." },
+ "c06.row": { "how": "very quiet, staring, almost to himself", "says": "That wasn't there this morning." },
+ "c06.row.2": { "how": "very quiet, slowly, counting", "says": "One for each of them." },
+ "c06.row.3": { "how": "barely above a breath, frightened", "says": "And it had one left." }
 }

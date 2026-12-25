@@ -6,24 +6,26 @@ namespace MantisProject;
 
 /// <summary>
 /// The gale of chapter 5, which one can read. The cloud has dark cores full of ice and pale lanes between them. Below it black rocks stand in the blown
-/// snow, with a way between them for whoever stays low. Behind it there is light.
+/// snow, with a way between them for whoever stays low. It leads from the evening into the dark, and behind it there is light.
 /// </summary>
 internal sealed class Tempest : Place
 {
     /// <summary>Where the gale begins and ends on the way north.</summary>
-    public const float First = -2250, End = -5700;
+    public const float First = -2250, End = -4400;
     private const float Floor = 480, Roof = 2300;
 
     // ---- The cloud
 
     /// <summary>How deep a point is in the storm, whatever it meets there, from 0 to 1.</summary>
     public static float Inside(Vector3 p) => Range.Smooth(First + 350, First - 350, p.Z) * Range.Smooth(End - 350, End + 350, p.Z);
-    /// <summary>In the middle of the gale stands a shaft of clear air with walls of cloud around it, and no ground below. It takes a dozen seconds to cross.</summary>
-    public static float Clear(Vector3 p) => Range.Smooth(-3560, -3720, p.Z) * Range.Smooth(-4520, -4340, p.Z) * Range.Smooth(Floor, Floor + 160, p.Y);
+    /// <summary>How far the evening has gone out, from 0 to 1: with every kilometre it is darker, there is one darkest place late in the storm, and right behind it everything opens.</summary>
+    public static float Night(Vector3 p) => Range.Smooth(First + 900, -3300, p.Z) * Range.Smooth(End - 300, End + 100, p.Z);
+    /// <summary>At the darkest place the storm holds its breath: a hollow without cores and without a push, some seconds wide.</summary>
+    public static float Still(Vector3 p) => Range.Smooth(-3360, -3460, p.Z) * Range.Smooth(-3980, -3860, p.Z) * Range.Smooth(Floor, Floor + 160, p.Y);
     /// <summary>How thick the cloud is at a point, from 0 in a lane to 1 in the middle of a core.</summary>
     public static float Thick(Vector3 p)
     {
-        float inside = Inside(p) * (1 - Clear(p)) * Range.Smooth(Floor, Floor + 260, p.Y) * Range.Smooth(Roof, Roof - 300, p.Y); if (inside <= 0) return 0;
+        float inside = Inside(p) * (1 - .75f * Still(p)) * Range.Smooth(Floor, Floor + 260, p.Y) * Range.Smooth(Roof, Roof - 300, p.Y); if (inside <= 0) return 0;
         // Cores stand like pillars that lean with the wind. A lane between them is as wide as three planes, and never straight.
         float x = p.X - .35f * p.Y, large = Aloft.Noise(x / 330, 3, p.Z / 430), small = Aloft.Noise(x / 120, p.Y / 260, p.Z / 150); return inside * Math.Clamp(.46f + large * .95f + small * .28f, 0, 1);
     }
@@ -130,7 +132,7 @@ internal sealed class Tempest : Place
         var tails = new List<Instance>(); for (int i = 0; i < _stones.Length; i++) if (Vector2.Distance(new(_stones[i].At.X, _stones[i].At.Z), new(eye.X, eye.Z)) < 3800) tails.Add(new(_lies[i], Vector4.One)); if (tails.Count > 0) scene.Batches.Add(new(Tail(), [.. tails]) { Id = "tempest tails" });
         // The shadows of the rocks lie across the snow, as far as one sees from the plane.
         if (world.Role is Fly && scene.SunShadows is { } sun) scene.SunShadows = sun with { Distance = 4200, CasterReach = 1600, SplitBlend = .95f, ContactLength = 0 };
-        if (scene.Lighting is not { } light) return; _cloud.Clear(); float now = light.EyeTime.W; Bank(230, 0, 1900, 4, 1); Bank(560, 1150, 5600, 4, 2.3f);
+        if (scene.Lighting is not { } light) return; _cloud.Clear(); float now = light.EyeTime.W, night = Night(eye); Bank(230, 0, 1900, 4, 1); Bank(560, 1150, 5600, 4, 2.3f);
         // From outside the gale is a wall, black and closed up to the sky. Close to it one sees that it has gaps.
         float Wall(float z, float front) => Range.Smooth(front + 250, front - 250, z) * Range.Smooth(front - 1900, front - 1000, z) * Range.Smooth(front + 250, front + 900, eye.Z);
         float Shade(float z, float front) => z < front + 900 && z > front - 1900 ? Range.Smooth(front + 250, front + 900, eye.Z) : 0;
@@ -142,7 +144,7 @@ internal sealed class Tempest : Place
             {
                 int cx = x0 + i, cz = z0 + j, id = cx * 7919 + cz * 104729 + k * 31 + layers * 977; var at = new Vector3((cx + Hash(id, 21)) * cell, from == 0 ? 740 + k * 350 + 220 * Hash(id, 22) : 820 + k * 480 + 260 * Hash(id, 22), (cz + Hash(id, 23)) * cell); float far = Vector3.Distance(at, eye); if (far < from || far > to) continue; float d = Thick(at); if (k == 0) d = MathF.Max(d, .54f * Inside(at)); float wall = Wall(at.Z, First); d = MathF.Max(d, (.80f + .20f * Hash(id, 27)) * wall); if (d < .36f) continue;
                 float size = (430 + 270 * Hash(id, 24)) * grown, cover = Math.Clamp((d - .36f) * 2.8f, 0, .95f) * Math.Clamp((to - far) / (to * .25f), 0, 1) * (from > 0 ? Math.Clamp((far - from) / 300, 0, 1) : Math.Clamp((far - size * .30f) / (size * .4f), 0, 1)); if (cover < .03f) continue;
-                _cloud.Add(new(at, size, Vector3.Lerp(new(.62f, .67f, .74f), new(.020f, .026f, .038f), Math.Clamp(MathF.Max((d - .42f) * 2.7f, (.72f + .28f * Hash(id, 28)) * Shade(at.Z, First)), 0, 1)), cover, Hash(id, 25), Wear: .15f, Start: now - 20 - 9 * Hash(id, 26), Height: size * .8f));
+                _cloud.Add(new(at, size, Vector3.Lerp(Vector3.Lerp(new(.66f, .64f, .66f), new(.10f, .10f, .12f), night), new(.020f, .024f, .032f), Math.Clamp(MathF.Max((d - .42f) * 2.7f, (.72f + .28f * Hash(id, 28)) * Shade(at.Z, First)), 0, 1)), cover, Hash(id, 25), Wear: .15f, Start: now - 20 - 9 * Hash(id, 26), Height: size * .8f));
             }
         }
         _cloud.Draw(scene);

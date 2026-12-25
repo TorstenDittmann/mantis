@@ -214,6 +214,7 @@ internal sealed class Cockpit
         Whole(_room!, I(Matrix4x4.Identity));
         // Needles tremble with the engines.
         var needles = new List<Instance>(); for (int n = 0; n < Dials.Length; n++) { var d = Dials[n]; float shiver = _thrown[n] + .0022f * p.Give * MathF.Sin(world.Tick * (1.9f + n * .13f)); void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-(turn + shiver) * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(d.Needle(p), d.Size); if (d.Second != null) Hand(d.Second(p), d.Size * .62f); }
+        fly.Mirror.Draw(scene, at, p, sight);
         // A key on a boot lace, for a door in Arkham.
         { var side = Vector3.Normalize(Vector3.Cross(_bob, Vector3.UnitZ)); var front = Vector3.Cross(side, _bob); One(_charm!, I(new Matrix4x4(side.X, side.Y, side.Z, 0, -_bob.X, -_bob.Y, -_bob.Z, 0, front.X, front.Y, front.Z, 0, Charm.X, Charm.Y, Charm.Z, 1))); }
         One(_needle!, [.. needles]); One(_bubble!, I(Matrix4x4.CreateTranslation(-.46f + Math.Clamp(p.Load.X, -.35f, .35f) * -.10f, -.066f, Board + .0112f)));
