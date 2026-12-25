@@ -114,12 +114,13 @@ internal sealed class ShoggothFlesh
     /// </summary>
     /// <param name="line">A point on the floor of the tunnel, some metres ahead of its nose, or behind it below zero.</param>
     /// <param name="went">How far it has come, in metres. The arms know from this where they hold on.</param>
+    /// <param name="beat">How often it has thrown itself forward. Whoever changes its speed adds this up, about 1.1 and .12 for each metre per second.</param>
     /// <param name="free">How far ahead there is room for arms.</param>
-    public (Vector3 Rim, Vector3 Way) Pose(Func<float, Vector3> line, float went, float speed, float seconds, float body, float free)
+    public (Vector3 Rim, Vector3 Way) Pose(Func<float, Vector3> line, float went, float speed, float beat, float seconds, float body, float free)
     {
         // The rim of the front lies a little behind its nose.
         var up = new Vector3(0, Shape.Y, 0); var rim = line(-1.3f); var way = Vector3.Normalize(rim - line(-2.6f)); var on = line(2.2f) - line(-.4f); on = on.LengthSquared() > .01f ? Vector3.Normalize(on) : way; var turn = on - way * Vector3.Dot(on, way); float sharp = MathF.Min(1, turn.Length() * 1.5f);
-        float beat = seconds * (1.1f + .12f * speed), stroke = beat - MathF.Floor(beat), throw_ = stroke < .3f ? stroke / .3f : 1 - (stroke - .3f) / .7f; throw_ *= throw_ * (3 - 2 * throw_);
+        float stroke = beat - MathF.Floor(beat), throw_ = stroke < .3f ? stroke / .3f : 1 - (stroke - .3f) / .7f; throw_ *= throw_ * (3 - 2 * throw_);
         Head(rim + up + way * (throw_ - .5f) * MathF.Min(.9f, .15f + speed * .16f), way, 1.3f + .5f * throw_, 1, turn.LengthSquared() > 1e-5f ? -Vector3.Normalize(turn) * sharp : default);
         int pieces = Math.Max(1, (int)(body / 2.4f)); var at = rim - way * 1.3f;
         // In the open a swelling runs back along it with every pull, and it ends in a tail that drags over the ground.
@@ -289,7 +290,7 @@ internal static class ShoggothShow
         {
             float seconds = tick / 60, s = 6 + seconds * 4; var eye = new Vector3(-4.6f, 1.66f, 4.9f); var to = new Vector3(6, 2.1f, 6.4f); scene.ViewProjection = (Studio.Eye ?? new CameraPose(eye, to, 1.15f)).ViewProjection(16 / 9f, .05f, 300);
             scene.Lighting = new(Lighting.DirectionalShadow(eye, Vector3.UnitY, 60), new(eye, seconds), new(0, 1, 0, 1), default, default); scene.SunLight = default; scene.SunShadows = null; scene.Environment = new EnvironmentLighting(Dark); scene.ClearColor = new(0, 0, 0, 1); scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.Batches.Clear(); scene.Atmosphere = new Atmosphere { Density = .02f, Distance = 60, Ambient = new(.0004f), SunIntensity = 0 };
-            s_bend ??= Tube(Bend); flesh.Begin(); flesh.Flow = seconds * .8f; flesh.Gaze = new(eye, 1); var line = (float d) => s + d < 0 ? Bend.At(0) - Bend.Way(0) * -(s + d) : Bend.At(s + d); var (at, way) = flesh.Pose(line, s, 4, seconds, 9, 30); flesh.Draw(scene);
+            s_bend ??= Tube(Bend); flesh.Begin(); flesh.Flow = seconds * .8f; flesh.Gaze = new(eye, 1); var line = (float d) => s + d < 0 ? Bend.At(0) - Bend.Way(0) * -(s + d) : Bend.At(s + d); var (at, way) = flesh.Pose(line, s, 4, seconds * (1.1f + .12f * 4), seconds, 9, 30); flesh.Draw(scene);
             scene.Batches.Add(new(new Mesh(s_bend.Vertices, s_bend.Indices) { Shading = Burrows.Rock.With("trail", new Vector4(at, 1)) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "tube" });
             scene.LocalLights = [LocalLight.Spot(eye + new Vector3(0, -.2f, -.2f), new Vector3(1, .86f, .66f) * 1500, 45, Vector3.Normalize(to - eye), .2f, .6f) with { Scatter = .05f }, .. flesh.Glows(at, way)];
         }, 6);
