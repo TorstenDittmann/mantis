@@ -107,7 +107,9 @@ internal static class FoxGate
         for (int k = 0; k < 5; k++) foreach (int s in (int[])[-1, 1]) c.Cut(V(s * .050f, .13f + k * .075f, -.300f + .010f * k), V(s * .030f, .22f + k * .075f, -.300f + .024f * k), .0040f, .0025f, .004f);
         if (jewel) c.Egg(0, V(0, .5290f, .2060f), V(.0170f, .0170f, .0170f), .002f); else c.Rod(0, V(-.056f, .5330f, .1880f), V(.056f, .5330f, .1880f), .0105f, .0105f, 1, .002f); return c;
     }
-    private static void Carve(Maker m, Look look, Clay clay, float cell, Matrix4x4 at, Vector3? tint = null) { var hide = clay.Skin(cell); m.Add(look, new Mesh([.. hide.At.Select((p, i) => new Vertex(p, hide.Normal[i], Vector4.One, default))], hide.Faces), at, tint); }
+    // Carving is slow, so each size of a fox is carved once.
+    private static readonly Dictionary<(bool, float), Mesh> Carved = [];
+    private static void Carve(Maker m, Look look, bool jewel, float cell, Matrix4x4 at) { if (!Carved.TryGetValue((jewel, cell), out var mesh)) { var hide = Fox(jewel).Skin(cell); Carved[(jewel, cell)] = mesh = new Mesh([.. hide.At.Select((p, i) => new Vertex(p, hide.Normal[i], Vector4.One, default))], hide.Faces); } m.Add(look, mesh, at); }
 
     private const float Large = 1.22f, Stand = .62f;
     /// <summary>The base of one of them: two steps and a block, a wish cut into its front.</summary>
@@ -130,7 +132,7 @@ internal static class FoxGate
         m.Tube(Looks.Dyed, [.. Enumerable.Range(0, 25).Select(i => { float a = i * Tau / 24; return new Vector3(Sin(a) * .0560f, .479f - .010f * Cos(a), .035f + Cos(a) * .0565f); })], _ => .0050f, red, 7);
     }
     private static Matrix4x4 Seat(int s, bool back) => Matrix4x4.CreateScale(Large) * Matrix4x4.CreateRotationY(Turn(-Aside) - s * .30f + (back ? PI : 0)) * Matrix4x4.CreateTranslation(At(On(Foxes, s * 1.18f), Stand + .004f));
-    private static readonly House Left = new("fox-left", (m, fine, _) => { Carve(m, Body, Fox(true), m.Coarse ? .020f : .0075f, Matrix4x4.Identity); if (m.Coarse) return; Bib(fine, .1f); fine.Stone(Wet, new(0, .5600f, .2092f), new(.0195f, .0145f, .0160f), 0, 0, null, 14); }, 1) { Plain = 16 }, Right = new("fox-right", (m, fine, _) => { Carve(m, Body, Fox(false), m.Coarse ? .020f : .0075f, Matrix4x4.Identity); if (!m.Coarse) Bib(fine, .8f); }, 1) { Plain = 16 };
+    private static readonly House Left = new("fox-left", (m, fine, _) => { Carve(m, Body, true, m.Coarse ? .024f : .0095f, Matrix4x4.Identity); if (m.Coarse) return; Bib(fine, .1f); fine.Stone(Wet, new(0, .5600f, .2092f), new(.0195f, .0145f, .0160f), 0, 0, null, 14); }, 1) { Plain = 16 }, Right = new("fox-right", (m, fine, _) => { Carve(m, Body, false, m.Coarse ? .024f : .0095f, Matrix4x4.Identity); if (!m.Coarse) Bib(fine, .8f); }, 1) { Plain = 16 };
 
     // ---------------------------------------------------------------- the small shrine
 
@@ -153,7 +155,7 @@ internal static class FoxGate
         fine.Timber(Bare, new(-.24f, b + .10f, d + .30f), new(.24f, b + .10f, d + .30f), .19f, .018f, Vector3.UnitZ, new(1.3f, 1.15f, .95f), .001f); foreach (int s in (int[])[-1, 1]) { fine.Timber(Bare, new(s * .19f, b, d + .30f), new(s * .19f, b + .09f, d + .30f), .15f, .016f, Vector3.UnitZ, new(1.2f, 1.05f, .9f), .001f); fine.Turned(China, new(s * .17f, b + .109f, d + .33f), [new(.012f, 0), new(.020f, .002f), new(.026f, .020f), new(.0245f, .021f), new(.017f, .005f), new(0, .004f)], null, 20); } fine.Turned(China, new(0, b + .109f, d + .29f), [new(.020f, 0), new(.022f, .004f), new(.075f, .014f), new(.074f, .016f), new(.018f, .008f), new(0, .008f)], null, 26);
         for (int k = 0; k < 3; k++) fine.Slab(Fried, new(-.028f + .028f * k, b + .130f + .012f * k, d + .29f + .008f * (k % 2)), new(.062f, .018f, .046f), .5f * k, null, 6, null, 16);
         // Small ones of china, one for each wish that was heard. One of them looks the other way.
-        for (int k = 0; k < 11; k++) { float x = (k % 2 == 0 ? -1 : 1) * (.40f + .055f * (k / 2) * 1.45f), z = d + .06f + .11f * (k % 3) + .03f * Dice(k + 600); int own = k; Put(fine, new(x, b, z), own == 7 ? PI : .5f * (Dice(k + 620) - .5f), q => Carve(q, China, Fox(true), q.Coarse ? .06f : .030f, Matrix4x4.CreateScale(.21f + .07f * Dice(own + 640)))); }
+        for (int k = 0; k < 11; k++) { float x = (k % 2 == 0 ? -1 : 1) * (.40f + .055f * (k / 2) * 1.45f), z = d + .06f + .11f * (k % 3) + .03f * Dice(k + 600); int own = k; Put(fine, new(x, b, z), own == 7 ? PI : .5f * (Dice(k + 620) - .5f), q => Carve(q, China, true, q.Coarse ? .06f : .030f, Matrix4x4.CreateScale(.21f + .07f * Dice(own + 640)))); }
         m.At = keep; fine.At = old;
     }
     private static readonly Look Fried = new("clay", new Wear(.2f, .3f) { Uneven = .6f, Tint = new(1.25f, .86f, .42f, .6f) }, .12f);
@@ -174,7 +176,7 @@ internal static class FoxGate
 
     // ---------------------------------------------------------------- the place
 
-    private static readonly Lazy<House[]> Built = new(() => [.. Gates.Value.Chunk(6).Select((some, i) => new House("fox-gates-" + i, (m, fine, _) => { foreach (var g in some) One(m, fine, g); }, 18) { Plain = 45 }), new("fox-shrine", (m, fine, _) => { Hut(m, fine); Base(m, fine, On(Foxes, -1.18f), Turn(-Aside) + .30f, false); Base(m, fine, On(Foxes, 1.18f), Turn(-Aside) - .30f, true); Path(m, fine); }, 14) { Plain = 40 }]);
+    private static readonly Lazy<House[]> Built = new(() => [.. Gates.Value.Chunk(6).Select((some, i) => new House("fox-gates-" + i, (m, fine, _) => { foreach (var g in some) One(m, fine, g); }, 18) { Plain = 45 }), new("fox-shrine", (m, fine, _) => { Hut(m, fine); Base(m, fine, On(Foxes, -1.18f), Turn(-Aside) + .30f, false); Base(m, fine, On(Foxes, 1.18f), Turn(-Aside) - .30f, true); }, 14) { Plain = 40 }, new("fox-path", (m, fine, _) => Path(m, fine), 14) { Plain = 40 }]);
     public static bool Tended(Vector3 p)
     {
         var q = new Vector2(p.X - Middle.X, p.Z - Middle.Z); if (Abs(q.X) > 24 || Abs(q.Y) > 24) return false; var o = q - Fork; float along = Vector2.Dot(o, Aside), side = Vector2.Dot(o, Across); if (along is > -.5f and < 13 && Abs(side) < (along > 7.6f ? 2.5f : 1.6f)) return true;
@@ -194,7 +196,9 @@ internal static class FoxGate
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        float far = Vector3.Distance(canvas.Eye, Middle); if (far > 300) return; var at = Matrix4x4.CreateTranslation(Middle); foreach (var h in Built.Value) h.Draw(canvas, at);
+        float far = Vector3.Distance(canvas.Eye, Middle); if (far > 300) return; var at = Matrix4x4.CreateTranslation(Middle); // One part for each picture, from far away, so that nobody feels it.
+        if (far > 70 && (Built.Value.Any(h => h.Ahead()) || Left.Ahead() || Right.Ahead())) return;
+        foreach (var h in Built.Value) h.Draw(canvas, at);
         if (far < 60) Prints.Value.Draw(canvas); if (far < 90) { Left.Draw(canvas, Seat(-1, false) * at); if (Back(w)) Right.Draw(canvas, Seat(1, true) * at); }
         // At night flames without lamps stand in the small gates, and each goes out when somebody is five steps away.
         if (w.Hour is > 5 and < 19.2f || far > 140) return; float glow = Math.Clamp(Homestead.Glow(canvas) * 1.6f, .15f, 1);
