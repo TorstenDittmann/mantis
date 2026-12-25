@@ -103,6 +103,30 @@ public sealed class ResidentSceneTests
         Assert.Equal(1, scene.Batches[1].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
     }
 
+    // Mirrors and lamps cull on the CPU. A block of trees can be far larger than what they see.
+    [Fact]
+    public void AVisibleBlockLeavesOutInstancesOutsideTheVolume()
+    {
+        var world = new ResidentScene();
+        world.Add(new(Geometry.Cube, [.. new[] { 0, 9, .2f, .4f, -9, 1.6f }.Select(x => new Instance(Matrix4x4.CreateTranslation(x, 0, .5f), Vector4.One))]));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var page = scene.Batches[0].Resident!;
+        var runs = new (int First, int Count)[page.MaxRuns];
+        Assert.Equal(2, page.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal([(0, 1), (2, 2)], runs[..2]);
+        Assert.Equal(1, page.Visible(Matrix4x4.Identity, default, false, runs));
+        Assert.Equal((0, 6), runs[0]);
+
+        // Wind moves the last one into view.
+        world = new ResidentScene { Slack = .7f };
+        world.Add(new(Geometry.Cube, scene.Batches[0].Instances));
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.Equal(3, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal((5, 1), runs[2]);
+    }
+
     [Fact]
     public void EachInstanceDisappearsAtItsOwnDistance()
     {
@@ -127,6 +151,50 @@ public sealed class ResidentSceneTests
         Assert.Equal(2, page.Visible(Matrix4x4.Identity, new(x + 25, 0, 0), false, runs));
         Assert.Equal([(0, 3), (5, 1)], runs[..2]);
         Assert.Equal(1, page.Visible(Matrix4x4.Identity, new(x + 31, 0, 0), false, runs));
+    }
+
+    [Fact]
+    public void APageWithNothingToShowIsKnownBeforeItDraws()
+    {
+        var random = new Random(3);
+        var box = new BatchBounds(new(-1, 0, -1), new(1, 4, 1));
+        float[] errors = [0, .03f, .12f, float.PositiveInfinity];
+        int empty = 0, shown = 0;
+        for (int round = 0; round < 300; round++)
+        {
+            var plants = new Instance[150];
+            var reaches = new float[plants.Length];
+            var middle = new Vector3(random.NextSingle() * 200 - 100, 0, random.NextSingle() * 200 - 100);
+            for (int i = 0; i < plants.Length; i++)
+            {
+                plants[i] = new(Matrix4x4.CreateScale(.5f + random.NextSingle()) * Matrix4x4.CreateRotationY(random.NextSingle() * 6)
+                    * Matrix4x4.CreateTranslation(middle + new Vector3(random.NextSingle() * 30, random.NextSingle() * 3, random.NextSingle() * 30)), Vector4.One);
+                reaches[i] = 60 + 60 * random.NextSingle();
+            }
+            var eye = new Vector3(0, 2, 0);
+            float turn = random.NextSingle() * 6;
+            var view = Matrix4x4.CreateLookAt(eye, eye + new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)), Vector3.UnitY)
+                * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.6f, .1f, 300);
+            var lod = LodProjection.Create(view, 1280, 800, 1);
+            for (int level = 0; level < 3; level++)
+            {
+                var world = new ResidentScene { RefineVertexBounds = true };
+                world.Add(new Batch(Geometry.Cube, plants), [ResidentRange.Detail(box, errors[level], errors[level + 1], perInstance: true) with { Blend = true }],
+                    reaches, blend: true);
+                var scene = new Scene { Lighting = new Lighting() };
+                world.AppendTo(scene);
+                var page = scene.Batches[0].Resident!;
+                bool any = false;
+                foreach (var block in page.Blocks[..page.BlockCount])
+                    for (int i = block.First; i < block.First + block.Count; i++)
+                        any |= Geometry.Visible(block.Min, block.Max, view) && page.InRange(block, eye, lod, i, blend: true);
+                bool may = page.MayShow(view, eye, lod);
+                Assert.True(may || !any, $"round {round}, level {level}");
+                if (may) shown++;
+                else if (Geometry.Visible(page.Bounds.Min, page.Bounds.Max, view)) empty++;
+            }
+        }
+        Assert.True(empty > 50 && shown > 50, $"{empty} left out, {shown} drawn");
     }
 
     [Fact]

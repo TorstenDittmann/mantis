@@ -1,0 +1,261 @@
+using System.Numerics;
+using static MantisProject.Exact;
+
+namespace MantisProject.Hounds;
+
+internal enum Dogs { Away, Heel, Lead, Point, Lost, Warn, Fight, Spring, Hang, Hurt, Sit, Taken, Above }
+
+/// <summary>
+/// Your dog. On the trail it runs ahead and waits, so nothing on the screen has to point the way. In a fight it circles,
+/// and on your call it hangs on a leg. It can be hurt, but it never dies.
+/// </summary>
+internal sealed class Dog(ProjectGame game)
+{
+    public Vector3 Feet, Before, Ahead = new(0, 0, -1), AheadBefore;
+    public Dogs Mood = Dogs.Away;
+    public int Ticks, Rest;
+    /// <summary>What it stares at, and what the hunter should look at.</summary>
+    public Vector3 Eye;
+    public float Gait, Low;
+    /// <summary>It looks at the tree in which the beast sits.</summary>
+    public bool Knows { get; private set; }
+    private float _hark;
+    private float _speed, _pace, _side = 1;
+    private bool _waits, _fetches, _wet;
+    private int _still, _scent, _shakes;
+    /// <summary>Its body, as it is drawn. Nothing in the rules reads it.</summary>
+    public DogMotion Motion { get; } = new(3);
+
+
+    public bool Barking => Mood == Dogs.Fight && Ticks % 150 < 70;
+    public bool Ready => Mood == Dogs.Fight && Rest == 0 && game.Rival is { Reachable: true };
+
+    public void Go(Dogs mood) { if (mood != Mood) (Mood, Ticks) = (mood, 0); }
+    public void Place(Vector3 at, Dogs mood) { Feet = Before = Ground.On(at); (Mood, Ticks) = (mood, 0); }
+
+    private (Vector3 At, Vector3 Face, bool Stroked)? _visit;
+    /// <summary>Whether it lies down and sleeps where it visits.</summary>
+    public bool Naps;
+    /// <summary>Whether it has reached whom it went to.</summary>
+    public bool Visits => _visit is { } v && Far(Feet, v.At) < .5f;
+    /// <summary>It runs to somebody by itself, sits down before them and waits there, until you whistle or <see cref="Leave"/> is called.</summary>
+    /// <param name="stroked">A hand lies on its head.</param>
+    public void Visit(Vector3 at, Vector3 face, bool stroked = false) { if (_visit == null) Go(Dogs.Sit); _visit = (Ground.On(at), face, stroked); }
+    public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
+
+    /// <summary>Your whistle: find it, or hold it.</summary>
+    public void Call()
+    {
+        game.Cue("whistle", game.Hunter.Eyes, .8f);
+        // It hears you up there. From right below it dares to jump.
+        if (Mood == Dogs.Taken) { if (Far(Feet, game.Hunter.Feet) < 4.5f && game.Ape.Mood != Great.Mood.Climb) game.Ape.Drops(); else game.Cue("whine", Feet, 1.2f); return; }
+        if (Mood == Dogs.Hurt) { game.Once("Not now. It licks its paw."); return; }
+        if (game.Rival != null && Mood == Dogs.Fight)
+        {
+            if (Ready) Go(Dogs.Spring); else if (Rest > 0) game.Cue("whine", Feet, .5f);
+            return;
+        }
+        if (_visit != null) { Leave(); return; }
+        if (Mood is Dogs.Heel or Dogs.Point or Dogs.Sit) Go(Dogs.Lead);
+        else if (Mood == Dogs.Lost) game.Cue("whine", Feet);
+    }
+
+    public void Tick()
+    {
+        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick();
+        (Before, AheadBefore) = (Feet, Ahead);
+        Ticks++;
+        if (Rest > 0) Rest--;
+        var hunter = game.Hunter;
+        var foe = game.Rival;
+        float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
+        _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
+        _still = _speed < .2f ? _still + 1 : 0;
+        switch (Mood)
+        {
+            case Dogs.Away: return;
+            case Dogs.Heel:
+                goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.25f) + Scale(hunter.Ahead, 1.5f + MathF.Min(1.6f, _pace * .4f));
+                want = Far(goal, Feet) is > .8f and var f ? MathF.Min(8.6f, 1.5f + f * 1.6f) : 0;
+                if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Hunter.Feet + Scale(hunter.Ahead, 9);
+                break;
+            case Dogs.Lead:
+                // Nose down, some metres ahead, and it waits for slow hunters.
+                Low = Mix(Low, 1, .2f);
+                var (next, lost) = game.Trail.Scent(Feet, hunter.Feet);
+                if (lost) { Go(Dogs.Lost); game.Cue("whine", Feet); break; }
+                if (next is not { } sign) { Go(Dogs.Heel); break; }
+                // How far it leads along the way. Who runs past it gets overtaken again, and never leads it.
+                float ahead = Far(Feet, hunter.Feet), lead = game.Trail.Lead(Feet, hunter.Feet);
+                goal = game.Trail.Toward(Feet, sign);
+                // Too far ahead it stops, looks back, and after a while it comes to fetch you.
+                _waits = lead > (_waits ? 7 : 12) && ahead > 7;
+                float left = Far(Feet, sign);
+                if (_still > 110 && _waits && ahead > 8) _fetches = true; if (ahead < 4.5f) _fetches = false;
+                if (_fetches) { Eye = goal = hunter.Feet; want = MathF.Max(4.6f, _pace + 1.2f); }
+                else if (_waits) { Eye = hunter.Feet; want = 0; }
+                else
+                {
+                    // It sweeps from side to side over the trail, and stops for a breath where the scent is strong.
+                    if (left > 4 && lead > 3) goal += Scale(Right(Unit(Flat(goal - Feet))), SinCos(Ticks * .055).Sin * 1.5f);
+                    if (_scent > 0) _scent--; else if (lead > 6 && left > 5 && Ticks % 190 == 120) _scent = 38;
+                    Eye = goal; want = lead < 3.5f ? MathF.Min(8.6f, _pace + 3.4f) : _scent > 0 ? .25f : lead > 9 ? MathF.Max(1.7f, _pace * .8f) : MathF.Max(2.8f, _pace + .5f);
+                }
+                if (Ticks % 50 == 20 && want > 0) game.Cue("sniff", Feet, .5f);
+                if (Far(Feet, sign) < 1.4f) { Go(Dogs.Point); Eye = sign; if (sign != Valley.Way[8]) game.Cue("bark", Feet, .9f); }
+                break;
+            case Dogs.Point:
+                Low = .6f;
+                if (Ticks % 170 == 169) game.Cue("bark", Feet, .6f);
+                if ((game.Trail.Scent(Feet, hunter.Feet).Next ?? game.Trail.Sought?.At) is not { } s || Far(s, Feet) > 2.4f) Go(Dogs.Lead);
+                break;
+            case Dogs.Lost:
+                Low = .8f;
+                goal = Feet + Scale(Right(Ahead), 2); want = Ticks % 120 < 60 ? 1.1f : 0;
+                if (Ticks % 200 == 100) game.Cue("whine", Feet, .7f);
+                if (!game.Trail.Scent(Feet, hunter.Feet).Lost) Go(Dogs.Lead);
+                else if (game.Trail.Sought is { } sought) (goal, want) = Search(sought);
+                // It does not know the way either. Whichever one you choose, it comes along at your side.
+                else if (Far(Feet, hunter.Feet) is > 3.5f and var behind) { Eye = goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.3f); want = MathF.Min(8.6f, _pace + (behind - 2.5f) * .8f); }
+                break;
+            case Dogs.Above:
+                // It hears through every lie. It needs a moment, then it stands and looks up at the right tree.
+                if (foe != game.Ape || !game.Ape.Hunts) { Go(Dogs.Heel); break; }
+                if (game.Ape.Landed || game.Ape.Mood == Great.Mood.Fall) { Go(Dogs.Fight); break; }
+                goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.5f) + Scale(hunter.Ahead, 1.9f); want = Far(goal, Feet) is > 1.6f and var g ? MathF.Min(7, 1.5f + g * 1.5f) : 0;
+                // While you walk it hears your steps and not the tree. Whoever stands still is told sooner.
+                if (game.Ape.Mood != Great.Mood.Perch) (_hark, Knows) = (0, false);
+                else { bool knew = Knows; _hark += Far(hunter.Feet, hunter.FeetBefore) < .01f ? 1 : .4f; Knows = _hark > (game.Ape.Hushed ? 330 : 150); if (Knows) { Eye = game.Ape.Head; if (!knew || Ticks % 210 == 0) game.Cue("growl", Feet, .7f); } }
+                break;
+            case Dogs.Warn: if (Ticks % 80 == 5) game.Cue("growl", Feet); break;
+            // After a pat it stays until you go on, and then it goes back to work by itself.
+            case Dogs.Sit when _visit is { } v:
+                Eye = v.Face; goal = v.At; want = Far(Feet, v.At) is > .25f and var rest ? MathF.Min(6.5f, 1.2f + rest * 1.4f) : 0; break;
+            case Dogs.Sit:
+                Eye = hunter.Feet;
+                if (foe == null && game.Chapter != Chapter.Judge && _pace < .4f)
+                {
+                    // It comes to your hand, and when you stay it goes round to your leg and leans on it.
+                    float gap = Far(Feet, hunter.Feet);
+                    if (Ticks < 230) { goal = hunter.Feet + Scale(gap > .1f ? Unit(Flat(Feet - hunter.Feet)) : hunter.Ahead, .82f); want = gap > 1 ? 1.5f : 0; }
+                    else if (Ticks < 560) { goal = hunter.Feet + Scale(Right(hunter.Ahead), .40f) + Scale(hunter.Ahead, .34f); want = Far(goal, Feet) > .12f ? 1.1f : 0; if (want == 0) Eye = Feet + hunter.Ahead; }
+                }
+                if (Ticks > 50 && foe == null && game.Chapter is not (Chapter.Judge or Chapter.Clearing) && Far(Feet, hunter.Feet) > 2.6f) Go(game.Chapter == Chapter.Trail ? Dogs.Lead : Dogs.Heel); break;
+            case Dogs.Fight:
+                if (foe == null) { Go(Dogs.Heel); break; }
+                Eye = foe.Feet;
+                var off = Unit(Flat(Feet - foe.Feet));
+                goal = foe.Feet + Scale(off, 3.6f) + Scale(Right(off), 2 * _side);
+                want = 4.2f;
+                if (Ticks % 210 == 0) _side = -_side;
+                if (Ticks % 150 is 8 or 34 or 60) game.Cue("bark", Feet, 1);
+                break;
+            case Dogs.Spring:
+                if (foe == null) { Go(Dogs.Heel); break; }
+                Eye = foe.Feet; goal = foe.Feet; want = 10.5f;
+                if (Far(Feet, foe.Feet) < 1.25f)
+                {
+                    if (foe.Bite()) { Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
+                }
+                else if (Ticks > 150) Go(Dogs.Fight);
+                break;
+            case Dogs.Hang:
+                if (foe == null) { Go(Dogs.Heel); break; }
+                Feet = Ground.On(foe.Feet - Scale(foe.Ahead, .55f) + Scale(Right(foe.Ahead), .5f)); Eye = foe.Feet;
+                if (Ticks % 28 == 0) game.Cue("snarl", Feet, .8f);
+                if (Ticks % 40 == 20) foe.Gnaw();
+                if (!foe.Bitten) Shaken();
+                break;
+            case Dogs.Taken:
+                // The beast has it by the neck, or has left it in the fork of a tree.
+                if (game.Ape.Prey is { } held) { Feet = held; if (game.Ape.Nest == held) { var out_ = Unit(Flat(Valley.Den - held)); Ahead = out_; Feet = held + new Vector3(0, .10f, 0); } Eye = hunter.Feet; if (Ticks % 140 == 60) game.Cue("whine", Feet, 1); Show(); return; }
+                Feet = Ground.On(Feet); Go(Dogs.Fight);
+                break;
+            case Dogs.Hurt:
+                goal = hunter.Feet; want = Far(Feet, hunter.Feet) > 4 && foe == null ? 2.2f : 0;
+                if (foe != null && Far(Feet, foe.Feet) < 7) { goal = Feet + Scale(Unit(Flat(Feet - foe.Feet)), 3); want = 3; }
+                if (Ticks % 160 == 90) game.Cue("whine", Feet, .6f);
+                if (Ticks > 420) Go(foe != null ? Dogs.Fight : Dogs.Heel);
+                break;
+        }
+        // Out of the water, it stops and shakes itself, as every dog does beside the one person who is dry.
+        if (MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) < 1.6f) _wet = true; else if (_wet && MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) > 5 && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point)) { _wet = false; _shakes = 92; }
+        if (_shakes > 0) { _shakes--; if (foe == null) want = 0; else _shakes = 0; }
+        _speed = Mix(_speed, want, .15f);
+        var way = Flat(goal - Feet);
+        if (Length(way) > .15f && _speed > .1f)
+        {
+            Ahead = Turn(Ahead, Unit(way), .16f);
+            Feet = Ground.Walk(Feet, Scale(Ahead, MathF.Min(_speed / 60, Length(way))), .3f);
+            Gait += Far(Feet, Before);
+        }
+        else if (Far(Eye, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(Eye - Feet)), .1f);
+        Show();
+    }
+
+    /// <summary>
+    /// It smells that something is near, but not where. You choose the way, and it shows what it thinks of it: it runs ahead with its nose down
+    /// when you are right, and stays behind and looks at you when you are wrong. Close to it, it finds the place by itself.
+    /// </summary>
+    private (Vector3 Goal, float Want) Search(Sign sought)
+    {
+        var hunter = game.Hunter; var to = Flat(sought.At - hunter.Feet); float far = Length(to), mine = Far(Feet, sought.At), behind = Far(Feet, hunter.Feet);
+        var walk = Flat(hunter.Feet - hunter.FeetBefore); if (Length(walk) > .006f) _warm = Math.Clamp(_warm + (Dot(Unit(walk), Unit(to)) > .74f ? 1 : -2), 0, 40);
+        if (far < 5.5f || mine < 3)
+        {
+            Eye = sought.At; Low = 1; if (mine < 1.3f) { Go(Dogs.Point); game.Cue("bark", Feet, .8f); } return (sought.At, 3.4f);
+        }
+        if (_warm > 14) { Low = 1; if (Ticks % 50 == 20) game.Cue("sniff", Feet, .6f); var goal = hunter.Feet + Scale(Unit(to), 3.4f); Eye = goal; return (goal, Far(Feet, goal) > .5f ? _pace + 1.9f : 0); }
+        // For a while it circles where the scent ended. Then it waits for you, and does not come unless you really leave.
+        if (_pace < .4f && behind < 6) return (Feet + Scale(Right(Ahead), 2), Ticks % 120 < 60 ? 1.1f : 0);
+        Eye = hunter.Feet; return behind > 8 ? (hunter.Feet, MathF.Min(8.6f, _pace + 1)) : (Feet, 0);
+    }
+    private int _warm;
+    /// <summary>Whether it runs ahead because you go the right way, as everybody can see.</summary>
+    public bool Warm => Mood == Dogs.Lost && game.Trail.Sought != null && _warm > 14;
+
+    /// <summary>A tick in which the world stands still.</summary>
+    public void Hold() { (Before, AheadBefore) = (Feet, Ahead); Motion.Hold(); }
+
+    /// <summary>What the body does, for the eye alone.</summary>
+    private void Show()
+    {
+        var hunter = game.Hunter; float near = Far(Feet, hunter.Feet), pace = Far(Feet, Before) * 60; bool stands = pace < .25f;
+        Vector3 face = hunter.Eyes, foe = game.Rival?.Feet + new Vector3(0, 1.4f, 0) ?? face; Vector3? watch = null; int since = Ticks;
+        string? act = null;
+        switch (Mood)
+        {
+            // It glances up at you now and then, and sits down when you stay.
+            case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 ? face : null; 
+                // Who stays long gets a nose under the hand. Then it sits, lies down, and at last it sleeps.
+                if (stands && _still > 200) (act, since) = _still < 330 && near < 2 ? ("nudge", _still - 200) : _still < 1100 ? ("sit", _still - 330) : _still < 2400 ? ("lie", _still - 1100) : ("sleep", _still - 2400);
+                if (_still > 1500) watch = null; break;
+            case Dogs.Lead: if (_waits && !_fetches) { act = stands ? "wait" : null; watch = face; } else if (pace < 3.7f) act = "track"; break;
+            // First it stares at the find, then it asks with its eyes whether you have seen it.
+            case Dogs.Point: act = stands ? "point" : "track"; watch = Ticks > 130 && Ticks % 150 < 55 ? face : Eye + new Vector3(0, .15f, 0); break;
+            case Dogs.Lost when game.Trail.Sought != null && _pace > .4f: act = _warm > 14 ? pace < 3.7f ? "track" : null : stands ? "wait" : null; watch = _warm > 14 ? null : face; break;
+            case Dogs.Lost: act = "lost"; break;
+            case Dogs.Above: act = stands && Knows ? "growl" : null; watch = Knows ? Eye : null; break;
+            case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
+            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Naps ? "sleep" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
+            case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
+            case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
+            case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
+            case Dogs.Hang: act = "hang"; break;
+            case Dogs.Taken: act = "taken"; since = Ticks % 140; watch = null; break;
+            case Dogs.Hurt: act = stands && Ticks % 260 > 110 ? "lick" : "hurt"; watch = face; break;
+        }
+        if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
+        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
+    }
+
+    /// <summary>The beast shakes it off. A god shakes harder.</summary>
+    public void Shaken()
+    {
+        if (Mood != Dogs.Hang) return;
+        Feet = Ground.Walk(Feet, Scale(Unit(Flat(Feet - (game.Rival?.Feet ?? Feet + Ahead))), 1.6f), .3f);
+        Rest = game.Nature.FearsDog ? 420 : 660;
+        Go(Dogs.Fight);
+        game.Cue("yelp", Feet, .8f);
+    }
+}

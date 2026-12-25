@@ -13,7 +13,7 @@ internal sealed class Aftermath
 {
     private readonly record struct Hole(Matrix4x4 At, Vector4 Kind);
     private readonly record struct Shell(string Weapon, float Time, Vector3 From, Vector3 Speed, float Lands, Vector3 Spin);
-    private ImpactEffects _burst = new(1); private readonly List<Hole> _holes = []; private readonly List<Shell> _shells = [];
+    private ImpactEffects _burst = new(1), _fires = new(1); private readonly List<Hole> _holes = []; private readonly List<Shell> _shells = [];
     private readonly LostArms _limbs = new(); private Level? _level; private int _seen; private ulong _next;
 
     public void Draw(Scene scene, World world, in Sight sight)
@@ -22,14 +22,14 @@ internal sealed class Aftermath
         if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); _limbs.Clear(); _burns.Clear(); }
         float now = sight.Seconds, start = (sight.Tick - sight.Blend) / 60; _burst.Wind = Gale.Wind(world, sight.Eye) * .5f;
         foreach (var (tick, cue) in world.Fray.Log) if (tick > _seen) Note(world, cue, start - (world.Time - tick) / 60f);
-        Feed(world, start, _seen); Spits(world, start, _seen); Fizz(world, start, _seen, sight); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
+        _fires.RemoveWhere(_ => true); Feed(world, start, _seen); Blaze(world, sight); Spits(world, start, _seen); Fizz(world, start, _seen, sight); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); _fires.Advance(now); _fires.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
     }
 
     /// <summary>All that a shot can leave, at one place, so that its shaders are there before the first shot. See Game.Looks.</summary>
     public static void Every(Scene scene, Vector3 at, float now)
     {
         var all = new ImpactEffects(1); ulong id = 0; foreach (var effect in (ImpactEffect[])[Fire(1), Powder(1), Chips(at.Y), Bleed(true, 1, at.Y), Boom(at.Y, true), Fizzle(1, true)]) all.Record(new(++id, now - .02f, at, Vector3.UnitY, Seed: (uint)id), effect);
-        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" }); Charge.Every(scene, here);
+        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" }); Charge.Every(scene, here); Flask.Every(scene, here);
     }
 
     private void Set(float time, Vector3 at, Vector3 way, ImpactEffect effect) { if (way.LengthSquared() < 1e-6f) way = Vector3.UnitY; _next++; _burst.Record(new(_next, time, at, Vector3.Normalize(way), Seed: (uint)(_next * 7919)), effect); }
@@ -49,7 +49,7 @@ internal sealed class Aftermath
             case "blast" when cue.Who == "bridge": for (int i = -7; i <= 7; i++) Set(time + .05f * Math.Abs(i), cue.At + new Vector3(i * 2.2f, 3.1f, 1.5f), -Vector3.UnitY, Crumble(cue.At.Y - 3, .8f)); break;
             case "blast" when cue.Who != "bridge" && cue.Strength > 1: Burst(world, cue, time); break;
             case "hurt" or "dies" when cue.Who != "hero" && cue.What?.StartsWith("burn") != true:
-                bool elder = world.Find<Being>(cue.Who ?? "") is OldOne; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
+                bool elder = world.Find<Being>(cue.Who ?? "") is OldOne or Shed or Risen; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
                 Set(time, cue.At, -cue.Direction, Bleed(elder, .55f * strong, floor)); Set(time, cue.At + cue.Direction * .25f, cue.Direction + new Vector3(0, .25f, 0), Bleed(elder, strong, floor)); break;
             case "case" or "eject":
                 for (int i = 0; i < (cue.Name == "case" ? 1 : (int)cue.Strength); i++)
@@ -137,7 +137,7 @@ internal sealed class Aftermath
     {
         Particles =
         [
-            new(new() { Capacity = 8, Bursts = [new(0, 8)], Lifetime = new(.30f, .78f), Spread = .35f, Speed = new(.5f, 2.3f), Drag = 1.6f, Gravity = new(0, 1.2f, 0), Size = new(.14f * size, .34f * size), SizeCurve = new(1.1f, 1.25f, .8f, .25f), Opacity = new(.9f, .85f, .5f, 0), StartColor = new(.12f), EndColor = new(.05f), Look = ParticleLook.Puff, Heat = new(1, .85f, .5f, .1f), HeatColor = new(22, 10, 3.2f), Erosion = .8f, Billows = 1.9f, SoftDistance = .15f }),
+            new(new() { Capacity = 8, Bursts = [new(0, 8)], Lifetime = new(.30f, .78f), Spread = .35f, Speed = new(.5f, 2.3f), Drag = 1.6f, Gravity = new(0, 1.2f, 0), Size = new(.14f * size, .34f * size), SizeCurve = new(1.1f, 1.25f, .8f, .25f), Opacity = new(.9f, .85f, .5f, 0), StartColor = new(.12f), EndColor = new(.05f), Look = ParticleLook.Puff, Heat = new(1, .85f, .5f, .1f), HeatColor = new(15, 6.2f, 1.2f), Erosion = .8f, Billows = 1.9f, SoftDistance = .15f }),
             new(new() { Capacity = 4, Bursts = [new(0, 4)], Lifetime = new(.12f, .34f), Spread = 1.2f, Speed = new(.1f, .6f), Drag = 2, Gravity = default, Size = new(.16f * size, .30f * size), Opacity = new(.6f, .5f, .2f, 0), StartColor = new(5, 2.4f, .8f), EndColor = new(3, .7f, .1f), SoftDistance = .2f }),
             .. smokes ? (ImpactParticles[])[new(new() { Capacity = 2, Bursts = [new(0, 2)], Lifetime = new(1.4f, 2.8f), Spread = .3f, Speed = new(1.6f, 2.8f), Drag = .7f, Gravity = new(0, .8f, 0), Size = new(.22f * size, .42f * size), SizeCurve = new(.5f, 1.6f, 2.6f, 3.6f), Opacity = new(0, .30f, .16f, 0), StartColor = new(.035f, .033f, .032f), EndColor = new(.06f), Look = ParticleLook.Puff, Erosion = 1, Billows = 1.6f, Translucency = .3f, SoftDistance = .3f }), new(new() { Capacity = 5, Bursts = [new(0, 5)], Lifetime = new(.5f, 1.5f), Spread = .6f, Speed = new(1.5f, 4.5f), Drag = .9f, Gravity = new(0, 1.2f, 0), Size = new(.006f, .013f), Opacity = new(1, 1, .6f, 0), StartColor = new(18, 8, 2.4f), EndColor = new(6, 1.2f, .2f), Stretch = .02f })] : [],
         ]
@@ -191,6 +191,37 @@ internal sealed class Aftermath
             .. smokes ? (ImpactParticles[])[new(new() { Capacity = 1, Bursts = [new(0, 1)], Lifetime = new(.7f, 1.5f), Spread = .5f, Speed = new(.12f, .38f), Drag = 1, Gravity = new(0, .45f, 0), Size = new(.016f * size, .030f * size), SizeCurve = new(.5f, 1.8f, 3.4f, 5.2f), Opacity = new(0, .20f, .11f, 0), StartColor = new(.26f), EndColor = new(.50f), Look = ParticleLook.Puff, Erosion = 1, Billows = 1.5f, Translucency = .8f, SoftDistance = .02f })] : [],
         ]
     };
+    // Burning cloth has one tongue, and not a cloud of sparks: a row of soft lights that stand close together, white below and red at the tip, and waves run up in it.
+    private const int Lights = 18; private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), ImpactEffect> Licks = new();
+    private static ImpactEffect Lick(int k, int big) => Licks.GetOrAdd((k, big), static key =>
+    {
+        float s = key.Item1 / (Lights - 1f), size = key.Item2 * .001f * (.35f + .65f * MathF.Pow(1 - s, .8f)) * (.72f + .28f * Hold.Smooth(0, .2f, s)), hot = 1 - s; var color = new Vector3(8.5f, .9f + 4.0f * hot, .06f + 1.5f * hot * hot) * (.35f + .65f * hot) * (key.Item2 > 300 ? .42f : 1);
+        return new() { Particles = [new(new() { Capacity = 1, Bursts = [new(0, 1)], Lifetime = new(.05f, .06f), Spread = 0, Speed = new(0, 0), Gravity = default, Size = new(size, size * 1.1f), Opacity = new(.48f, .48f, .48f, .48f), StartColor = color, EndColor = color, SoftDistance = .004f })] };
+    });
+    private static readonly ImpactEffect Soot = new() { Particles = [new(new() { Capacity = 1, Bursts = [new(0, 1)], Lifetime = new(.6f, 1.2f), Spread = .3f, Speed = new(.3f, .6f), Drag = 1, Gravity = new(0, .9f, 0), Size = new(.012f, .022f), SizeCurve = new(.4f, 1.6f, 3, 4.4f), Opacity = new(0, .20f, .11f, 0), StartColor = new(.03f), EndColor = new(.06f), Look = ParticleLook.Puff, Erosion = 1, Billows = 1.6f, Translucency = .3f, SoftDistance = .02f })] };
+    /// <summary>A flame as it stands just now, from where it burns along a way that it is blown. It is drawn anew each time.</summary>
+    private void Tongue(Vector3 from, Vector3 way, float now, float own, float length, int big, int step = 1)
+    {
+        float t = now + own; length *= .84f + .11f * MathF.Sin(t * 19) + .09f * MathF.Sin(t * 31.7f) * MathF.Sin(t * 7.3f); way = Vector3.Normalize(way); var side = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var over = Vector3.Cross(way, side); float slow = MathF.Sqrt(.125f / MathF.Max(.125f, length));
+        for (int k = 0; k < Lights; k += step)
+        {
+            float s = k / (Lights - 1f), wave = s * length * .20f; var at = from + way * (s * length) + side * (wave * (MathF.Sin(t * 27 * slow - s * 6) + .5f * MathF.Sin(t * 43 * slow - s * 11))) + over * (wave * .7f * MathF.Sin(t * 33 * slow - s * 7 + 1)) + Vector3.UnitY * (s * (1 - s) * length * .25f);
+            _next++; _fires.Record(new(_next, now - .01f, at, Vector3.UnitY, Seed: (uint)(_next * 7919)), Lick(k, big));
+        }
+    }
+    // The nearest fires on the ground have long tongues that lean with the wind and wander over the petrol.
+    private void Blaze(World world, in Sight sight)
+    {
+        var eye = sight.Eye; int left = 3; foreach (var fire in world.Fray.Flames.Where(f => f.Wide >= 1.2f).OrderBy(f => Vector3.DistanceSquared(f.At, eye)))
+        {
+            if (left-- == 0 || Vector3.DistanceSquared(fire.At, eye) > 50 * 50) break; float age = (world.Tick - fire.Since) / 60f, ends = (fire.Until - world.Tick) / 60f, how = MathF.Min(1, age * 3) * Math.Clamp(ends / 3, 0, 1); if (how <= .02f) continue;
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * 2.4f + fire.Id, r = MathF.Sqrt((i + .5f) / 9) * fire.Wide * .72f * MathF.Min(1, .3f + age * 1.5f), beat = .72f + .28f * MathF.Sin(sight.Seconds * (2.1f + .37f * i) + i * 1.9f); var at = world.Level.Floor(fire.At + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), .6f, 2) + new Vector3(0, .15f, 0);
+                Tongue(at, new(world.Air.Wind.X * .035f, 1, world.Air.Wind.Y * .035f), sight.Seconds, i * 3.1f, (1.55f - .75f * r / fire.Wide) * beat * how, i % 2 == 0 ? 460 : 340, 2);
+            }
+        }
+    }
     // The fuse in the hand and those that fly or lie. A picture of any tick shows the sparks that the ticks before it have thrown.
     private void Fizz(World world, float start, int seen, in Sight sight)
     {
@@ -199,8 +230,15 @@ internal sealed class Aftermath
         {
             var at = Vector3.Transform(Charge.Tip(1 - arms.Burnt / (float)Arms.Fuse), Matrix4x4.CreateTranslation(Charge.InHand) * hold.Weapon(sight.Blend) * world.Hero.Sway(sight)); for (int t = Math.Max(world.Tick - back, world.Tick - arms.Burnt); t <= world.Tick; t++) Set(start - (world.Tick - t) / 60f, at, Vector3.UnitY, Fizzle(1, t % 4 == 0));
         }
+        if (arms.Now?.Id == "bottle" && arms.Act == Act.Lit && arms.Hold is { } cloth && world.Hero.Carries == null)
+        {
+            var at = Vector3.Transform(Flask.Tip, Matrix4x4.CreateTranslation(Flask.InHand) * cloth.Weapon(sight.Blend) * world.Hero.Sway(sight)); var second = Vector3.Transform(Flask.Root, Matrix4x4.CreateTranslation(Flask.InHand) * cloth.Weapon(sight.Blend) * world.Hero.Sway(sight)); var blown = new Vector3(world.Air.Wind.X * .05f, 1, world.Air.Wind.Y * .05f); float age = arms.Burnt - 1 + sight.Blend;
+            Tongue(at, blown, sight.Seconds, 0, .125f * (.35f + .65f * Hold.Smooth(0, 40, age)), 52); if (age > 16) Tongue(second, blown, sight.Seconds, 7, .085f * Hold.Smooth(16, 50, age), 40);
+            for (int t = Math.Max(world.Tick - back, world.Tick - arms.Burnt); t <= world.Tick; t++) if (t % 9 == 0) Set(start - (world.Tick - t) / 60f, at + new Vector3(0, .1f, 0), Vector3.UnitY, Soot);
+        }
         foreach (var it in world.Fray.Missiles)
         {
+            if (it.Kind == "bottle") { var burns = Vector3.Transform(Flask.Tip, Flask.Thrown(it, sight.Blend)); Tongue(burns, new Vector3(0, 6, 0) - it.Speed, sight.Seconds, 3, .48f, 170); }
             if (it.Kind != "dynamite") continue; var tip = Vector3.Transform(Charge.Tip(it.Left / (float)Arms.Fuse), Charge.Thrown(it, sight.Blend));
             for (int t = world.Tick - Math.Min(back, it.Age); t <= world.Tick; t++) { float ago = (world.Tick - t) / 60f; Set(start - ago, it.Lies ? tip : tip - it.Speed * ago, Vector3.UnitY, Fizzle(1.9f, t % 3 == 0)); }
         }
