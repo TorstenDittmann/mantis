@@ -252,5 +252,7 @@ internal sealed class RoundTower : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         _ways.Draw(scene, world, sight); if (Vector3.Distance(sight.Eye, T) > 75) return; foreach (var batch in _drawn) scene.Batches.Add(batch); for (int i = 0; i < 3; i++) SledgeLook.Still(scene, Pose(i), Loads[i]); Sheet.Draw(scene, sight); _heap.Draw(scene, () => DeepFinish.Stone(new(.42f, .10f, .45f, 0), .25f)); _rubble.Draw(scene, () => DeepFinish.Stone(new(.5f, 0, .4f, 0), .2f, 0, "slate"));
+        // The snow throws the sky back, from below and from every side: without it whoever stands before the wall is a black shape.
+        int lit = 0; foreach (var being in world.Beings) { var way = sight.Eye - being.Feet; way.Y = 0; float far = way.Length(); if (being is not (Person or OldOne) || far is > 16 or < .5f || Vector3.Distance(being.Feet with { Y = T.Y }, T) > R - 1 || lit++ > 2) continue; sight.Lights.Add(LocalLight.Point(being.Feet + way / far * 1.3f + new Vector3(0, .45f, 0), new Vector3(.62f, .76f, 1) * 1.6f, 4.2f) with { Specular = 0, Scatter = 0 }); }
     }
 }
