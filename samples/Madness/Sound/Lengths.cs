@@ -641,7 +641,7 @@ internal static class Lengths
         ["c14.rim.3"] = 1.871125f,
         ["c14.rim"] = 2.2896874f,
         ["c14.scream.2"] = 3.24f,
-        ["c14.scream"] = 3.6530626f,
+        ["c14.scream"] = 4.4624376f,
         ["c14.ski"] = 4.039125f,
         ["c14.starts"] = 3.2609375f,
         ["c14.stops"] = 3.215125f,
