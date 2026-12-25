@@ -35,7 +35,7 @@ internal partial class Walk(float eyes = Hero.EyeHeight) : Role
         // Whoever climbs out of a plane or a boat stands on the ground next to it.
         var hero = world.Hero; hero.Roll = 0; if (hero.Capsule == null || Length(hero.Capsule.Feet - hero.Feet) > .1f) hero.Place(world, hero.Feet, hero.Yaw); _height = hero.Feet.Y;
     }
-    public override void End(World world) { world.Hero.Slides = false; world.Hero.Roll = 0; world.Hero.Stoop = 0; }
+    public override void End(World world) { Free(world); world.Hero.Slides = false; world.Hero.Roll = 0; world.Hero.Stoop = 0; }
 
     public override void Tick(World world, in PlayerCommand given)
     {
@@ -46,7 +46,7 @@ internal partial class Walk(float eyes = Hero.EyeHeight) : Role
         var stuff = world.Level.Of(body.Ground, hero.Feet); float deep = toys.Deep(hero.Feet, stuff), wet = toys.Wet(hero.Feet); bool heavy = hero.Carries is { Sort.Heavy: true };
 
         // ---- What the legs want
-        bool runs = Held(PlayerButtons.Sprint, command) && command.MoveY > .3 && world.Needs.Breath > (_ran ? .02f : .2f) && !heavy && Rail == null && deep < .6f && wet < .7f && hero.Footing > .6f; float speed0 = MathF.Sqrt(hero.Pace.X * hero.Pace.X + hero.Pace.Y * hero.Pace.Y);
+        bool runs = Held(PlayerButtons.Sprint, command) && command.MoveY > .3 && world.Needs.Breath > (_ran ? .02f : .2f) && !heavy && !Pulls && Rail == null && deep < .6f && wet < .7f && hero.Footing > .6f; float speed0 = MathF.Sqrt(hero.Pace.X * hero.Pace.X + hero.Pace.Y * hero.Pace.Y);
         if (Pressed(PlayerButtons.Crouch, command))
         {
             // Whoever runs throws himself down and slides under what comes.
@@ -58,6 +58,7 @@ internal partial class Walk(float eyes = Hero.EyeHeight) : Role
         Bend(world, wish);
         float top = hero.Posture switch { Posture.Crawl => .95f, Posture.Squeeze => .6f, Posture.Crouch => Low, _ => runs ? Run : heavy ? 1.35f : Pace }; if (y < 0) top *= .75f; if (runs) top *= .8f + .2f * MathF.Min(1, world.Needs.Breath * 2.5f);
         top *= Quick * hero.Footing * (1 - .62f * Math.Clamp((deep - .06f) / .55f, 0, 1)) * (1 - .65f * Math.Clamp(wet / 1.1f, 0, 1)) * (.8f + .2f * MathF.Min(1, world.Needs.Warmth * 3));
+        top = Tugs(world, command, top);
         // Uphill costs.
         var normal = body.Grounded ? body.GroundNormal : Vector3.UnitY; var fall = new Vector2(normal.X, normal.Z) / MathF.Max(.3f, normal.Y); float steep = MathF.Sqrt(fall.X * fall.X + fall.Y * fall.Y), rise = -(fall.X * wish.X + fall.Y * wish.Y); if (rise > .2f) top *= 1 - .5f * Math.Clamp((rise - .2f) / .9f, 0, 1);
         var goal = wish * top;
@@ -82,7 +83,7 @@ internal partial class Walk(float eyes = Hero.EyeHeight) : Role
         // ---- What pushes from outside
         var push = Gale(world, wish); Follow(world, command, ref pace, ref push); Leash(world, ref pace);
 
-        var before = body.Feet; bool air = !body.Grounded; float drop = body.Velocity.Y; bool jumps = Pressed(PlayerButtons.Jump, command) && body.Grounded && !heavy && hero.Posture is (Posture.Stand or Posture.Crouch) && hero.Footing > .6f && wet < .6f;
+        var before = body.Feet; bool air = !body.Grounded; float drop = body.Velocity.Y; bool jumps = Pressed(PlayerButtons.Jump, command) && body.Grounded && !heavy && !Pulls && hero.Posture is (Posture.Stand or Posture.Crouch) && hero.Footing > .6f && wet < .6f;
         if (jumps && hero.Slides) { hero.Slides = false; _dash = 0; hero.Crouched = false; }
         var step = body.Move(new(pace + push + Thrust + world.Arms.Shove, jumps, Held(PlayerButtons.Jump, command) && !heavy)); hero.Yaw += body.Turned; hero.Feet = body.Feet; hero.Grounded = body.Grounded;
         float dx = hero.Feet.X - before.X, dz = hero.Feet.Z - before.Z; hero.Speed = MathF.Sqrt(dx * dx + dz * dz) / World.Dt; hero.Noise *= .95f;
