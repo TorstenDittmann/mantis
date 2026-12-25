@@ -172,26 +172,36 @@ internal static class FoxGate
         for (int k = 0; k < 90; k++) { float along = .5f + 10.5f * Dice(k + 800), side = (Dice(k + 900) - .5f) * 1.5f; if (Abs(side) < .34f) continue; float s = .10f + .16f * Dice(k + 1000); fine.Stone(Moss, At(On(along, side), -.004f), new(s * 1.5f, .026f, s), k, .7f, new(.40f + .5f * Dice(k + 1100)), 12); }
     }
     /// <summary>A fox sets its hind foot into the print of the forefoot, so they lie on one string. They end at the rim.</summary>
-    private static readonly Lazy<Hounds.Marks> Prints = new(() =>
+    private static readonly Lazy<Hounds.Marks> Prints = new(() => Trodden(Steps())), Home = new(() => Trodden(Return()));
+    private static Hounds.Marks Trodden(IEnumerable<(Vector2 At, Vector2 Way, bool Left, float Size)> steps)
     {
-        var all = new Hounds.Marks(); foreach (var (at, way, left) in Steps()) all.Add(Hounds.Mark.Paw, Ground.On(new(Middle.X + at.X, 0, Middle.Z + at.Y)), new(way.X, 0, way.Y), left, 1, 2.1f);
+        var all = new Hounds.Marks(); foreach (var (at, way, left, size) in steps) all.Add(Hounds.Mark.Paw, Ground.On(new(Middle.X + at.X, 0, Middle.Z + at.Y)), new(way.X, 0, way.Y), left, 1, 2.1f * size);
         return all;
-    });
+    }
     /// <summary>Four toes with claws and a heel, pressed deep into dark earth. They lie in the prints.</summary>
-    private static readonly House Toes = new("fox-toes", (m, _, _) =>
+    private static readonly House Toes = new("fox-toes", (m, _, _) => Press(m, Steps()), 5), HomeToes = new("fox-toes-home", (m, _, _) => Press(m, Return()), 5);
+    private static void Press(Maker m, IEnumerable<(Vector2 At, Vector2 Way, bool Left, float Size)> steps)
     {
-        foreach (var (at, way, left) in Steps())
+        foreach (var (at, way, left, size) in steps)
         {
             var right = new Vector2(-way.Y, way.X); float turn = Turn(way);
-            void Pad(float x, float y, float wide, float deep) { var p = at + right * x * (left ? -1 : 1) + way * y; m.Add(Pressed, Hollow.Value, Matrix4x4.CreateScale(wide, 1, deep) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(At(p, .011f))); }
+            void Pad(float x, float y, float wide, float deep) { var p = at + (right * x * (left ? -1 : 1) + way * y) * size; m.Add(Pressed, Hollow.Value, Matrix4x4.CreateScale(wide * size, 1, deep * size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(At(p, .011f))); }
             Pad(0, -.034f, .040f, .029f); foreach (int s in (int[])[-1, 1]) { Pad(s * .017f, .042f, .0150f, .0235f); Pad(s * .044f, .012f, .0140f, .0220f); Pad(s * .018f, .076f, .0034f, .0085f); Pad(s * .050f, .043f, .0032f, .0080f); }
         }
-    }, 5);
+    }
     private static readonly Lazy<Mesh> Hollow = new(() => Solid.Turned([new(1, 0), new(.72f, .0006f), new(0, .0008f)], 16, 40, false).Mesh);
     private static readonly Look Pressed = new("loam", new Wear(.3f, 0) { Tint = new(.42f, .33f, .27f, .3f) }, .3f);
-    private static IEnumerable<(Vector2 At, Vector2 Way, bool Left)> Steps()
+    private static IEnumerable<(Vector2 At, Vector2 Way, bool Left, float Size)> Steps()
     {
-        var p = On(Foxes, 1.18f) + Across * .62f; var way = Vector2.Normalize(Aside * .80f + Across * .60f); var right = new Vector2(-way.Y, way.X); for (int k = 0; k < 17; k++) yield return (p + way * k * .31f + right * (.045f * (k % 2 * 2 - 1) + .16f * Sin(k * .30f)), way, k % 2 == 0);
+        var p = On(Foxes, 1.18f) + Across * .62f; var way = Vector2.Normalize(Aside * .80f + Across * .60f); var right = new Vector2(-way.Y, way.X); for (int k = 0; k < 17; k++) yield return (p + way * k * .31f + right * (.045f * (k % 2 * 2 - 1) + .16f * Sin(k * .30f)), way, k % 2 == 0, 1);
+    }
+    /// <summary>The same way back up from the rim, and beside it somebody much smaller, who runs a little to and fro and needs two steps for one.</summary>
+    private static IEnumerable<(Vector2 At, Vector2 Way, bool Left, float Size)> Return()
+    {
+        foreach (var (at, way, left, _) in Steps()) yield return (at, -way, !left, 1);
+        var p = On(Foxes, 1.18f) + Across * .62f; var o = Vector2.Normalize(Aside * .80f + Across * .60f); var side = new Vector2(-o.Y, o.X);
+        Vector2 Small(float t) => p + o * t + side * (.36f + .16f * Sin(t * .97f) + .10f * Sin(t * 2.3f + 1));
+        for (int k = 0; k < 33; k++) { float t = k * .155f; var way = Vector2.Normalize(Small(t - .05f) - Small(t + .05f)); yield return (Small(t) + new Vector2(-way.Y, way.X) * .022f * (k % 2 * 2 - 1), way, k % 2 == 0, .5f); }
     }
 
     // ---------------------------------------------------------------- the place
@@ -200,10 +210,12 @@ internal static class FoxGate
     public static bool Tended(Vector3 p)
     {
         var q = new Vector2(p.X - Middle.X, p.Z - Middle.Z); if (Abs(q.X) > 24 || Abs(q.Y) > 24) return false; var o = q - Fork; float along = Vector2.Dot(o, Aside), side = Vector2.Dot(o, Across); if (along is > -.5f and < 13 && Abs(side) < (along > 7.6f ? 2.5f : 1.6f)) return true;
+        // Nothing tall hides the prints that lead away, and later back.
+        var trail = Vector2.Normalize(Aside * .80f + Across * .60f); var t = q - On(Foxes, 1.18f) - Across * .62f; float down = Vector2.Dot(t, trail), off = Vector2.Dot(t, new(-trail.Y, trail.X)); if (down is > -.4f and < 5.6f && off is > -.5f and < 1.1f) return true;
         foreach (var g in Gates.Value) { var (s, c) = SinCos(g.Turn); foreach (int k in (int[])[-1, 1]) if (Vector2.Distance(q, g.At + new Vector2(c, -s) * k * (g.Wide / 2 + .1f)) < .5f) return true; } return false;
     }
-    /// <summary>The statue comes back after the next hunt that has ended, and nobody has seen how.</summary>
-    private static bool Back(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled";
+    /// <summary>The statue comes back when the white vixen has gone home, and nobody has seen how. Where she was killed there is no print of a fox any more.</summary>
+    private static bool Back(ProjectGame w) => w.Fact("fox.end") == "settled";
 
     public static void Solids(Plan plan)
     {
@@ -219,7 +231,7 @@ internal static class FoxGate
         float far = Vector3.Distance(canvas.Eye, Middle); if (far > 300) return; var at = Matrix4x4.CreateTranslation(Middle); // One part for each picture, from far away, so that nobody feels it.
         if (far > 70 && (Built.Value.Any(h => h.Ahead()) || Left.Ahead() || Right.Ahead())) return;
         foreach (var h in Built.Value) h.Draw(canvas, at);
-        if (far < 60) { Prints.Value.Draw(canvas); if (far < 32) Toes.Draw(canvas, at, RenderPass.Color); } if (far < 90) { Left.Draw(canvas, Seat(-1, false) * at); if (Back(w)) Right.Draw(canvas, Seat(1, true) * at); }
+        if (far < 60 && w.Fact("fox.end") != "killed") { bool back = Back(w); (back ? Home : Prints).Value.Draw(canvas); if (far < 32) (back ? HomeToes : Toes).Draw(canvas, at, RenderPass.Color); } if (far < 90) { Left.Draw(canvas, Seat(-1, false) * at); if (Back(w)) Right.Draw(canvas, Seat(1, true) * at); }
         // At night flames without lamps stand in the small gates, and each goes out when somebody is five steps away.
         if (w.Hour is > 5 and < 19.2f || far > 140) return; float glow = Math.Clamp(Homestead.Glow(canvas) * 1.6f, .15f, 1);
         for (int i = 0; i < 4; i++)

@@ -15,17 +15,24 @@ public sealed partial class ProjectGame
     /// <summary>A stage as in <see cref="Show.Stage"/>, whether the hands of the recorded player move in it, and at which of its ticks a picture is taken.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Firsts =
     [
-        ("at:-80,-295,-100@6.1", false, [20]),
+        ("at:-80,-295,-100@5.9", false, [20]),
+        ("at:-101,-70,-45@7.5", false, [20]),
+        ("at:-498,-362,180@9", false, [20]),
+        ("at:-433,8,-145@6.2", false, [20]),
         ("mikoshi:up@6.6", true, [520, 690]),
-        ("place:momiji@9", false, [20]),
         ("beans:still@10", true, [1000]),
+        ("place:momiji@9", false, [20]),
+        ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
-        ("hunt:wake@7", true, [60, 600]),
+        ("hunt:wake@7", true, [60, 300, 460, 600]),
     ];
 
+    /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
+    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("coldfire:truth@21", false, [20])];
+
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
-    private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
+    private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
     private IEnumerable<ProjectGame> Hunts()
     {
         var scout = Scout("litter"); var hands = new Pilot(scout, 11, .8f);
@@ -33,8 +40,11 @@ public sealed partial class ProjectGame
     }
 
     private bool _ahead;
+    /// <summary>True while the graphics card gets its programs. Every picture has some rain then: a program that knows weather also draws a dry day, and not the other way round.</summary>
+    internal bool Wetted => _ahead && _looks; private static bool _looks;
     private ProjectGame Scout(string stage) { var scout = new ProjectGame { Staged = stage, _ahead = true, Output = Output }; scout.Reset(); while (scout.Tick < 32) scout.StepCommand(scout.Tick == 29 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return scout; }
-    private bool Rehearses => !_ahead && Tick == 0 && Show.Stage == null;
+    // A browser has one thread and fetches the people while one plays (Later), so it would only wait longer here.
+    private bool Rehearses => !OperatingSystem.IsBrowser() && !_ahead && Tick == 0 && Show.Stage == null;
 
     /// <summary>Everybody who stands in the town by day, from as close as in a talk.</summary>
     private static IEnumerable<string> Meet(ProjectGame scout)
@@ -58,7 +68,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 95, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 96, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         try
         {
             foreach (var g in Walk()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }
@@ -75,10 +85,10 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this);
+        if (!Rehearses) yield break; var view = _view ??= new(this); _looks = true;
         try
         {
-            foreach (var (stage, plays, ticks) in Firsts)
+            foreach (var (stage, plays, ticks) in Firsts.Concat(Afterwards))
             {
                 var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
                 foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return view.Draw(aspect, 1, scout.Tick / 60f); }
@@ -86,6 +96,6 @@ public sealed partial class ProjectGame
                 if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
             }
         }
-        finally { view.Turn(this); }
+        finally { _looks = false; view.Turn(this); }
     }
 }

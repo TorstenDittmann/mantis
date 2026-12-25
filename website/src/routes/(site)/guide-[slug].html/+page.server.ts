@@ -1,4 +1,4 @@
-import { guide, order } from "$lib/server/guides";
+import { guide, order } from "#lib/server/guides.ts";
 import { error } from "@sveltejs/kit";
 import type { EntryGenerator, PageServerLoad } from "./$types";
 

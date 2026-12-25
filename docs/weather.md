@@ -145,8 +145,8 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | Weather field | Effect |
 | --- | --- |
 | `Wetness` | Darkens porous bases by up to half and lowers roughness toward 0.12. Walls take about half the water of the ground. |
-| `Puddles` | Fills the low cells of a noise pattern of `PuddleSize` units on faces within 25° of level. Water is nearly mirror-smooth and reflects the environment. `Ripples` draws expanding rings on it. A surface can [take less of it](#keep-puddles-off-leaves). |
-| `SnowCover` | Covers upward faces with rough white snow. Steeper faces hold less, and walls none. |
+| `Puddles` | Fills the low cells of a noise pattern of `PuddleSize` units on faces within 25° of level. Water is nearly mirror-smooth and reflects the environment. `Ripples` draws expanding rings on it. A surface can [take less of it](#keep-water-and-snow-off-a-surface). |
+| `SnowCover` | Covers upward faces with rough white snow. Steeper faces hold less, and walls none. A surface can [take less of it](#keep-water-and-snow-off-a-surface). |
 | `Lightning`, `LightningColor` | Adds a flash of light from the sky, stronger on upward faces. Shelters block three quarters of it. |
 | `Rain`, `Snow`, `Wind` | With an atmosphere: a light haze, streaks on six layers from 1.5 to 48 units from the eye and flakes on four from 1.5 to 12, slanted by the wind. |
 | `Streaks`, `Flakes`, `Ripples` | The drawn drops, the drawn flakes and the rings in puddles, each in [0, 1]. Null, the default, follows `Rain`, `Snow` and `Rain`. |
@@ -157,23 +157,26 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | `Map` | [Shelter from the scene](#shelter-from-the-scene) itself. It adds to the boxes. |
 | `SteadyWind` | The wind that tilts the map, without gusts. Null follows `Wind`. |
 
-### Keep puddles off leaves
-
-The engine finds level ground by the vertex normal, so the boughs of a conifer, the top of a hedge and a sandbag get puddles too. A [surface function](surface-shaders.md) sets `s.puddles` to the share of the standing water that stays, from 0 to 1:
-
-```glsl
-void surface(inout Surface s, SurfaceInput i) {
-    s.puddles = 0.; // Water runs off leaves.
-}
-```
-
-A road can set it from its height map, so that water stands only in the ruts. It scales the puddles and nothing else: leaves still get wet and glossy, and snow still lies on them. [Impostors](impostors.md) take no puddles at all, because the averaged leaves of a crown can look as level as the ground.
-
 A point is sheltered by a box when the slanted path rain takes to reach it passes through a box's footprint above it. Rain falls at 9 units per second and snow at 1.4, so the same wind blows snow farther under a roof. The edge is soft and widens with height. `Weather.Cover(point)` returns the same value on the CPU, so gameplay can decide whether a character stays dry.
 
 Precipitation layers are world-locked cylinders around the eye. Turning the camera does not move the drops, and a still camera at the same tick sees the same frame. A layer stops at the camera depth, so drops do not fall in front of a closer wall. Drops catch sky light, sunlight, the local lights around them and the lightning flash. Fog dims the far layers.
 
 A streak is a few millimeters wide, but never narrower than the pixels can show. It fades by as much as it is widened, so near drops stay thin and the far layers blend into a veil at any resolution. Streaks only add light and never darken what is behind them. Flakes cover it. In a dark scene the drops are as dim as `Atmosphere.Ambient` and the lamps make them. Raise `DropColor` to show more of the rain at night.
+
+### Keep water and snow off a surface
+
+The engine finds level ground by the vertex normal, so the boughs of a conifer, the top of a hedge and a sandbag get puddles too, and snow lies on a warm face as on a stone. A [surface function](surface-shaders.md) sets the share that stays, from 0 to 1:
+
+```glsl
+void surface(inout Surface s, SurfaceInput i) {
+    s.puddles = 0.; // Water runs off leaves.
+    s.snow = 0.;    // Snow melts on skin.
+}
+```
+
+`s.puddles` scales the standing water and nothing else, so leaves still get wet and glossy. A road can set it from its height map, so that water stands only in the ruts. `s.snow` scales the snow cover with its [tracks](#tracks-in-snow).
+
+[Impostors](impostors.md) take no puddles at all, because the averaged leaves of a crown can look as level as the ground. Snow lies on them as before.
 
 ### Shelter from the scene
 
@@ -254,7 +257,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
 - The edge of a mapped shelter is as wide as the spacing of the heights, 0.125 units by default. Smaller gaps can leak or close, and ground within that distance of a wall can look dry.
 - A map keeps only the highest surface on each path. Rain does not run down walls, and drips follow edges only as finely as the map's spacing.
 - The map rests in dry weather. `Weather.Cover` then answers from the boxes alone.
-- Puddles follow a noise pattern, not the terrain. They appear on any level physical surface in the open, unless its surface function [keeps them off](#keep-puddles-off-leaves). A material without a function always takes them.
+- Puddles follow a noise pattern, not the terrain. They appear on any level physical surface in the open, unless its surface function [keeps them off](#keep-water-and-snow-off-a-surface). A material without a function always takes them.
 - Snow covers surfaces as a material. It adds no geometry. [Tracks](#tracks-in-snow) change its light and color, not the silhouette, and cast no shadows.
 - Rain ripples need `Rain` above zero and puddles, and run without an atmosphere.
 - The light of a bolt covers a circle around the eye. Beyond it only the flash without shadows remains. It does not light the fog.
