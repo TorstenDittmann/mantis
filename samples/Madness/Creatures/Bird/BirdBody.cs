@@ -27,11 +27,11 @@ internal static class BirdBody
 
     private static Sculpt Clay(bool small)
     {
-        var c = new Sculpt(); const float s = .10f;
+        var c = new Sculpt(); const float s = .10f, Even = .015f;
         if (small)
-            // The small ones: round and firm, with a thick neck, a big head and a short bill that is half hidden in feathers.
-            c.Add(Hips, new(0, .42f, .03f), new(0, .62f, -.01f), .250f, .305f, 1.04f, s, Down).Add(Belly, new(0, .62f, -.01f), new(0, .92f, -.02f), .305f, .305f, 1.03f, s, Down).Add(Chest, new(0, .92f, -.02f), new(0, 1.20f, 0), .305f, .238f, 1.03f, s, Down)
-             .Add(Neck, new(0, 1.22f, 0), new(0, 1.45f, 0), .232f, .160f, 1.02f, .10f, Down).Add(Nape, new(0, 1.45f, 0), new(0, 1.62f, -.02f), .158f, .132f, 1, .08f, Down).Add(Skull, new(0, 1.690f, -.01f), new(0, 1.700f, -.075f), .142f, .118f, .94f, .06f, new(0, -.2f, 1))
+            // Where two round pieces of the same width meet they need no clay between them, or the bird gets rings. The small ones: round and firm, with a thick neck, a big head and a short bill that is half hidden in feathers.
+            c.Add(Hips, new(0, .42f, .03f), new(0, .62f, -.01f), .250f, .305f, 1.04f, Even, Down).Add(Belly, new(0, .62f, -.01f), new(0, .92f, -.02f), .305f, .305f, 1.03f, Even, Down).Add(Chest, new(0, .92f, -.02f), new(0, 1.20f, 0), .305f, .238f, 1.03f, Even, Down)
+             .Add(Neck, new(0, 1.22f, 0), new(0, 1.45f, 0), .232f, .160f, 1.02f, Even, Down).Add(Nape, new(0, 1.45f, 0), new(0, 1.62f, -.02f), .158f, .132f, 1, .03f, Down).Add(Skull, new(0, 1.690f, -.01f), new(0, 1.700f, -.075f), .142f, .118f, .94f, .06f, new(0, -.2f, 1))
              .Add(Skull, new(0, 1.690f, -.14f), new(0, 1.678f, -.205f), .072f, .045f, .85f, .05f, new(0, 0, 1)).Add(Skull, new(0, 1.678f, -.20f), new(0, 1.668f, -.275f), .038f, .026f, .75f, .025f, new(0, 0, 1)).Add(Skull, new(0, 1.668f, -.275f), new(0, 1.640f, -.325f), .026f, .010f, .8f, .012f, new(0, 0, 1))
              .Add(Tail, new(0, .27f, .20f), new(0, .10f, .385f), .085f, .022f, 2.0f, .08f, new(0, -.7f, .7f));
         else c.Add(Hips, new(0, .42f, .03f), new(0, .62f, 0), .245f, .292f, 1.06f, s, Down).Add(Belly, new(0, .62f, 0), new(0, .92f, -.01f), .292f, .282f, 1.04f, s, Down).Add(Chest, new(0, .92f, -.01f), new(0, 1.20f, .01f), .280f, .212f, 1.06f, s, Down)

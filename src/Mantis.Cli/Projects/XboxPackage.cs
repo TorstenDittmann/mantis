@@ -16,6 +16,7 @@ internal sealed partial record XboxPackage(string Name, string Publisher, string
     public const string Target = "xbox-pc";
     /// <summary>The part of the export that players get. The script stays outside, so it is not packed.</summary>
     public const string Folder = "game";
+    private const string Splash = "SplashScreenImage";
     private static readonly (string Attribute, int Size)[] Logos =
         [("StoreLogo", 100), ("Square150x150Logo", 150), ("Square44x44Logo", 44), ("Square480x480Logo", 480)];
 
@@ -61,6 +62,8 @@ internal sealed partial record XboxPackage(string Name, string Publisher, string
         Directory.CreateDirectory(Path.Combine(game, logos));
         foreach (var (attribute, size) in Logos)
             File.WriteAllBytes(Path.Combine(game, logos, attribute + ".png"), AssetPrep.Png(size, size, Shrink(icon.Pixels, icon.Width, size)));
+        // makepkg refuses a package without a splash screen, though the documentation calls it optional on PC.
+        File.WriteAllBytes(Path.Combine(game, logos, Splash + ".png"), AssetPrep.Png(1920, 1080, SplashScreen(Shrink(icon.Pixels, icon.Width, 480), 480)));
         var config = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement("Game", new XAttribute("configVersion", 1),
             new XElement("Identity", new XAttribute("Name", Name), new XAttribute("Publisher", Publisher), new XAttribute("Version", Version)),
             StoreId == null ? null : new XElement("StoreId", StoreId),
@@ -69,7 +72,8 @@ internal sealed partial record XboxPackage(string Name, string Publisher, string
                 new XAttribute("TargetDeviceFamily", "PC"), new XAttribute("Id", "Game"))),
             new XElement("ShellVisuals", new XAttribute("DefaultDisplayName", DisplayName), new XAttribute("PublisherDisplayName", PublisherName),
                 new XAttribute("Description", DisplayName), new XAttribute("BackgroundColor", "#000000"),
-                Logos.Select(l => new XAttribute(l.Attribute, $@"{logos}\{l.Attribute}.png"))),
+                Logos.Select(l => new XAttribute(l.Attribute, $@"{logos}\{l.Attribute}.png")),
+                new XAttribute(Splash, $@"{logos}\{Splash}.png")),
             // wgpu_native.dll needs the Visual C++ runtime.
             new XElement("DesktopRegistration",
                 new XElement("DependencyList", new XElement("KnownDependency", new XAttribute("Name", "VC14"))),
@@ -91,6 +95,21 @@ internal sealed partial record XboxPackage(string Name, string Publisher, string
         if (icon is not { Width: 512 or 1024 } || icon.Width != icon.Height)
             throw new ArgumentException($"The {Target} target needs MantisIcon to be a square, 8-bit PNG of 512 or 1024 pixels.");
         return icon;
+    }
+
+    // The icon in the middle of a black picture of 1920 × 1080 pixels.
+    private static byte[] SplashScreen(byte[] icon, int size)
+    {
+        const int width = 1920, height = 1080;
+        var result = new byte[width * height * 4];
+        for (int i = 3; i < result.Length; i += 4) result[i] = 255;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int from = (y * size + x) * 4, to = (((height - size) / 2 + y) * width + (width - size) / 2 + x) * 4;
+                for (int c = 0; c < 3; c++) result[to + c] = (byte)(icon[from + c] * icon[from + 3] / 255);
+            }
+        return result;
     }
 
     /// <summary>Average the area under each target pixel, weighted by alpha so transparent edges keep their color.</summary>

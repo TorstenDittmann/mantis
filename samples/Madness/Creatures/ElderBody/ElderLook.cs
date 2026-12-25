@@ -19,6 +19,7 @@ internal static class ElderLook
         if (_far == null) foreach (var step in ElderSkin.Steps(Flesh, Hair, .3f)) { _far = step ?? _far; yield return true; }
         if (_near == null) foreach (var step in ElderSkin.Steps(Flesh, Hair, 1)) { _near = step ?? _near; yield return true; }
     }
+    public static void Forget() => _near = _far = null;
     public static SkinnedModel Near => _near ??= ElderSkin.Build(Flesh, Hair, 1);
     public static SkinnedModel Far => _far ??= ElderSkin.Build(Flesh, Hair, .3f);
 

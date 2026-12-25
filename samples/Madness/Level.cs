@@ -58,6 +58,13 @@ internal sealed class Level(Place[] places)
     public List<Handle> Handles { get; } = [];
     /// <summary>How high snow lies where there is no land, such as in a tower without a roof, or NaN where there is none. Boots leave prints in it.</summary>
     public Func<float, float, float>? Snowy { get; set; }
+    /// <summary>A storm is over: which way its wind went, and how many times longer than usual its drifts reach. The drifts of a level lie along it, whatever wind blows now.</summary>
+    public (Vector2 Way, float Long)? Storm { get; set; }
+    /// <summary>How far the wind has swept a place bare and polished it, from 0 to 1. No loose snow lies there, and boots leave no print.</summary>
+    public Func<float, float, float>? Swept { get; set; }
+    /// <summary>The vertex color of the land at a point.</summary>
+    public Vector4 Shade(Vector3 at) => Shade(at, Snow.Shade(Lies(at)));
+    private Vector4 Shade(Vector3 at, Vector4 kind) => Swept is { } swept && kind.X > .9f ? Vector4.Lerp(kind, new(1, 1, 0, 0), swept(at.X, at.Z)) : kind;
     /// <summary>What was pressed into the snow long before anybody came. <see cref="Tracks"/> takes it.</summary>
     public List<Press> Pressed { get; } = [];
     /// <summary>Loose things, ropes, ice walls, blocks to push. By Hands.</summary>
@@ -161,7 +168,7 @@ internal sealed class Level(Place[] places)
     public void Draw(Scene scene)
     {
         if (_greys.Count > 0) scene.Batches.Add(new(Block, [.. CollectionsMarshal.AsSpan(_greys).ToArray().Select(g => new Instance(Matrix4x4.CreateScale(g.Half * 2) * Matrix4x4.CreateFromQuaternion(g.Turn) * Matrix4x4.CreateTranslation(g.At), new(g.Colour, 1)))]) { Id = "grey" });
-        if (Ground != null && !GroundDrawn) (_bare ??= new(Ground, (at, _) => Snow.Shade(_ground!(at.X, at.Z))) { Shading = Snow.Ground }).AppendVisible(scene, 1920, 1080);
+        if (Ground != null && !GroundDrawn) (_bare ??= new(Ground, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z)))) { Shading = Snow.Ground }).AppendVisible(scene, 1920, 1080);
     }
 }
 

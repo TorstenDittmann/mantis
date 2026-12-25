@@ -19,6 +19,7 @@ internal static class HoundLook
         if (_middle == null) foreach (var step in HoundBody.Build(Skin, Fur, .015f, 4200, .0098f)) { _middle = step ?? _middle; yield return true; }
         if (_near == null) foreach (var step in HoundBody.Build(Skin, Fur, .008f, 30000, .0034f)) { _near = step ?? _near; yield return true; }
     }
+    public static void Forget() => _near = _middle = _far = null;
     public static SkinnedModel Near => _near ??= Sip.Whole(HoundBody.Build(Skin, Fur, .008f, 30000, .0034f));
     public static SkinnedModel Middle => _middle ??= Sip.Whole(HoundBody.Build(Skin, Fur, .015f, 4200, .0098f));
     public static SkinnedModel Far => _far ??= Sip.Whole(HoundBody.Build(Skin, Fur, .022f, 1200, .018f));

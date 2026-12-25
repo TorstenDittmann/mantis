@@ -34,7 +34,7 @@ internal static class BoatLook
 
     public static void Load()
     {
-        if (Parts.Count > 0 && ReferenceEquals(_from, Stock.Of("c01"))) return; _from = Stock.Of("c01"); Parts.Clear(); Shape hull = new(), wood = new(), rope = new(), sheet = new(), iron = new(), pale = new();
+        if (Parts.Count > 0 && ReferenceEquals(_from, Stock.Of("c01"))) return; _from = Stock.Of("c01"); Parts.Clear(); Stock.Passing(() => { _from = null; Parts.Clear(); }); Shape hull = new(), wood = new(), rope = new(), sheet = new(), iron = new(), pale = new();
         foreach (int s in (ReadOnlySpan<int>)[-1, 1])
         {
             // Nine strakes, each lapping over the one below. The lowest edge of each is rubbed bare first.

@@ -96,6 +96,8 @@ static void Desktop(string root, string trace)
         var state = result["state"]!["watch"]!;
         Check.That(!(bool)state["paused"]! && !(bool)state["editing"]! && (int)state["restarts"]! == 1, result);
         Check.That(!(bool)result["followingReplay"]! && !(bool)result["audio"]!["muted"]!, result);
+        // The host asked for HDR, which this screen does not have.
+        Check.That((bool)result["smoothEdges"]! && (string?)result["hdrOutput"] == "unavailable", result);
         if (mode == "keyboard")
             Check.That((int)result["width"]! == 360 && (int)result["height"]! == 520 && (string?)state["name"] == Name, result);
         else
@@ -190,7 +192,12 @@ static async Task Web(string url, JsonNode frame)
     Check.Equal(2, (int)(await Pad(y: 1))["focus"]!);
     await Pad();
     Check.Equal(3, (int)(await Pad(y: 1))["focus"]!);
+    // Only a frame for an HDR screen has values beside its pixels.
+    async Task<bool> Bright() => await page.EvaluateAsync<bool>("window.mantisRenderer.pixels().then(frame => !!frame.values)");
+    Check.That(!await Bright(), "The page showed HDR before the game asked");
     Check.Equal(1, (int)(await Pad(0))["restarts"]!);
+    await Advance();
+    Check.That(await Bright(), "The page did not follow CommandGame.HdrOutput");
     Check.That((bool)(await Pad(7))["firing"]!);
     await page.EvaluateAsync("window.pads = []");
     var released = await Advance(100);

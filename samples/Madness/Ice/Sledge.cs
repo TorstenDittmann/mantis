@@ -24,7 +24,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public Action<World, string>? Lost { get; init; }
     /// <summary>Where the sledge stands and points at the start, or null for the player's place.</summary>
     public (Vector3 At, float Yaw)? From { get; init; }
-    private double _last; private int _lift, _whip = 999, _cut = 999; private float _dip, _high, _brakes; private readonly Musher _hands = new(); private readonly SledgeLook _look = new();
+    private double _last; private static int _calls, _runs; private int _driven, _lift, _whip = 999, _cut = 999; private float _dip, _high, _brakes; private readonly Musher _hands = new(); private readonly SledgeLook _look = new();
     /// <summary>Ticks since the whip.</summary>
     public int Whipped => _whip;
 
@@ -59,7 +59,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
         var hero = world.Hero; if (Team.Down) { Turn(world, command); bool lifts = (command.Held & PlayerButtons.Interact) != 0; _lift = lifts ? _lift + 1 : Math.Max(0, _lift - 2); if (lifts && _lift % 25 == 1) world.Say("haul", Team.At, Vector3.UnitY, _lift / 80f, "hero"); if (_lift > 80) { _lift = 0; Team.Right(); world.Say("lift", Team.At, who: "sledge"); } }
         else
         {
-            Team.Steer = (float)Math.Round(Math.Clamp(command.MoveX, -1, 1), 4); Team.Drive = command.MoveY < -.1 ? 0 : (float)Math.Round(command.MoveY > .1 ? 1 : .62, 3); Team.Sprint = (command.Held & PlayerButtons.Sprint) != 0; Team.Brake = (command.Held & PlayerButtons.Jump) != 0 || command.MoveY < -.1;
+            _driven++; if (Math.Abs(command.MoveX) > .3) _calls++; if ((command.Held & PlayerButtons.Sprint) != 0) _runs++; Team.Steer = (float)Math.Round(Math.Clamp(command.MoveX, -1, 1), 4); Team.Drive = command.MoveY < -.1 ? 0 : (float)Math.Round(command.MoveY > .1 ? 1 : .62, 3); Team.Sprint = (command.Held & PlayerButtons.Sprint) != 0; Team.Brake = (command.Held & PlayerButtons.Jump) != 0 || command.MoveY < -.1;
             if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _whip > 45 && _cut > 45) _whip = 0; if ((command.Pressed & PlayerButtons.Crouch) != 0 && Team.Loads.Count > 0 && _cut > 45 && _whip > 45) _cut = 0;
             if (_whip == Musher.Crack) Team.Whip(world); if (_cut == Musher.Through) { world.Say("cut", Team.At, who: "hero"); Drop(world); }
         }
@@ -72,7 +72,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     {
         if (Team.Down) { yield return ("interact", _lift > 0 ? $"Lift the sledge  {_lift * 100 / 80} %" : "Lift the sledge"); yield break; }
         if (_jam >= Jammed) { yield return ("interact", _heave > 0 ? $"Bring them round  {_heave * 100 / 80} %" : "Bring the dogs round"); yield break; }
-        if (world.Tick < 60 * 9) yield return ("move", "Call left and right"); else if (world.Tick < 60 * 17) yield return ("sprint", "Let them run"); if (Team.Balks) yield return ("move", "They will not go. Wait"); else if (Team.Effort.Sum() < 5.0f && Team.Pace > .5f) yield return ("fire", "Whip"); if (Team.Pace < 1.6f && Team.Drive > .5f && Team.Loads.Count > 1 && Team.Pitch > .2f) yield return ("crouch", $"Cut the {Team.Loads[^1]} loose");
+        if (_calls < 40 && _driven < 60 * 9) yield return ("move", "Call left and right"); else if (_runs < 50 && _driven < 60 * 24) yield return ("sprint", "Let them run"); if (Team.Balks) yield return ("move", "They will not go. Wait"); else if (Team.Effort.Sum() < 5.0f && Team.Pace > .5f) yield return ("fire", "Whip"); if (Team.Pace < 1.6f && Team.Drive > .5f && Team.Loads.Count > 1 && Team.Pitch > .2f) yield return ("crouch", $"Cut the {Team.Loads[^1]} loose");
     }
 
     public override PlayerCommand Guide(World world)

@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>The sledge with its lashed loads, the harness and the traces, and the snow that the runners throw up.</summary>
 internal sealed class SledgeLook
 {
-    private static readonly List<Mesh> Frame = []; private static readonly Dictionary<string, List<Mesh>> Goods = []; private static ShaderMaterial? _made; private static Mesh? _rope;
+    private static readonly List<Mesh> Frame = []; private static readonly Dictionary<string, List<Mesh>> Goods = Stock.Passing(new Dictionary<string, List<Mesh>>()); private static ShaderMaterial? _made; private static Mesh? _rope;
     /// <summary>What fell off and lies in the snow.</summary>
     public List<(Vector3 At, float Yaw, string Load)> Fallen { get; } = [];
     private ParticleEmitter? _left, _right;
