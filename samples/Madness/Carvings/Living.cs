@@ -14,13 +14,18 @@ internal static class Living
 {
     private static ShaderMaterial Of(string surface, MaterialState? state = null) => Stock.Core.Surface(surface).CreateMaterial(new PbrMaterial(Vector4.One, 0, .7f), state ?? new MaterialState { Blend = MaterialBlend.Opaque });
     /// <summary>How much paint has come back into the stone, from 0 to 1. The materials are few, so it goes in steps.</summary>
-    private static readonly Dictionary<(string, int), ShaderMaterial> Dyed = [];
+    private static readonly Dictionary<(string, int), ShaderMaterial> Dyed = Stock.Passing(new Dictionary<(string, int), ShaderMaterial>());
     private static ShaderMaterial Dye(string surface, float alive, float wet = 0, float tide = -100) { int step = (int)MathF.Round(Math.Clamp(alive, 0, 1) * 40); return Dyed.TryGetValue((surface, step), out var made) ? made : Dyed[(surface, step)] = Of(surface).With("alive", new Vector4(step / 40f, wet, tide, 0)); }
 
     // ---- The Old Ones
 
-    private static SkinnedModel Near => field ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .8f);
-    private static SkinnedModel Far => field ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f);
+    private static SkinnedModel Near => s_near ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .8f);
+    private static SkinnedModel Far => s_far ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f);
+
+    public static void Forget() => s_near = s_far = null;
+    /// <summary>Builds both behind the page, a little at a time. A page is trimmed, so each history must stand here by its name.</summary>
+    public static IEnumerable<bool> Load() { yield return Far != null; RuntimeHelpers.RunClassConstructor(typeof(Coming).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Rebellion).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Wars).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Cold).TypeHandle); yield return true; if (s_near == null) foreach (var step in ElderSkin.Steps(Of("carving_figure"), Of("carving_figure"), .8f)) { s_near = step ?? s_near; yield return true; } }
+    private static SkinnedModel? s_near, s_far;
 
     /// <summary>One Old One in a history. It moves by the ticks of the history and only for the picture.</summary>
     internal sealed class Figure(int seed)
@@ -69,7 +74,7 @@ internal static class Living
         private static readonly Mesh Lens = new([.. Ball.Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, new(v.Position.Z, v.UV.X)); })], [.. Ball.Item2]);
         /// <summary>What came from outside: the same matter, but green and dark, with gold in its wounds.</summary>
         public void Foreign(Scene scene, float hurt, string id) { int step = (int)(Math.Clamp(hurt, 0, 1) * 8); if (!Wounds.TryGetValue(step, out var skin)) Wounds[step] = skin = Of("carving_mass").With("alive", new Vector4(1, 1, step / 8f, 0)); Draw(scene, 1, id, skin); }
-        private static readonly Dictionary<int, ShaderMaterial> Wounds = [];
+        private static readonly Dictionary<int, ShaderMaterial> Wounds = Stock.Passing(new Dictionary<int, ShaderMaterial>());
         public void Young(Scene scene, string id) => Draw(scene, 1, id, Pale ??= Of("carving_mass").With("alive", new Vector4(1, 0, 0, 1))); private static ShaderMaterial? Pale;
         public void Draw(Scene scene, float alive, string id, ShaderMaterial? own = null)
         {
@@ -178,7 +183,7 @@ internal static class Living
     public static Batch Shade((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _shade ??= Of("carving_hall").With("alive", new Vector4(-1, 0, -1000, 0)) }, at) { Id = id, Passes = RenderPass.Color };
     /// <summary>The vault behind a picture, around the eye: a sky with a low sun, that goes out with the air, or a sea.</summary>
     public static Batch Vault(Vector3 eye, float air, bool sea) { int step = sea ? -1 : (int)(Math.Clamp(air, 0, 1) * 24); if (!Airs.TryGetValue(step, out var made)) Airs[step] = made = Of("carving_vault").With("alive", new Vector4(step / 24f, sea ? 1 : 0, 0, 0)); return new(new Mesh(Around.Item1, Around.Item2) { Shading = made }, [new(Matrix4x4.CreateScale(600) * Matrix4x4.CreateTranslation(eye), Vector4.One)]) { Id = "history-vault", Passes = RenderPass.Color }; }
-    private static readonly Dictionary<int, ShaderMaterial> Airs = []; private static ShaderMaterial? _shade;
+    private static readonly Dictionary<int, ShaderMaterial> Airs = Stock.Passing(new Dictionary<int, ShaderMaterial>()); private static ShaderMaterial? _shade;
     private static readonly (Vertex[], uint[]) Around = Ring(); private static (Vertex[], uint[]) Ring()
     {
         var points = new List<Vertex>(); var order = new List<uint>(); for (uint i = 0; i <= 24; i++) for (uint j = 0; j <= 48; j++) { var (s, c) = MathF.SinCos(j * MathF.Tau / 48); var (r, up) = MathF.SinCos(i * MathF.PI / 24); var way = new Vector3(c * r, up, s * r); points.Add(new(way, -way, new(way * .5f + new Vector3(.5f), 1), default)); if (i == 24 || j == 48) continue; uint a = i * 49 + j, b = a + 49; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } return ([.. points], [.. order]);
@@ -190,6 +195,13 @@ internal static class Living
     {
         // Five long leaves around a middle one. UV is around and along, and the color says which leaf it is.
         var shape = new Shape(); for (int k = 0; k < 11; k++) { bool inner = k >= 5; var (s, c) = MathF.SinCos((k % 5 + (inner ? .5f : 0)) * MathF.Tau / 5); float far = k == 10 ? 0 : inner ? .11f : .24f, high = k == 10 ? 1.5f : inner ? 1.15f : .78f; shape.Rod([.. Enumerable.Range(0, 15).Select(i => i / 14f).Select(t => new Vector3(s * far * (.35f + 2.2f * t * (1 - t)), t * high, c * far * (.35f + 2.2f * t * (1 - t))))], [.. Enumerable.Range(0, 15).Select(i => i / 14f).Select(t => .105f * MathF.Pow(MathF.Max(0, MathF.Sin(MathF.PI * MathF.Pow(t, .62f))), .9f) + .002f)], 12, new(k / 11f, inner ? 1 : 0, 0, 1)); } return shape.Done();
+    }
+
+    /// <summary>A little of everything that only comes late in a history, before the eye. See <see cref="Remember"/>.</summary>
+    public static void Every(Scene scene, in Sight sight)
+    {
+        var at = sight.Eye + sight.Forward * 6; var flesh = new Flesh(); flesh.Add(at, 0, 1, 1, .3f, 0, 0, 1); flesh.Reach(at, at + Vector3.UnitX, at + Vector3.One, at + Vector3.UnitY * 2, .3f, .1f, 0, 2); flesh.Eye(at, -sight.Forward, .2f, 1, 1, 1); flesh.Draw(scene, 1, "every-mass");
+        scene.Batches.Add(Fire([(at, 1, 1, 0)], "every-fire")); scene.Batches.Add(Vault(sight.Eye, 1, false)); Shallows.Draw(scene, sight, sight.Eye.Y + 20, 0, .5f, 1);
     }
 
     /// <summary>Boxes of dressed blocks, from corner to corner, as one mesh. The joints come from where they stand.</summary>

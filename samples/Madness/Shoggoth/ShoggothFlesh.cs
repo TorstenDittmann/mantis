@@ -58,15 +58,19 @@ internal sealed class ShoggothFlesh
     }
     private static Vector4 Bent(in Matrix4x4 frame, Vector3 bend, float from, float to) => new(bend.X * frame.M11 + bend.Y * frame.M12 + bend.Z * frame.M13, bend.X * frame.M21 + bend.Y * frame.M22 + bend.Z * frame.M23, from, to);
 
+    /// <summary>Where a limb goes that is given at a place, for something that lies around a corner. Without it everything stays where it was put.</summary>
+    public Func<Vector3, Matrix4x4>? Fold { get; set; }
+    private Matrix4x4 Folded(in Matrix4x4 frame, Vector3 at) => Fold is { } fold ? frame * fold(at) : frame;
+
     public void Begin() { _body.Clear(); _bodyData.Clear(); _arms.Clear(); _armData.Clear(); _prints.Clear(); _crumbs.Clear(); _any = false; }
     /// <summary>The front, with its rim at a point in the middle of the tunnel.</summary>
     public void Head(Vector3 at, Vector3 way, float deep = 1.5f, float scale = 1, Vector3 swing = default) { var frame = Frame(at, way); _front = new(frame, Bent(frame, swing, .96f, Phase ?? Flow)); _frontData = new(0, deep, Flow, scale); _any = true; }
     public void Add(in Piece p, float scale = 1) { var frame = Frame(p.At, p.Way); _body.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _bodyData.Add(new(1, p.Length, Flow, scale)); }
     /// <param name="before">How much of the arm lies before this piece, in metres.</param>
-    public void Limb(in Piece p, bool tip, float scale, float before = 0) { var frame = Frame(p.At, p.Way); _arms.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, before, scale)); }
+    public void Limb(in Piece p, bool tip, float scale, float before = 0) { var frame = Frame(p.At, p.Way); _arms.Add(new(Folded(frame, p.At + Vector3.Normalize(p.Way) * p.Length * .5f), Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, before, scale)); }
 
     /// <summary>An eye that looks out of an arm.</summary>
-    public void Eye(Vector3 at, Vector3 way, float wide, float open) { var frame = Frame(at, way); _arms.Add(new(frame, new(0, 0, wide, wide))); _armData.Add(new(4, wide, open, 1)); }
+    public void Eye(Vector3 at, Vector3 way, float wide, float open) { var frame = Frame(at, way); _arms.Add(new(Folded(frame, at), new(0, 0, wide, wide))); _armData.Add(new(4, wide, open, 1)); }
 
     // Where an arm has held on, there is a wet print of it, and crumbs fall from the rock.
     private readonly List<Instance> _prints = [], _crumbs = [];
@@ -129,8 +133,8 @@ internal sealed class ShoggothFlesh
             float share = Math.Clamp((far - d) / 1.1f, 0, 1); share = 1 - (1 - share) * (1 - share); share *= room; float held = Math.Clamp((share - .85f) / .15f, 0, 1); share *= calm;
             float angle = k * 2.399f + .5f * MathF.Sin(k * 7.7f); var ahead = line(d + .3f) - line(d - .3f); ahead = ahead.LengthSquared() > 1e-4f ? Vector3.Normalize(ahead) : way; var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); var over = Vector3.Cross(side, ahead);
             var (s, c) = MathF.SinCos(angle); float n = Shape.Z, wide = MathF.Pow(MathF.Pow(MathF.Abs(c), n) + MathF.Pow(MathF.Abs(s), n), -1 / n); var outward = side * c + over * s; var hold = Open ? line(d) + side * c * Shape.X * 1.35f + new Vector3(0, .12f, 0) : line(d) + up + outward * wide * (Shape.X - .10f);
-            // The rock keeps what it has touched, also when it draws the arm back.
-            if (held > 0 && !Open) { var wall = -Vector3.Normalize(side * MathF.Pow(MathF.Abs(c * wide), n - 1) * MathF.Sign(c) + over * MathF.Pow(MathF.Abs(s * wide), n - 1) * MathF.Sign(s)); float since = (far - 1.1f - d) / MathF.Max(speed, 2); Print(hold + outward * wide * .07f, wall, ahead, held * (1.1f + .5f * MathF.Min(1, since * 1.5f))); Crumble(hold, wall, line(d).Y, since, k); }
+            // The rock keeps what it has touched, also when it draws the arm back. Crumbs fall by the way it goes, so when it stands there are none, or they would hang in the air.
+            if (held > 0 && !Open) { var wall = -Vector3.Normalize(side * MathF.Pow(MathF.Abs(c * wide), n - 1) * MathF.Sign(c) + over * MathF.Pow(MathF.Abs(s * wide), n - 1) * MathF.Sign(s)); float since = (far - 1.1f - d) / MathF.Max(speed, 2); Print(hold + outward * wide * .07f, wall, ahead, held * (1.1f + .5f * MathF.Min(1, since * 1.5f))); if (speed > .4f) Crumble(hold, wall, line(d).Y, since, k); }
             if (share < .04f) continue;
             var side0 = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var root = rim + up + way * .1f + (side0 * c + Vector3.Cross(side0, way) * s) * wide * Shape.X * .60f; var tip = Vector3.Lerp(root, hold, share); if ((tip - root).Length() < .5f) continue;
             float thick = .19f + .09f * MathF.Abs(MathF.Sin(k * 3.1f)); var middle = Vector3.Lerp(root, tip, .5f) - outward * ((.30f + .25f * MathF.Sin(k * 4.3f)) * share) + side * (.35f * MathF.Sin(k * 5.9f) + .12f * MathF.Sin(seconds * 5 + k * 2) * (1.2f - share)); var upper = Arc(root, way - outward * .25f, middle, thick * 1.7f, thick * .85f, out var leaves); Limb(upper, false, .16f); var lower = Arc(middle, leaves, tip, thick * .85f, thick * .42f, out leaves); Limb(lower, true, .16f, upper.Length); float all = upper.Length + lower.Length;

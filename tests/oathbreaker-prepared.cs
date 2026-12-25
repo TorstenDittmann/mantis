@@ -15,6 +15,7 @@ return await Check.Run(() =>
         $"{mantis} run --project samples/Oathbreaker --verify",
         "dotnet run tests/smooth-motion-smoke.cs -- Oathbreaker",
         "dotnet run -c Release samples/Oathbreaker/Art/starts.cs",
+        "dotnet run -c Release samples/Oathbreaker/Art/foes/ears.cs",
         "dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- down-brisk",
         "dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- up-brisk .95 3");
     return Task.CompletedTask;

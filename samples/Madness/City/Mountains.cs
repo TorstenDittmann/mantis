@@ -96,7 +96,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         Prepare(); yield return .1f; foreach (float done in RangeLight.Steps()) yield return .1f + .2f * done; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
         // One thread builds a few squares at a time, so that the page of the notebook goes on moving.
         if (s_alone) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
-        Choose(eye, true, null); yield return .8f; if (wide && _casters == null) foreach (float done in Cast()) yield return .8f + .2f * done; s_last = (which, _squares, _casters, _look!); yield return 1;
+        Choose(eye, true, null); yield return .8f; if (wide && _casters == null) foreach (float done in Cast()) yield return .8f + .2f * done; if (s_last == null) Stock.Passing(() => s_last = null); s_last = (which, _squares, _casters, _look!); yield return 1;
     }
 
     // Coarse land for the sun alone, a little below what is drawn.

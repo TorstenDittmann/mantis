@@ -12,14 +12,14 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
     public static readonly Vector3 Hole = new(-160, 0, -240);
     public override Beat[] Beats { get; } =
     [
-        new("west", new(0, 900, 6000), 0, West, "cave.landed"),
+        new("west", new(90, 290, 2640), 0, Flights.West, "cave.landed"),
         new("boring", new(-20, 0, -8), 0, Boring, "cave.open"),
         new("down", Hollow.Foot, 0, Down, "cave.down"),
         new("star", Hollow.At(-11, 0, -23.2f), 0, Star, "cave.star"),
         new("ice", Hollow.At(-9.6f, 0, -42), 1.6f, InIce, "cave.found"),
         new("roof", Hollow.At(10.6f, 0, -43.6f), -.6f, Roof, "cave.out"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new DrillSite(), new Hollow(), new Menagerie("oldone", "dog")];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new DrillSite(), new Hollow(), new Menagerie("oldone", "dog"), new Downed()];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-157, -236), 2)); world.Bring(new Person("moulton", world.Level.On(-156, -243))); world.Bring(new Person("atwood", world.Level.On(-150, -238))); world.Bring(new Person("fowler", world.Level.On(-163, -242.6f), 1)); foreach (var (name, i) in ((string[])["carroll", "orrendorf", "mills"]).Select((n, i) => (n, i))) world.Bring(new Person(name, world.Level.On(-6 + i * 4, -14 - i * 2), i));
@@ -27,16 +27,6 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
     }
     private static void Below(World w) { w.Hero.Lit = true; w.Blow(w.Air with { Deep = 1, Wind = default, Snow = 0, Drift = 0, Cold = -9 }, 0); }
 
-    private static IEnumerable<Func<bool>> West(World w)
-    {
-        // Frost has grown over the glass, and what he sees first he has to rub free.
-        var fly = new Fly([new(500, 1000, 10500), new(300, 1100, 6400), new(-200, 800, 2600), new(-40, 60, 520), w.Level.On(-20, -8) + new Vector3(0, 1.7f, 0)], 85, pilot: false) { Helps = true, Rime = .98f, Mate = "moulton" }; w.Be(fly, cut: true); w.Rest(); float since = 0;
-        yield return () => fly.Hole > .75f || (since += World.Dt) > 16; w.Play("awe", .8f); w.Speak(Lines03.Range); yield return fly.Past(.30f); w.Speak(Lines03.Peaks); yield return fly.Past(.46f);
-        // The weather of the mountains comes to meet them. The engines breathe ice, one after the other, and he has the pump.
-        w.Blow(w.Air with { Wind = new(21, 8), Gusts = 1, Drift = .9f, Snow = .8f, Cloud = 1, Dark = .25f }, 9); fly.Icing = .022f; w.Play("storm", .8f); yield return fly.Past(.54f); w.Speak(Lines03.Down); fly.Fail(w, 2); w.Hero.Shake = .3f; int saved = 0;
-        yield return () => fly.Dead < 0 || fly.Share > .70f; if (fly.Dead < 0) saved++; yield return fly.Past(.70f); fly.Fail(w, 1); w.Hero.Shake = .3f; yield return () => fly.Dead < 0 || fly.Share > .84f; if (fly.Dead < 0) saved++; yield return fly.Past(.85f); fly.Fail(w, 0, 0); w.Say("engine-cough", fly.At, who: "plane", what: "0");
-        yield return () => w.Role is not Fly; w.Say("crash", w.Hero.Feet, Vector3.UnitY, 1.2f - .4f * saved, "plane"); w.Hero.Shake = 1 - .3f * saved; if (saved < 2) w.Wound(.34f - .17f * saved, w.Hero.Eye - w.Hero.Forward); if (saved == 2) w.Know("cave.engines"); w.Blow(w.Chapter.Air, 14); w.Speak(Lines03.Landed); w.Aim("Look up"); yield return w.Hush(); yield return w.After(3);
-    }
     private static IEnumerable<Func<bool>> Boring(World w)
     {
         // The next day, a quarter of a mile from the tents.

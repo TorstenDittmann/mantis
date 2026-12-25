@@ -12,6 +12,8 @@
     <RootNamespace>MantisApp</RootNamespace>
     <MantisPhoneRids Condition="'$(MantisPhoneRids)' == ''">iossimulator-arm64</MantisPhoneRids>
     <RuntimeIdentifier>$(MantisPhoneRids)</RuntimeIdentifier>
+    <!-- The simulator can compile while it plays. Compiling everything ahead makes its app 500 MB and takes minutes. -->
+    <PublishReadyToRun Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">false</PublishReadyToRun>
     <ApplicationId Condition="'$(ApplicationId)' == ''">com.example.game</ApplicationId>
     <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">Game</ApplicationTitle>
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>

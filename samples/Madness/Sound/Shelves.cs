@@ -16,7 +16,7 @@ internal static class Shelves
         ("heard-elder", ["music_elder"], [11]), ("heard-shoggoth", ["music_shoggoth"], [11, 12, 13]),
         ("heard-boats", ["oar_", "oars", "orca_"], [1]), ("heard-histories", ["wall_"], [9]), ("heard-ways", ["wall_falls", "it_crumbs"], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
         ("heard-old", ["elder_", "piping", "shed_"], [4, 6, 8, 9, 10, 11, 12, 13, 14]), ("heard-it", ["it_", "piping_it"], [9, 10, 11, 12, 13, 14]),
-        ("heard-deep", ["bed_deep", "bed_cave", "bed_chimney", "stone_", "roof_falls"], [3, 4, 8, 9, 10, 11, 12, 13, 14]),
+        ("heard-deep", ["bed_deep", "bed_cave", "bed_chimney", "stone_", "roof_falls"], [2, 3, 4, 8, 9, 10, 11, 12, 13, 14]),
     ];
 
     /// <summary>The groups of a chapter.</summary>
