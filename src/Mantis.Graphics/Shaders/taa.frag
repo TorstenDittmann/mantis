@@ -102,7 +102,7 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
     // Output pixels along a render pixel.
     vec2 grow = vec2(textureSize(historyColor, 0)) / vec2(size);
     if (blend.z > .5) grow = vec2(2.);
-    vec3 lo = vec3(1e9), hi = vec3(-1e9), wide = vec3(0.), sharp = vec3(0.);
+    vec3 lo = vec3(1e9), hi = vec3(-1e9), wide = vec3(0.), sharp = vec3(0.), squares = vec3(0.);
     float wideWeight = 0., sharpWeight = 0., closest = 0.;
     vec4 motion = vec4(0.);
     float nearest = -1.;
@@ -118,6 +118,7 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
             float t = max(0., 1. - dot(delta, delta) / 2.25), w = t * t * t;
             wide += c * w;
             wideWeight += w;
+            squares += c * c * w;
             // Beside a history it takes one about as wide as an output pixel, so the picture gains detail from every offset.
             delta *= grow;
             w = exp(-2. * dot(delta, delta));
@@ -150,12 +151,14 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
             trust = 1. - changed * smoothstep(.03, .12, apart);
         }
         vec3 past = toYCoCg(toWeighted(history(prev, vec2(textureSize(historyColor, 0)))));
-        vec3 clipped = clamp(past, lo, hi);
+        // The bounds follow the wide filter, which changes evenly between render pixels, so clipping leaves no blocks.
+        vec3 mean = wide / max(wideWeight, 1e-4), spread = sqrt(max(squares / max(wideWeight, 1e-4) - mean * mean, vec3(0.))) * 2.;
+        vec3 clipped = clamp(past, mean - spread, mean + spread);
         // Frames whose sample lies near this output pixel count for more.
         float fresh = (1. - blend.x) * mix(.04, 2.4, closest);
         float reactive = smoothstep(.04, .2, abs(past.x - clipped.x));
         float keep = clamp(1. - fresh, 0., .98) * trust * (1. - reactive);
-        now = mix(mix(now, sharp / max(sharpWeight, 1e-6), step(1e-5, sharpWeight) * trust * (1. - reactive)), clipped, keep);
+        now = mix(mix(now, sharp / max(sharpWeight, 1e-6), step(1e-5, sharpWeight) * smoothstep(.2, .7, trust * (1. - reactive))), clipped, keep);
     }
     float alpha = texelFetch(sceneColor, clamp(p, ivec2(0), size - 1), 0).a;
     return vec4(max(fromWeighted(fromYCoCg(now)), vec3(0.)), alpha);
