@@ -11,9 +11,9 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
 
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
-    private readonly Cyclopean _walls = new(); private float? _mist;
+    private readonly Cyclopean _walls = new(); private float? _mist; private int _looms;
     public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
-    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), new Parked(new(Plane.X, Plane.Z)), new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Looming(() => _mist), new Speck()];
+    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), new Parked(new(Plane.X, Plane.Z)), new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Looming(() => _mist, () => _looms), new Speck()];
     private void Lay(Level level)
     {
         level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); DeadCity.Star(level, _walls, Rampart);
@@ -29,20 +29,27 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     }
     private static readonly Vector3[] Way = [new(4, 0, 40), new(12, 0, 90), new(22, 0, 121), new(17, 0, 155), new(27, 0, 186)];
     private static void Back(World w, Vector3 plane) => w.Aim("Back to the plane", plane, way: [.. Way.Where(p => p.Z > w.Hero.Feet.Z + 2).Select(p => w.Level.On(p.X, p.Z))]);
-    public override void Set(World world) { _mist = null;  world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
+    public override void Set(World world) { (_mist, _looms) = (null, 0); world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
     /// <summary>Where Danforth stops to look at the mountains, and the mist behind them that comes out of the ground.</summary>
     private static readonly Vector2[] Stops = [new(9, 62), new(20, 126), new(24, 190)];
     private static IEnumerable<Func<bool>> Out(World w)
     {
-        w.Play("city", .5f); w.Speak(Lines14.Out); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Flare, 3); var friend = w.Find<Person>("danforth")!; var plane = w.Level.On(Plane.X + 4, Plane.Z - 6); float mist = -34; int stop = 0, born = 0; bool held = false;
+        w.Play("city", .5f); w.Speak(Lines14.Out); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Flare, 3); var friend = w.Find<Person>("danforth")!; var plane = w.Level.On(Plane.X + 4, Plane.Z - 6); float mist = -34; int stop = 0, born = 0, looks = 0; bool held = false; var last = (LastLook)w.Chapter;
         Back(w, plane); yield return () =>
         {
-            // What was below comes up behind them. It is as fast as a man who walks.
-            float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + 2.15f * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
+            // What was below comes up behind them. It is as fast as a man who walks, and while Danforth looks at it, it rolls up to thirty metres and waits there.
+            float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + (looks == 0 ? 2.15f : back - mist > 30 ? 4.5f : 0) * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
             ((LastLook)w.Chapter)._mist = mist; if (back < mist) { w.Lose("mist"); return true; }
             if (!held && stop < Stops.Length && friend.Feet.Z > Stops[stop].Y)
             {
-                held = true; int now = stop; friend.Stop().Face(() => new(-3000, 900, friend.Feet.Z)); w.Say("stops", friend.Head, default, 1, "danforth"); if (now == 0) w.Speak(Lines14.West);
+                held = true; friend.Stop(); w.Say("stops", friend.Head, default, 1, "danforth");
+                // The first time he turns round, before he says a word, and there it stands in the mist. Whoever wonders what he sees, sees it too.
+                if (stop > 0) Stands(); else { last._looms = Looming.Now(w.Tick, last._looms); looks = w.Tick + Looming.Seen - (w.Tick - last._looms) % Looming.Turn; friend.Face(() => w.Level.On(w.Hero.Feet.X + Looming.Aside((w.Tick - last._looms) / Looming.Turn), mist - 10) + new Vector3(0, 3, 0)); w.Aim("What is he looking at?", friend.Head); }
+            }
+            if (looks > 0 && w.Tick >= looks) { looks = 0; Stands(); }
+            void Stands()
+            {
+                int now = stop; friend.Face(() => new(-3000, 900, friend.Feet.Z)); if (now == 0) w.Speak(Lines14.West);
                 w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x => { held = false; stop++; friend.Face(null).Follow(() => x.Hero.Feet, 1.4f, 4.4f); x.Say("tear", friend.Head, default, .6f, "danforth"); Back(x, plane); }) { Hold = .7f + now * .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
                 // Something small is always faster than the rest.
                 if (now > 0) for (int i = 0; i < now + 1; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f, .15f)); }
