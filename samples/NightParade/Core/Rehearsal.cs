@@ -19,11 +19,11 @@ public sealed partial class ProjectGame
         ("place:momiji@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
-        ("hunt:wake@7", true, [60, 600]),
+        ("hunt:wake@7", true, [60, 300, 460, 600]),
     ];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
-    private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
+    private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
     private IEnumerable<ProjectGame> Hunts()
     {
         var scout = Scout("litter"); var hands = new Pilot(scout, 11, .8f);
@@ -32,7 +32,8 @@ public sealed partial class ProjectGame
 
     private bool _ahead;
     private ProjectGame Scout(string stage) { var scout = new ProjectGame { Staged = stage, _ahead = true, Output = Output }; scout.Reset(); while (scout.Tick < 32) scout.StepCommand(scout.Tick == 29 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return scout; }
-    private bool Rehearses => !_ahead && Tick == 0 && Show.Stage == null;
+    // A browser has one thread and fetches the people while one plays (Later), so it would only wait longer here.
+    private bool Rehearses => !OperatingSystem.IsBrowser() && !_ahead && Tick == 0 && Show.Stage == null;
 
     /// <summary>Everybody who stands in the town by day, from as close as in a talk.</summary>
     private static IEnumerable<string> Meet(ProjectGame scout)
