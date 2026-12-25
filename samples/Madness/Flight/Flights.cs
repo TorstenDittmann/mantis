@@ -29,7 +29,7 @@ internal static class Flights
     public static IEnumerable<Func<bool>> Gale(World w)
     {
         w.Play("danger", .5f); w.Aim("Get through the storm, above or below"); w.Speak(LinesFly.Gale); var fine = w.Air; var fly = Storm(w, new(-250, 640, -4300), new(-450, 1150, -6000), new(-600, 1250, -8000), new(-500, 1200, -11150)); bool said = false, calm = false;
-        while (!fly.There()())
+        var there = fly.There(); while (!there() && fly.At.Z > Tempest.Second + 200)
         {
             Weather(w, fly, fine); if (!said && fly.Plane.Ice > .35f) { said = true; w.Speak(Lines05.Ice); } if (!calm && fly.At.Z < Tempest.Lull - 150) { calm = true; w.Play("awe", .6f); w.Aim("There is another one"); }
             yield return w.After(.25f);
@@ -40,8 +40,8 @@ internal static class Flights
     /// <summary>The second gale takes an engine right behind its wall. Pump, hold her level, and stay out of the cores with two engines.</summary>
     public static IEnumerable<Func<bool>> Second(World w)
     {
-        w.Play("danger", .8f); w.Aim("Through the second one"); var fine = w.Air; var fly = Storm(w, new(-500, 1200, -11150), new(-420, 1250, -13000), new(-200, 1300, -15600)); bool dead = false;
-        while (!fly.There()()) { Weather(w, fly, fine); if (!dead && fly.At.Z < Tempest.Second - 420) { dead = true; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); } yield return w.After(.25f); }
+        w.Play("danger", .8f); w.Aim("Through the second one"); var fine = w.Air; var fly = Storm(w, new(-500, 1200, -11150), new(-420, 1250, -13000), new(-200, 1300, -15600)); bool dead = false; var there = fly.There();
+        while (!there() && fly.At.Z > Tempest.End + 400) { Weather(w, fly, fine); if (!dead && fly.At.Z < Tempest.Second - 420) { dead = true; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); } yield return w.After(.25f); }
         // Out of the cloud, into copper light, and the mirage.
         (fly.Icing, fly.Rock, fly.Air.More) = (0, null, null); w.Blow(fine with { Wind = new(5, 2), Gusts = .15f, Cloud = .45f, Snow = 0, Drift = .1f, Mist = 0, Dark = 0 }, 8); w.Aim("Fly northwest"); w.Play("awe", .7f); w.Speak(Lines05.Larsen, Lines05.Mirage, Lines05.Mirage2);
         fly.Send(w, fly.At, new(-200, 1500, -18200), new(0, 1500, -20000)); (fly.Near, fly.Low) = (700, 1500); yield return fly.There(); w.Be(new Walk(), cut: true);

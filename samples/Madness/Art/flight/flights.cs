@@ -6,6 +6,16 @@
 #:project ../../Game.csproj
 using MantisProject;
 
+// "load" measures the steps in which the places of this folder are built, with MAD_ALONE=1 as in a browser.
+if (args[0] == "load")
+{
+    foreach (var place in (Place[])[new Cliffs(), new Tempest(), new Hut()])
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew(); var steps = new List<double>(); using var load = place.Load(null!).GetEnumerator(); while (true) { double from = watch.Elapsed.TotalMilliseconds; bool more = load.MoveNext(); steps.Add(watch.Elapsed.TotalMilliseconds - from); if (!more) break; }
+        Console.WriteLine($"{place.GetType().Name}: {steps.Count} steps, {steps.Sum():0} ms, longest {string.Join(", ", steps.Select((s, i) => (s, i)).OrderByDescending(s => s.s).Take(8).Select(s => $"{s.s:0} (#{s.i})"))}");
+    }
+    return;
+}
 double every = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5; bool none = args.Length > 2 && args[2] == "none";
 var world = new World(); var journey = new Journey(world); journey.Reset(args[0]); bool deck = args.Length > 2 && args[2] == "deck"; bool middle = args.Length > 2 && args[2] == "middle"; int clumsy = args.Length > 2 && args[2].StartsWith("clumsy") ? int.Parse(args[2][6..]) : 0; var late = new Queue<Mantis.Game.PlayerCommand>(); int falls = 0; int number = world.Chapter.Number; float least = 9, most = -9, low = 9999, knock = 0; string beat = "";
 for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey.Phase is Phase.Play or Phase.Fallen; tick++)
