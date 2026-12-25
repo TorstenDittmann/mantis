@@ -183,7 +183,7 @@ internal static class Terraces
 
     // ---------------------------------------------------------------- shapes
 
-    private static readonly Look Dry = new("drywall", new Wear(.35f, .3f, .25f, .1f) { Uneven = 1, Relief = 1.2f }), Bank = new("loam", new Wear(.3f, 0, .95f) { Uneven = 1, Tint = new(.40f, .46f, .24f, .8f) }, 1, true), Tread = new("granite", new Wear(.4f, .6f, .35f) { Uneven = 1 }, 1, true), Grey = new("cedar", new Wear(.6f, .5f, .06f) { Uneven = 1, Relief = 1.1f, Tint = new(.56f, .56f, .55f, .8f) });
+    private static readonly Look Dry = new("drywall", new Wear(.35f, .3f, .25f, .1f) { Uneven = 1, Relief = 1.2f }), Bank = new("loam", new Wear(.3f, 0, .95f) { Uneven = 1, Tint = new(.44f, .72f, .20f, .75f) }, 1, true), Tread = new("granite", new Wear(.4f, .6f, .35f) { Uneven = 1 }, 1, true), Grey = new("cedar", new Wear(.6f, .5f, .06f) { Uneven = 1, Relief = 1.1f, Tint = new(.56f, .56f, .55f, .8f) });
     private static readonly Look Wet = new("ash", default) { Plain = new(new(.020f, .024f, .017f, 1), 0, .06f) }, Cuts = new("ash", default) { Plain = new(new(.020f, .015f, .011f, 1), 0, 1) }, Fresh = new("ash", default) { Plain = new(new(.46f, .33f, .19f, 1), 0, .9f) };
     private static float Dice(int k, uint row = 0) => Maker.Dice(k, 1121 + row);
     private static Vector3 G(Vector3 p) => p - new Vector3(Hill.X, Base.Value, Hill.Z);
@@ -213,7 +213,7 @@ internal static class Terraces
             {
                 int to = Math.Min(last, from + 8); float a = from / (float)last, b = to / (float)last; var q = In(line, (from + to) / 2, round) * side; var out_ = new Vector3(-q.X, .3f, -q.Y); int along = (to - from) * (m.Coarse ? 3 : 1); float T(float u) => a + (b - a) * u;
                 m.Sheet(Dry, (u, v) => On_(T(u), -.30f + .30f * v, -Rise - .15f + v * (Rise + .20f)), along, m.Coarse ? 1 : 3, out_, (u, v) => new((from + u * (to - from)) * 1.05f, -v * 1.42f + k * .37f), (u, v) => new(Vector3.One * (.80f + .35f * Maker.Wave(T(u) * last * .35f, v * 2 + k, 1123)) * (.62f + .38f * v), 1));
-                m.Sheet(Bank, (u, v) => On_(T(u), v < .3f ? -.06f + .1f * v : .02f + (v - .3f) * .85f, .04f + .17f * MathF.Sin(MathF.Min(1, v * 1.25f + .10f) * MathF.PI)), along, m.Coarse ? 3 : 5, Vector3.UnitY, (u, v) => new((from + u * (to - from)) * 1.05f, v * .7f), (u, v) => new(Vector3.One * (.75f + .4f * Maker.Wave(T(u) * last * .8f, v * 3 + k, 1124)), 1));
+                m.Sheet(Bank, (u, v) => On_(T(u), v < .3f ? (-.06f + .1f * v) - (m.Coarse ? .16f : 0) : .02f + (v - .3f) * .85f, (m.Coarse ? -.10f : .04f) + (m.Coarse ? .46f : .17f) * MathF.Sin(MathF.Min(1, v * 1.25f + .10f) * MathF.PI)), along, m.Coarse ? 3 : 5, Vector3.UnitY, (u, v) => new((from + u * (to - from)) * 1.05f, v * .7f), (u, v) => new(Vector3.One * (m.Coarse ? 1.25f : 1) * (.75f + .4f * Maker.Wave(T(u) * last * .8f, v * 3 + k, 1124)), 1));
             }
         }
     }, Reach) { Plain = Reach + 60, Joined = Reach + 90, Casts = 0b0111 };
