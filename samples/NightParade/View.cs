@@ -39,6 +39,11 @@ public sealed partial class ProjectGame
             float hurt = MathF.Max(0, 1 - h.SinceHurt / 24f);
             var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, hurt * .05f * MathF.Sin(h.SinceHurt * .7f) + Arms.Roll(h, blend)), blend);
             if (h.Act == Act.Down) pose = pose with { Roll = MathF.Min(1, h.Ticks / 30f) * .9f };
+            if (h.Act == Act.Thrown)
+            {
+                // On your back you look up at what threw you.
+                float tip = h.Tipped(h.Ticks - 1 + blend); var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Roll = pose.Roll + tip * .30f, Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, tip * .30f)) };
+            }
             bool studio = Show.Eye != null || Show.Thing != null;
             if (Show.Eye is { } own) pose = new(own.Eye, own.Target, own.Degrees * MathF.PI / 180);
             else if (Show.Thing != null) { float turn = time * .6f; pose = new(new(4 * MathF.Sin(turn), 1.6f, 4 * MathF.Cos(turn)), new(0, 1, 0), .8f); }
@@ -64,7 +69,7 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title); Weight.Of("hunt", Scene);
             if (game.Chapter == Chapter.Free)
             {
-                Yokai.WalkerPicture.Draw(game, _canvas); Yokai.Teahouse.DrawRuin(game, _canvas); Weight.Of("walker and ruin", Scene);
+                Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);

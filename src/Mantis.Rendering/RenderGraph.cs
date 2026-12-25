@@ -270,6 +270,8 @@ public static class RenderGraph
             ArgumentNullException.ThrowIfNull(env.Map);
             if (!float.IsFinite(env.Rotation) || !float.IsFinite(env.Intensity) || env.Intensity < 0)
                 throw new ArgumentException("Expected finite environment rotation and nonnegative intensity.");
+            if (!(env.Reflections >= 0 && env.Reflections <= 1))
+                throw new ArgumentException("Expected environment reflections in [0, 1].");
         }
         bool hdr = scene.HdrExposure.HasValue;
         if (hdr)

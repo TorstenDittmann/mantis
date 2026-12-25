@@ -130,15 +130,20 @@ internal static class Dress
             if (i == 3) Brushed.Write(m, "頼人", new(x - .042f, y - .05f, o + .030f), new(.084f, 0, 0), new(0, -.10f, 0), .13f); else if (old < .86f) for (int c = 0; c < 2; c++) Brushed.Scrawl(m, new(x + .012f - c * .048f, y - .055f, o + .028f), new(.030f, 0, 0), new(0, -.030f, 0), i * 5 + c, 4 + (int)(3 * Dice(i + c)));
         }
     }
-    public const float Rise = 3.18f, Run = 4.1f;
+    /// <summary>How high the room above the teahouse lies, how far its stair runs, and in how many steps one bumps into it.</summary>
+    public const float Rise = 3.18f, Run = 3.1f; public const int Steps = 8;
+    /// <summary>The middle of the stair, and where its foot is.</summary>
+    public static (float X, float Z) Foot(Townhouse h) => (-h.X - .62f, h.Z + .6f);
     /// <summary>The stair on the outside, up to the room that is yours, and its small landing.</summary>
     private static void Stair(Maker m, Townhouse h)
     {
-        float x = h.X + .62f, z = h.Z - .1f; Vector3 On(float t, float s) => new(x + s, t * Rise, z - t * Run); foreach (float s in (float[])[-.42f, .42f]) { m.Timber(Looks.Cedar, On(0, s) + new Vector3(0, .02f, .1f), On(1, s), .05f, .24f, Vector3.UnitX, new(.62f, .56f, .5f), .004f); } int n = 14; for (int i = 1; i <= n; i++) { float t = i / (float)n; var p = On(t, 0); m.Timber(Looks.Floor, p + new Vector3(-.42f, -.02f, 0), p + new Vector3(.42f, -.02f, 0), .26f, .035f, Vector3.UnitZ, new(1.0f, .88f, .76f), .002f); }
-        foreach (float t in (float[])[.02f, .5f, 1]) m.Timber(Looks.Cedar, On(t, .47f), On(t, .47f) + new Vector3(0, .95f, 0), .07f, .07f, null, new(.62f, .56f, .5f), .003f); m.Log(Looks.Floor, On(0, .47f) + new Vector3(0, .97f, .15f), On(1, .47f) + new Vector3(0, .97f, 0), .030f, .028f, default, new(1.0f, .86f, .72f), .02f, 9);
-        // The landing on two posts, with a rail and a door.
-        float end = z - Run; for (int i = 0; i < 5; i++) m.Timber(Looks.Floor, new(x - .56f, Rise - .02f, end - .12f - i * .22f), new(x + .50f, Rise - .02f, end - .12f - i * .22f), .215f, .04f, Vector3.UnitZ, new(1.0f, .88f, .76f), .003f); foreach (float q in (float[])[-.05f, -1.05f]) { m.Timber(Looks.Cedar, new(x + .46f, 0, end + q), new(x + .46f, Rise + .95f, end + q), .10f, .10f, null, new(.62f, .56f, .5f), .005f); m.Timber(Looks.Cedar, new(x - .55f, Rise - .10f, end + q), new(x + .5f, Rise - .10f, end + q), .10f, .12f, null, new(.62f, .56f, .5f), .004f); } foreach (float y in (float[])[.5f, .93f]) m.Timber(Looks.Cedar, new(x + .46f, Rise + y, end - .05f), new(x + .46f, Rise + y, end - 1.05f), .05f, .05f, null, new(.62f, .56f, .5f), .002f);
-        for (int k = 0; k < 6; k++) m.Timber(Looks.Floor, new(h.X + .045f, Rise, end - .16f - k * .145f), new(h.X + .045f, Rise + 1.62f, end - .16f - k * .145f), .143f, .03f, Vector3.UnitZ, new Vector3(1.0f, .84f, .7f) * (.8f + .3f * Dice(k)), .001f); m.Timber(Looks.Smoked, new(h.X + .06f, Rise + 1.68f, end - .05f), new(h.X + .06f, Rise + 1.68f, end - 1.0f), .08f, .10f);
+        var grey = new Vector3(.62f, .56f, .5f); var (x, z) = Foot(h); Vector3 On(float t, float s) => new(x + s, t * Rise, z - t * Run); foreach (float s in (float[])[-.42f, .42f]) m.Timber(Looks.Cedar, On(0, s) + new Vector3(0, .02f, .1f), On(1, s), .05f, .24f, Vector3.UnitX, grey, .004f);
+        // Each tread is worn in its middle, where everybody steps, and the ninth has been replaced.
+        int n = 13; for (int i = 1; i <= n; i++) { var p = On(i / (float)n, 0); m.Timber(Looks.Floor, p + new Vector3(-.42f, -.02f, 0), p + new Vector3(.42f, -.02f, 0), .26f, .035f, Vector3.UnitZ, i == 9 ? new(1.5f, 1.32f, 1.1f) : new(1.0f, .88f, .76f), .002f); if (i != 9) m.Flat(Looks.Rubbed, p + new Vector3(-.20f, -.0015f, -.02f), new(.40f, 0, 0), new(0, 0, .148f), Vector3.UnitY, new(.62f, .54f, .46f), 4, 2); }
+        foreach (float t in (float[])[.02f, .5f, 1]) m.Timber(Looks.Cedar, On(t, -.47f), On(t, -.47f) + new Vector3(0, .95f, 0), .07f, .07f, null, grey, .003f); m.Log(Looks.Floor, On(0, -.47f) + new Vector3(0, .97f, .15f), On(1, -.47f) + new Vector3(0, .97f, 0), .030f, .028f, default, new(1.0f, .86f, .72f), .02f, 9);
+        // The landing on two posts, with a rail.
+        float end = z - Run; for (int i = 0; i < 5; i++) m.Timber(Looks.Floor, new(x - .50f, Rise - .02f, end - .12f - i * .22f), new(x + .56f, Rise - .02f, end - .12f - i * .22f), .215f, .04f, Vector3.UnitZ, new(1.0f, .88f, .76f), .003f);
+        foreach (float q in (float[])[-.05f, -1.05f]) { m.Timber(Looks.Cedar, new(x - .46f, 0, end + q), new(x - .46f, Rise + .95f, end + q), .10f, .10f, null, grey, .005f); m.Timber(Looks.Cedar, new(x + .55f, Rise - .10f, end + q), new(x - .5f, Rise - .10f, end + q), .10f, .12f, null, grey, .004f); } foreach (float y in (float[])[.5f, .93f]) { m.Timber(Looks.Cedar, new(x - .46f, Rise + y, end - .05f), new(x - .46f, Rise + y, end - 1.05f), .05f, .05f, null, grey, .002f); m.Timber(Looks.Cedar, new(x - .46f, Rise + y, end - 1.05f), new(x + .55f, Rise + y, end - 1.05f), .05f, .05f, null, grey, .002f); }
     }
 
     /// <summary>What the headman wants people to see: his account book on a low desk in the porch, open at the seventh autumn.</summary>
