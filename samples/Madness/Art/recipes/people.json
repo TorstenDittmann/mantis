@@ -22,7 +22,17 @@
     "people_pack_far": "people/bodies/pack_far.glb"
   },
   "scenes": {
-    "people_looks": "people/bodies/looks.gltf"
+    "people_looks": "people/bodies/looks.gltf",
+    "people_look_broad": "people/bodies/look_broad.gltf",
+    "people_look_danforth": "people/bodies/look_danforth.gltf",
+    "people_look_dark": "people/bodies/look_dark.gltf",
+    "people_look_dyer": "people/bodies/look_dyer.gltf",
+    "people_look_gedney": "people/bodies/look_gedney.gltf",
+    "people_look_lake": "people/bodies/look_lake.gltf",
+    "people_look_table": "people/bodies/look_table.gltf",
+    "people_look_lean": "people/bodies/look_lean.gltf",
+    "people_look_old": "people/bodies/look_old.gltf",
+    "people_look_pabodie": "people/bodies/look_pabodie.gltf"
   },
   "surfaces": {
     "people_cloth": {
@@ -130,38 +140,48 @@
     "people/bodies/reliefs.jpg": "CC0, Poly Haven fabrics and patterns by the Mantis authors"
   },
   "packs": {
-    "face-broad": [
-      "people_own_broad"
-    ],
-    "face-danforth": [
-      "people_own_danforth"
-    ],
-    "face-dark": [
-      "people_own_dark"
-    ],
-    "face-dyer": [
-      "people_own_dyer"
-    ],
-    "face-gedney": [
-      "people_own_gedney"
-    ],
-    "face-lake": [
-      "people_own_lake"
-    ],
-    "face-lean": [
-      "people_own_lean"
-    ],
-    "face-old": [
-      "people_own_old"
-    ],
-    "face-pabodie": [
-      "people_own_pabodie"
-    ],
-    "lake-table": [
-      "people_table"
-    ],
     "rucksack": [
       "people_pack"
+    ],
+    "man-broad": [
+      "people_own_broad",
+      "people_look_broad"
+    ],
+    "man-danforth": [
+      "people_own_danforth",
+      "people_look_danforth"
+    ],
+    "man-dark": [
+      "people_own_dark",
+      "people_look_dark"
+    ],
+    "man-dyer": [
+      "people_own_dyer",
+      "people_look_dyer"
+    ],
+    "man-gedney": [
+      "people_own_gedney",
+      "people_look_gedney"
+    ],
+    "man-lake": [
+      "people_own_lake",
+      "people_look_lake"
+    ],
+    "man-lean": [
+      "people_own_lean",
+      "people_look_lean"
+    ],
+    "man-old": [
+      "people_own_old",
+      "people_look_old"
+    ],
+    "man-pabodie": [
+      "people_own_pabodie",
+      "people_look_pabodie"
+    ],
+    "man-table": [
+      "people_table",
+      "people_look_table"
     ]
   }
 }

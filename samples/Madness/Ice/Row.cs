@@ -59,7 +59,7 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
     {
         if (Reach is { } handle && handle.Open(world) && Length(handle.At - world.Hero.Eye) < handle.Reach) { yield return ("interact", handle.Text); yield break; }
         if (world.Beat.Name != "floes") yield break; if (world.Tick > 60 * 75 && !boat.Tight()) { if (MathF.Abs(boat.Speed) < .3f) yield return ("interact", "Push off with the boat hook"); yield break; }
-        if (boat.Speed < .8f && world.Tick < 60 * 14) yield return ("move", "Pull, and steer"); else if (world.Tick < 60 * 24) yield return ("Shift", "Pull hard"); else if (boat.Tight() && boat.Spread > .3f) yield return ("Space", "Oars in"); else if (world.Tick > 60 * 40 && boat.Speed < .5f) yield return ("interact", "Push off with the boat hook");
+        if (boat.Speed < .8f && world.Tick < 60 * 14) yield return ("move", "Pull, and steer"); else if (world.Tick < 60 * 24) yield return ("sprint", "Pull hard"); else if (boat.Tight() && boat.Spread > .3f) yield return ("jump", "Oars in"); else if (world.Tick > 60 * 40 && boat.Speed < .5f) yield return ("interact", "Push off with the boat hook");
     }
 
     public override PlayerCommand Guide(World world)

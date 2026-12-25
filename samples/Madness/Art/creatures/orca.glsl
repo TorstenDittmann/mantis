@@ -11,10 +11,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 black = mix(vec3(.010, .011, .013), vec3(.024, .024, .026), broad), white = mix(vec3(.62, .62, .58), vec3(.74, .75, .73), broad); white = mix(white, vec3(.52, .47, .32), smoothstep(.55, .85, noise2(p.zy * 3.1 + 7.)) * .45);
     // The white: chin and throat, a narrow band between the flippers, the belly, and a lobe that runs up the flank toward the tail.
     float z = p.z, wave = .035 * (noise2(vec2(z * 5., own * 9.)) - .5);
-    float low = mix(-.05, -.52, smoothstep(-2.75, -1.9, z)); low = mix(low, -.70, smoothstep(-1.9, -1.3, z)); low = mix(low, -.50, smoothstep(-.6, .5, z)); low = mix(low, -1.2, smoothstep(2.1, 2.9, z));
+    float low = mix(.02, -.52, smoothstep(-2.75, -1.9, z)); low = mix(low, -.70, smoothstep(-1.9, -1.3, z)); low = mix(low, -.50, smoothstep(-.6, .5, z)); low = mix(low, -1.2, smoothstep(2.1, 2.9, z));
     float lobe = smoothstep(.62, 0., length(vec2((z - 1.55 - (p.y + .35) * .9) / .85, (p.y + .22) / .58))) ; float belly = max(smoothstep(.012, -.012, p.y - low - wave), smoothstep(.02, .06, lobe - .05 + wave));
     // The patch behind the eye, and the grey saddle behind the fin.
-    vec2 e = vec2(z + 2.36, p.y - .30 + (z + 2.36) * .18); float patch2 = smoothstep(1.04, .97, length(e / vec2(.40, .135 + .03 * e.x)) + wave) * step(.12, abs(p.x));
+    // It is round in front, lies aslant, lower towards the nose, and runs out to a point behind.
+    vec2 e = vec2(z + 2.42, p.y - .33); e = vec2(e.x * .93 + e.y * .37, e.y * .93 - e.x * .37); float back = clamp(e.x / .46, 0., 1.); float patch2 = smoothstep(1.05, .97, length(e / vec2(e.x > 0. ? .46 : .22, .125 * (1. - .62 * back) + .02)) + wave * 1.6) * step(.12, abs(p.x));
     float saddle = smoothstep(1.05, .75, length(vec2((z - 1.12 + .5 * abs(p.x)) / .62, (p.y - .82) / .42)) + .25 * (broad - .5)) * step(kind, .5) * smoothstep(1.02, .92, p.y);
     float under = kind == 5. ? smoothstep(.0, -.4, i.normal.y) : 0.; float pale = kind == 4. ? 0. : kind == 5. ? under * smoothstep(1.12, .95, abs(p.x)) : max(belly, patch2);
     vec3 c = mix(mix(black, vec3(.13, .135, .14), saddle), white, pale);

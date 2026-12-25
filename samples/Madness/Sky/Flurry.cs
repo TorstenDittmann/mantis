@@ -46,10 +46,12 @@ internal sealed class Flurry
     /// <summary>Snow that streams over the ground. The picture of the land below it follows the eye.</summary>
     /// <summary>How much of the falling snow in a storm Stream draws, in curtains. The even fog of the engine keeps the rest.</summary>
     public const float Share = .96f;
+    /// <summary>How much of it is left where the eye is: 1 outside, little under a roof.</summary>
+    public float Open { get; set; } = 1;
     public static bool Storm(World world, Vector3 eye) => world.Air.Snow > .12f && world.Level.Ground is { } land && eye.Y > land.Height(eye.X, eye.Z) - 1;
     public void Stream(Scene scene, World world, in Sight sight, float seconds)
     {
-        var air = world.Air; float drift = air.Drift * (1 - air.Deep); var eye = sight.Eye; float fog = Storm(world, eye) ? Gale.Thick(air, 1) * Share : 0; if ((drift <= .02f && fog <= 0) || world.Level.Ground is not { } land || (Gale.Speed(air) < .5f && fog <= 0)) return;
+        var air = world.Air; float drift = air.Drift * (1 - air.Deep); var eye = sight.Eye; float fog = Storm(world, eye) ? Gale.Thick(air, 1) * Share * Open : 0; if ((drift <= .02f && fog <= 0) || world.Level.Ground is not { } land || (Gale.Speed(air) < .5f && fog <= 0)) return;
         if (land != _land || MathF.Abs(eye.X - _plot.X) > 14 || MathF.Abs(eye.Z - _plot.Y) > 14) Survey(land, eye);
         float under = land.Height(eye.X, eye.Z); if (fog <= 0 && (eye.Y - under > 40 || eye.Y < under - 1)) return;
         var way = Gale.Speed(air) > .01f ? Vector2.Normalize(air.Wind) : Vector2.UnitX; float G(float far) => Gale.Gust(air, seconds, eye + new Vector3(way.X, 0, way.Y) * far); var squall = world.Squall is { } q ? new Vector2(q.Front(seconds) - q.Along(eye), MathF.Max(1, MathF.Round(q.Deep * q.Strong)) + Math.Clamp(MathF.Atan2(q.Way.Y, q.Way.X) / MathF.Tau + .5f, 0, .999f)) : default;

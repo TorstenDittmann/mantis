@@ -44,7 +44,7 @@ internal static class Flights
     public static IEnumerable<Func<bool>> Northwest(World w)
     {
         w.Play("awe", .5f); w.Aim("Take her up"); w.Speak(Lines05.Flight, Lines05.Shaft);
-        var fly = new Fly([Above(w, 30, 0, 2), new(0, 130, -1100), new(-150, 310, -1750)], Pace) { Sea = Sea5, Mate = "mctighe", Stays = true, Near = 420, Rime = .1f, Cloud = 0 }; w.Be(fly, cut: true); yield return fly.There();
+        var fly = new Fly([Above(w, 30, 0, 2), new(0, 130, -1100), new(-150, 310, -1750)], Pace) { Sea = Sea5, Mate = "mctighe", Stays = true, Near = 420, Rime = .1f, Cloud = 0, Teaches = true }; w.Be(fly, cut: true); yield return fly.There();
     }
 
     /// <summary>

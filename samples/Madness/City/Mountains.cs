@@ -19,7 +19,9 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     /// <summary>The point of the range below which Lake's camp stands: a snowfield some six kilometres before the first peaks, so that one has to look up at them.</summary>
     public static readonly Vector3 Camp = new(-600, Range.Height(-600, -9300), -9300);
     // Squares of 64 by 64 cells. The finest have cells of five metres, and each next size covers twice as much.
-    private const int Side = 64, Levels = 7; private const float Finest = 5, Reach = 230;
+    private const int Side = 64, Levels = 7; private const float Finest = 5;
+    // How many of its cells a square is away when it gets twice as large. A plane is fast, and most of what is close to it lies below the board.
+    private float Reach => wide ? 180 : 230;
     private sealed class Square { public required Vector3 Low, High; public required Mesh Mesh; public Batch[] Batch = []; }
     private ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
     private static readonly uint[] Order = [.. Enumerable.Range(0, Side * Side).SelectMany(n => { uint a = (uint)(n / Side * (Side + 1) + n % Side), b = a + 1, c = a + Side + 1, d = c + 1; return (n % Side + n / Side) % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, c, d, a, d, b]; })];
@@ -34,10 +36,11 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - sink * Range.Smooth(4, 30 + sink, inside);
     }
 
-    private Square Build(int level, int i, int j)
+    // The points of a square, always the same for the same square.
+    private Vertex[] Points(int level, int i, int j, out float low, out float most)
     {
         float cell = Finest * (1 << level), size = cell * Side, x0 = i * size, z0 = j * size; const int W = Side + 5; var high = new float[W * W]; for (int b = 0; b < W; b++) for (int a = 0; a < W; a++) high[b * W + a] = High(x0 + (a - 2) * cell, z0 + (b - 2) * cell);
-        float H(int a, int b) => high[(b + 2) * W + a + 2]; var vertices = new Vertex[(Side + 1) * (Side + 1)]; var (low, most) = (float.MaxValue, float.MinValue);
+        float H(int a, int b) => high[(b + 2) * W + a + 2]; var vertices = new Vertex[(Side + 1) * (Side + 1)]; (low, most) = (float.MaxValue, float.MinValue);
         for (int b = 0, n = 0; b <= Side; b++) for (int a = 0; a <= Side; a++, n++)
         {
             float h = H(a, b); var normal = Vector3.Normalize(new Vector3(H(a - 1, b) - H(a + 1, b), 2 * cell, H(a, b - 1) - H(a, b + 1)));
@@ -46,7 +49,14 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
             Vector3 Wider(int c, int d) => Vector3.Normalize(new Vector3(H(c - 2, d) - H(c + 2, d), 4 * cell, H(c, d - 2) - H(c, d + 2))); var next = (a & 1, b & 1) switch { (0, 0) => Wider(p, q), (1, 0) => Wider(p, q) + Wider(Math.Min(p + 2, Side), q), (0, 1) => Wider(p, q) + Wider(p, Math.Min(q + 2, Side)), _ => Wider(p, q) + Wider(Math.Min(p + 2, Side), Math.Min(q + 2, Side)) }; next = Vector3.Normalize(next);
             var light = RangeLight.At(x0 + a * cell, z0 + b * cell); vertices[n] = new(new(a * cell, h, b * cell), normal, new(coarse, next.X, next.Z, light.X), light); low = MathF.Min(low, MathF.Min(h, coarse)); most = MathF.Max(most, MathF.Max(h, coarse));
         }
-        var corner = new Vector3(x0 - origin.X, 0, z0 - origin.Z); var mesh = new Mesh(vertices, Order) { Shading = _look };
+        return vertices;
+    }
+    // A page has no room for points that the graphics card has already, a hundred megabytes of them. When it asks again, they are worked out again.
+    private Mesh Lean(Mesh mesh, int level, int i, int j) { if (Work.Light) mesh.DropCpuCopy(() => (Points(level, i, j, out _, out _), Order)); return mesh; }
+    private Vector3 Corner(int level, int i, int j) { float size = Finest * (1 << level) * Side; return new(i * size - origin.X, 0, j * size - origin.Z); }
+    private Square Build(int level, int i, int j)
+    {
+        float cell = Finest * (1 << level), size = cell * Side; var mesh = Lean(new Mesh(Points(level, i, j, out float low, out float most), Order) { Shading = _look }, level, i, j); var corner = Corner(level, i, j);
         var (min, max) = (corner + new Vector3(0, low, 0), corner + new Vector3(size, most, size)); return new() { Low = min, High = max, Mesh = mesh, Batch = [new(mesh, [new(Matrix4x4.CreateTranslation(corner), new(cell, level == Levels - 1 ? 0 : 1, 0, 0))]) { Passes = RenderPass.Color, Id = "land", Bounds = new(min, max) }] };
     }
     private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
@@ -83,9 +93,9 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         }
     }
 
-    private void Prepare() => _look ??= Rock(origin);
+    private void Prepare() => _look ??= Rock(origin, Reach);
     /// <summary>The rock and snow of the range for a chapter with this origin. The uv of a mesh say how open a place is and how far it stands out.</summary>
-    public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
+    public static ShaderMaterial Rock(Vector3 origin, float reach = 230) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(reach * 10, 0, 0, 0)).With("cdcliff", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
     // The mountains of the last level. Whoever falls comes back below the same ones, and need not wait for them again.
@@ -103,7 +113,10 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private IEnumerable<float> Cast()
     {
         const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
-        var made = new Batch[list.Count]; foreach (float done in Work.Steps(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; }, made)) yield return done; _casters = made;
+        // What is as flat as the plateau throws no shadow.
+        bool Rises((int I, int J) k) { var (low, most) = (float.MaxValue, float.MinValue); for (int b = -1; b <= 17; b++) for (int a = -1; a <= 17; a++) { float h = High((k.I + a / 16f) * size, (k.J + b / 16f) * size); (low, most) = (MathF.Min(low, h), MathF.Max(most, h)); } return most - low > 60; }
+        list.RemoveAll(k => !Rises(k));
+        var made = new Batch[list.Count]; foreach (float done in Work.Steps(list, k => { var mesh = Lean(new Mesh(Points(Level, k.I, k.J, out _, out _), Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, Level, k.I, k.J); return new Batch(mesh, [new(Matrix4x4.CreateTranslation(Corner(Level, k.I, k.J) - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; }, made)) yield return done; _casters = made;
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

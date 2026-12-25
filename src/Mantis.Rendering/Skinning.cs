@@ -40,7 +40,8 @@ public sealed class SkinPart
 {
     internal readonly int[] Joints;
     internal readonly Matrix4x4[] InverseBind;
-    internal readonly SkinWeights[] Weights;
+    internal readonly GeometryStore<SkinWeights> WeightStore;
+    internal SkinWeights[] Weights => WeightStore.Dropped is { } gone ? gone.ReadWeights() : WeightStore.Load();
     // Bind-space bounds of the vertices each palette entry influences. Empty entries have Min > Max.
     internal readonly Vector3[] JointMin, JointMax;
     internal readonly MorphSet? Shapes;
@@ -54,7 +55,7 @@ public sealed class SkinPart
     /// The joints that move each vertex, as indices into <see cref="Palette"/>, with weights that sum to one. A surface's
     /// vertex function can skin a whole crowd from them and a texture of joint matrices.
     /// </summary>
-    public IReadOnlyList<SkinWeights> Influences { get; }
+    public IReadOnlyList<SkinWeights> Influences => Array.AsReadOnly(Weights);
     /// <summary>Names of the shapes this part can blend, in the order they were given.</summary>
     public IReadOnlyList<string> Morphs { get; }
 
@@ -96,7 +97,7 @@ public sealed class SkinPart
         JointMax = new Vector3[joints.Length];
         Array.Fill(JointMin, new Vector3(float.PositiveInfinity));
         Array.Fill(JointMax, new Vector3(float.NegativeInfinity));
-        Weights = new SkinWeights[weights.Length];
+        var normalized = new SkinWeights[weights.Length];
         for (int i = 0; i < weights.Length; i++)
         {
             var v = mesh.Vertices[i];
@@ -110,7 +111,7 @@ public sealed class SkinPart
             float sum = Vector4.Sum(w.Weights);
             if (!float.IsFinite(sum) || Vector4.LessThanAny(w.Weights, Vector4.Zero) || MathF.Abs(sum - 1) > .01f)
                 throw new ArgumentException("Expected nonnegative weights summing to one.", nameof(weights));
-            Weights[i] = w with { Weights = w.Weights / sum };
+            normalized[i] = w with { Weights = w.Weights / sum };
             void Include(int joint, float weight)
             {
                 if (weight == 0) return;
@@ -119,13 +120,39 @@ public sealed class SkinPart
             }
             // Deform always reads the first influence, even at zero weight.
             Include(w.A, 1);
-            Include(w.B, Weights[i].Weights.Y);
-            Include(w.C, Weights[i].Weights.Z);
-            Include(w.D, Weights[i].Weights.W);
+            Include(w.B, normalized[i].Weights.Y);
+            Include(w.C, normalized[i].Weights.Z);
+            Include(w.D, normalized[i].Weights.W);
         }
-        Influences = Array.AsReadOnly(Weights);
-        Shapes = morphs.Length == 0 ? null : new MorphSet(mesh, Weights, morphs);
+        WeightStore = GeometryStore<SkinWeights>.Of(normalized);
+        Shapes = morphs.Length == 0 ? null : new MorphSet(mesh, normalized, morphs);
         Morphs = Array.AsReadOnly(Shapes?.Names ?? []);
+    }
+
+    private SkinPart(SkinPart part, Mesh mesh)
+    {
+        (Name, Mesh, Joints, InverseBind, Palette) = (part.Name, mesh, part.Joints, part.InverseBind, part.Palette);
+        (JointMin, JointMax, WeightStore, Shapes, Morphs) = (part.JointMin, part.JointMax, part.WeightStore, part.Shapes, part.Morphs);
+    }
+
+    /// <summary>
+    /// The same part with another surface shader, for two figures that wear the same clothes in other colors. Both share the
+    /// vertices, the weights and the shapes, in memory and on the GPU. It works after <see cref="SkinnedModel.DropCpuCopy"/> too.
+    /// </summary>
+    public SkinPart With(ShaderMaterial shading)
+    {
+        ArgumentNullException.ThrowIfNull(shading);
+        return new(this, new Mesh(Mesh.VertexStore, Mesh.IndexStore)
+        {
+            Surface = Mesh.Surface, Material = Mesh.Material, Shading = shading, Maps = Mesh.Maps, Uv1 = Mesh.Uv1
+        });
+    }
+
+    internal void DropCpuCopy()
+    {
+        Mesh.DropCpuCopy();
+        WeightStore.Dropped ??= new(Mesh.VertexCount, 0, Name);
+        if (Shapes != null) Shapes.Store.Dropped ??= new(Mesh.VertexCount, 0, Name);
     }
 
     /// <summary>A mesh that follows one bone rigidly, such as a helmet or a sword in its socket.</summary>
@@ -145,10 +172,11 @@ public sealed class SkinPart
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
         var vertices = Mesh.Vertices;
+        var weights = Weights;
         for (int i = 0; i < vertices.Length; i++)
         {
             ref readonly var v = ref vertices[i];
-            ref readonly var w = ref Weights[i];
+            ref readonly var w = ref weights[i];
             var m = palette[w.A] * w.Weights.X;
             if (w.Weights.Y != 0) m += palette[w.B] * w.Weights.Y;
             if (w.Weights.Z != 0) m += palette[w.C] * w.Weights.Z;
@@ -372,6 +400,19 @@ public sealed class SkinnedModel
     }
 
     public SkinPose CreatePose(SkinningMode mode = SkinningMode.Cpu) => new(this, mode);
+
+    /// <summary>
+    /// Give up the vertices, the indices, the weights and the shapes of every part, as <see cref="Rendering.Mesh.DropCpuCopy"/>
+    /// does for a static mesh. The renderer lets go of them once they are on the GPU, which is all that poses in
+    /// <see cref="SkinningMode.Gpu"/> need. From this call on, on every host, poses in <see cref="SkinningMode.Cpu"/>,
+    /// <see cref="GpuSkin.Deformed"/>, <see cref="SkinPart.Influences"/> and everything else that reads the geometry throw
+    /// an exception that names the part. The buffers stay on the GPU for as long as the model lives, and a second renderer
+    /// cannot draw it. Models that share parts or arrays share this as well.
+    /// </summary>
+    public void DropCpuCopy()
+    {
+        foreach (var part in _parts) part.DropCpuCopy();
+    }
 }
 
 /// <summary>
@@ -395,8 +436,11 @@ public sealed class GpuSkin
     /// <summary>The bind vertices the host deforms, shared by every pose of the rig.</summary>
     public Vertex[] Bind => _part.Mesh.Vertices;
     internal GeometryStore<Vertex> BindStore => _part.Mesh.VertexStore;
+    /// <summary>Number of bind vertices, also without a CPU copy.</summary>
+    public int VertexCount => _part.Mesh.VertexCount;
     /// <summary>Normalized influences, one per bind vertex, shared by every pose of the rig.</summary>
     public SkinWeights[] Weights => _part.Weights;
+    internal GeometryStore<SkinWeights> WeightStore => _part.WeightStore;
     /// <summary>Rig-space joint transforms of this pose in row-vector order: inverse bind times joint world.</summary>
     public Matrix4x4[] Palette { get; }
     /// <summary>
@@ -404,6 +448,7 @@ public sealed class GpuSkin
     /// seven words per entry with the shape's index, its position offset and its normal offset. One zero without shapes.
     /// </summary>
     public uint[] MorphTable => _part.Shapes?.Table ?? MorphSet.EmptyTable;
+    internal GeometryStore<uint> MorphStore => _part.Shapes?.Store ?? MorphSet.EmptyStore;
     /// <summary>Whether the part has shapes to blend.</summary>
     public bool Morphs => _part.Shapes != null;
     /// <summary>This pose's weight of each of the part's shapes. One zero without shapes.</summary>
@@ -421,7 +466,7 @@ public sealed class GpuSkin
     public Vertex[] Deformed()
     {
         if (_deformedRevision == Revision && _deformed != null) return _deformed;
-        _deformed ??= new Vertex[Bind.Length];
+        _deformed ??= new Vertex[VertexCount];
         _part.Deform(Palette, MorphWeights, _deformed);
         _deformedRevision = Revision;
         return _deformed;
@@ -492,7 +537,7 @@ public sealed class SkinPose
                 Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
                 Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1
             }.KeepsIndices())];
-        return _gpu ??= [.. parts.Select(p => new Mesh(p.Mesh.Vertices, p.Mesh.Indices)
+        return _gpu ??= [.. parts.Select(p => new Mesh(p.Mesh.VertexStore, p.Mesh.IndexStore)
             {
                 Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
                 Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1, Skin = new GpuSkin(p)
