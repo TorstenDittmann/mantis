@@ -72,6 +72,8 @@ internal sealed partial class Ape
     private void Sounds(string cue, Vector3 at, float loud) { _game.Cue(cue, at, loud); Noise = (_game.Tick, at); }
 
     /// <summary>The trunk on which it sits, and the one to which it flies.</summary>
+    /// <summary>The tree in which it sits, and how thick that is where a dog can reach.</summary>
+    internal (Vector3 Foot, float Radius) Sits => (_tree.Foot, Bole(_tree, _tree.Foot.Y + 1));
     private Pillar _tree, _next; private const float Off = .62f;
     /// <summary>How thick a trunk is up there.</summary>
     private static float Bole(in Pillar p, float y) => p.Radius * Math.Clamp(1 - .75f * (y - p.Foot.Y) / p.Height, .3f, .85f);
