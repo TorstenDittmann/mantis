@@ -30,6 +30,9 @@ internal sealed class Arms
     public (int In, int Spare) Rounds => Now == null ? default : _rounds.GetValueOrDefault(Now.Id);
     /// <summary>Which way the axe goes next, left or right, and shells to throw out when the weapon opens.</summary>
     public bool Left { get; private set; }
+    /// <summary>Ticks for which the axe still sticks in what it hit, and whether this blow hit anything.</summary>
+    public int Sticks { get; private set; }
+    public bool Bit { get; private set; }
     public int Spent { get; private set; }
     /// <summary>Ticks since the match was put to the fuse or the rag.</summary>
     public int Burnt { get; private set; }
@@ -207,10 +210,12 @@ internal sealed class Arms
         var hero = world.Hero; if (_swung > 0) _swung--;
         if (Act is Act.Swing or Act.Heavy)
         {
+            // Steel in frozen hide does not come out at once.
+            if (Sticks > 0) { Sticks--; Since--; return; }
             bool heavy = Act == Act.Heavy; if (!_struck && Since >= (heavy ? HeavyHits : Hits)) { _struck = true; Chop(world, weapon, heavy); }
             if (Since >= Long) Begin(Act.Ready); else return;
         }
-        if (Act == Act.Raise) { if (held && Since < 90) return; bool heavy = Since >= 16 && world.Needs.Breath > .1f; Begin(heavy ? Act.Heavy : Act.Swing, heavy ? 46 : 30); _struck = false; Left = !Left; if (heavy) world.Needs.Breath -= .1f; world.Say("swing", hero.Eye, hero.Forward, heavy ? 1.5f : 1, "hero", weapon.Id); return; }
+        if (Act == Act.Raise) { if (held && Since < 90) return; bool heavy = Since >= 16 && world.Needs.Breath > .1f; Begin(heavy ? Act.Heavy : Act.Swing, heavy ? 46 : 30); _struck = Bit = false; Left = !Left; if (heavy) world.Needs.Breath -= .1f; world.Say("swing", hero.Eye, hero.Forward, heavy ? 1.5f : 1, "hero", weapon.Id); return; }
         if (Act == Act.Draw && Since < Long) return; if (Act == Act.Draw) Begin(Act.Ready);
         if (pressed) { Begin(Act.Raise); return; }
         if (aims && Act == Act.Ready) { Begin(Act.Guard); world.Say("guard", hero.Eye, hero.Forward, 1, "hero", weapon.Id); } else if (!aims && Act == Act.Guard) Begin(Act.Ready);
@@ -218,7 +223,7 @@ internal sealed class Arms
     private void Chop(World world, Weapon weapon, bool heavy)
     {
         var hero = world.Hero; float harm = weapon.Harm * (heavy ? 1.9f : 1); Tally = Tally with { Fired = Tally.Fired + 1 };
-        var met = world.Strike(new(hero.Eye - new Vector3(0, .15f, 0), hero.Forward, harm, "axe", "hero") { Weight = heavy ? 1.2f : weapon.Weight }, weapon.Reach); if (met != null) { Tally = Tally with { Hits = Tally.Hits + 1 }; _kickSpeed += new Vector3(.8f, Left ? .5f : -.5f, 0); }
+        var met = world.Strike(new(hero.Eye - new Vector3(0, .15f, 0), hero.Forward, harm, "axe", "hero") { Weight = heavy ? 1.2f : weapon.Weight }, weapon.Reach); Bit = met != null || world.Cues.Count > 0 && world.Cues[^1].Name == "impact"; if (Bit) Sticks = heavy ? 8 : 5; if (met != null) { Tally = Tally with { Hits = Tally.Hits + 1 }; _kickSpeed += new Vector3(.8f, Left ? .5f : -.5f, 0); }
     }
 
     /// <summary>What somebody who can fight would press now, or null while there is nobody to fight.</summary>

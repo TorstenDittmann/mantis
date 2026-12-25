@@ -383,6 +383,12 @@ internal sealed class Fighter(Being me, Style style)
     {
         _knows[hit.Kind] = Knows(hit.Kind) + 1; if (_wait) Wait(false); var way = hit.Way; way.Y = 0; _pushed += new Vector2(way.X, way.Z) * MathF.Min(4, hit.Weight * 3.2f) * (Style.Small ? 1.6f : 1);
         if (Duel && !Beaten && Me.Life < Me.Whole * .1f) { Beaten = true; world.Fray.Done(this, 2); if (world.Fray.Held == this) world.Fray.Free(); Be(Mood.Crawl); world.Say("beaten", Me.Head, default, 1, Me.Id); return; }
+        // An arm that reached into the axe is gone, and with it the blow.
+        if (hit.Part.StartsWith("arm") && Style == Style.Elder)
+        {
+            float now = Me.Harms.GetValueOrDefault(hit.Part); bool into = hit.Kind == "axe" && hit.Part == $"arm{Arm}" && Phase is "windup" or "strike"; if (into && now < Being.ArmLife) Me.Harms[hit.Part] = Being.ArmLife;
+            if (now - harm < Being.ArmLife && Me.Harms[hit.Part] >= Being.ArmLife) { world.Say("sever", hit.At, way, 1, Me.Id, hit.Part); if (into && !Beaten) { _lost += harm; Reel(world, 96); return; } }
+        }
         if (Beaten) return; if (Duel) _calm = Math.Min(_calm, 10);
         if (hit.Kind is "fire" or "light" && Style.Fears) Dazzled = Math.Max(Dazzled, Knows("fire") < 4 ? 110 : 50); if (hit.Part.StartsWith("eye")) Dazzled = Math.Max(Dazzled, 80);
         if (_mood is Mood.Climb or Mood.Lurk) { _lost += harm; if (hit.Weight >= .3f) { _up = false; _body = null; Down(); Reel(world, 100); world.Say("falls", Me.Feet, way, 1, Me.Id); } return; }
