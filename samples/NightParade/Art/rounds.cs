@@ -207,6 +207,31 @@ if (args is ["hook"])
     Is($"the hook brings it to the post in {tries} strokes, {caught} of them held", boat.Tied && caught > 0); Go(200); Use("skiff.out"); Go(60); Is("on the pier one has the sword and the lantern again, and the hook lies in the boat", !h.Hook.Out && h.Lamp.Yours && !boat.Aboard); Go(12, PlayerButtons.Fire); Is("and the sword cuts", h.Act != Act.Ready);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["knocks"])
+{
+    // Those who ask for a ladle have got a whole one, or no answer. What becomes of the boat, by what the hands do.
+    foreach (string gives in new[] { "whole", "silent" }) foreach (string does in new[] { "nothing", "bail", "hook .3", "hook .6", "hook .9", "bail and hook .6" })
+    {
+        var ends = new List<string>(); for (int seed = 0; seed < 4; seed++)
+        {
+            var w = new ProjectGame { Staged = gives == "whole" ? "skiff:out:whole@20.2" : "skiff:out@20.2" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var boat = MantisProject.Coast.Skiff.Of(w); var knocks = MantisProject.Coast.Knocks.Of(w); var h = w.Hunter; var dice = new Random(seed + 5); int began = -1; float full = 0; string end = "goes on"; float skill = does.Contains("hook") ? float.Parse(does[^2..], System.Globalization.CultureInfo.InvariantCulture) : 0; int waits = 0, strokes = 0;
+            for (int i = 0; i < 60 * 200; i++)
+            {
+                if (knocks.Now == MantisProject.Coast.Knocks.Part.Asks && gives == "whole") MantisProject.Coast.Knocks.Handles(w).FirstOrDefault(x => x.Id == "ladle.give")?.Use(w);
+                bool pours = knocks.Now == MantisProject.Coast.Knocks.Part.Pours; if (pours && began < 0) began = i; var press = PlayerButtons.None; double on = 0;
+                void Use(string id) => MantisProject.Coast.Skiff.Handles(w).FirstOrDefault(x => x.Id == id)?.Use(w);
+                if (began >= 0 && !boat.Aboard) { end = $"sinks after {(i - began) / 60} s"; break; } if (began >= 0 && !pours) { end = $"they go after {(i - began) / 60} s"; break; }
+                if (pours && !boat.Busy) { full = MathF.Max(full, boat.Full);
+                    if (does.StartsWith("bail") && (skill == 0 || boat.Full > .45f || h.Hook.Change == 0 && !h.Hook.Out && boat.Full > .25f)) { if (h.Hook.Change == 0) Use("skiff.bail"); }
+                    else if (skill > 0 && h.Hook.Change == 0) { if (!h.Hook.Out) Use("skiff.hook"); else if (--waits <= 0 && h.Hook.Does == Hooks.Rests) { var all = knocks.Up().Select(p => boat.To(p)).OrderBy(p => Exact.Far(p, h.Feet)).ToList(); if (all.Count > 0) { var d = all[0] - h.Eyes; float off = (1 - skill) * .45f; h.Yaw = Math.Atan2(-d.X, -d.Z) + off * (dice.NextDouble() * 2 - 1); h.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)) + off * (dice.NextDouble() * 2 - 1); press = gives == "whole" ? PlayerButtons.Aim : PlayerButtons.Fire; waits = (int)(12 + 60 * (1 - skill)); strokes++; } } } }
+                w.StepCommand(new(MoveY: on, Held: press, Pressed: press));
+            }
+            ends.Add($"{end}, {full:P0} full, {strokes} strokes for {knocks.Taken}");
+        }
+        Console.WriteLine($"{gives,-7}{does,-18}{string.Join(" | ", ends)}");
+    }
+    return 0;
+}
 if (args is ["slide"])
 {
     // Wet ground: a cut out of a run slides on and reaches further, a short stand before it takes that away, and a sidestep goes a little further.

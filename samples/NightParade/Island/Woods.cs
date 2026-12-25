@@ -100,8 +100,13 @@ internal sealed class Woods
 
         // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
-        low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f ? 0 : Max(Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57)), Max(Fields.Edge(p.X, p.Z) * .95f, .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
+        low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f || Lagoon.Edge(p.X, p.Z) < .1f ? 0 : Max(Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57)), Max(Fields.Edge(p.X, p.Z) * .95f, .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
             { Reach = 64, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
+
+        // The reeds of the ferry stand in the water, higher than whoever sits in the boat.
+        var cane = leaf.With("bend", new Vector4(.20f, .035f, .012f, .30f)).With("stem", new Vector4(2.8f, 1.7f, 0, 0));
+        trees.Add(new(new TerrainScatter(143, .78f, static (p, _) => Lagoon.Reeds(p.X, p.Z)) { MinScale = .72f, MaxScale = 1.12f, Jitter = 1 }, new FoliageLevel(0, Undergrowth.Reeds(cane, broad, 0)), new FoliageLevel(.012f, Undergrowth.Reeds(cane, broad, 1)), new FoliageLevel(.035f, Undergrowth.Reeds(cane, broad, 2)))
+            { Reach = 260, Dense = .6f, Tilt = 0, Sway = 1.4f * WindField.Reach(.20f, .035f, .012f, .30f, Gale), Tint = static p => Vector3.Lerp(new(.16f, .21f, .075f), new(.27f, .27f, .11f), p.Rank) });
 
         // The fields of Momiji after the harvest: stubble in rows, sheaves on racks, stacks of straw.
         var straw = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); var pole = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
@@ -198,7 +203,7 @@ internal sealed class Woods
     private static float Room(Vector3 p)
     {
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.ShutGate.Stands(p.X, p.Z, .35f) || Pass.Wolves.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
-        if (p.Y < Isle.Sea + 1.3f) return 0;
+        if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f) return 0;
         foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) ? 0 : 1;
     }

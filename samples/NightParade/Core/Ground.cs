@@ -143,6 +143,7 @@ internal static class Ground
                 p += outX < outZ ? Scale(right, x < 0 ? -outX : outX) : Scale(b.Front, z < 0 ? -outZ : outZ);
             }
         }
+        if (Lagoon.Edge(p.X, p.Z) < 0 && Height(p.X, p.Z) < Lagoon.Level - .9f && Floor(p with { Y = from.Y }) < Lagoon.Level - .9f) p = from;
         if (Height(p.X, p.Z) < Isle.Sea - 1.1f && Floor(p with { Y = from.Y }) < Isle.Sea - 1.1f) p = from;
         return p with { Y = Floor(p with { Y = from.Y }) };
     }
