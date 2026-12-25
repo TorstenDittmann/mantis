@@ -76,7 +76,7 @@ internal sealed class Kappa : Foe
                 bool ashore = Depth(h.Feet) < .03f; var back_ = Scale(h.Ahead, -1); var spot = h.Feet + Scale(Unit(back_ + Scale(Right(h.Ahead), .7f * _side)), 2.6f); if (ashore) spot = h.Feet + Scale(Unit(Flat(MillPond.Middle - h.Feet)), Math.Max(2.4f, Far(h.Feet, MillPond.Middle) - MillPond.Yard + 2));
                 way = Far(spot, Feet) > .5f ? Unit(Flat(spot - Feet)) : toward; if (far < 1.9f) way = Unit(Scale(Right(toward), _side) - Scale(toward, .6f)); speed = Far(spot, Feet) > .5f || far < 1.9f ? 3.7f : 0; if (Depth(Feet + Scale(way, .5f)) < .10f) way = Unit(way + Scale(Unit(Flat(MillPond.Middle - Feet)), 1.5f)); face = false; Ahead = Turn(Ahead, way, .12f); Motion.Full = 1;
                 // Once it calls from the other side, with a voice that one knows. Only the dog looks where it really is.
-                if (!_called && _flooded > 0 && Age - _flooded > 960 && Ticks is > 30 and < 60 && !ashore) { _called = true; Calls = h.Feet + Scale(Unit(Flat(h.Feet - Feet)), 4.2f); _w.Speak("“Here! I am here!” calls the girl's voice, out of the water.", 260); _w.Cue("splash", Calls.Value, 1.2f); }
+                if (!_called && _flooded > 0 && Age - _flooded > 960 && Ticks is > 30 and < 60 && False(h.Feet) is { } there) { _called = true; Calls = there; _w.Speak("“Here! I am here!” calls the girl's voice, out of the water.", 260); _w.Cue("splash", Calls.Value, 1.2f); }
                 if (Calls is { } false_) { if (Ticks % 46 == 0) _w.Cue("splash", false_, .9f); if (Ticks > 250) Calls = null; else { if (Ticks % 22 == 0) _w.Cue("dish", Heart, .2f); } }
                 else if (Ticks % 22 == 0) _w.Cue("dish", Heart, .35f);
                 if (Calls == null && Ticks > 130 + (int)(_shown % 7 * 14) && far < 4.4f && !ashore || Ticks > 420) { _shown++; _wet = 0; _w.Cue("splash", Feet, 1.2f); if (ashore) { Rest(40); _dives = -420; } else { _last = _dice.Value() is var v && v < .45f ? "reach" : v < .75f ? "leap" : "swipe"; Go(_last switch { "reach" => KappaMood.Reach, "leap" => KappaMood.Leap, _ => KappaMood.Swipe }); _w.Cue("kappa-" + _last, Head, 1); _dives = 0; } }
@@ -137,6 +137,13 @@ internal sealed class Kappa : Foe
         if ((Mood is KappaMood.Crawl or KappaMood.Dry) && Ticks % 46 == 8) _w.Cue("kappa-drag", Heart, Mood == KappaMood.Crawl ? 1 : .6f);
     }
 
+    /// <summary>A place in the water that is not where it swims: on the other side of the hunter, or along the bank if he stands on dry ground.</summary>
+    private Vector3? False(Vector3 from)
+    {
+        var away = Unit(Flat(from - Feet)); var pond = Unit(Flat(MillPond.Middle - from)); var side = Scale(Right(pond), Dot(Right(pond), away) > 0 ? 1 : -1);
+        foreach (var way in new[] { away, side, Unit(side + pond), Unit(side + Scale(pond, 2.5f)) }) if (from + Scale(way, 4.6f) is var at && Depth(at) > .12f && Far(at, Feet) > 3) return at;
+        return null;
+    }
     private void Rest(int ticks) { Go(KappaMood.Stalk); _wait = (int)(ticks * (Second ? .7f : 1)); }
     private void After() { if (Health <= 0) Fall(); else Rest(12); }
     /// <summary>
