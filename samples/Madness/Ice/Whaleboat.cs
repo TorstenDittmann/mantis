@@ -39,7 +39,7 @@ internal sealed class Whaleboat : Adrift
 
     /// <summary>Through one stroke, from 0 to 1. The blades are in the water up to <see cref="Drive"/>.</summary>
     public float Stroke { get; private set; }
-    public const float Drive = .42f;
+    public const float Drive = .42f; private const float Dip = .04f; private float _dipped; private readonly List<(Vector2 At, int Age)> _whirls = [];
     /// <summary>How far the oars are out, from 0 to 1.</summary>
     public float Spread { get; private set; } = 1;
     /// <summary>What the men have left, from 0 to 1.</summary>
@@ -93,9 +93,17 @@ internal sealed class Whaleboat : Adrift
                     _rigid.ApplyImpulse(Body, ahead * (-speed * .22f * mass)); _rigid.SetVelocity(Body, _rigid[Body].Velocity, _rigid[Body].AngularVelocity + new Vector3(0, -side * .16f * force, 0)); break;
                 }
             }
+            // Every blade leaves a ring where it goes in, water that it drags along, and a whirl with foam where it comes out.
+            if (Spread > .85f && _jam[i] == 0 && Stroke > .001f)
+            {
+                float sweep = float.Lerp(-.31f, .26f, Math.Clamp(Stroke / Drive, 0, 1)); if (Pull < 0) sweep = -.05f - sweep; var blade = lockAt + right * (side * (Oar + .1f)) - ahead * (Oar * sweep); var on = new Vector2(blade.X, blade.Z);
+                if (_dipped < Dip && Stroke >= Dip && Stroke < Drive) _sea.Water.Ripples!.Splash(on, .45f, .18f); else if (_dipped < Drive && Stroke >= Drive) _whirls.Add((on, 0)); else if (Stroke > Dip && Stroke < Drive && world.Tick % 4 == i) _sea.Water.Ripples!.Splash(on, .42f, .06f);
+            }
             if (!pulls || _jam[i] > 0 || Stroke > Drive) continue; float push = MathF.Sin(Stroke / Drive * MathF.PI) * (Hard && Wind > .02f && Pull > 0 ? 1.75f : 1.0f) * Pull * (Pull < 0 ? .7f : 1); _rigid.ApplyForce(Body, ahead * (push * mass * .74f), state.CenterOfMass + right * (side * .5f));
         }
-        _swung = Swung; Swung += (Steer - Swung) * .075f;
+        // What was pulled out swings up and down a few times, and each time a ring runs out from it.
+        for (int i = _whirls.Count - 1; i >= 0; i--) { var (at, age) = _whirls[i]; if (age % 9 == 0) _sea.Water.Ripples!.Splash(at, .55f, (age / 9 % 2 == 0 ? .30f : -.30f) * (1 - age / 54f)); if (age >= 45) _whirls.RemoveAt(i); else _whirls[i] = (at, age + 1); }
+        _dipped = Stroke; _swung = Swung; Swung += (Steer - Swung) * .075f;
         // The steering oar works by the water that passes it, and by sculling when there is none.
         float bite = .55f + .55f * MathF.Min(2.6f, MathF.Abs(speed)); if (speed < -.2f) bite = -bite * .7f; var spin = state.AngularVelocity; float inertia = mass * (Long * Long + Wide * Wide) / 12; _rigid.ApplyTorque(Body, new(0, inertia * (-Steer * bite * .62f - spin.Y * 1.15f), 0));
         // The keel holds the line, the hull slows down by itself, and four backs keep her upright.

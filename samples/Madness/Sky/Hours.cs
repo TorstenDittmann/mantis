@@ -25,6 +25,12 @@ internal static class Hours
         ],
         // White noon without a cloud. Then a haze of ice comes from the west, where the dogs do not want to go.
         [2] = [new("ridges", 10, 90, a => a with { Drift = .35f, Cloud = .12f, Wind = new(7, 2) }), new("slab", 0, 60, a => a with { SunHeight = 17, SunWay = 48, Cloud = .35f, Gusts = .5f })],
+        // The storm has gone on to Lake. What is left is a lid of slate over the whole sky and one gap below it, where copper light comes in flat.
+        [5] =
+        [
+            new("wireless", 0, 0, a => a with { SunHeight = 3.6f, SunWay = 62, Wind = new(8, 3), Gusts = .8f, Drift = .32f, Cloud = 0, Lid = 1, Cold = -24 }),
+            new("wireless", 30, 90, a => a with { Drift = .22f, Gusts = .5f }), new("northwest", 0, 60, a => a with { SunHeight = 4.4f, SunWay = 66, Drift = .15f }),
+        ],
         // After the roar of the night: no wind at all, a high blue sky, frost that falls out of clear air. Nothing moves, and the longer it stays beautiful
         // the worse it gets. The sun gets a ring and two false suns, and sinks towards the mounds until their shadows reach the camp.
         [6] =

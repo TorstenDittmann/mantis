@@ -10,6 +10,7 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 - `Cloud` hides the sun from .3 on and closes the sky at .9. `Snow` does too.
 - `Deep` is 1 where nothing of the sky arrives. Only lamps light it, and the torch sends some light back from what it hits.
 - Flat snow in the sun is exposed to about three quarters of white, whatever the weather. Judge your materials against it: black rock has an albedo of .05 to .12, old wood .15 to .3, dirty canvas .3 to .45, and nothing but fresh snow is above .85.
+- In the deep `Lamps.Few` keeps the eight lamps that matter most to what the eye sees (four at the lowest setting) and fades the others out. Lamps with shadows always stay.
 - Lamps go into `sight.Lights`. A candle has about 1 to 3, a storm lantern 6 to 15, a torch 60 at its rim and 500 in its middle.
 
 ## The colour script
@@ -34,6 +35,7 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 - **Snow on your own things:** put the line `//+ ../sky/snow.lib.glsl` at the top of your surface function, name the copy `x.generated.glsl` in your recipe, and call `snow(s, i, snowLies(i.normal) * amount, hard)` at its end. `Art/recipes.cs` puts the file in. The material needs `Scatter = new(.10f, .13f, .17f), ScatterDepth = .012f`.
 - **Tracks:** everybody who walks leaves prints by itself, and each kind its own: boots, paws, feet with five points. Bodies, blasts and blood follow from the cues `land`, `hurt`, `dies`, `blast` and `impact`.
 - **Close to the eye** the snow is a real surface, 15 centimetres deep on `Stuff.Snow` and 9 on `Stuff.Packed`, see `Sky/Cover.cs`. Feet and the foot of a thing stand in it, so let your things reach the land below. It leaves out rooms with a `Shelter` above .5.
+- **A roof of cloud:** `Air.Lid` hangs dark slate over the whole sky. It ends far out toward the sun, so give it a sun of three to five degrees, and copper light comes in flat under it. Leave `Cloud` at 0. Chapter 5 has it.
 - **Night in a storm:** `Air.Dark`, see `Gale.Nightfall`. The eye does not brighten it again, so lamps are what one sees by.
 - **Haze lies low.** It pales what is far away along the ground and leaves the sky blue. Its march takes even steps, so a long way needs many: steps of hundreds of metres show as a grid of dots in still pictures.
 - **Prints go again:** wind and snow fill what somebody walks in the game, in minutes on a calm day and in ten seconds in a storm. A `Press` that you add yourself stays, like an old one frozen hard.

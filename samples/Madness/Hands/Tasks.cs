@@ -75,6 +75,8 @@ internal sealed class Drill(Vector3 at, float seconds = 12, string text = "Drill
     public float Heat { get; private set; }
     public bool Runs { get; private set; }
     public int Jammed { get; private set; }
+    /// <summary>Draws the drill: the middle of its bar, the end of its bit, the way of the bar, and how hot it is. Without it, it is plain bars.</summary>
+    public Action<Scene, Vector3, Vector3, Vector3, float>? Shape { get; init; }
     private bool _rests;
     protected override void Work(World world, in PlayerCommand command)
     {
@@ -91,6 +93,7 @@ internal sealed class Drill(Vector3 at, float seconds = 12, string text = "Drill
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         base.Draw(scene, world, sight); var hero = world.Hero; float far = Vector3.Distance(hero.Eye, At); var tip = sight.Eye + sight.Forward * far; var sway = hero.Sway(sight); var top = Vector3.Transform(Top + new Vector3(0, Shudder(sight.Tick) - (Runs ? .035f : 0), 0), sway); var side = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, sway)); var way = Vector3.Normalize(tip - top);
+        if (Shape != null) { Shape(scene, top, tip, side, Heat); if (Heat > .1f) Bar(scene, Glow, tip - way * .16f, tip, .0130f * Heat); return; }
         Bar(scene, Wood, top - side * .20f, top + side * .20f, .016f); Bar(scene, Hot, top + way * .02f, top + way * .24f, .055f); Bar(scene, Iron, top + way * .24f, top + way * .30f, .030f); Bar(scene, Iron, top + way * .30f, tip, .012f); if (Heat > .1f) Bar(scene, Glow, tip - way * .16f, tip, .0125f * Heat);
     }
     private static readonly Mesh Hot = Solid.Cylinder(1, 1, 16).With(new PbrMaterial(new(.20f, .22f, .21f, 1), .6f, .5f)), Glow = Solid.Cylinder(1, 1, 12).With(new PbrMaterial(new(.6f, .1f, .02f, 1), 0, .6f, new Vector3(4, .7f, .1f)));
@@ -106,6 +109,8 @@ internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float 
     public int[,] Ice { get; } = new int[rows, columns];
     /// <summary>From 0 to 1, how far the axe is drawn back.</summary>
     public float Drawn { get; private set; }
+    /// <summary>Draws one piece of ice that is left: its place, the way it looks, its size, how thick it still is, and a number. Without it they are plain blocks.</summary>
+    public Action<Scene, Vector3, Vector3, Vector2, int, int>? Shape { get; init; }
     protected override float Near => .92f;
     private int _wait, _all; private float _back, _wasBack; private readonly Vector3 _out = Scale(facing, 1 / Length(facing));
     public override void Begin(World world) { base.Begin(world); for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) _all += Ice[r, c] = 1 + (r * 7 + c * 5 + (r == rows / 2 ? 1 : 0)) % 3; }
@@ -119,8 +124,8 @@ internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float 
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) if (Ice[r, c] > 0) { float thick = Ice[r, c] * .07f; Box(scene, Cell(r, c) + _out * (thick / 2), new(wide / columns * .97f, tall / rows * .97f, thick), Vector3.Lerp(new(.75f, .86f, .92f), new(.28f, .52f, .68f), (Ice[r, c] - 1) / 2f), _out); }
-        base.Draw(scene, world, sight); var (tip, end) = Pick(world, float.Lerp(_wasBack, _back, sight.Blend)); var way = Vector3.Normalize(tip - end); var over = Vector3.Normalize(Vector3.Cross(way, Vector3.Cross(Vector3.UnitY, way))); Bar(scene, Wood, end, tip - over * .02f, .013f); Bar(scene, Iron, tip - over * .12f, tip + over * .10f, .011f);
+        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) if (Ice[r, c] > 0) { if (Shape != null) { Shape(scene, Cell(r, c), _out, new(wide / columns, tall / rows), Ice[r, c], r * columns + c); continue; } float thick = Ice[r, c] * .07f; Box(scene, Cell(r, c) + _out * (thick / 2), new(wide / columns * .97f, tall / rows * .97f, thick), Vector3.Lerp(new(.75f, .86f, .92f), new(.28f, .52f, .68f), (Ice[r, c] - 1) / 2f), _out); }
+        base.Draw(scene, world, sight); var (tip, end) = Pick(world, float.Lerp(_wasBack, _back, sight.Blend)); var way = Vector3.Normalize(tip - end); var over = Vector3.Normalize(Vector3.Cross(way, Vector3.Cross(Vector3.UnitY, way))); var hand = world.Hero.Limbs.Hand(world, false, sight).Translation; IceAxe.Draw(scene, IceAxe.Pose(hand, tip - end + over * .10f, way));
     }
     // The head of the axe before the ice, and the end of its shaft, which the right hand holds.
     private (Vector3 Tip, Vector3 End) Pick(World world, float back) { var hero = world.Hero; var (row, column) = Aim(world); var at = row < 0 ? hero.Eye + hero.Forward * Vector3.Distance(hero.Eye, At) : Cell(row, column) + _out * (Ice[row, column] * .07f); var hand = From(hero.Eye, hero.Forward, new(.20f + .05f * back, -.24f + .20f * back, -.44f + .14f * back)); var way = Vector3.Normalize(at + new Vector3(0, .5f * back, 0) - hand); float far = MathF.Max(.1f, Vector3.Distance(at, hand) - .46f) * (1 - back); return (hand + way * (far + .46f), hand + way * far); }
@@ -288,7 +293,7 @@ internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string
         if (world.Tick % 10 == 0) world.Say("static", At, default, 1 - Signal, "hero", "radio");
     }
     protected override void Arms(World world, Limbs limbs) { var way = At - world.Hero.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); float turn = (Dial - .5f) * 2.4f; var top = up * MathF.Cos(turn) + right * MathF.Sin(turn); limbs.Hold(world, false, At + way * .085f + right * .06f - up * .09f, -way * .75f - right * .35f + top * .25f, top + way * .5f, "pinch", 3); }
-    public override void Draw(Scene scene, World world, in Sight sight) { base.Draw(scene, world, sight); var way = At - sight.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); Bar(scene, Wood, At + right * .02f - up * .07f, At + right * .02f - up * .07f + way * .05f, .022f); Box(scene, At + way * .02f, new(.26f, .05f, .01f), new(.85f, .72f, .42f), way); Box(scene, At + way * .03f + right * ((Dial - .5f) * .25f), new(.004f, .05f, .006f), new(.7f, .06f, .03f), way); }
+    public override void Draw(Scene scene, World world, in Sight sight) { base.Draw(scene, world, sight); var way = At - sight.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); Bar(scene, Wood, At + right * .02f - up * .07f, At + right * .02f - up * .07f + way * .05f, .022f); Box(scene, At + up * .13f + way * .02f, new(.26f, .05f, .01f), new(.85f, .72f, .42f), way); Box(scene, At + up * .13f + way * .03f + right * ((Dial - .5f) * .25f), new(.004f, .05f, .006f), new(.7f, .06f, .03f), way); }
     public override IEnumerable<(string, string)> Prompts(World world) => [("move", "Turn the dial")];
     public override PlayerCommand Guide(World world) => new(MoveX: station is { } place ? Math.Clamp((place - Dial) * 30, -1, 1) : _heard[0] ? 1 : -1);
 }

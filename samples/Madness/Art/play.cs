@@ -19,7 +19,7 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
     int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0, stood = 0; string dullAt = ""; string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; var place = was; lines.Add($"{number,2} {world.Chapter.Title}");
     try
     {
-        for (; journey.Phase is Phase.Play or Phase.Fallen && world.Chapter.Number == number && tick < most * 3600; tick++)
+        for (; journey.Phase is Phase.Play or Phase.Fallen or Phase.Book && world.Chapter.Number == number && tick < most * 3600; tick++)
         {
             world.Cues.Clear(); journey.Tick(journey.Guide());
             // Walking and listening are not play. Anything else that happens is, and so is a foe who is awake.

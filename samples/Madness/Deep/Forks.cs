@@ -31,7 +31,7 @@ internal sealed class Forks
         float warm = Warm(p); var (s, off) = Burrows.Home.Near(p); float draught = off < 3.2f ? Homes.Max(from => Math.Clamp((s - from - 1) / 2, 0, 1) * Math.Clamp((26 - s + from) / 6, 0, 1)) : 0; return Math.Clamp(1 + warm * .95f - draught * (1 - warm), 0, 1.95f);
     }
 
-    private Batch? _frost, _slime; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.75f, .82f, .88f, 1), 0, .5f) };
+    private Batch? _frost, _slime; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.34f, .38f, .41f, 1), 0, .5f) };
     public void Load()
     {
         var random = new Mason(911); var blades = new List<Instance>(); var hanging = new List<Instance>();
@@ -47,14 +47,22 @@ internal sealed class Forks
         {
             float s = Mouth + 3.5f * MathF.Pow(random.Next(), 2), w = 8 - 3.6f * random.Next(); if (random.Next() < .5f) w = -w; var (at, _) = Bore.Outline(w); float size = .12f + .95f * MathF.Pow(random.Next(), 3), thick = .022f + .03f * random.Next(); hanging.Add(new(Matrix4x4.CreateScale(thick, size, thick) * Matrix4x4.CreateRotationY(i) * Matrix4x4.CreateTranslation(path.At(s) + path.Right(s) * at.X + new Vector3(0, at.Y + .015f, 0)), Vector4.One));
         }
-        // A feather of ice: two thin blades through each other, with teeth.
+        // A fern of ice: a stem with needles on both sides, two of them through each other. It is dark where it grows out of the rock, and only the tips are pale.
         var points = new List<Vertex>(); var order = new List<uint>();
+        void Needle(Vector3 from, Vector3 to, Vector3 across, Vector3 face, float dark, float pale)
+        {
+            for (int turn = -1; turn <= 1; turn += 2)
+            {
+                uint first = (uint)points.Count; var n = Vector3.Normalize(face * turn + across * .5f + Vector3.UnitY * .3f); points.Add(new(from - across, n, new(dark, dark, dark, 1), default)); points.Add(new(from + across, n, new(dark, dark, dark, 1), default)); points.Add(new(to, n, new(pale, pale, pale, 1), default));
+                order.AddRange(Vector3.Dot(Vector3.Cross(across, to - from), face * turn) > 0 ? [first, first + 1, first + 2] : [first, first + 2, first + 1]);
+            }
+        }
         for (int k = 0; k < 2; k++)
         {
-            Vector3 side = k == 0 ? Vector3.UnitX : Vector3.UnitZ, face = k == 0 ? Vector3.UnitZ : Vector3.UnitX; (float Y, float X)[] edge = [(0, .16f), (.22f, .42f), (.26f, .20f), (.50f, .36f), (.54f, .14f), (.78f, .22f), (.80f, .07f), (1, 0)];
-            for (int turn = -1; turn <= 1; turn += 2) { uint first = (uint)points.Count; foreach (var (y, x) in edge) { var n = Vector3.Normalize(face * turn * .45f + Vector3.UnitY); points.Add(new(side * -x + new Vector3(0, y, 0), n, Vector4.One, new(0, y))); points.Add(new(side * x + new Vector3(0, y, 0), n, Vector4.One, new(1, y))); } bool flip = turn > 0 == (k == 1); for (uint r = 0; r + 1 < edge.Length; r++) { uint a = first + r * 2; order.AddRange(flip ? [a, a + 2, a + 1, a + 1, a + 2, a + 3] : [a, a + 1, a + 2, a + 1, a + 3, a + 2]); } }
+            Vector3 side = k == 0 ? Vector3.UnitX : Vector3.UnitZ, face = k == 0 ? Vector3.UnitZ : Vector3.UnitX; Needle(default, Vector3.UnitY, side * .035f, face, .5f, 1.1f);
+            for (int i = 0; i < 6; i++) for (int turn = -1; turn <= 1; turn += 2) { float y = .10f + i * .135f + (turn > 0 ? .05f : 0), far = .42f * (1 - y * .85f); var root = new Vector3(0, y, 0); Needle(root, root + side * (turn * far) + new Vector3(0, far * .95f, 0) + face * (turn * .08f), new Vector3(0, .020f, 0), face, .5f + .2f * y, .7f + .4f * y); }
         }
-        _frost = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.72f, .80f, .86f, 1), 0, .32f) { Translucency = new(.35f, .42f, .48f) } }, [.. blades]) { Id = "hoarfrost", Passes = RenderPass.Color, StaticTransforms = true };
+        _frost = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.30f, .35f, .39f, 1), 0, .38f) { Translucency = new(.20f, .25f, .29f) } }, [.. blades]) { Id = "hoarfrost", Passes = RenderPass.Color, StaticTransforms = true };
         _slime = new(Bore.Thread, [.. hanging]) { Id = "slime-mouths", Passes = RenderPass.Color, StaticTransforms = true };
     }
 
