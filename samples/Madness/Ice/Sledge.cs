@@ -20,6 +20,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     /// <summary>What lies on the sledge at the start.</summary>
     public string[] Loads { get; init; } = ["tents", "food", "fuel"];
     public Func<Vector3, float>? Soft { get; init; }
+    public Func<Vector3, float>? Slick { get; init; }
     /// <summary>Called when a load is lost, by a fall or by the knife.</summary>
     public Action<World, string>? Lost { get; init; }
     /// <summary>Where the sledge stands and points at the start, or null for the player's place.</summary>
@@ -33,7 +34,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
         var hero = world.Hero; var (at, yaw) = From ?? (hero.Feet + Direction(hero.Yaw, 0) * 1.2f, (float)hero.Yaw); var dogs = world.Beings.OfType<Dog>().Where(d => !d.Dead).Take(7).ToArray();
         Harness(world, at, yaw, dogs, Loads); _came.Clear(); _jam = _heave = 0; hero.Yaw = yaw; hero.Pitch = -.06; _last = yaw; Stand(world); _high = hero.Eye.Y; world.Cut = true;
     }
-    private void Harness(World world, Vector3 at, float yaw, Dog[] dogs, string[] loads) { Team = new(world, at, yaw, dogs) { Soft = Soft, Fell = w => { if (Team.Loads.Count > 1) Drop(w); } }; Team.Loads.AddRange(loads); }
+    private void Harness(World world, Vector3 at, float yaw, Dog[] dogs, string[] loads) { Team = new(world, at, yaw, dogs) { Soft = Soft, Slick = Slick, Fell = w => { if (Team.Loads.Count > 1) Drop(w); } }; Team.Loads.AddRange(loads); }
     // Whoever has run her into a corner gets off, takes the leader by the collar and brings them all round, a few lengths back on their own tracks.
     private readonly List<Vector3> _came = []; private int _jam, _heave; private const int Jammed = 60 * 4;
     private void Free(World world, bool holds)

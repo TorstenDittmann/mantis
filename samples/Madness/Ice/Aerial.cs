@@ -34,11 +34,11 @@ internal sealed class Aerial(Vector3 foot) : Place
         var eye = sight.Eye; if (Vector3.Distance(sight.Eye, foot) > 260) return;
         if (_spar == null)
         {
-            var s = new Shape(); s.Tube([new(0, 0, 0), new(0, 4.5f, 0), new(0, Long, 0)], t => .062f - .026f * t, 14); _spar = s.Build(Looks.Spar);
-            var one = new Shape(); one.Tube([Vector3.Zero, new(0, 0, -.5f), new(0, 0, -1)], _ => 1, 6, false); _rope = one.Build(Looks.Rope);
-            var iron = new Shape(); foreach (float y in (ReadOnlySpan<float>)[.03f, 4.45f, 4.6f, Tied, Long - .12f]) iron.Tube(new(0, y - .035f, 0), new(0, y + .035f, 0), .070f - .026f * y / Long, 16); foreach (float a in (ReadOnlySpan<float>)[0, 2.1f, 4.2f]) { var (n, c) = MathF.SinCos(a); iron.Tube([.. Enumerable.Range(0, 9).Select(i => { var (u, v) = MathF.SinCos(i * MathF.Tau / 8); return new Vector3(n * (.055f + .02f * v), Long - .12f + .02f * u, c * (.055f + .02f * v)); })], _ => .005f, 6, false); } _iron = iron.Build(Looks.Iron);
-            var egg = new Shape(); egg.Lump(default, new(.035f, .035f, .055f), 3, .0f, 14, 10); _white = egg.Build(Looks.Paint);
-            var legs = new Shape(); foreach (int k in (ReadOnlySpan<int>)[-1, 1]) legs.Tube([new(k * .95f, -.1f, .95f), new(-k * .10f, Legs + .22f, .5f)], t => .042f - .010f * t, 12); _legs = legs.Build(Looks.Spar);
+            var s = new Shape(); s.Tube([new(0, 0, 0), new(0, 4.5f, 0), new(0, Long, 0)], t => .062f - .026f * t, 14); _spar = s.Build(Looks.Spar).Drawn();
+            var one = new Shape(); one.Tube([Vector3.Zero, new(0, 0, -.5f), new(0, 0, -1)], _ => 1, 6, false); _rope = one.Build(Looks.Rope).Drawn();
+            var iron = new Shape(); foreach (float y in (ReadOnlySpan<float>)[.03f, 4.45f, 4.6f, Tied, Long - .12f]) iron.Tube(new(0, y - .035f, 0), new(0, y + .035f, 0), .070f - .026f * y / Long, 16); foreach (float a in (ReadOnlySpan<float>)[0, 2.1f, 4.2f]) { var (n, c) = MathF.SinCos(a); iron.Tube([.. Enumerable.Range(0, 9).Select(i => { var (u, v) = MathF.SinCos(i * MathF.Tau / 8); return new Vector3(n * (.055f + .02f * v), Long - .12f + .02f * u, c * (.055f + .02f * v)); })], _ => .005f, 6, false); } _iron = iron.Build(Looks.Iron).Drawn();
+            var egg = new Shape(); egg.Lump(default, new(.035f, .035f, .055f), 3, .0f, 14, 10); _white = egg.Build(Looks.Paint).Drawn();
+            var legs = new Shape(); foreach (int k in (ReadOnlySpan<int>)[-1, 1]) legs.Tube([new(k * .95f, -.1f, .95f), new(-k * .10f, Legs + .22f, .5f)], t => .042f - .010f * t, 12); _legs = legs.Build(Looks.Spar).Drawn();
         }
         var foot_ = Ground(foot); float share = _was + (_share - _was) * sight.Blend; var way = Way(share); var out_ = new Vector3(0, way.Z, -way.Y); var turn = new Matrix4x4(1, 0, 0, 0, way.X, way.Y, way.Z, 0, 0, -out_.Y, -out_.Z, 0, foot_.X, foot_.Y, foot_.Z, 1); var top = foot_ + way * (Long - .12f);
         scene.Batches.Add(new(_spar, [new(turn, Vector4.One)]) { Id = "aerial" }); scene.Batches.Add(new(_iron!, [new(turn, Vector4.One)]) { Id = "aerial" }); scene.Batches.Add(new(_legs!, [new(Matrix4x4.CreateTranslation(foot_), Vector4.One)]) { Id = "aerial" });

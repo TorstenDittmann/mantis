@@ -10,7 +10,7 @@ internal sealed class SledgeLook
     private static readonly List<Mesh> Frame = []; private static readonly Dictionary<string, List<Mesh>> Goods = Stock.Passing(new Dictionary<string, List<Mesh>>()); private static ShaderMaterial? _made; private static Mesh? _rope;
     /// <summary>What fell off and lies in the snow.</summary>
     public List<(Vector3 At, float Yaw, string Load)> Fallen { get; } = [];
-    private ParticleEmitter? _left, _right;
+    private ParticleEmitter? _left, _right, _chips;
 
     private static void Make()
     {
@@ -24,7 +24,7 @@ internal sealed class SledgeLook
             wood.Tube([new(s * .30f, .05f, 1.05f), new(s * .28f, .66f, 1.22f), new(s * .27f, 1.16f, 1.47f)], _ => .021f, 8); wood.Tube(new(s * .27f, .32f, .50f), new(s * .272f, .92f, 1.34f), .016f, 7); Lash(cord, new(s * .272f, .90f, 1.34f), .03f); wood.Box(new(s * .30f, .050f, 2.02f), new(.105f, .014f, .52f), seed: 5);
         }
         foreach (float z in (ReadOnlySpan<float>)[-.9f, -.3f, .3f, .9f]) wood.Tube(new(-.29f, .295f, z), new(.29f, .295f, z), .019f, 7); for (int k = -2; k <= 2; k++) wood.Box(new(k * .115f, .345f, .05f), new(.07f, .014f, 2.3f), seed: (uint)(k + 9)); wood.Tube([new(-.33f, 1.17f, 1.48f), new(0, 1.17f, 1.48f), new(.33f, 1.17f, 1.48f)], _ => .017f, 12); wood.Tube([new(-.30f, .43f, -1.70f), new(0, .43f, -1.84f), new(.30f, .43f, -1.70f)], _ => .02f, 7); Lash(cord, new(-.27f, 1.155f, 1.47f), .028f); Lash(cord, new(.27f, 1.155f, 1.47f), .028f);
-        for (int k = 0; k < 9; k++) cord.Rope(new(-.27f, .33f, -.8f + k * .2f), new(.27f, .33f, -.7f + k * .2f), .007f, 0, 1, 4); Frame.Add(wood.Build(Looks.Wood)); Frame.Add(cord.Build(Looks.Rope)); Frame.Add(iron.Build(Looks.Iron)); var one = new Shape(); one.Tube([Vector3.Zero, new(0, 0, -.5f), new(0, 0, -1)], _ => 1, 5, false); _rope = one.Build(Looks.Rope);
+        for (int k = 0; k < 9; k++) cord.Rope(new(-.27f, .33f, -.8f + k * .2f), new(.27f, .33f, -.7f + k * .2f), .007f, 0, 1, 4); Frame.Add(wood.Build(Looks.Wood).Drawn()); Frame.Add(cord.Build(Looks.Rope).Drawn()); Frame.Add(iron.Build(Looks.Iron).Drawn()); var one = new Shape(); one.Tube([Vector3.Zero, new(0, 0, -.5f), new(0, 0, -1)], _ => 1, 5, false); _rope = one.Build(Looks.Rope).Drawn();
     }
     private static void Lash(Shape cord, Vector3 at, float r) { for (int k = 0; k < 4; k++) cord.Tube([.. Enumerable.Range(0, 9).Select(i => { var (s, c) = MathF.SinCos(i * MathF.Tau / 8); return at + new Vector3(c * r, (k - 1.5f) * .011f, s * r); })], _ => .0055f, 4, false); }
 
@@ -43,7 +43,7 @@ internal sealed class SledgeLook
             default: dark.Lump(new(0, .20f, 0), new(.27f, .20f, .40f), seed, .10f, 22, 14, .6f); break;
         }
         if (name is not ("rope" or "fuel" or "food")) { float high = name == "rifle" ? .205f : name == "food" ? .39f : name == "dynamite" ? .305f : name == "wireless" ? .465f : .40f, half = name == "rifle" ? .155f : name == "food" ? .34f : .27f; foreach (float z in (ReadOnlySpan<float>)[-.12f, .12f]) cord.Tube([new(-half, -.03f, z), new(-half, high * .8f, z), new(-half * .8f, high, z), new(half * .8f, high, z), new(half, high * .8f, z), new(half, -.03f, z)], _ => .009f, 5, false); }
-        var list = new List<Mesh>(); foreach (var (shape, look) in new[] { (wood, Looks.Crate), (iron, Looks.Iron), (cloth, Looks.Sack), (dark, Looks.Tarpaulin), (cord, Looks.Rope), (tin, Looks.Funnel) }) if (shape.Triangles > 0) list.Add(shape.Build(look)); foreach (var (text, size, at) in Marks(name)) list.Add(Stencil(text, size, at)); return Goods[name] = list;
+        var list = new List<Mesh>(); foreach (var (shape, look) in new[] { (wood, Looks.Crate), (iron, Looks.Iron), (cloth, Looks.Sack), (dark, Looks.Tarpaulin), (cord, Looks.Rope), (tin, Looks.Funnel) }) if (shape.Triangles > 0) list.Add(shape.Build(look).Drawn()); foreach (var (text, size, at) in Marks(name)) list.Add(Stencil(text, size, at)); return Goods[name] = list;
     }
     // A sack of dogs' food that lies on its side: heavy at the bottom, flat where it lies, drawn together at the neck and tied three times round.
     private static void Bag(Shape cloth, Shape cord)
@@ -79,9 +79,12 @@ internal sealed class SledgeLook
         var ropes = new List<Instance>(); var front = Vector3.Transform(new(0, .40f, -1.80f), pose); var up = new Vector3(0, .42f, 0); var last = Vector3.Zero; float sag = team.Down || team.Pace < .4f ? .28f : .04f; for (int k = 0; k <= 12; k++) { var p = k == 0 ? front : team.Along(Team.Trace * (1 - k / 12f)) + up - new Vector3(0, sag * MathF.Abs(MathF.Sin(k * 1.3f)), 0); if (k > 0) ropes.Add(Between(last, p, .011f)); last = p; }
         for (int i = 1; i < 7; i++) { int pair = (i + 1) / 2; ropes.Add(Between(team.Post(i) + up, team.Along(pair * 2.35f + 1.0f) + up, .008f)); } scene.Batches.Add(new(_rope!, [.. ropes]) { Id = "traces" });
         // Snow from the runners.
-        var effect = Spray; _left ??= new(effect, 5, team.At, sight.Seconds); _right ??= new(effect, 6, team.At, sight.Seconds); float hard = team.Flies || team.Down ? 0 : MathF.Min(1, MathF.Max(0, team.Speed - 1.5f) / 6) + team.Drift; int n = 0;
+        var effect = Spray; _left ??= new(effect, 5, team.At, sight.Seconds); _right ??= new(effect, 6, team.At, sight.Seconds); float hard = team.Flies || team.Down ? 0 : (MathF.Min(1, MathF.Max(0, team.Speed - 1.5f) / 6) + team.Drift) * (1 - team.Glides); int n = 0;
         foreach (var emitter in new[] { _left, _right }) { emitter.Position = hard < .08f ? new(0, -500, 0) : Vector3.Transform(new(n++ == 0 ? -.32f : .32f, .05f, 1.2f), pose); emitter.Wind = new Vector3(world.Air.Wind.X, .2f, world.Air.Wind.Y) * .4f + team.Move * .35f; emitter.Advance(sight.Seconds); emitter.Draw(scene); }
+        // On bare ice they throw no snow but splinters, which catch the sun.
+        _chips ??= new(Splinters, 7, team.At, sight.Seconds); _chips.Position = team.Glides < .3f || team.Speed < 2.5f || team.Down ? new(0, -500, 0) : Vector3.Transform(new(0, .03f, 1.3f), pose); _chips.Wind = team.Move * .5f; _chips.Advance(sight.Seconds); _chips.Draw(scene);
         static Instance Between(Vector3 a, Vector3 b, float r) { var d = a - b; float l = MathF.Max(.001f, d.Length()); var z = d / l; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)); var y = Vector3.Cross(z, x); return new(new(x.X * r, x.Y * r, x.Z * r, 0, y.X * r, y.Y * r, y.Z * r, 0, z.X * l, z.Y * l, z.Z * l, 0, a.X, a.Y, a.Z, 1), Vector4.One); }
     }
+    private static readonly ParticleEffect Splinters = new() { Capacity = 160, Rate = 130, Lifetime = new(.3f, .9f), Shape = ParticleShape.Box, ShapeSize = new(.34f, .02f, .2f), Direction = Vector3.UnitY, Spread = .9f, Speed = new(1.2f, 3.6f), Gravity = new(0, -8, 0), Size = new(.012f, .045f), Opacity = new(.95f, .9f, .8f, 0), StartColor = new(.80f, .92f, 1), EndColor = new(.80f, .92f, 1), Look = ParticleLook.Lit };
     private static readonly ParticleEffect Spray = new() { Capacity = 220, Rate = 90, Lifetime = new(.5f, 1.3f), Shape = ParticleShape.Sphere, ShapeSize = new(.10f), Direction = Vector3.UnitY, Spread = .8f, Speed = new(.6f, 2.4f), Gravity = new(0, -2.4f, 0), Drag = 1.4f, Size = new(.12f, .42f), SizeCurve = new(.5f, 1, 1.6f, 2.2f), Opacity = new(.0f, .34f, .16f, 0), StartColor = new(.88f, .91f, .95f), EndColor = new(.88f, .91f, .95f), Look = ParticleLook.Lit, SoftDistance = .3f };
 }

@@ -19,7 +19,7 @@ internal static class Script
     public sealed record Aside(string Beat, float After, Line Line, string? Goal = null);
     public static readonly Aside[] Passing =
     [
-        new("south:floes", 9, Lines01.Bump), new("south:beach", 14, Lines01.Juno), new("south:beach", 40, Lines01.Load), new("south:barrier", 14, Lines01.Edge), new("south:camp", 3, Lines01.Top),
+        new("south:floes", 9, Lines01.Bump), new("south:beach", 40, Lines01.Load), new("south:barrier", 14, Lines01.Edge),
         new("print:drill", 3, Lines02.Charge, "charge"), new("print:ridges", 25, Lines02.Bridge), new("print:slab", 3, Lines02.Lake),
         new("cave:boring", 4, Lines03.Whistle), new("cave:bones", 3, Lines03.Dark, "shells"), new("cave:bones", 6, Lines03.Cut, "print"), new("cave:stones", 5, Lines03.Echo),
         new("night:haul", 16, Lines04.Heavy), new("night:haul", 34, Lines04.Moved), new("night:walls", 14, Lines04.Looking), new("night:storm", 4, Lines04.Fewer),

@@ -17,9 +17,9 @@ internal sealed class SeaLook(Sea sea)
         for (int k = 0; k < 5; k++)
         {
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
-            var one = new Shape(); FloeShape.Add(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Floe); one = new(); FloeShape.Speck(one, rim, 1.2f, (uint)k + 7); _far[k + 5] = one.Build(Looks.Floe); (_pack[k], _pack[k + 5]) = Pack(k); yield return .3f + .02f * k;
+            var one = new Shape(); FloeShape.Add(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Floe).Drawn(); one = new(); FloeShape.Speck(one, rim, 1.2f, (uint)k + 7); _far[k + 5] = one.Build(Looks.Floe).Drawn(); (_pack[k], _pack[k + 5]) = Pack(k); yield return .3f + .02f * k;
         }
-        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 53 + 8, 3, new(k == 0 ? .1f : .4f, k == 0 ? .5f : .2f, .4f, 1), .035f); _plates[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe); yield return .4f + .02f * k; }
+        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe).Drawn(); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 53 + 8, 3, new(k == 0 ? .1f : .4f, k == 0 ? .5f : .2f, .4f, 1), .035f); _plates[k] = bit.Build(Looks.Floe).Drawn(); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe).Drawn(); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe).Drawn(); yield return .4f + .02f * k; }
         // Brash lies where floes grind on each other.
         for (int j = 0; j < 460; j++)
         {
@@ -31,7 +31,7 @@ internal sealed class SeaLook(Sea sea)
             }
         }
         yield return .58f; foreach (var made in Breaker()) { (_swell, _foam) = made; yield return .585f; }
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); yield return .59f; _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar).Drawn(); yield return .59f; _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar).Drawn(); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
@@ -78,7 +78,7 @@ internal sealed class SeaLook(Sea sea)
     private readonly List<Cake> _cakes = [];
     // A browser makes at most one fine floe for each picture, because it has nobody to do that aside.
     private bool _busy;
-    private static Mesh Make(Floe floe, int fine) { var shape = new Shape(); FloeShape.Add(shape, floe.Rim, floe.Thick, floe.Seed, fine, floe.Flat); return shape.Build(Looks.Floe); }
+    private static Mesh Make(Floe floe, int fine) { var shape = new Shape(); FloeShape.Add(shape, floe.Rim, floe.Thick, floe.Seed, fine, floe.Flat); return shape.Build(Looks.Floe).Drawn(); }
     private Mesh Pick(Cake cake, float gap)
     {
         int fine = gap < 17 ? 2 : gap < 60 ? 1 : 0; if (cake.Made[fine] is { } made) return made; if (fine < 2 || Studio.Stage != null) return cake.Made[fine] = Make(cake.Floe, fine);

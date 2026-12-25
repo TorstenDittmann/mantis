@@ -54,6 +54,15 @@ internal static class South
     /// <summary>Half the width of the gully in the barrier, and where its middle is.</summary>
     public static (float Middle, float Half) Gully(float z) => (6 * MathF.Sin(z * .017f) - 1, 15 + 7 * Smooth(-150, -380, z) + 3 * SeededNoise.Value(z / 13, 5));
     public static float Slope(float z) => 2.4f + (Top - 2.4f) * MathF.Pow(Smooth(-108, -424, z), .92f);
+    /// <summary>The places in the gully where the wind has taken the snow off the blue ice: how far beside the middle, how far inland, half as wide and half as long.</summary>
+    public static readonly (float Off, float Z, float Wide, float Long)[] Bare = [(-5, -158, 4.5f, 13), (6, -192, 5, 11), (6.5f, -228, 6, 17), (-6, -264, 5, 11), (2, -337, 7, 16), (-4, -380, 5, 14)];
+    /// <summary>From 0 on snow to 1 on bare ice.</summary>
+    public static float Slick(float x, float z)
+    {
+        if (z is > -140 or < -400) return 0; float middle = Gully(z).Middle, most = 0; foreach (var b in Bare) { float a = (x - middle - b.Off) / b.Wide, c = (z - b.Z) / b.Long, far = MathF.Sqrt(a * a + c * c); if (far < 1.4f) most = MathF.Max(most, Smooth(1.12f, .84f, far + .28f * SeededNoise.Fractal(new Vector2(x / 3.1f, z / 6.5f), 3, 61))); } return most;
+    }
+    /// <summary>A round hole in the west wall of the gully, polished, as wide as a railway tunnel. The middle of its mouth stands so high above the snow, and its way goes in and away from the sea.</summary>
+    public const float HoleZ = -224, HoleHigh = 2.0f, HoleWide = 2.5f; public static readonly Vector3 HoleWay = Vector3.Normalize(new(-.80f, -.03f, -.60f));
     /// <summary>A drift across the gully that a fast sledge leaves with both runners.</summary>
     private static float Kick(float z, float at) => 1.25f * Smooth(at + 11, at + 1, z) * Smooth(at - 2.2f, at, z);
     public static float Height(float x, float z)

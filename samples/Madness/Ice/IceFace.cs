@@ -24,7 +24,7 @@ internal sealed class IceFace
     {
         var (atlas, look) = (Looks.Inside, Looks.Climb); if (!Made.TryGetValue(wall, out var task)) { if (OperatingSystem.IsBrowser() && _made == world.Tick) return false; _made = world.Tick; Made.Add(wall, task = Work.Run(() => Make(wall, look))); } if (!task.IsCompleted && Studio.Stage != null) task.Wait(); if (!task.IsCompletedSuccessfully) { if (task.Exception is { } e) throw e; return false; } _ = atlas;
         var side = wall.Side; var still = new Instance(new(side.X, side.Y, side.Z, 0, wall.Up.X, wall.Up.Y, wall.Up.Z, 0, wall.Out.X, wall.Out.Y, wall.Out.Z, 0, wall.Foot.X, wall.Foot.Y, wall.Foot.Z, 1), Vector4.One); scene.Batches.Add(new(task.Result._wall, [still]) { StaticTransforms = true, Id = "climb" });
-        if (wall.Bites.Count == 0) return true; _bite ??= Hole(look); if (_chip.Length == 0) _chip = [.. Enumerable.Range(0, 3).Select(k => { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .15f, .30f), (uint)k * 29 + 5, 0, new(.42f, .56f, .63f, 1), .05f); return shape.Build(look); })];
+        if (wall.Bites.Count == 0) return true; _bite ??= Hole(look); if (_chip.Length == 0) _chip = [.. Enumerable.Range(0, 3).Select(k => { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .15f, .30f), (uint)k * 29 + 5, 0, new(.42f, .56f, .63f, 1), .05f); return shape.Build(look).Drawn(); })];
         var holes = new List<Instance>(); var pits = new List<Instance>(); var chips = new List<Instance>[] { [], [], [] }; float now = world.Tick + blend;
         for (int i = 0; i < wall.Bites.Count; i++)
         {
