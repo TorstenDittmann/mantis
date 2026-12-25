@@ -122,17 +122,38 @@ internal static class Flights
 
     /// <summary>
     /// The city, from the air: Danforth has the plates ready, and the best pictures are taken low, slow and level between towers that nobody has a map of.
-    /// Then a landing on the snow above. How many plates are good is known later, as the fact plates.N.
+    /// How many plates are good is known later, as the fact plates.N.
     /// </summary>
     public static IEnumerable<Func<bool>> City(World w)
     {
-        w.Play("city", 1); w.Blow(w.Air with { Wind = new(4, 0), Gusts = .2f }, 6); w.Rest(); var gap = Lip; var land = Snowfield; var fly = w.Role as Fly; Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high); Vector3[] way = [gap + new Vector3(-100, 60, -700), gap + new Vector3(350, -540, -3400), Over(520, -2700, 95), Over(-1650, -4700, 90)];
+        w.Play("city", 1); w.Blow(w.Air with { Wind = new(6, 1), Gusts = .2f }, 6); w.Rest(); var gap = Lip; var land = Snowfield; var fly = w.Role as Fly; Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high);
+        Vector3[] way = [gap + new Vector3(-100, 60, -700), Over(-1000, -2300, 190), Over(-1450, -3800, 110), Over(-800, -4650, 95), Over(600, -4250, 90), Over(1900, -3300, 95)];
         if (fly == null) w.Be(fly = new Fly(way, Pace) { Sea = Sea7, Ceiling = Top, Fuel = .4f, Endurance = 2600, Stays = true }, cut: true); else fly.Send(w, way);
         fly.Sun = 1; while (!fly.Past(.12f)()) { fly.Plane.Soft = MathF.Max(0, fly.Plane.Soft - .06f); yield return w.After(.25f); } (fly.Plane.Soft, fly.Sun) = (0, 0); fly.Loose = [];
-        fly.Sights = [(Above(w, 1550, -7350, 90), 270, "the round tower"), (Above(w, 350, -8050, 30), 240, "the ramparts"), (Above(w, -1620, -9250, 15), 260, "the dry river")];
-        w.Speak(Lines07.City, Lines07.City2, LinesFly.Plates); w.Aim("Photograph the city, low and level"); yield return fly.There();
-        w.Aim("Land on the snowfield above the city", land); w.Speak(LinesFly.Land); fly.Send(w, Over(-1650, -4700, 90), Over(-700, -5700, 170), Over(450, -5700, 170), Over(350, -4300, 75), Over(100, -3000, 2)); yield return fly.There();
-        w.Know("plates." + fly.Plates.Count(p => p > .3f)); w.Hero.Feet = Over(0, 0, 0); w.Be(new Walk(), cut: true); w.Rest();
+        fly.Sights = [(Above(w, -1620, -9250, 15), 260, "the dry river"), (Above(w, 350, -8050, 30), 240, "the ramparts"), (Above(w, 1550, -7350, 90), 270, "the round tower")];
+        // While they circle the sun goes round to the north. Over the shelf it stands beside the way, and every ridge throws its shadow across.
+        w.Blow(w.Coming with { SunWay = 22, SunHeight = 11 }, 140); w.Speak(Lines07.City, Lines07.City2, LinesFly.Plates); w.Aim("Photograph the city, low and level"); yield return fly.There(); w.Know("plates." + fly.Plates.Count(p => p > .3f)); fly.Sights = [];
+    }
+
+    /// <summary>
+    /// The landing, on a shelf where nobody has ever stood. The snow that pours over its edge shows how the wind falls there. Whoever comes in low is pulled
+    /// down before the edge, and whoever comes in high has little of the field left. Ridges of hard snow bend a ski, and that is felt again on the way home.
+    /// </summary>
+    public static IEnumerable<Func<bool>> Down(World w)
+    {
+        w.Play("city", .6f); var land = Snowfield; var fly = w.Role as Fly; var shelf = (Shelf)w.Level.Places.First(p => p is Shelf); Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high);
+        // Around to the east, and back against the wind.
+        if (fly == null) { w.Blow(w.Air with { Wind = new(6, 1), Gusts = .2f, SunWay = 22, SunHeight = 11 }, 0); w.Be(fly = new Fly([Over(1300, -3750, 95), Over(1900, -3300, 95), Over(3100, -2100, 130)], Pace) { Sea = Sea7, Ceiling = Top, Fuel = .3f, Endurance = 2600, Stays = true }, cut: true); }
+        fly.Plane.Snow = shelf.Height; shelf.Show(fly.Plumes.Banners); fly.Loose = [];
+        // The sun stands over the city and takes the frost from the glass, just when one has to read the snow.
+        fly.Sun = 1;
+        w.Aim("Land on the shelf above the city", land); w.Speak(LinesFly.Land); fly.Air.More = (_, at, wind) => shelf.Push(at, wind); fly.Strip = Shelf.Edge - 60; Vector3 On(float along, float over) => shelf.At(along, Shelf.Way(along), over);
+        fly.Send(w, Over(1900, -3300, 95), Over(3100, -2100, 130), On(3500, 0) with { Y = On(1200, 105).Y }, On(2500, 0) with { Y = On(1200, 74).Y }, On(Shelf.Edge + 60, 0) with { Y = On(1200, 27).Y }, On(1000, 4), On(850, 2), On(700, 2), On(550, 2), On(400, 2), On(200, 2), On(30, 2));
+        bool near = false; while (!fly.There()()) { if (!near && fly.Left < Shelf.Edge + 1100) { near = true; w.Speak(LinesFly.Edge); } yield return w.After(.1f); }
+        if (fly.Plane.Skis.Max() > .45f) w.Know("ski.bent"); w.Rest();
+        // One engine after the other, and then nothing at all.
+        w.Play("city", 0); w.Speak(LinesFly.Down); fly.Rests = true; yield return () => !fly.Loud; yield return w.After(2.5f); w.Speak(LinesFly.Nothing); yield return w.Hush(); yield return w.After(2);
+        w.Hero.Feet = Over(0, 0, 0); w.Be(new Walk(), cut: true);
     }
 
     // ---- Chapter 14: home
@@ -145,7 +166,7 @@ internal static class Flights
     {
         w.Play("danger", 1); w.Aim("Start the engines", gap); w.Speak(Lines14.Hurry, Lines14.Fly); float sea = 20000 * .3048f; bool petrol = !w.Facts.Contains("pass.threw.petrol");
         var fly = new Fly([Above(w, plane.X, plane.Z, 2), Above(w, plane.X + 1500, plane.Z + 220, 45), Above(w, plane.X + 3000, plane.Z + 440, 150)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .3f : .16f, Endurance = 1500, Stays = true, Black = true }; w.Be(fly, cut: true);
-        foreach (var e in fly.Plane.Engines) (e.Runs, e.Heat, e.Rate) = (false, .12f, 0); fly.Plane.Engines[0].Runs = true; fly.Plane.Engines[0].Heat = .3f;
+        if (w.Facts.Contains("ski.bent")) { fly.Bend(.7f); w.Speak(LinesFly.Ski); } foreach (var e in fly.Plane.Engines) (e.Runs, e.Heat, e.Rate) = (false, .12f, 0); fly.Plane.Engines[0].Runs = true; fly.Plane.Engines[0].Heat = .3f;
         // It comes along the tracks of the skis, slower than a plane that rolls and faster than one that stands.
         var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false; yield return w.After(.5f);
         while (!fly.There()())

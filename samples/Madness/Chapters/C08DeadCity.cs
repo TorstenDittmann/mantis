@@ -58,9 +58,9 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     }
 
     /// <summary>The star-shaped rampart at the landing place. Its gaps lie to the north and to the south.</summary>
-    public static void Star(Level level, Cyclopean walls, Vector3 at)
+    public static void Star(Level level, Cyclopean walls, Vector3 at, Func<float, float, Vector3>? on = null)
     {
-        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return at + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); walls.Wall(level, level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
+        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return at + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); walls.Wall(level, on ?? level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
     }
 
     private void Lay(Level level)
