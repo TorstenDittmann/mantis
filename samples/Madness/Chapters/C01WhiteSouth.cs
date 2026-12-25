@@ -22,14 +22,14 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     ];
 
     public override string[] Packs => ["c01", Matter.Pack("pine"), Matter.Pack("paint"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("rubble"), Matter.Pack("glacier"), Knitted.Pack, "arms"];
-    public override Place[] Places() { var barrier = new Barrier(); return [barrier, _calving, _ship = new Arkham(South.Brig), _sea, _berg = new Berg(_sea), _cargo = new Cargo(_sea), _fall = new Collapse(barrier), _mast, new Menagerie("dog", "penguin", "seal", "orca")]; }
+    public override Place[] Places() { var barrier = new Barrier(); return [barrier, _calving, _ship = new Arkham(South.Brig), _sea, _berg = new Berg(_sea), _cargo = new Cargo(_sea) { Waits = (Sled with { Y = South.Height(Sled.X, Sled.Z) }, Lashed) }, _fall = new Collapse(barrier), _mast, new Menagerie("dog", "penguin", "seal", "orca")]; }
 
     public override void Set(World world)
     {
         (_answer, _seals, _saved, _deep) = (0, null, false, 0);
         world.Bring(new Person("pabodie", South.Brig + new Vector3(-4, 3.2f, -3), .5f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(Mast.X - 2, Mast.Z + 3)));
         for (int i = 0; i < 6; i++) world.Bring(new Person($"sailor-{i}", South.Brig + new Vector3(i - 8, 3.2f, -2)));
-        for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(6 + i % 2, -68 - i * 1.1f))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
+        for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(Sled.X + (i == 0 ? 0 : i % 2 == 1 ? -.48f : .48f), Sled.Z - SledgeLook.Lead + (i + 1) / 2 * SledgeLook.Pair))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
     }
 
     public override void Tick(World world)
@@ -176,11 +176,11 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         // The leader has better things to do. Gedney shows how one calls her, and she takes no notice.
         if (w.Find<Dog>("juno") is { } juno)
         {
-            var post = w.Level.On(6, -70.5f); var fetch = new Fetch(juno, post, w.Level.On(-7, -40), new(South.Gully(-150).Middle, 14, -150)); juno.Put(w.Level.On(-7, -36.5f), 1.5f); yield return w.Hush(); w.Speak(Lines01.Juno); w.Be(fetch); w.Aim("Get Juno back to the sledge", Sled); yield return w.Walking();
+            var post = w.Level.On(Sled.X, Sled.Z - SledgeLook.Lead); var fetch = new Fetch(juno, post, w.Level.On(-7, -40), new(South.Gully(-150).Middle, 14, -150)); juno.Put(w.Level.On(-7, -36.5f), 1.5f); yield return w.Hush(); w.Speak(Lines01.Juno); w.Be(fetch); w.Aim("Get Juno back to the sledge", Sled); yield return w.Walking();
             // She runs ahead to her place. He ties her in himself, and the others behind her.
             int called = w.Tick; yield return () => Vector3.Distance(juno.Feet, post) < .8f || w.Tick - called > 60 * 12;
-            w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Put Juno into the traces") { Hold = 1.6f, Reach = 2.4f, Grip = "tie", Fine = true }); w.Aim("Put Juno into the traces", handle: "juno"); yield return w.Done("juno");
-            if (w.Find<Dog>("dog-1") is { } next) { w.Level.Add(new("team", next.Feet + new Vector3(0, .55f, 0), "Put the others behind her") { Hold = 2.6f, Reach = 2.4f, Grip = "tie", Fine = true }); w.Aim("Put the others behind her", handle: "team"); yield return w.Done("team"); }
+            w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Put Juno into the traces") { Hold = 1.6f, Reach = 3, Grip = "tie", Fine = true }); w.Aim("Put Juno into the traces", handle: "juno"); yield return w.Done("juno");
+            if (w.Find<Dog>("dog-1") is { } next) { w.Level.Add(new("team", next.Feet + new Vector3(0, .55f, 0), "Put the others behind her") { Hold = 2.6f, Reach = 3, Grip = "tie", Fine = true }); w.Aim("Put the others behind her", handle: "team"); yield return w.Done("team"); }
         }
         w.Aim("Take your place at the sledge", Sled); yield return w.Near(Sled, 3);
     }
@@ -191,7 +191,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private static string[] Lashed(World w) => ["tents", "wireless", .. Cargo.Plan.Select(p => p.Name).Where(n => w.Facts.Contains($"load.{n}")).Reverse()];
     private IEnumerable<Func<bool>> Barrier(World w)
     {
-        if (w.Talk.Hushed) w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Slick = p => South.Slick(p.X, p.Z), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
+        _cargo.Leave(w); if (w.Talk.Hushed) w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Slick = p => South.Slick(p.X, p.Z), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
         w.Be(sledge); w.Aim("Drive the dogs up the barrier", Top); w.Play("awe", .5f); yield return () => sledge.Team.At.Z < -136; w.Say("calve", new(0, 20, -120), Vector3.UnitZ, 3, "barrier"); _fall.Begin(-104); sledge.Team.Force = 1.55f; w.Play("danger", .9f); w.Speak(Lines01.Gully);
         // A hole in the ice, far too round. The dogs know of it before the page does, and it knows the tune.
         var hole = _fall.Mouth; bool told = false; yield return () => { var team = sledge.Team; if (!told && team.Lead.Z < hole.Z + 27) { told = true; team.Shuns = hole; w.Play("", 0); w.Say("whistle", hole, default, 1, "hole"); } if (told) foreach (var being in w.Beings) if (being is Dog dog) dog.Watch = team.Shuns; if (told && team.Shuns == null && team.At.Z < hole.Z - 20) return true; return w.Role is Walk; };

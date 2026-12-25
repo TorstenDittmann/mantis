@@ -59,7 +59,7 @@ internal sealed class Cargo(Sea sea) : Place
 
     public override void Lay(World world, Level level)
     {
-        Shelf.Clear(); Loads.Clear(); _from.Clear(); (Drifts, _since) = (false, 0); for (int i = 0; i < Broken.Length; i++)
+        Shelf.Clear(); Loads.Clear(); _from.Clear(); (Drifts, _since, _packed, _wood) = (false, 0, false, -1); if (Waits is { } sledge) _wood = level.Solid([RigidShape.Box(new(.30f, .13f, 1.2f))], sledge.At + new Vector3(0, .45f, .05f), null, Stuff.Wood); for (int i = 0; i < Broken.Length; i++)
         {
             var (middle, half, turn) = Broken[i]; var (s, c) = SinCos(turn); var rim = new List<Vector2> { new(-9, -9), new(9, -9), new(9, 9), new(-9, 9) }; for (int k = 0; k < Broken.Length; k++) if (k != i) { var to = Broken[k].Middle - middle; float far = MathF.Sqrt(to.X * to.X + to.Y * to.Y); Sea.Cut(rim, to / far, far / 2 - .16f); }
             // Two long sides and two short ones, then corners that were ground off, one of them deep.
@@ -71,6 +71,8 @@ internal sealed class Cargo(Sea sea) : Place
 
     public override void Tick(World world)
     {
+        // What was saved goes up to the sledge while nobody is near either of them.
+        if (!_packed && Waits is { } to && Loads.All(l => l.Now is State.Saved or State.Sunk || !Drifts) && world.Role is not Haul && world.Hero.Feet.Z < -48) _packed = true;
         if (Drifts) { _since++; for (int i = 0; i < Shelf.Count; i++) { var floe = Shelf[i]; float far = (_from[i].Y + 31) / 10, t = _since / 60f; floe.Home = _from[i] + new Vector2((_from[i].X + 12) * .012f * t, far * (.028f * t + .0011f * t * t)); } }
         foreach (var load in Loads) load.Was = load.At;
         foreach (var load in Loads) switch (load.Now)
@@ -95,9 +97,22 @@ internal sealed class Cargo(Sea sea) : Place
     private static void Sink(World world, Piece load) { load.Now = State.Sunk; world.Say("splash", load.At, Vector3.UnitY, .8f, load.Name); world.Know($"sunk.{load.Name}"); }
     public static void Save(World world, Piece load, string who) { (load.Now, load.Keeper, load.Safe) = (State.Saved, who, 0); world.Say("catch", load.At, who: who, what: load.Name); world.Know($"load.{load.Name}"); }
 
+    // ---- The sledge that waits behind the dogs until somebody drives it
+    /// <summary>Where it stands, and what lies on it.</summary>
+    public (Vector3 At, Func<World, string[]> Load)? Waits { get; set; }
+    // Only its deck is solid. The wind blows through between the runners, so no snow piles up there.
+    private int _wood = -1; private bool _packed;
+    /// <summary>The driver takes over, so nothing stands in his way any more.</summary>
+    public void Leave(World world) { if (_wood >= 0) world.Level.Rigid.Remove(_wood); _wood = -1; }
+
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        foreach (var load in Loads) if ((load.Now is State.Ice or State.Air or State.Beach || load.Now == State.Saved && world.Beat.Name == "beach") && Vector3.DistanceSquared(load.At, sight.Eye) < 120 * 120) SledgeLook.Good(scene, load.Name, Matrix4x4.CreateRotationY(load.Turn) * (load is { Now: State.Ice, On: { } floe } ? Matrix4x4.CreateTranslation(load.Local) * floe.Pose(sight.Blend) : Matrix4x4.CreateTranslation(Vector3.Lerp(load.Was, load.At, sight.Blend))));
+        if (_wood >= 0 && Waits is { } sledge && Vector3.DistanceSquared(sledge.At, sight.Eye) < 160 * 160)
+        {
+            var pose = Matrix4x4.CreateTranslation(sledge.At); SledgeLook.Still(scene, pose, _packed ? sledge.Load(world) : ["tents", "wireless"]);
+            SledgeLook.Traces(scene, pose, p => South.Height(p.X, p.Z), world.Level.Handle("juno")?.Used == true, world.Level.Handle("team")?.Used == true);
+        }
+        foreach (var load in Loads) if ((load.Now is State.Ice or State.Air or State.Beach || load.Now == State.Saved && !_packed && world.Beat.Name == "beach") && Vector3.DistanceSquared(load.At, sight.Eye) < 120 * 120) SledgeLook.Good(scene, load.Name, Matrix4x4.CreateRotationY(load.Turn) * (load is { Now: State.Ice, On: { } floe } ? Matrix4x4.CreateTranslation(load.Local) * floe.Pose(sight.Blend) : Matrix4x4.CreateTranslation(Vector3.Lerp(load.Was, load.At, sight.Blend))));
     }
 }
 
