@@ -98,6 +98,7 @@ public sealed partial class ProjectGame : MenuGame
         Hounds.Shoal.Forget(this);
         Seat.Forget(this);
         Remains.Forget(this);
+        Count.Forget(this);
         White.Neighbours.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
