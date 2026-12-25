@@ -93,9 +93,11 @@ static class Head
 
     public static void Both(Action<float> side) { side(1); side(-1); }
 
+    /// <summary>How much further up the holes of a short nose are.</summary>
+    public static float Short => Who.Is.Moved(new(0, -38, 14)).Y + 38 + .7f * Max(0, Who.Is.Lift);
     static void Nose(Clay c)
     {
-        var who = Who.Is; float w = who.NoseWide, t = who.Tip, l = who.Lift, b = who.Bridge, u = who.Moved(new(0, -38, 14)).Y + 38 + .7f * Max(0, l); // a short nose has its holes further up
+        var who = Who.Is; float w = who.NoseWide, t = who.Tip, l = who.Lift, b = who.Bridge, u = Short; // a short nose has its holes further up
         c.Add(new Tube([K(0, 10, -3.2f + b * .6f, 4.8f), K(0, 0, -2.4f + b, 4.4f), K(0, -12, 1 + b, 4.5f), K(0, -24 + l * .5f, 5.2f + b * .6f, 4.9f), K(0, -34 + u * .5f + l, 8.6f + b * .2f, 5.2f * t)], 12), .014f);
         c.Add(E(0, -37.6f + u * .7f + l * .6f, 11, 6 * t, 5.4f * t, 6), .010f);
         Both(s =>

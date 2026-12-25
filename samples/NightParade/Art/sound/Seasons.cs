@@ -20,6 +20,16 @@ static class Seasons
         {
             var (from, length) = new[] { (4.0, 2.5), (9.1, 4.3), (15.9, 1.7), (19.8, 4.1), (26.3, 2), (30.6, 4.4) }[k]; var x = T(235728, from, length).High(900).Fade(.02, .1); var y = far.Around(new(x, (double[])x.Clone()), .4, 2.4, .7); var m = new double[y.L.Length]; for (int i = 0; i < m.Length; i++) m[i] = .5 * (y.L[i] + y.R[i]); return m;
         }, -24);
+        // Autumn by day. A crow and bulbuls from Japan, a woodpecker at its tree, tits, a bird of prey very high up, and what falls from oaks.
+        double[] Heard(double[] x, double wet) { var y = far.Around(new(x, (double[])x.Clone()), wet, 2, .7); var m = new double[y.L.Length]; for (int i = 0; i < m.Length; i++) m[i] = .5 * (y.L[i] + y.R[i]); return m; }
+        (double, double)[] kaa = [(0, .5), (.74, .52), (1.48, .54), (2.18, .56), (2.98, .56)]; book.Takes("crow", 5, (k, d) => Heard(T(250094, kaa[k].Item1, kaa[k].Item2).High(350).Low(7500).Fade(.012, .16).Even(), .3), -13);
+        (double, double)[] hiyo = [(2.1, 1.25), (17.4, 1.4), (19.1, 2.1), (44.9, .95), (48.7, .95), (54.6, 1.05), (58.85, 2.5)]; book.Takes("bulbul", 7, (k, d) => Heard(T(361918, hiyo[k].Item1, hiyo[k].Item2).High(1500, .6).High(1300).Fade(.03, .2).Even(), .3), -16);
+        (double, double)[] tsupi = [(.1, .56), (.72, 1.3), (2.35, .32), (3.68, .5), (5.2, .9), (6.8, .62), (9.1, .7), (12.85, .65), (13.55, 1.2)]; book.Takes("tit", 9, (k, d) => Heard(T(459954, tsupi[k].Item1, tsupi[k].Item2).High(2200, .6).High(1800).Low(11000).Fade(.02, .1).Even(), .2), -18);
+        book.Takes("woodpecker", 6, (k, d) => Heard(T(389304, k % 2 == 0 ? .8 : 6.76, 1.7).Speed(1.2 + .09 * k).High(260).Fade(.01, .2).Even(), .45), -17);
+        book.Takes("kite", 4, (k, d) => Heard((k % 2 == 0 ? T(194678, 1.63, 1.4) : T(194678, 4.18, .85)).Speed(k < 2 ? .86 : .93).High(1000).Low(5200).Fade(.02, .25).Even(), .7), -15);
+        var nuts = Hits(515392, 10, 1, 46, .5, .3, over: 2.5); var leaf = Hits(405134, 6, .4, 19.5, .4, .3, over: 1.6); book.Takes("acorn", 9, (k, d) => (k % 3 == 2 ? leaf[k / 3 % leaf.Length] : nuts[k % nuts.Length]).Speed(d.Between(.85, 1.1)).High(300).Even(), -20);
+        book.Wide("bed_leaves", d => Wide(405133, .3, 10.5, 14, x => x.High(900)).Calm(-40, 5, .0008, .06).Weave(3), -36, 2);
+        book.Bed("bed_hoppers", 1, d => { var x = T(476104, .7, 4.4).High(3000); return new Stereo(x, (double[])x.Clone()).Calm(-34, 2, .05, .3).Weave(.6).L; }, -28, 2);
         // Winter. The low howl comes from edges of rock, and between two gusts one hears that nothing else is there.
         book.Wide("bed_frost", d => new Stereo(36).Add(Wide(30444, .5, 37, 36, x => x.High(110).Low(1500))).Add(Wide(547472, 2, 3, 18.5, x => x.High(160).Low(2600)).Weave(2), 0, .35).Weave(4), -29, 3);
         // Rain on leaves and earth, and drops from an eave for whoever stands under one.

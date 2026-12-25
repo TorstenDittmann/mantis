@@ -66,7 +66,18 @@ internal static class Leaves
         "ridge" => "The bench looks the wrong way.",
         "lanterns" => "Seven lanterns, and a stack of stones.",
         "momiji" => "Far too much smoke for a morning.",
-        "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon." : "The wheel turns a beat too slow.",
+        "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
         _ => ""
     };
+
+    /// <summary>Where a contract that one has taken wants one to go. The map opens there.</summary>
+    public static Place? Bound(ProjectGame w, Place[] seen) => w.Fact("mill.terms") != "" && w.Fact("hunt.mill") == "" ? seen.FirstOrDefault(p => p.Id == "mill") : null;
+
+    /// <summary>What the guests of the wake have said about the miller, as somebody writes it down who walks: who was asked, stands here. Two lines contradict each other, and stay so.</summary>
+    private static string Hearsay(ProjectGame w)
+    {
+        if (w.Fact("hunt.mill") is "settled") return ""; string all = "";
+        foreach (var (who, note) in ((string, string)[])[("genzo", "The smith: it turned all summer."), ("tadasuke", "The headman: dry all summer."), ("kichi", "The boy: it bowed."), ("gonta", "Cucumbers."), ("sada", "The girl greets the water."), ("wife", "Nobody fetches water there."), ("suma", "His father promised as well."), ("otama", "“Twice.”")]) if (w.Fact("asked." + who) == "1") all += "\n" + note;
+        return all;
+    }
 }

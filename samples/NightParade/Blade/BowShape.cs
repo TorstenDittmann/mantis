@@ -111,6 +111,32 @@ internal static class BowShape
         return [("cane", Solid.Turned([.. cane], 12).With(new PbrMaterial(new(.24f, .135f, .048f, 1), 0, .62f))), ("head", head.With(new PbrMaterial(new(.24f, .23f, .22f, 1), 1, .34f))), ("silk", silk.With(new PbrMaterial(new(.22f, .020f, .010f, 1), 0, .5f))), ("tail", tail.With(new PbrMaterial(new(.05f, .035f, .025f, 1), 0, .4f))), ("vanes", new Mesh([.. v], [.. n]) { Material = new PbrMaterial(Vector4.One, 0, 1) })];
     }
 
+    // Where it went in: wet flesh drawn up along the shaft, blood on the cane, and hair that the blow pressed against it.
+    // It begins inside the body, so it closes with the skin wherever that lies.
+    private static readonly Mesh Wound = Torn();
+    private static Mesh Torn()
+    {
+        var v = new List<Vertex>(); var n = new List<uint>(); float Any(int i) { float x = MathF.Sin(i * 127.1f + 3.7f) * 43758.547f; return x - MathF.Floor(x); }
+        const int Round = 14; (float Y, float R)[] rows = [(-.085f, .021f), (-.115f, .017f), (-.140f, .0105f), (-.165f, .0060f), (-.195f, .0046f), (-.225f, .0042f)];
+        for (int r = 0; r < rows.Length; r++) for (int i = 0; i <= Round; i++)
+            {
+                var (sin, cos) = MathF.SinCos(i % Round * MathF.Tau / Round); float rough = 1 + (r < 4 ? .45f : .10f) * (Any(i % Round + r * 20) - .5f), run = r > 2 ? .022f * (Any(i % Round) - .5f) : 0;
+                v.Add(new(new(cos * rows[r].R * rough, rows[r].Y + run, sin * rows[r].R * rough), Vector3.Normalize(new(cos, -.35f, sin)), Vector4.Lerp(new(.030f, .003f, .0025f, 1), new(.115f, .007f, .004f, 1), r / 5f), default));
+            }
+        for (uint r = 0; r < rows.Length - 1; r++) for (uint i = 0; i < Round; i++) { uint a = r * (Round + 1) + i, b = a + Round + 1; n.AddRange([a, b, a + 1, a + 1, b, b + 1, a, a + 1, b, a + 1, b + 1, b]); }
+        for (int t = 0; t < 70; t++)
+        {
+            float turn = t * 2.399f, long_ = .055f + .065f * Any(t), wide = .0009f + .0011f * Any(t + 70), from = .020f + .014f * Any(t + 140), twist = .7f * (Any(t + 210) - .5f); uint first = (uint)v.Count; var tone = Vector4.Lerp(new(.030f, .010f, .008f, 1), new(.105f, .040f, .028f, 1), Any(t + 280));
+            for (int i = 0; i <= 5; i++)
+            {
+                float u = i / 5f, y = -.085f - long_ * u, r = .0062f + (from - .0062f) * (1 - u) * (1 - u) + .004f * u * u * Any(t + 350); var (sin, cos) = MathF.SinCos(turn + twist * u); var out_ = new Vector3(cos, 0, sin); var side = new Vector3(-sin, 0, cos) * (wide * (1 - u * u)); var at = out_ * r + new Vector3(0, y, 0);
+                v.Add(new(at - side, out_, tone with { W = 1 }, default)); v.Add(new(at + side, out_, tone with { W = 1 }, default));
+            }
+            for (uint i = 0; i < 5; i++) { uint a = first + i * 2; n.AddRange([a, a + 1, a + 2, a + 1, a + 3, a + 2, a, a + 2, a + 1, a + 1, a + 2, a + 3]); }
+        }
+        return new([.. v], [.. n]) { Material = new PbrMaterial(Vector4.One, 0, .30f) };
+    }
+
     // ---- In your hands. Everything in the space of the eyes, X to the right and -Z ahead.
 
     /// <summary>What the hands do with it: where the grip is, where the arrow is, and both hands.</summary>
@@ -164,15 +190,16 @@ internal static class BowShape
     public static void Fly(Canvas canvas, ProjectGame game)
     {
         // In a coat of hair one sees only the feathers, so there an arrow is a little stouter and its feathers are pale.
-        var all = new List<Instance>(); var bright = new List<Instance>();
+        var all = new List<Instance>(); var bright = new List<Instance>(); var torn = new List<Instance>();
         foreach (var a in game.Hunter.Bow.Flown)
         {
             var at = canvas.Between(a.Before, a.At); if (!canvas.Sees(at, 1, 120)) continue; var way = Vector3.Normalize(Vector3.Lerp(a.WayBefore, a.Way, canvas.Blend)); float t = a.Sticks ? a.Since + canvas.Blend : 99;
             // It shivers when it has struck, and its point is a hand's width deep.
             if (t < 26) { var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY) + new Vector3(0, .001f, 0)); way = Vector3.Normalize(way + side * (.055f * MathF.Exp(-t / 6) * MathF.Sin(t * 2.1f))); }
             var stands = Canvas.Upright(way) * Matrix4x4.CreateTranslation(at + (a.Sticks && a.In == null ? way * .07f : default)); if (a.In != null) stands = Matrix4x4.CreateScale(1.7f, 1, 1.7f) * stands;
-            all.Add(new(stands, Vector4.One)); bright.Add(new(stands, a.In != null ? new Vector4(4.5f, 4.3f, 4.0f, 1) : new Vector4(2, 2, 2, 1)));
+            if (a.In is { Dry: false }) torn.Add(new(Matrix4x4.CreateScale(1.25f, 1, 1.25f) * Matrix4x4.CreateTranslation(0, -.048f, 0) * stands, Vector4.One)); all.Add(new(stands, Vector4.One)); bright.Add(new(stands, a.In != null ? new Vector4(4.5f, 4.3f, 4.0f, 1) : new Vector4(2, 2, 2, 1)));
         }
+        if (torn.Count > 0) canvas.Scene.Batches.Add(new(Wound, [.. torn]) { Id = "arrow-wound" });
         if (all.Count > 0) foreach (var (name, mesh) in Arrow) canvas.Scene.Batches.Add(new(mesh, name == "vanes" ? [.. bright] : [.. all]) { Id = "arrow-" + name });
     }
 }

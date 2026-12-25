@@ -88,6 +88,10 @@ internal sealed class Sign(System.Numerics.Vector3 at, string look, string text,
     /// <summary>It says something in words when one looks closer. The others are only there to be seen, and <see cref="Seen"/> counts for how long somebody did.</summary>
     public bool Spoken => Text != "";
     public int Seen;
+    /// <summary>Where the beast left the way for it. From there the dog does not know where to, and shows only whether one gets closer.</summary>
+    public System.Numerics.Vector3? From;
+    /// <summary>Whether the dog has shown the place where the way is left.</summary>
+    public bool Met;
     /// <summary>Where one looks at it.</summary>
     public System.Numerics.Vector3 Face => At + new System.Numerics.Vector3(0, Look == "branch" ? 1.6f : .2f, 0);
 }

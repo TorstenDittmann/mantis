@@ -191,6 +191,15 @@ internal static class Litter
 
     // ---------------------------------------------------------------- the picture
 
+    /// <summary>Before the mouth of the hole behind the den lie the litters of the autumns before yours. Nobody ever came to look.</summary>
+    public static void Older(Canvas canvas)
+    {
+        var at = Ground.On(Valley.Cave + new Vector3(0, 0, 3)); if (!canvas.Sees(at, 5, 60)) return;
+        void Lie(House piece, float x, float z, float up, float turn, float pitch, float roll, float light) => piece.Draw(canvas, Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationX(pitch) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Ground.On(Valley.Cave + new Vector3(x, 0, z), up)), light: light);
+        Lie(Stump, 1.1f, 3.4f, -.06f, .5f, .05f, -.09f, 1.43f); Lie(Stump, -1.3f, 2.3f, .10f, 2.2f, .42f, .12f, 0.99f); Lie(Stump, .4f, .9f, .22f, 3.9f, -.30f, .5f, 0.57f);
+        Lie(Hat, -.4f, 4.3f, .22f, 1.2f, 2.75f, .05f, 1.30f); Lie(Hat, 2.0f, 1.5f, .75f, .3f, 1.15f, .1f, 0.73f); Lie(Pole, -.6f, 3.3f, .30f, .8f, 0, .13f, 1.30f); Lie(Pole, 1.7f, 2.4f, .8f, 1.9f, 0, .42f, 0.91f);
+    }
+
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var at = Ground.On(Valley.Litter); if (!canvas.Sees(at, 12, 160)) return;
