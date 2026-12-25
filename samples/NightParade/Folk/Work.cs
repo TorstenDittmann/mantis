@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What hands do besides lying in the lap. Mends and Carves are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Pastes }
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Pastes }
 
 internal sealed partial class Likeness
 {
@@ -96,7 +96,7 @@ internal sealed partial class Likeness
             case Work.Rakes: { var (_, up, grip) = Strokes.Rake(turn); Hold(true, grip - up * .17f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip + up * .17f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Stirs: { var (_, up, grip) = Strokes.Stir(turn); Hold(true, grip + up * .13f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .13f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Leans: { var (_, up, grip) = Strokes.Staff; Hold(true, grip + up * .048f, up, new(-.35f, 0, .94f), 1, .75f); Hold(false, grip - up * .048f, up, new(.30f, 0, .95f), 1, .75f); break; }
-            case Work.Claps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
+            case Work.Claps: case Work.Clappers: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
             // The right palm lies against the side of the shell, the left one carries it from below.
             case Work.Blows: (_left, _right) = (.45f, .40f); Reach(false, new(-.022f, 1.262f, .150f), new(.35f, .32f, .85f), new(.85f, .30f, -.25f), .9f); Reach(true, new(.118f, 1.207f, .195f), new(-.55f, .12f, .80f), new(-.25f, .95f, .10f), .9f); break;
         }
@@ -266,6 +266,8 @@ internal static class Works
             foreach (int k in (int[])[-1, 1]) s.Rod(V(k * .099f, .385f, .300f), V(k * .112f, .385f, .300f), v => (v is < .002f or > .998f ? 0 : 1) * .036f, (_, _) => V(.035f, .028f, .024f), 18, 3); return s.Done(.85f, true);
         }),
         Thread = new(() => new Shape().Rod(default, Vector3.UnitZ, _ => .0011f, (_, _) => V(.14f, .09f, .055f), 4, 1).Done(.9f));
+    /// <summary>One of two pieces of hard wood that a night watchman strikes against each other.</summary>
+    private static readonly Lazy<Mesh> Block = new(() => new Shape().Rod(V(0, -.004f, -.085f), V(0, -.004f, .125f), v => .0175f * (v is < .01f or > .99f ? 0 : 1), (u, v) => V(.20f, .105f, .058f) * (.75f + .35f * Sin(v * 40 + u * 5) * .3f), 14, 24).Done(.7f));
     private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
@@ -297,6 +299,7 @@ internal static class Works
             case Work.Sews: Put(Small, body); Put(Needle, Matrix4x4.CreateScale(.32f, .32f, .55f) * right); break;
             case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
             case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
+            case Work.Clappers: Put(Block, left); Put(Block, right); break;
             case Work.Beats: Put(Stick, right); Put(Pot, Matrix4x4.CreateRotationY(Atan2(body.M31, body.M33)) * Matrix4x4.CreateTranslation(left.Translation)); break;
         }
     }
