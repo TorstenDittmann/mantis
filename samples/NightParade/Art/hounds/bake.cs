@@ -1,6 +1,7 @@
 #!/usr/bin/env dotnet
-// Cast the dog, the hind, the otter and the cat ahead, once for each distance and once for their shadows. It takes seconds, which nobody should wait for in the game.
-// Usage: dotnet run -c Release --file samples/NightParade/Art/hounds/bake.cs     Writes dog-touch.cast, dog-near.cast, dog-middle.cast, dog-far.cast, dog-shade.cast and the same for the hind, the otter and the cat, and find-NAME.cast for each thing on the trail, in Assets/Hounds.
+// Cast the dog, the hind, the otter, the cat and the fox ahead, once for each distance and once for their shadows. It takes seconds, which nobody should wait for in the game.
+// Usage: dotnet run -c Release --file samples/NightParade/Art/hounds/bake.cs     Writes dog-touch.cast, dog-near.cast, dog-middle.cast, dog-far.cast, dog-shade.cast and the same for the hind, the otter, the cat and the fox, and find-NAME.cast for each thing on the trail, in Assets/Hounds.
+// With a name behind -- it casts only that one: -- fox
 // The game puts its own bones and materials on it and lets the fur grow, see Hounds/DogCoat.cs.
 #:project ../../../../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
@@ -12,6 +13,7 @@
 #:include ../../Hounds/HindBody.cs
 #:include ../../Hounds/OtterBody.cs
 #:include ../../Hounds/CatBody.cs
+#:include ../../Hounds/FoxBody.cs
 #:include ../../Hounds/Craft.cs
 #:include ../../Hounds/FindShapes.cs
 using System.Numerics;
@@ -19,13 +21,14 @@ using System.Runtime.CompilerServices;
 using Mantis.Rendering;
 using MantisProject.Hounds;
 
-Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"dog-{l.Name}.cast"), DogBody.Cast(l.Detail), DogBody.Bones));
-Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"hind-{l.Name}.cast"), HindBody.Cast(l.Detail), HindBody.Bones));
-Parallel.ForEach(OtterBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"otter-{l.Name}.cast"), OtterBody.Cast(l.Detail), OtterBody.Bones));
-Parallel.ForEach(CatBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"cat-{l.Name}.cast"), CatBody.Cast(l.Detail), CatBody.Bones));
+if (Wanted("dog")) Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"dog-{l.Name}.cast"), DogBody.Cast(l.Detail), DogBody.Bones));
+if (Wanted("hind")) Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"hind-{l.Name}.cast"), HindBody.Cast(l.Detail), HindBody.Bones));
+if (Wanted("otter")) Parallel.ForEach(OtterBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"otter-{l.Name}.cast"), OtterBody.Cast(l.Detail), OtterBody.Bones));
+if (Wanted("cat")) Parallel.ForEach(CatBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"cat-{l.Name}.cast"), CatBody.Cast(l.Detail), CatBody.Bones));
+if (Wanted("fox")) Parallel.ForEach(FoxBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"fox-{l.Name}.cast"), FoxBody.Cast(l.Detail), FoxBody.Bones));
 // The things on the trail, once for each distance. Each is made as finely as its number of triangles allows.
 (string Name, int Most, float Least)[] distances = [("touch", 36000, 0), ("near", 9000, .012f), ("far", 3600, .05f), ("shade", 1500, .09f)];
-Parallel.ForEach(Finds.All, look =>
+if (Wanted("find")) Parallel.ForEach(Finds.All, look =>
 {
     var parts = distances.Select(d =>
     {
@@ -36,6 +39,7 @@ Parallel.ForEach(Finds.All, look =>
     });
     Write(Path.Combine(Path.GetDirectoryName(Here())!, $"find-{look}.cast"), [.. parts], 1);
 });
+bool Wanted(string name) => args.Length == 0 || args.Contains(name);
 static string Here([CallerFilePath] string path = "") => path;
 
 static void Write(string path, SkinPart[] parts, int _)

@@ -30,6 +30,8 @@ int again = Add(Mapped, 0, 60, 0, 1, 1), outside = Add(Outside, 0, 20, 0, 1, 1);
 (int Frame, int Snow)[] asked = [(Add(Asked, 0, 0, 0, 1, 1), 0), (Add(Asked, 0, 60, 0, 1, 1), 0), (Add(Asked, 1, 15, 0, 1, 1), 1)];
 // Puddles on plain ground, and on ground whose surface function takes none in the west and half in the middle.
 int wetGround = plans[0].Open, pools = Add(Pools, 0, 0, 0, 0, 1), drained = Add(Drained, 0, 0, 0, 0, 1);
+// Snow on both: the same surface function keeps it off in the west and halves it in the middle.
+int bareGround = Add(Dry, 1, 0, 0, 0, 1), snowed = Add(Pools, 1, 0, 0, 0, 1), swept = Add(Drained, 1, 0, 0, 0, 1);
 
 return await Check.Run(async () =>
 {
@@ -109,6 +111,20 @@ Rgb[] Verify(string folder, bool isWeb, string? output, JsonNode[] results)
         }
     Check.That(water.Min() > 2000, (platform, "no puddles", string.Join(",", water)));
     Console.WriteLine($"{platform}: a surface keeps {water[0]} pixels of puddles off, halves {water[1]} and leaves {water[2]}");
+    // Snow in the same three bands.
+    var white = new int[3];
+    for (int y = 0; y < Height; y++)
+        for (int x = 0; x < Width; x++)
+        {
+            double east = ((x + .5) / Width * 2 - 1) * 12 * Width / Height;
+            if (Math.Min(Math.Abs(east + 5), Math.Abs(east - 5)) < .2) continue;
+            int band = east < -5 ? 0 : east < 5 ? 1 : 2, p = (y * Width + x) * 3;
+            int Off(int frame) => Enumerable.Range(0, 3).Max(c => Math.Abs(images[frame].Pixels[p + c] - images[swept].Pixels[p + c]));
+            if (band != 1) Check.That(Off(band == 0 ? bareGround : snowed) <= 1, (platform, "snow", x, y, band, Off(bareGround), Off(snowed)));
+            if (band == 0 ? Off(snowed) > 12 : band == 1 ? Off(bareGround) > 8 && Off(snowed) > 1 : Off(bareGround) > 12) white[band]++;
+        }
+    Check.That(white.Min() > 5000, (platform, "no snow", string.Join(",", white)));
+    Console.WriteLine($"{platform}: a surface keeps {white[0]} pixels of snow off, takes less on {white[1]} and all on {white[2]}");
     // The hole itself: the middle of the room is dry before and wet after.
     char Middle(int index) => ((string)results[index]["cover"]!)[Height / 2 * Width + Width / 2];
     Check.Equal(('1', '0'), (Middle(plans[0].Map), Middle(plans[1].Map)));
@@ -127,7 +143,7 @@ byte[][] Prepare(string root)
     File.WriteAllText(Path.Combine(folder, "Art", "asked.glsl"),
         "void unlit(inout Unlit u, SurfaceInput i) { u.color = vec3(rainShelter(i.position), snowShelter(i.position), 0.); }");
     File.WriteAllText(Path.Combine(folder, "Art", "drained.glsl"),
-        "void surface(inout Surface s, SurfaceInput i) { s.baseColor *= i.instance.rgb; s.puddles *= i.position.x < -5. ? 0. : i.position.x < 5. ? .5 : 1.; }");
+        "void surface(inout Surface s, SurfaceInput i) { s.baseColor *= i.instance.rgb; float keeps = i.position.x < -5. ? 0. : i.position.x < 5. ? .5 : 1.; s.puddles *= keeps; s.snow *= keeps; }");
     File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
     File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"),
         """{ "surfaces": { "asked": { "source": "asked.glsl", "lighting": "unlit" }, "drained": { "source": "drained.glsl" } }, "license": "Test fixture" }""");

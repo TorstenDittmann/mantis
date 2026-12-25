@@ -18,7 +18,10 @@ internal sealed class Cottage
         var h = House = house; At = new() { House = null!, At = at with { Y = 0 }, Turn = turn }; Middle = At.On(0, 0, 0); _round = Sqrt(h.X * h.X + h.Z * h.Z) + 1; int name = h.Seed; float eave = h.Z + 1.02f, side = h.X + .62f;
         Lazy<(Maker Shell, Maker Fine, Maker Day, Maker Night)> Build(bool coarse) => new(() =>
         {
-            Maker shell = new(), fine = new(), day = new(), night = new(); h.Coarse = coarse; h.Build(shell, fine, day, night); if (coarse) return (shell, new(), day, night); if (dress != null) dress(shell, fine); else Dress.House(h, shell, fine);
+            Maker shell = new(), fine = new(), day = new(), night = new(); h.Coarse = coarse; h.Build(shell, fine, day, night);
+            // The leaf that is open has been pushed behind the other one.
+            if (h.Opens && !coarse) for (int i = 0; i < h.Front.Length; i++) if (h.Front[i] == Opening.Door) { foreach (var m in (Maker[])[shell, day, night]) m.At = Matrix4x4.CreateTranslation(.80f, 0, -.035f); h.Leaf(shell, day, night, i, 0); foreach (var m in (Maker[])[shell, day, night]) m.At = Matrix4x4.Identity; }
+            if (coarse) return (shell, new(), day, night); if (dress != null) dress(shell, fine); else Dress.House(h, shell, fine);
             foreach (int s in (int[])[-1, 1]) Snow.Icicles(fine, new(-side, Roof(eave) - .04f, s * eave), new(side, Roof(eave) - .04f, s * eave), .75f, name + s); Snow.Icicles(fine, new(-h.X - .3f, Townhouse.First + .02f, h.Z + 1.10f), new(h.X + .3f, Townhouse.First + .02f, h.Z + 1.10f), .40f, name + 5, .14f); return (shell, fine, day, night);
         });
         var near = Build(false); var far = Build(true); House Of(string part, Func<(Maker Shell, Maker Fine)> from) => new($"yunomori-{part}-{name}", (shell, fine, _) => { var (a, b) = from(); shell.Take(a); fine.Take(b); }, _round);

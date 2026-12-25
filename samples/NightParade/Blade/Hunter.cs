@@ -72,7 +72,7 @@ internal sealed class Hunter(ProjectGame game)
 
     // ---- Breath. It is the same white bar that a guard lives on: whoever hacks without a pause has nothing left to hold a blow with.
     private const float Light = 9, Hard = 20, Leaps = 15, Short = 12;
-    private int _spent = 999; private bool _slow;
+    private int _spent = 999, _late; private bool _slow;
     /// <summary>Out of breath: cuts come late and weak, and a step does not carry far.</summary>
     public bool Winded => Guard < Short;
     private void Spend(float much) { if (game.Rival == null) return; Guard = MathF.Max(0, Guard - much); _spent = 0; }
@@ -256,7 +256,7 @@ internal sealed class Hunter(ProjectGame game)
                 if (fire && _broken == 0) Begin(move);
                 break;
             case Act.Draw:
-                if (Ticks < Draws + (_slow ? 8 : 0)) break;
+                if (Ticks < Draws + _late) break;
                 if (held && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + _load; if (Ticks == Draws + _load + 1) game.Cue("ready", Eyes); break; }
                 Spend(Heavy ? Hard : Light); Go(Act.Cut); _cut = _stuck = false; _lie = 0; _through = _steel = 0; _drag = 0;
                 game.Cue(Heavy ? "whoosh-big" : "whoosh", Eyes + Sight, Heavy ? 1.1f : .8f);
@@ -280,7 +280,7 @@ internal sealed class Hunter(ProjectGame game)
         _next = false; Heavy = false;
         Way = Seated || move.Z > .5f && MathF.Abs(move.X) < .4f ? Way.Thrust : move.Z < -.5f ? Way.Down : move.X > .3f ? Way.Right : move.X < -.3f ? Way.Left : _wide ? Way.Left : Way.Right;
         if (Way is Way.Left or Way.Right) _wide = Way == Way.Right;
-        _from = Sword; _slow = Winded; _load = 13 + (int)(9 * Wet + .5f);
+        _from = Sword; _slow = Winded; _late = (_slow ? 8 : 0) + Pass.Cold.Slows(game); _load = 13 + (int)(9 * Wet + .5f);
         Go(Act.Draw);
     }
 
@@ -319,7 +319,7 @@ internal sealed class Hunter(ProjectGame game)
         }
         if (Act is Act.Draw)
         {
-            Sword = Strokes.Wind(Way, _from, Ticks / (float)(Draws + (_slow ? 8 : 0)), Heavy ? MathF.Min(1, (Ticks - Draws - _load) / 30f) : 0);
+            Sword = Strokes.Wind(Way, _from, Ticks / (float)(Draws + _late), Heavy ? MathF.Min(1, (Ticks - Draws - _load) / 30f) : 0);
             return;
         }
         if (Act is Act.Cut)
