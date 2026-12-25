@@ -14,8 +14,8 @@ internal static class Shelves
         ("heard-wrong", ["music_wrong"], [2, 3, 4, 6, 10, 11, 13]), ("heard-wonder", ["music_wonder"], [3, 8, 9, 10, 11]), ("heard-dread", ["music_dread"], [4, 6, 8, 9, 10, 12, 13, 14]),
         ("heard-fight", ["music_fight"], [4, 6, 8, 10, 11, 12, 13, 14]), ("heard-grief", ["music_grief"], [6, 7, 9, 10, 11, 13, 14]), ("heard-city", ["music_city"], [7, 8, 10, 11, 14]),
         ("heard-elder", ["music_elder"], [9, 11]), ("heard-shoggoth", ["music_shoggoth"], [9, 11, 12, 13]),
-        ("heard-boats", ["oar_", "oars", "orca_"], [1]), ("heard-histories", ["wall_"], [9]), ("heard-ways", ["wall_falls", "it_crumbs"], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
-        ("heard-old", ["elder_", "piping", "shed_", "squeeze"], [4, 6, 8, 9, 10, 11, 12, 13, 14]), ("heard-it", ["it_", "piping_it"], [9, 10, 11, 12, 13, 14]),
+        ("heard-boats", ["oar_", "oars", "orca_", "ship_horn", "inland_horn"], [1]), ("heard-histories", ["wall_"], [9]), ("heard-ways", ["wall_falls", "it_crumbs"], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+        ("heard-old", ["elder_", "top_", "piping", "shed_", "squeeze"], [4, 6, 8, 9, 10, 11, 12, 13, 14]), ("heard-it", ["it_", "piping_it"], [9, 10, 11, 12, 13, 14]),
         ("heard-deep", ["bed_deep", "bed_cave", "bed_chimney", "stone_", "roof_falls"], [2, 3, 4, 8, 9, 10, 11, 12, 13, 14]),
         // What chapter 1 needs on the ship lies in no group or in the first of these. Everything that is heard for the first time after it is on the last shelf.
         ("heard-ship", ["berg_falls", "blast_far", "deep_below", "hull_", "seals_flee", "wave_hits"], [1]),

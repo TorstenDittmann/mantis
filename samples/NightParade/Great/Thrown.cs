@@ -162,8 +162,9 @@ internal static class Thrown
         // Your dog lies in the fork of a tree, too high to jump. The moon comes through the crown there, so that one sees who it is.
         if (ape.Nest is { } dog && ape.Prey != null)
         {
-            var open = Vector3.Normalize((Valley.Den - dog) with { Y = 0 }) * 4.5f + new Vector3(1.5f, 4.2f, 0);
-            canvas.Lights.Add(LocalLight.Spot(dog + open, new Vector3(1, .84f, .74f) * .20f, 11, Vector3.Normalize(-open), .04f, .30f) with { Falloff = 0, Scatter = 0 });
+            // It stands behind the dog, so that only the edge of its back has moon.
+            var open = Vector3.Normalize((dog - Valley.Den) with { Y = 0 }) * 2.6f + new Vector3(.8f, 5.2f, 0);
+            canvas.Lights.Add(LocalLight.Spot(dog + open, new Vector3(1, .74f, .58f) * .075f, 11, Vector3.Normalize(-open), .04f, .30f) with { Falloff = 0, Scatter = 0 });
         }
         if (ape.Nest is { } nest) { var way = Vector3.Normalize((Valley.Den - nest) with { Y = 0 }); canvas.Scene.Batches.Add(new(Forked, [new(Matrix4x4.CreateRotationY(Atan2(-way.X, -way.Z)) * Matrix4x4.CreateTranslation(nest - way * .5f), Vector4.One)])); }
         if (game.Fire) return;

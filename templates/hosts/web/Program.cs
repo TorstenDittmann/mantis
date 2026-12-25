@@ -498,6 +498,12 @@ internal static partial class Program
     }
 
     [JSExport]
+    public static void UseController(bool on)
+    {
+        if (_session.Game is CommandGame game) game.OnController = on;
+    }
+
+    [JSExport]
     public static int AdvanceCommands(int ticks, double x, double y, double lean,
         double mouseX, double mouseY, double stickX, double stickY, int held, int pressed, int released)
     {

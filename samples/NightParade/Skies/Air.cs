@@ -28,7 +28,10 @@ internal sealed class Air
         };
     }
 
-    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new();
+    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new() { Casters = Keeps };
+    /// <summary>The id of a mesh that nobody sees and that casts no shadow, but under which no snow lies: ground that is warm. Hang it low over it, because the wind carries the flakes sideways.</summary>
+    public const string WarmGround = "warm-ground";
+    private static bool Keeps(Batch b) => b.Id == WarmGround || (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
@@ -45,7 +48,8 @@ internal sealed class Air
             Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => new(.8f, .9f, 0, 0, 0, new(1.1f, .4f))
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
-        return Spell.Mix(here, Of(Region.Dark), dark);
+        here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
+        return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
     }
 
     public void Draw(Canvas canvas, ProjectGame w)

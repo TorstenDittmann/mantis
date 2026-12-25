@@ -7,10 +7,13 @@ namespace MantisProject;
 
 /// <summary>What was pressed into the snow. A line from A to B on X and Z, in metres.</summary>
 /// <param name="Born">How much snow had blown over the land when it was made, or below 0 for a print that stays, such as an old one frozen hard.</param>
-/// <param name="Shape">Boot (heel to toe), Paw, Star (an Old One's foot), Runner, Body, Blood, or Ichor, which is what an Old One bleeds.</param>
-internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float Depth, Press.Kind Shape, float Own = 0, float Born = -1)
+/// <param name="Shape">Boot (heel to toe), Paw, Star (an Old One's foot), Runner, Body, Blood where it was shed, Drag where something bleeding was pulled along, Drop, or Ichor, Trail and Bead, the same three from an Old One.</param>
+/// <param name="Snowed">How much of a Drag or a Drop lies under new snow, from 0 to 1.</param>
+internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float Depth, Press.Kind Shape, float Own = 0, float Born = -1, float Snowed = 0)
 {
-    public enum Kind { Boot, Paw, Star, Runner, Body, Blood, Ichor }
+    public enum Kind { Boot, Paw, Star, Runner, Body, Blood, Ichor, Drag, Drop, Trail, Bead }
+    /// <summary>It wets the snow.</summary>
+    public bool Wet => Shape is Kind.Blood or Kind.Ichor or Kind.Drag or Kind.Drop or Kind.Trail or Kind.Bead;
 }
 
 /// <summary>
@@ -35,11 +38,11 @@ internal sealed class Tracks
     // The marks of a square, how many of them the picture shows, and how much snow had blown when it was painted from the ground up.
     private sealed class Plot { public readonly List<Mark> Marks = []; public int Drawn; public float Blown; }
     private const float Rims = 1.2f; private const int Most = 48 << 20; private int _held;
-    private readonly Dictionary<string, (Vector3 At, float Stride, bool Left)> _walkers = [];
+    private readonly Dictionary<string, (Vector3 At, float Stride, bool Left)> _walkers = []; private readonly Dictionary<string, (Vector2 At, int Tick)> _bled = [];
     public TextureMap Map => field ??= new(Picture);
     public Tracks() => Array.Fill(_shown, (int.MinValue, 0));
 
-    public void Clear() { _plots.Clear(); _changed.Clear(); _walkers.Clear(); Boots.Clear(); _blown = 0; _held = 0; _fresh = true; Array.Fill(_shown, (int.MinValue, 0)); }
+    public void Clear() { _plots.Clear(); _changed.Clear(); _walkers.Clear(); _bled.Clear(); Boots.Clear(); _blown = 0; _held = 0; _fresh = true; Array.Fill(_shown, (int.MinValue, 0)); }
 
     /// <summary>The latest boots, for the lumps that they break loose.</summary>
     public List<(Press Print, int Tick)> Boots { get; } = [];
@@ -84,7 +87,10 @@ internal sealed class Tracks
         {
             var at = new Vector2(cue.At.X, cue.At.Z); float own = world.Tick * .137f % 1; if (!Lies(world, cue.At, 2.6f)) continue;
             if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, world.Beings.Exists(b => b.Id == cue.Who && b is OldOne or Shed or Shoggoth) ? Press.Kind.Ichor : Press.Kind.Blood, own), true); }
-            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); Add(new(at - way * .3f, at + way * .1f, .20f * MathF.Min(1, .1f + cue.Strength), .75f, cue.What == "blood" ? Press.Kind.Blood : Press.Kind.Ichor, own), true); }
+            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); bool red = cue.What == "blood"; float much = MathF.Min(1, .1f + cue.Strength); var from = at - way * .42f; var to = at + way * .12f;
+                // Whoever crawls on leaves one trail and not a row of strokes.
+                if (cue.Who is { } bleeds) { if (_bled.TryGetValue(bleeds, out var last) && world.Tick - last.Tick < 200 && Vector2.DistanceSquared(last.At, at) is > .003f and < 6) (from, to) = (last.At, at); _bled[bleeds] = (at, world.Tick); }
+                Add(new(from, to, .20f * much, .85f, red ? Press.Kind.Drag : Press.Kind.Trail, own), true); for (int k = 0; k < 4; k++) { float a = (own * 17.3f + k * 2.4f) % 6.28f; var drop = at + new Vector2(Sin(a), Cos(a)) * (.12f + .30f * ((own * 7 + k * .37f) % 1)); Add(new(drop, drop, .006f + .010f * ((own * 3 + k * .61f) % 1), 1, red ? Press.Kind.Drop : Press.Kind.Bead, own), true); } }
             // A runner of a sledge: from the place of the cue as far as its direction goes.
             else if (cue.Name is "print" && cue.What == "runner") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z), .036f, .55f, Press.Kind.Runner, own), true);
             else if (cue.Name is "print" && cue.What == "pit") Add(new(at, at + new Vector2(.05f, 0), .40f, 1, Press.Kind.Body, own), true);
@@ -169,14 +175,14 @@ internal sealed class Tracks
     // Put a print into the picture, as deep as the snow has left it.
     private void Lay(Mark mark, ReadOnlySpan<byte> stamp, int left, int top)
     {
-        var press = mark.Press; float depth = press.Depth * Left(press); if (depth <= .01f) return; bool wet = press.Shape is Press.Kind.Blood or Press.Kind.Ichor; byte own = press.Shape == Press.Kind.Ichor ? (byte)255 : (byte)0;
+        var press = mark.Press; float depth = press.Depth * Left(press); if (depth <= .01f) return; bool wet = press.Wet; byte own = press.Shape is Press.Kind.Ichor or Press.Kind.Trail or Press.Kind.Bead ? (byte)255 : (byte)0;
         for (int j = 0; j < mark.Tall; j++)
         {
             var row = Picture.Pixels.AsSpan(((top + j) * Size + left) * 4, mark.Wide * 4); var from = stamp.Slice(j * mark.Wide * 3, mark.Wide * 3);
             for (int i = 0, o = 0, k = 0; i < mark.Wide; i++, o += 4, k += 3)
             {
                 byte a = from[k], b = from[k + 1], c = from[k + 2]; if ((a | b | c) == 0) continue;
-                if (wet) { byte drop = Whole(a * depth); if (drop > row[o + 2] || b != 0 && row[o + 2] == 0) row[o + 3] = own; if (drop > row[o + 2]) row[o + 2] = drop; byte under = (byte)(row[o + 2] / 10); if (under > row[o]) row[o] = under; continue; }
+                if (wet) { byte drop = Whole(a * depth); if (drop > row[o + 2] || b != 0 && row[o + 2] == 0) row[o + 3] = own; if (drop > row[o + 2]) row[o + 2] = drop; byte under = Whole(c * depth); if (under > row[o]) row[o] = under; continue; }
                 byte deep = Whole(a * depth), rim = Whole(c * depth * Rims); if (deep > row[o]) row[o] = deep; row[o + 1] = Math.Max((byte)(row[o + 1] * (255 - b) / 255), rim);
             }
         }
@@ -204,16 +210,31 @@ internal sealed class Tracks
                     if (d < -.004f && arch > -.006f) { float welt = Smooth(.0075f, .0045f, Abs(d + .012f)), run = (v + (u > 0 ? .006f : 0)) / .021f, nu = u / .034f, nv = v / .036f + (((int)Floor(nu + .5f) & 1) == 0 ? .5f : 0); float a1 = Abs(run - Floor(run) - .5f), a2 = Sqrt(Sq(nu - Floor(nu + .5f)) + Sq(nv - Floor(nv + .5f))); nails = Max(welt * Smooth(.30f, .16f, a1), d < -.022f ? Smooth(.19f, .11f, a2) : 0) * Smooth(.15f, .4f, Noise(at * 40 + new Vector2(p.Own * 3))); }
                     foot = .80f + .16f * Smooth(.2f, 1, y) - (arch < 0 && ball > -.006f && heel > -.006f ? .30f * Smooth(0, -.012f, arch) : 0) + .085f * nails - .10f * Smooth(.55f, .85f, Noise(at * 26 + new Vector2(p.Own * 23))); break;
                 }
+                case Press.Kind.Paw when wide > .032f:
+                {
+                    // A dog: a pad with three lobes, four toes before it, and a claw in front of each. In deep snow the foot drags a little.
+                    float big = wide / .038f, pu = u / big, pv = v / big, a = Atan2(pu, pv + .012f); d = Sqrt(Sq(pu) + Sq((pv + .012f) * 1.15f)) - .024f * (1 + .16f * Cos(3 * a + PI)); foreach (var (tu, tv) in Toes) { d = Min(d, Sqrt(Sq((pu - tu) * 1.35f) + Sq(pv - tv)) - .0135f); d = Min(d, Sqrt(Sq((pu - tu * 1.05f) * 2.2f) + Sq(pv - tv - .017f)) - .006f); } d *= big; break;
+                }
+                case Press.Kind.Drop or Press.Kind.Bead: d = q.Length() - wide * (.75f + .5f * Noise(at * 70 + new Vector2(p.Own * 31))); break;
                 case Press.Kind.Star: { float r = Sqrt(u * u + v * v), a = Atan2(u, v); d = r - wide * (.42f + .58f * Pow(.5f + .5f * Cos(5 * a), 1.6f)); break; }
                 case Press.Kind.Runner: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide; break; }
                 default: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide * (.75f + .5f * Noise(at * 7 + new Vector2(p.Own * 31))); break; }
             }
             // Most of a box lies beyond the print. The noise below is for the rest.
-            float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .007f; if (d - soft > .055f + wide * .3f && (d > wide * .7f || p.Shape is not (Press.Kind.Blood or Press.Kind.Ichor))) continue; float rough = Noise(at * 34 + new Vector2(p.Own * 17));
+            float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .007f; if (d - soft > .055f + wide * .3f) continue; float rough = Noise(at * 34 + new Vector2(p.Own * 17));
+            if (p.Shape is Press.Kind.Drag or Press.Kind.Drop or Press.Kind.Trail or Press.Kind.Bead)
+            {
+                // Warm, it melts its way down, and the snow around it draws the thin of it a hand's width to the side.
+                float ragged = d + (rough - .5f) * .022f + (Noise(at * 13 + new Vector2(p.Own * 41)) - .5f) * .045f, core, halo;
+                bool round = p.Shape is Press.Kind.Drop or Press.Kind.Bead; if (round) (core, halo) = (Smooth(.004f, -.006f, d), .30f * Smooth(.022f, -.002f, d + (rough - .5f) * .012f));
+                else { float hair = Noise(new Vector2(u * 95 + p.Own * 19, v * 3.2f)) * .6f + Noise(new Vector2(u * 38, v * 1.7f + p.Own * 7)) * .4f; core = Smooth(.10f * wide, -.85f * wide, ragged) * (.40f + 1.0f * hair); halo = .36f * Sq(Smooth(.085f, -.02f, ragged)) * (.45f + .9f * Noise(at * 9 + new Vector2(p.Own * 11))); }
+                float open = 1; if (p.Snowed > 0) { float drift = Noise(new Vector2(at.X * 1.9f + at.Y * .5f, at.Y * 6.5f - at.X * 1.6f)) * .62f + Noise(at * 17) * .24f + rough * .14f; open = Smooth(p.Snowed - .07f, p.Snowed + .09f, drift); }
+                stamp[k] = Pack(Max(core, halo) * open); stamp[k + 1] = 255; stamp[k + 2] = Pack(core * (round ? .24f : .17f) * (.3f + .7f * open)); continue;
+            }
             if (p.Shape is Press.Kind.Blood or Press.Kind.Ichor)
             {
-                // Large drops where it hit, and smaller ones on the way.
-                float spots = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, fall = Smooth(wide * .7f, -wide * .9f, d), wet = Math.Clamp((fall * 1.5f + spots * 1.1f - 1.15f) * 3.2f, 0, 1); stamp[k] = Pack(wet); stamp[k + 1] = fall > 0 ? (byte)255 : (byte)0; continue;
+                // It spatters: dark where most of it fell, and thin and pink around that and between.
+                float drops = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, near = Smooth(wide * .8f, -wide * .9f, d), soaked = Math.Clamp((near * 1.5f + drops * 1.1f - .98f) * 1.35f, 0, 1) * Smooth(.05f + wide * .3f, wide * .1f, d); stamp[k] = Pack(soaked); stamp[k + 1] = near > 0 ? (byte)255 : (byte)0; stamp[k + 2] = Pack(.16f * soaked * soaked); continue;
             }
             // The wall follows the sole at its foot and is torn at its top. Around it the crust has broken into lumps that lean outward.
             float torn = (rough - .5f) * .012f + (Noise(at * 90 + new Vector2(p.Own * 5)) - .5f) * .006f; float inside = Smooth(soft, -soft, d + torn);
@@ -222,6 +243,7 @@ internal sealed class Tracks
             stamp[k + 2] = Pack(spread * (.30f + .80f * lump * Smooth(.0f, .30f, edge)) * (1 - inside) / Rims);
         }
     }
+    private static readonly (float U, float V)[] Toes = [(-.030f, .018f), (-.012f, .040f), (.012f, .040f), (.030f, .018f)];
     private static float Sq(float x) => x * x;
     private static float Rounded(float x, float y, float wide, float tall, float round) { float a = Max(Abs(x) - wide + round, 0), b = Max(Abs(y) - tall + round, 0); return Sqrt(a * a + b * b) - round; }
     // Lumps of all shapes side by side: a number of its own for each, and how far it is to the next one.

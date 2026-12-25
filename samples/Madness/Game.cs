@@ -33,10 +33,17 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset() { _journey.Reset(); _sound.Reset(); _camera.Show(_world.Role.Eyes(_world), cut: true); }
 
+    /// <summary>Let the camera be the eye of whoever one is. The step before it is where the pictures between two ticks begin, so the camera has to hear of every tick.</summary>
+    private void Look(bool cut) { var eyes = _world.Role.Eyes(_world); _camera.Tick(new(eyes.Eye)); _camera.Show(eyes, cut); }
+
+    /// <summary>Where the camera is between the last tick and this one, and which shot it is. For the tools.</summary>
+    internal CameraPose Between(float blend) => _camera.PoseAt(blend);
+    internal int Shot => _camera.Shot;
+
     protected override void OnCommand(PlayerCommand command)
     {
         _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.Press(command, (int)Tick);
-        _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
+        _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); Look(_journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));

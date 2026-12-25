@@ -3,7 +3,7 @@
 // Usage: dotnet run samples/Madness/Art/recipes.cs
 // A recipe may also name asset groups: "packs": { "c03": ["camp_"] } puts every asset whose name begins with camp_ into the group c03. The longest
 // beginning wins, and an asset without a group is always in memory. After `mantis prepare`, run it again with the word "packs" to sort the files.
-// "carry": { "casts": ["camp/casts/*.cast", "c03"] } puts these files of Art/ into Assets/casts as they are, in the group c03. The game reads them with Stock.Open.
+// "carry": { "casts": ["camp/casts/*.cast", "c03"] } puts these files of Art/ into Assets/casts as they are, in the group c03. The game reads them with Stock.Open. Without a group they are always there.
 // This also happens with the word "packs", so run that again after a tool has made new ones.
 // "make": { "carvings/sheets.glb": "carvings/carve.cs" } names a file that a tool draws. It is drawn again whenever the tool has changed, and stays out of Git.
 // A shader with a line "//+ other.glsl" gets the lines of that file there, in a copy named x.generated.glsl. The recipe names the copy.
@@ -74,7 +74,7 @@ void Sort()
         {
             string into = Path.Combine(assets, folder); if (Directory.Exists(into)) Directory.Delete(into, true); Directory.CreateDirectory(into);
             foreach (string one in Directory.GetFiles(Path.Combine(here, Path.GetDirectoryName((string)what![0]!)!), Path.GetFileName((string)what![0]!))) File.Copy(one, Path.Combine(into, Path.GetFileName(one)));
-            string group = (string)what![1]!; if (groups[group] is JsonArray list) list.Add(folder + "/"); else groups[group] = new JsonArray(folder + "/");
+            if (what!.AsArray().Count < 2) continue; string group = (string)what![1]!; if (groups[group] is JsonArray list) list.Add(folder + "/"); else groups[group] = new JsonArray(folder + "/");
         }
     string to = Path.Combine(assets, "packs.json"); if (groups.Count > 0) File.WriteAllText(to, new JsonObject { ["groups"] = groups }.ToJsonString()); else File.Delete(to);
 }

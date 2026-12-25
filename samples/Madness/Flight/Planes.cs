@@ -34,7 +34,7 @@ internal static class Planes
     /// <param name="cold">Rime, snow on top, how far the wind has polished it, light of the dials.</param>
     public static ShaderMaterial Skin(Vector4 cold, Vector4 weather) => Stock.Core.Surface("flight_skin").CreateMaterial(new PbrMaterial(Vector4.One, 1, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }).With("cold", cold).With("storm", weather);
     public static ShaderMaterial Glass(Vector4 frost) => Stock.Core.Surface("flight_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { TranslucencyDepth = .1f }, new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None }).With("frost", frost);
-    internal static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look); } return mesh; }
+    internal static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look).Drawn(); } return mesh; }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<PlaneLook, Mesh> Distant = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<PlaneLook, Mesh>());
     /// <summary>From here on a plane is drawn with a simple body, in metres.</summary>
@@ -42,11 +42,11 @@ internal static class Planes
     // The shape of the same plane without its small things, and with engines that are a ring, nine cylinders and a hub.
     private static Mesh Far(PlaneLook look)
     {
-        if (Distant.TryGetValue(look, out var ready)) return ready; return Distant[look] = Less(Build(look, true).Body);
+        if (Distant.TryGetValue(look, out var ready)) return ready; return Distant[look] = Less(Build(look, true).Body).Drawn();
     }
     private static (Mesh Body, Mesh Glass) Build(PlaneLook look, bool far = false)
     {
-        if (!far && Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); foreach (float _ in Join(smith, look, far)) { } var made = Finished(smith, look); if (!far) Built[look] = made; return made;
+        if (!far && Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); foreach (float _ in Join(smith, look, far)) { } var made = Finished(smith, look); if (!far) { made.Body.Drawn(); Built[look] = made; } return made;
     }
     // One part after the other, with a rest after each.
     private static IEnumerable<float> Join(Smith smith, PlaneLook look, bool far)
@@ -64,8 +64,8 @@ internal static class Planes
     /// <param name="afar">Also the simpler body that <see cref="Draw"/> shows far away. Leave it out for a plane that is drawn without an eye.</param>
     public static IEnumerable<float> Ready(PlaneLook look, bool afar = true)
     {
-        if (!Built.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, false)) yield return part * .5f; Built[look] = Finished(smith, look); yield return .6f; }
-        if (afar && !Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
+        if (!Built.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, false)) yield return part * .5f; var made = Finished(smith, look); made.Body.Drawn(); Built[look] = made; yield return .6f; }
+        if (afar && !Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near).Drawn(); }
         yield return 1;
     }
     private static Mesh Less(Mesh near) { var small = MeshReducer.Simplify(near, near.Indices.Length / 9); return new(small.Vertices, small.Indices) { Shading = near.Shading }; }
@@ -89,7 +89,7 @@ internal static class Planes
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), Mesh> Wings = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<(int, int), Mesh>());
     private static Mesh Wing(int left, int right)
     {
-        if (Wings.TryGetValue((left, right), out var ready)) return ready; var s = new Smith(); Airframe.Wing(s, -Left[left], Left[right]); if (left > 0) Stump(s, -1, Left[left]); if (right > 0) Stump(s, 1, Left[right]); return Wings[(left, right)] = s.Done(Skin(new(.12f, 0, .1f, 0), new(.3f, .954f, .45f, 0)));
+        if (Wings.TryGetValue((left, right), out var ready)) return ready; var s = new Smith(); Airframe.Wing(s, -Left[left], Left[right]); if (left > 0) Stump(s, -1, Left[left]); if (right > 0) Stump(s, 1, Left[right]); return Wings[(left, right)] = s.Done(Skin(new(.12f, 0, .1f, 0), new(.3f, .954f, .45f, 0))).Drawn();
     }
     // Where the end is gone the skin stands off in strips, up from above and down from below, over the ends of two spars and dark ribs.
     private static void Stump(Smith s, int side, float cut)

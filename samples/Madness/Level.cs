@@ -62,9 +62,15 @@ internal sealed class Level(Place[] places)
     public (Vector2 Way, float Long)? Storm { get; set; }
     /// <summary>How far the wind has swept a place bare and polished it, from 0 to 1. No loose snow lies there, and boots leave no print.</summary>
     public Func<float, float, float>? Swept { get; set; }
+    /// <summary>The same as the land shows it, which knows it only at its own points and draws a line between them. What lies on the land takes this, or its edges show.</summary>
+    public float Bare(float x, float z)
+    {
+        if (Swept is not { } swept) return 0; if (Ground is not { CellSize: var cell }) return swept(x, z); float u = MathF.Floor(x / cell), v = MathF.Floor(z / cell), a = x / cell - u, b = z / cell - v; float At(float i, float j) => swept((u + i) * cell, (v + j) * cell);
+        return (At(0, 0) * (1 - a) + At(1, 0) * a) * (1 - b) + (At(0, 1) * (1 - a) + At(1, 1) * a) * b;
+    }
     /// <summary>The vertex color of the land at a point.</summary>
     public Vector4 Shade(Vector3 at) => Shade(at, Snow.Shade(Lies(at)));
-    private Vector4 Shade(Vector3 at, Vector4 kind) => Swept is { } swept && kind.X > .9f ? Vector4.Lerp(kind, new(1, 1, 0, 0), swept(at.X, at.Z)) : kind;
+    public Vector4 Shade(Vector3 at, Vector4 kind) => Swept != null && kind.X > .9f ? Vector4.Lerp(kind, new(1, 1, 0, 0), Bare(at.X, at.Z)) : kind;
     /// <summary>What was pressed into the snow long before anybody came. <see cref="Tracks"/> takes it.</summary>
     public List<Press> Pressed { get; } = [];
     /// <summary>Loose things, ropes, ice walls, blocks to push. By Hands.</summary>

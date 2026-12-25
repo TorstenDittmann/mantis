@@ -49,6 +49,6 @@ internal sealed class Biscuit(params Biscuit.Left[] lies) : Place
         // The sides, in layers where it is broken.
         void Wall(Func<int, Vector3> top, int n, bool broken, bool flip) { const int R = 7; for (int k = 0; k < n; k++) for (int r = 0; r < R; r++) { Vector3 P(int kk, int rr) { var p = top(kk); float y = p.Y * (1 - rr / (float)R); float deep = broken && rr > 0 && rr < R ? .0022f * (Sheet.Noise(p.X * 420, rr * 1.9f) - .5f) * 2 : 0; return new(p.X, y, p.Z + deep); } var tone = broken ? crumb * (.75f + .4f * Sheet.Noise(k * .9f, r * 1.3f)) : Vector3.Lerp(crust, burnt, .25f + .3f * r / R); Vector3 a = P(k, r), b = P(k + 1, r), c = P(k + 1, r + 1), d = P(k, r + 1); if (flip) Face(a, d, c, b, tone); else Face(a, b, c, d, tone); } }
         Wall(k => Top(k, M).At, N, true, !second); Wall(k => Top(k, 0).At, N, false, second); Wall(k => Top(0, k).At, M, false, !second); Wall(k => Top(N, k).At, M, false, second);
-        return new([.. v], [.. ids]) { Material = new PbrMaterial(Vector4.One, 0, .82f) };
+        return new Mesh([.. v], [.. ids]) { Material = new PbrMaterial(Vector4.One, 0, .82f) }.Drawn();
     }
 }
