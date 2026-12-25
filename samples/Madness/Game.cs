@@ -99,6 +99,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             foreach (var beat in _journey.Rehearse())
                 for (int look = 0; look < 3; look++)
                 {
+                    if (look == 1) _world.Chapter.Rehearse(_world);
                     for (int tick = 0; tick < 45; tick++) StepCommand(_journey.Guide()); var scene = Draw(is3D, aspect, 0, 1);
                     // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
                     if (scene.Atmosphere is { Clouds: null } air && _world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
