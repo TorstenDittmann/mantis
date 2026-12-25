@@ -11,11 +11,13 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Risen(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw)
 {
-    public const int Rising = 280; private const int Windup = 54, Strike = 11, Rest = 80;
+    public const int Rising = 280; private const int Windup = 54, Strike = 11, Rest = 105;
     private int _kneels, _age, _blow = -Rest, _halt, _fallen; private Vector3 _reach; private readonly List<Missile> _in = []; private bool _burst; private float _torn, _went, _up, _aims, _raised, _bows, _pain; private int _arm, _side = 1;
     public override Style Style => Style.Shed; public override float Tall => .7f + 4.4f * _up; public override float Girth => .75f;
     /// <summary>It lifts an arm and is about to bring it down. From 0 to 1, or below zero while it does not.</summary>
     public float Threat => _blow is >= 0 and < Windup + Strike ? Math.Min(1, _blow / (float)Windup) : -1;
+    /// <summary>How often it has struck.</summary>
+    public int Blows { get; private set; }
     /// <summary>It stands and can walk.</summary>
     public bool Up => _age >= Rising;
     private static float Soft(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
@@ -38,17 +40,17 @@ internal sealed class Risen(string id, Vector3 feet, float yaw = 0) : Being(id, 
         var way = hero.Feet - Feet; way.Y = 0; float far = Length(way); Speed = 0; if (_halt > 0) _halt--;
         if (_blow >= 0)
         {
-            if (_blow < Windup - 9) { _reach = hero.Feet; Look(way, .08); }
+            if (_blow < Windup - 14) { _reach = hero.Feet; Look(way, .08); }
             if (++_blow == Windup) world.Say("claw", Head, way, 1, Id, "slam");
             if (_blow == Windup + Strike)
             {
                 world.Say("slam", _reach, Vector3.UnitY, 1.4f, Id, "snow"); world.Say("impact", _reach, Vector3.UnitY, 1, Id, "snow");
-                if (!world.Arms.Slips && hero.Flat(_reach) < 1.45f && MathF.Abs(hero.Feet.Y - _reach.Y) < 1.6f) world.Wound(Fierce.Blow, Feet + new Vector3(0, 2, 0), 8); _blow = -Rest; _arm = 1 - _arm;
+                if (!world.Arms.Slips && hero.Flat(_reach) < 1.1f && MathF.Abs(hero.Feet.Y - _reach.Y) < 1.6f) world.Wound(Fierce.Blow, Feet + new Vector3(0, 2, 0), 8); _blow = -Rest; _arm = 1 - _arm;
             }
             return;
         }
         if (_blow < -1) _blow++; Look(way, .05); if (_in.Count > 0 || _halt > 0 || far < .1f) return;
-        if (far < 3.5f && _blow >= -1) { _blow = 0; world.Say("windup", Head, default, 1, Id, "slam"); return; } if (far < 2.4f) return;
+        if (far < 3.5f && _blow >= -1) { _blow = 0; Blows++; world.Say("windup", Head, default, 1, Id, "slam"); return; } if (far < 2.4f) return;
         // It walks as it has seen it done, slowly and without a pause, around what stands in the way.
         float pace = Fierce.Pace * (Burning > 0 ? .45f : Life < Whole * .5f ? 1.5f : 1); var ahead = Scale(way, 1 / far); var from = Feet + new Vector3(0, 1.1f, 0); if (Fires(world, ahead)) pace = 0;
         for (int i = 0; i < 7; i++) { var (s, c) = SinCos((i + 1) / 2 * .4f * (i % 2 == 0 ? _side : -_side)); var to = new Vector3(ahead.X * c - ahead.Z * s, 0, ahead.X * s + ahead.Z * c); if (i < 6 && world.Level.Rigid.CastRay(from, from + Scale(to, 2.1f), out _, Still)) continue; if (i > 0) _side = i % 2 == 0 ? _side : -_side; ahead = to; break; }
