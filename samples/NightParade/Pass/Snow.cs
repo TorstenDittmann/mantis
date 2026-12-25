@@ -28,21 +28,21 @@ internal sealed class Snow
     /// <summary>A normal that the weather does not take for the ground. It leans to the side to which the real one leans.</summary>
     internal static Vector3 Aside(Vector3 n) { var h = new Vector2(n.X, n.Z); h = h.LengthSquared() < 1e-6f ? Vector2.UnitX : Vector2.Normalize(h); return new(h.X * .96f, .28f, h.Y * .96f); }
 
-    /// <summary>A sheet over a grid. The colour says how far it has melted, how much feet have pressed it, whether it is a print, and how open it is.</summary>
-    public Snow Sheet(int columns, int rows, Func<float, float, Vector3> at, Func<float, float, Vector4>? color = null, Func<float, float, bool>? gone = null)
+    /// <summary>A sheet over a grid. What stands upright needs a heart, a point behind each place, to know its outside. The colour says how far it has melted, how much feet have pressed it, whether it is a print, and how open it is.</summary>
+    public Snow Sheet(int columns, int rows, Func<float, float, Vector3> at, Func<float, float, Vector4>? color = null, Func<float, float, bool>? gone = null, Func<Vector3, Vector3>? heart = null)
     {
         uint first = (uint)_points.Count; int wide = columns + 1; var all = new Vector3[wide * (rows + 1)];
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= columns; i++) all[j * wide + i] = Vector3.Transform(at(i / (float)columns, j / (float)rows), At);
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= columns; i++)
         {
             var a = all[j * wide + Math.Min(i + 1, columns)] - all[j * wide + Math.Max(i - 1, 0)]; var b = all[Math.Min(j + 1, rows) * wide + i] - all[Math.Max(j - 1, 0) * wide + i]; var n = Vector3.Cross(a, b);
-            n = n.LengthSquared() < 1e-14f ? Vector3.UnitY : Vector3.Normalize(n); if (n.Y < 0) n = -n; _points.Add(new(all[j * wide + i], Aside(n), color?.Invoke(i / (float)columns, j / (float)rows) ?? new(0, 0, 0, 1), new(n.X, n.Z)));
+            n = n.LengthSquared() < 1e-14f ? Vector3.UnitY : Vector3.Normalize(n); if (heart != null ? Vector3.Dot(n, all[j * wide + i] - heart(all[j * wide + i])) < 0 : n.Y < 0) n = -n; _points.Add(new(all[j * wide + i], Aside(n), color?.Invoke(i / (float)columns, j / (float)rows) ?? new(0, 0, 0, 1), new(n.X, n.Z)));
         }
         for (int j = 0; j < rows; j++) for (int i = 0; i < columns; i++)
         {
             if (gone?.Invoke((i + .5f) / columns, (j + .5f) / rows) == true) continue; uint q = first + (uint)(j * wide + i), r = q + (uint)wide;
             // Its upper side is its front, however the grid was laid.
-            bool up = Vector3.Cross(all[(j + 1) * wide + i] - all[j * wide + i], all[j * wide + i + 1] - all[j * wide + i]).Y >= 0; _corners.AddRange(up ? [q, r, q + 1, q + 1, r, r + 1] : [q, q + 1, r, q + 1, r + 1, r]);
+            var face = Vector3.Cross(all[(j + 1) * wide + i] - all[j * wide + i], all[j * wide + i + 1] - all[j * wide + i]); bool up = heart != null ? Vector3.Dot(face, all[j * wide + i] - heart(all[j * wide + i])) >= 0 : face.Y >= 0; _corners.AddRange(up ? [q, r, q + 1, q + 1, r, r + 1] : [q, q + 1, r, q + 1, r + 1, r]);
         }
         return this;
     }

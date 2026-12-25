@@ -59,7 +59,7 @@ internal sealed partial class Likeness
     /// <summary>Bare legs under a cloth that goes with the thighs, bare feet, and a left sleeve that stayed on a branch.</summary>
     private static void Ragged(List<SkinPart> parts, SkinnedModel from, Model who)
     {
-        var rest = Worlds([.. from.Bones]); int hips = from.FindBone("hips"); int[] thighs = [from.FindBone("thigh.L"), from.FindBone("thigh.R")], knees = [from.FindBone("knee.L"), from.FindBone("knee.R")]; Matrix4x4 Undo(int b) => Matrix4x4.Invert(rest[b], out var to) ? to : default;
+        var rest = Worlds([.. from.Bones]); int hips = from.FindBone("hips"); int[] thighs = [from.FindBone("thigh.L"), from.FindBone("thigh.R")]; Matrix4x4 Undo(int b) => Matrix4x4.Invert(rest[b], out var to) ? to : default;
         int i = parts.FindIndex(p => p.Name == "silk"); var silk = parts[i]; List<int> joints = [.. silk.Palette]; foreach (int b in (int[])[hips, .. thighs]) if (!joints.Contains(b)) joints.Add(b);
         var elbow = rest[from.FindBone("elbow.L")].Translation; var hand = rest[from.FindBone("hand.L")].Translation; var fore = Vector3.Normalize(hand - elbow); float l = Vector3.Distance(hand, elbow); int e = joints.IndexOf(from.FindBone("elbow.L"));
         var at = silk.Mesh.Vertices; var weights = silk.Influences.Select((w, k) =>
@@ -69,6 +69,13 @@ internal sealed partial class Likeness
         float Sleeve(int k) { var w = silk.Influences[k]; float on = (w.A == e ? w.Weights.X : 0) + (w.B == e ? w.Weights.Y : 0) + (w.C == e ? w.Weights.Z : 0) + (w.D == e ? w.Weights.W : 0); if (on < .5f) return 0; var d = at[k].Position - elbow; float t = Vector3.Dot(d, fore) / l; d -= fore * Vector3.Dot(d, fore); float round = Atan2(d.Y, d.X); return t + .16f * Abs(IEEERemainder(round * 1.6f, 1)) + .07f * Sin(round * 5); }
         uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.Average(k => Sleeve((int)k)) < .42f).SelectMany(t => t)];
         parts[i] = new("silk", new Mesh(silk.Mesh.Vertices, kept) { Shading = silk.Mesh.Shading }, [.. joints], [.. joints.Select(Undo)], weights, []);
+        Legs(parts, from, who, rest);
+    }
+
+    /// <summary>Bare feet and bare legs, from the thigh down.</summary>
+    private static void Legs(List<SkinPart> parts, SkinnedModel from, Model who, Matrix4x4[] rest)
+    {
+        int[] thighs = [from.FindBone("thigh.L"), from.FindBone("thigh.R")], knees = [from.FindBone("knee.L"), from.FindBone("knee.R")]; Matrix4x4 Undo(int b) => Matrix4x4.Invert(rest[b], out var to) ? to : default;
         for (int k = 0; k < parts.Count; k++) if (parts[k].Name is "sock" or "tabi") { var p = parts[k]; parts[k] = new(p.Name, new Mesh([.. p.Mesh.Vertices.Select(v => v with { Color = new(.75f, .06f, 0, 1), UV = new(v.Position.X, v.Position.Y + v.Position.Z) })], Only(p.Mesh, v => v.Position.Y < .092f)) { Shading = who.Flesh }, [.. p.Palette], [.. p.Palette.Select(Undo)], [.. p.Influences], []); }
         const int Round = 20, Down = 22; var skin = new List<Vertex>(); var ix = new List<uint>(); var hold = new List<SkinWeights>(); for (int side = 0; side < 2; side++)
         {
