@@ -38,6 +38,8 @@ internal static class Bathers
     private static Vector3 Hangs => BathYard.On(Pole(.10f).X, Pole(.10f).Y, 1.30f);
     /// <summary>A bent cane at the edge, on which a lamp hangs over those who talk.</summary>
     public static void Cane(Maker m) { Vector3 at(float o, float up) => BathYard.P(Pole(o), up); m.Bamboo(Looks.Bamboo, at(.95f, 0), at(.80f, 1.0f), .017f); m.Bamboo(Looks.Bamboo, at(.80f, 1.0f), at(.50f, 1.52f), .014f); m.Bamboo(Looks.Bamboo, at(.50f, 1.52f), at(.06f, 1.66f), .010f); }
+    /// <summary>Where something can hang on it, above the place in which Tokuji sits.</summary>
+    internal static Vector3 Peg => BathYard.On(Pole(.86f).X, Pole(.86f).Y, 1.22f);
     /// <summary>Whether the pool has guests: in the evening, and not in the night in which she asks for cold water.</summary>
     public static bool Here(ProjectGame w) => w.Hour is > 15 and < 21.5f && !ColdWater.Night(w);
     /// <summary>Where the words of one of them come from.</summary>
@@ -62,7 +64,7 @@ internal static class Bathers
             }
             else if (s.Id == "dokai" && hush) look = feet + way * 1.5f;
             // One of them speaks to whoever sits in the water with them. After one of the answers nobody sleeps.
-            if (Tale.Evening.Lips(w, s.Id) is { } lips) { (says, since) = lips; if (s.Id == "toyo") look = canvas.Eye; } if (stares) (look, nod) = (canvas.Eye, 0);
+            if ((Tale.Evening.Lips(w, s.Id) ?? Tale.Remains.Lips(w, s.Id)) is { } lips) { (says, since) = lips; if (s.Id == "toyo") look = canvas.Eye; } if (stares) (look, nod) = (canvas.Eye, 0);
             Folk.People.Draw(canvas, new(s.Id, feet, way, look, s.Id == "toyo", says, since, Still: hush ? .7f : 0, Asleep: !stares && s.Id is "roku" or "kanbei" or "dokai", Nod: nod, Bathes: true));
         }
     }
