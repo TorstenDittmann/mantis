@@ -9,8 +9,9 @@ namespace MantisProject.Hounds;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What an otter can be busy with. Runs: in bounds, on all fours. Stands: upright, and looks about. Eats: both hands at its mouth. Seen: caught with its cheeks full, it does not even breathe.
-/// Held: it folds its hands, looks elsewhere, and swallows when nobody expects it. Leads: it walks upright with its right hand held out for a light.</summary>
-internal enum OtterAct { Stands, Runs, Eats, Seen, Held, Leads }
+/// Held: it folds its hands, looks elsewhere, and swallows when nobody expects it. Leads: it walks upright with its right hand held out for a light.
+/// Bows: with the light in its hand, slow and deep, 200 ticks long. Sets: it looks down for a while, bends and puts the light on the ground, see <see cref="OtterMotion.Down"/>.</summary>
+internal enum OtterAct { Stands, Runs, Eats, Seen, Held, Leads, Bows, Sets }
 
 /// <summary>Moves the bones of the otter, one tick after the other. Nothing here reaches the rules.</summary>
 internal sealed class OtterMotion
@@ -21,7 +22,10 @@ internal sealed class OtterMotion
     /// <summary>How often it bites off a piece, in ticks after it began to eat.</summary>
     public static readonly int[] Bites = [4, 26, 47];
 
-    private bool _started; private int _tick; private float _speed, _phase, _up = 1, _go, _full, _chew, _look, _nod, _turning, _hold, _fold, _lamp, _low; private readonly float[] _wave = new float[4];
+    /// <summary>When it lets go of the light, and when it stands again, in ticks after it began to set it down.</summary>
+    public const int Down = 118, Done = 150;
+
+    private bool _started; private int _tick; private float _speed, _phase, _up = 1, _go, _full, _chew, _look, _nod, _turning, _hold, _fold, _lamp, _low, _bow, _reach; private readonly float[] _wave = new float[4];
     private static float Turned(float a) => a - Round(a / Tau) * Tau;
     private static Vector3 Way(float yaw, float up) { var (s, c) = SinCos(yaw); var (h, f) = SinCos(up); return new(s * f, h, -c * f); }
     private static float Up(Vector3 a, Vector3 b) => Atan2(b.Y - a.Y, a.Z - b.Z);
@@ -35,7 +39,9 @@ internal sealed class OtterMotion
         _tick++; Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; float yaw = Atan2(face.X, -face.Z); bool jumped = !_started || Vector3.Distance(feet, Place.At) > 1.5f; _started = true;
         var moved = jumped ? default : feet - Place.At; float turned = jumped ? 0 : Turned(yaw - Place.Turn), pace = new Vector2(moved.X, moved.Z).Length() * 60, time = _tick / 60f; void To(ref float x, float want, float share) => x = jumped ? want : x + (want - x) * share;
         var ahead = Way(yaw, 0); float slope = Atan2(floor(feet + ahead * .2f).Y - floor(feet - ahead * .2f).Y, .4f); if (Abs(slope) > .7f) slope = 0; Place = (feet, yaw, jumped ? slope : Place.Slope + (slope - Place.Slope) * .2f); if (jumped) PlaceBefore = Place;
-        To(ref _speed, pace, .2f); To(ref _go, pace > .1f ? 1 : 0, .16f); To(ref _up, act == OtterAct.Runs ? 0 : 1, act == OtterAct.Runs ? .20f : .17f); To(ref _turning, turned * 60, .15f); To(ref _hold, act is OtterAct.Eats or OtterAct.Seen ? 1 : 0, .25f); To(ref _fold, act == OtterAct.Held ? 1 : 0, .16f); To(ref _lamp, act == OtterAct.Leads ? 1 : 0, .12f);
+        To(ref _speed, pace, .2f); To(ref _go, pace > .1f ? 1 : 0, .16f); To(ref _up, act == OtterAct.Runs ? 0 : 1, act == OtterAct.Runs ? .20f : .17f); To(ref _turning, turned * 60, .15f); To(ref _hold, act is OtterAct.Eats or OtterAct.Seen ? 1 : 0, .25f); To(ref _fold, act == OtterAct.Held ? 1 : 0, .16f); To(ref _lamp, act is OtterAct.Leads or OtterAct.Bows || act == OtterAct.Sets && ticks < Down + 6 ? 1 : 0, .12f);
+        // It takes its time to go down, stays there for a breath, and comes up slower still.
+        To(ref _bow, act == OtterAct.Bows ? Smooth(14, 78, ticks) * (1 - Smooth(118, 192, ticks)) : 0, .5f); To(ref _reach, act == OtterAct.Sets ? Smooth(66, 108, ticks) * (1 - Smooth(Down + 4, Done, ticks)) : 0, .5f);
         bool still = act == OtterAct.Seen; float since = 99; if (act == OtterAct.Eats) foreach (int b in Bites) if (ticks >= b) since = ticks - b;
         // Every bite fills the cheeks a little more. It chews fast, like something that must be gone soon. When it is held it chews once, stops, and swallows.
         float full = act switch { OtterAct.Eats => .35f + .65f * Bites.Count(b => ticks > b + 6) / 3f, OtterAct.Seen => 1, OtterAct.Held => ticks < 118 ? 1 : 0, _ => _full * .97f }; To(ref _full, full, act == OtterAct.Held ? .14f : .2f);
@@ -45,6 +51,7 @@ internal sealed class OtterMotion
         // Held, it looks at the river, at the sky, and last at you.
         if (act == OtterAct.Held) { float away = ticks < 40 ? 0 : ticks < 96 ? .85f : ticks < 140 ? -.70f : 0; look = float.Lerp(look, look + away, 1); if (away != 0) nod = ticks < 96 ? .10f : .45f; }
         if (act == OtterAct.Eats) { look *= .3f; nod = -.16f + (since < 9 ? -.16f * Sin(PI * since / 9) : .03f * Sin(ticks * .85f)); }
+        if (act == OtterAct.Sets) { nod = -.62f * (1 - Smooth(Down + 8, Done, ticks)) + .62f * _reach; look = -.10f; } if (act == OtterAct.Bows) { look *= 1 - _bow; nod *= 1 - _bow; }
         if (act == OtterAct.Leads) look += .25f * Sin(time * 1.7f); To(ref _look, look, still ? .5f : .13f); To(ref _nod, nod, still ? .5f : act == OtterAct.Eats ? .4f : .12f);
         float beat = _up > .5f ? MathF.Min(6.5f, pace / .36f) : pace / 1.02f; _phase = (_phase + beat / 60) % 1; To(ref _low, act == OtterAct.Eats ? 1 : 0, .15f);
         float breath = still ? 0 : Sin(time * (act == OtterAct.Held ? 13 : 8)); Solve(time, breath, gulp, still); if (jumped) Bones.CopyTo(Before.AsSpan());
@@ -58,8 +65,10 @@ internal sealed class OtterMotion
         // On four feet the back is a spring: round when the hind feet come forward, long when they push.
         float arch = run * Sin(angle), hop = run * Max(0, Cos(angle)) * .055f; float[] flat = [.18f + .75f * arch, .10f + .30f * arch, -.12f - .40f * arch, .16f - .35f * arch, -.02f - .05f * arch];
         // Eating it bows over what it has. Upright and in a hurry it leans ahead.
-        float bow = .10f * _low, lean = .16f * walk; float[] tall = [Stand[0] - bow * .3f - lean * .5f, Stand[1] - bow - lean, Stand[2] - bow * 1.6f - lean, Stand[3] - bow * 1.2f - lean * .5f + _nod * .2f - gulp * .10f, Stand[4] + _nod - gulp * .12f];
-        var at = new Vector3[6]; at[0] = Vector3.Lerp(new(0, .135f + hop - .02f * arch, .165f), Root + new Vector3(waddle * .012f, .012f * _go * Abs(Cos(angle)), 0), up); var lean_ = new float[5];
+        float deep = _bow + 1.02f * _reach, bow = .10f * _low, lean = .16f * walk; float[] tall = [Stand[0] - bow * .3f - lean * .5f, Stand[1] - bow - lean, Stand[2] - bow * 1.6f - lean, Stand[3] - bow * 1.2f - lean * .5f + _nod * .2f - gulp * .10f, Stand[4] + _nod - gulp * .12f];
+        // A deep bow begins in the hips and ends with the hat.
+        for (int i = 0; i < 5; i++) tall[i] -= deep * (i switch { 0 => .42f, 1 => 1.02f, 2 => 1.38f, 3 => 1.62f, _ => .92f });
+        var at = new Vector3[6]; at[0] = Vector3.Lerp(new(0, .135f + hop - .02f * arch, .165f), Root + new Vector3(waddle * .012f, .012f * _go * Abs(Cos(angle)) + .030f * deep, .050f * deep), up); var lean_ = new float[5];
         for (int i = 0; i < 5; i++)
         {
             float a = float.Lerp(flat[i], tall[i], up), yaw = i == 4 ? _look : i == 3 ? _look * .45f : bend * (i - 1) * four; var way = Way(0, a); if (i >= 3) { float level = Cos(a); way = Way(yaw, a); if (i == 3 && up > .5f) way = Vector3.Normalize(Way(0, a) + new Vector3(Sin(_look) * .10f, 0, 0)); } else way = Vector3.Normalize(way + new Vector3(yaw * four, 0, 0));
@@ -104,6 +113,8 @@ internal sealed class OtterMotion
             wrist = Vector3.Lerp(wrist, mouth + new Vector3(to * .025f, -.010f - .004f * _low, .012f), hold); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-to * .55f, .45f, -.75f), hold)); curl = float.Lerp(curl, 1.0f, hold); palm = Vector3.Normalize(Vector3.Lerp(palm, new(.45f, to * .8f, 0), hold));
             var belly = at[2] + new Vector3(to * .036f, -.004f, -.082f); wrist = Vector3.Lerp(wrist, belly + new Vector3(0, .004f * Sin(time * 5 + s * 2), -.002f * s), fold); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-to * 1, -.10f + .25f * s, -.12f), fold)); curl = float.Lerp(curl, .55f, fold); palm = Vector3.Normalize(Vector3.Lerp(palm, new(.15f, to * -.9f, 0), fold));
             wrist = Vector3.Lerp(wrist, shoulder + new Vector3(.030f, .010f + .006f * waddle, -.112f), lamp); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-.1f, .25f, -1), lamp)); curl = float.Lerp(curl, 1.25f, lamp);
+            // Bowing it holds the light aside, setting it down it reaches as far as it can.
+            if (lamp > 0) { wrist = Vector3.Lerp(wrist, new(.135f, .185f, -.085f), _bow * lamp); wrist = Vector3.Lerp(wrist, new(.060f, .055f + .10f * (1 - _reach), -.200f), Smooth(0, 1, _reach)); }
             Two(Arm + s * 4, shoulder, ref wrist, Fores, Vector3.Lerp(new Vector3(to * .25f, .1f, 1), new Vector3(to * .8f, -.7f, .4f), up)); float a = Vector3.Distance(Fores[2], Fores[3]), b = Vector3.Distance(Fores[3], Fores[4]); var knuckles = wrist + fingers * a; var hand = DogBody.Frame(wrist, knuckles, palm); Set(Arm + s * 4 + 2, hand, Vector3.One);
             // The fingers close toward the palm, which is below.
             Set(Arm + s * 4 + 3, (knuckles, Quaternion.Normalize(hand.Turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -curl))), Vector3.One);
@@ -137,7 +148,7 @@ internal sealed class OtterMotion
 internal sealed class OtterSight(OtterMotion motion)
 {
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[Levels.Length];
-    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(DogLook.Rig("hounds_otter_" + Levels[level].Name).Parts, Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
+    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
     private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)

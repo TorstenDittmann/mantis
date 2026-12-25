@@ -33,6 +33,10 @@ public partial class GpuHost
     /// <summary>Extra bytes for compact lists, temporary masks, indirect arguments and hierarchical depth.</summary>
     public long ResidentScratchBytes { get; private set; }
 
+    /// <summary>Bytes of the shared buffers that the last frame made for resident pages. Making a large one can take
+    /// milliseconds, so expect zero during play and look here when a frame takes long.</summary>
+    public long ResidentAllocatedBytes { get; private set; }
+
     // -1 is the main camera. Sun maps use 0..3 and local tiles start at 4.
     private const int MainView = -1;
     private sealed class ResidentTarget(Batch batch, int view, Instance[] instances)
@@ -89,7 +93,7 @@ public partial class GpuHost
         _colorPages.Clear();
         IndirectDrawCalls = ShadowIndirectDrawCalls = 0;
         HierarchicalDepthActive = false;
-        ResidentCandidates = ResidentScratchBytes = 0;
+        ResidentCandidates = ResidentScratchBytes = ResidentAllocatedBytes = 0;
         ShadowScratchBytes = ShadowCandidates = 0;
         ResidentVisible = ShadowVisible = null;
     }

@@ -35,8 +35,8 @@ static class Seasons
         // Rain on leaves and earth, and drops from an eave for whoever stands under one.
         book.Wide("bed_rain", d => Wide(87781, 30, 66, 30, x => x.High(170).Low(8000)).Calm(-28, 2.4, .05, .6).Weave(3), -26, 2);
         book.Bed("bed_eaves", 1, d => { var x = T(240079, .2, 13.4).High(200); return new Stereo(x, (double[])x.Clone()).Weave(1).L; }, -26, 3);
-        book.Bed("bed_shore", 1, d => { var x = T(587248, 17, 56).High(60).Low(7000); return new Stereo(x, (double[])x.Clone()).Weave(4).L; }, -22, 2);
+        book.Bed("bed_shore", 1, d => { var x = T(587248, 17, 34).High(60).Low(7000); return new Stereo(x, (double[])x.Clone()).Weave(4).L; }, -22, 2);
         // Bamboo that knocks against bamboo.
-        book.Bed("bed_bamboo", 1, d => { var x = T(67046, .3, 33).High(150).Low(6000).Speed(.8); return new Stereo(x, (double[])x.Clone()).Weave(1.5).L; }, -24, 2);
+        book.Bed("bed_bamboo", 1, d => { var x = T(67046, .3, 24).High(150).Low(6000).Speed(.8); return new Stereo(x, (double[])x.Clone()).Weave(1.5).L; }, -24, 2);
     }
 }

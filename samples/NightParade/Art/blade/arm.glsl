@@ -49,7 +49,14 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_CLOTH
     // Dyed twelve times and washed a hundred: nearly black in the folds, and pale where it rubs.
     float faded = clamp(.30 * broad + .22 * fine + .75 * edge + .10 * paint - .12, 0., 1.); color = mix(vec3(.0050, .0088, .0205), vec3(.034, .056, .098), faded) * mix(.62, 1.30, light * .5) * mix(.55, 1.12, form.b); color *= mix(1., .45, hollow); color *= 1. + .55 * pow(1. - facing, 3.); rough = .90;
-    float e = sewn(p, paint); vec3 cotton = vec3(.56, .53, .46) * mix(.72, 1.05, fine) * mix(1., .62, smoothstep(.55, .8, broad)) * mix(.75, 1., open); color = mix(color * (1. - .25 * e), cotton, smoothstep(.35, .75, e) * .92);
+#ifdef MATERIAL_COAT
+    // The coat over it: brown from the juice of green persimmons, which also keeps out the rain. It is worn pale at the hem, and there two rows of thread run around.
+    float old = smoothstep(.05, .0, p.z) * .35, dye = clamp(.42 * broad + .30 * fine + .45 * edge + old - .10, 0., 1.); color = mix(vec3(.0150, .0098, .0062), vec3(.094, .058, .032), dye) * mix(.60, 1.32, light * .5) * mix(.55, 1.12, form.b); color *= mix(1., .55, hollow); color *= 1. + .45 * pow(1. - facing, 3.); s.translucency = vec3(.016, .008, .004);
+    float around_ = atan(p.x, p.y) * .075, e = max(stitch(vec2(abs(p.z - .010), around_), .0068, .00062), stitch(vec2(abs(p.z - .0165), around_ + .0034), .0068, .00062)) * .9;
+#else
+    float e = sewn(p, paint);
+#endif
+    vec3 cotton = vec3(.56, .53, .46) * mix(.72, 1.05, fine) * mix(1., .62, smoothstep(.55, .8, broad)) * mix(.75, 1., open); color = mix(color * (1. - .25 * e), cotton, smoothstep(.35, .75, e) * .92);
     bumped = normalize(bumped - (dFdx(e) * cross(dFdy(i.position), n) + dFdy(e) * cross(n, dFdx(i.position))) * .00035 / max(abs(dot(cross(dFdx(i.position), dFdy(i.position)), n)), 1e-12) * sign(dot(cross(dFdx(i.position), dFdy(i.position)), n)));
 #elif defined(MATERIAL_CORD)
     // Silk cord, dyed with safflower and madder. It is the only red the hunter wears.

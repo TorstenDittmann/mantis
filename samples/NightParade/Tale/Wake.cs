@@ -30,6 +30,8 @@ internal sealed class Wake : Hunt
         /// <summary>From 0 to 1: how sure somebody is that there is a face that ought not to be there.</summary>
         public float Doubt; public int Saw = -1, Told = -1; public bool Sits = sits;
         public bool Knows => Saw >= 0;
+        /// <summary>For the picture: something stands on the hands, how far the back is bent, and how far the cloth has slipped from the neck.</summary>
+        public bool Holds; public float Bow, Slip;
         /// <summary>The way home, point by point, and how long until one gets up for it. Behind its last point is a door.</summary>
         public readonly Queue<Vector3> Home = []; public float Hurry = 1; public int Stays; public bool Gone; private int _way;
         public void Tick()
