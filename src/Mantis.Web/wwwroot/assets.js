@@ -17,29 +17,95 @@ async function check(bytes, file) {
     if (!file.startsWith(name + '.')) throw new Error('It is damaged.');
 }
 
+// Collect a body of a known size.
+async function collect(response, size, received) {
+    if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+    const bytes = new Uint8Array(size), reader = response.body.getReader();
+    let at = 0;
+    for (let part; !(part = await reader.read()).done; received?.(at)) {
+        if (at + part.value.length > size) throw new Error('It has the wrong size.');
+        bytes.set(part.value, at);
+        at += part.value.length;
+    }
+    if (at !== size) throw new Error('It has the wrong size.');
+    return bytes;
+}
+
+// Many hosts limit the size of a site, so a large game can leave files with other sites. `address` names a JSON file
+// that lists the files of each. Such a site has a page that reads its own files and hands them over, since its host
+// may not let other sites fetch them. That page says 'mantis-store' once it listens.
+function openStores(address) {
+    const homes = new Map(), frames = new Map();
+    const listed = (async () => {
+        const response = await fetch(address, { cache: 'force-cache', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(`The list of stores is unavailable. The server answered ${response.status}.`);
+        for (const [home, files] of Object.entries(await response.json())) for (const file of files) homes.set(file, home);
+    })();
+    // Every download waits for the list and reports its failure.
+    listed.catch(() => {});
+
+    function open(home) {
+        const known = frames.get(home);
+        if (known) return known;
+        const frame = document.createElement('iframe');
+        const opened = new Promise((resolve, reject) => {
+            const late = setTimeout(() => reject(new Error('Its site does not answer.')), 60000);
+            addEventListener('message', function hear({ source, data }) {
+                if (source !== frame.contentWindow || data !== 'mantis-store') return;
+                clearTimeout(late);
+                removeEventListener('message', hear);
+                resolve(frame.contentWindow);
+            });
+        });
+        opened.catch(() => { frames.delete(home); frame.remove(); });
+        frames.set(home, opened);
+        frame.hidden = true;
+        frame.src = home;
+        document.body.append(frame);
+        return opened;
+    }
+
+    return {
+        async home(file) {
+            await listed;
+            return homes.get(file);
+        },
+        async read(home, { file, bytes }, { again, received, signal }) {
+            const page = await open(home), { port1: port, port2: other } = new MessageChannel();
+            return await new Promise((resolve, reject) => {
+                const stop = () => { port.postMessage('stop'); reject(signal.reason); };
+                port.onmessage = ({ data }) => {
+                    if (data.at !== undefined) return received?.(data.at);
+                    signal?.removeEventListener('abort', stop);
+                    port.close();
+                    if (data.error) reject(new Error(data.error)); else resolve(data.bytes);
+                };
+                if (signal?.aborted) return stop();
+                signal?.addEventListener('abort', stop, { once: true });
+                page.postMessage({ file, bytes, again }, new URL(home).origin, [other]);
+            });
+        }
+    };
+}
+
 /**
  * Start downloading the index and the core files. `site` is the index's address and `count(file, loaded, total)`
- * receives the bytes of each core file, first with 0 loaded. `core` resolves once the game can start.
+ * receives the bytes of each core file, first with 0 loaded. `core` resolves once the game can start. `lent` is the
+ * address of the list of files that other sites hold, if there are any.
  */
-export function openAssets(site, count) {
+export function openAssets(site, count, lent) {
     const status = { files: 0, bytes: 0, textures: { expected: 0, applied: 0, missed: 0 } };
+    const stores = lent && openStores(lent);
 
     // A damaged or missing download gets one more try past the cache.
     async function download(entry, name, { received, signal, priority } = {}) {
         for (let attempt = 0; ; attempt++) {
             try {
                 received?.(0);
-                const response = await fetch(new URL(entry.file, site),
-                    { cache: attempt ? 'reload' : 'force-cache', credentials: 'same-origin', signal, priority });
-                if (!response.ok) throw new Error(`The server answered ${response.status}.`);
-                const bytes = new Uint8Array(entry.bytes), reader = response.body.getReader();
-                let at = 0;
-                for (let part; !(part = await reader.read()).done; received?.(at)) {
-                    if (at + part.value.length > bytes.length) throw new Error('It has the wrong size.');
-                    bytes.set(part.value, at);
-                    at += part.value.length;
-                }
-                if (at !== bytes.length) throw new Error('It has the wrong size.');
+                const home = await stores?.home(entry.file);
+                const bytes = home ? await stores.read(home, entry, { again: attempt > 0, received, signal }) : await collect(
+                    await fetch(new URL(entry.file, site), { cache: attempt ? 'reload' : 'force-cache', credentials: 'same-origin', signal, priority }),
+                    entry.bytes, received);
                 await check(bytes, entry.file);
                 const data = entry.gzip ? await inflate(bytes, entry.size) : bytes;
                 status.files++;

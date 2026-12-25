@@ -562,6 +562,7 @@ const downloads = {
 
 // Exports with separate assets name their index in the page. Their files download beside the runtime.
 const site = $('meta[name=mantis-assets]')?.content;
+const stores = $('meta[name=mantis-stores]')?.content;
 let assets = null;
 
 // Upload and compile what the game says it will show, so its first appearance does not stall play.
@@ -702,7 +703,7 @@ async function start() {
             const opened = openAssets(new URL(site, document.baseURI), (file, loaded, total) => {
                 if (!known) known = true, downloads.unknown--;
                 downloads.set('assets/' + file, loaded, total);
-            });
+            }, stores && new URL(stores, document.baseURI));
             await opened.core;
             return opened;
         })();
