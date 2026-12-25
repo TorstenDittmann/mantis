@@ -39,7 +39,7 @@ internal sealed class Parting : Hunt
         private static IReadOnlyList<Vector3> Way(int road) => road == 4 ? Pass_.Value : road == 3 ? Coast_.Value : Isle.Beds.ElementAt(road);
         public float Long { get { float s = 0; for (int i = 1; i < Road.Count; i++) s += Far(Road[i - 1], Road[i]); return s; } }
         /// <summary>Metres along his road, how long he has stood and waited, and how long somebody has walked beside him.</summary>
-        public float S; public int Waited, Beside, Behind; public bool Goes, Gone; public float Pace = 1.45f;
+        public float S; public int Waited, Beside, Behind; public bool Goes, Gone, Left; public float Pace = 1.45f, Went;
         /// <summary>The cushion in the shop: he looks out into the street.</summary>
         public Vector3 Seat { get { var (h, at) = Homes.Momiji.Tea; return at.On(shop * Townhouse.Ken - h.X + seat, Townhouse.Raised + .05f, h.Z - back); } }
         public Vector3 Along(float s)
@@ -52,7 +52,7 @@ internal sealed class Parting : Hunt
     }
     internal sealed class Now
     {
-        public readonly Man Tokuji = new("tokuji", 4, 1, .52f, 1.02f), Genpachi = new("genpachi", 3, 2, 1.47f, 1.34f); public bool Sit, Ask, Quiet; public float Hush; public string With = ""; public float Clock = -1; public int Pick = -1, Stuck, Aside, Ticks; public Vector3 Was;
+        public readonly Man Tokuji = new("tokuji", 4, 1, .52f, 1.02f), Genpachi = new("genpachi", 3, 2, 1.47f, 1.34f); public bool Sit, Ask, Quiet; public float Hush, Fall; public string With = ""; public float Clock = -1; public int Pick = -1, Stuck, Aside, Ticks; public Vector3 Was;
         public Man[] Men => [Tokuji, Genpachi]; public Man Other(Man m) => m == Tokuji ? Genpachi : Tokuji;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -115,7 +115,7 @@ internal sealed class Parting : Hunt
     {
         var n = Of(w); var m = coast ? n.Genpachi : n.Tokuji; n.With = m.Id; n.Other(m).Gone |= n.Other(m).S == 0;
         if (m.S < from - 20 || Far(m.Body.Feet, w.Hunter.Feet) > 200) { m.S = Math.Clamp(m.Of(w.Hunter.Feet) + 3, from, to); m.Body.Feet = m.Body.Before = m.Along(m.S); m.Body.Ahead = Unit(Flat(m.Along(m.S + 2) - m.Body.Feet)); }
-        m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Body.Bow = 0; return m;
+        m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Body.Bow = 0; if (coast && m.S > Drops + 40) n.Fall = 1; return m;
     }
     /// <summary>He stands still and looks at something, for so many ticks.</summary>
     private static Func<bool> Stands(Man m, Func<Vector3> at, int ticks) { m.Goes = false; int t = 0; return () => { m.Body.Goal = null; m.Body.Look = at(); if (++t < ticks) return false; m.Goes = true; return true; }; }
@@ -200,6 +200,8 @@ internal sealed class Parting : Hunt
 
     /// <summary>How much of the rain has stopped, from 0 to 1. It is quiet for as long as the two of them stand there, and a little longer.</summary>
     internal static float Hushed(ProjectGame w) => Offered(w) && Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Hush) : 0;
+    /// <summary>With him it begins to rain where he holds out his hand, whatever the day had in mind.</summary>
+    internal static float Falls(ProjectGame w) => Offered(w) && Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Fall) : 0;
     /// <summary>From where it knocks: out on the water, and nearer each time.</summary>
     private static Vector3 Out(ProjectGame w, float far) => w.Hunter.Feet + Scale(Unit(Flat(Coast.Amagaura.On(0, 0, 60) - w.Hunter.Feet)), far) + new Vector3(0, .5f, 0);
 
@@ -266,7 +268,7 @@ internal sealed class Parting : Hunt
     /// <summary>One tick for both, also when nothing runs: they sit in the shop by day, and on the road they go on when the story has ended.</summary>
     internal static void Walk(ProjectGame w)
     {
-        Returns(w); if (!Offered(w) || w.Chapter != Chapter.Free) return; var n = Of(w); n.Ticks++; var h = w.Hunter; n.Hush = Math.Clamp(n.Hush + (n.Quiet && w.Running is Parting ? 1 : -1) / 300f, 0, 1);
+        Returns(w); if (!Offered(w) || w.Chapter != Chapter.Free) return; var n = Of(w); n.Ticks++; var h = w.Hunter; n.Hush = Math.Clamp(n.Hush + (n.Quiet && w.Running is Parting ? 1 / 110f : -1 / 300f), 0, 1); n.Fall = Math.Clamp(n.Fall + (w.Running is Parting && w.Fact("roads.first") == "genpachi" && n.Genpachi.S > Drops - 6 ? 1 : -1) / 900f, 0, 1);
         if (w.Fact("roads.sat") == "" && w.Hour > 18.6f && w.Fact("hunt.home") == "none") w.Facts["roads.sat"] = "1";
         bool sits = w.Running is not Parting && Sits(w);
         if (sits) foreach (var m in n.Men) { var b = m.Body; b.Sits = true; b.Feet = b.Before = m.Seat; b.Ahead = Wake.Across; b.Look = m == n.Tokuji ? Far(h.Feet, b.Feet) < 7 ? h.Feet : Wake.On(3, 0) : n.Ticks % 900 > 760 ? b.Feet + Scale(b.Ahead, 9) + new Vector3(0, 9, 0) : default; b.Does = m == n.Genpachi ? Folk.Work.Mends : Folk.Work.None; }
@@ -285,11 +287,14 @@ internal sealed class Parting : Hunt
                         if (out_ && w.Running is Parting && w.Hour < Dusk(m)) w.Hour += step * (Dusk(m) - w.Hour) / MathF.Max(20, Arrives(m) - m.S);
                     }
                     b.Goal = m.Along(m.S + .8f); b.Look = m.Along(m.S + 6);
+                    // While he counts he looks at each of them, once on this side and once on that one.
+                    if (out_ && w.Running is Parting && w.Fact("hunt.roads") == "forty" && m.S < Counts - 4) { var here = b.Feet + Scale(b.Ahead, 1.6f); int side = n.Ticks / 50 % 2; b.Look = Pass.Forty.Men.Where((_, i) => i % 4 / 2 == side).MinBy(p => Far(p.Feet, here)).Feet is var next && Far(next, here) < 9 ? next : b.Look; }
                 }
                 // Whoever is left standing goes home alone. Nothing holds a player to the road.
                 m.Behind = holds && out_ ? m.Behind + 1 : 0; if (m.Behind > 60 * 25 && w.Running is Parting) { w.Facts["roads.left"] = m.Id; w.Finish(Verdict.None); }
             }
-            b.Tick(); if (alone ? m.S > Lost || near > 95 : w.Running == null && w.Fact("roads.first") != "" && (near > 60 || m.S > Arrives(m) - 1)) m.Gone = true; if (n.With == "" && (m.S > Lost || near > 95)) m.Gone = true;
+            b.Tick(); m.Went += Far(b.Before, b.Feet); if (m.Went > .66f) { m.Went = 0; m.Left = !m.Left; Hounds.Snowed.Of(w).Foot(w, b.Feet, b.Ahead, m.Left, 1.04f); }
+            if (alone ? m.S > Lost || near > 95 : w.Running == null && w.Fact("roads.first") != "" && (near > 60 || m.S > Arrives(m) - 1)) m.Gone = true; if (n.With == "" && (m.S > Lost || near > 95)) m.Gone = true;
             m.Beside = near < 8 && m.Of(h.Feet) > 20 ? m.Beside + 1 : 0; if (n.With == "" && m.Beside > 100) { n.With = m.Id; if (w.Fact("dog.with") == m.Id) { w.Dog.Lent = null; w.Facts.Remove("dog.with"); w.Dog.Go(Dogs.Heel); } }
         }
     }

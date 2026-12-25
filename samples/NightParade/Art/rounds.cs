@@ -243,18 +243,19 @@ if (args is ["men"])
     }
     // The whole road to Yunomori: three answers, somebody who turns back halfway, and the dog that comes home.
     foreach (string how in new[] { "forty", "more", "silent", "leaves", "said", "called", "kept" })
-    {
+    { bool wet = false, dry = false;
         var w = new ProjectGame { Staged = "hunt:roads@6.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(5, 4); string said = "", step = "", tells = ""; int end = 0, dog = 0, quiet = 0, last = 0, still = 0; float most = 0; System.Numerics.Vector3 was = default;
         for (int i = 0; i < 60 * 3600; i++)
         {
             var n = MantisProject.Tale.Parting.Of(w); n.Pick = w.Fact("roads.first") == "" ? how == "more" ? 2 : how is "said" or "called" or "kept" ? 1 : 0 : how switch { "more" or "called" => 1, "silent" or "kept" => 2, _ => 0 };
             bool stays = end > 0 || how == "leaves" && w.Fact("hunt.roads") == "snow"; w.StepCommand(stays ? default : MantisProject.Hunt.Of("roads")!.Guide(w, random, .5f)); most = MathF.Max(most, Exact.Far(w.Dog.Feet, w.Hunter.Feet) * (w.Dog.Mood.ToString() == "Away" ? 0 : 1));
             if (Exact.Far(was, w.Hunter.Feet) < .004f && end == 0) still++; was = w.Hunter.Feet; if (w.Fact("hunt.roads") != step) { step = w.Fact("hunt.roads"); tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h step {step} at {MathF.Max(n.Tokuji.S, n.Genpachi.S):F0} m, rain {MantisProject.Skies.Air.Over(w, w.Hunter.Feet).Rain:F2}"; }
-            if (w.VoiceTicks > 0 && w.Voice != said) { said = w.Voice; quiet = Math.Max(quiet, i - last); last = i; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h {said}"; }
+            if (w.VoiceTicks > 0 && w.Voice != said) { said = w.Voice; quiet = Math.Max(quiet, i - last); last = i; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h {said} rain {MantisProject.Skies.Air.Over(w, w.Hunter.Feet).Rain:F2}"; }
+            if (step == "marsh" && MantisProject.Skies.Air.Over(w, w.Hunter.Feet).Rain is var falls) { if (falls > .5f) wet = true; if (wet && falls < .01f) dry = true; }
             if (end == 0 && w.Running == null && i > 600) end = i; if (end > 0 && dog == 0 && w.Fact("dog.with") == "" && how == "more") dog = i; if (dog > 0 && i > dog + 60 * 30) break; if (end > 0 && i > end + 60 * (how == "more" ? 3000 : 20)) break;
         }
-        bool right = end > 0 && (how == "leaves" ? w.Fact("roads.left") == "tokuji" && w.Fact("roads.end") == "" : how is "said" or "called" or "kept" ? w.Fact("roads.hears") == how && w.Fact("roads.end") == "amagaura" : w.Fact("roads.count") == how && w.Fact("roads.end") == "yunomori") && (how != "more" || dog > 0 && w.Dog.Mood.ToString() != "Away" && Exact.Far(w.Dog.Feet, w.Hunter.Feet) < 6); if (!right) bad++;
-        Console.WriteLine($"{(right ? "yes" : "NO ")} road, {how}: over after {end / 60} s at {w.Hour:F1}h, stood {still / 60} s, longest without a word {quiet / 60} s, dog back after {(dog - end) / 60} s ({w.Dog.Mood}, {Exact.Far(w.Dog.Feet, w.Hunter.Feet):F0} m), hat {w.Fact("forty.off")}, {string.Join(" ", MantisProject.Tale.Parting.Of(w).Men.Select(m => $"{m.Id} {m.S:F0}/{m.Long:F0} m at {m.Body.Feet:F1}"))} you {w.Hunter.Feet:F1}, bench {MantisProject.Coast.Amagaura.In(0, 0, 4.5f):F0} pier {MantisProject.Coast.Amagaura.On(0,0,0):F0}{tells}");
+        bool right = end > 0 && (how == "leaves" ? w.Fact("roads.left") == "tokuji" && w.Fact("roads.end") == "" : how is "said" or "called" or "kept" ? w.Fact("roads.hears") == how && w.Fact("roads.end") == "amagaura" && wet && dry : w.Fact("roads.count") == how && w.Fact("roads.end") == "yunomori") && (how != "more" || dog > 0 && w.Dog.Mood.ToString() != "Away" && Exact.Far(w.Dog.Feet, w.Hunter.Feet) < 6); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} road, {how}: over after {end / 60} s at {w.Hour:F1}h, stood {still / 60} s, longest without a word {quiet / 60} s, dog back after {(dog - end) / 60} s ({w.Dog.Mood}, {Exact.Far(w.Dog.Feet, w.Hunter.Feet):F0} m), hat {w.Fact("forty.off")}{tells}");
     }
     // Saved in the middle of it, and loaded on another day: the morning begins again on the street, or it is over and stays over.
     const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
