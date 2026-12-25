@@ -30,7 +30,7 @@ public sealed partial class ProjectGame
     internal Place? Arrived { get; private set; }
     internal long ArrivedAt { get; private set; }
     /// <summary>Whether something kneels and waits for its ending.</summary>
-    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true;
+    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Pass.Winter.Asks(this);
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
     private int _stage;
@@ -81,11 +81,11 @@ public sealed partial class ProjectGame
     private void Wander()
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
-        Pass.Wolves.Step(this); Homes.ColdSmithy.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
+        Pass.Wolves.Step(this); Homes.Outlying.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
-        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.ShutGate.Tick(this);
+        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.Winter.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
         if (Since % 10 == 0)
         {
@@ -113,7 +113,7 @@ public sealed partial class ProjectGame
         if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
         foreach (var h in Island.Wayside.Handles(this)) Try(h);
-        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.ShutGate.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h);
+        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.Winter.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h);
@@ -202,8 +202,8 @@ public sealed partial class ProjectGame
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; if (words.Length > 2 && words[2] == "eel") Facts["trap.eel"] = "mine"; else if (words.Length > 2) foreach (string fact in words[2].Split('+')) if (fact.Split('=') is [var name, var value]) Facts[name] = value; break;
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { Facts["sandals"] = "1"; at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words is [_, _, "morning"]) { Facts["otama.face"] = "1"; Facts["trap.eel"] = "mine"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Pass.ColdWater && words is [_, _, "after", ..]) { (Facts["water.end"], Facts["water.name"], Facts["water.sign.comb"]) = (words.Length > 3 ? words[3] : "settled", "tsurara", "1"); at = Pass.BathYard.Stand(-2.6f, -4.9f); var to = Pass.BathYard.Stand(-6, -9) - at; yaw = Math.Atan2(-to.X, -to.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "foxgate": at = Isle.Of("foxgate").At + new Vector3(0, 0, 14); Facts["fox.end"] = words[1]; break;
-            // skiff:lent at the end of the pier, skiff:out in the boat at the end of its rope, skiff:wet with water in it.
-            case "skiff": at = Coast.Skiff.Landing; var bay = Coast.Amagaura.On(0, 0, 9) - at; yaw = Math.Atan2(-bay.X, -bay.Z); Facts["coast.boat"] = words[1]; break;
+            // skiff:lent at the end of the pier, skiff:out in the boat at the end of its rope, skiff:wet with water in it. A third word is the ladle one has: skiff:out:whole, skiff:out:open.
+            case "skiff": at = Coast.Skiff.Landing; var bay = Coast.Amagaura.On(0, 0, 9) - at; yaw = Math.Atan2(-bay.X, -bay.Z); Facts["coast.boat"] = words[1]; Facts["coast.lent"] = "1"; if (words.Length > 2) Facts["coast.ladle"] = words[2]; break;
             case "whiteout": at = Hounds.WhiteoutGuide.Start; yaw = Hounds.WhiteoutGuide.Yaw; Hounds.WhiteoutGuide.Facts(this, words[1]); break;
             case "coldfire": at = Hounds.ColdfireGuide.Start; yaw = Hounds.ColdfireGuide.Yaw; Hounds.ColdfireGuide.Facts(this, words[1]); break;
             case "vixen": at = Hounds.KuzuhaGuide.Start; yaw = Hounds.KuzuhaGuide.Yaw; Facts["fox"] = "met"; break;

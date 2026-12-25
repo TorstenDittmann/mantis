@@ -32,7 +32,7 @@ internal static class Voices
         if (w.Asides.Voice(text) is { } tree) return tree;
         if (Tale.Evening.Voice(w, text) is { } bather) return bather;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
-        if (Homes.ColdSmithy.Voice(w, text) is { } shut) return shut;
+        if (Homes.Outlying.Voice(w, text) is { } shut) return shut;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
         // The first words of the game come through the wall of the litter, from the one who carries its front corner.
         if (w.Hunter.Seated && text.Contains("says a bearer")) return w.Hunter.Eyes + Scale(w.Hunter.Ahead, .9f) + Scale(Right(w.Hunter.Ahead), .8f) + new Vector3(0, .35f, 0);
