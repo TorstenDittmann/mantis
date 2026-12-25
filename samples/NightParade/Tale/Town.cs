@@ -12,11 +12,13 @@ namespace MantisProject.Tale;
 internal static class Town
 {
     /// <summary>Points of the street, in the measures of <see cref="Wake.On"/>: along it into the town, and to the right.</summary>
-    public static Vector3 Board(float along = 0, float up = 1.45f) => Wake.On(12.5f + along, 3.0f, up);
-    public static Vector3 Suma => Wake.On(16.5f, -3.5f);
-    public static Vector3 Head => Wake.On(31, 3.6f);
-    public static Vector3 Tea => Wake.On(11, 3.2f);
-    public static Vector3 Smith => Wake.On(-13.5f, 3.2f);
+    public static Vector3 Board(float along = 0, float up = 1.45f) => Wake.On(13.3f + along, 4.6f, up);
+    public static Vector3 Suma => Wake.On(2.6f, -4.1f);
+    public static Vector3 Head => Wake.On(38.5f, -1.6f);
+    public static Vector3 Tea => Wake.On(9.6f, 4.0f);
+    public static Vector3 Smith => Wake.On(-27, -3.6f);
+    /// <summary>The way out of the door of Granny Suma, or of the headman, whose house closes the street.</summary>
+    public static Vector3 Out(bool suma) => suma ? Right(Wake.Along) : Scale(Wake.Along, -1);
 
     public static int Mon(ProjectGame w) => int.TryParse(w.Fact("mon"), out int m) ? m : 0;
     /// <summary>Coins come or go. One can owe, and somebody writes it under a table.</summary>
@@ -48,7 +50,7 @@ internal static class Town
             if (Mon(g) < 30) { g.Speak("“Steel can wait,” says the smith. “It is better at it than we are.”", 220); return; }
             Pay(g, -30); g.Facts["ground"] = "1"; g.Hour += .5f; g.Cue("block", Smith, .5f); g.Speak("He holds it to his ear afterwards, and nods. “Now it says one thing at a time.”", 260);
         }) { Reach = 2.4f };
-        if (w.Running == null && w.Hour is > 5.5f and < 18) yield return new("tea.bed", Wake.On(10, 3.4f, 1.0f), "Sleep until the evening, five mon", g =>
+        if (w.Running == null && w.Hour is > 5.5f and < 18) yield return new("tea.bed", Wake.On(4.6f, 4.4f, 1.0f), "Sleep until the evening, five mon", g =>
         {
             bool owes = Mon(g) < 5; Pay(g, -5); g.Hour = 18.6f; g.Hunter.Health = 100; g.Facts["slept"] = "1"; g.Speak(owes ? "She writes it under the table, with chalk." : "Two mats, a window to the mountain, and a bowl for the dog that was already there.", 260);
         }) { Reach = 2.4f };
@@ -79,7 +81,7 @@ internal sealed class Homecoming : Hunt
 
     private static IEnumerable<Func<bool>> Street(ProjectGame w)
     {
-        var n = Of(w); var old = n.Old = new("oyuki", 0, 0, false); old.Feet = old.Before = Wake.On(14.2f, -1.2f); old.Look = Town.Suma; old.Ahead = Unit(Flat(Town.Suma - old.Feet)); int t = 0;
+        var n = Of(w); var old = n.Old = new("oyuki", 0, 0, false); old.Feet = old.Before = Wake.On(12, -1.2f); old.Look = Town.Suma; old.Ahead = Unit(Flat(Town.Suma - old.Feet)); int t = 0;
         yield return () => n.With; n.Trail.Clear(); w.Facts["met.oyuki"] = "1"; w.Speak("“They paid me with a comb,” she says. “Where does one go with a comb?”", 280);
         // On the way she says one thing. It depends on how the night ended.
         yield return () => n.Door != "" || ++t > 420 && Far(old.Feet, w.Hunter.Feet) < 5;
@@ -91,7 +93,7 @@ internal sealed class Homecoming : Hunt
             if (road) { old.Goal = null; old.Look = w.Hunter.Feet; w.Speak("“Yes,” she says. “I thought so too.” She walks on alone, and not slowly.", 330); old.Goal = Wake.Lantern; t = 0; yield return () => ++t > 900 || Far(old.Feet, w.Hunter.Feet) > 25; }
             w.Finish(Verdict.None); yield break;
         }
-        n.With = false; bool friend = n.Door == "suma"; var door = friend ? Town.Suma : Town.Head; var street = Unit(Flat(Wake.On(friend ? 16.5f : 31, 0) - door)); old.Goal = Ground.On(door + Scale(street, 1.3f)); old.Look = door;
+        n.With = false; bool friend = n.Door == "suma"; var door = friend ? Town.Suma : Town.Head; var street = Town.Out(friend); old.Goal = Ground.On(door + Scale(street, 1.3f)); old.Look = door;
         t = 0; yield return () => ++t > 170; var o = n.Other = new(friend ? "suma" : "tadasuke", 0, 0, false); o.Feet = o.Before = door; o.Ahead = street; o.Look = old.Feet; w.Cue("door", door, .7f);
         if (friend)
         {
