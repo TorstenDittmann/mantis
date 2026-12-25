@@ -1,0 +1,56 @@
+// The balls stand still in the head, and only the iris turns, so what the lids shade stays shaded. The coordinates are the direction from the middle of the
+// ball. The instance holds where she looks: to her left and up, in radians, then how far the upper lid has come down, and how wet the eye is.
+
+vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
+    vec3 a = dFdx(p), b = dFdy(p);
+    vec2 c = dFdx(uv), d = dFdy(uv);
+    vec3 u = cross(b, n) * c.x + cross(n, a) * d.x, v = cross(b, n) * c.y + cross(n, a) * d.y;
+    float hand = dot(a, cross(b, n)) < 0. ? -1. : 1.;
+    return normalize(n - hand * (normalize(u + 1e-12) * slope.x + normalize(v + 1e-12) * slope.y));
+}
+
+void surface(inout Surface s, SurfaceInput i) {
+    vec2 w = i.uv * 2. - 1.;
+    // The axes of the head, found from how the coordinates run over the ball.
+    vec3 pa = dFdx(i.position), pb = dFdy(i.position), n = normalize(i.normal);
+    vec2 c = dFdx(w), d = dFdy(w);
+    float hand = dot(pa, cross(pb, n)) < 0. ? -1. : 1.;
+    vec3 X = hand * normalize(cross(pb, n) * c.x + cross(n, pa) * d.x + 1e-9), Y = hand * normalize(cross(pb, n) * c.y + cross(n, pa) * d.y + 1e-9);
+    float side = i.color.r * 2. - 1.;
+    // Both look at one point an arm's length away or farther.
+    float left = i.instance.x - side * .035, up = i.instance.y;
+    vec2 g = vec2(sin(left) * cos(up), sin(up));
+    vec2 q = w - g;
+    // Behind the clear front the iris lies deeper, and moves with the eye that looks at it.
+    vec2 v = vec2(dot(i.view, X), dot(i.view, Y));
+    float inside = 1. - smoothstep(.40, .50, length(q));
+    vec2 k = q - v * .12 * inside * (1. - 3. * dot(q, q));
+    float r = length(k), a = atan(k.y, k.x);
+    float fibre = noise2(vec2(a * 17., r * 9.)) * .55 + noise2(vec2(a * 41., r * 14. + 7.)) * .45;
+    float ring = smoothstep(.20, .42, r + .10 * fibre);
+    vec3 iris = mix(tone.rgb * 3.4, tone.rgb * 1.5, ring) * (.45 + 1.1 * fibre);
+    // Light gathers on the far side of the iris.
+    iris *= .75 + .8 * smoothstep(-.3, .4, -dot(normalize(k + 1e-5), normalize(v + 1e-5)) * r * 2.);
+    iris *= mix(1., .16, smoothstep(.38, .47, r));
+    vec3 white = mix(vec3(.60, .535, .455), vec3(.52, .33, .235), smoothstep(.55, 1., length(w)));
+    float vein = 1. - smoothstep(.0, .10, abs(noise2(vec2(w.x * 3. + 2. * noise2(w * 6.), w.y * 11.) + side * 5.) - .5));
+    white = mix(white, vec3(.50, .12, .085), vein * smoothstep(.42, .85, length(w)) * tone.w);
+    // Old eyes have a pale ring around the iris.
+    white = mix(white, vec3(.36, .37, .38), smoothstep(.56, .48, r) * .6);
+    vec3 color = mix(iris, white, smoothstep(.465, .505, r));
+    color = mix(vec3(.004), color, smoothstep(.150, .172, r));
+    // The lids and lashes throw their shade on the ball. The upper one comes down with the blink.
+    float x = w.x * side * 12.1, top = mix(3.4 - .032 * x * x, -4.2, i.instance.z), low = -4.9 + .024 * x * x;
+    float shade = smoothstep(-.2, 3.4, top - w.y * 12.1) * smoothstep(-.6, 1.5, w.y * 12.1 - low) * smoothstep(13.4, 9.4, abs(x));
+    s.baseColor = color * mix(vec3(.22, .13, .11), vec3(1.), shade);
+    // Across a table the shade of brow and lashes is finer than a dot, and without it an eye stares.
+    float away = smoothstep(1.4, 5., distance(i.position, cameraPosition()));
+    s.baseColor *= 1. - .55 * away * smoothstep(.40, .52, r);
+    float clear_ = 1. - smoothstep(.40, .52, length(q));
+    s.normal = bent(n, i.position, w, -q * clear_ * .7);
+    s.roughness = mix(.20, .11, clear_);
+    s.metallic = 0.;
+    // The lids and the brow keep most of the sky out of the mirror.
+    s.occlusion = mix(.10, .55, shade);
+    s.specular = mix(.35, 1., shade) * (1. - .6 * away);
+}

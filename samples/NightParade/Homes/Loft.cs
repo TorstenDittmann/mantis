@@ -20,7 +20,7 @@ internal static class Loft
     private static float Under(float z) => 1.58f + (Z - z) * .40f;
 
     public static readonly House Made = new("loft", (shell, fine, inside) => { Around(shell); Walls_(inside); Floor(inside); Goods(inside); }, 3);
-    private static readonly House Leaf = new("loft-door", (m, _, _) => Door(m), 1), Light = new("loft-lamp", (m, _, _) => Put(m, LampAt, .3f, Lamp, 0, 0, .72f), 1);
+    private static readonly House Leaf = new("loft-door", (m, _, _) => Door(m), 1) { Casts = 0b0111 }, Light = new("loft-lamp", (m, _, _) => Put(m, LampAt, .3f, Lamp, 0, 0, .72f), 1);
     private static readonly Vector3 LampAt = new(1.12f, 0, 1.02f), BowlAt = new(-1.16f, 0, -.42f), NailAt = new(-.62f, 1.50f, -Z + .02f), BedAt = new(.42f, 0, -.42f);
 
     public static Homestead Home => _home ??= Make(); private static Homestead? _home;
@@ -183,10 +183,10 @@ internal static class Loft
     {
         if (far > 120) return; Made.Draw(canvas, Home.Place); if (far > 45) return;
         // It opens for whoever stands before it, unless a scene holds it shut.
-        var door = Doorway; float near = Vector3.Distance(game.Hunter.Feet, door), open = Shut(game) ? 0 : Math.Clamp((2.1f - near) / .9f, 0, 1); _open += Math.Clamp(open - _open, -.05f, .05f); Leaf.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, _open * .84f) * Home.Place, RenderPass.Both, true);
+        var door = Doorway; float near = Vector3.Distance(game.Hunter.Feet, door), open = Shut(game) ? 0 : Math.Clamp((2.1f - near) / .9f, 0, 1); float pass = Math.Clamp(canvas.Time - _seen, 0, 2) * 2.6f; _seen = canvas.Time; _open += Math.Clamp(open - _open, -pass, pass); Leaf.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, _open * .84f) * Home.Place, RenderPass.Both, true);
         for (int i = 0; i < Kept.Length && far < 14; i++) if (game.Fact("hunt." + Kept[i].Hunt) is "killed" or "bound" or "settled") Kept[i].Thing.Draw(canvas, Matrix4x4.CreateTranslation(.08f + i * .30f, 1.1945f, -Z + .15f) * Home.Place, RenderPass.Color);
         bool burns = Burns(game); Light.Draw(canvas, Home.Place, RenderPass.Color); if (!burns) return; float flicker = 1 + .05f * Sin(canvas.Time * 9) + .03f * Sin(canvas.Time * 23);
         if (far < 30) canvas.Lights.Add(LocalLight.Point(Flame, new Vector3(1, .58f, .26f) * .24f * flicker, 6.5f, far < 8) with { Scatter = .2f, Falloff = 1.5f });
     }
-    private static float _open;
+    private static float _open, _seen;
 }
