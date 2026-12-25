@@ -17,9 +17,10 @@ internal sealed class Music
 
     public void Tick(World world, Phase phase, float life)
     {
-        _tick++; if (world.Role is Shut) _layers.Clear(); if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark" || cue.Name == "blast" && cue.Who == "charge") _over = true;
+        _tick++; if (world.Role is Shut) _layers.Clear(); if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark" || cue.Name == "engine-cough" && _asked.Theme == "storm" || cue.Name == "blast" && cue.Who == "charge") _over = true;
         // The music of a fight needs somebody to fight. When the last one is gone it does not end with a chord, it is only not there any more.
-        string theme = _asked.Theme; bool fights = theme is "fight" or "danger" or "shoggoth"; bool foes = world.Beings.Exists(b => b.Foe && !b.Dead); _met = _asked.Theme == _last && (_met || foes); _last = _asked.Theme;
+        string theme = _asked.Theme == "storm" ? "danger" : _asked.Theme; bool fights = theme is "fight" or "danger" or "shoggoth"; bool foes = world.Beings.Exists(b => b.Foe && !b.Dead); _met = _asked.Theme == _last && (_met || foes); _last = _asked.Theme;
+        // In the storm of chapter 3 it goes on until the last engine is lost, and then there is only wind.
         // Danger is also a floe that breaks or a wing that ices, and there nobody has to be fought.
         _calm = theme == "fight" && !foes || theme == "danger" && _met && !foes ? _calm + 1 : 0;
         bool plays = phase == Phase.Play && !_over && !(theme == "shoggoth" && world.Beat.Name == "four") && theme.Length > 0 && _calm < 90; if (plays && !_layers.ContainsKey(theme) && Takes.Get($"music_{theme}") is not null) _layers[theme] = Enumerable.Range(0, 3).Select(_ => (0f, 0f, _tick)).ToArray();
