@@ -46,6 +46,19 @@ else if (what.StartsWith("vixen:"))
     var game = new ProjectGame { Staged = what + "@21" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Hounds.KuzuhaGuide(what[6..]);
     while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
 }
+else if (what.StartsWith("whiteout:"))
+{
+    // Behind a dog through the snowstorm on the pass. whiteout:settled goes the whole way.
+    var game = new ProjectGame { Staged = what + "@21" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Hounds.WhiteoutGuide(what[9..]);
+    while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
+}
+else if (what == "litter") { var game = new ProjectGame { Staged = "litter" }; game.Reset(); game.StepCommand(begin); while (game.Tick < last) { game.StepCommand(default); Hear(game); } }
+else if (what.StartsWith("coldfire:"))
+{
+    // At the fire that warms nobody. coldfire:truth is asked by Oyuki, coldfire:bowls by the bearer.
+    var game = new ProjectGame { Staged = what + "@21" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Hounds.ColdfireGuide(what[9..]);
+    while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
+}
 else
 {
     string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
