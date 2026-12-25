@@ -22,7 +22,7 @@ internal sealed class Upstairs : Hunt
     private static bool Late(ProjectGame w) => w.Hour is > 18.4f or < 4;
     public override bool Ready(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && Late(w) && !(Face(w) && Woken(w)) && Far(w.Hunter.Feet, Loft.Foot) < (Face(w) ? 56 : 42);
     /// <summary>Whether one has promised to give the face at the windows a name. Then this night belongs to it, and one is woken when the lamps are out.</summary>
-    private static bool Face(ProjectGame w) => w.Fact("otama") == "asked"; private static bool Woken(ProjectGame w) => w.Hour is > 22.45f or < 12;
+    private static bool Face(ProjectGame w) => w.Fact("otama") == "asked" && w.Fact("otama.night") == ""; private static bool Woken(ProjectGame w) => w.Hour is > 22.45f or < 12;
 
     internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -89,7 +89,7 @@ internal sealed class Upstairs : Hunt
         yield return () => { if (++t % 46 == 0) { step++; w.Cue(step % 3 == 0 ? "stair" : "foot-small", girl.Feet, step % 3 == 0 ? .8f : .35f); } if (t == 380) w.Dog.Naps = false; return Far(girl.Feet, Loft.Landing) < .45f || t > 200 + 700; };
         girl.Feet = girl.Before = Loft.Landing; girl.Goal = null; girl.Look = Loft.Doorway; w.Dog.Naps = false; w.Dog.Visit(Loft.Home.On(-.95f, 0, -1.2f), Loft.Landing); t = 0;
         if (lamp) { yield return () => n.Opened || ++t > 150; if (!n.Opened) w.Cue("knock", Loft.Doorway + new Vector3(0, .75f, 0), .45f); }
-        t = 0; yield return () => { if (lamp && t == 900 && !n.Opened) w.Cue("knock", Loft.Doorway + new Vector3(0, .75f, 0), .3f); return n.Opened || ++t > (lamp ? 1700 : 620); };
+        t = 0; yield return () => { if (lamp && t == 560 && !n.Opened) w.Cue("knock", Loft.Doorway + new Vector3(0, .75f, 0), .3f); return n.Opened || ++t > (lamp ? 1080 : 620); };
         string end = w.Fact("hunt.mill");
         if (!n.Opened)
         {
@@ -115,13 +115,15 @@ internal sealed class Upstairs : Hunt
                 girl.Goal = Loft.Home.On(-.95f, 0, .55f); t = 0; yield return () => Far(girl.Feet, girl.Goal!.Value) < .4f || ++t > 500;
                 // She has seen it at once. You have had it before your eyes all evening.
                 girl.Goal = null; girl.Look = Loft.Window; t = 0; yield return () => ++t > 260; w.Speak("“There are more than yesterday,” she says.", 260); w.Cue("parade-far", Loft.Window, .6f); t = 0; yield return () => ++t > 330;
+                // The mill has windows too.
+                if (w.Fact("otama.night") != "") { girl.Look = w.Hunter.Feet; t = 0; yield return () => ++t > 60; w.Speak("“It came to ours, too.”", 230); t = 0; yield return () => ++t > 260; girl.Look = Loft.Window; }
                 girl.Goal = Mat; t = 0; yield return () => Far(girl.Feet, Mat) < .4f || ++t > 300; girl.Goal = null; girl.Look = Loft.Window; girl.Sits = true; w.Dog.Naps = true; w.Dog.Visit(Mat + Scale(Unit(Loft.West), .7f), Mat);
             }
             // The door is not locked. Who does not want to lie down again can go.
             w.Cue("door", Loft.Doorway, .5f); n.Lies = false; n.Again = true; yield return () => n.Lies; n.Again = false;
             Down(w);
         }
-        t = 0; yield return () => ++t > 200; yield return () => { w.Hour += .0058f; return w.Hour is > 5.75f and < 12; };
+        t = 0; yield return () => ++t > 200; yield return () => { w.Hour += .0058f; return w.Hour > (w.Fact("rest.otama") != "" ? 6.42f : 5.75f) && w.Hour < 12; };
         // Morning. Whoever slept here has gone, and has folded the blanket very small.
         n.Girl = null; t = 0; yield return () => ++t > 420; w.Dog.Naps = false; w.Dog.Leave(); w.Facts.Remove("room.door"); w.Facts.Remove("room.lamp"); w.Facts["slept"] = "1"; w.Hunter.Health = 100; Up(w); w.Finish(Verdict.None);
     }

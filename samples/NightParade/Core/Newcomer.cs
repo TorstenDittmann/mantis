@@ -77,8 +77,8 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
             _read = 0; Wish = "mill"; return Road(Isle.Of("mill").At);
         }
         if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
-        Wish = "back"; if ((game.Fact("hunt.night") == "none" || game.Fact("hunt.otama") == "none") && ++_read > 600) { Done = true; return default(PlayerCommand); }
-        return game.Fact("hunt.night") == "none" || game.Fact("hunt.otama") == "none" ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
+        Wish = "back"; bool over = game.Fact("hunt.night") == "none" && game.Fact("rest.otama") == ""; if (over && ++_read > 600) { Done = true; return default(PlayerCommand); }
+        return over ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
     }
 
     private PlayerCommand Road(Vector3 to)
