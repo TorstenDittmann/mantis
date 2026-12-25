@@ -52,7 +52,7 @@ internal static class DryBed
             foreach (int s in (int[])[-1, 1]) if (Dice(k * 7 + s) < .80f) m.Stone(Looks.Field, Land(at + side * (s * (.62f + .30f * Dice(k * 7 + s + 2)))) - o, new Vector3(.42f, .27f, .34f) * (.45f + .85f * Dice(k * 7 + s + 4) * Dice(k * 11 + s)), k * 2.1f + s, .65f, new Vector3(.62f, .60f, .54f) * (.7f + .5f * Dice(k * 13 + s)), 12);
             for (int i = 0; i < 4; i++) { float c = -.48f + .96f * Dice(k * 17 + i), size = .09f + .13f * Dice(k * 19 + i); m.Slab(Looks.Loam, Land(at + side * c + ahead * (.3f * Dice(k * 23 + i)), .010f + .012f * Dice(k * 29 + i)) - o, new(size * 1.3f, .022f, size), Dice(k * 31 + i) * 3, new Vector3(1.25f, 1.16f, 1) * (.72f + .4f * Dice(k * 37 + i)), 3.2f); }
         }
-    }, 9);
+    }, 9) { Plain = 24 };
     private static readonly House Upper = Bed(0), Lower = Bed(1);
 
     /// <summary>The hole, torn open by hands: on one side the ground has broken in, roots hang out of the other, clods lie where they were thrown, and in the deepest corner stands water, not enough for a bird.</summary>
@@ -83,7 +83,7 @@ internal static class DryBed
             for (int k = 0; k <= 7; k++) { float t = k / 7f; path.Add(out_ * (r + .16f - long_ * t * 1.05f) + side * (.10f * Sin(t * 4 + i) * t) + new Vector3(0, up - .05f - .05f * Dice(i + 360) - .30f * t * t * long_ + .02f * Sin(t * 7 + i * 2), 0)); }
             fine.Tube(Looks.Cedar, path.ToArray(), t => thick * (1.1f - (thick > .012f ? .35f : .85f) * t), new Vector3(.42f, .30f, .22f) * (.7f + .5f * Dice(i + 380)), 7, null, i, true);
         }
-    }, 3);
+    }, 3) { Plain = 16 };
 
     /// <summary>Two things that say what sort of child of the river it is. They are no signs one can write down, only things one sees on the way.</summary>
     internal static readonly Vector2 Ring = new(-10.5f, 10.5f), Halter = new(1.5f, -12.6f);

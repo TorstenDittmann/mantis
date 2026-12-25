@@ -183,7 +183,7 @@ internal sealed class Dog(ProjectGame game)
                 break;
             case Dogs.Taken:
                 // The beast has it by the neck, or has left it in the fork of a tree.
-                if (game.Ape.Prey is { } held) { Feet = held; if (game.Ape.Nest == held) { var out_ = Unit(Flat(Valley.Den - held)); Ahead = out_; Feet = held + new Vector3(0, .10f, 0); } Eye = hunter.Feet; if (Ticks % 140 == 60) game.Cue("whine", Feet, 1); Show(); return; }
+                if (game.Ape.Prey is { } held) { Feet = held; if (game.Ape.Nest == held) { var out_ = Unit(Flat(Valley.Den - held)); Ahead = Unit(Scale(out_, .30f) + new Vector3(-out_.Z, 0, out_.X)); Feet = held + Scale(out_, .26f) + new Vector3(0, .10f, 0); } Eye = hunter.Feet; if (Ticks % 140 == 60) game.Cue("whine", Feet, 1); Show(); return; }
                 Feet = Ground.On(Feet); Go(Dogs.Fight);
                 break;
             case Dogs.Hurt:
