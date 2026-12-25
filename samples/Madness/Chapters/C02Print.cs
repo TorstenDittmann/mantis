@@ -95,7 +95,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     private IEnumerable<Func<bool>> Dogs(World w)
     {
         var dogs = w.Beings.OfType<Dog>().Take(7).ToArray(); var over = w.Level.On(30, -540); if (w.Find<Person>("pabodie") is { } man) man.Put(w.Level.On(26.6f, -513.6f), .9f);
-        var sledge = new Sledge(over, 6) { From = (Upland.Way(30, -491), 0) }; w.Be(sledge); w.Aim("Cross the bridge of snow", over); yield return () => sledge.Team.At.Z < -503; w.Speak(Lines02.Bridge); w.Play("", 0);
+        var sledge = new Sledge(over, 6) { From = (Upland.Way(30, -491), 0) }; w.Be(sledge); w.Aim("Cross the bridge of snow", over); yield return () => sledge.Team.At.Z < -503; w.Play("", 0);
         yield return () => sledge.Team.At.Z < Chasm.Lip(30).Z + 5.1f; _chasm.Break(w); w.Play("danger", .9f); var hold = new Belay(sledge.Team, dogs); w.Be(hold); w.Speak(Lines02.Crevasse); w.Aim("Hold them!", Chasm.Lip(30)); if (w.Find<Person>("pabodie") is { } helps) { helps.Go(3.4f, w.Level.On(28.3f, -515.1f)); }
         yield return () => hold.Bites; w.Aim("Get them up, one after the other", Chasm.Lip(30)); yield return w.Walking(); w.Play("awe", .2f);
     }
