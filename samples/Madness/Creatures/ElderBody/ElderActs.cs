@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The acts of an Old One, drawn over a body that already stands, walks and looks around. Outside a fight: "frozen", "lying", "cut", "rise", "thaw", "stand",
-/// "listen", "pipe", "examine", "lamp" (it holds a ring at its target), "prowl", "shadow", "tear", "grab", "carve", "recoil", "retreat", "warm", "mourn", "fly", "dead" and "headless". In a
+/// "listen", "pipe", "examine", "lamp" (it holds a ring at its target), "prowl", "shadow", "tear", "grab", "carve", "recoil", "retreat", "squeeze", "warm", "mourn", "fly", "dead" and "headless". In a
 /// fight: "lash", "grasp", "slam", "throw", "rush", "spread", "climb", "drop" and "crawl".
 /// </summary>
 internal static class ElderActs
@@ -85,6 +85,8 @@ internal static class ElderActs
             }
             case "shield": { p.Shift.Y -= .08f; p.Points -= .35f; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .12f) * p.Lean); p.Stand(); for (int s = 0; s < Sides; s++) { var o = Out(Way(s)); Reach(s, new Vector3(0, 2.30f, 0) + o * .36f + way * .10f + Vector3.Cross(o, Up) * .16f, .85f, .75f, .97f, .30f, 1.05f); p.Lids[s] *= .45f; p.Stalk[s] = .3f; } break; }
             case "jink": { float flat = Sqrt(speed.X * speed.X + speed.Z * speed.Z); var go = flat > .1f ? new Vector3(speed.X, 0, speed.Z) / flat : default; float dip = Soft(0, .08f, t); p.Shift.Y -= .20f * dip; p.Long *= 1 - .06f * dip; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(go * .38f * dip) * p.Lean); p.Bend += new Vector2(go.Z, -go.X) * -.45f * dip; p.Points -= .4f * dip; p.Stand(); for (int s = 0; s < Sides; s++) Reach(s, p.Shoulder(s) + Out(Way(s)) * .35f - go * .60f, .2f, .15f, dip, .1f, 1.1f); break; }
+            // Into a crack: two arms go ahead and pull, three lie along the body and push, and the head bends into the way.
+            case "squeeze": for (int r = 0; r < Sides; r++) { int s = Near(to, r); float pull = Sin(time * 5.1f + r * 2.2f); if (r < 2) Reach(s, p.Shoulder(s) + way * (.95f + .16f * pull) + Up * (.30f - .5f * r), .85f, .25f - .2f * pull, 1, .10f, 1.1f); else Reach(s, p.Shoulder(s) - way * (.55f + .10f * pull) - Up * (.35f + .1f * r), .25f, .1f, 1, .05f); p.Lids[s] = Math.Min(p.Lids[s], .35f); } p.Nod += new Vector2(way.Z, -way.X) * .3f; p.Points -= .6f; break;
             case "retreat": for (int r = 0; r < 2; r++) { int s = Near(to, r); Reach(s, p.Shoulder(s) + way * .55f + Up * .45f, .95f, .05f, .9f, .25f); } break;
             case "drop" when phase == "windup":
             {
