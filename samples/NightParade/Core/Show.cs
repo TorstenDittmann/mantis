@@ -29,7 +29,7 @@ internal static class Show
     static Show()
     {
         // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
-        Folk.Likeness.Shows();
+        Folk.Likeness.Shows(); Folk.Travellers.Shows();
         Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Yokai.LongNeckShow.Add(); Yokai.MikoshiPicture.Add(); Yokai.Drowned.Shows(); Pass.Frost.Shows();
         Homes.Matter.Shown();
         DogShape.Shows();

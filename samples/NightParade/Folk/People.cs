@@ -37,6 +37,8 @@ internal static class People
     /// <summary>Where somebody's body is, and what their hands hold, as they were last drawn.</summary>
     public static Matrix4x4 Place(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
     public static (Matrix4x4 Left, Matrix4x4 Right) Tools(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Tools : (Matrix4x4.CreateTranslation(0, -1000, 0), Matrix4x4.CreateTranslation(0, -1000, 0));
+    /// <summary>What somebody carries on the back, see <see cref="Likeness.Back"/>.</summary>
+    public static Matrix4x4 Back(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Back : Matrix4x4.CreateTranslation(0, -1000, 0);
     public static bool Has(string id) => Likeness.Names.Contains(Whose(id)) && Likeness.Here(Whose(id));
     /// <summary>“sada/broom” is somebody else far down the street who has the face and the clothes of Sada.</summary>
     private static string Whose(string id) => id.IndexOf('/') is > 0 and var i ? Whose(id[..i]) : id switch { "monk-broom" => "donen", "monk-cook" => "tenzo", "monk-old" => "rosen", "monk-boy" => "shoan", "monk-1" or "monk-3" or "monk-5" => "eko", "monk-2" or "monk-4" => "gyoku", _ => id };
@@ -46,7 +48,7 @@ internal static class People
     /// <summary>The pole of a boat in the hands of whoever does <see cref="Work.Poles"/>, as a place in the world: its lower end is the middle, and +Z goes up along it. The water answers where it goes in.</summary>
     public static Matrix4x4 Pole(string id) => Known.TryGetValue(id, out var seen) ? Works.Poled(seen.Body.Beat) * seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
     // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
-    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Whisks => (default, .10f, 3.1f), Work.Sips => (default, 0, .3f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Forges => (new(-.02f, .46f, .46f), .16f, 1.5f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), Work.Sews => (new(.03f, .36f, .28f), .16f, .34f), Work.Sweeps => (new(-.10f, 0, .62f), .16f, .42f), Work.Leans => (default, .06f, .1f), Work.Rakes => (new(0, 0, .95f), .16f, .33f), Work.Stirs => (new(0, .40f, .75f), .15f, .20f), Work.Pastes => (new(0, .45f, .32f), .14f, .22f), Work.Wets => (default, 0, .30f), Work.Broom => (new(-.10f, 0, .66f), .12f, .24f), Work.Heels => (new(0, 0, 1.3f), -.03f, .1f), Work.Edge => (default, .05f, .1f), Work.Beads => (default, .05f, .55f), Work.Hush => (default, .03f, .1f), _ => (default, 0, .2f) };
+    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Whisks => (default, .10f, 3.1f), Work.Sips => (default, 0, .3f), Work.Straps or Work.Shoulders => (default, 0, 0), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Forges => (new(-.02f, .46f, .46f), .16f, 1.5f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), Work.Sews => (new(.03f, .36f, .28f), .16f, .34f), Work.Sweeps => (new(-.10f, 0, .62f), .16f, .42f), Work.Leans => (default, .06f, .1f), Work.Rakes => (new(0, 0, .95f), .16f, .33f), Work.Stirs => (new(0, .40f, .75f), .15f, .20f), Work.Pastes => (new(0, .45f, .32f), .14f, .22f), Work.Wets => (default, 0, .30f), Work.Broom => (new(-.10f, 0, .66f), .12f, .24f), Work.Heels => (new(0, 0, 1.3f), -.03f, .1f), Work.Edge => (default, .05f, .1f), Work.Beads => (default, .05f, .55f), Work.Hush => (default, .03f, .1f), _ => (default, 0, .2f) };
 
     /// <summary>
     /// The bodies of those who will soon be met, as pieces of work, so that no picture has to wait for them. On a computer they are made beside the game, in a browser one in every few pictures.
@@ -63,7 +65,7 @@ internal static class People
         var now = given; if (now.Bathes && Has(now.Id)) now = now with { Feet = now.Feet - new Vector3(0, Likeness.Deep(Whose(now.Id)), 0), Barefoot = true };
         if (!Has(now.Id)) return Likeness.Names.Contains(Whose(now.Id)); if (!canvas.Sees(now.Feet, 2, 120)) return true;
         if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
-        var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = now.Does != Work.Hush, Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
+        var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = now.Does is not (Work.Hush or Work.Shoulders), Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
         // The end of one tick and the start of the next are the same moment, however the two are rounded.
         if (Abs(dt) < 1e-3f) dt = 0;
@@ -71,7 +73,7 @@ internal static class People
         else
         {
             // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre. Whoever hurries takes longer ones, and leans into them.
-            var way = now.Feet - seen.Was; way.Y = 0; float gone = now.Glides ? 0 : way.Length(); float quick = gone / dt / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, .8f); seen.Step = (seen.Step + gone / (.82f * (1 + longer) * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(quick, 0, 1) * (1 + longer) - seen.Far) * go;
+            var way = now.Feet - seen.Was; way.Y = 0; float gone = now.Glides ? 0 : way.Length(); float quick = gone / dt / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, quick > 3.2f ? 1.5f : .8f); /* Backwards the feet do the same in the other order. */ float back_ = Vector3.Dot(way, now.Ahead) < 0 ? -1 : 1; seen.Step = (seen.Step + back_ * gone / (.82f * (1 + longer) * body.Tall) + 1) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(quick, 0, 1) * (1 + longer) - seen.Far) * go;
             float off = IEEERemainder(turn - seen.Turn, Tau); seen.Turn += off * (1 - Exp(-dt * 10)); seen.Was = now.Feet;
             seen.Low = now.Sits ? MathF.Min(1, seen.Low + dt / 1.3f) : MathF.Max(0, seen.Low - dt / 1.1f); seen.Still += (now.Still - seen.Still) * (1 - Exp(-dt * 5)); seen.Sleep = now.Asleep ? MathF.Min(1, seen.Sleep + dt / 2) : MathF.Max(0, seen.Sleep - dt * 5);
         }
