@@ -93,6 +93,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         return false;
     }
 
+    // A page makes men and walls faster than the graphics card takes them over, and what waits for that lies in its memory. So the work rests until most of it has gone.
+    private bool Full => _work != null && Stock.Leaving > 3;
+
     // Whether somebody looks at the game who does not wait for a picture, and so may see a chapter before it is there.
     private bool _live, _waiting;
     /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture.</summary>
@@ -132,13 +135,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - Desk.LampOut - 1.2f) / 1.6f, 0, 1))); return _table;
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
-        _live = blend < 1 || OperatingSystem.IsBrowser(); _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && !Furnish(false, 60);
+        _live = blend < 1 || OperatingSystem.IsBrowser(); _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, 60));
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.
-            Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
+            bool full = Full; if (!full) Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
             // Chapter 4 ends in the dark, and the torn page comes out of it.
-            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, 12); return _table;
+            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, full ? 24 : 12); return _table;
         }
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
