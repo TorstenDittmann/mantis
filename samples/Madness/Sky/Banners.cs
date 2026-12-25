@@ -39,8 +39,8 @@ internal sealed class Banners
         var flags = new List<(float Far, Instance I)>(Peaks.Length * 2);
         foreach (var p in Peaks) for (int k = 0; k < 2; k++)
         {
-            var at = range.Seen(p.X, p.Z) - new Vector3(0, 60, 0); var to = sight.Eye - at; float far = to.Length(); if (far < 900) continue; to /= far; var along = Vector3.Normalize(new Vector3(wind.X, .10f + .08f * k, wind.Y)); var up = Vector3.Cross(along, to); float aside = up.Length(); if (aside < .3f) continue; up = Vector3.Normalize(up); if (up.Y < 0) up = -up;
-            float length = (1500 + 2100 * p.W) * (k == 0 ? 1 : .55f) * Math.Clamp(speed / 12, .5f, 1.6f) * Range.Smooth(.3f, .75f, aside), wide = length * (k == 0 ? .15f : .22f); var a = along * length; var b = up * wide; var n = to * 1f;
+            var at = range.Seen(p.X, p.Z) - new Vector3(0, 60, 0); var to = sight.Eye - at; float far = to.Length(); if (far < 2500) continue; to /= far; var along = Vector3.Normalize(new Vector3(wind.X, .10f + .08f * k, wind.Y)); var up = Vector3.Cross(along, to); float aside = up.Length(); if (aside < .3f) continue; up = Vector3.Normalize(up); if (up.Y < 0) up = -up;
+            float length = (1500 + 2100 * p.W) * (k == 0 ? 1 : .55f) * Math.Clamp(speed / 12, .5f, 1.6f) * Range.Smooth(.3f, .75f, aside) * Range.Smooth(2500, 5500, far), wide = length * (k == 0 ? .15f : .22f); var a = along * length; var b = up * wide; var n = to * 1f;
             flags.Add((far, new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, n.X, n.Y, n.Z, 0, at.X, at.Y, at.Z, 1), new(p.W + k * .37f, length, speed, k))));
         }
         if (flags.Count == 0) return; flags.Sort((x, y) => y.Far.CompareTo(x.Far));
