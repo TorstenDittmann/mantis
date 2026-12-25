@@ -2,7 +2,7 @@
 
   blender -b --python sculpt.py -- NAME WIDTH WORK
 
-Reads WORK/head_NAME.glb from heads.py. Every texel of the head's picture knows its place in space, so folds are lines on the face and not in the picture.
+Reads WORK/head_NAME.glb from faces.py. Every texel of the head's picture knows its place in space, so folds are lines on the face and not in the picture.
 Writes bodies/face_NAME.jpg (colour), bodies/relief_NAME.jpg (slope along u and v, and roughness) and bodies/own_NAME.glb, the head with the large forms.
 Units are metres, Z up, and he faces -Y.
 """
@@ -23,7 +23,7 @@ MEN = {
     # Twenty-four. Nothing has stayed in his face yet but sun and wind: freckles everywhere, a red nose, chapped lips.
     'gedney': dict(lines=.22, brow=.16, eyes=.35, cheek=.40, bags=.35, jowl=0, hump=0, veins=.5, spots=0, freckles=1.0, tone=(1.10, 1.04, .98), burn=.75, frost=-1, seed=11, pores=.8, soot=.5),
     # Twenty-three, and he has not slept. Smooth, pale, blue under the eyes.
-    'danforth': dict(lines=.18, brow=.22, eyes=.30, cheek=.30, bags=.75, jowl=0, hump=0, veins=.15, spots=0, freckles=.10, tone=(1.10, 1.10, 1.12), burn=.38, frost=0, seed=23, pores=.7, blue=.8),
+    'danforth': dict(lines=.18, brow=.22, eyes=.15, cheek=.30, bags=.75, jowl=0, hump=0, veins=.15, spots=0, freckles=.10, tone=(1.10, 1.10, 1.12), burn=.38, frost=0, seed=23, pores=.7, blue=.8),
     # Fifty-four and dry: long thin lines and no fat to fill them.
     'dyer': dict(lines=1.0, brow=1.0, eyes=1.25, cheek=1.05, bags=1.0, jowl=.4, hump=.4, veins=.45, spots=1.0, freckles=.2, tone=(1.02, 1.02, 1.0), burn=.45, frost=0, seed=37, pores=.9),
     # Forty-five, an engineer who boxed: a scar through the brow, oil in the pores.
@@ -69,7 +69,7 @@ def folds():
         kind[0] = 'eyes'
         # Crow's feet: a fan from the corner of the eye to the temple.
         for k, a in enumerate((52, 33, 15, -4, -22, -40)):
-            a = math.radians(a + r.normal(0, 3)); l = (.013, .020, .024, .025, .021, .015)[k] * r.uniform(.85, 1.15); x0, z0 = .0535 + .0012 * r.uniform(0, 1), 1.6885 - .0018 * (k - 2.5)
+            a = math.radians(a + r.normal(0, 3)); l = (.013, .020, .024, .025, .021, .015)[k] * r.uniform(.85, 1.15); x0, z0 = .0505 + .0012 * r.uniform(0, 1), 1.6885 - .0018 * (k - 2.5)
             add([(s * (x0 + l * t * math.cos(a) * .72), -.128 + .034 * t, z0 + l * t * math.sin(a) - .003 * t * t) for t in (0, .33, .66, 1)], .00085, .00072 * (.6, .9, 1, 1, .85, .6)[k], .5, (.15, .5))
         # The lid's fold, the rims of the bag below it, and thin lines where the cheek pushes up.
         add([(s * .0175, 1.6935), (s * .024, 1.6985), (s * .033, 1.7003), (s * .043, 1.6985), (s * .0515, 1.6925)], .0010, .00075, .3, (.2, .2))
@@ -77,14 +77,14 @@ def folds():
         add([(s * .0205, 1.6806), (s * .028, 1.6786), (s * .038, 1.6790), (s * .046, 1.6828)], .0008, .00040, .4); add([(s * .0235, 1.6720), (s * .033, 1.6690), (s * .044, 1.6712), (s * .053, 1.6765)], .0010, .00036, .4)
         kind[0] = 'cheek'
         # From the wing of the nose to the corner of the mouth, and on down.
-        add([(s * .0185, 1.6545), (s * .0232, 1.6490), (s * .0278, 1.6400), (s * .0318, 1.6300), (s * .0335, 1.6205), (s * .0325, 1.6120)], .0023, .00235, .55, (.10, .45))
+        add([(s * .0242, 1.6550), (s * .0268, 1.6485), (s * .0304, 1.6400), (s * .0336, 1.6300), (s * .0348, 1.6205), (s * .0338, 1.6120)], .0023, .00200, .55, (.10, .45))
         add([(s * .0275, 1.6185), (s * .0290, 1.6110), (s * .0288, 1.6010)], .0014, .00085, .4)
         kind[0] = 'lines'
         # Long creases in the cheek, and one before the ear.
-        add([(s * .0445, 1.6560), (s * .0480, 1.6430), (s * .0482, 1.6290), (s * .0455, 1.6160)], .0013, .00070, .5); add([(s * .0560, 1.6640), (s * .0585, 1.6510), (s * .0575, 1.6380)], .0010, .00042, .5)
+        add([(s * .0445, 1.6560), (s * .0480, 1.6430), (s * .0482, 1.6290), (s * .0455, 1.6160)], .0016, .00036, .5); add([(s * .0560, 1.6640), (s * .0585, 1.6510), (s * .0575, 1.6380)], .0012, .00020, .5)
         add([(s * .0735, -.075, 1.690), (s * .0750, -.076, 1.675), (s * .0745, -.078, 1.655), (s * .072, -.080, 1.635)], .0011, .00060, .4)
         # The wing of the nose sets itself off.
-        all_.append((line([(s * .0118, 1.6600), (s * .0155, 1.6575), (s * .0183, 1.6520), (s * .0182, 1.6450)]), .0012, .00070, .2, (.25, .35)))
+        all_.append((line([(s * .0150, 1.6610), (s * .0196, 1.6580), (s * .0224, 1.6525), (s * .0218, 1.6455)]), .0012, .00070, .2, (.25, .35)))
     # The chin's fold, and rings around the neck.
     add([(-.016, 1.6050), (0, 1.6066), (.016, 1.6048)], .0022, .0009, .3, (.3, .3))
     if M['scar']: all_.append((line([(-.0275, 1.7185), (-.0300, 1.7110), (-.0335, 1.7020), (-.0345, 1.6990)]), .0011, .00095, .7, (.2, .2)))
@@ -97,7 +97,7 @@ def sculpt(p, fine):
     for s in (1, -1):
         # Heavy bags, the ball of the cheek above the fold, a slack jowl, a bone at the brow.
         h += .0021 * M['bags'] * blob(p, onto(s * .032, 1.6800), (.0135, .02, .0042)) + .0019 * M['cheek'] * blob(p, onto(s * .036, 1.6545), (.013, .02, .012)) + .0022 * M['jowl'] * blob(p, onto(s * .045, 1.6080), (.012, .02, .013))
-        h += .0026 * min(1, M['lines'] + .1) * blob(p, onto(s * .031, 1.7060), (.019, .02, .0058)) - .0016 * blob(p, side(s * .064, -.10, 1.7150), (.012, .016, .013)) - .0014 * M['lines'] * blob(p, onto(s * .050, 1.6400), (.009, .02, .016))
+        h += .0026 * min(1, M['lines'] + .1) * blob(p, onto(s * .031, 1.7060), (.019, .02, .0058))
         h += .0012 * blob(p, onto(s * .0105, 1.6975), (.005, .02, .007)) + .0009 * blob(p, onto(s * .034, 1.6960), (.013, .02, .0035))
     # A nose that was broken once: a hump to the left of the middle, and a thick, uneven tip.
     h += .0017 * M['hump'] * blob(p, onto(.0014, 1.6755), (.0058, .02, .0075)) + .0008 * blob(p, onto(-.0042, 1.6520), (.0042, .01, .0045)) + .0010 * blob(p, onto(.0045, 1.6530), (.0042, .01, .0042)) - .0006 * blob(p, onto(.0004, 1.6545), (.0012, .01, .005))
@@ -120,9 +120,9 @@ say('texels', sheet.full.mean(), len(P))
 
 big = sculpt(P, True); say('folds')
 near = lambda at, size: blob(P, at, size)
-nose = np.clip(near(onto(0, 1.653), (.019, .03, .015)) + near(onto(0, 1.675), (.010, .02, .016)), 0, 1); lips = np.exp(-(np.maximum(0, np.hypot(x / .0285, (z - 1.6205) / .0088)) ** 4)) * (y < -.135)
+nose = np.clip(near(onto(0, 1.653), (.019, .03, .015)) + near(onto(0, 1.675), (.010, .02, .016)), 0, 1); over = z - 1.6205 + .0012 * (x / .0245) ** 2; bow = np.sqrt(np.clip(1 - (a / .0258) ** 2, 1e-4, 1)); lips = ease(1.10, .92, np.abs(over) / (bow * np.where(over > 0, .0066 * (1 - .20 * np.exp(-(a / .0032) ** 2)), .0086)) + .10 * noise(P, .0021, 77)) * (y < -.135) * (a < .0258)
 cheeks = np.clip(sum(near(onto(s * .040, 1.664), (.020, .03, .018)) for s in (1, -1)), 0, 1); lid = np.clip(sum(np.exp(-(((x - s * .0325) / .0225) ** 2 + ((z - 1.6895) / .0125) ** 2) ** 2) for s in (1, -1)), 0, 1) * (y < -.12)
-ears = ease(.070, .080, a) * ease(1.635, 1.645, z) * (y > -.09); front = ease(-.06, -.11, y)
+ears = (np.nonzero(sheet.full)[1] > .862 * WIDTH).astype(np.float32); front = ease(-.06, -.11, y)
 pore = cells(P, .00095, 3); deep_ = np.exp(-(pore[:, 0] / .30) ** 2) * (.35 + .9 * pore[:, 2]) * np.clip(.35 + .9 * nose + .75 * cheeks + .25 * front, 0, 1.3) * (1 - lips) * (1 - .85 * lid)
 grain = cells(P, .00052, 9); net = ease(.0, .16, grain[:, 1] - grain[:, 0]) - 1; say('pores')
 soft = layers(P, .0028, 3, 21); lumps = layers(P, .009, 3, 33)
@@ -146,7 +146,7 @@ c = np.tile(np.array([.475, .270, .185], np.float32), (len(P), 1))
 c = mix(c, (.520, .330, .215), ease(1.705, 1.735, z) * .55); c = mix(c, (.400, .215, .150), ease(1.605, 1.580, z) * .5)
 c *= (1 + .10 * patch + .07 * spots)[:, None] * (1 + np.array([-.02, .05, .07], np.float32) * layers(P, .012, 3, 113)[:, None])
 # Weeks of wind and glare: burnt below the goggles, pale where they sat.
-goggles = np.clip(sum(np.exp(-(((x - s * .034) / .0315) ** 2 + ((z - 1.6885) / .0235) ** 2) ** 4) for s in (1, -1)) + np.exp(-((z - 1.6890) / .0085) ** 4) * (a < .03), 0, 1) * (y < -.095); strap = np.exp(-((z - 1.6930) / .0095) ** 4) * (y > -.10) * (y < -.02)
+goggles = np.clip(sum(np.exp(-(((x - s * .034) / .0315) ** 2 + ((z - 1.6885) / .0235) ** 2) ** 4) for s in (1, -1)) + np.exp(-((z - 1.6890) / .0085) ** 4) * (a < .03), 0, 1) * ease(-.088, -.104, y); strap = np.exp(-((z - 1.6930) / .0095) ** 4) * ease(-.108, -.090, y) * ease(-.02, -.035, y)
 burn = front * (1 - goggles) * (.40 + .30 * cheeks + .45 * nose + .25 * patch + .2 * near(onto(0, 1.722), (.05, .05, .012))) + .3 * ears
 c = mix(c, (.430, .135, .085), np.clip(burn * .85 * M['burn'], 0, .95)); c = mix(c, (.560, .390, .290), np.maximum(goggles, .8 * strap) * .42 * min(1, M['burn']))
 c = mix(c, (.330, .125, .105), lid * .42 + sum(near(onto(s * .031, 1.679), (.013, .02, .0045)) for s in (1, -1)) * .55); c = mix(c, (.42, .10, .075), np.clip(sum(np.exp(-((np.hypot((x - s * .033) / .0178, (z - 1.6893) / .0068) - 1) / .13) ** 2) for s in (1, -1)), 0, 1) * (y < -.13) * .75)
@@ -205,7 +205,7 @@ if NAME == 'lake':
     edge = np.zeros(len(P), np.float32)
     for k in size.values():
         if len(k) > 200: continue
-        q = np.array([tuple(o.matrix_world @ m.vertices[i].co) for i in k]); lo, hi = q.min(0), q.max(0); of = on & np.all((P > lo - 1e-5) & (P < hi + 1e-5), axis=1); upper = hi[2] > 1.6317; t = (P[:, 2] - lo[2]) / (hi[2] - lo[2]); edge[of] = (t if upper else 1 - t)[of]
+        q = np.array([tuple(o.matrix_world @ m.vertices[i].co) for i in k]); lo, hi = q.min(0), q.max(0); of = on & np.all((P > lo - 1e-5) & (P < hi + 1e-5), axis=1); upper = hi[2] > 1.6240; t = (P[:, 2] - lo[2]) / (hi[2] - lo[2]); edge[of] = (t if upper else 1 - t)[of]
     white = mix(np.tile(np.array([.44, .36, .235], np.float32), (len(P), 1)) * (1 + .12 * n1 + .05 * n2)[:, None], (.50, .46, .38), ease(.35, .0, edge) * .5); white = mix(white, (.150, .080, .032), ease(.45, .95, edge + .16 * n1) * .75)
     gum = np.tile(np.array([.200, .040, .036], np.float32), (len(P), 1)) * (1 + .25 * n1)[:, None]
     mouth.colour(f'{HERE}teeth.jpg', np.where(on[:, None], white, gum), (.06, .012, .010), 92); bpy.data.objects.remove(crowns)

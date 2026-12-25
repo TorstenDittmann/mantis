@@ -14,7 +14,7 @@ random.seed(5)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 scene = bpy.context.scene
 
-# ---- The body. heads.py uses the same numbers, so that every head fits.
+# ---- The body.
 
 macro = TargetService.get_default_macro_info_dict()
 macro.update(gender=1.0, age=.56, muscle=.60, weight=.52, height=.56, proportions=.62, race=dict(asian=0.0, caucasian=1.0, african=0.0))

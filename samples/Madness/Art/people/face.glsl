@@ -14,11 +14,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 p = (i.uv - sheet.xy) / sheet.zw;
     vec3 color = texture(portrait, p).rgb, shape = texture(relief, p).rgb;
     float open = i.color.r, stubble = i.color.b;
-    float hairs = noise2(i.uv * vec2(2600., 900.)) * .6 + noise2(i.uv * 1700.) * .4;
+    float hairs = noise2(i.uv * vec2(900., 2600.)) * .6 + noise2(i.uv * 1700.) * .4;
     color *= look.rgb;
     // Skin between the hairs of a beard is dark with roots, and so is the head below its hair.
     color = mix(color, beard.rgb, stubble * beard.w * mix(.45, 1., smoothstep(.35, .7, hairs)));
-    float scalp = smoothstep(.25, 1.1, (1. - i.color.a) * 1.3 - .38 * noise2(i.uv * vec2(2100., 700.)));
+    float scalp = smoothstep(.25, 1.1, (1. - i.color.a) * 1.3 - .38 * noise2(i.uv * vec2(700., 2100.)));
     color = mix(color, mix(color * .5, beard.rgb * mix(.6, 1.1, hairs), .6), scalp * .9);
     // Closer than the picture can show: the net of lines in skin.
     float near = 1. - smoothstep(.35, 1.2, distance(i.position, cameraPosition()));
