@@ -54,13 +54,14 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= 1. - .5 * damp;
     rough = mix(rough, .3 + .3 * high, damp * .85);
 
-    // Frost grows on edges and under the roof.
-    float grow = cloud(w * 1.4 + p.x * .3) * .7 + .35 * noise2(w * 17.) + .3 * edge + .2 * (1. - light);
-    float frost = look.x > 0. ? smoothstep(1. - .62 * look.x, 1.12 - .5 * look.x, grow + .12 * (high - .5)) : 0.;
-    float grit = hash21(floor(i.uv * 900.));
-    color = mix(color, vec3(.62, .68, .74) * (.75 + .4 * noise2(i.uv * 160.)), frost * .8);
-    rough = mix(rough, .55 + .3 * grit, frost);
-    bump += frost * near * .5 * (vec2(noise2(i.uv * 210.), noise2(i.uv * 210. + 31.)) - .5);
+    // Frost grows out of joints and corners, where the damp comes through, and creeps a hand's breadth over the stone. The open face stays bare.
+    float grit = hash21(floor(i.uv * 900.)), joint = smoothstep(.985, .60, light), feather = noise2(w * 63. + p.z * 11.) * .6 + noise2(w * 171. + p.z * 29.) * .4;
+    float grow = cloud(w * 1.4 + p.x * .3) * .50 + .20 * noise2(w * 13.) + .62 * joint;
+    float frost = look.x > 0. ? smoothstep(1.02 - .46 * look.x, 1.20 - .40 * look.x, grow) : 0.;
+    color = mix(color, vec3(.30, .335, .36) * (.75 + .35 * feather * near), frost * .55);
+    rough = mix(rough, .62 + .3 * grit, frost);
+    // Needles that stand up from the stone catch the light on one side.
+    bump += frost * near * .5 * (vec2(noise2(i.uv * 95.), noise2(i.uv * 95. + 31.)) - .5);
 
     // Ice on the ground: black, clear, with cracks and white where air is in it.
     float pool = look.w > 0. ? level * smoothstep(1.02 - look.w, 1.06 - look.w, wide * .9 + .22 * (1. - high) + .2 * (1. - light)) : 0.;
