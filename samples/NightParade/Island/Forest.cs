@@ -74,6 +74,7 @@ internal static class Forest
         foreach (var p in Valley.Stones) if (In(p.Foot)) all.Add(p);
         foreach (var place in Isle.Places) foreach (var p in place.Plan.Pillars) if (In(p.Foot)) all.Add(p);
         if (In(Isle.Of("momiji").At)) all.Add(Old.Value);
+        foreach (var p in Wayside.Solids.Value) if (In(p.Foot)) all.Add(p);
         foreach (var p in Fields.Solids.Value) if (In(p.Foot)) all.Add(p);
         for (int i = x0 >> 5; i <= (x0 + size - 1) >> 5; i++)
             for (int k = z0 >> 5; k <= (z0 + size - 1) >> 5; k++) all.AddRange(Wild(i, k).Where(p => In(p.Foot)));
@@ -96,7 +97,7 @@ internal static class Forest
     private static float Thick(float x, float z)
     {
         var p = new Vector3(x, 0, z);
-        if (Valley.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
+        if (Valley.Open(p) || Wayside.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
         if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
         if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;
