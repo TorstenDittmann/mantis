@@ -60,20 +60,28 @@ internal static class CityPlan
     public static int Watching => Guards.Length;
     public static (Vertex[] Vertices, uint[] Order) Guard(int i, int level) { var g = Guards[i]; float at = Range.Height(g.X, g.Z) - 12; return Masonry.Tower(g.Kind, g.Wide, g.High, level, i * 31 + 5, (x, z) => Range.Height(g.X + x, g.Z + z) - at); }
     private static bool Among(float x, float z, float wider) { foreach (var g in Guards) if (Vector2.Distance(new(x, z), new(g.X, g.Z)) < 26 * g.Wide + wider) return true; foreach (var g in Giants) if (Vector2.Distance(new(x, z), new(g.X, g.Z)) < 540 * g.Size + wider) return true; return false; }
+    // Kinds that get narrower toward the sky and have lost their tops.
+    private static readonly int[] Tapered = [.. Enumerable.Range(0, Masonry.Kinds).Where(k => k % 9 is 0 && Masonry.Kind(k)[0].Ruin is > .12f and < .7f)];
     private static List<House> Rulers()
     {
         var list = new List<House>(); int n = 0; foreach (var (gx, gz, scale) in Giants)
         {
             int g = n++; float H(int k) => Masonry.Hash(g, k, 1200); float ground = Range.Height(gx, gz); void Put(int kind, float x, float y, float z, Vector3 size, float turn, int k) => list.Add(new(kind, new(gx + x, y, gz + z), turn, size, (int)(H(k + 500) * 1000)));
             // The plinth is one enormous stepped block, and everything else stands on it or leans against it.
-            Put(2, 0, ground - 20, 0, new Vector3(13, 6.5f, 13) * scale, H(0) * 6.28f, 0); int[] hearts = [0, 3, 18, 9, 12, 27]; Put(hearts[(int)(H(1) * 6)], 0, ground + 60 * scale, 0, new Vector3(7.5f, 12, 7.5f) * scale, H(2) * 6.28f, 1); int at = 10;
-            for (int ring = 0; ring < 3; ring++)
+            Put(2, 0, ground - 20, 0, new Vector3(13, 6.5f, 13) * scale, H(0) * 6.28f, 0); Put(Tapered[(int)(H(1) * Tapered.Length)], 0, ground + 60 * scale, 0, new Vector3(6.5f, 15, 6.5f) * scale, H(2) * 6.28f, 1); int at = 10;
+            // Five towers stand around the heart, ten around these and fifteen outside, all upright and narrower toward their broken tops. Walls and bridges join them.
+            float start = H(3) * 6.28f; for (int ring = 0; ring < 3; ring++)
             {
-                int towers = 5 + ring * 4; float far = (190 + 135 * ring) * scale; Vector3? last = null; for (int i = 0; i < towers; i++, at += 7)
+                int towers = 5 * (ring + 1); float far = (175 + 150 * ring) * scale; (Vector3 Foot, float High)? last = null, first = null; for (int i = 0; i <= towers; i++, at += 7)
                 {
-                    if (H(at) < .14f) { last = null; continue; } float a = (i + .5f * H(at + 1)) / towers * MathF.Tau, r = far * (.85f + .3f * H(at + 2)), size = (4.6f - 1.05f * ring) * (.7f + .5f * H(at + 3)) * scale, x = MathF.Sin(a) * r, z = MathF.Cos(a) * r, high = size * (2.3f - .45f * ring) * (.55f + .75f * H(at + 4)); int kind = ((int[])[3, 12, 21, 30, 1, 10, 0, 9, 39, 19])[(int)(H(at + 5) * 10)]; Put(kind, x, Range.Height(gx + x, gz + z) - 10, z, new(size * .8f, high, size * .8f), H(at + 6) * 6.28f, at);
-                    // A bridge high up to the neighbour.
-                    var foot = new Vector3(x, 26 * high * (.4f + .25f * H(at + 6)), z); if (last is { } p && H(at + 5) < .62f) { var d = foot - p; float y = MathF.Min(p.Y, foot.Y); list.Add(new(Bridge, new(gx + (x + p.X) / 2, ground + y, gz + (z + p.Z) / 2), MathF.Atan2(-d.Z, d.X), new(new Vector2(d.X, d.Z).Length(), 9 * scale, 11 * scale), at)); } last = foot;
+                    bool again = i == towers; if (!again && ring > 0 && H(at) < .10f * ring) { last = null; continue; } float a = start + (i + (ring == 1 ? .5f : 0) + .12f * ring * (H(at + 1) - .5f)) / towers * MathF.Tau, r = far * (.94f + .12f * H(at + 2)), size = (4.4f - 1.0f * ring) * (.8f + .3f * H(at + 3)) * scale, x = MathF.Sin(a) * r, z = MathF.Cos(a) * r, high = size * (2.9f - .5f * ring) * (.6f + .7f * H(at + 4)); var foot = new Vector3(x, Range.Height(gx + x, gz + z) - 10 - ground, z);
+                    if (again) { if (first is not { } f) break; (foot, high) = f; } else Put(Tapered[(int)(H(at + 5) * Tapered.Length)], x, foot.Y + ground, z, new(size * .72f, high, size * .72f), H(at + 6) * 6.28f, at);
+                    if (last is { } p && (ring == 0 || H(at + 5) < .7f))
+                    {
+                        var d = foot - p.Foot; float wide = new Vector2(d.X, d.Z).Length(), turn = MathF.Atan2(-d.Z, d.X), low = MathF.Min(p.High, high) * 26; void Join(float y, float tall, float deep) => list.Add(new(Bridge, new(gx + (foot.X + p.Foot.X) / 2, ground + y, gz + (foot.Z + p.Foot.Z) / 2), turn, new(wide, tall, deep), at)); Join(low * (.45f + .2f * H(at + 6)), 9 * scale, 11 * scale); if (ring == 0) Join(low * .24f, 12 * scale, 15 * scale);
+                        list.Add(new(Bridge, new(gx + (foot.X + p.Foot.X) / 2, MathF.Min(foot.Y, p.Foot.Y) + ground, gz + (foot.Z + p.Foot.Z) / 2), turn, new(wide, (34 - 7 * ring) * scale, 17 * scale), at + 1));
+                    }
+                    last = (foot, high); first ??= last;
                 }
             }
         }
@@ -112,7 +120,7 @@ internal static class CityPlan
         }
         return list;
     }
-    private static readonly int[] Great = [2, 11, 20, 29, 3, 12, 30, 5, 14, 23, 8, 17, 26, 35, 0, 9, 6, 24], Greatest = [2, 11, 20, 38, 0, 9, 18, 4, 13, 22, 5, 14];
+    private static readonly int[] Great = [2, 11, 20, 29, 9, 27, 45, 5, 14, 23, 8, 17, 26, 35, 0, 9, 6, 24], Greatest = [2, 11, 20, 38, 0, 9, 18, 4, 13, 22, 5, 14];
     /// <summary>A building that one sees over all the others. The greatest are like hills, and some of them were hills.</summary>
     private static House? Landmark(int a, int b, float grid)
     {
@@ -172,8 +180,8 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
     {
         if (_town == null) foreach (float _ in Raise()) ; _town!.AppendTo(scene);
         // Frost smoke lies between the houses, and the great ones stand out of it.
-        // Clouds lie over it. They are closed for whoever comes through the gap, and open when the plane has passed the lip.
-        if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float north = sight.Eye.Z + origin.Z, near = Range.Smooth(-15500, -20300, north); if (near <= 0) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20900, -21500, north);
+        // Clouds lie over it. They are closed for whoever comes through the gap, and torn away when the plane has passed the lip. For ten seconds the whole city lies bare, and then they gather again.
+        if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float north = sight.Eye.Z + origin.Z, near = Range.Smooth(-15500, -20300, north); if (near <= 0) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20800, -21350, north);
         // Whoever stands in the haze looks through its whole depth at once. A thicker, thinner haze that ends earlier keeps the sky free of grain.
         // From the ground the clouds would cover the feet of the towers, which then hang in the air. There only the high ice clouds of the sky are left.
         float down = Range.Smooth(700, 150, sight.Eye.Y - plateau);
@@ -182,7 +190,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         scene.Atmosphere = air with
         {
             Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near) * haze, Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
-            Clouds = new CloudLayer { Coverage = (.84f - .40f * passed) * near, Base = plateau + 240, Thickness = float.Lerp(620, 460, passed), Density = MathF.Max(1e-6f, .03f * (1 - down)), FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
+            Clouds = new CloudLayer { Coverage = float.Lerp(.84f, .42f * Range.Smooth(-23300, -25400, north), passed) * near, Base = plateau + 240, Thickness = float.Lerp(620, 460, passed), Density = MathF.Max(1e-6f, .03f * (1 - down)), FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
         };
     }
 }
