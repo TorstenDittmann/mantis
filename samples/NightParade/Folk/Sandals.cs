@@ -8,7 +8,7 @@ namespace MantisProject.Folk;
 internal static class Sandals
 {
     /// <summary>How far the foot of the model is turned up so that it stands flat, and how far everybody sinks by that, the sole counted in.</summary>
-    public const float Flat = .25f, Sinks = .012f;
+    public const float Flat = .25f, Sinks = .012f, Thick = .015f;
     private static readonly PbrMaterial Straw = new(Vector4.One, 0, .88f);
 
     public static IEnumerable<SkinPart> Under(SkinnedModel body, Matrix4x4[] rest, Vector3 strap, bool fine)
@@ -23,7 +23,7 @@ internal static class Sandals
                 for (uint j = 0; j < b; j++) for (uint i = 0; i < a; i++) { uint q = start + j * (uint)(a + 1) + i, r = q + (uint)a + 1; ix.AddRange([q, q + 1, r + 1, q, r + 1, r]); }
             }
             // Slices from heel to toe, each a flat loop. Straw lies across, a finger wide, and is trodden dark under heel and ball.
-            const float Top = -.0365f, Thick = .015f, Long = .118f, Row = Tau / .0095f;
+            const float Top = -.0365f, Long = .118f, Row = Tau / .0095f;
             Vector3 Sole(float u, float v)
             {
                 float z = -Cos(PI * v), a = Tau * u, x = Sin(a), y = Cos(a), wide = Pow(Max(0, 1 - Pow(Abs(z), 2.8f)), 1 / 2.8f) * (.040f + .004f * z), along = .058f + z * Long, thick = Thick / 2 * Min(1, wide / .012f);
