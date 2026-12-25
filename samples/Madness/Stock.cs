@@ -99,7 +99,7 @@ internal static class Stock
     /// <param name="whole">Somebody goes on in the middle of the chapter, so that "later" may be now.</param>
     public static bool Fetch(Chapter chapter, bool wait, bool whole = false)
     {
-        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (whole) foreach (string group in s_later) if (Core.Groups.Contains(group)) ready &= Core.LoadGroup(group).IsCompleted; if (whole && ready) Takes.Gather(); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
+        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (whole || wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; } if (whole ? ready : wait) Takes.Gather(); return ready;
     }
     private static Chapter? s_chapter; private static string[] s_first = [], s_later = [];
     private static bool Fetch(string[] groups, bool wait)
