@@ -19,7 +19,7 @@ internal sealed class Drowned
 {
     private static readonly ConditionalWeakTable<ProjectGame, Drowned> Games = [];
     public static Drowned Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public const int Count = 5; private const float Fore = .36f, Upper = .40f, Knuckles = .092f;
+    public const int Count = 5; internal const float Fore = .36f, Upper = .40f, Knuckles = .092f;
 
     /// <summary>How much an arm does of each thing, from 0 to 1: it is there at all, it knocks, holds on to the rail, holds a ladle, pours with its hand.</summary>
     private struct Does { public float Up, Raps, Rail, Holds, Cups; public static Does Between(in Does a, in Does b, float t) => new() { Up = float.Lerp(a.Up, b.Up, t), Raps = float.Lerp(a.Raps, b.Raps, t), Rail = float.Lerp(a.Rail, b.Rail, t), Holds = float.Lerp(a.Holds, b.Holds, t), Cups = float.Lerp(a.Cups, b.Cups, t) }; }
@@ -95,7 +95,7 @@ internal sealed class Drowned
 
     private readonly Bone[]?[] _bones = new Bone[]?[Count]; private readonly SkinPose?[] _poses = new SkinPose?[Count];
     // Two bones from below the water to the wrist, and then the fingers. What is too far away draws the shoulder after it, and nobody sees that.
-    private static void Bend(Bone[] bones, Vector3 wrist, Quaternion turn, Vector3 shoulder, float[] curl, float size, float lifted = 0)
+    internal static void Bend(Bone[] bones, Vector3 wrist, Quaternion turn, Vector3 shoulder, float[] curl, float size, float lifted = 0)
     {
         float fore = Fore * size, upper = Upper * size; var way = wrist - shoulder; float far = way.Length(); if (far > fore + upper - .02f) { shoulder += way * ((far - fore - upper + .02f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= new Vector3(0, .12f - far, 0); way = wrist - shoulder; far = way.Length(); }
         way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); var pole = new Vector3(1, -.35f + lifted, -.25f) - hand * .35f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way)); float a = (upper * upper - fore * fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, upper * upper - a * a)); var elbow = shoulder + way * a + pole * h;
@@ -107,10 +107,11 @@ internal sealed class Drowned
 
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     private static SkinnedModel? _arm;
-    public static SkinnedModel Arm => _arm ??= Build();
-    private static SkinnedModel Build()
+    public static SkinnedModel Arm => _arm ??= Build("yokai_drowned", new PbrMaterial(Vector4.One, 0, .3f) { Scatter = new(.01f, .013f, .012f), ScatterDepth = .002f, Translucency = new(.005f) });
+    /// <summary>The same arm with another skin.</summary>
+    internal static SkinnedModel Build(string skin, PbrMaterial body)
     {
-        var source = Files.Rig("yokai_drowned_arm"); Bone[] rest = [.. source.Bones]; var look = Files.Surface("yokai_drowned").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f) { Scatter = new(.01f, .013f, .012f), ScatterDepth = .002f, Translucency = new(.005f) }, new MaterialState { Blend = MaterialBlend.Opaque });
+        var source = Files.Rig("yokai_drowned_arm"); Bone[] rest = [.. source.Bones]; var look = Files.Surface(skin).CreateMaterial(body, new MaterialState { Blend = MaterialBlend.Opaque });
         return new([.. source.Parts.Select(part => { var joints = part.Palette.ToArray(); Matrix4x4[] inverse = [.. joints.Select(j => { var at = Vector3.Zero; for (int b = j; b >= 0; b = rest[b].Parent) at += rest[b].Translation; return Matrix4x4.CreateTranslation(-at); })]; return new SkinPart(part.Name, new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = look }, joints, inverse, [.. part.Influences]); })], rest, []);
     }
 

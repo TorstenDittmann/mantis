@@ -34,6 +34,9 @@ internal static class People
 
     /// <summary>What somebody who was drawn in this picture could hold, as a place in the world.</summary>
     public static Matrix4x4 Held(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Held : Matrix4x4.CreateTranslation(0, -1000, 0);
+    /// <summary>Where somebody's body is, and what their hands hold, as they were last drawn.</summary>
+    public static Matrix4x4 Place(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
+    public static (Matrix4x4 Left, Matrix4x4 Right) Tools(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Tools : (Matrix4x4.CreateTranslation(0, -1000, 0), Matrix4x4.CreateTranslation(0, -1000, 0));
     public static bool Has(string id) => Likeness.Names.Contains(Whose(id)) && Likeness.Here(Whose(id));
     /// <summary>“sada/broom” is somebody else far down the street who has the face and the clothes of Sada.</summary>
     private static string Whose(string id) => id.IndexOf('/') is > 0 and var i ? id[..i] : id;
@@ -43,7 +46,7 @@ internal static class People
     /// <summary>The pole of a boat in the hands of whoever does <see cref="Work.Poles"/>, as a place in the world: its lower end is the middle, and +Z goes up along it. The water answers where it goes in.</summary>
     public static Matrix4x4 Pole(string id) => Known.TryGetValue(id, out var seen) ? Works.Poled(seen.Body.Beat) * seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
     // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
-    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), Work.Sews => (new(.03f, .36f, .28f), .16f, .34f), Work.Sweeps => (new(-.10f, 0, .62f), .16f, .42f), Work.Leans => (default, .06f, .1f), Work.Rakes => (new(0, 0, .95f), .16f, .33f), Work.Stirs => (new(0, .40f, .75f), .15f, .20f), _ => (default, 0, .2f) };
+    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Whisks => (default, .10f, 3.1f), Work.Sips => (default, 0, .3f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Forges => (new(-.02f, .46f, .46f), .16f, 1.5f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), Work.Sews => (new(.03f, .36f, .28f), .16f, .34f), Work.Sweeps => (new(-.10f, 0, .62f), .16f, .42f), Work.Leans => (default, .06f, .1f), Work.Rakes => (new(0, 0, .95f), .16f, .33f), Work.Stirs => (new(0, .40f, .75f), .15f, .20f), Work.Pastes => (new(0, .45f, .32f), .14f, .22f), _ => (default, 0, .2f) };
 
     /// <summary>
     /// The bodies of those who will soon be met, as pieces of work, so that no picture has to wait for them. On a computer they are made beside the game, in a browser one in every few pictures.
