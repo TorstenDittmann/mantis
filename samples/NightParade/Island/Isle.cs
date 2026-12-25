@@ -48,7 +48,7 @@ internal static class Isle
         new("teahouse", "The Maple Rest", Region.Red, -311, -385, 10, "hunt"),
         new("monastery", "Monastery of the long wind", Region.Red, -507, -127, 40, "great"),
         new("foxgate", "The fox gates", Region.Red, -236, -120, 18, "gates"),
-        new("charcoal", "The charcoal burner", Region.Red, -196, 90, 12, "hut"),
+        new("charcoal", "The charcoal burner", Region.Red, -108, 150, 12, "hut"),
         new("bell", "The bell that rings by itself", Region.Red, -446, -196, 12, "bell"),
         new("northshore", "Driftwood shore", Region.Red, -240, -486, 14, "camp"),
         new("lanterns", "The road of lanterns", Region.Red, -190, -286, 12, "stones"),

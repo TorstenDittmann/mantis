@@ -78,7 +78,7 @@ internal sealed class Hood
         var look = new ClothSettings { Weight = .6f, Stiffness = .12f, Friction = .12f, Damping = .3f, Drag = .5f, Room = .02f, Steps = 6, JumpDistance = 50 }; _pulled = new(design, p => hold.Contains(p) ? 0 : float.PositiveInfinity, look); _loose = new(design, _ => float.PositiveInfinity, look with { Friction = .6f }); _pulled.Reset(_rest);
         Vector3 On(float z) => Vector3.Transform(new Vector3(0, 0, z), at); _under = [ClothCollider.Plane(new(0, _ground + .02f, 0), Vector3.UnitY), ClothCollider.Capsule(On(.42f), On(.42f + .5f * deep), .56f)];
         var smith = new Smith(); foreach (float v in (float[])[.60f, .93f]) { smith.Pipe(Metal.Web, [.. Enumerable.Range(0, 32).Select(k => { var p = Form(k / 16f - 1, v); return Vector3.Transform(p + Vector3.Normalize(p with { Z = 0 }) * .014f, at); })], .012f, 8, .3f, 0, true); var knot = Form(1, v); smith.Pipe(Metal.Web, [Vector3.Transform(knot, at), Vector3.Transform(knot + new Vector3(.03f, -.12f, .02f), at), Vector3.Transform(knot + new Vector3(.05f, -.34f, .01f), at)], .010f, 6, .3f); }
-        _ropes = smith.Done(Planes.Skin(new(.2f, 0, 0, 0), default));
+        _ropes = smith.Done(Planes.Skin(new(.2f, 0, 0, 0), default)).Drawn();
     }
 
     /// <param name="age">Ticks since somebody began to pull.</param>

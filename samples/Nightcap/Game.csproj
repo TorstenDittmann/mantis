@@ -9,8 +9,7 @@
   </PropertyGroup>
   <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
   <ItemGroup>
-    <!-- The innkeeper is Footlight's puppet in other clothes, and hums with the same voice. -->
-    <Compile Include="$(MSBuildThisFileDirectory)../Footlight/Puppet.cs" Link="Puppet.cs" />
+    <!-- The innkeeper hums with the voice of Footlight's storyteller. -->
     <Compile Include="$(MSBuildThisFileDirectory)../Footlight/Voice.cs" Link="Voice.cs" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />

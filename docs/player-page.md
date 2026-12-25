@@ -12,6 +12,8 @@ This page:
 - never changes its address, and ignores settings in it, so every link opens the game from its start
 - leaves P, R, Backspace, Period, 2 and 3 to the game. The engine's page uses them to pause, restart, step and change the view
 - offers **Play again** when the game reports `IsComplete`
+- takes the pointer again when somebody goes on with a key instead of a click, in a game that looks around with the mouse
+- asks before it closes while the game holds the pointer, because Ctrl+W is close to Ctrl for crouching. In fullscreen, browsers that allow it give the letters to the game
 
 `mantis review --web` and tests need the workbench, so export without `--player` for them.
 

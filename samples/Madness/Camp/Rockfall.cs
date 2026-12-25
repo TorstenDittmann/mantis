@@ -39,7 +39,7 @@ internal sealed class Rockfall(Hollow hollow)
     {
         foreach (var (at, much, id) in _dust) if (_drawn.Add(id)) { _clouds.Add(new(Dust with { Bursts = [new(0, (int)(8 + 26 * much))], ShapeSize = new(.15f + .7f * much), Size = new(.3f + .3f * much, .8f + 1.2f * much) }, (uint)id, at, sight.Seconds)); _clouds.Add(new(Grit, (uint)id + 5000, at, sight.Seconds)); }
         _dust.RemoveAll(d => _drawn.Contains(d.Id)); foreach (var cloud in _clouds) { cloud.Advance(sight.Seconds); cloud.Draw(scene); } float now = sight.Seconds; _clouds.RemoveAll(c => c.Finished(now));
-        var blocks = new List<Instance>(); foreach (var s in _stones) if (s.Wait <= 0) blocks.Add(new(Matrix4x4.CreateScale(s.Size * (.8f + .4f * Maker.Hash(s.Id, 1)), s.Size * (.6f + .4f * Maker.Hash(s.Id, 2)), s.Size) * Matrix4x4.CreateRotationX(s.Turn + (s.At.Y - s.Y) * 1.1f) * Matrix4x4.CreateRotationY(s.Turn * 2) * Matrix4x4.CreateTranslation(s.At with { Y = s.Y }), new(new Vector3(.8f + .4f * Maker.Hash(s.Id, 5)), 1)));
+        var blocks = new List<Instance>(); float late = (1 - sight.Blend) * World.Dt; foreach (var s in _stones) if (s.Wait <= 0) { float y = s.Lies ? s.Y : s.Y + s.Speed * late; blocks.Add(new(Matrix4x4.CreateScale(s.Size * (.8f + .4f * Maker.Hash(s.Id, 1)), s.Size * (.6f + .4f * Maker.Hash(s.Id, 2)), s.Size) * Matrix4x4.CreateRotationX(s.Turn + (s.At.Y - y) * 1.1f) * Matrix4x4.CreateRotationY(s.Turn * 2) * Matrix4x4.CreateTranslation(s.At with { Y = y }), new(new Vector3(.8f + .4f * Maker.Hash(s.Id, 5)), 1))); }
         if (blocks.Count > 0) drips.Loose(scene, blocks);
     }
 }

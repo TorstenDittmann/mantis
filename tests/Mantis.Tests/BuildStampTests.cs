@@ -130,7 +130,7 @@ public sealed class BuildStampTests : IDisposable
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "templates", "game", "Game.csproj")));
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "Directory.Build.props")));
         // BridgeWakes can embed files from a folder that a site export chooses. Spanbreaker compiles the source of BridgeWakes,
-        // Portcullis and Haymaker the mannequin of Drillyard, Nightcap the puppet of Footlight, and Kerbside the houses of The Metropolis. These always build again.
+        // Portcullis and Haymaker the mannequin of Drillyard, Nightcap the voice of Footlight, and Kerbside the houses of The Metropolis. These always build again.
         string[] outside = ["BridgeWakes", "Spanbreaker", "Portcullis", "Haymaker", "Nightcap", "Kerbside"];
         foreach (string path in Directory.GetFiles(Path.Combine(Root(), "samples"), "Game.csproj", SearchOption.AllDirectories))
             Assert.Equal(!outside.Any(name => path.Contains(name, StringComparison.Ordinal)), BuildStamp.Understood(path));
