@@ -317,6 +317,30 @@
   "roll": {
    "how": "A dead woman who reads names from a long list, very low flat cold whispering female voice, polite, without any breath, slow, close to the ear, like an actor in a serious film",
    "says": "Stand still when the others stand. Walk when they walk. Somebody will ask you, and then you say it once."
+  },
+  "tazu": {
+   "how": "A girl of nineteen who carries heavy salt over a mountain road, low firm dry young voice, short of breath, tough, hides her grief, a slight Japanese accent, like an actor in a serious film",
+   "says": "Two sacks. Forty pounds each. One gets used to it. My shoulders do not know any more how it was without them."
+  },
+  "kinu": {
+   "how": "A woman of thirty-four who sells needles from village to village, cool clear exact voice, quiet, looks at your clothes and not at you, lonely, a slight Japanese accent, like an actor in a serious film",
+   "says": "Needles, thread, and a little wax. I have been on this road for sixteen years, and I still know every hole in it."
+  },
+  "doan": {
+   "how": "A monk of fifty-eight on the road, deep soft dry male voice, tired, polite, half in thoughts, a slight Japanese accent, like an actor in a serious film",
+   "says": "We go up to the monastery and down again. She knows why she does it. I only know the way."
+  },
+  "ine": {
+   "how": "A widow of sixty, very low quiet steady female voice, murmuring to herself in the rhythm of her steps, at peace with a long sorrow, a slight Japanese accent, like an actor in a serious film",
+   "says": "I walk up there once in every season. The road has become shorter, or I have become slower, and it is the same."
+  },
+  "matahachi": {
+   "how": "A mail runner of twenty-eight, bright quick cheerful male voice, out of breath, boasting, always in motion, a slight Japanese accent, like an actor in a serious film",
+   "says": "From Momiji to Tokowa in half a day, and back before the soup is cold. Ask anybody. No, do not ask my cousin."
+  },
+  "sakubei": {
+   "how": "A farmer of fifty who walks backwards, thin cunning nervous male voice, friendly, a little mad, keeps his voice down, a slight Japanese accent, like an actor in a serious film",
+   "says": "You have to watch the road behind you. The one in front of you does not go anywhere. It has always been like that."
   }
  }
 }

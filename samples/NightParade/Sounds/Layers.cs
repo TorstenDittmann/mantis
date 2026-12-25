@@ -220,6 +220,8 @@ internal static class Layers
         // The temple that drowned: one voice after the other falls out of the choir, a wooden fish, and what breathes below the bell.
         On("temple-voice", new Layer("temple_voice", .8f, 6, 90) { Clear = true, Priority = 4, Vary = .02f }); On("temple-breath", new Layer("temple_breath", 1, 7, 110) { Priority = 5, Clear = true, Hush = .35f });
         On("temple-drum", new Layer("temple_drum", .85f, 3, 60) { Vary = .02f, Priority = 4 }); On("temple-drum-under", new Layer("temple_drum_under", .9f, 5, 80) { Vary = .02f, Priority = 4 });
+        // On the roads by day: steps in straw, the runner whom one hears before one sees him, and what carries two sacks of salt.
+        On("road-foot", new Layer("foot_dirt", .7f, 2.2f, 18) { Vary = .12f }); On("runner-foot", new Layer("foot_dirt", .9f, 2.6f, 44) { Vary = .1f, Pitch = .9f }); On("runner-bell", new Layer("runner_bell", 1, 8, 110) { Vary = .02f, Clear = true }); On("salt-straps", new Layer("salt_straps", .5f, 1.2f, 14) { Vary = .06f });
         On("temple-lift", new Layer("temple_lift", .6f, 2.5f, 40) { Vary = .02f, Priority = 3 });
         // The one that listens, on the inland road. One reads it by ear, so each of these is plain from where it matters: the breath from twenty metres, the roll from the top of the slope.
         On("nozuchi-open", new Layer("noz_open", .9f, 3, 36) { Vary = .05f, Priority = 4 }); On("nozuchi-sniff", new Layer("noz_sniff", 1, 4, 44) { Vary = .04f, Priority = 5, Clear = true }); On("nozuchi-roar", new Layer("noz_roar", 1, 5, 90) { Vary = .05f, Priority = 5, Hush = .5f }, new Layer("sub", .4f, 4, 30) { Dry = true });
