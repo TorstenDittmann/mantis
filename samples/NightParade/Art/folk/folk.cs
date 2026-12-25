@@ -3,6 +3,7 @@
 #:property PublishAot=false
 #:property AllowUnsafeBlocks=true
 #:include Clay.cs
+#:include Who.cs
 #:include Mesher.cs
 #:include Through.cs
 #:include Head.cs
@@ -22,6 +23,8 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
+// The first word may be a name.
+if (args.Length > 0 && Who.Of(args[0]).Name == args[0]) { Who.Is = Who.Of(args[0]); args = args[1..]; }
 if (args is ["look", var file, ..])
 {
     var head = Head.Sculpt(); string what = args.Length > 2 ? args[2] : "turn"; bool grey = args.Contains("grey"); var face = Head.Mm(0, -18, -20); var skin = grey ? null : new Skin(head, p => head.At(p));
@@ -30,9 +33,10 @@ if (args is ["look", var file, ..])
         "face" => [new(0, 0, face, .24f), new(35, 5, face, .24f, -50)],
         "eyes" => [new(0, 0, Head.Mm(0, -2, 0), .075f), new(45, 0, Head.Mm(30, 0, -8), .06f)],
         "mouth" => [new(0, 0, Head.Mm(0, -55, 0), .085f), new(50, -10, Head.Mm(5, -55, 0), .085f), new(90, 0, Head.Mm(0, -45, 0), .1f), new(0, -40, Head.Mm(0, -48, 0), .085f)],
+        "one" => [new(25, 3, face, .26f)],
         _ => [new(0, 0, face, .27f), new(38, 0, face, .27f), new(90, 0, Head.Mm(0, -18, -78), .27f), new(0, 0, face, .27f, -70), new(-30, -28, face, .27f), new(150, 10, Head.Mm(0, -18, -78), .27f)]
     };
-    var (w, h, columns) = what switch { "face" => (620, 760, 2), "eyes" => (700, 450, 1), "mouth" => (540, 480, 2), _ => (420, 520, 3) };
+    var (w, h, columns) = what switch { "face" => (620, 760, 2), "eyes" => (700, 450, 1), "mouth" => (540, 480, 2), "one" => (380, 470, 1), _ => (420, 520, 3) };
     Look.Sheet(file, head, views, w, h, columns, skin == null ? null : skin.Shade);
 }
 else if (args is ["seat", var seen, ..])
