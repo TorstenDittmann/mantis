@@ -258,6 +258,9 @@ public partial class GpuHost
     // Eligible casters of the last frame, those of this frame, and the set held in the static atlas.
     private HashSet<CasterEntry> _seenCasters = [], _nextCasters = [];
     private readonly HashSet<CasterEntry> _cachedCasters = [], _keptCasters = [];
+    // Casters of this frame that are not in the cache yet and could take the place of one that left it.
+    private readonly List<(int Batch, CasterEntry Entry)> _arrivals = [];
+    private bool _replacedLastFrame, _arrivalsWait;
     // Per batch of the current scene: drawn from the static atlas.
     private readonly List<bool> _batchCached = [];
     private readonly Matrix4x4[] _staticMatrices = new Matrix4x4[SunShadows.MaxCascades];
@@ -318,20 +321,22 @@ public partial class GpuHost
     }
 
     // A caster normally joins after two consecutive frames with the same arrays.
-    // Only known static transforms can join immediately on a cut from a held view.
+    // Only known static transforms can join immediately, on a cut from a held view or in place of a caster that left.
     // False draws every caster every frame.
     private bool PrepareStaticCascades(Scene scene)
     {
         _batchCached.Clear();
         _nextCasters.Clear();
         _keptCasters.Clear();
+        _arrivals.Clear();
         bool enabled = scene.SunShadows is { CacheStatic: true };
         bool tiles = enabled && scene.SunShadows!.ReuseTiles;
         var camera = scene.Lighting.GetValueOrDefault().EyeTime;
         var eye = new Vector3(camera.X, camera.Y, camera.Z);
         // Streaming a new caster into a moving view should not evict a whole tile. Overlay
         // arrivals until the eye holds still. Departures always invalidate the old depth.
-        bool moving = tiles && _cachedCasters.Count != 0 && eye != _lastShadowEye;
+        bool held = eye == _lastShadowEye;
+        bool moving = tiles && _cachedCasters.Count != 0 && !held;
         // Predict another hold after a cut from a stationary view. Putting known
         // static arrivals in the overlay would redraw the same tiles on promotion.
         // During travel keep the overlay policy to avoid churn on the very next step.
@@ -343,11 +348,11 @@ public partial class GpuHost
         int next = 0;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
-            bool cached = false;
+            bool cached = false, arrives = false;
             bool casts = enabled && CastsSunShadow(batch);
             if (casts && CanCache(batch, tiles))
             {
-                if (KnownPage(batch, tiles, next) is { } known) Keep(EntryOf(known, ref next), batch.StaticTransforms, ref cached);
+                if (KnownPage(batch, tiles, next) is { } known) Keep(EntryOf(known, ref next), batch.StaticTransforms, ref cached, ref arrives);
                 else
                 {
                     var mesh = batch.Mesh;
@@ -359,13 +364,14 @@ public partial class GpuHost
                         mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                         vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals),
                         CasterSeason(scene, vertex), data, data == null ? 0 : InstanceData.RevisionOf(data));
-                    Keep(EntryOf(key, ref next), batch.StaticTransforms, ref cached);
+                    Keep(EntryOf(key, ref next), batch.StaticTransforms, ref cached, ref arrives);
                 }
             }
             // A caster outside every cascade draws nothing, whatever it does there.
-            if (casts && !cached && _sunReach[_batchCached.Count] != 0) _movingCasters = true;
+            if (casts && !cached && !arrives && _sunReach[_batchCached.Count] != 0) _movingCasters = true;
             _batchCached.Add(cached);
         }
+        ReplaceCasters();
         (_seenCasters, _nextCasters) = (_nextCasters, _seenCasters);
         EndCasterEntries();
         if (_keptCasters.Count == 0)
@@ -384,7 +390,7 @@ public partial class GpuHost
         // Depth keeps the nearest caster, so order does not matter. Test both old and new
         // bounds on replacement. A changed projection already invalidates the entire tile.
         int all = (1 << _cascades.Count) - 1;
-        int changed = 0;
+        int changed = 0, refits = 0;
         if (!_keptCasters.SetEquals(_cachedCasters))
         {
             changed = tiles ? ChangedTiles(_cachedCasters, _keptCasters) | ChangedTiles(_keptCasters, _cachedCasters) : all;
@@ -394,8 +400,10 @@ public partial class GpuHost
         // While bypassed the matrices describe the last observation, but no depth is valid.
         // Compare fits independently of validity so a stable frame can refill the atlas.
         for (int i = 0; i < _cascades.Count; i++)
-            if (_staticMatrices[i] != _cascades.Matrix(i)) changed |= 1 << i;
-        StaticCascadeBypassed = !cut && _allChangedLastFrame && changed == all;
+            if (_staticMatrices[i] != _cascades.Matrix(i)) refits |= 1 << i;
+        changed |= refits;
+        // A cache whose arrivals wait holds from the next frame on, so filling it now is not in vain.
+        StaticCascadeBypassed = !cut && _allChangedLastFrame && changed == all && !(_arrivalsWait && refits != all);
         _allChangedLastFrame = changed == all;
         if (StaticCascadeBypassed)
         {
@@ -419,13 +427,39 @@ public partial class GpuHost
             if ((_staticRedraws & (1 << i)) == 0) _cachedStats[i] = _staticStats[i];
         return true;
 
-        void Keep(CasterEntry entry, bool still, ref bool cached)
+        void Keep(CasterEntry entry, bool still, ref bool cached, ref bool arrives)
         {
             _nextCasters.Add(entry);
-            if (!(cut && still) && !(moving ? _cachedCasters : _seenCasters).Contains(entry)) return;
+            if (!(cut && still) && !(moving ? _cachedCasters : _seenCasters).Contains(entry))
+            {
+                // One that depends on the eye's place changes again with the next step.
+                if (still && (held || entry.Key.Eye == null))
+                {
+                    arrives = true;
+                    _arrivals.Add((_batchCached.Count, entry));
+                }
+                return;
+            }
             cached = true;
             _keptCasters.Add(entry);
         }
+    }
+
+    // A caster that left the cache, such as the page that a breaking pane was in, has its tiles redrawn in this frame. What
+    // takes its place joins them at once, or those tiles would be redrawn again when it joins later. Something that changes
+    // in every frame does so only once and then waits, since its tiles would never hold still.
+    private void ReplaceCasters()
+    {
+        int left = _arrivals.Count == 0 ? 0 : ChangedTiles(_cachedCasters, _nextCasters);
+        foreach (var (batch, entry) in _arrivals)
+            if (left != 0 && !_replacedLastFrame && (TilesOf(entry.Key) & ~left) == 0)
+            {
+                _batchCached[batch] = true;
+                _keptCasters.Add(entry);
+            }
+            else if (_sunReach[batch] != 0) _movingCasters = true;
+        _arrivalsWait = left != 0 && _replacedLastFrame;
+        _replacedLastFrame = left != 0;
     }
 
     // The entry of the last scene at the same place when it describes this page. What a page draws never changes, so a plain
@@ -484,13 +518,20 @@ public partial class GpuHost
         foreach (var entry in from)
         {
             if (to.Contains(entry)) continue;
-            ref readonly var caster = ref entry.Key;
-            for (int i = 0; i < _cascades.Count; i++)
-            {
-                int bit = 1 << i;
-                if ((caster.Cascades & ~mask & bit) == 0) continue;
-                if (caster.Bounds is not { } box || Geometry.Visible(box.Min, box.Max, _cascades.Matrix(i))) mask |= bit;
-            }
+            mask |= TilesOf(entry.Key, mask);
+        }
+        return mask;
+    }
+
+    // The tiles that a caster can draw into, without those that are known already.
+    private int TilesOf(in StaticCaster caster, int known = 0)
+    {
+        int mask = 0;
+        for (int i = 0; i < _cascades.Count; i++)
+        {
+            int bit = 1 << i;
+            if ((caster.Cascades & ~known & bit) == 0) continue;
+            if (caster.Bounds is not { } box || Geometry.Visible(box.Min, box.Max, _cascades.Matrix(i))) mask |= bit;
         }
         return mask;
     }
@@ -507,7 +548,7 @@ public partial class GpuHost
         ReleaseTarget(_staticMap);
         _staticMap = 0;
         _staticValid = 0;
-        _allChangedLastFrame = false;
+        _allChangedLastFrame = _replacedLastFrame = false;
         _cachedCasters.Clear();
         _nextCasters.Clear();
         _keptCasters.Clear();
