@@ -52,7 +52,7 @@ internal static class Town
             if (Mon(g) < 30) { g.Speak("“Steel can wait,” says the smith. “It is better at it than we are.”", 220); return; }
             Pay(g, -30); g.Facts["ground"] = "1"; g.Hour += .5f; g.Cue("block", Smith, .5f); g.Speak("He holds it to his ear afterwards, and nods. “Now it says one thing at a time.”", 260);
         }) { Reach = 2.4f };
-        if (w.Running == null && w.Hour is > 5.5f and < 18) yield return new("tea.bed", Wake.On(4.6f, 4.4f, 1.0f), "Sleep until the evening, five mon", g =>
+        if (w.Running == null && w.Hour is > 5.5f and < 18) yield return new("tea.bed", Homes.Loft.Pillow, "Sleep until the evening, five mon", g =>
         {
             bool owes = Mon(g) < 5; Pay(g, -5); g.Hour = 18.6f; g.Hunter.Health = 100; g.Facts["slept"] = "1"; g.Speak(owes ? "She writes it under the table, with chalk." : "Two mats, a window to the mountain, and a bowl for the dog that was already there.", 260);
         }) { Reach = 2.4f };
