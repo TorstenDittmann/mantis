@@ -42,22 +42,29 @@ internal sealed class Cottage
     /// <summary>Houses that stand together are one thing from afar: one mesh for each material, one for their snow, and one for their shadow.</summary>
     private sealed class Row(string id)
     {
-        public readonly List<Cottage> Houses = []; private House? _walls, _shades; private Mesh? _load; private Vector3 _middle; private float _reach;
-        private static readonly Row Fields = new("fields"), Upper = new("upper"), Lower = new("lower"), End = new("end"); public static readonly Row All = new("all");
+        public readonly List<Cottage> Houses = []; private House? _walls, _shades; private Mesh? _load; private Vector3 _middle; private float _reach; private volatile bool _ready;
+        private static readonly Row Fields = new("fields"), Upper = new("upper"), Lower = new("lower"), End = new("end"); public static readonly Row All = new("all"); public static Row[] Each => [Fields, Upper, Lower, End, All];
         public static Row? Of(int seed) => seed switch { 66 or 67 or 69 => Fields, 62 or 70 => Upper, 64 or 65 => Lower, 63 or 68 => End, _ => null };
         public static Row? Drawn(Cottage house, Vector3 eye) => Of(house.House.Seed) is not { } row ? null : All.Far(eye) ? All : row.Far(eye) ? row : null;
         private bool Far(Vector3 eye) { foreach (var h in Houses) if (h.Close(eye)) return false; return true; }
 
-        public void Draw(Canvas canvas, Cottage asks)
+        /// <summary>Joins the houses. It is done beside the game while one is still far away, see <see cref="Coming"/>, or else in the first picture that needs it.</summary>
+        public void Ready()
         {
-            if (asks != Houses[0]) return;
-            if (_walls == null)
+            if (_ready) return; lock (this)
             {
+                if (_ready) return;
                 foreach (var h in Houses) _middle += h.At.Place.Translation / Houses.Count; foreach (var h in Houses) _reach = Max(_reach, Vector3.Distance(h.Middle, _middle) + h._round);
                 Matrix4x4 In(Cottage h) => h.At.Place * Matrix4x4.CreateTranslation(-_middle); var snow = new Snow(); foreach (var h in Houses) h.Lie(snow, In(h)); _load = snow.Done(.32f);
-                _walls = new($"yunomori-row-{id}", (shell, _, _) => { foreach (var h in Houses) shell.Join(h._plain(), In(h)); }, _reach); _shades = new($"yunomori-row-shade-{id}", (shell, _, _) => { foreach (var h in Houses) { var m = new Maker(); h.House.Shade(m); shell.Join(m, In(h)); } }, _reach);
+                _walls = new($"yunomori-row-{id}", (shell, _, _) => { foreach (var h in Houses) shell.Join(h._plain(), In(h)); }, _reach); _shades = new($"yunomori-row-shade-{id}", (shell, _, _) => { foreach (var h in Houses) { var m = new Maker(); h.House.Shade(m); shell.Join(m, In(h)); } }, _reach); _ready = true;
             }
-            if (!canvas.Sees(_middle, _reach * 1.5f, 700)) return; var at = Matrix4x4.CreateTranslation(_middle); _walls.Draw(canvas, at, RenderPass.Color); _shades!.Draw(canvas, at, RenderPass.Shadow);
+        }
+        public void Ahead() { Ready(); while (_walls!.Ahead() || _shades!.Ahead()) { } }
+
+        public void Draw(Canvas canvas, Cottage asks)
+        {
+            if (asks != Houses[0]) return; Ready();
+            if (!canvas.Sees(_middle, _reach * 1.5f, 700)) return; var at = Matrix4x4.CreateTranslation(_middle); _walls!.Draw(canvas, at, RenderPass.Color); _shades!.Draw(canvas, at, RenderPass.Shadow);
             canvas.Scene.Batches.Add(new(_load!, [new(at, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + id, Passes = RenderPass.Color, Layers = Shades.Fine });
         }
     }
@@ -66,6 +73,8 @@ internal sealed class Cottage
     /// <summary>How high the roof is, some way from the ridge.</summary>
     public float Roof(float z) => House.Plate + .17f + (House.Z - Abs(z)) * .40f;
 
+    /// <summary>The rows that these houses are from afar, one after the other. All houses stand already.</summary>
+    public static IEnumerable<Action> Rows() => Row.Each.Where(r => r.Houses.Count > 0).Select(r => (Action)r.Ahead);
     /// <summary>Everything of this house that takes long to make, one part after the other.</summary>
     public IEnumerable<Action> Parts()
     {
