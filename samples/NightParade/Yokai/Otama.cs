@@ -26,7 +26,7 @@ internal sealed class Otama : Hunt
     /// <summary>When the lamps are lit, in the street, once the strip has been taken from the board.</summary>
     public override bool Ready(ProjectGame w) => w.Fact("rest.otama") != "" ? w.Hour is > 5.7f and < 18 && Far(w.Hunter.Feet, Gap) < 45 : w.Fact("otama") == "asked" && w.Hour is > 18.3f or < 4 && Far(w.Hunter.Feet, Gap) < 45;
 
-    internal enum Goes { In, Out, Listen, Home, Look, Knock, Fright, Done }
+    internal enum Goes { In, Pass, Back, Out, Listen, Home, Look, Knock, Fright, Done }
     private sealed record Stop(Vector3 At, Vector3 Look, int Wait = 0, string Hears = "", bool Back = false);
 
     internal sealed class Now
@@ -57,6 +57,13 @@ internal sealed class Otama : Hunt
         new(Momiji.On(-13.75f, -.4f, 1.58f), Momiji.On(-16, -.4f, 1.55f), 480, "“He counts the rice again. He counts it every night.”")
     ]);
 
+    /// <summary>From her door round the corner of the house to the window of the room above it, past it, and on.</summary>
+    private static readonly Lazy<Vector3[]> Past = new(() =>
+    {
+        var west = Loft.West; var window = Loft.Window; float front = Dot(Gap - window, Out) + .9f; Vector3 At(float x, float z, float y) => window + Scale(west, x) + Scale(Out, z) + new Vector3(0, y, 0);
+        return [Gap + Scale(Out, 1.5f), At(.4f, Math.Max(front, 2.6f), -1.3f), At(.85f, 1.9f, -.55f), At(.30f, .10f, .06f), At(.75f, -1.9f, .35f)];
+    });
+
     // ---------------------------------------------------------------- the night
 
     private static IEnumerable<Func<bool>> Night(ProjectGame w)
@@ -65,6 +72,8 @@ internal sealed class Otama : Hunt
         yield return () => n.Waits || w.Hour is > 22.5f or < 4;
         if (n.Waits) { w.Hour = 23.2f; if (w.Hunter.Lamp.Yours) w.Hunter.Lamp.Lit = false; w.Cue("wood", Gap, .5f); w.Speak("One after the other the lamps go out. Then a door slides, a hand wide, and nobody comes.", 330); }
         n.Neck = new(); n.Neck.Place(Gap - Scale(Out, .42f), Out, Out); n.Goes = Goes.Out; n.Ticks = 0;
+        // Whoever lies in the room above her sees her pass, and she looks in. Until then she is still below the window.
+        if (Upstairs.Inside(w)) { n.Goes = Goes.Pass; for (int i = 0, leg = 0; i < 1600 && leg < 3; i++) { n.Neck.Go(Past.Value[leg], 5, Past.Value[leg + 1]); if (Length(n.Neck.Head - Past.Value[leg]) < .30f) leg++; } }
         yield return () => n.Goes == Goes.Done || n.Met >= 0 && n.Goes == Goes.Knock || w.Hour is > 4.6f and < 12;
         if (w.Fact("otama.night") == "") w.Facts["otama.night"] = "quiet";
     }
@@ -75,15 +84,21 @@ internal sealed class Otama : Hunt
         var n = Of(w); n.She?.Tick(); n.Head?.Tick(); bool gone = n.Neck == null || n.Goes is Goes.In or Goes.Done; w.Facts[Leaf] = gone ? "" : n.Shut ? "pinched" : "ajar"; if (gone) return; var neck = n.Neck!; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
         var eyes = h.Eyes; var to = eyes - neck.Head; float far = Length(to); bool before = Dot(neck.Ahead, Unit(to)) > .25f;
         // One sees whose face it is only from the front, and only close by.
-        if (far < 7 && before && Dot(h.Sight, Scale(Unit(to), -1)) > .92f) { if (++n.Seen == 50 && w.Fact("otama.face") == "") { w.Facts["otama.face"] = "1"; w.Tell("You know this face. This morning it asked whether you had eaten.", 260); } }
+        if (n.Goes != Goes.Pass && far < 7 && before && Dot(h.Sight, Scale(Unit(to), -1)) > .92f) { if (++n.Seen == 50 && w.Fact("otama.face") == "") { w.Facts["otama.face"] = "1"; w.Tell("You know this face. This morning it asked whether you had eaten.", 260); } }
         // Light in her eyes, or a hard hand on the neck, and it runs home.
-        if (n.Goes is not (Goes.Fright or Goes.Knock))
+        if (n.Goes is not (Goes.Fright or Goes.Knock or Goes.Pass))
         {
             var near = neck.Nearest(h.Eyes + Scale(h.Sight, .9f)); bool light = lamp.Lit && lamp.Where != LampAt.Lost && Length(lamp.At - neck.Head) < 4.2f && Dot(neck.Ahead, Unit(lamp.At - neck.Head)) > .30f, cut = h.Act == Act.Cut && h.Ticks is > 3 and < 10 && Math.Min(near.Far, far) < .55f;
             n.Glared = light ? n.Glared + 1 : Math.Max(0, n.Glared - 1); if (cut || n.Glared > 34) { n.Goes = Goes.Fright; n.Ticks = 0; w.Facts["otama.night"] = cut ? "cut" : "fright"; w.Cue("breath", neck.Head, 1.2f); w.Stop(3); return; }
         }
         switch (n.Goes)
         {
+            case Goes.Pass:
+                // First only a breath outside. Then a face in the window for as long as one needs to be sure, and a neck that is still going by when the face has long gone.
+                if (n.Ticks == 40) w.Cue("breath", neck.Head, .5f); if (n.Ticks < 100) { neck.Go(Past.Value[2], .3f, Past.Value[3]); break; }
+                if (n.Ticks < 330) neck.Go(Past.Value[3], 1.5f, n.Ticks is > 150 and < 270 ? eyes : Past.Value[4]); else neck.Go(Past.Value[4], 1.3f, Past.Value[4] - Scale(Out, 3)); if (n.Ticks == 215) w.Cue("breath", neck.Head, .8f); if (n.Ticks == 400) neck.Gulps.Add(0);
+                if (n.Ticks > 560) { n.Goes = Goes.Back; n.Ticks = 0; } break;
+            case Goes.Back: if (neck.Home(3.4f, neck.Line[^1] + Scale(neck.Ahead, 2)) || neck.Long < 1.6f) { n.Goes = Goes.Out; n.Ticks = 0; } break;
             case Goes.Out:
                 var stop = Round.Value[n.At]; if (stop.Back) { if (neck.Home(2.6f, neck.Line[^1] + Scale(neck.Ahead, 2)) || neck.Long < 1.6f) { if (n.Shut) { n.Goes = Goes.Knock; n.Ticks = 100; } else Next(n); } break; }
                 neck.Go(stop.At, 1.9f, n.Ticks > 60 || stop.Wait == 0 ? stop.Look : stop.At); if (Length(neck.Head - stop.At) < (stop.Wait > 0 ? .07f : .5f)) { if (stop.Wait > 0) { n.Goes = Goes.Listen; n.Ticks = 0; } else Next(n); }
@@ -162,8 +177,8 @@ internal sealed class Otama : Hunt
         // The lamp behind the headman's paper lights what stands before it.
         Counting(canvas); if (Sleeps(w)) canvas.Lights.Add(LocalLight.Point(Momiji.On(-14.05f, -.35f, 1.35f), new Vector3(1, .60f, .28f) * .10f * (1 + .04f * MathF.Sin(canvas.Time * 9)), 4.5f, true) with { Falloff = 1.4f });
         if (n.Goes is Goes.In or Goes.Done) return; n.Picture.Draw(canvas, neck, .30f); LongNeckShow.Head(canvas, n.Picture.Top, true, n.Goes == Goes.Look);
-        // Paper, planks and a yellow road throw a little of the lamp back into a face.
-        var face = canvas.Between(neck.HeadBefore, neck.Head); canvas.Lights.Add(LocalLight.Point(face + neck.Ahead * 1.05f + new Vector3(0, .25f, 0), new Vector3(1, .66f, .42f) * (Far(face, Momiji.On(-14, 0)) < 7 ? .085f : .022f), 2.6f) with { Falloff = 1.2f, Scatter = 0 });
+        // Paper and planks throw the lamp back from one side, so that chin and sinews have a shadow.
+        var face = canvas.Between(neck.HeadBefore, neck.Head); canvas.Lights.Add(LocalLight.Point(face + neck.Ahead * .55f + Right(neck.Ahead) * .80f + new Vector3(0, .42f, 0), new Vector3(1, .62f, .36f) * (Far(face, Momiji.On(-14, 0)) < 7 ? .080f : .020f), 2.6f, true) with { Falloff = 1.2f, Scatter = 0 });
     }
 
     /// <summary>The headman on his own paper: he sits, and lays one grain of rice after another from the left to the right.</summary>
