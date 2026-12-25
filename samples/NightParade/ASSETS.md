@@ -25,7 +25,7 @@ Every sound and every note is a recording of something real, cut, pitched and la
 | Steps | Leaves, earth, gravel, floor boards, water; the sandals behind you are knocks on hollow wood |
 | The night | Night insects of Kashiwa, crickets at Kegon Falls, wind in trees, owls, an elk far away, two trees that rub |
 | Crows, water, stone, fire, paper | A raven, a cloth for wings, splashes, small stone avalanches, cardboard that catches fire, a singing bowl |
-| The kappa | A water bird, a frog, somebody who gurgles |
+| The kappa | A water bird, frogs, somebody who gurgles, wet cloth on stone, knuckles that crack, drops in a clay bowl, a crate dragged over boards |
 | The wake | A full pub and a small hall in stretches over each other, men who laugh, cups, somebody who snores |
 | Drums | A low tom and a bass drum, played by the forge |
 | The island by region: `bed_cicadas`, `bed_frogs`, `bed_katydids`, `bed_birds`, `nightingale`, `bed_frost`, `bed_rain`, `bed_eaves`, `bed_shore`, `bed_bamboo` | Cicadas, frogs, insects at night, a forest at dawn, a nightingale, wind that howls round edges, rain, drops, waves, bamboo that knocks |

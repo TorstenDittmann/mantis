@@ -75,6 +75,9 @@ public sealed partial class ProjectGame
     }
     private string _line = "", _voice = ""; private int _spoken;
 
+    /// <summary>The kappa has shown with a sound of its own what comes. Between that and the blow there is nothing else.</summary>
+    private static bool Winds(Yokai.Kappa k) => k.Mood switch { Yokai.KappaMood.Swipe => k.Ticks is > 1 and < 14, Yokai.KappaMood.Reach => k.Ticks is > 1 and < 27, Yokai.KappaMood.Leap => k.Ticks is > 1 and < 24, Yokai.KappaMood.Push => k.Ticks is > 4 and < 27, _ => false };
+
     /// <summary>Once in every tick, also while a blow stops the world.</summary>
     private void Listen()
     {
@@ -86,7 +89,7 @@ public sealed partial class ProjectGame
         _tune.Volume = Math.Clamp(_tune.Volume + (Rival != null || Walker.Here ? -.016f : .003f), 0, 1);
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         // It holds its breath before it strikes, and so does the valley. Whoever has learned to hear that can turn the blow with closed eyes.
-        float still = _hold > 0 ? 1 : Rival is Ape foe && foe.Threat is > .76f and < 1 ? .92f : 0; if (_hold > 0) _hold--;
+        float still = _hold > 0 ? 1 : Rival is Ape foe && foe.Threat is > .76f and < 1 || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
         _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
         _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);

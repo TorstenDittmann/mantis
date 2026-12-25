@@ -28,7 +28,8 @@ internal sealed class Wheel
         // It needs three blades to stop. Nothing so heavy stops at once.
         _speed = Math.Clamp(_speed + (want > _speed ? .006f : -.0034f), 0, 1); if (sight && _speed > .98f) _turn = w.Clock / 60f * Watermill.Speed; else _turn += _speed * Watermill.Speed / 60;
         int beat = (int)MathF.Floor(_turn / MathF.Tau * Watermill.Blades + .5f); if (beat == _beat || _speed < .04f) return; bool first = _beat < 0; _beat = beat; if (first) return; int blade = beat % Watermill.Blades;
-        float loud = .45f + .55f * _speed; if (blade == 0) Now.Add(("wheel-axle", hub, loud * _dice.Range(.8f, 1)));
+        // The ear gets used to it. Near by it must leave room for words and for whatever comes out of the pond.
+        float loud = (.45f + .55f * _speed) * (.3f + .7f * Math.Clamp((far - 10) / 60, 0, 1)) * (w.Rival != null ? .7f : 1); if (blade == 0) Now.Add(("wheel-axle", hub, loud * _dice.Range(.8f, 1)));
         if (blade == Missing) return; Now.Add(("wheel-blade", hub - new Vector3(0, 1.2f, 0), loud * _dice.Range(.8f, 1))); if (sight && far < 90) Now.Add(("wheel-water", hub - new Vector3(0, 1.4f, 0), loud));
     }
 

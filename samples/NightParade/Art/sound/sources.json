@@ -159,6 +159,22 @@
     "split": "train",
     "row": 117235
   },
+  "27453": {
+    "title": "combo1.",
+    "by": "EcoDTR",
+    "license": "CC0-1.0",
+    "sha256": "b5e0eadb62bdc501a8a887584ec4102b1c0d98fb858356f3df72bcca3fe7cc27",
+    "split": "train",
+    "row": 26833
+  },
+  "27455": {
+    "title": "combo3.",
+    "by": "EcoDTR",
+    "license": "CC0-1.0",
+    "sha256": "39c895460da633d75f84f6fde0c01c6303760408492558c20602101342f0b544",
+    "split": "train",
+    "row": 248710
+  },
   "30444": {
     "title": "wind2.",
     "by": "sagetyrtle",
@@ -179,7 +195,9 @@
     "title": "chair.",
     "by": "sagetyrtle",
     "license": "CC0-1.0",
-    "sha256": "c663749473e28c0fd85a90152a5d8cf94662a78fc8decae9135dd48bcce47a75"
+    "sha256": "c663749473e28c0fd85a90152a5d8cf94662a78fc8decae9135dd48bcce47a75",
+    "split": "train",
+    "row": 61239
   },
   "35237": {
     "title": "kids 01.",
@@ -285,6 +303,14 @@
     "split": "train",
     "row": 72147
   },
+  "104670": {
+    "title": "fingerbowl-1.",
+    "by": "galeku",
+    "license": "CC0-1.0",
+    "sha256": "6c5bcf7b6e1bd5171644a9f206ea31ea7a2c91d69f506c28b1001255b5f29053",
+    "split": "test",
+    "row": 41542
+  },
   "106129": {
     "title": "leafdigging.",
     "by": "j1987",
@@ -324,6 +350,14 @@
     "sha256": "4a575dd3d0adc11b4042322f800320b22c6273f6059352323a572037d1225745",
     "split": "train",
     "row": 160720
+  },
+  "119908": {
+    "title": "Dunking in Water.",
+    "by": "ftpalad",
+    "license": "CC0-1.0",
+    "sha256": "29b3d93e1d5900e91c7bdb3dc51d21321bfd317df6b77e23c3ca772e0b4147b0",
+    "split": "test",
+    "row": 17591
   },
   "123042": {
     "title": "howler monkey jungle 2.",
@@ -420,6 +454,38 @@
     "sha256": "608157c71c6e46d11ab398771ed3b4984e8f3f4b83f1a2afa21e4540e90705c7",
     "split": "test",
     "row": 35618
+  },
+  "166970": {
+    "title": "Slap 004.",
+    "by": "jamesabels",
+    "license": "CC0-1.0",
+    "sha256": "977888e3fcbe174669d98e58b3dda59221f62489a881a03d70b9cf34baea913b",
+    "split": "train",
+    "row": 101846
+  },
+  "166975": {
+    "title": "Slap 007.",
+    "by": "jamesabels",
+    "license": "CC0-1.0",
+    "sha256": "6da4e2de297d924b59ea4ef262b4004726a6fabf33e4a80fe4aa89b7e03190bf",
+    "split": "train",
+    "row": 88231
+  },
+  "166976": {
+    "title": "Slap 006.",
+    "by": "jamesabels",
+    "license": "CC0-1.0",
+    "sha256": "8282bca3c20478beaa104ee2925026dc1a3fee26a0a9fc0b2c882147edceba33",
+    "split": "train",
+    "row": 23037
+  },
+  "166977": {
+    "title": "Slap 005.",
+    "by": "jamesabels",
+    "license": "CC0-1.0",
+    "sha256": "671ff53adc31689fcf763c46d969f1411c4d1489d1944203ba50bb4f6170859b",
+    "split": "train",
+    "row": 110587
   },
   "170804": {
     "title": "Drum beat.",
@@ -665,7 +731,9 @@
     "title": "Watermill.",
     "by": "Berwitz",
     "license": "CC0-1.0",
-    "sha256": "a80af7d21ab2cb5c83255fd7656e86c358f7cf99e38d038f381709d5d86911c0"
+    "sha256": "a80af7d21ab2cb5c83255fd7656e86c358f7cf99e38d038f381709d5d86911c0",
+    "split": "train",
+    "row": 237614
   },
   "265582": {
     "title": "Footsteps Water 01.",
@@ -967,7 +1035,9 @@
     "title": "Chair.",
     "by": "14G_Panska_Kaminkova_A",
     "license": "CC0-1.0",
-    "sha256": "5ab807014e945f0efea9d50dc3aa341ea6e21c4428a0f8b1b361ce623238ba4f"
+    "sha256": "5ab807014e945f0efea9d50dc3aa341ea6e21c4428a0f8b1b361ce623238ba4f",
+    "split": "train",
+    "row": 31354
   },
   "422512": {
     "title": "Swinging staff whoosh (strong) 10.",
@@ -1080,6 +1150,14 @@
     "sha256": "0784d583bf6a057e13824623dfde1c0752bcdce74393e036880d1f5b2b6c24f3",
     "split": "test",
     "row": 11842
+  },
+  "481861": {
+    "title": "R18-33-Drag Wood Box on Wood Floor.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "29a6107cb9fc563157bc08832b74b9685e591a67c60b2bcdf83e744cec1fd2dd",
+    "split": "train",
+    "row": 259893
   },
   "485250": {
     "title": "Swing 1 5.",
@@ -1285,7 +1363,9 @@
     "title": "chair.",
     "by": "xaviervg2",
     "license": "CC0-1.0",
-    "sha256": "c1ecc0a2666df73ea53bd073ef34fc3210e430255ae6168a831be1b463c0a5f1"
+    "sha256": "c1ecc0a2666df73ea53bd073ef34fc3210e430255ae6168a831be1b463c0a5f1",
+    "split": "test",
+    "row": 17092
   },
   "509536": {
     "title": "Creaks.",
@@ -1455,6 +1535,14 @@
     "split": "train",
     "row": 284100
   },
+  "560772": {
+    "title": "Rana.",
+    "by": "Podcapocalipsis",
+    "license": "CC0-1.0",
+    "sha256": "d20bffe214ca5bf2cb82c077c6fa583c6db414e15d226d7c404a2672ec80ca83",
+    "split": "train",
+    "row": 241986
+  },
   "565613": {
     "title": "heartbeat.",
     "by": "regas23",
@@ -1467,7 +1555,9 @@
     "title": "creaks.",
     "by": "Tnext54",
     "license": "CC0-1.0",
-    "sha256": "49c88d48c4b55cb19218781e33318898fe884ff090556c12cda9f1c8609af347"
+    "sha256": "49c88d48c4b55cb19218781e33318898fe884ff090556c12cda9f1c8609af347",
+    "split": "test",
+    "row": 39253
   },
   "569458": {
     "title": "Wood Break Planks Single 1.",
@@ -1524,6 +1614,14 @@
     "sha256": "3d5fb8933a463444dfc1190adc5824ff6e99135a0a3ccc37e54fb65c04616283",
     "split": "train",
     "row": 103361
+  },
+  "570787": {
+    "title": "Slap.",
+    "by": "AfonsoSantos00",
+    "license": "CC0-1.0",
+    "sha256": "14aea1a5b8f0d5005d0bf5833b9e5ddf2f1886c1b9af24786d39817c3760b8c5",
+    "split": "train",
+    "row": 251409
   },
   "587248": {
     "title": "Shore.",
