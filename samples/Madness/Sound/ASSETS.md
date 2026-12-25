@@ -98,7 +98,9 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Drops in the small cave](https://freesound.org/s/402929/) | Selector |
 | [Dog Growl - Beast / Creature](https://freesound.org/s/404920/) | coldvet |
 | [water - ice - cooler - dropping a chunk of ice into cooler 08](https://freesound.org/s/406074/) | Anthousai |
+| [Stationary Petrol-Gas-Engine 2](https://freesound.org/s/407396/) | mike\_stranks |
 | [Fumfumfum whistled](https://freesound.org/s/413381/) | jperezjacome |
+| [Air blowing through pipe](https://freesound.org/s/414146/) | felix.blume |
 | [Swinging staff whoosh (strong) 10](https://freesound.org/s/422512/) | Nightflame |
 | [Breaking ice](https://freesound.org/s/422621/) | Aurelon |
 | [FLASHLIGHT ROLL](https://freesound.org/s/423750/) | haynze |
@@ -125,6 +127,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [flare fire full cool-sounding with tail](https://freesound.org/s/450835/) | kyles |
 | [flare fire real dull crack slap](https://freesound.org/s/450837/) | kyles |
 | [sled inuit drag across snow](https://freesound.org/s/450847/) | kyles |
+| [ice drill gnarly raw sounds like chainsaw](https://freesound.org/s/450858/) | kyles |
 | [footsteps heavy rubber boots forest semideep semipacked snow medium speed and stop start](https://freesound.org/s/451984/) | kyles |
 | [The Famished Bubbling Roars of My Grumbling Stomach](https://freesound.org/s/455551/) | bbonaparte1993 |
 | [Hot Bubbling Mud](https://freesound.org/s/456806/) | Breviceps |
