@@ -137,6 +137,10 @@
   "monk": {
    "how": "An old pompous Buddhist monk, big resonant deep male voice, proud, theatrical and easily offended, a slight Japanese accent, like an actor in a serious film",
    "says": "I was as tall as the pagoda. People fell over backwards, and I let them. Nobody ever looks at the feet. Why would you look at the feet?"
+  },
+  "hunter": {
+   "how": "Somebody around thirty, androgynous, breathy half whisper, neither clearly man nor woman, tense and careful, like an actor in a serious film",
+   "says": "Hello? Is somebody there? I am only passing. I do not want to wake anybody."
   }
  }
 }
