@@ -89,7 +89,7 @@ public sealed partial class ProjectGame
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
-            _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game);
+            _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;

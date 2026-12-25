@@ -54,7 +54,7 @@ internal static class SarugamiFight
         // The hall has a rail, and one leaves it as one came in, between the two middle posts.
         static Vector3 Round(Vector3 from, Vector3 to)
         {
-            Vector3 a = from - Shrine.Middle, b = to - Shrine.Middle; static bool In(Vector3 p) => MathF.Abs(p.X) < Shrine.Long + .3f && MathF.Abs(p.Z) < Shrine.Deep + .3f; if (In(a) == In(b)) return to;
+            Vector3 a = from - Shrine.Middle, b = to - Shrine.Middle; static bool In(Vector3 p) => p.Y > -.2f && MathF.Abs(p.X) < Shrine.Long + .3f && MathF.Abs(p.Z) < Shrine.Deep + .3f; if (In(a) == In(b)) return to;
             float door = -Shrine.Deep; return In(a) ? MathF.Abs(a.X) > .9f && a.Z > door - .2f ? Shrine.On(0, door + 1.0f) : Shrine.On(0, door - 1.6f) : MathF.Abs(a.X) > .9f ? Shrine.On(0, door - 1.6f) : Shrine.On(0, door + 1.4f);
         }
         // It is over, and one looks at the face.

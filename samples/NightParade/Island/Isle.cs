@@ -27,7 +27,7 @@ internal static class Isle
         [new(-352, -282), new(-300, -200), new(-236, -120), new(-210, -20), new(-196, 90), new(-160, 200), new(-180, 330), new(-240, 460), new(-282, 577)],
         [new(-352, -282), new(-450, -360), new(-590, -420), new(-740, -470), new(-900, -480), new(-1060, -440), new(-1220, -370), new(-1360, -330), new(-1478, -282)],
         // Rain coast.
-        [new(-282, 577), new(-380, 640), new(-480, 690), new(-577, 718)],
+        [new(-282, 577), new(-380, 640), new(-480, 690), new(-542, 721)],
         [new(-282, 577), new(-430, 540), new(-600, 560), new(-780, 600), new(-960, 610), new(-1120, 590), new(-1300, 600), new(-1478, 577)],
         // White valley and the shut pass.
         [new(-1478, 577), new(-1380, 660), new(-1211, 718)],
@@ -55,7 +55,7 @@ internal static class Isle
         new("smithy", "The cold smithy", Region.Red, -590, -420, 14, "hut"),
         // Rain coast, summer.
         new("amagaura", "Amagaura", Region.Rain, -282, 577, 52, "village"),
-        new("temple", "The drowned temple", Region.Rain, -577, 718, 40, "great"),
+        new("temple", "The drowned temple", Region.Rain, -538, 722, 13, "great"),
         new("salt", "The salt pans", Region.Rain, -226, 566, 16, "hut"),
         new("reeds", "The reed ferry", Region.Rain, -180, 330, 14, "hut"),
         new("umbrellas", "The umbrella maker", Region.Rain, -430, 530, 15, "hut"),
@@ -63,6 +63,7 @@ internal static class Isle
         new("fireflies", "Firefly marsh", Region.Rain, -281, 440, 40, "view"),
         new("wreck", "The guest from far away", Region.Rain, -420, 760, 14, "camp"),
         new("ropeway", "The two roofs", Region.Rain, -600, 560, 14, "hut"),
+        new("nozuchi", "The broken spout", Region.Rain, -704, 570, 6, "stones"),
         // White valley, spring.
         new("tokowa", "Tokowa", Region.White, -1478, 577, 52, "village"),
         new("roots", "The hall of roots", Region.White, -1211, 718, 40, "great"),

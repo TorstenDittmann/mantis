@@ -62,7 +62,7 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
     {
-        if (Whiteout.Called(game)) return;
+        if (Whiteout.Called(game) || Tale.Parade.Called(game)) return;
         game.Cue("whistle", game.Hunter.Eyes, .8f);
         // It hears you up there. From right below it dares to jump.
         if (Mood == Dogs.Taken) { if (Far(Feet, game.Hunter.Feet) < 4.5f && game.Ape.Mood != Great.Mood.Climb) game.Ape.Drops(); else game.Cue("whine", Feet, 1.2f); return; }
@@ -87,7 +87,7 @@ internal sealed class Dog(ProjectGame game)
         Ticks++; _onward.Tick();
         if (Rest > 0) Rest--; if (_fed > 0 && --_fed % 3 == 0 && Rest > 0) Rest--; // Who has eaten is sooner on its legs again.
         var hunter = game.Hunter;
-        var foe = game.Rival;
+        var foe = game.Rival is Nozuchi ? null : game.Rival; // To that one it makes no sound.
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0;
