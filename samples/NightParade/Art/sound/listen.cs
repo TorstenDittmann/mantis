@@ -87,6 +87,7 @@ else if (what.StartsWith("roads:"))
     void Step() { MantisProject.Tale.Parting.Of(game).Pick = game.Fact("roads.first") == "" ? pick : ask.ElementAtOrDefault(2) switch { "more" or "called" => 1, "silent" or "kept" => 2, _ => 0 }; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); }
     if (ask.Length > 1) while (game.Fact("hunt.roads") != ask[1] && game.Tick < 60 * 1500) Step(); if (ask.Length > 1) (first, last) = (first + (int)game.Tick, last + (int)game.Tick); while (game.Tick < last) { Step(); Hear(game); }
 }
+else if (what.StartsWith("silk:")) { var game = new ProjectGame { Staged = "silk:guide@19.5" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.SilkGuide(what[5..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("beans:")) { var game = new ProjectGame { Staged = what + "@10" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.BeansGuide(what[6..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("coldfire:"))
 {
