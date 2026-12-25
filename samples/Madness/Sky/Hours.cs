@@ -47,7 +47,11 @@ internal static class Hours
         // The city by day: a wind that comes and goes between the towers, and a red sun that sinks into the streets.
         [8] = [new("roofs", 0, 120, a => a with { SunHeight = 12, SunWay = 34 }), new("alleys", 0, 150, a => a with { SunHeight = 8, SunWay = 48, Drift = .28f, Cold = -34 }), new("square", 0, 90, a => a with { SunHeight = 6, SunWay = 56, Cloud = .12f })],
         // Mist creeps out of the tower after them, and the last sun goes.
-        [14] = [new("engine", 0, 60, a => a with { SunHeight = 4.5f, SunWay = 288, Cloud = .3f, Drift = .4f, Gusts = .7f, Cold = -38 }), new("flight", 0, 60, a => a with { SunHeight = 3, SunWay = 296 })],
+        [14] =
+        [
+            new("rim", 0, 0, a => a with { SunHeight = 1.3f, Dark = .12f, Thin = .15f }), new("rim", 10, 120, a => a with { SunHeight = .8f, Dark = .28f }),
+            new("engine", 0, 60, a => a with { SunHeight = .7f, SunWay = 212, Dark = .40f, Cloud = .2f, Drift = .4f, Gusts = .7f, Cold = -38 }), new("flight", 0, 60, a => a with { SunHeight = .7f, SunWay = 216, Dark = .42f, Thin = .5f, Cloud = .12f }),
+        ],
     };
 
     /// <summary>The morning after the storm in Lake's camp: bright, blue and without a breath of wind.</summary>
