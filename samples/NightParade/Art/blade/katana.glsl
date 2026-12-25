@@ -22,7 +22,9 @@ void surface(inout Surface s, SurfaceInput i) {
     bumped = normalize(n + (vec3(noise2(vec2(y * 70., d * 260.)), noise2(vec2(y * 60. + 4., d * 300.)), noise2(vec2(y * 80. + 9., d * 240.))) - .5) * .016);
     // What it mirrors: dark trunks around the horizon, leaves above them with sky between, and the ground.
     vec3 seen = reflect(-i.view, bumped); float round_ = atan(seen.x, seen.z), trunks = smoothstep(.38, .62, noise2(vec2(round_ * 17., 2.)) * .7 + noise2(vec2(round_ * 43., 5.)) * .3), crowns = smoothstep(.40, .66, noise2(vec2(round_ * 15., seen.y * 17.)));
-    float wood = seen.y < 0. ? mix(.70, .50, smoothstep(0., -.35, seen.y)) : mix(mix(.38, 1.25, trunks), mix(.55, 1.7, crowns), smoothstep(.12, .38, seen.y)); color *= mix(1., wood, .85 * (1. - .55 * hard) * (1. - .5 * burnished));
+    float wood = seen.y < 0. ? mix(.70, .50, smoothstep(0., -.35, seen.y)) : mix(mix(.34, 1.20, trunks), mix(.32, 1.6, crowns), smoothstep(.12, .38, seen.y)); color *= mix(1., wood, .85 * (1. - .55 * hard) * (1. - .5 * burnished));
+    // Under trees the open sky is small, and old steel is a warm grey: it gives back less of the blue above.
+    color *= mix(vec3(1.), vec3(.66, .53, .41), smoothstep(-.05, .40, seen.y) * (1. - .45 * hard));
     float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float run = noise2(vec2(y * 11., d * 230.)) * .46 + noise2(vec2(y * 37., d * 610.)) * .22 + .36 * smoothstep(.12, .80, y), lies = smoothstep(.96 - blood * .74, 1.20 - blood * .74, run + .20 * smoothstep(.012, .0, d)); float thick = smoothstep(1.02 - blood * .74, 1.34 - blood * .74, run + .20 * smoothstep(.012, .0, d) + .10 * noise2(vec2(y * 420., d * 700.))); color = mix(color, mix(color * vec3(.42, .030, .022), vec3(.030, .0016, .0014), thick), lies); rough = mix(rough, mix(.30, .12, thick), lies); s.metallic *= 1. - lies * mix(.25, .97, thick); }
     float glow = i.instance.z; s.emissive += glow * vec3(1., .30, .06) * (mist * 1.2 + .25 * hard);
 #elif defined(MATERIAL_BRASS)
