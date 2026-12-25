@@ -69,10 +69,10 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose();
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _snow != null || _cold != null || _white != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _snow != null || _cold != null || _white != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
-    private Yokai.WalkerGuide? _road; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white;
+    private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white;
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
@@ -82,6 +82,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (Show.Stage?.StartsWith("coldfire:") == true) return (_cold ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("vixen:") == true) return (_snow ??= new(Show.Stage[6..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("mikoshi:") == true) return (_monk ??= new(Show.Stage[8..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("beans:") == true) return (_beans ??= new(Show.Stage[6..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
         if (game.Chapter == Chapter.Page) { game.Again = !Further; return Press(game.Since >= 260 && game.Since % 40 == 20 && game.Hunt < 99 ? Further ? Interact : Reload : None); }
         if (game.Reading) return Show.Stage?.StartsWith("read:") == true ? default : Leaf();
