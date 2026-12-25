@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { playLabel, playUrl, REPO, type Work } from "$lib/site";
+  import { playLabel, playUrl, REPO, type Work } from "#lib/site.ts";
   let { work }: { work: Work } = $props();
 </script>
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RELEASE, VERSION } from "$lib/site";
+  import { RELEASE, VERSION } from "#lib/site.ts";
   import { picture } from "./media";
 </script>
 

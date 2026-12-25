@@ -121,6 +121,8 @@ internal static class Layers
         On("tit", new Layer("tit", .8f, 9, 70) { Vary = .03f }); On("bulbul", new Layer("bulbul", .85f, 13, 120) { Vary = .03f, Dull = 5000 }); On("acorn", new Layer("acorn", .7f, 3, 24) { Vary = .12f });
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
+        On("litter-up", new Layer("curtain", .9f) { Close = true, Priority = 4 }, new Layer("pole", .95f, 2, 20) { After = .26f, Priority = 4 }, new Layer("cloth", .4f) { Close = true, After = .3f });
+        On("heave", new Layer("heave", .7f, 2, 20)); On("carry", new Layer("foot_leaves", .9f, 2.2f, 30) { Pitch = .84f, Vary = .1f }); On("pole", new Layer("pole", .55f, 2, 20) { Vary = .08f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
 // It is heard over nothing, with an edge that says from where. See Winds in Hearing.
         // Something heavy leaves a tree: wood that springs back, then what falls out of it. For a second nothing, and then it is somewhere else.
@@ -143,6 +145,8 @@ internal static class Layers
         On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
         // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
         On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
+        // He hums into the net on his knees. One hears him only when one passes his house.
+        for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
         On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
@@ -164,6 +168,7 @@ internal static class Layers
         // The lake warns three times, each time nearer. Then it opens, and for as long as one is under it there is no world.
         On("ice-crack", new Layer("ice_sing", 1, 12, 160) { Priority = 4, Vary = .08f, Clear = true, Hush = .7f }, new Layer("ice_crack", 1, 6, 60) { Priority = 5, After = .05f, Vary = .1f, Clear = true }, new Layer("ice_crack", .8f, 6, 60) { Priority = 5, Least = .8f, After = .34f, Pitch = .82f }, new Layer("sub", .35f) { Close = true, Dry = true, Least = 1, Priority = 4, After = .05f });
         On("ice-break", new Layer("ice_break", 1) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
+        On("bark-far", new Layer("bark_far", .8f, 30, 260) { Vary = .03f, Dull = 2200, Priority = 4, Clear = true }); On("snow-gives", new Layer("snow_gives", 1, 4, 60) { Priority = 5, Hush = .6f, Vary = .05f }, new Layer("sub", .45f, 3, 30) { Dry = true, After = .04f });
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
         On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
         On("kappa-breath", new Layer("kappa_breath", .8f, 1.6f, 24) { Throat = true }); On("kappa-cry", new Layer("kappa_cry", .9f, 5, 110) { Throat = true, Priority = 3 }); On("kappa-scream", new Layer("kappa_scream", .95f, 5, 130) { Throat = true, Priority = 4, Hush = .4f });

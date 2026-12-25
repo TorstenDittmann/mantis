@@ -15,6 +15,9 @@ internal static class Voices
     /// <summary>The family of a line: say_x and the number of its text, the same as in Art/sound/voices/script.py.</summary>
     internal static string Family(string text) { uint h = 2166136261; foreach (char c in text) h = (h ^ c) * 16777619; return $"say_x{h:x8}"; }
 
+    /// <summary>The vixen speaks with the voice of the one whose face she wears. When it is the bearer's, her line has another recording.</summary>
+    internal static string Worn(ProjectGame w, string text) => Hounds.Coldfire.Of(w).Says(text) && Hounds.Coldfire.Face(w) == "jinbei" ? "jinbei: " + text : text;
+
     private static readonly (string Name, string Id)[] Names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "tadasuke"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("smith", "genzo")];
 
     /// <summary>Whose mouth it comes from. Without anybody near it is somebody close by whom one does not see.</summary>
@@ -40,6 +43,9 @@ internal static class Voices
         if (w.Running is Tale.Homecoming) { var n = Tale.Homecoming.Of(w); people = new[] { n.Old, n.Other }.OfType<Tale.Wake.Guest>().Select(g => (g.Id, Head(g.Feet))); }
         // It calls from where the water splashes, and it is not there.
         if (text.Contains("calls the girl's voice") && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault()?.Calls is { } false_) return false_ + new Vector3(0, .3f, 0);
+        if (Hounds.Coldfire.Of(w).Says(text)) return Head(Hounds.Coldfire.Her, true);
+        // The woman with the lantern on the pass, who walks ahead. She does not raise her voice, and yet it is always as if she stood five steps away.
+        if (Hounds.Kuzuha.Of(w) is var ahead && ahead.Says(text)) { var to = Head(ahead.Feet) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(to, MathF.Min(1, 4.5f / MathF.Max(1, Length(to)))); }
         // The bearer who hides says it out of the cedar.
         if (text.Contains("says the tree")) return Head(Great.Asides.Stands);
         // At the pond there are two who speak, and what stands in the water says "it".

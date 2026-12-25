@@ -45,8 +45,8 @@ internal sealed class Snowed
     {
         var h = w.Hunter; var way = Flat(h.Feet - h.FeetBefore); float went = Length(way);
         if (went is > .002f and < 1) { _went += went; if (_went > .70f) { _went = 0; Foot(w, h.Feet, h.Ahead, _steps++ % 2 == 0); } }
-        var d = w.Dog; if (d.Mood == Dogs.Away) return; way = Flat(d.Feet - d.Before); went = Length(way);
-        if (went is > .002f and < 1) { _ran += went; if (_ran > .31f) { _ran = 0; Paw(w, d.Feet + Scale(Right(d.Ahead), _paws++ % 2 == 0 ? -.055f : .055f), d.Ahead, .075f); } }
+        var d = w.Dog; if (d.Mood == Dogs.Away) return; bool wears = Whiteout.Wears(w); way = Flat(d.Feet - d.Before); went = Length(way);
+        if (went is > .002f and < 1) { _ran += went; if (wears && _ran > FoxMotion.Stride) { _ran = 0; Paw(w, d.Feet + Scale(Right(d.Ahead), _paws++ % 2 == 0 ? -.012f : .012f), d.Ahead, .088f, .70f); } else if (!wears && _ran > .31f) { _ran = 0; Paw(w, d.Feet + Scale(Right(d.Ahead), _paws++ % 2 == 0 ? -.055f : .055f), d.Ahead, .075f); } }
     }
 
     /// <summary>Called when the weather is in the picture.</summary>

@@ -64,14 +64,14 @@ internal static class Leaves
         "litter" => "Four dents in the stone, one for each foot of the litter.",
         "den" => w.Fact("hunt.ape") switch { "killed" => "Cold now. Eight bowls, stacked.", "bound" => "Somebody still keeps the fire.", "settled" => "The big bowl is full again.", _ => "" },
         "ridge" => "The bench looks the wrong way.",
-        "lanterns" => "Seven lanterns, and a stack of stones.",
-        "momiji" => "Far too much smoke for a morning.",
+        "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
+        "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
         _ => ""
     };
 
     /// <summary>Where a contract that one has taken wants one to go. The map opens there.</summary>
-    public static Place? Bound(ProjectGame w, Place[] seen) => w.Fact("mill.terms") != "" && w.Fact("hunt.mill") == "" ? seen.FirstOrDefault(p => p.Id == "mill") : null;
+    public static Place? Bound(ProjectGame w, Place[] seen) => Bride.Waits(w) && w.Fact("ape.terms") != "" ? seen.FirstOrDefault(p => p.Id == "momiji") : w.Fact("mill.terms") != "" && w.Fact("hunt.mill") == "" ? seen.FirstOrDefault(p => p.Id == "mill") : null;
 
     /// <summary>What the guests of the wake have said about the miller, as somebody writes it down who walks: who was asked, stands here. Two lines contradict each other, and stay so.</summary>
     private static string Hearsay(ProjectGame w)
