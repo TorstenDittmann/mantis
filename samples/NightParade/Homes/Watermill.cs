@@ -1,0 +1,89 @@
+using System.Numerics;
+using Mantis.Rendering;
+using MantisProject.Island;
+using MantisProject.Yokai;
+using static System.MathF;
+using static MantisProject.Homes.Things;
+
+namespace MantisProject.Homes;
+
+/// <summary>
+/// The mill on the dam of the pond: a hut of boards, a wheel as high as two men, a channel with a gate, and what the child has put on a stone. X runs along the dam,
+/// Z away from the pond, and the axle of the wheel lies along X. The post with the tally carries its outer end.
+/// </summary>
+internal static class Watermill
+{
+    private static readonly Vector3 Away = Vector3.Normalize(new(14.2f, 0, 9.2f));
+    private static readonly Vector3 Post = MillPond.Middle + new Vector3(14.2f, 0, 9.2f);
+    /// <summary>The place of the tally post, turned with its front away from the pond.</summary>
+    private static readonly Homestead Spot = new() { House = null!, At = Post, Turn = (float)Math.Atan2(Away.X, Away.Z) };
+    private static readonly Townhouse Hut = new(43, [Opening.Bars, Opening.Door]) { Deep = 2, Boards = Looks.Damp, Wall = Looks.Clay };
+    private const float Radius = 1.55f, Axle = 1.42f, Wheel = .88f, HutX = 3.55f, HutZ = .35f;
+    private static float Dice(int k) => Maker.Dice(k, 480);
+
+    private static readonly House Walls = new("watermill", (shell, fine, _) =>
+    {
+        Hut.Coarse = false; shell.At = Matrix4x4.CreateTranslation(HutX, 0, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine);
+    }, 6), Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, 0, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2), Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
+
+    /// <summary>The wheel: two rings, eight arms on each side, sixteen blades. Water has polished the lower side of a blade, and something with small hands the upper.</summary>
+    private static void Round(Maker m)
+    {
+        m.Log(Looks.Damp, new(-Wheel / 2 - .42f, 0, 0), new(Wheel / 2 + .9f, 0, 0), .115f, .115f, default, new(.8f, .74f, .66f), .02f, 12); foreach (int s in (int[])[-1, 1])
+        {
+            float x = s * Wheel / 2; for (int i = 0; i < 16; i++) { float a = i * Tau / 16, b = (i + 1) * Tau / 16; Vector3 P(float q, float r) => new(x, Cos(q) * r, Sin(q) * r); // Sawn in a curve out of broad boards, so the rim is round.
+                var tone = new Vector3(.82f, .78f, .70f) * (.8f + .4f * Dice(i + s * 20)); for (int part = 0; part < 4; part++) { float q = float.Lerp(a, b, part / 4f), w = float.Lerp(a, b, (part + 1) / 4f) + (part == 3 ? -.004f : .012f); m.Timber(Looks.Damp, P(q, Radius - .17f), P(w, Radius - .17f), .045f, .17f, Vector3.UnitX, tone, .003f); } if (i % 2 == 0) { m.Timber(Looks.Damp, P(a, .09f), P(a, Radius - .10f), .05f, .095f, Vector3.UnitX, new Vector3(.8f, .75f, .68f) * (.85f + .3f * Dice(i + s * 40)), .004f); m.Turned(Looks.Iron, P(a, Radius - .19f) + new Vector3(s * .024f, 0, 0), [new(.014f, 0), new(.012f, .008f), new(0, .010f)], null, 8, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -s * PI / 2)); } }
+        }
+        for (int i = 0; i < 16; i++) { float a = (i + .5f) * Tau / 16; var o = new Vector3(0, Cos(a), Sin(a)); var t = new Vector3(0, -Sin(a), Cos(a)); m.Timber(Looks.Damp, o * (Radius - .02f) + new Vector3(-Wheel / 2 + .02f, 0, 0), o * (Radius - .02f) + new Vector3(Wheel / 2 - .02f, 0, 0), .34f, .030f, o, new Vector3(.72f, .70f, .62f) * (.8f + .3f * Dice(i + 90)), .003f); foreach (int s in (int[])[-1, 1]) m.Flat(Looks.Rubbed, o * (Radius + .02f) + t * .0165f + new Vector3(s * .19f - .10f, 0, 0), new(.20f, 0, 0), o * .115f, t, new(1.15f, 1.05f, .85f), 4, 3); }
+    }
+
+    /// <summary>The channel from the dam to the wheel, the gate that holds the pond, and the post on which he counts his bags.</summary>
+    private static void Race(Maker m)
+    {
+        const float x = .75f; float low = MillPond.Level - Spot.On(0, 0, 0).Y; foreach (int s in (int[])[-1, 1])
+        {
+            for (int i = 0; i < 2; i++) m.Timber(Looks.Damp, new(x + s * .56f, low + .02f + i * .23f, -3.4f), new(x + s * .56f, low - .12f + i * .23f, 2.9f), .05f, .225f, Vector3.UnitX, new Vector3(.75f, .74f, .64f) * (.8f + .3f * Dice(i + s * 5)), .006f); for (int i = 0; i < 6; i++) m.Timber(Looks.Damp, new(x + s * .61f, low - .5f, -3.2f + i * 1.15f), new(x + s * .61f, low + .44f, -3.2f + i * 1.15f), .08f, .08f, null, new(.68f, .66f, .58f), .005f);
+            m.Timber(Looks.Damp, new(x + s * .50f, low - .5f, -2.55f), new(x + s * .50f, low + 1.65f, -2.55f), .13f, .13f, null, new(.8f, .76f, .68f), .006f);
+        }
+        m.Timber(Looks.Cedar, new(x - .72f, low + 1.60f, -2.55f), new(x + .72f, low + 1.60f, -2.55f), .12f, .15f, null, new(.7f, .64f, .56f), .006f); for (int i = 0; i < 4; i++) m.Timber(Looks.Grime, new(x - .43f, low - .20f + i * .175f, -2.55f), new(x + .43f, low - .20f + i * .175f, -2.55f), .045f, .17f, Vector3.UnitZ, new Vector3(1.5f, 1.4f, 1.2f) * (.8f + .3f * Dice(i + 60)), .004f);
+        m.Timber(Looks.Floor, new(x, low + .35f, -2.62f), new(x, low + 2.05f, -2.62f), .085f, .045f, Vector3.UnitX, new(1.1f, .95f, .8f), .003f); m.Log(Looks.Floor, new(x - .32f, low + 2.0f, -2.62f), new(x + .32f, low + 2.0f, -2.62f), .024f, .022f, default, new(1.2f, 1.0f, .84f), .02f, 8);
+        m.Sheet(Looks.Water, (u, v) => new(x + (u - .5f) * 1.06f, low + .02f - .10f * v, float.Lerp(-3.4f, 2.9f, v)), 2, 8, Vector3.UnitY, (u, v) => new(u, v * 6)); for (int i = 0; i < 22; i++) m.Stone(Looks.Field, new(x + (i % 2 * 2 - 1) * (.85f + .5f * Dice(i)), low + .02f, -3.6f + i * .30f), new Vector3(.46f, .32f, .40f) * (.6f + .7f * Dice(i + 20)), i, .55f, null, 10);
+        // The outer end of the axle lies in a fork. Forty strokes in the post, and low down something that was scratched out.
+        m.Timber(Looks.Cedar, new(0, -.5f, 0), new(0, Axle + .30f, 0), .22f, .24f, Vector3.UnitX, new(.78f, .70f, .62f), .008f, default, .018f); m.Timber(Looks.Cedar, new(0, Axle - .30f, .17f), new(0, Axle + .28f, .17f), .20f, .07f, Vector3.UnitX, new(.7f, .64f, .56f), .005f); for (int i = 0; i < 40; i++) { int g = i / 5, k = i % 5; var at = new Vector3(-.075f + g % 2 * .085f, 1.18f - g / 2 * .115f, .127f); if (k < 4) m.Box(Looks.Comb, new(.0045f, .072f, .004f), at + new Vector3(k * .016f, .004f * Dice(i), 0), new(1.1f, .95f, .8f), .001f); else m.Timber(Looks.Comb, at + new Vector3(-.010f, -.026f, .002f), at + new Vector3(.060f, .026f, .002f), .005f, .004f, Vector3.UnitZ, new(1.1f, .95f, .8f), .0002f); }
+        for (int i = 0; i < 26; i++) { var p = new Vector3(-.07f + .14f * Dice(i + 130), .60f + .10f * Dice(i + 150), .128f); m.Timber(Looks.Comb, p, p + new Vector3(.05f * (Dice(i + 170) - .5f), .05f * (Dice(i + 190) - .5f), 0), .004f, .004f, Vector3.UnitZ, new(.9f, .78f, .65f), .0002f); }
+    }
+
+    /// <summary>What lies round the pond: the stone with cucumbers, the bench, the rack with three papers, a few boards out over the mud, and a small mound.</summary>
+    private static void Stones(Maker m, Maker fine)
+    {
+        Vector3 In(float x, float z, float up = 0) { var p = Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - Spot.On(0, 0, 0); var (s, c) = SinCos(Spot.Turn); return new(p.X * c - p.Z * s, p.Y, p.X * s + p.Z * c); }
+        var gift = In(4.2f, 9.3f); m.Slab(Looks.Granite, gift + new Vector3(0, .10f, 0), new(.95f, .34f, .62f), .4f); for (int i = 0; i < 7; i++) Put(fine, gift + new Vector3(-.33f + i * .105f, .285f, .02f * (Dice(i) - .5f)), .4f + .1f * (Dice(i + 5) - .5f), q => Cucumber(q, .13f + .018f * i, i is 2 or 5)); Put(fine, gift + new Vector3(.0f, .270f, -.20f), .9f, Fish);
+        Put(m, In(10.6f, 6.6f), Spot.Turn * 0 + .55f, q => Bench(q, 1.4f, .42f)); var pier = In(6.7f, 5.0f); for (int i = 0; i < 9; i++) { float t = 7.2f + i * .30f; var c = In(.8f * t, .6f * t); m.Timber(Looks.Damp, new Vector3(c.X - .52f, pier.Y + .26f, c.Z), new Vector3(c.X + .52f, pier.Y + .26f, c.Z), .24f, .04f, Vector3.UnitZ, new Vector3(.95f, .9f, .8f) * (.8f + .35f * Dice(i + 40)), .004f); if (i % 4 == 0) foreach (int s in (int[])[-1, 1]) m.Log(Looks.Damp, new(c.X + s * .44f, pier.Y - .8f, c.Z), new(c.X + s * .44f, pier.Y + .40f, c.Z), .055f, .05f, default, new(.75f, .72f, .64f), .06f, 8); }
+        // A brother lies here. Nobody says so.
+        var mound = In(-1.2f, 14.6f); m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau; return mound + new Vector3(Cos(a) * v * .52f, .24f * (1 - v * v) - .05f + .02f * Maker.Wave(Cos(a) * v * 4, Sin(a) * v * 4, 481), Sin(a) * v * .78f); }, 26, 8, Vector3.UnitY, (_, _) => default, (_, _) => new(.8f, .74f, .66f, .8f)); m.Stone(Looks.Field, mound + new Vector3(0, .20f, -.62f), new(.24f, .40f, .18f), .2f, .4f); Put(fine, mound + new Vector3(0, .215f, .05f), 1.2f, q => Cucumber(q, .19f, false));
+        // Three papers on a rail at the way to the house.
+        var a = Isle.Of("mill").At - MillPond.Middle + new Vector3(4.4f, 0, 2.75f); var one = In(a.X, a.Z); var two = In(a.X, a.Z + 2.35f); foreach (var p in (Vector3[])[one, two]) m.Bamboo(Looks.Bamboo, p + new Vector3(0, -.3f, 0), p + new Vector3(0, 1.72f, 0), .026f, null, 9); m.Bamboo(Looks.Bamboo, one + new Vector3(0, 1.62f, 0), two + new Vector3(0, 1.62f, 0), .018f, null, 8);
+    }
+    private static void Cucumber(Maker m, float l, bool bitten)
+    {
+        var path = new Vector3[9]; for (int i = 0; i < 9; i++) { float t = i / 8f; path[i] = new(.03f * Sin(t * PI), 0, (t - .5f) * l); } m.Tube(Looks.Leafy, path, t => .0165f * Pow(Sin(PI * Math.Clamp(t * .92f + .04f, .02f, .98f)), .32f) * (bitten && t > .8f ? .6f : 1), new(.55f, 1.25f, .8f), 10, (t, a) => 1 + .05f * Sin(a * 5) + .05f * Maker.Wave(t * 30, a * 3, 482), 0, true); if (bitten) m.Turned(Looks.Cake, path[7] + new Vector3(0, 0, .004f), [new(0, 0), new(.013f, 0), new(.011f, .004f), new(0, .003f)], new(.55f, .62f, .35f), 9, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
+    }
+    private static void Fish(Maker m) { m.Turned(Looks.Celadon, default, [new(0, -.13f), new(.012f, -.125f), new(.026f, -.08f), new(.030f, -.02f), new(.022f, .06f), new(.009f, .11f), new(.006f, .13f), new(0, .131f)], new(.75f, .75f, .8f), 12, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2)); foreach (int s in (int[])[-1, 1]) m.Quad(Looks.Leafy, new(0, .002f, .12f), new(s * .036f, .004f, .17f), new(s * .020f, .003f, .165f), new(0, .002f, .14f), Vector3.UnitY, new(4, 3.4f, 5, 1), default, default, default, default); }
+
+    /// <summary>The three names for what lives in the pond, one on each paper.</summary>
+    private static readonly House[] Papers = [.. ((string[])["カッパ", "カワウソ", "スイコ"]).Select((word, i) => new House("mill-paper-" + i, (shell, _, _) => { shell.Sheet(Looks.Sheet, (u, v) => new((u - .5f) * .16f, .22f - v * .47f, .02f * v * v + .006f * Sin(u * 5 + i)), 5, 12, Vector3.UnitZ, (u, v) => new(u * .16f, v * .47f), (_, v) => new(new Vector3(.98f, .90f, .72f) * (1 - .15f * v), 1)); float s = MathF.Min(.105f, .40f / word.Length); Brushed.Write(shell, word, new(-s / 2, .19f, .014f), new(s, 0, 0), new(0, -s, .001f), .13f); shell.Cord(Looks.Rope, .003f, new Vector3(-.05f, .22f, 0), new Vector3(0, .29f, 0), new Vector3(.05f, .22f, 0)); }, 1))];
+
+    public static void Solids(Plan plan)
+    {
+        Spot.Solid(plan, HutX, HutZ, Hut.X * 2 + .1f, Hut.Z * 2 + .1f, -.4f, Hut.Plate); Spot.Solid(plan, .75f, 0, 1.15f, 3.1f, -.4f, Axle + Radius); Spot.Solid(plan, 0, 0, .26f, .28f, -.4f, Axle + .3f); Spot.Solid(plan, .75f, -2.55f, 1.2f, .3f, -.4f, 1.9f);
+    }
+
+    public static void Draw(Canvas canvas, ProjectGame game)
+    {
+        var at = Spot.Place; float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) return; Walls.Draw(canvas, at); if (game.Hour is > 16.6f or < 6) Lit.Draw(canvas, at, RenderPass.Color, light: .8f * Homestead.Glow(canvas)); string how = game.Fact("hunt.mill");
+        // By day it does not turn while the stream is dry. At dusk it turns, and one asks oneself who does it.
+        bool turns = how == "settled" || how is not ("killed" or "bound") && Air.Dark(game) && game.Foes.All(f => f is not Kappa { Second: true }); float angle = turns ? canvas.Time * .42f : .19f; Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(.75f, Axle, 0) * at, RenderPass.Both, true);
+        if (how == "bound") Lock.Draw(canvas, Matrix4x4.CreateTranslation(HutX + Townhouse.Ken * .5f - .02f, 1.02f, HutZ + Hut.Z + .06f) * at); if (far > 60 || how != "signs") return;
+        for (int i = 0; i < 3; i++) if (game.Fact("mill.name") != ((string[])["kappa", "kawauso", "suiko"])[i]) Papers[i].Draw(canvas, Matrix4x4.CreateRotationX(.05f * Sin(canvas.Time * 1.2f + i)) * Matrix4x4.CreateRotationY(-PI / 2) * Matrix4x4.CreateTranslation(Ground.On(Isle.Of("mill").At + new Vector3(4.4f, 0, 3.2f + i * .75f), 1.32f)));
+    }
+}
