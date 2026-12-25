@@ -89,12 +89,12 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>The three endings, side by side, and none of them first.</summary>
     private float Ends(float w, float l)
     {
-        (string Do, string Then)[] all = [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
-        float each = 118, top = l - 37, x = w / 2 - each * 1.5f; _ink.Pool(w / 2, top + 11, each * 1.9f, 34, .5f);
+        (string Do, string Then)[] all = game.Running?.Choices(game) ?? [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
+        bool small_ = all.All(a => a.Then == ""); float each = 118, top = l - (small_ ? 25 : 37), x = w / 2 - each * all.Length / 2; _ink.Pool(w / 2, top + 11, each * 1.9f, 34, .5f);
         foreach (var (act, then) in all)
         {
             _ink.Line(act, x + (each - _ink.Line(act, 0, 0, 9.5f, default, true)) / 2, top, 9.5f, Ink.Paper);
-            var small = Ink.Lay(then, 7.2f); _ink.Say(small, x + (each - small.Width) / 2, top + 14.5f, Ink.Faint with { W = .85f }); x += each;
+            if (then != "") { var small = Ink.Lay(then, 7.2f); _ink.Say(small, x + (each - small.Width) / 2, top + 14.5f, Ink.Faint with { W = .85f }); } x += each;
         }
         return top;
     }

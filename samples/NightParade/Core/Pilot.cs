@@ -45,7 +45,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
             watch?.Invoke(game, command);
-            if (contract != null) { if (game.Chapter == Chapter.Free && game.Fact("hunt." + contract) is "killed" or "bound" or "settled") over++; continue; }
+            if (contract != null) { if (game.Chapter == Chapter.Free && game.Fact("hunt." + contract) is "killed" or "bound" or "settled" or "none") over++; continue; }
             if (further ? game.Fact("met.oyuki") != "" : game.Chapter == Chapter.Page && game.Hunt >= hunts) over++;
         }
         return new([.. inputs]);
@@ -98,6 +98,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         if (_wait > 0) return default;
         _wait = 24;
+        if (game.Chapter == Chapter.Free) return Press(Leaves.Riddle(game) is { Bar: "" } ? Interact : Reload);
         if (!game.Camped) return Press(Reload);
         int want = wise ? Array.IndexOf(Nature.All, game.Nature) : (Array.IndexOf(Nature.All, game.Nature) + 1) % 4;
         return game.Focus == want ? Press(Interact) : Press(None, 0, -1);

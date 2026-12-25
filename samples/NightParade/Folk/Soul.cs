@@ -18,7 +18,8 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     {
         Before = Feet;
         var goal = Where(w.Hour);
-        if (goal is not { } to) { Here = false; return; }
+        // Whoever has a name in this town sits at the wake as long as it lasts.
+        if (goal is not { } to || place == "momiji" && w.Running is Tale.Wake) { Here = false; return; }
         if (!Here || Far(Feet, w.Hunter.Feet) > 90) { Feet = Before = to; Here = true; }
         var way = Flat(to - Feet);
         if (Length(way) > .3f) { Ahead = Turn(Ahead, Unit(way), .1f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.2f / 60), .3f); }

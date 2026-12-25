@@ -31,6 +31,8 @@ internal abstract class Hunt
     public virtual bool Asks(ProjectGame w) => false;
     /// <summary>What the scroll asks while this runs: what one has found, and the names it could have.</summary>
     public virtual Tale.Riddle? Riddle(ProjectGame w) => null;
+    /// <summary>What stands below while <see cref="Asks"/> is true: a key with words, and in small letters what comes of it. Null means the three endings.</summary>
+    public virtual (string Do, string Then)[]? Choices(ProjectGame w) => null;
     /// <summary>What the hands can do because of this contract, besides what lies in the place.</summary>
     public virtual IEnumerable<Handle> Handles(ProjectGame w) => [];
     public virtual void Draw(ProjectGame w, Canvas canvas) { }
@@ -41,6 +43,7 @@ internal abstract class Hunt
     public static readonly Hunt[] All =
     [
         new Yokai.MillersDaughter(),
+        new Tale.Wake(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
 }

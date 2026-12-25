@@ -326,7 +326,7 @@ public sealed partial class ProjectGame : MenuGame
     /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
     internal int Leafed, Spotted;
     private double _leaf;
-    private void Unroll()
+    internal void Unroll()
     {
         (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Seen(this); Spotted = Math.Max(0, Array.IndexOf(seen, seen.MinBy(p => Far(p.At, Hunter.Feet))));
         if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map;

@@ -35,8 +35,8 @@ internal sealed class MillersDaughter : Hunt
         {
             "killed" => "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”",
             "bound" => "“You carry it about with you? Good. Far away, I hope.”",
-            "settled" => "“It turns. I did not ask who turns it. She brings it cucumbers, and I ... I count the bags.”",
-            _ when w.Fact("mill.sign.wheel") != "" => "“So you have read my tallies. A dry summer. One says a great deal in a dry summer.”",
+            "settled" => "“It turns. She brings it cucumbers, and I ... I count the bags.”",
+            _ when w.Fact("mill.sign.wheel") != "" => "“So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.”",
             _ => "“Something in the pond bows to my girl. Every evening, like to a lady. I pay forty mon, and I do not want to hear what it says.”"
         };
     }
@@ -48,7 +48,7 @@ internal sealed class MillersDaughter : Hunt
             "killed" => "She looks at the water and does not answer.",
             "bound" => "“Can it bow in there? There is no room to bow in there.”",
             "settled" => "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”",
-            _ => "“If you bow, it has to bow too. It can not help it. You get low and look at your feet. But you must not be rude while it does. That is the rule.”"
+            _ => "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”"
         };
     }
 
@@ -62,7 +62,7 @@ internal sealed class MillersDaughter : Hunt
     private static IEnumerable<Func<bool>> Signs(ProjectGame w)
     {
         yield return () => w.VoiceTicks < 60;
-        w.Tell("It comes when the light goes. Until then one can look around the pond.", 260);
+        w.Tell("It comes when the light goes.", 260);
         yield return () => w.Fact("mill.dusk") != "";
         w.Hour = 20.05f;
     }
@@ -74,11 +74,11 @@ internal sealed class MillersDaughter : Hunt
         yield return () => Far(w.Hunter.Feet, Bank) < 11 || Late(); 
         t = 0; yield return () => ++t > 110 || Late(); if (!Late()) w.Speak("“Good evening, sir.”", 130);
         t = 0; yield return () => ++t > 100 || Late(); if (!Late()) { k.Beside = Shallow; k.Go(KappaMood.Rise); w.Cue("splash", k.Feet, .5f); }
-        t = 0; yield return () => ++t > 190 || Late(); if (!Late()) w.Speak("“Good evening, child. All summer I turned the wheel. Your father gave his word.”", 330);
+        t = 0; yield return () => ++t > 190 || Late(); if (!Late()) w.Speak("“All summer I turned the wheel,” it says. “Your father gave his word.”", 330);
         t = 0; yield return () => ++t > 300 || Late(); if (!Late()) w.Speak("“He said: when the maple is red, you may have what stands at my door in the morning.” She laughs. “That was me.”", 360);
         // Whoever stands between them has made up his mind. Whoever does nothing watches her walk in.
         t = 0; yield return () => ++t > 340 || Late() || Far(w.Hunter.Feet, k.Feet) < 3.2f;
-        if (!Late()) { w.Speak(t > 340 ? "She takes off her sandals and puts them side by side. That is enough." : "“You are not in this bargain,” it says. “Go home, bride-hunter.”", 260); k.Eyes = null; k.Go(KappaMood.Stalk); }
+        if (!Late()) { w.Speak(t > 340 ? "She takes off her sandals and puts them side by side." : "“You are not in this bargain,” it says. “Go home, bride-hunter.”", 260); k.Eyes = null; k.Go(KappaMood.Stalk); }
         k.Eyes = null; yield return () => k.Mood is not (KappaMood.Rise or KappaMood.Lurk); n.Left = k.Feet; n.Pick = k.Bows; if (k.Bows > 0) yield return () => k.Mood is not KappaMood.Bow; n.Left = k.Feet;
     }
 
@@ -86,7 +86,7 @@ internal sealed class MillersDaughter : Hunt
     {
         var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k); k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
         if (w.Dog.Mood != Dogs.Hurt) w.Dog.Go(Dogs.Fight); yield return () => k.Mood == KappaMood.Kneel; w.Dog.Go(Dogs.Sit);
-        int t = 0; yield return () => ++t > 200; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“A promise is a bowl of water,” it says. “I have carried mine to the end. What has he done with his?”", 420); n.Told = true;
+        int t = 0; yield return () => ++t > 200; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“I kept my word all summer,” it says. “What has he done with his?”", 420); n.Told = true;
         yield return () => false;
     }
 
@@ -101,9 +101,9 @@ internal sealed class MillersDaughter : Hunt
 
     private static readonly (string Id, float X, float Z, string Look, string Text)[] Clues =
     [
-        ("steps", 9.6f, 3.4f, "Look at the mud", "Four toes, and skin between them. Beside every step a drop of water fell. Never to the left, never to the right. Whatever it was, it carried its head very straight."),
-        ("gift", 4.2f, 9.3f, "Look at the stone with the offerings", "Cucumbers, cut through by a beak in one bite. Nobody touched the fish. An otter would have taken the fish."),
-        ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "The wheel ground forty bags in July. In July the stream was dry. Under it, scratched out again: a promise, and the word “daughter”.")
+        ("steps", 9.6f, 3.4f, "Look at the mud", "Four toes, and skin between them. It walked slowly, and it did not turn round once."),
+        ("gift", 4.2f, 9.3f, "Look at the stone with the offerings", "Cucumbers, cut through by a beak in one bite. Nobody touched the fish."),
+        ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "Forty bags in the seventh month. In the seventh month the stream was dry.")
     ];
     private static readonly (string Id, string Name, string Called, string Book)[] Names =
     [
@@ -158,9 +158,9 @@ internal sealed class MillersDaughter : Hunt
         w.Facts["mill.insulted"] = k.Insulted ? "1" : "0"; w.Finish(verdict);
         w.Speak(verdict switch
         {
-            Verdict.Killed => "The water runs back between the stones. On the pier stand two small sandals, side by side. Behind you the wheel stops.",
-            Verdict.Bound => "The ink runs, and in the ink it bows. In the mill nothing turns any more. The miller laughs too loudly.",
-            _ => "You fill your hands from the pond and pour the water into its head. It thinks for a long time. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”"
+            Verdict.Killed => "On the pier stand two small sandals, side by side. Behind you the wheel stops.",
+            Verdict.Bound => "The ink runs, and in the ink it bows. Behind you the wheel stops.",
+            _ => "You fill its head again with both hands. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”"
         }, 480);
     }
 

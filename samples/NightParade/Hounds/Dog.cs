@@ -28,6 +28,11 @@ internal sealed class Dog(ProjectGame game)
     public bool Ready => Mood == Dogs.Fight && Rest == 0 && game.Rival is { Reachable: true };
 
     public void Go(Dogs mood) { if (mood != Mood) (Mood, Ticks) = (mood, 0); }
+    /// <summary>Run to a point by itself, sit down there and look at <paramref name="face"/>, with a hand on its head or without.</summary>
+    public void Visit(Vector3 at, Vector3 face, bool stroked = false) { if (Mood != Dogs.Hurt) { if (_visit == null) Go(Dogs.Sit); (_visit, _host, _stroked) = (at, face, stroked); } }
+    public bool Visits => _visit is { } at && Far(at, Feet) < .6f;
+    public void Leave() { if (_visit != null) { _visit = null; Go(Dogs.Heel); } }
+    private Vector3? _visit; private Vector3 _host; private bool _stroked;
     public void Place(Vector3 at, Dogs mood) { Feet = Before = Ground.On(at); (Mood, Ticks) = (mood, 0); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
@@ -102,6 +107,7 @@ internal sealed class Dog(ProjectGame game)
                 break;
             case Dogs.Warn: if (Ticks % 80 == 5) game.Cue("growl", Feet); break;
             // After a pat it stays until you go on, and then it goes back to work by itself.
+            case Dogs.Sit when _visit is { } visit: Eye = _host; if (Far(visit, Feet) > .5f) { goal = visit; want = MathF.Min(6.5f, 1.2f + Far(visit, Feet) * 1.4f); Ticks = 0; } break;
             case Dogs.Sit: Eye = hunter.Feet; if (Ticks > 50 && foe == null && game.Chapter is not (Chapter.Judge or Chapter.Clearing) && Far(Feet, hunter.Feet) > 2.6f) Go(game.Chapter == Chapter.Trail ? Dogs.Lead : Dogs.Heel); break;
             case Dogs.Fight:
                 if (foe == null) { Go(Dogs.Heel); break; }
@@ -168,6 +174,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Point: act = stands ? "point" : "track"; watch = Ticks > 130 && Ticks % 150 < 55 ? face : Eye + new Vector3(0, .15f, 0); break;
             case Dogs.Lost: act = "lost"; break;
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
+            case Dogs.Sit when _visit != null: act = stands ? _stroked ? "petted" : "sit" : null; watch = _host + new Vector3(0, .8f, 0); break;
             case Dogs.Sit: act = near < 2.2f && Ticks < 200 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); break;
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
