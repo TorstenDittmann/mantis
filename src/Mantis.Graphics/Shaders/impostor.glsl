@@ -98,6 +98,12 @@ float impostorFront() {
 // Returns the coverage. The point is relative to the center of the box, before the instance's transform. Writes the
 // depth of that point, so that neighbors meet where their leaves do and not along the line where their cards cross.
 float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 point) {
+#ifdef IMPOSTOR
+    // A program that writes its depth is tested after it ran. So look here for what the depth prepass found, or every
+    // tree behind a hill or another tree lights all its pixels.
+    float nearest = reflectionData[3].z > .5 ? texelFetch(sceneDepth, ivec2(gl_FragCoord.xy), 0).r : 0.;
+    if (impostorFront() < nearest) discard;
+#endif
     vec2 texels = .5 * impostorTile.xy / vec2(impostorCenter.w, impostorShape.x);
     vec3 dx = dFdx(cardPoint), dy = dFdy(cardPoint);
     // Averages of leaves look flat, so stay half a level finer than a photograph would.
@@ -120,6 +126,7 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
 #ifdef IMPOSTOR
     // The camera depth holds the same point. Rounding in another program must not hide it.
     gl_FragDepth = min(gl_FragDepth * 1.000001, 1.);
+    if (gl_FragDepth < nearest) discard;
 #endif
     return sum.alpha;
 }
