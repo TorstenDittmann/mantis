@@ -91,8 +91,9 @@ internal sealed class Limbs
         if (hero.Posture == Posture.Squeeze) return new(new(.20f * m, -.13f, -.34f - .04f * swing), Facing(new(-.2f * m, .8f, -.5f), new(.2f * m, .3f, .9f)), "flat", 1);
         // A strong wind from ahead brings an arm before the face.
         float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose", 1);
-        var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing), -.055f * swing) * walk * (1 + 1.1f * runs);
-        return new(low, Facing(new(-.22f * m, -.35f + .55f * runs, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
+        // In a walk one arm comes forward while the other hangs back, and the right one, that works more, a little further.
+        float calm = walk * (1 - runs), more = side.Left ? .85f : 1.1f; var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk - .035f * calm + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing) * (1 - calm) + .062f * swing * calm * more, -.055f * swing - .030f * swing * calm * more) * walk * (1 + 1.1f * runs);
+        return new(low, Facing(new(-(.22f + .20f * MathF.Max(0, swing) * calm) * m, -.35f + .55f * runs + .16f * swing * calm, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
     }
 
     // ---- The picture

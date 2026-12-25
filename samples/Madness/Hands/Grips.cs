@@ -23,7 +23,12 @@ internal sealed partial class Walk
         }
         if (hero.Carries is { } load)
         {
-            if (load.Sort.Heavy) { float half = load.Sort.Half.X; foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Reach(left, Load(load.Sort) + new Vector3(m * (half + .004f), load.Sort.Half.Y * .35f, load.Sort.Half.Z - .035f), new(-.05f * m, -.25f, -1), new(m, .15f, .05f), "flat", 1.4f); } }
+            if (load.Sort.Heavy)
+            {
+                // It lies on the left arm, whose hand comes up around the far corner, and the right hand presses from the side.
+                var half = load.Sort.Half; var middle = Load(load.Sort); limbs.Reach(true, middle + Vector3.Transform(new(-half.X - .050f, half.Y * .05f, half.Z * .60f), Tilt), new(.16f, .05f, -1), new(-1, -.10f, 0), "flat", 1.4f);
+                limbs.Reach(false, middle + Vector3.Transform(new(half.X + .004f, half.Y * .55f, half.Z * .55f), Tilt), new(-.12f, -.30f, -1), new(1, .30f, .05f), "flat", 1.4f);
+            }
             else if (load.Sort.Half.Y > load.Sort.Half.X * 1.4f || load.Sort.Half.Z > load.Sort.Half.X * 2) limbs.Reach(false, new(.20f, -.20f, -.43f), new(-.50f, .15f, -.85f), new(.85f, .05f, -.5f), "bottle");
             else limbs.Reach(false, new(.19f, -.21f, -.43f), new(-.40f, .30f, -.85f), new(.45f, -.80f, -.35f), "cup"); return;
         }
@@ -61,11 +66,12 @@ internal sealed partial class Walk
 
     private static Person? Friend(World world, Vector3 at) { foreach (var being in world.Beings) if (being is Person { Dead: false } man && Vector3.Distance(man.Feet with { Y = at.Y }, at) < .9f && MathF.Abs(man.Feet.Y - at.Y) < 2.2f) return man; return null; }
 
+    private static readonly Quaternion Tilt = Quaternion.CreateFromYawPitchRoll(.07f, .05f, .065f);
     private static Vector3 Load(Sort sort) => new(0, -.24f - sort.Half.Y * .6f, -.47f - sort.Half.Z);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var hero = world.Hero; hero.Limbs.Draw(scene, world, sight); if (hero.Carries is not { } load) return; var sort = load.Sort;
-        if (sort.Heavy) { Toys.Show(scene, load, Matrix4x4.CreateTranslation(Load(sort)) * hero.Sway(sight), true); return; }
+        if (sort.Heavy) { Toys.Show(scene, load, Matrix4x4.CreateFromQuaternion(Tilt) * Matrix4x4.CreateTranslation(Load(sort)) * hero.Sway(sight), true); return; }
         // The long side lies along the thumb.
         bool deep = sort.Half.Z > sort.Half.Y; float half = sort.Half.X; var m = (deep ? Matrix4x4.CreateRotationY(MathF.PI / 2) : Matrix4x4.CreateRotationZ(MathF.PI / 2)) * Matrix4x4.CreateTranslation(-.005f, -half - .006f, .005f) * hero.Limbs.Hand(world, false, sight); Toys.Show(scene, load, m, true);
     }
