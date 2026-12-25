@@ -16,6 +16,7 @@ public sealed partial class ProjectGame
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Firsts =
     [
         ("at:-80,-295,-100@6.1", false, [20]),
+        ("mikoshi:up@6.6", true, [520, 690]),
         ("place:momiji@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),

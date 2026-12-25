@@ -153,7 +153,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         _grip.Loose();
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
+        Hunter = new(this); Walker.Reset(); Mikoshi.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;

@@ -173,6 +173,19 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["mikoshi"])
+{
+    // The monk below the ridge: look him up and up, look him down to the feet, strike at him, or look only at the road.
+    int bad = 0; Console.WriteLine($"he stands at {MantisProject.Yokai.Mikoshi.At:F2}, his stone at {MantisProject.Yokai.Mikoshi.Stone:F2}");
+    foreach (string how in new[] { "up", "over", "cut", "by" })
+    {
+        var w = new ProjectGame { Staged = "mikoshi:" + how + "@7" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.MikoshiGuide(how); int near = 0, out_ = 0;
+        for (int i = 1; i < 60 * 90 && out_ == 0; i++) { w.StepCommand(guide.Press(w)); float s = Exact.Dot(w.Hunter.Feet - MantisProject.Yokai.Mikoshi.At, MantisProject.Yokai.Mikoshi.On); if (s > -10 && near == 0) near = i; if (s > 20) out_ = i; }
+        string fact = w.Fact("mikoshi"); bool right = out_ > 0 && out_ - near < 60 * 60 && w.Hunter.Health >= 100 && guide.Fell == (how == "up") && fact == (how is "over" or "cut" ? how : "") && (how == "by" ? guide.Peak < 5 : how == "cut" || guide.Peak > 6); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-5} past him after {(out_ - near) / 60f:F0} s, he was {guide.Peak:F1} m high, fell {guide.Fell}, fact '{fact}', health {w.Hunter.Health:F0}, mon {MantisProject.Tale.Town.Mon(w)}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["vixen"])
 {
     // A woman with a lantern on the pass road: believe her, believe nobody, read the snow, ask her, or go home.
