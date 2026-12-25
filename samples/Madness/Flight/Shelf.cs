@@ -71,7 +71,7 @@ internal sealed class Shelf(Vector3 origin) : Place
     public override void Lay(World world, Level level) { }
     public override IEnumerable<float> Load(World world)
     {
-        if (_pieces.Count > 0) yield break; var look = Mountains.Rock(origin); int many = (int)MathF.Ceiling((Edge + 10 - First + 20) / Long);
+        if (_pieces.Count > 0) yield break; foreach (float _ in RangeLight.Steps()) yield return 0; var look = Mountains.Rock(origin); int many = (int)MathF.Ceiling((Edge + 10 - First + 20) / Long);
         for (int i = 0; i < many; i++) for (int half = 0; half < 2; half++)
         {
             float along = First - 20 + i * Long, aside = half == 0 ? -Wide - 8 : 0; var corner = At(along, aside); var near = Build(corner, along, aside, .75f, .4f); yield return (i + .4f) / many; var far = Build(corner, along, aside, 1.5f, .9f); if (near.Order.Length == 0 || far.Order.Length == 0) continue;

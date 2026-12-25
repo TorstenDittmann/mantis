@@ -9,7 +9,7 @@ using MantisProject;
 // "load" measures the steps in which the places of this folder are built, with MAD_ALONE=1 as in a browser.
 if (args[0] == "load")
 {
-    foreach (var place in (Place[])[new Cliffs(), new Tempest(), new Hut()])
+    foreach (var place in (Place[])[new Cliffs(), new Tempest(), new Hut(), new Shelf(Flights.Middle)])
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); var steps = new List<double>(); using var load = place.Load(null!).GetEnumerator(); while (true) { double from = watch.Elapsed.TotalMilliseconds; bool more = load.MoveNext(); steps.Add(watch.Elapsed.TotalMilliseconds - from); if (!more) break; }
         Console.WriteLine($"{place.GetType().Name}: {steps.Count} steps, {steps.Sum():0} ms, longest {string.Join(", ", steps.Select((s, i) => (s, i)).OrderByDescending(s => s.s).Take(8).Select(s => $"{s.s:0} (#{s.i})"))}");
