@@ -12,7 +12,7 @@ internal sealed class PondPicture
     private static readonly ConditionalWeakTable<ProjectGame, PondPicture> All = [];
     public static PondPicture Of(ProjectGame w) => All.GetValue(w, _ => new());
 
-    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.5f, 1.15f, 1.9f), Scatter = new(.020f, .024f, .010f), Turbidity = 7, Foam = .25f };
+    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.5f, 1.15f, 1.9f), Scatter = new(.020f, .024f, .010f), Turbidity = 7, Foam = .06f };
     private readonly Water _water; private readonly WaterGeometry _drawn; private long _tick = -1; private Vector3 _hunter, _kappa;
     private readonly (Vector2 At, float Turn, float Size, float Tint)[] _leaves;
 

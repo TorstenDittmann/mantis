@@ -23,6 +23,8 @@ public sealed class EnvironmentLightingTests
         {
             scene.Environment = new(Map, Intensity: value);
             Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+            scene.Environment = new(Map) { Reflections = value };
+            Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
         }
     }
 

@@ -1,0 +1,112 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static System.MathF;
+
+namespace MantisProject.Folk;
+
+/// <summary>
+/// The picture of everybody who has a body of their own. Whoever moves people about says where they are and what they look at, and the rest is done here:
+/// steps, breath, faces, lips. Nothing in the game reads it.
+/// </summary>
+internal static class People
+{
+    /// <summary>One person at one moment. Look is where the eyes go, in the world, or null when they rest. Says is what is being said, begun Since seconds ago. Bow leans the back forward, in radians.</summary>
+    internal readonly record struct Moment(string Id, Vector3 Feet, Vector3 Ahead, Vector3? Look = null, bool Sits = false, string? Says = null, float Since = 0, float Bow = 0, float Still = 0, bool Asleep = false, float Lift = 0, float Lean = 0, bool One = false);
+
+    private sealed class Seen(string id)
+    {
+        public readonly Likeness Body = new(id); public readonly int Seed = id.Sum(c => c); public Mien? Up, Down; public Vector3 Was; public float Step, Far, Turn, At = -1, Low, Still, Sleep, Lift, Lean, Knew = -1; public Vector3 Faced, Pull;
+    }
+    private static readonly Dictionary<string, Seen> Known = [];
+    private static string _voice = ""; private static float _voiceAt;
+
+    /// <summary>What somebody who was drawn in this picture could hold, as a place in the world.</summary>
+    public static Matrix4x4 Held(string id) => Known[id].Body.Held;
+    public static bool Has(string id) => Likeness.Names.Contains(id);
+
+    /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
+    public static bool Draw(Canvas canvas, in Moment now)
+    {
+        if (!Has(now.Id)) return false; if (!canvas.Sees(now.Feet, 2, 120)) return true;
+        if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(now.Id);
+        var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
+        if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean); }
+        else
+        {
+            // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre.
+            var way = now.Feet - seen.Was; way.Y = 0; float gone = way.Length(); seen.Step = (seen.Step + gone / (.82f * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(gone / dt / .9f, 0, 1) - seen.Far) * go;
+            float off = IEEERemainder(turn - seen.Turn, Tau); seen.Turn += off * (1 - Exp(-dt * 10)); seen.Was = now.Feet;
+            seen.Low = now.Sits ? MathF.Min(1, seen.Low + dt / 1.3f) : MathF.Max(0, seen.Low - dt / 1.1f); seen.Still += (now.Still - seen.Still) * (1 - Exp(-dt * 5)); seen.Sleep = now.Asleep ? MathF.Min(1, seen.Sleep + dt / 2) : MathF.Max(0, seen.Sleep - dt * 5);
+        }
+        if (dt is > 0 and <= .5f) { float up_ = 1.1f * dt; seen.Lift += Math.Clamp(now.Lift - seen.Lift, -up_, up_); seen.Lean += (now.Lean - seen.Lean) * (1 - Exp(-dt * 2.6f)); }
+        seen.At = canvas.Time; (body.Lift, body.Lean, body.One) = (seen.Lift, seen.Lean, now.One);
+        // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
+        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
+        var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
+        var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
+        // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
+        var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); var goal = now.Look is { } seenAt ? Vector3.Normalize(seenAt - eyes + new Vector3(0, 0, 1e-5f)) : now.Ahead; if (dt is <= 0 or > .5f) { if (dt != 0) seen.Faced = seen.Pull = goal; } else { seen.Pull += (goal - seen.Pull) * (1 - Exp(-dt * 4.5f)); seen.Faced += (seen.Pull - seen.Faced) * (1 - Exp(-dt * 4.5f)); }
+        Matrix4x4.Invert(place, out var back); Vector3? faced = Vector3.Transform(eyes + seen.Faced * 3, back) / body.Tall;
+        Vector3? look = null; if (now.Look is { } to) { look = Vector3.Transform(to, back) / body.Tall; if (look.Value.Z < -.2f && Abs(look.Value.X) < 1.5f * -look.Value.Z) look = null; }
+        (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); return true;
+    }
+
+    // Who says what is written on the screen, by the words around it.
+    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki")];
+    /// <summary>Somebody in a scene that is told. What they look at is a place on the ground, and if somebody stands there it is the face that they look at.</summary>
+    public static bool Draw(Canvas canvas, Tale.Wake.Guest who, ProjectGame game)
+    {
+        if (!Has(who.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time);
+        string by = Tale.Wake.Teller(_voice) ?? Called.FirstOrDefault(c => _voice.Contains(c.Word)).Id ?? ""; bool says = game.VoiceTicks > 0 && _voice.Contains('“') && (by == who.Id || by == "" && (who.Id is "chiyo" or "oyuki"));
+        var look = Exact.Far(who.Look, game.Hunter.Feet) < .4f ? canvas.Eye : who.Look + new Vector3(0, who.Sits ? .30f : 1.2f, 0); bool sleeps = who.Sleepy >= 1 && !who.Knows;
+        float lift = 0, lean = 0; bool one = false; var seen = Known.GetValueOrDefault(who.Id);
+        if (!who.Sits || sleeps || game.Running is not Tale.Wake) { if (seen != null) seen.Knew = -1; }
+        else if (who.Id == "kichi") { if (seen != null) { if (!who.Knows) seen.Knew = -1; else if (seen.Knew < 0) seen.Knew = canvas.Time; one = true; lift = seen.Knew >= 0 && canvas.Time - seen.Knew < 5 ? 1 : 0; } }
+        else if (who.Knows)
+        {
+            // What was on its way to the mouth stays in the air, and comes down when nobody looks at it any more.
+            if (seen != null) { if (seen.Knew < 0) seen.Knew = canvas.Time; lift = canvas.Time - seen.Knew < 9 && seen.Lift > .15f ? seen.Lift : 0; }
+        }
+        else
+        {
+            if (seen != null) seen.Knew = -1; int seed = who.Id.Sum(c => c); float t = canvas.Time; var guests = Tale.Wake.Of(game).Guests; var other = Beside.GetValueOrDefault(who.Id) is { } name ? guests.FirstOrDefault(g => g.Id == name && g.Sits) : null;
+            // Two who sit side by side put their heads together every few seconds. One begins, and the other turns to it a moment later.
+            if (other != null && who.Doubt < .4f)
+            {
+                bool first = string.CompareOrdinal(who.Id, other.Id) < 0, told = _voice.Contains('“') && game.VoiceTicks > 0 && (by == who.Id || by == other.Id); float at = (t + (first ? 0 : -.55f) + (seed + other.Id.Sum(c => c)) % 7) % 12.5f;
+                if (told || at < 5.8f) { var way = other.Feet - who.Feet; lean = .17f * Math.Sign(way.X * who.Ahead.Z - way.Z * who.Ahead.X) * (by == who.Id && told || first ? 1 : .7f); if (told || at is > .3f and < 5.2f) look = other.Feet + new Vector3(0, .80f, 0) + other.Ahead * .15f; says |= !told && first && at is > 1 and < 4.6f; }
+            }
+            // And everybody eats or drinks in between.
+            float sip = (t + seed * 1.7f) % (9.5f + seed % 4); if (lean == 0 && who.Id != "otama" && sip < 2.7f) lift = 1;
+        }
+        // What two of them mutter is not heard, but one sees the lips.
+        bool mutters = says && !(game.VoiceTicks > 0 && _voice.Contains('“'));
+        return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, 0, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one));
+    }
+    private static readonly Dictionary<string, string> Beside = new() { ["gonta"] = "sada", ["sada"] = "gonta", ["genzo"] = "wife", ["wife"] = "genzo" };
+
+    private static float _up; private static float _upAt;
+    /// <summary>The small one who fell asleep on her mother's lap. When the mother gets up, she stands beside her and walks along.</summary>
+    public static void Child(Canvas canvas, Tale.Wake.Guest mother)
+    {
+        var feet = canvas.Between(mother.Before, mother.Feet); if (!canvas.Sees(feet, 2, 60)) return; float dt = canvas.Time - _upAt; _upAt = canvas.Time; float goal = mother.Sits ? 0 : 1; _up = dt is < 0 or > .5f ? goal : _up + Math.Clamp(goal - _up, -dt / 1.6f, dt / 1.6f);
+        if (!Known.TryGetValue("mei", out var seen)) Known["mei"] = seen = new("mei"); var left = Vector3.Normalize(new Vector3(mother.Ahead.Z, 0, -mother.Ahead.X));
+        if (_up >= 1) { Draw(canvas, new("mei", feet + left * .42f - mother.Ahead * .10f, mother.Ahead, null, false)); return; }
+        // On the side, with the head on the lap, the knees drawn up, and the face to the table.
+        var up = Vector3.Normalize(-left + new Vector3(0, .13f, 0)); var ahead = Vector3.Normalize(mother.Ahead - up * Vector3.Dot(mother.Ahead, up)); var side = Vector3.Cross(up, ahead); float tall = seen.Body.Tall;
+        var lies = new Matrix4x4(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1); var stands = Matrix4x4.CreateRotationY(Atan2(mother.Ahead.X, mother.Ahead.Z)); float t = _up * _up * (3 - 2 * _up);
+        var head = feet + mother.Ahead * .24f + left * .02f + new Vector3(0, .30f, 0) - up * (1.36f * tall); var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(lies), Quaternion.CreateFromRotationMatrix(stands), t);
+        var place = Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(Vector3.Lerp(head, feet + left * .42f - mother.Ahead * .10f, t)); var mien = seen.Up ??= new(seen.Body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
+        mien.Asleep = 1 - t; mien.At(canvas.Time, null, null, 0); (seen.Body.Curl, seen.Body.Lift, seen.Body.Lean) = (1 - t, 0, 0); seen.Body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * 1.2f), false); seen.Body.Curl = 0;
+    }
+
+    /// <summary>Somebody who goes about the island. Within six metres they look at you, and whoever is nearest says what is written on the screen.</summary>
+    public static bool Draw(Canvas canvas, Soul soul, ProjectGame game)
+    {
+        if (!Has(soul.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time);
+        var feet = canvas.Between(soul.Before, soul.Feet); float far = Vector3.Distance(feet, canvas.Eye); bool talks = game.VoiceTicks > 0 && far < 4 && _voice.Contains('“') && !game.Souls.Any(s => s != soul && s.Here && Vector3.Distance(s.Feet, canvas.Eye) < far);
+        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 ? canvas.Eye : null, false, talks ? _voice : null, canvas.Time - _voiceAt));
+    }
+}

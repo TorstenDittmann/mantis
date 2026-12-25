@@ -82,7 +82,8 @@ internal sealed class Walker
     {
         _since += step; if (_since < stride) return; _since = 0; Set(Feet);
         // Wood on a road of earth and stones. It is a light person, and a careful one.
-        Clack(w, Mood == WalkerMood.Fled ? 1 : .8f);
+        // The step that comes after you have stopped is the one that counts.
+        Clack(w, Mood == WalkerMood.Fled ? 1 : Mood == WalkerMood.Behind && _still > 3 ? 1.3f : .8f);
     }
     private void Clack(ProjectGame w, float strength) => w.Cue("geta", Feet, strength);
     private void Set(Vector3 at) { _left = !_left; if (Prints.Count < 400) Prints.Add(new(Ground.On(at + Scale(Right(Ahead), _left ? -.10f : .10f)), Ahead, _left)); }

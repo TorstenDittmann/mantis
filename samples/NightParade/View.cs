@@ -16,7 +16,7 @@ public sealed partial class ProjectGame
     {
         private static readonly Scene Scene = new()
         {
-            SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.35f)
+            SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.24f)
         };
         private readonly Canvas _canvas = new(Scene);
         private readonly bool _sculpting = Great.ApeLook.Warm();
@@ -34,11 +34,16 @@ public sealed partial class ProjectGame
             bool title = game.Stage == Stage.Title;
             var eyes = feet + new Vector3(0, eye, 0);
             if (h.Act == Act.Held) { var to = (game.Rival ?? game.Ape).Head + new Vector3(0, .05f, 0) - eyes; yaw = MathF.Atan2(-to.X, -to.Z); pitch = MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f; }
-            if (title) { eyes = Ground.On(new(5.5f, 0, 9), 1.5f); yaw = .55f + .02f * MathF.Sin(time * .2f); pitch = -.02f; }
+            if (title) { eyes = Ground.On(new(4.0f + .10f * MathF.Sin(time * .11f), 0, 4.3f), .96f); yaw = 1.045f + .012f * MathF.Sin(time * .2f); pitch = .035f; }
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             float hurt = MathF.Max(0, 1 - h.SinceHurt / 24f);
             var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, hurt * .05f * MathF.Sin(h.SinceHurt * .7f) + Arms.Roll(h, blend)), blend);
             if (h.Act == Act.Down) pose = pose with { Roll = MathF.Min(1, h.Ticks / 30f) * .9f };
+            if (h.Act == Act.Thrown)
+            {
+                // On your back you look up at what threw you.
+                float tip = h.Tipped(h.Ticks - 1 + blend); var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Roll = pose.Roll + tip * .30f, Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, tip * .30f)) };
+            }
             bool studio = Show.Eye != null || Show.Thing != null;
             if (Show.Eye is { } own) pose = new(own.Eye, own.Target, own.Degrees * MathF.PI / 180);
             else if (Show.Thing != null) { float turn = time * .6f; pose = new(new(4 * MathF.Sin(turn), 1.6f, 4 * MathF.Cos(turn)), new(0, 1, 0), .8f); }
@@ -64,12 +69,12 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title); Weight.Of("hunt", Scene);
             if (game.Chapter == Chapter.Free)
             {
-                Yokai.WalkerPicture.Draw(game, _canvas); Yokai.Teahouse.DrawRuin(game, _canvas); Weight.Of("walker and ruin", Scene);
-                foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
+                Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene);
+                foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120) && !Folk.People.Draw(_canvas, soul, game)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
-            Blood.Draw(_canvas, game); Weight.Of("blood", Scene);
+            Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
             _land.Pour(_canvas, game);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
@@ -102,6 +107,8 @@ public sealed partial class ProjectGame
                 // Inside it is dark. The light belongs to what comes down to the slats: it lies on the ape alone, from below, as the lantern on the ground would throw it.
                 var it = game.Ape; float near = Math.Clamp((3.2f - Exact.Far(it.Feet, Valley.Litter)) / .6f, 0, 1);
                 if (near > 0) _canvas.Lights.Add(LocalLight.Point(Ground.On(Valley.Litter, .30f) + Exact.Right(it.Ahead) * .75f + it.Ahead * .1f, new Vector3(1, .56f, .26f) * .085f * near * flicker, 4) with { Layers = 2 });
+                // What falls through the gap from your side shows the hand that takes the blade.
+                if (it.Grasps) _canvas.Lights.Add(LocalLight.Point(it.Hold.Wrist - it.Hold.Along * .1f + it.Ahead * .30f + new Vector3(0, .28f, 0), new Vector3(1, .60f, .32f) * .022f, 1.2f) with { Layers = 2 });
             }
             var fire = Ground.On(Valley.Den + new Vector3(2.6f, 0, 1.6f), .35f);
             if (game.Fire)
@@ -111,12 +118,13 @@ public sealed partial class ProjectGame
             }
             for (int i = 0; i < 6; i++) _canvas.Box(new(.9f, .13f, .13f), fire + new Vector3(0, -.2f, 0), Canvas.Dim, i * 1.05f);
             Litter.Draw(_canvas, game); Weight.Of("litter", Scene);
-            Signs.Draw(_canvas, game); Weight.Of("signs", Scene);
+            // In the dark of the den no sign lights up any more.
+            int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(ape.Heart + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
             if (ape.Mood != Mood.Gone) ape.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
-            foreach (var s in ape.Stones) _canvas.Ball(_canvas.Between(s.Before, s.At), .3f, Canvas.Pale);
+            Thrown.Draw(_canvas, game);
             foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }
             CharmShape.Fly(_canvas, game);
         }

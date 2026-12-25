@@ -17,6 +17,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
         string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "3 .8").Split(' ');
+        if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
     public static Replay<PlayerCommand> Recorded => Run.Value;
@@ -93,7 +94,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerCommand Sit()
     {
         // The throat, just below the jaw.
-        var goal = game.Ape.Head - new Vector3(0, .27f, 0); Aim(game.MayStab ? goal : game.Ape.Head, .12);
+        var goal = game.Ape.Head - new Vector3(0, .27f, 0); Aim(game.MayStab ? goal : game.Smell == ProjectGame.Nose.Above && game.SmellTicks > 150 ? game.Ape.Hand(true) : game.Ape.Head, .12);
         return Press(game.MayStab && game.Stared > ProjectGame.Stare + 10 + seed % 5 * 24 && Dot(Unit(goal - game.Hunter.Eyes), game.Hunter.Sight) > .995f && game.Hunter.Act == Act.Ready ? Fire : None);
     }
 
@@ -152,7 +153,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerButtons Reset(PlayerButtons b) { _asked = 0; return b; }
 
     /// <summary>Whether it goes on into the open island after the first hunt: down the road to the town, to talk to the oldest bride.</summary>
-    private bool Further { get; init; }
+    internal bool Further { get; init; }
 
     private PlayerCommand Stroll()
     {
@@ -186,6 +187,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         var h = game.Hunter; var ape = game.Ape;
         float far = Far(h.Feet, ape.Feet);
         if (h.Act == Act.Held) return Press(game.Tick % 14 == 0 ? Fire : None);
+        if (h.Act == Act.Thrown) return Press(h.Lying && _random.Chance(.06f * skill) ? Jump : None, 1);
         Aim(ape.Mood is Mood.Fall or Mood.Laugh or Mood.Stuck ? ape.Head : Mix(ape.Heart, ape.Head, .4f), .2, .13);
 
         // A stone comes: turn it back or step aside.
@@ -215,7 +217,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
             }
             return Swing(far);
         }
-        if (ape.Mood is Mood.Perch or Mood.Climb) return far > 15 ? Walk(ape.Feet, false) : default;
+        if (ape.Mood is Mood.Perch or Mood.Climb) return Wait();
         if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper is null or { Gone: true } && _wait == 0) { _wait = 420; return Press(Use); }
         if (game.Pictures > 0 && game.Called == 0 && far < 6 && game.Chapter == Chapter.Den) return Press(Reload);
         if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380) return Press(Vault);
@@ -225,6 +227,22 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         double back = far < 2.6f ? -.7 : far > 4.8f ? .8 : 0;
         return new(MoveX: .3 * Sin(game.Tick / 70.0) is var x ? Round(x, 3) : 0, MoveY: back);
     }
+
+    /// <summary>It is up there. Somebody who knows what he does lights the fire, gets his dog back, and never stands still. Others stand and stare.</summary>
+    private PlayerCommand Wait()
+    {
+        var h = game.Hunter;
+        if (_wits < 0 || game.Ape.Ticks == 1) _wits = _random.Value();
+        if (_wits > skill + .15f) return default;
+        if (!game.Fire)
+        {
+            if (Far(h.Feet, ProjectGame.Embers) > 1.7f) return Walk(ProjectGame.Embers + Scale(Unit(Flat(h.Feet - ProjectGame.Embers)), 1.2f), true);
+            return new(Held: Interact);
+        }
+        if (game.Dog.Mood == Hounds.Dogs.Taken && game.Ape.Prey is { } dog) return Far(h.Feet, dog) > 4 ? Walk(dog, true) : Press(game.Tick % 40 == 0 ? Vault : None);
+        return Walk(Valley.Den + new Vector3((float)(4 * Sin(game.Tick / 90.0)), 0, (float)(4 * Cos(game.Tick / 90.0))), false);
+    }
+    private float _wits = -1;
 
     private PlayerCommand Swing(float far, bool thrust = false)
     {

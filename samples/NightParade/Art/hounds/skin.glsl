@@ -1,9 +1,9 @@
 // The skin, eyes, nose, mouth and collar of a dog. Vertex color: x red of the coat, y black tips, z what it is, w 0 at the dark rim of eyes and lips.
-//   instance: x the coat, y how wet it is, z blood, w the bristling back
+//   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
 void surface(inout Surface s, SurfaceInput i) {
     float t = floor(i.color.z + .5); vec3 n = normalize(i.normal);
     if (dot(n, i.view) < 0.) n = -n;
-    vec3 c = mix(vec3(.46, .405, .325), vec3(.28, .125, .046), clamp(i.color.x, 0., 1.)); float rough = .8;
+    vec3 c = mix(vec3(.46, .405, .325), mix(vec3(.28, .125, .046), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
     float rim = clamp(i.color.w, 0., 1.);
     c = mix(vec3(.010, .008, .008), c, smoothstep(.15, .85, rim)); rough = mix(.30, .8, rim);
     s.scatter = vec3(0.);
@@ -23,6 +23,8 @@ void surface(inout Surface s, SurfaceInput i) {
         vec2 e = i.color.xy * 2. - 1.; float r = length(e), way = atan(e.y, e.x);
         vec3 iris = mix(vec3(.070, .027, .010), vec3(.026, .010, .005), smoothstep(.36, .84, r)) * (.6 + .8 * noise2(vec2(way * 11., r * 4.)));
         c = mix(vec3(.0015), iris, smoothstep(.36, .41, r)); c = mix(c, vec3(.006, .004, .003), smoothstep(.78, .86, r)); c = mix(c, vec3(.060, .045, .036), smoothstep(.92, .97, r));
+        // The eye of a deer is brown to its rim.
+        c = mix(c, mix(vec3(.0022, .0018, .0020), vec3(.012, .006, .004), smoothstep(.30, .62, r) * (.7 + .5 * noise2(vec2(way * 9., r * 3.)))), i.instance.x);
         if (i.color.w < .5) c = vec3(.1, .02, .02);
         rough = .045;
     }

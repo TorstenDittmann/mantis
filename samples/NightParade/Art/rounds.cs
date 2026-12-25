@@ -6,6 +6,7 @@
 #:property PublishAot=false
 #:property AssemblyName=rounds
 using System.Diagnostics;
+using System.Numerics;
 using MantisProject;
 using Mantis.Game;
 using MantisProject.Blade;
@@ -52,6 +53,37 @@ if (args is ["lamp"])
     Is("left behind, the dog brings it", lamp.Where == LampAt.Hip);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["bow"])
+{
+    // The bow: out, drawn, shot at a straw mat, let down, an arrow taken back, and the sword again.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest@16"); int bad = 0; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) w.StepCommand(default); var bow = w.Hunter.Bow; var mat = w.Foes[^1];
+    void Go(int ticks, PlayerButtons held = 0, PlayerButtons pressed = 0, double y = 0, double look = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(MoveX: 0, MoveY: y, LookY: look, Held: held | (i == 0 ? pressed : 0), Pressed: i == 0 ? pressed : 0)); }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what} | out {bow.Out}, drawn {bow.Drawn}, arrows {bow.Arrows}, mat {mat.Hurt[0]:F1}, {string.Join(" ", bow.Flown.Select(a => $"{a.At:F1}{(a.Sticks ? "!" : "")}"))} you {w.Hunter.Feet:F1} {w.Hunter.Act}"); }
+    Go(2, Bow.Key, Bow.Key); Go(40); Is("without one the key opens the scroll", !bow.Out && w.Reading); Go(2, Bow.Key, Bow.Key); Go(40); bow.Give();
+    Go(2, Bow.Key, Bow.Key); Go(40); Is("it is in your hands", bow.Out);
+    Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Is("drawn, and nothing is cut", bow.Drawn > Bow.Full && w.Hunter.Act == Act.Ready); Go(12); Is("the arrow sticks in the mat", bow.Arrows == 6 && mat.Hurt[0] > 10 && bow.Flown is [{ Sticks: true, In: not null }]);
+    Go(40); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(2, PlayerButtons.Fire | PlayerButtons.Aim, PlayerButtons.Aim); Go(40, PlayerButtons.Fire); Go(20); Is("let down, no arrow is lost", bow.Arrows == 6 && bow.Out);
+    for (int i = 0; i < 30; i++) w.StepCommand(new(LookX: .05)); Go(20, 0, 0, 0, -.03); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(40); Is("one shot at the ground sticks there", bow.Arrows == 5 && bow.Flown.Count(a => a.Sticks && a.In == null) == 1);
+    if (bow.Flown.Find(a => a.In == null) is { } lost) { for (int i = 0; i < 400 && bow.Flown.Contains(lost); i++) w.StepCommand(new(MoveY: Exact.Dot(lost.At - w.Hunter.Feet, w.Hunter.Ahead) > 0 ? 1 : -1)); }
+    Is("you take it up again", bow.Arrows == 6);
+    Go(20, 0, 0, 0, .040); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(300); var far = bow.Flown.MaxBy(a => Exact.Far(a.At, w.Hunter.Feet))!; Is($"high up it flies far ({Exact.Far(far.At, w.Hunter.Feet):F0} m)", Exact.Far(far.At, w.Hunter.Feet) > 25 && far.Sticks);
+    Go(2, PlayerButtons.Aim, PlayerButtons.Aim); Go(30); Is("the sword is back", !bow.Out); Go(4, PlayerButtons.Fire, PlayerButtons.Fire); Is("and it cuts", w.Hunter.Act != Act.Ready);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["breath"])
+{
+    // Breath, being thrown, getting up, and a blow that one has learned.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest,ape@16"); int bad = 0; ProjectGame w = null!; Hunter h = null!; int tick = 0;
+    void New() { w = new(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 4; i++) w.StepCommand(default); h = w.Hunter; w.Ape.Go(Mood.Rest); }
+    void Go(int ticks, PlayerButtons held = 0, PlayerButtons pressed = 0, double x = 0) { for (int i = 0; i < ticks; i++) { w.StepCommand(new(MoveX: x, Held: held | (i == 0 ? pressed : 0), Pressed: i == 0 ? pressed : 0)); tick++; } }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what} | {h.Act} {h.Ticks}, breath {h.Guard:F0}, health {h.Health:F0}, eye {h.Eye:F2}, at {h.Feet:F1}, rival {w.Rival?.Here}"); }
+    New(); h.Throw(Exact.Scale(h.Ahead, -3.5f), .35f, 5); var from = h.Feet; Go(Hunter.Flies); Is("you fly three metres and more", Exact.Far(from, h.Feet) > 3 && h.Struck(20, w.Ape.Feet, false, "hook") == Answer.Miss); Go(10); Is("you lie", h.Lying && h.Eye < .5f);
+    float had = h.Health; h.Struck(20, w.Ape.Feet, false, "leap"); Is("a blow on a lying hunter costs more and does not throw again", had - h.Health > 20 * (w.Rival?.Force ?? 1) && h.Act == Act.Thrown); Go(Hunter.Lies + Hunter.Rises); Is("you stand", h.Act == Act.Ready && h.Eye > 1.5f);
+    New(); h.Throw(Exact.Scale(h.Ahead, -3), .35f, 5); Go(Hunter.Flies + 10); Go(2, PlayerButtons.Jump, PlayerButtons.Jump, 1); Is("a roll is quicker", h.Act == Act.Ready && h.Dodging);
+    New(); for (int i = 0; i < 4; i++) { w.Ape.Go(Mood.Rest); Go(3, PlayerButtons.Jump, PlayerButtons.Jump, 1); h.Struck(20, w.Ape.Feet, true, "hook"); Go(60); } Is("a blow that passed you twice is known", h.Knows("hook") && !h.Knows("slam"));
+    New(); w.Ape.Go(Mood.Stalk); for (int i = 0; i < 12; i++) { w.Ape.Go(Mood.Fall); Go(16, PlayerButtons.Fire, PlayerButtons.Fire); Go(16); } Is("hacking without a pause takes your breath", h.Guard < 40);
+    w.Ape.Go(Mood.Rest); Go(200); Is("it comes back", h.Guard > 90); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["walker"])
 {
     // Somebody behind you on the mill road: let it pass, bow to it, strike at it, or take no notice.
@@ -69,6 +101,26 @@ if (args is ["further"])
 {
     // rounds.cs -- further: the recorded game, from the litter to the town, and where it is every ten seconds.
     Pilot.Record(60 * 600, further: true, watch: (g, _) => { if (g.Tick % 600 == 0) Console.WriteLine($"{g.Tick,6} {g.Chapter} {g.Hour:F1} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))} at {g.Hunter.Feet:F1} reading {g.Reading} | {(g.LineTicks > 0 ? g.Line : g.VoiceTicks > 0 ? g.Voice : "")}"); }); return 0;
+}
+if (args is ["hour", ..])
+{
+    // rounds.cs -- hour [seed] [skill] [verdict]: the whole first hour, played by somebody who has never seen it, event by event, and every stretch in which nothing happens.
+    int who = args.Length > 1 ? int.Parse(args[1]) : 3; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .55f; var end = (Verdict)(args.Length > 3 ? int.Parse(args[3]) : 3);
+    var before = new Dictionary<string, string>(); long event_ = 0; string last = "the title"; var empty = new List<string>(); ProjectGame g0 = null!; int walked = 0, still = 0; Vector3 feet = default;
+    string At(long t) => $"{t / 3600,2}:{t / 60 % 60:00}";
+    Newcomer.Record(60 * 60 * 40, who, can, end, (g, n) =>
+    {
+        g0 = g; if (Exact.Far(feet, g.Hunter.Feet) > .01f) walked++; else still++; feet = g.Hunter.Feet;
+        void See(string what, string value)
+        {
+            if (before.GetValueOrDefault(what, "") == value) return; before[what] = value; if (value == "") return;
+            if (g.Tick - event_ > 60 * 20) empty.Add($"{At(event_)} to {At(g.Tick)}, {(g.Tick - event_) / 60} s, after '{last}'");
+            (event_, last) = (g.Tick, what + " " + value); Console.WriteLine($"{At(g.Tick)} {g.Tick,6} {g.Hour,4:F1}h {what,-7} {value}   [{g.Hunter.Feet.X:F0},{g.Hunter.Feet.Z:F0}]");
+        }
+        See("chapter", g.Chapter.ToString()); See("place", g.Arrived?.Id ?? ""); See("line", g.LineTicks > 0 ? g.Line : ""); See("voice", g.VoiceTicks > 0 ? g.Voice : ""); See("foe", g.Rival == null ? "" : g.Rival.GetType().Name + " is there");
+        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
+    });
+    Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
 if (args is ["contract", var id, ..])
 {

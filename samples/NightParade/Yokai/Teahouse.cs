@@ -24,6 +24,8 @@ internal sealed class Teahouse : Hunt
 
     private sealed class Now { public Spirit? Spirit; public int Wait, Pick = -1, Answer, Stuck, Aside, Plan = -1; public Verdict Wish; public SpiritMood Last; public Vector3 Was; public bool Thrown; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    /// <summary>The lantern of this hunt, while there is one.</summary>
+    internal static Spirit? Living(ProjectGame w) => Games.TryGetValue(w, out var n) ? n.Spirit : null;
     public static Spirit? Now_(ProjectGame w) => Of(w).Spirit;
     /// <summary>How many stops the night is darker while it is about. When it goes out there is nothing left to see by for two seconds.</summary>
     public static float Gloom(ProjectGame w, float blend)
@@ -117,16 +119,7 @@ internal sealed class Teahouse : Hunt
         }, 480);
     }
 
-    // ---------------------------------------------------------------- the picture: what is left of the house, until Homes builds it
-
-    public static void DrawRuin(ProjectGame w, Canvas canvas)
-    {
-        var m = Where_; if (!canvas.Sees(m, 8, 160)) return; var coal = new Vector4(.012f, .010f, .009f, 1);
-        void Post(float x, float z, float high) => canvas.Box(new(.15f, high, .15f), Ground.On(m + new Vector3(x, 0, z), high / 2 - .1f), coal, x * .3f);
-        Post(2.6f, 1.45f, 2.5f); Post(2.6f, -2.2f, 1.1f); Post(-2.4f, 1.5f, .7f); Post(-2.5f, -2.3f, 1.6f); Post(0, -2.3f, .45f); canvas.Box(new(.09f, .09f, .5f), Ground.On(m + new Vector3(2.6f, 0, 1.25f), 2.2f), coal);
-        for (int i = 0; i < 7; i++) canvas.Box(new(2.2f - .2f * i, .10f, .12f), Ground.On(m + new Vector3(-1.4f + .45f * i, 0, -1.5f + .37f * (i * 3 % 7)), .05f + .02f * i), coal, i * 1.9f); canvas.Box(new(1.5f, .07f, .10f), Bar, Canvas.Wood, .25f);
-        for (int i = 0; i < 3; i++) canvas.Box(new(.16f, .5f, .03f), Board(i), w.Fact("lantern.name") == Boards[i].Id ? Canvas.Dim : Canvas.Wood, .4f + i);
-    }
+    // The picture is in Homes/Ruin.cs.
     public override void Draw(ProjectGame w, Canvas canvas) { }
 
     // ---------------------------------------------------------------- the pilot

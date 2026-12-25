@@ -118,7 +118,7 @@ public sealed partial class ProjectGame : MenuGame
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
@@ -126,7 +126,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Litter)
         {
             Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true; Hunter.Lamp.Leave(Dropped);
-            Ape.Place(new(-3, 0, -17), new(0, 0, 1), Mood.Prowl);
+            Ape.Place(new(-5.6f, 0, -15.6f), Unit(new Vector3(5.6f, 0, 15.6f)), Mood.Prowl);
             _sprung = false; Settle();
             return;
         }
@@ -143,7 +143,12 @@ public sealed partial class ProjectGame : MenuGame
         Dog.Place(at + Scale(Hunter.Ahead, -2), Dogs.Heel);
         if (Chapter == Chapter.Clearing) { Ape.Floor = Ape.Runs; Ape.Place(at + Scale(Hunter.Ahead, 5), Scale(Hunter.Ahead, -1), Mood.Stalk); Dog.Go(Dogs.Fight); }
         else if (Chapter == Chapter.Ambush) { Ape.Floor = Ape.Health - 30; Spring(); }
-        else if (Chapter == Chapter.Den) Sleep();
+        else if (Chapter == Chapter.Den)
+        {
+            // Who falls in the dark begins again in the dark.
+            Sleep(); if (Ape.Health > Ape.Turns + .1f) return;
+            Ape.Go(Mood.Stalk); Dog.Go(Dogs.Fight); Fire = false; Ape.Floor = Ape.Last; if (Ape.Health > Ape.Last + .1f) Ape.IntoTheTrees(); else { Ape.Floor = 0; Ape.Cornered(); }
+        }
     }
 
     internal void Fallen()
@@ -174,7 +179,7 @@ public sealed partial class ProjectGame : MenuGame
         // The press that rolls it up belongs to the scroll, or the same press would open it again.
         bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
@@ -182,6 +187,7 @@ public sealed partial class ProjectGame : MenuGame
         Choose();
 
         input = Hunter.Lamp.Tick(read ? default : input);
+        input = Hunter.Bow.Tick(read ? default : input);
         Hunter.Tick(read ? default : Still(input));
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
@@ -202,7 +208,7 @@ public sealed partial class ProjectGame : MenuGame
         string text = blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
-            "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" => "[guard] At the right moment a stone goes back", _ => Yokai.KappaShow.Teach(blow)
+            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" => "[guard] At the right moment a stone goes back", _ => Yokai.KappaShow.Teach(blow)
         };
         if (text != "" && _taught.Add(blow)) Tell(text, 200);
     }
@@ -244,17 +250,43 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
+    /// <summary>An arrow met something. Returns what it cost, or 0 when it did not go in.</summary>
+    internal float Shot(Foe foe, int which, float force, Vector3 at)
+    {
+        Hits++; if (foe != Ape) Cue("arrow", at);
+        if (foe != Ape) { float met = Running?.Met(this, foe, which, force, at) == true ? 1 : foe.Wound(which, force, at, "arrow"); if (met > 0) Stop(2); return met; }
+        if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return 1; }
+        // Who sleeps is hit where it hurts, and who sits in a tree comes down.
+        bool high = Ape.Mood is Mood.Perch or Mood.Climb; float cost = Ape.Wound((Part)which, Ape.Mood == Mood.Rest ? force * 2.4f : force, at, "arrow"); if (high && force > 6) Ape.Tumble(110);
+        Stop(2); return cost;
+    }
+
     // ---------------------------------------------------------------- the litter
 
     /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
-    internal const int Screams = 16, Comes = 30, Tears = 52;
+    internal const int Screams = 34, Comes = 48, Tears = 70;
+    /// <summary>How far the head jerks back in the first four ticks, a hand's width.</summary>
+    private const float Flinch = .09f;
+    /// <summary>
+    /// How its left hand takes the blade that is in it: from its own side and from below, with the steel across the palm just outside the bars.
+    /// The place of the wrist, where the fingers point, and where the palm looks.
+    /// </summary>
+    internal (Vector3 Wrist, Vector3 Along, Vector3 Palm) Grip
+    {
+        get
+        {
+            var at = Ape.Body[_deep.Part].A + _deep.At; var steel = Unit(Hunter.Blade(Hunter.Hilt, Hunter.Point).Hilt - at);
+            var side = Right(Ape.Ahead); side = Unit(side - Scale(steel, Dot(side, steel))); var up = new Vector3(0, 1, 0); up = Unit(up - Scale(steel, Dot(up, steel)) - Scale(side, Dot(up, side)));
+            var along = Unit(Scale(side, .90f) + Scale(up, .42f)); var palm = Unit(up - Scale(along, Dot(up, along))); return (at + Scale(steel, .33f) - Scale(along, .075f) - Scale(palm, .075f), along, palm);
+        }
+    }
     // The blade is in it and holds. For a moment it does not understand. Then it drags you by your own sword.
     private void Pierced()
     {
         Deep++;
         if (Deep == Screams) { Ape.Go(Mood.Reel, 200); Cue("scream", Ape.Head, 1.2f); Jolt(Hard, .9f, Scale(Unit(Flat(Ape.Feet)), .06f)); }
         if (Deep == Comes) { Cue("litter-jerk", Valley.Litter + new Vector3(0, 1, 0)); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
-        float back = Deep < Screams ? .004f * (Deep % 2) : Deep < Comes ? .30f * Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams)) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
+        float back = Deep < Screams ? Flinch * Easing.OutQuad(Math.Min(1, Deep / 4f)) + .004f * (Deep % 2) : Deep < Comes ? Mix(Flinch, .30f, Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams))) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
         var way = Unit(Flat(Ape.Feet)); var at = Ground.On(Scale(way, _deep.Far + back));
         Ape.Feet = at; Ape.Tick(); Ape.Feet = at; Ape.Ahead = Scale(way, -1);
         Hunter.Stick(Ape.Body[_deep.Part].A + _deep.At);
@@ -285,6 +317,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         bool Has(PlayerButtons b) => (input.Pressed & b) != 0;
         if (Has(Vault)) Dog.Call();
+        Kindle((input.Held & Interact) != 0);
         if (Chapter == Chapter.Judge) { Decide(input); return; }
         if (Running?.Hands(this, input) == true) return;
         if (Has(Interact))
@@ -294,7 +327,7 @@ public sealed partial class ProjectGame : MenuGame
             else if (Offer is { } handle) handle.Use(this);
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
-        if (Has(Reload | Inventory))
+        if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
         {
             if (!Ape.Here) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
@@ -329,7 +362,7 @@ public sealed partial class ProjectGame : MenuGame
         Tell(sign == Trail.Trick ? sign.Text + " ..." : sign.Text, 260);
         if (sign == Trail.Camp && !Camped)
         {
-            Camped = true; Charms = 3; Carried = 2;
+            Camped = true; Charms = 3; Carried = 2; Hunter.Bow.Give();
             Unroll();
         }
         if (Chapter == Chapter.Trail) Mark();
@@ -424,7 +457,7 @@ public sealed partial class ProjectGame : MenuGame
                     Cue(Nature.Laughs ? "laugh" : "breath", Ground.On(Valley.Den, 2), 1.2f);
                 }
                 if (Dog.Mood == Dogs.Heel && Dog.Ticks > 400 && Trail.Scent(Dog.Feet, Hunter.Feet).Next != null) Dog.Go(Dogs.Lead);
-                if (Far(Hunter.Feet, Valley.Den) < 25) { Sleep(); Enter(Chapter.Den); }
+                if (Far(Hunter.Feet, Valley.Den) < 25) { Ape.Health = MathF.Min(Ape.Full, Ape.Health + Ape.Licked); Sleep(); Enter(Chapter.Den); }
                 break;
             case Chapter.Ambush:
                 _sprung = true;
@@ -482,10 +515,10 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
-            Fire = false; Ape.Floor = 0; Cue("burn", Valley.Den, 1.3f);
-            Ape.ToTheRocks();
-            Tell("[guard] Turn its stones back", 200);
+            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Embers, 1.3f);
+            Ape.IntoTheTrees(); Mark();
         }
+        else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }
         if (Ape.Health > 0) return;
         if (Ape.Mood == Mood.Hold) Ape.Release(true);
         if (Ape.Lift > .05f) return;
