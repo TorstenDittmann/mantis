@@ -23,7 +23,7 @@ internal sealed class Lives
     private bool _lies; private int _dumb, _drawn, _words, _spoke; private float _pull, _calm; private readonly Dictionary<string, (int Tick, Vector3 At, float Strength)> _lasts = [];
     public void Tick(World world, Vector3 ear, bool cut, float life, bool holds, float wind)
     {
-        Now.Clear(); Sounds.Clear(); _tick++; if (cut) { _lasts.Clear(); (_pull, _calm) = (0, 0); _seen.Clear(); _loops.Clear(); _answers.Clear(); _was = ear; _flown = null; } float moved = Vector3.Distance(ear, _was) * 60; _was = ear; _speed += ((moved > 200 ? 0 : moved) - _speed) * .08f;
+        Now.Clear(); Sounds.Clear(); _tick++; if (cut) { _lasts.Clear(); (_pull, _calm, _passes) = (0, 0, 0); _seen.Clear(); _loops.Clear(); _answers.Clear(); _was = ear; _flown = null; } float moved = Vector3.Distance(ear, _was) * 60; _was = ear; _speed += ((moved > 200 ? 0 : moved) - _speed) * .08f;
         foreach (string key in _loops.Keys.ToArray()) _loops[key] = _loops[key] with { Goal = 0 };
         for (int i = _answers.Count - 1; i >= 0; i--) if (_answers[i].Due <= _tick) { Now.Add(_answers[i].Cue); _answers.RemoveAt(i); }
         float danger = 0; Being? it = null, shed = null; float itFar = 1e9f, shedFar = 60;
@@ -41,6 +41,9 @@ internal sealed class Lives
         if (it != null) { float near = Math.Clamp(1 - itFar / 140, 0, 1), roll = Math.Clamp(it.Speed / 7, .15f, 1); foreach (var cue in world.Cues) if (cue.Name == "grip" && cue.Who == it.Id) _pull = 1; if (world.Cues.Exists(c => c.Name == "blast" && c.Who == "charge")) _dumb = 75; if (world.Cues.Exists(c => c.Name == "feel")) (_dumb, _breath) = (330, 330); if (_dumb > 0) { _dumb--; _pull = 1.4f; } _pull *= .93f;
             // It gives way for an instant when an arm strikes, so that the strikes stand out of the rolling.
             float give = MathF.Max(0, 1 - .7f * _pull); Loop("it_weight", "it_weight", it.Feet + new Vector3(0, 1.5f, 0), .11f * roll * give, .8f + .3f * roll, 6, 160); Loop("it_wet", "it_wet", it.Head, .28f * near * give, .9f + .2f * roll, 4, 50); Loop("it_throats", "it_throats", it.Head, (.05f + .16f * near) * give, 1, 6, 120); danger = MathF.Max(danger, near); }
+        // It goes past behind him, once, from the left to the right.
+        foreach (var cue in world.Cues) if (cue.Name == "passes") { var look = world.Hero.Forward; var right = Vector3.Normalize(new Vector3(-look.Z, 0, look.X)); (_passes, _pastAt, _pastWay) = (_tick, cue.At, right); }
+        if (_passes > 0 && _tick - _passes is >= 0 and < 285 and var gone) { float way = gone / 285f; Loop("pass-by", "it_passes", _pastAt + _pastWay * (way * 13 - 6.5f), .5f * MathF.Pow(MathF.Sin(way * MathF.PI), .8f), .95f + .08f * way, 7, 50); }
         if (shed != null) Loop("shed", "shed_crawls", shed.Head, shed.Speed > .2f ? .8f : .25f, 1, 3, 30);
 
         // The engines run as long as the plane says so. Only a crash ends them all at once, until the next plane.
@@ -67,7 +70,7 @@ internal sealed class Lives
     }
 
     // What one hears in the cabin: three engines that are never quite together, each where it hangs, the wind on the canvas, and a frame that takes every push. A pilot flies by it.
-    private float _pushed, _steady, _news; private int _groans, _boarded; private Fly? _flown;
+    private Vector3 _pastAt, _pastWay; private int _passes; private float _pushed, _steady, _news; private int _groans, _boarded; private Fly? _flown;
     private void Flies(Fly fly)
     {
         var plane = fly.Plane; float strong = 0, turns = 0; int runs = 0; foreach (var e in plane.Engines) { strong += e.Power / 3; if (e.Runs) { turns += e.Rate; runs++; } } float share = _engine ? runs / 3f : 0, rate = runs > 0 ? turns / runs / 28 : .5f;

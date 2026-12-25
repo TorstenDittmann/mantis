@@ -144,6 +144,8 @@ static class Beasts
         book.Takes("it_bursts", 4, (k, d) => Rows(2.2, (T(217328, .08, 1.5).Speed(.45).Even(), 1, 0), (T(587269, .2, 2.4).Speed(d.Between(.7, .9)).Even(), .9, .02), (T(258195, 0, 1).Speed(.7).Low(300).Even(), .7, 0), (Wet(d, 1.6, .55).Shape(t => 1 - t / 1.6), .7, .3)), -11, 5);
         book.Takes("it_whimpers", 5, (k, d) => Stolen(d, 542008, .15, .65, .8 + .1 * k, 1.5).Swell(.15, .7).Low(3000), -21);
         // One breath of something as wide as the tunnel.
+        // Something goes past in the hall, very heavy and soft: a weight that slides over stone. No voice and no notes. One is not sure of it.
+        book.Bed("it_passes", 1, d => { var y = Dsp.New(9.5); for (int k = 0; k < 6; k++) y.Mix(T(52603, .4 + 1.1 * k, 1.3).Speed(.34).Low(420).Even(0, .5).Swell(.9, 1.3), k * 1.45, d.Between(.5, .8)); y.Mix(T(513236, 0, 2.7).Speed(.3).Low(150).Even(0, .4), 0, .8).Mix(T(455551, .3, 4.2).Speed(.45).Low(700).Even(0, .3), 0, .35); return Loop(y, 8); }, -24, 4);
         // A feeler before the face, six seconds: three pulls of wet skin, a lid that comes unstuck, almost nothing, and gone. Every time is that of the arm itself.
         book.Takes("it_feels", 3, (k, d) =>
         {
