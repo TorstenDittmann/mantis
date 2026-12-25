@@ -81,12 +81,17 @@ internal static class CharmShape
         var font = Stuff.Font("brush"); string signs = Written.Beast(name); if (signs.Length == 0) signs = "名"; float size = signs.Length > 2 ? .046f : .058f;
         // Above the name stands what the paper does: seal. Below it the stamp of the monastery.
         Write(Solid.Text("封", font, .034f, .0002f, centered: true), 0, .070f, new(1, 0, 0, 1));
-        for (int i = 0; i < signs.Length; i++) Write(Solid.Text(signs[i].ToString(), font, size, .0002f, centered: true), .002f * (i % 2 * 2 - 1), .013f - i * size * .98f, new(1, 0, 0, 1));
+        // One sign of the brush, the monkey of the monkey god, has strokes that cross each other, and no solid comes of it. Then the whole name is printed.
+        Solid[] Signs(Font from) { var all = signs.Select(c => Solid.Text(c.ToString(), from, size, .0002f, centered: true)).ToArray(); foreach (var s in all) _ = s.Mesh; return all; }
+        Solid[] written; try { written = Signs(font); } catch (ArgumentException) { written = Signs(Stuff.Font("mincho")); }
+        for (int i = 0; i < signs.Length; i++) Write(written[i], .002f * (i % 2 * 2 - 1), .013f - i * size * .98f, new(1, 0, 0, 1));
         Write(Solid.Box(new(.017f, .017f, .0002f)), .018f, -.094f, new(0, 1, 0, 1));
         return Made[name] = new Mesh([.. points], [.. faces]) { Shading = Look };
     }
 
     private static Mesh Fire(string name) { if (!Fires.TryGetValue(name, out var m)) { var p = Paper(name); Fires[name] = m = new(p.Vertices, p.Indices) { Shading = Burns }; } return m; }
+    /// <summary>The paper of a name, whole and burning.</summary>
+    public static (Mesh Whole, Mesh Burning) Both(string name) => (Paper(name), Fire(name));
     public static void Draw(Scene scene, string name, in Matrix4x4 at, float burned, float glow, bool near = false) =>
         scene.Batches.Add(new(burned > 0 ? Fire(name) : Paper(name), [new(at, new(burned, glow, 0, 0))]) { FirstPerson = near, Passes = burned > 0 ? RenderPass.Transparent : RenderPass.Both, Layers = near ? 1 | Limbs.Layer : 1, Id = near ? "charm-hand" : "charm" });
 
@@ -98,7 +103,10 @@ internal static class CharmShape
         {
             // It flies stiff, leaning into the wind, and the name begins to glow.
             var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var along = Vector3.Normalize(Vector3.Cross(side, way) + way * .55f); var face = Vector3.Cross(side, along);
-            Draw(canvas.Scene, p.Name, Matrix4x4.CreateRotationZ(-.5f + t * .06f) * Matrix4x4.CreateRotationY(.35f * MathF.Sin(t * 1.1f)) * new Matrix4x4(side.X, side.Y, side.Z, 0, along.X, along.Y, along.Z, 0, face.X, face.Y, face.Z, 0, at.X, at.Y, at.Z, 1), 0, p.Sure ? t / Charm.Flies * 1.2f : 0); return;
+            var flies = Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateRotationZ(-.5f + t * .06f) * Matrix4x4.CreateRotationY(.35f * MathF.Sin(t * 1.1f)) * new Matrix4x4(side.X, side.Y, side.Z, 0, along.X, along.Y, along.Z, 0, face.X, face.Y, face.Z, 0, 0, 0, 0, 1));
+            // In the last moment it turns to how it will lie.
+            float lands = p.Sure ? Math.Clamp((t - Charm.Flies + 4) / 4, 0, 1) : 0; if (lands > 0) { var flat = Vector3.Normalize(new Vector3(eye.X - at.X, 0, eye.Z - at.Z) + new Vector3(0, 0, .0001f)); flies = Quaternion.Slerp(flies, Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(default, -flat, Vector3.UnitY)), lands); }
+            Draw(canvas.Scene, p.Name, Matrix4x4.CreateScale(1 + .25f * lands) * Matrix4x4.CreateFromQuaternion(flies) * Matrix4x4.CreateTranslation(at), 0, p.Sure ? t / Charm.Flies * 1.2f : 0); return;
         }
         float since = t - Charm.Flies; var to = Vector3.Normalize(new Vector3(eye.X - at.X, 0, eye.Z - at.Z) + new Vector3(0, 0, .0001f)); var right = Vector3.Cross(Vector3.UnitY, to);
         // The right name burns bright and long. A wrong one goes up at once.
