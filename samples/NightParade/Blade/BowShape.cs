@@ -199,7 +199,7 @@ internal static class BowShape
             var stands = Canvas.Upright(way) * Matrix4x4.CreateTranslation(at + (a.Sticks && a.In == null ? way * .07f : default)); if (a.In != null) stands = Matrix4x4.CreateScale(1.7f, 1, 1.7f) * stands;
             if (a.In is { Dry: false }) torn.Add(new(Matrix4x4.CreateScale(1.25f, 1, 1.25f) * Matrix4x4.CreateTranslation(0, -.048f, 0) * stands, Vector4.One)); all.Add(new(stands, Vector4.One)); bright.Add(new(stands, a.In != null ? new Vector4(4.5f, 4.3f, 4.0f, 1) : new Vector4(2, 2, 2, 1)));
         }
-        if (torn.Count > 0) canvas.Scene.Batches.Add(new(Wound, [.. torn]) { Id = "arrow-wound" });
+        if (torn.Count > 0) canvas.Scene.Batches.Add(new(Wound, [.. torn]) { Id = "arrow-wound", Passes = RenderPass.Color });
         if (all.Count > 0) foreach (var (name, mesh) in Arrow) canvas.Scene.Batches.Add(new(mesh, name == "vanes" ? [.. bright] : [.. all]) { Id = "arrow-" + name });
     }
 }

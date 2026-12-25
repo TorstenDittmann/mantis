@@ -77,6 +77,6 @@ internal static class Blood
                     lie.Add(new(Matrix4x4.CreateScale(wide * 1.5f, .0035f, wide) * Matrix4x4.CreateRotationY(d.Turn) * Canvas.Upright(d.Up) * Matrix4x4.CreateTranslation(d.Rest), red with { X = .050f - .028f * old }));
                 }
         }
-        if (fly.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. fly]) { Id = "blood" }); if (lie.Count > 0) canvas.Scene.Batches.Add(new(Spot, [.. lie]) { Id = "spots" });
+        if (fly.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. fly]) { Id = "blood", Passes = RenderPass.Color }); if (lie.Count > 0) canvas.Scene.Batches.Add(new(Spot, [.. lie]) { Id = "spots", Passes = RenderPass.Color });
     }
 }
