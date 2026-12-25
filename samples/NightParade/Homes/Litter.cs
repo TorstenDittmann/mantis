@@ -32,7 +32,7 @@ internal static class Litter
     /// <summary>A side, seen as the one toward +Z.</summary>
     private static void Side(Maker m, int side)
     {
-        const float z = Half; for (int i = -3; i <= 3; i++) Bar(m, i * .165f, Low + .02f, High - .02f, z);
+        const float z = Half; for (int i = -3; i <= 3; i++) if (i != 1) Bar(m, i * .165f, Low + .02f, High - .02f, z);
         m.Timber(Looks.Black, new(-Half, Low, z), new(Half, Low, z), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); m.Timber(Looks.Black, new(-Half, High, z), new(Half, High, z), .080f, .055f, Vector3.UnitY, null, .001f, default, .006f);
         // A low board in a frame. Outside it has waves and a crane in gold, inside it is bare red.
         m.Timber(Looks.Red, new(-Half + .04f, .29f, z + .001f), new(Half - .04f, .29f, z + .001f), .16f, .016f, Vector3.UnitY, null, .0008f, default, .002f); m.Timber(Looks.Black, new(-Half, .385f, z), new(Half, .385f, z), .034f, .040f, Vector3.UnitY, null, .001f, default, .004f);
@@ -164,6 +164,14 @@ internal static class Litter
         Room(inside);
     }, 2), Pole = Piece("pole", (m, _) => { m.Log(Looks.Pole, new(-1.9f, 0, 0), new(1.05f, 0, 0), .060f, .058f, new(0, .02f, 0), null, .01f, 16); m.Tube(Looks.Brass, [new(-1.94f, 0, 0), new(-1.82f, 0, 0)], _ => .066f, Gold, 18, null, 0, true); m.Lash(Looks.Rope, new(-1.2f, .012f, 0), Vector3.UnitX, .062f, .007f, 5, false); Torn(m, new(1.05f, 0, 0), Vector3.UnitX, .11f, .10f, 8); Torn(m, new(1.05f, 0, 0), Vector3.UnitX, .10f, .10f, 9); }, 3);
 
+    /// <summary>The one bar of a side that the ape can break, and what is left of it above and below. See Great/Slats.cs.</summary>
+    private static readonly House Fourth = Piece("fourth", (m, _) => Bar(m, ProjectGame.GapAt, Low + .02f, High - .02f, Half), 1), Snapped = Piece("snapped", (m, _) =>
+    {
+        const float x = ProjectGame.GapAt; Vector3 low = new(x + .012f, .47f, Half - .035f), high = new(x - .010f, 1.27f, Half - .05f);
+        m.Timber(Looks.Bar, new(x, Low + .02f, Half), low, .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, low, Vector3.Normalize(new(.05f, 1, -.12f)), .05f, .024f, 31);
+        m.Timber(Looks.Bar, new(x, High - .02f, Half), high, .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, high, Vector3.Normalize(new(-.05f, -1, -.25f)), .05f, .024f, 32);
+    }, 1);
+
     // ---------------------------------------------------------------- the picture
 
     public static void Draw(Canvas canvas, ProjectGame game)
@@ -178,7 +186,8 @@ internal static class Litter
         {
             // It creaks and gives when a fist takes hold of it.
             var ape = game.Ape; float near = game.Chapter == Chapter.Litter ? Math.Clamp((3.0f - Exact.Far(ape.Feet, Valley.Litter)) / .8f, 0, 1) : 0, t = canvas.Time; var way = near > 0 ? Vector3.Normalize((ape.Feet - Valley.Litter) with { Y = 0 } + new Vector3(1e-4f, 0, 0)) : Vector3.UnitX; float give = near * (.010f + .007f * Sin(t * 2.7f) + .004f * Sin(t * 7.9f));
-            Whole.Draw(canvas, Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at));
+            var stand = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at); Whole.Draw(canvas, stand);
+            for (int side = 0; side < 4; side++) (game.Chapter == Chapter.Litter && side == game.Gap && game.Smell >= ProjectGame.Nose.Breaks ? Snapped : Fourth).Draw(canvas, Matrix4x4.CreateRotationY(side * PI / 2) * stand);
             if (game.Chapter == Chapter.Litter && game.Since < 420)
                 for (int i = 0; i < 4; i++)
                 {
@@ -205,5 +214,5 @@ internal static class Litter
         Fly(Hat, 90, 2.55f, 3.1f, 1.5f, .30f, .9f, Rest(0, 2.62f)); Fly(Pole, 91, 5.2f, 2.0f, .9f, .10f, .5f, Rest(2, .05f)); Fly(Pole, 92, 1.3f, 2.6f, .7f, .10f, 2.3f, Rest(2, .05f));
     }
 
-    public static void Show() => MantisProject.Show.Add("litter", c => Whole.Draw(c, Matrix4x4.Identity));
+    public static void Show() => MantisProject.Show.Add("litter", c => { Whole.Draw(c, Matrix4x4.Identity); for (int side = 0; side < 4; side++) (side == 0 ? Snapped : Fourth).Draw(c, Matrix4x4.CreateRotationY(side * PI / 2)); });
 }
