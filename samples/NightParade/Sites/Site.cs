@@ -1,0 +1,52 @@
+using System.Numerics;
+using MantisProject.Homes;
+using MantisProject.Island;
+
+namespace MantisProject.Sites;
+
+/// <summary>
+/// A place, or anything else that is met at one spot of the open island, and all that the game asks of it. Each one has a file of its own in this folder, and nobody has to touch another one to
+/// add to it. Fill in only what yours has. What is left out is never asked.
+/// </summary>
+internal sealed class Site(string id)
+{
+    public string Id { get; } = id;
+    /// <summary>Where it is, and how far away its ticks, its handles and its picture still matter, in metres. Zero asks always.</summary>
+    public Func<Vector3> At { get; init; } = () => Isle.Of(id).At;
+    public float Reach { get; init; }
+
+    /// <summary>What stands there and stops whoever walks, for a place that is on the map.</summary>
+    public Action<Plan>? Solids { get; init; }
+    /// <summary>Where no tree and no bush may stand, and where not even grass grows. Asked very often and by several threads, while the island is planted.</summary>
+    public Func<Vector3, bool>? Open { get; init; }
+    public Func<Vector3, bool>? Bare { get; init; }
+
+    /// <summary>Sixty times in each second, before the hands are asked.</summary>
+    public Action<ProjectGame>? Tick { get; init; }
+    /// <summary>A new game or a saved one begins: let go of all that is kept outside the facts.</summary>
+    public Action<ProjectGame>? Forget { get; init; }
+    /// <summary>What the hands can do there.</summary>
+    public Func<ProjectGame, IEnumerable<Handle>>? Handles { get; init; }
+    /// <summary>Whether somebody asks, what stands below then, and what the hands press. True means that the press was taken.</summary>
+    public Func<ProjectGame, bool>? Asks { get; init; }
+    public Func<ProjectGame, (string Do, string Then)[]?>? Choices { get; init; }
+    public Func<ProjectGame, Mantis.Game.PlayerCommand, bool>? Hands { get; init; }
+
+    /// <summary>Whether it is warm at a point, in the winter.</summary>
+    public Func<ProjectGame, Vector3, bool>? Warm { get; init; }
+    /// <summary>Where a line comes from that is said there, or nothing if it is not one of its own.</summary>
+    public Func<ProjectGame, string, Vector3?>? Mouth { get; init; }
+    /// <summary>What one thinks of it on the map.</summary>
+    public Func<ProjectGame, string?>? Thought { get; init; }
+
+    /// <summary>How far the eyes are closed, from 0 to 1.</summary>
+    public Func<ProjectGame, float, float>? Lid { get; init; }
+    public Action<Canvas, ProjectGame>? Draw { get; init; }
+    /// <summary>What takes long to make, in pieces. It is made beside the game while one is still <see cref="Ahead"/> metres away, in a browser one piece in every few pictures.</summary>
+    public Func<IEnumerable<Action>>? Parts { get; init; }
+    public float Ahead { get; init; } = 420;
+    /// <summary>Where a stage begins that starts with its id, as in "bell:rung", and where one looks: 0 is north. It may set facts.</summary>
+    public Func<ProjectGame, string[], (Vector3 At, double Yaw)>? Stage { get; init; }
+
+    internal bool Near(Vector3 from) => Reach <= 0 || Exact.Far(At(), from) < Reach;
+}

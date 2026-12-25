@@ -105,6 +105,11 @@ internal sealed class Salt
 
     // ---------------------------------------------------------------- what the hands can do
 
+    /// <summary>Whoever speaks first in a line speaks from where they stand.</summary>
+    public static Vector3? Mouth(ProjectGame w, string text)
+    {
+        int suga = text.IndexOf("says Suga", StringComparison.Ordinal), masa = text.IndexOf("says Masa", StringComparison.Ordinal); if (suga < 0 && masa < 0) return null; var n = Of(w); var s = masa < 0 || suga >= 0 && suga < masa ? n.Suga : n.Masa; return s.Here ? s.Feet + new Vector3(0, s.Sits ? .9f : 1.35f, 0) : null;
+    }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); if (!n._here) yield break; string word = w.Fact("salt.word"), back = w.Fact("salt.back"); bool one = One(w), two = Two(w);
@@ -162,9 +167,10 @@ internal sealed class Salt
             if (one && side > 0) { SaltYard.Cold.Draw(canvas, at); continue; } SaltYard.Boils.Draw(canvas, at); if (!Burns(w)) continue;
             // Two fires on the dark shore: one sees them from the pier. The steam goes out under the ridge at both ends.
             var pan = Vector3.Transform(SaltYard.Pan, at); if (away < 260) { var steam = (_steam ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.80f, .80f).Layers[0].Effect, 61 + (uint)s, SaltYard.On(s * SaltYard.HutX, SaltYard.Rim + .15f, SaltYard.HutZ - .1f), 0))])[i]; steam.Advance(t); steam.Draw(canvas.Scene); var smoke = (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.34f, .50f).Layers[0].Effect, 71 + (uint)s, SaltYard.On(s * SaltYard.HutX, 3.75f, SaltYard.HutZ), 0))])[i]; smoke.Advance(t); smoke.Draw(canvas.Scene); }
-            float low = SaltYard.Low(foot.X, foot.Z + .6f); var mouth = Vector3.Transform(new Vector3(0, low + .10f, .42f), at); if (away < 34) foreach (var fire in _fire[i] ??= [new(EffectLibrary.Flames(.17f), 81 + (uint)i, mouth, 0), new(EffectLibrary.Embers(.18f), 83 + (uint)i, mouth, 0)]) { fire.Advance(t); fire.Draw(canvas.Scene); }
+            // Masa's fire is the lower one, until the two of them speak. From the pier one sees that they are not one house.
+            float strong = side > 0 && !two ? .42f : 1, low = SaltYard.Low(foot.X, foot.Z + .6f); var mouth = Vector3.Transform(new Vector3(0, low + .10f, .42f), at); if (away < 34) foreach (var fire in _fire[i] ??= [new(EffectLibrary.Flames(i == 0 ? .17f : .12f), 81 + (uint)i, mouth, 0), new(EffectLibrary.Embers(.18f), 83 + (uint)i, mouth, 0)]) { fire.Advance(t); fire.Draw(canvas.Scene); }
             float dark = MathF.Max(Easing.Smooth((hour - 17) / 1.4f), Easing.Smooth((6.4f - hour) / 1.2f)), f = t + i * 5.3f, flicker = 1 + .16f * (.5f * MathF.Sin(f * 8.3f) + .3f * MathF.Sin(f * 21.7f) + .4f * MathF.Sin(f * 2.9f)); float near = Vector3.Distance(canvas.Eye, mouth);
-            canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(.03f * MathF.Sin(f * 5.1f), low + .32f, 1.10f), at), new Vector3(1, .42f, .14f) * (.16f + .40f * dark) * flicker, 9, near < 22) with { Scatter = .3f, Falloff = 1.4f });
+            canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(.03f * MathF.Sin(f * 5.1f), low + .32f, 1.10f), at), new Vector3(1, .42f, .14f) * (.16f + .40f * dark) * strong * flicker, 9, near < 22) with { Scatter = .3f, Falloff = 1.4f });
         }
         var (suga, masa) = Bowls(w); string bowl = w.Fact("salt.bowl"); if (away < 40)
         {

@@ -65,14 +65,21 @@ internal static class SaltYard
     /// The lines of the rake. One formula for both fields: they come to the row of stones and go on behind it at the same height, and nobody has told the two of them.
     /// </summary>
     private static float Line(float x, float z) => z + .32f * Sin(x * .62f + .5f) + .10f * Sin(x * 1.9f + 1.2f);
-    private static float Comb(float x, float z) { float t = Line(x, z) / .215f; t -= Floor(t); return Pow(Abs(2 * t - 1), 1.3f); }
+    /// <summary>At the edges the rake turns and goes once round along the border. The strip along the stones is left alone, on both sides: neither of them goes near it.</summary>
+    private static float Comb(float x, float z)
+    {
+        float rim = Min(Half - Abs(x), Min(z - Back, Front - z)), t = (rim < Border ? rim : Line(x, z)) / .215f; t -= Floor(t); float seam = Soft(Abs(rim - Border) / .07f), alone = Soft((Abs(x) - .42f - .10f * Sin(z * 2.3f)) / .22f);
+        return float.Lerp(.42f, Pow(Abs(2 * t - 1), 1.3f), alone * (.3f + .7f * seam));
+    }
+    private const float Border = .645f;
     private static void Raked(Maker m)
     {
         foreach (int s in (int[])[-1, 1])
         {
-            float a = s < 0 ? -Half : .0f, b = s < 0 ? 0 : Half; int rows = m.Coarse ? 24 : 250, columns = m.Coarse ? 10 : 40;
-            m.Sheet(Sand, (u, v) => { float x = float.Lerp(a, b, u), z = float.Lerp(Back, Front, v), edge = Min(Min(x + Half, Half - x), Min(z - Back, Front - z)), deep = Soft(edge / .22f); return new(x, Top - .012f + deep * (.030f * Comb(x, z) - .012f + .018f * Maker.Wave(x * .7f, z * .7f, 1041)), z); }, columns, rows, Vector3.UnitY, (u, v) => new(float.Lerp(a, b, u), float.Lerp(Back, Front, v)),
-                (u, v) => { float x = float.Lerp(a, b, u), z = float.Lerp(Back, Front, v), comb = Comb(x, z), dry = Math.Clamp(.55f + .9f * Maker.Wave(x * .33f, z * .33f, 1042) + .35f * (comb - .5f), 0, 1); return new(Vector3.Lerp(new(.40f, .37f, .35f), new(1.10f, 1.08f, 1.05f), dry) * (.74f + .36f * comb), 1); });
+            // Most of the columns lie where the lines run along them.
+            int rows = m.Coarse ? 24 : 250, columns = m.Coarse ? 10 : 60; float From(float u) { float far = u < .6f ? u / .6f * (Half - Border - .05f) : Half - (1 - u) / .4f * (Border + .05f); return s * far; } float At(float u) => s < 0 ? From(1 - u) : From(u);
+            m.Sheet(Sand, (u, v) => { float x = At(u), z = float.Lerp(Back, Front, v), edge = Min(Min(x + Half, Half - x), Min(z - Back, Front - z)), deep = Soft(edge / .22f); return new(x, Top - .012f + deep * (.030f * Comb(x, z) - .012f + .018f * Maker.Wave(x * .7f, z * .7f, 1041)), z); }, columns, rows, Vector3.UnitY, (u, v) => new(At(u), float.Lerp(Back, Front, v)),
+                (u, v) => { float x = At(u), z = float.Lerp(Back, Front, v), comb = Comb(x, z), dry = Math.Clamp(.55f + .9f * Maker.Wave(x * .33f, z * .33f, 1042) + .35f * (comb - .5f), 0, 1); return new(Vector3.Lerp(new(.40f, .37f, .35f), new(1.10f, 1.08f, 1.05f), dry) * (.74f + .36f * comb), 1); });
         }
     }
     private static float Soft(float x) => Easing.Smooth(Math.Clamp(x, 0, 1));

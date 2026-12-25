@@ -13,10 +13,10 @@ internal static class Sheet
 {
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     /// <summary>The cells of the picture, eight in a row: two rows of squares, then two rows half as high. Art/foundry/foundry.cs has the same names in the same order.</summary>
-    private static readonly string[] Cells = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint"];
+    private static readonly string[] Cells = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint", "drywall"];
     /// <summary>Their pictures are so large that the sheet would blur them from close by.</summary>
-    private static readonly HashSet<string> Large = ["clay", "lime", "loam", "granite", "fieldstone", "thatch", "cedar", "hinoki", "smoked", "floor", "tile", "rust", "paint"];
-    private const int Most = 256, Rows = 6, Row = 16, Blank = 31;
+    private static readonly HashSet<string> Large = ["clay", "lime", "loam", "granite", "fieldstone", "thatch", "cedar", "hinoki", "smoked", "floor", "tile", "rust", "paint", "drywall"];
+    private const int Most = 1024, Rows = 6, Row = 32, Blank = 31;
     /// <summary>For each look what its material says. Row 0: dirt, edges, moss, wet. 1: kind of cloth, metal, unevenness, relief. 2: colour and how much stays of its own. 3: cell, shift, roughness, glow. 4: metres of a tile. 5: what shines through.</summary>
     private static readonly Atlas Table = new(Most, Rows, new byte[Most * Rows * 4]);
     private static readonly Dictionary<(string, Wear, float, PbrMaterial?), int> Known = [];
@@ -33,9 +33,17 @@ internal static class Sheet
     /// <summary>Whether a look can lie on the sheet. Embers and what has a surface of its own cannot.</summary>
     private static bool Has(Look look) => look.Own == null && (look.Plain is { } plain ? plain.Emissive == default : Array.IndexOf(Cells, look.Name) >= 0);
 
+    /// <summary>How many looks there are, and how many there is room for. Art/looks.cs prints it.</summary>
+    public static (int Used, int Most) Room => (Known.Count, Most);
+    /// <summary>When the table is full nobody loses the game over it: the look that is most like this one is taken.</summary>
+    private static int Nearest((string Name, Wear Wear, float Scale, PbrMaterial? Plain) look)
+    {
+        Vector4 Hue((string, Wear Wear, float, PbrMaterial? Plain) o) => o.Plain is { } p ? p.BaseColor : o.Wear.Tint; if (Show.Stage != null) Console.Error.WriteLine($"sheet: no room for one more look, {look.Name} gets the nearest");
+        return Known.MinBy(k => (k.Key.Item1 == look.Name ? 0 : 100) + (k.Key.Item4 == null == (look.Plain == null) ? 0 : 50) + (k.Key.Item2.Both == look.Wear.Both ? 0 : 10) + Vector4.Distance(Hue(k.Key), Hue(look))).Value;
+    }
     private static int Index(Look look)
     {
-        var key = (look.Name, look.Wear, look.Scale, look.Plain); if (Known.TryGetValue(key, out int at)) return at; at = Known.Count; if (at >= Most) throw new InvalidOperationException("The table has no room for one more look."); Known[key] = at;
+        var key = (look.Name, look.Wear, look.Scale, look.Plain); if (Known.TryGetValue(key, out int at)) return at; at = Known.Count; if (at >= Most) return Nearest(key); Known[key] = at;
         var wear = look.Wear; Vector2 tile = Vector2.One; bool shift = false; float metal = 0, rough = 1; int cell = Blank; var hue = wear.Tint;
         if (look.Plain is { } plain) { wear = default(Wear) with { Uneven = 0, Relief = 0 }; metal = plain.Metallic; rough = plain.Roughness; hue = plain.BaseColor with { W = 1 }; } else { (tile, metal, shift) = Matter.Tile(look.Name); tile *= look.Scale; cell = Array.IndexOf(Cells, look.Name); }
         void Put(int row, Vector4 v) { for (int k = 0; k < 4; k++) Table.Pixels[(row * Most + at) * 4 + k] = (byte)MathF.Round(Math.Clamp(v[k], 0, 1) * 255); }
@@ -81,7 +89,7 @@ internal static class Sheet
         {
             bool both = look.Wear.Both && !open; if (corners.Count + all.Count * (both ? 2 : 1) > most) Close();
             Mesh? laid = look.Round ? Matter.Dress(new([.. from], [.. all]), null) : null; ReadOnlySpan<Vertex> at = laid != null ? laid.Vertices : System.Runtime.InteropServices.CollectionsMarshal.AsSpan(from); ReadOnlySpan<uint> each = laid != null ? laid.Indices : System.Runtime.InteropServices.CollectionsMarshal.AsSpan(all);
-            int index = Index(look); Vector2 id = new Vector2(index % Row - Row / 2, index / Row - Row / 2) * wide, tile = look.Plain == null ? Matter.Tile(look.Name).Wide * look.Scale : new Vector2(100), off = default, low = new(float.MaxValue), high = new(float.MinValue);
+            int index = Index(look); Vector2 id = new Vector2(index % Row - Row / 2, index / Row - Most / Row / 2) * wide, tile = look.Plain == null ? Matter.Tile(look.Name).Wide * look.Scale : new Vector2(100), off = default, low = new(float.MaxValue), high = new(float.MinValue);
             // Whole tiles are taken off only where the numbers would run into those of the next look, because the clouds of dirt follow them.
             foreach (ref readonly var v in at) { low = Vector2.Min(low, v.UV / tile); high = Vector2.Max(high, v.UV / tile); }
             float end = wide / 2 - .01f; if (low.X < -end || high.X > end) off.X = MathF.Round((low.X + high.X) / 2); if (low.Y < -end || high.Y > end) off.Y = MathF.Round((low.Y + high.Y) / 2);

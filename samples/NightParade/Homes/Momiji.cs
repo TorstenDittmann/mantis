@@ -130,6 +130,7 @@ internal static class Momiji
 
     /// <summary>The lamps beside the doors: where they hang, and whether they burn. The nearest ones throw light.</summary>
     private static readonly Lazy<Vector3[]> Lamps = new(() => [.. Rows.Value.Select(l => l.At.On((Array.IndexOf(l.House.Front, Door) + (Array.IndexOf(l.House.Front, Door) > l.House.Front.Length / 2 ? 0 : 1)) * Townhouse.Ken - l.House.X, 1.86f, l.House.Z + .52f))]);
+    private static readonly Lazy<int[]> LampOf = new(() => [.. Rows.Value.Select(l => l.House.Seed)]);
     private static readonly House Lamp = new("door-lamp", (shell, _, _) => Dress.Lantern(shell, default, .135f, Looks.Pane), 1), Burning = new("door-lamp-lit", (shell, _, _) => Dress.Lantern(shell, default, .135f, Looks.Lit), 1);
 
     public static void Draw(Canvas canvas, ProjectGame game)
@@ -138,7 +139,7 @@ internal static class Momiji
         float glow = Homestead.Glow(canvas);
         // Late at night only the headman still has light.
         bool sleeps = Yokai.Otama.Sleeps(game); foreach (var row in All.Value) row.Draw(canvas, game, lit && (!sleeps || Vector3.Distance(row.Middle, On(-19, 1.5f)) < 3), glow); Shade.Draw(canvas, Matrix4x4.CreateTranslation(Zero), RenderPass.Shadow); Things(canvas, game, glow);
-        if (far > 160) return; var lamps = Lamps.Value; List<Instance> dark = [], bright = []; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); bool on = burn && (!sleeps || Vector3.Distance(lamps[i], On(-16, 0)) < 5); (on ? bright : dark).Add(new(Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), on ? new(new Vector3(glow * .72f), 1) : Vector4.One)); } Lamp.Many(canvas, [.. dark], "all"); Burning.Many(canvas, [.. bright], "all");
-        if (!burn) return; int n = 0; foreach (var p in lamps.Where(p => !sleeps || Vector3.Distance(p, On(-16, 0)) < 5).OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .24f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1 }); }
+        if (far > 160) return; var lamps = Lamps.Value; List<Instance> dark = [], bright = []; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); bool on = burn && !Tale.Count.Dark(game, LampOf.Value[i]) && (!sleeps || Vector3.Distance(lamps[i], On(-16, 0)) < 5); (on ? bright : dark).Add(new(Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), on ? new(new Vector3(glow * .72f), 1) : Vector4.One)); } Lamp.Many(canvas, [.. dark], "all"); Burning.Many(canvas, [.. bright], "all");
+        if (!burn) return; int n = 0; foreach (var p in lamps.Where((_, i) => !Tale.Count.Dark(game, LampOf.Value[i])).Where(p => !sleeps || Vector3.Distance(p, On(-16, 0)) < 5).OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .24f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1 }); }
     }
 }

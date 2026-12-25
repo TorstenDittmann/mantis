@@ -23,8 +23,9 @@ internal static class Voices
     /// <summary>Whose mouth it comes from. Without anybody near it is somebody close by whom one does not see.</summary>
     internal static Vector3? Mouth(ProjectGame w, string text)
     {
-        // The three words that the hunter ever says aloud are in his own ears, not in front of him.
-        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”") return null;
+        // The few words that the hunter ever says aloud are in his own ears, not in front of him.
+        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”" or "“Nobody.”" || Tale.Count.Own(text) || text.StartsWith('“') && text.EndsWith(",” you say.")) return null;
+        if (Tale.Count.Voice(w, text) is { } shutter) return shutter;
         Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);
         string id = (w.Running is Tale.Wake ? Tale.Wake.Teller(text) : null) ?? Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
@@ -34,6 +35,11 @@ internal static class Voices
         if (Tale.Evening.Voice(w, text) is { } bather) return bather;
         if (Tale.Remains.Voice(w, text) is { } widow) return widow;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
+        if (Sites.All.Mouth(w, text) is { } shut) return shut;
+        if (Coast.Knocks.Voice(w, text) is { } drowned) return drowned;
+        if (Coast.Ferry.Voice(w, text) is { } poles) return poles;
+        if (Island.Driftwood.Voice(w, text) is { } sorts) return sorts;
+        if (White.Neighbours.Voice(w, text) is { } ageless) return ageless;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
         // The first words of the game come through the wall of the litter, from the one who carries its front corner.
         if (w.Hunter.Seated && text.Contains("says a bearer")) return w.Hunter.Eyes + Scale(w.Hunter.Ahead, .9f) + Scale(Right(w.Hunter.Ahead), .8f) + new Vector3(0, .35f, 0);
@@ -54,6 +60,8 @@ internal static class Voices
         if (text.Contains("beside your foot")) return w.Mikoshi.Feet + new Vector3(0, .25f, 0);
         // The woman with the lantern on the pass, who walks ahead. She does not raise her voice, and yet it is always as if she stood five steps away.
         if (Hounds.Kuzuha.Of(w) is var ahead && ahead.Says(text)) { var to = Head(ahead.Feet) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(to, MathF.Min(1, 4.5f / MathF.Max(1, Length(to)))); }
+        // The lady behind her paper, and the girls in her loft.
+        if (Yokai.Silk.Of(w).Says(w, text) is { } silk) return silk;
         // The bearer who hides says it out of the cedar.
         if (text.Contains("says the tree")) return Head(Great.Asides.Stands);
         // At the pond there are two who speak, and what stands in the water says "it".

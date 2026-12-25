@@ -75,9 +75,9 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title); Weight.Of("hunt", Scene);
             if (game.Chapter == Chapter.Free)
             {
-                Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene); Yokai.MikoshiPicture.Draw(game, _canvas); Yokai.Beans.Draw(game, _canvas); Weight.Of("mikoshi", Scene);
+                Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene); Yokai.MikoshiPicture.Draw(game, _canvas); Yokai.Beans.Draw(game, _canvas); Yokai.SilkPicture.Draw(game, _canvas); Weight.Of("mikoshi", Scene);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120) && !Folk.People.Draw(_canvas, soul, game)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
-                foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Weight.Of("yokai", Scene);
+                foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);

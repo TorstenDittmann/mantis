@@ -53,7 +53,7 @@ internal static class Workshop
     private static void Shut(Maker m, bool ring, Vector3? tint = null) => m.Sheet(Oiled, (u, v) => { float a = u * Tau, r = .014f + .034f * Pow(Sin(Min(1, v * .62f + .06f) * PI), .7f) + .010f * v, pleat = 1 + .20f * Cos(a * 12); return new(Cos(a) * r * pleat, Long - .03f - v * .64f, Sin(a) * r * pleat); }, 48, ring ? 9 : 5, Vector3.UnitX, (u, v) => new(u * .3f, v * .6f), (u, v) => new((ring && v is > .54f and < .78f ? new Vector3(1.65f, 1.55f, 1.35f) : tint ?? Vector3.One) * (.72f + .28f * Cos(u * Tau * 12)), 1), (u, _, n) => Vector3.Dot(n, new(Cos(u * Tau), 0, Sin(u * Tau))) < 0 ? -n : n);
 
     /// <summary>One shape for all that are open and one for all that are shut, without and with a ring, to be drawn many times at once.</summary>
-    public static readonly House[] Open = [new("umbrella-open", (m, _, _) => { Sheets(m, false); }, 1) { Plain = 18 }, new("umbrella-open-ring", (m, _, _) => { Sheets(m, true); }, 1) { Plain = 18 }], Closed = [new("umbrella-shut", (m, _, _) => { Shut(m, false); }, .6f), new("umbrella-shut-ring", (m, _, _) => { Shut(m, true); }, .6f)];
+    public static readonly House[] Open = [new("umbrella-open", (m, _, _) => { Sheets(m, false); }, 1), new("umbrella-open-ring", (m, _, _) => { Sheets(m, true); }, 1)], Closed = [new("umbrella-shut", (m, _, _) => { Shut(m, false); }, .6f), new("umbrella-shut-ring", (m, _, _) => { Shut(m, true); }, .6f)];
     public static readonly House Under = new("umbrella-frame", (m, _, _) => Frame(m), 1), Handle = new("umbrella-stick", (m, _, _) => Stick(m), .6f);
 
     /// <summary>Hers: darker paper, and a hole that somebody has closed with a round patch and small stitches, so well that one takes it for an eye. Now and then it is one.</summary>

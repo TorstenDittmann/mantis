@@ -32,6 +32,8 @@ internal sealed class Maker
     public bool Spare;
     /// <summary>For the copy that is seen from across a street: everything is there, but timbers are plain boxes, and round things have fewer sides.</summary>
     public bool Across;
+    /// <summary>Below 1, faces that look up look more to the side for the light and the weather, so that less snow lies on a small thing of many parts.</summary>
+    public float Steep = 1;
     private int _count;
 
     private (List<Vertex> Points, List<uint> Corners) Part(Look look) { if (!_parts.TryGetValue(look, out var part)) _parts[look] = part = ([], []); return part; }
@@ -41,6 +43,7 @@ internal sealed class Maker
     private uint Put(List<Vertex> points, Vector3 p, Vector3 n, Vector4 color, Vector2 uv)
     {
         if (At != Matrix4x4.Identity) { p = Vector3.Transform(p, At); n = Vector3.TransformNormal(n, At); }
+        if (Steep < 1 && n.Y > 0) { n = Vector3.Normalize(n); float flat = MathF.Sqrt(n.X * n.X + n.Z * n.Z); if (flat > .05f) n.Y *= Steep; }
         // The plain copy throws the shadows, so it lies a little inside of what one sees. Else a lamp close by draws its flat faces as spots on every uneven one.
         if (Coarse && n.LengthSquared() > 0) p -= Vector3.Normalize(n) * .007f;
         points.Add(new(p, Vector3.Normalize(n), color, uv)); return (uint)points.Count - 1;

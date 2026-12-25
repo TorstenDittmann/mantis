@@ -13,6 +13,7 @@ Every surface that the pieces of the game share grows here from numbers: wood fr
 | `lime` | 2 | White lime plaster with stains of rain |
 | `loam` | 2 | The beaten earth floor of a kitchen. Trodden paths too |
 | `granite`, `fieldstone` | 1.2, 1.4 | Dressed by a mason, and as the river left it. Both with lichen |
+| `drywall` | 2.6 × 1.3 | A wall of field stones without mortar, five courses high. V runs down, and it does not turn |
 | `ash` | .6 | Hearth ash with crumbs of charcoal |
 | `thatch`, `reedends` | 1.2, .5 | A reed roof from above, down along V, and its cut edge from below |
 | `tatami`, `mat`, `straw` | .30, .40, .24 × .12 | Woven rush, a rough straw mat, a bundle or cord of rice straw along U |

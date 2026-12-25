@@ -131,7 +131,7 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         // Blossoms sit close, so small bunches keep the air between them.
         foreach (var limb in Limbs().Where(l => l.Depth >= 2))
         {
-            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 4, 1 => 2, _ => 1 } : level switch { 0 => 6, 1 => 3, _ => 2 }; float size = Size * level switch { 0 => .84f, 1 => 1.15f, _ => 1.42f }; if (Ancient) { count = count * 16 / 5; size *= .98f; } if (Boughs[0] == Bloom) { count = count * 9 / 5 + 1; size *= .66f; } int bits = limb.Line.Length - 1;
+            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 4, 1 => 2, _ => 1 } : level switch { 0 => 6, 1 => 3, _ => 2 }; float size = Size * level switch { 0 => .84f, 1 => 1.15f, _ => 1.42f }; if (Ancient) { bool bloom = Boughs[0] == Bloom; count = count * (bloom ? 16 : 27) / 5; size *= bloom ? .98f : 1.14f; } if (Boughs[0] == Bloom) { count = count * 9 / 5 + 1; size *= .66f; } int bits = limb.Line.Length - 1;
             for (int q = 0; q < count; q++)
             {
                 float s = count == 1 ? .75f : .25f + .75f * q / (count - 1); int i = Math.Min((int)(s * bits), bits - 1); var at = Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s * bits - i); var ahead = Vector3.Normalize(limb.Line[i + 1] - limb.Line[i]); var flat = Vector3.Normalize(ahead with { Y = .02f }); var right = new Vector3(-flat.Z, 0, flat.X);
