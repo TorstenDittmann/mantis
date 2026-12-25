@@ -62,6 +62,22 @@ internal sealed class Hold
         _ => (P(.20f, -.19f, -.42f, 8, -6, 0), P(.20f, -.19f, -.42f, 8, -6, 0), P(.12f, -.30f, -.30f)),
     };
 
+    // ---- Nobody walks for minutes with a gun held out. When nothing threatens it sinks to the hip, and the first sound brings it up again.
+
+    private static readonly HashSet<string> Alarms = ["shot", "piping", "pipe", "call", "shriek", "scream", "growl", "knock", "tap", "claw", "scratch", "crack", "crash", "slam", "impact", "behind", "wings", "swoop", "rush", "windup", "dread", "blast", "collapse", "stir", "flees", "headless", "yelp"];
+    private int _calm = Patience; private float _low, _wasLow; private const int Patience = 300;
+    /// <summary>How far the gun hangs down, from 0 to 1.</summary>
+    public float Rests => _low;
+    /// <summary>Called once a tick by the hands. It is only for the picture.</summary>
+    public void Tick(World world)
+    {
+        _wasLow = _low; if (world.Cut) _calm = Patience; bool busy = _arms.Act != Act.Ready || _arms.Aiming || _arms.Aimed > 0;
+        bool alarm = busy && _arms.Act != Act.Draw || world.Fray.Held != null || world.Score.Theme is "fight" or "danger" or "shoggoth" || world.Fray.Close(45);
+        if (!alarm) foreach (var cue in world.Cues) if (cue.Who != "hero" && cue.Strength > .15f && Alarms.Contains(cue.Name) && Vector3.DistanceSquared(cue.At, world.Hero.Eye) < 70 * 70) { alarm = true; break; }
+        _calm = alarm ? 0 : _calm + 1; if (_arms.Act == Act.Fire) _low = MathF.Min(_low, .2f); _low = world.Cut ? alarm ? 0 : 1 : Math.Clamp(_low + (_calm > Patience ? .022f : -.10f), 0, 1); if (world.Cut) _wasLow = _low;
+    }
+    private static Pose? Lowered(Weapon weapon) => weapon.Id switch { "revolver" or "flare" => P(.232f, -.267f, -.42f, -36, -6, 6), "rifle" => P(.13f, -.265f, -.29f, -20, -32, -16), _ => null };
+
     /// <summary>How far the act is, from 0 to 1, and its age in ticks.</summary>
     private (float Share, float Age) Time(float blend) { float age = Math.Max(0, _arms.Since - 1 + (_arms.Sticks > 0 ? 1 : blend)); return (_arms.Long > 0 ? Math.Clamp(age / _arms.Long, 0, 1) : 0, age); }
 
@@ -73,7 +89,7 @@ internal sealed class Hold
 
     private Pose Where(float blend)
     {
-        var weapon = _arms.Now!; var (hip, sights, load) = Places(weapon); var (t, age) = Time(blend); float aim = _arms.Aimed; aim = aim * aim * (3 - 2 * aim); var rest = weapon.Holds == 0 ? hip : Pose.Mix(hip, sights, aim); bool shells = weapon.Id is "revolver" or "flare";
+        var weapon = _arms.Now!; var (hip, sights, load) = Places(weapon); var (t, age) = Time(blend); float aim = _arms.Aimed; aim = aim * aim * (3 - 2 * aim); var rest = weapon.Holds == 0 ? hip : Pose.Mix(hip, sights, aim); if (Lowered(weapon) is { } hangs) rest = Pose.Mix(rest, hangs, Smooth(0, 1, _wasLow + (_low - _wasLow) * blend)); bool shells = weapon.Id is "revolver" or "flare";
         switch (_arms.Act)
         {
             case Act.Draw: return Pose.Mix(Below, rest, Smooth(0, 1, t));
