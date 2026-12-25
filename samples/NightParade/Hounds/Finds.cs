@@ -17,6 +17,10 @@ internal static class Finds
     {
         if (!canvas.Sees(sign.At + new Vector3(0, 1, 0), 6, 60)) return;
         foreach (var batch in Known.GetValue(sign, s => Make(s.Look, s.At) is { } mesh ? [new(mesh, [new(Matrix4x4.CreateTranslation(s.At), Vector4.One)]) { Id = "find" }] : [])) canvas.Scene.Batches.Add(batch);
+        // A little light of the moon comes down on it between the crowns, or nobody would ever see it.
+        float far = Vector3.Distance(sign.At, canvas.Eye); if (far > 38) return; float near = Grain.Smooth(38, 26, far); bool wide = sign.Look == "camp";
+        var from = sign.At + new Vector3(wide ? .2f : -1.1f, wide ? 6.5f : 5.2f, wide ? 1.6f : 1.4f); var on = sign.At + new Vector3(wide ? 1.2f : 0, sign.Look is "Hihi0" or "Hihi3" ? 1.4f : sign.Look is "Hihi1" or "branch" ? 2 : .3f, wide ? -1 : 0);
+        canvas.Lights.Add(LocalLight.Spot(from, new Vector3(.50f, .68f, 1) * ((wide ? 11 : 6.5f) * near), 11, Vector3.Normalize(on - from), wide ? .34f : .13f, wide ? .62f : .30f));
     }
 
     private static readonly string[] All = ["branch", "stones", "jar", "camp", "cords", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
@@ -53,6 +57,31 @@ internal static class Finds
                 r += wood ? -.022f - .016f * Max(0, open - 1) : -.050f * Grain.Smooth(.35f, .65f, open); var (s, k) = SinCos(a); return foot + V(k * r, y, s * r);
             }, (u, v) => wood ? new((int)Stuff.Wood / 20f, .95f, .3f, 1 - .30f * Max(0, (scar?.Invoke(u, v * high) ?? 0) - 1)) : new((int)Stuff.Bark / 20f, .5f, .7f, 1), (u, v) => new(u * Tau * thick, v * high), true);
         }
+    }
+
+    // ---- A dead tree, for crows
+
+    private static readonly (float Up, float Turn, float Long, float Rise)[] Limbs = [(3.0f, .4f, 1.7f, .30f), (3.7f, 2.7f, 1.5f, .42f), (4.3f, 4.4f, 1.3f, .35f), (4.9f, 1.5f, 1.0f, .5f), (2.5f, 5.3f, 1.2f, .12f)];
+    /// <summary>A point on a dead bough and the way it goes there, from the foot of the tree.</summary>
+    public static (Vector3 At, Vector3 Along) Limb(int i, float t)
+    {
+        var l = Limbs[i]; Vector3 P(float s) => V(Cos(l.Turn) * (.10f + l.Long * s), l.Up + l.Rise * s + .10f * Sin(s * 4 + i), Sin(l.Turn) * (.10f + l.Long * s)); return (P(t) + V(0, .030f - .022f * t, 0), Vector3.Normalize(P(t + .05f) - P(t)));
+    }
+    /// <summary>How high the bark lies over the beam of the shed, at a way along it from its middle.</summary>
+    public static float Ridge(float x) => 2.30f - .01f * x;
+
+    public static Mesh Snag()
+    {
+        var c = new Craft(); c.Stalk(Stuff.Bark, [V(0, -.3f, 0), V(.02f, 1.8f, .03f), V(-.05f, 3.6f, -.03f), V(.03f, 5.35f, .02f)], .185f, .085f, 18, .3f, 8);
+        // Lightning took the top. Under the bark the wood has gone grey.
+        for (int i = 0; i < 40; i++) { float a = i * 2.4f, r = .080f * Sqrt((i + .5f) / 40); var o = V(.03f + r * Cos(a), 5.30f, .02f + r * Sin(a)); c.Stalk(Stuff.Wood, o, o + V(.06f * (Craft.Roll(i, 1) - .5f), .10f + .45f * Craft.Roll(i, 2) * Grain.Smooth(-1, 1, Cos(a)), .06f * (Craft.Roll(i, 3) - .5f)), .012f, .0015f, 4, .25f); }
+        for (int i = 0; i < 5; i++)
+        {
+            Vector3 P(float t) => Limb(i, t).At - V(0, .030f - .022f * t, 0); c.Stalk(Stuff.Bark, [P(-.06f), P(.25f), P(.5f), P(.75f), P(1)], .036f, .008f, 8, .3f);
+            for (int k = 0; k < 4; k++) { float t = .4f + k * .17f; var o = P(t); float turn = Limbs[i].Turn + (k % 2 - .5f) * 1.7f; var tip = o + V(Cos(turn), .3f - .3f * Craft.Roll(i * 4 + k, 5), Sin(turn)) * (.18f + .25f * Craft.Roll(i * 4 + k, 4)); c.Stalk(Stuff.Bark, [o, Vector3.Lerp(o, tip, .5f) + V(0, .03f, 0), tip], .0085f, .0025f, 5, .3f); }
+        }
+        for (int i = 0; i < 5; i++) { float a = i * 1.26f + .3f; c.Stalk(Stuff.Bark, [V(Cos(a) * .08f, .30f, Sin(a) * .08f), V(Cos(a) * .24f, .06f, Sin(a) * .24f), V(Cos(a) * .50f, -.10f, Sin(a) * .50f)], .085f, .035f, 9, .3f); }
+        return c.Done();
     }
 
     // ---- The way of the wounded beast

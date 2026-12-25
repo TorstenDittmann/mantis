@@ -22,7 +22,7 @@ foreach (string file in Directory.GetFiles(here, "*.glsl", SearchOption.AllDirec
 // and those in NIGHT_SURFACES=clay,cedar, to look at one before anything uses it.
 var shared = JsonNode.Parse(File.ReadAllText(Path.Combine(here, "recipes", "foundry.json")))!["scenes"]!.AsObject().Select(s => s.Key["matter_".Length..]).ToArray(); string game = Path.Combine(here, "..");
 string code = string.Concat(Directory.GetFiles(game, "*.cs", SearchOption.AllDirectories).Where(f => Path.GetRelativePath(game, f) is var p && p.Split(Path.DirectorySeparatorChar)[0] is not ("Art" or "obj" or "bin") && !p.EndsWith("Matter.cs", StringComparison.Ordinal)).Select(File.ReadAllText));
-var wanted = shared.Where(n => System.Text.RegularExpressions.Regex.IsMatch(code, $"(Matter\\.\\w+|Look( \\w+ = new)?)\\(\"{n}\"") || (Environment.GetEnvironmentVariable("NIGHT_SURFACES") ?? "").Split(',').Contains(n)).ToArray();
+var wanted = shared.Where(n => System.Text.RegularExpressions.Regex.IsMatch(code, $"(Matter\\.\\w+|\\bnew( Look)?)\\(\"{n}\", (new Wear|default)|Matter\\.\\w+\\(\"{n}\"") || (Environment.GetEnvironmentVariable("NIGHT_SURFACES") ?? "").Split(',').Contains(n)).ToArray();
 if (wanted.Length > 0) { using var pour = System.Diagnostics.Process.Start("dotnet", ["run", Path.Combine(here, "foundry", "foundry.cs"), "--", .. wanted]); pour.WaitForExit(); if (pour.ExitCode != 0) throw new InvalidOperationException("The foundry failed."); }
 var whole = new JsonObject(); var ran = new HashSet<string>();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))

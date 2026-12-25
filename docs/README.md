@@ -180,6 +180,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Self-contained desktop builds](shipping.md) for Windows, macOS and Linux, with cross-platform packaging
 
+- [Android and iOS apps](phones.md) with touch controls
+
 - [Static web exports](projects.md#ship-a-build) with WebAssembly, WebGPU and optional ahead-of-time compilation
 
 - [A page for players](player-page.md) that shows only the game, with your own HTML and style if you like

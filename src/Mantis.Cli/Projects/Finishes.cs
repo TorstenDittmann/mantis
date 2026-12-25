@@ -25,7 +25,7 @@ internal static class Finishes
     public static void Ensure(string project, string target, CancellationToken token)
     {
         if (File.Exists(Path.Combine(project, "Art", Recipe)))
-            Execute(project, ["--target", target == "web" ? "web" : "desktop"], TextWriter.Null, token);
+            Execute(project, ["--target", target is "web" or "phone" ? target : "desktop"], TextWriter.Null, token);
     }
 
     public static int Execute(string project, string[] args, TextWriter output, CancellationToken token)
@@ -36,10 +36,10 @@ internal static class Finishes
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--check") check = true;
-            else if (args[i] == "--target" && i + 1 < args.Length && args[i + 1] is "desktop" or "web") target = args[++i];
+            else if (args[i] == "--target" && i + 1 < args.Length && args[i + 1] is "desktop" or "web" or "phone") target = args[++i];
             else if (args[i] == "--size" && i + 1 < args.Length && int.TryParse(args[++i], out int s) && int.IsPow2(s) && s is >= 64 and <= 8192)
                 size = s;
-            else throw new ArgumentException($"Unexpected finishes option '{args[i]}'. Use [--target desktop|web] [--size 64..8192] [--check].");
+            else throw new ArgumentException($"Unexpected finishes option '{args[i]}'. Use [--target desktop|web|phone] [--size 64..8192] [--check].");
         }
         string root = Path.GetFullPath(project);
         string recipe = Path.Combine(root, "Art", Recipe);
@@ -99,7 +99,8 @@ internal static class Finishes
 
     /// <summary>
     /// Desktop builds default to 4K BC7/BC5. Web exports default to 1K with BC and ASTC so pages stay
-    /// loadable on desktop and mobile browsers and fit common 100 MB upload limits. A "web" or "desktop" object overrides size and formats.
+    /// loadable on desktop and mobile browsers and fit common 100 MB upload limits.
+    /// Phones get 1K ASTC. A "web", "desktop" or "phone" object overrides size and formats.
     /// </summary>
     internal static Settings Read(string json, string target = "desktop", int? size = null)
     {
@@ -107,11 +108,11 @@ internal static class Finishes
         var spec = doc.RootElement;
         if (spec.ValueKind != JsonValueKind.Object) throw new ArgumentException($"Art/{Recipe} must contain an object.");
         foreach (var p in spec.EnumerateObject())
-            if (p.Name is not ("size" or "anisotropy" or "finishes" or "license" or "web" or "desktop"))
+            if (p.Name is not ("size" or "anisotropy" or "finishes" or "license" or "web" or "desktop" or "phone"))
                 throw new ArgumentException($"Unknown setting '{p.Name}' in Art/{Recipe}.");
         int edge = spec.TryGetProperty("size", out var s) && s.TryGetInt32(out int n) ? n : 4096;
-        string[] formats = target == "web" ? ["bc", "astc"] : ["bc"];
-        if (target == "web") edge = Math.Min(edge, 1024);
+        string[] formats = target switch { "web" => ["bc", "astc"], "phone" => ["astc"], _ => ["bc"] };
+        if (target is "web" or "phone") edge = Math.Min(edge, 1024);
         if (spec.TryGetProperty(target, out var variant))
         {
             foreach (var p in variant.EnumerateObject())

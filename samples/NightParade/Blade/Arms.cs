@@ -35,9 +35,11 @@ internal static class Arms
         Limbs.Wring = h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
         Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
-        Limbs.Inside = h.Inside;
+        Limbs.Inside = h.Inside; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
-        Limbs.Draw(canvas.Scene, c, eyes);
+        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front);
+        Limbs.Draw(canvas.Scene, c, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
+        if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
 
@@ -48,6 +50,27 @@ internal static class Arms
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Layers = Limbs.Layer });
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
+
+    // The left hand closes around the handle of the lantern, wherever the rules have it, and swings through when it has thrown it.
+    private static readonly float[] Handle = Curls.Of("handle");
+    private static (Vector3, Quaternion, float[], float)? Lantern(Hunter h, Canvas canvas, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
+    {
+        float lifts = float.Lerp(h.LiftsBefore, h.Lifts, canvas.Blend); if (lifts <= 0) return null; var lamp = h.Lamp; float free = lifts * lifts * (3 - 2 * lifts);
+        if (lamp.Where == LampAt.Hand || lamp.Where == LampAt.Hip && lamp.Held > 0)
+        {
+            var d = canvas.Between(lamp.Before, lamp.At) - eye; var at = new Vector3(-Vector3.Dot(d, right), Vector3.Dot(d, up), -Vector3.Dot(d, front)); float back = Math.Clamp((lamp.Winds + canvas.Blend) / 6, 0, 1) * (lamp.Winds > 0 ? 1 : 0);
+            _held = at + new Vector3(0, .012f, 0); _turned = Limbs.Facing(Vector3.Lerp(new(-.35f, .10f, -.93f), new(-.10f, .75f, -.60f), back), Vector3.Lerp(new(.10f, .98f, .15f), new(.10f, .55f, .85f), back));
+            return (_held, _turned, Handle, free);
+        }
+        if (lamp.Where == LampAt.Thrown)
+        {
+            // Open fingers follow it.
+            float t = MathF.Min(1, (lamp.Since + canvas.Blend) / 9), ease = 1 - (1 - t) * (1 - t); return (Vector3.Lerp(_held, new(.02f, -.20f, -.62f), ease), Quaternion.Slerp(_turned, Limbs.Facing(new(-.25f, -.45f, -.85f), new(.1f, .85f, -.45f)), ease), Curls.Of("open"), free);
+        }
+        // Back to the grip, below the picture.
+        return (Vector3.Lerp(new(-.02f, -.40f, -.36f), _held, free * .6f), _turned, Handle, free);
+    }
+    private static Vector3 _held = new(.30f, 0, -.62f); private static Quaternion _turned = Quaternion.Identity;
 
     /// <summary>How much of what only the picture does is shown: nothing while the blade cuts.</summary>
     private static float Free(Hunter h, float blend) => h.Act switch { Act.Cut or Act.Down or Act.Stuck => 0, Act.Draw => MathF.Max(0, 1 - (h.Ticks + blend) / 6), Act.Recover => MathF.Min(1, (h.Ticks + blend) / 16), _ => 1 };

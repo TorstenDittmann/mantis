@@ -15,6 +15,10 @@ public static unsafe partial class Wgpu
         if (name != Library) return 0;
         if (Environment.GetEnvironmentVariable("MANTIS_WGPU") is { Length: > 0 } custom)
             return NativeLibrary.Load(custom);
+        // A phone's app package holds the one library for its processor, where the system's loader looks. iOS only
+        // accepts libraries inside a framework.
+        if (OperatingSystem.IsAndroid()) return NativeLibrary.Load("libwgpu_native.so", assembly, path);
+        if (OperatingSystem.IsIOS()) return NativeLibrary.Load("@rpath/wgpu_native.framework/wgpu_native");
         string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
         string arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
         string file = OperatingSystem.IsWindows() ? "wgpu_native.dll"

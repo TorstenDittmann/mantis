@@ -28,6 +28,8 @@ internal sealed class Limbs
     public Vector3 Shoulders = new(0, -.235f, .10f); public float Twist;
     /// <summary>From 0 for a left hand on the grip to 1 for one that has let go and hangs at the hip, out of sight.</summary>
     public float Off;
+    /// <summary>What the left hand does instead of holding the grip, seen in its mirror, and how much of it does that.</summary>
+    public (Vector3 At, Quaternion Turn, float[] Curl, float Free)? Hand;
 
     /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
     public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
@@ -45,16 +47,20 @@ internal sealed class Limbs
     public void Draw(Scene scene, in Carry carry, in Matrix4x4 eyes, bool near = true)
     {
         var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
-        if (Off >= 1) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
+        if (Off >= 1 && Hand == null) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
         Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
         // Drawn smaller and nearer it stands at the same place in the picture, but a thick coat closes only over its last third.
         Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.5f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
+    /// <summary>The scabbard, where the sword is when it is home.</summary>
+    public static void Scabbard(Scene scene, in Carry home, in Matrix4x4 eyes) { Instance[] one = [new(Sword(home) * eyes, Vector4.Zero)]; foreach (var (name, mesh) in Kit.Scabbard) scene.Batches.Add(new(mesh, one) { FirstPerson = true, Layers = 1 | Layer, Id = "scabbard-" + name }); }
     /// <summary>Is the blade in something, which then covers it?</summary>
     public bool Inside;
+    /// <summary>The blade sticks, and the part that is inside is not drawn.</summary>
+    public bool Sticks;
     /// <summary>What only your own arms and sword are in, so that a light can be for them alone.</summary>
     public const int Layer = 1 << 9;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.
@@ -69,6 +75,7 @@ internal sealed class Limbs
             float open = Math.Clamp(Off * 2.5f, 0, 1), go = Off * Off * (3 - 2 * Off); var loose = Curls.Of("loose"); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], loose[i], open);
             at = Vector3.Lerp(at, new(.34f, -.66f, -.12f), go) + new Vector3(.05f, 0, 0) * MathF.Sin(MathF.PI * go); turn = Quaternion.Slerp(turn, Facing(new(-.1f, -.75f, -.6f), new(1, 0, 0)), go);
         }
+        if (left && Hand is { } hand) { at = Vector3.Lerp(at, hand.At, hand.Free); turn = Quaternion.Slerp(turn, hand.Turn, hand.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], hand.Curl[i], hand.Free); }
         var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); Bend(side, at, turn, shoulder);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>

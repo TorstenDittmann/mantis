@@ -63,16 +63,17 @@ internal sealed class Heaven
 
     private static readonly Tone[] Tones =
     [
-        new(0,     .25f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(0,     .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
         new(4.6f,  .35f, .0070f, .030f, 170, 2.4f, .70f, .100f, 1.3f, -.10f, 1.06f, .90f, new(.003f, .006f, .012f), new(.98f, 1, 1.03f)),
         new(6.4f,  -.45f, .0022f, .020f, 500, 1.5f, .74f, .060f, 3f, .06f, 1.10f, 1.04f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
         new(8.5f,  .00f, .0022f, .015f, 700, 1.2f, .66f, .050f, .2f, .04f, 1.05f, 1.05f, default, Vector3.One),
         new(12,    -.10f, .0012f, .012f, 900, 1.0f, .60f, .015f, -.8f, .02f, 1.06f, 1.04f, default, Vector3.One),
         new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
-        new(17.4f, -.50f, .0040f, .020f, 420, 1.8f, .74f, .060f, .2f, .06f, 1.12f, 1.02f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
+        new(17.4f, -.50f, .0040f, .020f, 420, 1.8f, .74f, .060f, .2f, -.02f, 1.12f, .80f, new(.001f, .003f, .009f), new(1, 1, 1)),
         new(18.5f, 1.15f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
-        new(20.2f, -.45f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
-        new(24,    .25f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(19.3f, -.70f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(20.4f, -.75f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(24,    .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
     ];
 
     private static Tone At(float hour)
@@ -100,14 +101,14 @@ internal sealed class Heaven
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
-            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 2.2f : 1.2f)
+            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
         };
         var travel = air.Wind * sight.Seconds;
         scene.Atmosphere = new Atmosphere
         {
             Density = tone.Fog * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f : .012f, Towers = .25f, Wind = air.Wind * 9 },
-            Mist = new MistLayer(Mist) { Density = tone.Mist * (.3f + 1.2f * air.Mist), Rise = tone.Rise, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
+            Mist = new MistLayer(Mist) { Density = (tone.Mist + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain), Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
@@ -115,14 +116,14 @@ internal sealed class Heaven
         float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
         scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .05f * wet, 0, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * gray))
         {
-            Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
+            DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
         };
         scene.Temporal = new TemporalAntialiasing();
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops - .45f * wet - .85f * white);
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White))) };
+        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2.9f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White))) };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
         return sky;
     }

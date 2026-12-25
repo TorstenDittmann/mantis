@@ -1,0 +1,8 @@
+<Project>
+  <!-- The pinned wgpu-native release and where its libraries are cached. The apps of phones import it too. -->
+  <PropertyGroup>
+    <WgpuVersion>v29.0.1.1</WgpuVersion>
+    <WgpuCache>$(NuGetPackageRoot)mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
+    <WgpuCache Condition="'$(NuGetPackageRoot)' == ''">$(UserProfile)$(HOME)/.nuget/packages/mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
+  </PropertyGroup>
+</Project>

@@ -43,6 +43,8 @@ internal sealed class MillersDaughter : Hunt
     public static string Suzu(ProjectGame w)
     {
         if (w.Fact("hunt.mill") is "asked" or "signs") w.Facts["mill.manners"] = "1";
+        // By her the walker on the road is known. She tells it once the pond is quiet, and only as long as nobody has let it pass.
+        if (w.Fact("hunt.mill") is "bound" or "settled" && w.Fact("walker") == "" && w.Fact("suzu.road") != "1") { w.Facts["suzu.road"] = "1"; return "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”"; }
         return w.Fact("hunt.mill") switch
         {
             "killed" => "She looks at the water and does not answer.",
@@ -71,7 +73,7 @@ internal sealed class MillersDaughter : Hunt
     {
         var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 17 + w.Falls * 13); w.Foes.Add(k); k.Eyes = Bank + new Vector3(0, 1, 0); k.Place(MillPond.Middle + Scale(Unit(Shallow - MillPond.Middle), 2.5f), Bank - MillPond.Middle, KappaMood.Lurk);
         n.Girl = n.GirlBefore = Ground.On(Bank); n.GirlAhead = Unit(Flat(MillPond.Middle - Bank)); int t = 0; bool Late() => k.Hostile || k.Bows > 0;
-        yield return () => Far(w.Hunter.Feet, Bank) < 11 || Late(); w.Tell("Two eyes lie on the water. The girl stands on the bank and is not afraid.", 200);
+        yield return () => Far(w.Hunter.Feet, Bank) < 11 || Late(); 
         t = 0; yield return () => ++t > 110 || Late(); if (!Late()) w.Speak("“Good evening, sir.”", 130);
         t = 0; yield return () => ++t > 100 || Late(); if (!Late()) { k.Beside = Shallow; k.Go(KappaMood.Rise); w.Cue("splash", k.Feet, .5f); }
         t = 0; yield return () => ++t > 190 || Late(); if (!Late()) w.Speak("“Good evening, child. All summer I turned the wheel. Your father gave his word.”", 330);
@@ -143,6 +145,7 @@ internal sealed class MillersDaughter : Hunt
         }
         return true;
     }
+    public override bool Asks(ProjectGame w) => Of(w).Kappa is { Mood: KappaMood.Kneel, Ticks: >= 90 };
     public override bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at)
     {
         if (foe is not Kappa { Mood: KappaMood.Kneel } k) return false; if (k.Ticks > 90) End(w, Verdict.Killed); return true;
@@ -199,7 +202,7 @@ internal sealed class MillersDaughter : Hunt
             if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); var wish = Right_(w) && !(n.Wish == Verdict.Settled && k.Insulted) ? n.Wish : Verdict.Killed; if (k.Ticks < 240) return Look(k.Head, default, .06);
             if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(k.Feet, false) with { Held = None }; return Look(k.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
         }
-        if (h.Act == Act.Held) return n.Wait == 0 ? Press(Fire) with { } : default;
+        if (h.Act == Act.Held) return n.Wait == 0 && random.Chance(.06f + .06f * skill) ? Press(Fire) : default;
         if (k.Mood != n.Last) { n.Last = k.Mood; n.Answer = random.Value() < skill ? 1 : random.Chance(.5f) ? 2 : 0; }
         PlayerCommand Swing(Vector3 at) => far > 1.35f ? Walk(k.Feet, far > 3.5f) with { } : Look(at, h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4 ? new(Held: Fire, Pressed: Fire) : new(MoveY: far > 1.0f ? .4 : 0), .25);
         int t = k.Ticks; bool good = n.Answer == 1;

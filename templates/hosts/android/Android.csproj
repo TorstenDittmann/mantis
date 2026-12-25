@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Android app around the game. mantis export android passes the name, version, ID, icon and processors. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <!-- Android 8, the first with AAudio. -->
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Calls that newer versions replaced are still the ones that older phones have. -->
+    <NoWarn>$(NoWarn);CA1422</NoWarn>
+    <AssemblyName>MantisApp</AssemblyName>
+    <RootNamespace>MantisApp</RootNamespace>
+    <MantisPhoneRids Condition="'$(MantisPhoneRids)' == ''">android-arm64</MantisPhoneRids>
+    <RuntimeIdentifiers>$(MantisPhoneRids)</RuntimeIdentifiers>
+    <ApplicationId Condition="'$(ApplicationId)' == ''">com.example.game</ApplicationId>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">Game</ApplicationTitle>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">1.0</ApplicationDisplayVersion>
+    <DefineConstants Condition="'$(MantisIcon)' != ''">$(DefineConstants);MANTIS_ICON</DefineConstants>
+    <DefineConstants Condition="'$(MantisOrientation)' == 'portrait'">$(DefineConstants);MANTIS_PORTRAIT</DefineConstants>
+    <DefineConstants Condition="'$(MantisOrientation)' == 'any'">$(DefineConstants);MANTIS_ANY_ORIENTATION</DefineConstants>
+    <!-- Takes MANTIS_ settings from whoever starts the app. Only for tests of the engine, never for players. -->
+    <DefineConstants Condition="'$(MantisPhoneTest)' == 'true'">$(DefineConstants);MANTIS_PHONE_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Game.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />
+    <AndroidResource Include="$(MantisIcon)" Link="Resources/mipmap-xxxhdpi/icon.png" Condition="'$(MantisIcon)' != ''" />
+    <AndroidAsset Include="$(MantisNotices)/**/*" Link="licenses/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(MantisNotices)' != ''" />
+  </ItemGroup>
+  <Import Project="$(MantisRoot)/src/Mantis.Gpu/Mantis.Gpu.Phone.targets" />
+</Project>

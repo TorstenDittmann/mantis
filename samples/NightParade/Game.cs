@@ -20,14 +20,14 @@ public sealed partial class ProjectGame : MenuGame
     public override GameProfile Profile { get; } = new("night-parade-hunt", version: 1);
     protected override string[] Controls =>
     [
-        "Move, look     W A S D, mouse       Run  Shift      Sneak  C",
-        "Cut            Left mouse. The way you move is the way you cut. Hold for a heavy one",
-        "Guard          Right mouse. In the last moment it turns the blow away",
-        "Step aside     Space with a direction",
-        "Dog            Q    finds the trail, holds the beast",
-        "Look closer    E    signs, camp, the dog",
-        "Scroll         R    names. With a picture in it: let it out in a fight",
-        "Paper charm    F    Bell rope  G"
+        "W A S D | Move. [run] runs, [low] goes low and quiet",
+        "[fire] | Cut. The way you move is the way you cut. Hold it for a heavy one",
+        "[guard] | Guard. In the last moment it turns the blow away",
+        "[step] | Step aside",
+        "[dog] | The dog. It finds the trail and holds the beast",
+        "[look] | Look closer, talk, take, pet the dog",
+        "[scroll] | The scroll with the names. In a fight it lets a picture out",
+        "[charm] [rope] | Paper charm, bell rope"
     ];
     public override Replay<PlayerCommand> CommandReplay => Pilot.Recorded;
 
@@ -52,7 +52,8 @@ public sealed partial class ProjectGame : MenuGame
     internal Vector3 Knelt, KneltTo = new(0, 0, 1);
     internal readonly List<Vector3> Ropes = [];
     internal int Carried;
-    internal (Vector3 From, Vector3 To, int Ticks, bool Right)? Paper;
+    /// <summary>The paper that you throw. Set one, and the hand, the flight and the fire follow.</summary>
+    internal Charm? Paper;
     internal string Line = "", Voice = "";
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
@@ -111,17 +112,20 @@ public sealed partial class ProjectGame : MenuGame
         if (Profile.Enabled) Save();
     }
 
+    /// <summary>Where the bearers dropped their lantern. Whoever takes it up keeps it.</summary>
+    internal static Vector3 Dropped => Ground.On(new(.6f, 0, -4.2f));
+
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Dog = new(this); Trail = new(Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
         {
-            Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true;
+            Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true; Hunter.Lamp.Leave(Dropped);
             Ape.Place(new(-3, 0, -17), new(0, 0, 1), Mood.Prowl);
             _sprung = false; Settle();
             return;
@@ -149,12 +153,12 @@ public sealed partial class ProjectGame : MenuGame
             // Somebody up there owes you.
             Helped = 1; Hunter.Health = 55; Hunter.Act = Act.Reel; Hunter.Ticks = 0;
             if (Ape.Mood == Mood.Hold) Ape.Release(true); else Ape.Down(130);
-            Speak("A stone hits it from above. Something up the slope that you let go is watching.", 220);
+            Speak("Above you, something that you once let go has thrown a stone.", 220);
             Cue("stone", Ape.Head, 1.3f);
             return;
         }
         Falls++; _down = 1;
-        Tell("It breaks you. The village pays less for a hunter it has to carry.", 170);
+        Tell("The village pays less for a hunter that it has to carry.", 170);
     }
 
     // ---------------------------------------------------------------- one tick
@@ -168,13 +172,14 @@ public sealed partial class ProjectGame : MenuGame
         var look = Look(input);
         if (Reading) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
+        input = Hunter.Lamp.Tick(Reading ? default : input);
         Hunter.Tick(Reading ? default : Still(input));
         if (!Reading && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
@@ -194,11 +199,14 @@ public sealed partial class ProjectGame : MenuGame
     {
         string text = blow switch
         {
-            "hook" => "One arm goes back. Raise your guard just before it lands. [guard]", "slam" => "Both arms: no blade stops that. Step to the side. [step]", "leap" => "It leaps. Step aside when it comes down. [step]",
-            "grab" => "Open arms. Thrust into them [thrust] or get away.", "throw" => "A stone. Your guard, at the right moment, sends it back. [guard]", _ => Yokai.KappaShow.Teach(blow)
+            "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
+            "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" => "[guard] At the right moment a stone goes back", _ => Yokai.KappaShow.Teach(blow)
         };
         if (text != "" && _taught.Add(blow)) Tell(text, 200);
     }
+
+    /// <summary>Says it only the first time. After that the eyes know it.</summary>
+    internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
 
     internal void Speak(string text, int ticks) => (Voice, VoiceTicks) = (text, ticks);
     internal void Quake(Vector3 at, float strength) => Shaking.AddAt(Hard, at, Hunter.Eyes, 14, MathF.Min(1, strength * .8f));
@@ -206,7 +214,7 @@ public sealed partial class ProjectGame : MenuGame
     private static readonly Shake Hard = Shake.Hit with { Move = Shake.Hit.Move * 2, Turn = Shake.Hit.Turn * 2 };
     private void Jolt(Shake shake, float strength, Vector3 push = default) => Shaking.Add(shake, MathF.Min(1, strength), push);
 
-    private void Enter(Chapter chapter, bool mark = true) { (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
+    private void Enter(Chapter chapter, bool mark = true) { if (Chapter == Chapter.Clearing) Hunter.Lamp.Take(); (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
 
     /// <summary>The hunter's blade met something.</summary>
     internal void Struck(Foe foe, int which, float force, Vector3 at, bool heavy)
@@ -220,10 +228,16 @@ public sealed partial class ProjectGame : MenuGame
         }
         var part = (Part)which;
         if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
-        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
+        if (Chapter == Chapter.Litter)
+        {
+            // Who looks at the face stabs the face. Everybody else hits under the collar bone, in the middle of the gap, with both eyes above it.
+            var near = Closest(Hunter.Eyes, Hunter.Eyes + Scale(Hunter.Sight, 1.6f), Ape.Body[0].A, Ape.Body[0].B);
+            if (near.Distance < .17f) (which, part, at) = (0, Part.Head, Hunter.Eyes + Scale(Hunter.Sight, 1.6f * near.S - .2f)); else at = Mix(Ape.Head, Ape.Heart, .80f) + Scale(Unit(Flat(Hunter.Eyes - Ape.Heart)), .16f);
+            Stabbed = true; LineTicks = 0; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f);
+            (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return;
+        }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
-        if (asleep) Tell("It never heard you.");
         Stop(heavy ? 10 : done > 9 ? 8 : 7);
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
@@ -253,12 +267,11 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Shake.Blast, .8f);
         var away = Unit(Flat(Ape.Feet));
         Ape.Feet = Ground.On(Scale(away, 3.4f)); Ape.Lift = 0;
-        Ape.Floor = Ape.Runs;
+        Ape.Floor = Ape.Runs; Ape.Plant();
         if (hurt) { Ape.Go(Mood.Reel, 84); } else Ape.Go(Mood.Stalk);
         Dog.Place(new(5, 0, 17), Dogs.Fight);
         Cue("bark", Dog.Feet, 1.2f);
         Enter(Chapter.Clearing);
-        Tell(hurt ? "Deep. It will feel that all night." : "It tears the litter open.");
     }
 
     // ---------------------------------------------------------------- the hands
@@ -275,8 +288,9 @@ public sealed partial class ProjectGame : MenuGame
         if (Has(Interact))
         {
             if (Near is { } sign) Read(sign);
+            else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
             else if (Offer is { } handle) handle.Use(this);
-            else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); Tell("Good dog.", 70); }
+            else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
         if (Has(Reload | Inventory))
         {
@@ -289,16 +303,13 @@ public sealed partial class ProjectGame : MenuGame
                 Cue("roar", Ape.Heart, 1.3f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.3f);
             }
         }
-        if (Has(Use) && Charms > 0 && Paper == null && Ape.Here)
+        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here)
         {
-            if (Named < 0) Tell("Blank paper. It needs a name first.");
+            if (Named < 0) Tell("Blank paper. It needs a name first. [scroll]");
             else
             {
-                var to = Ape.Heart - Hunter.Eyes;
-                bool on = Length(to) < 15 && Dot(Unit(to), Hunter.Sight) > .86f;
                 Charms--;
-                Paper = (Hunter.Eyes, on ? Ape.Heart : Hunter.Eyes + Scale(Hunter.Sight, 12), 0, on);
-                Cue("paper", Hunter.Eyes, 1);
+                Paper = new(Ape, Nature.All[Named].Name, Answers);
             }
         }
         if (Has(Prone) && Carried > 0 && Chapter is Chapter.Den)
@@ -306,7 +317,6 @@ public sealed partial class ProjectGame : MenuGame
             Carried--;
             Ropes.Add(Ground.On(Hunter.Feet + Scale(Hunter.Ahead, 1.1f)));
             Cue("bell", Ropes[^1], .4f);
-            Tell("A rope, knee high to a giant.", 90);
         }
     }
 
@@ -336,22 +346,21 @@ public sealed partial class ProjectGame : MenuGame
         if (Charms < 3 && Named >= 0) { Tell("The ink is dry."); return; }
         Named = Focus; Reading = false;
         Cue("brush", Hunter.Eyes, .8f);
-        Tell($"You write {Nature.All[Named].Name} on three strips of paper.");
         if (Chapter == Chapter.Trail) Mark();
     }
 
     private void Fly()
     {
-        if (Paper is not { } p) return;
-        p.Ticks++;
-        if (p.Right) p.To = Ape.Heart;
-        Paper = p;
-        if (p.Ticks < 14) return;
-        Paper = null;
-        if (!p.Right || !Ape.Here) return;
+        if (Paper is { } p && !p.Tick(this)) Paper = null;
+    }
+
+    // The paper is on it.
+    private void Answers()
+    {
+        if (Paper is { } p) p.Right = RightName;
         Ape.Named(RightName);
-        if (RightName) Tell($"{Nature.Name}. The name holds it.", 150);
-        else { Cue("burn", Ape.Heart, 1); Tell($"The paper burns. It is no {Nature.All[Named].Name}, and now it is angry.", 200); }
+        if (RightName) Tell($"{Nature.Name}.", 120);
+        else { Cue("burn", Ape.Heart, 1); Tell($"The paper burns. It is no {Nature.All[Named].Name}.", 170); }
     }
 
     // ---------------------------------------------------------------- the story, which is where you are
@@ -361,20 +370,19 @@ public sealed partial class ProjectGame : MenuGame
         switch (Chapter)
         {
             case Chapter.Clearing:
-                if (Since == 330 && Dog.Ready) Tell("The dog waits for your call. [dog]", 170);
+                if (Since == 330 && Dog.Ready) Tell("[dog] It waits for your call", 170);
                 if (Ape.Mood != Mood.Flee && Ape.Health <= Ape.Floor && Ape.Mood is not (Mood.Hold or Mood.Gone))
                 {
                     Ape.Goal = default; Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
-                    Tell("It runs. It bleeds.");
                 }
-                if (Ape.Mood == Mood.Gone) { Enter(Chapter.Trail); Dog.Go(Dogs.Lead); Tell("Blood on the leaves. The dog has it already.", 200); }
+                if (Ape.Mood == Mood.Gone) { Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
             case Chapter.Trail:
                 float left = Far(Hunter.Feet, Valley.DeadEnd);
                 if (!Trail.Trick.Read && Trail.Reached < 150 && left < 10 && Dog.Mood != Dogs.Warn)
                 {
                     Dog.Eye = Valley.DeadEnd + new Vector3(12, 0, 3); Dog.Go(Dogs.Warn);
-                    Tell("The dog stares at the trees behind you.", 150);
+                    // Nobody says what the dog sees. One has to look at it.
                 }
                 if (Trail.Trick.Read && !_sprung) { _sprung = true; _spring = 70; }
                 if (_spring > 0 && --_spring == 0) { Ape.Floor = Ape.Health - 30; Enter(Chapter.Ambush); Spring(); }
@@ -391,7 +399,6 @@ public sealed partial class ProjectGame : MenuGame
                 if (Ape.Mood != Mood.Flee && Ape.Mood is not (Mood.Hold or Mood.Gone) && (Ape.Health <= Ape.Floor || Since > 1500 && Ape.Mood == Mood.Stalk))
                 {
                     Ape.Goal = new(20, 0, -150); Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
-                    Tell("It laid that trail for you.");
                 }
                 if (Ape.Mood == Mood.Gone) { Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
@@ -420,16 +427,16 @@ public sealed partial class ProjectGame : MenuGame
 
     private void Lair()
     {
-        if (Since == 20) Tell(Carried > 0 ? "There it is, licking its wounds by the fire. Lay your ropes [rope] before it wakes." : "There it is, licking its wounds by the fire.", 260);
+        if (Since == 20) Tell(Carried > 0 ? "[rope] Lay your ropes before it wakes" : "[low] Go low, or it hears you", 220);
         float far = Far(Hunter.Feet, Ape.Feet);
         if (Ape.Mood == Mood.Rest)
         {
             if (Dog.Mood is Dogs.Lead or Dogs.Point) Dog.Go(Dogs.Heel);
-            bool heard = far < (Nature.Hears ? 9 : 3 + Hunter.Noise * 9) && far < 13;
+            bool heard = far < (Nature.Hears ? 9 : 3 * Hunter.Lamp.Seen + Hunter.Noise * 9) && far < 13;
             if (!heard) return;
             Ape.Go(Mood.Stalk); Cue("roar", Ape.Head, 1.3f);
             Dog.Go(Dogs.Fight);
-            Tell(Nature.Hears ? "“I have heard you think since the river.”" : "It has heard you.");
+            if (Nature.Hears) Speak("“I have heard you think since the river.”", 200);
             return;
         }
         if (Dog.Mood is Dogs.Heel or Dogs.Lead or Dogs.Point or Dogs.Sit) Dog.Go(Dogs.Fight);
@@ -440,13 +447,12 @@ public sealed partial class ProjectGame : MenuGame
             Cue("bell", Ropes[i], 1.2f);
             Ropes.RemoveAt(i);
             Ape.Down(190); Ape.Wound(Part.Chest, 4, Ape.Heart, "fall");
-            Tell("The rope takes its legs.");
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
             Fire = false; Ape.Floor = 0; Cue("burn", Valley.Den, 1.3f);
             Ape.ToTheRocks();
-            Tell("It kicks the fire out and takes to the rocks. Turn its stones back.", 260);
+            Tell("[guard] Turn its stones back", 200);
         }
         if (Ape.Health > 0) return;
         if (Ape.Mood == Mood.Hold) Ape.Release(true);
@@ -518,6 +524,7 @@ public sealed partial class ProjectGame : MenuGame
         ["hunt"] = Hunt, ["chapter"] = Chapter.ToString(), ["verdict"] = Verdict.ToString(), ["falls"] = Falls, ["named"] = Named, ["right"] = RightName, ["hits"] = Hits,
         ["signs"] = Trail.Signs.Count(s => s.Read), ["clock"] = Clock,
         ["hunter"] = new JsonObject { ["x"] = Math.Round(Hunter.Feet.X, 3), ["y"] = Math.Round(Hunter.Feet.Y, 3), ["z"] = Math.Round(Hunter.Feet.Z, 3), ["health"] = Math.Round(Hunter.Health, 2), ["act"] = Hunter.Act.ToString() },
+        ["lamp"] = new JsonObject { ["where"] = Hunter.Lamp.Where.ToString(), ["lit"] = Hunter.Lamp.Lit, ["x"] = Math.Round(Hunter.Lamp.At.X, 3), ["y"] = Math.Round(Hunter.Lamp.At.Y, 3), ["z"] = Math.Round(Hunter.Lamp.At.Z, 3) },
         ["ape"] = new JsonObject { ["x"] = Math.Round(Ape.Feet.X, 3), ["z"] = Math.Round(Ape.Feet.Z, 3), ["health"] = Math.Round(Ape.Health, 2), ["mood"] = Ape.Mood.ToString() },
         ["hour"] = Math.Round(Hour, 3), ["place"] = Here?.Id, ["contract"] = Running?.Id, ["step"] = Running == null ? null : Fact("hunt." + Running.Id),
         ["dog"] = new JsonObject { ["x"] = Math.Round(Dog.Feet.X, 3), ["z"] = Math.Round(Dog.Feet.Z, 3), ["mood"] = Dog.Mood.ToString() }

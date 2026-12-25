@@ -5,7 +5,7 @@ using Mantis.Rendering;
 namespace MantisProject.Skies;
 
 /// <summary>
-/// What hangs and falls in the air of a region: maple leaves, cherry petals, fireflies. Each one lives in a box that repeats
+/// What hangs and falls in the air of a region: maple leaves, cherry petals, fireflies, and rain that bursts on the ground. Each one lives in a box that repeats
 /// around the eyes, and where it is follows from the time alone.
 /// </summary>
 internal sealed class Drift
@@ -13,7 +13,7 @@ internal sealed class Drift
     private const float Wide = 34, Tall = 13;
     private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.55f, .75f, .12f));
     private readonly Mesh _maple = Maple(), _petal = Petal(), _fly = Solid.Sphere(1, 6, 4).With(Spark);
-    private readonly List<Instance> _leaves = [], _petals = [], _flies = [];
+    private readonly List<Instance> _leaves = [], _petals = [], _flies = [], _bursts = [];
 
     // Five fingers of a maple leaf, a little cupped, seen from both sides.
     private static Mesh Maple()
@@ -28,6 +28,37 @@ internal sealed class Drift
     {
         var v = new List<Vertex>(); foreach (var (x, z, y) in new[] { (0f, -1f, 0f), (.62f, -.1f, .18f), (.38f, .85f, .25f), (0, .62f, .12f), (-.38f, .85f, .25f), (-.62f, -.1f, .18f) }) v.Add(new(new(x, y, z), Vector3.UnitY, Vector4.One, default));
         uint[] ix = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4]; return new([.. v], ix) { Material = Thin };
+    }
+
+    // Seven drops on their way out from where one fell.
+    private readonly Mesh _burst = Burst();
+    private static Mesh Burst()
+    {
+        var v = new List<Vertex>(); var ix = new List<uint>();
+        for (int i = 0; i < 7; i++)
+        {
+            float a = i * .8976f + .5f * SeededNoise.At(i, 1, 5), far = .6f + .4f * SeededNoise.At(i, 2, 5), up = .5f + .5f * SeededNoise.At(i, 3, 5), size = .07f + .06f * SeededNoise.At(i, 4, 5);
+            var at = new Vector3(MathF.Sin(a) * far, up, MathF.Cos(a) * far); uint first = (uint)v.Count;
+            foreach (var d in new[] { Vector3.UnitX, Vector3.UnitY * 1.8f, Vector3.UnitZ, -Vector3.UnitX, -Vector3.UnitY, -Vector3.UnitZ }) v.Add(new(at + d * size, Vector3.Normalize(d), Vector4.One, default));
+            foreach (uint k in new uint[] { 0, 1, 2, 2, 1, 3, 3, 1, 5, 5, 1, 0, 2, 4, 0, 3, 4, 2, 5, 4, 3, 0, 4, 5 }) ix.Add(first + k);
+        }
+        return new([.. v], [.. ix]) { Material = new PbrMaterial(new(.75f, .8f, .82f, 1), 0, .12f) };
+    }
+
+    /// <summary>Drops burst on what lies around, each one a fifth of a second long and then somewhere else.</summary>
+    private void Rain(Canvas canvas, float rain)
+    {
+        const float long_ = .2f; float time = canvas.Time; var eye = canvas.Eye; int count = (int)(260 * rain);
+        for (int i = 0; i < count; i++)
+        {
+            float clock = time / long_ + SeededNoise.At(i, 1, 83); int turn = (int)MathF.Floor(clock); float age = clock - turn;
+            // Closer to the feet there are more.
+            float a = MathF.Tau * SeededNoise.At(i, turn, 84), far = 1.1f + 12 * MathF.Pow(SeededNoise.At(i, turn, 85), 1.6f);
+            var p = new Vector3(eye.X + MathF.Sin(a) * far, 0, eye.Z + MathF.Cos(a) * far); if (!canvas.Sees(p with { Y = eye.Y - 1.5f }, .5f, 14)) continue;
+            p.Y = MathF.Max(Ground.Height(p.X, p.Z), Isle.Sea); if (MathF.Abs(p.Y - eye.Y) > 6 || Under(p)) continue;
+            float wide = .03f + .07f * age, high = .11f * 4 * age * (1 - age) * (.6f + .7f * SeededNoise.At(i, turn, 86));
+            _bursts.Add(new(Matrix4x4.CreateScale(wide, high + .004f, wide) * Matrix4x4.CreateTranslation(p), Vector4.One));
+        }
     }
 
     private static float Part(float x) => x - MathF.Floor(x);
@@ -46,7 +77,7 @@ internal sealed class Drift
 
     public void Draw(Canvas canvas, ProjectGame w, in Spell air)
     {
-        _leaves.Clear(); _petals.Clear(); _flies.Clear();
+        _leaves.Clear(); _petals.Clear(); _flies.Clear(); _bursts.Clear(); if (air.Rain > .02f) Rain(canvas, air.Rain);
         float time = canvas.Time; var eye = canvas.Eye; bool dark = w.Hour is < 5.4f or > 18.6f;
         for (int i = 0; i < 460; i++)
         {
@@ -75,7 +106,7 @@ internal sealed class Drift
             (petal ? _petals : _leaves).Add(at2);
         }
         void Put(Mesh mesh, List<Instance> all, string id) { if (all.Count > 0) canvas.Scene.Batches.Add(new(mesh, [.. all]) { Passes = RenderPass.Color, Id = id }); }
-        Put(_maple, _leaves, "leaves"); Put(_petal, _petals, "petals"); Put(_fly, _flies, "fireflies");
+        Put(_maple, _leaves, "leaves"); Put(_petal, _petals, "petals"); Put(_fly, _flies, "fireflies"); Put(_burst, _bursts, "bursts");
     }
 
     /// <summary>The season that lies on a region. Each great hunt that ends moves all of them on by one: autumn, winter, spring, summer.</summary>
