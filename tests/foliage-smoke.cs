@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Frames = 9, Held = 6, Dug = 7, Returned = 8;
-string[] modes = ["plain", "exact", "tuned", "tuned-direct", "background"];
+string[] modes = ["plain", "exact", "tuned", "tuned-direct", "background", "swaying"];
 
 return await Check.Run(async () =>
 {
@@ -38,6 +38,7 @@ return await Check.Run(async () =>
             Check.That(shots["exact"][i].SameAs(shots["plain"][i]), (host, i, "placed plants differ from plain batches"));
             Check.That(shots["tuned"][i].SameAs(shots["tuned-direct"][i]), (host, i, "the GPU and the CPU selected different plants"));
             Check.That(shots["background"][i].SameAs(shots["tuned"][i]), (host, i, "workers placed different plants"));
+            Check.That(shots["swaying"][i].SameAs(shots["tuned"][i]), (host, i, "room for swaying changed the picture"));
             // Smaller shapes and fewer far plants change pixels along outlines, not the picture.
             int changed = shots["tuned"][i].CountChanged(shots["plain"][i], 60);
             Check.That(changed < 480 * 270 / 25, (host, i, "detail levels changed too much", changed));
@@ -49,6 +50,12 @@ return await Check.Run(async () =>
         {
             Check.Equal(0, (int)results[mode][Held]["uploadedBytes"]!);
             Check.Equal(0, Triangles(results[mode][Held], "shadow"));
+        }
+        // The GPU still tests plants that sway one by one. Whole blocks would bring those behind the camera in full detail.
+        if (!web)
+        {
+            double still = results["tuned"][..4].Average(r => Triangles(r, "color")), swaying = results["swaying"][..4].Average(r => Triangles(r, "color"));
+            Check.That(swaying < still * 1.1, (host, "swaying plants draw too many triangles", swaying, still));
         }
         foreach (var mode in modes)
         {

@@ -59,6 +59,8 @@ public partial class GpuHost
         public long Bytes;
         public int Stages;
         public bool Active, Late, StaticDraw;
+        /// <summary>The camera cannot see any instance, so the page needs no draw.</summary>
+        public bool Empty;
         // Instances that dissolve draw on their own, with programs that leave out pixels. They follow the others in
         // Instances and Attributes, and their arguments the first ones.
         public bool Blends;
@@ -165,9 +167,11 @@ public partial class GpuHost
         p[6] = new(eye, BitConverter.Int32BitsToSingle(batch.Mesh.IndexCount));
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
         p[7] = new(center, target.HasData ? 1 : page.Reaches != null ? 2 : 0);
-        p[8] = new(radius, page.Refine ? 1 : 0);
+        p[8] = new(radius, page.Refine ? 1 + page.Slack : 0);
         p[9] = new(late ? 1 : 0, page.BlockCount, pixelScale, pattern);
         p[10] = w;
+        // Coarse and fine levels of the same plants are often pages of their own, and most of them have nothing to show.
+        target.Empty = view == MainView && !page.MayShow(vp, new(camera.X, camera.Y, camera.Z), _lod);
         target.Projection = vp;
         target.Eye = eye;
         target.Revision++;
