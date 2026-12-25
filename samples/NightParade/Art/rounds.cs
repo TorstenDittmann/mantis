@@ -193,6 +193,20 @@ if (args is ["boat"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["hook"])
+{
+    // The boat hook: both hands, a lantern at the bow, a long thrust, and a pull that brings the boat to the pier.
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var w = new ProjectGame { Staged = "skiff:out@13" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var boat = MantisProject.Coast.Skiff.Of(w); var h = w.Hunter;
+    void Go(int ticks, PlayerButtons press = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(Held: press, Pressed: i == 0 ? press : 0)); } void Use(string id) => MantisProject.Coast.Skiff.Handles(w).First(x => x.Id == id).Use(w);
+    void At(System.Numerics.Vector3 to) { var d = to - h.Eyes; h.Yaw = Math.Atan2(-d.X, -d.Z); h.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)); }
+    Go(60); Use("skiff.hook"); Go(40); Is("the hook is in both hands, and the lantern hangs at the bow", h.Hook.Out && h.Lamp.Hung && Exact.Far(h.Lamp.At, h.Feet) > 2); Go(1, PlayerButtons.Fire); Is("the sword stays away", h.Act == Act.Ready && h.Hook.Does == Hooks.Thrusts); float reach = 0; for (int i = 0; i < 34; i++) { Go(1); if (h.Hook.Does != Hooks.Rests) reach = MathF.Max(reach, System.Numerics.Vector3.Distance(h.Eyes, h.Hook.Pole(h.Hook.Ticks).Tip)); }
+    Is($"it reaches {reach:F2} m", reach is > 2.3f and < 2.7f); Use("skiff.pull"); Go(16); Is("whoever pulls on the rope has laid it down first", !h.Hook.Out && boat.Pulling > 0 && !h.Lamp.Hung && h.Lamp.Yours); Go(60);
+    int pulls = 0; while (boat.Out > 4.0f && !boat.Tied && pulls++ < 60) { Use("skiff.pull"); Go(46); } Is($"{pulls} pulls on the rope bring it near, {boat.Out:F1} m", !boat.Tied); for (int i = 0; i < 90; i++) w.StepCommand(new(MoveY: 1)); 
+    Use("skiff.hook"); Go(40); int caught = 0, tries = 0; while (!boat.Tied && tries++ < 12) { At(MantisProject.Coast.Skiff.Post); for (int i = 0; i < 60; i++) { w.StepCommand(new(MoveY: i < 14 ? 1 : 0, Held: i == 0 ? PlayerButtons.Aim : 0, Pressed: i == 0 ? PlayerButtons.Aim : 0)); if (i == 20 && h.Hook.Has == "pier") caught++; } Console.WriteLine($"try {tries}: {h.Hook.Has} boat {boat.Out:F2} m, point {System.Numerics.Vector3.Distance(h.Hook.Pole(0).Tip, MantisProject.Coast.Skiff.Post):F2} m"); }
+    Is($"the hook brings it to the post in {tries} strokes, {caught} of them held", boat.Tied && caught > 0); Go(200); Use("skiff.out"); Go(60); Is("on the pier one has the sword and the lantern again, and the hook lies in the boat", !h.Hook.Out && h.Lamp.Yours && !boat.Aboard); Go(12, PlayerButtons.Fire); Is("and the sword cuts", h.Act != Act.Ready);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["slide"])
 {
     // Wet ground: a cut out of a run slides on and reaches further, a short stand before it takes that away, and a sidestep goes a little further.

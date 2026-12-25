@@ -224,7 +224,7 @@ public sealed partial class ProjectGame : MenuGame
         Choose();
 
         input = Hunter.Lamp.Tick(read ? default : input);
-        input = Hunter.Bow.Tick(read ? default : input);
+        input = Hunter.Bow.Tick(Hunter.Hook.Tick(read ? default : input));
         var skiff = Coast.Skiff.Of(this); skiff.Tick(this);
         Hunter.Tick(read ? default : Still(input)); skiff.Carry(this);
         if (!read && _down == 0) Hands(input);
