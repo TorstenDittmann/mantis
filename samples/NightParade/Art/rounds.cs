@@ -81,6 +81,38 @@ if (args is ["yunomori"])
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+if (args is ["gate"])
+{
+    Console.WriteLine($"front of the forty {MantisProject.Pass.Forty.Men[38].Feet}, last {MantisProject.Pass.Forty.New.Feet}");
+    // The shut gate, played through: he halts you, his fire goes out, the thread, the word, the way round, and the leaves.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var mid = MantisProject.Ground.On(Isle.Of("gatehouse").At);
+    ProjectGame Stands(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); return g; } string said = ""; int slow = 0;
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); string now = g.VoiceTicks > 0 ? g.Voice : ""; if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; } }
+    MantisProject.Handle? Hand(ProjectGame g, string id) => MantisProject.Pass.ShutGate.Handles(g).FirstOrDefault(h => h.Id == id);
+    void Use(ProjectGame g, string id) { var h = Hand(g, id); Is($"{id}: {h?.Text}", h != null); if (h == null) return; h.Use(g); Step(g, 1); if (g.LineTicks > 0) Console.WriteLine($"           {g.Line}"); }
+    var w = Stands("at:-890,-483,-85@9.5"); Step(w, 200); Is("he has halted me", w.Fact("gate.met") != ""); var body = w.Hunter;
+    for (int i = 0; i < 9; i++) { Use(w, "talk.guard"); Step(w, 260); } Use(w, "gate.spear"); Use(w, "gate.dents"); Step(w, 60); Use(w, "talk.guard"); Step(w, 300);
+    // Straight on along the road: the leaves hold.
+    body.Place(MantisProject.Pass.ShutGate.On(.5f, 5), MantisProject.Pass.ShutGate.On(0, -5) - MantisProject.Pass.ShutGate.On(0, 5)); for (int i = 0; i < 400; i++) w.StepCommand(new(0, 1)); Is($"the gate holds, {MantisProject.Exact.Far(body.Feet, mid):0.0} m", MantisProject.Exact.Far(body.Feet, mid) < 2.5f && body.Feet.X > mid.X);
+    // Round it as everybody goes.
+    void Round(ProjectGame g, bool out_) { var way = MantisProject.Pass.ShutGate.Past([mid]).ToArray(); if (!out_) Array.Reverse(way); g.Hunter.Place(way[0], way[1] - way[0]); int k = 1, t = 0; while (k < way.Length && t++ < 3000) { g.Hunter.Face(way[k] + new System.Numerics.Vector3(0, 1.5f, 0)); g.StepCommand(new(0, 1)); if (MantisProject.Exact.Far(g.Hunter.Feet, way[k]) < .6f) k++; string now = g.VoiceTicks > 0 ? g.Voice : ""; if (now != said && now != "") Console.WriteLine($"    {now}"); said = now; } Is($"the way round is free, {t / 60f:0} s", k == way.Length); slow = Math.Max(slow, t); }
+    Round(w, true); Step(w, 600); Is($"the dog has come too, {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0} m", MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet) < 5); Round(w, false); Step(w, 600);
+    foreach (bool wind in (bool[])[true, false])
+    {
+        var g = Stands("at:-893,-481,-80@14"); Step(g, 200); Use(g, "gate.snow"); int left = 0; while (Hand(g, "gate.thread") == null && left++ < 3000) Step(g, 1); int from = g.Tick; Console.WriteLine($"    he has put it down after {left / 60f:0} s"); Use(g, "gate.thread"); Step(g, 115); Is("the word is read", g.Fact("gate.word") == "1"); if (wind) Use(g, "gate.wind");
+        int back = 0; while (Hand(g, "talk.guard") == null && back++ < 6000) Step(g, 1); Is($"he is back after {(g.Tick - from) / 60f:0} s, and has {(wind ? "not " : "")}seen it", (g.Fact("gate.knows") == "") == wind); Use(g, "talk.guard"); Step(g, 200);
+        Use(g, "gate.say"); int t = 0; while (g.Fact("gate.end") == "" && t++ < 6000) Step(g, 1); Console.WriteLine($"    it opens after {t / 60f:0} s"); Step(g, 1300); Use(g, "talk.guard"); Is("no fire, no bar, nothing else is asked", MantisProject.Pass.ShutGate.Handles(g).Count() == 1);
+        g.Hunter.Place(MantisProject.Pass.ShutGate.On(.5f, 5), MantisProject.Pass.ShutGate.On(0, -5) - MantisProject.Pass.ShutGate.On(0, 5)); for (int i = 0; i < 400; i++) g.StepCommand(new(0, 1)); Is($"one walks through, {MantisProject.Exact.Far(g.Hunter.Feet, mid):0.0} m", g.Hunter.Feet.X < mid.X - 5);
+        if (wind) { g.Hour = 20; var forty = MantisProject.Pass.Forty.New.Feet; g.Hunter.Place(MantisProject.Ground.On(new(-1000, 0, -458)), new(-1, 0, 0)); Step(g, 60); g.Hunter.Place(MantisProject.Ground.On(forty + new System.Numerics.Vector3(-6, 0, 0)), new(1, 0, 0)); Step(g, 60); for (int i = 0; i < 3; i++) { Use(g, "talk.guard"); Step(g, 200); } }
+    }
+    return bad;
+}
+if (args is ["site", _])
+{
+    // The land around a place: how high it is above its middle every four metres, seen from above with north up, and the road through it.
+    var place = MantisProject.Island.Isle.Of(args[1]); float o = MantisProject.Ground.Height(place.At.X, place.At.Z); for (int z = -28; z <= 28; z += 4) Console.WriteLine($"{z,4} " + string.Join("", Enumerable.Range(-8, 17).Select(i => { float x = place.At.X + i * 4, y = place.At.Z + z; return $"{MantisProject.Ground.Height(x, y) - o,6:0.0}{(MantisProject.Island.Isle.RoadOff(x, y) < 2.2f ? "#" : " ")}"; }))); Console.WriteLine("     " + string.Join("", Enumerable.Range(-8, 17).Select(i => $"{i * 4,6} ")));
+    foreach (var bed in MantisProject.Island.Isle.Beds) foreach (var q in bed) if (MantisProject.Exact.Far(new(q.X, 0, q.Z), new(place.At.X, 0, place.At.Z)) < 34) Console.Write($"({q.X - place.At.X:0.0} {q.Z - place.At.Z:0.0} {q.Y - o:0.0}) "); Console.WriteLine(); return 0;
+}
 if (args is ["water", "ticks"])
 {
     // For pictures: at which tick of the recorded run (NIGHT_STAGE) she does what, and where the two stand in the yard.

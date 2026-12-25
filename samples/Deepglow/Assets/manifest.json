@@ -92,9 +92,9 @@
     "surfaces": "Prepared/b9330f6982311266501fc2e5edf49d0211aed0eb2f05bf361cf06412af7cc69c.glb"
   },
   "surfaces": {
-    "cap": "Prepared/57bd77cb0bf7e7a4d6fb6793194e9ae7bf3c0a19cc9a5199bcd2a927ba8920d4.surface",
-    "cave": "Prepared/fd56827593a56dd9a341596b5e483944695dbdba7b6ac260256479b45803fc0e.surface",
-    "crystal": "Prepared/2cae743f4b15a32f340ed0829059ba26934df2ed07738b3d5dc360274e818ecb.surface",
-    "timber": "Prepared/c247b3f8d2c5cfe3c896b5241910b808defc26bed1ca91e2b35864f56be325ce.surface"
+    "cap": "Prepared/de971f45059ee5b6ab77e56e405c3861deee0d17c291daa3b9ed028f4c5a7565.surface",
+    "cave": "Prepared/2df7b2b72d20d96becba0696d2ad2575dc96eaaa503dede044f0108c7693c29b.surface",
+    "crystal": "Prepared/b5079d08bd99e2e2ba99728656730e1a8a71584debf2776080aa578e549962fb.surface",
+    "timber": "Prepared/8843362bb973d7d6652a917a1da6fffe8c1bb79c72defa34efdeb97d2e76d4c2.surface"
   }
 }

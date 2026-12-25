@@ -90,11 +90,16 @@ public static unsafe partial class Api
                 continue;
             }
             // The warm-up may have finished it since, or be at it now.
-            if (KeyOf(next) is { } key && (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key)))
+            if (KeyOf(next) is { } key)
             {
-                if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
-                else Build(next.Pipeline, next.Fragment, next.Vertex);
-                continue;
+                if (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key))
+                {
+                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
+                    else Build(next.Pipeline, next.Fragment, next.Vertex);
+                    continue;
+                }
+                // The warm-up has not come to it. Leave it out there, or it would build a second time.
+                owner.Cache.Served.Add(key);
             }
             var planned = new PipelineJob(next.Pipeline, next.Fragment, next.Vertex, Layouts(next.Pipeline, next.Fragment, next.Vertex));
             builder.Planned.Add(next, planned);
