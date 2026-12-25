@@ -21,18 +21,31 @@ internal static class Blood
     {
         // It leaves the coat on the side that you see, with the steel and a little toward you. A blade that is shaken throws it where it goes.
         var seen = Vector3.Normalize(eye - b.At); bool cut = b.Force >= 3; var way0 = cut ? Vector3.Normalize(b.Way with { Y = MathF.Max(b.Way.Y, -.15f) } + seen * .55f + new Vector3(0, .35f, 0)) : b.Way; var from = cut ? b.At + seen * .11f : b.At;
-        int n = b.Force < 3 ? 34 : b.Heavy ? 150 : 95; var all = new One[n]; float hard = 1 + b.Force * .05f;
+        int n = b.Force < 3 ? 26 : b.Heavy ? 120 : 76; var all = new One[n]; float hard = 1 + b.Force * .05f; var lift = Vector3.Normalize(Vector3.UnitY + seen * .5f);
         for (int i = 0; i < n; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, i, k) & 0xffff) / 65535f;
-            var round = new Vector3(R(1) * 2 - 1, R(2) * 2 - 1, R(3) * 2 - 1); float quick = R(4);
-            // Most follows the steel in a thin fan. The rest wells out and falls close by.
-            var way = i % 4 == 0 ? round * .9f + new Vector3(0, .5f, 0) : way0 * (1.4f + 5.2f * quick * quick) * hard + round * (.35f + .7f * quick) + new Vector3(0, 1.1f * R(5), 0);
-            // A few long ribbons lead.
-            if (i % 9 == 1) { all[i] = Fall(from + round * .015f, way0 * (2.2f + 2.6f * quick) * hard + round * .45f + new Vector3(0, .5f + .9f * R(5), 0), .0058f + .0042f * R(6), R(8)); continue; }
-            float size = i % 4 == 0 ? .0022f + .0042f * R(6) * R(7) : .0013f + .0046f * R(6) * R(7); all[i] = Fall(from + round * .02f, way, size, R(8));
+            var round = new Vector3(R(1) * 2 - 1, R(2) * 2 - 1, R(3) * 2 - 1); float quick = R(4), large = R(6) * R(7);
+            // Most tears off the sheet, each on its own arc, and the large drops are slow. The rest wells out and falls close by.
+            var way = i % 4 == 0 ? round * .7f + new Vector3(0, .4f, 0) : Vector3.Normalize(way0 + lift * (cut ? .9f * R(5) : 0) + round * .22f) * ((.9f + 4.4f * quick * quick) * hard * (1 - .55f * large)) + round * .25f;
+            all[i] = Fall(from + round * .02f, way, (.0017f + .0088f * large), R(8));
         }
         return all;
+    }
+
+    // In the first moment it is one sheet that hangs on the edge of the blade. It opens like a fan, thins, and is torn into strands.
+    private const float Torn = .10f;
+    private static void Sheet(List<Instance> fly, Landed b, Vector3 eye, float t, Vector4 red)
+    {
+        var seen = Vector3.Normalize(eye - b.At); var way = Vector3.Normalize(b.Way with { Y = MathF.Max(b.Way.Y, -.15f) } + seen * .35f); var up = Vector3.Normalize(Vector3.UnitY + seen * .5f); up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var flat = Vector3.Cross(way, up);
+        const int Pieces = 26; float torn = t / Torn, open = b.Heavy ? 1.25f : 1;
+        for (int i = 0; i < Pieces; i++)
+        {
+            float R(int k) => (SeededNoise.Hash((int)b.Tick, 900 + i, k) & 0xffff) / 65535f;
+            float turn = (i / (Pieces - 1f) * .95f - .12f) * open + .05f * (R(1) - .5f); var (sin, cos) = MathF.SinCos(turn); var dir = way * cos + up * sin; float far = .03f + (1.1f + 3.2f * R(2) * R(4)) * t, half = far * (.55f - .35f * torn);
+            float wide = (far * .95f * open / Pieces * (.7f + .9f * R(5)) + .0025f) * MathF.Max(.04f, 1 - torn * (.7f + .6f * R(3))); var side = Vector3.Cross(flat, dir); var at = b.At + seen * .10f + dir * (far * (.60f + .40f * torn)) - new Vector3(0, 4.9f * t * t, 0);
+            fly.Add(new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, dir.X * half, dir.Y * half, dir.Z * half, 0, flat.X * .0016f, flat.Y * .0016f, flat.Z * .0016f, 0, at.X, at.Y, at.Z, 1), red));
+        }
     }
 
     // Where it meets the ground.
@@ -45,21 +58,22 @@ internal static class Blood
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.125f, .0050f, .0042f, 1);
+        var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.055f, .0024f, .0021f, 1);
         foreach (var b in game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows)
         {
             if (b.Dry) continue; float t = (game.Tick - b.Tick + canvas.Blend) / 60; if (t < 0 || t * 60 > Lies) continue;
             if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b, game.Hunter.Eyes); }
+            if (t < Torn && b.Force >= 3) Sheet(fly, b, game.Hunter.Eyes, t, red);
             foreach (var d in all)
                 if (t < d.Lands)
                 {
-                    var now = d.Way - new Vector3(0, 9.8f * t, 0); float speed = now.Length(), length = d.Size * (1.2f + MathF.Min(9, speed * 1.5f)), thin = d.Size * .72f / MathF.Sqrt(1 + speed * .45f);
+                    var now = d.Way - new Vector3(0, 9.8f * t, 0); float speed = now.Length(), length = d.Size * (1.1f + MathF.Min(2.6f, speed * .55f)), thin = d.Size * .80f / MathF.Sqrt(1 + speed * .16f);
                     fly.Add(new(Matrix4x4.CreateScale(thin, length, thin) * Canvas.Upright(now / MathF.Max(speed, .01f)) * Matrix4x4.CreateTranslation(d.From + d.Way * t - new Vector3(0, 4.9f * t * t, 0)), red));
                 }
                 else
                 {
                     float wide = d.Size * 3.4f * MathF.Min(1, .5f + (t - d.Lands) * 6), old = MathF.Min(1, (t - d.Lands) / 20);
-                    lie.Add(new(Matrix4x4.CreateScale(wide * 1.5f, .0035f, wide) * Matrix4x4.CreateRotationY(d.Turn) * Canvas.Upright(d.Up) * Matrix4x4.CreateTranslation(d.Rest), red with { X = .085f - .055f * old }));
+                    lie.Add(new(Matrix4x4.CreateScale(wide * 1.5f, .0035f, wide) * Matrix4x4.CreateRotationY(d.Turn) * Canvas.Upright(d.Up) * Matrix4x4.CreateTranslation(d.Rest), red with { X = .050f - .028f * old }));
                 }
         }
         if (fly.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. fly]) { Id = "blood" }); if (lie.Count > 0) canvas.Scene.Batches.Add(new(Spot, [.. lie]) { Id = "spots" });
