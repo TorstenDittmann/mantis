@@ -32,6 +32,8 @@ void surface(inout Surface s, SurfaceInput i) {
     a.rgb = mix(vec3(dot(a.rgb, vec3(.35, .5, .15))) * vec3(1.35, .98, .66), a.rgb, .55); a.rgb *= mix(vec3(.95, .90, .86), vec3(1.75, 1.55, 1.35), wide); // What fell this year is rust, what fell before it is black earth, and the wind sorts both.
     float fresh = smoothstep(.42, .66, cloud(p.xz * .62 + 11.)), humus = smoothstep(.56, .74, cloud(p.xz * .47 + 23.)); a.rgb *= mix(vec3(1.), vec3(1.28, 1.05, .84), fresh) * (1. - .22 * humus * (1. - fresh));
     b.rgb *= mix(vec3(.62, .72, .55), vec3(1.10, 1.05, .72), fine);
+    // On the dark mountain no maple grows and nothing turns red: its earth is ash, and the needles on it are grey.
+    float ash = (1. - smoothstep(.028, .046, max(i.color.r, max(i.color.g, i.color.b)) - min(i.color.r, min(i.color.g, i.color.b)))) * i.color.a;
     s.baseColor = a.rgb * blend.x + b.rgb * blend.y + e.rgb * blend.z + d.rgb * blend.w;
     float high = dot(blend, vec4(a.a, b.a, .55 + e.a, d.a));
     vec3 laid = vec3(0.); float hides = 0.;
@@ -51,19 +53,20 @@ void surface(inout Surface s, SurfaceInput i) {
         if (floor_ > .01) {
             float blur = away * .0011, heap = smoothstep(.30, .62, cloud(p.xz * .9 + 41.) + .25 * (fine - .5)); vec2 g = p.xz, k = turned(g) + 3.7;
             // Needles in three layers, the lower ones darker, and here and there a leaf of last year over them.
-            vec4 n1 = needle(g, .058, blur), n2 = needle(k, .047, blur), n3 = needle(turned(k) + 9.1, .066, blur), l1 = leaf(k * 1. + 1.3, .155, blur), l2 = leaf(turned(k) + 5.2, .21, blur);
+            vec4 n1 = needle(g, .058, blur), n2 = needle(k, .047, blur), n3 = needle(turned(k) + 9.1, .066, blur), l1 = leaf(k * 1. + 1.3, .155, blur), l2 = leaf(turned(k) + 5.2, .21, blur); l1.z *= 1. - ash; l2.z *= 1. - ash;
             float thick = floor_ * mix(.55, 1., heap); vec3 old = mix(vec3(.105, .050, .022), vec3(.36, .185, .078), n1.w);
             float c3 = n3.z * thick * .75, c2 = n2.z * thick * .9, c1 = n1.z * thick; laid = mix(vec3(.060, .030, .015), mix(vec3(.12, .055, .022), vec3(.27, .135, .055), n2.w), c2); laid = mix(laid, old, c1); hides = 1. - (1. - c3) * (1. - c2) * (1. - c1);
             lean = mix(mix(lean, n2.xy * .5, c2), n1.xy * .6, c1);
             float o = l1.z * floor_ * smoothstep(.42, .60, cloud(p.xz * .7 + 13.)), u = l2.z * floor_ * smoothstep(.46, .62, cloud(p.xz * .55 + 29.)); laid = mix(laid, mix(vec3(.085, .032, .014), vec3(.30, .105, .035), l1.w) * (.8 + .4 * grain), o); laid = mix(laid, mix(vec3(.11, .060, .030), vec3(.22, .115, .045), l2.w) * (.8 + .4 * grain), u); hides = 1. - (1. - hides) * (1. - o) * (1. - u);
             lean = mix(mix(lean, l1.xy * .55, o), l2.xy * .55, u); high = mix(high, .85, max(max(c1, o), u) * .7);
         }
+        laid = mix(laid, vec3(dot(laid, vec3(.4, .5, .1))) * vec3(1.02, 1., .90), .75 * ash);
         s.normal = normalize(i.normal - (1. - far) * vec3(lean.x + swell.x + dent.x * blend.z, 0., lean.y + swell.y + dent.y * blend.z));
     }
     // Steep ground is bare rock, with moss in its hollows.
     float steep = smoothstep(.80, .66, i.normal.y + .20 * (wide - .5) + .10 * (fine - .5));
     if (steep > 0.) {
-        vec3 w = abs(i.normal); w.y *= .4; w /= w.x + w.y + w.z; vec4 r = texture(rock, p.zy / 3.4) * w.x + texture(rock, p.xz / 3.4) * w.y + texture(rock, p.xy / 3.4) * w.z; r.rgb *= vec3(.80, .72, .60) * mix(.55, 1.2, cloud(vec2(p.x + p.z, p.y * .35) * .35));
+        vec3 w = abs(i.normal); w.y *= .4; w /= w.x + w.y + w.z; vec4 r = texture(rock, p.zy / 3.4) * w.x + texture(rock, p.xz / 3.4) * w.y + texture(rock, p.xy / 3.4) * w.z; r.rgb *= vec3(.80, .72, .60) * mix(.55, 1.2, cloud(vec2(p.x + p.z, p.y * .35) * .35)) * mix(vec3(1.), vec3(.36, .39, .42), ash);
         steep = clamp(steep + (r.a - high) * steep * (1. - steep) * 3., 0., 1.); s.baseColor = mix(s.baseColor, mix(r.rgb, b.rgb * .8, smoothstep(.45, .7, fine * .6 + (1. - r.a) * .5)), steep); high = mix(high, r.a, steep);
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.

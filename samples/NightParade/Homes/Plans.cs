@@ -17,6 +17,7 @@ internal static class Plans
         ["ridge"] = Ridge.Solids,
         ["wolves"] = Pass.Wolves.Solids,
         ["tunnel"] = Pass.Tunnel.Solids,
+        ["hermit"] = Mountain.Hermit.Solids,
         ["foxgate"] = FoxGate.Solids,
         ["charcoal"] = Great.Charcoal.Solids,
         ["snowmen"] = Pass.Forty.Solids,

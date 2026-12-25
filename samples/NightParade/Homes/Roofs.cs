@@ -79,9 +79,10 @@ internal sealed class ThatchRoof
     {
         maker.Sheet(Looks.Ends, (u, v) =>
         {
-            var p = line(u); float t = Abs(u * 2 - 1), turn = v * v; var side = new Vector3(out_.Z, 0, out_.X) * (Sign(u * 2 - 1) * Exp(-(1 - t) * length / 2 / .3f) * In * .7f);
+            // The first row lies under the straw, or one would see the sky between the two at a corner.
+            var p = line(u); bool under = v <= 0; v = Max(0, (v * 8 - 1) / 7); if (under) return p - out_ * .14f - Vector3.UnitY * .01f; float t = Abs(u * 2 - 1), turn = v * v; var side = new Vector3(out_.Z, 0, out_.X) * (Sign(u * 2 - 1) * Exp(-(1 - t) * length / 2 / .3f) * In * .7f);
             return p + new Vector3(0, -Thick * Sin(v * PI / 2) - .01f, 0) - out_ * (In * turn - .035f * Sin(PI * v)) - new Vector3(Abs(side.X) * Sign(p.X), 0, Abs(side.Z) * Sign(p.Z)) * turn + out_ * .012f * Maker.Wave(u * length * 4, v * 3, 12);
-        }, steps, 7, out_ - Vector3.UnitY * .3f, (u, v) => new(u * length, v * (Thick + .1f)), (u, v) => new(new Vector3(1.05f, 1, .92f) * (v < .1f ? .62f : 1 - .35f * v), 1));
+        }, steps, 8, out_ - Vector3.UnitY * .3f, (u, v) => new(u * length, v * (Thick + .1f)), (u, v) => new(new Vector3(1.05f, 1, .92f) * (v < .1f ? .62f : 1 - .35f * v), 1));
     }
 
     private void RidgeOn(Maker m, Maker fine)

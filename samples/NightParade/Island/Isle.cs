@@ -34,7 +34,7 @@ internal static class Isle
         [new(-1478, 577), new(-1530, 420), new(-1560, 260), new(-1540, 90), new(-1570, -80), new(-1478, -282)],
         [new(-1478, -282), new(-1370, -210), new(-1267, -127)],
         // The way up the dark mountain, from the south.
-        [new(-780, 600), new(-800, 480), new(-730, 380), new(-820, 300), new(-740, 230), new(-774, 150)]
+        [new(-780, 600), new(-800, 480), new(-732, 434), new(-812, 392), new(-728, 350), new(-820, 300), new(-734, 264), new(-814, 226), new(-774, 150)]
     ];
 
     public static readonly Place[] Places =
@@ -178,8 +178,13 @@ internal static class Isle
                 }
             }
             _bed.Add(new(line[^1].X, MathF.Max(Sea + 1.2f, Flatted(line[^1].X, line[^1].Y)), line[^1].Y));
+            // On the dark mountain the road stays level where something stands. The slopes begin behind it.
+            void Hold() { foreach (var (at, radius, _) in Flats.Value) if (Far(at, Middle) < 420) for (int i = 0; i < _bed.Count; i++) if (Far(at, _bed[i]) < radius * .62f) _bed[i] = _bed[i] with { Y = at.Y }; }
             for (int round = 0; round < 14; round++)
+            {
                 for (int i = 1; i + 1 < _bed.Count; i++) _bed[i] = _bed[i] with { Y = (_bed[i - 1].Y + _bed[i].Y * 2 + _bed[i + 1].Y) / 4 };
+                Hold();
+            }
             // No road is steeper than a body with a load can walk.
             for (int round = 0; round < 40; round++)
                 for (int i = 0; i + 1 < _bed.Count; i++)
@@ -189,6 +194,7 @@ internal static class Isle
                     float half = (rise > 0 ? over : -over) / 2;
                     _bed[i] = _bed[i] with { Y = _bed[i].Y + half }; _bed[i + 1] = _bed[i + 1] with { Y = _bed[i + 1].Y - half };
                 }
+            Hold();
             _low = new(_bed.Min(p => p.X) - 24, _bed.Min(p => p.Z) - 24); _high = new(_bed.Max(p => p.X) + 24, _bed.Max(p => p.Z) + 24);
         }
         public (float Off, float Height) Near(float x, float z)
