@@ -29,7 +29,7 @@ internal sealed class Limbs
     /// <summary>From 0 to 1, how far the hands are above the head. Then the elbows go out to the sides and the shoulders up, and the arms are where they do not hide what one strikes at.</summary>
     public float Over;
     /// <summary>The hands come down from above the head. The elbows then hang under them and not beside them, or the arms would shut the view in the moment of the blow.</summary>
-    public bool Falls;
+    public float Falls;
     /// <summary>From 0 for a left hand on the grip to 1 for one that has let go and hangs at the hip, out of sight.</summary>
     public float Off;
     /// <summary>What the left hand does instead of holding the grip, seen in its mirror, and how much of it does that.</summary>
@@ -116,13 +116,13 @@ internal sealed class Limbs
     private static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z);
 
     // Two bones from the shoulder to the wrist, and then the fingers.
-    private static void Bend(Side side, Vector3 at, Quaternion turn, Vector3 shoulder, float over = 0, bool falls = false)
+    private static void Bend(Side side, Vector3 at, Quaternion turn, Vector3 shoulder, float over = 0, float falls = 0)
     {
         var wrist = at - Vector3.Transform(Palm, turn); var way = wrist - shoulder; float far = way.Length();
         // The shoulder follows a far reach.
         if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); }
         if (far < .16f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.16f - far); way = wrist - shoulder; far = way.Length(); }
-        way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); float raised = falls ? 0 : Math.Clamp((wrist.Y + .08f) / .28f, 0, 1); var pole = Vector3.Lerp(new(.55f, -1, .25f), new(1.5f, -.25f, -.1f), raised) - hand * .55f; pole = Vector3.Lerp(pole, new(1.8f, .10f, .45f), over); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+        way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); float raised = (1 - falls) * Math.Clamp((wrist.Y + .08f) / .28f, 0, 1); var pole = Vector3.Lerp(new(.55f, -1, .25f), new(1.5f, -.25f, -.1f), raised) - hand * .55f; pole = Vector3.Lerp(pole, new(1.8f, .10f, .45f), over); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
         float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a));
         // The elbow swings around the line from shoulder to wrist to where the wrist has to bend least, but not far from where it hangs.
         var across = Vector3.Cross(way, pole); float Cost(float s) { var (sin, cos) = MathF.SinCos(s); var f = Vector3.Normalize(wrist - shoulder - way * a - (pole * cos + across * sin) * h); float bent = MathF.Acos(Math.Clamp(Vector3.Dot(f, hand), -1, 1)); return bent * bent + 4 * MathF.Max(0, bent - .9f) * MathF.Max(0, bent - .9f) + (.22f + 6 * over) * s * s; }
@@ -155,7 +155,7 @@ internal sealed class Limbs
     public void Rods(Scene scene, in Matrix4x4 eyes, Vector3 rightRod, Vector3 leftRod, float radius)
     {
         // The palm lies behind the rod, the fingers go round it from the back, and the thumb stays in front. No two hands hold a thing alike.
-        const float Reach = .012f; float off = radius + .004f; _rods ??= new float[2][];
+        const float Reach = .012f; float off = radius + .004f;
         void Take(Side hand, int which, Vector3 rod, Vector3 back, Vector3 fingers)
         {
             back = Vector3.Normalize(back); fingers = Vector3.Normalize(fingers - back * Vector3.Dot(back, fingers));
@@ -166,7 +166,7 @@ internal sealed class Limbs
         // Only the light one reads by falls on them, and not the lantern at the hip.
         _reads = true; Add(scene, _right, eyes, false, true); Add(scene, _left, Mirror * eyes, true, true); _reads = false;
     }
-    private bool _reads; private float[]?[]? _rods;
+    private bool _reads; private static readonly float[]?[] _rods = new float[2][];
 
     /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>
     public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Curls.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }

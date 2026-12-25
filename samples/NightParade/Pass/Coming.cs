@@ -1,0 +1,26 @@
+using System.Numerics;
+using MantisProject.Hounds;
+using MantisProject.Island;
+
+namespace MantisProject.Pass;
+
+/// <summary>
+/// Yunomori has eleven houses, a yard and two rooms, and to make them takes more than a second. Nobody who starts the game shall wait for that, and nobody who
+/// walks there shall stand still. So they are made while one is still some minutes away: beside the game on a computer, and one part in every few pictures in a browser.
+/// </summary>
+internal static class Coming
+{
+    private const float Far = 420;
+    private static IEnumerator<Action>? _parts; private static bool _asked; private static int _pictures;
+    private static IEnumerable<Action> All() { yield return Fishing.Ahead; foreach (var part in Yunomori.Parts()) yield return part; }
+
+    public static void Come(Canvas canvas)
+    {
+        if (!_asked)
+        {
+            float far = MathF.Min(Vector3.Distance(canvas.Eye, Ground.On(Isle.Of("yunomori").At)), Vector3.Distance(canvas.Eye, Tarn.Middle)); if (far > Far) return;
+            _asked = true; if (!OperatingSystem.IsBrowser()) { Task.Run(() => { foreach (var part in All()) part(); }); return; } _parts = All().GetEnumerator();
+        }
+        if (_parts == null || ++_pictures % 4 != 0) return; if (_parts.MoveNext()) _parts.Current(); else _parts = null;
+    }
+}

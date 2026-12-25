@@ -11,13 +11,16 @@ internal static class Arms
     private static readonly Limbs Limbs = new(); private static (float Wet, float At) _soaked;
     private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(6.5f, 4.8f, 2.6f)));
 
+    /// <summary>Close the hands once around everything they hold.</summary>
+    public static void Grips() { Limbs.Around(default, Vector3.UnitY, Vector3.UnitX); Limbs.Around(default, Vector3.UnitY, Vector3.UnitX, .0125f); new Limbs().Rods(new Scene(), Matrix4x4.Identity, new(.3f, -.1f, -.4f), new(-.3f, -.1f, -.4f), Scroll.Roll); }
+
     public static void Draw(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
         var h = game.Hunter; float blend = canvas.Blend, time = canvas.Time;
         var c = Carry.Between(h.SwordBefore, h.Sword, blend);
         var g = h.Gait.Now; var b = h.Gait.Before;
         float way = float.Lerp(b.Way, g.Way, blend), pace = MathF.Min(1, float.Lerp(b.Pace, g.Pace, blend) / Hunter.Run), late = float.Lerp(b.Late, g.Late, blend), low = float.Lerp(b.Low, g.Low, blend), lean = float.Lerp(b.Lean, g.Lean, blend);
-        float free = Free(h, blend), step = way * MathF.PI / (pace > .7f ? 1.35f : .85f), breath = MathF.Sin(time * 1.7f);
+        var poise = Poise.Between(h.PoiseBefore, h.Poise, blend); float free = poise.Free, step = way * MathF.PI / (pace > .7f ? 1.35f : .85f), breath = MathF.Sin(time * 1.7f);
         // Breath, steps and turns.
         var move = new Vector3(.010f * pace * MathF.Sin(step) - late * .30f, .0035f * breath - .016f * pace * MathF.Abs(MathF.Sin(step)) - low * .25f - .05f * MathF.Abs(lean), .008f * pace * MathF.Cos(step * 2)) * free;
         var turn = new Vector3(-late * .9f + .012f * pace * MathF.Sin(step) + .10f * lean, .006f * MathF.Sin(time * 1.7f - .6f) - low * .8f, 0) * free;
@@ -25,7 +28,7 @@ internal static class Arms
         // Steel that meets a body shudders in the hands.
         if (h.Blows.Count > 0 && game.Tick - h.Blows[^1].Tick + canvas.Turns is >= 0 and < 16 and var since)
         {
-            float shock = MathF.Exp(-since / 4) * (h.Blows[^1].Heavy ? 1.5f : 1), s = MathF.Sin(since * 2.4f) * shock;
+            float shock = MathF.Exp(-since / 4) * (h.Blows[^1].Heavy ? 1.5f : 1), s = MathF.Sin(since * 2.4f) * shock; shock *= MathF.Min(1, since * .8f);
             c = Carry.Upright(new(c.Hilt + new Vector3(.004f * s, .003f * s, -.012f * shock), c.Point + new Vector3(0, .018f * s, 0) + c.Edge * (-.014f * s), c.Edge));
         }
         if (h.Act == Act.Stuck) c = Carry.Upright(c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 67), MathF.Sin(time * 79), 0) * .0022f, Point = c.Point + new Vector3(MathF.Sin(time * 53), MathF.Cos(time * 61), 0) * .004f });
@@ -33,11 +36,11 @@ internal static class Arms
         if (Pass.Cold.Seen(game, blend) is > .3f and var ice && h.Act != Act.Cut) { float fit = ice * (.35f + .65f * MathF.Pow(MathF.Abs(MathF.Sin(time * .83f)), 3)); c = Carry.Upright(c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 58), MathF.Sin(time * 71), 0) * (.0011f * fit), Point = c.Point + new Vector3(MathF.Sin(time * 49), MathF.Cos(time * 63), 0) * (.0022f * fit) }); }
         // A blow that is held makes the hands tremble.
         if (h.Act == Act.Draw && h.Heavy) c = c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 71), MathF.Sin(time * 83), 0) * .0014f };
-        Limbs.Twist = Math.Clamp((.10f - c.Hilt.X) * 1.15f, -.45f, .55f); bool falls = h.Act == Act.Cut && h.Way == Way.Down; float lift = falls ? 0 : Math.Clamp((c.Hilt.Y + .06f) / .28f, 0, 1); Limbs.Shoulders = new(0, -.235f + .003f * breath + .10f * lift, .10f - .05f * MathF.Max(0, c.Hilt.Z - .5f) - .10f * lift);
-        float high = Math.Clamp((c.Hilt.Y - .02f) / .16f, 0, 1); Limbs.Falls = falls; high *= high * (3 - 2 * high); Limbs.Over = high;
+        Limbs.Twist = Math.Clamp((.10f - c.Hilt.X) * 1.15f, -.45f, .55f); float lift = (1 - poise.Falls) * Math.Clamp((c.Hilt.Y + .06f) / .28f, 0, 1); Limbs.Shoulders = new(0, -.235f + .003f * breath + .10f * lift, .10f - .05f * MathF.Max(0, c.Hilt.Z - .5f) - .10f * lift);
+        float high = Math.Clamp((c.Hilt.Y - .02f) / .16f, 0, 1); Limbs.Falls = poise.Falls; high *= high * (3 - 2 * high); Limbs.Over = high;
         // They go up a little higher than the rules have them, out of the picture, since nothing is hit up there.
         c = c with { Hilt = c.Hilt + new Vector3(0, .17f, -.12f) * high };
-        Limbs.Wring = h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
+        Limbs.Wring = poise.Wring;
         Limbs.Time = time;
         // Who went under is wet to the shoulders, and hemp needs a minute and a half to dry.
         float since_ = time - _soaked.At; if (since_ is < 0 or > 1) since_ = 0; _soaked = (MathF.Max(0, h.Wet > .5f && h.Act is Act.Down or Act.Held or Act.Thrown ? 1 : _soaked.Wet - since_ / 90), time); Limbs.Wet = _soaked.Wet;
@@ -59,20 +62,21 @@ internal static class Arms
         if (h.Seated && (h.Low < .6f || game.Running is Great.Offering)) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
         // The hunt knows a head only as a capsule. The steel is seen where the skin of the face really is, a little way in.
-        if (h.Inside && Limbs.Goes > 0 && Skin(game, h, blend) is { } skin)
+        if (poise.Flesh > 0 && h.Goes > 0 && h.Way != Way.Thrust && Skin(game, h, blend) is { } skin)
         {
             // The hands come from the right and a little from below, so that the steel crosses the face and does not run through it.
             var d = skin - eye; var at = new Vector3(Vector3.Dot(d, right), Vector3.Dot(d, up), Vector3.Dot(d, front)); const float Seen = .60f;
-            if (at.Z is > .15f and < 1.5f)
+            float lies = poise.Flesh * Math.Clamp((at.Z - .15f) * 12, 0, 1) * Math.Clamp((1.5f - at.Z) * 5, 0, 1); lies *= lies * (3 - 2 * lies);
+            if (lies > 0)
             {
                 var to = -Vector3.Normalize(new Vector3(.86f, -.34f, 0) - Vector3.Normalize(at) * .50f); var hilt = at - to * Seen;
                 // The arms reach only so far. What is further away has less of the blade in it.
                 var arm = new Vector3(.16f, -.28f, 0); var from = hilt - arm; if (from.Length() > .62f) hilt = arm + Vector3.Normalize(from) * .62f; float far = Vector3.Distance(at, hilt);
                 if (far > Strokes.Long - .06f) { hilt = at + (hilt - at) * ((Strokes.Long - .06f) / far); far = Strokes.Long - .06f; }
-                c = Carry.Upright(new(hilt, at - hilt, new(-.25f, -.35f, .90f))); (Limbs.Goes, Limbs.Flesh) = (far + .05f, true);
+                c = Carry.Between(c, Carry.Upright(new(hilt, at - hilt, new(-.25f, -.35f, .90f))), lies); if (h.Inside) (Limbs.Goes, Limbs.Flesh) = (far + .05f, true);
             }
         }
-        Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
+        Limbs.Off = float.Lerp(h.LooseBefore, h.Loose, blend);
         float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend) ?? Pass.Cold.Hand(game, blend, time);
         Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
@@ -129,26 +133,23 @@ internal static class Arms
         scene.Batches.Add(new(Rod, [new(at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "rod" }); scene.Batches.Add(new(Tip, [new(Matrix4x4.CreateTranslation(0, Stick, 0) * at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "rod-tip" });
     }
 
-    /// <summary>How much of what only the picture does is shown: nothing while the blade cuts.</summary>
-    private static float Free(Hunter h, float blend) => h.Act switch { Act.Cut or Act.Down or Act.Stuck => 0, Act.Draw => MathF.Max(0, 1 - (h.Ticks + blend) / 6), Act.Recover => MathF.Min(1, (h.Ticks + blend) / 16), _ => 1 };
-
-    /// <summary>The head follows a blow a little.</summary>
     /// <summary>Where the blade opened the bare face of the ape, on the skin as it is drawn.</summary>
     private static Vector3? Skin(ProjectGame game, Hunter h, float blend)
     {
-        if (!game.Ape.Here || h.Blows is not [.., { } blow]) return null; Vector3? best = null; float near = .80f; var motion = game.Ape.Motion;
-        foreach (var cut in motion.Cuts)
+        if (!game.Ape.Here || h.Blows is not [.., { } blow]) return null; var motion = game.Ape.Motion;
+        // The nearest one, chosen once for each blow. While the head turns another one may come nearer, and the steel must not leap to it.
+        if (_wound.Blow != blow.Tick || _wound.Cut is { } old && !motion.Cuts.Contains(old))
         {
-            if (cut.Bone != Great.ApeBones.Skull) continue; var (a, b) = (cut.Now(motion.Was, default), cut.Now(motion.Now, default)); var now = new Vector3(b.X, b.Y, b.Z); float far = Vector3.Distance(now, blow.At);
-            if (far < near) (near, best) = (far, Vector3.Lerp(new(a.X, a.Y, a.Z), now, blend));
+            _wound = (blow.Tick, null); float near = .80f;
+            foreach (var cut in motion.Cuts) { if (cut.Bone != Great.ApeBones.Skull) continue; var b = cut.Now(motion.Now, default); float far = Vector3.Distance(new(b.X, b.Y, b.Z), blow.At); if (far < near) (near, _wound.Cut) = (far, cut); }
         }
-        return best;
+        if (_wound.Cut is not { } it) return null; var (was, now) = (it.Now(motion.Was, default), it.Now(motion.Now, default)); return Vector3.Lerp(new(was.X, was.Y, was.Z), new(now.X, now.Y, now.Z), blend);
     }
+    private static (long Blow, Great.ApeMotion.Gash? Cut) _wound;
+    /// <summary>The head follows a blow a little.</summary>
     public static float Roll(Hunter h, float blend)
     {
-        float side = h.Way switch { Way.Right => 1, Way.Left => -1, _ => 0 } * (h.Heavy ? 1.6f : 1), t = h.Ticks + blend;
-        float cut = h.Act switch { Act.Draw => -.35f * MathF.Min(1, t / 9), Act.Cut => -.35f + 1.35f * MathF.Min(1, t / 7), Act.Recover => MathF.Exp(-t / 5), _ => 0 };
-        return side * cut * .020f + float.Lerp(h.Gait.Before.Lean, h.Gait.Now.Lean, blend) * .035f;
+        return float.Lerp(h.PoiseBefore.Roll, h.Poise.Roll, blend) * .020f + float.Lerp(h.Gait.Before.Lean, h.Gait.Now.Lean, blend) * .035f;
     }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
 

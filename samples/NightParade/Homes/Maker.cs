@@ -12,7 +12,8 @@ internal sealed class Look(string name, Wear wear, float scale = 1, bool round =
     /// <summary>A surface function of a piece's own, for what the foundry does not make: ice, hot water.</summary>
     public Func<ShaderMaterial>? Own { get; init; }
     private ShaderMaterial? _made;
-    public Mesh On(Vertex[] points, uint[] corners) => Plain is { } plain ? new(points, corners) { Material = plain } : new(points, corners) { Shading = _made ??= Own != null ? Own() : round ? Matter.Round(name, wear, scale) : Matter.Of(name, wear, scale) };
+    private ShaderMaterial Shading { get { lock (this) return _made ??= Own != null ? Own() : round ? Matter.Round(name, wear, scale) : Matter.Of(name, wear, scale); } }
+    public Mesh On(Vertex[] points, uint[] corners) => Plain is { } plain ? new(points, corners) { Material = plain } : new(points, corners) { Shading = Shading };
 }
 
 /// <summary>

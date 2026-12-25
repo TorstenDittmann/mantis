@@ -152,10 +152,13 @@ internal static class Shrine
     private static readonly House Lamps = new("shrine-lamp", (m, _, _) => Lamp(m), .6f);
     private static Vector3 Lit => On(-1.30f, .30f);
 
+    // It is made beside the game while one is still on the way, so that nobody who walks there has to stand still.
+    private static bool _asked;
     /// <param name="open">How far the lid stands open, from 0 to 1. Below 0 there is no chest.</param>
     /// <param name="lamp">How bright the lamp burns.</param>
     public static void Draw(Canvas canvas, float open, float lamp)
     {
+        if (!_asked && Vector3.Distance(canvas.Eye, Middle) < 420) { _asked = true; if (!OperatingSystem.IsBrowser()) Task.Run(() => { while (Built.Ahead() || Lamps.Ahead()) { } }); }
         if (!canvas.Sees(Middle, 11, 320)) return; Built.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) > 60) return;
         if (open >= 0) { var at = Matrix4x4.CreateRotationY(.06f) * Matrix4x4.CreateTranslation(Chest); Box.Draw(canvas, at); Lid.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, Broad + .04f) * Matrix4x4.CreateRotationX(-1.75f * open) * Matrix4x4.CreateTranslation(0, High + .018f, -Broad - .04f) * at, moves: open is > 0 and < 1); }
         if (lamp <= 0) return; float t = canvas.Time, flicker = 1 + .05f * Sin(t * 9.1f) + .03f * Sin(t * 23.7f); Lamps.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(Lit), RenderPass.Color, light: Homestead.Glow(canvas) * lamp * flicker);

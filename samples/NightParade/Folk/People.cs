@@ -13,12 +13,16 @@ namespace MantisProject.Folk;
 internal static class People
 {
     /// <summary>One person at one moment. Look is where the eyes go, in the world, or null when they rest. Says is what is being said, begun Since seconds ago. Bow leans the back forward, in radians.</summary>
-    internal readonly record struct Moment(string Id, Vector3 Feet, Vector3 Ahead, Vector3? Look = null, bool Sits = false, string? Says = null, float Since = 0, float Bow = 0, float Still = 0, bool Asleep = false, float Lift = 0, float Lean = 0, bool One = false, float Nod = 0, bool Holds = false, bool Barefoot = false, float Speed = 0, float Grip = 0, float Clings = 0, float Cheek = 0, float Lets = 0, float Feels = 0, bool Ragged = false, bool Lamp = false, float Twist = 0);
+    internal readonly record struct Moment(string Id, Vector3 Feet, Vector3 Ahead, Vector3? Look = null, bool Sits = false, string? Says = null, float Since = 0, float Bow = 0, float Still = 0, bool Asleep = false, float Lift = 0, float Lean = 0, bool One = false, float Nod = 0, bool Holds = false, bool Barefoot = false, float Speed = 0, float Grip = 0, float Clings = 0, float Cheek = 0, float Lets = 0, float Feels = 0, bool Ragged = false, bool Lamp = false, float Twist = 0, bool Bathes = false, bool Within = false, Work Does = Work.None, float? Beat = null);
 
     /// <summary>How far from the middle of a trunk of this thickness the feet of somebody are who clings to it. Clings is that thickness, Cheek the side on which the face looks out: 1 is left. Lets goes to 1 when somebody lets go and stands, and Feels when a foot and a hand look for a hold further down.
-    /// Lamp puts a small paper lantern on a stick into the right hand of whoever stands or walks. Twist turns the head so far that no neck could, in radians to the left, while the shoulders stay: 2.27 are 130 degrees.</summary>
+    /// Lamp puts a small paper lantern on a stick into the right hand of whoever stands or walks. Twist turns the head so far that no neck could, in radians to the left, while the shoulders stay: 2.27 are 130 degrees.
+    /// Bathes puts somebody into hot water: Feet is then the place on its surface where they sit. Within leaves the straw hat at the door.
+    /// Does is what the hands do, and Beat where they are in it, in turns: at each whole number a stick hits. Without it everybody keeps a rhythm of their own.</summary>
     internal static float Off(float trunk) => trunk + .15f;
 
+    // Most people frown a little without knowing it. She does not.
+    private static readonly (string, float)[] Usual = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)], Calm = [("mouthSmileLeft", .10f), ("mouthSmileRight", .10f)];
     private sealed class Seen(string id)
     {
         public readonly Likeness Body = new(id); public readonly int Seed = id.Sum(c => c); public Mien? Up, Down; public Vector3 Was; public float Step, Far, Turn, At = -1, Low, Still, Sleep, Lift, Lean, Hang, Knew = -1; public Vector3 Faced, Pull;
@@ -32,11 +36,18 @@ internal static class People
     /// <summary>“sada/broom” is somebody else far down the street who has the face and the clothes of Sada.</summary>
     private static string Whose(string id) => id.IndexOf('/') is > 0 and var i ? id[..i] : id;
 
+    /// <summary>Where a conch is that somebody blows: its mouthpiece, with +Z out of the mouth and +Y up. In metres.</summary>
+    public static Matrix4x4 Conch(string id) => Known.TryGetValue(id, out var seen) ? Matrix4x4.CreateRotationY(.42f) * Matrix4x4.CreateRotationX(.30f) * Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(seen.Body.Mouth) : Matrix4x4.CreateTranslation(0, -1000, 0);
+    // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
+    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), _ => (default, 0, .2f) };
+
     /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
-    public static bool Draw(Canvas canvas, in Moment now)
+    public static bool Draw(Canvas canvas, in Moment given)
     {
+        var now = given; if (now.Bathes && Has(now.Id)) now = now with { Feet = now.Feet - new Vector3(0, Likeness.Deep(Whose(now.Id)), 0), Barefoot = true };
         if (!Has(now.Id)) return Likeness.Names.Contains(Whose(now.Id)); if (!canvas.Sees(now.Feet, 2, 120)) return true;
         if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
+        var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = true, Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
         if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean, seen.Hang) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean, now.Holds || now.Sits ? 0 : 1); if (dt != 0 && now.Speed > .1f) { float quick = now.Speed / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, .8f); (seen.Far, seen.Step) = (Math.Clamp(quick, 0, 1) * (1 + longer), canvas.Time * now.Speed / (.82f * (1 + longer) * body.Tall) % 1); } }
         else
@@ -47,22 +58,22 @@ internal static class People
             seen.Low = now.Sits ? MathF.Min(1, seen.Low + dt / 1.3f) : MathF.Max(0, seen.Low - dt / 1.1f); seen.Still += (now.Still - seen.Still) * (1 - Exp(-dt * 5)); seen.Sleep = now.Asleep ? MathF.Min(1, seen.Sleep + dt / 2) : MathF.Max(0, seen.Sleep - dt * 5);
         }
         if (dt is > 0 and <= .5f) { float up_ = 1.1f * dt; seen.Lift += Math.Clamp(now.Lift - seen.Lift, -up_, up_); seen.Hang = Math.Clamp(seen.Hang + (now.Holds || now.Sits ? -dt : dt) / 1.1f, 0, 1); seen.Lean += (now.Lean - seen.Lean) * (1 - Exp(-dt * 2.6f)); }
-        seen.At = canvas.Time; (body.Lift, body.Lean, body.One, body.Hang, body.Barefoot) = (seen.Lift, seen.Lean, now.One, seen.Hang, now.Barefoot); body.Grip = now.Grip; (body.Clings, body.Lets, body.Feels, body.Ragged_) = (now.Clings, now.Lets, now.Feels, now.Clings > 0 || now.Ragged); if (now.Clings > 0) body.Hang = seen.Hang = seen.Far = 0;
+        seen.At = canvas.Time; (body.Lift, body.Lean, body.One, body.Hang, body.Barefoot) = (seen.Lift, seen.Lean, now.One, seen.Hang, now.Barefoot); body.Grip = now.Grip; body.Dressed = now.Bathes ? Likeness.Kind.Bathing : now.Within ? Likeness.Kind.Within : Likeness.Kind.Out; (body.Clings, body.Lets, body.Feels, body.Ragged_) = (now.Clings, now.Lets, now.Feels, now.Clings > 0 || now.Ragged); if (now.Clings > 0) body.Hang = seen.Hang = seen.Far = 0;
         // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
         float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + MathF.Max(0, seen.Far - 1) * .22f + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
-        var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
+        var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f), Mood = Whose(now.Id) == "yuki" ? Calm : Usual };
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
         var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); var goal = now.Look is { } seenAt ? Vector3.Normalize(seenAt - eyes + new Vector3(0, 0, 1e-5f)) : now.Ahead; if (dt is <= 0 or > .5f) { if (dt != 0) seen.Faced = seen.Pull = goal; } else { seen.Pull += (goal - seen.Pull) * (1 - Exp(-dt * 4.5f)); seen.Faced += (seen.Pull - seen.Faced) * (1 - Exp(-dt * 4.5f)); }
         Matrix4x4.Invert(place, out var back); Vector3? faced = Vector3.Transform(eyes + seen.Faced * 3, back) / body.Tall;
         Vector3? look = null; if (now.Look is { } to) { look = Vector3.Transform(to, back) / body.Tall; if (look.Value.Z < -.2f && Abs(look.Value.X) < 1.5f * -look.Value.Z) look = null; }
-        (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Turn += new Vector3(0, -now.Nod, 0); if (now.Clings > 0 && now.Look is { } sees) body.Press(Vector3.Transform(sees, back) / body.Tall, now.Cheek, canvas.Time);
-        if (now.Twist != 0) body.Wring(now.Twist, now.Look is { } wants ? Vector3.Transform(wants, back) / body.Tall : null); body.Lamp = now.Lamp;
-        Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); if (now.Lamp && !sits) Winter.Lamp(canvas, body.Hand); return true;
+        (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Turn += new Vector3(0, -now.Nod, now.Id.StartsWith("genpachi") ? .15f : 0); if (now.Clings > 0 && now.Look is { } sees) body.Press(Vector3.Transform(sees, back) / body.Tall, now.Cheek, canvas.Time);
+        if (now.Twist != 0) body.Wring(now.Twist, now.Look is { } wants ? Vector3.Transform(wants, back) / body.Tall : null); body.Lamp = now.Lamp; body.Does = now.Does; body.Beat = now.Beat ?? canvas.Time * pace + seen.Seed * .37f % 1; if (now.Bathes && !now.Sits) { Weight.Of("beside people", canvas.Scene); body.Bathe(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 5.2f + seen.Seed)); Weight.Of("people in the water", canvas.Scene); return true; }
+        Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); if (now.Lamp && !sits) Winter.Lamp(canvas, body.Hand); if (now.Does != Work.None) Works.Draw(canvas, now.Does, body.Tools.Left, body.Tools.Right, body.Place); return true;
     }
 
     // Who says what is written on the screen, by the words around it.
-    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki")];
+    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki"), ("says Tokuji", "tokuji"), ("says Genpachi", "genpachi"), ("this hot here", "tokuji"), ("with the net", "genpachi")];
     /// <summary>Somebody in a scene that is told. What they look at is a place on the ground, and if somebody stands there it is the face that they look at.</summary>
     public static bool Draw(Canvas canvas, Tale.Wake.Guest who, ProjectGame game)
     {
@@ -96,7 +107,7 @@ internal static class People
         }
         // What two of them mutter is not heard, but one sees the lips.
         bool mutters = says && !(game.VoiceTicks > 0 && _voice.Contains('“'));
-        if (who.Id == "otama") { if (seen == null) Known[who.Id] = seen = new(who.Id); seen.Body.Slip = who.Slip; } return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, who.Bow, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one, nod, who.Holds || who.Id == "otama" && game.Running is Tale.Wake || who.Id == "suzu" && game.Running is Tale.Upstairs && game.Fact("hunt.mill") == "settled", game.Running is Tale.Upstairs, Exact.Far(who.Before, who.Feet) * 60, who.Sits && !sleeps && game.Running is Tale.Wake ? Grips(who.Id) : 0));
+        if (who.Id == "otama") { if (seen == null) Known[who.Id] = seen = new(who.Id); seen.Body.Slip = who.Slip; } return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, who.Bow, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one, nod, who.Holds || who.Id == "otama" && game.Running is Tale.Wake || who.Id == "suzu" && game.Running is Tale.Upstairs && game.Fact("hunt.mill") == "settled", game.Running is Tale.Upstairs, Exact.Far(who.Before, who.Feet) * 60, who.Sits && !sleeps && game.Running is Tale.Wake ? Grips(who.Id) : 0, Within: who.Sits));
     }
     // Cups and bowls of the wake, see WakePicture.Body: how wide each is from its middle to its side.
     private static float Grips(string id) => id switch { "suma" or "sada" or "genzo" => .028f, "gonta" or "wife" => .058f, _ => 0 };

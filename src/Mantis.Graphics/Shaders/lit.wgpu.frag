@@ -330,8 +330,8 @@ float keptSnow = 1.;
 float keptWet = 1.;
 #else
 const float keptWet = 1.;
-const float keptSnow = 1.;
 const float keptSpecular = 1.;
+const float keptSnow = 1.;
 #ifdef IMPOSTOR
 // Leaves let water run off. Their average can look as level as the ground.
 const float keptPuddles = 0.;
@@ -743,7 +743,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
     float cover = max(boxes, mapCover(world, geometric, 0));
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover) * keptWet;
     float snow = 0.;
-    if (WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+    if (keptSnow > 0. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
         snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
     float puddles = keptPuddles > 0. ? WEATHER_OPEN.y * (1. - cover) : 0.;
     float rings = WEATHER_RIPPLES * (1. - cover);
@@ -781,6 +781,8 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
 #else
         float level = smoothstep(.35, .8, up);
 #endif
+        // Scales the tracks too, so they leave no dents where no snow lies.
+        level *= keptSnow;
         vec3 track = snowTracks[1].w > .5 ? snowTrack(world) : vec3(0.);
         float thickness = snow * snowTracks[1].z;
         // A deep track shows the ground. A shallower one leaves pressed snow.

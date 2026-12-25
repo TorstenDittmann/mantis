@@ -8,16 +8,17 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
 {
     /// <summary>For large things: a plain copy of the outside for the distance, which also throws the shadow. From what distance.</summary>
     public float Plain = float.PositiveInfinity;
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _plain;
+    // Places that are still far away are made beside the game, so both are behind one reference and one lock.
+    private volatile Tuple<Mesh[], Mesh[], Mesh[]>? _plain;
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Simple
     {
         get
         {
-            if (_plain is { } ready) return ready; Maker shell = new() { Coarse = true }, fine = new() { Coarse = true }, inside = new() { Coarse = true }; build(shell, fine, inside); _plain = ready = (shell.Done(), fine.Done(), inside.Done());
-            if (Show.Stage != null) Console.Error.WriteLine($"{id}: {shell.Triangles / 1000}k triangles in the plain copy, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside"); return ready;
+            if (_plain is { } was) return was.ToValueTuple(); lock (this) { if (_plain is { } now) return now.ToValueTuple(); (Mesh[], Mesh[], Mesh[]) ready; Maker shell = new() { Coarse = true }, fine = new() { Coarse = true }, inside = new() { Coarse = true }; build(shell, fine, inside); ready = (shell.Done(), fine.Done(), inside.Done()); _plain = ready.ToTuple();
+            if (Show.Stage != null) Console.Error.WriteLine($"{id}: {shell.Triangles / 1000}k triangles in the plain copy, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside"); return ready; }
         }
     }
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _made;
+    private volatile Tuple<Mesh[], Mesh[], Mesh[]>? _made;
     /// <summary>The maps of the sun that it is drawn into, a bit for each, from the nearest to the furthest. What is low or small is not missed in the far ones.</summary>
     public int Casts { get; init; } = Batch.AllCascades;
     /// <summary>For what glows by itself: the lamps that stand for its light leave this layer out, or they would burn it white from close by.</summary>
@@ -28,10 +29,10 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     {
         get
         {
-            if (_made is { } ready) return ready;
-            Maker shell = new(), fine = new(), inside = new(); build(shell, fine, inside); _made = ready = (shell.Done(), fine.Done(), inside.Done());
+            if (_made is { } was) return was.ToValueTuple(); lock (this) { if (_made is { } now) return now.ToValueTuple(); (Mesh[], Mesh[], Mesh[]) ready;
+            Maker shell = new(), fine = new(), inside = new(); build(shell, fine, inside); ready = (shell.Done(), fine.Done(), inside.Done()); _made = ready.ToTuple();
             if (Show.Stage != null) Console.Error.WriteLine($"{id}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Item1.Length + ready.Item2.Length + ready.Item3.Length} draws");
-            return ready;
+            return ready; }
         }
     }
 

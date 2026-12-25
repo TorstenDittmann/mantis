@@ -138,18 +138,21 @@ vec4 reconstruct(vec2 uv, ivec2 size) {
         vec4 old = texelFetch(previousMotion, origin, 0);
         // Another motion at another distance is another surface: an uncovered edge or a crossing object. A camera that
         // turns faster than a frame ago changes the motion of everything, and that keeps its history.
-        float mismatch = length((motion.xy - old.xy) * vec2(size) * .5), apart = 1.;
-        if (mismatch > .5)
-            for (int k = 0; k < 5; k++) {
-                vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(k == 1 ? 1 : k == 2 ? -1 : 0, k == 3 ? 1 : k == 4 ? -1 : 0), ivec2(0), size - 1), 0);
+        float changed = smoothstep(.25, 1.5, length((motion.xy - old.xy) * vec2(size) * .5)), trust = 1.;
+        if ((old.w > 0.) != (motion.w > 0.)) changed = 1.;
+        if (changed > 0.) {
+            // The pixel takes the motion of the nearest surface around it, so look for that surface around the old place.
+            float apart = 1.;
+            for (int k = 0; k < 9; k++) {
+                vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), size - 1), 0);
                 apart = min(apart, abs(m.z - motion.z) / max(motion.z, 1e-6));
             }
-        float trust = 1. - smoothstep(.5, 3., mismatch) * smoothstep(.03, .12, apart);
-        if (mismatch <= .5 && ((old.w > 0.) != (motion.w > 0.) || abs(old.z - motion.z) > .01)) trust = 0.;
+            trust = 1. - changed * smoothstep(.03, .12, apart);
+        }
         vec3 past = toYCoCg(toWeighted(history(prev, vec2(textureSize(historyColor, 0)))));
         vec3 clipped = clamp(past, lo, hi);
         // Frames whose sample lies near this output pixel count for more.
-        float fresh = (1. - blend.x) * mix(.3, 2.2, closest);
+        float fresh = (1. - blend.x) * mix(.04, 2.4, closest);
         float reactive = smoothstep(.04, .2, abs(past.x - clipped.x));
         float keep = clamp(1. - fresh, 0., .98) * trust * (1. - reactive);
         now = mix(mix(now, sharp / max(sharpWeight, 1e-6), step(1e-5, sharpWeight) * trust * (1. - reactive)), clipped, keep);

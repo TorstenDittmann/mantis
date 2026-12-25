@@ -1,0 +1,26 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject.Blade;
+
+/// <summary>Everything that arms, blade, bow and charms are made of, made behind the loading bar. Whoever adds a grip or a mesh that is made once adds it here.</summary>
+internal static class Ready
+{
+    /// <summary>A few things in each step.</summary>
+    public static IEnumerable<int> Make()
+    {
+        _ = Kit.Katana; _ = Kit.Scabbard; _ = Kit.Arm; yield return 0;
+        for (int i = Kit.Least; i <= Kit.Most; i++) { Kit.Sunk(i / 50f); Kit.Gash(i / 50f); }
+        yield return 1; Arms.Grips(); BowShape.Make(); yield return 2;
+        foreach (string name in Tale.Written.Names) { CharmShape.Both(name); yield return 3; }
+    }
+
+    /// <summary>All of it in one picture, too small to be seen, so that the graphics card has it as well.</summary>
+    public static void Show(Scene scene, Vector3 eye)
+    {
+        var at = Matrix4x4.CreateScale(.0001f) * Matrix4x4.CreateTranslation(eye - Vector3.UnitY * 3); void Add(Mesh mesh, RenderPass passes = RenderPass.Both) => scene.Batches.Add(new(mesh, [new(at, Vector4.Zero)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Passes = passes });
+        for (int i = Kit.Least; i <= Kit.Most; i++) { Add(Kit.Sunk(i / 50f).First(k => k.Name == "steel").Mesh); Add(Kit.Gash(i / 50f), RenderPass.Color); }
+        foreach (var (_, mesh) in Kit.Scabbard) Add(mesh);
+        foreach (string name in Tale.Written.Names) { var (paper, fire) = CharmShape.Both(name); Add(paper); Add(fire, RenderPass.Transparent); }
+    }
+}

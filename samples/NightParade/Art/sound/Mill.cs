@@ -51,6 +51,24 @@ static class Mill
         book.Takes("meow", 6, (k, d) => T(asks[k].Tape, asks[k].At, asks[k].Long).High(280).Low(8500).Fade(.012, .09), -23);
         book.Takes("hiss", 3, (k, d) => (k == 1 ? T(532226, 7.36, .75) : T(532225, 2.24, .68)).Speed(k == 2 ? .9 : 1).High(350).Low(9000).Fade(.01, .18), -21);
         double[] breaths = [6.05, 9.75, 19.5]; book.Takes("purr", 3, (k, d) => T(624162, breaths[k], 3.9).High(28).Low(2600).Bell(140, .8, 3).Fade(.25, .45), -27);
+        // A soup bowl breaks on stone somewhere behind two people on the road. No edge comes that far, only the clack, three or four shards, and the wall of a house that says it again.
+        book.Takes("bowl_far", 2, (k, d) =>
+        {
+            var one = Dsp.New(1.6).Mix(T(507807, 48.85, .75).Speed(.70 + .07 * k).High(260).Low(3000).Fade(.002, .35).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.62).Low(1100).Fade(.002, .2).Even(), .01, .4);
+            return Dsp.New(2.2).Mix(((double[])one.Clone()), 0, 1).Mix(((double[])one.Clone()).Low(1500), .087, .3).Mix(((double[])one.Clone()).Low(1000), .21, .16);
+        }, -20);
+        // Somebody washes small hard beans in a basket: "sho", a long rub with the flat of the hand, and "ki", a short one back. Far off one hears the basket, close behind the ear each bean.
+        double[] rubs = [2.62, 5.62, 8.42, 13.0], backs = [3.92, 6.5, 9.62, 11.72]; double[] turns = [1.55, 3.05, 4.6, 6.15, 7.65];
+        book.Takes("beans", 8, (k, d) => Dsp.New(.62).Mix(T(272230, rubs[k % 3], .34).Speed(d.Between(1.05, 1.2)).High(500).Fade(.03, .1).Even(), 0, .8).Mix(T(578414, turns[k % 5], .4).Speed(d.Between(1.1, 1.3)).High(350).Fade(.05, .12).Even(), .01, .8).Mix(T(272230, backs[(k + k / 4) % 3], .3).Speed(d.Between(1.45, 1.6)).High(700).Fade(.015, .08).Even(), .3, .75).Mix(T(578414, turns[(k + 2) % 5] + .1, .22).Speed(1.5).High(600).Fade(.015, .08).Even(), .3, .5), -20);
+        book.Takes("beans_near", 8, (k, d) => Dsp.New(.62).Mix(T(364687, .4 + .2 * k, .3).High(2600).Fade(.03, .1).Even(), 0, 1).Mix(T(364687, k % 2 == 0 ? 2.65 : 3.45, .2).Speed(1.2).High(3000).Fade(.01, .08).Even(), .3, .8).Mix(T(398893, new[] { 2.2, 3.32, 4.4, 7.6 }[k % 4], .28).Speed(1.3).High(1800).Fade(.02, .1).Even(), .02, .4), -27);
+        // A monk who becomes as tall as a cedar while one looks: wet, heavy cloth that is drawn up and up, and wood that takes a load in the middle of it.
+        book.Takes("grows", 5, (k, d) => Dsp.New(3.1).Mix(T(495400, .05 + .06 * k, 2.2).Speed(d.Between(.62, .72)).High(60).Low(2100).Fade(.35, .9).Even(), 0, 1).Mix(T(481905, new[] { .45, 4.85, 5.95, 7.7, 11.3 }[k], .6).Speed(.45).High(45).Low(1200).Fade(.12, .5).Even(), .25, .8).Mix(T(583286, new[] { 1.95, 5.2, 8.7, 3.5, 7.1 }[k], 1).Speed(d.Between(.26, .32)).High(40).Low(900).Fade(.4, 1.2).Even(), .2, .7).Fade(.05, 1), -17);
+        // The litter is taken up while one sees nothing: cloth over a mat of reed falls shut, four men breathe in under one weight, and the pole bends.
+        book.Takes("curtain", 2, (k, d) => Dsp.New(1.2).Mix(T(595722, k == 0 ? 5.35 : 7.95, .8).Speed(k == 0 ? 1.15 : 1).High(160).Fade(.02, .3).Even(), 0, 1).Mix(T(288940, k == 0 ? 2.85 : 1.85, .45).Speed(.9).High(200).Fade(.02, .2).Even(), .12, .5), -24);
+        (int Tape, double At, double Long)[] lifts = [(519200, .78, .5), (444726, 9.2, .7), (519200, 1.68, .6), (444726, 6.45, .6), (519200, 3.02, .45), (444726, 11.75, .8)];
+        book.Takes("heave", 6, (k, d) => T(lifts[k].Tape, lifts[k].At, lifts[k].Long).Speed(d.Between(.86, .95)).High(110).Low(4200).Fade(.03, .2).Even(), -26);
+        (int Tape, double At, double Long)[] bends = [(583286, 1.95, .9), (159645, 1.3, .8), (583286, 5.2, 1.1), (159645, 4.15, .5), (583286, 8.7, 1)];
+        book.Takes("pole", 5, (k, d) => Dsp.New(1.7).Mix(T(bends[k].Tape, bends[k].At, bends[k].Long).Speed(d.Between(.5, .6)).High(120).Low(2600).Fade(.08, .4).Even(), 0, 1).Mix(T(509536, new[] { 5.2, 7.15, 8.0, 9.45, 10.15 }[k], .8).Speed(.7).High(90).Low(3000).Fade(.05, .4).Even(), .03, .6), -24);
         // A thick little cup falls from a hand on old boards. One dull crack, and a piece of it rocks until it lies.
         book.Takes("cup_break", 2, (k, d) => Dsp.New(2.3).Mix(T(507807, 48.85, .75).Speed(.80 + .05 * k).High(110).Low(4600).Fade(.002, .3).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.7).Low(1500).Fade(.002, .2).Even(), .02, .5)
             .Mix(T(104670, 15.35 + .2 * k, 1.7).Speed(.85).High(260).Low(4200).Fade(.12, .9).Even(), .42, .16), -21);

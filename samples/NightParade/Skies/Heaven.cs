@@ -21,8 +21,10 @@ internal readonly record struct Spell(float Clouds, float Mist, float Rain, floa
 {
     /// <summary>How wet the ground is, how much snow lies on it, and the light of a flash.</summary>
     public float Wet { get; init; } public float White { get; init; } public float Flash { get; init; }
+    /// <summary>A storm of snow: one sees a few steps far, the wind carries it under the trees too, and no moon throws a shadow.</summary>
+    public float Thick { get; init; }
     public static readonly Spell Clear = new(.25f, .6f, 0, 0, 0, new(.7f, .3f));
-    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t) };
+    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t), Thick = float.Lerp(a.Thick, b.Thick, t) };
 }
 
 /// <summary>Sun, moon, sky, mist and the finish of the picture, for every hour. One for the whole game.</summary>
@@ -110,7 +112,7 @@ internal sealed class Heaven
         float bay = 1 - Easing.Smooth((Coast.Bay.Off(sight.Eye.X, sight.Eye.Z) - 60) / 90);
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
-            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f * (1 - .85f * bay), SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
+            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f * (1 - .85f * bay), SnowCover = air.White, ShelteredSnow = MathF.Min(.96f, 4 * air.Thick) * air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
         };
         var travel = air.Wind * sight.Seconds;
         // From a height one looks over a whole night, and that is dark: a few warm points in it count for more than the trees.
@@ -126,7 +128,7 @@ internal sealed class Heaven
         var lanterns = Isle.Of("lanterns").At; float road = dark * (1 - Easing.Smooth((Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), new(lanterns.X, lanterns.Z)) - 45) / 50));
         scene.Atmosphere = new Atmosphere
         {
-            Density = MathF.Max(tone.Fog * wood, .0056f * road) * (.6f + .8f * air.Mist) + .0018f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts * (1 - .4f * dark * den), Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
+            Density = MathF.Max(tone.Fog * wood, .0056f * road) * (.6f + .8f * air.Mist) + .0018f * air.Rain + .15f * air.Thick, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts * (1 - .4f * dark * den), Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 20, LocalLights = .4f,
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
             Mist = new MistLayer(Mist) { Density = (tone.Mist * (1 + .8f * road) + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain) + .9f * road, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
@@ -136,7 +138,7 @@ internal sealed class Heaven
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
         // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white. While it falls thick there is no sun on it, and no white to leave room for.
         float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
-        scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .34f * wet, -.05f * wet, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * MathF.Max(air.Rain, MathF.Min(1, 3 * air.Snow))) * (1 - .30f * over - .12f * plain))
+        scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - MathF.Min(.15f, .34f * wet), -.05f * wet, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * MathF.Max(air.Rain, MathF.Min(1, 3 * air.Snow))) * (1 - .30f * over - .12f * plain))
         {
             DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), Vector3.Lerp(new(.95f, .985f, 1.05f), new(.88f, .97f, 1.13f), MathF.Min(1, 1.7f * air.Snow)), white)
         };
@@ -144,19 +146,33 @@ internal sealed class Heaven
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow)));
+        // The mirror of a bay shows the sky without the drawn clouds, and between them one sees the same. In rain that sky is no longer blue.
+        if (wet > 0) scene.Batches[^1] = sky.Dome(MathF.Min(.72f, 1.8f * wet));
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // While it snows thick the sun is a pale spot behind the flakes, and nothing throws a hard shadow.
         else scene.SunLight *= 1 - .9f * MathF.Min(1, 3.5f * air.Snow);
+        scene.SunLight *= 1 - .96f * air.Thick;
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
         // Once the last of the day has gone, eyes are used to the dark: the ground in the shade of the moon shows path and slope. Rooms have a light of their own.
         float gone = Easing.Smooth((sight.Hour < 12 ? 3.4f - sight.Hour : sight.Hour - 19.6f) / .9f);
         float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White), gone) : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        // The clouds are drawn over a sky that is still blue between them. Whatever mirrors a rainy sky has to show its clouds and not the blue behind them.
+        if (wet > 0 && scene.Environment is { } open) scene.Environment = open with { Map = Clouded(open.Map, (sky.Radiance(Vector3.UnitY) + sky.Radiance(new(.7f, .3f, 0)) + sky.Radiance(new(-.7f, .3f, 0))) / 3, MathF.Round(MathF.Min(.8f, 2 * wet) * 16) / 16) };
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
-        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
-        scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
+        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill * (1 + .7f * air.Thick), Reflections = 1 / fill };
+        scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) * (1 + 1.4f * air.Thick) };
         Try(scene);
         return sky;
+    }
+
+    private (EnvironmentMap From, float Share, EnvironmentMap Map)? _clouded;
+    /// <summary>The same light without its colour, by a share from 0 to 1. It is made anew only when the sky or the rain has changed.</summary>
+    private EnvironmentMap Clouded(EnvironmentMap map, Vector3 colour, float share)
+    {
+        if (share <= 0) return map; if (_clouded is { } last && ReferenceEquals(last.From, map) && last.Share == share) return last.Map;
+        var gray = new Vector3(Vector3.Dot(colour, new(.25f, .65f, .10f))) / Vector3.Max(colour, new(1e-6f)); var made = map.Tinted(Vector3.Lerp(Vector3.One, gray, share));
+        _clouded = (map, share, made); return made;
     }
 
     private static readonly string[] Tries = (Environment.GetEnvironmentVariable("NIGHT_TRY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -165,7 +181,7 @@ internal sealed class Heaven
     {
         foreach (string t in Tries)
         {
-            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s20" => air with { Steps = 20 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
+            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s40" => air with { Steps = 40 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
             if (t == "upscale") scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
             if (t == "temporal") scene.Temporal = null;
             if (t == "blur") scene.MotionBlur = null; if (t == "bloom") scene.Bloom = null; if (t == "mirror") scene.Reflections = null; if (t == "corners") scene.AmbientOcclusion = null;
