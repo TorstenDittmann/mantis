@@ -45,6 +45,7 @@ internal static class Isle
         new("ridge", "The ridge of a hundred lights", Region.Red, -60, -292, 14, "view"),
         new("momiji", "Momiji", Region.Red, -352, -282, 62, "town"),
         new("mill", "The mill pond", Region.Red, -262, -416, 24, "mill"),
+        new("teahouse", "The Maple Rest", Region.Red, -311, -385, 10, "hunt"),
         new("monastery", "Monastery of the long wind", Region.Red, -507, -127, 40, "great"),
         new("foxgate", "The fox gates", Region.Red, -236, -120, 18, "gates"),
         new("charcoal", "The charcoal burner", Region.Red, -196, 90, 12, "hut"),
