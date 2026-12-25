@@ -167,7 +167,7 @@ internal sealed class Halls : Place
         for (int k = 0; k < courses; k++)
         {
             string kind = mood.Courses[k % mood.Courses.Length]; float low = Foot + k * Band, along = 0; for (int wall = 0; wall < room.Floor.Length; wall++) along += room.Length(wall); var carved = kind == "plain" ? null : Relief((kind, room.Seed * 100 + k, along, mood.History)); var strip = carved != null ? new Mason(room.Seed * 977 + k) : mason; float start = 0;
-            for (int wall = 0; wall < room.Floor.Length; wall++) { Course(strip, room, wall, low, low + Band, mood.Tone, 0, start, carved != null); start += room.Length(wall); } yield return carved != null && strip.Mesh(carved) is { } mesh ? Still(mesh, "band") : null;
+            for (int wall = 0; wall < room.Floor.Length; wall++) { Course(strip, room, wall, low, low + Band, mood.Tone, 0, start, carved != null); start += room.Length(wall); } yield return carved != null && strip.Mesh(carved) is { } mesh ? Still(mesh, "band") : null; if (mason.Part(plain) is { } part) yield return Still(part, "walls");
         }
         float rest = Foot + courses * Band; if (top - rest > .04f) for (int wall = 0; wall < room.Floor.Length; wall++) Course(mason, room, wall, rest, top, mood.Tone, .02f, 0, false);
         foreach (var gap in room.Gaps) if (gap.Frame) Frame(mason, room, gap); yield return null;
@@ -179,12 +179,12 @@ internal sealed class Halls : Place
             {
                 var (a, b, c, d) = (rim[i], rim[(i + 1) % n], inner[(i + 1) % n], inner[i]); var right = b - a; right = Vector3.Normalize(right); var up = d - a; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); var face = new Face(a, right, up); Vector2 P(Vector3 v) => new(Vector3.Dot(v - a, right), Vector3.Dot(v - a, up)); Row(mason, face, [P(a), P(b), P(c), P(d)], mood.Tone * .9f, .01f, 1.5f, .02f);
             }
-            var roof = new Face(inner[0], Vector3.UnitX, Slope(inner, Vector3.UnitZ)); int parts = Parts(inner); for (int i = 0; i < parts; i++) { mason.Pave(roof, [.. inner.Select(p => new Vector2(p.X - inner[0].X, p.Z - inner[0].Z))], 2.6f, mood.Tone * .85f, 1.3f, .03f, .2f, null, i, parts); yield return null; }
+            var roof = new Face(inner[0], Vector3.UnitX, Slope(inner, Vector3.UnitZ)); int parts = Parts(inner); for (int i = 0; i < parts; i++) { mason.Pave(roof, [.. inner.Select(p => new Vector2(p.X - inner[0].X, p.Z - inner[0].Z))], 2.6f, mood.Tone * .85f, 1.3f, .03f, .2f, null, i, parts); yield return mason.Part(plain) is { } part ? Still(part, "walls") : null; }
         }
         if (mason.Mesh(plain) is { } walls) yield return Still(walls, "walls");
         if (room.Floorless) yield break; var ground = new Mason(room.Seed * 101 + 5); var outline = room.Floor.Select(p => new Vector2(p.X - room.Floor[0].X, room.Floor[0].Z - p.Z)).Reverse().ToArray(); var level = new Face(room.Floor[0], Vector3.UnitX + new Vector3(0, Slope(room.Floor, Vector3.UnitX).Y, 0), -Slope(room.Floor, Vector3.UnitZ));
-        if (room.Ribbed) Ribs(ground, room); else { int parts = 2 * Parts(room.Floor); for (int i = 0; i < parts; i++) { ground.Pave(level, outline, 1.55f, mood.Tone * .95f, 1.4f, .016f, room.Seed * .37f, p => Mason.Noise(p * .9f + new Vector2(room.Seed)) * .03f, i, parts); yield return null; } }
-        yield return ground.Mesh(DeepFinish.Stone(mood.Look, mood.Grit)) is { } floor ? Still(floor, "floor") : null;
+        var under = DeepFinish.Stone(mood.Look, mood.Grit); if (room.Ribbed) Ribs(ground, room); else { int parts = 2 * Parts(room.Floor); for (int i = 0; i < parts; i++) { ground.Pave(level, outline, 1.55f, mood.Tone * .95f, 1.4f, .016f, room.Seed * .37f, p => Mason.Noise(p * .9f + new Vector2(room.Seed)) * .03f, i, parts); yield return ground.Part(under) is { } part ? Still(part, "floor") : null; } }
+        yield return ground.Mesh(under) is { } floor ? Still(floor, "floor") : null;
     }
     // A page stands still while it lays a floor, so a large one is laid in parts.
     private static int Parts(Vector3[] corners) => 1 + (int)((corners.Max(p => p.X) - corners.Min(p => p.X)) * (corners.Max(p => p.Z) - corners.Min(p => p.Z)) / 600);

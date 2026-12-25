@@ -155,7 +155,7 @@ internal sealed partial class Wars
     // ---- The picture. Night: what burns, one light, and black behind it.
 
     private static readonly EnvironmentMap Dark = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => Vector3.Lerp(new(.030f, .036f, .050f), new(.050f, .026f, .012f), i / 16 / 7f))]);
-    private static readonly (Vertex[], uint[]) Wall = Gatehouse(), Rubble = Broken(), Leaf = new Living.Shape().Turned(Matrix4x4.Identity, s => { s.Plate(Living.Shape.Box(new(-5, 0), new(5, Tallness)), new(0, 4), -.5f, .5f, .12f, Living.Bare); foreach (int k in (int[])[0, 1]) s.Turned(Matrix4x4.CreateTranslation(0, -4, 0) * Matrix4x4.CreateRotationY(k * MathF.PI) * Matrix4x4.CreateTranslation(0, 4, 0), t => { t.Plate(Living.Shape.Box(new(-4.6f, .4f), new(4.6f, 7.6f)), new(0, 4), .4f, .62f, .10f, Living.Ochre * new Vector4(.6f, .6f, .6f, 1)); t.Plate(Living.Shape.Star(new(0, 4), 3.3f, 1.42f), new(0, 4), .55f, 1.0f, .28f, Living.Ochre); }); }).Done();
+    private static readonly (Vertex[], uint[]) Wall = Gatehouse(), Leaf = new Living.Shape().Turned(Matrix4x4.Identity, s => { s.Plate(Living.Shape.Box(new(-5, 0), new(5, Tallness)), new(0, 4), -.5f, .5f, .12f, Living.Bare); foreach (int k in (int[])[0, 1]) s.Turned(Matrix4x4.CreateTranslation(0, -4, 0) * Matrix4x4.CreateRotationY(k * MathF.PI) * Matrix4x4.CreateTranslation(0, 4, 0), t => { t.Plate(Living.Shape.Box(new(-4.6f, .4f), new(4.6f, 7.6f)), new(0, 4), .4f, .62f, .10f, Living.Ochre * new Vector4(.6f, .6f, .6f, 1)); t.Plate(Living.Shape.Star(new(0, 4), 3.3f, 1.42f), new(0, 4), .55f, 1.0f, .28f, Living.Ochre); }); }).Done();
     private static (Vertex[], uint[]) Gatehouse()
     {
         var all = new List<(Vector3, Vector3)>(); foreach (int k in (int[])[-1, 1])
@@ -165,6 +165,8 @@ internal sealed partial class Wars
         }
         for (int i = 0; i < 5; i++) all.Add((new(-7 - i * 1.6f, 8 + i * 3.4f, -3.2f + i * .3f), new(7 + i * 1.6f, 11.6f + i * 3.4f, 2))); all.Add((new(-11, 11, 1), new(11, 13, 21))); all.Add((new(-11, 0, 19.5f), new(-2.4f, 12, 22))); all.Add((new(2.4f, 0, 19.5f), new(11, 12, 22))); all.Add((new(-3, 5, 19.5f), new(3, 12, 22))); all.Add((new(-3, 0, 27), new(3, 6, 28))); all.Add((new(-4, 0, 21.9f), new(-2.4f, 6, 28))); all.Add((new(2.4f, 0, 21.9f), new(4, 6, 28))); all.Add((new(-4, 5, 21.9f), new(4, 6, 28))); for (int i = 0; i < 4; i++) all.Add((new(-11, 9.6f, 4 + i * 4.4f), new(11, 11.2f, 5.2f + i * 4.4f))); return Living.Blocks(all);
     }
+    // Made with the history while the chapter loads: at the gate itself it would stop the picture.
+    private readonly (Vertex[], uint[]) _rubble = Living.Kept("wars-rubble", Broken);
     // Houses that have been torn, and behind them what still stands.
     private static (Vertex[], uint[]) Broken()
     {
@@ -176,7 +178,7 @@ internal sealed partial class Wars
     {
         var gold = new List<Instance>(); var fires = new List<(Vector3 At, float Size, float Hot, float Bend)>(); float blend = sight.Blend, time = Clock - 1 + blend, slow = time / 60; var hero = sight.Eye - O; var whole = Matrix4x4.CreateTranslation(O); var eye = sight.Eye;
         scene.Environment = new EnvironmentLighting(Dark) { Intensity = .5f }; scene.ClearColor = new(.010f, .008f, .008f, 1); scene.Batches.Add(Living.Vault(eye, .16f, false));
-        scene.Batches.Add(Living.Thing(Wall, [new(whole, Vector4.One)], 1, "wars-gatehouse")); scene.Batches.Add(Living.Thing(Rubble, [new(whole, Vector4.One)], 1, "wars-rubble")); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "wars-bed"));
+        scene.Batches.Add(Living.Thing(Wall, [new(whole, Vector4.One)], 1, "wars-gatehouse")); scene.Batches.Add(Living.Thing(_rubble, [new(whole, Vector4.One)], 1, "wars-rubble")); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "wars-bed"));
         float shake = _shut is > 0 and < 30 ? MathF.Sin(_shut * 2.1f) * .03f * (1 - _shut / 30f) : 0; scene.Batches.Add(Living.Thing(Leaf, [new(Matrix4x4.CreateTranslation(O + new Vector3(shake, Tallness * (1 - float.Lerp(_gateBefore, _gate, blend)), 0)), Vector4.One)], 1, "wars-leaf"));
         foreach (var s in _souls)
         {
@@ -201,11 +203,11 @@ internal sealed partial class Wars
         }
         _flesh.Foreign(scene, 0, "wars-night");
         // The light itself. It goes before the one who carries it, and it is as large as what is left of it.
-        float left = Charge / 5, ends = _shut > 0 ? MathF.Max(.10f, 1 - _shut / 300f) : 1, near = hero.Z > -5 ? .34f : 1, flicker = 1 + .05f * MathF.Sin(slow * 13) * MathF.Sin(slow * 7.3f); var flat = Vector3.Normalize(sight.Forward with { Y = 0 }); var (sy, cy) = (flat.X, -flat.Z); var lamp = eye + new Vector3(sy, 0, -cy) * 2.2f + new Vector3(-cy, 0, -sy) * 1.15f + new Vector3(0, Calls ? 1.1f : .55f, 0);
+        float left = Charge / 5, ends = _shut > 0 ? MathF.Max(.10f, 1 - _shut / 300f) : 1, near = hero.Z > -5 ? .34f : 1, flicker = 1 + .05f * MathF.Sin(slow * 13) * MathF.Sin(slow * 7.3f); var flat = Vector3.Normalize(sight.Forward with { Y = 0 }); var (sy, cy) = (flat.X, -flat.Z); var lamp = eye + new Vector3(sy, 0, -cy) * 2.2f + new Vector3(-cy, 0, -sy) * 1.15f + new Vector3(0, .55f + .55f * Voice(blend), 0);
         scene.Batches.Add(Living.Thing(Star, [new(Matrix4x4.CreateScale((.16f + .22f * left) * (.4f + .6f * ends)) * Matrix4x4.CreateRotationY(time * .02f) * Matrix4x4.CreateTranslation(lamp), Vector4.One)], 1, "wars-light") with { Passes = RenderPass.Color }); for (int k = 0; k < 14; k++) { var (s, c) = SinCos(k * Math.Tau / 14 + time * .006f); var out_ = new Vector3(cy * s, c, sy * s); gold.Add(Living.Line(lamp + out_ * (.45f + .2f * left), out_ * ((.10f + .35f * left * (k % 2 == 0 ? 1 : .6f)) * ends), .9f)); }
         sight.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .3f, 0), new Vector3(1, .68f, .32f) * ((60 + 150 * left) * (Calls ? 1.8f : 1) * flicker * ends * near), Shine * 2.2f, true)); sight.Lights.Add(LocalLight.Spot(O + new Vector3(-90, 90, -140), new Vector3(.42f, .52f, .70f) * .5f, 320, Vector3.Normalize(new(90, -90, 110)), .6f, .9f, shadows: true) with { Falloff = 0, Scatter = 0, Near = 40 });
         sight.Lights.Add(LocalLight.Point(O + new Vector3(0, 9, 13), new Vector3(1, .60f, .28f) * (80 * ends), 22)); if (_shut is >= 100 and < 340) { int last = _shut >= 326 ? 326 : _shut >= 292 ? 292 : _shut >= 168 ? 168 : _shut >= 134 ? 134 : 100; float gone = (_shut - last + blend) / 34; for (int k = 0; k < 16 && gone < 1; k++) { var (s, c) = SinCos(k * Math.Tau / 16); gold.Add(Living.Line(O + new Vector3(1.4f + s * (1 + gone * 2.4f), 2.4f + c * (1 + gone * 2.4f), 1.15f), new Vector3(s, c, 0) * .35f * (1 - gone), 1.6f)); } }
         scene.Batches.Add(Living.Fire(fires, "wars-fires")); Living.Cuts(scene, Rays, time, _ => -9999); foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(Vector3.Lerp(from, to, Math.Clamp(gone * 5, .3f, .96f)), new Vector3(1, .66f, .24f) * 60 * (1 - gone), 11)); }
-        Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 1); if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "wars-gold"));
+        Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Voice(blend), Charge, 1); if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "wars-gold"));
     }
 }

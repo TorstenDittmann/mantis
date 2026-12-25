@@ -32,7 +32,7 @@ while (host.Running && left > 0)
 }
 ```
 
-One pipeline can keep a driver busy for seconds, so no frame waits for one to finish: `BuildPrepared` only hands over what is new and takes what is ready. It uses half of the processor's threads, at most four. Pass `wait: true` to return when all are ready, for example before a capture. In a browser the page compiles in the background and cannot wait. Pipelines an earlier run recorded in the cache count as built.
+One pipeline can keep a driver busy for seconds, so no frame waits for one to finish: `BuildPrepared` only hands over what is new and takes what is ready. It uses half of the processor's threads, at most four, so that a game can play on. Behind a loading screen, set `PipelineThreads` to more, such as `Environment.ProcessorCount - 1`, and back to 0 before play. `mantis play` and exported desktop games do this behind their loading bar, and opening the cache does too. Pass `wait: true` to return when all are ready, for example before a capture. In a browser the page compiles in the background and cannot wait. Pipelines an earlier run recorded in the cache count as built.
 
 If a scene draws with a pipeline that is still being built, that frame waits for it. Show the scene once the count is 0.
 

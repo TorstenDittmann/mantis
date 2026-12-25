@@ -72,10 +72,12 @@ internal static class Stock
         }
     }
 
-    // The names on the planes, which stand or fly in most chapters.
-    private static readonly string[] Lettered = ["casts-letters"];
+    // The names on the planes, which stand or fly in most chapters, and the torch and the ice axe. Chapter 1 has none of them.
+    private static readonly string[] Afterwards = ["casts-letters", "tools"];
+    /// <summary>Every group that it needs only after its first minutes.</summary>
+    public static string[] Later(Chapter chapter) => [.. Shelves.Later(chapter.Number).Concat(chapter.Later).Except(For(chapter))];
     /// <summary>Every group that a chapter needs before its first picture.</summary>
-    public static string[] For(Chapter chapter) => [.. ((string[])[.. chapter.Packs, .. Desk.Packs, .. Shelves.For(chapter.Number), .. Outfit.Packs(chapter.Number), .. Armory.Packs(chapter.Number), .. chapter.Number > 1 ? Lettered : []]).Distinct()];
+    public static string[] For(Chapter chapter) => [.. ((string[])[.. chapter.Packs, .. Desk.Packs, .. Shelves.For(chapter.Number), .. Outfit.Packs(chapter.Number), .. Armory.Packs(chapter.Number), .. ElderLook.Packs(chapter.Number), .. chapter.Number > 1 ? Afterwards : []]).Distinct()];
 
     private static readonly HashSet<string> s_late = [];
     /// <summary>
@@ -100,20 +102,20 @@ internal static class Stock
     /// </summary>
     public static void Next(Chapter now)
     {
-        string[] later = [.. Shelves.Later(now.Number).Where(Core.Groups.Contains)], have = [.. For(now), .. later]; foreach (string group in later) Core.LoadGroup(group);
-        if (now.Number < Book.Count) foreach (string group in For(Book.Open(now.Number + 1)).Concat(Shelves.Later(now.Number + 1)).Except(have)) if (Core.Groups.Contains(group)) Core.FetchAhead(group);
+        string[] later = [.. Later(now).Where(Core.Groups.Contains)], have = [.. For(now), .. later]; foreach (string group in later) Core.LoadGroup(group);
+        if (now.Number < Book.Count) { var next = Book.Open(now.Number + 1); foreach (string group in For(next).Concat(Later(next)).Except(have)) if (Core.Groups.Contains(group)) Core.FetchAhead(group); }
     }
 
     /// <summary>Begin to load what a chapter needs, and forget the rest, but not what it needs later. Returns whether all of it is there.</summary>
     /// <param name="whole">Somebody goes on in the middle of the chapter, so that "later" may be now.</param>
     public static bool Fetch(Chapter chapter, bool wait, bool whole = false)
     {
-        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (whole) foreach (string group in s_later) if (Core.Groups.Contains(group)) ready &= Core.LoadGroup(group).IsCompleted; if (whole && ready) Takes.Gather(); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
+        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), Later(chapter)); bool ready = Fetch(s_first, wait); if (whole || wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; } if (whole ? ready : wait) Takes.Gather(); return ready;
     }
     private static Chapter? s_chapter; private static string[] s_first = [], s_later = [];
     private static bool Fetch(string[] groups, bool wait)
     {
-        s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old) && !s_later.Contains(old) && !Late(old)) { Core.Unload(old); Relief.Forget(); }
+        s_named = [.. groups, .. s_later]; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old) && !s_later.Contains(old) && !Late(old)) { Core.Unload(old); Relief.Forget(); }
         bool ready = true; foreach (string group in groups) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; }
         if (ready) Takes.Gather(); return ready;
     }

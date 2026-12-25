@@ -29,11 +29,11 @@ internal static class Shelves
         ("heard-engines", ["engine_", "rock_back", "shudders", "wing_wind", "wire", "pump", "gust_frame", "wind_calls"], [2, 3, 4, 5, 7, 14]),
         // The flare that says good-bye to the ship in chapter 1 is the only shot there.
         ("heard-knocks", ["oar_knocks"], [1, 2]),
-        ("heard-grips", ["grip"], [.. Enumerable.Range(1, 14)]),
-        ("heard-flares", ["shot_flare", "flare_burns", "ignites"], [1, 4, 6, 8, 10, 11, 12, 13, 14]),
-        ("heard-arms", ["blast", "shot_", "tail_", "draw", "drum", "bolt", "load_revolver", "load_rifle", "empty_", "lamp_out", "body_falls", "fizz", "drill_far"], [4, 6, 8, 10, 11, 12, 13, 14]),
+        ("heard-hands", ["grip", "touch", "chip"], [.. Enumerable.Range(1, 14)]), ("heard-storm", ["bed_wind_storm"], [.. Enumerable.Range(1, 14)]),
+        ("heard-flares", ["shot_flare", "flare_burns", "ignites", "bolt", "drum"], [1, 4, 6, 8, 10, 11, 12, 13, 14]),
+        ("heard-arms", ["blast", "shot_", "tail_", "draw", "load_revolver", "load_rifle", "empty_", "lamp_out", "body_falls", "fizz", "drill_far"], [4, 6, 8, 10, 11, 12, 13, 14]),
         ("heard-below", ["pipes", "cave_pipes", "step_polished", "land_polished", "step_slime", "land_slime", "torch_rolls", "disturb", "penguin_fears"], [7, 8, 9, 10, 11, 12, 13, 14]),
-        ("heard-inland", ["bed_walls", "bed_wind_storm", "block", "book_shut", "camera", "charge", "chip", "click", "collapse", "crash", "dog_draws", "dog_hurt", "frost_wind", "gedney_hurt", "glass", "grip", "guard", "gust", "hit_metal", "hit_snow", "hit_stone", "hit_wood", "land_ice", "land_metal", "land_packed", "land_rock", "latch", "match", "page", "pan", "ricochet", "rope_burns", "scrape_metal", "snow_falls", "spade_in", "spade_out", "static", "step_ice", "step_metal", "step_packed", "step_rock", "tin_rolls", "touch", "whizz", "winded", "say_bark"], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+        ("heard-inland", ["bed_walls", "block", "book_shut", "camera", "charge", "click", "collapse", "crash", "dog_draws", "dog_hurt", "frost_wind", "gedney_hurt", "glass", "guard", "gust", "hit_metal", "hit_snow", "hit_stone", "hit_wood", "land_ice", "land_metal", "land_packed", "land_rock", "latch", "match", "page", "pan", "ricochet", "rope_burns", "scrape_metal", "snow_falls", "spade_in", "spade_out", "static", "step_ice", "step_metal", "step_packed", "step_rock", "tin_rolls", "whizz", "winded", "say_bark"], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
     ];
     // What is not asked for in the first minute of these chapters. It loads while one plays and is there long before it is needed. Whoever goes on in the middle of a chapter waits for it.
     private static readonly (string Name, int[] Chapters)[] Late =

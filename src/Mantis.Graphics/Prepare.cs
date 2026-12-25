@@ -74,6 +74,17 @@ public partial class GpuHost
         return left;
     }
 
+    /// <summary>
+    /// How many threads <see cref="BuildPrepared"/> uses at once: by default half of the processor's threads and at most
+    /// four, which leaves room for a game that plays on. Raise it behind a loading screen and set it back to 0, the
+    /// default, before play. Calls that wait use all threads. A browser page decides for itself and ignores it.
+    /// </summary>
+    public int PipelineThreads
+    {
+        get => GetGPUPipelineThreads(_device);
+        set => SetGPUPipelineThreads(_device, value);
+    }
+
     /// <summary>Pipelines that <see cref="Prepare"/> found and that are not built yet.</summary>
     public int PendingPipelines => GetGPUPlannedPipelines(_device);
 

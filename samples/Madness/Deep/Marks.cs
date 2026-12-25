@@ -82,13 +82,14 @@ internal sealed class Marks
         _bones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ribs" };
     }
 
-    // A block with worn edges. Its sides are cut finer near the edges, and pieces are missing.
-    internal static void Hew(List<Vertex> points, List<uint> order, in Block b, int seed, Vector4? tone = null)
+    // A block with worn edges. Its sides are cut finer near the edges, and pieces are missing. A broken one has a point every few centimetres (fine), which only pays before the feet:
+    // the rim of a tower cut like that has more points than the rest of its chapter.
+    internal static void Hew(List<Vertex> points, List<uint> order, in Block b, int seed, Vector4? tone = null, float fine = .045f)
     {
         float round = MathF.Min(Round, .45f * MathF.Min(b.Half.X, MathF.Min(b.Half.Y, b.Half.Z))); Span<float> c = stackalloc float[3]; float[] half = [b.Half.X, b.Half.Y, b.Half.Z];
         for (int axis = 0; axis < 3; axis++) for (int k = -1; k <= 1; k += 2)
         {
-            int u = (axis + 1) % 3, v = (axis + 2) % 3; var us = Cuts(half[u], b.Raw > 0 ? .045f : .16f); var vs = Cuts(half[v], b.Raw > 0 ? .045f : .16f); uint first = (uint)points.Count;
+            int u = (axis + 1) % 3, v = (axis + 2) % 3; float cell = b.Raw > 0 ? fine : MathF.Max(.16f, fine * 2.5f); var us = Cuts(half[u], cell); var vs = Cuts(half[v], cell); uint first = (uint)points.Count;
             foreach (float y in vs) foreach (float x in us)
             {
                 c[axis] = k * half[axis]; c[u] = x; c[v] = y; Vector3 corner = new(c[0], c[1], c[2]), inner = new(Inside(c[0], half[0]), Inside(c[1], half[1]), Inside(c[2], half[2])), n = Vector3.Normalize(corner - inner);

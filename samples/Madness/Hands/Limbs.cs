@@ -59,8 +59,8 @@ internal sealed class Limbs
         // The mitts come off with the teeth, one after the other.
         if (hero.Bare != _bare) { _bare = hero.Bare; _strip = 34; } if (_strip > 0) { _strip--; float t = 1 - _strip / 34f, near = MathF.Sin(t * MathF.PI); if (Right.Want == null) Reach(false, new(.05f + .10f * (1 - near), -.30f + .13f * near, -.30f + .04f * near), new(-.7f, .5f, -.4f), new(.2f, .6f, -.8f), t < .5f ? "pinch" : "loose", 1.6f); if (Left.Want == null || _strip > 0) Reach(true, new(-.02f - .14f * (1 - near), -.32f + .13f * near, -.30f), new(.6f, .4f, -.6f), new(-.3f, .8f, -.5f), "loose", 1.6f); }
         // A weapon leads the hands exactly, and Arms knows how.
-        world.Arms.Hold?.Tick(world);
-        (Right.WasTool, Left.WasTool) = (Right.Tool, Left.Tool); bool armed = world.Role is Walk { Rail: null } && hero.Carries == null && Right.Want == null && world.Arms.Hold != null; var (gl, gr) = armed ? world.Arms.Hold!.At(0) : default; foreach (bool left in (bool[])[true, false]) { var side = left ? Left : Right; var g = left ? gl : gr; float w = armed ? g.Weight : 0; side.Tool += Math.Clamp(w - side.Tool, -.14f, .14f); if (w > .3f) { side.Want = g; side.Quick = 3; } }
+        world.Arms.Hold?.Tick(world, Right.Want != null);
+        (Right.WasTool, Left.WasTool) = (Right.Tool, Left.Tool); bool armed = world.Role is Walk { Rail: null } && hero.Carries == null && Right.Want == null && world.Arms.Hold != null; var (gl, gr) = armed ? world.Arms.Hold!.At(0) : default; foreach (bool left in (bool[])[true, false]) { var side = left ? Left : Right; var g = left ? gl : gr; float w = armed && !(left && Left.Want != null && world.Arms.Act == Act.Ready) ? g.Weight : 0; side.Tool += Math.Clamp(w - side.Tool, -.14f, .14f); if (w > .3f) { side.Want = g; side.Quick = 3; } }
         Right.Mitt = Left.Mitt = _bare ? _strip > 17 ? 1 : 0 : _strip > 17 ? 0 : 1;
         float snow = world.Air.Snow * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), frost = Math.Clamp(.25f + .75f * snow, 0, 1) * Math.Clamp((-world.Air.Cold - 2) / 22, 0, 1);
         foreach (var side in (Side[])[Right, Left])
@@ -240,7 +240,7 @@ internal static class ArmLook
     {
         if (_metal == null)
         {
-            var model = Stock.Core.Rig("hands_torch"); Mesh Part(string name) => model.Parts.First(p => p.Name.StartsWith(name)).Mesh; var metal = Part("metal"); _metal = new(metal.Vertices, metal.Indices) { Shading = Stock.Core.Surface("hands_metal").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }) };
+            var model = Stock.Of("tools").Rig("hands_torch"); Mesh Part(string name) => model.Parts.First(p => p.Name.StartsWith(name)).Mesh; var metal = Part("metal"); _metal = new(metal.Vertices, metal.Indices) { Shading = Stock.Core.Surface("hands_metal").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }) };
             Mesh Plain(string name, PbrMaterial m) { var p = Part(name); return new([.. p.Vertices.Select(v => v with { Color = Vector4.One })], p.Indices) { Material = m }; }
             _mirror = Plain("mirror", new(new(.85f, .84f, .80f, 1), 1, .12f)); _bulb = Plain("bulb", new(new(1, .9f, .7f, 1), 0, .2f, new Vector3(1, .78f, .46f))); _glass = Plain("glass", new(new(.8f, .85f, .88f, .16f), 0, .05f));
         }

@@ -24,6 +24,8 @@ internal abstract class Chapter(int number, string name, string title, string ca
     public virtual string Eyes => "dyer";
     /// <summary>The asset groups the chapter needs, see Art/recipes.cs. Everything else is unloaded.</summary>
     public virtual string[] Packs => [$"c{Number:00}"];
+    /// <summary>Groups that nobody sees in the first minutes. They load behind the first page, so nobody waits for them.</summary>
+    public virtual string[] Later => [];
     /// <summary>The weather at the start.</summary>
     public virtual Air Air => new();
     public abstract Beat[] Beats { get; }

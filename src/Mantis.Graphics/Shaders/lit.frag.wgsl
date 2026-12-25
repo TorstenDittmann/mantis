@@ -230,6 +230,7 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
     var phi_1785_: bool;
     var phi_1926_: bool;
     var phi_1933_: bool;
+    var phi_1986_: bool;
 
     let _e464 = unnamed_1.cascadeSettings[2u];
     reach = _e464;
@@ -384,66 +385,77 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
             if (_e654 <= _e656) {
                 continue;
             }
-            let _e658 = uv;
-            let _e659 = size;
-            let _e661 = gl_FragCoord_1;
-            offset = ((_e658 * _e659) - _e661.xy);
-            let _e665 = gl_FragCoord_1[2u];
-            let _e666 = (*depthSlope);
-            let _e667 = offset;
-            expected = (_e665 + dot(_e666, _e667));
-            let _e670 = d;
-            let _e671 = expected;
+            let _e660 = unnamed.drawLayers[3u];
+            let _e661 = (_e660 > 0.5f);
+            phi_1986_ = _e661;
+            if _e661 {
+                let _e662 = d;
+                phi_1986_ = ((bitcast<u32>(_e662) & 1u) != 0u);
+            }
+            let _e667 = phi_1986_;
+            if _e667 {
+                continue;
+            }
+            let _e668 = uv;
+            let _e669 = size;
+            let _e671 = gl_FragCoord_1;
+            offset = ((_e668 * _e669) - _e671.xy);
             let _e675 = gl_FragCoord_1[2u];
-            let _e679 = offset[0u];
-            let _e683 = offset[1u];
-            if (abs((_e670 - _e671)) <= ((0.0000001f + (0.000002f * _e675)) * ((1f + abs(_e679)) + abs(_e683)))) {
+            let _e676 = (*depthSlope);
+            let _e677 = offset;
+            expected = (_e675 + dot(_e676, _e677));
+            let _e680 = d;
+            let _e681 = expected;
+            let _e685 = gl_FragCoord_1[2u];
+            let _e689 = offset[0u];
+            let _e693 = offset[1u];
+            if (abs((_e680 - _e681)) <= ((0.0000001f + (0.000002f * _e685)) * ((1f + abs(_e689)) + abs(_e693)))) {
                 continue;
             }
-            let _e689 = unnamed_1.cameraInverse;
-            let _e690 = center;
-            let _e691 = d;
-            hit = (_e689 * vec4<f32>(_e690.x, _e690.y, _e691, 1f));
-            let _e697 = hit[3u];
-            let _e698 = hit;
-            let _e701 = (_e698.xyz / vec3(_e697));
-            hit[0u] = _e701.x;
-            hit[1u] = _e701.y;
-            hit[2u] = _e701.z;
+            let _e699 = unnamed_1.cameraInverse;
+            let _e700 = center;
+            let _e701 = d;
+            hit = (_e699 * vec4<f32>(_e700.x, _e700.y, _e701, 1f));
+            let _e707 = hit[3u];
             let _e708 = hit;
-            let _e710 = (*p_2);
-            let _e712 = plane;
-            let _e714 = clearance;
-            if (dot((_e708.xyz - _e710), _e712) <= _e714) {
+            let _e711 = (_e708.xyz / vec3(_e707));
+            hit[0u] = _e711.x;
+            hit[1u] = _e711.y;
+            hit[2u] = _e711.z;
+            let _e718 = hit;
+            let _e720 = (*p_2);
+            let _e722 = plane;
+            let _e724 = clearance;
+            if (dot((_e718.xyz - _e720), _e722) <= _e724) {
                 continue;
             }
-            let _e716 = (*p_2);
-            let _e717 = plane;
-            let _e719 = (*l);
-            let _e720 = t;
-            let _e723 = reach;
-            q_1 = (_e716 + (((_e717 * 0.02f) + (_e719 * _e720)) * _e723));
-            let _e727 = unnamed.camera;
-            let _e729 = q_1;
-            let _e732 = unnamed.camera;
-            let _e734 = hit;
-            gap = (distance(_e727.xyz, _e729) - distance(_e732.xyz, _e734.xyz));
-            let _e738 = gap;
-            let _e739 = reach;
-            let _e742 = gap;
-            let _e743 = reach;
-            if ((_e738 > (0.01f * _e739)) && (_e742 < _e743)) {
-                let _e746 = k;
-                let _e750 = weight;
-                return mix(1f, (f32((_e746 - 1i)) / 8f), _e750);
+            let _e726 = (*p_2);
+            let _e727 = plane;
+            let _e729 = (*l);
+            let _e730 = t;
+            let _e733 = reach;
+            q_1 = (_e726 + (((_e727 * 0.02f) + (_e729 * _e730)) * _e733));
+            let _e737 = unnamed.camera;
+            let _e739 = q_1;
+            let _e742 = unnamed.camera;
+            let _e744 = hit;
+            gap = (distance(_e737.xyz, _e739) - distance(_e742.xyz, _e744.xyz));
+            let _e748 = gap;
+            let _e749 = reach;
+            let _e752 = gap;
+            let _e753 = reach;
+            if ((_e748 > (0.01f * _e749)) && (_e752 < _e753)) {
+                let _e756 = k;
+                let _e760 = weight;
+                return mix(1f, (f32((_e756 - 1i)) / 8f), _e760);
             }
             continue;
         } else {
             break;
         }
         continuing {
-            let _e752 = k;
-            k = (_e752 + 1i);
+            let _e762 = k;
+            k = (_e762 + 1i);
         }
     }
     return 1f;
@@ -1406,16 +1418,16 @@ fn smokeSun_u0028_vf3_u003b(p_6: ptr<function, vec3<f32>>) -> f32 {
     var param_42: vec4<f32>;
     var param_43: vec4<f32>;
     var param_44: f32;
-    var phi_2452_: bool;
-    var phi_2491_: bool;
-    var phi_2502_: bool;
+    var phi_2465_: bool;
+    var phi_2504_: bool;
+    var phi_2515_: bool;
 
-    phi_2452_ = NO_SMOKE_SHADOWS;
+    phi_2465_ = NO_SMOKE_SHADOWS;
     if !(NO_SMOKE_SHADOWS) {
         let _e453 = unnamed_1.smokeMap[3i][2u];
-        phi_2452_ = (_e453 < 0.5f);
+        phi_2465_ = (_e453 < 0.5f);
     }
-    let _e456 = phi_2452_;
+    let _e456 = phi_2465_;
     if _e456 {
         return 1f;
     }
@@ -1429,19 +1441,19 @@ fn smokeSun_u0028_vf3_u003b(p_6: ptr<function, vec3<f32>>) -> f32 {
     uv_3 = vec2<f32>(dot(_e468, vec4<f32>(_e469.x, _e469.y, _e469.z, 1f)), dot(_e477, vec4<f32>(_e478.x, _e478.y, _e478.z, 1f)));
     let _e485 = at_1;
     let _e486 = (_e485 <= 0f);
-    phi_2491_ = _e486;
+    phi_2504_ = _e486;
     if !(_e486) {
         let _e488 = uv_3;
-        phi_2491_ = any((_e488 < vec2<f32>(0f, 0f)));
+        phi_2504_ = any((_e488 < vec2<f32>(0f, 0f)));
     }
-    let _e492 = phi_2491_;
-    phi_2502_ = _e492;
+    let _e492 = phi_2504_;
+    phi_2515_ = _e492;
     if !(_e492) {
         let _e494 = uv_3;
         let _e498 = unnamed_1.smokeMap[3i][1u];
-        phi_2502_ = any((_e494 >= vec2((_e498 - 1f))));
+        phi_2515_ = any((_e494 >= vec2((_e498 - 1f))));
     }
-    let _e504 = phi_2502_;
+    let _e504 = phi_2515_;
     if _e504 {
         return 1f;
     }
@@ -1527,28 +1539,28 @@ fn cloudShadow_u0028_vf3_u003b_vf3_u003b_vf4_u003b_vf4_u003b(p_7: ptr<function, 
     var depth_1: vec4<f32>;
     var part: i32;
     var local_24: f32;
-    var phi_2188_: bool;
-    var phi_2195_: bool;
-    var phi_2202_: bool;
+    var phi_2201_: bool;
+    var phi_2208_: bool;
+    var phi_2215_: bool;
 
-    phi_2188_ = NO_CLOUD_SHADOWS;
+    phi_2201_ = NO_CLOUD_SHADOWS;
     if !(NO_CLOUD_SHADOWS) {
         let _e447 = (*layer)[1u];
-        phi_2188_ = (_e447 <= 0f);
+        phi_2201_ = (_e447 <= 0f);
     }
-    let _e450 = phi_2188_;
-    phi_2195_ = _e450;
+    let _e450 = phi_2201_;
+    phi_2208_ = _e450;
     if !(_e450) {
         let _e453 = (*map)[3u];
-        phi_2195_ = (_e453 <= 0f);
+        phi_2208_ = (_e453 <= 0f);
     }
-    let _e456 = phi_2195_;
-    phi_2202_ = _e456;
+    let _e456 = phi_2208_;
+    phi_2215_ = _e456;
     if !(_e456) {
         let _e459 = (*l_1)[1u];
-        phi_2202_ = (_e459 <= 0.01f);
+        phi_2215_ = (_e459 <= 0.01f);
     }
-    let _e462 = phi_2202_;
+    let _e462 = phi_2215_;
     if _e462 {
         return 1f;
     }
@@ -1674,7 +1686,7 @@ fn sunVisibility_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u003b_f1_u003b(n_4: ptr
     var param_70: vec3<f32>;
     var param_71: vec3<f32>;
     var param_72: vec2<f32>;
-    var phi_2891_: bool;
+    var phi_2904_: bool;
 
     let _e473 = unnamed.sun;
     param_45 = _e473.xyz;
@@ -1704,12 +1716,12 @@ fn sunVisibility_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u003b_f1_u003b(n_4: ptr
         let _e499 = clouds;
         return _e499;
     }
-    phi_2891_ = NO_CASCADES;
+    phi_2904_ = NO_CASCADES;
     if !(NO_CASCADES) {
         let _e503 = unnamed_1.cascadeView[3u];
-        phi_2891_ = (_e503 < 0.5f);
+        phi_2904_ = (_e503 < 0.5f);
     }
-    let _e506 = phi_2891_;
+    let _e506 = phi_2904_;
     if _e506 {
         let _e508 = unnamed.drawLightProjection;
         let _e509 = world_1;
@@ -1866,23 +1878,23 @@ fn nearestProbe_u0028_vf3_u003b(n_5: ptr<function, vec3<f32>>) -> vec3<f32> {
     var param_79: i32;
     var param_80: i32;
     var param_81: vec3<f32>;
-    var phi_5227_: bool;
-    var phi_5234_: bool;
+    var phi_5245_: bool;
+    var phi_5252_: bool;
 
     let _e454 = unnamed_1.bakedLight[3i];
     count_2 = vec3<i32>(_e454.xyz);
-    phi_5227_ = NO_BAKED_LIGHT;
+    phi_5245_ = NO_BAKED_LIGHT;
     if !(NO_BAKED_LIGHT) {
         let _e461 = unnamed_1.bakedLight[0i][2u];
-        phi_5227_ = (_e461 < 0.5f);
+        phi_5245_ = (_e461 < 0.5f);
     }
-    let _e464 = phi_5227_;
-    phi_5234_ = _e464;
+    let _e464 = phi_5245_;
+    phi_5252_ = _e464;
     if !(_e464) {
         let _e467 = count_2[0u];
-        phi_5234_ = (_e467 < 1i);
+        phi_5252_ = (_e467 < 1i);
     }
-    let _e470 = phi_5234_;
+    let _e470 = phi_5252_;
     if _e470 {
         return vec3<f32>(0f, 0f, 0f);
     }
@@ -2283,7 +2295,7 @@ fn mapCover_u0028_vf3_u003b_vf3_u003b_i1_u003b(p_8: ptr<function, vec3<f32>>, n_
     var param_99: vec2<i32>;
     var param_100: i32;
     var covered: vec4<f32>;
-    var phi_3267_: bool;
+    var phi_3280_: bool;
 
     let _e452 = (*layer_2);
     if (_e452 == 0i) {
@@ -2317,13 +2329,13 @@ fn mapCover_u0028_vf3_u003b_vf3_u003b_i1_u003b(p_8: ptr<function, vec3<f32>>, n_
     inside_1 = (_e501 - _e502.xy);
     let _e505 = inside_1;
     let _e507 = any((_e505 < vec2<f32>(0f, 0f)));
-    phi_3267_ = _e507;
+    phi_3280_ = _e507;
     if !(_e507) {
         let _e509 = inside_1;
         let _e513 = unnamed_1.rainMap[2i][1u];
-        phi_3267_ = any((_e509 >= vec2((_e513 - 1f))));
+        phi_3280_ = any((_e509 >= vec2((_e513 - 1f))));
     }
-    let _e519 = phi_3267_;
+    let _e519 = phi_3280_;
     if _e519 {
         return 0f;
     }
@@ -2490,20 +2502,20 @@ fn innerTile_u0028_vf2_u003b_f1_u003b(uv_5: ptr<function, vec2<f32>>, pitch: ptr
 
 fn pointFace_u0028_vf3_u003b(ray: ptr<function, vec3<f32>>) -> i32 {
     var a_3: vec3<f32>;
-    var phi_4286_: bool;
+    var phi_4304_: bool;
 
     let _e433 = (*ray);
     a_3 = abs(_e433);
     let _e436 = a_3[0u];
     let _e438 = a_3[1u];
     let _e439 = (_e436 >= _e438);
-    phi_4286_ = _e439;
+    phi_4304_ = _e439;
     if _e439 {
         let _e441 = a_3[0u];
         let _e443 = a_3[2u];
-        phi_4286_ = (_e441 >= _e443);
+        phi_4304_ = (_e441 >= _e443);
     }
-    let _e446 = phi_4286_;
+    let _e446 = phi_4304_;
     if _e446 {
         let _e448 = (*ray)[0u];
         return select(1i, 0i, (_e448 >= 0f));
@@ -2752,10 +2764,10 @@ fn liveReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_9: ptr<function, vec3<f32
     var param_148: vec4<f32>;
     var param_149: vec3<f32>;
     var param_150: i32;
-    var phi_7839_: bool;
-    var phi_8387_: bool;
-    var phi_8491_: bool;
-    var phi_8522_: bool;
+    var phi_7857_: bool;
+    var phi_8405_: bool;
+    var phi_8509_: bool;
+    var phi_8540_: bool;
 
     liveSum = vec4<f32>(0f, 0f, 0f, 0f);
     if NO_LIVE_REFLECTIONS {
@@ -2771,12 +2783,12 @@ fn liveReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_9: ptr<function, vec3<f32
             let _e538 = i_4;
             let _e539 = count_4;
             let _e540 = (_e538 >= _e539);
-            phi_7839_ = _e540;
+            phi_7857_ = _e540;
             if !(_e540) {
                 let _e543 = liveSum[3u];
-                phi_7839_ = (_e543 >= 1f);
+                phi_7857_ = (_e543 >= 1f);
             }
-            let _e546 = phi_7839_;
+            let _e546 = phi_7857_;
             if _e546 {
                 break;
             }
@@ -3108,13 +3120,13 @@ fn liveReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_9: ptr<function, vec3<f32
                             jump = (_e960 <= (0.85f * _e961));
                             let _e964 = jump;
                             let _e965 = !(_e964);
-                            phi_8387_ = _e965;
+                            phi_8405_ = _e965;
                             if _e965 {
                                 let _e966 = before_1;
                                 let _e967 = beyond_1;
-                                phi_8387_ = (_e966 < (0.97f * _e967));
+                                phi_8405_ = (_e966 < (0.97f * _e967));
                             }
-                            let _e971 = phi_8387_;
+                            let _e971 = phi_8405_;
                             if _e971 {
                                 let _e972 = hi_2;
                                 let _e973 = texel_4;
@@ -3174,15 +3186,15 @@ fn liveReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_9: ptr<function, vec3<f32
                     }
                     let _e1049 = open_1;
                     let _e1050 = !(_e1049);
-                    phi_8491_ = _e1050;
+                    phi_8509_ = _e1050;
                     if _e1050 {
                         let _e1051 = gap_3;
                         let _e1052 = angle;
                         let _e1053 = edge_2;
                         let _e1056 = edgeFar;
-                        phi_8491_ = (_e1051 < min(((0.7f * (_e1052 - _e1053)) * _e1056), 1f));
+                        phi_8509_ = (_e1051 < min(((0.7f * (_e1052 - _e1053)) * _e1056), 1f));
                     }
-                    let _e1061 = phi_8491_;
+                    let _e1061 = phi_8509_;
                     if _e1061 {
                         let _e1062 = edge_2;
                         let _e1063 = texel_4;
@@ -3207,13 +3219,13 @@ fn liveReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_9: ptr<function, vec3<f32
                 }
             }
             let _e1079 = rayHidden;
-            phi_8522_ = _e1079;
+            phi_8540_ = _e1079;
             if !(_e1079) {
                 let _e1081 = open_1;
                 let _e1083 = hit_2;
-                phi_8522_ = (!(_e1081) && (_e1083 < 0f));
+                phi_8540_ = (!(_e1081) && (_e1083 < 0f));
             }
-            let _e1087 = phi_8522_;
+            let _e1087 = phi_8540_;
             if _e1087 {
                 let _e1088 = (*roughness_1);
                 local_36 = max(_e1088, 0.5f);
@@ -3754,14 +3766,14 @@ fn bakedIrradiance_u0028_vf3_u003b_vf3_u003b(n_12: ptr<function, vec3<f32>>, v_5
     var param_170: vec3<f32>;
     var param_171: vec3<f32>;
     var param_172: vec3<f32>;
-    var phi_7670_: bool;
+    var phi_7688_: bool;
 
-    phi_7670_ = NO_BAKED_LIGHT;
+    phi_7688_ = NO_BAKED_LIGHT;
     if !(NO_BAKED_LIGHT) {
         let _e441 = unnamed_1.bakedLight[0i][2u];
-        phi_7670_ = (_e441 < 0.5f);
+        phi_7688_ = (_e441 < 0.5f);
     }
-    let _e444 = phi_7670_;
+    let _e444 = phi_7688_;
     if _e444 {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
@@ -3786,14 +3798,14 @@ fn bakedIrradiance_u0028_vf3_u003b_vf3_u003b(n_12: ptr<function, vec3<f32>>, v_5
 }
 
 fn screenOcclusion_u0028_() -> f32 {
-    var phi_7155_: bool;
+    var phi_7173_: bool;
 
-    phi_7155_ = NO_SCREEN_OCCLUSION;
+    phi_7173_ = NO_SCREEN_OCCLUSION;
     if !(NO_SCREEN_OCCLUSION) {
         let _e435 = unnamed_1.reflectionData[3i][0u];
-        phi_7155_ = (_e435 < 0.5f);
+        phi_7173_ = (_e435 < 0.5f);
     }
-    let _e438 = phi_7155_;
+    let _e438 = phi_7173_;
     if _e438 {
         return 1f;
     }
@@ -3868,42 +3880,42 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_13: ptr<function, vec3<
     var param_177: vec3<f32>;
     var edge_3: vec2<f32>;
     var confidence: f32;
-    var phi_6533_: bool;
-    var phi_6540_: bool;
-    var phi_6548_: bool;
-    var phi_6555_: bool;
-    var phi_6712_: bool;
-    var phi_6733_: bool;
+    var phi_6551_: bool;
+    var phi_6558_: bool;
+    var phi_6566_: bool;
+    var phi_6573_: bool;
+    var phi_6730_: bool;
+    var phi_6751_: bool;
 
     let _e490 = unnamed_1.reflectionData[0i];
     settings = _e490;
     let _e493 = unnamed_1.reflectionData[1i];
     history = _e493;
-    phi_6533_ = NO_SCREEN_REFLECTIONS;
+    phi_6551_ = NO_SCREEN_REFLECTIONS;
     if !(NO_SCREEN_REFLECTIONS) {
         let _e498 = unnamed_1.reflectionData[3i][1u];
-        phi_6533_ = (_e498 < 0.5f);
+        phi_6551_ = (_e498 < 0.5f);
     }
-    let _e501 = phi_6533_;
-    phi_6540_ = _e501;
+    let _e501 = phi_6551_;
+    phi_6558_ = _e501;
     if !(_e501) {
         let _e504 = history[2u];
-        phi_6540_ = (_e504 < 0.5f);
+        phi_6558_ = (_e504 < 0.5f);
     }
-    let _e507 = phi_6540_;
-    phi_6548_ = _e507;
+    let _e507 = phi_6558_;
+    phi_6566_ = _e507;
     if !(_e507) {
         let _e509 = (*roughness_3);
         let _e511 = history[0u];
-        phi_6548_ = (_e509 >= _e511);
+        phi_6566_ = (_e509 >= _e511);
     }
-    let _e514 = phi_6548_;
-    phi_6555_ = _e514;
+    let _e514 = phi_6566_;
+    phi_6573_ = _e514;
     if !(_e514) {
         let _e517 = settings[0u];
-        phi_6555_ = (_e517 <= 0f);
+        phi_6573_ = (_e517 <= 0f);
     }
-    let _e520 = phi_6555_;
+    let _e520 = phi_6573_;
     if _e520 {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
@@ -3981,12 +3993,12 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_13: ptr<function, vec3<
             ndc_4 = (_e618.xyz / vec3(_e621));
             let _e624 = ndc_4;
             let _e628 = any((abs(_e624.xy) > vec2<f32>(1f, 1f)));
-            phi_6712_ = _e628;
+            phi_6730_ = _e628;
             if !(_e628) {
                 let _e631 = ndc_4[2u];
-                phi_6712_ = (_e631 < 0f);
+                phi_6730_ = (_e631 < 0f);
             }
-            let _e634 = phi_6712_;
+            let _e634 = phi_6730_;
             if _e634 {
                 break;
             }
@@ -3997,13 +4009,13 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_13: ptr<function, vec3<
             d_20 = _e637.x;
             let _e639 = d_20;
             let _e640 = (_e639 > 0f);
-            phi_6733_ = _e640;
+            phi_6751_ = _e640;
             if _e640 {
                 let _e641 = d_20;
                 let _e643 = ndc_4[2u];
-                phi_6733_ = (_e641 > _e643);
+                phi_6751_ = (_e641 > _e643);
             }
-            let _e646 = phi_6733_;
+            let _e646 = phi_6751_;
             if _e646 {
                 let _e649 = unnamed_1.reflectionMatrices[1i];
                 let _e650 = ndc_4;
@@ -4955,8 +4967,8 @@ fn smokeLamp_u0028_i1_u003b_i1_u003b_vf3_u003b(i_9: ptr<function, i32>, smokeSlo
     var param_234: vec4<f32>;
     var param_235: vec4<f32>;
     var param_236: f32;
-    var phi_2775_: bool;
-    var phi_2794_: bool;
+    var phi_2788_: bool;
+    var phi_2807_: bool;
 
     let _e459 = unnamed_1.localLights[1i][3u];
     let _e461 = (*i_9);
@@ -5036,12 +5048,12 @@ fn smokeLamp_u0028_i1_u003b_i1_u003b_vf3_u003b(i_9: ptr<function, i32>, smokeSlo
             share_2 = (_e577 * _e586);
             let _e589 = texel_5[0u];
             let _e590 = (_e589 < 0i);
-            phi_2775_ = _e590;
+            phi_2788_ = _e590;
             if !(_e590) {
                 let _e593 = texel_5[0u];
-                phi_2775_ = (_e593 > 63i);
+                phi_2788_ = (_e593 > 63i);
             }
-            let _e596 = phi_2775_;
+            let _e596 = phi_2788_;
             if _e596 {
                 let _e598 = texel_5[0u];
                 let _e601 = texel_5[1u];
@@ -5049,12 +5061,12 @@ fn smokeLamp_u0028_i1_u003b_i1_u003b_vf3_u003b(i_9: ptr<function, i32>, smokeSlo
             }
             let _e605 = texel_5[1u];
             let _e606 = (_e605 < 0i);
-            phi_2794_ = _e606;
+            phi_2807_ = _e606;
             if !(_e606) {
                 let _e609 = texel_5[1u];
-                phi_2794_ = (_e609 > 63i);
+                phi_2807_ = (_e609 > 63i);
             }
-            let _e612 = phi_2794_;
+            let _e612 = phi_2807_;
             if _e612 {
                 let _e614 = texel_5[0u];
                 let _e617 = texel_5[1u];
@@ -5161,8 +5173,8 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     var param_248: f32;
     var d_24: f32;
     var param_249: f32;
-    var phi_4492_: bool;
-    var phi_4503_: bool;
+    var phi_4510_: bool;
+    var phi_4521_: bool;
 
     let _e480 = textureDimensions(localShadowMapTexture, 0i);
     size_6 = vec2<f32>(vec2<i32>(_e480));
@@ -5236,18 +5248,18 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     p_13 = (_e572.xyz / vec3(_e575));
     let _e579 = p_13[2u];
     let _e580 = (_e579 < 0f);
-    phi_4492_ = _e580;
+    phi_4510_ = _e580;
     if !(_e580) {
         let _e583 = p_13[2u];
-        phi_4492_ = (_e583 > 1f);
+        phi_4510_ = (_e583 > 1f);
     }
-    let _e586 = phi_4492_;
-    phi_4503_ = _e586;
+    let _e586 = phi_4510_;
+    phi_4521_ = _e586;
     if !(_e586) {
         let _e588 = p_13;
-        phi_4503_ = any((abs(_e588.xy) > vec2<f32>(1.00001f, 1.00001f)));
+        phi_4521_ = any((abs(_e588.xy) > vec2<f32>(1.00001f, 1.00001f)));
     }
-    let _e594 = phi_4503_;
+    let _e594 = phi_4521_;
     if _e594 {
         return 1f;
     }
@@ -5948,6 +5960,7 @@ fn applyWeather_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b(b
     var thickness_1: f32;
     var lying: f32;
     var param_284: vec2<f32>;
+    var phi_3726_: bool;
 
     let _e470 = world_1;
     param_271 = _e470;
@@ -5966,159 +5979,166 @@ fn applyWeather_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b(b
     let _e485 = cover_3;
     wet = mix(_e480, _e484, _e485);
     snow = 0f;
-    let _e490 = unnamed_1.weatherData[0i][2u];
-    let _e494 = unnamed_1.weatherData[1i][1u];
-    if ((_e490 + _e494) > 0f) {
-        let _e500 = unnamed_1.weatherData[0i][2u];
-        let _e504 = unnamed_1.weatherData[1i][1u];
-        let _e505 = boxes;
-        let _e506 = world_1;
-        param_275 = _e506;
-        let _e507 = (*geometric);
-        param_276 = _e507;
+    phi_3726_ = true;
+    if true {
+        let _e490 = unnamed_1.weatherData[0i][2u];
+        let _e494 = unnamed_1.weatherData[1i][1u];
+        phi_3726_ = ((_e490 + _e494) > 0f);
+    }
+    let _e498 = phi_3726_;
+    if _e498 {
+        let _e502 = unnamed_1.weatherData[0i][2u];
+        let _e506 = unnamed_1.weatherData[1i][1u];
+        let _e507 = boxes;
+        let _e508 = world_1;
+        param_275 = _e508;
+        let _e509 = (*geometric);
+        param_276 = _e509;
         param_277 = 1i;
-        let _e508 = mapCover_u0028_vf3_u003b_vf3_u003b_i1_u003b((&param_275), (&param_276), (&param_277));
-        snow = mix(_e500, _e504, max(_e505, _e508));
+        let _e510 = mapCover_u0028_vf3_u003b_vf3_u003b_i1_u003b((&param_275), (&param_276), (&param_277));
+        snow = mix(_e502, _e506, max(_e507, _e510));
     }
     if true {
-        let _e514 = unnamed_1.weatherData[0i][1u];
-        let _e515 = cover_3;
-        local_53 = (_e514 * (1f - _e515));
+        let _e516 = unnamed_1.weatherData[0i][1u];
+        let _e517 = cover_3;
+        local_53 = (_e516 * (1f - _e517));
     } else {
         local_53 = 0f;
     }
-    let _e518 = local_53;
-    puddles = _e518;
-    let _e522 = unnamed_1.weatherData[20i][3u];
-    let _e523 = cover_3;
-    rings = (_e522 * (1f - _e523));
-    let _e527 = (*geometric)[1u];
-    up_1 = clamp(_e527, 0f, 1f);
-    let _e529 = world_1;
-    let _e534 = unnamed_1.weatherData[2i][3u];
-    xz_1 = (_e529.xz / vec2(max(_e534, 0.001f)));
-    let _e538 = xz_1;
-    param_278 = _e538;
-    let _e539 = noise2_u0028_vf2_u003b((&param_278));
-    let _e541 = xz_1;
-    param_279 = ((_e541 * 2.7f) + vec2(3.1f));
-    let _e545 = noise2_u0028_vf2_u003b((&param_279));
-    let _e548 = xz_1;
-    param_280 = ((_e548 * 7.3f) + vec2(1.7f));
-    let _e552 = noise2_u0028_vf2_u003b((&param_280));
-    pattern = (((0.62f * _e539) + (0.26f * _e545)) + (0.12f * _e552));
-    let _e555 = wet;
-    if (_e555 > 0f) {
-        let _e557 = wet;
-        let _e558 = up_1;
-        let _e562 = pattern;
-        w_2 = ((_e557 * (0.45f + (0.55f * _e558))) * (0.85f + (0.3f * _e562)));
-        let _e566 = w_2;
-        w_2 = clamp(_e566, 0f, 1f);
+    let _e520 = local_53;
+    puddles = _e520;
+    let _e524 = unnamed_1.weatherData[20i][3u];
+    let _e525 = cover_3;
+    rings = (_e524 * (1f - _e525));
+    let _e529 = (*geometric)[1u];
+    up_1 = clamp(_e529, 0f, 1f);
+    let _e531 = world_1;
+    let _e536 = unnamed_1.weatherData[2i][3u];
+    xz_1 = (_e531.xz / vec2(max(_e536, 0.001f)));
+    let _e540 = xz_1;
+    param_278 = _e540;
+    let _e541 = noise2_u0028_vf2_u003b((&param_278));
+    let _e543 = xz_1;
+    param_279 = ((_e543 * 2.7f) + vec2(3.1f));
+    let _e547 = noise2_u0028_vf2_u003b((&param_279));
+    let _e550 = xz_1;
+    param_280 = ((_e550 * 7.3f) + vec2(1.7f));
+    let _e554 = noise2_u0028_vf2_u003b((&param_280));
+    pattern = (((0.62f * _e541) + (0.26f * _e547)) + (0.12f * _e554));
+    let _e557 = wet;
+    if (_e557 > 0f) {
+        let _e559 = wet;
+        let _e560 = up_1;
+        let _e564 = pattern;
+        w_2 = ((_e559 * (0.45f + (0.55f * _e560))) * (0.85f + (0.3f * _e564)));
         let _e568 = w_2;
-        let _e570 = (*metallic_4);
-        let _e574 = (*base_7);
-        (*base_7) = (_e574 * (1f - ((0.5f * _e568) * (1f - _e570))));
-        let _e576 = (*roughness_9);
-        let _e577 = (*roughness_9);
-        let _e579 = w_2;
-        (*roughness_9) = mix(_e576, min(_e577, 0.12f), _e579);
+        w_2 = clamp(_e568, 0f, 1f);
+        let _e570 = w_2;
+        let _e572 = (*metallic_4);
+        let _e576 = (*base_7);
+        (*base_7) = (_e576 * (1f - ((0.5f * _e570) * (1f - _e572))));
+        let _e578 = (*roughness_9);
+        let _e579 = (*roughness_9);
+        let _e581 = w_2;
+        (*roughness_9) = mix(_e578, min(_e579, 0.12f), _e581);
     }
-    let _e581 = puddles;
-    let _e583 = up_1;
-    if ((_e581 > 0f) && (_e583 > 0.9f)) {
-        let _e586 = puddles;
-        let _e589 = puddles;
-        let _e592 = pattern;
-        let _e595 = up_1;
-        water = ((smoothstep(((1f - _e586) - 0.04f), ((1f - _e589) + 0.04f), (1f - _e592)) * smoothstep(0.9f, 0.97f, _e595)) * 1f);
-        let _e599 = water;
-        let _e601 = (*metallic_4);
-        let _e605 = (*base_7);
-        (*base_7) = (_e605 * (1f - ((0.35f * _e599) * (1f - _e601))));
-        let _e607 = (*metallic_4);
-        let _e608 = water;
-        (*metallic_4) = mix(_e607, 0f, _e608);
-        let _e610 = (*roughness_9);
-        let _e611 = water;
-        (*roughness_9) = mix(_e610, 0.02f, _e611);
-        let _e613 = (*ao_2);
-        let _e614 = water;
-        (*ao_2) = mix(_e613, 1f, _e614);
-        let _e616 = rings;
-        if (_e616 > 0f) {
-            let _e618 = rings;
-            let _e619 = world_1;
-            param_281 = _e619.xz;
-            let _e623 = unnamed.camera[3u];
-            param_282 = _e623;
-            let _e624 = ripples_u0028_vf2_u003b_f1_u003b((&param_281), (&param_282));
-            local_54 = (_e624 * _e618);
+    let _e583 = puddles;
+    let _e585 = up_1;
+    if ((_e583 > 0f) && (_e585 > 0.9f)) {
+        let _e588 = puddles;
+        let _e591 = puddles;
+        let _e594 = pattern;
+        let _e597 = up_1;
+        water = ((smoothstep(((1f - _e588) - 0.04f), ((1f - _e591) + 0.04f), (1f - _e594)) * smoothstep(0.9f, 0.97f, _e597)) * 1f);
+        let _e601 = water;
+        let _e603 = (*metallic_4);
+        let _e607 = (*base_7);
+        (*base_7) = (_e607 * (1f - ((0.35f * _e601) * (1f - _e603))));
+        let _e609 = (*metallic_4);
+        let _e610 = water;
+        (*metallic_4) = mix(_e609, 0f, _e610);
+        let _e612 = (*roughness_9);
+        let _e613 = water;
+        (*roughness_9) = mix(_e612, 0.02f, _e613);
+        let _e615 = (*ao_2);
+        let _e616 = water;
+        (*ao_2) = mix(_e615, 1f, _e616);
+        let _e618 = rings;
+        if (_e618 > 0f) {
+            let _e620 = rings;
+            let _e621 = world_1;
+            param_281 = _e621.xz;
+            let _e625 = unnamed.camera[3u];
+            param_282 = _e625;
+            let _e626 = ripples_u0028_vf2_u003b_f1_u003b((&param_281), (&param_282));
+            local_54 = (_e626 * _e620);
         } else {
             local_54 = vec2<f32>(0f, 0f);
         }
-        let _e626 = local_54;
-        slope_3 = _e626;
-        let _e627 = (*n_19);
-        let _e629 = slope_3[0u];
-        let _e632 = slope_3[1u];
-        let _e636 = water;
-        (*n_19) = normalize(mix(_e627, normalize(vec3<f32>(-(_e629), 1f, -(_e632))), vec3(_e636)));
+        let _e628 = local_54;
+        slope_3 = _e628;
+        let _e629 = (*n_19);
+        let _e631 = slope_3[0u];
+        let _e634 = slope_3[1u];
+        let _e638 = water;
+        (*n_19) = normalize(mix(_e629, normalize(vec3<f32>(-(_e631), 1f, -(_e634))), vec3(_e638)));
     }
-    let _e640 = snow;
-    if (_e640 > 0f) {
-        let _e642 = up_1;
-        level_5 = smoothstep(0.35f, 0.8f, _e642);
-        let _e647 = unnamed_1.snowTracks[1i][3u];
-        if (_e647 > 0.5f) {
-            let _e649 = world_1;
-            param_283 = _e649;
-            let _e650 = snowTrack_u0028_vf3_u003b((&param_283));
-            local_55 = _e650;
+    let _e642 = snow;
+    if (_e642 > 0f) {
+        let _e644 = up_1;
+        level_5 = smoothstep(0.35f, 0.8f, _e644);
+        let _e646 = level_5;
+        level_5 = (_e646 * 1f);
+        let _e651 = unnamed_1.snowTracks[1i][3u];
+        if (_e651 > 0.5f) {
+            let _e653 = world_1;
+            param_283 = _e653;
+            let _e654 = snowTrack_u0028_vf3_u003b((&param_283));
+            local_55 = _e654;
         } else {
             local_55 = vec3<f32>(0f, 0f, 0f);
         }
-        let _e651 = local_55;
-        track_1 = _e651;
-        let _e652 = snow;
-        let _e656 = unnamed_1.snowTracks[1i][2u];
-        thickness_1 = (_e652 * _e656);
-        let _e659 = track_1[2u];
-        let _e662 = snow;
-        snow = (_e662 * (1f - smoothstep(0.75f, 1f, _e659)));
-        let _e664 = level_5;
-        let _e665 = snow;
-        let _e668 = snow;
-        let _e671 = pattern;
-        let _e674 = world_1;
-        param_284 = (_e674.xz * 9.1f);
-        let _e677 = noise2_u0028_vf2_u003b((&param_284));
-        lying = (_e664 * smoothstep(((1f - _e665) - 0.1f), ((1f - _e668) + 0.1f), ((1f - (0.5f * _e671)) - (0.5f * _e677))));
-        let _e682 = lying;
-        snowCover = _e682;
-        let _e683 = (*base_7);
-        let _e685 = track_1[2u];
-        let _e689 = lying;
-        (*base_7) = mix(_e683, (vec3<f32>(0.88f, 0.9f, 0.93f) * (1f - (0.2f * _e685))), vec3(_e689));
-        let _e692 = (*metallic_4);
+        let _e655 = local_55;
+        track_1 = _e655;
+        let _e656 = snow;
+        let _e660 = unnamed_1.snowTracks[1i][2u];
+        thickness_1 = (_e656 * _e660);
+        let _e663 = track_1[2u];
+        let _e666 = snow;
+        snow = (_e666 * (1f - smoothstep(0.75f, 1f, _e663)));
+        let _e668 = level_5;
+        let _e669 = snow;
+        let _e672 = snow;
+        let _e675 = pattern;
+        let _e678 = world_1;
+        param_284 = (_e678.xz * 9.1f);
+        let _e681 = noise2_u0028_vf2_u003b((&param_284));
+        lying = (_e668 * smoothstep(((1f - _e669) - 0.1f), ((1f - _e672) + 0.1f), ((1f - (0.5f * _e675)) - (0.5f * _e681))));
+        let _e686 = lying;
+        snowCover = _e686;
+        let _e687 = (*base_7);
+        let _e689 = track_1[2u];
         let _e693 = lying;
-        (*metallic_4) = mix(_e692, 0f, _e693);
-        let _e695 = (*roughness_9);
-        let _e696 = lying;
-        (*roughness_9) = mix(_e695, 0.7f, _e696);
-        let _e698 = (*ao_2);
-        let _e699 = lying;
-        let _e702 = track_1[2u];
-        let _e704 = level_5;
-        (*ao_2) = (mix(_e698, 1f, _e699) * (1f - ((0.45f * _e702) * _e704)));
-        let _e708 = (*n_19);
-        let _e709 = (*geometric);
-        let _e710 = lying;
-        let _e713 = level_5;
-        let _e714 = thickness_1;
-        let _e717 = track_1[0u];
-        let _e719 = track_1[1u];
-        (*n_19) = normalize((mix(_e708, _e709, vec3(_e710)) + (vec3<f32>(_e717, 0f, _e719) * (_e713 * _e714))));
+        (*base_7) = mix(_e687, (vec3<f32>(0.88f, 0.9f, 0.93f) * (1f - (0.2f * _e689))), vec3(_e693));
+        let _e696 = (*metallic_4);
+        let _e697 = lying;
+        (*metallic_4) = mix(_e696, 0f, _e697);
+        let _e699 = (*roughness_9);
+        let _e700 = lying;
+        (*roughness_9) = mix(_e699, 0.7f, _e700);
+        let _e702 = (*ao_2);
+        let _e703 = lying;
+        let _e706 = track_1[2u];
+        let _e708 = level_5;
+        (*ao_2) = (mix(_e702, 1f, _e703) * (1f - ((0.45f * _e706) * _e708)));
+        let _e712 = (*n_19);
+        let _e713 = (*geometric);
+        let _e714 = lying;
+        let _e717 = level_5;
+        let _e718 = thickness_1;
+        let _e721 = track_1[0u];
+        let _e723 = track_1[1u];
+        (*n_19) = normalize((mix(_e712, _e713, vec3(_e714)) + (vec3<f32>(_e721, 0f, _e723) * (_e717 * _e718))));
     }
     return;
 }
@@ -6495,13 +6515,13 @@ fn physicalColor_u0028_() -> vec4<f32> {
     var radiance: vec3<f32>;
     var param_434: vec3<f32>;
     var param_435: vec3<f32>;
-    var phi_9304_: bool;
-    var phi_9360_: bool;
-    var phi_9515_: bool;
-    var phi_9523_: bool;
-    var phi_9535_: bool;
-    var phi_9550_: bool;
-    var phi_10037_: bool;
+    var phi_9322_: bool;
+    var phi_9378_: bool;
+    var phi_9533_: bool;
+    var phi_9541_: bool;
+    var phi_9553_: bool;
+    var phi_9568_: bool;
+    var phi_10055_: bool;
 
     let _e670 = unnamed.baseFactor;
     let _e671 = albedo_1;
@@ -6609,15 +6629,15 @@ fn physicalColor_u0028_() -> vec4<f32> {
     thin = _e786.xyz;
     let _e791 = unnamed_1.weatherData[1i][3u];
     let _e792 = (_e791 > 0f);
-    phi_9304_ = _e792;
+    phi_9322_ = _e792;
     if !(_e792) {
         let _e796 = unnamed_1.weatherData[0i];
         let _e799 = unnamed_1.weatherData[0i];
         let _e804 = unnamed_1.weatherData[1i][0u];
         let _e809 = unnamed_1.weatherData[1i][1u];
-        phi_9304_ = (((dot(_e796, _e799) + _e804) + _e809) > 0f);
+        phi_9322_ = (((dot(_e796, _e799) + _e804) + _e809) > 0f);
     }
-    let _e813 = phi_9304_;
+    let _e813 = phi_9322_;
     weather = _e813;
     if NO_WEATHER {
         weather = false;
@@ -6665,12 +6685,12 @@ fn physicalColor_u0028_() -> vec4<f32> {
     scatter_2 = (_e843 * ((1f - _e838) * (1f - _e840)));
     let _e847 = unnamed.drawScatter[3u];
     let _e848 = (_e847 > 0f);
-    phi_9360_ = _e848;
+    phi_9378_ = _e848;
     if _e848 {
         let _e849 = scatter_2;
-        phi_9360_ = any((_e849 > vec3<f32>(0f, 0f, 0f)));
+        phi_9378_ = any((_e849 > vec3<f32>(0f, 0f, 0f)));
     }
-    let _e853 = phi_9360_;
+    let _e853 = phi_9378_;
     isSoft = _e853;
     if NO_SCATTER {
         isSoft = false;
@@ -6788,29 +6808,29 @@ fn physicalColor_u0028_() -> vec4<f32> {
     }
     shadow_3 = 1f;
     direct_1 = vec3<f32>(0f, 0f, 0f);
-    phi_9515_ = NO_CASCADES;
+    phi_9533_ = NO_CASCADES;
     if !(NO_CASCADES) {
         let _e973 = unnamed_1.cascadeView[3u];
-        phi_9515_ = (_e973 < 0.5f);
+        phi_9533_ = (_e973 < 0.5f);
     }
-    let _e976 = phi_9515_;
-    phi_9523_ = _e976;
+    let _e976 = phi_9533_;
+    phi_9541_ = _e976;
     if !(_e976) {
         let _e978 = n_21;
         let _e979 = l_8;
-        phi_9523_ = (dot(_e978, _e979) > 0f);
+        phi_9541_ = (dot(_e978, _e979) > 0f);
     }
-    let _e983 = phi_9523_;
+    let _e983 = phi_9541_;
     let _e984 = translucent;
     let _e986 = isSoft;
     let _e988 = isStrand;
     let _e989 = (((_e983 || _e984) || _e986) || _e988);
-    phi_9535_ = _e989;
+    phi_9553_ = _e989;
     if !(_e989) {
         let _e991 = debugView_u0028_();
-        phi_9535_ = (_e991 == 9i);
+        phi_9553_ = (_e991 == 9i);
     }
-    let _e994 = phi_9535_;
+    let _e994 = phi_9553_;
     if _e994 {
         let _e995 = surfaceNormal_1;
         param_319 = _e995;
@@ -6818,13 +6838,13 @@ fn physicalColor_u0028_() -> vec4<f32> {
         param_320 = _e996;
         let _e997 = unitOr_u0028_vf3_u003b_vf3_u003b((&param_319), (&param_320));
         let _e998 = translucent;
-        phi_9550_ = _e998;
+        phi_9568_ = _e998;
         if _e998 {
             let _e999 = n_21;
             let _e1000 = l_8;
-            phi_9550_ = (dot(_e999, _e1000) < 0f);
+            phi_9568_ = (dot(_e999, _e1000) < 0f);
         }
-        let _e1004 = phi_9550_;
+        let _e1004 = phi_9568_;
         if _e1004 {
             let _e1007 = unnamed.drawThin[3u];
             local_59 = _e1007;
@@ -7152,12 +7172,12 @@ fn physicalColor_u0028_() -> vec4<f32> {
                 let _e1366 = localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b((&param_359), (&param_360), (&param_361), (&param_362), (&param_363), (&param_364));
                 seen_1 = _e1366;
             }
-            phi_10037_ = NO_SMOKE_SHADOWS;
+            phi_10055_ = NO_SMOKE_SHADOWS;
             if !(NO_SMOKE_SHADOWS) {
                 let _e1369 = lampMore[3u];
-                phi_10037_ = (_e1369 <= 0.5f);
+                phi_10055_ = (_e1369 <= 0.5f);
             }
-            let _e1372 = phi_10037_;
+            let _e1372 = phi_10055_;
             if _e1372 {
                 local_62 = 1f;
             } else {
@@ -7535,8 +7555,8 @@ fn main_1() {
     var param_470: f32;
     var param_471: vec3<f32>;
     var param_472: vec2<f32>;
-    var phi_10523_: bool;
-    var phi_10920_: bool;
+    var phi_10541_: bool;
+    var phi_10938_: bool;
 
     lightDepth = 0f;
     shadowOffset = vec3<f32>(0f, 0f, 0f);
@@ -7602,13 +7622,13 @@ fn main_1() {
         } else {
             let _e577 = view_2;
             let _e578 = (_e577 == 5i);
-            phi_10523_ = _e578;
+            phi_10541_ = _e578;
             if !(_e578) {
                 let _e580 = view_2;
                 let _e582 = view_2;
-                phi_10523_ = ((_e580 > 9i) && (_e582 != 12i));
+                phi_10541_ = ((_e580 > 9i) && (_e582 != 12i));
             }
-            let _e586 = phi_10523_;
+            let _e586 = phi_10541_;
             if _e586 {
                 let _e587 = view_2;
                 param_440 = _e587;
@@ -7804,12 +7824,12 @@ fn main_1() {
                 c_11 = ((_e844 * (_e845 + (_e847 * _e846))) * _e851);
                 let _e853 = kind;
                 let _e854 = (_e853 == 4f);
-                phi_10920_ = _e854;
+                phi_10938_ = _e854;
                 if _e854 {
                     let _e856 = n_22[1u];
-                    phi_10920_ = (_e856 > 0.8f);
+                    phi_10938_ = (_e856 > 0.8f);
                 }
-                let _e859 = phi_10920_;
+                let _e859 = phi_10938_;
                 if _e859 {
                     let _e860 = world_1;
                     param_468 = (_e860.xz * 0.54f);

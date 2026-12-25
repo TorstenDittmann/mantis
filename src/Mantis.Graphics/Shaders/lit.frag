@@ -234,6 +234,7 @@ struct Surface {
     vec3 strand;
     float specular;
     float puddles;
+    float snow;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -297,8 +298,11 @@ const float SKY_DEPTH = 0.;
 float keptSpecular = 1.;
 // Surface.puddles: the share of the standing water that weather puts here.
 float keptPuddles = 1.;
+// Surface.snow: the share of the snow cover that weather puts here.
+float keptSnow = 1.;
 #else
 const float keptSpecular = 1.;
+const float keptSnow = 1.;
 #ifdef IMPOSTOR
 // Leaves let water run off. Their average can look as level as the ground.
 const float keptPuddles = 0.;
@@ -449,6 +453,8 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
         uv.y = 1. - uv.y;
         float d = textureLod(sceneDepth, uv, 0.).r;
         if (d <= ndc.z) continue;
+        // The hands of a first-person view hang before the world and do not touch it. neardepth.frag.wgsl marks their depth.
+        if (drawLayers.w > .5 && (floatBitsToUint(d) & 1u) != 0u) continue;
         // Rasterized depth is affine over a triangle even after clipping. Reject
         // its own samples before unprojection can magnify depth rounding errors.
         vec2 offset = uv * size - gl_FragCoord.xy;
@@ -710,7 +716,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
     float cover = max(boxes, mapCover(world, geometric, 0));
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
     float snow = 0.;
-    if (WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+    if (keptSnow > 0. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
         snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
     float puddles = keptPuddles > 0. ? WEATHER_OPEN.y * (1. - cover) : 0.;
     float rings = WEATHER_RIPPLES * (1. - cover);
@@ -748,6 +754,8 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
 #else
         float level = smoothstep(.35, .8, up);
 #endif
+        // Scales the tracks too, so they leave no dents where no snow lies.
+        level *= keptSnow;
         vec3 track = snowTracks[1].w > .5 ? snowTrack(world) : vec3(0.);
         float thickness = snow * snowTracks[1].z;
         // A deep track shows the ground. A shallower one leaves pressed snow.
@@ -1771,7 +1779,7 @@ vec4 physicalColor() {
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
-        drawScatter.rgb, strand, 1., 1.);
+        drawScatter.rgb, strand, 1., 1., 1.);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1791,6 +1799,7 @@ vec4 physicalColor() {
     strand = unitOr(s.strand, vec3(0., 1., 0.));
     keptSpecular = clamp(s.specular, 0., 1.);
     keptPuddles = clamp(s.puddles, 0., 1.);
+    keptSnow = clamp(s.snow, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);

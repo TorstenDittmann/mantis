@@ -55,7 +55,7 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
             from = stops[i]; bird.Stop(); bird.Hark = Cavern.Way(Cavern.End); bird.Act(i == 2 ? "fear" : "hark"); if (i == 2) w.Speak(Lines12.Bird); me._harken.Begin(w, Cavern.Way(Cavern.End - 1), 5 + i, i == 2);
             var friend = w.Find<Person>("danforth"); if (i == 2) { me._glow = 1; if (friend != null) friend.Lit = false; } yield return () => { if (me._glow > 0) me._glow = MathF.Max(0, me._glow - 1 / 420f); return me._harken.Over(w); }; bird.Hark = null; bird.Act("call"); w.Say("squawk", bird.Head, default, .7f, bird.Id); yield return w.After(1);
         }
-        me._glow = 0; if (w.Find<Person>("danforth") is { } man) man.Lit = true; bird.Act(null).Go(2.2f, w.Level.Floor(Polished + new Vector3(-6, .5f, 5))); w.Aim("Follow it into the cave", Polished + new Vector3(0, 1.4f, 8)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
+        me._glow = 0; if (w.Find<Person>("danforth") is { } man) man.Lit = true; /* Along the bends, or it walks through the rock. */ bird.Act(null).Go(3, [.. Cavern.Walk(from, Cavern.End).Append(Polished + new Vector3(-1, 0, 7)).Append(Polished + new Vector3(-6, 0, 5)).Select(p => w.Level.Floor(p + new Vector3(0, .5f, 0)))]); w.Aim("Follow it into the cave", Polished + new Vector3(0, 1.4f, 8)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Near(World w)
     {

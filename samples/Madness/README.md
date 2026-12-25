@@ -47,7 +47,7 @@ The book leaves holes, and most of the action happens there. [DESIGN.md](DESIGN.
 
 ## In the browser
 
-The page for players has its own curtain in [Web](Web). After the same preparation, `dotnet run samples/Madness/Web/release.cs -- artifacts/madness` builds it. It needs the `wasm-tools` workload. A page has 2 GB of memory for everything, so men, papers and tracks are smaller there, and `MAD_LIGHT=1` shows the same men on the desktop. For a host that takes only small sites, [split.cs](Web/split.cs) shares the page out over several.
+The page for players has its own curtain in [Web](Web). After the same preparation, `dotnet run samples/Madness/Web/release.cs -- artifacts/madness` builds it. It needs the `wasm-tools` workload. A page should get by with 2 GB of memory for everything (`release.cs` lets it have 4 in need), so men, papers and tracks are smaller there, and `MAD_LIGHT=1` shows the same men on the desktop. For a host that takes only small sites, [split.cs](Web/split.cs) shares the page out over several.
 
 ## Look, listen and measure
 

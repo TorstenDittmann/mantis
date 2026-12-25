@@ -359,8 +359,11 @@ try
             if (!Bar(0)) return false;
         }
         int total = host.PendingPipelines;
+        // Only the bar moves meanwhile, so leave it one thread and build with the rest.
+        host.PipelineThreads = Math.Max(host.PipelineThreads, Environment.ProcessorCount - 1);
         for (int left = total; left > 0; left = host.BuildPrepared())
             if (!Bar(1 - (float)left / total)) return false;
+        host.PipelineThreads = 0;
         // A game without looks keeps its opening only until the next frame shows it.
         keepOpening = looks == 1;
         return true;

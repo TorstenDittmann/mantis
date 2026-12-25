@@ -157,7 +157,7 @@ internal sealed class Leaflet
     private const int Across = 24, Along = 120; private readonly Paper _paper; private readonly Task<Sheet> _sheet; private ShaderMaterial? _look; private Mesh? _flat; private readonly Vertex[] _air = new Vertex[(Across + 1) * (Along + 1)]; private static readonly uint[] Faces = Weave();
     public Leaflet(Paper paper) { _paper = paper; Sheet Do() { var sheet = new Sheet(); paper.Write(sheet); return sheet.Finish(); } _sheet = OperatingSystem.IsBrowser() ? Task.FromResult(Do()) : Task.Run(Do); }
     public bool Ready => _sheet.IsCompleted;
-    private static readonly Dictionary<string, Leaflet> Kept = [];
+    private static readonly Dictionary<string, Leaflet> Kept = Stock.Passing(new Dictionary<string, Leaflet>());
     /// <summary>The sheet that is held before the eyes.</summary>
     public static Leaflet Of(string id) => Kept.TryGetValue(id, out var leaf) ? leaf : Kept[id] = new(Paper.Of(id));
 
@@ -165,7 +165,7 @@ internal sealed class Leaflet
 
     private ShaderMaterial Look(in Quaternion turn, float damp, float frost, float snow, float seconds, float written = 1e6f)
     {
-        if (_look == null) { var marks = new Atlas(Sheet.Wide, Sheet.Tall, _sheet.GetAwaiter().GetResult().Pixels); _look = Stock.Core.Surface("story_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("marks", new TextureMap(marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
+        if (_look == null) { var marks = _sheet.GetAwaiter().GetResult().Marks; _look = Stock.Core.Surface("story_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("marks", new TextureMap(marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
         var q = turn.W < 0 ? -turn : turn; return _look.With("leaf", new Vector4(11 + _paper.Id.GetHashCodeStable() % 80 + 1000 * (1 + (int)_paper.Stock), Math.Clamp(damp, 0, .99f) + Floor(Math.Clamp(snow, 0, 1) * 10), frost, 1)).With("written", written > 1e5f ? new Vector4(1.1f, 1, 0, 0) : Progress(written)).With("pick", default(Vector4)).With("lies", new Vector4(q.X, q.Y, q.Z, seconds % 600));
     }
 

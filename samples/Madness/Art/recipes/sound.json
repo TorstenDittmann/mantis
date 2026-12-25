@@ -1373,6 +1373,8 @@
     "sound_say_c11.table.2": "sound/ogg/say_c11.table.2.ogg",
     "sound_say_c11.table.3": "sound/ogg/say_c11.table.3.ogg",
     "sound_say_c11.table": "sound/ogg/say_c11.table.ogg",
+    "sound_say_c11.toy.2": "sound/ogg/say_c11.toy.2.ogg",
+    "sound_say_c11.toy": "sound/ogg/say_c11.toy.ogg",
     "sound_say_c11.voice.2": "sound/ogg/say_c11.voice.2.ogg",
     "sound_say_c11.voice.3": "sound/ogg/say_c11.voice.3.ogg",
     "sound_say_c11.voice": "sound/ogg/say_c11.voice.ogg",
@@ -2270,18 +2272,26 @@
     "heard-knocks": [
       "sound_oar_knocks"
     ],
+    "heard-hands": [
+      "sound_grip",
+      "sound_touch",
+      "sound_chip"
+    ],
+    "heard-storm": [
+      "sound_bed_wind_storm"
+    ],
     "heard-flares": [
       "sound_shot_flare",
       "sound_flare_burns",
-      "sound_ignites"
+      "sound_ignites",
+      "sound_bolt",
+      "sound_drum"
     ],
     "heard-arms": [
       "sound_blast",
       "sound_shot_",
       "sound_tail_",
       "sound_draw",
-      "sound_drum",
-      "sound_bolt",
       "sound_load_revolver",
       "sound_load_rifle",
       "sound_empty_",
@@ -2303,12 +2313,10 @@
     ],
     "heard-inland": [
       "sound_bed_walls",
-      "sound_bed_wind_storm",
       "sound_block",
       "sound_book_shut",
       "sound_camera",
       "sound_charge",
-      "sound_chip",
       "sound_click",
       "sound_collapse",
       "sound_crash",
@@ -2317,7 +2325,6 @@
       "sound_frost_wind",
       "sound_gedney_hurt",
       "sound_glass",
-      "sound_grip",
       "sound_guard",
       "sound_gust",
       "sound_hit_metal",
@@ -2344,7 +2351,6 @@
       "sound_step_packed",
       "sound_step_rock",
       "sound_tin_rolls",
-      "sound_touch",
       "sound_whizz",
       "sound_winded",
       "sound_say_bark"

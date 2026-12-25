@@ -14,7 +14,7 @@ internal sealed class Hut : Place
     public static readonly Vector3 Dial = new Vector3(0, Top, -2.55f) + Receiver.Knob; private readonly Receiver _set = new();
     private static readonly Vector3 Lamp = new(-1.25f, 2.02f, -1.5f), Small = new(.80f, Top + .136f, -2.42f), Fire = new(2.2f, .75f, -2.1f);
     private static readonly Vector3 Deal = Maker.Tone(0x8f7552), Weather = Maker.Tone(0x8a7a66), Timber = Maker.Tone(0x7c6040), Paper = Maker.Tone(0xd8c9a4), Ink = Maker.Tone(0x1c1a22), Red = Maker.Tone(0x9c2a20), Wool = Maker.Tone(0x4a3a2c), Grey = Maker.Tone(0x5a5a54);
-    private readonly Standing _inside = new(), _outside = new(); private bool _built; private float _dial = .5f, _signal; private Vector3 _at;
+    private readonly Standing _inside = new(), _outside = new(); private bool _built; private float _dial = .5f, _signal; private long _tuned; private Vector3 _at;
 
     public override void Lay(World world, Level level)
     {
@@ -142,7 +142,7 @@ internal sealed class Hut : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         float far = Vector3.Distance(sight.Eye, _at); if (far > 900) return; if (!_built) foreach (float _ in Load(world)) { }
-        _outside.AppendTo(scene); if (far < 90) _inside.AppendTo(scene); if (far > 45) return; var tune = world.Role as Tune; if (tune != null) (_dial, _signal) = (tune.Dial, tune.Signal); else _signal *= .95f; _set.Draw(scene, _at + new Vector3(0, Top, -2.55f), _dial, _signal, sight.Seconds);
+        _outside.AppendTo(scene); if (far < 90) _inside.AppendTo(scene); if (far > 45) return; var tune = world.Role as Tune; if (tune != null) (_dial, _signal, _tuned) = (tune.Dial, tune.Signal, world.Tick); float dial = tune == null ? _dial : float.Lerp(tune.Before.Dial, _dial, sight.Blend), signal = tune == null ? _signal * MathF.Pow(.95f, world.Tick - 1 + sight.Blend - _tuned) : float.Lerp(tune.Before.Signal, _signal, sight.Blend); _set.Draw(scene, _at + new Vector3(0, Top, -2.55f), dial, signal, sight.Seconds);
         float t = sight.Seconds, a = 1 + .035f * MathF.Sin(t * 9) + .03f * MathF.Sin(t * 23), b = 1 + .05f * MathF.Sin(t * 7 + 2) + .04f * MathF.Sin(t * 19 + 1), c = 1 + .16f * MathF.Sin(t * 5) + .1f * MathF.Sin(t * 13 + 3);
         sight.Lights.Add(LocalLight.Point(_at + Lamp, new Vector3(1, .60f, .27f) * (6 * a), 9, shadows: true)); sight.Lights.Add(LocalLight.Point(_at + Small + new Vector3(0, .015f, 0), new Vector3(1, .57f, .24f) * (2.2f * b), 5, shadows: true)); sight.Lights.Add(LocalLight.Point(_at + Fire + new Vector3(-.3f, 0, .2f), new Vector3(1, .30f, .08f) * (1.6f * c), 4));
         // The day at the window and in the door, and what the boards send back.
