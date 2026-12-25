@@ -94,7 +94,8 @@ internal static class HoundBody
         body.Clay(chops, chin, (p, n) => { return new(p.Z < -.56f && n.Y > .45f ? -1 : 0, 0, 0, 1); });
         for (int s = 0; s < 2; s++)
         {
-            int side = s; Vector3 S(Vector3 v) => Side(v, side); Ball(S(EyeAt), .0134f, Skull, 2);
+            int side = s; Vector3 S(Vector3 v) => Side(v, side); if (hairs == 0) { body.Sheet(4, 3, false, (u, v) => Leaf(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => new(1, side == 0 ? 1 : .5f, 0, 1), new(.05f, .09f), side == 0); body.Sheet(4, 3, false, (u, v) => Leaf(side, u, v, 1), (_, _) => new(Ear + side, 1), (_, _, _) => new(.25f, .1f, 0, .55f), new(.05f, .09f), side == 1); continue; }
+            Ball(S(EyeAt), .0134f, Skull, 2);
             // One nose with two holes in it.
             if (side == 0) body.Sheet(24, 16, true, (u, v) => { var (s2, c2) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); float x = c2 * b, y = s2 * b; return new Vector3(x * .0185f * (1 + .22f * y), .7625f + y * .0135f, -.7375f + a * .0125f - .0025f * (1 - x * x)); }, (_, _) => new(Skull, 1), (u, v, p) => new(p.X / .0185f * .5f + .5f, (p.Y - .7625f) / .0135f * .5f + .5f, 1, 2), new(.03f, .03f), true);
             // The lower lid does not move.
@@ -105,7 +106,8 @@ internal static class HoundBody
             for (int f = 0; f < 2; f++) { int face = f; body.Sheet(10, 10, false, (u, v) => Leaf(side, u, v, face), (_, _) => new(Ear + side, 1), (u, v, p) => new(face == 0 ? 1 : .25f, face == 0 ? side == 0 ? 1 : .5f : .1f, 0, face == 0 ? 1 : .55f), new(.05f, .09f), (side == 0) == (face == 0)); }
             for (int t = 0; t < 5; t++) { float z = -.722f + t * .018f, x = .019f + t * .0022f, big = t == 1 ? .016f : .006f; Tooth(S(new(x - .004f, .737f, z)), -big, Skull); Tooth(S(new(x - .0095f, .714f, z + .010f)), big * .8f, Jaw); }
         }
-        body.Sheet(10, 10, true, (u, v) => { var (s, c) = SinCos(u * Tau); float w = Sin(Math.Min(1, v * 1.02f + .04f) * PI * .93f); return new(c * .0135f * (.35f + .65f * w), .7265f + s * .0035f * w + .004f * Sin(v * PI), -.56f - v * .135f); }, (_, _) => new(Jaw, 1), (_, _, _) => new(0, 0, 3, 1.3f), new(.03f, .13f), true);
+        if (hairs > 0) body.Sheet(10, 10, true, (u, v) => { var (s, c) = SinCos(u * Tau); float w = Sin(Math.Min(1, v * 1.02f + .04f) * PI * .93f); return new(c * .0135f * (.35f + .65f * w), .7265f + s * .0035f * w + .004f * Sin(v * PI), -.56f - v * .135f); }, (_, _) => new(Jaw, 1), (_, _, _) => new(0, 0, 3, 1.3f), new(.03f, .13f), true);
+        if (hairs == 0) { yield return new([body.Part("body", skin, At)], Rest, []); yield break; }
         var tufts = new List<(Vector3[], float, Vector4, ElderFlesh.Hold)>(hairs);
         IEnumerable<bool> Grow(Sculpt from, (Vector3[], Vector3[], uint[]) on, int count, bool shorts = false, bool face = false, bool under = false)
         {

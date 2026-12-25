@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// A sledge dog. Acts: "sit", "lie", "sleep", "bark", "growl", "howl", "fear", "eat", "sniff", "pull", "listen" (with its head on one side), "greet", "play",
-/// "bite", "snap" and "dead". It walks, trots and gallops by itself, as fast as it is moved. The dog named "juno" is Juno: white with rust patches,
+/// "hang" (in the air, its legs hang and kick; put its feet about .56 below its chest), "bite", "snap" and "dead". It walks, trots and gallops by itself, as fast as it is moved. The dog named "juno" is Juno: white with rust patches,
 /// one dark ear, a dark ring around her brown left eye, and a blue right eye.
 /// </summary>
 internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw)
@@ -41,12 +41,12 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
 
     // ---- How it looks
 
-    private readonly HoundMotion _motion = new(Seed(id)); private readonly SkinPose?[] _poses = new SkinPose?[3]; private float _blood;
+    private readonly HoundMotion _motion = new(Seed(id)); private readonly SkinPose?[] _poses = new SkinPose?[4]; private float _blood;
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); float far = Vector3.Distance(at, sight.Eye), turn = to.Turn - from.Turn; if (far > 700) return; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau;
-        int kind = far < 3.4f ? 0 : far < 18 ? 1 : 2; var pose = _poses[kind] ??= (kind == 0 ? HoundLook.Near : kind == 1 ? HoundLook.Middle : HoundLook.Far).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
-        pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Coat, _blood, Snow, _seed * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
+        int kind = far < 3.4f ? 0 : far < 18 ? 1 : far < 45 ? 2 : 3; var pose = _poses[kind] ??= (kind == 0 ? HoundLook.Near : kind == 1 ? HoundLook.Middle : kind == 2 ? HoundLook.Far : HoundLook.Speck).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
+        pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Coat, _blood * .98f + MathF.Floor(Math.Clamp(_motion.Dread, 0, 1) * 8), Snow, _seed * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
     }
 }
