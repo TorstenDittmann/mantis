@@ -60,16 +60,6 @@ static class Mane
         bool AtEdge(int i) => i < grown && Thick(all[i].Line[0]) < .93f && all[i].Line[0].Z > -.11f;
         // Only some are kept: first the wide locks, each the one that is farthest from all before it, and then the single hairs that are drawn over them.
         var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); int locks = kept.Count, many = 0; for (int i = 0; i < all.Count; i++) if (AtEdge(i)) many++; kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < (AtEdge(i) ? AtBrow / (double)Math.Max(1, many) : Singles / (double)all.Count))); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select((i, k) => k < locks && i < grown ? all[i] with { Line = Behind(all[i].Line) } : all[i])];
-        // Five thin strands have come loose at each temple. They hang before the ear and swing a little inward to the cheek.
-        if (Who.Is.Undone) foreach (float s in (float[])[-1, 1]) for (int g = 0; g < 5; g++)
-        {
-            float from = 30 + g * 7 + dice.NextSingle() * 4, long_ = .070f + .055f * dice.NextSingle(), curl = .5f + dice.NextSingle(), turn = dice.NextSingle() * Tau; for (int j = 0; j < 14; j++)
-            {
-                var p = Head.Mm(s * (56 + 3 * g), from - 10 * g, -14 - 7 * g); for (int k = 0; k < 40; k++) { float e = d(p); p -= Out(p) * e; } p += .0022f * new Vector3(0, dice.NextSingle() - .5f, dice.NextSingle() - .5f); var line = new List<Vector3> { p }; var at = p; float own = dice.NextSingle();
-                for (int k = 1; k <= 30; k++) { float t = k / 30f; at += new Vector3(s * .0016f * (1 - 3.2f * t) + s * .0009f * Sin(turn + t * 5) * curl, -1, .28f * (1 - t) + .22f * Sin(turn + t * 4 + own * .4f) * curl) * (long_ * (.85f + .15f * own) / 30) + new Vector3(s * .0003f * (1 - 2 * t), 0, 0); float e = d(at); if (e < .0022f) at += Out(at) * (.0022f - e); line.Add(at + .0006f * t * new Vector3(own - .5f, 0, Sin(own * 40))); }
-                all.Add(new(Even(line), dice.NextSingle() * .9f, .00036f)); for (int k = 0; k < Points; k++) turned.Add(default);
-            }
-        }
         var pos = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); foreach (var h in all) for (int k = 0; k < Points; k++) { if (k + 2 < Points) ix.AddRange([pos.Count, pos.Count + 1, pos.Count + 2]); pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
         // Each point also knows which way is out of the skull, for the wide locks.
         Vector3[] Outward() { var n = new Vector3[pos.Count]; Parallel.For(0, n.Length, i => { if (turned[i] != default) { n[i] = turned[i]; return; } var p = pos[i] - lift; n[i] = Vector3.Normalize(Out(p) + (p - Head.Mm(0, 0, -85)) * 3); }); return n; }

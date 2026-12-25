@@ -18,16 +18,30 @@ static class Dress
         var clock = Stopwatch.StartNew(); var wear = Kimono.Is; bool her = wear.Name == "oyuki"; var (cloth, pose) = Kimono.Drape(wear.Kneel, her ? .0085f : .0115f); sits = pose; var parts = new List<Part>();
         // The hands. Both lie open in her lap, one in the other, and the comb lies in the upper one.
         var comb = pose["hand.L"] + V(-.064f, .019f, .027f); float size = .75f;
+        if (her || wear.Kneel == 0) {
         Hand("left", ".L", V(-.88f, -.04f, .46f), V(.10f, -1, .10f), [V(6, 16, 14), V(20, 26, 16), V(20, 30, 18), V(24, 32, 20), V(28, 34, 22)], default);
         Hand("right", ".R", V(.93f, -.10f, .34f), V(-.12f, -1, .14f), [V(2, 14, 10), V(16, 22, 14), V(18, 24, 14), V(20, 26, 16), V(24, 30, 18)], V(0, -.026f, .010f));
+        }
+        else
+        {
+            // Whoever kneels lays the right hand over the left one.
+            Hand("left", ".L", V(-.84f, -.10f, .53f), V(.06f, 1, .12f), [V(8, 12, 10), V(12, 16, 10), V(13, 17, 10), V(14, 18, 11), V(16, 20, 12)], V(0, -.006f, -.004f));
+            Hand("right", ".R", V(.86f, -.13f, .50f), V(.10f, 1, .14f), [V(8, 14, 10), V(16, 20, 12), V(18, 22, 13), V(20, 24, 14), V(22, 26, 14)], V(0, .012f, .004f));
+        }
         void Hand(string name, string side, Vector3 way, Vector3 back, Vector3[] bend, Vector3 shift)
         {
             float s = side == ".L" ? -1 : 1; way = Vector3.Normalize(way); back = Vector3.Normalize(back - way * Vector3.Dot(back, way)); var x = Vector3.Cross(back, -way) * s; // the hand's own x runs away from the thumb
             var place = new Matrix4x4(x.X * size, x.Y * size, x.Z * size, 0, back.X * size, back.Y * size, back.Z * size, 0, -way.X * size, -way.Y * size, -way.Z * size, 0, pose["hand" + side].X + shift.X, pose["hand" + side].Y + shift.Y, pose["hand" + side].Z + shift.Z, 1);
-            Matrix4x4.Invert(place, out var home); var palm = new Palm(bend, Vector3.Transform(pose["elbow" + side], home)); var clay = palm.Clay(); var d = Oven.Quick(clay, .012f); var h = Mesher.Cast(clay, .0008f, 16000); var part = new Part(name, h); h.Uv = [.. h.At.Select(p => new Vector2(p.X + .3f * p.Y, p.Z))];
+            Matrix4x4.Invert(place, out var home); bool folded = !her && wear.Kneel > 0; var elbow = Vector3.Transform(pose["elbow" + side], home); var palm = new Palm(bend, elbow, folded ? new(14, 4) : default, folded ? .3f : 1); var clay = palm.Clay(); var d = Oven.Quick(clay, .012f); var h = Mesher.Cast(clay, .0008f, 16000); var part = new Part(name, h); h.Uv = [.. h.At.Select(p => new Vector2(p.X + .3f * p.Y, p.Z))];
+            // Whoever kneels at a table takes a cup now and then, and the fingers close round it.
+            if (!her && wear.Kneel > 0) { var round = new Palm([V(14, 22, 18), V(34, 40, 26), V(38, 44, 28), V(42, 46, 30), V(46, 48, 30)], elbow, new(16, -34)); part.Shapes.Add(("hold", [.. h.At.Select(p => Vector3.TransformNormal(palm.Carry(p, round) - p, place))])); }
+            if (!her) { var fresh = Oven.Quick(new Palm(bend, elbow, folded ? new(14, 4) : default, folded ? .3f : 1).Clay(true), .012f); part.Shapes.Add(("young", [.. h.At.Select(p => { var q = p; for (int k = 0; k < 5; k++) { const float E = .0006f; float e = fresh(q); var g = new Vector3(fresh(q + V(E, 0, 0)), fresh(q + V(0, E, 0)), fresh(q + V(0, 0, E))) - new Vector3(e); if (g.LengthSquared() < 1e-14f) break; q -= Vector3.Normalize(g) * Math.Clamp(e, -.002f, .002f); } return Vector3.TransformNormal(q - p, place); })])); }
             for (int i = 0; i < h.At.Length; i++) { float open = 0; for (int k = 1; k <= 4; k++) { float e = .0015f * k * k; open += Clamp01(d(h.At[i] + h.Normal[i] * e) / e) / 4; } part.Paint[i] = new(open, palm.Paint(h.At[i], h.Normal[i]), 0, 1); h.At[i] = Vector3.Transform(h.At[i], place); h.Normal[i] = Vector3.Normalize(Vector3.TransformNormal(h.Normal[i], place)); }
             if (Matrix4x4.CreateScale(1) is var _ && place.GetDeterminant() < 0) for (int t = 0; t < h.Index.Length; t += 3) (h.Index[t + 1], h.Index[t + 2]) = (h.Index[t + 2], h.Index[t + 1]);
-            int bone = Array.FindIndex(pose.Joints, j => j.Name == "hand" + side); parts.Add(part.On(bone));
+            int bone = Array.FindIndex(pose.Joints, j => j.Name == "hand" + side); part = part.On(bone);
+            // The forearm belongs to the elbow, or it would stand out of a bent wrist like a stick.
+            if (!her) { int fore = Array.FindIndex(pose.Joints, j => j.Name == "elbow" + side); Vector3 wrist = Vector3.Transform(default, place), up = Vector3.Normalize(pose["elbow" + side] - wrist); for (int i = 0; i < h.At.Length; i++) { float w = Smooth(.000f, .032f, Vector3.Dot(h.At[i] - wrist, up)); (part.Joint[i], part.Weight[i]) = ((bone, fore, 0, 0), new(1 - w, w, 0, 0)); } }
+            parts.Add(part);
         }
         if (her) parts.Add(Comb("comb", Matrix4x4.CreateRotationX(-1.25f) * Matrix4x4.CreateRotationY(.45f) * Matrix4x4.CreateTranslation(comb)).On(Bone("hand.L")));
         // White socks with a split for the big toe.

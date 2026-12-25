@@ -83,10 +83,14 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
+        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        // Whoever begins anew may be somebody else, who has not been told anything yet.
+        if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
+        if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
@@ -95,8 +99,9 @@ public sealed partial class ProjectGame : MenuGame
     protected override JsonObject Keep() => new()
     {
         ["hunt"] = Hunt, ["bones"] = Bones, ["pictures"] = Pictures, ["friends"] = Friends, ["falls"] = Falls, ["clock"] = Clock,
-        ["hour"] = (double)Hour, ["facts"] = Remembered(),
-        ["check"] = Chapter == Chapter.Free ? Spot() : Verdict == Verdict.None ? _check.DeepClone() : new JsonObject { ["chapter"] = 0 }
+        ["hour"] = Chapter == Chapter.Page && !Again ? 6.1 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
+        // Whoever stops at the painted page has the first hunt behind them, and goes on where the island lies open.
+        ["check"] = Chapter == Chapter.Free ? Spot() : Chapter != Chapter.Page ? _check.DeepClone() : Again ? new JsonObject { ["chapter"] = 0 } : Ridge()
     };
 
     /// <summary>Remember this moment. A fall comes back to it.</summary>

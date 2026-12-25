@@ -45,7 +45,7 @@ Fewer `Samples` or a smaller `Size` shorten a bake.
 Three textures hold sRGB color and coverage, the normal, depth and thinness, and occlusion, roughness and metallic. A pixel looks up the nearest one to three views, follows the depth to the point where its line of sight meets the tree, and lights that point with the ordinary lit program. It also writes that point's depth, so crowns that touch grow into each other, and a wall inside a hedge hides only the leaves behind it. The card therefore takes:
 
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
-- wetness, snow, lightning and haze from the [weather](weather.md)
+- wetness, snow, lightning and haze from the [weather](weather.md), but no puddles
 - `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
 - `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing

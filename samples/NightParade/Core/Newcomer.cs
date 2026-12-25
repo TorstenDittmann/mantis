@@ -28,6 +28,25 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         return new([.. inputs]);
     }
 
+    /// <summary>Somebody who plays until a tick and then does not know what to do: up and down within a few metres, looking round, with no hand on anything. If it follows, it goes where the dog goes, and nowhere else.</summary>
+    public static void Lost(int from, int ticks, int seed, float skill, Verdict wish, Action<ProjectGame, int> watch, bool follow = false)
+    {
+        var game = new ProjectGame(); game.Reset(); var who = new Newcomer(game, seed, skill, wish); while (game.Tick < from) game.StepCommand(who.Think());
+        var home = game.Hunter.Feet; for (int t = 0; t < ticks; t++)
+        {
+            var h = game.Hunter; var back = home - h.Feet; double yaw = Math.IEEERemainder(Math.Atan2(-back.X, -back.Z) - h.Yaw, Math.Tau); bool far = Far(home, h.Feet) > 5; int turn = t % 420;
+            if (follow && game.Reading) { game.StepCommand(new(Pressed: t % 60 == 59 ? Reload : default)); watch(game, t); continue; }
+            if (follow && game.Dog.Goes is { } dog) { home = h.Feet; game.StepCommand(Far(dog, h.Feet) > 2 ? who.Walk(dog) : default); watch(game, t); continue; }
+            game.StepCommand(far ? new(MoveY: Math.Abs(yaw) < .6 ? 1 : 0, LookX: -Math.Clamp(yaw * .1, -.06, .06)) : new(MoveY: turn is > 60 and < 200 ? 1 : 0, LookX: Math.Round(.014 * Math.Sin(t / 47.0) + (turn < 60 ? .012 : 0), 5), LookY: -h.Pitch * .02)); watch(game, t);
+        }
+    }
+
+    /// <summary>Somebody who sits down again at a game that was saved and goes on with it.</summary>
+    public static void Go(ProjectGame game, int most, int seed, float skill, Verdict wish, Func<ProjectGame, bool> until)
+    {
+        var who = new Newcomer(game, seed, skill, wish); for (int i = 0; i < most && !who.Done && !until(game); i++) game.StepCommand(who.Think());
+    }
+
     private PlayerCommand Think()
     {
         if (game.Stage == Stage.Title) return game.Tick == 480 ? new(Held: Jump, Pressed: Jump) : default;

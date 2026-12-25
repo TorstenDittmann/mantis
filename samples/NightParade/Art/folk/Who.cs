@@ -46,7 +46,7 @@ sealed record Who
     public Cut Hair { get; init; } = Cut.Nape;
     /// <summary>How far the hairline is moved up in millimetres, how many hairs there are, how much stands off, and how thick one is.</summary>
     public float Brow { get; init; } public int Hairs { get; init; } = 11000; public float Loose { get; init; } = 1; public float Thick { get; init; } = 1;
-    /// <summary>Whether the knot has slipped, with strands hanging at the temples.</summary>
+    /// <summary>Whether the knot has slipped.</summary>
     public bool Undone { get; init; }
     /// <summary>How many hairs the brows have, and how strong they are.</summary>
     public int Brows { get; init; } = 420; public float BrowThick { get; init; } = 1;
@@ -63,7 +63,7 @@ sealed record Who
     /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
     public static Who Chiyo => new()
     {
-        Name = "chiyo", Seed = 17, Hair = Cut.Crown, Undone = true, Brow = -3, Loose = 2.2f, Brows = 430, BrowThick = .8f,
+        Name = "chiyo", Seed = 17, Hair = Cut.Crown, Undone = true, Brow = -3, Loose = 2.2f, Brows = 560, BrowThick = .34f,
         Bone =
         [
             (new(0, -104, 4), 26, new(0, 8.5f, -1.5f)), (new(30, -98, -22), 24, new(-3, 7, 0)), (new(48, -82, -50), 26, new(-2.5f, 5, 0)), // a short chin and a small jaw

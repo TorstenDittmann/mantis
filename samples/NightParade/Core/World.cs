@@ -61,13 +61,14 @@ public sealed partial class ProjectGame
         if (Running != null) Open(Fact("hunt." + Running.Id));
     }
 
+    /// <summary>Above the valley, looking toward the town and the mountain behind it.</summary>
+    private static JsonObject Ridge() { var ridge = Isle.Of("ridge").At; return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)ridge.X, ["z"] = (double)ridge.Z, ["yaw"] = 1.75 }; }
+
     /// <summary>From the page of the first hunt to the ridge, where the island lies open in the first light.</summary>
     private void GoOut()
     {
         Hour = 6.1f; Verdict = Verdict.None;
-        var ridge = Isle.Of("ridge").At;
-        // Toward the town and the mountain behind it.
-        _check = new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)ridge.X, ["z"] = (double)ridge.Z, ["yaw"] = 1.75 };
+        _check = Ridge();
         Set((JsonObject)_check.DeepClone());
         if (Profile.Enabled) Save();
     }

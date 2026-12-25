@@ -15,6 +15,8 @@ internal static class WayBack
 {
     private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home, Trapped; public Kawauso? Lead; public int Leg, Point, Lost, Wait, Calls; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     /// <summary>The pond is behind the hunter, and it is dark.</summary>
@@ -133,6 +135,8 @@ internal static class WayBack
 internal static class Frogs
 {
     private static readonly ConditionalWeakTable<ProjectGame, int[]> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     public static void Tick(ProjectGame w)
     {
         var said = Games.GetValue(w, _ => new int[2]); bool up = w.Fact("hunt.mill") is "dusk"; said[0] = up ? said[0] + 1 : 0; if (w.Hour < 17.2f || w.Fact("hunt.mill") == "fight" || Far(w.Hunter.Feet, Yokai.MillPond.Middle) > 60) return;
