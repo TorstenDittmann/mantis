@@ -107,6 +107,8 @@ internal static class Byway
 
     private static readonly Look Soaked = new("granite", new Wear(.35f, .3f, .2f, .75f), 1, true);
     private static readonly House Marker = Border_(false), Wet = Border_(true);
+    // By night only the sky lights the face that one sees, and the stone would be a black block. In steps, since every new colour is a new picture of it.
+    private static float Pale(float hour) => 1 + 2.4f * MathF.Round(8 * Math.Clamp((MathF.Abs(hour - 12) - 6.9f) / 1.2f, 0, 1)) / 8;
     private static House Border_(bool wet) => new(wet ? "border-stone-wet" : "border-stone", (m, fine, _) =>
     {
         // A post of granite, hewn on four sides, its head rounded by the hands of everybody who has rested here.
@@ -119,7 +121,7 @@ internal static class Byway
         static Vector4 Stained(float u, float v)
         {
             float a = u * MathF.Tau, edge = MathF.Exp(-MathF.Pow((MathF.Abs(MathF.Cos(a)) - MathF.Abs(MathF.Sin(a))) / .13f, 2)), worn = MathF.Max(edge * .7f, Math.Clamp((v - .78f) / .1f, 0, 1)) * Math.Clamp(v * 2 - .2f, 0, 1);
-            return new((new Vector3(.62f, .66f, .68f) + new Vector3(.9f, .9f, .84f) * worn) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
+            return new((new Vector3(.50f, .53f, .54f) + new Vector3(.75f, .75f, .70f) * worn) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
         }
         // Tonight the water has stood at it, up to the highest line on either side.
         if (wet)
@@ -146,7 +148,7 @@ internal static class Byway
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (!There(w)) return; WayBack.Draw(w, canvas); var (at, on) = Stone.Value; if (canvas.Sees(at, 2, 90)) { (WayBack.Dark(w) ? Wet : Marker).Draw(canvas, Matrix4x4.CreateRotationZ(.045f) * Matrix4x4.CreateRotationX(-.03f) * Set(at, on)); if (Gift(w)) Paper.Draw(canvas, Set(at, on)); }
+        if (!There(w)) return; WayBack.Draw(w, canvas); var (at, on) = Stone.Value; if (canvas.Sees(at, 2, 90)) { (WayBack.Dark(w) ? Wet : Marker).Draw(canvas, Matrix4x4.CreateRotationZ(.045f) * Matrix4x4.CreateRotationX(-.03f) * Set(at, on), light: Pale(w.Hour)); if (Gift(w)) Paper.Draw(canvas, Set(at, on)); }
         var (crow, face) = Crow(w); if (!canvas.Sees(crow, 2.5f, 160)) return;
         float wind = .012f * MathF.Sin(canvas.Time * 1.1f) + .006f * MathF.Sin(canvas.Time * 2.7f); var place = Matrix4x4.CreateRotationX(wind) * Matrix4x4.CreateRotationZ(-.035f + wind) * Set(crow, face); Figure.Draw(canvas, place);
         Brim.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .16f) * Matrix4x4.CreateRotationZ(.10f) * Matrix4x4.CreateTranslation(-.012f, 1.485f, .012f) * place); if (w.Fact("sandals") == "back") Hung.Draw(canvas, place);

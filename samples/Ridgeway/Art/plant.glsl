@@ -9,5 +9,7 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     s.occlusion *= mix(1., i.color.a, leaf.y);
     s.metallic = 0.;
+    // Water runs off leaves instead of standing on them.
+    s.puddles = 0.;
     s.alpha = 1.;
 }

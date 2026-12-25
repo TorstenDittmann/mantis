@@ -43,9 +43,11 @@ public abstract class MenuGame : CommandGame, IProfileGame
     public override bool Fullscreen => _fullscreen;
     public override CommandBindings Bindings { get; } = CommandBindings.Create(new Dictionary<string, string>(CommandBindings.Default.Map)
     {
-        ["KeyE"] = "Interact", ["KeyQ"] = "Vault", ["KeyF"] = "Use", ["KeyG"] = "Prone", ["Enter"] = "Use", ["PadDPadUp"] = "Vault", ["PadDPadDown"] = "Use", ["PadDPadLeft"] = "Prone",
+        ["KeyE"] = "Interact", ["KeyQ"] = "Vault", ["KeyF"] = "Use", ["KeyG"] = "Prone",
         // A trackpad has no right button that one can hold while one looks.
-        ["KeyX"] = "Aim"
+        ["KeyX"] = "Aim",
+        // The dog and the lantern lie under the fingers that need not leave the sticks. To the left and right of the cross see Tale.Grip.
+        ["PadRightShoulder"] = "Vault", ["PadLeftShoulder"] = "Prone", ["PadRightStick"] = "Crouch", ["PadDPadLeft"] = "LeanLeft", ["PadDPadRight"] = "LeanRight"
     });
 
     /// <summary>A recorded run for tests and agents: choose Play, hold each input for some ticks, then pause and quit.</summary>
@@ -90,7 +92,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         Mix();
         PlayTicks = 0;
         Begin(null);
-        Go(Stage.Title);
+        Go(Stage.Title); if (Show.Menu) _page = Page.Controls;
     }
 
     protected sealed override void OnCommand(PlayerCommand input)
@@ -136,7 +138,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
             (Page.Settings, _) =>
             [
                 ($"Sound  {_sound}", by => { Change(ref _sound, by, 0); Mix(); }), ($"Look speed  {_look}", by => Change(ref _look, by, 1)),
-                ($"Invert look  {(_invert ? "on" : "off")}", _ => _invert = !_invert), ($"Full screen  {(_fullscreen ? "on" : "off")}", _ => _fullscreen = !_fullscreen), back
+                ($"Invert look  {(_invert ? "on" : "off")}", _ => _invert = !_invert), .. OperatingSystem.IsBrowser() ? default(ReadOnlySpan<(string, Action<int>)>) : [($"Full screen  {(_fullscreen ? "on" : "off")}", _ => _fullscreen = !_fullscreen)], back
             ],
             (Page.Controls, _) => [back],
             // There is one scroll, and a new hunt is painted over the old one.
@@ -157,6 +159,8 @@ public abstract class MenuGame : CommandGame, IProfileGame
         }
         // Each push of a key or a stick counts once.
         int down = input.MoveY > .5 ? -1 : input.MoveY < -.5 ? 1 : 0, turn = input.MoveX > .5 ? 1 : input.MoveX < -.5 ? -1 : 0;
+        // The cross of a controller.
+        if ((input.Held & Vault) != 0) down = -1; if ((input.Held & Use) != 0) down = 1; if (input.Lean != 0) turn = Math.Sign(input.Lean);
         bool fresh = _centered;
         _centered = down == 0 && turn == 0;
         if (!fresh) (down, turn) = (0, 0);
@@ -175,7 +179,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
             if (on && row != _focus) { _focus = row; Emit(new("menu", "game")); }
         }
         _focus = (_focus + down + rows.Length) % rows.Length;
-        bool chosen = (input.Pressed & (Jump | Interact | Use)) != 0 || on && (input.Pressed & Fire) != 0;
+        bool chosen = (input.Pressed & (Jump | Interact)) != 0 || on && (input.Pressed & Fire) != 0;
         if (!chosen && (turn == 0 || _page != Page.Settings || _focus == rows.Length - 1))
         {
             if (down != 0) Emit(new("menu", "game"));
@@ -219,7 +223,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     protected Scene DrawMenu(Scene scene, float aspect)
     {
         if (Stage == Stage.Play) return scene;
-        var hud = _ink.Hud; hud.Begin(aspect); float l = hud.Height;
+        Ink.Pad = OnController || Show.Pad; var hud = _ink.Hud; hud.Begin(aspect); float l = hud.Height;
         if (Stage == Stage.Pause) hud.Fill(new(0, 0, hud.Width, l), new(.01f, .012f, .02f, .45f));
         _ink.FromLeft(hud.Width * .72f, new(.012f, .012f, .02f, .86f));
         bool title = Stage == Stage.Title && _page == Page.Main; float x = Left, y;

@@ -17,12 +17,18 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     // Frame fields. State: 0 dry, 1 wet or snowy without a map, 2 with the map, 3 the room from inside without rain,
-    // 4 the same with rain, 5 the village from outside, 6 without the map, 7 the ground in the colors of rainShelter and snowShelter. Then snow, wind in tenths of a unit, camera, open roof, wait.
-    private const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Bare = 6, Asked = 7;
+    // 4 the same with rain, 5 the village from outside, 6 without the map, 7 the ground in the colors of rainShelter and snowShelter,
+    // 8 the ground under puddles, 9 the same with a surface that takes none in the west and half in the middle. Then snow, wind in tenths of a unit, camera, open roof, wait.
+    private const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Bare = 6, Asked = 7, Pools = 8, Drained = 9;
 
-    // A surface that shows what the shader functions say. See rain-map-smoke.cs.
-    private static SurfaceShader? _asked;
-    private static void LoadSurface(string surface) => _asked ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(surface)));
+    // A surface that shows what the shader functions say, and one that sets how much water stands on it. See rain-map-smoke.cs.
+    private static SurfaceShader? _asked, _drained;
+    private static void LoadSurfaces(string surfaces)
+    {
+        if (_asked != null) return;
+        var loaded = surfaces.Split(',').Select(s => SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(s)))).ToArray();
+        (_asked, _drained) = (loaded[0], loaded[1]);
+    }
 
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
         { Material = new PbrMaterial(new(.42f, .4f, .37f, 1), 0, .85f) };
@@ -84,7 +90,7 @@ internal static partial class Program
         public Scene Frame(int[] f, int width, int height, float walk = 0)
         {
             int state = f[0];
-            bool snow = f[1] != 0, plan = state is <= Mapped or Asked;
+            bool snow = f[1] != 0, plan = state is <= Mapped or >= Asked;
             var wind = new Vector2(f[2] / 10f, f[2] / 25f);
             if (_open != (f[4] != 0))
             {
@@ -92,7 +98,7 @@ internal static partial class Program
                 _groups.Replace(_roof, Roof(_open));
             }
             // The plan looks straight down on the ground. Its roofs only cast, so they hide nothing.
-            var eye = plan ? new Vector3(walk, 1.7f, 0) : state >= Outside ? new(4, 7, 17) : new(0, 1.7f, 2.4f);
+            var eye = plan ? new Vector3(walk, 1.7f, 0) : state is Outside or Bare ? new(4, 7, 17) : new(0, 1.7f, 2.4f);
             float aspect = (float)width / height, reach = f[3] == 0 ? 12 : 48;
             var scene = new Scene
             {
@@ -109,16 +115,18 @@ internal static partial class Program
             scene.Weather = state switch
             {
                 Dry => null, InsideRain => weather with { Rain = 1, Snow = .5f, Ripples = 0 },
-                Outside or Bare => weather with { Rain = 1, Puddles = .5f }, _ => weather
+                Outside or Bare => weather with { Rain = 1, Puddles = .5f },
+                Pools or Drained => weather with { Puddles = .5f }, _ => weather
             };
             if (!plan) scene.Atmosphere = new Atmosphere { Density = 0, Ambient = new(.3f, .33f, .36f), Steps = 4, LocalLights = 0 };
-            var ground = state == Asked ? new Mesh(Stone.Vertices, Stone.Indices) { Shading = _asked!.CreateMaterial(Stone.Material!.Value) } : Stone;
+            var shader = state == Asked ? _asked : state == Drained ? _drained : null;
+            var ground = shader != null ? new Mesh(Stone.Vertices, Stone.Indices) { Shading = shader.CreateMaterial(Stone.Material!.Value) } : Stone;
             scene.Add(ground, [Box(new(0, -.5f, 0), new(300, 1, 300))]);
             scene.Batches.Add(plan ? _still with { Passes = RenderPass.Shadow } : _still);
             _groups.Update(scene, wait: true);
             _roofs.AppendTo(scene);
             if (plan) scene.Batches.RemoveAll(b => b.Passes == RenderPass.Color);
-            if (state is not (Open or Bare)) Map.Update(scene, wait: f[5] != 0);
+            if (state is not (Open or Bare or Pools or Drained)) Map.Update(scene, wait: f[5] != 0);
             return scene;
         }
 
@@ -154,7 +162,7 @@ internal static partial class Program
     [JSExport]
     public static string Render(int width, int height, int[] frame, string surface)
     {
-        LoadSurface(surface);
+        LoadSurfaces(surface);
         var scene = _village.Frame(frame, width, height);
         Renderer.Render(scene);
         return Village.Cover(scene, frame, width, height);
@@ -170,7 +178,7 @@ internal static partial class Program
             return;
         }
         int width = int.Parse(args[0]), height = int.Parse(args[1]);
-        LoadSurface(Console.In.ReadToEnd());
+        LoadSurfaces(Console.In.ReadToEnd());
         using var host = new NativeHost(width, height, true, "Rain map", "review");
         for (int i = 2; i < args.Length; i++)
         {

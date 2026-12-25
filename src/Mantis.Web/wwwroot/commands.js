@@ -26,6 +26,7 @@ export function bindCommands(canvas, game, host) {
     let held = 0, pressed = 0, released = 0;
     let mouseX = 0, mouseY = 0, drag = null;
     let x = 0, y = 0, yaw = 0, pitch = 0;
+    let controller = false;
     let focused = document.hasFocus(), requesting = false, resume = false;
 
     // What each connected controller last reported, for a game with several players. C# decides who uses it.
@@ -36,8 +37,15 @@ export function bindCommands(canvas, game, host) {
     const enter = code => code === 'Enter' || code === 'NumpadEnter';
     const bound = code => party ? game.PartyKnows(code) : current[code] ?? (enter(code) ? 'Jump' : undefined);
 
+    // The game may show the buttons of what the player holds.
+    function use(pad) {
+        if (pad === controller || party) return;
+        game.UseController(controller = pad);
+    }
+
     function hold(code) {
         if (keys.has(code)) return;
+        use(false);
         keys.add(code);
         if (party) game.PartyControl(keyboard, code, 1);
         else merge();
@@ -158,6 +166,7 @@ export function bindCommands(canvas, game, host) {
         padDown.clear();
         for (let i = 0; i < padKeys.length; i++)
             if (active(i) && current[padKeys[i]]) padDown.add(padKeys[i]);
+        if (padDown.size || x || y || yaw || pitch) use(true);
         merge();
     }
 
@@ -234,6 +243,7 @@ export function bindCommands(canvas, game, host) {
 
     function look(dx, dy) {
         if (party) return game.PartyMotion(dx, dy);
+        if (dx || dy) use(false);
         mouseX += dx * .002;
         mouseY -= dy * .002;
     }

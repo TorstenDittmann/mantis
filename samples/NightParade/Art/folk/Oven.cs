@@ -53,11 +53,11 @@ static class Oven
         }
         // Across a room one sees only the large moves of a face.
         static bool Seen(string shape) => shape is "jawOpen" or "browInnerUp" or "mouthPucker" or "mouthFunnel" || new[] { "eyeBlink", "eyeLookDown", "browDown", "mouthSmile", "mouthFrown", "mouthPress", "cheekSquint", "browOuterUp" }.Any(shape.StartsWith);
-        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 9_000, Care); var far = Mesher.Cast(clay, .0022f, 3_000, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 1500); var under = Mesher.Cast(Inside.Row(false), .0006f, 1500); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
         var throat = Dress.Throat();
         Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Reducer.Thin(throat, 1600)]);
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 500), Reducer.Thin(Eyes(lift, bone), 900), Reducer.Thin(throat, 1000)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 300), Reducer.Thin(Eyes(lift, bone), 500), Reducer.Thin(throat, 500)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }

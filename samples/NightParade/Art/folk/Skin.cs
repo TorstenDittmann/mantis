@@ -108,6 +108,11 @@ sealed class Skin
         c = Vector3.Lerp(c, who.Lips * (1 + .3f * spot + .3f * fine), r.Lips * .8f);
         // The wet rim of the lids and the inner corner.
         var e = new Vector2(Abs(m.X) - Head.Eye.X, m.Y); float into = Math.Clamp(e.X, -13.2f, 13), rim = Max(e.Y - Head.Upper(into), Head.Lower(into) - e.Y); float near = Smooth(1.0f, -.1f, rim) * Smooth(15.5f, 13.6f, Abs(e.X)) * Smooth(-15, -10, m.Z); c = Vector3.Lerp(c, new(.46f, .16f, .125f), near * .75f);
+        // Below the hairs of a brow lies one soft stroke, for between them the roots show. It follows the same bow as in Mane.Bristles.
+        {
+            float t = (Abs(m.X) - 14.5f) / 32.5f, mid = 13.4f + 5.2f * Sin(Math.Clamp(t, 0, 1) * 2.25f) - 2.5f * t, tall = Mix(4.3f, 1.7f, Clamp01(t)), off = (m.Y - mid) / tall + .5f * (Noise(new Vector3(m.X * 1.1f, m.Y * .5f, 3)) - .5f);
+            float brow = Smooth(-.10f, .14f, t) * Smooth(1.04f, .72f, t) * Exp(-off * off * 1.5f) * Smooth(-30, -10, m.Z) * Clamp01(who.Brows / 560f); var ink = who.Brows < 350 ? new Vector3(.22f, .17f, .14f) : new Vector3(.085f, .055f, .042f); c = Vector3.Lerp(c, ink, .62f * brow);
+        }
         // Where a beard was shaved it is blue.
         if (who.Beard > 0) c = Vector3.Lerp(c, new(.150f, .143f, .148f), who.Beard * (1 - r.Lips) * Bristly(m) * (.30f + .95f * Smooth(.42f, .74f, Noise(m * .95f))));
         // Lines keep dirt and shade.
