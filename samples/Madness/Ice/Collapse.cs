@@ -23,7 +23,7 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(24, (South.Top - South.Slope(z)) * .7f) + 4, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
+        _level = level; Towers.Clear(); Front = float.NaN; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(24, (South.Top - South.Slope(z)) * .7f) + 4, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
         foreach (var tower in Towers) tower.At.Y = South.Height(tower.At.X, tower.At.Z); float floor = South.Height(Island.X, Island.Z); level.Solid([RigidShape.Box(new(3.0f, 7, 8.6f))], new(Island.X, floor + 4, Island.Z), null, Stuff.Ice);
     }
     // A block as it lies or falls, the same for the eye and for whoever runs into it.
@@ -55,7 +55,7 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        _ice = new Mesh[4]; _dust.Clear(); _drawn = 0; for (int k = 0; k < 4; k++) { var s = new Shape(); FloeShape.Block(s, new(.86f, 1, .86f), (uint)k * 41 + 40, 9, 2.2f); _ice[k] = s.Build(Looks.Cliff); yield return .2f * k; }
+        _ice = new Mesh[4]; _dust.Clear(); _wall = null; _drawn = 0; for (int k = 0; k < 4; k++) { var s = new Shape(); FloeShape.Block(s, new(.86f, 1, .86f), (uint)k * 41 + 40, 9, 2.2f); _ice[k] = s.Build(Looks.Cliff); yield return .2f * k; }
         var island = new Shape(); FloeShape.Block(island, new(3.15f, 9.2f, 8.8f), 77, 18); _island = island.Build(Looks.Cliff);
     }
     private static readonly ParticleEffect Cloud = new() { Capacity = 90, Rate = 0, Bursts = [new(0, 26)], Lifetime = new(1.6f, 4.2f), Shape = ParticleShape.Sphere, ShapeSize = new(1.6f, .6f, 1.6f), Direction = Vector3.UnitY, Spread = 1.4f, Speed = new(1.5f, 7), Gravity = new(0, -.9f, 0), Drag = 1.6f, Size = new(1.6f, 3.8f), SizeCurve = new(.4f, 1, 1.7f, 2.4f), Opacity = new(.65f, .5f, .22f, 0), StartColor = new(.86f, .90f, .95f), EndColor = new(.86f, .90f, .95f), Look = ParticleLook.Puff };

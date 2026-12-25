@@ -30,7 +30,7 @@ internal sealed class Cargo(Sea sea) : Place
 
     public override void Lay(World world, Level level)
     {
-        for (int i = 0; i < Broken.Length; i++)
+        Shelf.Clear(); Loads.Clear(); _from.Clear(); (Drifts, _since) = (false, 0); for (int i = 0; i < Broken.Length; i++)
         {
             var (middle, half, turn) = Broken[i]; var (s, c) = SinCos(turn); var rim = new List<Vector2> { new(-9, -9), new(9, -9), new(9, 9), new(-9, 9) }; for (int k = 0; k < Broken.Length; k++) if (k != i) { var to = Broken[k].Middle - middle; float far = MathF.Sqrt(to.X * to.X + to.Y * to.Y); Sea.Cut(rim, to / far, far / 2 - .16f); }
             // Two long sides and two short ones, then corners that were ground off, one of them deep.
