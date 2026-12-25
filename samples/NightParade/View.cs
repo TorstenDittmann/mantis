@@ -64,7 +64,7 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
             {
-                Yokai.WalkerPicture.Draw(game, _canvas);
+                Yokai.WalkerPicture.Draw(game, _canvas); Yokai.Teahouse.DrawRuin(game, _canvas);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
                 game.Running?.Draw(game, _canvas);
@@ -74,9 +74,9 @@ public sealed partial class ProjectGame
             _land.Pour(_canvas, game);
             _air.Finish(_canvas, game);
             _canvas.End();
-            if (game.Chapter == Chapter.Free) Yokai.MillersDaughter.DrawPond(game, _canvas);
+            if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); }
             _air.Cover(_canvas);
-            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt); }
+            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); }
             return Scene;
         }
 

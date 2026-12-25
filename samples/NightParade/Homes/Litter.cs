@@ -32,10 +32,10 @@ internal static class Litter
     /// <summary>A side, seen as the one toward +Z.</summary>
     private static void Side(Maker m, int side)
     {
-        const float z = Half; for (int i = -3; i <= 3; i++) Bar(m, i * .165f, Low + .02f, High - .02f, z);
-        m.Timber(Looks.Black, new(-Half, Low, z), new(Half, Low, z), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); m.Timber(Looks.Black, new(-Half, High, z), new(Half, High, z), .080f, .055f, Vector3.UnitY, null, .001f, default, .006f);
+        const float z = Half; for (int i = -3; i <= 3; i++) if (i != 1) Bar(m, i * .165f, Low + .02f, High - .02f, z);
+        m.Timber(Looks.Ebony, new(-Half, Low, z), new(Half, Low, z), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); m.Timber(Looks.Ebony, new(-Half, High, z), new(Half, High, z), .080f, .055f, Vector3.UnitY, null, .001f, default, .006f);
         // A low board in a frame. Outside it has waves and a crane in gold, inside it is bare red.
-        m.Timber(Looks.Red, new(-Half + .04f, .29f, z + .001f), new(Half - .04f, .29f, z + .001f), .16f, .016f, Vector3.UnitY, null, .0008f, default, .002f); m.Timber(Looks.Black, new(-Half, .385f, z), new(Half, .385f, z), .034f, .040f, Vector3.UnitY, null, .001f, default, .004f);
+        m.Timber(Looks.Red, new(-Half + .04f, .29f, z + .001f), new(Half - .04f, .29f, z + .001f), .16f, .016f, Vector3.UnitY, null, .0008f, default, .002f); m.Timber(Looks.Ebony, new(-Half, .385f, z), new(Half, .385f, z), .034f, .040f, Vector3.UnitY, null, .001f, default, .004f);
         for (int row = 0; row < 3; row++) for (int i = 0; i < 12; i++) { float x = -.53f + i * .092f + row % 2 * .046f, y = .225f + row * .044f; for (int ring = 0; ring < 2; ring++) { float r = .042f - ring * .015f; var arc = new Vector3[9]; for (int k = 0; k <= 8; k++) { float a = PI * k / 8; arc[k] = new(x + r * Cos(a), y + r * .8f * Sin(a), z + .0098f); } m.Tube(Looks.Brass, arc, _ => .0014f, Gold, 4); } }
         _ = side;
     }
@@ -64,11 +64,11 @@ internal static class Litter
     {
         foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1])
         {
-            m.Timber(Looks.Black, new(x * Half, .02f, z * Half), new(x * Half, 1.56f, z * Half), .088f, .088f, Vector3.UnitX, null, .001f, default, .010f);
+            m.Timber(Looks.Ebony, new(x * Half, .02f, z * Half), new(x * Half, 1.56f, z * Half), .088f, .088f, Vector3.UnitX, null, .001f, default, .010f);
             foreach (var (y, h) in ((float, float)[])[(.075f, .11f), (.86f, .030f), (1.47f, .07f)]) m.Box(Looks.Brass, new(.095f, h, .095f), new Vector3(x * Half, y, z * Half), Gold, .008f);
         }
         // Runners under the floor, scratched by every stone where it was put down.
-        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(s * .42f, .04f, -.80f), new(s * .42f, .04f, .80f), .07f, .08f, Vector3.UnitX, new(.6f, .5f, .42f), .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Black, new(-.60f, .10f, s * .60f), new(.60f, .10f, s * .60f), .06f, .09f, Vector3.UnitZ, null, .001f);
+        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(s * .42f, .04f, -.80f), new(s * .42f, .04f, .80f), .07f, .08f, Vector3.UnitX, new(.6f, .5f, .42f), .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Ebony, new(-.60f, .10f, s * .60f), new(.60f, .10f, s * .60f), .06f, .09f, Vector3.UnitZ, null, .001f);
         for (int i = 0; i < 7; i++) m.Timber(Looks.Floor, new(-.60f + (i + .5f) * .1715f, .112f, -.61f), new(-.60f + (i + .5f) * .1715f, .112f, .61f), .170f, .022f, Vector3.UnitX, null, .001f);
         // The pole on which it hangs, longer than two men in front and two behind. Shoulders have polished it.
         m.Log(Looks.Pole, new(0, 1.93f, -2.7f), new(0, 1.93f, 2.7f), .062f, .058f, new(0, .05f, 0), null, .01f, 16); foreach (int s in (int[])[-1, 1]) { m.Tube(Looks.Brass, [new(0, 1.93f, s * 2.62f), new(0, 1.93f, s * 2.74f)], _ => .066f, Gold, 18, null, 0, true); foreach (float z in (float[])[1.65f, 2.1f]) m.Lash(Looks.Rope, new(0, 1.94f, s * z), Vector3.UnitZ, .062f, .007f, 5, false); }
@@ -87,7 +87,7 @@ internal static class Litter
         m.Turned(Looks.Brass, new(0, 1.86f, 0), [new(.10f, 0), new(.10f, .015f), new(.05f, .022f), new(.035f, .03f)], Gold, 28);
         // Under the roof: a ceiling in squares, red and gold.
         m.Sheet(Looks.Leaf, (u, v) => new((u - .5f) * 1.2f, 1.542f, (v - .5f) * 1.2f), 1, 1, -Vector3.UnitY, (u, v) => new(u * 1.2f, v * 1.2f)); for (int i = 0; i <= 5; i++) { float x = -.6f + i * .24f; m.Timber(Looks.Red, new(x, 1.532f, -.62f), new(x, 1.532f, .62f), .030f, .028f, Vector3.UnitX, null, .0006f, default, .004f); m.Timber(Looks.Red, new(-.62f, 1.533f, x), new(.62f, 1.533f, x), .028f, .026f, Vector3.UnitZ, null, .0006f, default, .004f); }
-        foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Black, new(-.62f, 1.505f, s * .62f), new(.62f, 1.505f, s * .62f), .09f, .06f, Vector3.UnitY, null, .001f); m.Timber(Looks.Black, new(s * .62f, 1.505f, -.62f), new(s * .62f, 1.505f, .62f), .09f, .06f, Vector3.UnitY, null, .001f); }
+        foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Ebony, new(-.62f, 1.505f, s * .62f), new(.62f, 1.505f, s * .62f), .09f, .06f, Vector3.UnitY, null, .001f); m.Timber(Looks.Ebony, new(s * .62f, 1.505f, -.62f), new(s * .62f, 1.505f, .62f), .09f, .06f, Vector3.UnitY, null, .001f); }
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { int k = x * 5 + z; for (int p = 0; p < 5; p++) { float a = p * Tau / 5 + k; Vector3 c = new(x * .24f, 1.5405f, z * .24f), d = new(Cos(a), 0, Sin(a)); fine.Sheet(Looks.Flower, (u, v) => c + d * (.012f + v * .062f) + new Vector3(-d.Z, 0, d.X) * (u - .5f) * .055f * Sin(PI * Clamp01(v * .8f + .15f)) - new Vector3(0, .0008f, 0), 4, 5, -Vector3.UnitY, (u, v) => new(u * .05f, v * .06f), (u, v) => new(Vector3.One * (.65f + .5f * v), 1)); } }
         foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) Put(fine, Top(x * .84f, z * .84f) + new Vector3(0, .005f, 0), 0, q => Tassel(q, .20f));
         for (int i = 0; i < 5; i++) Put(fine, new(-.4f + i * .2f, 1.555f, .87f), 0, q => Strip(q, .13f));
@@ -120,7 +120,7 @@ internal static class Litter
         const float r = .155f, h = .21f; Vector3 At(float u, float v) { float a = u * Tau, y = (v * 2 - 1) * h, w = r * Sqrt(Max(.12f, 1 - .80f * Pow(y / h, 2))), rib = .0045f * Abs(Sin(v * 14 * PI)), dent = .035f * Exp(-Pow((a - 1.2f) / .5f, 2) - Pow(y / .09f, 2)); w += rib - dent; return new(w * Cos(a), y, w * Sin(a)); }
         shell.Sheet(Looks.LampPaper, At, 40, 84, Vector3.UnitY, (u, v) => new(u * .97f, v * .45f), (u, v) => { bool sign = Abs(u * Tau - 4.2f) < .42f && Abs(v - .5f) < .24f; float n = sign ? Mark((u * Tau - 4.2f) / .42f, (v - .5f) / .24f) : 0; return new(Vector3.Lerp(Vector3.One, new(.12f, .02f, .015f), n), 1); }, (u, v, n) => { var o = At(u, v) with { Y = 0 }; return Vector3.Dot(n, o) < 0 ? -n : n; });
         for (int i = 1; i < 14; i++) { var ring = new Vector3[29]; for (int k = 0; k <= 28; k++) ring[k] = At(k / 28f, i / 14f) * new Vector3(1.004f, 1, 1.004f); shell.Tube(Looks.Bamboo, ring, _ => .0013f, new(.4f, .3f, .2f), 4); }
-        foreach (int s in (int[])[-1, 1]) shell.Turned(Looks.Black, new(0, s * h - .012f, 0), [new(.056f, 0), new(.070f, .002f), new(.071f, .024f), new(.056f, .026f)], null, 28); shell.Tube(Looks.Iron, [new(-.066f, h, 0), new(-.05f, h + .07f, 0), new(0, h + .10f, 0), new(.05f, h + .07f, 0), new(.066f, h, 0)], _ => .0035f, null, 6, null, 0, true); shell.Log(Looks.Hinoki, new(0, h + .10f, 0), new(.55f, h + .13f, .35f), .011f, .010f, default, new(.5f, .4f, .32f), .03f, 8);
+        foreach (int s in (int[])[-1, 1]) shell.Turned(Looks.Ebony, new(0, s * h - .012f, 0), [new(.056f, 0), new(.070f, .002f), new(.071f, .024f), new(.056f, .026f)], null, 28); shell.Tube(Looks.Iron, [new(-.066f, h, 0), new(-.05f, h + .07f, 0), new(0, h + .10f, 0), new(.05f, h + .07f, 0), new(.066f, h, 0)], _ => .0035f, null, 6, null, 0, true); shell.Log(Looks.Hinoki, new(0, h + .10f, 0), new(.55f, h + .13f, .35f), .011f, .010f, default, new(.5f, .4f, .32f), .03f, 8);
     }, 1);
     /// <summary>The sign of a wedding house: two crossed feathers in a ring.</summary>
     private static float Mark(float x, float y) { float d = Sqrt(x * x + y * y); bool ring = d is > .82f and < .97f, feather = d < .70f && (Abs(x - y * .8f) < .13f || Abs(x + y * .8f) < .13f) && Abs(Sin(y * 14)) > .25f; return ring || feather ? 1 : 0; }
@@ -150,19 +150,27 @@ internal static class Litter
         Piece("bar1", (m, _) => { m.Timber(Looks.Bar, new(-.42f, 0, 0), new(.10f, 0, 0), .052f, .026f, Vector3.UnitZ, null, .0008f, default, .005f); Torn(m, new(.10f, 0, 0), Vector3.UnitX, .05f, .024f, 1); }, 1),
         Piece("bar2", (m, _) => { m.Timber(Looks.Bar, new(-.15f, 0, 0), new(.22f, 0, 0), .052f, .026f, Vector3.UnitZ, null, .0008f, default, .005f); Torn(m, new(.22f, 0, 0), Vector3.UnitX, .05f, .024f, 2); Torn(m, new(-.15f, 0, 0), -Vector3.UnitX, .05f, .024f, 3); }, 1),
         Piece("bar3", (m, _) => m.Timber(Looks.Bar, new(-.6f, 0, 0), new(.6f, .03f, 0), .052f, .026f, Vector3.UnitZ, null, .0008f, new(0, .03f, 0), .005f), 1),
-        Piece("post", (m, _) => { m.Timber(Looks.Black, new(-.45f, 0, 0), new(.34f, 0, 0), .088f, .088f, Vector3.UnitZ, null, .001f, default, .010f); m.Box(Looks.Brass, new(.11f, .095f, .095f), new Vector3(-.39f, 0, 0), Gold, .008f); Torn(m, new(.34f, 0, 0), Vector3.UnitX, .085f, .08f, 4); }, 1),
-        Piece("rail", (m, _) => { m.Timber(Looks.Black, new(-.62f, 0, 0), new(.30f, 0, 0), .08f, .055f, Vector3.UnitZ, null, .001f, default, .006f); Torn(m, new(.30f, 0, 0), Vector3.UnitX, .075f, .05f, 5); for (int i = 0; i < 5; i++) Stud(m, new(-.495f + i * .165f, .028f, 0), Vector3.UnitY, .012f); m.Timber(Looks.Bar, new(-.33f, 0, 0), new(-.33f, .05f, .30f), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, new(-.33f, .05f, .30f), Vector3.Normalize(new(0, .16f, 1)), .05f, .024f, 6); }, 1),
+        Piece("post", (m, _) => { m.Timber(Looks.Ebony, new(-.45f, 0, 0), new(.34f, 0, 0), .088f, .088f, Vector3.UnitZ, null, .001f, default, .010f); m.Box(Looks.Brass, new(.11f, .095f, .095f), new Vector3(-.39f, 0, 0), Gold, .008f); Torn(m, new(.34f, 0, 0), Vector3.UnitX, .085f, .08f, 4); }, 1),
+        Piece("rail", (m, _) => { m.Timber(Looks.Ebony, new(-.62f, 0, 0), new(.30f, 0, 0), .08f, .055f, Vector3.UnitZ, null, .001f, default, .006f); Torn(m, new(.30f, 0, 0), Vector3.UnitX, .075f, .05f, 5); for (int i = 0; i < 5; i++) Stud(m, new(-.495f + i * .165f, .028f, 0), Vector3.UnitY, .012f); m.Timber(Looks.Bar, new(-.33f, 0, 0), new(-.33f, .05f, .30f), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, new(-.33f, .05f, .30f), Vector3.Normalize(new(0, .16f, 1)), .05f, .024f, 6); }, 1),
         Piece("silk", (m, _) => m.Sheet(Looks.Silk, (u, v) => new((u - .5f) * .55f + .05f * Sin(v * 7), .018f + .030f * Abs(Sin(u * 9 + v * 4)) * (.4f + .6f * Sin(v * PI)) + .012f * Maker.Wave(u * 6, v * 8, 321), (v - .5f) * .95f + .04f * Sin(u * 6)), 40, 44, Vector3.UnitY, (u, v) => new(u * .6f, v), (u, v) => new(Vector3.One * (.7f + .3f * Abs(Sin(u * 9 + v * 4))), 1), null, (u, v) => v > .86f + .12f * Maker.Wave(u * 11, 1, 322) || u < .06f + .08f * Maker.Wave(v * 12, 2, 323)), 1),
     ];
     /// <summary>The roof was thrown off in one piece. The floor stayed where it was, with its lamp and its mat.</summary>
     private static readonly House Hat = Piece("roof", (m, fine) => { m.At = Matrix4x4.CreateTranslation(0, -1.56f, 0); fine.At = m.At; Roof(m, fine); }, 2), Stump = new("litter-stump", (shell, fine, inside) =>
     {
-        foreach (int s in (int[])[-1, 1]) shell.Timber(Looks.Cedar, new(s * .42f, .04f, -.80f), new(s * .42f, .04f, .80f), .07f, .08f, Vector3.UnitX, new(.6f, .5f, .42f), .003f); foreach (int s in (int[])[-1, 1]) shell.Timber(Looks.Black, new(-.60f, .10f, s * .60f), new(.60f, .10f, s * .60f), .06f, .09f, Vector3.UnitZ, null, .001f);
+        foreach (int s in (int[])[-1, 1]) shell.Timber(Looks.Cedar, new(s * .42f, .04f, -.80f), new(s * .42f, .04f, .80f), .07f, .08f, Vector3.UnitX, new(.6f, .5f, .42f), .003f); foreach (int s in (int[])[-1, 1]) shell.Timber(Looks.Ebony, new(-.60f, .10f, s * .60f), new(.60f, .10f, s * .60f), .06f, .09f, Vector3.UnitZ, null, .001f);
         for (int i = 0; i < 7; i++) if (i != 5) shell.Timber(Looks.Floor, new(-.60f + (i + .5f) * .1715f, .112f, -.61f), new(-.60f + (i + .5f) * .1715f, .112f, i == 4 ? .2f : .61f), .170f, .022f, Vector3.UnitX, null, .001f); Torn(shell, new(.1715f, .112f, .2f), Vector3.UnitZ, .16f, .02f, 7);
-        int k = 0; foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) { float h = k switch { 0 => .74f, 1 => .33f, 2 => 1.12f, _ => .22f }; var lean = new Vector3(x * .06f * k, h, z * .05f * (3 - k)); k++; shell.Timber(Looks.Black, new(x * Half, .02f, z * Half), new Vector3(x * Half, 0, z * Half) + lean, .088f, .088f, Vector3.UnitX, null, .001f, default, .010f); shell.Box(Looks.Brass, new(.095f, .11f, .095f), new Vector3(x * Half, .075f, z * Half), Gold, .008f); Torn(shell, new Vector3(x * Half, 0, z * Half) + lean, Vector3.Normalize(lean), .085f, .08f, 10 + k); }
-        shell.Timber(Looks.Black, new(-Half, Low, -Half), new(Half, Low, -Half), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); for (int i = -3; i <= 3; i++) { float h = .30f + .55f * Maker.Dice(i + 9, 331); if (i is 1) continue; var end = new Vector3(i * .165f + .04f * (Maker.Dice(i + 9, 332) - .5f), h, -Half + .06f * Maker.Dice(i + 9, 333)); shell.Timber(Looks.Bar, new(i * .165f, Low, -Half), end, .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(shell, end, Vector3.UnitY, .05f, .024f, 20 + i); }
+        int k = 0; foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) { float h = k switch { 0 => .74f, 1 => .33f, 2 => 1.12f, _ => .22f }; var lean = new Vector3(x * .06f * k, h, z * .05f * (3 - k)); k++; shell.Timber(Looks.Ebony, new(x * Half, .02f, z * Half), new Vector3(x * Half, 0, z * Half) + lean, .088f, .088f, Vector3.UnitX, null, .001f, default, .010f); shell.Box(Looks.Brass, new(.095f, .11f, .095f), new Vector3(x * Half, .075f, z * Half), Gold, .008f); Torn(shell, new Vector3(x * Half, 0, z * Half) + lean, Vector3.Normalize(lean), .085f, .08f, 10 + k); }
+        shell.Timber(Looks.Ebony, new(-Half, Low, -Half), new(Half, Low, -Half), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); for (int i = -3; i <= 3; i++) { float h = .30f + .55f * Maker.Dice(i + 9, 331); if (i is 1) continue; var end = new Vector3(i * .165f + .04f * (Maker.Dice(i + 9, 332) - .5f), h, -Half + .06f * Maker.Dice(i + 9, 333)); shell.Timber(Looks.Bar, new(i * .165f, Low, -Half), end, .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(shell, end, Vector3.UnitY, .05f, .024f, 20 + i); }
         Room(inside);
     }, 2), Pole = Piece("pole", (m, _) => { m.Log(Looks.Pole, new(-1.9f, 0, 0), new(1.05f, 0, 0), .060f, .058f, new(0, .02f, 0), null, .01f, 16); m.Tube(Looks.Brass, [new(-1.94f, 0, 0), new(-1.82f, 0, 0)], _ => .066f, Gold, 18, null, 0, true); m.Lash(Looks.Rope, new(-1.2f, .012f, 0), Vector3.UnitX, .062f, .007f, 5, false); Torn(m, new(1.05f, 0, 0), Vector3.UnitX, .11f, .10f, 8); Torn(m, new(1.05f, 0, 0), Vector3.UnitX, .10f, .10f, 9); }, 3);
+
+    /// <summary>The one bar of a side that the ape can break, and what is left of it above and below. See Great/Slats.cs.</summary>
+    private static readonly House Fourth = Piece("fourth", (m, _) => Bar(m, ProjectGame.GapAt, Low + .02f, High - .02f, Half), 1), Snapped = Piece("snapped", (m, _) =>
+    {
+        const float x = ProjectGame.GapAt; Vector3 low = new(x + .012f, .47f, Half - .035f), high = new(x - .010f, 1.27f, Half - .05f);
+        m.Timber(Looks.Bar, new(x, Low + .02f, Half), low, .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, low, Vector3.Normalize(new(.05f, 1, -.12f)), .05f, .024f, 31);
+        m.Timber(Looks.Bar, new(x, High - .02f, Half), high, .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, high, Vector3.Normalize(new(-.05f, -1, -.25f)), .05f, .024f, 32);
+    }, 1);
 
     // ---------------------------------------------------------------- the picture
 
@@ -178,7 +186,8 @@ internal static class Litter
         {
             // It creaks and gives when a fist takes hold of it.
             var ape = game.Ape; float near = game.Chapter == Chapter.Litter ? Math.Clamp((3.0f - Exact.Far(ape.Feet, Valley.Litter)) / .8f, 0, 1) : 0, t = canvas.Time; var way = near > 0 ? Vector3.Normalize((ape.Feet - Valley.Litter) with { Y = 0 } + new Vector3(1e-4f, 0, 0)) : Vector3.UnitX; float give = near * (.010f + .007f * Sin(t * 2.7f) + .004f * Sin(t * 7.9f));
-            Whole.Draw(canvas, Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at));
+            var stand = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at); Whole.Draw(canvas, stand);
+            for (int side = 0; side < 4; side++) (game.Chapter == Chapter.Litter && side == game.Gap && game.Smell >= ProjectGame.Nose.Breaks ? Snapped : Fourth).Draw(canvas, Matrix4x4.CreateRotationY(side * PI / 2) * stand);
             if (game.Chapter == Chapter.Litter && game.Since < 420)
                 for (int i = 0; i < 4; i++)
                 {
@@ -205,5 +214,5 @@ internal static class Litter
         Fly(Hat, 90, 2.55f, 3.1f, 1.5f, .30f, .9f, Rest(0, 2.62f)); Fly(Pole, 91, 5.2f, 2.0f, .9f, .10f, .5f, Rest(2, .05f)); Fly(Pole, 92, 1.3f, 2.6f, .7f, .10f, 2.3f, Rest(2, .05f));
     }
 
-    public static void Show() => MantisProject.Show.Add("litter", c => Whole.Draw(c, Matrix4x4.Identity));
+    public static void Show() => MantisProject.Show.Add("litter", c => { Whole.Draw(c, Matrix4x4.Identity); for (int side = 0; side < 4; side++) (side == 0 ? Snapped : Fourth).Draw(c, Matrix4x4.CreateRotationY(side * PI / 2)); });
 }
