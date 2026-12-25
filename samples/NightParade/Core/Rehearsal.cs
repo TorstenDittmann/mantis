@@ -54,6 +54,7 @@ public sealed partial class ProjectGame
         ("ferry:deep@19.8", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
         ("coldfire:truth@21", false, [20]),
+        ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),
         ("place:yunomori@17.4", false, [20]),
         ("at:-890,-483,-85@9.5", false, [20]),
         ("at:-1375.5,-206.8,-143@17.5", false, [20]),

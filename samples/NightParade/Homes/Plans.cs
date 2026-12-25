@@ -15,6 +15,7 @@ internal static class Plans
         ["teahouse"] = Ruin.Solids,
         ["lanterns"] = Seven.Solids,
         ["ridge"] = Ridge.Solids,
+        ["smithy"] = ColdSmithy.Solids,
         ["wolves"] = Pass.Wolves.Solids,
         ["tunnel"] = Pass.Tunnel.Solids, ["orchard"] = Island.Orchard.Solids, ["tea"] = White.TeaHut.Solids,
         ["hermit"] = Mountain.Hermit.Solids,

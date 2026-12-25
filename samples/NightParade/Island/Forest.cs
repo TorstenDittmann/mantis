@@ -100,6 +100,7 @@ internal static class Forest
         if (Valley.Open(p) || Wayside.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
         if (Mountain.Hermit.Tended(p)) return 0;
         if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f || Lagoon.Edge(x, z) < 2.5f || Pass.Forty.Stands(x, z, 1.6f) || Pass.Winter.Stands(x, z, 1.4f) || Pass.Wolves.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Hounds.Coldfire.Outside(x, z) < 4.8f) return 0;
+        if (Homes.Outlying.Tended(p)) return 0;
         if (Crested(x, z)) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
         if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;
