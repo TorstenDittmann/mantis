@@ -37,7 +37,7 @@ internal sealed class Body
         // Found in the snow, stiff as they were when the cold or something else came.
         ["stiff-sit"] = new("sit", Gaze: 0, Fade: 0, Face: "dead", Stop: .3f), ["stiff-cover"] = new("cover", Gaze: 0, Fade: 0, Face: "dead", Stop: .5f), ["stiff-crawl"] = new("crawl", Gaze: 0, Fade: 0, Face: "dead", Stop: .35f), ["stiff-lie"] = new("lie", Gaze: 0, Fade: 0, Face: "dead", Stop: 0), ["stiff-fold"] = new("dead", Gaze: 0, Fade: 0, Face: "dead", Stop: 0),
         // In the second seat of a plane. Reach says where the wheel is.
-        ["fly"] = new("fly", Gaze: .9f), ["fly-flinch"] = new("fly-flinch", false, Gaze: .4f, Fade: .08f, Face: "fear"), ["fly-point"] = new("fly-point", false, Gaze: .7f, Fade: .15f, Face: "stare"), ["fly-grab"] = new("fly-grab", false, Gaze: .3f, Fade: .12f, Face: "scream"),
+        ["fly"] = new("fly", Gaze: .9f), ["fly-flinch"] = new("fly-flinch", false, Gaze: .4f, Fade: .08f, Face: "fear"), ["fly-point"] = new("fly-point", false, Gaze: .7f, Fade: .15f, Face: "stare"), ["fly-grab"] = new("fly-grab", false, Gaze: .9f, Fade: .12f, Face: "scream"),
         // Lake at the dissecting table. All but the first and the looks run once and stay at their end.
         ["lake-cut"] = new("lake-cut", Gaze: 0, Fade: .5f, Face: "work"), ["lake-lamp"] = new("lake-lamp", false, Gaze: .3f, Fade: .35f, Face: "work"), ["lake-tug"] = new("lake-tug", false, Gaze: 0, Fade: .35f, Face: "effort"), ["lake-marvel"] = new("lake-marvel", Gaze: 0, Fade: .7f, Face: "wonder"),
         ["lake-look"] = new("lake-look", Gaze: .9f, Fade: .6f), ["lake-wipe"] = new("lake-wipe", false, Gaze: 0, Fade: .35f, Face: "tired"), ["lake-still"] = new("lake-still", false, Gaze: 0, Fade: .4f, Face: "alarm"),
@@ -118,7 +118,7 @@ internal sealed class Body
         if (feet && wind > .1f) s.Push += new Vector3(at.Wind.X, 0, at.Wind.Z) is var blow && s.Moving < .5f ? new Vector3(Vector3.Dot(blow, new(ahead.Z, 0, -ahead.X)), 0, Vector3.Dot(blow, ahead)) * ((.5f * Sin(s.Time * 1.31f + _own * 50) + .5f * Sin(s.Time * 2.17f + _own * 90)) * .055f * World.Dt) : default;
         s.Gale += (wind - s.Gale) * (_fresh ? 1 : .012f);
         // On a wheel his hands stay until the clip takes them off.
-        bool wheel = Reach != null && act?.StartsWith("fly") == true, late = _now != null && s.ActTime > Clips[_now.Clip].Duration * .78f; s.GripL += ((wheel && (act != "fly-grab" || late) ? 1 : 0) - s.GripL) * .14f; s.GripR += ((wheel && (act is not ("fly-grab" or "fly-point") || late) ? 1 : 0) - s.GripR) * .14f;
+        bool wheel = Reach != null && act?.StartsWith("fly") == true, late = _now != null && s.ActTime > Clips[_now.Clip].Duration * .78f; s.GripL += ((wheel && (act != "fly-grab" || late || Hauls) ? 1 : 0) - s.GripL) * .14f; s.GripR += ((wheel && (act is not ("fly-grab" or "fly-point") || late) ? 1 : 0) - s.GripR) * .14f;
         // His head and eyes. Eyes jump there first, and the head comes after them.
         float yaw = 0, pitch = 0; if (at.Look is { } look) { var way = look - (at.Feet + new Vector3(0, 1.66f, 0)); float flat = Sqrt(way.X * way.X + way.Z * way.Z); yaw = Atan2(way.X, -way.Z) - at.Yaw; yaw -= Round(yaw / Tau) * Tau; if (Abs(yaw) > 2.3f) yaw = 0; else pitch = Atan2(way.Y, Max(.05f, flat)); }
         float free = _now?.Gaze ?? 1; float headYaw = Math.Clamp(yaw * .85f, -1.5f, 1.5f) * free, headPitch = Math.Clamp(pitch * .75f, -.65f, .55f) * free; s.Yaw += (headYaw - s.Yaw) * .09f; s.Pitch += (headPitch - s.Pitch) * .09f;
@@ -186,6 +186,8 @@ internal sealed class Body
 
     /// <summary>What his hands hold while he flies, in the space of the rig: a point on the bar, X along it, +Y to the back of the hand and +Z to the wrist, as Mitts has it.</summary>
     public (Matrix4x4 Left, Matrix4x4 Right)? Reach { get; set; }
+    /// <summary>His left hand has hold of what it reaches for, also while he fights for it.</summary>
+    public bool Hauls { get; set; }
 
     // The trunk goes out of the upright by some radians to his left (x) and ahead (z), or down by some metres (y). The hips give way, and the feet stay where they stand.
     private static readonly int[] Back = [Pelvis, Wardrobe.Bone("spine_01"), Wardrobe.Bone("spine_02")]; private static readonly (int Thigh, int Calf, int Foot)[] Legs = [(Wardrobe.Bone("thigh_l"), Wardrobe.Bone("calf_l"), Wardrobe.Bone("foot_l")), (Wardrobe.Bone("thigh_r"), Wardrobe.Bone("calf_r"), Wardrobe.Bone("foot_r"))];
@@ -280,7 +282,7 @@ internal sealed class Body
         int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Grasp(place);
         if (level < 3)
         {
-            for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); for (int i = 0; i < _load.Length; i++) _shape[_load[i]] = i switch { 0 => float.Lerp(_was.Load.X, _is.Load.X, blend), 1 => float.Lerp(_was.Load.Y, _is.Load.Y, blend), _ => float.Lerp(_was.Load.Z, _is.Load.Z, blend) }; if (level < 2) pose.SetLocal(_bones, _shape);
+            for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); Span<float> screams = stackalloc float[_now?.Face == "scream" ? _shape.Length : 0]; if (screams.Length > 0) _shape.CopyTo(screams); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); /* Who screams does not shut his mouth between two syllables. */ for (int i = 0; i < screams.Length; i++) _shape[i] = Max(_shape[i], screams[i]); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); for (int i = 0; i < _load.Length; i++) _shape[_load[i]] = i switch { 0 => float.Lerp(_was.Load.X, _is.Load.X, blend), 1 => float.Lerp(_was.Load.Y, _is.Load.Y, blend), _ => float.Lerp(_was.Load.Z, _is.Load.Z, blend) }; if (level < 2) pose.SetLocal(_bones, _shape);
             else { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[_full.FindMorph(model.Morphs[i])]; pose.SetLocal(_bones, few); }
         }
         else pose.SetLocal(_bones);
