@@ -17,6 +17,8 @@ internal sealed class Missile(string kind, Vector3 at, Vector3 speed, string by,
     public int Left { get; set; } = fuse;
     public int Age { get; set; }
     public bool Lies { get; set; }
+    /// <summary>How it is turned, and how far it has toppled on its side, now and a tick ago. Only for the picture, see <see cref="Charge.Tumble"/>.</summary>
+    public Quaternion Turned { get; set; } = Quaternion.Identity; public Quaternion WasTurned { get; set; } = Quaternion.Identity; public float Flat { get; set; } public float WasFlat { get; set; }
     /// <summary>The body it sticks in, and where, seen from its feet.</summary>
     public Being? In { get; set; }
     public Vector3 Off { get; set; }
@@ -184,7 +186,7 @@ internal sealed class Fray
     {
         for (int i = Missiles.Count - 1; i >= 0; i--)
         {
-            var it = Missiles[i]; if (it.Kind == "star") continue; it.Before = it.At; it.Age++; if (it.Kind != "flare" || it.Lies || it.In != null || it.Age > 200) it.Left--;
+            var it = Missiles[i]; if (it.Kind == "star") continue; it.Before = it.At; it.Age++; if (it.Kind == "dynamite") Charge.Tumble(it); if (it.Kind != "flare" || it.Lies || it.In != null || it.Age > 200) it.Left--;
             if (it.In != null) { it.At = it.In.Feet + it.Off; if (it.In.Dead && it.In.Since > 60 || it.Left < 60 * 7) it.In = null; }
             if (it.Left <= 0) { Missiles.RemoveAt(i); if (it.Kind != "flare") Burst(world, it.Kind, it.At, it.By); else world.Say("fizzle", it.At); continue; }
             if (it.Kind == "dynamite" && it.Age % 12 == 0) world.Say("fizz", it.At, Vector3.UnitY, 1 - it.Left / (float)Arms.Fuse, it.By, it.Kind);
