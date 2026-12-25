@@ -157,7 +157,12 @@ internal sealed class Upstairs : Hunt
         if (w.Fact("night.scroll") == "" || Vector3.Distance(canvas.Eye, Loft.Nail) > 14) return; var out_ = Unit(Flat(Loft.Middle - Loft.Home.On(0, 0, -1)));
         Hung.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(Loft.Nail - new Vector3(0, .09f, 0) - Scale(out_, .05f)));
     }
-    public override void Draw(ProjectGame w, Canvas canvas) { if (Of(w).Girl is { } g) WakePicture.Body(canvas, g, w); }
+    public override void Draw(ProjectGame w, Canvas canvas)
+    {
+        // The moon stands in the window and draws an edge on the blanket and on the back of the dog.
+        if (w.Hunter.Seated && Late(w) && Inside(w)) canvas.Lights.Add(LocalLight.Point(Loft.Window + Scale(Unit(Flat(Loft.Middle - Loft.Window)), .75f) + new Vector3(0, .02f, 0), new Vector3(.46f, .64f, 1) * .11f, 2.6f) with { Scatter = 0 });
+        if (Of(w).Girl is { } g) WakePicture.Body(canvas, g, w);
+    }
 
     // ---------------------------------------------------------------- the pilot
 
