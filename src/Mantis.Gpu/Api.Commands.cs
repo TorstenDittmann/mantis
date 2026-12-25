@@ -500,7 +500,9 @@ public static unsafe partial class Api
         }
         nint pass = W.CommandEncoderBeginRenderPass(commands.Encoder, &descriptor);
         if (pass == 0) { Fail("wgpuCommandEncoderBeginRenderPass failed."); return 0; }
-        return Handle(new RenderPass { Commands = commands, Handle = pass, SampleCount = samples });
+        if (!commands.Device.IdlePasses.TryPop(out var state)) state = new RenderPass();
+        (state.Commands, state.Handle, state.SampleCount) = (commands, pass, samples);
+        return Handle(state);
     }
 
     public static void EndGPURenderPass(nint renderPass)
@@ -509,6 +511,9 @@ public static unsafe partial class Api
         W.RenderPassEncoderEnd(pass.Handle);
         W.RenderPassEncoderRelease(pass.Handle);
         Free(renderPass);
+        var idle = pass.Commands.Device.IdlePasses;
+        pass.Reset();
+        idle.Push(pass);
     }
 
     public static void BindGPUGraphicsPipeline(nint renderPass, nint graphicsPipeline)

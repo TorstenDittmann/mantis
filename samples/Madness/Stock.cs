@@ -19,6 +19,8 @@ internal static class Stock
         if (s_named is { } named && !named.Contains(group) && !Late(group) && Unnamed.Add(group)) Console.Error.WriteLine($"This chapter shows something from '{group}' and does not name it in its Packs. A browser cannot wait for it and stops here.");
         var load = Core.LoadGroup(group); return load.IsCompleted ? load.Assets : Work.Alone ? throw new InvalidOperationException($"The assets '{group}' are not loaded. Name them in the Packs of the chapter.") : load.Wait();
     }
+    /// <summary>Whether the chapter names this group. Tools without a chapter have everything.</summary>
+    public static bool Named(string group) => s_named?.Contains(group) ?? true;
     /// <summary>What was shown although the chapter did not name it. Art/rehearse.cs fails when there is any.</summary>
     public static HashSet<string> Unnamed { get; } = []; private static string[]? s_named;
 

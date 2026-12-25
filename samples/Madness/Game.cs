@@ -42,7 +42,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnCommand(PlayerCommand command)
     {
-        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.Press(command, (int)Tick);
+        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.ByHand ? Studio.Hand((int)Tick) : Studio.Press(command, (int)Tick);
         _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); Look(_journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
@@ -67,6 +67,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private static readonly Lazy<Replay<PlayerCommand>> Tape = new(() =>
     {
         var game = new ProjectGame { Alone = false }; game.Reset(); var inputs = new List<ScheduledInput<PlayerCommand>>();
+        if (Studio.ByHand) inputs.AddRange(Enumerable.Range(1, 3600).Select(i => new ScheduledInput<PlayerCommand>(i, default)));
         while (inputs.Count < 3600) { var command = Studio.Hands ? default : game._journey.Guide(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
         return new([.. inputs]);
     });
@@ -141,7 +142,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             // The chapter loads while its page is being read.
             bool full = Full; if (!full) Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
             // Chapter 4 ends in the dark, and the torn page comes out of it.
-            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, full ? 24 : 12); return _table;
+            float dim = _journey.Phase == Phase.Title ? Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1) : _journey.Phase == Phase.Page && _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0; (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, full ? 24 : 12); return _table;
         }
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.

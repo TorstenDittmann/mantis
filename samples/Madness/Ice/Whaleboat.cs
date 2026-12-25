@@ -52,6 +52,19 @@ internal sealed class Whaleboat : Adrift
     private readonly int[] _jam = [0, 0, 0, 0];
     /// <summary>Whether an oar is caught on ice right now.</summary>
     public bool Jammed(int oar) => _jam[oar] > 0;
+    // How far an oar is swung and dipped: before the last tick, and now.
+    private readonly (float Swing, float Dip)[] _laid = new (float, float)[4], _lay = new (float, float)[4];
+    /// <summary>How an oar lies between two ticks: its swing along the boat and its dip into the water, both as angles.</summary>
+    public (float Swing, float Dip) Laid(int oar, float blend) { var (a, b) = (_laid[oar], _lay[oar]); return (a.Swing + (b.Swing - a.Swing) * blend, a.Dip + (b.Dip - a.Dip) * blend); }
+    // An oar swings through the water in the first part of the stroke, and comes back over it. Shipped oars lie along the boat.
+    // An oar is long and has weight: when ice catches it, or the men change their minds, it takes a moment to get there.
+    private void Lay(int i)
+    {
+        const float high = .07f, deep = .205f, most = .075f; float t = Stroke, dip, swing; static float Ease(float k) { k = Math.Clamp(k, 0, 1); return k * k * (3 - 2 * k); }
+        if (t < Drive) { float k = t / Drive; swing = -.31f + .57f * Ease((k - .04f) / .92f); dip = high + (deep - high) * Ease(MathF.Min(k / .12f, (1.04f - k) / .1f)); } else { float k = (t - Drive) / (1 - Drive); swing = .26f - .57f * Ease((k - .08f) / .86f); dip = high + (deep - high) * .4f * Ease(1 - k / .06f) - .03f * MathF.Sin(k * MathF.PI); }
+        if (Pull < 0) swing = -.05f - swing; if (Jammed(i)) (swing, dip) = (.42f, .10f); float ship = 1 - Spread; swing = swing * (1 - ship) + 1.42f * ship; dip = dip * (1 - ship) - .06f * ship;
+        var was = _laid[i] = _lay[i]; _lay[i] = (was.Swing + Math.Clamp(swing - was.Swing, -most, most), was.Dip + Math.Clamp(dip - was.Dip, -most, most));
+    }
     public static int Side(int oar) => oar % 2 == 0 ? -1 : 1;
     public float Speed { get; private set; }
     public Vector3 Ahead => Rotate(-Vector3.UnitZ, Turn);
@@ -63,7 +76,7 @@ internal sealed class Whaleboat : Adrift
     public Whaleboat(string name, Sea sea, RigidWorld rigid, Vector3 at, float yaw) : base(Build(rigid, at, yaw), rigid)
     {
         (Name, _sea, _rigid) = (name, sea, rigid); var inside = new List<Vector3>(); foreach (float t in (ReadOnlySpan<float>)[-.86f, -.45f, 0, .45f, .86f]) foreach (int s in (ReadOnlySpan<int>)[-1, 1]) { inside.Add(new(s * Beam(t) * .92f, Rim(t) - .02f, t * Long / 2)); inside.Add(new(s * Beam(t) * .45f, Keel(t) + .1f, t * Long / 2)); }
-        Hull = sea.Floats.AddHull(Body, [ConvexHull.FromPoints([.. inside])], [new(new(-.95f, .53f, 0), .10f), new(new(.95f, .53f, 0), .10f), new(new(0, .76f, -3.6f), .06f), new(new(0, .76f, 3.6f), .06f)]); sea.Boats.Add(this); _was = default;
+        Hull = sea.Floats.AddHull(Body, [ConvexHull.FromPoints([.. inside])], [new(new(-.95f, .53f, 0), .10f), new(new(.95f, .53f, 0), .10f), new(new(0, .76f, -3.6f), .06f), new(new(0, .76f, 3.6f), .06f)]); sea.Boats.Add(this); _was = default; for (int i = 0; i < 80; i++) Lay(i % 4);
     }
     private static int Build(RigidWorld rigid, Vector3 at, float yaw)
     {
@@ -106,6 +119,7 @@ internal sealed class Whaleboat : Adrift
         bool Side_(int s) { foreach (float z in (ReadOnlySpan<float>)[-2.4f, 0, 2.4f]) { var at = Out3(new(s * 2.1f, 0, z)); foreach (var floe in _sea.Floes) if (Sea.Gap(floe, at) < .3f) return true; } return false; }
         // What was pulled out swings up and down a few times, and each time a ring runs out from it.
         for (int i = _whirls.Count - 1; i >= 0; i--) { var (at, age) = _whirls[i]; if (age % 9 == 0) _sea.Water.Ripples!.Splash(at, .55f, (age / 9 % 2 == 0 ? .30f : -.30f) * (1 - age / 54f)); if (age >= 45) _whirls.RemoveAt(i); else _whirls[i] = (at, age + 1); }
+        for (int i = 0; i < 4; i++) Lay(i);
         _dipped = Stroke; _swung = Swung; Swung += (Steer - Swung) * .075f;
         // The steering oar works by the water that passes it, and by sculling when there is none.
         float bite = .55f + .55f * MathF.Min(2.6f, MathF.Abs(speed)); if (speed < -.2f) bite = -bite * .7f; var spin = state.AngularVelocity; float inertia = mass * (Long * Long + Wide * Wide) / 12; _rigid.ApplyTorque(Body, new(0, inertia * (-Steer * bite * .62f - spin.Y * 1.15f), 0));

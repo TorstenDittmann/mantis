@@ -7,3 +7,4 @@ Art/carvings/*.glb
 # Packed from the JPEGs beside it by Art/recipes.cs.
 Art/*/surfaces.glb
 Art/foundry/made/
+Art/camp/small/
