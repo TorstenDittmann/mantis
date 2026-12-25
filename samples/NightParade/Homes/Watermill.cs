@@ -23,8 +23,8 @@ internal static class Watermill
 
     private static readonly House Walls = new("watermill", (shell, fine, _) =>
     {
-        Hut.Coarse = false; shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine); Yard(shell, fine);
-    }, 6), Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2), Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
+        Hut.Coarse = shell.Coarse; shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine); Yard(shell, fine);
+    }, 6) { Plain = 45 }, Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2) { Plain = 25 }, Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
 
     /// <summary>The wheel: two rings, eight arms on each side, sixteen blades. Water has polished the lower side of a blade, and something with small hands the upper.</summary>
     private static void Round(Maker m)
@@ -61,7 +61,7 @@ internal static class Watermill
 
     /// <summary>What stands away from the mill is drawn at its own place, or it would be gone as soon as the mill is out of view.</summary>
     private static Func<float, float, float, Vector3> From(Vector2 own) { var o = Ground.On(MillPond.Middle + new Vector3(own.X, 0, own.Y)); return (x, z, up) => Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - o; }
-    private static readonly House Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9);
+    private static readonly House Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9) { Plain = 45 };
     private static void Apart(Canvas canvas, bool tracks) { var at = MillersDaughter.Sluice; Dry.Draw(canvas, Matrix4x4.CreateTranslation(Ground.On(MillPond.Middle + new Vector3(at.X, 0, at.Y)))); DryBed.Draw(canvas, tracks); }
 
     /// <summary>What lies beside the mill: the bench, and a few boards out over the mud.</summary>

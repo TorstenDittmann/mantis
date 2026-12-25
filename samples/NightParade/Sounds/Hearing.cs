@@ -37,7 +37,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); _spoken = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -70,10 +70,14 @@ public sealed partial class ProjectGame
         if (text.Length == 0 || Takes.Get(Voices.Family(text)) is not { } clip) return; var mouth = Voices.Mouth(this, text); if (mouth is { } from && text.StartsWith("“That is not what I saw") && Length(from - Hunter.Eyes) > 1.1f) mouth = Hunter.Eyes + Vector3.Normalize(from - Hunter.Eyes) * 1.1f;
         float wall = mouth is { } at ? Running is Tale.Homecoming && Tale.Homecoming.Behind(this, text) != null ? .55f : _rooms.Between(this, at) : 0; var sound = new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 5, 60, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = .5f * wall, DistanceLowPass = 5000 };
         // Nobody begins while the last sentence is still in the air, unless it lasts too long.
-        int wait = Math.Clamp(_spoken - _ear + 12, 0, 150); if (wait > 12) _later.Add((_ear + wait, sound)); else { wait = 0; _heard.Add(sound); } _spoken = _ear + wait + (int)(clip.Frames * 60L / clip.Rate) - 60;
+        int wait = Math.Clamp(_spoken - _ear + 12, 0, 150);
+        // What has only one throat cries first and speaks after it. While a foe speaks the world makes room for it.
+        bool beast = mouth is { } lips && Foes.Any(f => f is Yokai.Kappa k && Length(k.Head - lips) < .6f); if (beast && _breath > _ear) wait = Math.Max(wait, Math.Min(100, _breath - _ear + 6));
+        if (beast) (_from, _until) = (_ear + wait, _ear + wait + (int)(clip.Frames * 60L / clip.Rate));
+         if (wait > 12) _later.Add((_ear + wait, sound)); else { wait = 0; _heard.Add(sound); } _spoken = _ear + wait + (int)(clip.Frames * 60L / clip.Rate) - 60;
         Hushed = MathF.Max(Hushed, .5f); Told.Add($"says at {(mouth is { } m ? Length(m - Hunter.Eyes) : 0):F1} m behind {wall:F1}, waits {wait / 60f:F1} s: {text}");
     }
-    private string _line = "", _voice = ""; private int _spoken;
+    private string _line = "", _voice = ""; private int _spoken, _from, _until;
 
     /// <summary>The kappa has shown with a sound of its own what comes. Between that and the blow there is nothing else.</summary>
     private static bool Winds(Yokai.Kappa k) => k.Mood switch { Yokai.KappaMood.Swipe => k.Ticks is > 1 and < 14, Yokai.KappaMood.Reach => k.Ticks is > 1 and < 27, Yokai.KappaMood.Leap => k.Ticks is > 1 and < 24, Yokai.KappaMood.Push => k.Ticks is > 4 and < 27, _ => false };
@@ -90,7 +94,7 @@ public sealed partial class ProjectGame
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         // It holds its breath before it strikes, and so does the valley. Whoever has learned to hear that can turn the blow with closed eyes.
         float still = _hold > 0 ? 1 : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
-        _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
+        if (_ear >= _from && _ear < _until) { still = MathF.Max(still, .42f); Hushed = MathF.Max(Hushed, .7f); } _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
         _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));

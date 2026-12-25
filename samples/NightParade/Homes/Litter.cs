@@ -14,7 +14,7 @@ internal static class Litter
     private const float Half = .62f, Low = .18f, High = 1.42f;
     private static readonly Vector3 Gold = new(1, .92f, .80f);
 
-    private static readonly House Whole = new("litter", (shell, fine, inside) => { Frame(shell); Roof(shell, fine); for (int side = 0; side < 4; side++) { int k = side; Put(shell, default, k * PI / 2, m => Side(m, k)); Put(fine, default, k * PI / 2, m => Trim(m, k)); } Room(inside); }, 2);
+    private static readonly House Whole = new("litter", (shell, fine, inside) => { Frame(shell); Roof(shell, fine); for (int side = 0; side < 4; side++) { int k = side; Put(shell, default, k * PI / 2, m => Side(m, k)); Put(fine, default, k * PI / 2, m => Trim(m, k)); } Room(inside); }, 2) { Plain = 25 };
 
     // ---------------------------------------------------------------- the parts
 
@@ -22,7 +22,7 @@ internal static class Litter
     private static void Bar(Maker m, float x, float low, float high, float z)
     {
         float grip = .72f + .16f * Maker.Dice((int)(x * 100) + 40, 301); m.Timber(Looks.Bar, new(x, low, z), new(x, high, z), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f);
-        if (low > .3f || high < 1.2f) return; int seed = (int)(x * 100 + z * 31) + 40;
+        if (low > .3f || high < 1.2f || m.Coarse) return; int seed = (int)(x * 100 + z * 31) + 40;
         // Where hands held on, first the red is gone, then the black, in the middle there is wood.
         foreach (int s in (int[])[-1, 1]) for (int layer = 0; layer < 2; layer++) { int l = layer; float reach = (.105f - .040f * l) * (.75f + .5f * Maker.Dice(seed, (uint)(303 + s))); float Edge(float u, float v) { float across = (u - .5f) * 2, up = (v - .5f) * 2 * .15f; return Abs(up) / reach + .16f * across * across + .34f * Maker.Wave(across * 1.3f + seed, up * 30, (uint)(304 + s)) + .22f * Maker.Wave(across * 5 + seed, up * 95, (uint)(305 + s)); } Vector3 At(float u, float v) => new(x + (u - .5f) * .044f, grip + (v - .5f) * .30f, z + s * (.01345f + .00035f * l));
             Cutout(m, l == 0 ? Looks.Under : Looks.Rubbed, At, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), Edge, -9, .82f, 18, 96);
@@ -39,7 +39,7 @@ internal static class Litter
         m.Timber(Looks.Ebony, new(-Half, Low, z), new(Half, Low, z), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); m.Timber(Looks.Ebony, new(-Half, High, z), new(Half, High, z), .080f, .055f, Vector3.UnitY, null, .001f, default, .006f);
         // A low board in a frame. Outside it has waves and a crane in gold, inside it is bare red.
         m.Timber(Looks.Red, new(-Half + .04f, .29f, z + .001f), new(Half - .04f, .29f, z + .001f), .16f, .016f, Vector3.UnitY, null, .0008f, default, .002f); m.Timber(Looks.Ebony, new(-Half, .385f, z), new(Half, .385f, z), .034f, .040f, Vector3.UnitY, null, .001f, default, .004f);
-        for (int row = 0; row < 3; row++) for (int i = 0; i < 12; i++) { float x = -.53f + i * .092f + row % 2 * .046f, y = .225f + row * .044f; for (int ring = 0; ring < 2; ring++) { float r = .042f - ring * .015f; var arc = new Vector3[9]; for (int k = 0; k <= 8; k++) { float a = PI * k / 8; arc[k] = new(x + r * Cos(a), y + r * .8f * Sin(a), z + .0098f); } m.Tube(Looks.Brass, arc, _ => .0014f, Gold, 4); } }
+        if (!m.Coarse) for (int row = 0; row < 3; row++) for (int i = 0; i < 12; i++) { float x = -.53f + i * .092f + row % 2 * .046f, y = .225f + row * .044f; for (int ring = 0; ring < 2; ring++) { float r = .042f - ring * .015f; var arc = new Vector3[9]; for (int k = 0; k <= 8; k++) { float a = PI * k / 8; arc[k] = new(x + r * Cos(a), y + r * .8f * Sin(a), z + .0098f); } m.Tube(Looks.Brass, arc, _ => .0014f, Gold, 4); } }
         _ = side;
     }
 
