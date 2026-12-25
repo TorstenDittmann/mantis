@@ -32,7 +32,7 @@ static class Steel
         book.Takes("steel_sheathe", 3, (k, d) => T(593485, 2.6, 1.95).High(200).Speed(d.Between(.95, 1.08)).Fade(.1, .1), -23); book.Takes("steel_click", 3, (k, d) => k == 0 ? T(593485, 5.85, .3) : k == 1 ? T(593484, 4.07, .3) : T(593485, 1.55, .25), -18);
         // What one feels more than hears.
         book.Takes("sub", 5, (k, d) => Rows(1.3, (drum[k * 2 % drum.Length].Strike(.2).Speed(d.Between(.42, .5)).Low(110).Even(), 1, 0)).Drive(1.4), -9, 5);
-        book.Takes("foot_leaves", 10, (k, d) => { var a = Hits(k % 2 == 0 ? 119765 : 475496, 12, 1, 28, .35, .5); return Rows(.6, (a[k].Speed(d.Between(.88, 1)).Even(), 1, 0), (Hits(543699, 12, 5, 27.5, .3, .4)[k].Speed(.9).Low(500).Even(), .6, 0)); }, -24);
+        book.Takes("foot_leaves", 10, (k, d) => { var a = Hits(k % 2 == 0 ? 119765 : 475496, 12, 1, 28, .35, .5); return Rows(.6, (a[k].Speed(d.Between(.88, 1)).Even(), 1, 0), (Hits(543699, 12, 5, 27.5, .3, .4)[k].Speed(.9).Low(500).Even(), .7, 0)).Shape(t => t < .07 ? 1 : Exp(-10 * (t - .07))); }, -26);
         // Straw soles: on a road of earth and grit, on boards, and in water up to the ankle.
         int[] dirt = [504350, 504227, 504351, 504231, 504226, 504210]; double[] grit = [11.4, 12.8, 14.05, 15.3, 16.5];
         book.Takes("foot_dirt", 10, (k, d) => Rows(.5, (T(dirt[k % 6], .04, .42).Speed(d.Between(.86, .96)).Even(), 1, 0), (T(490951, grit[k % 5], .4).High(500).Speed(d.Between(.9, 1)).Even(), .3, .005)), -26);

@@ -27,8 +27,8 @@ internal sealed class Streets
         if (!quiet && Works(h, 7, 18) && --_iron <= 0) { if (_left <= 0) _left = _dice.Next(5, 11); bool last = --_left == 0; _iron = last ? _dice.Next(600, 1500) : _dice.Next(36, 41); Now.Add(("anvil", _smith, last ? .5f : _dice.Range(.75f, 1))); }
         if (!quiet && Works(h, 5.5f, 9.5f) && --_sweep <= 0) { if (_sweeps <= 0) _sweeps = _dice.Next(7, 16); bool last = --_sweeps == 0; _sweep = last ? _dice.Next(300, 900) : _dice.Next(62, 84); Now.Add(("broom", _broom, _dice.Range(.7f, 1))); }
         if (!quiet && (Works(h, 10, 12) || Works(h, 16, 19)) && --_chop <= 0) { if (_chops <= 0) _chops = _dice.Next(12, 30); bool last = --_chops == 0; _chop = last ? _dice.Next(400, 1200) : _dice.Next(11, 15); Now.Add(("chop", _kitchen, _dice.Range(.6f, 1))); }
-        if (Works(h, 5.5f, 18) && --_hen <= 0) { _hen = _dice.Next(240, 900); Now.Add(("hen", _yard + new Vector3(_dice.Range(-2, 2), 0, _dice.Range(-2, 2)), _dice.Range(.6f, 1))); }
-        if (Works(h, 4, 7) && --_cock <= 0) { _cock = _dice.Next(900, 2100); Now.Add(("cock", _yard, 1)); }
+        if (!quiet && Works(h, 5.5f, 18) && --_hen <= 0) { _hen = _dice.Next(240, 900); Now.Add(("hen", _yard + new Vector3(_dice.Range(-2, 2), 0, _dice.Range(-2, 2)), _dice.Range(.6f, 1))); }
+        if (!quiet && Works(h, 4, 7) && --_cock <= 0) { _cock = _dice.Next(900, 2100); Now.Add(("cock", _yard, 1)); }
     }
 
     public void Loops(ProjectGame w, Action<string, Vector3, float, float, float> at)

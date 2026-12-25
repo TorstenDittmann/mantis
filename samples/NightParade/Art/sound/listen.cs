@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Hear a stretch of the game without a picture, much faster than it plays: the pilot hunts, and the mixer of the engine writes what a player hears.
-// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|title|contract:ID|walker:HOW|wake|walk:PLACE@HOUR|stand:PLACE@HOUR|stand:X,Z,DEGREES@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
+// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|hour|title|contract:ID|walker:HOW|wake|walk:PLACE@HOUR|stand:PLACE@HOUR|stand:X,Z,DEGREES@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
 // --told lists every cue with its second, and those that have no recording. Prepare the assets first.
 #:project ../../Game.csproj
 #:property PublishAot=false
@@ -31,7 +31,7 @@ void Hear(ProjectGame game)
 var begin = new PlayerCommand(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump);
 if (what == "wake") what = "contract:wake";
 if (what == "title") { var game = new ProjectGame(); game.Reset(); while (game.Tick < last) { game.StepCommand(default); Hear(game); } }
-else if (what == "play" || what.StartsWith("contract:")) Pilot.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture), watch: (g, _) => Hear(g), contract: what == "play" ? null : what[9..]);
+else if (what is "play" or "hour" || what.StartsWith("contract:")) Pilot.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture), watch: (g, _) => Hear(g), contract: what is "play" or "hour" ? null : what[9..], further: what == "hour");
 else if (what.StartsWith("walker"))
 {
     // Down the mill road, with somebody behind you. walker:let steps aside, walker:bow bows, walker:chased strikes.
