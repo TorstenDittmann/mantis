@@ -6,8 +6,8 @@ namespace MantisProject.Folk;
 
 using Bone = Mantis.Rendering.Bone;
 
-/// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Forges }
+/// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Forges }
 
 internal sealed partial class Likeness
 {
@@ -39,6 +39,11 @@ internal sealed partial class Likeness
             bones[hips] = bones[hips] with { Translation = bones[hips].Translation + new Vector3(-.012f, -.014f - .012f * lean, -.015f + .045f * lean) }; foreach (var (side, step) in new[] { (".L", -.15f), (".R", .13f) }) { int thigh = model.FindBone("thigh" + side), knee = model.FindBone("knee" + side), foot = model.FindBone("foot" + side); float bent = side == ".L" ? .16f + .12f * lean : .12f; bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, step - .05f * lean - bent * .4f) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, bent) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Sandals.Flat - step + .05f * lean - bent * .6f) }; }
             Turn += new Vector3(.26f + .24f * lean, .10f + .34f * lean, 0); Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
         }
+        if (Does is Work.Sweeps or Work.Leans && !sits)
+        {
+            int spine = model.FindBone("spine"), chest = model.FindBone("chest"); if (Does == Work.Sweeps) { var way = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .13f * Strokes.Side(turn)); bones[spine] = bones[spine] with { Rotation = way * bones[spine].Rotation }; bones[chest] = bones[chest] with { Rotation = way * bones[chest].Rotation }; }
+            Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
+        }
         // Up slowly, a moment of rest, and down much faster than up.
         static float Raised(float t) => Smooth(0, .42f, t) * (1 - Pow(Math.Clamp((t - .74f) / .26f, 0, 1), 2)); static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
         void Reach(bool left, Vector3 wrist, Vector3 fingers, Vector3 palm, float out_ = .5f)
@@ -55,7 +60,7 @@ internal sealed partial class Likeness
         }
         switch (Does)
         {
-            case Work.Mends:
+            case Work.Mends or Work.Sews:
             {
                 // Through the mesh, drawn out to the side until the thread is tight, and back underneath.
                 float pull = Smooth(.10f, .50f, turn) * (1 - Smooth(.66f, .96f, turn)), under = Sin(Smooth(.62f, 1, turn) * PI); Hold(true, new Vector3(.085f, .955f + .006f * Sin(turn * Tau), .270f), new(.10f, .95f, .15f), new(-.80f, -.05f, .60f), .95f);
@@ -85,6 +90,9 @@ internal sealed partial class Likeness
                 // Both hands go round the pole, the left one above. While it falls through them they hold it loosely.
                 var (foot, up, grip) = Stroke.At(turn); float loose = Stroke.Loose(turn); Hold(true, grip + up * .17f, up, new(-.35f, 0, .94f), 1 - .35f * loose, .8f); Hold(false, grip - up * .15f, up, new(.30f, 0, .95f), 1 - .35f * loose, .7f); break;
             }
+            case Work.Sweeps: { var (_, up, grip) = Strokes.At(turn); Hold(true, grip + up * .16f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .16f, up, new(.30f, 0, .95f), 1, .75f); break; }
+            // One hand on the other, at the end of a staff that carries more than it did.
+            case Work.Leans: { var (_, up, grip) = Strokes.Staff; Hold(true, grip + up * .048f, up, new(-.35f, 0, .94f), 1, .75f); Hold(false, grip - up * .048f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Claps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
             // The right palm lies against the side of the shell, the left one carries it from below.
             case Work.Blows: (_left, _right) = (.45f, .40f); Reach(false, new(-.022f, 1.262f, .150f), new(.35f, .32f, .85f), new(.85f, .30f, -.25f), .9f); Reach(true, new(.118f, 1.207f, .195f), new(-.55f, .12f, .80f), new(-.25f, .95f, .10f), .9f); break;
@@ -100,6 +108,19 @@ internal sealed partial class Likeness
         }
         Tools = (Tool(true, place), Tool(false, place)); Place = place; int head = model.FindBone("head"); Matrix4x4.Invert(rest[head], out var home); Mouth = Vector3.Transform(new Vector3(0, 1.328f, .112f) + (sits ? new Vector3(0, rest[head].Translation.Y, rest[head].Translation.Z) - new Vector3(0, 1.31f, -.01f) : default), home * now[head] * place);
     }
+}
+
+/// <summary>One stroke with a broom, from the right to the left and back through the air, and a staff that somebody leans on.</summary>
+internal static class Strokes
+{
+    private static float Ease(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    /// <summary>Where the broom is: -1 on the right, 1 on the left.</summary>
+    public static float Side(float turn) => 2 * Ease(.02f, .46f, turn) * (1 - Ease(.56f, .98f, turn)) - 1;
+    public static (Vector3 Foot, Vector3 Up, Vector3 Grip) At(float turn)
+    {
+        float s = Side(turn), air = turn > .56f ? Sin(Ease(.56f, .98f, turn) * PI) : 0; var foot = new Vector3(-.12f + .34f * s, .055f * air, .56f - .07f * s * s + .04f * air); var grip = new Vector3(-.035f + .055f * s, .945f + .02f * air, .285f); return (foot, Vector3.Normalize(grip - foot), grip);
+    }
+    public static (Vector3 Foot, Vector3 Up, Vector3 Grip) Staff { get { var foot = new Vector3(.03f, 0, .47f); var grip = new Vector3(.010f, .905f, .315f); return (foot, Vector3.Normalize(grip - foot), grip); } }
 }
 
 /// <summary>One stroke with the pole of a boat, in the measure of a body of a metre and a half that stands in the boat and looks ahead.</summary>
@@ -199,6 +220,24 @@ internal static class Works
         Shell = new(() => new Shape().Rod(default, V(0, 0, .25f), v => .008f + .062f * Pow(Sin(PI * Pow(v, .75f)), 1.4f) * (1 + .08f * Sin(v * 40)), (u, v) => V(.55f, .42f, .30f) * (.8f + .2f * Sin(v * 60)), 20, 40).Done(.4f)),
         // Bamboo, as thick as two thumbs, with a knot at every span. Below it is black and wet, and in the middle pale from hands.
         Pole = new(() => { const int Knots = 13; Vector3 Skin(float u, float v) { float wet = 1 - Smooth(.42f, .52f, v + .02f * Sin(Tau * u)), hands = Smooth(.50f, .58f, v) * (1 - Smooth(.80f, .9f, v)), knot = Exp(-Pow((v * Knots - Round(v * Knots)) * 30, 2)); return Vector3.Lerp(Vector3.Lerp(V(.36f, .28f, .13f), V(.44f, .35f, .18f), hands), V(.075f, .068f, .040f), wet) * (.86f + .16f * Sin(u * 40 + v * 7) * Dice((int)(u * 14), 8)) * (1 - .45f * knot); } return new Shape().Rod(default, V(0, 0, Stroke.Long), v => (v is < .0005f or > .9995f ? 0 : 1) * (.0185f - .0055f * v) * (1 + .10f * Exp(-Pow((v * Knots - Round(v * Knots)) * 34, 2))), Skin, 10, 260).Done(.45f); }),
+        // A broom of split bamboo that has been swept down to half of its length, bound anew three times.
+        Broom = new(() =>
+        {
+            var s = new Shape().Rod(V(0, 0, .30f), V(0, 0, 1.24f), v => (v is < .002f or > .998f ? 0 : 1) * (.0118f - .001f * v) * (1 + .09f * Exp(-Pow((v * 5 - Round(v * 5)) * 26, 2))), (u, v) => V(.40f, .31f, .16f) * (.8f + .22f * Dice((int)(u * 9), 3)) * (1 - .4f * Exp(-Pow((v * 5 - Round(v * 5)) * 20, 2))) * (v is > .55f and < .95f ? 1.18f : 1), 9, 60);
+            for (int i = 0; i < 230; i++) { float a = Dice(i, 21) * Tau, r = Sqrt(Dice(i, 22)); var tone = V(.30f, .225f, .115f) * (.55f + .6f * Dice(i, 23)); s.Rod(V(Cos(a) * .017f * r, Sin(a) * .015f * r, .37f - .03f * r), V(Cos(a) * r * .115f, Sin(a) * r * .060f, .008f + .035f * Dice(i, 24)), v => .0022f * (1 - .5f * v), (_, v) => tone * (1.1f - .5f * v), 3, 2); }
+            foreach (float z in (float[])[.335f, .29f, .24f]) s.Rod(V(0, 0, z - .009f), V(0, 0, z + .009f), v => (.024f + (.335f - z) * .20f) * (1 + .05f * Sin(v * 19)), (_, v) => V(.115f, .080f, .045f) * (.7f + .4f * Sin(v * 19)), 12, 6, .8f); return s.Done(.8f);
+        }),
+        // A staff of a young oak, black where two hands have lain on it for forty years.
+        Stave = new(() => new Shape().Rod(default, V(0, 0, 1.0f), v => (v is < .002f or > .998f ? 0 : 1) * (.0135f + .0035f * v + .0016f * Sin(v * 23) + .0012f * Sin(v * 41 + 1) + .006f * Smooth(.95f, .985f, v)), (u, v) => Vector3.Lerp(Grain(V(.24f, .165f, .095f), u, v, 16), V(.055f, .036f, .022f), .85f * Smooth(.80f, .90f, v)) * (v < .03f ? .5f : 1), 11, 70).Done(.42f)),
+        // A kimono for somebody who is two spans long. It lies over the knees, one sleeve in the hand that holds it.
+        Small = new(() =>
+        {
+            Vector3 Lies(float x, float z) { float far = Smooth(.40f, .56f, z), knee = Smooth(.10f, .17f, Abs(x + .02f)); return V(x, .345f - .012f * Pow(x * 5, 2) + .010f * Sin(x * 34 + z * 11) + .008f * Sin(z * 40 - x * 9) - far * (.20f + .10f * (1 - knee)), z - far * .03f); }
+            Vector3 Dye(float x, float z, float edge) { float spot = Pow(MathF.Max(0, Sin(x * 74) * Sin(z * 74)), 6); return Vector3.Lerp(V(.36f, .050f, .040f), V(.62f, .52f, .40f), MathF.Max(edge, spot * .85f)); }
+            var s = new Shape(); s.Sheet(26, 30, (u, v) => Lies(-.115f + .23f * u, .20f + .34f * v), (u, v) => Dye(u * .23f, v * .34f, Abs(u - .5f) < .035f + .16f * MathF.Max(0, .16f - v) ? 1 : 0));
+            foreach (int k in (int[])[-1, 1]) s.Sheet(16, 14, (u, v) => { var p = Lies(k * (.112f + .135f * u), .205f + .125f * v + .01f * u); if (k > 0) { float up = Smooth(.35f, 1, u); p = Vector3.Lerp(p, V(.095f, .372f + .012f * Sin(v * 9), .275f + .10f * (v - .3f)), up); } return p + V(0, .003f, 0); }, (u, v) => Dye(u * .135f + .3f, v * .125f, u > .90f ? 1 : 0));
+            s.Sheet(6, 26, (u, v) => { float a = v * Tau * .5f; return Lies(.045f * Cos(a), .20f + .055f * Sin(a)) + V(0, .006f + .004f * Sin(u * PI), .008f * (u - .5f)); }, (_, _) => V(.62f, .54f, .42f)); return s.Done(.9f, true);
+        }),
         Thread = new(() => new Shape().Rod(default, Vector3.UnitZ, _ => .0011f, (_, _) => V(.14f, .09f, .055f), 4, 1).Done(.9f));
     private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
@@ -210,7 +249,8 @@ internal static class Works
     internal static void Alone(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Drum.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The pole of a boat beside whoever stands there: its foot is the middle, and +Z goes up along it.</summary>
-    internal static Matrix4x4 Poled(float beat) { var (foot, up, _) = Stroke.At(beat - Floor(beat)); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, up)); var y = Vector3.Cross(up, x); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, up.X, up.Y, up.Z, 0, foot.X, foot.Y, foot.Z, 1); }
+    internal static Matrix4x4 Poled(float beat) => Along(Stroke.At(beat - Floor(beat)));
+    private static Matrix4x4 Along((Vector3 Foot, Vector3 Up, Vector3 Grip) at) { var (foot, up, _) = at; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, up)); var y = Vector3.Cross(up, x); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, up.X, up.Y, up.Z, 0, foot.X, foot.Y, foot.Z, 1); }
 
     /// <summary>Draw what belongs to the work, in the hands and before whoever does it. A conch belongs to a house, so whoever has one draws it at <see cref="People.Conch"/>.</summary>
     public static void Draw(Canvas canvas, Work does, in Matrix4x4 left, in Matrix4x4 right, in Matrix4x4 body, float beat = 0)
@@ -222,6 +262,9 @@ internal static class Works
                 Put(Net, body); Put(Needle, right); var from = Vector3.Transform(V(0, 0, -.05f), right); var to = Vector3.Transform(V(.02f, .372f, .285f), body); var way = to - from; float long_ = way.Length(); way /= long_; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side);
                 canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
+            case Work.Sweeps: Put(Broom, Along(Strokes.At(beat - Floor(beat))) * body); break;
+            case Work.Leans: Put(Stave, Along(Strokes.Staff) * body); break;
+            case Work.Sews: Put(Small, body); Put(Needle, Matrix4x4.CreateScale(.32f, .32f, .55f) * right); break;
             case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
             case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
             case Work.Forges: Put(Hammer, right); Put(Tongs, left); Put(Hot, left); break;

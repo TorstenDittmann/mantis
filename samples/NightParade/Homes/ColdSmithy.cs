@@ -269,6 +269,7 @@ internal static class ColdSmithy
     // ---------------------------------------------------------------- the picture
 
     private static ParticleEmitter[]? _fire, _smoke; private static ParticleEmitter? _haze;
+    private static bool _coming;
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         var middle = Home.On(0, 1.5f, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 420) return; if (Show.Stage == null && !w.Wetted && House.Beside()) return; if (!canvas.Sees(middle, 11, 420)) return;
@@ -286,6 +287,8 @@ internal static class ColdSmithy
         }
         // On a cold day one could see it, if one looked for it: the air over the anvil is not still.
         if (end == "" && far < 14) { var haze = _haze ??= new(EffectLibrary.Smoke(.055f, .30f).Layers[0].Effect, 43, Home.On(Anvil.X, F + Block, Anvil.Z), 0); haze.Advance(canvas.Time); haze.Draw(canvas.Scene); }
+        // His body is made beside the game once his fate is settled, so that no picture waits for it.
+        if (end != "" && !_coming && !OperatingSystem.IsBrowser()) { _coming = true; Task.Run(() => { foreach (var piece in Folk.People.Ahead(("muneji", Folk.Likeness.Kind.Out, true))) piece(); }); }
         if (far < 70 && Muneji(w) is { } he) { float beat = (Clock(w) - 1 + canvas.Turns) / Stroke; bool works = end == "fire" && Clock(w) is > 0 and <= Stretch - Stroke; Folk.People.Draw(canvas, new("muneji", he.Feet, he.Ahead, works ? null : end == "fire" ? Home.On(Trough.X, F + .3f, Trough.Z) : Home.On(Friend.X, .3f, Friend.Y), true, Within: true, Does: works ? Folk.Work.Forges : Folk.Work.None, Beat: works ? beat : null)); }
         if (end != "fire") return; var fire = Home.On(Trough.X + .05f, F + .34f, Trough.Z); if (later) { var gable = Home.On(3.0f, 5.3f, 0); (_smoke ??= [new(EffectLibrary.Smoke(.85f, .8f).Layers[0].Effect, 41, gable, 0)])[0].Advance(canvas.Time); _smoke[0].Draw(canvas.Scene); }
         if (far > 60) return; float f = canvas.Time, flicker = 1 + .16f * (.5f * Sin(f * 8.3f) + .3f * Sin(f * 21.7f) + .4f * Sin(f * 2.9f)), glow = Homestead.Glow(canvas); canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, .32f, .02f), new Vector3(1, .42f, .13f) * .55f * Math.Clamp(glow * 1.6f, .38f, 1) * flicker, 9, far < 14) with { Scatter = .3f, Falloff = 1.6f });
