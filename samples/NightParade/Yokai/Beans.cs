@@ -57,7 +57,7 @@ internal sealed class Beans
                 break;
             case BeanMood.Counts:
                 Ahead = Unit(Flat(h.Feet - Feet)); Wash(w, 40, far); if (Ticks == 45) w.Speak("“Two hundred and six,” whispers somebody behind you. “Two hundred and seven.”", 260);
-                if (_turned > .042f || moved > .03f || h.JustSwung) { _roll = Unit(Flat(Feet - h.Feet)); w.Cue("cloth", Feet, .8f); w.Cue("wood", Feet, .8f); w.Tell("Too quick.", 150); Go(BeanMood.Rolls); break; }
+                if (_turned > .042f || moved > .03f || h.JustSwung) { _roll = Unit(Flat(Feet - h.Feet)); w.Cue("cloth", Feet, .8f); w.Cue("wood", Feet, .8f); w.Cue("beans-fall", Feet, 1); w.Tell("Too quick.", 150); Go(BeanMood.Rolls); break; }
                 if (Dot(h.Ahead, Unit(to)) > .60f) { w.Facts["beans"] = "seen"; w.Facts["beans.at"] = string.Create(CultureInfo.InvariantCulture, $"{Feet.X:F2},{Feet.Z:F2}"); Go(BeanMood.Seen); }
                 else if (Ticks > 900) Hush(w);
                 break;
