@@ -171,9 +171,11 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         // Whoever stands in the haze looks through its whole depth at once. A thicker, thinner haze that ends earlier keeps the sky free of grain.
         // From the ground the clouds would cover the feet of the towers, which then hang in the air. There only the high ice clouds of the sky are left.
         float down = Range.Smooth(700, 150, sight.Eye.Y - plateau);
+        // South of the mountains the land falls away and no haze lies over it. Whoever looks out there from high up would see it as a grey bar under the horizon.
+        float haze = 1 - .97f * near * (1 - down) * Range.Smooth(-.5f, 0, sight.Forward.Z);
         scene.Atmosphere = air with
         {
-            Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near), Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
+            Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near) * haze, Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
             Clouds = new CloudLayer { Coverage = (.84f - .40f * passed) * near, Base = plateau + 240, Thickness = float.Lerp(620, 460, passed), Density = MathF.Max(1e-6f, .03f * (1 - down)), FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
         };
     }

@@ -13,6 +13,10 @@ void unlit(inout Unlit u, SurfaceInput i) {
     vec2 round_ = normalize(d.xz + 1e-5), to = normalize(sun.xz + 1e-5); float across = dot(round_, to), low = 1. - smoothstep(.06, .30, sun.y);
     c += vec3(.16, .055, .06) * low * open * smoothstep(.1, -.9, across) * exp(-pow((h - .10) * 11., 2.)); c *= 1. - .25 * low * open * smoothstep(.1, -.9, across) * exp(-h * 22.);
     float seen = smoothstep(-.02, .05, d.y);
+    // Under the horizon lies the land that nobody draws. It begins in the colour of the air before it, and only farther down one sees snow, with the long
+    // shades of its waves. So there is no edge where the two meet, also not from a plane that looks down on the horizon.
+    float down = max(-d.y, 0.); vec2 plain = d.xz / (down + .03); float wave = texture(vapour, plain * vec2(.021, .047)).r * .6 + texture(vapour, plain * vec2(.11, .19) + .3).g * .4;
+    vec3 land = mix(c, below.rgb * (.90 + .30 * (wave - .5)), 1. - exp(-11. * down));
     if (d.y > -.02) {
         // High ice cloud, combed by the wind (a clear sky would only keep its thickest bits, as short white dashes), and torn banks below it that the sun lights from behind.
         vec2 plane = d.xz / (h + .13); vec2 along = vec2(dot(plane, breeze.xy), dot(plane, vec2(-breeze.y, breeze.x)));
@@ -40,5 +44,5 @@ void unlit(inout Unlit u, SurfaceInput i) {
         // The disc.
         float px = length(fwidth(d)) * 28.; c += sunshine.rgb * 26. * smoothstep(.27 + px, .27 - px, angle) * hide * hide * seen;
     }
-    u.color = mix(below.rgb * .9, c, seen); u.alpha = 1.;
+    u.color = mix(land, c, seen); u.alpha = 1.;
 }
