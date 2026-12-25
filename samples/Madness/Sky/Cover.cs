@@ -42,9 +42,11 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         var all = _crumbs; var fine = _grains; all.Clear(); fine.Clear(); if (_settled.Count > 480) _settled.Clear();
         foreach (var (boot, tick) in tracks.Boots)
         {
-            float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue;
+            float left = tracks.Left(boot); float off = Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)); if (left < .25f || off > 49) continue;
+            // A lump four steps away has as few sides as a pea at one's feet, and a pea is smaller than a pixel there.
+            var into = off > 6 ? _grains : _crumbs; bool peas = off < 16;
             // Lumps that have come down stay as they lie, until the snow begins to cover them.
-            bool lies = now - tick > 26 && left > .667f; if (lies && _settled.TryGetValue((boot.A, tick), out var known)) { all.AddRange(known.Crumbs); fine.AddRange(known.Grains); continue; } int first = all.Count, firstGrain = fine.Count; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
+            bool lies = now - tick > 26 && left > .667f; if (lies && _settled.TryGetValue((boot.A, tick), out var known)) { into.AddRange(known.Crumbs); if (peas) fine.AddRange(known.Grains); continue; } int first = all.Count, firstGrain = fine.Count; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
             var way = boot.B - boot.A; float length = way.Length(); way /= length; var side = new Vector2(-way.Y, way.X); int count = 26 + random.Next(26);
             for (int k = 0; k < count; k++)
             {

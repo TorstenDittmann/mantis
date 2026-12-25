@@ -94,6 +94,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
+        Thrift.Curtain = true;
         try
         {
             foreach (var beat in _journey.Rehearse())
@@ -107,7 +108,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
                     yield return scene;
                 }
         }
-        finally { Reset(); }
+        finally { Reset(); Thrift.Curtain = false; }
     }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)

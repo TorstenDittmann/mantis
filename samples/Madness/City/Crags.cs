@@ -75,5 +75,5 @@ internal sealed class Crags(Vector3 origin = default) : Place
             if (l == 2) rocks.Add(new Batch(mesh, all) { Passes = RenderPass.Shadow, Id = "crag shadow" }, until: 9000);
         }
     }
-    public override void Draw(Scene scene, World world, in Sight sight) { if (_rocks == null) foreach (float _ in Raise()) ; _rocks!.AppendTo(scene); }
+    public override void Draw(Scene scene, World world, in Sight sight) { if (_rocks == null) foreach (float _ in Raise()) ; int first = scene.Batches.Count; _rocks!.AppendTo(scene); Thrift.Keep(scene, first); }
 }

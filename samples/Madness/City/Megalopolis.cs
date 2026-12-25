@@ -217,7 +217,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_town == null) foreach (float _ in Raise()) ; _town!.AppendTo(scene);
+        if (_town == null) foreach (float _ in Raise()) ; int first = scene.Batches.Count; _town!.AppendTo(scene); Thrift.Keep(scene, first);
         // Frost smoke lies between the houses, and the great ones stand out of it.
         // Clouds lie over it. They are closed for whoever comes through the gap, and torn away when the plane has passed the lip. For ten seconds the whole city lies bare, and then they gather again.
         if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float north = sight.Eye.Z + origin.Z, near = Range.Smooth(-15500, -20300, north); if (near <= 0) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20800, -21350, north);

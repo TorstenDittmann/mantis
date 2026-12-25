@@ -1,0 +1,11 @@
+#!/usr/bin/env dotnet
+// How long the last look at each picture takes (Sky/Thrift.cs), over a chapter that plays itself, without a graphics card. A picture has 16 ms for everything.
+// Usage: MAD_RUN=1 MAD_LIGHT=1 MAD_ALONE=1 MAD_STAGE=yard dotnet run samples/Madness/Art/thrift.cs -c Release -- [SECONDS=60]     With MAD_ALONE=1 as in a browser, which has one thread and is two to three times slower.
+#:property PublishAot=false
+#:property AssemblyName=play
+#:project ../Game.csproj
+using System.Reflection; using Mantis.Game; using MantisProject;
+int seconds = args.Length > 0 ? int.Parse(args[0]) : 60; var game = new ProjectGame { Alone = false }; var session = new GameSession(game, 0); game.Output = new(1920, 1080); foreach (float _ in game.Loading()) { }
+const BindingFlags All = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance; var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var guide = held.GetType().GetMethod("Guide", All)!; var used = new List<long>(); var all = new List<(double Ms, int Tick)>(); double pauses = 0; int long_ = 0; long memory = GC.GetTotalAllocatedBytes(); var before = GC.GetTotalPauseDuration();
+while (game.Tick < seconds * 60) { game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); var was = GC.GetTotalPauseDuration(); game.Draw(true, 16f / 9, 0, .5f); used.Add(Thrift.Used); double gone = (GC.GetTotalPauseDuration() - was).TotalMilliseconds; pauses += gone; if (gone > 10) long_++; all.Add((MathF.Max(0, (float)(Thrift.Took - gone)), game.Tick)); }
+var sorted = all.Select(a => a.Ms).Order().ToArray(); Console.WriteLine($"{Environment.GetEnvironmentVariable("MAD_STAGE")}: half of the pictures below {sorted[sorted.Length / 2]:0.00} ms, 99 of 100 below {sorted[sorted.Length * 99 / 100]:0.00}, the longest {string.Join(", ", all.OrderByDescending(a => a.Ms).Take(8).Select(a => $"{a.Ms:0.0} (tick {a.Tick})"))}. The collector paused {pauses:0} ms while drawing, {long_} times longer than 10 ms, {(GC.GetTotalPauseDuration() - before).TotalMilliseconds:0} ms in all, for {(GC.GetTotalAllocatedBytes() - memory) / 1e6:0} MB, {used.Order().ElementAt(used.Count / 2) / 1e3:0} kB for a picture here, {used.Sum() / 1e6:0} MB in all");

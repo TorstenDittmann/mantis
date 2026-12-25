@@ -12,7 +12,7 @@ using System.Diagnostics; using System.Reflection; using Mantis.Game; using Mant
 const BindingFlags All = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
 int Option(string name, int other) => Array.IndexOf(args, name) is >= 0 and var at ? int.Parse(args[at + 1]) : other;
 int every = Option("--every", 30) * 60, from = Option("--from", 240), until = Option("--until", 200000), top = Option("--top", 6);
-var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); game.Output = new(1920, 1080); foreach (float _ in game.Loading()) { }
+var game = new ProjectGame { Alone = false }; var session = new GameSession(game, 0); game.Output = new(1920, 1080); foreach (float _ in game.Loading()) { }
 int shots = Array.IndexOf(args, "--pictures"); string? into = shots < 0 ? null : args[shots + 1]; if (into != null) Directory.CreateDirectory(into);
 using var host = new NativeHost(into == null ? 256 : Option("--size", 1280), into == null ? 144 : Option("--size", 1280) * 9 / 16, true, "Madness", "standard");
 var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var guide = held.GetType().GetMethod("Guide", All)!; int first = game.World.Chapter.Number; var watch = Stopwatch.StartNew(); string M(long n) => $"{n / 1e6,6:0.00}";
