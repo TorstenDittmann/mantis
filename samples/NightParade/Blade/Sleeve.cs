@@ -39,7 +39,11 @@ internal sealed class Sleeve
     {
         var upper = bones[0].Rotation; var fore = upper * bones[1].Rotation; _arm[0] = bones[0].Translation; _arm[1] = _arm[0] + Vector3.Transform(new(0, 0, -Elbow), upper); _arm[2] = _arm[1] + Vector3.Transform(new(0, 0, -Wrist), fore);
         float went = time - _time; _time = time; if (went == 0) return;
-        if (!(went is > 0 and < .25f) || Vector3.Distance(_arm[1], _armWas[1]) > .5f) { Lay(down); _down = down; _arm.CopyTo(_armWas, 0); _arm.CopyTo(_from, 0); for (int i = 0; i < 150; i++) Tick(Step, down); Shade(); return; }
+        if (!(went is > 0 and < .25f) || Vector3.Distance(_arm[1], _armWas[1]) > .5f) 
+        {
+            // To hang anew takes as long as two whole pictures, so that happens once. Later the folds that it has turn with the arm.
+            bool hung = _hung; if (hung) Turned(down); else Lay(down); _hung = true; _down = down; _arm.CopyTo(_armWas, 0); _arm.CopyTo(_from, 0); for (int i = 0; i < (hung ? 10 : 150); i++) Tick(Step, down); Shade(); return;
+        }
         // No step may carry the arm further than its own half thickness, or it would leave the hose.
         float far = 0; for (int i = 0; i < 3; i++) { _from[i] = _armWas[i]; far = Max(far, Vector3.Distance(_arm[i], _armWas[i])); }
         int n = Math.Clamp(Math.Max((int)Ceiling(went / Step), (int)Ceiling(far / .016f)), 1, 14); Span<Vector3> to = [_arm[0], _arm[1], _arm[2]]; var turned = _down;
@@ -48,7 +52,7 @@ internal sealed class Sleeve
         _lost = Health().Lost > 2 ? _lost + 1 : 0; if (_lost > 4) { _lost = 0; Lay(down); for (int i = 0; i < 40; i++) Tick(Step, down); }
         _down = down; Shade();
     }
-    private int _lost;
+    private int _lost; private bool _hung;
 
     /// <summary>The bones of an arm that goes through three points.</summary>
     internal static Bone[] Arm(Vector3 shoulder, Vector3 elbow, Vector3 wrist)
@@ -84,6 +88,21 @@ internal sealed class Sleeve
             float s = Long * r / (Rows - 1); var at = Spine(s); var (_, up, side) = s < Elbow ? Axes(_arm[0], _arm[1], down) : Axes(_arm[1], _arm[2], down); float ring = Around(r) / Tau;
             for (int k = 0; k < Round; k++) { var (sin, cos) = SinCos(k * Tau / Round); _was[P(r, k)] = _at[P(r, k)] = at + side * (sin * ring) + up * (cos * ring - (r == 0 ? 0 : ring - .062f)); }
         }
+    }
+
+    // The cloth as it lay on the arm of the last picture, laid the same way on the arm of this one.
+    private void Turned(Vector3 down)
+    {
+        for (int part = 0; part < 2; part++)
+        {
+            var (along, up, side) = Axes(_armWas[part], _armWas[part + 1], _down); var (toAlong, toUp, toSide) = Axes(_arm[part], _arm[part + 1], down); var from = _armWas[1]; var to = _arm[1];
+            for (int r = 0; r < Rows; r++)
+            {
+                float t = Math.Clamp((Long * r / (Rows - 1) - Elbow) / .14f + .5f, 0, 1), much = part == 0 ? 1 - t : t;
+                for (int k = 0; k < Round; k++) { var d = _was[P(r, k)] - from; var at = to + toAlong * Vector3.Dot(d, along) + toUp * Vector3.Dot(d, up) + toSide * Vector3.Dot(d, side); _at[P(r, k)] = (part == 0 ? default : _at[P(r, k)]) + at * much; }
+            }
+        }
+        _at.CopyTo(_was, 0);
     }
 
     private void Tick(float h, Vector3 down)

@@ -1832,5 +1832,65 @@
   "who": "-",
   "says": "After you.",
   "text": "“After you.”"
+ },
+ {
+  "id": "b2d8b196",
+  "who": "tokuji",
+  "says": "Three dead at home. I go back tonight.",
+  "text": "“Three dead at home,” says Tokuji. “I go back tonight.”",
+  "how": "plain, serious, quiet, without any laugh"
+ },
+ {
+  "id": "be68bd71",
+  "who": "tokuji",
+  "says": "Is it always this hot here?",
+  "text": "“Is it always this hot here?” he asks, and laughs about it for a long time.",
+  "how": "sitting in hot water, delighted with his own joke, a long real laugh",
+  "parts": [
+   [
+    "tokuji",
+    "Is it always this hot here? Ha ha ha ha! Ha ha ha!"
+   ]
+  ]
+ },
+ {
+  "id": "daadf783",
+  "who": "tokuji",
+  "says": "You walk like somebody who gets paid.",
+  "text": "“You walk like somebody who gets paid,” says Tokuji, and laughs until he has to stand still.",
+  "how": "walking, laughing until he is out of breath",
+  "parts": [
+   [
+    "tokuji",
+    "You walk like somebody who gets paid. Ha ha ha ha! Haaah... hah."
+   ]
+  ]
+ },
+ {
+  "id": "bc7ac79b",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” says the old man with the net, and looks at the sky.",
+  "how": "loud, flat"
+ },
+ {
+  "id": "fcb35c67",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” says the old man with the net.",
+  "how": "loud, flat, annoyed"
+ },
+ {
+  "id": "0914134c",
+  "who": "genpachi",
+  "says": "It stops raining tomorrow. Come, or do not.",
+  "text": "“It stops raining tomorrow,” says Genpachi, much too loudly. “Come, or do not.”",
+  "how": "loud, much too loud, almost shouting",
+  "parts": [
+   [
+    "genpachi",
+    "It stops raining tomorrow! Come, or do not."
+   ]
+  ]
  }
 ]

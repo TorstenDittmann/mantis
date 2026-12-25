@@ -57,11 +57,11 @@ internal static class Winter
     private static readonly Vector3 Deep = new(.115f, .080f, .044f);
 
     /// <summary>The coat hangs over the shoulders like a tent: along every direction it follows the outermost line of the body and never comes in again.</summary>
-    public static SkinPart Cape(SkinnedModel body, Matrix4x4[] rest, IEnumerable<Vector3> skin, int level, string name_)
+    public static SkinPart Cape(SkinnedModel body, Matrix4x4[] rest, IEnumerable<Vector3> skin, int level, string name_, float low = 0)
     {
         const int Ways = 48; int neck = body.FindBone("neck"), chest = body.FindBone("chest"); var root = rest[neck].Translation; float top = root.Y + .005f; var axis = new Vector2(root.X, root.Z + .012f); var bins = new List<Vector2>[Ways]; for (int i = 0; i < Ways; i++) bins[i] = [new(.078f, top)];
-        foreach (var p in skin) { var d = new Vector2(p.X, p.Z) - axis; float r = d.Length(); if (p.Y > top || p.Y < .45f || r < .06f) continue; int k = (int)Round(Atan2(d.X, d.Y) / Tau * Ways) + Ways; for (int o = -1; o <= 1; o++) bins[(k + o) % Ways].Add(new(r, p.Y)); }
-        const int Steps = 24; float Hem(float a) => (name_ == "kuzuha" ? .80f : .66f) + .10f * Cos(a) + .015f * Sin(a * 5 + name_.Length); var line = new Vector2[Ways][];
+        foreach (var p in skin) { var d = new Vector2(p.X, p.Z) - axis; float r = d.Length(); if (p.Y > top || p.Y < .45f - low * .6f || r < .06f) continue; int k = (int)Round(Atan2(d.X, d.Y) / Tau * Ways) + Ways; for (int o = -1; o <= 1; o++) bins[(k + o) % Ways].Add(new(r, p.Y)); }
+        const int Steps = 24; float Hem(float a) => (name_ == "kuzuha" ? .80f : .66f) - low + .10f * Cos(a) + .015f * Sin(a * 5 + name_.Length); var line = new Vector2[Ways][];
         for (int i = 0; i < Ways; i++)
         {
             // The upper hull, from the neck to the widest place, and from there straight down.
