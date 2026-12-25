@@ -10,13 +10,14 @@ namespace MantisProject;
 internal static class South
 {
     /// <summary>The middle of the brig, which lies with her bow to the left, and the place beside her where the boat waits.</summary>
-    public static readonly Vector3 Brig = new(10, 0, 262), Launch = new(4, 0, 246);
+    public static readonly Vector3 Brig = new(10, 0, 172), Launch = new(4, 0, 156);
     public const float Top = 61, Front = -128;
     /// <summary>The way through the ice for a boat, and half its width at each point. Below three metres the oars must come in.</summary>
     public static readonly Vector3[] Lead =
     [
-        new(4, 6, 246), new(-3, 6, 224), new(-12, 4.6f, 204), new(-13, 2.9f, 190), new(-4, 5.4f, 172), new(12, 5.2f, 154), new(16, 2.8f, 138), new(10, 6.5f, 118),
-        new(-6, 8.5f, 98), new(-12, 6, 78), new(-7, 2.8f, 62), new(2, 6.5f, 42), new(5, 9, 18), new(1, 12, -8), new(0, 14, -34),
+        // Out among the floes, then the channel, a pool, the foot of the berg, and the surf before the beach.
+        new(4, 6, 156), new(-3, 6, 142), new(-9, 4.4f, 131), new(-9, 2.4f, 120), new(-4, 2.3f, 107), new(-5, 2.4f, 96), new(-9, 6, 85),
+        new(-10, 8.5f, 72), new(-18, 7.5f, 57), new(-22, 6.5f, 41), new(-22, 6.5f, 23), new(-14, 8.5f, 10), new(-2, 10, 3), new(4, 11.5f, -11), new(5, 14, -34),
     ];
     public static readonly Vector3 Landing = new(0, .5f, -40);
 
