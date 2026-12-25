@@ -26,8 +26,9 @@ internal sealed class CampGround : Place
     public override void Lay(World world, Level level)
     {
         _level = level; _after = !Tonight && world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        if (_after) (level.Storm, level.Swept) = ((new(.3f, .954f), 2.1f), Swept);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
-        if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e", "lab-b0"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
+        if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e", "wireless-b0", "lab-b0"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }
         foreach (var wall in WallPlan.All) LayWall(level, wall, wall.Courses(world.Facts));
         for (int i = 0; i < 4; i++) MantisProject.Planes.Lay(level, Stands(i), 0, Looks(i));
@@ -35,6 +36,11 @@ internal sealed class CampGround : Place
         if (!_after) { var lab = On(Plan.Lab); level.Box(lab + new Vector3(-1.5f, 0, -3), lab + new Vector3(1.02f, .87f, -2.22f), Stuff.Wood); level.Box(lab + new Vector3(-1.95f, 0, 1.95f), lab + new Vector3(-1.3f, .84f, 2.6f), Stuff.Metal); level.Box(lab + new Vector3(1.38f, 0, 1.88f), lab + new Vector3(2.12f, .73f, 2.52f), Stuff.Wood); level.Box(lab + new Vector3(-1.32f, 0, -.5f), lab + new Vector3(-.76f, .3f, .32f), Stuff.Wood); level.Box(lab + new Vector3(.76f, 0, -1.76f), lab + new Vector3(1.28f, .84f, -1.08f), Stuff.Wood); }
         // The table in the middle of Lake's tent, and the stove and the table of the mess.
         level.Box(On(Plan.Lab) + new Vector3(-.55f, 0, -1.3f), On(Plan.Lab) + new Vector3(.55f, _after ? .92f : .64f, 1.3f), Stuff.Wood); level.Box(On(Plan.Mess) + new Vector3(-3.6f, 0, -.45f), On(Plan.Mess) + new Vector3(-1.9f, .8f, .45f), Stuff.Wood);
+    }
+    // Between the drifts the storm has polished the old snow in long lanes, along the way that it blew.
+    private static float Swept(float x, float z)
+    {
+        float along = x * .3f + z * .954f, across = x * .954f - z * .3f, lane = .62f * SeededNoise.Gradient(across / 5.5f + 1.2f * SeededNoise.Gradient(along / 31, 9), 4) + .38f * SeededNoise.Gradient(across / 2.1f + SeededNoise.Gradient(along / 13, 5), 6) + .5f * SeededNoise.Gradient(along / 24 + across / 60, 8); return MantisProject.Range.Smooth(.02f, .30f, lane);
     }
     // The planes stand where they stood before the storm, and the snow has drifted against them.
     private float Drifted(float x, float z) { float high = 0; if (_after) for (int i = 0; i < 4; i++) { var at = Plan.Plane(i); high = MathF.Max(high, MantisProject.Planes.Drift(Looks(i), x - at.X, z - at.Z)); } return high; }
@@ -145,7 +151,8 @@ internal sealed class CampGround : Place
 
     // ---- Looks
 
-    private static readonly Vector3 Sailcloth = Maker.Tone(0xa89c84), Dark = Maker.Tone(0x4e5a48), Pole = Maker.Tone(0xa58058), Iron = Maker.Tone(0x6c7074);
+    private static readonly Vector3 Sailcloth = Maker.Tone(0x9f9686), Dark = Maker.Tone(0x5f564b), // One bolt of undyed canvas for the whole camp, and some of it is tarred.
+         Pole = Maker.Tone(0xa58058), Iron = Maker.Tone(0x6c7074);
 
     public override IEnumerable<float> Load(World world)
     {
@@ -165,7 +172,10 @@ internal sealed class CampGround : Place
     {
         var (from, to) = tent.Walls().Where(w => w.Name == name).Select(w => (On(w.From), On(w.To))).First(); var way = to - from; float length = way.Length(); var outward = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); bool gable = name is "w" or "e", door = name == tent.Door; int seed = name[0] * 7 + name[^1];
         float Top(float u) => gable ? TentPlan.Wall + (TentPlan.Ridge - TentPlan.Wall) * (1 - MathF.Abs(u * 2 - 1)) : TentPlan.Wall;
-        var maker = new Maker(); var tone = Sailcloth * (.9f + .2f * Maker.Hash(seed)); Vector3 At(float u, float v) => from + way * u + new Vector3(0, v * Top(u) - .05f, 0) + outward * (.02f + .055f * MathF.Sin(u * MathF.PI) * MathF.Sin(MathF.Min(1, v * 1.1f) * MathF.PI));
+        var maker = new Maker(); var tone = Sailcloth * (.9f + .2f * Maker.Hash(seed));
+        // After the storm the wall that it blew on is pressed in, the one behind hangs out like a sail, and folds run down from where the cloth is tied.
+        float push = !_after ? .055f : outward.Z < -.4f ? -.11f : outward.Z > .4f ? .19f : .10f, fold = _after ? .020f : .006f;
+        Vector3 At(float u, float v) => from + way * u + new Vector3(0, v * Top(u) - .05f, 0) + outward * (.02f + (push * MathF.Sin(MathF.Min(1, v * 1.1f) * MathF.PI) + fold * MathF.Sin(u * length * 8.5f + seed + 1.6f * MathF.Sin(v * 2.4f + seed)) * (.35f + .65f * v)) * MathF.Sin(u * MathF.PI));
         // A piece of the wall between two edges, which may be crooked, and two heights. The weave runs on across all pieces.
         void Piece(Func<float, float> left, Func<float, float> right, Func<float, float> low, int columns, int rows, Func<float, float, float> loose, Func<float, float, Vector3>? shift = null)
         {
@@ -219,8 +229,16 @@ internal sealed class CampGround : Place
         }
         var tone = Sailcloth * 1.05f; foreach (float side in (ReadOnlySpan<float>)[-1, 1])
         {
-            // The roof hangs a little between its poles, and its edge stands out over the walls.
-            m.Sheet(Finish.Canvas, (u, v) => { float a = (u - .5f) * (tent.Long + .36f) * side, sag = .075f * MathF.Pow(MathF.Sin(MathF.Min(1, u) * MathF.PI * bays), 2) * MathF.Sin(v * MathF.PI) + .05f * MathF.Sin(v * MathF.PI); return P(a, float.Lerp(top, up - .07f, v) - sag + .01f, side * (z + .2f) * v); }, new(tent.Long, 3), (int)(tent.Long / .13f), 22, tone,
+            // The roof hangs between its poles, more under the snow of a storm, and its edge stands out over the walls.
+            Vector3 Roof(float u, float v) { float a = (u - .5f) * (tent.Long + .36f) * side, bay = MathF.Pow(MathF.Sin(Math.Clamp(u, 0, 1) * MathF.PI * bays), 2), sag = (_after ? .17f : .085f) * bay * MathF.Sin(MathF.Pow(v, 1.3f) * MathF.PI) + .05f * MathF.Sin(v * MathF.PI) + (_after ? .075f : .04f) * bay * v * v * v * v; return P(a, float.Lerp(top, up - .07f, v) - sag + .01f, side * (z + .2f) * v); }
+            // A strip hangs from the edge, frayed and never straight.
+            if (!wrecked) m.Sheet(Finish.Canvas, (u, v) => { float far = .10f + .035f * MathF.Sin(u * tent.Long * 5 + side) + .05f * Maker.Hash((int)(u * tent.Long * 9), 7); return Roof(u, 1) + new Vector3(0, -far * v, 0) + (P(0, 0, side) - P(0, 0, 0)) * (.03f * MathF.Sin(u * tent.Long * 7) * v); }, new(tent.Long, .14f), (int)(tent.Long / .07f), 3, tone * .9f, (_, v) => .3f + 1.2f * v);
+            // What the storm has left on it lies in the hollows between the poles, and most of it on the side behind the wind.
+            if (_after && !wrecked)
+            {
+                float lee = (P(0, 0, side) - P(0, 0, 0)).Z * .5f + .62f; int seed = tent.Name[0] + (int)side; m.Sheet(Finish.Snow, (u, v) => { float w = .22f + .80f * v, bay = MathF.Pow(MathF.Sin(u * MathF.PI * bays), 2), cloud = Grain.Cloud(new(u * tent.Long * 1.1f, v * 2.2f, seed), 3), edge = MathF.Min(1, MathF.Min(u, 1 - u) * tent.Long * 2.2f) * MathF.Min(1, v * 3.2f), high = edge * lee * (.055f + .15f * bay * MathF.Sin(MathF.Min(1, v * .85f) * MathF.PI)) + .34f * (cloud - .56f) - .02f; if (v > .93f) high *= (1 - v) / .07f; return Roof(1 - u, MathF.Min(w, 1.004f)) + new Vector3(0, MathF.Max(-.03f, high), 0); }, new(tent.Long, 2.4f), (int)(tent.Long / .09f), 26, Vector3.One);
+            }
+            m.Sheet(Finish.Canvas, Roof, new(tent.Long, 3), (int)(tent.Long / .13f), 22, tone,
                 (u, v) => wrecked ? 1.6f : (.35f * MathF.Sin(v * MathF.PI) * MathF.Pow(MathF.Sin(u * MathF.PI * bays), 2) + (v > .97f ? .5f : 0)), wrecked ? (u, v) => side < 0 ? u > .3f || v > .8f * Maker.Hash((int)(u * 40)) : Maker.Hash((int)(u * 30), 5) < v * 1.5f - .3f : null);
         }
         // Snow is heaped against the windward side, and a little lies everywhere at the foot.

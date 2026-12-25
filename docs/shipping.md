@@ -68,7 +68,7 @@ The `xbox-pc` target prepares the Windows x64 build for the Xbox app on PC and t
 mantis export desktop --out artifacts/xbox --target xbox-pc
 ```
 
-`MantisIcon` has to be a PNG of 512 or 1024 pixels, because the export makes the four logos from it. `Version` can have three numbers of at most 65535. The Store reserves a fourth. The export runs on any system, but Microsoft's packaging tool needs Windows:
+`MantisIcon` has to be a PNG of 512 or 1024 pixels, because the export makes the four logos and a black splash screen from it. `Version` can have three numbers of at most 65535. The Store reserves a fourth. The export runs on any system, but Microsoft's packaging tool needs Windows:
 
 1. Install the public [Microsoft Game Development Kit](https://github.com/microsoft/GDK) (GDK) on Windows.
 2. Run `package.cmd` in the `xbox-pc` folder. It writes an `.msixvc` package and its `.ekb` file to `package/`, together with the validator's report.

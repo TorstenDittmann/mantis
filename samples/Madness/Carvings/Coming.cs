@@ -46,12 +46,12 @@ internal sealed class Coming(Vector3 origin) : History(origin)
         {
             case 0:
                 Hang(world, default, 0, -.12); _riders.Clear(); _rocks.Clear(); (_seed, _lost) = (77, 0); for (int i = 0; i < 11; i++) { var (s, c) = SinCos(i * 2.4); _riders.Add(new() { Seed = i, Heat = i * 4 % 11 * .085f, Slot = -7 - i % 6 * 5, At = new(s * (4 + i % 4 * 2.6f), c * (3 + i % 3 * 2), -7 - i % 6 * 5) }); }
-                world.Aim("Fly with the swarm"); break;
-            case 1: Hang(world, new(0, 3.2f, 1), 0, -.1); _at = _before = new(0, 0, -9); _lesson = 0; _jobs.Clear(); world.Aim(Lessons[0]); break;
+                world.Aim("Fly with the swarm"); world.Play("awe", .8f); break;
+            case 1: Hang(world, new(0, 3.2f, 1), 0, -.1); _at = _before = new(0, 0, -9); _lesson = 0; _jobs.Clear(); world.Aim(Lessons[0]); world.Play("elder", .4f); break;
             case 2:
                 Hang(world, new(0, 4, -8), 0, -.1); _at = _before = new(4, 0, -17); _kin = Math.Max(6, Landed); _jobs.Clear(); _open = 0;
-                Plan(); _workers.Clear(); for (int i = 0; i < _kin; i++) _workers.Add(new(-13 + i % 4 * 2, 0, -20)); world.Aim("Raise the first city"); break;
-            case 3: if (_jobs.Count == 0) Plan(); foreach (var job in _jobs) job.Ready = true; _at = _before = new(9, 0, -24); Hang(world, new(0, 3, -12), 0, .35); world.Aim("Look at what you have made"); break;
+                Plan(); _workers.Clear(); for (int i = 0; i < _kin; i++) _workers.Add(new(-13 + i % 4 * 2, 0, -20)); world.Aim("Raise the first city"); world.Play("elder", .8f); break;
+            case 3: if (_jobs.Count == 0) Plan(); foreach (var job in _jobs) job.Ready = true; _at = _before = new(9, 0, -24); Hang(world, new(0, 3, -12), 0, .35); world.Aim("Look at what you have made"); world.Play("awe", .5f); break;
         }
     }
 
@@ -211,7 +211,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
     {
         _before = _at; _was = _size; var hero = world.Hero.Eye - O; if (Since == Quake) { world.Say("quake", O + Tower, Vector3.UnitY, 1.5f, "stone"); _under = hero; } if (Since < Quake) { Knead(world); return; }
         var way = hero - _at; way.Y = 0; float left = Length(way); if (left > .1f && Since < Drop + 40) _at += Scale(way, MathF.Min(1, 17 * World.Dt / left)); _size = Exact.Lerp(_size, new(5.2f, hero.Y + 3, 4), .06f); if (Since == Drop) world.Say("crush", O + hero, -Vector3.UnitY, 1, "stone");
-        if (Since == Drop + 50) world.Say("eye", O + hero, default, 1, "shoggoth"); if (Since == Drop + 60) world.Aim("Nobody told it to"); if (Since > Drop + 420) Next(world);
+        if (Since == Drop - 60) world.Play("", 0); if (Since == Drop + 50) world.Play("dread", 1); if (Since == Drop + 50) world.Say("eye", O + hero, default, 1, "shoggoth"); if (Since == Drop + 60) world.Aim("Nobody told it to"); if (Since > Drop + 420) Next(world);
     }
 
     public override IEnumerable<(string, string)> Prompts(World world) => Stage switch
