@@ -26,7 +26,7 @@ internal sealed partial class Likeness
             // Small children look alike, and so do some cousins.
             Name = name; Made = Face_(name); string card = Card(name); var maps = Later.Of(card).Scene(card).Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
             var (hair, grey, skin) = Colours.GetValueOrDefault(name, Colours["oyuki"]); Strand = Hair.With("tone", hair).With("grey", grey); Lock = Locks_.With("tone", hair).With("grey", grey); var soaked = new Vector4(hair.AsVector3() * .62f, .23f); var dull = new Vector4(grey.AsVector3() * .62f, grey.W); Drenched = (Locks_.With("tone", soaked).With("grey", dull), Hair.With("tone", soaked).With("grey", dull)); Bristle = Hair.With("tone", hair).With("grey", grey with { W = grey.W - .01f }); Flesh = Palms.With("tone", new Vector4(skin, Years(name))); Breast = Palms.With("tone", new Vector4(skin * new Vector3(.99f, 1.08f, 1.17f), .12f)); Skin = Skin.With("flesh", new Vector4(skin, 1));
-            if (Made != name) Skin = Skin.With("look", new Vector4(skin / Colours[Made].Skin, 1)); /* who has somebody else's face has the skin of their own hands on it */ if (name == "frozen") Skin = Skin.With("look", new Vector4(1.10f, 1.50f, 2.05f, 1)); if (Shorn(name)) Skin = Skin.With("scalp", name switch { "rosen" => new Vector4(.36f, .34f, .32f, .26f), "gyoku" => new(.26f, .245f, .23f, .34f), "shoan" or "eko" => new(.115f, .122f, .135f, .44f), "donen" or "tenzo" => new(.165f, .168f, .178f, .42f), _ => new Vector4(.150f, .135f, .125f, .42f) }); Heads = [.. Enumerable.Range(0, 9).Select(i => Made_(i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
+            if (Made != name) Skin = Skin.With("look", new Vector4(skin / Colours[Made].Skin, 1)); /* who has somebody else's face has the skin of their own hands on it */ if (name == "frozen") Skin = Skin.With("look", new Vector4(1.10f, 1.50f, 2.05f, 1)); /* the sun of forty summers on it */ if (Monk(name)) Skin = Skin.With("look", new Vector4(.62f, .54f, .48f, 1)); if (Shorn(name)) Skin = Skin.With("scalp", name switch { "rosen" => new Vector4(.36f, .34f, .32f, .26f), "gyoku" => new(.26f, .245f, .23f, .34f), "shoan" or "eko" => new(.115f, .122f, .135f, .44f), "donen" or "tenzo" => new(.165f, .168f, .178f, .42f), _ => new Vector4(.150f, .135f, .125f, .42f) }); Heads = [.. Enumerable.Range(0, 9).Select(i => Made_(i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
         }
     }
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Model>> Models = [];
@@ -105,6 +105,8 @@ internal sealed partial class Likeness
         ["sango"] = (new(.026f, .016f, .010f, .46f), new(.10f, .09f, .08f, -.60f), new(.48f, .295f, .192f)),
         ["umi"] = (new(.020f, .013f, .009f, .44f), new(.10f, .09f, .08f, -.60f), new(.46f, .275f, .176f)),
         // One who froze on the pass road. Only his head is made here.
+        // The head in the hub of the burning wheel. Only his head is made here.
+        ["wheel"] = (new(.050f, .040f, .034f, .50f), new(.62f, .56f, .50f, 1.10f), new(.360f, .150f, .085f)),
         ["frozen"] = (new(.020f, .017f, .015f, .50f), new(.60f, .64f, .68f, .35f), new(.36f, .33f, .34f)),
         ["yuki"] = (new(.0075f, .0085f, .0125f, .28f), new(.10f, .09f, .08f, -.60f), new(.66f, .61f, .62f)),
         ["koyuki"] = (new(.013f, .010f, .009f, .42f), new(.10f, .09f, .08f, -.60f), new(.56f, .362f, .255f)),
@@ -197,6 +199,7 @@ internal sealed partial class Likeness
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["sango"] = new(true, .80f, new(.060f, .085f, .120f, .90f), new(.20f, .22f, .23f, 0), new(2, .030f, 1, 0), new(.17f, .13f, .07f, .84f), .94f, 1.26f, 1.03f, .97f, "shore"),
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
+        ["wheel"] = new(true, 1, new(.030f, .024f, .020f, .86f), new(.05f, .04f, .035f, 0), new(0, .02f, .6f, 0), new(.12f, .06f, .03f, .8f)),
         ["frozen"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f)),
         ["drowned"] = new(true, 1, new(.014f, .017f, .021f, .42f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f)),
         // He has stood at a gate for forty winters, in the coat of a lord who is ice.
@@ -215,7 +218,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "bloodless" => "otama", "drowned" => "heita", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "bloodless" => "otama", "drowned" => "heita", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "wheel" => "dokai", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku", "hayato", "kyuzo", "jiro", "mosuke", "tazu", "kinu", "doan", "ine", "matahachi", "sakubei"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";

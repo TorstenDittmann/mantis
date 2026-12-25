@@ -75,6 +75,7 @@ public sealed partial class ProjectGame
         ("coldfire:truth@21", false, [20]),
         ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),
         ("at:-446,-198,45:bell.stand=in+bell.name.ape=1+bell.name.mill=1+bell.name.lantern=1+bell.name.water=1@12", false, [20]),
+        ("at:-497.1,-141.1,215@12", false, [20]), ("at:-507,-127,215:wind.stage=sits@20.5", false, [20]), ("at:-511,-133,250@17.9", false, [20]),
         ("place:yunomori@17.4", false, [20]),
         ("at:-890,-483,-85@9.5", false, [20]),
         ("at:-1375.5,-206.8,-143@17.5", false, [20]),

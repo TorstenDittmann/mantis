@@ -46,7 +46,7 @@ internal static class Ahead
         {
             float r = (float)t.Radius, tall = (float)t.Height / height * radius / r, rank = t.Rank / 65535f; Vector3 tint = new((float)t.Red, (float)t.Green, (float)t.Blue);
             if (stone) (tall, tint) = more(new ScatterPoint(new(t.X, 0, t.Z), Vector3.UnitY, 0, r, rank) { Stretch = tall }) is var p ? (p.Stretch, p.Tint) : default;
-            return new PlacedPlant(t.X, t.Z) { Height = t.Foot / Fine + Low, Turn = t.Turn / 65536f, Scale = r / radius, Stretch = tall, Rank = rank, Tint = tint };
+            return new PlacedPlant(t.X, t.Z) { Height = t.Foot / Fine + Low, Turn = t.Turn / 65536f, Scale = r / radius, Stretch = tall, Rank = rank, Tint = tint, Rotation = stone ? null : Homes.LongWind.Leans(t.X, t.Z, t.Turn / 65536f) };
         })]);
     }
 
