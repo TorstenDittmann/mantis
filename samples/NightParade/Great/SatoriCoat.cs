@@ -18,7 +18,7 @@ internal static class SatoriCoat
 
     public static Flesh Grow(Clay head, Hide face, Clay body, Hide trunk, float fine)
     {
-        var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Hold)>(); float few = fine > 3 ? .16f : fine > 1.5f ? .42f : 1, more = fine > 3 ? 2.5f : fine > 1.5f ? 1.7f : 1; int steps = fine > 1.5f ? 2 : 3;
+        var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Hold)>(); float few = fine > 3 ? .22f : fine > 1.5f ? .50f : 1, more = fine > 3 ? 5.0f : fine > 1.5f ? 3.2f : 1; int steps = fine > 1.5f ? 2 : 3;
         void Card(Vector3 p, Vector3 n, Vector3 lie, float lift, float length, float width, float tone, float dice, Hold hold, float fall, float open, int pieces = 0)
         {
             if (pieces == 0) pieces = steps; lie -= n * Vector3.Dot(lie, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.Normalize(Vector3.Cross(n, Vector3.UnitX)) : Vector3.Normalize(lie);

@@ -39,13 +39,13 @@ internal sealed class Onward(ProjectGame game)
         if (off + On(bed, to).Off > Far(at, to) || MathF.Abs(end - s) < 6) return at + Scale(Unit(Flat(to - at)), Ahead);
         return off > Ahead ? at + Scale(Unit(Flat(Point(bed, s) - at)), Ahead) : Point(bed, s + Math.Clamp(end - s, -Ahead, Ahead));
     }
-    private static (float S, float Off) On(IReadOnlyList<Vector3> bed, Vector3 p)
+    internal static (float S, float Off) On(IReadOnlyList<Vector3> bed, Vector3 p)
     {
         float best = float.MaxValue, at = 0, sum = 0;
         for (int i = 0; i + 1 < bed.Count; i++) { var d = Flat(bed[i + 1] - bed[i]); float l = Length(d); if (l < .01f) continue; float t = Math.Clamp(Dot(Flat(p - bed[i]), d) / (l * l), 0, 1), off = Far(p, bed[i] + Scale(d, t)); if (off < best) (best, at) = (off, sum + t * l); sum += l; }
         return (at, best);
     }
-    private static Vector3 Point(IReadOnlyList<Vector3> bed, float s)
+    internal static Vector3 Point(IReadOnlyList<Vector3> bed, float s)
     {
         for (int i = 0; i + 1 < bed.Count; i++) { float l = Length(Flat(bed[i + 1] - bed[i])); if (l < .01f) continue; if (s <= l || i + 2 == bed.Count) return bed[i] + Scale(bed[i + 1] - bed[i], Math.Clamp(s / l, 0, 1)); s -= l; }
         return bed[^1];
