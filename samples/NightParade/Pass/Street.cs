@@ -11,8 +11,8 @@ internal static class Street
 {
     /// <summary>The channel runs a little toward the north here, and everything beside it looks at it.</summary>
     public const float Turn = .49f;
-    private static readonly Look Old = new("cedar", new Wear(.7f, .5f, .2f) { Uneven = 1, Tint = new(.62f, .57f, .52f, 1) }), Stone = new("granite", new Wear(.45f, .55f, .30f) { Tint = new(.80f, .81f, .84f, 1) }, 1, true);
-    private static readonly Look Skin = new("canvas", new Wear(.10f, 0) { Uneven = .3f, Tint = new(.78f, .75f, .66f, .45f) });
+    private static readonly Look Old = BathYard.Old, Stone = BathYard.Grey;
+    private static readonly Look Skin = new("canvas", new Wear(.10f, 0) { Uneven = .3f, Tint = new(1.25f, 1.2f, 1.05f, .8f) });
     private static readonly Vector2 Bridge = new(16.62f, -11.68f);
     private static readonly Vector2[] Tied = [new(9.6f, -1.6f), new(24.9f, -8.9f), new(20.6f, -16.6f)];
     private static readonly Vector2 Children = new(19.2f, -8.6f), Radish = new(12.2f, -14.4f), Sledge = new(23.0f, -8.2f), Man = new(12.6f, -5.0f), Tubs = new(33.2f, -12.7f);
@@ -94,8 +94,8 @@ internal static class Street
             for (int i = 0; i < many; i++)
             {
                 float d = (i + .5f) * step; var at = line.At(d).Position; var to = Vector3.Normalize(line.At(Min(line.Length, d + .1f)).Position - line.At(Max(0, d - .1f)).Position); Vector2 way_ = new(to.X, to.Z), side = new(-way_.Y, way_.X); int s = i % 2 * 2 - 1; if (Dice(i + seed) < .07f) continue;
-                var foot = new Vector2(at.X, at.Z) + side * (s * wide + .05f * (Dice(i + seed + 40) - .5f)) + way_ * (.08f * (Dice(i + seed + 80) - .5f)); foreach (var (ahead, w, l) in ((float, float, float)[])[(.0f, .056f, .155f)])
-                    snow.Sheet(14, 6, (u, v) => { float t = u * Tau; var q = foot + way_ * (ahead * size) + (side * (Cos(t) * w) + way_ * (Sin(t) * l)) * (v * size); return Top(q, .022f + .010f * Snow.Smooth(.45f, .80f, v) - .018f * Snow.Smooth(.80f, 1, v)); }, (_, v) => new(0, .35f, 1 - v * v, .30f + .70f * v));
+                var foot = new Vector2(at.X, at.Z) + side * (s * wide + .05f * (Dice(i + seed + 40) - .5f)) + way_ * (.08f * (Dice(i + seed + 80) - .5f)); foreach (var (ahead, w, l) in ((float, float, float)[])[(.045f, .056f, .095f), (-.080f, .044f, .060f)])
+                    snow.Sheet(14, 6, (u, v) => { float t = u * Tau; var q = foot + way_ * (ahead * size) + (side * (Cos(t) * w) + way_ * (Sin(t) * l)) * (v * size); return Top(q, .014f - .016f * (1 - v * v)); }, (_, v) => new(0, .35f, 1 - .55f * v * v, .55f + .45f * v));
             }
         }
         Walk([new(-1.4f, -1.0f), new(2.6f, -2.8f), new(8, -4.7f), new(15, -8.8f), new(22, -12.7f), new(30, -15.4f), new(37, -17.5f)], .62f, .10f, 1.15f, 400); Walk([new(36, -17.0f), new(29, -14.5f), new(22, -12.0f), new(16.8f, -9.4f)], .60f, .10f, 1.1f, 600);

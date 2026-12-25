@@ -107,7 +107,7 @@ internal static class BathYard
 
     // ---------------------------------------------------------------- what stands in it
 
-    private static readonly Look Wet = new("fieldstone", new Wear(.35f, .3f, .22f, .75f) { Tint = new(.62f, .62f, .64f, 1) }, 1, true), Pale = new("hinoki", new Wear(.05f, .1f) { Tint = new(1.25f, 1.12f, .92f, 1) }), Old = new("cedar", new Wear(.7f, .5f, .2f) { Uneven = 1, Tint = new(.60f, .56f, .52f, 1) }), Grey = new("granite", new Wear(.45f, .55f, .30f) { Tint = new(.80f, .81f, .84f, 1) }, 1, true);
+    internal static readonly Look Wet = new("fieldstone", new Wear(.35f, .3f, .22f, .75f) { Tint = new(.62f, .62f, .64f, 1) }, 1, true), Pale = new("hinoki", new Wear(.05f, .1f) { Tint = new(1.25f, 1.12f, .92f, 1) }), Old = new("cedar", new Wear(.7f, .5f, .2f) { Uneven = 1, Tint = new(.60f, .56f, .52f, 1) }), Grey = new("granite", new Wear(.45f, .55f, .30f) { Tint = new(.80f, .81f, .84f, 1) }, 1, true);
 
     public static void Stones(Maker m, Maker fine, Snow snow)
     {

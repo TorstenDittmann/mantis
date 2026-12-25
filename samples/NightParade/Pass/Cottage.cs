@@ -38,7 +38,7 @@ internal sealed class Cottage
 
     public void Draw(Canvas canvas, bool lit, float glow)
     {
-        if (!canvas.Sees(Middle, _round * 1.5f, 700)) return; var at = At.Place; bool close = Vector3.Distance(canvas.Eye, Middle) < _round + 17; (close ? _near : _far).Draw(canvas, at, RenderPass.Color);
+        if (!canvas.Sees(Middle, _round * 1.5f, 700)) return; var at = At.Place; bool close = Vector3.Distance(canvas.Eye, Middle) < _round + 10; (close ? _near : _far).Draw(canvas, at, RenderPass.Color);
         (lit ? close ? _night : _nightFar : close ? _day : _dayFar).Draw(canvas, at, RenderPass.Color, light: lit ? glow : 1); _shade.Draw(canvas, at, RenderPass.Shadow); canvas.Scene.Batches.Add(new(_snow.Value, [new(at, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + House.Seed, ShadowCascades = close ? 0b0011 : 0, Layers = Shades.Fine });
     }
 }
