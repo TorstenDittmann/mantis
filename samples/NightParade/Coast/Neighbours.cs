@@ -28,7 +28,9 @@ internal sealed class Neighbours
         public readonly string Id = id; public Vector3 Feet, Before, Ahead = new(0, 0, 1); public bool Here; internal Post? At, Goes; internal readonly Queue<Vector3> Road = []; public int Waits;
         /// <summary>Whether they are where they want to be, and settled.</summary>
         public bool Settled => Here && Goes == At && Road.Count == 0 && Waits == 0;
-        internal float Beat, Turns;
+        internal float Beat, Turns, Beaten;
+        /// <summary>The beat between two ticks, so that the hands do not tremble on a fast screen.</summary>
+        internal float Beats(float blend) => MathF.Abs(Beat - Beaten) < .5f ? float.Lerp(Beaten, Beat, blend) : Beat;
         /// <summary>Nobody gets up at the same moment as the others.</summary>
         internal int Late => Id switch { "haru" => 0, "tome" => 75, "heita" => 38, "umi" => 30, "nami" => 90, _ => 0 };
     }
@@ -37,6 +39,8 @@ internal sealed class Neighbours
     public static Neighbours Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     public readonly One[] All = [new("isa"), new("sango"), new("umi"), new("haru"), new("heita"), new("tome"), new("nami"), new("genpachi")];
+    /// <summary>Whoever tells a story here keeps them at one of their hours with this, and gives them free with null. The weather goes on as it likes.</summary>
+    public Hours? Held;
     public Hours Now { get; private set; } private bool _here, _wet;
     public One this[string id] => All.First(a => a.Id == id);
 
@@ -94,8 +98,8 @@ internal sealed class Neighbours
     {
         if (Far(w.Hunter.Feet, Yard) > 150) { if (_here) { _here = false; foreach (var a in All) a.Here = false; } return; }
         float rain = Air.Over(w, Bay.Village).Rain; if (rain > .16f) _wet = true; else if (rain < .05f) _wet = false; else if (!_here) _wet = true;
-        Now = w.Hour is >= 6.6f and < 17.6f ? Hours.Day : w.Hour is >= 4.6f and < 6.6f ? Hours.Dawn : _wet || w.Hour is >= 17.6f and <= 18.6f ? Hours.Rain : Hours.Calm;
-        foreach (var a in All) { a.Before = a.Feet; Go(a, Place(a.Id, Now), _here); } _here = true;
+        Now = Held is { } held ? held : w.Hour is >= 6.6f and < 17.6f ? Hours.Day : w.Hour is >= 4.6f and < 6.6f ? Hours.Dawn : _wet || w.Hour is >= 17.6f and <= 18.6f ? Hours.Rain : Hours.Calm;
+        foreach (var a in All) { a.Beaten = a.Beat; a.Before = a.Feet; Go(a, a.Id == "genpachi" && Tale.Remains.Away(w) ? null : Place(a.Id, Now), _here); } _here = true;
         // Isa keeps the time in the house, and the children are never quite with her. Tome claps to the drum, see Calm.
         foreach (var a in All)
         {
@@ -178,7 +182,7 @@ internal sealed class Neighbours
             bool small = a.Id is "sango" or "umi", sleeps = small && late && post is { Sits: true, Does: Work.None }; float far = Vector3.Distance(feet, canvas.Eye); int seed = a.Id.Sum(c => c);
             Vector3? look = post?.Sees ?? (post?.Face is { } face && this[face] is { Here: true } other ? canvas.Between(other.Before, other.Feet) + new Vector3(0, other.Settled && other.At?.Sits == true ? .78f : 1.35f, 0) : null);
             if (post?.Does is null or Work.None or Work.Claps && far < 4.5f && a.Id != "nami" && (canvas.Time + seed) % 9 < 4) look = canvas.Eye;
-            var does = post?.Does ?? Work.None; People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beat : null));
+            var said = Tale.Seat.Lips(w, a.Id); if (said != null) look = canvas.Eye; var does = post?.Does ?? Work.None; People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Says: said?.Text, Since: said?.Since ?? 0, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beats(canvas.Blend) : null));
         }
     }
 }

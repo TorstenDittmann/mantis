@@ -56,6 +56,11 @@ internal static class Arms
             // The sword goes home, or comes from there.
             if (t >= 1) t = MathF.Max(0, 2 - (h.Bow.Change + blend) / (Bow.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        if (h.Hook.Out || h.Hook.Change > 0)
+        {
+            if (h.Hook.Out) { h.Hook.Draw(canvas, Limbs, move * .5f, eyes); return; }
+            float t = MathF.Min(1, (h.Hook.Change + blend) / (Hook.Takes / 2f)); if (t >= 1) t = MathF.Max(0, 2 - (h.Hook.Change + blend) / (Hook.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
+        }
         // Who sits at a meal has other things in the hands.
         if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
         // Who pulls on a rope or throws out water has no hand left for a sword.
@@ -94,6 +99,11 @@ internal static class Arms
             // The bow stands in front of you, so the moon comes from the left and above, and the lantern from the hip.
             var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .085f, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
             canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .055f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
+        }
+        if (game.Hunter.Hook.Out)
+        {
+            // The hands are far apart on the pole, so the moon stands high over both.
+            var pole = eye + front * .55f - up * .20f; canvas.Lights.Add(LocalLight.Point(pole - right * .30f + up * .85f, new Vector3(.50f, .68f, 1) * .11f, 1.9f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer }); return;
         }
         var h = Carry.Between(game.Hunter.SwordBefore, game.Hunter.Sword, canvas.Blend).Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });

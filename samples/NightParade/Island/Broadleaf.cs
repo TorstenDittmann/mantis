@@ -13,13 +13,21 @@ namespace MantisProject.Island;
 internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Height, float Lift, float Size, params Vector4[] Boughs)
 {
     // Left, right, top and root of each bough on the sheet.
-    private static readonly Vector4 First = new(.004f, .2335f, .020f, .4925f), Second = new(.2515f, .4575f, .017f, .4925f), Leathery = new(.029f, .240f, .5155f, .9925f), Bloom = new(.2875f, .486f, .5495f, .9925f);
+    private static readonly Vector4 First = new(.020f, .480f, .020f, .4925f), Second = new(.515f, .985f, .017f, .4925f), Leathery = new(.012f, .488f, .5155f, .9925f), Bloom = new(.515f, .985f, .5495f, .9925f);
     public static readonly Broadleaf[] All =
     [
         new("maple", 4, .30f, 10.5f, .42f, 1.0f, First, Second), new("maple-old", 17, .42f, 12.5f, .30f, 1.05f, First, Second), new("oak", 29, .36f, 13.5f, .62f, 1.05f, Leathery), new("cherry", 41, .34f, 10, .34f, 1.0f, Bloom),
         // The one in the middle of Momiji. People sit on its roots.
         new("maple-ancient", 23, .70f, 14, .16f, 1.15f, First, Second)
     ];
+    /// <summary>The orchard: small trees that somebody has pruned, in three shapes, and the oldest of them all. They stand where Homes puts them, so nobody draws them ahead.</summary>
+    public static readonly Broadleaf[] Pears = [new("pear", 57, .135f, 4.3f, .24f, .60f, Bloom), new("pear-wide", 83, .15f, 4.0f, .16f, .62f, Bloom), new("pear-high", 101, .125f, 4.6f, .36f, .58f, Bloom)];
+    public static readonly Broadleaf Eldest = new("pear-ancient", 71, .74f, 11.0f, .13f, 1.02f, Bloom);
+    /// <summary>Whether there are only a few of it, so that no picture stands for it from afar.</summary>
+    public bool Few => Ancient || Name.StartsWith("pear");
+    /// <summary>Where the twigs end, for what hangs there, and where the thick limbs are, for what holds them up.</summary>
+    public Vector3[] Twigs() => [.. Limbs().Where(l => l.Depth == 3).SelectMany(l => (Vector3[])[l.Line[^1], l.Line[^2]])];
+    public (Vector3 From, Vector3 To, float Wide)[] Arms() => [.. Limbs().Where(l => l.Depth == 1).Select(l => (Vector3.Lerp(l.Line[2], l.Line[3], .3f), l.Line[^1], float.Lerp(l.Wide, l.Thin, .58f)))];
 
     private bool Ancient => Radius > .6f;
 
@@ -70,6 +78,24 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         return (Vector3.Lerp(line[i], line[i + 1], s), float.Lerp(trunk.Wide, trunk.Thin, (i + s) / (line.Length - 1)) * (1 + .55f * Exp(-y / (Radius * 1.1f))) + .06f);
     }
     private static float Clamp01(float x) => Math.Clamp(x, 0, 1);
+    /// <summary>A point of the bark of one limb, where it is <paramref name="t"/> along and <paramref name="a"/> around, and how high its middle is there.</summary>
+    private (Vector3 At, float Y) Skin(Limb limb, int k, float t, float a, bool fine)
+    {
+        int bits = limb.Line.Length - 1; bool low = limb.Depth == 0, root = limb.Depth < 0;
+        Vector3 At(float t) { float s = t * bits; int i = Math.Min((int)s, bits - 1); if (!fine) return Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s - i); s -= i; Vector3 b = limb.Line[i], c = limb.Line[i + 1], a = i > 0 ? limb.Line[i - 1] : b * 2 - c, d = i + 2 <= bits ? limb.Line[i + 2] : c * 2 - b; return .5f * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s * s * s); }
+        var at = At(t); var way = Vector3.Normalize(At(Min(t + .12f, 1)) - At(Max(t - .12f, 0))); var side = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var up = Vector3.Cross(side, way);
+        float wide = float.Lerp(limb.Wide, limb.Thin, t), y = Max(at.Y, 0); if (low) wide *= 1 + Exp(-y / (Radius * 1.1f)) * (.30f + .75f * Pow(.5f + .5f * Cos(a * 5 + Seed), 1.6f)) + .06f * Sin(a * 3 + y * 1.4f + Seed);
+        if (fine)
+        {
+            // An old trunk closes between its limbs, and limbs and roots grow out of it with a thick neck. Muscles run along all of them.
+            float neck = Exp(-t * 7), knot = Mantis.Core.SeededNoise.Value(new Vector2(Cos(a) * 1.6f + t * 5, Sin(a) * 1.6f + k), limb.Seed) - .5f;
+            if (low) wide *= 1 + .16f * knot * Clamp01((1.3f - y) * 2 + (y - 2.1f) * 2) - .80f * Pow(Clamp01((t - .74f) / .26f), 1.8f); else wide *= (root ? (1 + .55f * neck) * (.10f + .90f * Clamp01(t * 5.5f) * (2 - Clamp01(t * 5.5f))) : 1 + 1.25f * Exp(-t * 5)) * (1 + .30f * knot + .10f * Cos(a * 3 + limb.Seed + t * 4));
+            if (root) up *= 1 + .7f * neck;
+        }
+        return (at + (side * Cos(a) + up * Sin(a)) * wide, y);
+    }
+    /// <summary>The bark of an old trunk at a height, seen from a side: 0 looks to -Z, and it goes on toward +X.</summary>
+    public Vector3 Bark(float around, float y) { var trunk = Limbs()[0]; float low = 0, high = 1; for (int i = 0; i < 18; i++) { float t = (low + high) / 2; if (Skin(trunk, 1, t, around, true).Y < y) low = t; else high = t; } return Skin(trunk, 1, (low + high) / 2, around, true).At; }
     public Mesh Trunk(ShaderMaterial bark, int level)
     {
         var shape = new Shape(); float turns = Max(Round(Tau * Radius / .9f), 1); int k = 0;
@@ -77,19 +103,10 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         {
             k++;
             int sides = level switch { 0 => (int[])[16, 9, 5, 3], 1 => [8, 5, 3, 0], _ => [5, 3, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0, fine = level == 0 && Ancient && limb.Depth < 2; int bits = limb.Line.Length - 1, rows = fine ? low ? 22 : 14 : low && level == 0 ? bits * 3 : level == 2 ? 2 : bits; if (fine) sides = low ? 44 : 16;
-            Vector3 At(float t) { float s = t * bits; int i = Math.Min((int)s, bits - 1); if (!fine) return Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s - i); s -= i; Vector3 b = limb.Line[i], c = limb.Line[i + 1], a = i > 0 ? limb.Line[i - 1] : b * 2 - c, d = i + 2 <= bits ? limb.Line[i + 2] : c * 2 - b; return .5f * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s * s * s); }
             shape.Grid(sides, rows, true, (i, j) =>
             {
-                float t = (float)j / rows, a = -(i % sides) * Tau / sides; var at = At(t); var way = Vector3.Normalize(At(Min(t + .12f, 1)) - At(Max(t - .12f, 0))); var side = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var up = Vector3.Cross(side, way);
-                float wide = float.Lerp(limb.Wide, limb.Thin, t), y = Max(at.Y, 0); if (low) wide *= 1 + Exp(-y / (Radius * 1.1f)) * (.30f + .75f * Pow(.5f + .5f * Cos(a * 5 + Seed), 1.6f)) + .06f * Sin(a * 3 + y * 1.4f + Seed);
-                if (fine)
-                {
-                    // An old trunk closes between its limbs, and limbs and roots grow out of it with a thick neck. Muscles run along all of them.
-                    float neck = Exp(-t * 7), knot = Mantis.Core.SeededNoise.Value(new Vector2(Cos(a) * 1.6f + t * 5, Sin(a) * 1.6f + k), limb.Seed) - .5f;
-                    if (low) wide *= 1 + .16f * knot * Clamp01((1.3f - y) * 2 + (y - 2.1f) * 2) - .80f * Pow(Clamp01((t - .74f) / .26f), 1.8f); else wide *= (root ? (1 + .55f * neck) * (.10f + .90f * Clamp01(t * 5.5f) * (2 - Clamp01(t * 5.5f))) : 1 + 1.25f * Exp(-t * 5)) * (1 + .30f * knot + .10f * Cos(a * 3 + limb.Seed + t * 4));
-                    if (root) up *= 1 + .7f * neck;
-                }
-                return (at + (side * Cos(a) + up * Sin(a)) * wide, new Vector4(low || root ? Math.Clamp(.4f + y * 1.4f, .4f, 1) : .75f, root ? .55f : low ? .8f * Exp(-y / 1.6f) + .25f : .30f * (1 - t) * (limb.Depth == 1 ? 1 : 0), Math.Clamp(y / Height, 0, 1), 1), new Vector2((float)i / sides * Max(Round(turns * limb.Wide / Radius), .34f), -t * Vector3.Distance(limb.Line[0], limb.Line[^1]) / 1.8f));
+                float t = (float)j / rows; var (at, y) = Skin(limb, k, t, -(i % sides) * Tau / sides, fine);
+                return (at, new Vector4(low || root ? Math.Clamp(.4f + y * 1.4f, .4f, 1) : .75f, root ? .55f : low ? .8f * Exp(-y / 1.6f) + .25f : .30f * (1 - t) * (limb.Depth == 1 ? 1 : 0), Math.Clamp(y / Height, 0, 1), 1), new Vector2((float)i / sides * Max(Round(turns * limb.Wide / Radius), .34f), -t * Vector3.Distance(limb.Line[0], limb.Line[^1]) / 1.8f));
             });
         }
         return shape.Done(bark);
@@ -111,9 +128,10 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
     public Mesh Leaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
         var shape = new Shape(); var middle = new Vector3(0, Height * .60f, 0); float spread = Limbs().Where(l => l.Depth == 3).Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .5f, tall = Height * .45f;
+        // Blossoms sit close, so small bunches keep the air between them.
         foreach (var limb in Limbs().Where(l => l.Depth >= 2))
         {
-            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 5, 1 => 3, _ => 1 } : level switch { 0 => 8, 1 => 4, _ => 2 }; float size = Size * level switch { 0 => 1, 1 => 1.35f, _ => 1.9f }; if (Ancient) { count = count * 16 / 5; size *= .98f; } int bits = limb.Line.Length - 1;
+            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 4, 1 => 2, _ => 1 } : level switch { 0 => 6, 1 => 3, _ => 2 }; float size = Size * level switch { 0 => .84f, 1 => 1.15f, _ => 1.42f }; if (Ancient) { count = count * 16 / 5; size *= .98f; } if (Boughs[0] == Bloom) { count = count * 9 / 5 + 1; size *= .66f; } int bits = limb.Line.Length - 1;
             for (int q = 0; q < count; q++)
             {
                 float s = count == 1 ? .75f : .25f + .75f * q / (count - 1); int i = Math.Min((int)(s * bits), bits - 1); var at = Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s * bits - i); var ahead = Vector3.Normalize(limb.Line[i + 1] - limb.Line[i]); var flat = Vector3.Normalize(ahead with { Y = .02f }); var right = new Vector3(-flat.Z, 0, flat.X);
