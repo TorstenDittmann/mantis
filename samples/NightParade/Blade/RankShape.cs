@@ -1,0 +1,195 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+using MantisProject.Homes;
+
+namespace MantisProject.Blade;
+
+/// <summary>How one of the soldiers stands at a moment: what the rules know, and the picture between two of them.</summary>
+internal readonly record struct RankPose(Vector3 Feet, Vector3 Ahead, float Up, float Level, float Reach, float Lean, float Sway, float Step, Vector3 Aim)
+{
+    public static RankPose Between(in RankPose a, in RankPose b, float t) => new(Vector3.Lerp(a.Feet, b.Feet, t), Turn(a.Ahead, b.Ahead, t), float.Lerp(a.Up, b.Up, t), float.Lerp(a.Level, b.Level, t), float.Lerp(a.Reach, b.Reach, t), float.Lerp(a.Lean, b.Lean, t), float.Lerp(a.Sway, b.Sway, t), float.Lerp(a.Step, b.Step, t), Turn(a.Aim, b.Aim, t));
+    private static Vector3 Turn(Vector3 a, Vector3 b, float t) { var m = Vector3.Lerp(a, b, t); return m.LengthSquared() > 1e-6f ? Vector3.Normalize(m) : b; }
+}
+
+internal enum Bears { Spear, Stump, Fan }
+
+/// <summary>
+/// A foot soldier of whom only the armour is left: hat, breast, skirts, sleeves, shins, and a spear longer than two men. Nobody is in it. What holds it upright are fireflies, and one sees them
+/// through every gap. The same pieces lie in the mud by day, so it falls into them and rises out of them on the same way. Lengths are metres, he looks along Z.
+/// </summary>
+internal sealed class RankShape
+{
+    /// <summary>The shaft before and behind the right hand, and what is left of it when it is cut.</summary>
+    public const float Fore = 2.45f, Aft = .62f, Short = .85f;
+    private static float Dice(int k, uint s = 0) => Maker.Dice(k, 2100 + s);
+    private static float Wave(float x, float y, uint s = 0) => Maker.Wave(x, y, 2150 + s);
+
+    private static readonly Look Rust = new("castiron", new Wear(.75f, .35f, .05f, .2f) { Uneven = 1, Relief = 1.3f, Both = true, Tint = new(.62f, .34f, .20f, .75f) }), Lacquer = new("lacquer", new Wear(.65f, .9f, .04f, .25f) { Uneven = 1, Both = true, Tint = new(.050f, .040f, .034f, .8f) }),
+        Pole = new("floor", new Wear(.55f, .5f, .06f, .3f) { Uneven = .9f, Tint = new(.34f, .27f, .21f, 1) }), Edge = new("steel", new Wear(.85f, .4f) { Uneven = 1, Tint = new(.46f, .38f, .32f, .9f) }), Gold = new("lacquer", new Wear(.7f, .5f) { Uneven = 1, Tint = new(.62f, .43f, .15f, .9f) }),
+        Rag = new("canvas", new Wear(.75f, .1f) { Uneven = 1, Both = true, Tint = new(.085f, .085f, .095f, .6f), Thin = new(.05f, .06f, .04f) }), Weed = new("washi", new Wear(.4f, 0) { Uneven = .6f, Both = true, Tint = new(.055f, .075f, .022f, .3f) });
+    private static readonly Look[] Cords = [new("rope", new Wear(.55f, 0) { Tint = new(.10f, .15f, .30f, .5f) }), new("rope", new Wear(.55f, 0) { Tint = new(.42f, .050f, .032f, .5f) })];
+    /// <summary>Where the lacquer has come off, the iron under it is red. How far that has gone at a point.</summary>
+    private static Vector4 Worn(float x, float y, float light) { float r = Math.Clamp((Wave(x * 3.1f, y * 3.1f, 60) + .7f * Wave(x * 9, y * 9, 61) - .12f) * 1.5f, 0, 1); return new(Vector3.Lerp(Vector3.One, new(2.7f, 1.35f, .80f), r) * light, 1); }
+    private static Look Cord(int side) => Cords[side < 0 ? 0 : 1];
+    private const float Tau = MathF.Tau, Pi = MathF.PI;
+    private static (float S, float C) At(float a) => MathF.SinCos(a);
+
+    /// <summary>What hung in the water for so long: a few strands of weed from an edge.</summary>
+    private static void Weeds(Maker m, Vector3 from, int seed, int many, float long_) { for (int k = 0; k < many; k++) { var a = from + new Vector3((Dice(seed + k) - .5f) * .10f, 0, (Dice(seed + k, 1) - .5f) * .05f); m.Stalk(Weed, a, a - new Vector3((Dice(seed + k, 2) - .5f) * .05f, long_ * (.5f + .7f * Dice(seed + k, 3)), 0), .009f, new(1, 1, 1), new((Dice(seed + k, 4) - .5f) * .03f, 0, .015f)); } }
+    /// <summary>The sign of an army: the north has a moon that is nearly gone, the south three drops.</summary>
+    private static void Crest(Maker m, int side, float size, Func<float, float, Vector3> on)
+    {
+        if (side < 0) m.Sheet(Gold, (u, v) => { float a = .55f + u * (Tau - 1.1f), thick = .30f * MathF.Pow(MathF.Max(0, MathF.Sin(u * Pi)), .7f), r = 1 - thick * v; var (s, c) = At(a + Pi / 2); return on(s * r * size, c * r * size); }, 30, 2, Vector3.UnitZ, (u, v) => new(u * .2f, v * .03f));
+        else for (int k = 0; k < 3; k++) { int j = k; m.Sheet(Gold, (u, v) => { var (s, c) = At(u * Tau); var (os, oc) = At(j * Tau / 3); float r = .40f * v; return on((os * .52f + s * r) * size, (oc * .52f + c * r) * size); }, 18, 2, Vector3.UnitZ, (u, v) => new(u * .1f, v * .04f)); }
+    }
+
+    // ---------------------------------------------------------------- the pieces
+
+    /// <summary>A hat of iron, as a whole village got them on one day. An arrow has gone through it.</summary>
+    private static void Hat(Maker m, int side, bool officer)
+    {
+        Vector3 On(float u, float v) { var (s, c) = At(u * Tau); float r = .215f * v * (1 + .012f * Wave(u * 9, 3)), dent = .016f * MathF.Exp(-(MathF.Pow(MathF.Sin((u - .62f) * Pi) * 5, 2) + MathF.Pow((v - .55f) * 5, 2))); return new(s * r, .135f * (1 - MathF.Pow(v, 1.35f)) - dent - (v > .93f ? .006f * (v - .93f) / .07f : 0), c * r); }
+        m.Sheet(Lacquer, On, 56, 14, Vector3.UnitY, (u, v) => new(u * 1.3f, v * .24f), (u, v) => Worn(u * 4.1f, v * 1.4f, .7f + .5f * Dice((int)(u * 30))), (u, v, n) => n.Y < 0 ? -n : n, (u, v) => MathF.Abs(u - .13f) < .012f && MathF.Abs(v - .52f) < .06f || Wave(u * 13, v * 5, 7) > .62f && v > .72f);
+        m.Sheet(Rust, (u, v) => On(u, v) - new Vector3(0, .005f, 0), 34, 6, -Vector3.UnitY, (u, v) => new(u * 1.3f, v * .24f), (_, _) => new(.55f, .5f, .5f, 1), (u, v, n) => n.Y > 0 ? -n : n);
+        var rim = new Vector3[41]; for (int i = 0; i <= 40; i++) rim[i] = On(i / 40f, 1); m.Tube(Rust, rim, _ => .0036f, null, 6);
+        Crest(m, side, .044f, (x, y) => { float v = .58f - y * 4.0f, u = x / (Tau * .215f * MathF.Max(.2f, v)); return On(u < 0 ? u + 1 : u, v) + new Vector3(0, .0022f, .0022f); });
+        if (officer) { foreach (int s in (int[])[-1, 1]) m.Tube(Gold, [new(s * .02f, .10f, .10f), new(s * .06f, .17f, .115f), new(s * .105f, .25f, .10f), new(s * .115f, .335f, .075f)], t => .0085f - .0062f * t, null, 7); }
+        foreach (int s in (int[])[-1, 1]) m.Cord(Cord(side), .0035f, new Vector3(s * .10f, .055f, .01f), new Vector3(s * .085f, -.05f, .045f), new Vector3(s * .012f, -.145f, .085f)); Weeds(m, new(-.12f, .01f, -.15f), 5, 5, .22f);
+    }
+
+    /// <summary>The breast: five plates one over the other, riveted, and seven skirts that hang from it on cords. One can look down into it, and it is empty.</summary>
+    private static void Chest(Maker m, int side, bool officer)
+    {
+        // The origin is the hip. The neck is at .50, the skirts end at -.30.
+        Vector3 On(float u, float y) { var (s, c) = At(u * Tau); float t = Math.Clamp((y - .02f) / .46f, 0, 1), w = float.Lerp(.158f, .198f, MathF.Sin(t * 2.0f)), d = float.Lerp(.128f, .150f, MathF.Sin(t * 2.2f)); return new(s * w, y, c * d + .012f * t); }
+        for (int row = 0; row < 5; row++)
+        {
+            float low = .02f + row * .078f; int k = row;
+            m.Sheet(Lacquer, (u, v) => { var p = On(u, low + v * .088f); var o = Vector3.Normalize(new(p.X, 0, p.Z)); return p + o * (.0035f * (4 - k) + .004f * (1 - v) + .0025f * Wave(u * 11, k * 3 + v)); }, 60, 3, Vector3.UnitZ, (u, v) => new(u * 1.05f, low + v * .088f), (u, v) => Worn(u * 4, k * .5f + v * .4f + side * 3, .75f + .5f * Wave(u * 6, k * 2, 9)), (u, v, n) => { var p = On(u, 0); return n.X * p.X + n.Z * p.Z < 0 ? -n : n; }, (u, v) => low + v * .088f > .30f + .16f * MathF.Pow(MathF.Abs(MathF.Cos(u * Tau)), .7f) || side * (u - .5f) > .30f && side * (u - .5f) < .335f && k is 1 or 2 && v is > .2f and < .8f);
+            for (int i = 0; i < 14; i++) { var p = On(i / 14f + .03f, low + .015f); var o = Vector3.Normalize(new(p.X, 0, p.Z)); if (low + .015f < .30f) m.Stone(Rust, p + o * (.0035f * (4 - k) + .008f), new(.010f, .010f, .006f), 0, .1f, null, 6); }
+        }
+        // Inside it is black.
+        m.Sheet(Rag, (u, v) => { var p = On(u, .03f + v * .40f); return new(p.X * .93f, p.Y, p.Z * .93f); }, 30, 5, Vector3.UnitZ, (u, v) => new(u * 1.1f, v * .4f), (_, _) => new(.35f, .35f, .35f, 1), null, (u, v) => .03f + v * .40f > .30f + .13f * MathF.Pow(MathF.Abs(MathF.Cos(u * Tau)), .7f));
+        foreach (int s in (int[])[-1, 1]) { m.Sheet(Rust, (u, v) => { float a = -.95f + v * 1.95f; return new(s * (.082f + (u - .5f) * .052f), .425f + .085f * MathF.Cos(a), -.142f * MathF.Sin(-a) * 1.0f); }, 3, 12, Vector3.UnitY, (u, v) => new(u * .05f, v * .3f), null, (u, v, n) => n.Y < 0 ? -n : n); m.Cord(Cord(side), .005f, new Vector3(s * .082f, .44f, .125f), new Vector3(s * .070f, .39f, .162f), new Vector3(s * .094f, .355f, .166f)); }
+        Crest(m, side, .058f, (x, y) => { float u = x / 1.05f, h = .25f + y; var p = On(u < 0 ? u + 1 : u, h); var o = Vector3.Normalize(new(p.X, 0, p.Z)); return p + o * .023f; });
+        if (officer) { m.Tube(Cord(side), [new(-.17f, .10f, .02f), new(-.10f, .085f, .155f), new(.10f, .085f, .155f), new(.17f, .10f, .02f), new(.10f, .10f, -.14f), new(-.10f, .10f, -.14f), new(-.17f, .10f, .02f)], _ => .016f, null, 8); }
+        // Seven skirts of four plates. Some have lost one.
+        for (int k = 0; k < 7; k++)
+        {
+            float a = (k + .5f) / 7 * Tau; int plates = Dice(k, 20) < .25f ? 2 : Dice(k, 20) < .5f ? 3 : 4; var (s, c) = At(a); var out_ = new Vector3(s, 0, c); var along = new Vector3(c, 0, -s);
+            var waist = On(a / Tau, .02f); float swing = .20f + .12f * Dice(k, 21); Vector3 P(float x, float down) => waist + along * (x * (1 + down * .8f)) + out_ * (.010f + swing * down + -.45f * x * x) - new Vector3(0, .035f + down, 0);
+            foreach (float x in (float[])[-.055f, 0, .055f]) m.Cord(Cord(side), .0038f, waist + along * x + out_ * .006f + new Vector3(0, .012f, 0), P(x, .02f) + out_ * .008f, P(x, .070f * plates - .02f) + out_ * .008f);
+            for (int r = 0; r < plates; r++) { int j = r; m.Sheet(Lacquer, (u, v) => P((u - .5f) * .165f, j * .066f + v * .074f) + out_ * (.003f * j + .004f * v), 8, 2, out_, (u, v) => new(u * .165f + k * .3f, v * .074f + j * .1f), (u, v) => Worn(k + u * .6f, j * .4f + v * .4f + side * 7, .65f + .6f * Dice(k * 5 + j, 22)), (u, v, n) => Vector3.Normalize((Vector3.Dot(n, out_) < 0 ? -n : n) + along * ((u - .5f) * 1.1f) + new Vector3(0, .5f * (v - .5f) - .15f * j + .1f * Dice(k * 5 + j, 24), 0)), (u, v) => Dice(k * 5 + j, 23) > .8f && u + v > 1.45f); }
+        }
+        Weeds(m, new(.13f, .04f, .08f), 31, 6, .34f); Weeds(m, new(-.10f, .06f, -.12f), 47, 5, .30f);
+    }
+
+    /// <summary>The arm from the shoulder to the elbow, or from there to the knuckles: rotten cloth with rods of iron sewn on it. It hangs along -Y from the origin.</summary>
+    private static void Sleeve(Maker m, int side, bool lower)
+    {
+        float long_ = lower ? .27f : .28f; float R(float t) => lower ? .056f - .020f * t : .066f - .008f * t;
+        m.Sheet(Rag, (u, v) => { var (s, c) = At(u * Tau); float r = R(v) * (1 + .10f * Wave(u * 5, v * 4, lower ? 31u : 32u)); return new(s * r, -v * long_, c * r); }, 20, 9, Vector3.UnitZ, (u, v) => new(u * .4f, v * long_), (_, v) => new(Vector3.One * (.9f - .25f * v), 1), (u, v, n) => { var (s, c) = At(u * Tau); return n.X * s + n.Z * c < 0 ? -n : n; }, (u, v) => Wave(u * 6, v * 5, lower ? 33u : 34u) > (lower ? .42f : .46f));
+        for (int k = 0; k < (lower ? 5 : 3); k++) { float a = (k - (lower ? 2 : 1)) * .52f; m.Sheet(Rust, (u, v) => { var (s, c) = At(a + (u - .5f) * .26f); float r = R(.1f + .8f * v) + .008f; return new(s * r, -(.1f + .8f * v) * long_, c * r); }, 2, 5, Vector3.UnitZ, (u, v) => new(u * .02f + k * .1f, v * long_), null, (u, v, n) => { var (s, c) = At(a); return n.X * s + n.Z * c < 0 ? -n : n; }); }
+        if (!lower) m.Sheet(Lacquer, (u, v) => { var (s, c) = At((u - .5f) * 2.4f); float r = .082f + .030f * v; return new(s * r, .035f - .125f * v, c * r); }, 12, 5, Vector3.UnitZ, (u, v) => new(u * .22f, v * .13f), (u, v) => Worn(u * .8f, v * .6f + side, .9f), (u, v, n) => { var (s, c) = At((u - .5f) * 2.4f); return n.X * s + n.Z * c < 0 ? -n : n; });
+        // The plate over the back of a hand, bent as if one still held something.
+        else { m.Sheet(Rust, (u, v) => { var (s, c) = At((u - .5f) * 2.0f); float r = .040f; return new(s * r, -.262f - .085f * v, c * r * (1 - .55f * v * v) + .006f); }, 8, 6, Vector3.UnitZ, (u, v) => new(u * .08f, v * .1f), null, (u, v, n) => n.Z < 0 ? -n : n); for (int f = 0; f < 4; f++) { float x = (f - 1.5f) * .019f; m.Tube(Rag, [new(x, -.335f, .026f), new(x, -.365f, .008f), new(x * .95f, -.362f, -.020f), new(x * .9f, -.335f, -.030f)], t => .0100f - .002f * t, new(.8f, .75f, .7f), 6); } }
+    }
+
+    /// <summary>A shin: five rods round nothing, tied twice, and a straw shoe. The origin is the sole.</summary>
+    private static void Shin(Maker m, int side)
+    {
+        for (int k = 0; k < 5; k++) { float a = (k - 2) * .46f; m.Sheet(Rust, (u, v) => { var (s, c) = At(a + (u - .5f) * .32f); float r = .050f + .016f * MathF.Sin(v * 2.4f); return new(s * r, .075f + .32f * v, c * r); }, 2, 6, Vector3.UnitZ, (u, v) => new(u * .03f + k * .1f, v * .32f), (_, _) => new(Vector3.One * (.7f + .5f * Dice(k, 40)), 1), (u, v, n) => { var (s, c) = At(a); return n.X * s + n.Z * c < 0 ? -n : n; }, (u, v) => k == 3 && v > .7f); }
+        foreach (float y in (float[])[.14f, .32f]) m.Lash(Cord(side), new(0, y, 0), Vector3.UnitY, .064f, .0040f, 2); m.Slab(Looks.Straw, new(0, .018f, .045f), new(.095f, .030f, .245f), 0, new(.42f, .36f, .27f), 4); foreach (int s in (int[])[-1, 1]) m.Cord(Looks.Rope, .0045f, new Vector3(s * .036f, .025f, .02f), new Vector3(0, .062f, .075f), new Vector3(-s * .012f, .028f, .135f)); Weeds(m, new(0, .12f, -.05f), 61 + side, 3, .12f);
+    }
+
+    /// <summary>The spear along Z. The right hand is at the origin.</summary>
+    private static void Spear(Maker m, int side, bool whole)
+    {
+        float end = whole ? Fore - .30f : Short; m.Tube(Pole, [.. Enumerable.Range(0, 24).Select(i => { float t = i / 23f, z = float.Lerp(-Aft, end, t); return new Vector3(.004f * MathF.Sin(z * 2.3f), .006f * MathF.Sin(z * 1.4f + 1), z); })], t => .0158f - .0022f * t, null, 10, null, 0, true);
+        if (!whole) { for (int k = 0; k < 9; k++) { var a = new Vector3((Dice(k, 50) - .5f) * .020f, (Dice(k, 51) - .5f) * .020f, end - .05f); m.Tube(Pole, [a, a + new Vector3((Dice(k, 52) - .5f) * .02f, (Dice(k, 53) - .5f) * .02f, .06f + .13f * Dice(k, 54))], t => .0048f * (1 - t) + .0006f, new(1.9f, 1.7f, 1.4f), 5); } return; }
+        m.Tube(Rust, [new(0, 0, end - .06f), new(0, 0, end + .06f)], t => .0185f - .003f * t, null, 10, null, 0, true); m.Lash(Cord(side), new(0, 0, end - .13f), Vector3.UnitZ, .016f, .003f, 9);
+        // A straight blade with three faces, and a tassel that keeps the water from the hands.
+        m.Tube(Edge, [new(0, 0, end + .05f), new(0, 0, end + .09f), new(0, 0, end + .20f), new(0, 0, Fore - .02f), new(0, 0, Fore)], t => t < .2f ? .010f : t < .4f ? .0165f : .0165f * (1 - t) + .001f, null, 3, null, 0, true); for (int k = 0; k < 16; k++) { var (s, c) = At(k * .4f); m.Stalk(Cord(side), new(s * .017f, c * .017f, end - .16f), new(s * .030f, c * .030f - .05f - .05f * Dice(k, 55), end - .20f - .05f * Dice(k, 56)), .004f, new(1, 1, 1), new(0, -.01f, 0)); }
+    }
+
+    /// <summary>What an order is given with: a fan of iron on a stick. It lies along Z, the hand is at the origin.</summary>
+    private static void Fan(Maker m, int side)
+    {
+        m.Tube(Lacquer, [new(0, 0, -.10f), new(0, 0, .16f), new(0, 0, .44f)], t => .0105f - .003f * t, null, 8, null, 0, true); m.Lash(Cord(side), new(0, 0, -.06f), Vector3.UnitZ, .0110f, .0030f, 10); m.Cord(Cord(side), .0042f, new Vector3(0, 0, -.10f), new Vector3(.02f, -.07f, -.13f), new Vector3(.01f, -.17f, -.12f));
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Lacquer, (u, v) => { var (sa, ca) = At(u * Tau); float r = v * (1 - .20f * MathF.Pow(MathF.Abs(MathF.Cos(u * Tau)), 9)); return new(sa * r * .115f, s * .0035f, .28f + ca * r * .135f); }, 34, 4, new(0, s, 0), (u, v) => new(u * .5f, v * .12f), null, (u, v, n) => n.Y * s < 0 ? -n : n); foreach (int s in (int[])[-1, 1]) Crest(m, side, .062f, (x, y) => new(x, s * .0055f, .28f + y));
+        var rim = new Vector3[37]; for (int i = 0; i <= 36; i++) { var (sa, ca) = At(i / 36f * Tau); float r = 1 - .20f * MathF.Pow(MathF.Abs(ca), 9); rim[i] = new(sa * r * .115f, 0, .28f + ca * r * .135f); } m.Tube(Gold, rim, _ => .0045f, null, 6);
+    }
+
+    // ---------------------------------------------------------------- all of them together
+
+    private const int Hat_ = 0, Chief = 1, Chest_ = 2, Chiefs = 3, Upper = 4, Fore_ = 5, Shin_ = 6, Spear_ = 7, Stump = 8, Fan_ = 9, Kinds = 10;
+    private static Maker Piece(int kind, int side) { var m = new Maker(); switch (kind) { case Hat_: Hat(m, side, false); break; case Chief: Hat(m, side, true); break; case Chest_: Chest(m, side, false); break; case Chiefs: Chest(m, side, true); break; case Upper: Sleeve(m, side, false); break; case Fore_: Sleeve(m, side, true); break; case Shin_: Shin(m, side); break; case Spear_: Spear(m, side, true); break; case Stump: Spear(m, side, false); break; default: Fan(m, side); break; } return m; }
+    // From close by with every look of its own, and from some steps away in one mesh.
+    private static readonly Lazy<Mesh[]>[] Near = [.. Enumerable.Range(0, Kinds * 2).Select(i => new Lazy<Mesh[]>(() => Piece(i / 2, i % 2 * 2 - 1).Done()))], Far = [.. Enumerable.Range(0, Kinds * 2).Select(i => new Lazy<Mesh[]>(() => Piece(i / 2, i % 2 * 2 - 1).Less(.45f).Done(true)))];
+    public static void Make() { for (int i = 0; i < Kinds * 2; i++) { _ = Near[i].Value; _ = Far[i].Value; } }
+    public static IEnumerable<Mesh> Meshes => Near.Concat(Far).SelectMany(l => l.Value);
+    public static int Triangles => Enumerable.Range(0, Kinds).Sum(k => Piece(k, 1).Triangles);
+
+    private readonly List<Instance>[] _near = [.. Enumerable.Range(0, Kinds * 2).Select(_ => new List<Instance>())], _far = [.. Enumerable.Range(0, Kinds * 2).Select(_ => new List<Instance>())];
+    /// <summary>Where the light of one of them is now, for the fireflies: the hat, the breast, the hands and the point of the spear.</summary>
+    public readonly record struct Held(Vector3 Head, Vector3 Heart, Vector3 Hand, Vector3 Tip);
+
+    private static Matrix4x4 Frame(Vector3 at, Vector3 z, Vector3 up) { z = Vector3.Normalize(z); var x = Vector3.Normalize(Vector3.Cross(up, z)); var y = Vector3.Cross(z, x); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); }
+    /// <summary>A part that hangs along -Y between two points.</summary>
+    private static Matrix4x4 Hang(Vector3 a, Vector3 b, Vector3 front) { var y = Vector3.Normalize(a - b); var x = Vector3.Normalize(Vector3.Cross(y, front)); var z = Vector3.Cross(x, y); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, a.X, a.Y, a.Z, 1); }
+    private static Matrix4x4 Mixed(in Matrix4x4 lies, in Matrix4x4 stands, float t)
+    {
+        if (t >= 1) return stands; if (t <= 0) return lies; var a = Quaternion.CreateFromRotationMatrix(lies); var b = Quaternion.CreateFromRotationMatrix(stands); return Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(a, b, t)) * Matrix4x4.CreateTranslation(Vector3.Lerp(lies.Translation, stands.Translation, t));
+    }
+
+    /// <summary>Lays all pieces of one soldier where they belong. The seed gives each his own place in the mud.</summary>
+    public Held Add(RankPose p, int side, int seed, Bears bears, bool officer, float ground, bool close, float light = 1)
+    {
+        var up = Vector3.UnitY; var ahead = p.Ahead; var right = new Vector3(-ahead.Z, 0, ahead.X); int k = side < 0 ? 0 : 1; var all = close ? _near : _far; float brace = p.Level, tall = 1.0f + .05f * (Dice(seed, 70) - .5f); var tint = new Vector4(light, light, light, 1);
+        // First the hat comes out of the water, then the breast, then the rest.
+        float T(float from, float to) => Easing.Smooth(Math.Clamp((p.Up - from) / (to - from), 0, 1)); float hatUp = T(0, .72f), chestUp = T(.12f, .85f), armUp = T(.35f, 1), legUp = T(.05f, .55f);
+        Vector3 L(float x, float y, float z) => p.Feet + right * x + up * y + ahead * z;
+        Vector3 Mud(int part, float far) { float a = Dice(seed * 7 + part, 71) * Tau, r = far * (.4f + .6f * Dice(seed * 7 + part, 72)); return new(p.Feet.X + MathF.Sin(a) * r, ground + .02f, p.Feet.Z + MathF.Cos(a) * r); }
+        void Put(int kind, in Matrix4x4 at) => all[kind * 2 + k].Add(new(at, tint));
+
+        // The body stands sideways behind its spear.
+        float hip = (.84f - .10f * brace) * tall, turn = .55f * brace * (bears == Bears.Fan ? .3f : 1); var front = Vector3.TransformNormal(ahead, Matrix4x4.CreateRotationY(-turn)); var lean = Vector3.Normalize(up + ahead * (p.Lean + .12f * brace) + right * p.Sway); float bob = .018f * MathF.Abs(MathF.Sin(p.Step));
+        var hips = L(0, hip - bob, 0); var chest = Frame(hips, front - lean * Vector3.Dot(front, lean), lean); var chestLies = Matrix4x4.CreateRotationX(-1.35f + .5f * Dice(seed, 73)) * Matrix4x4.CreateRotationY(Dice(seed, 74) * Tau) * Matrix4x4.CreateTranslation(Mud(1, .45f) + new Vector3(0, .035f, 0)); chest = Mixed(chestLies, chest, chestUp); Put(officer ? Chiefs : Chest_, chest);
+        var look = Vector3.Normalize(Vector3.Lerp(front, p.Aim with { Y = 0 }, .85f)); var neck = Vector3.Transform(new Vector3(0, .50f, .01f), chest) + lean * .20f; var hat = Matrix4x4.CreateRotationX(.10f + .10f * brace) * Frame(neck, look - lean * Vector3.Dot(look, lean), lean); hat = Mixed(Matrix4x4.CreateRotationX(.35f + .9f * Dice(seed, 75)) * Matrix4x4.CreateRotationY(Dice(seed, 76) * Tau) * Matrix4x4.CreateTranslation(Mud(2, .9f) + new Vector3(0, .03f, 0)), hat, hatUp); Put(officer ? Chief : Hat_, hat);
+
+        // Both hands are on the shaft: the right one at the hip, the left one before the breast. A spear that is not needed stands beside the foot.
+        var level = Vector3.Normalize(Vector3.Lerp(up + right * .04f, p.Aim - up * .06f, Easing.Smooth(brace))); var hand = Vector3.Lerp(L(.27f, 1.02f, .16f), L(.20f, .90f, -.02f) + p.Aim * p.Reach, brace); Vector3 other = Vector3.Lerp(L(-.25f, .74f, .06f), hand + level * .62f, Easing.Smooth(MathF.Min(1, brace * 1.6f)));
+        if (bears == Bears.Fan) { hand = Vector3.Lerp(L(.26f, .80f, .14f), L(.30f, 1.62f, .30f), brace) + ahead * (p.Reach * .5f) - up * (MathF.Max(0, p.Reach) * .8f); level = Vector3.Normalize(Vector3.Lerp(ahead * .5f - up, up + ahead * .35f, brace) + ahead * (MathF.Max(0, p.Reach) * 2.2f)); other = L(-.24f, .80f, .10f); }
+        var staff = Frame(hand, level, MathF.Abs(level.Y) > .95f ? ahead : up); var lies = Matrix4x4.CreateRotationY(Dice(seed, 77) * Tau) * Matrix4x4.CreateTranslation(Mud(3, .5f) + new Vector3(0, .01f, 0)); staff = Mixed(lies, staff, armUp); Put(bears == Bears.Spear ? Spear_ : bears == Bears.Stump ? Stump : Fan_, staff);
+        foreach (int s in (int[])[-1, 1])
+        {
+            var shoulder = Vector3.Transform(new Vector3(-s * .215f, .40f, .0f), chest); var to = s > 0 ? hand : other; var d = to - shoulder; float far = MathF.Max(.05f, d.Length()), reach = .56f; if (far > reach) { to = shoulder + d * (reach / far); d = to - shoulder; far = reach; }
+            // Where the elbow is: down and out.
+            const float a = .28f, b = .285f; float x = (a * a - b * b + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, a * a - x * x)); var along = d / far; var pole = right * (s * .55f) - up - ahead * .25f; pole = Vector3.Normalize(pole - along * Vector3.Dot(pole, along)); var elbow = shoulder + along * x + pole * h;
+            var outer = Vector3.Normalize(right * s + pole * .3f); var upper = Hang(shoulder, elbow, outer); var lower = Hang(elbow, to, Vector3.Normalize(outer + up * .6f)); var flat = Matrix4x4.CreateRotationX(1.5f) * Matrix4x4.CreateRotationY(Dice(seed * 3 + s, 78) * Tau);
+            Put(Upper, Mixed(flat * Matrix4x4.CreateTranslation(Mud(5 + s, .7f)), upper, armUp)); Put(Fore_, Mixed(flat * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(Mud(8 + s, .9f)), lower, armUp));
+            // Feet go one after the other. Braced, the left one stands before the right.
+            float swing = MathF.Sin(p.Step + (s > 0 ? 0 : Pi)), lift = MathF.Max(0, MathF.Cos(p.Step + (s > 0 ? 0 : Pi))) * MathF.Min(1, p.Step > 0 ? 1 : 0); var foot = L(s * (.10f + .03f * brace), .09f * lift, (s > 0 ? -.26f : .24f) * brace + .19f * swing * (p.Step > 0 ? 1 : 0)); foot.Y += Ground.Height(foot.X, foot.Z) - p.Feet.Y; var shin = Frame(foot, front + ahead, Vector3.Normalize(Vector3.Lerp(hips - up * .1f, foot + up, .45f) - foot));
+            Put(Shin_, Mixed(Matrix4x4.CreateRotationX(1.45f) * Matrix4x4.CreateRotationY(Dice(seed * 5 + s, 79) * Tau) * Matrix4x4.CreateTranslation(Mud(11 + s, .6f)), shin, legUp));
+        }
+        return new(hat.Translation, Vector3.Transform(new Vector3(0, .25f, 0), chest), staff.Translation, Vector3.Transform(new Vector3(0, 0, bears == Bears.Spear ? Fore : bears == Bears.Fan ? .3f : Short), staff));
+    }
+
+    public void Clear() { foreach (var l in _near) l.Clear(); foreach (var l in _far) l.Clear(); }
+    public void Show(Canvas canvas, string id)
+    {
+        for (int i = 0; i < Kinds * 2; i++) foreach (var (list, from) in ((List<Instance>, Lazy<Mesh[]>[])[])[(_near[i], Near), (_far[i], Far)]) if (list.Count > 0) { Instance[] at = [.. list]; int n = 0; foreach (var mesh in from[i].Value) canvas.Scene.Batches.Add(new(mesh, at) { Id = $"{id}-{i}-{(from == Near ? "near" : "far")}{n++}" }); }
+    }
+
+    public static void Shows()
+    {
+        // Four of them: at ease, braced, the officer, and one who is just coming out of the water.
+        var shape = new RankShape(); Show_("ranks", c =>
+        {
+            shape.Clear(); var z = Vector3.UnitZ; void One(float x, float up, float level, float reach, Bears bears, bool chief, int side, int seed) { var held = shape.Add(new(new(x, 0, 0), z, up, level, reach, 0, 0, 0, z), side, seed, bears, chief, 0, true); c.Lights.Add(LocalLight.Point(held.Heart, new Vector3(.6f, .8f, .1f) * .05f, 1.5f)); }
+            One(-1.6f, 1, 0, 0, Bears.Spear, false, -1, 1); One(-.5f, 1, 1, 0, Bears.Spear, false, 1, 2); One(.6f, 1, 1, 0, Bears.Fan, true, -1, 3); One(1.7f, .5f, 0, 0, Bears.Stump, false, 1, 4); shape.Show(c, "ranks");
+        });
+        static void Show_(string name, Action<Canvas> draw) => MantisProject.Show.Add(name, draw);
+    }
+}

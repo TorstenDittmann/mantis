@@ -13,9 +13,9 @@ internal static class Sheet
 {
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     /// <summary>The cells of the picture, eight in a row: two rows of squares, then two rows half as high. Art/foundry/foundry.cs has the same names in the same order.</summary>
-    private static readonly string[] Cells = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint"];
+    private static readonly string[] Cells = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint", "drywall"];
     /// <summary>Their pictures are so large that the sheet would blur them from close by.</summary>
-    private static readonly HashSet<string> Large = ["clay", "lime", "loam", "granite", "fieldstone", "thatch", "cedar", "hinoki", "smoked", "floor", "tile", "rust", "paint"];
+    private static readonly HashSet<string> Large = ["clay", "lime", "loam", "granite", "fieldstone", "thatch", "cedar", "hinoki", "smoked", "floor", "tile", "rust", "paint", "drywall"];
     private const int Most = 256, Rows = 6, Row = 16, Blank = 31;
     /// <summary>For each look what its material says. Row 0: dirt, edges, moss, wet. 1: kind of cloth, metal, unevenness, relief. 2: colour and how much stays of its own. 3: cell, shift, roughness, glow. 4: metres of a tile. 5: what shines through.</summary>
     private static readonly Atlas Table = new(Most, Rows, new byte[Most * Rows * 4]);

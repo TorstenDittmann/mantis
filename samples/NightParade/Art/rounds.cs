@@ -476,6 +476,19 @@ if (args is ["mikoshi"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["silk", ..])
+{
+    // The silk house: take the threads off and lay them on one of three things, cut them, go on resting, go in at the back, cut in the loft, or stay on the road.
+    int bad = 0; string[] all = ["post", "rack", "roller", "cuts", "stays", "sneaks", "slashes", "by"];
+    foreach (string how in args.Length > 1 ? args[1..] : all)
+    {
+        var w = new ProjectGame { Staged = "silk:" + (how is "by" or "sneaks" ? "road" : "guide") + "@19.5" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.SilkGuide(how); int until = 0; float jump = 0; int limit = how is "cuts" or "stays" or "by" ? 60 * 75 : 60 * 360; var moods = new List<string>();
+        for (int i = 1; i < limit && until == 0; i++) { w.StepCommand(guide.Press(w)); var n = MantisProject.Yokai.Silk.Of(w); if (Environment.GetEnvironmentVariable("EACH") != null && i % 240 == 0) Console.WriteLine($"  {i / 60} s {n.Mood} {MantisProject.Yokai.Silk.In(w.Hunter.Feet):F2} hears {n.Hears:F2} left {n.Left} works {n.Works} offer {w.Offer?.Id}"); if (moods.Count == 0 || moods[^1] != n.Mood.ToString()) moods.Add(n.Mood.ToString()); if (guide.Caught == 0) jump = MathF.Max(jump, Exact.Far(w.Hunter.Feet, w.Hunter.FeetBefore)); var p = MantisProject.Yokai.Silk.In(w.Hunter.Feet); if (w.Fact("silk") != "" && p.Z > 10 || how == "by" && p.X > 13 || how == "stays" && guide.Caught > 0 || how == "rack" && n.Mood == MantisProject.Yokai.Reeling.Dark && p.Z > 10) until = i; }
+        string fact = w.Fact("silk"); bool right = how switch { "post" or "roller" or "sneaks" => fact == "opened" && guide.Caught == 0, "rack" => MantisProject.Yokai.Silk.State(w).Count(c => c == 'o') >= 1 && guide.Caught == 0, "slashes" => fact == "cut", "stays" => guide.Caught == 1 && guide.Most >= 6, "cuts" => fact == "" && w.Fact("silk.cut") == "1", _ => fact == "" && guide.Caught == 0 && guide.Most == 0 } && w.Hunter.Health >= 90 && jump < .5f; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} after {(until > 0 ? until : limit) / 60f:F0} s, {guide.Most} threads, fact '{fact}', bundles {MantisProject.Yokai.Silk.State(w)}, nights {guide.Caught}, she came {guide.Came}, largest step {jump:F2} m, at {MantisProject.Yokai.Silk.In(w.Hunter.Feet):F1}; {string.Join(" ", moods)}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["beans"])
 {
     // Somebody washes beans beside the road to the mill: stand still and turn slowly, turn fast, run after the sound, or walk on.
@@ -501,6 +514,25 @@ if (args is ["whiteout"])
         Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} ends '{end}' after {over / 60} s, {n.Falls} falls, along {MantisProject.Hounds.Vixen.Along(w.Hunter.Feet):F0}, dog {w.Dog.Mood} {Exact.Far(w.Dog.Feet, w.Hunter.Feet):F0} m away, {n.Now}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["marsh", ..])
+{
+    // rounds.cs -- marsh [runs]: the firefly marsh. Somebody who only walks, somebody who looks for the gongs, and fights by players of different skill.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24, wrong = 0, beaten = 0; var lines = new string[runs + 3];
+    Parallel.For(0, runs + 3, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        string how = k switch { 0 => "walk", 1 or 2 => "gong", _ => (k % 3) switch { 0 => "north", 1 => "south", _ => "both" } }; float skill = (k % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f };
+        var w = new ProjectGame { Staged = "marsh:day@" + (k == 2 ? "13" : "21") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.MarshGuide(how, skill, k); var truce = MantisProject.Blade.Truce.Of(w); int woke = 0, falls = 0, over = 0, fights = 0; bool was = false; string lost = ""; var orders = new HashSet<string>(); int back = 0, volleys = 0, closed = 0; string moved = "";
+        while (w.Tick < 60 * 400 && over < 200)
+        {
+            w.StepCommand(guide.Press(w)); var host = truce.Hosts.FirstOrDefault(o => o.Fights); if (host != null) { fights++; orders.Add(host.Order.ToString()); (back, volleys, closed) = (host.Fallbacks, host.Volleys, host.Closed); if (!was) woke++; } was = host != null; if (w.Falls > falls) { falls = w.Falls; lost += $" fell at {w.Tick / 60}s by {w.Hunter.LastBlow}"; } if (falls > 3) break;
+            foreach (var m in truce.Hosts.SelectMany(o => o.Up)) if (!float.IsFinite(m.Feet.X) || MantisProject.Blade.Marsh.Edge(m.Feet.X, m.Feet.Z) > 2) moved = $" {m} stands at {m.Feet}";
+            string n = truce.End(-1), s = truce.End(1); bool done = how switch { "walk" => Vector3.Distance(w.Hunter.Feet, MantisProject.Blade.Marsh.Mound) < 1.5f, "north" => n != "", "south" => s != "", "gong" when k == 2 => truce.Rung[0] > 0, _ => n != "" && s != "" }; if (done) over++;
+        }
+        bool fine = over >= 200 && moved == "" && (how != "walk" || woke == 0) && (how != "gong" || woke == 0 && (k == 2 ? truce.End(-1) == "" : w.Fact("marsh.end") == "called")) || falls > 3; if (falls > 3) Interlocked.Increment(ref beaten); if (!fine) Interlocked.Increment(ref wrong);
+        lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {w.Tick / 60,4}s north '{truce.End(-1)}' south '{truce.End(1)}' woke {woke} fights {fights / 60}s falls {falls} damage {w.Taken:F0} cuts {w.Hits} volleys {volleys} back {back} closed {closed}{lost}{moved} {string.Join(",", orders)}{(fine ? "" : $" you {w.Hunter.Feet:F1} {w.Hunter.Act} offer {w.Offer?.Id} {truce[-1]} | {truce[1]} | {string.Join(", ", truce.Hosts.SelectMany(o => o.Up))}")}";
+    });
+    foreach (string line in lines) Console.WriteLine(line); Console.WriteLine($"{beaten} of {runs} gave up after four falls"); if (runs > 9 && beaten * 3 > runs) wrong++; Console.WriteLine(wrong == 0 ? "The marsh is as it should be." : $"{wrong} WRONG"); return wrong;
 }
 if (args is ["coldfire"])
 {

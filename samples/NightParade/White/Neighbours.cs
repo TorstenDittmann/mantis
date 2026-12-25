@@ -14,6 +14,8 @@ internal static class Neighbours
     public static (string? Text, float Since) Says(ProjectGame w, string who) => Games.TryGetValue(w, out var n) && n.Who == who && w.VoiceTicks > 0 && w.Voice == n.Text ? (n.Text, (w.Tick - n.At) / 60f) : (null, 0);
 
     private static Vector3 Mouth(ProjectGame w, string id) { if (id == "sen") return Glass.Mouth; var s = Tokowa.Where(w, id); return s.Feet + s.Ahead * .14f + new Vector3(0, s.Sits ? .86f : 1.36f, 0); }
+    internal static Vector3? Voice(ProjectGame w, string text) { if (Exact.Far(w.Hunter.Feet, Isle.Of("tokowa").At) > 60) return null; foreach (var (name, id) in Names) if (text.Contains("says " + name)) return Mouth(w, id); return null; }
+    private static readonly (string, string)[] Names = [("Sen", "sen"), ("Umeno", "umeno"), ("Kyubei", "kyubei"), ("Kume", "kume"), ("Denzo", "denzo")];
     private static readonly Dictionary<string, string> Called = new() { ["sen"] = "Talk to the woman before the mirror", ["umeno"] = "Talk to the woman who sews", ["kyubei"] = "Talk to the man who carves", ["kume"] = "Talk to the woman who sweeps", ["denzo"] = "Talk to the man at the kettle" };
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
