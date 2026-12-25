@@ -31,6 +31,7 @@ float sewn(vec3 p, float paint) {
 #endif
 
 void surface(inout Surface s, SurfaceInput i) {
+    s.alpha = 1.;
     vec3 n = normalize(i.normal); vec3 p = vec3(i.uv.x, i.color.a - .5, i.uv.y); float open = clamp(i.color.r, 0., 1.), bend = i.color.g * 2. - 1., paint = i.color.b;
     float broad = cloud3(p * 14.), fine = cloud3(p * 70. + 5.), edge = clamp(bend * 2.2, 0., 1.), hollow = clamp(-bend * 2.4, 0., 1.), facing = clamp(dot(n, i.view), 0., 1.), height = 1.; vec3 bumped = n, color; float rough; s.metallic = 0.; s.scatter = vec3(0.); s.translucency = vec3(0.);
 #if defined(MATERIAL_CLOTH) || defined(MATERIAL_SKIN)
