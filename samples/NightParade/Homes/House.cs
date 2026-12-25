@@ -10,27 +10,24 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public float Plain = float.PositiveInfinity;
     /// <summary>From this distance on all its looks lie on one picture, so that it is one mesh instead of one for each look. Its shadow always is, when it has a plain copy.</summary>
     public float Joined = radius + 20;
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _plain, _joined;
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _whole;
+    // Places that are still far away are made beside the game, so each copy is behind one reference, and all behind one lock.
+    private sealed record Copy((Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Meshes);
+    private Copy? _plain, _joined, _whole, _made;
+    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Once(ref Copy? copy, string what, bool coarse, bool far, bool casts)
+    {
+        if (Volatile.Read(ref copy) is { } was) return was.Meshes;
+        lock (this)
+        {
+            if (copy is { } now) return now.Meshes; Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); Volatile.Write(ref copy, ready);
+            if (Show.Stage != null) Console.Error.WriteLine($"{id}, {what}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Meshes.Shell.Length + ready.Meshes.Fine.Length + ready.Meshes.Inside.Length} draws"); return ready.Meshes;
+        }
+    }
     /// <summary>For things without a plain copy: the same shapes as close by, in one mesh.</summary>
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Whole { get { if (_whole is { } ready) return ready; Maker shell = new(), fine = new(), inside = new(); build(shell, fine, inside); _whole = ready = (shell.Done(true, Throws), fine.Done(true, Throws), inside.Done(true, Throws)); return ready; } }
+    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Whole => Once(ref _whole, "joined", false, true, Throws);
     /// <summary>The plain copy for the shadow and for afar.</summary>
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Simple
-    {
-        get
-        {
-            if (_joined is { } ready) return ready; Maker shell = new() { Coarse = true }, fine = new() { Coarse = true }, inside = new() { Coarse = true }; build(shell, fine, inside); _joined = ready = (shell.Done(true), fine.Done(true), inside.Done(true)); return ready;
-        }
-    }
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Looks
-    {
-        get
-        {
-            if (_plain is { } ready) return ready; Maker shell = new() { Coarse = true }, fine = new() { Coarse = true }, inside = new() { Coarse = true }; build(shell, fine, inside); _plain = ready = (shell.Done(), fine.Done(), inside.Done());
-            if (Show.Stage != null) Console.Error.WriteLine($"{id}: {shell.Triangles / 1000}k triangles in the plain copy, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside"); return ready;
-        }
-    }
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _made;
+    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Simple => Once(ref _joined, "plain and joined", true, true, true);
+    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Looks => Once(ref _plain, "plain", true, false, true);
+    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made => Once(ref _made, "whole", false, false, Throws && Plain == float.PositiveInfinity);
     /// <summary>The maps of the sun that it is drawn into, a bit for each, from the nearest to the furthest. What is low or small is not missed in the far ones.</summary>
     public int Casts { get; init; } = Batch.AllCascades;
     /// <summary>Whether it throws shadows itself. What does not is made of fewer meshes.</summary>
@@ -39,19 +36,12 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public int Layers { get; init; } = 1;
     /// <summary>The layer of its fine things, when they shall stay out of the mirror inside the room. Zero for the layer of the house.</summary>
     public int FineLayer { get; init; }
-    private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made
-    {
-        get
-        {
-            if (_made is { } ready) return ready;
-            Maker shell = new(), fine = new(), inside = new(); build(shell, fine, inside); bool casts = Throws && Plain == float.PositiveInfinity; _made = ready = (shell.Done(false, casts), fine.Done(false, casts), inside.Done(false, casts));
-            if (Show.Stage != null) Console.Error.WriteLine($"{id}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Item1.Length + ready.Item2.Length + ready.Item3.Length} draws");
-            return ready;
-        }
-    }
-
     /// <summary>Makes one of its parts that is still missing, so that a place can be made in steps while one is far away. False when nothing is missing.</summary>
-    public bool Ahead() { if (Plain < float.PositiveInfinity && _joined == null) { _ = Simple; return true; } if (_made == null) { _ = Made; return true; } return false; }
+    public bool Ahead()
+    {
+        bool copied = Plain < float.PositiveInfinity; if (copied && _joined == null) { _ = Simple; return true; } if (copied && _plain == null && Joined > radius + 2) { _ = Looks; return true; }
+        if (!copied && _whole == null && Joined < float.PositiveInfinity) { _ = Whole; return true; } if (_made == null && (copied || Joined > 0)) { _ = Made; return true; } return false;
+    }
 
     /// <summary>Many of it at once, each with its own light, for lanterns and other small things. They throw no shadow.</summary>
     public void Many(Canvas canvas, Instance[] at, string name) { if (at.Length > 0) foreach (var (mesh, i) in Made.Shell.Select((m, i) => (m, i))) canvas.Scene.Batches.Add(new(mesh, at) { Passes = RenderPass.Color, Layers = Layers, Id = $"home-{id}-{name}-shell{i}" }); }
@@ -82,13 +72,13 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
 internal sealed class Draft<T>(Func<T> make)
 {
     private WeakReference? _made;
-    public T Value { get { if (_made?.Target is T ready) return ready; object value = make()!; _made = new(value); Drafts.Keep(value); return (T)value; } }
+    public T Value { get { lock (this) { if (_made?.Target is T ready) return ready; object value = make()!; _made = new(value); Drafts.Keep(value); return (T)value; } } }
 }
 
 internal static class Drafts
 {
-    private static readonly object?[] Last = new object?[3]; private static int _next;
-    public static void Keep(object made) { Last[_next] = made; _next = (_next + 1) % Last.Length; }
-    /// <summary>The place is far away.</summary>
-    public static void Clear() => Array.Clear(Last);
+    private static readonly object?[] Last = new object?[3]; private static int _next; private static long _since;
+    public static void Keep(object made) { lock (Last) { Last[_next] = made; _next = (_next + 1) % Last.Length; _since = Environment.TickCount64; } }
+    /// <summary>The place is far away. What was made in the last seconds stays, since another place may be in the making.</summary>
+    public static void Clear() { if (Last[0] != null && Environment.TickCount64 - Volatile.Read(ref _since) > 5000) lock (Last) Array.Clear(Last); }
 }

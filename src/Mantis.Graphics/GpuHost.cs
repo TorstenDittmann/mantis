@@ -278,7 +278,10 @@ public partial class GpuHost : IDisposable
         // Every pass of a temporal frame, the light clusters included, sees the jittered camera. The cascades
         // are fitted to the unjittered camera the game culled with, so their maps can stay cached.
         var fitCamera = scene.ViewProjection;
-        _lod = LodProjection.Create(fitCamera, RenderWidth, RenderHeight, scene.LodPixelError);
+        // A picture that several frames build at the output's size shows the detail of that size.
+        bool larger = Upscales(scene);
+        _sharp = scene.Lighting.HasValue && scene.Temporal is { Upscale: true };
+        _lod = LodProjection.Create(fitCamera, larger ? Width : RenderWidth, larger ? Height : RenderHeight, scene.LodPixelError);
         var unjittered = BeginTemporal(plan, scene);
         bool submittedFrame = false;
         try
@@ -697,7 +700,7 @@ public partial class GpuHost : IDisposable
             var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) : default;
             // Live reflections draw with the programs that the main camera needs anyway.
             if (_liveBit != 0) unused &= MainUnused(required);
-            _variant = lit && !shadow ? new(unused, MovingSunDepth) : default;
+            _variant = lit && !shadow ? new(unused, MovingSunDepth, Sharp: _sharp) : default;
             var pipeline = Specialized(required switch
             {
                 RenderPass.Shadow => _shadowPipeline,
@@ -898,7 +901,9 @@ public partial class GpuHost : IDisposable
             // The caller's program for plain meshes is already a copy made for this frame.
             nint general = (lightmapped || ownLight != 0) && wanted == pipeline
                 ? required == RenderPass.Transparent ? _litAlphaPipeline : _litPipeline : wanted;
-            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight);
+            // Cutouts have the same holes in every pass of the camera.
+            bool sharp = _sharp && camera && maps != null;
+            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, sharp: sharp);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -1002,7 +1007,7 @@ public partial class GpuHost : IDisposable
                 {
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
-                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight));
+                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp));
                     bindings[1].Offset += indirect.FadeOffset * 80;
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;

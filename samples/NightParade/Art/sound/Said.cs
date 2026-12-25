@@ -16,7 +16,7 @@ static class Said
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + gap).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + gap);
                 x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), "satori" => Before(x), "drowned" => Borrowed(x, d), _ => x }; return new Stereo(x, x);
-            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "satori" or "guest" ? -22 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
+            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "satori" or "guest" ? -22 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : $"{line["how"]}".StartsWith("loud") ? -18 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
         }
     }
 

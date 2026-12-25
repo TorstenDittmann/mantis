@@ -36,7 +36,7 @@ internal enum UnusedFeatures
 public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
-    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false)
+    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false, bool Sharp = false)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -64,6 +64,7 @@ public partial class GpuHost
         if (variant.LayeredSun) names = names.Append("MovingSunShadows");
         if (variant.Lightmap) names = names.Append("Lightmap");
         if (variant.Dissolve) names = names.Append("Dissolve");
+        if (variant.Sharp) names = names.Append("SharpTextures");
         string kept = string.Join(" + ", names);
         return kept.Length == 0 ? "no features" : kept;
     }
@@ -107,6 +108,45 @@ public partial class GpuHost
             return $"const {m.Groups[2].Value}: bool = {(off ? "true" : "false")};";
         });
         return Encoding.UTF8.GetBytes(text);
+    }
+
+    // A world that several frames build at a larger size needs the texture detail of that size, or maps look soft and cutouts
+    // such as hair lose their thin parts. The programs of such a scene read finer levels at any scale, so a new scale needs
+    // no new program. Prepared materials get it too without another preparation.
+    private const string SharpBias = "-.8f";
+    private static readonly Regex MaterialTap = new(@"\btextureSample\(\s*(?!shadowMap|localShadowMap|refractionColor|sceneDepth|previousDepth|reflectionHistory|environmentMap|ambientOcclusion|localLightData)");
+    private bool _sharp;
+
+    internal static byte[] SharpenTextures(byte[] code)
+    {
+        string text = Encoding.UTF8.GetString(code);
+        var built = new StringBuilder(text.Length + 256);
+        int from = 0;
+        // Where the taps that are open end, innermost last. One can stand inside the coordinates of another.
+        var ends = new PriorityQueue<int, int>();
+        foreach (Match tap in MaterialTap.Matches(text))
+        {
+            int open = tap.Index + "textureSample".Length, depth = 0, end = open;
+            for (; end < text.Length; end++)
+                if (text[end] == '(') depth++;
+                else if (text[end] == ')' && --depth == 0) break;
+            CloseBefore(tap.Index);
+            built.Append(text, from, open - from).Append("Bias");
+            from = open;
+            ends.Enqueue(end, end);
+        }
+        CloseBefore(text.Length);
+        return Encoding.UTF8.GetBytes(built.Append(text, from, text.Length - from).ToString());
+
+        void CloseBefore(int at)
+        {
+            while (ends.TryPeek(out int end, out _) && end < at)
+            {
+                ends.Dequeue();
+                built.Append(text.AsSpan(from, end - from).TrimEnd([',', ' ', '\n', '\r', '\t'])).Append(", " + SharpBias);
+                from = end;
+            }
+        }
     }
 
     // Mirror the runtime checks in lit.frag on the fragment block this pass pushes. See FragmentUniforms.
@@ -163,9 +203,10 @@ public partial class GpuHost
     // Lightmapped batches bring two more vertex attributes, so they need their own vertex stage.
     // Depth and motion programs only have a copy for instances that dissolve.
     private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false,
-        UnusedFeatures keep = UnusedFeatures.None)
+        UnusedFeatures keep = UnusedFeatures.None, bool sharp = false)
     {
         var variant = (depth ? default : _variant) with { Lightmap = lightmap, Dissolve = dissolve };
+        if (sharp) variant = variant with { Sharp = true };
         variant = variant with { Unused = variant.Unused & ~keep };
         if (variant == default) return pipeline;
         if (!_specializable.TryGetValue(pipeline, out var create))

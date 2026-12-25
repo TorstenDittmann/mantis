@@ -13,7 +13,8 @@ internal sealed class Look(string name, Wear wear, float scale = 1, bool round =
     public Func<ShaderMaterial>? Own { get; init; }
     public string Name => name; public Wear Wear => wear; public float Scale => scale; public bool Round => round;
     private ShaderMaterial? _made;
-    public Mesh On(Vertex[] points, uint[] corners) => Plain is { } plain ? new(points, corners) { Material = plain } : new(points, corners) { Shading = _made ??= Own != null ? Own() : round ? Matter.Round(name, wear, scale) : Matter.Of(name, wear, scale) };
+    private ShaderMaterial Shading { get { lock (this) return _made ??= Own != null ? Own() : round ? Matter.Round(name, wear, scale) : Matter.Of(name, wear, scale); } }
+    public Mesh On(Vertex[] points, uint[] corners) => Plain is { } plain ? new(points, corners) { Material = plain } : new(points, corners) { Shading = Shading };
 }
 
 /// <summary>
