@@ -20,13 +20,15 @@ public sealed partial class ProjectGame : MenuGame
     public override GameProfile Profile { get; } = new("night-parade-hunt", version: 1);
     protected override string[] Controls =>
     [
-        "W A S D | Move. [run] runs, [low] goes low and quiet",
+        "[move] | Walk",
+        "[run] [low] | Run, or go low and quiet: held down, or a tap",
         "[fire] | Cut. The way you move is the way you cut. Hold it for a heavy one",
         "[guard] | Guard. In the last moment it turns the blow away",
         "[step] | Step aside",
         "[dog] | The dog. It finds the trail and holds the beast",
         "[look] | Look closer, talk, take, pet the dog",
         "[scroll] | The scroll with the names. In a fight it lets a picture out",
+        "[lamp] [bow] | The lantern: a tap, or held up. The hunters' bow",
         "[charm] [rope] | Paper charm, bell rope"
     ];
     public override Replay<PlayerCommand> CommandReplay => Pilot.Recorded;
@@ -89,7 +91,9 @@ public sealed partial class ProjectGame : MenuGame
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
-        Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
+        // Versions before the 25th of December wrote the litter for whoever stopped at the painted page. The first hunt is behind them all the same.
+        var check = saved?["check"] as JsonObject; if (!Again && (int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 6.1f);
+        Set(check ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
@@ -124,6 +128,7 @@ public sealed partial class ProjectGame : MenuGame
 
     private void Set(JsonObject from)
     {
+        _grip.Loose();
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
@@ -176,13 +181,14 @@ public sealed partial class ProjectGame : MenuGame
 
     // ---------------------------------------------------------------- one tick
 
+    private readonly Grip _grip = new();
     protected override void Play(PlayerCommand input)
     {
         _heard.Clear(); Told.Clear();
         if (LineTicks > 0) LineTicks--;
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
-        var look = Look(input);
+        var look = Look(input); input = _grip.Take(input, Reading);
         Paint();
         // The press that rolls it up belongs to the scroll, or the same press would open it again.
         bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
