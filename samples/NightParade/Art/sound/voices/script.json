@@ -55,6 +55,24 @@
   "text": "“You have no hair to comb,” she says. “So you want to ask something.”"
  },
  {
+  "id": "1f0cb9b7",
+  "who": "?",
+  "says": "No salt. You do not like it.",
+  "text": "“No salt,” she says. “You do not like it.”"
+ },
+ {
+  "id": "1d5442d3",
+  "who": "?",
+  "says": "My neck is cold in the morning. Nobody can tell me why, and everybody tells me everything.",
+  "text": "“My neck is cold in the morning,” she says. “Nobody can tell me why, and everybody tells me everything.”"
+ },
+ {
+  "id": "3631fd11",
+  "who": "?",
+  "says": "I dream of windows. Stupid dreams. Everybody is asleep.",
+  "text": "“I dream of windows,” she says. “Stupid dreams. Everybody is asleep.”"
+ },
+ {
   "id": "021896e7",
   "who": "otama",
   "says": "I slept. I know nothing today. What does one talk about?",
@@ -819,6 +837,72 @@
   "who": "kappa",
   "says": "Then I shall turn the wheel for her, and he shall say thank you. Every evening.",
   "text": "You fill its head again with both hands. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”"
+ },
+ {
+  "id": "109ce03c",
+  "who": "?",
+  "says": "He counts the rice again. He counts it every night.",
+  "text": "“He counts the rice again. He counts it every night.”"
+ },
+ {
+  "id": "c8bc9b2c",
+  "who": "?",
+  "says": "No.",
+  "text": "“No,” she says. She looks at the cloth for a long time."
+ },
+ {
+  "id": "5a7b849c",
+  "who": "?",
+  "says": "Is that why I know about the headman?",
+  "text": "“Is that why I know about the headman?”"
+ },
+ {
+  "id": "10f99a94",
+  "who": "?",
+  "says": "You look at me as if I had something on my face.",
+  "text": "“You look at me as if I had something on my face.”"
+ },
+ {
+  "id": "68e6dfea",
+  "who": "?",
+  "says": "Otama. She knows a great deal, that woman.",
+  "text": "“Otama,” he reads. “She knows a great deal, that woman.”"
+ },
+ {
+  "id": "463bd3ca",
+  "who": "?",
+  "says": "The wind.",
+  "text": "“The wind,” he reads, and pays. The wind cannot complain."
+ },
+ {
+  "id": "a76cae74",
+  "who": "otama",
+  "says": "My throat. I must have sung in my sleep.",
+  "text": "“My throat,” says Otama. “I must have sung in my sleep.”"
+ },
+ {
+  "id": "c9c195b8",
+  "who": "otama",
+  "says": "I dreamed I was locked out. I knocked with my forehead.",
+  "text": "“I dreamed I was locked out,” says Otama. “I knocked with my forehead.”"
+ },
+ {
+  "id": "e513ec07",
+  "who": "otama",
+  "says": "I dream of windows. Stupid dreams. Everybody is asleep.",
+  "text": "“I dream of windows,” says Otama. “Stupid dreams. Everybody is asleep.”"
+ },
+ {
+  "id": "c64fccd5",
+  "who": "?",
+  "says": "Otama",
+  "text": "Write on the strip: “Otama”"
+ },
+ {
+  "id": "a6b0ef58",
+  "who": "?",
+  "says": "The wind",
+  "text": "Write on the strip: “The wind”"
  },
  {
   "id": "c098c8e6",

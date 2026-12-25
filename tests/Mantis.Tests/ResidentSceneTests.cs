@@ -130,6 +130,50 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void APageWithNothingToShowIsKnownBeforeItDraws()
+    {
+        var random = new Random(3);
+        var box = new BatchBounds(new(-1, 0, -1), new(1, 4, 1));
+        float[] errors = [0, .03f, .12f, float.PositiveInfinity];
+        int empty = 0, shown = 0;
+        for (int round = 0; round < 300; round++)
+        {
+            var plants = new Instance[150];
+            var reaches = new float[plants.Length];
+            var middle = new Vector3(random.NextSingle() * 200 - 100, 0, random.NextSingle() * 200 - 100);
+            for (int i = 0; i < plants.Length; i++)
+            {
+                plants[i] = new(Matrix4x4.CreateScale(.5f + random.NextSingle()) * Matrix4x4.CreateRotationY(random.NextSingle() * 6)
+                    * Matrix4x4.CreateTranslation(middle + new Vector3(random.NextSingle() * 30, random.NextSingle() * 3, random.NextSingle() * 30)), Vector4.One);
+                reaches[i] = 60 + 60 * random.NextSingle();
+            }
+            var eye = new Vector3(0, 2, 0);
+            float turn = random.NextSingle() * 6;
+            var view = Matrix4x4.CreateLookAt(eye, eye + new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)), Vector3.UnitY)
+                * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.6f, .1f, 300);
+            var lod = LodProjection.Create(view, 1280, 800, 1);
+            for (int level = 0; level < 3; level++)
+            {
+                var world = new ResidentScene { RefineVertexBounds = true };
+                world.Add(new Batch(Geometry.Cube, plants), [ResidentRange.Detail(box, errors[level], errors[level + 1], perInstance: true) with { Blend = true }],
+                    reaches, blend: true);
+                var scene = new Scene { Lighting = new Lighting() };
+                world.AppendTo(scene);
+                var page = scene.Batches[0].Resident!;
+                bool any = false;
+                foreach (var block in page.Blocks[..page.BlockCount])
+                    for (int i = block.First; i < block.First + block.Count; i++)
+                        any |= Geometry.Visible(block.Min, block.Max, view) && page.InRange(block, eye, lod, i, blend: true);
+                bool may = page.MayShow(view, eye, lod);
+                Assert.True(may || !any, $"round {round}, level {level}");
+                if (may) shown++;
+                else if (Geometry.Visible(page.Bounds.Min, page.Bounds.Max, view)) empty++;
+            }
+        }
+        Assert.True(empty > 50 && shown > 50, $"{empty} left out, {shown} drawn");
+    }
+
+    [Fact]
     public void PickingSkipsInactiveCameraRanges()
     {
         var world = new ResidentScene();

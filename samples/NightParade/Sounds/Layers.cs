@@ -83,6 +83,7 @@ internal static class Layers
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
         On("knock", new Layer("bar_knock", .7f, 2, 40), new Layer("bar_knock", .55f, 2, 40) { After = .34f }, new Layer("bar_knock", .75f, 2, 40) { After = .72f });
+        On("cloth", new Layer("cloth", .7f, 1.5f, 10));
         On("old-laugh", new Layer("old_laugh", .8f, 2, 18) { Dull = 1200, Vary = .02f, Hush = .5f });
         On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
         On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
@@ -120,7 +121,7 @@ internal static class Layers
 // It is heard over nothing, with an edge that says from where. See Winds in Hearing.
         On("branch", new Layer("bough", 1, 26, 90) { Priority = 5, Vary = .04f, Dry = true, Clear = true, Dull = 9000 });
         On("foot-small", new Layer("foot_small", .8f, 1.8f, 16) { Vary = .05f }); On("stair", new Layer("stair", .9f, 2, 22) { Vary = .03f }); On("lap", new Layer("lap", .8f, 1.6f, 14) { Vary = .03f });
-        On("parade-far", new Layer("parade_far", .9f, 6, 60) { Vary = 0, Priority = 4, Hush = .5f });
+        On("parade-far", new Layer("parade_far", .9f, 40, 600) { Vary = 0, Priority = 4, Hush = .5f });
         On("blow", new Layer("blow", .7f, 1.2f, 14)); On("kindle", new Layer("blow", .7f) { Close = true }, new Layer("embers", .6f, 1.5f, 16) { After = .25f });
         // ---- The lantern
         On("ring-flap", new Layer("ring_flap", .8f, 2.5f, 34) { Rest = .28f }); On("ring-stretch", new Layer("ring_stretch", .9f, 3, 40)); On("ring-laugh", new Layer("ring_laugh", 1, 5, 80) { Vary = .1f, Hush = .4f, Priority = 3 });

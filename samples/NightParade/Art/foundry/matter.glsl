@@ -44,8 +44,10 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // How sharply the shape bends here. Hands and wind take the edge first.
     vec3 nx = dFdx(n), ny = dFdy(n); float edge = clamp((dot(nx, px) + dot(ny, py)) / max(dot(px, px) + dot(py, py), 1e-9) * .010, 0., 1.);
-    float worn = state.y * smoothstep(.25, .75, edge + .45 * (high - .5) + .35 * (cloud(at.xz * 7. + at.y * 5.) - .5)) * step(.02, edge + state.y - .6);
-    color = mix(color, color * 1.55 + .02, worn); rough = mix(rough, upon.z > .5 ? .30 : rough * .85, worn);
+    float worn = state.y * smoothstep(.25, .75, edge + .45 * (high - .5) + .35 * (cloud(at.xz * 7. + at.y * 5.) - .5)
+        // Close to the eye a worn place frays: small chips along its rim, in directions of their own.
+        + .30 * near * (cloud(mat2(.80, .60, -.60, .80) * at.xz * 46. + at.y * 37.) - .5) + .14 * near * (noise2(mat2(.45, .89, -.89, .45) * at.xz * 210. + at.y * 170.) - .5)) * step(.02, edge + state.y - .6);
+    float rim = worn / max(state.y, .01); rim = 4. * rim * (1. - rim) * near; color = mix(color, color * 1.55 + .02, worn); color *= 1. + .22 * rim; rough = mix(rough, upon.z > .5 ? .30 : rough * .85, worn);
     // Dirt and soot sit where nobody wipes.
     float dirt = state.x * clamp(1.25 * (1. - hollow) + .55 * smoothstep(.45, .8, cloud(at.xz * 2.3 + at.y * 3. + 40.)), 0., 1.);
     color = mix(color, vec3(.030, .025, .019), dirt * .8); rough = mix(rough, .9, dirt * .8);
@@ -63,8 +65,10 @@ void surface(inout Surface s, SurfaceInput i) {
         bend = mix(bend, vec3(tuft - .5, 0., noise2(at.zx * 230. + at.y * 210.) - .5) * 1.1, moss * .8);
     }
 
+    // A round edge thinner than a pixel would sparkle in dots. Its shine is spread over the pixel instead.
+    float turns = min(.5 * (dot(nx, nx) + dot(ny, ny)), .22); rough = sqrt(sqrt(rough * rough * rough * rough + turns));
     s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z); s.alpha = 1.;
     // Thick clouds and long fibres of paper let less light through.
-    if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.2, .45, smoothstep(.15, .95, high)) * mix(1., .55, dirt);
+    if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.03, .68, smoothstep(.15, .95, high)) * mix(1., .55, dirt);
     if (upon.x > .5) s.translucency *= mix(1.25, .30, smoothstep(.15, .95, high)) * mix(1., .8, dirt);
 }
