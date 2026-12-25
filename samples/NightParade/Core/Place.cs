@@ -9,6 +9,8 @@ internal sealed record Handle(string Id, Vector3 At, string Text, Action<Project
     /// <summary>How far away the eyes may be.</summary>
     public float Reach { get; init; } = 2.3f;
     public Func<ProjectGame, bool>? When { get; init; }
+    /// <summary>The hands also reach it in the middle of a fight.</summary>
+    public bool Fights { get; init; }
 }
 
 /// <summary>What a place puts on the land: solid blocks, posts, and things to use. Points are metres east, up and south of its middle.</summary>

@@ -133,7 +133,9 @@ internal static class Isle
         if (r < 520)
         {
             float t = Math.Clamp((480 - r) / 410, 0, 1), spur = MathF.Abs(SeededNoise.Value(new Vector2(way.X * 4.2f + 30 + r * .004f, way.Z * 4.2f), 28) - .5f) * 2, jag = 1 - 2 * MathF.Abs(Noise(x, z, 95, 27)), wild = Smooth(24, 80, Planned(p));
-            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + MathF.Abs(Noise(x, z, 33, 29)) * 34 * t);
+            // In the middle every direction meets, so spurs begin some way out.
+            spur = Mix(.4f, spur, Smooth(30, 130, r));
+            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + MathF.Abs(Noise(x, z, 33, 29)) * 34 * t * Smooth(40, 150, r));
         }
         // The ridge of a hundred lights stands over the woods, or nobody would see the town from it. To the west it falls away at once.
         float rx = x + 60, rz = z + 292, near = rx * rx / (rx < 0 ? 95 * 95 : 60 * 60) + rz * rz / (80 * 80);

@@ -73,7 +73,7 @@ internal sealed partial class Ape
         if (_game.Fire)
         {
             // In the light it does not come down by itself. It throws, and after three it looks for another tree.
-            if (Ticks % 104 == 22) _game.Cue("grunt", Head);
+            if (Ticks % 104 == 22) { _game.Cue("grunt", Head); _game.Teach("throw"); }
             if (Ticks % 104 == 70) { Blows++; Hurl(1); _thrown++; }
             if (_thrown >= 3 && Ticks % 104 == 100) { _thrown = 0; Shift(); }
             return;
