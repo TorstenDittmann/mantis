@@ -70,6 +70,12 @@ public readonly record struct ColorGrading(float Temperature = 0, float Tint = 0
     /// <summary>Multiplier on the highlights per channel. One by default.</summary>
     public Vector3 Gain { get; init; } = Vector3.One;
 
+    /// <summary>
+    /// How far dark colors keep their hue, from 0 to 1. The tone curve maps each channel on its own, and its toe makes dark
+    /// warm colors almost pure red. Zero by default.
+    /// </summary>
+    public float DarkHue { get; init; }
+
     /// <summary>A neutral grade.</summary>
     public ColorGrading() : this(0, 0, 1, 1) { }
 
@@ -79,6 +85,7 @@ public readonly record struct ColorGrading(float Temperature = 0, float Tint = 0
             throw new ArgumentOutOfRangeException(nameof(Temperature), "Expected temperature and tint in [-1, 1].");
         if (!(Contrast is >= 0 and <= 4) || !(Saturation is >= 0 and <= 4))
             throw new ArgumentOutOfRangeException(nameof(Contrast), "Expected contrast and saturation in [0, 4].");
+        if (!(DarkHue is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(DarkHue), "Expected a dark hue in [0, 1].");
         if (!InRange(Lift, -1, 1)) throw new ArgumentOutOfRangeException(nameof(Lift), "Expected lift in [-1, 1].");
         if (!InRange(Gamma, .1f, 10)) throw new ArgumentOutOfRangeException(nameof(Gamma), "Expected gamma in [0.1, 10].");
         if (!InRange(Gain, 0, 4)) throw new ArgumentOutOfRangeException(nameof(Gain), "Expected gain in [0, 4].");
@@ -252,7 +259,7 @@ public static class PostEffectData
         Write(data, 0, balance, g.Contrast);
         Write(data, 4, g.Lift, g.Saturation);
         Write(data, 8, g.Gamma, grading.HasValue ? 1 : 0);
-        Write(data, 12, g.Gain, 0);
+        Write(data, 12, g.Gain, g.DarkHue);
     }
 
     /// <summary>

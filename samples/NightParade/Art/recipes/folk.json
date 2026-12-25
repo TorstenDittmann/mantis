@@ -1,0 +1,347 @@
+{
+  "make": {
+    "folk/oyuki_head.glb": "folk/folk.cs",
+    "folk/oyuki_head_mid.glb": "folk/folk.cs",
+    "folk/oyuki_head_far.glb": "folk/folk.cs",
+    "folk/oyuki_hair.glb": "folk/folk.cs",
+    "folk/oyuki_face_color.png": "folk/folk.cs",
+    "folk/oyuki_face_facts.png": "folk/folk.cs",
+    "folk/oyuki_seat_mid.glb": "folk/folk.cs",
+    "folk/oyuki_seat_far.glb": "folk/folk.cs",
+    "folk/oyuki_seat.glb": "folk/folk.cs",
+    "folk/oyuki_tail.glb": "folk/folk.cs",
+    "folk/chiyo_head.glb": "folk/folk.cs",
+    "folk/chiyo_head_mid.glb": "folk/folk.cs",
+    "folk/chiyo_head_far.glb": "folk/folk.cs",
+    "folk/chiyo_hair.glb": "folk/folk.cs",
+    "folk/chiyo_face_color.png": "folk/folk.cs",
+    "folk/chiyo_face_facts.png": "folk/folk.cs",
+    "folk/tadasuke_head.glb": "folk/folk.cs",
+    "folk/tadasuke_head_mid.glb": "folk/folk.cs",
+    "folk/tadasuke_head_far.glb": "folk/folk.cs",
+    "folk/tadasuke_hair.glb": "folk/folk.cs",
+    "folk/tadasuke_face_color.png": "folk/folk.cs",
+    "folk/tadasuke_face_facts.png": "folk/folk.cs",
+    "folk/genzo_head.glb": "folk/folk.cs",
+    "folk/genzo_head_mid.glb": "folk/folk.cs",
+    "folk/genzo_head_far.glb": "folk/folk.cs",
+    "folk/genzo_hair.glb": "folk/folk.cs",
+    "folk/genzo_face_color.png": "folk/folk.cs",
+    "folk/genzo_face_facts.png": "folk/folk.cs",
+    "folk/otama_head.glb": "folk/folk.cs",
+    "folk/otama_head_mid.glb": "folk/folk.cs",
+    "folk/otama_head_far.glb": "folk/folk.cs",
+    "folk/otama_hair.glb": "folk/folk.cs",
+    "folk/otama_face_color.png": "folk/folk.cs",
+    "folk/otama_face_facts.png": "folk/folk.cs",
+    "folk/suma_head.glb": "folk/folk.cs",
+    "folk/suma_head_mid.glb": "folk/folk.cs",
+    "folk/suma_head_far.glb": "folk/folk.cs",
+    "folk/suma_hair.glb": "folk/folk.cs",
+    "folk/suma_face_color.png": "folk/folk.cs",
+    "folk/suma_face_facts.png": "folk/folk.cs",
+    "folk/jinbei_head.glb": "folk/folk.cs",
+    "folk/jinbei_head_mid.glb": "folk/folk.cs",
+    "folk/jinbei_head_far.glb": "folk/folk.cs",
+    "folk/jinbei_hair.glb": "folk/folk.cs",
+    "folk/jinbei_face_color.png": "folk/folk.cs",
+    "folk/jinbei_face_facts.png": "folk/folk.cs",
+    "folk/kichi_head.glb": "folk/folk.cs",
+    "folk/kichi_head_mid.glb": "folk/folk.cs",
+    "folk/kichi_head_far.glb": "folk/folk.cs",
+    "folk/kichi_hair.glb": "folk/folk.cs",
+    "folk/kichi_face_color.png": "folk/folk.cs",
+    "folk/kichi_face_facts.png": "folk/folk.cs",
+    "folk/gonta_head.glb": "folk/folk.cs",
+    "folk/gonta_head_mid.glb": "folk/folk.cs",
+    "folk/gonta_head_far.glb": "folk/folk.cs",
+    "folk/gonta_hair.glb": "folk/folk.cs",
+    "folk/gonta_face_color.png": "folk/folk.cs",
+    "folk/gonta_face_facts.png": "folk/folk.cs",
+    "folk/sada_head.glb": "folk/folk.cs",
+    "folk/sada_head_mid.glb": "folk/folk.cs",
+    "folk/sada_head_far.glb": "folk/folk.cs",
+    "folk/sada_hair.glb": "folk/folk.cs",
+    "folk/sada_face_color.png": "folk/folk.cs",
+    "folk/sada_face_facts.png": "folk/folk.cs",
+    "folk/wife_head.glb": "folk/folk.cs",
+    "folk/wife_head_mid.glb": "folk/folk.cs",
+    "folk/wife_head_far.glb": "folk/folk.cs",
+    "folk/wife_hair.glb": "folk/folk.cs",
+    "folk/wife_face_color.png": "folk/folk.cs",
+    "folk/wife_face_facts.png": "folk/folk.cs",
+    "folk/miller_head.glb": "folk/folk.cs",
+    "folk/miller_head_mid.glb": "folk/folk.cs",
+    "folk/miller_head_far.glb": "folk/folk.cs",
+    "folk/miller_hair.glb": "folk/folk.cs",
+    "folk/miller_face_color.png": "folk/folk.cs",
+    "folk/miller_face_facts.png": "folk/folk.cs",
+    "folk/suzu_head.glb": "folk/folk.cs",
+    "folk/suzu_head_mid.glb": "folk/folk.cs",
+    "folk/suzu_head_far.glb": "folk/folk.cs",
+    "folk/suzu_hair.glb": "folk/folk.cs",
+    "folk/suzu_face_color.png": "folk/folk.cs",
+    "folk/suzu_face_facts.png": "folk/folk.cs",
+    "folk/wear_woman_sits_mid.glb": "folk/folk.cs",
+    "folk/wear_woman_sits_far.glb": "folk/folk.cs",
+    "folk/wear_woman_sits.glb": "folk/folk.cs",
+    "folk/wear_woman_stands_mid.glb": "folk/folk.cs",
+    "folk/wear_woman_stands_far.glb": "folk/folk.cs",
+    "folk/wear_woman_stands.glb": "folk/folk.cs",
+    "folk/wear_man_sits_mid.glb": "folk/folk.cs",
+    "folk/wear_man_sits_far.glb": "folk/folk.cs",
+    "folk/wear_man_sits.glb": "folk/folk.cs",
+    "folk/wear_man_stands_mid.glb": "folk/folk.cs",
+    "folk/wear_man_stands_far.glb": "folk/folk.cs",
+    "folk/wear_man_stands.glb": "folk/folk.cs"
+  },
+  "rigs": {
+    "folk_oyuki_head": "folk/oyuki_head.glb",
+    "folk_oyuki_head_mid": "folk/oyuki_head_mid.glb",
+    "folk_oyuki_head_far": "folk/oyuki_head_far.glb",
+    "folk_oyuki_hair": "folk/oyuki_hair.glb",
+    "folk_oyuki_seat_mid": "folk/oyuki_seat_mid.glb",
+    "folk_oyuki_seat_far": "folk/oyuki_seat_far.glb",
+    "folk_oyuki_seat": "folk/oyuki_seat.glb",
+    "folk_oyuki_tail": "folk/oyuki_tail.glb",
+    "folk_chiyo_head": "folk/chiyo_head.glb",
+    "folk_chiyo_head_mid": "folk/chiyo_head_mid.glb",
+    "folk_chiyo_head_far": "folk/chiyo_head_far.glb",
+    "folk_chiyo_hair": "folk/chiyo_hair.glb",
+    "folk_tadasuke_head": "folk/tadasuke_head.glb",
+    "folk_tadasuke_head_mid": "folk/tadasuke_head_mid.glb",
+    "folk_tadasuke_head_far": "folk/tadasuke_head_far.glb",
+    "folk_tadasuke_hair": "folk/tadasuke_hair.glb",
+    "folk_genzo_head": "folk/genzo_head.glb",
+    "folk_genzo_head_mid": "folk/genzo_head_mid.glb",
+    "folk_genzo_head_far": "folk/genzo_head_far.glb",
+    "folk_genzo_hair": "folk/genzo_hair.glb",
+    "folk_otama_head": "folk/otama_head.glb",
+    "folk_otama_head_mid": "folk/otama_head_mid.glb",
+    "folk_otama_head_far": "folk/otama_head_far.glb",
+    "folk_otama_hair": "folk/otama_hair.glb",
+    "folk_suma_head": "folk/suma_head.glb",
+    "folk_suma_head_mid": "folk/suma_head_mid.glb",
+    "folk_suma_head_far": "folk/suma_head_far.glb",
+    "folk_suma_hair": "folk/suma_hair.glb",
+    "folk_jinbei_head": "folk/jinbei_head.glb",
+    "folk_jinbei_head_mid": "folk/jinbei_head_mid.glb",
+    "folk_jinbei_head_far": "folk/jinbei_head_far.glb",
+    "folk_jinbei_hair": "folk/jinbei_hair.glb",
+    "folk_kichi_head": "folk/kichi_head.glb",
+    "folk_kichi_head_mid": "folk/kichi_head_mid.glb",
+    "folk_kichi_head_far": "folk/kichi_head_far.glb",
+    "folk_kichi_hair": "folk/kichi_hair.glb",
+    "folk_gonta_head": "folk/gonta_head.glb",
+    "folk_gonta_head_mid": "folk/gonta_head_mid.glb",
+    "folk_gonta_head_far": "folk/gonta_head_far.glb",
+    "folk_gonta_hair": "folk/gonta_hair.glb",
+    "folk_sada_head": "folk/sada_head.glb",
+    "folk_sada_head_mid": "folk/sada_head_mid.glb",
+    "folk_sada_head_far": "folk/sada_head_far.glb",
+    "folk_sada_hair": "folk/sada_hair.glb",
+    "folk_wife_head": "folk/wife_head.glb",
+    "folk_wife_head_mid": "folk/wife_head_mid.glb",
+    "folk_wife_head_far": "folk/wife_head_far.glb",
+    "folk_wife_hair": "folk/wife_hair.glb",
+    "folk_miller_head": "folk/miller_head.glb",
+    "folk_miller_head_mid": "folk/miller_head_mid.glb",
+    "folk_miller_head_far": "folk/miller_head_far.glb",
+    "folk_miller_hair": "folk/miller_hair.glb",
+    "folk_suzu_head": "folk/suzu_head.glb",
+    "folk_suzu_head_mid": "folk/suzu_head_mid.glb",
+    "folk_suzu_head_far": "folk/suzu_head_far.glb",
+    "folk_suzu_hair": "folk/suzu_hair.glb",
+    "folk_wear_woman_sits_mid": "folk/wear_woman_sits_mid.glb",
+    "folk_wear_woman_sits_far": "folk/wear_woman_sits_far.glb",
+    "folk_wear_woman_sits": "folk/wear_woman_sits.glb",
+    "folk_wear_woman_stands_mid": "folk/wear_woman_stands_mid.glb",
+    "folk_wear_woman_stands_far": "folk/wear_woman_stands_far.glb",
+    "folk_wear_woman_stands": "folk/wear_woman_stands.glb",
+    "folk_wear_man_sits_mid": "folk/wear_man_sits_mid.glb",
+    "folk_wear_man_sits_far": "folk/wear_man_sits_far.glb",
+    "folk_wear_man_sits": "folk/wear_man_sits.glb",
+    "folk_wear_man_stands_mid": "folk/wear_man_stands_mid.glb",
+    "folk_wear_man_stands_far": "folk/wear_man_stands_far.glb",
+    "folk_wear_man_stands": "folk/wear_man_stands.glb"
+  },
+  "scenes": {
+    "folk_looks": "folk/looks.gltf"
+  },
+  "surfaces": {
+    "folk_face": {
+      "source": "folk/face.glsl",
+      "parameters": {
+        "look": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "flesh": [0.5, 0.312, 0.208, 1],
+        "scalp": [
+          0.05,
+          0.04,
+          0.035,
+          0.8
+        ]
+      },
+      "textures": {
+        "portrait": "color",
+        "facts": "2d"
+      }
+    },
+    "folk_eyes": {
+      "source": "folk/eyes.glsl",
+      "parameters": {
+        "tone": [
+          0.05,
+          0.022,
+          0.009,
+          0.5
+        ]
+      }
+    },
+    "folk_hair": {
+      "source": "folk/hair.glsl",
+      "parameters": {
+        "tone": [
+          0.022,
+          0.017,
+          0.014,
+          0.42
+        ],
+        "grey": [
+          0.3,
+          0.29,
+          0.275,
+          0.36
+        ]
+      }
+    },
+    "folk_silk": {
+      "source": "folk/cloth.glsl",
+      "defines": [
+        "SILK"
+      ],
+      "parameters": {
+        "tone": [
+          0.43,
+          0.385,
+          0.3,
+          0.64
+        ]
+      }
+    },
+    "folk_belt": {
+      "source": "folk/cloth.glsl",
+      "defines": [
+        "BELT"
+      ],
+      "parameters": {
+        "tone": [
+          0.03,
+          0.04,
+          0.072,
+          0.86
+        ]
+      }
+    },
+    "folk_cord": {
+      "source": "folk/cloth.glsl",
+      "defines": [
+        "CORD"
+      ],
+      "parameters": {
+        "tone": [
+          0.15,
+          0.018,
+          0.014,
+          0.55
+        ]
+      }
+    },
+    "folk_cotton": {
+      "source": "folk/cloth.glsl",
+      "defines": [
+        "COTTON"
+      ],
+      "parameters": {
+        "tone": [
+          0.5,
+          0.48,
+          0.43,
+          0.9
+        ]
+      }
+    },
+    "folk_hand": {
+      "source": "folk/hand.glsl",
+      "parameters": {
+        "tone": [
+          0.52,
+          0.335,
+          0.228,
+          1
+        ]
+      }
+    },
+    "folk_wood": {
+      "source": "folk/wood.glsl",
+      "parameters": {
+        "tone": [
+          0.46,
+          0.27,
+          0.105,
+          0.36
+        ]
+      }
+    },
+    "folk_lock": {
+      "source": "folk/hair.glsl",
+      "parameters": {
+        "tone": [
+          0.022,
+          0.017,
+          0.014,
+          0.42
+        ],
+        "grey": [
+          0.3,
+          0.29,
+          0.275,
+          0.36
+        ]
+      },
+      "defines": [
+        "LOCK"
+      ]
+    },
+    "folk_robe": {
+      "source": "folk/cloth.glsl",
+      "defines": [
+        "ROBE"
+      ],
+      "parameters": {
+        "tone": [
+          0.12,
+          0.1,
+          0.08,
+          0.78
+        ],
+        "other": [
+          0.2,
+          0.18,
+          0.15,
+          0
+        ],
+        "cut": [
+          1,
+          0.02,
+          0.3,
+          0
+        ]
+      }
+    }
+  }
+}

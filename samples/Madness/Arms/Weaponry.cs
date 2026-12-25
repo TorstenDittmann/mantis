@@ -19,6 +19,17 @@ internal sealed class Weaponry
             if (arms.Act == Act.Light) { var (match, _) = hold.At(sight.Blend); Charge.Match(scene, sight, Matrix4x4.CreateFromQuaternion(match.Turn) * Matrix4x4.CreateTranslation(match.At) * eye, Hold.Smooth(4, 9, arms.Since) * (1 - Hold.Smooth(34, 40, arms.Since))); }
             if (arms.Act == Act.Lit) Charge.Glow(sight, Vector3.Transform(Charge.Tip(left), at) + sight.Forward * .04f, .60f);
         }
+        if (weapon.Id == "bottle" && arms.Act != Act.Throw && arms.Rounds.In > 0)
+        {
+            at = Matrix4x4.CreateTranslation(Flask.InHand) * at; Flask.Draw(scene, at, arms.Act == Act.Lit ? Hold.Smooth(0, 50, arms.Since) : 0, cold, true);
+            if (arms.Act == Act.Light) { var (match, _) = hold.At(sight.Blend); Charge.Match(scene, sight, Matrix4x4.CreateFromQuaternion(match.Turn) * Matrix4x4.CreateTranslation(match.At) * eye, Hold.Smooth(4, 9, arms.Since) * (1 - Hold.Smooth(36, 40, arms.Since)), .13f); }
+            if (arms.Act == Act.Lit)
+            {
+                // The flame lights the knuckles, and what shines down through the petrol lights the palm and the fingers from below.
+                float burns = Hold.Smooth(0, 20, arms.Since); Flask.Glow(sight, Vector3.Transform(Flask.Tip + new Vector3(0, .05f, 0), at) + sight.Forward * .04f, .55f * burns);
+                Flask.Glow(sight, Vector3.Transform(new Vector3(-.03f, -.15f, 0), at) - sight.Forward * .06f, .16f * burns, 1.2f);
+            }
+        }
         if (weapon.Id is "rifle" or "revolver" or "flare")
         {
             Armory.Add(scene, weapon.Id, at, parts, arms.Rounds.In, weapon.Id == "rifle" ? 0 : arms.Spent, new(cold, 0), true);

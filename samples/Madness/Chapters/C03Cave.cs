@@ -25,7 +25,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         world.Bring(new Person("lake", world.Level.On(-157, -236), 2)); world.Bring(new Person("moulton", world.Level.On(-156, -243))); world.Bring(new Person("atwood", world.Level.On(-150, -238))); world.Bring(new Person("fowler", world.Level.On(-163, -242.6f), 1)); foreach (var (name, i) in ((string[])["carroll", "orrendorf", "mills"]).Select((n, i) => (n, i))) world.Bring(new Person(name, world.Level.On(-6 + i * 4, -14 - i * 2), i));
         for (int i = 0; i < 6; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(20 + i * 2, 12))); string beat = world.Facts.Contains("cave.found") ? "roof" : world.Facts.Contains("cave.star") ? "ice" : world.Facts.Contains("cave.down") ? "star" : ""; Hollow.Of(world).Ready(world, beat);
     }
-    private static void Below(World w) { w.Hero.Lit = true; w.Blow(w.Air with { Deep = 1, Wind = default, Snow = 0, Drift = 0, Cold = -9 }, 0); }
+    private static void Below(World w) { w.Hero.Lit = true; w.Blow(w.Coming with { Deep = 1, Wind = default, Snow = 0, Drift = 0, Cold = -9 }, 0); }
 
     private static IEnumerable<Func<bool>> Boring(World w)
     {
@@ -37,6 +37,8 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         foreach (var (id, x, z) in new[] { ("lake", 11f, 6f), ("moulton", 12.5f, 8f), ("atwood", 9.5f, 12.5f), ("fowler", 13f, 11f) }) w.Find<Person>(id)?.Go(4.2f, w.Level.On(Hole.X + x, Hole.Z + z)); int from = w.Tick; yield return () => { int n = w.Tick - from; if (n % 24 == 0) w.Say("fizz", bit, Vector3.UnitY, n / 390f, "hero", "dynamite"); return n > 390; };
         site.Burst(w); float far = w.Hero.Flat(bit); if (far < 8) { w.Wound(.6f * (1 - far / 8), bit, 7 * (1 - far / 8)); w.Hero.Stumble(1, 1); } w.Hero.Shake = 1.2f / (1 + far * .1f); w.Play("wonder", .5f); yield return w.After(3.5f); w.Speak(Lines03.Hole);
         foreach (var (id, x, z) in new[] { ("lake", 3.4f, -1.2f), ("moulton", -2.6f, 2.8f), ("fowler", .6f, -3.7f) }) w.Find<Person>(id)?.Go(1.6f, w.Level.On(Hole.X + x, Hole.Z + z)); w.Aim("Look into the hole", bit); yield return w.Near(w.Level.On(Hole.X + 1.5f, Hole.Z + 1.4f), 1.6f); yield return w.Hush();
+        // The edge that he stands on was only the roof of something.
+        w.Be(new Brink(site)); yield return w.Walking();
         site.Roped = true; w.Level.Add(new("down", bit + new Vector3(0, .8f, 0), "Take the rope", _ => { }) { Hold = 1, Reach = 2.8f, Grip = "take" }); w.Aim("Let them lower you into the hole", handle: "down"); yield return w.Done("down");
     }
 
@@ -63,8 +65,8 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         // The others have heard him shout.
         var (big, small) = (w.Bring(new Person("orrendorf", Hollow.At(-6.5f, 0, -42.4f), 1.5f) { Lit = true }), w.Bring(new Person("mills", Hollow.At(-8, 0, -42.6f), 1.5f) { Lit = true })); foreach (var (man, side) in new[] { ((Person)big, 1.5f), ((Person)small, -1.6f) }) man.Go(2.4f, Hollow.At(-2.4f, 0, -43.2f), Hollow.At(4, 0, -44), Hollow.At(12.2f, 0, -43.8f + side));
         w.Aim("Free it from the ice", before); yield return w.Near(before, 1.5f); w.Speak(Lines03.Barrel); var chip = new Chip(Hollow.Ice, new(-1, 0, 0), 1.5f, 1.5f) { Shape = Frozen.Lump }; w.Be(chip); yield return () => chip.Share >= .5f; w.Say("crack", Hollow.Ice, new(-1, 0, 0), .6f, "ice", "ice"); yield return w.Walking(); if (chip.Flaws > 2) w.Know("cave.gouged");
-        hollow.Thaw(w); w.Say("collapse", Hollow.Ice, new(-1, 0, 0), .4f, "ice", "ice"); barrel.Put(Hollow.At(13.2f, 0, -46.2f), .4f); barrel.Act("lying"); hollow.Lamp = Hollow.At(17.2f, .05f, -44.4f);
-        w.Level.Box(Hollow.At(17.3f, 0, -49), Hollow.At(17.5f, 2, -42), Stuff.Ice); for (int i = 0; i < 9; i++) w.Bring(new OldOne($"old-{i}", Hollow.At(18.4f + i % 3 * 1.5f, 0, -47.6f + i / 3 * 1.7f), .3f * i) { Fine = 1 }.Act(i % 4 == 1 ? "frozen" : "lying")); ((Person)small).Go(2, Hollow.At(16.2f, 0, -43.6f)); yield return w.After(3); w.Speak(Lines03.Fourteen); w.Play("awe", .5f); w.Aim("Look through the hole", Hollow.At(15.4f, 0, -44)); yield return w.Near(Hollow.At(15.4f, 0, -44), 1.4f); w.Aim("Look through the hole", Hollow.At(19.8f, .9f, -46)); yield return w.Hush(); yield return w.After(3);
+        hollow.Thaw(w); w.Say("collapse", Hollow.Ice, new(-1, 0, 0), .4f, "ice", "ice"); barrel.Put(Hollow.At(13.2f, 0, -46.2f), .4f); barrel.Act("lying"); hollow.Lamp = Hollow.At(17.5f, .05f, -43.0f);
+        w.Level.Box(Hollow.At(21.5f, -.5f, -49.5f), Hollow.At(22.3f, 3.4f, -41.8f), Stuff.Ice); for (int i = 0; i < 9; i++) w.Bring(new OldOne($"old-{i}", Hollow.At(18.4f + i % 3 * 1.5f, 0, -47.6f + i / 3 * 1.7f), .3f * i) { Fine = 1 }.Act(i % 4 == 1 ? "frozen" : "lying")); ((Person)small).Go(2, Hollow.At(16.2f, 0, -43.6f)); yield return w.After(3); w.Speak(Lines03.Fourteen); w.Play("awe", .5f); w.Aim("Look through the hole", Hollow.At(20.4f, 1.5f, -46)); yield return () => w.Hero.Feet.X > Hollow.Foot.X + 15.9f; w.Rest(); yield return w.Hush(); yield return w.After(3);
     }
     private static IEnumerable<Func<bool>> Roof(World w)
     {

@@ -165,7 +165,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 bakedLight[4];
     // Scene.SunLight and Scene.BakedLightTint.
     vec4 skyLight[2];
-    // Scene.HazeAway and Scene.HazeGlow.
+    // Scene.HazeAway, with what EnvironmentLighting.Reflections takes away, and Scene.HazeGlow.
     vec4 hazeColors[2];
     // Matches WeatherBuffer.Heights: first texel and slant of the rain and of the snow heights, then their spacing,
     // texels per side and which of the two are drawn.
@@ -1602,7 +1602,7 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
         rest -= w;
     }
     if (rest > 0.) {
-        prefiltered += rest * intensity * layerSpecular(environmentFace(r, pitch), 0., roughness, grid);
+        prefiltered += rest * intensity * (1. - hazeColors[0].w) * layerSpecular(environmentFace(r, pitch), 0., roughness, grid);
         irradianceOverPi += rest * intensity * layerDiffuse(environmentFace(n, pitch), 0., grid);
     }
     if (baked.a > 0.) {

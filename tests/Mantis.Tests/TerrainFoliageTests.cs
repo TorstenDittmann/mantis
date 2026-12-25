@@ -25,6 +25,17 @@ public class TerrainFoliageTests
         return points;
     }
 
+    [Fact]
+    public void PlantsThatSwayAreStillTestedOneByOne()
+    {
+        var mesh = new Mesh([new(default, Vector3.UnitY, Vector4.One, default), new(Vector3.UnitX, Vector3.UnitY, Vector4.One, default), new(Vector3.UnitY, Vector3.UnitY, Vector4.One, default)], [0, 1, 2]);
+        using var foliage = new TerrainFoliage(Load(), new FoliageLayer(new TerrainScatter(5, 3), new FoliageLevel(0, mesh)) { Sway = .7f, Layers = 4 });
+        var scene = new Scene { Lighting = new Lighting() };
+        foliage.Append(scene);
+        Assert.NotEmpty(scene.Batches);
+        Assert.All(scene.Batches, batch => Assert.True(batch is { Layers: 4, Resident: { Refine: true, Slack: .7f } }));
+    }
+
     [Theory]
     [InlineData(1.7f)] // Cells that cross tile borders.
     [InlineData(4f)]

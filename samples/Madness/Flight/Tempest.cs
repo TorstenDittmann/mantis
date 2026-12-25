@@ -11,7 +11,7 @@ namespace MantisProject;
 internal sealed class Tempest : Place
 {
     /// <summary>Where the gale begins and ends on the way north.</summary>
-    public const float First = -2250, End = -4400;
+    public const float First = -2250, End = -3950;
     private const float Floor = 480, Roof = 2300;
 
     // ---- The cloud
@@ -21,11 +21,11 @@ internal sealed class Tempest : Place
     /// <summary>How far the evening has gone out, from 0 to 1: with every kilometre it is darker, there is one darkest place late in the storm, and right behind it everything opens.</summary>
     public static float Night(Vector3 p) => Range.Smooth(First + 900, -3300, p.Z) * Range.Smooth(End - 300, End + 100, p.Z);
     /// <summary>At the darkest place the storm holds its breath: a hollow without cores and without a push, some seconds wide.</summary>
-    public static float Still(Vector3 p) => Range.Smooth(-3360, -3460, p.Z) * Range.Smooth(-3980, -3860, p.Z) * Range.Smooth(Floor, Floor + 160, p.Y);
-    /// <summary>How thick the cloud is at a point, from 0 in a lane to 1 in the middle of a core.</summary>
-    public static float Thick(Vector3 p)
+    public static float Still(Vector3 p) => Range.Smooth(-3360, -3460, p.Z) * Range.Smooth(-3880, -3780, p.Z) * Range.Smooth(Floor, Floor + 160, p.Y);
+    /// <summary>How thick the cloud is at a point, from 0 in a lane to 1 in the middle of a core. The hollow at the darkest place is felt, but not <paramref name="seen"/>: the cloud stays closed.</summary>
+    public static float Thick(Vector3 p, bool seen = false)
     {
-        float inside = Inside(p) * (1 - .75f * Still(p)) * Range.Smooth(Floor, Floor + 260, p.Y) * Range.Smooth(Roof, Roof - 300, p.Y); if (inside <= 0) return 0;
+        float inside = Inside(p) * (1 - (seen ? 0 : .75f * Still(p))) * Range.Smooth(Floor, Floor + 260, p.Y) * Range.Smooth(Roof, Roof - 300, p.Y); if (inside <= 0) return 0;
         // Cores stand like pillars that lean with the wind. A lane between them is as wide as three planes, and never straight.
         float x = p.X - .35f * p.Y, large = Aloft.Noise(x / 330, 3, p.Z / 430), small = Aloft.Noise(x / 120, p.Y / 260, p.Z / 150); return inside * Math.Clamp(.46f + large * .95f + small * .28f, 0, 1);
     }
@@ -142,7 +142,7 @@ internal sealed class Tempest : Place
             int x0 = (int)MathF.Floor((eye.X - to) / cell), z0 = (int)MathF.Floor((eye.Z - to) / cell), many = (int)(2 * to / cell) + 1;
             for (int j = 0; j <= many; j++) for (int i = 0; i <= many; i++) for (int k = 0; k < layers; k++)
             {
-                int cx = x0 + i, cz = z0 + j, id = cx * 7919 + cz * 104729 + k * 31 + layers * 977; var at = new Vector3((cx + Hash(id, 21)) * cell, from == 0 ? 740 + k * 350 + 220 * Hash(id, 22) : 820 + k * 480 + 260 * Hash(id, 22), (cz + Hash(id, 23)) * cell); float far = Vector3.Distance(at, eye); if (far < from || far > to) continue; float d = Thick(at); if (k == 0) d = MathF.Max(d, .54f * Inside(at)); float wall = Wall(at.Z, First); d = MathF.Max(d, (.80f + .20f * Hash(id, 27)) * wall); if (d < .36f) continue;
+                int cx = x0 + i, cz = z0 + j, id = cx * 7919 + cz * 104729 + k * 31 + layers * 977; var at = new Vector3((cx + Hash(id, 21)) * cell, from == 0 ? 740 + k * 350 + 220 * Hash(id, 22) : 820 + k * 480 + 260 * Hash(id, 22), (cz + Hash(id, 23)) * cell); float far = Vector3.Distance(at, eye); if (far < from || far > to) continue; float d = Thick(at, true); if (k == 0) d = MathF.Max(d, .54f * Inside(at)); float wall = Wall(at.Z, First); d = MathF.Max(d, (.80f + .20f * Hash(id, 27)) * wall); if (d < .36f) continue;
                 float size = (430 + 270 * Hash(id, 24)) * grown, cover = Math.Clamp((d - .36f) * 2.8f, 0, .95f) * Math.Clamp((to - far) / (to * .25f), 0, 1) * (from > 0 ? Math.Clamp((far - from) / 300, 0, 1) : Math.Clamp((far - size * .30f) / (size * .4f), 0, 1)); if (cover < .03f) continue;
                 _cloud.Add(new(at, size, Vector3.Lerp(Vector3.Lerp(new(.66f, .64f, .66f), new(.10f, .10f, .12f), night), new(.020f, .024f, .032f), Math.Clamp(MathF.Max((d - .42f) * 2.7f, (.72f + .28f * Hash(id, 28)) * Shade(at.Z, First)), 0, 1)), cover, Hash(id, 25), Wear: .15f, Start: now - 20 - 9 * Hash(id, 26), Height: size * .8f));
             }

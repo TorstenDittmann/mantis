@@ -22,20 +22,20 @@ internal static class Flights
     /// </summary>
     public static IEnumerable<Func<bool>> West(World w)
     {
-        var fine = w.Air with { Wind = new(6, 2), Gusts = .2f, Drift = .01f, Snow = 0, Cloud = .18f, Mist = 0, Dark = 0, Thin = .4f, Clean = 1, SunHeight = 11, SunWay = 50 }; w.Blow(fine, 0); var down = Downed.Of(w);
+        var fine = w.Coming with { Wind = new(6, 2), Gusts = .2f, Drift = .01f, Snow = 0, Cloud = .18f, Mist = 0, Dark = 0, Thin = .4f, Clean = 1, SunHeight = 11, SunWay = 50 }; w.Blow(fine, 0); var down = Downed.Of(w);
         var fly = new Fly([new(90, 290, 2640), new(-60, 285, 1420), new(-128, 45, 250), w.Level.On(-130, -110) + new Vector3(0, 1.7f, 0)], Pace, pilot: false) { Helps = true, Rime = .2f, Cloud = 0, Mate = "moulton", Stays = true, Drops = 5.2f }; w.Be(fly, cut: true); w.Rest(); w.Play("awe", .8f); yield return w.After(.8f); w.Speak(Lines03.Range);
         yield return () => fly.At.Z < 1440; fly.Fail(w, 2); w.Hero.Shake = .25f; w.Play("storm", .8f); w.Blow(fine with { Wind = new(21, 8), Gusts = 1, Drift = .12f, Snow = .02f, Cloud = .45f }, 6); yield return w.After(1.2f); w.Speak(Lines03.Down); bool saved = false, dies = false, broke = false;
         // The drift is as deep as a church tower. From above it is a white river. In it there is no up and down.
         while (true)
         {
-            var plane = fly.Plane; saved |= fly.Dead < 0; if (!dies && plane.Over < 105) { dies = true; fly.Fail(w, 0, 0); w.Hero.Shake = .3f; } float deep = Range.Smooth(92, 48, plane.Over); if (!broke && w.Tick % 15 == 0) w.Blow(w.Air with { Snow = .02f + .54f * deep, Drift = .12f + .8f * deep, Mist = .17f * deep, Cloud = .45f + .52f * deep, Dark = .10f * deep, Thin = .4f * (1 - deep) }, .35f);
-            if (!broke && plane.Grounded) { broke = true; down.Snap(w, plane); w.Hero.Shake = saved ? .8f : 1.2f; w.Blow(w.Air with { Snow = .05f, Drift = .16f, Mist = 0, Cloud = .45f, Dark = 0, Thin = 0, Clean = 0 }, 1.6f); }
+            var plane = fly.Plane; saved |= fly.Dead < 0; if (!dies && plane.Over < 105) { dies = true; fly.Fail(w, 0, 0); w.Hero.Shake = .3f; } float deep = Range.Smooth(92, 48, plane.Over); if (!broke && w.Tick % 15 == 0) w.Blow(w.Coming with { Snow = .02f + .54f * deep, Drift = .12f + .8f * deep, Mist = .17f * deep, Cloud = .45f + .52f * deep, Dark = .10f * deep, Thin = .4f * (1 - deep) }, .35f);
+            if (!broke && plane.Grounded) { broke = true; down.Snap(w, plane); w.Hero.Shake = saved ? .8f : 1.2f; w.Blow(w.Coming with { Snow = .05f, Drift = .16f, Mist = 0, Cloud = .45f, Dark = 0, Thin = 0, Clean = 0 }, 1.6f); }
             if (broke && Exact.Length(plane.Velocity) < 1.2f) break; int now = w.Tick; yield return () => w.Tick > now;
         }
         w.Hero.Shake = .5f; w.Say("crash", w.Hero.Eye, Vector3.UnitY, .6f, "plane"); w.Wound(saved ? .12f : .3f, w.Hero.Eye - w.Hero.Forward); if (saved) w.Know("cave.engines"); for (int i = 0; i < 3; i++) fly.Fail(w, i, 0); yield return w.After(2.2f);
         // Outside, a few steps behind the tail, with the plane on its one ski and the mountains over it.
         down.Rest(fly); var way = fly.Plane.Ahead with { Y = 0 }; way = Exact.Scale(way, 1 / Exact.Length(way)); var stands = fly.At + Exact.Scale(way, -18) + new Vector3(way.Z, 0, -way.X) * 8; w.Be(new Walk(), cut: true); w.Hero.Place(w, w.Level.On(stands.X, stands.Z), .30f); w.Hero.Pitch = .06f; w.Cut = true;
-        w.Blow(w.Air with { Wind = new(11, 4), Gusts = .6f, Drift = .08f, Snow = 0, Mist = 0, Cloud = .2f }, 5); w.Speak(Lines03.Landed, Lines03.Peaks); w.Aim("Look up"); yield return w.Hush(); yield return w.After(1.5f); down.Clear(); w.Blow(w.Chapter.Air, 0);
+        w.Blow(w.Coming with { Wind = new(11, 4), Gusts = .6f, Drift = .08f, Snow = 0, Mist = 0, Cloud = .2f }, 5); w.Speak(Lines03.Landed, Lines03.Peaks); w.Aim("Look up"); yield return w.Hush(); yield return w.After(1.5f); down.Clear(); w.Blow(w.Chapter.Air, 0);
     }
 
     // ---- Chapter 5: seven hundred miles in two gales
@@ -53,7 +53,7 @@ internal static class Flights
     /// </summary>
     public static IEnumerable<Func<bool>> Gale(World w)
     {
-        w.Play("danger", .7f); w.Aim("Get through the storm, above or below"); w.Speak(LinesFly.Gale); var fine = w.Air; var tempest = Tempest.Of(w); Vector3[] way = [new(-150, 310, -1750), new(-430, 760, -2900), new(-540, 870, -3700), new(-420, 940, Tempest.End - 500)];
+        w.Play("danger", .7f); w.Aim("Get through the storm, above or below"); w.Speak(LinesFly.Gale); var fine = w.Coming; var tempest = Tempest.Of(w); Vector3[] way = [new(-150, 310, -1750), new(-430, 760, -2900), new(-540, 870, -3700), new(-420, 940, Tempest.End - 500)];
         if (w.Role is not Fly fly) w.Be(fly = new Fly(way, Pace) { Sea = Sea5, Mate = "mctighe", Stays = true, Fuel = .7f, Rime = .1f }, cut: true); else fly.Send(w, [fly.At, .. way[1..]]); (fly.Near, fly.Low, fly.Rock, fly.Air.More) = (250, 1000, tempest.Within, Tempest.Push);
         bool ice = false, calls = false; int starved = 0; var there = fly.There(); while (!there() && fly.At.Z > Tempest.End - 100)
         {
@@ -61,10 +61,10 @@ internal static class Flights
             // The thin wet cloud gets into the engines of whoever flies in it, first in the nose, then on the left.
             if (high && starved == 0 && z < -2750) { starved = 1; fly.Fail(w, 0, 1); } else if (high && starved == 1 && !calls && z < -3050) { starved = 2; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); }
             // Where it is darkest it is still for a moment, and he calls once more. Somebody answers, and it is not Lake. After that nobody says anything.
-            if (!calls && z < -3340) { calls = true; w.Speak(LinesFly.Answer); }
+            if (!calls && z < -3340) { calls = fly.Quiet = true; w.Speak(LinesFly.Answer); }
             yield return w.After(.25f);
         }
-        (fly.Icing, fly.Cloud, fly.Sun, fly.Rock, fly.Air.More) = (0, 0, .6f, null, null); w.Blow(Opened(fine), 3.5f);
+        (fly.Icing, fly.Cloud, fly.Sun, fly.Rock, fly.Air.More) = (0, 0, .6f, null, null); w.Blow(Opened(fine), 3.5f); fly.Quiet = false;
     }
     private static Air Opened(Air air) => air with { Wind = new(5, 2), Gusts = .15f, Cloud = .22f, Snow = 0, Drift = .06f, Mist = 0, Dark = .28f, Lid = 0, SunHeight = 5 };
 
@@ -77,10 +77,10 @@ internal static class Flights
     }
     private static void Weather(World w, Fly fly, Air fine)
     {
-        float inside = Tempest.Inside(fly.At), still = Tempest.Still(fly.At), night = Tempest.Night(fly.At), thick = Tempest.Thick(fly.At), low = inside * Range.Smooth(420, 200, fly.Plane.Over), core = Range.Smooth(.45f, .9f, thick); (fly.Icing, fly.Sun) = (.050f * MathF.Max(0, thick - .42f), 0);
+        float inside = Tempest.Inside(fly.At), still = Tempest.Still(fly.At), night = Tempest.Night(fly.At), thick = Tempest.Thick(fly.At), low = inside * Range.Smooth(420, 200, fly.Plane.Over), core = Range.Smooth(.45f, .9f, thick), late = Range.Smooth(-3300, -3450, fly.At.Z); (fly.Icing, fly.Sun) = (.050f * MathF.Max(0, thick - .42f), 0);
         // The frost on the glass grows with the dark, and not with the core in which one happens to be. The same is true for the light: it goes out once.
         fly.Cloud = inside * (.16f + .34f * night) * (1 - .4f * low);
-        w.Blow(fine with { Wind = Vector2.Lerp(new(8, 4), new(24, 11), inside), Gusts = (.3f + .6f * inside) * (1 - .7f * still), Cloud = .28f, Snow = .22f * inside + .30f * core * night * night, Drift = .03f + .07f * inside + .7f * low * (1 - .5f * night), Mist = .045f * low + .06f * inside * night, Lid = Range.Smooth(0, .4f, night), Dark = MathF.Min(1, 1.05f * night), SunHeight = fine.SunHeight + (6 - fine.SunHeight) * night }, .6f);
+        w.Blow(fine with { Wind = Vector2.Lerp(new(8, 4), new(24, 11), inside), Gusts = (.3f + .6f * inside) * (1 - .7f * still), Cloud = .28f, Snow = .22f * MathF.Max(inside, night) + .30f * MathF.Max(core, late) * night * night, Drift = .03f + .07f * inside + .7f * low * (1 - .5f * night), Mist = .045f * low + .06f * inside * night, Lid = Range.Smooth(0, .4f, night), Dark = MathF.Min(1, 1.05f * night), SunHeight = fine.SunHeight + (6 - fine.SunHeight) * night }, .6f);
     }
 
     // ---- Chapter 7: over the pass
@@ -98,7 +98,7 @@ internal static class Flights
     public static IEnumerable<Func<bool>> Climb(World w)
     {
         // Wind from the east climbs the western side of the valley.
-        var fine = w.Air with { Wind = new(-10, 2), Gusts = .45f }; w.Blow(fine, 0); w.Play("awe", .6f); w.Aim("Climb along the wall, as high as the pass", Lip); w.Speak(Lines07.Start);
+        var fine = w.Coming with { Wind = new(-10, 2), Gusts = .45f }; w.Blow(fine, 0); w.Play("awe", .6f); w.Aim("Climb along the wall, as high as the pass", Lip); w.Speak(Lines07.Start);
         var fly = new Fly(Ascent.Way, Pace) { Sea = Sea7, Ceiling = Top, Stays = true, Fuel = .6f, Endurance = 2600, Near = 420, Low = 190, Straight = true, Lags = Ascent.Short, Rime = .24f, Cloud = 0 }; w.Be(fly, cut: true); fly.Air.Slopes = .5f; Freight.Ready();
         var up = new Ascent(w.Level, fly.Plumes); Banners(fly); fly.Air.More = up.Air; fly.Hears = world => up.Hears(world, fly.At); fly.Shows = (scene, sight) => up.Draw(scene, sight);
         bool lift = false, heavy = false, cubes = false, caves = false, cough = false; float was = 0; var there = fly.There();
@@ -133,7 +133,7 @@ internal static class Flights
     /// </summary>
     public static IEnumerable<Func<bool>> Gap(World w)
     {
-        w.Play("danger", .8f); w.Aim("Bring the plane through the pass", Lip); w.Blow(w.Air with { Wind = new(6, 9), Gusts = .8f }, 8); var gap = Lip; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(120, 260, 3000), gap + new Vector3(-400, 220, 1500), gap + new Vector3(-390, 170, 300), gap + new Vector3(-100, 60, -700)];
+        w.Play("danger", .8f); w.Aim("Bring the plane through the pass", Lip); w.Blow(w.Coming with { Wind = new(6, 9), Gusts = .8f }, 8); var gap = Lip; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(120, 260, 3000), gap + new Vector3(-400, 220, 1500), gap + new Vector3(-390, 170, 300), gap + new Vector3(-100, 60, -700)];
         if (fly == null) { w.Be(fly = new Fly(way, Pace) { Sea = Sea7, Ceiling = Top, Stays = true, Fuel = .5f, Endurance = 2600, Near = 420, Cloud = 0 }, cut: true); Columns(w, fly); Banners(fly); } else { Columns(w, fly); fly.Send(w, [fly.At, .. way[1..]]); } (fly.Near, fly.Low) = (420, 260);
         if (fly.Loose.Length == 0) fly.Loose = Cargo; int tries = 1; bool inside = false, soft = false, called = false, lied = false; var throat = new CaveWind(gap); var plane1 = fly; int banners = fly.Plumes.Banners.Count; throat.Show(fly.Plumes); fly.Hears = world => throat.Pipe(world, plane1.At); throat.Begin(w.Tick, w.Again); fly.Rock = Cliffs.Within; fly.Sun = 0;
         fly.Air.More = (tick, at, wind) => Breath(tick, at, wind, throat.Ease) + throat.Push(tick, at, plane1.At); w.Speak(LinesFly.Breath);
@@ -168,7 +168,7 @@ internal static class Flights
     /// </summary>
     public static IEnumerable<Func<bool>> City(World w)
     {
-        w.Play("city", 1); w.Blow(w.Air with { Wind = new(6, 1), Gusts = .2f }, 6); w.Rest(); var gap = Lip; var land = Snowfield; var fly = w.Role as Fly; Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high);
+        w.Play("city", 1); w.Blow(w.Coming with { Wind = new(6, 1), Gusts = .2f }, 6); w.Rest(); var gap = Lip; var land = Snowfield; var fly = w.Role as Fly; Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high);
         Vector3[] way = [gap + new Vector3(-100, 60, -700), Over(-1000, -2300, 190), Over(-1450, -3800, 110), Over(-800, -4650, 95), Over(600, -4250, 90), Over(1900, -3300, 95)];
         if (fly == null) w.Be(fly = new Fly(way, Pace) { Sea = Sea7, Ceiling = Top, Cloud = 0, Fuel = .4f, Endurance = 2600, Stays = true }, cut: true); else fly.Send(w, way);
         fly.Sun = 1; while (!fly.Past(.12f)()) { fly.Plane.Soft = MathF.Max(0, fly.Plane.Soft - .06f); yield return w.After(.25f); } (fly.Plane.Soft, fly.Sun) = (0, 0); fly.Loose = [];
@@ -185,7 +185,7 @@ internal static class Flights
     {
         w.Play("city", .6f); var land = Snowfield; var fly = w.Role as Fly; var shelf = (Shelf)w.Level.Places.First(p => p is Shelf); Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high);
         // Around to the east, and back against the wind.
-        if (fly == null) { w.Blow(w.Air with { Wind = new(6, 1), Gusts = .2f, SunWay = 22, SunHeight = 11 }, 0); w.Be(fly = new Fly([Over(1300, -3750, 95), Over(1900, -3300, 95), Over(3100, -2100, 130)], Pace) { Sea = Sea7, Ceiling = Top, Cloud = 0, Fuel = .3f, Endurance = 2600, Stays = true }, cut: true); }
+        if (fly == null) { w.Blow(w.Coming with { Wind = new(6, 1), Gusts = .2f, SunWay = 22, SunHeight = 11 }, 0); w.Be(fly = new Fly([Over(1300, -3750, 95), Over(1900, -3300, 95), Over(3100, -2100, 130)], Pace) { Sea = Sea7, Ceiling = Top, Cloud = 0, Fuel = .3f, Endurance = 2600, Stays = true }, cut: true); }
         fly.Plane.Snow = shelf.Height; shelf.Show(fly.Plumes.Banners); fly.Loose = [];
         // The sun stands over the city and takes the frost from the glass, just when one has to read the snow.
         fly.Sun = 1;

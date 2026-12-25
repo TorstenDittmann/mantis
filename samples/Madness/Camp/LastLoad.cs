@@ -43,7 +43,36 @@ internal sealed class LastLoad(Vector3[] way) : Role
         // Hard ridges of ice lie across the straight way, a little to one side each time.
         var from = _at; int n = 0; foreach (var to in way) { var step = to - from; float far = Flat(step); var side = new Vector3(-step.Z / far, 0, step.X / far); if (n > 0 && n < way.Length - 1) foreach (float t in (ReadOnlySpan<float>)[.3f, .8f]) { float off = ((n * 7 + (t > .5f ? 3 : 0)) % 5 - 2) * .75f; var at = world.Level.Floor(from + Scale(step, t) + Scale(side, off), 4, 8); _ice.Add(at); } from = to; n++; }
         foreach (var at in _ice) world.Level.Solid([RigidShape.Sphere(1.0f)], at - new Vector3(0, .55f, 0), null, Stuff.Ice);
-        _men = [.. new[] { "lake", "atwood", "moulton", "carroll" }.Select(world.Find<Person>).Where(m => m != null).Select(m => m!.Act("haul"))]; Team(world);
+        _men = [.. new[] { "lake", "atwood", "moulton", "carroll" }.Select(world.Find<Person>).Where(m => m != null).Select(m => m!.Act("haul"))]; Team(world); Tie(world);
+    }
+
+    // The team that should have pulled it stands on a line beside the way, as far from the load as the line lets it.
+    private Vector3 _stake; private readonly List<Dog> _tied = []; private int _chewed, _loose = -1;
+    private void Tie(World world)
+    {
+        world.Beings.RemoveAll(b => b.Id.StartsWith("team-", StringComparison.Ordinal)); var side = new Vector3(-Ahead.Z, 0, Ahead.X); _stake = world.Level.Floor(_at + Scale(Ahead, 18) + Scale(side, 3.5f), 4, 8);
+        for (int i = 0; i < 4; i++) _tied.Add((Dog)world.Bring(new Dog($"team-{i}", world.Level.Floor(Lead(i), 4, 8), _heading) { Coat = 1 + i }));
+    }
+    /// <summary>Where the line of a dog ends: straight away from the load, and it throws itself into it again and again.</summary>
+    private Vector3 Lead(int i) { var off = _stake - _at; off.Y = 0; off = Scale(off, 1 / MathF.Max(.5f, Length(off))); var side = new Vector3(-off.Z, 0, off.X); float spread = (i - 1.5f) * .95f; return _stake + Scale(off, 2.1f + .3f * (i % 2)) + Scale(side, spread); }
+    private void Strain(World world)
+    {
+        if (_tied.Count == 0) return; float near = Flat(_stake - _at); for (int i = 0; i < 4; i++)
+        {
+            var dog = _tied[i]; if (i == 1 && _loose >= 0) { if (world.Tick - _loose == 40) world.Say("bark", dog.Head, who: dog.Id); continue; }
+            // The second one has found out that a line can be bitten through.
+            bool bites = i == 1 && near < 17; float tug = .10f * MathF.Max(0, SinCos(world.Tick * .13 + i * 1.9).Sin) * MathF.Min(1, 8 / MathF.Max(1, near)); var away = Lead(i); var to = away - _stake; to.Y = 0; float far = Length(to); var at = _stake + Scale(to, (far - (bites ? .8f : .12f) + tug) / far); double yaw = Math.Atan2(to.X, -to.Z) + (bites ? Math.PI : 0) + (i - 1.5f) * .08; dog.Put(world.Level.Floor(at, 2, 4), (float)yaw); dog.Act(bites ? "bite" : near < 14 ? "pull" : "growl");
+            if ((world.Tick + i * 53) % 170 == 0) world.Say(i % 2 == 0 ? "growl" : "bark", dog.Head, who: dog.Id); if (bites && ++_chewed % 30 == 0) world.Say("tug", dog.Head, default, .7f, dog.Id); if (bites && (_chewed > 210 || near < 5.5f)) { _loose = world.Tick; world.Say("tug", dog.Head, default, 1, dog.Id); dog.Act(null); dog.Go(7, world.Level.Floor(_stake + Scale(to, 26 / far) + Scale(Ahead, 8), 6, 12), world.Level.Floor(_stake + Scale(to, 70 / far), 9, 20)); }
+        }
+    }
+    private void Lines(Scene scene, in Sight sight)
+    {
+        if (_tied.Count == 0 || Vector3.Distance(sight.Eye, _stake) > 90) return; Toys.Rope(scene, _stake - new Vector3(0, .2f, 0), _stake + new Vector3(0, .5f, 0));
+        for (int i = 0; i < 4; i++)
+        {
+            var from = _stake + new Vector3(0, .34f, 0); if (i == 1 && _loose >= 0) { var way = Lead(1) - _stake; Toys.Rope(scene, from, _stake + way * .25f + new Vector3(0, .02f, .05f), _stake + way * .5f + new Vector3(.06f, .02f, 0), _stake + way * .62f + new Vector3(-.05f, .02f, .08f)); continue; }
+            var dog = _tied[i]; var ahead = Direction(dog.Yaw, 0); var neck = dog.Feet + new Vector3(0, .50f, 0) + ahead * .26f; bool bites = dog.Doing == "bite"; if (bites) neck = dog.Feet + new Vector3(0, .30f, 0) + ahead * .55f; Toys.Rope(scene, from, Vector3.Lerp(from, neck, .5f) - new Vector3(0, bites ? .14f : .03f, 0), neck);
+        }
     }
 
     private void Team(World world)
@@ -81,13 +110,13 @@ internal sealed class LastLoad(Vector3[] way) : Role
         // Both runners cut the snow behind the men.
         if (_stuck > 0) _stuck--; _at = next; if (_down == 0 && Flat(_at - _left) > .45f) { var side = new Vector3(-Ahead.Z, 0, Ahead.X); foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f]) { var from = _left + Scale(side, x); world.Say("print", from, _at + Scale(side, x) - from, 1, "sledge", "runner"); } _left = _at; } if (Speed > .4f && ++_pace % 22 == 0) world.Say("slide", _at, Ahead, Speed / 5, "sledge", "snow");
         while (_next < way.Length && (Flat(way[_next] - _at) < (_next + 1 < way.Length ? 5 : 4) || _next + 1 < way.Length && Flat(way[_next + 1] - _at) < Flat(way[_next + 1] - way[_next]))) _next++;
-        Pack(world); Team(world); if (world.Find<OldOne>("load") is { } old) old.Put(Load + Scale(Ahead, -.2f) - new Vector3(0, .06f, 0), _heading);
+        Pack(world); Team(world); Strain(world); if (world.Find<OldOne>("load") is { } old) old.Put(Load + Scale(Ahead, -.2f) - new Vector3(0, .06f, 0), _heading);
 
         // Whoever rides behind it sways with it.
         _ride += (_at.Y - _ride) * .2f; hero.Feet = _at with { Y = _ride } - Scale(Ahead, 2.42f); hero.Eye = hero.Feet + new Vector3(0, 1.62f, 0) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Lean * .3f); hero.Roll = Lean * .22f; hero.Speed = Speed;
         Hands(world, holds);
         if (Lash <= 0) { world.Lose("the load"); return; }
-        if (_next >= way.Length) { if (Lash > .7f) world.Know("night.whole"); if (Flares > 0) world.Know($"night.flares.{Flares}"); foreach (var s in _strays) if (!s.Gone) s.Dog.Go(6, world.Level.On(_at.X + 60, _at.Z - 40)); foreach (var man in _men) man.Act(null); hero.Roll = 0; world.Be(new Walk()); }
+        if (_next >= way.Length) { if (Lash > .7f) world.Know("night.whole"); if (Flares > 0) world.Know($"night.flares.{Flares}"); foreach (var s in _strays) if (!s.Gone) s.Dog.Go(6, world.Level.On(_at.X + 60, _at.Z - 40)); foreach (var man in _men) man.Act(null); world.Beings.RemoveAll(b => b.Id.StartsWith("team-", StringComparison.Ordinal)); _tied.Clear(); hero.Roll = 0; world.Be(new Walk()); }
     }
     // Two hands on the bar: arms that push, brake, give way in a turn, lift the sledge and lash the load.
     private int _threw = 99; private float _strain;
@@ -164,7 +193,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
             for (int i = 0; i < 12; i++) m.Beam(Finish.Timber, new(-.62f, .46f, 1.65f - i * .3f), new(.62f, .46f, 1.65f - i * .3f), .11f, .03f, wood); m.Beam(Finish.Timber, new(-.50f, 1.22f, 1.80f), new(.50f, 1.22f, 1.80f), .032f, .032f, wood);
             _sledge = m.Done(false);
         }
-        var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
+        Lines(scene, sight); var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
         foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateRotationY(ice.X * 1.7f + ice.Z) * Matrix4x4.CreateTranslation(ice), Vector4.One)]) { Id = "haul-ice", StaticTransforms = true });
         Ropes(scene, world, pose, sight);
         world.Hero.Limbs.Draw(scene, world, sight); if (_burns > 0) sight.Lights.Add(LocalLight.Point(_flare + new Vector3(0, .5f, 0), new Vector3(1, .2f, .08f) * 60, 22, shadows: true));

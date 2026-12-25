@@ -45,7 +45,7 @@ fn open(index: u32) {
 //  6 the eye, and the number of indices
 //  7 the local center, and 1 when data holds an attribute of each instance or 2 when it holds the distances at which
 //    they disappear
-//  8 the local radius, and whether to test each instance
+//  8 the local radius, and 0 or, to test each instance, 1 plus how far a vertex can leave its box in world units
 //  9 whether to test the pyramid, the number of blocks, the error per W, and 1 plus the shift of the dissolve pattern
 //    or 0 to switch at once
 // 10 clip W
@@ -187,7 +187,7 @@ fn keep(b: Block, lane: u32) -> u32 {
     let c = camera(7u).xyz;
     let r = refine.xyz;
     let center = inst.x.xyz * c.x + inst.y.xyz * c.y + inst.z.xyz * c.z + inst.origin.xyz;
-    let radius = abs(inst.x.xyz) * r.x + abs(inst.y.xyz) * r.y + abs(inst.z.xyz) * r.z;
+    let radius = abs(inst.x.xyz) * r.x + abs(inst.y.xyz) * r.y + abs(inst.z.xyz) * r.z + vec3f(refine.w - 1.0);
     return select(0u, kind, intersects(center, radius));
 }
 

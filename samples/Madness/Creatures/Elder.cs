@@ -29,6 +29,9 @@ internal class Elder() : Walk(Tall)
     /// <summary>How much of a stroke of the wings is left, from 1 to 0.</summary>
     public float Swoops => _swoop / 22f;
 
+    /// <summary>What there is to see while it waits, for whoever plays by himself.</summary>
+    public Vector3? Regards { get; set; }
+    public override PlayerCommand Guide(World world) => Regards is { } at && Length((world.Hero.Feet - Crack.Way(-3, .9f)) with { Y = 0 }) < .7f ? Toward(world, at) with { MoveX = 0, MoveY = 0, Pressed = 0, Held = 0 } : base.Guide(world);
     public override void Begin(World world) { base.Begin(world); world.Hero.Lit = false; world.Hero.Crouched = false; }
     public override void End(World world) { base.End(world); Thrust = default; }
 
