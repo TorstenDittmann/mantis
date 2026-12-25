@@ -86,6 +86,7 @@ public sealed partial class ProjectGame
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
         Tale.Remains.Tick(this);
+        Tale.Count.Tick(this);
         Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.Winter.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Roadside.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
         White.Tokowa.Tick(this);
@@ -120,6 +121,7 @@ public sealed partial class ProjectGame
         foreach (var h in White.Neighbours.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Remains.Handles(this)) Try(h);
+        foreach (var h in Tale.Count.Handles(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
