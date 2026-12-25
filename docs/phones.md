@@ -129,4 +129,10 @@ Google Play takes apps of up to 200 MB in this form.
 
 ## Verification
 
+An iPhone's graphics card allows less than a computer's, for example 15 values from a vertex function to a surface instead of 16. `MANTIS_GPU_LIMITS=iphone` gives a game those limits on a computer, so an effect that an iPhone could not draw already fails there:
+
+```sh
+MANTIS_GPU_LIMITS=iphone mantis capture --project MyGame --out phone.png
+```
+
 [phone-smoke](../tests/phone-smoke.cs) plays with touches on a computer, leaves and comes back to another surface. [android-smoke](../tests/android-smoke.cs) exports a new game, installs it in an emulator, starts it, walks with the stick, goes to the home screen and comes back. [ios-smoke](../tests/ios-smoke.cs) does the same in a simulator, without touches because Apple's tools cannot send any, and also builds the app for a phone. Both check that the recorded run of the game ends in the same state as on the computer that built it.
