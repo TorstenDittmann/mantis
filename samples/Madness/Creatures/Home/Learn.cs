@@ -12,7 +12,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Learn(OldOne cuts) : Elder
 {
-    private int _ties; private Vector3 _table, _ring; private int _place = -1, _light, _idle; private Vector3 _stand;
+    private int _ties; private Vector3 _table, _ring, _ringed; private int _place = -1, _light, _idle; private Vector3 _stand;
     /// <summary>How far they are, from 0 to 1.</summary>
     public float Learnt { get; private set; }
     /// <summary>He lies under a blanket now, tied with two ropes.</summary>
@@ -22,14 +22,14 @@ internal sealed class Learn(OldOne cuts) : Elder
 
     public override void Begin(World world)
     {
-        _table = world.Level.On(Plan.Lab.X, Plan.Lab.Z); _stand = _table + new Vector3(1.30f, 0, .10f); var hero = world.Hero; hero.Feet = _stand; hero.Eye = _stand + new Vector3(0, Tall, 0); hero.Yaw = -Math.PI / 2; hero.Pitch = -.75; hero.Roll = 0; hero.Speed = 0; hero.Pace = default; hero.Lit = false; _ring = hero.Eye + new Vector3(-.6f, -.2f, 0);
+        _table = world.Level.On(Plan.Lab.X, Plan.Lab.Z); _stand = _table + new Vector3(1.30f, 0, .10f); var hero = world.Hero; hero.Feet = _stand; hero.Eye = _stand + new Vector3(0, Tall, 0); hero.Yaw = -Math.PI / 2; hero.Pitch = -.75; hero.Roll = 0; hero.Speed = 0; hero.Pace = default; hero.Lit = false; _ring = _ringed = hero.Eye + new Vector3(-.6f, -.2f, 0);
     }
     public override void Tick(World world, in PlayerCommand command)
     {
         var hero = world.Hero; Turn(world, command, -1.35f, .1f, -MathF.PI / 2, 1.25f); float t = world.Tick / 60f; var (s, c) = SinCos(hero.Yaw); var spot = Spot; int place = Math.Min(3, (int)(Learnt * 4)); if (Learnt < 1 && place != _place) { _place = place; world.Say("tap", spot, who: cuts.Id, what: "steel"); }
         // It leans over him a little farther for each place.
         var lean = _stand + new Vector3(-.10f - .06f * place, Tall - .10f * place, place == 1 ? -.35f : place == 3 ? .15f : 0) + new Vector3(0, .014f * SinCos(t * 1.3).Sin, .02f * SinCos(t * .7).Sin); hero.Eye += Scale(lean - hero.Eye, .02f); hero.Feet = _stand;
-        var ring = hero.Eye + Scale(hero.Forward, .62f) + new Vector3(-c, 0, -s) * .42f + new Vector3(0, .10f, 0); _ring = Exact.Lerp(_ring, ring, .12f); Carries = _ring;
+        var ring = hero.Eye + Scale(hero.Forward, .62f) + new Vector3(-c, 0, -s) * .42f + new Vector3(0, .10f, 0); _ringed = _ring; _ring = Exact.Lerp(_ring, ring, .12f); Carries = _ring;
         var way = spot - hero.Eye; float n = Length(way), light = Math.Clamp((Dot(way, hero.Forward) / n - .945f) / .03f, 0, 1);
         if (Learnt < 1)
         {
@@ -47,7 +47,7 @@ internal sealed class Learn(OldOne cuts) : Elder
     public override CameraPose Eyes(World world) { var hero = world.Hero; return new(hero.Eye, hero.Eye + hero.Forward, 1.24f, hero.Roll); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27); Lantern.Draw(scene, _ring, beat, swing: new(.05f * MathF.Sin(sight.Seconds * 1.9f), .04f * MathF.Sin(sight.Seconds * 1.4f)), near: false); var heart = Lantern.Mantle(_ring) + sight.Forward * .09f;
+        var held = Vector3.Lerp(_ringed, _ring, sight.Blend); float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27); Lantern.Draw(scene, held, beat, swing: new(.05f * MathF.Sin(sight.Seconds * 1.9f), .04f * MathF.Sin(sight.Seconds * 1.4f)), near: false); var heart = Lantern.Mantle(held) + sight.Forward * .09f;
         sight.Lights.Add(LocalLight.Spot(heart, new Vector3(1, .66f, .34f) * (11 * beat), 7, sight.Forward, .03f, .62f, shadows: true)); sight.Lights.Add(LocalLight.Point(heart, new Vector3(1, .62f, .30f) * (.55f * beat), 4));
         if (Wrapped) { _cover ??= OnTable.Cover(); foreach (var (finish, mesh) in _cover) scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(_table), Vector4.One)]) { Id = $"wrapped-{finish}" }); }
         base.Draw(scene, world, sight);
