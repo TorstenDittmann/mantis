@@ -70,10 +70,11 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         // First one of them calls, and holds up what is meant to be a head. Then all of them come.
         var sheds = new Shed[5]; for (int i = 0; i < 5; i++) { sheds[i] = (Shed)w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2), 3.14f)); (sheds[i].Life, sheds[i].Fierce) = (1, (2.6f + i * .2f, .12f)); sheds[i].Act("still"); }
         sheds[2].Act("call"); w.Speak(Lines12.False); w.Aim("Who is calling?", sheds[2].Feet); int called = w.Tick; yield return () => w.Tick - called > 60 * 9 || w.Hero.Flat(sheds[2].Feet) < 4 || sheds.Any(s => s.Life < 1);
-        w.Play("fight", 1); foreach (var shed in sheds) if (!shed.Dead) shed.Foe = true; w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush(); yield return w.After(2.2f);
+        // The mist flows off while he fights: in the beam it would be a white wall, and what comes at him has to be seen.
+        w.Blow(w.Air with { Mist = .12f }, 2.5f); w.Play("fight", 1); foreach (var shed in sheds) if (!shed.Dead) shed.Foe = true; w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush(); yield return w.After(2.2f);
         // They were five, and he has counted five. The sixth has waited behind his back, and it has learned what a man says to his dog.
         var (left, right) = (Polished + new Vector3(-5, 0, -9), Polished + new Vector3(4.6f, 0, -9)); float Behind(Vector3 at) { var to = at - w.Hero.Feet; return Vector3.Dot(to, w.Hero.Forward) / MathF.Max(1, Exact.Length(to)) + (Exact.Length(to) < 5 ? 2 : 0); }
         var last = (Shed)w.Bring(new Shed("shed-5", Behind(left) < Behind(right) ? left : right, 3.14f)); (last.Life, last.Fierce) = (1, (3.2f, .12f)); last.Act("call"); w.Speak(Lines12.False2); yield return w.Hush(); yield return w.After(.7f);
-        last.Foe = true; w.Play("fight", .7f); w.Aim("Burn it"); yield return w.Won(); w.Rest(); yield return w.Hush();
+        last.Foe = true; w.Play("fight", .7f); w.Aim("Burn it"); yield return w.Won(); w.Rest(); w.Blow(w.Air with { Mist = .4f }, 8); yield return w.Hush();
     }
 }
