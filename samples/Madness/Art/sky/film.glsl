@@ -24,7 +24,7 @@ void screen(inout vec3 color, ScreenInput i) {
         float gray = dot(color, vec3(.2126, .7152, .0722)); color = mix(color, vec3(gray), min(.85, body.y * (.35 + .55 * rim) + body.x * .35)); color = mix(color, color * vec3(.80, .94, 1.12), body.x * .55);
         // The sight closes from outside: dark red while it hurts, black when the breath is gone.
         float edge = noise2(q * 6. + 3.) * .10, shut = smoothstep(.80 - .46 * body.y - .05 * beat * body.y, 1.02 - .22 * body.y, away * 1.25 + edge) * min(1., body.y * 1.7);
-        color = mix(color, vec3(gray * .13 + .010, gray * .022, gray * .020), shut * .96); color *= 1. - body.z * .75 * smoothstep(.30 - .05 * beat, .85, away * 1.2 + edge * .5);
+        color = mix(color, vec3(gray * .13 + .010, gray * .022, gray * .020), shut * .96); color *= 1. - body.z * .5 * smoothstep(.42 - .05 * beat, 1., away * 1.2 + edge * .5);
     }
     color *= 1. - look.y * smoothstep(.10, .62, r2); float luma = dot(color, vec3(.2126, .7152, .0722)), grain = hash21(i.pixel + fract(i.time * 7.13) * 91.7) + hash21(i.pixel * 1.3 + fract(i.time * 5.31) * 57.1) - 1.;
     color += grain * look.x * (1. - abs(2. * luma - .8) * .6);
