@@ -36,6 +36,9 @@ internal static partial class All
 
     private static readonly Lazy<Func<Vector3, bool>[]> _open = new(() => [.. Each.Select(s => s.Open).OfType<Func<Vector3, bool>>()]), _bare = new(() => [.. Each.Select(s => s.Bare).OfType<Func<Vector3, bool>>()]);
 
+    private static readonly Lazy<Func<float, float, float, float>[]> _dig = new(() => [.. Each.Select(s => s.Dig).OfType<Func<float, float, float, float>>()]);
+    public static float Dig(float x, float z, float high) { foreach (var dig in _dig.Value) high = dig(x, z, high); return high; }
+
     public static Site? Of(string id) => Array.Find(Each, s => s.Id == id);
     public static bool Open(Vector3 p) { foreach (var ask in _open.Value) if (ask(p)) return true; return false; }
     public static bool Bare(Vector3 p) { foreach (var ask in _bare.Value) if (ask(p)) return true; return false; }

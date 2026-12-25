@@ -61,6 +61,8 @@ internal static class Arms
             if (h.Hook.Out) { h.Hook.Draw(canvas, Limbs, move * .5f, eyes); return; }
             float t = MathF.Min(1, (h.Hook.Change + blend) / (Hook.Takes / 2f)); if (t >= 1) t = MathF.Max(0, 2 - (h.Hook.Change + blend) / (Hook.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        // Nobody kneels with a sword before a god.
+        if (h.Seated && game.Running is Great.Offering) return;
         // Who sits at a meal has other things in the hands.
         if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
         // Who pulls on a rope or throws out water has no hand left for a sword.
@@ -113,7 +115,7 @@ internal static class Arms
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Turns) is >= 0 and < 26 and var age)
             {
                 // It stands nearer to you than to the wound, or it would shine inside a large head and light the teeth from behind.
-                float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
+                float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f) * Great.SatoriFight.Pale(game)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
             }
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
