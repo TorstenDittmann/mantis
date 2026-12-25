@@ -56,7 +56,7 @@ internal sealed class Fresh(int made = 3) : Place
             float x = float.Lerp(x0, x1, i / (float)across), y = float.Lerp(y0, y1, j / (float)along); var n = Vector3.Normalize(Vector3.Cross(at(x + E, y) - at(x - E, y), at(x, y + E) - at(x, y - E))); points.Add(new(at(x, y), n, new(thick?.Invoke(x, y) ?? 1, 1, 1, 1), new(x, y)));
             if (i < across && j < along) { uint a = (uint)(j * (across + 1) + i), b = a + (uint)across + 1; order.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
         }
-        return new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true, Passes = thick == null ? RenderPass.Color : RenderPass.Transparent };
+        return new(new Mesh([.. points], [.. order]) { Shading = look }.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true, Passes = thick == null ? RenderPass.Color : RenderPass.Transparent };
     }
     // A little of it still comes down, and more when somebody rubs at the stone.
     private static readonly ParticleEffect Trickle = new() { Capacity = 60, Rate = 16, Lifetime = new(.5f, 1.1f), Shape = ParticleShape.Box, ShapeSize = new(.02f, .02f, .55f), Direction = -Vector3.UnitY, Spread = .10f, Speed = new(.02f, .25f), Gravity = new(0, -2.6f, 0), Size = new(.004f, .011f), Opacity = new(.9f, .9f, .6f, 0), StartColor = new(.20f, .21f, .21f), EndColor = new(.20f, .21f, .21f), Look = ParticleLook.Lit };
