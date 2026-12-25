@@ -52,7 +52,7 @@ internal sealed class Kawauso
     public void Lead(ProjectGame w, Vector3? to, float pace)
     {
         Before = Feet; Ticks++; var way = to is { } t ? Flat(t - Feet) : default; if (way.Length() < .05f) { Face = Unit(Face + Scale(Unit(Flat(w.Hunter.Feet - Feet)), .06f)); Pose(w.Hunter.Eyes); return; }
-        way = Unit(way); Face = Unit(Face + Scale(way, .14f)); Feet = Ground.On(Feet + Scale(way, pace / 60)); _steps += pace / 60 / .19f; if ((int)_steps != (int)(_steps - pace / 60 / .19f)) w.Cue("foot-wet", Feet, .10f); Pose(null);
+        way = Unit(way); Face = Unit(Face + Scale(way, .14f)); Feet = Ground.On(Feet + Scale(way, pace / 60)); _steps += pace / 60 / .19f; if ((int)(_steps / 3) != (int)((_steps - pace / 60 / .19f) / 3)) w.Cue("foot-wet", Feet, .14f); Pose(null);
     }
     /// <summary>The light stays, and it is gone.</summary>
     public void Go(ProjectGame w) => Off(w);
