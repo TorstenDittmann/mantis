@@ -399,6 +399,22 @@
     "split": "train",
     "row": 9153
   },
+  "151458": {
+    "title": "Machete far 2.",
+    "by": "bellick",
+    "license": "CC0-1.0",
+    "sha256": "a9c3960811443d33c03c022a3a761a4a5bd8eb1957d182f9762d886bcae8d2df",
+    "split": "train",
+    "row": 2834
+  },
+  "151462": {
+    "title": "Machetes hit 2.",
+    "by": "bellick",
+    "license": "CC0-1.0",
+    "sha256": "314e3c9cb6fc25e01cf88f55705d27112d85c1cca10bc878e9ee1ffbf4ce447b",
+    "split": "train",
+    "row": 47844
+  },
   "155660": {
     "title": "cig extinguish.",
     "by": "the_semen_incident",
@@ -823,6 +839,14 @@
     "split": "train",
     "row": 237614
   },
+  "264205": {
+    "title": "Smaller Horn dropped on Stone floor.",
+    "by": "kessir",
+    "license": "CC0-1.0",
+    "sha256": "912557efa5b701b2b6c3bb9af9cef80ecc53148ce6ebabf297f7b7a13d911ad1",
+    "split": "train",
+    "row": 291098
+  },
   "265582": {
     "title": "Footsteps Water 01.",
     "by": "aglinder",
@@ -830,6 +854,14 @@
     "sha256": "44158c6b5e59fd6fecd0bebb304157b25e9427ff8ea2247f90c1ce73d3dca5d4",
     "split": "train",
     "row": 23793
+  },
+  "267922": {
+    "title": "bike seat.",
+    "by": "ChemiCatz",
+    "license": "CC0-1.0",
+    "sha256": "72eba4edaae2df7b1b432f2a857332c1ef565825589ee5f8884a058920f57409",
+    "split": "train",
+    "row": 127823
   },
   "268862": {
     "title": "Slow Cracking Ice.",
@@ -1270,14 +1302,6 @@
     "sha256": "fd6414933f70aa42415f32301be3d623f8906a069e20cc2b518e2d25e4213a7d",
     "split": "test",
     "row": 29859
-  },
-  "431221": {
-    "title": "Sword Sounds 02.",
-    "by": "Tabook",
-    "license": "CC0-1.0",
-    "sha256": "12b3898c9e73e0d6e94d61f31fb09356ddf7e95d1acf03ba1433949e0b4cc5c9",
-    "split": "test",
-    "row": 11134
   },
   "434978": {
     "title": "Water Splash.",
@@ -2198,6 +2222,38 @@
     "sha256": "936408dc4126226c8e792e747d98609df26703048eb36c8bc01ac7ebcd6f2a47",
     "split": "train",
     "row": 101045
+  },
+  "619225": {
+    "title": "tiger sword 23.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "41eb1195b0deebd8d534cc8cafad2b2667a5da38c77ebaec750f680d125a894c",
+    "split": "train",
+    "row": 97722
+  },
+  "619226": {
+    "title": "tiger sword 24.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "b94b013c39f59d69e3156df656255c4f74ffbb21dcd335a0ece6ef601daba21b",
+    "split": "test",
+    "row": 35423
+  },
+  "619238": {
+    "title": "tiger sword 20.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "892ae038fc953ab007b4ca81e7473f40b1dbd8afdc6e68c838d8856d3db41194",
+    "split": "train",
+    "row": 67628
+  },
+  "619239": {
+    "title": "tiger sword 19.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "f59ea31c8887fc732bd8a1931f969a763763456261695e06681f3bd2e3f1f651",
+    "split": "train",
+    "row": 103720
   },
   "624162": {
     "title": "purr.",
