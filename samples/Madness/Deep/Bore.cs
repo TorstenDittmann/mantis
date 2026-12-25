@@ -48,7 +48,7 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
     private float Cut(float s, float w) => bands.Length == 0 ? 0 : Ease((Inside(s, w) + .45f) / .4f);
     private float Pit(float s, float w) { float inside = bands.Length == 0 ? -1 : Inside(s, w); return inside < -.1f ? 0 : Ease((inside + .02f - .05f * (SeededNoise.Fractal(new Vector2(s * 3.1f, w * 3.1f), 2, 506) + .4f)) / .09f); }
     private readonly List<Batch> _carved = [];
-    private void Carve()
+    private IEnumerable<float> Carve()
     {
         foreach (var (start, kind) in bands)
         {
@@ -57,7 +57,7 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
             {
                 float u = i * Relief.Row / Wide, s = start + u, w = -Foot - k * Relief.Course; var (at, into) = Rim(w); points[i * 2 + k] = new(path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y, path.Right(s), new(.085f, .088f, .084f, 1), new(u, k * Relief.Course)); if (i < Wide && k == 0) { uint a = (uint)i * 2; order.AddRange([a, a + 2, a + 3, a, a + 3, a + 1]); }
             }
-            _carved.Add(new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "carved-" + kind, StaticTransforms = true });
+            _carved.Add(new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "carved-" + kind, StaticTransforms = true }); yield return 1;
         }
     }
 
@@ -93,7 +93,7 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
             var (i, j, k) = (points[order[0]], points[order[1]], points[order[2]]); if (Vector3.Dot(Vector3.Cross(j.Position - i.Position, k.Position - i.Position), i.Normal) < 0) for (int t = 0; t < order.Count; t += 3) (order[t + 1], order[t + 2]) = (order[t + 2], order[t + 1]);
             _parts.Add((new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "bore", StaticTransforms = true }, low, high)); yield return (start + count) / (float)rows;
         }
-        Hang(); Carve();
+        foreach (float part in Hang()) yield return part; foreach (float part in Carve()) yield return part;
     }
 
     // Slime hangs from the roof in threads, most of them where an arch gives it an edge to hang from.
@@ -107,12 +107,12 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
         for (int r = 0; r < shape.Length; r++) for (int k = 0; k <= Sides; k++) { var (sin, cos) = MathF.SinCos(k * MathF.Tau / Sides); points.Add(new(new(sin * shape[r].R, shape[r].Y, cos * shape[r].R), Vector3.Normalize(new Vector3(sin, r < 3 ? -.7f : r > 8 ? -.9f : 0, cos)), Vector4.One, new(k / (float)Sides, r / 10f))); if (r + 1 < shape.Length && k < Sides) { uint a = (uint)(r * (Sides + 1) + k), b = a + (uint)Sides + 1; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } }
         return new([.. points], [.. order]) { Material = new PbrMaterial(new(.030f, .034f, .022f, 1), 0, .04f) { Translucency = new(.10f, .11f, .06f) } };
     }
-    private void Hang()
+    private IEnumerable<float> Hang()
     {
         var random = new Mason(733); var all = new List<Instance>();
         for (int i = 0; i < (int)((to - from) * 7); i++)
         {
-            float s = from + random.Next() * (to - from), w = (random.Next() - .5f) * 6.4f + Around / 2; if (random.Next() < .72f) s = MathF.Round(s / Bay) * Bay + random.Next(.12f, .34f) * (random.Next() < .5f ? -1 : 1); if (s < from + 1 || s > to - 1) continue; if (w > Around / 2) w -= Around;
+            if (i % 48 == 47) yield return 1; float s = from + random.Next() * (to - from), w = (random.Next() - .5f) * 6.4f + Around / 2; if (random.Next() < .72f) s = MathF.Round(s / Bay) * Bay + random.Next(.12f, .34f) * (random.Next() < .5f ? -1 : 1); if (s < from + 1 || s > to - 1) continue; if (w > Around / 2) w -= Around;
             if (SeededNoise.Fractal(new Vector2(s * .8f, w * .5f), 2, 505) < -.12f) continue; float long_ = .09f + .55f * MathF.Pow(random.Next(), 3), thick = .018f + .020f * random.Next(); var p = Point(s, w) + new Vector3(0, .008f, 0); all.Add(new(Matrix4x4.CreateScale(thick, long_, thick) * Matrix4x4.CreateRotationY(random.Next() * 6) * Matrix4x4.CreateTranslation(p), new(.9f + .2f * random.Next(), 1, 1, 1)));
         }
         _threads = new(Thread, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
