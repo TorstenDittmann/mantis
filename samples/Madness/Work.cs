@@ -8,6 +8,8 @@ internal static class Work
 {
     /// <summary>Is there only one thread? With MAD_ALONE=1 a desktop behaves like a browser, to measure how long the steps are.</summary>
     public static bool Alone { get; } = OperatingSystem.IsBrowser() || Environment.GetEnvironmentVariable("MAD_ALONE") == "1";
+    /// <summary>Must the game do with the 2 GB of a page? With MAD_LIGHT=1 a desktop shows what a browser shows.</summary>
+    public static bool Light { get; } = OperatingSystem.IsBrowser() || Environment.GetEnvironmentVariable("MAD_LIGHT") != null;
     public static Task<T> Run<T>(Func<T> make) => Alone ? Task.FromResult(make()) : Task.Run(make);
     /// <summary>Make one thing of each, in the same order.</summary>
     public static To[] Each<From, To>(IReadOnlyList<From> all, Func<From, To> make) => Alone ? [.. all.Select(make)] : [.. all.AsParallel().AsOrdered().Select(make)];

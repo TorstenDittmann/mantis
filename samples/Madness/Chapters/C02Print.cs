@@ -5,6 +5,7 @@ namespace MantisProject;
 /// <summary>Chapter 2, by Ice. Drill, blast and drive dogs through pressure ridges, until Lake finds a print in slate that is older than any foot.</summary>
 internal sealed class Print() : Chapter(2, "print", "The Print", "The southern base, 86° 7' South. December 1930")
 {
+    public override string[] Packs => ["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("glacier")];
     public override Air Air => new() { SunHeight = 24, SunWay = 20, Wind = new(5, 1), Drift = .25f, Cold = -22 };
 
     private static readonly Vector3 Drill = new(0, 0, -14), Plunger = new(9, 0, 10), Crack = new(30, 0, -520), Pit = new(60, 0, -900);
