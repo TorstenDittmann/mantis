@@ -37,20 +37,59 @@ internal static class CityPlan
             {
                 float H(int n) => Masonry.Hash(i, j, 400 + n); float px = (i + .5f) * Cell, pz = (j + .5f) * Cell, bend = Range.Noise(px / 1700, pz / 1700) - .5f;
                 // Streets bend, and every now and then one is wide.
-                float x = px + (H(0) - .5f) * 13 + 90 * bend, z = pz + (H(1) - .5f) * 13 + 90 * (Range.Noise(px / 1500 + 9, pz / 1500) - .5f), deep = Deep(x, z); if (deep < 0 && !Drowned(x, z, deep, H(12)) || ((i % 13 + 13) % 13 == 0 || (j % 17 + 17) % 17 == 0) && H(2) < .85f) continue; float river = Range.River(x, z); if (river < 105 + 50 * Range.Noise(x / 150, z / 150)) continue;
+                float x = px + (H(0) - .5f) * 11 + 90 * bend, z = pz + (H(1) - .5f) * 11 + 90 * (Range.Noise(px / 1500 + 9, pz / 1500) - .5f), deep = Deep(x, z); if (deep < 0 && !Drowned(x, z, deep, H(12)) || ((i % 13 + 13) % 13 == 0 || (j % 17 + 17) % 17 == 0) && H(2) < .85f) continue; float river = Range.River(x, z); if (river < 105 + 50 * Range.Noise(x / 150, z / 150)) continue;
                 // Far away one large building stands for several.
-                float away = Vector2.Distance(new(x, z), new(2500, -21600)), keep = away < 8500 ? 1 : away < 14000 ? .42f : away < 23000 ? .18f : .07f, stand = away < 8500 ? 1 : away < 14000 ? 1.4f : away < 23000 ? 2 : 3.1f, thin = Range.Smooth(.20f, .34f, Range.Noise(px / 420 + 40, pz / 420)) * .87f + .08f; if (H(3) > thin * keep * (deep < 0 ? 1 : Range.Smooth(-200, 500, deep) * .7f + .3f)) continue;
+                float away = Vector2.Distance(new(x, z), new(2500, -21600)), keep = away < 8500 ? 1 : away < 14000 ? .42f : away < 23000 ? .18f : .07f, stand = away < 8500 ? 1 : away < 14000 ? 1.4f : away < 23000 ? 2 : 3.1f, thin = Range.Smooth(.20f, .34f, Range.Noise(px / 420 + 40, pz / 420)) * .87f + .08f; 
+                // Where the city is whole, twelve houses stand on one low terrace with a street around it. Seen from the air these are its quarters, and between them lie ruins.
+                int qi = (int)MathF.Floor(i / 5f), qj = (int)MathF.Floor(j / 4f), own = i - qi * 5, line = j - qj * 4; bool quarter = away < 11000 && Quarter(qi, qj); if (quarter && (own == 0 || line == 0)) continue; if (H(3) > (quarter ? .95f : thin * .85f * keep * (deep < 0 ? 1 : Range.Smooth(-200, 500, deep) * .7f + .3f))) continue;
                 // Around a great building nothing else has room.
-                if (Bare(x, z) || Among(x, z, 0) || Avenue(x, z, 10)) continue; bool room = true; for (int b = -1; b <= 1 && room; b++) for (int a = -1; a <= 1; a++) if (Landmark((int)MathF.Floor(x / Big) + a, (int)MathF.Floor(z / Big) + b, Big) is { } mark && Vector2.Distance(new(mark.At.X, mark.At.Z), new(x, z)) < 25 * mark.Size.X + 12 || Landmark((int)MathF.Floor(x / Huge) + a, (int)MathF.Floor(z / Huge) + b, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 12) { room = false; break; }
+                if (Bare(x, z) || Among(x, z, 0) || Avenue(x, z, 10) || Realm(x, z, 1) >= 0) continue; bool room = true; for (int b = -1; b <= 1 && room; b++) for (int a = -1; a <= 1; a++) if (Landmark((int)MathF.Floor(x / Big) + a, (int)MathF.Floor(z / Big) + b, Big) is { } mark && Vector2.Distance(new(mark.At.X, mark.At.Z), new(x, z)) < 25 * mark.Size.X + 12 || Landmark((int)MathF.Floor(x / Huge) + a, (int)MathF.Floor(z / Huge) + b, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 12) { room = false; break; }
                 if (!room || away < 9000 && Steep(x, z) > .8f) continue;
                 float heart = Range.Noise(x / 900 + 3, z / 900 + 8), size = (.78f + .62f * H(4) * H(4) + .3f * heart) * stand, tall = size / MathF.Sqrt(stand) * (.6f + .5f * H(5) + .5f * H(10) * H(10) * H(10)) * (.38f + 1.5f * heart * heart * heart + .35f * heart); int kind = (int)(H(6) * Masonry.Kinds); if (kind % 9 == 8 && H(11) < .75f) kind -= 7; if (kind % 9 is 5 or 2 or 7) size *= .8f;
                 // Boxes of one width would look like a town of our own time: some turn into cones and bulbs, and here and there a very wide one lies between them.
-                if (kind % 9 is 1 or 7 && H(14) < .45f) kind = kind - kind % 9 + (H(15) < .6f ? 0 : 6); if (H(16) < .045f) { kind = kind - kind % 9 + (H(17) < .5f ? 5 : 2); size *= 2.1f; tall *= 1.25f; }
-                float sunk = deep < 0 ? (.25f + .5f * H(13)) * 14 * size : 0; list.Add(new(kind, new(x, Range.Height(x, z) - .5f - sunk, z), bend * 3 + MathF.Floor(H(7) * 4) * MathF.PI / 2 + (H(8) - .5f) * .15f, new(size, tall, size), (int)(H(9) * 1000)) { Lean = H(18) < .07f ? .04f + .14f * H(19) : 0 });
+                if (kind % 9 is 1 or 7 && H(14) < .45f) kind = kind - kind % 9 + (H(15) < .6f ? 0 : 6); if (H(16) < .045f) { kind = kind - kind % 9 + (H(17) < .5f ? 5 : 2); size *= 2.1f; tall *= 1.25f; } if (quarter) tall *= 1.1f + .9f * Masonry.Hash(qi, qj, 471);
+                float sunk = deep < 0 ? (.25f + .5f * H(13)) * 14 * size : 0; list.Add(new(kind, new(x, Range.Height(x, z) - .5f - sunk, z), bend * 3 + MathF.Floor(H(7) * 4) * MathF.PI / 2 + (H(8) - .5f) * (quarter ? .05f : .15f), new(size, tall, size), (int)(H(9) * 1000)) { Lean = H(18) < .07f ? .04f + .14f * H(19) : 0 });
             }
             return list;
         }, all)) yield return done;
-        var marks = new List<House>(); foreach (float grid in (float[])[Big, Huge]) for (int b = (int)MathF.Floor(z0 / grid); b * grid < z1; b++) for (int a = (int)MathF.Floor(x0 / grid); a * grid < x1; a++) if (Landmark(a, b, grid) is { } mark) marks.Add(mark); yield return 1; into.AddRange(all.SelectMany(l => l)); into.AddRange(marks); into.AddRange(Rampart()); into.AddRange(Rulers()); yield return 1; into.AddRange(Clinging(x0, x1)); yield return 1;
+        for (int b = (int)MathF.Floor(z0 / (4 * Cell)); b * 4 * Cell < z1; b++) for (int a = (int)MathF.Floor(x0 / (5 * Cell)); a * 5 * Cell < x1; a++)
+        {
+            if (!Quarter(a, b)) continue; float px = (a * 5 + 3) * Cell, pz = (b * 4 + 2.5f) * Cell, bend = Range.Noise(px / 1700, pz / 1700) - .5f; var at = Middle(a, b); if (Vector2.Distance(new(at.X, at.Y), new(2500, -21600)) > 11000 || Range.River(at.X, at.Y) < 230 || Deep(at.X, at.Y) < 160 || Bare(at.X, at.Y) || Among(at.X, at.Y, 90) || Realm(at.X, at.Y, 1.08f) >= 0 || Avenue(at.X, at.Y, 100) || Steep(at.X, at.Y) > .12f || Crowned(at.X, at.Y, 105)) continue;
+            float H(int n) => Masonry.Hash(a, b, 480 + n); into.Add(new(7 + 9 * (int)(H(0) * 6), new(at.X, Range.Height(at.X, at.Y) - 2, at.Y), bend * .4f, new(2.75f, .9f + .7f * H(1), 5.2f), (int)(H(2) * 1000)));
+        }
+        yield return 1; var marks = new List<House>(); foreach (float grid in (float[])[Big, Huge]) for (int b = (int)MathF.Floor(z0 / grid); b * grid < z1; b++) for (int a = (int)MathF.Floor(x0 / grid); a * grid < x1; a++) if (Landmark(a, b, grid) is { } mark) marks.Add(mark); yield return 1; into.AddRange(all.SelectMany(l => l)); into.AddRange(marks); yield return 1; for (int g = 0; g < Giants.Length; g++) for (int ring = 0; ring < 24; ring++) { Rows(g, ring, marks, into); yield return 1; } into.AddRange(Rampart()); into.AddRange(Rulers()); yield return 1; into.AddRange(Clinging(x0, x1)); yield return 1;
+    }
+    // Is this quarter, five cells by four, still a whole one? They lie together, and more of them toward the heart of the city.
+    private static bool Quarter(int a, int b) { var at = Middle(a, b); return Range.Noise(at.X / 800 + 21, at.Y / 800) * .75f + .25f * Masonry.Hash(a, b, 470) > .44f && Deep(at.X, at.Y) > 60; }
+    private static Vector2 Middle(int a, int b) { float px = (a * 5 + 3) * Cell, pz = (b * 4 + 2.5f) * Cell; return new(px + 90 * (Range.Noise(px / 1700, pz / 1700) - .5f), pz + 90 * (Range.Noise(px / 1500 + 9, pz / 1500) - .5f)); }
+    private static bool Crowned(float x, float z, float wider) { foreach (float grid in (float[])[Big, Huge]) for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (Landmark((int)MathF.Floor(x / grid) + a, (int)MathF.Floor(z / grid) + b, grid) is { } mark && Vector2.Distance(new(mark.At.X, mark.At.Z), new(x, z)) < 25 * mark.Size.X + wider) return true; return false; }
+    // The town around each giant was laid out from it: streets in rings with five corners, five broad ways that lead to it, and every ring turned a little
+    // against the one before, so that no way is straight. Whose town is this?
+    private static int Realm(float x, float z, float wider) { int best = -1; float least = wider; for (int g = 0; g < Giants.Length; g++) { float far = Vector2.Distance(new(x, z), new(Giants[g].X, Giants[g].Z)) / (1450 * Giants[g].Size); if (far < least) (best, least) = (g, far); } return best; }
+    private static void Rows(int g, int ring, List<House> marks, List<House> into)
+    {
+        var (gx, gz, scale) = Giants[g]; float away = Vector2.Distance(new(gx, gz), new(2500, -21600)), wide = away < 9000 ? 1 : away < 14000 ? 1.45f : 2.1f, deep = 150 * wide, inner = 600 * scale + ring * deep; if (inner > 1500 * scale) return; int n = 0; float H(int k) => Masonry.Hash(g * 40 + ring, n, 1500 + k);
+        var near = marks.Where(m => Vector2.Distance(new(m.At.X, m.At.Z), new(gx, gz)) < 1700 * scale + 400).ToArray(); float turn = Masonry.Hash(g, 3, 1200) * 6.28f + .42f * (g % 2 == 0 ? 1 : -1) * inner / 1000;
+        bool Free(float x, float z, float room) { if (Realm(x, z, 1) != g || Deep(x, z) < 90 || Range.River(x, z) < 120 + room || Avenue(x, z, 10 + room) || Steep(x, z) > .45f || MathF.Abs(x - Road(z)) < 190 && z > Edge) return false; foreach (var m in Guards) if (Vector2.Distance(new(m.X, m.Z), new(x, z)) < 26 * m.Wide + room) return false; foreach (var m in near) if (Vector2.Distance(new(m.At.X, m.At.Z), new(x, z)) < 25 * m.Size.X + room) return false; return true; }
+        for (int side = 0; side < 5; side++)
+        {
+            float a = turn + side * MathF.Tau / 5; var outward = new Vector2(MathF.Sin(a), MathF.Cos(a)); var along = new Vector2(outward.Y, -outward.X); for (int row = 0; row < 5; row++)
+            {
+                // Two rows of long houses, wall to wall, and others across them close a court. In the courts stand the towers.
+                float r = inner + (row switch { 0 => 30, 1 => 107, 2 => 56, 3 => 80, _ => 68 }) * wide, half = r * .7265f - 42 * wide, piece = 80 * wide; int count = (int)(2 * half / piece); for (int i = 0; i < count; i++)
+                {
+                    n++; float s = -half + (i + .5f) * 2 * half / count; int place = (i + ring * 2) % 5; if (row != 3 && place == 4 || row == 4 && place is 1 or 2) continue; if (row == 4) s += (place == 0 ? -.36f : .36f) * piece; else if (row is 2 or 3) s += (H(14) - .5f) * .7f * piece; var p = new Vector2(gx, gz) + outward * r + along * s; float bend = 46 * (Range.Noise(p.X / 520 + 5, p.Y / 520) - .5f) + 20 * (Range.Noise(p.X / 170, p.Y / 170 + 5) - .5f); p += outward * bend * wide; float x = p.X, z = p.Y, ruin = Range.Noise(x / 380 + 60, z / 380), centre = 1 - (inner - 600 * scale) / (900 * scale); if (ruin < .30f && H(1) < .7f || H(2) < .05f || !Free(x, z, row is 2 or 3 ? 20 * wide : 34 * wide)) continue;
+                    if (row is not (2 or 3))
+                    {
+                        int kind = 7 + 9 * (int)(H(3) * 6); var foot = Masonry.Kind(kind)[0].Radius; float high = (.75f + .9f * H(4) + .7f * centre) * MathF.Sqrt(wide); into.Add(new(kind, new(x, Range.Height(x, z) - 2, z), MathF.Atan2(-along.Y, along.X) + (H(5) < .5f ? MathF.PI : 0) + (row == 4 ? MathF.PI / 2 : 0), new((row == 4 ? 30 * wide : piece * (.53f + .03f * H(6))) / foot.X, high, (17 + 6 * H(15)) * wide / foot.Y), (int)(H(7) * 1000)));
+                    }
+                    else if (H(8) < .72f)
+                    {
+                        int kind = ((int[])[0, 9, 18, 27, 36, 45, 4, 6, 15, 24, 3, 12, 8, 17, 5, 2])[(int)(H(9) * 16)]; float size = (.75f + .7f * H(10)) * wide * (kind % 9 is 5 or 2 or 4 ? .75f : 1), tall = size / MathF.Sqrt(wide) * (.8f + 1.5f * H(11) * H(11) + 1.3f * centre * H(12)); into.Add(new(kind, new(x, Range.Height(x, z) - 1, z), a + H(13) * 6.28f, new(size, tall, size), (int)(H(7) * 1000)));
+                    }
+                }
+            }
+        }
     }
     // The giants rule the picture from the gap. Each is a hill of masonry: a heart, rings of towers around it that get lower, and bridges between them.
     private static readonly (float X, float Z, float Size)[] Giants = [(3950, -28350, 1.75f), (1150, -29300, 1.15f), (6500, -29400, 1.35f), (-1500, -31800, 1.7f), (2750, -34200, 1.9f), (9900, -30800, 1.3f), (6300, -38500, 2.3f), (-5600, -38000, 2.1f), (12000, -38000, 2.2f), (900, -45000, 2.7f)];

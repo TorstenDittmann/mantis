@@ -197,6 +197,13 @@ internal static class Living
         var shape = new Shape(); for (int k = 0; k < 11; k++) { bool inner = k >= 5; var (s, c) = MathF.SinCos((k % 5 + (inner ? .5f : 0)) * MathF.Tau / 5); float far = k == 10 ? 0 : inner ? .11f : .24f, high = k == 10 ? 1.5f : inner ? 1.15f : .78f; shape.Rod([.. Enumerable.Range(0, 15).Select(i => i / 14f).Select(t => new Vector3(s * far * (.35f + 2.2f * t * (1 - t)), t * high, c * far * (.35f + 2.2f * t * (1 - t))))], [.. Enumerable.Range(0, 15).Select(i => i / 14f).Select(t => .105f * MathF.Pow(MathF.Max(0, MathF.Sin(MathF.PI * MathF.Pow(t, .62f))), .9f) + .002f)], 12, new(k / 11f, inner ? 1 : 0, 0, 1)); } return shape.Done();
     }
 
+    /// <summary>A little of everything that only comes late in a history, before the eye. See <see cref="Remember"/>.</summary>
+    public static void Every(Scene scene, in Sight sight)
+    {
+        var at = sight.Eye + sight.Forward * 6; var flesh = new Flesh(); flesh.Add(at, 0, 1, 1, .3f, 0, 0, 1); flesh.Reach(at, at + Vector3.UnitX, at + Vector3.One, at + Vector3.UnitY * 2, .3f, .1f, 0, 2); flesh.Eye(at, -sight.Forward, .2f, 1, 1, 1); flesh.Draw(scene, 1, "every-mass");
+        scene.Batches.Add(Fire([(at, 1, 1, 0)], "every-fire")); scene.Batches.Add(Vault(sight.Eye, 1, false)); Shallows.Draw(scene, sight, sight.Eye.Y + 20, 0, .5f, 1);
+    }
+
     /// <summary>Boxes of dressed blocks, from corner to corner, as one mesh. The joints come from where they stand.</summary>
     public static (Vertex[], uint[]) Blocks(IEnumerable<(Vector3 Low, Vector3 High)> boxes)
     {
