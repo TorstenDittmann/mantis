@@ -14,7 +14,7 @@ void surface(inout Surface s, SurfaceInput i) {
     bool arm = i.data.x > 1.5 && i.data.x < 3.5, bulb = i.data.x > 3.5; const float amount = .10; float thick = amount * size1, flesh = tissue(hull, i.color.xyz, front, i.data.z, slip.xyz), e = .012 + .003 * distance(q, cameraPosition());
     Foam f = foam(q, n, high, flesh * thick + (arm ? sinew * size1 : 0.), i.color.xyz, i.data.z, front, i.data.w, slip.xyz, i.time, false);
     // An eye that an arm has made for itself. It is one bubble and nothing else.
-    if (bulb) { f.sum = 1.; f.way = normalize(q - i.color.xyz); f.best = softness * size1; f.second = -1.; f.centre = i.color.xyz; f.radius = i.data.y; f.id = vec3(fract(i.data.y * 9.7), look.x * .5, .37); f.age = .3 + .4 * i.data.z; f.tone = .4; f.lamp = 0.; }
+    if (bulb) { f.sum = 1.; f.way = normalize(q - i.color.xyz); f.best = softness * size1; f.second = -1.; f.centre = i.color.xyz; f.radius = i.data.y; f.id = vec3(fract(i.data.y * 9.7), look.x * .5, .37); f.age = .3 + .4 * min(i.data.z, 1.); f.tone = .4; f.lamp = 0.; }
     vec3 pull = vec3(tissue(hull + vec3(e, 0., 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., e, 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., 0., e), i.color.xyz, front, i.data.z, slip.xyz)) - flesh; pull *= thick / e;
     // How much of a bubble this is, and how much the flesh between them.
     float inside = smoothstep(-softness * 1.3, softness * .3, f.best / size1);
@@ -62,6 +62,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // One looks into the middle of it, and there is nothing there but black and what looks back.
     float abyss = front * (1. - smoothstep(.10, .92, i.uv.x + .35 * (noise2(q.xy * 1.1 + q.z) - .5)));  s.baseColor *= 1. - .76 * abyss * (1. - .5 * look.w); glow *= 1. - .5 * abyss * crease;
     s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
+    // It is not wet everywhere. Whole folds of the front take no light at all, and from further away its small relief is dull, or a torch would make glitter of it.
+    float away = smoothstep(2.5, 9., distance(q, cameraPosition())), dull = front * (1. - smoothstep(.29, .43, noise2(hull.xy * .85 + hull.z * .4 + 5.) * .7 + noise2(hull.xy * 2.1 - hull.z * .7) * .3)); if (bulb) dull = 0.;
+    float small = 1. - inside * smoothstep(.18, .42, f.radius / size1); s.normal = normalize(mix(bump, normalize(mix(skin, n, .12 * small)), .40 * away * front));
+    s.roughness = mix(s.roughness, .62, dull); s.roughness = sqrt(s.roughness * s.roughness + .012 * away * small * front); s.specular *= 1. - .93 * dull; s.specular *= 1. - .1 * away * small * front; s.metallic *= 1. - .9 * dull; s.baseColor *= 1. - .55 * dull;
     // Whatever light falls on it stays in it. Only the wet film gives some of it back.
     s.baseColor *= arm ? .16 : .20;
     // An eye. It opens, looks for you, and is gone.
@@ -77,7 +81,9 @@ void surface(inout Surface s, SurfaceInput i) {
         // The lids are part of the skin and draw back.
         // On an eye that stands out they close from above and below, so that it is an eye and not a ball.
         vec3 middle = normalize(to + n * (bulb ? 0. : .35)); float off = acos(clamp(dot(dir, middle), -1., 1.)); if (bulb) { vec3 out_ = dir - middle * dot(dir, middle); off *= 1. + .75 * abs(out_.y) / (length(out_) + .001); }
-        float lid = wake * mix(.45, 1.05, fract(f.id.z * 5.1)), bare; lid *= 1. - .7 * look.z * (1. - look.w) * smoothstep(.15, .6, fract(f.id.x * 17.)); lid = mix(lid, 1.25, look.w); bare = (1. - smoothstep(lid - .10, lid, off)) * smoothstep(.02, .2, lid);
+        float lid = wake * mix(.45, 1.05, fract(f.id.z * 5.1)), bare; lid *= 1. - .7 * look.z * (1. - look.w) * smoothstep(.15, .6, fract(f.id.x * 17.)); lid = mix(lid, 1.25, look.w); if (bulb) lid = 1.15 * min(i.data.z, 1.);
+        // Found by a beam it starts wide open, and the back of the eye throws the light back like a cat's.
+        float cat = bulb ? max(i.data.z - 1., 0.) : 0.; lid = mix(lid, 1.6, cat); bare = (1. - smoothstep(lid - .10, lid, off)) * smoothstep(.02, .2, lid);
         // The ball behind the clear skin.
         float br = r * .80; vec3 o = q - f.centre; float b = dot(o, into), c = dot(o, o) - br * br, d = b * b - c; vec3 e = d > 0. ? normalize(o + into * (-b - sqrt(d))) : dir;
         float a = acos(clamp(dot(e, to), -1., 1.)); vec3 u = normalize(cross(to, vec3(.12, 1., .07))), w = cross(u, to); vec2 on = vec2(dot(e, u), dot(e, w)); float angle = atan(on.y, on.x);
@@ -91,6 +97,7 @@ void surface(inout Surface s, SurfaceInput i) {
         vec2 white2 = on * 3.; float blood = max(vessels(white2 * 1.4 + f.id.xy * 30., .10), .7 * vessels(white2 * 3.6 + f.id.yz * 30., .12)) * smoothstep(wide, wide + .5, a); vec3 ball = mix(vec3(.30, .28, .17), vec3(.16, .15, .07), noise2(white2 * 1.3 + 40.)) * mix(1., .45, smoothstep(wide + .2, 1.4, a)); ball = mix(ball, vec3(.26, .02, .015), blood * .85);
         float shade = mix(.22, 1., smoothstep(0., .30, lid - off)); glow = mix(glow, light * .07 * look.y * wake * shade, bare); s.baseColor = mix(s.baseColor, mix(ball, light * .9 + .004, iris) * shade, bare); s.metallic = mix(s.metallic, 0., bare); s.roughness = mix(s.roughness, .06, bare); s.normal = mix(s.normal, normalize(dir + (e - dir) * .2), bare); s.occlusion = mix(s.occlusion, 1., bare * .8);
         float white = smoothstep(.5, 1., look.w); glow += bare * (look.w * (light * 1.6 + ball * .05) + white * vec3(.9, 1., .55) * (.25 + 1.6 * iris * hole));
+        glow += bare * cat * (vec3(.75, 1., .38) * (2.6 * (1. - hole) + .75 * iris * (.6 + .8 * fibre)) + ball * .25);
         // A bright, wet edge where the lid ends.
         glow += green * .05 * look.y * smoothstep(.09, 0., abs(off - lid)) * wake;
     }
@@ -110,7 +117,6 @@ void surface(inout Surface s, SurfaceInput i) {
             vec3 out2 = normalize(u * at.x + w * at.y); s.normal = normalize(s.normal + lip * (1. - hole) * out2 * .3 * gape * sign(bite - 1.2) + u * (fold - .5) * lip * .7 * (1. - hole) - hole * (1. - tooth) * out2 * 1.2 + tooth * (u * (fract(part) - .5) * 1.1)); s.occlusion = mix(s.occlusion, mix(.25, .9, tooth), hole); wave *= 1. - hole;
         }
     }
-    // Slip.w = 1 is for flesh out in the open: solid before any light, and black.
     s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
     // The vertex colour carries how high the skin stands, which is no transparency.
     s.alpha = 1.;

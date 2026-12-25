@@ -37,6 +37,13 @@ internal static class Bodies
         along = MathF.Max(0, best); part = name; return best < float.PositiveInfinity;
     }
 
+    /// <summary>Whoever strikes with an axe into a blow that is coming meets the arm that reaches for him.</summary>
+    public static string Meets(Being being, in Hit hit, string part)
+    {
+        if (hit.Kind != "axe" || being is not { Foe: true, Style: var style } || style != Style.Elder || being.Fight is not { Phase: "windup" or "strike", Move: "lash" or "slam" or "grasp" } fight) return part;
+        string arm = $"arm{fight.Arm}"; return being.Harms.GetValueOrDefault(arm) < Being.ArmLife ? arm : part;
+    }
+
     /// <summary>How much of a hit the body feels where it landed.</summary>
     public static float Harm(Being being, in Hit hit)
     {
