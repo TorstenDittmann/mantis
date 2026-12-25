@@ -95,12 +95,8 @@ internal static class FloeShape
         }, around, up, (u, v) => new(u * (half.X + half.Z) * 3 + far.X, v * (half.Y + half.X) * 1.6f + far.Y), (_, _) => tone);
     }
 
-    /// <summary>
-    /// A block that broke out of a wall of ice: flat faces that meet in sharp, chipped edges. Each face shows how old the ice behind it is, and one or two still
-    /// have the snow of the time when they looked up. For <see cref="Looks.Cliff"/>, with an instance that begins with 0.
-    /// </summary>
-    /// <param name="metre">Metres of picture for each metre of the shape, for blocks that are drawn larger than they are here.</param>
-    public static void Block(Shape shape, Vector3 half, uint seed, int fine, float metre = 1)
+    // The flat faces of a block: X, Y and Z of the way it looks, and how far it is from the middle.
+    private static List<Vector4> Cuts(Vector3 half, uint seed)
     {
         int id = (int)(seed % 9973); float R(int i, int k) => SeededNoise.At(i, id, k, 525); var planes = new List<Vector4>();
         for (int i = 0; i < 11; i++)
@@ -108,6 +104,29 @@ internal static class FloeShape
             var n = i < 6 ? new Vector3(i / 2 == 0 ? 1 - i % 2 * 2 : 0, i / 2 == 1 ? 1 - i % 2 * 2 : 0, i / 2 == 2 ? 1 - i % 2 * 2 : 0) + new Vector3(R(i, 1) - .5f, R(i, 2) - .5f, R(i, 3) - .5f) * .55f : new Vector3(R(i, 1) * 2 - 1, R(i, 2) * 2 - 1, R(i, 3) * 2 - 1); n = Vector3.Normalize(n + new Vector3(.001f));
             var reach = Vector3.Abs(n) * half; planes.Add(new(n, i < 6 ? reach.Length() * (.86f + .14f * R(i, 4)) : (reach.X + reach.Y + reach.Z) * (.52f + .26f * R(i, 4))));
         }
+        return planes;
+    }
+    /// <summary>The corners of a <see cref="Block"/>, for its solid.</summary>
+    public static Vector3[] Corners(Vector3 half, uint seed)
+    {
+        var planes = Cuts(half, seed); var list = new List<Vector3>();
+        for (int a = 0; a < planes.Count; a++) for (int b = a + 1; b < planes.Count; b++) for (int c = b + 1; c < planes.Count; c++)
+        {
+            Vector3 p = new(planes[a].X, planes[a].Y, planes[a].Z), q = new(planes[b].X, planes[b].Y, planes[b].Z), r = new(planes[c].X, planes[c].Y, planes[c].Z), qr = Vector3.Cross(q, r); float d = Vector3.Dot(p, qr); if (MathF.Abs(d) < .02f) continue;
+            var at = (qr * planes[a].W + Vector3.Cross(r, p) * planes[b].W + Vector3.Cross(p, q) * planes[c].W) / d; // No two close together and no four quite in one plane, which a solid does not like.
+            if (planes.All(k => k.X * at.X + k.Y * at.Y + k.Z * at.Z < k.W + .001f) && list.All(o => Vector3.DistanceSquared(o, at) > .012f)) list.Add(at * (.95f + .04f * SeededNoise.At(list.Count, (int)(seed % 9973), 9, 525)));
+        }
+        return [.. list];
+    }
+
+    /// <summary>
+    /// A block that broke out of a wall of ice: flat faces that meet in sharp, chipped edges. Each face shows how old the ice behind it is, and one or two still
+    /// have the snow of the time when they looked up. For <see cref="Looks.Cliff"/>, with an instance that begins with 0.
+    /// </summary>
+    /// <param name="metre">Metres of picture for each metre of the shape, for blocks that are drawn larger than they are here.</param>
+    public static void Block(Shape shape, Vector3 half, uint seed, int fine, float metre = 1)
+    {
+        int id = (int)(seed % 9973); float R(int i, int k) => SeededNoise.At(i, id, k, 525); var planes = Cuts(half, seed);
         float small = MathF.Min(half.X, MathF.Min(half.Y, half.Z)); var away = new Vector3(id % 97, id % 89, id % 83);
         for (int f = 0; f < planes.Count; f++)
         {
