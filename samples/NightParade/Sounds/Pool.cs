@@ -36,10 +36,12 @@ internal sealed class Pool
     public void Tick(ProjectGame w)
     {
         float far = Far(w.Hunter.Feet, BathYard.On(BathYard.Pool.X, BathYard.Pool.Y)); _here = far < Far_ && Bathers.Here(w); if (!_here) { Says = null; return; }
-        if (far < Close) _quiet = Silence; else if (_quiet > 0) _quiet--;
+        if (far < Close && !Tale.Evening.Bathes(w) || Tale.Evening.Talks(w)) _quiet = Tale.Evening.Bathes(w) ? 120 : Silence; else if (_quiet > 0) _quiet--;
         // Whoever is in the middle of a sentence ends it, a little too late.
         if (Says is { } now) { float since = now.Since + 1 / 60f; if (since < Folk.Mien.Long(now.Text)) { Says = now with { Since = since }; return; } Says = null; bool he = now.Id == "tokuji"; if (!he) _round = (_round + 1) % Talk.Length; _tick = he ? _dice.Next(28, 75) : _dice.Next(170, 620); _answer = he; }
-        if (_quiet > 0 || --_tick > 0) return; string id = _answer ? "toyo" : "tokuji", text = _answer ? Talk[_round].She : Talk[_round].He; Says = (id, text, 0); w.Cue(Voices.Family(text), Bathers.Mouth(id));
+        if (_quiet > 0 || --_tick > 0) return; string id = _answer ? "toyo" : "tokuji", text = _answer ? Talk[_round].She : Talk[_round].He; // Without him she still answers. Nobody has asked her anything.
+        if (id == "tokuji" && Tale.Parting.Abroad(w)) { _answer = true; _tick = 260; return; }
+        Says = (id, text, 0); w.Cue(Voices.Family(text), Bathers.Mouth(id));
     }
     private bool _answer;
 }
