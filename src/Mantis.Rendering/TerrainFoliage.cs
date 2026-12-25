@@ -49,6 +49,11 @@ public sealed record FoliageLayer(ScatterSource Scatter, params FoliageLevel[] L
     public Mesh? SwayingShadow { get; init; }
     /// <summary>Sun cascades, nearest first, that <see cref="SwayingShadow"/> covers.</summary>
     public int SwayCascades { get; init; } = 1;
+    /// <summary>
+    /// The <see cref="Batch.Layers"/> of the plants and their shadows, 1 by default. A <see cref="LiveReflection"/> whose
+    /// layers share no bit with them leaves them out, and so does the shadow of a light by <see cref="LocalLight.ShadowLayers"/>.
+    /// </summary>
+    public int Layers { get; init; } = 1;
     /// <summary>Linear RGB for each plant, or null for <see cref="ScatterPoint.Tint"/>. Surface shaders read it as i.instance.rgb.</summary>
     public Func<ScatterPoint, Vector3>? Tint { get; init; }
 }
@@ -184,6 +189,7 @@ public sealed class TerrainFoliage : IDisposable
             if (!(layer.Reach > 0 && float.IsFinite(layer.Reach) && layer.Dense is >= 0 and <= 1 && layer.Tilt is >= 0 and <= 1 &&
                 layer.Sway >= 0 && float.IsFinite(layer.Sway) && layer.ShadowReach >= 0))
                 throw new ArgumentException("Expected finite foliage distances and shares from 0 to 1.", nameof(layers));
+            if (layer.Layers == 0 || (layer.Layers & ~LocalLight.AllLayers) != 0) throw new ArgumentException("Expected foliage layers in bits 0 to 15.", nameof(layers));
         }
         _terrain = terrain;
         _kinds = new Kind[layers.Length];
@@ -527,19 +533,19 @@ public sealed class TerrainFoliage : IDisposable
                         // The box bounds the blocks of plants that leave their meshes. Slack does so for single plants.
                         plan.Color.Add((new Batch(part, part.Impostor != null ? cards : chunk)
                         {
-                            Passes = RenderPass.Color, StaticTransforms = true, FreeValue = true, Bounds = layer.Sway > 0 ? box : null,
+                            Passes = RenderPass.Color, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, Bounds = layer.Sway > 0 ? box : null,
                         }, level, reaches));
                         plan.Bytes += chunk.Length * 84L;
                     }
                 }
                 if (layer.Shadow is not { } shadow) continue;
                 int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
-                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
+                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
                 plan.Bytes += chunk.Length * 80L;
                 if (layer.SwayingShadow is not { } swaying) continue;
                 plan.Casters.Add(new Batch(swaying, chunk)
                 {
-                    Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
+                    Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, Layers = layer.Layers, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
                 });
                 plan.Bytes += chunk.Length * 80L;
             }

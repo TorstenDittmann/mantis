@@ -1057,7 +1057,7 @@ public partial class GpuHost : IDisposable
     private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) :
+        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) : _liveBit != 0 ? _liveLod :
             LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError));
     }
 
