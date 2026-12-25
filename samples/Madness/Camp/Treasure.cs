@@ -22,7 +22,7 @@ internal static class Treasure
         // Dots in groups: one, two, three, five and eight, a group to each point.
         int[] counts = [1, 2, 3, 5, 8]; var pits = new List<Sculpture>(); for (int k = 0; k < 5; k++) for (int i = 0; i < counts[k]; i++) { var (s, c) = SinCos(k * Math.Tau / 5); int row = i / 2; float along = .026f + row * .0085f, across = counts[k] == 1 ? 0 : (i % 2 - .5f) * .0085f; if (counts[k] % 2 == 1 && i == counts[k] - 1) across = 0; pits.Add(Sculpture.Sphere(.0026f).Move(new(s * along + c * across, .0112f - .05f * along + .0006f, c * along - s * across))); }
         return Solid.Sculpted(body.Carve(Sculpture.Union(0, pits.ToArray()), .0012f).Rough(.0006f, .012f, 2, 4), 170, parts: 1).Mesh;
-    }, new PbrMaterial(new(.19f, .25f, .20f, 1), 0, .40f) { Scatter = new(.12f, .22f, .15f), ScatterDepth = .006f });
+    }, new PbrMaterial(Vector4.One, 0, .36f));
 
     /// <summary>A slab of old mud, 80 cm long, that keeps three prints. Its marked side looks along +Y.</summary>
     public static Mesh Slab => _slab ??= Make("slab", () =>
@@ -30,7 +30,14 @@ internal static class Treasure
         var slab = Sculpture.Box(new(.84f, .10f, .50f), .03f).Rough(.05f, .22f, 3, 8); foreach (var (x, z, turn) in (ReadOnlySpan<(float, float, float)>)[(-.25f, .06f, .1f), (.02f, -.07f, .35f), (.28f, .05f, .2f)]) for (int k = 0; k < 5; k++) { var (s, c) = SinCos(turn + k * Math.Tau / 5); slab = slab.Carve(Sculpture.Capsule(new(x + s * .02f, .062f, z + c * .02f), new(x + s * .11f, .058f, z + c * .11f), .026f, .012f), .012f); for (int j = 1; j < 5; j++) slab = slab.Join(Sculpture.Capsule(new(x + s * .022f * j - c * .02f, .026f, z + c * .022f * j + s * .02f), new(x + s * .022f * j + c * .02f, .026f, z + c * .022f * j - s * .02f), .0045f), .004f); }
         return Solid.Sculpted(slab, 180, parts: 1).Mesh;
     }, null);
-    private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new(mesh.Vertices, mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
+    // Grey-green stone, clouded and veined, darker where dirt has stayed in the dots and paler where hands or water have worn its edges.
+    private static Vector4 Soapstone(Vector3 p, Vector3 n)
+    {
+        float cloud = Math.Clamp(.5f + SeededNoise.Fractal(p * 34, 4, 71), 0, 1), vein = MathF.Exp(-MathF.Abs(SeededNoise.Fractal(p * 21 + new Vector3(3, 1, 7), 3, 72)) * 26), spot = Math.Clamp((SeededNoise.Fractal(p * 150, 2, 73) - .16f) * 6, 0, 1), r = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
+        float dirt = Math.Clamp((.0108f - .05f * r - MathF.Abs(p.Y)) / .0012f, 0, 1) * MathF.Abs(n.Y), worn = Math.Clamp(1.1f - MathF.Abs(n.Y), 0, 1) * Math.Clamp((r - .05f) / .03f, 0, 1);
+        var tone = Vector3.Lerp(new(.050f, .088f, .062f), new(.165f, .215f, .160f), cloud); tone = Vector3.Lerp(tone, new(.30f, .34f, .25f), vein * .55f); tone = Vector3.Lerp(tone, new(.030f, .040f, .032f), spot * .6f); tone = Vector3.Lerp(tone, new(.24f, .29f, .22f), worn * .45f); return new(Vector3.Lerp(tone * 1.5f, new(.030f, .024f, .016f), dirt * .85f), 1);
+    }
+    private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new([.. mesh.Vertices.Select(v => v with { Color = Soapstone(v.Position, v.Normal) })], mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
     public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near });
 }
 
