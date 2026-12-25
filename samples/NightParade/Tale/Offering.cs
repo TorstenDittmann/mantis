@@ -14,7 +14,7 @@ internal static class Offering
         var on = Unit(Flat(bed[i + 1] - bed[i - 1])); if (Dot(on, to - bed[i]) < 0) on = -on; return (Ground.On(bed[i] + Scale(Right(on), 2.1f)), on);
     });
     public static Vector3 At => Place.Value.At;
-    private static bool There(ProjectGame w) => w.Chapter == Chapter.Free;
+    private static bool There(ProjectGame w) => w.Chapter == Chapter.Free && !Bride.Waits(w);
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {

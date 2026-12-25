@@ -19,7 +19,7 @@ internal static class Bride
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!Waits(w) || w.Running != null || Far(w.Hunter.Feet, Stands) > 40) yield break;
-        if (w.Fact("ape.terms") == "") yield return new("board.bride", Town.Board(-.16f, 1.62f), "Take it: “For tonight: a blade, to sit where the bride sits.”", g =>
+        if (w.Fact("ape.terms") == "") yield return new("board.bride", Town.Board(-.16f, 1.62f), "Take it: “For tonight: a blade, to sit where the bride sits. Forty mon.”", g =>
         {
             g.Facts["ape.terms"] = "1"; g.Cue("paper", Town.Board(), .9f); g.Speak("Behind you the street has gone quiet. “The litter is over there,” says somebody.", 260);
         }) { Reach = 2.2f };
