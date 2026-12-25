@@ -482,7 +482,7 @@ public sealed partial class ProjectGame : MenuGame
                 if (Ape.Leaves)
                 {
                     // It loses more blood on the way than you see it bleed here.
-                    Ape.Goal = new(20, 0, -150); Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
+                    Ape.Away(new(20, 0, -150)); Cue("scream", Ape.Head);
                 }
                 if (Ape.Mood == Mood.Gone) { Ape.Health = Ape.Floor; Ape.Calm(); Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
