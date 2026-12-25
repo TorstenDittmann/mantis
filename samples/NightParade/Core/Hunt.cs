@@ -46,6 +46,7 @@ internal abstract class Hunt
         new Tale.Wake(),
         new Tale.Homecoming(),
         new Yokai.Teahouse(),
+        new Yokai.Otama(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
 }

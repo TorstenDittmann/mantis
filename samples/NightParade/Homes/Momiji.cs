@@ -101,8 +101,9 @@ internal static class Momiji
     {
         float far = Vector3.Distance(canvas.Eye, Zero); if (far > 620) return; bool lit = game.Hour is > 17.1f or < 5.7f, burn = game.Hour is > 16.8f or < 6.8f;
         float glow = Homestead.Glow(canvas);
-        foreach (var row in All.Value) row.Draw(canvas, lit, glow); Things(canvas, game, glow);
-        if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); (burn ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, burn ? glow : 1); }
-        if (!burn) return; int n = 0; foreach (var p in lamps.OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .42f * Math.Clamp(glow * 1.6f, .45f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1.4f }); }
+        // Late at night only the headman still has light.
+        bool sleeps = Yokai.Otama.Sleeps(game); for (int i = 0; i < All.Value.Length; i++) All.Value[i].Draw(canvas, lit && (!sleeps || Vector3.Distance(All.Value[i].Middle, On(-19, 1.5f)) < 3), glow); Things(canvas, game, glow);
+        if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); bool on = burn && (!sleeps || Vector3.Distance(lamps[i], On(-16, 0)) < 5); (on ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, on ? glow : 1); }
+        if (!burn) return; int n = 0; foreach (var p in lamps.Where(p => !sleeps || Vector3.Distance(p, On(-16, 0)) < 5).OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .42f * Math.Clamp(glow * 1.6f, .45f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1.4f }); }
     }
 }

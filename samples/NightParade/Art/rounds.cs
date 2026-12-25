@@ -12,6 +12,18 @@ using MantisProject.Blade;
 using MantisProject.Great;
 using MantisProject.Island;
 
+if (args is ["otama", ..])
+{
+    // Her night and the morning after, many times: every way through must be found, and every one must end.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24, open = 0; var ends = new System.Collections.Concurrent.ConcurrentBag<string>(); var spent = Stopwatch.StartNew();
+    Parallel.For(0, runs, i =>
+    {
+        var last = default(ProjectGame)!; int ticks = 0; Pilot.Record(60 * 60 * 8, i, .8f, contract: "otama", watch: (g, _) => { last = g; if (g.Running != null) ticks++; });
+        bool done = last.Fact("hunt.otama") == "none"; if (!done) Interlocked.Increment(ref open);
+        ends.Add($"{(done ? "" : "OPEN at " + last.Fact("hunt.otama") + " ")}{last.Fact("otama"),-6} night {last.Fact("otama.night"),-7} face {last.Fact("otama.face"),1} in {last.Fact("otama.in"),1} met {last.Fact("otama.met"),1} heard {last.Fact("otama.heard"),1} {ticks / 60,4} s  run {i}{(done ? "" : $" at {last.Hunter.Feet:F1} hour {last.Hour:F1}")}");
+    });
+    foreach (string end in ends.Order()) Console.WriteLine(end); Console.WriteLine($"{open} of {runs} do not end, {spent.Elapsed.TotalSeconds:F0} s"); return open > 0 ? 1 : 0;
+}
 if (args is ["roads"])
 {
     // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
