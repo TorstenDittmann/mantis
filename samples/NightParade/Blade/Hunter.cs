@@ -125,6 +125,10 @@ internal sealed class Hunter(ProjectGame game)
     // ---- What you have learned. A blow that you have turned away or let pass twice is known to you, and stays known.
     private long _learned = -99;
     public bool Knows(string blow) => game.Fact("knows." + blow) is "2";
+    /// <summary>You have answered this blow at least once.</summary>
+    public bool Met(string blow) => game.Fact("knows." + blow) != "";
+    /// <summary>The name of the last blow that hurt you.</summary>
+    public string LastBlow { get; private set; } = "";
     public void Learn(string blow)
     {
         if (game.Tick - _learned < 40 || Knows(blow) || blow is "stone") return; _learned = game.Tick;
@@ -400,7 +404,7 @@ internal sealed class Hunter(ProjectGame game)
     {
         if (Act is Act.Down or Act.Held || Flying) return Answer.Miss;
         if (Dodging) { Learn(how); return Answer.Miss; }
-        var to = Unit(Flat(from - Feet));
+        LastBlow = how; var to = Unit(Flat(from - Feet));
         bool facing = Dot(to, Ahead) > .35f;
         if (Guarding && facing)
         {
@@ -444,7 +448,7 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Smite(Vector3 to, float much) => (SinceHurt, BlowSide, BlowFront) = (0, Dot(to, Right(Ahead)) * much, Dot(to, Ahead) * much);
 
-    public void Bitten(float damage, Vector3 from) => Wound(damage, Unit(Flat(from - Feet)));
+    public void Bitten(float damage, Vector3 from) { LastBlow = "grab"; Wound(damage, Unit(Flat(from - Feet))); }
     public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("[fire] Stab", 90); }
     public void Freed(Vector3 way) { if (Act != Act.Held) return; Go(Act.Reel); _push = Scale(way, .16f); _dodge = 8; }
     /// <summary>A large head that leans over you takes your place. You give way to it, step by step, and never see it from the inside.</summary>
