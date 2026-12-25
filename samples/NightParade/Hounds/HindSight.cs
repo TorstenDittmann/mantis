@@ -8,7 +8,7 @@ namespace MantisProject.Hounds;
 internal sealed class HindSight(HindMotion motion)
 {
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[HindBody.Levels.Length];
-    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(DogLook.Rig("hounds_hind_" + HindBody.Levels[level].Name).Parts, HindBody.Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, HindBody.Frame);
+    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("hind-" + HindBody.Levels[level].Name), HindBody.Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, HindBody.Frame);
     private readonly SkinPose?[] _poses = new SkinPose?[HindBody.Levels.Length];
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)

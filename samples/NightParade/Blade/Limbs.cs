@@ -17,15 +17,19 @@ internal sealed class Limbs
     private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
 
     /// <summary>One arm, kept as if it were a right one. The left one is drawn in a mirror.</summary>
-    private sealed class Side { public SkinPose? Pose; public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Curls.Size]; }
+    private sealed class Side { public SkinPose? Pose; public readonly Sleeve Sleeve = new(); public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Curls.Size]; }
     private readonly Side _right = new(), _left = new();
 
     /// <summary>How much blood is on the blade and on the arms, how wet they are, and how bright a charm on the steel glows.</summary>
-    public float Blood, Stained, Wet, Glow;
+    public float Blood, Stained, Wet, Glow, Cold;
     /// <summary>From 0 for hands that rest on the grip to 1 for hands that wring it.</summary>
     public float Wring;
     /// <summary>Where the shoulders are, and how far the body has turned with a blow, in radians. Positive turns to the left.</summary>
     public Vector3 Shoulders = new(0, -.235f, .10f); public float Twist;
+    /// <summary>From 0 to 1, how far the hands are above the head. Then the elbows go out to the sides and the shoulders up, and the arms are where they do not hide what one strikes at.</summary>
+    public float Over;
+    /// <summary>The hands come down from above the head. The elbows then hang under them and not beside them, or the arms would shut the view in the moment of the blow.</summary>
+    public bool Falls;
     /// <summary>From 0 for a left hand on the grip to 1 for one that has let go and hangs at the hip, out of sight.</summary>
     public float Off;
     /// <summary>What the left hand does instead of holding the grip, seen in its mirror, and how much of it does that.</summary>
@@ -75,7 +79,7 @@ internal sealed class Limbs
     public const int Layer = 1 << 9;
     /// <summary>It is in bare skin, which no coat hides, so it is drawn exactly where it is, with its wound.</summary>
     public bool Flesh;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash" }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash", Passes = RenderPass.Color }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.
@@ -92,7 +96,7 @@ internal sealed class Limbs
         }
         if (left && Hand is { } hand) { at = Vector3.Lerp(at, hand.At, hand.Free); turn = Quaternion.Slerp(turn, hand.Turn, hand.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], hand.Curl[i], hand.Free); }
         if (!left && Right is { } other) { at = Vector3.Lerp(at, other.At, other.Free); turn = Quaternion.Slerp(turn, other.Turn, other.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], other.Curl[i], other.Free); }
-        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); Bend(side, at, turn, shoulder);
+        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); float over = left ? Over * (1 - (Hand?.Free ?? Off)) : Over * (1 - (Right?.Free ?? 0)); Bend(side, at, turn, Vector3.Lerp(shoulder, new(.27f, .03f, .15f), over), over, Falls);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>
     private sealed class Hold
@@ -112,16 +116,16 @@ internal sealed class Limbs
     private static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z);
 
     // Two bones from the shoulder to the wrist, and then the fingers.
-    private static void Bend(Side side, Vector3 at, Quaternion turn, Vector3 shoulder)
+    private static void Bend(Side side, Vector3 at, Quaternion turn, Vector3 shoulder, float over = 0, bool falls = false)
     {
         var wrist = at - Vector3.Transform(Palm, turn); var way = wrist - shoulder; float far = way.Length();
         // The shoulder follows a far reach.
         if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); }
         if (far < .16f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.16f - far); way = wrist - shoulder; far = way.Length(); }
-        way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); float raised = Math.Clamp((wrist.Y + .08f) / .28f, 0, 1); var pole = Vector3.Lerp(new(.55f, -1, .25f), new(1.5f, -.25f, -.1f), raised) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+        way /= far; var hand = Vector3.Transform(-Vector3.UnitZ, turn); float raised = falls ? 0 : Math.Clamp((wrist.Y + .08f) / .28f, 0, 1); var pole = Vector3.Lerp(new(.55f, -1, .25f), new(1.5f, -.25f, -.1f), raised) - hand * .55f; pole = Vector3.Lerp(pole, new(1.8f, .10f, .45f), over); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
         float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a));
         // The elbow swings around the line from shoulder to wrist to where the wrist has to bend least, but not far from where it hangs.
-        var across = Vector3.Cross(way, pole); float Cost(float s) { var (sin, cos) = MathF.SinCos(s); var f = Vector3.Normalize(wrist - shoulder - way * a - (pole * cos + across * sin) * h); float bent = MathF.Acos(Math.Clamp(Vector3.Dot(f, hand), -1, 1)); return bent * bent + 4 * MathF.Max(0, bent - .9f) * MathF.Max(0, bent - .9f) + .22f * s * s; }
+        var across = Vector3.Cross(way, pole); float Cost(float s) { var (sin, cos) = MathF.SinCos(s); var f = Vector3.Normalize(wrist - shoulder - way * a - (pole * cos + across * sin) * h); float bent = MathF.Acos(Math.Clamp(Vector3.Dot(f, hand), -1, 1)); return bent * bent + 4 * MathF.Max(0, bent - .9f) * MathF.Max(0, bent - .9f) + (.22f + 6 * over) * s * s; }
         const float Step = .16f; float best = 0, least = float.MaxValue; for (int i = -9; i <= 9; i++) { float cost = Cost(i * Step); if (cost < least) (best, least) = (i * Step, cost); }
         float below = Cost(best - Step), above = Cost(best + Step), curve = below + above - 2 * least; if (curve > 1e-5f) best += Math.Clamp((below - above) / (2 * curve), -.5f, .5f) * Step;
         pole = pole * MathF.Cos(best) + across * MathF.Sin(best); var elbow = shoulder + way * a + pole * h;
@@ -134,9 +138,16 @@ internal sealed class Limbs
     }
     private static Quaternion Between(Vector3 a, Vector3 b) { var c = Vector3.Cross(a, b); return Quaternion.Normalize(new(c, 1 + Vector3.Dot(a, b))); }
 
+    /// <summary>The moment that is drawn, in seconds. The sleeves live by it.</summary>
+    public float Time = float.NaN;
     private void Add(Scene scene, Side side, in Matrix4x4 at, bool left, bool near)
     {
-        var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, 0, left ? 1 : 0))];
+        if (!float.IsNaN(Time) && Matrix4x4.Invert(at, out var back))
+        {
+            side.Sleeve.Follow(side.Bones, Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, back)), Time);
+            scene.Batches.Add(new(side.Sleeve.Mesh, [new(at, new(Stained, Wet, Cold, left ? 1 : 0))]) { Id = left ? "sleeve-left" : "sleeve-right", FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 });
+        }
+        var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, Cold, left ? 1 : 0))];
         for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 }); }
     }
 

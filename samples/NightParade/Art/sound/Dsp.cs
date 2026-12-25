@@ -295,7 +295,7 @@ sealed class Book(string folder, string[] only)
     /// <summary>One stereo sound, such as a bed or a stem. Level is the gain, or null to bring it to the loudness.</summary>
     public void Wide(string name, Func<Dice, Stereo> make, double? loudness = -20, double quality = 4, int rate = 48000)
     {
-        if (Wants(name)) _work.Add((name, () => { var s = make(new(Dice.Seed(name))); Save(name, [s.L, s.R], loudness, 3, quality, rate); }));
+        if (Wants(name)) _work.Add((name, () => { var s = make(new(Dice.Seed(name))); Save(name, ReferenceEquals(s.L, s.R) ? [s.L] : [s.L, s.R], loudness, 3, quality, rate); }));
     }
     /// <summary>A mono sound that loops, such as a fire. It is saved from end to end, without fades.</summary>
     public void Bed(string name, int count, Func<Dice, double[]> make, double loudness = -20, double quality = 2)
@@ -320,6 +320,8 @@ sealed class Book(string folder, string[] only)
         var clock = Stopwatch.StartNew(); w.Work(); Console.WriteLine($"{Lines[w.Name]}  ({clock.Elapsed.TotalSeconds:F1} s)");
     });
 
+    private static double Power(double[] x) { double sum = 0; foreach (double v in x) sum += v * v; return sum; }
+
     private static double[] Trim(double[] x)
     {
         // Cut the silence at the end, and fade the last of the tail.
@@ -329,6 +331,13 @@ sealed class Book(string folder, string[] only)
 
     private void Save(string name, double[][] channels, double? loudness, double window, double quality, int rate)
     {
+        int n = channels[0].Length;
+        // The browser fetches every one of these. Ask for no more samples a second than the sound has treble for, and for
+        // half the bits: what stays lies under the sound itself.
+        double Above(double hz) => 10 * Log10(channels.Sum(c => Power(((double[])c.Clone()).High(hz, .5412).High(hz, 1.3066))) / (channels.Sum(c => Power(((double[])c.Clone()).High(300))) + 1e-20) + 1e-20);
+        if (rate == 48000) rate = Above(10800) < -26 ? 24000 : Above(14500) < -26 ? 32000 : 48000;
+        quality = Max(0, quality - (rate == 48000 && n < 2 * Dsp.Rate ? 2 : 3)); // A crack of wood or steel needs more than a hum does.
+
         // Weigh the loudness as the ear does, after ITU-R BS.1770.
         double power = 0, peak = 0;
         foreach (var c in channels)
@@ -336,7 +345,7 @@ sealed class Book(string folder, string[] only)
             var heard = ((double[])c.Clone()).Through(Biquad.ShelfHigh(1680, 4)).High(38, .5); power += Pow(heard.Loudest(window), 2); peak = Max(peak, c.Peak());
         }
         double level = 10 * Log10(power / channels.Length + 1e-20), gain = loudness is { } want ? Dsp.Db(want - level) : 1, limit = Dsp.Db(-1);
-        int n = channels[0].Length; var data = new float[n * channels.Length];
+        var data = new float[n * channels.Length];
         for (int c = 0; c < channels.Length; c++)
         {
             var x = channels[c];

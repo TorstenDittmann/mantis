@@ -106,10 +106,12 @@ public partial class GpuHost
     }
 
     // Pages culled together and all their data. Late pages wait for the depth of the early ones, so the two never
-    // share a list, and what one binding can hold ends a list.
-    private sealed class ResidentList(bool late)
+    // share a list. What one binding can hold ends a list, and so does a large buffer in use that has no more room.
+    private sealed class ResidentList(bool late, bool later)
     {
         public readonly bool Late = late;
+        // Another list was full when this one began.
+        public readonly bool Later = later;
         public readonly SharedSources Sources = new(80), Blocks = new(64), Data = new(16);
         public readonly SharedBuffer Draws = new(sizeof(uint), GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Indirect);
         public readonly SharedBuffer Visible = new(80, GPUBufferUsageFlags.Storage | GPUBufferUsageFlags.Vertex);
@@ -131,7 +133,7 @@ public partial class GpuHost
     {
         foreach (var list in _residentLists)
             if (list.Late == late && Place(target, list)) return;
-        _residentLists.Add(new(late));
+        _residentLists.Add(new(late, _residentLists.Exists(list => list.Late == late)));
         if (!Place(target, _residentLists[^1])) throw new NotSupportedException("A resident page exceeds one storage binding.");
     }
 
@@ -156,7 +158,39 @@ public partial class GpuHost
         ReleaseResident(target);
         return false;
 
-        bool Fits(SharedBuffer buffer) => (long)buffer.Ranges.End * buffer.Stride <= limit;
+        bool Fits(SharedBuffer buffer) => (long)buffer.Ranges.End * buffer.Stride <= limit
+            && (buffer.Handle == 0 || buffer.Ranges.End <= buffer.Capacity || Grown(buffer) * buffer.Stride <= GrowthLimit());
+    }
+
+    // Making a buffer takes about 3 ms per 100 MB on Direct3D 12, whatever it held before. So only a small one is
+    // replaced by a larger one during play. Pages that no longer fit a large one begin another list, whose share of all
+    // lists keeps their number low.
+    private const long SmallBuffer = 16L * 1024 * 1024;
+
+    private long GrowthLimit()
+    {
+        long visible = 0;
+        foreach (var list in _residentLists) visible += list.Visible.Bytes;
+        return Math.Max(SmallBuffer, visible / 8);
+    }
+
+    // The elements that a buffer holds once it has room for what it has given out, and a little for later pages.
+    private long Grown(SharedBuffer buffer)
+    {
+        // Bound even by a scene without attributes.
+        long needed = Math.Max(buffer.Ranges.End, 1), limit = GPUStorageBinding(_device) / buffer.Stride;
+        return Math.Clamp(needed + needed / 4, needed, Math.Max(needed, limit));
+    }
+
+    // The room that a new buffer for instances gets beyond that. A later list takes more pages before it grows itself. The
+    // first one has room for shadows that come with the first lamp or explosion, as far as the pages' own size justifies it.
+    private long Reserve(ResidentList list, SharedBuffer buffer)
+    {
+        if (buffer.Handle != 0) return 0;
+        long used = (long)buffer.Ranges.End * buffer.Stride;
+        long room = list.Later ? SmallBuffer - used
+            : buffer == list.Visible && !list.Late && GpuDrivenShadows ? Math.Min(ShadowScratchLimit - ShadowScratchBytes, used) : 0;
+        return Math.Max(0, room) / buffer.Stride;
     }
 
     private void ReleaseResident(ResidentTarget target)
@@ -278,8 +312,8 @@ public partial class GpuHost
         {
             foreach (var list in _residentLists)
             {
-                if (Share(list.Sources) | Share(list.Blocks) | Share(list.Data) |
-                    Grow(list.Draws) | Grow(list.Visible) | Grow(list.Attributes)) DropBindings(list);
+                if (Share(list.Sources, Reserve(list, list.Sources.Buffer)) | Share(list.Blocks) | Share(list.Data) |
+                    Grow(list.Draws) | Grow(list.Visible, reserve: Reserve(list, list.Visible)) | Grow(list.Attributes)) DropBindings(list);
                 if (list.Work.Count == 0) continue;
                 var table = list.TableBuffer;
                 if (table.Capacity < list.Rows)
@@ -296,12 +330,12 @@ public partial class GpuHost
         }
         finally { if (copy != 0) EndGPUCopyPass(copy); }
 
-        bool Share(SharedSources sources)
+        bool Share(SharedSources sources, long reserve = 0)
         {
             var buffer = sources.Buffer;
             nint old = buffer.Handle;
             long kept = buffer.Bytes;
-            bool grown = Grow(buffer, release: false);
+            bool grown = Grow(buffer, release: false, reserve);
             if (grown && old != 0)
             {
                 CopyGPUBufferToBuffer(Copy(), new() { Buffer = old }, new() { Buffer = buffer.Handle }, (uint)kept, false);
@@ -322,16 +356,15 @@ public partial class GpuHost
 
         nint Copy() => copy != 0 ? copy : copy = Require(BeginGPUCopyPass(commands));
 
-        bool Grow(SharedBuffer buffer, bool release = true)
+        bool Grow(SharedBuffer buffer, bool release = true, long reserve = 0)
         {
-            // Bound even by a scene without attributes.
-            long needed = Math.Max(buffer.Ranges.End, 1);
-            if (needed <= buffer.Capacity) return false;
+            if (Math.Max(buffer.Ranges.End, 1) <= buffer.Capacity) return false;
             long limit = GPUStorageBinding(_device) / buffer.Stride;
-            buffer.Capacity = Math.Clamp(needed + needed / 4, needed, Math.Max(needed, limit));
+            buffer.Capacity = Math.Max(Grown(buffer), Math.Min(Grown(buffer) + reserve, limit));
             if (release) ReleaseGPUBuffer(_device, buffer.Handle);
             buffer.Handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
                 { Size = (uint)buffer.Bytes, Usage = buffer.Usage }));
+            ResidentAllocatedBytes += buffer.Bytes;
             return true;
         }
     }

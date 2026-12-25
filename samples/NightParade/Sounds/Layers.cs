@@ -78,7 +78,7 @@ internal static class Layers
         On("bite", new Layer("cut_wet", .8f, 2, 20), new Layer("ape_grunt", .8f, 3, 50) { Throat = true });
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
-        On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .45f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
+        On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .7f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
@@ -94,9 +94,9 @@ internal static class Layers
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
         On("steel", new Layer("steel_sheathe", .7f) { Close = true });
-        On("thud", new Layer("ape_fall", .75f) { Close = true, Pitch = 1.3f, Priority = 3 }, new Layer("leaves", .7f) { Close = true }, new Layer("hurt", .6f) { Close = true, After = .04f });
-        On("string", new Layer("blade_swing", .55f) { Close = true, Pitch = 1.7f }, new Layer("wood_tap", .6f) { Close = true, Pitch = 1.35f });
-        On("arrow", new Layer("stab_in", .7f, 4, 60) { Priority = 5, Parts = .6f, Pitch = 1.25f }, new Layer("cut_weight", .6f, 4, 50) { Priority = 4, Hush = .3f });
+        On("thud", new Layer("back_down", 1) { Close = true, Priority = 5, Hush = .9f, Alone = .45f }, new Layer("sub", .5f) { Close = true, Alone = .45f, Priority = 4 }, new Layer("leaves", .5f) { Close = true, After = .03f, Alone = .45f }, new Layer("hurt", .75f) { Close = true, After = .05f, Pitch = .94f, Alone = .45f });
+        On("string", new Layer("string", .8f) { Close = true, Priority = 4, Vary = .03f }); On("bow-draw", new Layer("bow_draw", .7f) { Close = true });
+        On("arrow", new Layer("arrow_flesh", 1, 9, 90) { Priority = 5, Parts = .6f, Hush = .3f, Vary = .04f }); On("arrow-wood", new Layer("arrow_wood", 1, 6, 110) { Priority = 3, Vary = .04f, Dull = 3600 }); On("wade", new Layer("wade", .9f, 2, 40) { Vary = .06f });
         On("click", new Layer("steel_click", .6f) { Close = true });
 
         // ---- The hunter
@@ -110,9 +110,10 @@ internal static class Layers
         // ---- The dog
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
-        On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", .6f, 1.5f, 14));
+        On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", 1, 1.8f, 16) { Rest = 1.35f });
         On("whistle", new Layer("whistle", .6f) { Close = true }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
-        On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26));
+        On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26)); On("blow-hands", new Layer("blow_hands", .7f) { Close = true, Vary = .04f }); On("meow", new Layer("meow", .75f, 2, 40) { Vary = .04f }); On("hiss", new Layer("hiss", .8f, 1.8f, 24) { Priority = 1, Rest = .8f }); On("purr", new Layer("purr", .7f, .6f, 5) { Rest = 3.45f });
+        On("claws", new Layer("claws", .75f, 1.6f, 22) { Vary = .05f }); On("claws-bark", new Layer("claws_bark", .85f, 3, 45) { Vary = .06f, Dull = 3000 }); On("cup-break", new Layer("cup_break", .95f, 2.5f, 40) { Priority = 4, Vary = .02f }); On("tray", new Layer("tray", .75f, 2.2f, 26));
 
         // ---- The night, see Night
         // The red forest by day. See Day.
@@ -136,6 +137,17 @@ internal static class Layers
         On("anvil", new Layer("anvil", 1, 16, 190) { Dull = 2600, Vary = .015f }); On("broom", new Layer("broom", 1, 7, 60)); On("chop", new Layer("chop", .9f, 7, 60)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
         On("last-broom", new Layer("last_broom", 1, 14, 130) { Vary = 0, Priority = 3, Hush = .5f }); On("bench", new Layer("bench", .8f, 3, 45) { Vary = .08f });
         // ---- The mill. The knock of the wood goes further than the water, and further than one can see.
+        // The wheel the wrong way round, the pond that comes over its bank, and the wedge that ends both.
+        // Four men who run away. See Bearers.
+        On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
+        On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
+        // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
+        On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
+        On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
+        On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
+        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
+        On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
+        On("wedge", new Layer("wedge", 1, 6, 120) { Priority = 5, Vary = .03f, Hush = .5f, Clear = true }, new Layer("sub", .35f, 3, 30) { Dry = true }); On("wheel-jam", new Layer("wheel_jam", 1, 12, 170) { Priority = 5, Hush = .35f, Clear = true, After = .04f }, new Layer("sub", .6f, 4, 50) { Dry = true });
         On("wheel-blade", new Layer("wheel_blade", 1, 42, 240) { Vary = .02f, Dull = 2200, Priority = 2 }); On("wheel-axle", new Layer("wheel_axle", .9f, 24, 180) { Vary = .03f, Dull = 1700 }); On("wheel-water", new Layer("wheel_water", .7f, 7, 90) { Vary = .06f, Dull = 2600 });
         // ---- Music
         foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .42f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
@@ -149,9 +161,13 @@ internal static class Layers
         On("cut", new Layer("cut_edge", .5f, 2, 20)); On("clash", new Layer("steel_block", .8f, 3, 60) { Priority = 3 });
 
         // ---- The water, the kappa, and somebody on the mill road
+        // The lake warns three times, each time nearer. Then it opens, and for as long as one is under it there is no world.
+        On("ice-crack", new Layer("ice_sing", 1, 12, 160) { Priority = 4, Vary = .08f, Clear = true, Hush = .7f }, new Layer("ice_crack", 1, 6, 60) { Priority = 5, After = .05f, Vary = .1f, Clear = true }, new Layer("ice_crack", .8f, 6, 60) { Priority = 5, Least = .8f, After = .34f, Pitch = .82f }, new Layer("sub", .35f) { Close = true, Dry = true, Least = 1, Priority = 4, After = .05f });
+        On("ice-break", new Layer("ice_break", 1) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
+        On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
         On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
         On("kappa-breath", new Layer("kappa_breath", .8f, 1.6f, 24) { Throat = true }); On("kappa-cry", new Layer("kappa_cry", .9f, 5, 110) { Throat = true, Priority = 3 }); On("kappa-scream", new Layer("kappa_scream", .95f, 5, 130) { Throat = true, Priority = 4, Hush = .4f });
-        On("kappa-foot", new Layer("kappa_foot", .75f, 2.2f, 30) { Vary = .08f }); On("dish", new Layer("dish", .7f, 1.8f, 20) { Vary = .06f, Rest = .55f }); On("kappa-drag", new Layer("kappa_drag", .7f, 2, 28)); On("kappa-fill", new Layer("kappa_fill", .9f, 2.5f, 40) { Priority = 2 });
+        On("kappa-foot", new Layer("kappa_foot", .75f, 2.2f, 30) { Vary = .08f, Rest = .17f }); On("dish", new Layer("dish", .7f, 1.8f, 20) { Vary = .06f, Rest = .55f }); On("kappa-drag", new Layer("kappa_drag", .7f, 2, 28)); On("kappa-fill", new Layer("kappa_fill", .9f, 2.5f, 40) { Priority = 2 });
         foreach (string blow in new[] { "swipe", "reach", "leap", "sumo" }) On("kappa-" + blow, new Layer("kappa_" + blow, 1, 3.4f, 40) { Dry = true, Priority = 4, Vary = .03f, Hush = .3f });
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
         On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });

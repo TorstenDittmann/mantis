@@ -17,6 +17,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
     public override bool Fullscreen => World.Settings.Full;
+    public override bool HdrOutput => World.Settings.Hdr;
+    public override bool SmoothEdges => World.Settings.Edges == 1;
     public override CommandBindings Bindings => Player.Bindings;
     public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
     public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;
@@ -34,6 +36,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Scene _scene = new();
     private readonly DetailStream _details = new() { GpuBytes = 192L << 20, CpuBytes = 24L << 20, Ahead = 15 }; private Vector3 _drawnFrom;
     private readonly Player _player = new();
+    private readonly Photo _photo = new();
     private readonly Bodies _bodies = new();
     private readonly Smear _smear = new();
     private CameraDirector _camera = null!;
@@ -62,6 +65,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         var input = _tale.Read(command);
         if (_tale.Moved) LookNorth();
+        _photo.Tick(_tale, command, _camera.Pose);
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
@@ -106,7 +110,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // Where something shows for the first time, for how many ticks the game runs there, and what must happen to show it. Art/story/looks.cs finds what is missing.
     private static readonly (string Place, int Ticks, string[] Cues)[] Firsts =
     [
-        ("opening", 400, []), ("opening", 1500, []), ("pass", 150, ["land", "step", "hit", "clash", "parry"]), ("castle", 60, []), ("bridge", 20, ["burn"]), ("ward", 20, ["ash", "bat"]), ("walls", 20, []), ("tower", 20, ["bell"]), ("crypt", 20, ["land", "hit"]), ("chapel", 20, ["scrape", "fall"]),
+        ("opening", 400, []), ("opening", 1500, []), ("pass", 150, ["land", "step", "hit", "clash", "parry"]), ("castle", 60, ["lightning"]), ("bridge", 20, ["burn"]), ("ward", 20, ["ash", "bat"]), ("walls", 20, []), ("tower", 20, ["bell"]), ("crypt", 20, ["land", "hit"]), ("chapel", 20, ["scrape", "fall"]),
         ("hall", 20, ["break", "rubble", "land", "hit", "clash", "parry"]), ("throne", 500, []), ("throne", 900, []), ("dawn", 300, ["burn"]), ("mercy", 400, []), ("sun", 700, []),
     ];
 
@@ -144,20 +148,22 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
         if (_tale.Still) blend = 1;
-        var pose = Studio.EyeAt((float)TickAt(blend)) ?? _camera.PoseAt(blend);
+        var pose = Studio.EyeAt((float)TickAt(blend)) ?? (_photo.Open ? _photo.Pose(drawn) : _camera.PoseAt(blend));
         _lights.Clear(); _fires.Clear();
         var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
-        if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
+        if (Studio.Eye != null || _photo.Open) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
         // Fine detail loads as the camera moves. A cut to another place waits for it, so that nothing pops up there.
         _details.Wait = drawn == 1 || Vector3.DistanceSquared(pose.Eye, _drawnFrom) > 9; _drawnFrom = pose.Eye; scene.Details = _details;
         _night.Light(scene, _world, sight);
-        scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
+        scene.DepthOfField = Studio.Eye == null && !_photo.Open ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); Moonlight.Fall(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
+        // Fighters have a layer of their own, so that a lamp which is meant for them leaves the walls and the ground alone.
+        int solid = scene.Batches.Count; _bodies.Draw(scene, _world, blend, sight.Eye); for (int i = solid; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = 1 | Night.Fighters };
+        Burning.Light(_world, sight); Moonlight.Fall(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
         _lights.AddRange(_tale.Lamps(blend)); _night.Finish(scene, _world, sight);
-        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn, _photo);
         Studio.Count(scene);
         return scene;
     }

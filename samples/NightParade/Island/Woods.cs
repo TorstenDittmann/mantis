@@ -87,7 +87,7 @@ internal sealed class Woods
         low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 ? 0 : Room(p) * Clear(p) * .75f * Smooth(.50f, .68f, Patch(p, 19, 7))) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, maps, 110));
         ShaderMaterial fern = leaf.With("bend", FernBend).With("stem", new Vector4(.55f, 2.4f, 0, 0)), sasa = leaf.With("bend", SasaBend).With("stem", new Vector4(.8f, 2.9f, 0, 0)), still = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
         // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They come in groups, never evenly.
-        low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
+        low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
             new FoliageLevel(0, Undergrowth.Fern(fern, maps, 0)), new FoliageLevel(.014f, Undergrowth.Fern(fern, maps, 1))) { Reach = 62, Dense = .35f, Tilt = .55f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.55f, .64f, .52f), new(.98f, .82f, .46f), p.Rank * p.Rank) });
         low.Add(new(new TerrainScatter(71, .62f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.4f || path < 1.5f || Valley.Water(p.X, p.Z) < 1.2f ? 0 : Room(p) * Clear(p) * Smooth(.54f, .66f, Patch(p, 15, 23)) * .8f; }) { MinScale = .65f, MaxScale = 1.35f },
             new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1))) { Reach = 66, Dense = .4f, Tilt = .4f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => new Vector3(.8f, .85f, .72f) * (.75f + .5f * p.Rank) });
@@ -127,7 +127,7 @@ internal sealed class Woods
 
         _all = [.. trees.Select((l, i) => ($"tree {i}", l)), .. low.Select((l, i) => ($"low {i}", l))];
         Trees = new(Heights.At, 128, [.. trees]) { Background = true };
-        Undergrowths = new(near, [.. low]) { Background = true };
+        Undergrowths = new(near, [.. low.Select(l => l with { Layers = Shades.Plants })]) { Background = true };
         Floor = new(near, season)
         {
             WeightDetail = 1,
@@ -182,11 +182,13 @@ internal sealed class Woods
         if (Fields.In(x, z) is > 0 and var field) return .62f * field; if (Path(x, z) > 3) return 0; var p = new Vector3(x, 0, z); float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = .60f * Math.Clamp(1 - Town(p) / 3, 0, 1);
         float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .50f * Math.Clamp(1 - Valley.Near(p).Off / 1.7f, 0, 1) : 0; return Max(Max(road, Square.Worn(x, z)), Max(town, trail));
     }
-    internal static float Shingle(float x, float z) => 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f));
+    internal static float Shingle(float x, float z) => Max(1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), Beach(x, z));
+    /// <summary>The sea throws pebbles up to where the grass begins, in long low walls.</summary>
+    private static float Beach(float x, float z) { float off = Coast.Bay.Off(x, z); return off > 24 ? 0 : 1 - Smooth(9, 14, off + 11 * (Patch(new(x, 0, z), 7, 43) - .5f) + 4 * (Patch(new(x, 0, z), 1.6f, 44) - .5f)); }
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
     private static float Path(float x, float z) => Ahead.Off(x, z);
     /// <summary>The same, measured and not looked up.</summary>
-    public static float Free(float x, float z) => Min(Town(new(x, 0, z)), Min(x is > -120 and < 150 && z is > -260 and < 110 ? Min(Min(Valley.Near(new(x, 0, z)).Off, Ground.SegmentFar(new(x, 0, z), Valley.Way[8], Valley.DeadEnd) + .15f), Hounds.Trail.Aside(new(x, 0, z))) : 99, Max(0, Isle.RoadOff(x, z) - 1.2f)));
+    public static float Free(float x, float z) => Min(Max(0, Hounds.Tarn.Off(x, z) - .1f), Min(Town(new(x, 0, z)), Min(x is > -120 and < 150 && z is > -260 and < 110 ? Min(Min(Valley.Near(new(x, 0, z)).Off, Ground.SegmentFar(new(x, 0, z), Valley.Way[8], Valley.DeadEnd) + .15f), Hounds.Trail.Aside(new(x, 0, z))) : 99, Max(0, Isle.RoadOff(x, z) - 1.2f))));
     /// <summary>Leaves gather where wheels do not go: along both edges of a way, below maples.</summary>
     private static float Drift(Vector3 p) { float path = Path(p.X, p.Z); return path > 1.1f ? 0 : Math.Clamp(1.6f * Forest.Broad(p.X, p.Z), 0, 1) * (.22f + .78f * Smooth(.05f, .30f, path)) * Smooth(.30f, .55f, Patch(p, 3.5f, 71)); }
     // Streets, yards and the square of a town are beaten earth.
@@ -195,7 +197,7 @@ internal sealed class Woods
     /// <summary>Whether plants may stand here: not in houses, camps, arenas and under the sea.</summary>
     private static float Room(Vector3 p)
     {
-        if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f) return 0;
+        if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f) return 0;
         if (p.Y < Isle.Sea + 1.3f) return 0;
         foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) ? 0 : 1;
@@ -214,7 +216,7 @@ internal sealed class Woods
     }
 
     /// <summary>Whether something may grow here that hides the view from a lookout.</summary>
-    private static float Clear(Vector3 p) { if (Homes.Seven.Tended(p) || Homes.Ridge.Tended(p) || Homes.FoxGate.Tended(p)) return 0; foreach (var place in Isle.Places) if (place.Kind == "view" && Exact.Far(p, place.At) is var far && far < 90) return Smooth(70, 90, far); return 1; }
+    private static float Clear(Vector3 p) { if (Homes.Seven.Tended(p) || Homes.Ridge.Tended(p) || Homes.FoxGate.Tended(p) || Great.Charcoal.Tended(p)) return 0; foreach (var place in Isle.Places) if (place.Kind == "view" && Exact.Far(p, place.At) is var far && far < 90) return Smooth(70, 90, far); return 1; }
 
     private static Vector3 Hue(ScatterPoint p)
     {
@@ -232,7 +234,7 @@ internal sealed class Woods
     /// <param name="sudden">The eye has just come here. What is closest is placed at once and everything else in the next pictures.</param>
     public void Append(Scene scene, int width, int height, bool sudden)
     {
-        scene.Globals = _shared; int land = Floor.AppendVisible(scene, width, height);
+        scene.Globals = _shared; int first = scene.Batches.Count, land = Floor.AppendVisible(scene, width, height); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
         if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 4); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2); scene.Details = details; Cost.Tell(scene, _near, _all, land);

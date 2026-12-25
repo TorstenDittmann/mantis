@@ -38,8 +38,8 @@ internal static class Kit
         })], Rest, []);
     }
 
-    /// <summary>Cloth for a sleeve that hangs. Its vertices keep where they were cut, like those of the arm.</summary>
-    public static ShaderMaterial Hemp { get; } = Surface("blade_cloth", Plain, "hemp");
+    /// <summary>The coat over the arms, a coarser and older cloth than the quilted one. Its vertices keep where they were cut, like those of the arm.</summary>
+    public static ShaderMaterial Coat { get; } = Surface("blade_coat", Plain with { Translucency = new(.02f) }, "hemp");
 
     public static (string Name, Mesh Mesh)[] Katana { get; } = Things("blade_katana");
     public static (string Name, Mesh Mesh)[] Scabbard { get; } = Things("blade_scabbard");

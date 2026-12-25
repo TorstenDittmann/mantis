@@ -29,9 +29,10 @@ internal sealed class Overlay
     private float W => _hud.Width;
     private float H => _hud.Height;
 
-    public void Draw(Scene scene, float aspect, Tale tale, float blend)
+    public void Draw(Scene scene, float aspect, Tale tale, float blend, Photo photo)
     {
         _hud.Begin(aspect); _t = (tale.Clock - 1 + blend) / 60;
+        if (photo.Open) { Flying(tale, photo.Help); _hud.AppendTo(scene); return; }
         if (tale.Phase == Phase.Title) Title(tale);
         else if (tale.Phase == Phase.Credits) Credits(tale);
         else if (tale.Phase == Phase.Over) Over(tale);
@@ -307,6 +308,20 @@ internal sealed class Overlay
     {
         float x = W - 64, y = H - 44; string choose = tale.Pad ? "A" : "Space", back = tale.Pad ? "B" : "Esc"; x -= Lay("Back", 17, Italic).Width; Say(x, y - 11, "Back", 17, Ash, alpha, face: Italic); x -= 10 + KeyWide(back); Key(x, y, back, alpha);
         x -= 26 + Lay("Choose", 17, Italic).Width; Say(x, y - 11, "Choose", 17, Ash, alpha, face: Italic); x -= 10 + KeyWide(choose); Key(x, y, choose, alpha);
+    }
+
+    // One line at the foot of the picture, or two on a narrow screen. Everything else makes room for it.
+    private void Flying(Tale tale, float alpha)
+    {
+        if (alpha <= .004f) return; const float Size = 19, Between = 26;
+        string Of(int i) => tale.Pad ? Page.Flying[i].PadKeys : Page.Flying[i].Keys; float Wide(int i) => KeyWide(Of(i)) + 9 + Lay(Page.Flying[i].Does, Size, Plain).Width;
+        float Line(int from, int to) { float all = -Between; for (int i = from; i < to; i++) all += Wide(i) + Between; return all; }
+        void Row(int from, int to, float y)
+        {
+            float all = Line(from, to), x = W / 2 - all / 2; Shade(W / 2, y, all * 1.5f, 96, .6f * alpha);
+            for (int i = from; i < to; i++) { Key(x, y, Of(i), alpha); Say(x + KeyWide(Of(i)) + 9, y - Size * .62f, Page.Flying[i].Does, Size, Bone, alpha); x += Wide(i) + Between; }
+        }
+        int count = Page.Flying.Length, half = count - count / 2; if (Line(0, count) < W - 40) Row(0, count, H - 46); else { Row(0, half, H - 82); Row(half, count, H - 46); }
     }
 
     private void Pause(Tale tale)

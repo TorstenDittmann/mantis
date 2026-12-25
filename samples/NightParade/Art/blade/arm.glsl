@@ -49,7 +49,14 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_CLOTH
     // Dyed twelve times and washed a hundred: nearly black in the folds, and pale where it rubs.
     float faded = clamp(.30 * broad + .22 * fine + .75 * edge + .10 * paint - .12, 0., 1.); color = mix(vec3(.0050, .0088, .0205), vec3(.034, .056, .098), faded) * mix(.62, 1.30, light * .5) * mix(.55, 1.12, form.b); color *= mix(1., .45, hollow); color *= 1. + .55 * pow(1. - facing, 3.); rough = .90;
-    float e = sewn(p, paint); vec3 cotton = vec3(.56, .53, .46) * mix(.72, 1.05, fine) * mix(1., .62, smoothstep(.55, .8, broad)) * mix(.75, 1., open); color = mix(color * (1. - .25 * e), cotton, smoothstep(.35, .75, e) * .92);
+#ifdef MATERIAL_COAT
+    // The coat over it: brown from the juice of green persimmons, which also keeps out the rain. It is worn pale at the hem, and there two rows of thread run around.
+    float old = smoothstep(.05, .0, p.z) * .35, dye = clamp(.42 * broad + .30 * fine + .45 * edge + old - .10, 0., 1.); color = mix(vec3(.0150, .0098, .0062), vec3(.094, .058, .032), dye) * mix(.60, 1.32, light * .5) * mix(.55, 1.12, form.b); color *= mix(1., .55, hollow); color *= 1. + .45 * pow(1. - facing, 3.); s.translucency = vec3(.016, .008, .004);
+    float around_ = atan(p.x, p.y) * .075, e = max(stitch(vec2(abs(p.z - .010), around_), .0068, .00062), stitch(vec2(abs(p.z - .0165), around_ + .0034), .0068, .00062)) * .9;
+#else
+    float e = sewn(p, paint);
+#endif
+    vec3 cotton = vec3(.56, .53, .46) * mix(.72, 1.05, fine) * mix(1., .62, smoothstep(.55, .8, broad)) * mix(.75, 1., open); color = mix(color * (1. - .25 * e), cotton, smoothstep(.35, .75, e) * .92);
     bumped = normalize(bumped - (dFdx(e) * cross(dFdy(i.position), n) + dFdy(e) * cross(n, dFdx(i.position))) * .00035 / max(abs(dot(cross(dFdx(i.position), dFdy(i.position)), n)), 1e-12) * sign(dot(cross(dFdx(i.position), dFdy(i.position)), n)));
 #elif defined(MATERIAL_CORD)
     // Silk cord, dyed with safflower and madder. It is the only red the hunter wears.
@@ -81,7 +88,14 @@ void surface(inout Surface s, SurfaceInput i) {
     rough = .66 - .20 * smoothstep(.35, .75, fine * .5 + edge * .6 + .2 * form.b) + .12 * (1. - form.b) + .10 * crease - .10 * i.instance.y; s.scatter = vec3(.018, .010, .008); s.translucency = vec3(.005, .0018, .0012) * (.3 + .7 * edge);
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.40, .215, .165), vec3(.44, .36, .28), smoothstep(.80, .92, t)); color *= mix(.72, 1., fine) * mix(1., .55, smoothstep(.90, .99, t)); rough = .32; bumped = normalize(mix(bumped, n, .8)); }
 #endif
+    // Rime on whatever looks up: first on the edges of the weave, then on the hairs of the hand.
+    float cold = clamp(i.instance.z, 0., 1.); if (cold > .0) { float grain_ = cloud3(p * 210.) * .6 + cloud3(p * 95. + 4.) * .4, sits = .34 * clamp(n.y, 0., 1.) + .42 * edge + .55 * (broad - .5) + .80 * (grain_ - .5) + .10 * height; float lies = smoothstep(.72 - .30 * cold, 1.02 - .28 * cold, sits) * smoothstep(.25, .85, cold) * .85;
+#if defined(MATERIAL_SKIN)
+        lies *= .16; color = mix(color, vec3(.285, .066, .062) * mix(.7, 1.15, fine), cold * clamp(.20 + 1.3 * edge + .55 * red, 0., 1.) * .62);
+#endif
+        color = mix(color, vec3(.50, .56, .64), lies * .80); rough = mix(rough, .82, lies); s.metallic *= 1. - lies; }
     float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float drops = smoothstep(.62, .66, cloud3(p * 160.) * .7 + .4 * blood * broad), lies = max(smoothstep(1.02 - blood * .60, 1.08 - blood * .60, broad * .55 + fine * .55), drops * smoothstep(0., .25, blood)); color = mix(color, vec3(.070, .004, .003), lies * .92); rough = mix(rough, .28, lies * .8); s.metallic *= 1. - lies; }
     float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .28, wet * .6);
+    s.snow = 0.; // Warm hands, and they never keep still.
     s.baseColor = color; s.roughness = clamp(rough, .2, 1.); s.normal = bumped; s.occlusion = mix(.18, 1., smoothstep(0., .85, open)) * mix(.7, 1., height); s.specular = mix(.35, 1., open);
 }

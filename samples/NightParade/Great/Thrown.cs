@@ -20,8 +20,8 @@ internal static class Thrown
     internal static readonly ShaderMaterial Bark = Matter.Of("cedar", new Wear(.2f, .1f)).With("picture", Woods.Picture(Files, "cedarbark")).With("facts", Woods.Facts(Files, "cedarbark")).With("weave", new Vector4(1, 1, 1.15f, 0));
     private static readonly PuffField Smoke = new(48, new() { Erosion = .8f, Translucency = .5f, Billows = 1.4f });
 
-    /// <summary>A block that broke along flat faces, with worn edges. <paramref name="side"/> cuts it through and keeps one half.</summary>
-    internal static Mesh Rock(int kind, int side, Vector3? big = null)
+    /// <summary>A block that broke along flat faces, with worn edges. <paramref name="side"/> cuts it through and keeps one half. <paramref name="shade"/> makes the coarse copy that throws the shadow.</summary>
+    internal static Mesh Rock(int kind, int side, Vector3? big = null, bool shade = false)
     {
         float Dice(int i, int n) => SeededNoise.At(i, kind * 9 + n); const int count = 13; const float worn = .030f;
         var cuts = Enumerable.Range(0, count).Select(i => { float y = 1 - (i + .5f) * 2 / count, a = i * 2.39996f + kind, r = Sqrt(1 - y * y); return (Way: Vector3.Normalize(new Vector3(Cos(a) * r, y, Sin(a) * r) + .6f * new Vector3(Dice(i, 1) - .5f, Dice(i, 2) - .5f, Dice(i, 3) - .5f)), At: .60f + .32f * Dice(i, 4)); }).ToList();
@@ -42,7 +42,7 @@ internal static class Thrown
         {
             var both = faces[a].Where(p => Abs(Vector3.Dot(p, cuts[b].Way) - cuts[b].At) < 1e-4f).ToArray(); if (both.Length < 2) continue; var n = Vector3.Normalize(cuts[a].Way + cuts[b].Way); planes.Add((n, Vector3.Dot(both[0], n) - worn * (.6f + .9f * Dice(a * 17 + b, 5)) * (a == fresh || b == fresh ? .3f : 1)));
         }
-        var points = new List<Vertex>(); var corners = new List<uint>(); var form = big ?? new Vector3(1.12f, .82f, .95f); float fine = big == null ? .10f : .07f;
+        var points = new List<Vertex>(); var corners = new List<uint>(); var form = big ?? new Vector3(1.12f, .82f, .95f); float fine = shade ? 9 : big == null ? .10f : .07f;
         void Add(Vector3 p, int face)
         {
             var n = Vector3.Zero; for (int k = 0; k < planes.Count; k++) n += planes[k].Way * Exp(-Max(0, planes[k].At - Vector3.Dot(p, planes[k].Way)) / .007f); n = Vector3.Normalize(n); bool raw = face == fresh;
@@ -113,10 +113,25 @@ internal static class Thrown
         }
         void Piece(Mesh mesh, int i, Vector3 speed, float size, float tint) { var (at, turned) = Way(i, speed, size); float fade = Math.Clamp((900 - t) / 60, 0, 1); canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(i + turned * .07f, i * 2 + turned * .19f, i * 3) * Matrix4x4.CreateTranslation(at - new Vector3(0, (1 - fade) * size * 1.6f, 0)), new(tint, tint, tint, 1))])); }
         float D(int i, int n) => SeededNoise.At(i + (int)(b.Tick & 1023), n) - .5f; var back = b.Speed;
-        if (b.Half) Piece(Halves[b.Kind * 2 + 1], 1, new Vector3(-back.X * .05f + .03f * D(0, 1), .03f, -back.Z * .05f + .03f * D(0, 2)), Size, 1); else { Piece(Halves[b.Kind * 2], 1, back * .10f + new Vector3(.04f * D(0, 1), .05f, .04f * D(0, 2)), Size * .8f, 1); Piece(Halves[b.Kind * 2 + 1], 2, back * .05f + new Vector3(.05f * D(1, 1), .035f, .05f * D(1, 2)), Size * .7f, 1); }
-        for (int i = 0; i < 14; i++) Piece(Shards[i & 3], i + 3, back * (.10f + .16f * (D(i, 3) + .5f)) + new Vector3(.13f * D(i, 4), .035f + .09f * (D(i, 5) + .5f), .13f * D(i, 6)), .025f + .06f * (D(i, 7) + .5f) * (D(i, 8) + .5f), 1.1f);
+        if (b.Half) Piece(Halves[b.Kind * 2 + 1], 1, new Vector3(-back.X * .05f + .03f * D(0, 1), -.012f, -back.Z * .05f + .03f * D(0, 2)), Size, 1); else { Piece(Halves[b.Kind * 2], 1, new Vector3(back.X * .10f + .04f * D(0, 1), -.006f, back.Z * .10f + .04f * D(0, 2)), Size * .8f, 1); Piece(Halves[b.Kind * 2 + 1], 2, new Vector3(back.X * .05f + .05f * D(1, 1), -.018f, back.Z * .05f + .05f * D(1, 2)), Size * .7f, 1); }
+        for (int i = 0; i < 14; i++) Piece(Shards[i & 3], i + 3, back * (.10f + .16f * (D(i, 3) + .5f)) + new Vector3(.13f * D(i, 4), .015f + .07f * (D(i, 5) + .5f), .13f * D(i, 6)), .025f + .06f * (D(i, 7) + .5f) * (D(i, 8) + .5f), 1.1f);
         if (t > 70) return;
         Dust.Clear(); for (int i = 0; i < 16; i++) { float out_ = 1 - Exp(-t * .09f); Dust.Add(new(b.At + new Vector3(D(i, 10), D(i, 11) + .1f, D(i, 12)) * (1.5f * out_) + back * (1.6f * out_ * (D(i, 13) + .5f)) - new Vector3(0, .004f * t, 0), .08f + .34f * out_, new(.40f, .37f, .33f), .34f * (1 - t / 70) * Min(1, t / 3), D(i, 14) + .5f, 0, t / 70, canvas.Time)); } Dust.Draw(canvas.Scene);
+    }
+
+    private static readonly House Straw = new("great-hat", (shell, _, _) => Things.Hat(shell), 1);
+
+    /// <summary>It moved up there, and that comes down slowly.</summary>
+    private static void Needles(Canvas canvas, Vector3 from, float since)
+    {
+        if (since is < 0 or > 260) return; var needles = new List<Instance>();
+        for (int i = 0; i < 130; i++)
+        {
+            float a = SeededNoise.At(i, 1), b = SeededNoise.At(i, 2), c = SeededNoise.At(i, 3), t = since - 70 * c; if (t < 0) continue;
+            var at = from + new Vector3((a - .5f) * 2.6f + .10f * Sin(t * .07f + i), .8f - (b * .8f) - t * (.021f + .016f * a), (SeededNoise.At(i, 4) - .5f) * 2.6f + .10f * Cos(t * .06f + i * 2)); float ground = Ground.Height(at.X, at.Z) + .01f; bool lies = at.Y < ground; if (lies) at.Y = ground;
+            needles.Add(new(Matrix4x4.CreateScale(1 + .5f * b) * Matrix4x4.CreateFromYawPitchRoll(lies ? i : i + t * .09f, lies ? 1.5f : i * 2 + t * .05f, 0) * Matrix4x4.CreateTranslation(at), Vector4.One));
+        }
+        if (needles.Count > 0) canvas.Scene.Batches.Add(new(Needle, [.. needles]) { Passes = RenderPass.Color });
     }
 
     public static void Draw(Canvas canvas, ProjectGame game)
@@ -127,24 +142,31 @@ internal static class Thrown
             float age = s.Age + canvas.Blend, spin = age * (s.Returned ? .31f : .17f); int kind = s.Kind;
             canvas.Scene.Batches.Add(new(s.Returned ? Halves[kind * 2] : Rocks[kind], [new(Matrix4x4.CreateScale(Size) * Matrix4x4.CreateFromYawPitchRoll(spin * .4f, spin, .5f) * Matrix4x4.CreateTranslation(canvas.Between(s.Before, s.At)), Vector4.One)]));
         }
-        foreach (var b in ape.Breaks) Fall(canvas, b, game.Tick - b.Tick + canvas.Blend);
-        if (game.Chapter != Chapter.Den) return;
-        // Your dog lies in the fork of a tree, too high to jump.
-        if (ape.Nest is { } nest) { var way = Vector3.Normalize((Valley.Den - nest) with { Y = 0 }); canvas.Scene.Batches.Add(new(Forked, [new(Matrix4x4.CreateRotationY(Atan2(-way.X, -way.Z)) * Matrix4x4.CreateTranslation(nest - way * .5f), Vector4.One)])); }
-        // It moved up there, and that comes down slowly.
-        if (ape.Shed is { } shed && game.Tick - shed.Tick < 260)
+        foreach (var b in ape.Breaks) Fall(canvas, b, game.Tick - b.Tick + canvas.Turns);
+        foreach (var d in ape.Decoys)
         {
-            var needles = new List<Instance>(); float since = game.Tick - shed.Tick + canvas.Blend;
-            for (int i = 0; i < 130; i++)
-            {
-                float a = SeededNoise.At(i, 1), b = SeededNoise.At(i, 2), c = SeededNoise.At(i, 3), t = since - 70 * c; if (t < 0) continue;
-                var at = shed.At + new Vector3((a - .5f) * 2.6f + .10f * Sin(t * .07f + i), .8f - (b * .8f) - t * (.021f + .016f * a), (SeededNoise.At(i, 4) - .5f) * 2.6f + .10f * Cos(t * .06f + i * 2)); float ground = Ground.Height(at.X, at.Z) + .01f; bool lies = at.Y < ground; if (lies) at.Y = ground;
-                needles.Add(new(Matrix4x4.CreateScale(1 + .5f * b) * Matrix4x4.CreateFromYawPitchRoll(lies ? i : i + t * .09f, lies ? 1.5f : i * 2 + t * .05f, 0) * Matrix4x4.CreateTranslation(at), Vector4.One));
-            }
-            if (needles.Count > 0) canvas.Scene.Batches.Add(new(Needle, [.. needles]) { Passes = RenderPass.Color });
+            float t = game.Tick - d.Tick + canvas.Turns; if (t > 3600) continue; float lies = Math.Clamp(t / d.Flies, 0, 1); var at = d.At(t) + new Vector3(0, d.Hat ? .20f * Math.Clamp(t / d.Flies, 0, 1) + .03f : .05f, 0);
+            if (d.Hat) Straw.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, -.02f) * Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationZ(.7f * (1 - lies)) * Matrix4x4.CreateRotationY(Min(t, d.Flies) * .34f) * Matrix4x4.CreateTranslation(at));
+            else canvas.Scene.Batches.Add(new(Rocks[1], [new(Matrix4x4.CreateScale(.17f) * Matrix4x4.CreateFromYawPitchRoll(Min(t, d.Flies) * .1f, Min(t, d.Flies) * .2f, .4f) * Matrix4x4.CreateTranslation(at + new Vector3(0, .04f, 0)), Vector4.One)]));
+            Needles(canvas, d.To + new Vector3(0, 3, 0), t - d.Flies);
         }
-        // Just before it comes, two eyes open up there.
-        if (ape.Wakes) for (int s = 0; s < 2; s++) { var eye = Vector3.Lerp(ape.Motion.Was[ApeBones.Eye + s].Translation, ape.Motion.Now[ApeBones.Eye + s].Translation, canvas.Blend); canvas.Glow(eye + ape.Ahead * .06f, .026f); }
+        if (ape.Hunts && ape.Lift > 1)
+        {
+            // The moon stands behind it and draws the edge of its mane. This light is for the ape alone.
+            var heart = canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart); var back = Vector3.Normalize((heart - canvas.Eye) with { Y = 0 }); canvas.Lights.Add(LocalLight.Point(heart + back * 1.5f + new Vector3(back.Z * .9f, 1.5f, -back.X * .9f), new Vector3(.52f, .70f, 1) * .85f, 4.2f) with { Layers = 2, Scatter = 0 });
+        }
+        if (ape.Shed is { } sheds) Needles(canvas, sheds.At, game.Tick - sheds.Tick + canvas.Turns);
+        // Just before it comes, and while it looks at your light, two eyes open up there.
+        if (ape.Wakes) for (int s = 0; s < 2; s++) { var eye = Vector3.Lerp(ape.Motion.Was[ApeBones.Eye + s].Translation, ape.Motion.Now[ApeBones.Eye + s].Translation, canvas.Blend); canvas.Glow(eye + ape.Ahead * .06f, ape.Hunts ? .020f : .026f); }
+        if (game.Chapter != Chapter.Den) return;
+        // Your dog lies in the fork of a tree, too high to jump. The moon comes through the crown there, so that one sees who it is.
+        if (ape.Nest is { } dog && ape.Prey != null)
+        {
+            // It stands behind the dog, so that only the edge of its back has moon.
+            var open = Vector3.Normalize((dog - Valley.Den) with { Y = 0 }) * 2.6f + new Vector3(.8f, 5.2f, 0);
+            canvas.Lights.Add(LocalLight.Spot(dog + open, new Vector3(1, .74f, .58f) * .075f, 11, Vector3.Normalize(-open), .04f, .30f) with { Falloff = 0, Scatter = 0 });
+        }
+        if (ape.Nest is { } nest) { var way = Vector3.Normalize((Valley.Den - nest) with { Y = 0 }); canvas.Scene.Batches.Add(new(Forked, [new(Matrix4x4.CreateRotationY(Atan2(-way.X, -way.Z)) * Matrix4x4.CreateTranslation(nest - way * .5f), Vector4.One)])); }
         if (game.Fire) return;
         // Embers under the ash. Your breath makes them bright, and at last a flame stands on them.
         var fire = Ground.On(ProjectGame.Embers, .12f); float heat = game.Kindled / (float)ProjectGame.Kindles, glow = .10f + .9f * heat * heat, breath = .8f + .2f * Sin(now * 5);

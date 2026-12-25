@@ -10,6 +10,7 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 }
 
 void surface(inout Surface s, SurfaceInput i) {
+    s.snow = 0.; // Skin is warm. Hers is not, but on a face it would only look like dirt.
     vec3 color = texture(portrait, i.uv).rgb, shape = texture(facts, i.uv).rgb;
     float open = i.color.r, hair = i.color.g;
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.
@@ -19,17 +20,19 @@ void surface(inout Surface s, SurfaceInput i) {
     // The neck ends in the collar bones without a line: its last centimetre takes on the colour of the throat below.
     color = mix(color, flesh.rgb, smoothstep(.785, .838, i.uv.y + .02 * (noise2(i.uv * 900.) - .5)));
     color.b += .33 * max(0., color.g - color.b); // the bake is too yellow in the sun
+    // The throat lies in the shadow of the chin, where skin looks more orange than it is.
+    color *= mix(vec3(1.), vec3(.99, 1.08, 1.17), smoothstep(.66, .74, i.uv.y));
     // The head below the hair is dark with roots.
     // Single roots, where the hair is parted.
     float root = smoothstep(.55, .35, length(fract(i.uv * vec2(420., 330.) + .4 * noise2(i.uv * 900.)) - .5) * 1.3);
-    color = mix(color, scalp.rgb, scalp.w * clamp(smoothstep(.25, .95, hair) + .6 * root * smoothstep(.05, .2, hair), 0., 1.));
+    color = mix(color, scalp.rgb, scalp.w * clamp(smoothstep(.12, .72, hair + .16 * (noise2(i.uv * vec2(700., 160.)) - .5)) + .6 * root * smoothstep(.05, .2, hair), 0., 1.));
     float near = 1. - smoothstep(.3, 1.1, distance(i.position, cameraPosition()));
     const float e = .00022;
     float h = noise2(i.uv * 2100.) + .5 * noise2(i.uv * 4300. + 3.);
     vec2 tiny = vec2(noise2((i.uv + vec2(e, 0.)) * 2100.) + .5 * noise2((i.uv + vec2(e, 0.)) * 4300. + 3.) - h, noise2((i.uv + vec2(0., e)) * 2100.) + .5 * noise2((i.uv + vec2(0., e)) * 4300. + 3.) - h);
     s.normal = bent(i.normal, i.position, i.uv, (shape.rg - .5) * 2. * look.w * (1. - corner) + tiny * .10 * near);
     // Deep in the folds light has been red several times.
-    s.baseColor = color * mix(vec3(.80, .64, .58), vec3(1.), smoothstep(.0, .75, open)) * mix(.06, 1., smoothstep(.02, .30, open));
+    s.baseColor = color * mix(vec3(.84, .73, .68), vec3(1.), smoothstep(.0, .75, open)) * mix(.06, 1., smoothstep(.02, .30, open));
     s.roughness = clamp(shape.b + .05 * h - .03 + hair * .2, .14, 1.);
     s.metallic = 0.;
     // Behind the teeth it is dark: no sky shines there.

@@ -15,6 +15,14 @@
     "split": "train",
     "row": 30831
   },
+  "21065": {
+    "title": "in sauna 1.",
+    "by": "elonen",
+    "license": "CC0-1.0",
+    "sha256": "f5d5b11bfe090d5e1b7057f719394d4596593e7dc1d29bf5982e23b76fce0321",
+    "split": "train",
+    "row": 69191
+  },
   "21711": {
     "title": "galo.",
     "by": "matiasromero",
@@ -375,6 +383,14 @@
     "split": "train",
     "row": 130977
   },
+  "130532": {
+    "title": "d#1.",
+    "by": "stomachache",
+    "license": "CC0-1.0",
+    "sha256": "c4f32b5f7c49d257bb40876bfb0350fee2cac792c24b90c200cf5d95f5c017e4",
+    "split": "train",
+    "row": 27198
+  },
   "134893": {
     "title": "Drawer.",
     "by": "jberkuta14",
@@ -382,6 +398,30 @@
     "sha256": "e7815d85659a877124c289bab3b4bc7e57feff2460e1439120b73bef98de6e12",
     "split": "train",
     "row": 9153
+  },
+  "151458": {
+    "title": "Machete far 2.",
+    "by": "bellick",
+    "license": "CC0-1.0",
+    "sha256": "a9c3960811443d33c03c022a3a761a4a5bd8eb1957d182f9762d886bcae8d2df",
+    "split": "train",
+    "row": 2834
+  },
+  "151462": {
+    "title": "Machetes hit 2.",
+    "by": "bellick",
+    "license": "CC0-1.0",
+    "sha256": "314e3c9cb6fc25e01cf88f55705d27112d85c1cca10bc878e9ee1ffbf4ce447b",
+    "split": "train",
+    "row": 47844
+  },
+  "155660": {
+    "title": "cig extinguish.",
+    "by": "the_semen_incident",
+    "license": "CC0-1.0",
+    "sha256": "f06742bc93da6eb74ba5f5fe3245f130e646f0969d0e1fba19b4fe60336a743b",
+    "split": "test",
+    "row": 1205
   },
   "159661": {
     "title": "Watermelon Splat5.",
@@ -527,6 +567,14 @@
     "split": "train",
     "row": 222982
   },
+  "183565": {
+    "title": "woman humming .",
+    "by": "PSsoundproject",
+    "license": "CC0-1.0",
+    "sha256": "17edfa072471db7b24487a316500379fda5cd7d1893ce12f008441b6d3132a5c",
+    "split": "train",
+    "row": 283549
+  },
   "185418": {
     "title": "Candle Buzz 2.",
     "by": "unfa",
@@ -559,6 +607,14 @@
     "split": "train",
     "row": 26841
   },
+  "191555": {
+    "title": "Drowning.",
+    "by": "qubodup",
+    "license": "CC0-1.0",
+    "sha256": "458fcc60b0a87ec9ca5d5bf18a3c2e685fa3fb103add1c47b9aa0c80313058ff",
+    "split": "train",
+    "row": 129353
+  },
   "194678": {
     "title": "a buzzard call.",
     "by": "Jaturo",
@@ -574,6 +630,22 @@
     "sha256": "43778bce584ac97dd74a025041b8eead2eb97a810a033870103070a5b589f9e7",
     "split": "test",
     "row": 24746
+  },
+  "207804": {
+    "title": "Melon Impacts 3.",
+    "by": "DaleT92",
+    "license": "CC0-1.0",
+    "sha256": "6f0337b7dd4a96775e1f68de140651fa98463ea115fca4aa544ac76501d93e11",
+    "split": "train",
+    "row": 15092
+  },
+  "207805": {
+    "title": "Melon Impact 2.",
+    "by": "DaleT92",
+    "license": "CC0-1.0",
+    "sha256": "6f2fe7ba5c97fdf2946cbc26171dd13e7fc290bcdcb3cddfbf02d10915d1ba85",
+    "split": "train",
+    "row": 47917
   },
   "213566": {
     "title": "Gurgling.",
@@ -654,6 +726,14 @@
     "sha256": "7ba6a13c174cdbfe63790bfb1f63690a3d5d0927f4aa7eb5aad1a8a1f06e437b",
     "split": "train",
     "row": 2712
+  },
+  "218335": {
+    "title": "Cereal bowl, pick up, put down on countertop table.",
+    "by": "SpliceSound",
+    "license": "CC0-1.0",
+    "sha256": "7fcbfc4a93097c27c90490f6081cee9a67999a82f2463ff8df3b2c8e98570574",
+    "split": "test",
+    "row": 45304
   },
   "218461": {
     "title": "wood block.",
@@ -759,6 +839,14 @@
     "split": "train",
     "row": 237614
   },
+  "264205": {
+    "title": "Smaller Horn dropped on Stone floor.",
+    "by": "kessir",
+    "license": "CC0-1.0",
+    "sha256": "912557efa5b701b2b6c3bb9af9cef80ecc53148ce6ebabf297f7b7a13d911ad1",
+    "split": "train",
+    "row": 291098
+  },
   "265582": {
     "title": "Footsteps Water 01.",
     "by": "aglinder",
@@ -766,6 +854,22 @@
     "sha256": "44158c6b5e59fd6fecd0bebb304157b25e9427ff8ea2247f90c1ce73d3dca5d4",
     "split": "train",
     "row": 23793
+  },
+  "267922": {
+    "title": "bike seat.",
+    "by": "ChemiCatz",
+    "license": "CC0-1.0",
+    "sha256": "72eba4edaae2df7b1b432f2a857332c1ef565825589ee5f8884a058920f57409",
+    "split": "train",
+    "row": 127823
+  },
+  "268862": {
+    "title": "Slow Cracking Ice.",
+    "by": "PhilllChabbb",
+    "license": "CC0-1.0",
+    "sha256": "48bfdb8cff461fa5d2691a62387e6f88982fb14be70384f65dda9874901dfb96",
+    "split": "train",
+    "row": 102935
   },
   "273360": {
     "title": "wood 01a barefeet walk.",
@@ -815,6 +919,22 @@
     "split": "train",
     "row": 18465
   },
+  "340986": {
+    "title": "Exhale.",
+    "by": "SoundsAreGr8",
+    "license": "CC0-1.0",
+    "sha256": "a324e72e01e99a03d01455d6e6ac865987782f9fe736f1f9a95770f64f55e84a",
+    "split": "train",
+    "row": 105569
+  },
+  "340988": {
+    "title": "Exhale.",
+    "by": "SoundsAreGr8",
+    "license": "CC0-1.0",
+    "sha256": "a23691a00221a1ebaf220e7525fa05342dba071edfc4618c1d38fb4b6f62aca7",
+    "split": "train",
+    "row": 294800
+  },
   "342543": {
     "title": "Floor Footsteps.",
     "by": "sgrowe",
@@ -822,6 +942,14 @@
     "sha256": "e07e9056c08db11f8da491f32924cd271b88fbbe511b106058cad36ddee9a53c",
     "split": "train",
     "row": 215380
+  },
+  "342932": {
+    "title": "Wading in Shallow Water.",
+    "by": "ryansitz",
+    "license": "CC0-1.0",
+    "sha256": "de550c02638444210af632c3ac733c186e462bd2938eeac489f0bde0b9b1c3dd",
+    "split": "train",
+    "row": 184543
   },
   "344369": {
     "title": "Paper Unfolding Refolding.",
@@ -855,6 +983,14 @@
     "split": "train",
     "row": 188714
   },
+  "347884": {
+    "title": "Razorback Archery.",
+    "by": "arcandio",
+    "license": "CC0-1.0",
+    "sha256": "5b9b2ad072cbc8eebc25fe81a829d1c0998d2f38f909e6600b812957cc6de09d",
+    "split": "train",
+    "row": 219872
+  },
   "352642": {
     "title": "cicada.",
     "by": "macdaddyno1",
@@ -878,6 +1014,14 @@
     "sha256": "31aad9aab4e107274432f50e577e4e7a06a4e0457f6a2e7c0da2405970b57f69",
     "split": "test",
     "row": 38273
+  },
+  "361117": {
+    "title": "frog quak.",
+    "by": "katzlbt",
+    "license": "CC0-1.0",
+    "sha256": "69cf8a7f5385c8fa08e5977e6c5632c336ae0fdb96fba1a2dcb80bef54259dd6",
+    "split": "train",
+    "row": 69929
   },
   "361918": {
     "title": "Japan Kashiwa Birds 24Bit 96KHz MS-Stereo.",
@@ -911,6 +1055,14 @@
     "split": "train",
     "row": 75607
   },
+  "377051": {
+    "title": "Placing tray on the table.",
+    "by": "MilanKovanda",
+    "license": "CC0-1.0",
+    "sha256": "d0587d9e637c13a0357978b915a43f8e8521f9c11493a6fba9b9f7a7575cdc45",
+    "split": "train",
+    "row": 199147
+  },
   "389304": {
     "title": "woodpecker1a.",
     "by": "AlanCat",
@@ -934,6 +1086,14 @@
     "sha256": "094cea8c30073ff54b0806bbb056966f5beb96a393217b2ab19baaa84a337e90",
     "split": "train",
     "row": 171942
+  },
+  "394185": {
+    "title": "Arrow  Loose.",
+    "by": "saturdaysoundguy",
+    "license": "CC0-1.0",
+    "sha256": "4f648d270addddafddb3cf9dadf2cd1afdd3d689ea320e08632e722816a71082",
+    "split": "test",
+    "row": 13312
   },
   "395365": {
     "title": "Sword stab 4.",
@@ -1055,6 +1215,14 @@
     "split": "train",
     "row": 173796
   },
+  "411617": {
+    "title": "Submerge.",
+    "by": "Daleonfire",
+    "license": "CC0-1.0",
+    "sha256": "b9f7bce6dc52902945dd2670005b84801037b3799474d8eee3864dee9abbe6d8",
+    "split": "train",
+    "row": 252517
+  },
   "411742": {
     "title": "Knife Stab Pull.",
     "by": "neilsher",
@@ -1071,6 +1239,14 @@
     "split": "train",
     "row": 208113
   },
+  "412310": {
+    "title": "Eating.",
+    "by": "D123x",
+    "license": "CC0-1.0",
+    "sha256": "e6d7a5b289661ab59d9aad728e00bc76e63cf97463375334a0b0d887a9fb825f",
+    "split": "train",
+    "row": 201546
+  },
   "412558": {
     "title": "Combust.",
     "by": "GrimGrum",
@@ -1086,6 +1262,14 @@
     "sha256": "98055f1b73722ffc2a4b4c6eb87685b1e02c2461f8948a939fdd4698a66979b1",
     "split": "train",
     "row": 214721
+  },
+  "414104": {
+    "title": "Single drop falling.",
+    "by": "felix.blume",
+    "license": "CC0-1.0",
+    "sha256": "f57eaff97295bc912cfcda54913f45549a3fb926463b0a242c91191bc27ea812",
+    "split": "train",
+    "row": 20702
   },
   "415316": {
     "title": "grince31.",
@@ -1119,13 +1303,13 @@
     "split": "test",
     "row": 29859
   },
-  "431221": {
-    "title": "Sword Sounds 02.",
-    "by": "Tabook",
+  "434978": {
+    "title": "Water Splash.",
+    "by": "felix.blume",
     "license": "CC0-1.0",
-    "sha256": "12b3898c9e73e0d6e94d61f31fb09356ddf7e95d1acf03ba1433949e0b4cc5c9",
-    "split": "test",
-    "row": 11134
+    "sha256": "cb7621be1d72e9740f483336a10dcf17c579bb5dc0bd2a2fc2f7d7fc5056d48e",
+    "split": "train",
+    "row": 165624
   },
   "442773": {
     "title": "Big Water Splash.",
@@ -1134,6 +1318,14 @@
     "sha256": "e38a2bcbc694e6a9e0e5c21c78125e09829ae0cd06a75c74498c17f9e6952bd5",
     "split": "train",
     "row": 198348
+  },
+  "446493": {
+    "title": "Chewing.",
+    "by": "obooth3",
+    "license": "CC0-1.0",
+    "sha256": "9eb7c3a8bba3d401c23bbfd29aa6920630f3bc15948ed5483971ad4718058d69",
+    "split": "train",
+    "row": 123260
   },
   "451907": {
     "title": "moving junk debris to open blocked apartment back door wood.",
@@ -1222,6 +1414,54 @@
     "sha256": "d9bdc61e3cb3b11cc464b43438f37da9e69378d4d7071d3a3a5fcd12d06558ff",
     "split": "train",
     "row": 68731
+  },
+  "476482": {
+    "title": "Cat 4.",
+    "by": "DiegoAngelGaming",
+    "license": "CC0-1.0",
+    "sha256": "268694149236590ca4b2d9fcbcd6e18533e0aa6e2cb8e245b3e887a08d4142d8",
+    "split": "test",
+    "row": 7230
+  },
+  "476483": {
+    "title": "Cat 3.",
+    "by": "DiegoAngelGaming",
+    "license": "CC0-1.0",
+    "sha256": "be9147f074278ccc6d3a28534eafdfde9158eefc953f19978b111d572a3f26ce",
+    "split": "train",
+    "row": 29050
+  },
+  "476484": {
+    "title": "Cat 2.",
+    "by": "DiegoAngelGaming",
+    "license": "CC0-1.0",
+    "sha256": "3eb44d1dfa217f8c8d7d453e11815b00ded483215620352f8a0d21e9062f5609",
+    "split": "train",
+    "row": 128999
+  },
+  "476485": {
+    "title": "Cat 1.",
+    "by": "DiegoAngelGaming",
+    "license": "CC0-1.0",
+    "sha256": "e5292293e862167d31f9f4dcbde24cb9d46bb9e53f3ad2b5266a99e259c2dbb7",
+    "split": "train",
+    "row": 168810
+  },
+  "476488": {
+    "title": "Cat 6.",
+    "by": "DiegoAngelGaming",
+    "license": "CC0-1.0",
+    "sha256": "96c7fb2a7afe57f9a603e8c1bcd766acf58a315abe38a79fdfc3b5142db6d369",
+    "split": "train",
+    "row": 65558
+  },
+  "476489": {
+    "title": "Cat 5.",
+    "by": "DiegoAngelGaming",
+    "license": "CC0-1.0",
+    "sha256": "63180c3ec6732bbfc020e9e9bb16e0e254ebe1f16195dcf0302a1e53f542f398",
+    "split": "train",
+    "row": 178457
   },
   "477404": {
     "title": "Laughter3.",
@@ -1367,6 +1607,14 @@
     "split": "train",
     "row": 46750
   },
+  "490556": {
+    "title": "Bow Drawn.",
+    "by": "Paveroux",
+    "license": "CC0-1.0",
+    "sha256": "7748865eef9f25bf88e3ded7fa8320f62230275b607af67810af5196e75131c4",
+    "split": "train",
+    "row": 68585
+  },
   "490877": {
     "title": "Broom.",
     "by": "JuandreSound",
@@ -1390,6 +1638,30 @@
     "sha256": "e5f2260cd378dd26142aa9092d420dab17d42035b9fe1568d0b27e6284e092f5",
     "split": "train",
     "row": 8288
+  },
+  "493518": {
+    "title": "HOR Gore Celeri 09.",
+    "by": "Globbie",
+    "license": "CC0-1.0",
+    "sha256": "86f35fb138db3d47e258979f601d8ca1b06edfb3bf6855207d8241a478eedcc0",
+    "split": "test",
+    "row": 20834
+  },
+  "497048": {
+    "title": "Frozen boing in Alaska.",
+    "by": "angel4audio",
+    "license": "CC0-1.0",
+    "sha256": "7db630d38344cdb6606986f2c70dfe6fa61603a8617b07229a19a4853f29ab4d",
+    "split": "train",
+    "row": 185752
+  },
+  "497921": {
+    "title": "13) Wood.",
+    "by": "16FPanskaLipovska_Katerina",
+    "license": "CC0-1.0",
+    "sha256": "c8113afe57e034c9221083e5d52cb2954b2d35e6957346dd507409e420799413",
+    "split": "train",
+    "row": 237552
   },
   "499709": {
     "title": "shakuhachi sound.",
@@ -1463,6 +1735,14 @@
     "split": "train",
     "row": 173645
   },
+  "507807": {
+    "title": "cup-falls-1.",
+    "by": "Lorettov",
+    "license": "CC0-1.0",
+    "sha256": "356bc93eb843cb994cd37a72494c3451418334d944c13efda26fc24db6c76085",
+    "split": "train",
+    "row": 48757
+  },
   "508674": {
     "title": "Fluttering Chinese Fan 01.",
     "by": "leonelmail",
@@ -1535,6 +1815,22 @@
     "split": "train",
     "row": 80487
   },
+  "521530": {
+    "title": "nieve.",
+    "by": "Podcapocalipsis",
+    "license": "CC0-1.0",
+    "sha256": "c7881b2f5a846978cb7feb2571352f806d40991217f9589c20bad9b684b6d0cc",
+    "split": "train",
+    "row": 114685
+  },
+  "528894": {
+    "title": "Bowl Put Down On Table.",
+    "by": "Jae-Aye",
+    "license": "CC0-1.0",
+    "sha256": "427db5e0a8278b7c52dcad178033b088acd0a64b898f462649690b9b2258d7b1",
+    "split": "train",
+    "row": 74738
+  },
   "530078": {
     "title": "flapping.",
     "by": "snail-legs",
@@ -1550,6 +1846,38 @@
     "sha256": "b15db01c93f1a0fc9671ddfc9cc771f4276749c44118f39fbd387a2c454b0d28",
     "split": "test",
     "row": 4757
+  },
+  "532225": {
+    "title": "cat hiss.",
+    "by": "patchytherat",
+    "license": "CC0-1.0",
+    "sha256": "087c0018a384f6112649fa19ef54cecbb5604ff4aa2d8792b45f52827d0f5f87",
+    "split": "train",
+    "row": 197739
+  },
+  "532226": {
+    "title": "angry cat.",
+    "by": "patchytherat",
+    "license": "CC0-1.0",
+    "sha256": "c2953e611d02d7b2395086b0a865f84985b6674600e5b36a89fd224431c6516c",
+    "split": "train",
+    "row": 1456
+  },
+  "534946": {
+    "title": "ARROW TARGET IMPACT SINGLE ARCHERY 01.",
+    "by": "JoeDinesSound",
+    "license": "CC0-1.0",
+    "sha256": "7ea52c1770473675d4bddc08ceaa3b32eef6c1d168e4a5825ad65b16a86aedb3",
+    "split": "train",
+    "row": 160470
+  },
+  "534956": {
+    "title": "ARROW WOOD IMPACT SINGLE ARCHERY 01.",
+    "by": "JoeDinesSound",
+    "license": "CC0-1.0",
+    "sha256": "4de81a27c477a6d17bd8814b4fa21eecc65cf1fb97d8ab2cae82da4b99699420",
+    "split": "train",
+    "row": 63756
   },
   "537424": {
     "title": "wood crackling-7.",
@@ -1671,6 +1999,14 @@
     "split": "train",
     "row": 284100
   },
+  "554856": {
+    "title": "Breaking ice on frozen pond.",
+    "by": "snds_good",
+    "license": "CC0-1.0",
+    "sha256": "b5c8533b66cb1d8e0278500ce59c86a8fa1970a9faab2e6672b9b6f786cfdefb",
+    "split": "train",
+    "row": 163588
+  },
   "560772": {
     "title": "Rana.",
     "by": "Podcapocalipsis",
@@ -1767,6 +2103,22 @@
     "split": "train",
     "row": 201504
   },
+  "584414": {
+    "title": "body falls.",
+    "by": "AApolo",
+    "license": "CC0-1.0",
+    "sha256": "1e7fd19a471ef2e5eb66e88a777a57be98064a8591cc38cfa1368afa9b23c4dc",
+    "split": "train",
+    "row": 158342
+  },
+  "584652": {
+    "title": "Arañazos.",
+    "by": "Sunart1",
+    "license": "CC0-1.0",
+    "sha256": "816c8d05b2bdc4383de3d67cc1e0b0040bf270f8b16112790fcbed186a43f806",
+    "split": "train",
+    "row": 147440
+  },
   "584893": {
     "title": "old fallen tree stepping.",
     "by": "krypaw",
@@ -1847,6 +2199,14 @@
     "split": "train",
     "row": 44767
   },
+  "611116": {
+    "title": "scratching.",
+    "by": "leftovertunacasserole",
+    "license": "CC0-1.0",
+    "sha256": "e9d30f20bf5742e247e20200a54290fd65118d58287ed378a1acbee8f282dab6",
+    "split": "test",
+    "row": 21451
+  },
   "611286": {
     "title": "horse approach & sniff.",
     "by": "miacx",
@@ -1863,6 +2223,62 @@
     "split": "train",
     "row": 101045
   },
+  "619225": {
+    "title": "tiger sword 23.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "41eb1195b0deebd8d534cc8cafad2b2667a5da38c77ebaec750f680d125a894c",
+    "split": "train",
+    "row": 97722
+  },
+  "619226": {
+    "title": "tiger sword 24.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "b94b013c39f59d69e3156df656255c4f74ffbb21dcd335a0ece6ef601daba21b",
+    "split": "test",
+    "row": 35423
+  },
+  "619238": {
+    "title": "tiger sword 20.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "892ae038fc953ab007b4ca81e7473f40b1dbd8afdc6e68c838d8856d3db41194",
+    "split": "train",
+    "row": 67628
+  },
+  "619239": {
+    "title": "tiger sword 19.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "f59ea31c8887fc732bd8a1931f969a763763456261695e06681f3bd2e3f1f651",
+    "split": "train",
+    "row": 103720
+  },
+  "624162": {
+    "title": "purr.",
+    "by": "atakantrcn",
+    "license": "CC0-1.0",
+    "sha256": "adacc5d5835ea23fde84375bcf31aab5aff53b147b66d932351b010af201fefb",
+    "split": "train",
+    "row": 147346
+  },
+  "625281": {
+    "title": "Scratching.",
+    "by": "YUXUANZHAO",
+    "license": "CC0-1.0",
+    "sha256": "01bcd38a3975b9e57dfcf13ad4af79b71a46b20c39b85f124b6ca84a9407532d",
+    "split": "train",
+    "row": 177054
+  },
+  "625740": {
+    "title": "Foley Natural Ice Breaking Sequence Stereo.",
+    "by": "Nox_Sound",
+    "license": "CC0-1.0",
+    "sha256": "46588ff2ca567ae8e2d4159818bbaf85a0070bcce0b8f9ac3cada8c19ba8d755",
+    "split": "train",
+    "row": 217951
+  },
   "626405": {
     "title": "Heavy, wet impact.",
     "by": "puppetmaster685719",
@@ -1878,6 +2294,14 @@
     "sha256": "325131170b186fb30ce33082c40aa6332c6aaa39e538c12741996f3bc58f61a3",
     "split": "train",
     "row": 197757
+  },
+  "632337": {
+    "title": "Mug smash.",
+    "by": "MordinSolus",
+    "license": "CC0-1.0",
+    "sha256": "3c3bdb4ae6a58689c4b06bf500f2111b9e909e91c639d1caf036ab0ef61bd29d",
+    "split": "train",
+    "row": 221455
   },
   "633220": {
     "title": "kid gasp.",

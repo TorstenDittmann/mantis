@@ -68,18 +68,26 @@ internal sealed class Ink
     /// <summary>What the hands press for a word in brackets. Mouse buttons are drawn, everything else is a stamp.</summary>
     private static readonly Dictionary<string, string[]> Keys = new()
     {
-        ["fire"] = ["<"], ["guard"] = [">"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"]
+        ["fire"] = ["<"], ["guard"] = [">"], ["guard-key"] = ["X"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"], ["move"] = ["W", "A", "S", "D"]
     };
+    /// <summary>The same for a controller: o is the stick, ^ pushes it, v presses it in, and + is the cross with one arm inked.</summary>
+    private static readonly Dictionary<string, string[]> Buttons = new()
+    {
+        ["fire"] = ["RT"], ["guard"] = ["LT"], ["step"] = ["o", "A"], ["thrust"] = ["^", "RT"], ["dog"] = ["RB"], ["rope"] = ["LB"], ["lamp"] = ["LB"], ["look"] = ["Y"], ["scroll"] = ["X"], ["bow"] = ["+r"], ["charm"] = ["+d"], ["low"] = ["B"], ["run"] = ["v"], ["move"] = ["o"]
+    };
+    /// <summary>Whether the player holds a controller now.</summary>
+    public static bool Pad;
     private readonly record struct Piece(string Word, string Key, float Width, bool Glued);
 
     private static List<List<Piece>> Break(string text, float size, float width)
     {
+        if (Pad) text = text.Replace(" or [guard-key]", ""); // The second key for the guard is only for a mouse with one button.
         var rows = new List<List<Piece>> { new() }; float x = 0, gap = size * .30f;
         foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var pieces = new List<Piece>();
             if (word == "~") { rows[^1].Add(new("", "", size * 1.5f, true)); x += size * 1.5f; continue; }
-            if (word.StartsWith('[') && word.IndexOf(']') is > 0 and var end && Keys.TryGetValue(word[1..end], out var keys))
+            if (word.StartsWith('[') && word.IndexOf(']') is > 0 and var end && (Pad ? Buttons : Keys).TryGetValue(word[1..end], out var keys))
             {
                 foreach (string key in keys) pieces.Add(new("", key, KeyWidth(key, size), false));
                 if (end + 1 < word.Length) pieces.Add(new(word[(end + 1)..], "", Lay(word[(end + 1)..], size).Width, true));
@@ -123,7 +131,7 @@ internal sealed class Ink
         }
     }
 
-    private static float KeyWidth(string key, float size) => key is "<" or ">" ? size * .86f : MathF.Max(size * 1.18f, Lay(key, size * .78f).Width + size * .62f);
+    private static float KeyWidth(string key, float size) => key is "<" or ">" ? size * .86f : key is "o" or "^" or "v" or "+r" or "+d" ? size * 1.18f : MathF.Max(size * 1.18f, Lay(key, size * .78f).Width + size * .62f);
 
     /// <summary>A key as a stamp: vermilion, a little worn, the letter in paper.</summary>
     public void Key(string key, float x, float y, float size, float strength)
@@ -137,6 +145,20 @@ internal sealed class Ink
             Hud.Panel(new(x, y, wide, high), new(default, Paper with { W = .92f * strength }, size * .075f, wide / 2));
             Hud.Fill(new(x + wide / 2 - size * .035f, y, size * .07f, high * .46f), Paper with { W = .92f * strength });
             return;
+        }
+        if (key is "o" or "^" or "v")
+        {
+            // A stick from above: the ring that it moves in, and the head.
+            float r = wide / 2, head = wide * (key == "v" ? .40f : .30f), up = key == "^" ? wide * .24f : 0; var ring = Paper with { W = .92f * strength };
+            Hud.Panel(new(x + .3f, y + .4f, wide, wide), new(new(0, 0, 0, .35f * strength), Radius: r)); Hud.Panel(new(x, y, wide, wide), new(default, ring, size * .075f, r));
+            Hud.Panel(new(x + r - head, y + r - head - up, head * 2, head * 2), new(Vermilion with { W = strength }, Radius: head)); return;
+        }
+        if (key is "+r" or "+d")
+        {
+            float arm = wide / 3; var pale = Paper with { W = .92f * strength }; var red = Vermilion with { W = strength };
+            Hud.Fill(new(x + .4f, y + arm + .5f, wide, arm), new(0, 0, 0, .35f * strength)); Hud.Fill(new(x + arm + .4f, y + .5f, arm, wide), new(0, 0, 0, .35f * strength));
+            Hud.Fill(new(x, y + arm, wide, arm), pale); Hud.Fill(new(x + arm, y, arm, arm), pale); Hud.Fill(new(x + arm, y + arm * 2, arm, arm), pale);
+            Hud.Fill(key == "+r" ? new(x + arm * 2, y + arm, arm, arm) : new(x + arm, y + arm * 2, arm, arm), red); return;
         }
         Hud.Image(new(x - .4f, y - .2f, wide + 1.4f, high + 1.4f), Strokes.Stamp, tint: new(0, 0, 0, .4f * strength));
         Hud.Image(new(x, y, wide, high), Strokes.Stamp, tint: Vermilion with { W = strength });
@@ -167,7 +189,7 @@ internal static class Strokes
 {
     private static float Noise(float x, float y, uint seed) => SeededNoise.Value(new Vector2(x, y), seed);
     private static float Step(float a, float b, float at) { at = Math.Clamp((at - a) / (b - a), 0, 1); return at * at * (3 - 2 * at); }
-    private static UiTexture Paint(int wide, int high, Func<float, float, float> cover)
+    internal static UiTexture Paint(int wide, int high, Func<float, float, float> cover)
     {
         var all = new byte[wide * high * 4];
         for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) { int i = (y * wide + x) * 4; all[i] = all[i + 1] = all[i + 2] = 255; all[i + 3] = (byte)(Math.Clamp(cover((x + .5f) / wide, (y + .5f) / high), 0, 1) * 255 + SeededNoise.Hash(x, y) % 100 / 100f); }
@@ -191,6 +213,12 @@ internal static class Strokes
     {
         float x = u * 2 - 1, y = v * 2 - 1, far = MathF.Sqrt(x * x + y * y), turn = (MathF.Atan2(y, x) / MathF.Tau + 1.32f) % 1, wide = .085f * (.55f + .45f * MathF.Sin(turn * 5.2f + .4f)) * Step(1, .90f, turn) * Step(0, .02f, turn) + .012f, at = .82f + .05f * turn + .02f * MathF.Sin(turn * 9);
         return Step(wide + .022f, wide - .022f, MathF.Abs(far - at)) * (1 - .75f * Step(.45f, .7f, Noise(turn * 26, (far - at) * 60, 71)) * Step(.35f, .95f, turn)) * Step(.985f, .94f, turn);
+    });
+    /// <summary>A patch of ink with a worn edge.</summary>
+    public static readonly UiTexture Night = Paint(264, 208, (u, v) =>
+    {
+        float x = MathF.Abs(u * 2 - 1), y = MathF.Abs(v * 2 - 1), rough = (Noise(u * 9, v * 7, 51) - .5f) * .10f + (Noise(u * 40, v * 30, 52) - .5f) * .05f;
+        return Step(.98f, .90f, MathF.Pow(MathF.Pow(x, 9) + MathF.Pow(y, 9), 1 / 9f) + rough);
     });
     public static readonly UiTexture Dot = Paint(32, 32, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(.92f, .66f, MathF.Sqrt(x * x + y * y) + .22f * (Noise(u * 4, v * 4, 81) - .5f)); });
     /// <summary>What paper is made of: long fibres in all directions, bright and dark, and here and there a knot. Grey is nothing.</summary>

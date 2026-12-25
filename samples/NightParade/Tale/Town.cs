@@ -61,7 +61,7 @@ internal static class Town
     /// <summary>What the miller pays when it is over. He pays for the word on the paper, and not for what one did.</summary>
     public static int Owed(ProjectGame w) => (w.Fact("mill.terms"), w.Fact("hunt.mill")) switch { ("quiet", _) => 20, (_, "killed") => 40, (_, "bound") => 20, _ => 0 };
 
-    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Offering.Draw(w, canvas); Byway.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
+    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Bride.Draw(w, canvas); Offering.Draw(w, canvas); Byway.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
 }
 
 /// <summary>
@@ -78,6 +78,8 @@ internal sealed class Homecoming : Hunt
 
     internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Well, Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Facts.Remove("door.23"); w.Facts.Remove("door.31"); }
 
@@ -178,7 +180,7 @@ internal static class TownPicture
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 90)) return;
-        if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(.02f, 1.36f, .03f); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(.22f, 1.40f, -.05f);
+        if (Bride.Waits(w) && w.Fact("ape.terms") == "") Paper(-.16f, 1.62f, .04f); if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(.02f, 1.36f, .03f); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(.22f, 1.40f, -.05f);
         void Paper(float x, float up, float lean)
         {
             _paper ??= Matter.Dress(Solid.RoundedBox(new(.150f, .34f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.15f, .3f) { Tint = new(.95f, .88f, .70f, .9f) })); _nail ??= Matter.Dress(Solid.Sphere(.006f, 10, 8).Mesh, Matter.Of("castiron", new Wear(.6f, .5f)));

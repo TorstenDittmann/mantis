@@ -8,7 +8,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>
-/// A puppet tells a short story in close-up. Its expressions, spoken lines and blinks run in the fixed tick over a
+/// An old seafarer tells a short story in close-up. His expressions, spoken lines and blinks run in the fixed tick over a
 /// body clip, so a seek lands in the middle of a word with the same face.
 /// </summary>
 public sealed class ProjectGame : Game, ICheckpointableGame
@@ -32,14 +32,14 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         (694, "think", 1, .4f), (800, "angry", .45f, .4f), (862, "smile", .6f, .4f), (965, "smile", 1, .3f)
     ];
 
-    // Where the camera cuts, with its place around the puppet, its height and distance, and the height it looks at.
+    // Where the camera cuts, with its place around the storyteller, its height and distance, and the height it looks at.
     private static readonly (int Tick, float Side, float Height, float Distance, float Aim, float Drift)[] Shots =
     [
-        (0, .32f, 1.55f, .86f, 1.42f, -.1f), (262, -.42f, 1.49f, .62f, 1.42f, .05f), (486, .12f, 1.48f, .62f, 1.43f, -.06f), (694, .55f, 1.49f, .62f, 1.43f, -.05f),
-        (862, 0, 1.51f, .68f, 1.43f, .04f)
+        (0, .32f, 1.70f, .86f, 1.645f, -.1f), (262, -.42f, 1.69f, .64f, 1.66f, .05f), (486, .12f, 1.68f, .62f, 1.66f, -.06f), (694, .55f, 1.69f, .62f, 1.66f, -.05f),
+        (862, 0, 1.69f, .68f, 1.655f, .04f)
     ];
 
-    private static readonly SkinnedModel Rig = Puppet.Build(Telling);
+    private static readonly SkinnedModel Rig = Storyteller.Load(Telling);
     private static readonly MotionClip Body = Rig.Clips[0];
     private static readonly FaceRig Shapes = new(Rig);
     private static readonly MouthCue[][] Cues = [.. Lines.Select(l => MouthCues.FromText(l.Text, l.Seconds))];
@@ -91,12 +91,12 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         BoneTrack Turn(int bone, Func<float, Vector3> degrees) => new(bone, TrackPath.Rotation, Interpolation.Linear, times, Turns(degrees));
         return new("telling",
         [
-            Turn(Puppet.Neck, t => Head(t, 0) * .35f), Turn(Puppet.Head, t => Head(t, 0) * .65f),
+            Turn(Storyteller.Neck, t => Head(t, 0) * .35f), Turn(Storyteller.Head, t => Head(t, 0) * .65f),
             // Both eyes turn in a little toward the listener.
-            Turn(Puppet.EyeL, t => Head(t, 1) - new Vector3(0, 3.5f, 0)), Turn(Puppet.EyeR, t => Head(t, 1) + new Vector3(0, 3.5f, 0)),
-            Turn(Puppet.Chest, t => new(1.2f * Sin(t * 1.6f), Head(t, 0).Y * .15f, 1.2f * Sin(t * .7f))),
-            new(Puppet.Chest, TrackPath.Translation, Interpolation.Linear, times,
-                [.. times.Select(t => new Vector4(bones[Puppet.Chest].Translation + new Vector3(0, .0035f * Sin(t * 1.6f), 0), 0))])
+            Turn(Storyteller.EyeL, t => Head(t, 1) - new Vector3(0, 3.5f, 0)), Turn(Storyteller.EyeR, t => Head(t, 1) + new Vector3(0, 3.5f, 0)),
+            Turn(Storyteller.Chest, t => new(1.2f * Sin(t * 1.6f), Head(t, 0).Y * .15f, 1.2f * Sin(t * .7f))),
+            new(Storyteller.Chest, TrackPath.Translation, Interpolation.Linear, times,
+                [.. times.Select(t => new Vector4(bones[Storyteller.Chest].Translation + new Vector3(0, .0035f * Sin(t * 1.6f), 0), 0))])
         ]);
     }
 
@@ -115,7 +115,7 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         {
             if (mood.Tick != Tick) continue;
             _face.Express(mood.Expression, mood.Weight, mood.Seconds);
-            Emit(new("feel", "puppet", mood.Expression ?? "rest"));
+            Emit(new("feel", "storyteller", mood.Expression ?? "rest"));
         }
         foreach (var line in Lines)
         {
@@ -156,7 +156,7 @@ public sealed class ProjectGame : Game, ICheckpointableGame
             var weights = new JsonObject();
             for (int i = 0; i < _shapes.Length; i++)
                 if (Abs(_shapes[i]) > .005f) weights[Rig.Morphs[i]] = Math.Round(_shapes[i], 3);
-            return new() { ["puppet"] = new JsonObject
+            return new() { ["storyteller"] = new JsonObject
             {
                 ["expression"] = _face.Expression, ["line"] = _face.Line, ["lineTime"] = Math.Round(_face.LineTime, 3), ["shapes"] = weights
             } };
@@ -182,10 +182,10 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         float seconds = MathF.Max(0, Tick - 1 + blend) * Dt;
         var (start, side, height, distance, aim, drift) = Shots[shot];
         float angle = side + drift * (seconds - start * Dt) / 4;
-        var eye = new Vector3(distance * Sin(angle), height, distance * Cos(angle));
+        var eye = new Vector3(distance * Sin(angle), height, .07f + distance * Cos(angle));
         string? words = null;
         foreach (var line in Lines)
             if (Tick >= line.Tick && Tick < line.Tick + line.Seconds * 60 + 24) words = line.Text;
-        return _stage.Draw(new(eye, new(0, aim, .02f), .5f), aspect, seconds, shot, words);
+        return _stage.Draw(new(eye, new(0, aim, .07f), .5f), aspect, seconds, shot, words);
     }
 }

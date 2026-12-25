@@ -32,7 +32,7 @@ internal sealed class Rooms
 
     public void Tick(ProjectGame w, bool cut)
     {
-        var to = w.Hunter.Seated ? Litter with { Shelter = w.Gap >= 0 && w.Smell >= ProjectGame.Nose.Breaks ? .35f : .6f } : Inside(w) ? Paper : Far(w.Hunter.Feet, Valley.Den) < 14 ? Rocks : w.Here?.Kind is "town" or "village" or "view" ? Open : Wood;
+        var to = w.Hunter.Seated && w.Chapter != Chapter.Free ? Litter with { Shelter = w.Gap >= 0 && w.Smell >= ProjectGame.Nose.Breaks ? .35f : .6f } : Inside(w) ? Paper : Far(w.Hunter.Feet, Valley.Den) < 14 ? Rocks : w.Here?.Kind is "town" or "village" or "view" ? Open : Wood;
         // Boards that fly apart let the night in at once.
         float t = cut || _now.Shelter > .3f && to == Wood ? 1 : .04f; float L(float a, float b) => a + (b - a) * t;
         _now = new(L(_now.Size, to.Size), L(_now.Dull, to.Dull), L(_now.Wet, to.Wet), L(_now.Late, to.Late), L(_now.Back, to.Back), L(_now.Shelter, to.Shelter));
@@ -43,7 +43,7 @@ internal sealed class Rooms
     public string Sole(ProjectGame w)
     {
         var at = w.Hunter.Feet; if (Ground.Floor(at with { Y = at.Y + .3f }) > Ground.Height(at.X, at.Z) + .12f) return "foot-board";
-        if (Yokai.MillPond.Depth(at, 0) > .05f || Far(at, Valley.Camp) < 200 && Valley.Water(at.X, at.Z) <= 0) return "foot-wet";
+        if (Yokai.MillPond.Depth(at, w.Foes.OfType<Yokai.Kappa>().Select(k => k.Risen).DefaultIfEmpty(0).Max()) > .05f || Far(at, Valley.Camp) < 200 && Valley.Water(at.X, at.Z) <= 0) return "foot-wet";
         return w.Here?.Kind is "town" or "village" || Isle.RoadOff(at.X, at.Z) < 2 ? "foot-dirt" : "foot";
     }
 
@@ -59,7 +59,7 @@ internal sealed class Rooms
     public float Between(ProjectGame w, Vector3 at)
     {
         var e = w.Hunter.Eyes; float far = Far(e, at);
-        if (w.Hunter.Seated) return far < 1.1f ? 0 : _now.Shelter * .8f;
+        if (w.Hunter.Seated && w.Chapter != Chapter.Free) return far < 1.1f ? 0 : _now.Shelter * .8f;
         return far > 1.5f && Ground.Hidden(e, at) ? .4f : 0;
     }
 }

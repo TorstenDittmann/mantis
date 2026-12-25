@@ -16,7 +16,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly SeededRandom _random = new(seed, 91);
     private string _line = "", _voice = "", _place = "", _sign = "";
     private readonly HashSet<string> _known = [];
-    private int _idle, _stuck, _aside, _read; private int _down; private bool _ran; private Vector3 _was;
+    private int _idle, _stuck, _aside, _read, _look, _kitchen; private bool _ran; private Vector3 _was, _crow;
     public bool Done { get; private set; }
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
@@ -26,6 +26,25 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         var game = new ProjectGame(); game.Reset(); var who = new Newcomer(game, seed, skill, wish); var inputs = new List<ScheduledInput<PlayerCommand>>();
         while (game.Tick < most && !who.Done) { var c = who.Think(); inputs.Add(new(game.Tick + 1, c)); game.StepCommand(c); watch?.Invoke(game, who); }
         return new([.. inputs]);
+    }
+
+    /// <summary>Somebody who plays until a tick and then does not know what to do: up and down within a few metres, looking round, with no hand on anything. If it follows, it goes where the dog goes, and nowhere else.</summary>
+    public static void Lost(int from, int ticks, int seed, float skill, Verdict wish, Action<ProjectGame, int> watch, bool follow = false)
+    {
+        var game = new ProjectGame(); game.Reset(); var who = new Newcomer(game, seed, skill, wish); while (game.Tick < from) game.StepCommand(who.Think());
+        var home = game.Hunter.Feet; for (int t = 0; t < ticks; t++)
+        {
+            var h = game.Hunter; var back = home - h.Feet; double yaw = Math.IEEERemainder(Math.Atan2(-back.X, -back.Z) - h.Yaw, Math.Tau); bool far = Far(home, h.Feet) > 5; int turn = t % 420;
+            if (follow && game.Reading) { game.StepCommand(new(Pressed: t % 60 == 59 ? Reload : default)); watch(game, t); continue; }
+            if (follow && game.Dog.Goes is { } dog) { home = h.Feet; game.StepCommand(Far(dog, h.Feet) > 2 ? who.Walk(dog) : default); watch(game, t); continue; }
+            game.StepCommand(far ? new(MoveY: Math.Abs(yaw) < .6 ? 1 : 0, LookX: -Math.Clamp(yaw * .1, -.06, .06)) : new(MoveY: turn is > 60 and < 200 ? 1 : 0, LookX: Math.Round(.014 * Math.Sin(t / 47.0) + (turn < 60 ? .012 : 0), 5), LookY: -h.Pitch * .02)); watch(game, t);
+        }
+    }
+
+    /// <summary>Somebody who sits down again at a game that was saved and goes on with it.</summary>
+    public static void Go(ProjectGame game, int most, int seed, float skill, Verdict wish, Func<ProjectGame, bool> until)
+    {
+        var who = new Newcomer(game, seed, skill, wish); for (int i = 0; i < most && !who.Done && !until(game); i++) game.StepCommand(who.Think());
     }
 
     private PlayerCommand Think()
@@ -41,6 +60,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
             if (game.VoiceTicks > 0 && game.Voice != _voice) { _voice = game.Voice; Pause(_voice); }
             if (game.Arrived is { } p && p.Id != _place) { _place = p.Id; _idle = Math.Max(_idle, 210); }
             string sign = game.Near?.Text ?? ""; if (sign != _sign) { _sign = sign; if (sign != "") _idle = Math.Max(_idle, 70); }
+            if (Tale.WayBack.Crow(game) is { } crow && Far(crow.At, game.Hunter.Feet) < 16 && Far(crow.At, _crow) > 3) { _crow = crow.At; _idle = Math.Max(_idle, 120); }
             string offer = game.Offer?.Id ?? ""; if (offer != "" && _known.Add(offer)) { _idle = Math.Max(_idle, 40); }
             if (_idle > 0) { _idle--; return new(LookX: game.Offer != null ? 0 : Math.Round(.012 * Math.Sin(game.Tick / 32.0), 5)); }
         }
@@ -48,7 +68,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         if (!quiet) return c;
         // It runs for a while, stops running to look, and runs again.
         if (_random.Chance(.004f)) _ran = !_ran;
-        return _ran ? c : c with { Held = c.Held & ~Sprint };
+        return _ran && Tale.WayBack.LightAt(game) == null ? c : c with { Held = c.Held & ~Sprint };
     }
     private void Pause(string text) => _idle = Math.Max(_idle, 20 + text.Split(' ').Length * 8);
 
@@ -56,13 +76,17 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private PlayerCommand? Errand()
     {
         Wish = ""; if (game.Chapter != Chapter.Free || game.Reading || game.Rival != null) return null;
+        // A door stands open on the way home, and there is light in it.
+        if (Homes.Kitchen.Next(game, seed % 2 == 1) is { } door && ++_kitchen < 3000) return Far(Flat(game.Hunter.Feet), Flat(door.Stand)) > .5f ? Walk(door.Stand) : Look(door.Look, door.Id != "" && game.Offer?.Id == door.Id && game.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         // Down the stair again, when something in the street has woken it.
         if (game.Running is not Tale.Upstairs && game.Hunter.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(game.Hunter.Feet, Homes.Loft.Foot) < 6.5f)
         {
-            bool high = game.Hunter.Feet.Y > Homes.Loft.Middle.Y - .5f; _down = high ? Tale.Upstairs.Inside(game) && Far(game.Hunter.Feet, Homes.Loft.Landing) > .5f ? _down : 1 : 2;
-            return Walk(high ? Far(game.Hunter.Feet, Homes.Loft.Landing) < .5f || _down == 1 && !Tale.Upstairs.Inside(game) ? Homes.Loft.Foot : Far(game.Hunter.Feet, Homes.Loft.Doorway) > .4f && Tale.Upstairs.Inside(game) ? Homes.Loft.Doorway : Homes.Loft.Landing : Homes.Loft.Foot);
+            // Through the door first, and down only when the wall of the room is behind it.
+            var h = game.Hunter.Feet; bool high = h.Y > Homes.Loft.Middle.Y - .5f; float past = Dot(Flat(h - Homes.Loft.Doorway), Unit(Flat(Homes.Loft.Landing - Homes.Loft.Doorway)));
+            return Walk(!high || past > .30f ? Homes.Loft.Foot : past > -.2f && Far(h, Homes.Loft.Doorway) < .4f ? Homes.Loft.Landing : Homes.Loft.Doorway);
         }
         if (game.Running != null) { Wish = game.Running.Id; return null; }
+        if (Tale.Bride.Next(game) is { } bride) { Wish = "bride"; return Far(bride.At, game.Hunter.Feet) > (bride.Id == "" ? 0 : 1.7f) ? Walk(bride.At) : Look(bride.At, game.Offer?.Id == bride.Id && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
         string mill = game.Fact("hunt.mill");
         if (game.Fact("hunt.wake") != "none") return null;
         if (game.Fact("hunt.home") != "none") { Wish = "town"; return Walk(Tale.Wake.On(14, 0)); }
@@ -78,6 +102,9 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         }
         if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
         Wish = "back"; bool over = game.Fact("hunt.night") == "none" && game.Fact("rest.otama") == ""; if (over && ++_read > 600) { Done = true; return default(PlayerCommand); }
+        if (!over && Tale.Trap.Next(game, seed % 3 != 0, seed % 2 == 1) is { } eel) return Far(Flat(game.Hunter.Feet), Flat(eel.Stand)) > .7f ? Walk(eel.Stand) : Look(eel.Look, eel.Now && game.Offer?.Id == eel.Id && game.Tick % 12 == 0 ? new(Held: Interact, Pressed: Interact) : default);
+        if (!over && seed % 4 != 0 && (Tale.WayBack.Shown(game) || Tale.WayBack.Follow(game) != null)) return Tale.WayBack.Follow(game) is { } light ? Walk(light) : Look(Tale.Bed.At.Value + new Vector3(0, .3f, 0), default);
+        if (!over && Tale.WayBack.Next(game, seed % 2 == 1) is { } next && ++_look < 900) return Far(Flat(game.Hunter.Feet), Flat(next.Stand)) > .7f ? Walk(next.Stand) : Look(next.Look, game.Offer?.Id == next.Id && game.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         return over ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
     }
 

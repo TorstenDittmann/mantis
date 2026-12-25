@@ -16,9 +16,9 @@ internal sealed class Day
 {
     private const float Cell = 95;
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
-    private SeededRandom _dice = new(41, 9); private int _peck, _kite, _tits, _acorn, _bulbul, _calls, _crow; private Vector3 _perch, _other, _flock, _hop; private float _there, _hush = 1, _hops; private int _tick;
+    private SeededRandom _dice = new(41, 9); private int _peck, _kite, _tits, _acorn, _bulbul, _calls, _crow, _gulp; private Vector3 _perch, _other, _flock, _hop; private float _there, _hush = 1, _hops; private int _tick;
 
-    public void Reset() { Now.Clear(); _dice = new(41, 9); (_peck, _kite, _tits, _acorn, _bulbul, _calls, _crow, _tick) = (260, 700, 200, 150, 900, 0, 420, 0); (_perch, _other, _flock, _hop) = (default, default, default, default); (_there, _hush, _hops) = (0, 1, 0); }
+    public void Reset() { Now.Clear(); _dice = new(41, 9); (_peck, _kite, _tits, _acorn, _bulbul, _calls, _crow, _gulp, _tick) = (260, 700, 200, 150, 900, 0, 420, 500, 0); (_perch, _other, _flock, _hop) = (default, default, default, default); (_there, _hush, _hops) = (0, 1, 0); }
 
     /// <summary>How much of the day there is here, from 0 to 1.</summary>
     private static float Light(ProjectGame w) => Easing.Smooth((w.Hour - 5.6f) / .9f) * (1 - Easing.Smooth((w.Hour - 16.9f) / .9f)) * (1 - .9f * Air.Over(w, w.Hunter.Feet).Rain);
@@ -45,6 +45,11 @@ internal sealed class Day
     public void Tick(ProjectGame w, float calm)
     {
         Now.Clear(); _tick++; var feet = w.Hunter.Feet; if (_tick % 30 == 1) _there = Drift.Turned(Isle.At(feet), w.Season) == Region.Red ? Light(w) : 0;
+        // The pond itself is not quite silent. Whoever looks at it hears nothing. Whoever turns his back does.
+        if (Pond(w, feet) < .5f && w.Rival == null && w.Foes.Count == 0 && Far(feet, Yokai.MillPond.Middle) is < 60 and var off && --_gulp <= 0)
+        {
+            if (Dot(Unit(Flat(Yokai.MillPond.Middle - feet)), w.Hunter.Ahead) > .35f) _gulp = 40; else { _gulp = _dice.Next(1000, 2700); Now.Add(("gulp", Yokai.MillPond.Middle with { Y = Yokai.MillPond.Level }, off < 25 ? .7f : 1)); }
+        }
         // They stop at once, and one after another they begin again.
         float want = _there * calm * Pond(w, feet) * (1 - w.Hushed); _hush += Math.Clamp(want - _hush, -.02f, .0008f); if (_hush < .12f || w.Rival != null) { _hops = 0; return; }
         bool town = w.Here?.Kind is "town" or "village", field = Fields.In(feet.X, feet.Z) > 0; float rest = 1 / MathF.Max(.3f, _hush);

@@ -1,13 +1,15 @@
 // The coat of a dog. Vertex color: x how red, y how many black tips, z a number of the lock or the hair.
 //   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
+//   A cat has x 2 for three colors, 3 for bars and 4 for black, and a fox 5: then x of the color goes from white to the coat, and y is black.
 vec3 coat(vec3 m, float along, float dice, float deer) {
-    vec3 ivory = mix(vec3(.56, .50, .40), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .175, .062), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
+    vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .150, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
     vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
     // Wool below is paler and duller than the hairs above it.
     c = mix(mix(vec3(dot(c, vec3(.3, .5, .2))), c, .7) * .8, c, smoothstep(.1, .7, along));
     return mix(c, tip, smoothstep(.55, .9, along) * step(1. - m.y * .62, dice) * .9);
 }
 void surface(inout Surface s, SurfaceInput i) {
+    float cat = i.instance.x; bool feline = cat > 1.5; if (feline) { i.instance.x = 0.; i.instance.z = 0.; }
 #ifdef MATERIAL_SHELL
     // The height of a shell is in the alpha of the vertex, the shade of a hair in the map.
     float along = clamp(-.5 * log2(max(i.color.a, .0625)) , 0., 1.), tone = s.baseColor.r / max(i.color.r, .001);
@@ -18,16 +20,37 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     float shade = mix(.62, 1., smoothstep(0., .7, along));
     vec3 c = coat(vec3(i.color.xy, i.color.z), along, dice, i.instance.x) * tone * shade;
+    if (feline) {
+        shade = mix(.82, 1., smoothstep(0., .7, along));
+        vec3 warm = cat > 2.5 ? mix(vec3(.30, .205, .120), vec3(.195, .122, .066), along) : mix(vec3(.50, .255, .105), vec3(.46, .165, .040), along), pale = vec3(.57, .54, .49);
+        if (cat > 4.5) {
+            // A fox: wool like smoke at the roots, and no hard borders between its colors.
+            warm = mix(vec3(.42, .185, .070), vec3(.50, .185, .042), along); pale = vec3(.79, .81, .84); shade = mix(.93, 1., along); tone = mix(tone, 1., .55);
+            c = mix(mix(pale, warm, clamp(i.color.x + (dice - .5) * .30 * step(.02, i.color.x), 0., 1.)), vec3(.014, .012, .011), clamp(i.color.y + (dice - .5) * .25 * step(.02, i.color.y), 0., 1.)) * tone * shade;
+        } else
+        c = mix(mix(pale, warm, smoothstep(.36, .64, i.color.x + (dice - .5) * .22)), vec3(.0085, .0070, .0068), smoothstep(.36, .64, i.color.y + (dice - .5) * .22)) * tone * shade;
+    }
 #ifdef MATERIAL_SHELL
     // On a shell the third number says how dry and clean the hair is.
     c *= mix(vec3(.30, .25, .22), vec3(1.), clamp(i.color.z, 0., 1.));
 #endif
 #ifndef MATERIAL_SHELL
-    // The single hairs of a deer stand in the light above the coat and must not glitter there.
-    c *= mix(1., .66, i.instance.x);
+    // Single hairs stand in the light above the coat. As bright as the coat they would glitter there like salt.
+    c *= cat > 4.5 ? mix(.92, .55, i.color.x) : mix(.52, .66, i.instance.x);
 #endif
     float wet = i.instance.y; c *= mix(1., .42, wet);
+    // An otter is always wet: deep brown, and only the tips of its locks shine.
+    float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .74, river);
+#ifndef MATERIAL_SHELL
+    c *= 1. - .35 * river;
+#endif
     c = mix(c, vec3(.10, .006, .004), i.instance.z * step(.4, fract(dice * 7.7)) * .8);
-    s.baseColor = c; s.roughness = mix(.52, .24, wet); s.metallic = 0.;
+    s.baseColor = c; s.roughness = mix(.52, mix(.24, .46, i.instance.x), wet); s.metallic = 0.;
     s.occlusion = mix(.40, 1., smoothstep(0., .7, along));
+    if (feline) s.occlusion = mix(.72, 1., smoothstep(0., .7, along));
+    // White hair passes light on from one to the next, so there is hardly any dark in it.
+    if (cat > 4.5) s.occlusion = mix(.92, 1., along);
+    s.snow = 0.; // It is warm.
+    // Light from behind comes through the rim of a white coat, and through nothing else of it.
+    if (cat > 4.5) s.translucency = vec3(.34, .25, .19) * smoothstep(.3, 1., along);
 }

@@ -3,7 +3,21 @@
   "id": "41212e10",
   "who": "oyuki",
   "says": "They paid me with a comb.",
-  "text": "“They paid me with a comb.”"
+  "text": "“They paid me with a comb.”",
+  "how": "dry, turning something small in her hand"
+ },
+ {
+  "id": "4481d82d",
+  "who": "oyuki",
+  "says": "That is not what I saw.",
+  "text": "“That is not what I saw,” says Oyuki.",
+  "how": "whispering without voice, very close to somebody's ear"
+ },
+ {
+  "id": "af73522c",
+  "who": "oyuki",
+  "says": "They paid me with a comb. Where does one go with a comb?",
+  "text": "“They paid me with a comb,” she says. “Where does one go with a comb?”"
  },
  {
   "id": "e4564224",
@@ -15,19 +29,22 @@
   "id": "eb050a7b",
   "who": "oyuki",
   "says": "She made it for me when we were seventeen. She says that I have ruined it.",
-  "text": "“She made it for me when we were seventeen,” says Oyuki. “She says that I have ruined it.”"
+  "text": "“She made it for me when we were seventeen,” says Oyuki. “She says that I have ruined it.”",
+  "how": "warm, amused"
  },
  {
   "id": "2e62ccd0",
   "who": "oyuki",
   "says": "I have read the whole book. It is mostly rice.",
-  "text": "“I have read the whole book,” says Oyuki. “It is mostly rice.”"
+  "text": "“I have read the whole book,” says Oyuki. “It is mostly rice.”",
+  "how": "dry, amused"
  },
  {
   "id": "0da51ec0",
   "who": "oyuki",
   "says": "You killed it. Some of us slept better up there than here.",
-  "text": "“You killed it. Some of us slept better up there than here.”"
+  "text": "“You killed it. Some of us slept better up there than here.”",
+  "how": "cold, tired, without anger"
  },
  {
   "id": "b70d0aa1",
@@ -40,7 +57,8 @@
   "id": "79ba7628",
   "who": "oyuki",
   "says": "One night a year, you promised it. I will be the one who hangs up the lanterns.",
-  "text": "“One night a year, you promised it. I will be the one who hangs up the lanterns.”"
+  "text": "“One night a year, you promised it. I will be the one who hangs up the lanterns.”",
+  "how": "content, solemn"
  },
  {
   "id": "5c6a8523",
@@ -56,21 +74,24 @@
  },
  {
   "id": "1f0cb9b7",
-  "who": "?",
+  "who": "otama",
   "says": "No salt. You do not like it.",
-  "text": "“No salt,” she says. “You do not like it.”"
+  "text": "“No salt,” she says. “You do not like it.”",
+  "how": "amused"
  },
  {
   "id": "1d5442d3",
-  "who": "?",
+  "who": "otama",
   "says": "My neck is cold in the morning. Nobody can tell me why, and everybody tells me everything.",
-  "text": "“My neck is cold in the morning,” she says. “Nobody can tell me why, and everybody tells me everything.”"
+  "text": "“My neck is cold in the morning,” she says. “Nobody can tell me why, and everybody tells me everything.”",
+  "how": "light, puzzled"
  },
  {
   "id": "3631fd11",
-  "who": "?",
+  "who": "otama",
   "says": "I dream of windows. Stupid dreams. Everybody is asleep.",
-  "text": "“I dream of windows,” she says. “Stupid dreams. Everybody is asleep.”"
+  "text": "“I dream of windows,” she says. “Stupid dreams. Everybody is asleep.”",
+  "how": "tired, light"
  },
  {
   "id": "021896e7",
@@ -125,56 +146,64 @@
   "id": "523cbe71",
   "who": "chiyo",
   "says": "I sleep now. I did not know that one can sleep so long.",
-  "text": "“I sleep now,” says Chiyo. “I did not know that one can sleep so long.”"
+  "text": "“I sleep now,” says Chiyo. “I did not know that one can sleep so long.”",
+  "how": "soft, surprised"
  },
  {
   "id": "a5cc69af",
   "who": "chiyo",
   "says": "Do not open it here.",
-  "text": "“Do not open it here,” says Chiyo."
+  "text": "“Do not open it here,” says Chiyo.",
+  "how": "quick, low, warning"
  },
  {
   "id": "fb438c79",
   "who": "chiyo",
   "says": "I go up to the edge of the wood in the evening. It is polite.",
-  "text": "“I go up to the edge of the wood in the evening,” says Chiyo. “It is polite.”"
+  "text": "“I go up to the edge of the wood in the evening,” says Chiyo. “It is polite.”",
+  "how": "calm, a small smile"
  },
  {
   "id": "d1c122e6",
   "who": "chiyo",
   "says": "You never told me.",
-  "text": "“You never told me,” says Chiyo."
+  "text": "“You never told me,” says Chiyo.",
+  "how": "very quiet, hurt"
  },
  {
   "id": "bbfd4c48",
   "who": "kichi",
   "says": "It had no feet. It smelled of tea.",
-  "text": "“It had no feet,” says Kichi. “It smelled of tea.”"
+  "text": "“It had no feet,” says Kichi. “It smelled of tea.”",
+  "how": "whispering, serious"
  },
  {
   "id": "e7f2150d",
   "who": "kichi",
   "says": "Who makes the tea now?",
-  "text": "“Who makes the tea now?” asks Kichi."
+  "text": "“Who makes the tea now?” asks Kichi.",
+  "how": "small, sad"
  },
  {
   "id": "fcc1cb34",
   "who": "kichi",
   "says": "You ate the rice. From the dead bowl! What does it taste of?",
   "text": "“You ate the rice,” Kichi whispers. “From the dead bowl! What does it taste of?”",
-  "how": "whispering, thrilled"
+  "how": "whispering, thrilled and disgusted"
  },
  {
   "id": "5bfc15ad",
   "who": "kichi",
   "says": "Does it bite?",
-  "text": "“Does it bite?” asks Kichi, and has his hand in its fur already."
+  "text": "“Does it bite?” asks Kichi, and has his hand in its fur already.",
+  "how": "excited, curious"
  },
  {
   "id": "acef7145",
   "who": "jinbei",
   "says": "We were four. If I had been alone, I would not have run. Yes, I would.",
-  "text": "“We were four,” says Jinbei. “If I had been alone, I would not have run.” He thinks about it. “Yes, I would.”"
+  "text": "“We were four,” says Jinbei. “If I had been alone, I would not have run.” He thinks about it. “Yes, I would.”",
+  "how": "defensive, then after a pause ashamed"
  },
  {
   "id": "f6b78ce0",
@@ -199,79 +228,389 @@
   "who": "jinbei",
   "says": "Sit still, bride.",
   "text": "“Sit still, bride,” says a bearer. Then they put you down and run.",
-  "how": "hissing, out of breath, frightened"
+  "how": "afraid and in a hurry, whispering loudly, trying to sound calm"
  },
  {
   "id": "29b00e3d",
   "who": "ape",
   "says": "I have heard you think since the river.",
-  "text": "“I have heard you think since the river.”"
+  "text": "“I have heard you think since the river.”",
+  "how": "very slow, amused, intimate"
  },
  {
   "id": "663a2f8b",
   "who": "ape",
   "says": "A rope.",
-  "text": "“A rope,” it says, and steps over it."
+  "text": "“A rope,” it says, and steps over it.",
+  "how": "amused, bored"
+ },
+ {
+  "id": "b7081a52",
+  "who": "jinbei",
+  "says": "I ran the wrong way.",
+  "text": "“I ran the wrong way,” says the tree.",
+  "how": "out of a tree, ashamed, after a pause"
+ },
+ {
+  "id": "df3fc2e8",
+  "who": "jinbei",
+  "says": "It is at the brook. It washes itself. Like somebody.",
+  "text": "“It is at the brook,” says the tree. “It washes itself. Like somebody.”",
+  "how": "confiding, still afraid"
+ },
+ {
+  "id": "c13b93ad",
+  "who": "jinbei",
+  "says": "Nobody lives here.",
+  "text": "“Nobody lives here,” says the tree.",
+  "how": "in a loud whisper, pretending, frightened"
+ },
+ {
+  "id": "0622848e",
+  "who": "jinbei",
+  "says": "Still nobody.",
+  "text": "“Still nobody,” says the tree.",
+  "how": "in a loud whisper, pretending again, offended"
+ },
+ {
+  "id": "6d5ac0fe",
+  "who": "jinbei",
+  "says": "I was a tree. A hunter spoke to me.",
+  "text": "“I was a tree,” says one of the bearers in his sleep. “A hunter spoke to me.”",
+  "how": "talking in his sleep, slurred and slow, very quiet"
+ },
+ {
+  "id": "04d3b7ae",
+  "who": "jinbei",
+  "says": "Nobody lives here.",
+  "text": "“Nobody lives here,” says one of the bearers in his sleep.",
+  "how": "talking in his sleep, slurred and slow, very quiet"
+ },
+ {
+  "id": "670b2111",
+  "who": "satori",
+  "says": "Stand up. You want to.",
+  "text": "“Stand up. You want to.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "3e70666b",
+  "who": "satori",
+  "says": "You thought of my bowl.",
+  "text": "“You thought of my bowl,” it says. It was a kind thought. Then nobody says what you think.",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "beb83c6b",
+  "who": "satori",
+  "says": "You will look up now.",
+  "text": "“You will look up now.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "7ecc0375",
+  "who": "-",
+  "says": "No.",
+  "text": "“No.”"
+ },
+ {
+  "id": "e281468f",
+  "who": "satori",
+  "says": "It is afraid. You are too.",
+  "text": "“It is afraid. You are too.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
   "id": "87c57b3d",
   "who": "oyuki",
   "says": "It never hurt us. It wanted somebody to laugh with.",
-  "text": "“It never hurt us,” says the oldest bride. “It wanted somebody to laugh with.”"
+  "text": "“It never hurt us,” says the oldest bride. “It wanted somebody to laugh with.”",
+  "how": "calm, a little proud, gentle"
  },
  {
   "id": "c690237b",
   "who": "ape",
   "says": "Now you cut.",
-  "text": "“Now you cut.”"
+  "text": "“Now you cut.”",
+  "how": "expecting it, amused"
  },
  {
   "id": "2e5c399d",
   "who": "ape",
   "says": "From the left, you think.",
-  "text": "“From the left, you think.”"
+  "text": "“From the left, you think.”",
+  "how": "teasing, quiet"
  },
  {
   "id": "3ffdb57b",
   "who": "ape",
   "says": "You hope I did not hear that.",
-  "text": "“You hope I did not hear that.”"
+  "text": "“You hope I did not hear that.”",
+  "how": "teasing, very quiet, close"
  },
  {
   "id": "5cf11557",
   "who": "ape",
   "says": "No. Not there either.",
-  "text": "“No. Not there either.”"
+  "text": "“No. Not there either.”",
+  "how": "teasing, unseen"
  },
  {
   "id": "31cdaa4d",
   "who": "ape",
   "says": "You are thinking of the dog.",
-  "text": "“You are thinking of the dog.”"
+  "text": "“You are thinking of the dog.”",
+  "how": "slow, quiet, cruel"
  },
  {
   "id": "e045d6a7",
   "who": "ape",
   "says": "You will look to the left now.",
-  "text": "“You will look to the left now,” says somebody between the trees."
+  "text": "“You will look to the left now,” says somebody between the trees.",
+  "how": "quiet, certain, amused"
  },
  {
   "id": "0bfa3dae",
   "who": "oyuki",
   "says": "It hears the whole valley think. It was the first that ever knew what we wanted.",
-  "text": "“It hears the whole valley think,” says the oldest bride. “It was the first that ever knew what we wanted.”"
+  "text": "“It hears the whole valley think,” says the oldest bride. “It was the first that ever knew what we wanted.”",
+  "how": "gentle, remembering"
  },
  {
   "id": "d48efa3a",
   "who": "ape",
   "says": "Is the dog here tonight?",
-  "text": "“Is the dog here tonight?” asks something in the dark. It does not ask you."
+  "text": "“Is the dog here tonight?” asks something in the dark. It does not ask you.",
+  "how": "curious, quiet, almost friendly"
  },
  {
   "id": "40cbef48",
   "who": "oyuki",
   "says": "The village made the bargain. A girl for a harvest. It only kept its side.",
-  "text": "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”"
+  "text": "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”",
+  "how": "calm, without blame, dry"
+ },
+ {
+  "id": "fac572fc",
+  "who": "satori",
+  "says": "The fire. You think of it.",
+  "text": "“The fire. You think of it.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "40630f31",
+  "who": "satori",
+  "says": "The bough. You look up.",
+  "text": "“The bough. You look up.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "186c5829",
+  "who": "satori",
+  "says": "You cut a tree. Why?",
+  "text": "“You cut a tree. Why?”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "d5a1188f",
+  "who": "satori",
+  "says": "You hope for the dog.",
+  "text": "“You hope for the dog.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "39e5bde7",
+  "who": "satori",
+  "says": "You whistled. I heard you.",
+  "text": "“You whistled. I heard you.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2b9cd5a1",
+  "who": "satori",
+  "says": "What was that?",
+  "text": "“What was that?”",
+  "how": "suddenly afraid, not knowing something for the first time, very quiet"
+ },
+ {
+  "id": "446f9f63",
+  "who": "satori",
+  "says": "Nobody thought that.",
+  "text": "“Nobody thought that.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "cf3fc24d",
+  "who": "satori",
+  "says": "Who did that?",
+  "text": "“Who did that?”",
+  "how": "suddenly afraid, not knowing something for the first time, very quiet"
+ },
+ {
+  "id": "2ea6ae90",
+  "who": "satori",
+  "says": "That was not you.",
+  "text": "“That was not you.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "f21fa785",
+  "who": "satori",
+  "says": "Even she did not know.",
+  "text": "“Even she did not know.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2874153a",
+  "who": "satori",
+  "says": "Now nothing cracks.",
+  "text": "“Now nothing cracks.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "f0859dfc",
+  "who": "satori",
+  "says": "You take so long.",
+  "text": "“You take so long.”",
+  "how": "almost tender, a little impatient"
+ },
+ {
+  "id": "f619d8a4",
+  "who": "satori",
+  "says": "From the left.",
+  "text": "“From the left.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "33a81697",
+  "who": "satori",
+  "says": "From the right.",
+  "text": "“From the right.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "962f8bdc",
+  "who": "satori",
+  "says": "From above, you think.",
+  "text": "“From above, you think.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "8be1685e",
+  "who": "satori",
+  "says": "Straight ahead. As always.",
+  "text": "“Straight ahead. As always.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "3e400917",
+  "who": "satori",
+  "says": "You cut. I know already.",
+  "text": "“You cut. I know already.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2f4e2f0a",
+  "who": "satori",
+  "says": "Only the fire surprised me.",
+  "text": "“Only the fire surprised me.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "fb8752fb",
+  "who": "satori",
+  "says": "You are cold.",
+  "text": "“You are cold.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "8a293f49",
+  "who": "satori",
+  "says": "You think I am lonely.",
+  "text": "“You think I am lonely.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "7c4aab12",
+  "who": "satori",
+  "says": "You count your breaths.",
+  "text": "“You count your breaths.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "fc696001",
+  "who": "satori",
+  "says": "You want to go home.",
+  "text": "“You want to go home.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "16fdeb41",
+  "who": "satori",
+  "says": "Nobody taught you this.",
+  "text": "“Nobody taught you this.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "8fc86b36",
+  "who": "satori",
+  "says": "You wonder who I was.",
+  "text": "“You wonder who I was.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "6b53af40",
+  "who": "satori",
+  "says": "It is quiet in here.",
+  "text": "“It is quiet in here.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "33e87110",
+  "who": "satori",
+  "says": "Do not think so loud.",
+  "text": "“Do not think so loud.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "80c0b023",
+  "who": "satori",
+  "says": "You listen for the bell.",
+  "text": "“You listen for the bell.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "63e5c89f",
+  "who": "satori",
+  "says": "You are afraid of nothing. Nearly.",
+  "text": "“You are afraid of nothing. Nearly.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2a750da9",
+  "who": "satori",
+  "says": "You do not want this.",
+  "text": "“You do not want this.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "d3036497",
+  "who": "satori",
+  "says": "That is nobody's name.",
+  "text": "“That is nobody's name.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "c3e435dc",
+  "who": "-",
+  "says": "In thanks. They have called up her son, and not mine.",
+  "text": "“In thanks. They have called up her son, and not mine.” The paint is hardly dry."
+ },
+ {
+  "id": "093dda6f",
+  "who": "-",
+  "says": "Hunter, one soup.",
+  "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
  },
  {
   "id": "e028093f",
@@ -294,10 +633,37 @@
   "how": "quiet, matter of fact"
  },
  {
+  "id": "2e8cea8f",
+  "who": "daughter",
+  "says": "It has had the ends.",
+  "text": "“It has had the ends,” she says to the dog.",
+  "how": "to a dog, amused, matter of fact"
+ },
+ {
+  "id": "34339f63",
+  "who": "daughter",
+  "says": "You should not hold it. It has a mother.",
+  "text": "“You should not hold it,” she says. “It has a mother.”",
+  "how": "gentle but firm, worried"
+ },
+ {
   "id": "77a20c53",
   "who": "daughter",
   "says": "You do not go to a pond with empty hands.",
   "text": "She counts, and gives you one. “You do not go to a pond with empty hands.”"
+ },
+ {
+  "id": "44a877e8",
+  "who": "otter",
+  "says": "Not me.",
+  "text": "“Not me,” it says.",
+  "how": "caught, mouth full, very quick"
+ },
+ {
+  "id": "3a5a7224",
+  "who": "-",
+  "says": "Twice.",
+  "text": "“Twice.”"
  },
  {
   "id": "7f140ddc",
@@ -358,12 +724,6 @@
   "who": "smith",
   "says": "Now it says one thing at a time.",
   "text": "He holds it to his ear afterwards, and nods. “Now it says one thing at a time.”"
- },
- {
-  "id": "af73522c",
-  "who": "oyuki",
-  "says": "They paid me with a comb. Where does one go with a comb?",
-  "text": "“They paid me with a comb,” she says. “Where does one go with a comb?”"
  },
  {
   "id": "7d6321e8",
@@ -494,6 +854,13 @@
   "how": "whispering, looking out of a window at night"
  },
  {
+  "id": "2b64c023",
+  "who": "girl",
+  "says": "It came to ours, too.",
+  "text": "“It came to ours, too.”",
+  "how": "whispering, a secret, through a gap in a door"
+ },
+ {
   "id": "43921cd7",
   "who": "-",
   "says": "Come in.",
@@ -548,12 +915,6 @@
   "who": "-",
   "says": "It is in here.",
   "text": "“It is in here.”"
- },
- {
-  "id": "7ecc0375",
-  "who": "-",
-  "says": "No.",
-  "text": "“No.”"
  },
  {
   "id": "a3500199",
@@ -766,13 +1127,6 @@
   "text": "“I asked,” says Chiyo. “I got no answer.”"
  },
  {
-  "id": "4481d82d",
-  "who": "oyuki",
-  "says": "That is not what I saw.",
-  "text": "“That is not what I saw,” says Oyuki.",
-  "how": "whispering without voice, very close to somebody's ear"
- },
- {
   "id": "67227222",
   "who": "headman",
   "says": "We have already eaten. All forty mon of it.",
@@ -815,89 +1169,129 @@
   "text": "“For whom is the eighth one?”"
  },
  {
+  "id": "adeeef04",
+  "who": "caller",
+  "says": "Kichi! Come in, and bring that light with you!",
+  "text": "“Kichi! Come in, and bring that light with you!”",
+  "how": "a mother calling loudly across dark fields to her little son, long drawn out, warm, not angry"
+ },
+ {
+  "id": "c3a3f590",
+  "who": "caller",
+  "says": "Kichi! Come in! Who is still out there?",
+  "text": "“Kichi! Come in! Who is still out there?”",
+  "how": "a mother calling loudly across dark fields to her little son, long drawn out, warm, not angry"
+ },
+ {
+  "id": "db0bcb9c",
+  "who": "drowned",
+  "says": "Here! I am here!",
+  "text": "“Here! I am here!” calls the girl's voice, out of the water.",
+  "parts": [
+   [
+    "daughter",
+    "Here! I am here!"
+   ]
+  ],
+  "how": "a girl calling loudly for help across water at night, out of breath, frightened"
+ },
+ {
   "id": "fee4409b",
   "who": "kappa",
   "says": "All summer I held it up for him. I can also let it go.",
-  "text": "“All summer I held it up for him. I can also let it go.”"
+  "text": "“All summer I held it up for him. I can also let it go.”",
+  "how": "very polite and threatening, slow, deep and wet"
  },
  {
   "id": "ceffffe7",
   "who": "kappa",
   "says": "I bowed. You saw that I bowed.",
-  "text": "“I bowed,” it says. “You saw that I bowed.”"
+  "text": "“I bowed,” it says. “You saw that I bowed.”",
+  "how": "deeply insulted, still polite, quiet"
  },
  {
   "id": "ebb7f430",
   "who": "miller",
   "says": "Dead, it said on the paper.",
-  "text": "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back."
+  "text": "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.",
+  "how": "stunned, dry, speaking clearly, slowly"
  },
  {
   "id": "40b43093",
   "who": "miller",
   "says": "It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.",
-  "text": "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”"
+  "text": "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”",
+  "how": "nervous, stopping between the sentences, not looking up"
  },
  {
   "id": "0e5ea2c9",
   "who": "miller",
   "says": "You carry it about with you? Good. Far away, I hope.",
-  "text": "“You carry it about with you? Good. Far away, I hope.”"
+  "text": "“You carry it about with you? Good. Far away, I hope.”",
+  "how": "relieved and uneasy"
  },
  {
   "id": "48d45866",
   "who": "miller",
   "says": "It turns. She brings it cucumbers, and I ... I count the bags.",
-  "text": "“It turns. She brings it cucumbers, and I ... I count the bags.”"
+  "text": "“It turns. She brings it cucumbers, and I ... I count the bags.”",
+  "how": "ashamed, breaking off"
  },
  {
   "id": "6f1e4c8f",
   "who": "miller",
   "says": "So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.",
-  "text": "“So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.”"
+  "text": "“So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.”",
+  "how": "caught, low, ashamed"
  },
  {
   "id": "00044b14",
   "who": "miller",
   "says": "Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.",
-  "text": "“Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.”"
+  "text": "“Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.”",
+  "how": "low, afraid, not wanting to talk about it"
  },
  {
   "id": "e8295619",
   "who": "daughter",
   "says": "When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.",
-  "text": "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”"
+  "text": "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”",
+  "how": "explaining a rule, matter of fact"
  },
  {
   "id": "d893aa89",
   "who": "daughter",
   "says": "Can it bow in there? There is no room to bow in there.",
-  "text": "“Can it bow in there? There is no room to bow in there.”"
+  "text": "“Can it bow in there? There is no room to bow in there.”",
+  "how": "worried, reproachful"
  },
  {
   "id": "1042f14c",
   "who": "daughter",
   "says": "It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.",
-  "text": "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”"
+  "text": "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”",
+  "how": "proud and excited"
  },
  {
   "id": "312bf0b0",
   "who": "daughter",
   "says": "If you bow, it has to bow too. But you must not be rude while it does. That is the rule.",
-  "text": "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”"
+  "text": "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”",
+  "how": "explaining a rule, serious, secretive"
  },
  {
   "id": "471362d1",
   "who": "daughter",
   "says": "Good evening, sir.",
   "text": "“Good evening, sir.”",
-  "how": "polite, a little too bright, hiding fear"
+  "how": "polite, clear, unafraid"
  },
  {
   "id": "3ffa5341",
   "who": "kappa",
   "says": "All summer I turned the wheel. Your father gave his word.",
-  "text": "“All summer I turned the wheel,” it says. “Your father gave his word.”"
+  "text": "“All summer I turned the wheel,” it says. “Your father gave his word.”",
+  "how": "formal, polite, patient, deep and wet"
  },
  {
   "id": "63d1ff50",
@@ -910,7 +1304,8 @@
   "id": "1eee4ac1",
   "who": "kappa",
   "says": "You are not in this bargain. Go home, bride-hunter.",
-  "text": "“You are not in this bargain,” it says. “Go home, bride-hunter.”"
+  "text": "“You are not in this bargain,” it says. “Go home, bride-hunter.”",
+  "how": "polite, cold, dismissing somebody"
  },
  {
   "id": "e24f0f82",
@@ -923,7 +1318,8 @@
   "id": "c686a643",
   "who": "kappa",
   "says": "I kept my word all summer. What has he done with his?",
-  "text": "“I kept my word all summer,” it says. “What has he done with his?”"
+  "text": "“I kept my word all summer,” it says. “What has he done with his?”",
+  "how": "lying on the ground without strength, faint, bitter, still polite"
  },
  {
   "id": "2613f218",
@@ -942,71 +1338,74 @@
   "id": "d91a0a7b",
   "who": "kappa",
   "says": "Then I shall turn the wheel for her, and he shall say thank you. Every evening.",
-  "text": "You fill its head again with both hands. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”"
+  "text": "You fill its head again with both hands. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”",
+  "how": "weak, relieved, solemn, making a promise"
  },
  {
   "id": "109ce03c",
-  "who": "?",
+  "who": "otama",
   "says": "He counts the rice again. He counts it every night.",
-  "text": "“He counts the rice again. He counts it every night.”"
- },
- {
-  "id": "c8bc9b2c",
-  "who": "?",
-  "says": "No.",
-  "text": "“No,” she says. She looks at the cloth for a long time."
+  "text": "“He counts the rice again. He counts it every night.”",
+  "how": "talking in her sleep, almost only breath, flat, slow, no expression, a whisper"
  },
  {
   "id": "5a7b849c",
-  "who": "?",
+  "who": "otama",
   "says": "Is that why I know about the headman?",
-  "text": "“Is that why I know about the headman?”"
+  "text": "“Is that why I know about the headman?”",
+  "how": "quiet, thoughtful, low"
  },
  {
   "id": "10f99a94",
-  "who": "?",
+  "who": "otama",
   "says": "You look at me as if I had something on my face.",
-  "text": "“You look at me as if I had something on my face.”"
+  "text": "“You look at me as if I had something on my face.”",
+  "how": "in the morning, amused, a little unsure"
  },
  {
   "id": "68e6dfea",
-  "who": "?",
+  "who": "headman",
   "says": "Otama. She knows a great deal, that woman.",
-  "text": "“Otama,” he reads. “She knows a great deal, that woman.”"
+  "text": "“Otama,” he reads. “She knows a great deal, that woman.”",
+  "how": "reading a name aloud from a strip of paper, then careful and thoughtful"
  },
  {
   "id": "463bd3ca",
-  "who": "?",
+  "who": "headman",
   "says": "The wind.",
-  "text": "“The wind,” he reads, and pays. The wind cannot complain."
+  "text": "“The wind,” he reads, and pays. The wind cannot complain.",
+  "how": "reading two words from a strip of paper, dry"
  },
  {
   "id": "a76cae74",
   "who": "otama",
   "says": "My throat. I must have sung in my sleep.",
-  "text": "“My throat,” says Otama. “I must have sung in my sleep.”"
+  "text": "“My throat,” says Otama. “I must have sung in my sleep.”",
+  "how": "hoarse in the morning, low, joking about herself"
  },
  {
   "id": "c9c195b8",
   "who": "otama",
   "says": "I dreamed I was locked out. I knocked with my forehead.",
-  "text": "“I dreamed I was locked out,” says Otama. “I knocked with my forehead.”"
+  "text": "“I dreamed I was locked out,” says Otama. “I knocked with my forehead.”",
+  "how": "in the morning, puzzled, joking about herself"
  },
  {
   "id": "e513ec07",
   "who": "otama",
   "says": "I dream of windows. Stupid dreams. Everybody is asleep.",
-  "text": "“I dream of windows,” says Otama. “Stupid dreams. Everybody is asleep.”"
+  "text": "“I dream of windows,” says Otama. “Stupid dreams. Everybody is asleep.”",
+  "how": "in the morning, tired, light, brushing it aside"
  },
  {
   "id": "c64fccd5",
-  "who": "?",
+  "who": "-",
   "says": "Otama",
   "text": "Write on the strip: “Otama”"
  },
  {
   "id": "a6b0ef58",
-  "who": "?",
+  "who": "-",
   "says": "The wind",
   "text": "Write on the strip: “The wind”"
  },
@@ -1014,31 +1413,36 @@
   "id": "c098c8e6",
   "who": "keeper",
   "says": "No light? On this road? Take that one. No, no money. Take it.",
-  "text": "“No light? On this road? Take that one. No, no money. Take it.”"
+  "text": "“No light? On this road? Take that one. No, no money. Take it.”",
+  "how": "friendly, worried"
  },
  {
   "id": "bf1a8b2b",
   "who": "keeper",
   "says": "It is dark up there now? Good. Good. People will stay the night, then.",
-  "text": "“It is dark up there now? Good. Good. People will stay the night, then.”"
+  "text": "“It is dark up there now? Good. Good. People will stay the night, then.”",
+  "how": "relieved, a little too cheerful"
  },
  {
   "id": "e89ef905",
   "who": "keeper",
   "says": "May I see the page? ... No. No, roll it up.",
-  "text": "“May I see the page? ... No. No, roll it up.”"
+  "text": "“May I see the page? ... No. No, roll it up.”",
+  "how": "hesitating, then frightened"
  },
  {
   "id": "aea02ce5",
   "who": "keeper",
   "says": "The bar? One bars a door. There were thieves. She never called. I would have heard her call.",
-  "text": "“The bar? One bars a door. There were thieves. She never called. I would have heard her call.”"
+  "text": "“The bar? One bars a door. There were thieves. She never called. I would have heard her call.”",
+  "how": "nervous, quick, justifying himself, then very quiet"
  },
  {
   "id": "cf264175",
   "who": "keeper",
   "says": "I had a teahouse on the mill road. Lightning, three winters ago. Nobody was inside. What shines up there is marsh gas, and you do not follow it.",
-  "text": "“I had a teahouse on the mill road. Lightning, three winters ago. Nobody was inside. What shines up there is marsh gas, and you do not follow it.”"
+  "text": "“I had a teahouse on the mill road. Lightning, three winters ago. Nobody was inside. What shines up there is marsh gas, and you do not follow it.”",
+  "how": "telling it lightly, hiding something"
  },
  {
   "id": "331b7484",
@@ -1057,12 +1461,19 @@
   "who": "walker",
   "says": "Thank you. Oh, thank you.",
   "text": "“Thank you. Oh, thank you,” says somebody, at the height of your belt.",
-  "how": "overwhelmed with relief, almost laughing"
+  "how": "overwhelmed with relief, tiny"
  },
  {
   "id": "e5d2479d",
   "who": "-",
   "says": "After you.",
   "text": "“After you.”"
+ },
+ {
+  "id": "1b92216b",
+  "who": "guest",
+  "says": "Forgive me. A cup of cold water.",
+  "text": "“Forgive me. A cup of cold water.”",
+  "how": "quiet and friendly, close to a wooden door at night, polite"
  }
 ]

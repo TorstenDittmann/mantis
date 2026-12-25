@@ -9,7 +9,7 @@ public sealed partial class ProjectGame
 {
     private View? _view;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => DrawMenu((_view ??= new(this)).Draw(aspect, PlayBlend(blend), Tick / 60f), aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => DrawMenu((_view ??= new(this)).Draw(aspect, PlayBlend(blend), (float)(TickAt(blend) / 60)), aspect);
 
     /// <summary>Puts the picture together: where the eyes are, and then every piece draws its own part.</summary>
     private sealed class View(ProjectGame game)
@@ -22,25 +22,29 @@ public sealed partial class ProjectGame
         private readonly bool _sculpting = Great.ApeLook.Warm();
         private readonly Air _air = new();
         private readonly Land _land = new();
-        private readonly Words _words = new(game, Scene);
+        private Words _words = new(game, Scene);
+        /// <summary>The same pictures of another game. Behind the loading bar one runs ahead: Core/Rehearsal.cs.</summary>
+        public void Turn(ProjectGame to) { game = to; _words = new(to, Scene); }
         private Vector3 _was;
         private int _cuts;
 
         public Scene Draw(float aspect, float blend, float time)
         {
-            var h = game.Hunter;
+            var h = game.Hunter; float turns = blend; if (game.Frozen) blend = 1;
             var feet = Vector3.Lerp(h.FeetBefore, h.Feet, blend);
-            float eye = float.Lerp(h.EyeBefore, h.Eye, blend), yaw = (float)double.Lerp(h.YawBefore, h.Yaw, blend), pitch = (float)double.Lerp(h.PitchBefore, h.Pitch, blend);
+            float eye = float.Lerp(h.EyeBefore, h.Eye, blend), yaw = (float)double.Lerp(h.YawBefore, h.Yaw, turns), pitch = (float)double.Lerp(h.PitchBefore, h.Pitch, turns);
             bool title = game.Stage == Stage.Title;
             var eyes = feet + new Vector3(0, eye, 0);
-            if (h.Act == Act.Held) { var to = (game.Rival ?? game.Ape).Head + new Vector3(0, .05f, 0) - eyes; yaw = MathF.Atan2(-to.X, -to.Z); pitch = MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f; }
+            // Between two ticks both ends count: where the eyes and the beast were, and where they are. With only one of them the view shakes.
+            var grip = game.Gripped; float share = Easing.Smooth(float.Lerp(grip.ShareBefore, grip.Share, blend));
+            if (share > 0) { var to = Vector3.Lerp(grip.Before, grip.At, blend) - eyes; float side = MathF.Atan2(-to.X, -to.Z) - yaw; side -= MathF.Round(side / MathF.Tau) * MathF.Tau; yaw += side * share; pitch = float.Lerp(pitch, MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f, share); }
             if (title) { eyes = Ground.On(new(4.0f + .10f * MathF.Sin(time * .11f), 0, 4.3f), .96f); yaw = 1.045f + .012f * MathF.Sin(time * .2f); pitch = .035f; }
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
             float since = h.SinceHurt + blend, hurt = h.Caught ? 0 : Math.Clamp((since - 4) / 5, 0, 1) * MathF.Max(0, 1 - since / 38), kick = since < 60 ? since / 3 * MathF.Exp(1 - since / 3) - .30f * MathF.Exp(-(since - 13) * (since - 13) / 30) : 0;
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), blend);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), turns);
             if (kick != 0 && !title) { var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, .10f * h.BlowFront * kick) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .08f * h.BlowSide * kick)) }; }
-            if (h.Act == Act.Down) pose = pose with { Roll = MathF.Min(1, h.Ticks / 30f) * .9f };
+            if (h.Act == Act.Down) pose = pose with { Roll = Math.Clamp((h.Ticks - 1 + blend) / 30, 0, 1) * .9f };
             if (h.Act == Act.Thrown)
             {
                 // On your back you look up at what threw you.
@@ -56,8 +60,8 @@ public sealed partial class ProjectGame
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
-            _canvas.Begin(pose.Eye, front, blend, time);
-            _air.Draw(_canvas, game); Weight.Of("air", Scene);
+            _canvas.Begin(pose.Eye, front, blend, time, turns);
+            Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
@@ -77,14 +81,15 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
-            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
+            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Vixen.Draw(game, _canvas); Tarn.Draw(game, _canvas); Kuzuha.Draw(game, _canvas); } Weight.Of("dog", Scene);
             _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
+            if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
-            _air.Cover(_canvas); Weight.Of("cover", Scene);
-            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("arms and words", Scene);
+            _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game);
+            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;
         }
@@ -93,7 +98,7 @@ public sealed partial class ProjectGame
         private void Lamp(Vector3 feet, Vector3 front, Vector3 right, float time)
         {
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
-            if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .6f, new Vector3(1, .78f, .5f) * (.09f - game.Hunter.SinceParry * .014f), 6) with { Scatter = .25f });
+            if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(_canvas.Eye + front * .24f, new Vector3(1, .78f, .5f) * (.062f - (game.Hunter.SinceParry + _canvas.Blend) * .010f), 6) with { Scatter = .25f });
             Yokai.LampPicture.Draw(_canvas, game, Air.Dark(game));
         }
 
@@ -122,8 +127,8 @@ public sealed partial class ProjectGame
             // In the dark of the den no sign lights up any more.
             int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
-            if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(ape.Heart + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
-            if (ape.Mood != Mood.Gone) ape.Draw(_canvas); Weight.Of("ape", Scene);
+            if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(_canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart) + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
+            if (ape.Mood != Mood.Gone) ape.Draw(_canvas); game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             Thrown.Draw(_canvas, game);
             foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }

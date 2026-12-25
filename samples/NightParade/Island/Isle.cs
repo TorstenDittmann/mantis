@@ -48,7 +48,7 @@ internal static class Isle
         new("teahouse", "The Maple Rest", Region.Red, -311, -385, 10, "hunt"),
         new("monastery", "Monastery of the long wind", Region.Red, -507, -127, 40, "great"),
         new("foxgate", "The fox gates", Region.Red, -236, -120, 18, "gates"),
-        new("charcoal", "The charcoal burner", Region.Red, -196, 90, 12, "hut"),
+        new("charcoal", "The charcoal burner", Region.Red, -108, 150, 12, "hut"),
         new("bell", "The bell that rings by itself", Region.Red, -446, -196, 12, "bell"),
         new("northshore", "Driftwood shore", Region.Red, -240, -486, 14, "camp"),
         new("lanterns", "The road of lanterns", Region.Red, -190, -286, 12, "stones"),
@@ -153,7 +153,7 @@ internal static class Isle
             float down = MathF.Max(0, -rx), aside = Soft(MathF.Abs(rz - 14 - .4f * down) - 22 - .6f * down), most = 32.6f - .34f * Soft(down - 21) + .9f * aside + 1 * Noise(x, z, 13, 30), over = h - most;
             if (over > 0) h = Mix(most + 1.6f * over / (over + 1.6f), h, Smooth(130, 190, down));
         }
-        return h;
+        return Coast.Bay.Dig(x, z, h);
     }
 
     /// <summary>A road: a line with a bed that follows the smoothed land.</summary>
@@ -227,14 +227,15 @@ internal static class Isle
             float far = Far(at, new(x, 0, z));
             if (far < radius * 2) h = Mix(at.Y, h, Smooth(radius * .85f, radius * 2, far));
         }
-        return h;
+        // The flat ground of the village ends where the beach begins.
+        return Coast.Bay.Dig(x, z, h);
     }
 
     /// <summary>The land before there were fields and roads.</summary>
     public static float Before(float x, float z) => Flatted(x, z);
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Built(x, z)));
+    public static float Shape(float x, float z) => Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Built(x, z))));
     private static float Built(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;

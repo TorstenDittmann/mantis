@@ -27,6 +27,9 @@ void surface(inout Surface s, SurfaceInput i) {
 | `vec3 normal` | World normal, perturbed by a packed or surface normal map | Normalized. Zero keeps the input normal. |
 | `float metallic`, `float roughness` | Factors × packed ORM map or surface metallic-roughness map | Clamped. Roughness has a 0.045 floor. |
 | `float specular` | 1 | Clamped to [0, 1]. Scales the white highlight of a surface that is not metal. See [Dull the highlight](#dull-the-highlight). |
+| `float puddles` | 1 | Clamped to [0, 1]. Scales the standing water that [weather](weather.md#keep-puddles-off-leaves) puts on level faces. |
+| `float snow` | 1 | Clamped to [0, 1]. Scales the snow cover that [weather](weather.md) puts on upward faces. Set 0 on skin and other things that are warm. |
+| `float wet` | 1 | Clamped to [0, 1]. Scales how much [weather](weather.md) darkens and glosses the surface. Lower it on slopes far away, which would mirror the sky like glass. Puddles have their own share. |
 | `float occlusion` | Ambient occlusion with `OcclusionStrength` applied | Clamped to [0, 1]. Scales ambient and environment light. |
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
 | `vec3 translucency` | [`Translucency`](materials.md#let-light-through-leaves-and-cloth) of the factors | Clamped to [0, 1]. Set zero for bark next to leaves. |
@@ -44,7 +47,7 @@ void surface(inout Surface s, SurfaceInput i) {
 | `screen` | This pixel's position on the screen from 0 to 1, counted from the top left, for [scene reads](#read-the-scene-behind) |
 | `data` | `Batch.Data` of this instance, or zero. See [Override per instance](#override-per-instance). |
 
-The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, `rainShelter(vec3)` and `snowShelter(vec3)` for [shelter from the weather](weather.md#draw-your-own-drops), and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
+The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, `rainShelter(vec3)` and `snowShelter(vec3)` for [shelter from the weather](weather.md#draw-your-own-drops), `snowTrack(vec3)` for [tracks in snow](weather.md#draw-tracks-in-snow-of-your-own), and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
 
 ## Dull the highlight
 
@@ -404,6 +407,7 @@ Turn `Fog` off in its `MaterialState` unless the sky should fade into the haze. 
 - Surface shaders apply to `Surface.Standard` geometry in the color and transparent passes. Use `RenderPass.Transparent` for blended alpha, or set a [blend](#blend-depth-and-culling). Shadows use the shared depth program, or the vertex function's depth program, so a surface function cannot cut holes in shadows. Use [surface maps](surface-maps.md) alpha cutouts for that.
 - A mesh can combine `Shading` with either a packed atlas region or `SurfaceMaps`, not both.
 - The function reads surface maps only at the mesh's own coordinates. Sample anywhere with [its own textures](#bind-textures), at most four, and two global textures.
+- A constant array that is read with an index known only while drawing, such as `const vec3 TINTS[16]` with `TINTS[int(hash * 16.)]`, is slow. The compiled shader copies the whole array into a variable before each read. Compute the values, or read them from a [texture](#bind-textures). A constant index costs nothing. `mantis prepare` lists arrays above 64 bytes in `shaderWarnings` when it compiles the function.
 - The surface function runs per pixel. It cannot change depth. Move vertices with a [vertex function](#move-vertices).
 - Each distinct `SurfaceShader` is one program per pass type and material state. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
 - Scene depth and color reads work only in the main camera's transparent pass. 3D textures do not reach vertex functions.

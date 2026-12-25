@@ -49,7 +49,9 @@ return await Check.Run(() =>
     Adb("install", "-r", Path.Combine(app, (string)export["entry"]!));
     Adb("logcat", "-c");
     using var reports = new PhoneReports(adb, ["logcat", "-v", "raw", "Mantis:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "DOTNET:V", "monodroid:W", "*:S"]);
-    void Launch() => Adb("shell", "am", "start", "-W", "-n", id + "/mantis.app.MainActivity", "--es", "MANTIS_REPORT_FRAMES", "10");
+    void Launch() => Adb("shell", "am", "start", "-W", "-n", id + "/mantis.app.MainActivity", "--es", "MANTIS_REPORT_FRAMES", "3",
+        // An emulator without a GPU needs a second for a full picture.
+        "--es", "MANTIS_RENDER_SCALE", "0.5");
     try
     {
         Launch();
@@ -73,10 +75,15 @@ return await Check.Run(() =>
         double jumpX = width * (1 - safe[2]) - 76 * dp, jumpY = height * (1 - safe[3]) - 72 * dp;
         Swipe(jumpX, jumpY, jumpX, jumpY, 400);
         var play = reports.Until("Jump starts the game", r => (string?)r["state"]!["game"]!["stage"] == "play");
-        Swipe(width * .2, height * .7, width * .2, height * .3, 2500);
+        // The thumb goes left, away from the pillar ahead, and stays there until the game says that it walked.
+        void Thumb(string what, double x) => Adb("shell", "input", "touchscreen", "motionevent", what,
+            Math.Round(width * x).ToString(CultureInfo.InvariantCulture), Math.Round(height * .7).ToString(CultureInfo.InvariantCulture));
+        Thumb("DOWN", .3);
+        Thumb("MOVE", .2);
         double Way(JsonNode r) => Math.Abs((double)r["state"]!["hero"]!["x"]! - (double)play["state"]!["hero"]!["x"]!) +
             Math.Abs((double)r["state"]!["hero"]!["z"]! - (double)play["state"]!["hero"]!["z"]!);
         var walked = reports.Until("the stick walks", r => Way(r) > .5);
+        Thumb("UP", .2);
         // The device opens with the first sound.
         Check.That((int)walked["pauses"]! == 0 && (string?)walked["audio"] == "aaudio", walked);
         PhoneReports.HasPicture(Picture("play"), "the game");
@@ -87,9 +94,10 @@ return await Check.Run(() =>
         Thread.Sleep(4000);
         Check.That((int)reports.Until("the last report", _ => true)["tick"]! == left, "the game played on behind the home screen");
         Launch();
-        var back = reports.Until("the game comes back", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left);
-        Check.That((string?)back["state"]!["game"]!["stage"] == "pause", back);
+        var back = reports.Until("the game comes back with its menu", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left && (string?)r["state"]!["game"]!["stage"] == "pause");
         Check.That((int)back["tick"]! < left + 400, $"the game caught up from tick {left} to {back["tick"]}");
+        // Android can still show black when the first frame after the return is ready.
+        reports.Until("the game draws on after a pause", r => (int)r["presented"]! > (int)back["presented"]!);
         PhoneReports.HasPicture(Picture("back"), "the game after a pause");
         Swipe(jumpX, jumpY, jumpX, jumpY, 400);
         reports.Until("Jump goes on", r => (string?)r["state"]!["game"]!["stage"] == "play");

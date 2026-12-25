@@ -53,11 +53,11 @@ static class Oven
         }
         // Across a room one sees only the large moves of a face.
         static bool Seen(string shape) => shape is "jawOpen" or "browInnerUp" or "mouthPucker" or "mouthFunnel" || new[] { "eyeBlink", "eyeLookDown", "browDown", "mouthSmile", "mouthFrown", "mouthPress", "cheekSquint", "browOuterUp" }.Any(shape.StartsWith);
-        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 40_000 : 22_000, Care); var mid = Mesher.Cast(clay, .0011f, 9_000, Care); var far = Mesher.Cast(clay, .0022f, 3_000, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
-        var upper = Mesher.Cast(Inside.Row(true), .0006f, 3200); var under = Mesher.Cast(Inside.Row(false), .0006f, 3200); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
+        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        var upper = Mesher.Cast(Inside.Row(true), .0006f, 1500); var under = Mesher.Cast(Inside.Row(false), .0006f, 1500); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
         var throat = Dress.Throat();
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Reducer.Thin(throat, 3000)]);
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 500), Reducer.Thin(Eyes(lift, bone), 900), Reducer.Thin(throat, 1000)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Reducer.Thin(throat, 1600)]);
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 300), Reducer.Thin(Eyes(lift, bone), 500), Reducer.Thin(throat, 500)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
@@ -90,7 +90,9 @@ static class Oven
                 var (c, rough) = skin.Look(at[i], high[i]); for (int k = 0; k < 3; k++) color[i * 3 + k] = (byte)Round(255 * Srgb(c[k])); facts[i * 3] = (byte)Round(255 * Clamp01(.5f + .5f * Slope(l, r))); facts[i * 3 + 1] = (byte)Round(255 * Clamp01(.5f + .5f * Slope(t, b))); facts[i * 3 + 2] = (byte)Round(255 * rough);
             }
         });
-        Png(Path.Combine(folder, name + "_color.png"), color, w, h); Png(Path.Combine(folder, name + "_facts.png"), facts, w, h); Console.WriteLine($"  pictures {clock.Elapsed.TotalSeconds:0.0} s");
+        // Folds and pores are in the slope. Colour is soft and may be half as sharp, except on the one who is looked at longest.
+        int half = name.StartsWith("oyuki") || w < 1024 ? 1 : 2; var soft = half == 1 ? color : new byte[w / 2 * (h / 2) * 3]; if (half == 2) for (int y = 0; y < h / 2; y++) for (int x = 0; x < w / 2; x++) for (int k = 0; k < 3; k++) { int o = (y * 2 * w + x * 2) * 3 + k; soft[(y * (w / 2) + x) * 3 + k] = (byte)((color[o] + color[o + 3] + color[o + w * 3] + color[o + w * 3 + 3] + 2) / 4); }
+        Png(Path.Combine(folder, name + "_color.png"), soft, w / half, h / half); Png(Path.Combine(folder, name + "_facts.png"), facts, w, h); Console.WriteLine($"  pictures {clock.Elapsed.TotalSeconds:0.0} s");
     }
     static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * Pow(Clamp01(x), 1 / 2.4f) - .055f;
     static readonly uint[] Table = [.. Enumerable.Range(0, 256).Select(n => { uint c = (uint)n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ c >> 1 : c >> 1; return c; })];

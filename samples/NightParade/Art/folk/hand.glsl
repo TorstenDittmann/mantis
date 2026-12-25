@@ -21,12 +21,12 @@ void surface(inout Surface s, SurfaceInput i) {
     float near = 1. - smoothstep(.35, 1.4, distance(i.position, cameraPosition()));
     float big = cloud(uv * 38.), mid = cloud(uv * 160.);
     vec3 c = tone.rgb * mix(1., .78 + .44 * big, .35 + .65 * tone.w) * (.93 + .14 * mid);
-    c = mix(c, vec3(.52, .195, .135), red * .55);
+    c = mix(c, vec3(.52, .195, .135), red * mix(.30, .42, smoothstep(.1, .8, tone.w)));
     // Spots from the sun. A throat has seen less of it than a hand, and the fourth number of the tone says so.
     float spot = smoothstep(.62, .68, cloud(uv * 95. + 3.)) * (1. - red);
     c = mix(c, vec3(.235, .118, .060), .55 * spot * tone.w);
     // Veins shine through bluish.
-    c = mix(c, vec3(.32, .25, .23), .35 * smoothstep(.05, .0, abs(noise2(uv * vec2(75., 30.) + 2.) - .5)) * (1. - red));
+    c = mix(c, vec3(.32, .25, .23), mix(.10, .35, tone.w) * smoothstep(.05, .0, abs(noise2(uv * vec2(75., 30.) + 2.) - .5)) * (1. - red));
     const float e = .00009;
     float h = net(uv * 900.), hx = net((uv + vec2(e, 0.)) * 900.), hy = net((uv + vec2(0., e)) * 900.);
     c *= mix(1., .86 + .14 * h, near);
@@ -38,10 +38,10 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, horn, nail);
     slope += vec2(ridge * .06 * near * nail, 0.);
     c.b += .33 * max(0., c.g - c.b); // the bake is too yellow in the sun
-    s.baseColor = c * mix(vec3(.72, .52, .45), vec3(1.), smoothstep(0., .75, open));
+    s.baseColor = c * mix(vec3(.80, .67, .61), vec3(1.), smoothstep(0., .75, open));
     s.normal = bent(i.normal, i.position, uv, slope);
     s.roughness = mix(.56 - .10 * red + .10 * (mid - .5), .30, nail);
-    s.metallic = 0.;
+    s.metallic = 0.; s.snow = 0.; // It melts on them.
     s.occlusion = mix(.12, 1., open) * smoothstep(.02, .45, open);
     s.roughness = mix(.95, s.roughness, smoothstep(.02, .30, open));
 }

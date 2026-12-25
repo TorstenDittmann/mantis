@@ -83,6 +83,17 @@ public sealed class LiveReflection
             : throw new ArgumentOutOfRangeException(nameof(value), "Expected layers in bits 0 to 15.");
     } = AllLayers;
 
+    /// <summary>
+    /// Multiplier of <see cref="Scene.LodPixelError"/> for what it shows. A larger number draws distant plants and models
+    /// from coarser levels, which waves and rough floors hide. The shape of the ground does not change.
+    /// </summary>
+    public float LodError
+    {
+        get;
+        set => field = float.IsFinite(value) && value is >= 1 and <= 64 ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Expected a finite multiplier from 1 to 64.");
+    } = 1;
+
     /// <summary>Clip distances of the six cameras.</summary>
     internal const float Near = .05f, Far = 2000;
 

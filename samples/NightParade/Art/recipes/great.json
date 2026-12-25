@@ -2,7 +2,10 @@
   "make": {
     "../Assets/Great/ape-near.cast": "great/bake.cs",
     "../Assets/Great/ape-middle.cast": "great/bake.cs",
-    "../Assets/Great/ape-far.cast": "great/bake.cs"
+    "../Assets/Great/ape-far.cast": "great/bake.cs",
+    "../Assets/Great/satori-near.cast": "great/satori.cs",
+    "../Assets/Great/satori-middle.cast": "great/satori.cs",
+    "../Assets/Great/satori-far.cast": "great/satori.cs"
   },
   "surfaces": {
     "great_skin": {
@@ -10,6 +13,12 @@
     },
     "great_hair": {
       "source": "great/hair.generated.glsl"
+    },
+    "great_pale": {
+      "source": "great/pale.glsl"
+    },
+    "great_rime": {
+      "source": "great/rime.glsl"
     }
   }
 }

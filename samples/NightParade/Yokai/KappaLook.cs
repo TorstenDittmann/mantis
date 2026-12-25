@@ -23,7 +23,7 @@ internal static class KappaLook
     // Art/yokai/bake.cs has cast the body, which takes seconds. A point of the hide remembers where it was in the resting body, a point of the eye where it is on the ball.
     private static SkinnedModel Baked(string name)
     {
-        var part = Files.Rig("yokai_kappa_" + name).Parts[0]; Vertex[] v = [.. part.Mesh.Vertices.ToArray().Select(p => { float kind = p.Color.W * 8; return p with { Color = Abs(kind - KappaBody.Ball) < .01f ? new(p.Color.X * 2 - 1, p.Color.Y * 2 - 1, p.Color.Z * 2 - 1, KappaBody.Ball) : new(p.Position, kind) }; })];
+        var part = Later.Of("yokai_kappa_" + name).Rig("yokai_kappa_" + name).Parts[0]; Vertex[] v = [.. part.Mesh.Vertices.ToArray().Select(p => { float kind = p.Color.W * 8; return p with { Color = Abs(kind - KappaBody.Ball) < .01f ? new(p.Color.X * 2 - 1, p.Color.Y * 2 - 1, p.Color.Z * 2 - 1, KappaBody.Ball) : new(p.Position, kind) }; })];
         return new([Flesh.Part("body", Hide, KappaBody.Bind, new(v, part.Mesh.Indices), [.. part.Palette], [.. part.Influences])], KappaBody.Rest, []);
     }
 

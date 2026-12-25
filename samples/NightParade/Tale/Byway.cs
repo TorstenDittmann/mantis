@@ -12,7 +12,6 @@ namespace MantisProject.Tale;
 internal static class Byway
 {
     private static bool There(ProjectGame w) => w.Chapter == Chapter.Free;
-    private static bool Night(ProjectGame w) => w.Hour is > 18.4f or < 5.4f;
     private static Vector3 Ahead(float s) => Unit(Flat(Yokai.Walker.At(s + 1) - Yokai.Walker.At(s - 1)));
     private static Matrix4x4 Set(Vector3 at, Vector3 face) => Matrix4x4.CreateRotationY(MathF.Atan2(face.X, face.Z)) * Matrix4x4.CreateTranslation(at);
 
@@ -27,12 +26,10 @@ internal static class Byway
     {
         var road = Yokai.Walker.At(Field); var middle = Fields.Rice.MinBy(f => Far(f.Middle, road)).Middle; var to = Unit(Flat(road - middle)); var at = middle; for (float d = 0; d < 12 && Fields.In(at.X + to.X * .9f, at.Z + to.Z * .9f) > .95f; d += .2f) at += Scale(to, .2f); return Ground.On(at);
     });
-    /// <summary>By day it stands where it was put. Who keeps its sandals meets it on the way back at the edge of the road. Who has given them back sees its back.</summary>
+    /// <summary>By day it stands where it was put. At night that is another matter, see <see cref="WayBack"/>. Who has given the sandals back sees its back.</summary>
     private static (Vector3 At, Vector3 Face) Crow(ProjectGame w)
     {
-        var at = Stubble.Value; var road = Yokai.Walker.At(Yokai.Walker.On(at).S); var to = Unit(Flat(road - at)); bool back = w.Fact("sandals") is "back";
-        if (!Night(w) || w.Fact("hunt.mill") is not ("killed" or "bound" or "settled")) return (at, to);
-        return back ? (at, -to) : w.Fact("sandals") == "1" ? (Ground.On(road - Scale(to, 1.9f)), Unit(to + Scale(Ahead(Field), .9f))) : (at, to);
+        if (WayBack.Crow(w) is { } tonight) return tonight; var at = Stubble.Value; var to = Unit(Flat(Yokai.Walker.At(Yokai.Walker.On(at).S) - at)); return (at, WayBack.Dark(w) && w.Fact("sandals") == "back" ? -to : to);
     }
 
     // ---------------------------------------------------------------- the stone
@@ -47,17 +44,18 @@ internal static class Byway
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!There(w)) yield break; var h = w.Hunter;
+        if (!There(w)) yield break; var h = w.Hunter; foreach (var eel in Trap.Handles(w)) yield return eel;
         var (at, on) = Stone.Value;
         if (Far(h.Feet, at) < 5)
         {
             // Each side can only be read by who stands before it.
             bool wheel = Dot(h.Feet - at, on) > 0; string id = wheel ? "stone.wheel" : "stone.town";
-            if (w.Fact(id) == "") yield return new("road." + id, at + Scale(on, wheel ? .2f : -.2f) + new Vector3(0, .75f, 0), "Look closely", g => { g.Facts[id] = "1"; g.Cue("rub", at, .3f); g.Tell(wheel ? "Nine scratches, one for each summer. The last one is the highest." : "Nine scratches, one for each summer. The last one is the lowest.", 230); }) { Reach = 2.6f };
+            if (WayBack.Dark(w)) { if (w.Fact("stone.wet") == "") yield return new("road.wetstone", at + new Vector3(0, .85f, 0), "Touch it", g => { g.Facts["stone.wet"] = "1"; g.Cue("rub", at, .3f); g.Tell("Wet, up to here.", 190); }) { Reach = 2.6f }; }
+            else if (w.Fact(id) == "") yield return new("road." + id, at + Scale(on, wheel ? .2f : -.2f) + new Vector3(0, .75f, 0), "Look closely", g => { g.Facts[id] = "1"; g.Cue("rub", at, .3f); g.Tell(wheel ? "Nine scratches, one for each summer. The last one is the highest." : "Nine scratches, one for each summer. The last one is the lowest.", 230); }) { Reach = 2.6f };
         }
         if (Gift(w) && Far(h.Feet, at) < 5) yield return new("road.wet", at + new Vector3(0, 1.17f, 0), "Take the paper", g => { g.Facts["otter"] = "even"; g.Charms++; g.Cue("paper", at, .8f); g.Tell("It is wet.", 170); }) { Reach = 2.6f };
         var (crow, face) = Crow(w); if (Far(h.Feet, crow) > 5) yield break;
-        if (w.Fact("sandals") == "1") yield return new("road.barefoot", crow + new Vector3(0, .42f, 0), "Hang the sandals back", g => { g.Facts["sandals"] = "back"; g.Cue("cloth", crow, .7f); }) { Reach = 2.6f };
+        if (w.Fact("sandals") == "1") yield return new("road.barefoot", crow + new Vector3(0, .42f, 0), WayBack.Dark(w) ? "Put the sandals down" : "Hang the sandals back", g => { g.Facts["sandals"] = "back"; g.Cue("cloth", crow, .7f); }) { Reach = 2.6f };
         if (w.Fact("crow.sleeve") == "") yield return new("road.sleeve", crow + Scale(Right(face), -.55f) + new Vector3(0, 1.08f, 0), "Reach into the sleeve", g => { g.Facts["crow.sleeve"] = "1"; g.Charms++; g.Cue("paper", crow, .8f); g.Tell("A paper, and nothing on it yet.", 190); }) { Reach = 2.6f };
     }
 
@@ -80,8 +78,11 @@ internal static class Byway
         m.Tube(Looks.Bamboo, [new(.01f, -.3f, 0), new(0, .7f, .004f), new(-.012f, 1.60f, 0)], _ => .024f, null, 14, null, 0, true); m.Tube(Looks.Bamboo, [new(-.80f, 1.265f, .012f), new(.80f, 1.225f, .012f)], _ => .017f, null, 12, null, 0, true); foreach (float y in (float[])[1.262f, 1.244f, 1.226f]) m.Tube(Looks.Rope, [new(-.030f, y, .030f), new(0, y + .004f, .040f), new(.030f, y, .030f), new(.030f, y, -.026f), new(-.030f, y, -.026f), new(-.030f, y, .030f)], _ => .0055f, null, 7);
         // The coat hangs from the bar. It is open in front, one side a little lower than the other, and has been out in the rain since the summer.
         static float Gap(float v) => .62f - .92f * Math.Clamp(v / .42f, 0, 1);
+        // Four claws went in below the ribs. Nobody has mended that.
+        static bool Torn(float u, float v) { for (int k = 0; k < 4; k++) { float along = (v - .30f - k * .012f) / .20f, x = (u - .070f - k * .019f - .030f * along) / (.0070f * MathF.Sqrt(MathF.Max(0, 1 - along * along)) * (.75f + .6f * Maker.Dice((int)(v * 90) + k * 17, 711)) + .0001f); if (along is > -1 and < 1 && MathF.Abs(x) < 1) return true; } return false; }
+        for (int k = 0; k < 70; k++) { var p = Body(.070f + .060f * Maker.Dice(k, 712), .22f + .20f * Maker.Dice(k, 713)); var o = Vector3.Normalize(p with { Y = 0 }); m.Stalk(Looks.Straw, p - o * .03f, p + o * (.012f + .030f * Maker.Dice(k, 714)) + new Vector3(.03f * (Maker.Dice(k, 715) - .5f), -.05f * Maker.Dice(k, 716), 0), .0024f, new(.70f, .58f, .36f), new(0, -.008f, 0)); }
         Vector3 Body(float u, float v) { float gap = Gap(v), a = gap + u * (MathF.Tau - 2 * gap), low = .50f + .035f * MathF.Sin(a) + .012f * MathF.Sin(a * 9), y = float.Lerp(1.30f, low, v), wide = .205f + .055f * v - .045f * MathF.Exp(-MathF.Pow((y - .88f) / .07f, 2)), deep = .095f + .070f * v - .025f * MathF.Exp(-MathF.Pow((y - .88f) / .07f, 2)), f = Fold(a, .3f + v, 1) + .010f * u; return new(MathF.Sin(a) * (wide + f), y - .05f * MathF.Abs(MathF.Sin(a)) * (1 - v), MathF.Cos(a) * (deep + f)); }
-        m.Sheet(Coat, Body, 90, 44, Vector3.UnitZ, (u, v) => new(u * 1.4f, v * .8f), (u, v) => new(Vector3.One * (1 - .35f * MathF.Max(0, v - .7f) / .3f), 1), (u, v, n) => { float a = Gap(v) + u * (MathF.Tau - 2 * Gap(v)); var o = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); return Vector3.Dot(n, o) < 0 ? -n : n; });
+        m.Sheet(Coat, Body, 220, 120, Vector3.UnitZ, (u, v) => new(u * 1.4f, v * .8f), (u, v) => new(Vector3.One * (1 - .35f * MathF.Max(0, v - .7f) / .3f), 1), (u, v, n) => { float a = Gap(v) + u * (MathF.Tau - 2 * Gap(v)); var o = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); return Vector3.Dot(n, o) < 0 ? -n : n; }, Torn);
         // The collar runs down on both sides of the opening.
         foreach (int s in (int[])[-1, 1]) m.Sheet(Lining, (u, v) => { var p = Body(s > 0 ? 0 : 1, u * (s > 0 ? .30f : .49f)); return p + new Vector3(s * (-.030f + .05f * v), .004f, .010f + .006f * MathF.Sin(v * MathF.PI)); }, 24, 5, Vector3.UnitZ, (u, v) => new(u * .5f, v * .05f));
         foreach (int s in (int[])[-1, 1])
@@ -91,7 +92,7 @@ internal static class Byway
             m.Sheet(Coat, Arm, 40, 40, Vector3.UnitZ, (u, v) => new(u * .5f, v * .9f), (u, _) => new(Vector3.One * (1 - .25f * u), 1), (u, v, n) => { float a = v * MathF.Tau; var o = new Vector3(0, MathF.Cos(a), MathF.Sin(a)); return Vector3.Dot(n, o) < 0 ? -n : n; });
             // Mending in white thread, short stitches in rows, as on your own sleeve.
             for (int row = 0; row < 9; row++) for (int k = 0; k < 22 - 3 * (row % 4); k++) { float u = .34f + k * .026f + .004f * Maker.Dice(k * 9 + row, 705), v = .20f + row * .021f + .003f * Maker.Dice(k * 9 + row, 706); var (a, b) = (Arm(u, v), Arm(u + .014f, v)); fine.Tube(Looks.Linen, [a + new Vector3(0, .001f, .003f), b + new Vector3(0, .001f, .003f)], _ => .0016f, null, 5); }
-            for (int k = 0; k < 26; k++) { float d = Maker.Dice(k * 3 + s, 701), e = Maker.Dice(k * 5 + s, 702); var p = new Vector3(s * .70f, 1.245f - s * .028f, .012f); m.Stalk(Looks.Straw, p, p + new Vector3(s * (.10f + .10f * d), -.05f - .10f * e, .10f * (Maker.Dice(k * 7, 703) - .5f)), .0026f, new(.72f, .60f, .38f), new(0, -.02f, 0)); }
+            for (int k = 0; k < 110; k++) { float d = Maker.Dice(k * 3 + s, 701), e = Maker.Dice(k * 5 + s, 702); var p = new Vector3(s * .56f, 1.225f - s * .025f - .17f * Maker.Dice(k * 11 + s, 717), .012f + .05f * (Maker.Dice(k * 13 + s, 718) - .5f)); m.Stalk(Looks.Straw, p, p + new Vector3(s * (.10f + .10f * d), -.05f - .10f * e, .10f * (Maker.Dice(k * 7, 703) - .5f)), .0026f, new(.72f, .60f, .38f), new(0, -.02f, 0)); }
         }
         // A red cord round the middle, and in it a sheath without a sword.
         for (int ring = 0; ring < 3; ring++) { float y = .895f - ring * .016f; var path = new Vector3[25]; for (int i = 0; i < 25; i++) { float a = i * MathF.Tau / 24; path[i] = new(MathF.Sin(a) * .192f, y + .006f * MathF.Sin(a + ring), MathF.Cos(a) * .128f); } m.Tube(Looks.Thread, path, _ => .0075f, null, 8); }
@@ -104,7 +105,11 @@ internal static class Byway
         foreach (int s in (int[])[-1, 1]) m.Cord(Looks.Hemp, .0035f, new Vector3(s * .012f, .50f, .026f), new Vector3(s * .045f, .43f, .034f), new Vector3(s * .060f, .385f, .036f), new Vector3(s * .036f, .40f, .036f), new Vector3(s * .012f, .49f, .028f));
     }, 2), Brim = new("scarecrow-hat", (m, _, _) => Things.Hat(m), 1), Hung = new("scarecrow-sandals", (m, _, _) => { foreach (int s in (int[])[-1, 1]) { int k = s; Things.Put(m, new(s * .050f, .30f, .050f), 0, q => { q.At = Matrix4x4.CreateRotationX(MathF.PI / 2) * q.At; Offering.Sandal(q, k); }); } }, 1);
 
-    private static readonly House Marker = new("border-stone", (m, fine, _) =>
+    private static readonly Look Soaked = new("granite", new Wear(.35f, .3f, .2f, .75f), 1, true);
+    private static readonly House Marker = Border_(false), Wet = Border_(true);
+    // By night only the sky lights the face that one sees, and the stone would be a black block. In steps, since every new colour is a new picture of it.
+    private static float Pale(float hour) => 1 + 2.4f * MathF.Round(8 * Math.Clamp((MathF.Abs(hour - 12) - 6.9f) / 1.2f, 0, 1)) / 8;
+    private static House Border_(bool wet) => new(wet ? "border-stone-wet" : "border-stone", (m, fine, _) =>
     {
         // A post of granite, hewn on four sides, its head rounded by the hands of everybody who has rested here.
         Vector3 Skin(float u, float v)
@@ -112,8 +117,20 @@ internal static class Byway
             float a = u * MathF.Tau, c = MathF.Cos(a), s = MathF.Sin(a), k = MathF.Pow(MathF.Pow(MathF.Abs(c), 7) + MathF.Pow(MathF.Abs(s), 7), -1 / 7f), top = Math.Clamp((v - .82f) / .18f, 0, 1), y = v < .82f ? float.Lerp(-.25f, 1.06f, v / .82f) : 1.06f + .10f * MathF.Sin(top * MathF.PI / 2), in_ = MathF.Cos(top * MathF.PI / 2), taper = 1 - .07f * Math.Clamp(y, 0, 1);
             float chip = MathF.Max(0, MathF.Cos(a - .72f)) * MathF.Exp(-MathF.Pow((y - .98f) / .09f, 2)); float rough = 1 + .010f * MathF.Sin(a * 7 + y * 9) + .008f * MathF.Sin(y * 23 + a * 2) - .16f * MathF.Pow(chip, 6) + .012f * (Mantis.Core.SeededNoise.Value(new Vector2(c * 9 + s * 3, y * 14), 5) - .5f); return new(c * k * .165f * taper * in_ * rough, y, s * k * .120f * taper * in_ * rough);
         }
-        static Vector4 Stained(float v) => new(new Vector3(.30f, .33f, .36f) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
-        m.Sheet(Looks.Granite, Skin, 144, 96, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (_, v) => Stained(v), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; });
+        // Hands and sleeves have worn the head and the four edges pale, so that the stone keeps its form by moonlight.
+        static Vector4 Stained(float u, float v)
+        {
+            float a = u * MathF.Tau, edge = MathF.Exp(-MathF.Pow((MathF.Abs(MathF.Cos(a)) - MathF.Abs(MathF.Sin(a))) / .13f, 2)), worn = MathF.Max(edge * .7f, Math.Clamp((v - .78f) / .1f, 0, 1)) * Math.Clamp(v * 2 - .2f, 0, 1);
+            return new((new Vector3(.50f, .53f, .54f) + new Vector3(.75f, .75f, .70f) * worn) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
+        }
+        // Tonight the water has stood at it, up to the highest line on either side.
+        if (wet)
+        {
+            static bool Dry(float u, float v) => -.25f + 1.31f * v / .82f > .955f + .014f * MathF.Sin(u * 31) + .010f * MathF.Sin(u * 77);
+            Vector3 Film(float u, float v) { var p = Skin(u, v); return p + Vector3.Normalize(p with { Y = 0 }) * .0012f; }
+            m.Sheet(Soaked, Film, 144, 220, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (u, v) => Stained(u, v) * new Vector4(.62f, .64f, .68f, 1), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; }, Dry);
+        }
+        m.Sheet(Looks.Granite, Skin, 144, 96, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (u, v) => Stained(u, v), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; });
         foreach (int side in (int[])[-1, 1])
         {
             var marks = side < 0 ? Town_ : Wheel; Vector3 Face(float x, float y) { float t = 1 - .07f * y, z = .120f * t * MathF.Pow(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(x) / (.165f * t), 7)), 1 / 7f), a = side * MathF.PI / 2; return new(x, y, side * (z * (1 + .010f * MathF.Sin(a * 7 + y * 9) + .008f * MathF.Sin(y * 23 + a * 2)) + .0014f)); }
@@ -131,7 +148,7 @@ internal static class Byway
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (!There(w)) return; var (at, on) = Stone.Value; if (canvas.Sees(at, 2, 90)) { Marker.Draw(canvas, Matrix4x4.CreateRotationZ(.045f) * Matrix4x4.CreateRotationX(-.03f) * Set(at, on)); if (Gift(w)) Paper.Draw(canvas, Set(at, on)); }
+        if (!There(w)) return; WayBack.Draw(w, canvas); var (at, on) = Stone.Value; if (canvas.Sees(at, 2, 90)) { (WayBack.Dark(w) ? Wet : Marker).Draw(canvas, Matrix4x4.CreateRotationZ(.045f) * Matrix4x4.CreateRotationX(-.03f) * Set(at, on), light: Pale(w.Hour)); if (Gift(w)) Paper.Draw(canvas, Set(at, on)); }
         var (crow, face) = Crow(w); if (!canvas.Sees(crow, 2.5f, 160)) return;
         float wind = .012f * MathF.Sin(canvas.Time * 1.1f) + .006f * MathF.Sin(canvas.Time * 2.7f); var place = Matrix4x4.CreateRotationX(wind) * Matrix4x4.CreateRotationZ(-.035f + wind) * Set(crow, face); Figure.Draw(canvas, place);
         Brim.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .16f) * Matrix4x4.CreateRotationZ(.10f) * Matrix4x4.CreateTranslation(-.012f, 1.485f, .012f) * place); if (w.Fact("sandals") == "back") Hung.Draw(canvas, place);
