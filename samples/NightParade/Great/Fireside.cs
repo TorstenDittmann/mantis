@@ -23,7 +23,7 @@ internal sealed class Fireside : Hunt
 
     /// <summary>The ticks at which things happen, counted from the moment one sits.</summary>
     internal const int Flat = 150, Comes = 168, Speaks = 262, Second = 560, Dog = 760, Cracks = 1010, Lies = 1330, Gone = 1348;
-    internal sealed class Now { public int T = -1, Heard = -9999, Said = -1; public bool No, Dogs; public Vector3 At, Noise; public readonly SatoriMotion Body = new(); public readonly SkinPose?[] Poses = new SkinPose?[3]; public bool Here => T is >= Comes and < Gone; }
+    internal sealed class Now { public int T = -1, Heard = -9999, Said = -1; public bool No, Dogs; public Vector3 At, Noise; public readonly SatoriMotion Body = new(); public SnowTracks? Snow; public float Went; public int Steps; public readonly SkinPose?[] Poses = new SkinPose?[3]; public bool Here => T is >= Comes and < Gone; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w).T >= 0) { w.Hunter.Seated = false; w.Hunter.Low = 1.02f; } Games.Remove(w); w.Dog.Leave(); }
@@ -33,15 +33,32 @@ internal sealed class Fireside : Hunt
 
     private static IEnumerable<Func<bool>> Fire(ProjectGame w)
     {
-        var n = Of(w); var from = Charcoal.On(.9f, 5.2f); w.Hunter.Place(from, Charcoal.Fire - from); if (w.Hunter.Lamp.Lit) w.Hunter.Lamp.Lit = false; w.Dog.Place(Charcoal.On(2.0f, 4.6f), Hounds.Dogs.Heel);
+        var n = Of(w); var from = Charcoal.On(-3.6f, 11.5f); w.Hunter.Place(from, Charcoal.Fire - from); if (w.Hunter.Lamp.Lit) w.Hunter.Lamp.Lit = false; w.Dog.Place(Charcoal.On(-2.2f, 11.2f), Hounds.Dogs.Heel);
         yield return () => n.T >= 0; w.Dog.Visit(Charcoal.On(1.15f, 1.25f), Charcoal.Fire); yield return () => n.T > Gone + 240; w.Finish(Verdict.None);
     }
+
+    private static SnowTracks Snowed(Now n)
+    {
+        if (n.Snow is { } there) return there; var snow = n.Snow = new(new WeatherTimeline(7, null, new WeatherKey(0) { Snow = .02f, Temperature = -2 })) { Thickness = .09f }; Charcoal.Melt(snow);
+        // Somebody has walked here before you, barefoot, out of the wood and toward the fire. In the middle of the clean snow it ends.
+        Vector3 a = Charcoal.On(-9.5f, 17), b = Charcoal.On(-1.6f, 5.6f), side = Right(Unit(Flat(b - a))); int count = (int)(Far(a, b) / .56f); for (int i = 0; i <= count; i++) Foot(snow, 0, Mix(a, b, i / (float)count) + Scale(side, .35f * MathF.Sin(i * .33f) * (1 - i / (float)count)), Unit(Flat(b - a)), i % 2 * 2 - 1, .31f);
+        return snow;
+    }
+    private static void Foot(SnowTracks snow, int tick, Vector3 at, Vector3 ahead, int side, float length)
+    {
+        var foot = at + Scale(Right(ahead), .095f * side); var way = Unit(ahead + Scale(Right(ahead), .16f * side)); Vector3 On(float t) => Ground.On(foot + Scale(way, length * t)); snow.Press(new(tick, On(-.36f), On(-.30f), .115f, 1)); snow.Press(new(tick, On(-.2f), On(.10f), .095f, .85f)); snow.Press(new(tick, On(.18f), On(.34f), .135f, 1));
+    }
+    /// <summary>Called when the weather is in the picture.</summary>
+    public static void Prints(Canvas canvas, ProjectGame w) { if (w.Running is Fireside) Snowed(Of(w)).Update(canvas.Scene, (int)w.Tick); }
 
     private static void Says(ProjectGame w, string text, int ticks) { Of(w).Said = Of(w).T; w.Speak(text, ticks); }
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); var h = w.Hunter; if (n.T < 0) return; int t = ++n.T; h.Feet = h.FeetBefore = Charcoal.Seat; if (h.Wants && t > Gone + 60) { Clear(w); return; }
+        var n = Of(w); var h = w.Hunter;
+        // Your own feet go into the snow as well.
+        n.Went += Far(h.Feet, h.FeetBefore); if (n.T < 0 && n.Went > .68f) { n.Went = 0; Foot(Snowed(n), (int)Math.Min(int.MaxValue, w.Tick), h.Feet, h.Ahead, n.Steps++ % 2 * 2 - 1, .27f); }
+        if (n.T < 0) return; int t = ++n.T; h.Feet = h.FeetBefore = Charcoal.Seat; if (h.Wants && t > Gone + 60) { Clear(w); return; }
         if (t == Flat) w.Cue("breath", Charcoal.Fire, .5f);
         if (t == Speaks) Says(w, "“You will look up now.”", 200);
         bool dog = Dot(Unit(w.Dog.Feet + new Vector3(0, .4f, 0) - h.Eyes), h.Sight) > .93f;

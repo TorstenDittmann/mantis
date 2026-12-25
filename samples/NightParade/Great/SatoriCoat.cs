@@ -30,8 +30,8 @@ internal static class SatoriCoat
         Parallel.ForEach(trunk.Scatter((int)(27000 * few)).ToArray(), spot =>
         {
             var (p, n, dice) = spot; float thick = Thick(p); if (p.Y < .125f || thick < dice * .95f || head.Distance(p) < .004f && p.Y > B.Top.Y + .07f || Vector3.Dot(Side(p, p.X < 0 ? 0 : 1) - B.Wrist, B.Along) > -.022f && Vector3.Distance(Side(p, p.X < 0 ? 0 : 1), B.Wrist) < .12f) return; var (hold, flow) = body.At(p, .014f);
-            flow += new Vector3(At(p * 12) - .5f, .4f * (At(p * 12 + new Vector3(3, 8, 1)) - .5f), At(p * 12 + new Vector3(8, 2, 5)) - .5f) * 1.3f; float back = Smooth(1.05f, 1.30f, p.Y) * Smooth(-.03f, .07f, p.Z), length = (.042f + .034f * back + .012f * Smooth(.13f, .17f, Abs(p.X)) + .010f * Smooth(.8f, 1, p.Y) - .012f * Smooth(.35f, .15f, p.Y)) * (.55f + .9f * Smooth(.25f, .75f, Cloud(p * 11))) * (.65f + .7f * (dice * 13 % 1)) * (.45f + .55f * thick);
-            Card(p, n, flow, .42f, length, .0110f + .23f * length, .80f - .28f * Smooth(.5f, .8f, Cloud(p * 8)) + .2f * (dice * 5 % 1), dice, hold, .22f, ApeBody.Light(body, p, n, .035f), 2);
+            flow += new Vector3(At(p * 12) - .5f, .4f * (At(p * 12 + new Vector3(3, 8, 1)) - .5f), At(p * 12 + new Vector3(8, 2, 5)) - .5f) * 1.3f; float back = Smooth(1.05f, 1.30f, p.Y) * Smooth(-.03f, .07f, p.Z), length = (.042f + .034f * back + .012f * Smooth(.13f, .17f, Abs(p.X)) + .010f * Smooth(.8f, 1, p.Y) - .012f * Smooth(.35f, .15f, p.Y)) * (.55f + .9f * Smooth(.25f, .75f, Cloud(p * 11))) * (.65f + .7f * (dice * 13 % 1)) * (.45f + .55f * thick) * 1.50f;
+            Card(p, n, flow, .42f, length, .0085f + .085f * length, (.80f - .28f * Smooth(.5f, .8f, Cloud(p * 8)) + .2f * (dice * 5 % 1)) * (.30f + .70f * Smooth(.16f, .52f, p.Y + .10f * (Cloud(p * 6 + new Vector3(4, 0, 0)) - .5f))), dice, hold, .22f, ApeBody.Light(body, p, n, .035f), 2);
         });
         // The ruff around the face, and short hair over the skull.
         foreach (var (p, n, dice) in face.Scatter((int)(13000 * few), 191))
@@ -59,6 +59,27 @@ internal static class SatoriCoat
             Card(p, head.Normal(p), new(0, -1, -.1f), .30f, .030f + .050f * D(3), .0045f, .95f, D(4), new(B.Jaw, 1), .55f, 1, 5);
         }
         return Mesh(cards);
+    }
+
+    /// <summary>Four long locks of few thin hairs. They cling together at the root and part toward the ends, and between them one sees through.</summary>
+    public static Atlas Locks()
+    {
+        const int kinds = 4, wide = 128, high = 512; var pixels = new byte[wide * kinds * high * 4]; var much = new float[wide * kinds * high]; var tone = new float[much.Length];
+        for (int kind = 0; kind < kinds; kind++)
+        {
+            var random = new Random(kind * 47 + 11); float D() => random.NextSingle();
+            for (int h = 0; h < 30; h++)
+            {
+                float root = .5f + (D() - .5f) * .62f, end = .5f + ((h % 3 - 1) * .24f) + (D() - .5f) * .30f, length = .45f + .55f * Sqrt(D()), wave = (D() - .5f) * .16f, phase = D() * Tau, dark = .45f + .55f * D(), thick = 1.5f + 1.5f * D();
+                for (int y = 0; y < length * high; y++)
+                {
+                    float t = y / (length * high), x = (float.Lerp(root, end, t) + wave * Sin(t * 6 + phase) * t) * wide, r = thick * (1 - .72f * t * t);
+                    for (int i = (int)(x - r - 1); i <= x + r + 1; i++) { if (i < 2 || i >= wide - 2) continue; float a = Math.Clamp(r - Abs(i + .5f - x) + .5f, 0, 1); int at = y * wide * kinds + kind * wide + i; if (a > much[at]) { much[at] = a; tone[at] = dark; } }
+                }
+            }
+        }
+        for (int i = 0; i < much.Length; i++) { pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = (byte)(255 * (much[i] > 0 ? tone[i] : .7f)); pixels[i * 4 + 3] = (byte)(255 * much[i]); }
+        return new(wide * kinds, high, pixels);
     }
 
     private static Flesh Mesh(List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Hold)> cards)
