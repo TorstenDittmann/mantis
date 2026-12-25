@@ -112,7 +112,7 @@ internal sealed class World
         Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
         Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
-        Hero.Empty(); Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
+        Hero.Empty(); string ground = chapter.Ground(beat.Name); same &= chapter.Here == ground; chapter.Here = ground; Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
         Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         // Places that are laid behind a page come first, and so does what they put off. People and the story need the ground.
         if (now) { chapter.Set(this); Start(beat); return; } var level = Level; level.Later.Enqueue(Begin);
@@ -131,13 +131,19 @@ internal sealed class World
             if (_story.MoveNext()) { _until = _story.Current; continue; }
             foreach (string fact in Beat.Leaves) Facts.Add(fact);
             int next = Array.IndexOf(Chapter.Beats, Beat) + 1;
-            if (next < Chapter.Beats.Length) { Say("beat", Hero.Feet, who: Chapter.Beats[next].Name); Start(Chapter.Beats[next]); return; }
+            if (next < Chapter.Beats.Length)
+            {
+                var to = Chapter.Beats[next]; if (Chapter.Ground(to.Name) != Chapter.Here) { Enter(Chapter, to, false); return; }
+                Say("beat", Hero.Feet, who: to.Name); Start(to); return;
+            }
             _story = null; Over = true;
         }
     }
 
     public void Advance(in PlayerCommand command)
     {
+        // Another ground is built one piece a tick, and nothing happens until it is there.
+        if (!Level.Ready) { Level.Later.Dequeue()(); Cut = true; return; }
         Tick++; Cut = false;
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
         Hours.Tick(this, Tick - _began); if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
