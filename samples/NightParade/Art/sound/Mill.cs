@@ -42,6 +42,10 @@ static class Mill
         // The kappa in a fight. Bare wet feet, a bowl of water on its head that answers to every step, and before each of its blows a sound of its own.
         (int, double)[] soles = [(166975, .01), (166977, .01), (166970, .02), (166976, .07), (570787, .54)]; double[] Sole(int k, double speed) => T(soles[k % 5].Item1, soles[k % 5].Item2, .5).Speed(speed).High(90).Even();
         book.Takes("kappa_foot", 8, (k, d) => Rows(.6, (Sole(k, d.Between(.72, .86)), 1, 0), (((double[])drum[k % drum.Length].Clone()).Strike(.05).Speed(1.1).Low(300).Shape(t => Exp(-16 * t)).Even(), .3, 0)), -20);
+        // A dog that wants to get at something rakes its claws over lacquered bars: three or four clicks, and the drag between them. On cedar bark it is rough and has no clicks.
+        double[] rake = [.28, .68, 1.07, .28, .68, 1.07], drag = [1.9, 2.42, 6.35, 7.0, 8.1, 9.3], paws = [.48, .87, 1.18, 1.62, 1.98, 2.36];
+        book.Takes("claws", 6, (k, d) => Dsp.New(.62).Mix(T(584652, rake[k], .4).Speed(k < 3 ? 1.02 : .88).High(180).Low(8500).Fade(.004, .1).Even(), 0, 1).Mix(T(611116, drag[k], .46).High(700).Low(7500).Fade(.02, .14).Even(), .015, .3), -24);
+        book.Takes("claws_bark", 6, (k, d) => Dsp.New(.62).Mix(T(625281, paws[k], .36).Speed(.8).High(170).Low(6000).Fade(.008, .12).Even(), 0, 1).Mix(T(497921, 2.5 + .33 * k, .42).Speed(d.Between(.75, .9)).High(300).Low(5000).Fade(.05, .2).Even(), 0, .55), -22);
         // A thick little cup falls from a hand on old boards. One dull crack, and a piece of it rocks until it lies.
         book.Takes("cup_break", 2, (k, d) => Dsp.New(2.3).Mix(T(507807, 48.85, .75).Speed(.80 + .05 * k).High(110).Low(4600).Fade(.002, .3).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.7).Low(1500).Fade(.002, .2).Even(), .02, .5)
             .Mix(T(104670, 15.35 + .2 * k, 1.7).Speed(.85).High(260).Low(4200).Fade(.12, .9).Even(), .42, .16), -21);
