@@ -63,7 +63,7 @@ internal static class Stock
     /// </summary>
     public static bool Here(string group)
     {
-        if (!Core.Groups.Contains(group)) return true; if (s_named?.Contains(group) != true) { Delayed.Add(group); lock (s_late) s_late.Add(group); }
+        if (!Core.Groups.Contains(group)) return true; if (s_named?.Contains(group) != true) { lock (Delayed) Delayed.Add(group); lock (s_late) s_late.Add(group); }
         var load = Core.LoadGroup(group); if (!load.IsCompleted && !Work.Alone) load.Wait(); return load.IsCompleted;
     }
 
@@ -84,9 +84,10 @@ internal static class Stock
     }
 
     /// <summary>Begin to load what a chapter needs, and forget the rest, but not what it needs later. Returns whether all of it is there.</summary>
-    public static bool Fetch(Chapter chapter, bool wait)
+    /// <param name="whole">Somebody goes on in the middle of the chapter, so that "later" may be now.</param>
+    public static bool Fetch(Chapter chapter, bool wait, bool whole = false)
     {
-        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
+        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (whole) foreach (string group in s_later) if (Core.Groups.Contains(group)) ready &= Core.LoadGroup(group).IsCompleted; if (whole && ready) Takes.Gather(); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
     }
     private static Chapter? s_chapter; private static string[] s_first = [], s_later = [];
     private static bool Fetch(string[] groups, bool wait)

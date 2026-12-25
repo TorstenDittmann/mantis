@@ -18,8 +18,14 @@ internal static class Casts
     public static Mesh Of(string name, Func<Mesh> shape)
     {
         if (Folder != null) { var made = shape(); Directory.CreateDirectory(Folder); using (var file = File.Create(System.IO.Path.Combine(Folder, name + ".cast"))) Write(file, made); Made.Add($"{name}: {made.Indices.Length / 3} triangles, {new FileInfo(System.IO.Path.Combine(Folder, name + ".cast")).Length / 1024} KB"); return made; }
-        using var kept = Stock.Open("c03", $"casts/{name}.cast"); return kept == null ? shape() : Read(kept);
+        string group = Home(name); using var kept = Stock.Open(group, $"{(group == "c03" ? "casts" : group)}/{name}.cast"); if (kept != null) return Read(kept); lock (Stock.Delayed) Stock.Delayed.Add($"the cast {name}, which no line of Art/recipes/camp.json carries"); return shape();
     }
+
+    // Which chapters load a cast. Art/recipes/camp.json puts the files there, so a new kind of shape needs a line in both, unless all of the camp needs it.
+    private static string Home(string name) => name == "treasure-slab" ? "casts-cave" : name == "mitten-cuff" ? "casts-graves" : name.Split('-')[0] switch
+    {
+        "bone" or "drill" or "drip" or "ice" => "casts-cave", "coat" or "cuff" or "far" or "snow" => "casts-graves", _ => "c03",
+    };
 
     // Places in 16 bits of the box around them, each as the step from the one before it, and the other numbers alike.
     private static void Write(Stream to, Mesh mesh)

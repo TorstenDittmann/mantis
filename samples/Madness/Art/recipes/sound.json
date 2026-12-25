@@ -2074,7 +2074,9 @@
     ],
     "heard-boats": [
       "sound_oar_",
-      "sound_oars",
+      "sound_oars"
+    ],
+    "heard-orcas": [
       "sound_orca_"
     ],
     "heard-histories": [
@@ -2108,6 +2110,66 @@
       "sound_hull_",
       "sound_seals_flee",
       "sound_wave_hits"
+    ],
+    "heard-shore": [
+      "sound_say_c01.song",
+      "sound_say_c01.seals",
+      "sound_say_c01.orcas",
+      "sound_say_c01.overboard",
+      "sound_say_c01.bite",
+      "sound_say_c01.saved",
+      "sound_say_c01.gone",
+      "sound_say_c01.deep",
+      "sound_say_c01.calving",
+      "sound_say_c01.home",
+      "sound_say_c01.landing",
+      "sound_say_c01.shelf",
+      "sound_say_c01.juno",
+      "sound_say_c01.sunk",
+      "sound_say_c01.load",
+      "sound_say_c01.barrier",
+      "sound_say_c01.gully",
+      "sound_say_c01.edge",
+      "sound_say_c01.top",
+      "sound_say_c01.mast"
+    ],
+    "heard-gale": [
+      "sound_bed_whistle",
+      "sound_bed_wind_gale"
+    ],
+    "heard-ashore": [
+      "sound_breath_hard",
+      "sound_breath_runs",
+      "sound_crack",
+      "sound_dog_barks",
+      "sound_dog_whines",
+      "sound_drip",
+      "sound_gedney_heaves",
+      "sound_grabs",
+      "sound_heart",
+      "sound_hit_flesh",
+      "sound_hit_ice",
+      "sound_hit_water",
+      "sound_ice_comes",
+      "sound_ice_far",
+      "sound_land_gravel",
+      "sound_land_snow",
+      "sound_land_water",
+      "sound_load_creaks",
+      "sound_load_shifts",
+      "sound_man_hurt",
+      "sound_pull",
+      "sound_rope",
+      "sound_rubble",
+      "sound_say_call",
+      "sound_splash",
+      "sound_step_gravel",
+      "sound_step_snow",
+      "sound_step_water",
+      "sound_tear",
+      "sound_whip",
+      "sound_wipe",
+      "sound_wound"
     ],
     "heard-drill": [
       "sound_axe_bites",
