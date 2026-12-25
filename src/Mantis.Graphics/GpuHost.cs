@@ -696,10 +696,10 @@ public partial class GpuHost : IDisposable
         try
         {
             // Lit programs leave out the features this pass's fragment block turns off.
+            // Live reflections draw with the programs that the main camera needs anyway. Ask first, since both fill one block.
+            var shared = _liveBit != 0 ? MainUnused(required) : ~UnusedFeatures.None;
             var uniforms = lit && !shadow ? FragmentUniforms(view, required) : default;
-            var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) : default;
-            // Live reflections draw with the programs that the main camera needs anyway.
-            if (_liveBit != 0) unused &= MainUnused(required);
+            var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) & shared : default;
             _variant = lit && !shadow ? new(unused, MovingSunDepth, Sharp: _sharp) : default;
             var pipeline = Specialized(required switch
             {
@@ -795,6 +795,9 @@ public partial class GpuHost : IDisposable
         // opaque surface, so fog stops at the ground, the focus blur sees every surface and mist fades
         // where it meets a prop.
         bool fogDepth = camera && RenderGraph.DepthCoversOpaque(scene);
+        // The opaque pass of the main camera draws on the depth of its prepass.
+        bool continues = lit && required == RenderPass.Color && active == null && _liveBit == 0 && _worldDepthReady;
+        bool coversWorld = continues && RenderGraph.SettingsCoverOpaque(scene);
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
@@ -903,7 +906,8 @@ public partial class GpuHost : IDisposable
                 ? required == RenderPass.Transparent ? _litAlphaPipeline : _litPipeline : wanted;
             // Cutouts have the same holes in every pass of the camera.
             bool sharp = _sharp && camera && maps != null;
-            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, sharp: sharp);
+            bool known = continues && InCameraDepth(batch, state, coversWorld);
+            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, sharp: sharp, drawn: known);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -1007,7 +1011,7 @@ public partial class GpuHost : IDisposable
                 {
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
-                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp));
+                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp, drawn: known));
                     bindings[1].Offset += indirect.FadeOffset * 80;
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;

@@ -237,6 +237,58 @@
   "yohei": {
    "how": "An old night watchman of seventy, thin weathered friendly male voice, used to calling over roofs, lonely, a little deaf, patient, a slight Japanese accent, like an actor in a serious film",
    "says": "It draws well tonight. The wood is dry, it has been under a roof for a long time. Sit on this side, the smoke goes the other way."
+  },
+  "silk-lady": {
+   "how": "A lady of forty, low silken quiet female voice, kind and patient, very close behind a paper screen, never raises her voice, a smile in it that does not belong there, a slight Japanese accent, like an actor in a serious film",
+   "says": "Come and sit on the step. The road is long, and there is nobody in the valley who is waiting for you tonight."
+  },
+  "silk-girl": {
+   "how": "A girl of sixteen who has just woken from a very long sleep, thin weak soft voice, confused, polite, hoarse, a slight Japanese accent, like an actor in a serious film",
+   "says": "I only wanted to finish this one skein. Then she said that I could lie down for a moment, and it was so warm."
+  },
+  "fuki": {
+   "how": "A very old tiny woman of eighty, thin dry cracked female voice, calm, without any teeth, has looked at lights over water for most of her life, slow, dry humour, a slight Japanese accent, like an actor in a serious film",
+   "says": "I come here every evening, as long as my legs carry me. Somebody has to light the lanterns, and the others are all dead."
+  },
+  "digger": {
+   "how": "A gravedigger of sixty-five, slow deep rough male voice, dry, friendly without a smile, short sentences, earth in his throat, a slight Japanese accent, like an actor in a serious film",
+   "says": "The ground is good here. No stones, and the water stays below. I have dug in worse places, and for worse people."
+  },
+  "farmer": {
+   "how": "An old rice farmer of seventy-five, breathless thin low male voice, bent over, absent, always in the middle of his work, gentle, a slight Japanese accent, like an actor in a serious film",
+   "says": "The water has to stand as high as my thumb. Not higher. I look at it every morning before the sun is up."
+  },
+  "teacher": {
+   "how": "A young man of twenty-five, clear warm low male voice, out of breath, smiles although he is hurt, far away as if through a wooden tube, a slight Japanese accent, like an actor in a serious film",
+   "says": "Do not wait for me. The road goes only one way from here, and I know it. I will come as soon as I have slept."
+  },
+  "old-self": {
+   "how": "Somebody around eighty, androgynous, breathy worn half whisper, neither clearly man nor woman, very old, patient, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have been here for a long time. It is quiet, and one gets used to it. You will see that for yourself."
+  },
+  "muneji": {
+   "how": "A man of fifty-seven, deep hoarse male voice, a smith who has not worked for ten years, speaks little and low, afraid of his own hands, tired, a slight Japanese accent, like an actor in a serious film",
+   "says": "I hear it when the wind comes from the hill. Then I sit up and look whether the coals are really dark."
+  },
+  "host": {
+   "how": "A tea master of fifty, warm calm pleasant low male voice, courteous, unhurried, speaks as if he had all the time in the world, a little sad underneath, a slight Japanese accent, like an actor in a serious film",
+   "says": "The kettle was my father's. One must not hurry it. When it begins to sing, one still has time for one more thought."
+  },
+  "hayato": {
+   "how": "A captain of forty-five, firm quiet deep male voice, tired, exact, used to giving orders and does not need to any more, a slight Japanese accent, like an actor in a serious film",
+   "says": "We held the gate for one night. I did not know then how long a night can be. Tomorrow I will count my men."
+  },
+  "kyuzo": {
+   "how": "A spearman of forty, rough warm low male voice, a father, puzzled, slow, shaken, a slight Japanese accent, like an actor in a serious film",
+   "says": "I had my foot on his sleeve and my arm was already up. After that I remember only that it was cold."
+  },
+  "jiro": {
+   "how": "A boy of sixteen, young male voice that has just broken, awkward, quick, quiet, still shivering, a slight Japanese accent, like an actor in a serious film",
+   "says": "I told them that I was eighteen. Nobody believed me, but they gave me a coat, and the coat was warm."
+  },
+  "mosuke": {
+   "how": "A stretcher bearer of thirty-five, flat gentle low male voice, exhausted, speaks to the ground, a slight Japanese accent, like an actor in a serious film",
+   "says": "One takes the feet and one takes the shoulders. You count to three, and then you walk, and you do not talk."
   }
  }
 }

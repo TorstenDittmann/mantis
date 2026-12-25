@@ -121,7 +121,8 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
     // A seek draws the frame that playing drew, and the next frame does not change it.
     var seek = Differences(images["away"], images["away-seek"]).ToArray();
     // A few edges differ, because a kept picture holds one color for each pixel and not one for each sample.
-    Check.That(Quantile(seek, .999) <= 2 && seek.Average() <= .02, (name, "seek", seek.Max(), seek.Average()));
+    // One level apart meant that the faces were lit with the lights and cascades of whatever the main camera saw.
+    Check.That(Quantile(seek, .999) == 0 && seek.Average() <= .02, (name, "seek", seek.Max(), seek.Average()));
     var next = Differences(images["away-again"], images["away-seek"]).Max();
     Check.That(next <= 1, (name, "after a seek", next));
 
