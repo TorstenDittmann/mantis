@@ -23,7 +23,7 @@ internal sealed class Breath
         if (world.Tick % 6 == 0 || _puffs.Count == 0) { var from = world.Hero.Eye; float open = world.Level.Rigid.CastRay(from, from + Firmament.ToSun(world.Air) * 90, out _, Still) ? 0 : 1; _sunny = _puffs.Count == 0 ? open : _sunny + (open - _sunny) * .25f; }
         // Running takes breath, and it comes back slowly.
         _spent = Math.Clamp(_spent + (world.Hero.Speed > 2.6f ? .16f : -.07f) * World.Dt, 0, 1); var hero = world.Hero;
-        if (world.Role is Walk) Breathe("hero", hero.Eye + hero.Forward * .2f - new Vector3(0, .10f, 0), Vector3.Normalize(hero.Forward + new Vector3(0, -.16f, 0)) * 1.5f + Go(hero.Forward, hero.Speed), .5f + .5f * _spent, 3.6f - 2.1f * _spent, .8f);
+        if (world.Role is Walk and not Elder) Breathe("hero", hero.Eye + hero.Forward * .2f - new Vector3(0, .10f, 0), Vector3.Normalize(hero.Forward + new Vector3(0, -.16f, 0)) * 1.5f + Go(hero.Forward, hero.Speed), .5f + .5f * _spent, 3.6f - 2.1f * _spent, .8f);
         foreach (var being in world.Beings)
         {
             if (being.Dead || Vector3.DistanceSquared(being.Feet, hero.Eye) > 900) continue; var ahead = new Vector3(MathF.Sin(being.Yaw), 0, -MathF.Cos(being.Yaw));
