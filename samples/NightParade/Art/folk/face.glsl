@@ -18,6 +18,7 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= look.rgb;
     // The neck ends in the collar bones without a line: its last centimetre takes on the colour of the throat below.
     color = mix(color, flesh.rgb, smoothstep(.785, .838, i.uv.y + .02 * (noise2(i.uv * 900.) - .5)));
+    color.b += .33 * max(0., color.g - color.b); // the bake is too yellow in the sun
     // The head below the hair is dark with roots.
     // Single roots, where the hair is parted.
     float root = smoothstep(.55, .35, length(fract(i.uv * vec2(420., 330.) + .4 * noise2(i.uv * 900.)) - .5) * 1.3);
