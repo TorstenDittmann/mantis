@@ -379,11 +379,11 @@ if (args is ["novice-pond", ..])
 }
 if (args is ["contract", var id, ..])
 {
-    // rounds.cs -- contract ID [runs]: every ending of one contract of the island, by players of different skill.
+    // rounds.cs -- contract ID [runs] [skill]: every ending of one contract of the island, by players of different skill.
     int runs = args.Length > 2 ? int.Parse(args[2]) : 12; var lines = new string[runs];
     Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
     {
-        float skill = ((runs == 1 && args.Length > 3 ? int.Parse(args[3]) : k) % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f }; ProjectGame game = null!; var told = new List<string>(); string step = "";
+        float skill = ((runs == 1 && args.Length > 3 ? int.Parse(args[3]) : k) % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f }; if (runs > 1 && args.Length > 3) skill = float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture); ProjectGame game = null!; var told = new List<string>(); string step = "";
         Pilot.Record(60 * 60 * 20, k * 7 + 1 + (runs == 1 && args.Length > 3 ? 7 * int.Parse(args[3]) : 0), skill, contract: id, watch: (g, _) => { game = g; if (runs == 1 && g.Tick % 120 == 0) Console.WriteLine($"{g.Tick,6} you {g.Hunter.Feet:F1} {g.Hunter.Act} {g.Hunter.Health:F0} | {string.Join(", ", g.Foes)} | {g.Line} | {g.Voice} | {g.Offer?.Id}"); if (g.Fact("hunt." + id) is var now && now != step && now != "") { step = now; told.Add($"{now} {g.Clock / 60}s"); } if (runs == 1 && g.Tick % 30 == 0 && !(g.Rival == null && g.Tick % 240 != 0)) Console.WriteLine($"{g.Tick,6} {step} at {g.Hunter.Feet:F1} offer {g.Offer?.Id} health {g.Hunter.Health:F0} {g.Hunter.Act} | {g.Rival} | {(g.LineTicks > 0 ? g.Line : "")} | {(g.VoiceTicks > 0 ? g.Voice : "")}"); });
         lines[k] = $"{k,3} skill {skill:F2} {(step is "killed" or "bound" or "settled" or "none" ? step : "None " + step),-8} falls {game.Falls}, damage {game.Taken,4:F0}, cuts {game.Hits,3} | {string.Join(", ", told)} {(args is ["contract", "suzu", ..] ? $"otter {game.Fact("otter")}, basket {game.Fact("suzu.basket")}, sleeve {game.Fact("crow.sleeve")} stone {game.Fact("stone.town")}{game.Fact("stone.wheel")} sandals {game.Fact("sandals")}" : "")}";
     });

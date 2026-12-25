@@ -46,7 +46,7 @@ sealed record Who
     public Cut Hair { get; init; } = Cut.Nape;
     /// <summary>How far the hairline is moved up in millimetres, how many hairs there are, how much stands off, and how thick one is.</summary>
     public float Brow { get; init; } public int Hairs { get; init; } = 11000; public float Loose { get; init; } = 1; public float Thick { get; init; } = 1;
-    /// <summary>Whether the knot has slipped, with strands hanging at the temples.</summary>
+    /// <summary>Whether the knot has slipped.</summary>
     public bool Undone { get; init; }
     /// <summary>How many hairs the brows have, and how strong they are.</summary>
     public int Brows { get; init; } = 420; public float BrowThick { get; init; } = 1;
