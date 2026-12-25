@@ -54,7 +54,7 @@ internal static class Layers
         On("bar-knock", new Layer("bar_knock", .8f, 1.6f, 30), new Layer("bar_give", .7f, 1.2f, 20) { After = .05f }, new Layer("bar_hand", .45f, 1, 12) { After = .16f });
         On("bar-grip", new Layer("bar_give", .55f, 1.2f, 20), new Layer("bar_hand", .4f, 1, 12));
         On("bar-break", new Layer("bar_snap", 1, 2, 60) { Priority = 4, Hush = .9f }, new Layer("splinters", .5f, 1.5f, 20) { After = .1f });
-        On("litter-jerk", new Layer("litter_jerk", 1, 3, 70) { Priority = 4 }, new Layer("sub", .8f, 3, 40) { Priority = 4, Dry = true });
+        On("litter-jerk", new Layer("litter_jerk", 1, 3, 70) { Priority = 4 }, new Layer("sub", .4f, 3, 40) { Priority = 4, Dry = true });
         On("litter", new Layer("litter_burst", 1, 4, 120) { Priority = 5, Vary = .03f, Hush = 1, Parts = .8f }, new Layer("sub", 1, 4, 60) { Priority = 5, Dry = true }, new Layer("splinters", .7f, 2, 40) { After = .22f, Priority = 2 }, new Layer("litter_rain", .6f, 2, 40) { After = .45f, Priority = 2 });
 
         // ---- The beast: a chest as large as a barrel
@@ -112,8 +112,10 @@ internal static class Layers
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
+        // ---- A town by day
+        On("anvil", new Layer("anvil", 1, 16, 190) { Dull = 2600, Vary = .015f }); On("broom", new Layer("broom", 1, 7, 60)); On("chop", new Layer("chop", .9f, 7, 60)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
         // ---- Music
-        foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .6f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
+        foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .42f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         On("nightingale", new Layer("nightingale", .9f, 14, 160) { Vary = .02f, Dull = 5000 }); On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
 

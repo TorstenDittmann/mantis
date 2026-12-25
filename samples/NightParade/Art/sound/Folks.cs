@@ -32,6 +32,15 @@ static class Folks
         book.Takes("door", 4, (k, d) => T(134893, new[] { .25, 3.55, 7.25, 11.25 }[k], new[] { 1.4, 2.2, 2.5, 1.9 }[k]).Low(4200).Speed(d.Between(.6, .68)).High(70).Even().Fade(.03, .4), -16);
         // One leaf of an account book, turned back.
         book.Takes("page", 5, (k, d) => (k < 4 ? T(390927, new[] { 1.62, 3.6, 5.72, 7.85 }[k], new[] { 1.05, 1.15, 1.15, 1.25 }[k]) : T(43668, .5, 1.1)).High(200).Low(9000).Even().Fade(.02, .15), -20);
+
+        // A town by day. All of it is heard over roofs, so the walls of the street are in the sound.
+        var street = new Hall(1.1, 1.1, 3000, 1.05, .015); double[] Out(double[] x, double wet, double dry = 1) { var y = street.Around(new(x, (double[])x.Clone()), wet, 1.2, dry); var m = new double[y.L.Length]; for (int i = 0; i < m.Length; i++) m[i] = .5 * (y.L[i] + y.R[i]); return m; }
+        var iron = Hits(609757, 12, 5, 18, .5, .56); book.Takes("anvil", 6, (k, d) => Out(iron[k * 2 % iron.Length].High(500).Low(7000).Speed(d.Between(.8, .84)).Shape(t => Exp(-3 * t)).Even(), .5), -20);
+        book.Takes("broom", 6, (k, d) => T(490877, new[] { 6.0, 7.1, 8.3, 9.4, 13.5, 14.7 }[k], .95).High(500).Low(9000).Fade(.12, .25), -26);
+        book.Takes("chop", 5, (k, d) => Out((k % 2 == 0 ? T(593860) : T(593858)).High(120).Speed(d.Between(.86, 1.02)).Even(), .3), -20);
+        book.Takes("hen", 5, (k, d) => { var (from, length) = new[] { (0.0, .8), (1.1, 1.4), (9.0, .7), (10.8, .7), (13.3, 1.0) }[k]; return Out(T(609832, from, length).High(250).Fade(.02, .08), .3); }, -24);
+        book.Takes("cock", 2, (k, d) => Out(T(21711).Speed(k == 0 ? .97 : .9).High(300).Low(3800), .9, .5), -24);
+        book.Bed("bed_children", 1, d => { var x = T(35237, .5, 34).High(350).Low(2600); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -28, 2);
     }
 
     /// <summary>A small cup of fired clay, put down on a board.</summary>
