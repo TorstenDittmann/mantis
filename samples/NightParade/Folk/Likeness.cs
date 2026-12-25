@@ -79,6 +79,10 @@ internal sealed partial class Likeness
         ["denzo"] = (new(.024f, .021f, .019f, .40f), new(.46f, .45f, .43f, .50f), new(.505f, .315f, .213f)),
         ["kyubei"] = (new(.018f, .014f, .011f, .48f), new(.30f, .29f, .27f, .12f), new(.425f, .242f, .150f)),
         ["aged"] = (new(.12f, .115f, .11f, .50f), new(.72f, .71f, .69f, 1.35f), new(.500f, .345f, .255f)),
+        ["hayato"] = (new(.024f, .019f, .015f, .50f), new(.34f, .33f, .31f, .20f), new(.415f, .242f, .152f)),
+        ["kyuzo"] = (new(.017f, .012f, .009f, .46f), new(.10f, .09f, .08f, -.30f), new(.400f, .230f, .142f)),
+        ["jiro"] = (new(.014f, .011f, .009f, .46f), new(.08f, .07f, .06f, -.60f), new(.470f, .285f, .185f)),
+        ["mosuke"] = (new(.050f, .046f, .042f, .50f), new(.48f, .47f, .44f, .60f), new(.390f, .222f, .138f)),
         ["heita"] = (new(.022f, .015f, .011f, .50f), new(.28f, .26f, .23f, .05f), new(.380f, .214f, .131f)),
         ["tome"] = (new(.085f, .080f, .075f, .48f), new(.64f, .63f, .60f, 1.20f), new(.480f, .300f, .200f)),
         ["fuki"] = (new(.085f, .080f, .075f, .48f), new(.64f, .63f, .60f, 1.20f), new(.480f, .300f, .200f)),
@@ -151,6 +155,11 @@ internal sealed partial class Likeness
         ["denzo"] = new(true, 1.08f, new(.098f, .092f, .088f, .80f), new(.20f, .19f, .18f, 0), new(1, .014f, .4f, 0), new(.060f, .058f, .070f, .74f), 1.02f, 1f, .97f, 1.06f),
         ["kyubei"] = new(true, 1.07f, new(.150f, .108f, .060f, .88f), new(.075f, .060f, .042f, 0), new(2, .024f, .8f, 0), new(.050f, .062f, .085f, .84f), 1.16f, .98f, 1.05f, .98f),
         ["aged"] = new(false, 1.0f, new(.150f, .118f, .150f, .70f), new(.34f, .30f, .32f, 0), new(3, .034f, .2f, 0), new(.24f, .20f, .12f, .60f), .88f, .99f, .94f, 1.03f),
+        // Four of the two armies that the winter had stopped. They have borrowed their faces.
+        ["hayato"] = new(true, 1.10f, new(.060f, .022f, .020f, .88f), new(.12f, .09f, .07f, 0), new(1, .026f, 1, 0), new(.045f, .04f, .04f, .86f), 1.08f, .97f, .97f, 1.05f),
+        ["kyuzo"] = new(true, 1.04f, new(.036f, .046f, .070f, .88f), new(.11f, .10f, .09f, 0), new(1, .024f, 1, 0), new(.10f, .035f, .028f, .86f), 1.0f, 1.0f, 1.03f, 1.0f, "cape"),
+        ["jiro"] = new(true, .96f, new(.115f, .110f, .100f, .90f), new(.07f, .07f, .08f, 0), new(1, .022f, 1, 0), new(.05f, .06f, .08f, .84f), .90f, 1.0f, .97f, 1.0f),
+        ["mosuke"] = new(true, 1.03f, new(.050f, .044f, .036f, .88f), new(.12f, .10f, .08f, 0), new(2, .026f, 1, 0), new(.09f, .04f, .03f, .86f), 1.02f, .98f, 1.0f, 1.03f, "cape"),
         ["heita"] = new(true, 1.06f, new(.105f, .100f, .085f, .90f), new(.18f, .175f, .15f, 0), new(1, .028f, 1, 0), new(.052f, .072f, .105f, .86f), 1.0f, 1.0f, 1.0f, 1.0f, "shore"),
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["fuki"] = new(false, .90f, new(.060f, .058f, .066f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
@@ -173,7 +182,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" or "fuki" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" or "fuki" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "hayato" => "kanbei", "kyuzo" => "yasu", "jiro" => "heita", "mosuke" => "genpachi", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";

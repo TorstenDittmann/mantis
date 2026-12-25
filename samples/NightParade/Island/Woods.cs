@@ -68,9 +68,10 @@ internal sealed class Woods
         var stone = assets.Surface("island_stone").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "riverstone")).With("facts", Facts(assets, "riverstone"));
         // Trees that somebody placed by hand.
         var own = Valley.Stones.Concat(Isle.Places.SelectMany(p => p.Plan.Pillars)).Concat(Fields.Grove.Value).ToArray();
-        var planted = own.Where(p => p.Kind == Pillar.Trunk).Select(p => { var c = Cedar.All[2]; float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray();
-        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : null), leaf, maps, Horizon)); }
-        if (!Ahead.Ready) trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, maps, 900));
+        // What is thicker than any tree of the wood is a giant.
+        PlacedPlant[] Plant(Cedar c, bool giant) => own.Where(p => p.Kind == Pillar.Trunk && p.Radius > 1.1f == giant).Select(p => { float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray(); PlacedPlant[] planted = Plant(Cedar.All[2], false), giants = Plant(Cedar.All[4], true);
+        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : kind == Forest.Giant ? giants : null), leaf, maps, Horizon)); }
+        if (!Ahead.Ready) { trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, maps, 900)); trees.Add(Tree(assets, Cedar.All[4], new PlacedPlants(giants), leaf, maps, 900)); }
         var broad = Maps(assets, "boughs");
         for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
         var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad));
@@ -201,7 +202,7 @@ internal sealed class Woods
     }
 
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
-    internal static float Moss(float x, float z) => (1 - Blade.Marsh.Mud(x, z)) * Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z) + White.Yard.Lawn(x, z) + Mountain.Hermit.Moss(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Moss(float x, float z) => (1 - Blade.Marsh.Mud(x, z)) * Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z) + White.Yard.Lawn(x, z) + Mountain.Hermit.Moss(x, z) + Mountain.Gate.Moss(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
     /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
     private static float Worn(float x, float z)
@@ -226,8 +227,8 @@ internal sealed class Woods
     private static float Room(Vector3 p)
     {
         if (Mountain.Hermit.Tended(p)) return 0;
-        if (Homes.Outlying.Tended(p)) return 0;
-        if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Winter.Stands(p.X, p.Z, .35f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Orchard.Bare(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
+        if (Sites.All.Bare(p)) return 0;
+        if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
         if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
         foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Id == "hermit" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
@@ -255,6 +256,8 @@ internal sealed class Woods
     }
     private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
 
+    /// <summary>The bark of an old cedar for what stands still, such as where a tree has grown round something.</summary>
+    internal static ShaderMaterial OldBark() { var assets = Assets.Load(typeof(ProjectGame).Assembly); return Bark(assets).With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1, 1, 1, 0)); }
     private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "cedarbark")).With("facts", Facts(assets, "cedarbark"));
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;
