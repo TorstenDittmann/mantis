@@ -10,7 +10,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 into = refract(-eye, n, .76); float turn = .4 * dot(n.xz, vec2(.56, -.83)), along = dot(p.xz, vec2(.83, .56)) + turn; vec3 q = p + into * .07, r = p + into * .20; float a = dot(q.xz, vec2(.83, .56)) + turn * .7, b = dot(r.xz, vec2(.83, .56)) + turn * .4;
     float facing = clamp(dot(n, eye), 0., 1.), thin = pow(1. - facing, 1.7);
     float grown = cloud(vec2(along * 15., y * 2.6 + 9.)), ring = cloud(vec2(p.y * 21., along * 1.7)), plume = smoothstep(.46, .78, cloud(vec2(a * 7., q.y * 1.3 + 3.))), deep = smoothstep(.42, .80, cloud(vec2(b * 4., r.y * .8 + 17.)));
-    float air = close * (1. - runs) * white * (.8 * bubbles(vec2(a, q.y), .024) * near * smoothstep(.52, .66, cloud(vec2(a * 2.9, q.y * 1.1 + 23.))) + .6 * bubbles(vec2(b + 3., r.y), .048) * smoothstep(.54, .68, cloud(vec2(b * 1.9, r.y * .7 + 5.))));
+    float air = close * (1. - runs) * white * (.8 * bubbles(vec2(a, q.y), .014) * near * smoothstep(.52, .66, cloud(vec2(a * 2.9, q.y * 1.1 + 23.))) + .6 * bubbles(vec2(b + 3., r.y), .030) * smoothstep(.54, .68, cloud(vec2(b * 1.9, r.y * .7 + 5.))));
     // A crack is a face inside the ice. It shines where it is seen from its side.
     float bend = noise2(vec2(b * 2.1 + r.y * .7, r.y * .5 + 31.)) - .5, crack = (smoothstep(.030, .0, abs(bend)) + .30 * smoothstep(.16, .0, bend) * step(0., bend)) * smoothstep(.40, .62, cloud(vec2(a * 1.3, q.y * .5 + 40.))) * close * (1. - runs) * white;
     float milk = clamp(white * (.10 + .62 * plume + .50 * deep) + .85 * thin + .55 * air + .50 * crack, 0., 1.);

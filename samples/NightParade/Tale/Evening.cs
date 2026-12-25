@@ -65,6 +65,8 @@ internal sealed class Evening : Hunt
     internal static bool Bathes(ProjectGame w) => w.Running is Evening && w.Hunter.Seated && w.Fact("hunt.bath") is "pool" or "yard";
     /// <summary>Whether the two in the pool have to be quiet, because one of them talks to you.</summary>
     internal static bool Talks(ProjectGame w) => w.Running is Evening && w.Fact("hunt.bath") == "pool" && Of(w) is { Out: false } n && (n.Ticks < 1500 || n.Asks || n.Says != null);
+    /// <summary>Whether somebody sits there and nothing is asked of them.</summary>
+    internal static bool Quiet(ProjectGame w) => w.Running is Evening && w.Fact("hunt.bath") is "yard" or "pool" && Of(w) is { Asks: false, Says: null, Out: false, Shuts: false };
     /// <summary>Whether everybody has opened their eyes.</summary>
     internal static bool Stares(ProjectGame w) => w.Running is Evening && Of(w).Said == "more";
     /// <summary>What one of the guests says to you, for their lips.</summary>

@@ -98,6 +98,7 @@ internal static class Forest
     {
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Wayside.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
+        if (Mountain.Hermit.Tended(p)) return 0;
         if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f || Lagoon.Edge(x, z) < 2.5f || Pass.Forty.Stands(x, z, 1.6f) || Pass.Winter.Stands(x, z, 1.4f) || Pass.Wolves.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Hounds.Coldfire.Outside(x, z) < 4.8f) return 0;
         if (Homes.Outlying.Tended(p)) return 0;
         if (Crested(x, z)) return 0;
@@ -110,7 +111,7 @@ internal static class Forest
         return Isle.At(p) switch
         {
             Region.Red => MathF.Max(Math.Clamp((grove - .30f) * 4, .06f, .95f), Outlook(x, z) < 99 ? .9f : Far(p, Isle.Middle) < 520 ? .8f : 0) * room, Region.Rain => Math.Clamp((grove - .55f) * 4, .03f, .7f), Region.White => Math.Clamp((grove - .5f) * 4, .06f, .7f),
-            Region.Shut => Math.Clamp((grove - .42f) * 4, .03f, .7f), _ => high > 130 ? 0 : Math.Clamp((grove - .2f) * 4, .25f, .95f) * Smooth(130, 95, high)
+            Region.Shut => Math.Clamp((grove - .42f) * 4, .03f, .7f), _ => high > 182 ? 0 : Math.Clamp((grove - .2f) * 4, .30f, .95f) * Smooth(182, 140, high)
         };
     }
 

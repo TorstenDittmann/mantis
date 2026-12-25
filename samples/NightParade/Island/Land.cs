@@ -38,7 +38,7 @@ internal sealed class Land
     /// <summary>Call it last, because water lets one see what is behind it.</summary>
     public void Pour(Canvas canvas, ProjectGame w) 
     {
-        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea));
+        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea), rings => Hounds.Shoal.Stir(w, rings));
         Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w));
     }
 
@@ -50,7 +50,7 @@ internal sealed class Land
         return h - 1;
     }
 
-    private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.27f, .29f, .325f), new(.062f, .060f, .064f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
+    private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.27f, .29f, .325f), new(.058f, .062f, .046f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
 
     /// <summary>The colour of a season at a point. The regions flow into each other where they meet.</summary>
     private static Vector3 Of(Vector3[] colors, Vector3 p)
@@ -64,7 +64,8 @@ internal sealed class Land
     {
         float road = Math.Clamp((Ahead.Off(p.X, p.Z) - .3f) / 1.6f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9);
         var c = Of(Grass, p);
-        c = Vector3.Lerp(new Vector3(.16f, .16f, .165f) * (Coast.Bay.Off(p.X, p.Z) < 120 ? .5f : 1), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
+        // The rock of the dark mountain once ran like honey, and is as black as a burnt pot.
+        float burnt = Math.Clamp((430 - Far(p, Isle.Middle)) / 110, 0, 1); c = Vector3.Lerp(new Vector3(.16f, .16f, .165f) * (Coast.Bay.Off(p.X, p.Z) < 120 ? .5f : 1 - .56f * burnt), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
         // The shore: no line, but tongues of gravel and moss that reach to the water, and black wet stones below them.
         float up = p.Y - Isle.Sea, tongue = SeededNoise.Value(new Vector2(p.X / 11, p.Z / 11), 34), grit = SeededNoise.Value(new Vector2(p.X / 2.3f, p.Z / 2.3f), 35); float cliff = Coast.Bay.Off(p.X, p.Z) < 120 ? 1 - Coast.Bay.At(p.X, p.Z) : 0; var shore = Vector3.Lerp(new(.17f, .165f, .15f), new(.33f, .30f, .245f), .7f * tongue + .3f * grit) * (1 - .62f * cliff);
         c = Vector3.Lerp(shore, c, Math.Clamp((up - .3f - 2.1f * tongue - .5f * grit) / 1.1f, 0, 1)); c *= .42f + .58f * Math.Clamp((up - .15f - .35f * grit) / .5f, 0, 1);
