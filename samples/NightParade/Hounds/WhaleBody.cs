@@ -160,6 +160,33 @@ internal static class WhaleBody
         return heap.Done();
     }
 
+    /// <summary>What the village set up of her on land: the jaw as a gate and the ribs as a way. X is across the way, Z along it, and the land says how high each foot stands.</summary>
+    public static Mesh Raised(Func<float, float, float> land, float detail)
+    {
+        var heap = new Heap(); Vector4 Bone(float age) => new(.25f, age, 0, 1); int S(int n) => Math.Max(4, (int)(n * detail)); int each = Math.Max(2, (int)(5 * detail));
+        foreach (int s in (int[])[-1, 1])
+        {
+            const float z = Jaws; float y = land(s * 1.6f, z); heap.Tube([V(s * 1.50f, y - .5f, z), V(s * 1.72f, y + .7f, z - .02f), V(s * 1.74f, y + 1.9f, z - .05f), V(s * 1.42f, y + 3.1f, z - .04f), V(s * .84f, y + 3.98f, z), V(s * .13f, y + 4.42f, z + .04f)], t => .195f - .085f * t + .05f * Pow(Max(0, .35f - t) / .35f, 2), Bone(.75f), S(18), each, .72f);
+            for (int k = 0; k < Pairs; k++)
+            {
+                float at = First + k * Apart + .10f * (Craft.Roll(k * 2 + s, 90) - .5f), big = 1 - .05f * Abs(k - 2) - .06f * Craft.Roll(k * 3 + s, 91), foot = land(s * 1.6f, at), end = k == 4 && s < 0 ? .62f : 1;
+                Vector3 On(float q) { q *= end; float a = q * 2.05f; return V(s * (1.52f + .26f * Sin(a * 1.25f) - 1.42f * big * Pow(q, 2.3f)), foot - .45f + 3.25f * big * Sin(MathF.Min(1.5f, a * .80f)), at + .22f * q * q + .05f * Sin(k * 2.1f + s) * q); }
+                heap.Tube([.. Enumerable.Range(0, 9).Select(i => On(i / 8f))], v => .088f + .030f * Sin(PI * Min(1, v * 1.2f)) - .045f * v, Bone(.45f + .45f * Craft.Roll(k * 2 + (s < 0 ? 1 : 0), 92)), S(12), Math.Max(1, (int)(3 * detail)), .60f);
+            }
+        }
+        return heap.Done();
+    }
+    public const float Jaws = 3.5f, First = 5.0f, Apart = 1.02f; public const int Pairs = 5;
+    /// <summary>One bone of the back, lying on its flat side: high enough to put a small house on it, or to sit.</summary>
+    public static Mesh Drum(float r, float high, float detail)
+    {
+        var heap = new Heap(); int S(int n) => Math.Max(6, (int)(n * detail)); var dye = new Vector4(.25f, .8f, 0, 1);
+        heap.Net(S(40), S(18), (u, v) => { var (s, k) = SinCos(u * Tau); float q = v < .5f ? 1 : 1 - (v - .5f) * 2, y = v < .5f ? v * 2 * high : high - .02f * Sin(PI * q); float wide = r * q * (1 - .13f * Sin(PI * Min(1, v * 2))) * (1 + .03f * Sin(u * Tau * 3 + 1)); return V(k * wide, y + .012f * Sin(q * 16) * (v > .5f ? q : 0), s * wide); }, (_, _, _) => dye, (u, v) => new(u * 3, v * 2));
+        foreach (int s in (int[])[-1, 1]) heap.Tube([V(s * r * .7f, high * .55f, 0), V(s * r * 1.5f, high * .52f, .05f), V(s * r * 2.15f, high * .42f, .12f)], v => .105f * (1 + .35f * v), dye, S(10), Math.Max(1, (int)(3 * detail)), 1.6f);
+        return heap.Done();
+    }
+    public static Batch Laid(Mesh mesh, Matrix4x4 at, string id) => new(mesh, [new(at, default)]) { Id = id, ShadowCascades = 0b0011, StaticTransforms = true };
+
     /// <summary>The eyes are always there.</summary>
     private static Mesh Eyes(float detail)
     {
@@ -176,17 +203,22 @@ internal static class WhaleBody
     // ---------------------------------------------------------------- the picture
 
     /// <summary>One whale in the scene. Beat is how often the tail has gone up and down, bend how it arches its back, flesh from 0 (bones in the rain) to 1.</summary>
-    public static void Draw(Scene scene, Vector3 eye, Matrix4x4 at, float beat, float force, float bend, float flesh, string id, float rain = 1)
+    public static void Draw(Scene scene, Vector3 eye, Matrix4x4 at, float beat, float force, float bend, float flesh, string id)
     {
-        var (skin, film, bones, eyes) = Vector3.Distance(at.Translation, eye) < 45 ? Near.Value : Afar.Value; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh);
+        var (skin, _, bones, eyes) = Vector3.Distance(at.Translation, eye) < 45 ? Near.Value : Afar.Value; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh);
         bool whole = flesh >= .995f; if (!whole) scene.Batches.Add(new(bones, [new(at, own)]) { Id = id + "-bones", ShadowCascades = 1 }); scene.Batches.Add(new(eyes, [new(at, own)]) { Id = id + "-eyes", Passes = RenderPass.Color });
         if (flesh > .01f) scene.Batches.Add(new(skin, [new(at, own)]) { Id = id + "-skin", ShadowCascades = 1 });
-        if (rain > .02f && !whole) scene.Batches.Add(new(film, [new(at, own with { W = 2 + rain * (1 - flesh) })]) { Id = id + "-film", Passes = RenderPass.Transparent });
+    }
+    /// <summary>The rain on a back that is not there. It belongs into the scene after the water, which would hide it.</summary>
+    public static void Rain(Scene scene, Vector3 eye, Matrix4x4 at, float beat, float force, float bend, float flesh, string id, float rain)
+    {
+        if (rain < .02f || flesh >= .995f) return; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh); var film = (Vector3.Distance(at.Translation, eye) < 45 ? Near.Value : Afar.Value).Film;
+        scene.Batches.Add(new(film, [new(at, own with { W = 2 + rain * (1 - flesh) })]) { Id = id + "-film", Passes = RenderPass.Transparent });
     }
 
     public static void Shows()
     {
-        void Add(string name, float flesh, float turn, float size) => Show.Add(name, c => { if (Ahead()) Draw(c.Scene, c.Eye, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(0, 2 * size, 0), c.Time * .12f, .5f, 0, flesh, "whale"); });
+        void Add(string name, float flesh, float turn, float size) => Show.Add(name, c => { if (!Ahead()) return; var at = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(0, 2 * size, 0); Draw(c.Scene, c.Eye, at, c.Time * .12f, .5f, 0, flesh, "whale"); Rain(c.Scene, c.Eye, at, c.Time * .12f, .5f, 0, flesh, "whale", 1); });
         Add("whale", 1, 1.2f, .3f); Add("whale-bones", 0, 1.2f, .3f); Add("whale-rain", 0, 1.2f, .3f); Add("whale-half", .45f, 1.2f, .3f); Add("whale-big", 1, 1.2f, 1);
     }
 }

@@ -30,7 +30,7 @@ public sealed partial class ProjectGame
     internal Place? Arrived { get; private set; }
     internal long ArrivedAt { get; private set; }
     /// <summary>Whether something kneels and waits for its ending.</summary>
-    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Pass.Winter.Asks(this);
+    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Pass.Winter.Asks(this) || Hounds.WhaleShrine.Asks(this);
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
     private int _stage;
@@ -82,7 +82,7 @@ public sealed partial class ProjectGame
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
+        Pass.Wolves.Step(this); Hounds.WhaleShrine.Step(this); Pass.Tunnel.Step(this); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
@@ -122,7 +122,7 @@ public sealed partial class ProjectGame
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Remains.Handles(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
-        foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
+        foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h); foreach (var h in Hounds.WhaleShrine.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)

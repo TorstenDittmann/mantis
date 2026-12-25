@@ -6,10 +6,10 @@ void surface(inout Surface s, SurfaceInput i) {
         float crust = i.color.y, pale = i.color.z;
         if (flesh > 1.5) {
             // Where there is no flesh, the rain runs over something that one does not see.
-            float much = flesh - 2., down = p.y < 0. ? -1. : 1., run = noise2(vec2(p.x * 7., p.y * 1.4 - i.time * 1.9 * down)), thin = noise2(vec2(p.x * 23., p.y * 2.2 - i.time * 2.7 * down)), rim = pow(1. - abs(dot(n, i.view)), 2.);
+            float much = flesh - 2., down = p.y < 0. ? -1. : 1., run = noise2(vec2(p.x * 10., p.y * 1.1 - i.time * 1.9 * down)), thin = noise2(vec2(p.x * 31., p.y * 1.8 - i.time * 2.7 * down)), rim = pow(1. - abs(dot(n, i.view)), 2.);
             vec2 cell = floor(p * 9.); float beat = floor(i.time * 9. + 7. * noise2(cell * 3.1)); float drop_ = smoothstep(.74, .80, noise2(cell * 1.7 + beat * 5.17)) * smoothstep(.45, .1, length(fract(p * 9.) - .5)) * smoothstep(.1, .6, n.y);
-            float wet = max(drop_, smoothstep(.62, .74, run * .55 + thin * .45 + .12 * rim) * smoothstep(-.6, .2, n.y + rim)) * .75 + .16 * rim; wet *= much * smoothstep(-11.95, -11.70, i.position.y);
-            if (wet < .02) discard; s.baseColor = vec3(.55, .62, .68); s.roughness = .08; s.normal = n; s.alpha = clamp(wet, 0., .85); s.occlusion = 1.; return;
+            float wet = max(drop_, smoothstep(.50, .84, run * .55 + thin * .45 + .12 * rim) * smoothstep(-.6, .2, n.y + rim)) * .95 + .26 * rim; wet *= much * smoothstep(-11.95, -11.70, i.position.y);
+            if (wet < .02) discard; s.baseColor = vec3(.80, .86, .90); s.roughness = .12; s.normal = n; s.alpha = clamp(wet, 0., .85); s.occlusion = 1.; return;
         }
         float wide = cloud(p * 1.1), fine = noise2(p * 26.), grain_ = noise2(p * 90.);
         c = mix(vec3(.013, .014, .017), vec3(.036, .037, .041), wide); c = mix(c, vec3(.34, .33, .31) * (.8 + .4 * wide), pale * .85);
@@ -22,9 +22,9 @@ void surface(inout Surface s, SurfaceInput i) {
         // Round the eye the skin lies in folds.
         s.emissive = vec3(0.);
     } else if (kind < .37) {
-        float age = i.color.y, big = cloud(p * 3.1), pores = noise2(p * 60.), long_ = noise2(vec2(p.x * 9., p.y * 46.));
-        c = mix(vec3(.40, .36, .28), vec3(.62, .58, .49), big) * (.72 + .3 * long_); c = mix(c, vec3(.20, .16, .10), smoothstep(.5, .85, age * .6 + big * .55) * .7);
-        c = mix(c, vec3(.050, .075, .030), smoothstep(.50, .74, noise2(p * 2.3 + age * 9.) + .22 * n.y) * .75); c *= mix(.72, 1., smoothstep(.20, .45, pores)); rough = .42 + .3 * pores; shade = .85;
+        float age = i.color.y, big = cloud(p * 3.1), pores = .5 * noise2(p * 60.) + .5 * noise2(p * 140.), long_ = noise2(vec2(p.x * 9., p.y * 46.));
+        c = mix(vec3(.50, .46, .37), vec3(.74, .70, .60), big) * (.72 + .3 * long_); c = mix(c, vec3(.20, .16, .10), smoothstep(.45, .95, age * .6 + big * .55) * .45);
+        c = mix(c, vec3(.050, .075, .030), smoothstep(.50, .74, noise2(p * 2.3 + age * 9.) + .22 * n.y) * .75); c *= mix(.80, 1., smoothstep(.22, .62, pores)); rough = .42 + .3 * pores; shade = .85;
     } else if (kind < .62) {
         c = mix(vec3(.030, .028, .026), vec3(.12, .10, .075), smoothstep(.5, 1., i.color.y)) * (.6 + .8 * noise2(vec2(p.x * 160., p.y * 5.))); rough = .45; s.translucency = c * .5;
     } else if (kind < .82) {

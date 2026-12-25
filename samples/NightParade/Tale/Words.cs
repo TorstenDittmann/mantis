@@ -100,7 +100,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>The three endings, side by side, and none of them first.</summary>
     private float Ends(float w, float l)
     {
-        (string Do, string Then)[] all = Pass.Winter.Choices(game) ?? game.Running?.Choices(game) ?? [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
+        (string Do, string Then)[] all = Pass.Winter.Choices(game) ?? Hounds.WhaleShrine.Choices(game) ?? game.Running?.Choices(game) ?? [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
         bool small_ = all.All(a => a.Then == ""); float each = 118, top = l - (small_ ? 25 : 37), x = w / 2 - each * all.Length / 2; _ink.Pool(w / 2, top + 11, each * 1.9f, 34, .5f);
         foreach (var (act, then) in all)
         {
