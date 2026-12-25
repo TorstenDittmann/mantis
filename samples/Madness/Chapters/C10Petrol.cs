@@ -13,6 +13,12 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     public override Beat[] Beats { get; } = [new("smell", new(0, 0, -18), 0, Smell, "petrol.smell"), new("room", new(-20, 0, -40), -MathF.PI / 2, Room, "petrol.room"), new("tower", new(-26, 0, -72), 0, Hall, "petrol.found")];
     public override Place[] Places() { var tower = new RoundTower(); return [_camp = new(tower), tower, new Finds(new Finds.Left(Laid.Pockets, new(-23.7f, 0, -37.7f), -.6f)), new Papers(new Papers.Left(Paper.Way, CubeCamp.Sketch, .5f))]; }
     private CubeCamp _camp = null!; private Dweller? _home; private static Petrol Me(World w) => (Petrol)w.Chapter;
+    /// <summary>The dog under the cloth and one of its keepers, by the light that falls into the tower.</summary>
+    public override void Rehearse(World world)
+    {
+        if (world.Beat.Name != "tower") return; world.Hero.Place(world, Tower + new Vector3(0, .1f, 12), 0); var at = Tower + new Vector3(0, .5f, 8);
+        world.Bring(new Dog("rehearsed", world.Level.Floor(at))); ((OldOne)world.Bring(new OldOne("rehearsed-too", world.Level.Floor(at + new Vector3(2, 0, 0))))).Act("frozen");
+    }
     public override void Set(World world)
     {
         _home = null; _keepers.Clear(); _mourns = null; world.Arms.Give(Weapon.Revolver, 16); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 3); world.Hero.Lit = true; world.Hero.Held = "torch";
