@@ -21,6 +21,7 @@ internal partial class Walk
             // The hand on the side of the rope runs along it.
             var (at, way) = rail.Near(hero.Feet + new Vector3(0, 1, 0)); var ahead = hero.Forward with { Y = 0 }; if (Vector3.Dot(way, ahead) < 0) way = -way; var side = Limbs.Local(world, at - hero.Eye).X < 0; float pull = .52f + .10f * MathF.Sin(hero.Feel.Stride * MathF.PI); Lifts = at + way * pull + new Vector3(0, .32f, 0); limbs.GripWorld(world, side, Lifts, way, new(0, 1, 0), quick: 2);
         }
+        if (_pull is { Held: true } him) Drags(world, him.Man, him.Digs);
         if (hero.Carries is { } load)
         {
             if (load.Sort.Heavy)
@@ -48,9 +49,7 @@ internal partial class Walk
         // A man is taken by the arm, and pulled.
         if (handle?.Grip == "pull" && Friend(world, handle.At) is { } friend)
         {
-            // By the arm on the side of this hand, a little below the shoulder. Beyond an arm's length the hand waits for the legs.
-            var side = Vector3.Cross(hero.Forward, Vector3.UnitY) * m; (Vector3 Shoulder, Vector3 Elbow)? near = null; foreach (bool right in (ReadOnlySpan<bool>)[true, false]) if (friend.Arm(1, right) is { } arm_ && (near is not { } was || Vector3.Dot(arm_.Shoulder - was.Shoulder, side) > 0)) near = arm_;
-            if (near is { } his) { var down = Vector3.Normalize(his.Elbow - his.Shoulder); var on = Vector3.Lerp(his.Shoulder, his.Elbow, .42f); var out_ = Vector3.Normalize(hero.Eye - on + side * .5f); var hold = on + out_ * .055f + (Vector3.UnitY - hero.Forward) * (.035f * MathF.Max(0, MathF.Sin(t))); var to = hold - hero.Eye; float off = to.Length(); if (off > .80f) hold = hero.Eye + to * (.80f / off); hero.Limbs.GripWorld(world, left, hold, -down, out_, "wrap", 2.2f); return; }
+            if (Clasps(world, left, friend, t)) return;
         }
         switch (handle?.Grip)
         {
@@ -62,6 +61,25 @@ internal partial class Walk
             case "take": hero.Limbs.Reach(left, way, new(-.35f * m, -.15f, -.9f), new(.75f * m, .6f, 0), "cup", 1.5f); break;
             default: way += new Vector3(MathF.Sin(t) * .008f, MathF.Cos(t * .7f) * .008f, 0); hero.Limbs.Reach(left, way, new(-.25f * m, .15f, -1), new(.45f * m, .85f, .1f), handle?.Fine == true ? "pinch" : "palm", 1.5f); break;
         }
+    }
+
+    /// <summary>Take a man by the arm.</summary>
+    private static bool Clasps(World world, bool left, Person friend, float t)
+    {
+        var hero = world.Hero; float m = left ? -1 : 1;
+        // By the arm on the side of this hand, a little below the shoulder. Beyond an arm's length the hand waits for the legs.
+        var side = Vector3.Cross(hero.Forward, Vector3.UnitY) * m; (Vector3 Shoulder, Vector3 Elbow)? near = null; foreach (bool right in (ReadOnlySpan<bool>)[true, false]) if (friend.Arm(1, right) is { } arm_ && (near is not { } was || Vector3.Dot(arm_.Shoulder - was.Shoulder, side) > 0)) near = arm_;
+        if (near is { } his) { var down = Vector3.Normalize(his.Elbow - his.Shoulder); var on = Vector3.Lerp(his.Shoulder, his.Elbow, .42f); var out_ = Vector3.Normalize(hero.Eye - on + side * .5f); var hold = on + out_ * .055f + (Vector3.UnitY - hero.Forward) * (.035f * MathF.Max(0, MathF.Sin(t))); var to = hold - hero.Eye; float off = to.Length(); if (off > .80f) hold = hero.Eye + to * (.80f / off); hero.Limbs.GripWorld(world, left, hold, -down, out_, "wrap", 2.2f); return true; }
+        return false;
+    }
+
+    /// <summary>The left fist in the cloth of his shoulder. It pulls harder while he digs his heels in.</summary>
+    private static void Drags(World world, Person friend, int digs)
+    {
+        var hero = world.Hero; var right = Vector3.Cross(hero.Forward, Vector3.UnitY); if (friend.Arm(1, true) is not { } a || friend.Arm(1, false) is not { } b) return; var (near, other) = Vector3.Dot(a.Shoulder - b.Shoulder, right) > 0 ? (a.Shoulder, b.Shoulder) : (b.Shoulder, a.Shoulder);
+        // On the round of the shoulder, on the side of the player, where the eyes see it.
+        var toMe = Vector3.Normalize((hero.Eye - near) with { Y = 0 }); var at = near + Vector3.Normalize(near - other) * .015f + toMe * .075f + new Vector3(0, .055f, 0); if (digs > 0) at += toMe * (.03f * MathF.Sin(digs / 40f * MathF.PI));
+        hero.Limbs.Hold(world, true, at, -toMe + right * .25f + new Vector3(0, .25f, 0), new Vector3(0, .9f, 0) + toMe * .45f, "wrap", 2.2f);
     }
 
     private static Person? Friend(World world, Vector3 at) { foreach (var being in world.Beings) if (being is Person { Dead: false } man && Vector3.Distance(man.Feet with { Y = at.Y }, at) < .9f && MathF.Abs(man.Feet.Y - at.Y) < 2.2f) return man; return null; }
