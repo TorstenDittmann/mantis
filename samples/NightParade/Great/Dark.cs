@@ -18,7 +18,7 @@ internal sealed partial class Ape
     /// <summary>When it last moved up there, and where needles fall now.</summary>
     internal (long Tick, Vector3 At)? Shed { get; private set; }
     /// <summary>It looks at you out of the tree, just before it comes or throws.</summary>
-    internal bool Wakes => Dark && Lift > 2 && (Mood == Mood.Attack && Ticks < Wind(Blow!) || Mood == Mood.Perch && (_game.Fire ? Ticks % 104 is > 20 and < 76 : _moves == 0 && Ticks > _sit - 40));
+    internal bool Wakes => Lift > 1.2f && (Hunts && Mood == Mood.Perch && Hunter.Lamp is { Lit: true, Yours: true } && Far(Feet, Hunter.Feet) < (Holds ? 26 : 13) && (_comes > 0 || _stare > 6 || Ticks % 150 is > 20 and < 105) || Dark && Lift > 2 && (Mood == Mood.Attack && Ticks < Wind(Blow!) || Mood == Mood.Perch && (_game.Fire ? Ticks % 104 is > 20 and < 76 : _moves == 0 && Ticks > _sit - 40)));
     private bool _carries;
     private int _sit, _moves, _ground;
     /// <summary>What it has lost since it came down. A few good cuts, and it goes up again.</summary>
@@ -30,9 +30,16 @@ internal sealed partial class Ape
     internal Vector3? Nest => Turned && _nest != default ? _nest : null;
 
     /// <summary>Where it can sit: high at the trunks that stand round the den, on the side of the fire.</summary>
-    internal static (bool Cedar, Vector3 At)[] Seats => _seats ??= [.. Enumerable.Range(-2, 5).SelectMany(i => Enumerable.Range(-2, 5).SelectMany(k => Ground.In((int)MathF.Floor(Valley.Den.X / 16) + i, (int)MathF.Floor(Valley.Den.Z / 16) + k).Pillars))
+    internal static (bool Open, Vector3 At)[] Seats => _seats ??= [.. Enumerable.Range(-2, 5).SelectMany(i => Enumerable.Range(-2, 5).SelectMany(k => Ground.In((int)MathF.Floor(Valley.Den.X / 16) + i, (int)MathF.Floor(Valley.Den.Z / 16) + k).Pillars))
         .Where(p => p.Kind == Pillar.Trunk && p.Radius > .24f && Far(p.Foot, Valley.Den) is > Valley.DenRadius + 1 and < Valley.DenRadius + 11).OrderBy(p => Far(p.Foot, Valley.Den)).ThenBy(p => p.Foot.X).Take(14)
-        .Select(p => (p.Height > 16, p.Foot + Scale(Unit(Flat(Valley.Den - p.Foot)), p.Radius + .4f) + new Vector3(0, 4.9f + 1.5f * SeededNoise.At(p.Seed & 1023, 6), 0)))];
+        .Select(p => { var at = p.Foot + Scale(Unit(Flat(Valley.Den - p.Foot)), p.Radius + .4f) + new Vector3(0, 4.9f + 1.5f * SeededNoise.At(p.Seed & 1023, 6), 0); return (p.Height > 16 && Clear(at), at); })];
+    // From the middle of the den one sees this bough: no stone, no trunk and no maple's crown is before it.
+    private static bool Clear(Vector3 at)
+    {
+        var eye = Valley.Den + new Vector3(0, 1.6f, 0); if (Ground.Hidden(eye, at)) return false; float far = Far(eye, at);
+        for (float s = 3; s < far; s += 2) foreach (var p in Ground.Around(Mix(eye, at, s / far))) if (p.Kind == Pillar.Trunk && p.Height <= 16 && Ground.SegmentFar(p.Foot, eye, at) < 2.4f) return false;
+        return true;
+    }
     private static (bool, Vector3)[]? _seats;
 
     /// <summary>The fire is out. It takes the dog, unless it fears dogs, and is gone.</summary>
@@ -47,10 +54,11 @@ internal sealed partial class Ape
     private void Shift()
     {
         (_bled, _fell) = (0, false); var from = Feet + new Vector3(0, Lift, 0); Vector3 best = default; float most = float.MinValue;
-        foreach (var (cedar, seat) in Seats)
+        bool any = Seats.Any(s => s.Open);
+        foreach (var (open, seat) in Seats)
         {
-            // A maple is all twigs up there. The dog needs a trunk.
-            if (_carries && !cedar) continue;
+            // The dog lies where you can see it, at a trunk and not in the twigs of a maple.
+            if (_carries && any && !open) continue;
             float away = Far(seat, Hunter.Feet); if (Far(seat, from) < 3 || away < 6) continue;
             // It likes to sit where you do not look, and not too far.
             float good = _random.Value() * .9f - .8f * Dot(Unit(Flat(seat - Hunter.Feet)), Hunter.Ahead) - MathF.Abs(away - 13) * .09f; if (good > most) (most, best) = (good, seat);
