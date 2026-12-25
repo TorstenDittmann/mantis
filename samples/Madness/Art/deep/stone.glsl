@@ -30,6 +30,8 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // Where a thing is worn, the stone is lighter, and dirt sits in the joints.
     float edge = smoothstep(.5, .8, light) * (1. - smoothstep(.88, .99, light));
+    // From afar the worn line is thinner than a pixel and would be drawn as dashes, so it goes.
+    edge *= 1. - smoothstep(.12, .45, fwidth(light));
     color *= 1. + .3 * edge * high;
     color *= mix(.3, 1., smoothstep(.15, .85, light + .2 * (high - .5)));
 
