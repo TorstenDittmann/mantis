@@ -69,7 +69,8 @@ internal sealed partial class Person : Being
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Studio.Grey) base.Draw(scene, world, sight); else Show(scene, world, sight); if (!Lit || !_shone || !Up) return; var at = At(sight.Blend) + new Vector3(0, 1.25f, 0); var to = Vector3.Lerp(_beamWas, _beam, sight.Blend); var way = Vector3.Normalize(to - at); sight.Lights.Add(LocalLight.Spot(at + way * .35f, new Vector3(1, .84f, .62f) * 45, 36, way, .14f, .50f, shadows: true));
+        if (Studio.Grey) base.Draw(scene, world, sight); else Show(scene, world, sight); if (!Lit || !_shone || !Up) return; var at = At(sight.Blend) + new Vector3(0, 1.25f, 0); var to = Vector3.Lerp(_beamWas, _beam, sight.Blend); var way = Vector3.Normalize(to - at); var eye = sight.Eye - at; float along = Vector3.Dot(eye, way), wide = (eye - way * along).Length(), burns = along > -.2f ? Math.Clamp(1.4f - wide / (.6f + .5f * MathF.Max(0, along)), 0, 1) * Math.Clamp((4.5f - along) / 3, 0, 1) : 0; // Whoever stands right in the beam is not to have white hands.
+        sight.Lights.Add(LocalLight.Spot(at + way * .35f, new Vector3(1, .84f, .62f) * (45 * (1 - .88f * burns)), 36, way, .14f, .50f, shadows: true));
     }
 
     // ---- His body, which only the picture needs
