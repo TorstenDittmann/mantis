@@ -184,6 +184,6 @@ internal sealed partial class Person
     /// <summary>A short word in a fight. The words are in Story/Lines/Calls.cs. Nobody talks over the story, and nobody chatters.</summary>
     public void Call(World world, string what, bool always = false)
     {
-        if (!always && (world.Tick - _called < 420 || Nerve < .15f) || Calls.Of(Id, what, (int)(Own(world.Tick) * 97)) is not { } line) return; _called = world.Tick; if (world.Talk.Now == null) world.Speak(line); else world.Say("call", Head, default, 1, Id, line.Id);
+        if (!always && (world.Tick - _called < 420 || Nerve < .15f) || Calls.Of(Id, what, (int)(Own(world.Tick) * 97)) is not { } line || what == "killed" && !world.Talk.Hushed) return; _called = world.Tick; if (world.Talk is { Now: null, Hushed: true }) world.Speak(line); else world.Say("call", Head, default, 1, Id, line.Id);
     }
 }

@@ -23,7 +23,7 @@ internal static class Script
         new("print:drill", 3, Lines02.Charge, "charge"), new("print:ridges", 85, Lines02.Bridge), new("print:slab", 3, Lines02.Lake),
         new("cave:boring", 4, Lines03.Whistle),
         new("night:haul", 16, Lines04.Heavy), new("night:haul", 34, Lines04.Moved), new("night:walls", 14, Lines04.Looking), new("night:storm", 4, Lines04.Fewer),
-        new("graves:traces", 30, Lines06.Prints), new("pass:climb", 12, Lines07.Poem), new("pass:gap", 16, Lines07.Weight), new("pass:city", 30, Lines07.River),
+        new("graves:traces", 30, Lines06.Prints), new("pass:climb", 12, Lines07.Poem), new("pass:gap", 16, Lines07.Weight), new("pass:city", 75, Lines07.River),
         new("city:down", 16, Lines08.Steps), new("city:alleys", 12, Lines08.Below), new("city:arch", 2, Lines08.Two),
         new("walls:rebellion", 4, Lines09.Graves), new("walls:map", 2, Lines09.Shunned), new("petrol:room", 8, Lines10.Tin),
         new("chase:run", 7, Lines13.Hurt), new("last:engine", 14, Lines14.Hurry),
@@ -66,7 +66,10 @@ internal sealed class Asides
             if (aside.Beat == here && _since > aside.After * 60 && (aside.Goal == null || world.Goal?.Handle == aside.Goal) && !talk.Told(aside.Line.Id) && talk.Murmur(aside.Line)) return;
         if (world.Role is not Walk || _bark > 0) return;
         _still = System.Numerics.Vector3.DistanceSquared(_at, world.Hero.Feet) > 1 ? 0 : _still + 1; if (_still == 0) _at = world.Hero.Feet;
-        if (world.Needs.Warmth < .35f) Say(Script.Cold); else if (_still > 1500) { _still = 0; Say(Script.Idle); }
+        if (world.Needs.Warmth < .35f) Say(Script.Cold); else if (_still > 1500) { _still = 0; if (!Waits()) Say(Script.Idle); }
+
+        // Whoever hides or lies in wait knows why he stands still.
+        bool Waits() => here == "petrol:keepers" || world.Chapter.Number is 12 or 13 && !world.Hero.Lit;
 
         // One of those who are near enough to be heard, and not the same words twice in a row.
         void Say(Line[] lines)
