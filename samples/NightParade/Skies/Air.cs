@@ -11,7 +11,7 @@ internal sealed class Air
     public const float Far = 3200;
     // The whole island, a point for each five metres.
     private const float Spacing = 5; private const int Side = 544;
-    internal static readonly Lazy<Heaven> Made = new(() => new(Heaven.Lay(Heights(), new(Isle.Middle.X - Spacing * Side / 2, Isle.Middle.Z - Spacing * Side / 2), Spacing, Side, Isle.Sea)));
+    private static readonly Lazy<Heaven> Made = new(() => new(Heaven.Lay(Heights(), new(Isle.Middle.X - Spacing * Side / 2, Isle.Middle.Z - Spacing * Side / 2), Spacing, Side, Isle.Sea)));
 
     /// <summary>Whether one lights a lantern now.</summary>
     public static bool Dark(ProjectGame w) => w.Hour is < 6.1f or > 18f;

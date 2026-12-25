@@ -36,9 +36,6 @@ internal static class Momiji
         new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Opens = true, Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]), Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]), Stand(-14, 16.5f, -.35f)),
     ]);
 
-    /// <summary>Two sides of each house, for whoever sees the village from far off: the middle of a wall at the height of a window, half its length, and the way out.</summary>
-    public static readonly Lazy<(int House, Vector3 At, Vector3 Along, Vector3 Out)[]> Walls = new(() => [.. Rows.Value.SelectMany(l => ((int[])[1, -1]).Select(s => { var a = l.At.On(0, 1.5f, s * l.House.Z); return (l.House.Seed, a, l.At.On(l.House.X, 1.5f, s * l.House.Z) - a, Vector3.Normalize(l.At.On(0, 1.5f, s * (l.House.Z + 1)) - a)); }))]);
-
     /// <summary>The teahouse, with the room above it that is yours.</summary>
     public static (Townhouse House, Homestead At) Tea { get { var lot = Rows.Value.First(l => l.House.Loft); return (lot.House, lot.At); } }
 
