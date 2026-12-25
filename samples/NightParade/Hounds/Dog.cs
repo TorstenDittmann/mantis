@@ -47,6 +47,8 @@ internal sealed class Dog(ProjectGame game)
     public Vector3? Goes => _visit?.At;
     /// <summary>It goes with somebody else, as it goes with you. Nobody there any more means that it is out of sight, and gone with them.</summary>
     public Func<(Vector3 Feet, Vector3 Ahead)?>? Lent;
+    /// <summary>It sits in something that carries it, and looks at something. Whoever moves that says in each step where it is, before the dog moves.</summary>
+    public (Vector3 At, Vector3 Face)? Rides;
     private readonly Amble _amble = new(game);
     /// <summary>What it does about something in the wood beside the road, for tests: "point", "track", "wait" or null.</summary>
     internal string? Notices => _amble.Act;
@@ -217,6 +219,7 @@ internal sealed class Dog(ProjectGame game)
                 if (Ticks > 420) Go(foe != null ? Dogs.Fight : Dogs.Heel);
                 break;
         }
+        if (Rides is { } seat) { if (Mood is Dogs.Sit or Dogs.Heel or Dogs.Lead or Dogs.Point) { Go(Dogs.Sit); Feet = seat.At; Ahead = Turn(Ahead, Unit(Flat(seat.Face - Feet)), .06f); (_speed, _pace, Eye) = (0, 0, seat.Face); Show(); return; } Rides = null; }
         if (_flies > 0) { Fly(); return; } if (_lands > 0) { _lands--; want = 0; }
         // Out of the water, it stops and shakes itself, as every dog does beside the one person who is dry.
         if (MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) < 1.6f) _wet = true; else if (_wet && MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) > 5 && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point)) { _wet = false; _shakes = 92; }
@@ -330,6 +333,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Lost: act = "lost"; break;
             case Dogs.Above: (act, since) = !stands ? (null, since) : Treed ? ("tree", _up % 210) : Knows ? ("growl", since) : _hark > 25 ? ("harks", since) : (null, since); watch = Knows ? Eye : null; break;
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
+            case Dogs.Sit when Rides is { } seat: (act, watch) = ("sit", seat.Face); break;
             case Dogs.Sit when _visit is { } v && _onward.Asks: act = stands ? "come" : null; watch = stands ? face : null; break;
             case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Naps ? "sleep" : Lies ? "lie" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
             case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
@@ -345,7 +349,7 @@ internal sealed class Dog(ProjectGame game)
         Shows = Math.Clamp(Shows + (Mood == Dogs.Bars || Mood == Dogs.Above && Knows ? .025f : -.02f), 0, 1);
         if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
         if (_flies > 0) (act, since, watch) = (_high > 0 ? "drops" : "thrown", _long - _flies, null); else if (_lands > 0) (act, since, watch) = ("lands", Down - _lands, null);
-        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => _flies > 0 ? Ground.On(p) + new Vector3(0, Feet.Y - Ground.On(Feet).Y, 0) : Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
+        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Rides != null ? p with { Y = Feet.Y } : _flies > 0 ? Ground.On(p) + new Vector3(0, Feet.Y - Ground.On(Feet).Y, 0) : Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
     }
 
     /// <summary>Where it was against the beast when its teeth closed. From there it wheels round to the heel, and the beast turns after it.</summary>
