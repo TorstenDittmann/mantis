@@ -37,7 +37,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
             vec2 deck = d.xz / max(h, .006); vec2 lay = vec2(dot(deck, to), dot(deck, vec2(-to.y, to.x))); float calm = smoothstep(.02, .16, h);
             float big = bank(lay * vec2(.22, .10) + 3.1), rib = bank(lay * vec2(1.1, .28) + 7.7), toward = bank(lay * vec2(1.1, .28) + 7.7 + vec2(.22, 0.));
             float rim = 6.6 + 4. * (big - .45) + 3. * (rib - .45), in_ = rim - lay.x, roof = smoothstep(-.35, .9, in_) * below.w; float bulge = clamp(.5 + 2.4 * (rib - toward), 0., 1.);
-            vec3 slate = zenith.rgb * mix(1., .55 + .5 * big + .75 * (rib - .5) + .35 * bulge, calm); slate = mix(horizon.rgb * .55, slate, 1. - exp(-9. * h));
+            vec3 slate = zenith.rgb * mix(1., mix(.36 + .60 * (big - .35) + .10 * (rib - .5), .55 + .5 * big + .75 * (rib - .5) + .35 * bulge, open), calm); slate = mix(horizon.rgb * mix(.80, .55, open), slate, 1. - exp(-9. * h));
             slate += glow.rgb * (.30 * exp(-max(in_, 0.) * .42) * mix(.6, bulge * 1.5, calm) + .035 * exp(-max(in_, 0.) * .10)) * (.25 + .75 * pow(near, 3.));
             c = mix(c, slate, roof); hide *= 1. - roof;
         }

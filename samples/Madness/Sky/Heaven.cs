@@ -74,6 +74,10 @@ internal sealed class Heaven
             Ambient = mean * (day * (storm ? 1.02f : .80f)) + new Vector3(.0005f, .0006f, .0007f) * deep, SunIntensity = day * (storm ? .5f : .30f) * (1 - .8f * air.Lid), LocalLights = deep > .5f ? .7f : curtains ? 7f : .35f,
         };
 
+        // Mist that lies low: whatever is tall stands out of it. Lamps make rooms of light in it.
+        if (air.Mist > .02f && deep < .5f && scene.Atmosphere is { } haze) scene.Atmosphere = haze with { Height = air.Low > 0 ? 0 : haze.Height, Falloff = air.Low > 0 ? MathF.Pow(400f / 6, air.Low) / 400 : haze.Falloff, LocalLights = MathF.Max(haze.LocalLights, 5 * air.Mist) };
+        Smoke.Banks(scene, world, sight, gone);
+
         // For everybody's surface functions.
         var shared = Tools.Shared; scene.Globals = shared; float speed = Gale.Speed(air); var way = speed > .01f ? air.Wind / speed : new Vector2(1, 0);
         shared["sunward"] = new(toSun, sky.Open * (1 - deep)); shared["sunshine"] = new(sky.Sun * day, deep); shared["skylight"] = new(mean * day, Math.Clamp((-air.Cold - 2) / 30, 0, 1));
@@ -112,7 +116,7 @@ internal sealed class Heaven
         Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
         Glitter.Draw(scene, world, sight); Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
         Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0, world.Role is Fly ? 1.4f : 0, Still ? 1 : MathF.Min(2.6f, .8f / (1 - Kept(air)))); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
-        if (world.Air.Deep > .5f) Lamps.Few(world, sight, world.Settings.Detail == 0 ? 4 : 8); scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);
+        Smoke.Lamps(scene, world, sight); if (world.Air.Deep > .5f) Lamps.Few(world, sight, world.Settings.Detail == 0 ? 4 : 8); scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);
         static float detailShare(int detail) => detail == 0 ? .5f : 1;
     }
 
