@@ -113,6 +113,8 @@ internal sealed class Aftermath
         Capacity = count * 2, Bursts = [new(0, count * 2)], Lifetime = new(life * .35f, life), Spread = spread, Speed = new(speed * .05f, speed), Drag = 4.5f, Gravity = new(0, -.25f, 0), Size = new(size * .5f, size * 1.6f), SizeCurve = new(.5f, 1 + grow * .5f, 1 + grow * .8f, 1 + grow),
         Opacity = new(opacity * .8f, opacity * .5f, opacity * .2f, 0), StartColor = color, EndColor = color, Look = ParticleLook.Puff, Erosion = 1, Billows = 1.5f, Translucency = .8f, SoftDistance = .25f
     };
+    // Dust that is thrown: thin, drawn out along its way, so that many puffs become one cloud and none of them is a ball.
+    private static ParticleEffect Jet(ParticleEffect gas) => gas with { Billows = 1.1f, Stretch = .05f, SoftDistance = .12f };
     private static ParticleEffect Grains(int count, float size, Vector3 color, float speed, float spread, float floor, float life = .9f) => new()
     {
         Capacity = count, Bursts = [new(0, count)], Lifetime = new(life * .5f, life), Spread = spread, Speed = new(speed * .2f, speed), Drag = .8f, Size = new(size * .5f, size), Opacity = new(1, 1, 1, 0), StartColor = color, EndColor = color, Look = ParticleLook.Lit, Stretch = .018f,
@@ -128,8 +130,8 @@ internal sealed class Aftermath
             new(new() { Capacity = 8, Bursts = [new(0, 8)], Lifetime = new(.03f, .07f), Spread = .35f, Speed = new(1.5f * size, 13 * size), Drag = 9, Gravity = default, Size = new(.08f * size, .19f * size), SizeCurve = new(.6f, 1.3f, 1.7f, 2), Opacity = new(.9f, .7f, .3f, 0), StartColor = new(.5f), EndColor = new(.4f), Look = ParticleLook.Puff, Heat = new(1, .92f, .6f, 0), HeatColor = new(26, 17, 9), Erosion = .9f, Billows = 2.6f }),
             new(new() { Capacity = 16, Bursts = [new(0, 16)], Lifetime = new(.08f, .28f), Spread = .32f, Speed = new(5 * size, 24 * size), Drag = 3, Size = new(.006f, .013f), Opacity = new(1, 1, .7f, 0), StartColor = new(16, 9, 3.5f), EndColor = new(6, 1.4f, .2f), Stretch = .02f }),
             // No ball: a narrow jet that shoots ahead and tears, and thin shreds around it that stay longer.
-            new(Gas((int)(11 * size), .055f * size, 4.2f, new(.58f, .59f, .62f), .85f, 21 * size, .075f, .34f) with { Drag = 5.2f, Gravity = new(0, .5f, 0), Billows = 2.7f }),
-            new(Gas((int)(5 * size), .085f * size, 5.5f, new(.60f, .61f, .64f), 2.1f, 9 * size, .42f, .17f) with { Drag = 3.4f, Gravity = new(0, .45f, 0), Billows = 3.2f }),
+            new(Gas((int)(17 * size), .075f * size, 3.6f, new(.58f, .59f, .62f), .80f, 13 * size, .085f, .15f) with { Drag = 6.5f, Gravity = new(0, .5f, 0), Billows = 1.1f, Stretch = .035f }),
+            new(Gas((int)(7 * size), .12f * size, 5.5f, new(.60f, .61f, .64f), 2.1f, 5 * size, .38f, .06f) with { Drag = 3.4f, Gravity = new(0, .45f, 0), Billows = 1.2f, Stretch = .06f }),
         ],
         Light = new(new Vector3(46, 28, 13) * size, 18 * size, .085f, .55f, true)
     };
@@ -277,9 +279,9 @@ internal sealed class Aftermath
     private static ImpactEffect Powder(float size) => new()
     {
         Ribbons = new() { Count = 12, Lifetime = new(.25f, .6f), Speed = new(3 * size, 9 * size), Spread = .4f, Drag = 2, Length = .07f, Width = .045f, HeadColor = White, TailColor = White * .9f, Opacity = .7f, Look = ImpactLook.Smoke },
-        Particles = [new(Gas(16, .16f * size, 4, White, 1.7f, 7 * size, .45f, .75f)), new(Gas(8, .22f * size, 3, White, 1.1f, 2.2f, 1.3f, .55f)), new(Grains(90, .022f, White, 6.5f * size, .7f, float.NaN))],
+        Particles = [new(Jet(Gas(20, .10f * size, 4, White, 1.1f, 8 * size, .36f, .26f)) with { Gravity = new(0, -2.2f, 0) }), new(Jet(Gas(8, .14f * size, 4, White, 1.3f, 2.6f, 1.3f, .10f))), new(Grains(90, .022f, White, 6.5f * size, .7f, float.NaN))],
     };
-    private static readonly ImpactEffect Frost = new() { Particles = [new(Gas(9, .10f, 4, White, 1.2f, 3, .8f, .5f)), new(Grains(40, .010f, White, 2.6f, 1.1f, float.NaN))] };
+    private static readonly ImpactEffect Frost = new() { Particles = [new(Jet(Gas(9, .07f, 4, White, 1.0f, 3.4f, .8f, .16f))), new(Grains(40, .010f, White, 2.6f, 1.1f, float.NaN))] };
 
     private static readonly Mesh Chip = Shard(1, .7f, .45f), Sliver = Shard(3.2f, .28f, .18f);
     /// <summary>A crooked stone with eight corners.</summary>
@@ -294,10 +296,10 @@ internal sealed class Aftermath
     private static ImpactEffect Sift(float floor) => new() { Particles = [new(Grains(60, .017f, new(.80f, .84f, .92f), .55f, 1.5f, floor, 1.9f)), new(Gas(4, .26f, 1.6f, new(.80f, .84f, .92f), 1.3f, 1.2f, 1.5f, .4f) with { Gravity = new(0, -2.6f, 0) })] };
     private static ImpactEffect Chips(float floor) => EffectLibrary.Sparks(.45f, floor) with
     {
-        Particles = [new(Gas(12, .11f, 5, new(.40f, .39f, .38f), 1.6f, 5, .5f, .55f)), new(Grains(46, .012f, new(.20f, .19f, .19f), 6, .9f, floor)), .. EffectLibrary.Sparks(.4f, floor).Particles], Debris = Bits(Chip, 14, .030f, 6, floor, new(.16f, .155f, .15f, 1), new(.26f, .25f, .24f, 1), new(.10f, .10f, .105f, 1))
+        Particles = [new(Jet(Gas(14, .07f, 5, new(.40f, .39f, .38f), 1.5f, 6, .5f, .22f))), new(Grains(46, .012f, new(.20f, .19f, .19f), 6, .9f, floor)), .. EffectLibrary.Sparks(.4f, floor).Particles], Debris = Bits(Chip, 14, .030f, 6, floor, new(.16f, .155f, .15f, 1), new(.26f, .25f, .24f, 1), new(.10f, .10f, .105f, 1))
     };
-    private static ImpactEffect Splitter(float floor) => new() { Particles = [new(Gas(12, .13f, 4, White, 1.4f, 5, .6f, .6f)), new(Grains(80, .012f, new(.8f, .9f, 1), 7, 1, floor))], Debris = Bits(Chip, 16, .040f, 6, floor, new(.62f, .78f, .86f, 1), new(.78f, .88f, .93f, 1)) };
-    private static ImpactEffect Splinters(float floor) => new() { Particles = [new(Gas(8, .08f, 4, new(.36f, .27f, .18f), 1.1f, 3.4f, .5f, .45f)), new(Grains(34, .010f, new(.42f, .29f, .16f), 5, .8f, floor))], Debris = Bits(Sliver, 18, .020f, 5.5f, floor, new(.48f, .33f, .18f, 1), new(.36f, .23f, .12f, 1), new(.58f, .43f, .26f, 1)) };
+    private static ImpactEffect Splitter(float floor) => new() { Particles = [new(Jet(Gas(13, .08f, 4, White, 1.0f, 6, .6f, .18f))), new(Grains(80, .012f, new(.8f, .9f, 1), 7, 1, floor))], Debris = Bits(Chip, 16, .040f, 6, floor, new(.62f, .78f, .86f, 1), new(.78f, .88f, .93f, 1)) };
+    private static ImpactEffect Splinters(float floor) => new() { Particles = [new(Jet(Gas(9, .055f, 4, new(.36f, .27f, .18f), 1.0f, 4, .5f, .22f))), new(Grains(34, .010f, new(.42f, .29f, .16f), 5, .8f, floor))], Debris = Bits(Sliver, 18, .020f, 5.5f, floor, new(.48f, .33f, .18f, 1), new(.36f, .23f, .12f, 1), new(.58f, .43f, .26f, 1)) };
     private static ImpactEffect Spark(float floor) => EffectLibrary.Sparks(1, floor);
     private static ImpactEffect Splash(float floor) => new() { Particles = [new(Grains(60, .02f, new(.05f, .07f, .06f), 5, .7f, floor)), new(Gas(6, .1f, 3, new(.3f, .34f, .33f), .8f, 2, .7f, .4f))] };
 
@@ -307,9 +309,9 @@ internal sealed class Aftermath
         var dark = elder ? new Vector3(.005f, .017f, .008f) : new Vector3(.10f, .006f, .005f); var thin = elder ? new Vector3(.012f, .034f, .015f) : new Vector3(.22f, .012f, .010f);
         return new()
         {
-            Ribbons = new() { Count = (int)(15 * size) + 4, Lifetime = new(.3f, .8f), Speed = new(1.4f * size, 7 * size), Spread = .42f, Drag = .7f, Length = .06f, Width = elder ? .038f : .024f, HeadColor = dark, TailColor = thin, Opacity = .96f, Look = ImpactLook.Smoke },
+            Ribbons = new() { Count = (int)((elder ? 24 : 15) * size) + 4, Lifetime = new(.3f, .8f), Speed = new(1.4f * size, 7 * size), Spread = .42f, Drag = .7f, Length = elder ? .09f : .06f, Width = elder ? .010f : .007f, HeadColor = dark, TailColor = thin, Opacity = .96f, Look = ImpactLook.Smoke },
             // Thick blood tears into strings while it flies, a man's falls in drops.
-            Particles = [new(Grains((int)((elder ? 150 : 110) * size), elder ? .017f : .022f, dark, 7.5f * size, .5f, floor, 1.3f) with { Stretch = elder ? .055f : .018f }), new(Gas((int)(9 * size) + 2, .10f, 3, thin, .55f, 4.5f * size, .5f, .6f)), new(Gas(6, .12f, 5, new(.70f, .73f, .75f), 2.2f, .9f, .9f, .055f) with { Gravity = new(0, .5f, 0) }, .06f)],
+            Particles = [new(Grains((int)((elder ? 230 : 170) * size), elder ? .0085f : .011f, dark, 7.5f * size, .5f, floor, 1.3f) with { Stretch = elder ? .055f : .018f }), new(Gas((int)(11 * size) + 2, .075f, 3, thin, .45f, 5.5f * size, .45f, .22f) with { Stretch = .05f }), new(Gas(4, .07f, 6, new(.42f, .44f, .46f), 1.9f, 1.4f, .8f, .018f) with { Gravity = new(0, 1.1f, 0), Drag = 2, Billows = 1.1f, Stretch = .12f }, .06f)],
             Debris = elder && size > .6f ? Bits(Chip, 5, .035f, 4, floor, new(.10f, .11f, .10f, 1), new(.05f, .07f, .05f, 1)) : null
         };
     }
