@@ -30,6 +30,8 @@ internal static class Lines01
         Taken = Of("c01.taken", ("gedney", "[very quiet] He was there. He was right there.")),
         /// <summary>Both whales turn and are gone.</summary>
         Gone = Of("c01.gone", ("sailor-0", "They've gone. Why would they go?")),
+        /// <summary>Along the foot of the berg, where the swell pulls the boat in.</summary>
+        Foot = Of("c01.foot", ("sailor-1", "[low] Not too near her, sir. She pulls.")),
         /// <summary>After something longer than the ship has passed below.</summary>
         Deep = Of("c01.deep", ("sailor-2", "[low] Thirty years I've hunted whales. That was no whale.")),
         Home = Of("c01.home", ("dyer", "[shouting] The beach! Pull, all of you!")) with { Loud = true },
