@@ -58,9 +58,9 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     }
 
     /// <summary>The star-shaped rampart at the landing place. Its gaps lie to the north and to the south.</summary>
-    public static void Star(Level level, Cyclopean walls, Vector3 at)
+    public static void Star(Level level, Cyclopean walls, Vector3 at, Func<float, float, Vector3>? on = null)
     {
-        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return at + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); walls.Wall(level, level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
+        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return at + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); walls.Wall(level, on ?? level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
     }
 
     private void Lay(Level level)
@@ -183,17 +183,20 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
 
     private static IEnumerable<Func<bool>> Fight(World w)
     {
-        var me = (DeadCity)w.Chapter; w.Play("dread", .8f); w.Aim("Cross the square", Pillar + new Vector3(0, 0, 8)); yield return w.Near(Square, 5); w.Rest(); w.Play("fight", 1); var hunter = (OldOne)w.Bring(new OldOne("hunter", City(52, 146, -7.5f), 3).Attack(6)); w.Say("piping", hunter.Head, Vector3.UnitY, 2, "hunter"); w.Say("land", hunter.Feet, Vector3.UnitY, 2, "hunter", "stone");
-        float strength = 3; int warned = 0; bool half = false;
+        var me = (DeadCity)w.Chapter; w.Play("dread", .8f); w.Aim("Cross the square", Arch, way: [City(40, 134), City(43, 141), City(45.5f, 150)]); yield return w.Near(Square, 5);
+        // It has gone ahead of them over the roofs, and sits on the bridge of stone that one has to pass below. A little snow falls from there.
+        Perch On(float x) => new(City(x, 146, -7.5f), City(x, 143.5f)); var above = On(44); var hunter = (OldOne)w.Bring(new OldOne("hunter", above.At, 3).Attack(6)); hunter.Fight.Ambush(above); hunter.Fight.Hunts = true; for (int x = 28; x <= 52; x += 8) w.Fray.Perches.Add(On(x)); w.Say("creak", above.At, -Vector3.UnitY, .8f, "hunter");
+        yield return () => w.Hero.Flat(above.At) < 6 || hunter.Life < 6; w.Rest(); w.Play("fight", 1); w.Say("piping", hunter.Head, Vector3.UnitY, 2, "hunter");
+        float strength = 3; int warned = 0, when = 0; bool half = false;
         yield return () =>
         {
             if (me._loose.Holds("bridge-pillar-1"))
             {
                 foreach (var cue in w.Cues) { float far = Exact.Length(cue.At - (Pillar + new Vector3(0, 2.5f, 0))); if (cue.Name == "impact" && cue.Who == "hero" && far < 3.2f) strength -= MathF.Max(.4f, cue.Strength); else if (cue.Name == "blast" && far < 6) strength = 0; }
                 // Wounded, it goes up, and the old stones have carried enough.
-                if (!half && hunter.Life < 3) { half = true; strength = MathF.Min(strength, 0); }
+                if (!half && hunter.Life < 3.4f) { half = true; strength = MathF.Min(strength, .5f); when = w.Tick; } else if (half && w.Tick - when > 60 * 30) strength = 0;
                 if (strength <= 0 && warned == 0) { warned = w.Tick; w.Say("crack", Pillar + new Vector3(0, 5, 0), Vector3.UnitY, 3, "bridge", "stone"); w.Speak(Lines08.Bridge); }
-                if (warned > 0 && w.Tick - warned > 75) { me._loose.Drop(w, "bridge"); w.Say("blast", Pillar + new Vector3(0, 3, 0), -Vector3.UnitY, 1.5f, "bridge", "stone"); }
+                if (warned > 0 && w.Tick - warned > 75) { me._loose.Drop(w, "bridge"); w.Fray.Perches.Clear(); w.Say("blast", Pillar + new Vector3(0, 3, 0), -Vector3.UnitY, 1.5f, "bridge", "stone"); }
             }
             return hunter.Dead;
         };

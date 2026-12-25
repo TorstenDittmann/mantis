@@ -6,7 +6,7 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>What the hands reach for: handles, loose things, and what they throw.</summary>
-internal sealed partial class Walk
+internal partial class Walk
 {
     private int _hold, _strip; private Handle? _held; private bool _asked;
 
@@ -51,7 +51,7 @@ internal sealed partial class Walk
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        var hero = world.Hero; if (Aimed is { } a) yield return ("interact", a.Fine && !hero.Bare ? $"{a.Text}, with bare hands" : a.Text); else if (Loose is { } l) yield return ("interact", $"Pick up the {l.Sort.Name}");
+        if (_friend != null) yield break; var hero = world.Hero; if (Aimed is { } a) yield return ("interact", a.Fine && !hero.Bare ? $"{a.Text}, with bare hands" : a.Text); else if (Loose is { } l) yield return ("interact", $"Pick up the {l.Sort.Name}");
         if (hero.Carries is { } load) yield return ("fire", $"Throw the {load.Sort.Name}"); else if (Aimed == null && Loose == null && Rail == null && world.Level.Toys.Rail(hero.Feet + new Vector3(0, 1, 0), 1.1f) != null) yield return ("interact", "Hold on to the rope");
     }
 }

@@ -1,5 +1,6 @@
 // The sky at seventy degrees south, the same light as Firmament.cs with clouds, the sun's disc, and what ice in the air does to it: a ring at 22
-// degrees with two mock suns on it, and a pillar. glow.w is how much ice there is, zenith.w the clouds, horizon.w how open the sky is.
+// degrees with two mock suns on it, and a pillar. glow.w is how much ice there is, zenith.w the clouds, horizon.w how open the sky is, below.w
+// how much of a roof of slate cloud hangs over everything. It ends far out toward the sun.
 float bank(vec2 p) {
     vec4 warp = texture(vapour, p * .31); vec2 q = p + (warp.ba - .5) * .34;
     return texture(vapour, q * .17).r * .60 + texture(vapour, q * .62 + windborne.xz * 4e-5).g * .30 + texture(vapour, q * 2.3 + windborne.xz * 1e-4).b * .14;
@@ -24,9 +25,18 @@ void unlit(inout Unlit u, SurfaceInput i) {
         // Ice in the air.
         float angle = acos(clamp(dot(d, sun), -1., 1.)) * 57.2958, ice = glow.w * open;
         float ring = smoothstep(21.2, 22.2, angle) * exp(-max(angle - 22.2, 0.) * .32); vec3 hue = mix(vec3(1.15, .72, .45), vec3(.82, .95, 1.1), smoothstep(21.3, 23.6, angle));
-        float level = (asin(clamp(d.y, -1., 1.)) - asin(clamp(sun.y, -1., 1.))) * 57.2958; float dogs = exp(-pow(level / 1.5, 2.)) * exp(-pow((angle - 22.8) / 1.3, 2.)) + .16 * exp(-pow(level / .7, 2.)) * smoothstep(21.5, 24., angle) * exp(-(angle - 22.) * .06);
+        float level = (asin(clamp(d.y, -1., 1.)) - asin(clamp(sun.y, -1., 1.))) * 57.2958; float dogs = .24 * exp(-pow(level / (1.4 + .16 * max(angle - 22., 0.)), 2.)) * smoothstep(19.8, 23.6, angle) * exp(-max(angle - 23., 0.) * .28) + .035 * exp(-pow(level / .9, 2.)) * smoothstep(19.5, 25., angle) * exp(-(angle - 22.) * .06);
         float turn = across < .5 ? 9. : acos(clamp(across, -1., 1.)) * 57.2958, pillar = exp(-pow(turn / .55, 2.)) * exp(-abs(level) * .16);
         c += (sunshine.rgb * .5 + glow.rgb * .5) * hue * (ring * .10 + dogs * 2.4) * ice * hide * seen; c += glow.rgb * pillar * .8 * ice * hide;
+        // The roof, seen from below: it runs to the horizon behind one's back, and before the sun it breaks off in rags that the sun lights from under.
+        if (below.w > .001) {
+            vec2 deck = d.xz / max(h, .006); vec2 lay = vec2(dot(deck, to), dot(deck, vec2(-to.y, to.x))); float calm = smoothstep(.02, .16, h);
+            float big = bank(lay * vec2(.22, .10) + 3.1), rib = bank(lay * vec2(1.1, .28) + 7.7), toward = bank(lay * vec2(1.1, .28) + 7.7 + vec2(.22, 0.));
+            float rim = 6.6 + 4. * (big - .45) + 3. * (rib - .45), in_ = rim - lay.x, roof = smoothstep(-.35, .9, in_) * below.w; float bulge = clamp(.5 + 2.4 * (rib - toward), 0., 1.);
+            vec3 slate = zenith.rgb * mix(1., .55 + .5 * big + .75 * (rib - .5) + .35 * bulge, calm); slate = mix(horizon.rgb * .55, slate, 1. - exp(-9. * h));
+            slate += glow.rgb * (.30 * exp(-max(in_, 0.) * .42) * mix(.6, bulge * 1.5, calm) + .035 * exp(-max(in_, 0.) * .10)) * (.25 + .75 * pow(near, 3.));
+            c = mix(c, slate, roof); hide *= 1. - roof;
+        }
         // The disc.
         float px = length(fwidth(d)) * 28.; c += sunshine.rgb * 26. * smoothstep(.27 + px, .27 - px, angle) * hide * hide * seen;
     }

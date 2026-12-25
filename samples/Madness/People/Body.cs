@@ -85,7 +85,7 @@ internal sealed class Body
 
     public Body(string id)
     {
-        Id = id; _full = Wardrobe.Cut(id, 0); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; _brow = _full.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [_full.FindMorph("swing"), _full.FindMorph("heave"), _full.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
+        Id = id; _full = Wardrobe.Cut(id, Wardrobe.Closest); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; _brow = _full.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [_full.FindMorph("swing"), _full.FindMorph("heave"), _full.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
         _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }
@@ -250,6 +250,9 @@ internal sealed class Body
     }
     /// <summary>A hand after <see cref="Solve"/>, in the space of the rig: what he holds goes there. Its +X is where a barrel points, +Y is up from the fist.</summary>
     public Matrix4x4 Hand(bool right = true) => _world[right ? HandR : HandL];
+    /// <summary>His upper arm from the shoulder to the elbow.</summary>
+    public (Vector3 Shoulder, Vector3 Elbow) Arm(bool right) => (_world[right ? TakeR.Upper : TakeL.Upper].Translation, _world[right ? TakeR.Lower : TakeL.Lower].Translation);
+    private static readonly (int Upper, int Lower) TakeR = (Wardrobe.Bone("upperarm_r"), Wardrobe.Bone("lowerarm_r")), TakeL = (Wardrobe.Bone("upperarm_l"), Wardrobe.Bone("lowerarm_l"));
     public Matrix4x4 Crown => _world[Head];
 
     /// <summary>Every bone in the world, as he is now.</summary>
@@ -274,7 +277,7 @@ internal sealed class Body
     /// <param name="far">Metres from the eye.</param>
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
-        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Grasp(place);
+        int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Grasp(place);
         if (level < 3)
         {
             for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); for (int i = 0; i < _load.Length; i++) _shape[_load[i]] = i switch { 0 => float.Lerp(_was.Load.X, _is.Load.X, blend), 1 => float.Lerp(_was.Load.Y, _is.Load.Y, blend), _ => float.Lerp(_was.Load.Z, _is.Load.Z, blend) }; if (level < 2) pose.SetLocal(_bones, _shape);

@@ -91,8 +91,9 @@ internal sealed class Limbs
         if (hero.Posture == Posture.Squeeze) return new(new(.20f * m, -.13f, -.34f - .04f * swing), Facing(new(-.2f * m, .8f, -.5f), new(.2f * m, .3f, .9f)), "flat", 1);
         // A strong wind from ahead brings an arm before the face.
         float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose", 1);
-        var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing), -.055f * swing) * walk * (1 + 1.1f * runs);
-        return new(low, Facing(new(-.22f * m, -.35f + .55f * runs, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
+        // In a walk one arm comes forward while the other hangs back, and the right one, that works more, a little further.
+        float calm = walk * (1 - runs), more = side.Left ? .85f : 1.1f; var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk - .035f * calm + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing) * (1 - calm) + .062f * swing * calm * more, -.055f * swing - .030f * swing * calm * more) * walk * (1 + 1.1f * runs);
+        return new(low, Facing(new(-(.22f + .20f * MathF.Max(0, swing) * calm) * m, -.35f + .55f * runs + .16f * swing * calm, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
     }
 
     // ---- The picture
@@ -125,6 +126,12 @@ internal sealed class Limbs
         world.Hero.Trunk.Draw(scene, world, sight); if (Away) return;
         var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs); }
         float up = float.Lerp(_was, Torch, sight.Blend); if (up > .05f) ArmLook.DrawTorch(scene, ArmLook.TorchAt * Hand(world, true, sight), world.Hero.Lit ? .25f + .75f * MathF.Min(1, world.Needs.Battery * 3) : 0, Left.Frost, true);
+    }
+    private static Side? _spare;
+    /// <summary>What hands show only now and then, a bare hand and a rope, so that their shaders are there before. See Game.Looks.</summary>
+    public static void Every(Scene scene, Vector3 at)
+    {
+        _spare ??= new(false) { Mitt = 0, At = new(.2f, -.2f, -.3f) }; Bend(_spare, _spare.At, _spare.Turn, 1); Add(scene, _spare, Matrix4x4.CreateTranslation(at), true, null); Cord.Draw(scene, [at, at + Vector3.UnitY]); Cord.Draw(scene, [at, at + Vector3.UnitY], near: true);
     }
     /// <summary>An arm for the lamps of MAD_STAGE=show:hands-...</summary>
     public static void Turntable(Scene scene, Side side, Matrix4x4 at) { Bend(side, side.At, side.Turn, 1); Add(scene, side, at, false, null); }

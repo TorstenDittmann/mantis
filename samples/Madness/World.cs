@@ -35,6 +35,10 @@ internal readonly record struct Air()
     public float Dark { get; init; }
     /// <summary>How brightly a signal star of the flare pistol hangs in the storm, 0 without one. Its light carries much farther than a lamp. Arms sets it.</summary>
     public float Lit { get; init; }
+    /// <summary>A roof of slate cloud over the whole sky, 0 to 1. It ends far out toward the sun, and only there light comes in under it.</summary>
+    public float Lid { get; init; }
+    /// <summary>How thin the air is: 0 at the sea, 1 at seven thousand metres, where the sky turns nearly black overhead and shadows are deep.</summary>
+    public float Thin { get; init; }
     /// <summary>Degrees Celsius.</summary>
     public float Cold { get; init; } = -15;
     /// <summary>1 deep inside, where no light of the sky arrives.</summary>
@@ -46,7 +50,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }
@@ -110,7 +114,7 @@ internal sealed class World
         Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
         Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
-        Hero.Empty(); Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
+        Hero.Empty(); string ground = chapter.Ground(beat.Name); same &= chapter.Here == ground; chapter.Here = ground; Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
         Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         // Places that are laid behind a page come first, and so does what they put off. People and the story need the ground.
         if (now) { chapter.Set(this); Start(beat); return; } var level = Level; level.Later.Enqueue(Begin);
@@ -129,13 +133,19 @@ internal sealed class World
             if (_story.MoveNext()) { _until = _story.Current; continue; }
             foreach (string fact in Beat.Leaves) Facts.Add(fact);
             int next = Array.IndexOf(Chapter.Beats, Beat) + 1;
-            if (next < Chapter.Beats.Length) { Say("beat", Hero.Feet, who: Chapter.Beats[next].Name); Start(Chapter.Beats[next]); return; }
+            if (next < Chapter.Beats.Length)
+            {
+                var to = Chapter.Beats[next]; if (Chapter.Ground(to.Name) != Chapter.Here) { Enter(Chapter, to, false); return; }
+                Say("beat", Hero.Feet, who: to.Name); Start(to); return;
+            }
             _story = null; Over = true;
         }
     }
 
     public void Advance(in PlayerCommand command)
     {
+        // Another ground is built one piece a tick, and nothing happens until it is there.
+        if (!Level.Ready) { Level.Later.Dequeue()(); Cut = true; return; }
         Tick++; Cut = false;
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
         Hours.Tick(this, Tick - _began); if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };

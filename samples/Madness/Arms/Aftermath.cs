@@ -190,7 +190,8 @@ internal sealed class Aftermath
         return new()
         {
             Ribbons = new() { Count = (int)(15 * size) + 4, Lifetime = new(.3f, .8f), Speed = new(1.4f * size, 7 * size), Spread = .42f, Drag = .7f, Length = .06f, Width = elder ? .038f : .024f, HeadColor = dark, TailColor = thin, Opacity = .96f, Look = ImpactLook.Smoke },
-            Particles = [new(Grains((int)(110 * size), elder ? .034f : .022f, dark, 7.5f * size, .5f, floor, 1.3f)), new(Gas((int)(9 * size) + 2, .10f, 3, thin, .55f, 4.5f * size, .5f, .6f)), new(Gas(6, .12f, 5, new(.70f, .73f, .75f), 2.2f, .9f, .9f, .055f) with { Gravity = new(0, .5f, 0) }, .06f)],
+            // Thick blood tears into strings while it flies, a man's falls in drops.
+            Particles = [new(Grains((int)((elder ? 150 : 110) * size), elder ? .017f : .022f, dark, 7.5f * size, .5f, floor, 1.3f) with { Stretch = elder ? .055f : .018f }), new(Gas((int)(9 * size) + 2, .10f, 3, thin, .55f, 4.5f * size, .5f, .6f)), new(Gas(6, .12f, 5, new(.70f, .73f, .75f), 2.2f, .9f, .9f, .055f) with { Gravity = new(0, .5f, 0) }, .06f)],
             Debris = elder && size > .6f ? Bits(Chip, 5, .035f, 4, floor, new(.10f, .11f, .10f, 1), new(.05f, .07f, .05f, 1)) : null
         };
     }

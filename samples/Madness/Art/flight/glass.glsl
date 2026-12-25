@@ -1,5 +1,5 @@
-// The glass of the planes. UV runs from 0 to 1 over each pane, and the vertex color says how wide and high it is in metres (r, g) and whether it is one of the pilot's (b).
-//   frost   how far it has crept in from the edges, breath on it, scratches by ice, how wide the pilot has rubbed it clear
+// The glass of the planes. UV runs from 0 to 1 over each pane, and the vertex color says how wide and high it is in metres (r, g) and whether it is one of the pilot's (b): 1 before the pilot, .9 before the guest.
+//   frost   how far it has crept in from the edges, breath on it, scratches by ice, how wide the pilot has rubbed it clear, or below 0 the guest
 float cloud(vec2 p) { return .5 * noise2(p) + .3 * noise2(p * 2.1 + 7.1) + .2 * noise2(p * 4.4 + 2.3); }
 float chance(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 // Feathers of ice: a bent spine in each cell with barbs of uneven length, and where two meet the later one lies on top.
@@ -26,8 +26,9 @@ void surface(inout Surface s, SurfaceInput i) {
     // Late it closes over the middle too, in single flowers that grow together.
     float film = smoothstep(.36, .92, frost.x) * i.color.b, flower = smoothstep(.98 - 1.02 * film, 1.10 - .84 * film, cloud(at * 5. + 3.) + .45 * leaf); white = max(white, flower * mix(.34 + .28 * film, 1., leaf) * step(.01, film));
     // What the mitten has rubbed clear: arcs of an arm, with what it smears along.
-    if (i.color.b > .95 && frost.w > .02) {
-        vec2 o = (q - vec2(.60, .46)) * m * vec2(1., 1.25); float far = length(o), arc = length((q - vec2(.36, -.25)) * m), size = .10 + .26 * frost.w, ragged = far + .035 * (cloud(at * 11.) - .5) + .03 * (noise2(vec2(arc * 60., 3.)) - .5);
+    float hole = abs(frost.w);
+    if (hole > .02 && (frost.w > 0. ? i.color.b > .95 : i.color.b > .85 && i.color.b < .95)) {
+        vec2 o = (q - vec2(.60, .46)) * m * vec2(1., 1.25); float far = length(o), arc = length((q - vec2(.36, -.25)) * m), size = .10 + .26 * hole, ragged = far + .035 * (cloud(at * 11.) - .5) + .03 * (noise2(vec2(arc * 60., 3.)) - .5);
         float open = smoothstep(size, size * .72, ragged), smear = smoothstep(.55, .95, noise2(vec2(arc * 170., atan(o.y, o.x) * 1.5))) * .30; white *= mix(1., smear, open); white += .35 * smoothstep(.045, 0., abs(ragged - size * 1.02)) * step(.05, white);
     }
     float mist = frost.y * i.color.b * smoothstep(.36, .05, length((q - vec2(.42, .40)) * m)) * (.7 + .3 * cloud(at * 14.));

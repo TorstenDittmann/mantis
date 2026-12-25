@@ -42,6 +42,8 @@ internal sealed class Room
     public float Corbel { get; init; } = .7f;
     public bool Roofed { get; init; } = true;
     public bool Ribbed { get; init; }
+    /// <summary>Something else is the floor here, such as stones that give way.</summary>
+    public bool Floorless { get; init; }
     public List<Gap> Gaps { get; } = [];
     public Vector3 Low { get { var v = Floor[0]; foreach (var p in Floor) v = Vector3.Min(v, p); return v; } }
     public Vector3 Top { get { var v = Floor[0]; foreach (var p in Floor) v = Vector3.Max(v, p); return v + new Vector3(0, High, 0); } }
@@ -82,7 +84,7 @@ internal sealed class Halls : Place
         float area = 0; for (int i = 0; i < room.Floor.Length; i++) { var (a, b) = (room.Floor[i], room.Floor[(i + 1) % room.Floor.Length]); area += a.X * b.Z - b.X * a.Z; } if (area < 0) Array.Reverse(room.Floor); Rooms.Add(room); return room;
     }
     /// <summary>A room with four corners between two points of its floor.</summary>
-    public Room Box(string name, Vector3 low, Vector3 high, RoomMood mood, int seed = 0, float corbel = .7f, bool roofed = true) => Add(new() { Name = name, Floor = [low, new(high.X, low.Y, low.Z), new(high.X, low.Y, high.Z), new(low.X, low.Y, high.Z)], High = high.Y - low.Y, Mood = mood, Seed = seed, Corbel = corbel, Roofed = roofed });
+    public Room Box(string name, Vector3 low, Vector3 high, RoomMood mood, int seed = 0, float corbel = .7f, bool roofed = true, bool floorless = false) => Add(new() { Floorless = floorless, Name = name, Floor = [low, new(high.X, low.Y, low.Z), new(high.X, low.Y, high.Z), new(low.X, low.Y, high.Z)], High = high.Y - low.Y, Mood = mood, Seed = seed, Corbel = corbel, Roofed = roofed });
     /// <summary>A passage between two points of its floor. It may climb, and then ribs lie across it, for beings that did not step.</summary>
     public Room Passage(string name, Vector3 from, Vector3 to, float wide, float high, RoomMood mood, int seed = 0)
     {
@@ -107,7 +109,7 @@ internal sealed class Halls : Place
     private static void Solid(Level level, Room room)
     {
         var shape = new Hull(); var up = new Vector3(0, room.High, 0); var middle = room.Middle;
-        for (int i = 0; i < room.Floor.Length; i++) { var (a, b) = (room.Floor[i], room.Floor[(i + 1) % room.Floor.Length]); shape.Add(middle, b, a); if (room.Roofed) shape.Add(middle + up, a + up, b + up); }
+        for (int i = 0; i < room.Floor.Length; i++) { var (a, b) = (room.Floor[i], room.Floor[(i + 1) % room.Floor.Length]); if (!room.Floorless) shape.Add(middle, b, a); if (room.Roofed) shape.Add(middle + up, a + up, b + up); }
         for (int wall = 0; wall < room.Floor.Length; wall++) { var face = room.Wall(wall); foreach (var piece in Pieces(room, wall, 0, room.High, solid: true)) shape.Quad(face.Point(piece[0]), face.Point(piece[1]), face.Point(piece[2]), face.Point(piece[3])); }
         shape.Lay(level, Stuff.Stone);
     }
@@ -180,7 +182,7 @@ internal sealed class Halls : Place
             var roof = new Face(inner[0], Vector3.UnitX, Slope(inner, Vector3.UnitZ)); mason.Pave(roof, [.. inner.Select(p => new Vector2(p.X - inner[0].X, p.Z - inner[0].Z))], 2.6f, mood.Tone * .85f, 1.3f, .03f, .2f); yield return null;
         }
         if (mason.Mesh(plain) is { } walls) yield return Still(walls, "walls");
-        var ground = new Mason(room.Seed * 101 + 5); var outline = room.Floor.Select(p => new Vector2(p.X - room.Floor[0].X, room.Floor[0].Z - p.Z)).Reverse().ToArray(); var level = new Face(room.Floor[0], Vector3.UnitX + new Vector3(0, Slope(room.Floor, Vector3.UnitX).Y, 0), -Slope(room.Floor, Vector3.UnitZ));
+        if (room.Floorless) yield break; var ground = new Mason(room.Seed * 101 + 5); var outline = room.Floor.Select(p => new Vector2(p.X - room.Floor[0].X, room.Floor[0].Z - p.Z)).Reverse().ToArray(); var level = new Face(room.Floor[0], Vector3.UnitX + new Vector3(0, Slope(room.Floor, Vector3.UnitX).Y, 0), -Slope(room.Floor, Vector3.UnitZ));
         if (room.Ribbed) Ribs(ground, room); else ground.Pave(level, outline, 1.55f, mood.Tone * .95f, 1.4f, .016f, room.Seed * .37f, p => Mason.Noise(p * .9f + new Vector2(room.Seed)) * .03f);
         yield return ground.Mesh(DeepFinish.Stone(mood.Look, mood.Grit)) is { } floor ? Still(floor, "floor") : null;
     }

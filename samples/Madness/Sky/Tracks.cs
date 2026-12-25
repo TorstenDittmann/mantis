@@ -21,14 +21,24 @@ internal sealed class Tracks
 {
     public const int Size = 4096, Square = 128, Side = Size / Square; public const float Texel = .00625f, Span = Size * Texel, Patch = Square * Texel;
     private Atlas Picture => field ??= new(Size, Size, new byte[Size * Size * 4]);
-    private readonly Dictionary<(int, int), List<Press>> _presses = [];
+    private readonly Dictionary<(int, int), Plot> _plots = [];
     private readonly (int X, int Z)[] _shown = new (int, int)[Side * Side]; private readonly bool[] _marked = new bool[Side * Side];
-    private readonly HashSet<(int, int)> _changed = [];
+    private readonly HashSet<(int, int)> _changed = []; private readonly List<(int, int)> _open = []; private bool _fresh = true;
+
+    // A press as one square sees it, with the box of texels that it reaches. What it does to them does not change while snow fills it, so it is worked
+    // out once: how deep, how much of it lies inside the print, and what was pushed aside. For blood it is how wet, and where the drops lie.
+    private sealed class Mark(Press press, int left, int top, int right, int bottom)
+    {
+        public readonly Press Press = press; public readonly int Left = left, Top = top, Wide = right - left, Tall = bottom - top; public byte[]? Stamp;
+    }
+    // The marks of a square, how many of them the picture shows, and how much snow had blown when it was painted from the ground up.
+    private sealed class Plot { public readonly List<Mark> Marks = []; public int Drawn; public float Blown; }
+    private const float Rims = 1.2f; private const int Most = 48 << 20; private int _held;
     private readonly Dictionary<string, (Vector3 At, float Stride, bool Left)> _walkers = [];
     public TextureMap Map => field ??= new(Picture);
     public Tracks() => Array.Fill(_shown, (int.MinValue, 0));
 
-    public void Clear() { _presses.Clear(); _walkers.Clear(); Boots.Clear(); _blown = 0; Array.Fill(_shown, (int.MinValue, 0)); }
+    public void Clear() { _plots.Clear(); _changed.Clear(); _walkers.Clear(); Boots.Clear(); _blown = 0; _held = 0; _fresh = true; Array.Fill(_shown, (int.MinValue, 0)); }
 
     /// <summary>The latest boots, for the lumps that they break loose.</summary>
     public List<(Press Print, int Tick)> Boots { get; } = [];
@@ -42,7 +52,9 @@ internal sealed class Tracks
         float reach = press.Width * 1.6f + .06f; var low = Vector2.Min(press.A, press.B) - new Vector2(reach); var high = Vector2.Max(press.A, press.B) + new Vector2(reach);
         for (int z = (int)Floor(low.Y / Patch); z <= (int)Floor(high.Y / Patch); z++) for (int x = (int)Floor(low.X / Patch); x <= (int)Floor(high.X / Patch); x++)
         {
-            if (!_presses.TryGetValue((x, z), out var list)) _presses[(x, z)] = list = []; list.Add(press); _changed.Add((x, z));
+            // The box is a little wider than the print, for the lumps around it.
+            var near = (low - new Vector2(x, z) * Patch) / Texel; var far = (high - new Vector2(x, z) * Patch) / Texel; int left = Math.Max(0, (int)near.X), top = Math.Max(0, (int)near.Y), right = Math.Min(Square, (int)far.X + 1), bottom = Math.Min(Square, (int)far.Y + 1); if (left >= right || top >= bottom) continue;
+            if (!_plots.TryGetValue((x, z), out var plot)) _plots[(x, z)] = plot = new(); plot.Marks.Add(new(press, left, top, right, bottom)); _changed.Add((x, z));
         }
     }
 
@@ -51,34 +63,38 @@ internal sealed class Tracks
     private void Add(in Press press, bool fades) => Add(fades ? press with { Born = _blown } : press);
     private void Fade()
     {
-        if (_turn >= _living.Count) { _turn = 0; _living.Clear(); _living.AddRange(_presses.Keys); if (_living.Count == 0) return; }
-        for (int k = 0; k < 2 && _turn < _living.Count; k++)
+        if (_turn >= _living.Count) { _turn = 0; _living.Clear(); _living.AddRange(_plots.Keys); if (_living.Count == 0) return; }
+        // Look at a few squares, and paint at most two of them again. Nobody sees a print that has lost less than a thirtieth of its depth.
+        for (int k = 0, again = 0; k < 24 && again < 2 && _turn < _living.Count; k++)
         {
-            var key = _living[_turn++]; if (!_presses.TryGetValue(key, out var list) || !list.Exists(p => p.Born >= 0)) continue; list.RemoveAll(p => p.Born >= 0 && _blown - p.Born >= 1); _changed.Add(key);
+            var key = _living[_turn++]; if (!_plots.TryGetValue(key, out var plot) || _blown - plot.Blown < 1 / 30f || !plot.Marks.Exists(m => m.Press.Born >= 0)) continue;
+            plot.Marks.RemoveAll(m => { bool gone = m.Press.Born >= 0 && _blown - m.Press.Born >= 1; if (gone) Drop(m); return gone; }); plot.Drawn = -1; plot.Blown = _blown; _changed.Add(key); again++;
         }
     }
+    private void Drop(Mark mark) { _held -= mark.Stamp?.Length ?? 0; mark.Stamp = null; }
 
     /// <summary>Follow everybody who walked in this tick, and what the cues tell.</summary>
     public void Tick(World world)
     {
-        _tick = world.Tick; if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
+        _tick = world.Tick; foreach (var old in world.Level.Pressed) Add(old); world.Level.Pressed.Clear(); if (world.Level.Ground == null && world.Level.Snowy == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
         if (world.Role is Walk or Elder && world.Hero.Grounded) Walked("hero", world.Hero.Feet, world.Hero.Yaw, world.Role is Elder ? 3 : 0, world);
         foreach (var being in world.Beings) if (!being.Dead) Walked(being.Id, being.Feet, being.Yaw, being switch { Dog => 1, Penguin => 2, OldOne => 3, Seal => 4, Shed or Shoggoth => 4, _ => 0 }, world);
         foreach (var cue in world.Cues)
         {
             var at = new Vector2(cue.At.X, cue.At.Z); float own = world.Tick * .137f % 1; if (!Lies(world, cue.At, 2.6f)) continue;
             if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, world.Beings.Exists(b => b.Id == cue.Who && b is OldOne or Shed or Shoggoth) ? Press.Kind.Ichor : Press.Kind.Blood, own), true); }
-            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); Add(new(at - way * .3f, at + way * .1f, .20f, .75f, Press.Kind.Ichor, own), true); }
+            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); Add(new(at - way * .3f, at + way * .1f, .20f * MathF.Min(1, .1f + cue.Strength), .75f, cue.What == "blood" ? Press.Kind.Blood : Press.Kind.Ichor, own), true); }
             // A runner of a sledge: from the place of the cue as far as its direction goes.
             else if (cue.Name is "print" && cue.What == "runner") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z), .036f, .55f, Press.Kind.Runner, own), true);
-            else if (cue.Name is "print") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z) * .1f, .27f, .95f, cue.What == "star" ? Press.Kind.Star : Press.Kind.Boot, own));
+            else if (cue.Name is "print" && cue.What == "pit") Add(new(at, at + new Vector2(.05f, 0), .40f, 1, Press.Kind.Body, own), true);
+            else if (cue.Name is "print") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z) * .1f, cue.What == "paw" ? .038f : .27f, cue.What == "paw" ? .6f : .95f, cue.What switch { "star" => Press.Kind.Star, "paw" => Press.Kind.Paw, _ => Press.Kind.Boot }, own));
             else if (cue.Name is "land") Add(new(at, at + new Vector2(.05f, 0), .32f, .5f, Press.Kind.Body, own), true);
             else if (cue.Name is "blast") Add(new(at, at + new Vector2(.05f, 0), 1.6f, 1, Press.Kind.Body, own), true);
             else if (cue.Name is "impact" && cue.What is "snow" or "packed") Add(new(at, at + new Vector2(.02f, 0), .07f, .8f, Press.Kind.Body, own), true);
             if (cue.Name == "dies" && cue.Who is { } id && world.Find<Being>(id) is { } fallen) { var along = new Vector2(Sin(fallen.Yaw), -Cos(fallen.Yaw)) * fallen.Tall * .5f; Add(new(at - along, at + along, fallen.Girth * 1.1f + .1f, .7f, Press.Kind.Body, own), true); }
         }
     }
-    private static bool Lies(World world, Vector3 at, float near) => Abs(at.Y - world.Level.Ground!.Height(at.X, at.Z)) < near;
+    private static bool Lies(World world, Vector3 at, float near) => Abs(at.Y - (world.Level.Snowy?.Invoke(at.X, at.Z) ?? world.Level.Ground!.Height(at.X, at.Z))) < near;
 
     private void Walked(string id, Vector3 feet, double yaw, int kind, World world)
     {
@@ -103,58 +119,107 @@ internal sealed class Tracks
     }
 
     /// <summary>Bring the squares around the eye up to date.</summary>
-    public void Update(Vector3 eye)
+    /// <param name="whole">Finish every print now. A player gets the newest ones over a few frames instead of a frame that stops for them.</param>
+    public void Update(Vector3 eye, bool whole)
     {
-        int cx = (int)Round(eye.X / Patch), cz = (int)Round(eye.Z / Patch);
+        int cx = (int)Round(eye.X / Patch), cz = (int)Round(eye.Z / Patch); whole |= _fresh; _fresh = false;
         for (int z = cz - Side / 2; z < cz + Side / 2; z++) for (int x = cx - Side / 2; x < cx + Side / 2; x++)
         {
-            int slot = (z & Side - 1) * Side + (x & Side - 1); bool same = _shown[slot] == (x, z); if (same && !_changed.Contains((x, z))) continue;
-            _shown[slot] = (x, z); bool any = _presses.TryGetValue((x, z), out var list); if (!any && !_marked[slot]) continue; Paint(x, z, slot, any ? CollectionsMarshal.AsSpan(list) : default, _blown); _marked[slot] = any;
+            int slot = Slot(x, z); if (_shown[slot] == (x, z)) continue;
+            // Another place comes into this part of the picture.
+            if (_plots.TryGetValue(_shown[slot], out var left)) foreach (var mark in left.Marks) Drop(mark);
+            _shown[slot] = (x, z); if (_marked[slot]) Wipe(slot); if (_plots.TryGetValue((x, z), out var plot)) { (plot.Drawn, plot.Blown) = (0, _blown); _changed.Add((x, z)); }
         }
-        _changed.Clear();
+        if (_changed.Count == 0) return; int work = whole ? int.MaxValue : 9000; _open.Clear(); _open.AddRange(_changed); _open.Sort((a, b) => Far(a).CompareTo(Far(b)));
+        foreach (var key in _open)
+        {
+            // Nearest first. What nobody sees waits until the eye comes near it.
+            if (_shown[Slot(key.Item1, key.Item2)] != key || !_plots.TryGetValue(key, out var plot)) { _changed.Remove(key); continue; }
+            if (Paint(key, plot, ref work)) _changed.Remove(key); if (work <= 0) break;
+        }
+        int Far((int X, int Z) key) => Math.Max(Math.Abs(key.X - cx), Math.Abs(key.Z - cz));
+    }
+    private static int Slot(int x, int z) => (z & Side - 1) * Side + (x & Side - 1);
+    private void Wipe(int slot, bool tell = true)
+    {
+        int left = slot % Side * Square, top = slot / Side * Square; for (int j = 0; j < Square; j++) Picture.Pixels.AsSpan(((top + j) * Size + left) * 4, Square * 4).Clear();
+        _marked[slot] = false; if (tell) Picture.MarkPixelsChanged(new ImageRegion(left, top, Square, Square));
     }
 
-    private void Paint(int x, int z, int slot, ReadOnlySpan<Press> presses, float blown)
+    // False when the work ran out before the last mark.
+    private bool Paint((int X, int Z) key, Plot plot, ref int work)
     {
-        int left = slot % Side * Square, top = slot / Side * Square; Span<float> deep = stackalloc float[Square * Square], rim = stackalloc float[Square * Square], blood = stackalloc float[Square * Square], ichor = stackalloc float[Square * Square]; ichor.Clear(); deep.Clear(); rim.Clear(); blood.Clear();
-        foreach (ref readonly var made in presses)
+        int slot = Slot(key.X, key.Z), left = slot % Side * Square, top = slot / Side * Square; bool again = plot.Drawn < 0; var marks = CollectionsMarshal.AsSpan(plot.Marks);
+        // The old marks lie in the picture until all of the new ones can take their place.
+        for (int k = Math.Max(0, plot.Drawn); k < marks.Length && again; k++) { if (work <= 0) return false; Ready(marks[k], key, ref work, true); }
+        if (again) { Wipe(slot); plot.Drawn = 0; }
+        while (plot.Drawn < marks.Length)
         {
-            var p = made.Born < 0 ? made : made with { Depth = made.Depth * Math.Clamp(1 - (blown - made.Born), 0, 1) }; if (p.Depth <= .01f) continue;
-            var way = p.B - p.A; float length = way.Length(), wide = p.Width, reach = wide * 1.6f + .05f; way = length > 1e-5f ? way / length : new(0, 1); var side = new Vector2(-way.Y, way.X); var low = (Vector2.Min(p.A, p.B) - new Vector2(reach)) / Texel - new Vector2(x, z) * Square; var high = (Vector2.Max(p.A, p.B) + new Vector2(reach)) / Texel - new Vector2(x, z) * Square;
-            for (int j = Math.Max(0, (int)low.Y); j <= Math.Min(Square - 1, (int)high.Y); j++) for (int i = Math.Max(0, (int)low.X); i <= Math.Min(Square - 1, (int)high.X); i++)
+            var mark = marks[plot.Drawn]; if (work <= 0) return false; Lay(mark, Ready(mark, key, ref work, false), left + mark.Left, top + mark.Top); plot.Drawn++; _marked[slot] = true;
+            if (!again) Picture.MarkPixelsChanged(new ImageRegion(left + mark.Left, top + mark.Top, mark.Wide, mark.Tall));
+        }
+        return true;
+    }
+    private byte[] Ready(Mark mark, (int X, int Z) key, ref int work, bool ahead)
+    {
+        if (mark.Stamp is { } ready) return ready; if (ahead && _held > Most) return []; var stamp = new byte[mark.Wide * mark.Tall * 3]; Work(mark, key.X, key.Z, stamp); work -= mark.Wide * mark.Tall; if (_held <= Most) { mark.Stamp = stamp; _held += stamp.Length; } return stamp;
+    }
+
+    // Put a print into the picture, as deep as the snow has left it.
+    private void Lay(Mark mark, ReadOnlySpan<byte> stamp, int left, int top)
+    {
+        var press = mark.Press; float depth = press.Depth * Left(press); if (depth <= .01f) return; bool wet = press.Shape is Press.Kind.Blood or Press.Kind.Ichor; byte own = press.Shape == Press.Kind.Ichor ? (byte)255 : (byte)0;
+        for (int j = 0; j < mark.Tall; j++)
+        {
+            var row = Picture.Pixels.AsSpan(((top + j) * Size + left) * 4, mark.Wide * 4); var from = stamp.Slice(j * mark.Wide * 3, mark.Wide * 3);
+            for (int i = 0, o = 0, k = 0; i < mark.Wide; i++, o += 4, k += 3)
             {
-                var at = new Vector2((x * Square + i + .5f) * Texel, (z * Square + j + .5f) * Texel); var q = at - p.A; float u = Vector2.Dot(q, side), v = Vector2.Dot(q, way); int k = j * Square + i;
-                float rough = Noise(at * 34 + new Vector2(p.Own * 17)), foot = 1, d;
-                switch (p.Shape)
-                {
-                    case Press.Kind.Boot:
-                    {
-                        // A nailed boot: a round sole and a heel block, with the arch between them barely touching. The toe goes deepest.
-                        float y = v / Max(length, .01f), sole = wide * (.80f + .20f * Smooth(.42f, .68f, y)) * (1 - .10f * Smooth(.8f, 1.1f, y)), lean = u + .010f * Sin(y * 3.1f); float ball = Sqrt(lean * lean + Sq(v - Math.Clamp(v, length * .50f, length - sole * .55f)));
-                        float arch = Max(Abs(lean) - wide * .60f, Abs(v - length * .36f) - length * .20f); ball -= sole; float heel = Rounded(u, v - length * .10f, wide * .70f, .036f, .022f);
-                        d = Min(Min(ball, heel), arch + .004f); float nails = 0;
-                        // Nails in a row along the welt and a few in the middle, and three in the heel. Snow has filled some of them.
-                        if (d < -.004f && arch > -.006f) { float welt = Smooth(.0075f, .0045f, Abs(d + .012f)), run = (v + (u > 0 ? .006f : 0)) / .021f, nu = u / .034f, nv = v / .036f + (((int)Floor(nu + .5f) & 1) == 0 ? .5f : 0); float a1 = Abs(run - Floor(run) - .5f), a2 = Sqrt(Sq(nu - Floor(nu + .5f)) + Sq(nv - Floor(nv + .5f))); nails = Max(welt * Smooth(.30f, .16f, a1), d < -.022f ? Smooth(.19f, .11f, a2) : 0) * Smooth(.15f, .4f, Noise(at * 40 + new Vector2(p.Own * 3))); }
-                        foot = .80f + .16f * Smooth(.2f, 1, y) - (arch < 0 && ball > -.006f && heel > -.006f ? .30f * Smooth(0, -.012f, arch) : 0) + .085f * nails - .10f * Smooth(.55f, .85f, Noise(at * 26 + new Vector2(p.Own * 23))); break;
-                    }
-                    case Press.Kind.Star: { float r = Sqrt(u * u + v * v), a = Atan2(u, v); d = r - wide * (.42f + .58f * Pow(.5f + .5f * Cos(5 * a), 1.6f)); break; }
-                    case Press.Kind.Runner: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide; break; }
-                    default: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide * (.75f + .5f * Noise(at * 7 + new Vector2(p.Own * 31))); break; }
-                }
-                if (p.Shape is Press.Kind.Blood or Press.Kind.Ichor)
-                {
-                    // Large drops where it hit, and smaller ones on the way.
-                    float spots = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, fall = Smooth(wide * .7f, -wide * .9f, d), wet = Math.Clamp((fall * 1.5f + spots * 1.1f - 1.15f) * 3.2f, 0, 1) * p.Depth; if (wet > blood[k] || fall > 0 && blood[k] <= 0) ichor[k] = p.Shape == Press.Kind.Ichor ? 1 : 0; blood[k] = Max(blood[k], wet); deep[k] = Max(deep[k], blood[k] * .10f); continue;
-                }
-                // The wall follows the sole at its foot and is torn at its top. Around it the crust has broken into lumps that lean outward.
-                float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .007f, torn = (rough - .5f) * .012f + (Noise(at * 90 + new Vector2(p.Own * 5)) - .5f) * .006f; float inside = Smooth(soft, -soft, d + torn);
-                float floor = p.Depth * foot * (.96f + .04f * Noise(at * 160)); deep[k] = Max(deep[k], inside * floor);
-                float away = d - soft; if (away > .055f + wide * .3f) continue; var (lump, edge) = Lumps((at + new Vector2(Noise(at * 60), Noise(at * 60 + new Vector2(9))) * .010f) / .029f + new Vector2(p.Own * 7)); float spread = Exp(-Sq((away - .010f) / (.016f + wide * .16f)));
-                rim[k] = Max(rim[k] * (1 - inside), spread * p.Depth * (.30f + .80f * lump * Smooth(.0f, .30f, edge)) * (1 - inside));
+                byte a = from[k], b = from[k + 1], c = from[k + 2]; if ((a | b | c) == 0) continue;
+                if (wet) { byte drop = Whole(a * depth); if (drop > row[o + 2] || b != 0 && row[o + 2] == 0) row[o + 3] = own; if (drop > row[o + 2]) row[o + 2] = drop; byte under = (byte)(row[o + 2] / 10); if (under > row[o]) row[o] = under; continue; }
+                byte deep = Whole(a * depth), rim = Whole(c * depth * Rims); if (deep > row[o]) row[o] = deep; row[o + 1] = Math.Max((byte)(row[o + 1] * (255 - b) / 255), rim);
             }
         }
-        var pixels = Picture.Pixels; for (int j = 0; j < Square; j++) for (int i = 0; i < Square; i++) { int k = j * Square + i, o = ((top + j) * Size + left + i) * 4; pixels[o] = Pack(deep[k]); pixels[o + 1] = Pack(rim[k]); pixels[o + 2] = Pack(blood[k]); pixels[o + 3] = Pack(ichor[k]); }
-        Picture.MarkPixelsChanged(new ImageRegion(left, top, Square, Square));
+    }
+    private static byte Whole(float x) => (byte)Math.Min((int)(x + .5f), 255);
+
+    // Work out what a print does to the texels of its box in the square at X and Z.
+    private static void Work(Mark mark, int x, int z, Span<byte> stamp)
+    {
+        var p = mark.Press; float wide = p.Width;
+        var way = p.B - p.A; float length = way.Length(); way = length > 1e-5f ? way / length : new(0, 1); var side = new Vector2(-way.Y, way.X);
+        for (int j = 0, k = 0; j < mark.Tall; j++) for (int i = 0; i < mark.Wide; i++, k += 3)
+        {
+            var at = new Vector2((x * Square + mark.Left + i + .5f) * Texel, (z * Square + mark.Top + j + .5f) * Texel); var q = at - p.A; float u = Vector2.Dot(q, side), v = Vector2.Dot(q, way);
+            float foot = 1, d;
+            switch (p.Shape)
+            {
+                case Press.Kind.Boot:
+                {
+                    // A nailed boot: a round sole and a heel block, with the arch between them barely touching. The toe goes deepest.
+                    float y = v / Max(length, .01f), sole = wide * (.80f + .20f * Smooth(.42f, .68f, y)) * (1 - .10f * Smooth(.8f, 1.1f, y)), lean = u + .010f * Sin(y * 3.1f); float ball = Sqrt(lean * lean + Sq(v - Math.Clamp(v, length * .50f, length - sole * .55f)));
+                    float arch = Max(Abs(lean) - wide * .60f, Abs(v - length * .36f) - length * .20f); ball -= sole; float heel = Rounded(u, v - length * .10f, wide * .70f, .036f, .022f);
+                    d = Min(Min(ball, heel), arch + .004f); float nails = 0;
+                    // Nails in a row along the welt and a few in the middle, and three in the heel. Snow has filled some of them.
+                    if (d < -.004f && arch > -.006f) { float welt = Smooth(.0075f, .0045f, Abs(d + .012f)), run = (v + (u > 0 ? .006f : 0)) / .021f, nu = u / .034f, nv = v / .036f + (((int)Floor(nu + .5f) & 1) == 0 ? .5f : 0); float a1 = Abs(run - Floor(run) - .5f), a2 = Sqrt(Sq(nu - Floor(nu + .5f)) + Sq(nv - Floor(nv + .5f))); nails = Max(welt * Smooth(.30f, .16f, a1), d < -.022f ? Smooth(.19f, .11f, a2) : 0) * Smooth(.15f, .4f, Noise(at * 40 + new Vector2(p.Own * 3))); }
+                    foot = .80f + .16f * Smooth(.2f, 1, y) - (arch < 0 && ball > -.006f && heel > -.006f ? .30f * Smooth(0, -.012f, arch) : 0) + .085f * nails - .10f * Smooth(.55f, .85f, Noise(at * 26 + new Vector2(p.Own * 23))); break;
+                }
+                case Press.Kind.Star: { float r = Sqrt(u * u + v * v), a = Atan2(u, v); d = r - wide * (.42f + .58f * Pow(.5f + .5f * Cos(5 * a), 1.6f)); break; }
+                case Press.Kind.Runner: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide; break; }
+                default: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide * (.75f + .5f * Noise(at * 7 + new Vector2(p.Own * 31))); break; }
+            }
+            // Most of a box lies beyond the print. The noise below is for the rest.
+            float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .007f; if (d - soft > .055f + wide * .3f && (d > wide * .7f || p.Shape is not (Press.Kind.Blood or Press.Kind.Ichor))) continue; float rough = Noise(at * 34 + new Vector2(p.Own * 17));
+            if (p.Shape is Press.Kind.Blood or Press.Kind.Ichor)
+            {
+                // Large drops where it hit, and smaller ones on the way.
+                float spots = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, fall = Smooth(wide * .7f, -wide * .9f, d), wet = Math.Clamp((fall * 1.5f + spots * 1.1f - 1.15f) * 3.2f, 0, 1); stamp[k] = Pack(wet); stamp[k + 1] = fall > 0 ? (byte)255 : (byte)0; continue;
+            }
+            // The wall follows the sole at its foot and is torn at its top. Around it the crust has broken into lumps that lean outward.
+            float torn = (rough - .5f) * .012f + (Noise(at * 90 + new Vector2(p.Own * 5)) - .5f) * .006f; float inside = Smooth(soft, -soft, d + torn);
+            stamp[k] = Pack(inside * foot * (.96f + .04f * Noise(at * 160))); stamp[k + 1] = Pack(inside);
+            float away = d - soft; if (inside > .996f || away > .055f + wide * .3f) continue; var (lump, edge) = Lumps((at + new Vector2(Noise(at * 60), Noise(at * 60 + new Vector2(9))) * .010f) / .029f + new Vector2(p.Own * 7)); float spread = Exp(-Sq((away - .010f) / (.016f + wide * .16f)));
+            stamp[k + 2] = Pack(spread * (.30f + .80f * lump * Smooth(.0f, .30f, edge)) * (1 - inside) / Rims);
+        }
     }
     private static float Sq(float x) => x * x;
     private static float Rounded(float x, float y, float wide, float tall, float round) { float a = Max(Abs(x) - wide + round, 0), b = Max(Abs(y) - tall + round, 0); return Sqrt(a * a + b * b) - round; }

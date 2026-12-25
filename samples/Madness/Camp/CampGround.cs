@@ -9,6 +9,9 @@ internal sealed class CampGround : Place
 {
     public static readonly Vector3 Table = Plan.Lab, Corral = Plan.Corral, Tents = new(-8, 0, -14), Planes = new(10, 0, 44), Wireless = Plan.Wireless;
 
+    /// <summary>It is the night of chapter 4 again, whatever has happened since, and the camp still stands.</summary>
+    public bool Tonight { get; init; }
+
     /// <summary>What one wall of a tent is: whole, torn open from top to bottom, or gone with the wind.</summary>
     internal enum Cloth { Whole, Torn, Gone }
     private sealed class Sheet { public int Body; public Cloth State; public Vector3 From, To; public Mesh[]? Looks; }
@@ -22,9 +25,9 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        _level = level; _after = !Tonight && world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
-        if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
+        if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e", "lab-b0"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }
         foreach (var wall in WallPlan.All) LayWall(level, wall, wall.Courses(world.Facts));
         for (int i = 0; i < 4; i++) MantisProject.Planes.Lay(level, Stands(i), 0, Looks(i));
@@ -119,7 +122,14 @@ internal sealed class CampGround : Place
         _walls[wall.Name] = (courses, bodies);
     }
     /// <summary>The dogs broke out toward the camp, which was not the side of the wind, and the planes' wall lost what stood highest.</summary>
-    private bool Broken(WallPlan wall, int part, int course) => _after && (wall.Name == "dogs" ? part is 3 or 4 || part is 2 or 5 && course > 0 || course > 1 && Maker.Hash(part, course) > .4f : course > 0 && Maker.Hash(part * 7 + 3, course) > .8f - course * .13f);
+    private bool Broken(WallPlan wall, int part, int course) => (_after || _burst && wall.Name == "dogs") && (wall.Name == "dogs" ? part is 3 or 4 || part is 2 or 5 && course > 0 || course > 1 && Maker.Hash(part, course) > .4f : course > 0 && Maker.Hash(part * 7 + 3, course) > .8f - course * .13f);
+    public bool Burst => _after || _burst; private bool _burst;
+    /// <summary>The dogs break out of their ring.</summary>
+    public void Break()
+    {
+        if (Burst) return; _burst = true; Build("dogs", Math.Max(2, Courses("dogs"))); var (courses, bodies) = _walls["dogs"]; for (int c = 0; c < bodies.Length; c++) { for (int i = 0; i < bodies[c].Count; i++) if (Broken(WallPlan.Dogs, i, c)) { _level.Rigid.SetEnabled(bodies[c][i], false); bodies[c][i] = -1; } bodies[c].RemoveAll(id => id < 0); }
+        Blown("dogs"); if (_blocks.Remove("dogs")) _blocks["dogs"] = Blocks(WallPlan.Dogs);
+    }
     public int Courses(string wall) => _walls[wall].Count;
     /// <summary>Let a wall stand this many courses high.</summary>
     public void Build(string wall, int courses) { var (_, bodies) = _walls[wall]; courses = Math.Clamp(courses, 0, WallPlan.Most); for (int c = 0; c < bodies.Length; c++) foreach (int id in bodies[c]) _level.Rigid.SetEnabled(id, c < courses); _walls[wall] = (courses, bodies); }
@@ -148,8 +158,8 @@ internal sealed class CampGround : Place
         var bunks = new Maker(); for (int i = 0; i < 4; i++) { if (Flat(i)) Heap(bunks, On(Plan.Bunks[i]), i); else Bunk(bunks, On(Plan.Bunks[i]), i); yield return done += .02f; } _standing.Add("bunks", bunks, _after); yield return .6f;
         foreach (var wall in WallPlan.All) { _blocks[wall.Name] = Blocks(wall); yield return done += .02f; } _loads = [.. _blocks[WallPlan.All[0].Name].Select(b => b.Mesh)];
         var drums = Drum().Done(_after); _standing.Add("drums", drums, [.. Stacks().Where(s => s.Thing == "drum").Select(s => new Instance(Matrix4x4.CreateRotationY(s.Turn) * Matrix4x4.CreateTranslation(On(s.At)), Vector4.One))]); yield return done += .01f;
-        var stores = new Maker(); int number = 0; foreach (var (thing, at, half, turn) in Stacks()) if (thing != "drum") { stores.Join(Wares.Of(thing, half, ++number * 13), Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(On(at))); if (number % 4 == 0) yield return done += .01f; } _standing.Add("stores", stores, _after); yield return done += .01f;
-        Furnish(); yield return .85f; _standing.Add("poles", Signs(), _after); yield return 1;
+        var stores = new Maker(); int number = 0; foreach (var (thing, at, half, turn) in Stacks()) if (thing != "drum") { stores.Join(Wares.Of(thing, half, ++number * 13), Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(On(at))); yield return done += .003f; } _standing.Add("stores", stores, _after); yield return done += .01f;
+        foreach (float part in Furnish()) yield return .82f + part * .1f; _standing.Add("poles", Signs(), _after); yield return .93f; for (int i = 0; i < 4; i++) foreach (float part in MantisProject.Planes.Ready(Looks(i))) yield return .93f + (i + part) * .017f;
     }
     private Mesh Wall(TentPlan tent, string name, bool torn)
     {
@@ -283,15 +293,15 @@ internal sealed class CampGround : Place
         return new Maker().Add(Finish.Steel, Solid.Turned([.. profile], 40), Matrix4x4.Identity, Maker.Tone(0x7c3a2c)).Add(Finish.Steel, Solid.Cylinder(.035f, .03f, 12), Matrix4x4.CreateTranslation(.17f, .87f, 0), Iron);
     }
 
-    private void Furnish()
+    private IEnumerable<float> Furnish()
     {
         var lab = On(Plan.Lab); var mess = On(Plan.Mess); var radio = On(Plan.Wireless); var up = new Vector3(0, .92f, 0); var made = new Maker();
         // Lake's table is boards on trestles. The things that he used are gone afterwards.
         if (_after) for (int i = 0; i < 5; i++) made.Beam(Finish.Planks, lab + new Vector3(-.44f + i * .22f, .89f, -1.3f), lab + new Vector3(-.44f + i * .22f, .89f, 1.3f), .212f, .045f, Pole * 1.1f, 0); if (_after) foreach (float z in (ReadOnlySpan<float>)[-.95f, .95f]) foreach (float x in (ReadOnlySpan<float>)[-1, 1]) made.Beam(Finish.Timber, lab + new Vector3(x * .5f, 0, z - .2f), lab + new Vector3(x * .38f, .87f, z), .06f, .06f, Pole).Beam(Finish.Timber, lab + new Vector3(x * .5f, 0, z + .2f), lab + new Vector3(x * .38f, .87f, z), .06f, .06f, Pole);
-        if (!_after) { _lantern = LabTent.Hanging().Done(false, inside: true); _lamps = LabTent.Standing().Done(false, inside: true); Put(Wares.Of("crate", new(.36f, .355f, .30f), 77), lab + new Vector3(1.75f, .02f, 2.2f), .12f); _standing.Add("lab-inside", new Maker().Join(LabTent.Build(), Matrix4x4.CreateTranslation(lab)), false, inside: true); } else { Put(Wares.Stool(), lab + new Vector3(-1.5f, 0, -.6f), .4f); LabTent.Microscope(made, Matrix4x4.CreateFromYawPitchRoll(2.2f, 1.5f, 0) * Matrix4x4.CreateTranslation(lab + new Vector3(-1.75f, .1f, 1.95f))); for (int i = 0; i < 4; i++) LabTent.Book(made, Matrix4x4.CreateFromYawPitchRoll(i * 1.9f, 1.57f, 0) * Matrix4x4.CreateTranslation(lab + new Vector3(-1.6f + .2f * (i % 2), .06f, 2.0f + .13f * i)), .035f, .22f, .15f, Maker.Tone(i % 2 == 0 ? 0x5a3a24 : 0x20304e)); }
-        Put(Wares.Table(.85f, .45f, .8f), mess + new Vector3(-2.75f, 0, 0), 0); Put(Wares.Table(.6f, .35f, .76f), radio + new Vector3(-1.1f, 0, 0), MathF.PI / 2); Put(Wares.Wireless(), radio + new Vector3(-1.12f, .765f, 0), MathF.PI / 2); var stove = new Maker(); LabTent.Stove(stove); made.Join(stove, Matrix4x4.CreateTranslation(-1.62f, 0, 2.25f) * Matrix4x4.CreateRotationY(-.6f) * Matrix4x4.CreateTranslation(mess + new Vector3(1.2f, 0, -1.5f)));
-        Put(Wares.Mug(), mess + new Vector3(-3.4f, .8f, .25f), 1); Put(Wares.Mug(), mess + new Vector3(-3.1f, .8f, -.2f), 2.4f); Put(Wares.Tin(1), mess + new Vector3(1.9f, 0, -1.9f), 1); _standing.Add("furniture", made, _after, inside: !_after); made = new(); Put(Wares.Tin(2), On(Plan.Fuel + new Vector3(-.8f, 0, .3f)), .3f); Put(Wares.Tin(3), On(Plan.Fuel + new Vector3(-.9f, 0, .75f)), .5f); Put(Wares.Spade(), On(Plan.Stores + new Vector3(3.6f, .02f, .4f)), .6f);
-        _standing.Add("tools", made, _after); var hung = new Maker(); foreach (var at in Lamps().Skip(1)) LabTent.Hurricane(hung, Matrix4x4.CreateTranslation(at - new Vector3(0, .2f, 0)), 1); _standing.Add("lamps", hung, _after, false, true);
+        if (!_after) { _lantern = LabTent.Hanging().Done(false, inside: true); yield return .1f; _lamps = LabTent.Standing().Done(false, inside: true); Put(Wares.Of("crate", new(.36f, .355f, .30f), 77), lab + new Vector3(1.75f, .02f, 2.2f), .12f); yield return .2f; var inside = new Maker(); foreach (float part in LabTent.Build(inside)) yield return .2f + part * .15f; _standing.Add("lab-inside", new Maker().Join(inside, Matrix4x4.CreateTranslation(lab)), false, inside: true); } else { Put(Wares.Stool(), lab + new Vector3(-1.5f, 0, -.6f), .4f); LabTent.Microscope(made, Matrix4x4.CreateFromYawPitchRoll(2.2f, 1.5f, 0) * Matrix4x4.CreateTranslation(lab + new Vector3(-1.75f, .1f, 1.95f))); yield return .3f; for (int i = 0; i < 4; i++) LabTent.Book(made, Matrix4x4.CreateFromYawPitchRoll(i * 1.9f, 1.57f, 0) * Matrix4x4.CreateTranslation(lab + new Vector3(-1.6f + .2f * (i % 2), .06f, 2.0f + .13f * i)), .035f, .22f, .15f, Maker.Tone(i % 2 == 0 ? 0x5a3a24 : 0x20304e)); }
+        yield return .4f; Put(Wares.Table(.85f, .45f, .8f), mess + new Vector3(-2.75f, 0, 0), 0); Put(Wares.Table(.6f, .35f, .76f), radio + new Vector3(-1.1f, 0, 0), MathF.PI / 2); Put(Wares.Wireless(), radio + new Vector3(-1.12f, .765f, 0), MathF.PI / 2); yield return .5f; var stove = new Maker(); LabTent.Stove(stove); made.Join(stove, Matrix4x4.CreateTranslation(-1.62f, 0, 2.25f) * Matrix4x4.CreateRotationY(-.6f) * Matrix4x4.CreateTranslation(mess + new Vector3(1.2f, 0, -1.5f))); yield return .6f;
+        Put(Wares.Mug(), mess + new Vector3(-3.4f, .8f, .25f), 1); Put(Wares.Mug(), mess + new Vector3(-3.1f, .8f, -.2f), 2.4f); Put(Wares.Tin(1), mess + new Vector3(1.9f, 0, -1.9f), 1); _standing.Add("furniture", made, _after, inside: !_after); yield return .7f; made = new(); Put(Wares.Tin(2), On(Plan.Fuel + new Vector3(-.8f, 0, .3f)), .3f); Put(Wares.Tin(3), On(Plan.Fuel + new Vector3(-.9f, 0, .75f)), .5f); Put(Wares.Spade(), On(Plan.Stores + new Vector3(3.6f, .02f, .4f)), .6f);
+        _standing.Add("tools", made, _after); yield return .85f; var hung = new Maker(); foreach (var at in Lamps().Skip(1)) LabTent.Hurricane(hung, Matrix4x4.CreateTranslation(at - new Vector3(0, .2f, 0)), 1); _standing.Add("lamps", hung, _after, false, true); yield return 1;
         void Put(Maker what, Vector3 at, float turn) => made.Join(what, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at));
     }
     private IEnumerable<Vector3> Lamps() { if (_after) yield break; yield return On(Plan.Lab) + LabTent.Lantern + new Vector3(0, .2f, 0); yield return On(Plan.Mess) + new Vector3(-.8f, 2.35f, 0); yield return On(Plan.Wireless) + new Vector3(0, 2.4f, 0); }
@@ -320,8 +330,9 @@ internal sealed class CampGround : Place
     private Mesh Flap() { var foot = On(Plan.Lab) + new Vector3(0, 0, 2.84f); return new Maker().Sheet(Finish.Canvas, (u, v) => foot + new Vector3((u - .5f) * 1.36f, .02f + v * 2.12f, -.03f * MathF.Pow(MathF.Sin(u * 10 + v * 1.5f), 2) * (1 - v * .6f) - .02f * MathF.Pow(MathF.Sin(v * 4 + u * 3), 2)), new(1.36f, 2.1f), 60, 50, Sailcloth * .95f, (u, v) => .3f * (1 - v)).Done(false)[0].Mesh; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        if (Hollow.Within(world, sight.Eye)) return;
         if (_lantern.Length > 0 && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 60) { Instance[] at = [new(LabTent.Swing(sight.Seconds) * Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; Instance[] still = [new(Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; foreach (var (finish, mesh) in _lamps) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, still) { Id = $"camp-lamps-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); foreach (var (finish, mesh) in _lantern) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, at) { Id = $"camp-lantern-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); }
-        for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Stands(i), 0), Looks(i));
+        for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Stands(i), 0), Looks(i), eye: sight.Eye);
         if (Shut) LabTent.Steam(scene, On(Plan.Lab), sight);
         if (Taken)
         {
@@ -346,6 +357,6 @@ internal sealed class CampGround : Place
             }
         }
         if (!_after && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 40) LabTent.Light(sight.Lights, On(Plan.Lab), sight.Seconds, Glow);
-        foreach (var (at, i) in Lamps().Skip(1).Select((at, i) => (at, i))) { if (Out.Contains(i == 0 ? "mess" : "wireless")) continue; float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); }
+        foreach (var (at, i) in Lamps().Skip(1).Select((at, i) => (at, i))) { if (Out.Contains(i == 0 ? "mess" : "wireless")) continue; float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); Halo.Draw(scene, world, sight, at, new(1, .62f, .28f), (i == 0 ? 5 : 3) * beat); }
     }
 }

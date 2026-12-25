@@ -132,8 +132,23 @@ internal static class BoatLook
         man.Feet = boat.Out(new(.46f, .30f, Half - 1.75f)); man.Yaw = boat.Yaw - .5f; man.Act("stand"); man.Hold(world, blend => { var oar = Sweep(boat.Swings(blend), boat.Pose(blend)); return (Vector3.Transform(new(-1.92f, 0, 0), oar), Vector3.Transform(new(-1.62f, 0, 0), oar)); });
     }
 
+    // The blades come out wet. For a second they lose a string of drops, first many, then single ones.
+    private static readonly ParticleEffect Drops = new() { Capacity = 60, Rate = 26, Bursts = [new(0, 16)], Duration = .95f, Lifetime = new(.22f, .36f), Shape = ParticleShape.Sphere, ShapeSize = new(.09f, .03f, .09f), Direction = -Vector3.UnitY, Spread = .5f, Speed = new(.05f, .5f), Gravity = new(0, -9.8f, 0), Size = new(.012f, .034f), Opacity = new(.9f, .9f, .9f, .5f), StartColor = new(.80f, .87f, .92f), EndColor = new(.80f, .87f, .92f), Look = ParticleLook.Lit };
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Whaleboat, (float Before, int Count, ParticleEmitter? Now)[]> Wet = new();
+    private static void Drip(Scene scene, Whaleboat boat, in Sight sight)
+    {
+        var all = Wet.GetValue(boat, _ => new (float, int, ParticleEmitter?)[4]);
+        for (int i = 0; i < 4; i++)
+        {
+            ref var wet = ref all[i]; if (!boat.Oars[i] || !boat.Men[i]) { wet.Now = null; continue; } var blade = Vector3.Transform(new(Whaleboat.Oar - .1f, -.06f, 0), Oar(boat, i, sight.Blend));
+            if (wet.Before < Whaleboat.Drive && boat.Stroke >= Whaleboat.Drive && boat.Spread > .85f) wet.Now = new(Drops, (uint)(i * 97 + wet.Count++), blade, sight.Seconds); wet.Before = boat.Stroke;
+            if (wet.Now is not { } drops) continue; if (drops.Finished(sight.Seconds)) { wet.Now = null; continue; } drops.Position = blade; drops.Advance(sight.Seconds); drops.Draw(scene);
+        }
+    }
+
     public static void Draw(Scene scene, Whaleboat boat, in Sight sight)
     {
+        Drip(scene, boat, sight);
         var pose = boat.Pose(sight.Blend); var own = new Vector4(boat.Name == "ours" ? 0 : 1, 0, 0, 1); foreach (var part in Parts) scene.Batches.Add(new(part, [new(pose, ReferenceEquals(part, Parts[0]) || ReferenceEquals(part, Parts[1]) ? own : Vector4.One)]) { Id = "whaleboat" });
         List<Instance> whole = [], broken = []; for (int i = 0; i < 4; i++) if (boat.Men[i]) (boat.Oars[i] ? whole : broken).Add(new(Oar(boat, i, sight.Blend), Vector4.One)); if (whole.Count > 0) scene.Batches.Add(new(_oar!, [.. whole]) { Id = "oars" }); if (broken.Count > 0) scene.Batches.Add(new(_stump!, [.. broken]) { Id = "stumps" });
         // The steering oar over the stern.

@@ -24,6 +24,9 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
     private static readonly uint[] Order = [.. Enumerable.Range(0, Side * Side).SelectMany(n => { uint a = (uint)(n / Side * (Side + 1) + n % Side), b = a + 1, c = a + Side + 1, d = c + 1; return (n % Side + n / Side) % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, c, d, a, d, b]; })];
 
+    /// <summary>A place of the range, as the chapter sees it.</summary>
+    public Vector3 Seen(float x, float z) => new(x - origin.X, High(x, z), z - origin.Z);
+
     private float High(float x, float z)
     {
         float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
@@ -110,7 +113,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         Prepare(); _left = 1; Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
         if (wide && world.Air.Deep < .5f) { if (_casters == null) foreach (float _ in Cast()) { } scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
         // The highest quarter stands in cloud. Blown snow hides the clouds with the mountains, or these would be a grey shape before a clear sky.
-        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f * MathF.Min(1, clear * 1.6f), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
+        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = MathF.Max(1e-6f, .006f * MathF.Min(1, clear * 1.6f) * Range.Smooth(.05f, .2f, world.Air.Cloud)), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
         if (_squares.Count > 1400) Forget(sight.Eye);
     }
     // Let go of what lies far behind.

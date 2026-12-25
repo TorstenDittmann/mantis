@@ -31,6 +31,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public float Icing { get; set; }
     /// <summary>Somebody else flies as long as this is false, for example Danforth before he lets go.</summary>
     public bool Yours { get; set; } = pilot;
+    /// <summary>The guest in the right seat lends a hand: he rubs his glass clear and pumps fuel to a dead engine, while another man flies.</summary>
+    public bool Helps { get; init; }
     /// <summary>What happens on the way, each once, when that share of the route is behind the plane. A story can also wait with <see cref="Past"/>.</summary>
     public (float Share, Action<World, Fly> Do)[] Along { get; init; } = [];
 
@@ -50,6 +52,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     /// <summary>Called every tick, for what the pilot hears on this stretch.</summary>
     public Action<World>? Hears { get; set; }
     public bool Landed { get; private set; }
+    /// <summary>Metres of the route that are left.</summary>
+    public float Left => _long - _along;
     public Func<bool> Past(float share) => () => Share >= share || _over;
     /// <summary>Stop an engine: 0 in the nose, 1 left, 2 right. It can be started again unless its health is gone.</summary>
     public void Fail(World world, int engine, float health = .8f) { var e = Plane.Engines[engine]; (e.Runs, e.Health, e.Cough) = (false, MathF.Min(e.Health, health), 0); world.Say("engine-fail", Plane.At, who: "plane", what: engine.ToString()); }
@@ -70,7 +74,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public float Grab { get; private set; }
     private float _side; private int _shutter;
     /// <summary>How far frost has closed over the glass, from 0 to 1. Breath makes it grow, and it stays.</summary>
-    public float Rime { get; private set; } = .2f;
+    public float Rime { get; set; } = .2f;
     /// <summary>The hole that a mitten has rubbed into it before the pilot. It closes again in a good minute.</summary>
     public float Hole { get; private set; }
     /// <summary>How strongly the sun comes in from ahead and melts the frost, from 0 to 1.</summary>
@@ -85,7 +89,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         bool rubs = holds && Hole < .98f && Rime > .3f; Rubs += Math.Clamp((rubs ? 1 : 0) - Rubs, -.06f, .06f); var plane = Plane; float cold = plane.Grounded ? .3f : 1 + plane.Ice; Rime = Sun > 0 ? MathF.Max(.10f, Rime - World.Dt * Sun / 9) : MathF.Min(1, Rime + World.Dt / 150 * cold);
         if (Rubs < .8f) Hole = MathF.Max(0, Hole - World.Dt / 80 * cold); else { Hole = MathF.Min(1, Hole + World.Dt / 2.4f); if (world.Tick % 22 == 0) world.Say("rub", world.Hero.Eye, strength: .5f, who: "hero", what: "glass"); }
         // One hand holds only half as well, and the wheel wants to go where the air pushes it.
-        if (Rubs > .3f) { plane.Bank = Math.Clamp(plane.Bank * .62f + Math.Clamp(plane.Twist * .05f, -.3f, .3f), -1, 1); plane.Pull *= .7f; }
+        if (Rubs > .3f && Yours) { plane.Bank = Math.Clamp(plane.Bank * .62f + Math.Clamp(plane.Twist * .05f, -.3f, .3f), -1, 1); plane.Pull *= .7f; }
     }
     /// <summary>He takes hold of the wheel and tears it to a side: -1 left, 1 right.</summary>
     public void Seize(World world, float side) { (Grab, _side) = (1, side); world.Say("grab", Plane.At, strength: 1, who: "danforth"); }
@@ -119,6 +123,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public bool Stays { get; init; }
     /// <summary>The flight has arrived.</summary>
     public Func<bool> There() => () => _over;
+    /// <summary>Metres of the field on which it lands, if it begins with an edge, or zero.</summary>
+    public float Strip { get; set; }
     /// <summary>Go on along another route with the same plane, as it is.</summary>
     public void Send(World world, params Vector3[] way) { _route = way; (_along, _done, _over, _still) = (0, 0, false, 0); Measure(world); }
     private void Measure(World world) { _long = 0; for (int i = 1; i < _route.Length; i++) _long += Exact.Length(_route[i] - _route[i - 1]); var ground = world.Level.Ground; _lands = ground != null && _route[^1].Y - ground.Height(_route[^1].X, _route[^1].Z) < 12; }
@@ -135,7 +141,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public override void Tick(World world, in PlayerCommand command)
     {
         var plane = Plane; var ground = world.Level.Ground; Air.Tick(world); (_wasAt, _wasTurn) = (plane.At, plane.Turn);
-        if (Yours) Hold(world, command); else Lead(world);
+        if (Yours) Hold(world, command); else { Lead(world); if (Helps) { Start(world, command); Rub(world, Dead < 0 && (command.Held & PlayerButtons.Interact) != 0); } }
         plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); _shreds.Tick(); Cockpit.Tick(world, this); Follow(); Weather(world); Hears?.Invoke(world);
         // A hose from the engines keeps the cabin just warm enough, as long as they run.
         world.Needs.Warm(.22f * plane.Give);
@@ -143,11 +149,15 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         _yaw = Math.Clamp(command.AbsoluteLook ? command.LookX - plane.Heading : _yaw + command.LookX, -2.6, 2.6); _pitch = Math.Clamp(command.AbsoluteLook ? command.LookY : _pitch + command.LookY, -1.2, 1.2); See(world);
         while (_done < Along.Length && Share >= Along[_done].Share) Along[_done++].Do(world, this);
         if (!ReferenceEquals(world.Role, this)) return;
+        if (Yours) for (int s = 0; s < 2; s++) if (plane.Skis[s] > _bent[s] + .12f) { _bent[s] = plane.Skis[s]; world.Say("ski", plane.At, Vector3.UnitY, .5f + plane.Skis[s], "plane", s == 0 ? "left" : "right"); }
         if (plane.Knock > .8f) world.Say("touch", plane.At, Vector3.UnitY, plane.Knock / 5, "plane"); if (Yours) { Scrape(world, ground); Crash(world, ground); }
         if (!plane.Grounded && plane.Over > 6) _flew = true; bool stands = plane.Grounded && Exact.Length(plane.Velocity) < 1.6f; _still = stands && _flew ? _still + 1 : 0; float far = Flat(plane.At, _route[^1]);
         bool there = _lands ? _still > 40 && (Share > .9f || far < 900) || !Yours && Share >= .999f && plane.Over < 40 : plane.At.Y > _route[^1].Y - Low && (Share > .5f && far < Near || Share >= .999f);
         if (there && !_over) { _over = true; Landed = _lands; if (Stays) return; var hero = world.Hero; hero.Feet = _route[^1]; hero.Yaw = plane.Heading; hero.Roll = 0; world.Be(new Walk(), cut: true); }
     }
+    private readonly float[] _bent = [0, 0];
+    /// <summary>The left ski is bent from an earlier landing.</summary>
+    public void Bend(float much) => _bent[0] = Plane.Skis[0] = much;
     public override void End(World world) => world.Say("engine-off", At, who: "plane");
 
     private static float Flat(Vector3 a, Vector3 b) { float x = a.X - b.X, z = a.Z - b.Z; return MathF.Sqrt(x * x + z * z); }
@@ -155,18 +165,20 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     // Rock, houses and snow break a plane that meets them too hard.
     private void Crash(World world, Terrain? ground)
     {
-        var plane = Plane; bool hits = plane.Knock > 6.5f || plane.Grounded && (MathF.Abs(plane.Roll) > .5f || plane.Nose < -.35f) || ground != null && plane.Over < .6f;
-        if (!hits && _flew && !plane.Grounded) { var lift = new Vector3(0, plane.Over < 6 ? 1.2f : 0, 0); hits = world.Level.Rigid.CastRay(_wasAt + lift, plane.At + lift + Exact.Scale(plane.Velocity, World.Dt * 2) + Exact.Scale(plane.Ahead, plane.Over < 6 ? 2 : 5), out _, Still) || Rock?.Invoke(plane.At) == true; } if (hits) { world.Say("crash", plane.At, Vector3.UnitY, 3, "plane"); world.Lose("crashed"); }
+        var plane = Plane; bool hits = plane.Knock > 6.5f || plane.Grounded && (MathF.Abs(plane.Roll) > .5f || plane.Nose < -.35f) || ground != null && plane.Over < (plane.Snow == null ? .6f : .1f);
+        if (!hits && _flew && !plane.Grounded) { var lift = new Vector3(0, plane.Over < 6 ? 1.2f : 0, 0); hits = Meets(world, _wasAt + lift, plane.At + lift + Exact.Scale(plane.Velocity, World.Dt * 2) + Exact.Scale(plane.Ahead, plane.Over < 6 ? 2 : 5)) || Rock?.Invoke(plane.At) == true; } if (hits) { world.Say("crash", plane.At, Vector3.UnitY, 3, "plane"); world.Lose("crashed"); }
     }
     // The ends of the wing are eleven metres away, and rock takes hold of them. Once is a scar, twice is the end.
     private void Scrape(World world, Terrain? ground)
     {
         var plane = Plane; if (plane.Grounded || !_flew) return; for (int s = 0; s < 2; s++)
         {
-            float side = s * 2 - 1; var way = Exact.Rotate(new Vector3(side, 0, 0), plane.Turn); var tip = plane.At + Exact.Scale(way, 11.4f); bool hits = ground != null && ground.Height(tip.X, tip.Z) > tip.Y || world.Level.Rigid.CastRay(plane.At + Exact.Scale(way, 3), tip, out _, Still) || Rock?.Invoke(tip) == true; if (!hits) continue; _shreds.Strike(plane.At + Exact.Rotate(new Vector3(side * 11.4f, 1.42f, -1), plane.Turn), plane.Velocity, Exact.Scale(way, -1));
+            float side = s * 2 - 1; var way = Exact.Rotate(new Vector3(side, 0, 0), plane.Turn); var tip = plane.At + Exact.Scale(way, 11.4f); bool hits = ground != null && plane.High(ground, tip.X, tip.Z) > tip.Y || Meets(world, plane.At + Exact.Scale(way, 3), tip) || Rock?.Invoke(tip) == true; if (!hits) continue; _shreds.Strike(plane.At + Exact.Rotate(new Vector3(side * 11.4f, 1.42f, -1), plane.Turn), plane.Velocity, Exact.Scale(way, -1));
             plane.Scars[s] += .020f; plane.Velocity -= Exact.Scale(way, .85f); plane.Spin += new Vector3(0, -side * .012f, side * .035f); if (world.Tick % 5 == 0) world.Say("scrape", tip, Exact.Scale(way, -1), MathF.Min(1, plane.Scars[s]), "plane", s == 0 ? "left" : "right"); if (plane.Scars[s] >= 1) { world.Say("crash", tip, Vector3.UnitY, 3, "plane"); world.Lose("crashed"); }
         }
     }
+    // Something solid stands between two points. Where the snow is known better than the coarse ground knows it, the ground alone does not count.
+    private bool Meets(World world, Vector3 from, Vector3 to) => world.Level.Rigid.CastRay(from, to, out var hit, Still) && (Plane.Snow == null || world.Level.Ground is { } g && MathF.Abs(hit.Point.Y - g.Height(hit.Point.X, hit.Point.Z)) > .3f);
     private static readonly RigidFilter Still = new() { Dynamic = false };
 
     // ---- The controls
@@ -175,10 +187,19 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     /// <summary>How full the pump of a dead engine is, from 0 to 1, while the player works it. Between .55 and .8 the engine starts, and each try that fails warms it and makes that easier.</summary>
     public float Prime => _prime;
     /// <summary>The engine that can be started now, or -1.</summary>
-    public int Dead { get { for (int i = 0; i < 3; i++) if (!Plane.Engines[i].Runs && Plane.Engines[i].Health > 0 && Plane.Fuel > 0) return i; return -1; } }
+    public int Dead { get { if (Rests) return -1; for (int i = 0; i < 3; i++) if (!Plane.Engines[i].Runs && Plane.Engines[i].Health > 0 && Plane.Fuel > 0) return i; return -1; } }
 
+    /// <summary>It stands after its landing, and the pilot switches the engines off, one after the other.</summary>
+    public bool Rests { get; set; }
+    /// <summary>The engines still run.</summary>
+    public bool Loud => Plane.Engines.Any(e => e.Runs);
+    private void Switch(World world, in PlayerCommand command)
+    {
+        if ((command.Pressed & PlayerButtons.Interact) == 0 || !Loud) return; int e = Array.FindLastIndex(Plane.Engines, x => x.Runs); (Plane.Engines[e].Runs, Plane.Engines[e].Cough) = (false, 0); world.Say(Loud ? "engine-fail" : "engine-off", Plane.At, who: "plane", what: e.ToString());
+    }
     private void Hold(World world, in PlayerCommand command)
     {
+        if (Rests) { Switch(world, command); (Plane.Throttle, Plane.Bank, Plane.Pull, Plane.Against) = (0, 0, 0, 0); return; }
         var plane = Plane; float x = (float)command.MoveX, y = -(float)command.MoveY; if (world.Settings.Upside) y = -y;
         // Hands move a heavy wheel, not a switch.
         _stickX += Math.Clamp(x - _stickX, -.07f, .07f); _stickY += Math.Clamp(y - _stickY, -.06f, .06f); plane.Bank = _stickX; plane.Pull = _stickY;
@@ -207,7 +228,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     private void Weather(World world)
     {
         var plane = Plane; if (Icing > 0 && !plane.Grounded) plane.Ice = MathF.Min(1, plane.Ice + Icing * World.Dt); else plane.Ice = MathF.Max(0, plane.Ice - World.Dt * .002f);
-        if (!Yours && plane.Ice > .5f) plane.Ice = .1f; if (plane.Stalled && world.Tick % 40 == 0) world.Say("stall", plane.At, who: "plane"); if (plane.Shudder > .3f && world.Tick % 6 == 0) world.Say("shudder", plane.At, strength: plane.Shudder, who: "plane");
+        if (!Yours && !Helps && plane.Ice > .5f) plane.Ice = .1f; if (plane.Stalled && world.Tick % 40 == 0) world.Say("stall", plane.At, who: "plane"); if (plane.Shudder > .3f && world.Tick % 6 == 0) world.Say("shudder", plane.At, strength: plane.Shudder, who: "plane");
     }
 
     // ---- The eyes
@@ -239,7 +260,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (!Yours) yield break; if (Grab > 0) { yield return ("interact", "Hold him off with one hand"); yield break; }
+        if (!Yours) { if (Helps && Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Helps && (Blind > .5f || Rubs > .5f)) yield return ("interact", "Rub the glass clear"); yield break; } if (Grab > 0) { yield return ("interact", "Hold him off with one hand"); yield break; }
+        if (Rests) { if (Loud) yield return ("interact", $"Switch off the {(Plane.Engines[2].Runs ? "right" : Plane.Engines[1].Runs ? "left" : "middle")} engine"); yield break; }
         if (Sights.Length > 0) yield return ("use", _shutter > 0 ? "Wind the plate on" : "Take a photograph"); else if (Thrown < Loose.Length && Plane.At.Y < _route[^1].Y - 60 && (Plane.At.Z - _route[^1].Z) is < 4500) yield return ("use", $"Throw out {Loose[Thrown].Name}, to fly higher");
         if (Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Plane.Ice > .3f) yield return ("move", Black ? "Throw the wheel left and right to shake it off" : "Throw the wheel left and right to break the ice off");
         else if (Plane.Soft > .3f && MathF.Abs(Plane.Against) < .3f && MathF.Abs(Plane.Roll) > .35f) yield return ("sprint", "Lean and push with the outer engine");
@@ -275,7 +297,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     // The bank, the pull and the power that somebody who knows the way would choose now.
     private (float Bank, float Pull, float Power) Steer(World world)
     {
-        var plane = Plane; var v = plane.Velocity; var ground = world.Level.Ground; float pace = MathF.Max(speed * .3f, MathF.Sqrt(v.X * v.X + v.Z * v.Z)), ahead = MathF.Max(120, pace * 4.5f), left = _long - _along; bool starts = !_flew || plane.Grounded && Share < .5f, down = _lands && !starts && (left < pace * 9 && plane.Over < 60 || plane.Grounded), hot = plane.Engines.Max(e => e.Heat) > .9f;
+        var plane = Plane; var v = plane.Velocity; var ground = world.Level.Ground; float pace = MathF.Max(speed * .3f, MathF.Sqrt(v.X * v.X + v.Z * v.Z)), ahead = MathF.Max(120, pace * 4.5f), left = _long - _along; bool starts = !_flew || plane.Grounded && Share < .5f, down = _lands && !starts && (left < (Strip > 0 ? Strip : pace * 9) && plane.Over < 60 || plane.Grounded), hot = plane.Engines.Max(e => e.Heat) > .9f;
         var aim = Point(_along + ahead); if (_along + ahead > _long) aim = _route[^1] + Vector3.Normalize((_route[^1] - _route[^2]) with { Y = _lands ? 0 : _route[^1].Y - _route[^2].Y }) * (_along + ahead - _long); float high = aim.Y - plane.At.Y; if (!_lands && _route[^1].Y > aim.Y) high = MathF.Max(high, MathF.Min(0, _route[^1].Y + 60 - plane.At.Y));
         // Too steep for the engines: find air that rises, and circle in it.
         float need = _route[^1].Y - plane.At.Y; if (_lift == null && !starts && !_lands && need > 170 && need > left * .05f) foreach (var c in Air.Columns) if (c.Speed > 2 && Flat(c.Foot, plane.At) < 7000 && (_lift == null || Flat(c.Foot, plane.At) < Flat(_lift.Value.Foot, plane.At))) _lift = c;
@@ -283,19 +305,22 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         var way = aim - plane.At; float flat = MathF.Max(1, MathF.Sqrt(way.X * way.X + way.Z * way.Z));
         // Turn the way over the ground, not the nose, toward the aim. That holds against wind from the side.
         var nose = plane.Ahead; float vx = v.X / pace, vz = v.Z / pace; if (pace < 12) (vx, vz) = (nose.X, nose.Z); float turn = (vx * way.Z - vz * way.X) / flat, same = (vx * way.X + vz * way.Z) / flat; if (same < 0) turn = turn < 0 ? -1 : 1; float bank = Math.Clamp(turn * (plane.Grounded ? 2.5f : 2.2f), -.75f, .75f);
+        // Close to the snow a wing that hangs down would touch it.
+        if (_lands && !plane.Grounded) { float most = Math.Clamp((plane.Over - 3) / 22, .06f, .75f); bank = Math.Clamp(bank, -most, most); }
         float slow = plane.Slowest; if (starts) return (bank, plane.Speed > slow * 1.12f ? .3f : 0, hot ? .8f : 1);
         // Slower toward a landing. A climb never costs more speed than there is to spare.
         float cruise = _lands ? float.Lerp(MathF.Min(speed, slow * 1.35f), speed, Math.Clamp((left - pace * 26) / (pace * 20), 0, 1)) : speed, wish = Math.Clamp(high / flat * pace, -.22f * pace, MathF.Max(0, (plane.Speed - slow * 1.25f) * .8f)), power = .6f + (cruise - plane.Speed) / speed * 1.8f + (high > 0 ? Math.Clamp(high / flat * pace, 0, 9) * .05f : high / flat * 1.5f);
-        if (down) { float rises = ground == null ? 0 : ground.Height(plane.At.X + v.X, plane.At.Z + v.Z) - ground.Height(plane.At.X, plane.At.Z); wish = rises - .6f - .11f * MathF.Max(0, plane.Over - 3); power = plane.Grounded ? 0 : plane.Speed < slow * 1.12f ? .5f : 0; if (left < pace * 2) bank = Math.Clamp(-plane.Roll, -.2f, .2f); if (plane.Grounded) return (bank * .5f, .3f, 0); }
+        if (down) { float rises = ground == null ? 0 : plane.High(ground, plane.At.X + v.X, plane.At.Z + v.Z) - plane.High(ground, plane.At.X, plane.At.Z); wish = rises - .6f - (Strip > 0 ? .17f : .11f) * MathF.Max(0, plane.Over - 3); power = plane.Grounded ? 0 : plane.Speed < slow * 1.12f ? .5f : 0; if (left < pace * 2) bank = Math.Clamp(-plane.Roll, -.2f, .2f); if (plane.Grounded) return (bank * .5f, .3f, 0); }
         // Never lower than the ground ahead allows.
-        else if (ground != null) for (int i = 1; i <= 3; i++) { float x = plane.At.X + v.X * i * 2.5f, z = plane.At.Z + v.Z * i * 2.5f, least = MathF.Min(70, _lands ? left * .08f : 70) + ground.Height(x, z); if (plane.At.Y + v.Y * i * 2.5f < least) { wish = MathF.Max(wish, (least - plane.At.Y) / (i * 2.5f) + 2); power = 1; } }
+        else if (ground != null) for (int i = 1; i <= 3; i++) { float x = plane.At.X + v.X * i * 2.5f, z = plane.At.Z + v.Z * i * 2.5f, least = MathF.Min(70, _lands ? left * .08f : 70) * (_lands && Strip > 0 && left < Strip + 1400 ? .25f : 1) + plane.High(ground, x, z); if (plane.At.Y + v.Y * i * 2.5f < least) { wish = MathF.Max(wish, (least - plane.At.Y) / (i * 2.5f) + 2); power = 1; } }
         float pull = Math.Clamp((wish - v.Y) / pace * 4.2f, -.8f, .9f); if (plane.Speed < slow * 1.12f && !down) (pull, power) = (MathF.Min(pull, -.25f), 1); else if (!down) pull = MathF.Min(pull, (plane.Speed / slow - 1.05f) * 2.2f); return (bank, pull, Math.Clamp(power, 0, hot ? .8f : 1));
     }
 
     public override PlayerCommand Guide(World world)
     {
         // Look where it goes, or at the other man while he speaks.
-        double look = Math.Clamp(((world.Talk.Now?.Who == Mate && Grab <= 0 ? .85 : 0) - _yaw) * .1, -.05, .05), tilt = Math.Clamp((-.12 - _pitch) * .1, -.05, .05); if (!Yours) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4));
+        double look = Math.Clamp(((world.Talk.Now?.Who == Mate && Grab <= 0 ? .85 : 0) - _yaw) * .1, -.05, .05), tilt = Math.Clamp((-.12 - _pitch) * .1, -.05, .05); if (!Yours) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4), Held: Helps && (Dead >= 0 ? _primes ? _prime < .66f : _prime < .02f : Rubs > 0 ? Hole < .97f : Blind > .58f) ? PlayerButtons.Interact : 0);
+        if (Rests) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4), Pressed: Loud && world.Tick % 80 == 0 ? PlayerButtons.Interact : 0);
         var (x, y, power) = Steer(world); var held = power > Plane.Throttle + .02f ? PlayerButtons.Sprint : power < Plane.Throttle - .02f ? PlayerButtons.Crouch : 0; if (Plane.Ice > .3f && Plane.Over > 80) x = world.Tick / 24 % 2 == 0 ? .8f : -.8f;
         if (Plane.Soft > .3f) held = MathF.Abs(x * .98f - Plane.Roll) > .16f ? PlayerButtons.Sprint : held; if (Dead >= 0 && (_primes ? _prime < .66f : _prime < .02f)) held |= PlayerButtons.Interact; if (Grab > 0) held |= PlayerButtons.Interact; if (Dead < 0 && Grab <= 0 && (Rubs > 0 ? Hole < .97f : Blind > .58f) && (Rubs > 0 || MathF.Abs(x) < .3f)) held |= PlayerButtons.Interact; if (world.Settings.Upside) y = -y; PlayerButtons pressed = _lift != null && Thrown == 0 && world.Tick % 600 == 0 ? PlayerButtons.Use : 0;
         // Look at the next sight and take it when it is close.

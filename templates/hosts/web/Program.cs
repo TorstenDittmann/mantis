@@ -104,16 +104,23 @@ internal static partial class Program
             list.Add((JsonNode)new JsonArray(Details.Count, detail.File(Encoding(detail))));
             Details.Add(detail);
         }
+        foreach (var image in Renderer.Host.TakeLostRefinements())
+            if (Details.FindIndex(detail => ReferenceEquals(detail.Image, image)) is >= 0 and var id)
+                list.Add((JsonNode)new JsonArray(id, Details[id].File(Encoding(Details[id]))));
         return list.ToJsonString();
     }
 
-    /// <summary>Add the levels from a downloaded file. The next frame that uses the texture draws them.</summary>
+    /// <summary>
+    /// Add the levels from a downloaded file. The next frame that uses the texture draws them. A page that plays has
+    /// little memory and can load the file again, so its renderer keeps them only until they are on the GPU.
+    /// </summary>
     [JSExport]
-    public static void RefineTexture(int id, byte[] content)
+    public static void RefineTexture(int id, byte[] content, bool playing)
     {
         var detail = Details[id];
         if (detail.Image is not { } image) return;
         var format = Encoding(detail);
+        Renderer.Host.ReleaseRefinements = playing;
         Renderer.Host.RefineImage(image, format, detail.Width, detail.Height, detail.Levels(format, content));
     }
 
@@ -731,5 +738,8 @@ internal static partial class Program
         Renderer.Trace?.Blended(at);
         Renderer.Trace?.Enter(FramePhase.Scene);
         Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
+#if MANTIS_ASSET_FILES
+        if (Renderer.Host.LostRefinements) Downloads.Added();
+#endif
     }
 }

@@ -33,32 +33,37 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
     }
 
     private ShaderMaterial Broken => field ??= Stock.Core.Surface("sky_clod").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f) { Scatter = new(.12f, .15f, .19f), ScatterDepth = .012f }).With("lies", new TextureMap(_heights, WrapS: 33071, WrapT: 33071));
-    private Mesh Lump => field ??= Clod();
+    private Mesh Lump => field ??= Clod(12, 7); private Mesh Grain => field ??= Clod(6, 4);
     // What a boot breaks loose lies around its print, most of it before the toe.
+    // Most are smaller than a pea, and those have fewer sides.
+    private readonly List<Instance> _crumbs = [], _grains = []; private readonly Dictionary<(Vector2, int), (Instance[] Crumbs, Instance[] Grains)> _settled = [];
     private void Crumbs(Scene scene, Vector3 eye, Vector4 span, float now)
     {
-        var all = new List<Instance>();
+        var all = _crumbs; var fine = _grains; all.Clear(); fine.Clear(); if (_settled.Count > 480) _settled.Clear();
         foreach (var (boot, tick) in tracks.Boots)
         {
-            float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
+            float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue;
+            // Lumps that have come down stay as they lie, until the snow begins to cover them.
+            bool lies = now - tick > 26 && left > .667f; if (lies && _settled.TryGetValue((boot.A, tick), out var known)) { all.AddRange(known.Crumbs); fine.AddRange(known.Grains); continue; } int first = all.Count, firstGrain = fine.Count; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
             var way = boot.B - boot.A; float length = way.Length(); way /= length; var side = new Vector2(-way.Y, way.X); int count = 26 + random.Next(26);
             for (int k = 0; k < count; k++)
             {
                 float around = (R() + R() - 1) * 2.6f, far = boot.Width * 1.25f + .10f * R() * R() * R() + .012f; var at = (boot.A + boot.B) / 2 + way * (MathF.Cos(around) * (length * .5f + far + .02f * R())) + side * (MathF.Sin(around) * far); float large = (.0028f + .0140f * MathF.Pow(R(), 4f)) * MathF.Min(1, left * 1.5f);
                 // In the first moments it still flies from the toe.
                 float flight = .16f + .26f * R(), t = Math.Clamp((now - tick) / 60 / flight, 0, 1), high = 0; if (t < 1) { at = Vector2.Lerp((boot.A + boot.B) / 2 + way * length * .3f, at, t); high = 4 * t * (1 - t) * (.02f + .45f * flight * flight); }
-                var turn = Matrix4x4.CreateFromYawPitchRoll(R() * 6.28f, R() * 6.28f, R() * 6.28f); all.Add(new(Matrix4x4.CreateScale(large * (.8f + .7f * R()), large * (.55f + .4f * R()), large * (.7f + .6f * R())) * turn * Matrix4x4.CreateTranslation(at.X, high, at.Y), Vector4.One));
+                var turn = Matrix4x4.CreateFromYawPitchRoll(R() * 6.28f, R() * 6.28f, R() * 6.28f); (large < .006f ? fine : all).Add(new(Matrix4x4.CreateScale(large * (.8f + .7f * R()), large * (.55f + .4f * R()), large * (.7f + .6f * R())) * turn * Matrix4x4.CreateTranslation(at.X, high, at.Y), Vector4.One));
             }
+            if (lies) _settled[(boot.A, tick)] = ([.. all.Skip(first)], [.. fine.Skip(firstGrain)]);
         }
-        if (all.Count > 0) scene.Batches.Add(new(new Mesh(Lump.Vertices, Lump.Indices) { Shading = Broken.With("plot", _plot).With("span", span) }, [.. all]) { Passes = RenderPass.Color, Bounds = new(eye - new Vector3(8), eye + new Vector3(8)), Id = "clods" });
+        foreach (var (lumps, mesh) in ((List<Instance>, Mesh)[])[(all, Lump), (fine, Grain)]) if (lumps.Count > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = Broken.With("plot", _plot).With("span", span) }, [.. lumps]) { Passes = RenderPass.Color, Bounds = new(eye - new Vector3(8), eye + new Vector3(8)), Id = "clods" });
     }
 
     // A ball with flat sides, as snow breaks.
-    private static Mesh Clod()
+    private static Mesh Clod(int around, int up)
     {
         var vertices = new List<Vertex>(); var random = new Random(5); var cuts = new List<Vector4>(); for (int k = 0; k < 13; k++) { var n = Vector3.Normalize(new(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f)); cuts.Add(new(n, .62f + .3f * random.NextSingle())); }
-        const int around = 12, up = 7; for (int j = 0; j <= up; j++) for (int i = 0; i <= around; i++) { var (s, c) = MathF.SinCos(i % around * MathF.Tau / around); var (a, b) = MathF.SinCos(j * MathF.PI / up); var way = new Vector3(c * a, b, s * a); float far = 1; Vector3 flat = way; foreach (var cut in cuts) { float d = Vector3.Dot(way, new(cut.X, cut.Y, cut.Z)); if (d > .05f && cut.W / d < far) { far = cut.W / d; flat = new(cut.X, cut.Y, cut.Z); } } vertices.Add(new(way * far, Vector3.Normalize(flat + way * .5f), Vector4.One, new(i, j))); }
-        var indices = new List<uint>(); for (int j = 0; j < up; j++) for (int i = 0; i < around; i++) { uint o = (uint)(j * (around + 1) + i), n = o + around + 1; if (j > 0) indices.AddRange([o, o + 1, n + 1]); if (j < up - 1) indices.AddRange([o, n + 1, n]); }
+        for (int j = 0; j <= up; j++) for (int i = 0; i <= around; i++) { var (s, c) = MathF.SinCos(i % around * MathF.Tau / around); var (a, b) = MathF.SinCos(j * MathF.PI / up); var way = new Vector3(c * a, b, s * a); float far = 1; Vector3 flat = way; foreach (var cut in cuts) { float d = Vector3.Dot(way, new(cut.X, cut.Y, cut.Z)); if (d > .05f && cut.W / d < far) { far = cut.W / d; flat = new(cut.X, cut.Y, cut.Z); } } vertices.Add(new(way * far, Vector3.Normalize(flat + way * .5f), Vector4.One, new(i, j))); }
+        var indices = new List<uint>(); for (int j = 0; j < up; j++) for (int i = 0; i < around; i++) { uint o = (uint)(j * (around + 1) + i), n = o + (uint)around + 1; if (j > 0) indices.AddRange([o, o + 1, n + 1]); if (j < up - 1) indices.AddRange([o, n + 1, n]); }
         return new([.. vertices], [.. indices]);
     }
 

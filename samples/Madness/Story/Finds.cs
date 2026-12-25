@@ -53,8 +53,11 @@ internal sealed class Finds(params Finds.Left[] lies) : Place
         Matrix4x4 In(int k) => Matrix4x4.CreateTranslation(0, 0, .225f) * Matrix4x4.CreateRotationY(k * Tau / 5) * top; for (int k = 0; k < 5; k++) yield return Set(dish, In(k));
         // Small green stars of soapstone in one of them, as they gave them to the dead.
         var green = Matter.Of("sandstone", new Wear(Dirt: .3f, Edges: .5f) { Uneven = .4f, Relief = .3f, Tint = new(.42f, .62f, .50f, 1) }, .1f); var star = Matter.Dress(Star(.017f, .0055f), green, 5); foreach (var (x, z, turn) in ((float, float, float)[])[(-.022f, -.014f, .3f), (.018f, -.020f, 1.1f), (.004f, .021f, 2f)]) yield return Set(star, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, .0026f, z) * In(3));
-        if (find != Laid.Tin) yield break; var metal = Matter.Of("tin", new Wear(Dirt: .30f, Edges: .6f) { Uneven = .35f, Relief = .4f }, .16f); foreach (var part in Tin()) yield return Set(Matter.Dress(part, metal, 11), Matrix4x4.CreateRotationY(.55f) * Matrix4x4.CreateTranslation(0, .0022f, 0) * In(0));
+        if (find != Laid.Tin) yield break; foreach (var part in Opened()) yield return Set(part, Matrix4x4.CreateRotationY(.55f) * Matrix4x4.CreateTranslation(0, .0022f, 0) * In(0));
     }
+
+    /// <summary>A tin as they open it, standing on its foot, for whoever lays down more of them.</summary>
+    public static IEnumerable<Mesh> Opened() { var metal = Matter.Of("tin", new Wear(Dirt: .75f, Edges: .8f) { Uneven = .7f, Relief = .4f, Tint = new(1.7f, 1.45f, 1.2f, 1) }, .42f); foreach (var part in Tin()) yield return Matter.Dress(part, metal, 11); }
 
     // ---- Shapes
 
@@ -75,7 +78,8 @@ internal sealed class Finds(params Finds.Left[] lies) : Place
     }
 
     /// <summary>A tin of pemmican. Somebody who had never seen one has opened it from the side, with one clean cut, and has bent the piece away like a door.</summary>
-    private static IEnumerable<Mesh> Tin()
+    /// <summary>A tin that was opened through its side. Its door looks along +Z.</summary>
+    internal static IEnumerable<Mesh> Tin()
     {
         const float r = .041f, high = .098f; yield return Keepsakes.Turned(null, [new(.0001f, .0030f), new(.034f, .0030f), new(.0375f, .0012f), new(.0415f, 0), new(.0428f, .0010f), new(.0428f, .0030f), new(r, .0044f)], 72); yield return Keepsakes.Turned(null, [new(r, high - .0044f), new(.0428f, high - .0030f), new(.0428f, high - .0010f), new(.0415f, high), new(.0375f, high - .0012f), new(.034f, high - .0030f), new(.0001f, high - .0030f)], 72);
         yield return Keepsakes.Turned(null, [new(r - .0008f, .0046f), new(.0001f, .0040f)], 72);
