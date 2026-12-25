@@ -13,9 +13,17 @@ vec4 leaf(vec2 p, float cell, float blur) {
     vec2 q = p / cell, id = floor(q); vec3 own = chance(id + 71.); vec2 f = q - id - .5 - .24 * (own.yz - .5); float turn = atan(f.y, f.x) + own.x * 6.283, r = length(f), lobe = .21 * (.45 + .55 * abs(cos(turn * 2.5))) * (1. + .28 * cos(turn)) * mix(.8, 1.25, own.z), soft = .012 + blur / cell;
     float vein = 1. - smoothstep(.0, .10, abs(sin(turn * 2.5))) , cover = (1. - smoothstep(lobe - soft, lobe + soft, r)) * step(.45, own.y); return vec4((own.xz - .5) * .9 + f * 1.6 + .25 * vein * vec2(-f.y, f.x), cover, own.z);
 }
+// Petals of a cherry, one in each cell: round, with a notch at the tip.
+vec3 petal(vec2 p, float cell, float blur) {
+    vec2 q = p / cell, id = floor(q); vec3 own = chance(id + 137.); vec2 f = q - id - .5 - .5 * (own.yz - .5); float turn = own.x * 6.283; vec2 to = vec2(cos(turn), sin(turn)); f = vec2(dot(f, to), dot(f, vec2(-to.y, to.x)) * 1.35);
+    float soft = .03 + blur / cell, r = length(f) + .07 * exp(-f.y * f.y * 220.) * step(0., f.x); return vec3((1. - smoothstep(.20 - soft, .20 + soft, r)) * min(1., .16 / soft), own.y, f.x * 2.);
+}
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()), far = smoothstep(6., 45., away); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
+    // The maples stand in the north. South of the mountain the leaves of the oak lie here, and in the white valley what the cherries have dropped.
+    vec2 off = p.xz - vec2(-774., 99.); float south = smoothstep(-40., 40., off.y), white = south * smoothstep(40., -40., off.x) * smoothstep(300., 400., length(off)), redA = south * smoothstep(.02, .08, a.r - 1.35 * a.g), redB = south * smoothstep(.02, .08, b.r - 1.15 * b.g); vec3 dropped = mix(vec3(.17, .125, .06), vec3(.40, .30, .30), white);
+    a.rgb = mix(a.rgb, dropped * (.6 + .8 * a.a), redA); b.rgb = mix(b.rgb, dropped * (.5 + .5 * b.a), redB);
     // The weight of the path is a ramp up to the middle of the way, so the shader knows where the wheels went. The edge frays where needles and moss lie high.
     float way = share.z / max(1. - share.w, .02), grain = mix(.5 * (noise2(p.xz * 34.) + noise2(p.xz * 91.)), .5, far), damp = smoothstep(.35, .70, cloud(p.xz * .31 + 5.));
     float trod = smoothstep(.10, .46, way + .34 * (cloud(p.xz * .8) - .5) + .16 * (fine - .5) - .22 * (a.a - .4)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
@@ -60,8 +68,15 @@ void surface(inout Surface s, SurfaceInput i) {
             float o = l1.z * floor_ * smoothstep(.42, .60, cloud(p.xz * .7 + 13.)), u = l2.z * floor_ * smoothstep(.46, .62, cloud(p.xz * .55 + 29.)); laid = mix(laid, mix(vec3(.085, .032, .014), vec3(.30, .105, .035), l1.w) * (.8 + .4 * grain), o); laid = mix(laid, mix(vec3(.11, .060, .030), vec3(.22, .115, .045), l2.w) * (.8 + .4 * grain), u); hides = 1. - (1. - hides) * (1. - o) * (1. - u);
             lean = mix(mix(lean, l1.xy * .55, o), l2.xy * .55, u); high = mix(high, .85, max(max(c1, o), u) * .7);
         }
+        laid = mix(laid, mix(dot(laid, vec3(.5, .4, .1)) * vec3(1.35, 1.05, .62), vec3(.115, .098, .07) + .2 * laid, white), south); hides *= 1. - .6 * white;
         laid = mix(laid, vec3(dot(laid, vec3(.4, .5, .1))) * vec3(1.02, 1., .90), .75 * ash);
         s.normal = normalize(i.normal - (1. - far) * vec3(lean.x + swell.x + dent.x * blend.z, 0., lean.y + swell.y + dent.y * blend.z));
+    }
+    if (white > .01) {
+        // They lie thick where the wind lets them down, and thin everywhere else. From some steps away they are only a paler ground.
+        float drift = smoothstep(.46, .74, cloud(p.xz * .33 + 53.) + .35 * (fine - .5) + .25 * (cloud(p.xz * 1.3 + 61.) - .5)), blur = away * .0011, near = 1. - smoothstep(7., 18., away), lies = (.05 + .85 * drift) * (1. - .8 * trod) * white * (1. - smoothstep(.3, .6, share.w)); vec3 t1 = petal(p.xz, .047, blur), t2 = petal(turned(p.xz) + 2.9, .036, blur);
+        float c1 = t1.x * step(t1.y, lies * .95), c2 = t2.x * step(t2.y, lies * .8), c = max(c1, c2) * near; vec3 pale = mix(vec3(.60, .42, .45), vec3(.74, .64, .65), c1 > c2 ? t1.y / max(lies, .05) : t2.z * .5 + .5);
+        s.baseColor = mix(s.baseColor, pale, max(c, .30 * lies * (1. - near))); high = mix(high, .95, c); hides *= 1. - c;
     }
     // Steep ground is bare rock, with moss in its hollows.
     float steep = smoothstep(.80, .66, i.normal.y + .20 * (wide - .5) + .10 * (fine - .5));

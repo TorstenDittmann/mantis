@@ -40,7 +40,7 @@ internal sealed class Streets
 
     public void Loops(ProjectGame w, Action<string, Vector3, float, float, float> at)
     {
-        if (_town == null || w.Rival != null || w.Fact("hunt.wake") == "wake" || _still > 0 || !Works(w.Hour, 9, 17.5f)) return; at("bed_children", _play, .5f, 10, 90);
+        if (_town == null || _town.Id == "tokowa" || w.Rival != null || w.Fact("hunt.wake") == "wake" || _still > 0 || !Works(w.Hour, 9, 17.5f)) return; at("bed_children", _play, .5f, 10, 90);
     }
 
     private void Find(ProjectGame w)

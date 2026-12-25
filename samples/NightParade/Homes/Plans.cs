@@ -16,7 +16,7 @@ internal static class Plans
         ["lanterns"] = Seven.Solids,
         ["ridge"] = Ridge.Solids,
         ["wolves"] = Pass.Wolves.Solids,
-        ["tunnel"] = Pass.Tunnel.Solids,
+        ["tunnel"] = Pass.Tunnel.Solids, ["orchard"] = Island.Orchard.Solids,
         ["hermit"] = Mountain.Hermit.Solids,
         ["foxgate"] = FoxGate.Solids,
         ["charcoal"] = Great.Charcoal.Solids,
@@ -27,6 +27,7 @@ internal static class Plans
         ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); },
         ["amagaura"] = Coast.Amagaura.Solids,
         ["reeds"] = Coast.Landings.Solids,
+        ["tokowa"] = White.Tokowa.Solids,
         ["northshore"] = Island.Driftwood.Solids,
     };
 
