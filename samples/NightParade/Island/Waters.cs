@@ -26,7 +26,7 @@ internal sealed class Waters
         _water = new(Isle.Sea, new WaterWaves(new(.5f, 1), 15, .4f), bed, upper, stream);
         // Whoever looks down the stream has the south at the left hand.
         _water.PourInto(_water, new(ledge, high, z + 1.9f), new(ledge, high, z - 1.9f));
-        _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .8f, .8f) };
+        _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f) };
     }
 
     public void Append(Scene scene, long tick, float blend)
