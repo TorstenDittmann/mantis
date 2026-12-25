@@ -15,7 +15,7 @@ internal static class Slick
     }
 
     // Walls on three sides.
-    private static bool Covered(ProjectGame w, Vector3 at)
+    internal static bool Covered(ProjectGame w, Vector3 at)
     {
         if (w.Here == null) return false; int walls = 0; var e = at + new Vector3(0, 1.6f, 0);
         foreach (var way in Ways) if (Ground.Hidden(e, e + way)) walls++; return walls >= 3;

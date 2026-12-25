@@ -85,7 +85,7 @@ public sealed partial class ProjectGame
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
-        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this);
+        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.ShutGate.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
         if (Since % 10 == 0)
         {
@@ -113,7 +113,8 @@ public sealed partial class ProjectGame
         if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
         foreach (var h in Island.Wayside.Handles(this)) Try(h);
-        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h);
+        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.ShutGate.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h);
+        foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
@@ -192,6 +193,9 @@ public sealed partial class ProjectGame
             case "hunt" when words[1] == "roads": at = Tale.Wake.On(8, 0); var maple = Tale.Parting.Middle - at; yaw = Math.Atan2(-maple.X, -maple.Z); contract = "roads"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["oyuki.home"], Facts["roads.sat"]) = ("settled", "Hihi", "none", "none", "suma", "1");
                 // hunt:roads:hill, snow, forty, down or end: further along the road with Tokuji.
                 if (words.Length > 2) { (Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"]) = (words[2] == "end" ? "down" : words[2], words[2] is "rain" or "marsh" or "shed" ? "genpachi" : "tokuji", words[2] is "rain" or "marsh" or "shed" ? "tokuji" : "genpachi"); (at, maple) = Tale.Parting.From(words[2]); yaw = Math.Atan2(at.X - maple.X, at.Z - maple.Z); } break;
+            // hunt:bath:yard, pool, knock, fire or ice: the evening in Yunomori. Its hour is 17.6, or 6.7 for the ice.
+            case "hunt" when words[1] == "bath": (at, var bath) = Tale.Evening.From(words.Length > 2 ? words[2] : "yard"); yaw = Math.Atan2(at.X - bath.X, at.Z - bath.Z); contract = "bath"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"], Facts["roads.count"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "tokuji", "genpachi", "yunomori", "more");
+                if (words.Length > 2) { Facts["hunt.bath"] = words[2]; if (words[2] is "ice" or "fire") Facts["water.first"] = words.Length > 3 ? words[3] : "silent"; if (words.Length > 3 && words[3] == "cup") Facts["water.cup"] = "ice"; } break;
             // The first hunt from its beginning.
             case "litter": Hour = 22.2f; return null;
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;

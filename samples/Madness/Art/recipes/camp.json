@@ -1,0 +1,139 @@
+{
+  "make": {
+    "camp/small/blanket.gltf": "camp/small.cs",
+    "camp/small/rope.gltf": "camp/small.cs",
+    "camp/small/pine.gltf": "camp/small.cs",
+    "camp/small/gunsteel.gltf": "camp/small.cs",
+    "camp/small/leather.gltf": "camp/small.cs",
+    "camp/small/brass.gltf": "camp/small.cs",
+    "camp/small/canvas.gltf": "camp/small.cs"
+  },
+  "scenes": {
+    "camp_small_blanket": "camp/small/blanket.gltf",
+    "camp_small_rope": "camp/small/rope.gltf",
+    "camp_small_pine": "camp/small/pine.gltf",
+    "camp_small_gunsteel": "camp/small/gunsteel.gltf",
+    "camp_small_leather": "camp/small/leather.gltf",
+    "camp_small_brass": "camp/small/brass.gltf",
+    "camp_small_canvas": "camp/small/canvas.gltf"
+  },
+  "surfaces": {
+    "camp_solid": {
+      "source": "camp/solid.glsl",
+      "parameters": {
+        "coat": [
+          1,
+          1,
+          1,
+          0.5
+        ],
+        "gale": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "span": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "even": [
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "textures": {
+        "skin": "color",
+        "skindata": "2d"
+      }
+    },
+    "camp_cloth": {
+      "source": "camp/cloth.glsl",
+      "vertex": "camp/flutter.glsl",
+      "parameters": {
+        "look": [
+          0.35,
+          1,
+          1,
+          0
+        ],
+        "even": [
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "textures": {
+        "weave": "color",
+        "weavedata": "2d"
+      }
+    },
+    "camp_block": {
+      "source": "camp/block.glsl",
+      "parameters": {
+        "cut": [
+          0.5,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    "camp_lime": {
+      "source": "camp/lime.glsl",
+      "textures": {
+        "grit": "color",
+        "gritdata": "2d"
+      }
+    },
+    "camp_bone": {
+      "source": "camp/bone.glsl"
+    },
+    "camp_ice": {
+      "source": "camp/ice.glsl"
+    },
+    "camp_shaft": {
+      "source": "camp/shaft.glsl"
+    }
+  },
+  "carry": {
+    "casts": [
+      "camp/casts/mitten.cast",
+      "camp/casts/treasure-star.cast",
+      "c03"
+    ],
+    "casts-cave": [
+      "camp/casts/bone-*.cast",
+      "camp/casts/drill-*.cast",
+      "camp/casts/drip-*.cast",
+      "camp/casts/ice-*.cast",
+      "camp/casts/treasure-slab.cast",
+      "casts-cave"
+    ],
+    "casts-letters": [
+      "camp/casts/letters-*.cast",
+      "casts-letters"
+    ],
+    "casts-graves": [
+      "camp/casts/coat.cast",
+      "camp/casts/cuff-*.cast",
+      "camp/casts/far-*.cast",
+      "camp/casts/mitten-cuff.cast",
+      "camp/casts/snow-*.cast",
+      "casts-graves"
+    ]
+  },
+  "packs": {
+    "c03": [
+      "camp_"
+    ],
+    "bag": [
+      "camp_small_"
+    ]
+  }
+}

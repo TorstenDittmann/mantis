@@ -84,7 +84,8 @@ public sealed partial class SurfaceShader
         _names = [.. parameters];
         Parameters = Array.AsReadOnly(_names);
         _defaults = [.. defaults];
-        Wgsl = wgsl;
+        Program = new(wgsl);
+        TakesDraw = Takes(wgsl);
         ReadsBakedLight = wgsl.Contains("bakedLight", StringComparison.Ordinal);
         ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
         ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
@@ -97,7 +98,11 @@ public sealed partial class SurfaceShader
         ReadsSmoke = wgsl.Contains("smokeMap", StringComparison.Ordinal);
         ReadsCloudMap = wgsl.Contains("cloudMap", StringComparison.Ordinal);
         Glsl = glsl;
-        MappedWgsl = mappedWgsl;
+        if (mappedWgsl != null)
+        {
+            MappedProgram = new(mappedWgsl);
+            MappedTakesDraw = Takes(mappedWgsl);
+        }
         Vertex = vertex;
         Unlit = unlit;
         textures ??= [];
@@ -140,11 +145,17 @@ public sealed partial class SurfaceShader
 
     public string Name { get; }
     public IReadOnlyList<string> Parameters { get; }
-    public string Wgsl { get; }
+    public string Wgsl => Program.ToString();
     public string Glsl { get; }
     /// <summary>True when the prepared code includes the variant that starts from SurfaceMaps samples.</summary>
-    public bool HasMappedVariant => MappedWgsl != null;
-    public string? MappedWgsl { get; }
+    public bool HasMappedVariant => MappedProgram != null;
+    public string? MappedWgsl => MappedProgram?.ToString();
+    internal PackedText Program { get; }
+    internal PackedText? MappedProgram { get; }
+    /// <summary>Whether the program reads the constants of a draw from its block. Those of an early engine got them from the vertex stage.</summary>
+    internal bool TakesDraw { get; }
+    internal bool MappedTakesDraw { get; }
+    private static bool Takes(string wgsl) => wgsl.Contains("struct MantisDraw {", StringComparison.Ordinal);
     /// <summary>
     /// The project vertex function, or null when the mesh keeps the engine's vertex stage.
     /// It moves vertices in the color, transparent, shadow, depth and motion programs alike.

@@ -119,6 +119,7 @@ Each image becomes an `Assets/Prepared/<sha256>.mtex` file beside the scene GLB.
 | `formats` | One to four of `bc`, `astc`, `etc2` and `rgba8` | `["bc", "astc"]` for `web`, `["astc"]` for `phone`, `["bc"]` otherwise |
 | `anisotropy` | 1–16 samples for trilinear and linear-mipmap samplers | 8 |
 | `maxSize` | Power of two from 1 to 8,192. Larger sources halve until they fit | 8,192 |
+| `press` | Quantizer steps for [small web downloads](#press-textures-for-the-web), such as `{ "color": 8, "data": 16, "normal": 10 }` | Off |
 
 | Family | Color and data maps | Normal maps | Hosts |
 | --- | --- | --- | --- |
@@ -147,6 +148,22 @@ The [texture test](../tests/textures-smoke.cs) measured three 2K, 4K and 8K maps
 | 3 × 4K | RGBA8 and ETC2 | 335.5 | 66.1 | 67.1 with ETC2, 268.4 without | 268.4 |
 
 A host keeps one chain resident, so extra formats only cost disk and download. The download column assumes the web server compresses the files. Keep 8K maps for desktop targets. A browser needs a download over 100 MB and a GPU with BC or ASTC support for one 8K set, so use `maxSize` 2048 or 4096 in the `web` target.
+
+### Press textures for the web
+
+GPU blocks hold 8 bits per texel and hardly compress, so sharp textures make up most of a large game's download. With `press`, preparation also stores the levels above 256 texels in a form of 0.5 to 3 bits per texel, made from the original pixels. A web export sends that form instead of the BC blocks, and the page turns it into BC blocks in a worker while the game runs. Desktop builds, phones and previews use the blocks as before.
+
+```json
+{ "textures": { "formats": ["bc"], "press": { "color": 8, "data": 16, "normal": 10 } } }
+```
+
+Each number is a step from 1 to 64 in units of an 8-bit channel. The largest errors stay near half a step, and the average error is about a quarter of it. A smaller step keeps more and downloads more. An empty object uses the steps above. The blocks lose something themselves, most in data maps with four unrelated channels, so a step of 20 there is lost in what BC7 already changed. Compare pictures of your game with both forms before you choose larger steps.
+
+In [At the Mountains of Madness](../samples/Madness/README.md) this took 90 textures from 375 MB to about 105 MB. A browser needs about 1.5 seconds of one worker for a 2,048 × 2,048 map with four channels. Up to three workers share the work.
+
+## Round models
+
+Tools write the numbers of a model as 32-bit floats, whose lower half is noise. `"models": { "round": true }` rounds every rig: positions to 1/65,536 of the largest coordinate, directions to 1/2,048, texture coordinates and animation to 1/32,768 and weights to 1/1,024. The files keep their size, but a web export packs them to about two thirds. The rigs of At the Mountains of Madness went from 26 MB to 17 MB.
 
 ## Find the output
 

@@ -81,11 +81,15 @@ public static unsafe partial class Api
             : throw new InvalidOperationException("The text of a vertex shader is missing.");
         var key = (shader.Hash ?? Hash(code), layout);
         ShaderSource? source;
+        bool added = false;
         lock (device.CompactModules)
-            if (!device.CompactModules.TryGetValue(key, out source))
+            if (added = !device.CompactModules.TryGetValue(key, out source))
                 device.CompactModules.Add(key, source = new(
                     () => Encoding.UTF8.GetBytes(CompactVertexShader(Encoding.UTF8.GetString(code), layout)), null) { Recorded = true });
-        return source.Load(device, out ms);
+        // The recipe names the original text, which nothing compiles when every mesh is compact.
+        if (added && device.Cache is { } store && shader.Hash is { } text)
+            lock (store.Modules) StoreText(device, store, text, code);
+        return source!.Load(device, out ms);
     }
 
     /// <summary>Rewrite a vertex shader's entry point to take compact normals, colors and UVs, and decode them first.</summary>

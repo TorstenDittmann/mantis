@@ -38,6 +38,7 @@ internal sealed class Air
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
     internal static Spell Over(ProjectGame w, Vector3 at)
     {
+        if (Drill.Snows) return new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = 1 };
         if (Drill.Rains) return new(1, .8f, .75f, 0, 0, new(2.4f, 1.1f)) { Wet = 1 };
         var out_ = at - Isle.Middle; float wave = Easing.Smooth((SeededNoise.Value(new Vector2(w.Hour * .55f, 3), 17) - .35f) / .3f);
         // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.

@@ -122,7 +122,7 @@ public sealed class GpuSkinningTests
         Assert.Equal("red", same.Name);
         Assert.Equal("body", wide.Name);
         Assert.Equal(red, same.Mesh.Material);
-        Assert.Same(body.Influences, same.Influences);
+        Assert.Same(body.WeightStore, same.WeightStore);
 
         var pose = new SkinnedModel([body, same, wide], [.. model.Bones], [.. model.Clips]).CreatePose(SkinningMode.Gpu);
         pose.Sample("bend", .7f);

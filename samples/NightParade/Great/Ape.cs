@@ -202,7 +202,7 @@ internal sealed partial class Ape : Foe
     }
 
     private void Face(Vector3 toward, float most) => Ahead = Turn(Ahead, toward, most);
-    private void Move(Vector3 way, float speed) => Feet = Ground.Walk(Feet, Scale(way, speed / 60), Radius);
+    private void Move(Vector3 way, float speed) => Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 6 ? 1 : Hunter.Snow.Slows(_game, Feet))), Radius);
 
     private void Stalk(Vector3 toward, float far)
     {
