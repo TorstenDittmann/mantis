@@ -5,6 +5,6 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = faceforward(s.normal, -i.view, s.normal);
     s.normal = normalize(n * .75 + i.normal * .65);
     s.occlusion *= mix(.30, 1., open);
-    s.translucency *= thin * open;
+    s.translucency = s.baseColor * vec3(1.5, 1.35, .9) * thin * open;
     s.metallic = 0.; s.specular = .22; s.roughness = max(s.roughness, .62); s.alpha = 1.;
 }

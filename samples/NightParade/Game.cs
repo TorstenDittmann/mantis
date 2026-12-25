@@ -228,8 +228,14 @@ public sealed partial class ProjectGame : MenuGame
         }
         var part = (Part)which;
         if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
-        // Under the collar bone, in the middle of the gap, with both eyes above it.
-        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); at = Mix(Ape.Head, Ape.Heart, .80f) + Scale(Unit(Flat(Hunter.Eyes - Ape.Heart)), .16f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
+        if (Chapter == Chapter.Litter)
+        {
+            // Who looks at the face stabs the face. Everybody else hits under the collar bone, in the middle of the gap, with both eyes above it.
+            var near = Closest(Hunter.Eyes, Hunter.Eyes + Scale(Hunter.Sight, 1.6f), Ape.Body[0].A, Ape.Body[0].B);
+            if (near.Distance < .17f) (which, part, at) = (0, Part.Head, Hunter.Eyes + Scale(Hunter.Sight, 1.6f * near.S - .2f)); else at = Mix(Ape.Head, Ape.Heart, .80f) + Scale(Unit(Flat(Hunter.Eyes - Ape.Heart)), .16f);
+            Stabbed = true; LineTicks = 0; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f);
+            (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return;
+        }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         Stop(heavy ? 10 : done > 9 ? 8 : 7);
@@ -261,7 +267,7 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Shake.Blast, .8f);
         var away = Unit(Flat(Ape.Feet));
         Ape.Feet = Ground.On(Scale(away, 3.4f)); Ape.Lift = 0;
-        Ape.Floor = Ape.Runs;
+        Ape.Floor = Ape.Runs; Ape.Plant();
         if (hurt) { Ape.Go(Mood.Reel, 84); } else Ape.Go(Mood.Stalk);
         Dog.Place(new(5, 0, 17), Dogs.Fight);
         Cue("bark", Dog.Feet, 1.2f);
