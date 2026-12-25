@@ -156,6 +156,21 @@ if (args is ["hour", ..])
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
+if (args is ["sleeve", ..])
+{
+    // rounds.cs -- sleeve: two thousand cuts, turns and jumps of an arm. No thread may tear, and the arm has to stay in its sleeve.
+    var sleeve = new MantisProject.Blade.Sleeve(); var dice = new Mantis.Core.SeededRandom(3, 7); System.Numerics.Vector3 a = new(.2f, -.24f, .1f), to = new(.1f, -.2f, -.5f), at = to; float sec = 1, most = 0; int lost = 0, torn = 0, frames = 0; var watch = new System.Diagnostics.Stopwatch();
+    for (int k = 0; k < 2000; k++)
+    {
+        to = new(-.35f + .75f * dice.Value(), -.45f + .75f * dice.Value(), -.15f - .5f * dice.Value()); var d = to - a; if (d.Length() > .52f) to = a + d * (.52f / d.Length()); else if (d.Length() < .2f) to = a + d * (.2f / d.Length()); int quick = 4 + (int)(dice.Value() * 26);
+        for (int i = 0; i < quick + 10; i++)
+        {
+            at += (to - at) * MathF.Min(1, 3f / quick); sec += 1 / 60f; var way = at - a; float far = way.Length(); way /= far; float x = (.28f * .28f - .26f * .26f + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, .28f * .28f - x * x)); var pole = new System.Numerics.Vector3(.55f, -1, .25f); pole = System.Numerics.Vector3.Normalize(pole - way * System.Numerics.Vector3.Dot(pole, way));
+            var elbow = a + way * x + pole * h; var bones = MantisProject.Blade.Sleeve.Arm(a, elbow, at); watch.Start(); sleeve.Follow(bones, -System.Numerics.Vector3.UnitY, sec); watch.Stop(); var (stretch, gone) = sleeve.Health(); most = MathF.Max(most, stretch); if (stretch > 1.5f) torn++; if (gone > 2) lost++; frames++;
+        }
+    }
+    Console.WriteLine($"{frames} pictures, longest thread {most:F2}, more than half too long in {torn}, arm out of the sleeve in {lost}, {watch.Elapsed.TotalMilliseconds / frames:F2} ms each"); return lost + torn > frames / 100 ? 1 : 0;
+}
 if (args is ["read", ..])
 {
     // rounds.cs -- read [runs]: every text of the first hour, and how long it really stands there.

@@ -32,7 +32,7 @@ internal sealed class PondPicture
             float up = k?.Risen ?? 0; _water.Level = MillPond.Level + up; var h = w.Hunter;
             // The rings lie on a square around the pond. In the flood it goes with the hunter, since the yard is wider than the square.
             _water.Ripples!.Focus = up > .1f ? new(h.Feet.X, h.Feet.Z) : new(MillPond.Middle.X, MillPond.Middle.Z);
-            Legs(h);
+            Legs(h); if (n == 1) Steel(h);
             if (k is { Here: true }) { Fall(k); Wade(k.Feet, ref _kappa, .22f, .12f); if (k.Mood == KappaMood.Under && k.Age % 5 == 0) Splash(k.Feet + k.Ahead * .35f, .34f, .13f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
             // Water that runs in is never still, and only moving water carries the moon to the eye.
             if (up > .05f && up < MillPond.Flood + .1f) { long t = w.Tick - n; if (t % (k is { Stopped: true } ? 26 : 9) == 0) { float a = Noise.Dice((int)t, 1, 71) * Tau, r = 1.5f + 9 * Noise.Dice((int)t, 2, 71); Splash(h.Feet + new Vector3(Sin(a) * r, 0, Cos(a) * r), .30f + .3f * Noise.Dice((int)t, 3, 71), .035f); } }
@@ -68,6 +68,14 @@ internal sealed class PondPicture
         if (went > .10f) { _drift.Throw(top + ahead * .2f, pace * 14, 9, .22f, 2.6f); Splash(top, .42f, .10f); _strode = 0; }
         else if (_strode > .55f) { _strode = 0; _foot ^= 1; var foot = top + side * (_foot == 0 ? 1 : -1) + ahead * .25f; Splash(foot, .26f, .20f); _drift.Throw(foot, pace * 22, 10, .10f, 1.7f); }
     }
+    /// <summary>The blade goes through the water: a furrow where it runs, and drops that fly the way of the cut.</summary>
+    private void Steel(Blade.Hunter h)
+    {
+        var (hilt, tip) = h.Blade(h.Sword.Hilt, h.Sword.Point); float level = _water.Level; if (h.Bow.Out || tip.Y >= level || hilt.Y <= level || !Under(tip, .03f)) { _furrow = null; return; }
+        var at = Vector3.Lerp(hilt, tip, (hilt.Y - level) / (hilt.Y - tip.Y)); var (_, tipWas) = h.Blade(h.SwordBefore.Hilt, h.SwordBefore.Point); var pace = tip - tipWas; float quick = pace.Length(); var from = _furrow ?? at - (pace with { Y = 0 }) * .4f; _furrow = at; if (quick < .02f) return;
+        int n = Math.Clamp((int)(Vector3.Distance(from, at) / .09f), 1, 12); float hard = Math.Min(1, quick / .30f); for (int i = 1; i <= n; i++) { var on = Vector3.Lerp(from, at, i / (float)n); Splash(on, .15f, .11f * hard); _drift.Throw(on, (pace with { Y = 0 }) * (12 * hard), Math.Max(1, (int)(4 * hard)), .05f, .5f + 1.7f * hard); }
+    }
+    private Vector3? _furrow;
     private int _still; private (KappaMood Mood, int Ticks) _last;
     /// <summary>The kappa comes down out of its leap, or up out of the water.</summary>
     private void Fall(Kappa k)
