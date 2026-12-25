@@ -14,7 +14,7 @@ internal sealed class LongNeckPicture
     /// <summary>Half of its width and of its depth where it meets the head.</summary>
     public const float Wide = .054f, Deep = .055f;
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
-    private static ShaderMaterial Skin => field ??= Files.Surface("yokai_neck").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.38f, .21f, .15f), ScatterDepth = .0030f }, new MaterialState { Blend = MaterialBlend.Opaque });
+    private static ShaderMaterial Skin => field ??= Files.Surface("yokai_neck").CreateMaterial(new PbrMaterial(Vector4.One, 0, .62f) { Scatter = new(.16f, .07f, .045f), ScatterDepth = .0022f }, new MaterialState { Blend = MaterialBlend.Opaque });
     private static SkinnedModel Piece => field ??= Build(2, false); private static SkinnedModel Plain => field ??= Build(1, false);
     // The first piece comes out of the skin of the head, near and far.
     private static SkinnedModel Nape => field ??= Build(2, true); private static SkinnedModel NapePlain => field ??= Build(1, true);
@@ -64,7 +64,7 @@ internal sealed class LongNeckPicture
             var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((poses.Count == 0 ? near ? Nape : NapePlain : near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .38f * stretch * Smooth(.15f, 1.1f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .12f * stretch * Smooth(.15f, 1.1f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
                 _bones[k] = new($"n{k}", -1, line[i], turn[i], new Vector3(thin, 1, thin));
             }
             poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold));
