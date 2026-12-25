@@ -14,6 +14,8 @@ internal static class Lines02
         Charge = Of("c02.charge", ("atwood", "[calm] Gently. It doesn't like the cold any more than you do.")),
         Blast = Of("c02.blast", ("atwood", "[bellowing] Ears!")) with { Loud = true },
         Seals = Of("c02.seals", ("pabodie", "[low] Clean, if you can. The dogs don't care, but I do.")),
+        Wind = Of("c02.wind", ("pabodie", "[calling] Watch the snow! Where it smokes, it goes through!")) with { Loud = true },
+        Heave = Of("c02.heave", ("pabodie", "[shouting] The ice is moving! Go, or go around!")) with { Loud = true },
         Bridge = Of("c02.bridge", ("pabodie", "[slowly] Hear that? It's hollow under us.")),
         Crevasse = Of("c02.crevasse", ("dyer", "[shouting] The bridge is going! Hold them!")) with { Loud = true },
         Run = Of("c02.run", ("pabodie", "[shouting] It's opening! Go, go!")) with { Loud = true },

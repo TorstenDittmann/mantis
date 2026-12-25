@@ -30,7 +30,7 @@ internal static class Upland
     public static float Snow(float x, float z)
     {
         float off = MathF.Abs(z - Bridge.Y), calm = Smooth(18, 60, off), waves = 1.6f * SeededNoise.Fractal(new Vector2(x, z) / 60, 3, 831), fold = SeededNoise.Fractal(new Vector2(x / 70, z / 26), 3, 832), flat = Smooth(5, 13, Vector2.Distance(new(x, z), Bore)), ridge = MathF.Pow(1 - MathF.Min(1, MathF.Abs(fold) * 5), 2);
-        return High + .16f * flat * SeededNoise.Fractal(new Vector2(x, z) / 7, 2, 833) + flat * calm * (waves + 2.4f * ridge * Smooth(-110, -150, z) * Smooth(-850, -800, z));
+        return High + .16f * flat * SeededNoise.Fractal(new Vector2(x, z) / 7, 2, 833) + flat * calm * (waves + 1.6f * ridge * Smooth(-540, -600, z) * Smooth(-850, -800, z)) + Lanes.Rise(x, z);
     }
     /// <summary>A place on the snow.</summary>
     public static Vector3 Way(float x, float z) => new(x, Snow(x, z), z);

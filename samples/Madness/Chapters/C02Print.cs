@@ -8,7 +8,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     public override Air Air => new() { SunHeight = 24, SunWay = 20, Wind = new(5, 1), Drift = .25f, Cold = -22 };
 
     private static readonly Vector3 Crack = new(30, 0, -520), Pit = new(60, 0, -900);
-    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new(); private readonly Slates _slates = new();
+    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new(); private readonly Slates _slates = new(); private readonly Pressure _ridges = new();
 
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
@@ -24,7 +24,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     {
         level.Land(Upland.Height, new(20, -450), 640, 2);
         level.Stub(level.On(-12, 6) - new Vector3(3, .5f, 2), level.On(-12, 6) + new Vector3(3, 2.4f, 2), Stuff.Cloth);
-    }), _chasm, _rig, _slates, new Menagerie("dog")];
+    }), _chasm, _rig, _ridges, _slates, new Menagerie("dog")];
     public override void Set(World world)
     {
         _gave = false; world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));
@@ -57,7 +57,29 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     private static Vector3 Hand(World w) { var hero = w.Hero; return hero.Eye + Exact.Direction(hero.Yaw, 0) * .25f + new Vector3(0, -.75f, 0); }
     // Something that goes on while a condition is waited for.
     private static Func<bool> Then(Func<bool> done, Action always) => () => { always(); return done(); };
-    private static IEnumerable<Func<bool>> Ridges(World w) { var crack = w.Level.On(Crack.X, Crack.Z); w.Be(new Sledge(crack, 7)); w.Aim("Take the dogs to Lake, through the ridges", crack); yield return w.Walking(); }
+    /// <summary>Through the pressure ridges. The way forks three times, and the wind knows it. In the middle the ice moves. At the last fork the dogs hear something out of a hole and will not go on.</summary>
+    private IEnumerable<Func<bool>> Ridges(World w)
+    {
+        var crack = w.Level.On(Crack.X, Crack.Z + 26); var ice = _ridges; bool told = false, sees = false; int balks = -1; var sledge = new Sledge(crack, 7) { Soft = Lanes.Soft, Course = at => Course(at) }; w.Be(sledge); w.Aim("Take the dogs to Lake, through the ridges", crack); ice.Team = sledge.Team;
+        yield return Then(() =>
+        {
+            var at = sledge.Team.At; ice.Blow(w, at); if (!told && at.Z < Lanes.South_ + 14) { told = true; w.Speak(Lines02.Wind); }
+            if (ice.Began < 0 && sledge.Team.Lead.Z < -281 && sledge.Team.Lead.X > 20 && sledge.Team.Lead.Z > -300) { ice.Move(w); w.Speak(Lines02.Heave); w.Play("danger", .8f); } else if (ice.Began > 0 && w.Tick - ice.Began == 60 * 14) w.Play("", 0);
+            // The hole lies low in the wall, where the way forks for the last time. No wind goes into it, and none comes out.
+            if (balks < 0 && sledge.Team.Lead.Z < -357) { balks = w.Tick; sledge.Team.Stop(210); } if (balks > 0) { int since = w.Tick - balks; if (since < 420 && since % 6 == 0) w.Say("pipe", Upland.Way(Mouth.X, Mouth.Y) + new Vector3(0, .4f, 0), Vector3.UnitY, .15f * MathF.Min(1, since / 90f) * MathF.Min(1, (420 - since) / 120f), "ridge"); }
+            return w.Role is Walk || w.Hero.Flat(crack) < 9 && sledge.Team.At.Z < crack.Z + 9;
+        }, () => { }); yield return w.Walking();
+
+        // The one who plays by himself follows the wind, and goes around when the ice has closed the way.
+        Vector3 Course(Vector3 at)
+        {
+            bool shut = ice.Began >= 0 && w.Tick - ice.Began > 60 * 2 && !(at.X > 20 && at.Z < -313); Vector2[] way = shut || sees ? [.. Lanes.All[0].Points, .. Lanes.All[1].Points, .. Lanes.All[3].Points.Take(3), .. Lanes.All[4].Points, .. Lanes.All[5].Points.Skip(3), .. Lanes.All[6].Points, .. Lanes.All[8].Points] : [.. Lanes.All[0].Points, .. Lanes.All[1].Points, .. Lanes.All[3].Points, .. Lanes.All[6].Points, .. Lanes.All[8].Points]; if (shut) sees = true;
+            float best = 1e9f; int on = 1; float share = 0; for (int i = 1; i < way.Length; i++) { var d = way[i] - way[i - 1]; float ll = d.X * d.X + d.Y * d.Y; if (ll < .01f) continue; float t = Math.Clamp(((at.X - way[i - 1].X) * d.X + (at.Z - way[i - 1].Y) * d.Y) / ll, 0, 1); var p = way[i - 1] + d * t; float far = (p.X - at.X) * (p.X - at.X) + (p.Y - at.Z) * (p.Y - at.Z); if (far < best) (best, on, share) = (far, i, t); }
+            float go = 8; var here = way[on - 1] + (way[on] - way[on - 1]) * share; while (go > 0) { var d = way[on] - here; float l = MathF.Sqrt(d.X * d.X + d.Y * d.Y); if (l > go) { here += d * (go / l); break; } go -= l; here = way[on]; if (on == way.Length - 1) break; on++; } return new(here.X, 0, here.Y);
+        }
+    }
+    /// <summary>A gap under a slab, at the last fork.</summary>
+    private static readonly Vector2 Mouth = new(6, -372);
     /// <summary>Over the bridge of snow that looks like firm ground. Pabodie went ahead with a pole, and he does not like what he hears.</summary>
     private IEnumerable<Func<bool>> Dogs(World w)
     {
