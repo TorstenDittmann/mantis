@@ -33,9 +33,12 @@ void surface(inout Surface s, SurfaceInput i) {
     float hand = dot(a, cross(b, i.normal)) < 0. ? -1. : 1.;
     s.normal = normalize(n + hand * normalize(across + 1e-12) * (at * .55 * wide * fine + .25 * fine * (hash1(cell * 1.7 + lock_) - .5)));
 #endif
-    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(.45, 1.15, fract(one * 7.7));
+    // From a few steps on a head of hair is one shape with one light on it, and no lock is seen for itself.
+    float whole = smoothstep(1.2, 3.6, distance(i.position, cameraPosition()));
+    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(mix(.45, 1.15, fract(one * 7.7)), .72, .85 * whole);
     // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
     float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
+    old = mix(old, .9 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5), .7 * whole);
     old *= mix(1., .45, smoothstep(.1, .8, along) * step(.5, fract(one * 13.1)));
     c = mix(c, grey.rgb * mix(.7, 1.25, fract(one * 31.1)), old);
     s.baseColor = c;
@@ -49,6 +52,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // And each lock is three thin ones, that cross a little.
     float third = fract(i.uv.x * 3. + .22 * sin(along * 7. + lock_) + .1 * sin(along * 17. + lock_ * 2.));
     float rim = max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .8 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
+    rim *= 1. - .85 * whole; gap *= 1. - .8 * whole;
     s.occlusion *= 1. - .55 * rim;
     s.baseColor *= 1. - .35 * rim;
     // Many hairs at many angles leave little of the white that one hair would throw back.
