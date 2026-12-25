@@ -95,9 +95,8 @@ public sealed partial class ProjectGame
             if (game.Chapter == Chapter.Litter)
             {
                 // In the litter the lantern stands outside, where the bearers dropped it.
-                var lamp = Ground.On(new(.6f, 0, -4.2f), .4f);
-                _canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .13f, 0), new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
-                _canvas.Glow(lamp, .11f);
+                var lamp = Ground.On(new(.6f, 0, -4.2f), .16f);
+                _canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
                 // Inside it is dark. The light belongs to what comes down to the slats: it lies on the ape alone, from below, as the lantern on the ground would throw it.
                 var it = game.Ape; float near = Math.Clamp((3.2f - Exact.Far(it.Feet, Valley.Litter)) / .6f, 0, 1);
                 if (near > 0) _canvas.Lights.Add(LocalLight.Point(Ground.On(Valley.Litter, .30f) + Exact.Right(it.Ahead) * .75f + it.Ahead * .1f, new Vector3(1, .56f, .26f) * .085f * near * flicker, 4) with { Layers = 2 });
