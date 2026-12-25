@@ -9,7 +9,7 @@ internal sealed partial class Likeness
 {
     private static bool OfShore(string name) => Outfits[name].Straw == "shore";
 
-    /// <summary>The sleeves end a hand's breadth below the elbow and lie closer to the arm, as if a cord held them, and below the hem are bare legs in straw sandals.</summary>
+    /// <summary>The sleeves end in the middle of the forearm and lie closer to the arm, as if a cord held them, and below the hem are bare legs in straw sandals.</summary>
     private static void Shore(List<SkinPart> parts, SkinnedModel from, Model who, bool sits)
     {
         int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from); if (!sits) Legs(parts, from, who, Worlds([.. from.Bones]));
@@ -33,7 +33,7 @@ internal sealed partial class Likeness
             {
                 var w = held[k]; float on = (w.A == e ? w.Weights.X : 0) + (w.B == e ? w.Weights.Y : 0) + (w.C == e ? w.Weights.Z : 0) + (w.D == e ? w.Weights.W : 0); if (on < .02f) continue; var d = at[k].Position - elbow; float t = Vector3.Dot(d, fore), far = (d - fore * t).Length(); var off = far > 1e-5f ? (d - fore * t) / far : Vector3.Zero;
                 // What hung below the arm is gathered up to it, in the folds that a cord makes.
-                float round = Atan2(off.Y, off.X), snug = far < .050f ? far : .050f + (far - .050f) * .22f + .0035f * Sin(round * 9 + t * 40); along[k] = on > .5f ? t / l : 0; float ends = (.40f + .015f * Sin(round * 3 + 1)) * l; if (on > .5f) t = MathF.Min(t, ends); far = float.Lerp(far, snug, Math.Clamp(on * 1.6f, 0, 1)); at[k] = at[k] with { Position = elbow + fore * t + off * far };
+                float round = Atan2(off.Y, off.X), snug = far < .050f ? far : .050f + (far - .050f) * .22f + .0035f * Sin(round * 9 + t * 40); along[k] = on > .5f ? t / l : 0; float ends = (.62f + .015f * Sin(round * 3 + 1)) * l; if (on > .5f) t = MathF.Min(t, ends); far = float.Lerp(far, snug, Math.Clamp(on * 1.6f, 0, 1)); at[k] = at[k] with { Position = elbow + fore * t + off * far };
             }
             // And what hung between the upper arm and the side goes up to the arm as well, or it would be a web when the arm is raised.
             int u = silk.Palette.ToArray().ToList().IndexOf(from.FindBone("arm" + side)); if (u < 0) continue; var shoulder = rest[from.FindBone("arm" + side)].Translation; var down = Vector3.Normalize(elbow - shoulder); float long_ = Vector3.Distance(elbow, shoulder);
@@ -43,7 +43,11 @@ internal sealed partial class Likeness
                 at[k] = at[k] with { Position = shoulder + down * t + off / far * float.Lerp(far, .062f + (far - .062f) * .30f, Math.Clamp((on - .15f) * 1.8f, 0, 1) * Math.Clamp(t / long_ * 2.2f - .2f, 0, 1)) };
             }
         }
-        uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.Min(k => along[k]) < .39f).SelectMany(t => t)]; return new(silk.Name, new Mesh(at, kept) { Shading = silk.Mesh.Shading }, [.. silk.Palette], [.. Undo(from, silk)], held, []);
+        uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.Min(k => along[k]) < .61f).SelectMany(t => t)]; 
+        // Scraps that the cut has left behind belong to nobody.
+        int[] up = [.. Enumerable.Range(0, at.Length)]; int Root(int k) { while (up[k] != k) k = up[k] = up[up[k]]; return k; } var one = new Dictionary<Vector3, int>(); for (int k = 0; k < at.Length; k++) if (one.TryGetValue(at[k].Position, out int same)) up[Root(k)] = Root(same); else one[at[k].Position] = k;
+        foreach (var t in kept.Chunk(3)) { up[Root((int)t[1])] = Root((int)t[0]); up[Root((int)t[2])] = Root((int)t[0]); } var size = kept.Chunk(3).CountBy(t => Root((int)t[0])).ToDictionary(); kept = [.. kept.Chunk(3).Where(t => size[Root((int)t[0])] * 50 > kept.Length / 3).SelectMany(t => t)];
+        return new(silk.Name, new Mesh(at, kept) { Shading = silk.Mesh.Shading }, [.. silk.Palette], [.. Undo(from, silk)], held, []);
     }
 
     /// <summary>The form of a head with its hair: how far it reaches in each direction from its middle, smoothed, because cloth spans over what is hollow.</summary>
