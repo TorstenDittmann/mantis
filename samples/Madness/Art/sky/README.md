@@ -74,3 +74,10 @@ before it, so one can see it come. The rules and the picture read the same squal
 
 Light under water is `Shallows.Draw(scene, sight, surface, ticks)`: threads on whatever lies below, shafts and the surface from beneath. It works on the finished picture and
 needs nothing from what it falls on. `carved: 1` draws the threads like cut lines.
+
+## Smoke on the sea
+
+Chapter 1 begins before the weather, under a closed roof of slate (`Air.Lid` with `Air.Cloud` at 1). `Air.Mist` is how thick the smoke of the sea is and `Air.Low`
+how low it lies: at 0 it hides everything, at 1 it is a few metres deep and whatever is tall stands out of it. So the ice barrier appears when `Low` rises.
+`Sky/Smoke.cs` adds banks that drift through it and a lamp on each boat. `Hours.cs` has the times, and the chapter calls `Hours.Crown` where the way they have
+rowed decides.
