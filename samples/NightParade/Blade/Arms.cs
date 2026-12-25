@@ -23,7 +23,7 @@ internal static class Arms
         var turn = new Vector3(-late * .9f + .012f * pace * MathF.Sin(step) + .10f * lean, .006f * MathF.Sin(time * 1.7f - .6f) - low * .8f, 0) * free;
         c = Carry.Upright(c with { Hilt = c.Hilt + move, Point = c.Point + turn });
         // Steel that meets a body shudders in the hands.
-        if (h.Blows.Count > 0 && game.Tick - h.Blows[^1].Tick + blend is >= 0 and < 16 and var since)
+        if (h.Blows.Count > 0 && game.Tick - h.Blows[^1].Tick + canvas.Turns is >= 0 and < 16 and var since)
         {
             float shock = MathF.Exp(-since / 4) * (h.Blows[^1].Heavy ? 1.5f : 1), s = MathF.Sin(since * 2.4f) * shock;
             c = Carry.Upright(new(c.Hilt + new Vector3(.004f * s, .003f * s, -.012f * shock), c.Point + new Vector3(0, .018f * s, 0) + c.Edge * (-.014f * s), c.Edge));
@@ -87,10 +87,10 @@ internal static class Arms
             var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .085f, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
             canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .055f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
         }
-        var h = game.Hunter.Sword.Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
-        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
+        var h = Carry.Between(game.Hunter.SwordBefore, game.Hunter.Sword, canvas.Blend).Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
+        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
-        if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Blend) is >= 0 and < 26 and var age)
+        if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Turns) is >= 0 and < 26 and var age)
             {
                 // It stands nearer to you than to the wound, or it would shine inside a large head and light the teeth from behind.
                 float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });

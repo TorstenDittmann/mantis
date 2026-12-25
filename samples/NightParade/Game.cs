@@ -62,6 +62,8 @@ public sealed partial class ProjectGame : MenuGame
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
     private int _stop, _down;
+    /// <summary>A hit holds the world for a few ticks, and only the eyes still turn. Whatever stands still is drawn where it is, never on its way there again.</summary>
+    internal bool Frozen { get; private set; }
     private JsonObject _check = null!;
 
     internal int Fee => Math.Max(20, 100 - 15 * Falls);
@@ -184,7 +186,7 @@ public sealed partial class ProjectGame : MenuGame
     private readonly Grip _grip = new();
     protected override void Play(PlayerCommand input)
     {
-        _heard.Clear(); Told.Clear();
+        _heard.Clear(); Told.Clear(); Frozen = _stop > 0;
         if (LineTicks > 0) LineTicks--;
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
