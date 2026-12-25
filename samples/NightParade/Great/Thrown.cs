@@ -142,10 +142,10 @@ internal static class Thrown
             float age = s.Age + canvas.Blend, spin = age * (s.Returned ? .31f : .17f); int kind = s.Kind;
             canvas.Scene.Batches.Add(new(s.Returned ? Halves[kind * 2] : Rocks[kind], [new(Matrix4x4.CreateScale(Size) * Matrix4x4.CreateFromYawPitchRoll(spin * .4f, spin, .5f) * Matrix4x4.CreateTranslation(canvas.Between(s.Before, s.At)), Vector4.One)]));
         }
-        foreach (var b in ape.Breaks) Fall(canvas, b, game.Tick - b.Tick + canvas.Blend);
+        foreach (var b in ape.Breaks) Fall(canvas, b, game.Tick - b.Tick + canvas.Turns);
         foreach (var d in ape.Decoys)
         {
-            float t = game.Tick - d.Tick + canvas.Blend; if (t > 3600) continue; float lies = Math.Clamp(t / d.Flies, 0, 1); var at = d.At(t) + new Vector3(0, d.Hat ? .20f * Math.Clamp(t / d.Flies, 0, 1) + .03f : .05f, 0);
+            float t = game.Tick - d.Tick + canvas.Turns; if (t > 3600) continue; float lies = Math.Clamp(t / d.Flies, 0, 1); var at = d.At(t) + new Vector3(0, d.Hat ? .20f * Math.Clamp(t / d.Flies, 0, 1) + .03f : .05f, 0);
             if (d.Hat) Straw.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, -.02f) * Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationZ(.7f * (1 - lies)) * Matrix4x4.CreateRotationY(Min(t, d.Flies) * .34f) * Matrix4x4.CreateTranslation(at));
             else canvas.Scene.Batches.Add(new(Rocks[1], [new(Matrix4x4.CreateScale(.17f) * Matrix4x4.CreateFromYawPitchRoll(Min(t, d.Flies) * .1f, Min(t, d.Flies) * .2f, .4f) * Matrix4x4.CreateTranslation(at + new Vector3(0, .04f, 0)), Vector4.One)]));
             Needles(canvas, d.To + new Vector3(0, 3, 0), t - d.Flies);
@@ -153,9 +153,9 @@ internal static class Thrown
         if (ape.Hunts && ape.Lift > 1)
         {
             // The moon stands behind it and draws the edge of its mane. This light is for the ape alone.
-            var back = Vector3.Normalize((ape.Heart - canvas.Eye) with { Y = 0 }); canvas.Lights.Add(LocalLight.Point(ape.Heart + back * 1.5f + new Vector3(back.Z * .9f, 1.5f, -back.X * .9f), new Vector3(.52f, .70f, 1) * .85f, 4.2f) with { Layers = 2, Scatter = 0 });
+            var heart = canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart); var back = Vector3.Normalize((heart - canvas.Eye) with { Y = 0 }); canvas.Lights.Add(LocalLight.Point(heart + back * 1.5f + new Vector3(back.Z * .9f, 1.5f, -back.X * .9f), new Vector3(.52f, .70f, 1) * .85f, 4.2f) with { Layers = 2, Scatter = 0 });
         }
-        if (ape.Shed is { } sheds) Needles(canvas, sheds.At, game.Tick - sheds.Tick + canvas.Blend);
+        if (ape.Shed is { } sheds) Needles(canvas, sheds.At, game.Tick - sheds.Tick + canvas.Turns);
         // Just before it comes, and while it looks at your light, two eyes open up there.
         if (ape.Wakes) for (int s = 0; s < 2; s++) { var eye = Vector3.Lerp(ape.Motion.Was[ApeBones.Eye + s].Translation, ape.Motion.Now[ApeBones.Eye + s].Translation, canvas.Blend); canvas.Glow(eye + ape.Ahead * .06f, ape.Hunts ? .020f : .026f); }
         if (game.Chapter != Chapter.Den) return;

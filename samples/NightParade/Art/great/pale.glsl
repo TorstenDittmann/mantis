@@ -34,6 +34,7 @@ void surface(inout Surface s, SurfaceInput i) {
         c *= .88 + .15 * fields(p * vec2(.85, 1.15) + 1.2 * noise2(p * .3)); c *= mix(vec3(.38, .22, .19), vec3(1.), smoothstep(0., .75, open)); c = mix(c, vec3(.33, .295, .255), under * .85);
         float wet = smoothstep(.15, .85, -i.color.w + .25 * (noise2(p * .5) - .5)); c = mix(c, vec3(.13, .030, .030) * mix(.15, 1., open), wet); rough = mix(.50, .66, cloud) + .12 * under; rough = mix(rough, .26, wet);
     }
+    s.snow = 0.; // It is warm.
     float height = relief(kind, p); vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = ((relief(kind, p + dFdx(p)) - height) * r1 + (relief(kind, p + dFdy(p)) - height) * r2) * sign(area); float near = 1. - smoothstep(.0003, .0014, length(dx) + length(dy));
     s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.occlusion = mix(.25, 1., open); s.alpha = 1.;
 }

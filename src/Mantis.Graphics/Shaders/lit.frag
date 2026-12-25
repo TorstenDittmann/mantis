@@ -234,6 +234,7 @@ struct Surface {
     vec3 strand;
     float specular;
     float puddles;
+    float snow;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -297,7 +298,10 @@ const float SKY_DEPTH = 0.;
 float keptSpecular = 1.;
 // Surface.puddles: the share of the standing water that weather puts here.
 float keptPuddles = 1.;
+// Surface.snow: the share of the snow cover that weather puts here.
+float keptSnow = 1.;
 #else
+const float keptSnow = 1.;
 const float keptSpecular = 1.;
 #ifdef IMPOSTOR
 // Leaves let water run off. Their average can look as level as the ground.
@@ -753,7 +757,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         // A deep track shows the ground. A shallower one leaves pressed snow.
         snow *= 1. - smoothstep(.75, 1., track.z);
         float lying = level * smoothstep(1. - snow - .1, 1. - snow + .1, 1. - .5 * pattern
-            - .5 * noise2(world.xz * 9.1));
+            - .5 * noise2(world.xz * 9.1)) * keptSnow;
         snowCover = lying;
         base = mix(base, vec3(.88, .9, .93) * (1. - .2 * track.z), lying);
         metallic = mix(metallic, 0., lying);
@@ -1771,7 +1775,7 @@ vec4 physicalColor() {
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
-        drawScatter.rgb, strand, 1., 1.);
+        drawScatter.rgb, strand, 1., 1., 1.);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1791,6 +1795,7 @@ vec4 physicalColor() {
     strand = unitOr(s.strand, vec3(0., 1., 0.));
     keptSpecular = clamp(s.specular, 0., 1.);
     keptPuddles = clamp(s.puddles, 0., 1.);
+    keptSnow = clamp(s.snow, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);

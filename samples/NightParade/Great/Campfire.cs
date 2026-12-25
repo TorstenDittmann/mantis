@@ -73,7 +73,7 @@ internal static class Campfire
         Litter.Older(canvas);
         var at = Ground.On(ProjectGame.Embers, .02f); if (Vector3.Distance(canvas.Eye, at) > 90) return; bool kicked = game.Ape.Dark || game.Ape.Turned;
         // Struck apart, the logs fly for half a second. While you blow on the embers they come together again.
-        float since = game.Ape.Doused is { } hit ? (game.Tick - hit.Tick + canvas.Blend) / 60 : 9, apart = !kicked || game.Fire ? 0 : 1 - Grain.Smooth(.1f, .9f, game.Kindled / (float)ProjectGame.Kindles);
+        float since = game.Ape.Doused is { } hit ? (game.Tick - hit.Tick + canvas.Turns) / 60 : 9, apart = !kicked || game.Fire ? 0 : 1 - Grain.Smooth(.1f, .9f, float.Lerp(game.KindledBefore, game.Kindled, canvas.Blend) / ProjectGame.Kindles);
         canvas.Scene.Batches.Add(new(Bed, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]));
         for (int i = 0; i < 9; i++)
         {
@@ -92,7 +92,7 @@ internal static class Campfire
             }
             canvas.Scene.Batches.Add(new(Logs[i], [new(place, Vector4.One)])); float cools = game.Fire ? 0 : Min(4, since / 14 + .8f + .5f * Sin(canvas.Time * 1.3f + i * 2)); canvas.Scene.Batches.Add(new(Hearts[i][Math.Clamp((int)Round(cools), 0, 4)], [new(place, Vector4.One)]) { Passes = RenderPass.Color });
         }
-        if (!game.Fire) { if (game.Ape.Doused is { } blow) Bursts(canvas, at, blow.Way, (game.Tick - blow.Tick + canvas.Blend) / 60); return; }
+        if (!game.Fire) { if (game.Ape.Doused is { } blow) Bursts(canvas, at, blow.Way, (game.Tick - blow.Tick + canvas.Turns) / 60); return; }
         foreach (var burns in _fire ??= [new(EffectLibrary.Flames(.52f), 13, at + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Embers(.34f), 7, at + new Vector3(0, .16f, 0), 0)]) { burns.Advance(canvas.Time); burns.Draw(canvas.Scene); }
     }
 

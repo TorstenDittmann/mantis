@@ -1,1 +1,11 @@
-{ "fonts": { "ui": "space-grotesk.woff2" } }
+{
+  "fonts": {
+    "ui": "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2"
+  },
+  "surfaces": {
+    "eye": "Prepared/4fd582a715835a01670af0d98c4c4faf44b3894ce94685bdbc273e1f9735bcd7.surface",
+    "skin": "Prepared/ce89b9c941e4c3c6b34a151fafea32d4b03c1c77c8883370f5195c5b31dce28d.surface",
+    "strand": "Prepared/26443746dd3f8ebe323bb6244fe757399725d7523aa5f7d0d31eab4fba8b3288.surface",
+    "wool": "Prepared/24cfcd196b10f42dee24624dd3edb9ba9c2168877fa55f1272a355302ddcc40d.surface"
+  }
+}

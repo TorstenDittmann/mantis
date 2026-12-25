@@ -600,7 +600,7 @@ export const games: Work[] = [
     "footlight",
     "Footlight",
     "Scene",
-    "A clay puppet in a knitted cap tells an 18-second story to the front row.",
+    "An old seafarer in a knitted cap tells an 18-second story to the front row.",
     "face-1",
     {
       src: "Footlight",
