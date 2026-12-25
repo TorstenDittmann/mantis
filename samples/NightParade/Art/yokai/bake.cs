@@ -14,7 +14,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using MantisProject.Yokai;
 
-foreach (var (name, fine) in ((string, float)[])[("near", 1), ("middle", 1.7f), ("far", 3.2f)]) Write(Path.Combine(Path.GetDirectoryName(Here())!, $"kappa-{name}.glb"), KappaBody.Build(null, fine).Parts[0]);
+foreach (var (name, fine) in ((string, float)[])[("near", 1.4f), ("middle", 2.1f), ("far", 3.4f)]) Write(Path.Combine(Path.GetDirectoryName(Here())!, $"kappa-{name}.glb"), KappaBody.Build(null, fine).Parts[0]);
 static string Here([CallerFilePath] string path = "") => path;
 
 void Write(string path, Mantis.Rendering.SkinPart part)
