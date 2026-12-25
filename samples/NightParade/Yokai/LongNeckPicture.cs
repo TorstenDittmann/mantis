@@ -48,7 +48,7 @@ internal sealed class LongNeckPicture
         var crown = Vector3.Normalize(Vector3.UnitY - look * Vector3.Dot(Vector3.UnitY, look) + new Vector3(0, .25f, 0));
         Draw(canvas, way, crown, look, neck.Gulps, cold);
     }
-    public void Draw(Canvas canvas, List<Vector3> way, Vector3 crown, Vector3 look, IReadOnlyList<float> gulps, float cold)
+    public void Draw(Canvas canvas, List<Vector3> way, Vector3 crown, Vector3 look, IReadOnlyList<float> gulps, float cold, float slim = 0)
     {
         // A smooth line through all points, from the head to the collar, in equal steps.
         var line = Even(way, crown); int n = line.Count; float total = (n - 1) * Gap, stretch = Math.Clamp((total - .5f) / 6, 0, 1); var turn = new Quaternion[n]; var z = Vector3.Normalize(look - crown * Vector3.Dot(look, crown));
@@ -64,10 +64,10 @@ internal sealed class LongNeckPicture
             var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((poses.Count == 0 ? near ? Nape : NapePlain : near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .12f * stretch * Smooth(.15f, 1.1f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .12f * stretch * Smooth(.15f, 1.1f, end); if (slim > 0) thin *= 1 - slim * (.46f - .10f * Smooth(.3f, total, s)) * Smooth(.03f, .60f, s) + slim * .075f * Pow(Abs(Sin(s * PI / .078f)), 3) * Smooth(.10f, .35f, s); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
                 _bones[k] = new($"n{k}", -1, line[i], turn[i], new Vector3(thin, 1, thin));
             }
-            poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold));
+            poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold + slim));
         }
     }
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }

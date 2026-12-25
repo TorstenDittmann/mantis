@@ -39,7 +39,7 @@ internal sealed class Land
     public void Pour(Canvas canvas, ProjectGame w) 
     {
         _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea), rings => Hounds.Shoal.Stir(w, rings));
-        Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick);
+        Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick); Hounds.Whale.Over(w, canvas);
     }
 
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>

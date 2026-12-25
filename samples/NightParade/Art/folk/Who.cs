@@ -631,7 +631,141 @@ sealed record Who
         Tone = new(.430f, .258f, .170f), Blood = new(.450f, .170f, .115f), Flush = .8f, Spots = 2.0f, Rough = 1.3f, Lips = new(.310f, .150f, .120f)
     };
 
-    public static readonly string[] Winter = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki"];
-    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki"];
-    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, "yasu" => Yasu, "shino" => Shino, "kanbei" => Kanbei, "dokai" => Dokai, "toyo" => Toyo, "yuki" => Yuki, "genpachi" => Genpachi, "isa" => Isa, "nami" => Nami, "haru" => Haru, "heita" => Heita, "shichi" => Shichi, "ferryman" => Ferryman, "sen" => Sen, "umeno" => Umeno, "kume" => Kume, "denzo" => Denzo, "kyubei" => Kyubei, "aged" => Aged, "muneji" => Muneji, "masa" => Masa, "suga" => Suga, "priest" => Priest, "kurobei" => Kurobei, "setsu" => Setsu, "yohei" => Yohei, "fuki" => Fuki, _ => Oyuki };
+    /// <summary>Kasaji, 62, who makes umbrellas and is afraid of dry weather. Long and thin, all forehead and nose, with pale eyes that have looked up so often that three folds stay in the brow.</summary>
+    public static Who Kasaji => new()
+    {
+        Name = "kasaji", Seed = 62, Hair = Cut.Fold, Hairs = 5400, Brow = 13, Loose = 3.0f, Thick = .8f, Brows = 520, BrowThick = 1.2f,
+        Bone =
+        [
+            (new(0, -104, 4), 22, new(0, -5, 1)), (new(32, -98, -20), 22, new(-5, 0, -1)), (new(48, -82, -50), 26, new(-3.5f, 1, 0)), (new(45, -52, -18), 18, new(-6.5f, 0, -7.5f)), (new(55, -20, -26), 14, new(3.5f, 1, 4.2f)), // cheeks that have not met another table for years
+            (new(0, -38, 15), 13, new(0, -3.4f, 4.4f)), (new(0, -14, 8), 12, new(0, 0, 3.0f)), (new(26, 24, 4), 13, new(0, 2.2f, 2.4f)), (new(0, 58, 0), 34, new(0, 5, 2.4f)), (new(56, 24, -36), 18, new(-5, 0, -2)), (new(0, -66, 9), 13, new(0, 0, -1.6f))
+        ],
+        NoseWide = .96f, Bridge = 2.4f, Tip = 1.12f, Lift = -2.4f, Open = .92f, Under = 1.35f, Hood = 1.2f, Slant = -2.2f, MouthWide = .92f, Corner = -1.0f, UpperLip = .50f, LowerLip = .76f, Uneven = 1.3f, Folds = 1.30f, Lines = 1.45f, Cords = 1.8f, Neck = .84f, Throat = 4.0f, Ears = 1.28f, Tired = 1.1f,
+        Tone = new(.500f, .322f, .222f), Blood = new(.500f, .180f, .135f), Flush = 1.0f, Spots = 1.1f, Rough = 1.1f, Beard = 1.4f, Lips = new(.380f, .180f, .145f)
+    };
+    /// <summary>The monk with the broom, 45. A round head on a thin neck, brows that go up in the middle, and a mouth that holds an answer back.</summary>
+    public static Who Donen => new()
+    {
+        Name = "donen", Seed = 45, Hair = Cut.Bare, Hairs = 6400, Brow = 3, Loose = 0, Thick = .7f, Brows = 760, BrowThick = 1.3f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, 3, 0)), (new(32, -98, -20), 24, new(-1, 1, 0)), (new(48, -82, -50), 26, new(-2, 0, 0)), (new(45, -52, -18), 18, new(-1.5f, 0, -1.5f)), (new(55, -20, -26), 16, new(3.6f, 1, 2.6f)),
+            (new(0, -38, 14), 14, new(0, 1.0f, .8f)), (new(26, 24, 4), 13, new(0, 1.8f, 1.2f)), (new(0, 52, 3), 34, new(0, 2, 2)), (new(0, 95, -70), 40, new(0, 3, 0)), (new(0, -66, 9), 14, new(0, 0, 1.6f))
+        ],
+        NoseWide = 1.10f, Bridge = .2f, Tip = 1.10f, Lift = .2f, Open = 1.02f, Under = 1.1f, Hood = 1.0f, Slant = -1.6f, MouthWide = .94f, Corner = 1.0f, UpperLip = .74f, LowerLip = .98f, Uneven = 1.0f, Folds = .62f, Lines = .62f, Cords = .9f, Neck = .90f, Throat = 2.6f, Ears = 1.30f, Tired = .6f,
+        Tone = new(.500f, .312f, .206f), Blood = new(.560f, .190f, .135f), Flush = 1.4f, Spots = .5f, Rough = .8f, Beard = .8f, Lips = new(.420f, .185f, .145f)
+    };
+    /// <summary>The cook of the monastery, 55. He has tasted everything twice: two chins, cheeks like buns, small merry eyes, and a nose that is red from steam.</summary>
+    public static Who Tenzo => new()
+    {
+        Name = "tenzo", Seed = 55, Hair = Cut.Bare, Hairs = 5600, Brow = 6, Loose = 0, Thick = .7f, Brows = 620, BrowThick = 1.6f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 1, 1)), (new(32, -98, -20), 26, new(8, -3, 3)), (new(48, -82, -50), 28, new(10, -3, 2)), (new(44, -46, -13), 21, new(7.5f, -1, 6.0f)), (new(42, -62, -10), 17, new(6.0f, -2, 4.5f)), (new(55, -20, -26), 17, new(4.5f, 0, 2.5f)),
+            (new(0, -109, -30), 26, new(0, -12, 6)), (new(0, -38, 14), 15, new(0, 1.4f, 2.4f)), (new(26, 24, 4), 13, new(0, 0, 1.4f)), (new(0, 52, 3), 34, new(0, -1, 1)), (new(56, 24, -36), 18, new(3, 0, 0))
+        ],
+        NoseWide = 1.30f, Bridge = -.8f, Tip = 1.32f, Lift = .8f, Open = .62f, Under = 1.2f, Hood = 1.25f, Slant = .4f, MouthWide = 1.10f, Corner = 1.8f, UpperLip = .84f, LowerLip = 1.12f, Uneven = 1.0f, Folds = .80f, Lines = .62f, Cords = .1f, Neck = 1.32f, Throat = .6f, Ears = 1.24f, Tired = .5f,
+        Tone = new(.530f, .328f, .222f), Blood = new(.620f, .170f, .120f), Flush = 2.4f, Spots = .7f, Rough = 1.0f, Beard = .9f, Lips = new(.450f, .180f, .140f)
+    };
+    /// <summary>The oldest monk, 80. A skull with a thin skin over it, brows like moss on a stone, and lids that are heavy from listening.</summary>
+    public static Who Rosen => new()
+    {
+        Gaps = true, Crooked = .08f, Name = "rosen", Seed = 80, Hair = Cut.Bare, Hairs = 2600, Brow = 14, Loose = 0, Thick = .6f, Brows = 900, BrowThick = 2.4f,
+        Bone =
+        [
+            (new(0, -104, 5), 22, new(0, 4, 4)), (new(0, -84, 6), 12, new(0, 1, -1)), (new(0, -66, 9), 13, new(0, 1.2f, -4)), (new(22, -66, 5), 12, new(0, .8f, -3)), (new(32, -98, -20), 22, new(-2, 1, 0)), (new(48, -82, -50), 26, new(-1, 1, 0)),
+            (new(45, -52, -18), 18, new(-7.5f, 0, -8.5f)), (new(55, -20, -26), 15, new(4.5f, 1, 5.0f)), (new(56, 24, -36), 19, new(-6.5f, 0, -3)), (new(26, 24, 4), 13, new(0, .6f, 4.8f)), (new(0, 56, 0), 34, new(0, 4, 2.6f)), (new(0, 95, -70), 40, new(0, 6, 0)), (new(0, -38, 14), 14, new(0, -2, 2.6f))
+        ],
+        NoseWide = 1.08f, Bridge = 1.6f, Tip = 1.14f, Lift = -2.6f, Open = .50f, Under = 1.30f, Hood = 1.8f, Slant = -2.0f, MouthWide = .98f, Corner = .6f, UpperLip = .42f, LowerLip = .56f, Uneven = 1.4f, Folds = 1.50f, Lines = 1.90f, Cords = 1.7f, Neck = .82f, Throat = 3.4f, Ears = 1.48f, Tired = 1.0f,
+        Tone = new(.500f, .330f, .230f), Blood = new(.440f, .170f, .130f), Flush = .7f, Spots = 2.2f, Rough = 1.2f, Beard = .4f, Lips = new(.340f, .165f, .135f)
+    };
+    /// <summary>The youngest monk, 14. Large ears under a head that was shaved this morning, clear wide eyes, and a mouth that counts without a sound.</summary>
+    public static Who Shoan => new()
+    {
+        Name = "shoan", Seed = 14, Hair = Cut.Bare, Hairs = 9000, Brow = -3, Loose = 0, Thick = .7f, Brows = 330, BrowThick = .85f,
+        Bone =
+        [
+            (new(0, -104, 4), 30, new(0, 13, -3)), (new(30, -98, -22), 26, new(-4, 12, 0)), (new(48, -82, -50), 28, new(-6, 9, 2)), (new(45, -52, -18), 20, new(1.6f, 3, 3.6f)), (new(55, -20, -26), 18, new(-2.6f, 0, -.6f)),
+            (new(0, 50, 5), 36, new(0, 1, 1.8f)), (new(30, 24, 4), 14, new(0, 0, -2.0f)), (new(0, -30, 6), 12, new(0, 1, -.4f)), (new(0, 95, -70), 40, new(0, 4, -2))
+        ],
+        NoseWide = .90f, Bridge = -1.0f, Tip = .88f, Lift = 1.0f, Open = 1.22f, Under = 1.08f, Hood = .75f, Slant = -.4f, MouthWide = .84f, Corner = .6f, Parted = .5f, UpperLip = 1.05f, LowerLip = 1.02f, Folds = .05f, Lines = .02f, Cords = .1f, Neck = .76f, Ears = 1.30f, Tired = 0,
+        Tone = new(.575f, .372f, .258f), Blood = new(.590f, .225f, .165f), Flush = 1.3f, Spots = .10f, Rough = .35f, Lips = new(.500f, .220f, .180f)
+    };
+    /// <summary>One of the five who sweep, 34: long, broad in the jaw, with a nose that was broken before he came here.</summary>
+    public static Who Eko => new()
+    {
+        Crooked = .16f, Name = "eko", Seed = 34, Hair = Cut.Bare, Hairs = 7600, Brow = 1, Loose = 0, Thick = .75f, Brows = 980, BrowThick = 1.7f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, -4, 3)), (new(32, -98, -20), 24, new(5, -2, 2)), (new(48, -82, -50), 26, new(5.5f, -1, 0)), (new(45, -52, -18), 18, new(-3.5f, 0, -4)), (new(55, -20, -26), 16, new(4.2f, 1, 3.8f)),
+            (new(0, -38, 14), 14, new(1.0f, .2f, 1.6f)), (new(0, -14, 8), 12, new(-1.4f, 0, 2.6f)), (new(26, 24, 4), 13, new(0, -1.6f, 3.4f)), (new(0, 52, 3), 34, new(0, 0, 0)), (new(0, 95, -70), 40, new(0, 1, 0))
+        ],
+        NoseWide = 1.18f, Bridge = 1.6f, Tip = 1.04f, Lift = -.6f, Open = .78f, Under = .82f, Hood = 1.1f, Slant = .8f, MouthWide = 1.08f, Corner = -.8f, UpperLip = .74f, LowerLip = .96f, Uneven = 1.4f, Folds = .38f, Lines = .30f, Cords = .9f, Neck = 1.10f, Throat = 3.2f, Ears = 1.12f,
+        Tone = new(.430f, .252f, .158f), Blood = new(.540f, .170f, .120f), Flush = 1.2f, Spots = .5f, Rough = .9f, Beard = 1.2f, Lips = new(.390f, .165f, .125f)
+    };
+    /// <summary>Another of the five, 66: narrow, with hollow temples, a pointed chin and the thin smile of somebody who has won every silence.</summary>
+    public static Who Gyoku => new()
+    {
+        Name = "gyoku", Seed = 66, Hair = Cut.Bare, Hairs = 4200, Brow = 10, Loose = 0, Thick = .65f, Brows = 420, BrowThick = 1.1f,
+        Bone =
+        [
+            (new(0, -104, 4), 21, new(0, -3, 3.4f)), (new(32, -98, -20), 22, new(-6, 1, -1)), (new(48, -82, -50), 26, new(-5, 0, 0)), (new(45, -52, -18), 18, new(-5.5f, 0, -5.5f)), (new(55, -20, -26), 15, new(2.6f, 2, 3.8f)),
+            (new(0, -38, 15), 13, new(0, -1.8f, 2.2f)), (new(26, 24, 4), 13, new(0, 1.6f, 2.8f)), (new(56, 24, -36), 18, new(-5, 0, -2)), (new(0, 56, 0), 34, new(0, 4, 1.4f)), (new(0, 95, -70), 40, new(0, 5, 0))
+        ],
+        NoseWide = .90f, Bridge = 1.8f, Tip = .92f, Lift = -1.4f, Open = .66f, Under = 1.1f, Hood = 1.4f, Slant = .6f, MouthWide = 1.12f, Corner = 1.6f, UpperLip = .46f, LowerLip = .64f, Uneven = 1.0f, Folds = 1.10f, Lines = 1.35f, Cords = 1.4f, Neck = .86f, Throat = 3.0f, Ears = 1.24f, Tired = .7f,
+        Tone = new(.520f, .340f, .236f), Blood = new(.470f, .180f, .135f), Flush = .8f, Spots = 1.5f, Rough = 1.0f, Beard = .5f, Lips = new(.370f, .175f, .140f)
+    };
+
+    /// <summary>Hayato, 48, a captain. A long hard face with a straight nose, one old cut through the brow of the lips, and eyes that have not slept before a morning of fighting.</summary>
+    public static Who Hayato => new()
+    {
+        Name = "hayato", Seed = 49, Hair = Cut.Fold, Hairs = 9000, Brow = 5, Loose = 0, Thick = 1.0f, Brows = 1050, BrowThick = 1.8f,
+        Bone =
+        [
+            (new(0, -104, 4), 25, new(0, -5, 4)), (new(32, -98, -20), 23, new(3, -3, 1)), (new(48, -82, -50), 26, new(4.0f, -2, 0)), (new(45, -52, -18), 18, new(-4.5f, 0, -5.5f)), (new(55, -20, -26), 15, new(4.4f, 2, 4.6f)),
+            (new(0, -38, 15), 13, new(0, -1.6f, 2.6f)), (new(0, -14, 8), 12, new(0, 0, 3.4f)), (new(26, 24, 4), 13, new(0, -2.4f, 4.2f)), (new(0, 30, 7), 16, new(0, 0, 1.6f)), (new(0, 58, 0), 32, new(0, 2, 0))
+        ],
+        NoseWide = 1.0f, Bridge = 2.6f, Tip = 1.0f, Lift = -1.6f, Open = .76f, Under = 1.15f, Hood = 1.15f, Slant = 2.6f, MouthWide = 1.06f, Corner = -.5f, UpperLip = .60f, LowerLip = .80f, Uneven = 1.1f, Folds = .95f, Lines = .80f, Cords = 1.3f, Neck = 1.10f, Throat = 3.4f, Ears = 1.10f, Tired = 1.0f,
+        Tone = new(.440f, .262f, .168f), Blood = new(.540f, .165f, .118f), Flush = 1.5f, Spots = .8f, Rough = 1.2f, Beard = 1.0f, Lips = new(.390f, .165f, .130f)
+    };
+    /// <summary>Kyuzo, 30, a spearman. Broad and open, with a flat nose, high cheeks and thick brows that almost meet.</summary>
+    public static Who Kyuzo => new()
+    {
+        Name = "kyuzo", Seed = 30, Hair = Cut.High, Hairs = 11000, Brow = 2, Loose = 2.4f, Brows = 1300, BrowThick = 2.0f,
+        Bone =
+        [
+            (new(0, -104, 4), 27, new(0, 0, 3)), (new(32, -98, -20), 25, new(6, -1, 2)), (new(48, -82, -50), 27, new(7.5f, -1, 1)), (new(45, -52, -18), 18, new(1.0f, 0, 0)), (new(55, -20, -26), 17, new(5.6f, 2, 4.2f)),
+            (new(0, -38, 14), 15, new(0, 1.6f, 1.0f)), (new(0, -14, 8), 12, new(0, 0, -1.6f)), (new(26, 24, 4), 13, new(0, -1.0f, 2.4f)), (new(0, 50, 4), 32, new(0, -2, 0))
+        ],
+        NoseWide = 1.28f, Bridge = -1.2f, Tip = 1.16f, Lift = .6f, Open = .90f, Under = .9f, Hood = 1.0f, Slant = 1.6f, MouthWide = 1.14f, Corner = .4f, UpperLip = .92f, LowerLip = 1.12f, Uneven = 1.0f, Folds = .22f, Lines = .16f, Cords = .8f, Neck = 1.18f, Throat = 3.0f, Ears = 1.06f, Tired = .5f,
+        Tone = new(.425f, .248f, .154f), Blood = new(.560f, .175f, .125f), Flush = 1.7f, Spots = .4f, Rough = .8f, Beard = 1.1f, Lips = new(.420f, .175f, .135f)
+    };
+    /// <summary>Jiro, 16. A narrow face that has begun to be a man's: a chin that is ready, cheeks that are not, and a first shadow on the lip.</summary>
+    public static Who Jiro => new()
+    {
+        Name = "jiro", Seed = 16, Hair = Cut.High, Hairs = 11500, Brow = -2, Loose = 2.6f, Brows = 520, BrowThick = 1.05f,
+        Bone =
+        [
+            (new(0, -104, 4), 27, new(0, 7, -1)), (new(32, -98, -20), 24, new(-4.5f, 6, 0)), (new(48, -82, -50), 27, new(-4.5f, 4, 0)), (new(45, -52, -18), 19, new(.8f, 2, 2.0f)), (new(55, -20, -26), 17, new(-.6f, 0, 1.0f)),
+            (new(0, -34, 10), 13, new(0, .4f, .6f)), (new(30, 24, 4), 14, new(0, .4f, -1.2f)), (new(0, 48, 6), 34, new(0, 0, 1.6f))
+        ],
+        NoseWide = .94f, Bridge = .4f, Tip = .92f, Lift = .4f, Open = 1.12f, Under = 1.10f, Hood = .85f, Slant = .6f, MouthWide = .92f, Corner = -.4f, Parted = .5f, UpperLip = .96f, LowerLip = 1.04f, Uneven = .7f, Folds = .06f, Lines = .02f, Cords = .25f, Neck = .86f, Throat = 1.4f, Ears = 1.16f, Tired = .7f,
+        Tone = new(.500f, .308f, .204f), Blood = new(.590f, .200f, .145f), Flush = 1.8f, Spots = .2f, Rough = .5f, Beard = .25f, Lips = new(.470f, .200f, .160f)
+    };
+    /// <summary>Mosuke, 56, who carries the wounded. A heavy kind face like a loaf, with small deep eyes and a nose that has been frozen and has healed.</summary>
+    public static Who Mosuke => new()
+    {
+        Gaps = true, Crooked = .06f, Name = "mosuke", Seed = 56, Hair = Cut.Short, Hairs = 7000, Brow = 9, Loose = 2.6f, Thick = .9f, Brows = 760, BrowThick = 1.7f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 0, 2)), (new(32, -98, -20), 26, new(7, -3, 2)), (new(48, -82, -50), 28, new(8, -3, 1)), (new(44, -46, -13), 20, new(3.0f, -2, 3.0f)), (new(42, -62, -10), 16, new(3.5f, -3, 2)), (new(55, -20, -26), 16, new(4.6f, 0, 3.0f)),
+            (new(0, -38, 15), 15, new(.6f, .6f, 4.0f)), (new(0, -14, 8), 12, new(0, 0, .8f)), (new(26, 24, 4), 13, new(0, -1.8f, 4.0f)), (new(0, 50, 4), 32, new(0, -1, 1)), (new(0, -109, -30), 24, new(0, -6, 3))
+        ],
+        NoseWide = 1.26f, Bridge = .4f, Tip = 1.36f, Lift = -.6f, Open = .66f, Under = 1.25f, Hood = 1.4f, Slant = -2.0f, MouthWide = 1.08f, Corner = -.4f, UpperLip = .60f, LowerLip = .94f, Uneven = 1.3f, Folds = 1.15f, Lines = 1.05f, Cords = .9f, Neck = 1.20f, Throat = 2.0f, Ears = 1.20f, Tired = 1.2f,
+        Tone = new(.415f, .240f, .150f), Blood = new(.560f, .160f, .115f), Flush = 2.1f, Spots = 1.2f, Rough = 1.35f, Beard = 1.1f, Lips = new(.360f, .160f, .130f)
+    };
+
+    public static readonly string[] Winter = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku", "hayato", "kyuzo", "jiro", "mosuke"];
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku", "hayato", "kyuzo", "jiro", "mosuke"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, "yasu" => Yasu, "shino" => Shino, "kanbei" => Kanbei, "dokai" => Dokai, "toyo" => Toyo, "yuki" => Yuki, "genpachi" => Genpachi, "isa" => Isa, "nami" => Nami, "haru" => Haru, "heita" => Heita, "shichi" => Shichi, "ferryman" => Ferryman, "sen" => Sen, "umeno" => Umeno, "kume" => Kume, "denzo" => Denzo, "kyubei" => Kyubei, "aged" => Aged, "muneji" => Muneji, "masa" => Masa, "suga" => Suga, "priest" => Priest, "kurobei" => Kurobei, "setsu" => Setsu, "yohei" => Yohei, "fuki" => Fuki, "hayato" => Hayato, "kyuzo" => Kyuzo, "jiro" => Jiro, "mosuke" => Mosuke, "kasaji" => Kasaji, "donen" => Donen, "tenzo" => Tenzo, "rosen" => Rosen, "shoan" => Shoan, "eko" => Eko, "gyoku" => Gyoku, _ => Oyuki };
 }

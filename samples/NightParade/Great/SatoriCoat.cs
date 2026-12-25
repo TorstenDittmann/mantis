@@ -82,7 +82,7 @@ internal static class SatoriCoat
         return new(wide * kinds, high, pixels);
     }
 
-    private static Flesh Mesh(List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Hold)> cards)
+    internal static Flesh Mesh(List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Hold)> cards)
     {
         var flesh = new Flesh(); foreach (var (points, side0, width, color, hold) in cards.OrderBy(c => c.Color.Y).ThenBy(c => c.Points[0].X))
         {

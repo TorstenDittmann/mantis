@@ -54,6 +54,17 @@ internal static class Lights
         var at = Parting.Sign; float t = canvas.Time; at.Y += .5f * MathF.Sin(t * .9f); var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(.7f, far * .026f); var out_ = to / far; var side = Unit(Vector3.Cross(Vector3.UnitY, out_)); var up = Vector3.Cross(out_, side);
         canvas.Scene.Batches.Add(new(Flame, [new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, out_.X, out_.Y, out_.Z, 0, at.X, at.Y, at.Z, 1), new(dark * Strength(canvas), .37f, 0, 1))]));
     }
+    /// <summary>Those that have arrived, seen from the hall on the mountain: they stand on the rocks of the crater in a ring, a place for each of thirty, and those that are still on their way are missing.</summary>
+    public static void Ring(ProjectGame w, Canvas canvas, Vector3 middle, float wide)
+    {
+        float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour, on = Math.Clamp((hour + 4.2f) * 1.6f, 0, 1) * Math.Clamp((5.6f - hour) * 3, 0, 1); if (on <= 0 || Far(canvas.Eye, middle) > 170) return; int many = Many(w); var all = new List<Instance>(); float t = canvas.Time;
+        for (int i = 0; i < many; i++)
+        {
+            var (s, c) = SinCos(i * 7 % 30 / 30.0 * Math.Tau); var at = Ground.On(middle + new Vector3(s * wide, 0, c * wide), 7.5f + .10f * MathF.Sin(t * .8f + i * 1.9f)); var to = canvas.Eye - at; float far = to.Length(), size = MathF.Max(.7f, far * .017f); var out_ = to / far; var side = Unit(Vector3.Cross(Vector3.UnitY, out_)); var up = Vector3.Cross(out_, side);
+            all.Add(new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, out_.X, out_.Y, out_.Z, 0, at.X, at.Y, at.Z, 1), new(on * 1.6f, i * .37f, 0, 1)));
+        }
+        canvas.Scene.Batches.Add(new(Flame, [.. all]));
+    }
     /// <summary>Eyes that are used to the dusk see a flame weaker than at night, so it burns brighter then.</summary>
     private static float Strength(Canvas canvas) { return Math.Clamp(26 * MathF.Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .8f, 40); }
     private static Mesh Flame => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X - .5f, q.Y - .5f, 0), Vector3.UnitZ, Vector4.One, q))], [0, 1, 2, 0, 2, 3])
