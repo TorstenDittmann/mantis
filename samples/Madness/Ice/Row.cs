@@ -37,7 +37,7 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
         var hero = world.Hero; double yaw = boat.Yaw, turned = yaw - _last; turned -= Math.Round(turned / Math.Tau) * Math.Tau; _last = yaw; if (!command.AbsoluteLook) hero.Yaw += turned; Turn(world, command, -1.1f, 1.2f);
         boat.Pull = (float)command.MoveY; boat.Steer = (float)command.MoveX; boat.Hard = (command.Held & PlayerButtons.Sprint) != 0; boat.Shipped = (command.Held & PlayerButtons.Jump) != 0; boat.Row(world); Hooked++;
         Place(world); world.Arms.Tick(world, command); bool use = (command.Held & PlayerButtons.Interact) != 0;
-        if (Reach is { } handle && handle.Open(world) && Length(handle.At - hero.Eye) < handle.Reach)
+        if (Reach is { } handle && handle.Open(world) && Length(handle.At - hero.Eye) < handle.Reach && !Bitten(world, true))
         {
             _held = use ? _held + 1 : Math.Max(0, _held - 2); Share = handle.Hold > 0 ? Math.Min(1, _held / (handle.Hold * 60)) : use ? 1 : 0; if (use && _held % 24 == 1) world.Say("haul", handle.At, Vector3.UnitY, Share, "hero"); if (Share >= 1) { handle.Used = true; (_held, Share) = (0, 0); world.Say("use", handle.At, who: handle.Id, what: handle.Grip); handle.Use?.Invoke(world); }
         }
@@ -54,11 +54,19 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
         var flat = way with { Y = 0 }; flat /= MathF.Max(.01f, Length(flat)); for (float far = 1; far < 6.5f; far += .5f) { var at = boat.At + flat * far; if (sea.Under(at) == null) continue; boat.Shove(-flat, 1.25f); world.Say("shove", at, -flat, 1, "hero", "ice"); return; }
     }
 
+    /// <summary>Whether a whale holds an oar. With a man in reach as well, the one that the player looks at counts: the hook for the whale, the hands for the man.</summary>
+    private bool Bitten(World world, bool choose)
+    {
+        var hero = world.Hero; foreach (var being in world.Beings) if (being is Orca { Biting: true } orca) { if (!choose || Reach is not { } man) return true; float Off(Vector3 at) => Dot(at - hero.Eye, hero.Forward) / MathF.Max(.01f, Length(at - hero.Eye)); return Off(orca.Head) > Off(man.At); }
+        return false;
+    }
+
     public override CameraPose Eyes(World world) { Place(world); return base.Eyes(world); }
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (Reach is { } handle && handle.Open(world) && Length(handle.At - world.Hero.Eye) < handle.Reach) { yield return ("interact", handle.Text); yield break; }
-        foreach (var being in world.Beings) if (being is Orca { Biting: true }) { yield return ("interact", "Thrust the boat hook at it"); yield break; }
+        bool near = Reach is { } handle && handle.Open(world) && Length(handle.At - world.Hero.Eye) < handle.Reach;
+        if (Bitten(world, near)) { yield return ("interact", "Thrust the boat hook at it"); yield break; }
+        if (near) { yield return ("interact", Reach!.Text); yield break; }
         if (world.Beat.Name != "floes") yield break; if (world.Tick > 60 * 75 && !boat.Tight()) { if (MathF.Abs(boat.Speed) < .3f) yield return ("interact", "Push off with the boat hook"); yield break; }
         if (boat.Speed < .8f && world.Tick < 60 * 14) yield return ("move", "Pull, and steer"); else if (world.Tick < 60 * 24) yield return ("sprint", "Pull hard"); else if (boat.Tight() && boat.Spread > .3f) yield return ("jump", "Oars in"); else if (world.Tick > 60 * 40 && boat.Speed < .5f) yield return ("interact", "Push off with the boat hook");
     }

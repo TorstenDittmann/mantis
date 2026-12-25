@@ -26,7 +26,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     public override void Set(World world)
     {
-        (_answer, _seals) = (0, null);
+        (_answer, _seals, _saved, _deep) = (0, null, false, 0);
         world.Bring(new Person("pabodie", South.Brig + new Vector3(-4, 3.2f, -3), .5f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(Mast.X - 2, Mast.Z + 3)));
         for (int i = 0; i < 6; i++) world.Bring(new Person($"sailor-{i}", South.Brig + new Vector3(i - 8, 3.2f, -2)));
         for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(6 + i % 2, -68 - i * 1.1f))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
@@ -34,11 +34,11 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     public override void Tick(World world)
     {
-        // The men sit on their thwarts and face the stern.
-        if (_boat != null) { Seat(world, _boat, 0); if (_keep != null) Ride(world, _boat, "gedney", -2.95f, 0); } if (_other != null) { Seat(world, _other, 4); if (_keep != null) { Ride(world, _other, "lake", 3.0f, 1); Ride(world, _other, "pabodie", -2.95f, 0); } }
+        // The men sit on their thwarts and face the stern, and the one from the water on the crate.
+        if (_boat != null) { Seat(world, _boat, 0); if (_keep != null) Ride(world, _boat, "gedney", -2.95f, 0); if (_saved) { _lost!.Feet = _boat.Out(new(-.44f, -.05f, 1.68f)); _lost.Yaw = _boat.Yaw + MathF.PI * .8f; _lost.Act("sit"); } } if (_other != null) { Seat(world, _other, 4); if (_keep != null) { Ride(world, _other, "lake", 3.0f, 1); Ride(world, _other, "pabodie", -2.95f, 0); } }
         if (_other != null && _boat != null && _keep != null)
         {
-            var (pull, steer, ship) = _other.Pilot(South.Ahead(_other.At, 7)); bool wait = Length(_other.At - _boat.At) > _keep() && _other.At.Z < _boat.At.Z; (_other.Pull, _other.Steer, _other.Shipped) = (wait ? 0 : pull, steer, ship); if (_other.At.Z < -29) _other.Pull = 0; _other.Row(world);
+            var (pull, steer, ship) = _other.Pilot(South.Ahead(_other.At, 7)); bool wait = _deep > 0 || Length(_other.At - _boat.At) > _keep() && _other.At.Z < _boat.At.Z; (_other.Pull, _other.Steer, _other.Shipped) = (wait ? 0 : pull, steer, ship); if (_other.At.Z < -29) _other.Pull = 0; _other.Row(world);
         }
         _seals?.Tick(world); if (_answer > 0 && world.Tick >= _answer) Answer(world);
         if (_deep > 0) Deep(world); if (world.Beat.Name == "camp" && world.Hero.Feet.Y < South.Top - 9) world.Lose("fell");
@@ -98,25 +98,28 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     // ---- The hunt
 
-    private Person? _lost; private float _deep;
+    private Person? _lost; private bool _saved; private float _deep;
     private IEnumerable<Func<bool>> Hunt(World w)
     {
         _sea.Press = 1; var row = _boat != null && w.Role is Row now ? now : Board(w, South.At(6.4f), -.2f); var boat = row.Boat; _other ??= new("lake's", _sea, w.Level.Rigid, South.At(7.8f), -.6f); var first = Swim(w, "orca-1", boat.At + new Vector3(12, 0, -2)); var second = Swim(w, "orca-2", boat.At + new Vector3(-9, 0, 4)); w.Play("danger", .8f);
         w.Aim("Stay with the other boat", South.Landing); _keep ??= () => 18; first.Strike(_other); yield return () => first.Now == Orca.Aim.Dive || first.Age > 60 * 9; var at = _other.Out(new(4, 0, -1)); _other.Men[1] = false; _lost = w.Find<Person>("sailor-5")!; _lost.Act("overboard"); var man = at; w.Say("splash", at, Vector3.UnitY, 1, "sailor-5"); w.Speak(Lines01.Overboard);
         // Forty seconds are what the water leaves him, and less if they get there first.
-        var handle = new Handle("man", man, "Haul him in", x => { x.Know("south.saved"); _lost.Act("sit"); }) { Reach = 4.6f, Hold = 1.8f, Grip = "pull" }; row.Reach = handle; int since = w.Tick, bitten = 0; w.Aim("Get him out of the water", man); second.Circle(man, 9, 4);
+        var handle = new Handle("man", man, "Haul him in", x => { x.Know("south.saved"); _saved = true; }) { Reach = 4.6f, Hold = 1.8f, Grip = "pull" }; row.Reach = handle; bool clings = false; int since = w.Tick, bitten = 0; w.Aim("Get him out of the water", man); second.Circle(man, 9, 4);
         yield return () =>
         {
-            var p = _lost!.Feet; float x = man.X + .6f * MathF.Sin((w.Tick - since) * .01f); _lost.Feet = new(x, _sea.Height(man) - 1.25f, man.Z); handle.At = _lost.Feet + new Vector3(0, 1.4f, 0); row.Course = handle.At; float t = (w.Tick - since) / 60f;
+            // The bow pushes him aside. Whoever has planks beside him takes hold of them, and works his way along to the one with a free hand.
+            var beside = boat.In(man with { Y = boat.At.Y }); float along = MathF.Abs(beside.Z) / (Whaleboat.Long / 2 + .4f), clear = along < 1 ? 1.62f * MathF.Sqrt(1 - along * along * along) : 0, side = beside.X < 0 ? -1 : 1; if (MathF.Abs(beside.X) < clear + .1f && along < .9f) clings = true;
+            if (clings) { beside.Z += Math.Clamp(1.9f - beside.Z, -.02f, .02f); man = boat.Out(beside with { X = beside.X + (side * clear - beside.X) * .2f }); } else if (MathF.Abs(beside.X) < clear) man += Scale((boat.Out(beside with { X = side * clear }) - man) with { Y = 0 }, .2f);
+            float x = man.X + (clings ? 0 : .6f * MathF.Sin((w.Tick - since) * .01f)); _lost!.Feet = new(_lost.Feet.X + (x - _lost.Feet.X) * .2f, _sea.Height(man) - (clings ? .95f : 1.25f), man.Z); if (clings) { var planks = boat.At - _lost.Feet; _lost.Yaw += Math.Clamp(MathF.IEEERemainder(MathF.Atan2(planks.X, -planks.Z) - _lost.Yaw, MathF.Tau), -.05f, .05f); } handle.At = _lost.Feet + new Vector3(0, 1.4f, 0); row.Course = handle.At; float t = (w.Tick - since) / 60f;
             if (bitten == 0 && t > 7) { bitten = 1; first.Bite(boat, boat.Men[2] ? 2 : 1); w.Speak(Lines01.Bite); } if (bitten == 1 && t > 22 && first.Now != Orca.Aim.Bite) { bitten = 2; first.Bite(boat, boat.Men[3] ? 3 : 0); }
             if (t > 40 && !handle.Used) { second.Strike(_other!); w.Say("taken", _lost.Head, -Vector3.UnitY, 1, second.Id, "sailor-5"); w.Know("south.drowned"); w.Beings.Remove(_lost); w.Speak(Lines01.Taken); return true; }
             return handle.Used;
         };
-        row.Reach = null; row.Course = null; _berg.Loose = true; if (handle.Used) { w.Speak(Lines01.Saved); w.Beings.Remove(_lost!); } yield return w.After(3);
+        row.Reach = null; row.Course = null; _berg.Loose = true; if (handle.Used) { w.Speak(Lines01.Saved); } yield return w.After(3);
 
         // Along the foot of the berg. The orcas are gone, all in the same moment, and the wall drops what the summer has loosened.
         first.Leave(); second.Leave(); w.Play("", 0); w.Speak(Lines01.Gone, Lines01.Foot); w.Aim("Along the ice, but not too near", South.At(10.3f)); yield return () => Along() > 9.6f;
-        _berg.Loose = false; w.Aim("Rest on the oars. Not a sound", boat.At); _deep = 1; _noise = false; w.Say("deep", boat.At - new Vector3(0, 8, 0), strength: 2); yield return () => _deep == 0; w.Speak(Lines01.Deep); yield return w.After(1.5f);
+        _berg.Loose = false; w.Aim("Rest on the oars. Not a sound", boat.At); _deep = 1; _noise = false; _whence = Vector3.Normalize(boat.Ahead with { Y = 0 } * .8f + Vector3.Cross(boat.Ahead, Vector3.UnitY) with { Y = 0 } * .6f); w.Say("deep", boat.At + Scale(_whence, 12) - new Vector3(0, 8, 0), strength: 2); yield return () => _deep == 0; w.Speak(Lines01.Deep); yield return w.After(1.5f);
 
         // The barrier answers.
         _calving.Begin(); w.Blow(Hours.Crown with { Mist = .24f, Low = 1 }, 2.5f); row.Course = null; w.Play("danger", 1); w.Aim("Bow to the wave!", new Vector3(boat.At.X, 0, -60)); w.Speak(Lines01.Calving); yield return w.After(1); _sea.Surge(MathF.Min(-6, boat.At.Z - 40)); row.Course = new(boat.At.X, 0, -200);
@@ -126,16 +129,16 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         _sea.Surf = true; w.Aim("Pull hard when the wave lifts you", South.Landing); w.Speak(Lines01.Home); var last = Swim(w, "orca-3", boat.At + new Vector3(4, 0, 30)); last.Shadow(boat, 4.5f); int run = w.Tick; bool struck = false, out_ = false; w.Blow(Hours.Crown with { Mist = .48f, Low = .3f, Dark = .32f }, 6);
         // The smoke closes behind the wave. When it sinks again, the barrier hangs right over them.
         yield return () => { if (!out_ && boat.At.Z < 4) { out_ = true; w.Blow(Hours.Crown with { Mist = .22f, Low = 1, Dark = .05f }, 4); } if (!struck && w.Tick - run > 60 * 7 && boat.At.Z > 6) { struck = true; last.Bite(boat, boat.Men[1] ? 1 : 2); } return boat.At.Z < -29 || boat.At.Z < -16 && w.Tick - run > 60 * 12 && MathF.Abs(boat.Speed) < .1f; };
-        _sea.Surf = false; if (last.Now != Orca.Aim.Gone) last.Leave(); int lost = boat.Men.Count(m => !m); if (lost > 0) w.Know("south.taken"); w.Hero.Feet = South.Landing; w.Be(new Walk(), cut: true); _keep = null;
+        _sea.Surf = false; if (last.Now != Orca.Aim.Gone) last.Leave(); int lost = boat.Men.Count(m => !m); if (lost > 0) w.Know("south.taken"); w.Hero.Feet = South.Landing; w.Be(new Walk(), cut: true); _keep = null; if (_saved) { w.Beings.Remove(_lost!); _saved = false; }
     }
 
-    // Something passes under the boat. It is forty metres long and makes no sound.
+    // Something passes under the boat. It is forty metres long and makes no sound. It comes from ahead on the right, where everybody who steers is looking.
     public Vector3 DeepAt { get; private set; }
-    private bool _noise;
+    private bool _noise; private Vector3 _whence = Vector3.UnitX;
     private void Deep(World w)
     {
-        _deep += World.Dt; var boat = _boat!; DeepAt = boat.At + new Vector3(40 - _deep * 8.4f, -7.4f, 24 - _deep * 5.0f); if (boat.Hard && MathF.Abs(boat.Pull) > .1f && !_noise && _deep is > 3 and < 7) { _noise = true; boat.Slam(w, boat.Out(new(-.6f, -.2f, 0)), new(.3f, 1, 0), 1.1f); }
-        if (w.Tick % 6 == 0) _sea.Water.Ripples!.Splash(new(DeepAt.X, DeepAt.Z), 6, .035f); if (_deep > 9.5f) _deep = 0; _sea.Below = _deep > 0 ? (DeepAt, Vector3.Normalize(new(-8.4f, 0, -5.0f))) : null;
+        _deep += World.Dt; var boat = _boat!; DeepAt = boat.At + Scale(_whence, 48 - _deep * 7.2f) with { Y = -3.9f }; if (boat.Hard && MathF.Abs(boat.Pull) > .1f && !_noise && _deep is > 3 and < 10) { _noise = true; boat.Slam(w, boat.Out(new(-.6f, -.2f, 0)), new(.3f, 1, 0), 1.1f); }
+        if (w.Tick % 6 == 0) _sea.Water.Ripples!.Splash(new(DeepAt.X, DeepAt.Z), 6, .035f); if (_deep > 12) _deep = 0; _sea.Below = _deep > 0 ? (DeepAt, -_whence) : null;
     }
     public bool DeepNow => _deep > 0;
 
@@ -144,8 +147,11 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     /// <summary>The ice in front of the beach breaks off, with everything on it that the first boats brought.</summary>
     private IEnumerable<Func<bool>> Beach(World w)
     {
-        foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -4.5f, -34), ("gedney", -11, -34), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Put(w.Level.On(x, z), MathF.PI); man.Act("stand"); }
-        var at = new Vector3(-10.5f, 0, -20); w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); _cargo.Gather(w); _sea.Press = 0; w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
+        foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -4.6f, -35.6f), ("gedney", -11, -34), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Put(w.Level.On(x, z), MathF.PI); man.Act("stand"); }
+        // He steps out and turns round to the water, because there lies what he has to save. Lake points at it.
+        var at = new Vector3(-10.5f, 0, -20); (w.Hero.Yaw, w.Hero.Pitch, w.Cut) = (MathF.Atan2(at.X - w.Hero.Feet.X, w.Hero.Feet.Z - at.Z), -.04, true); if (w.Find<Person>("lake") is { } points) { points.Yaw = MathF.Atan2(at.X - points.Feet.X, points.Feet.Z - at.Z); points.Act("point"); }
+        for (int i = 9; i < 12; i++) if (w.Find<Penguin>($"penguin-{i}") is { } curious) { curious.Put(w.Level.On(i * 1.1f - 12.6f, -34.6f - i % 2 * 1.3f), 2.4f + i); }
+        w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); _cargo.Gather(w); _sea.Press = 0; w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
         var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0; bool any = true, told = false; int shut = 0;
         yield return () =>
         {
