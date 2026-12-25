@@ -63,9 +63,9 @@ internal sealed class Kappa : Foe
                 way = Unit(Scale(Right(toward), .8f * _side) + Scale(toward, far > 3.4f ? 1.1f : far < 2.3f ? -1 : 0)); speed = far > 6 ? 2.6f : 1.25f; face = far < 6;
                 if (--_wait <= 0) Choose(far);
                 break;
-            case KappaMood.Sumo: if (Ticks == 81) { _w.Cue("slam", Feet, .7f); _w.Quake(Feet, .35f); } if (Ticks == 6) Teach("sumo"); if (Ticks > 104) { Go(KappaMood.Push); _way = toward; } break;
+            case KappaMood.Sumo: if (Ticks == 81) { _w.Cue("kappa-fall", Feet, .7f); _w.Quake(Feet, .35f); } if (Ticks == 6) Teach("sumo"); if (Ticks > 104) { Go(KappaMood.Push); _way = toward; } break;
             case KappaMood.Push:
-                face = false; if (Ticks < 27) { Ahead = Turn(Ahead, toward, .05f); _way = Ahead; } else if (Ticks < 50) { way = _way; speed = 6.6f * (1 - (Ticks - 27) / 30f); if (Ticks == 28) _w.Cue("breath", Head, 1); }
+                face = false; if (Ticks < 27) { Ahead = Turn(Ahead, toward, .05f); _way = Ahead; } else if (Ticks < 50) { way = _way; speed = 6.6f * (1 - (Ticks - 27) / 30f); if (Ticks == 28) _w.Cue("kappa-breath", Head, 1); }
                 if (Ticks > 52 && !_hit) { _hit = true; Motion.Jolt(Scale(_way, .15f)); Go(KappaMood.Stumble); } else if (Ticks > 70) Rest(20);
                 break;
             case KappaMood.Swipe: if (Ticks == 3) Teach("swipe"); if (Ticks is > 14 and < 30 && far > 1) speed = 4.8f; if (Ticks > 52) { if (Second && far < 2.4f && _last == "swipe") { _last = "again"; Go(_dice.Chance(.5f) ? KappaMood.Swipe : KappaMood.Push); _way = toward; } else Rest(14 + (int)(_dice.Value() * 34)); } break;
@@ -75,9 +75,9 @@ internal sealed class Kappa : Foe
                 h.Shove(Flat(Feet + Scale(Ahead, 1.0f) - h.Feet)); if (Depth(h.Feet) > .35f && Ticks % 36 == 0) { h.Bitten(10, Feet); _w.Cue("splash", h.Feet, 1); } if (Ticks > 330) Release(true);
                 if (h.Act != Act.Held) Rest(50);
                 break;
-            case KappaMood.Leap: if (Ticks == 3) Teach("leap"); face = Ticks < 24; if (Ticks == 24) _way = Scale(Unit(to), Math.Min(far - .3f, 5.2f) / 27 * 60); if (Ticks is > 25 and <= 52) { way = Unit(_way); speed = Length(_way); } if (Ticks == 53) { _w.Cue("tread", Feet, 1); Motion.Jolt(Scale(Ahead, .07f)); } if (Ticks > 84) Rest(20); break;
+            case KappaMood.Leap: if (Ticks == 3) Teach("leap"); face = Ticks < 24; if (Ticks == 24) _way = Scale(Unit(to), Math.Min(far - .3f, 5.2f) / 27 * 60); if (Ticks is > 25 and <= 52) { way = Unit(_way); speed = Length(_way); } if (Ticks == 53) { _w.Cue("kappa-step", Feet, 1); Motion.Jolt(Scale(Ahead, .07f)); } if (Ticks > 84) Rest(20); break;
             case KappaMood.Bow:
-                if (Ticks == 1) { _w.Tell("You bow. It stops, as if someone had called it by name."); _w.Cue("whimper", Head, .5f); } if (Ticks == 100) _w.Tell(Motion.Full < .4f ? "The water runs out of its head. Its hands come too late." : ""); if (Ticks > 215) Go(Motion.Full < .12f ? KappaMood.Dry : KappaMood.Stalk); break;
+                if (Ticks == 1) { _w.Tell("You bow. It stops, as if someone had called it by name."); _w.Cue("kappa-whine", Head, .5f); } if (Ticks == 100) _w.Tell(Motion.Full < .4f ? "The water runs out of its head. Its hands come too late." : ""); if (Ticks > 215) Go(Motion.Full < .12f ? KappaMood.Dry : KappaMood.Stalk); break;
             case KappaMood.Nod: if (Ticks == 1) _w.Tell("This time it only nods. Even so, some of it runs over the rim."); if (Ticks > 110) Rest(20); break;
             case KappaMood.Dry: if (Ticks == 1) _spell = 0; if (Ticks == 1 && !Second) _w.Once("Without its water it can hardly hold up its head.", 150); face = false; if (Ticks > (Second ? 150 : 210)) Go(KappaMood.Crawl); break;
             case KappaMood.Crawl:
@@ -94,13 +94,13 @@ internal sealed class Kappa : Foe
             case KappaMood.Bitten: if (Ticks > 110) After(); break;
             case KappaMood.Flood:
                 float gone = Far(Feet, MillPond.Middle); if (gone > 1.2f && Ticks < 400) { way = Unit(Flat(MillPond.Middle - Feet)); speed = 5; face = false; Ahead = Turn(Ahead, way, .2f); Ticks = Math.Min(Ticks, 40); }
-                if (Ticks == 60) { _w.Speak("“All summer I held it up for him. I can also let it go.”", 260); _w.Cue("roar", Head, .8f); } if (Ticks is 121 or 313) _w.Quake(Feet, .7f); if (Ticks > 90) { Risen = Math.Min(MillPond.Flood, Risen + MillPond.Flood / 200); Motion.Full = 1; }
+                if (Ticks == 60) { _w.Speak("“All summer I held it up for him. I can also let it go.”", 260); _w.Cue("kappa-cry", Head, .8f); } if (Ticks is 121 or 313) _w.Quake(Feet, .7f); if (Ticks > 90) { Risen = Math.Min(MillPond.Flood, Risen + MillPond.Flood / 200); Motion.Full = 1; }
                 if (Ticks > 330) {  Rest(30); }
                 break;
             case KappaMood.Kneel: way = toward; if (Motion.Full > .05f) Motion.Full -= .01f; break;
             case KappaMood.Dead: face = false; break;
         }
-        if (Mood is not (KappaMood.Bow or KappaMood.Nod or KappaMood.Dip or KappaMood.Dry or KappaMood.Crawl or KappaMood.Kneel or KappaMood.Dead or KappaMood.Flood or KappaMood.Drag or KappaMood.Rise or KappaMood.Lurk) && Motion.Full < .10f) { Go(Age - _dried < 700 ? KappaMood.Crawl : KappaMood.Dry); if (Mood == KappaMood.Dry) _dried = Age; _w.Cue("whimper", Head, 1); }
+        if (Mood is not (KappaMood.Bow or KappaMood.Nod or KappaMood.Dip or KappaMood.Dry or KappaMood.Crawl or KappaMood.Kneel or KappaMood.Dead or KappaMood.Flood or KappaMood.Drag or KappaMood.Rise or KappaMood.Lurk) && Motion.Full < .10f) { Go(Age - _dried < 700 ? KappaMood.Crawl : KappaMood.Dry); if (Mood == KappaMood.Dry) _dried = Age; _w.Cue("kappa-whine", Head, 1); }
         if (face && Length(Flat(way)) > .1f) Ahead = Turn(Ahead, far < 6 || Mood is KappaMood.Lurk or KappaMood.Rise ? (Mood is KappaMood.Lurk or KappaMood.Rise ? way : toward) : way, .09f);
         if (speed > 0) { var old = Feet; Feet = Ground.Walk(Feet, Scale(way, speed / 60), .28f); if (Far(old, Feet) < .002f && Ticks % 40 == 39) _side = -_side; }
         // Two bodies do not stand in one place. The heavier one stays: full it is a rock, empty it is a child.
@@ -153,7 +153,7 @@ internal sealed class Kappa : Foe
         }
         var answer = h.Struck(damage, Feet, parry, Mood == KappaMood.Push ? "push" : "swipe"); if (answer == Answer.Miss) return; _hit = true;
         if (answer == Answer.Parried) { Staggered(); return; }
-        if (answer == Answer.Hit) { _w.Cue("slam", h.Feet, .6f); if (Mood == KappaMood.Push) for (int i = 0; i < 6; i++) h.Shove(Scale(_way, .16f)); }
+        if (answer == Answer.Hit) { _w.Cue("kappa-fall", h.Feet, .6f); if (Mood == KappaMood.Push) for (int i = 0; i < 6; i++) h.Shove(Scale(_way, .16f)); }
     }
     private void Staggered() { Motion.Jolt(Scale(Ahead, -.17f)); Go(KappaMood.Stumble); _w.Cue("splash", Head, .7f); }
 
@@ -170,7 +170,7 @@ internal sealed class Kappa : Foe
         float full = Motion.Full, cost = force * (open ? .85f : full > .4f ? .30f : Mood is KappaMood.Dip or KappaMood.Crawl ? .25f : .60f) * (part == Skull ? 1.25f : part >= ArmL ? .8f : 1); Hurt[part] += cost; Health -= cost; _w.Cue("flesh", at, open ? 1 : .6f); _w.Cue("cut", at, .8f);
         // Under water nothing runs out. Only a heavy blow stops it before the dish goes under.
         if (Mood != KappaMood.Dip) Motion.Jolt(Scale(push, part == Skull ? .14f : force > 9 ? .08f : .045f)); if (!open && full > .4f) _w.Teach("kappa-full");
-        if (part is ForeR or ArmR && Mood == KappaMood.Reach && !_hit) { _hit = true; Go(KappaMood.Stumble); Motion.Jolt(Scale(push, .12f)); _w.Cue("scream", Head, .8f); _w.Tell("The other arm shoots out of its sleeve of skin. They are one arm."); }
+        if (part is ForeR or ArmR && Mood == KappaMood.Reach && !_hit) { _hit = true; Go(KappaMood.Stumble); Motion.Jolt(Scale(push, .12f)); _w.Cue("kappa-scream", Head, .8f); _w.Tell("The other arm shoots out of its sleeve of skin. They are one arm."); }
         else if (Mood == KappaMood.Dip && force > 9 && Ticks < 40 || Mood == KappaMood.Fetch || Mood != KappaMood.Dip && _steady == 0 && !open && cost > 3) { _steady = 70; Go(KappaMood.Hurt); }
         // Even empty it does not let itself be butchered. After three good cuts it pulls everything under the shell and crawls.
         if (Mood == KappaMood.Dry && (_spell += cost) > 24) {  Go(KappaMood.Crawl); }
@@ -178,13 +178,13 @@ internal sealed class Kappa : Foe
     }
     private void End()
     {
-        if (!Second && Health <= 50) { Health = 50; Second = true; Go(KappaMood.Flood); _w.Cue("scream", Head, 1); _w.Tell("It dives. The wheel stops. Then it begins to turn the other way.", 200); }
+        if (!Second && Health <= 50) { Health = 50; Second = true; Go(KappaMood.Flood); _w.Cue("kappa-scream", Head, 1); _w.Tell("It dives. The wheel stops. Then it begins to turn the other way.", 200); }
         else if (Health <= 0) Fall();
     }
-    private void Fall() { Health = 0; Go(KappaMood.Kneel); _w.Cue("whimper", Head, 1); }
+    private void Fall() { Health = 0; Go(KappaMood.Kneel); _w.Cue("kappa-whine", Head, 1); }
 
     /// <summary>A name on paper. The right one is as good as a bow: whoever is greeted by name has to answer.</summary>
-    public override void Named(bool right) { if (right) { Bows = Math.Max(Bows, 1); Go(KappaMood.Bow); } else { Fury += .35f; Motion.Full = 1; Rest(10); _w.Cue("roar", Head, 1); } }
+    public override void Named(bool right) { if (right) { Bows = Math.Max(Bows, 1); Go(KappaMood.Bow); } else { Fury += .35f; Motion.Full = 1; Rest(10); _w.Cue("kappa-cry", Head, 1); } }
     public override bool Bite() { if (Mood is not (KappaMood.Stalk or KappaMood.Fetch or KappaMood.Crawl) || _bites > 2) return false; _bites++; Go(KappaMood.Bitten); return true; }
     public override void Gnaw() { Health = Math.Max(Second ? 1 : 51, Health - 1.2f); Motion.Jolt(Scale(Right(Ahead), _side * .075f)); }
 

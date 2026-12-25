@@ -63,7 +63,7 @@ internal sealed class Spirit : Foe
             case SpiritMood.Wait:
                 up = 1.75f; if (Far(Feet, Teahouse.Door) > .15f) { way = Unit(Flat(Teahouse.Door - Feet)); speed = .8f; }
                 // Two lights before one door. It has seen that once.
-                _glared = light && Yours.Yours && far < 6.5f ? _glared + 1 : Math.Max(0, _glared - 2); if (_glared == 90) _w.Cue("paper", Head, 1); if (_glared > 200) Anger();
+                _glared = light && Yours.Yours && far < 6.5f ? _glared + 1 : Math.Max(0, _glared - 2); if (_glared == 90) _w.Cue("ring-stretch", Head, 1); if (_glared > 200) Anger();
                 break;
             case SpiritMood.Stalk:
                 if (Glow < .15f) { Go(SpiritMood.Gutter); break; }
@@ -72,13 +72,13 @@ internal sealed class Spirit : Foe
                 if (--_wait <= 0) Choose(far);
                 break;
             case SpiritMood.Snap:
-                if (Ticks == 3) _w.Teach("lantern-snap"); if (Ticks < 40) { speed = far > 1.9f ? 4.6f : 0; } face = Ticks < 44; if (Ticks == 46) { _way = toward; _w.Cue("whoosh", Feet, 1); } if (Lodged && Ticks is > 46 and < 60 && far > .8f) { way = _way; speed = 7; }
+                if (Ticks == 3) _w.Teach("lantern-snap"); if (Ticks < 40) { speed = far > 1.9f ? 4.6f : 0; } face = Ticks < 44; if (Ticks == 46) { _way = toward; _w.Cue("ring-snap", Head, 1); } if (Lodged && Ticks is > 46 and < 60 && far > .8f) { way = _way; speed = 7; }
                 if (Ticks > 112) Rest(18);
                 break;
             case SpiritMood.Spit:
                 if (Ticks == 3) _w.Teach("lantern-spit"); if (Ticks < 34) { speed = far > 4 ? 2.5f : 0; } else { face = false; Ahead = Turn(Ahead, toward, .011f); } if (Ticks == 40) _w.Cue("burn", Head, 1.2f); if (Ticks is > 40 and < 70) Glow = Math.Max(.05f, Glow - .0045f); if (Ticks > 96) Rest(26);
                 break;
-            case SpiritMood.Laugh: if (Ticks is 2 or 40) _w.Cue("paper", Head, 1.2f); if (Ticks > 125) Rest(10); break;
+            case SpiritMood.Laugh: if (Ticks == 2) _w.Cue("ring-laugh", Head, 1.2f); if (Ticks > 125) Rest(10); break;
             case SpiritMood.Hurt: way = Scale(toward, -1); speed = Ticks < 14 ? 2.6f : 0; if (Ticks > 40) After(); break;
             case SpiritMood.Fallen: up = Lodged ? .5f : .80f; face = false; if (Ticks > 95) After(); break;
             case SpiritMood.Gutter:
@@ -88,8 +88,9 @@ internal sealed class Spirit : Foe
                 if (Ticks > 270) { Glow = Lodged ? .6f : .45f; Rest(10); }
                 break;
             case SpiritMood.Out:
-                up = .68f; face = false; if (Ticks == 1) _w.Cue("breath", Head, 1.2f);
-                if (Ticks == 70 && _w.Dog.Mood == Dogs.Fight) _w.Cue("whine", _w.Dog.Feet, .8f);
+                // It takes your light along. For two seconds there is none, and the dog finds out before you do where it went.
+                up = .68f; face = false; if (Ticks == 1) { _w.Cue("breath", Head, 1.2f); if (Yours.Lit) { Yours.Lit = false; _w.Cue("breath", Yours.At, .6f); } }
+                if (Ticks == 70 && _w.Dog.Mood == Dogs.Fight) _w.Cue("whine", _w.Dog.Feet, .8f); if (Ticks is 128 or 150 && _w.Dog.Mood == Dogs.Fight) _w.Cue("bark", _w.Dog.Feet, 1);
                 if (Ticks > 170) { Husk = (Joints, true); Lodged = true; Yours.Taken = true; Yours.Lit = true; Glow = .5f; Go(SpiritMood.Lodge); _w.Cue("breath", Yours.At, 1); }
                 break;
             case SpiritMood.Lodge: Lodging(h); break;
@@ -98,13 +99,13 @@ internal sealed class Spirit : Foe
         if (Mood == SpiritMood.Lodge) { Stand(); return; }
         if (face && far > .2f) Ahead = Turn(Ahead, toward, .08f); if (speed > 0) { var old = Feet; Feet = Ground.Walk(Feet, Scale(way, speed / 60), .22f); if (Far(old, Feet) < .002f && Ticks % 40 == 39) _side = -_side; }
         if (Hostile && far < .7f) { var apart = far > .01f ? Scale(toward, -1) : Ahead; Feet = Ground.Walk(Feet, Scale(apart, (.75f - far) * .6f), .22f); }
-        _up = Mix(_up, up, .09f); Stand(); if (_motion.Snaps > 0 && Hostile) _w.Cue("paper", Heart, .35f + .12f * _motion.Snaps);
+        _up = Mix(_up, up, .09f); Stand(); if (_motion.Snaps > 0 && Hostile) _w.Cue("ring-flap", Heart, .35f + .12f * _motion.Snaps);
     }
 
     /// <summary>It is in your lantern, and that hangs at your hip. Get rid of it.</summary>
     private void Lodging(Hunter h)
     {
-        var lamp = Yours; Feet = Ground.On(lamp.At); Ahead = Turn(Ahead, Unit(Flat(h.Eyes - lamp.At)), .2f); if (Ticks == 60) { _w.Cue("paper", lamp.At, 1.2f); _w.Tell("Your own lantern opens its eyes. Hold it up [lamp] and throw it. [fire]", 220); }
+        var lamp = Yours; Feet = Ground.On(lamp.At); Ahead = Turn(Ahead, Unit(Flat(h.Eyes - lamp.At)), .2f); if (Ticks == 60) { _w.Cue("ring-stretch", lamp.At, 1.2f); _w.Tell("Your own lantern opens its eyes. Hold it up [lamp] and throw it. [fire]", 220); }
         if (lamp.Yours)
         {
             if (Ticks > 130 && (Ticks - 130) % 95 == 0) { h.Bitten(11, Feet); _w.Cue("burn", lamp.At, .7f); }
@@ -116,7 +117,7 @@ internal sealed class Spirit : Foe
 
     private void Rest(int ticks) { Go(SpiritMood.Stalk); _wait = (int)(ticks * (Lodged ? .7f : 1)); }
     private void After() { if (Health <= 0) Fall(); else Rest(12); }
-    private void Fall() { Health = 0; Go(SpiritMood.Plead); _w.Cue("paper", Head, 1); }
+    private void Fall() { Health = 0; Go(SpiritMood.Plead); _w.Cue("ring-fall", Head, 1); }
     public void Anger() { _w.Cue("burn", Head, .8f); Go(SpiritMood.Laugh); }
 
     private void Choose(float far)

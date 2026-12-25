@@ -83,9 +83,9 @@ public sealed partial class ProjectGame : MenuGame
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
-        (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
+        Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
-        _heard.Clear(); _takes.Reset();
+        Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
     }
@@ -120,7 +120,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
-        Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
+        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
@@ -165,23 +165,26 @@ public sealed partial class ProjectGame : MenuGame
 
     protected override void Play(PlayerCommand input)
     {
-        _heard.Clear();
+        _heard.Clear(); Told.Clear();
         if (LineTicks > 0) LineTicks--;
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
         var look = Look(input);
-        if (Reading) { Hunter.Look(0, 0); Leaf(input); }
+        Paint();
+        // The press that rolls it up belongs to the scroll, or the same press would open it again.
+        bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
-        input = Hunter.Lamp.Tick(Reading ? default : input);
-        Hunter.Tick(Reading ? default : Still(input));
-        if (!Reading && _down == 0) Hands(input);
+        input = Hunter.Lamp.Tick(read ? default : input);
+        input = Hunter.Bow.Tick(read ? default : input);
+        Hunter.Tick(read ? default : Still(input));
+        if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
         Dog.Tick();
@@ -242,16 +245,27 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
+    /// <summary>An arrow met something. Returns what it cost, or 0 when it did not go in.</summary>
+    internal float Shot(Foe foe, int which, float force, Vector3 at)
+    {
+        Hits++; if (foe != Ape) Cue("arrow", at);
+        if (foe != Ape) { float met = Running?.Met(this, foe, which, force, at) == true ? 1 : foe.Wound(which, force, at, "arrow"); if (met > 0) Stop(2); return met; }
+        if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return 1; }
+        // Who sleeps is hit where it hurts, and who sits in a tree comes down.
+        bool high = Ape.Mood is Mood.Perch or Mood.Climb; float cost = Ape.Wound((Part)which, Ape.Mood == Mood.Rest ? force * 2.4f : force, at, "arrow"); if (high && force > 6) Ape.Tumble(110);
+        Stop(2); return cost;
+    }
+
     // ---------------------------------------------------------------- the litter
 
     /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
-    internal const int Screams = 16, Comes = 30, Tears = 52;
+    internal const int Screams = 34, Comes = 48, Tears = 70;
     // The blade is in it and holds. For a moment it does not understand. Then it drags you by your own sword.
     private void Pierced()
     {
         Deep++;
         if (Deep == Screams) { Ape.Go(Mood.Reel, 200); Cue("scream", Ape.Head, 1.2f); Jolt(Hard, .9f, Scale(Unit(Flat(Ape.Feet)), .06f)); }
-        if (Deep == Comes) { Cue("litter", Valley.Litter + new Vector3(0, 1, 0), .6f); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
+        if (Deep == Comes) { Cue("litter-jerk", Valley.Litter + new Vector3(0, 1, 0)); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
         float back = Deep < Screams ? .004f * (Deep % 2) : Deep < Comes ? .30f * Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams)) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
         var way = Unit(Flat(Ape.Feet)); var at = Ground.On(Scale(way, _deep.Far + back));
         Ape.Feet = at; Ape.Tick(); Ape.Feet = at; Ape.Ahead = Scale(way, -1);
@@ -292,7 +306,7 @@ public sealed partial class ProjectGame : MenuGame
             else if (Offer is { } handle) handle.Use(this);
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
-        if (Has(Reload | Inventory))
+        if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
         {
             if (!Ape.Here) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
@@ -327,7 +341,7 @@ public sealed partial class ProjectGame : MenuGame
         Tell(sign == Trail.Trick ? sign.Text + " ..." : sign.Text, 260);
         if (sign == Trail.Camp && !Camped)
         {
-            Camped = true; Charms = 3; Carried = 2;
+            Camped = true; Charms = 3; Carried = 2; Hunter.Bow.Give();
             Unroll();
         }
         if (Chapter == Chapter.Trail) Mark();
@@ -335,6 +349,20 @@ public sealed partial class ProjectGame : MenuGame
 
     /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
     internal int Leafed, Spotted;
+    /// <summary>The contract that has just ended and is painted on the scroll now, and for how long. See <see cref="Tale.Pages"/>.</summary>
+    internal string Fresh = ""; internal int FreshTicks;
+    /// <summary>A played recording hunts again and again. Whoever really plays goes out into the world.</summary>
+    internal bool Again;
+    private void Paint()
+    {
+        if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
+        FreshTicks++;
+        if (FreshTicks == Pages.Lifts) { (Reading, Leafed) = (true, Leaves.Parade); Cue("paper", Hunter.Eyes, .9f); }
+        if (FreshTicks <= Pages.Lifts) return;
+        if (!Reading) { Fresh = ""; return; }
+        if (FreshTicks is >= Pages.Paints and < Pages.Signs && (FreshTicks - Pages.Paints) % 38 == 0) Cue("brush", Hunter.Eyes, .55f);
+        if (FreshTicks == Pages.Stamps) { Cue("block", Hunter.Eyes, .8f); Jolt(Hard, .35f); }
+    }
     private double _leaf;
     internal void Unroll()
     {
@@ -519,7 +547,7 @@ public sealed partial class ProjectGame : MenuGame
             case Verdict.Bound: Pictures++; Ape.Go(Mood.Gone); Cue("bound", Ape.Heart, 1.2f); break;
             case Verdict.Settled: Friends++; Ape.Go(Mood.Stalk); Ape.Goal = new(Valley.Cave.X + 9, 0, Valley.Cave.Z); Ape.Go(Mood.Flee); break;
         }
-        Facts["ape.name"] = Nature.Name;
+        Facts["ape.name"] = Nature.Name; (Fresh, FreshTicks) = ("ape", 0);
         Facts["hunt.ape"] = verdict.ToString().ToLowerInvariant();
         Hunt++; Enter(Chapter.Page, false);
         if (Profile.Enabled) Save();
@@ -531,9 +559,10 @@ public sealed partial class ProjectGame : MenuGame
         Hunter.Tick(Since < 150 ? input with { Pressed = None, Held = None } : default);
         Dog.Tick();
         if (Since <= 200) return;
-        // Out into the world, or once more with another beast.
+        // The first press lets the brush hurry, the next one leads out into the world.
+        if (Fresh != "" && FreshTicks < Pages.Stamps && !Again) { if (input.Pressed != None) FreshTicks = Pages.Stamps - 1; return; }
         if ((input.Pressed & (Jump | Mantis.Game.PlayerButtons.Fire | Interact | Use)) != 0) GoOut();
-        else if ((input.Pressed & (Reload | Inventory)) != 0) { var kept = Keep(); kept["falls"] = 0; kept["clock"] = 0; Begin(kept); }
+        else if (Again && (input.Pressed & (Reload | Inventory)) != 0) { var kept = Keep(); kept["falls"] = 0; kept["clock"] = 0; Begin(kept); }
     }
 
     protected override JsonObject World => new()

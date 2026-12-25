@@ -1,0 +1,39 @@
+using System.Text.Json.Nodes;
+using static System.Math;
+
+/// <summary>
+/// What people say, from the takes that voices/record.py made. A person is recorded close and left alone. What is not a person gets a body: a chest
+/// for the ape, water for the kappa, and almost none for whoever walks behind you.
+/// </summary>
+static class Said
+{
+    public static void Make(Book book, string takes, string script)
+    {
+        foreach (var line in JsonNode.Parse(System.IO.File.ReadAllText(script))!.AsArray())
+        {
+            string id = $"{line!["id"]}", who = $"{line["who"]}"; var parts = new[] { "", "a", "b" }.Select(p => Path.Combine(takes, $"{id}{p}.wav")).Where(System.IO.File.Exists).ToArray(); if (parts.Length == 0) continue;
+            book.Said("say_x" + id, d =>
+            {
+                var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + .45).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + .45);
+                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "walker" => x.Speed(1.12).High(300), _ => x }; return new Stereo(x, x);
+            }, -19, 3);
+        }
+    }
+
+    /// <summary>From the first word to the last, without the rumble of the room.</summary>
+    private static double[] Clean(double[] x)
+    {
+        x = x.High(85); double floor = x.Loudest(.08) * .03; int step = Dsp.Rate / 100; double Level(int i) { double s = 0; for (int k = i; k < Min(x.Length, i + step); k++) s += x[k] * x[k]; return Sqrt(s / step); }
+        int a = 0, b = x.Length - step; while (a < b && Level(a) < floor) a += step; while (b > a && Level(b) < floor) b -= step; return x[Max(0, a - 3 * step)..Min(x.Length, b + 12 * step)].Fade(.01, .08);
+    }
+
+    /// <summary>The words of something that weighs as much as four men: lower, and an octave under it a chest that hums along.</summary>
+    private static double[] Ape(double[] x)
+    {
+        var low = x.Speed(.84); var chest = ((double[])low.Clone()).Low(420); double s = 0, sign = 1, last = 0; for (int i = 0; i < chest.Length; i++) { if (last < 0 && chest[i] >= 0) sign = -sign; last = chest[i]; s = chest[i] * sign; chest[i] = s; }
+        return low.Mix(chest.Low(260).High(38), 0, .8).Bell(180, .8, 3).Low(7000).Drive(1.2);
+    }
+
+    /// <summary>A throat that is never quite empty.</summary>
+    private static double[] Kappa(double[] x, Dice d) { double p = 0; for (int i = 0; i < x.Length; i++) { p += Tau * (23 + 6 * Sin(Tau * 1.3 * i / Dsp.Rate)) / Dsp.Rate; x[i] *= .8 + .2 * Sin(p); } return x.Bell(900, 1.1, 5).Bell(2300, 1.4, 3).High(180); }
+}

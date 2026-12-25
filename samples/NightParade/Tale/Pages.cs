@@ -38,9 +38,11 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         float left = mx - _wide, top = my - _high, y = top + 4, split = _wide * .72f;
         for (int i = 0; i < riddle.Found.Length; i++)
         {
-            // Short pulls of the brush, one under the other, as one keeps a tally.
-            ink.Stroke(left, y + 4.4f, 9, 2.6f, 1, In(Red));
-            y += ink.Write(riddle.Found[i], left + 14, y, 8.6f, In(Ink.Black), split - 22, lines: 1.32f) + 6.5f;
+            // Small drawings, two beside each other, none quite straight above the last, with a few words under each.
+            var (picture, words) = riddle.Found[i]; float cell = (split - 14) / 2, cx = left + cell * (i % 2 + .5f) + (i % 3 - 1) * 3, cy = top + 2 + i / 2 * (_high - 1) + (i % 2) * 5, most = _high - 21, foot = cy + most;
+            if (Painted.Has(picture)) { var image = Painted.Of("find_" + picture); float size = Math.Min(most / image.Height, (cell - 6) / image.Width), w = image.Width * size, h = image.Height * size; foot = cy + (most + h) / 2; Hud.Image(new(cx - w / 2, cy + (most - h) / 2, w, h), image, tint: new(1, 1, 1, .92f * _strong)); }
+            else ink.Stroke(cx - 14, cy + most / 2, 28, 3, 1, In(Red));
+            var said = Ink.Lay(words, 7.6f); ink.Write(words, cx - said.Width / 2, foot + 3, 7.6f, In(Ink.Black, .85f));
         }
         if (riddle.Found.Length == 0) ink.Write("Nothing yet.", left, y, 8.6f, In(Pale));
         float from = left + split + 12, wide = _wide * 2 - split - 12, each = wide / riddle.Names.Length;
@@ -93,25 +95,59 @@ internal sealed class Pages(ProjectGame game, Ink ink)
     {
         var all = Leaves.Ended(game).ToArray(); float left = mx - _wide, foot = my + _high;
         if (all.Length == 0) { const string None = "Nobody walks here yet."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
-        // One line of ground for all of them. The newest walks in front.
+        // One line of ground for all of them. The newest walks in front, and when the paper is full, the first ones have gone out on the left.
         ink.Stroke(left, foot - 13, _wide * 2, 3.2f, 1, In(Ink.Black, .5f));
-        float x = left + 4;
-        foreach (var (_, name, picture, ending) in all)
+        float high = _high * 2 - 14; float Wide(string picture) { var i = Painted.Of(picture); return high * i.Width / i.Height; }
+        float x = left + 4 - Math.Max(0, all.Sum(a => Wide(a.Picture) + 44) + (game.Fresh != "" ? 118 : 0) - _wide * 2);
+        foreach (var (hunt, name, picture, ending) in all)
         {
-            var image = Painted.Of(picture); float high = _high * 2 - 14, wide = high * image.Width / image.Height;
-            float strong = ending == "killed" ? .30f : 1;
-            if (ending == "bound")
+            // The one that has just ended comes onto the paper now: the wide brush first, then the signs of its name, and at last the seal, which decides.
+            var image = Painted.Of(picture); float wide = Wide(picture), at = hunt == game.Fresh ? game.FreshTicks : 1e6f, done = Math.Clamp((at - Stamps - 8) / 110f, 0, 1), strong = ending == "killed" ? 1 - .70f * done : 1;
+            if (at < Signs) Brushed(image, x, foot - 10 - high, wide, high, (at - Paints) / (Signs - Paints));
+            else if (ending == "bound")
             {
                 // It lives in the ink: the picture is drawn in strips that sway against one another, more at the top than at the feet.
                 const int Strips = 44; float each = high / Strips, source = image.Height / (float)Strips;
-                for (int i = 0; i < Strips; i++) { float up = 1 - i / (float)Strips, sway = up * up * 2.3f * MathF.Sin(_time * 1.35f - i * .10f) + .35f * MathF.Sin(_time * 3.1f + i * .45f); Hud.Image(new(x + sway, foot - 10 - high + i * each, wide, each), image, new(0, i * source, image.Width, source), new(1, 1, 1, _strong)); }
+                for (int i = 0; i < Strips; i++) { float up = 1 - i / (float)Strips, sway = done * (up * up * 2.3f * MathF.Sin(_time * 1.35f - i * .10f) + .35f * MathF.Sin(_time * 3.1f + i * .45f)); Hud.Image(new(x + sway, foot - 10 - high + i * each, wide, each), image, new(0, i * source, image.Width, source), new(1, 1, 1, _strong)); }
             }
             else Hud.Image(new(x, foot - 10 - high, wide, high), image, tint: new(1, 1, 1, strong * _strong));
             string signs = Written.Beast(name), seal = ending switch { "killed" => "殺", "bound" => "封", _ => "和" }; float side = x + wide + 13, top = my - _high + 10;
-            float down = ink.Column(signs, side, top, 22, In(Ink.Black), 1, false);
-            Hud.Image(new(side - 8.5f, top + down + 7, 17, 17), Strokes.Stamp, tint: In(Ink.Vermilion)); var s = Ink.Lay(seal, 13.5f, brush: true); Hud.Text(s, side - s.Width / 2, top + down + 6.6f, In(new(1, .95f, .86f, 1)));
+            float down = at < Signs ? signs.Length * 23 : ink.Column(signs, side, top, 22, In(Ink.Black), Math.Clamp((at - Signs) / 80, 0, 1), false);
+            if (at >= Stamps - 7)
+            {
+                // It comes down from above and is larger until it meets the paper.
+                float fall = Math.Clamp((Stamps - at) / 7, 0, 1), size = 17 * (1 + 1.3f * fall), cy = top + down + 15.5f; Hud.Image(new(side - size / 2, cy - size / 2, size, size), Strokes.Stamp, tint: In(Ink.Vermilion, 1 - .6f * fall));
+                if (fall == 0) { var s = Ink.Lay(seal, 13.5f, brush: true); Hud.Text(s, side - s.Width / 2, top + down + 6.6f, In(new(1, .95f, .86f, 1))); }
+            }
             x += wide + 44;
+            if (hunt == game.Fresh && at > Stamps + 30)
+            {
+                var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), y = top + 4 + ink.Write(said, x, top + 4, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
+                ink.Write(taken, x, y, 8.6f, In(Red, Math.Clamp((at - Stamps - 80) / 40, 0, 1)), room, lines: 1.35f);
+            }
         }
+    }
+
+    /// <summary>When the scroll comes up after an ending, when the brush begins, when it writes the name, and when the seal falls. In ticks.</summary>
+    public const int Lifts = 150, Paints = 205, Signs = 400, Stamps = 500;
+
+    private UiTexture? _wet, _wetOf; private int _wetAt = -1;
+    // A wide wet brush goes to and fro, pull under pull, a little askew, and the picture is there where it has been.
+    private void Brushed(UiTexture image, float x, float y, float wide, float high, float much)
+    {
+        const int Frames = 40; int frame = (int)(Math.Clamp(much, 0, 1) * Frames); if (frame == 0) return;
+        if (_wetAt != frame || _wetOf != image)
+        {
+            int w = image.Width, h = image.Height; var all = new byte[w * h * 4]; float until = frame / (float)Frames * 1.12f;
+            Parallel.For(0, h, py => { for (int px = 0; px < w; px++)
+            {
+                float u = px / (float)w, v = (py / (float)h - .07f * u + .07f) / 1.07f * 8 + .16f * MathF.Sin(u * 7 + py * .004f) + .07f * MathF.Sin(u * 23), pull = MathF.Floor(v), hair = MathF.Sin(v * 61 + MathF.Sin(u * 5) * 2) * .5f + MathF.Sin(v * 143) * .5f;
+                float along = (int)pull % 2 == 0 ? u : 1 - u, when = (pull * .8f + along + .10f * hair) / 7.4f; int i = (py * w + px) * 4;
+                float wet = Math.Clamp((until - when) * 22, 0, 1); all[i] = image.Pixels[i]; all[i + 1] = image.Pixels[i + 1]; all[i + 2] = image.Pixels[i + 2]; all[i + 3] = (byte)(image.Pixels[i + 3] * wet);
+            } });
+            (_wet, _wetOf, _wetAt) = (new(w, h, UiTextureFormat.Rgba, all), image, frame);
+        }
+        Hud.Image(new(x, y, wide, high), _wet!, tint: new(1, 1, 1, _strong));
     }
 }
 
@@ -120,6 +156,10 @@ internal static class Painted
 {
     private static readonly Dictionary<string, UiTexture> Cut = [];
     private static UiTexture? _map; private static int _walked = -1;
+
+    /// <summary>The things that have a drawing, see the recipe.</summary>
+    private static readonly HashSet<string> Drawn = ["steps", "gift", "wheel", "Satori1", "Sarugami3", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
+    public static bool Has(string find) => Drawn.Contains(find);
 
     public static UiTexture Of(string name)
     {

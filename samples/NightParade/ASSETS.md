@@ -13,23 +13,37 @@ Every shape that is not listed here is still a grey box, cylinder or ball.
 
 ## Sound
 
-[Art/sound/cut.cs](Art/sound/cut.cs) cuts, pitches and levels every take in `Art/sound/ogg`. The recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
+Nothing here is computed. Every sound is a recording of something real, cut, pitched and laid over others.
+
+[Art/sound/forge.cs](Art/sound/forge.cs) makes `Art/sound/made` from the recordings of [Freesound](https://freesound.org), all marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) there. [sources.json](Art/sound/sources.json) names each with its author, licence and SHA-256. [tapes.py](Art/sound/tapes.py) fetches them from the data set [freesound-laion-640k](https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k).
+
+| Sounds | What was recorded |
+| --- | --- |
+| The great ape | Air: a horse at the microphone. Throat: chimpanzees, howler monkeys, a gorilla, a ram. Chest: lions and bears |
+| The litter | Crates, planks and an axe on a door that break, creaking wood, falling debris, a rattling oil lamp |
+| Cuts and the stab | Knives in cabbage, melon and celery, meat on a table, heavy things dropped on earth, a deep drum that is stopped |
+| The blade | A katana drawn and put back, swords struck together |
+| Steps | Leaves, earth, gravel, floor boards, water; the sandals behind you are knocks on hollow wood |
+| The night | Night insects of Kashiwa, crickets at Kegon Falls, wind in trees, owls, an elk far away, two trees that rub |
+| Crows, water, stone, fire, paper | A raven, a cloth for wings, splashes, small stone avalanches, cardboard that catches fire, a singing bowl |
+| The kappa | A water bird, a frog, somebody who gurgles |
+| The wake | A full pub and a small hall in stretches over each other, men who laugh, cups, somebody who snores |
+| Drums | A low tom and a bass drum, played by the forge |
+| The island by region: `bed_cicadas`, `bed_frogs`, `bed_katydids`, `bed_birds`, `nightingale`, `bed_frost`, `bed_rain`, `bed_eaves`, `bed_shore`, `bed_bamboo` | Cicadas, frogs, insects at night, a forest at dawn, a nightingale, wind that howls round edges, rain, drops, waves, bamboo that knocks |
+| Music: `tune_dawn`, `tune_town`, `tune_night`, `tune_page`, `tune_title` | Seventeen single strings of a kayageum, two long notes of a shakuhachi, a gong. `Art/sound/Music.cs` holds the scores and plays them |
+| The town: `door`, `drawer`, `page`, `old_laugh`, `anvil`, `broom`, `chop`, `hen`, `cock`, `bed_children` | A blacksmith, a broom, a knife on a board, hens, a cock, children in a yard. A drawer that runs on wood, twice, once slow and heavy as a sliding door. Leaves of a book. Two laughs, slowed until they are old |
+
+[Art/sound/cut.cs](Art/sound/cut.cs) cuts `Art/sound/ogg`. These recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
 
 | Takes | Recording | Collection |
 | --- | --- | --- |
-| `roar`, `grunt` | Monster Growls and roars; slowed animal growl | [SSE Library, Creatures](https://archive.org/details/SSE_Library_CREATURES) |
 | `asleep` | Deep throated growls of a big cat slowed | [SSE Library, Creatures](https://archive.org/details/SSE_Library_CREATURES) |
-| `whimper` | Mythical beast groans and screams; lower | [SSE Library, Creatures](https://archive.org/details/SSE_Library_CREATURES) |
-| `pain`, `scream` | Chimpanzee Loud screams, Chimpanzee whimper and scream, Group of baboons talking and screaming, all slowed | [SSE Library, Animals](https://archive.org/details/SSE_Library_ANIMALS) |
-| `laugh` | Goofy aliens or gnomes or small animals laughing, at half speed | [SSE Library, Voices](https://archive.org/details/SSE_Library_VOICES) |
-| `breath` | R01-06-Big Animal Growling Performed by Human | [Red Library, Animals Misc](https://archive.org/details/Red_Library_Animals_Misc) |
-| `crickets` | R01-45-Far Away Crickets | [Red Library, Animals Misc](https://archive.org/details/Red_Library_Animals_Misc) |
 | `bark`, `growl`, `snarl`, `whine`, `yelp`, `pant`, `sniff` | R29-51, R11-45, R01-63, R01-13, R24-17 | [Red Library, Dogs](https://archive.org/details/Red_Library_Animals_Dogs) |
 | `whistle` | Wolf whistles | [SSE Library, Whistles](https://archive.org/details/SSE_Library_WHISTLES) |
 | `bell` | Glass bell; medium size | [SSE Library, Bells](https://archive.org/details/SSE_Library_BELLS) |
 | `stream` | Mountain stream gurgling and splashing | [SSE Library, Water](https://archive.org/details/SSE_Library_WATER) |
 
-Blades, wood, stone, paper and blows are takes of [Oathbreaker](../Oathbreaker/Sound/README.md), which computes them. Steps and the cries and gasps of the hunter come from [Hush](../Hush/ASSETS.md), wind and brushing cloth from [The Expedition](../Expedition/ASSETS.md#sound) and the fire from [Storm](../Storm).
+The cries and gasps of the hunter come from [Hush](../Hush/ASSETS.md) and the fire from [Storm](../Storm).
 
 ## Typefaces
 

@@ -8,7 +8,7 @@ namespace MantisProject.Yokai;
 /// <summary>Your own lantern as one sees it. It follows the ticks and changes nothing.</summary>
 internal sealed class LampPicture
 {
-    private const float Size = .62f;
+    private const float Size = .46f;
     private static readonly ConditionalWeakTable<ProjectGame, LampPicture> All = [];
     private readonly LanternMotion _motion = new(); private readonly LanternShape _shape = new(); private long _tick = -1; private int _taken;
 
@@ -23,17 +23,24 @@ internal sealed class LampPicture
         if (!canvas.Sees(lamp.At, 1, 60)) { if (burning == 0) return; }
         var before = _motion.Before; var now = _motion.Now; before.Flame *= burning; now.Flame *= burning; before.Shade = now.Shade = near ? now.Shade : 0;
         _shape.Draw(canvas, before, now, .37f, !kept, Size, light: false, bright: w.Chapter == Chapter.Litter ? 7 : 2.2f);
-        float time = canvas.Time, flicker = 1 + .08f * Sin(time * 11) + .05f * Sin(time * 23);
+        float time = canvas.Time, flicker = Skies.Candle.Flicker(time);
         if (burning > 0 && w.Chapter != Chapter.Litter)
         {
             var at = canvas.Between(lamp.Before, lamp.At); bool up = lamp.Where == LampAt.Hand;
             // At the hip it hangs a little further out than one sees, or your own body would stand in it.
-            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); canvas.Lights.Add(LocalLight.Point(lamp.Where != LampAt.Hip ? at - new Vector3(0, .36f, 0) : at - new Vector3(0, .15f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f, new Vector3(1, .54f, .2f) * (up ? .80f : 1.05f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
+            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); var flame = (lamp.Where != LampAt.Hip ? at - new Vector3(0, .27f, 0) : at - new Vector3(0, .11f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f);
+            Skies.Candle.Cage(canvas, flame, Vector3.Lerp(before.Hoop[0].Up, now.Hoop[0].Up, canvas.Blend), now.Hoop[0].Right);
+            canvas.Lights.Add(LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .85f : lamp.Where == LampAt.Thrown ? 2.4f : 1.15f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.
-        float left = Math.Min(1, lamp.Burns / 40f); var floor = Ground.On(lamp.At); var cards = new List<Instance>();
-        for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .05f + .035f * i, tall = (.42f - .03f * i) * left * (.8f + .3f * Sin(time * 9 + i * 2)); var p = Ground.On(floor + new Vector3(Sin(a) * r, 0, Cos(a) * r)); var to = canvas.Eye - p; to.Y = 0; to = Vector3.Normalize(to); var side = Vector3.Cross(Vector3.UnitY, to); cards.Add(new(new(side.X * tall * .7f, 0, side.Z * tall * .7f, 0, 0, tall, 0, 0, to.X, 0, to.Z, 0, p.X, p.Y - .01f, p.Z, 1), new(1.6f, i * .37f, 0, 0))); }
-        canvas.Scene.Batches.Add(new(LanternLook.Flame, [.. cards]) { Passes = RenderPass.Transparent }); canvas.Lights.Add(LocalLight.Point(floor + new Vector3(0, .35f, 0), new Vector3(1, .46f, .14f) * .5f * left * flicker, 9) with { Scatter = .4f });
+        float left = Math.Min(1, lamp.Burns / 40f), age = (150 - lamp.Burns + canvas.Blend) / 60; var floor = Ground.On(lamp.At); var cards = new List<Instance>(); static float A(int i, float k) => Abs(Sin(i * 12.9898f + k * 78.233f) * 43758.547f) % 1;
+        void Flame(Vector3 p, float tall, float turn, float lean = 0) { var to = canvas.Eye - p; to.Y = 0; to = Vector3.Normalize(to); var side = Vector3.Cross(Vector3.UnitY, to); cards.Add(new(new(side.X * tall * .7f, 0, side.Z * tall * .7f, 0, side.X * lean * tall, tall, side.Z * lean * tall, 0, to.X, 0, to.Z, 0, p.X, p.Y - .01f, p.Z, 1), new(1.6f, turn, 0, 0))); }
+        // It splashes, runs along the ground in tongues, and is highest at once.
+        float burst = Exp(-age * 3.2f), spread = 1 - Exp(-age * 7);
+        for (int i = 0; i < 22; i++) { float a = i * 2.4f + A(i, 1), far = i < 9 ? .04f * i : .22f + .75f * A(i, 2) * A(i, 3), dies = i < 9 ? 1 : Math.Clamp(1.5f - age * (.5f + A(i, 4)), 0, 1); float tall = (i < 9 ? .46f - .03f * i : .10f + .18f * A(i, 5)) * left * dies * (1 + 1.3f * burst) * (.8f + .3f * Sin(time * 9 + i * 2)); if (tall > .02f) Flame(Ground.On(floor + new Vector3(Sin(a) * far, 0, Cos(a) * far) * spread), tall, i * .37f, .25f * Sin(time * 5 + i)); }
+        // Burning drops fly out of it and go out where they land.
+        for (int i = 0; i < 18 && age < .9f; i++) { float a = i * 2.4f + 2 * A(i, 6), quick = 1.2f + 2.6f * A(i, 7), up = 1.4f + 2.2f * A(i, 8); var p = floor + new Vector3(Sin(a) * quick * age, .12f + up * age - 4.9f * age * age, Cos(a) * quick * age); if (p.Y > Ground.Height(p.X, p.Z)) Flame(p, (.05f + .07f * A(i, 9)) * (1 - age), i * .61f, .4f * Sin(i * 3f)); }
+        canvas.Scene.Batches.Add(new(LanternLook.Flame, [.. cards]) { Passes = RenderPass.Transparent }); canvas.Lights.Add(LocalLight.Point(floor + new Vector3(0, .45f, 0), new Vector3(1, .46f, .14f) * (1.1f + 2.4f * burst) * left * flicker, 12, shadows: true) with { Scatter = .5f });
     }
 }

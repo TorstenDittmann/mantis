@@ -134,7 +134,7 @@ internal sealed class MillersDaughter : Hunt
     private static Vector3 Seat => Ground.On(MillPond.Middle + new Vector3(10.6f, 0, 6.6f), .4f);
 
     /// <summary>The scroll shows what one has found. The names themselves hang at the door of the mill.</summary>
-    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => c.Text)], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), w.Fact("mill.name") == "" ? "The papers hang at the door of the mill." : "One paper, one name.", _ => { });
+    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => (c.Id, c.Id switch { "steps" => "Skin between them", "gift" => "Not the fish", _ => "A dry month" }))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), w.Fact("mill.name") == "" ? "The papers hang at the door of the mill." : "One paper, one name.", _ => { });
 
     private static bool Right_(ProjectGame w) => w.Fact("mill.name") == "kappa";
 
@@ -178,7 +178,7 @@ internal sealed class MillersDaughter : Hunt
 
     public override void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w); if (w.Fact("hunt.mill") == "signs") { for (int i = 0; i < 3; i++) canvas.Box(new(.02f, .42f, .13f), Strip(i), w.Fact("mill.name") == Names[i].Id ? Canvas.Dim : Canvas.Paper); canvas.Box(new(1.3f, .12f, .4f), Seat, Canvas.Wood, .8f); foreach (var c in Clues) canvas.Ball(Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .1f), .16f, Canvas.Wood); }
+        var n = Of(w); // The papers, the bench, the gift and the prints are in Homes/Watermill.cs.
         if (n.Girl == default) return; var at = canvas.Between(n.GirlBefore, n.Girl); var side = Right(n.GirlAhead); Vector3 P(float x, float y, float z) => at + side * x + n.GirlAhead * z + new Vector3(0, y, 0);
         canvas.Limb(P(0, .35f, 0), P(0, .82f, 0), .14f, Canvas.Red); canvas.Ball(P(0, 1.03f, 0), .115f, Canvas.Pale); foreach (int s in (int[])[-1, 1]) { canvas.Limb(P(.06f * s, .3f, 0), P(.06f * s, .04f, 0), .045f, Canvas.Skin); canvas.Limb(P(.15f * s, .8f, 0), P(.17f * s, .48f, .04f), .04f, Canvas.Red); }
     }

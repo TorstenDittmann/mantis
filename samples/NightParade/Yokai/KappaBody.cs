@@ -241,17 +241,18 @@ internal static class KappaBody
         Clay hide = Hide(), upper = Upper(), lower = Lower(), chops = Chops(), back = Back(), claws = Claws(); var flesh = new Flesh();
         float All(Vector3 p) => Math.Min(hide.Distance(p), Math.Min(back.Distance(p), Math.Min(upper.Distance(p), lower.Distance(p))));
         // The head, the hands and the feet have small shapes, the trunk has large ones. The nets overlap by a cell and lie on the same skin.
-        const float o = .008f;
+        // The grain of the skin is in its texture, so the trunk can do with fewer points than a face.
+        const float o = .010f, Trunk = 1.35f;
         static float InHand(Vector3 p, int side) => Vector3.Dot(Side(p, side) - ArmAt[2], Palm) is var t && Vector3.Distance(Side(p, side), ArmAt[2]) < .22f ? t : -1;
         float Kind(Vector3 p, Vector3 n) => Plastron(p, n);
         var folds = (Vector3 p) => hide.Held(p, .016f); var small = (Vector3 p) => hide.Held(p, .005f);
-        flesh.Add(hide, hide.Cast(.0058f * fine, p => p.Y < .80f + o && p.Y > .085f - o && InHand(p, 0) < o && InHand(p, 1) < o), Kind, All, folds);
+        flesh.Add(hide, hide.Cast(.0058f * fine * Trunk, p => p.Y < .80f + o && p.Y > .085f - o && InHand(p, 0) < o && InHand(p, 1) < o), Kind, All, folds);
         flesh.Add(hide, hide.Cast(.0030f * fine, p => p.Y > .80f, new(-.16f, .79f, -.32f), new(.16f, 1.03f, .06f)), Kind, All, folds);
         flesh.Add(hide, hide.Cast(.0036f * fine, p => p.Y < .085f, new(-.36f, -.02f, -.24f), new(.36f, .095f, .14f)), Kind, All, small);
         for (int s = 0; s < 2; s++) { var w = Side(Fingers[2][1], s); int side = s; flesh.Add(hide, hide.Cast(.0024f * fine, p => InHand(p, side) > 0, w - new Vector3(.13f), w + new Vector3(.13f)), Kind, All, small); }
         flesh.Add(upper, upper.Cast(.0026f * fine), (_, _) => Beak, All, _ => new(Skull, 1)); flesh.Add(lower, lower.Cast(.0026f * fine), (_, _) => Beak, All, _ => new(Jaw, 1));
         flesh.Add(chops, chops.Cast(.0036f * fine), (p, n) => n.Y > .1f && p.Y < .868f && p.Z < -.13f && Clay.Egg(p - new Vector3(0, .866f, -.180f), new(.062f, .026f, .095f)) < .001f ? Mouth : 0, p => Math.Min(All(p), chops.Distance(p)), _ => new(Jaw, 1));
-        flesh.Add(back, back.Cast(.0050f * fine), (_, _) => Horn, All, _ => new(Shell, 1)); flesh.Add(claws, claws.Cast(.0022f * fine), (_, _) => Beak + .5f, _ => 1, p => claws.Held(p, .003f));
+        flesh.Add(back, back.Cast(.0050f * fine * Trunk), (_, _) => Horn, All, _ => new(Shell, 1)); flesh.Add(claws, claws.Cast(.0022f * fine), (_, _) => Beak + .5f, _ => 1, p => claws.Held(p, .003f));
         for (int s = 0; s < 2; s++)
         {
             int side = s; Vector3 T(Vector3 v) => Side(v, side); var at = T(EyeAt); var ahead = T(EyeWay); var r = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); var up = Vector3.Cross(r, ahead);

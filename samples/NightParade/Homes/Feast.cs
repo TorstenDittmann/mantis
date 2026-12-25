@@ -27,6 +27,12 @@ internal static partial class Things
         Bowl(m, dead ? Looks.Black : Looks.Bowl, .062f, .058f); m.Sheet(Looks.Cake, (u, v) => { float a = u * Tau, r = .058f * v; return new(Cos(a) * r, .050f + .042f * (1 - v * v) + .0022f * Maker.Wave(Cos(a) * r * 260, Sin(a) * r * 260, 443), Sin(a) * r); }, 24, 8, Vector3.UnitY, (u, v) => new(u * .3f, v * .06f)); if (!dead) return;
         foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Hinoki, [new(s * .008f, .06f, 0), new(s * .011f, .27f, .004f)], _ => .0034f, new(1.0f, .85f, .7f), 6, null, 0, true);
     }
+    /// <summary>The same bowl when somebody has eaten from it: some grains, and the sticks laid down beside it.</summary>
+    public static void Eaten(Maker m)
+    {
+        Bowl(m, Looks.Black, .062f, .058f); for (int i = 0; i < 9; i++) { float a = Maker.Dice(i, 486) * Tau, r = .012f + .030f * Maker.Dice(i, 487); m.Turned(Looks.Cake, new(Cos(a) * r, .012f + r * r * 9, Sin(a) * r), [new(0, 0), new(.0024f, .0015f), new(.002f, .0035f), new(0, .004f)], null, 6); }
+        foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Hinoki, [new(.095f + s * .009f, .004f, -.10f), new(.105f + s * .006f, .004f, .11f)], _ => .0034f, new(1.0f, .85f, .7f), 6, null, 0, true);
+    }
     /// <summary>What is left of a fish on a long dish.</summary>
     public static void Bones(Maker m)
     {
@@ -40,7 +46,7 @@ internal static partial class Things
         for (int i = 0; i < 3; i++) { float a = i * 2.2f, h = .11f + .035f * i; var b = new Vector3(Cos(a) * .012f, .075f, Sin(a) * .012f); var t = b + new Vector3(Cos(a) * .010f, h, Sin(a) * .010f); m.Tube(Looks.Ash, [b, t], _ => .0017f, new(.42f, .30f, .20f), 5); m.Tube(Looks.Ember, [t, t + new Vector3(0, .004f, 0)], _ => .0021f, null, 5, null, 0, true); }
     }
     /// <summary>A stick for a candle, black, with the candle in it.</summary>
-    public static void Candle(Maker m, float high = .34f) { m.Turned(Looks.Black, default, [new(0, 0), new(.062f, 0), new(.066f, .010f), new(.030f, .022f), new(.011f, .05f), new(.010f, high * .45f), new(.018f, high * .5f), new(.010f, high * .55f), new(.011f, high - .02f), new(.044f, high - .006f), new(.046f, high), new(0, high)], null, 24); m.Turned(Looks.Cake, new(0, high, 0), [new(0, 0), new(.011f, 0), new(.013f, .03f), new(.017f, .078f), new(.012f, .082f), new(0, .078f)], new(.92f, .84f, .68f), 14); m.Tube(Looks.Brush, [new(0, high + .076f, 0), new(.001f, high + .094f, 0)], _ => .0014f, null, 4); }
+    public static void Candle(Maker m, float high = .34f, float burnt = 0) { float w = 1 - burnt; m.Turned(Looks.Black, default, [new(0, 0), new(.062f, 0), new(.066f, .010f), new(.030f, .022f), new(.011f, .05f), new(.010f, high * .45f), new(.018f, high * .5f), new(.010f, high * .55f), new(.011f, high - .02f), new(.044f, high - .006f), new(.046f, high), new(0, high)], null, 24); m.Turned(Looks.Cake, new(0, high, 0), [new(0, 0), new(.011f + .008f * burnt, 0), new(.013f + .003f * burnt, .03f * w), new(.017f, .078f * w), new(.012f, .082f * w), new(0, .078f * w)], new(.92f, .84f, .68f), 14); m.Tube(Looks.Brush, [new(0, high + .076f * w, 0), new(.001f, high + .076f * w + .018f, 0)], _ => .0014f, null, 4); }
 
     /// <summary>The board with the name of the dead one: a plank under a little roof, on a foot. It looks along Z.</summary>
     public static void Board(Maker m, string name, float high = 1.35f)

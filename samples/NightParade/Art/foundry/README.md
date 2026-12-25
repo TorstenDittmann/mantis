@@ -56,7 +56,7 @@ NIGHT_SURFACES=clay EYE="0,1,3.6:0,.85,0:40" bash look.sh clay.png show:clay    
 
 A surface that only you need belongs in a file of your piece, such as `island.cs` with a class `IslandWorks` and an array `All`. Include it in `foundry.cs`, then add its name to `Homes/Matter.cs` and to `Art/recipes/foundry.json`. Each `Recipe` has its name, metres, pixels, and a function that fills height in metres, roughness and linear color.
 
-1. Work in real sizes. A stalk of rush is two millimetres thick.
+1. Work in real sizes. A stalk of rush is two millimetres thick. The recipe's size is what it grows with. The picture keeps about a pixel per millimetre of it, see `Pixels` in core.cs.
 2. Let color follow from height: dirt in hollows (`Hollow`), wear on crests (`Crest`).
 3. Leave out what one would recognize a second time, such as one large stain. The function adds that over many metres.
 4. Look at all three columns of the picture.
