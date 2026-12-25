@@ -71,10 +71,20 @@ internal sealed class Hold
     /// <summary>Called once a tick by the hands. It is only for the picture.</summary>
     public void Tick(World world)
     {
-        _wasLow = _low; if (world.Cut) _calm = Patience; bool busy = _arms.Act != Act.Ready || _arms.Aiming || _arms.Aimed > 0;
+        _wasLow = _low; _wasAside = _aside; _wasAim = _aim; _aim = _arms.Aimed; if (world.Cut) _calm = Patience; bool busy = _arms.Act != Act.Ready || _arms.Aiming || _arms.Aimed > 0;
         bool alarm = busy && _arms.Act != Act.Draw || world.Fray.Held != null || world.Score.Theme is "fight" or "danger" or "shoggoth" || world.Fray.Close(45);
         if (!alarm) foreach (var cue in world.Cues) if (cue.Who != "hero" && cue.Strength > .15f && Alarms.Contains(cue.Name) && Vector3.DistanceSquared(cue.At, world.Hero.Eye) < 70 * 70) { alarm = true; break; }
+        _aside = Math.Clamp(_aside + (Spares(world) && !alarm ? .05f : -.12f), 0, 1); if (world.Cut) _wasAside = _aside = Spares(world) && !alarm ? 1 : 0;
         _calm = alarm ? 0 : _calm + 1; if (_arms.Act == Act.Fire) _low = MathF.Min(_low, .2f); _low = world.Cut ? alarm ? 0 : 1 : Math.Clamp(_low + (_calm > Patience ? .022f : -.10f), 0, 1); if (world.Cut) _wasLow = _low;
+    }
+    // No gun points at a friend or at a dead man: while the player bends down to one or stands over him, it hangs beside the leg, out of the picture.
+    private float _aside, _wasAside, _aim, _wasAim;
+    private static readonly Pose Aside = P(.34f, -.60f, -.16f, -66, -10, 8);
+    private static bool Spares(World world)
+    {
+        var hero = world.Hero; bool Before(Vector3 at) { var way = at - hero.Eye; float far = way.Length(); return far < 2.6f && Vector3.Dot(way, hero.Forward) > far * .80f; }
+        if (hero.Stoop > .05f || world.Arms.Spared is { } lies && Before(lies)) return true;
+        foreach (var being in world.Beings) if (!being.Foe && being is Person && Before(being.Head)) return true; return false;
     }
     private static Pose? Lowered(Weapon weapon) => weapon.Id switch { "revolver" or "flare" => P(.232f, -.267f, -.42f, -36, -6, 6), "rifle" => P(.13f, -.265f, -.29f, -20, -32, -16), _ => null };
 
@@ -89,7 +99,7 @@ internal sealed class Hold
 
     private Pose Where(float blend)
     {
-        var weapon = _arms.Now!; var (hip, sights, load) = Places(weapon); var (t, age) = Time(blend); float aim = _arms.Aimed; aim = aim * aim * (3 - 2 * aim); var rest = weapon.Holds == 0 ? hip : Pose.Mix(hip, sights, aim); if (Lowered(weapon) is { } hangs) rest = Pose.Mix(rest, hangs, Smooth(0, 1, _wasLow + (_low - _wasLow) * blend)); bool shells = weapon.Id is "revolver" or "flare";
+        var weapon = _arms.Now!; var (hip, sights, load) = Places(weapon); var (t, age) = Time(blend); float aim = _wasAim + (_aim - _wasAim) * blend; aim = aim * aim * (3 - 2 * aim); var rest = weapon.Holds == 0 ? hip : Pose.Mix(hip, sights, aim); if (Lowered(weapon) is { } hangs) rest = Pose.Mix(rest, hangs, Smooth(0, 1, _wasLow + (_low - _wasLow) * blend)); if (_wasAside + _aside > 0) rest = Pose.Mix(rest, Aside, Smooth(0, 1, _wasAside + (_aside - _wasAside) * blend)); bool shells = weapon.Id is "revolver" or "flare";
         switch (_arms.Act)
         {
             case Act.Draw: return Pose.Mix(Below, rest, Smooth(0, 1, t));
