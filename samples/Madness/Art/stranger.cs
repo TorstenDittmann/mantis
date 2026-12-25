@@ -46,7 +46,7 @@ static Game Play(string stage, int seed, double most, bool say)
             phase = journey.Phase; if (phase == Phase.Play) here++;
             if (world.Beat.Name != beat && phase == Phase.Play) { game.Beats.Add((beat, count)); (beat, here, count) = (world.Beat.Name, 0, 0); }
             if (he.Stuck is { } stuck) { game.Why = stuck; break; }
-            if (say && game.Ticks % 120 == 0) lock (game) Console.WriteLine($"{Time(game.Ticks)} {world.Beat.Name,-9} {world.Hero.Feet,24:0.0} {he.Mind,-22} {journey.Phase} {world.Needs.Life:0.00} {world.Goal?.Text}");
+            if (say && game.Ticks % 120 == 0) lock (game) Console.WriteLine($"{Time(game.Ticks)} {world.Beat.Name,-9} {world.Hero.Feet,24:0.0} {he.Mind,-22} {journey.Phase} {world.Needs.Life:0.00} {world.Goal?.Text}{string.Concat(world.Beings.Where(b => b.Foe && !b.Dead).Take(3).Select(b => $" | {b.Id} {b.Feet:0.0} {b.Life:0.0}"))}");
         }
         if (over) { game.Beats.Add((beat, count)); game.Done = true; } else game.Why ??= $"not over after {most} minutes, in '{beat}' at {world.Hero.Feet:0.0}: {world.Goal?.Text}"; he.Close();
         if (!game.Done) game.Beats.Add((beat, count));
