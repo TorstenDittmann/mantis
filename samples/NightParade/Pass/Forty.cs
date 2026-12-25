@@ -141,7 +141,7 @@ internal static class Forty
         var all = new House("yunomori-forty", (m, fine, _) => { for (int i = 0; i < Men.Length; i++) { int k = i; foreach (var (to, first) in ((Maker, bool)[])[(m, true)]) Put(m, Men[k].Feet - Center - new Vector3(0, Down(k) * Tall(k), 0), Atan2(Men[k].Ahead.X, Men[k].Ahead.Z), q => { var was = fine.At; fine.At = q.At; One(q, fine, k); fine.At = was; }, Lean(k), 0, Tall(k)); } }, 14) { Plain = 20, FineLayer = Shades.Fine };
         var last = new House("yunomori-forty-new", (m, fine, _) => { One(m, fine, -1, false); Frozen(fine); }, 1.5f); return (all, last, snow.Done(), cap.Done());
     });
-    public static void Ahead() { while (Made.Value.All.Ahead() || Made.Value.New.Ahead()) { } }
+    public static void Ahead() { while (Made.Value.All.Ahead() || Made.Value.New.Ahead()) { } Likeness.Faces("frozen"); }
 
     private static readonly Vector3 Lips = new(0, 1.378f, .125f);
     /// <summary>Clear ice fills his mouth to the teeth, and one thread of it has run over the lip.</summary>
