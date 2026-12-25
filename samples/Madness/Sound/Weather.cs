@@ -57,13 +57,15 @@ internal sealed class Weather(Takes takes)
         Go("bed_drift", outside * open * Math.Clamp(air.Drift * .6f + air.Snow * .9f, 0, 1) * Math.Clamp(Speed / 14, .15f, 1), 1 + .05f * _gust);
         Go("bed_whistle", outside * (.35f + .65f * open) * Math.Clamp((Speed - 9) / 14, 0, 1) * (world.Role is Fly ? .15f : .8f), .62f + .016f * MathF.Min(Speed, 34) + .05f * _gust, 900 + 9000 * open);
         bool tent = rooms.Kind == "tent"; Go("bed_tent", tent ? master * _breath * Math.Clamp((Speed - 7) / 17, 0, 1) : 0, .95f + .1f * Math.Clamp(Speed / 30, 0, 1)); Go("bed_tent_calm", tent ? .6f * master * Math.Clamp(1.2f - Speed / 14, .1f, 1) : 0, 1);
-        Go("bed_walls", outside * closed * (tent ? .2f : 1) * Math.Clamp(Speed / 16, .1f, 1), .9f + .1f * _gust); Go("bed_chimney", outside * (rooms.Kind is "tower" or "alley" ? 1 : 0) * Math.Clamp(Speed / 8, .3f, 1), .9f);
+        Go("bed_walls", outside * closed * (tent ? .2f : 1) * Math.Clamp(Speed / 16, .1f, 1), .9f + .1f * _gust); Go("bed_chimney", rooms.Kind == "tower" ? master * _breath * (.55f + .35f * _gust) : outside * (rooms.Kind == "alley" ? 1 : 0) * Math.Clamp(Speed / 8, .3f, 1), rooms.Kind == "tower" ? .74f + .10f * _gust : .9f);
         bool wet = rooms.Kind == "cave"; Go("bed_cave", wet ? master : 0, 1); Go("bed_deep", rooms.Kind is "hall" or "vault" or "tunnel" ? master * .9f * (1 - .85f * Carved) : 0, rooms.Kind == "tunnel" ? .84f : 1);
         if (cut || black) foreach (string key in _goal.Keys) _level[key] = _goal[key]; else foreach (var (key, to) in _goal) _level[key] = _level.GetValueOrDefault(key) is var now ? now + (to - now) * .04f : to;
         if (phase != Phase.Play) return; Vector3 Around(float near, float wide) { float a = Chance() * MathF.Tau, r = near + wide * Chance(); return world.Hero.Eye + new Vector3(MathF.Sin(a) * r, Chance() * 2.5f - .6f, MathF.Cos(a) * r); }
         if (wet && Chance() < .0045f * _hold) Now.Add(("drip", Around(3, 9), .3f + .5f * Chance(), .8f + .4f * Chance())); if (tent && Chance() < .001f * Speed * _hold) Now.Add(("flap", Around(2, 2), .3f + .4f * Chance(), .8f + .3f * Chance()));
         // Far away the ice works. Nobody knows whether it means anything.
         if (deep < .5f && closed < .9f && Chance() < .00045f * _hold) Now.Add(("ice_far", Around(60, 25), .5f + .4f * Chance(), .7f + .4f * Chance()));
+        // The wind goes over the open top of the tower as over the neck of a bottle, and brushes snow down from the edge.
+        if (rooms.Kind == "tower" && Chance() < .0022f * _hold) Now.Add(("snow_falls", Around(9, 12), .25f + .3f * Chance(), .8f + .3f * Chance()));
         if (rooms.Kind is "hall" or "vault" or "tunnel" or "tower" && Chance() < .0007f * _hold) Now.Add(("stone_far", Around(18, 30), .3f + .4f * Chance(), .7f + .4f * Chance()));
         void Go(string key, float volume, float pitch, float cutoff = 0) { _goal[key] = Math.Clamp(volume, 0, 1); _tone[key] = (Math.Clamp(pitch, .4f, 2), cutoff); }
     }
