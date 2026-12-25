@@ -74,6 +74,26 @@ internal static class Undergrowth
     }
 
     /// <summary>What is left of rice: a square of 1.2 m with four rows of short cut tufts.</summary>
+    /// <summary>Reeds of the last and of this year: a tuft of a metre with stalks of up to three metres, long leaves that all lean the same way, and brown plumes on some.</summary>
+    public static Mesh Reeds(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(431); int stalks = level switch { 0 => 26, 1 => 15, _ => 8 }; float broad = level switch { 0 => 1, 1 => 1.6f, _ => 2.8f };
+        for (int k = 0; k < stalks; k++)
+        {
+            float a = k * 2.39996f + dice.Around() * .4f, far = .52f * Sqrt((k + .5f) / stalks), tall = dice.Between(1.7f, 3.0f), turn = dice.Around(); bool old = dice.Between(0, 1) < .32f, plume = dice.Between(0, 1) < .45f;
+            var foot = new Vector3(Cos(a) * far, -.5f, Sin(a) * far); var way = Vector3.Normalize(new(.05f + .07f * Cos(turn), 1, .04f + .07f * Sin(turn))); float tone = dice.Between(.75f, 1.15f); var green = old ? new Vector3(1.75f, 1.35f, .82f) * tone : new Vector3(.74f, 1.02f, .46f) * tone;
+            Straw(shape, foot, way, tall + .5f, .0065f * broad, .10f, level == 0 ? 4 : 2, new(green * .8f, 1), .5f);
+            int leaves = level switch { 0 => 5, 1 => 3, _ => 2 };
+            for (int i = 0; i < leaves; i++)
+            {
+                float up = .28f + .66f * (i + dice.Between(0, .8f)) / leaves, round = turn + i * 2.6f + dice.Between(-.4f, .4f); var out_ = Vector3.Normalize(new(Cos(round) * .7f + .35f, dice.Between(.8f, 1.5f), Sin(round) * .7f + .25f));
+                Straw(shape, foot + way * (tall + .5f) * up, out_, dice.Between(.38f, .72f), .0125f * broad, old ? 2.3f : 1.35f, level == 0 ? 4 : 2, new(green, 1), .12f);
+            }
+            if (plume && level < 2) for (int i = 0; i < (level == 0 ? 5 : 2); i++) Straw(shape, foot + way * (tall + .44f), Vector3.Normalize(new(.30f + dice.Between(-.16f, .16f), 1, dice.Between(-.16f, .22f))), dice.Between(.18f, .30f), .016f * broad, .9f, level == 0 ? 3 : 1, new(new Vector3(1.25f, .92f, .72f) * tone, 1), .25f);
+        }
+        return shape.Done(leaf, maps);
+    }
+
     public static Mesh Stubble(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
         var shape = new Shape(); var dice = new Dice(211); int straws = level switch { 0 => 6, 1 => 2, _ => 1 };

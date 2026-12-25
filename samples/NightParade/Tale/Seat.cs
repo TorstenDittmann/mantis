@@ -118,7 +118,7 @@ internal sealed class Seat : Hunt
                 w.Hunter.Lamp.Lit = true; w.Cue("cloth", nami.Feet + new Vector3(0, 1, 0), .6f); yield return For(260); Speak(w, "nami", "“This one is good,” says Nami. “It took me nine evenings.”", 270); yield return For(330);
                 for (int k = 0; k < 3; k++) { w.Cue("hull-knock", Out(24), 1); if (k == 0 && w.Dog.Mood != Dogs.Away) w.Cue("whine", w.Dog.Feet, .8f); yield return For(41); }
             }
-            else if (n.Said == "took") { w.Facts["coast.ladle"] = "whole"; w.Cue("wood", nami.Feet + new Vector3(0, 1, 0), .6f); yield return For(120); Speak(w, "nami", "“Then I make another one,” says Nami. “I have wood.”", 260); }
+            else if (n.Said == "took") { (w.Facts["coast.ladle"], w.Facts["coast.took"]) = ("whole", "1"); w.Cue("wood", nami.Feet + new Vector3(0, 1, 0), .6f); yield return For(120); Speak(w, "nami", "“Then I make another one,” says Nami. “I have wood.”", 260); }
             else if (n.Said == "in")
             {
                 Speak(w, "nami", "“When it rains,” says Nami.", 200); yield return For(480);

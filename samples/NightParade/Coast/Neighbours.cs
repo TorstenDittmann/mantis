@@ -82,6 +82,14 @@ internal sealed class Neighbours
 
     // ---------------------------------------------------------------- how they get there
 
+    private static bool _made;
+    /// <summary>Their bodies are made beside the game while one is still on the road.</summary>
+    public static void Come()
+    {
+        if (_made || OperatingSystem.IsBrowser()) return; _made = true;
+        (string, Folk.Likeness.Kind, bool)[] who = [.. new[] { "isa", "sango", "umi", "haru", "heita", "tome", "nami", "genpachi/coast" }.SelectMany(id => new[] { true, false }.Select(sits => (id, Folk.Likeness.Kind.Out, sits)))]; Task.Run(() => { foreach (var piece in People.Ahead(who)) piece(); });
+    }
+
     public void Tick(ProjectGame w)
     {
         if (Far(w.Hunter.Feet, Yard) > 150) { if (_here) { _here = false; foreach (var a in All) a.Here = false; } return; }
