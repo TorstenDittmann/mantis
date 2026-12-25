@@ -85,8 +85,8 @@ internal sealed class Woods
         Undergrowths = new(near, [.. low]) { Background = true };
         Floor = new(near, season)
         {
-            Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: static (x, z) => Math.Clamp(Smooth(.50f, .70f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))), 0, 1) * Smooth(.6f, 1.7f, Path(x, z))),
-                new TerrainMaterial("path", Mask: static (x, z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f))), new TerrainMaterial("shingle", Mask: static (x, z) => 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)))),
+            Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
+                new TerrainMaterial("path", Mask: Trodden), new TerrainMaterial("shingle", Mask: Shingle)),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("litter", Picture(assets, "litter")).With("shingle", Picture(assets, "shingle")).With("rock", Picture(assets, "riverstone")),
         };
     }
@@ -103,6 +103,10 @@ internal sealed class Woods
     }
 
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
+    /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
+    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.50f, .70f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
+    internal static float Shingle(float x, float z) => 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f));
     private static float Path(float x, float z) => Min(x is > -120 and < 150 && z is > -260 and < 110 ? Valley.Near(new(x, 0, z)).Off : 99, Max(0, Isle.RoadOff(x, z) - 1.2f));
     private static float Patch(Vector3 p, float size, uint seed) => .5f + .65f * SeededNoise.Fractal(new Vector2(p.X, p.Z) / size, 3, seed);
     /// <summary>Whether plants may stand here: not in houses, camps, arenas and under the sea.</summary>
@@ -123,7 +127,7 @@ internal sealed class Woods
     private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "cedarbark")).With("facts", Facts(assets, "cedarbark"));
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets) => assets.Scene("island_leaves").Primitives[0].Mesh.Maps!;
-    private static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
+    internal static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
     private static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
 
     public void Append(Scene scene, int width, int height)

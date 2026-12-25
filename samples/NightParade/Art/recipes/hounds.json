@@ -18,7 +18,11 @@
       "source": "hounds/find.glsl"
     },
     "hounds_mark": {
-      "source": "hounds/mark.glsl"
+      "source": "hounds/mark.glsl",
+      "textures": {
+        "litter": "color",
+        "shingle": "color"
+      }
     },
     "hounds_skin": {
       "source": "hounds/skin.glsl"

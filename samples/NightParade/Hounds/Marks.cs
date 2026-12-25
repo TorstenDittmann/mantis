@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
+using MantisProject.Island;
 using static MantisProject.Exact;
 
 namespace MantisProject.Hounds;
@@ -17,8 +18,13 @@ internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Poo
 internal sealed class Marks
 {
     private const float Square = 20, Seen = 46;
-    private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .23f, .26f, .36f, .19f, .17f];
-    private static ShaderMaterial Look => field ??= Assets.Load(typeof(Marks).Assembly).Surface("hounds_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), new MaterialState { Blend = MaterialBlend.Mix, Order = -10 });
+    private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .30f, .30f, .52f, .19f, .17f];
+    private static ShaderMaterial Look => field ??= Made();
+    // The surface draws the floor of the forest once more, pressed, so it needs the pictures of the island.
+    private static ShaderMaterial Made()
+    {
+        var files = Assets.Load(typeof(Marks).Assembly); return files.Surface("hounds_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), new MaterialState { Blend = MaterialBlend.Mix, Order = -10 }).With("litter", Woods.Picture(files, "litter")).With("shingle", Woods.Picture(files, "shingle"));
+    }
 
     private sealed class Sheet { public readonly List<Vertex> Points = []; public readonly List<uint> Faces = []; public Batch? Done; }
     private readonly Dictionary<(int, int), Sheet> _sheets = [];
@@ -36,7 +42,8 @@ internal sealed class Marks
         {
             float u = (i / (float)n * 2 - 1) * half, v = (k / (float)n * 2 - 1) * half; var p = Ground.On(at + Scale(right, u) + Scale(ahead, v), lift);
             var up = Vector3.Normalize(new(Ground.Height(p.X - .2f, p.Z) - Ground.Height(p.X + .2f, p.Z), .4f, Ground.Height(p.X, p.Z - .2f) - Ground.Height(p.X, p.Z + .2f)));
-            sheet.Points.Add(new(p, up, new((int)what / 10f, own, clear, dry), new Vector2(left ? -u : u, v) / size));
+            // Two numbers share one: what it is and how much of the ground is path, its own number and how much is moss.
+            sheet.Points.Add(new(p, up, new(((int)what + .98f * Woods.Trodden(p.X, p.Z)) / 11, (MathF.Floor(own * 64) + .98f * Woods.Moss(p.X, p.Z)) / 64, clear, dry), new Vector2(left ? -u : u, v) / size));
         }
         for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) { uint a = first + (uint)(k * (n + 1) + i), b = a + (uint)n + 1; sheet.Faces.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
         sheet.Done = null; return this;
