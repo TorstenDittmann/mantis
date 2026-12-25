@@ -86,7 +86,41 @@ internal sealed record Paper(string Id, string Text, float Wide, Leaves Stock, f
         Name(11, x + 20, 1590, 1.15f);
     }, Lines12.Names);
 
-    public static readonly Paper[] All = [List, Dogs, Wind, Torn, Names];
+    /// <summary>
+    /// The way to the round tower, in chapter 10. Carroll has listed stores on it, and somebody who does not need his list has drawn over it: the five-sided house
+    /// below, the choked way, the room, and above them the tower with its ramp, each with its number in dots. Whoever did it has never lifted the pencil twice.
+    /// </summary>
+    public static readonly Paper Way = new("way", "Unfold the paper", .150f, Leaves.Squared, .55f, sheet =>
+    {
+        const float x = 120; var hand = Pages.Quick; float y = 110; sheet.Write("Stores, 22 January", hand, x, y, 60, 960, strong: .55f, pace: 0, line: 1.2f); y += 130;
+        foreach (string line in (string[])["petrol, 9 cans", "matches, 4 doz.", "pemmican, 60 tins", "rope", "tarpaulins, 3", "sledges, 3"]) { sheet.Write(line, hand, x, y, 52, 900, strong: .42f, pace: 0, line: 1.2f); y += 92; }
+        void Draw(Vector2[] line, float thick = 4, float strong = 1) => sheet.Line(line, thick, strong: strong, pace: 0, shake: 0); void Dot(Vector2 at) => sheet.Line([at, at + new Vector2(1.5f, 0)], 13, strong: 1, pace: 0, shake: 0);
+        Vector2 Ring(Vector2 middle, float r, float turn) { var (s, c) = SinCos(turn); return middle + new Vector2(s, -c) * r; }
+        void Number(Vector2 at, int n) { if (n == 1) Dot(at); else for (int k = 0; k < n; k++) Dot(Ring(at, 19, k * Tau / n)); }
+        // The tower: its wall in two lines with the joints between them, and the ramp that winds inward and up.
+        var tower = new Vector2(690, 610); foreach (float r in (float[])[372, 340]) Draw([.. Enumerable.Range(0, 97).Select(k => Ring(tower, r, k * Tau / 96))], r > 350 ? 6 : 3.5f); for (int k = 0; k < 40; k++) Draw([Ring(tower, 343, k * Tau / 40), Ring(tower, 369, k * Tau / 40)], 2.2f, .8f);
+        Vector2 Ramp(float share, float wide) => Ring(tower, 322 - 232 * share - wide * (1 - .45f * share), 3.4f + share * 2.6f * Tau); foreach (float wide in (float[])[0, 46]) Draw([.. Enumerable.Range(0, 181).Select(k => Ramp(k / 180f, wide))], 3.6f); // Light falls into it from one side, as it does at noon. The way down lies in shadow where the wall stands before it, so one sees how deep it is.
+        for (int k = 0; k < 620; k++) { float share = k / 620f, dark = .5f - .5f * Cos(3.4f + share * 2.6f * Tau - .7f), deep = dark * (.55f + .45f * share); if (deep < .10f + .16f * (k % 3)) continue; Draw([Ramp(share, 46), Ramp(share + .0016f, 46 - 43 * Min(1, deep * 1.15f))], 1.9f, .35f + .6f * deep); }
+        for (int k = 0; k < 150; k++) { float turn = k * Tau / 150, dark = .5f + .5f * Cos(turn - .7f); if (dark > .35f) Draw([Ring(tower, 88, turn), Ring(tower, 88 - 40 * dark, turn + .10f)], 1.8f, .85f * dark); }
+        // Reliefs go around the wall, a star and a coil by turns, each no larger than a grain of rice.
+        for (int k = 0; k < 30; k++) { float turn = (k + .5f) * Tau / 30; var at = Ring(tower, 396, turn); if (at.X < 480 && at.Y < 860) continue; if (k % 2 == 0) Draw([.. Enumerable.Range(0, 6).Select(j => Ring(at, 13, turn + j * 2 * Tau / 5))], 2); else Draw([.. Enumerable.Range(0, 26).Select(j => Ring(at, 1.5f + j * .46f, turn + j * .52f))], 2); }
+        for (int k = 0; k < 5; k++) Draw([Ring(tower, 62, k * Tau / 5), Ring(tower, 62, (k + 2) * Tau / 5)], 2.6f);
+        // Three sledges stand at the wall, each as two runners.
+        for (int k = 0; k < 3; k++) { var at = new Vector2(486 + k * 62, 868 + k * 19); foreach (float side in (float[])[-9, 9]) Draw([at + new Vector2(side, -30), at + new Vector2(side, 24), at + new Vector2(side * .5f, 34)], 4); }
+        // The way: two walls with a hall, a room and a turn, and the place where the roof has come down.
+        void Walls(Vector2 a, Vector2 b, float half = 17) { var way = Vector2.Normalize(b - a); var side = new Vector2(-way.Y, way.X) * half; Draw([a + side, b + side], 4.2f); Draw([a - side, b - side], 4.2f); }
+        Walls(new(690, 988), new(690, 1150)); Draw([new(630, 1150), new(750, 1150), new(750, 1270), new(630, 1270), new(630, 1150)], 5); Walls(new(752, 1210), new(1000, 1210)); Walls(new(1019, 1229), new(1019, 1420)); Walls(new(1019, 1190), new(1019, 1120));
+        for (int k = 0; k < 7; k++) Draw([new(992 + k * 9, 1112 - k % 3 * 16), new(1010 + k * 9, 1086 - k % 2 * 20)], 5);
+        void Shade(Vector2 from, Vector2 along, Vector2 stroke, int n) { for (int k = 0; k < n; k++) Draw([from + along * (k / (float)n), from + along * (k / (float)n) + stroke * (.75f + .25f * Sin(k * 1.7f))], 1.8f, .6f); }
+        Shade(new(632, 1152), new(0, 116), new(30, 9), 22); Shade(new(632, 1153), new(116, 0), new(8, 22), 22); Shade(new(675, 990), new(0, 158), new(13, 5), 30); Shade(new(754, 1194), new(244, 0), new(5, 13), 46); Shade(new(1004, 1230), new(0, 190), new(13, 5), 36);
+        // The five-sided house, seen from above, and the black mouth in it, filled with one line that goes to and fro.
+        var house = new Vector2(1019, 1555); foreach (float r in (float[])[134, 112]) Draw([.. Enumerable.Range(0, 6).Select(k => Ring(house, r, k * Tau / 5))], r > 120 ? 6 : 3); for (int k = 0; k < 5; k++) for (int j = 0; j < 16; j++) { float dark = .5f + .5f * Cos((k + .5f) * Tau / 5 - .7f + PI), t = j / 16f; if (dark > .3f) Draw([Vector2.Lerp(Ring(house, 132, k * Tau / 5), Ring(house, 132, (k + 1) * Tau / 5), t), Vector2.Lerp(Ring(house, 114, k * Tau / 5), Ring(house, 114, (k + 1) * Tau / 5), t)], 2, dark); } for (int k = 0; k < 5; k++) Draw([Ring(house, 110, k * Tau / 5), Ring(house, 46, k * Tau / 5)], 2.4f, .8f); Draw([.. Enumerable.Range(0, 34).Select(k => house + new Vector2((k % 2 * 2 - 1) * 34 * Sqrt(Max(0, 1 - Pow(k / 16.5f - 1, 2))), -34 + k * 2.1f))], 5);
+        Number(new(1128, 400), 1); Number(new(570, 1210), 2); Number(new(880, 1155), 3); Number(new(930, 1330), 4); Number(new(835, 1560), 5);
+        // Below lies a hand's breadth of the pattern they have on every wall, because there was room for it.
+        for (int row = 0; row < 3; row++) Draw([.. Enumerable.Range(0, 121).Select(k => { float a = k / 120f; return new Vector2(130 + a * 560, 1590 + row * 14 + 34 * Sin(a * Tau * 5 + row * Tau / 3)); })], 3.2f, .9f);
+    }, Lines10.Sketch);
+
+    public static readonly Paper[] All = [List, Dogs, Wind, Torn, Names, Way];
     public static Paper Of(string id) => All.First(p => p.Id == id);
 }
 
@@ -100,8 +134,9 @@ internal sealed class Papers(params Papers.Left[] lies) : Place
 
     public override void Lay(World world, Level level)
     {
-        _spots = [.. lies.Select(l => { var spot = Top(l.At); return l.Or is { } or && spot.Y < level.On(spot.X, spot.Z).Y + l.At.Y * .5f ? Top(or) : spot; })]; Vector3 Top(Vector3 at) => level.Floor(level.On(at.X, at.Z) + new Vector3(0, at.Y + .3f, 0), .2f);
-        for (int i = 0; i < lies.Length; i++) { var (paper, since) = (lies[i].Paper, lies[i].Since); level.Add(new("paper-" + paper.Id, _spots[i], paper.Text, w => w.Say("read", w.Hero.Eye, who: paper.Id)) { Stays = true, Again = true, Grip = "take", Reach = 1.9f, When = since == null ? null : w => w.Facts.Contains(since) }); }
+        _spots = [.. lies.Select(l => { var spot = Top(l.At); return l.Or is { } or && spot.Y < level.On(spot.X, spot.Z).Y + l.At.Y * .5f ? Top(or) : spot; })]; // Some places lay their floors later. Then it lies as high as it was told.
+        Vector3 Top(Vector3 at) { var from = level.On(at.X, at.Z) + new Vector3(0, at.Y + .3f, 0); var top = level.Floor(from, .2f); return top == from ? from - new Vector3(0, .3f, 0) : top; }
+        for (int i = 0; i < lies.Length; i++) { var (paper, since) = (lies[i].Paper, lies[i].Since); level.Add(new("paper-" + paper.Id, _spots[i], paper.Text, w => w.Say("read", w.Hero.Eye, who: paper.Id)) { Stays = true, Again = true, Grip = "take", Reach = lies[i].At.Y < .3f ? 2.4f : 1.9f, When = since == null ? null : w => w.Facts.Contains(since) }); }
     }
     public override IEnumerable<float> Load(World world) { for (int i = 0; i < _leaves.Length; i++) { while (!_leaves[i].Ready) yield return i / (float)_leaves.Length; } yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight)

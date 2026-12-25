@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -7,7 +8,7 @@ namespace MantisProject;
 internal sealed class Breath
 {
     private readonly record struct Puff(Vector3 At, Vector3 Go, float Born, float Life, float Wide, float Much, float Own);
-    private readonly List<Puff> _puffs = []; private readonly Dictionary<string, float> _lungs = []; private Level? _level; private float _spent;
+    private readonly List<Puff> _puffs = []; private readonly Dictionary<string, float> _lungs = []; private Level? _level; private float _spent, _sunny = 1; private static readonly RigidFilter Still = new() { Dynamic = false };
     private ShaderMaterial Look => field ??= Stock.Core.Surface("sky_breath").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, DepthWrite = false, Order = 4 });
     private Mesh Quad => field ??= new([new(new(-1, -1, 0), Vector3.UnitZ, Vector4.One, new(-1, -1)), new(new(1, -1, 0), Vector3.UnitZ, Vector4.One, new(1, -1)), new(new(1, 1, 0), Vector3.UnitZ, Vector4.One, new(1, 1)), new(new(-1, 1, 0), Vector3.UnitZ, Vector4.One, new(-1, 1))], [0, 1, 2, 0, 2, 3]);
 
@@ -18,6 +19,8 @@ internal sealed class Breath
     {
         if (_level != world.Level) { _level = world.Level; _puffs.Clear(); _lungs.Clear(); _spent = 0; }
         float now = world.Tick / 60f; _puffs.RemoveAll(p => now - p.Born > p.Life || p.Born > now); float cold = Cold(world, world.Hero.Eye); if (cold <= 0) return;
+        // Between walls the sun does not reach it, or it would shine there like a lamp.
+        if (world.Tick % 6 == 0 || _puffs.Count == 0) { var from = world.Hero.Eye; float open = world.Level.Rigid.CastRay(from, from + Firmament.ToSun(world.Air) * 90, out _, Still) ? 0 : 1; _sunny = _puffs.Count == 0 ? open : _sunny + (open - _sunny) * .25f; }
         // Running takes breath, and it comes back slowly.
         _spent = Math.Clamp(_spent + (world.Hero.Speed > 2.6f ? .16f : -.07f) * World.Dt, 0, 1); var hero = world.Hero;
         // Whoever stands still and looks at something hardly sees his own breath, or it would hide what he looks at.
@@ -55,7 +58,7 @@ internal sealed class Breath
             float wide = p.Wide * (.45f + 1.4f * MathF.Sqrt(t)), turn = p.Own * 6.28f + age * (p.Own - .5f); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); var (s, c) = MathF.SinCos(turn); var a = (side * c + up * s) * wide; var b = (up * c - side * s) * wide;
             all.Add((far, new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(t, p.Much * Math.Clamp((far - .12f) / .35f, 0, 1), p.Own, 1))));
         }
-        if (all.Count == 0) return; all.Sort((a, b) => b.Far.CompareTo(a.Far)); var look = Look.With("lampat", new Vector4(lamp, world.Hero.Lit ? 1 : 0)).With("lampway", new Vector4(way, 0));
+        if (all.Count == 0) return; all.Sort((a, b) => b.Far.CompareTo(a.Far)); var look = Look.With("lampat", new Vector4(lamp, world.Hero.Lit ? 1 : 0)).With("lampway", new Vector4(way, _sunny));
         scene.Batches.Add(new(new Mesh(Quad.Vertices, Quad.Indices) { Shading = look }, [.. all.Select(x => x.I)]) { Passes = RenderPass.Transparent, Id = "breath" });
     }
 }
