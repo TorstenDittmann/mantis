@@ -35,6 +35,30 @@ public sealed class LiveReflection
         for (int face = 0; face < 6; face++) _cameras[face] = Camera(face);
     }
 
+    private LiveReflection(Vector3 center, Vector3 extents, float blend, int size, bool floor) : this(center, extents, blend)
+    {
+        if (size is not (256 or 512 or 1024 or 2048))
+            throw new ArgumentOutOfRangeException(nameof(size), "Expected 256, 512, 1024 or 2048 pixels.");
+        (IsFloor, Size) = (floor, size);
+    }
+
+    /// <summary>
+    /// A mirror for a flat, level floor or still water. It draws the world above the floor as the camera sees it
+    /// upside down, so the reflection is as sharp and complete as a real one. It costs one more camera instead of six
+    /// faces, is always current and does not count for <see cref="Scene.LiveReflectionBudget"/>. Surfaces that face up
+    /// inside the box reflect it, in the main camera only.
+    /// </summary>
+    /// <remarks>What lies lower than the mirror is left out. A puddle or a kerb that stands higher would cover the
+    /// reflection from below, so give it a mirror at its own height.</remarks>
+    /// <param name="center">A point on the floor. Its height is the height of the mirror.</param>
+    /// <param name="extents">Half the size of the box in which surfaces reflect it. Keep Y small, such as 0.05, so that a step gets a mirror of its own.</param>
+    /// <param name="blend">Width of the transition band inside the sides of the box, in meters.</param>
+    /// <param name="size">Pixels along each edge of the picture that covers the camera's view: 256, 512, 1024 or 2048.</param>
+    public static LiveReflection Floor(Vector3 center, Vector3 extents, float blend = 0, int size = 1024) => new(center, extents, blend, size, true);
+
+    /// <summary>Whether this is a mirror made by <see cref="Floor"/>.</summary>
+    public bool IsFloor { get; }
+
     public Vector3 Center { get; }
     public Vector3 Extents { get; }
     public float Blend { get; }
@@ -80,15 +104,54 @@ public sealed class LiveReflection
             * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, Near, Far);
     }
 
+    // The world upside down in the main camera, drawn from below the floor.
+    internal readonly record struct Mirror(Matrix4x4 Camera, Matrix4x4 Clipped, Vector3 Eye, Vector4 Ahead, Vector4 Right, Vector4 Up);
+
+    // Whether the last camera saw the floor from above.
+    internal bool Mirrors { get; private set; }
+
+    // Null when the camera is not above the floor or has no perspective.
+    internal Mirror? MirrorOf(in Matrix4x4 viewProjection, Vector3 eye)
+    {
+        Mirrors = false;
+        // Leave out what lies in the floor itself.
+        float floor = Center.Y + .004f, below = 2 * Center.Y - eye.Y, height = floor - below;
+        if (height < .01f || viewProjection.M14 == 0 && viewProjection.M24 == 0 && viewProjection.M34 == 0) return null;
+        var camera = MirrorCamera(viewProjection);
+        // The way from the eye to one unit of depth, for the middle of the picture and for one step right and up in it.
+        var a = new Matrix4x4(camera.M11, camera.M12, camera.M14, 0, camera.M21, camera.M22, camera.M24, 0,
+            camera.M31, camera.M32, camera.M34, 0, 0, 0, 0, 1);
+        if (!Matrix4x4.Invert(a, out var ways)) return null;
+        float steepest = ways.M32 + MathF.Abs(ways.M12) + MathF.Abs(ways.M22);
+        if (!(steepest > 1e-4f)) return null;
+        // The near plane lies in the floor. Depth then grows from 0 there to at most 1 along the steepest ray.
+        var clipped = camera;
+        (clipped.M13, clipped.M23, clipped.M33, clipped.M43) = (0, 1 / steepest, 0, -floor / steepest);
+        Mirrors = true;
+        return new(camera, clipped, new(eye.X, below, eye.Z), new(ways.M31, ways.M32, ways.M33, steepest),
+            new(ways.M11, ways.M12, ways.M13, height), new(ways.M21, ways.M22, ways.M23, 1));
+    }
+
+    // Upside down in the world and in the picture, so triangles keep their front.
+    private Matrix4x4 MirrorCamera(in Matrix4x4 viewProjection) =>
+        Matrix4x4.CreateScale(1, -1, 1) * Matrix4x4.CreateTranslation(0, 2 * Center.Y, 0) * viewProjection * Matrix4x4.CreateScale(1, -1, 1);
+
     internal bool Reaches(in Matrix4x4 viewProjection) => Geometry.Visible(Center - Extents, Center + Extents, viewProjection);
 
     // Whether a box covers at least a pixel of a face.
     internal bool Shows(Vector3 min, Vector3 max) =>
         Vector3.DistanceSquared(Vector3.Clamp(Center, min, max), Center) < Vector3.DistanceSquared(min, max) * Size * Size / 4;
 
+    // The same for the picture of a camera, which the six faces do not depend on.
+    internal bool Shows(Vector3 min, Vector3 max, in Matrix4x4 viewProjection) =>
+        IsFloor ? max.Y > Center.Y && Geometry.Visible(min, max, MirrorCamera(viewProjection)) : Shows(min, max);
+
     // The texels it needs in the environment atlas: six faces wide, with the sharp picture above the blurred ones. Rows
     // are a multiple of 32 texels, because buffer copies need rows of 256 bytes.
-    internal const int Levels = 6, SmallestSide = 8;
+    internal const int SmallestSide = 8;
+
+    // A floor has a picture for each halving down to the smallest side.
+    internal int Levels => IsFloor ? BitOperations.Log2((uint)Size) - 2 : 6;
     internal static int Side(int size, int level) => Math.Max(size >> level, SmallestSide);
     internal (int Width, int Height) Block
     {
@@ -96,15 +159,16 @@ public sealed class LiveReflection
         {
             int height = 0;
             for (int level = 0; level < Levels; level++) height += Side(Size, level) + 2;
-            return ((6 * (Size + 2) + 31) & ~31, height);
+            return (((IsFloor ? 1 : 6) * (Size + 2) + 31) & ~31, height);
         }
     }
 
-    // The uniform block: the number of probes and the frame of temporal anti-aliasing, which the host adds, then for each its center and blend, its extents and intensity, and its
-    // place in the atlas and face size.
-    internal const int Floats = 4 * (1 + 3 * Limit);
+    // The uniform block: the number of probes, then for each its center and blend, its extents and intensity, and its
+    // place in the atlas, size and 1 for a floor. At the end, what turns a point into its place in the camera's picture.
+    internal const int Floats = 4 * (1 + 3 * Limit + 3);
 
-    internal static void Write(Span<float> data, IReadOnlyList<LiveReflection> probes, EnvironmentAtlas atlas)
+    // Only the main camera sees floors.
+    internal static void Write(Span<float> data, IReadOnlyList<LiveReflection> probes, EnvironmentAtlas atlas, in Matrix4x4 camera, bool main = true)
     {
         var v = MemoryMarshal.Cast<float, Vector4>(data);
         v.Clear();
@@ -113,9 +177,13 @@ public sealed class LiveReflection
         {
             var (x, y) = atlas.Live[i];
             v[1 + 3 * i] = new(probes[i].Center, probes[i].Blend);
-            v[2 + 3 * i] = new(probes[i].Extents, probes[i].Intensity);
-            v[3 + 3 * i] = new(x, y, probes[i].Size, 0);
+            v[2 + 3 * i] = probes[i].IsFloor && !(main && probes[i].Mirrors) ? default : new(probes[i].Extents, probes[i].Intensity);
+            v[3 + 3 * i] = new(x, y, probes[i].Size, probes[i].IsFloor ? 1 : 0);
         }
+        int at = 1 + 3 * Limit;
+        v[at] = new(camera.M11, camera.M21, camera.M31, camera.M41);
+        v[at + 1] = new(camera.M12, camera.M22, camera.M32, camera.M42);
+        v[at + 2] = new(camera.M14, camera.M24, camera.M34, camera.M44);
     }
 
     internal static void Validate(Scene scene)

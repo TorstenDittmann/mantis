@@ -1,0 +1,65 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # orch proves which repository and branch this run is for. No secrets are stored.
+  id-token: write
+
+env:
+  MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+
+# A deploy that has started always finishes, and only the newest push waits behind it.
+concurrency:
+  group: deploy-mantis-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A manual run can name another branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The players take most of the time and change only with the engine, their samples or the export scripts.
+      - uses: actions/cache@v5
+        id: players
+        with:
+          path: |
+            website/static/public/armor
+            website/static/public/films
+            website/static/public/games
+          key: website-players-${{ hashFiles('global.json', 'mise.toml', 'Directory.Build.props', '.github/workflows/deploy.yml', 'website/export.cs', 'src/**', 'samples/Oathbreaker/**', 'samples/Spanbreaker/**', 'samples/BridgeWakes/**', 'samples/Pelagic/**', 'samples/Ornithopter/**', 'samples/Clerestory/**', 'samples/FirstLight/**') }}
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: ${{ steps.players.outputs.cache-hit == 'true' && 'bun' || 'bun dotnet rust cargo:naga-cli' }}
+      - name: Export the games and scenes
+        if: steps.players.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y glslang-tools
+          dotnet workload install wasm-tools
+          dotnet run website/export.cs
+      - name: Build the website
+        working-directory: website
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun run build
+          for page in games/Oathbreaker games/Spanbreaker armor films/BridgeWakes films/Pelagic films/Ornithopter films/Clerestory; do
+            test -f "build/public/$page/index.html"
+          done
+          du -sh build
+      - uses: TorstenDittmann/orch@v1.1.0
+        with:
+          cluster: ${{ vars.ORCH_CLUSTER }}
+          app: mantis-site
+          file: website/orch.pkl

@@ -20,6 +20,23 @@ internal static class Exact
         return ((float)s, (float)c);
     }
 
+    /// <summary>The angle of a direction. Halving the angle twice leaves a slope that a short series is exact enough for.</summary>
+    public static double Atan2(double y, double x)
+    {
+        double wide = Math.Abs(x), high = Math.Abs(y);
+        if (wide == 0 && high == 0) return 0;
+        double t = Math.Min(wide, high) / Math.Max(wide, high);
+        for (int i = 0; i < 2; i++) t /= 1 + Math.Sqrt(1 + t * t);
+        double square = t * t, sum = 0;
+        for (int n = 19; n >= 1; n -= 2) sum = 1.0 / n - square * sum;
+        double angle = 4 * t * sum;
+        if (high > wide) angle = Math.PI / 2 - angle;
+        if (x < 0) angle = Math.PI - angle;
+        return y < 0 ? -angle : angle;
+    }
+
+    public static double Asin(double v) => Atan2(v, Math.Sqrt(Math.Max(0, 1 - v * v)));
+
     /// <summary>A turn about one axis, counter-clockwise when the axis points at the viewer.</summary>
     public static Quaternion Turn(Vector3 axis, double angle)
     {
@@ -61,5 +78,26 @@ internal static class Exact
         var (sy, cy) = SinCos(yaw);
         var (sp, cp) = SinCos(pitch);
         return new(sy * cp, sp, -cy * cp);
+    }
+
+    public static Vector3 Cross(Vector3 a, Vector3 b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+    public static Vector3 Flat(Vector3 v) => new(v.X, 0, v.Z);
+    public static float Clamp(float v) => v < 0 ? 0 : v > 1 ? 1 : v;
+    public static float Smooth(float t) { t = Clamp(t); return t * t * (3 - 2 * t); }
+
+    /// <summary>A vector of length one, or the other one if there is nothing left of it.</summary>
+    public static Vector3 Unit(Vector3 v, Vector3 otherwise) => Length(v) is var l && l > 1e-4f ? Scale(v, 1 / l) : otherwise;
+
+    /// <summary>What of a vector lies in the plane across a normal.</summary>
+    public static Vector3 Along(Vector3 v, Vector3 normal) => v - Scale(normal, Dot(v, normal));
+
+    /// <summary>The short turn that takes one direction to another. Opposite directions turn about <paramref name="axis"/>.</summary>
+    public static Quaternion Arc(Vector3 from, Vector3 to, Vector3 axis)
+    {
+        float d = Dot(from, to);
+        if (d < -.9995f) return new(axis.X, axis.Y, axis.Z, 0);
+        var c = Cross(from, to);
+        float w = 1 + d, n = 1 / MathF.Sqrt(Dot(c, c) + w * w);
+        return new(c.X * n, c.Y * n, c.Z * n, w * n);
     }
 }

@@ -8,6 +8,15 @@ internal static class AgentServer
 {
     private const string CurrentVersion = "2025-11-25";
 
+    // Clients show this to the model before it calls a tool.
+    private const string Instructions = """
+        Tools for a game made with Mantis, a C# engine for 3D and 2D games.
+        Look things up before you write them: docs with search finds the guide or example for a system, and docs with topic making-games says how to get from an idea to a game that is worth playing.
+        After an edit call run with verify and expectComplete, then capture with includeImage and look at the picture. Name what is worst in it, fix that and look again.
+        After each larger change call playtest, which plays the whole replay, lists faults and returns a sheet of pictures.
+        Read AGENTS.md in the project for its rules.
+        """;
+
     internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace)
     {
         var tools = new AgentTools(Path.GetFullPath(workspace));
@@ -81,7 +90,8 @@ internal static class AgentServer
                     {
                         protocolVersion = version,
                         capabilities = new { tools = new { } },
-                        serverInfo = new { name = "mantis", version = Command.PackageVersion }
+                        serverInfo = new { name = "mantis", version = Command.PackageVersion },
+                        instructions = Instructions
                     });
                     break;
                 case "tools/list" or "tools/call" when version is null:
@@ -108,6 +118,8 @@ internal static class AgentServer
                             string png = tools.CaptureImage(data["captureId"]!.GetValue<string>());
                             content.Add(new { type = "image", mimeType = "image/png", data = png });
                         }
+                        if (name == "playtest" && (string?)data["sheet"] is { } sheet)
+                            content.Add(new { type = "image", mimeType = "image/png", data = Convert.ToBase64String(File.ReadAllBytes(sheet)) });
                         if (version is "2024-11-05" or "2025-03-26" || isError)
                             Reply(id, new { content, isError });
                         else

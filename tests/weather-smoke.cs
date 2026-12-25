@@ -13,7 +13,7 @@ const int Width = 240, Height = 160, Pixels = Width * Height;
 const int DryV = 0, WetV = 1, PuddlesV = 2, SnowV = 3, FlashV = 4, RainV = 5, ClearV = 6, SnowfallV = 7, DrivenV = 8,
     TimelineV = 9, PorchV = 10, PorchClearV = 11, RipplesV = 12, OwnDropsV = 13, BlackDropsV = 14, BrightDropsV = 15,
     RingsOnlyV = 16, OwnFlakesV = 17;
-// variant, tick, wind along X
+// variant, tick, wind along X, height of the eye above its usual place
 int[][] frames =
 [
     [DryV, 0, 0], [WetV, 0, 0], [PuddlesV, 0, 0], [SnowV, 0, 0], [FlashV, 0, 0],
@@ -22,6 +22,7 @@ int[][] frames =
     [TimelineV, 0, 0], [TimelineV, 900, 0], [TimelineV, 900, 0], [TimelineV, 3600, 0],
     [PorchV, 0, 0], [PorchClearV, 0, 0], [RipplesV, 0, 0], [RipplesV, 20, 0],
     [OwnDropsV, 0, 3], [BlackDropsV, 0, 3], [BrightDropsV, 0, 3], [RingsOnlyV, 0, 3], [OwnFlakesV, 0, 0],
+    [RainV, 0, 9], [OwnDropsV, 0, 9], [RainV, 0, 9, 40], [OwnDropsV, 0, 9, 40],
 ];
 // The frames that each check reads, by their place in the list above.
 const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Driven = 11;
@@ -254,6 +255,22 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     var flakesLater = Change(a[10], a[9]).Count(v => v > 6);
     Check.That(flakes > 150 && flakesLater > 100, (name, "snowfall", flakes, flakesLater));
     report.Add($"{streaks} streak px, {moved} moved after 3 ticks, {flakes} flake px");
+
+    // The wind leans the streaks the same way however high the eye is above the ground. Compare how much of their
+    // light goes on at the lower right with the lower left. Upright streaks and a jumble of them give zero.
+    double Lean(int rain, int haze)
+    {
+        double right = 0, left = 0;
+        var light = Fine([.. lum[rain].Zip(lum[haze], (x, y) => x - y)]);
+        for (var y = 0; y < Height - 2; y++)
+            for (var x = 2; x < Width - 2; x++)
+                if (y * Width + x is var p && r.Sky[p] && r.Sky[p + 2 * Width - 2] && r.Sky[p + 2 * Width + 2])
+                    (right, left) = (right + light[p] * light[p + 2 * Width + 2], left + light[p] * light[p + 2 * Width - 2]);
+        return (right - left) / (Math.Abs(right) + Math.Abs(left));
+    }
+    var (low, high) = (Lean(27, 28), Lean(29, 30));
+    report.Add($"streaks lean {low:0.00} near the ground and {high:0.00} above it");
+    Check.That(low > .3 && Math.Abs(high / low - 1) < .25, (name, "lean from high up", low, high));
 
     // Without streaks the haze and the rings stay. Streaks only add light, so black ones change nothing
     // even in front of the bright wall, and a brighter drop color shows more of them.
