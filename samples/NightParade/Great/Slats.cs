@@ -87,7 +87,8 @@ public sealed partial class ProjectGame
     /// <summary>In the litter the sword stays down until it looks at you.</summary>
     private PlayerCommand Still(PlayerCommand input)
     {
-        if (Chapter != Chapter.Litter || MayStab) return input;
+        if (Chapter != Chapter.Litter) return input;
+        if (MayStab) { if ((input.Pressed & PlayerButtons.Fire) != 0) LineTicks = 0; return input; }
         if ((input.Pressed & PlayerButtons.Fire) != 0 && Since > 300) Tell("Not yet.", 90);
         return input with { Pressed = input.Pressed & ~PlayerButtons.Fire, Held = input.Held & ~PlayerButtons.Fire };
     }

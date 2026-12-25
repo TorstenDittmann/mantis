@@ -24,6 +24,8 @@ internal static class Strokes
 {
     /// <summary>From the right hand to the point.</summary>
     public const float Long = .863f;
+    /// <summary>How much of the blade is in a body that it sticks in.</summary>
+    public const float Deep = .24f;
     /// <summary>Ticks in which the weight runs out after a cut.</summary>
     public const int After = 6;
 
