@@ -5,7 +5,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>
-/// A puppet's voice without a recording: a buzz and a hiss shaped by the resonances of each mouth shape. It follows the
+/// A storyteller's voice without a recording: a buzz and a hiss shaped by the resonances of each mouth shape. It follows the
 /// same cues as the mouth, so a lead or a lag between the two is easy to hear.
 /// </summary>
 internal static class Voice

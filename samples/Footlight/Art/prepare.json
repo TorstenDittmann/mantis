@@ -1,0 +1,10 @@
+{
+  "fonts": { "ui": "space-grotesk.woff2" },
+  "surfaces": {
+    "skin": { "source": "skin.glsl", "parameters": { "sheet": [0.718, 0.3, 0.282, 0.428] }, "textures": { "portrait": "color", "relief": "2d", "creases": "2d" } },
+    "eye": { "source": "eye.glsl", "parameters": { "rim": [0.120, 0.150, 0.160, 0.39], "heart": [0.20, 0.155, 0.085, 0.135] } },
+    "strand": { "source": "strand.glsl", "parameters": { "deep": [0.1, 0.09, 0.08, 0.4], "pale": [0.6, 0.57, 0.52, 0.5] } },
+    "wool": { "source": "wool.glsl", "parameters": { "yarn": [0.3, 0.04, 0.03, 1], "knit": [110, 60, 1, 0] } }
+  },
+  "license": "Original surface functions by the Mantis authors, MIT"
+}
