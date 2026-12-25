@@ -8,6 +8,7 @@ Every shape that is not listed here is still a grey box, cylinder or ball.
 | --- | --- |
 | The hunter's arms, the katana and its scabbard | [Art/blade/sculpt.cs](Art/blade/sculpt.cs), with the clay of [Oathbreaker](../Oathbreaker) and the bare hand of Madness |
 | The shared surfaces: wood, loam, lime, thatch, paper, stone, cloth, metal | [Art/foundry](Art/foundry/README.md), from numbers alone |
+| The people: heads, faces, hair, hands, clothes | [Art/folk](Art/folk), from numbers alone: clay for bone and flesh, cloth that was really draped, and one colour picture of skin for each |
 | Hemp and skin | [Art/blade/skins.cs](Art/blade/skins.cs), from numbers alone |
 
 ## Sound

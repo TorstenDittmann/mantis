@@ -5,7 +5,12 @@ using static MantisProject.Hounds.Grain;
 
 namespace MantisProject.Hounds;
 
-/// <summary>Lets the fur grow on a dog that Art/hounds/bake.cs has cast. Only this is done when the game begins.</summary>
+using Bone = Mantis.Rendering.Bone;
+
+/// <summary>What the coat needs to know of a body: its bones, how far the hair stands off the skin, and a last push of every point.</summary>
+internal sealed record Frame(Bone[] Rest, Func<int, Matrix4x4> At, Func<Vector3, float> Stand, Func<Vector3, Vector3> Mould);
+
+/// <summary>Lets the fur grow on a dog or a hind that Art/hounds/bake.cs has cast. Only this is done when the game begins.</summary>
 internal static class DogCoat
 {
     /// <summary>The longest fur and the widest hair, in metres. The baked numbers are shares of them.</summary>
@@ -16,26 +21,27 @@ internal static class DogCoat
     private static Vector3 Lie(Vector2 flat, Vector3 n) { var (x, y) = Axes(n); return x * (flat.X * 2 - 1) + y * (flat.Y * 2 - 1); }
     private static (Vector3, Vector3) Axes(Vector3 n) { var x = Vector3.Normalize(Vector3.Cross(n, Abs(n.Y) < .9f ? Vector3.UnitY : Vector3.UnitX)); return (x, Vector3.Cross(n, x)); }
 
-    public static SkinnedModel Grow(IReadOnlyList<SkinPart> cast, int shells, ShaderMaterial skin, ShaderMaterial fur, ShaderMaterial hair)
+    public static SkinnedModel Grow(IReadOnlyList<SkinPart> cast, int shells, ShaderMaterial skin, ShaderMaterial fur, ShaderMaterial hair, Frame? frame = null)
     {
+        frame ??= new(DogBody.Rest, DogBody.At, DogBody.Stand, DogBody.Mould);
         var parts = new List<SkinPart>(); var body = cast.First(p => p.Name == "body");
         // The material's number was put between 0 and 1 to be stored.
-        parts.Add(Hold("body", new Mesh([.. body.Mesh.Vertices.ToArray().Select(v => v with { Color = v.Color with { Z = Round(v.Color.Z * 80) / 10 } })], body.Mesh.Indices) { Shading = skin }, [.. Enumerable.Range(0, body.Influences.Count).Select(i => On(body, i))]));
-        if (cast.Where(p => p.Name is not ("body" or "hairs")).ToArray() is { Length: > 0 } hides) parts.Add(Shells(hides, shells, fur));
-        if (cast.FirstOrDefault(p => p.Name == "hairs") is { } hairs) parts.Add(Hairs(hairs, hair));
-        return new([.. parts], DogBody.Rest, []);
+        parts.Add(Hold(frame, "body", new Mesh([.. body.Mesh.Vertices.ToArray().Select(v => v with { Color = v.Color with { Z = Round(v.Color.Z * 80) / 10 } })], body.Mesh.Indices) { Shading = skin }, [.. Enumerable.Range(0, body.Influences.Count).Select(i => On(body, i))]));
+        if (cast.Where(p => p.Name is not ("body" or "hairs")).ToArray() is { Length: > 0 } hides) parts.Add(Shells(frame, hides, shells, fur));
+        if (cast.FirstOrDefault(p => p.Name == "hairs") is { } hairs) parts.Add(Hairs(frame, hairs, hair));
+        return new([.. parts], frame.Rest, []);
     }
 
     /// <summary>One part held by the dog's own bones. The influences count the bones themselves here, not a palette.</summary>
-    private static SkinPart Hold(string name, Mesh mesh, SkinWeights[] weights)
+    private static SkinPart Hold(Frame frame, string name, Mesh mesh, SkinWeights[] weights)
     {
-        int[] bones = [.. weights.SelectMany(w => (int[])[w.A, w.B, w.C, w.D]).Distinct().Order()]; var slot = new int[DogBody.Bones]; for (int i = 0; i < bones.Length; i++) slot[bones[i]] = i;
-        return new(name, mesh, bones, [.. bones.Select(b => { Matrix4x4.Invert(DogBody.At(b), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; })], [.. weights.Select(w => new SkinWeights(slot[w.A], slot[w.B], slot[w.C], slot[w.D], w.Weights))]);
+        int[] bones = [.. weights.SelectMany(w => (int[])[w.A, w.B, w.C, w.D]).Distinct().Order()]; var slot = new int[frame.Rest.Length]; for (int i = 0; i < bones.Length; i++) slot[bones[i]] = i;
+        return new(name, mesh, bones, [.. bones.Select(b => { Matrix4x4.Invert(frame.At(b), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; })], [.. weights.Select(w => new SkinWeights(slot[w.A], slot[w.B], slot[w.C], slot[w.D], w.Weights))]);
     }
     private static SkinWeights On(SkinPart part, int vertex) { var w = part.Influences[vertex]; return new(part.Palette[w.A], part.Palette[w.B], part.Palette[w.C], part.Palette[w.D], w.Weights); }
 
     /// <summary>All fur in one mesh: copies of the hides, one above the other, with holes between the hairs.</summary>
-    private static SkinPart Shells(SkinPart[] hides, int shells, ShaderMaterial fur)
+    private static SkinPart Shells(Frame frame, SkinPart[] hides, int shells, ShaderMaterial fur)
     {
         var vertices = new List<Vertex>(); var indices = new List<uint>(); var weights = new List<SkinWeights>();
         foreach (var hide in hides)
@@ -54,18 +60,18 @@ internal static class DogCoat
             for (int k = 0; k <= layers; k++) foreach (var (v, axis) in roots)
             {
                 var s = skin[v]; float level = k / (float)layers, l = s.Color.W * Longest; var lie = Lie(s.UV, s.Normal); var p = s.Position; var flat = axis == 0 ? new Vector2(p.Z, p.Y) : axis == 1 ? new(p.X, p.Z) : new(p.X, p.Y);
-                vertices.Add(new(DogBody.Mould(p - s.Normal * .0016f * Smooth(.0022f, .0004f, l) + l * (s.Normal * level * (DogBody.Stand(p) + .6f * (1 - lie.Length())) + lie * 1.05f * level * level)),
+                vertices.Add(new(frame.Mould(p - s.Normal * .0016f * Smooth(.0022f, .0004f, l) + l * (s.Normal * level * (frame.Stand(p) + .6f * (1 - lie.Length())) + lie * 1.05f * level * level)),
                     Vector3.Normalize(s.Normal * .8f + 1.5f * level * lie), new(s.Color.X, s.Color.Y, s.Color.Z, Pow(4, -level)), flat * tiling)); weights.Add(On(hide, (int)v));
             }
             // The outermost first, so that what it hides is never shaded.
             for (int k = layers; k >= 0; k--) foreach (uint i in triangles) indices.Add(first + (uint)(k * roots.Count) + i);
         }
         var map = FurShells.Map(256, 44, .65f, seed: 9);
-        return Hold("fur", new Mesh([.. vertices], [.. indices]) { Shading = fur, Maps = new(new TextureMap(map, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .25f, DoubleSided: true), Uv1 = new Vector2[vertices.Count] }, [.. weights]);
+        return Hold(frame, "fur", new Mesh([.. vertices], [.. indices]) { Shading = fur, Maps = new(new TextureMap(map, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .25f, DoubleSided: true), Uv1 = new Vector2[vertices.Count] }, [.. weights]);
     }
 
     /// <summary>A hair is a flat blade of three triangles whose edges are shaded as if it were round.</summary>
-    private static SkinPart Hairs(SkinPart cast, ShaderMaterial hair)
+    private static SkinPart Hairs(Frame frame, SkinPart cast, ShaderMaterial hair)
     {
         var from = cast.Mesh.Vertices.ToArray(); int count = from.Length / 3; var vertices = new Vertex[count * 5]; var indices = new uint[count * 9]; var weights = new SkinWeights[vertices.Length];
         for (int i = 0; i < count; i++)
@@ -74,8 +80,8 @@ internal static class DogCoat
             var side = Vector3.Cross(Vector3.Normalize(c.Position - a.Position), n); side = side.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(side);
             Put(0, a.Position - side * half, n - side, 0, 0); Put(1, a.Position + side * half, n + side, 1, 0); Put(2, b.Position - side * half * .8f, n - side, 0, .5f); Put(3, b.Position + side * half * .8f, n + side, 1, .5f); Put(4, c.Position, n, .5f, 1);
             uint o = (uint)v; ((uint[])[o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 4]).CopyTo(indices, i * 9);
-            void Put(int k, Vector3 at, Vector3 normal, float x, float y) { vertices[v + k] = new(DogBody.Mould(at), Vector3.Normalize(normal), color, new(x, y)); weights[v + k] = On(cast, i * 3); }
+            void Put(int k, Vector3 at, Vector3 normal, float x, float y) { vertices[v + k] = new(frame.Mould(at), Vector3.Normalize(normal), color, new(x, y)); weights[v + k] = On(cast, i * 3); }
         }
-        return Hold("hairs", new Mesh(vertices, indices) { Shading = hair, Maps = new(new TextureMap(Atlas.White), DoubleSided: true), Uv1 = new Vector2[vertices.Length] }, weights);
+        return Hold(frame, "hairs", new Mesh(vertices, indices) { Shading = hair, Maps = new(new TextureMap(Atlas.White), DoubleSided: true), Uv1 = new Vector2[vertices.Length] }, weights);
     }
 }

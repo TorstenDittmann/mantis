@@ -16,7 +16,7 @@ public sealed partial class ProjectGame
     {
         private static readonly Scene Scene = new()
         {
-            SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.35f)
+            SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.24f)
         };
         private readonly Canvas _canvas = new(Scene);
         private readonly bool _sculpting = Great.ApeLook.Warm();
@@ -70,7 +70,7 @@ public sealed partial class ProjectGame
             if (game.Chapter == Chapter.Free)
             {
                 Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene);
-                foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
+                foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120) && !Folk.People.Draw(_canvas, soul, game)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }

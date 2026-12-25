@@ -74,6 +74,7 @@ internal sealed class Flocks
     public void Draw(Canvas canvas, ProjectGame game)
     {
         canvas.Scene.Batches.Add(_snags ??= new(Snag, [.. All.Where(f => f.Tree).Select(f => new Instance(Matrix4x4.CreateTranslation(f.At), Vector4.One))]) { Id = "snag", StaticTransforms = true });
+        _many.Eye = canvas.Eye;
         for (int k = 0; k < All.Length; k++)
         {
             var f = All[k]; float gone = f.Gone == 0 ? 0 : (f.Gone - 1 + canvas.Blend) / 60, time = canvas.Time; if (gone > 9 || !canvas.Sees(f.At + new Vector3(0, 4, 0), f.Gone > 0 ? 40 : 6, 90)) continue;
