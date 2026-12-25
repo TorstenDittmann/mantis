@@ -39,9 +39,10 @@ internal static class Arms
         var scroll = Words.Scroll; scroll.Move(game.Reading && game.Stage == Stage.Play, game.Leafed, time);
         if (scroll.Open > Scroll.Lift) { scroll.Draw(canvas, Limbs, eyes); return; }
         if (scroll.Seen) { float gone = scroll.Open / Scroll.Lift; c = c with { Hilt = c.Hilt + new Vector3(.05f, -.42f, .05f) * gone * gone }; }
-        Limbs.Inside = h.Inside;
+        Limbs.Inside = h.Inside; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
-        Limbs.Draw(canvas.Scene, c, eyes);
+        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; Limbs.Hand = CharmShape.Hand(thrown);
+        Limbs.Draw(canvas.Scene, c, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
