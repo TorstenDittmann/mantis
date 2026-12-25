@@ -23,6 +23,7 @@ internal static class Plans
         ["gatehouse"] = Pass.ShutGate.Solids,
         ["bathhouse"] = Pass.Nobody.Solids,
         ["icefall"] = Pass.Harp.Solids,
+        ["watch"] = Pass.Watch.Solids,
         ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); },
         ["amagaura"] = Coast.Amagaura.Solids,
     };

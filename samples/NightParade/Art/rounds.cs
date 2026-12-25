@@ -81,6 +81,31 @@ if (args is ["yunomori"])
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+if (args is ["watch"])
+{
+    // The last watchman, a night with him: one lies to him, says no, tells the truth, or goes down and answers from the tower. And what is left the evening after.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } string said = "";
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); string now = (g.VoiceTicks > 0 ? g.Voice : "") + (g.LineTicks > 0 ? " / " + g.Line : ""); if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; } }
+    void Use(ProjectGame g, string id) { var h = MantisProject.Pass.Watch.Handles(g).FirstOrDefault(h => h.Id == id); Is($"{id}: {h?.Text}", h != null); if (h == null) return; h.Use(g); Step(g, 70); }
+    void Until(ProjectGame g, Func<bool> what, int most) { int t = 0; while (!what() && t++ < most) Step(g, 1); Is($"after {t / 60f:0} s", t < most); }
+    foreach (string end in (string[])["yes", "no", "quiet", "told", "answered"])
+    {
+        Console.WriteLine($"-- {end}"); var at = MantisProject.Pass.Watch.On(-11.4f, 3.0f); var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X:0.0},{at.Z:0.0},-60@21") }; g.Reset(); Step(g, 150); Use(g, "talk.watch"); Use(g, "talk.watch"); if (end == "told") Use(g, "watch.wood");
+        if (end != "answered")
+        {
+            Until(g, () => MantisProject.Pass.Watch.Asks(g), 2400); Is(MantisProject.Pass.Watch.Choices(g)![1].Do, (MantisProject.Pass.Watch.Choices(g)![1].Do == "“There is no town.”") == (end == "told")); Step(g, 60); if (end != "quiet") { var press = end == "yes" ? PlayerButtons.Interact : PlayerButtons.Reload; Step(g, 1, new(Held: press, Pressed: press)); } Step(g, end == "told" ? 3600 : 1500);
+            if (end != "told") { Is("he goes on", g.Fact("watch.end") == "" && !MantisProject.Pass.Watch.Asks(g)); continue; } Is("told", g.Fact("watch.end") == "told"); Use(g, "watch.sleeps");
+        }
+        else
+        {
+            g.Hunter.Place(MantisProject.Pass.Watch.On(-63.4f, 6.4f), new(1, 0, 0)); Step(g, 60); Is("one knows now", g.Fact("watch.knows") != ""); Use(g, "watch.last"); Use(g, "watch.sticks"); Use(g, "watch.hole"); Use(g, "watch.tower"); Step(g, 500); Use(g, "watch.tower"); Until(g, () => g.Fact("watch.end") != "", 1200); Step(g, 300);
+            g.Hunter.Place(MantisProject.Pass.Watch.On(-12.6f, 3.2f), new(0, 0, -1)); Until(g, () => g.Fact("watch.gone") != "", 12000);
+        }
+        g.Hour = 11.5f; Step(g, 60); Is("he is gone", g.Fact("watch.gone") != ""); g.Hour = 20.9f; Step(g, 60); g.Hunter.Place(at, new(0, 0, -1)); Step(g, 10); Use(g, "watch.clap"); Step(g, 420); Use(g, "watch.wood"); Use(g, "watch.bed"); Is("warm at the fire", MantisProject.Pass.Watch.Warm(g, MantisProject.Pass.Watch.On(-11.6f, .6f)));
+        g.Hunter.Place(MantisProject.Pass.Watch.On(-63.4f, 6.4f), new(1, 0, 0)); Step(g, 60); Use(g, "watch.last"); Use(g, "watch.tower");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["harp"])
 {
     // The harp of ice, played through: she is disturbed, then one is quiet, strikes the wrong strings and the right ones, and the last one once and once not.

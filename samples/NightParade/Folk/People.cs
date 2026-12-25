@@ -42,7 +42,7 @@ internal static class People
     /// <summary>The pole of a boat in the hands of whoever does <see cref="Work.Poles"/>, as a place in the world: its lower end is the middle, and +Z goes up along it. The water answers where it goes in.</summary>
     public static Matrix4x4 Pole(string id) => Known.TryGetValue(id, out var seen) ? Works.Poled(seen.Body.Beat) * seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
     // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
-    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Poles => (default, 0, .25f), _ => (default, 0, .2f) };
+    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), _ => (default, 0, .2f) };
 
     /// <summary>
     /// The bodies of those who will soon be met, as pieces of work, so that no picture has to wait for them. On a computer they are made beside the game, in a browser one in every few pictures.

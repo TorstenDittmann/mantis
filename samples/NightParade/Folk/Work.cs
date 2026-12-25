@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What hands do besides lying in the lap. Mends and Carves are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles }
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Clappers }
 
 internal sealed partial class Likeness
 {
@@ -79,7 +79,7 @@ internal sealed partial class Likeness
                 // Both hands go round the pole, the left one above. While it falls through them they hold it loosely.
                 var (foot, up, grip) = Stroke.At(turn); float loose = Stroke.Loose(turn); Hold(true, grip + up * .17f, up, new(-.35f, 0, .94f), 1 - .35f * loose, .8f); Hold(false, grip - up * .15f, up, new(.30f, 0, .95f), 1 - .35f * loose, .7f); break;
             }
-            case Work.Claps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
+            case Work.Claps: case Work.Clappers: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
             // The right palm lies against the side of the shell, the left one carries it from below.
             case Work.Blows: (_left, _right) = (.45f, .40f); Reach(false, new(-.022f, 1.262f, .150f), new(.35f, .32f, .85f), new(.85f, .30f, -.25f), .9f); Reach(true, new(.118f, 1.207f, .195f), new(-.55f, .12f, .80f), new(-.25f, .95f, .10f), .9f); break;
         }
@@ -191,6 +191,8 @@ internal static class Works
         // Bamboo, as thick as two thumbs, with a knot at every span. Below it is black and wet, and in the middle pale from hands.
         Pole = new(() => { const int Knots = 13; Vector3 Skin(float u, float v) { float wet = 1 - Smooth(.42f, .52f, v + .02f * Sin(Tau * u)), hands = Smooth(.50f, .58f, v) * (1 - Smooth(.80f, .9f, v)), knot = Exp(-Pow((v * Knots - Round(v * Knots)) * 30, 2)); return Vector3.Lerp(Vector3.Lerp(V(.36f, .28f, .13f), V(.44f, .35f, .18f), hands), V(.075f, .068f, .040f), wet) * (.86f + .16f * Sin(u * 40 + v * 7) * Dice((int)(u * 14), 8)) * (1 - .45f * knot); } return new Shape().Rod(default, V(0, 0, Stroke.Long), v => (v is < .0005f or > .9995f ? 0 : 1) * (.0185f - .0055f * v) * (1 + .10f * Exp(-Pow((v * Knots - Round(v * Knots)) * 34, 2))), Skin, 10, 260).Done(.45f); }),
         Thread = new(() => new Shape().Rod(default, Vector3.UnitZ, _ => .0011f, (_, _) => V(.14f, .09f, .055f), 4, 1).Done(.9f));
+    /// <summary>One of two pieces of hard wood that a night watchman strikes against each other.</summary>
+    private static readonly Lazy<Mesh> Block = new(() => new Shape().Rod(V(0, -.004f, -.085f), V(0, -.004f, .125f), v => .0175f * (v is < .01f or > .99f ? 0 : 1), (u, v) => V(.20f, .105f, .058f) * (.75f + .35f * Sin(v * 40 + u * 5) * .3f), 14, 24).Done(.7f));
     private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
@@ -213,6 +215,7 @@ internal static class Works
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
             case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
             case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
+            case Work.Clappers: Put(Block, left); Put(Block, right); break;
             case Work.Beats: Put(Stick, right); Put(Pot, Matrix4x4.CreateRotationY(Atan2(body.M31, body.M33)) * Matrix4x4.CreateTranslation(left.Translation)); break;
         }
     }
