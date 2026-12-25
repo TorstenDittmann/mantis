@@ -21,6 +21,19 @@ internal static class Stock
     /// <summary>What was shown although the chapter did not name it. Art/rehearse.cs fails when there is any.</summary>
     public static HashSet<string> Unnamed { get; } = []; private static string[]? s_named;
 
+    private static readonly List<System.Collections.IDictionary> s_passing = []; private static readonly List<Action> s_forget = [];
+    /// <summary>A store of what a chapter has made for itself, such as meshes and materials. It is emptied when another chapter begins. Without that a page is full before the story ends.</summary>
+    public static T Passing<T>(T store) where T : System.Collections.IDictionary { lock (s_passing) s_passing.Add(store); return store; }
+    /// <summary>Do this once, when the next chapter begins: let go of something that was just made.</summary>
+    public static void Passing(Action forget) { lock (s_passing) s_forget.Add(forget); }
+    /// <summary>Another chapter begins. Let go of everything that belonged to the one before.</summary>
+    public static void Leave()
+    {
+        lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
+        // The next chapter must find the room of this one, because the memory of a page only ever grows.
+        if (Work.Alone) GC.Collect();
+    }
+
     /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
     public static bool Fetch(string[] groups, bool wait)
     {

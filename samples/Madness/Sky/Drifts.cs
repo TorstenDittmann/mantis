@@ -29,7 +29,7 @@ internal sealed class Drifts
     public void Draw(Scene scene, World world, Vector3 eye, int reach, bool now)
     {
         if (world.Level.Ground is not { } land || world.Air.Cold > 0 || world.Air.Deep > .6f || eye.Y - land.Height(eye.X, eye.Z) > 60) return;
-        if (_level != world.Level) { _tiles.Clear(); _level = world.Level; _seen = 0; _middle = (int.MinValue, 0); float speed = Gale.Speed(world.Air); _way = speed > .1f ? world.Air.Wind / speed : Vector2.UnitX; }
+        if (_level != world.Level) { if (_level == null) Stock.Passing(() => { _tiles.Clear(); _near.Clear(); _level = null; }); _tiles.Clear(); _level = world.Level; _seen = 0; _middle = (int.MinValue, 0); float speed = Gale.Speed(world.Air); _way = speed > .1f ? world.Air.Wind / speed : Vector2.UnitX; }
         const float wide = Side * Cell; var here = ((int)MathF.Floor(eye.X / wide), (int)MathF.Floor(eye.Z / wide)); _seen++;
         if (here != _middle)
         {

@@ -10,7 +10,7 @@ internal sealed class Drips
 {
     internal enum Kind { Pillar, Slim, Twins, Icicle, Cluster, Curtain, Straw, Candle, Block }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone, int Id);
-    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly Dictionary<Kind, Mesh[]> Meshes = [];
+    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly Dictionary<Kind, Mesh[]> Meshes = Stock.Passing(new Dictionary<Kind, Mesh[]>());
 
     /// <summary>Place one. Pillars and candles stand on their foot, and everything else hangs from its root. Models are one metre high, and a pillar is .2 metres wide at its waist.</summary>
     public void Put(Kind kind, Vector3 at, float turn, float high, float wide, float pale = 1, int id = -1)

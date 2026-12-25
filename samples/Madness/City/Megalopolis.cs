@@ -141,7 +141,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         if (_look == null || _of != origin || _kinds == null)
         {
             (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; int[] all = [.. Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels)]; (Vertex[] Vertices, uint[] Order) One(int i) => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels);
-            var made = new (Vertex[] Vertices, uint[] Order)[all.Length]; foreach (float done in Work.Steps(all, One, made)) yield return .05f + .4f * done;
+            var made = new (Vertex[] Vertices, uint[] Order)[all.Length]; Stock.Passing(() => (_kinds, _look) = (null, null)); foreach (float done in Work.Steps(all, One, made)) yield return .05f + .4f * done;
             _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made[k * Levels + l].Vertices, made[k * Levels + l].Order) { Shading = _look }).ToArray())];
         }
         yield return .5f; var houses = new List<CityPlan.House>(); foreach (float done in CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800, houses)) yield return .5f + .2f * done;

@@ -31,7 +31,7 @@ internal sealed class Cockpit
     /// <summary>What a chapter names in its Packs when somebody sits in here.</summary>
     public static string[] Packs => [Matter.Pack("leather"), Matter.Pack("walnut"), Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("gabardine"), Matter.Pack("paint")];
     private sealed record Piece(Mesh Rest, List<(string Name, Mesh Shape)> Dressed);
-    private static readonly Dictionary<string, (Assets Of, ShaderMaterial Look)> Looks = [];
+    private static readonly Dictionary<string, (Assets Of, ShaderMaterial Look)> Looks = Stock.Passing(new Dictionary<string, (Assets Of, ShaderMaterial Look)>());
     private static ShaderMaterial Look(string name)
     {
         var from = Stock.Of(Matter.Pack(name)); if (Looks.TryGetValue(name, out var had) && had.Of == from) return had.Look;
