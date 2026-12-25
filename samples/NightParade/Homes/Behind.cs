@@ -8,11 +8,16 @@ internal static class Behind
 {
     private static readonly Look Skin = new("ash", default) { Plain = new(new(.26f, .150f, .095f, 1), 0, .58f, default) }, White = new("ash", default) { Plain = new(new(.62f, .57f, .50f, 1), 0, .12f, default) }, Pupil = new("ash", default) { Plain = new(new(.010f, .006f, .004f, 1), 0, .06f, default) }, Hair = new("ash", default) { Plain = new(new(.018f, .015f, .013f, 1), 0, .42f, default) };
 
-    /// <summary>X is the left end of the bay, Z the front of the house.</summary>
+    /// <summary>A dark hall. X is the left end of the bay, Z the front of the house.</summary>
+    public static void Hall(Maker m, float x, float z)
+    {
+        float back = z - .95f; m.Flat(Looks.Sooty, new(x, .3f, back), new(1.8f, 0, 0), new(0, 2, 0), Vector3.UnitZ, new(.35f)); m.Flat(Looks.Dark, new(x + .05f, .3f, back), new(0, 0, .9f), new(0, 2, 0), Vector3.UnitX); m.Flat(Looks.Dark, new(x + 1.75f, .3f, back), new(0, 0, .9f), new(0, 2, 0), -Vector3.UnitX); m.Flat(Looks.Dark, new(x, 2.2f, back), new(1.8f, 0, 0), new(0, 0, .9f), -Vector3.UnitY); m.Flat(Looks.Floor, new(x, .34f, back), new(1.8f, 0, 0), new(0, 0, .9f), Vector3.UnitY, new(.5f));
+        // A step up into the house, and somebody's shoes before it.
+        m.Timber(Looks.Smoked, new(x + .06f, .47f, z - .74f), new(x + 1.74f, .47f, z - .74f), .40f, .06f, Vector3.UnitZ, new(.7f), .003f); foreach (int i in (int[])[0, 1]) Things.Put(m, new(x + .62f + i * .11f, .37f, z - .42f), 1.5f + .12f * i, q => Things.Sandal(q, .22f));
+    }
+    /// <summary>Who stands in it.</summary>
     public static void Shape(Maker m, float x, float z, int seed)
     {
-        // A dark hall.
-        float back = z - .95f; m.Flat(Looks.Sooty, new(x, .3f, back), new(1.8f, 0, 0), new(0, 2, 0), Vector3.UnitZ, new(.35f)); m.Flat(Looks.Dark, new(x + .05f, .3f, back), new(0, 0, .9f), new(0, 2, 0), Vector3.UnitX); m.Flat(Looks.Dark, new(x + 1.75f, .3f, back), new(0, 0, .9f), new(0, 2, 0), -Vector3.UnitX); m.Flat(Looks.Dark, new(x, 2.2f, back), new(1.8f, 0, 0), new(0, 0, .9f), -Vector3.UnitY); m.Flat(Looks.Floor, new(x, .34f, back), new(1.8f, 0, 0), new(0, 0, .9f), Vector3.UnitY, new(.5f));
         float tall = 1.40f + .16f * Maker.Dice(seed, 520); var head = new Vector3(x + .148f, tall, z - .24f);
         Vector3 Round(float u, float v, float r) { float a = u * Tau, b = v * PI; return new(Sin(b) * Cos(a) * r, Cos(b) * r, Sin(b) * Sin(a) * r); }
         // The head: brow, the hollow of the eye, cheek and jaw.

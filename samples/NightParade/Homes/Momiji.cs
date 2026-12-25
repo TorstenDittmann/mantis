@@ -32,8 +32,8 @@ internal static class Momiji
         North(51.7f, new(12, [Bars, Shop, Shop]) { Boards = Looks.Sootboard, Deep = 3, Trade = Trade.Pots }), North(44.7f, new(11, [Bars, Door, Bars]) { Opens = true, Wall = Looks.Lime, Tall = true }), North(36.8f, new(13, [Shop, Shop, Door, Bars]) { Opens = true, Curtain = Looks.Indigo, CurtainTint = new(1.2f), Mark = 1, Trade = Trade.Paper }),
         South(44.1f, new(22, [Shop, Shop, Shop, Door, Bars]) { Opens = true, Tall = true, Boards = Looks.Sootboard, Curtain = Looks.Indigo, Mark = 0, Trade = Trade.Dye }),
         North(26.2f, new(14, [Bars, Bars, Door, Wall]) { Opens = true, Boards = Looks.Sootboard }), North(15, new(15, [Bars, Shop, Shop, Door, Bars]) { Opens = true, Tall = true, Curtain = Looks.Persimmon, Mark = 2, Wall = Looks.Lime, Trade = Trade.Tea, Loft = true }),
-        South(29.1f, new(24, [Bars, Door, Bars]) { Opens = true, Wall = Looks.Lime, Deep = 5 }), South(22.1f, new(23, [Shop, Door, Bars]) { Curtain = Looks.Plum, Mark = 3, Deep = 3, Trade = Trade.Combs }), South(14.2f, new(25, [Bars, Door, Bars, Bars]) { Tall = true }),
-        new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]), Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]), Stand(-14, 16.5f, -.35f)),
+        South(29.1f, new(24, [Bars, Door, Bars]) { Opens = true, Wall = Looks.Lime, Deep = 5 }), South(22.1f, new(23, [Shop, Door, Bars]) { Opens = true, Curtain = Looks.Plum, Mark = 3, Deep = 3, Trade = Trade.Combs }), South(14.2f, new(25, [Bars, Door, Bars, Bars]) { Tall = true }),
+        new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Opens = true, Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]), Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]), Stand(-14, 16.5f, -.35f)),
     ]);
 
     /// <summary>The teahouse, with the room above it that is yours.</summary>
@@ -51,17 +51,17 @@ internal static class Momiji
             {
                 int bay = Array.IndexOf(h.Front, Door); _hinge = Vector3.TransformNormal(Vector3.UnitX, at); _gap = lot.At.On(-h.X + bay * Townhouse.Ken + .16f, 0, h.Z); _fact = "door." + name;
                 Lazy<(Maker Shell, Maker Day, Maker Night)> leaf = new(() => { Maker shell = new() { At = at }, day = new() { At = at }, night = new() { At = at }; h.Coarse = false; h.Leaf(shell, day, night, bay, 0); return (shell, day, night); });
-                _leaf = Of("leaf", () => (leaf.Value.Shell, new())); _leafDay = Of("leaf-day", () => (leaf.Value.Day, new())); _leafNight = Of("leaf-night", () => (leaf.Value.Night, new())); _behind = Of("behind", () => { var m = new Maker { At = at }; Behind.Shape(m, -h.X + bay * Townhouse.Ken, h.Z, h.Seed); return (m, new()); });
+                _leaf = Of("leaf", () => (leaf.Value.Shell, new())); _leafDay = Of("leaf-day", () => (leaf.Value.Day, new())); _leafNight = Of("leaf-night", () => (leaf.Value.Night, new())); _hall = Of("hall", () => { var m = new Maker { At = at }; Behind.Hall(m, -h.X + bay * Townhouse.Ken, h.Z); return (m, new()); }); _behind = Of("behind", () => { var m = new Maker { At = at }; Behind.Shape(m, -h.X + bay * Townhouse.Ken, h.Z, h.Seed); return (m, new()); });
             }
             _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker { At = at }; h.Shade(m); return (m, new()); });
         }
-        private readonly float Round; private readonly House? _leaf, _leafDay, _leafNight, _behind; private readonly Vector3 _hinge, _gap; private readonly string _fact = ""; private float _open, _seen;
+        private readonly float Round; private readonly House? _leaf, _leafDay, _leafNight, _behind, _hall; private readonly Vector3 _hinge, _gap; private readonly string _fact = ""; private float _open, _seen;
         /// <summary>The door that somebody opens by a hand's breadth when one knocks: the fact "door.HOUSE" = "ajar". "open" pushes it wide.</summary>
         private void Ajar(Canvas canvas, ProjectGame game, bool lit, float glow)
         {
             float wish = game.Fact(_fact) switch { "ajar" => .15f, "open" => .78f, _ => 0 }; float pass = Math.Clamp(canvas.Time - _seen, 0, 2); _seen = canvas.Time; _open = wish > _open ? Min(wish, _open + pass * .55f * (.25f + (wish - _open) / wish)) : Max(wish, _open - pass * 1.4f); var at = Matrix4x4.CreateTranslation(Middle + _hinge * _open);
             _leaf!.Draw(canvas, at, RenderPass.Color, true); (lit ? _leafNight : _leafDay)!.Draw(canvas, at, RenderPass.Color, true, light: lit ? glow : 1); if (_open == 0) return;
-            _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * -.72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
+            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f) _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * -.72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
         }
         public void Draw(Canvas canvas, ProjectGame game, bool lit, float glow)
         {

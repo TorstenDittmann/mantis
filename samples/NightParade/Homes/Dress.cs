@@ -20,7 +20,7 @@ internal static class Dress
             {
                 case Opening.Shop: Wares(h.Trade, fine, a, z, k); break;
                 case Opening.Bars: Before(shell, fine, a, z, k); break;
-                case Opening.Wall: if (Dice(k) > .4f) Put(shell, new(a + .2f, 0, z + .26f), 0, m => Firewood(m, 1.4f, .92f, .36f)); else { Ladder(shell, new(a + .5f, 0, z + .55f), new(a + .56f, 2.62f, z + .10f)); Put(shell, new(a + 1.25f, 0, z + .38f), .4f, m => Tub(m, .24f, .36f)); } break;
+                case Opening.Wall: if (Dice(k) > .4f) Put(shell, new(a + .2f, 0, z + .26f), 0, m => Firewood(m, 1.4f, .92f, .36f)); else { Ladder(shell, new(a + .5f, 0, z + .55f), new(a + .56f, 2.62f, z + .10f)); Put(shell, new(a + 1.25f, 0, z + .27f), .4f, m => Tub(m, .19f, .30f)); } break;
                 case Opening.Door: Put(fine, new(a + .60f, .225f, z + .60f), 1.45f + .3f * Dice(k), m => Sandal(m, .25f)); Put(fine, new(a + .74f, .225f, z + .62f), 1.62f, m => Sandal(m, .25f)); if (Dice(k + 1) > .5f) Put(shell, new(a + Ken - .12f, 0, z + .34f), .2f, Broom, -.10f); break;
             }
         }
@@ -41,7 +41,7 @@ internal static class Dress
     {
         float d = Dice(k);
         if (d < .28f) { Put(shell, new(a + .9f, 0, z + .48f), .02f, m => Bench(m, 1.35f)); if (Dice(k + 2) > .5f) Put(fine, new(a + .55f, .40f, z + .46f), .3f, m => Flask(m)); }
-        else if (d < .46f) { Put(shell, new(a + .42f, 0, z + .46f), .4f, m => Tub(m, .22f, .30f, true, .7f)); Put(shell, new(a + .95f, 0, z + .42f), 1.1f, m => Tub(m, .22f, .30f, true)); }
+        else if (d < .46f) { Put(shell, new(a + .42f, 0, z + .27f), .4f, m => Tub(m, .19f, .28f, true, .7f)); Put(shell, new(a + .95f, 0, z + .26f), 1.1f, m => Tub(m, .19f, .28f, true)); }
         else if (d < .62f) { Put(fine, new(a + .50f, 0, z + .50f), 0, m => Heap(m, .27f, .17f, k)); Put(fine, new(a + 1.12f, 0, z + .46f), 0, m => Heap(m, .23f, .15f, k + 9)); }
         else if (d < .80f) { Put(shell, new(a + .95f, .0f, z + .44f), .1f, Bale); Put(shell, new(a + 1.0f, .44f, z + .43f), -.06f, Bale); }
         else { Put(shell, new(a + .5f, 0, z + .42f), .6f, m => Jar(m, .62f)); Pots(shell, a + 1.2f, z); }

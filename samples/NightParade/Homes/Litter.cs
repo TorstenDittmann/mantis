@@ -24,7 +24,10 @@ internal static class Litter
         float grip = .72f + .16f * Maker.Dice((int)(x * 100) + 40, 301); m.Timber(Looks.Bar, new(x, low, z), new(x, high, z), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f);
         if (low > .3f || high < 1.2f) return; int seed = (int)(x * 100 + z * 31) + 40;
         // Where hands held on, first the red is gone, then the black, in the middle there is wood.
-        foreach (int s in (int[])[-1, 1]) for (int layer = 0; layer < 2; layer++) { int l = layer; float reach = (.105f - .040f * l) * (.75f + .5f * Maker.Dice(seed, (uint)(303 + s))); float Edge(float u, float v) { float across = (u - .5f) * 2, up = (v - .5f) * 2 * .15f; return Abs(up) / reach + .16f * across * across + .34f * Maker.Wave(across * 1.3f + seed, up * 30, (uint)(304 + s)) + .22f * Maker.Wave(across * 5 + seed, up * 95, (uint)(305 + s)); } m.Sheet(l == 0 ? Looks.Under : Looks.Rubbed, (u, v) => new(x + (u - .5f) * .044f, grip + (v - .5f) * .30f, z + s * (.01345f + .00035f * l)), 18, 96, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), null, (u, v) => Edge(u, v) > .82f); }
+        foreach (int s in (int[])[-1, 1]) for (int layer = 0; layer < 2; layer++) { int l = layer; float reach = (.105f - .040f * l) * (.75f + .5f * Maker.Dice(seed, (uint)(303 + s))); float Edge(float u, float v) { float across = (u - .5f) * 2, up = (v - .5f) * 2 * .15f; return Abs(up) / reach + .16f * across * across + .34f * Maker.Wave(across * 1.3f + seed, up * 30, (uint)(304 + s)) + .22f * Maker.Wave(across * 5 + seed, up * 95, (uint)(305 + s)); } Vector3 At(float u, float v) => new(x + (u - .5f) * .044f, grip + (v - .5f) * .30f, z + s * (.01345f + .00035f * l));
+            Cutout(m, l == 0 ? Looks.Under : Looks.Rubbed, At, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), Edge, -9, .82f, 18, 96);
+            // Where the lacquer broke off, its edge is a thin bright line, and the lowest coat lies bare as a second one.
+            Cutout(m, l == 0 ? Looks.Bar : Looks.Under, (u, v) => At(u, v) + new Vector3(0, 0, s * .00022f), new(0, 0, s), (u, v) => new(v * .30f + .4f, u * .044f), (_, _) => new(l == 0 ? new(2.1f, 1.9f, 1.8f) : new(2.4f, 1.9f, 1.5f), 1), Edge, .80f, l == 0 ? .835f : .845f, 18, 96); }
     }
 
     private static void Stud(Maker m, Vector3 at, Vector3 out_, float r) { var turn = Vector3.Dot(out_, Vector3.UnitY) > .99f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)), PI / 2); m.Turned(Looks.Brass, at, [new(r, -.002f), new(r, .0015f), new(r * .8f, .003f), new(r * .55f, .0065f), new(0, .009f)], Gold, 14, turn); }
@@ -110,6 +113,18 @@ internal static class Litter
         for (int i = 0; i < 7; i++) m.Timber(Looks.Rubbed, new(-.40f + i * .021f, .315f + .006f * Maker.Dice(i, 351), -Half + .0088f), new(-.403f + i * .021f, .272f, -Half + .0088f), .0026f, .003f, Vector3.UnitX, new(.95f, .75f, .55f), .0004f);
         // The small lamp at the knees: a dish of oil in a twist of paper. View.cs puts its light there.
         Put(m, new(.16f, .137f, -.30f), 0, q => { q.Turned(Looks.Brass, default, [new(0, 0), new(.045f, 0), new(.047f, .006f), new(.018f, .012f), new(.015f, .045f), new(.034f, .056f), new(.040f, .070f), new(.036f, .070f), new(0, .060f)], Gold, 24); });
+    }
+
+    /// <summary>The part of a sheet where <paramref name="f"/> lies between two values, cut along its true outline and not along the squares of the grid.</summary>
+    private static void Cutout(Maker m, Look look, Func<float, float, Vector3> at, Vector3 toward, Func<float, float, Vector2> uv, Func<float, float, Vector4> color, Func<float, float, float> f, float low, float high, int columns, int rows)
+    {
+        var line = new List<Vector3>(8); var next = new List<Vector3>(8); var values = new float[columns + 1, rows + 1]; for (int i = 0; i <= columns; i++) for (int k = 0; k <= rows; k++) values[i, k] = f(i / (float)columns, k / (float)rows);
+        void Clip(float limit, float sign) { next.Clear(); for (int i = 0; i < line.Count; i++) { var a = line[i]; var b = line[(i + 1) % line.Count]; float p = (limit - a.Z) * sign, q = (limit - b.Z) * sign; if (p >= 0) next.Add(a); if (p >= 0 != q >= 0) next.Add(Vector3.Lerp(a, b, p / (p - q))); } (line, next) = (next, line); }
+        for (int i = 0; i < columns; i++) for (int k = 0; k < rows; k++)
+        {
+            Vector3 P(int c, int r) => new(c / (float)columns, r / (float)rows, values[c, r]); line.Clear(); line.AddRange([P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)]); if (line.All(p => p.Z > high) || line.All(p => p.Z < low)) continue; Clip(high, 1); if (low > -5) Clip(low, -1); if (line.Count < 3) continue;
+            for (int n = 1; n < line.Count - 1; n += 2) { Vector3 a = line[0], b = line[n], c = line[n + 1], d = n + 2 < line.Count ? line[n + 2] : c; m.Quad(look, at(a.X, a.Y), at(b.X, b.Y), at(c.X, c.Y), at(d.X, d.Y), toward, color(a.X, a.Y), uv(a.X, a.Y), uv(b.X, b.Y), uv(c.X, c.Y), uv(d.X, d.Y)); }
+        }
     }
 
     // ---------------------------------------------------------------- the lamp that was dropped
