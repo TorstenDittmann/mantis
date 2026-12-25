@@ -30,8 +30,17 @@ internal static class Yard
     {
         float best = Max(0, new Vector2(x - Kettle.X, z - Kettle.Y).Length() - 5.6f); best = Min(best, Max(0, new Vector2(x - Bench.X, z - Bench.Y).Length() - 3.2f)); best = Min(best, Max(0, new Vector2(x - Stood.X, z - Stood.Y).Length() - 4.5f));
         foreach (var s in Stacks) best = Min(best, Max(0, new Vector2(x - s.X, z - s.Z).Length() - s.R - 1.1f));
+        best = Min(best, Max(0, Hedges.FromPath(x, z) - .75f));
         foreach (var f in Floors) { var (s, c) = MathF.SinCos(f.Turn); float dx = x - f.X, dz = z - f.Z, along = dx * c - dz * s, ahead = dx * s + dz * c, a = Max(0, Abs(along) - f.Half - .9f), b = Max(0, Abs(ahead - .7f) - 4.0f); best = Min(best, Sqrt(a * a + b * b)); }
         return best;
+    }
+    /// <summary>Whether a hedge may stand here: not in a house, on a bed, in a stack or against a tree.</summary>
+    internal static bool Free(float x, float z)
+    {
+        foreach (var f in Floors) { var (s, c) = MathF.SinCos(f.Turn); float dx = x - f.X, dz = z - f.Z, along = dx * c - dz * s, ahead = dx * s + dz * c; if (Abs(along) < f.Half + .9f && ahead is > -4.6f and < 5.6f) return false; }
+        foreach (var s in Stacks) if (Vector2.Distance(new(x, z), new(s.X, s.Z)) < s.R + .8f) return false; foreach (var t in Grown) if (Vector2.Distance(new(x, z), new(t.X, t.Z)) < 1.3f) return false; foreach (var h in Heaps) if (Vector2.Distance(new(x, z), new(h.X, h.Z)) < h.R + .7f) return false;
+        foreach (var b in Dug) { var (s, c) = MathF.SinCos(b.Turn); float dx = x - b.X, dz = z - b.Z; if (Abs(dx * c - dz * s) < b.Wide / 2 + .8f && Abs(dx * s + dz * c) < b.Long / 2 + .8f) return false; }
+        return Vector2.Distance(new(x, z), Kettle) > 7.5f && Vector2.Distance(new(x, z), Bench) > 4 && Vector2.Distance(new(x, z), new(Line.X, Line.Z)) > 2.6f;
     }
     internal static float Lawn(float x, float z) { var at = Isle.Of("tokowa").At; float far = new Vector2(x - at.X, z - at.Z).Length(); return Math.Clamp((47 - far) / 4, 0, 1) * 1.4f; }
 
@@ -44,6 +53,8 @@ internal static class Yard
         return new PlacedPlant(p.X, p.Z) { Height = p.Y - .04f, Turn = (.13f + i * .37f + k * .36f) % 1, Scale = size, Stretch = t.Tall, Tint = Vector3.Lerp(new(.98f, .78f, .83f), new(1.05f, .95f, .95f), i * .4f % 1), Rank = 0 };
     }))];
 
+    // The green of a leaf in the look for leaves, whose own tint is dark.
+    private static readonly Vector4 Blade = new(8, 6.5f, 14, 1);
     /// <summary>Beds of leeks. Every row is as straight as a cord can make it, and there is more than five people can eat.</summary>
     private static readonly (float X, float Z, float Turn, float Wide, float Long)[] Dug = [(-33.6f, 8.6f, .12f, 3.6f, 5.6f), (31.5f, -5.6f, 1.45f, 3.6f, 7.0f), (-.5f, 28.4f, .06f, 3.6f, 5.0f)];
     public static void Beds(Maker m, Maker fine)
@@ -53,19 +64,19 @@ internal static class Yard
         {
             var (s, c) = MathF.SinCos(turn); Vector3 Q(float x, float z, float up) => P(bx + x * c + z * s, bz - x * s + z * c, up); int rows = (int)(wide / .6f); n += 1000; uint own = (uint)n;
             float High(float x, float z) { float edge = Math.Clamp((wide / 2 - Abs(x)) * 5, 0, 1) * Math.Clamp((long_ / 2 - Abs(z)) * 5, 0, 1), row = Sin((x / .6f - .25f) * Tau) * .5f + .5f; return -.05f + edge * (.09f + .13f * Pow(row, .7f) + .018f * Maker.Wave(x * 9, z * 9, own)); }
-            m.Sheet(Looks.Loam, (u, v) => { float x = (u - .5f) * wide, z = (v - .5f) * long_; return Q(x, z, High(x, z)); }, rows * 10, 40, Vector3.UnitY, (u, v) => new(u * wide, v * long_), (u, v) => new(earth * (.72f + .5f * Math.Clamp(High((u - .5f) * wide, (v - .5f) * long_) * 4, 0, 1)), 1));
+            m.Sheet(Looks.Loam, (u, v) => { float x = (u - .5f) * wide, z = (v - .5f) * long_; return Q(x, z, High(x, z)); }, rows * 7, 24, Vector3.UnitY, (u, v) => new(u * wide, v * long_), (u, v) => new(earth * (.72f + .5f * Math.Clamp(High((u - .5f) * wide, (v - .5f) * long_) * 4, 0, 1)), 1));
             for (int r = 0; r < rows; r++) for (float z = -long_ / 2 + .3f; z < long_ / 2 - .2f; z += .17f)
             {
                 n++; float x = -wide / 2 + .3f + r * .6f, high = .42f + .16f * Dice(n); x += .02f * (Dice(n + 3) - .5f); if (r == rows - 1 && z > long_ / 2 - 1.1f) continue; var foot = Q(x, z, High(x, z) - .02f); var green = Vector3.Lerp(new(.13f, .34f, .20f), new(.24f, .46f, .30f), Dice(n + 1));
-                fine.Tube(Looks.Clean, [foot, foot + new Vector3(0, .13f, 0)], _ => .010f, new Vector3(1.0f, 1.02f, .84f), 5);
-                for (int k = 0; k < 3; k++) { float a = Dice(n + 5) * 3 + k * 2.1f + .5f * Dice(n + k), lean = .10f + .10f * Dice(n + k + 7), h = high * (1 - .13f * k); var way = new Vector3(Cos(a), 0, Sin(a)) * lean; bool bent = Dice(n + k + 11) > .7f; var from = foot + new Vector3(0, .11f, 0); fine.Tube(Looks.Clean, [from, from + way * .45f + new Vector3(0, h * .55f, 0), from + way * (bent ? 1.5f : 1) + new Vector3(0, h * (bent ? .72f : 1), 0)], t => .0085f * (1 - .82f * t * t), green * (1 - .1f * k), 3); }
+fine.Tube(Looks.Clean, [foot, foot + new Vector3(0, .13f, 0)], _ => .010f, new Vector3(1.0f, 1.02f, .84f), 3);
+                for (int k = 0; k < 3; k++) { float a = Dice(n + 5) * 3 + k * 2.1f + .5f * Dice(n + k), lean = .10f + .10f * Dice(n + k + 7), h = high * (1 - .13f * k); var way = new Vector3(Cos(a), 0, Sin(a)) * lean; bool bent = Dice(n + k + 11) > .7f; var from = foot + new Vector3(0, .11f, 0); var mid = from + way * .45f + new Vector3(0, h * .55f, 0); var tip = from + way * (bent ? 1.5f : 1) + new Vector3(0, h * (bent ? .72f : 1), 0); var flat = new Vector3(-Sin(a), 0, Cos(a)) * .011f; var tone = new Vector4(green * (1 - .1f * k), 1); Vector2 q = default; fine.Quad(Looks.Leafy, from - flat, from + flat, mid + flat * .9f, mid - flat * .9f, -way, tone * Blade, q, q, q, q); fine.Quad(Looks.Leafy, mid - flat * .9f, mid + flat * .9f, tip + flat * .1f, tip - flat * .1f, -way, tone * Blade, q, q, q, q); }
             }
             // A fence as high as a knee, tied at each crossing. It keeps nothing out.
             float X = wide / 2 + .35f, Z = long_ / 2 + .35f; Vector2[] round = [new(-X, -Z), new(X, -Z), new(X, Z), new(.5f, Z), new(-.5f, Z), new(-X, Z)];
             for (int i = 0; i < round.Length; i++)
             {
-                if (i == 3) continue; var a = round[i]; var b = round[(i + 1) % round.Length]; int posts = Math.Max(1, (int)(Vector2.Distance(a, b) / .85f)); foreach (float up in (float[])[.20f, .44f]) m.Bamboo(Looks.Bamboo, Q(a.X, a.Y, up), Q(b.X, b.Y, up), .012f, null, 6);
-                for (int k = 0; k <= posts; k++) { var p = Vector2.Lerp(a, b, k / (float)posts); m.Bamboo(Looks.Bamboo, Q(p.X, p.Y, -.05f), Q(p.X, p.Y, .55f), .015f, null, 6); foreach (float up in (float[])[.20f, .44f]) fine.Turned(Looks.Rope, Q(p.X, p.Y, up), [new(.016f, -.012f), new(.025f, -.006f), new(.025f, .006f), new(.016f, .012f)], null, 7); }
+                if (i == 3) continue; var a = round[i]; var b = round[(i + 1) % round.Length]; int posts = Math.Max(1, (int)(Vector2.Distance(a, b) / .85f)); foreach (float up in (float[])[.20f, .44f]) Plain.Pole(m, Q(a.X, a.Y, up), Q(b.X, b.Y, up), .012f);
+                for (int k = 0; k <= posts; k++) { var p = Vector2.Lerp(a, b, k / (float)posts); Plain.Pole(m, Q(p.X, p.Y, -.05f), Q(p.X, p.Y, .55f), .015f); foreach (float up in (float[])[.20f, .44f]) fine.Turned(Looks.Rope, Q(p.X, p.Y, up), [new(.016f, -.012f), new(.025f, -.006f), new(.025f, .006f), new(.016f, .012f)], null, 7); }
             }
         }
     }
@@ -140,7 +151,7 @@ internal static class Yard
         m.Lash(Looks.Rope, new(0, 1.16f, 0), Vector3.UnitY, .05f, .018f, 3); m.Lash(Looks.Rope, new(0, .70f, 0), Vector3.UnitY, .725f, .016f, 2); if (m.Coarse) return;
         // A straw rope between the posts, with strips of paper. Each year a new one was hung over the old ones.
         for (int side = 0; side < 4; side++) { float a = side * PI / 2; var o = new Vector3(Sin(a), 0, Cos(a)); var s = new Vector3(Cos(a), 0, -Sin(a)); var l = o * (w + .09f); for (int k = 0; k < 3; k++) m.Cord(Looks.Rope, .020f - .004f * k, l - s * w + new Vector3(0, 1.98f - .05f * k, 0), l + new Vector3(0, 1.80f - .10f * k, 0) + o * .02f * k, l + s * w + new Vector3(0, 1.98f - .05f * k, 0)); foreach (float q in (float[])[-.62f, 0, .62f]) Put(fine, l + s * q + o * .035f + new Vector3(0, 1.80f + .15f * q * q, 0), a, Strip3); }
-    }, 3.2f) { Plain = 24 };
+    }, 3.2f) { Plain = 13 };
     private static void Strip3(Maker m) => Strip(m, .34f);
 
     /// <summary>The bowls of all who ate, washed and turned over. There are forty three on the boards, and a ring in the dust where the last one stood.</summary>
@@ -157,12 +168,12 @@ internal static class Yard
     /// <summary>Raked sand round the kettle, ring in ring, and the stones that lead from it to every door.</summary>
     public static void Ground_(Maker m, Dwelling[] houses)
     {
-        const int Around = 150, Rings = 54; float Edge(float a) => Out + .12f * Sin(a * 3 + 1) + .07f * Sin(a * 7);
+        const int Around = 100, Rings = 54; float Edge(float a) => Out + .12f * Sin(a * 3 + 1) + .07f * Sin(a * 7);
         (Vector3 At, float Slope) Sand(float a, float q) { float r = float.Lerp(.9f, Edge(a), q), ridge = r * 38 + .35f * Sin(a * 2 + r), fade = Math.Clamp((r - In) * 3, 0, 1) * Math.Clamp((1 - q) * 14, 0, 1); return (P(Kettle.X + Cos(a) * r, Kettle.Y + Sin(a) * r, .034f + .007f * Sin(ridge) * fade - .05f * Pow(q, 30)), Cos(ridge) * fade * .42f); }
         m.Sheet(Looks.Loam, (u, v) => Sand(u * Tau, v).At, Around, Rings, Vector3.UnitY, (u, v) => { float r = float.Lerp(.9f, Out, v); return new(Cos(u * Tau) * r, Sin(u * Tau) * r); }, (u, v) => new(new Vector3(2.15f, 2.05f, 1.92f) * (.90f + .10f * Maker.Wave(Cos(u * Tau) * v * 9, Sin(u * Tau) * v * 9, 1301)), 1), (u, v, _) => { float a = u * Tau, s = Sand(a, v).Slope; return Vector3.Normalize(new(-Cos(a) * s, 1, -Sin(a) * s)); });
         for (int i = 0; i < 74; i++) { float a = i * Tau / 74, r = Edge(a) + .02f; if (houses.Any(h => Vector2.Distance(Way(h, 0), new(Kettle.X + Cos(a) * r, Kettle.Y + Sin(a) * r)) < .55f)) continue; m.Slab(Looks.Field, P(Kettle.X + Cos(a) * r, Kettle.Y + Sin(a) * r, .045f), new(.30f + .10f * Dice(i + 400), .20f, .22f + .06f * Dice(i + 440)), -a + PI / 2 + .3f * (Dice(i + 480) - .5f), new(1.05f, 1.04f, 1.0f), 2.8f, null, 14); }
         // Each stone is hollow where the foot lands, and it is always the same foot.
-        int k = 0; foreach (var h in houses) { float l = Long(h); int n = (int)(l / .74f); for (int i = 0; i <= n; i++) { k++; float side = (i % 2 * 2 - 1) * .11f; var p = Way(h, i / (float)n); var on = (Way(h, 1) - Way(h, 0)) / l; p += new Vector2(-on.Y, on.X) * side; m.Slab(Looks.Granite, P(p.X, p.Y, .012f), new(.56f + .12f * Dice(k + 500), .15f, .46f + .08f * Dice(k + 540)), -Atan2(on.Y, on.X) + PI / 2 + .3f * (Dice(k + 580) - .5f), new Vector3(1.04f, 1.03f, 1.0f) * (.85f + .25f * Dice(k + 620)), 4.2f, q => .10f * Exp(-Pow((q.X - .1f) * 2.2f, 2) - Pow(q.Z * 1.6f, 2)), 14); } }
+        int k = 0; foreach (var h in houses) { float l = Long(h); int n = (int)(l / .74f); for (int i = 0; i <= n; i++) { k++; float side = (i % 2 * 2 - 1) * .11f; var p = Way(h, i / (float)n); var on = (Way(h, 1) - Way(h, 0)) / l; p += new Vector2(-on.Y, on.X) * side; m.Slab(Looks.Granite, P(p.X, p.Y, .012f), new(.56f + .12f * Dice(k + 500), .15f, .46f + .08f * Dice(k + 540)), -Atan2(on.Y, on.X) + PI / 2 + .3f * (Dice(k + 580) - .5f), new Vector3(1.04f, 1.03f, 1.0f) * (.85f + .25f * Dice(k + 620)), 4.2f, q => .10f * Exp(-Pow((q.X - .1f) * 2.2f, 2) - Pow(q.Z * 1.6f, 2)), 11); } }
     }
     /// <summary>The way from the edge of the sand to the step of a house: 0 at the kettle.</summary>
     private static Vector2 Way(Dwelling h, float t) { var to = Door(h); var way = Vector2.Normalize(to - Kettle); return Vector2.Lerp(Kettle + way * (Out + .3f), to, t); }
@@ -180,7 +191,7 @@ internal static class Yard
         }
     }
     /// <summary>A flat basket for carrying them away.</summary>
-    public static readonly House Stub = new("tokowa-basket", (m, _, _) => Basket(m, .24f, .16f), .5f) { Plain = 9 };
+    public static readonly House Stub = new("tokowa-basket", (m, _, _) => Plain.Basket(m, .24f, .16f), .5f);
     public static void Baskets(Canvas canvas) { for (int i = 0; i < Heaps.Length; i++) { var (x, z, r) = Heaps[i]; var at = On(x - r * 1.25f, z + .3f, .02f); if (Vector3.Distance(canvas.Eye, at) < 45) Stub.Draw(canvas, Matrix4x4.CreateRotationY(i) * Matrix4x4.CreateTranslation(at), RenderPass.Color, copy: i); } }
 
     // ---------------------------------------------------------------- what came in the night
@@ -206,7 +217,7 @@ internal static class Yard
     {
         for (int i = 0; i < 5; i++) m.Timber(Looks.Floor, new(-2.1f, Seat - .02f, -.40f + i * .20f), new(2.1f, Seat - .02f, -.40f + i * .20f), .195f, .04f, Vector3.UnitZ, new(1.0f, .88f, .76f), .002f); foreach (float x in (float[])[-1.85f, 0, 1.85f]) { m.Timber(Looks.Cedar, new(x, Seat - .09f, -.46f), new(x, Seat - .09f, .46f), .09f, .10f, Vector3.UnitX, new(.62f, .56f, .5f), .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(x, -.06f, s * .38f), new(x, Seat - .1f, s * .38f), .09f, .09f, null, new(.62f, .56f, .5f), .003f); }
         if (m.Coarse) return; for (int i = 0; i < 3; i++) { float x = -1.45f + i * 1.05f; Put(m, new(x, Seat, -.05f), i, Things.Seat); Put(fine, new(x + .30f, Seat, .30f), i, q => Bowl(q, Looks.Celadon, .036f, .062f)); }
-        Put(m, new(1.62f, Seat, .02f), .2f, Things.Lamp); foreach (int s in (int[])[0, 1]) Put(m, new(1.95f, .0f, .62f + .25f * s), s, q => Tub(q, .17f, .24f, true, .7f));
+        Put(m, new(1.62f, Seat, .02f), .2f, Things.Lamp); foreach (int s in (int[])[0, 1]) Put(m, new(1.95f, .0f, .62f + .25f * s), s, q => Plain.Tub(q, .17f, .24f, .7f));
     }, 2.6f) { Plain = 20 };
     public static Vector3 Sits(int i, out Vector3 ahead) { var (s, c) = MathF.SinCos(Watch); ahead = new(s, 0, c); float x = -1.45f + i * 1.05f; var p = Bench + new Vector2(x * c - .05f * s, -x * s - .05f * c); return On(Bench.X, Bench.Y, Seat + .035f) with { X = Isle.Of("tokowa").At.X + p.X, Z = Isle.Of("tokowa").At.Z + p.Y }; }
     public static Matrix4x4 BenchAt => Matrix4x4.CreateRotationY(Watch) * Matrix4x4.CreateTranslation(On(Bench.X, Bench.Y));
