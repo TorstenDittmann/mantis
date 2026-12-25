@@ -127,6 +127,18 @@
         ]
       }
     },
+    "arms_charge": {
+      "source": "arms/charge.glsl",
+      "defines": [
+        "CHARGE"
+      ]
+    },
+    "arms_cord": {
+      "source": "arms/charge.glsl",
+      "defines": [
+        "CORD"
+      ]
+    },
     "arms_mark": {
       "source": "arms/mark.glsl"
     }

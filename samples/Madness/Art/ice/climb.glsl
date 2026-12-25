@@ -2,7 +2,7 @@
 //   instance.x  1 for the wall, 0 for holes and chips, which bring a colour of their own
 //   marks    R how rotten, G and B two sets of cracks, A bands of white ice, over the whole wall
 //   within   broken planes, clouds of air, cups of melting, bubbles, see FloeShape.Inside
-//   span.xy  metres of the wall
+//   span.xy  metres of the wall    span.z  metres from the top in which most of the daylight is lost, 0 for a wall in the open
 void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), p = i.position; s.metallic = 0.;
     if (i.instance.x < .5) { float dust = textureLod(within, i.uv * 9., 0.).g; s.baseColor = i.color.rgb * (.82 + .3 * dust); s.normal = n; s.roughness = .55; s.alpha = 1.; s.occlusion = 1.; return; }
@@ -32,4 +32,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = ice; s.roughness = mix(mix(.10, .30, band), .82, bad); s.specular = .5; s.occlusion = 1.; s.alpha = 1.;
     // Light that went in at the top and comes out here.
     s.emissive = (sunshine.rgb * sunward.w * .06 + skylight.rgb * .10) * seen * vec3(.35, .85, 1.) * (1. - milky * .8);
+    if (span.z > 0.) { float day = exp(-max(span.y - uv.y, 0.) / span.z); s.baseColor *= mix(vec3(.16, .26, .36), vec3(1.), day); s.occlusion = mix(.35, 1., day); }
 }
