@@ -139,7 +139,7 @@ internal sealed class Otama : Hunt
         yield return () => { if (n.Meal.Now == Meal.Does.Stands) she.Look = w.Hunter.Feet; if (Far(she.Feet, w.Hunter.Feet) < 5 && MathF.Abs(she.Feet.Y - w.Hunter.Feet.Y) < 1.2f && n.Said == 0) { n.Said = 1; w.Speak(Hello(w), 330); } if (Far(head.Feet, w.Hunter.Feet) < 6) head.Look = w.Hunter.Feet; return n.Choice >= 0; };
         string end = n.Choice switch { 0 => "told", 1 => "quiet", 2 => "named", _ => "wind" }; int t = 0;
         // Whoever says it hears a cup break, and nothing else for a while.
-        if (end == "told") { n.Meal.Break(w); yield return () => { she.Look = she.Feet + Scale(Out, .8f); return ++t > 330; }; she.Look = w.Hunter.Feet; w.Speak("“Is that why I know about the headman?”", 320); }
+        if (end == "told") { n.Meal.Break(w); yield return () => { she.Look = Meal.Fell - new Vector3(0, .3f, 0); return ++t > 330; }; she.Look = w.Hunter.Feet; w.Speak("“Is that why I know about the headman?”", 320); }
         else if (end == "quiet") w.Speak("“You look at me as if I had something on my face.”", 300);
         else { bool her = end == "named"; Town.Pay(w, 30); w.Speak(her ? "“Otama,” he reads. “She knows a great deal, that woman.”" : "“The wind,” he reads, and pays. The wind cannot complain.", 340); }
         w.Facts["otama"] = end; t = 0; yield return () => { if (++t == 230) n.Meal.End(); return t > 260 && n.Meal.Over || t > 2400; }; if (end is "told" or "quiet") w.Friends++; w.Finish(Verdict.None);
