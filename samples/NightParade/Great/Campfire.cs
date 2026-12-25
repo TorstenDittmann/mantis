@@ -41,6 +41,8 @@ internal static class Campfire
         var hole = Ground.On(Valley.Cave); if (Vector3.Distance(canvas.Eye, hole) < 160) for (int i = 0; i < Roof.Length; i++) { var r = Roof[i]; Instance[] lies = [new(Matrix4x4.CreateRotationZ(r.Lean) * Matrix4x4.CreateRotationY(r.Turn) * Matrix4x4.CreateTranslation(hole + r.At), Vector4.One)]; canvas.Scene.Batches.Add(new(r.Shape, lies) { Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(Shades[i], lies) { Passes = RenderPass.Shadow }); }
         Litter.Older(canvas);
         var at = Ground.On(ProjectGame.Embers, .02f); if (Vector3.Distance(canvas.Eye, at) > 90) return; bool kicked = game.Ape.Dark || game.Ape.Turned;
+        // Struck apart, the logs fly for half a second. While you blow on the embers they come together again.
+        float since = game.Ape.Doused is { } hit ? (game.Tick - hit.Tick + canvas.Blend) / 60 : 9, apart = !kicked || game.Fire ? 0 : 1 - Grain.Smooth(.1f, .9f, game.Kindled / (float)ProjectGame.Kindles);
         canvas.Scene.Batches.Add(new(Bed, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]));
         for (int i = 0; i < 9; i++)
         {
@@ -50,12 +52,35 @@ internal static class Campfire
         for (int i = 0; i < 5; i++)
         {
             float D(int n) => SeededNoise.At(i, 80 + n) - .5f; float a = i * Tau / 5 + .5f * D(1); Matrix4x4 place;
-            // Standing together they lean on each other. Kicked apart they lie on the ground, and one lies far off.
-            if (!kicked || i is 1 or 3) place = Matrix4x4.CreateRotationZ(-.42f + .1f * D(2)) * Matrix4x4.CreateRotationY(-a) * Matrix4x4.CreateTranslation(at + new Vector3(.07f * Cos(a), .34f + .05f * D(3), .07f * Sin(a)));
-            else { float far = .5f + 1.1f * (D(4) + .5f); place = Matrix4x4.CreateRotationX(i * 2) * Matrix4x4.CreateRotationY(-a + 1.4f * D(5)) * Matrix4x4.CreateTranslation(Ground.On(at + new Vector3(far * Cos(a), 0, far * Sin(a)), .07f)); }
+            // Standing together they lean on each other. Struck apart they lie on the ground, and one lies far off.
+            var stands = at + new Vector3(.07f * Cos(a), .34f + .05f * D(3), .07f * Sin(a)); place = Matrix4x4.CreateRotationZ(-.42f + .1f * D(2)) * Matrix4x4.CreateRotationY(-a) * Matrix4x4.CreateTranslation(stands);
+            if (apart > 0 && i is not (1 or 3))
+            {
+                float far = .5f + 1.1f * (D(4) + .5f), t = Min(1, since / (.42f + .22f * far)) * apart, turn = i * 2 + (1 - t) * (4 + 5 * D(6)); var lies = Ground.On(at + new Vector3(far * Cos(a), 0, far * Sin(a)), .07f);
+                place = Matrix4x4.CreateRotationX(turn) * Matrix4x4.CreateRotationZ(-.42f * (1 - t) + 1.3f * D(7) * 4 * t * (1 - t)) * Matrix4x4.CreateRotationY(-a + 1.4f * D(5) * t) * Matrix4x4.CreateTranslation(Vector3.Lerp(stands, lies, t) + new Vector3(0, (.35f + .5f * far) * 4 * t * (1 - t) * (since < 2 ? 1 : .12f), 0));
+            }
             canvas.Scene.Batches.Add(new(Logs[i], [new(place, Vector4.One)]));
         }
-        if (!game.Fire) return;
+        if (!game.Fire) { if (game.Ape.Doused is { } blow) Bursts(canvas, at, blow.Way, (game.Tick - blow.Tick + canvas.Blend) / 60); return; }
         foreach (var burns in _fire ??= [new(EffectLibrary.Flames(.52f), 13, at + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Embers(.34f), 7, at + new Vector3(0, .16f, 0), 0)]) { burns.Advance(canvas.Time); burns.Draw(canvas.Scene); }
+    }
+
+    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(7.5f, 3.1f, .7f)));
+
+    // What was burning goes up at once: sparks on arcs of their own, more to the side the blow went to, and a cloud of ash that takes the light with it.
+    private static void Bursts(Canvas canvas, Vector3 at, Vector3 way, float t)
+    {
+        if (t > 3.2f) return;
+        var all = new List<Instance>(); const float air = 1.9f, down = 1.5f;
+        for (int i = 0; i < 260; i++)
+        {
+            float D(int n) => SeededNoise.At(i, 120 + n); float life = .5f + 2.4f * D(1) * D(1); if (t > life) continue;
+            float a = Tau * D(2), out_ = .6f + 2.6f * D(3); var speed = new Vector3(Cos(a) * out_, 2.2f + 6.5f * D(4), Sin(a) * out_) + way * (2.6f * D(5)); var from = at + new Vector3(.3f * Cos(a), .15f, .3f * Sin(a));
+            Vector3 At(float s) => from + speed * ((1 - Exp(-air * s)) / air) - Vector3.UnitY * (down * s * s) + new Vector3(Sin(s * 5 + i), 0, Cos(s * 4 + i * 2)) * (.10f * s);
+            var p = At(t); var q = At(Max(0, t - .030f)); var d = p - q; float l = d.Length(); if (l < .001f || p.Y < Ground.Height(p.X, p.Z)) continue;
+            float thin = (.0016f + .0075f * D(6) * D(6) * D(6)) * (1 - t / life) + .0008f; all.Add(new(Matrix4x4.CreateScale(thin, Max(l, thin * 1.6f), thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((p + q) / 2), Vector4.One));
+        }
+        if (all.Count > 0) canvas.Scene.Batches.Add(new(Spark, [.. all]) { Passes = RenderPass.Color });
+        float glow = Exp(-t * 3.2f); if (glow > .01f) canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .5f + t, 0), new Vector3(1, .42f, .12f) * (3.2f * glow), 11) with { Scatter = .4f });
     }
 }

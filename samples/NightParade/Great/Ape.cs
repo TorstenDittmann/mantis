@@ -36,6 +36,8 @@ internal sealed class Stone
 {
     public Vector3 At, Before, Speed;
     public bool Returned, Spent;
+    /// <summary>It is meant for your fire and not for you.</summary>
+    public bool AtFire;
     public int Age;
     /// <summary>Which of the three shapes it has.</summary>
     public int Kind;
@@ -72,6 +74,7 @@ internal sealed partial class Ape : Foe
     private readonly ProjectGame _game;
     private readonly Nature _nature;
     private readonly SeededRandom _random;
+    private bool _through;
     private Vector3 _right, _left, _leapFrom, _leapTo, _perch;
     private float _side = 1, _speed;
     private int _wait, _combo, _evades, _until, _thrown, _steady, _wedged;
@@ -320,13 +323,13 @@ internal sealed partial class Ape : Foe
 
     private void Land1(Answer answer) { if (answer == Answer.Hit) _landed = true; }
 
-    private void Hurl(float force)
+    private void Hurl(float force, Vector3? at = null)
     {
         var from = Hand(true);
-        var aim = Hunter.Feet + new Vector3(0, 1.25f, 0) - from;
+        var aim = (at ?? Hunter.Feet + new Vector3(0, 1.25f, 0)) - from;
         float ticks = MathF.Max(18, Length(aim) / (17 * force) * 60);
         // Where it falls to is where the hunter stood when it let go.
-        Stones.Add(new() { Kind = Blows % 3, At = from, Before = from, Speed = new(aim.X / ticks, aim.Y / ticks + Gravity * ticks / 2, aim.Z / ticks) });
+        Stones.Add(new() { AtFire = at != null, Kind = Blows % 3, At = from, Before = from, Speed = new(aim.X / ticks, aim.Y / ticks + Gravity * ticks / 2, aim.Z / ticks) });
         _game.Cue("swing", from, 1.3f);
     }
 
@@ -334,7 +337,7 @@ internal sealed partial class Ape : Foe
     {
         (s.Before, s.At) = (s.At, s.At + s.Speed);
         s.Speed.Y -= Gravity;
-        if (++s.Age > 240 || s.At.Y < Ground.Height(s.At.X, s.At.Z)) { s.Spent = true; Cracks(s); _game.Cue("stone", s.At); return; }
+        if (++s.Age > 240 || s.At.Y < Ground.Height(s.At.X, s.At.Z)) { s.Spent = true; Cracks(s); _game.Cue("stone", s.At); if (s.AtFire && !s.Returned && _game.Fire) { Douse(s.Speed); (_moves, _sit) = (0, Ticks + 90); } return; }
         if (s.Returned)
         {
             if (Mood is Mood.Gone or Mood.Dead or Mood.Kneel || Length(s.At - Heart) > 1.3f) return;
@@ -390,7 +393,15 @@ internal sealed partial class Ape : Foe
 
     private void Climb()
     {
-        if (Ticks < 16) { Face(Unit(Flat(_perch - Feet)), .16f); return; }
+        var goal = _through ? Ground.On(ProjectGame.Embers) : _perch;
+        if (Ticks < 16) { Face(Unit(Flat(goal - Feet)), .16f); return; }
+        if (_through)
+        {
+            // One bound into the middle of your fire, and from there up. What burned lies where its foot sent it.
+            float leg = MathF.Min(1, (Ticks - 16) / MathF.Max(14, 3.2f * Far(_leapFrom, goal))); Feet = Ground.On(Mix(_leapFrom, goal, leg)); Lift = 4 * 1.1f * leg * (1 - leg); Face(Unit(Flat(goal - _leapFrom)), .2f);
+            if (leg < 1) return;
+            _through = false; Douse(_perch - goal); _game.Quake(Feet, .6f); _leapFrom = Feet; Ticks = 12; return;
+        }
         float s = MathF.Min(1, (Ticks - 16) / MathF.Max(38, 2.4f * Far(_leapFrom, _perch)));
         var at = Mix(_leapFrom, _perch, s);
         Feet = at with { Y = Ground.Height(at.X, at.Z) };
