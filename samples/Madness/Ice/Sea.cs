@@ -65,7 +65,7 @@ internal sealed class Sea : Place
         // The same sea is laid again when the chapter is rehearsed or begins anew.
         (_level, _rigid, Press, Wave, Surf, _until) = (level, level.Rigid, 0, float.NaN, false, 0); Floes.Clear(); Boats.Clear(); _crests.Clear();
         var bed = new WaterBed(new(-320, -140), 640, level.Ground!.Height, 321);
-        Water = new(0, new WaterWaves(new(.25f, -1), 19, .22f, choppiness: .4f), bed) { Ripples = new(192, .25f) { WaveSpeed = 3.4f, Fade = 6 } };
+        Water = new(0, new WaterWaves(new(.25f, -1), 19, .22f, choppiness: .4f), bed) { Ripples = new(192, .25f) { WaveSpeed = 4.4f, Fade = 6 } };
         Floats = new(_rigid, Water) { Drag = 1 }; Freeze();
     }
 
@@ -73,7 +73,9 @@ internal sealed class Sea : Place
     private void Freeze()
     {
         const float cell = 12.5f; const uint seed = 77; var cells = new Dictionary<(int, int), Vector2>();
-        Vector2 Seed(int i, int j) { if (!cells.TryGetValue((i, j), out var p)) cells[(i, j)] = p = new((i + .12f + .76f * SeededNoise.At(i, j, 0, seed)) * cell, (j + .12f + .76f * SeededNoise.At(i, j, 1, seed)) * cell); return p; }
+        Vector2 Seed(int i, int j) { if (!cells.TryGetValue((i, j), out var p)) cells[(i, j)] = p = Aside(new((i + .12f + .76f * SeededNoise.At(i, j, 0, seed)) * cell, (j + .12f + .76f * SeededNoise.At(i, j, 1, seed)) * cell)); return p; }
+        // Along the channel no cell lies in the way. Those that would are its banks.
+        static Vector2 Aside(Vector2 p) { var (far, half, along) = South.Find(p.X, p.Y); if (along is < 2.6f or > 5.2f || far > half + 3.2f) return p; var at = South.At(along); var off = p - new Vector2(at.X, at.Z); return new Vector2(at.X, at.Z) + (off.X < 0 ? -1 : 1) * new Vector2(half + 3.2f, 0); }
         for (int j = -3; j < 26; j++) for (int i = -12; i < 12; i++)
         {
             var middle = Seed(i, j); var (far, half, along) = South.Find(middle.X, middle.Y); float loose = SeededNoise.At(i, j, 2, seed), open = SeededNoise.Value(middle / 60, 31);
@@ -205,7 +207,7 @@ internal sealed class Sea : Place
     private readonly List<float> _crests = []; private int _until; public const float Shore = -32, Rises = 14, Runs = 4.6f;
     private void Break(World world)
     {
-        if (Surf && world.Tick >= _until) { _until = world.Tick + 400; _crests.Add(Rises); }
+        if (Surf && world.Tick >= _until) { _until = world.Tick + 330; _crests.Add(Rises); }
         for (int i = _crests.Count - 1; i >= 0; i--)
         {
             float was = _crests[i], z = _crests[i] = was - Runs * World.Dt, steep = South.Smooth(Rises, -14, z), focus = Water.Ripples!.Focus.X; if (world.Tick % 2 == 0) for (int k = -6; k <= 6; k++) Water.Ripples.Splash(new(focus + k * 4.4f, z), 2.6f, -.20f * steep);

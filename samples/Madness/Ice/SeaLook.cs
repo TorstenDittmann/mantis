@@ -8,7 +8,7 @@ namespace MantisProject;
 internal sealed class SeaLook(Sea sea)
 {
     private WaterGeometry? _water; private readonly Mesh[] _far = new Mesh[10]; private readonly Instance[][] _pack = new Instance[10][];
-    private readonly Mesh[] _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below, _bed, _eye;
+    private readonly Mesh[] _plates = new Mesh[4], _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below, _bed, _eye;
 
     public IEnumerable<float> Load(World world)
     {
@@ -19,7 +19,7 @@ internal sealed class SeaLook(Sea sea)
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
             var one = new Shape(); FloeShape.Add(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Floe); one = new(); FloeShape.Speck(one, rim, 1.2f, (uint)k + 7); _far[k + 5] = one.Build(Looks.Floe); (_pack[k], _pack[k + 5]) = Pack(k); yield return .3f + .02f * k;
         }
-        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe); yield return .4f + .02f * k; }
+        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 53 + 8, 3, new(k == 0 ? .1f : .4f, k == 0 ? .5f : .2f, .4f, 1), .035f); _plates[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe); yield return .4f + .02f * k; }
         // Brash lies where floes grind on each other.
         for (int j = 0; j < 460; j++)
         {
@@ -30,7 +30,7 @@ internal sealed class SeaLook(Sea sea)
                 var at = new Vector3(x, 0, z); float gap = 99; foreach (var floe in sea.Floes) gap = MathF.Min(gap, Sea.Gap(floe, at)); if (gap is < .05f or > 1.6f) continue; float s = SeededNoise.At(i, j, 4, 91); _brash.Add((at, .16f + .75f * s * s * MathF.Min(1, gap), SeededNoise.At(i, j, 5, 91) * MathF.Tau, (int)(SeededNoise.At(i, j, 6, 91) * 4)));
             }
         }
-        yield return .58f;
+        yield return .58f; (_swell, _foam) = Breaker(); yield return .59f;
         var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
@@ -38,7 +38,28 @@ internal sealed class SeaLook(Sea sea)
 
     private sealed class Cake(Floe floe) { public readonly Floe Floe = floe; public readonly Mesh?[] Made = new Mesh?[3]; public Task<Mesh>? Soon;
         /// <summary>What was ground off its edge and swims around it: where on the floe's own plane, how large, which way round.</summary>
-        public readonly (Vector2 At, float Size, float Turn, int Kind)[] Crumbs = Crumble(floe); }
+        public readonly (Vector2 At, float Size, float Turn, int Kind)[] Crumbs = Crumble(floe);
+        /// <summary>Plates that the pressure has set on end along the channel, on the floe's own plane.</summary>
+        public readonly (Matrix4x4 At, int Kind)[] Plates = Heave(floe); }
+    private static (Matrix4x4, int)[] Heave(Floe floe)
+    {
+        var rim = floe.Rim; var list = new List<(Matrix4x4, int)>(); int seed = (int)(floe.Seed % 99991); if (floe.Flat) return []; var middle = Vector2.Zero; foreach (var p in rim) middle += p / rim.Length;
+        for (int i = 0; i < rim.Length; i++)
+        {
+            Vector2 a = rim[i], b = rim[(i + 1) % rim.Length]; float length = Vector2.Distance(a, b); if (length < .3f) continue; var way = (b - a) / length; var into = new Vector2(-way.Y, way.X); if (Vector2.Dot(into, middle - (a + b) / 2) < 0) into = -into;
+            for (float t = .3f; t < length; t += .62f)
+            {
+                var edge = a + way * t; var (far, half, along) = South.Find(floe.Home.X + edge.X, floe.Home.Y + edge.Y); float share = South.Smooth(2.75f, 3.1f, along) * South.Smooth(5.15f, 4.75f, along); if (share <= 0 || far > half + 1.3f) continue;
+                for (int row = 0; row < 3; row++)
+                {
+                    int k = i * 977 + (int)(t * 10) * 7 + row * 31; float R(int n) => SeededNoise.At(k, n, seed, 96); if (R(1) > .8f) continue; float high = share * (row == 0 ? .5f + .7f * R(2) : 1.1f + 1.7f * R(2) * R(2) + .5f * row * R(3)), size = high * (.8f + .5f * R(4)); var p = edge + into * (.55f + row * .95f + .4f * R(5)) + way * (R(6) - .5f) * .5f; if (!Within(rim, p, .25f)) continue;
+                    float yaw = MathF.Atan2(-way.Y, way.X) + (R(7) - .5f) * 1.5f, lean = (row == 0 ? .5f : .95f) + .5f * (R(8) - .5f); list.Add((Matrix4x4.CreateScale(size * 1.5f, size * .62f, size * 1.25f) * Matrix4x4.CreateRotationX(lean * (R(9) < .7f ? 1 : -1)) * Matrix4x4.CreateRotationZ((R(10) - .5f) * .6f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(p.X, floe.Thick / 2 + high * .22f, p.Y), (int)(R(11) * 4)));
+                }
+            }
+        }
+        return [.. list];
+    }
+    private static bool Within(Vector2[] rim, Vector2 p, float by) { int side = 0; for (int i = 0; i < rim.Length; i++) { Vector2 a = rim[i], d = rim[(i + 1) % rim.Length] - a; float off = ((p.X - a.X) * d.Y - (p.Y - a.Y) * d.X) / MathF.Max(.001f, d.Length()); if (MathF.Abs(off) < by) return false; int now = MathF.Sign(off); if (side != 0 && now != side) return false; side = now; } return true; }
     private static (Vector2, float, float, int)[] Crumble(Floe floe)
     {
         var rim = floe.Rim; var list = new List<(Vector2, float, float, int)>(); int seed = (int)(floe.Seed % 99991); float all = 0; for (int i = 0; i < rim.Length; i++) all += Vector2.Distance(rim[i], rim[(i + 1) % rim.Length]); float s = 0;
@@ -84,6 +105,43 @@ internal sealed class SeaLook(Sea sea)
         return new(whole.Vertices, whole.Indices) { Surface = whole.Surface, Shading = whole.Shading!.With("rift", new Vector4(floe.Split.X, floe.Split.Y + far.X * c + far.Y * s, floe.Split.Z - far.X * s + far.Y * c, floe.Split.W)) };
     }
 
+    // ---- The surf throws its crest back over itself, and stands white on the beach.
+
+    private Mesh? _swell, _foam;
+    // A wave that is about to break, seventy metres wide and one metre high: dark water, and the white that slides down from its lip.
+    private static (Mesh, Mesh) Breaker()
+    {
+        static Vector3 At(float u, float v, float off)
+        {
+            float x = (u - .5f) * 78, high = (.85f + .85f * FloeShape.Murk(new Vector2(x / 9, 3), 3, 98)) * South.Smooth(0, .12f, u) * South.Smooth(1, .88f, u), bow = .9f * MathF.Sin(x / 11) + .5f * MathF.Sin(x / 4.3f + 2), t = v * 2 - 1;
+            // Long behind, steep and a little hollow in front.
+            float y, z; if (t < 0) { z = -t * 5.2f; y = MathF.Pow(1 - South.Smooth(0, 1, -t), 1.25f); } else { z = -(.16f * MathF.Sin(t * 1.7f) + .95f * t * t * t); y = 1 - MathF.Pow(t, 1.7f); }
+            return new(x, y * high - .06f + off * (t < 0 ? 1 : .5f), z * (.6f + .3f * high) + bow - (t > 0 ? off : 0));
+        }
+        float White(float u, float v)
+        {
+            float x = (u - .5f) * 78, t = v * 2 - 1, streak = FloeShape.Murk(new Vector2(x * 2.3f, t * 2.6f), 4, 99, .62f), broken = FloeShape.Murk(new Vector2(x / 6, 9), 2, 100), cut = float.Lerp(.95f, .40f, South.Smooth(-1, -.12f, t)) - .30f * (broken - .5f); float over = streak - cut; return Math.Clamp(over * .7f, -.09f, .06f) + (over > 0 ? .11f * FloeShape.Murk(new Vector2(x * 4, t * 9), 3, 101) : 0);
+        }
+        var swell = new Shape(); swell.Sheet((u, v) => At(u, v, .07f * (FloeShape.Murk(new Vector2(u * 90, v * 14), 3, 102) - .5f)), 560, 40, (u, v) => new(u * 78, v * 5)); var foam = new Shape(); foam.Sheet((u, v) => At(u, v, White(u, v)), 1200, 52, (u, v) => new(u * 78, v * 5));
+        static Mesh Skin(Shape shape, PbrMaterial skin) { var made = shape.Build(Looks.Tar); return new(made.Vertices, made.Indices) { Material = skin }; } return (Skin(swell, new PbrMaterial(new(.085f, .135f, .155f, 1), 0, .34f)), Skin(foam, new PbrMaterial(new(.66f, .71f, .75f, 1), 0, .95f)));
+    }
+    private readonly List<ParticleEmitter> _spray = []; private ParticleEmitter? _shore;
+    private static readonly ParticleEffect Crest = new() { Capacity = 900, Rate = 520, Lifetime = new(.7f, 1.7f), Shape = ParticleShape.Box, ShapeSize = new(36, .12f, .5f), Direction = Vector3.Normalize(new(0, .9f, .45f)), Spread = .5f, Speed = new(.8f, 3.2f), Gravity = new(0, -4.4f, 0), Drag = .8f, Size = new(.5f, 1.5f), SizeCurve = new(.5f, 1, 1.5f, 2.1f), Opacity = new(.9f, .65f, .3f, 0), StartColor = new(.80f, .85f, .90f), EndColor = new(.74f, .80f, .86f), Look = ParticleLook.Puff, SoftDistance = .3f };
+    private static readonly ParticleEffect Beach = Crest with { Rate = 330, ShapeSize = new(60, .15f, 1.2f), Speed = new(.6f, 2.6f), Size = new(.6f, 1.7f) };
+    private void Spray(Scene scene, in Sight sight)
+    {
+        if (!sea.Surf && sea.Crests.Count == 0) { _spray.Clear(); _shore = null; return; }
+        _spray.RemoveAll(s => !sea.Crests.Any(z => MathF.Abs(z - s.Position.Z) < 2)); float x = sight.Eye.X;
+        float ours = sea.Boats.Count > 0 ? sea.Boats[0].At.Z : 0; foreach (float z in sea.Crests)
+        {
+            // Near the boat the water itself rises. Farther off this stands for it, up to the beach.
+            float full = MathF.Max(South.Smooth(5, 11, ours - z), South.Smooth(9, 14, z - ours)) * South.Smooth(10, -8, z) * South.Smooth(Sea.Shore - .5f, Sea.Shore + 5, z); if (full > .02f) { Instance[] here = [new(Matrix4x4.CreateScale(1, full, .4f + .6f * full) * Matrix4x4.CreateTranslation(4, 0, z), Vector4.One)]; scene.Batches.Add(new(_swell!, here) { Passes = RenderPass.Color, Id = "surf" }); scene.Batches.Add(new(_foam!, here) { Passes = RenderPass.Color, Id = "surf_foam" }); }
+            var spray = _spray.Find(s => MathF.Abs(s.Position.Z - z) < 2); if (spray == null) { if (z > 7) continue; _spray.Add(spray = new(Crest, (uint)_spray.Count + 81, new(x, .6f, z), sight.Seconds)); }
+            spray.Position = new(spray.Position.X, .62f, z); spray.Advance(sight.Seconds); spray.Draw(scene);
+        }
+        _shore ??= new(Beach, 91, new(0, .25f, Sea.Shore - 1), sight.Seconds - 1); _shore.Advance(sight.Seconds); _shore.Draw(scene);
+    }
+
     public void Draw(Scene scene, World world, in Sight sight)
     {
         _busy = false; if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
@@ -92,6 +150,9 @@ internal sealed class SeaLook(Sea sea)
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
         _cakes.RemoveAll(c => c.Floe.Gone); if (_cakes.Count != sea.Floes.Count) { var known = _cakes.Select(c => c.Floe).ToHashSet(); foreach (var floe in sea.Floes) if (known.Add(floe)) _cakes.Add(new(floe)); }
         foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe" }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
+        var plates = new List<Instance>[] { [], [], [], [] }; foreach (var cake in _cakes) if (cake.Plates.Length > 0 && Vector3.DistanceSquared(cake.Floe.At, sight.Eye) < 110 * 110) { var pose = cake.Floe.Pose(sight.Blend); foreach (var (at, kind) in cake.Plates) plates[kind].Add(new(at * pose, Loose)); }
+        for (int k = 0; k < 4; k++) if (plates[k].Count > 0) scene.Batches.Add(new(_plates[k], [.. plates[k]]) { Id = "ice_plates" });
+        Spray(scene, sight);
         // Crumbs of ice swim along every edge that is near.
         var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float Level(Vector3 p) { var key = ((int)MathF.Floor(p.X * .8f), (int)MathF.Floor(p.Z * .8f)); if (!levels.TryGetValue(key, out float h)) levels[key] = h = sea.Height(new((key.Item1 + .5f) / .8f, 0, (key.Item2 + .5f) / .8f)); return h; }
         foreach (var cake in _cakes)

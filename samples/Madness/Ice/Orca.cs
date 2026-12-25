@@ -69,7 +69,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
                 if (_floe is { Gone: false } floe) sea.Break(world, floe, target, Yaw, 1.6f); else _boat?.Slam(world, _boat.Out(new(.5f, -.2f, -1.6f)), Vector3.Normalize(new(.35f, 1, 0)), 1.5f);
                 world.Say("breach", Feet, Vector3.UnitY, 1.5f, Id); Dive(); break;
             case Aim.Look when _boat != null:
-                int at = Whaleboat.Side(Prey); float along = Whaleboat.Thwarts[Prey] - .4f;
+                int at = Whaleboat.Side(Prey); float along = Whaleboat.Thwarts[Prey] - 1.7f;
                 if (!_held) { var below = _boat.Out(new(at * 2.3f, 0, along)) with { Y = -4.6f }; Swim(world, below, 6.5f); if (Length(Feet - below) < 1.3f || Age > 420) { _held = true; Age = 0; } break; }
                 // It rises upright with its side to the boat, so that one eye is on the man. Then it sinks as it came.
                 float up_ = South.Smooth(0, 90, Age) * South.Smooth(390, 300, Age); var toward = _boat.At - Feet; double side_ = Math.Atan2(toward.X, -toward.Z) + at * 1.25 - Yaw; side_ -= Math.Round(side_ / Math.Tau) * Math.Tau; Yaw += (float)side_ * .06f; Pitch += (1.38f - Pitch) * .08f; Roll *= .94f; var spot = _boat.Out(new(at * (2.15f + .15f * SinCos(Age * .03f).Sin), 0, along)) with { Y = -4.8f + 2.95f * up_ }; Feet += (spot - Feet) * .10f; Speed = 0;
