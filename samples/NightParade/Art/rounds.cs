@@ -243,6 +243,19 @@ if (args is ["read", ..])
     }
     Console.WriteLine($"{texts.Select(t => t.Text).Distinct().Count()} texts"); return 0;
 }
+if (args is ["menu"])
+{
+    // rounds.cs -- menu: the menu with nothing but a mouse, as somebody plays it in a browser.
+    var g = new ProjectGame(); g.Reset(); int mistakes = 0;
+    void Move(double x, double y) { for (int i = 0; i < 6; i++) g.StepCommand(new(LookX: x * .002 / 6, LookY: -y * .002 / 6)); }
+    void Click(PlayerButtons b = PlayerButtons.Fire) { g.StepCommand(new(Held: b, Pressed: b)); g.StepCommand(new(Released: b)); }
+    void Is(string what, string stage, int focus) { var s = g.State["game"]!; string at = $"{s["stage"]} {s["focus"]}"; bool good = at == $"{stage} {focus}"; if (!good) mistakes++; Console.WriteLine($"{(good ? "yes" : "NO ")} {what}: {at}"); }
+    Is("title", "title", 0); Move(0, 60); Is("60 down is Settings", "title", 1); Move(700, 0); Click(); Is("a click beside the lines does nothing", "title", 1); Move(-700, 0); Click(); Is("a click opens it, and the brush lies on the fourth line there", "title", 3);
+    Move(0, -190); for (int i = 0; i < 4; i++) Click(); Is("clicks on Sound stay there", "title", 0); Click(PlayerButtons.Aim); Is("the right button goes back", "title", 0);
+    g.StepCommand(new(MoveY: -1)); g.StepCommand(default); Is("a key still moves", "title", 1); g.StepCommand(new(MoveY: 1)); g.StepCommand(default); Click(); Is("and a click still chooses the line of the keys", "play", 0);
+    for (int i = 0; i < 60; i++) g.StepCommand(default); g.StepCommand(new(Pressed: PlayerButtons.Pause)); Is("pause", "pause", 0); g.StepCommand(default); Move(0, 6); Click(); Is("a click goes on", "play", 0);
+    Console.WriteLine(mistakes + " mistakes"); return mistakes == 0 ? 0 : 1;
+}
 if (args is ["lost", ..])
 {
     // rounds.cs -- lost [seconds]: at every step of the first hour somebody does not know what to do. It walks up and down within a few metres, looks round and presses nothing. What does the game do to help, and when?

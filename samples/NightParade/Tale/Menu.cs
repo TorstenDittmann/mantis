@@ -43,7 +43,9 @@ public abstract class MenuGame : CommandGame, IProfileGame
     public override bool Fullscreen => _fullscreen;
     public override CommandBindings Bindings { get; } = CommandBindings.Create(new Dictionary<string, string>(CommandBindings.Default.Map)
     {
-        ["KeyE"] = "Interact", ["KeyQ"] = "Vault", ["KeyF"] = "Use", ["KeyG"] = "Prone", ["Enter"] = "Use", ["PadDPadUp"] = "Vault", ["PadDPadDown"] = "Use", ["PadDPadLeft"] = "Prone"
+        ["KeyE"] = "Interact", ["KeyQ"] = "Vault", ["KeyF"] = "Use", ["KeyG"] = "Prone", ["Enter"] = "Use", ["PadDPadUp"] = "Vault", ["PadDPadDown"] = "Use", ["PadDPadLeft"] = "Prone",
+        // A trackpad has no right button that one can hold while one looks.
+        ["KeyX"] = "Aim"
     });
 
     /// <summary>A recorded run for tests and agents: choose Play, hold each input for some ticks, then pause and quit.</summary>
@@ -72,6 +74,8 @@ public abstract class MenuGame : CommandGame, IProfileGame
     private Page _page;
     private int _focus, _sound, _look;
     private bool _invert, _fullscreen, _quit, _moving, _centered;
+    // Where the brush of the mouse is, in units of the picture, and whether the mouse was the last to move.
+    private float _brushX, _brushY; private bool _brush;
     private JsonObject? _saved;
 
     protected sealed override void OnReset()
@@ -109,6 +113,10 @@ public abstract class MenuGame : CommandGame, IProfileGame
 
     private void Go(Stage stage) => (Stage, _page, _focus, _centered) = (stage, Page.Main, 0, false);
 
+    // The lines of a page, for the picture and for the mouse.
+    private const float Left = 112, Apart = 23;
+    private float Top => _page == Page.Controls ? 112 + Controls.Length * 17 : Stage == Stage.Title && _page == Page.Main ? 150 : 104;
+
     private void Start(JsonObject? saved)
     {
         PlayTicks = 0;
@@ -120,7 +128,8 @@ public abstract class MenuGame : CommandGame, IProfileGame
     private (string Text, Action<int> Do)[] Rows()
     {
         void Open(Page page) => (_page, _focus) = (page, 0);
-        void Change(ref int value, int by, int least) => value = Math.Clamp(value + by, least, 10);
+        // A click only goes up, so it begins again after the last.
+        void Change(ref int value, int by, int least) => value = _brush && by > 0 && value == 10 ? least : Math.Clamp(value + by, least, 10);
         (string, Action<int>) settings = ("Settings", _ => Open(Page.Settings)), controls = ("Controls", _ => Open(Page.Controls)), back = ("Back", _ => Open(Page.Main)), quit = ("Quit", _ => _quit = true);
         return (_page, Stage) switch
         {
@@ -152,8 +161,21 @@ public abstract class MenuGame : CommandGame, IProfileGame
         _centered = down == 0 && turn == 0;
         if (!fresh) (down, turn) = (0, 0);
         var rows = Rows();
+        // A controller's stick moves the brush too. A key or a push of the other stick puts it away.
+        bool on = true;
+        if (down != 0 || turn != 0) _brush = false;
+        else if (Math.Abs(input.LookX) + Math.Abs(input.LookY) > .001)
+        {
+            if (!_brush) (_brush, _brushX, _brushY) = (true, Left + 20, Top + _focus * Apart + 9);
+            _brushX = Math.Clamp(_brushX + (float)input.LookX * 190, 6, 634); _brushY = Math.Clamp(_brushY - (float)input.LookY * 190, 6, 354);
+        }
+        if (_brush)
+        {
+            int row = (int)MathF.Floor((_brushY - Top + 3) / Apart); on = row >= 0 && row < rows.Length && _brushX < Left + 210;
+            if (on && row != _focus) { _focus = row; Emit(new("menu", "game")); }
+        }
         _focus = (_focus + down + rows.Length) % rows.Length;
-        bool chosen = (input.Pressed & (Jump | Fire | Interact | Use)) != 0;
+        bool chosen = (input.Pressed & (Jump | Interact | Use)) != 0 || on && (input.Pressed & Fire) != 0;
         if (!chosen && (turn == 0 || _page != Page.Settings || _focus == rows.Length - 1))
         {
             if (down != 0) Emit(new("menu", "game"));
@@ -200,9 +222,9 @@ public abstract class MenuGame : CommandGame, IProfileGame
         var hud = _ink.Hud; hud.Begin(aspect); float l = hud.Height;
         if (Stage == Stage.Pause) hud.Fill(new(0, 0, hud.Width, l), new(.01f, .012f, .02f, .45f));
         _ink.FromLeft(hud.Width * .72f, new(.012f, .012f, .02f, .86f));
-        bool title = Stage == Stage.Title && _page == Page.Main; float x = 112, y;
+        bool title = Stage == Stage.Title && _page == Page.Main; float x = Left, y;
         _ink.Column("百鬼夜行", 62, 62, 52, Ink.Paper with { W = title ? 1 : .55f });
-        if (title) { _ink.Say(Title, x, 66, 34, Ink.Paper); y = 150; }
+        if (title) { _ink.Say(Title, x, 66, 34, Ink.Paper); y = Top; }
         else { _ink.Say(_page == Page.Anew ? "The old hunt would be gone" : _page != Page.Main ? _page.ToString() : "The night waits", x, 64, 21, Ink.Paper); y = 104; }
         if (_page == Page.Controls)
         {
@@ -211,7 +233,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
                 // Before the bar the keys, behind it what they do.
                 var parts = line.Split('|'); _ink.Line(parts[0].Trim(), x, y, 8.5f, Ink.Paper); if (parts.Length > 1) _ink.Say(parts[1].Trim(), x + 74, y, 8.5f, Ink.Faint); y += 17;
             }
-            y += 8;
+            y = Top;
         }
         foreach (var (i, row) in Rows().Index())
         {
@@ -219,6 +241,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
             if (on) _ink.Stroke(x - 7, y + 8.5f, text.Width + 22, 11, 1, Ink.Vermilion with { W = .92f });
             _ink.Say(text, x, y, on ? new(1, .97f, .9f, 1) : Ink.Faint with { W = .82f }); y += 23;
         }
+        if (_brush) { hud.Image(new(_brushX - 5.2f, _brushY - 4.8f, 12, 12), Tale.Strokes.Dot, tint: Ink.Black with { W = .7f }); hud.Image(new(_brushX - 4.5f, _brushY - 4.5f, 9, 9), Tale.Strokes.Dot, tint: Ink.Paper); }
         hud.AppendTo(scene);
         return scene;
     }

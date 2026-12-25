@@ -192,8 +192,16 @@ export function bindCommands(canvas, game, host) {
         if (e.target.matches('input') && code.startsWith('Arrow')) return;
         if (code === 'Tab' && e.target !== canvas) return;
         if (bound(code)) {
-            if (!e.repeat && host.activate()) hold(code);
-        } else if (player) return;
+            if (!e.repeat && host.activate()) {
+                hold(code);
+                // Someone who plays on with a key expects the mouse to look around again, too.
+                if (player && matchMedia('(pointer: fine)').matches) capture();
+            }
+        } else if (player) {
+            // Firefox opens its search with these.
+            if (e.key === "'" || e.key === '/') e.preventDefault();
+            return;
+        }
         else if (code === 'KeyP') {
             if (!e.repeat) host.pause();
         } else if (code === 'Backspace') {
@@ -203,7 +211,19 @@ export function bindCommands(canvas, game, host) {
         else return;
         e.preventDefault();
     });
-    document.addEventListener('keyup', e => letGo(e.code));
+    document.addEventListener('keyup', e => {
+        letGo(e.code);
+        // macOS does not report the release of a key while Command is down.
+        if (e.key === 'Meta') for (const code of [...keys]) if (!code.startsWith('Mouse')) letGo(code);
+    });
+    if (player) {
+        // Ctrl is a key of many games, and Ctrl+W closes the page. No page can stop that outside of fullscreen, so ask.
+        window.addEventListener('beforeunload', e => { if (locked()) e.preventDefault(); });
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) navigator.keyboard?.lock?.(Object.keys(current).filter(code => code.startsWith('Key'))).catch(() => {});
+            else navigator.keyboard?.unlock?.();
+        });
+    }
     window.addEventListener('blur', () => {
         focused = false;
         clear();
@@ -219,6 +239,13 @@ export function bindCommands(canvas, game, host) {
     }
 
     const locked = () => document.pointerLockElement === canvas;
+    function capture() {
+        if (locked() || requesting || canvas.dataset.pointer === 'free') return;
+        if (!canvas.requestPointerLock) return denied();
+        requesting = true;
+        try { canvas.requestPointerLock()?.catch(denied); }
+        catch { denied(); }
+    }
     function denied() {
         requesting = false;
         hint.textContent = 'Drag to look';
@@ -245,11 +272,7 @@ export function bindCommands(canvas, game, host) {
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
         if (bound('Mouse' + e.button)) hold('Mouse' + e.button);
-        if (locked() || requesting || canvas.dataset.pointer === 'free') return;
-        if (!canvas.requestPointerLock) return denied();
-        requesting = true;
-        try { canvas.requestPointerLock()?.catch(denied); }
-        catch { denied(); }
+        capture();
     };
     window.addEventListener('mouseup', e => letGo('Mouse' + e.button));
     window.addEventListener('mousemove', e => {
