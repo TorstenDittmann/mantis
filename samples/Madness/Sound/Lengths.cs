@@ -58,7 +58,7 @@ internal static class Lengths
         ["c01.landing.2"] = 2.6738124f,
         ["c01.landing"] = 3.8553438f,
         ["c01.load.2"] = 4.2f,
-        ["c01.load"] = 3.4790938f,
+        ["c01.load"] = 5f,
         ["c01.mast.2"] = 3.7873437f,
         ["c01.mast.3"] = 3.6893125f,
         ["c01.mast"] = 2.4284375f,

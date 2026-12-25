@@ -128,5 +128,6 @@
         ]
       }
     }
-  }
+  },
+  "packs": { "hide": ["creatures_skins"] }
 }
