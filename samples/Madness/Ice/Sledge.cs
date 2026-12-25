@@ -17,6 +17,9 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public Team Team { get; private set; } = null!;
     /// <summary>The next point to steer for, from a point on the way. For the one who plays by itself.</summary>
     public Func<Vector3, Vector3>? Course { get; set; }
+    /// <summary>Where the leader turns by herself as long as nobody calls, or nothing where she waits for a call.</summary>
+    public Func<Vector3, Vector3?>? Home { get; set; }
+    private float Toward(Vector3 to) { var way = to - Team.Lead; var lead = Team.Way(Team.LeadYaw); return MathF.Atan2(lead.X * way.Z - lead.Z * way.X, lead.X * way.X + lead.Z * way.Z); }
     /// <summary>What lies on the sledge at the start.</summary>
     public string[] Loads { get; init; } = ["tents", "food", "fuel"];
     public Func<Vector3, float>? Soft { get; init; }
@@ -60,7 +63,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
         var hero = world.Hero; if (Team.Down) { Turn(world, command); bool lifts = (command.Held & PlayerButtons.Interact) != 0; _lift = lifts ? _lift + 1 : Math.Max(0, _lift - 2); if (lifts && _lift % 25 == 1) world.Say("haul", Team.At, Vector3.UnitY, _lift / 80f, "hero"); if (_lift > 80) { _lift = 0; Team.Right(); world.Say("lift", Team.At, who: "sledge"); } }
         else
         {
-            _driven++; if (Math.Abs(command.MoveX) > .3) _calls++; if ((command.Held & PlayerButtons.Sprint) != 0) _runs++; Team.Steer = (float)Math.Round(Math.Clamp(command.MoveX, -1, 1), 4); Team.Drive = command.MoveY < -.1 ? 0 : (float)Math.Round(command.MoveY > .1 ? 1 : .62, 3); Team.Sprint = (command.Held & PlayerButtons.Sprint) != 0; Team.Brake = (command.Held & PlayerButtons.Jump) != 0 || command.MoveY < -.1;
+            _driven++; if (Math.Abs(command.MoveX) > .3) _calls++; if ((command.Held & PlayerButtons.Sprint) != 0) _runs++; Team.Steer = (float)Math.Round(Math.Clamp(command.MoveX, -1, 1), 4); if (Math.Abs(command.MoveX) < .1 && Home?.Invoke(Team.Lead) is { } home) Team.Steer = Toward(home) is var off && MathF.Abs(off) > .06f ? Math.Clamp(off * 1.2f, -.6f, .6f) : 0; Team.Drive = command.MoveY < -.1 ? 0 : (float)Math.Round(command.MoveY > .1 ? 1 : .62, 3); Team.Sprint = (command.Held & PlayerButtons.Sprint) != 0; Team.Brake = (command.Held & PlayerButtons.Jump) != 0 || command.MoveY < -.1;
             if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _whip > 45 && _cut > 45) _whip = 0; if ((command.Pressed & PlayerButtons.Crouch) != 0 && Team.Loads.Count > 0 && _cut > 45 && _whip > 45) _cut = 0;
             if (_whip == Musher.Crack) Team.Whip(world); if (_cut == Musher.Through) { world.Say("cut", Team.At, who: "hero"); Drop(world); }
         }
@@ -78,7 +81,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
 
     public override PlayerCommand Guide(World world)
     {
-        if (Team.Down || _jam >= Jammed) return new(MoveY: 1, Held: PlayerButtons.Interact); var to = Course?.Invoke(Team.Lead) ?? end; var way = to - Team.Lead; var lead = Team.Way(Team.LeadYaw); float cross = lead.X * way.Z - lead.Z * way.X, dot = lead.X * way.X + lead.Z * way.Z, turn = MathF.Atan2(cross, dot); var command = Walk.Toward(world, Team.Lead + Scale(lead, 6) + new Vector3(0, .8f, 0));
+        if (Team.Down || _jam >= Jammed) return new(MoveY: 1, Held: PlayerButtons.Interact); var to = Course?.Invoke(Team.Lead) ?? end; var lead = Team.Way(Team.LeadYaw); float turn = Toward(to); var command = Walk.Toward(world, Team.Lead + Scale(lead, 6) + new Vector3(0, .8f, 0));
         PlayerButtons hold = 0, press = 0; if (Team.Wind > (_sprints ? .06f : .6f) && MathF.Abs(turn) < .5f && Team.Pace < speed + 2) { hold |= PlayerButtons.Sprint; _sprints = true; } else _sprints = false; if (Team.Speed > speed + 5 || MathF.Abs(turn) > 1.0f && Team.Speed > 5) hold |= PlayerButtons.Jump; if (Team.Effort.Sum() < 4.8f && Team.Will > .5f && _whip > 200 && Team.Pace > .2f) press |= PlayerButtons.Fire;
         return command with { MoveX = Math.Round(Math.Clamp(turn * 1.7f, -1, 1), 3), MoveY = 1, Held = hold, Pressed = press };
     }
