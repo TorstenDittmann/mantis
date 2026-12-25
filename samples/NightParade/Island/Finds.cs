@@ -175,6 +175,7 @@ internal static class Finds
     private static readonly Mesh[] Window = Lamp(.074f);
     private static Mesh[] Lamp(float r) { var m = new Maker(); m.Sheet(new Look("ash", default) { Plain = new(new(.1f, .05f, .02f, 1), 0, 1, new(.75f, .30f, .07f)) }, (u, v) => new(MathF.Cos(u * MathF.Tau) * r * v, MathF.Sin(u * MathF.Tau) * r * v, 0), 18, 1, Vector3.UnitZ, (u, v) => new(u, v)); return m.Done(); }
     private static readonly Mesh[] Globe = Ball(); private static Mesh[] Ball() { var m = new Maker(); m.Turned(new Look("ash", default) { Plain = new(new(.1f, .05f, .02f, 1), 0, 1, new(1.5f, .56f, .13f)) }, default, [new(.05f, -.19f), new(.13f, -.15f), new(.17f, -.05f), new(.17f, .05f), new(.13f, .15f), new(.05f, .19f)], null, 16); return m.Done(); }
+    public static void Lantern(Canvas canvas, Vector3 at, float size) { foreach (var mesh in Globe) canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(at), Vector4.One)]) { Passes = RenderPass.Color, Id = "find-lantern" }); }
     private static readonly House Acorn = new("acorn-gift", (m, _, _) => { m.Turned(Looks.Leaf, default, [new(0, 0), new(.06f, .004f), new(.075f, .012f), new(.06f, .010f), new(0, .008f)], new(.4f, .8f, .3f), 14); m.Turned(Looks.Rubbed, new(0, .012f, 0), [new(0, 0), new(.012f, .004f), new(.017f, .018f), new(.016f, .03f), new(.02f, .031f), new(.018f, .042f), new(0, .048f)], new(.75f, .45f, .22f), 14); }, .2f);
 
     /// <summary>A slab as tall as a man, half eaten by lichen. The signs on it are deep.</summary>
