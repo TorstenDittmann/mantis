@@ -62,6 +62,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // One looks into the middle of it, and there is nothing there but black and what looks back.
     float abyss = front * (1. - smoothstep(.10, .92, i.uv.x + .35 * (noise2(q.xy * 1.1 + q.z) - .5)));  s.baseColor *= 1. - .76 * abyss * (1. - .5 * look.w); glow *= 1. - .5 * abyss * crease;
     s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
+    // It is not wet everywhere. Whole folds of the front take no light at all, and from further away its small relief is dull, or a torch would make glitter of it.
+    float away = smoothstep(2.5, 9., distance(q, cameraPosition())), dull = front * (1. - smoothstep(.29, .43, noise2(hull.xy * .85 + hull.z * .4 + 5.) * .7 + noise2(hull.xy * 2.1 - hull.z * .7) * .3)); if (bulb) dull = 0.;
+    float small = 1. - inside * smoothstep(.18, .42, f.radius / size1); s.normal = normalize(mix(bump, normalize(mix(skin, n, .12 * small)), .40 * away * front));
+    s.roughness = mix(s.roughness, .62, dull); s.roughness = sqrt(s.roughness * s.roughness + .012 * away * small * front); s.specular *= 1. - .93 * dull; s.specular *= 1. - .1 * away * small * front; s.metallic *= 1. - .9 * dull; s.baseColor *= 1. - .55 * dull;
     // Whatever light falls on it stays in it. Only the wet film gives some of it back.
     s.baseColor *= arm ? .16 : .20;
     // An eye. It opens, looks for you, and is gone.

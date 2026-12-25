@@ -121,7 +121,7 @@ internal sealed class Journey
         {
             case Phase.Title: Notes.Tick(command, world); break;
             case Phase.Page:
-                Notes.Tick(command, world); if (world.Level.Later.Count > 0) { world.Level.Later.Dequeue()(); if (world.Level.Ready) world.Hero.Place(world, world.Beat.Feet, world.Beat.Yaw); if (!yes) break; }
+                Notes.Tick(command, world); if (world.Level.Later.Count > 0) { world.Level.Later.Dequeue()(); if (!yes) break; }
                 if (!Notes.Whole && Notes.Written > Pages.Long(Chapter.Number)) Notes.Finish(); if (!yes || Age < Least) break;
                 // The first press lets the hand finish, the next one goes on.
                 if (!Notes.Whole) Notes.Finish(); else if (world.Level.Ready) { Go(Phase.Play); Arrived = true; Hints.Reset(); }
@@ -131,6 +131,7 @@ internal sealed class Journey
                 Notes.Watch(command); world.Advance(command); Survey.Tick(world); Hints.Tick(world);
                 if (Studio.Paper is { } look && Age == look.At) world.Say("read", world.Hero.Eye, who: look.Paper);
                 foreach (var cue in world.Cues) if (cue is { Name: "read", Who: { } paper }) { Reading = paper; Go(Phase.Book); world.Say("page", world.Hero.Eye, who: "book"); return; }
+                if (world.Cues.Any(c => c.Name == "names")) { Reading = null; Go(Phase.Book); _menus.Call(world.Cues.Any(c => c is { Name: "names", What: "gedney" })); return; }
                 if (world.Lost != null) { Falls++; Go(Phase.Fallen); }
                 else if (world.Over) Next();
                 else if (world.Beat.Name != _beat) { _facts = [.. world.Facts]; _beat = world.Beat.Name; Keep(); }
@@ -169,6 +170,7 @@ internal sealed class Journey
     {
         Phase.Play => world.Role.Guide(world),
         Phase.Title or Phase.Page when Age % 20 == 0 => new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact),
+        Phase.Book when _menus.Calls => Age % 20 == 0 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default,
         Phase.Book when Age % 20 == 0 => new(Held: PlayerButtons.Pause, Pressed: PlayerButtons.Pause),
         _ => default,
     };
