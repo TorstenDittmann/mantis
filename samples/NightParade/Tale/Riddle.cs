@@ -32,8 +32,27 @@ internal static class Leaves
     /// <summary>What was hunted, in the order in which it is painted: contract, name, picture, and how it ended.</summary>
     public static IEnumerable<(string Hunt, string Name, string Picture, string Ending)> Ended(ProjectGame w)
     {
-        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa")])
+        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern")])
             if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
+    }
+
+    /// <summary>What is written beside the newest picture: one sentence about what one leaves behind, and one about what one takes along.</summary>
+    public static (string Said, string Taken) Last(ProjectGame w, string hunt)
+    {
+        string ending = w.Fact("hunt." + hunt);
+        return ((hunt, ending) switch
+        {
+            ("ape", "killed") => "The women walk home behind you, and nobody speaks.",
+            ("ape", "bound") => "The ink is still wet, and it breathes.",
+            ("ape", _) => w.Nature.Settled,
+            ("mill", "killed") => "In the morning one can see the bottom of the pond.",
+            ("mill", "bound") => "The mill is quiet. The paper drips.",
+            ("mill", _) => "The wheel turns a beat faster.",
+            ("lantern", "killed") => "The road is dark now, as a road is.",
+            ("lantern", "bound") => "One can read by this page at night.",
+            ("lantern", _) => "Nobody has lit your lantern tonight.",
+            _ => ""
+        }, ending switch { "killed" => "Your blade bites deeper.", "bound" => "It comes out once, in a fight.", _ => "It will remember you once, when you fall." });
     }
 
     /// <summary>The places that stand on the map: those where one has been.</summary>
