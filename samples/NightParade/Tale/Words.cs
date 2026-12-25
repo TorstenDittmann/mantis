@@ -32,7 +32,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
 
         // The world itself says that one is hurt: it closes in from the edges.
         float low = Math.Clamp((45 - h.Health) / 45, 0, 1);
-        _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .75f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
+        _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .38f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
