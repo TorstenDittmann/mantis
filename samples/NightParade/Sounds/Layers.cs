@@ -156,6 +156,8 @@ internal static class Layers
         On("coast-clap", new Layer("coast_clap", 1, 4.5f, 60) { Vary = .02f, Dull = 2200, Priority = 2 }); On("coast-clap-child", new Layer("coast_clap_child", 1, 4, 50) { Vary = .03f, Dull = 2400, Priority = 2 }); On("coast-clap-old", new Layer("coast_clap_old", 1, 9, 80) { Vary = .025f, Dull = 2200, Priority = 2 });
         On("coast-conch", new Layer("coast_conch", 1, 16, 420) { Vary = .01f, Dull = 1500, Priority = 3 }); On("coast-conch-try", new Layer("coast_conch_try", .9f, 6, 90) { Vary = .02f, Dull = 2000, Priority = 3 });
         On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
+        // The marsh. One drum for a whole army, and what they have waited for.
+        On("marsh-drum", new Layer("coast_drum", 1, 12, 190) { Pitch = .66f, Vary = .01f, Dull = 1300, Priority = 5 }, new Layer("sub", .35f, 8, 60)); On("marsh-gong", new Layer("marsh_gong", 1, 16, 420) { Vary = .01f, Dull = 2600, Priority = 5, Hush = .4f, Clear = true }); On("marsh-dull", new Layer("marsh_dull", .8f, 4, 40) { Vary = .04f, Dull = 1500, Priority = 3 });
         // He hums into the net on his knees. One hears him only when one passes his house.
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });

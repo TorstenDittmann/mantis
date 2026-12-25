@@ -486,6 +486,25 @@ if (args is ["whiteout"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["marsh", ..])
+{
+    // rounds.cs -- marsh [runs]: the firefly marsh. Somebody who only walks, somebody who looks for the gongs, and fights by players of different skill.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24, wrong = 0, beaten = 0; var lines = new string[runs + 3];
+    Parallel.For(0, runs + 3, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        string how = k switch { 0 => "walk", 1 or 2 => "gong", _ => (k % 3) switch { 0 => "north", 1 => "south", _ => "both" } }; float skill = (k % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f };
+        var w = new ProjectGame { Staged = "marsh:day@" + (k == 2 ? "13" : "21") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.MarshGuide(how, skill, k); var truce = MantisProject.Blade.Truce.Of(w); int woke = 0, falls = 0, over = 0, fights = 0; bool was = false; string lost = ""; var orders = new HashSet<string>(); int back = 0, volleys = 0, closed = 0; string moved = "";
+        while (w.Tick < 60 * 400 && over < 200)
+        {
+            w.StepCommand(guide.Press(w)); var host = truce.Hosts.FirstOrDefault(o => o.Fights); if (host != null) { fights++; orders.Add(host.Order.ToString()); (back, volleys, closed) = (host.Fallbacks, host.Volleys, host.Closed); if (!was) woke++; } was = host != null; if (w.Falls > falls) { falls = w.Falls; lost += $" fell at {w.Tick / 60}s by {w.Hunter.LastBlow}"; } if (falls > 3) break;
+            foreach (var m in truce.Hosts.SelectMany(o => o.Up)) if (!float.IsFinite(m.Feet.X) || MantisProject.Blade.Marsh.Edge(m.Feet.X, m.Feet.Z) > 2) moved = $" {m} stands at {m.Feet}";
+            string n = truce.End(-1), s = truce.End(1); bool done = how switch { "walk" => Vector3.Distance(w.Hunter.Feet, MantisProject.Blade.Marsh.Mound) < 1.5f, "north" => n != "", "south" => s != "", "gong" when k == 2 => truce.Rung[0] > 0, _ => n != "" && s != "" }; if (done) over++;
+        }
+        bool fine = over >= 200 && moved == "" && (how != "walk" || woke == 0) && (how != "gong" || woke == 0 && (k == 2 ? truce.End(-1) == "" : w.Fact("marsh.end") == "called")) || falls > 3; if (falls > 3) Interlocked.Increment(ref beaten); if (!fine) Interlocked.Increment(ref wrong);
+        lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {w.Tick / 60,4}s north '{truce.End(-1)}' south '{truce.End(1)}' woke {woke} fights {fights / 60}s falls {falls} damage {w.Taken:F0} cuts {w.Hits} volleys {volleys} back {back} closed {closed}{lost}{moved} {string.Join(",", orders)}{(fine ? "" : $" you {w.Hunter.Feet:F1} {w.Hunter.Act} offer {w.Offer?.Id} {truce[-1]} | {truce[1]} | {string.Join(", ", truce.Hosts.SelectMany(o => o.Up))}")}";
+    });
+    foreach (string line in lines) Console.WriteLine(line); Console.WriteLine($"{beaten} of {runs} gave up after four falls"); if (runs > 9 && beaten * 3 > runs) wrong++; Console.WriteLine(wrong == 0 ? "The marsh is as it should be." : $"{wrong} WRONG"); return wrong;
+}
 if (args is ["coldfire"])
 {
     // The fire without smoke: what each of six players says, and what is kept of it.
