@@ -24,13 +24,15 @@ internal static class People
 
     /// <summary>What somebody who was drawn in this picture could hold, as a place in the world.</summary>
     public static Matrix4x4 Held(string id) => Known[id].Body.Held;
-    public static bool Has(string id) => Likeness.Names.Contains(id);
+    public static bool Has(string id) => Likeness.Names.Contains(Whose(id));
+    /// <summary>“sada/broom” is somebody else far down the street who has the face and the clothes of Sada.</summary>
+    private static string Whose(string id) => id.IndexOf('/') is > 0 and var i ? id[..i] : id;
 
     /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
     public static bool Draw(Canvas canvas, in Moment now)
     {
         if (!Has(now.Id)) return false; if (!canvas.Sees(now.Feet, 2, 120)) return true;
-        if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(now.Id);
+        if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
         if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean); }
         else
