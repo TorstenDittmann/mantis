@@ -94,6 +94,11 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1))) { Reach = 66, Dense = .4f, Tilt = .4f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => new Vector3(.8f, .85f, .72f) * (.75f + .5f * p.Rank) });
         low.Add(new(new TerrainScatter(81, 1.5f, (p, _) => Valley.Water(p.X, p.Z) < .4f ? 0 : Room(p) * .6f * (Path(p.X, p.Z) < .8f ? .25f : 1)) { MinScale = .6f, MaxScale = 1.3f }, new FoliageLevel(0, Undergrowth.Fallen(still, maps))) { Reach = 32, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(1, .93f, .85f) * (.55f + .7f * p.Rank) });
 
+        // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
+        var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
+        low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f ? 0 : Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
+            { Reach = 64, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
+
         // Below the maples the ground is red, and the wind has carried some further.
         low.Add(new(new TerrainScatter(131, .8f, (p, slope) => Isle.At(p) != Region.Red || Valley.Water(p.X, p.Z) <= 0 ? 0 : Room(p) * Math.Clamp(1.25f * Forest.Broad(p.X, p.Z) * Smooth(.25f, .6f, Patch(p, 5, 47)) + .05f, 0, 1)) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Shed(still, broad, 18)), new FoliageLevel(.012f, Undergrowth.Shed(still, broad, 9)))
             { Reach = 46, Dense = .4f, Tilt = 1, Tint = static p => Dress(Forest.Maple, p) * .85f });
@@ -110,7 +115,7 @@ internal sealed class Woods
         {
             WeightDetail = 1,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
-                new TerrainMaterial("path", Mask: Trodden), new TerrainMaterial("shingle", Mask: Shingle)),
+                new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("litter", Picture(assets, "litter")).With("shingle", Picture(assets, "shingle")).With("rock", Picture(assets, "riverstone")),
         };
         // Edges of ways and water need finer weights than moss does.
@@ -154,6 +159,12 @@ internal sealed class Woods
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
     internal static float Moss(float x, float z) => Math.Clamp(Smooth(.50f, .70f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
+    /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
+    private static float Worn(float x, float z)
+    {
+        if (Path(x, z) > 3) return 0; var p = new Vector3(x, 0, z); float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = .60f * Math.Clamp(1 - Town(p) / 3, 0, 1);
+        float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .58f * Math.Clamp(1 - Valley.Near(p).Off / 2.3f, 0, 1) : 0; return Max(road, Max(town, trail));
+    }
     internal static float Shingle(float x, float z) => 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f));
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
     private static float Path(float x, float z) => Ahead.Off(x, z);
@@ -168,6 +179,18 @@ internal sealed class Woods
         if (p.Y < Isle.Sea + 1.3f) return 0;
         foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Kind switch { "hunt" => .55f, "town" => 1, _ => .85f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 ? 0 : 1;
+    }
+
+    /// <summary>How much light falls between the trees, for grass.</summary>
+    private static float Light(Vector3 p)
+    {
+        float off = Path(p.X, p.Z), verge = Smooth(.5f, 1.5f, off) * (1 - .92f * Smooth(3.5f, 8, off)); if (Valley.Near(p).Off < 70) return .55f * verge;
+        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(verge, .85f * open * Smooth(1, 3, off));
+    }
+    /// <summary>Grass turns from green to straw in the red forest, and is fresh on the coast and in the spring valley.</summary>
+    private static Vector3 Straw(ScatterPoint p)
+    {
+        float dry = Math.Clamp(Patch(p.Position, 11, 63) + .5f * (p.Rank - .5f), 0, 1); var (a, b) = Isle.At(p.Position) switch { Region.Red => (new Vector3(.17f, .20f, .055f), new Vector3(.62f, .42f, .15f)), Region.Rain => (new(.09f, .20f, .045f), new(.20f, .28f, .07f)), Region.White => (new(.17f, .32f, .07f), new(.34f, .42f, .13f)), _ => (new(.30f, .27f, .18f), new(.50f, .44f, .32f)) }; return Vector3.Lerp(a, b, dry) * (.75f + .5f * p.Rank);
     }
 
     /// <summary>Whether something may grow here that hides the view from a lookout.</summary>
