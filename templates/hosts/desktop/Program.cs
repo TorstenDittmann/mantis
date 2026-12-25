@@ -455,6 +455,7 @@ try
         ["build"] = game.Build, ["runId"] = runId, ["followingReplay"] = follow, ["driver"] = host.Driver,
         ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases,
         ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
+        ["hdrOutput"] = host.HdrOutputStatus, ["smoothEdges"] = host.SmoothEdges,
         ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowRedraws"] = host.LocalShadowRedraws,
         ["localShadowsDropped"] = host.LocalShadowsDropped,
         ["shadowCascades"] = host.ShadowCascades,
@@ -485,7 +486,16 @@ try
             filling = player.Fullscreen;
             window.SetMode(filling ? Mantis.Platform.WindowMode.BorderlessFullscreen : Mantis.Platform.WindowMode.Windowed);
         }
+        // The picture as the player set it in the game. Until the game asks, the choice of the environment stays.
+        bool bright = false, smooth = false;
+        void SetPicture()
+        {
+            if (mode != "play" || game is not CommandGame player) return;
+            if (player.HdrOutput != bright) host.HdrOutput = (bright = !bright) ? host.HdrOutput ?? new() : null;
+            if (player.SmoothEdges != smooth) host.SmoothEdges = smooth = !smooth;
+        }
         FillScreen();
+        SetPicture();
         if (!PrepareLooks()) return;
         var effects = sound == null ? null : new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
@@ -506,6 +516,7 @@ try
             if (sound != null) crashes?.Check(sound);
             host.Trace.Enter(FramePhase.Events);
             FillScreen();
+            SetPicture();
             foreach (var input in host.PollInputs(controls != null, editing))
             {
                 string key = input.Name;

@@ -16,7 +16,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly SeededRandom _random = new(seed, 91);
     private string _line = "", _voice = "", _place = "", _sign = "";
     private readonly HashSet<string> _known = [];
-    private int _idle, _stuck, _aside, _read; private int _down; private bool _ran; private Vector3 _was;
+    private int _idle, _stuck, _aside, _read, _look; private int _down; private bool _ran; private Vector3 _was, _crow;
     public bool Done { get; private set; }
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
@@ -41,6 +41,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
             if (game.VoiceTicks > 0 && game.Voice != _voice) { _voice = game.Voice; Pause(_voice); }
             if (game.Arrived is { } p && p.Id != _place) { _place = p.Id; _idle = Math.Max(_idle, 210); }
             string sign = game.Near?.Text ?? ""; if (sign != _sign) { _sign = sign; if (sign != "") _idle = Math.Max(_idle, 70); }
+            if (Tale.WayBack.Crow(game) is { } crow && Far(crow.At, game.Hunter.Feet) < 16 && Far(crow.At, _crow) > 3) { _crow = crow.At; _idle = Math.Max(_idle, 120); }
             string offer = game.Offer?.Id ?? ""; if (offer != "" && _known.Add(offer)) { _idle = Math.Max(_idle, 40); }
             if (_idle > 0) { _idle--; return new(LookX: game.Offer != null ? 0 : Math.Round(.012 * Math.Sin(game.Tick / 32.0), 5)); }
         }
@@ -48,7 +49,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         if (!quiet) return c;
         // It runs for a while, stops running to look, and runs again.
         if (_random.Chance(.004f)) _ran = !_ran;
-        return _ran ? c : c with { Held = c.Held & ~Sprint };
+        return _ran && Tale.WayBack.LightAt(game) == null ? c : c with { Held = c.Held & ~Sprint };
     }
     private void Pause(string text) => _idle = Math.Max(_idle, 20 + text.Split(' ').Length * 8);
 
@@ -78,6 +79,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         }
         if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
         Wish = "back"; bool over = game.Fact("hunt.night") == "none" && game.Fact("rest.otama") == ""; if (over && ++_read > 600) { Done = true; return default(PlayerCommand); }
+        if (!over && Tale.WayBack.Next(game, seed % 2 == 1) is { } next && ++_look < 900) return Far(Flat(game.Hunter.Feet), Flat(next.Stand)) > .7f ? Walk(next.Stand) : Look(next.Look, game.Offer?.Id == next.Id && game.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         return over ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
     }
 

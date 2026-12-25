@@ -17,17 +17,20 @@ internal static class DryBed
     internal static readonly Vector2[] Way = [Spring, new(-21.2f, -30.5f), new(-19.6f, -26.5f), new(-16.4f, -23.2f), new(-15.8f, -19.6f), new(-13.6f, -15.9f)];
     /// <summary>Where the small feet went: from the spring to the grave.</summary>
     internal static readonly Vector2[] Feet = [Spring + new Vector2(-1.2f, 1.6f), new(-24.5f, -24), new(-26, -10), new(-24.6f, 4), new(-20.8f, 13.4f)];
-    private const float Hole = 1.7f, Deep = .55f;
+    // Nobody digs a circle: a deep middle, a second try beside it, and the side toward the bed, where the ground slid in.
+    private static readonly (Vector2 At, float Wide, float Deep)[] Pits = [(Spring, 1.35f, .98f), (Spring + new Vector2(.95f, -.60f), 1.05f, .62f), (Spring + new Vector2(-.70f, 1.05f), 1.05f, .50f)];
+    /// <summary>How deep somebody has dug there, and how far it is to the edge.</summary>
+    private static (float Deep, float Out) Pit(Vector2 p) { float deep = 0, out_ = 99; foreach (var q in Pits) { float far = Vector2.Distance(p, q.At); out_ = Math.Min(out_, far - q.Wide); if (far < q.Wide) { float d = q.Deep * Easing.Smooth(Math.Min(1, (1 - far / q.Wide) * 1.25f)); deep += d * d; } } return ((float)Math.Sqrt(deep), out_); }
 
     /// <summary>The ground with the hole in it, which the pond asks for.</summary>
     public static float Dig(float x, float z, float land)
     {
-        var p = new Vector2(x - MillPond.Middle.X, z - MillPond.Middle.Z); float far = Vector2.Distance(p, Spring); return far > Hole ? land : land - Deep * Easing.Smooth(1 - far / Hole);
+        var p = new Vector2(x - MillPond.Middle.X, z - MillPond.Middle.Z); return Vector2.Distance(p, Spring) > 3 ? land : land - Pit(p).Deep;
     }
     /// <summary>How far a point lies outside the bed. No tree or boulder stands in the first four metres, and no fern in the first.</summary>
     public static float Outside(float x, float z)
     {
-        var q = new Vector2(x - MillPond.Middle.X, z - MillPond.Middle.Z); if (Vector2.Distance(q, new(-17, -24)) > 26) return 99; float off = Vector2.Distance(q, Spring) - 1.9f; for (int i = 0; i + 1 < Way.Length; i++) off = Math.Min(off, Off(q, Way[i], Way[i + 1])); return off;
+        var q = new Vector2(x - MillPond.Middle.X, z - MillPond.Middle.Z); float found = Math.Min(Vector2.Distance(q, Ring) - 1.9f, Vector2.Distance(q, Halter) - 1.1f); if (Vector2.Distance(q, new(-17, -24)) > 26) return found; float off = Math.Min(found, Vector2.Distance(q, Spring) - 1.9f); for (int i = 0; i + 1 < Way.Length; i++) off = Math.Min(off, Off(q, Way[i], Way[i + 1])); return off;
     }
     private static float Off(Vector2 p, Vector2 a, Vector2 b) { var d = b - a; return Vector2.Distance(p, a + d * Math.Clamp(Vector2.Dot(p - a, d) / d.LengthSquared(), 0, 1)); }
 
@@ -51,20 +54,55 @@ internal static class DryBed
     }, 9);
     private static readonly House Upper = Bed(0), Lower = Bed(1);
 
-    /// <summary>The hole: a rim of thrown-out clay, grooves of four fingers down its sides, and at the bottom a little water, not enough for a bird.</summary>
-    private static readonly House Dug = new("dry-spring", (m, _, _) =>
+    /// <summary>The hole, torn open by hands: on one side the ground has broken in, roots hang out of the other, clods lie where they were thrown, and in the deepest corner stands water, not enough for a bird.</summary>
+    private static readonly House Dug = new("dry-spring", (m, fine, _) =>
     {
-        var o = Land(Spring); float H(Vector2 p, float a, float r)
+        float Edge(float a) { float r = .6f; while (r < 2.6f && Pit(Spring + new Vector2(Cos(a), Sin(a)) * r).Out < 0) r += .02f; return r; }
+        // The island keeps its height once a metre, which would make a pyramid of the hole. So this is the slope as it was, and what hands took out of it.
+        var o = Land(Spring); float Slope(Vector2 p) { float x = (p.X - Spring.X) / 6.4f + .5f, z = (p.Y - Spring.Y) / 6.4f + .5f; float G(float i, float k) => Ground.Height(MillPond.Middle.X + Spring.X + i * 3.2f, MillPond.Middle.Z + Spring.Y + k * 3.2f); return float.Lerp(float.Lerp(G(-1, -1), G(1, -1), x), float.Lerp(G(-1, 1), G(1, 1), x), z); }
+        float H(Vector2 p, float a)
         {
-            float heap = .5f + .5f * Maker.Wave(Cos(a) * 2.3f + 3, Sin(a) * 2.3f, 611), rim = .30f * Exp(-Pow((r - 1.50f - .16f * heap) / (.18f + .16f * heap), 2)) * heap * heap; float clods = (.030f * Abs(Maker.Wave(p.X * 9, p.Y * 9, 617)) + .016f * Abs(Maker.Wave(p.X * 21, p.Y * 21, 618))) * Smooth(1.10f, 1.45f, r);
-            // Hands pulled the clay up in strokes, four grooves side by side.
-            float stroke = a * 13 / Tau, id = Floor(stroke), f = stroke - id, inside = Smooth(1.42f, 1.05f, r) * Smooth(.22f, .42f, r), long_ = Smooth(.35f + .5f * Dice((int)id + 40), .30f + .5f * Dice((int)id + 40) + .1f, r);
-            float grooves = f is > .15f and < .85f ? -.034f * Pow(Abs(Sin((f - .15f) / .70f * 4 * PI)), .7f) : .012f; return Ground.Height(MillPond.Middle.X + p.X, MillPond.Middle.Z + p.Y) - o.Y + .055f + rim + clods + grooves * inside * long_ + .018f * Maker.Wave(p.X * 5, p.Y * 5, 612);
+            var (deep, out_) = Pit(p); out_ += .10f * Maker.Wave(Cos(a) * 5, Sin(a) * 5, 622); float slid = Exp(-Pow(MathF.IEEERemainder(a - 2.16f, Tau) / .55f, 2));
+            // The thrown clay lies in heaps, and none where the side slid in.
+            float heap = Smooth(-.25f, .70f, Maker.Wave(Cos(a) * 1.7f + 5, Sin(a) * 1.7f, 623) + .4f * Cos(a + .5f)) * (1 - slid), rim = .34f * heap * Exp(-Pow((out_ - .24f) / .19f, 2));
+            float rough = .045f * Maker.Wave(p.X * 4, p.Y * 4, 612) + .034f * Abs(Maker.Wave(p.X * 11, p.Y * 11, 617)) + .014f * Abs(Maker.Wave(p.X * 27, p.Y * 27, 618));
+            // Here and there four fingers went down the wall. Not all round.
+            float stroke = a * 9 / Tau, id = Floor(stroke), f = stroke - id, hand = Dice((int)id + 40) > .50f && f is > .30f and < .70f ? -.034f * Pow(Abs(Sin((f - .30f) / .40f * 4 * PI)), .8f) * Smooth(.62f, .45f, deep) * Smooth(.05f, .16f, deep) : 0;
+            float now = Ground.Height(MillPond.Middle.X + p.X, MillPond.Middle.Z + p.Y), was = Slope(p) - .52f * deep, y = float.Lerp(now, Math.Max(was, now + .01f), Smooth(.55f, -.05f, out_)); return y - o.Y + .055f + rim + rough * (.45f + .55f * Smooth(.9f, .4f, deep)) + hand;
         }
-        m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau, r = 2.05f * v; var p = Spring + new Vector2(Cos(a), Sin(a)) * r; float h = H(p, a, r); return new(p.X - Spring.X, h - .09f * Smooth(1.75f, 2.05f, r), p.Y - Spring.Y); }, 260, 46, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * 2, (_, v) => { float wet = Smooth(.55f, .15f, v); return new(Vector3.Lerp(new Vector3(.66f, .60f, .55f) * (1 - .28f * Smooth(.8f, 1, v)), new(.27f, .24f, .22f), wet), 1); });
-        m.Sheet(Looks.Water, (u, v) => new(Cos(u * Tau) * v * .24f, .075f, Sin(u * Tau) * v * .19f), 22, 2, Vector3.UnitY, (_, _) => default);
-        for (int i = 0; i < 70; i++) { float a = Dice(i + 60) * Tau, r = 1.30f + .95f * Dice(i + 90); m.Stone(Looks.Loam, Land(Spring + new Vector2(Cos(a), Sin(a)) * r, .10f) - o, new Vector3(.26f, .17f, .22f) * (.25f + .85f * Dice(i + 120) * Dice(i + 260)), i * 1.7f, .35f, new Vector3(.62f, .56f, .51f) * (.8f + .35f * Dice(i + 150)), 10); }
+        const float far = 2.75f; m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau, r = far * Pow(v, .85f); var p = Spring + new Vector2(Cos(a), Sin(a)) * r; return new(p.X - Spring.X, H(p, a) - .16f * Smooth(.45f, .95f, Pit(p).Out + .16f * Maker.Wave(Cos(a) * 4, Sin(a) * 4, 624) + 1.2f * Smooth(2.5f, far, r)), p.Y - Spring.Y); }, 300, 96, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * Pow(v, .85f) * far, (u, v) => { float a = u * Tau, r = far * Pow(v, .85f); var p = new Vector2(Cos(a), Sin(a)) * r; float wet = Smooth(.10f, .62f, Pit(Spring + p).Deep), stain = .5f + .5f * Maker.Wave(p.X * 4, p.Y * 4, 625); return new(Vector3.Lerp(new Vector3(.46f, .39f, .32f) * (.70f + .40f * stain), new(.090f, .074f, .060f), wet), 1); });
+        // The water lies in the lowest corner and has the shape of that corner, because the mud comes through it.
+        m.Sheet(Looks.Water, (u, v) => new(Cos(u * Tau) * v * .8f, H(Spring, 0) + .085f, Sin(u * Tau) * v * .8f), 30, 3, Vector3.UnitY, (_, _) => default);
+        // Clods with edges, thrown out in a fan, and one that rolled back in.
+        for (int i = 0; i < 64; i++) { float a = -.9f + (Dice(i + 60) - .5f) * 4.1f, r = Edge(a) * (1.08f + .85f * Dice(i + 90) * Dice(i + 91)), size = .5f + 1.5f * Pow(Dice(i + 120), 4); if (i % 16 == 5) r = Edge(a) * .55f; var p = Spring + new Vector2(Cos(a), Sin(a)) * r; m.Stone(Looks.Loam, new Vector3(p.X - Spring.X, H(p, a) + .012f, p.Y - Spring.Y), new Vector3(.115f, .075f, .095f) * size, i * 1.7f, .95f, new Vector3(.40f, .33f, .27f) * (.6f + .6f * Dice(i + 150)), 9); }
+        // Roots of the trees around. Something has bitten the thick ones through.
+        for (int i = 0; i < 17; i++)
+        {
+            float a = 3.6f + 2.9f * Dice(i + 300), r = Edge(a), thick = .009f + .024f * Dice(i + 320) * Dice(i + 321), long_ = .35f + .65f * Dice(i + 340), up = Ground.Height(MillPond.Middle.X + Spring.X + Cos(a) * (r + .1f), MillPond.Middle.Z + Spring.Y + Sin(a) * (r + .1f)) - o.Y + .06f; var side = new Vector3(-Sin(a), 0, Cos(a)); var out_ = new Vector3(Cos(a), 0, Sin(a)); var path = new List<Vector3>();
+            for (int k = 0; k <= 7; k++) { float t = k / 7f; path.Add(out_ * (r + .16f - long_ * t * 1.05f) + side * (.10f * Sin(t * 4 + i) * t) + new Vector3(0, up - .05f - .05f * Dice(i + 360) - .30f * t * t * long_ + .02f * Sin(t * 7 + i * 2), 0)); }
+            fine.Tube(Looks.Cedar, path.ToArray(), t => thick * (1.1f - (thick > .012f ? .35f : .85f) * t), new Vector3(.42f, .30f, .22f) * (.7f + .5f * Dice(i + 380)), 7, null, i, true);
+        }
     }, 3);
+
+    /// <summary>Two things that say what sort of child of the river it is. They are no signs one can write down, only things one sees on the way.</summary>
+    internal static readonly Vector2 Ring = new(-10.5f, 10.5f), Halter = new(1.5f, -12.6f);
+    /// <summary>A ring for wrestling, laid with a straw rope as children lay it. Inside the ground is trodden, and on one side somebody went out over the rope, on his back.</summary>
+    private static readonly House Wrestled = new("kappa-ring", (m, _, _) =>
+    {
+        var o = Land(Ring); Vector3 At(float a, float r, float up) => Land(Ring + new Vector2(Cos(a), Sin(a)) * r, up) - o;
+        m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau, r = 1.60f * v; var p = Ring + new Vector2(Cos(a), Sin(a)) * r; return At(a, r, .022f - .03f * Smooth(.93f, 1, v) + .020f * Maker.Wave(p.X * 4, p.Y * 4, 631) + .009f * Maker.Wave(p.X * 13, p.Y * 13, 632)); }, 90, 30, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * 1.60f, (u, v) => new(new Vector3(1.02f, .90f, .74f) * (.85f + .3f * Maker.Wave(u * 20, v * 6, 633)), 1));
+        for (int part = 0; part < 2; part++) { float from = part == 0 ? .5f : 3.75f, to = part == 0 ? 3.45f : 6.15f; var rope = new List<Vector3>(); for (int i = 0; i <= 40; i++) { float a = from + (to - from) * i / 40f, loose = part == 0 && i > 33 ? (i - 33) * .045f : 0; rope.Add(At(a, 1.55f + .03f * Sin(a * 7) + loose, .030f + .008f * Sin(a * 11))); } m.Tube(Looks.Rope, rope.ToArray(), t => .034f * (t is < .03f or > .97f ? .6f : 1), new(1.15f, 1.0f, .78f), 9, null, part, true); }
+        // Where heels dug in, two by two, and the long drag out.
+        for (int i = 0; i < 26; i++) { bool drag = i < 6; float a = drag ? 3.60f + .05f * (i % 2 * 2 - 1) : Dice(i + 400) * Tau, r = drag ? 1.0f + .28f * (i / 2) : 1.25f * Sqrt(Dice(i + 430)); float turn = drag ? a : Dice(i + 460) * Tau; var c = At(a, r, .044f); var ahead = new Vector3(Cos(turn), 0, Sin(turn)); var side = new Vector3(-ahead.Z, 0, ahead.X); bool small = i % 2 == 0; float l = drag ? .20f : small ? .075f : .125f, w = small ? .034f : .046f; m.Sheet(Looks.Dark, (u, v) => { float q = u * Tau; var p = c + ahead * (Sin(q) * l * v) + side * (Cos(q) * w * v); return new(p.X, c.Y - .006f * (1 - v), p.Z); }, 16, 2, Vector3.UnitY, (_, _) => default, (_, _) => new(5.2f, 4.3f, 3.4f, 1)); }
+    }, 3);
+    /// <summary>A post for a horse, and a halter that has been bitten through. Two steps on begins the water.</summary>
+    private static readonly House Tether = new("kappa-halter", (m, fine, _) =>
+    {
+        m.Log(Looks.Grime, new(0, -.4f, 0), new(.05f, 1.02f, .02f), .058f, .052f, default, null, .05f, 12); m.Lash(Looks.Rope, new(.043f, .80f, .017f), Vector3.UnitY, .060f, .009f, 4, true);
+        m.Cord(Looks.Rope, .014f, new Vector3(.08f, .80f, .03f), new Vector3(.15f, .60f, .09f), new Vector3(.17f, .34f, .15f), new Vector3(.23f, .08f, .21f), new Vector3(.36f, .022f, .30f), new Vector3(.52f, .022f, .30f), new Vector3(.64f, .022f, .20f), new Vector3(.78f, .03f, .30f)); for (int i = 0; i < 9; i++) fine.Tube(Looks.Rope, [new(.78f, .03f, .30f), new(.84f + .02f * Dice(i + 500), .03f + .02f * Dice(i + 510), .30f + .06f * (Dice(i + 520) - .5f)), new(.88f + .04f * Dice(i + 530), .012f, .30f + .13f * (Dice(i + 540) - .5f))], _ => .0028f, new(1.3f, 1.1f, .8f), 4);
+        // The band that went round the nose lies beside it, with its iron ring.
+        var loop = new List<Vector3>(); for (int i = 0; i <= 20; i++) { float a = i * Tau / 20; loop.Add(new(-.30f + .17f * Cos(a), .022f + .012f * Sin(a * 3), .28f + .11f * Sin(a))); } m.Tube(Looks.Indigo, loop.ToArray(), _ => .013f, new(2.2f, .5f, .3f), 7); var ring = new List<Vector3>(); for (int i = 0; i <= 14; i++) { float a = i * Tau / 14; ring.Add(new(-.12f + .030f * Cos(a), .020f, .30f + .030f * Sin(a))); } m.Tube(Looks.Iron, ring.ToArray(), _ => .0045f, null, 6);
+    }, 2);
 
     // Four toes, and skin between them. The mud has kept them, so they are only pressed in and dark.
     private static House Tracks(string name, Vector2[] way, Vector2 at, float radius, float gone) => new(name, (m, _, _) =>
@@ -103,6 +141,6 @@ internal static class DryBed
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     public static void Draw(Canvas canvas, bool tracks)
     {
-        void One(House what, Vector2 at) => what.Draw(canvas, Matrix4x4.CreateTranslation(Land(at))); One(Upper, Way[1]); One(Lower, Way[3]); One(Dug, Spring); One(Grave, MillersDaughter.Mound); if (!tracks) return; One(Down, new(-18, -25)); One(Over, new(-24.5f, -8));
+        void One(House what, Vector2 at) => what.Draw(canvas, Matrix4x4.CreateTranslation(Land(at))); One(Upper, Way[1]); One(Lower, Way[3]); One(Dug, Spring); One(Grave, MillersDaughter.Mound); One(Wrestled, Ring); One(Tether, Halter); if (!tracks) return; One(Down, new(-18, -25)); One(Over, new(-24.5f, -8));
     }
 }

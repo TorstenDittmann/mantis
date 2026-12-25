@@ -95,6 +95,22 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
         });
     }
 
+    /// <summary>
+    /// What the sun and the moon see: a thin trunk and two wedges for each branch, with gaps between them, so that light falls through the crown. Few triangles, because every tree in the light is drawn into several maps.
+    /// </summary>
+    public Mesh Shade()
+    {
+        var shape = new Shape(); shape.Grid(3, 1, true, (i, j) => { float a = i % 3 * Tau / 3, y = j == 0 ? -.3f : Height * .97f; return (Core(Max(y, 0)) with { Y = y } + new Vector3(Cos(a), 0, Sin(a)) * Radius * (j == 0 ? 1.15f : .08f), Vector4.One, default); });
+        int k = 0; foreach (var b in Limbs()) { float wide = b.Length * .46f + .12f; Wedge(shape, b.At(.14f), b.At(1.03f), new Vector3(-b.Way.Z, 0, b.Way.X) * (k++ % 2 == 0 ? wide : -wide)); }
+        return shape.Plain();
+    }
+
+    /// <summary>A triangle that leans forward from a branch, seen from both sides.</summary>
+    internal static void Wedge(Shape shape, Vector3 from, Vector3 to, Vector3 aside)
+    {
+        uint a = shape.Point(from, Vector3.UnitY, Vector4.One, default), b = shape.Point(to, Vector3.UnitY, Vector4.One, default), c = shape.Point(Vector3.Lerp(from, to, .8f) + aside, Vector3.UnitY, Vector4.One, default); if (Vector3.Cross(to - from, aside).Y > 0) shape.Face(a, b, c); else shape.Face(a, c, b);
+    }
+
     // The two sprays of cedar on the sheet of leaves: their left, right, top and root.
     private static readonly Vector4[] Sprays = [new(.115f, .375f, .035f, .485f), new(.625f, .86f, .015f, .485f)];
 

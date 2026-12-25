@@ -206,6 +206,23 @@ static class Air
         return y.Drive(1.6).Fade(.0005, .8);
     }
 
+    /// <summary>
+    /// Thunder from a few hundred metres. A bolt is long and bent, so its parts arrive one after another: first a tearing crack from the nearest one,
+    /// then blows from farther up, each duller than the one before, and a roll that the mountains hand on to each other.
+    /// </summary>
+    public static double[] Roll(Dice dice, double seconds)
+    {
+        var y = Dsp.New(seconds); var tear = Dsp.New(1.2); double at = 0; while (at < .55) { tear.Push(at, .00015 + .0006 * dice.Unit(), dice.Gauss() * (.25 + Exp(-Pow((at - .16) / .09, 2)))); at += dice.Between(.0006, .007); }
+        y.Mix(tear.Low(5200).High(120).Level(1), 0, .75);
+        for (int k = 0; k < 11; k++)
+        {
+            double when = .12 + (seconds * .62) * Pow((k + dice.Unit() * .8) / 11, 1.5), dark = 900 * Exp(-when / 1.5) + 95, length = dice.Between(.35, .8) + when * .16, loud = dice.Between(.45, 1) * Exp(-when / (seconds * .34));
+            var blow = Dsp.Pink(length * 4, dice).Low(dark).Low(dark * 1.6).High(26).Shape(t => Dsp.Ease(t / (.02 + .05 * when)) * Exp(-t / length)); y.Mix(blow.Level(1), when, loud);
+        }
+        y.Mix(Steel.Weight(dice, 70, 26, .5, 2.2, 1), .15, .8); var swell = Dsp.Drift(seconds, 1.6, dice); var bed = Dsp.Pink(seconds, dice).Low(130).Low(200).High(28); for (int i = 0; i < bed.Length; i++) { double t = (double)i / Dsp.Rate; bed[i] *= Dsp.Ease(t / .5) * Exp(-t / (seconds * .3)) * (1 + .7 * swell[i]); }
+        return y.Mix(bed.Level(1), 0, .7).Drive(1.3).Fade(.0005, 2.5);
+    }
+
     /// <summary>A window goes: first the pane, then every shard for itself.</summary>
     public static double[] Glass(Dice dice)
     {

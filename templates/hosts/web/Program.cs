@@ -696,6 +696,7 @@ internal static partial class Program
     public static int PrepareLook(bool is3D, double aspect)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
+        SetPicture();
         _looks ??= _session.Opening(is3D, (float)aspect).GetEnumerator();
         if (!_looks.MoveNext())
         {
@@ -727,6 +728,16 @@ internal static partial class Program
         }
         Renderer.Trace?.Blended(at);
         Renderer.Trace?.Enter(FramePhase.Scene);
+        SetPicture();
         Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
+    }
+
+    // The picture as the player set it in the game. Until the game asks, the choice of the page stays.
+    private static bool _bright, _smooth;
+    private static void SetPicture()
+    {
+        if (_session.Game is not CommandGame player) return;
+        if (player.HdrOutput != _bright) Renderer.Host.HdrOutput = (_bright = !_bright) ? Renderer.Host.HdrOutput ?? new() : null;
+        if (player.SmoothEdges != _smooth) Renderer.Host.SmoothEdges = _smooth = !_smooth;
     }
 }
