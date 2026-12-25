@@ -53,7 +53,7 @@ internal static class Neighbours
         switch (id)
         {
             case "shino":
-                if (!asked) { w.Facts["water.asked"] = "1"; return "“Three are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”"; }
+                if (!asked) { w.Facts["water.asked"] = "1"; return w.Fact("water.first") is "" or "cup" ? "“Three are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”" : "“Four are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”"; }
                 return towel || comb ? "“You are asking questions,” says Shino." : Next(w, id, "“She knocks after dark,” says Shino. “Sit by the rail. Everybody hears it there.”", "“Sixty mon,” says Shino.");
             case "yasu":
                 if (comb) return Next(w, "yasu.comb", "“Where was that?” says Yasu. He holds the comb as if it were hot.", "“She was always cold,” says Yasu. “Everybody meant well.”", "“They sang,” says Yasu. “I sang loudest.”");

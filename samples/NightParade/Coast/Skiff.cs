@@ -16,7 +16,7 @@ internal sealed class Skiff
 {
     /// <summary>Metres of rope, and how close to the pier one can step over.</summary>
     public const float Rope = 21, Close = 2.6f;
-    private const float Boards = .235f, Weighs = .52f, Hunter = .078f, G = 9.81f; private const int Steps = 34, Pulls = 40, Bails = 46;
+    private const float Boards = .235f, Weighs = .52f, Hunter = .078f, G = 9.81f; private const int Steps = 34; internal const int Pulls = 40, Bails = 46;
 
     private static readonly ConditionalWeakTable<ProjectGame, Skiff> Games = [];
     public static Skiff Of(ProjectGame w) => Games.GetValue(w, _ => new());
@@ -97,6 +97,7 @@ internal sealed class Skiff
         }
         _float!.Step(); world.Step();
         if (_bails > 0) { _bails--; if (_bails == Bails / 2) { _hull!.Pour(0, -.026f); w.Cue("splash", To(new(1.1f, .5f, _at.Z)), .45f); } }
+        if (!Busy && _shows != "" && w.Since > 30) { if (_shows == "pull") Pull(w); else Bail(w); }
         Listens(w, b.AngularVelocity); if (!Aboard) return;
         // Whoever stands in it turns with it.
         h.Yaw += Math.IEEERemainder(Heading - heads, 2 * Math.PI); float wet = _hull!.LevelIn(0) - Stands.Y; if (Full > .01f && wet > 0) h.Wade(wet);
@@ -134,10 +135,11 @@ internal sealed class Skiff
         _lean = lean; bool low = _hull!.Inflow > .004f; if (low && !_low) w.Cue("wade", To(new(lean < 0 ? .8f : -.8f, .5f, 0)), .9f); _low = low;
     }
 
-    /// <summary>What a stage asks for: "out" stands in it at the end of the rope, "wet" also has water in it.</summary>
+    private string _shows = "";
+    /// <summary>What a stage asks for: "pull" and "bail" do that over and over, for pictures of the hands, "out" stands in it at the end of the rope, "wet" also has water in it.</summary>
     private void Staged(ProjectGame w)
     {
-        if (w.Fact("coast.boat") is not ("out" or "wet") || w.Hunter.Deck != null) return; bool wet = w.Fact("coast.boat") == "wet"; w.Facts["coast.boat"] = "lent"; Tied = false; float heads = Amagaura.Turn + MathF.PI + .5f;
+        if (w.Fact("coast.boat") is not ("out" or "wet" or "pull" or "bail") || w.Hunter.Deck != null) return; _shows = w.Fact("coast.boat") is "pull" or "bail" ? w.Fact("coast.boat") : ""; bool wet = w.Fact("coast.boat") is "wet" or "bail"; w.Facts["coast.boat"] = "lent"; Tied = false; float heads = Amagaura.Turn + MathF.PI + .5f;
         _world!.SetPose(_body, Amagaura.On(2.6f, -Pier.High - .16f, 14), Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads)); if (wet) _hull!.Pour(0, _hull.Capacity * .30f); Board(w); _steps = 0; w.Hunter.Feet = w.Hunter.FeetBefore = Stands; w.Hunter.Face(Post); (_was, _turned) = (_world[_body].Position, _world[_body].Orientation);
     }
 
@@ -158,18 +160,32 @@ internal sealed class Skiff
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly House Made = new("coast-skiff", (m, fine, _) => { Boat.Build(m, fine, 0, false); Boat.Floor(m); }, 3.6f) { Plain = 40 };
+    private static readonly House Made = new("coast-skiff", (m, fine, _) => { Boat.Build(m, fine, 0, false, scoop: false); Boat.Floor(m); }, 3.6f) { Plain = 40 };
     private static readonly Lazy<Mesh> Strand = new(() =>
     {
         var at = new List<Vertex>(); var ix = new List<uint>(); for (int j = 0; j <= 6; j++) for (int i = 0; i <= 7; i++) { float a = i / 7f * MathF.Tau; var n = new Vector3(MathF.Cos(a), MathF.Sin(a), 0); float twist = .72f + .28f * MathF.Sin(a * 2 + j * MathF.PI * 2 / 3); at.Add(new(n * (.0125f + .0015f * twist) + new Vector3(0, 0, j / 6f), n, new(new Vector3(.21f, .155f, .095f) * twist, 1), new(i / 7f, j))); }
         for (uint j = 0; j < 6; j++) for (uint i = 0; i < 7; i++) { uint q = j * 8 + i; ix.AddRange([q, q + 1, q + 9, q, q + 9, q + 8]); } return new([.. at], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .9f) };
     });
+    /// <summary>A point in the numbers of the boat when it is at or under its boards, or nothing. An arrow asks.</summary>
+    internal Vector3? Under(Vector3 at) => Inside(at) is { } p && p.Y <= Deck(p.Z) ? p : null;
+    /// <summary>A point in the numbers of the boat when it is between its sides, or nothing. In there one can be lower than the sea and dry.</summary>
+    internal Vector3? Inside(Vector3 at)
+    {
+        if (_world == null) return null; var b = _world[_body]; var p = Vector3.Transform(at - b.Position, Quaternion.Conjugate(b.Orientation)); float t = (p.Z / Boat.Half + 1) / 2;
+        return t is > .02f and < .98f && p.Y is > -.3f and < 1.2f && MathF.Abs(p.X) < Boat.Line(t, 1).X ? p : null;
+    }
+    internal static Mesh Twine => Strand.Value;
+    /// <summary>The ring in the bow in the picture, and the side over which water is thrown.</summary>
+    internal Vector3 Bow(float blend) { var (at, turn) = Shown(blend); return at + Vector3.Transform(Ring, turn); }
+    internal Vector3 Side => Vector3.Transform(Vector3.UnitX, _world![_body].Orientation);
     public static bool Ahead() => Made.Beside();
 
     private (Vector3 At, Quaternion Turn) Shown(float blend) { var b = _world![_body]; return (Vector3.Lerp(_was, b.Position, blend), Quaternion.Slerp(_turned, b.Orientation, blend)); }
-    public void Draw(Canvas canvas)
+    public void Draw(Canvas canvas, ProjectGame w)
     {
-        if (_world == null) return; var (at, turn) = Shown(canvas.Blend); Made.Draw(canvas, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at), moves: true);
+        if (_world == null) return; var (at, turn) = Shown(canvas.Blend); Made.Draw(canvas, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at), moves: true); if (Bailing == 0 && !(w.Hunter.Scoops && w.Hunter.Hauls > 0)) Blade.Haul.Lies(canvas, Matrix4x4.CreateRotationX(.10f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(.24f, .30f, -.42f) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at));
+        // While somebody pulls, the rope lies in the hands: see Blade/Haul.cs.
+        if (Pulling > 0) return;
         // The rope hangs from the post into the water and comes out of it again at the bow. A tight one is nearly straight.
         Vector3 a = Post, b = at + Vector3.Transform(Ring, turn); float far = Vector3.Distance(a, b), slack = Tied ? .25f : MathF.Max(.05f, 1.6f * (1 - far / (Rope + .6f)) + .10f) * (1 - .8f * MathF.Max(0, MathF.Sin(Pulling * MathF.PI))); const int n = 26; var line = new Instance[n];
         Vector3 Hang(float u) { var p = Vector3.Lerp(a, b, u) - new Vector3(0, 4 * slack * u * (1 - u), 0); return p with { Y = MathF.Max(p.Y, Isle.Sea - .05f) }; }
