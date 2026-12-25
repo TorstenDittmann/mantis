@@ -2,9 +2,18 @@
 // and instance.y tells one mark from the next. UV runs from 0 to 1.
 float speck2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float cloudy2(vec2 p) { vec2 a = floor(p), f = p - a; f = f * f * (3. - 2. * f); return mix(mix(speck2(a), speck2(a + vec2(1., 0.)), f.x), mix(speck2(a + vec2(0., 1.)), speck2(a + 1.), f.x), f.y); }
+// Soot of an explosion, thrown out in rays, and the hollow where it lay: 4 on stone, 5 on ice and snow.
+void burnt(inout Surface s, vec2 p, float r, float seed, bool pale) {
+    vec2 to = r > .001 ? p / r : vec2(1., 0.); float rays = cloudy2(to * 4.1 + seed) * .55 + cloudy2(to * 11. + seed * 2.) * .30 + cloudy2(to * 27. + seed) * .15, fine = cloudy2(p * 21. + seed), rough = cloudy2(p * 6. + seed);
+    float reach = .34 + .62 * rays, soot = pow(clamp(1. - r / reach, 0., 1.), .85) * (.72 + .5 * fine), hollow = smoothstep(.23, .12, r + .08 * (rough - .5)), rim = smoothstep(.05, .0, abs(r - .22 - .05 * (rough - .5)));
+    vec3 ice = mix(vec3(.30, .38, .44), vec3(.52, .60, .66), fine), stone = mix(vec3(.12, .117, .11), vec3(.21, .20, .19), fine);
+    vec3 color = vec3(.014, .013, .013); color = mix(color, (pale ? ice : stone) * (.55 + .4 * rough), hollow * .55); color = mix(color, (pale ? vec3(.72, .77, .82) : stone * 1.3), rim * .55 * fine);
+    s.baseColor = color; s.metallic = 0.; s.roughness = mix(.95, pale ? .35 : .9, hollow); s.alpha = max(clamp(soot * 1.35, 0., .94), max(hollow * .92, rim * .6)) * (1. - smoothstep(.90, 1., r)); s.occlusion *= mix(1., .55, hollow);
+}
 void surface(inout Surface s, SurfaceInput i) {
     float kind = i.instance.x, seed = i.instance.y * 91.7;
     vec2 p = (i.uv - .5) * 2.; float r = length(p), way = atan(p.y, p.x);
+    if (kind > 3.5) { burnt(s, p, r, seed, kind > 4.5); return; }
     bool wood = abs(kind - 1.) < .5, metal = abs(kind - 2.) < .5, ice = kind > 2.5;
     // The rim breaks out in shells, each as wide as it likes.
     float shell = cloudy2(vec2(cos(way), sin(way)) * 2.3 + seed), fine = cloudy2(p * 14. + seed), rough = cloudy2(p * 5. + seed);

@@ -149,8 +149,15 @@ internal sealed class DeepWay : Place
     // Corners in order as seen from below.
     private static void Set(Mason mason, Vector3[] s, Vector3 tone) { var right = Vector3.Normalize(s[1] - s[0]); var middle = Vector3.Zero; foreach (var p in s) middle += p / s.Length; var up = middle - s[0]; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); mason.Stone(new Face(s[0], right, up), [.. s.Select(p => new Vector2(Vector3.Dot(p - s[0], right), Vector3.Dot(p - s[0], up)))], tone, mason.Next(-.01f, .02f), 1.5f, .02f, .05f); }
 
-    public override void Draw(Scene scene, World world, in Sight sight) { _halls.Draw(scene, world, sight); if (_cap is { } cap) scene.Batches.Add(cap); if (_behind is { } behind) scene.Batches.Add(behind); if (_frame is { } frame) scene.Batches.Add(frame); _sky.Draw(scene, world, sight); Cavern.Draw(scene, world, sight);
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        _halls.Draw(scene, world, sight); if (_cap is { } cap) scene.Batches.Add(cap); if (_behind is { } behind) scene.Batches.Add(behind); if (_frame is { } frame) scene.Batches.Add(frame); _sky.Draw(scene, world, sight); Cavern.Draw(scene, world, sight);
         // Something with a light of its own goes by at the end of the tunnel, and one sees only what it shines on.
-        if (world.Chapter is BlindBirds { Glow: > 0 and var left }) sight.Lights.Add(LocalLight.Point(BlindBirds.Polished + new Vector3(7 - 14 * (1 - left), 2.1f, 7.5f), new Vector3(.42f, 1, .72f) * (340 * MathF.Min(1, MathF.Min(left, 1 - left) * 5) * (.85f + .15f * MathF.Sin(sight.Seconds * 5.3f))), 34) with { Shadows = true, Scatter = .8f, Specular = 1 });
+        if (world.Chapter is BlindBirds { Glow: > 0 and var left })
+        {
+            // It comes, stands for two seconds as if it looked up the tunnel, and goes on.
+            float gone = 1 - left, way = gone < .38f ? gone / .38f * .5f : gone < .68f ? .5f : .5f + (gone - .68f) / .32f * .5f;
+            sight.Lights.Add(LocalLight.Point(BlindBirds.Polished + new Vector3(7 - 14 * way, 2.1f, 7.5f), new Vector3(.42f, 1, .72f) * (340 * MathF.Min(1, MathF.Min(left, 1 - left) * 5) * (.85f + .15f * MathF.Sin(sight.Seconds * 5.3f))), 34) with { Shadows = true, Scatter = .8f, Specular = 1 });
+        }
     }
 }
