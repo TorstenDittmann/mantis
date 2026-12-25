@@ -37,8 +37,8 @@ internal static class Arms
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
         Limbs.Inside = h.Inside; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
-        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front);
-        Limbs.Draw(canvas.Scene, c, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
+        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front);
+        Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
@@ -51,26 +51,25 @@ internal static class Arms
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 
-    // The left hand closes around the handle of the lantern, wherever the rules have it, and swings through when it has thrown it.
-    private static readonly float[] Handle = Curls.Of("handle");
+    // The lantern hangs from a stick as long as a forearm. The left hand holds it low, and swings it like a rod when it throws.
+    private const float Stick = .40f; private static Vector3 _hook = new(.30f, -.14f, -.84f);
+    private static readonly Mesh Rod = Rods(), Tip = Solid.Sphere(.0062f, 12, 8).With(new PbrMaterial(new(.05f, .042f, .036f, 1), .8f, .45f));
+    private static Mesh Rods() { var points = new List<Vector2>(); for (int i = 0; i <= 40; i++) { float t = i / 40f, knot = MathF.Exp(-MathF.Pow((t * 4 % 1 - .5f) * 22, 2)); points.Add(new(.0088f - .0030f * t + .0011f * knot, t * (Stick + .07f) - .07f)); } points.Insert(0, new(0, -.07f)); points.Add(new(0, Stick)); return Solid.Turned([.. points], 14).With(new PbrMaterial(new(.19f, .115f, .052f, 1), 0, .42f)); }
     private static (Vector3, Quaternion, float[], float)? Lantern(Hunter h, Canvas canvas, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
-        float lifts = float.Lerp(h.LiftsBefore, h.Lifts, canvas.Blend); if (lifts <= 0) return null; var lamp = h.Lamp; float free = lifts * lifts * (3 - 2 * lifts);
-        if (lamp.Where == LampAt.Hand || lamp.Where == LampAt.Hip && lamp.Held > 0)
-        {
-            var d = canvas.Between(lamp.Before, lamp.At) - eye; var at = new Vector3(-Vector3.Dot(d, right), Vector3.Dot(d, up), -Vector3.Dot(d, front)); float back = Math.Clamp((lamp.Winds + canvas.Blend) / 6, 0, 1) * (lamp.Winds > 0 ? 1 : 0);
-            _held = at + new Vector3(0, .012f, 0); _turned = Limbs.Facing(Vector3.Lerp(new(-.35f, .10f, -.93f), new(-.10f, .75f, -.60f), back), Vector3.Lerp(new(.10f, .98f, .15f), new(.10f, .55f, .85f), back));
-            return (_held, _turned, Handle, free);
-        }
-        if (lamp.Where == LampAt.Thrown)
-        {
-            // Open fingers follow it.
-            float t = MathF.Min(1, (lamp.Since + canvas.Blend) / 9), ease = 1 - (1 - t) * (1 - t); return (Vector3.Lerp(_held, new(.02f, -.20f, -.62f), ease), Quaternion.Slerp(_turned, Limbs.Facing(new(-.25f, -.45f, -.85f), new(.1f, .85f, -.45f)), ease), Curls.Of("open"), free);
-        }
-        // Back to the grip, below the picture.
-        return (Vector3.Lerp(new(-.02f, -.40f, -.36f), _held, free * .6f), _turned, Handle, free);
+        float lifts = float.Lerp(h.LiftsBefore, h.Lifts, canvas.Blend); if (lifts <= 0) return null; var lamp = h.Lamp; float free = lifts * lifts * (3 - 2 * lifts), swing = 0;
+        if (lamp.Where == LampAt.Hand || lamp.Where == LampAt.Hip && lamp.Held > 0) { var d = canvas.Between(lamp.Before, lamp.At) - eye; _hook = new(-Vector3.Dot(d, right), Vector3.Dot(d, up), -Vector3.Dot(d, front)); }
+        else if (lamp.Where == LampAt.Thrown) swing = MathF.Min(1, (lamp.Since + canvas.Blend) / 9);
+        // The rod follows through, down across the body.
+        float ease = 1 - (1 - swing) * (1 - swing); var hook = Vector3.Lerp(_hook, new(.10f, -.40f, -.74f), ease); var elbow = new Vector3(.38f, -.52f, -.12f); var way = Vector3.Normalize(hook - elbow);
+        var grip = hook - way * Stick; var (at, turn, curl) = Limbs.Around(grip, way, new(.85f, .45f, .30f)); _rod = (grip, way, free); return (at, turn, curl, free);
     }
-    private static Vector3 _held = new(.30f, 0, -.62f); private static Quaternion _turned = Quaternion.Identity;
+    private static (Vector3 Grip, Vector3 Way, float Free) _rod;
+    private static void Rodded(Scene scene, in Matrix4x4 eyes)
+    {
+        if (_rod.Free < .5f) return; var way = new Vector3(-_rod.Way.X, _rod.Way.Y, _rod.Way.Z); var grip = new Vector3(-_rod.Grip.X, _rod.Grip.Y, _rod.Grip.Z) - new Vector3(0, (1 - _rod.Free) * .5f, 0); var at = Canvas.Upright(way) * Matrix4x4.CreateTranslation(grip) * eyes;
+        scene.Batches.Add(new(Rod, [new(at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "rod" }); scene.Batches.Add(new(Tip, [new(Matrix4x4.CreateTranslation(0, Stick, 0) * at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "rod-tip" });
+    }
 
     /// <summary>How much of what only the picture does is shown: nothing while the blade cuts.</summary>
     private static float Free(Hunter h, float blend) => h.Act switch { Act.Cut or Act.Down or Act.Stuck => 0, Act.Draw => MathF.Max(0, 1 - (h.Ticks + blend) / 6), Act.Recover => MathF.Min(1, (h.Ticks + blend) / 16), _ => 1 };

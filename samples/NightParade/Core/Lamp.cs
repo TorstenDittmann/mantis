@@ -15,7 +15,9 @@ internal sealed class HandLamp(ProjectGame game)
 {
     public const PlayerButtons Key = PlayerButtons.Prone;
     public LampAt Where { get; private set; } public bool Lit = true;
-    /// <summary>The grip, now and a tick ago. Its foot is 42 centimetres below.</summary>
+    /// <summary>How far its foot is below its hook.</summary>
+    public const float Hangs = .31f;
+    /// <summary>Its hook, now and a tick ago. In the hand it hangs from a short stick.</summary>
     public Vector3 At, Before;
     /// <summary>How long the key is down, and how many ticks the spilled oil still burns where it broke open.</summary>
     public int Held { get; private set; } public int Burns { get; private set; }
@@ -31,11 +33,11 @@ internal sealed class HandLamp(ProjectGame game)
     /// <summary>From how far a yokai notices you, as a share of what it is by lantern light.</summary>
     public float Seen => Lit && Yours || Hour() ? 1 : game.Hunter.Crouched ? .35f : .55f;
     private bool Hour() => game.Hour is > 6 and < 18.2f;
-    public Vector3 Flame => At - new Vector3(0, .35f, 0);
+    public Vector3 Flame => At - new Vector3(0, Hangs * .83f, 0);
 
     public void Reset() { (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (LampAt.Hip, true, false, 0, 0, 0, default, false); }
     /// <summary>It stands somewhere and burns, as the bearers dropped it.</summary>
-    public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, .42f, 0); _made = true; }
+    public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, Hangs, 0); _made = true; }
     public void Take() { if (Yours) return; Where = LampAt.Hip; _made = false; _since = 0; game.Cue("wood", game.Hunter.Feet, .4f); }
 
     /// <summary>Takes from the buttons what belongs to the lantern, and gives back the rest for the sword.</summary>
@@ -65,15 +67,15 @@ internal sealed class HandLamp(ProjectGame game)
         return input;
     }
 
-    // At the left hip, or in the left hand, high enough to shine over your own arm.
+    // At the left hip, or before you at the end of the stick that the left hand holds low.
     private Vector3 Rest()
     {
-        var h = game.Hunter; var left = Scale(Right(h.Ahead), -1); float back = Winds == 0 ? 0 : Winds <= 6 ? 1 : -.55f; return Where == LampAt.Hand ? h.Eyes + Scale(h.Sight, .62f - .34f * back) + Scale(left, .30f + .10f * back) + new Vector3(0, .02f + .10f * back, 0) : h.Feet + Scale(left, .42f) - Scale(h.Ahead, .16f) + new Vector3(0, .95f - (h.Crouched ? .25f : 0), 0);
+        var h = game.Hunter; var left = Scale(Right(h.Ahead), -1); float back = Winds == 0 ? 0 : Winds <= 6 ? 1 : -.55f; return Where == LampAt.Hand ? h.Eyes + Scale(h.Sight, .84f - .40f * back) + Scale(left, .30f + .06f * back) + new Vector3(0, -.13f + (back > 0 ? .30f : -.30f) * back, 0) : h.Feet + Scale(left, .42f) - Scale(h.Ahead, .16f) + new Vector3(0, .95f - (h.Crouched ? .25f : 0), 0);
     }
 
     private void Fall()
     {
-        _go -= new Vector3(0, 9.81f / 3600, 0); At += _go; float floor = Ground.Height(At.X, At.Z) + .42f; bool hit = At.Y <= floor;
+        _go -= new Vector3(0, 9.81f / 3600, 0); At += _go; float floor = Ground.Height(At.X, At.Z) + Hangs; bool hit = At.Y <= floor;
         foreach (var foe in game.Foes)
         {
             if (!foe.Here || hit) continue; for (int i = 0; i < foe.Body.Length; i++) { var (_, _, d) = Closest(Before, Flame, foe.Body[i].A, foe.Body[i].B); if (d > foe.Body[i].Radius + .16f) continue; if (Lit) foe.Wound(i, 14, Flame, "fire"); hit = true; _go = default; break; }

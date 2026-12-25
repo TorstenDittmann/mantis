@@ -441,7 +441,7 @@ internal sealed class Ape : Foe
         else if (Open) d *= 1.3f;
         bool lame = Lame, right = Maimed(true), left = Maimed(false);
         Hurt[(int)part] += d;
-        Flinch(part, at, d); if (how != "stone") Motion.Open(part, at, d);
+        Flinch(part, at, d); if (how != "stone") Motion.Open(part, at, d, how == "blade" && _game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : default);
         Health = MathF.Max(Floor, Health - d);
         _game.Cue("flesh", at, MathF.Min(1.3f, .6f + d / 20));
         if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");

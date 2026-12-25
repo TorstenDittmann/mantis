@@ -33,6 +33,15 @@ internal sealed class Limbs
 
     /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
     public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
+    private static float[]? _around;
+    /// <summary>The left hand around a thin stick, all in its mirror: a point on the stick, where the stick goes beyond the thumb, and about where the back of the hand is.</summary>
+    public static (Vector3 At, Quaternion Turn, float[] Curl) Around(Vector3 on, Vector3 along, Vector3 back)
+    {
+        const float Off = .0105f, Reach = .012f, Slant = .42f; back = Vector3.Normalize(back - along * Vector3.Dot(back, along)); var edge = Vector3.Cross(along, back); var (sin, cos) = MathF.SinCos(Slant); var fingers = edge * cos + along * sin;
+        // In the axes of the hand it is the same each time, so the fingers close once.
+        _around ??= Grasp.Close(Palm - new Vector3(0, Off, Reach), new(-cos, 0, -sin), new(-sin, 0, cos), new(.0084f), Curls.Of("right"));
+        return (on + back * Off - fingers * Reach, Facing(fingers, back), _around);
+    }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
 
     /// <summary>The sword in the space of the eyes, where -Z is ahead: its left face, its grip and its edge as rows.</summary>
@@ -49,8 +58,8 @@ internal sealed class Limbs
         var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
         if (Off >= 1 && Hand == null) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
         Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
-        // Drawn smaller and nearer it stands at the same place in the picture, but a thick coat closes only over its last third.
-        Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.5f) : Matrix4x4.Identity) * eyes, near && !Inside);
+        // Drawn a little smaller and nearer it stands at the same place in the picture, and a thick coat closes only over what is really in it.
+        Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.88f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
     /// <summary>The scabbard, where the sword is when it is home.</summary>
     public static void Scabbard(Scene scene, in Carry home, in Matrix4x4 eyes) { Instance[] one = [new(Sword(home) * eyes, Vector4.Zero)]; foreach (var (name, mesh) in Kit.Scabbard) scene.Batches.Add(new(mesh, one) { FirstPerson = true, Layers = 1 | Layer, Id = "scabbard-" + name }); }
