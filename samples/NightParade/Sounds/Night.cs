@@ -15,9 +15,9 @@ internal sealed class Night
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
     private SeededRandom _dice = new(11, 5); private int _tick, _owl, _tree, _twig, _stag, _creak; private float _insects = 1, _bells = 1, _air, _self, _dark;
 
-    private readonly Wilds _wilds = new(); private readonly Streets _streets = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new();
+    private readonly Wilds _wilds = new(); private readonly Streets _streets = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
 
-    public void Reset() { _wilds.Reset(); _streets.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
+    public void Reset() { _wilds.Reset(); _streets.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
 
     /// <summary>A point around the player that is no closer than this. The angle is free.</summary>
     private Vector3 Around(ProjectGame w, float from, float to, float up)
@@ -39,7 +39,7 @@ internal sealed class Night
         // In the litter they come back sooner and closer than anywhere else, so that one believes them.
         bool gone = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && far > 9; if (gone) { _insects += (2.4f - _insects) * .006f; _bells += (2.2f - _bells) * .005f; }
         else { To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); } To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
-        _wilds.Tick(w, MathF.Min(1, _insects)); Now.AddRange(_wilds.Now); _streets.Tick(w); Now.AddRange(_streets.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); _day.Tick(w, Math.Clamp((far - 12) / 12, 0, 1)); Now.AddRange(_day.Now); _bearers.Tick(w); Now.AddRange(_bearers.Now); bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
+        _coast.Tick(w); Now.AddRange(_coast.Now); _wilds.Quiet = _coast.Still; _wilds.Tick(w, MathF.Min(1, _insects) * (1 - .9f * _coast.Still)); Now.AddRange(_wilds.Now); _streets.Tick(w); Now.AddRange(_streets.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); _day.Tick(w, Math.Clamp((far - 12) / 12, 0, 1)); Now.AddRange(_day.Now); _bearers.Tick(w); Now.AddRange(_bearers.Now); bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(1300, 2900); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
         if (wild && --_twig <= 0) { _twig = _dice.Next(500, 1300); if (calm || w.Hunter.Seated) Now.Add(("twig", Around(w, 7, 18, 0), _dice.Range(.4f, 1))); }
@@ -58,7 +58,7 @@ internal sealed class Night
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
         float gust = .75f + .25f * SeededNoise.Value(new Vector2(_tick / 340f, 2), 9);
-        Bed("bed_wind", (dark ? .55f : .42f) * gust * _air * (.35f + .65f * open), cut);
+        Bed("bed_wind", (dark ? .55f : .42f) * gust * _air * (1 - .75f * _coast.Still) * (.35f + .65f * open), cut);
         bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red;
         _wilds.Loops(w, rooms, (name, volume) => Bed(name, volume * quiet, cut), (name, at, volume, near, range) => At(name, at, volume, near, range)); _streets.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); Pass.ColdWater.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _wheel.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _day.Loops((name, volume) => Bed(name, volume * (.35f + .65f * open), cut), (name, at, volume, near, range) => At(name, at, volume * open, near, range), w);
         if (_dark > 0 && autumn) { Bed("bed_insects", .5f * _dark * _insects * quiet * (.4f + .6f * open), cut + 2500); Bed("bed_bells", .42f * _dark * _bells * quiet * (.4f + .6f * open), cut + 2500); }
