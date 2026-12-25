@@ -74,7 +74,7 @@ var leaf = new PbrMaterial(new(.1f, .24f, .04f, 1), 0, .8f)
 
 `Translucency` multiplies the base color, so a leaf texture and the instance color tint this light too. At 1 the far side is lit as much as the near side. The side that faces the light keeps its brightness, unless the base color is so bright that both sides together would return more light than arrived. It works for the sun, local lights, the environment and baked light, with constant factors, [surface maps](surface-maps.md) and [surface shaders](surface-shaders.md), and snow blocks it. Zero is the default and changes nothing.
 
-The leaves in front of a crown shade those behind them. `TranslucencyDepth` is the distance in world units that sunlight still passes through leaves before a shadow counts. It applies only to surfaces that face away from the sun. Start with a third of the crown's radius.
+The leaves in front of a crown shade those behind them. `TranslucencyDepth` is the distance in world units that sunlight still passes through leaves before a shadow counts. In the shadow maps it applies only to surfaces that face away from the sun. [Contact shadows](sun-shadows.md) skip it on both sides, so leaf cards that overlap draw no black edges on each other. Start with a third of the crown's radius.
 
 Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Thicker ones need other models: see [skin and hair](hair-fur-skin.md), also for wax and marble, and [transmission](surface-maps.md#refract-through-glass) for glass.
 

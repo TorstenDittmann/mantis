@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 2, Mist = .4f };
-    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "c12"];
+    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "carvings", "c12"];
 
     // A round vault a hundred feet wide and fifty high, a tunnel fifteen feet each way, and the polished cave of 75 by 50 feet.
     public static readonly Vector3 Vault = new(0, -8, -58), Mouth = new(0, -8, -73), Polished = new(0, -20, -165);
@@ -44,13 +44,13 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
             foreach (var step in Cavern.Walk(from, stops[i]))
             {
                 // It waits for them, as far ahead as their light reaches.
-                w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 0, 3.5f)); yield return () => w.Hero.Feet.Z - bird.Feet.Z < 9; bird.Act(null).Go(1.75f, w.Level.Floor(step + new Vector3(0, .5f, 0)));
-                yield return () => { w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 0, 3.5f)); return bird.Arrived; };
+                w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 1.5f, 0)); yield return () => w.Hero.Feet.Z - bird.Feet.Z < 9; bird.Act(null).Face(null).Go(w.Hero.Flat(bird.Feet) < 5 ? 2.3f : 1.7f, w.Level.Floor(step + new Vector3(0, .5f, 0)));
+                yield return () => { w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 1.5f, 0)); return bird.Arrived; };
             }
-            from = stops[i]; bird.Stop(); bird.Hark = Cavern.Way(Cavern.End); bird.Act("fear"); if (i == 2) w.Speak(Lines12.Bird); me._harken.Begin(w, Cavern.Way(Cavern.End - 1), 5 + i, i == 2);
-            if (i == 2) me._glow = 1; yield return () => { if (me._glow > 0) me._glow = MathF.Max(0, me._glow - 1 / 420f); return me._harken.Over(w); }; bird.Hark = null; bird.Act("call"); w.Say("squawk", bird.Head, default, .7f, bird.Id); yield return w.After(1);
+            from = stops[i]; bird.Stop(); bird.Hark = Cavern.Way(Cavern.End); bird.Act(i == 2 ? "fear" : "hark"); if (i == 2) w.Speak(Lines12.Bird); me._harken.Begin(w, Cavern.Way(Cavern.End - 1), 5 + i, i == 2);
+            var friend = w.Find<Person>("danforth"); if (i == 2) { me._glow = 1; if (friend != null) friend.Lit = false; } yield return () => { if (me._glow > 0) me._glow = MathF.Max(0, me._glow - 1 / 420f); return me._harken.Over(w); }; bird.Hark = null; bird.Act("call"); w.Say("squawk", bird.Head, default, .7f, bird.Id); yield return w.After(1);
         }
-        me._glow = 0; if (!w.Hero.Lit) w.Hero.Lit = true; bird.Act(null).Go(2.2f, w.Level.Floor(Polished + new Vector3(-6, .5f, 5))); w.Aim("Follow it into the cave", Polished + new Vector3(0, 0, 9)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
+        me._glow = 0; if (w.Find<Person>("danforth") is { } man) man.Lit = true; bird.Act(null).Go(2.2f, w.Level.Floor(Polished + new Vector3(-6, .5f, 5))); w.Aim("Follow it into the cave", Polished + new Vector3(0, 1.4f, 8)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Near(World w)
     {

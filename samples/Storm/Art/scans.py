@@ -2,9 +2,10 @@
 import concurrent.futures, json, os, sys, urllib.request
 import numpy as np
 
-MODELS = 'ocean_buoy lifebuoy old_tyre Barrel_01 wooden_crate_01 plastic_crate_03 boulder_01 rock_09 rock_face_01 namaqualand_cliff_01 industrial_wall_lamp portable_searchlight'.split()
-PICTURES = '''weathered_planks worn_planks rough_wood wood_trunk_wall rusty_painted_metal worn_corrugated_iron rusty_metal_02 green_metal_rust blue_metal_plate
-rock_face_03 seaworn_stone_tiles concrete_wall_006 grey_roof_01 painted_concrete aerial_grass_rock'''.split()
+MODELS = '''binder_notebook binoculars clipboard desk_lamp_arm_01 fire_alarm hanging_industrial_lamp korean_fire_extinguisher_01 life_jacket modified_thermos plastic_thermos seadogs_compass wall_clock
+lateral_sea_marker namaqualand_boulder_03 pastic_torch_6v Barrel_01 cardboard_box_01'''.split()
+PICTURES = '''blue_metal_plate metal_plate metal_plate_02 rusty_metal_03 rusty_metal_04 rusty_metal_05 rusty_metal_sheet container_side painted_concrete
+concrete_wall_006 fabric_leather_01 worn_planks aerial_grass_rock grey_roof_01'''.split()
 
 
 def fetch(folder):
@@ -25,11 +26,11 @@ def fetch(folder):
         for job in [pool.submit(model, m) for m in MODELS] + [pool.submit(picture, p) for p in PICTURES]: job.result()
 
 
-def image(folder, name, slot):
+def image(folder, name, slot, material=None):
     """The path of a model's picture: color, normal or arm (occlusion, roughness and metal)."""
     root = f'{folder}/m/{name}'
     d = json.load(open(f'{root}/{name}.gltf'))
-    m = d['materials'][0]
+    m = next((m for m in d['materials'] if m['name'] == material), d['materials'][0])
     t = {'color': lambda: m['pbrMetallicRoughness']['baseColorTexture'], 'normal': lambda: m['normalTexture'], 'arm': lambda: m['pbrMetallicRoughness']['metallicRoughnessTexture']}[slot]()
     return f"{root}/{d['images'][d['textures'][t['index']]['source']]['uri']}"
 

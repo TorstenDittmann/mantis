@@ -38,6 +38,10 @@ scene.LiveReflections.Add(_crossing);    // Before StaticGeometry.AppendVisible 
 
 A live reflection draws the scene from its center into the six faces of a cube. Lit PBR surfaces inside its box reflect that cube in place of the prepared probes and `Scene.Environment`. A car that drives past a puddle stays in the puddle after it has left the picture. Screen reflections still lie over it where they find something. Without them, live reflections work on their own.
 
+[Kerbside](../samples/Kerbside) shows this with a taxi and a guest at a wet kerb. A key switches the live reflection off and on.
+
+![A taxi and a guest who show only in the wet street and the polished stone](kerbside.jpg)
+
 Keep one `LiveReflection` object for each place and add it again every frame. The host keeps the pictures of an object it knows. A new object starts from nothing and draws all six faces in its first frame.
 
 - `center` is where it looks from. Choose an open place at about the height of what should be reflected, close to the reflecting floor. What the center cannot see is missing from the reflection.
@@ -47,6 +51,24 @@ Keep one `LiveReflection` object for each place and add it again every frame. Th
 - `Layers` chooses which batches it shows. Leave out what surrounds the center, such as a closed car, by giving that batch another `Batch.Layers` bit.
 
 A scene accepts up to `LiveReflection.Limit` (4). Earlier ones take precedence where they overlap. They require `Scene.Lighting` and `Scene.Environment`.
+
+### Mirrors for flat floors
+
+```csharp
+// Once: polished stone at a height of 10 cm, and a wet road below it.
+private readonly LiveReflection _stone = LiveReflection.Floor(new(0, .1f, 5), new(13, .03f, 4));
+private readonly LiveReflection _road = LiveReflection.Floor(new(0, 0, -3), new(40, .03f, 4));
+```
+
+`LiveReflection.Floor` is for a level floor or still water that people look at closely. It does not draw a cube. It draws the world above the floor once, as the camera sees it upside down. The reflection is then as sharp and as complete as the world itself, and it is always current. Use a cube for everything else: walls, cars, waves and scattered puddles at different heights.
+
+- `center` lies on the floor. Its height is the height of the mirror. What lies lower is left out. A kerb or a puddle that stands higher would cover the reflection from below, so give it a mirror of its own.
+- `extents` limits the surfaces that reflect it. Keep Y small, so that a step does not show the mirror of the floor beside it. `blend` works to the sides only.
+- `size` is 256, 512, 1024 (default) or 2048 pixels along each edge of the picture. The picture covers the view of the camera, whatever its shape.
+
+Only surfaces that face up reflect it. Their normals may tilt a little, as between slabs or on moving water, and the reflection follows them. Roughness blurs it, more so for things that are far from the floor. A mirror covers screen reflections, because it knows more. It does not count for the budget, and rests when its box is out of view, when the camera is below the floor and for orthographic cameras. Camera views do not show it.
+
+A mirror costs one more camera with the draws, shadows and lights of the main one, at `size` × `size` pixels, and one blur of its picture. It takes 19 bytes for each pixel, plus 11 in the environment image, and shares its depth and color targets with other mirrors of the same size.
 
 ### Budget and age
 
@@ -65,7 +87,7 @@ After `ResetHistory()`, which the templates call after a replay seek, the next f
 
 A plain cube map places everything at one distance. Live reflections also keep distances. The lit shader follows the mirror ray through them, so a car is reflected where it stands and touches the ground at its wheels. The probe sees only one side of a thing. The shader assumes that things are about as deep as they are wide, up to a meter, and shows the visible side for the hidden one. Reflections in rough surfaces read blurred pictures, and are sharper close to the thing they show.
 
-The pixels of a probe are larger than those of the picture, so edges in a mirror-like surface show steps. With [temporal anti-aliasing](temporal-antialiasing.md) the rays vary by about one of these pixels from frame to frame, and the edges become smooth. Nothing is known about what a thing hides from the probe. A ray that ends there shows a blurred picture of what is beside the thing.
+The pixels of a probe are larger than those of the picture, so edges in a mirror-like surface look soft or show steps. Use a mirror for a floor that must be sharp. Nothing is known about what a thing hides from the probe. A ray that ends there shows a blurred picture of what is beside the thing.
 
 For a floor that people see from one side, place the center low over the floor on the side of the camera. It then sees things from below, as the floor does, and little hides behind them.
 
@@ -84,7 +106,7 @@ The render graph adds an `Occlusion` stage (ID 10). Both features need the camer
 1. **Occlusion.** After `Depth`, a full-screen pass rebuilds each pixel's position and normal from the camera depth. It tests a fixed hemisphere of points, rotated by a 4 × 4 pattern, against the depth buffer and fades occluders that are farther than the radius. A second pass averages each 4 × 4 block with depth-aware weights, which removes the pattern. The `AmbientOcclusion` resource is read only by the opaque pass. Glass, camera views and the transparent pass keep their own ambient term.
 2. **Probes.** Probe maps are stacked below the scene environment in one atlas, eight rows per map, uploaded once per set of maps. Each lit pixel weighs the probes in list order: a probe's weight is one inside its box by at least `Blend` meters, falls linearly to zero at its faces and takes only what earlier probes left. The remainder goes to `Scene.Environment`. Reflection rays are box-projected, so the map is read where the ray leaves the box, not along the ray from the capture point. Diffuse irradiance uses the same weights.
 3. **Screen reflections.** The opaque and transparent lit shaders march the mirror direction through the camera depth prepass in quadratically growing steps, then refine the hit with six bisection steps. The hit is shaded from the previous frame's world color, reprojected with the previous camera, and blurred for rough surfaces. Confidence falls near the screen edge, with ray length, with roughness and for rays that point toward the camera. The rest comes from the live reflection, probe and environment result.
-4. **Live reflections.** The `Views` stage draws the chosen faces after the shadow maps, with the scene's own programs. A full-screen pass turns each face into linear light and inverse distance. A compute program writes the sharp picture and five blurred ones, one for each step of 0.2 in roughness, and a copy places them in the environment atlas.
+4. **Live reflections.** The `Views` stage draws the chosen faces after the shadow maps, with the scene's own programs. A full-screen pass turns each face into linear light and inverse distance. A compute program writes the sharp picture and five blurred ones, one for each step of 0.2 in roughness, and a copy places them in the environment atlas. The mirror of a floor is drawn the same way, from below the floor with the near plane in the floor. It is upside down in the world and in the picture, so triangles keep their front. Its blurred pictures halve in size down to 8 pixels. It is drawn without the jitter of TAA, and each pixel finds the same place in it in every frame, because TAA cannot follow what moves inside a reflection.
 
 The previous frame's world color is copied at the start of post-processing, before tone mapping, so reflections stay in the world's HDR range. The camera depth prepass alternates between two images, so each frame also has the previous depth.
 
@@ -131,6 +153,7 @@ The [live reflection test](../tests/live-reflections-smoke.cs) draws a red car a
 - That a frame after `ResetHistory()` matches the frame that playing drew.
 - That no reflection is older than the bound above with a budget of 3, and that it catches up when the pair stops.
 - That a removed car, person or post leaves the reflection in the same frame.
+- That mirrors of the floor and the water cover the same places, and stand still under TAA while the world stands still.
 - That frames without a live reflection have none of its work in the profile.
 
 [`LiveReflectionTests`](../tests/Mantis.Tests/LiveReflectionTests.cs) cover its plan, validation, cameras and room in the atlas. [`ReflectionTests`](../tests/Mantis.Tests/ReflectionTests.cs) cover plans, validation, probe weights, box projection, the atlas, history resets and the uniform layout.

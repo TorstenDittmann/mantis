@@ -116,7 +116,7 @@ Each image becomes an `Assets/Prepared/<sha256>.mtex` file beside the scene GLB.
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| `formats` | One to four of `bc`, `astc`, `etc2` and `rgba8` | `["bc", "astc"]` for `web`, `["bc"]` otherwise |
+| `formats` | One to four of `bc`, `astc`, `etc2` and `rgba8` | `["bc", "astc"]` for `web`, `["astc"]` for `phone`, `["bc"]` otherwise |
 | `anisotropy` | 1–16 samples for trilinear and linear-mipmap samplers | 8 |
 | `maxSize` | Power of two from 1 to 8,192. Larger sources halve until they fit | 8,192 |
 
@@ -183,7 +183,7 @@ A game can use the same IDs across platforms while shipping smaller images, mesh
 }
 ```
 
-The `web` and `desktop` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding`, the whole `textures` object and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `particles`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
+The `web`, `desktop` and `phone` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding`, the whole `textures` object and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `particles`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
 
 ```sh
 mantis prepare --project MyGame --target web

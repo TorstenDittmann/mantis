@@ -385,7 +385,7 @@ public sealed class ReflectionBuffer
     }
 
     private EnvironmentAtlas? _extended, _extendedFrom;
-    private readonly List<int> _extendedSizes = [];
+    private readonly List<(int, int)> _extendedSizes = [];
 
     /// <summary>
     /// The scene environment stacked with its probe maps, any baked light or room for live light, and room for live
@@ -401,11 +401,11 @@ public sealed class ReflectionBuffer
             return fixedParts;
         }
         bool same = ReferenceEquals(fixedParts, _extendedFrom) && live.Count == _extendedSizes.Count;
-        for (int i = 0; same && i < live.Count; i++) same = live[i].Size == _extendedSizes[i];
+        for (int i = 0; same && i < live.Count; i++) same = live[i].Block == _extendedSizes[i];
         if (same) return _extended;
         _extendedFrom = fixedParts;
         _extendedSizes.Clear();
-        foreach (var probe in live) _extendedSizes.Add(probe.Size);
+        foreach (var probe in live) _extendedSizes.Add(probe.Block);
         return _extended = Extend(fixedParts, live, scene.Environment.Value.Map.Size + 2);
     }
 

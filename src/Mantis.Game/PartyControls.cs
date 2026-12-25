@@ -238,18 +238,18 @@ public sealed class PartyControls
             if (from == device) seat.Tilt(control, value);
     }
 
-    /// <summary>Relative mouse motion in pixels, for the first player at the keyboard.</summary>
-    public bool Move(PartyGame game, double x, double y)
+    /// <summary>Relative mouse motion in pixels, for the first player at the keyboard, or a finger's for the one at <see cref="Touch"/>.</summary>
+    public bool Move(PartyGame game, double x, double y, int device = Keyboard)
     {
         if (x == 0 && y == 0) return false;
-        if (_open && !Used(Keyboard))
+        if (_open && !Used(device))
             for (int i = 0; i < _seats.Length && _open; i++)
                 if (game.Seats[i] == SeatState.Playing)
                 {
-                    Sit(_seats[i], Keyboard);
+                    Sit(_seats[i], device);
                     _open = false;
                 }
-        if (Array.Find(_seats, seat => seat.Device == Keyboard) is not { } seat) return false;
+        if (Array.Find(_seats, seat => seat.Device == device) is not { } seat) return false;
         seat.MouseX += x;
         seat.MouseY += y;
         return true;
