@@ -89,12 +89,14 @@ internal sealed class Upstairs : Hunt
         yield return () => { if (++t % 46 == 0) { step++; w.Cue(step % 3 == 0 ? "stair" : "foot-small", girl.Feet, step % 3 == 0 ? .8f : .35f); } if (t == 380) w.Dog.Naps = false; return Far(girl.Feet, Loft.Landing) < .45f || t > 200 + 700; };
         girl.Feet = girl.Before = Loft.Landing; girl.Goal = null; girl.Look = Loft.Doorway; w.Dog.Naps = false; w.Dog.Visit(Loft.Home.On(-.95f, 0, -1.2f), Loft.Landing); t = 0;
         if (lamp) { yield return () => n.Opened || ++t > 150; if (!n.Opened) w.Cue("knock", Loft.Doorway + new Vector3(0, .75f, 0), .45f); }
-        t = 0; yield return () => { if (lamp && t == 560 && !n.Opened) w.Cue("knock", Loft.Doorway + new Vector3(0, .75f, 0), .3f); return n.Opened || ++t > (lamp ? 1080 : 620); };
+        t = 0; yield return () => { if (t == (lamp ? 720 : 360) && !n.Opened) { w.Cue("knock", Loft.Doorway + new Vector3(0, .75f, 0), .3f); w.Facts["night.knock"] = "2"; } return n.Opened || ++t > (lamp ? 1020 : 660); };
         string end = w.Fact("hunt.mill");
         if (!n.Opened)
         {
+            // Nobody opens. A bowl is set down on the boards, slowly, because it is full.
+            if (end == "settled") { w.Facts["night.bowl"] = "landing"; w.Cue("wood", Loft.Landing, .35f); t = 0; yield return () => ++t > 110; }
             girl.Hurry = .8f; girl.Goal = Loft.Foot; t = 0; step = 0; yield return () => { if (++t % 40 == 0) { step++; w.Cue(step % 3 == 0 ? "stair" : "foot-small", girl.Feet, step % 3 == 0 ? .7f : .3f); } return t > 420; };
-            n.Girl = null; w.Facts["night"] = "slept"; if (end == "settled") w.Facts["night.bowl"] = "landing"; w.Dog.Naps = true; w.Dog.Visit(Loft.Feet, Loft.Window);
+            n.Girl = null; w.Facts["night"] = "slept"; w.Dog.Naps = true; w.Dog.Visit(Loft.Feet, Loft.Window);
         }
         else
         {
@@ -125,7 +127,7 @@ internal sealed class Upstairs : Hunt
         }
         t = 0; yield return () => ++t > 200; yield return () => { w.Hour += .0058f; return w.Hour > (w.Fact("rest.otama") != "" ? 6.42f : 5.75f) && w.Hour < 12; };
         // Morning. Whoever slept here has gone, and has folded the blanket very small.
-        n.Girl = null; t = 0; yield return () => ++t > 420; w.Dog.Naps = false; w.Dog.Leave(); w.Facts.Remove("room.door"); w.Facts.Remove("room.lamp"); w.Facts["slept"] = "1"; w.Hunter.Health = 100; Up(w); w.Finish(Verdict.None);
+        n.Girl = null; if (w.Fact("night.bowl") == "landing") w.Facts["night.bowl"] = "empty"; t = 0; yield return () => ++t > (w.Fact("night") == "slept" ? 120 : 420); w.Dog.Naps = false; w.Dog.Leave(); w.Facts.Remove("room.door"); w.Facts.Remove("room.lamp"); w.Facts["slept"] = "1"; w.Hunter.Health = 100; Up(w); w.Finish(Verdict.None);
     }
 
     public override void Tick(ProjectGame w)
@@ -170,7 +172,7 @@ internal sealed class Upstairs : Hunt
     }, 1);
     public static void Hang(ProjectGame w, Canvas canvas)
     {
-        if (w.Fact("night.bowl") is { Length: > 0 } where && Vector3.Distance(canvas.Eye, Loft.Middle) < 14) WakePicture.Brimful(canvas, Matrix4x4.CreateTranslation(where == "room" ? Loft.Home.On(-1.14f, .006f, -.14f) : Loft.Landing + new Vector3(0, .012f, 0)));
+        if (w.Fact("night.bowl") is { Length: > 0 } where && Vector3.Distance(canvas.Eye, Loft.Middle) < 14) WakePicture.Brimful(canvas, Matrix4x4.CreateTranslation(where == "room" ? Loft.Home.On(-1.14f, .006f, -.14f) : Loft.Landing + Scale(Unit(Flat(Loft.Landing - Loft.Doorway)), .22f) + new Vector3(0, .012f, 0)), where != "empty");
         if (w.Fact("night.scroll") == "" || Vector3.Distance(canvas.Eye, Loft.Nail) > 14) return; var out_ = Unit(Flat(Loft.Middle - Loft.Home.On(0, 0, -1)));
         Hung.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(Loft.Nail - new Vector3(0, .09f, 0) - Scale(out_, .05f)));
     }

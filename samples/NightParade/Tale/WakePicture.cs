@@ -29,12 +29,12 @@ internal static class WakePicture
         if (canvas.Sees(Wake.Lantern, 3, 160)) Eighth(n, canvas, heap);
         if (n.Guests.Length > 0 && canvas.Sees(Wake.On(0, 0), 10, 200)) Name(w, heap);
         heap.Pour();
-        if (n.Chiyo is { } c) Body(canvas, c, w); foreach (var g in n.Guests) Body(canvas, g, w);
+        if (n.Chiyo is { } c) Body(canvas, c, w); foreach (var g in n.Guests) Body(canvas, g, w); foreach (var g in n.Street) Body(canvas, g, w);
     }
 
     public static void Body(Canvas canvas, Wake.Guest g, ProjectGame w)
     {
-        if (!canvas.Sees(g.Feet, 2, 120)) return; if (Folk.People.Draw(canvas, g, w)) { if (g.Id == "wife") Folk.People.Child(canvas, g); if (w.Running is Wake) { if (g.Id switch { "otama" => Jug, "suma" or "sada" or "genzo" => Cup, "gonta" => Bowl(0), "wife" => Bowl(1), _ => null } is { } holds && (g.Sits || g.Id == "otama")) canvas.Scene.Batches.Add(new(holds, [new(Matrix4x4.CreateRotationY(.7f) * Folk.People.Held(g.Id), Vector4.One)])); } return; } var at = canvas.Between(g.Before, g.Feet); float goes = Math.Clamp(Far(g.Before, g.Feet) * 50, 0, 1);
+        if (!canvas.Sees(g.Feet, 2, 120)) return; if (Folk.People.Draw(canvas, g, w)) { if (g.Id == "wife") Folk.People.Child(canvas, g); if (g.Id == "sada/broom") { var held = Folk.People.Held(g.Id); float sway = .20f * MathF.Sin(canvas.Time * 2.1f); canvas.Scene.Batches.Add(new(Broom, [new(Matrix4x4.CreateRotationX(.24f) * Matrix4x4.CreateRotationZ(sway) * held, Vector4.One)])); } if (w.Running is Wake) { if (g.Id switch { "otama" => Jug, "suma" or "sada" or "genzo" => Cup, "gonta" => Bowl(0), "wife" => Bowl(1), _ => null } is { } holds && (g.Sits || g.Id == "otama")) canvas.Scene.Batches.Add(new(holds, [new(Matrix4x4.CreateRotationY(.7f) * Folk.People.Held(g.Id), Vector4.One)])); } return; } var at = canvas.Between(g.Before, g.Feet); float goes = Math.Clamp(Far(g.Before, g.Feet) * 50, 0, 1);
         canvas.Person(at - new Vector3(0, (g.Sits ? .52f : 0) + (g.Id is "suzu" or "kichi" ? .42f : 0), 0), g.Ahead, MathF.Sin(canvas.Time * 7) * goes, g.Id switch { "chiyo" => new(.40f, .10f, .08f, 1), "oyuki" => new(.36f, .33f, .28f, 1), "suzu" => new(.16f, .22f, .30f, 1), "tadasuke" => new(.10f, .11f, .14f, 1), _ => new(.17f + g.Id.Length % 3 * .05f, .15f, .15f + g.Id.Length % 2 * .05f, 1) }, g.Id == "jinbei" && !g.Knows ? .32f : .03f);
     }
 
@@ -46,12 +46,14 @@ internal static class WakePicture
         heap.Put(Dish, Matrix4x4.CreateTranslation(at + new Vector3(0, up, 0))); if (n.Lit) Flame(canvas, at + new Vector3(.035f, up + .055f, 0), 1);
     }
     /// <summary>What she has carried all the way through the night: a rice bowl with water up to its edge and a little over it.</summary>
-    public static void Brimful(Canvas canvas, Matrix4x4 at)
+    public static void Brimful(Canvas canvas, Matrix4x4 at, bool full = true)
     {
         canvas.Scene.Batches.Add(new(Bowl(1), [new(at, Vector4.One)]));
-        canvas.Scene.Batches.Add(new(Brim, [new(at, Vector4.One)]) { Passes = RenderPass.Color });
+        if (full) canvas.Scene.Batches.Add(new(Brim, [new(at, Vector4.One)]) { Passes = RenderPass.Color });
     }
     private static Mesh Brim => Make("brim", () => { var m = Solid.Turned([new(.0600f, .0598f), new(.0585f, .0612f), new(.050f, .0622f), new(.030f, .0628f), new(0, .0630f)], 40).Mesh; return new(m.Vertices, m.Indices) { Material = new PbrMaterial(new Vector4(.012f, .018f, .022f, 1), 0, .05f) }; });
+    /// <summary>A stick and a bundle of twigs, held at a third of its length.</summary>
+    private static Mesh Broom => Make("broom", () => Matter.Dress(Solid.Turned([new(0, -.90f), new(.105f, -.88f), new(.075f, -.70f), new(.030f, -.50f), new(.015f, -.46f), new(.013f, .42f), new(0, .43f)], 14).Mesh, Stuff("straw"), 5));
     private static Mesh Dish => Make("dish", () => Pot("stoneware", default, [new(0, .004f), new(.03f, .004f), new(.06f, .026f), new(.066f, .030f), new(.062f, .032f), new(.03f, .012f), new(0, .010f)]));
     private static Mesh Bowl(int kind) => Make("bowl" + kind, () => Pot(kind == 0 ? "lacquer" : "glaze", kind == 0 ? new(.24f, .02f, .015f, .5f) : default, [new(0, 0), new(.028f, 0), new(.030f, .010f), new(.052f, .028f), new(.062f, .060f), new(.059f, .061f), new(.048f, .030f), new(.02f, .016f), new(0, .015f)]));
     private static Mesh Cup => Make("cup", () => Pot("glaze", new(.62f, .60f, .52f, .4f), [new(0, 0), new(.018f, 0), new(.026f, .020f), new(.028f, .036f), new(.0255f, .036f), new(.022f, .018f), new(0, .008f)]));
