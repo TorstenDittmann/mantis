@@ -271,7 +271,7 @@ internal static class Harp
             // When it is over they come down one after the other, from the middle outward.
             float drop = Math.Clamp(n.Fall * 1.8f - .08f * Abs(i - 5) - .1f, 0, 1); if (drop >= 1) continue; float down = -4.9f * drop * drop * 1.1f; var p = Matrix4x4.CreateRotationZ(drop * .5f * (Dice(i, 31) - .5f)) * Matrix4x4.CreateTranslation(at, down, Z(i) + out_ + drop * .3f) * here;
             if (i == Hair) { if (n.Fall < .5f) Long.Draw(canvas, p, RenderPass.Both, true); } else Lines[i].Draw(canvas, p, moves: since is >= 0 and < 3 || drop > 0);
-            if (since is >= 0 and < 1.6f && i != Hair && far < 40) for (int k = 0; k < 9; k++) { float age = since / 1.6f, y = .9f + 3.6f * Dice(i * 9 + k, 32) - 1.1f * age * age; Dust.Add(new Puff(Point(i, y) + new Vector3((Dice(i * 9 + k, 33) - .5f) * .35f * age, 0, .06f + .25f * age * Dice(k, 34)), .03f + .11f * age, new(.80f, .85f, .92f), .30f * hard * Easing.Smooth((1 - age) * 1.5f) * Easing.Smooth(age * 8), Dice(k, 35), 0, age, since, .5f)); }
+            if (since is >= 0 and < 1.6f && i != Hair && far < 40) for (int k = 0; k < 9; k++) { float age = since / 1.6f, y = .9f + 3.6f * Dice(i * 9 + k, 32) - 1.1f * age * age; Dust.Add(new Puff(Point(i, y) + new Vector3((Dice(i * 9 + k, 33) - .5f) * .35f * age, 0, .06f + .25f * age * Dice(k, 34)), .03f + .11f * age, new(.80f, .85f, .92f), .30f * hard * Easing.Smooth((1 - age) * 1.5f) * Easing.Smooth(age * 8), Dice(k, 35), 0, age, since, MathF.Min(.5f, .45f + 1.65f * age))); }
         }
         if (n.Fall > 0)
         {

@@ -16,9 +16,11 @@ namespace MantisProject.Homes;
 /// </summary>
 internal static class LongWind
 {
-    public static readonly Homestead Home = new() { House = null!, At = Isle.Of("monastery").At, Turn = PI * .75f };
+    /// <summary>The road from the town comes in a little beside the place on the map, and the gate stands on the road.</summary>
+    private static readonly Vector3 Middle = Isle.Of("monastery").At + new Vector3(-1.53f, 0, -1.53f);
+    public static readonly Homestead Home = new() { House = null!, At = Middle, Turn = PI * .75f };
     /// <summary>The kitchen stands on the left of whoever comes in, and looks at the yard.</summary>
-    public static readonly Homestead Kitchen = new() { House = null!, At = new(-507 + (-15.2f * -.70711f + 5.5f * .70711f), 0, -127 + (-15.2f * -.70711f + 5.5f * -.70711f)), Turn = PI * 1.25f };
+    public static readonly Homestead Kitchen = new() { House = null!, At = new(Middle.X + (-15.2f * -.70711f + 5.5f * .70711f), 0, Middle.Z + (-15.2f * -.70711f + 5.5f * -.70711f)), Turn = PI * 1.25f };
     private static float Dice(int k) => Maker.Dice(k, 2810);
     private static int Number(ProjectGame w, string fact) => int.TryParse(w.Fact(fact), out int n) ? n : 0;
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
@@ -215,8 +217,8 @@ internal static class LongWind
         LongHall.Made.Draw(canvas, At(place, LongHall.M)); LongYard.Kitchen.Draw(canvas, Kitchen.Place); LongYard.Front.Draw(canvas, At(place, LongYard.Gate)); LongYard.Walls.Draw(canvas, place); LongYard.Ground.Draw(canvas, place, RenderPass.Color); foreach (var (piece, at) in LongYard.Stones) if (canvas.Sees(Home.On(at.X, .4f, at.Z), 6, 220)) piece.Draw(canvas, Moved(at.X, 0, at.Z, 0) * place);
         if (far < 90) { LongYard.Worn.Draw(canvas, Moved(LongYard.CornerAt.X, 0, LongYard.CornerAt.Z, 0) * place); LongYard.Heap.Draw(canvas, Moved(LongYard.SweptAt.X, 0, LongYard.SweptAt.Z, 0) * place, RenderPass.Color); if (canvas.Sees(Home.On(LongYard.LeftAt.X, 0, LongYard.LeftAt.Z), 7, 60)) LongYard.Lefts.Draw(canvas, Moved(LongYard.LeftAt.X, 0, LongYard.LeftAt.Z, 0) * place); }
         if (dark) { LongHall.Panes.Draw(canvas, At(place, LongHall.M), RenderPass.Color, light: glow * .8f); LongYard.Panes.Draw(canvas, Kitchen.Place, RenderPass.Color, light: glow * .6f); }
-        // By day a cushion lies on the ridge. About noon the shadow of the ridge has one shape more than the ridge.
-        if (far < 160) { bool there = hour is > 5 and < 19.5f; if (there) LongHall.Cushion.Draw(canvas, Moved(0, LongHall.Ridge, LongHall.M, .06f) * place); if (hour is > 10.6f and < 13.4f) LongHall.Shadow.Draw(canvas, Moved(1.5f, LongHall.Ridge, LongHall.M, .3f) * place, RenderPass.Shadow); }
+        // By day a cushion lies on the ridge. About noon the sun looks along the ridge, and the shadow of the roof lies on the grass at the right of the hall. It has one shape more than the roof.
+        if (far < 160) { bool there = hour is > 5 and < 19.5f; if (there) LongHall.Cushion.Draw(canvas, Moved(0, LongHall.Ridge, LongHall.M, .06f) * place); if (hour is > 10.6f and < 14.2f) LongHall.Shadow.Draw(canvas, Moved(6.3f, LongHall.Ridge, LongHall.M, .3f) * place, RenderPass.Shadow); }
         if (far > 130) return;
         // The wind turns slowly, and all that hangs or lies loose turns with it.
         float dt = _time < 0 || t < _time ? 0 : Math.Min(t - _time, .1f); _time = t; var to = Quarters[Most(w)]; if (dt == 0) (_blows, _strength) = (to, Strength(w)); _blows = Vector3.Lerp(_blows, to, 1 - Exp(-dt * 1.4f)); _strength = float.Lerp(_strength, Strength(w), 1 - Exp(-dt * 1.8f)); _drift += _blows * (_strength * .42f * dt); if (Hushed(w) && w.Tick - Number(w, "wind.hush") < 12) _jolt = 1; _jolt *= Exp(-dt * .9f);

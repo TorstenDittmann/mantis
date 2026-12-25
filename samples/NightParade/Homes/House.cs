@@ -19,7 +19,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         if (Volatile.Read(ref copy) is { } was) return was.Meshes;
         lock (this)
         {
-            if (copy is { } now) return now.Meshes; Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); foreach (var mesh in (Mesh[])[.. ready.Meshes.Shell, .. ready.Meshes.Fine, .. ready.Meshes.Inside]) if (casts) mesh.CompressCpuCopy(); else mesh.DropCpuCopy(); Volatile.Write(ref copy, ready);
+            if (copy is { } now) return now.Meshes; long began = System.Diagnostics.Stopwatch.GetTimestamp(); Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); foreach (var mesh in (Mesh[])[.. ready.Meshes.Shell, .. ready.Meshes.Fine, .. ready.Meshes.Inside]) if (casts) mesh.CompressCpuCopy(); else mesh.DropCpuCopy(); Volatile.Write(ref copy, ready); if (Weight.Took != null) Weight.Waited(id + " " + what, began);
             if (Show.Stage != null) Console.Error.WriteLine($"{id}, {what}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Meshes.Shell.Length + ready.Meshes.Fine.Length + ready.Meshes.Inside.Length} draws"); return ready.Meshes;
         }
     }
@@ -60,6 +60,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         _coming ??= Task.Run(() => { while (Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
     }
 
+    private bool Missing(bool copied) => Volatile.Read(ref _made) == null || (copied ? Volatile.Read(ref _joined) == null || _plain == null && Joined > radius + 2 : _whole == null && Joined < float.PositiveInfinity);
+
     /// <param name="copy">Tells several of one kind apart.</param>
     /// <param name="light">How bright its lit paper is.</param>
     public void Draw(Canvas canvas, Matrix4x4 at, RenderPass passes = RenderPass.Both, bool moves = false, int copy = 0, float light = 1)
@@ -69,6 +71,13 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         void Add(Mesh[] meshes, string part, RenderPass own, int maps = Batch.AllCascades, int layers = 0) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, ShadowCascades = maps & Casts, Layers = layers == 0 ? Layers : layers, Id = $"home-{id}-{copy}-{part}{i}" }); }
         // A plain copy throws the shadows: that of the walls into all maps, and that of small things and of what stands inside only into the nearest.
         bool copied = Plain < float.PositiveInfinity;
+        // No picture waits for a house. It is made beside the game, and until then its plain copy stands there, or nothing if one is still some steps away.
+        if (!Show.Still && !OperatingSystem.IsBrowser() && Missing(copied) && Beside())
+        {
+            var some = Volatile.Read(ref copied ? ref _joined : ref _whole);
+            if (some != null) { Add(some.Meshes.Shell, "plain", RenderPass.Both); if (far < radius + 45) Add(some.Meshes.Fine, "far-fine", RenderPass.Color, layers: Within); if (far < radius + 28) Add(some.Meshes.Inside, "far-inside", RenderPass.Color, layers: Within); return; }
+            if (far > radius + 8) return;
+        }
         // While one stands outside, no lamp throws the shadow of bowls and shelves: it would draw the whole room for each of its sides.
         int still = far > radius + 1 && Layers == 1 ? Shades.Fine : 0;
         if (copied) { bool one = far > Joined || far <= Plain; Add(one ? Simple.Shell : Looks.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && Plain > radius + 10) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
