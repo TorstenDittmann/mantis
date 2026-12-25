@@ -34,7 +34,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static readonly Vector2[] Stops = [new(9, 62), new(20, 126), new(24, 190)];
     private static IEnumerable<Func<bool>> Out(World w)
     {
-        w.Play("city", .5f); w.Speak(Lines14.Out); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Flare, 3); var friend = w.Find<Person>("danforth")!; var plane = w.Level.On(Plane.X + 4, Plane.Z - 6); float mist = -34; int stop = 0, born = 0; bool held = false;
+        w.Play("city", .5f); w.Speak(Lines14.Out); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Flare, 3); var friend = w.Find<Person>("danforth")!; var plane = w.Level.On(Plane.X + 4, Plane.Z - 6); float mist = -34; int stop = 0, born = 0, until = 0; Vector3 shape = default; bool held = false;
         Back(w, plane); yield return () =>
         {
             // What was below comes up behind them. It is as fast as a man who walks.
@@ -42,7 +42,9 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             ((LastLook)w.Chapter)._mist = mist; if (back < mist) { w.Lose("mist"); return true; }
             var side = ((LastLook)w.Chapter)._street; if (!side.Shook && w.Hero.Feet.Z > 27) side.Shake(w); if (!side.Came && stop == 1 && !held && w.Hero.Feet.Z > 66) side.Come(w);
             // As long as it lies up there he cannot look anywhere else. Farther on he goes backwards, so that nothing comes from behind.
-            if (!held) { friend.Backs = friend.Feet.Z is > 140 and < 187; friend.Face(side.Visitor is { } there ? () => there : null); }
+            foreach (var cue in w.Cues) if (cue.Name == "looms") (shape, until) = (cue.At + new Vector3(0, 9, 0), w.Tick + 170);
+            // Whenever something stands up in the mist he has seen it first, and runs backwards until it is gone.
+            bool sees = w.Tick < until; if (!held) { friend.Backs = sees || friend.Feet.Z is > 140 and < 187; friend.Face(side.Visitor is { } there ? () => there : sees ? () => shape : null); }
             if (!held && stop < Stops.Length && friend.Feet.Z > Stops[stop].Y)
             {
                 held = true; friend.Backs = false; int now = stop; friend.Stop().Face(() => new(-3000, 900, friend.Feet.Z)); w.Say("stops", friend.Head, default, 1, "danforth"); if (now == 0) w.Speak(Lines14.West);
