@@ -122,14 +122,19 @@ internal sealed class Limbs
     /// <summary>Both hands around two upright rods, such as the rolls of a scroll, given in the space of the eyes. No sword.</summary>
     public void Rods(Scene scene, in Matrix4x4 eyes, Vector3 rightRod, Vector3 leftRod, float radius)
     {
-        var back = Vector3.Normalize(new(1, 0, -.42f)); var fingers = Vector3.Normalize(new Vector3(-.42f, .16f, -1)); fingers = Vector3.Normalize(fingers - back * Vector3.Dot(back, fingers)); float off = radius + .003f; const float Reach = .010f;
-        if (_rod == null || _rodWide != radius) { var side = Vector3.Cross(back, fingers); Vector3 Seen(Vector3 v) => new(Vector3.Dot(v, side), Vector3.Dot(v, back), -Vector3.Dot(v, fingers)); _rod = Grasp.Close(Palm - Seen(back * off - fingers * Reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new(radius + .0008f), Curls.Of("strip")); _rodWide = radius; }
-        var shoulder = new Vector3(.195f, -.27f, .10f); var turn = Facing(fingers, back);
-        foreach (var (hand, rod) in ((Side, Vector3)[])[(_right, rightRod), (_left, Flip(leftRod))]) { _rod.CopyTo(hand.Curl, 0); Bend(hand, rod + back * off - fingers * Reach, turn, shoulder); }
+        // The palm lies behind the rod, the fingers go round it from the back, and the thumb stays in front. No two hands hold a thing alike.
+        const float Reach = .012f; float off = radius + .004f; _rods ??= new float[2][];
+        void Take(Side hand, int which, Vector3 rod, Vector3 back, Vector3 fingers)
+        {
+            back = Vector3.Normalize(back); fingers = Vector3.Normalize(fingers - back * Vector3.Dot(back, fingers));
+            if (_rods[which] == null) { var side = Vector3.Cross(back, fingers); Vector3 Seen(Vector3 v) => new(Vector3.Dot(v, side), Vector3.Dot(v, back), -Vector3.Dot(v, fingers)); _rods[which] = Grasp.Close(Palm - Seen(back * off - fingers * Reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new(radius + .0008f), Curls.Of("strip")); }
+            _rods[which]!.CopyTo(hand.Curl, 0); Bend(hand, rod + back * off - fingers * Reach, Facing(fingers, back), new Vector3(.215f, -.30f, .06f));
+        }
+        Take(_right, 0, rightRod, new(.62f, -.05f, -.80f), new(-.78f, .30f, -.60f)); Take(_left, 1, Flip(leftRod) + new Vector3(0, .030f, 0), new(.74f, .02f, -.68f), new(-.66f, .10f, -.72f));
         // Only the light one reads by falls on them, and not the lantern at the hip.
         _reads = true; Add(scene, _right, eyes, false, true); Add(scene, _left, Mirror * eyes, true, true); _reads = false;
     }
-    private bool _reads; private float[]? _rod; private float _rodWide;
+    private bool _reads; private float[]?[]? _rods;
 
     /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>
     public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Curls.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }

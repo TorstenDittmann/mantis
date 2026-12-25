@@ -25,6 +25,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         var h = game.Hunter; long now = game.Tick; var hud = _ink.Hud;
         hud.Begin(aspect);
         float w = hud.Width, l = hud.Height, pass = Math.Clamp(now - _was, 0, 30) / 60f; _was = now;
+        _ink.Axis = w / 2;
         if (now < _lineAt || now < _voiceAt) (_line, _voice, _ask) = ("", "", "");
         if (game.Line != _line) (_line, _lineAt) = (game.Line, now);
         if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, now);
@@ -39,17 +40,19 @@ internal sealed class Words(ProjectGame game, Scene scene)
 
         bool free = h.Act != Act.Down && !h.Seated, choice = free && game.Choosing;
         // Everything in the middle stands in the lowest fifth and grows upward: what one can do, what one sees, what somebody says.
-        float bottom = l - 13;
+        float bottom = l - 13, room = _bars > 0 ? 235 : 300; _ink.Axis = choice ? w / 2 : w / 2 - 58;
+        // Never two things at a time: what somebody says goes before what one sees, unless that is newer, and both go before what the hands could do.
+        bool says = game.VoiceTicks > 0 && (game.LineTicks <= 0 || _voiceAt >= _lineAt), sees = game.LineTicks > 0 && !says;
         if (choice) bottom = Ends(w, l) - 5;
         else if (free)
         {
             string ask = game.Near is { Look: "camp" } ? "[look] Search the camp" : game.Near != null ? "[look] Look closer" : game.Offer is { } offer ? "[look] " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "[look] Pet the dog" : "";
             if (ask != _ask) (_ask, _askAt) = (ask, now);
-            if (ask != "") bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
+            if (ask != "" && !says && !sees) bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
         }
         if (Said is [var line, var voice]) { bottom = _ink.Middle(line, bottom, 9.5f, Ink.Paper) - 5; _ink.Middle(voice, bottom, 10.5f, Ink.Warm, 340); }
-        if (game.LineTicks > 0) bottom = _ink.Middle(game.Line, bottom, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }) - 5;
-        if (game.VoiceTicks > 0) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, 340);
+        if (sees) _ink.Middle(game.Line, bottom, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }, room);
+        if (says) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, room);
 
         Bars(l, pass);
         if (free && !choice) Tools(w, l);

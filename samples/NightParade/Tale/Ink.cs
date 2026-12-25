@@ -18,6 +18,8 @@ internal sealed class Ink
     public Hud Hud { get; } = new(640, 360);
     public float Wide => Hud.Width;
     public float High => Hud.Height;
+    /// <summary>Where the words in the middle have their middle. While one plays it lies a little to the left, because the arm comes in from the right.</summary>
+    public float Axis;
 
     // ---------------------------------------------------------------- words
 
@@ -101,8 +103,8 @@ internal sealed class Ink
         var rows = Break(text, size, width);
         if (rows.Count > 1) for (float less = width - 12; less > width * .5f && Break(text, size, less) is var even && even.Count == rows.Count; less -= 12) rows = even;
         float step = size * 1.42f, top = bottom - rows.Count * step, widest = rows.Max(r => Length(r, size));
-        Pool(Wide / 2, (top + bottom) / 2, widest / 2 + size * 6, rows.Count * step / 2 + size * 2.0f, .34f * color.W);
-        for (int i = 0; i < rows.Count; i++) Row(rows[i], (Wide - Length(rows[i], size)) / 2, top + i * step, size, color);
+        Pool(Axis, (top + bottom) / 2, widest / 2 + size * 6, rows.Count * step / 2 + size * 2.0f, .34f * color.W);
+        for (int i = 0; i < rows.Count; i++) Row(rows[i], Axis - Length(rows[i], size) / 2, top + i * step, size, color);
         return top;
     }
     /// <summary>One line with keys in it, from the left. Returns its length.</summary>
@@ -191,6 +193,26 @@ internal static class Strokes
         return Step(wide + .022f, wide - .022f, MathF.Abs(far - at)) * (1 - .75f * Step(.45f, .7f, Noise(turn * 26, (far - at) * 60, 71)) * Step(.35f, .95f, turn)) * Step(.985f, .94f, turn);
     });
     public static readonly UiTexture Dot = Paint(32, 32, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(.92f, .66f, MathF.Sqrt(x * x + y * y) + .22f * (Noise(u * 4, v * 4, 81) - .5f)); });
+    /// <summary>What paper is made of: long fibres in all directions, bright and dark, and here and there a knot. Grey is nothing.</summary>
+    public static readonly UiTexture Fibres = Fibre(1024, 512);
+    private static UiTexture Fibre(int wide, int high)
+    {
+        var light = new float[wide * high]; var random = new Mantis.Core.SeededRandom(77);
+        for (int k = 0; k < 1500; k++)
+        {
+            float x = random.Range(0, wide), y = random.Range(0, high), way = random.Range(0, MathF.Tau), bend = random.Range(-.03f, .03f), strong = random.Range(.10f, .5f) * (k % 5 == 0 ? -.8f : 1), l = random.Range(18, 90);
+            for (float s = 0; s < l; s += .7f) { way += bend * .7f + random.Range(-.03f, .03f); x += MathF.Cos(way) * .7f; y += MathF.Sin(way) * .7f; int i = (int)x, j = (int)y; if (i < 1 || j < 1 || i >= wide - 1 || j >= high - 1) break; float a = strong * MathF.Sin(MathF.PI * s / l), fx = x - i, fy = y - j; void Add(int q, float v) { if (MathF.Abs(v) > MathF.Abs(light[q])) light[q] = v; } Add(j * wide + i, a * (1 - fx) * (1 - fy)); Add(j * wide + i + 1, a * fx * (1 - fy)); Add((j + 1) * wide + i, a * (1 - fx) * fy); Add((j + 1) * wide + i + 1, a * fx * fy); }
+        }
+        // Clouds in the pulp, two folds from the pocket, and the ring of a cup.
+        var all = new byte[wide * high * 4];
+        for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++)
+        {
+            int i = y * wide + x; float v = light[i] + .16f * (Noise(x / 60f, y / 60f, 91) + .5f * Noise(x / 17f, y / 17f, 92) - .75f); foreach (float fold in (float[])[.335f, .668f]) { float d = x - fold * wide - 3 * Noise(y / 90f, fold, 93); v += (d < 0 ? .10f : -.13f) * MathF.Exp(-MathF.Abs(d) / 2.4f); }
+            float cup = MathF.Sqrt((x - 870f) * (x - 870f) + (y - 400f) * (y - 400f)) - 46 - 3 * Noise(x / 20f, y / 20f, 94); v -= .20f * MathF.Exp(-MathF.Abs(cup) / 1.6f) * Step(.25f, .7f, Noise(x / 25f, y / 25f, 95)) + (cup < 0 ? .03f : 0);
+            byte tone = (byte)(v > 0 ? 255 : 40); all[i * 4] = tone; all[i * 4 + 1] = (byte)(v > 0 ? 246 : 24); all[i * 4 + 2] = (byte)(v > 0 ? 220 : 8); all[i * 4 + 3] = (byte)(Math.Clamp(MathF.Abs(v), 0, 1) * 255);
+        }
+        return new(wide, high, UiTextureFormat.Rgba, all);
+    }
     public static readonly UiTexture Soft = Paint(96, 48, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(1, 0, MathF.Sqrt(x * x + y * y)); });
     /// <summary>What closes in from the edges when one is hurt.</summary>
     public static readonly UiTexture Edge = Paint(256, 144, (u, v) =>

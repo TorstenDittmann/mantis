@@ -228,6 +228,8 @@ internal sealed class Wake : Hunt
                 _ => "Nobody answers. Everybody looks at the table, and nobody looks at Chiyo."
             }, 330); if (does == "paid") w.Cue("bell", On(0, 0), .15f); return true;
         }
+        // Steel at a table is heard by everybody.
+        if ((input.Pressed & (Fire | Vault)) != 0 && n.Guests.Length > 0 && Far(w.Hunter.Feet, On(0, 0)) < 11) Hush(w);
         return Asks(w);
     }
 

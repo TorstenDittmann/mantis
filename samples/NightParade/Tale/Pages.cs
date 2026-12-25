@@ -18,9 +18,12 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         (_wide, _high, _time) = (scroll.Full * unit - 24, Scroll.High / 2 * unit - 13, time);
         _strong = Math.Clamp((scroll.Open - .5f) * 6, 0, 1); if (_strong <= 0 || open < 4) return;
         Hud.PushClip(new(mx - open, my - _high - 13, open * 2, _high * 2 + 26));
+        if (Air.Dark(game)) { float beat = 1 + .06f * MathF.Sin(time * 11) + .04f * MathF.Sin(time * 23); Hud.Image(new(mx - 235, my - 105, 300, 280), Strokes.Soft, tint: new(1, .80f, .42f, .42f * beat * _strong)); }
         for (int leaf = 0; leaf < 3; leaf++)
         {
             float x = mx + (leaf - scroll.Along) * scroll.Full * 2 * unit; if (MathF.Abs(x - mx) > _wide * 2 + 40) continue;
+            // The fibres belong to the paper and roll on with it. At night the flame stands low behind the left half and shines through.
+            float half = scroll.Full * unit; Hud.Image(new(x - half, my - _high - 13, half * 2, _high * 2 + 26), Strokes.Fibres, tint: new(1, 1, 1, .55f * _strong));
             if (leaf == Leaves.Names) Names(x, my); else if (leaf == Leaves.Map) Map(x, my); else Parade(x, my);
         }
         Hud.PopClip();
