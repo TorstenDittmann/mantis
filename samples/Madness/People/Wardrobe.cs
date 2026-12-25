@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Mantis.Game;
@@ -91,12 +92,10 @@ internal static class Wardrobe
     public static readonly Bone[] Rest = [.. Man.Bones];
     private static readonly Matrix4x4[] Bind = Worlds(Rest);
     private static readonly Dictionary<string, SurfaceMaps> Looks = Stock.Core.Scene("people_looks").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
-    private static readonly Dictionary<string, WeakReference<SkinPart>> Cloths = [], Furs = [];
+    private static readonly ConcurrentDictionary<string, WeakReference<SkinPart>> Cloths = [], Furs = [];
     // A man's models live as long as somebody shows them, and go with him.
-    private static readonly Dictionary<(string Id, int Hairs), WeakReference<SkinnedModel>> Heads = []; private const int Self = -1;
-    private static T? Kept<Key, T>(Dictionary<Key, WeakReference<T>> all, Key key) where Key : notnull where T : class => all.TryGetValue(key, out var weak) && weak.TryGetTarget(out var one) ? one : null;
-    // Whoever makes a piece of a man holds this. The game waits for it only when it needs a man at once.
-    private static readonly Lock Loom = new();
+    private static readonly ConcurrentDictionary<(string Id, int Hairs), WeakReference<SkinnedModel>> Heads = []; private const int Self = -1;
+    private static T? Kept<Key, T>(ConcurrentDictionary<Key, WeakReference<T>> all, Key key) where Key : notnull where T : class => all.TryGetValue(key, out var weak) && weak.TryGetTarget(out var one) ? one : null;
 
     /// <summary>The bones and every shape of a face or a rucksack, on a single triangle. It is enough to move a man who is not seen from near.</summary>
     public static readonly SkinnedModel Sketch = new([new SkinPart("sketch", new Mesh(new Vertex[3], [0, 1, 2]), [0], [Matrix4x4.Identity], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), 3)], [.. Stock.Core.Rig("people_head_shapes").Morphs.Concat(["swing", "heave", "kick"]).Select(n => new MorphTarget(n, new Vector3[3], new Vector3[3]))])], Rest, []);
@@ -137,7 +136,7 @@ internal static class Wardrobe
     public static SkinnedModel Below(string id)
     {
         if (Kept(Heads, (id, Self)) is { } known) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
-        var man = Outfit.Of(id); var furs = new List<SkinPart>(); lock (Loom) if (man.Head != "table") foreach (int _ in Fur(man, 1, furs)) { } lock (Loom) foreach (var part in (SkinPart[])[With(Cloth(man, 0), Dress(man)), .. furs.Select(f => With(f, Pelt(man)))])
+        var man = Outfit.Of(id); var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int _ in Fur(man, 1, furs)) { } foreach (var part in (SkinPart[])[With(Cloth(man, 0), Dress(man)), .. furs.Select(f => With(f, Pelt(man)))])
         {
             // Cut straight across the chest, so that the edge is one line, and leave out the arms.
             bool[] arm = [.. part.Influences.Select(w => gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var made = new List<Vertex>(part.Mesh.Vertices); var weigh = new List<SkinWeights>(part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))); var keep = new List<uint>(); var all = part.Mesh.Indices!;
@@ -277,13 +276,13 @@ internal static class Wardrobe
     }
 
     // The heads share the unwrapping of their skin, but a head may split a seam at another vertex. So each vertex finds its shapes by its place in the texture.
-    private static (int[] Same, (string Name, Vector3[] Moves)[] Shapes) _fit;
+    private static Tuple<int[], (string Name, Vector3[] Moves)[]>? _fit;
     private static (string Name, Vector3[] Moves)[] Fit(Mesh skin)
     {
         var from = Stock.Core.Rig("people_head_shapes").Parts[0].Mesh.Vertices; static (int, int) Key(Vector2 uv) => ((int)Round(uv.X * 32768), (int)Round(uv.Y * 32768)); var at = new Dictionary<(int, int), int>();
         for (int i = 0; i < from.Length; i++) at.TryAdd(Key(from[i].UV), i); int[] same = [.. skin.Vertices.Select(v => at.TryGetValue(Key(v.UV), out int i) ? i : Nearest(v.UV))];
         // Heads with the same net share one table.
-        if (_fit.Same is { } known && known.AsSpan().SequenceEqual(same)) return _fit.Shapes; _fit = (same, [.. Shapes.Select(s => (s.Name, Array.ConvertAll(same, i => s.Moves[i])))]); return _fit.Shapes;
+        if (_fit is { } known && known.Item1.AsSpan().SequenceEqual(same)) return known.Item2; (string, Vector3[])[] all = [.. Shapes.Select(s => (s.Name, Array.ConvertAll(same, i => s.Moves[i])))]; _fit = new(same, all); return all;
         int Nearest(Vector2 uv) { int best = 0; for (int i = 1; i < from.Length; i++) if (Vector2.DistanceSquared(from[i].UV, uv) < Vector2.DistanceSquared(from[best].UV, uv)) best = i; return best; }
     }
 
@@ -401,14 +400,26 @@ internal static class Wardrobe
     /// <summary>A man's model near (0), across a table (1), from some metres away (2) and far away (3). It is made at once, which takes a while.</summary>
     public static SkinnedModel Cut(string id, int hairs)
     {
-        if (Kept(Heads, (id, hairs)) is { } known) return known; var parts = new List<SkinPart>(); lock (Loom) foreach (int _ in Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs))) { } return Done(id, hairs, parts);
+        if (Kept(Heads, (id, hairs)) is { } known) return known; var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs))) { } return Done(id, hairs, parts);
     }
+
+    /// <summary>Dress everybody whom the chapter begins with as he looks from some metres away, and the player himself, while the chapter loads. Who comes close is made then, see <see cref="Ask"/>.</summary>
+    public static IEnumerable<float> Load(World world)
+    {
+        _dressed = []; string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
+        var all = men.SelectMany(m => new[] { (Man: m, Level: 2), (Man: m, Level: 3) }).Append((Man: self, Level: Self)).Where(m => m.Man != "elder").ToArray(); var made = new SkinnedModel[all.Length];
+        if (!MantisProject.Work.Alone) foreach (float done in MantisProject.Work.Steps(all, m => m.Level == Self ? Below(m.Man) : Cut(m.Man, m.Level), made)) yield return done;
+        else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
+        _dressed = made;
+    }
+    // Whom the chapter began with. They stay until the next one.
+    private static SkinnedModel[] _dressed = [];
 
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
     {
         if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); Making.Add(new(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator())); }
-        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (true) lock (Loom) if (!first.Steps.MoveNext()) return; }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
+        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
         Making.RemoveAt(0); var made = Done(first.Id, first.Hairs, first.Parts); return first.Id == id && first.Hairs == hairs ? made : null;
     }
     private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public int Asked; }
