@@ -11,9 +11,9 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
 
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
-    private readonly Cyclopean _walls = new(); private float? _mist;
+    private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist;
     public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
-    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), new Parked(new(Plane.X, Plane.Z)), new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist)];
+    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist)];
     private void Lay(Level level)
     {
         level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); DeadCity.Star(level, _walls, Rampart);
@@ -29,7 +29,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     }
     private static readonly Vector3[] Way = [new(4, 0, 40), new(12, 0, 90), new(22, 0, 121), new(17, 0, 155), new(27, 0, 186)];
     private static void Back(World w, Vector3 plane) => w.Aim("Back to the plane", plane, way: [.. Way.Where(p => p.Z > w.Hero.Feet.Z + 2).Select(p => w.Level.On(p.X, p.Z))]);
-    public override void Set(World world) { _mist = null;  world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
+    public override void Set(World world) { _mist = null; _parked.Cover(); world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
     /// <summary>Where Danforth stops to look at the mountains, and the mist behind them that comes out of the ground.</summary>
     private static readonly Vector2[] Stops = [new(9, 62), new(20, 126), new(24, 190)];
     private static IEnumerable<Func<bool>> Out(World w)
@@ -51,11 +51,19 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
         };
         ((LastLook)w.Chapter)._mist = null; w.Rest();
     }
-    // Danforth warms the engine, and what came up the ramp behind them has to be kept away for as long as that takes.
+    // The engines are cold and covered. Whoever pulls a cover off has no hand free, and each time Danforth tries an engine more of them hear it.
     private static IEnumerable<Func<bool>> Engine(World w)
     {
-        w.Arms.Give(Weapon.Rifle, 25); w.Arms.Give(Weapon.Flare, 6); w.Arms.Give(Weapon.Dynamite, 4); w.Play("fight", 1); w.Speak(Lines14.Engine); w.Aim("Keep them away from the plane"); for (int i = 0; i < 8; i++) { var shed = w.Bring(new Shed($"shed-{i}", w.Level.On(-44 + i * 11 % 60, Plane.Z - 46))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (4, .12f)); yield return w.After(2.5f); }
-        yield return w.Won(); w.Rest(); yield return w.Hush();
+        w.Arms.Give(Weapon.Rifle, 25); w.Arms.Give(Weapon.Flare, 6); w.Arms.Give(Weapon.Dynamite, 4); w.Play("fight", 1); w.Speak(Lines14.Engine); var parked = ((LastLook)w.Chapter)._parked; int born = 0; string[] names = ["the nose", "the left engine", "the right engine"];
+        void Come(float x) { var shed = w.Bring(new Shed($"shed-{born++}", w.Level.On(x, Plane.Z - 46))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (4, .12f)); }
+        var off = new Queue<int>(); for (int i = 0; i < 3; i++) { int e = i; w.Level.Add(new($"cover-{i}", parked.Hem(w, i), $"Pull the cover off {names[i]}", x => { parked.Pull(x, e); off.Enqueue(e); }) { Hold = 1.5f, Reach = 2.6f, Grip = "pull" }); }
+        for (int i = 0; i < 3; i++) { Come(-44 + i * 21); if (i < 2) yield return w.After(2); }
+        for (int done = 0; done < 3; done++)
+        {
+            if (off.Count == 0) { int next = Enumerable.Range(0, 3).Where(i => !parked.Bare(i)).MinBy(i => w.Hero.Flat(parked.Hem(w, i))); w.Aim("Pull the covers off the engines", handle: $"cover-{next}"); }
+            yield return () => off.Count > 0; int bare = off.Dequeue(); yield return w.After(1.4f); parked.Try(w, bare); Come(bare == 2 ? 8 : -48); yield return w.After(1.2f); if (done > 0) Come(bare == 2 ? -40 : 2);
+        }
+        w.Aim("Keep them away from the plane"); yield return w.Won(); parked.Try(w, 0); w.Rest(); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Flight(World w)
     {
