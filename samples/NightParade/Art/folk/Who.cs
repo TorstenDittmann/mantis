@@ -46,6 +46,8 @@ sealed record Who
     public Cut Hair { get; init; } = Cut.Nape;
     /// <summary>How far the hairline is moved up in millimetres, how many hairs there are, how much stands off, and how thick one is.</summary>
     public float Brow { get; init; } public int Hairs { get; init; } = 11000; public float Loose { get; init; } = 1; public float Thick { get; init; } = 1;
+    /// <summary>Whether the front is cut and falls over the brow, as children wear it.</summary>
+    public bool Fringe { get; init; }
     /// <summary>Whether the knot has slipped.</summary>
     public bool Undone { get; init; }
     /// <summary>How many hairs the brows have, and how strong they are.</summary>
@@ -385,17 +387,17 @@ sealed record Who
         Tone = new(.420f, .238f, .145f), Blood = new(.480f, .155f, .100f), Flush = 1.5f, Spots = 1.4f, Rough = 1.15f, Lips = new(.360f, .160f, .125f)
     };
 
-    /// <summary>Nami carves ladles, 11. Thin and brown, wide awake, with a gap between brows and hair that looks like surprise. She waits for somebody, and it has made her older than she is.</summary>
+    /// <summary>Nami carves ladles, 11. Thin and brown, wide awake, with a fringe that she cuts herself. She waits for somebody, and it has made her older than she is.</summary>
     public static Who Nami => new()
     {
-        Name = "nami", Seed = 11, Hair = Cut.Nape, Hairs = 11500, Brow = -3, Loose = 3.0f, Brows = 330, BrowThick = .8f,
+        Name = "nami", Seed = 11, Hair = Cut.Nape, Hairs = 11500, Fringe = true, Brow = -3, Loose = 1.4f, Brows = 330, BrowThick = .8f,
         Bone =
         [
-            (new(0, -104, 4), 28, new(0, 13, -1)), (new(30, -98, -22), 26, new(-4, 12, 0)), (new(48, -82, -50), 28, new(-5, 8, 2)), (new(44, -50, -14), 20, new(3, 1, 3.5f)), (new(55, -20, -26), 17, new(2.5f, 1, 2.5f)), // a small pointed chin below broad cheekbones
-            (new(0, 45, 6), 36, new(0, 1, 3)), (new(44, 50, -14), 28, new(2, 0, 2.5f)), (new(30, 24, 4), 14, new(0, .8f, -2.2f)), (new(0, -36, 10), 13, new(0, 3.4f, -3.0f)), (new(0, -8, 4), 12, new(0, 0, -.6f))
+            (new(0, -104, 4), 29, new(0, 17, -2.5f)), (new(30, -98, -22), 26, new(-3, 15, 0)), (new(48, -82, -50), 28, new(-5, 11, 2)), (new(43, -48, -14), 21, new(4, 2.5f, 5)), (new(55, -20, -26), 17, new(1, 0, 1.5f)), // a small pointed chin below broad cheekbones
+            (new(0, 45, 6), 36, new(0, 1, 3.6f)), (new(44, 50, -14), 28, new(2, 0, 2.5f)), (new(30, 24, 4), 14, new(0, .8f, -2.2f)), (new(0, -36, 10), 13, new(0, 1.6f, .4f)), (new(0, -8, 4), 12, new(0, 0, -.6f))
         ],
-        NoseWide = .74f, Bridge = -2.2f, Tip = .66f, Lift = .4f, Open = 1.24f, Under = 1.16f, Hood = .8f, Slant = .8f, MouthWide = .80f, Corner = .7f, UpperLip = 1.1f, LowerLip = 1.05f, Folds = .03f, Lines = 0, Cords = .15f, Neck = .78f, Ears = 1.12f, Uneven = 1.0f,
-        Tone = new(.470f, .280f, .178f), Blood = new(.540f, .190f, .130f), Flush = 1.7f, Spots = .9f, Rough = .4f, Lips = new(.470f, .195f, .160f)
+        NoseWide = .88f, Bridge = -2.2f, Tip = .90f, Lift = .2f, Open = 1.28f, Under = 1.16f, Hood = .7f, Slant = .8f, MouthWide = .80f, Corner = .7f, Parted = .3f, UpperLip = 1.16f, LowerLip = 1.08f, Folds = .01f, Lines = 0, Cords = 0, Neck = .75f, Ears = 1.12f, Uneven = .7f,
+        Tone = new(.470f, .280f, .178f), Blood = new(.540f, .190f, .130f), Flush = 1.0f, Spots = .45f, Rough = .4f, Lips = new(.470f, .195f, .160f)
     };
 
     /// <summary>Haru beats the drum when the rain stops, 29. Round and strong, a mouth made for shouting, and she looks past everybody at the water.</summary>

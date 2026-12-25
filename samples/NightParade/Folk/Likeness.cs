@@ -240,11 +240,13 @@ internal sealed partial class Likeness
         // The rows come in an order in which any first part covers the head.
         int locks_ = tail ? 60 : 430; var order = Enumerable.Range(0, level switch { 0 => locks_, 1 => tail ? 20 : 150, _ => tail ? 6 : 40 }); int step = level switch { 0 => 1, 1 => 2, _ => 3 }; float wide = level switch { 0 => 1, 1 => 2.1f, _ => 3.4f } * (tail ? .0085f : .0125f);
         // Before the ears hang a few thin ends. Where all hair is short, as on a boy, each of them has to cover its place.
-        bool crop = lines.Take(locks_).Order(Comparer<Vector3[]>.Create((a, b) => Way(a).CompareTo(Way(b)))).ElementAt(Math.Min(lines.Length, locks_) / 2) is var middle && Way(middle) < .10f;
+        bool cropped = lines.Take(locks_).Order(Comparer<Vector3[]>.Create((a, b) => Way(a).CompareTo(Way(b)))).ElementAt(Math.Min(lines.Length, locks_) / 2) is var middle && Way(middle) < .10f;
+        // A child's fringe is cut too, though the rest is tied: it ends above the eyes.
+        bool Cut_(Vector3[] l) => cropped || !tail && l[^1] is { Z: > -.030f, Y: > .022f } end && MathF.Abs(end.X) < .053f && l[0].Y > .060f;
         var at = new List<Vertex>(); var ix = new List<uint>(); var from = new List<int>(); const int Across = 3;
         foreach (int s in order)
         {
-            if (!tail && Way(lines[s]) < .035f) continue; // a lock as wide as it is long is a plate
+            if (!tail && Way(lines[s]) < .035f) continue; bool crop = Cut_(lines[s]); // a lock as wide as it is long is a plate
             int count = 0; float tint = rows[s * Points].UV.X, slim = tail || crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim;
             if (!tail && level == 0)
             {
@@ -273,7 +275,7 @@ internal sealed partial class Likeness
         // Below them lies a dark cap of wide smooth bands, so that no light and no skin comes through.
         if (!tail) for (int s = 0; s < order.Count(); s++)
         {
-            if (Way(lines[s]) < .035f) continue; int count = 0; float tint = rows[s * Points].UV.X; float slim = crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim; if (slim < .45f) continue; // a thin end hangs alone before the ear, and a dark band behind it would be a stick
+            if (Way(lines[s]) < .035f) continue; bool crop = Cut_(lines[s]); int count = 0; float tint = rows[s * Points].UV.X; float slim = crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim; if (slim < .45f) continue; // a thin end hangs alone before the ear, and a dark band behind it would be a stick
             for (int k = 0; k < Points - 2; k += k == 0 ? 2 : 3)
             {
                 var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float w = wide * slim * 1.9f * (1 - .5f * k / Points) * (k == 0 ? .35f : 1);
