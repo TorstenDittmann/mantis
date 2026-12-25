@@ -42,10 +42,10 @@ internal static class Breath
         if (n.Spent > 0) n.Spent--;
         if (ColdWater.Hunts(w) && h.Crouched && n.Spent == 0 && h.Act is not (Blade.Act.Down or Blade.Act.Thrown or Blade.Act.Reel))
         {
-            if (++n.Held == 1) w.Cue("breath", h.Eyes, .35f); if (n.Held > Most * .7f) h.Shake = MathF.Max(h.Shake, .5f * (n.Held - Most * .7f) / (Most * .3f));
-            if (n.Held >= Most) { Out(w, Large); n.Spent = 150; w.Cue("gasp", h.Eyes, .9f); } return;
+            if (++n.Held == 1) w.Cue("breath-hold", h.Eyes, 1); if (n.Held > Most * .7f) h.Shake = MathF.Max(h.Shake, .5f * (n.Held - Most * .7f) / (Most * .3f));
+            if (n.Held >= Most) { Out(w, Large); n.Spent = 150; w.Cue("breath-burst", h.Eyes, 1); } return;
         }
-        if (n.Held > 0) { float part = n.Held / (float)Most; Out(w, .7f + (Large - .7f) * part); n.Spent = (int)(20 + 90 * part); w.Cue(part > .5f ? "gasp" : "breath", h.Eyes, .3f + .5f * part); return; }
+        if (n.Held > 0) { float part = n.Held / (float)Most; Out(w, .7f + (Large - .7f) * part); n.Spent = (int)(20 + 90 * part); w.Cue("breath-let", h.Eyes, .6f + .4f * part); return; }
         // Whoever has run breathes twice as fast.
         float quick = 1 + 1.1f * h.Noise; n.Waits -= w.Tick % 2 == 0 ? (int)(quick * 2) : 0; if (n.Waits <= 0) Out(w, .7f + .3f * h.Noise);
     }

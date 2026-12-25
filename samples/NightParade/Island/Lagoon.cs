@@ -40,21 +40,21 @@ internal static class Lagoon
     public static float Reeds(float x, float z)
     {
         float edge = Edge(x, z); if (edge > 2.5f) return 0; float way = Off(x, z), holes = Easing.Smooth((Uneven(x, z, 9, 613) + .36f) / .20f), deep = 1 - .15f * Easing.Smooth((-edge - 6) / 9);
-        return Easing.Smooth((2.5f - edge) / 2.5f) * Easing.Smooth((way - 2.5f - 1.1f * Uneven(x, z, 4, 614)) / 1.1f) * holes * deep;
+        return Easing.Smooth((2.5f - edge) / 2.5f) * Easing.Smooth((way - 2.5f - 1.1f * Uneven(x, z, 4, 614)) / 1.1f) * holes * deep * Easing.Smooth((Coast.Landings.Off(x, z) - .25f) / .7f);
     }
 
     private static readonly WaterLook Dark = WaterLook.River with { Absorption = new(1.1f, .62f, .95f), Scatter = new(.010f, .017f, .008f), Turbidity = 1.6f, Foam = 0 };
-    private static readonly Lazy<Water> Still = new(() => new(Level, new WaterWaves(new(.6f, .4f), 4, .008f), new WaterBed(new(-200, 280), 156, Woods.Heights.At, 313).Basin(new(-128, 349), Level)));
+    private static readonly Lazy<Water> Still = new(() => new(Level, new WaterWaves(new(.6f, .4f), 4, .008f), new WaterBed(new(-200, 280), 156, Woods.Heights.At, 313).Basin(new(-128, 349), Level)) { Ripples = new(160, .25f) });
     private static WaterGeometry? _drawn; private static long _tick = -1;
     private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(new(-120, Level, 356), new(52, .30f, 40), 6, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; return one; })();
 
-    /// <summary>Draws the water. Boats in it come through <paramref name="hulls"/>.</summary>
-    public static bool Pour(Canvas canvas, long tick, Action<WaterGeometry>? hulls = null)
+    /// <summary>Draws the water. The ferry lies in it.</summary>
+    public static bool Pour(Canvas canvas, long tick, Coast.Ferry? ferry = null)
     {
         var eye = canvas.Eye; if (Edge(eye.X, eye.Z) > 60 && !canvas.Sees(new(-120, Level, 356), 60, 420)) return false;
         _drawn ??= new(Still.Value) { Sea = Dark, Rivers = Dark, Distance = 420, Spray = false };
-        if (_tick < 0 || tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) Still.Value.Step();
+        if (_tick < 0 || tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) { ferry?.Wakes(Still.Value.Ripples!); Still.Value.Step(); }
         if (Edge(eye.X, eye.Z) < 45 && canvas.Scene.LiveReflections.Count == 0) canvas.Scene.LiveReflections.Add(Mirror);
-        Waters.Boats(canvas.Scene, _drawn, canvas.Blend, hulls); return true;
+        Waters.Boats(canvas.Scene, _drawn, canvas.Blend, ferry == null ? null : water => ferry.Pour(canvas, water)); return true;
     }
 }
