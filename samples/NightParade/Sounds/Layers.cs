@@ -47,7 +47,9 @@ internal sealed record Layer(string Family, float Volume = 1, float Near = 3, fl
 internal static class Layers
 {
     private static readonly Dictionary<string, Layer[]> Of = new(StringComparer.Ordinal);
-    public static Layer[] For(string cue) { lock (Of) return Of.TryGetValue(cue, out var all) ? all : Of[cue] = [new(cue)]; }
+    public static Layer[] For(string cue) { lock (Of) return Of.TryGetValue(cue, out var all) ? all : Of[cue] = [cue.StartsWith("say_x", StringComparison.Ordinal) ? Talk(cue) : new(cue)]; }
+    /// <summary>What people say to each other and not to you. One hears that they talk long before one understands it.</summary>
+    private static Layer Talk(string cue) => new(cue, 1, 10.5f, 48) { Dull = 2600, Priority = 3, Clear = true };
     private static void On(string cue, params Layer[] all) => Of[cue] = all;
 
     static Layers()

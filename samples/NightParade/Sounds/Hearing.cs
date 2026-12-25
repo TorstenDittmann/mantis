@@ -17,7 +17,9 @@ public sealed partial class ProjectGame
     private readonly Takes _takes = new();
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
     /// <summary>People who talk at a table, until they do not.</summary>
-    internal readonly Crowd Table = new(); private readonly Score _score = new();
+    internal readonly Crowd Table = new();
+    /// <summary>The two who talk in the hot pool of Yunomori.</summary>
+    internal readonly Pool Pool = new(); private readonly Score _score = new();
     private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat, _tune;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
@@ -37,7 +39,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); Pool.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -100,7 +102,7 @@ public sealed partial class ProjectGame
         float still = _hold > 0 ? 1 : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
         if (_ear >= _from && _ear < _until) { still = MathF.Max(still, .42f); Hushed = MathF.Max(Hushed, .7f); } _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
-        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);
+        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); Pool.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
     }
 

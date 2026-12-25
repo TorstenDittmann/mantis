@@ -39,21 +39,22 @@ internal static class Bathers
     public static void Cane(Maker m) { Vector3 at(float o, float up) => BathYard.P(Pole(o), up); m.Bamboo(Looks.Bamboo, at(.95f, 0), at(.80f, 1.0f), .017f); m.Bamboo(Looks.Bamboo, at(.80f, 1.0f), at(.50f, 1.52f), .014f); m.Bamboo(Looks.Bamboo, at(.50f, 1.52f), at(.06f, 1.66f), .010f); }
     /// <summary>Whether the pool has guests: in the evening, and not in the night in which she asks for cold water.</summary>
     public static bool Here(ProjectGame w) => w.Hour is > 15 and < 21.5f && w.Running is not ColdWater;
-    private static float _heard = -100;
+    /// <summary>Where the words of one of them come from.</summary>
+    public static Vector3 Mouth(string id) { var (at, _) = Place(Seats.First(s => s.Id == id)); return BathYard.On(at.X, at.Y, BathYard.Level + .30f); }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (w.Running is ColdWater) return; Yasu(canvas, w); if (!Here(w)) return; var pool = BathYard.On(BathYard.Pool.X, BathYard.Pool.Y, BathYard.Level); float far = Vector3.Distance(canvas.Eye, pool); if (far > 70) return;
         float sway = .04f * Sin(canvas.Time * 1.2f), glow = Homestead.Glow(canvas), strong = Math.Clamp(glow * 1.6f, .30f, 1); Paper.Draw(canvas, Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateTranslation(Hangs), RenderPass.Color, true, 0, glow * .45f);
         canvas.Lights.Add(LocalLight.Point(Hangs - new Vector3(0, .02f, 0), new Vector3(1, .56f, .25f) * .070f * strong * (1 + .05f * Sin(canvas.Time * 7.1f) + .03f * Sin(canvas.Time * 17)), 6, false) with { Scatter = .14f, Falloff = 1.2f });
-        // They stop when one comes close, and it takes them a while to begin again.
-        float t = canvas.Time; if (far < 8.5f) _heard = t; else if (_heard > t) _heard = -100; bool hush = t - _heard < 6;
+        // They stop when one comes close, and it takes them a while to begin again. What they say, and when, is in Sounds/Pool.cs, so that one hears what the lips say.
+        float t = canvas.Time; bool hush = w.Pool.Hush;
         foreach (var s in Seats)
         {
             var (at, to) = Place(s); var feet = BathYard.On(at.X, at.Y, BathYard.Level + .012f * Sin(t * .9f + s.Edge * 5) * .3f); var way = new Vector3(to.X, 0, to.Y); Vector3? look = null; string? says = null; float since = 0, nod = 0;
             if (s.Id is "toyo" or "tokuji")
             {
-                var (there, _) = Place(Seats.First(o => o.Id == (s.Id == "toyo" ? "tokuji" : "toyo"))); float turn = t % 11, own = s.Id == "tokuji" ? turn : turn - 6.2f; look = BathYard.On(there.X, there.Y, BathYard.Level + .30f);
-                if (own is > 0 and < 4.6f) { says = s.Id == "tokuji" ? "“It was as long as my arm, and it looked at me.”" : "“You told that one last winter, and it was shorter.”"; since = own; } else if (Sin(t * 1.7f) > .6f) nod = .10f * Sin(t * 6);
+                var (there, _) = Place(Seats.First(o => o.Id == (s.Id == "toyo" ? "tokuji" : "toyo"))); look = BathYard.On(there.X, there.Y, BathYard.Level + .30f);
+                if (w.Pool.Says is { } now && now.Id == s.Id) (says, since) = (now.Text, now.Since); else if (Sin(t * 1.7f) > .6f) nod = .10f * Sin(t * 6);
                 // Whoever has nothing to say looks at the water between his knees, a little away from you.
                 if (hush) { var away = feet - canvas.Eye; away.Y = 0; away = Vector3.Normalize(away); if (Vector3.Dot(away, way) < .2f) away = Vector3.Normalize(way * 1.2f + away * .4f); look = feet + away * .9f + new Vector3(0, -.05f, 0); (says, nod) = (null, 0); }
             }
