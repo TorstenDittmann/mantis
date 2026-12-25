@@ -31,10 +31,13 @@ internal static class Momiji
     [
         North(51.7f, new(12, [Bars, Shop, Shop]) { Boards = Looks.Sootboard, Deep = 3, Trade = Trade.Pots }), North(44.7f, new(11, [Bars, Door, Bars]) { Wall = Looks.Lime, Tall = true }), North(36.8f, new(13, [Shop, Shop, Door, Bars]) { Curtain = Looks.Indigo, CurtainTint = new(1.2f), Mark = 1, Trade = Trade.Paper }),
         South(44.1f, new(22, [Shop, Shop, Shop, Door, Bars]) { Tall = true, Boards = Looks.Sootboard, Curtain = Looks.Indigo, Mark = 0, Trade = Trade.Dye }),
-        North(26.2f, new(14, [Bars, Bars, Door, Wall]) { Boards = Looks.Sootboard }), North(15, new(15, [Bars, Shop, Shop, Door, Bars]) { Tall = true, Curtain = Looks.Persimmon, Mark = 2, Wall = Looks.Lime, Trade = Trade.Tea }),
+        North(26.2f, new(14, [Bars, Bars, Door, Wall]) { Boards = Looks.Sootboard }), North(15, new(15, [Bars, Shop, Shop, Door, Bars]) { Tall = true, Curtain = Looks.Persimmon, Mark = 2, Wall = Looks.Lime, Trade = Trade.Tea, Loft = true }),
         South(29.1f, new(24, [Bars, Door, Bars]) { Wall = Looks.Lime, Deep = 5 }), South(22.1f, new(23, [Shop, Door, Bars]) { Curtain = Looks.Plum, Mark = 3, Deep = 3, Trade = Trade.Combs }), South(14.2f, new(25, [Bars, Door, Bars, Bars]) { Tall = true }),
         new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]), Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]), Stand(-14, 16.5f, -.35f)),
     ]);
+
+    /// <summary>The teahouse, with the room above it that is yours.</summary>
+    public static (Townhouse House, Homestead At) Tea { get { var lot = Rows.Value.First(l => l.House.Loft); return (lot.House, lot.At); } }
 
     private sealed class Row
     {
@@ -56,7 +59,7 @@ internal static class Momiji
 
     public static void Solids(Plan plan)
     {
-        foreach (var lot in Rows.Value) { lot.House.Solids(lot.At, plan); if (lot.House.Trade == Trade.Tea) for (int i = 0; i < 9; i++) { float t = (i + .5f) / 9; lot.At.Solid(plan, lot.House.X + .62f, lot.House.Z - .1f - t * Dress.Run, .9f, Dress.Run / 9, -.2f, (i + 1) * Dress.Rise / 9); } if (lot.House.Trade == Trade.Tea) lot.At.Solid(plan, lot.House.X + .62f, lot.House.Z - .1f - Dress.Run - .6f, 1.1f, 1.2f, Dress.Rise - .3f, Dress.Rise); }
+        foreach (var lot in Rows.Value) { lot.House.Solids(lot.At, plan); if (lot.House.Loft) Loft.Solids(lot.House, lot.At, plan); }
         foreach (int s in (int[])[-1, 1]) { plan.Box(On(Street.Gate, s * 3.3f), new(.34f, 4, .34f), Toward(0), Unseen); plan.Box(On(Street.Gate, s * 4.6f), new(2.2f, 1.9f, .2f), Toward(0), Unseen); }
         foreach (float s in Street.Bridges) plan.Box(On(s, Street.Channel, -.1f), new(1.35f, .35f, 1.3f), Toward(1), Unseen); foreach (var (s, a, b) in Street.Rails) foreach (float l in (float[])[a, (a + b) / 2, b]) plan.Box(On(s, l), new(.2f, 4, .2f), Toward(0), Unseen);
         Forge.Solid(plan, 0, -1.95f, 5.5f, .2f, -.2f, 3.5f); foreach (int s in (int[])[-1, 1]) Forge.Solid(plan, s * 2.72f, -.4f, .2f, 3.1f, -.2f, 3); Forge.Solid(plan, Street.Fire.X, -1.05f, 1.35f, .95f, -.2f, 1); Forge.Solid(plan, .10f, .20f, .5f, .5f, -.2f, .64f); Forge.Solid(plan, -.72f, .1f, .95f, .3f, -.2f, .34f); Forge.Solid(plan, -.62f, 1.9f, .2f, .2f, -.2f, 3);
