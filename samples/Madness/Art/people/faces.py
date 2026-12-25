@@ -16,7 +16,7 @@ FACES = {
     # A geologist of fifty-four, long and dry, who has slept badly for a year.
     'dyer': Man(long=.008, high=.005, wide=-.04, jaww=-.06, noseL=-.0022, hump=1., noseW=.92, hollow=1.7, cheek=1.25, lips=.72, age=1.3, open=.93, ear=.98, back=.005, slope=.005, tilt=-.5, chin=1.1, seed=1),
     # Twenty-three, quick and thin, all eyes. The one people like at once.
-    'danforth': Man(lipsW=.95, wide=-.05, jaww=-.16, noseW=.88, nose=.95, noseL=.0008, hollow=1.35, cheek=1.1, jaw=.4, open=1.07, wing=25, back=.003, age=.05, brow=.72, lips=1.0, chin=1.15, long=.001, seed=2),
+    'danforth': Man(lipsW=.94, wide=-.05, jaww=-.13, noseW=.80, nose=.98, noseL=.0008, hollow=1.35, cheek=1.1, jaw=.6, open=1.16, wing=25, back=.003, age=.05, brow=.72, lips=1.0, chin=1.15, long=.001, seed=2),
     # A biologist of fifty who fills a tent: broad, bearded, never in doubt.
     'lake': Man(square=.08, wide=.05, jaww=.03, noseW=1.16, nose=1.08, hump=.5, fat=.7, hollow=.4, brow=1.3, jaw=1.3, age=1., high=.003, neck=.05, chin=1.2, open=.95, seed=3),
     # Twenty-four, freckled, cheerful, with a gap in his moustache.
@@ -63,7 +63,7 @@ def cheeks(P, nose, m):
     x, y, z = P.T; a = np.abs(x); d = lambda c: np.linalg.norm(P - c, axis=1); cold = 1 - ease(.012, .034, d(nose + (0, .008, .004)))
     for s in (1, -1): cold = np.maximum(cold, .75 * (1 - ease(.012, .036, d(nose + (s * .041, .030, .006)))))
     green = np.maximum(cold, .5 * ease(.076, .083, a) * ease(1.640, 1.660, z)); line = 1.642 - .030 * (1 - ease(.030, .060, a)) + .034 * ease(-.10, -.066, y)
-    beard = (1 - ease(line - .008, line + .006, z)) * ease(1.566, 1.592, z) * ease(-.050, -.072, y); beard = np.maximum(beard, (1 - ease(.024, .034, a)) * ease(1.6265, 1.6310, z) * (1 - ease(1.6395, 1.6440, z)) * (y < -.12))
+    beard = (1 - ease(line - .008, line + .006, z)) * ease(1.566, 1.592, z) * ease(-.050, -.072, y); beard = np.maximum(beard, (.35 + .65 * ease(.002, .009, a)) * (1 - ease(.022, .034, a)) * ease(1.6265, 1.6310, z) * (1 - ease(1.6395, 1.6440, z)) * (y < -.12))
     return green, beard * ease(.85, 1.25, np.hypot(x / .0275, (z - 1.6200) / .0100))
 
 
@@ -86,7 +86,7 @@ def teeth():
     # Middle of each tooth in degrees along the bow, its width, height and depth.
     kinds = [(7.4, .0085, .0098, .0062), (21.5, .0066, .0088, .0060), (34.5, .0076, .0100, .0072), (47.5, .0070, .0080, .0086), (60, .0070, .0076, .0090), (75, .0098, .0068, .0100), (92, .0096, .0062, .0098)]; cell = 0
     for up in (1, 0):
-        wide, deep = (.0262, .0405) if up else (.0242, .0378)
+        wide, deep = (.0262, .0392) if up else (.0242, .0358)
         for s in (1, -1):
             for t, w, h, d in kinds:
                 if not up: w *= .86 if t < 30 else .97; h *= .92
@@ -101,11 +101,11 @@ def teeth():
     crowns = len(V)
     # The gums: a rounded roll along each bow, scalloped between the teeth. Behind the lower one lies the tongue.
     for up in (1, 0):
-        k = len(V); M, Q = 60, 10; wide, deep = (.0262, .0405) if up else (.0242, .0378); sgn = 1 if up else -1; z0 = (1.6168 + .0078) if up else (1.6166 - .0074)
+        k = len(V); M, Q = 60, 10; wide, deep = (.0262, .0392) if up else (.0242, .0358); sgn = 1 if up else -1; z0 = (1.6168 + .0078) if up else (1.6166 - .0074)
         for i in range(M + 1):
             a = (i / M - .5) * 2 * 1.78; p = bow(a, wide, deep); q = bow(a + .01, wide, deep) - p; q /= np.linalg.norm(q); out = np.array([q[1], -q[0]]); near = min(abs(abs(math.degrees(a)) - t) / 7 for t, *_ in kinds); scallop = .0012 * min(1, near) - .0004
             for j in range(Q):
-                b = j / Q * math.tau; at = p + out * (.0052 * math.cos(b)); V.append((at[0], at[1], z0 + sgn * (.0052 + .0060 * math.sin(b)) - sgn * scallop * max(0, -math.sin(b)))); low.append(1 - up); uv.append((.02 + .96 * i / M, .55 + .10 * (1 - up) + .09 * j / Q))
+                b = j / Q * math.tau; at = p + out * (.0040 * math.cos(b)); V.append((at[0], at[1], z0 + sgn * (.0052 + .0060 * math.sin(b)) - sgn * scallop * max(0, -math.sin(b)))); low.append(1 - up); uv.append((.02 + .96 * i / M, .55 + .10 * (1 - up) + .09 * j / Q))
             if i: F += [(k + (i - 1) * Q + j, k + (i - 1) * Q + (j + 1) % Q, k + i * Q + (j + 1) % Q, k + i * Q + j)[::-sgn] for j in range(Q)]
     k = len(V); M, Q = 16, 16
     for i in range(M + 1):

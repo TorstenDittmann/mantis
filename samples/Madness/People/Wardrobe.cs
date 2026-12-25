@@ -260,10 +260,13 @@ internal static class Wardrobe
     }
 
     // The heads share the unwrapping of their skin, but a head may split a seam at another vertex. So each vertex finds its shapes by its place in the texture.
+    private static (int[] Same, (string Name, Vector3[] Moves)[] Shapes) _fit;
     private static (string Name, Vector3[] Moves)[] Fit(Mesh skin)
     {
         var from = Stock.Core.Rig("people_head_shapes").Parts[0].Mesh.Vertices; static (int, int) Key(Vector2 uv) => ((int)Round(uv.X * 32768), (int)Round(uv.Y * 32768)); var at = new Dictionary<(int, int), int>();
-        for (int i = 0; i < from.Length; i++) at.TryAdd(Key(from[i].UV), i); int[] same = [.. skin.Vertices.Select(v => at.TryGetValue(Key(v.UV), out int i) ? i : Nearest(v.UV))]; return [.. Shapes.Select(s => (s.Name, Array.ConvertAll(same, i => s.Moves[i])))];
+        for (int i = 0; i < from.Length; i++) at.TryAdd(Key(from[i].UV), i); int[] same = [.. skin.Vertices.Select(v => at.TryGetValue(Key(v.UV), out int i) ? i : Nearest(v.UV))];
+        // Our heads differ in their numbers and not in their net, so one table serves all men.
+        lock (Shapes) { if (_fit.Same is { } known && known.AsSpan().SequenceEqual(same)) return _fit.Shapes; _fit = (same, [.. Shapes.Select(s => (s.Name, Array.ConvertAll(same, i => s.Moves[i])))]); return _fit.Shapes; }
         int Nearest(Vector2 uv) { int best = 0; for (int i = 1; i < from.Length; i++) if (Vector2.DistanceSquared(from[i].UV, uv) < Vector2.DistanceSquared(from[best].UV, uv)) best = i; return best; }
     }
 

@@ -84,7 +84,7 @@ def folds():
         add([(s * .0445, 1.6560), (s * .0480, 1.6430), (s * .0482, 1.6290), (s * .0455, 1.6160)], .0016, .00036, .5); add([(s * .0560, 1.6640), (s * .0585, 1.6510), (s * .0575, 1.6380)], .0012, .00020, .5)
         add([(s * .0735, -.075, 1.690), (s * .0750, -.076, 1.675), (s * .0745, -.078, 1.655), (s * .072, -.080, 1.635)], .0011, .00060, .4)
         # The wing of the nose sets itself off.
-        all_.append((line([(s * .0150, 1.6610), (s * .0196, 1.6580), (s * .0224, 1.6525), (s * .0218, 1.6455)]), .0012, .00070, .2, (.25, .35)))
+        all_.append((line([(s * .0150, 1.6610), (s * .0196, 1.6580), (s * .0224, 1.6525), (s * .0218, 1.6455)]), .0014, .00018 + .00034 * M['lines'], .2, (.25, .35)))
     # The chin's fold, and rings around the neck.
     add([(-.016, 1.6050), (0, 1.6066), (.016, 1.6048)], .0022, .0009, .3, (.3, .3))
     if M['scar']: all_.append((line([(-.0275, 1.7185), (-.0300, 1.7110), (-.0335, 1.7020), (-.0345, 1.6990)]), .0011, .00095, .7, (.2, .2)))
@@ -120,7 +120,7 @@ say('texels', sheet.full.mean(), len(P))
 
 big = sculpt(P, True); say('folds')
 near = lambda at, size: blob(P, at, size)
-nose = np.clip(near(onto(0, 1.653), (.019, .03, .015)) + near(onto(0, 1.675), (.010, .02, .016)), 0, 1); over = z - 1.6205 + .0012 * (x / .0245) ** 2; bow = np.sqrt(np.clip(1 - (a / .0258) ** 2, 1e-4, 1)); lips = ease(1.10, .92, np.abs(over) / (bow * np.where(over > 0, .0066 * (1 - .20 * np.exp(-(a / .0032) ** 2)), .0086)) + .10 * noise(P, .0021, 77)) * (y < -.135) * (a < .0258)
+nose = np.clip(near(onto(0, 1.653), (.019, .03, .015)) + near(onto(0, 1.675), (.010, .02, .016)), 0, 1); over = z - 1.6205 + .0012 * (x / .0245) ** 2; bow = np.clip(1 - (a / .0258) ** 2, 1e-4, 1) ** .62; lips = ease(1.10, .92, np.abs(over) / (bow * np.where(over > 0, .0076 * (1 - .26 * np.exp(-(a / .0034) ** 2)), .0094)) + .10 * noise(P, .0021, 77)) * (y < -.135) * (a < .0258)
 cheeks = np.clip(sum(near(onto(s * .040, 1.664), (.020, .03, .018)) for s in (1, -1)), 0, 1); lid = np.clip(sum(np.exp(-(((x - s * .0325) / .0225) ** 2 + ((z - 1.6895) / .0125) ** 2) ** 2) for s in (1, -1)), 0, 1) * (y < -.12)
 ears = (np.nonzero(sheet.full)[1] > .862 * WIDTH).astype(np.float32); front = ease(-.06, -.11, y)
 pore = cells(P, .00095, 3); deep_ = np.exp(-(pore[:, 0] / .30) ** 2) * (.35 + .9 * pore[:, 2]) * np.clip(.35 + .9 * nose + .75 * cheeks + .25 * front, 0, 1.3) * (1 - lips) * (1 - .85 * lid)
@@ -159,7 +159,7 @@ if M['freckles']:
     # Freckles: thick on nose and cheeks, thinner up to the hair, never two of one size.
     where = np.clip(front * (.30 + .75 * nose + .85 * cheeks + .30 * ease(1.70, 1.73, z)) + .25 * ears, 0, 1) * (1 - lips)
     for size, seed, dark in ((.0058, 301, .62), (.0040, 303, .62), (.0027, 305, .50)): f = cells(P + .0004 * np.stack([soft, lumps, spots], 1), size, seed); c = mix(c, (.235, .088, .034), ease(.50, .30, f[:, 0] + .30 * (1 - f[:, 2]) + .10 * soft) * (f[:, 2] < where * (.35 + .75 * M['freckles'])) * dark * min(1, .4 + M['freckles']))
-for at, size in ((onto(.0365, 1.6500), .0012), (onto(-.0245, 1.7305), .0009)) if not M['seed'] else [(onto(*np.random.default_rng(M['seed']).uniform((-.045, 1.60), (.045, 1.735))), .0009)]: d = np.linalg.norm(P - np.array(tuple(at)), axis=1); c = mix(c, (.090, .040, .025), ease(size * 1.3, size * .7, d))
+for at, size in ((onto(.0365, 1.6500), .0012), (onto(-.0245, 1.7305), .0009)) if not M['seed'] else [(onto(*np.random.default_rng(M['seed']).uniform((.024, 1.630), (.050, 1.668))), .0009)]: d = np.linalg.norm(P - np.array(tuple(at)), axis=1); c = mix(c, (.090, .040, .025), ease(size * 1.3, size * .7, d))
 frozen = ease(.45, .75, near(onto(.0475 * (M['frost'] or 1), 1.6675), (.0095, .02, .0065)) + .35 * spots) * abs(M['frost']); c = mix(c, (.250, .060, .055), frozen * .65); peel = ease(.05, .2, layers(P, .0021, 2, 141)) * frozen; c = mix(c, (.60, .42, .33), peel * .5)
 # Lips: dry, cracked, darker in the splits.
 c = mix(c, (.365, .125, .105), lips * .85); c = mix(c, (.55, .36, .29), lips * ease(.15, .5, layers(P, .0016, 2, 151)) * .35); c = mix(c, (.150, .020, .016), lips * ease(.10, .0, np.abs(noise(P, .0042, 153, (1, 1, .10)))) * ease(.2, .5, noise(P, .008, 155)) * .8)

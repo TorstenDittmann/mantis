@@ -49,7 +49,7 @@ EYE=np.array([.0305,-.1369,1.6930]); BALL=.0153
 
 class Man:
     """Who he is, against the middle of all men."""
-    nose=1.; noseW=1.; noseL=0.; hump=0.; brow=1.; cheek=1.; hollow=1.; jaw=1.; chin=1.; lips=1.; lipsW=1.; socket=1.; age=.6; fat=0.; tilt=0.; open=1.; bent=0.
+    nose=1.; noseW=1.; noseL=0.; hump=0.; brow=1.; cheek=1.; hollow=1.; jaw=1.; chin=1.; lips=1.; lipsW=1.; socket=1.; age=.6; fat=0.; tilt=0.; open=1.; bent=0.; root=1.
     wide=0.; jaww=0.; long=0.; high=0.; ear=.90; wing=17.; square=0.; back=0.; slope=0.; cleft=0.; seed=0; neck=0.
     def __init__(s,**k):
         for n,v in k.items(): assert hasattr(s,n),n; setattr(s,n,v)
@@ -74,23 +74,24 @@ def features(p,m):
     # Cheekbones, the hollow below them, and the muscle that shuts the jaw
     d+=f*m.cheek*.0050*g(a-.046,.016)*g(z-1.6695,.0105); s+=np.sign(x)*m.cheek*.0034*g(z-1.673,.017)*g(y+.103,.030)
     d-=f*m.hollow*.0036*g(a-.043,.013)*g(z-1.638,.014); s-=np.sign(x)*m.hollow*.0030*g(z-1.640,.018)*g(y+.105,.026); s+=np.sign(x)*(.0014*m.jaw*g(z-1.613,.020)*g(y+.066,.028)+.004*m.fat*g(z-1.625,.025)*g(y+.09,.04))
+    d-=f*m.root*.0026*g(a,.0125)*g(z-1.6985,.0070)
     # The round of the mouth: teeth stand behind it
-    d+=f*.0036*g(a,.027)*g(z-1.6225,.017); d+=f*.0012*g(a-.0080,.0045)*g(z-1.6345,.006); d-=f*.0010*g(a,.0034)*g(z-1.6330,.0065)  # philtrum
-    lw=.0245*m.lipsW; t=np.clip(a/lw,0,1.3); bow=.0064*np.sqrt(np.clip(1-t*t,0,1))*(1-.22*g(a,.0032)); low=.0086*np.sqrt(np.clip(1-t*t,0,1))
+    d+=f*.0020*g(a,.025)*g(z-1.6225,.017); d+=f*.0012*g(a-.0080,.0045)*g(z-1.6345,.006); d-=f*.0010*g(a,.0034)*g(z-1.6330,.0065)  # philtrum
+    lw=.0245*m.lipsW; t=np.clip(a/lw,0,1.3); bow=.0074*np.clip(1-t*t,0,1)**.62*(1-.26*g(a,.0034)); low=.0094*np.clip(1-t*t,0,1)**.62
     zz=z-(1.6205-.0012*t*t); upper=np.clip(zz/np.maximum(bow,1e-4),0,3); lower=np.clip(-zz/np.maximum(low,1e-4),0,3); inn=ease(1.12,.80,t)
-    d+=f*m.lips*inn*np.where(zz>=0,.0042*np.exp(-((upper-.25)/.62)**2),.0052*np.exp(-((lower-.38)/.60)**2)); d-=f*.0026*np.exp(-(np.abs(zz)/.0012)**1.5)*ease(1.25,.9,t)
+    d+=f*m.lips*inn*np.where(zz>=0,.0050*np.exp(-((upper-.20)/.58)**2)*(1-.16*g(a,.0030)),.0062*np.exp(-((lower-.42)/.52)**2)*(1-.10*g(a,.003))); d-=f*.0026*np.exp(-(np.abs(zz)/.0012)**1.5)*ease(1.25,.9,t)
     # The edge of the red: a fine raised line around both lips
     edge=ease(1.15,.95,t); d+=f*edge*np.where(zz>=0,.00075*np.exp(-((zz-bow-.0004)/.0009)**2),.00050*np.exp(-((zz+low+.0004)/.0010)**2)); d-=f*edge*np.where(zz>=0,.0007*np.exp(-((zz-bow+.0014)/.0012)**2),0)
     d-=f*.0028*g(a-lw*1.06,.0050)*g(zz+.001,.0050); d-=f*.0030*g(a,.018)*g(z-1.6035,.0052); d-=f*.0016*m.cleft*g(a,.0030)*g(z-1.587,.007)
     d+=f*m.chin*(.0042*g(a,.0145)*g(z-1.5885,.0095)); d+=f*.0012*g(a-.012,.007)*g(z-1.587,.007)
     # The nose: the bridge is a ridge, the rest are round forms that melt into the face
-    zt=1.6540+m.noseL; q=np.clip((1.6985-z)/(1.6985-zt),0,1.25); ridge=(.0022+.0150*q**1.1+.0020*m.hump*g(q-.42,.2))*m.nose; w=(.0078+.0030*q+.0010*g(q-.42,.2))*m.noseW
+    zt=1.6540+m.noseL; q=np.clip((1.6985-z)/(1.6985-zt),0,1.25); ridge=(.0012+.0160*q**1.1+.0020*m.hump*g(q-.42,.2))*m.nose; w=(.0066+.0034*q+.0012*g(q-.42,.2))*m.noseW
     d+=f*ridge*np.exp(-(a/(w*1.12))**2.0)*ease(1.706,1.688,z)*ease(1.6440,1.6540,z)
     d-=f*.0014*g(a-.0215*m.noseW,.0045)*g(z-1.6530,.0085)
     # The edge of the jaw from the chin up to the ear, and the hollow under it
     zj=1.5860+.0340*ease(-.118,-.052,y); on=ease(-.135,-.115,y)*ease(-.036,-.052,y)*ease(.018,.034,a); s+=np.sign(x)*on*(.0020*m.jaw*g(z-zj-.0060,.0105)-.0042*(1-.45*m.fat)*g(z-zj+.0100,.0085))
     # From the wings of the nose down past the mouth, and beside the chin
-    fold=.0215+.50*(1.6520-z)-6.*np.clip(1.6420-z,0,.04)**2; d-=f*m.age*.0009*g(a-fold,.0050)*ease(1.655,1.645,z)*ease(1.606,1.622,z); d+=f*(.0014+.0010*m.age)*g(a-fold-.008,.0075)*ease(1.660,1.645,z)*ease(1.600,1.622,z)
+    fold=.0215+.50*(1.6520-z)-6.*np.clip(1.6420-z,0,.04)**2; d-=f*m.age*.0009*g(a-fold,.0050)*ease(1.655,1.645,z)*ease(1.606,1.622,z); d+=f*(.0004+.0016*m.age)*g(a-fold-.008,.0075)*ease(1.660,1.645,z)*ease(1.600,1.622,z)
     # The neck: the two cords from behind the ears to the breastbone, and the apple
     d+=.0050*g(a,.0085)*g(z-1.5600,.0085)*ease(-.06,-.08,y); s+=np.sign(x)*.0030*g(z-1.575+.35*(y+.03),.010)*ease(-.09,-.05,y)*ease(.02,-.02,y)*ease(1.60,1.585,z)
     out=p.copy(); out[...,1]-=d; out[...,0]+=s
@@ -152,7 +153,7 @@ def build(m,fine=1,lift=(1.,1.,1.,1.)):
     G=np.array([P0[j] for j,_ in rows]); side=np.array([s for _,s in rows])[:,None]*np.ones(nA); je=[i for i,(j,_) in enumerate(rows) if j==JE]; jm=[i for i,(j,_) in enumerate(rows) if j==JM]
     P=surface(G[...,0],G[...,1],G[...,2],m,jm[0],je[0],side,lift)
     V=list(P.reshape(-1,3)); uv=atlas(A,H,rows); low=[1 if j<=jm[0] else 0 for j in range(len(rows)) for i in range(nA)]; idx=lambda j,i:j*nA+i; F=[]; merge={}
-    x0=G[je[0],:,0]; opE=[i for i in range(nA) if abs(abs(x0[i])-EYE[0])<EW*.999 and P0[JE,i,1]<-.05]; xm=G[jm[0],:,0]; opM=[i for i in range(nA) if abs(xm[i])<.0245*m.lipsW and P0[JM,i,1]<-.05]
+    x0=G[je[0],:,0]; opE=[i for i in range(nA) if abs(abs(x0[i])-EYE[0])<EW*.999 and P0[JE,i,1]<-.05]; xm=G[jm[0],:,0]; opM=[i for i in range(nA) if abs(xm[i])<.0245 and P0[JM,i,1]<-.05]
     for (lo,hi),op in ((je,opE),(jm,opM)):
         for i in range(nA):
             if i not in op: merge[idx(hi,i)]=idx(lo,i); 
