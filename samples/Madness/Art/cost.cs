@@ -19,25 +19,27 @@ var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var g
 while (game.World.Chapter.Number == first && game.Tick < until && game.Journey.Phase is not (Phase.Title or Phase.Over))
 {
     game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); if (game.Tick % 10 == 0) game.Draw(true, 16f / 9, 0, 1);
-    // The picture before warms the shadows that stay from one picture to the next.
+    // Pictures before it warm the shadows that stay from one picture to the next.
     int left = (game.Tick - from) % every; if (game.Tick < from - 1 || left != 0 && left != every - 1 && game.Tick != from - 1) continue;
     if (into != null)
     {
         if (left != 0) continue; string line = "";
         foreach (bool off in (bool[])[true, false])
         {
-            Thrift.Off = off; for (int again = 0; again < 2; again++) { var shot = game.Draw(true, 16f / 9, 0, 1); shot.Temporal = null; shot.MotionBlur = null; host.Draw(shot, again < 1 ? null : $"{into}/{game.World.Chapter.Number:00}-{game.Tick:00000}{(off ? 'a' : 'b')}.png"); }
+            Thrift.Off = off; for (int again = 0; again < 5; again++) { var shot = game.Draw(true, 16f / 9, 0, 1); shot.Temporal = null; shot.MotionBlur = null; shot.LodPixelError *= host.Width / 1920f; host.Draw(shot, again < 4 ? null : $"{into}/{game.World.Chapter.Number:00}-{game.Tick:00000}{(off ? 'a' : 'b')}.png"); }
             line += $" {M(host.Triangles)} (shadow {M(host.PassStats(FrameStage.Shadow).Triangles)}, picture {M(host.PassStats(FrameStage.Opaque).Triangles)}, {host.DrawCalls} draws)";
         }
         Console.WriteLine($"{game.World.Chapter.Number,2} {game.World.Beat.Name,-10} tick {game.Tick,6} |{line}"); continue;
     }
-    var scene = game.Draw(true, 16f / 9, 0, 1); host.Draw(scene, null); if (left != 0) continue;
+    // Details are chosen as for a picture 1920 wide.
+    var scene = game.Draw(true, 16f / 9, 0, 1); scene.LodPixelError *= host.Width / 1920f; host.Draw(scene, null); if (left != 0) continue; host.Draw(scene, null); host.Draw(scene, null);
     if (Array.IndexOf(args, "--list") >= 0) foreach (var b in scene.Batches.OrderByDescending(b => (long)b.Mesh.IndexCount * b.Instances.Length).Take(400)) Console.WriteLine($"   {b.Mesh.IndexCount / 3,7} x {b.Instances.Length,-4} of {b.Mesh.VertexCount,7} points {b.Passes,-6} {(b.Mesh.Shading?.Shader.Vertex != null ? "bends " : "")}{(b.Mesh.Skin != null ? "bones " : "")}{(b.Mesh.VertexRevision != 0 ? "changes " : "")}{b.Id}");
+    if (Array.IndexOf(args, "--sun") >= 0) for (int f = 0; f < 6; f++) { if (f > 2) { game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); scene = game.Draw(true, 16f / 9, 0, 1); } host.Draw(scene, null); Console.WriteLine($"   sun {(f > 2 ? "next tick" : "same tick")}: {M(host.PassStats(FrameStage.Shadow).Triangles)} drawn, bypassed {host.StaticCascadeBypassed}, redrawn {Convert.ToString(host.StaticCascadeRedraws, 2)}, kept {string.Join(" ", Enumerable.Range(0, 4).Select(i => M(host.CachedCascadeStats(i).Triangles)))}, reused {host.ReusedSunDepth}"); }
     long whole = host.Triangles; long S(FrameStage s) => host.PassStats(s).Triangles; int faces = host.LocalShadowFaces, draws = host.DrawCalls;
     Console.WriteLine($"{game.World.Chapter.Number,2} {game.World.Beat.Name,-10} {game.Tick / 3600}:{game.Tick / 60 % 60:00} tick {game.Tick,6} | {M(whole)} = shadow {M(S(FrameStage.Shadow))} depth {M(S(FrameStage.Depth))} motion {M(S(FrameStage.Motion))} views {M(S(FrameStage.Views))} picture {M(S(FrameStage.Opaque))} clear {M(S(FrameStage.Transparent))} | {draws,4} draws, {faces,2} faces | {watch.Elapsed.TotalSeconds:0} s");
     if (top == 0) continue; var batches = scene.Batches.ToArray(); string Name(Batch b) => new([.. (b.Id ?? "?").Where(c => !char.IsAsciiDigit(c))]); scene.Batches.Clear(); host.Draw(scene, null); long nothing = host.Triangles;
     var costs = new List<(string Name, long Whole, long Shadow, int Draws, long Full)>();
-    foreach (var group in batches.GroupBy(Name).Select(g => (g.Key, Batches: g.ToArray(), Full: g.Sum(b => (long)(b.Mesh.Indices?.Length ?? 0) / 3 * b.Instances.Length))).OrderByDescending(g => g.Full).Take(top + 10))
+    foreach (var group in batches.GroupBy(Name).Select(g => (g.Key, Batches: g.ToArray(), Full: g.Sum(b => (long)b.Mesh.IndexCount / 3 * b.Instances.Length))).OrderByDescending(g => g.Full).Take(top + 10))
     { scene.Batches.Clear(); scene.Batches.AddRange(group.Batches); host.Draw(scene, null); costs.Add((group.Key, host.Triangles - nothing, S(FrameStage.Shadow), group.Batches.Length, group.Full)); }
     scene.Batches.Clear(); scene.Batches.AddRange(batches); foreach (var c in costs.OrderByDescending(c => c.Whole).Take(top)) Console.WriteLine($"      {M(c.Whole)} (shadow {M(c.Shadow)}, {c.Draws} draws, {M(c.Full).Trim()} full)  {c.Name}");
 }

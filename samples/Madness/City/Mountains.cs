@@ -103,7 +103,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private IEnumerable<float> Cast()
     {
         const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
-        var made = new Batch[list.Count]; foreach (float done in Work.Steps(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; }, made)) yield return done; _casters = made;
+        var made = new Batch[list.Count]; foreach (float done in Work.Steps(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, StaticTransforms = true, Id = "land shadow" }; }, made)) yield return done; _casters = made;
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -111,7 +111,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         // Behind canvas, and in snow that hides them to the last hundredth, they cost nothing.
         if (world.Air.Deep > .5f || Gale.Thick(world.Air, .6f) > .0025f) return;
         Prepare(); _left = 1; Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
-        if (wide && world.Air.Deep < .5f) { if (_casters == null) foreach (float _ in Cast()) { } scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
+        if (wide && world.Air.Deep < .5f) { if (_casters == null) foreach (float _ in Cast()) { } int first = scene.Batches.Count; scene.Batches.AddRange(_casters!); Thrift.Keep(scene, first); scene.SunShadows = new SunShadows { ReuseTiles = true, LayeredDepth = false, Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
         // The highest quarter stands in cloud. Blown snow hides the clouds with the mountains, or these would be a grey shape before a clear sky.
         if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = MathF.Max(1e-6f, .006f * MathF.Min(1, clear * 1.6f) * Range.Smooth(.05f, .2f, world.Air.Cloud)), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
         if (_squares.Count > 1400) Forget(sight.Eye);
