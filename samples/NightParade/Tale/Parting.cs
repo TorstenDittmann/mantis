@@ -66,6 +66,8 @@ internal sealed class Parting : Hunt
     /// <summary>By day both sit in the teahouse, as long as neither has gone home.</summary>
     private static bool Sits(ProjectGame w) => w.Chapter == Chapter.Free && w.Hour is > 6.6f and < 19.5f && w.Fact("hunt.roads") == "" && (Bride.Waits(w) || w.Fact("hunt.wake") == "none") && Wake.Leaving(w).Count == 0;
 
+    /// <summary>Whether one of the two is on his road now, or stands at its end where somebody can still see him.</summary>
+    internal static bool Walks(ProjectGame w, string id) => Games.TryGetValue(w, out var n) && n.Men.First(m => m.Id == id) is { Gone: false } m && (m.Goes || m.S > 1);
     /// <summary>Tokuji is not at Isaku's fire while he is in Momiji, and never again when he walked alone.</summary>
     internal static bool Abroad(ProjectGame w) => w.Fact("roads.first") == "" || w.Fact("roads.lost") == "tokuji" || w.Fact("roads.first") == "tokuji" && Games.TryGetValue(w, out var n) && n.Tokuji is { Goes: true, Gone: false } or { S: > 1, Gone: false } || Evening.Undresses(w);
 
@@ -336,7 +338,7 @@ internal sealed class Parting : Hunt
     // ---------------------------------------------------------------- the picture
 
     private static Vector3 Parcel(Man m) => m.Seat + Scale(Right(Wake.Across), -.66f) + Scale(Wake.Across, .16f) + new Vector3(0, .13f, 0);
-    private static readonly House Box = new("roads-parcel", (m, fine, _) =>
+    internal static readonly House Box = new("roads-parcel", (m, fine, _) =>
     {
         // A box in an indigo cloth, tied twice across and once along, and on the cord it is winter: a skin of ice, thick where water stood, and drops that froze on their way down.
         const float X = .155f, Y = .125f, Z = .115f, Up = Y + .004f; m.Slab(Looks.Indigo, new(0, Up, 0), new(2 * X, 2 * Y, 2 * Z), 0, null, 11); m.Slab(Looks.Indigo, new(0, 2 * Y + .006f, 0), new(.17f, .022f, .13f), .5f, null, 5); m.Slab(Looks.Indigo, new(.01f, 2 * Y + .010f, .01f), new(.12f, .024f, .17f), .9f, null, 5);

@@ -23,7 +23,7 @@ internal static class Isle
         [new(-10, -247), new(-24, -268), new(-60, -292), new(-118, -302), new(-190, -286), new(-262, -300), new(-352, -282)],
         // Red forest: from the town to the monastery, to the mill, to the northern shore, and west to the pass.
         [new(-352, -282), new(-398, -232), new(-446, -196), new(-507, -127)],
-        [new(-352, -282), new(-330, -352), new(-268, -410), new(-240, -486)],
+        [new(-352, -282), new(-330, -352), new(-268, -410), new(-240, -486), new(-264, -520), new(-246, -552)],
         [new(-352, -282), new(-300, -200), new(-236, -120), new(-210, -20), new(-196, 90), new(-160, 200), new(-180, 330), new(-240, 460), new(-282, 577)],
         [new(-352, -282), new(-450, -360), new(-590, -420), new(-740, -470), new(-900, -480), new(-1060, -440), new(-1220, -370), new(-1360, -330), new(-1478, -282)],
         // Rain coast.
@@ -50,7 +50,7 @@ internal static class Isle
         new("foxgate", "The fox gates", Region.Red, -236, -120, 18, "gates"),
         new("charcoal", "The charcoal burner", Region.Red, -108, 150, 12, "hut"),
         new("bell", "The bell that rings by itself", Region.Red, -446, -196, 12, "bell"),
-        new("northshore", "Driftwood shore", Region.Red, -240, -486, 14, "camp"),
+        new("northshore", "Driftwood shore", Region.Red, -246, -552, 14, "camp"),
         new("lanterns", "The road of lanterns", Region.Red, -190, -286, 12, "stones"),
         new("smithy", "The cold smithy", Region.Red, -590, -420, 14, "hut"),
         // Rain coast, summer.
@@ -153,7 +153,7 @@ internal static class Isle
             float down = MathF.Max(0, -rx), aside = Soft(MathF.Abs(rz - 14 - .4f * down) - 22 - .6f * down), most = 32.6f - .34f * Soft(down - 21) + .9f * aside + 1 * Noise(x, z, 13, 30), over = h - most;
             if (over > 0) h = Mix(most + 1.6f * over / (over + 1.6f), h, Smooth(130, 190, down));
         }
-        return Coast.Bay.Dig(x, z, h);
+        return Cove.Dig(x, z, Coast.Bay.Dig(x, z, h));
     }
 
     /// <summary>A road: a line with a bed that follows the smoothed land.</summary>
@@ -228,7 +228,7 @@ internal static class Isle
             if (far < radius * 2) h = Mix(at.Y, h, Smooth(radius * .85f, radius * 2, far));
         }
         // The flat ground of the village ends where the beach begins.
-        return Coast.Bay.Dig(x, z, h);
+        return Cove.Dig(x, z, Coast.Bay.Dig(x, z, h));
     }
 
     /// <summary>The land before there were fields and roads.</summary>

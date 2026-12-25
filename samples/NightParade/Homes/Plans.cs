@@ -16,7 +16,7 @@ internal static class Plans
         ["lanterns"] = Seven.Solids,
         ["ridge"] = Ridge.Solids,
         ["wolves"] = Pass.Wolves.Solids,
-        ["tunnel"] = Pass.Tunnel.Solids,
+        ["tunnel"] = Pass.Tunnel.Solids, ["orchard"] = Island.Orchard.Solids,
         ["foxgate"] = FoxGate.Solids,
         ["charcoal"] = Great.Charcoal.Solids,
         ["snowmen"] = Pass.Forty.Solids,
@@ -27,6 +27,8 @@ internal static class Plans
         ["amagaura"] = Coast.Amagaura.Solids,
         ["reeds"] = Coast.Landings.Solids,
         ["salt"] = Coast.SaltYard.Solids,
+        ["tokowa"] = White.Tokowa.Solids,
+        ["northshore"] = Island.Driftwood.Solids,
     };
 
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";

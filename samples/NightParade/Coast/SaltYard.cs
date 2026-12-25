@@ -13,7 +13,7 @@ namespace MantisProject.Coast;
 /// </summary>
 internal static class SaltYard
 {
-    public const float Top = .20f, Half = 8.1f, Back = -4.6f, Front = 5.0f, HutX = 4.9f, HutZ = -8.6f, Rim = .84f, Eave = 2.15f;
+    public const float Top = .20f, Half = 8.1f, Back = -4.6f, Front = 5.0f, HutX = 4.9f, HutZ = -8.6f, Rim = .62f, Step = .28f, Eave = 2.15f;
     public static readonly Vector3 Ahead = Exact.Unit(new Vector3(-.2f, 0, .98f)); public static readonly float Turn = Atan2(Ahead.X, Ahead.Z);
     private static readonly Vector3 Zero = Ground.On(Island.Isle.Of("salt").At);
     public static Vector3 On(float x, float y, float z) => Zero + new Vector3(Ahead.Z * x + Ahead.X * z, y, -Ahead.X * x + Ahead.Z * z);
@@ -21,7 +21,10 @@ internal static class SaltYard
     /// <summary>How high the land lies there.</summary>
     public static float Low(float x, float z) { var p = On(x, 0, z); return Ground.Height(p.X, p.Z) - Zero.Y; }
     /// <summary>Where feet stand: on the sand, or on the land.</summary>
-    public static Vector3 Feet(float x, float z) => On(x, Abs(x) < Half && z is > Back and < Front ? Top : Low(x, z), z);
+    public static Vector3 Feet(float x, float z) => On(x, Abs(x) < Half && z is > Back and < Front ? Top : Low(x, z) + (OnStep(x, z) ? Step : 0), z);
+    /// <summary>On both sides of a pan lies a step of boards, so that one can lean over the brine.</summary>
+    private static bool OnStep(float x, float z) => Abs(z - HutZ - .02f) < .55f && Abs(Abs(Abs(x) - HutX) - Beside) < .30f;
+    public const float Beside = 1.44f;
 
     /// <summary>The flat stone in the middle of the row, between the huts, and its upper side.</summary>
     public static readonly Vector3 Stone = new(0, .47f, -6.35f);
@@ -53,7 +56,7 @@ internal static class SaltYard
         foreach (int s in (int[])[-1, 1])
         {
             void In(float x, float z, float wide, float deep, float high, float low = -.4f) { var p = Hut(s, new(x, 0, z)); Box(p.X, p.Z, wide, deep, low, high); }
-            In(0, -.10f, 2.3f, 2.1f, Rim + .1f); In(0, -2.15f, 5.0f, .16f, 2.3f); In(-2.42f, -.55f, .16f, 3.3f, 2.3f); foreach (int x in (int[])[-1, 1]) { var p = Hut(s, new(x * 2.4f, -.5f, 1.95f)); plan.Post(On(p.X, p.Y, p.Z), .11f, 3); }
+            In(0, -.10f, 2.3f, 2.1f, Rim + .1f); foreach (int x in (int[])[-1, 1]) In(x * Beside, .02f, .54f, 1.10f, Step + .10f); In(0, -2.15f, 5.0f, .16f, 2.3f); In(-2.42f, -.55f, .16f, 3.3f, 2.3f); foreach (int x in (int[])[-1, 1]) { var p = Hut(s, new(x * 2.4f, -.5f, 1.95f)); plan.Post(On(p.X, p.Y, p.Z), .11f, 3); }
             In(1.80f, -1.35f, 1.0f, 1.2f, 1.0f); In(Heap.X, Heap.Z, .62f, .62f, .5f); Box(s * 6.4f, Front + 1.15f, 1.7f, 1.2f, -.5f, 1.05f); Box(s * 4.75f, Front + 1.15f, .55f, .55f, -.4f, .5f);
         }
     }
@@ -137,6 +140,7 @@ internal static class SaltYard
         }
         Mats(new(-2.45f, 0, -2.0f), new(2.45f, 0, -2.0f), -Vector3.UnitZ, Eave, 0); Mats(P(-2.42f, 0, -1.95f), P(-2.42f, 0, 1.05f), new(o, 0, 0), Eave, 40);
         Furnace(m, fine, g(0, .5f));
+        foreach (int s in (int[])[-1, 1]) { float x = s * Beside, y = g(x, 0) + Step; for (int i = 0; i < 3; i++) m.Timber(Plank, new(x - .175f + i * .175f, y - .02f, -.53f), new(x - .175f + i * .175f, y - .02f, .57f), .17f, .04f, Vector3.UnitX, Vector3.One * (.8f + .4f * Dice(seed + i + s * 7 + 30)), .004f, default, .008f); foreach (float z in (float[])[-.38f, .42f]) m.Log(Post, new(x - .24f, y - .14f, z), new(x + .24f, y - .14f, z), .10f, .10f, default, new(.9f, .8f, .7f), .06f, 9); }
         // Wood for the night, salt that drips in a basket on a trough, and sacks.
         Things.Put(m, P(1.80f, g(-o * 1.8f, -1.35f) - .02f, -1.35f), side * .05f, q => Things.Firewood(q, .95f, .95f, .7f)); if (!m.Coarse) Things.Put(fine, P(-1.72f, g(o * 1.72f, .95f), .95f), .5f, q => Things.Firewood(q, .5f, .22f, .34f));
         var heap = P(Heap.X, g(-o * Heap.X, Heap.Z), Heap.Z); m.Turned(Looks.Jar, heap, [new(0, 0), new(.24f, 0), new(.28f, .10f), new(.27f, .20f), new(.25f, .20f), new(.24f, .16f)], null, 24); foreach (float d in (float[])[-.1f, .1f]) m.Timber(Plank, heap + new Vector3(-.34f, .215f, d), heap + new Vector3(.34f, .215f, d), .05f, .025f, Vector3.UnitZ); Things.Put(m, heap + new Vector3(0, .23f, 0), 0, q => Things.Basket(q, .25f, .20f)); Heaped(m, heap + new Vector3(0, .37f, 0), .235f, .20f);
@@ -152,8 +156,8 @@ internal static class SaltYard
     /// <summary>Clay that was burnt red and black around the opening, and an iron pan on it, white at the rim.</summary>
     private static void Furnace(Maker m, Maker fine, float low)
     {
-        const float x = 1.10f, z0 = -1.08f, z1 = .98f; const float mouth = .34f, arch = .56f;
-        Vector4 Burnt(Vector3 p) { float d = Vector2.Distance(new(p.X, p.Y), new(0, .32f)), soot = Exp(-Pow(Max(0, d - .30f) / .20f, 2)) * (p.Z > .5f ? 1 : 0), red = Exp(-Pow(Max(0, d - .5f) / .35f, 2)); return new(Vector3.Lerp(Vector3.Lerp(new(1, .97f, .92f), new(1.25f, .78f, .55f), .6f * red), new(.16f, .13f, .12f), .92f * soot) * (.85f + .3f * Maker.Wave(p.X * 3 + p.Z * 2, p.Y * 4, 1052)), 1); }
+        const float x = 1.10f, z0 = -1.08f, z1 = .98f; const float mouth = .34f, arch = .43f;
+        Vector4 Burnt(Vector3 p) { float d = Vector2.Distance(new(p.X, p.Y), new(0, .22f)), soot = Exp(-Pow(Max(0, d - .30f) / .20f, 2)) * (p.Z > .5f ? 1 : 0), red = Exp(-Pow(Max(0, d - .5f) / .35f, 2)); return new(Vector3.Lerp(Vector3.Lerp(new(1, .97f, .92f), new(1.25f, .78f, .55f), .6f * red), new(.16f, .13f, .12f), .92f * soot) * (.85f + .3f * Maker.Wave(p.X * 3 + p.Z * 2, p.Y * 4, 1052)), 1); }
         // The front leans in a little, with the hole in it.
         m.Sheet(Baked, (u, v) => { float px = (u - .5f) * 2 * x, py = float.Lerp(low - .2f, Rim, v); return new(px, py, z1 - .10f * v + .02f * Maker.Wave(px * 3, py * 3, 1053)); }, 40, 22, Vector3.UnitZ, (u, v) => new(u * 2 * x, v), (u, v) => Burnt(new((u - .5f) * 2 * x, float.Lerp(low - .2f, Rim, v), 1)), null, (u, v) => { float px = (u - .5f) * 2 * x, py = float.Lerp(low - .2f, Rim, v); return Abs(px) < mouth && py < arch - .5f * px * px && py > low - .1f; });
         foreach (int s in (int[])[-1, 1]) { m.Sheet(Baked, (u, v) => new(s * (x - .07f * v + .02f * Maker.Wave(u * 6, v * 3, 1054)), float.Lerp(low - .2f, Rim, v), float.Lerp(z0, z1 - .10f * v, u)), 16, 8, new(s, 0, 0), (u, v) => new(u * 2, v), (u, v) => Burnt(new(s * x, v, 0))); m.Sheet(Looks.Sooty, (u, v) => new(s * mouth, float.Lerp(low - .1f, arch, v), float.Lerp(z1 - .03f, -.8f, u)), 8, 4, new(-s, 0, 0), (u, v) => new(u * 1.7f, v), (u, _) => new(Vector3.One * .35f, 1)); }
@@ -163,7 +167,7 @@ internal static class SaltYard
         float a = .93f, b = .82f, mid = Pan.Z; foreach (int face in (int[])[0, 1, 2, 3]) foreach (int f in (int[])[-1, 1]) { var out_ = face switch { 0 => Vector3.UnitX, 1 => -Vector3.UnitX, 2 => Vector3.UnitZ, _ => -Vector3.UnitZ }; float far = face < 2 ? a : b, wide = face < 2 ? b : a; var along = new Vector3(out_.Z, 0, out_.X); m.Sheet(Pot, (u, v) => new Vector3(0, Rim - .02f + .20f * v, mid) + out_ * (far + .06f * v + f * .007f) + along * (u * 2 - 1) * (wide + .06f * v), 24, 5, out_ * f, (u, v) => new(u * 2, v * .2f), (u, v) => new(Vector3.Lerp(new(.75f, .72f, .70f), new(5.5f, 5.5f, 5.6f), Math.Clamp((v - .60f + .45f * Maker.Wave(u * 13, face * 3 + v * 2, 1056)) * 2.4f, 0, 1)), 1)); }
         m.Box(Pot, new(1.96f, .03f, 1.74f), new Vector3(0, Rim, mid), null, .004f); foreach (int s in (int[])[-1, 1]) fine.Tube(Pot, [new(s * .99f, Rim + .12f, mid - .10f), new(s * 1.08f, Rim + .15f, mid - .08f), new(s * 1.08f, Rim + .15f, mid + .08f), new(s * .99f, Rim + .12f, mid + .10f)], _ => .012f, null, 7);
         // Wood that waits before the opening, and one that sticks out of it.
-        for (int i = 0; i < 3; i++) m.Log(Post, new(-.16f + i * .15f, low + .10f + .05f * (i % 2), .10f), new(-.20f + i * .19f, low + .07f, 1.12f + .16f * Dice(i + 1700)), .036f, .030f, default, new Vector3(1.1f, 1, .9f) * (i == 1 ? .5f : 1), .1f, 8);
+        for (int i = 0; i < 3; i++) m.Log(Post, new(-.16f + i * .15f, low + .08f + .04f * (i % 2), .10f), new(-.20f + i * .19f, low + .07f, 1.12f + .16f * Dice(i + 1700)), .036f, .030f, default, new Vector3(1.1f, 1, .9f) * (i == 1 ? .5f : 1), .1f, 8);
     }
 
     private static void Liquid(Maker m)

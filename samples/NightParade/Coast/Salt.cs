@@ -45,14 +45,12 @@ internal sealed class Salt
 
     // ---------------------------------------------------------------- the two of them
 
-    internal sealed class Sister(string id, string until, int side)
+    internal sealed class Sister(string id, int side)
     {
         public readonly int Side = side; public Vector3 Feet, Before, Ahead = new(0, 0, 1); internal Vector3 Goal, Toward; internal bool Here, Sits, Settled; internal float Beat; internal readonly Queue<Vector3> Road = [];
-        /// <summary>She has a body of her own once Folk has made it. Until then somebody else from the coast stands there.</summary>
-        public string Id => People.Has(id) ? id : until;
-        public string Name => id;
+        public readonly string Id = id;
     }
-    public readonly Sister Suga = new("suga", "wife", -1), Masa = new("masa", "washer", 1); private Sister[] Both => [Suga, Masa];
+    public readonly Sister Suga = new("suga", -1), Masa = new("masa", 1); private Sister[] Both => [Suga, Masa];
 
     /// <summary>One line of the rake takes this many ticks, there and then back, one line further on. Both begin at the outer edge.</summary>
     private const int Row = 1500, Rows = 7; private int _t;
@@ -69,12 +67,12 @@ internal sealed class Salt
         {
             case Hours.Rake: (s.Goal, s.Toward) = Raking(s.Side, one); break;
             // As one household they stand on both sides of one pan.
-            case Hours.Stir: if (one) { var pan = SaltYard.Hut(-1, new(0, 0, -.1f)); s.Goal = SaltYard.Feet(pan.X + s.Side * 1.42f, pan.Z + .2f); s.Toward = SaltYard.On(pan.X, .8f, pan.Z); } else (s.Goal, s.Toward) = (H(1.42f, .15f), T(0, -.1f)); break;
+            case Hours.Stir: if (one) { var pan = SaltYard.Hut(-1, new(0, 0, -.1f)); s.Goal = SaltYard.Feet(pan.X + s.Side * SaltYard.Beside, SaltYard.HutZ); s.Toward = SaltYard.On(pan.X, .8f, pan.Z); } else (s.Goal, s.Toward) = (H(SaltYard.Beside, 0), T(0, -.1f)); break;
             case Hours.Bowls or Hours.Early when !Two(w):
                 bool together = Now == Hours.Early && (one || Together(w)); if (together || one) { s.Sits = true; s.Goal = SaltYard.Feet(s.Side * .95f, SaltYard.Stone.Z); s.Toward = SaltYard.On(0, .6f, SaltYard.Stone.Z); break; }
                 // Suga goes first. Masa waits until she is gone.
                 float h = w.Hour, first = Now == Hours.Bowls ? Sets : Wakes, begin = first + (s.Side < 0 ? 0 : .22f); bool goes = h > begin && h < begin + .17f && (s.Side < 0 || Now == Hours.Early || !Sore(w));
-                (s.Goal, s.Toward) = goes ? (SaltYard.Feet(s.Side * .78f, SaltYard.Stone.Z + .42f), SaltYard.On(0, .5f, SaltYard.Stone.Z)) : (H(1.42f, .15f), T(0, -.1f)); break;
+                (s.Goal, s.Toward) = goes ? (SaltYard.Feet(s.Side * .78f, SaltYard.Stone.Z + .42f), SaltYard.On(0, .5f, SaltYard.Stone.Z)) : (H(SaltYard.Beside, 0), T(0, -.1f)); break;
             default: (s.Goal, s.Toward) = (H(1.7f, -1.0f), T(.2f, 3)); s.Sits = true; break;
         }
     }
@@ -88,7 +86,7 @@ internal sealed class Salt
         foreach (var s in Both)
         {
             s.Before = s.Feet; var was = s.Goal; Post(w, s); if (!jump && Far(was, s.Goal) > .5f) Plan(s); s.Here = Now != Hours.Sleep || One(w) == false && Held != null; if (jump) { s.Road.Clear(); (s.Feet, s.Before, s.Ahead, s.Settled) = (s.Goal, s.Goal, Unit(Flat(s.Toward - s.Goal)), true); continue; }
-            var way = Flat(s.Goal - s.Feet); float left = Length(way); bool rakes = Now == Hours.Rake && s.Settled; if (rakes && left < 1.5f) { s.Feet = Stand(s.Feet + Scale(Unit(way), MathF.Min(left, .022f))); s.Ahead = Turned(s.Ahead, Unit(Flat(s.Toward - s.Goal)), .06f); if (_t % 150 == 40 + s.Side * 7) w.Cue("brush", s.Feet, .16f); s.Beat = _t % Row / 150f; continue; }
+            var way = Flat(s.Goal - s.Feet); float left = Length(way); bool rakes = Now == Hours.Rake && s.Settled; if (rakes && left < 1.5f) { s.Feet = Stand(s.Feet + Scale(Unit(way), MathF.Min(left, .022f))); s.Ahead = Turned(s.Ahead, Unit(Flat(s.Toward - s.Goal)), .06f); if (_t % 100 == 40 + s.Side * 7) w.Cue("brush", s.Feet, .16f); s.Beat = _t / 100f; continue; }
             s.Settled = left < .06f && s.Road.Count == 0; if (s.Settled) { s.Ahead = Turned(s.Ahead, Unit(Flat(s.Toward - s.Goal)), .06f); s.Beat = (w.Tick + s.Side * 41) / 170f; if (Now == Hours.Stir && (w.Tick + s.Side * 41) % 170 == 0) w.Cue("lap", SaltYard.On(SaltYard.Hut(s.Side, SaltYard.Pan).X, SaltYard.Rim, SaltYard.HutZ), .14f); continue; }
             if (s.Road.TryPeek(out var next) && Far(next, s.Feet) < .12f) s.Road.Dequeue(); var to = s.Road.Count > 0 ? s.Road.Peek() : s.Goal; way = Flat(to - s.Feet); float pace = MathF.Min(1.05f / 60, Length(way)); s.Ahead = Turned(s.Ahead, Unit(way), .10f); var step = s.Feet + Scale(Unit(way), pace); s.Feet = Stand(step);
         }
@@ -153,7 +151,7 @@ internal sealed class Salt
     // ---------------------------------------------------------------- the picture
 
     private const float Reach = 430, Late = 60; private static bool _made; private ParticleEmitter[]? _steam, _smoke; private readonly ParticleEmitter[]?[] _fire = new ParticleEmitter[2][];
-    private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Task.Run(() => { foreach (var piece in People.Ahead((People.Has("suga") ? "suga" : "wife", Likeness.Kind.Out, false), (People.Has("masa") ? "masa" : "washer", Likeness.Kind.Out, false))) piece(); }); }
+    private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Task.Run(() => { foreach (var piece in People.Ahead(("suga", Likeness.Kind.Out, false), ("masa", Likeness.Kind.Out, false), ("suga", Likeness.Kind.Out, true), ("masa", Likeness.Kind.Out, true))) piece(); }); }
     public void Draw(Canvas canvas, ProjectGame w)
     {
         float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time, hour = w.Hour; if (away > Reach) return; if (away < 190) Come(); bool one = One(w), two = Two(w); bool ready = !SaltYard.Fields.Beside() & !SaltYard.Huts[0].Beside() & !SaltYard.Huts[1].Beside() & !SaltYard.Boils.Beside() & (!one || !SaltYard.Cold.Beside()) & (!two || !SaltYard.Sacks.Beside()); if (!ready && away > Late) return;
@@ -179,15 +177,13 @@ internal sealed class Salt
         }
         foreach (var s in Both)
         {
-            if (!s.Here) continue; var feet = canvas.Between(s.Before, s.Feet); if (!canvas.Sees(feet, 2, 130)) continue; float far = Vector3.Distance(feet, canvas.Eye), speed = Far(s.Before, s.Feet) * 60; bool works = s.Settled && Now is Hours.Rake or Hours.Stir;
+            if (!s.Here) continue; var feet = canvas.Between(s.Before, s.Feet); if (!canvas.Sees(feet, 2, 130)) continue; float far = Vector3.Distance(feet, canvas.Eye), speed = Far(s.Before, s.Feet) * 60; bool works = (s.Settled || Now == Hours.Rake && s.Road.Count == 0 && speed < 1.4f) && Now is Hours.Rake or Hours.Stir && s.Road.Count == 0;
             // Each looks at whoever comes. At the row of stones both look away.
             var other = s == Suga ? Masa : Suga; Vector3? look = far < 6 && (t + s.Side * 2) % 8 < 3.5f ? canvas.Eye : one ? canvas.Between(other.Before, other.Feet) + new Vector3(0, other.Sits && other.Settled ? .8f : 1.35f, 0) : null;
             People.Draw(canvas, new(s.Id, feet, s.Ahead, look, s.Sits && s.Settled, Barefoot: true, Speed: speed, Does: works ? Doing(Now) : Work.None, Beat: works ? s.Beat : null));
         }
     }
     private bool Burns(ProjectGame w) => Now != Hours.Sleep || w.Hour is > 21.8f and < 23.2f || !_here;
-    // The two kinds of work come from Folk together with the two bodies.
-    private static readonly Work Rakes = Enum.TryParse<Work>("Rakes", out var a) ? a : Work.None, Stirs = Enum.TryParse<Work>("Stirs", out var b) ? b : Work.None;
-    private static Work Doing(Hours now) => now == Hours.Rake ? Rakes : Stirs;
+    private static Work Doing(Hours now) => now == Hours.Rake ? Work.Rakes : Work.Stirs;
     public void Reset() => _here = false;
 }
