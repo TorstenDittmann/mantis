@@ -101,8 +101,15 @@ internal sealed partial class Person
         // Whatever makes a noise draws his eyes, and some noises cost nerve.
         foreach (var cue in world.Heard)
         {
+            if (cue.Name == "grip" && cue.Who != "hero" && cue.Strength > .8f && Speed > 1.5f && Length(cue.At - Feet) < 40) _body?.Stumble(Own(world.Tick));
             var (loud, fear) = cue.Name switch { "piping" => (60, .10f), "howl" or "tear" => (45, .05f), "crack" or "blast" => (50, .04f), "squawk" => (25, .02f), "claw" => (15, .05f), "impact" or "land" => (10, 0), "shot" => (12, 0), _ => (0, 0f) };
             if (loud == 0 || cue.Who == Id || cue.Who == "hero" && cue.Name != "blast") continue; float far = Length(cue.At - Head); if (far > loud * cue.Strength) continue; Nerve = MathF.Max(0, Nerve - fear); if (far > 1.5f) Notice(cue.At, 1.6f + Own(world.Tick) * 1.6f);
+        }
+        // Who runs for his life looks over his shoulder now and then, never for long, and the shaking ground makes him miss a step.
+        if (Speed > 2.2f && world.Role is Flee)
+        {
+            int beat = world.Tick + (int)(Own(7) * 300); float share = Own(beat / 260); int back = beat % 260 - (int)(share * 150);
+            if (back is >= 0 and < 46) { Gaze = Head - Scale(new Vector3(SinCos(Yaw + (share < .5f ? .9f : -.9f)).Sin, .05f, -SinCos(Yaw + (share < .5f ? .9f : -.9f)).Cos), 5); return; }
         }
         if (_foe != null) Gaze = _foe.Head; else if (_notice > 0) { _notice--; Gaze = _noticed; }
         else if (Facing != null) Gaze = Facing(); else if (Talker(world) is { } who) Gaze = who;
