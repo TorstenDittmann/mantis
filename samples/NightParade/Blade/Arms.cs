@@ -39,6 +39,12 @@ internal static class Arms
         var scroll = Words.Scroll; scroll.Move(game.Reading && game.Stage == Stage.Play, game.Leafed, time);
         if (scroll.Open > Scroll.Lift) { scroll.Draw(canvas, Limbs, eyes); return; }
         if (scroll.Seen) { float gone = scroll.Open / Scroll.Lift; c = c with { Hilt = c.Hilt + new Vector3(.05f, -.42f, .05f) * gone * gone }; }
+        if (h.Bow.Out || h.Bow.Change > 0)
+        {
+            float t = MathF.Min(1, (h.Bow.Change + blend) / (Bow.Takes / 2f)); if (h.Bow.Out) { BowShape.Draw(canvas, Limbs, h, eyes, move, 0); return; }
+            // The sword goes home, or comes from there.
+            if (t >= 1) t = MathF.Max(0, 2 - (h.Bow.Change + blend) / (Bow.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
+        }
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
         float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front);
@@ -51,6 +57,12 @@ internal static class Arms
     public static void Light(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
         if (game.Reading || Words.Scroll.Seen) { Words.Scroll.Light(canvas, eye, right, up, front, game.Reading, game.Hour); return; }
+        if (game.Hunter.Bow.Out)
+        {
+            // The bow stands in front of you, so the moon comes from the left and above, and the lantern from the hip.
+            var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .085f, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
+            canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .055f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
+        }
         var h = game.Hunter.Sword.Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Layers = Limbs.Layer });
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.

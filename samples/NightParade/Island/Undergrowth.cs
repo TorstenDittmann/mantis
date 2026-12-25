@@ -40,6 +40,25 @@ internal static class Undergrowth
         return shape.Done(leaf, maps);
     }
 
+    /// <summary>A tuft of grass. Every blade is a shape of its own, bends over and ends in a point.</summary>
+    public static Mesh Grass(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        // One bright spot on the sheet. The tint gives the colour.
+        var shape = new Shape(); var dice = new Dice(97); var spot = new Vector2(.223f, .968f); int blades = level switch { 0 => 22, 1 => 11, _ => 5 }, bits = level switch { 0 => 3, 1 => 2, _ => 1 };
+        for (int k = 0; k < blades; k++)
+        {
+            float a = k * 2.39996f + dice.Around() * .5f, far = .16f * Sqrt((k + .5f) / blades), l = dice.Between(.24f, .52f), lean = dice.Between(.12f, .55f), bow = dice.Between(.3f, 1.1f), wide = dice.Between(.0035f, .0065f) * level switch { 0 => 1, 1 => 1.8f, _ => 4 }, turn = a + dice.Around(), tone = dice.Between(.7f, 1.15f);
+            var outward = new Vector3(Cos(turn), 0, Sin(turn)); var side = new Vector3(-Sin(turn), 0, Cos(turn)); var at = new Vector3(Cos(a) * far, -.02f, Sin(a) * far); uint p = 0, q = 0;
+            for (int j = 0; j <= bits; j++)
+            {
+                float t = (float)j / bits, angle = lean + bow * t * t; var way = outward * Sin(angle) + new Vector3(0, Cos(angle), 0); if (j > 0) at += way * l / bits; float w = wide * (1 - .55f * t), open = (.35f + .75f * t) * tone; var n = Vector3.Normalize(Vector3.Cross(side, way) * .5f + new Vector3(0, 1, 0)); Vector4 c = new(open, open, open, 1);
+                if (j == bits) { uint tip = shape.Point(at, n, c, spot); shape.Face(p, q, tip); }
+                else { uint r = shape.Point(at - side * w, n, c, spot), s = shape.Point(at + side * w, n, c, spot); if (j > 0) { shape.Face(p, q, r); shape.Face(q, s, r); } (p, q) = (r, s); }
+            }
+        }
+        return shape.Done(leaf, maps);
+    }
+
     /// <summary>Three sprays that a storm has thrown down.</summary>
     public static Mesh Fallen(ShaderMaterial leaf, SurfaceMaps maps)
     {

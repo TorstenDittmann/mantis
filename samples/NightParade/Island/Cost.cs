@@ -21,6 +21,7 @@ internal static class Cost
         var eye = scene.Lighting!.Value.EyeTime.AsVector3(); var view = scene.ViewProjection; float up = MathF.Sqrt(view.M12 * view.M12 + view.M22 * view.M22 + view.M32 * view.M32) * Lines / 2;
         var sides = new Vector4[5]; Vector4 Row(int r) => new(view[0, r], view[1, r], view[2, r], view[3, r]); (sides[0], sides[1], sides[2], sides[3], sides[4]) = (Row(3) + Row(0), Row(3) - Row(0), Row(3) + Row(1), Row(3) - Row(1), Row(3));
         for (int i = 0; i < 5; i++) sides[i] /= sides[i].AsVector3().Length();
+        for (int i = 0; i < scene.Batches.Count; i++) foreach (var v in scene.Batches[i].Mesh.Vertices) if (MathF.Abs(v.Normal.Length() - 1) > .05f) { Console.Error.WriteLine($"COST batch {i} has a normal of {v.Normal.Length():0.00} at {v.Position:0}"); break; }
         long all = land, cast = 0, plants = 0, draws = 0; Console.Error.WriteLine($"COST at {eye:0} for {Lines} lines, land {land:N0} triangles");
         foreach (var (name, layer) in layers)
         {
