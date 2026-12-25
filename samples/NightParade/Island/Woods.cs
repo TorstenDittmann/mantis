@@ -89,7 +89,7 @@ internal sealed class Woods
                 new FoliageLevel(0, levels[1]), new FoliageLevel(.05f, levels[2])) { Reach = 60, Dense = .4f, Tilt = .8f });
         }
 
-        low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Stranger.Open(p) ? 0 : Room(p) * Clear(p) * .75f * Smooth(.50f, .68f, Patch(p, 19, 7))) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, maps, 110));
+        low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * Smooth(.50f, .68f, Patch(p, 19, 7))) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, maps, 110));
         ShaderMaterial fern = leaf.With("bend", FernBend).With("stem", new Vector4(.55f, 2.4f, 0, 0)), sasa = leaf.With("bend", SasaBend).With("stem", new Vector4(.8f, 2.9f, 0, 0)), still = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
         // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They come in groups, never evenly.
         low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
@@ -230,7 +230,7 @@ internal sealed class Woods
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
         if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
         foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Id == "hermit" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
-        return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) || Stranger.Tended(p) ? 0 : 1;
+        return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 
     /// <summary>How much light falls between the trees, for grass.</summary>

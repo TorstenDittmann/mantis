@@ -53,12 +53,12 @@ internal static class Wayside
     /// <summary>Where no wild tree may stand: around each of them, and in the line of sight between the ridge and the light.</summary>
     public static bool Open(Vector3 p)
     {
-        if (Finds.Open(p) || Driftwood.Open(p) || Handrail.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Stranger.Open(p)) return true;
+        if (Finds.Open(p) || Driftwood.Open(p) || Handrail.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p)) return true;
         if (Far(p, new(-438, 0, 1)) < 9 || Far(p, new(-105, 0, -74)) < 6.5f || Far(p, new(-498, 0, -372)) < 10) return true;
         if (Far(p, new(-438, 0, 1)) > 46) return false; var to = Unit(new(358, 0, -296)); var from = p - new Vector3(-438, 0, 1); float along = Dot(from, to); return along > 0 && Far(from, Scale(to, along)) < 4 + along * .12f;
     }
     /// <summary>Where nothing grows that is taller than moss.</summary>
-    public static bool Tended(Vector3 p) => Finds.Tended(p) || Driftwood.Tended(p) || Handrail.Tended(p) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) || Stranger.Tended(p) || Far(p, Ledge.Value) < 2.2f || Far(p, Bath.Value) < 2.6f || p.X is < -76 and > -186 && Stones.Value.Any(s => Far(s.At, p) < .55f);
+    public static bool Tended(Vector3 p) => Finds.Tended(p) || Driftwood.Tended(p) || Handrail.Tended(p) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) || Far(p, Ledge.Value) < 2.2f || Far(p, Bath.Value) < 2.6f || p.X is < -76 and > -186 && Stones.Value.Any(s => Far(s.At, p) < .55f);
 
     // ---------------------------------------------------------------- the umbrella
 
@@ -71,7 +71,7 @@ internal static class Wayside
     /// <summary>It waits until nobody has looked for most of a second, and then it hops.</summary>
     public static void Tick(ProjectGame w)
     {
-        if (There(w)) { Finds.Tick(w); Driftwood.Tick(w); Handrail.Tick(w); Terraces.Tick(w); Hushed.Tick(w); Graves.Tick(w); Stranger.Tick(w); } if (!There(w) || w.Fact("kasa") == "home" || Kasa(w) is not { } at) return; var h = w.Hunter; float far = Far(at, h.Feet);
+        if (There(w)) { Finds.Tick(w); Driftwood.Tick(w); Handrail.Tick(w); Terraces.Tick(w); Hushed.Tick(w); Graves.Tick(w); } if (!There(w) || w.Fact("kasa") == "home" || Kasa(w) is not { } at) return; var h = w.Hunter; float far = Far(at, h.Feet);
         // Whoever walks away from it, or has its sandal, meets it again under the maple. It never comes there while somebody looks at that spot.
         if (far > 45 && (w.Fact("kasa") == "found" || w.Fact("kasa") == "" && w.Fact("kasa.sandal") == "mine") && Dot(Unit(Under.Value - h.Eyes), h.Sight) < .25f) { w.Facts["kasa"] = "gone"; if (By(w, Under.Value, 40)) w.Cue("geta", Under.Value, .9f); return; }
         if (far > 70) return;
@@ -83,7 +83,7 @@ internal static class Wayside
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!There(w)) yield break; foreach (var h in Finds.Handles(w)) yield return h; foreach (var h in Driftwood.Handles(w)) yield return h; foreach (var h in Handrail.Handles(w)) yield return h; foreach (var h in Terraces.Handles(w).Concat(Hushed.Handles(w)).Concat(Graves.Handles(w)).Concat(Stranger.Handles(w))) yield return h; var up = new Vector3(0, .75f, 0);
+        if (!There(w)) yield break; foreach (var h in Finds.Handles(w)) yield return h; foreach (var h in Driftwood.Handles(w)) yield return h; foreach (var h in Handrail.Handles(w)) yield return h; foreach (var h in Terraces.Handles(w).Concat(Hushed.Handles(w)).Concat(Graves.Handles(w))) yield return h; var up = new Vector3(0, .75f, 0);
         if (Kasa(w) is { } kasa && By(w, kasa, 4))
         {
             if (w.Fact("kasa") == "") yield return new("way.kasa", kasa + up, "Look under it", g => { g.Facts["kasa"] = "found"; g.Cue("cloth", kasa, .5f); g.Tell("One wooden sandal. It is warm.", 220); }) { Reach = 2.7f };
@@ -222,15 +222,19 @@ internal static class Wayside
     private static Mesh Flame => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X - .5f, q.Y - .5f, 0), Vector3.UnitZ, Vector4.One, q))], [0, 1, 2, 0, 2, 3])
         { Shading = Assets.Load(typeof(ProjectGame).Assembly).Surface("tale_ember").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Add, Fog = false }) };
 
+    /// <summary>One flame that looks at the eye. From far away it is drawn as large as one still sees it.</summary>
+    internal static Instance? Burning(Canvas canvas, Vector3 at, float size, float least, float strong, int own)
+    {
+        var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(size, far * least); if (far < .1f) return null; to /= far; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); at += to * MathF.Min(size * .5f, far * .2f);
+        return new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(strong, own * .37f, 0, 1));
+    }
+    internal static void Flames(Canvas canvas, List<Instance> lit, string id) { if (lit.Count > 0) canvas.Scene.Batches.Add(new(Flame, [.. lit]) { Id = id }); }
+
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (!There(w)) return; float hour = w.Hour, t = canvas.Time; var lit = new List<Instance>();
         // A flame far away is drawn as large as one still sees it.
-        void Burn(Vector3 at, float size, float least, float strong, int own)
-        {
-            var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(size, far * least); if (far < .1f) return; to /= far; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); at += to * MathF.Min(size * .5f, far * .2f);
-            lit.Add(new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(strong, own * .37f, 0, 1)));
-        }
+        void Burn(Vector3 at, float size, float least, float strong, int own) { if (Burning(canvas, at, size, least, strong, own) is { } one) lit.Add(one); }
         if (canvas.Sees(Road(46).At, 60, 330))
         {
             float on = Math.Clamp(MathF.Max(8.4f - hour, hour - 17.6f) * 3, 0, 1);
@@ -244,8 +248,8 @@ internal static class Wayside
         float day = Math.Clamp((hour - 7.5f) * .5f, 0, 1) * Math.Clamp((17.5f - hour) * .5f, 0, 1);
         var lamp = Ledge.Value + new Vector3(0, 1.30f, 0); float away = Vector3.Distance(canvas.Eye, lamp); if (away < 900) { if (away < 260) Tall.Draw(canvas, Set(Ledge.Value, .88f)); Burn(lamp, .42f, .030f, 3.6f - 2.0f * day, 3); if (away < 30) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .52f, .20f) * .35f * (1 + .08f * MathF.Sin(t * 8.3f)), 7, false)); }
         if (canvas.Sees(Tower.Value + new Vector3(0, 5, 0), 7, 700)) Watch.Draw(canvas, Set(Tower.Value, Momiji.Toward(1)));
-        Walks(w, canvas, t); Steams(canvas, Burn); Hangs(w, canvas); Finds.Draw(w, canvas, Burn); Driftwood.Draw(w, canvas, Burn); Handrail.Draw(w, canvas); Terraces.Draw(w, canvas, Burn); Hushed.Draw(w, canvas, Burn); Graves.Draw(w, canvas, Burn); Stranger.Draw(w, canvas, Burn);
-        if (lit.Count > 0) canvas.Scene.Batches.Add(new(Flame, [.. lit]) { Id = "wayside-flames" });
+        Walks(w, canvas, t); Steams(canvas, Burn); Hangs(w, canvas); Finds.Draw(w, canvas, Burn); Driftwood.Draw(w, canvas, Burn); Handrail.Draw(w, canvas); Terraces.Draw(w, canvas, Burn); Hushed.Draw(w, canvas, Burn); Graves.Draw(w, canvas, Burn);
+        Flames(canvas, lit, "wayside-flames");
     }
 
     private static void Walks(ProjectGame w, Canvas canvas, float t)
