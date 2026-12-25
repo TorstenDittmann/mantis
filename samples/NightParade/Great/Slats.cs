@@ -70,7 +70,7 @@ public sealed partial class ProjectGame
                 // It is on the roof. Wood gives under its weight, a hand comes down over the edge and feels along the bars.
                 if (SmellTicks is 74 or 150 or 232 or 330) { Cue("litter-creak", Valley.Litter + new Vector3(0, 1.5f, 0), 1.3f); Jolt(Hard, .16f); }
                 if (SmellTicks == 214) Cue("bar-grip", Out(Gap) + new Vector3(0, 1, 0)); if (SmellTicks is 120 or 300) Cue("sniff", Valley.Litter + new Vector3(0, 1.7f, 0), 1.2f);
-                Ape.Lift = Roof; Ape.Feet = Ground.On(Scale(Out(Gap), -.30f)); Ape.Tick(); Ape.Ahead = Out(Gap); Ape.Lift = Roof;
+                Ape.Lift = Roof; Ape.Feet = Ground.On(Scale(Out(Gap), .28f)); Ape.Tick(); Ape.Ahead = Out(Gap); Ape.Lift = Roof;
                 if (SmellTicks < 400) return;
                 Ape.Lift = 0; far = 2.5f; now = way = Unit(Out(Gap) + Scale(new Vector3(Out(Gap).Z, 0, -Out(Gap).X), -.55f)); old = Ape.Feet = Ground.On(Scale(now, far)); Ape.Ahead = Scale(now, -1); Ape.Plant();
                 Cue("slam", Ape.Feet, 1); Jolt(Hard, .5f); On(Nose.Turns);

@@ -457,7 +457,7 @@ public sealed partial class ProjectGame : MenuGame
                     Cue(Nature.Laughs ? "laugh" : "breath", Ground.On(Valley.Den, 2), 1.2f);
                 }
                 if (Dog.Mood == Dogs.Heel && Dog.Ticks > 400 && Trail.Scent(Dog.Feet, Hunter.Feet).Next != null) Dog.Go(Dogs.Lead);
-                if (Far(Hunter.Feet, Valley.Den) < 25) { Sleep(); Enter(Chapter.Den); }
+                if (Far(Hunter.Feet, Valley.Den) < 25) { Ape.Health = MathF.Min(Ape.Full, Ape.Health + Ape.Licked); Sleep(); Enter(Chapter.Den); }
                 break;
             case Chapter.Ambush:
                 _sprung = true;

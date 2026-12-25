@@ -129,7 +129,7 @@ internal sealed class ApeMotion
         if (ape.Rage || ape.Fury > 0) { brow = .7f; snarl = .45f; lid = .8f; }
         switch (ape.Mood)
         {
-            case Mood.Prowl or Mood.Stalk: brow = Max(brow, .45f); snarl = Max(snarl, .18f + .15f * breath); if (ape.Mood == Mood.Prowl) { pout = .5f + .5f * Sin(_age * .11f); flat = true; curl = .95f; if (ape.Deep >= 0) { pout = snarl = brow = 0; lift = 1; lid = 1; open = ape.Deep is > 1 and < 8 ? .22f : 0; pout = ape.Deep < 6 ? .7f : 0; curl = .3f; quick = .6f; } } break;
+            case Mood.Prowl or Mood.Stalk: brow = Max(brow, .45f); snarl = Max(snarl, .18f + .15f * breath); if (ape.Mood == Mood.Prowl) { pout = .5f + .5f * Sin(_age * .11f); flat = true; curl = .95f; if (ape.Above) (flat, curl, palm) = (false, .34f + .26f * Sin(_age * .13f), new(0, .1f, -1)); if (ape.Deep >= 0) { pout = snarl = brow = 0; lift = 1; lid = 1; open = ape.Deep is > 1 and < 8 ? .22f : 0; pout = ape.Deep < 6 ? .7f : 0; curl = .3f; quick = .6f; } } break;
             case Mood.Approach or Mood.Flee: flat = true; curl = .95f; brow = .8f; snarl = .6f; open = .35f; lid = .85f; break;
             case Mood.Rest: lid = .05f; open = .10f + .08f * breath; curl = .35f; glow = 0; brow = 0; break;
             case Mood.Climb or Mood.Evade: brow = .8f; snarl = .5f; open = .2f; curl = .3f; break;

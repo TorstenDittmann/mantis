@@ -42,8 +42,8 @@ internal sealed class Stone
 /// <summary>The beast. Its nature changes what it does, never how it looks, so only its signs tell what it is.</summary>
 internal sealed partial class Ape : Foe
 {
-    /// <summary>What it can take: until it runs from the litter, until it puts out the fire of its den, until it is cornered, and all of it.</summary>
-    public const float Full = 400, Runs = 262, Turns = 158, Last = 78, Radius = .62f, Gravity = 9.8f / 3600;
+    /// <summary>What it can take, and how much it gets back when it licks its wounds in the den: until it runs from the litter, until it puts out the fire of its den, until it is cornered, and all of it.</summary>
+    public const float Full = 400, Runs = 262, Turns = 190, Last = 90, Licked = 40, Radius = .62f, Gravity = 9.8f / 3600;
     private const int Bones = 11;
 
     public Vector3 Goal;
@@ -120,7 +120,7 @@ internal sealed partial class Ape : Foe
         (Mood, Ticks, _until) = (mood, 0, until);
         if (mood != Mood.Attack) Blow = null;
         _spent = 0;
-        if (mood == Mood.Stalk) { _wait = _random.Next(34, 92) / (Rage || Fury > 0 ? 2 : 1); _back = false; }
+        if (mood == Mood.Stalk) { _wait = (int)(_random.Next(40, 104) * (Rage || Fury > 0 ? .7f : _game.Chapter == Chapter.Den ? 1.5f : 1)); _back = false; }
     }
 
     /// <summary>Rest after a fall of the hunter: the same wounds, a fresh start.</summary>
@@ -203,13 +203,15 @@ internal sealed partial class Ape : Foe
             return;
         }
         if (_nature.FearsDog && _game.Dog.Barking && Ticks % 3 == 0) _wait++;
-        if (Ticks >= _wait) Choose(far);
+        if (Ticks >= _wait || Ticks > 8 && (Hunter.Lying || Hunter.Winded)) Choose(far);
         else if (far < 1.8f && Ticks > 14) Begin(_random.Chance(.5f) ? Blow.BackRight : Blow.BackLeft);
     }
 
     private void Choose(float far)
     {
         _combo = 0;
+        // Who lies on the ground is worth a jump.
+        if (Hunter.Lying && far is > 2.4f and < 9 && !Lame) { _last = Blow.Leap; Begin(Blow.Leap); return; }
         var maybe = new List<Blow>();
         void May(Blow b, int weight) { for (int i = 0; i < weight; i++) if (b != _last) maybe.Add(b); }
         if (far > 5.2f && !Lame) May(Blow.Leap, 4);
@@ -344,7 +346,8 @@ internal sealed partial class Ape : Foe
     {
         Hunter.Feet = Ground.On(Feet + Scale(Ahead, 1.35f));
         if (Ticks % 42 == 30) { Hunter.Bitten(11, Head); _game.Cue("bite", Head); }
-        if (Ticks > 170) Release(false);
+        // At the end it throws you away like a bone.
+        if (Ticks > 170) { Release(false); Hunter.Throw(Ahead, 1.4f, 10); }
     }
 
     /// <summary>It lets go of the hunter, because it was hurt or because it is done.</summary>
@@ -424,8 +427,11 @@ internal sealed partial class Ape : Foe
         if (Mood == Mood.Harried) d *= _nature.FearsDog ? 1.45f : 1.2f;
         else if (Mood == Mood.Stuck) d *= 1.6f;
         else if (Open) d *= 1.3f;
+        // Who has seen a blow often enough cuts into the arm that strikes, and it goes down.
+        bool met = how == "blade" && Mood == Mood.Attack && Blow is { } b && b.Name != "leap" && Hunter.Knows(b.Name) && Ticks - Wind(b) is >= -6 and var into && into <= b.Strike && (b.Right && part is Part.ArmR or Part.ForeR || b.Left && part is Part.ArmL or Part.ForeL);
+        if (met) d *= 2;
         // One opening is worth a few good cuts, and one way down from the trees as well. More than that it does not give.
-        bool answers = Mood is Mood.Reel or Mood.Fall or Mood.Stuck or Mood.Laugh or Mood.Harried;
+        bool answers = Mood is Mood.Reel or Mood.Fall or Mood.Stuck or Mood.Laugh or Mood.Harried || Mood == Mood.Attack && Open && !met;
         if (answers && how != "picture") d = MathF.Min(d, MathF.Max(1, Worth - _spent + 2)); if (Dark && Lift < .5f) d = MathF.Min(d, MathF.Max(1, (_fell ? 24 : 15) - _bled));
         bool lame = Lame, right = Maimed(true), left = Maimed(false);
         Hurt[(int)part] += d;
@@ -438,6 +444,7 @@ internal sealed partial class Ape : Foe
         if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");
         else if (!right && Maimed(true) || !left && Maimed(false)) _game.Once("That arm hangs. Its blows come slower from there.");
         if (Mood == Mood.Rest) { Down(90); return d; }
+        if (met) { _game.Cue("pain", Head, 1.2f); Down(100); return d; }
         bool strong = force >= 9;
         if (answers)
         {
@@ -454,7 +461,7 @@ internal sealed partial class Ape : Foe
         return d;
     }
 
-    private float Worth => Mood switch { Mood.Reel => 8, Mood.Fall => 14, Mood.Stuck => _papers > 1 ? 9 : 18, Mood.Laugh => 14, _ => _nature.FearsDog ? 16 : 7 };
+    private float Worth => Mood switch { Mood.Reel => 8, Mood.Fall => 14, Mood.Stuck => _papers > 1 ? 9 : 18, Mood.Laugh => 14, Mood.Attack => 8, _ => _nature.FearsDog ? 16 : 7 };
 
     private void Loose()
     {
@@ -526,6 +533,8 @@ internal sealed partial class Ape : Foe
     /// <summary>Its left hand has the blade: from the middle of the scream until it has torn itself off.</summary>
     internal bool Grasps => Deep >= ProjectGame.Screams + 5;
     internal (Vector3 Wrist, Vector3 Along, Vector3 Palm) Hold => _game.Grip;
+    /// <summary>It lies on the roof of the litter.</summary>
+    internal bool Above => _game.Chapter == Chapter.Litter && _game.Smell == ProjectGame.Nose.Above;
     private int _hurtSide = 1;
     /// <summary>Ticks in which it still carries the last cut: one heavy step, before it is quick again.</summary>
     private int _ache;
@@ -547,7 +556,7 @@ internal sealed partial class Ape : Foe
                 {
                     // It lies on the roof, and one hand comes down over the edge, feels along the bars and goes back.
                     float s = _game.SmellTicks, down = Easing.Smooth((s - 150) / 60) * (1 - Easing.Smooth((s - 330) / 40)); (crouch, lean, chin, twist, sway) = (2.05f, 2.6f, -.2f, 0, 0);
-                    left = new(-.50f, .20f, .60f); right = new(.42f - .46f * Easing.Smooth((s - 225) / 90), .20f - 1.08f * down, .70f + .40f * down); quick = .2f;
+                    left = new(-.50f, .20f, .60f); right = new(.42f - .46f * Easing.Smooth((s - 225) / 90), .20f - 1.08f * down, .62f - .04f * down); quick = .2f;
                 }
                 else if (_game.Chapter == Chapter.Litter && _game.Smell != ProjectGame.Nose.Leaves && Far(Feet, Valley.Litter) < 2.6f)
                 {
