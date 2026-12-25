@@ -32,6 +32,7 @@ internal static class Voices
         if (w.Asides.Voice(text) is { } tree) return tree;
         if (Tale.Seat.Voice(w, text) is { } fisher) return fisher;
         if (Tale.Evening.Voice(w, text) is { } bather) return bather;
+        if (Tale.Remains.Voice(w, text) is { } widow) return widow;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
         if (Homes.Outlying.Voice(w, text) is { } shut) return shut;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
