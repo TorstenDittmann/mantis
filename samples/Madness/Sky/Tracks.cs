@@ -61,7 +61,7 @@ internal sealed class Tracks
     /// <summary>Follow everybody who walked in this tick, and what the cues tell.</summary>
     public void Tick(World world)
     {
-        _tick = world.Tick; if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
+        _tick = world.Tick; foreach (var old in world.Level.Pressed) Add(old); world.Level.Pressed.Clear(); if (world.Level.Ground == null && world.Level.Snowy == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
         if (world.Role is Walk or Elder && world.Hero.Grounded) Walked("hero", world.Hero.Feet, world.Hero.Yaw, world.Role is Elder ? 3 : 0, world);
         foreach (var being in world.Beings) if (!being.Dead) Walked(being.Id, being.Feet, being.Yaw, being switch { Dog => 1, Penguin => 2, OldOne => 3, Seal => 4, Shed or Shoggoth => 4, _ => 0 }, world);
         foreach (var cue in world.Cues)
@@ -78,7 +78,7 @@ internal sealed class Tracks
             if (cue.Name == "dies" && cue.Who is { } id && world.Find<Being>(id) is { } fallen) { var along = new Vector2(Sin(fallen.Yaw), -Cos(fallen.Yaw)) * fallen.Tall * .5f; Add(new(at - along, at + along, fallen.Girth * 1.1f + .1f, .7f, Press.Kind.Body, own), true); }
         }
     }
-    private static bool Lies(World world, Vector3 at, float near) => Abs(at.Y - world.Level.Ground!.Height(at.X, at.Z)) < near;
+    private static bool Lies(World world, Vector3 at, float near) => Abs(at.Y - (world.Level.Snowy?.Invoke(at.X, at.Z) ?? world.Level.Ground!.Height(at.X, at.Z))) < near;
 
     private void Walked(string id, Vector3 feet, double yaw, int kind, World world)
     {
