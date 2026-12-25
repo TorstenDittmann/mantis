@@ -187,6 +187,8 @@ internal sealed class Likeness
     public float Lift { get; set; }
     /// <summary>Only the right hand goes up, as when somebody lays a finger on the lips.</summary>
     public bool One { get; set; }
+    /// <summary>How far the arms hang down at the sides, from 0 to 1, for whoever stands and holds nothing.</summary>
+    public float Hang { get; set; }
     /// <summary>How far the knees are drawn up, from 0 to 1, for whoever lies on the side.</summary>
     public float Curl { get; set; }
     /// <summary>How far the back leans over to the left, in radians.</summary>
@@ -215,7 +217,20 @@ internal sealed class Likeness
             Bend("arm.R", -.55f, .1f, -.15f); Bend("elbow.R", -.35f, -.2f, 0); Bend("hand.R", .5f, 0, 0); Bend("spine", .22f, 0, 0); Bend("chest", .18f, 0, 0);
         }
         if (Lean != 0) { var over = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -Lean * .5f); bones[spine] = bones[spine] with { Rotation = over * bones[spine].Rotation }; bones[chest] = bones[chest] with { Rotation = over * bones[chest].Rotation }; }
-        if (Lift > 0)
+        if (Hang > 0 && !sits)
+        {
+            // Out of the lap and down to the thighs, the palms to the cloth. With each step the arm across from the foot goes forward a little.
+            var rest = Worlds([.. model.Bones]); foreach (var (side, s) in new[] { (".L", 1f), (".R", -1f) })
+            {
+                int arm = B("arm" + side), elbow = B("elbow" + side), hand = B("hand" + side); Vector3 a = rest[arm].Translation, b = rest[elbow].Translation, c = rest[hand].Translation; float upper = Vector3.Distance(a, b), fore = Vector3.Distance(b, c), t = Hang * Hang * (3 - 2 * Hang), swing = -s * Sin(stride * Tau) * .075f * far;
+                var to = Vector3.Lerp(c, a + new Vector3(s * .058f, -(upper + fore) * .955f, .055f + swing), t) + new Vector3(s * .05f, 0, .05f) * Sin(t * PI); var way = to - a; float long_ = Math.Clamp(way.Length(), .05f, (upper + fore) * .995f); way = Vector3.Normalize(way);
+                float cos = Math.Clamp((upper * upper + long_ * long_ - fore * fore) / (2 * upper * long_), -1, 1); var pole = Vector3.Lerp(b - a - way * Vector3.Dot(b - a, way), new Vector3(s * .06f, 0, -.1f), t); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+                var bend = a + (way * cos + pole * Sqrt(1 - cos * cos)) * upper; var first = Between(b - a, bend - a); var second = Between(c - b, a + way * long_ - bend);
+                var fingers = Vector3.Normalize((c - b) with { Y = 0 }); var down = Vector3.Normalize(new Vector3(-s * .06f, -1, .16f)); var turned = Turned(down, new(-s, 0, .25f)) * Quaternion.Inverse(Turned(fingers, Vector3.UnitY));
+                bones[arm] = bones[arm] with { Rotation = first }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Inverse(first) * second }; bones[hand] = bones[hand] with { Rotation = Quaternion.Inverse(second) * Quaternion.Slerp(Quaternion.Identity, turned, t) };
+            }
+        }
+        else if (Lift > 0)
         {
             // Both palms go up a bow before the breast, and the elbows go out a little.
             var rest = Worlds([.. model.Bones]); var mouth = rest[head].Translation + new Vector3(0, -.012f, .150f);
@@ -236,6 +251,8 @@ internal sealed class Likeness
         Draw(canvas, Matrix4x4.CreateTranslation(-Worlds([.. Full.Bones])[Full.FindBone("neck")].Translation) * Matrix4x4.CreateScale(1 / own.Wide, 1, 2 / (1 + own.Wide)) * Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromRotationMatrix(now[chest])) * Matrix4x4.CreateTranslation(now[neck].Translation) * place, _rest - model.Bones[neck].Translation);
     }
 
+    // Where fingers point and where the palm looks.
+    private static Quaternion Turned(Vector3 fingers, Vector3 palm) { palm = Vector3.Normalize(palm - fingers * Vector3.Dot(palm, fingers)); var side = Vector3.Cross(palm, fingers); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(side.X, side.Y, side.Z, 0, palm.X, palm.Y, palm.Z, 0, fingers.X, fingers.Y, fingers.Z, 0, 0, 0, 0, 1))); }
     private static Quaternion Between(Vector3 from, Vector3 to) { from = Vector3.Normalize(from); to = Vector3.Normalize(to); var axis = Vector3.Cross(from, to); return Quaternion.Normalize(new(axis, 1 + Vector3.Dot(from, to))); }
 
     private readonly SkinPose?[] _poses = new SkinPose?[3];
@@ -287,7 +304,7 @@ internal sealed class Likeness
         });
         foreach (string name in Names.Skip(1)) { var one = new Lazy<Likeness>(() => new(name)); Show.Add(name, c => { Under(c, 1); var mien = new Mien(one.Value, name.Length); mien.At(c.Time, c.Eye, null, 0); one.Value.Draw(c, Matrix4x4.Identity); }); }
         foreach (string name in Names) foreach (bool sits in (bool[])[true, false])
-            if (name != "oyuki" || !sits) { var one = new Lazy<Likeness>(() => new(name)); Show.Add(name + (sits ? "-kneels" : "-stands"), c => { Under(c, 1, sits ? -.58f : 0); one.Value.Lift = c.Time > 2 ? .5f - .5f * Cos((c.Time - 2) * PI / 2) : 0; var mien = new Mien(one.Value, name.Length) { Eye = new(0, sits ? .815f : 1.40f, .17f) }; mien.At(c.Time, c.Eye / one.Value.Tall, null, 0); one.Value.Body(c, Matrix4x4.Identity, .5f + .5f * Sin(c.Time * 1.4f), sits); }); }
+            if (name != "oyuki" || !sits) { var one = new Lazy<Likeness>(() => new(name)); Show.Add(name + (sits ? "-kneels" : "-stands"), c => { Under(c, 1, sits ? -.58f : 0); one.Value.Hang = sits ? 0 : 1; one.Value.Lift = sits && c.Time > 2 ? .5f - .5f * Cos((c.Time - 2) * PI / 2) : 0; var mien = new Mien(one.Value, name.Length) { Eye = new(0, sits ? .815f : 1.40f, .17f) }; mien.At(c.Time, c.Eye / one.Value.Tall, null, 0); one.Value.Body(c, Matrix4x4.Identity, .5f + .5f * Sin(c.Time * 1.4f), sits); }); }
         // Everybody in a row, for judging whether they are different people.
         var row = new Lazy<Likeness[]>(() => [.. Names.Select(n => new Likeness(n))]);
         Show.Add("folk-lap", c => { Under(c, 2.2f); var wife = new Tale.Wake.Guest("wife", 0, 0, true); People.Draw(c, new("wife", default, new(0, 0, 1), new(0, .5f, 2), true)); People.Child(c, wife); });
