@@ -56,19 +56,23 @@ internal static class Living
         for (int i = 0; i <= rings; i++) for (int j = 0; j <= round; j++) { var (s, c) = MathF.SinCos(j * MathF.Tau / round); points[i * (round + 1) + j] = new(new(c, s, i / (float)rings), Vector3.UnitZ, Vector4.One, new(j / (float)round, i / (float)rings)); if (i < rings && j < round) { uint a = (uint)(i * (round + 1) + j), b = a + (uint)round + 1; order.AddRange(a, a + 1, b, a + 1, b + 1, b); } }
         return (points, [.. order]);
     }
-    private static readonly (Vertex[], uint[]) Heap = Net(110, 220), Arm = Net(70, 40), Ball = Net(28, 40);
+    private static readonly (Vertex[], uint[]) Heap = Net(110, 220), Arm = Net(70, 40), Smooth = Net(110, 72), Ball = Net(28, 40);
 
     /// <summary>Everything of one or more shoggoths in a picture.</summary>
     internal sealed class Flesh
     {
         private readonly List<Instance> _heaps = [], _arms = [], _eyes = []; private readonly List<Vector4> _heapData = [], _armData = [];
+        /// <summary>How far what is added next has grown, from 0 that obeys to 4 that does not. See <see cref="Growth"/>.</summary>
+        public float Stage = 4;
+        private float Named(float number) => MathF.Floor(number) + Math.Clamp(Stage, 0, 4) / 5;
         /// <param name="wide">Its half width at the ground, and how high it is.</param>
         /// <param name="time">Its own time in seconds. It stands still when that does.</param>
-        public void Add(Vector3 at, float yaw, float wide, float tall, float skirt, float lean, float time, float number) { _heaps.Add(new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(at), new(wide, tall, skirt * wide, lean))); _heapData.Add(new(0, time, number, wide * .40f)); }
-        /// <summary>One that has been pulled into a shape, with the size that it has on each side.</summary>
-        public void Mound(Vector3 at, Vector3 size, float time, float number) { _heaps.Add(new(Matrix4x4.CreateScale(size.X * .56f, 1, size.Z * .56f) * Matrix4x4.CreateTranslation(at), new(1, size.Y, .22f, 0))); _heapData.Add(new(0, time, number, MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .42f)); }
+        /// <param name="block">How far it has made itself a block with edges, up to 1. A block has no skirt and does not lean.</param>
+        public void Add(Vector3 at, float yaw, float wide, float tall, float skirt, float lean, float time, float number, float block = 0) { _heaps.Add(new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(at), block > 0 ? new(wide, tall, -MathF.Min(block, 1), 1) : new(wide, tall, skirt * wide, lean))); _heapData.Add(new(0, time, Named(number), wide * .40f)); }
+        /// <summary>One that has been pulled into a shape, with the size that it has on each side. <paramref name="block"/> is how far it has made itself a block with edges, up to 1.</summary>
+        public void Mound(Vector3 at, Vector3 size, float time, float number, float block = 0) { _heaps.Add(new(Matrix4x4.CreateTranslation(at), new(size.X * (.56f - .01f * block), size.Y, -Math.Clamp(block, .001f, 1), size.Z / size.X))); _heapData.Add(new(0, time, Named(number), MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .33f)); }
         /// <summary>An arm along a curve, given by its two ends and two points that pull it.</summary>
-        public void Reach(Vector3 from, Vector3 by, Vector3 past, Vector3 to, float root, float tip, float time, float number) { Vector3 a = by - from, b = past - from, c = to - from; _arms.Add(new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, from.X, from.Y, from.Z, 1), new(root, tip, 0, 0))); _armData.Add(new(1, time, number, root * 1.1f)); }
+        public void Reach(Vector3 from, Vector3 by, Vector3 past, Vector3 to, float root, float tip, float time, float number) { Vector3 a = by - from, b = past - from, c = to - from; _arms.Add(new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, from.X, from.Y, from.Z, 1), new(root, tip, 0, 0))); _armData.Add(new(1, time, Named(number), root * 1.1f)); }
         /// <summary>An eye that looks along <paramref name="way"/>.</summary>
         public void Eye(Vector3 at, Vector3 way, float size, float open, float bright, float number, float alive = 1) { var z = Vector3.Normalize(way); var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(z.Y) > .95f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); _eyes.Add(new(new(x.X * size, x.Y * size, x.Z * size, 0, y.X * size, y.Y * size, y.Z * size, 0, z.X * size, z.Y * size, z.Z * size, 0, at.X, at.Y, at.Z, 1), new(open, bright * alive, number, alive))); }
         private static readonly Mesh Lens = new([.. Ball.Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, new(v.Position.Z, v.UV.X)); })], [.. Ball.Item2]);
@@ -82,9 +86,9 @@ internal static class Living
                 // The smooth body inside it throws its shadow, or the blisters would throw stripes on themselves.
                 scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data.Select(d => d with { X = d.X + .25f })], Id = id + part + "-shadow", Passes = RenderPass.Shadow });
             }
-            Put(Heap, _heaps, _heapData, "-heap"); Put(Arm, _arms, _armData, "-arms"); if (_eyes.Count > 0) scene.Batches.Add(new(new Mesh(Lens.Vertices, Lens.Indices) { Shading = _lens ??= Of("carving_eye") }, [.. _eyes]) { Id = id + "-eyes" });
+            Put(Heap, _heaps, _heapData, "-heap"); Put(_arms.Count > 16 ? Arm : Smooth, _arms, _armData, "-arms"); if (_eyes.Count > 0) scene.Batches.Add(new(new Mesh(Lens.Vertices, Lens.Indices) { Shading = _lens ??= Of("carving_eye") }, [.. _eyes]) { Id = id + "-eyes" });
             // The batches hold copies. The next picture starts empty.
-            _heaps.Clear(); _heapData.Clear(); _arms.Clear(); _armData.Clear(); _eyes.Clear();
+            _heaps.Clear(); _heapData.Clear(); _arms.Clear(); _armData.Clear(); _eyes.Clear(); Stage = 4;
         }
         private static ShaderMaterial? _lens, _nothing;
     }

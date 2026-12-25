@@ -75,6 +75,32 @@ public sealed class TemporalTests
     }
 
     [Fact]
+    public void ACameraMovesOnceMostOfThePictureDoes()
+    {
+        var lens = Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 500);
+        Matrix4x4 Look(Vector3 eye, float turn) => Matrix4x4.CreateTranslation(-eye) * Matrix4x4.CreateRotationY(turn) * lens;
+        bool Moves(Vector3 step, float turn, Vector3 at = default) =>
+            TemporalAntialiasing.CameraMoves(Look(at + step, .4f + turn), Look(at, .4f), 1920, 1080);
+        var town = new Vector3(800, 12, -650);
+        foreach (var at in new[] { default, town })
+        {
+            Assert.False(Moves(default, 0, at));
+            // A breath, a slow walk forward, a step to the side and a turn, each in one frame.
+            Assert.False(Moves(new(.0005f, .0005f, 0), 0, at));
+            Assert.True(Moves(new Vector3(MathF.Sin(-.4f), 0, -MathF.Cos(.4f)) * .06f, 0, at));
+            Assert.True(Moves(new(.02f, 0, 0), 0, at));
+            Assert.True(Moves(default, .001f, at));
+        }
+        // Another lens, a flat camera and a camera that turned around.
+        var wide = Matrix4x4.CreatePerspectiveFieldOfView(1.05f, 16 / 9f, .1f, 500);
+        Assert.True(TemporalAntialiasing.CameraMoves(wide, lens, 1920, 1080));
+        var flat = Matrix4x4.CreateOrthographic(16, 9, .1f, 100);
+        Assert.False(TemporalAntialiasing.CameraMoves(Matrix4x4.CreateTranslation(.001f, 0, 0) * flat, flat, 1920, 1080));
+        Assert.True(TemporalAntialiasing.CameraMoves(Matrix4x4.CreateTranslation(.01f, 0, 0) * flat, flat, 1920, 1080));
+        Assert.True(Moves(default, MathF.PI));
+    }
+
+    [Fact]
     public void HistoryResetsOnStartCutResizeFormatRequestFailureAndSettings()
     {
         var scene = Lit();

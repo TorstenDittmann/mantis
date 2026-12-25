@@ -108,6 +108,12 @@ public sealed class Mesh
         if (Stored != null || !ReferenceEquals(shape._vertices, _vertices)) throw new ArgumentException("Only a mesh over the same vertex array can lend its triangles.", nameof(shape));
         return new(_vertices, shape.IndexStore) { Surface = Surface, Material = _material, Shading = Shading, Ui = Ui, Maps = Maps, Uv1 = Uv1, Skin = Skin };
     }
+    /// <summary>
+    /// This mesh with another surface shader instance, such as one whose values change with every picture. The geometry is
+    /// shared in memory and on the GPU. It works after <see cref="DropCpuCopy"/> too.
+    /// </summary>
+    public Mesh WithShading(ShaderMaterial shading) => Stored != null ? throw new InvalidOperationException("A stored mesh keeps its material.")
+        : new(_vertices, _indices!) { Surface = Surface, Material = _material, Shading = shading, Ui = Ui, Maps = Maps, Uv1 = Uv1, Skin = Skin };
     /// <summary>The same object for all meshes that wrap the same vertex array, also when the array is gone.</summary>
     public object VertexIdentity => _vertices;
     /// <summary>The same object for all meshes that wrap the same index array, also when the array is gone. Null without indices.</summary>
