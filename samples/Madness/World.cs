@@ -158,7 +158,7 @@ internal sealed class World
         Hours.Tick(this, Tick - _began); if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
         Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
         foreach (var place in Level.Places) place.Tick(this);
-        for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
+        for (int i = 0; i < Beings.Count; i++) { var being = Beings[i]; being.Tick(this); being.Ticked = Tick; }
         Fray.Tick(this); Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell(); Heard.Clear(); Heard.AddRange(Cues);
     }
 

@@ -12,7 +12,7 @@ internal sealed partial class Person
     private Vector2 _speed; private float _fall; private List<Vector3>? _path; private int _passed, _stuck, _think; private Footing.Search? _search; private Vector3 _goal, _slot; private bool _placed;
     private readonly List<Vector3> _crumbs = [];
 
-    public override void Put(Vector3 feet, float yaw) { if (Length(feet - Feet) > .8f) { _path = null; _search = null; _speed = default; _crumbs.Clear(); _placed = false; } base.Put(feet, yaw); }
+    public override void Put(Vector3 feet, float yaw, World? world = null) { if (Length(feet - Feet) > .8f) { _path = null; _search = null; _speed = default; _crumbs.Clear(); _placed = false; } base.Put(feet, yaw, world); }
 
     private void Wander(World world)
     {
