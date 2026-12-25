@@ -11,8 +11,8 @@ internal static partial class All
     {
         // The head in the hub is made beside the game as soon as it begins, wherever one is.
         At = () => Roadside.On(Roadside.Pass, 0), Ahead = 1e6f, Parts = () => Folk.Likeness.Ahead("wheel", default, false),
-        Tick = w => Nights.Of(w).Tick(), Forget = Nights.Forget, Draw = Nights.Draw, Handles = w => Nights.Of(w).Wheel.Handles(), Mouth = (w, text) => Blade.Wheel.Said(text) ? Nights.Of(w).Wheel.Pose.Hub : null,
-        // longroads:drill, :follow, :post or :fight: the armour without an army on the road to the coast. :walk stands there before it has come, and :home is with it beside the marsh. :wheel comes down the pass road, and :wheel-lies has fallen over.
+        Tick = w => Nights.Of(w).Tick(), Forget = Nights.Forget, Draw = Nights.Draw, Handles = w => Nights.Of(w).Wheel.Handles().Concat(Nights.Of(w).Three.Handles()), Mouth = (w, text) => Blade.Wheel.Said(text) ? Nights.Of(w).Wheel.Pose.Hub : Askers.By(text) is >= 0 and var who && Nights.Of(w).Three.Mood != Blade.Asks.Away ? Nights.Of(w).Three.Men[who].Head : null,
+        // longroads:drill, :follow, :post or :fight: the armour without an army on the road to the coast. :walk stands there before it has come, and :home is with it beside the marsh. :wheel comes down the pass road, and :wheel-lies has fallen over. :ask are the three who would like the sword, and :ask-fight, -dark, -beaten, -mourn and -rice are what may come of it.
         Stage = (w, words) =>
         {
             bool wheel = words[1].StartsWith("wheel"); int road = wheel ? Roadside.Pass : Roadside.Coast; float s = wheel ? Nights.Steep() : Nights.Piece(); var at = Roadside.On(road, s); var along = Roadside.On(road, s + 5) - at; double yaw = Math.Atan2(-along.X, -along.Z); foreach (string seen in (string[])["ridge", "momiji", "mill"]) w.Facts["seen." + seen] = "1";
