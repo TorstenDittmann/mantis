@@ -32,7 +32,8 @@ internal sealed class Derrick : Place
     /// <summary>The wire of the charge, from the hole to where it lies now.</summary>
     public List<Vector3> Wire { get; } = []; public Vector3? End { get; set; }
     /// <summary>How far the plunger is down, from 0 to 1.</summary>
-    public float Plunge { get; set; } public static readonly Vector2 Plunger = new(9, 10);
+    public float Plunge { get; set; } public static readonly Vector2 Plunger = new(8, 3.5f); /// <summary>The handle of the plunger. The box stands on a crate behind the wall, so that one looks over both at the bore.</summary>
+    public Vector3 Pusher => Upland.Way(Plunger.X, Plunger.Y) + new Vector3(0, Stool + .55f, 0); private const float Stool = .44f;
     private float _wasYoke, _wasTurned, _wasWheel, _wasAside;
 
     /// <summary>A place beside the bore, in metres to the east, up, and to the south.</summary>
@@ -50,7 +51,7 @@ internal sealed class Derrick : Place
         _level = level; Hole = new(Upland.Bore.X, Upland.High, Upland.Bore.Y); (Rev, Turned, Wheel, Yoke, Shakes, Rods, Next, Aside, Blown, End, Plunge) = (0, 0, MathF.PI, Top, 0, 1, 3, 0, -1, null, 0); (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Top, 0, Wheel, 0); Wire.Clear(); _dust.Clear(); _puffs.Clear();
         _lid = Ground(Flat); _pit = Ground(Torn); _level.Rigid.SetEnabled(_pit, false); Foot(default); if (world.Facts.Contains("print.blast")) { Aside = _wasAside = 1; Blown = -9999; Plunge = 1; _level.Rigid.SetEnabled(_lid, false); _level.Rigid.SetEnabled(_pit, true); }
         if (Aside == 1) { foreach (int id in _stands) level.Rigid.SetEnabled(id, false); Foot(Away); }
-        level.Box(Bench - new Vector3(.85f, 0, .28f), Bench + new Vector3(.85f, .74f, .28f), Stuff.Wood); var p = Upland.Way(Plunger.X, Plunger.Y); level.Box(p + new Vector3(-2.2f, -.1f, -1.35f), p + new Vector3(2.2f, 1.02f, -.85f), Stuff.Snow); level.Box(p + new Vector3(-.16f, -.1f, -.16f), p + new Vector3(.16f, .30f, .16f), Stuff.Wood);
+        level.Box(Bench - new Vector3(.85f, 0, .28f), Bench + new Vector3(.85f, .74f, .28f), Stuff.Wood); var p = Upland.Way(Plunger.X, Plunger.Y); level.Box(p + new Vector3(-2.2f, -.1f, -1.35f), p + new Vector3(2.2f, 1.02f, -.85f), Stuff.Snow); level.Box(p + new Vector3(-.32f, -.1f, -.26f), p + new Vector3(.32f, Stool + .28f, .26f), Stuff.Wood);
     }
     private static float Smooth(float a, float b, float x) => South.Smooth(a, b, x);
     private static readonly Vector3 Away = new(-13, 0, -6);
@@ -98,7 +99,7 @@ internal sealed class Derrick : Place
     {
         var m = new Maker(); float Tone(int n) => .74f + .30f * Maker.Hash(n, 7);
         // The floor: planks with a gap around the rods, ice between them.
-        for (int i = 0; i < 13; i++) { float z = -1.26f + i * .205f; if (MathF.Abs(z) < .16f) { m.Beam(Finish.Planks, new(-1.3f, .075f, z), new(-.17f, .075f, z), .192f, .036f, Pine * Tone(i + 60)); m.Beam(Finish.Planks, new(.17f, .075f, z), new(1.3f, .075f, z), .192f, .036f, Pine * Tone(i + 70)); } else m.Beam(Finish.Planks, new(-1.3f + .03f * Maker.Hash(i, 2), .075f, z), new(1.3f - .03f * Maker.Hash(i, 3), .075f, z), .192f, .036f, Pine * Tone(i + 60)); }
+        for (int i = 0; i < 13; i++) { float z = -1.26f + i * .205f; if (MathF.Abs(z) < .16f) { m.Beam(Finish.Timber, new(-1.3f, .075f, z), new(-.17f, .075f, z), .192f, .036f, Pine * .72f * Tone(i + 60)); m.Beam(Finish.Timber, new(.17f, .075f, z), new(1.3f, .075f, z), .192f, .036f, Pine * .72f * Tone(i + 70)); } else m.Beam(Finish.Timber, new(-1.3f + .03f * Maker.Hash(i, 2), .075f, z), new(1.3f - .03f * Maker.Hash(i, 3), .075f, z), .192f, .036f, Pine * .72f * Tone(i + 60)); }
         // The crown with its wheels, and the lines that hold the handles and go to a cleat.
         m.Beam(Finish.Timber, new(-.34f, Crown + .03f, 0), new(.34f, Crown + .03f, 0), .16f, .14f, Pine * .6f).Beam(Finish.Timber, new(0, Crown - .08f, -.3f), new(0, Crown - .08f, .3f), .12f, .10f, Pine * .6f); foreach (float x in (ReadOnlySpan<float>)[-.10f, .10f]) m.Add(Finish.Iron, Solid.Cylinder(.12f, .035f, 30), Put(new(x, Crown - .26f, 0), 0, 0, MathF.PI / 2), Iron * 1.3f); m.Beam(Finish.Iron, new(-.18f, Crown - .26f, 0), new(.18f, Crown - .26f, 0), .03f, .03f, Iron); foreach (float x in (ReadOnlySpan<float>)[-.15f, .15f]) m.Beam(Finish.Iron, new(x, Crown - .02f, 0), new(x, Crown - .34f, 0), .05f, .014f, Iron);
         m.Rope(new(.10f, Crown - .15f, .05f), new(1.42f, 1.15f, -1.42f), .05f, .011f); for (int k = 0; k < 6; k++) m.Add(Finish.Rope, Solid.Torus(.12f + .01f * k, .011f, 26, 6), Put(new(1.43f, 1.02f - .012f * k, -1.36f + .01f * k), k, MathF.PI / 2 + .1f * MathF.Sin(k), .06f * k), Maker.Tone(0xb8a888) * (.85f + .03f * k));
@@ -135,7 +136,16 @@ internal sealed class Derrick : Place
     }
     private static Maker Box()
     {
+        var w = Walls(); w.Join(Wares.Of("crate", new(.32f, Stool / 2, .26f), 77), Put(new(0, 0, 0), .06f)); w.Join(Plunged(), Put(new(0, Stool, 0), .06f)); return w;
+    }
+    private static Maker Plunged()
+    {
         var m = new Maker().Add(Finish.Timber, Solid.RoundedBox(new(.28f, .26f, .24f), .012f, 3), Put(new(0, .13f, 0)), Maker.Tone(0x5c3a22)).Add(Finish.Brass, Solid.RoundedBox(new(.10f, .045f, .004f), .002f, 2), Put(new(0, .15f, .122f)), Maker.Tone(0xb0883c)); foreach (float x in (ReadOnlySpan<float>)[-1, 1]) m.Add(Finish.Brass, Solid.Cylinder(.012f, .035f, 12), Put(new(x * .10f, .275f, .07f)), Maker.Tone(0xb0883c)); m.Add(Finish.Iron, Solid.Cylinder(.026f, .02f, 18), Put(new(0, .265f, 0)), Iron);
+        return m;
+    }
+    private static Maker Walls()
+    {
+        var m = new Maker();
         for (int k = 0; k < 13; k++) for (int r = 0; r < 2; r++) { float H(int n) => Maker.Hash(k * 2 + r, n + 200); if (r == 1 && H(1) > .75f) continue; m.Add(Finish.Snow, Solid.RoundedBox(new(.38f + .10f * H(2), .40f, .40f), .05f, 3), Put(new(-2.15f + k * .36f + r * .17f, .18f + r * .39f, -1.1f + .05f * (H(3) - .5f)), .12f * (H(4) - .5f), .05f * (H(5) - .5f), .05f * (H(6) - .5f)), new(.80f)); } return m;
     }
     private static Maker Knob() => new Maker().Add(Finish.Steel, Solid.Cylinder(.009f, .34f, 12), Put(new(0, .17f, 0)), Steel).Add(Finish.Timber, Solid.Tube(Curve.Line(new(-.13f, .34f, 0), new(.13f, .34f, 0)), .017f, sides: 14), Matrix4x4.Identity, Maker.Tone(0x3a2618));
@@ -201,7 +211,7 @@ internal sealed class Derrick : Place
     private static readonly ParticleEffect Grit = new() { Capacity = 20, Bursts = [new(0, 8)], Lifetime = new(.3f, .75f), Shape = ParticleShape.Sphere, ShapeSize = new(.07f), Direction = Vector3.UnitY, Spread = .75f, Speed = new(.8f, 2.6f), Gravity = new(0, -9.8f, 0), Size = new(.006f, .022f), Opacity = new(1, 1, 1, 0), Look = ParticleLook.Lit };
     private static readonly ParticleEffect Smoke = new() { Capacity = 6, Bursts = [new(0, 3)], Lifetime = new(1.2f, 2.8f), Shape = ParticleShape.Sphere, ShapeSize = new(.02f), Direction = Vector3.UnitY, Spread = .15f, Speed = new(.9f, 1.8f), Gravity = new(.8f, .1f, .2f), Drag = .8f, Size = new(.10f, .18f), SizeCurve = new(.4f, 1.4f, 2.6f, 4), Opacity = new(.30f, .16f, .06f, 0), StartColor = new(.36f, .38f, .42f), EndColor = new(.6f, .62f, .66f), Look = ParticleLook.Puff, SoftDistance = .3f };
     private static readonly ParticleEffect Sift = new() { Capacity = 80, Bursts = [new(0, 40), new(.2f, 40)], Lifetime = new(1, 2.4f), Shape = ParticleShape.Sphere, ShapeSize = new(.5f), Direction = -Vector3.UnitY, Spread = .5f, Speed = new(.1f, .9f), Gravity = new(0, -3.2f, 0), Drag = .7f, Size = new(.008f, .03f), Opacity = new(.9f, .9f, .7f, 0), StartColor = new(.9f, .93f, .97f), EndColor = new(.9f, .93f, .97f), Look = ParticleLook.Lit };
-    private static readonly ParticleEffect Column = new() { Capacity = 260, Bursts = [new(0, 120), new(.08f, 80), new(.2f, 60)], Lifetime = new(3.5f, 9), Shape = ParticleShape.Sphere, ShapeSize = new(.9f), Direction = Vector3.UnitY, Spread = .22f, Speed = new(6, 27), Gravity = new(1.2f, -2.2f, .3f), Drag = .85f, Size = new(1.1f, 2.6f), SizeCurve = new(.4f, 1.2f, 2.2f, 3.3f), Opacity = new(.85f, .6f, .25f, 0), StartColor = new(.74f, .78f, .84f), EndColor = new(.84f, .87f, .92f), Look = ParticleLook.Lit, SoftDistance = .8f };
+    private static readonly ParticleEffect Column = new() { Capacity = 420, Bursts = [new(0, 200), new(.08f, 120), new(.2f, 90)], Lifetime = new(3.5f, 9), Shape = ParticleShape.Sphere, ShapeSize = new(.9f), Direction = Vector3.UnitY, Spread = .25f, Speed = new(3, 25), Gravity = new(1.2f, -2.2f, .3f), Drag = .85f, Size = new(.8f, 2.8f), SizeCurve = new(.4f, 1.3f, 2.5f, 3.8f), Opacity = new(.8f, .5f, .2f, 0), StartColor = new(.58f, .63f, .71f), EndColor = new(.84f, .87f, .92f), Look = ParticleLook.Lit, SoftDistance = .8f };
     private static readonly ParticleEffect Roll = new() { Capacity = 40, Bursts = [new(.05f, 26)], Lifetime = new(1.6f, 4), Shape = ParticleShape.Sphere, ShapeSize = new(.5f), Spread = .35f, Speed = new(5, 13), Gravity = new(.4f, -.2f, 0), Drag = 1.7f, Size = new(.8f, 1.7f), SizeCurve = new(.5f, 1.2f, 2, 2.8f), Opacity = new(.6f, .4f, .15f, 0), StartColor = new(.82f, .85f, .90f), EndColor = new(.86f, .88f, .93f), Look = ParticleLook.Lit, SoftDistance = .8f };
     private static readonly ParticleEffect Shards = new() { Capacity = 420, Bursts = [new(0, 400)], Lifetime = new(1.6f, 3.6f), Shape = ParticleShape.Sphere, ShapeSize = new(.7f), Direction = Vector3.UnitY, Spread = .7f, Speed = new(5, 24), Gravity = new(0, -9.8f, 0), Size = new(.02f, .10f), Opacity = new(1, 1, 1, 0), StartColor = new(.70f, .80f, .88f), EndColor = new(.70f, .80f, .88f), Look = ParticleLook.Lit };
     private readonly List<(ParticleEffect, Vector3, int)> _puffs = []; private readonly List<ParticleEmitter> _dust = [];
@@ -218,14 +228,14 @@ internal sealed class Derrick : Place
         void Long(Vector3 at, float long_) { Parts(_rod, Matrix4x4.CreateScale(1, long_, 1) * Matrix4x4.CreateRotationY(turned) * Matrix4x4.CreateTranslation(at) * rig, "rod"); for (float y = at.Y - (Next >= 3 ? 0 : -Rod) - Rod; y > .1f; y -= Rod) Parts(_joint, Matrix4x4.CreateRotationY(turned) * Matrix4x4.CreateTranslation(at.X, y, at.Z) * rig, "joint"); if (Next >= 3) Parts(_joint, Matrix4x4.CreateRotationY(turned) * Matrix4x4.CreateTranslation(at) * rig, "joint"); }
         Cord.Draw(scene, [Vector3.Transform(new(-.10f, Crown - .15f, 0), rig), Vector3.Transform(bar + new Vector3(0, .17f, 0), rig)], .010f, yoke); Belt(scene, rig, wheel);
         Parts(_bench, Matrix4x4.CreateTranslation(Bench), "bench"); if (Cores is { } cores) for (int i = 0; i < 3; i++) if (cores[i] >= 0) DrawCore(scene, i, Matrix4x4.CreateRotationX(i * 2.1f) * Matrix4x4.CreateTranslation(Lies(cores[i])));
-        var box = Upland.Way(Plunger.X, Plunger.Y); Parts(_knob, Matrix4x4.CreateTranslation(box + new Vector3(0, .26f - .22f * Plunge, 0)), "knob"); if (Wire.Count > 0) { var line = new List<Vector3>(Wire); if (End is { } end) line.Add(end); if (line.Count > 1) Cord.Draw(scene, line, .0045f); }
+        var box = Upland.Way(Plunger.X, Plunger.Y); Parts(_knob, Matrix4x4.CreateTranslation(box + new Vector3(0, Stool + .26f - .22f * Plunge, 0)), "knob"); if (Wire.Count > 0) { var line = new List<Vector3>(Wire); if (End is { } end) line.Add(end); if (line.Count > 1) Cord.Draw(scene, line, .0045f); }
         // The black mouth of the bore, once nothing stands in it.
         if (!Open && Aside > .02f) scene.Batches.Add(new(Mouth, [new(Matrix4x4.CreateTranslation(At(0, .085f, 0)), new(0, 0, 0, 1))]) { Id = "drill_mouth", Passes = RenderPass.Color });
         if (Open)
         {
             float t = (now - Blown) / 60; if (t < 7 || _lie == null || _lieOf != Blown) { var all = new List<Instance>[5]; for (int k = 0; k < 5; k++) all[k] = []; for (int i = 0; i < Blocks; i++) all[i % 11 == 0 ? 4 : i % 4].Add(new(Block(i, MathF.Min(t, 7)), new(0, 0, 0, 1))); _lie = [.. all.Select(a => a.ToArray())]; _lieOf = Blown; } for (int k = 0; k < 5; k++) scene.Batches.Add(new(_chunk[k], _lie[k]) { Id = "drill_block" });
         }
-        foreach (var (effect, at, tick) in _puffs) if (now - tick is >= 0 and < 3 && !_dust.Any(d => d.Position == at && d.Effect == effect)) _dust.Add(new(effect, (uint)(tick * 7 + at.X * 13 + at.Z * 5), at, sight.Seconds)); foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
+        for (int i = _puffs.Count - 1; i >= 0; i--) { var (effect, at, tick) = _puffs[i]; float age = now - tick; if (age < 0) continue; if (age < 200) _dust.Add(new(effect, (uint)(tick * 7 + at.X * 13 + at.Z * 5), at, sight.Seconds - age / 60)); _puffs.RemoveAt(i); } foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
     }
     // A strap from the flywheel to the shaft of the table, that whips a little.
     private static readonly Mesh Strap = new Maker().Beam(Finish.Leather, new(-.5f, 0, 0), new(.5f, 0, 0), .055f, .006f, Leather * .8f).Done(false, false)[0].Mesh; private static Mesh? _strap;

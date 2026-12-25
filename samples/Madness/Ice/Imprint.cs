@@ -19,7 +19,7 @@ internal sealed class Imprint(Slates slates) : Handwork(slates.At + new Vector3(
     /// <summary>How flat the sun goes over the stone: 0 is along it.</summary>
     public float Graze { get; private set; } = 1;
     private Vector2 _glove = new(-.08f, .10f), _pace; private int _since, _seen; private float _spin, _rub, _down;
-    protected override float Near => .60f; protected override float Bows => .62f; protected override float Reach => .16f;
+    protected override Vector3? Over => slates.At + new Vector3(0, .60f, .40f); protected override float Reach => .16f;
 
     private void Go(Step to) { Now = to; _since = 0; }
     protected override void Work(World world, in PlayerCommand command)
@@ -31,7 +31,7 @@ internal sealed class Imprint(Slates slates) : Handwork(slates.At + new Vector3(
             case Step.Wipe:
                 var go = moves * .62f + new Vector2((float)command.MoveX, -(float)command.MoveY) * .007f; float far = MathF.Sqrt(go.X * go.X + go.Y * go.Y); if (far > .035f) go *= .035f / far; _pace += (go - _pace) * .45f; _glove += _pace; _glove = new(Math.Clamp(_glove.X, -.32f, .36f), Math.Clamp(_glove.Y, -.22f, .24f)); _down += ((press ? 1 : 0) - _down) * .3f;
                 float speed = MathF.Min(1, MathF.Sqrt(_pace.X * _pace.X + _pace.Y * _pace.Y) / .010f); if (press && speed > .08f) { _rub += slates.Wipe(_glove, speed) * .05f + speed * .035f; if (_rub > 1) { _rub = 0; world.Say("rub", slates.On(_glove), Vector3.UnitY, .35f + .4f * speed, "hero", "stone"); } }
-                float left = slates.Left().Much; Share = .4f * Math.Clamp((1 - left) / .74f, 0, 1); if (left < .26f) Go(Step.Fit); break;
+                float left = slates.Left().Much; Share = .4f * Math.Clamp((1 - left) / .78f, 0, 1); if (left < .22f) Go(Step.Fit); break;
             case Step.Fit:
                 var push = moves * .34f + new Vector2(0, -(float)command.MoveY) * .0016f; float size = MathF.Sqrt(push.X * push.X + push.Y * push.Y); if (size > .012f) push *= .012f / size; _spin += ((float)command.MoveX * .022f - _spin) * .2f; float gap = Rest(), turn = MathF.Abs(slates.Spin);
                 // Close to its place the stone finds its own way: the broken edges take hold of each other.
@@ -49,6 +49,8 @@ internal sealed class Imprint(Slates slates) : Handwork(slates.At + new Vector3(
     private Vector2 Heart() => Slates.Heart + slates.Off;
     protected override void Arms(World world, Limbs limbs)
     {
+        // At the end the hands let go, and he looks up at the man beside him.
+        if (Share >= 1) { var hero = world.Hero; hero.Pitch += (-.16 - hero.Pitch) * .14; hero.Yaw += (-.42 - hero.Yaw) * .09; return; }
         if (Age < 12) return; var up = slates.Up; Vector3 L(float x, float z, float h = Slates.Thick) => slates.On(new(x, z), h);
         switch (Now)
         {

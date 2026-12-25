@@ -46,7 +46,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
     public float Share { get; private set; } public float Bind { get; private set; } public float Weight { get; private set; }
     /// <summary>How often the engine stopped, and whether the bit fell through.</summary>
     public int Stalls { get; private set; } public bool Fell => Now == Phase.Through; public bool Sings => Bind > .45f;
-    private int _tick, _in, _turns, _wait; private Vector3 _from; private float _give;
+    private int _tick, _in, _turns, _wait; private Vector3 _from; private float _give; private double _low;
 
     /// <summary>How much weight the ice takes at a depth before the bit binds.</summary>
     public static float Takes(int rod, float share) => rod switch { 0 => South.Smooth(.52f, .58f, share) * South.Smooth(.80f, .74f, share) is var a ? .96f - .42f * a : 1, 1 => .84f - .48f * MathF.Max(South.Smooth(.22f, .27f, share) * South.Smooth(.42f, .37f, share), South.Smooth(.60f, .65f, share) * South.Smooth(.84f, .79f, share)), _ => .50f - .24f * South.Smooth(.34f, .40f, share) * South.Smooth(.62f, .56f, share) };
@@ -57,7 +57,9 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
 
     public override void Tick(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; const float dt = World.Dt; _tick++; _in++; float come = Math.Clamp(_tick / 40f, 0, 1); come = come * come * (3 - 2 * come); Turn(world, command, 0, 1.0f, 0, 1.7f); if (_tick < 40 && !command.AbsoluteLook) { double off = -hero.Yaw; off -= Math.Round(off / Math.Tau) * Math.Tau; hero.Yaw += off * .12; hero.Pitch += (-.22 - hero.Pitch) * .08; }
+        var hero = world.Hero; const float dt = World.Dt; _tick++; _in++; float come = Math.Clamp(_tick / 40f, 0, 1); come = come * come * (3 - 2 * come); Turn(world, command, -1.35f, 1.0f, 0, 1.7f); if (_tick < 40 && !command.AbsoluteLook) { double off = -hero.Yaw; off -= Math.Round(off / Math.Tau) * Math.Tau; hero.Yaw += off * .12; hero.Pitch += (-.22 - hero.Pitch) * .08; }
+        // The eyes follow the bar down, to where the rod goes into the ice. Whoever looks elsewhere keeps his own way.
+        double low = Now is Phase.Take or Phase.Screw ? -.42 : Now == Phase.Through ? -.75 : -.62 - .34 * Math.Clamp((Derrick.Top - rig.Yoke) / Derrick.Rod, 0, 1); if (_tick == 1) _low = -.22; double was = _low; _low += (low - _low) * .05; if (!command.AbsoluteLook) hero.Pitch += _low - was;
         var bar = rig.At(0, rig.Yoke, 0); bool fire = (command.Held & PlayerButtons.Fire) != 0 && _tick > 34, lift = (command.Held & PlayerButtons.Aim) != 0, use = (command.Pressed & PlayerButtons.Interact) != 0; float want = lift ? -.6f : fire ? 1 : .20f; if (_wait > 0) _wait--;
         switch (Now)
         {
@@ -106,7 +108,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
     }
     public override PlayerCommand Guide(World world)
     {
-        var look = Walk.Toward(world, rig.At(0, MathF.Max(.5f, rig.Yoke - .35f), 0)); if (_tick < 40) return look; return Now switch { Phase.Down => look with { Held = Bind > .35f ? PlayerButtons.Aim : Weight < Takes(Rod, Share + .03f) - .10f ? PlayerButtons.Fire : 0 }, Phase.Stuck => look with { Held = PlayerButtons.Aim }, Phase.Take or Phase.Screw => look with { Pressed = _tick % 12 == 0 ? PlayerButtons.Interact : 0 }, _ => look };
+        var look = Walk.Toward(world, rig.At(0, .25f, .05f)); if (_tick < 40) return look; return Now switch { Phase.Down => look with { Held = Bind > .35f ? PlayerButtons.Aim : Weight < Takes(Rod, Share + .03f) - .10f ? PlayerButtons.Fire : 0 }, Phase.Stuck => look with { Held = PlayerButtons.Aim }, Phase.Take or Phase.Screw => look with { Pressed = _tick % 12 == 0 ? PlayerButtons.Interact : 0 }, _ => look };
     }
 }
 
@@ -139,13 +141,15 @@ internal sealed class Lower(Derrick rig, float deep = 7) : Handwork(rig.At(0, .1
         bool lets = Held(command, PlayerButtons.Interact); Runs = Math.Clamp(Runs + (lets ? .95f : -2.6f) * World.Dt, 0, 2.4f); Out += Runs * World.Dt; if (Runs > .1f && Age % Math.Max(5, (int)(16 - 5 * Runs)) == 0) world.Say("rope", At, -Vector3.UnitY, .15f + .25f * Runs, "hero", "wire"); if (Runs > 1.7f && _hard == 0) { _hard = 90; Flaw(world, "knock", rig.At(0, -.4f, 0)); world.Say("rubble", rig.At(0, -1, 0), Vector3.UnitY, .5f, "charge", "ice"); } if (_hard > 0) _hard--;
         if (Out >= deep) { if (Runs > .75f) { Flaw(world, "thud", rig.At(0, -1, 0)); foreach (var man in world.Beings.OfType<Person>()) man.Act("flinch"); } else world.Say("land", rig.At(0, -1, 0), Vector3.UnitY, .3f, "charge", "ice"); Runs = 0; Share = 1; } else Share = MathF.Min(.99f, Out / deep);
     }
-    protected override void Arms(World world, Limbs limbs) { float y = .34f + .05f * MathF.Sin(Out * 9); limbs.GripWorld(world, false, rig.At(.02f, y, .03f), Vector3.UnitY, new(.7f, 0, .7f), Runs > .05f ? "loose" : "stick", 5); limbs.GripWorld(world, true, rig.At(-.10f, y + .22f, .16f), new(.3f, 1, .4f), new(-.7f, 0, .7f), "stick", 5); }
+    protected override void Arms(World world, Limbs limbs) { float y = .05f * MathF.Sin(Out * 9); limbs.GripWorld(world, false, Low(y), Vector3.UnitY, new(.7f, 0, .7f), Runs > .05f ? "loose" : "stick", 5); limbs.GripWorld(world, true, Up(y), new(.3f, 1, .4f), new(-.7f, 0, .7f), "stick", 5); }
+    // Both hands are on this side of the bore, so that one sees where the wire goes.
+    private Vector3 Low(float y) => rig.At(.07f, .40f + y, .30f); private Vector3 Up(float y) => rig.At(-.12f, .52f + y, .40f);
     private static readonly Mesh Rag = Solid.RoundedBox(new(.05f, .035f, .012f), .004f, 2).With(new PbrMaterial(new(.55f, .04f, .03f, 1), 0, .9f));
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        base.Draw(scene, world, sight); float y = .34f + .05f * MathF.Sin(Out * 9); Cord.Draw(scene, [rig.At(0, .05f, 0), rig.At(.02f, y, .03f), rig.At(-.10f, y + .22f, .16f), rig.At(-.30f, .30f, .42f), rig.At(-.45f, .06f, .60f)], .0045f, -Out);
+        base.Draw(scene, world, sight); float y = .05f * MathF.Sin(Out * 9); Cord.Draw(scene, [rig.At(0, .05f, 0), Low(y), Up(y), rig.At(-.34f, .34f, .46f), rig.At(-.48f, .06f, .52f)], .0045f, -Out);
         // The rag comes up from the coil, through both hands, and is at the mouth when the charge is on the ground.
-        float left = deep - Out; if (left is > -.05f and < 1.1f) { var at = left > .62f ? Vector3.Lerp(rig.At(-.10f, y + .22f, .16f), rig.At(-.45f, .06f, .60f), (left - .62f) / .48f) : Vector3.Lerp(rig.At(0, .07f, 0), rig.At(-.10f, y + .22f, .16f), MathF.Max(0, left) / .62f); scene.Batches.Add(new(Rag, [new(Matrix4x4.CreateRotationY(Out * 3) * Matrix4x4.CreateTranslation(at), Vector4.One)]) { Id = "work" }); }
+        float left = deep - Out; if (left is > -.05f and < 1.1f) { var at = left > .62f ? Vector3.Lerp(Up(y), rig.At(-.45f, .06f, .60f), (left - .62f) / .48f) : Vector3.Lerp(rig.At(0, .07f, 0), Up(y), MathF.Max(0, left) / .62f); scene.Batches.Add(new(Rag, [new(Matrix4x4.CreateRotationY(Out * 3) * Matrix4x4.CreateTranslation(at), Vector4.One)]) { Id = "work" }); }
         if (Out < .5f) for (int i = 0; i < 3; i++) { var (s, c) = SinCos(i * Math.Tau / 3); Bar(scene, Stick, rig.At((float)s * .019f, .12f - Out, (float)c * .019f), rig.At((float)s * .019f, .34f - Out, (float)c * .019f), .016f); }
     }
     private static readonly Mesh Stick = Solid.Cylinder(1, 1, 14).With(new PbrMaterial(new(.45f, .16f, .09f, 1), 0, .8f));

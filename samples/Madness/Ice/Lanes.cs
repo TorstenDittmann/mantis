@@ -17,15 +17,15 @@ internal static class Lanes
     public static readonly Vector2 Birth = new(35, -312);
     public static readonly Arm[] All =
     [
-        new("in", 4.6f, true, new(12, -112), new(13, -138), new(8, -166)),
-        new("west-1", 3.7f, true, new(8, -166), new(-12, -182), new(-23, -206), new(-19, -232), new(3, -256)),
-        new("east-1", 3.3f, false, new(8, -166), new(27, -180), new(36, -204), new(27, -234), new(3, -256)),
-        new("east-2", 4.0f, true, new(3, -256), new(24, -270), new(35, -294), new(35, -326), new(25, -350), new(6, -364)),
-        new("across", 3.0f, false, new(33, -297), new(10, -311), new(-20, -304)),
-        new("west-2", 3.4f, false, new(3, -256), new(-15, -276), new(-23, -304), new(-17, -338), new(6, -364)),
-        new("west-3", 3.6f, true, new(6, -364), new(-14, -380), new(-19, -404), new(-6, -428), new(14, -446)),
-        new("east-3", 3.3f, false, new(6, -364), new(26, -382), new(31, -408), new(24, -432), new(14, -446)),
-        new("out", 4.6f, true, new(14, -446), new(20, -466), new(28, -486)),
+        new("in", 5.2f, true, new(12, -112), new(13, -138), new(8, -166)),
+        new("west-1", 4.3f, true, new(8, -166), new(-12, -182), new(-23, -206), new(-19, -232), new(3, -256)),
+        new("east-1", 3.9f, false, new(8, -166), new(27, -180), new(36, -204), new(27, -234), new(3, -256)),
+        new("east-2", 4.6f, true, new(3, -256), new(24, -270), new(35, -294), new(35, -326), new(25, -350), new(6, -364)),
+        new("across", 3.6f, false, new(33, -297), new(10, -311), new(-20, -304)),
+        new("west-2", 4.0f, false, new(3, -256), new(-15, -276), new(-23, -304), new(-17, -338), new(6, -364)),
+        new("west-3", 4.2f, true, new(6, -364), new(-14, -380), new(-19, -404), new(-6, -428), new(14, -446)),
+        new("east-3", 3.9f, false, new(6, -364), new(26, -382), new(31, -408), new(24, -432), new(14, -446)),
+        new("out", 5.2f, true, new(14, -446), new(20, -466), new(28, -486)),
     ];
 
     /// <summary>The nearest arm: metres to its rim, less than nothing inside it, how far along it in points, and which one.</summary>

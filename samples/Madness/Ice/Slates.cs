@@ -27,10 +27,20 @@ internal sealed class Slates : Place
     {
         At = Upland.Way(Middle.X, Middle.Y) + new Vector3(0, High, 0); (Lean, Off, Spin) = (default, Apart, Turned); Array.Fill(_dust, 1); _dirty = true;
         level.Solid([RigidShape.Box(new(.47f, .37f, .36f))], At - new Vector3(0, .40f, 0), null, Stuff.Wood);
-        _heaps = new Rubble().Heap(On(5.2f, -6.5f), 3.4f, 1.5f, 70, 1.0f, 3).Heap(On(-3.8f, -8.2f), 2.6f, 1.0f, 46, .8f, 5).Heap(On(9.6f, -1.5f), 1.9f, .7f, 30, .6f, 8).Scatter(On(-7, -5), On(8, -3), 3.5f, 90, .30f, 4).Scatter(On(-2.6f, 1.2f), On(3.4f, .6f), 2.2f, 40, .16f, 6); _heaps.Lay(level);
+        // Slate splits into plates. They lie on each other as they slid, the large ones at the foot, and some stand.
+        _plates.Clear(); _batches = null; int n = 0; foreach (var (x, z, wide, high, many) in (ReadOnlySpan<(float, float, float, float, int)>)[(4.6f, -5.2f, 2.9f, 1.25f, 210), (-4.2f, -6.8f, 2.3f, .95f, 150), (9.4f, -2.0f, 1.7f, .6f, 90), (-.6f, -9.6f, 2.0f, .7f, 90)])
+        {
+            var foot = On(x, z); for (int i = 0; i < many; i++)
+            {
+                float H(int k) => SeededNoise.At(n, k, 0, 941); n++; float share = (i + .5f) / many, r = MathF.Sqrt(share) * wide * (.92f + .25f * H(1)); var (s, c) = SinCos(i * 2.39996323 + x); float size = .28f + .62f * H(2) * H(2) + .35f * share * H(3), rise = high * MathF.Pow(MathF.Max(0, 1 - r / wide), .85f), slope = MathF.Atan2(high, wide) * (r < wide ? 1 : .2f); bool stands = H(4) < .05f;
+                var turn = Mul(Turn(Vector3.UnitY, MathF.Atan2((float)s, (float)c) + 1.2f * (H(5) - .5f)), Mul(Turn(Vector3.UnitX, stands ? 1.1f + .4f * H(6) : slope + .55f * (H(6) - .5f)), Turn(Vector3.UnitY, H(7) * 6.28f))); _plates.Add(((int)(H(8) * 9) % 9, foot + new Vector3((float)s * r, rise * (.72f + .35f * H(9)) + (stands ? size * .25f : .03f), (float)c * r), turn, new(size, size * (.09f + .13f * H(10)), size * (.65f + .4f * H(11))), .75f + .5f * H(12)));
+            }
+            var hull = new List<Vector3>(); for (int k = 0; k < 9; k++) { var (s, c) = SinCos(k * Math.Tau / 9); hull.Add(new((float)s * wide * .92f, -.1f, (float)c * wide * .92f)); hull.Add(new((float)s * wide * .30f, high * .74f + .01f * k, (float)c * wide * .30f)); } level.Solid([RigidShape.Convex(ConvexHull.FromPoints([.. hull]))], foot, null, Stuff.Rock);
+        }
+        for (int i = 0; i < 60; i++) { float H(int k) => SeededNoise.At(i, k, 1, 942); float size = .05f + .16f * H(1) * H(1); _plates.Add(((int)(H(2) * 9) % 9, On(-6 + 13 * H(3), -7.5f + 8.5f * H(4)) + new Vector3(0, size * .05f, 0), Mul(Turn(Vector3.UnitX, .3f * (H(5) - .5f)), Turn(Vector3.UnitY, H(6) * 6)), new(size, size * .16f, size * .8f), .7f + .5f * H(7))); }
         Vector3 On(float x, float z) => Upland.Way(Middle.X + x, Middle.Y + z);
     }
-    private Rubble _heaps = new(); private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    private readonly List<(int Kind, Vector3 At, Quaternion Turn, Vector3 Size, float Tone)> _plates = []; private Batch[]? _batches; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
     // ---- The plate
 
@@ -46,19 +56,19 @@ internal sealed class Slates : Place
     public static (float In, float Rib) Print(float x, float z)
     {
         // It opens like a fan away from the one who looks at it. Every rib runs out into a blunt point.
-        float bend = .012f * MathF.Sin(z * 14), v = (.158f - z) / .316f, half = .026f + .148f * MathF.Pow(Math.Clamp(v, 0, 1), .92f), u = (x - bend) / half, wave = MathF.Cos(u * MathF.PI * 5), end = 1.0f - .075f * (.5f - .5f * wave) - .10f * u * u;
+        (x, z) = (x / 1.13f, z / 1.10f); float bend = .012f * MathF.Sin(z * 14), v = (.158f - z) / .316f, half = .026f + .148f * MathF.Pow(Math.Clamp(v, 0, 1), .92f), u = (x - bend) / half, wave = MathF.Cos(u * MathF.PI * 5), end = 1.0f - .075f * (.5f - .5f * wave) - .10f * u * u;
         float inside = Smooth(1.06f, .93f, MathF.Abs(u)) * Smooth(end + .02f, end - .045f, v) * Smooth(-.02f, .05f, v); return (inside, (.5f + .5f * wave) * (.55f + .45f * Smooth(0, .4f, v)));
     }
     /// <summary>Height of the stone over the tray.</summary>
     public static float Stone(float x, float z)
     {
         var p = new Vector2(x, z); float bed = SeededNoise.Fractal(p * 7, 3, 933), step = .0022f * Smooth(.04f, .07f, SeededNoise.Fractal(p * 5 + new Vector2(3, 9), 3, 934)); var (inside, rib) = Print(x, z); float lip = inside * (1 - inside) * 4;
-        return Thick + .0022f * bed + step * (1 - inside) + .0006f * SeededNoise.Fractal(p * 90, 2, 935) - inside * (.0125f - .0078f * rib) + .0028f * lip;
+        return Thick + .0022f * bed + step * (1 - inside) + .0006f * SeededNoise.Fractal(p * 90, 2, 935) - inside * (.0165f - .0100f * rib) + .0028f * lip;
     }
     private const int Across = 120, Out = 120, DustA = 52, DustR = 46;
     private static Mesh Piece(int piece, ShaderMaterial look)
     {
-        var points = new List<Vertex>(); var corners = new List<uint>(); Vector3 P(int i, int j) { float o = MathF.Max(.004f, j / (float)Out); var p = Point(piece, i / (float)Across, o); float edge = MathF.Min(1 - o, .02f) / .02f, chip = SeededNoise.At(i / 5, piece, j > Out - 3 ? 1 : 0, 936); return new(p.X, Stone(p.X, p.Y) - (1 - edge) * (.003f + .010f * chip * chip), p.Y); }
+        var points = new List<Vertex>(); var corners = new List<uint>(); Vector3 P(int i, int j) { float o = MathF.Max(.004f, j / (float)Out); var p = Point(piece, i / (float)Across, o); float edge = MathF.Min(1 - o, .02f) / .02f, chip = .5f + .5f * SeededNoise.Fractal(p * 34, 3, 936); return new(p.X, Stone(p.X, p.Y) - (1 - edge) * (.0015f + .0075f * chip * chip), p.Y); }
         var at = new Vector3[(Across + 1) * (Out + 1)]; for (int j = 0; j <= Out; j++) for (int i = 0; i <= Across; i++) at[j * (Across + 1) + i] = P(i, j);
         for (int j = 0; j <= Out; j++) for (int i = 0; i <= Across; i++)
         {
@@ -99,7 +109,7 @@ internal sealed class Slates : Place
     /// <summary>How much dust still lies on the print, from 1 to 0, and a place where there is much of it.</summary>
     public (float Much, Vector2 Where) Left()
     {
-        Beds(); float sum = 0, all = 0, most = 0; Vector2 where = default; for (int n = 0; n < _dust.Length; n++) { float x = _bed![n].X, z = _bed[n].Z; float inside = Print(x, z).In; if (inside < .3f) continue; all++; sum += _dust[n]; if (_dust[n] > most + .1f) { most = _dust[n]; where = n >= Index(2, 0, 0) ? Lies(new(x, z)) : new(x, z); } } return (sum / MathF.Max(1, all), where);
+        Beds(); float sum = 0, all = 0, most = 0; Vector2 where = default; for (int n = 0; n < _dust.Length; n++) { float x = _bed![n].X, z = _bed[n].Z; float inside = Print(x, z).In; if (inside < .3f) continue; float area = n / (DustA + 1) % (DustR + 1) / (float)DustR; all += area; sum += _dust[n] * area; if (_dust[n] * (.4f + area) > most + .1f) { most = _dust[n] * (.4f + area); where = n >= Index(2, 0, 0) ? Lies(new(x, z)) : new(x, z); } } return (sum / MathF.Max(.01f, all), where);
     }
     /// <summary>Where a point of the third piece lies now.</summary>
     public Vector2 Lies(Vector2 p) { var (s, c) = SinCos(Spin); var d = p - Heart; return Heart + Off + new Vector2((float)(c * d.X + s * d.Y), (float)(-s * d.X + c * d.Y)); }
@@ -134,7 +144,7 @@ internal sealed class Slates : Place
     private readonly Standing _still = new(); private (Finish, Mesh)[] _tray = []; private readonly Mesh?[] _piece = new Mesh?[3]; private Vector2 _wasLean, _wasOff; private float _wasSpin;
     public override IEnumerable<float> Load(World world)
     {
-        if (_tray.Length > 0) yield break; _tray = TrayShape().Done(false); yield return .1f; int n = 0; foreach (var maker in Around(At)) { yield return .12f + .06f * n; _still.Add($"lake-{n++}", maker, false); yield return .15f + .06f * n; } Beds(); yield return .4f; var look = Matter.Of("slate", new Wear(.35f, .45f) { Relief = .8f }, .42f); for (int k = 0; k < 3; k++) { _piece[k] = Piece(k, look); yield return .5f + .15f * k; } yield return 1;
+        if (_tray.Length > 0) yield break; _tray = TrayShape().Done(false); yield return .1f; int n = 0; foreach (var maker in Around(At)) { yield return .12f + .06f * n; _still.Add($"lake-{n++}", maker, false); yield return .15f + .06f * n; } Beds(); yield return .4f; var look = Matter.Of("slate", new Wear(.35f, .45f) { Relief = .8f }, .42f); for (int k = 0; k < 3; k++) { _piece[k] = Piece(k, look); yield return .5f + .15f * k; } for (int k = 0; k < 3; k++) _veil[k] = Veil(k); yield return 1;
     }
     public override void Tick(World world) { (_wasLean, _wasOff, _wasSpin) = (Lean, Off, Spin); if (_piece[2] != null && (_dirty && world.Tick % 3 == 0 || _veil[0] == null)) { _dirty = false; for (int k = 0; k < 3; k++) _veil[k] = Veil(k); } }
     /// <summary>The way up on the tray.</summary>
@@ -144,7 +154,7 @@ internal sealed class Slates : Place
     public Vector3 On(Vector2 at, float up = Thick) => At + Rotate(new(at.X, up, at.Y), Turn_);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_piece[2] == null || Vector3.Distance(sight.Eye, At) > 220) return; _heaps.Draw(scene, () => Matter.Round("slate", new Wear(.5f, .4f) { Snow = .32f, Hard = .4f }, .9f)); _still.AppendTo(scene); var lean = Vector2.Lerp(_wasLean, Lean, sight.Blend); var tray = Matrix4x4.CreateRotationZ(lean.Y) * Matrix4x4.CreateRotationX(lean.X) * Matrix4x4.CreateTranslation(At);
+        if (_piece[2] == null || Vector3.Distance(sight.Eye, At) > 220) return; if (_batches == null) { var stone = Matter.Round("slate", new Wear(.45f, .5f) { Snow = .22f, Hard = .4f }, .8f); _batches = [.. _plates.GroupBy(p => p.Kind).Select(g => new Batch(Rubble.Bare(g.Key, stone), [.. g.Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(p.Turn) * Matrix4x4.CreateTranslation(p.At), new(new Vector3(1.25f * p.Tone), 1)))]) { StaticTransforms = true, Id = "slate-heap" })]; } foreach (var batch in _batches) scene.Batches.Add(batch); _still.AppendTo(scene); var lean = Vector2.Lerp(_wasLean, Lean, sight.Blend); var tray = Matrix4x4.CreateRotationZ(lean.Y) * Matrix4x4.CreateRotationX(lean.X) * Matrix4x4.CreateTranslation(At);
         foreach (var (finish, mesh) in _tray) scene.Batches.Add(new(mesh, [new(tray, Vector4.One)]) { Id = $"tray-{finish}" }); if (Vector3.Distance(sight.Eye, At) > 40) return; var off = Heart + Vector2.Lerp(_wasOff, Off, sight.Blend); var third = Matrix4x4.CreateTranslation(-Heart.X, 0, -Heart.Y) * Matrix4x4.CreateRotationY(float.Lerp(_wasSpin, Spin, sight.Blend)) * Matrix4x4.CreateTranslation(off.X, 0, off.Y) * tray;
         for (int k = 0; k < 3; k++) { var at = k == 2 ? third : tray; scene.Batches.Add(new(_piece[k]!, [new(at, Vector4.One)]) { Id = $"slate-{k}" }); if (_veil[k] is { } veil) scene.Batches.Add(new(veil, [new(at, new(0, 0, 0, 1))]) { Id = $"slate-dust-{k}" }); }
     }

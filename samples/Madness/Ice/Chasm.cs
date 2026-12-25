@@ -226,6 +226,6 @@ internal sealed class Chasm : Place
         // Down there the day is a strip far above. It gives everybody a soft shadow under the feet.
         float under = Smooth(3, 11, Upland.High - sight.Eye.Y); if (under > 0) { float x = Math.Clamp(sight.Eye.X + 2.6f, 35, 43.5f); sight.Lights.Add(LocalLight.Point(new(x, Upland.High - 5.2f, Upland.Middle(x) + .4f), new Vector3(.62f, .82f, 1) * (Daylight * under), 19) with { Shadows = true, Specular = .5f }); }
         if (Line is { } end) { var knot = Knot; Cord.Draw(scene, [Upland.Way(RopeX - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0), end], .0085f, end.Y); }
-        foreach (var (effect, at, tick) in _puffs) if (now - tick is >= 0 and < 3 && !_dust.Any(d => d.Position == at)) _dust.Add(new(effect, (uint)(tick + at.X * 7), at, sight.Seconds)); foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
+        for (int i = _puffs.Count - 1; i >= 0; i--) { var (effect, at, tick) = _puffs[i]; float age = now - tick; if (age < 0) continue; if (age < 200) _dust.Add(new(effect, (uint)(tick + at.X * 7), at, sight.Seconds - age / 60)); _puffs.RemoveAt(i); } foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
     }
 }

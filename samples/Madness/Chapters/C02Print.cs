@@ -8,7 +8,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     public override Air Air => new() { SunHeight = 24, SunWay = 20, Wind = new(5, 1), Drift = .25f, Cold = -22 };
 
     private static readonly Vector3 Crack = new(30, 0, -520), Pit = new(60, 0, -900);
-    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new(); private readonly Slates _slates = new(); private readonly Pressure _ridges = new();
+    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new(); private readonly Slates _slates = new(); private readonly Pressure _ridges = new(); private readonly Station _base = new();
 
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
@@ -19,12 +19,11 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         new("chasm", Upland.Way(36.6f, -512.6f), 0, Below, "print.up"),
         new("slab", Upland.Way(54, -876), 0, Slab, "print.found"),
     ];
-    public override string[] Packs => ["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("slate"), .. CampLook.Packs];
+    public override string[] Packs => [.. ((string[])["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("slate"), .. CampLook.Packs, .. Cockpit.Packs]).Distinct()];
     public override Place[] Places() => [new Rough((world, level) =>
     {
         level.Land(Upland.Height, new(20, -450), 640, 2);
-        level.Stub(level.On(-12, 6) - new Vector3(3, .5f, 2), level.On(-12, 6) + new Vector3(3, 2.4f, 2), Stuff.Cloth);
-    }), _chasm, _rig, _ridges, _slates, new Menagerie("dog")];
+    }), _chasm, _rig, _base, _ridges, _slates, new Menagerie("dog")];
     public override void Set(World world)
     {
         _gave = false; world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));
@@ -47,12 +46,15 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         // The charge, the wire, the plunger.
         w.Speak(Lines02.Charge); w.Be(new Lower(rig)); yield return Then(w.Walking(), () => Pipes()); rig.Wire.Add(rig.At(0, .04f, 0)); rig.Wire.Add(rig.At(.2f, .03f, .5f)); var box = Upland.Way(Derrick.Plunger.X, Derrick.Plunger.Y); w.Aim("Lay the wire to the plunger", box + new Vector3(0, .4f, .7f)); pab.Go(2.4f, box + new Vector3(-1.2f, 0, .4f));
         // Atwood brings the cores behind the wall of snow, and he does not hurry for anybody.
-        rig.Cores = null; atw.Go(1.0f, rig.At(3.2f, 0, 1.2f), rig.At(6.5f, 0, 9), box + new Vector3(3.2f, 0, -2.4f), box + new Vector3(1.6f, 0, .8f)); yield return Then(() => w.Hero.Flat(box) < 1.5f, () => { Pipes(); rig.End = Hand(w); }); rig.End = box + new Vector3(.12f, .22f, .1f);
-        w.Level.Add(new("plunger", box + new Vector3(0, .55f, 0), "Push the plunger") { Hold = .7f, Grip = "pull" }); w.Aim("Look whether they are all behind the wall", handle: "plunger"); yield return Then(() => w.Level.Handle("plunger") is { Used: true }, () => { Pipes(); rig.Plunge = MathF.Max(rig.Plunge, 0); });
-        bool safe = atw.Feet.Z > box.Z - 1.2f; w.Speak(Lines02.Blast); int down = w.Tick; yield return () => { rig.Plunge = MathF.Min(1, (w.Tick - down) / 9f); return w.Tick - down > 16; }; rig.Blast(w); w.Hero.Feel.Push(new(0, -.05f, .05f), new(.05f, .02f, .03f)); w.Hero.Stumble(.9f, .8f); w.Rest(); if (!safe) { w.Know("print.careless"); w.Facts.Remove("print.cores"); atw.Act("hurt"); }
+        rig.Cores = null; atw.Go(1.0f, rig.At(3.2f, 0, 1.2f), rig.At(6.5f, 0, 9), box + new Vector3(3.2f, 0, -2.4f), box + new Vector3(1.6f, 0, .8f)); yield return Then(() => w.Hero.Flat(box) < 1.5f, () => { Pipes(); rig.End = Hand(w); }); rig.End = rig.Pusher + new Vector3(.12f, -.36f, .1f);
+        w.Level.Add(new("plunger", rig.Pusher, "Push the plunger") { Hold = .7f, Grip = "pull" }); w.Aim("Look whether they are all behind the wall", handle: "plunger"); yield return Then(() => w.Level.Handle("plunger") is { Used: true }, () => { Pipes(); rig.Plunge = MathF.Max(rig.Plunge, 0); });
+        bool safe = atw.Feet.Z > box.Z - 1.2f; w.Speak(Lines02.Blast); int down = w.Tick; w.Aim("Keep your head down", box + new Vector3(0, .4f, .7f));
+        // The eyes go to the hole by themselves. The fuse takes as long as one needs to hope that it has gone out.
+        yield return () => { int t = w.Tick - down; rig.Plunge = MathF.Min(1, t / 9f); Look(rig.At(0, 2.2f, 0), t < 62 ? .10 : 0); return t > 66; }; rig.Blast(w); w.Hero.Feel.Push(new(0, -.05f, .05f), new(.05f, .02f, .03f)); w.Hero.Stumble(.9f, .8f); w.Rest(); if (!safe) { w.Know("print.careless"); w.Facts.Remove("print.cores"); atw.Act("hurt"); }
 
         // Blocks come down for a while. Then the hole takes up its note again, deeper than before.
-        int blown = w.Tick; yield return () => { float t = (w.Tick - blown) / 60f; if (t is > 1.1f and < 4 && w.Tick % 13 == 0) w.Say("thud", rig.At(6 * MathF.Sin(w.Tick), 0, 6 * MathF.Cos(w.Tick)), Vector3.UnitY, .7f, "ice"); if (t > 6 && w.Tick % 6 == 0) w.Say("pipe", rig.Hole, Vector3.UnitY, .05f * MathF.Min(1, (t - 6) / 3), "bore"); if (!safe && t is > 5 and < 5.03f) atw.Act(null); return t > 10; };
+        int blown = w.Tick; yield return () => { float t = (w.Tick - blown) / 60f; if (t < .8f) Look(rig.At(0, 5 + 14 * t, 0), .05); if (t is > 1.1f and < 4 && w.Tick % 13 == 0) w.Say("thud", rig.At(6 * MathF.Sin(w.Tick), 0, 6 * MathF.Cos(w.Tick)), Vector3.UnitY, .7f, "ice"); if (t > 6 && w.Tick % 6 == 0) w.Say("pipe", rig.Hole, Vector3.UnitY, .05f * MathF.Min(1, (t - 6) / 3), "bore"); if (!safe && t is > 5 and < 5.03f) atw.Act(null); return t > 10; };
+        void Look(Vector3 at, double quick) { var hero = w.Hero; var way = at - hero.Eye; double yaw = Math.Atan2(way.X, -way.Z) - hero.Yaw, pitch = Math.Atan2(way.Y, Math.Sqrt(way.X * way.X + way.Z * way.Z)); yaw -= Math.Round(yaw / Math.Tau) * Math.Tau; hero.Yaw += yaw * quick; hero.Pitch += (pitch - hero.Pitch) * quick; }
     }
     private static Vector3 Hand(World w) { var hero = w.Hero; return hero.Eye + Exact.Direction(hero.Yaw, 0) * .25f + new Vector3(0, -.75f, 0); }
     // Something that goes on while a condition is waited for.
@@ -143,10 +145,10 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     /// <summary>The quiet end. Lake has not said a word since noon. Three pieces of slate lie on a tray, and what is in them only shows when the light goes flat over it.</summary>
     private IEnumerable<Func<bool>> Slab(World w)
     {
-        _slates.Lay(w, w.Level); var at = _slates.At - new Vector3(0, Slates.High, 0); var lake = w.Find<Person>("lake")!; var atwood = w.Find<Person>("atwood")!; lake.Put(at + new Vector3(-.98f, 0, -.22f), 1.75f); atwood.Put(at + new Vector3(-3.6f, 0, 6.4f), .5f); if (w.Find<Person>("pabodie") is { } pab) { pab.Put(at + new Vector3(-6.5f, 0, 14), .4f); pab.Go(1.3f, at + new Vector3(-1.9f, 0, 3.2f)); }
-        w.Play("", 0); w.Aim("Find Lake at his boring", at + new Vector3(0, .8f, .8f)); yield return () => w.Hero.Flat(at) < 17; w.Speak(Lines02.Lake); yield return w.Near(at + new Vector3(0, 0, .85f), 1.2f);
-        var work = new Imprint(_slates); w.Be(work); w.Aim("Wipe the slate clean"); yield return () => work.Now >= Imprint.Step.Fit; w.Speak(Lines02.Fits); w.Aim("Put the third piece to the others");
+        _slates.Lay(w, w.Level); var at = _slates.At - new Vector3(0, Slates.High, 0); var lake = w.Find<Person>("lake")!; var atwood = w.Find<Person>("atwood")!; lake.Put(at + new Vector3(-1.02f, 0, -.16f), 1.62f); lake.Act("kneel"); void Rests() => lake.Hold(w, _ => (_slates.On(new(-.50f, -.26f), .03f), _slates.On(new(-.50f, -.05f), .03f))); atwood.Put(at + new Vector3(-3.6f, 0, 6.4f), .5f); if (w.Find<Person>("pabodie") is { } pab) { pab.Put(at + new Vector3(-6.5f, 0, 14), .4f); pab.Go(1.3f, at + new Vector3(-1.9f, 0, 3.2f)); }
+        w.Play("", 0); w.Aim("Find Lake at his boring", at + new Vector3(0, .8f, .8f)); yield return Then(() => w.Hero.Flat(at) < 17, Rests); w.Speak(Lines02.Lake); yield return Then(w.Near(at + new Vector3(0, 0, .85f), 1.2f), Rests);
+        var work = new Imprint(_slates); w.Be(work); w.Aim("Wipe the slate clean"); yield return Then(() => work.Now >= Imprint.Step.Fit, Rests); w.Speak(Lines02.Fits); w.Aim("Put the third piece to the others");
         yield return () => work.Now >= Imprint.Step.Light; w.Speak(Lines02.Ripple); w.Aim("Tilt it against the light"); yield return () => work.Now >= Imprint.Step.Hand; w.Play("wrong", .5f); w.Speak(Lines02.Print, Lines02.InStep); w.Aim("Lay your hand into it");
-        yield return w.Walking(); atwood.Go(1.1f, at + new Vector3(1.2f, 0, 1.5f)); w.Aim(""); w.Speak(Lines02.West, Lines02.Doubt); w.Rest(); yield return w.Hush();
+        yield return w.Walking(); lake.Act(null); lake.Put(at + new Vector3(-1.02f, 0, -.16f), 1.9f); atwood.Go(1.1f, at + new Vector3(1.2f, 0, 1.5f)); w.Aim(""); w.Speak(Lines02.West, Lines02.Doubt); w.Rest(); yield return w.Hush();
     }
 }
