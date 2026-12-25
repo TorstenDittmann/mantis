@@ -25,14 +25,16 @@ internal static class Winter
             }
             for (uint k = 0; k + 1 < n; k++) for (uint i = 0; i < 3; i++) { uint q = start + k * 3 + i, r = start + k * 3 + (i + 1) % 3; Ix.AddRange([q, r, r + 3, q, r + 3, q + 3]); }
         }
-        public void Sheet(int a, int b, Func<float, float, Vector3> f, Func<float, float, Vector3> color, bool both = false, Func<float, float, bool>? keep = null)
+        public void Sheet(int a, int b, Func<float, float, Vector3> f, Func<float, float, Vector3> color, bool both = false, Func<float, float, bool>? keep = null, int inner = 1)
         {
-            for (int back = 0; back < (both ? 2 : 1); back++)
+            // Of the inner side one sees little, so it can be made of fewer pieces.
+            var fine = (a, b); for (int back = 0; back < (both ? 2 : 1); back++)
             {
+                (a, b) = back == 1 ? (Math.Max(6, fine.a / inner), Math.Max(4, fine.b / inner)) : fine;
                 uint start = (uint)At.Count; for (int j = 0; j <= b; j++) for (int i = 0; i <= a; i++)
                 {
                     float u = i / (float)a, v = j / (float)b, w = Math.Clamp(v, .004f, .996f); var n = Vector3.Cross(f(u + .004f, w) - f(u - .004f, w), f(u, w + .004f) - f(u, w - .004f)); n = n.LengthSquared() < 1e-16f ? Vector3.UnitY : Vector3.Normalize(n);
-                    At.Add(new(f(u, v) - (back == 1 ? n * .0015f : default), back == 1 ? -n : n, new(color(u, v) * (back == 1 ? .55f : 1), 1), new(u, v)));
+                    At.Add(new(f(u, v) - (back == 1 ? n * (inner > 1 ? .008f : .0015f) : default), back == 1 ? -n : n, new(color(u, v) * (back == 1 ? .55f : 1), 1), new(u, v)));
                 }
                 for (uint j = 0; j < b; j++) for (uint i = 0; i < a; i++) { if (keep != null && !keep((i + .5f) / a, (j + .5f) / b)) continue; uint q = start + j * (uint)(a + 1) + i, r = q + (uint)a + 1; Ix.AddRange(back == 1 ? [q, r + 1, q + 1, q, r, r + 1] : [q, q + 1, r + 1, q, r + 1, r]); }
             }
@@ -148,7 +150,7 @@ internal static class Winter
                 float a = Tau * u, x = Sin(a), z = Cos(a); float shaft = Math.Clamp((v - .42f) / .20f, 0, 1); shaft = shaft * shaft * (3 - 2 * shaft); float low = Min(1, v / .14f); low = Sqrt(low * (2 - low));
                 float y = -.055f + .200f * v; var sole = new Vector3(x * (.030f + .023f * low), y, .058f + z * (.105f + .032f * low) - (z > 0 ? .30f * Max(0, v - .14f) * z : 0)); var leg = new Vector3(x * .050f, y, -.008f + z * .056f); var p = Vector3.Lerp(sole, leg, shaft); if (level == 0) p += new Vector3(x, 0, z) * (.0022f * Sin(v * 26 * PI) * Sin(a * 18 + Floor(v * 26) * PI)); return joint + Vector3.Transform(p, up);
             }
-            to.Sheet(level switch { 0 => 90, 1 => 18, _ => 8 }, level switch { 0 => 72, 1 => 10, _ => 5 }, On, (u, v) => { float row = Floor(v * 26); return Tint((int)(u * 36) + (int)row * 37, 51) * (level == 0 ? .55f + .45f * Abs(Sin(v * 26 * PI)) : .72f) * (v < .1f ? .5f : 1); }, true);
+            to.Sheet(level switch { 0 => 90, 1 => 18, _ => 8 }, level switch { 0 => 72, 1 => 10, _ => 5 }, On, (u, v) => { float row = Floor(v * 26); return Tint((int)(u * 36) + (int)row * 37, 51) * (level == 0 ? .55f + .45f * Abs(Sin(v * 26 * PI)) : .72f) * (v < .1f ? .5f : 1); }, true, inner: level == 0 ? 4 : 1);
             if (level < 2) to.Rope([.. Enumerable.Range(0, 25).Select(k => On(k / 24f, 1))], .007f, new(.30f, .22f, .125f), 6); if (level == 0) to.Rope([.. Enumerable.Range(0, 25).Select(k => { var p = On(k / 24f, .66f); var c = On(0, .66f) * .5f + On(.5f, .66f) * .5f; return p + (p - c) * .06f; })], .0045f, new(.20f, .14f, .075f), 5);
         }
         int[] joints = [.. feet.SelectMany(f => (int[])[f.Foot, f.Knee])]; int split = feet[1].From; int at = 0; yield return Hung("boots", to, joints, rest, v => { int k = at++ < split ? 0 : 2; float w = Math.Clamp((v.Position.Y - rest[joints[k]].Translation.Y - .03f) / .08f, 0, 1); return new(k, k + 1, 0, 0, new(1 - w, w, 0, 0)); });
