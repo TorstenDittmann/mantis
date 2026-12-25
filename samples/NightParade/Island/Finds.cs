@@ -47,17 +47,17 @@ internal static class Finds
     public static void Tick(ProjectGame w)
     {
         var feet = w.Hunter.Feet;
-        if (w.Fact("six") == "given" && !By(w, Six.Value, 38)) w.Facts["six"] = feet.Z > Six.Value.Z ? "south" : "north";
+        if (w.Fact("six") == "given" && !By(w, Six.Value, 38)) { w.Facts["six"] = feet.Z > Six.Value.Z ? "south" : "north"; w.Cue("stone-feet", Little(3), 1); }
         // The lamp behind the little door burns again when one has gone. Then somebody has put something out.
         if (w.Fact("door") == "dark" && !By(w, Door.Value, 14)) w.Facts["door"] = "thanks";
         // The giant turns its face, but only while nobody looks.
         if (w.Tick % 20 == 0 && By(w, Giant.Value, 45) && !Sees(w, Giant.Value + new Vector3(0, 3, 0)))
         {
-            var to = feet - Giant.Value; int turn = (int)MathF.Round(MathF.Atan2(to.X, to.Z) * 12 / MathF.PI); string now = turn.ToString(); if (w.Fact("giant.face") != now) { w.Facts["giant.face"] = now; w.Cue("leaves", Giant.Value + new Vector3(0, 3.6f, 0), .6f); }
+            var to = feet - Giant.Value; int turn = (int)MathF.Round(MathF.Atan2(to.X, to.Z) * 12 / MathF.PI); string now = turn.ToString(); if (w.Fact("giant.face") != now) { w.Facts["giant.face"] = now; w.Cue("straw-turn", Giant.Value + new Vector3(0, 3.6f, 0), 1); }
         }
         if (Number(w, "surf") is > 0 and var left)
         {
-            w.Facts["surf"] = (left - 1).ToString(); if (left is 90 or 1) w.Cue("bell", At(128, -286), .55f); if (left == 1) { w.Facts.Remove("surf"); if (w.Fact("surf.heard") == "") { w.Facts["surf.heard"] = "1"; w.Tell("You struck once. The sea has struck twice.", 260); } }
+            w.Facts["surf"] = (left - 1).ToString(); if (left is 90 or 1) w.Cue("sea-bell", At(128, -286), 1); if (left == 1) { w.Facts.Remove("surf"); if (w.Fact("surf.heard") == "") { w.Facts["surf.heard"] = "1"; w.Tell("You struck once. The sea has struck twice.", 260); } }
         }
         if (Number(w, "boat.down") is > 0 and < 100 and var down) w.Facts["boat.down"] = (down + 1).ToString();
     }
@@ -67,29 +67,29 @@ internal static class Finds
         if (By(w, Hats.Value, 5))
         {
             var board = Hats.Value + new Vector3(.62f, 1.25f, 0); if (w.Fact("hats.read") == "") yield return new("find.hats.read", board, "Read the board", g => { g.Facts["hats.read"] = "1"; g.Cue("rub", board, .3f); g.Tell("“From here on it rains. Take one, bring one back.”", 260); }) { Reach = 2.9f };
-            if (w.Fact("six") == "") yield return new("find.hat", Hats.Value + new Vector3(-.35f, 1.42f, .1f), "Take a hat", g => { g.Facts["six"] = "hat"; g.Cue("brush", Hats.Value, .5f); g.Tell("Good straw. It fits nobody, it is too small.", 210); }) { Reach = 2.9f };
+            if (w.Fact("six") == "") yield return new("find.hat", Hats.Value + new Vector3(-.35f, 1.42f, .1f), "Take a hat", g => { g.Facts["six"] = "hat"; g.Cue("straw", Hats.Value, .8f); g.Tell("Good straw. It fits nobody, it is too small.", 210); }) { Reach = 2.9f };
         }
         if (By(w, Little(5), 4) && w.Fact("six") is "" or "hat" && By(w, Six.Value, 6))
         {
-            var head = Little(5) + new Vector3(0, .62f, 0); if (w.Fact("six") == "hat") yield return new("find.six.give", head, "Put the hat on the last one", g => { g.Facts["six"] = "given"; g.Cue("brush", head, .5f); g.Tell("Now it rains on none of them.", 210); }) { Reach = 2.8f };
+            var head = Little(5) + new Vector3(0, .62f, 0); if (w.Fact("six") == "hat") yield return new("find.six.give", head, "Put the hat on the last one", g => { g.Facts["six"] = "given"; g.Cue("straw", head, .8f); g.Tell("Now it rains on none of them.", 210); }) { Reach = 2.8f };
             else if (w.Fact("six.seen") == "") yield return new("find.six.look", head, "Wipe its head", g => { g.Facts["six.seen"] = "1"; g.Cue("cloth", head, .4f); g.Tell("Five have a hat. This one has a snail.", 230); }) { Reach = 2.8f };
         }
         if (w.Fact("six") is "south" or "north" && Gift(w) is var gift && By(w, gift, 4)) yield return new("find.six.thanks", gift + new Vector3(0, .3f, 0), "Look into the bale", g => { g.Facts["six"] = "thanked"; g.Charms++; g.Cue("paper", gift, .8f); g.Tell("Rice, and a charm. Six pairs of round feet have pressed the grass.", 280); }) { Reach = 2.8f };
         if (By(w, Tree.Value, 5))
         {
-            int down = Number(w, "boat.down"); var rope = Tree.Value + new Vector3(-2.1f, 1.25f, -1.55f); if (down == 0) yield return new("find.boat", rope, "Pull the rope", g => { g.Facts["boat.down"] = "1"; g.Cue("string", rope, .5f); g.Cue("litter-creak", Tree.Value + new Vector3(0, 5, 0), .7f); }) { Reach = 2.9f };
+            int down = Number(w, "boat.down"); var rope = Tree.Value + new Vector3(-2.1f, 1.25f, -1.55f); if (down == 0) yield return new("find.boat", rope, "Pull the rope", g => { g.Facts["boat.down"] = "1"; g.Cue("rope-down", rope, 1); }) { Reach = 2.9f };
             if (down == 100 && w.Fact("boat.note") == "") yield return new("find.boat.note", rope - new Vector3(.6f, .5f, 0), "Read the note", g => { g.Facts["boat.note"] = "1"; g.Cue("paper", rope, .6f); g.Tell("“One fish for whoever comes by. We stay up here. It will not get us twice.”", 320); }) { Reach = 2.9f };
             if (down == 100 && w.Fact("boat.note") == "1") yield return new("find.boat.fish", rope - new Vector3(.6f, .5f, 0), "Give the dog the fish", g => { g.Facts["boat.note"] = "eaten"; g.Cue("chew", g.Dog.Feet, .8f); g.Tell("Head first, and then it looks up for a long time.", 230); }) { Reach = 2.9f };
         }
         if (By(w, Door.Value, 5))
         {
-            var knob = Ground.On(Door.Value + new Vector3(0, 0, 1.45f)) + new Vector3(0, .32f, 0); if (w.Fact("door") == "") yield return new("find.door", knob, "Knock", g => { g.Facts["door"] = "dark"; g.Cue("cup", knob, .5f); g.Tell("The light goes out. Somebody holds a very small breath.", 270); }) { Reach = 2.6f };
+            var knob = Ground.On(Door.Value + new Vector3(0, 0, 1.45f)) + new Vector3(0, .32f, 0); if (w.Fact("door") == "") yield return new("find.door", knob, "Knock", g => { g.Facts["door"] = "dark"; g.Cue("little-knock", knob, 1); g.Tell("The light goes out. Somebody holds a very small breath.", 270); }) { Reach = 2.6f };
             if (w.Fact("door") == "thanks") yield return new("find.door.gift", knob + new Vector3(.35f, -.05f, .2f), "Pick up the acorn", g => { g.Facts["door"] = "friend"; g.Charms++; g.Cue("acorn", knob, .8f); g.Tell("Polished with lamp oil, and a charm under it. The others never knocked.", 280); }) { Reach = 2.8f };
         }
         if (By(w, Wave.Value, 4) && w.Fact("wave") == "") yield return new("find.wave", Wave.Value + new Vector3(0, 1.35f, .2f), "Read the stone", g => { g.Facts["wave"] = "1"; g.Cue("rub", Wave.Value, .3f); g.Tell("“The sea came up to here. Build no house below this stone.”", 280); }) { Reach = 2.8f };
         if (By(w, Hearth.Value, 4) && w.Fact("hearth") == "") yield return new("find.hearth", Hearth.Value + new Vector3(0, .35f, 0), "Look at the bowl", g => { g.Facts["hearth"] = "1"; g.Cue("lap", Hearth.Value, .4f); g.Tell(g.Fact("wave") == "1" ? "Below the stone. The house is long gone, and the bowl is filled to the brim." : "No walls, no roof. The bowl is filled to the brim, and the water is fresh.", 300); }) { Reach = 2.8f };
         if (By(w, Giant.Value, 5) && w.Fact("giant") == "") yield return new("find.giant", Giant.Value + new Vector3(.45f, 1.55f, 0), "Read the belt", g => { g.Facts["giant"] = "1"; g.Cue("rub", Giant.Value, .3f); g.Tell("“Watch the sea. Never look at us.”", 230); }) { Reach = 3.1f };
-        if (By(w, Bell.Value, 4) && w.Fact("surf") == "") yield return new("find.bell", Bell.Value + new Vector3(0, .95f, 0), "Strike the bell", g => { g.Facts["surf"] = "330"; g.Cue("bell", Bell.Value, 1); }) { Reach = 2.8f };
+        if (By(w, Bell.Value, 4) && w.Fact("surf") == "") yield return new("find.bell", Bell.Value + new Vector3(0, .95f, 0), "Strike the bell", g => { g.Facts["surf"] = "330"; g.Cue("sand-bell", Bell.Value + new Vector3(0, .7f, 0), 1); }) { Reach = 2.8f };
     }
 
     // ---------------------------------------------------------------- shapes
