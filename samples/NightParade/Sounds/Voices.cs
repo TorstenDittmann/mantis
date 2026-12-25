@@ -39,9 +39,8 @@ internal static class Voices
         if (w.Running is Tale.Homecoming) { var n = Tale.Homecoming.Of(w); people = new[] { n.Old, n.Other }.OfType<Tale.Wake.Guest>().Select(g => (g.Id, Head(g.Feet))); }
         // It calls from where the water splashes, and it is not there.
         if (text.Contains("calls the girl's voice") && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault()?.Calls is { } false_) return false_ + new Vector3(0, .3f, 0);
-        // The bearer who hides says it out of the cedar. What hears thoughts is close and comes from nowhere.
+        // The bearer who hides says it out of the cedar.
         if (text.Contains("says the tree")) return Head(Great.Asides.Stands);
-        if (w.Rival is Great.Satori || w.Running is Great.Fireside) return null;
         // At the pond there are two who speak, and what stands in the water says "it".
         if (w.Fact("hunt.mill") is "dusk" or "fight" && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault() is { } wet) return w.Fact("hunt.mill") == "dusk" && !text.Contains("it says") && Yokai.MillersDaughter.Bride(w) is { } bride ? Head(bride) - new Vector3(0, .15f, 0) : wet.Head;
         // What Otama says in her sleep she says where her head is.
