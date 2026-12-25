@@ -48,6 +48,18 @@ internal static class Undergrowth
         return shape.Done(leaf, maps);
     }
 
+    /// <summary>Leaves of a maple that came down one by one. Some lie flat, some stand on their points.</summary>
+    public static Mesh Shed(ShaderMaterial leaf, SurfaceMaps maps, int many)
+    {
+        var shape = new Shape(); var dice = new Dice(53); ReadOnlySpan<Vector4> cuts = [new(.004f, .052f, .944f, .9925f), new(.199f, .247f, .944f, .9925f)];
+        for (int k = 0; k < many; k++)
+        {
+            float a = dice.Next() * Tau, far = .75f * Sqrt(dice.Next()), size = dice.Between(.055f, .088f); var way = Vector3.Normalize(new(Cos(a), .25f * dice.Around(), Sin(a))); var at = new Vector3(far * Cos(k * 2.4f), .012f + .018f * dice.Next(), far * Sin(k * 2.4f));
+            Cedar.Card(shape, at, way, Vector3.Normalize(new(-Sin(a), .45f * dice.Around(), Cos(a))), size, cuts[k % 2], 1, 0, _ => (Vector3.UnitY, dice.Between(.75f, 1)));
+        }
+        return shape.Done(leaf, maps);
+    }
+
     /// <summary>A young trunk that fell long ago: moss on its back, a torn end, and its thick end a little in the ground.</summary>
     public static Mesh Log(ShaderMaterial bark, uint seed, int level)
     {

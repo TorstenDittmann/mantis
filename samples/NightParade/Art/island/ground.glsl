@@ -26,6 +26,6 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
-    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .35, 1.8), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); s.baseColor = mix(s.baseColor, one, smoothstep(110., 185., away));
+    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .35, 1.8), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
     s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, .92, .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
 }

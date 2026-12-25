@@ -55,9 +55,13 @@ internal sealed class Hunter(ProjectGame game)
     private int _calm, _flick = -1, _put = -1;
     // Where in the world the blade sticks in something that lives.
     private Vector3 _sticks;
+    // What the steel lies in during a cut, where on it, and how much the sword is held there.
+    private (Foe Foe, int Part, Vector3 At) _lies; private float _lie;
 
     /// <summary>The steel is in a body now, so the picture lets hair and flesh close over it.</summary>
     public bool Inside => Act == Act.Cut && _cut && _drag > 0;
+    /// <summary>How far from the right hand the steel goes into it.</summary>
+    public float Goes { get; private set; }
     public bool JustSwung => Act is Act.Draw && Ticks == 1;
     public bool Dodging => _dodge > 5;
     public bool Broken => _broken > 0;
@@ -174,7 +178,7 @@ internal sealed class Hunter(ProjectGame game)
             case Act.Draw:
                 if (Ticks < Draws) break;
                 if (held && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + 13; if (Ticks == Draws + 14) game.Cue("ready", Eyes); break; }
-                Go(Act.Cut); _cut = _stuck = false; _through = _steel = 0; _drag = 0;
+                Go(Act.Cut); _cut = _stuck = false; _lie = 0; _through = _steel = 0; _drag = 0;
                 game.Cue(Heavy ? "whoosh-big" : "whoosh", Eyes + Sight, Heavy ? 1.1f : .8f);
                 _push += Scale(Ahead, (Way == Way.Thrust ? .055f : .04f) * (Seated ? 0 : 1) * (Heavy ? 1.6f : 1));
                 break;
@@ -244,6 +248,7 @@ internal sealed class Hunter(ProjectGame game)
             float step = 1f / (Swing + (Heavy ? 1 : 0)); bool held = _drag > 0; if (held) _drag--;
             _through = MathF.Min(1, _through + step * (held ? .26f : 1)); _steel = MathF.Min(_through, _steel + step * (held ? .045f : _cut ? 2.1f : 1));
             Sword = Strokes.Cut(Way, _steel) with { Hilt = Strokes.Cut(Way, _through).Hilt };
+            if (_lie > 0) { Sword = Lying(Sword, _lies.Foe.Body[_lies.Part].A + _lies.At, _lie); _lie = held ? _lie : _lie > .08f ? _lie * .42f : 0; }
             Bite();
             return;
         }
@@ -264,7 +269,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             _put++; Sword = Strokes.Put(_from, _put); _speed = default;
             if (_put == Strokes.Seeks) game.Cue("steel", Eyes, .4f);
-            if (_put == Strokes.Clicks) game.Cue("wood", Eyes, .3f);
+            if (_put == Strokes.Clicks) game.Cue("click", Eyes, .8f);
             // From here on it is out of sight at the hip.
             if (_put >= Strokes.Clicks + 14) (_put, Sword, Blood) = (-1, Strokes.Low, 0);
             return;
@@ -280,6 +285,16 @@ internal sealed class Hunter(ProjectGame game)
         (Sword, _speed) = Strokes.Swing(Sword, _speed, to, quick);
     }
 
+    // A body turns the blade toward the place where it went in: two hands' width of the point are behind it, and the hands stay low.
+    private Carry Lying(in Carry c, Vector3 at, float much)
+    {
+        var d = at - Eyes; var r = Right(Ahead); var f = Sight; var to = new Vector3(Dot(d, r), Dot(d, Cross(r, f)), Dot(d, f));
+        var hilt = c.Hilt with { Y = MathF.Min(c.Hilt.Y, -.25f) }; var way = Unit(to - hilt); var hold = to - Scale(way, Edge - Strokes.Deep);
+        // The arms reach only so far. What is nearer has more of the blade in it.
+        var arm = new Vector3(.10f, -.30f, 0); float reach = Length(hold - arm); if (reach > .66f) hold = arm + Scale(hold - arm, .66f / reach); hold = new(Math.Clamp(hold.X, -.34f, .34f), MathF.Min(hold.Y, -.24f), MathF.Max(hold.Z, .52f));
+        Goes = Length(to - hold); return Carry.Between(c, Carry.Upright(new(hold, to - hold, c.Edge)), much);
+    }
+
     private void Knock(Carry by) => _speed = new(_speed.Hilt + by.Hilt, _speed.Point + by.Point, _speed.Edge + by.Edge);
 
     private void Bite()
@@ -293,8 +308,11 @@ internal sealed class Hunter(ProjectGame game)
             if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
             Streak++; if (!foe.Dry) Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
-            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones);
+            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones + (game.Fact("ground") != "" ? .10f : 0));
             _drag = foe.Hard(hit.Part) ? 7 : Heavy ? 3 : 2; if (Blows.Count >= 12) Blows.RemoveAt(0);
+            // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
+            var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);
+            if (Way != Way.Thrust) { _lies = (foe, hit.Part, hit.At - bone.A); _lie = 1; Sword = Lying(Sword, hit.At, 1); }
             Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;

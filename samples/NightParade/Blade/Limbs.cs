@@ -33,6 +33,15 @@ internal sealed class Limbs
 
     /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
     public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
+    private static float[]? _around;
+    /// <summary>The left hand around a thin stick, all in its mirror: a point on the stick, where the stick goes beyond the thumb, and about where the back of the hand is.</summary>
+    public static (Vector3 At, Quaternion Turn, float[] Curl) Around(Vector3 on, Vector3 along, Vector3 back)
+    {
+        const float Off = .0105f, Reach = .012f, Slant = .42f; back = Vector3.Normalize(back - along * Vector3.Dot(back, along)); var edge = Vector3.Cross(along, back); var (sin, cos) = MathF.SinCos(Slant); var fingers = edge * cos + along * sin;
+        // In the axes of the hand it is the same each time, so the fingers close once.
+        _around ??= Grasp.Close(Palm - new Vector3(0, Off, Reach), new(-cos, 0, -sin), new(-sin, 0, cos), new(.0084f), Curls.Of("right"));
+        return (on + back * Off - fingers * Reach, Facing(fingers, back), _around);
+    }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
 
     /// <summary>The sword in the space of the eyes, where -Z is ahead: its left face, its grip and its edge as rows.</summary>
@@ -49,18 +58,20 @@ internal sealed class Limbs
         var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
         if (Off >= 1 && Hand == null) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
         Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
-        // Drawn smaller and nearer it stands at the same place in the picture, but a thick coat closes only over its last third.
-        Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.5f) : Matrix4x4.Identity) * eyes, near && !Inside);
+        // Drawn a little smaller and nearer it stands at the same place in the picture, and a thick coat closes only over what is really in it.
+        Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.88f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
     /// <summary>The scabbard, where the sword is when it is home.</summary>
     public static void Scabbard(Scene scene, in Carry home, in Matrix4x4 eyes) { Instance[] one = [new(Sword(home) * eyes, Vector4.Zero)]; foreach (var (name, mesh) in Kit.Scabbard) scene.Batches.Add(new(mesh, one) { FirstPerson = true, Layers = 1 | Layer, Id = "scabbard-" + name }); }
     /// <summary>Is the blade in something, which then covers it?</summary>
     public bool Inside;
+    /// <summary>How far from the hand the steel is seen then, or 0 for all of it.</summary>
+    public float Goes;
     /// <summary>The blade sticks, and the part that is inside is not drawn.</summary>
     public bool Sticks;
     /// <summary>What only your own arms and sword are in, so that a light can be for them alone.</summary>
     public const int Layer = 1 << 9;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.
@@ -121,8 +132,25 @@ internal sealed class Limbs
     private void Add(Scene scene, Side side, in Matrix4x4 at, bool left, bool near)
     {
         var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, 0, left ? 1 : 0))];
-        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = near ? 1 | Layer : 1 }); }
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 }); }
     }
+
+    /// <summary>Both hands around two upright rods, such as the rolls of a scroll, given in the space of the eyes. No sword.</summary>
+    public void Rods(Scene scene, in Matrix4x4 eyes, Vector3 rightRod, Vector3 leftRod, float radius)
+    {
+        // The palm lies behind the rod, the fingers go round it from the back, and the thumb stays in front. No two hands hold a thing alike.
+        const float Reach = .012f; float off = radius + .004f; _rods ??= new float[2][];
+        void Take(Side hand, int which, Vector3 rod, Vector3 back, Vector3 fingers)
+        {
+            back = Vector3.Normalize(back); fingers = Vector3.Normalize(fingers - back * Vector3.Dot(back, fingers));
+            if (_rods[which] == null) { var side = Vector3.Cross(back, fingers); Vector3 Seen(Vector3 v) => new(Vector3.Dot(v, side), Vector3.Dot(v, back), -Vector3.Dot(v, fingers)); _rods[which] = Grasp.Close(Palm - Seen(back * off - fingers * Reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new(radius + .0008f), Curls.Of("strip")); }
+            _rods[which]!.CopyTo(hand.Curl, 0); Bend(hand, rod + back * off - fingers * Reach, Facing(fingers, back), new Vector3(.215f, -.30f, .06f));
+        }
+        Take(_right, 0, rightRod, new(.62f, -.05f, -.80f), new(-.78f, .30f, -.60f)); Take(_left, 1, Flip(leftRod) + new Vector3(0, .030f, 0), new(.74f, .02f, -.68f), new(-.66f, .10f, -.72f));
+        // Only the light one reads by falls on them, and not the lantern at the hip.
+        _reads = true; Add(scene, _right, eyes, false, true); Add(scene, _left, Mirror * eyes, true, true); _reads = false;
+    }
+    private bool _reads; private float[]?[]? _rods;
 
     /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>
     public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Curls.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }

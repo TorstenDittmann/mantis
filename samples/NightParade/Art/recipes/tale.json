@@ -2,5 +2,25 @@
   "fonts": {
     "mincho": "tale/mincho.woff2",
     "brush": "tale/brush.woff2"
+  },
+  "sprites": {
+    "tale_map": "tale/map.png",
+    "tale_hihi": "tale/pictures/hihi.png",
+    "tale_kappa": "tale/pictures/kappa.png",
+    "tale_find_steps": "tale/pictures/find_steps.png",
+    "tale_find_gift": "tale/pictures/find_gift.png",
+    "tale_find_wheel": "tale/pictures/find_wheel.png",
+    "tale_find_Satori1": "tale/pictures/find_Satori1.png",
+    "tale_find_Sarugami3": "tale/pictures/find_Sarugami3.png",
+    "tale_find_Hihi0": "tale/pictures/find_Hihi0.png",
+    "tale_find_Hihi1": "tale/pictures/find_Hihi1.png",
+    "tale_find_Hihi2": "tale/pictures/find_Hihi2.png",
+    "tale_find_Hihi3": "tale/pictures/find_Hihi3.png",
+    "tale_find_Satori0": "tale/pictures/find_Satori0.png",
+    "tale_find_Satori2": "tale/pictures/find_Satori2.png",
+    "tale_find_Satori3": "tale/pictures/find_Satori3.png",
+    "tale_find_Sarugami0": "tale/pictures/find_Sarugami0.png",
+    "tale_find_Sarugami1": "tale/pictures/find_Sarugami1.png",
+    "tale_find_Sarugami2": "tale/pictures/find_Sarugami2.png"
   }
 }

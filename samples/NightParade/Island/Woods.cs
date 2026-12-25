@@ -14,18 +14,22 @@ namespace MantisProject.Island;
 internal sealed class Woods
 {
     // How far the top moves with its trunk, its branches, its leaves and under a foot, in a wind of ten metres per second.
-    private static readonly Vector4 TreeBend = new(.42f, .045f, .012f, 0), FernBend = new(.05f, .06f, .010f, .32f), SasaBend = new(.09f, .02f, .014f, .38f);
+    private static readonly Vector4 TreeBend = new(.42f, .045f, .012f, 0), FernBend = new(.05f, .06f, .010f, .32f), SasaBend = new(.09f, .02f, .014f, .38f), BroadBend = new(.22f, .035f, .02f, 0);
     private const float Gale = 14, Horizon = 2300;
 
     public readonly TerrainGeometry Floor;
     public readonly TerrainFoliage Trees, Undergrowths;
     private readonly ShaderMaterial _bark;
+    private readonly (string, FoliageLayer)[] _all;
+    private readonly Terrain _near;
     private readonly MaterialGlobals _shared;
+    /// <summary>The surface of the land that is too far away for litter and moss.</summary>
+    public readonly ShaderMaterial Beyond;
     private readonly PbrMaterial _leafy = new(Vector4.One, 1, 1) { Translucency = new(.15f, .22f, .07f), TranslucencyDepth = .25f };
 
     public static IEnumerable<ImpostorBake> Impostors(Assets assets)
     {
-        var maps = Maps(assets); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); return Cedar.All.Select(c => Far(c, bark, leaf, maps));
+        var maps = Maps(assets); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); return [.. Cedar.All.Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All.Select(b => Far(b, bark, leaf, broad))];
     }
     private static ImpostorBake Far(Cedar tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
@@ -38,16 +42,29 @@ internal sealed class Woods
             else { s.BaseColor = new Vector3(.105f, .066f, .045f) * (.6f + .4f * s.VertexColor.X); s.Roughness = .9f; s.Metallic = 0; s.Occlusion = open; s.Thinness = 0; }
         }
     });
+    private static ImpostorBake Far(Broadleaf tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
+    {
+        Sway = new(BroadBend.X, tree.Height, 1.5f), Columns = 12, Rows = 3, Elevation = .8f, Samples = 2, Size = 256,
+        Shade = static (Mesh mesh, ref ImpostorSample s) =>
+        {
+            float open = Max(s.VertexColor.X, .05f);
+            if (mesh.Maps != null) { s.BaseColor *= (.72f + .5f * open) / open; s.Thinness = s.Metallic * open; s.Occlusion *= .30f + .70f * open; s.Metallic = 0; }
+            else { s.BaseColor = new Vector3(.085f, .075f, .07f) * (.6f + .4f * s.VertexColor.X); s.Roughness = .9f; s.Metallic = 0; s.Occlusion = open; s.Thinness = 0; }
+        }
+    });
     private static float Rate(Cedar tree) => tree.Young ? 2.2f : 4.2f / Sqrt(tree.Height);
 
     /// <param name="near">The ground close to the eye, as fine as what one walks on.</param>
     /// <param name="season">The colour that the ground has from afar. Its fourth number says how much of it shows from close by.</param>
     public Woods(Terrain near, Assets assets, Func<Vector3, Vector3, Vector4> season)
     {
-        _shared = assets.CreateGlobals(); _shared.SetTexture("mossy", Picture(assets, "moss"));
+        _near = near; _shared = assets.CreateGlobals(); _shared.SetTexture("mossy", Picture(assets, "moss"));
+        Beyond = assets.Surface("island_far").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("rock", Picture(assets, "riverstone"));
         _bark = Bark(assets); var maps = Maps(assets); var leaf = Leaf(assets, _leafy); var trees = new List<FoliageLayer>(); var low = new List<FoliageLayer>();
         var stone = assets.Surface("island_stone").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "riverstone")).With("facts", Facts(assets, "riverstone"));
-        for (int kind = 0; kind < Forest.Boulders; kind++) { var c = Cedar.All[kind]; trees.Add(Tree(assets, c, Forest.Of(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }), leaf, maps, Horizon)); }
+        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Forest.Of(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }), leaf, maps, Horizon)); }
+        var broad = Maps(assets, "boughs");
+        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; trees.Add(Broad(assets, b, Forest.Of(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }), leaf, broad)); }
         // Trees that somebody placed by hand.
         var own = Valley.Stones.Concat(Isle.Places.SelectMany(p => p.Plan.Pillars)).ToArray();
         var planted = own.Where(p => p.Kind == Pillar.Trunk).Select(p => { var c = Cedar.All[2]; float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray();
@@ -75,12 +92,16 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1))) { Reach = 66, Dense = .4f, Tilt = .4f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => new Vector3(.8f, .85f, .72f) * (.75f + .5f * p.Rank) });
         low.Add(new(new TerrainScatter(81, 1.5f, (p, _) => Valley.Water(p.X, p.Z) < .4f ? 0 : Room(p) * .6f * (Path(p.X, p.Z) < .8f ? .25f : 1)) { MinScale = .6f, MaxScale = 1.3f }, new FoliageLevel(0, Undergrowth.Fallen(still, maps))) { Reach = 32, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(1, .93f, .85f) * (.55f + .7f * p.Rank) });
 
+        // Below the maples the ground is red, and the wind has carried some further.
+        low.Add(new(new TerrainScatter(131, .8f, (p, slope) => Isle.At(p) != Region.Red || Valley.Water(p.X, p.Z) <= 0 ? 0 : Room(p) * Math.Clamp(1.25f * Forest.Broad(p.X, p.Z) * Smooth(.25f, .6f, Patch(p, 5, 47)) + .05f, 0, 1)) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Shed(still, broad, 18)), new FoliageLevel(.012f, Undergrowth.Shed(still, broad, 9)))
+            { Reach = 46, Dense = .4f, Tilt = 1, Tint = static p => Dress(Forest.Maple, p) * .85f });
         for (int k = 0; k < 3; k++)
         {
             uint seed = 11 + 6 * (uint)k; var rest = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); Mesh far = Undergrowth.Log(rest, seed, 1);
             low.Add(new(new TerrainScatter(120 + (ulong)k, 17, (p, slope) => slope > .7f || Path(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 ? 0 : Room(p) * .33f) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Log(rest, seed, 0)), new FoliageLevel(.03f, far)) { Reach = 110, Dense = .8f, Tilt = 1, Shadow = far, ShadowReach = 45 });
         }
 
+        _all = [.. trees.Select((l, i) => ($"tree {i}", l)), .. low.Select((l, i) => ($"low {i}", l))];
         Trees = new(Heights.At, 64, [.. trees]) { Background = true };
         Undergrowths = new(near, [.. low]) { Background = true };
         Floor = new(near, season)
@@ -100,6 +121,22 @@ internal sealed class Woods
         {
             Reach = reach, Dense = tree.Young ? .4f : .95f, Sway = 1.3f * WindField.Reach(TreeBend.X, TreeBend.Y * tree.Crown * 1.4f, TreeBend.Z, 0, Gale), Shadow = far.Shadow, ShadowReach = tree.Young ? 20 : 120,
         };
+    }
+
+    private FoliageLayer Broad(Assets assets, Broadleaf tree, ScatterSource places, ShaderMaterial leaf, SurfaceMaps maps)
+    {
+        var stem = new Vector4(tree.Height, 1.5f, 0, 0); ShaderMaterial bark = _bark.With("bend", BroadBend).With("stem", stem).With("wood", new Vector4(.72f, .68f, .62f, .75f)), green = leaf.With("bend", BroadBend).With("stem", stem); var far = assets.Impostor(Far(tree, _bark, leaf, maps));
+        FoliageLevel Level(float error, int level) => new(error, tree.Trunk(bark, level), tree.Leaves(green, maps, level));
+        return new(places, Level(0, 0), Level(.028f, 1), Level(.075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Mesh)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = far.Shadow, ShadowReach = 120 };
+    }
+
+    /// <summary>What a tree with broad leaves wears. Neighbors turn at nearly the same time, but no two are the same.</summary>
+    private static Vector3 Dress(int kind, ScatterPoint p)
+    {
+        float near = SeededNoise.Value(new Vector2(p.Position.X, p.Position.Z) / 28, 19), t = Math.Clamp(near * .75f + .45f * (p.Rank - .3f), 0, 1), light = .8f + .4f * Forest.Dice(p.Position.X, p.Position.Z, 12);
+        if (kind == Forest.Oak) return Vector3.Lerp(new(.085f, .17f, .045f), new(.19f, .26f, .06f), t) * light;
+        if (kind == Forest.Cherry) return Vector3.Lerp(new(.95f, .72f, .78f), new(1.05f, .95f, .95f), t) * light;
+        return (t < .4f ? Vector3.Lerp(new(.30f, .022f, .020f), new(.62f, .058f, .026f), t / .4f) : t < .75f ? Vector3.Lerp(new(.62f, .058f, .026f), new(.82f, .20f, .035f), (t - .4f) / .35f) : Vector3.Lerp(new(.82f, .20f, .035f), new(.85f, .46f, .07f), (t - .75f) / .25f)) * light;
     }
 
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
@@ -122,13 +159,13 @@ internal sealed class Woods
 
     private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "cedarbark")).With("facts", Facts(assets, "cedarbark"));
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
-    private static SurfaceMaps Maps(Assets assets) => assets.Scene("island_leaves").Primitives[0].Mesh.Maps!;
+    private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;
     private static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
     private static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
 
     public void Append(Scene scene, int width, int height)
     {
-        scene.Globals = _shared; Floor.AppendVisible(scene, width, height); Trees.Append(scene, 4); Undergrowths.Append(scene, 2);
+        scene.Globals = _shared; int land = Floor.AppendVisible(scene, width, height); Trees.Append(scene, 4); Undergrowths.Append(scene, 2); Cost.Tell(scene, _near, _all, land);
     }
 
     /// <summary>

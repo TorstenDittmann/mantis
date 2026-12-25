@@ -53,7 +53,7 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             Grievance = "It wants a place so high that no thought reaches it, and your word that nobody follows.",
             Settled = "You lead it above the last trees. For the first time in a hundred years it hears nothing."
         },
-        new("Sarugami", "the monkey god", "A village that wants a harvest owes it a bride each autumn. It fears nothing, and asks at every door whether the dog is home.", "Blades slide off it, unless a dog has it by the leg.")
+        new("Sarugami", "the monkey god", "A village that wants a harvest owes it a bride every seventh autumn. It fears nothing, and asks at every door whether the dog is home.", "Blades slide off it, unless a dog has it by the leg.")
         {
             FearsDog = true,
             Signs =
