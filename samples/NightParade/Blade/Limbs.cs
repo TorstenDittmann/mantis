@@ -50,6 +50,8 @@ internal sealed class Limbs
         // Drawn smaller and nearer it stands at the same place in the picture, but a thick coat closes only over its last third.
         Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.5f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
+    /// <summary>The scabbard, where the sword is when it is home.</summary>
+    public static void Scabbard(Scene scene, in Carry home, in Matrix4x4 eyes) { Instance[] one = [new(Sword(home) * eyes, Vector4.Zero)]; foreach (var (name, mesh) in Kit.Scabbard) scene.Batches.Add(new(mesh, one) { FirstPerson = true, Layers = 1 | Layer, Id = "scabbard-" + name }); }
     /// <summary>Is the blade in something, which then covers it?</summary>
     public bool Inside;
     /// <summary>What only your own arms and sword are in, so that a light can be for them alone.</summary>
