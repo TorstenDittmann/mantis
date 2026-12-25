@@ -310,6 +310,8 @@ internal sealed class Examine(Vector3 at, Action<Scene, Matrix4x4> draw, Vector3
     /// <summary>How it is turned in the hands.</summary>
     public Quaternion Way { get; private set; } = Quaternion.Identity;
     public bool Found { get; private set; }
+    /// <summary>It is before his eyes and both hands hold it, so the torch hangs from the buttonhole.</summary>
+    public bool Close => Age > 10 && _back < 12;
     private Quaternion _was = Quaternion.Identity; private int _seen, _back; private Vector2 _spin;
     protected override void Work(World world, in PlayerCommand command)
     {

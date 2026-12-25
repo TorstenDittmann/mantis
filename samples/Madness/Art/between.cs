@@ -27,8 +27,9 @@ foreach (string stage in stages)
         foreach (var (id, at) in b) if (!cut && a.TryGetValue(id, out var x) && c.TryGetValue(id, out var y))
         {
             float moved = Vector3.Distance(x, y), off = Vector3.Distance(at, (x + y) / 2), near = MathF.Max(1, Vector3.Distance(at, to.Eye));
-            string what = id[..id.LastIndexOf('#')]; if (off > .004f * near && off > moved * .2f) Jumps(what + " is not halfway", off, $"tick {tick}, {near:0} m away");
-            if (ended != null && ended.TryGetValue(id, out var z) && Vector3.Distance(x, z) is var step && step > .004f * near && step > moved * .3f) Jumps(what + " begins elsewhere", step, $"tick {tick}, {near:0} m away");
+            // One that comes into sight takes the number of another, and then it lies exactly where that one was. That is no jump.
+            string what = id[..id.LastIndexOf('#')]; if (off > .004f * near && off > moved * .2f && Vector3.Distance(at, x) > .0005f && Vector3.Distance(at, y) > .0005f) Jumps(what + " is not halfway", off, $"tick {tick}, {near:0} m away");
+            if (ended != null && ended.TryGetValue(id, out var z) && Vector3.Distance(x, z) is var step && step > .004f * near && step > moved * .3f && !a.Values.Any(v => Vector3.Distance(v, z) < .0005f) && !ended.Values.Any(v => Vector3.Distance(v, x) < .0005f)) Jumps(what + " begins elsewhere", step, $"tick {tick}, {near:0} m away");
         }
         ended = c;
     }
@@ -46,7 +47,10 @@ static Dictionary<string, Vector3> Places(Scene scene)
     // Breath, snow and smoke come and go, so the third flake of one picture is not the third of the next.
     foreach (var batch in scene.Batches) if ((batch.Passes & RenderPass.Transparent) == 0 && batch.Id is not "breath") for (int i = 0; i < Math.Min(batch.Instances.Length, 24); i++)
     {
-        string id = $"{batch.Id ?? "nameless"} {batch.Mesh.Indices.Length} of {batch.Instances.Length}#{i}"; if (!places.TryAdd(id, batch.Instances[i].Model.Translation)) twice.Add(id);
+        string id = $"{batch.Id ?? "nameless"} {batch.Mesh.Indices.Length} of {batch.Instances.Length}#{i}"; var model = batch.Instances[i].Model; if (!places.TryAdd(id, model.Translation)) twice.Add(id);
+        // A corner of it as well, for what turns on the spot. A picture of two triangles always turns to the eye.
+        if (batch.Mesh.Indices.Length <= 6) continue;
+        string turned = id.Insert(id.LastIndexOf('#'), " turned"); if (!places.TryAdd(turned, Vector3.Transform(new Vector3(.6f, .5f, .7f), model))) twice.Add(turned);
     }
     foreach (string id in twice) places.Remove(id); return places;
 }

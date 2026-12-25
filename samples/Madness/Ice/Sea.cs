@@ -227,7 +227,10 @@ internal sealed class Sea : Place
     public float Height(Vector3 at) => Water.Sample(at.X, at.Z, out var here) ? here.Height : 0;
 
     /// <summary>What passes below: the middle of it and the way it goes.</summary>
-    public (Vector3 At, Vector3 Way)? Below { get; set; }
+    public (Vector3 At, Vector3 Way)? Below { get; set { _wasBelow = value == null ? null : field ?? value; field = value; } }
+    private (Vector3 At, Vector3 Way)? _wasBelow;
+    /// <summary>The same between two ticks.</summary>
+    public (Vector3 At, Vector3 Way)? Under(float blend) => Below is { } now && _wasBelow is { } was ? (Vector3.Lerp(was.At, now.At, blend), now.Way) : Below;
     /// <summary>How thick it is there. 1 is the one that passes under the boat.</summary>
     public float Bulk { get; set; } = 1;
     // Ice that it touches rises a little and sinks again.

@@ -46,6 +46,7 @@ internal static class Lines01
         Gully = Of("c01.gully", ("dyer", "[shouting to the dogs] It's coming down behind us! Hup! Hup!")) with { Loud = true },
         Barrier = Of("c01.barrier", ("dyer", "Up the ramp. Keep them moving.")),
         Edge = Of("c01.edge", ("lake", "[calling] Stay off the edge! It isn't holding on to anything!")),
+        Horn = Of("c01.horn", ("lake", "[cheerful, out of breath] That's the Arkham blowing for us. Show her we're up, Dyer.")),
         Top = Of("c01.top", ("danforth", "[quietly] There's nothing there."), ("lake", "Five million square miles of it."), ("danforth", "Nobody's ever stood here and looked at it."), ("lake", "[cheerful] Nobody we know of.")),
         Mast = Of("c01.mast", ("danforth", "Last guy rope, sir."), ("danforth", "[listening, then delighted] Arkham hears us. So does Boston!"), ("lake", "Then let's find them something worth hearing."));
 }

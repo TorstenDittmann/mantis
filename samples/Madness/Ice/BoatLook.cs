@@ -30,7 +30,7 @@ internal static class BoatLook
     // What a vertex says to boat.glsl: paint, height, wear, shade.
     private const float Bare = 0, Grey = .5f, White = 1;
     private static Vector4 Tone(float paint, float wear = 0, float shade = 1) => new(paint, 0, wear, shade);
-    private static Mesh Finish(Shape shape, ShaderMaterial look, float lift = 0) => shape.Build(look, v => v with { Color = v.Color with { Y = Math.Clamp((v.Position.Y + lift + .5f) / 1.6f, 0, 1) } });
+    private static Mesh Finish(Shape shape, ShaderMaterial look, float lift = 0) => shape.Build(look, v => v with { Color = v.Color with { Y = Math.Clamp((v.Position.Y + lift + .5f) / 1.6f, 0, 1) } }).Drawn();
 
     public static IEnumerable<float> Load()
     {
@@ -82,7 +82,7 @@ internal static class BoatLook
         wood.Tone = Tone(Bare, 0, .85f); wood.Tube(new(.74f, .34f, -2.9f), new(.86f, .36f, 1.4f), .018f, 8); iron.Tube([new(.74f, .34f, -2.9f), new(.73f, .34f, -3.05f), new(.69f, .36f, -3.1f), new(.67f, .39f, -3.03f)], t => .014f - .006f * t, 8);
         iron.Sheet((u, v) => { var (sn, c) = MathF.SinCos(u * MathF.Tau); float r = .105f + .025f * v; return new(.38f - c * r, -.13f + v * .23f, 2.55f + sn * r); }, 20, 2); iron.Sheet((u, v) => { var (sn, c) = MathF.SinCos(u * MathF.Tau); float r = .10f + .025f * v; return new(.38f + c * r, -.125f + v * .225f, 2.55f + sn * r); }, 20, 2); iron.Tube([.. Enumerable.Range(0, 17).Select(i => { var (sn, c) = MathF.SinCos(i * MathF.PI / 16); return new Vector3(.38f - c * .13f, .10f + sn * .13f, 2.55f); })], _ => .005f, 6, false);
         wood.Sheet((u, v) => { var (sn, c) = MathF.SinCos(u * MathF.Tau); float r = .135f + .03f * MathF.Sin(v * MathF.PI); return new(-.35f + c * r, .03f - sn * r, 2.30f + v * .52f); }, 24, 8, (u, v) => new(u * .95f, v * .52f), (_, _) => Tone(Grey, .2f, .9f)); foreach (float z in (ReadOnlySpan<float>)[2.30f, 2.82f]) wood.Tube(new(-.35f, .03f, z - .006f), new(-.35f, .03f, z + .006f), .132f, 20); foreach (float z in (ReadOnlySpan<float>)[2.36f, 2.47f, 2.65f, 2.76f]) iron.Tube([.. Enumerable.Range(0, 25).Select(i => { var (sn, c) = MathF.SinCos(i * MathF.Tau / 24); float r = .137f + .03f * MathF.Sin((z - 2.30f) / .52f * MathF.PI); return new Vector3(-.35f + c * r, .03f + sn * r, z); })], _ => .006f, 5, false);
-        Parts.Add(Finish(hull, Looks.Hulk)); Parts.Add(Finish(wood, Looks.Boat)); foreach (var (shape, look) in new[] { (rope, Looks.Rope), (sheet, Looks.Canvas), (iron, Looks.Iron), (pale, Looks.Wood) }) Parts.Add(shape.Build(look));
+        Parts.Add(Finish(hull, Looks.Hulk)); Parts.Add(Finish(wood, Looks.Boat)); foreach (var (shape, look) in new[] { (rope, Looks.Rope), (sheet, Looks.Canvas), (iron, Looks.Iron), (pale, Looks.Wood) }) Parts.Add(shape.Build(look).Drawn());
 
         // An oar points along +X from its rowlock. Its flat blade stands upright, white where the paint has held, and the loom wears leather in the lock.
         var o = new Shape(); o.Tone = Tone(Bare, 0, .95f); o.Tube([new(-Loom, 0, 0), new(-Loom + .02f, 0, 0), new(-1.05f, 0, 0), new(-.95f, 0, 0), new(0, 0, 0), new(1.4f, 0, 0), new(2.15f, 0, 0)], t => t < .1f ? .016f : t < .45f ? .019f : t < .6f ? .026f : .029f - .009f * t, 12); Blade(o, 2.08f, Out - 2.08f, .088f); o.Tone = Tone(Bare, 0, .30f); o.Tube(new(-.13f, 0, 0), new(.13f, 0, 0), .032f, 12); _oar = Finish(o, Looks.Boat, .8f);

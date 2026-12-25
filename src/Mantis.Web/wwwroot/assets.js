@@ -193,14 +193,16 @@ export function openAssets(site, count, lent) {
         return started.done;
     }
 
-    // Groups that the game needs soon go into the browser's cache, a few files at a time and never beside a load.
+    // Groups that the game needs soon go into the browser's cache, a few files at a time and never beside a load. The
+    // scene on the screen comes first, so nothing starts before it is up and its textures are sharp.
     const wanted = [], early = new Set(), formats = new Set();
     let fetching = false;
     async function ahead() {
-        if (fetching) return;
+        if (fetching || !redraw) return;
         fetching = true;
         await index.catch(() => {});
         while (wanted.length) {
+            await refining;
             const files = [];
             for (const entry of groups.get(wanted.shift())?.values() ?? []) {
                 files.push(entry.file);
@@ -300,6 +302,7 @@ export function openAssets(site, count, lent) {
             game = host;
             redraw = drawn;
             follow();
+            ahead();
         },
         /** Load the sharper levels at once, for a picture that must be complete. Resolves to how many there were. */
         complete(host, progress) {

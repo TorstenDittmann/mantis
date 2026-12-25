@@ -54,6 +54,15 @@ internal static class South
     /// <summary>Half the width of the gully in the barrier, and where its middle is.</summary>
     public static (float Middle, float Half) Gully(float z) => (6 * MathF.Sin(z * .017f) - 1, 15 + 7 * Smooth(-150, -380, z) + 3 * SeededNoise.Value(z / 13, 5));
     public static float Slope(float z) => 2.4f + (Top - 2.4f) * MathF.Pow(Smooth(-108, -424, z), .92f);
+    /// <summary>The places in the gully where the wind has taken the snow off the blue ice: how far beside the middle, how far inland, half as wide and half as long.</summary>
+    public static readonly (float Off, float Z, float Wide, float Long)[] Bare = [(-5, -158, 4.5f, 13), (6, -192, 5, 11), (6.5f, -228, 6, 17), (-6, -264, 5, 11), (2, -337, 7, 16), (-4, -380, 5, 14)];
+    /// <summary>From 0 on snow to 1 on bare ice.</summary>
+    public static float Slick(float x, float z)
+    {
+        if (z is > -140 or < -400) return 0; float middle = Gully(z).Middle, most = 0; foreach (var b in Bare) { float a = (x - middle - b.Off) / b.Wide, c = (z - b.Z) / b.Long, far = MathF.Sqrt(a * a + c * c); if (far < 1.4f) most = MathF.Max(most, Smooth(1.12f, .84f, far + .28f * SeededNoise.Fractal(new Vector2(x / 3.1f, z / 6.5f), 3, 61))); } return most;
+    }
+    /// <summary>A round hole in the west wall of the gully, polished, as wide as a railway tunnel. The middle of its mouth stands so high above the snow, and its way goes in and away from the sea.</summary>
+    public const float HoleZ = -224, HoleHigh = 2.0f, HoleWide = 2.5f; public static readonly Vector3 HoleWay = Vector3.Normalize(new(-.80f, -.03f, -.60f));
     /// <summary>A drift across the gully that a fast sledge leaves with both runners.</summary>
     private static float Kick(float z, float at) => 1.25f * Smooth(at + 11, at + 1, z) * Smooth(at - 2.2f, at, z);
     public static float Height(float x, float z)
@@ -64,6 +73,8 @@ internal static class South
         // The snow already rises toward the entrance of the gully, so that there is no step in front of it.
         if (z < -108) low = MathF.Max(low, float.Lerp(low, Slope(z) + .1f, Smooth(half + 14, half + 3, MathF.Abs(x - middle)))); if (z > edge + 13) return low; if (z > edge - 1.5f + (MathF.Max(.3f, float.Lerp(1, .42f, Inner(x, Front)) * (WallShape.Foot(x) - 3 * Inner(x, Front))) - .3f) * Smooth(half + 1, half + 9, MathF.Abs(x - middle))) return low;
         float inside = 1 - Smooth(half - 1, half + 1.5f, MathF.Abs(x - middle)), top = Plateau(x, z);
+        // Behind the round hole the land is hollow, else a sheet of snow would stand in it. The wall and its top hide that from every place where one can stand.
+        if (x < middle - half - .2f && x > middle - half - 24 && MathF.Abs(z - HoleZ + 5) < 13) return Slope(z) - 9;
         return MathF.Max(low, float.Lerp(top, MathF.Min(top, Slope(z) + Kick(z + .12f * x, -186) + Kick(z - .10f * x, -248) + Kick(z + .05f * x, -346) + .35f * SeededNoise.Fractal(new Vector2(x, z) / 5, 2, 10)), inside));
     }
     /// <summary>The top of the barrier: a plain of wind-packed snow that rises slowly inland.</summary>
