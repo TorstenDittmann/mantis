@@ -25,10 +25,6 @@
     <InternalsVisibleTo Include="listen" />
     <!-- The heights of the mountains, which the rules read too. Art/city/range.cs makes them. -->
     <EmbeddedResource Include="City/range.bin" LogicalName="city/range.bin" WithCulture="false" />
-    <!-- The parts of the weapons. Art/arms/forge.cs makes them. -->
-    <EmbeddedResource Include="Art/arms/*.arm" LogicalName="arms/%(Filename)%(Extension)" WithCulture="false" />
-    <!-- The sculptures of the camp and the cave. Art/camp/cast.cs makes them. -->
-    <EmbeddedResource Include="Art/camp/casts/*.cast" LogicalName="cast/%(Filename)%(Extension)" WithCulture="false" />
     <InternalsVisibleTo Include="script" />
     <InternalsVisibleTo Include="flights" />
     <InternalsVisibleTo Include="sketch" />

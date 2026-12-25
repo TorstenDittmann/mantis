@@ -78,9 +78,9 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
         ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth", "gedney"], ["lake", "gedney"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"],
     ];
     /// <summary>The groups of assets that the men of a chapter need.</summary>
-    public static IEnumerable<string> Packs(int chapter) => chapter < 1 || chapter > Casts.Length ? [] : Casts[chapter - 1].SelectMany(Groups).Distinct();
+    public static IEnumerable<string> Packs(int chapter) => chapter < 1 || chapter > Casts.Length ? [] : Casts[chapter - 1].SelectMany(Groups).Concat(chapter is 8 or 9 or 10 or 12 or 13 ? ["rucksack"] : []).Distinct();
     /// <summary>The groups that one man needs.</summary>
-    public static string[] Groups(string id) => Of(id) is var man && man.Head == "table" ? ["man-" + man.Face, "man-table"] : ["man-" + man.Face];
+    public static string[] Groups(string id) { var man = Of(id); return ["man-" + man.Face, .. man.Head == "table" ? (string[])["man-table"] : [], .. man.Pack != null ? (string[])["rucksack"] : []]; }
 
     /// <summary>What somebody wears. Whoever has no clothes of his own, such as a sailor or a mechanic, gets some that are always the same for his name.</summary>
     public static Outfit Of(string id)
@@ -123,6 +123,11 @@ internal static class Wardrobe
 
     /// <summary>Lake at the table: his clips, and the scalpel and the forceps in his hands. From Art/people/lakeacts.py.</summary>
     public static readonly SkinnedModel Work = Stock.Core.Rig("people_lake_acts");
+
+    /// <summary>Is there everything that this man is made of? If not, it begins to load.</summary>
+    public static bool Here(string id) { bool all = true; foreach (string group in Outfit.Groups(id)) all &= Stock.Here(group); return all; }
+    /// <summary>Where his eyes are in his head, or null while his head is on its way.</summary>
+    public static (Vector3 L, Vector3 R)? Eyes(string id) { if (!Here(id)) return null; var head = Skull(Outfit.Of(id).Face); return (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation); }
 
     public static int Bone(string name) => Man.FindBone(name);
 
@@ -214,7 +219,7 @@ internal static class Wardrobe
     // The rucksack from Art/people/pack.py. "heave" throws it up a little, "swing" takes the rope to his left and "kick" away from him.
     private static SkinPart Burden(int level, ShaderMaterial look)
     {
-        var part = Join("pack", (Stock.Core.Rig(level switch { 0 => "people_pack", 1 => "people_pack_mid", _ => "people_pack_far" }), "pack")); if (level > 1) return With(part, look); var points = part.Mesh.Vertices;
+        var part = Join("pack", (Stock.Of("rucksack").Rig(level switch { 0 => "people_pack", 1 => "people_pack_mid", _ => "people_pack_far" }), "pack")); if (level > 1) return With(part, look); var points = part.Mesh.Vertices;
         static float Loose(Vertex v) { float a = v.Color.W * 8; return Math.Clamp((a - Floor(a) - .02f) / .9f, 0, 1); }
         MorphTarget Shape(string name, Func<Vertex, Vector3> move) => new(name, Array.ConvertAll(points, v => move(v)));
         return new(part.Name, With(part.Mesh, look), [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences],
@@ -463,7 +468,7 @@ internal static class Wardrobe
         _dressed = []; string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
         var all = men.SelectMany(m => new[] { (Man: m, Level: 2), (Man: m, Level: 3) }).Append((Man: self, Level: Self)).Where(m => m.Man != "elder").ToArray(); var made = new SkinnedModel[all.Length];
         if (!MantisProject.Work.Alone) foreach (float done in MantisProject.Work.Steps(all, m => m.Level == Self ? Below(m.Man) : Cut(m.Man, m.Level), made)) yield return done;
-        else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
+        else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; while (!Here(id)) yield return (float)i / all.Length; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
         _dressed = made;
     }
     // Whom the chapter began with. They stay until the next one.
@@ -472,7 +477,7 @@ internal static class Wardrobe
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
     {
-        if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); var order = new Order(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator()); Making.Add(order); Stock.Passing(() => { order.Gone = true; order.Run?.Wait(); Making.Remove(order); }); /* Nobody of the last chapter is finished in the next one, where his head is not loaded. */ }
+        if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Here(id)) return null; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); var order = new Order(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator()); Making.Add(order); Stock.Passing(() => { order.Gone = true; order.Run?.Wait(); Making.Remove(order); }); /* Nobody of the last chapter is finished in the next one, where his head is not loaded. */ }
         var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (!first.Gone && first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
         Making.RemoveAt(0); var made = Done(first.Id, first.Hairs, first.Parts); return first.Id == id && first.Hairs == hairs ? made : null;
     }
@@ -547,7 +552,7 @@ internal static class Wardrobe
             var p = points[i].Position; if (p.Y > nose - .005f || p.Y < nose - .15f || Abs(p.X) > .12f || near.At(p) is not (>= 0 and var k)) continue; var skin = outer[k];
             float off = Vector3.Dot(p - skin.Position, skin.Normal); if ((p - skin.Position).LengthSquared() < .0016f && off < .005f) points[i] = points[i] with { Position = p + skin.Normal * ((.005f - off) * Smooth((off + .014f) / .008f)) }; // What lies deep in the jaw stays there, where nobody sees it.
         }
-        return new(cloth.Name, new Mesh(points, cloth.Mesh.Indices), [.. cloth.Palette], [.. cloth.Palette.Select(j => Undo(Bind[j]))], [.. cloth.Influences]);
+        return new(cloth.Name, new Mesh(points, MantisProject.Work.Light ? [.. cloth.Mesh.Indices!] : cloth.Mesh.Indices) /* the next man reads these, and what is let go of takes its arrays along */, [.. cloth.Palette], [.. cloth.Palette.Select(j => Undo(Bind[j]))], [.. cloth.Influences]);
     }
     private static SkinPart Remapped(SkinPart part, SkinnedModel of, Mesh mesh)
     {

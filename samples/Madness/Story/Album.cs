@@ -16,7 +16,7 @@ internal sealed class Album
     /// <summary>What there is to photograph, by the names that <see cref="Fly.Sights"/> gives, and what Dyer writes below.</summary>
     public static readonly (string Name, string Note)[] Plates = [("the round tower", "The tower, from below its roof."), ("the ramparts", "The ramparts, which nobody built."), ("the dry river", "D. counted the bridges, and stopped."),
         // The six from Lake's camp, which nobody was to see.
-        ("the shelter", "Five of them. The wind did not lay them in a row."), ("the wall of the dogs", "Broken from within, on the side of the tents."), ("the tins", "One, two, three, five, eight."), ("Lake's table", "His knives. They cleaned them."), ("the grave", "It has a name on it."), ("what had waited", "It was holding a tin.")];
+        ("the shelter", "Five of them, in a row."), ("the wall of the dogs", "Broken from within."), ("the tins", "One, two, three, five, eight."), ("Lake's table", "His knives. They cleaned them."), ("the grave", "It has a name on it."), ("what had waited", "It was holding a tin.")];
     /// <summary>So many of them are taken from the air, in chapter 7. The others belong to chapter 6.</summary>
     public const int Flown = 3;
     /// <summary>A plate below this has nothing on it.</summary>
@@ -26,6 +26,10 @@ internal sealed class Album
     private static int Good(World world, int plate) => world.Facts.Where(f => f.StartsWith($"plate.{plate}.")).Select(f => f[^1] - '0').DefaultIfEmpty(-1).Max();
     /// <summary>The page with the prints that came out: a number with one bit for each.</summary>
     public static string Page(World world) => $"plates:{Enumerable.Range(0, Flown).Sum(i => Good(world, i) >= Least ? 1 << i : 0)}";
+
+    /// <summary>The two pages with what was photographed in the camp, three on each. Dyer shows them to nobody.</summary>
+    public static (string Left, string Right) Camp(World world) { string Side(int from) => $"plates:{Enumerable.Range(from, 3).Sum(i => Good(world, i) >= Least ? 1 << i : 0)}"; return (Side(Flown), Side(Flown + 3)); }
+    public static bool Took(World world) => Enumerable.Range(Flown, Plates.Length - Flown).Any(i => Good(world, i) >= Least);
 
     /// <summary>Watch for the shutter. Only a better plate takes the place of one that is there.</summary>
     public void Tick(World world)
@@ -42,18 +46,18 @@ internal sealed class Album
     /// <summary>Expose what waits, together with the next picture of the world.</summary>
     public void Expose(Scene scene) { for (int i = 0; i < _waits.Length; i++) if (_waits[i] is { } pose) { scene.Views.Add(CameraView.Look(_taken[i] ??= new(1008, 672), pose)); _waits[i] = null; _looks[i] = null; } }
 
-    /// <summary>Where the middle of a print lies on the left page, from 0 to 1 of the page, and how it is turned.</summary>
-    public static (Vector2 At, float Turn) Spot(int plate) => plate switch { 0 => (new(.40f, .225f), .035f), 1 => (new(.60f, .525f), -.028f), _ => (new(.39f, .825f), .019f) };
+    /// <summary>Where the middle of a print lies on its page, from 0 to 1 of the page, and how it is turned.</summary>
+    public static (Vector2 At, float Turn) Spot(int plate) => (plate % 3) switch { 0 => (new(.40f, .225f), .035f), 1 => (new(.60f, .525f), -.028f), _ => (new(.39f, .825f), .019f) };
 
     /// <summary>Lay the prints of a page into the book.</summary>
     /// <param name="page">The size of a page.</param>
     /// <param name="high">How high the page is at a distance from the spine, from 0 to 1.</param>
-    public void Lie(Scene scene, string name, in Matrix4x4 book, Vector2 page, Func<float, float> high, float frost)
+    public void Lie(Scene scene, string name, in Matrix4x4 book, Vector2 page, Func<float, float> high, float frost, bool right = false)
     {
         int mask = int.Parse(name.AsSpan(name.IndexOf(':') + 1)); for (int i = 0; i < Plates.Length; i++)
         {
-            if ((mask & 1 << i) == 0) continue; var (spot, turn) = Spot(i); var middle = new Vector2((spot.X - 1) * page.X, (spot.Y - .5f) * page.Y); var (sin, cos) = SinCos(turn); const int n = 14; var v = new Vertex[(n + 1) * (n + 1)]; var ids = new List<uint>();
-            Vector3 Point(float a, float b) { float x = (a - .5f) * Wide, z = (b - .5f) * Tall, px = middle.X + x * cos + z * sin, pz = middle.Y - x * sin + z * cos; return new(px, high(Math.Clamp(-px / page.X, 0, 1)) + .0007f + .0016f * Pow(Abs(a - .5f) * 2, 3) * Abs(b - .5f) * 2, pz); }
+            if ((mask & 1 << i) == 0) continue; var (spot, turn) = Spot(i); var middle = new Vector2((spot.X - (right ? 0 : 1)) * page.X, (spot.Y - .5f) * page.Y); var (sin, cos) = SinCos(turn); const int n = 14; var v = new Vertex[(n + 1) * (n + 1)]; var ids = new List<uint>();
+            Vector3 Point(float a, float b) { float x = (a - .5f) * Wide, z = (b - .5f) * Tall, px = middle.X + x * cos + z * sin, pz = middle.Y - x * sin + z * cos; return new(px, high(Math.Clamp(Abs(px) / page.X, 0, 1)) + .0007f + .0016f * Pow(Abs(a - .5f) * 2, 3) * Abs(b - .5f) * 2, pz); }
             for (int k = 0; k <= n; k++) for (int j = 0; j <= n; j++) { float a = j / (float)n, b = k / (float)n; const float e = .02f; v[k * (n + 1) + j] = new(Point(a, b), Vector3.Normalize(Vector3.Cross(Point(a, b + e) - Point(a, b - e), Point(a + e, b) - Point(a - e, b))), Vector4.One, new(a, b)); if (j < n && k < n) { uint q = (uint)(k * (n + 1) + j); ids.AddRange([q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2]); } }
             scene.Add(new Mesh(v, [.. ids]) { Shading = Look(i).With("tone", new Vector4(Pow(1 - _good[i] / 9f, 1.5f), i + 1, frost, 0)) }, [new Instance(book, Vector4.One)]);
         }

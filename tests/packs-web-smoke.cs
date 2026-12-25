@@ -42,6 +42,7 @@ return await Check.Run(async () =>
                     Console.WriteLine(_town.IsCompleted
                         ? $"mantis-packs {Core.Source} {_town.Assets.Mesh("hut").Vertices.Length} {_town.Progress} {Core.Groups.Count}"
                         : $"mantis-packs failed {_town.Task.Exception?.GetBaseException().Message}");
+                    Core.FetchAhead("coast");
                 }
             }
             private Scene DrawHarbor(bool is3D, float aspect, float yaw, float blend) =>
@@ -50,9 +51,12 @@ return await Check.Run(async () =>
     Directory.CreateDirectory(Path.Combine(assets, "town"));
     File.WriteAllText(Path.Combine(assets, "town", "hut.obj"), "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\n");
     var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(assets, "manifest.json")))!.AsObject();
-    manifest["meshes"] = new JsonObject { ["hut"] = "town/hut.obj" };
+    // An assembly grows in steps of 512 bytes, so the size check below needs an asset larger than that.
+    Directory.CreateDirectory(Path.Combine(assets, "coast"));
+    File.WriteAllText(Path.Combine(assets, "coast", "pier.obj"), "v 0 0 0\nv 2 0 0\nv 0 1 0\nf 1 2 3\n# " + new string('-', 4096) + "\n");
+    manifest["meshes"] = new JsonObject { ["hut"] = "town/hut.obj", ["pier"] = "coast/pier.obj" };
     File.WriteAllText(Path.Combine(assets, "manifest.json"), manifest.ToJsonString());
-    File.WriteAllText(Path.Combine(assets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
+    File.WriteAllText(Path.Combine(assets, "packs.json"), """{ "groups": { "town": ["town/"], "coast": ["coast/"] } }""");
 
     Directory.CreateDirectory(Path.Combine(assets, "fonts"));
     File.WriteAllText(Path.Combine(assets, "fonts", "OFL.txt"), "The font's license");
@@ -69,13 +73,13 @@ return await Check.Run(async () =>
     Check.That(!Directory.Exists(Path.Combine(project, "embedded", "assets")), "an embedded export wrote packs");
     // The packed game assembly must not carry the assets, and the embedded one must.
     long Size(string site) => Directory.GetFiles(Path.Combine(project, site, "_framework"), "Game*.wasm").Sum(f => new FileInfo(f).Length);
-    Check.That(Size("embedded") > Size("packed"), (Size("embedded"), Size("packed")));
+    Check.That(Size("embedded") >= Size("packed") + 4096, (Size("embedded"), Size("packed")));
 
     await using var server = await StaticSite.Start(project);
     var (playwright, browser) = await Browser.Launch();
     using var _ = playwright;
     await using var __ = browser;
-    foreach (var (site, expected) in new[] { ("separate", "mantis-packs files 6 1 1"), ("packed", "mantis-packs packs 6 1 1"), ("embedded", "mantis-packs embedded 6 1 1") })
+    foreach (var (site, expected) in new[] { ("separate", "mantis-packs files 6 1 2"), ("packed", "mantis-packs packs 6 1 2"), ("embedded", "mantis-packs embedded 6 1 2") })
     {
         var page = await browser.NewPageAsync();
         page.SetDefaultTimeout(90000);
@@ -98,23 +102,26 @@ return await Check.Run(async () =>
             string.Join(',', fetched));
         if (site == "separate")
         {
-            // The hut is the last file, because only LoadGroup asks for it.
+            // The hut and the pier are the last files, because only LoadGroup and FetchAhead ask for them.
+            await page.WaitForFunctionAsync("window.mantisAssets.ahead === 1");
             string index = Directory.GetFiles(Path.Combine(project, site, "assets"), "*.json").Single();
             var files = JsonNode.Parse(File.ReadAllText(index))!["files"]!.AsArray();
             string hut = (string)files.Single(f => (string?)f!["path"] == "town/hut.obj")!["file"]!;
+            string pier = (string)files.Single(f => (string?)f!["path"] == "coast/pier.obj")!["file"]!;
             lock (requests) fetched = requests.Where(r => r.EndsWith(".bin", StringComparison.Ordinal)).ToArray();
             Check.Equal(files.Count, fetched.Length);
-            Check.Equal($"/{site}/assets/{hut}", fetched[^1]);
+            Check.Equal($"/{site}/assets/{hut}", fetched[^2]);
+            Check.Equal($"/{site}/assets/{pier}", fetched[^1]);
             // A second visit asks the server for no asset.
             await page.ReloadAsync();
-            await page.WaitForFunctionAsync("document.body.dataset.ready === 'true' && window.mantisAssets.files === " + files.Count);
+            await page.WaitForFunctionAsync("document.body.dataset.ready === 'true' && window.mantisAssets.ahead === 1 && window.mantisAssets.files === " + (files.Count - 1));
             Check.Equal(files.Count, await page.EvaluateAsync<int>(
                 "performance.getEntriesByType('resource').filter(e => e.name.endsWith('.bin') && e.transferSize === 0).length"));
             // The first answer for the hut is damaged. The page asks again.
             int asked = 0;
             await page.RouteAsync("**/" + hut, route => asked++ == 0 ? route.FulfillAsync(new() { BodyBytes = [1, 2, 3] }) : route.ContinueAsync());
             await page.ReloadAsync();
-            await page.WaitForFunctionAsync("document.body.dataset.ready === 'true' && window.mantisAssets.files === " + files.Count);
+            await page.WaitForFunctionAsync("document.body.dataset.ready === 'true' && window.mantisAssets.ahead === 1 && window.mantisAssets.files === " + (files.Count - 1));
             Check.Equal(2, asked);
         }
         await page.CloseAsync();

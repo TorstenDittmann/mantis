@@ -33,6 +33,9 @@ internal readonly record struct Air()
     /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.
     /// Deep inside there is no day, and it says how far the eyes have opened in the dark when no torch burns.</summary>
     public float Dark { get; init; }
+    /// <summary>How far the shadow of the earth has climbed when the sun goes under: 0 it still shines, at .1 the streets lie in the shade, at 1 the last tip of the last
+    /// tower has lost its light. Then there are stars.</summary>
+    public float Dusk { get; init; }
     /// <summary>How brightly a signal star of the flare pistol hangs in the storm, 0 without one. Its light carries much farther than a lamp. Arms sets it.</summary>
     public float Lit { get; init; }
     /// <summary>A roof of slate cloud over the whole sky, 0 to 1. It ends far out toward the sun, and only there light comes in under it.</summary>
@@ -54,7 +57,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Low = L(a.Low, b.Low), Clean = L(a.Clean, b.Clean), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Dusk = L(a.Dusk, b.Dusk), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Low = L(a.Low, b.Low), Clean = L(a.Clean, b.Clean), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }

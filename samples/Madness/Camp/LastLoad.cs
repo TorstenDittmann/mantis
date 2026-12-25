@@ -191,7 +191,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
         {
             var m = new Maker(); var wood = Maker.Tone(0x9a7a52); foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f]) { m.Beam(Finish.Timber, new(x, .08f, 1.9f), new(x, .08f, -1.7f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .08f, -1.7f), new(x, .5f, -2.3f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .42f, 1.7f), new(x, .42f, -1.9f), .06f, .06f, wood).Beam(Finish.Timber, new(x * .9f, .1f, 1.7f), new(x * .8f, 1.22f, 1.80f), .05f, .05f, wood); for (int i = 0; i < 5; i++) m.Beam(Finish.Timber, new(x, .08f, 1.5f - i * .75f), new(x, .42f, 1.5f - i * .75f), .05f, .05f, wood); }
             for (int i = 0; i < 12; i++) m.Beam(Finish.Timber, new(-.62f, .46f, 1.65f - i * .3f), new(.62f, .46f, 1.65f - i * .3f), .11f, .03f, wood); m.Beam(Finish.Timber, new(-.50f, 1.22f, 1.80f), new(.50f, 1.22f, 1.80f), .032f, .032f, wood);
-            _sledge = m.Done(false);
+            _sledge = m.Done(false); foreach (var (_, mesh) in _sledge) mesh.Drawn();
         }
         Lines(scene, sight); var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
         foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateRotationY(ice.X * 1.7f + ice.Z) * Matrix4x4.CreateTranslation(ice), Vector4.One)]) { Id = "haul-ice", StaticTransforms = true });

@@ -37,6 +37,12 @@ internal static class Outlook
         batches.RemoveRange(kept, batches.Count - kept);
     }
 
+    /// <summary>The fur, the hems and the seams of the sleeves lie in the shadow of the sleeves themselves, and nobody finds their own.</summary>
+    public static void Sleeves(Scene scene)
+    {
+        var batches = scene.Batches; for (int i = 0; i < batches.Count; i++) if (batches[i].Id is "arm-fur" or "arm-hems" or "arm-thread") batches[i] = batches[i] with { Passes = batches[i].Passes & ~RenderPass.Shadow };
+    }
+
     /// <summary>What was drawn since a moment lies inside this box. If that is not in the picture, only its shadow is left.</summary>
     public static void Hide(Scene scene, int since, Vector3 low, Vector3 high)
     {

@@ -9,7 +9,7 @@ internal static class Frozen
 {
     private static Mesh? _wall, _whole; private static readonly Mesh?[] Lumps = new Mesh?[4];
     private static ShaderMaterial Look() => Stock.Of("c03").Surface("camp_ice").CreateMaterial(new PbrMaterial(new(1, 1, 1, .5f), 0, .1f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.Back });
-    private static Mesh Of(string name, Func<Sculpture> shape, int cells) { var mesh = Casts.Of("ice-" + name, () => Solid.Sculpted(shape(), cells, parts: 1).Mesh); return new(mesh.Vertices, mesh.Indices) { Shading = Look() }; }
+    private static Mesh Of(string name, Func<Sculpture> shape, int cells) { var mesh = Casts.Of("ice-" + name, () => Solid.Sculpted(shape(), cells, parts: 1).Mesh); return new Mesh(mesh.Vertices, mesh.Indices) { Shading = Look() }.Drawn(); }
     /// <summary>The ice that fills the cleft: whole, or open around the place where they work.</summary>
     private static readonly Sculpture Ice = Sculpture.Box(new(.8f, 4.4f, 7), .1f); private static Mesh Whole => _whole ??= Of("whole", () => Ice.Rough(.16f, .7f, 4, 12), 110); private static Mesh Open => _wall ??= Of("open", () => Ice.Carve(Sculpture.Box(new(.9f, 1.5f, 1.5f), .12f).Move(new(-.30f, 0, 0)), .1f).Rough(.16f, .7f, 4, 12), 110);
     private static Mesh Piece(int kind) => Lumps[kind] ??= Of($"piece-{kind}", () => Sculpture.Box(new(1.08f, 1.08f, 1), .16f).Rough(.22f, .55f, 3, (uint)(30 + kind)), 30);

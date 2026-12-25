@@ -40,7 +40,8 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public virtual bool SupportsViewSwitch => true;
     /// <summary>
     /// Whether the picture still misses something that takes long, such as a level that downloads. While this is true, hosts keep drawing
-    /// but run no ticks, so nothing happens that the player cannot see. Decide it in Draw. Tools that only simulate never ask.
+    /// but run no ticks, so nothing happens that the player cannot see. Hosts also ask between two ticks of one frame, so a tick
+    /// that begins such a level can say it at once. Say it only after a Draw. Tools that only simulate never ask.
     /// </summary>
     public virtual bool Waiting => false;
     /// <summary>Override when completion can also mean defeat.</summary>
