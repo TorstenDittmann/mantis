@@ -117,6 +117,23 @@ if (args is ["lamp"])
     Is("left behind, the dog brings it", lamp.Where == LampAt.Hip);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (Environment.GetEnvironmentVariable("RAIN") == "1") Drill.Rains = true;
+if (args is ["slide"])
+{
+    // Wet ground: a cut out of a run slides on and reaches further, a short stand before it takes that away, and a sidestep goes a little further.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest@16"); int bad = 0;
+    (float Went, float Reach, float Stepped, int Ticks, float Longest) Try(bool rain, int stands, double x)
+    {
+        Drill.Rains = rain; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); w.Foes[^1].Feet += new Vector3(0, 50, 0); for (int i = 0; i < 20; i++) w.StepCommand(default); var h = w.Hunter; float longest = 0;
+        for (int i = 0; i < 40; i++) w.StepCommand(new(MoveY: 1, Held: PlayerButtons.Sprint)); for (int i = 0; i < stands; i++) w.StepCommand(default);
+        var from = h.Feet; var way = h.Ahead; float reach = 0; int ticks = 0; for (int i = 0; i < 50; i++) { var was = h.Feet; w.StepCommand(new(MoveX: i == 0 ? x : 0, Pressed: i == 0 ? PlayerButtons.Fire : 0)); longest = MathF.Max(longest, Exact.Far(was, h.Feet)); if (h.Act == Act.Cut) { if (ticks == 0) ticks = i; var (_, tip) = h.Blade(h.Hilt, h.Point); reach = MathF.Max(reach, Exact.Dot(tip - from, way)); } }
+        float went = Exact.Far(from, h.Feet); from = h.Feet; for (int i = 0; i < 60; i++) w.StepCommand(new(MoveX: i == 0 ? 1 : 0, Pressed: i == 0 ? PlayerButtons.Jump : 0)); return (went, reach, Exact.Far(from, h.Feet), ticks, longest);
+    }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var dry = Try(false, 0, 1); var wet = Try(true, 0, 1); var dryStands = Try(false, 22, 1); var stood = Try(true, 22, 1); Console.WriteLine($"dry {dry}\nwet {wet}\ndry, stands first {dryStands}\nwet, stands first {stood}");
+    Is("out of a run it slides .3 to .7 m further", wet.Went - dry.Went is > .3f and < .7f); Is("and the steel reaches further", wet.Reach - dry.Reach > .15f); Is("the sword does not answer later", wet.Ticks == dry.Ticks); Is("who stands first cuts as on dry ground", MathF.Abs(stood.Went - dryStands.Went) < .02f && MathF.Abs(stood.Reach - dryStands.Reach) < .02f);
+    Is("a sidestep goes 15 to 40 % further", wet.Stepped / dry.Stepped is > 1.15f and < 1.4f); Is("no tick is faster than a run", wet.Longest < Hunter.Run / 60 * 1.7f); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["bow"])
 {
     // The bow: out, drawn, shot at a straw mat, let down, an arrow taken back, and the sword again.

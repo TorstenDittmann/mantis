@@ -43,7 +43,7 @@ internal static class Arms
         Limbs.Wring = poise.Wring;
         Limbs.Time = time;
         // Who went under is wet to the shoulders, and hemp needs a minute and a half to dry.
-        float since_ = time - _soaked.At; if (since_ is < 0 or > 1) since_ = 0; _soaked = (MathF.Max(0, h.Wet > .5f && h.Act is Act.Down or Act.Held or Act.Thrown ? 1 : _soaked.Wet - since_ / 90), time); Limbs.Wet = _soaked.Wet;
+        float since_ = time - _soaked.At; if (since_ is < 0 or > 1) since_ = 0; _soaked = (MathF.Max(0, h.Wet > .5f && h.Act is Act.Down or Act.Held or Act.Thrown ? 1 : _soaked.Wet - since_ / 90), time); if (h.Slippery > 0 && _soaked.Wet < .7f) _soaked.Wet = MathF.Min(.7f, _soaked.Wet + since_ / 20); Limbs.Wet = _soaked.Wet;
         Limbs.Cold = Pass.Cold.Seen(game, blend); Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
         // Somebody who reads has both hands on the scroll.
