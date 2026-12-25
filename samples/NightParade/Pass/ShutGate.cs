@@ -123,9 +123,9 @@ internal static class ShutGate
     {
         n.Busy = true; yield return Waits(n, 130, w.Hunter.Eyes); Says(w, n, "“They said that,” says the guard. “The first of them said it. I thought he meant the weather.”"); yield return Waits(n, 420, On(0, 6, 1.0f));
         Says(w, n, "“Half a day they stood here,” he says. “Then I let them through without it.”"); yield return Waits(n, 340, On(0, 0, 1.4f));
-        yield return Goes(n, w, 1.25f, [.. About, Inside]); yield return Waits(n, 50, On(0, 0, 1.2f)); w.Cue("bar-grip", On(0, -.2f, 1.2f), 1); yield return Waits(n, 90, On(0, 0, 1.2f)); w.Cue("wood", On(0, -.3f, .8f), 1.3f); yield return Waits(n, 60, On(0, 0, 1.2f));
-        w.Cue("ice-crack", On(0, .1f, 1.5f), 1.2f); yield return Goes(n, w, .8f, Back); w.Cue("ice-break", On(0, .1f, 1.5f), 1.1f); w.Cue("litter-creak", On(0, 0, 1.6f), 1.2f); w.Facts["gate.end"] = "open";
-        yield return Waits(n, 300, On(0, 3, 1.2f), t => { n.Door = Easing.Smooth(Min(1, t / 290f)); if (t is 60 or 130) w.Cue("ice-crack", On(0, .1f, 2.4f), .8f); if (t == 288) w.Cue("bench", On(0, -1.6f, 1), 1.1f); }); n.Door = 1;
+        yield return Goes(n, w, 1.25f, [.. About, Inside]); yield return Waits(n, 50, On(0, 0, 1.2f)); w.Cue("bar-grip", On(0, -.2f, 1.2f), 1); yield return Waits(n, 90, On(0, 0, 1.2f)); w.Cue("bar-frees", On(0, -.3f, .9f), 1); yield return Waits(n, 60, On(0, 0, 1.2f));
+        yield return Goes(n, w, .8f, Back); w.Cue("ice-burst", On(0, .1f, 1.5f), .8f); w.Cue("gate-opens", On(0, 0, 1.6f), 1); w.Facts["gate.end"] = "open";
+        yield return Waits(n, 300, On(0, 3, 1.2f), t => { n.Door = Easing.Smooth(Min(1, t / 290f)); if (t is 60 or 130) w.Cue("ice-grow", On(0, .1f, 2.4f), 1); if (t == 288) w.Cue("bench", On(0, -1.6f, 1), 1.1f); }); n.Door = 1;
         yield return Waits(n, 60, On(0, 3, 1.2f)); yield return Goes(n, w, .8f, new(-.3f, -1.4f), Late); yield return Waits(n, 60, On(0, 9, 1.2f)); Says(w, n, "“Come in,” he says to the road. “You are half a day late.”"); yield return Waits(n, 330, On(0, 9, 1.2f));
     }
 

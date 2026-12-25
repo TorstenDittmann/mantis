@@ -45,7 +45,7 @@ internal static class Forest
     public static float Broad(float x, float z)
     {
         var p = new Vector3(x, 0, z); float grove = SeededNoise.Value(new Vector2(x / 52, z / 52), 61), valley = Smooth(75, 45, Valley.Near(p).Off);
-        float wild = Isle.At(p) switch { Region.Red => .08f + .88f * Smooth(.36f, .56f, grove), Region.Rain => .15f + .7f * Smooth(.35f, .6f, grove), Region.White => .3f + .65f * Smooth(.3f, .55f, grove), _ => 0 };
+        float wild = Isle.At(p) switch { Region.Red => .08f + .88f * Smooth(.36f, .56f, grove), Region.Rain => .15f + .7f * Smooth(.35f, .6f, grove), Region.White => MathF.Max(.3f + .65f * Smooth(.3f, .55f, grove), .96f * Pass.Tunnel.Blossom(p.X, p.Z)), _ => 0 };
         float light = .75f * Smooth(16, 5, Valley.Water(x, z)) + .5f * Smooth(26, 14, Far(p, Valley.Litter)) + .6f * Smooth(30, 20, Far(p, Valley.Den)) + .8f * Smooth(.62f, .74f, grove);
         return Mix(wild, MathF.Min(light, .85f), valley);
     }
@@ -98,7 +98,7 @@ internal static class Forest
     {
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Wayside.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
-        if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f || Lagoon.Edge(x, z) < 2.5f || Pass.Forty.Stands(x, z, 1.6f) || Pass.Winter.Stands(x, z, 1.4f) || Pass.Wolves.Tended(p) || Homes.Outlying.Tended(p) || Hounds.Coldfire.Outside(x, z) < 4.8f) return 0;
+        if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f || Lagoon.Edge(x, z) < 2.5f || Pass.Forty.Stands(x, z, 1.6f) || Pass.Winter.Stands(x, z, 1.4f) || Pass.Wolves.Tended(p) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(x, z) < 4.8f) return 0;
         if (Crested(x, z)) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
         if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;

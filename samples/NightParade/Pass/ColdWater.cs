@@ -58,7 +58,7 @@ internal sealed class ColdWater : Hunt
     internal const int Leaves = 1100;
     /// <summary>Where she is after so many ticks on her way back.</summary>
     internal static Vector3 Away(float ticks) => Guest.Floor(Her + Scale(Unit(new Vector3(5, 0, 9)), MathF.Max(0, ticks - 50) * 1.1f / 60));
-    private static void Sounds_(ProjectGame w, int t) { var gate = BathYard.Stand(Gate.X, Gate.Y) + new Vector3(0, 1.3f, 0); if (t == Knocks) w.Cue("knock", gate, .8f); if (t == Begs) w.Speak("“Forgive me. A cup of cold water.”", 260); if (t == Hums) w.Hush(); if (t == Breathes) Breath.Out(w, 1.6f); }
+    private static void Sounds_(ProjectGame w, int t) { var gate = BathYard.Stand(Gate.X, Gate.Y) + new Vector3(0, 1.3f, 0); if (t == Knocks) w.Cue("knock-gate", gate, 1); if (t == Begs) w.Speak("“Forgive me. A cup of cold water.”", 260); if (t == Hums) w.Hush(); if (t == Breathes) Breath.Out(w, 1.6f); }
     /// <summary>From the first gutter that stops until it is over nobody is in the street who does not belong to it.</summary>
     public static bool Night(ProjectGame w) => Step_(w) is "knock" or "fight" or "after";
     /// <summary>She is near and looks for what is warm.</summary>
@@ -78,7 +78,9 @@ internal sealed class ColdWater : Hunt
     public static Vector3? Voice(ProjectGame w, string text)
     {
         if ((Neighbours.Mouth(w, text) ?? Winter.Mouth(w, text)) is { } known) return known; if (!Night(w)) return null; var n = Of(w); if (text.Contains("says Yasu") || text.Contains("sang")) return n.Yasu + new Vector3(0, 1.45f, 0); if (text.Contains("Koyuki")) return n.Child + new Vector3(0, 1.05f, 0);
-        return text.Contains('“') ? n.Guest?.Head ?? Her + new Vector3(0, 1.5f, 0) : null;
+        if (!text.Contains('“')) return null;
+        // She does not raise her voice, and yet it is always as if she stood five steps away.
+        var her = (n.Guest?.Head ?? Her + new Vector3(0, 1.5f, 0)) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(her, MathF.Min(1, 4.5f / MathF.Max(1, Length(her))));
     }
     internal static readonly Vector2 Seat = new(-6.05f, -8.3f), Gate = new(-1.7f, -1.45f);
 
@@ -155,7 +157,7 @@ internal sealed class ColdWater : Hunt
         }
         if (n.Guest is { } g)
         {
-            if (g.Second && g.Mood is not GuestMood.Drinks && step == "fight") n.Frost = MathF.Min(1, n.Frost + 1 / 420f);
+            if (g.Second && g.Mood is not GuestMood.Drinks && step == "fight") { if (n.Frost < 1 && n.Clock % 44 == 0) w.Cue("freeze-run", BathYard.Stream(1 - n.Frost), .7f + .3f * n.Frost); n.Frost = MathF.Min(1, n.Frost + 1 / 420f); }
             if (n.Frost > .3f && (n.Stone != null || n.Carries > 0)) { n.Stone = null; n.Carries = 0; w.Tell("The stone is cold. Everything is cold.", 200); }
             if (n.Carries > 0 && --n.Carries == 0) w.Tell("The stone has gone cold.", 160); if (n.Stone != null && --n.Lies <= 0) n.Stone = null;
             if (step == "fight") Lessons(w, n, g);
@@ -224,7 +226,7 @@ internal sealed class ColdWater : Hunt
 
     private static void End(ProjectGame w, string how)
     {
-        var g = Of(w).Guest!; w.Facts["water.end"] = how; w.Facts["water.at"] = FormattableString.Invariant($"{g.Feet.X:0.00},{g.Feet.Z:0.00}"); if (how == "killed") { w.Bones++; w.Cue("ice-break", g.Heart, 1.2f); } else if (how == "bound") { w.Pictures++; w.Cue("bound", g.Heart, 1.2f); } else w.Friends++;
+        var g = Of(w).Guest!; w.Facts["water.end"] = how; w.Facts["water.at"] = FormattableString.Invariant($"{g.Feet.X:0.00},{g.Feet.Z:0.00}"); if (how == "killed") { w.Bones++; w.Cue("ice-burst", g.Heart, 1.2f); } else if (how == "bound") { w.Pictures++; w.Cue("bound", g.Heart, 1.2f); } else w.Friends++;
         w.Hush(); w.Open("after");
     }
 
@@ -269,6 +271,8 @@ internal sealed class ColdWater : Hunt
     {
         var ear = w.Hunter.Feet; if (Far(ear, Isle.Of("yunomori").At) > 130) return; string step = Step_(w); int t = step == "knock" ? Of(w).T : step is "fight" or "after" ? 9999 : -Before; float ice = Iced(w), still = Calm(w);
         var near = BathYard.Stream(0); for (int i = 1; i <= 24; i++) { var p = BathYard.Stream(i / 24f); if (Far(p, ear) < Far(near, ear)) near = p; } at("stream", near, .55f * (1 - (step == "fight" ? .35f : .8f) * still) * (1 - ice), 2, 26);
+        // While it freezes one hears the edge of the ice come up the street.
+        if (step == "fight" && ice is > 0 and < 1) at("bed_freeze", BathYard.Stream(1 - ice), 1, 4, 45);
         Vector3[] gutters = [Yunomori.On(-3.4f, -18.2f), Yunomori.On(-12.6f, -18.2f), Yunomori.On(1.8f, -21.5f)];
         for (int i = 0; i < gutters.Length; i++) at("bed_drops_" + i, gutters[i] + new Vector3(0, .4f, 0), .7f * (t < Drops + i * 55 ? 1 : 0), 2, 22);
         if (w.Hour is > 15 or < 1) at("bed_hum", Yunomori.On(-10.5f, -20.5f) + new Vector3(0, 1.4f, 0), .5f * (t < Hums ? 1 : 0), 3, 30);

@@ -72,6 +72,16 @@ static class Seasons
             foreach (var (at, gain) in new[] { (0, 1.0), (.043, .5), (.091, .42), (.17, .3), (.29, .2), (.46, .11) }) y.Mix(((double[])one.Clone()).Low(1700 - 1800 * at), at, gain);
             return y.Shape(t => 1 - .75 * Exp(-Pow((t - eats) / .045, 2))).Fade(.03, .5);
         }, -15);
+        // Wolves above the pass. A young dog howled alone on a mountain, with the whole arc of a wolf in its voice: up, held, broken once, and down. Slower it is a larger chest, and the valley says the end of it again.
+        double[] Bend(double[] x, double speed, double low, double rise, double drop) { double end = (double)x.Length / Dsp.Rate / speed, p = 0; var y = new List<double>(); while (p < x.Length - 2) { int j = (int)p; y.Add(x[j] + (p - j) * (x[j + 1] - x[j])); double t = (double)y.Count / Dsp.Rate, gone = p / x.Length; p += speed * (low + (1 - low) * Dsp.Ease(t / rise)) * (1 - drop * Dsp.Ease((gone - .82) / .18)); } return [.. y]; }
+        double[] Valley(double[] x, double wet) { double s = (double)x.Length / Dsp.Rate; var y = Dsp.New(s + 2.6).Mix(x, 0, 1).Mix(((double[])x.Clone()).Low(1300), .93, .22).Mix(((double[])x.Clone()).Low(800), 1.72, .13); return Heard(y.Fade(.01, 1.2), wet); }
+        (int Tape, double At, double Long, double Speed, double Low)[] cries = [(539161, 13.22, 4.95, .92, .66), (539161, 19.42, 4.7, .97, .72), (539161, 24.98, 4.4, .88, .60), (539161, 30.95, 4.2, .93, .90), (479635, 3.52, 3.3, .66, .62)];
+        double[] Cry(int k, double speed) { var c = cries[k]; return Bend(T(c.Tape, c.At, c.Long).High(170).High(170).Low(3400).Fade(.42, .35), c.Speed * speed, c.Low, .85, .22).Even(); }
+        book.Takes("howl", 5, (k, d) => Valley(Cry(k, d.Between(.98, 1.03)), .55), -15, 3);
+        // Another one, older, a third below. It waits until the first is nearly done.
+        book.Takes("howl_answer", 3, (k, d) => Valley(Cry(new[] { 1, 4, 0 }[k], .80).Low(1900), .7), -17, 3);
+        // And the own dog, which has never done this before.
+        (int Tape, double At, double Long, double Speed)[] tried = [(539161, 5.68, 3.1, 1.22), (155317, .36, 2.2, .96), (539161, 30.95, 2.9, 1.24)]; book.Takes("howl_dog", 3, (k, d) => Dsp.New(3.2).Mix(Bend(T(tried[k].Tape, tried[k].At, tried[k].Long).High(210).Low(6500).Fade(.05, .4), tried[k].Speed, .74, .3, .15).Even(), 0, 1).Walls(d, .12, .02, .09, 7, 2400), -18);
         // Snow over a crack gives way: no edge and no ring, only a breath of the whole slope, and then it falls for a long time.
         book.Takes("snow_gives", 3, (k, d) => Dsp.New(3.2).Mix(T(450848, 0, .5).Speed(d.Between(.36, .44)).Low(900).Fade(.02, .5).Even(), 0, 1).Mix(T(620195, .25, 3.2).Speed(d.Between(.8, .95)).High(50).Low(2200).Fade(.12, 2.2).Even(), .1, .7).Mix(T(451980, new[] { 3.9, 7.4, 20.6 }[k], 1).Speed(.6).Low(2600).Fade(.05, .8).Even(), .05, .35), -17);
         // Somebody hums while she works, behind a wall of cedar. A wall takes the breath and the consonants, and leaves the tune.
