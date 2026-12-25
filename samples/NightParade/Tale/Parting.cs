@@ -89,7 +89,7 @@ internal sealed class Parting : Hunt
         else
         {
             // A bowl breaks far behind both of you. He turns round, and then he sees that you have seen it.
-            var town = Wake.On(8, 2); w.Cue("cup", with.Body.Feet + Scale(Unit(Flat(town - with.Body.Feet)), 14) + new Vector3(0, 1, 0), 1.6f); yield return () => ++wait > 22; with.Goes = false; with.Body.Goal = null; with.Body.Look = town;
+            var town = Wake.On(8, 2); w.Cue("bowl-far", with.Body.Feet + Scale(Unit(Flat(town - with.Body.Feet)), 14) + new Vector3(0, 1, 0), 1); yield return () => ++wait > 22; with.Goes = false; with.Body.Goal = null; with.Body.Look = town;
             yield return () => ++wait > 120; yield return () => { with.Body.Look = w.Hunter.Feet; return ++wait > 330; }; with.Goes = true;
         }
         yield return () => with.S > Last;
