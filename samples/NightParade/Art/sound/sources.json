@@ -559,6 +559,14 @@
     "split": "train",
     "row": 26841
   },
+  "194678": {
+    "title": "a buzzard call.",
+    "by": "Jaturo",
+    "license": "CC0-1.0",
+    "sha256": "a09175fa63eef7b68494cb2839a092ff50930c2bc0d64eec217862f91e18e2fe",
+    "split": "train",
+    "row": 53309
+  },
   "207371": {
     "title": "Water Splashes.",
     "by": "Phil25",
@@ -702,6 +710,14 @@
     "sha256": "6499d5d63f3f3f5a585f601a34efbaec340c07bf3e9d747bc835fe8bde1834e5",
     "split": "train",
     "row": 104352
+  },
+  "250094": {
+    "title": "Corbeau 2.",
+    "by": "trouxel",
+    "license": "CC0-1.0",
+    "sha256": "c9f2b3e50b9622f6a88a74b49266b97890c3e997edabf609c61a8481b7608d0b",
+    "split": "train",
+    "row": 23767
   },
   "251938": {
     "title": "frog.",
@@ -863,6 +879,14 @@
     "split": "test",
     "row": 38273
   },
+  "361918": {
+    "title": "Japan Kashiwa Birds 24Bit 96KHz MS-Stereo.",
+    "by": "RutgerMuller",
+    "license": "CC0-1.0",
+    "sha256": "16371edbb224e6f2eea12ecc5c09a1590131eda100eaaf1be0595877556ad364",
+    "split": "train",
+    "row": 261029
+  },
   "368614": {
     "title": "cup 01.",
     "by": "Nightflame",
@@ -886,6 +910,14 @@
     "sha256": "04b3d8ae41cdb4a0b8a558b88bd503a53b2f1753577d64f54b9b34ebf9973656",
     "split": "train",
     "row": 75607
+  },
+  "389304": {
+    "title": "woodpecker1a.",
+    "by": "AlanCat",
+    "license": "CC0-1.0",
+    "sha256": "3f8b975b72e9f849512b99d898826d65499dd5a3abb663faee01daa10db2568f",
+    "split": "train",
+    "row": 120318
   },
   "390285": {
     "title": "052316 morning crickets near kegon falls.",
@@ -1007,6 +1039,22 @@
     "split": "test",
     "row": 8928
   },
+  "405133": {
+    "title": "Autumn forest - leaves falling near pond I (loopable).",
+    "by": "Mjeno",
+    "license": "CC0-1.0",
+    "sha256": "13ba8a78bbd99e7ee3c94edcc77fe4fc089709c0a20bffe5cbf3a9823277e6f8",
+    "split": "test",
+    "row": 16986
+  },
+  "405134": {
+    "title": "Autumn forest - leaves falling close to pond II (loopable).",
+    "by": "Mjeno",
+    "license": "CC0-1.0",
+    "sha256": "8fe8a61db91302f37fffb94fe6677d13cca746d3bc074b0de4088d08dab6f423",
+    "split": "train",
+    "row": 173796
+  },
   "411742": {
     "title": "Knife Stab Pull.",
     "by": "neilsher",
@@ -1119,6 +1167,14 @@
     "split": "train",
     "row": 154608
   },
+  "459954": {
+    "title": "Tits.",
+    "by": "Karola3206",
+    "license": "CC0-1.0",
+    "sha256": "3e5f46342322a9714c5d0c16ef6a16f30c5a4a5f7c913dc1f5af52c439b3e460",
+    "split": "train",
+    "row": 97105
+  },
   "461842": {
     "title": "3-1 dog drinks water.",
     "by": "15GPanskaCepelak_Adam",
@@ -1158,6 +1214,14 @@
     "sha256": "14e0a021d7a3922912ee3fb787100ec4077db3e402adc0d0deffd312c354c898",
     "split": "train",
     "row": 203075
+  },
+  "476104": {
+    "title": "Koniki polne.",
+    "by": "Karola3206",
+    "license": "CC0-1.0",
+    "sha256": "d9bdc61e3cb3b11cc464b43438f37da9e69378d4d7071d3a3a5fcd12d06558ff",
+    "split": "train",
+    "row": 68731
   },
   "477404": {
     "title": "Laughter3.",
@@ -1438,6 +1502,14 @@
     "sha256": "741682d9600ed896934bf3508e5e961356afde32990f75ddd5f098e56a0359bd",
     "split": "test",
     "row": 3121
+  },
+  "515392": {
+    "title": "Acorns falling.",
+    "by": "patsywatsy",
+    "license": "CC0-1.0",
+    "sha256": "831dbe1eac3d459fdf4fb75823ad070a5be7c66119392378e73f3117c97a786d",
+    "split": "train",
+    "row": 173538
   },
   "516739": {
     "title": "Oil Lantern Rattle.",
