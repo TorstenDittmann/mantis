@@ -101,7 +101,7 @@ internal sealed partial class Person : Being
         _leant = _lean; _lean = Lean; if (Covered is { } cloth && _shroud == null) { _breeze = Gale.Wind(world, Feet); _body ??= new(Wears); _body.Tick(Now(world)); _shroud = new(Id, _body.Limbs(_body.Place(Feet, Yaw)), Feet, cloth); }
         if (_body == null) return; if (world.Talk.Now is { } line && line.Who == Id) _says = line; else _says = null;
         if ((world.Tick + _seed) % 12 == 0) { _breeze = Gale.Wind(world, Feet); float lee = Gale.Lee(world, Feet), cold = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - world.Air.Deep * .6f); _frost += Math.Clamp(Rime * cold * (1 - lee) - _frost, -.004f, .004f); }
-        _body.Tick(Now(world)); if (Length(world.Hero.Feet - Feet) < 25) _shroud?.Tick(_breeze, world.Tick);
+        _body.Backs = Backs; _body.Tick(Now(world)); if (Length(world.Hero.Feet - Feet) < 25) _shroud?.Tick(_breeze, world.Tick);
     }
     private Bearing Now(World world)
     {

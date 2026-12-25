@@ -11,25 +11,25 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
 
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
-    private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist;
+    private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist; private readonly LongStreet _street = new([new(-10, 0, 244), new(27, 0, 186), new(17, 0, 155), new(22, 0, 121), new(12, 0, 90), new(4, 0, 40), new(1, 0, 14)]);
     public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
-    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist)];
+    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist)];
     private void Lay(Level level)
     {
         level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); DeadCity.Star(level, _walls, Rampart);
         // What is left of the tower: a broken ring with one gap, and behind it the head of the ramp.
         for (int i = 1; i < 12; i++) { float a = .30f + i * .4731f, b = a + .4731f; Vector2 P(float t) => new(17 * Exact.SinCos(t).Sin, 17 * Exact.SinCos(t).Cos - 7); _walls.Wall(level, level.On, P(a), P(b), 5 + 9 * Masonry.Hash(i, 14, 1), 2.4f, 140 + i, .6f); }
         // Houses to both sides of the way, broken down to their foundations or higher than one can see from below.
-        for (int side = -1; side <= 1; side += 2) for (int k = 0; k < 9; k++) for (int row = 0; row < 2; row++)
+        _street.Clear(); for (int side = -1; side <= 1; side += 2) for (int k = 0; k < 9; k++) for (int row = 0; row < 2; row++)
         {
-            float H(int n) => Masonry.Hash(k * 2 + row, side, 1400 + n); float wide = 13 + 9 * H(1), deep = 14 + 7 * H(2), near = (side < 0 ? 25 : 34) + row * 27 + 5 * H(3), z = -42 + k * 24 + 5 * H(4); if (z > 70) near += side < 0 ? 12 : 34; float x0 = side < 0 ? -near - wide : near, tall = row == 0 ? 3 + 13 * H(5) * H(5) : 8 + 20 * H(5); var at = level.On(x0 + wide / 2, z + deep / 2);
+            float H(int n) => Masonry.Hash(k * 2 + row, side, 1400 + n); float wide = 13 + 9 * H(1), deep = 14 + 7 * H(2), near = (side < 0 ? 25 : 34) + row * 27 + 5 * H(3), z = -42 + k * 24 + 5 * H(4); if (z > 70) near += side < 0 ? 12 : 34; float x0 = side < 0 ? -near - wide : near, tall = row == 0 ? 3 + 13 * H(5) * H(5) : 8 + 20 * H(5); var at = level.On(x0 + wide / 2, z + deep / 2); bool visited = side < 0 && k == 6 && row == 0; if (visited) tall = 8.5f; if (row == 0) _street.House(new(x0, at.Y, z), new(x0 + wide, at.Y + tall, z + deep), visited);
             _walls.Add(level, new(x0, at.Y - 4, z), new(x0 + wide, at.Y + tall, z + deep), at.Y, true);
         }
         foreach (var (x, z, broken) in ((float, float, int)[])[(9, 34, 1), (-9, 41, 2), (10, 78, 2), (31, 104, 1)]) _walls.Sheaf(level, level.On(x, z), broken);
     }
     private static readonly Vector3[] Way = [new(4, 0, 40), new(12, 0, 90), new(22, 0, 121), new(17, 0, 155), new(27, 0, 186)];
     private static void Back(World w, Vector3 plane) => w.Aim("Back to the plane", plane, way: [.. Way.Where(p => p.Z > w.Hero.Feet.Z + 2).Select(p => w.Level.On(p.X, p.Z))]);
-    public override void Set(World world) { _mist = null; _parked.Cover(); world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
+    public override void Set(World world) { _mist = null; _parked.Cover(); _street.Set(); world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
     /// <summary>Where Danforth stops to look at the mountains, and the mist behind them that comes out of the ground.</summary>
     private static readonly Vector2[] Stops = [new(9, 62), new(20, 126), new(24, 190)];
     private static IEnumerable<Func<bool>> Out(World w)
@@ -40,16 +40,19 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             // What was below comes up behind them. It is as fast as a man who walks.
             float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + 2.15f * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
             ((LastLook)w.Chapter)._mist = mist; if (back < mist) { w.Lose("mist"); return true; }
+            var side = ((LastLook)w.Chapter)._street; if (!side.Shook && w.Hero.Feet.Z > 27) side.Shake(w); if (!side.Came && stop == 1 && !held && w.Hero.Feet.Z > 66) side.Come(w);
+            // As long as it lies up there he cannot look anywhere else. Farther on he goes backwards, so that nothing comes from behind.
+            if (!held) { friend.Backs = friend.Feet.Z is > 140 and < 187; friend.Face(side.Visitor is { } there ? () => there : null); }
             if (!held && stop < Stops.Length && friend.Feet.Z > Stops[stop].Y)
             {
-                held = true; int now = stop; friend.Stop().Face(() => new(-3000, 900, friend.Feet.Z)); w.Say("stops", friend.Head, default, 1, "danforth"); if (now == 0) w.Speak(Lines14.West);
+                held = true; friend.Backs = false; int now = stop; friend.Stop().Face(() => new(-3000, 900, friend.Feet.Z)); w.Say("stops", friend.Head, default, 1, "danforth"); if (now == 0) w.Speak(Lines14.West);
                 w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x => { held = false; stop++; friend.Face(null).Follow(() => x.Hero.Feet, 1.4f, 4.4f); x.Say("tear", friend.Head, default, .6f, "danforth"); Back(x, plane); }) { Hold = .7f + now * .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
                 // Something small is always faster than the rest.
                 if (now > 0) for (int i = 0; i < now + 1; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f, .15f)); }
             }
             return !held && stop == Stops.Length && w.Hero.Flat(plane) < 4;
         };
-        ((LastLook)w.Chapter)._mist = null; w.Rest();
+        friend.Backs = false; ((LastLook)w.Chapter)._mist = null; w.Rest();
     }
     // The engines are cold and covered. Whoever pulls a cover off has no hand free, and each time Danforth tries an engine more of them hear it.
     private static IEnumerable<Func<bool>> Engine(World w)
