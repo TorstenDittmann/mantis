@@ -21,6 +21,9 @@ public sealed partial class ProjectGame
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
+        ("at:-268,598,146@20", false, [20]),
+        ("at:-262.8,582.5,20@20", false, [20]),
+        ("at:-265.2,576.4,20@13", false, [20]),
     ];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
@@ -60,7 +63,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 95, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 98, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         try
         {
             foreach (var g in Walk()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }

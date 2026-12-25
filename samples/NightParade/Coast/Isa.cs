@@ -26,7 +26,7 @@ internal static class Isa
     /// <summary>It looks a little toward the end of the pier.</summary>
     public static readonly Homestead Home = new()
     {
-        House = new("coast-isa", (m, fine, inside) => { Frame(m, fine); Walls(m, fine); Reed.Build(m, fine, 2200); Farmhouse.Rafters(m, inside, Reed, X, Z); Shed.Net(m, fine, Reed, 12, 300); Around(m, fine); Room(inside); }, 8) { Plain = 14, Within = Shades.Rooms },
+        House = new("coast-isa", (m, fine, inside) => { Frame(m, fine); Walls(m, fine); Reed.Build(m, fine, 2200); Farmhouse.Rafters(m, inside, Reed, X, Z); Shed.Net(m, fine, Reed, 12, 300); Around(m, fine); Room(inside); }, 8) { Plain = 19, Within = Shades.Rooms },
         At = Amagaura.On(14.5f, 0, -41.5f), Turn = Amagaura.Turn - .30f, Walls = Boxes, Room = new(X, 0, Z), Hearth = Fire + new Vector3(0, -.10f, 0), Near = 22,
         Lamps = [(Fire + new Vector3(.02f, .17f, .05f), new Vector3(1, .50f, .20f) * .92f, 9, true), (Fire + new Vector3(.06f, .44f, .30f), new Vector3(1, .52f, .22f) * .16f, 3.2f, false), (new(-1.75f, F + .36f, -1.95f), new Vector3(1, .60f, .27f) * .16f, 6, false)]
     };
@@ -138,7 +138,7 @@ internal static class Isa
     }
 
     /// <summary>A triton's trumpet as long as a forearm: a tube that winds round an axis and grows, with its mouth open below. Its axis is X.</summary>
-    private static void Conch(Maker m)
+    public static void Conch(Maker m)
     {
         const float turns = 6.33f; Vector3 Around(float t, float q)
         {
