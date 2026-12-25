@@ -68,7 +68,7 @@ internal sealed class Ink
     /// <summary>What the hands press for a word in brackets. Mouse buttons are drawn, everything else is a stamp.</summary>
     private static readonly Dictionary<string, string[]> Keys = new()
     {
-        ["fire"] = ["<"], ["guard"] = [">"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"], ["move"] = ["W", "A", "S", "D"]
+        ["fire"] = ["<"], ["guard"] = [">"], ["guard-key"] = ["X"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"], ["move"] = ["W", "A", "S", "D"]
     };
     /// <summary>The same for a controller: o is the stick, ^ pushes it, v presses it in, and + is the cross with one arm inked.</summary>
     private static readonly Dictionary<string, string[]> Buttons = new()

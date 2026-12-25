@@ -23,7 +23,7 @@ public sealed partial class ProjectGame : MenuGame
         "[move] | Walk",
         "[run] [low] | Run, or go low and quiet: held down, or a tap",
         "[fire] | Cut. The way you move is the way you cut. Hold it for a heavy one",
-        "[guard] | Guard. In the last moment it turns the blow away",
+        "[guard] or [guard-key] | Guard. In the last moment it turns the blow away",
         "[step] | Step aside",
         "[dog] | The dog. It finds the trail and holds the beast",
         "[look] | Look closer, talk, take, pet the dog",
