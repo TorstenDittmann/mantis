@@ -39,6 +39,8 @@ internal sealed class Homestead
     public Vector3? Hearth;
     private ParticleEmitter[]? _fire;
     private LiveLight? _light;
+    /// <summary>One hardly sees the ground outside from here, so the mirror in the room leaves it out.</summary>
+    public bool Shut;
     private LiveReflection? _mirror;
     /// <summary>Light that bounces through the rooms. It follows simple boxes instead of every bowl.</summary>
     private LiveLight Light
@@ -80,7 +82,7 @@ internal sealed class Homestead
                     float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
                 }
                 if (deep > 0) Shades.Indoors = true;
-                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128) { Layers = Shades.Mirrored & ~Yokai.LanternShape.Own, LodError = 4 }); canvas.Scene.LiveReflectionBudget = 1;
+                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128) { Layers = Shades.Mirrored & ~(Yokai.LanternShape.Own | (home.Shut ? Shades.Soil : 0)), LodError = 4 }); canvas.Scene.LiveReflectionBudget = 1;
             }
             if (far < 20 && home.Hearth is { } hearth) foreach (var fire in home._fire ??= [new(EffectLibrary.Flames(.17f), 3, home.On(hearth.X, hearth.Y, hearth.Z), 0), new(EffectLibrary.Embers(.16f), 5, home.On(hearth.X, hearth.Y + .04f, hearth.Z), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
             int k = 0; foreach (var (at, light, full, inside) in home.Lamps) { bool shadows = inside && far < 11; float range = inside && !shadows ? full * .8f : full; float t = canvas.Time + k++ * 7.3f, flicker = 1 + (shadows ? .16f : .04f) * (MathF.Sin(t * 9.1f) * .5f + MathF.Sin(t * 23.7f) * .3f + MathF.Sin(t * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(home.On(at.X, at.Y, at.Z), light * flicker, range, shadows) with { Scatter = .3f, Falloff = 1.3f }); }
