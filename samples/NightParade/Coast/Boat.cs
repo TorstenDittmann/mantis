@@ -29,7 +29,7 @@ internal static class Boat
     private static Vector3 Skin(float t, float v, int strake, int side, float inward) { var p = Vector2.Lerp(Line(t, strake), Line(t, strake + 1), v); return At(t, new(Max(.004f, p.X - inward), p.Y + (inward > 0 && strake == 0 ? .012f * (1 - v) : 0)), side); }
 
     /// <param name="rain">How high the rain stands in it, from its bottom. Zero for a dry one.</param>
-    public static void Build(Maker m, Maker fine, float rain, bool oar = true)
+    public static void Build(Maker m, Maker fine, float rain, bool oar = true, bool scoop = true)
     {
         foreach (int s in (int[])[-1, 1])
         {
@@ -59,7 +59,7 @@ internal static class Boat
         if (rain > 0) m.Sheet(Rain, (u, v) => { float t = .06f + u * .80f; Vector2 a = Line(t, 0), b = Line(t, 1), c = Line(t, 2); float y = rain, w = y < b.Y ? float.Lerp(a.X, b.X, Math.Clamp((y - a.Y) / (b.Y - a.Y), 0, 1)) : float.Lerp(b.X, c.X, Math.Clamp((y - b.Y) / (c.Y - b.Y), 0, 1)); if (a.Y > y) w = 0; return At(t, new((v * 2 - 1) * Max(0, w - .030f), y), 1); }, 40, 2, Vector3.UnitY, (u, v) => new(u, v), null, (_, _, _) => Vector3.UnitY);
         if (oar) Things.Put(m, new(-.16f, .60f, -.55f), .05f, Oar, -.035f);
         // The box with which one throws the water out.
-        Things.Put(fine, new(.24f, Max(rain - .03f, .30f), -.42f), .7f, Scoop, .10f, .08f);
+        if (scoop) Things.Put(fine, new(.24f, Max(rain - .03f, .30f), -.42f), .7f, Scoop, .10f, .08f);
     }
 
     /// <summary>Loose boards to stand on between the beams, over the water that always gathers in the bottom.</summary>
@@ -80,7 +80,7 @@ internal static class Boat
     }
 
     /// <summary>A scoop of four boards with a grip across its open mouth.</summary>
-    private static void Scoop(Maker m)
+    internal static void Scoop(Maker m)
     {
         var old = new Vector3(1.2f, 1.08f, .92f); m.Timber(Inside, new(-.15f, 0, 0), new(.17f, 0, 0), .19f, .014f, Vector3.UnitZ, old, .001f); foreach (int s in (int[])[-1, 1]) m.Timber(Inside, new(-.15f, .06f, s * .095f), new(.10f, .055f, s * .095f), .12f, .013f, Vector3.UnitY, old * .92f, .001f);
         m.Timber(Inside, new(-.15f, .06f, -.10f), new(-.15f, .06f, .10f), .12f, .014f, Vector3.UnitY, old * .85f, .001f); m.Tube(Inside, [new(-.02f, .105f, -.10f), new(-.02f, .105f, .10f)], _ => .012f, old * 1.15f, 8, null, 0, true);

@@ -26,6 +26,8 @@ internal sealed class Limbs
     public float Wring;
     /// <summary>Where the shoulders are, and how far the body has turned with a blow, in radians. Positive turns to the left.</summary>
     public Vector3 Shoulders = new(0, -.235f, .10f); public float Twist;
+    /// <summary>How much further apart the shoulders are, for work with the elbows out.</summary>
+    public float Wide;
     /// <summary>From 0 to 1, how far the hands are above the head. Then the elbows go out to the sides and the shoulders up, and the arms are where they do not hide what one strikes at.</summary>
     public float Over;
     /// <summary>The hands come down from above the head. The elbows then hang under them and not beside them, or the arms would shut the view in the moment of the blow.</summary>
@@ -96,7 +98,7 @@ internal sealed class Limbs
         }
         if (left && Hand is { } hand) { at = Vector3.Lerp(at, hand.At, hand.Free); turn = Quaternion.Slerp(turn, hand.Turn, hand.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], hand.Curl[i], hand.Free); }
         if (!left && Right is { } other) { at = Vector3.Lerp(at, other.At, other.Free); turn = Quaternion.Slerp(turn, other.Turn, other.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], other.Curl[i], other.Free); }
-        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); float over = left ? Over * (1 - (Hand?.Free ?? Off)) : Over * (1 - (Right?.Free ?? 0)); Bend(side, at, turn, Vector3.Lerp(shoulder, new(.27f, .03f, .15f), over), over, Falls);
+        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3((.195f + Wide) * tc, 0, -(.195f + Wide) * ts) + (left ? Flip(Shoulders) : Shoulders); float over = left ? Over * (1 - (Hand?.Free ?? Off)) : Over * (1 - (Right?.Free ?? 0)); Bend(side, at, turn, Vector3.Lerp(shoulder, new(.27f, .03f, .15f), over), over, Falls);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>
     private sealed class Hold
