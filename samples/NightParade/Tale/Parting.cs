@@ -31,7 +31,7 @@ internal sealed class Parting : Hunt
     {
         public readonly string Id = id; public readonly Wake.Guest Body = new(id, 0, 0, true) { Holds = true }; public readonly IReadOnlyList<Vector3> Road = Way(road);
         // In Yunomori it goes on along the street that people have trodden, up to the gate of the bath.
-        private static readonly Lazy<Vector3[]> Pass_ = new(() => { var lane = Pass.BathYard.Lane.ToArray(); return [.. Isle.Beds.ElementAt(4).TakeWhile(p => Far(p, lane[0]) > 9), .. lane]; });
+        private static readonly Lazy<Vector3[]> Pass_ = new(() => { var lane = Pass.BathYard.Lane.ToArray(); return [.. Pass.ShutGate.Past(Isle.Beds.ElementAt(4)).TakeWhile(p => Far(p, lane[0]) > 9), .. lane]; });
         // In Amagaura he does not go to the houses. He goes to the shed, where a sixth place is swept.
         private static readonly Lazy<Vector3[]> Coast_ = new(() => { float kept = Coast.Shed.Middle(Coast.Shed.Kept), side = Coast.Shed.Half + 1.7f; return [.. Isle.Beds.ElementAt(3), Coast.Amagaura.In(side, 0, -Coast.Shed.Deep - 2), Coast.Amagaura.In(side, 0, 4.7f), Coast.Amagaura.In(kept, 0, 4.7f), Coast.Amagaura.In(kept, 0, 1.6f)]; });
         private static IReadOnlyList<Vector3> Way(int road) => road == 4 ? Pass_.Value : road == 3 ? Coast_.Value : Isle.Beds.ElementAt(road);
