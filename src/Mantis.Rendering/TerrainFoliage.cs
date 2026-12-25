@@ -531,29 +531,40 @@ public sealed class TerrainFoliage : IDisposable
         int quarters = points.Count > 4 * InstanceBlocks.Size ? 2 : 1;
         int tiers = layer.Dense < 1 ? Math.Clamp(points.Count / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
         float size = TerrainTile.Size * cell, half = size / quarters;
-        var buckets = new List<(Instance Plant, float Vanish)>[quarters * quarters * tiers];
-        for (int i = 0; i < buckets.Length; i++) buckets[i] = [];
+        // Count first, because lists that grow would throw away more memory than the plants take.
+        var counts = new int[quarters * quarters * tiers];
+        foreach (var point in points) counts[Bucket(point)]++;
+        var buckets = Array.ConvertAll(counts, static count => (Plants: new Instance[count], Reaches: new float[count]));
+        Array.Clear(counts);
         foreach (var point in points)
+        {
+            var tint = layer.Tint?.Invoke(point) ?? point.Tint;
+            float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
+            int bucket = Bucket(point), at = counts[bucket]++;
+            buckets[bucket].Plants[at] = new(Transform(point, layer.Tilt), new(tint, fades ? vanish : 1));
+            buckets[bucket].Reaches[at] = vanish;
+        }
+
+        int Bucket(in ScatterPoint point)
         {
             int x = Math.Clamp((int)((point.Position.X - tile.X * size) / half), 0, quarters - 1);
             int z = Math.Clamp((int)((point.Position.Z - tile.Z * size) / half), 0, quarters - 1);
-            int tier = Math.Min((int)(point.Rank * tiers), tiers - 1);
-            var tint = layer.Tint?.Invoke(point) ?? point.Tint;
-            float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
-            buckets[(z * quarters + x) * tiers + tier].Add((new(Transform(point, layer.Tilt), new(tint, fades ? vanish : 1)), vanish));
+            return (z * quarters + x) * tiers + Math.Min((int)(point.Rank * tiers), tiers - 1);
         }
 
-        for (int bucket = 0; bucket < buckets.Length; bucket++)
+        foreach (var (all, vanishes) in buckets)
         {
-            if (buckets[bucket].Count == 0) continue;
+            if (all.Length == 0) continue;
             // Few objects fill a tile this far, but a page holds a limited number.
-            foreach (var plants in buckets[bucket].Chunk(ResidentScene.PageCapacity))
+            for (int first = 0; first < all.Length; first += ResidentScene.PageCapacity)
             {
-                Instance[] chunk = [.. plants.Select(static p => p.Plant)];
+                bool whole = all.Length <= ResidentScene.PageCapacity;
+                int last = Math.Min(first + ResidentScene.PageCapacity, all.Length);
+                var chunk = whole ? all : all[first..last];
                 // Cards that dissolve at the end of their distance do not shrink as well.
                 var cards = fades && layer.Blend && layer.Levels.Any(static l => l.Meshes.Any(static m => m.Impostor != null))
                     ? Array.ConvertAll(chunk, static p => p with { Color = p.Color with { W = 1 } }) : chunk;
-                float[] reaches = [.. plants.Select(static p => p.Vanish)];
+                var reaches = whole ? vanishes : vanishes[first..last];
                 var box = Bounds(chunk, mesh, layer.Sway);
                 plan.Min = Vector3.Min(plan.Min, box.Min);
                 plan.Max = Vector3.Max(plan.Max, box.Max);
