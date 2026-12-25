@@ -59,14 +59,25 @@ internal static class Watermill
         for (int i = 0; i < 26; i++) { var p = new Vector3(-.07f + .14f * Dice(i + 130), .60f + .10f * Dice(i + 150), .128f); m.Timber(Looks.Comb, p, p + new Vector3(.05f * (Dice(i + 170) - .5f), .05f * (Dice(i + 190) - .5f), 0), .004f, .004f, Vector3.UnitZ, new(.9f, .78f, .65f), .0002f); }
     }
 
-    /// <summary>What lies round the pond: the stone with cucumbers, the bench, a few boards out over the mud, and a small mound.</summary>
+    /// <summary>What stands away from the mill is drawn at its own place, or it would be gone as soon as the mill is out of view.</summary>
+    private static Func<float, float, float, Vector3> From(Vector2 own) { var o = Ground.On(MillPond.Middle + new Vector3(own.X, 0, own.Y)); return (x, z, up) => Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - o; }
+    private static readonly House Grave = new("mill-grave", (m, fine, _) =>
+    {
+        var there = From(MillersDaughter.Mound); Vector3 In(float x, float z) => there(x, z, 0);
+        var gift = In(MillersDaughter.Mound.X, MillersDaughter.Mound.Y); m.Slab(Looks.Granite, gift + new Vector3(0, .10f, 0), new(.95f, .34f, .62f), .4f); for (int i = 0; i < 7; i++) Put(fine, gift + new Vector3(-.33f + i * .105f, .285f, .02f * (Dice(i) - .5f)), .4f + .1f * (Dice(i + 5) - .5f), q => Cucumber(q, .13f + .018f * i, i is 2 or 5)); Put(fine, gift + new Vector3(.0f, .270f, -.20f), .9f, Fish);
+        // A brother lies here. Nobody says so.
+        var mound = In(MillersDaughter.Mound.X - 1.1f, MillersDaughter.Mound.Y + 1.2f); m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau; return mound + new Vector3(Cos(a) * v * .52f, .24f * (1 - v * v) - .05f + .02f * Maker.Wave(Cos(a) * v * 4, Sin(a) * v * 4, 481), Sin(a) * v * .78f); }, 26, 8, Vector3.UnitY, (_, _) => default, (_, _) => new(.8f, .74f, .66f, .8f)); m.Stone(Looks.Field, mound + new Vector3(0, .20f, -.62f), new(.24f, .40f, .18f), .2f, .4f); Put(fine, mound + new Vector3(0, .215f, .05f), 1.2f, q => Cucumber(q, .19f, false));
+    }, 2.5f), Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9);
+    private static void Apart(Canvas canvas)
+    {
+        foreach (var (what, at) in ((House, Vector2)[])[(Grave, MillersDaughter.Mound), (Dry, MillersDaughter.Sluice)]) what.Draw(canvas, Matrix4x4.CreateTranslation(Ground.On(MillPond.Middle + new Vector3(at.X, 0, at.Y))));
+    }
+
+    /// <summary>What lies beside the mill: the bench, and a few boards out over the mud.</summary>
     private static void Stones(Maker m, Maker fine)
     {
         Vector3 In(float x, float z, float up = 0) { var p = Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - Spot.On(0, 0, 0); var (s, c) = SinCos(Spot.Turn); return new(p.X * c - p.Z * s, p.Y, p.X * s + p.Z * c); }
-        var gift = In(MillersDaughter.Mound.X, MillersDaughter.Mound.Y); m.Slab(Looks.Granite, gift + new Vector3(0, .10f, 0), new(.95f, .34f, .62f), .4f); for (int i = 0; i < 7; i++) Put(fine, gift + new Vector3(-.33f + i * .105f, .285f, .02f * (Dice(i) - .5f)), .4f + .1f * (Dice(i + 5) - .5f), q => Cucumber(q, .13f + .018f * i, i is 2 or 5)); Put(fine, gift + new Vector3(.0f, .270f, -.20f), .9f, Fish);
         Put(m, In(10.6f, 6.6f), Spot.Turn * 0 + .55f, q => Bench(q, 1.4f, .42f)); var pier = In(6.7f, 5.0f); for (int i = 0; i < 11; i++) { if (i == 8) continue; float t = 7.1f + i * .258f; var c = In(.8f * t, .6f * t); m.Timber(Looks.Damp, new Vector3(c.X - .52f, pier.Y + .26f, c.Z), new Vector3(c.X + .52f, pier.Y + .26f, c.Z), .24f, .04f, Vector3.UnitZ, new Vector3(.95f, .9f, .8f) * (.8f + .35f * Dice(i + 40)), .004f); if (i % 4 == 0) foreach (int s in (int[])[-1, 1]) m.Log(Looks.Damp, new(c.X + s * .44f, pier.Y - .8f, c.Z), new(c.X + s * .44f, pier.Y + .40f, c.Z), .055f, .05f, default, new(.75f, .72f, .64f), .06f, 8); }
-        // A brother lies here. Nobody says so.
-        var mound = In(MillersDaughter.Mound.X - 1.1f, MillersDaughter.Mound.Y + 1.2f); Gate(m, In); m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau; return mound + new Vector3(Cos(a) * v * .52f, .24f * (1 - v * v) - .05f + .02f * Maker.Wave(Cos(a) * v * 4, Sin(a) * v * 4, 481), Sin(a) * v * .78f); }, 26, 8, Vector3.UnitY, (_, _) => default, (_, _) => new(.8f, .74f, .66f, .8f)); m.Stone(Looks.Field, mound + new Vector3(0, .20f, -.62f), new(.24f, .40f, .18f), .2f, .4f); Put(fine, mound + new Vector3(0, .215f, .05f), 1.2f, q => Cucumber(q, .19f, false));
     }
     /// <summary>
     /// The gate where the stream should come in: two posts, a board that is pulled up as far as it goes, and behind it a channel of stones without any water. The mud in it has
@@ -136,7 +147,7 @@ internal static class Watermill
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var at = Spot.Place; float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) return; Walls.Draw(canvas, at); if (game.Hour is > 16.6f or < 6) Lit.Draw(canvas, at, RenderPass.Color, light: .8f * Homestead.Glow(canvas));
+        var at = Spot.Place; float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) return; Walls.Draw(canvas, at); if (far < 110) Apart(canvas); if (game.Hour is > 16.6f or < 6) Lit.Draw(canvas, at, RenderPass.Color, light: .8f * Homestead.Glow(canvas));
         if (far < 50 && (game.Hour is > 17.2f or < 6)) canvas.Lights.Add(LocalLight.Point(Spot.On(HutX - .5f, 1.35f, HutZ + Hut.Z + .55f), new Vector3(1, .56f, .24f) * .26f * Math.Clamp(Homestead.Glow(canvas) * 1.6f, .45f, 1), 6, false) with { Scatter = .25f, Falloff = 1.4f }); string how = game.Fact("hunt.mill");
         // By day it does not turn while the stream is dry. At dusk it turns, and one asks oneself who does it.
         bool turns = how == "settled" || how is not ("killed" or "bound") && Air.Dark(game) && game.Foes.All(f => f is not Kappa { Second: true }); float angle = turns ? canvas.Time * .42f : .19f; if (how == "settled") Water.Draw(canvas, at); Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(Trough, Axle, 0) * at, RenderPass.Both, true);

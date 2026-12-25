@@ -108,7 +108,7 @@ internal sealed class MillersDaughter : Hunt
     // ---------------------------------------------------------------- the hands
 
     /// <summary>From the middle of the pond: the gate through which the water should come, and a small grave under the trees. From the prints to the grave one walks sixty metres.</summary>
-    internal static readonly Vector2 Sluice = new(-14.5f, -12.5f), Mound = new(-21, 15);
+    internal static readonly Vector2 Sluice = new(-12.6f, -14.6f), Mound = new(-21, 15);
     private static int Found(ProjectGame w) => Clues.Count(c => w.Fact("mill.sign." + c.Id) != "");
     private static readonly (string Id, float X, float Z, string Look, string Text)[] Clues =
     [
