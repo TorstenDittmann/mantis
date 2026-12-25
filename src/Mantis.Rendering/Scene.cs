@@ -32,6 +32,9 @@ public sealed class Mesh
         _indices = indices == null ? null : GeometryStore<uint>.Of(indices);
     }
 
+    /// <summary>A mesh over the data of another one, whether or not that is still in memory.</summary>
+    internal Mesh(GeometryStore<Vertex> vertices, GeometryStore<uint> indices) => (_vertices, _indices) = (vertices, indices);
+
     /// <summary>A mesh whose data stays in storage until something needs it. It cannot change in place.</summary>
     public Mesh(StoredGeometry stored)
     {
@@ -166,7 +169,7 @@ public sealed class Mesh
     /// </summary>
     public void DropCpuCopy(Func<(Vertex[] Vertices, uint[] Indices)>? reload = null)
     {
-        if (Skin != null) throw new InvalidOperationException("A skinned mesh needs its CPU copy.");
+        if (Skin != null) throw new InvalidOperationException("The meshes of a pose share the geometry of their rig. Call SkinnedModel.DropCpuCopy.");
         if (VertexRevision != 0) throw new InvalidOperationException("A mesh whose vertices change in place needs its CPU copy.");
         var store = IndexStore;
         if (_vertices.Dropped is { } earlier && ReferenceEquals(earlier, store.Dropped))

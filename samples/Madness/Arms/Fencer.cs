@@ -29,7 +29,7 @@ internal static class Fencer
         Being? foe = null; float worst = float.MinValue; float view = MathF.Min(45, fray.View * 1.1f);
         foreach (var being in world.Beings)
         {
-            if (!being.Foe || being.Dead || being.Fight.Hides) continue; float far = hero.Flat(being.Feet); if (far > view || !world.Level.Sees(hero.Eye, being.Feet + new Vector3(0, being.Tall * .8f, 0))) continue;
+            if (!being.Foe || being.Dead || being.Fight.Hides || being.Fight is { Beaten: true, Wish: not null }) continue; float far = hero.Flat(being.Feet); if (far > view || !world.Level.Sees(hero.Eye, being.Feet + new Vector3(0, being.Tall * .8f, 0))) continue;
             float danger = -far + (being.Fight.Phase is "windup" or "strike" ? 12 : 0) + (being.Fight.Holds != null ? 9 : 0) + (being.Fight.Open ? 3 : 0); if (danger > worst) (worst, foe) = (danger, being);
         }
         bool bleeds = arms.Bleeding > 0 && arms.Dressings > 0 && (foe == null || hero.Flat(foe.Feet) > 8);

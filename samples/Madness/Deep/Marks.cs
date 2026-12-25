@@ -140,7 +140,7 @@ internal sealed class Marks
         }
         for (int r = 0; r < rows; r++) for (int c = 0; c + 1 < Across; c++) { uint a = (uint)(first + r * Across + c), b = a + Across; var p = points[(int)a].Position; bool flip = Vector3.Dot(Vector3.Cross(points[(int)a + 1].Position - p, points[(int)b].Position - p), points[(int)a].Normal) < 0; order.AddRange(flip ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]); }
     }
-    private static void Icicle(List<Vertex> points, List<uint> order, Vector3 top, float size, float thick, float foot, Mason random)
+    internal static void Icicle(List<Vertex> points, List<uint> order, Vector3 top, float size, float thick, float foot, Mason random)
     {
         const int Turns = 16; int rows = Math.Max(6, (int)(size / .12f)); uint first = (uint)points.Count; float seed = random.Next() * 50;
         for (int r = 0; r <= rows; r++) for (int a = 0; a <= Turns; a++)

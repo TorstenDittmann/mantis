@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Fly a beat of the game without a picture and write down what the plane does, one line every few seconds.
-// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none|middle|deck|clumsy20]     "none" lets go of the stick, "ridges" lands beside the smooth way, "lazy" never pushes Danforth away and "slack" does not steer against him, "middle" takes the pass where it blows down, "hands" (default) flies as the guide does.
+// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none|middle|deck|clumsy20]     "none" lets go of the stick, "ridges" lands beside the smooth way, "lazy" never pushes Danforth away and "slack" does not steer against him, "middle" takes the pass where it blows down, "hands" (default) flies as the guide does, "novice" has a keyboard, has never flown, holds W at first, sees where to go, and knows of a key only what the screen has told him; "stick" is the same man with a gamepad.
 #:property PublishAot=false
 #:property AssemblyName=flights
 #:project ../../Game.csproj
@@ -18,6 +18,7 @@ if (args[0] == "load")
 }
 double every = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5; bool none = args.Length > 2 && args[2] == "none";
 var world = new World(); var journey = new Journey(world); journey.Reset(args[0]); bool bent = args.Contains("bent"); bool deck = args.Length > 2 && args[2] == "deck"; bool middle = args.Length > 2 && args[2] == "middle"; int clumsy = args.Length > 2 && args[2].StartsWith("clumsy") ? int.Parse(args[2][6..]) : 0; var late = new Queue<Mantis.Game.PlayerCommand>(); int falls = 0; int number = world.Chapter.Number; float least = 9, most = -9, low = 9999, knock = 0; string beat = "";
+bool novice = args.Length > 2 && args[2] is "novice" or "stick"; string said = ""; int since = 0, flown = 0; var known = new HashSet<string>(world.Chapter.Number > 5 ? ["more", "less", "back", "lean"] : []); (string Key, int Tick) shown = ("", -99); // Chapter 5 was his school.
 for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey.Phase is Phase.Play or Phase.Fallen; tick++)
 {
     if (middle && world.Beat.Name == "gap" && world.Role is Fly low1 && world.Tick % 60 == 0) { var gap = default(System.Numerics.Vector3); if (low1.At.Z > gap.Z + 1200) low1.Send(world, low1.At, gap + new System.Numerics.Vector3(80, 170, 1000), gap + new System.Numerics.Vector3(80, 170, -1500)); }
@@ -31,6 +32,15 @@ for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey
     if (args.Contains("lazy") && fly is { Grab: > 0 }) command = command with { Held = command.Held & ~Mantis.Game.PlayerButtons.Interact }; if (args.Contains("slack") && fly is { Grab: > 0 }) command = command with { MoveX = 0, MoveY = 0 };
     // A clumsy pilot answers late and too much, wanders, and forgets that he has engines.
     if (clumsy > 0 && fly != null) { late.Enqueue(command); command = late.Count > clumsy ? late.Dequeue() : default; command = command with { MoveX = Math.Clamp(command.MoveX * 1.3 + .18 * Math.Sin(tick / 97.0 + clumsy), -1, 1), MoveY = Math.Clamp(command.MoveY + .12 * Math.Sin(tick / 131.0 + clumsy), -1, 1), Held = fly.Plane.Soft > .3f ? command.Held & ~Mantis.Game.PlayerButtons.Sprint : command.Held }; }
+    if (novice && fly is { Yours: true })
+    {
+        foreach (var (key, text) in fly.Prompts(world)) { if (text.Split("  ")[0] != said) { said = text.Split("  ")[0]; Console.WriteLine($"      {tick / 60.0,6:0.0} reads: {key}: {text}"); since = tick; } known.Add(key); shown = (key, tick); }
+        late.Enqueue(command); command = late.Count > 24 ? late.Dequeue() : default; bool pad = args[2] == "stick", now = tick - shown.Tick < 4 && tick - since > 40, wheel = known.Contains("lean") || known.Contains("move"); double x = wheel ? command.MoveX : 0, y = wheel || known.Contains("back") ? command.MoveY : flown++ < 480 ? 1 : 0;
+        if (!pad) (x, y) = (Taps(x, fly.Plane.Bank), Taps(y, -fly.Plane.Pull)); var held = command.Held; if (!known.Contains("more")) held &= ~Mantis.Game.PlayerButtons.Sprint; if (!known.Contains("less")) held &= ~Mantis.Game.PlayerButtons.Crouch; if (!known.Contains("interact")) held &= ~Mantis.Game.PlayerButtons.Interact;
+        if (known.Contains("interact") && fly.Dead >= 0) held = said.Contains("et go") ? tick - since > 17 ? held & ~Mantis.Game.PlayerButtons.Interact : held | Mantis.Game.PlayerButtons.Interact : tick - since > 20 || said == "Pump" ? held | Mantis.Game.PlayerButtons.Interact : held;
+        if (now) { if (shown.Key == "more") held = held & ~Mantis.Game.PlayerButtons.Crouch | Mantis.Game.PlayerButtons.Sprint; if (shown.Key == "less") held = held & ~Mantis.Game.PlayerButtons.Sprint | Mantis.Game.PlayerButtons.Crouch; if (shown.Key == "back") y = -1; if (shown.Key == "forward") y = 1; if (shown.Key == "move" && said.StartsWith("Throw")) x = tick / 30 % 2 == 0 ? 1 : -1; }
+        command = command with { MoveX = x, MoveY = y, Held = held };
+    }
     journey.Tick(none && fly != null ? default : command);
     foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step" or "grip" or "breath") || cue.Name is "plate" or "rub" || cue.Who == "pass" && world.Tick % 30 == 0) Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
     if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost} {(fly == null ? "" : $"over {fly.Plane.Over:0.0} nose {fly.Plane.Nose:0.00} roll {fly.Plane.Roll:0.00}")}"); if (falls > 3) break; }
@@ -42,3 +52,6 @@ for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey
         (least, most, low, knock) = (9, -9, 9999, 0);
     }
 }
+
+// Somebody with keys taps until the wheel is about where he wants it.
+static double Taps(double wish, double now) => Math.Abs(wish) < .15 || wish * now > 0 && Math.Abs(now) > Math.Abs(wish) ? 0 : Math.Sign(wish);

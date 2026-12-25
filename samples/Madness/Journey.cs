@@ -128,12 +128,13 @@ internal sealed class Journey
                 break;
             case Phase.Play:
                 if ((command.Pressed & (PlayerButtons.Pause | PlayerButtons.Inventory)) != 0) { Reading = null; Go(Phase.Book); _menus.Pause(); world.Say("page", world.Hero.Eye, who: "book"); break; }
-                Notes.Watch(command); world.Advance(command); Survey.Tick(world); Hints.Tick(world);
+                Notes.Watch(command); world.Advance(command); Survey.Tick(world); Hints.Tick(world, command);
                 if (Studio.Paper is { } look && Age == look.At) world.Say("read", world.Hero.Eye, who: look.Paper);
                 foreach (var cue in world.Cues) if (cue is { Name: "read", Who: { } paper }) { Reading = paper; Go(Phase.Book); world.Say("page", world.Hero.Eye, who: "book"); return; }
                 if (world.Cues.Any(c => c.Name == "names")) { Reading = null; Go(Phase.Book); _menus.Call(world.Cues.Any(c => c is { Name: "names", What: "gedney" })); return; }
                 if (world.Lost != null) { Falls++; Go(Phase.Fallen); }
                 else if (world.Over) Next();
+                else if (Age == Studio.Hop) { world.Facts.UnionWith(Known(Book.Open(Math.Min(Chapter.Number + 1, Book.Count)), null)); Next(); }
                 else if (world.Beat.Name != _beat) { _facts = [.. world.Facts]; _beat = world.Beat.Name; Keep(); }
                 break;
             case Phase.Book when Reading is { } read:

@@ -51,7 +51,7 @@ internal static class OrcaBody
     private static ShaderMaterial Skin => field ??= Stock.Core.Surface("creatures_orca").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f), new MaterialState { Blend = MaterialBlend.Opaque });
 
     public static void Forget() => _model = null;
-    public static IEnumerable<bool> Load() { _model ??= Build(); yield return true; }
+    public static IEnumerable<bool> Load() { _model ??= Build().Drawn(); yield return true; }
 
     private static SkinnedModel Build()
     {
@@ -104,7 +104,7 @@ internal static class OrcaBody
     private static readonly ConditionalWeakTable<Orca, Body> _bodies = [];
     private static void Draw(Scene scene, Orca orca, Matrix4x4 at)
     {
-        var body = _bodies.GetOrCreateValue(orca); body.Power += (Math.Clamp(orca.Speed / 6, 0, 1) - body.Power) * .05f; Pose(body.Bones, orca.Beat, body.Power, orca.Jaw, orca.Roll); body.Pose ??= (_model ??= Build()).CreatePose(SkinningMode.Gpu); body.Pose.SetLocal(body.Bones);
+        var body = _bodies.GetOrCreateValue(orca); body.Power += (Math.Clamp(orca.Speed / 6, 0, 1) - body.Power) * .05f; Pose(body.Bones, orca.Beat, body.Power, orca.Jaw, orca.Roll); body.Pose ??= (_model ??= Build().Drawn()).CreatePose(SkinningMode.Gpu); body.Pose.SetLocal(body.Bones);
         int first = scene.Batches.Count; var (wet, seconds) = OrcaWater.Of(orca); body.Pose.AddTo(scene, at, new(1, wet, seconds % 1000, orca.Id.Length * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = orca.Id };
     }
 
@@ -113,7 +113,7 @@ internal static class OrcaBody
     {
         Orca.Figure = Draw; foreach (var (name, jaw) in ((string, float)[])[("orca", 0), ("orca-bite", 1)])
         {
-            SkinPose? pose = null; var bones = Rest.ToArray(); Show.Add(name, (scene, tick) => { Pose(bones, tick / 60f * .8f, .7f, jaw, 0); pose ??= (_model ??= Build()).CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.CreateTranslation(0, 1.4f, 0), new(1, 0, 0, .3f)); }, 7);
+            SkinPose? pose = null; var bones = Rest.ToArray(); Show.Add(name, (scene, tick) => { Pose(bones, tick / 60f * .8f, .7f, jaw, 0); pose ??= (_model ??= Build().Drawn()).CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.CreateTranslation(0, 1.4f, 0), new(1, 0, 0, .3f)); }, 7);
         }
     }
 }

@@ -18,7 +18,7 @@ internal sealed class Shade(string id, Vector3 feet, float yaw = 0) : Being(id, 
     private static SkinnedModel? _model;
     private static ShaderMaterial Light => field ??= Stock.Core.Surface("creatures_shade").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.Back, DepthWrite = false, Order = 3 });
     /// <summary>Builds the body a little at a time.</summary>
-    public static IEnumerable<float> Load() { if (_model == null) foreach (var step in ElderSkin.Steps(Light, Light, .3f)) { if (step != null) { _model = step; Stock.Passing(() => _model = null); } yield return .5f; } }
+    public static IEnumerable<float> Load() { if (_model == null) foreach (var step in ElderSkin.Steps(Light, Light, .3f)) { if (step != null) { _model = step.Drawn(); Stock.Passing(() => _model = null); } yield return .5f; } }
 
     public override void Tick(World world) { base.Tick(world); _was = _now; _now += (There - _now) * .05f; if (_now < .004f && There == 0) return; _motion.Tick(new(Feet, Yaw, Doing, Since, "none", 0, Target, null, false, false), at => world.Level.Floor(at, 1, 1.6f)); }
     public override void Draw(Scene scene, World world, in Sight sight)

@@ -227,13 +227,35 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     {
         if ((command.Pressed & PlayerButtons.Interact) == 0 || !Loud) return; int e = Array.FindLastIndex(Plane.Engines, x => x.Runs); (Plane.Engines[e].Runs, Plane.Engines[e].Cough) = (false, 0); world.Say(Loud ? "engine-fail" : "engine-off", Plane.At, who: "plane", what: e.ToString());
     }
+    /// <summary>The first flight of the player: he is told how to turn and what the engines can bear, each until he has done it.</summary>
+    public bool Teaches { get; init; }
+    private (string, string)? _lesson; private int _lasts, _leans; private bool _walks;
+    private void Learn(World world)
+    {
+        var p = Plane; bool lands = _lands && _long - _along < 1500; if ((MathF.Abs(p.Roll) > .20f || p.Over < 300 && _leans > 0) && !p.Grounded && _flew) _leans++; if (--_lasts > 0 && !(_lesson?.Item1 == "less" && p.Throttle < .72f)) return; (_lesson, _lasts) = (null, 10); if (Racer != null && p.Grounded) return;
+        var (back, forward) = world.Settings.Upside ? ("forward", "back") : ("back", "forward");
+        if (_lands && _flew && Strip > 0 && _long - _along < Strip) { if (p.Throttle > .15f) _lesson = ("less", p.Grounded ? "Less power, she slides far" : "Less power, let her sink"); return; }
+        if (p.Grounded || !_flew) { if (!_flew && p.Grounded) _lesson = p.Throttle < .85f ? ("more", "Full power") : p.Speed > p.Slowest * 1.05f ? (back, "Pull her up") : null; return; }
+        // Rough air alone is no reason to say anything, but a wing that gives up or snow that comes closer is.
+        bool rises = !lands && p.Velocity.Y < 12 && world.Level.Ground is { } g && p.At.Y + p.Velocity.Y * 2.5f < p.High(g, p.At.X + p.Velocity.X * 2.5f, p.At.Z + p.Velocity.Z * 2.5f);
+        if (rises || !lands && p.Velocity.Y < -3 && p.Over < -p.Velocity.Y * 5) (_lesson, _lasts) = ((back, "Pull her up"), 50);
+        else if (p.Stalled) (_lesson, _lasts) = (p.Pull > .3f ? (back, "Too steep. Let go of the wheel") : p.Throttle < .85f ? ("more", "More power") : (forward, "Too slow. Push the nose down"), 70);
+        else if (p.Engines.Any(e => e.Runs && e.Heat > .99f)) (_lesson, _lasts) = (("less", "Less power, before the engines burn"), 90); else if (Teaches && p.Over > 25 && _leans < 240) _lesson = ("lean", "Lean to turn");
+    }
+    // A key knows only all or nothing. A tap leans a little, and only who holds on throws the whole weight into it.
+    private static float Leans(float now, float to, float step, float soft)
+    {
+        bool key = MathF.Abs(to) is > .999f or > .7071f and < .7072f, beyond = key && now * to >= 0 && MathF.Abs(now) >= soft && MathF.Abs(now) < MathF.Abs(to); if (key && now * to >= 0 && MathF.Abs(now) < soft) return MathF.CopySign(MathF.Min(soft, MathF.Abs(now) + step), to); return now + Math.Clamp(to - now, beyond ? -.010f : -step, beyond ? .010f : step);
+    }
     private void Hold(World world, in PlayerCommand command)
     {
         if (Rests) { Switch(world, command); (Plane.Throttle, Plane.Bank, Plane.Pull, Plane.Against) = (0, 0, 0, 0); return; }
         var plane = Plane; float x = (float)command.MoveX, y = -(float)command.MoveY; if (world.Settings.Upside) y = -y;
+        // Whoever comes from walking holds forward to go. On the snow that means power, and it does not press the nose down before he has let go of it.
+        bool goes = command.MoveY > .3; if (goes && plane.Grounded && !_flew) _walks = true; else if (!goes) _walks = false; if (_walks) y = MathF.Max(0, y); Learn(world);
         // Hands move a heavy wheel, not a switch.
-        _stickX += Math.Clamp(x - _stickX, -.07f, .07f); _stickY += Math.Clamp(y - _stickY, -.06f, .06f); plane.Bank = _stickX; plane.Pull = _stickY;
-        bool more = (command.Held & (PlayerButtons.Sprint | PlayerButtons.Fire)) != 0, less = (command.Held & (PlayerButtons.Crouch | PlayerButtons.Aim)) != 0; // With a soft rudder the outer engine is the rudder: power and a lean push her around.
+        _stickX = Leans(_stickX, x, .07f, .55f); _stickY = Leans(_stickY, y, .06f, .42f); plane.Bank = _stickX; plane.Pull = _stickY;
+        bool more = (command.Held & (PlayerButtons.Sprint | PlayerButtons.Fire)) != 0 || _walks && plane.Grounded, less = (command.Held & (PlayerButtons.Crouch | PlayerButtons.Aim)) != 0; // With a soft rudder the outer engine is the rudder: power and a lean push her around.
         float lack = (_stickX * .98f - plane.Roll) * 1.8f; bool turns = plane.Soft > .3f && more && MathF.Abs(lack) > .18f; plane.Against += Math.Clamp((turns ? Math.Clamp(lack, -1, 1) : 0) - plane.Against, -.09f, .09f); if (!turns) plane.Throttle = Math.Clamp(plane.Throttle + (more ? .010f : 0) - (less ? .010f : 0), 0, 1);
         if (Carried) { plane.Throttle += Math.Clamp(.24f - plane.Throttle, -.012f, .012f); plane.Pull = Math.Clamp((.20f - plane.Nose) * 3.2f - plane.Spin.X * 1.5f + _stickY * .25f, -.6f, .6f); plane.Bank = _stickX * .4f; } Shake(world, x, y); if (Grab > 0) Struggle(world, command); else Start(world, command); Rub(world, Grab <= 0 && Dead < 0 && (command.Held & PlayerButtons.Interact) != 0);
         if (_shutter > 0) _shutter--; if ((command.Pressed & PlayerButtons.Use) != 0) { if (Sights.Length > 0) Expose(world); else Throw(world); }
@@ -289,18 +311,20 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     /// <summary>The plane between the last two ticks.</summary>
     public Matrix4x4 Frame(float blend) => Matrix4x4.CreateFromQuaternion(Exact.Lerp(_wasTurn, Plane.Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(_wasAt, Plane.At, blend));
     private readonly Shreds _shreds = new();
-    public override void Draw(Scene scene, World world, in Sight sight) { _shreds.Draw(scene, sight); _freight.Draw(scene, sight); Shows?.Invoke(scene, sight); Clings?.Draw(scene, Frame(sight.Blend), sight.Eye, sight); Racer?.Draw(scene, world, sight); Plumes.Draw(scene, sight, world, MathF.Max(world.Air.Snow, Icing * 20)); float back = (1 - sight.Blend) * World.Dt; var at = Frame(sight.Blend); Planes.Draw(scene, at, PlaneLook.Flown, [.. Plane.Engines.Select(e => e.Turns - e.Rate * back)], [.. Plane.Engines.Select(e => e.Rate)], false, Plane.Scars, (world.Tick + sight.Blend) / 60); Cockpit.Draw(scene, world, this, at, sight); }
+    public override void Draw(Scene scene, World world, in Sight sight) { Outlook.Cut(scene, world, Frame(sight.Blend), sight); _shreds.Draw(scene, sight); _freight.Draw(scene, sight); Shows?.Invoke(scene, sight); Clings?.Draw(scene, Frame(sight.Blend), sight.Eye, sight); Racer?.Draw(scene, world, sight); Plumes.Draw(scene, sight, world, MathF.Max(world.Air.Snow, Icing * 20)); float back = (1 - sight.Blend) * World.Dt; var at = Frame(sight.Blend); Planes.Draw(scene, at, PlaneLook.Flown, [.. Plane.Engines.Select(e => e.Turns - e.Rate * back)], [.. Plane.Engines.Select(e => e.Rate)], false, Plane.Scars, (world.Tick + sight.Blend) / 60); Cockpit.Draw(scene, world, this, at, sight); }
 
+    // The word comes a moment before the pump is full enough, because a hand needs that moment.
+    private string Pumping { get { float warm = .05f * Math.Min(3, _coughs); return !_primes ? "Hold to pump fuel to the dead engine" : _prime < .48f - warm ? "Pump" : _prime <= .8f + warm ? "Let go now" : "Too much. Let go, and once more"; } }
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (Carried || Quiet) yield break; if (!Yours) { if (Helps && Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Helps && (Blind > .5f || Rubs > .5f)) yield return ("interact", "Rub the glass clear"); yield break; } if (Grab > 0) { yield return Heaves && !Shoves ? ("move", "Hold the wheel against him") : ("interact", Heaves ? "He is too strong now, wait until he draws breath" : "Push him off"); yield break; }
+        if (Carried || Quiet) yield break; if (!Yours) { if (Helps && Dead >= 0) yield return ("interact", Pumping); else if (Helps && (Blind > .5f || Rubs > .5f)) yield return ("interact", "Rub the glass clear"); yield break; } if (Grab > 0) { yield return Heaves ? ("move", "Hold the wheel against him") : ("interact", "Push him off, now"); yield break; }
         if (Rests) { if (Loud) yield return ("interact", $"Switch off the {(Plane.Engines[2].Runs ? "right" : Plane.Engines[1].Runs ? "left" : "middle")} engine"); yield break; }
         if (Sights.Length > 0) yield return ("use", _shutter > 0 ? "Wind the plate on" : "Take a photograph"); else if (Heavy) yield return ("use", $"Throw out {Loose[Thrown].Name}, to fly higher");
-        if (Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Plane.Held > 0) yield return Plane.Throttle < .6f ? ("sprint", "Full power") : ("move", "Throw the wheel left and right to rock her loose"); else if (Plane.Ice > .3f || Clings?.Wings > 0 && Plane.Over > 20) yield return ("move", Black ? "Throw the wheel left and right to shake it off" : "Throw the wheel left and right to break the ice off");
-        else if (Plane.Soft > .3f && MathF.Abs(Plane.Against) < .3f && MathF.Abs(Plane.Roll) > .35f) yield return ("sprint", "Lean and push with the outer engine");
+        if (Dead >= 0) yield return ("interact", Pumping); else if (Plane.Held > 0) yield return Plane.Throttle < .6f ? ("more", "Full power") : ("move", "Throw the wheel left and right to rock her loose"); else if (Plane.Ice > .3f || Clings?.Wings > 0 && Plane.Over > 20) yield return ("move", Black ? "Throw the wheel left and right to shake it off" : "Throw the wheel left and right to break the ice off");
+        else if (Plane.Soft > .3f && MathF.Abs(Plane.Against) < .3f && MathF.Abs(Plane.Roll) > .35f) yield return ("more", "Lean and push with the outer engine");
         else if (Blind > .5f && !(Cloud > .3f)) yield return ("interact", "Rub the glass clear with one hand");
-        // One hint after the other, and only in the first flight.
-        else if (world.Chapter.Number == 5 && world.Tick < 1500) yield return (world.Tick / 300 % 3) switch { 0 => ("move", "Pull back to climb, lean to turn"), 1 => ("sprint", "More power"), _ => ("crouch", "Less power") };
+        // What the hands have to do now, until they have done it.
+        else if (_lesson is { } lesson) yield return lesson;
     }
 
     // ---- The way

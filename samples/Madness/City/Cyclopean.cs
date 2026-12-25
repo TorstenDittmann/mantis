@@ -364,6 +364,6 @@ internal sealed class Cyclopean : Place
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_parts.Length == 0 && _houses.Count > 0) foreach (float _ in Raise()) { } foreach (var part in _parts) scene.Batches.Add(new(part, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "cyclopean" }); for (int k = 0; k < _sheaf.Length; k++) if (_sheaves.Any(s => s.Kind == k)) scene.Batches.Add(new(_sheaf[k], [.. _sheaves.Where(s => s.Kind == k).Select(s => new Instance(s.At, Vector4.One))]) { Id = "sheaves" }); if (_hang.Length > 0) scene.Batches.Add(new(_spikes!, _hang) { Id = "icicles" });
+        if (_parts.Length == 0 && _houses.Count > 0) foreach (float _ in Raise()) { } foreach (var part in _parts) scene.Batches.Add(new(part, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "cyclopean" }); for (int k = 0; k < _sheaf.Length; k++) if (_sheaves.Any(s => s.Kind == k)) scene.Batches.Add(new(_sheaf[k], [.. _sheaves.Where(s => s.Kind == k).Select(s => new Instance(s.At, Vector4.One))]) { Id = "sheaves" }); if (_hang.Length > 0 && Vector3.Distance(_hang[0].Model.Translation, sight.Eye) < (world.Role is Fly ? 150 : 1500)) scene.Batches.Add(new(_spikes!, _hang) { Id = "icicles" });
     }
 }

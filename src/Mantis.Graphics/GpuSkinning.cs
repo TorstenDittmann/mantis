@@ -86,7 +86,7 @@ public partial class GpuHost
         {
             if (!_skins.TryGetValue(skin, out var target))
             {
-                int size = checked(skin.Bind.Length * System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>());
+                int size = checked(skin.VertexCount * System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>());
                 target = new SkinTarget
                 {
                     Bytes = size,
@@ -144,18 +144,18 @@ public partial class GpuHost
                 foreach (var (skin, target) in _dispatches)
                 {
                     buffers[0] = _buffers[skin.BindStore].Handle;
-                    buffers[1] = _buffers[skin.Weights].Handle;
+                    buffers[1] = _buffers[skin.WeightStore].Handle;
                     buffers[2] = _buffers[skin.Palette].Handle;
-                    buffers[3] = _buffers[skin.MorphTable].Handle;
+                    buffers[3] = _buffers[skin.MorphStore].Handle;
                     buffers[4] = _buffers[skin.MorphWeights].Handle;
                     buffers[5] = target.Output;
                     BindGPUComputeStorageBuffers(pass, buffers);
-                    uint groups = (uint)((skin.Bind.Length + SkinGroup - 1) / SkinGroup);
+                    uint groups = (uint)((skin.VertexCount + SkinGroup - 1) / SkinGroup);
                     DispatchGPUCompute(pass, Math.Min(groups, SkinRow), (groups + SkinRow - 1) / SkinRow, 1);
                     target.Revision = skin.Revision;
                     target.Frame = _skinFrame;
                     SkinnedParts++;
-                    SkinnedVertices += skin.Bind.Length;
+                    SkinnedVertices += skin.VertexCount;
                 }
             }
             finally { EndGPUComputePass(pass); }

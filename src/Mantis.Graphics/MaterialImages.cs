@@ -37,6 +37,8 @@ public partial class GpuHost
     private sealed record Refinement(PreparedTexture? Image, int Levels);
     private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, Refinement>? _refinements;
     private readonly List<Atlas> _lostRefinements = [];
+    // Sharper forms that came before a frame drew the image.
+    private readonly List<Atlas> _earlyRefinements = [];
 
     /// <summary>
     /// Keep the levels from <see cref="RefineImage"/> only until they are on the GPU. A texture that leaves the GPU then
@@ -68,6 +70,8 @@ public partial class GpuHost
         if (details.TryGetValue(image, out var current) && current.Levels >= PreparedTexture.LevelCount(width, height)) return;
         var sharper = preview.RestoreLevels(format, width, height, prefix);
         details.AddOrUpdate(image, new(sharper, sharper.Levels));
+        // Whoever has no room to keep them has none for those that wait either. The upload cache holds them until a frame draws them.
+        if (ReleaseRefinements && UploadCacheLimit > 0) _earlyRefinements.Add(image);
         // Cached sun depth holds cutouts drawn with the preview's alpha.
         if (preview.Role != TextureRole.Color) return;
         _staticValid = 0;
@@ -155,6 +159,11 @@ public partial class GpuHost
         foreach (var key in _neededSamplers)
             if (!_samplers.ContainsKey(key)) _samplers.Add(key, CreateSampler(key));
 
+        if (!_preparing)
+        {
+            foreach (var image in _earlyRefinements) _neededImages.TryAdd(new(image, image.Prepared!.Role == TextureRole.Color), false);
+            _earlyRefinements.Clear();
+        }
         foreach (var (key, image) in _images)
         {
             if (_preparing || _neededImages.ContainsKey(key)) continue;
