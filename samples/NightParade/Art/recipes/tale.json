@@ -1,4 +1,7 @@
 {
+  "surfaces": {
+    "tale_ember": { "source": "tale/ember.glsl", "lighting": "unlit" }
+  },
   "fonts": {
     "mincho": "tale/mincho.woff2",
     "brush": "tale/brush.woff2"

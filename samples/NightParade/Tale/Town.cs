@@ -42,7 +42,7 @@ internal static class Town
         if (w.Fact("hunt.mill") is "" or "asked" && w.Fact("mill.terms") == "")
         {
             // The same paper, and two ways to take it. The price hangs on one word.
-            yield return new("board.mill", Board(0, 1.50f), "Take it: “The mill pond. Dead, forty mon.”", g => { g.Facts["mill.terms"] = "dead"; g.Cue("paper", Board(), .9f); g.Tell("The nail stays in the wood. It is the same nail as in all the others.", 240); }) { Reach = 2.2f };
+            yield return new("board.mill", Board(0, 1.50f), "Take it: “The mill pond. Dead, forty mon.”", g => { g.Facts["mill.terms"] = "dead"; g.Cue("paper", Board(), .9f); g.Tell("The same nail as in all the others.", 240); }) { Reach = 2.2f };
             yield return new("board.word", Board(.02f, 1.12f), "Strike out “dead”, write “quiet”", g => { g.Facts["mill.terms"] = "quiet"; g.Cue("brush", Board(), .9f); g.Tell("Behind you somebody reads along. “For quiet he pays twenty,” says the woman with the jug.", 260); }) { Reach = 2.2f };
         }
         // It hangs there as soon as the contract with the id "otama" can be played.
@@ -54,14 +54,14 @@ internal static class Town
         }) { Reach = 2.4f };
         if (w.Running == null && w.Hour is > 5.5f and < 18) yield return new("tea.bed", Homes.Loft.Pillow, "Sleep until the evening, five mon", g =>
         {
-            bool owes = Mon(g) < 5; Pay(g, -5); g.Hour = 18.6f; g.Hunter.Health = 100; g.Facts["slept"] = "1"; g.Speak(owes ? "She writes it under the table, with chalk." : "Two mats, a window to the mountain, and a bowl for the dog that was already there.", 260);
+            bool owes = Mon(g) < 5; Pay(g, -5); g.Hour = 18.6f; g.Hunter.Health = 100; g.Facts["slept"] = "1"; g.Speak(owes ? "She writes it under the table, with chalk." : "A bowl for the dog was already there.", 260);
         }) { Reach = 2.4f };
     }
 
     /// <summary>What the miller pays when it is over. He pays for the word on the paper, and not for what one did.</summary>
     public static int Owed(ProjectGame w) => (w.Fact("mill.terms"), w.Fact("hunt.mill")) switch { ("quiet", _) => 20, (_, "killed") => 40, (_, "bound") => 20, _ => 0 };
 
-    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); }
+    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
 }
 
 /// <summary>
@@ -108,7 +108,7 @@ internal sealed class Homecoming : Hunt
         {
             t = 0; yield return () => ++t > 60; w.Speak("“And who is this?” asks the headman.", 200); t = 0; yield return () => ++t > 250; w.Speak("“Page one,” says Oyuki.", 220);
             t = 0; yield return () => ++t > 260; n.Other = null; t = 0; yield return () => { if (++t is 60 or 135 or 235) w.Cue("page", door, t == 60 ? 1 : t == 135 ? .9f : .8f); return t > 360; }; n.Other = o; t = 0; yield return () => ++t > 70;
-            w.Speak("He has the account book in his hand, open at the front. He steps aside, and it takes him a while.", 330); t = 0; yield return () => ++t > 300; old.Goal = door; t = 0; yield return () => ++t > 130; n.Old = n.Other = null; w.Facts["oyuki.home"] = "headman";
+            w.Speak("He steps aside. It takes him a while.", 330); t = 0; yield return () => ++t > 300; old.Goal = door; t = 0; yield return () => ++t > 130; n.Old = n.Other = null; w.Facts["oyuki.home"] = "headman";
         }
         t = 0; yield return () => ++t > 200; w.Finish(Verdict.None);
     }

@@ -28,9 +28,9 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             Laughs = true,
             Signs =
             [
-                "Something sat in front of this for hours.",
-                "Teeth marks, and spit far above them. A lip that long would reach the brow.",
-                "Prints in a ring, round and round a hat.",
+                "It sat here for hours.",
+                "Teeth marks. Spit, far above them.",
+                "Round and round a hat.",
                 "Licked clean. Only the laughing mouth."
             ],
             Voice = "Somewhere ahead somebody laughs, much too long.",
@@ -43,10 +43,10 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             Hears = true, Taunts = ["“Now you cut.”", "“From the left, you think.”", "“You hope I did not hear that.”", "“No. Not there either.”", "“You are thinking of the dog.”"],
             Signs =
             [
-                "Five snares. The prints step round every one.",
-                "It waited here. Its toes point at the spot where you stand now.",
-                "A pit under fresh leaves. It walked up to the edge, and round.",
-                "A pine cone, trampled to dust, with hair on it. Nobody threw it."
+                "Five snares. It stepped round each.",
+                "Its toes point at you.",
+                "A pit. It stopped at the edge.",
+                "A pine cone, trampled to dust."
             ],
             Voice = "“You will look to the left now,” says somebody between the trees.",
             Plea = "“It hears the whole valley think,” says the oldest bride. “It was the first that ever knew what we wanted.”",
@@ -58,10 +58,10 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             FearsDog = true,
             Signs =
             [
-                "Holy rope and rice. This was given, not stolen.",
-                "A dog’s grave. The prints keep ten steps away from it.",
+                "Given, not stolen.",
+                "A dog’s grave. It kept away.",
                 "Seven bridal combs, in a row.",
-                "The dog barked here once. The prints jump three metres aside."
+                "The dog barked. It jumped aside."
             ],
             Voice = "“Is the dog here tonight?” asks something in the dark. It does not ask you.",
             Plea = "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”",
