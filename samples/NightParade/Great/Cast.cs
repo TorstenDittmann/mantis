@@ -29,18 +29,18 @@ internal sealed record Cast(string Name, Vertex[] Vertices, uint[] Indices, Skin
         return this with { Vertices = [.. kept.Select(i => Vertices[i])], Indices = [.. mesh.Indices], Weights = [.. kept.Select(i => Weights[i])], Shapes = [.. Shapes.Select(s => new MorphTarget(s.Name, [.. kept.Select(i => s.Positions[i])], s.Normals is { } n ? [.. kept.Select(i => n[i])] : null))] };
     }
 
-    // ---------------------------------------------------------------- the file
+    // ---------------------------------------------------------------- the file, packed with Deflate, because a browser has no Brotli
 
     public static void Save(string path, IEnumerable<Cast> parts)
     {
-        using var file = File.Create(path); using var packed = new BrotliStream(file, CompressionLevel.SmallestSize); using var to = new BinaryWriter(packed, Encoding.UTF8); var all = parts.ToArray();
+        using var file = File.Create(path); using var packed = new DeflateStream(file, CompressionLevel.SmallestSize); using var to = new BinaryWriter(packed, Encoding.UTF8); var all = parts.ToArray();
         to.Write(all.Length); foreach (var p in all) p.Write(to);
     }
 
     public static Cast[] Load(Stream file)
     {
         // Read at once: a small read through the packing costs as much as a large one.
-        using var packed = new BrotliStream(file, CompressionMode.Decompress); using var whole = new MemoryStream(); packed.CopyTo(whole); var from = new Reader(whole.GetBuffer());
+        using var packed = new DeflateStream(file, CompressionMode.Decompress); using var whole = new MemoryStream(); packed.CopyTo(whole); var from = new Reader(whole.GetBuffer());
         var all = new Cast[from.Int()]; for (int i = 0; i < all.Length; i++) all[i] = Read(from); return all;
     }
 
