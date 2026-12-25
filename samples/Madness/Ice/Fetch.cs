@@ -22,7 +22,7 @@ internal sealed class Fetch(Dog dog, Vector3 post, Vector3 hunts, Vector3 answer
     public int Calls { get; private set; }
     /// <summary>Ticks from the first note until she has understood, and until the whistle is over.</summary>
     private const int Heard = 62, Whole = 130;
-    private readonly Walk _walk = new(); private int _blown = 999, _since; private float _round;
+    private readonly Walk _walk = new(); private int _blown = 999, _since; private float _round; private bool _caught;
 
     public override void Begin(World world) => _walk.Begin(world);
     public override void End(World world) { foreach (var being in world.Beings) if (being is Dog other) other.Watch = null; _walk.End(world); }
@@ -31,7 +31,7 @@ internal sealed class Fetch(Dog dog, Vector3 post, Vector3 hunts, Vector3 answer
     public override void Tick(World world, in PlayerCommand command)
     {
         const PlayerButtons call = PlayerButtons.Fire | PlayerButtons.Interact; var hero = world.Hero; _walk.Tick(world, command with { Pressed = command.Pressed & ~call, Held = command.Held & ~call }); _blown++; _since++;
-        if ((command.Pressed & call) != 0) { if (Grabs(world)) { world.Say("use", dog.Head, who: dog.Id, what: "take"); Turn(Mood.Comes); dog.Go(6, post); } else if (_blown > Whole && Shown(world)) { _blown = 0; Calls++; world.Say("whistle", hero.Eye, hero.Forward, 1, "hero"); } }
+        if ((command.Pressed & call) != 0) { if (Grabs(world)) { world.Say("use", dog.Head, who: dog.Id, what: "take"); _caught = true; Turn(Mood.Comes); dog.Go(6, post); } else if (_blown > Whole && Shown(world)) { _blown = 0; Calls++; world.Say("whistle", hero.Eye, hero.Forward, 1, "hero"); } }
         if (_blown < 74) hero.Limbs.Reach(false, new(.045f, -.165f, -.225f), new(-.55f, .80f, .15f), new(.35f, .1f, -.9f), "flat", 2.4f);
         switch (Now)
         {
@@ -43,6 +43,8 @@ internal sealed class Fetch(Dog dog, Vector3 post, Vector3 hunts, Vector3 answer
             case Mood.Listens:
                 dog.Look(hero.Eye - dog.Feet); dog.Watch = hero.Eye; if (_blown == Heard) { dog.Act(null); Turn(Mood.Comes); break; } if (_since > 60 * 6 && _blown > Heard) { dog.Watch = null; Turn(Mood.Hunts); } break;
             case Mood.Comes:
+                // "See? She comes to that" is true only now. Whoever has caught her by the collar hears the question alone.
+                if (_since == 30) world.Speak(Lines01.Juno.From(_caught ? 4 : 3));
                 // She comes to his knee first. Before she is there, the ice whistles, a little too late for an echo.
                 if (hero.Flat(dog.Feet) > 2.1f && _since < 60 * 8) { if (_since % 10 == 1) { var way = dog.Feet - hero.Feet; way.Y = 0; dog.Go(7.2f, world.Level.Floor(hero.Feet + Scale(way, 1.7f / Length(way)))); } } else if (_since > 100 && (world.Talk.Hushed || _since > 60 * 14)) { dog.Stop(); Turn(Mood.Hears); world.Say("whistle", answers, default, 1, "gully"); } else dog.Act("greet"); break;
             case Mood.Hears:
