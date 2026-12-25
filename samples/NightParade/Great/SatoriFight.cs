@@ -42,6 +42,9 @@ internal static class SatoriFight
     /// <summary>What is left of a flame when Satori stands beside it, from 1 down to a tenth. It lies flat, as the fire did.</summary>
     public static float Cowers(Canvas canvas, ProjectGame w, Vector3 lamp) => Fireside.Of(w).It is { Here: true } it ? .06f + .94f * Easing.Smooth(Math.Clamp((Vector3.Distance(it.Feet with { Y = lamp.Y }, lamp) - .7f) / 4.3f, 0, 1)) : 1;
 
+    /// <summary>White hair needs a fraction of the light that dark hair needs, and in the dark even less.</summary>
+    public static float Pale(ProjectGame w) => Fireside.Of(w).It is { Here: true } it ? .45f - .33f * it.Late : 1;
+
     public static void Draw(Canvas canvas, ProjectGame w, Satori it)
     {
         // The eye would make a bright day of an evening in the snow. Here it stays evening.

@@ -95,7 +95,7 @@ internal static class Arms
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Turns) is >= 0 and < 26 and var age)
             {
                 // It stands nearer to you than to the wound, or it would shine inside a large head and light the teeth from behind.
-                float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
+                float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f) * Great.SatoriFight.Pale(game)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
             }
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }

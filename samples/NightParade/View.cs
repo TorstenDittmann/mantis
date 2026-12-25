@@ -98,7 +98,7 @@ public sealed partial class ProjectGame
         private void Lamp(Vector3 feet, Vector3 front, Vector3 right, float time)
         {
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
-            if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(_canvas.Eye + front * .24f, new Vector3(1, .78f, .5f) * (.062f - (game.Hunter.SinceParry + _canvas.Blend) * .010f), 6) with { Scatter = .25f });
+            if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(_canvas.Eye + front * .24f, new Vector3(1, .78f, .5f) * ((.062f - (game.Hunter.SinceParry + _canvas.Blend) * .010f) * Great.SatoriFight.Pale(game)), 6) with { Scatter = .25f });
             Yokai.LampPicture.Draw(_canvas, game, Air.Dark(game));
         }
 
