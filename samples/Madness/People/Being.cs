@@ -69,7 +69,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public void Look(Vector3 way, double quick = .12) { if (way.X * way.X + way.Z * way.Z > 1e-4f) Yaw += (float)Math.Round(Fray.Turns(Yaw, way) * quick, 5); }
 
     // What it was told: points to pass and how fast, whom to stay with, and what to look at while it stands.
-    protected readonly Queue<Vector3> Way = new(); protected float Pace { get; private set; } = 1.7f; protected float Keep { get; private set; } protected Func<Vector3>? Whom { get; private set; } protected Func<Vector3>? Facing { get; private set; } private Vector3 _before = feet; private float _yaw = yaw;
+    protected readonly Queue<Vector3> Way = new(); protected float Pace { get; private set; } = 1.7f; protected float Keep { get; private set; } protected Func<Vector3>? Whom { get; private set; } public Func<Vector3>? Facing { get; private set; } private Vector3 _before = feet; private float _yaw = yaw;
 
     // ---- Orders
 

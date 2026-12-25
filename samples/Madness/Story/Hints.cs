@@ -4,7 +4,9 @@ namespace MantisProject;
 internal sealed class Hints
 {
     private int _now, _goal, _arm, _idle; private Goal? _was;
-    public void Reset() => (_now, _goal, _arm, _idle, _was) = (0, -9999, -9999, 0, null);
+    public void Reset() { (_now, _goal, _arm, _idle, _was) = (0, -9999, -9999, 0, null); Clue.Reset(); }
+    /// <summary>Where the goal is, for somebody who cannot find it.</summary>
+    public Clue Clue { get; } = new();
     /// <summary>Show the goal once more.</summary>
     public void Remind() => _goal = _now;
 
@@ -12,7 +14,7 @@ internal sealed class Hints
     {
         _now++; if (world.Goal != _was) { if (world.Goal != null && world.Goal.Text != _was?.Text) _goal = _now; _was = world.Goal; }
         // Whoever stands around for long may have forgotten what to do.
-        _idle = world.Hero.Speed > .3f || world.Talk.Now != null ? 0 : _idle + 1; if (_idle == 1500) { Remind(); _idle = 0; }
+        _idle = world.Hero.Speed > .3f || world.Talk.Now != null ? 0 : _idle + 1; if (_idle == 1500) { Remind(); _idle = 0; } if (Clue.Tick(world)) Remind();
         foreach (var cue in world.Cues) if (cue.Name is "shot" or "load" or "empty" or "draw" or "pick") _arm = _now;
     }
     private static float Fade(float age, float whole) => Math.Clamp(age / 20, 0, 1) * Math.Clamp((whole - age) / 50, 0, 1);
