@@ -554,13 +554,29 @@ if (args is ["prints"])
     // Wet earth: walk, let somebody read it, go back in the same prints, step onto stone, carry a load, and wait for the rain.
     var w = new ProjectGame { Staged = "prints:rain@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
     for (int i = 0; i < 60 && w.Stage != Stage.Play; i++) w.StepCommand(default); var p = Prints.Of(w); var h = w.Hunter; var start = h.Feet + new System.Numerics.Vector3(-14, 0, 3); h.Place(Ground.On(start), new(-1, 0, 0)); w.StepCommand(default); float load = 0; bool stone = false;
-    void Go(float x, float z) { var to = Ground.On(new(start.X + x, 0, start.Z + z)); for (int n = 0; n < 900 && Exact.Far(h.Feet, to) > .06f; n++) { var on = h.Feet + Exact.Scale(Exact.Unit(Exact.Flat(to - h.Feet)), .05f); h.Feet = Ground.On(on, stone ? .3f : 0); p.Load = load; p.Treads(w, h, MantisProject.Hounds.Mark.Sandal, h.Feet, .35f + .55f * load); } }
+    void Go(float x, float z) { var to = Ground.On(new(start.X + x, 0, start.Z + z)); for (int n = 0; n < 900 && Exact.Far(h.Feet, to) > .06f; n++) { var on = h.Feet + Exact.Scale(Exact.Unit(Exact.Flat(to - h.Feet)), .05f); h.Feet = Ground.On(on, stone ? .3f : 0); h.Load = load; p.Treads(w, h, MantisProject.Hounds.Mark.Sandal, h.Feet, .35f + .55f * load); } }
     Print[] Mine() => [.. p.All.Where(q => q.Who == h)]; Go(-12, 0); Go(-12, 9); int went = Mine().Length; Is($"a print for each step: {went} on 21 m", went is > 24 and < 34); Is("left and right take turns", Mine().Zip(Mine().Skip(1)).All(q => q.First.Left != q.Second.Left));
     long at = 0; var nose = start; int read = 0; float off = 0; while (p.Next(h, at, nose, 1.6f) is { } next) { (at, nose) = (next.Number, next.At); read++; off = MathF.Max(off, MathF.Min(Exact.Far(nose, new(nose.X, 0, start.Z)), Exact.Far(nose, new(start.X - 12, 0, nose.Z)))); } Is($"somebody reads {read} of them in order, round the corner", read == went && Exact.Far(nose, h.Feet) < 1 && off < .3f);
     Go(-12, 0); Go(-6, 0); Is($"back in the same prints leaves {Mine().Length - went} new ones, {Mine().Count(q => q.Again > 0)} deeper", Mine().Length - went <= 4 && Mine().Count(q => q.Again > 0) > 12);
     stone = true; int before = Mine().Length; Go(-6, -5); stone = false; Is("none on stone", Mine().Length == before); load = 1; Go(-6, -12); var deep = Mine()[^3]; Is($"heavy ones are deep: {deep.Deep:0.00}", deep.Deep > .65f); Is("the youngest near the hunter is theirs, and the dog is told only of others", p.Freshest(h.Feet, 2, h) != null && p.Freshest(h.Feet, 2, not: h) is null);
     h.Place(h.Feet, new(-1, 0, 0)); int Left() => Mine().Count(q => q.Clear); int light = 0, heavy = 0; for (int i = 1; i < 60 * 330; i++) { w.StepCommand(default); if (light == 0 && Mine().Count(q => q.Clear && q.Again == 0 && q.Deep < .5f) == 0) light = i / 60; if (heavy == 0 && Left() == 0) heavy = i / 60; } Is($"rain takes light prints after {light} s and the last heavy one after {heavy} s", light is > 60 and < 110 && heavy is > 140 and < 300);
     Console.WriteLine($"{wrong} mistakes"); return wrong;
+}
+if (args is ["wet", ..])
+{
+    // The wet woman: what becomes of whoever runs, circles, leaves the stone, goes back in their own prints, refuses, brings it back, or puts it down at once.
+    int bad = 0; foreach (string how in args.Length > 1 ? args[1..] : ["runs", "circle", "stone", "back", "refuses", "gives", "down", "beside"])
+    {
+        var w = new ProjectGame { Staged = "wetwoman:road@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.WetWomanGuide(how); int until = 0; float jump = 0; System.Numerics.Vector3 was = default; string mood = "";
+        for (int i = 1; i < 60 * 200 && until == 0; i++)
+        {
+            w.StepCommand(guide.Press(w)); var n = MantisProject.Yokai.WetWoman.Of(w); if (Environment.GetEnvironmentVariable("EACH") != null && i % 120 == 0) Console.WriteLine($"  {i / 60} s {n} at {n.Feet:F1} hunter {w.Hunter.Feet:F1} walked {n.Walked:F0} health {w.Hunter.Health:F0} offer {w.Offer?.Id}");
+            if (n.Here && mood == n.Mood.ToString()) jump = MathF.Max(jump, Exact.Far(was, n.Feet)); (was, mood) = (n.Feet, n.Mood.ToString()); if (w.Fact("wet") != "" || guide.Woke || how is "refuses" && n.Mood == MantisProject.Yokai.Wets.Under || how is "stone" or "back" && n.Mood == MantisProject.Yokai.Wets.Gone) until = i;
+        }
+        string end = w.Fact("wet"); bool right = how switch { "runs" => guide.Woke && end == "", "circle" => end == "fed" && guide.Crossed, "stone" => end == "" && !guide.Woke && until > 0 && guide.Moods.Contains("Coils"), "back" => !guide.Woke && until > 0 && guide.Moods.Contains("Seeks"), "refuses" => end == "" && !guide.Woke && until > 0, "gives" => end == "fed" && !guide.Woke, "down" => end == "bound" && !guide.Woke, _ => end == "fed" && !guide.Woke } && jump < .4f; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-8} after {until / 60} s, wet '{end}', guards '{w.Fact("wet.guards")}', health {w.Hunter.Health:F0}, taken {w.Taken:F0}, nearest {guide.Nearest:F1} m, largest step {jump:F2} m; {string.Join(" ", guide.Moods)}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
 }
 if (args is ["silk", ..])
 {

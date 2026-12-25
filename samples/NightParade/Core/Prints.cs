@@ -40,8 +40,6 @@ internal sealed class Prints
     internal static void Forget(ProjectGame w) => Games.Remove(w);
 
     private readonly List<Print> _all = []; private readonly Dictionary<(int, int), List<Print>> _cells = []; private readonly Dictionary<object, (Vector3 At, bool Left)> _last = []; private readonly HashSet<(int, int, int)> _passed = []; private long _number; private int _day; private float _hour;
-    /// <summary>What the hunter carries, from 0 to 1. Only whoever loads it on them sets this, in every tick.</summary>
-    public float Load;
     /// <summary>All that can be read, the oldest first.</summary>
     public IReadOnlyList<Print> All => _all;
     /// <summary>Grows with every print that comes or goes, for the picture.</summary>
@@ -51,7 +49,7 @@ internal sealed class Prints
     public static float Soft(ProjectGame w, Vector3 at)
     {
         var sky = Skies.Air.Over(w, at); float wet = Math.Clamp((sky.Wet - .25f) / .5f, 0, 1); if (wet <= 0 || sky.White > .3f || w.Here?.Kind is "town" or "village" || at.Y > Ground.Height(at.X, at.Z) + .10f) return 0;
-        return Blade.Marsh.Depth(at) > .04f || Blade.Slick.Covered(w, at) ? 0 : Isle.RoadOff(at.X, at.Z) < 2.4f ? wet : wet * .8f;
+        return Blade.Marsh.Depth(at) > .04f || Yokai.WetWoman.Depth(at) > .04f || Blade.Slick.Covered(w, at) ? 0 : Isle.RoadOff(at.X, at.Z) < 2.4f ? wet : wet * .8f;
     }
 
     /// <summary>The next print of somebody after the one with this number that can still be read and is not farther away than this. Null when the trail ends there.</summary>
@@ -94,7 +92,7 @@ internal sealed class Prints
     public void Tick(ProjectGame w)
     {
         var h = w.Hunter;
-        if (h.Seated) _last.Remove(h); else Treads(w, h, Mark.Sandal, h.Feet, (h.Crouched ? .28f : .35f) + .10f * Math.Clamp((Far(h.Feet, h.FeetBefore) - .06f) / .03f, 0, 1) + .55f * Load); Load = 0;
+        if (h.Seated) _last.Remove(h); else Treads(w, h, Mark.Sandal, h.Feet, (h.Crouched ? .28f : .35f) + .10f * Math.Clamp((Far(h.Feet, h.FeetBefore) - .06f) / .03f, 0, 1) + .55f * h.Load);
         if (w.Dog.Mood != Dogs.Away) Treads(w, w.Dog, Mark.Paw, w.Dog.Feet, .30f, Paws, .05f);
         foreach (var foe in w.Foes) if (foe.Here && foe.Steps is { } own) Treads(w, foe, own.Mark, foe.Feet, own.Weighs, own.Stride);
         if (w.Tick % 30 != 0) return; if (w.Hour < _hour - 12) _day++; _hour = w.Hour;
