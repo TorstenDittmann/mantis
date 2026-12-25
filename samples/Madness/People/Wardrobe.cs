@@ -364,6 +364,9 @@ internal static class Wardrobe
         return strands;
     }
 
+    /// <summary>How closely a man is seen at most. A page has 2 GB for everything, and the single hairs of five men would take a quarter of that.</summary>
+    public static readonly int Closest = OperatingSystem.IsBrowser() || Environment.GetEnvironmentVariable("MAD_LIGHT") != null ? 1 : 0;
+
     /// <summary>A man's model near (0), across a table (1), from some metres away (2) and far away (3).</summary>
     public static SkinnedModel Cut(string id, int hairs)
     {
