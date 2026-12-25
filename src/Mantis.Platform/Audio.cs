@@ -7,7 +7,7 @@ public delegate void AudioMixer(Span<float> interleaved);
 
 /// <summary>
 /// A float32 output stream to the default device. Windows uses WASAPI in shared mode, macOS uses an
-/// AudioQueue and Linux tries PulseAudio (including PipeWire's server) and then ALSA. Set
+/// AudioQueue, as iOS does, Android uses AAudio and Linux tries PulseAudio (including PipeWire's server) and then ALSA. Set
 /// <c>MANTIS_AUDIO_DRIVER</c> to <c>dummy</c> to consume audio in real time without a device, to <c>none</c> for
 /// no audio or to one driver name to skip the others. When the device goes away, as when headphones are unplugged,
 /// the stream moves to the new default device. Until there is one it keeps mixing in real time without playing, so
@@ -44,7 +44,7 @@ public sealed class AudioDevice : IDisposable
         };
     }
 
-    /// <summary>The driver in use, such as wasapi, coreaudio, pulseaudio, alsa or dummy.</summary>
+    /// <summary>The driver in use, such as wasapi, coreaudio, aaudio, pulseaudio, alsa or dummy.</summary>
     public string Driver => _driver;
     public int SampleRate { get; }
     public int Channels { get; }
@@ -79,7 +79,8 @@ public sealed class AudioDevice : IDisposable
         if (wanted == "none") return null;
         string[] drivers = wanted != null ? [wanted] :
             OperatingSystem.IsWindows() ? ["wasapi"] :
-            OperatingSystem.IsMacOS() ? ["coreaudio"] :
+            OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? ["coreaudio"] :
+            OperatingSystem.IsAndroid() ? ["aaudio"] :
             OperatingSystem.IsLinux() ? ["pulseaudio", "alsa"] : [];
         foreach (string driver in drivers)
         {
@@ -90,7 +91,8 @@ public sealed class AudioDevice : IDisposable
                 {
                     "dummy" => new DummyOutput(sampleRate, channels, mixer),
                     "wasapi" when OperatingSystem.IsWindows() => Windows.WasapiOutput.Create(sampleRate, channels, mixer, lost),
-                    "coreaudio" when OperatingSystem.IsMacOS() => MacOS.AudioQueueOutput.Create(sampleRate, channels, mixer),
+                    "coreaudio" when OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() => MacOS.AudioQueueOutput.Create(sampleRate, channels, mixer),
+                    "aaudio" when OperatingSystem.IsAndroid() => AAudioOutput.Create(sampleRate, channels, mixer, lost),
                     "pulseaudio" when OperatingSystem.IsLinux() => Linux.PulseOutput.Create(sampleRate, channels, mixer, lost),
                     "alsa" when OperatingSystem.IsLinux() => Linux.AlsaOutput.Create(sampleRate, channels, mixer, lost),
                     _ => null

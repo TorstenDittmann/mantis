@@ -107,7 +107,9 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
         }
         // Its two ends go back into the wall, so that a finer and a coarser stretch leave no gap.
         var all = points.ToList(); foreach (int i in (int[])[1, w - 2]) { uint first = (uint)all.Count; for (int j = 0; j < h; j++) { var v = points[j * w + i]; var way = wall.Along(v.UV.X).Out; all.Add(v); all.Add(v with { Position = v.Position - new Vector3(way.X, 0, way.Y) * 9 * wall.Size }); if (j == h - 1 || !good[i, j] || !good[i, j + 1]) continue; uint k = first + (uint)j * 2; order.AddRange(i == 1 ? [k + 1, k, k + 2, k + 1, k + 2, k + 3] : [k, k + 1, k + 3, k, k + 3, k + 2]); } }
-        yield return ([.. all], [.. order]);
+        // Much of the net lies where there is no wall any more. Only the points that a triangle uses are kept.
+        var used = new int[all.Count]; Array.Fill(used, -1); var kept = new List<Vertex>(); var way1 = new uint[order.Count]; for (int k = 0; k < way1.Length; k++) { int v = (int)order[k]; if (used[v] < 0) { used[v] = kept.Count; kept.Add(all[v]); } way1[k] = (uint)used[v]; }
+        yield return ([.. kept], way1);
     }
 
     // ---- The place

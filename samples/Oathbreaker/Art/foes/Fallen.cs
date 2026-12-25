@@ -67,16 +67,16 @@ static class Fallen
         P Edge(double l, double psi) => Ear(l, psi, HoundSkull.At(psi) + .0010, .1035, .80, .03);
         Rivets(smith, "brass_vervelles", .0034, Enumerable.Range(0, 11).Select(k => On(Edge, (k - 5) * .24, 209)));
         Rivets(smith, "brass_visorrivets", .0030, new[] { -1, 1 }.SelectMany(s => Enumerable.Range(0, 4).Select(k => On((l, p) => Snout(l, p, .0008), s * (.86 + .13 * k), 22))));
-        Curtain(smith, 1.655, 1.452, .1010, .112, .122, .168, .152, .146);
+        Curtain(smith, 1.655, 1.446, .0965, .106, .118, .168, .156, .150, mantle: .058, chin: .050);
         Cap(smith, 1.748); foreach (string part in (string[])["helm_skull", "helm_visor", "helm_bossL", "helm_bossR", "brass_pinL", "brass_pinR", "brass_vervelles", "brass_visorrivets"]) smith.Bind(part, "head");
     }
-    /// <summary>Mail that hangs from the edge of a helmet over throat and shoulders and ends in points.</summary>
-    private static void Curtain(Smith smith, double top, double bottom, double half0, double front0, double back0, double half1, double front1, double back1, Func<double, double, double>? face = null)
+    /// <summary>Mail that hangs from the edge of a helmet over throat and shoulders and ends in points. It reaches out by the mantle over the shoulders, and up by the chin behind a visor.</summary>
+    private static void Curtain(Smith smith, double top, double bottom, double half0, double front0, double back0, double half1, double front1, double back1, Func<double, double, double>? face = null, double mantle = 0, double chin = 0)
     {
         smith.Plate("body_mail_curtain", 192, Rows.Even(44), (u, v) =>
         {
-            double phi = u * Tau * 191 / 192, k = 1 - v, hem = bottom + .017 * Abs(2 * (u * 22 - Floor(u * 22)) - 1) - .012 * Cos(phi) * Cos(phi), y = hem + (top - hem) * v, open = Smooth(.30, 1, k) * .75 + .25 * k;
-            double fold = .0035 * Sin(phi * 11 + 2 * Sin(phi * 3)) * Smooth(.25, .9, k); return Ring(phi, y, half0 + (half1 - half0) * open, front0 + (front1 - front0) * open, back0 + (back1 - back0) * open, fold + (face?.Invoke(phi, y) ?? 0));
+            double phi = u * Tau * 191 / 192, k = 1 - v, hem = bottom + .017 * Abs(2 * (u * 22 - Floor(u * 22)) - 1) - .012 * Cos(phi) * Cos(phi), y = hem + (top + chin * Smooth(-.80, -.15, Cos(phi)) - hem) * v, open = Smooth(.30, 1, k) * .75 + .25 * k;
+            double fold = .0035 * Sin(phi * 11 + 2 * Sin(phi * 3)) * Smooth(.25, .9, k); return Ring(phi, y, half0 + (half1 - half0) * open + mantle * Smooth(.45, .80, k) * Pow(Abs(Sin(phi)), 1.5), front0 + (front1 - front0) * open, back0 + (back1 - back0) * open, fold + (face?.Invoke(phi, y) ?? 0));
         }, .0022, closed: true); smith.Bind("body_mail_curtain", "head", "neck", .5);
     }
     private static SkinWeight Drape(Vec p)
@@ -114,11 +114,8 @@ static class Fallen
         {
             double g = u * 31 / 32 * Tau, z = -.268 + .342 * v, r = .0148 + .0016 * Bell(z + .098, .005) + .0015 * Bell(z + .262, .004) + .0015 * Bell(z - .066, .004) + .0010 * Sin(PI * v), cord = .0009 * Pow(Abs(Sin(PI * (z / .0074 + g / Tau))), .7); return On((r + cord) * .90 * Cos(g), (r + cord) * 1.10 * Sin(g), z);
         }, .0016, closed: true);
-        smith.Plate("steel_pommel", 24, Rows.Even(30), (u, v) =>
-        {
-            // A pear with eight sides.
-            double g = u * 23 / 24 * Tau, z = -.330 + .064 * v, r = Sin(PI * (.06 + .86 * Pow(v, .8))) * (.0255 - .006 * v), q = .90 + .10 * Abs(Cos(4 * g)); return On(r * q * Cos(g), r * q * Sin(g), z);
-        }, .0014, closed: true);
+        // A pear with a button at its end, closed, because he often stands with it under his hands.
+        smith.Add("steel_pommel", $"revolve([(0,-0.336),(0.0045,-0.3355),(0.0062,-0.3325),(0.0052,-0.3295),(0.0105,-0.3285),(0.0185,-0.3235),(0.0236,-0.3150),(0.0250,-0.3050),(0.0232,-0.2940),(0.0196,-0.2830),(0.0168,-0.2740),(0.0172,-0.2690),(0.0160,-0.2650),(0,-0.2650)],segs=48) | rot(90,0,0) | move({Smith.N(at.X)},{Smith.N(-at.Z)},{Smith.N(at.Y)})", 40);
         foreach (string part in (string[])["blade_sword", "steel_hook0", "steel_hook1", "steel_cross", "steel_ring0", "steel_ring1", "leather_grip", "steel_pommel"]) smith.Bind(part, "sword");
     }
     private static Vec Sword(double x, double y, double z) => new((float)(-.195 + x), (float)(.838 + y), (float)(-.010 + z));
@@ -132,7 +129,9 @@ static class Fallen
     /// <summary>Ilie kept the gate. Bolts and bars have been at him, and one shoulder is gone.</summary>
     public static Baker.Ruin Gate()
     {
-        var ruin = new Baker.Ruin(); ruin.Hang["body_mail_curtain"] = Drape; ruin.Lose("gorget_lame0", "gorget_lame1", "arm_cop.R", "arm_spaudler0.R", "arm_spaudler1.R", "arm_spaudler2.R", "arm_spaudler3.R", "arm_besagew.R", "arm_couterwing.R", "leg_wing.L", "leather_tasset1.R", "brass_buckle1.R");
+        var ruin = new Baker.Ruin(); ruin.Hang["body_mail_curtain"] = Drape; ruin.Lose("gorget_lame0", "gorget_lame1", "arm_cop.R", "arm_spaudler0.R", "arm_spaudler1.R", "arm_spaudler2.R", "arm_spaudler3.R", "arm_besagew.R", "arm_besagew.L", "arm_couterwing.R", "leg_wing.L", "leather_tasset1.R", "brass_buckle1.R");
+        // He has no cloak that a cowl and two clasps could hold, and a keeper of a gate does not ride.
+        ruin.Lose("wool_cowl"); foreach (string side in (string[])["L", "R"]) foreach (string part in (string[])["brass_clasp", "brass_spur", "brass_spurneck", "brass_rowel", "leather_spur", "brass_spurclasp"]) ruin.Lose($"{part}.{side}");
         Slot(ruin, "helm_visor", 11.4, .0030, .13, .92); foreach (int side in (int[])[-1, 1]) for (int k = 0; k < 9; k++) Bore(ruin, side * (.20 + .062 * (k % 5) + .03 * (k / 5)), -1 - 10 * (k / 5) - 2.6 * (k % 5), .0030);
         for (int k = 0; k < 4; k++) foreach (int side in (int[])[-1, 1]) Bore(ruin, side * (.10 + .10 * k), -44 - 1.5 * k, .0034);
         // An axe over the left eye, a bolt through the belly, a bar across the chest.

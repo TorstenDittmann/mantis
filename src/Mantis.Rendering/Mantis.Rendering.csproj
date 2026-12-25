@@ -4,6 +4,7 @@
     <InternalsVisibleTo Include="Mantis.Tests" />
     <InternalsVisibleTo Include="smooth-motion-smoke" />
     <InternalsVisibleTo Include="Mantis.Graphics" />
+    <InternalsVisibleTo Include="Mantis.Headless" />
     <ProjectReference Include="../Mantis.Core/Mantis.Core.csproj" />
     <!-- The particle program, prepared by tools/particle-shaders.cs from the GLSL beside it. -->
     <EmbeddedResource Include="Particles/particles.surface.gz" LogicalName="Mantis.Rendering.particles.surface.gz" />

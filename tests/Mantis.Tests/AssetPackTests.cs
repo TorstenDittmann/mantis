@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml.Linq;
 using Mantis.Cli;
 using Mantis.Game;
 using Xunit;
@@ -245,6 +246,7 @@ public sealed class AssetPackTests : IDisposable
         Assert.True(all.Archive);
         var one = GameProject.ParseExport(["export", "desktop", "--out", "x", "--target", "osx,win-x64"], null);
         Assert.Equal(["osx", "win-x64"], one.Targets);
+        Assert.Equal(["xbox-pc"], GameProject.ParseExport(["export", "desktop", "--out", "x", "--target", "xbox-pc"], null).Targets);
         Assert.Null(one.Assets);
         var web = GameProject.ParseExport(["export", "web", "--out", "x", "--assets", "embedded", "--no-aot"], null);
         Assert.Equal("embedded", web.Assets);
@@ -253,6 +255,54 @@ public sealed class AssetPackTests : IDisposable
         Assert.Throws<ArgumentException>(() => GameProject.ParseExport(["export", "desktop", "--out", "x", "--archive"], null));
         Assert.Throws<ArgumentException>(() => GameProject.ParseExport(["export", "web", "--out", "x", "--target", "all"], null));
         Assert.Throws<ArgumentException>(() => GameProject.ParseExport(["export", "desktop", "--out", "x", "--assets", "zip"], null));
+    }
+
+    [Fact]
+    public void XboxPackagesDescribeTheGame()
+    {
+        string file = Path.Combine(_dir.FullName, "Game.csproj");
+        XboxPackage Read(string version, string more = "")
+        {
+            File.WriteAllText(file, $"<Project><PropertyGroup><Product>Tom &amp; Mia</Product><Version>{version}</Version>" +
+                $"<MantisBundleId>dev.example.tom</MantisBundleId><MantisIcon>icon.png</MantisIcon>{more}</PropertyGroup></Project>");
+            return XboxPackage.Read(GameProject.ShipInfo.Read(_dir.FullName, file), file);
+        }
+        var pixels = new byte[512 * 512 * 4];
+        for (int i = 0; i < pixels.Length; i += 4) (pixels[i], pixels[i + 3]) = ((byte)200, i % (512 * 4) < 256 * 4 ? (byte)255 : (byte)0);
+        File.WriteAllBytes(Path.Combine(_dir.FullName, "icon.png"), AssetPrep.Png(512, 512, pixels));
+
+        string target = Path.Combine(_dir.FullName, "xbox");
+        var draft = Read("1.2.3-beta");
+        Assert.True(draft.Placeholder);
+        draft.Write(target, "Tom  Mia.exe");
+        var game = XDocument.Load(Path.Combine(target, "game", "MicrosoftGame.config")).Root!;
+        Assert.Equal(["dev.example.tom", "CN=Example", "1.2.3.0"], game.Element("Identity")!.Attributes().Select(a => a.Value));
+        Assert.Equal("Tom  Mia.exe", (string?)game.Element("ExecutableList")!.Element("Executable")!.Attribute("Name"));
+        Assert.Equal("Tom & Mia", (string?)game.Element("ShellVisuals")!.Attribute("DefaultDisplayName"));
+        // Games without Xbox services must leave these out.
+        Assert.Null(game.Element("MSAAppId"));
+        Assert.Null(game.Element("TitleId"));
+        foreach (var (name, size) in new[] { ("StoreLogo", 100), ("Square150x150Logo", 150), ("Square44x44Logo", 44), ("Square480x480Logo", 480) })
+        {
+            string path = ((string)game.Element("ShellVisuals")!.Attribute(name)!).Replace('\\', Path.DirectorySeparatorChar);
+            using var stream = File.OpenRead(Path.Combine(target, "game", path));
+            var logo = Mantis.Game.Assets.ReadPng(stream);
+            Assert.Equal((size, size), (logo.Width, logo.Height));
+            Assert.Equal([200, 0, 0, 255], logo.Pixels[..4]);
+            Assert.Equal(0, logo.Pixels[^1]);
+        }
+        Assert.DoesNotContain("\n", File.ReadAllText(Path.Combine(target, "package.cmd")).Replace("\r\n", ""));
+
+        const string identity = "<MantisXboxName>12Studio.Tom</MantisXboxName><MantisXboxPublisher>CN=ABCD-12</MantisXboxPublisher>" +
+            "<MantisXboxPublisherName>Studio</MantisXboxPublisherName>";
+        var ready = Read("2", identity + "<MantisXboxStoreId>9NBLGGH4R315</MantisXboxStoreId>");
+        Assert.False(ready.Placeholder);
+        Assert.Equal(("12Studio.Tom", "CN=ABCD-12", "2.0.0.0"), (ready.Name, ready.Publisher, ready.Version));
+        Assert.Throws<ArgumentException>(() => Read("1.0", "<MantisXboxName>Half</MantisXboxName>"));
+        Assert.Throws<ArgumentException>(() => Read("1.0", identity + "<MantisXboxStoreId>short</MantisXboxStoreId>"));
+        foreach (string version in new[] { "1.2.3.4", "1.70000", "0.0.0" }) Assert.Throws<ArgumentException>(() => Read(version));
+        File.WriteAllBytes(Path.Combine(_dir.FullName, "icon.png"), AssetPrep.Png(128, 128, new byte[128 * 128 * 4]));
+        Assert.Contains("512", Assert.Throws<ArgumentException>(() => Read("1.0")).Message);
     }
 
     [Fact]

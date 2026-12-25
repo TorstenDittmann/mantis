@@ -183,6 +183,7 @@ public sealed partial class LooseGround
         foreach (var (x, z) in touched.OrderBy(k => (k.Z, k.X)))
         {
             Surface.Refresh(x, z);
+            Stirred?.Invoke(x * Size, z * Size, x * Size + Size - 1, z * Size + Size - 1);
             Changed?.Invoke(new(x, z));
         }
     }

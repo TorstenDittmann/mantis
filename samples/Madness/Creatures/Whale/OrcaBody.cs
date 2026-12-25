@@ -104,7 +104,7 @@ internal static class OrcaBody
     private static void Draw(Scene scene, Orca orca, Matrix4x4 at)
     {
         var body = _bodies.GetOrCreateValue(orca); body.Power += (Math.Clamp(orca.Speed / 6, 0, 1) - body.Power) * .05f; Pose(body.Bones, orca.Beat, body.Power, orca.Jaw, orca.Roll); body.Pose ??= (_model ??= Build()).CreatePose(SkinningMode.Gpu); body.Pose.SetLocal(body.Bones);
-        int first = scene.Batches.Count; body.Pose.AddTo(scene, at, new(1, 0, 0, orca.Id.Length * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = orca.Id };
+        int first = scene.Batches.Count; var (wet, seconds) = OrcaWater.Of(orca); body.Pose.AddTo(scene, at, new(1, wet, seconds % 1000, orca.Id.Length * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = orca.Id };
     }
 
     [ModuleInitializer]
