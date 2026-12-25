@@ -41,7 +41,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
         }), new Memory(), _passed, new Finds(new Finds.Left(Laid.Tin, Middle(2) + new Vector3(-3.1f, 0, 2.3f), .4f))];
     }
-    private readonly IceCurtain _ice = new((new(5.35f, 0, Maze.First.Z), Vector3.UnitZ, 2.5f, 3.68f), (new(0, 0, -40.75f), Vector3.UnitX, 2.4f, 3.7f)); private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
+    private readonly IceCurtain _ice = new((new(5.35f, 0, Maze.First.Z), Vector3.UnitZ, 2.5f, 3.68f), (new(0, 0, -41), Vector3.UnitX, 2.4f, 3.7f)); private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
     // Above each picture stands its number.
     private static Vector3 Out(int room) => room % 2 == 0 ? -Vector3.UnitX : Vector3.UnitX;
     private static Vector3 Plate(int room) => Wall(room) with { Y = 3.95f } + Exact.Scale(Out(room), .02f);
