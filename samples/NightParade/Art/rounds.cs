@@ -26,6 +26,32 @@ if (args is ["otama", ..])
     });
     foreach (string end in ends.Order()) Console.WriteLine(end); Console.WriteLine($"{open} of {runs} do not end, {spent.Elapsed.TotalSeconds:F0} s"); return open > 0 ? 1 : 0;
 }
+// Up the dark mountain, into the hut of the teacher, everything one can do there, away from it and back again.
+if (args is ["hermit"])
+{
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var home = MantisProject.Mountain.Hermit.Home; var road = Isle.Beds.First(b => Exact.Far(b[^1], Isle.Of("hall").At) < 3); var g = new ProjectGame { Staged = "at:-790,560,0@12" }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+    float steep = 0; for (int i = 1; i < road.Count; i++) steep = MathF.Max(steep, MathF.Abs(road[i].Y - road[i - 1].Y) / Exact.Far(road[i], road[i - 1])); Console.WriteLine($"steepest {steep:F2}, {road.Count} points");
+    bool Goes(params Vector3[] way)
+    {
+        foreach (var to in way) { int n = 0; while (Exact.Far(g.Hunter.Feet, to) > .3f && n++ < 1500) { g.Hunter.FeetBefore = g.Hunter.Feet; g.Hunter.Feet = Ground.Walk(g.Hunter.Feet, Exact.Scale(Exact.Unit(Exact.Flat(to - g.Hunter.Feet)), .06f), .34f); g.StepCommand(default); } if (n >= 1500) { Console.WriteLine($"stuck at {g.Hunter.Feet:F2} on the way to {to:F2}"); return false; } }
+        return true;
+    }
+    bool Does(string id, float x, float y, float z)
+    {
+        var to = home.On(x, y, z) - g.Hunter.Eyes; g.Hunter.Yaw = g.Hunter.YawBefore = Math.Atan2(-to.X, -to.Z); g.Hunter.Pitch = Math.Atan2(to.Y, Exact.Length(Exact.Flat(to))); g.StepCommand(default); g.StepCommand(default); if (g.Offer?.Id != "hermit." + id) { Console.WriteLine($"offered is {g.Offer?.Id}"); return false; }
+        g.StepCommand(new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact)); for (int i = 0; i < 90; i++) g.StepCommand(default); return g.Fact("hermit." + id) != "";
+    }
+    int gate = 0; while (Exact.Far(road[gate], home.At) > 50) gate++; Is("up to the bend before the hut", Goes([.. road.Skip(9).Take(gate - 9)]));
+    Is("the dog has gone ahead", g.Fact("hermit.dog") != ""); Is("and to the hut", Goes([.. road.Skip(gate).TakeWhile(p => Exact.Far(p, Isle.Of("hermit").At) > 5), home.On(.2f, 0, 6.5f)])); for (int i = 0; i < 400; i++) g.StepCommand(default);
+    Is($"it lies before the door, {Exact.Far(g.Dog.Feet, MantisProject.Mountain.Hermit.Lair):F2} m from its place", g.Dog.Lies && g.Dog.Visits); Is("into the room", Goes(home.On(0, 0, 3.4f), home.On(0, 0, 1.2f), home.On(-.75f, 0, .75f))); Is($"on its floor, {g.Hunter.Feet.Y - home.On(0, .46f, 0).Y:F2}", MathF.Abs(g.Hunter.Feet.Y - home.On(0, .46f, 0).Y) < .02f);
+    var last = Isle.Of("hermit").Plan.Handles.ToDictionary(h => h.Id[7..], h => { var o = h.At - home.On(0, 0, 0); var (sin, cos) = MathF.SinCos(home.Turn); return new Vector3(o.X * cos - o.Z * sin, o.Y, o.X * sin + o.Z * cos); });
+    bool Uses(string id) => Does(id, last[id].X, last[id].Y, last[id].Z); Is("the stroke", Uses("stroke")); Is("to the fire", Goes(home.On(0, 0, 1.0f))); Is("the tea", Uses("tea")); Is("the ash", Uses("ash")); Is("the rope", Uses("rope")); Is("no second bowl yet", g.Fact("hermit.tidy") == "");
+    Is("out", Goes(home.On(0, 0, 1.2f), home.On(0, 0, 3.4f), home.On(.2f, 0, 6.5f))); Is("up the road", Goes([.. road.SkipWhile(p => Exact.Far(p, Isle.Of("hermit").At) > 2).Skip(1).TakeWhile(p => Exact.Far(p, home.At) < 95)]));
+    for (int i = 0; i < 200; i++) g.StepCommand(default); Is($"the dog has come along, {Exact.Far(g.Dog.Feet, g.Hunter.Feet):F1} m", Exact.Far(g.Dog.Feet, g.Hunter.Feet) < 12 && !g.Dog.Lies); Is("somebody has tidied", g.Fact("hermit.tidy") != "" && g.Fact("hermit.ash") == "" && g.Fact("hermit.tea") == "" && g.Fact("hermit.drank") != "");
+    Is("back", Goes([.. road.SkipWhile(p => Exact.Far(p, Isle.Of("hermit").At) > 2).Skip(1).TakeWhile(p => Exact.Far(p, home.At) < 95).Reverse(), home.On(.2f, 0, 6.5f), home.On(0, 0, 3.4f), home.On(0, 0, .6f)])); Is("the second bowl", Uses("second")); Is("on to the hall", Goes([home.On(0, 0, 3.4f), home.On(.2f, 0, 6.5f), .. road.SkipWhile(p => Exact.Far(p, Isle.Of("hermit").At) > 2).Skip(1)]));
+    Console.WriteLine(bad == 0 ? "all of it works" : $"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["lights"])
 {
     Console.WriteLine($"stair {MantisProject.Homes.Loft.Foot:0.0} up {MantisProject.Homes.Loft.Landing:0.0} street {MantisProject.Tale.Wake.On(14, 0):0.0} {MantisProject.Tale.Wake.On(26, 0):0.0}"); var eye = MantisProject.Homes.Loft.Pillow + new Vector3(0, .25f, 0); var f = Exact.Unit(Exact.Flat(MantisProject.Homes.Loft.Window - eye)); var r = Exact.Right(f); foreach (var p in MantisProject.Tale.Lights.Points()) { var to = p - eye; float d = Vector3.Dot(to, f); float free = 9; for (int i = 5; i < 98; i++) { var q = Vector3.Lerp(eye, p, i / 100f); free = MathF.Min(free, q.Y - Ground.Height(q.X, q.Z)); } Console.WriteLine($"{p:F0} side {Vector3.Dot(to, r) / d:F3} up {to.Y / d:F3} far {to.Length():F0} free {free:F1}"); } return 0;
