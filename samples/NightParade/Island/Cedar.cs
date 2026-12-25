@@ -12,10 +12,11 @@ namespace MantisProject.Island;
 /// <param name="Bare">Where the living crown begins, as a part of the height.</param>
 internal sealed record Cedar(string Name, uint Seed, float Radius, float Height, float Bare, float Crown, int Branches, int Roots)
 {
-    // Of the forest, thin to thick. The last one is a young tree with branches down to the ground.
+    // Of the forest, thin to thick, then a young tree with branches down to the ground, and last a giant that was old when the temple was built.
     public static readonly Cedar[] All =
     [
-        new("cedar-slim", 3, .25f, 17, .46f, 1.75f, 44, 5), new("cedar", 5, .35f, 20, .42f, 2.3f, 54, 6), new("cedar-old", 9, .47f, 23.5f, .36f, 3.0f, 64, 7), new("cedar-young", 14, .055f, 4.2f, .06f, 1.05f, 34, 3)
+        new("cedar-slim", 3, .25f, 17, .46f, 1.75f, 44, 5), new("cedar", 5, .35f, 20, .42f, 2.3f, 54, 6), new("cedar-old", 9, .47f, 23.5f, .36f, 3.0f, 64, 7), new("cedar-young", 14, .055f, 4.2f, .06f, 1.05f, 34, 3),
+        new("cedar-giant", 22, .95f, 30, .30f, 4.6f, 84, 9)
     ];
     public bool Young => Radius < .1f;
 

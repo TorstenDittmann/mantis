@@ -8,6 +8,7 @@
 #:include strokes.cs
 #:include forest.cs
 #:include leaves.cs
+#:include boughs.cs
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
@@ -16,10 +17,11 @@ bool look = args is ["look", ..]; string[] names = look ? args[2..] : args;
 if (look) { Easel.Save(args[1], [.. ForestWorks.All.Where(r => names.Contains(r.Name)).Select(r => { var w = System.Diagnostics.Stopwatch.StartNew(); var m = r.Pour(); Console.WriteLine($"{r.Name}: {w.Elapsed.TotalSeconds:0.0} s, {m.Report()}"); return Easel.Look(m); })]); return; }
 foreach (var r in ForestWorks.All.Where(r => names.Length == 0 || names.Contains(r.Name))) { r.Pour().Write(Path.Combine(made, r.Name)); Console.WriteLine(r.Name); }
 if (names.Length == 0 || names.Contains("leaves")) { Leaves.Write(Path.Combine(made, "leaves")); Console.WriteLine("leaves"); }
+if (names.Length == 0 || names.Contains("boughs")) { Boughs.Write(Path.Combine(made, "boughs")); Console.WriteLine("boughs"); }
 // One small scene for each, so that `mantis prepare` compresses the pictures.
-foreach (string name in ForestWorks.All.Select(r => r.Name).Append("leaves"))
+foreach (string name in ForestWorks.All.Select(r => r.Name).Append("leaves").Append("boughs"))
 {
-    bool cut = name == "leaves"; var square = new byte[96]; Buffer.BlockCopy((float[])[0, 0, 0, .01f, 0, 0, 0, .01f, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 0, square, 0, 96);
+    bool cut = name is "leaves" or "boughs"; var square = new byte[96]; Buffer.BlockCopy((float[])[0, 0, 0, .01f, 0, 0, 0, .01f, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 0, square, 0, 96);
     var pbr = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = 0 }, ["metallicRoughnessTexture"] = new JsonObject { ["index"] = 1 } }; var material = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr };
     if (cut) { material["alphaMode"] = "MASK"; material["alphaCutoff"] = .4; material["doubleSided"] = true; material["normalTexture"] = new JsonObject { ["index"] = 2 }; material["occlusionTexture"] = new JsonObject { ["index"] = 1 }; }
     string[] parts = cut ? ["color", "facts", "normal"] : ["color", "facts"];

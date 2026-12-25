@@ -71,6 +71,7 @@ public sealed partial class ProjectGame
 
     private void Wander()
     {
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; }
         Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         if (Since % 10 == 0)
@@ -97,6 +98,7 @@ public sealed partial class ProjectGame
             if (straight > near) (best, near) = (h, straight);
         }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
+        if (Here?.Id == "momiji") foreach (var h in Tale.Town.Handles(this)) Try(h);
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
@@ -162,6 +164,8 @@ public sealed partial class ProjectGame
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             case "show": at = default; break;
+            // read:LEAF opens the scroll, with a few things in it.
+            case "read": at = Isle.Of("momiji").At + new Vector3(30, 0, 60); foreach (string id in new[] { "litter", "den", "ridge", "lanterns", "momiji", "mill" }) Facts["seen." + id] = "1"; (Facts["hunt.ape"], Facts["ape.name"]) = ("bound", "Hihi"); if (words[1] == "0") { contract = "mill"; (Facts["hunt.mill"], Facts["mill.sign.steps"], Facts["mill.sign.gift"], Facts["mill.name"]) = ("signs", "1", "1", "kappa"); } else Facts["hunt.mill"] = "settled"; break;
             case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
         }

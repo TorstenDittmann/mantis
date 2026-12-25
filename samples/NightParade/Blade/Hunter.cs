@@ -264,7 +264,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             _put++; Sword = Strokes.Put(_from, _put); _speed = default;
             if (_put == Strokes.Seeks) game.Cue("steel", Eyes, .4f);
-            if (_put == Strokes.Clicks) game.Cue("wood", Eyes, .3f);
+            if (_put == Strokes.Clicks) game.Cue("click", Eyes, .8f);
             // From here on it is out of sight at the hip.
             if (_put >= Strokes.Clicks + 14) (_put, Sword, Blood) = (-1, Strokes.Low, 0);
             return;
@@ -293,7 +293,7 @@ internal sealed class Hunter(ProjectGame game)
             if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
             Streak++; if (!foe.Dry) Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
-            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones);
+            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones + (game.Fact("ground") != "" ? .10f : 0));
             _drag = foe.Hard(hit.Part) ? 7 : Heavy ? 3 : 2; if (Blows.Count >= 12) Blows.RemoveAt(0);
             Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);

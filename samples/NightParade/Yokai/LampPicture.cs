@@ -30,7 +30,7 @@ internal sealed class LampPicture
             // At the hip it hangs a little further out than one sees, or your own body would stand in it.
             var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); var flame = (lamp.Where != LampAt.Hip ? at - new Vector3(0, .36f, 0) : at - new Vector3(0, .15f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f);
             Skies.Candle.Cage(canvas, flame, Vector3.Lerp(before.Hoop[0].Up, now.Hoop[0].Up, canvas.Blend), now.Hoop[0].Right);
-            canvas.Lights.Add(LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .85f : 1.15f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
+            canvas.Lights.Add(LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .85f : 1.15f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.

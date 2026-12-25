@@ -11,13 +11,13 @@ namespace MantisProject.Island;
 /// </summary>
 internal static class Forest
 {
-    /// <summary>The kinds that share the grid: three cedars, thin to thick, and boulders in three shapes.</summary>
-    public const int Kinds = 6, Boulders = 3;
+    /// <summary>The kinds that share the grid: cedars from thin to giant, two maples, an oak, a cherry, and boulders in three shapes.</summary>
+    public const int Giant = 3, Maple = 4, Oak = 6, Cherry = 7, Boulders = 8, Kinds = 11;
     private const int Tile = 32;
     private static readonly TerrainScatter[] Places = [.. Enumerable.Range(0, Kinds).Select(kind => Of(kind, 1, 1))];
     private static readonly ConcurrentDictionary<(int, int), Pillar[]> Tiles = [];
     // Heights do not decide anything here, so the places are asked on flat ground.
-    private static readonly float[] Flat = new float[TerrainTile.Stride * TerrainTile.Stride];
+    private static readonly float[] Level = new float[TerrainTile.Stride * TerrainTile.Stride];
 
     /// <summary>The places of one kind, for a shape that is this wide and this tall. The last function may colour each.</summary>
     public static TerrainScatter Of(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint>? more = null) => new(77, 5.2f, (p, _) => Kind(p.X, p.Z) == kind ? Thick(p.X, p.Z) : 0)
@@ -28,13 +28,33 @@ internal static class Forest
     /// <summary>One throw of the dice for a place.</summary>
     public static float Dice(float x, float z, int which) => SeededNoise.At((int)MathF.Floor(x * 32), (int)MathF.Floor(z * 32), which);
     private static bool Stone(float x, float z) => Dice(x, z, 4) > .93f;
+    private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
     private static int Kind(float x, float z)
     {
         if (Stone(x, z)) return Boulders + (int)(Dice(x, z, 7) * 2.99f);
-        float r = Size(x, z).Radius; return r < .30f ? 0 : r < .415f ? 1 : 2;
+        float r = Size(x, z).Radius, dice = Dice(x, z, 9), broad = Broad(x, z); if (r > .6f) return Giant;
+        if (dice < broad) return Isle.At(new(x, 0, z)) switch { Region.Rain => Oak, Region.White => dice < broad * .12f ? Oak : Cherry, _ => r < .36f ? Maple : Maple + 1 };
+        return r < .30f ? 0 : r < .415f ? 1 : 2;
     }
-    private static (float Radius, float Height) Size(float x, float z) => Stone(x, z) ? (.7f + Dice(x, z, 5) * .6f, .8f + Dice(x, z, 6))
-        : (.2f + Dice(x, z, 5) * .32f, 15 + (Dice(x, z, 6) + Dice(x, z, 5)) * 4.5f);
+
+    /// <summary>The share of trees with broad leaves. They stand in groves of their own, and in the first valley they follow the light: the water and the edges of clearings.</summary>
+    public static float Broad(float x, float z)
+    {
+        var p = new Vector3(x, 0, z); float grove = SeededNoise.Value(new Vector2(x / 52, z / 52), 61), valley = Smooth(75, 45, Valley.Near(p).Off);
+        float wild = Isle.At(p) switch { Region.Red => .08f + .88f * Smooth(.36f, .56f, grove), Region.Rain => .15f + .7f * Smooth(.35f, .6f, grove), Region.White => .3f + .65f * Smooth(.3f, .55f, grove), _ => 0 };
+        float light = .75f * Smooth(16, 5, Valley.Water(x, z)) + .5f * Smooth(26, 14, Far(p, Valley.Litter)) + .6f * Smooth(30, 20, Far(p, Valley.Den)) + .8f * Smooth(.62f, .74f, grove);
+        return Mix(wild, MathF.Min(light, .85f), valley);
+    }
+
+    private static (float Radius, float Height) Size(float x, float z)
+    {
+        float a = Dice(x, z, 5), b = Dice(x, z, 6); if (Stone(x, z)) return (.7f + a * .6f, .8f + b);
+        // Here a thicket of thin ones, there old ones far apart, and now and then a giant.
+        float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), giant = Dice(x, z, 10);
+        if (giant > .982f && age > .35f) return (.80f + .35f * a, 27 + 6 * b);
+        float r = Math.Clamp(.2f + .32f * (.55f * a + .9f * (age - .28f)), .17f, .52f); if (Dice(x, z, 9) < Broad(x, z)) return (r, 7.5f + 11 * r + 3 * b);
+        return (r, 12 + 20 * r + 3.5f * b);
+    }
 
     public static Pillar[] Plant(int x0, int z0, int size)
     {
@@ -53,7 +73,7 @@ internal static class Forest
         var found = new List<ScatterPoint>(); var all = new List<Pillar>();
         for (int kind = 0; kind < Kinds; kind++)
         {
-            found.Clear(); Places[kind].Collect(Flat, new(i, k), 1, found);
+            found.Clear(); Places[kind].Collect(Level, new(i, k), 1, found);
             foreach (var p in found) all.Add(new(p.Position with { Y = Ground.Height(p.Position.X, p.Position.Z) }, p.Scale, p.Scale * p.Stretch, kind < Boulders ? Pillar.Trunk : Pillar.Boulder));
         }
         return Tiles[(i, k)] = [.. all];
@@ -65,12 +85,22 @@ internal static class Forest
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
-        if (Valley.Near(p).Off < 60) return .9f;
+        if (Outlook(p, high)) return 0;
+        // Old trees keep the young ones away, so a thicket is dense and an old wood is open.
+        float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), room = Mix(1, .52f, Smooth(.35f, .75f, age));
+        if (Valley.Near(p).Off < 60) return .97f * room;
         float grove = SeededNoise.Value(new Vector2(x / 95, z / 95), 31);
         return Isle.At(p) switch
         {
-            Region.Red => Math.Clamp((grove - .30f) * 4, .06f, .9f), Region.Rain => Math.Clamp((grove - .55f) * 4, .03f, .7f), Region.White => Math.Clamp((grove - .5f) * 4, .06f, .7f),
+            Region.Red => Math.Clamp((grove - .30f) * 4, .06f, .95f) * room, Region.Rain => Math.Clamp((grove - .55f) * 4, .03f, .7f), Region.White => Math.Clamp((grove - .5f) * 4, .06f, .7f),
             Region.Shut => Math.Clamp((grove - .42f) * 4, .03f, .7f), _ => high > 70 ? 0 : .35f
         };
+    }
+
+    /// <summary>From the ridge one sees the whole island. No tree in front of it stands higher than the line of sight.</summary>
+    private static bool Outlook(Vector3 p, float high)
+    {
+        var eye = Isle.Of("ridge").At; float far = Far(p, eye); if (far > 420 || far < 1) return false; var to = Scale(Flat(p - eye), 1 / far); var ahead = Unit(Flat(Isle.Middle - eye));
+        return Dot(to, ahead) > .62f && high + Size(p.X, p.Z).Height > Isle.Shape(eye.X, eye.Z) + 1.2f - far * .02f;
     }
 }
