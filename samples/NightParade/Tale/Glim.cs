@@ -11,7 +11,7 @@ internal static class Glim
 {
     /// <summary>What the bar does to the picture: a power on the finished one, so that the dark opens and no lamp burns out. 5 changes nothing.</summary>
     public static float Power(int bar) => 1 + (bar - 5) * (bar > 5 ? .07f : .05f);
-    private static readonly Vector3 Ground = new(.030f, .034f, .046f), Coat = new(.082f, .084f, .096f);
+    private static readonly Vector3 Ground = new(.046f, .051f, .066f), Coat = new(.104f, .110f, .126f);
     private static Vector4 Shown(Vector3 color, float power) => new(MathF.Pow(color.X, 1 / power), MathF.Pow(color.Y, 1 / power), MathF.Pow(color.Z, 1 / power), 1);
 
     public static void Draw(Ink ink, float x, float y, int bar)
