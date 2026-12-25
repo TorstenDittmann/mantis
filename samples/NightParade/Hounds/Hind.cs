@@ -12,7 +12,7 @@ namespace MantisProject.Hounds;
 internal sealed class Hind(ProjectGame game)
 {
     internal enum Minds { Away, Graze, Look, Walk, Flee }
-    private static readonly Vector3 Spot = new(-78, 0, -297.3f);
+    private static readonly Vector3 Spot = new(-75, 0, -296.5f);
     private const string Seen = "hind";
 
     public readonly HindMotion Motion = new();
@@ -31,7 +31,7 @@ internal sealed class Hind(ProjectGame game)
         if (Mind == Minds.Away)
         {
             // Somebody who comes back later finds an empty path.
-            if (game.Chapter != Chapter.Free || game.Hour is < 5 or > 8.5f || game.Fact(Seen) != "" || Far(hunter.Feet, Spot) is < 14 or > 80) return;
+            if (game.Chapter != Chapter.Free || game.Hour is < 5 or > 8.5f || game.Fact(Seen) != "" || Far(hunter.Feet, Spot) is < 12 or > 80) return;
             // Across the path, so that one sees all of her at once.
             Feet = Ground.On(Spot); _yaw = Yaw(Right(Unit(Flat(Spot - hunter.Feet)))); _speed = _calm = 0; Go(Minds.Graze);
         }
@@ -41,7 +41,7 @@ internal sealed class Hind(ProjectGame game)
         switch (Mind)
         {
             case Minds.Graze:
-                if (_ticks > 150 && far < 27 && _calm < 420) { Go(Minds.Look); game.Cue("twig", hunter.Feet, .25f); }
+                if (_ticks > 150 && far < 27 && (_calm < 420 || _ticks > 840)) { Go(Minds.Look); game.Cue("twig", hunter.Feet, .25f); }
                 break;
             case Minds.Look:
                 // Whoever holds still for seven seconds is a tree to her.

@@ -37,6 +37,8 @@ internal sealed class Clay
     /// <summary>Take a rod away: a mouth line, a nostril, a furrow.</summary>
     public Clay Cut(Vector3 a, Vector3 b, float ra, float rb, float soft) { _lumps.Add(new(0, false, true, a, b, ra, rb, 1, soft, default)); return this; }
 
+    /// <summary>How large it is, with a little air around it.</summary>
+    public Vector3 Size => _high - _low - new Vector3(.04f);
     private Clay Reach(Vector3 low, Vector3 high, Vector3 by)
     {
         by += new Vector3(.02f); _low = Vector3.Min(_low, low - by); _high = Vector3.Max(_high, high + by);

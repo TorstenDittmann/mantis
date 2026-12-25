@@ -97,7 +97,7 @@ internal static class HindBody
         if (OnHead(p))
         {
             // Pale round the mouth, under the jaw and around the eyes, dark down the nose.
-            float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); brown = Smooth(1.066f, 1.092f, p.Y + n * .02f + Smooth(-.74f, -.62f, p.Z) * .018f) * Smooth(-.752f, -.728f, p.Z + fine * .01f); brown *= 1 - .45f * Smooth(.034f, .024f, eye + fine * .006f); tips = Smooth(.020f, .006f, Abs(p.X)) * Smooth(1.10f, 1.13f, p.Y) * .55f;
+            float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); brown = Smooth(1.066f, 1.092f, p.Y + n * .02f + Smooth(-.74f, -.62f, p.Z) * .018f) * Smooth(-.752f, -.728f, p.Z + fine * .01f); brown *= 1 - .16f * Smooth(.036f, .024f, eye + fine * .006f); brown = Max(brown, .85f * Smooth(-.690f, -.625f, p.Z + n * .02f) * Smooth(.008f, .020f, Abs(p.X))); tips = Smooth(.020f, .006f, Abs(p.X)) * Smooth(1.10f, 1.13f, p.Y) * .55f;
             return new(Math.Clamp(brown, 0, 1), tips, Smooth(.0165f, .0225f, eye));
         }
         // The belly and the inside of the legs are pale, a dark line runs down the back, and faint rows of spots are left from summer.
@@ -145,7 +145,7 @@ internal static class HindBody
         if (shade) { foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Sunk(piece), Hide); body.Clay(head, Sunk(face), Hide); for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Leaf(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => Vector4.One); } return [body.Part("body", null!)]; }
         foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Deep(piece, .0012f), Hide);
         body.Clay(head, Deep(face, .0012f), (p, n) => { var c = Coat(p); float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); return new(c.X, c.Y, Smooth(1.06f, .98f, Snub(p)), (.25f + .75f * Smooth(1.00f, 1.08f, Snub(p))) * (.12f + .88f * Smooth(.0180f, .0215f, eye)) * (1 - .8f * Smooth(1.0740f, 1.0710f, p.Y) * Smooth(-.660f, -.680f, p.Z))); }, p => new(p.X, p.Y + p.Z * .7f));
-        body.Clay(chops, Deep(chin, .0010f), (p, n) => new(0, 0, 0, 1 - .8f * Smooth(1.0690f, 1.0720f, p.Y)));
+        body.Clay(chops, Deep(chin, .0010f), (p, n) => new(Coat(p).X, 0, 0, 1 - .8f * Smooth(1.0690f, 1.0720f, p.Y)));
         for (int s = 0; s < 2; s++)
         {
             int side = s; float to = s == 0 ? -1 : 1; var eye = Side(EyeAt, side); var out_ = Vector3.Normalize(new Vector3(to, .05f, -.42f));
@@ -156,7 +156,7 @@ internal static class HindBody
             {
                 var (sn, cs) = SinCos(u * Tau * -to); float ex = .0148f * cs, ey = (sn > 0 ? .0098f : .0080f) * sn * (1 - .30f * cs * cs), wide = 1 + v * .62f; var flat = x * ex * wide + y * ey * wide; float r = EyeSize * 1.045f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
                 if (v < .01f) return on; var skinned = head.Onto(on); var lid = Vector3.Lerp(on + out_ * .0014f * Sin(v * PI), skinned - out_ * .0008f, Smooth(.3f, 1, v)) - eye; float deep = lid.Length() / (EyeSize * 1.06f); return eye + (deep < 1 ? lid / deep : lid);
-            }, (_, _) => new(Skull, 1), (u, v, p) => new(.55f, 0, 0, Smooth(.35f, 1.1f, v)), false);
+            }, (_, _) => new(Skull, 1), (u, v, p) => new(.95f, .3f, 0, Smooth(.35f, 1.1f, v)), false);
             body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.8f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(12, 14, false, (u, v) => Leaf(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(inner == 0 ? 1 : .05f, inner == 0 ? .35f : 0, 0, inner == 0 ? 1 : .55f + .45f * Smooth(.2f, .5f, Abs(u - .5f))), (side == 0) == (inner == 0)); }
         }
@@ -168,7 +168,7 @@ internal static class HindBody
         return d.Hairs > 0 ? [.. parts, Hairs()] : parts;
 
         // The shadow is cast from a little under the skin, so that the coat does not lie in it.
-        Hide Sunk(Hide h) => new([.. h.At.Select((p, i) => p - h.Normal[i] * (p.Y < knee || OnHead(p) ? .003f : .010f))], h.Normal, h.Faces);
+        Hide Sunk(Hide h) => new([.. h.At.Select((p, i) => p - h.Normal[i] * (p.Y < knee ? .003f : OnHead(p) ? .009f : .010f))], h.Normal, h.Faces);
         Hide Deep(Hide h, float by) => new([.. h.At.Select((p, i) => p - h.Normal[i] * by * Smooth(.0010f, .0030f, Fur(p, h.Normal[i])))], h.Normal, h.Faces);
         SkinPart Pelt(string name, Clay clay, Hide on)
         {
@@ -180,10 +180,10 @@ internal static class HindBody
         {
             var from = new Flesh { At = At }; var points = new List<Vertex>(); var holds = new List<SkinWeights>();
             void One(Vector3 a, Vector3 b, Vector3 c, Vector3 n, Vector3 color, float width, Hold hold) { var w = from.Weigh(hold); foreach (var p in (Vector3[])[a, b, c]) { points.Add(new(p, n, new(color, width / DogCoat.Widest), default)); holds.Add(w); } }
-            foreach (var (clay, on, many, thin) in ((Clay, Hide, int, float)[])[(trunk, high, d.Hairs * 3 / 4, 1), (trunk, low, d.Hairs / 5, .8f), (head, face, d.Hairs / 8, .55f)])
+            foreach (var (clay, on, many, thin) in ((Clay, Hide, int, float)[])[(trunk, high, d.Hairs * 3 / 4, 1), (trunk, low, d.Hairs / 5, .8f), (head, face, d.Hairs / 3, .60f)])
                 foreach (var root in HairStrands.Scatter(new Mesh([.. on.At.Select((p, i) => new Vertex(p, on.Normal[i], Vector4.One, default))], on.Faces), many))
                 {
-                    var p = root.Position; var n = Vector3.Normalize(root.Normal); float length = Fur(p, n) * 1.25f, dice = root.Random; if (length < .0045f) continue; var (hold, flow) = clay.At(p); var lie = Lie(p, n, flow); var stray = new Vector3(dice - .5f, dice * 7.3f % 1 - .5f, dice * 31.7f % 1 - .5f) * .35f;
+                    var p = root.Position; var n = Vector3.Normalize(root.Normal); float length = Fur(p, n) * 1.25f, dice = root.Random; if (length < (OnHead(p) ? .0030f : .0045f)) continue; var (hold, flow) = clay.At(p); var lie = Lie(p, n, flow); var stray = new Vector3(dice - .5f, dice * 7.3f % 1 - .5f, dice * 31.7f % 1 - .5f) * .35f;
                     var one = Vector3.Normalize(lie + n * .55f + stray); var mid = p + one * length * .45f; One(p - n * .001f, mid, mid + Vector3.Normalize(lie + n * .15f + stray) * length * .65f, n, Coat(p) with { Z = dice }, d.Width * thin, hold);
                 }
             // The ears are full of long pale hair, and the tail is a brush.
