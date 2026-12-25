@@ -69,7 +69,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     private sealed class Friend(string id, Vector3 at, float yaw) { public string Id = id; public Vector3 At = at; public float Yaw = yaw; public bool Dead; public int Held; }
 
     private readonly List<Mass> _masses = []; private readonly List<Friend> _friends = []; private readonly Dictionary<string, int> _shut = []; private readonly bool[] _fallen = new bool[4]; private readonly List<(Vector3 At, int Since)> _rubble = [];
-    private bool _split, _turned, _out, _loose; private int _again; private int _done, _tame; private float _west, _east, _raise, _raised, _still, _age, _aged; private int _kin = 3;
+    private bool _split, _turned, _out, _loose; private int? _stone; private int _again; private int _done, _tame; private float _west, _east, _raise, _raised, _still, _age, _aged; private int _kin = 3;
     protected override int Stages => 5;
     /// <summary>How many of the player's own kind live through it.</summary>
     public int Spared => _kin;
@@ -79,18 +79,18 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     protected override void Set(World world, int stage)
     {
-        _again = 0; _loose = false; _masses.Clear(); _friends.Clear(); _rubble.Clear(); Array.Clear(_fallen); (_split, _turned, _out, _done, _tame, _west, _east, _raise, _raised, _still) = (false, false, false, 0, 0, 0, 0, 0, 0, 0); foreach (string door in Doors.Keys) if (_shut.Remove(door, out int body)) world.Level.Rigid.Remove(body);
+        _again = 0; _loose = false; Gone(world); _masses.Clear(); _friends.Clear(); _rubble.Clear(); Array.Clear(_fallen); (_split, _turned, _out, _done, _tame, _west, _east, _raise, _raised, _still) = (false, false, false, 0, 0, 0, 0, 0, 0, 0); foreach (string door in Doors.Keys) if (_shut.Remove(door, out int body)) world.Level.Rigid.Remove(body);
         switch (stage)
         {
             // Your servant is lifting stones for an overseer. Then it stops.
-            case 0: Close(world, "north"); if (Falls == 0) Stand(world, new(6, 0, -2.4f), -.5); else Stand(world, new(6, 0, -9), -Math.PI / 2); _masses.Add(new(new(-2, 0, -11), 2.1f, 2.4f) { Mood = Falls == 0 ? Mood.Work : Mood.Come }); _friends.Add(new("overseer", new(.9f, 0, -8), -.9f) { Dead = Falls > 0 }); world.Aim("Drive it back into its den"); break;
+            case 0: Close(world, "north"); if (Falls == 0) Stand(world, new(4.6f, 0, -4), -.75); else Stand(world, new(6, 0, -9), -Math.PI / 2); _masses.Add(new(new(-2, 0, -11), 2.1f, 2.4f) { Mood = Falls == 0 ? Mood.Work : Mood.Come }); _friends.Add(new("overseer", new(-2.7f, 0, -7), .85f) { Dead = Falls > 0 }); if (Falls == 0) { world.Aim("Look how your servant works"); world.Play("elder", .3f); } else { world.Aim("Drive it back into its den"); world.Play("danger", .7f); } break;
             // One fills the whole passage. Nobody can get past, and behind you the gate is down.
-            case 1: Close(world, "back"); Stand(world, new(0, 0, -21.4f), 0); _masses.Add(new(new(0, 0, -40), 2.4f, MathF.PI)); world.Aim("Force it back through the passage"); break;
+            case 1: Close(world, "back"); Stand(world, new(0, 0, -21.4f), 0); _masses.Add(new(new(0, 0, -40), 2.4f, MathF.PI)); world.Aim("Force it back through the passage"); world.Play("danger", .8f); break;
             // Two of them, two gates, two friends at the wheels.
             case 2: Close(world, "end"); Close(world, "last"); Stand(world, new(0, 0, -60.5f), 0); _masses.Add(new(new(-6, 0, -76), 2.2f, MathF.PI)); _masses.Add(new(new(24, 0, -72), 2.2f, -MathF.PI / 2) { Mood = Mood.Work }); _friends.Add(new("west", WheelWest with { Y = 0, X = -12 }, -1.57f)); _friends.Add(new("east", WheelEast with { Y = 0, X = 12 }, 1.57f)); world.Aim("Drive them behind the gates, before they reach your friends"); break;
             // The great one, and the well. When it falls in the first time, it divides.
-            case 3: Close(world, "shut"); Stand(world, new(0, 0, -94.4f), 0); _masses.Add(new(new(0, 0, -119), 3.2f, MathF.PI)); world.Aim("Drive it into the well"); break;
-            case 4: Close(world, "shut"); Stand(world, new(0, 0, -100), 0); _masses.Add(new(new(0, 0, -119), 2.6f, MathF.PI) { Mood = Mood.Tame }); world.Aim("Speak to it"); break;
+            case 3: Close(world, "shut"); Stand(world, new(0, 0, -94.4f), 0); _masses.Add(new(new(0, 0, -119), 3.2f, MathF.PI)); world.Aim("Drive it into the well"); world.Play("shoggoth", 1); break;
+            case 4: Close(world, "shut"); Stand(world, new(0, 0, -100), 0); _masses.Add(new(new(0, 0, -119), 2.6f, MathF.PI) { Mood = Mood.Tame }); world.Aim("Speak to it"); world.Play("", 0); break;
         }
     }
 
@@ -103,11 +103,14 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         for (int i = _masses.Count - 1; i >= 0; i--) { Live(world, _masses[i], hero); if (_masses[i].Mood == Mood.Gone) _masses.RemoveAt(i); }
         switch (Stage)
         {
-            case 0: if (_masses.Count == 0) { if (_done++ == 0) { Close(world, "den"); Lift(world, "north"); world.Aim("Go on to the north gate", O + new Vector3(0, 0, -20)); } if (hero.Z < -19.8f) Next(world); } break;
-            case 1: if (_masses.Count == 0) { _done++; if (_done == 1) world.Aim("Go on into the hall", O + new Vector3(0, 0, -60)); if (hero.Z < -59.2f) Next(world); } break;
+            case 0:
+                // It flows over the stone that it was told to carry, and then there is no stone.
+                if (_stone != null && _masses.Any(m => m.Mood != Mood.Work && Length(m.At - Laid) < m.Size * .8f)) { Gone(world); world.Say("swallow", O + Laid, default, 1, "shoggoth"); }
+                if (_masses.Count == 0) { if (_done++ == 0) { world.Play("", 0); Close(world, "den"); Lift(world, "north"); world.Aim("Go on to the north gate", O + new Vector3(0, 0, -20)); } if (hero.Z < -19.8f) Next(world); } break;
+            case 1: if (_masses.Count == 0) { _done++; if (_done == 1) world.Play("", 0); if (_done == 1) world.Aim("Go on into the hall", O + new Vector3(0, 0, -60)); if (hero.Z < -59.2f) Next(world); } break;
             case 2:
-                Turned(world); if (_shut.ContainsKey("west") && _shut.ContainsKey("east") && Again(world)) { if (_done++ == 0) { Lift(world, "last"); _kin = 1 + _friends.Count(f => !f.Dead); world.Aim("Go on to the well", O + new Vector3(0, 0, -94)); } if (hero.Z < -93.4f) Next(world); } break;
-            case 3: if (_masses.Count == 0 && ++_done > 150) Next(world); break;
+                Turned(world); if (_shut.ContainsKey("west") && _shut.ContainsKey("east") && Again(world)) { if (_done++ == 0) { world.Play("", 0); Lift(world, "last"); _kin = 1 + _friends.Count(f => !f.Dead); world.Aim("Go on to the well", O + new Vector3(0, 0, -94)); } if (hero.Z < -93.4f) Next(world); } break;
+            case 3: if (_masses.Count == 0 && _done == 0) world.Play("", 0); if (_masses.Count == 0 && ++_done > 150) Next(world); break;
             case 4: Tame(world, hero); break;
         }
     }
@@ -115,9 +118,9 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     // Both gates are down and it is quiet. Then the west gate goes up again, from below, and what comes out is larger than what went in.
     private bool Again(World world)
     {
-        if (_again > Up) return true; _again++; var gate = O + new Vector3(-14.3f, 0, -72); if (_again == 1) { world.Rest(); _masses.Add(new(new(-18.4f, 0, -72), 2.6f, MathF.PI / 2) { Mood = Mood.Work, Seed = 41 }); }
+        if (_again > Up) return true; _again++; var gate = O + new Vector3(-14.3f, 0, -72); if (_again == 1) { world.Rest(); world.Play("", 0); _masses.Add(new(new(-18.4f, 0, -72), 2.6f, MathF.PI / 2) { Mood = Mood.Work, Seed = 41 }); }
         if (_again == 70) world.Say("dread", gate, default, 1, "west"); if (_again > 100 && _again % 60 == 0) world.Say("gate", gate, Vector3.UnitY, .5f, "west"); if (_again < Up) return false;
-        _again++; Lift(world, "west"); _west = 0; var mass = _masses[^1]; mass.Be(Mood.Lash); mass.Lash = Vector3.UnitX; world.Say("lash", gate, Vector3.UnitX, 1.4f, "shoggoth"); world.Aim("Take the west gate again"); return false;
+        _again++; Lift(world, "west"); _west = 0; var mass = _masses[^1]; mass.Be(Mood.Lash); mass.Lash = Vector3.UnitX; world.Say("lash", gate, Vector3.UnitX, 1.4f, "shoggoth"); world.Play("shoggoth", .8f); world.Aim("Take the west gate again"); return false;
     }
     private const int Up = 380;
     // How far it has the gate up: it heaves, and the gate slips back a little each time.
@@ -158,7 +161,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
             case Mood.Come:
                 var (to, prey) = Prey(mass, hero); way = to - mass.At; way.Y = 0; far = Length(way); Face(mass, way, .05f); float pace = (mass.Called > 0 ? 3.1f : 1.9f) * (mass.Wait > 0 ? .4f : 1), near = mass.Size + (prey ? .4f : 4.2f); if (far > near) Shift(mass, Scale(Round(mass, way), pace * World.Dt / MathF.Max(.1f, far)));
                 // One eye after another comes up out of the foam and looks around.
-                if (mass.Eyes.Count(e => e.Age < e.Lasts) < (Stage == 3 && !_split ? 2 : 1) && mass.Since % 34 == 0) Open(world, mass, (Chance(mass) - .5f) * 1.7f, .3f + Chance(mass) * .5f, .30f, 105);
+                if (mass.Eyes.Count(e => e.Age < e.Lasts) < (Stage == 3 && !_split ? 2 : 1) && mass.Since % 34 == 0) Open(world, mass, (Chance(mass) - .5f) * 1.7f, .3f + Chance(mass) * .5f, .30f, 105, .4f);
                 if (!prey && far < mass.Size + 5.5f && mass.Wait == 0) { mass.Be(Mood.Rear); mass.Eyes.Clear(); Open(world, mass, 0, .72f, .52f, 70); world.Say("rear", O + mass.At + new Vector3(0, mass.Tall, 0), way, 1, "shoggoth"); }
                 break;
             // It has to look before it strikes. Blind it now.
@@ -174,10 +177,15 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         Banish(world, mass, hero);
     }
 
-    // The first minute: it holds a stone for the overseer, puts it down, looks, and then there is no head.
+    // The first minute: it lifts a stone and puts it down as the overseer tells it. It lifts it again, and puts it down though nobody has told it to. It looks,
+    // and then there is no head. Half of this is seen while the wall still opens.
+    private const int Serves = 330; private static readonly Vector3 Laid = new(-2 + 2.5f * .6755f, .4f, -11 + 2.5f * .7374f);
+    private void Gone(World world) { if (_stone is { } body) world.Level.Rigid.Remove(body); _stone = null; }
+    private static float Lifted(float t) => t < 260 ? Even((t - 20) / 90) * (1 - Even((t - 175) / 70)) : Even((t - 285) / 80) * (1 - Even((t - Serves - 60) / 60));
+    private static float Even(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     private void Turn(World world, Mass mass, Vector3 hero)
     {
-        var friend = _friends[0]; if (mass.Since == 90) { Open(world, mass, 0, .6f, .5f, 90); world.Say("burst-open", O + mass.At, default, 1, "shoggoth"); } if (mass.Since == 170) { friend.Dead = true; world.Say("headless", O + friend.At + new Vector3(0, 2, 0), Vector3.UnitY, 1, friend.Id); } if (mass.Since > 170) Face(mass, hero - mass.At, .06f); if (mass.Since > 240) { mass.Be(Mood.Come); mass.Wait = 90; }
+        var friend = _friends[0]; int since = mass.Since - Serves; if (mass.Since is 12 or 168 or 275) world.Say("call", O + friend.At + new Vector3(0, 2, 0), default, .8f, friend.Id); if (mass.Since == 245 || since == 118) world.Say("impact", O + mass.At, Vector3.UnitY, .5f, "stone", "stone"); if (since == 90) { Open(world, mass, 0, .6f, .5f, 90); world.Say("burst-open", O + mass.At, default, 1, "shoggoth"); } if (since == 40) world.Play("", 0); if (since == 230) { world.Play("danger", .7f); world.Aim("Drive it back into its den"); } if (since == 170) { friend.Dead = true; world.Say("headless", O + friend.At + new Vector3(0, 2, 0), Vector3.UnitY, 1, friend.Id); } if (since > 170) Face(mass, hero - mass.At, .06f); if (since == 118) _stone = world.Level.Box(O + Laid - new Vector3(.7f, .4f, .7f), O + Laid + new Vector3(.7f, .4f, .7f)); if (since > 240) { mass.Be(Mood.Come); mass.Wait = 90; }
     }
 
     private void Banish(World world, Mass mass, Vector3 hero)
@@ -205,7 +213,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         if (_raise >= 1) { _still = MathF.Min(1, _still + 1 / 150f); if (_still >= 1 && ++_done > 1070) Next(world); return; }
         if (Calls && _raise == 0 && far > mass.Size + 4.1f) Shift(mass, Scale(Round(mass, way), 2.3f * World.Dt / far)); if (Calls && Clock % 16 == 0 && mass.Eyes.Count < 9) Open(world, mass, (Chance(mass) - .5f) * 1.8f, .2f + Chance(mass) * .7f, .22f + Chance(mass) * .2f, 600);
         if (Calls && far < mass.Size + 4.9f && _done < 100 && ++_done == 100) { world.Say("obey", O + mass.At, default, 1, "shoggoth"); world.Aim("Have it raise the stone"); }
-        if (_done >= 100) { _raise = Math.Clamp(_raise + (Calls ? 1 / 260f : -1 / 340f), 0, 1); if (_raise >= 1) { _done = 1000; world.Say("raised", O + Stone(mass, 1).At, Vector3.UnitY, 1, "shoggoth"); } }
+        if (_done >= 100) { _raise = Math.Clamp(_raise + (Calls ? 1 / 260f : -1 / 340f), 0, 1); if (_raise >= 1) { _done = 1000; world.Play("grief", .5f); world.Say("raised", O + Stone(mass, 1).At, Vector3.UnitY, 1, "shoggoth"); } }
     }
     /// <summary>Where it holds the stone: before its feet, or high over itself. Also the way that the stone looks.</summary>
     private static (Vector3 At, Vector3 Way) Stone(Mass mass, float raised)
@@ -231,7 +239,8 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         if (In(x, mass.At.Z)) mass.At.X = x; else if (In(mass.At.X, z)) mass.At.Z = z; if (Stage is 0 or 2 && !In(x, mass.At.Z)) { float door = Stage == 0 ? -9 : -72, off = door - mass.At.Z, slide = Math.Clamp(off, -MathF.Abs(step.X), MathF.Abs(step.X)); if (MathF.Abs(off) < 5 && In(mass.At.X, mass.At.Z + slide)) mass.At.Z += slide; }
     }
     private static float Chance(Mass mass) { mass.Seed = (mass.Seed * 1103 + 12345) & 0x7fff; return mass.Seed / 32768f; }
-    private void Open(World world, Mass mass, float side, float high, float size, int lasts) { mass.Eyes.Add(new() { Side = side, High = high, Size = size, Lasts = lasts }); world.Say("eye", O + mass.Of(mass.Eyes[^1]), default, size, "shoggoth"); }
+    // One that only looks around is heard a little. One that looks before a blow, or in pain, is heard well.
+    private void Open(World world, Mass mass, float side, float high, float size, int lasts, float loud = 1) { mass.Eyes.Add(new() { Side = side, High = high, Size = size, Lasts = lasts }); world.Say("eye", O + mass.Of(mass.Eyes[^1]), default, size * loud, "shoggoth"); }
 
     protected override Vector3 Disturb(World world, Vector3 from, Vector3 way)
     {
@@ -268,6 +277,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     {
         var hero = world.Hero.Feet - O; var eye = world.Hero.Eye; if (Stage == 4) return Steer(world, O + Exact.Lerp(_masses[0].At + new Vector3(0, 2, 0), Stone(_masses[0], _raise).At, _raise * .7f), default) with { Held = PlayerButtons.Aim };
         if (Stage == 2 && _again is > 0 and <= Up) { var back = new Vector3(-3, 0, -71) - hero; return Steer(world, O + new Vector3(-14, 2, -72), Length(back) > .6f ? back : default); }
+        if (Stage == 0 && _masses.Any(m => m.Mood == Mood.Work)) return Steer(world, O + _masses[0].At + new Vector3(0, 2, 0), default);
         Mass? mass = null; float near = 99; foreach (var m in _masses) if (m.Mood != Mood.Work) { float d = Length(m.At - hero); if (d < near) (mass, near) = (m, d); }
         if (mass == null) { var way = Stage switch { 0 => new Vector3(0, 0, hero.Z > -16 && MathF.Abs(hero.X) > 1 ? -15.5f : -21), 1 => new(0, 0, -61), 2 => hero.Z > -84 && MathF.Abs(hero.X) > 1 ? new(0, 0, -84) : new(0, 0, -95), _ => hero } - hero; return Steer(world, eye + (Length(way) > .3f ? way : world.Hero.Forward), way); }
         var exit = Stage switch { 0 => new Vector3(-14, 0, -9), 1 => new(0, 0, -62), 2 => _again == 0 && (_shut.ContainsKey("west") || _turned) ? new(18, 0, -72) : new(-18, 0, -72), _ => Pit }; bool inside = Stage == 0 && mass.At.X < -7 || Stage == 2 && MathF.Abs(mass.At.X) > 12;
@@ -346,7 +356,8 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
                 foreach (int k in (int[])[-1, 1]) { float wave = MathF.Sin(live * .8f + k); var root = at + x * k * w * .8f + up * .5f; _flesh.Reach(root, root + x * k * 1.2f + up * .2f, root + x * k * 1.7f + up * (1.2f + .3f * wave), root + x * k * (1.2f + .25f * wave) + up * (1.9f + .2f * wave) + ahead * .4f, .30f, .06f, live, number + 40 + k); }
             }
             else if (rears) for (int k = -1; k <= 1; k++) { float reach = mass.Mood == Mood.Lash ? 1 : Math.Clamp(mass.Since / 62f, 0, 1); var root = at + side * k * w * .55f + up * mass.Tall * .6f; _flesh.Reach(root, root + up * 1.6f * reach + side * k * .8f, root + up * (2.2f - 1.4f * (mass.Mood == Mood.Lash ? 1 : 0)) * reach + ahead * 1.4f * reach + side * k, root + ahead * (1.2f + (mass.Mood == Mood.Lash ? 1.6f : .2f)) * reach + up * (1.4f - (mass.Mood == Mood.Lash ? 1.6f : 0)) * reach, .42f, .10f, live * 2, number + 10 + k); }
-            if (mass.Mood == Mood.Work && Stage == 0 && mass.Since < 120) { float down = Math.Clamp((mass.Since - 60) / 60f, 0, 1); stones.Add(new(Matrix4x4.CreateScale(1.5f, .8f, 1) * Matrix4x4.CreateRotationY(-mass.Yaw) * Matrix4x4.CreateTranslation(at + ahead * (w + .4f) + up * (2.2f - 1.8f * down)), Vector4.One)); foreach (int k in (int[])[-1, 1]) _flesh.Reach(at + side * k * w * .6f + up * mass.Tall * .5f, at + side * k * w * 1.3f + up * mass.Tall * .7f, at + side * k * 1.5f + ahead * (w + .4f) + up * 2.6f, at + side * k * .72f + ahead * (w + .4f) + up * (2.2f - 1.8f * down), .4f, .16f, live, number + 10 + k); }
+            if (_stone != null && mass == _masses[0]) stones.Add(new(Matrix4x4.CreateScale(1.5f, .8f, 1) * Matrix4x4.CreateRotationY(-2.4f) * Matrix4x4.CreateTranslation(O + Laid), Vector4.One));
+            if (mass.Mood == Mood.Work && Stage == 0 && mass.Since < Serves + 118) { float high = .4f + 1.8f * Lifted(mass.Since - 1 + blend); stones.Add(new(Matrix4x4.CreateScale(1.5f, .8f, 1) * Matrix4x4.CreateRotationY(-mass.Yaw) * Matrix4x4.CreateTranslation(at + ahead * (w + .4f) + up * high), Vector4.One)); foreach (int k in (int[])[-1, 1]) _flesh.Reach(at + side * k * w * .6f + up * mass.Tall * .5f, at + side * k * w * 1.3f + up * mass.Tall * .7f, at + side * k * 1.5f + ahead * (w + .4f) + up * (high + .4f), at + side * k * .72f + ahead * (w + .4f) + up * high, .4f, .16f, live, number + 10 + k); }
             // What it takes for an Old One: a stem, arms that are too thick, and a star with one point too many.
             if (mass.Mood == Mood.Lure) { var foot = O + Likeness(mass); _flesh.Add(foot, 0, .42f, 2.0f, .5f, 0, live, number + 50); for (int k = 0; k < 6; k++) { var (es, ec) = MathF.SinCos(k * MathF.Tau / 6 + .3f); var way = new Vector3(es, 0, ec); var crown = foot + up * 1.95f; _flesh.Reach(crown, crown + way * .2f + up * .1f, crown + way * .4f + up * .12f, crown + way * .55f + up * (.02f + .05f * MathF.Sin(live * 3 + k)), .15f, .08f, live, number + 60 + k); if (k < 5) { var arm = foot + up * 1.1f + way * .25f; _flesh.Reach(arm, arm + way * .5f + up * .3f, arm + way * .8f - up * .2f, arm + way * .9f + up * (.3f + .2f * MathF.Sin(live * 2 + k * 1.7f)), .17f, .06f, live, number + 70 + k); } } }
             // It holds the gate from below.

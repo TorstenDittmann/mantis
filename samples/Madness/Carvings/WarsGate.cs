@@ -54,7 +54,7 @@ internal sealed partial class Wars
     }
     private void Turn(World world)
     {
-        _turned = 0; foreach (var s in _souls) if (!s.Follows) s.Runs = true; world.Say("spawn", O + new Vector3(0, 6, _mass), Vector3.UnitZ, 1.5f, "spawn"); world.Aim("The others run after your light, and it comes behind them", O);
+        _turned = 0; foreach (var s in _souls) if (!s.Follows) s.Runs = true; world.Say("spawn", O + new Vector3(0, 6, _mass), Vector3.UnitZ, 1.5f, "spawn"); world.Play("shoggoth", 1); world.Aim("The others run after your light, and it comes behind them", O);
     }
     private void Step(Soul s, Vector3 to, float pace)
     {
@@ -125,14 +125,14 @@ internal sealed partial class Wars
         if (_turned % 24 == 0) world.Say("crawl", O + new Vector3(0, 3, _mass), Vector3.UnitZ, Math.Clamp(1 + _mass / 80, 0, 1), "spawn"); foreach (var s in _souls) if (s.Out && s.At.Z < _mass + 1) Lost(world, s);
         if (hero.Z > 1.5f && !_asked) { _asked = true; world.Aim("Sing, and the gate sinks. They are still coming", O); }
         if (Calls && hero.Z > Edge) { _gate = MathF.Min(1, _gate + World.Dt / 3.2f); if (Clock % 5 == 0) world.Say("gate", O + new Vector3(0, Under, 0), -Vector3.UnitY, _gate, "stone"); }
-        if (_gate >= 1) { _shut = 1; _mass = -3; world.Say("shut", O + new Vector3(0, 1, 0), -Vector3.UnitY, 1, "stone"); world.Aim("The gate is shut"); return; }
+        if (_gate >= 1) { world.Play("", 0); _shut = 1; _mass = -3; world.Say("shut", O + new Vector3(0, 1, 0), -Vector3.UnitY, 1, "stone"); world.Aim("The gate is shut"); return; }
         if (_mass > -1.5f) { world.Aim("It is through the gate"); Harm(world, 2, O + new Vector3(hero.X, 0, hero.Z - 3), 3); }
     }
     // Nothing is to do here but to stand before it.
     private void After(World world)
     {
         _shut++; foreach (var s in _souls) if (s.In) Step(s, new(s.Side * (3.6f + s.Number % 2 * 1.9f), 0, 9 + s.Number * 1.7f), 3); if (_shut is 100 or 134 or 168 or 292 or 326) world.Say("knock", O + new Vector3(1.4f, 1.8f, 0), Vector3.UnitZ, _shut < 200 ? 1 : .55f, "kin");
-        if (_shut == 190) world.Aim("Someone is still out there"); if (_shut > 520) Next(world);
+        if (_shut == 350) world.Play("grief", .5f); if (_shut == 190) world.Aim("Someone is still out there"); if (_shut > 520) Next(world);
     }
 
     // The shot is a piece of the light.
