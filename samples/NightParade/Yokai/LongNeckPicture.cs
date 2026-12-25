@@ -24,7 +24,7 @@ internal sealed class LongNeckPicture
     private static (Vector3 At, float Tendon) Skin_(float a, float y, bool top)
     {
         var (s, c) = SinCos(a); float turn = Tau * y / ((Rings - 1) * Gap), side = Abs(a), at = 1.02f + .34f * Sin(turn) + .10f * Sin(3 * turn), tendon = Exp(-Pow((side - at) / .20f, 2)), pipe = Exp(-Pow(a / .34f, 2)), pit = Exp(-Pow((side - at + .42f) / .20f, 2)), nape = Exp(-Pow((side - 2.75f) / .30f, 2));
-        float r = 1 + .25f * tendon + .22f * pipe - .20f * pit + .10f * nape; var at_ = new Vector3(s * Wide * r, y, c * Deep * r); if (!top) return (at_, tendon);
+        float r = 1 + .17f * tendon + .14f * pipe - .13f * pit + .10f * nape; var at_ = new Vector3(s * Wide * r, y, c * Deep * r); if (!top) return (at_, tendon);
         // The skin of the head ends in a ring of eight centimetres, two and a half below this point. The neck begins inside it and comes through it.
         float ring = .0395f * (.90f + .125f * Smooth(.004f, .021f, y)), grown = Smooth(.020f, .17f, y); return (Vector3.Lerp(new(s * ring, y, c * ring), at_, grown), tendon * grown);
     }

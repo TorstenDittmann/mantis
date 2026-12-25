@@ -28,13 +28,30 @@ internal sealed class Hearths
     private static float Burning(float hour) => MathF.Max(.2f, MathF.Max(Bump(hour, 6.8f, 2.4f), .8f * Bump(hour, 18, 2)));
     private static float Bump(float x, float at, float wide) => Easing.Smooth(1.5f - MathF.Abs(x - at) / wide);
 
+    private static readonly Mesh Pane = Solid.Box(new(1, 1, 1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(1.3f, .40f, .07f)));
+    /// <summary>From afar a lit window is smaller than a point of the picture. A few are drawn as large as one still sees them, and in the evening they go out one after the other.</summary>
+    private void Windows(Canvas canvas, ProjectGame w, Vector3[] roofs)
+    {
+        float hour = w.Hour < 12 ? w.Hour + 24 : w.Hour; if (hour is < 17.6f or > 30) return; var all = new List<Instance>();
+        for (int i = 0; i < roofs.Length; i++)
+        {
+            // Somebody is always awake in every fourth house.
+            float lit = Easing.Smooth((hour - 17.6f - SeededNoise.At(i, 1, 315)) * 3) * (i % 4 == 0 ? 1 : 1 - Easing.Smooth((hour - 22 - 2.5f * SeededNoise.At(i, 2, 315)) * 4));
+            var at = roofs[i]; at.Y -= 1.1f; var to = (canvas.Eye - at) with { Y = 0 }; float far = to.Length(); lit *= Easing.Smooth((far - 90) / 40); if (lit < .02f) continue;
+            // Under the gable, on the side one looks at: further down the houses in front would hide it.
+            to /= far; var side = Vector3.Cross(Vector3.UnitY, to); at += to * 5 + side * (4 * SeededNoise.At(i, 3, 315) - 2); float size = lit * far * (.0042f + .0030f * SeededNoise.At(i, 4, 315));
+            all.Add(new(Matrix4x4.CreateScale(size, size * .8f, size) * Matrix4x4.CreateTranslation(at), Vector4.One));
+        }
+        if (all.Count > 0) canvas.Scene.Batches.Add(new(Pane, [.. all]) { Passes = RenderPass.Color, Id = "windows" });
+    }
+
     public void Draw(Canvas canvas, ProjectGame w, in Spell air)
     {
         _smoke.Clear(); float time = canvas.Time, burning = Burning(w.Hour); var blow = new Vector3(air.Wind.X, 0, air.Wind.Y);
         foreach (var town in Isle.Places)
         {
             if (town.Kind is not ("town" or "village") || !canvas.Sees(town.At with { Y = canvas.Eye.Y }, town.Radius + 60, 900)) continue;
-            var roofs = Roofs(town); float ceiling = Ground.Height(town.At.X, town.At.Z) + 34;
+            var roofs = Roofs(town); Windows(canvas, w, roofs); float ceiling = Ground.Height(town.At.X, town.At.Z) + 34;
             for (int i = 0; i < roofs.Length; i++)
             {
                 float own = SeededNoise.At(i, 1, 311), strong = Math.Clamp((burning - .7f * own) * 4, 0, 1); if (strong <= 0) continue;
