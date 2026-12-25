@@ -32,7 +32,7 @@ internal sealed class Basket : Hunt
 
     public override bool Ready(ProjectGame w) => w.Fact("hunt.mill") == "" && w.Fact("hunt.wake") == "none" && w.Fact("hunt.home") == "none" && w.Hour is > 5.5f and < 17.5f && Yokai.Walker.On(w.Hunter.Feet) is { Off: < 12 } on && on.S > 14 && on.S < End - 66;
 
-    internal sealed class Now { public Wake.Guest? Girl; public bool Mine, Hers; public int In = 7, Run, Wait, Ticks, Pick = -1, Stuck, Aside, Laid = -1; public Vector3 Was; public readonly List<Vector3> Lost = []; }
+    internal sealed class Now { public Wake.Guest? Girl; public readonly Kawauso Thief = new(); public bool Caught; public bool Mine, Hers; public int In = 7, Run, Wait, Ticks, Pick = -1, Stuck, Aside, Tries, Laid = -1; public Vector3 Was; public readonly List<Vector3> Lost = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>Whether the hunter has the basket in both arms.</summary>
@@ -62,13 +62,13 @@ internal sealed class Basket : Hunt
         g.Goal = null; g.Look = Mound; g.Hurry = 1; t = 0; yield return () => ++t > 60; g.Sits = true; t = 0; yield return () => ++t > 50; if (n.In > 0) { n.In--; n.Laid = n.Ticks; w.Cue("wood", Mound, .12f); } t = 0; yield return () => ++t > 170; g.Sits = false; g.Hurry = 1.8f;
         t = 0; yield return () => { g.Goal = Far(g.Feet, w.Hunter.Feet) > 9 ? null : Home; if (g.Goal == null) g.Look = w.Hunter.Feet; return Far(g.Feet, Home) < 1 || ++t > 2400; };
         g.Goal = null; yield return () => { g.Look = w.Hunter.Feet; return n.Hers || Far(w.Hunter.Feet, g.Feet) > 40; };
-        w.Facts["suzu.basket"] = n.In.ToString(); t = 0; yield return () => ++t > 240; w.Finish(Verdict.None);
+        w.Facts["suzu.basket"] = n.In.ToString(); t = 0; yield return () => ++t > 290; if (w.Fact("otter") is "caught" or "fed") { w.Speak(w.Fact("otter") == "fed" ? "“It has had the ends,” she says to the dog." : "“You should not hold it,” she says. “It has a mother.”", 230); t = 0; yield return () => ++t > 240; } w.Finish(Verdict.None);
     }
 
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); n.Ticks++; if (n.Girl is not { } g) return; g.Tick(); var h = w.Hunter;
-        if (!n.Mine) return;
+        bool road = n.Mine && Yokai.Walker.On(h.Feet).S < End - 32; if (n.Mine || n.Thief.Shows) n.Thief.Tick(w, road && !n.Caught); if (!n.Mine) return; if (n.Thief.Ends > 2 && w.Fact("otter") == "") w.Facts["otter"] = "fed";
         // It was packed by somebody of eight years. At a run it empties itself.
         n.Run = Far(h.Feet, h.FeetBefore) > 4.6f / 60 ? n.Run + 1 : Math.Max(0, n.Run - 2);
         if (n.Run > 70 && n.In > 1) { n.Run = 0; n.In--; n.Lost.Add(Ground.On(h.Feet - Scale(h.Ahead, .5f) + Scale(Right(h.Ahead), n.In % 2 * .5f - .25f), .02f)); w.Cue("wood", n.Lost[^1], .25f); }
@@ -79,6 +79,8 @@ internal sealed class Basket : Hunt
         var n = Of(w); if (n.Girl is not { } girl) yield break;
         if (!n.Mine && !n.Hers) yield return new("suzu.carry", Stands(girl) + new Vector3(0, .25f, 0), "Carry the basket", g => { Of(g).Mine = true; g.Cue("wood", girl.Feet, .4f); }) { Reach = 2.6f };
         if (!n.Mine) yield break;
+        // It gives back a whole one, which is more than it took.
+        if (n.Thief.Within(w.Hunter.Feet)) yield return new("suzu.thief", n.Thief.Feet + new Vector3(0, .40f, 0), "Grab it", g => { var m = Of(g); m.Thief.Grab(g); m.Caught = true; m.In = Math.Min(8, m.In + 1); g.Facts["otter"] = "caught"; }) { Reach = 2.6f };
         for (int i = 0; i < n.Lost.Count; i++) { int k = i; yield return new("suzu.lost." + i, n.Lost[i], "Pick it up", g => { var m = Of(g); if (k < m.Lost.Count) { m.Lost.RemoveAt(k); m.In++; g.Cue("wood", g.Hunter.Feet, .2f); } }) { Reach = 2.4f }; }
         if (Far(girl.Feet, Home) < 1.5f) yield return new("suzu.give", girl.Feet + new Vector3(0, 1.0f, 0), "Give it to her", g =>
         {
@@ -101,12 +103,12 @@ internal sealed class Basket : Hunt
         var n = Of(w); if (n.Girl is not { } g) return; WakePicture.Body(canvas, g, w); var h = w.Hunter;
         if (n.Mine)
         {
-            var feet = canvas.Between(h.FeetBefore, h.Feet); float step = .012f * MathF.Sin(h.Feet.X * 4 + h.Feet.Z * 4); float turn = MathF.Atan2(h.Ahead.X, h.Ahead.Z);
-            Baskets[Math.Min(8, n.In)].Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + Scale(h.Ahead, .50f) + new Vector3(0, .93f + step, 0)));
+            var feet = canvas.Between(h.FeetBefore, h.Feet); float hip = Easing.Smooth(float.Lerp(n.Thief.HipBefore, n.Thief.Hip, canvas.Blend)), step = .012f * MathF.Sin(h.Feet.X * 4 + h.Feet.Z * 4); float turn = MathF.Atan2(h.Ahead.X, h.Ahead.Z);
+            Baskets[Math.Min(8, n.In)].Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + Scale(h.Ahead, .50f - .16f * hip) - Scale(Right(h.Ahead), .46f * hip) + new Vector3(0, .93f + step - .16f * hip, 0)));
         }
         else Baskets[Math.Min(8, n.In)].Draw(canvas, Matrix4x4.CreateTranslation(n.Hers ? Ground.On(g.Feet + Scale(g.Ahead, .4f)) : Stands(g)));
         foreach (var at in n.Lost) One.Draw(canvas, Matrix4x4.CreateRotationY(at.X * 9) * Matrix4x4.CreateTranslation(at));
-        if (n.Laid >= 0) One.Draw(canvas, Matrix4x4.CreateRotationY(1.2f) * Matrix4x4.CreateTranslation(Mound + new Vector3(.07f, .20f, .06f)));
+        n.Thief.Draw(canvas); if (n.Laid >= 0) One.Draw(canvas, Matrix4x4.CreateRotationY(1.2f) * Matrix4x4.CreateTranslation(Mound + new Vector3(.07f, .20f, .06f)));
     }
 
     // ---------------------------------------------------------------- the pilot
@@ -121,7 +123,10 @@ internal sealed class Basket : Hunt
             return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: run ? Sprint : None));
         }
         PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.8f ? Walk(at, false) : Look(at, w.Offer?.Id == id && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
-        if (n.Hers) return default; if (!n.Mine) { float s = Yokai.Walker.On(h.Feet).S, to = n.Pick == 1 ? End : Yokai.Walker.On(Rests).S; return n.Pick == 0 && Far(h.Feet, Rests) < 8 ? Use_("suzu.carry", Stands(g) + new Vector3(0, .25f, 0)) : Walk(Yokai.Walker.At(s + 3 * Math.Sign(to - s)), true); }
-        if (Far(g.Feet, Home) < 1.2f) return Use_("suzu.give", g.Feet + new Vector3(0, 1.0f, 0)); return Far(g.Feet, h.Feet) > 3.2f ? Walk(g.Feet, careless) : default;
+        if (n.Hers) return default;
+        // On the way there it looks at what stands beside the road, unless it is in a hurry.
+        if (!n.Mine && n.Pick == 0 && n.Tries < 2400 && Yokai.Walker.On(h.Feet) is { S: > 40 and < 100 } && Byway.Next(w, skill is > .5f and < .9f) is { } next) { n.Tries++; return Far(Flat(h.Feet), Flat(next.Stand)) > .7f ? Walk(next.Stand, true) : Look(next.Look, w.Offer?.Id == next.Id && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
+        if (!n.Mine) { float s = Yokai.Walker.On(h.Feet).S, to = n.Pick == 1 ? End : Yokai.Walker.On(Rests).S; return n.Pick == 0 && Far(h.Feet, Rests) < 8 ? Use_("suzu.carry", Stands(g) + new Vector3(0, .25f, 0)) : Walk(Yokai.Walker.At(s + 3 * Math.Sign(to - s)), true); }
+        if (n.Pick == 0 && skill > .6f && n.Thief.Now is Kawauso.Does.Eats or Kawauso.Does.Seen or Kawauso.Does.Held) return Look(n.Thief.Feet + new Vector3(0, .4f, 0), w.Offer?.Id == "suzu.thief" && w.Tick % 12 == 0 ? new(Held: Interact, Pressed: Interact) : default) is var c && n.Thief.Now == Kawauso.Does.Eats ? c with { LookX = c.LookX * 2 } : c; if (Far(g.Feet, Home) < 1.2f) return Use_("suzu.give", g.Feet + new Vector3(0, 1.0f, 0)); return Far(g.Feet, h.Feet) > 3.2f ? Walk(g.Feet, careless) : default;
     }
 }

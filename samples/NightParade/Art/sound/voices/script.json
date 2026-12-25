@@ -494,6 +494,13 @@
   "how": "whispering, looking out of a window at night"
  },
  {
+  "id": "2b64c023",
+  "who": "girl",
+  "says": "It came to ours, too.",
+  "text": "“It came to ours, too.”",
+  "how": "whispering, a secret, through a gap in a door"
+ },
+ {
   "id": "43921cd7",
   "who": "-",
   "says": "Come in.",
@@ -818,86 +825,99 @@
   "id": "fee4409b",
   "who": "kappa",
   "says": "All summer I held it up for him. I can also let it go.",
-  "text": "“All summer I held it up for him. I can also let it go.”"
+  "text": "“All summer I held it up for him. I can also let it go.”",
+  "how": "very polite and threatening, slow, deep and wet"
  },
  {
   "id": "ceffffe7",
   "who": "kappa",
   "says": "I bowed. You saw that I bowed.",
-  "text": "“I bowed,” it says. “You saw that I bowed.”"
+  "text": "“I bowed,” it says. “You saw that I bowed.”",
+  "how": "deeply insulted, still polite, quiet"
  },
  {
   "id": "ebb7f430",
   "who": "miller",
   "says": "Dead, it said on the paper.",
-  "text": "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back."
+  "text": "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.",
+  "how": "stunned, dry, speaking clearly, slowly"
  },
  {
   "id": "40b43093",
   "who": "miller",
   "says": "It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.",
-  "text": "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”"
+  "text": "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”",
+  "how": "nervous, stopping between the sentences, not looking up"
  },
  {
   "id": "0e5ea2c9",
   "who": "miller",
   "says": "You carry it about with you? Good. Far away, I hope.",
-  "text": "“You carry it about with you? Good. Far away, I hope.”"
+  "text": "“You carry it about with you? Good. Far away, I hope.”",
+  "how": "relieved and uneasy"
  },
  {
   "id": "48d45866",
   "who": "miller",
   "says": "It turns. She brings it cucumbers, and I ... I count the bags.",
-  "text": "“It turns. She brings it cucumbers, and I ... I count the bags.”"
+  "text": "“It turns. She brings it cucumbers, and I ... I count the bags.”",
+  "how": "ashamed, breaking off"
  },
  {
   "id": "6f1e4c8f",
   "who": "miller",
   "says": "So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.",
-  "text": "“So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.”"
+  "text": "“So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.”",
+  "how": "caught, low, ashamed"
  },
  {
   "id": "00044b14",
   "who": "miller",
   "says": "Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.",
-  "text": "“Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.”"
+  "text": "“Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.”",
+  "how": "low, afraid, not wanting to talk about it"
  },
  {
   "id": "e8295619",
   "who": "daughter",
   "says": "When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.",
-  "text": "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”"
+  "text": "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”",
+  "how": "explaining a rule, matter of fact"
  },
  {
   "id": "d893aa89",
   "who": "daughter",
   "says": "Can it bow in there? There is no room to bow in there.",
-  "text": "“Can it bow in there? There is no room to bow in there.”"
+  "text": "“Can it bow in there? There is no room to bow in there.”",
+  "how": "worried, reproachful"
  },
  {
   "id": "1042f14c",
   "who": "daughter",
   "says": "It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.",
-  "text": "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”"
+  "text": "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”",
+  "how": "proud and excited"
  },
  {
   "id": "312bf0b0",
   "who": "daughter",
   "says": "If you bow, it has to bow too. But you must not be rude while it does. That is the rule.",
-  "text": "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”"
+  "text": "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”",
+  "how": "explaining a rule, serious, secretive"
  },
  {
   "id": "471362d1",
   "who": "daughter",
   "says": "Good evening, sir.",
   "text": "“Good evening, sir.”",
-  "how": "polite, a little too bright, hiding fear"
+  "how": "polite, clear, unafraid"
  },
  {
   "id": "3ffa5341",
   "who": "kappa",
   "says": "All summer I turned the wheel. Your father gave his word.",
-  "text": "“All summer I turned the wheel,” it says. “Your father gave his word.”"
+  "text": "“All summer I turned the wheel,” it says. “Your father gave his word.”",
+  "how": "formal, polite, patient, deep and wet"
  },
  {
   "id": "63d1ff50",
@@ -910,7 +930,8 @@
   "id": "1eee4ac1",
   "who": "kappa",
   "says": "You are not in this bargain. Go home, bride-hunter.",
-  "text": "“You are not in this bargain,” it says. “Go home, bride-hunter.”"
+  "text": "“You are not in this bargain,” it says. “Go home, bride-hunter.”",
+  "how": "polite, cold, dismissing somebody"
  },
  {
   "id": "e24f0f82",
@@ -923,7 +944,8 @@
   "id": "c686a643",
   "who": "kappa",
   "says": "I kept my word all summer. What has he done with his?",
-  "text": "“I kept my word all summer,” it says. “What has he done with his?”"
+  "text": "“I kept my word all summer,” it says. “What has he done with his?”",
+  "how": "lying on the ground without strength, faint, bitter, still polite"
  },
  {
   "id": "2613f218",
@@ -942,71 +964,81 @@
   "id": "d91a0a7b",
   "who": "kappa",
   "says": "Then I shall turn the wheel for her, and he shall say thank you. Every evening.",
-  "text": "You fill its head again with both hands. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”"
+  "text": "You fill its head again with both hands. “Then I shall turn the wheel for her,” it says, “and he shall say thank you. Every evening.”",
+  "how": "weak, relieved, solemn, making a promise"
  },
  {
   "id": "109ce03c",
-  "who": "?",
+  "who": "otama",
   "says": "He counts the rice again. He counts it every night.",
-  "text": "“He counts the rice again. He counts it every night.”"
+  "text": "“He counts the rice again. He counts it every night.”",
+  "how": "talking in her sleep, almost only breath, flat, slow, no expression, a whisper"
  },
  {
   "id": "c8bc9b2c",
-  "who": "?",
+  "who": "otama",
   "says": "No.",
-  "text": "“No,” she says. She looks at the cloth for a long time."
+  "text": "“No,” she says. She looks at the cloth for a long time.",
+  "how": "quiet, taken aback, one short word"
  },
  {
   "id": "5a7b849c",
-  "who": "?",
+  "who": "otama",
   "says": "Is that why I know about the headman?",
-  "text": "“Is that why I know about the headman?”"
+  "text": "“Is that why I know about the headman?”",
+  "how": "quiet, thoughtful, low"
  },
  {
   "id": "10f99a94",
-  "who": "?",
+  "who": "otama",
   "says": "You look at me as if I had something on my face.",
-  "text": "“You look at me as if I had something on my face.”"
+  "text": "“You look at me as if I had something on my face.”",
+  "how": "in the morning, amused, a little unsure"
  },
  {
   "id": "68e6dfea",
-  "who": "?",
+  "who": "headman",
   "says": "Otama. She knows a great deal, that woman.",
-  "text": "“Otama,” he reads. “She knows a great deal, that woman.”"
+  "text": "“Otama,” he reads. “She knows a great deal, that woman.”",
+  "how": "reading a name aloud from a strip of paper, then careful and thoughtful"
  },
  {
   "id": "463bd3ca",
-  "who": "?",
+  "who": "headman",
   "says": "The wind.",
-  "text": "“The wind,” he reads, and pays. The wind cannot complain."
+  "text": "“The wind,” he reads, and pays. The wind cannot complain.",
+  "how": "reading two words from a strip of paper, dry"
  },
  {
   "id": "a76cae74",
   "who": "otama",
   "says": "My throat. I must have sung in my sleep.",
-  "text": "“My throat,” says Otama. “I must have sung in my sleep.”"
+  "text": "“My throat,” says Otama. “I must have sung in my sleep.”",
+  "how": "hoarse in the morning, low, joking about herself"
  },
  {
   "id": "c9c195b8",
   "who": "otama",
   "says": "I dreamed I was locked out. I knocked with my forehead.",
-  "text": "“I dreamed I was locked out,” says Otama. “I knocked with my forehead.”"
+  "text": "“I dreamed I was locked out,” says Otama. “I knocked with my forehead.”",
+  "how": "in the morning, puzzled, joking about herself"
  },
  {
   "id": "e513ec07",
   "who": "otama",
   "says": "I dream of windows. Stupid dreams. Everybody is asleep.",
-  "text": "“I dream of windows,” says Otama. “Stupid dreams. Everybody is asleep.”"
+  "text": "“I dream of windows,” says Otama. “Stupid dreams. Everybody is asleep.”",
+  "how": "in the morning, tired, light, brushing it aside"
  },
  {
   "id": "c64fccd5",
-  "who": "?",
+  "who": "-",
   "says": "Otama",
   "text": "Write on the strip: “Otama”"
  },
  {
   "id": "a6b0ef58",
-  "who": "?",
+  "who": "-",
   "says": "The wind",
   "text": "Write on the strip: “The wind”"
  },
