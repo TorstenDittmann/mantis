@@ -106,7 +106,8 @@ internal sealed class Smith
     /// <summary>Letters of paint: only their front, because an old typeface has a rough edge with hundreds of corners.</summary>
     public Smith Letters(Metal metal, string text, Font font, float size, float depth, Matrix4x4 at, float worn = .1f, float tone = 0)
     {
-        if (!Cut.TryGetValue((text, size, depth), out var mesh)) Cut[(text, size, depth)] = mesh = Solid.Text(text, font, size, depth, centered: true, curveSteps: 1).Mesh; uint first = (uint)_points.Count; var paint = Paint(metal, worn, tone); foreach (var v in mesh.Vertices) Point(Vector3.Transform(v.Position, at), Vector3.TransformNormal(v.Normal, at), paint, v.UV);
+        // The name of a plane takes a third of a second to cut out, so it is kept as a cast.
+        Mesh Shape() => Solid.Text(text, font, size, depth, centered: true, curveSteps: 1).Mesh; if (!Cut.TryGetValue((text, size, depth), out var mesh)) Cut[(text, size, depth)] = mesh = size > .1f ? Casts.Of("letters-" + text.Replace(' ', '-').ToLowerInvariant(), Shape) : Shape(); uint first = (uint)_points.Count; var paint = Paint(metal, worn, tone); foreach (var v in mesh.Vertices) Point(Vector3.Transform(v.Position, at), Vector3.TransformNormal(v.Normal, at), paint, v.UV);
         for (int t = 0; t < mesh.Indices.Length; t += 3) if (mesh.Vertices[mesh.Indices[t]].Normal.Z > .5f) for (int k = 0; k < 3; k++) _corners.Add(first + mesh.Indices[t + k]); return this;
     }
     /// <summary>A shape of the engine. Its UV should be in metres.</summary>
