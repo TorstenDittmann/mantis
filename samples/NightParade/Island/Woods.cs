@@ -207,7 +207,7 @@ internal sealed class Woods
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;
     internal static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
-    private static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
+    internal static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
 
     /// <param name="sudden">The eye has just come here. What is closest is placed at once and everything else in the next pictures.</param>
     public void Append(Scene scene, int width, int height, bool sudden)
