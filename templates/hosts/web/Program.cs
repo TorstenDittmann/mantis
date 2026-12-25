@@ -68,6 +68,9 @@ internal static partial class Program
         [JSImport("release", "assets")]
         private static partial void ReleaseGroup(string group);
 
+        [JSImport("ahead", "assets")]
+        private static partial void FetchAhead(string group);
+
         [JSImport("added", "assets")]
         internal static partial void Added();
 
@@ -84,6 +87,7 @@ internal static partial class Program
 
         public byte[]? Read(string file) => ReadFile(file);
         public void Release(string group) => ReleaseGroup(group);
+        public void Ahead(string group) => FetchAhead(group);
     }
 
     private static readonly List<TextureDetail> Details = [];
