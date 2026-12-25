@@ -36,6 +36,13 @@ void surface(inout Surface s, SurfaceInput i) {
     s.roughness = clamp(shape.b + .05 * h - .03 + hair * .2, .14, 1.);
     // Steam settles on a face, most on brow, nose and cheeks.
     s.roughness = mix(s.roughness, .33 + .16 * noise2(i.uv * 60.), moist.x * smoothstep(.2, .7, open) * (1. - .7 * hair));
+    // Whoever has burnt for a long time: soot that has eaten into the skin, thin where the bone is, and cracks in which it is still a little warm.
+    if (moist.z > 0.) {
+        float n = (noise2(i.uv * 11.) + .5 * noise2(i.uv * 29.) + .25 * noise2(i.uv * 71.)) / 1.75, thick = smoothstep(.34, .60, n + .22 * (1. - open));
+        float a = abs(noise2(i.uv * 13. + 1.8 * noise2(i.uv * 7.)) - .5), b = abs(noise2(i.uv * 27. + 9. + 1.5 * noise2(i.uv * 15.)) - .5), crack = max(smoothstep(.020, .004, a), .6 * smoothstep(.024, .006, b)) * smoothstep(.30, .55, n);
+        s.baseColor = mix(s.baseColor * vec3(.62, .56, .54), vec3(.020, .016, .014) * (1. + .8 * h), moist.z * (.30 + .62 * thick)) * (1. - .85 * crack);
+        s.roughness = mix(s.roughness, .82, .8 * thick); s.emissive += moist.w * crack * thick * vec3(1., .10, .012);
+    }
     s.metallic = 0.;
     // Behind the teeth it is dark: no sky shines there.
     float deep = smoothstep(.22, .04, open);

@@ -80,8 +80,12 @@ internal sealed class Dog(ProjectGame game)
         else if (Mood == Dogs.Lost) game.Cue("whine", Feet);
     }
 
+    /// <summary>Something that it does not trust, and from how far off it growls at it. Whoever sets it takes it away again. Null for nothing.</summary>
+    public (Vector3 At, float Keep)? Shuns; private bool _shy;
+
     public void Tick()
     {
+        if (Shuns != null && _visit == null && Lent == null && Rides == null && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Sit or Dogs.Point or Dogs.Fight)) Go(Dogs.Warn);
         game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick(); Shoal.Of(game).Tick(game);
         (Before, AheadBefore) = (Feet, Ahead);
         Ticks++; _onward.Tick();
@@ -166,7 +170,10 @@ internal sealed class Dog(ProjectGame game)
                     } }
                 if (!Knows) Treed = false;
                 break;
-            case Dogs.Warn: if (Ticks % 80 == 5) game.Cue("growl", Feet); break;
+            case Dogs.Warn:
+                if (Ticks % 80 == 5) game.Cue("growl", Feet, Shuns == null ? 1 : .6f); if (Shuns is not { } shun) { if (_shy) { _shy = false; Go(Dogs.Heel); } break; }
+                // It goes back as far as it thinks right, on your side, and does not take its eyes off it.
+                Eye = shun.At; _shy = true; var from = Flat(Feet - shun.At); if (Length(from) < shun.Keep) { goal = shun.At + Scale(Unit(Unit(from) + Scale(Unit(Flat(hunter.Feet - shun.At)), .6f)), shun.Keep + .7f); want = Length(from) < shun.Keep * .7f ? 5.5f : 2.8f; } else if (Far(Feet, hunter.Feet) > 4.5f && Far(hunter.Feet, shun.At) > shun.Keep) { goal = hunter.Feet; want = 2.4f; } break;
             // After a pat it stays until you go on, and then it goes back to work by itself.
             case Dogs.Sit when _visit is { } v:
                 // Where it wants you to come along, it stays turned to the way and looks back over its shoulder.

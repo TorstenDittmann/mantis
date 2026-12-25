@@ -151,6 +151,8 @@ internal sealed class Nights
         if (!dark && _w.Fact("road.wheel") == "up" && _w.Fact("road.shoes") == "") _w.Facts["road.shoes"] = "gone";
         if (dark && !_dark) { _w.Facts["road.night"] = $"{Night + 1}"; } _dark = dark;
         if (Wheel.Mood == Rolls.Away && Lost.Mood is Alone.Away or Alone.Posted or Alone.Home && dark && _w.Tick % 20 == 0) Rolls_(h); else if (Wheel.Mood != Rolls.Away && !_w.Foes.Contains(Wheel)) Wheel.Leave();
+        // The dog trusts neither of the two. It keeps away and growls, and the one that walks along it gets used to.
+        (Vector3 At, float Keep)? shuns = Lost.Mood is Alone.Drills or Alone.Listens && Far(Lost.Feet, h.Feet) < 12 ? (Lost.Feet, 5.0f) : Wheel.Mood is not (Rolls.Away or Rolls.Out) && Far(Wheel.Feet, h.Feet) < 12 ? (Wheel.Feet, 3.2f) : null; if (shuns != null || _shuns) _w.Dog.Shuns = shuns; _shuns = shuns != null;
         string fact = _w.Fact("road.lost");
         switch (Lost.Mood)
         {
@@ -180,7 +182,7 @@ internal sealed class Nights
         if (++_steep < 12 || _w.Facts.Keys.Count(k => k.StartsWith("seen.")) < 3) return; string met = _w.Fact("road.met"); if (met.Split(':')[0] == $"{Night}") return; int way = Hounds.Roadside.Way(Road, s, h); if (!Lonely(h.Feet)) return;
         for (float on = 120; on > 80; on -= 8) { var spot = Hounds.Roadside.On(Road, s + way * on); if (!Lonely(spot) || Far(spot, h.Feet) < 60) continue; Wheel.Place(spot, Hounds.Roadside.On(Road, s + way * (on - 4)) - spot, Rolls.Comes); _w.Cue("wheel-comes", spot, 1); _w.Facts["road.met"] = $"{Night}:-999"; return; }
     }
-    private int _steep;
+    private int _steep; private bool _shuns;
     /// <summary>Somebody walks on the road to the coast, and there is a lonely piece of it before them.</summary>
     private void Meets(Hunter h)
     {
@@ -203,7 +205,12 @@ internal sealed class Nights
         }
         float since = falls ? gone + canvas.Blend : m.Age - m.Struck_.Age + canvas.Blend, life = falls ? 190 : 50;
         for (int i = 0; i < 18; i++) { int k = i + 40; float s = since / 60, a = D(k, 5) * MathF.Tau, o = (falls ? .5f : 1.5f) * (.4f + D(k, 6)); bool flies = since >= 0 && since < life && (falls || i < 9); var from = falls ? held.Heart + new Vector3(0, .5f, 0) : m.Struck_.At; Put(14 + i, flies ? from + new Vector3(MathF.Sin(a) * o, falls ? 1.3f * (.5f + D(k, 7)) : .8f * (D(k, 7) - .3f), MathF.Cos(a) * o) * (1 - MathF.Exp(-1.6f * s)) : p.Feet, flies ? (.0065f + .001f * away) * (1 - since / life) : 0); }
-        canvas.Scene.Batches.Add(new(Fireflies.One, _lights) { Passes = RenderPass.Color, Id = "road-lost-lights" }); if (away < 60 && alive > 0) canvas.Lights.Add(LocalLight.Point(held.Heart + p.Ahead * .55f + new Vector3(0, .25f, 0), new Vector3(.52f, .74f, .09f) * (.42f * (.35f + .65f * shine) * alive), 5) with { Scatter = .3f });
+        canvas.Scene.Batches.Add(new(Fireflies.One, _lights) { Passes = RenderPass.Color, Id = "road-lost-lights" }); if (away < 60 && alive > 0)
+        {
+            // While he draws the spear back they burn brighter, and on the ground one sees which way it will go.
+            float draws = m.Mood is Alone.Drills or Alone.Fights && m.Ticks > 0 && m.Ticks <= m.Winds_ + 6 ? Easing.Smooth(MathF.Min(1, m.Ticks / 18f)) : 0, bright = (.35f + .65f * shine + .7f * draws) * alive; var green = new Vector3(.52f, .74f, .09f);
+            canvas.Lights.Add(LocalLight.Point(held.Heart + p.Ahead * .55f + new Vector3(0, .25f, 0), green * (.30f * bright), 5) with { Scatter = .3f }); canvas.Lights.Add(LocalLight.Point(Vector3.Lerp(held.Hand, held.Tip, .45f) - new Vector3(0, .25f, 0), green * (.52f * bright), 6.5f) with { Falloff = 1.3f });
+        }
         void Put(int i, Vector3 at, float size) => _lights[i] = new(Matrix4x4.CreateScale(MathF.Max(1e-5f, size * Easing.Smooth(Math.Clamp((Vector3.Distance(at, canvas.Eye) - .35f) / .95f, 0, 1)))) * Matrix4x4.CreateTranslation(at), Vector4.One);
     }
 }
