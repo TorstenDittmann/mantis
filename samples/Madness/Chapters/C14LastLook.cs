@@ -41,7 +41,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
         Back(w, plane); yield return () =>
         {
             // Whoever was caught before gets a slower one, and while he drags or fights it creeps, near enough to feel it. What was below comes up behind them. It is as fast as a man who walks, and while Danforth looks at it, it rolls up to thirty metres and waits there.
-            bool busy = held; foreach (var being in w.Beings) busy |= being is Shed { Foe: true, Dead: false }; float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + (looks == 0 ? (busy ? back - mist < 14 ? 0 : back - mist < 20 ? .4f : 2.4f : 2.4f - .3f * Math.Min(w.Again, 4)) : back - mist > 30 ? 4.5f : 0) * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
+            bool busy = held; foreach (var being in w.Beings) busy |= being is Shed { Foe: true, Dead: false }; float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + (looks == 0 ? (busy ? back - mist < (held ? 24 : 18) ? 0 : back - mist < 24 ? .4f : 2.4f : (back - mist < 20 ? 1.2f : 2.4f) - .3f * Math.Min(w.Again, 4)) : back - mist > 30 ? 4.5f : 0) * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
             ((LastLook)w.Chapter)._mist = mist; if (back < mist) { w.Lose("mist"); return true; }
             var side = ((LastLook)w.Chapter)._street; if (!side.Shook && w.Hero.Feet.Z > 27) side.Shake(w); if (!side.Came && stop == 1 && !held && w.Hero.Feet.Z > 66) side.Come(w);
             // As long as it lies up there he cannot look anywhere else. Farther on he goes backwards, so that nothing comes from behind.
@@ -58,7 +58,12 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             void Stands()
             {
                 int now = stop; friend.Face(() => new(-3000, 900, friend.Feet.Z)); if (now == 0) w.Speak(Lines14.West);
-                w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x => { held = false; stop++; friend.Face(null).Follow(() => x.Hero.Feet, 1.4f, 4.4f); x.Say("tear", friend.Head, default, .6f, "danforth"); Back(x, plane); }) { Hold = .7f + now * .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
+                w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x =>
+                {
+                    // He goes backwards, his eyes on the mountains, until they are out of his mind.
+                    x.Say("tear", friend.Head, default, .6f, "danforth"); x.Aim("Drag Danforth away from it", plane, way: [.. Way.Where(p => p.Z > x.Hero.Feet.Z + 2).Select(p => x.Level.On(p.X, p.Z))]);
+                    Walk.Pull(x, friend, "drag-on", "Drag him on", 7 + now, y => { held = false; stop++; friend.Face(null).Follow(() => y.Hero.Feet, 1.4f, 4.4f); Back(y, plane); });
+                }) { Hold = .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
                 // Something small is always faster than the rest.
                 if (now > 0) for (int i = 0; i < 2; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f - .3f * Math.Min(w.Again, 3), .15f - .025f * Math.Min(w.Again, 3))); }
             }
@@ -105,7 +110,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static IEnumerable<Func<bool>> After(World w)
     {
         w.Blow(w.Coming with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); Flights.Followed(fly, .9f); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
-        foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise)])
+        foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise), (6, Lines14.Poem)])
         {
             silence = (int)(wait * 60); yield return () =>
             {

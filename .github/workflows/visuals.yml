@@ -54,19 +54,21 @@ jobs:
     # about 40 minutes for all of them. Eleven shards run side by side;
     # each spends about a minute on setup and a build, then runs the checks that name it at the top of their files.
     # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
-    # recent run when a shard grows past about 12 minutes.
+    # recent run when a shard grows past about 25 minutes.
     name: software-rendering (${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-26.04
-    # Shards take 6 to 15 minutes. On a bad day the Ubuntu mirror adds up to 18 for the packages. The games play for hours in half an hour.
-    timeout-minutes: ${{ matrix.shard == 'games' && 75 || 35 }}
+    # Shards take 14 to 34 minutes, and the same shard can take half as long again on a slower runner. The games play for
+    # hours in half an hour.
+    timeout-minutes: ${{ matrix.shard == 'games' && 75 || 45 }}
     strategy:
       fail-fast: false
       matrix:
         # tests/ci.cs lists the shards and chooses those that a pull request needs.
         # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
-        # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
+        # export: cross-platform export, world budgets, the standalone desktop player, route regression checks and
+        #   Spanbreaker's race.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
         # motion: fire and smoke, poses, skinning, animation, hair, cloth and games replayed in WebAssembly.
         # games: whole games that make their own assets first and are then played from start to end on the CPU.

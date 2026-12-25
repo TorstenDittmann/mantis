@@ -49,5 +49,7 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
         // A dog that runs is seen from behind and in motion, so its longest fur is only for the one at the knee.
         int kind = far < (Vector3.Distance(from.At, to.At) > .03f ? 1.7f : 3.4f) ? 0 : far < 11 ? 1 : far < 34 ? 2 : 3; var pose = _poses[kind] ??= (kind == 0 ? HoundLook.Near : kind == 1 ? HoundLook.Middle : kind == 2 ? HoundLook.Far : HoundLook.Speck).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
         pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Coat, _blood * .98f + MathF.Floor(Math.Clamp(_motion.Dread, 0, 1) * 8), Snow, _seed * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
+        // Gedney's mother has knitted it for him.
+        if (Id == "juno" && far < 60) Knitted.On(scene, _motion, sight.Blend, Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at));
     }
 }

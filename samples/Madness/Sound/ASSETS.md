@@ -10,6 +10,8 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [MAR FUERTE OMAN](https://freesound.org/s/49301/) | domingus |
 | [stone1](https://freesound.org/s/52603/) | novino |
 | [Lion loud](https://freesound.org/s/69570/) | Bidone |
+| [chisel2](https://freesound.org/s/70876/) | spukkin |
+| [chisel3](https://freesound.org/s/70877/) | spukkin |
 | [washcloth](https://freesound.org/s/98155/) | sagetyrtle |
 | [shipcreaks2](https://freesound.org/s/113362/) | deleted\_user\_1371021 |
 | [bicycle pump](https://freesound.org/s/124035/) | Sempoo |
