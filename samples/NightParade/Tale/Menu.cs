@@ -88,7 +88,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         Mix();
         PlayTicks = 0;
         Begin(null);
-        Go(Stage.Title);
+        Go(Stage.Title); if (Show.Menu) _page = Page.Controls;
     }
 
     protected sealed override void OnCommand(PlayerCommand input)

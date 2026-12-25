@@ -52,7 +52,8 @@ internal sealed class Upstairs : Hunt
     private static IEnumerable<Func<bool>> Stair(ProjectGame w)
     {
         // It is there before you, as if it had lived here.
-        int t = 0; w.Facts.Remove("room.door"); w.Dog.Visit(Loft.Foot, Loft.Landing);
+        // Whoever is still far away keeps it at his side, for by night it is the only one who knows the way. See Hounds.Onward.
+        int t = 0; w.Facts.Remove("room.door"); yield return () => Inside(w) || Far(w.Hunter.Feet, Loft.Foot) < 20; w.Dog.Visit(Loft.Foot, Loft.Landing);
         yield return () => Inside(w) || Far(w.Hunter.Feet, Loft.Foot) < 5; w.Dog.Visit(Loft.Landing, Loft.Doorway);
         yield return () => Inside(w) || w.Dog.Visits || ++t > 400; w.Dog.Visit(Loft.Home.On(-.95f, 0, -.95f), Loft.Bowl);
         yield return () => Inside(w);

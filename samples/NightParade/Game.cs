@@ -20,7 +20,8 @@ public sealed partial class ProjectGame : MenuGame
     public override GameProfile Profile { get; } = new("night-parade-hunt", version: 1);
     protected override string[] Controls =>
     [
-        "[move] | Move. [run] runs, [low] goes low and quiet",
+        "[move] | Walk",
+        "[run] [low] | Run, or go low and quiet: held down, or a tap",
         "[fire] | Cut. The way you move is the way you cut. Hold it for a heavy one",
         "[guard] | Guard. In the last moment it turns the blow away",
         "[step] | Step aside",
@@ -88,7 +89,9 @@ public sealed partial class ProjectGame : MenuGame
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
-        Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
+        // Versions before the 25th of December wrote the litter for whoever stopped at the painted page. The first hunt is behind them all the same.
+        var check = saved?["check"] as JsonObject; if ((int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 6.1f);
+        Set(check ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);

@@ -13,6 +13,8 @@ internal static class Show
     public static readonly string? Stage = Environment.GetEnvironmentVariable("NIGHT_STAGE");
     /// <summary>NIGHT_PAD=1 shows the buttons of a controller in every hint, for pictures.</summary>
     public static readonly bool Pad = Environment.GetEnvironmentVariable("NIGHT_PAD") == "1";
+    /// <summary>NIGHT_MENU=1 opens the title at the page with the keys.</summary>
+    public static readonly bool Menu = Environment.GetEnvironmentVariable("NIGHT_MENU") == "1";
     private static readonly Dictionary<string, Action<Canvas>> Things = [];
 
     /// <summary>Put a thing on the turntable at the point (0, 0, 0). It is asked to draw itself in every picture.</summary>
