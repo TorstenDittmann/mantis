@@ -34,7 +34,7 @@ internal static class Planes
     /// <param name="cold">Rime, snow on top, how far the wind has polished it, light of the dials.</param>
     public static ShaderMaterial Skin(Vector4 cold, Vector4 weather) => Stock.Core.Surface("flight_skin").CreateMaterial(new PbrMaterial(Vector4.One, 1, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }).With("cold", cold).With("storm", weather);
     public static ShaderMaterial Glass(Vector4 frost) => Stock.Core.Surface("flight_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { TranslucencyDepth = .1f }, new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None }).With("frost", frost);
-    private static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look); } return mesh; }
+    internal static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look); } return mesh; }
 
     private static readonly Dictionary<PlaneLook, Mesh> Distant = [];
     /// <summary>From here on a plane is drawn with a simple body, in metres.</summary>
@@ -52,7 +52,7 @@ internal static class Planes
     private static IEnumerable<float> Join(Smith smith, PlaneLook look, bool far)
     {
         bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose;
-        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); yield return .1f; Airframe.Nose(smith); Airframe.Frames(smith); yield return .2f; Airframe.Tail(smith); yield return .3f; if (!far) foreach (float part in Airframe.Fittings(smith, Stock.Core.Font("story_text"))) yield return .3f + part * .1f; yield return .4f; if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); yield return .5f; if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); yield return .1f; Airframe.Nose(smith); Airframe.Frames(smith); yield return .2f; Airframe.Tail(smith); yield return .3f; if (!far) foreach (float part in Airframe.Fittings(smith, Stock.Core.Font("story_text"))) yield return .3f + part * .1f; yield return .4f; if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); yield return .5f; if (look != PlaneLook.Flown && !far) { Airframe.Hold(smith, look != PlaneLook.Light, !left ? 1 : !nose ? 2 : 0); yield return .55f; } if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
         Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); if (far) Airframe.Plain(smith, e > 0, (.1f + e * .13f) * MathF.Tau); else Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; yield return .7f + e * .1f; }
     }
     private static (Mesh Body, Mesh Glass) Finished(Smith smith, PlaneLook look)

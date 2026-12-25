@@ -617,5 +617,9 @@
  "c07.nothing": { "how": "very low, awed", "says": "Listen." },
  "c07.nothing.2": { "how": "low, slow", "says": "There's nothing." },
  "c07.nothing.3": { "how": "very low, afraid of it", "says": "No." },
- "c14.ski": { "how": "low, tense, practical", "says": "The left ski is bent. She will pull." }
+ "c14.ski": { "how": "low, tense, practical", "says": "The left ski is bent. She will pull." },
+ "c02.low": { "how": "low, firm, close to his ear, over the wind", "says": "There are two of them on the old bridge. One rope, Dyer." },
+ "c02.thin": { "how": "calling down from far above, alarmed", "says": "That end is thin! Lie down on it!" },
+ "c02.opens": { "how": "shouting down from far above, desperate", "says": "It's opening! Get on the wall!" },
+ "c02.gone": { "how": "very low, quiet, stunned, out of breath", "says": "He's gone." }
 }
