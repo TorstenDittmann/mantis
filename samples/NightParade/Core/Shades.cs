@@ -17,6 +17,10 @@ internal static class Shades
     public const int Plants = 1 << 12;
     /// <summary>Straw, carving and other fine work of many triangles. It casts into the near maps of the sun, but no lamp throws its shadow.</summary>
     public const int Fine = 1 << 13;
+    /// <summary>The ground. A lamp that stands on it would draw many squares of it into its maps, and none of them throws a shadow that one sees.</summary>
+    public const int Soil = 1 << 14;
+    /// <summary>Walls and roof of a house that one sees from some way off. Mirrors show them, and no lamp draws them into its maps.</summary>
+    public const int Walls = 1 << 15;
     /// <summary>What the mirror inside a room shows.</summary>
     public const int Mirrored = LiveReflection.AllLayers & ~(Plants | Fine | Blade.Limbs.Layer);
 
@@ -29,13 +33,16 @@ internal static class Shades
         stands = false; if (Kept.Count > 6000) Kept.Clear(); return Kept[key] = b.Instances;
     }
 
+    /// <summary>The eye is in a room. Lamps in other houses throw no shadows then, since one sees at most their light.</summary>
+    public static bool Indoors;
+
     public static void Choose(Scene scene, Vector3 eye)
     {
         if (scene.SunShadows is not { } maps || scene.Lighting is not { } light) return;
         Span<ShadowCascade> all = stackalloc ShadowCascade[SunShadows.MaxCascades]; var sun = Vector3.Normalize(light.SunExposure.AsVector3());
         int count = SunCascades.Fit(scene.ViewProjection, eye, sun, maps, all); float flat = MathF.Sqrt(sun.X * sun.X + sun.Z * sun.Z) / MathF.Max(sun.Y, .05f);
         // The arms stand so close to your own lantern that they would fill its maps.
-        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Blade.Limbs.Layer) } : l)];
+        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows && Indoors && Vector3.Distance(l.Position, eye) > 12 ? l with { Shadows = false, Range = l.Range * .7f } : l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Soil | Walls | Blade.Limbs.Layer) } : l)];
         for (int i = 0, end = scene.Batches.Count; i < end; i++)
         {
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
@@ -45,18 +52,19 @@ internal static class Shades
             if (house && !stands && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
             if ((b.Passes & RenderPass.Shadow) == 0 || b.Bounds != null || stands || !house && b.ShadowCascades != Batch.AllCascades || b.Instances.Length is 0 or > Most) continue;
             // Cords and fittings lie on cloth and wood that throw the same shadow.
-            if (b.FirstPerson && b.Layers != Blade.Limbs.Layer && b.Id is not ("arm-cord" or "arm-iron") && (b.Id?.StartsWith("arm-") == true || b.Id?.StartsWith("sleeve-") == true))
+            if (b.FirstPerson && b.Layers != Blade.Limbs.Layer && b.Id is not ("arm-cord" or "arm-iron") && (b.Id?.StartsWith("arm-") == true || b.Id?.StartsWith("sleeve-") == true || b.Id is "katana-wrap" or "katana-iron"))
             {
-                // Your arms throw a shadow by the moon, and none by lamps, whose light they catch from close by. So their shadow is a batch of its own.
+                // Your arms and the hilt in them throw a shadow by the moon, and none by lamps, whose light they catch from close by. So their shadow is a batch of its own.
                 scene.Batches.Add(b with { ShadowCascades = 1, Passes = RenderPass.Shadow, Layers = Blade.Limbs.Layer }); scene.Batches[i] = b with { Passes = b.Passes & ~RenderPass.Shadow }; continue;
             }
             if (b.FirstPerson) { scene.Batches[i] = b with { ShadowCascades = 1, Passes = b.Id is "arm-cord" or "arm-iron" or "katana-brass" ? b.Passes & ~RenderPass.Shadow : b.Passes }; continue; }
-            float size = Wide.GetValue(b.Mesh, Measure).Value, last = 0; if (size > 6) continue;
+            // Bones carry a body away from the place that its batch names.
+            var skin = b.Mesh.Skin; var heart = skin == null ? default : (skin.Min + skin.Max) / 2; float size = skin == null ? Wide.GetValue(b.Mesh, Measure).Value : Vector3.Distance(skin.Min, skin.Max) / 2, last = 0; if (size > 6) continue;
             foreach (ref readonly var at in b.Instances.AsSpan())
             {
                 var m = at.Model; float grown = MathF.Sqrt(MathF.Max(m.M11 * m.M11 + m.M12 * m.M12 + m.M13 * m.M13, MathF.Max(m.M21 * m.M21 + m.M22 * m.M22 + m.M23 * m.M23, m.M31 * m.M31 + m.M32 * m.M32 + m.M33 * m.M33))), r = size * grown;
                 // It may stand a little above the ground, and a moving body reaches further than one at rest.
-                last = MathF.Max(last, Vector3.Distance(m.Translation, eye) + 1.4f * r + (2.8f * r + 1) * flat);
+                last = MathF.Max(last, Vector3.Distance(Vector3.Transform(heart, m), eye) + 1.4f * r + (2.8f * r + 1) * flat);
             }
             int reach = 1; while (reach < count && all[reach].Near < last) reach++;
             if (reach < count) scene.Batches[i] = b with { ShadowCascades = b.ShadowCascades & (1 << reach) - 1 };

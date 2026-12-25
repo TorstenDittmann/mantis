@@ -1,5 +1,6 @@
 // The coat of a dog. Vertex color: x how red, y how many black tips, z a number of the lock or the hair.
 //   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
+//   A cat has x 2 for three colors, 3 for bars and 4 for black: then x of the color goes from white to the coat, and y is black.
 vec3 coat(vec3 m, float along, float dice, float deer) {
     vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .150, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
     vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
@@ -8,6 +9,7 @@ vec3 coat(vec3 m, float along, float dice, float deer) {
     return mix(c, tip, smoothstep(.55, .9, along) * step(1. - m.y * .62, dice) * .9);
 }
 void surface(inout Surface s, SurfaceInput i) {
+    float cat = i.instance.x; bool feline = cat > 1.5; if (feline) { i.instance.x = 0.; i.instance.z = 0.; }
 #ifdef MATERIAL_SHELL
     // The height of a shell is in the alpha of the vertex, the shade of a hair in the map.
     float along = clamp(-.5 * log2(max(i.color.a, .0625)) , 0., 1.), tone = s.baseColor.r / max(i.color.r, .001);
@@ -18,6 +20,11 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     float shade = mix(.62, 1., smoothstep(0., .7, along));
     vec3 c = coat(vec3(i.color.xy, i.color.z), along, dice, i.instance.x) * tone * shade;
+    if (feline) {
+        shade = mix(.82, 1., smoothstep(0., .7, along));
+        vec3 warm = cat > 2.5 ? mix(vec3(.30, .205, .120), vec3(.195, .122, .066), along) : mix(vec3(.50, .255, .105), vec3(.46, .165, .040), along), pale = vec3(.57, .54, .49);
+        c = mix(mix(pale, warm, smoothstep(.36, .64, i.color.x + (dice - .5) * .22)), vec3(.0085, .0070, .0068), smoothstep(.36, .64, i.color.y + (dice - .5) * .22)) * tone * shade;
+    }
 #ifdef MATERIAL_SHELL
     // On a shell the third number says how dry and clean the hair is.
     c *= mix(vec3(.30, .25, .22), vec3(1.), clamp(i.color.z, 0., 1.));
@@ -35,4 +42,5 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, vec3(.10, .006, .004), i.instance.z * step(.4, fract(dice * 7.7)) * .8);
     s.baseColor = c; s.roughness = mix(.52, mix(.24, .46, i.instance.x), wet); s.metallic = 0.;
     s.occlusion = mix(.40, 1., smoothstep(0., .7, along));
+    if (feline) s.occlusion = mix(.72, 1., smoothstep(0., .7, along));
 }
