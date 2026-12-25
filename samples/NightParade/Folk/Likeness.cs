@@ -86,7 +86,7 @@ internal sealed class Likeness
     private static readonly ShaderMaterial Hair = Files.Surface("folk_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f) { Hair = new HairShading(Depth: .006f, Backlight: .22f) }, Solid_);
     private static readonly ShaderMaterial Palms = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.38f, .21f, .15f), ScatterDepth = .0030f }, Solid_);
     private static readonly PbrMaterial Lacquer = new(Vector4.One, 0, .28f);
-    private static readonly PbrMaterial Wool = new(Vector4.One, 0, .92f);
+    private static readonly PbrMaterial Wool = new(new Vector4(.58f, .88f, 1, 1), 0, .95f);
     private static readonly PbrMaterial Tooth = new(new(.50f, .40f, .27f, 1), 0, .22f) { Scatter = new(.2f, .16f, .10f), ScatterDepth = .002f };
     private static readonly ShaderMaterial Tongue = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.3f, .16f, .13f), ScatterDepth = .003f }, Solid_).With("tone", new Vector4(.34f, .10f, .085f, 1));
 
