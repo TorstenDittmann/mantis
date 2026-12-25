@@ -98,10 +98,10 @@ internal sealed class Drift
             }
             bool petal = season == Region.White; if (!petal && season != Region.Red || i > (petal ? 460 : 260)) continue;
             p.Y = Around(c * Tall - sink * (petal ? .8f : 1) * time - .16f * MathF.Sin(2 * (time * sway + a * 40)), eye.Y + 2.5f, Tall);
-            float above = p.Y - land; if (above < .04f || above > 15 || Vector3.DistanceSquared(p, eye) < .5f || !canvas.Sees(p, .3f, Wide) || Under(p)) continue;
-            var turn = Matrix4x4.CreateFromYawPitchRoll(a * 6 + time * (.6f + b), 1.0f * MathF.Sin(time * sway + a * 40), 1.2f * MathF.Cos(time * sway * 1.3f + c * 40));
+            float above = p.Y - land; if (above < .04f || above > 15 || Vector3.DistanceSquared(p, eye) < 2.3f || !canvas.Sees(p, .3f, Wide) || Under(p)) continue;
+            var turn = Matrix4x4.CreateFromYawPitchRoll(a * 6 + time * (.6f + b), .45f * MathF.Sin(time * sway + a * 40) + (d > .8f ? 3 * time * (.6f + b) : 0), .5f * MathF.Cos(time * sway * 1.3f + c * 40));
             // It grows out of nothing at the edge of the box, so that none appears.
-            float edge = Easing.Smooth((Wide / 2 - MathF.Max(MathF.Abs(p.X - eye.X), MathF.Abs(p.Z - eye.Z))) / 3) * Easing.Smooth((Tall / 2 - MathF.Abs(p.Y - eye.Y - 2.5f)) / 1.5f), size = (petal ? .028f : .055f) * (.7f + .6f * d) * edge;
+            float edge = Easing.Smooth((Vector3.Distance(p, eye) - 1.5f) / 1.3f) * Easing.Smooth((Wide / 2 - MathF.Max(MathF.Abs(p.X - eye.X), MathF.Abs(p.Z - eye.Z))) / 3) * Easing.Smooth((Tall / 2 - MathF.Abs(p.Y - eye.Y - 2.5f)) / 1.5f), size = (petal ? .016f : .028f) * (.75f + .5f * d) * edge;
             var at2 = new Instance(Matrix4x4.CreateScale(size) * turn * Matrix4x4.CreateTranslation(p), new(petal ? new Vector3(.82f, .62f, .66f) : Vector3.Lerp(new(.55f, .06f, .015f), new(.62f, .26f, .03f), b), 1));
             (petal ? _petals : _leaves).Add(at2);
         }
