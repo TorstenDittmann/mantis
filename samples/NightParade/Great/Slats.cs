@@ -51,7 +51,7 @@ public sealed partial class ProjectGame
             case Nose.Tries:
                 // Past the front, with a fist that knocks on the bars.
                 way = Turn(now, Right(now) * -turn, SmellTicks % 58 < 34 ? .012f : 0);
-                if (SmellTicks % 58 == 40) { Cue("wood", Ape.Hand(true), .5f); Jolt(Hard, .12f); }
+                if (SmellTicks % 58 == 40) { Cue("bar-knock", Ape.Hand(true)); Jolt(Hard, .12f); }
                 if (SmellTicks % 116 == 52) Cue("sniff", Ape.Head, 1.2f);
                 if (SmellTicks >= 232)
                 {
@@ -60,8 +60,8 @@ public sealed partial class ProjectGame
                 }
                 break;
             case Nose.Turns:
-                way = Turn(now, Through, .022f);
-                if (Dot(way, Through) > .9995f && SmellTicks > 40) { On(Nose.Breaks); Cue("wood", Out(Gap) + new Vector3(0, 1, 0), 1.3f); Cue("break", Out(Gap) + new Vector3(0, 1, 0), .7f); Jolt(Hard, .5f); }
+                way = Turn(now, Through, .022f); if (SmellTicks == 12) Cue("bar-grip", Out(Gap) + new Vector3(0, 1, 0));
+                if (Dot(way, Through) > .9995f && SmellTicks > 40) { On(Nose.Breaks); Cue("bar-break", Out(Gap) + new Vector3(0, 1, 0)); Jolt(Hard, .5f); }
                 break;
             case Nose.Breaks:
                 way = Through; if (SmellTicks >= 84) On(Nose.Looks);

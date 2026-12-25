@@ -29,6 +29,10 @@ internal sealed record Layer(string Family, float Volume = 1, float Near = 3, fl
     public float Until { get; init; } = 9999;
     /// <summary>How much of the bed around it goes silent for a moment, so that it stands alone.</summary>
     public float Hush { get; init; }
+    /// <summary>It comes out of the throat of the foe, which has only one: whatever is weaker waits until it is done.</summary>
+    public bool Throat { get; init; }
+    /// <summary>How much of that voice it cuts off for a moment. A blow that lands is heard through the loudest roar.</summary>
+    public float Parts { get; init; }
 }
 
 /// <summary>Which recordings belong to which cue. A cue without a line here plays the family of its own name.</summary>
@@ -41,34 +45,36 @@ internal static class Layers
     static Layers()
     {
         // ---- The litter
-        On("wood", new Layer("bar_knock", .8f, 1.6f, 30), new Layer("bar_give", .7f, 1.2f, 20) { After = .05f }, new Layer("bar_hand", .45f, 1, 12) { After = .16f });
+        On("bar-knock", new Layer("bar_knock", .8f, 1.6f, 30), new Layer("bar_give", .7f, 1.2f, 20) { After = .05f }, new Layer("bar_hand", .45f, 1, 12) { After = .16f });
         On("bar-grip", new Layer("bar_give", .55f, 1.2f, 20), new Layer("bar_hand", .4f, 1, 12));
         On("bar-break", new Layer("bar_snap", 1, 2, 60) { Priority = 4, Hush = .9f }, new Layer("splinters", .5f, 1.5f, 20) { After = .1f });
         On("litter-jerk", new Layer("litter_jerk", 1, 3, 70) { Priority = 4 }, new Layer("sub", .8f, 3, 40) { Priority = 4, Dry = true });
-        On("litter", new Layer("litter_burst", 1, 4, 120) { Priority = 5, Vary = .03f, Hush = 1 }, new Layer("sub", 1, 4, 60) { Priority = 5, Dry = true }, new Layer("splinters", .7f, 2, 40) { After = .22f, Priority = 2 }, new Layer("litter_rain", .6f, 2, 40) { After = .45f, Priority = 2 });
+        On("litter", new Layer("litter_burst", 1, 4, 120) { Priority = 5, Vary = .03f, Hush = 1, Parts = .8f }, new Layer("sub", 1, 4, 60) { Priority = 5, Dry = true }, new Layer("splinters", .7f, 2, 40) { After = .22f, Priority = 2 }, new Layer("litter_rain", .6f, 2, 40) { After = .45f, Priority = 2 });
 
         // ---- The beast: a chest as large as a barrel
-        On("breath", new Layer("ape_breath", .9f, 1.3f, 26) { Priority = 3 });
-        On("sniff", new Layer("ape_sniff", .8f, 1.4f, 22) { Priority = 3 });
-        On("roar", new Layer("ape_roar", 1, 6, 170) { Priority = 4, Hush = .6f });
-        On("scream", new Layer("ape_scream", 1, 7, 190) { Priority = 5, Hush = .8f });
-        On("pain", new Layer("ape_pain", .95f, 5, 90) { Priority = 3 });
-        On("grunt", new Layer("ape_grunt", .9f, 4, 70) { Priority = 3 });
-        On("laugh", new Layer("ape_laugh", .95f, 6, 150) { Priority = 3 });
-        On("whimper", new Layer("ape_whimper", .8f, 4, 60) { Priority = 3 });
+        On("breath", new Layer("ape_breath", .9f, 1.3f, 26) { Throat = true, Priority = 3 });
+        // The dog has the same word for it, and a much smaller nose.
+        On("sniff", new Layer("ape_sniff", .8f, 1.4f, 22) { Priority = 3, Least = 1 }, new Layer("sniff", .5f, 1.2f, 12) { Most = .99f });
+        On("dodge", new Layer("ape_grunt", .6f, 3, 50) { Throat = true }, new Layer("leaves", .8f, 2, 30));
+        On("roar", new Layer("ape_roar", .72f, 6, 170) { Throat = true, Priority = 4, Hush = .6f });
+        On("scream", new Layer("ape_scream", 1, 7, 190) { Throat = true, Priority = 5, Hush = .8f });
+        On("pain", new Layer("ape_pain", .95f, 5, 90) { Throat = true, Priority = 3 });
+        On("grunt", new Layer("ape_grunt", .75f, 4, 70) { Throat = true, Priority = 3 });
+        On("laugh", new Layer("ape_laugh", .95f, 6, 150) { Throat = true, Priority = 3 });
+        On("whimper", new Layer("ape_whimper", .8f, 4, 60) { Throat = true, Priority = 3 });
         On("tread", new Layer("ape_step", .8f, 2.6f, 45), new Layer("leaves", .4f, 1.8f, 26) { After = .02f });
-        On("slam", new Layer("slam_hit", 1, 5, 120) { Priority = 4, Hush = .5f }, new Layer("sub", .85f, 4, 50) { Priority = 4, Dry = true }, new Layer("slam_dirt", .6f, 3, 40) { After = .1f });
-        On("leap", new Layer("ape_grunt", .8f, 4, 70), new Layer("slam_dirt", .5f, 2, 30));
+        On("slam", new Layer("slam_hit", 1, 5, 120) { Priority = 4, Hush = .5f, Parts = .6f }, new Layer("sub", .85f, 4, 50) { Priority = 4, Dry = true }, new Layer("slam_dirt", .6f, 3, 40) { After = .1f });
+        On("leap", new Layer("ape_grunt", .8f, 4, 70) { Throat = true }, new Layer("slam_dirt", .5f, 2, 30));
         On("fall", new Layer("ape_fall", 1, 4, 80) { Priority = 3 }, new Layer("sub", .6f, 3, 40) { Dry = true }, new Layer("leaves", .8f, 2, 30) { After = .06f });
         On("swing", new Layer("arm_swing", .8f, 2.2f, 26) { Priority = 2 });
-        On("bite", new Layer("cut_wet", .8f, 2, 20), new Layer("ape_grunt", .8f, 3, 50));
+        On("bite", new Layer("cut_wet", .8f, 2, 20), new Layer("ape_grunt", .8f, 3, 50) { Throat = true });
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
-        On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5 }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Hush = .45f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
-        On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5 }, new Layer("cut_weight", .8f, 3, 40) { Priority = 5, Dry = true, Hush = 1 }, new Layer("stab_grip", .6f, 1.5f, 16) { After = .2f });
+        On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Hush = .45f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
+        On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Parts = 1 }, new Layer("cut_weight", .8f, 3, 40) { Priority = 5, Dry = true, Hush = 1 }, new Layer("stab_grip", .6f, 1.5f, 16) { After = .2f });
         On("whoosh", new Layer("blade_swing", .6f) { Close = true });
         On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
-        On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
+        On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
@@ -77,16 +83,37 @@ internal static class Layers
 
         // ---- The hunter
         On("foot", new Layer("foot_leaves", .55f) { Close = true, Vary = .1f });
+        On("foot-dirt", new Layer("foot_dirt", .5f) { Close = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f) { Close = true, Vary = .1f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
-        On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50));
+        On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
-        On("bark", new Layer("bark", .9f, 5, 120) { Priority = 2, Dull = 1800 });
-        On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .8f, 3, 40) { Priority = 2 });
+        On("bark", new Layer("bark", .55f, 5, 120) { Priority = 2, Dull = 1800 });
+        On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
         On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", .6f, 1.5f, 14));
         On("whistle", new Layer("whistle", .6f) { Close = true }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
-        On("stone", new Layer("stone", .9f, 3, 60)); On("paper", new Layer("paper", .6f) { Close = true });
+        On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30));
+
+        // ---- The night, see Night
+        On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
+        On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
+        On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
+        On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
+
+        // ---- Stone, fire, paper that means something
+        On("stone", new Layer("stone", .9f, 3, 70) { Priority = 2 }, new Layer("sub", .4f, 3, 30) { Dry = true, Least = 1.2f });
+        On("burn", new Layer("burn", .9f, 3, 50) { Priority = 3 });
+        On("bound", new Layer("bound", 1, 4, 80) { Priority = 4, Hush = .6f }, new Layer("sub", .6f, 3, 40) { Dry = true });
+        On("cut", new Layer("cut_edge", .5f, 2, 20)); On("clash", new Layer("steel_block", .8f, 3, 60) { Priority = 3 });
+
+        // ---- The water, the kappa, and somebody on the mill road
+        On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
+        On("kappa-breath", new Layer("kappa_breath", .8f, 1.6f, 24) { Throat = true }); On("kappa-cry", new Layer("kappa_cry", .9f, 5, 110) { Throat = true, Priority = 3 }); On("kappa-scream", new Layer("kappa_scream", .95f, 5, 130) { Throat = true, Priority = 4, Hush = .4f });
+        On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
+        On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });
+        // It walks on the hour of the night when nothing else walks. One must be able to count its steps.
+        On("geta", new Layer("geta", .95f, 4, 46) { Vary = .035f, Priority = 3, Dull = 3600 }); On("walker-gasp", new Layer("walker_gasp", .8f, 3, 40) { Priority = 3 });
     }
 }

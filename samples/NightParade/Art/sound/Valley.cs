@@ -13,7 +13,7 @@ static class Valley
     public static void Make(Book book)
     {
         var far = new Hall(2.6, 1.9, 2300, 1.1, .06);
-        book.Wide("bed_wind", d => Wide(344975, .5, 19.5, 21, x => x.High(60).Low(2600)).Calm(-26, 2, .2, 1.5).Weave(3), -27, 3);
+        book.Wide("bed_wind", d => Wide(344975, .5, 19.5, 21, x => x.High(150, .5).High(90).Low(3200)).Calm(-30, 3, .08, .9).Weave(3), -27, 3);
         book.Wide("bed_insects", d => new Stereo(27).Add(Wide(353551, 2, 34, 27, x => x.High(1700))).Add(Wide(390285, .2, .9, 24.5, x => x.High(1500)).Weave(2), 0, .8).Weave(4), -31, 4);
         book.Wide("bed_bells", d => Wide(353554, .5, 6.5, 6.2, x => x.High(3000)).Weave(.8), -34, 4);
         book.Takes("owl", 4, (k, d) => k switch { 0 => In(T(454842, .1, 5).High(200), far, .7, 2.4, .4), 1 => In(T(465697, .1, 4).High(200), far, .7, 2.4, .4), 2 => In(T(115607, 1, 5).High(180), far, .7, 2.4, .4), _ => In(T(454842, 5.5, 5).High(200), far, .7, 2.4, .4) }, -24);

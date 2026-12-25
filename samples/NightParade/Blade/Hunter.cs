@@ -261,7 +261,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             _put++; Sword = Strokes.Put(_from, _put); _speed = default;
             if (_put == Strokes.Seeks) game.Cue("steel", Eyes, .4f);
-            if (_put == Strokes.Clicks) game.Cue("wood", Eyes, .3f);
+            if (_put == Strokes.Clicks) game.Cue("click", Eyes, .8f);
             // From here on it is out of sight at the hip.
             if (_put >= Strokes.Clicks + 14) (_put, Sword, Blood) = (-1, Strokes.Low, 0);
             return;

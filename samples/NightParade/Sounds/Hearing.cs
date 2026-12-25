@@ -16,39 +16,44 @@ public sealed partial class ProjectGame
     private readonly Dictionary<string, int> _rested = [];
     private readonly Takes _takes = new();
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
-    private int _ear; private Chapter _heardChapter;
+    private int _ear, _breath, _voiced; private float _parted; private Chapter _heardChapter; private readonly AudioBus _throat;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
     /// <summary>How much of the bed is held back, because something stands alone for a moment. From 0 to 1.</summary>
     internal float Hushed { get; private set; }
+    /// <summary>How much of a cry a blow has just cut off, from 0 to 1.</summary>
+    internal float Parted => _parted;
 
     public ProjectGame()
     {
         _rooms = new(Audio); _night = new(); _drums = new(); Audio.VoiceLimit = 80;
         // The loudest moment passes, and what comes with it makes room.
-        Audio.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 2.4f, Attack = .014f, Release = .2f, Knee = 8 });
-        Audio[AudioGroup.Music] = .8f;
+        Audio.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -8, Ratio = 2.4f, Attack = .014f, Release = .2f, Knee = 8 });
+        _throat = Audio.AddBus("throat", Audio.Bus(_rooms.Bus)); Audio[AudioGroup.Music] = .8f;
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Told.Clear(); (_ear, Hushed) = (0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, Hushed) = (0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
     {
-        var layers = Layers.For(name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
+        var layers = Layers.For(name == "foot" ? _rooms.Sole(this) : name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
         // Your own body sounds in your ears, not in front of you.
         float far = Length(at - Hunter.Eyes), wall = -1;
         foreach (var layer in layers)
         {
             if (strength < layer.Least || strength > layer.Most || far < layer.From || far > layer.Until || far > layer.Far && !layer.Close) continue;
             if (layer.Rest > 0) { if (_rested.TryGetValue(layer.Family, out int last) && _ear - last < layer.Rest * 60) continue; _rested[layer.Family] = _ear; }
+            if (layer.Throat && _ear < _breath && layer.Priority < _voiced) continue;
             if (_takes.Next(layer.Family) is not { } take) { Told.Add($"   {layer.Family} has no recording"); continue; }
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
             float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
+            if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
+            _parted = MathF.Max(_parted, layer.Parts * MathF.Min(1, strength));
             // Something loud and far away is seen before it is heard.
             int late = (int)(layer.After * 60 + (far > 25 ? far / 343 * 60 : 0)); if (late > 0) _later.Add((_ear + late, sound)); else _heard.Add(sound);
         }
@@ -59,6 +64,8 @@ public sealed partial class ProjectGame
     {
         _ear++; Hushed = MathF.Max(0, Hushed - (Hushed > .4f ? .008f : .004f));
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
+        // A cry that a blow has cut off comes back within half a second, from below.
+        _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
         _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));

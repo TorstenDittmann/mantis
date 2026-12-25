@@ -38,6 +38,14 @@ internal sealed class Rooms
         (_verb.RoomSize, _verb.Damping, _verb.Wet, _back.Time, _back.Wet) = (_now.Size, _now.Dull, _now.Wet, MathF.Max(.01f, _now.Late), _now.Back);
     }
 
+    /// <summary>What the sandals of the hunter stand on.</summary>
+    public string Sole(ProjectGame w)
+    {
+        var at = w.Hunter.Feet; if (Ground.Floor(at with { Y = at.Y + .3f }) > Ground.Height(at.X, at.Z) + .12f) return "foot-board";
+        if (Yokai.MillPond.Depth(at, 0) > .05f || Far(at, Valley.Camp) < 200 && Valley.Water(at.X, at.Z) <= 0) return "foot-wet";
+        return w.Here?.Kind is "town" or "village" || Isle.RoadOff(at.X, at.Z) < 2 ? "foot-dirt" : "foot";
+    }
+
     /// <summary>Under a roof with walls on more than one side.</summary>
     private static bool Inside(ProjectGame w)
     {

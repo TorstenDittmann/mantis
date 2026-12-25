@@ -22,8 +22,8 @@ internal sealed class Drums
     public void Loops(ProjectGame w, AudioLoops loops)
     {
         // Both layers always run together, so that they stay on the same beat.
-        if (_low < .002f && _high < .002f) return; float duck = 1 - .5f * w.Hushed;
-        if (Takes.Get("drums_low") is { } a) loops.Add("drums_low", new(a, null, MathF.Max(.001f, .8f * _low * duck), Group: AudioGroup.Music));
-        if (Takes.Get("drums_high") is { } b) loops.Add("drums_high", new(b, null, MathF.Max(.001f, .75f * _high * duck), Group: AudioGroup.Music));
+        if (_low < .002f && _high < .002f) return; float duck = (1 - .5f * w.Hushed) * (1 - .45f * w.Parted);
+        if (Takes.Get("drums_low") is { } a) loops.Add("drums_low", new(a, null, MathF.Max(.001f, .58f * _low * duck), Group: AudioGroup.Music));
+        if (Takes.Get("drums_high") is { } b) loops.Add("drums_high", new(b, null, MathF.Max(.001f, .52f * _high * duck), Group: AudioGroup.Music));
     }
 }

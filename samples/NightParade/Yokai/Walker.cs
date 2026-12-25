@@ -13,7 +13,8 @@ internal enum WalkerMood { None, Behind, Passing, Fled }
 /// </summary>
 internal sealed class Walker
 {
-    private const int Late = 17; private const float Stride = .58f;
+    // Behind you it takes steps as long as yours, so that each falls between two of your own. Only when you stop does one hear that there is one too many.
+    private const int Late = 17; private const float Stride = .58f, Yours = .85f;
     public WalkerMood Mood { get; private set; } public int Ticks { get; private set; }
     public Vector3 Feet, Ahead;
     public readonly record struct Print(Vector3 At, Vector3 Ahead, bool Left);
@@ -56,7 +57,7 @@ internal sealed class Walker
                 // Whoever looks round sees nobody, and hears nobody.
                 bool seen = Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .45f; _gap += moved; float step = 0, want = MathF.Max(2.6f, 6.5f - Ticks / 1200f);
                 if (!seen && late > .004f) step = Math.Clamp(late + (_gap - want) * .004f, 0, .12f); step = MathF.Min(step, MathF.Max(0, _gap - 1.7f)); _gap -= step;
-                var to = Back(_gap); if (step > 0 && Far(to, Feet) > .001f) Ahead = Turn(Ahead, Unit(Flat(to - Feet)), .3f); Feet = to; Walked(w, step, Stride);
+                var to = Back(_gap); if (step > 0 && Far(to, Feet) > .001f) Ahead = Turn(Ahead, Unit(Flat(to - Feet)), .3f); Feet = to; Walked(w, step, Yours);
                 if (Scared(w)) { Flee(w); break; }
                 if (Room && h.Crouched && _still > 45) After(w);
                 if (off > 14 || !Stretch(s) || _gap > 18 || w.Rival != null) { Reset(); _rest = 3600; }
@@ -81,7 +82,7 @@ internal sealed class Walker
         // Wood on a road of earth and stones. It is a light person, and a careful one.
         Clack(w, Mood == WalkerMood.Fled ? 1 : .8f);
     }
-    private void Clack(ProjectGame w, float strength) { bool own = Sounds.Takes.Get("geta") != null; w.Cue(own ? "geta" : "wood", Feet, own ? strength : strength * .35f); }
+    private void Clack(ProjectGame w, float strength) => w.Cue("geta", Feet, strength);
     private void Set(Vector3 at) { _left = !_left; if (Prints.Count < 400) Prints.Add(new(Ground.On(at + Scale(Right(Ahead), _left ? -.10f : .10f)), Ahead, _left)); }
     private void Print2(ProjectGame w) { var h = w.Hunter; Ahead = Unit(Flat(h.Feet - Feet)); Set(Feet); Set(Feet); Clack(w, .9f); }
     private void Along(ProjectGame w, float step, float stride)
@@ -99,7 +100,7 @@ internal sealed class Walker
     private bool Scared(ProjectGame w) { var h = w.Hunter; return h.JustSwung && Far(h.Feet, Feet) < 4.5f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .3f || h.Lamp.Burns > 140 && Far(h.Lamp.At, Feet) < 3.5f; }
     private void Flee(ProjectGame w)
     {
-        _s = On(Feet).S; _way = On(w.Hunter.Feet).S > _s ? -1 : 1; Go(WalkerMood.Fled); w.Cue("whimper", Feet + new Vector3(0, .9f, 0), .7f); Keep(w, "chased", Feet);
+        _s = On(Feet).S; _way = On(w.Hunter.Feet).S > _s ? -1 : 1; Go(WalkerMood.Fled); w.Cue("walker-gasp", Feet + new Vector3(0, .9f, 0), .7f); Keep(w, "chased", Feet);
     }
     private void Gone(ProjectGame w, string how, Vector3 at) { Keep(w, how, at); Reset(); }
     private static void Keep(ProjectGame w, string how, Vector3 at) { w.Facts["walker"] = how; w.Facts["walker.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X:F2},{at.Z:F2}"); }

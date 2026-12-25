@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Hear a stretch of the game without a picture, much faster than it plays: the pilot hunts, and the mixer of the engine writes what a player hears.
-// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|contract:ID|walk:PLACE@HOUR|stand:PLACE@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
+// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|contract:ID|walker:HOW|walk:PLACE@HOUR|stand:PLACE@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
 // --told lists every cue with its second, and those that have no recording. Prepare the assets first.
 #:project ../../Game.csproj
 #:property PublishAot=false
@@ -22,14 +22,22 @@ void Hear(ProjectGame game)
     if (told && game.Tick >= first && game.Tick < last) foreach (string line in game.Told) Console.WriteLine($"{game.Tick / 60.0,7:F2}  {line}");
     // A second before the beginning, so that the beds are there when it starts.
     if (game.Tick < first - 60 || game.Tick >= last) return;
-    if (game.Tick == first) mixer.Capture = WaveRecorder.Create(path, 48000);
+    if (game.Tick >= first) mixer.Capture ??= WaveRecorder.Create(path, 48000);
     player.Advance(game); mixer.Mix(block); if (game.Tick < first) return;
     foreach (float v in block) { power += v * v; worst = Math.Max(worst, Math.Abs(v)); if (Math.Abs(v) > .88f) loud++; }
 }
+// The title waits for a button.
+var begin = new PlayerCommand(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump);
 if (what == "play" || what.StartsWith("contract:")) Pilot.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture), watch: (g, _) => Hear(g), contract: what == "play" ? null : what[9..]);
+else if (what.StartsWith("walker"))
+{
+    // Down the mill road, with somebody behind you. walker:let steps aside, walker:bow bows, walker:chased strikes.
+    string how = what.Contains(':') ? what[7..] : ""; var game = new ProjectGame { Staged = "walker:" + how + "@22" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.WalkerGuide(how);
+    while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
+}
 else
 {
-    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = "place:" + place }; game.Reset();
+    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = "place:" + place }; game.Reset(); game.StepCommand(begin);
     while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }
 }
 mixer.Capture?.Dispose();

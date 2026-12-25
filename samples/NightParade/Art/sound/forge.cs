@@ -11,12 +11,13 @@
 #:include Timber.cs
 #:include Steel.cs
 #:include Valley.cs
+#:include Island.cs
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 string here = Path.GetDirectoryName(Here())!, folder = Path.Combine(here, "made"); if (args.Length == 0) { Console.Error.WriteLine("Name the folder with the recordings."); return 1; }
-Tapes.Folder = args[0]; var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+Tapes.Folder = args[0]; var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 if (args.Length == 1) foreach (string old in Directory.GetFiles(folder, "*.ogg")) if (!book.Lines.ContainsKey(Path.GetFileNameWithoutExtension(old))) File.Delete(old);
 var sounds = new JsonObject(); foreach (string file in new[] { "ogg", "made" }.SelectMany(f => Directory.GetFiles(Path.Combine(here, f), "*.ogg")).OrderBy(Path.GetFileName, StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = $"sound/{Path.GetFileName(Path.GetDirectoryName(file))}/{Path.GetFileName(file)}";
 File.WriteAllText(Path.Combine(here, "..", "recipes", "sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(plain) + "\n");
