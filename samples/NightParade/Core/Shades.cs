@@ -13,15 +13,39 @@ internal static class Shades
     private const int Most = 256;
     private static readonly ConditionalWeakTable<Mesh, StrongBox<float>> Wide = [];
 
+    /// <summary>Plants up to the shoulder. A mirror inside a room leaves them out: it would draw the whole wood six times.</summary>
+    public const int Plants = 1 << 12;
+    /// <summary>Straw, carving and other fine work of many triangles. It casts into the near maps of the sun, but no lamp throws its shadow.</summary>
+    public const int Fine = 1 << 13;
+    /// <summary>What the mirror inside a room shows.</summary>
+    public const int Mirrored = LiveReflection.AllLayers & ~(Plants | Fine | Blade.Limbs.Layer);
+
+    // Whoever draws a house makes a new array for it in every picture. The renderer keeps the shadow of a thing only while it gets the same array again, so it gets the one from before.
+    private static readonly Dictionary<(Mesh, Matrix4x4), Instance[]> Kept = [];
+    private static Instance[] Same(in Batch b, out bool stands)
+    {
+        stands = true; var key = (b.Mesh, b.Instances[0].Model); if (Kept.TryGetValue(key, out var old) && (old == b.Instances || old.AsSpan().SequenceEqual(b.Instances))) return old;
+        // What moves leaves a new entry behind in every picture.
+        stands = false; if (Kept.Count > 6000) Kept.Clear(); return Kept[key] = b.Instances;
+    }
+
     public static void Choose(Scene scene, Vector3 eye)
     {
         if (scene.SunShadows is not { } maps || scene.Lighting is not { } light) return;
         Span<ShadowCascade> all = stackalloc ShadowCascade[SunShadows.MaxCascades]; var sun = Vector3.Normalize(light.SunExposure.AsVector3());
         int count = SunCascades.Fit(scene.ViewProjection, eye, sun, maps, all); float flat = MathF.Sqrt(sun.X * sun.X + sun.Z * sun.Z) / MathF.Max(sun.Y, .05f);
+        // The arms stand so close to your own lantern that they would fill its maps.
+        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Blade.Limbs.Layer) } : l)];
         for (int i = 0; i < scene.Batches.Count; i++)
         {
-            var b = scene.Batches[i]; if ((b.Passes & RenderPass.Shadow) == 0 || b.ShadowCascades != Batch.AllCascades || b.Bounds != null || b.StaticTransforms || b.Instances.Length is 0 or > Most) continue;
-            if (b.FirstPerson) { scene.Batches[i] = b with { ShadowCascades = 1 }; continue; }
+            var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
+            bool house = b.StaticTransforms && b.Id?.StartsWith("home-") == true; bool stands = b.StaticTransforms; if (house && b.InstanceRevision == 0) scene.Batches[i] = b = b with { Instances = Same(b, out stands) };
+            if (b.Layers == 1 && house && (b.ShadowCascades is > 0 and < 4 || !stands) && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { Layers = Fine };
+            // On what is carried, worn lacquer and gold lie on posts and boards that throw the same shadow.
+            if (house && !stands && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
+            if ((b.Passes & RenderPass.Shadow) == 0 || b.Bounds != null || stands || !house && b.ShadowCascades != Batch.AllCascades || b.Instances.Length is 0 or > Most) continue;
+            // Cords and fittings lie on cloth and wood that throw the same shadow.
+            if (b.FirstPerson) { scene.Batches[i] = b with { ShadowCascades = 1, Passes = b.Id is "arm-cord" or "arm-iron" or "katana-brass" ? b.Passes & ~RenderPass.Shadow : b.Passes }; continue; }
             float size = Wide.GetValue(b.Mesh, Measure).Value, last = 0; if (size > 6) continue;
             foreach (ref readonly var at in b.Instances.AsSpan())
             {
@@ -30,7 +54,7 @@ internal static class Shades
                 last = MathF.Max(last, Vector3.Distance(m.Translation, eye) + 1.4f * r + (2.8f * r + 1) * flat);
             }
             int reach = 1; while (reach < count && all[reach].Near < last) reach++;
-            if (reach < count) scene.Batches[i] = b with { ShadowCascades = (1 << reach) - 1 };
+            if (reach < count) scene.Batches[i] = b with { ShadowCascades = b.ShadowCascades & (1 << reach) - 1 };
         }
     }
 

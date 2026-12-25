@@ -79,7 +79,7 @@ internal sealed class Homestead
                     // By night they get used to the fire instead: whoever steps in from the dark sees the room, and not a white hearth.
                     float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
                 }
-                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128));
+                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128) { Layers = Shades.Mirrored }); canvas.Scene.LiveReflectionBudget = 1;
             }
             if (far < 20 && home.Hearth is { } hearth) foreach (var fire in home._fire ??= [new(EffectLibrary.Flames(.17f), 3, home.On(hearth.X, hearth.Y, hearth.Z), 0), new(EffectLibrary.Embers(.16f), 5, home.On(hearth.X, hearth.Y + .04f, hearth.Z), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
             int k = 0; foreach (var (at, light, range, shadows) in home.Lamps) { float t = canvas.Time + k++ * 7.3f, flicker = 1 + (shadows ? .16f : .04f) * (MathF.Sin(t * 9.1f) * .5f + MathF.Sin(t * 23.7f) * .3f + MathF.Sin(t * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(home.On(at.X, at.Y, at.Z), light * flicker, range, shadows) with { Scatter = .3f, Falloff = 1.3f }); }

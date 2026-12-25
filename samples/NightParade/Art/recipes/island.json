@@ -84,6 +84,7 @@
     }
   },
   "globals": {
+    "night": 0,
     "mossy": "color"
   }
 }
