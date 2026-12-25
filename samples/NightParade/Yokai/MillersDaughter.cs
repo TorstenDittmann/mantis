@@ -68,14 +68,15 @@ internal sealed class MillersDaughter : Hunt
 
     private static IEnumerable<Func<bool>> Signs(ProjectGame w)
     {
-        yield return () => w.VoiceTicks < 60;
+        float from = -1; int sat = 0; yield return () => w.VoiceTicks < 60;
         w.Tell("It comes when the light goes.", 260);
         yield return () => w.Fact("mill.dusk") != "" || w.Fact("mill.ink") != "" && w.LineTicks < 20; if (w.Fact("mill.dusk") == "" && w.Fact("mill.name") == "") w.Tell("[scroll] Write down what it is", 240);
         // Whoever sits sees the day go: the shadows turn, the miller closes his shutter, and at dusk the wheel begins, without any water. Whoever gets up has his time back.
         yield return () =>
         {
-            if (w.Fact("mill.dusk") == "") return false; if (Far(w.Hunter.Feet, Seat) > 5) { w.Facts["mill.dusk"] = ""; return false; }
-            float before = w.Hour; w.Hour += w.Hour is > 16.5f ? .0052f : .0135f; if (before < 18.4f && w.Hour >= 18.4f) w.Cue("wood", Door, .8f); return w.Hour >= 20.05f;
+            if (w.Fact("mill.dusk") == "") return false; if (Far(w.Hunter.Feet, Seat) > 5) { w.Facts["mill.dusk"] = ""; from = -1; return false; }
+            // Six seconds, whatever the hour was: slow, then quick, then slow again.
+            float before = w.Hour; if (from < 0) (from, sat) = (w.Hour, 0); w.Hour = Math.Max(w.Hour, Mix(from, 20.06f, Easing.Smooth(++sat / 360f))); if (before < 18.4f && w.Hour >= 18.4f) w.Cue("wood", Door, .8f); return w.Hour >= 20.05f;
         };
     }
 
@@ -104,7 +105,7 @@ internal sealed class MillersDaughter : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); if (n.Slips > 0) n.Slips--; if (n.Kappa is not { } k || n.Girl == default) return; n.GirlBefore = n.Girl;
+        Tale.Frogs.Tick(w); var n = Of(w); if (n.Slips > 0) n.Slips--; if (n.Kappa is not { } k || n.Girl == default) return; n.GirlBefore = n.Girl;
         // As soon as blades are out she runs to the mill.
         var goal = k.Hostile ? Where.At + new Vector3(5.2f, 0, 5.6f) : n.Girl; var way = Flat(goal - n.Girl); if (Length(way) > .4f) { n.GirlAhead = Turn(n.GirlAhead, Unit(way), .2f); n.Girl = Ground.Walk(n.Girl, Scale(n.GirlAhead, 3.2f / 60), .22f); }
     }

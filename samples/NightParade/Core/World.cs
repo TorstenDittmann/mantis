@@ -77,7 +77,7 @@ public sealed partial class ProjectGame
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
-        Tale.Wake.Walk(this); Tale.Upstairs.Evening(this);
+        Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this);
         if (Since % 10 == 0)
         {
             var here = Isle.Places.FirstOrDefault(p => Far(p.At, Hunter.Feet) < p.Radius);
@@ -177,6 +177,8 @@ public sealed partial class ProjectGame
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { Facts["sandals"] = "1"; at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
+            // The way home from the pond at night, by somebody who kept the sandals and fed the otter.
+            case "back": at = Yokai.Walker.At(138); var home = Yokai.Walker.At(134) - at; yaw = Math.Atan2(-home.X, -home.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.mill"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.suzu"]) = ("bound", "Hihi", "settled", "none", "none", "none"); (Facts["sandals"], Facts["otter"], Facts["walker"]) = ("1", "fed", "let"); break;
             case "show": at = default; break;
             // read:LEAF opens the scroll, with a few things in it.
             case "read": at = Isle.Of("momiji").At + new Vector3(30, 0, 60); foreach (string id in new[] { "litter", "den", "ridge", "lanterns", "momiji", "mill" }) Facts["seen." + id] = "1"; (Facts["hunt.ape"], Facts["ape.name"]) = ("bound", "Hihi"); if (words[1] == "1") (Facts["mill.terms"], Facts["asked.genzo"], Facts["asked.tadasuke"], Facts["asked.kichi"], Facts["asked.gonta"]) = ("quiet", "1", "1", "1", "1");  else if (words[1] == "0") { contract = "mill"; (Facts["hunt.mill"], Facts["mill.sign.steps"], Facts["mill.sign.gift"], Facts["mill.sign.wheel"], Facts["mill.name"]) = ("signs", "1", "1", "1", "kappa"); } else if (words[1] != "1") Facts["hunt.mill"] = "settled"; break;

@@ -1,4 +1,6 @@
 using System.Numerics;
+using Mantis.Rendering;
+using Mantis.Core;
 using MantisProject.Homes;
 using MantisProject.Island;
 using static MantisProject.Exact;
@@ -11,7 +13,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal sealed class Kawauso
 {
-    public enum Does { Away, Out, Eats, Seen, Runs, Held }
+    public enum Does { Away, Out, Eats, Seen, Runs, Held, Leads }
     public Does Now { get; private set; }
     /// <summary>From 0 to 1: how far the basket is moved to the hip, so that one sees what is there.</summary>
     public float Hip, HipBefore; public Vector3 Feet, Before, Face = Vector3.UnitZ; public int Ticks, Ends, Still; private int _side = 1; private Vector3 _to;
@@ -37,11 +39,22 @@ internal sealed class Kawauso
                 if (Ticks is 26 or 47) w.Cue("twig", Feet, .3f); if (Ticks > 78) Off(w); break;
             case Does.Seen: Face = Unit(Flat(h.Eyes - Feet)); if (Ticks > 46) Off(w); break;
             case Does.Held: Face = Unit(Flat(h.Eyes - Feet)); if (Ticks > 170) { w.Dog.Leave(); Off(w); } break;
+            case Does.Leads: break;
             case Does.Runs: Move(_to, 5.4f); if (Ticks % 17 == 3) w.Cue("brush", Feet, .25f); if (Ticks > 130 || Far(Feet, _to) < .3f) { _side = -_side; Go(Does.Away); } break;
         }
     }
     private Vector3 Side(Hunter h, float far) => h.Feet - Scale(h.Ahead, 3) + Scale(Right(h.Ahead), _side * far);
     private void Off(ProjectGame w) { var on = Yokai.Walker.On(Feet); var a = Yokai.Walker.At(on.S); var o = Flat(Feet - a); if (o.LengthSquared() < .1f) o = Right(w.Hunter.Ahead) * _side; _to = Ground.On(Feet + Scale(Unit(o - Scale(w.Hunter.Ahead, .5f)), 9)); w.Cue("brush", Feet, .6f); Go(Does.Runs); }
+    /// <summary>At night it comes out of the grass with a light and goes ahead.</summary>
+    public void Light(Vector3 at, Vector3 to) { Feet = Before = Ground.On(at); Face = Unit(Flat(to - Feet)); Go(Does.Leads); }
+    public void Lead(ProjectGame w, Vector3? to, float pace)
+    {
+        Before = Feet; Ticks++; var way = to is { } t ? Flat(t - Feet) : default; if (way.Length() < .05f) { _gait *= .9f; Face = Unit(Face + Scale(Unit(Flat(w.Hunter.Feet - Feet)), .06f)); return; }
+        way = Unit(way); Face = Unit(Face + Scale(way, .14f)); Feet = Ground.On(Feet + Scale(way, pace / 60)); _gait = MathF.Min(1, _gait + .1f); _steps += pace / 60 / .19f; if ((int)_steps != (int)(_steps - pace / 60 / .19f)) w.Cue("foot-wet", Feet, .10f);
+    }
+    /// <summary>The light stays, and it is gone.</summary>
+    public void Go(ProjectGame w) => Off(w);
+    private float _gait, _steps;
     public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .95f)), Feet); w.Cue("yelp", Feet, .35f); w.Speak("“Not me,” it says.", 170); }
 
     // ---------------------------------------------------------------- the picture
@@ -86,7 +99,7 @@ internal sealed class Kawauso
     {
         Body(m, [new(new(.10f, .014f, -.46f), .008f, .007f), new(new(.05f, .022f, -.32f), .020f, .017f), new(new(0, .042f, -.17f), .036f, .032f), new(new(0, .10f, -.055f), .074f, .066f), new(new(0, .20f, -.018f), .088f, .080f), new(new(0, .315f, -.004f), .074f, .068f), new(new(0, .415f, .006f), .060f, .056f), new(new(0, .490f, .008f), .046f, .046f), new(new(0, .535f, .014f), .036f, .038f)], Vector3.UnitZ, 1, 7000, .013f, 801); Head(m, new(0, .553f, .036f), .06f);
         foreach (int s in (int[])[-1, 1]) { Limb(m, new(s * .055f, .10f, .010f), new(s * .078f, .055f, .055f), new(s * .070f, .017f, .095f), .034f, new Vector3(s * .25f, 0, 1)); Limb(m, new(s * .050f, .400f, .022f), new(s * .074f, .325f, .066f), new(s * .027f, .340f, .118f), .021f, Vector3.Normalize(new(-s * .8f, .25f, .5f))); }
-    }, 1), End = new("cucumber-end", (m, _, _) => Watermill.Cucumber(m, .085f, false), 1);
+    }, 1), End = new("cucumber-end", (m, _, _) => Cucumber.Grow(m, .085f, 5, .2f), 1);
     private static House Running(string id, float arch, float reach) => new(id, (m, _, _) =>
     {
         Body(m, [new(new(0, .10f - arch * .3f, -.80f), .008f, .007f), new(new(0, .12f, -.62f), .020f, .018f), new(new(0, .145f, -.44f), .036f, .034f), new(new(0, .165f + arch * .5f, -.31f), .064f, .066f), new(new(0, .180f + arch, -.16f), .070f, .072f), new(new(0, .170f + arch * .5f, 0), .066f, .066f), new(new(0, .165f, .12f), .054f, .054f), new(new(0, .185f, .20f), .042f, .042f), new(new(0, .205f, .245f), .034f, .036f)], -Vector3.UnitY, 1, 7000, .013f, 801); Head(m, new(0, .212f, .275f), 0);
@@ -94,8 +107,24 @@ internal sealed class Kawauso
     }, 1);
     private static readonly House Long = Running("kawauso-long", -.012f, .11f), Round = Running("kawauso-round", .075f, -.10f);
 
+    private static readonly House Stick = new("kawauso-stick", (m, _, _) => { m.Tube(Looks.Bamboo, [new(0, -.10f, -.06f), new(0, .03f, .03f), new(0, .15f, .17f), new(0, .17f, .24f)], t => .0055f - .002f * t, null, 8, null, 0, true); m.Cord(Looks.Hemp, .0016f, new Vector3(0, .17f, .235f), new Vector3(0, .12f, .236f)); }, 1), Small = new("kawauso-lamp", (m, _, _) => Dress.Lantern(m, default, .060f, Looks.Lit, .05f), 1), Rush = new("kawauso-hat", (m, _, _) => Things.Hat(m), 1);
+    /// <summary>Its small light, hanging or put down.</summary>
+    public static void Lamp(Canvas canvas, Vector3 at)
+    {
+        if (!canvas.Sees(at, 1, 110)) return; float glow = Homestead.Glow(canvas), t = canvas.Time + at.Y; Small.Draw(canvas, Matrix4x4.CreateRotationY(t * .3f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, true, 3, glow * 1.3f);
+        // The light hangs a finger below it, or its own paper would keep the light in.
+        canvas.Lights.Add(LocalLight.Point(at - new Vector3(0, .095f, 0), new Vector3(1, .54f, .22f) * .52f * (1 + .06f * MathF.Sin(t * 9) + .04f * MathF.Sin(t * 21)), 13, true) with { Scatter = .22f, Falloff = 1.3f }); canvas.Scene.LocalLights = [.. canvas.Lights]; // The town is drawn after the lights have been handed over.
+    }
+
     public void Draw(Canvas canvas)
     {
+        if (Now == Does.Leads)
+        {
+            // It waddles from one foot to the other, as somebody does who is not used to it.
+            var feet = canvas.Between(Before, Feet); float beat = _steps * MathF.PI, roll = .11f * _gait * MathF.Sin(beat); var set = Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z) + .10f * _gait * MathF.Sin(beat + .6f)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, .022f * _gait * MathF.Abs(MathF.Cos(beat)), 0));
+            Sits.Draw(canvas, set); Rush.Draw(canvas, Matrix4x4.CreateScale(.72f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .10f) * Matrix4x4.CreateTranslation(0, .572f, .020f) * set); var hand = Matrix4x4.CreateRotationY(-.35f) * Matrix4x4.CreateTranslation(-.035f, .345f, .125f) * set; Stick.Draw(canvas, hand);
+            Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin(beat))); return;
+        }
         if (!Shows) return; var at = canvas.Between(Before, Feet); float turn = MathF.Atan2(Face.X, Face.Z); bool up = Now is Does.Eats or Does.Seen or Does.Held;
         if (!up) { float gait = Ticks * (Now == Does.Runs ? .40f : .33f); (MathF.Sin(gait) > 0 ? Long : Round).Draw(canvas, Matrix4x4.CreateRotationX(-.10f * MathF.Cos(gait)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at + new Vector3(0, .05f * MathF.Max(0, MathF.Sin(gait)), 0))); return; }
         float breath = 1 + .012f * MathF.Sin(canvas.Time * (Now == Does.Eats ? 24 : 9)); var place = Matrix4x4.CreateScale(1, breath, 1) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Sits.Draw(canvas, place);
