@@ -113,7 +113,7 @@ internal sealed class Parting : Hunt
     {
         var n = Of(w); var m = coast ? n.Genpachi : n.Tokuji; n.With = m.Id; n.Other(m).Gone |= n.Other(m).S == 0;
         if (m.S < from - 20 || Far(m.Body.Feet, w.Hunter.Feet) > 200) { m.S = Math.Clamp(m.Of(w.Hunter.Feet) + 3, from, to); m.Body.Feet = m.Body.Before = m.Along(m.S); m.Body.Ahead = Unit(Flat(m.Along(m.S + 2) - m.Body.Feet)); }
-        m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Bends = m.Body.Bow = 0; if (coast && m.S > Drops + 40) n.Fall = 1; return m;
+        m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Bends = 0; if (coast && m.S > Drops + 40) n.Fall = 1; return m;
     }
     /// <summary>He stands still and looks at something, for so many ticks.</summary>
     private static Func<bool> Stands(Man m, Func<Vector3> at, int ticks) { m.Goes = false; int t = 0; return () => { m.Body.Goal = null; m.Body.Look = at(); if (++t < ticks) return false; m.Goes = true; return true; }; }
@@ -293,7 +293,7 @@ internal sealed class Parting : Hunt
                 if (holds) { b.Goal = null; b.Look = h.Feet; }
                 else { if (Far(b.Feet, m.Along(m.S)) < 1.4f) {
                         // Together one walks at the pace of whoever is in front. The day goes with the road: whoever sets out in the morning arrives when it gets dark.
-                        float pace = out_ && w.Running == null ? 1.45f : out_ && near < 30 && m.Of(h.Feet) > m.S + 2.5f ? MathF.Max(m.Pace, 3.5f) : out_ ? m.Pace : 1.45f, step = pace / 60; m.S += step; b.Hurry = pace / 1.25f * 1.06f;
+                        float pace = out_ && w.Running == null ? 1.45f : out_ && near < 30 && m.Of(h.Feet) > m.S + 2.5f ? MathF.Max(m.Pace, 3.5f) : out_ ? m.Pace : 1.45f, step = pace / 60; m.S = MathF.Min(m.S + step, m.Long); b.Hurry = pace / 1.25f * 1.06f;
                         if (out_ && w.Running is Parting && w.Hour < Dusk(m)) w.Hour += step * (Dusk(m) - w.Hour) / MathF.Max(20, Arrives(m) - m.S);
                     }
                     if (m == n.Genpachi && n.Ticks - n.Said is > 24 and < 100) b.Hurry *= .55f;
@@ -305,7 +305,8 @@ internal sealed class Parting : Hunt
                 m.Behind = holds && out_ ? m.Behind + 1 : 0; if (m.Behind > 60 * 25 && w.Running is Parting) { w.Facts["roads.left"] = m.Id; w.Finish(Verdict.None); }
             }
             b.Tick(); m.Went += Far(b.Before, b.Feet); if (m.Went > .66f) { m.Went = 0; m.Left = !m.Left; Hounds.Snowed.Of(w).Foot(w, b.Feet, b.Ahead, m.Left, 1.04f); }
-            if (alone ? m.S > Lost || near > 95 : w.Running == null && w.Fact("roads.first") != "" && (near > 60 || m.S > Arrives(m) - 1)) m.Gone = true; if (n.With == "" && (m.S > Lost || near > 95)) m.Gone = true;
+            // Whoever has arrived stays until nobody looks.
+            if (alone ? m.S > Lost || near > 95 : w.Running == null && w.Fact("roads.first") != "" && (near > 60 || m.S >= m.Long - .1f && (near > 25 || near > 3 && Dot(h.Ahead, Unit(Flat(b.Feet - h.Feet))) < .1f))) m.Gone = true; if (n.With == "" && (m.S > Lost || near > 95)) m.Gone = true;
             m.Beside = near < 8 && m.Of(h.Feet) > 20 ? m.Beside + 1 : 0; if (n.With == "" && m.Beside > 100) { n.With = m.Id; if (w.Fact("dog.with") == m.Id) { w.Dog.Lent = null; w.Facts.Remove("dog.with"); w.Dog.Go(Dogs.Heel); } }
         }
     }
