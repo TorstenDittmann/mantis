@@ -6,22 +6,24 @@ namespace MantisProject;
 internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 25 January 1931")
 {
     public override Air Air => new() { SunHeight = 10, SunWay = 70, Wind = new(8, 2), Gusts = .4f, Drift = .5f, Cloud = .5f, Cold = -27 };
-    public override string[] Packs => CampLook.Wide;
+    public override string[] Packs => [.. CampLook.Wide, .. Finds.Packs];
 
-    private static readonly (string Name, Vector3 At, string Text)[] Traces =
-    [
-        ("plane", new(10, 1.5f, 40), "Look at the polished metal"), ("corral", new(34, .8f, 7), "Look at the broken wall"), ("tins", new(-6, .3f, -12), "Pick up a tin"), ("matches", new(-13, .3f, -13), "Pick up the matches"), ("furs", new(2, .4f, -20), "Lift the fur"), ("book", new(-19, .6f, -6), "Read Lake's notes"),
-    ];
     public override Beat[] Beats { get; } =
     [
         new("arrival", new(6, 0, 30), 0, Arrival, "graves.seen"),
-        new("traces", new(4, 0, 20), 0, Look, "graves.traces"),
-        new("mounds", new(-24, 0, -10), 0, Mounds, "graves.mounds"),
-        new("left", new(-30, 0, -28), 2.6f, Left, "graves.left"),
+        new("traces", new(4, 0, 30), 0, Look, "graves.traces"),
+        new("tent", new(-8, 0, -12), 0, Tent, "graves.tent", "graves.stone"),
+        new("mounds", new(-24, 0, -13), 0, Dots, "graves.mounds"),
+        new("left", new(-30, 0, -24), 2.6f, Left, "graves.left"),
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Rough((world, level) => { for (int i = 0; i < 6; i++) { var at = level.On(-40 - i % 3 * 5, -34 - i / 3 * 6); level.Stub(at - new Vector3(1.2f, .5f, 1.2f), at + new Vector3(1.2f, .7f, 1.2f), Stuff.Snow, i); } })];
-    public override void Set(World world) { world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(0, 10), 1)); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); Dead(world); }
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new Mounds()];
+    public override void Set(World world)
+    {
+        world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(-4.4f, 39.2f), 1)).Act("frozen"); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); Dead(world);
+        // What Lake left behind lies where the last night has let it fall.
+        var camp = CampGround.Of(world); camp.Set("lab-a0", CampGround.Cloth.Torn); camp.Taken = true; if (world.Facts.Contains("graves.stone")) Traces.Of(world).Take("stone");
+    }
     // Ten of them, in the lee of the wall for the planes. Five have been covered already. The others are as Ropes found them.
     private static void Dead(World world)
     {
@@ -30,25 +32,92 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         Lay("fowler", .3f, 34.5f, .30f, 3.3f, "stiff-sit"); Lay("watkins", 2.2f, 34.7f, .16f, 2.8f, "stiff-cover"); Lay("moulton", 4.6f, 37.4f, .05f, 2.5f, "stiff-crawl"); Lay("mechanic-2", -1.3f, 36.8f, .04f, 1.9f, "stiff-lie"); Lay("mechanic-3", 6.8f, 40.5f, .06f, 2.2f, "stiff-crawl");
         Person Lay(string who, float x, float z, float deep, float yaw, string act) => ((Person)world.Bring(new Person(who, world.Level.On(x, z) - new Vector3(0, deep, 0), yaw))).Lay(act);
     }
-    private static IEnumerable<Func<bool>> Arrival(World w) { w.Play("grief", .4f); w.Speak(Lines06.Arrival); var tents = w.Level.On(-6, -4); w.Aim("Look for the others", tents); yield return w.Near(tents, 5); w.Speak(Lines06.Dead); yield return w.Hush(); }
+
+    // ---- The camera. A plate can be spoilt, and there is no other for the same thing.
+
+    private static void Plate(World w, string id, string name, Vector3 from, Vector3 on, float size) => w.Level.Add(new("plate-" + id, from, "Photograph it", x => x.Be(new Kodak(name, on, size))) { Hold = .3f, Reach = 3.4f, Grip = "take" });
+
+    private static IEnumerable<Func<bool>> Arrival(World w)
+    {
+        w.Play("grief", .4f); w.Speak(Lines06.Arrival); var tents = w.Level.On(3, 13); w.Aim("Look for the others", tents); yield return w.Near(tents, 5); w.Speak(Lines06.Dead); w.Rest(); yield return w.Hush();
+        // Ropes stands with his back to them.
+        var traces = Traces.Of(w); traces.Offer(w, "salt"); var salt = traces.Spot("salt"); w.Aim("Go to Ropes, behind the wall", handle: "salt", way: [w.Level.On(10, 24), w.Level.On(23.5f, 31.5f), w.Level.On(22.5f, 39), w.Level.On(12, 40.8f), w.Level.On(1, 40.2f)]); yield return w.Done("salt"); yield return w.Hush();
+        var dead = w.Level.On(-6.6f, 36.8f) + new Vector3(0, .3f, 0); Plate(w, "shelter", "the shelter", salt + new Vector3(0, .7f, 0), dead, 5); w.Aim("Photograph them. Somebody has to", handle: "plate-shelter"); yield return w.Done("plate-shelter"); yield return w.Walking(); w.Rest(); yield return w.Hush();
+    }
     private static IEnumerable<Func<bool>> Look(World w)
     {
-        foreach (var (name, at, text) in Traces) w.Level.Add(new(name, w.Level.On(at.X, at.Z) + new Vector3(0, at.Y, 0), text, x => { x.Know($"graves.{name}"); x.Speak(Lines06.At(name)); }) { Hold = .8f, Grip = "touch" });
-        foreach (var (name, _, _) in Traces) { w.Aim("Find out what happened here", handle: name); yield return w.Done(name); } yield return w.Hush();
+        w.Play("grief", .3f); var traces = Traces.Of(w); var left = Traces.Things.ToList(); foreach (string thing in left) traces.Offer(w, thing); traces.Offer(w, "matches"); var danforth = w.Find<Person>("danforth");
+        // Nobody says where to look. Danforth stands before the next thing and does not touch it.
+        while (left.Count > 0)
+        {
+            string next = left.MinBy(t => w.Hero.Flat(traces.Spot(t)))!; var spot = traces.Spot(next); var way = w.Hero.Feet - spot; way.Y = 0; float far = MathF.Max(.1f, Exact.Length(way)); var stands = w.Level.On(spot.X + way.X / far * 1.6f - way.Z / far * 1.1f, spot.Z + way.Z / far * 1.6f + way.X / far * 1.1f);
+            danforth?.Stop(); danforth?.Go(2.4f, stands); danforth?.Face(() => spot); w.Aim("Find out what happened here", handle: next, way: Around(w, spot));
+            yield return () => left.Any(t => w.Level.Handle(t) is { Used: true }); foreach (string found in left.Where(t => w.Level.Handle(t) is { Used: true }).ToArray())
+            {
+                left.Remove(found); yield return w.Walking(); yield return w.Hush(); if (found == "corral") { Plate(w, "corral", "the wall of the dogs", traces.Spot(found) + new Vector3(-.3f, .3f, 0), w.Level.On(Plan.Corral.X - 6.6f, Plan.Corral.Z + 1.2f) + new Vector3(0, .6f, 0), 4.2f); w.Aim("Photograph the wall", handle: "plate-corral"); yield return w.Done("plate-corral"); yield return w.Walking(); }
+                if (found == "tins") { w.Speak(Lines06.Heaps); yield return w.Hush(); Plate(w, "tins", "the tins", traces.Spot(found) + new Vector3(-.3f, .25f, .1f), traces.Spot("tins") + new Vector3(-.30f, 0, -.18f), 1.5f); w.Aim("Photograph the tins", handle: "plate-tins"); yield return w.Done("plate-tins"); yield return w.Walking(); }
+            }
+        }
+        danforth?.Face(null); danforth?.Follow(() => w.Hero.Feet, 3); w.Rest(); yield return w.Hush();
     }
-    private static IEnumerable<Func<bool>> Mounds(World w)
+    // Between the planes and the tents one walks around the walls.
+    private static Vector3[] Around(World w, Vector3 to) => (w.Hero.Feet.Z > 32, to.Z > 36) switch { (true, false) => [w.Level.On(23, 38), w.Level.On(23, 30)], (false, true) => [w.Level.On(23, 31), w.Level.On(22, 40)], _ => [] };
+
+    private static IEnumerable<Func<bool>> Tent(World w)
     {
-        var first = w.Level.On(-40, -32) + new Vector3(0, .7f, 0); w.Speak(Lines06.Mounds); w.Level.Add(new("mound", first, "Open the snow grave") { Hold = 3, Grip = "wipe" }); w.Aim("Look at the mounds behind the camp", handle: "mound"); yield return w.Done("mound"); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Missing); yield return w.Hush();
+        w.Play("dread", .35f); var traces = Traces.Of(w); var door = w.Level.On(Plan.Lab.X, Plan.Lab.Z + 3.4f); var danforth = w.Find<Person>("danforth"); w.Aim("Look into Lake's tent", door); yield return w.Near(door, 1.4f); var day = w.Air; w.Blow(day with { Deep = .5f }, 2.5f);
+        // Nobody else comes in here.
+        danforth?.Stop(); danforth?.Go(1.6f, w.Level.On(Plan.Lab.X + 2.2f, Plan.Lab.Z + 5)); traces.Offer(w, "stone"); traces.Offer(w, "book"); var sheet = traces.Spot("sheet"); w.Level.Add(new("sheet", sheet, "Lift the sheet") { Hold = 1.2f, Reach = 2.4f, Grip = "pull" });
+        w.Aim("Look under the sheet", handle: "sheet"); yield return w.Done("sheet"); w.Rest(); w.Play("wrong", .6f); w.Say("cloth", sheet, default, 1, "hero", "cloth"); int since = 0; yield return () => { traces.Lifted = MathF.Min(1, ++since / 50f); return since > 190; }; w.Say("cloth", sheet, default, .7f, "hero", "cloth"); since = 0; yield return () => { traces.Lifted = MathF.Max(0, 1 - ++since / 34f); return since > 34; };
+        w.Speak(Lines06.Tent); yield return w.Hush(); Plate(w, "table", "Lake's table", traces.Spot("stone") + new Vector3(-.1f, .15f, .25f), traces.Spot("stone") + new Vector3(-.05f, 0, .1f), 1.1f); w.Aim("Look at what they left beside him", handle: "stone"); yield return w.Done("stone"); yield return w.Walking(); traces.Take("stone"); yield return w.Hush();
+        w.Aim("Photograph the table", handle: "plate-table"); yield return w.Done("plate-table"); yield return w.Walking(); w.Blow(day, 4); danforth?.Follow(() => w.Hero.Feet, 3); w.Rest(); yield return w.Hush();
     }
-    // One of the eight never left. It has waited in the wreck of the plane shelter.
+
+    // The stone has a name on it, and so has one of the graves.
+    private static IEnumerable<Func<bool>> Dots(World w)
+    {
+        w.Play("dread", .4f); var mounds = MantisProject.Mounds.Of(w); w.Speak(Lines06.Mounds); var before = w.Level.On(-36.4f, -30); w.Aim("Look behind the camp", before, way: [.. (w.Hero.Flat(w.Level.On(Plan.Lab.X, Plan.Lab.Z)) < 3.4f ? new[] { w.Level.On(Plan.Lab.X, Plan.Lab.Z + 1.7f), w.Level.On(Plan.Lab.X, Plan.Lab.Z + 4.4f) } : []), w.Level.On(-22, -13), w.Level.On(-27.5f, -21)]); yield return w.Near(before, 4); w.Speak(Lines06.Dots); var tried = new HashSet<int>(); int digs = -1; bool found = false;
+        for (int i = 0; i < 6; i++) Offer(i);
+        while (!found)
+        {
+            // The nearest that he has not compared yet. It does not say which one is right.
+            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(MantisProject.Mounds.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
+            if (digs < 0) continue; int grave = digs; digs = -1; w.Rest(); w.Level.Handles.RemoveAll(h => h.Id == $"mound-{grave}"); w.Be(new Dig(mounds.At(grave), share => mounds.Dig(w, grave, share), grave == MantisProject.Mounds.His ? 7 : 5)); OldOne? body = null; yield return () => { if (body == null && w.Role is Dig { Share: > .5f }) body = Rise(grave); return w.Role is Walk; }; body ??= Rise(grave); w.Hero.Feel.Push(new(0, 0, .04f), new(.03f, 0, 0));
+            found = grave == MantisProject.Mounds.His; if (!found) { w.Speak(Lines06.Other); yield return w.Hush(); }
+        }
+        w.Rest(); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Named); yield return w.Hush(); var his = mounds.At(MantisProject.Mounds.His); Plate(w, "grave", "the grave", w.Hero.Feet + new Vector3(0, 1.1f, 0) + Exact.Scale(his - w.Hero.Feet, .3f), his + new Vector3(0, .25f, 0), 1.6f); w.Aim("Photograph the grave", handle: "plate-grave"); yield return w.Done("plate-grave"); yield return w.Walking();
+        w.Rest(); w.Speak(Lines06.Missing); yield return w.Hush();
+
+        // Upright, with the star of the head just above what was the ground.
+        OldOne Rise(int i) => (OldOne)w.Bring(new OldOne($"grave-{i}", mounds.At(i) - new Vector3(0, 1.62f, 0), i * 1.3f).Act("frozen"));
+        void Offer(int i)
+        {
+            var at = mounds.At(i) + new Vector3(0, .55f, 0); w.Level.Add(new($"mound-{i}", at, mounds.Bare(i) ? "Compare it with the stone" : "Wipe the snow off", x =>
+            {
+                if (!mounds.Bare(i)) { mounds.Wipe(x, i); Offer(i); return; } x.Be(new Compare(i, mounds.At(i), (y, same) => { tried.Add(i); if (same) digs = i; else Offer(i); }));
+            }) { Hold = mounds.Bare(i) ? .3f : 1.1f, Reach = 2.9f, Grip = "wipe" });
+        }
+    }
+
+    // One of the eight never left. It has waited in the wrecks, and it is not sure of what it sees.
     private static IEnumerable<Func<bool>> Left(World w)
     {
-        w.Arms.Give(Weapon.Revolver, 24); w.Arms.Give(Weapon.Rifle, 10); w.Blow(w.Air with { Drift = .9f, Snow = .5f, Wind = new(17, 6) }, 20); var plane = w.Level.On(6, 30); w.Speak(Lines06.Noise); w.Aim("Something moves at the planes", plane, way: w.Level.On(4, 4)); yield return w.Near(plane, 9);
-        w.Play("fight", 1); w.Bring(new OldOne("left", w.Level.On(10, 38), 3).Attack(5)); w.Say("piping", w.Level.On(10, 38), default, 2, "left"); yield return w.Won(); w.Play("dread", .4f); w.Speak(Lines06.Killed); yield return w.Hush();
+        w.Arms.Give(Weapon.Revolver, 24); w.Arms.Give(Weapon.Rifle, 10); w.Blow(w.Air with { Drift = .9f, Snow = .5f, Wind = new(17, 6), Gusts = .9f }, 20); w.Play("dread", .7f); var ropes = w.Find<Person>("ropes"); ropes?.Act(null); ropes?.Follow(() => w.Hero.Feet, 4); w.Speak(Lines06.Noise); Vector3 On(float x, float z) => w.Level.On(x, z);
+        w.Say("knock", On(12, 44), default, 1, "left", "far"); var gate = On(23, 34); w.Aim("Something moves at the planes", gate, way: On(12, 8)); yield return w.Near(gate, 14);
+        // First on the wing, against the light, for as long as the gust takes to breathe in.
+        var it = (OldOne)w.Bring(new OldOne("left", On(15.5f, 52.5f), 0).Act("listen")); w.Say("piping", it.Head, default, .8f, it.Id); int since = 0; yield return () => ++since > 200 || w.Hero.Flat(it.Feet) < 13; Gale.Strike(w, it.Feet, .2f, 3.2f); yield return w.After(1.2f); it.Put(On(-1, 77), 0);
+        // A tin rolls out from under the tail of the other one.
+        var second = On(17, 58.5f); w.Aim("Follow it between the planes", second, way: [On(29.6f, 40), On(30, 53)]); yield return w.Near(second, 5); w.Say("knock", On(5, 61), default, .8f, "left", "rings"); it.Put(On(3, 60.5f), 1.4f); it.Act("listen"); w.Say("piping", it.Head, default, .7f, it.Id); since = 0; yield return () => ++since > 130 || w.Hero.Flat(it.Feet) < 9; Gale.Strike(w, it.Feet, .1f, 2.6f); yield return w.After(1); it.Put(On(8, 82), 0);
+        // Then it stands there, closer than it could have come. It holds something out.
+        yield return w.After(1.6f); var ahead = Exact.Direction(w.Hero.Yaw, 0); var here = On(w.Hero.Feet.X + ahead.X * 6.2f, w.Hero.Feet.Z + ahead.Z * 6.2f); if (!w.Level.Sees(w.Hero.Eye, here + new Vector3(0, 1.6f, 0))) here = On(w.Hero.Feet.X - ahead.X * 6.2f, w.Hero.Feet.Z - ahead.Z * 6.2f); it.Put(here, (float)w.Hero.Yaw + MathF.PI); it.Act("examine"); it.Face(() => w.Hero.Feet);
+        w.Rest(); w.Speak(Lines06.Offers); float life = it.Life; int shots = w.Arms.Tally.Fired; since = 0; yield return () => it.Life < life || w.Arms.Tally.Fired != shots || ++since > 60 * 7; bool waited = since > 60 * 7; if (waited) { w.Know("graves.waited"); w.Say("shot", w.Hero.Eye - ahead * 4, it.Head - w.Hero.Eye, 1, "ropes", "rifle"); it.Act("recoil"); yield return w.After(.8f); }
+        // Whoever fired, it does not hold anything out any more.
+        it.Face(null); it.Act(null); it.Attack(5); it.Fight.Duel = true; w.Play("fight", 1); w.Aim("Live"); w.Fray.Glows.Add(On(14, 58)); int gust = w.Tick + 500; yield return () => { if (w.Tick > gust && !it.Dead) { gust = w.Tick + 700; Gale.Strike(w, w.Hero.Feet, 1.5f, 3); } return it.Dead || it.Fight.Beaten; };
+        w.Rest(); w.Play("dread", .4f); w.Speak(waited ? Lines06.Waited : Lines06.Killed); yield return w.Hush(); var lies = it.Feet + new Vector3(0, .5f, 0); Plate(w, "left", "what had waited", lies + new Vector3(0, .5f, 0), lies, 2.4f); w.Aim("The last plate", handle: "plate-left"); yield return w.Done("plate-left"); yield return w.Walking(); w.Rest(); w.Blow(w.Air with { Drift = .6f, Snow = .1f, Wind = new(11, 4), Gusts = .5f }, 15);
     }
     private static IEnumerable<Func<bool>> Report(World w)
     {
-        var set = w.Level.On(-20, -6) + new Vector3(0, 1, 0); w.Level.Stub(set - new Vector3(.5f, 1, .4f), set, Stuff.Wood); w.Level.Add(new("lie", set + new Vector3(-.3f, .1f, 0), "Report a storm", x => { x.Know("graves.lied"); x.Level.Handle("truth")!.Used = true; }) { Grip = "touch" }); w.Level.Add(new("truth", set + new Vector3(.6f, .1f, 0), "Report what you saw", x => { x.Know("graves.honest"); x.Level.Handle("lie")!.Used = true; }) { Grip = "touch" });
-        w.Speak(Lines06.World); w.Aim("Tell the world", handle: "lie"); yield return w.Done("lie"); w.Speak(Lines06.Told); w.Rest(); yield return w.Hush();
+        var set = w.Level.On(-20, -6) + new Vector3(-1.05f, .80f, 0); w.Level.Add(new("lie", set + new Vector3(.12f, .02f, .30f), "Send: it was the wind", x => { x.Know("graves.lied"); x.Level.Handle("truth")!.Used = true; }) { Grip = "touch", Hold = 1 }); w.Level.Add(new("truth", set + new Vector3(.12f, .02f, -.42f), "Send what the plates show", x => { x.Know("graves.honest"); x.Level.Handle("lie")!.Used = true; }) { Grip = "touch", Hold = 1 });
+        w.Play("grief", .5f); w.Speak(Lines06.World); w.Aim("Tell the world", handle: "lie"); yield return w.Done("lie"); w.Speak(Lines06.Told); w.Rest(); yield return w.Hush();
     }
 }
