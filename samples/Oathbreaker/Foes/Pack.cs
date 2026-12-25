@@ -22,6 +22,7 @@ internal sealed class Pack
     private readonly List<(Fighter Who, int Since)> _turns = []; private readonly Dictionary<Fighter, (float Score, int Waits, int Asked)> _asks = []; private int _rest;
     private readonly List<(Noise Sound, float Stirs)> _noises = [], _told = [];
     private readonly Random _luck = new(1476);
+    public Ears Ears { get; } = new();
 
     private Pack(World world) { _world = world; _solids = [.. world.Level.Solids]; }
 
@@ -43,7 +44,7 @@ internal sealed class Pack
 
     private void Listen()
     {
-        _noises.Clear(); _noises.AddRange(_told); _told.Clear(); var hero = _world.Hero;
+        _noises.Clear(); _noises.AddRange(_told); _told.Clear(); Ears.Follow(_world.Facts); var hero = _world.Hero;
         foreach (var cue in _world.Echoes.Concat(_world.Cues))
         {
             float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" or "thud" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "bones" => 3 + 11 * cue.Strength, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };

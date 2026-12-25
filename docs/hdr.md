@@ -46,6 +46,8 @@ host.Renderer.HdrOutput = null;                                         // The s
 | `Brightness` | 1 | 0.25–4 | The brightness of white, such as menu text, as a multiple of the desktop's own white. |
 | `Peak` | null | 1–100 | How many times brighter than white a highlight may get. Null takes what the screen reports, or 4 where it reports nothing. |
 
+A game with a settings menu of its own does not need the host: override [`CommandGame.HdrOutput`](playability.md#keep-menus-responsive-during-pause) with the player's choice, and the host uses the defaults above.
+
 A change takes effect with the next frame, without a restart. The setting can stay on: the host switches when the window reaches a screen that shows HDR, and back when it leaves or the player turns HDR off in the system settings.
 
 For a settings page, read these properties of the host each time the page draws.
