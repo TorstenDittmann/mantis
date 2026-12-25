@@ -39,8 +39,10 @@ internal static class People
 
     /// <summary>Where a conch is that somebody blows: its mouthpiece, with +Z out of the mouth and +Y up. In metres.</summary>
     public static Matrix4x4 Conch(string id) => Known.TryGetValue(id, out var seen) ? Matrix4x4.CreateRotationY(.42f) * Matrix4x4.CreateRotationX(.30f) * Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(seen.Body.Mouth) : Matrix4x4.CreateTranslation(0, -1000, 0);
+    /// <summary>The pole of a boat in the hands of whoever does <see cref="Work.Poles"/>, as a place in the world: its lower end is the middle, and +Z goes up along it. The water answers where it goes in.</summary>
+    public static Matrix4x4 Pole(string id) => Known.TryGetValue(id, out var seen) ? Works.Poled(seen.Body.Beat) * seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
     // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
-    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), _ => (default, 0, .2f) };
+    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Poles => (default, 0, .25f), _ => (default, 0, .2f) };
 
     /// <summary>
     /// The bodies of those who will soon be met, as pieces of work, so that no picture has to wait for them. On a computer they are made beside the game, in a browser one in every few pictures.
@@ -84,7 +86,7 @@ internal static class People
         Vector3? look = null; if (now.Look is { } to) { look = Vector3.Transform(behind ? eyes + now.Ahead * 5 : to, back) / body.Tall; }
         (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Turn += new Vector3(0, -now.Nod, now.Id.StartsWith("genpachi") ? .15f : 0); if (now.Clings > 0 && now.Look is { } sees) body.Press(Vector3.Transform(sees, back) / body.Tall, now.Cheek, canvas.Time);
         if (now.Twist != 0) body.Wring(now.Twist, now.Look is { } wants ? Vector3.Transform(wants, back) / body.Tall : null); body.Takes = now.Takes is { } takes && now.Took > 0 ? Vector3.Transform(takes, back) / body.Tall : null; body.Took = now.Took; body.Lamp = now.Lamp; body.Does = now.Does; body.Beat = now.Beat ?? canvas.Time * pace + seen.Seed * .37f % 1; if (now.Bathes && !now.Sits) { Weight.Of("beside people", canvas.Scene); body.Bathe(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 5.2f + seen.Seed)); Weight.Of("people in the water", canvas.Scene); return true; }
-        Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); if (now.Lamp && !sits) Winter.Lamp(canvas, body.Hand); if (now.Does != Work.None) Works.Draw(canvas, now.Does, body.Tools.Left, body.Tools.Right, body.Place); return true;
+        Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); if (now.Lamp && !sits) Winter.Lamp(canvas, body.Hand); if (now.Does != Work.None) Works.Draw(canvas, now.Does, body.Tools.Left, body.Tools.Right, body.Place, body.Beat); return true;
     }
 
     // Who says what is written on the screen, by the words around it.
