@@ -54,6 +54,8 @@ internal sealed class Air
         here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
         // Around the woman who asks for cold water nothing falls any more, and the sky opens.
         if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
+        // Over the castle in the ice the winter is at home, and there it does not have to blow.
+        if (Pass.Castle.Still(at) is > 0 and var ice) here = Spell.Mix(here, new(.32f, .10f, 0, .05f, 0, new(.14f, -.05f)) { White = 1 }, ice);
         // At the marsh the rain stops, and a deaf man hears it.
         if (Tale.Parting.Falls(w) is > 0 and var falls) here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, falls);
         if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);
