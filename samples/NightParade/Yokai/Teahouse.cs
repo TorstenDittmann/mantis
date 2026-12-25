@@ -34,7 +34,7 @@ internal sealed class Teahouse : Hunt
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Spirit = null; n.Thrown = false; w.Bound = 0; var lamp = w.Hunter.Lamp; lamp.Taken = false; if (lamp.Where != LampAt.Lost) lamp.Take(); }
 
     /// <summary>At night, on the stretch between the mill and Momiji, once the pond is quiet. Never while somebody walks behind you.</summary>
-    public override bool Ready(ProjectGame w) => Air.Dark(w) && w.Walker.Quiet > 2400 && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("walker") != "" && w.Hunter.Lamp.Where != LampAt.Lost && Walker.On(w.Hunter.Feet) is { Off: < 4, S: > 72 and < 150 };
+    public override bool Ready(ProjectGame w) => Air.Dark(w) && w.Walker.Quiet > 2400 && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("walker") != "" && w.Fact("mill.night") != "" && w.Hunter.Lamp.Where != LampAt.Lost && Walker.On(w.Hunter.Feet) is { Off: < 4, S: > 72 and < 150 };
 
     private static IEnumerable<Func<bool>> Road(ProjectGame w)
     {

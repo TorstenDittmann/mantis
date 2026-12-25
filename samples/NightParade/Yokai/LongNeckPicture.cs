@@ -22,7 +22,7 @@ internal sealed class LongNeckPicture
     private static (Vector3 At, float Tendon) Skin_(float a, float y)
     {
         var (s, c) = SinCos(a); float turn = Tau * y / ((Rings - 1) * Gap), side = Abs(a), at = 1.02f + .34f * Sin(turn) + .10f * Sin(3 * turn), tendon = Exp(-Pow((side - at) / .20f, 2)), pipe = Exp(-Pow(a / .34f, 2)), pit = Exp(-Pow((side - at + .42f) / .20f, 2)), nape = Exp(-Pow((side - 2.75f) / .30f, 2));
-        float r = 1 + .13f * tendon + .11f * pipe - .10f * pit + .06f * nape; return (new(s * Wide * r, y, c * Deep * r), tendon);
+        float r = 1 + .21f * tendon + .17f * pipe - .17f * pit + .09f * nape; return (new(s * Wide * r, y, c * Deep * r), tendon);
     }
     private static SkinnedModel Build(int fine)
     {
@@ -60,7 +60,7 @@ internal sealed class LongNeckPicture
             var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .80f + .20f * Smooth(0, .22f, s) - .38f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .26f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .90f + .10f * Smooth(0, .22f, s) - .46f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
                 _bones[k] = new($"n{k}", -1, line[i], turn[i], new Vector3(thin, 1, thin));
             }
             poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold));
@@ -93,7 +93,19 @@ internal static class LongNeckShow
 {
     private static Folk.Likeness? _she;
     /// <summary>The head on the end of the neck. Asleep its eyes are open, and look at nothing.</summary>
-    public static void Head(Canvas c, Matrix4x4 top, bool asleep = false) { _she ??= new(); if (asleep) { _she["eyeBlinkLeft"] = .28f; _she["eyeBlinkRight"] = .34f; _she["jawOpen"] = .10f; _she.Gaze = new(0, .02f); } var rest = Folk.Likeness.Worlds([.. Folk.Likeness.Full.Bones])[Folk.Likeness.Full.FindBone("neck")].Translation; _she.Draw(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * top); }
+    public static void Head(Canvas c, Matrix4x4 top, bool asleep = false, bool sees = false)
+    {
+        _she ??= new();
+        if (asleep)
+        {
+            // The eyes are open and wet, and come after whoever stands there, slowly, like the eyes of somebody who is not sure whether this is still the dream.
+            float dt = Math.Clamp(c.Time - _then, 0, .1f); _then = c.Time; Matrix4x4.Invert(top, out var back); var to = Vector3.Transform(c.Eye, back) - new Vector3(0, .12f, .06f); bool front = sees && to.Z > .15f;
+            var want = front ? new Vector2(Math.Clamp(Atan2(to.X, to.Z), -.42f, .42f), Math.Clamp(Atan2(to.Y, to.Z), -.25f, .25f)) : new(0, -.03f); _gaze = Vector2.Lerp(want, _gaze, Exp(-dt * 1.6f)); _wonder = float.Lerp(front ? 1 : 0, _wonder, Exp(-dt * 1.2f));
+            float wink = Exp(-Pow((c.Time % 5.3f - 4.1f) / .13f, 2)); _she["eyeBlinkLeft"] = MathF.Max(.26f - .26f * _wonder, wink * .95f); _she["eyeBlinkRight"] = MathF.Max(.33f - .33f * _wonder, wink * .95f); _she["jawOpen"] = .07f + .06f * _wonder; _she["browInnerUp"] = .15f + .55f * _wonder; _she["eyeWideLeft"] = _she["eyeWideRight"] = .30f * _wonder; _she.Gaze = _gaze;
+        }
+        var rest = Folk.Likeness.Worlds([.. Folk.Likeness.Full.Bones])[Folk.Likeness.Full.FindBone("neck")].Translation; _she.Draw(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * top);
+    }
+    private static float _then, _wonder; private static Vector2 _gaze;
     public static void Add()
     {
         LongNeck? neck = null; LongNeckPicture? picture = null; int tick = 0;

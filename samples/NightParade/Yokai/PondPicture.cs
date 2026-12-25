@@ -12,7 +12,7 @@ internal sealed class PondPicture
     private static readonly ConditionalWeakTable<ProjectGame, PondPicture> All = [];
     public static PondPicture Of(ProjectGame w) => All.GetValue(w, _ => new());
 
-    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.5f, 1.15f, 1.9f), Scatter = new(.020f, .024f, .010f), Turbidity = 7, Foam = .25f };
+    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.6f, 1.05f, 1.9f), Scatter = new(.008f, .014f, .005f), Turbidity = 7, Foam = 0 };
     private readonly Water _water; private readonly WaterGeometry _drawn; private long _tick = -1; private Vector3 _hunter, _kappa;
     private readonly (Vector2 At, float Turn, float Size, float Tint)[] _leaves;
 
@@ -33,6 +33,9 @@ internal sealed class PondPicture
             if (k is { Here: true }) { Wade(k.Feet, ref _kappa, .22f, .10f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
             _water.Step();
         }
+        // Still water is a mirror of what stands around it: without the trees in it, it would only be a hole full of sky.
+        if (Vector3.Distance(canvas.Eye, MillPond.Middle) < 48 && canvas.Scene.LiveReflections.Count == 0) { canvas.Scene.LiveReflections.Add(Mirror); }
+        var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); canvas.Scene.Batches.Add(new(Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];
         for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = (s.Depth > 0 ? s.Height : MillPond.Level) - (i % 3 == 2 ? .10f * size : 0); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
         canvas.Scene.Batches.Add(new(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])); for (int kind = 0; kind < 3; kind++) { int of = kind; canvas.Scene.Batches.Add(new(Leaves[kind], [.. list.Where((_, i) => i % 3 == of)])); } canvas.Scene.SortTransparent(canvas.Eye);
@@ -51,6 +54,35 @@ internal sealed class PondPicture
         for (int i = 0; i < n; i++) { var (s, c) = SinCos(i * Tau / n); v.Add(new(new(s * wide, 0, c * wide), Vector3.UnitY, Vector4.One, default)); f.AddRange([0, (uint)i + 1, (uint)((i + 1) % n) + 1]); }
         return new([.. v], [.. f]) { Material = new PbrMaterial(new(.030f, .034f, .016f, 1), 0, 1) };
     }
+
+    private static LiveReflection Mirror => field ??= LiveReflection.Floor(MillPond.Middle, new(14, .45f, 14), 1, 512);
+    /// <summary>Where the water has been the mud is dark and shines, and it dries over the width of two hands.</summary>
+    private static Mesh Wet => field ??= Soaked();
+    private static Mesh Soaked()
+    {
+        const int around = 150, rows = 34; const float from = 5.5f, to = 13; var m = MillPond.Middle; var v = new List<Vertex>(); var f = new List<uint>(); float H(float x, float z) => Ground.Height(m.X + x, m.Z + z);
+        for (int j = 0; j <= rows; j++) for (int i = 0; i <= around; i++)
+        {
+            var (s, c) = SinCos(i * Tau / around); float r = from + (to - from) * j / rows, x = s * r, z = c * r, h = H(x, z), over = h - MillPond.Level + .05f * (Noise.Dice(i / 3, j / 2, 61) - .5f), a = over < -.02f ? 1 : 1 - Math.Clamp((over + .02f) / .20f, 0, 1);
+            var n = Vector3.Normalize(new(H(x - .1f, z) - H(x + .1f, z), .2f, H(x, z - .1f) - H(x, z + .1f))); v.Add(new(new(x, h + .014f, z), n, new(1, 1, 1, .88f * a * a * (3 - 2 * a)), new(x, z)));
+        }
+        for (uint j = 0; j < rows; j++) for (uint i = 0; i < around; i++) { uint a = j * (around + 1) + i, b = a + around + 1; f.AddRange([a, b, a + 1, a + 1, b, b + 1]); }
+        return new([.. v], [.. f]) { Material = new PbrMaterial(new(.046f, .034f, .021f, 1), 0, .24f) };
+    }
+    /// <summary>Stones of all sizes lie where the water ends, as somebody once set them, and rushes stand between them.</summary>
+    private static readonly Homes.House Rim = new("pond-rim", (shell, fine, _) =>
+    {
+        var m = MillPond.Middle; Vector3 Edge(float a, float over) { var (s, c) = SinCos(a); float r = 5; while (r < 12 && Ground.Height(m.X + s * r, m.Z + c * r) < MillPond.Level + over) r += .05f; return new(s * r, Ground.Height(m.X + s * r, m.Z + c * r), c * r); } float D(int i, int k) => Noise.Dice(i, k, 63);
+        for (int i = 0; i < 120; i++)
+        {
+            float a = i * Tau / 120 + .04f * D(i, 0); if (MathF.Abs(MathF.IEEERemainder(a - 1.22f, Tau)) < .42f || D(i / 7, 9) < .30f) continue; float size = .10f + .34f * D(i, 1) * D(i, 2); var at = Edge(a, -.07f + .12f * D(i, 3));
+            shell.Stone(Homes.Looks.Field, at + new Vector3(0, size * .10f, 0), new Vector3(size * 1.5f, size * .8f, size * 1.15f), a + D(i, 4) * 3, .55f, new Vector3(.40f, .39f, .35f) * (.7f + .6f * D(i, 5)), 14);
+        }
+        for (int i = 0; i < 26; i++)
+        {
+            float a = 2.5f + 3.6f * D(i, 11); var at = Edge(a, -.16f + .14f * D(i, 12)); for (int k = 0; k < 12; k++) { int q = i * 31 + k; float turn = D(q, 13) * Tau, l = .55f + .75f * D(q, 14); var o = new Vector3(Sin(turn), 0, Cos(turn)); var foot = at + o * (.16f * D(q, 15)); fine.Timber(D(q, 16) > .5f ? Homes.Looks.Straw : Homes.Looks.Green, foot - new Vector3(0, .05f, 0), foot + o * l * .22f + new Vector3(0, l, 0), .007f, .003f, null, null, 0, o * l * -.05f); }
+        }
+    }, 13);
 
     /// <summary>A leaf of a red maple: seven fingers, a little curled at the tips.</summary>
     private static Mesh[] Leaves => field ??= [Maple([.50f, .85f, 1.05f, 1.15f, 1.05f, .85f, .50f], .72f, 0, .42f), Maple([.62f, .98f, 1.2f, 1.02f, .70f], .80f, .22f, .30f), Maple([.42f, .92f, .88f, 1.05f, 1.12f, .60f, .30f], .66f, -.17f, .12f)];

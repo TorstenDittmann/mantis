@@ -9,7 +9,7 @@ float lines(vec2 p, float far) {
 }
 float high(vec2 p, float stretch, float cold, float ring) {
     float goose = noise2(p * vec2(330., 330.)); goose = smoothstep(.62, .90, goose);
-    return .55 * goose * cold - 1.5 * lines(p, 1. - .65 * stretch) + ring + .16 * noise2(p * 900.) + .22 * noise2(p * 210.);
+    return .55 * goose * cold - 1.5 * lines(p, 1. - .45 * stretch) + ring + .16 * noise2(p * 900.) + .22 * noise2(p * 210.);
 }
 void surface(inout Surface s, SurfaceInput i) {
     float a = i.color.x * 6.2831853, along = i.instance.x + i.color.y, total = i.instance.y, stretch = i.instance.z, cold = i.instance.w; vec2 p = vec2(a * .05, along);
@@ -19,11 +19,11 @@ void surface(inout Surface s, SurfaceInput i) {
     float ring = front * pull * .75 * smoothstep(.15, .85, .5 + .5 * sin(along * 370. + 1.2 * noise2(p * 40.)));
     vec3 c = tone.rgb * (.86 + .28 * big) * (.95 + .10 * mid);
     c = mix(c, c * vec3(1.02, .90, .86), front * .3); c = mix(c, tone.rgb * vec3(.93, 1.02, 1.10), .35 * pull); // drawn thin and cold it has less blood
-    float vein = smoothstep(.045, .0, abs(noise2(vec2(p.x * 24., p.y * 5.5) + 2.) - .5)) * (.25 + .5 * pull); c = mix(c, c * vec3(.62, .80, .94), vein * .65);
+    float vein = smoothstep(.045, .0, abs(noise2(vec2(p.x * 24., p.y * 5.5) + 2.) - .5)) * (.35 + .55 * pull); c = mix(c, c * vec3(.50, .72, .86), vein * .9);
     c = mix(c, c * vec3(1.06, .74, .66), .55 * smoothstep(.52, .80, cloud(p * 9. + 11.)) * (1. - .6 * pull));
     vec2 cell = floor(p * 22.), f = fract(p * 22.); float mole = step(.965, hash21(cell)) * smoothstep(.055, .03, length(f - .3 - .4 * vec2(hash21(cell + 3.), hash21(cell + 8.)))); c = mix(c, vec3(.10, .045, .025), mole * .8);
-    float deep = lines(p, 1. - .65 * stretch); c *= mix(vec3(1.), vec3(.80, .62, .55), clamp(deep, 0., 1.) * .55);
-    vec3 n = normalize(i.normal), px = dFdx(i.position), py = dFdy(i.position); float size = max(length(px), length(py)), near = smoothstep(.0030, .0006, size), h = high(p, stretch, cold, ring) * near; vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
-    vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * .00055; s.normal = normalize(abs(det) * n - g);
+    float deep = lines(p, 1. - .45 * stretch); c = mix(c, c * vec3(.74, .60, .56), .6 * clamp(1. - i.color.z, 0., 1.) * smoothstep(1.7, .7, abs(a)) * smoothstep(.0, .5, abs(a) - .2) * (.4 + .6 * pull)); c *= mix(vec3(1.), vec3(.80, .62, .55), clamp(deep, 0., 1.) * .55);
+    vec3 n = normalize(i.normal), px = dFdx(i.position), py = dFdy(i.position); float size = max(length(px), length(py)), near = smoothstep(.0060, .0010, size), h = high(p, stretch, cold, ring) * near; vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
+    vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * .00085; s.normal = normalize(abs(det) * n - g);
     s.baseColor = c; s.metallic = 0.; s.roughness = clamp(.50 + .10 * (mid - .5) - .08 * pull + .1 * clamp(deep, 0., 1.), .3, .8); s.alpha = 1.; s.occlusion = 1. - .35 * clamp(deep, 0., 1.);
 }

@@ -101,7 +101,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         if (_wait > 0) return default;
         _wait = 24;
-        if (game.Chapter == Chapter.Free) return Press(Leaves.Riddle(game) is { Bar: "" } ? Interact : Reload);
+        if (game.Chapter == Chapter.Free) return Leaves.Riddle(game) is not { Bar: "" } ? Press(Reload) : game.Running!.Wants(game) is var name && game.Leafed == Leaves.Names && game.Focus != name ? Press(None, 0, -1) : Press(Interact);
         if (!game.Camped) return Press(Reload);
         int want = wise ? Array.IndexOf(Nature.All, game.Nature) : (Array.IndexOf(Nature.All, game.Nature) + 1) % 4;
         return game.Focus == want ? Press(Interact) : Press(None, 0, -1);

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using MantisProject.Homes;
 using MantisProject.Tale;
 using Town = MantisProject.Tale.Town;
@@ -153,8 +154,11 @@ internal sealed class Otama : Hunt
     public override void Draw(ProjectGame w, Canvas canvas)
     {
         var n = Of(w); if (n.She is { } she) WakePicture.Body(canvas, she, w); if (n.Head is { } head) WakePicture.Body(canvas, head, w); if (n.Neck is not { } neck) return;
-        Counting(canvas); var night = new Vector4(.004f, .004f, .005f, 1); var along = MathF.Atan2(-Out.Z, Out.X); if (n.Goes is not (Goes.In or Goes.Done)) canvas.Box(new(.03f, 1.66f, n.Shut ? .085f : .15f), Gap + new Vector3(0, -.02f, 0), night, along);
-        if (n.Goes is Goes.In or Goes.Done) return; n.Picture.Draw(canvas, neck, .8f); LongNeckShow.Head(canvas, n.Picture.Top, true);
+        // The lamp behind the headman's paper lights what stands before it.
+        Counting(canvas); if (Sleeps(w)) canvas.Lights.Add(LocalLight.Point(Momiji.On(-14.05f, -.35f, 1.35f), new Vector3(1, .60f, .28f) * .10f * (1 + .04f * MathF.Sin(canvas.Time * 9)), 4.5f, true) with { Falloff = 1.4f }); var night = new Vector4(.004f, .004f, .005f, 1); var along = MathF.Atan2(-Out.Z, Out.X); if (n.Goes is not (Goes.In or Goes.Done)) canvas.Box(new(.03f, 1.66f, n.Shut ? .085f : .15f), Gap + new Vector3(0, -.02f, 0), night, along);
+        if (n.Goes is Goes.In or Goes.Done) return; n.Picture.Draw(canvas, neck, .30f); LongNeckShow.Head(canvas, n.Picture.Top, true, n.Goes == Goes.Look);
+        // Paper, planks and a yellow road throw a little of the lamp back into a face.
+        var face = canvas.Between(neck.HeadBefore, neck.Head); canvas.Lights.Add(LocalLight.Point(face + neck.Ahead * 1.05f + new Vector3(0, .25f, 0), new Vector3(1, .66f, .42f) * (Far(face, Momiji.On(-14, 0)) < 7 ? .085f : .022f), 2.6f) with { Falloff = 1.2f, Scatter = 0 });
     }
 
     /// <summary>The headman on his own paper: he sits, and lays one grain of rice after another from the left to the right.</summary>

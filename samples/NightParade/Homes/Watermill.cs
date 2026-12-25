@@ -59,16 +59,29 @@ internal static class Watermill
         for (int i = 0; i < 26; i++) { var p = new Vector3(-.07f + .14f * Dice(i + 130), .60f + .10f * Dice(i + 150), .128f); m.Timber(Looks.Comb, p, p + new Vector3(.05f * (Dice(i + 170) - .5f), .05f * (Dice(i + 190) - .5f), 0), .004f, .004f, Vector3.UnitZ, new(.9f, .78f, .65f), .0002f); }
     }
 
-    /// <summary>What lies round the pond: the stone with cucumbers, the bench, the rack with three papers, a few boards out over the mud, and a small mound.</summary>
+    /// <summary>What lies round the pond: the stone with cucumbers, the bench, a few boards out over the mud, and a small mound.</summary>
     private static void Stones(Maker m, Maker fine)
     {
         Vector3 In(float x, float z, float up = 0) { var p = Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - Spot.On(0, 0, 0); var (s, c) = SinCos(Spot.Turn); return new(p.X * c - p.Z * s, p.Y, p.X * s + p.Z * c); }
-        var gift = In(4.2f, 9.3f); m.Slab(Looks.Granite, gift + new Vector3(0, .10f, 0), new(.95f, .34f, .62f), .4f); for (int i = 0; i < 7; i++) Put(fine, gift + new Vector3(-.33f + i * .105f, .285f, .02f * (Dice(i) - .5f)), .4f + .1f * (Dice(i + 5) - .5f), q => Cucumber(q, .13f + .018f * i, i is 2 or 5)); Put(fine, gift + new Vector3(.0f, .270f, -.20f), .9f, Fish);
+        var gift = In(MillersDaughter.Mound.X, MillersDaughter.Mound.Y); m.Slab(Looks.Granite, gift + new Vector3(0, .10f, 0), new(.95f, .34f, .62f), .4f); for (int i = 0; i < 7; i++) Put(fine, gift + new Vector3(-.33f + i * .105f, .285f, .02f * (Dice(i) - .5f)), .4f + .1f * (Dice(i + 5) - .5f), q => Cucumber(q, .13f + .018f * i, i is 2 or 5)); Put(fine, gift + new Vector3(.0f, .270f, -.20f), .9f, Fish);
         Put(m, In(10.6f, 6.6f), Spot.Turn * 0 + .55f, q => Bench(q, 1.4f, .42f)); var pier = In(6.7f, 5.0f); for (int i = 0; i < 11; i++) { if (i == 8) continue; float t = 7.1f + i * .258f; var c = In(.8f * t, .6f * t); m.Timber(Looks.Damp, new Vector3(c.X - .52f, pier.Y + .26f, c.Z), new Vector3(c.X + .52f, pier.Y + .26f, c.Z), .24f, .04f, Vector3.UnitZ, new Vector3(.95f, .9f, .8f) * (.8f + .35f * Dice(i + 40)), .004f); if (i % 4 == 0) foreach (int s in (int[])[-1, 1]) m.Log(Looks.Damp, new(c.X + s * .44f, pier.Y - .8f, c.Z), new(c.X + s * .44f, pier.Y + .40f, c.Z), .055f, .05f, default, new(.75f, .72f, .64f), .06f, 8); }
         // A brother lies here. Nobody says so.
-        var mound = In(-1.2f, 14.6f); m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau; return mound + new Vector3(Cos(a) * v * .52f, .24f * (1 - v * v) - .05f + .02f * Maker.Wave(Cos(a) * v * 4, Sin(a) * v * 4, 481), Sin(a) * v * .78f); }, 26, 8, Vector3.UnitY, (_, _) => default, (_, _) => new(.8f, .74f, .66f, .8f)); m.Stone(Looks.Field, mound + new Vector3(0, .20f, -.62f), new(.24f, .40f, .18f), .2f, .4f); Put(fine, mound + new Vector3(0, .215f, .05f), 1.2f, q => Cucumber(q, .19f, false));
-        // Three papers on a rail at the way to the house.
-        var a = Isle.Of("mill").At - MillPond.Middle + new Vector3(4.4f, 0, 2.75f); var one = In(a.X, a.Z); var two = In(a.X, a.Z + 2.35f); foreach (var p in (Vector3[])[one, two]) m.Bamboo(Looks.Bamboo, p + new Vector3(0, -.3f, 0), p + new Vector3(0, 1.72f, 0), .026f, null, 9); m.Bamboo(Looks.Bamboo, one + new Vector3(0, 1.62f, 0), two + new Vector3(0, 1.62f, 0), .018f, null, 8);
+        var mound = In(MillersDaughter.Mound.X - 1.1f, MillersDaughter.Mound.Y + 1.2f); Gate(m, In); m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau; return mound + new Vector3(Cos(a) * v * .52f, .24f * (1 - v * v) - .05f + .02f * Maker.Wave(Cos(a) * v * 4, Sin(a) * v * 4, 481), Sin(a) * v * .78f); }, 26, 8, Vector3.UnitY, (_, _) => default, (_, _) => new(.8f, .74f, .66f, .8f)); m.Stone(Looks.Field, mound + new Vector3(0, .20f, -.62f), new(.24f, .40f, .18f), .2f, .4f); Put(fine, mound + new Vector3(0, .215f, .05f), 1.2f, q => Cucumber(q, .19f, false));
+    }
+    /// <summary>
+    /// The gate where the stream should come in: two posts, a board that is pulled up as far as it goes, and behind it a channel of stones without any water. The mud in it has
+    /// dried to plates. So who turned the wheel?
+    /// </summary>
+    private static void Gate(Maker m, Func<float, float, float, Vector3> In)
+    {
+        var o = MillersDaughter.Sluice; var way = Vector2.Normalize(o); var side = new Vector2(-way.Y, way.X); Vector3 P(float along, float across, float up = 0) => In(o.X + way.X * along + side.X * across, o.Y + way.Y * along + side.Y * across, up);
+        foreach (int s in (int[])[-1, 1])
+        {
+            m.Timber(Looks.Damp, P(0, s * .52f, -.35f), P(0, s * .52f, 1.32f), .15f, .15f, null, new(.78f, .74f, .66f), .007f, default, .01f); for (int i = 0; i < 2; i++) m.Timber(Looks.Damp, P(-1.5f, s * .60f, .06f + i * .20f), P(1.7f, s * .60f, .06f + i * .20f), .20f, .045f, Vector3.UnitY, new Vector3(.75f, .72f, .62f) * (.8f + .3f * Dice(i + 700 + s)), .006f);
+            for (int i = 0; i < 15; i++) m.Stone(Looks.Field, P(1.7f + i * .42f, s * (.62f + .16f * Dice(i + 710 + s * 20)), .02f), new Vector3(.44f, .30f, .36f) * (.6f + .7f * Dice(i + 730 + s * 20)), i * 2.1f, .7f, new Vector3(.62f, .60f, .54f) * (.7f + .5f * Dice(i + 750)), 12);
+        }
+        m.Timber(Looks.Cedar, P(0, -.72f, 1.26f), P(0, .72f, 1.26f), .13f, .12f, null, new(.72f, .66f, .58f), .006f); for (int i = 0; i < 2; i++) m.Timber(Looks.Grime, P(.05f, -.45f, .82f + i * .19f), P(.05f, .45f, .82f + i * .19f), .045f, .185f, null, new Vector3(1.6f, 1.5f, 1.25f) * (.8f + .3f * Dice(i + 760)), .005f); m.Timber(Looks.Floor, P(.09f, 0, .75f), P(.09f, 0, 1.72f), .08f, .045f, null, new(1.1f, .95f, .8f), .003f);
+        for (int i = 0; i < 90; i++) { float a = -1.6f + 9.4f * Dice(i + 800), c = -.46f + .92f * Dice(i + 900), size = .10f + .13f * Dice(i + 1000); m.Slab(Looks.Loam, P(a, c, .012f + .012f * Dice(i + 1100)), new(size * 1.3f, .022f, size), Dice(i + 1200) * 3, new Vector3(1.25f, 1.16f, 1.0f) * (.75f + .4f * Dice(i + 1300)), 3.2f); }
     }
     /// <summary>At the wall of the hut: the old millstone, bales that nobody has fetched, and what one needs for flour. Rushes stand on the far side of the pond.</summary>
     private static float Low(float x, float z) { var p = Spot.On(x, 0, z); return Ground.Height(p.X, p.Z) - Spot.On(0, 0, 0).Y; }
@@ -115,8 +128,6 @@ internal static class Watermill
         }
     }, 4);
 
-    /// <summary>The three names for what lives in the pond, one on each paper.</summary>
-    private static readonly House[] Papers = [.. ((string[])["カッパ", "カワウソ", "スイコ"]).Select((word, i) => new House("mill-paper-" + i, (shell, _, _) => { shell.Sheet(Looks.Sheet, (u, v) => new((u - .5f) * .16f, .22f - v * .47f, .02f * v * v + .006f * Sin(u * 5 + i)), 5, 12, Vector3.UnitZ, (u, v) => new(u * .16f, v * .47f), (_, v) => new(new Vector3(.98f, .90f, .72f) * (1 - .15f * v), 1)); float s = MathF.Min(.105f, .40f / word.Length); Brushed.Write(shell, word, new(-s / 2, .19f, .014f), new(s, 0, 0), new(0, -s, .001f), .13f); /* The ink has gone through. */ Brushed.Write(shell, word, new(-s / 2, .19f, -.006f), new(s, 0, 0), new(0, -s, .001f), .10f); shell.Cord(Looks.Rope, .003f, new Vector3(-.05f, .22f, 0), new Vector3(0, .29f, 0), new Vector3(.05f, .22f, 0)); }, 1))];
 
     public static void Solids(Plan plan)
     {
@@ -131,6 +142,5 @@ internal static class Watermill
         bool turns = how == "settled" || how is not ("killed" or "bound") && Air.Dark(game) && game.Foes.All(f => f is not Kappa { Second: true }); float angle = turns ? canvas.Time * .42f : .19f; if (how == "settled") Water.Draw(canvas, at); Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(Trough, Axle, 0) * at, RenderPass.Both, true);
         if (how == "bound") Lock.Draw(canvas, Matrix4x4.CreateTranslation(HutX + Townhouse.Ken * .5f - .02f, 1.02f + HutY, HutZ + Hut.Z + .06f) * at); if (far > 60 || how != "signs") return;
         Prints.Draw(canvas, Matrix4x4.CreateTranslation(MillPond.Middle));
-        for (int i = 0; i < 3; i++) if (game.Fact("mill.name") != ((string[])["kappa", "kawauso", "suiko"])[i]) Papers[i].Draw(canvas, Matrix4x4.CreateRotationX(.05f * Sin(canvas.Time * 1.2f + i)) * Matrix4x4.CreateRotationY(PI / 2) * Matrix4x4.CreateTranslation(Ground.On(Isle.Of("mill").At + new Vector3(4.4f, 0, 3.2f + i * .75f), 1.32f)));
     }
 }

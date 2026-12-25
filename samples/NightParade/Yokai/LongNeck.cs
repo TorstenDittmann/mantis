@@ -10,7 +10,7 @@ namespace MantisProject.Yokai;
 internal sealed class LongNeck
 {
     /// <summary>The distance between two points, and the lowest height above the ground.</summary>
-    public const float Step = .16f, Low = .9f;
+    public const float Step = .16f, Low = .55f;
     private readonly List<Vector3> _line = []; private List<Vector3> _before = [];
     /// <summary>From the collar to the last whole step before the head.</summary>
     public IReadOnlyList<Vector3> Line => _line; public IReadOnlyList<Vector3> Before => _before;
@@ -43,7 +43,7 @@ internal sealed class LongNeck
         // The first three points stand in the collar. The others draw together, sag, and keep off the ground.
         for (int i = 3; i < _line.Count; i++)
         {
-            var next = i + 1 < _line.Count ? _line[i + 1] : Head; var middle = Scale(_line[i - 1] + next, .5f); var p = Mix(_line[i], middle, .10f); p.Y -= .0011f; float slow = SinCos(_tick * .011 + i * .21).Sin; p += Scale(Unit(Cross(next - _line[i - 1], new(0, 1, 0))), .0010f * slow);
+            var next = i + 1 < _line.Count ? _line[i + 1] : Head; var middle = Scale(_line[i - 1] + next, .5f); var p = Mix(_line[i], middle, .10f); p.Y -= .0034f; float slow = SinCos(_tick * .011 + i * .21).Sin; p += Scale(Unit(Cross(next - _line[i - 1], new(0, 1, 0))), .0010f * slow);
             float floor = Ground.Height(p.X, p.Z) + Low; if (p.Y < floor) p.Y = Mix(p.Y, floor, .25f); _line[i] = p;
         }
         for (int i = Gulps.Count - 1; i >= 0; i--) { Gulps[i] += 1.9f / 60; if (Gulps[i] > Long) Gulps.RemoveAt(i); }

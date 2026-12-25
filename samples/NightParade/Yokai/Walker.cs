@@ -45,7 +45,9 @@ internal sealed class Walker
 
     public void Tick(ProjectGame w)
     {
-        var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore); if (moved > 2) { Reset(); return; }
+        var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore);
+        // The first night after the pond belongs to the one behind you. The lamp waits for the second.
+        if (!Air.Dark(w) && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("mill.night") == "") w.Facts["mill.night"] = "over"; if (moved > 2) { Reset(); return; }
         Quiet = Here ? 0 : Quiet + 1; if (_rest > 0) _rest--; if (Mood == WalkerMood.None && (w.Fact("walker") != "" || !Air.Dark(w) || w.Rival != null || w.Running != null || _rest > 0)) { _walked = 0; return; }
         Ticks++; float late = _pace[_tick % Late]; _pace[_tick++ % Late] = moved; _still = moved < .004f ? _still + 1 : 0;
         if (_trail.Count == 0 || Far(_trail[^1], h.Feet) > .25f) { _trail.Add(h.Feet); if (_trail.Count > 100) _trail.RemoveAt(0); }
@@ -62,7 +64,7 @@ internal sealed class Walker
                 var to = Back(_gap); if (step > 0 && Far(to, Feet) > .001f) Ahead = Turn(Ahead, Unit(Flat(to - Feet)), .3f); Feet = to; Walked(w, step, Yours);
                 if (Scared(w)) { Flee(w); break; }
                 if (Room && h.Crouched && _still > 45) After(w);
-                if (off > 14 || !Stretch(s) || _gap > 18 || w.Rival != null) { Reset(); _rest = 3600; }
+                if (off > 14 || !Stretch(s) || _gap > 18 || w.Rival != null) { Reset(); _rest = 300; }
                 break;
             case WalkerMood.Passing:
                 if (Scared(w)) { Flee(w); break; }
