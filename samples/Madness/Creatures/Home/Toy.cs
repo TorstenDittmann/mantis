@@ -38,7 +38,7 @@ internal sealed class Toy(Vector3 foot) : Place
         if (_held) { var before = hero.Eye + Scale(hero.Forward, .98f) - new Vector3(0, .24f, 0); _at = Exact.Lerp(_at, before, .10f); _turn += .012f; _lean += (.45f - _lean) * .05f; return; }
         _at = Exact.Lerp(_at, Seat, .16f); if (_spun < 0 || _spun >= Turns) return; _spun++;
         // It sleeps upright, then it begins to swing, and at last it lies down on one wing.
-        float left = 1 - _spun / (float)Turns; _turn += .012f + .46f * MathF.Min(1, left * 1.6f); _lean = left > .28f ? _lean * .93f : MathF.Min(1, _lean + .004f + .010f * (1 - left / .28f));
+        float left = 1 - _spun / (float)Turns; _turn += .012f + .46f * MathF.Min(1, left * 1.6f); _lean = left > .38f ? _lean * .93f : MathF.Min(1, _lean + .003f + .007f * (1 - left / .38f));
     }
 
     private static Mesh Round((float R, float Y, float Edge)[] line, float twist, ShaderMaterial look, int seed)
