@@ -20,6 +20,7 @@
     <!-- The tools in Art/ look inside the game. A tool's assembly has the name of its file. -->
     <InternalsVisibleTo Include="flock" />
     <InternalsVisibleTo Include="play" />
+    <InternalsVisibleTo Include="between" />
     <InternalsVisibleTo Include="duel" />
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="minds" />
