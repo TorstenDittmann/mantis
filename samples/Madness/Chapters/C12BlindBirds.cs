@@ -12,8 +12,12 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
     public static readonly Vector3 Vault = new(0, -8, -58), Mouth = new(0, -8, -73), Polished = new(0, -20, -165);
     public override Beat[] Beats { get; } = [new("bird", new(0, 0, 0), 0, Bird, "birds.met"), new("vault", new(0, -8, -46), 0, Rotunda, "birds.vault"), new("tunnel", Mouth + new Vector3(0, -.5f, -6), 0, Tunnel, "birds.polished"), new("near", Polished + new Vector3(0, 0, 9), 0, Near, "birds.near")];
     public override Place[] Places() => [new DeepWay(), new Menagerie("bird"), new Finds(new Finds.Left(Laid.Stone, new(-2.7f, -3.5f, -24.4f), .5f)), new Papers(new Papers.Left(Paper.Names, new(-2.7f, -3.5f + Finds.High, -24.4f), 1.3f))];
+    private Harken _harken = new(); private float _glow;
+    /// <summary>Something that shines goes by at the end of the tunnel: from 1, when it comes, to 0, when it is gone.</summary>
+    public float Glow => _glow;
     public override void Set(World world)
     {
+        (_harken, _glow) = (new(), 0);
         world.Arms.Give(Weapon.Revolver, 30); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 6); world.Arms.Give(Weapon.Dynamite, 3); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.2f, .5f, 1.4f)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true;
         world.Bring(new Penguin("bird-0", world.Level.Floor(new(1, -3, -24)), 3, true)); ((Flock)world.Bring(new Flock("flock", world.Level.Floor(Vault + new Vector3(0, .5f, 1)), 16))).Gather(world); ((Flock)world.Bring(new Flock("cave", world.Level.Floor(Polished + new Vector3(0, .5f, 1.4f)), 13))).Gather(world);
     }
@@ -21,14 +25,40 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
     {
         w.Play("dread", .3f); yield return w.After(2); w.Say("squawk", new(1, -3, -24), default, 1, "bird-0"); w.Speak(Lines12.Sound); var bird = w.Find<Penguin>("bird-0")!; w.Aim("Go toward the sound", bird.Feet); yield return w.Beside(bird, 4); w.Speak(Lines12.Penguin); bird.Go(.8f, w.Level.Floor(new(0, -8, -50))); w.Aim("Follow the bird", Vault + new Vector3(0, 0, 11)); yield return w.Near(Vault + new Vector3(0, 0, 11), 3);
     }
-    private static IEnumerable<Func<bool>> Rotunda(World w) { w.Speak(Lines12.Vault, Lines12.Warm); w.Aim("Find the mouth of the great tunnel", Mouth); yield return w.Near(Mouth, 3); w.Play("dread", .6f); }
-    private static IEnumerable<Func<bool>> Tunnel(World w) { w.Speak(Lines12.Floor); w.Aim("Follow the tunnel down", Polished + new Vector3(0, 0, 9), way: Cavern.Walk(Mouth.Z, Cavern.End)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush(); }
+    // They stand in the warm air before the mouth, so close that nobody gets by. They give way to him who comes slowly, and they hear it before he does.
+    private static IEnumerable<Func<bool>> Rotunda(World w)
+    {
+        var me = (BlindBirds)w.Chapter; var flock = w.Find<Flock>("flock")!; flock.Home = Mouth + new Vector3(0, 0, 3.4f); w.Speak(Lines12.Vault, Lines12.Warm); w.Aim("Go down through the great mouth", Mouth + new Vector3(0, 0, 8)); yield return w.Near(Mouth + new Vector3(0, 0, 8), 2);
+        for (int i = 0; i < 2; i++)
+        {
+            flock.Dread = Mouth + new Vector3(0, -2, -24); if (i == 0) w.Speak(Lines12.Birds); me._harken.Begin(w, Mouth + new Vector3(0, -2, -40), i == 0 ? 6 : 5); yield return () => me._harken.Over(w); flock.Dread = null; yield return () => !flock.Hushed;
+            var next = Mouth + new Vector3(0, 0, i == 0 ? 3.2f : -3); w.Aim("Go slowly through the birds", next); yield return () => w.Hero.Feet.Z < next.Z + 1.5f;
+        }
+    }
+    // One of them goes down before them. It walks as long as there is nothing to hear.
+    private static IEnumerable<Func<bool>> Tunnel(World w)
+    {
+        var me = (BlindBirds)w.Chapter; var bird = w.Find<Penguin>("bird-0")!; bird.Put(w.Level.Floor(Cavern.Way(Mouth.Z - 13) + new Vector3(0, .5f, 0)), 0); w.Speak(Lines12.Floor); float[] stops = [Mouth.Z - 27, Mouth.Z - 48, Cavern.End + 13]; float from = Mouth.Z - 13;
+        for (int i = 0; i < 3; i++)
+        {
+            foreach (var step in Cavern.Walk(from, stops[i]))
+            {
+                // It waits for them, as far ahead as their light reaches.
+                w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 0, 3.5f)); yield return () => w.Hero.Feet.Z - bird.Feet.Z < 9; bird.Act(null).Go(1.75f, w.Level.Floor(step + new Vector3(0, .5f, 0)));
+                yield return () => { w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 0, 3.5f)); return bird.Arrived; };
+            }
+            from = stops[i]; bird.Stop(); bird.Hark = Cavern.Way(Cavern.End); bird.Act("fear"); if (i == 2) w.Speak(Lines12.Bird); me._harken.Begin(w, Cavern.Way(Cavern.End - 1), 5 + i, i == 2);
+            if (i == 2) me._glow = 1; yield return () => { if (me._glow > 0) me._glow = MathF.Max(0, me._glow - 1 / 420f); return me._harken.Over(w); }; bird.Hark = null; bird.Act("call"); w.Say("squawk", bird.Head, default, .7f, bird.Id); yield return w.After(1);
+        }
+        me._glow = 0; if (!w.Hero.Lit) w.Hero.Lit = true; bird.Act(null).Go(2.2f, w.Level.Floor(Polished + new Vector3(-6, .5f, 5))); w.Aim("Follow it into the cave", Polished + new Vector3(0, 0, 9)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
+    }
     private static IEnumerable<Func<bool>> Near(World w)
     {
         // The birds in the cave talk, and stop. Whoever stands among them without a light and without a step is one of them. It passes at arm's length and listens.
-        var flock = w.Find<Flock>("cave")!; var from = Polished + new Vector3(24, 0, -4); flock.Dread = from; w.Speak(Lines12.Quiet, Lines12.Smell); var friend = w.Find<Person>("danforth")!;
-        w.Level.Add(new("among", flock.Home + new Vector3(0, 1.3f, 0), "Stand among them, and put out the light", x => x.Hero.Lit = false) { Hold = .4f, Reach = 2.4f }); w.Aim("Hide among the birds, and put out the light", handle: "among"); int since = w.Tick; yield return () => w.Done("among")() || w.Tick - since > 60 * 16;
-        friend.Lit = false; w.Rest(); w.Blow(w.Air with { Dark = 1 }, 5); w.Play("shoggoth", .8f); var it = (Shoggoth)w.Bring(new Shoggoth("it", from)); it.Eyes = 1; it.Act("search").Go(2.6f, Polished + new Vector3(1.5f, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); int sure = 0;
+        // Whoever was heard on the way down has less time, and it is surer of him.
+        var me = (BlindBirds)w.Chapter; var flock = w.Find<Flock>("cave")!; var from = Polished + new Vector3(24, 0, -4); flock.Dread = from; w.Speak(Lines12.Quiet, Lines12.Smell); var friend = w.Find<Person>("danforth")!;
+        w.Level.Add(new("among", flock.Home + new Vector3(0, 1.3f, 0), "Stand among them, and put out the light", x => x.Hero.Lit = false) { Hold = .4f, Reach = 2.4f }); w.Aim("Hide among the birds, and put out the light", handle: "among"); int since = w.Tick; yield return () => w.Done("among")() || w.Tick - since > 60 * (me._harken.Heard > 1 ? 9 : 16);
+        friend.Lit = false; w.Rest(); w.Blow(w.Air with { Dark = 1 }, 5); w.Play("shoggoth", .8f); var it = (Shoggoth)w.Bring(new Shoggoth("it", from)); it.Eyes = 1; it.Act("search").Go(2.6f, Polished + new Vector3(1.5f, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); int sure = Math.Min(2, me._harken.Heard) * 25;
         bool Hears() { bool finds = Exact.Length(it.Feet - w.Hero.Feet) < (w.Hero.Lit ? 20 : 11) && (w.Hero.Lit || w.Hero.Speed > .9f || w.Hero.Noise > 4 || flock.Cover < .1f || flock.Angry); sure = Math.Clamp(sure + (finds ? 2 : -1), 0, 200); it.Act(sure > 60 ? "hunt" : "search"); if (sure > 130 && w.Role is not Taken) w.Be(new Taken(it)); return sure < 60; }
         // It stops before them for six seconds.
         yield return () => Hears() && it.Arrived; w.Say("piping", it.Feet, default, .6f, "it"); int stood = w.Tick; yield return () => Hears() && w.Tick - stood > 60 * 6; it.Go(2.6f, Polished + new Vector3(-24, 0, -4)); yield return () => Hears() && it.Arrived;
