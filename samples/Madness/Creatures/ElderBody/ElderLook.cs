@@ -9,9 +9,13 @@ namespace MantisProject;
 internal static class ElderLook
 {
     private static SkinnedModel? _near, _far; private static readonly Mesh Table = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.20f, .13f, .08f, 1), 0, .7f) };
-    public static ShaderMaterial Flesh => field ??= Stock.Core.Surface("creatures_elder").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Scatter = new(.30f, .16f, .12f), ScatterDepth = .012f, Translucency = new(.3f) }, new MaterialState { Blend = MaterialBlend.Opaque }).With("hide", Skins["hide"].Normal!).With("hidedata", Skins["hide"].MetallicRoughness!);
+    // The pictures leave with the chapter, so the material must not outlive them.
+    public static ShaderMaterial Flesh { get { if (_flesh == null) { var hide = Hide; _flesh = Stock.Core.Surface("creatures_elder").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Scatter = new(.30f, .16f, .12f), ScatterDepth = .012f, Translucency = new(.3f) }, new MaterialState { Blend = MaterialBlend.Opaque }).With("hide", hide.Normal!).With("hidedata", hide.MetallicRoughness!); Stock.Passing(() => _flesh = null); } return _flesh; } }
+    private static ShaderMaterial? _flesh;
     /// <summary>The pictures of Art/creatures/skins.gltf.</summary>
-    private static readonly Dictionary<string, SurfaceMaps> Skins = Stock.Core.Scene("creatures_skins").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
+    private static SurfaceMaps Hide => Stock.Of("hide").Scene("creatures_skins").Primitives.First(p => p.MaterialName == "hide").Mesh.Maps!;
+    /// <summary>What a chapter needs when it shows an Old One or an arm of one.</summary>
+    public static string[] Packs(int chapter) => chapter is 3 or 4 or 6 or 8 or 9 or 10 or 11 or 13 or > Book.Yard - 2 ? ["hide"] : [];
     public static ShaderMaterial Hair => field ??= Stock.Core.Surface("creatures_cilia").CreateMaterial(new PbrMaterial(Vector4.One, 0, .28f) { Hair = new HairShading(Depth: .02f, Backlight: .45f) }, new MaterialState { Blend = MaterialBlend.Opaque });
     /// <summary>Builds both behind the page, a little at a time.</summary>
     public static IEnumerable<bool> Load()

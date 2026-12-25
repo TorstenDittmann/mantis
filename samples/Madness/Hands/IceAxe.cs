@@ -19,7 +19,7 @@ internal static class IceAxe
     {
         if (_steel == null)
         {
-            var model = Stock.Core.Rig("hands_axe"); Mesh Part(string name, string surface) { var part = model.Parts.First(p => p.Name.StartsWith(name)).Mesh; return new(part.Vertices, part.Indices) { Shading = Stock.Core.Surface(surface).CreateMaterial(new PbrMaterial(Vector4.One, name == "wood" ? 0 : 1, .5f), new MaterialState { Blend = MaterialBlend.Opaque }) }; }
+            var model = Stock.Of("tools").Rig("hands_axe"); Mesh Part(string name, string surface) { var part = model.Parts.First(p => p.Name.StartsWith(name)).Mesh; return new(part.Vertices, part.Indices) { Shading = Stock.Core.Surface(surface).CreateMaterial(new PbrMaterial(Vector4.One, name == "wood" ? 0 : 1, .5f), new MaterialState { Blend = MaterialBlend.Opaque }) }; }
             _wood = Part("wood", "hands_wood"); _steel = Part("metal", "hands_metal");
         }
         Instance[] one = [new(at, new(frost, 0, 1, 0))]; scene.Batches.Add(new(_steel, one) { FirstPerson = near, Id = "ice-axe" }); scene.Batches.Add(new(_wood!, one) { FirstPerson = near, Id = "ice-axe" });

@@ -19,4 +19,17 @@ internal static class Work
         if (Alone) { for (int i = 0; i < all.Count; i++) { made[i] = make(all[i]); yield return (i + 1f) / all.Count; } yield break; }
         var work = Task.Run(() => Each(all, make)); while (!work.IsCompleted) { work.Wait(20); yield return .5f; } work.Result.CopyTo(made, 0); yield return 1;
     }
+    /// <summary>
+    /// The same for things that are large before somebody has taken them: each one is handed on in its order and then forgotten, so that only a few lie in the
+    /// memory at once. Whoever takes a mesh says <see cref="Stock.Drawn(Mantis.Rendering.Mesh)"/> right away.
+    /// </summary>
+    public static IEnumerable<float> Stream<From, To>(IReadOnlyList<From> all, Func<From, To> make, Action<int, To> take)
+    {
+        if (Alone) { for (int i = 0; i < all.Count; i++) { take(i, make(all[i])); yield return (i + 1f) / all.Count; } yield break; }
+        int some = 4 * Environment.ProcessorCount; for (int from = 0; from < all.Count; from += some)
+        {
+            From[] few = [.. all.Skip(from).Take(some)]; var made = new To[few.Length]; foreach (float done in Steps(few, make, made)) yield return (from + done * few.Length) / all.Count;
+            for (int i = 0; i < made.Length; i++) take(from + i, made[i]);
+        }
+    }
 }
