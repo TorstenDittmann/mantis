@@ -22,8 +22,9 @@ internal sealed partial class Walk
     public override PlayerCommand Guide(World world)
     {
         var hero = world.Hero; if (Person.Help(world) is { } help) return help; if (world.Arms.Guide(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default; var toys = world.Level.Toys;
-        if (goal != _goal || _stuck > 240) { (_goal, _passed, _stuck) = (goal, 0, 0); _way = goal.Way ?? Paths.Find(world.Level, hero.Feet, end, goal.Handle != null ? 1.5f : .4f, goal.Handle != null); }
-        var way = _way; while (_passed < way.Length && hero.Flat(way[_passed]) < (_passed + 1 < way.Length ? .45f : .7f)) _passed++;
+        // Whoever does not get on looks for another way first, and only then does he jump at what is before him.
+        if (goal != _goal || _stuck is 40 or > 240) { (_goal, _passed, _stuck) = (goal, 0, goal == _goal && _stuck == 40 ? 41 : 0); _way = goal.Way ?? Paths.Find(world.Level, hero.Feet, end, goal.Handle != null ? 1.5f : .4f, goal.Handle != null); }
+        var way = _way; while (_passed < way.Length && hero.Flat(way[_passed]) is var off && off < (_passed + 1 < way.Length ? .45f : .7f) && (off < .2f || _passed + 1 == way.Length || Paths.Open(world.Level, hero.Feet, way[_passed + 1]))) _passed++;
         bool last = _passed >= way.Length; var at = last ? end : way[_passed]; var handle = goal.Handle is { } id ? world.Level.Handle(id) : null; if (last && handle != null) at = handle.At;
         // Something to throw at: fetch the nearest loose thing, and throw from where it carries.
         Thing? fetch = goal.Handle != null ? toys.Thing(goal.Handle) : null; if (fetch != null && last) at = fetch.At;

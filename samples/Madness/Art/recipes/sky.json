@@ -17,6 +17,6 @@
     "sky_mist": { "source": "sky/mist.glsl", "lighting": "unlit", "parameters": { "body": [0.4, 1, 0, 51.2], "lampat": [0, 0, 0, 0], "lampway": [0, 0, -1, 0], "friend": [0, 0, 0, 0] }, "textures": { "still": "2d" } }
   },
   "screens": {
-    "sky_film": { "source": "sky/film.glsl", "parameters": { "look": [0.02, 0.3, 0, 0] } }
+    "sky_film": { "source": "sky/film.glsl", "parameters": { "look": [0.02, 0.3, 0, 0], "body": [0, 0, 0, 0] } }
   }
 }

@@ -13,7 +13,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
     private readonly Cyclopean _walls = new(); private float? _mist;
     public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
-    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), new Parked(new(Plane.X, Plane.Z)), new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Mouths(Middle), new Follower(() => _mist)];
+    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), new Parked(new(Plane.X, Plane.Z)), new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist)];
     private void Lay(Level level)
     {
         level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); DeadCity.Star(level, _walls, Rampart);
@@ -25,7 +25,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             float H(int n) => Masonry.Hash(k * 2 + row, side, 1400 + n); float wide = 13 + 9 * H(1), deep = 14 + 7 * H(2), near = (side < 0 ? 25 : 34) + row * 27 + 5 * H(3), z = -42 + k * 24 + 5 * H(4); if (z > 70) near += side < 0 ? 12 : 34; float x0 = side < 0 ? -near - wide : near, tall = row == 0 ? 3 + 13 * H(5) * H(5) : 8 + 20 * H(5); var at = level.On(x0 + wide / 2, z + deep / 2);
             _walls.Add(level, new(x0, at.Y - 4, z), new(x0 + wide, at.Y + tall, z + deep), at.Y, true);
         }
-        foreach (var (x, z) in ((float, float)[])[(9, 34), (-14, 52), (10, 78), (34, 104)]) _walls.Sheaf(level, level.On(x, z));
+        foreach (var (x, z, broken) in ((float, float, int)[])[(9, 34, 1), (-9, 41, 2), (10, 78, 2), (31, 104, 1)]) _walls.Sheaf(level, level.On(x, z), broken);
     }
     private static readonly Vector3[] Way = [new(4, 0, 40), new(12, 0, 90), new(22, 0, 121), new(17, 0, 155), new(27, 0, 186)];
     private static void Back(World w, Vector3 plane) => w.Aim("Back to the plane", plane, way: [.. Way.Where(p => p.Z > w.Hero.Feet.Z + 2).Select(p => w.Level.On(p.X, p.Z))]);

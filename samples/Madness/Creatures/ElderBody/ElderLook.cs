@@ -13,6 +13,12 @@ internal static class ElderLook
     /// <summary>The pictures of Art/creatures/skins.gltf.</summary>
     private static readonly Dictionary<string, SurfaceMaps> Skins = Stock.Core.Scene("creatures_skins").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
     public static ShaderMaterial Hair => field ??= Stock.Core.Surface("creatures_cilia").CreateMaterial(new PbrMaterial(Vector4.One, 0, .28f) { Hair = new HairShading(Depth: .02f, Backlight: .45f) }, new MaterialState { Blend = MaterialBlend.Opaque });
+    /// <summary>Builds both behind the page, a little at a time.</summary>
+    public static IEnumerable<bool> Load()
+    {
+        if (_far == null) foreach (var step in ElderSkin.Steps(Flesh, Hair, .3f)) { _far = step ?? _far; yield return true; }
+        if (_near == null) foreach (var step in ElderSkin.Steps(Flesh, Hair, 1)) { _near = step ?? _near; yield return true; }
+    }
     public static SkinnedModel Near => _near ??= ElderSkin.Build(Flesh, Hair, 1);
     public static SkinnedModel Far => _far ??= ElderSkin.Build(Flesh, Hair, .3f);
 

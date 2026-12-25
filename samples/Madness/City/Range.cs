@@ -78,23 +78,34 @@ internal static class Range
 internal static class RangeLight
 {
     private const float Step = 80, X0 = -32000, Z0 = -33000; private const int Wide = 801, Deep = 463;
-    private static readonly Lazy<(float Open, float Over)[]> Map = new(() =>
+    private static (float Open, float Over)[]? s_map; private static readonly Lock s_one = new();
+    private static void Heights(float[] high, int j) { for (int i = 0; i < Wide; i++) high[j * Wide + i] = Range.Height(X0 + i * Step, Z0 + j * Step); }
+    private static void Row(float[] high, (float, float)[] map, int j)
     {
-        var high = new float[Wide * Deep]; Parallel.For(0, Deep, j => { for (int i = 0; i < Wide; i++) high[j * Wide + i] = Range.Height(X0 + i * Step, Z0 + j * Step); }); var map = new (float, float)[high.Length];
-        Parallel.For(0, Deep, j =>
+        for (int i = 0; i < Wide; i++)
         {
-            for (int i = 0; i < Wide; i++)
-            {
-                float here = high[j * Wide + i], sky = 0, near = 0;
-                for (int d = 0; d < 12; d++) { var (s, c) = MathF.SinCos(d * MathF.Tau / 12); float most = 0; for (float r = 1; r < 40; r *= 1.45f) { int x = Math.Clamp((int)MathF.Round(i + c * r), 0, Wide - 1), z = Math.Clamp((int)MathF.Round(j + s * r), 0, Deep - 1); float up = high[z * Wide + x] - here; most = MathF.Max(most, up / (r * Step)); if (r is > 2 and < 4) near += up / 24; } sky += 1 - most / MathF.Sqrt(1 + most * most); }
-                map[j * Wide + i] = (MathF.Min(1, sky / 12 * 1.08f), -near / 60);
-            }
-        });
-        return map;
-    });
+            float here = high[j * Wide + i], sky = 0, near = 0;
+            for (int d = 0; d < 12; d++) { var (s, c) = MathF.SinCos(d * MathF.Tau / 12); float most = 0; for (float r = 1; r < 40; r *= 1.45f) { int x = Math.Clamp((int)MathF.Round(i + c * r), 0, Wide - 1), z = Math.Clamp((int)MathF.Round(j + s * r), 0, Deep - 1); float up = high[z * Wide + x] - here; most = MathF.Max(most, up / (r * Step)); if (r is > 2 and < 4) near += up / 24; } sky += 1 - most / MathF.Sqrt(1 + most * most); }
+            map[j * Wide + i] = (MathF.Min(1, sky / 12 * 1.08f), -near / 60);
+        }
+    }
+    private static (float Open, float Over)[] Map
+    {
+        get { if (s_map is { } there) return there; lock (s_one) { if (s_map is { } now) return now; var high = new float[Wide * Deep]; Parallel.For(0, Deep, j => Heights(high, j)); var map = new (float, float)[high.Length]; Parallel.For(0, Deep, j => Row(high, map, j)); return s_map = map; } }
+    }
+    /// <summary>Make the map ahead of time. A browser does it a few rows at a time and says how far it has come.</summary>
+    public static IEnumerable<float> Steps()
+    {
+        if (s_map == null && Work.Alone)
+        {
+            var high = new float[Wide * Deep]; var map = new (float, float)[high.Length]; for (int j = 0; j < Deep; j++) { Heights(high, j); if (j % 8 == 7) yield return .4f * j / Deep; }
+            for (int j = 0; j < Deep; j++) { Row(high, map, j); if (j % 4 == 3) yield return .4f + .6f * j / Deep; } s_map = map;
+        }
+        _ = Map; yield return 1;
+    }
     public static Vector2 At(float x, float z)
     {
-        float wide = (Wide - 1) * Step; x = (x - X0) / wide; x -= 2 * MathF.Floor(x / 2); if (x > 1) x = 2 - x; float u = x * (Wide - 1), v = Math.Clamp((z - Z0) / Step, 0, Deep - 1.001f); int i = Math.Min((int)u, Wide - 2), j = (int)v, k = j * Wide + i; u -= i; v -= j; var m = Map.Value;
+        float wide = (Wide - 1) * Step; x = (x - X0) / wide; x -= 2 * MathF.Floor(x / 2); if (x > 1) x = 2 - x; float u = x * (Wide - 1), v = Math.Clamp((z - Z0) / Step, 0, Deep - 1.001f); int i = Math.Min((int)u, Wide - 2), j = (int)v, k = j * Wide + i; u -= i; v -= j; var m = Map;
         float L(float a, float b, float c, float d) => a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; return new(L(m[k].Open, m[k + 1].Open, m[k + Wide].Open, m[k + Wide + 1].Open), L(m[k].Over, m[k + 1].Over, m[k + Wide].Over, m[k + Wide + 1].Over));
     }
 }

@@ -65,8 +65,8 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
     // Where the snow lies on the land around the eye: its height in R and G, how hard it is in B, and how deep in A.
     private void Survey(Level level, Terrain land, Vector3 eye)
     {
-        _level = level; _drifted = drifts.Changes; float x0 = MathF.Round(eye.X / Cell) * Cell, z0 = MathF.Round(eye.Z / Cell) * Cell, half = Across * Cell / 2; _plot = new(x0, z0, Across * Cell, 0); var high = new float[Across * Across];
-        for (int j = 0; j < Across; j++) for (int i = 0; i < Across; i++) { float x = x0 - half + (i + .5f) * Cell, z = z0 - half + (j + .5f) * Cell; high[j * Across + i] = land.Height(x, z) + drifts.At(x, z); }
+        _level = level; _drifted = drifts.Changes; float x0 = MathF.Round(eye.X / Cell) * Cell, z0 = MathF.Round(eye.Z / Cell) * Cell, half = Across * Cell / 2; _plot = new(x0, z0, Across * Cell, 0); var high = new float[Across * Across]; float ground = land.Height(eye.X, eye.Z);
+        for (int j = 0; j < Across; j++) for (int i = 0; i < Across; i++) { float x = x0 - half + (i + .5f) * Cell, z = z0 - half + (j + .5f) * Cell; high[j * Across + i] = Math.Clamp(land.Height(x, z), ground - 9, ground + 9) + drifts.At(x, z); }
         _low = high.Min(); _range = MathF.Max(1, high.Max() - _low);
         for (int k = 0; k < high.Length; k++)
         {

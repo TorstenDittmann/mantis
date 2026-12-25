@@ -11,7 +11,30 @@ internal sealed class Barrier : Place
     /// <summary>The top of the volcano. It is 3800 metres high and sixteen kilometres away.</summary>
     public static readonly Vector3 Crater = new(6400, 3790, -15200);
 
-    public override void Lay(World world, Level level) { _level = level; level.Land(South.Height, new(0, -160), 460, stuff: (x, z) => z > -92 ? Stuff.Gravel : Stuff.Snow); }
+    public override void Lay(World world, Level level)
+    {
+        _level = level; Array.Fill(_left, -999); Array.Fill(_right, 999); level.Land(South.Height, new(0, -160), 460, stuff: (x, z) => z > -92 ? Stuff.Gravel : Stuff.Snow);
+        // In the gully the ice stands out of the land behind it. Boxes follow what can be touched of it.
+        var line = Line(); float mouth = South.Gully(South.Front).Middle; for (int i = 0; i < line.Count - 3; i += 3)
+        {
+            var (p, o) = line[i]; if (p.Y > South.Front + 4 || p.Y < -424 || MathF.Abs(p.X - South.Gully(p.Y).Middle) > 34) continue; float most = .3f; for (int k = 0; k < 3; k++) { var c = Of(line[i + k].At, line[i + k].Out, i + k < line.Count / 2, mouth); for (float y = 1.6f; y < 3.8f; y += .7f) most = MathF.Max(most, Stands(c, c.Foot + y, true, out _)); }
+            var way = line[i + 3].At - p; float long_ = MathF.Sqrt(way.X * way.X + way.Y * way.Y), yaw = MathF.Atan2(way.X, way.Y); var middle = p + way * .5f + o * (most - 1.1f); float floor = South.Height(p.X + o.X * 3.5f, p.Y + o.Y * 3.5f); if (long_ > 4) continue; bool west = p.X < South.Gully(p.Y).Middle; float face = p.X + o.X * most; for (int z = (int)MathF.Ceiling(MathF.Min(p.Y, line[i + 3].At.Y)); z <= MathF.Max(p.Y, line[i + 3].At.Y); z++) if (-z is >= 0 and < 430) { ref var side = ref west ? ref _left[-z] : ref _right[-z]; side = west ? MathF.Max(side, face) : MathF.Min(side, face); }
+            level.Solid([RigidShape.Box(new(1, 3, long_ / 2 + .15f))], new(middle.X, floor + 2.4f, middle.Y), Exact.Turn(Vector3.UnitY, yaw), Stuff.Ice);
+        }
+    }
+
+    // How far the wall is drawn before its line, so many metres above its foot.
+    private readonly float[] _left = new float[430], _right = new float[430];
+    /// <summary>Between which places on X the gully is free from wall to wall.</summary>
+    public (float Left, float Right) Free(float z) { int k = Math.Clamp((int)-z, 0, 429); var (middle, half) = South.Gully(z); return (MathF.Max(_left[k], middle - half), MathF.Min(_right[k], middle + half)); }
+    private readonly record struct Column(float Along, float Foot, float Top, float Whole, float Inner, float Calm, float Lift);
+    private static Column Of(Vector2 p, Vector2 o, bool west, float mouth)
+    {
+        float along = South.Along(p.X, p.Y, west), foot = MathF.Max(-2.5f, South.Height(p.X + o.X * 16, p.Y + o.Y * 16)) - 1.2f; if (p.Y < South.Front - 4 && MathF.Abs(p.X - mouth) < 60) foot = South.Height(p.X + o.X * 3, p.Y + o.Y * 3) - 1.2f;
+        float top = South.Plateau(p.X - o.X * 6, p.Y - o.Y * 6) + .05f, whole = MathF.Max(.4f, top - foot), narrow = Math.Clamp((whole - 4) / 30, 0, 1), inner = South.Inner(p.X, p.Y);
+        return new(along, foot, top, whole, inner, float.Lerp(1, .42f, inner) * narrow, 14 * South.Smooth(.5f, 1, South.Smooth(South.Front - 6, South.Front - 26, p.Y)));
+    }
+    private static float Stands(in Column c, float y, bool near, out WallShape.Place here) { here = WallShape.At(c.Along, MathF.Max(0, (y - c.Foot - 1.2f) * (South.Top / c.Whole)) + c.Lift, near); return MathF.Max(.3f, (here.Out - 3 * c.Inner) * c.Calm + 1.2f * c.Inner); }
 
     // ---- The wall follows the coast from west to east and goes into the gully and out again.
 
@@ -27,17 +50,16 @@ internal sealed class Barrier : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        _wall.Clear(); var line = Line(); const int part = 128; float mouth = South.Gully(South.Front).Middle; yield return .02f; WallShape.Foot(0);
+        _wall.Clear(); var line = Line(); const int part = 128; float mouth = South.Gully(South.Front).Middle; yield return .01f; foreach (float done in Looks.Prepare()) yield return .01f + .09f * done;
         for (int start = 0; start < line.Count - 1; start += part)
         {
             int count = Math.Min(part, line.Count - 1 - start), first = start; bool near = Enumerable.Range(start, count + 1).Any(k => MathF.Abs(line[k].At.X) < 245); int up = near ? 112 : 56; var at = new Vector3[count + 1, up + 3]; var tone = new Vector4[count + 1, up + 3]; var uv = new Vector2[count + 1, up + 3];
             Parallel.For(0, count + 1, i =>
             {
-                var (p, o) = line[first + i]; bool west = first + i < line.Count / 2; float along = South.Along(p.X, p.Y, west), foot = MathF.Max(-2.5f, South.Height(p.X + o.X * 16, p.Y + o.Y * 16)) - 1.2f; if (p.Y < South.Front - 4 && MathF.Abs(p.X - mouth) < 60) foot = South.Height(p.X + o.X * 3, p.Y + o.Y * 3) - 1.2f;
-                float top = South.Plateau(p.X - o.X * 6, p.Y - o.Y * 6) + .05f, whole = MathF.Max(.4f, top - foot), narrow = Math.Clamp((whole - 4) / 30, 0, 1), inner = South.Inner(p.X, p.Y), calm = float.Lerp(1, .42f, inner) * narrow;
+                var (p, o) = line[first + i]; var c = Of(p, o, first + i < line.Count / 2, mouth); var (along, foot, top, whole) = (c.Along, c.Foot, c.Top, c.Whole);
                 for (int j = 0; j < up + 3; j++)
                 {
-                    float v = MathF.Min(1, j / (float)up), y = foot + whole * v; var here = WallShape.At(along, MathF.Max(0, (y - foot - 1.2f) * (South.Top / whole)) + 14 * South.Smooth(.5f, 1, South.Smooth(South.Front - 6, South.Front - 26, p.Y)), near); float r = MathF.Max(.3f, (here.Out - 3 * inner) * calm + 1.2f * inner); if (j > up) { r = r * .7f - (j == up + 1 ? 2.5f : 8); y = top + .15f; }
+                    float v = MathF.Min(1, j / (float)up), y = foot + whole * v; float r = Stands(c, y, near, out var here); if (j > up) { r = r * .7f - (j == up + 1 ? 2.5f : 8); y = top + .15f; }
                     at[i, j] = new(p.X + o.X * r, y, p.Y + o.Y * r); if (j == up) at[i, j].Y -= .25f; tone[i, j] = new(j >= up ? 1 : MathF.Max(.8f * South.Smooth(.975f, 1, v), .5f * here.Ledge * South.Smooth(.35f, .8f, v)), here.Blue, 0, j > up ? 1 : here.Shade); uv[i, j] = j <= up ? new(along, y) : new(p.X + o.X * r, p.Y + o.Y * r);
                 }
             });
@@ -51,7 +73,11 @@ internal sealed class Barrier : Place
             float dx = x - Crater.X, dz = z - Crater.Z, r = MathF.Sqrt(dx * dx + dz * dz); var p = new Vector2(x, z); p += new Vector2(SeededNoise.Fractal(p / 3100, 3, 54), SeededNoise.Fractal(p / 3100, 3, 58)) * 1500; float ridge = 1 - MathF.Abs(SeededNoise.Fractal(p / 1900, 5, 55) * 2 - 1), folds = SeededNoise.Fractal(p / 5200, 4, 56) - .5f;
             float cone = 3700 / (1 + MathF.Pow(r / 5600, 1.75f)) + 420 * MathF.Exp(-r * r / (900f * 900f)), rim = r < 300 ? -200 * (1 - r / 300) : 0; return cone + rim + ((ridge - .7f) * 760 + folds * 900) * South.Smooth(200, 3800, r) * MathF.Exp(-r / 14000) - 420 * South.Smooth(9000, 15500, r);
         }
-        var peak = new Shape(); peak.Sheet((u, v) => { float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); float x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; return new(x, High(x, z), z); }, 260, 120, (u, v) => { float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); return new(MathF.Cos(a) * r / 40, MathF.Sin(a) * r / 40); }, (u, v) => { float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f), x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; float steep = MathF.Abs(High(x + 60, z) - High(x - 60, z)) / 120 + MathF.Abs(High(x, z + 60) - High(x, z - 60)) / 120, rough = SeededNoise.Fractal(new Vector2(x, z) / 420, 4, 57); return new(1 - .95f * South.Smooth(.78f, 1.08f, steep + (rough - .5f) * 1.5f), 0, 0, 1); });
+        var peak = new Shape(); const int strips = 20; for (int strip = 0; strip < strips; strip++)
+        {
+            float V(float v) => (strip + v) / strips; peak.Sheet((u, v) => { v = V(v); float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); float x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; return new(x, High(x, z), z); }, 260, 120 / strips, (u, v) => { v = V(v); float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f); return new(MathF.Cos(a) * r / 40, MathF.Sin(a) * r / 40); }, (u, v) => { v = V(v); float a = -u * MathF.Tau, r = 16500 * MathF.Pow(1 - v, 1.7f), x = Crater.X + MathF.Cos(a) * r, z = Crater.Z + MathF.Sin(a) * r; float steep = MathF.Abs(High(x + 60, z) - High(x - 60, z)) / 120 + MathF.Abs(High(x, z + 60) - High(x, z - 60)) / 120, rough = SeededNoise.Fractal(new Vector2(x, z) / 420, 4, 57); return new(1 - .95f * South.Smooth(.78f, 1.08f, steep + (rough - .5f) * 1.5f), 0, 0, 1); });
+            yield return .8f + .1f * strip / strips;
+        }
         _peak = peak.Build(Looks.Land.With("span", new Vector4(700, 900, 260, 8)).With("tone", new Vector4(.30f, .28f, .28f, 0))); yield return .9f;
         _smoke = new(new ParticleEffect { Capacity = 160, Rate = .55f, Lifetime = 230, Shape = ParticleShape.Sphere, ShapeSize = new(120), Direction = Vector3.Normalize(new(.35f, 1, .1f)), Spread = .16f, Speed = new(9, 14), Gravity = new(.012f, 0, .006f), Drag = .004f, Size = new(330, 460), SizeCurve = new(.35f, 1.0f, 1.9f, 3.0f), Opacity = new(.0f, .75f, .42f, 0), StartColor = new(.52f, .50f, .49f), EndColor = new(.80f, .80f, .82f), Look = ParticleLook.Puff }, 11, Crater - new Vector3(0, 60, 0), -300); yield return 1;
     }
