@@ -112,7 +112,7 @@ static class Oven
     }
 
     /// <summary>A flat card that names every picture, because the engine prepares pictures of scenes.</summary>
-    public static void Card(string folder, params string[] names)
+    public static void Card(string folder, string called, params string[] names)
     {
         var pictures = names.SelectMany(n => new[] { n + "_color.png", n + "_facts.png" }).ToArray(); byte[] data = new byte[4 * 32 + 12]; float[] p = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]; float[] q = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]; float[] t = [0, 0, 1, 0, 1, 1, 0, 1]; ushort[] x = [0, 1, 2, 0, 2, 3]; Buffer.BlockCopy(p, 0, data, 0, 48); Buffer.BlockCopy(q, 0, data, 48, 48); Buffer.BlockCopy(t, 0, data, 96, 32); Buffer.BlockCopy(x, 0, data, 128, 12);
         JsonObject View(int from, int size) => new() { ["buffer"] = 0, ["byteOffset"] = from, ["byteLength"] = size }; JsonObject Accessor(int view, int component, string type, int count) => new() { ["bufferView"] = view, ["componentType"] = component, ["type"] = type, ["count"] = count }; var place = Accessor(0, 5126, "VEC3", 4); place["min"] = new JsonArray(0, 0, 0); place["max"] = new JsonArray(1, 1, 0);
@@ -124,6 +124,6 @@ static class Oven
             ["textures"] = new JsonArray([.. pictures.Select((_, i) => (JsonNode)new JsonObject { ["source"] = i, ["sampler"] = 0 })]), ["samplers"] = new JsonArray(new JsonObject { ["magFilter"] = 9729, ["minFilter"] = 9987, ["wrapS"] = 10497, ["wrapT"] = 10497 }), ["images"] = new JsonArray([.. pictures.Select(f => (JsonNode)new JsonObject { ["uri"] = f })]),
             ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = data.Length, ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(data) }), ["bufferViews"] = new JsonArray(View(0, 48), View(48, 48), View(96, 32), View(128, 12)), ["accessors"] = new JsonArray(place, Accessor(1, 5126, "VEC3", 4), Accessor(2, 5126, "VEC2", 4), Accessor(3, 5123, "SCALAR", 6)),
         };
-        File.WriteAllText(Path.Combine(folder, "looks.gltf"), all.ToJsonString());
+        File.WriteAllText(Path.Combine(folder, called + ".gltf"), all.ToJsonString());
     }
 }

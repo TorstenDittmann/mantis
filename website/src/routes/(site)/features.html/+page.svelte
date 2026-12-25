@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { groups } from "$lib/site";
-  import Cta from "$lib/site/Cta.svelte";
-  import Head from "$lib/site/Head.svelte";
-  import Media from "$lib/site/Media.svelte";
+  import { groups } from "#lib/site.ts";
+  import Cta from "#lib/site/Cta.svelte";
+  import Head from "#lib/site/Head.svelte";
+  import Media from "#lib/site/Media.svelte";
 
   // The side index marks the group that is on screen.
   let current = $state<string>(groups[0].id);
@@ -19,6 +19,7 @@
 </script>
 
 <Head
+  name="features"
   title="Features"
   lead="Each feature links to its guide."
 />

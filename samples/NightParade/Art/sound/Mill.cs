@@ -51,6 +51,12 @@ static class Mill
         book.Takes("meow", 6, (k, d) => T(asks[k].Tape, asks[k].At, asks[k].Long).High(280).Low(8500).Fade(.012, .09), -23);
         book.Takes("hiss", 3, (k, d) => (k == 1 ? T(532226, 7.36, .75) : T(532225, 2.24, .68)).Speed(k == 2 ? .9 : 1).High(350).Low(9000).Fade(.01, .18), -21);
         double[] breaths = [6.05, 9.75, 19.5]; book.Takes("purr", 3, (k, d) => T(624162, breaths[k], 3.9).High(28).Low(2600).Bell(140, .8, 3).Fade(.25, .45), -27);
+        // The litter is taken up while one sees nothing: cloth over a mat of reed falls shut, four men breathe in under one weight, and the pole bends.
+        book.Takes("curtain", 2, (k, d) => Dsp.New(1.2).Mix(T(595722, k == 0 ? 5.35 : 7.95, .8).Speed(k == 0 ? 1.15 : 1).High(160).Fade(.02, .3).Even(), 0, 1).Mix(T(288940, k == 0 ? 2.85 : 1.85, .45).Speed(.9).High(200).Fade(.02, .2).Even(), .12, .5), -24);
+        (int Tape, double At, double Long)[] lifts = [(519200, .78, .5), (444726, 9.2, .7), (519200, 1.68, .6), (444726, 6.45, .6), (519200, 3.02, .45), (444726, 11.75, .8)];
+        book.Takes("heave", 6, (k, d) => T(lifts[k].Tape, lifts[k].At, lifts[k].Long).Speed(d.Between(.86, .95)).High(110).Low(4200).Fade(.03, .2).Even(), -26);
+        (int Tape, double At, double Long)[] bends = [(583286, 1.95, .9), (159645, 1.3, .8), (583286, 5.2, 1.1), (159645, 4.15, .5), (583286, 8.7, 1)];
+        book.Takes("pole", 5, (k, d) => Dsp.New(1.7).Mix(T(bends[k].Tape, bends[k].At, bends[k].Long).Speed(d.Between(.5, .6)).High(120).Low(2600).Fade(.08, .4).Even(), 0, 1).Mix(T(509536, new[] { 5.2, 7.15, 8.0, 9.45, 10.15 }[k], .8).Speed(.7).High(90).Low(3000).Fade(.05, .4).Even(), .03, .6), -24);
         // A thick little cup falls from a hand on old boards. One dull crack, and a piece of it rocks until it lies.
         book.Takes("cup_break", 2, (k, d) => Dsp.New(2.3).Mix(T(507807, 48.85, .75).Speed(.80 + .05 * k).High(110).Low(4600).Fade(.002, .3).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.7).Low(1500).Fade(.002, .2).Even(), .02, .5)
             .Mix(T(104670, 15.35 + .2 * k, 1.7).Speed(.85).High(260).Low(4200).Fade(.12, .9).Even(), .42, .16), -21);

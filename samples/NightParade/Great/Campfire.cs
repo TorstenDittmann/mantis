@@ -70,7 +70,7 @@ internal static class Campfire
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var hole = Ground.On(Valley.Cave); if (Vector3.Distance(canvas.Eye, hole) < 160) for (int i = 0; i < Roof.Length; i++) { var r = Roof[i]; Instance[] lies = [new(Matrix4x4.CreateRotationZ(r.Lean) * Matrix4x4.CreateRotationY(r.Turn) * Matrix4x4.CreateTranslation(hole + r.At), Vector4.One)]; canvas.Scene.Batches.Add(new(r.Shape, lies) { Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(Shades[i], lies) { Passes = RenderPass.Shadow }); }
-        Litter.Older(canvas);
+        Litter.Older(canvas); Hounds.Sling.Draw(canvas);
         var at = Ground.On(ProjectGame.Embers, .02f); if (Vector3.Distance(canvas.Eye, at) > 90) return; bool kicked = game.Ape.Dark || game.Ape.Turned;
         // Struck apart, the logs fly for half a second. While you blow on the embers they come together again.
         float since = game.Ape.Doused is { } hit ? (game.Tick - hit.Tick + canvas.Turns) / 60 : 9, apart = !kicked || game.Fire ? 0 : 1 - Grain.Smooth(.1f, .9f, float.Lerp(game.KindledBefore, game.Kindled, canvas.Blend) / ProjectGame.Kindles);

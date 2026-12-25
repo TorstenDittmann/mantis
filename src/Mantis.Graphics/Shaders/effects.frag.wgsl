@@ -86,6 +86,8 @@ fn blurGather_u0028_() -> vec4<f32> {
     var size_2: vec2<i32>;
     var p_2: vec2<i32>;
     var param: i32;
+    var world: vec2<i32>;
+    var grow: vec2<f32>;
     var tile: vec2<i32>;
     var dominant: vec2<f32>;
     var y: i32;
@@ -133,63 +135,69 @@ fn blurGather_u0028_() -> vec4<f32> {
     var param_20: f32;
     var param_21: vec2<i32>;
     var param_22: vec2<i32>;
-    var phi_785_: bool;
+    var phi_801_: bool;
 
-    let _e98 = textureDimensions(effectSourceTexture, 0i);
-    size_2 = vec2<i32>(_e98);
-    let _e101 = size_2[1u];
-    param = _e101;
-    let _e102 = topDown_u0028_i1_u003b((&param));
-    p_2 = _e102;
-    let _e103 = p_2;
-    tile = (_e103 / vec2(32i));
+    let _e100 = textureDimensions(effectSourceTexture, 0i);
+    size_2 = vec2<i32>(_e100);
+    let _e103 = size_2[1u];
+    param = _e103;
+    let _e104 = topDown_u0028_i1_u003b((&param));
+    p_2 = _e104;
+    let _e105 = textureDimensions(effectAuxTexture, 0i);
+    world = vec2<i32>(_e105);
+    let _e107 = size_2;
+    let _e109 = world;
+    grow = (vec2<f32>(_e107) / vec2<f32>(_e109));
+    let _e112 = p_2;
+    let _e114 = grow;
+    tile = (vec2<i32>((vec2<f32>(_e112) / _e114)) / vec2(32i));
     dominant = vec2<f32>(0f, 0f);
     y = -1i;
     loop {
-        let _e106 = y;
-        if (_e106 <= 1i) {
+        let _e119 = y;
+        if (_e119 <= 1i) {
             x = -1i;
             loop {
-                let _e108 = x;
-                if (_e108 <= 1i) {
-                    let _e110 = tile;
-                    let _e111 = x;
-                    let _e112 = y;
-                    t = (_e110 + vec2<i32>(_e111, _e112));
-                    let _e115 = t;
-                    let _e117 = any((_e115 < vec2<i32>(0i, 0i)));
-                    phi_785_ = _e117;
-                    if !(_e117) {
-                        let _e119 = t;
-                        let _e120 = textureDimensions(effectExtraTexture, 0i);
-                        phi_785_ = any((_e119 >= vec2<i32>(_e120)));
+                let _e121 = x;
+                if (_e121 <= 1i) {
+                    let _e123 = tile;
+                    let _e124 = x;
+                    let _e125 = y;
+                    t = (_e123 + vec2<i32>(_e124, _e125));
+                    let _e128 = t;
+                    let _e130 = any((_e128 < vec2<i32>(0i, 0i)));
+                    phi_801_ = _e130;
+                    if !(_e130) {
+                        let _e132 = t;
+                        let _e133 = textureDimensions(effectExtraTexture, 0i);
+                        phi_801_ = any((_e132 >= vec2<i32>(_e133)));
                     }
-                    let _e125 = phi_785_;
-                    if _e125 {
+                    let _e138 = phi_801_;
+                    if _e138 {
                         continue;
                     }
-                    let _e126 = textureDimensions(effectExtraTexture, 0i);
-                    let _e128 = t;
-                    param_1 = _e128;
-                    param_2 = vec2<i32>(_e126);
-                    let _e129 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_1), (&param_2));
-                    let _e130 = textureLoad(effectExtraTexture, _e129, 0i);
-                    v_1 = _e130.xy;
-                    let _e132 = v_1;
-                    let _e133 = v_1;
-                    let _e135 = dominant;
-                    let _e136 = dominant;
-                    if (dot(_e132, _e133) > dot(_e135, _e136)) {
-                        let _e139 = v_1;
-                        dominant = _e139;
+                    let _e139 = textureDimensions(effectExtraTexture, 0i);
+                    let _e141 = t;
+                    param_1 = _e141;
+                    param_2 = vec2<i32>(_e139);
+                    let _e142 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_1), (&param_2));
+                    let _e143 = textureLoad(effectExtraTexture, _e142, 0i);
+                    v_1 = _e143.xy;
+                    let _e145 = v_1;
+                    let _e146 = v_1;
+                    let _e148 = dominant;
+                    let _e149 = dominant;
+                    if (dot(_e145, _e146) > dot(_e148, _e149)) {
+                        let _e152 = v_1;
+                        dominant = _e152;
                     }
                     continue;
                 } else {
                     break;
                 }
                 continuing {
-                    let _e140 = x;
-                    x = (_e140 + 1i);
+                    let _e153 = x;
+                    x = (_e153 + 1i);
                 }
             }
             continue;
@@ -197,142 +205,149 @@ fn blurGather_u0028_() -> vec4<f32> {
             break;
         }
         continuing {
-            let _e142 = y;
-            y = (_e142 + 1i);
+            let _e155 = y;
+            y = (_e155 + 1i);
         }
     }
-    let _e144 = textureDimensions(effectSourceTexture, 0i);
-    let _e146 = p_2;
-    param_3 = _e146;
-    param_4 = vec2<i32>(_e144);
-    let _e147 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_3), (&param_4));
-    let _e148 = textureLoad(effectSourceTexture, _e147, 0i);
-    center = _e148;
-    let _e149 = dominant;
-    reach = length(_e149);
-    let _e151 = reach;
-    if (_e151 < 0.5f) {
-        let _e153 = center;
-        return _e153;
+    let _e157 = textureDimensions(effectSourceTexture, 0i);
+    let _e159 = p_2;
+    param_3 = _e159;
+    param_4 = vec2<i32>(_e157);
+    let _e160 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_3), (&param_4));
+    let _e161 = textureLoad(effectSourceTexture, _e160, 0i);
+    center = _e161;
+    let _e162 = grow;
+    let _e163 = dominant;
+    dominant = (_e163 * _e162);
+    let _e165 = dominant;
+    reach = length(_e165);
+    let _e167 = reach;
+    if (_e167 < 0.5f) {
+        let _e169 = center;
+        return _e169;
     }
-    let _e154 = textureDimensions(effectAuxTexture, 0i);
-    let _e156 = p_2;
-    param_5 = _e156;
-    param_6 = vec2<i32>(_e154);
-    let _e157 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_5), (&param_6));
-    let _e158 = textureLoad(effectAuxTexture, _e157, 0i);
-    motion_1 = _e158;
-    let _e159 = motion_1;
-    param_7 = _e159;
-    let _e160 = size_2;
-    param_8 = _e160;
-    let _e161 = streak_u0028_vf4_u003b_vi2_u003b((&param_7), (&param_8));
-    speed_2 = max(length(_e161), 0.5f);
-    let _e165 = motion_1[3u];
-    if (_e165 > 0f) {
-        let _e168 = motion_1[2u];
-        local_1 = _e168;
+    let _e170 = p_2;
+    let _e174 = grow;
+    let _e177 = textureDimensions(effectAuxTexture, 0i);
+    param_5 = vec2<i32>(((vec2<f32>(_e170) + vec2(0.5f)) / _e174));
+    param_6 = vec2<i32>(_e177);
+    let _e179 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_5), (&param_6));
+    let _e180 = textureLoad(effectAuxTexture, _e179, 0i);
+    motion_1 = _e180;
+    let _e181 = motion_1;
+    param_7 = _e181;
+    let _e182 = world;
+    param_8 = _e182;
+    let _e183 = streak_u0028_vf4_u003b_vi2_u003b((&param_7), (&param_8));
+    let _e184 = grow;
+    speed_2 = max(length((_e183 * _e184)), 0.5f);
+    let _e189 = motion_1[3u];
+    if (_e189 > 0f) {
+        let _e192 = motion_1[2u];
+        local_1 = _e192;
     } else {
         local_1 = 0f;
     }
-    let _e169 = local_1;
-    depth = _e169;
-    let _e170 = speed_2;
-    total = (1f / _e170);
-    let _e172 = center;
-    let _e174 = total;
-    sum = (_e172.xyz * _e174);
+    let _e193 = local_1;
+    depth = _e193;
+    let _e194 = speed_2;
+    total = (1f / _e194);
+    let _e196 = center;
+    let _e198 = total;
+    sum = (_e196.xyz * _e198);
     i = 0i;
     loop {
-        let _e176 = i;
-        if (_e176 < 16i) {
-            let _e178 = i;
-            t_1 = (-1f + (((2f * f32(_e178)) + 1f) / 16f));
-            let _e184 = p_2;
-            let _e185 = dominant;
-            let _e186 = t_1;
-            let _e193 = size_2;
-            q = clamp((_e184 + vec2<i32>(floor(((_e185 * _e186) + vec2(0.5f))))), vec2<i32>(0i, 0i), (_e193 - vec2(1i)));
-            let _e197 = textureDimensions(effectAuxTexture, 0i);
-            let _e199 = q;
-            param_9 = _e199;
-            param_10 = vec2<i32>(_e197);
-            let _e200 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_9), (&param_10));
-            let _e201 = textureLoad(effectAuxTexture, _e200, 0i);
-            m = _e201;
-            let _e202 = m;
-            param_11 = _e202;
-            let _e203 = size_2;
-            param_12 = _e203;
-            let _e204 = streak_u0028_vf4_u003b_vi2_u003b((&param_11), (&param_12));
-            s = max(length(_e204), 0.5f);
-            let _e208 = m[3u];
-            if (_e208 > 0f) {
-                let _e211 = m[2u];
-                local_2 = _e211;
+        let _e200 = i;
+        if (_e200 < 16i) {
+            let _e202 = i;
+            t_1 = (-1f + (((2f * f32(_e202)) + 1f) / 16f));
+            let _e208 = p_2;
+            let _e209 = dominant;
+            let _e210 = t_1;
+            let _e217 = size_2;
+            q = clamp((_e208 + vec2<i32>(floor(((_e209 * _e210) + vec2(0.5f))))), vec2<i32>(0i, 0i), (_e217 - vec2(1i)));
+            let _e221 = q;
+            let _e225 = grow;
+            let _e228 = textureDimensions(effectAuxTexture, 0i);
+            param_9 = vec2<i32>(((vec2<f32>(_e221) + vec2(0.5f)) / _e225));
+            param_10 = vec2<i32>(_e228);
+            let _e230 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_9), (&param_10));
+            let _e231 = textureLoad(effectAuxTexture, _e230, 0i);
+            m = _e231;
+            let _e232 = m;
+            param_11 = _e232;
+            let _e233 = world;
+            param_12 = _e233;
+            let _e234 = streak_u0028_vf4_u003b_vi2_u003b((&param_11), (&param_12));
+            let _e235 = grow;
+            s = max(length((_e234 * _e235)), 0.5f);
+            let _e240 = m[3u];
+            if (_e240 > 0f) {
+                let _e243 = m[2u];
+                local_2 = _e243;
             } else {
                 local_2 = 0f;
             }
-            let _e212 = local_2;
-            d = _e212;
-            let _e213 = t_1;
-            let _e215 = reach;
-            gap_2 = (abs(_e213) * _e215);
-            let _e217 = d;
-            let _e218 = depth;
-            front = select(0f, 1f, (_e217 > _e218));
-            let _e221 = d;
-            let _e222 = depth;
-            back = select(0f, 1f, (_e221 < _e222));
-            let _e225 = front;
-            let _e226 = gap_2;
-            param_13 = _e226;
-            let _e227 = s;
-            param_14 = _e227;
-            let _e228 = cone_u0028_f1_u003b_f1_u003b((&param_13), (&param_14));
-            let _e230 = back;
-            let _e231 = gap_2;
-            param_15 = _e231;
-            let _e232 = speed_2;
-            param_16 = _e232;
-            let _e233 = cone_u0028_f1_u003b_f1_u003b((&param_15), (&param_16));
-            let _e236 = gap_2;
-            param_17 = _e236;
-            let _e237 = s;
-            param_18 = _e237;
-            let _e238 = cylinder_u0028_f1_u003b_f1_u003b((&param_17), (&param_18));
-            let _e239 = gap_2;
-            param_19 = _e239;
-            let _e240 = speed_2;
-            param_20 = _e240;
-            let _e241 = cylinder_u0028_f1_u003b_f1_u003b((&param_19), (&param_20));
-            w = (((_e225 * _e228) + (_e230 * _e233)) + ((_e238 * _e241) * 2f));
-            let _e245 = textureDimensions(effectSourceTexture, 0i);
-            let _e247 = q;
-            param_21 = _e247;
-            param_22 = vec2<i32>(_e245);
-            let _e248 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_21), (&param_22));
-            let _e249 = textureLoad(effectSourceTexture, _e248, 0i);
-            let _e251 = w;
-            let _e253 = sum;
-            sum = (_e253 + (_e249.xyz * _e251));
-            let _e255 = w;
-            let _e256 = total;
-            total = (_e256 + _e255);
+            let _e244 = local_2;
+            d = _e244;
+            let _e245 = t_1;
+            let _e247 = reach;
+            gap_2 = (abs(_e245) * _e247);
+            let _e249 = d;
+            let _e250 = depth;
+            front = select(0f, 1f, (_e249 > _e250));
+            let _e253 = d;
+            let _e254 = depth;
+            back = select(0f, 1f, (_e253 < _e254));
+            let _e257 = front;
+            let _e258 = gap_2;
+            param_13 = _e258;
+            let _e259 = s;
+            param_14 = _e259;
+            let _e260 = cone_u0028_f1_u003b_f1_u003b((&param_13), (&param_14));
+            let _e262 = back;
+            let _e263 = gap_2;
+            param_15 = _e263;
+            let _e264 = speed_2;
+            param_16 = _e264;
+            let _e265 = cone_u0028_f1_u003b_f1_u003b((&param_15), (&param_16));
+            let _e268 = gap_2;
+            param_17 = _e268;
+            let _e269 = s;
+            param_18 = _e269;
+            let _e270 = cylinder_u0028_f1_u003b_f1_u003b((&param_17), (&param_18));
+            let _e271 = gap_2;
+            param_19 = _e271;
+            let _e272 = speed_2;
+            param_20 = _e272;
+            let _e273 = cylinder_u0028_f1_u003b_f1_u003b((&param_19), (&param_20));
+            w = (((_e257 * _e260) + (_e262 * _e265)) + ((_e270 * _e273) * 2f));
+            let _e277 = textureDimensions(effectSourceTexture, 0i);
+            let _e279 = q;
+            param_21 = _e279;
+            param_22 = vec2<i32>(_e277);
+            let _e280 = fetchCoord_u0028_vi2_u003b_vi2_u003b((&param_21), (&param_22));
+            let _e281 = textureLoad(effectSourceTexture, _e280, 0i);
+            let _e283 = w;
+            let _e285 = sum;
+            sum = (_e285 + (_e281.xyz * _e283));
+            let _e287 = w;
+            let _e288 = total;
+            total = (_e288 + _e287);
             continue;
         } else {
             break;
         }
         continuing {
-            let _e258 = i;
-            i = (_e258 + 1i);
+            let _e290 = i;
+            i = (_e290 + 1i);
         }
     }
-    let _e260 = sum;
-    let _e261 = total;
-    let _e263 = (_e260 / vec3(_e261));
-    let _e265 = center[3u];
-    return vec4<f32>(_e263.x, _e263.y, _e263.z, _e265);
+    let _e292 = sum;
+    let _e293 = total;
+    let _e295 = (_e292 / vec3(_e293));
+    let _e297 = center[3u];
+    return vec4<f32>(_e295.x, _e295.y, _e295.z, _e297);
 }
 
 fn blurTile_u0028_() -> vec4<f32> {
