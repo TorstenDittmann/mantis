@@ -226,8 +226,8 @@ public sealed partial class ProjectGame : MenuGame
 
         input = Hunter.Lamp.Tick(read ? default : input);
         input = Hunter.Bow.Tick(Hunter.Hook.Tick(read ? default : input));
-        var skiff = Coast.Skiff.Of(this); skiff.Tick(this);
-        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this);
+        var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
+        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this); ferry.Carry(this);
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
