@@ -82,6 +82,22 @@ static class Seasons
         book.Takes("howl_answer", 3, (k, d) => Valley(Cry(new[] { 1, 4, 0 }[k], .80).Low(1900), .7), -17, 3);
         // The same three from thirty steps away: the breath in the throat is there, and the valley answers only softly.
         book.Takes("howl_near", 3, (k, d) => { var c = cries[new[] { 1, 0, 2 }[k]]; var x = Bend(T(c.Tape, c.At, c.Long).High(140).High(140).Low(7500).Fade(.3, .3), c.Speed * .84, c.Low, .85, .22).Even(); double s = (double)x.Length / Dsp.Rate; return Heard(Dsp.New(s + 2).Mix(x, 0, 1).Mix(((double[])x.Clone()).Low(1100), .31, .12).Mix(((double[])x.Clone()).Low(700), 1.05, .07).Fade(.01, 1), .12); }, -16, 3);
+        // The whale without flesh. Her breath is the breath of a horse, three times as large: it bursts out, streams, sinks back, and then a deep hollow one goes in. Nobody hears it closer than ten metres.
+        double[] outs = [.53, 1.88, 3.22], blows = [6.22, 17.78]; book.Takes("whale_breath", 3, (k, d) =>
+        {
+            var y = Dsp.New(5.2).Mix(T(400702, blows[k % 2], .62).Speed(.40).High(60).Low(5200).Fade(.01, .9).Even(), 0, 1).Mix(T(275388, outs[k], .46).Speed(.28 + .02 * k).High(70).Low(4200).Fade(.03, 1.1).Even(), .04, .9);
+            y.Mix(T(400702, blows[(k + 1) % 2], .5).Speed(.31).High(40).Low(420).Fade(.02, 1.1).Even(), .03, .8); var back = T(275388, 1.70, .19).Speed(.17).High(90).Low(1500).Bell(240, 2, 9).Swell(.5, .35).Even(); return Heard(y.Mix(back, 2.15, .42).Fade(0, .6), .3);
+        }, -14);
+        book.Takes("whale_breath_small", 3, (k, d) => Heard(Dsp.New(3.2).Mix(T(400702, blows[k % 2], .55).Speed(.72).High(170).Low(7000).Fade(.008, .4).Even(), 0, 1).Mix(T(275388, outs[k], .42).Speed(.55).High(160).Low(6000).Fade(.02, .4).Even(), .03, .8).Mix(T(275388, 1.70, .19).Speed(.33).High(220).Low(2600).Swell(.25, .2).Even(), 1.05, .32), .3), -17);
+        // She calls: one moan that rises, as a cow calls, but out of a chest as large as a room. It comes through the rock, and the highest of it stays in the water.
+        double[] Deep(double[] x, double low, double wet) => Heard(x.Low(low).Low(low * 1.4).Even(), wet);
+        book.Takes("whale_call", 3, (k, d) => { var x = Bend(T(513563, 4.36, 2.16).High(120).Fade(.12, .12), .80 + .03 * k, .40, 1.7, 0); return Deep(Dsp.New((double)x.Length / Dsp.Rate + 2.6).Mix(x.Fade(.25, .4).Even(), 0, 1).Mix(((double[])x.Clone()).Low(400), .37, .3).Mix(((double[])x.Clone()).Low(260), 1.1, .18), 720, .5); }, -14, 4);
+        // The calf has the same call, but it does not know yet how it ends.
+        book.Takes("whale_answer", 2, (k, d) => { var x = Bend(T(546479, k == 0 ? .16 : 1.36, k == 0 ? .80 : .58).High(150).Fade(.06, .08), k == 0 ? .86 : .70, .52, .62, .34); return Deep(Dsp.New((double)x.Length / Dsp.Rate + 2.4).Mix(x.Fade(.12, .2).Even(), 0, 1).Mix(((double[])x.Clone()).Low(800), .33, .28).Mix(((double[])x.Clone()).Low(500), .95, .15), 1700, .5); }, -18, 4);
+        // A bone of an ear, as large as a fist, in the rain. Somebody blows over a small jug, twice, not quite the same note.
+        book.Takes("ear_hum", 3, (k, d) => { double on = 1.0 + .06 * k; double[] One(double from, double speed) => T(31634, from, 3.5 * speed).Speed(speed * on).High(120).Low(2400).Even(0, .3); return Dsp.New(3.6).Mix(One(1.0 + .3 * k, 2.02), 0, 1).Mix(One(1.6 + .3 * k, 2.055), 0, .7).Fade(0, .1)[..(int)(3.4 * Dsp.Rate)].Swell(.9, 1.5); }, -26, 4);
+        // Ribs that knock against each other and against the rock, under water that is not there.
+        book.Takes("whale_bones", 5, (k, d) => Heard(Dsp.New(1.9).Mix(T(275467, new[] { 2.6, 3.85, 5.05, 6.17, 7.35 }[k] - .03, .3).Strike().Speed(.30 + .03 * k).High(70).Low(1900).Fade(0, .4).Even(), 0, 1).Mix(T(275467, 8.52 - .03, .3).Strike().Speed(.42).High(90).Low(1500).Fade(0, .3).Even(), .13 + .05 * d.Unit(), .45), .3), -19);
         // Two sticks of hard wood, struck against each other by the last watchman. Nothing carries further through falling snow.
         double[] rods = [2.6, 3.85, 5.05, 6.17, 7.35, 8.52], claves = [.49, 2.14, 3.78, 5.2]; book.Takes("clappers", 5, (k, d) => Heard(Dsp.New(1.6).Mix(T(275467, rods[k] - .03, .3).Strike().Speed(.80).High(350).Low(8500).Fade(0, .15).Even(), 0, 1).Mix(T(517609, claves[k % 4], .3).Strike().Speed(.55).High(500).Low(6000).Fade(0, .12).Even(), .001, .6).Fade(0, .8), .16), -15);
         // And the own dog, which has never done this before.

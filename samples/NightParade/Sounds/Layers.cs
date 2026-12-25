@@ -201,6 +201,9 @@ internal static class Layers
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
         // The harp of ice on the pass: ten strings from E upwards, the one of hair, and the end of all of them. Then the sticks of the last watchman.
         for (int i = 0; i < 10; i++) On("harp-" + i, new Layer("harp_" + (char)('a' + i), 1, 7, 110) { Vary = 0, Hush = .4f, Clear = true, Priority = 3 }); On("harp-10", new Layer("harp_hair", 1, 7, 90) { Vary = 0, Hush = .5f, Clear = true, Priority = 3 });
+        // The whale of Amagaura. Her breath goes over the whole bay, her call through the rock one stands on.
+        On("whale-breath", new Layer("whale_breath", 1, 42, 620) { Dull = 1900, Vary = .03f, Priority = 4, Clear = true }); On("whale-breath-small", new Layer("whale_breath_small", 1, 34, 480) { Dull = 2300, Vary = .04f, Priority = 4, Clear = true }); On("whale-bones", new Layer("whale_bones", 1, 7, 90) { Vary = .05f });
+        On("whale-call", new Layer("whale_call", 1, 34, 420) { Vary = .02f, Priority = 4, Clear = true, Hush = .45f }); On("whale-answer", new Layer("whale_answer", 1, 34, 420) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f }); On("ear-hum", new Layer("ear_hum", 1, 1.6f, 14) { Vary = 0, Clear = true });
         On("harp-wind", new Layer("harp_wind", 1, 12, 110) { Vary = 0, Clear = true }); On("harp-falls", new Layer("harp_falls", 1, 14, 260) { Priority = 4, Hush = .5f }); On("watch-clap", new Layer("clappers", 1, 18, 320) { Vary = .012f, Dull = 5200, Priority = 3 });
         On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
         On("kappa-breath", new Layer("kappa_breath", .8f, 1.6f, 24) { Throat = true }); On("kappa-cry", new Layer("kappa_cry", .9f, 5, 110) { Throat = true, Priority = 3 }); On("kappa-scream", new Layer("kappa_scream", .95f, 5, 130) { Throat = true, Priority = 4, Hush = .4f });

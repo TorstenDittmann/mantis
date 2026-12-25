@@ -191,6 +191,12 @@
     "split": "train",
     "row": 146704
   },
+  "31634": {
+    "title": "smallbottle1.",
+    "by": "UncleSigmund",
+    "license": "CC0-1.0",
+    "sha256": "3a34ef3c8bf8e7c42ba706e44661e8e87bfc0f9511a1b5797f292727743bb78c"
+  },
   "32265": {
     "title": "cellar door.",
     "by": "Paracelsus",
@@ -1533,6 +1539,12 @@
     "split": "train",
     "row": 162990
   },
+  "400702": {
+    "title": "HORSE BLOWS FARM AMBIANCE.",
+    "by": "ohmypro",
+    "license": "CC0-1.0",
+    "sha256": "8ba93963f6d795b06b6725dbaaa4d0a1c84ae56e1277caa01ce09bc9f5afa634"
+  },
   "403058": {
     "title": "laughs.",
     "by": "wrc4all",
@@ -2219,6 +2231,12 @@
     "split": "test",
     "row": 3121
   },
+  "513563": {
+    "title": "Cow moo #5.",
+    "by": "spurioustransients",
+    "license": "CC0-1.0",
+    "sha256": "5f1d09eabe9d8b0d54594ca10c8133d07f70447b5e08ccf8074af7626edceb6e"
+  },
   "515392": {
     "title": "Acorns falling.",
     "by": "patsywatsy",
@@ -2456,6 +2474,12 @@
     "sha256": "bd95029bbb62ba08eccfa2777df92f47d53bb8e2772c1e9de7226b5b2432de21",
     "split": "train",
     "row": 171259
+  },
+  "546479": {
+    "title": "Cow Moo 2.",
+    "by": "invertedturtle",
+    "license": "CC0-1.0",
+    "sha256": "bbd9a64fae4c5de79dc196f8ad83a49c71b28e9359f95054d4e4209e26ff1748"
   },
   "547472": {
     "title": "WIND - 1.",
