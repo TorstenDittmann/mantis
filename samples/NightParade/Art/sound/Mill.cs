@@ -68,11 +68,11 @@ static class Mill
         {
             var x = (k == 0 ? T(466032, .1, 3.6) : T(540026, .1, 5.1)).Speed(.70 + .04 * k).High(48).Low(5200).Even().Fade(.03, .5); double s = x.Length / (double)Dsp.Rate;
             return Dsp.New(s + 1.1).Mix(x, 0, 1).Mix(((double[])x.Clone()).Speed(.5).Low(320).High(35)[..(int)(s * Dsp.Rate)].Fade(.05, 1), 0, .35).Mix(((double[])x.Clone()).Low(1500), .34, .22).Mix(((double[])x.Clone()).Low(900), .73, .11);
-        }, -17);
+        }, -13);
         // A basket tips over on the road: all of them at once, and then the last ones, each on its own way.
         double[] grains = [1.63, 5.46, 8.23, 12.14, 15.31, 16.19, 18.9, 22.59, 25.42, 30.14, 33.72, 42.54, 47.31, 62.12];
         double[] Last(Dice d) { var x = Dsp.New(2.6); double at = .12; for (int i = 0; i < 26; i++) { x.Mix(T(510289, grains[(int)d.Between(0, 13.99)] - .006, .045).Speed(d.Between(.42, .62)).High(500).Low(5200).Fade(.001, .05).Even(), at, d.Between(.25, .8) * (1 - .55 * at / 2.4)); at += d.Between(.012, .05) * (1 + 3.2 * at); if (at > 2.4) break; } return x; }
-        book.Takes("beans_fall", 3, (k, d) => Dsp.New(2.8).Mix(T(539273, new[] { 9.15, 10.75, 15.15 }[k], .55).Speed(.92).High(300).Low(6500).Fade(.01, .3).Even(), 0, 1).Mix(Last(d), 0, .9), -22);
+        book.Takes("beans_fall", 3, (k, d) => Dsp.New(2.8).Mix(T(539273, new[] { 9.15, 10.75, 15.15 }[k], .55).Speed(.92).High(300).Low(6500).Fade(.01, .3).Even(), 0, 1).Mix(Last(d), 0, .9), -19);
         // The litter is taken up while one sees nothing: cloth over a mat of reed falls shut, four men breathe in under one weight, and the pole bends.
         book.Takes("curtain", 2, (k, d) => Dsp.New(1.2).Mix(T(595722, k == 0 ? 5.35 : 7.95, .8).Speed(k == 0 ? 1.15 : 1).High(160).Fade(.02, .3).Even(), 0, 1).Mix(T(288940, k == 0 ? 2.85 : 1.85, .45).Speed(.9).High(200).Fade(.02, .2).Even(), .12, .5), -24);
         (int Tape, double At, double Long)[] lifts = [(519200, .78, .5), (444726, 9.2, .7), (519200, 1.68, .6), (444726, 6.45, .6), (519200, 3.02, .45), (444726, 11.75, .8)];

@@ -1459,7 +1459,9 @@
     "title": "Sinister Laughter.",
     "by": "se2001",
     "license": "CC0-1.0",
-    "sha256": "bec739c36835ad32f87a44c44e056a83f33ac69859d323f1c3f4380f5290f2c5"
+    "sha256": "bec739c36835ad32f87a44c44e056a83f33ac69859d323f1c3f4380f5290f2c5",
+    "split": "test",
+    "row": 19007
   },
   "471158": {
     "title": "embers 4.",
@@ -1873,7 +1875,9 @@
     "title": "rice dropping.",
     "by": "isohoo",
     "license": "CC0-1.0",
-    "sha256": "1bd54f8d09480d03b884048fa049315646b454878b544aa94e9bf9a7ec9a3a74"
+    "sha256": "1bd54f8d09480d03b884048fa049315646b454878b544aa94e9bf9a7ec9a3a74",
+    "split": "train",
+    "row": 136421
   },
   "510940": {
     "title": "Bird Honk - 1.",
@@ -2047,7 +2051,9 @@
     "title": "Pouring Coffee Beans.",
     "by": "paulmerlo",
     "license": "CC0-1.0",
-    "sha256": "77494cd0b3bcf450e9eb330e26175959c3665e63d3121e5b09073ccec4eb21a4"
+    "sha256": "77494cd0b3bcf450e9eb330e26175959c3665e63d3121e5b09073ccec4eb21a4",
+    "split": "train",
+    "row": 141203
   },
   "539538": {
     "title": "melon-stab-take2.",
@@ -2069,7 +2075,9 @@
     "title": "SINISTER LAUGH.",
     "by": "metrostock99",
     "license": "CC0-1.0",
-    "sha256": "24d30d914d3d6191f543cb2cbc34dfe4357424713b9c5bdb385fe7b9a0a6dba3"
+    "sha256": "24d30d914d3d6191f543cb2cbc34dfe4357424713b9c5bdb385fe7b9a0a6dba3",
+    "split": "test",
+    "row": 20217
   },
   "540075": {
     "title": "Meat Slap 3.",
