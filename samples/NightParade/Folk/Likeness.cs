@@ -21,7 +21,7 @@ internal sealed class Likeness
         public Model(string name)
         {
             // Small children look alike, and so do some cousins.
-            Name = name; Made = name switch { "mei" => "kichi", "shichi" => "genzo", _ => name }; var maps = Files.Scene("folk_looks").Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
+            Name = name; Made = Face_(name); var maps = Later.Of("folk_looks").Scene("folk_looks").Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
             var (hair, grey, skin) = Colours.GetValueOrDefault(name, Colours["oyuki"]); Strand = Hair.With("tone", hair).With("grey", grey); Lock = Locks_.With("tone", hair).With("grey", grey); Bristle = Hair.With("tone", hair).With("grey", grey with { W = grey.W - .01f }); Flesh = Palms.With("tone", new Vector4(skin, 1)); Breast = Palms.With("tone", new Vector4(skin, .12f)); Skin = Skin.With("flesh", new Vector4(skin, 1));
             Heads = [new(() => Dress(this, 0)), new(() => Dress(this, 1)), new(() => Dress(this, 2))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => new Lazy<SkinnedModel>(() => Clothed(this, i % 2 == 0, i / 2)))];
         }
@@ -71,6 +71,9 @@ internal sealed class Likeness
     };
     public float Tall => Outfits[_model.Name].Tall;
     public static IEnumerable<string> Names => Colours.Keys;
+    /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
+    public static bool Here(string name) => Later.Here("folk_looks") && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_");
+    private static string Face_(string name) => name switch { "mei" => "kichi", "shichi" => "genzo", _ => name };
     private readonly Model _model;
     /// <summary>The bones and shapes of the near head.</summary>
     internal readonly SkinnedModel Full;
@@ -80,6 +83,7 @@ internal sealed class Likeness
     }
 
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
+    private static SkinnedModel Rig(string id) => Later.Of(id).Rig(id);
     private static readonly MaterialState Solid_ = new() { Blend = MaterialBlend.Opaque };
     private static readonly ShaderMaterial Face = Files.Surface("folk_face").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.38f, .21f, .15f), ScatterDepth = .0030f }, Solid_);
     private static readonly ShaderMaterial Eye = Files.Surface("folk_eyes").CreateMaterial(new PbrMaterial(Vector4.One, 0, .06f), Solid_);
@@ -92,13 +96,13 @@ internal sealed class Likeness
     /// <summary>The head: near, across a room, and far away. The parts of the near one keep their shapes.</summary>
     private static SkinnedModel Dress(Model who, int level)
     {
-        var from = Files.Rig($"folk_{who.Made}_head" + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var parts = new List<SkinPart>();
+        var from = Rig($"folk_{who.Made}_head" + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var parts = new List<SkinPart>();
         foreach (var part in from.Parts) parts.Add(Wear(from, part, part.Name switch { "skin" => m => new(m.Vertices, Only(m, v => v.UV.Y < .85f)) { Shading = who.Skin }, "eyes" => m => new(m.Vertices, m.Indices) { Shading = Eye }, "bristles" => m => new(Hairy(m), m.Indices) { Shading = who.Bristle }, "throat" => m => new(Sunk(m), Only(m, v => MathF.Abs(v.Position.X) < .125f)) { Shading = who.Breast }, "tongue" => m => new([.. m.Vertices.Select(v => v with { Color = new(v.Color.X * .34f * Math.Clamp((v.Position.Z - .085f + .040f) / .034f, 0, 1), .45f, 0, 1) })], m.Indices) { Shading = Tongue }, _ => m => new(Plain(m), m.Indices) { Material = Tooth } }));
-        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); foreach (var (hair, _) in Comb(who, Files.Rig($"folk_{who.Made}_hair").Parts[0], level)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
+        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); foreach (var (hair, _) in Comb(who, Rig($"folk_{who.Made}_hair").Parts[0], level)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
         // A comb, a pin and a cord, whose colours lie in the model.
-        foreach (var worn in Files.Rig($"folk_{who.Made}_hair").Parts.Skip(1)) { int on = worn.Name == "scarf" ? from.FindBone("neck") : head; Matrix4x4.Invert(Worlds([.. from.Bones])[on], out var still); parts.Add(new(worn.Name, worn.Name == "scarf" ? new Mesh(worn.Mesh.Vertices, worn.Mesh.Indices) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.150f, .052f, .022f, .93f)).With("other", new Vector4(.105f, .040f, .020f, 0)).With("cut", new Vector4(0, .02f, .5f, 0)) } : new Mesh(worn.Mesh.Vertices, worn.Mesh.Indices) { Material = Lacquer }, [on], [still], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), worn.Mesh.Vertices.Length)], [])); }
+        foreach (var worn in Rig($"folk_{who.Made}_hair").Parts.Skip(1)) { int on = worn.Name == "scarf" ? from.FindBone("neck") : head; Matrix4x4.Invert(Worlds([.. from.Bones])[on], out var still); parts.Add(new(worn.Name, worn.Name == "scarf" ? new Mesh(worn.Mesh.Vertices, worn.Mesh.Indices) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.150f, .052f, .022f, .93f)).With("other", new Vector4(.105f, .040f, .020f, 0)).With("cut", new Vector4(0, .02f, .5f, 0)) } : new Mesh(worn.Mesh.Vertices, worn.Mesh.Indices) { Material = Lacquer }, [on], [still], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), worn.Mesh.Vertices.Length)], [])); }
         // What the cloth is for: a line round the neck, as thin as a thread.
-        if (level < 2 && Files.Rig($"folk_{who.Made}_hair").Parts.FirstOrDefault(p => p.Name == "scarf") is { } cloth)
+        if (level < 2 && Rig($"folk_{who.Made}_hair").Parts.FirstOrDefault(p => p.Name == "scarf") is { } cloth)
         {
             var wool = cloth.Mesh.Vertices; float top = wool.Max(v => v.Position.Y) - .030f; var axis = new Vector2(wool.Average(v => v.Position.X), wool.Average(v => v.Position.Z)); var skin = from.Parts.First(p => p.Name == "skin").Mesh; const int Around = 72; var ring = new Vector3[Around + 1]; var ix = skin.Indices; var at = skin.Vertices;
             for (int i = 0; i <= Around; i++)
@@ -199,7 +203,7 @@ internal sealed class Likeness
     /// <summary>Everything below the neck. The cloth was draped once on a body that knelt down or stood, and it moves only as far as the bones below it move.</summary>
     private static SkinnedModel Clothed(Model who, bool sits, int level)
     {
-        bool her = who.Name == "oyuki"; var own = Outfits[who.Name]; string rig_ = her && sits ? "folk_oyuki_seat" : $"folk_wear_{(own.Man ? "man" : "woman")}_{(sits ? "sits" : "stands")}"; var from = Files.Rig(rig_ + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var silk = her ? Worn("folk_silk", true) : Worn("folk_robe", true).With("tone", own.Tone).With("other", own.Other).With("cut", own.Cut); var belt = Worn("folk_belt").With("tone", own.Belt); var cord = Worn("folk_cord"); var cotton = Worn("folk_cotton", true); var under = who.Name is "oyuki" or "chiyo" ? cotton : cotton.With("tone", new Vector4(own.Other.AsVector3() * .35f + new Vector3(.115f, .100f, .082f), .92f)); // cotton that was never white
+        bool her = who.Name == "oyuki"; var own = Outfits[who.Name]; string rig_ = her && sits ? "folk_oyuki_seat" : $"folk_wear_{(own.Man ? "man" : "woman")}_{(sits ? "sits" : "stands")}"; var from = Rig(rig_ + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var silk = her ? Worn("folk_silk", true) : Worn("folk_robe", true).With("tone", own.Tone).With("other", own.Other).With("cut", own.Cut); var belt = Worn("folk_belt").With("tone", own.Belt); var cord = Worn("folk_cord"); var cotton = Worn("folk_cotton", true); var under = who.Name is "oyuki" or "chiyo" ? cotton : cotton.With("tone", new Vector4(own.Other.AsVector3() * .35f + new Vector3(.115f, .100f, .082f), .92f)); // cotton that was never white
         var wood = Worn("folk_wood"); var parts = new List<SkinPart>();
         // An arm that hangs down leaves its sleeve behind, so whoever stands has only as much of the forearm as looks out of it.
         var joints = Worlds([.. from.Bones]); uint[] Shown(string name, Mesh m) { if (sits || name is not ("left" or "right")) return [.. m.Indices]; string side = name == "left" ? ".L" : ".R"; Vector3 wrist = joints[from.FindBone("hand" + side)].Translation, up = Vector3.Normalize(joints[from.FindBone("elbow" + side)].Translation - wrist); return Only(m, v => Vector3.Dot(v.Position - wrist, up) < .035f); }
@@ -208,9 +212,9 @@ internal sealed class Likeness
         foreach (var part in from.Parts.Where(p => p.Name != "tail")) parts.Add(Wear(from, part, m => new(Tucked(part.Name, m), Shown(part.Name, m)) { Shading = part.Name switch { "silk" => silk, "belt" or "knot" => belt, "cord" => cord, "shirt" => under, "sock" or "tabi" => cotton, "comb" => wood, _ => who.Flesh } }));
         if (!sits && level < 2) parts.AddRange(Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), level == 0));
         // What throws the shadow lies a little below what is seen, or the threads would saw the edge of every fold.
-        var rough = Files.Rig(rig_ + (level == 0 ? "_mid" : "_far")); parts.Add(Wear(rough, rough.Parts.Single(p => p.Name == "silk"), m => new([.. Tucked("silk", m).Select(v => v with { Position = v.Position - v.Normal * .007f })], m.Indices) { Shading = silk }, "shade"));
+        var rough = Rig(rig_ + (level == 0 ? "_mid" : "_far")); parts.Add(Wear(rough, rough.Parts.Single(p => p.Name == "silk"), m => new([.. Tucked("silk", m).Select(v => v with { Position = v.Position - v.Normal * .007f })], m.Indices) { Shading = silk }, "shade"));
         // The hair behind the cord goes with the head above and with the back below.
-        if (who.Name is "oyuki" or "chiyo") { string rig = her && sits ? "folk_oyuki_tail" : $"folk_wear_woman_{(sits ? "sits" : "stands")}"; var tail = Files.Rig(rig).Parts.Single(p => p.Name == "tail"); foreach (var (hair, rows) in Comb(who, tail, level, true)) parts.Add(new("tail", hair, [.. tail.Palette], [.. Undo(from, tail)], [.. rows.Select(i => tail.Influences[i])], [])); }
+        if (who.Name is "oyuki" or "chiyo") { string rig = her && sits ? "folk_oyuki_tail" : $"folk_wear_woman_{(sits ? "sits" : "stands")}"; var tail = Rig(rig).Parts.Single(p => p.Name == "tail"); foreach (var (hair, rows) in Comb(who, tail, level, true)) parts.Add(new("tail", hair, [.. tail.Palette], [.. Undo(from, tail)], [.. rows.Select(i => tail.Influences[i])], [])); }
         return new([.. parts], [.. from.Bones], []);
     }
     private static IEnumerable<Matrix4x4> Undo(SkinnedModel of, SkinPart part) { var rest = Worlds([.. of.Bones]); return part.Palette.ToArray().Select(b => Matrix4x4.Invert(rest[b], out var undo) ? undo : throw new InvalidDataException("A bone has no size.")); }
@@ -305,7 +309,7 @@ internal sealed class Likeness
     /// <summary>How far a cloth has slipped from the neck, from 0 to 1.</summary>
     public float Slip { get; set; }
     // It opens, sinks together and lies on the collar, lower in front than behind.
-    private Matrix4x4 Loose() { var m = _loose ??= Files.Rig($"folk_{_model.Made}_hair").Parts.First(p => p.Name == "scarf").Mesh.Vertices is var v ? new Vector3(v.Average(a => a.Position.X), v.Average(a => a.Position.Y), v.Average(a => a.Position.Z)) : default; float s = Slip; return Matrix4x4.CreateTranslation(-m) * Matrix4x4.CreateScale(1 + .30f * s, 1 - .25f * s, 1 + .30f * s) * Matrix4x4.CreateRotationX(.20f * s) * Matrix4x4.CreateTranslation(m + new Vector3(0, -.031f * s, .010f * s)); }
+    private Matrix4x4 Loose() { var m = _loose ??= Rig($"folk_{_model.Made}_hair").Parts.First(p => p.Name == "scarf").Mesh.Vertices is var v ? new Vector3(v.Average(a => a.Position.X), v.Average(a => a.Position.Y), v.Average(a => a.Position.Z)) : default; float s = Slip; return Matrix4x4.CreateTranslation(-m) * Matrix4x4.CreateScale(1 + .30f * s, 1 - .25f * s, 1 + .30f * s) * Matrix4x4.CreateRotationX(.20f * s) * Matrix4x4.CreateTranslation(m + new Vector3(0, -.031f * s, .010f * s)); }
     private Vector3? _loose;
 
     public void Draw(Canvas canvas, in Matrix4x4 place) => Draw(canvas, place, default);

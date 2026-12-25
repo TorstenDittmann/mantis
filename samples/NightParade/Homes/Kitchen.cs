@@ -254,6 +254,12 @@ internal static class Kitchen
 
     // ---------------------------------------------------------------- the picture
 
+    // What rises from a soup that must not boil: thin, wide, and gone before it reaches the beam.
+    private static ParticleEffect Steam => new()
+    {
+        Capacity = 40, Rate = 9, Lifetime = new(1.7f, 2.9f), Shape = ParticleShape.Disc, ShapeSize = new(.085f), Spread = .16f, Speed = new(.16f, .26f), Gravity = new(0, .10f, 0), Drag = .35f,
+        Size = new(.12f, .19f), SizeCurve = new(.6f, 1.2f, 1.9f, 2.6f), Opacity = new(0, .30f, .17f, 0), StartColor = new(.62f, .54f, .45f), EndColor = new(.46f, .39f, .32f), Look = ParticleLook.Puff, Erosion = .25f, Billows = .8f, SoftDistance = .10f
+    };
     private static float _open = -1, _seen; private static ParticleEmitter[]? _steam; private static readonly Mesh Bead = Mantis.Rendering.Solid.Sphere(1, 12, 8).Mesh;
     /// <summary>True when the room is lit and can be looked into.</summary>
     public static bool Draw(Canvas canvas, ProjectGame game)
@@ -266,7 +272,7 @@ internal static class Kitchen
         canvas.Lights.Add(LocalLight.Point(Home.On(Hung.X, Hung.Y - .06f, Hung.Z + .42f * sway), new Vector3(1, .57f, .25f) * .15f * _open * (1 + .04f * Sin(canvas.Time * 8.3f)), 9, true) with { Scatter = .3f, Falloff = 1.2f });
         if (far > 22) return true;
         void Lay(House what) => what.Draw(canvas, place, RenderPass.Both); Lay(game.Fact("kitchen.cloth") == "" ? Folded : Used); string soup = game.Fact("kitchen.soup"); Lay(soup == "" ? Full : Empty); if (soup == "paid") Lay(Paid); if (soup == "owed" || Town.Mon(game) < 0) Lay(Yours); if (game.Fact("kitchen.debts") == "paid") Lay(Struck);
-        foreach (var one in _steam ??= [new(EffectLibrary.Smoke(.10f, .16f).Layers[0].Effect, 41, Home.On(Fire.X + .03f, Raised + .48f, Fire.Z), 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
+        foreach (var one in _steam ??= [new(Steam, 41, Home.On(Fire.X + .03f, Raised + .48f, Fire.Z), 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
         Woman(canvas, game); return true;
     }
 

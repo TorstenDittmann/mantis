@@ -23,15 +23,15 @@ internal static class People
     private static string _voice = ""; private static float _voiceAt;
 
     /// <summary>What somebody who was drawn in this picture could hold, as a place in the world.</summary>
-    public static Matrix4x4 Held(string id) => Known[id].Body.Held;
-    public static bool Has(string id) => Likeness.Names.Contains(Whose(id));
+    public static Matrix4x4 Held(string id) => Known.TryGetValue(id, out var seen) ? seen.Body.Held : Matrix4x4.CreateTranslation(0, -1000, 0);
+    public static bool Has(string id) => Likeness.Names.Contains(Whose(id)) && Likeness.Here(Whose(id));
     /// <summary>“sada/broom” is somebody else far down the street who has the face and the clothes of Sada.</summary>
     private static string Whose(string id) => id.IndexOf('/') is > 0 and var i ? id[..i] : id;
 
     /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
     public static bool Draw(Canvas canvas, in Moment now)
     {
-        if (!Has(now.Id)) return false; if (!canvas.Sees(now.Feet, 2, 120)) return true;
+        if (!Has(now.Id)) return Likeness.Names.Contains(Whose(now.Id)); if (!canvas.Sees(now.Feet, 2, 120)) return true;
         if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
         if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean, seen.Hang) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean, now.Holds || now.Sits ? 0 : 1); if (dt != 0 && now.Speed > .1f) { float quick = now.Speed / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, .8f); (seen.Far, seen.Step) = (Math.Clamp(quick, 0, 1) * (1 + longer), canvas.Time * now.Speed / (.82f * (1 + longer) * body.Tall) % 1); } }
@@ -60,7 +60,7 @@ internal static class People
     /// <summary>Somebody in a scene that is told. What they look at is a place on the ground, and if somebody stands there it is the face that they look at.</summary>
     public static bool Draw(Canvas canvas, Tale.Wake.Guest who, ProjectGame game)
     {
-        if (!Has(who.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time + game.Waits);
+        if (!Has(who.Id)) return Likeness.Names.Contains(Whose(who.Id)); if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time + game.Waits);
         string by = Tale.Wake.Teller(_voice) ?? Called.FirstOrDefault(c => _voice.Contains(c.Word)).Id ?? ""; bool says = game.VoiceTicks > 0 && _voice.Contains('“') && (by == who.Id || by == "" && (who.Id is "chiyo" or "oyuki"));
         var look = Exact.Far(who.Look, game.Hunter.Feet) < .4f ? canvas.Eye : who.Look + new Vector3(0, who.Sits ? .30f : 1.2f, 0); bool sleeps = who.Sleepy >= 1 && !who.Knows;
         float lift = 0, lean = 0, nod = 0; bool one = false; var seen = Known.GetValueOrDefault(who.Id);
@@ -99,7 +99,7 @@ internal static class People
     public static void Child(Canvas canvas, Tale.Wake.Guest mother)
     {
         var feet = canvas.Between(mother.Before, mother.Feet); if (!canvas.Sees(feet, 2, 60)) return; float dt = canvas.Time - _upAt; _upAt = canvas.Time; float goal = mother.Sits ? 0 : 1; _up = dt is < 0 or > .5f ? goal : _up + Math.Clamp(goal - _up, -dt / 1.6f, dt / 1.6f);
-        if (!Known.TryGetValue("mei", out var seen)) Known["mei"] = seen = new("mei"); var left = Vector3.Normalize(new Vector3(mother.Ahead.Z, 0, -mother.Ahead.X));
+        if (!Has("mei")) return; if (!Known.TryGetValue("mei", out var seen)) Known["mei"] = seen = new("mei"); var left = Vector3.Normalize(new Vector3(mother.Ahead.Z, 0, -mother.Ahead.X));
         if (_up >= 1) { Draw(canvas, new("mei", feet + left * .42f - mother.Ahead * .10f, mother.Ahead, null, false)); return; }
         // On the side, with the head on the lap, the knees drawn up as in a cradle, and the face to the table. Halfway up she stands on her feet.
         var up = Vector3.Normalize(-left + new Vector3(0, .13f, 0)); var ahead = Vector3.Normalize(mother.Ahead - up * Vector3.Dot(mother.Ahead, up)); var side = Vector3.Cross(up, ahead); float tall = seen.Body.Tall;
