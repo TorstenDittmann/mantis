@@ -6,9 +6,16 @@ using static System.MathF;
 /// <summary>Oyuki sitting on her heels: the kimono, what it is tied with, her hands with the comb, and her feet in white socks.</summary>
 static class Dress
 {
+    /// <summary>What the people of the island wear, kneeling and standing. Colour and weave come in the game.</summary>
+    public static readonly Kimono.Wear[] Shared =
+    [
+        new("woman_sits"), new("woman_stands", Kneel: 0),
+        new("man_sits", Drop: .30f, ObiHigh: .335f, ObiLow: .415f, Man: true), new("man_stands", Drop: .30f, ObiHigh: .335f, ObiLow: .415f, Kneel: 0, Man: true)
+    ];
+
     public static List<Part> Seat(out Pose sits)
     {
-        var clock = Stopwatch.StartNew(); var (cloth, pose) = Kimono.Drape(1, .0085f); sits = pose; var parts = new List<Part>();
+        var clock = Stopwatch.StartNew(); var wear = Kimono.Is; bool her = wear.Name == "oyuki"; var (cloth, pose) = Kimono.Drape(wear.Kneel, her ? .0085f : .0115f); sits = pose; var parts = new List<Part>();
         // The hands. Both lie open in her lap, one in the other, and the comb lies in the upper one.
         var comb = pose["hand.L"] + V(-.064f, .019f, .027f); float size = .75f;
         Hand("left", ".L", V(-.88f, -.04f, .46f), V(.10f, -1, .10f), [V(6, 16, 14), V(20, 26, 16), V(20, 30, 18), V(24, 32, 20), V(28, 34, 22)], default);
@@ -22,14 +29,14 @@ static class Dress
             if (Matrix4x4.CreateScale(1) is var _ && place.GetDeterminant() < 0) for (int t = 0; t < h.Index.Length; t += 3) (h.Index[t + 1], h.Index[t + 2]) = (h.Index[t + 2], h.Index[t + 1]);
             int bone = Array.FindIndex(pose.Joints, j => j.Name == "hand" + side); parts.Add(part.On(bone));
         }
-        parts.Add(Comb("comb", Matrix4x4.CreateRotationX(-1.25f) * Matrix4x4.CreateRotationY(.45f) * Matrix4x4.CreateTranslation(comb)).On(Bone("hand.L")));
+        if (her) parts.Add(Comb("comb", Matrix4x4.CreateRotationX(-1.25f) * Matrix4x4.CreateRotationY(.45f) * Matrix4x4.CreateTranslation(comb)).On(Bone("hand.L")));
         // White socks with a split for the big toe.
         foreach (string side in (string[])[".L", ".R"])
         {
             Vector3 a = pose["knee" + side], f = pose["foot" + side], t = pose["toe" + side]; float s = side == ".L" ? 1 : -1; var c = new Clay(); var way = Vector3.Normalize(t - f); var out_ = V(s, 0, 0); c.Add(new Tube([new(Vector3.Lerp(f, a, .30f), .036f), new(Vector3.Lerp(f, a, .1f), .031f), new(f, .033f), new(f - way * .010f + V(0, .008f, 0), .032f)], 5), .01f); c.Add(new Tube([new(f, .031f), new(Vector3.Lerp(f, t, .55f), .033f), new(t, .031f)], 5, Vector3.UnitY, .72f), .015f);
             c.Cone(t - out_ * .016f, t - out_ * .018f + way * .038f, .014f, .0125f, .010f); c.Cone(t + out_ * .010f, t + out_ * .012f + way * .030f, .019f, .015f, .012f); c.Skin(.002f, p => (Cloud(p * 45, 2) - .5f) * .004f); var h = Mesher.Cast(c, .0016f, 5000); h.Uv = [.. h.At.Select(p => new Vector2(p.X, p.Z + p.Y))]; var part = new Part("sock", h); for (int i = 0; i < part.Paint.Length; i++) part.Paint[i] = new(.8f, .55f, .95f, 1); parts.Add(part.On(Bone("foot" + side)));
         }
-        parts.Add(Throat(pose)); Belt(cloth, pose, parts); Console.WriteLine($"  things {clock.Elapsed.TotalSeconds:0.0} s");
+        Belt(cloth, pose, parts); Console.WriteLine($"  things {clock.Elapsed.TotalSeconds:0.0} s");
 
         // The kimono itself, and the collar of the shirt below it, which shows as a line of clean cloth.
         var n = cloth.Normals(); var open_ = Shade(cloth, n, pose); var silk = new Part("silk", new() { At = cloth.At, Normal = n, Uv = cloth.Flat, Index = [.. cloth.Index] });
@@ -91,19 +98,20 @@ static class Dress
     }
 
     /// <summary>The skin below the throat, with the two bones that meet there.</summary>
-    static Part Throat(Pose pose)
+    public static Part Throat()
     {
-        var c = pose.Body(.031f); var neck = pose["neck"]; foreach (int s in (int[])[1, -1]) { c.Line(.0050f, .009f, neck + V(s * .012f, -.030f, .062f), neck + V(s * .034f, -.024f, .060f), neck + V(s * .058f, -.017f, .050f)); c.Line(-.004f, .014f, neck + V(s * .050f, .004f, .048f), neck + V(s * .085f, .016f, .022f)); }
+        // On a standing body, like the head, and it goes where the head goes.
+        var pose = Pose.Of(1, 0); float wide = Who.Is.Neck; var c = pose.Body(.031f * wide); var neck = pose["neck"]; var up = Frame.Joints[Frame.Bone("neck")].At - neck; foreach (int s in (int[])[1, -1]) { c.Line(.0050f, .009f, neck + V(s * .012f, -.030f, .062f), neck + V(s * .034f, -.024f, .060f), neck + V(s * .058f, -.017f, .050f)); c.Line(-.004f, .014f, neck + V(s * .050f, .004f, .048f), neck + V(s * .085f, .016f, .022f)); }
         // The neck itself is the one that carries the head, so that one skin runs into the other.
         c.Add(new Joined(Head.Sculpt(), Matrix4x4.CreateTranslation(Frame.Head + neck - Frame.Joints[Frame.Bone("neck")].At)), .012f);
         c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .040f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
-        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) { part.Paint[i] = new(.75f, .02f, 0, 1); part.Hide.At[i] -= part.Hide.Normal[i] * .0006f * Smooth(-.005f, .012f, part.Hide.At[i].Y - neck.Y); } return part.On(Array.FindIndex(pose.Joints, j => j.Name == "chest"));
+        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) { part.Paint[i] = new(.75f, .02f, 0, 1); part.Hide.At[i] -= part.Hide.Normal[i] * .0006f * Smooth(-.005f, .012f, part.Hide.At[i].Y - neck.Y); } for (int i = 0; i < used.Length; i++) part.Hide.At[i] += up; return part.On(Frame.Bone("chest"));
     }
 
     /// <summary>A narrow belt, wound twice and pulled over itself at the back, with a cord on it.</summary>
     static void Belt(Cloth c, Pose pose, List<Part> parts)
     {
-        const int Around = 160, High = 12; var band = Enumerable.Range(0, c.At.Length).Where(i => c.Panel[i] <= 2 && c.Flat[i].Y > Kimono.ObiHigh - .005f && c.Flat[i].Y < Kimono.ObiLow + .005f).Select(i => c.At[i]).ToArray(); float low = band.Min(p => p.Y) + .010f, high = low + .104f; Vector3 Axis(float y) => new(0, y, Mix(pose["spine"].Z, pose["chest"].Z, Clamp01((y - pose["spine"].Y) / .12f)) + .012f);
+        const int Around = 160, High = 12; var band = Enumerable.Range(0, c.At.Length).Where(i => c.Panel[i] <= 2 && c.Flat[i].Y > Kimono.ObiHigh - .005f && c.Flat[i].Y < Kimono.ObiLow + .005f).Select(i => c.At[i]).ToArray(); float low = band.Min(p => p.Y) + .010f, high = low + (Kimono.ObiLow - Kimono.ObiHigh) * .8f; Vector3 Axis(float y) => new(0, y, Mix(pose["spine"].Z, pose["chest"].Z, Clamp01((y - pose["spine"].Y) / .12f)) + .012f);
         // How far the cloth reaches at each angle, and the belt spans over what is hollow.
         var reach = new float[High + 1, Around]; for (int j = 0; j <= High; j++) { float y = Mix(low, high, j / (float)High); var most = new float[Around]; for (int i = 0; i < c.At.Length; i++) { var p = c.At[i]; if (c.Panel[i] is 3 or 4 || Abs(p.Y - y) > .014f) continue; var d = p - Axis(y); float r = new Vector2(d.X, d.Z).Length(); if (r > .19f) continue; int a = ((int)Round(Atan2(d.X, d.Z) / Tau * Around) + Around) % Around; if (Abs(d.X) > .165f) continue; most[a] = Max(most[a], r); } for (int a = 0; a < Around; a++) { float wide = 0; for (int k = -14; k <= 14; k++) wide = Max(wide, most[(a + k + Around) % Around] * Cos(k * Tau / Around * .92f)); reach[j, a] = wide; } }
         for (int round = 0; round < 10; round++) { var next = (float[,])reach.Clone(); for (int j = 0; j <= High; j++) for (int a = 0; a < Around; a++) { float s = 0; for (int k = -2; k <= 2; k++) for (int l = -2; l <= 2; l++) s += reach[Math.Clamp(j + l, 0, High), (a + k + Around) % Around]; next[j, a] = Max(s / 25, round < 6 ? reach[j, a] - .0015f : 0); } reach = next; }
@@ -144,6 +152,7 @@ static class Dress
         // Both sides of the cloth are seen, so each has its own points.
         { int n = ka.Count; var front = new List<int>(); var rear = new List<int>(); for (int t = 0; t < ki.Count; t += 12) { front.AddRange(ki.GetRange(t, 6)); rear.AddRange(ki.GetRange(t + 6, 6).Select(i => i + n)); } knots.At = [.. ka, .. ka]; knots.Uv = [.. ku, .. ku]; knots.Index = [.. front, .. rear]; knots.Normal = Smoothed(knots); for (int i = 0; i < n; i++) knots.At[i + n] -= knots.Normal[i] * .0012f; }
         var bow_ = new Part("knot", knots); for (int i = 0; i < bow_.Paint.Length; i++) bow_.Paint[i] = new(kd[i % ka.Count], 0, 0, 1); parts.Add(bow_.On(Array.FindIndex(pose.Joints, j => j.Name == "spine")));
+        if (Kimono.Is.Man) return;
         // A flat cord around the middle, with its knot a little to the side.
         var line = new List<Vector4>(); float mid = Mix(low, high, .54f); for (int i = 0; i <= 90; i++) { float a = .12f + Tau * i / 90; line.Add(new(At(mid + .004f * Sin(a), a, .0115f), .0036f)); } var cord = new Clay(); cord.Add(new Tube([.. line], 1), 0); var knot = At(mid, .12f, .015f); cord.Add(new Tube([new(knot + V(-.012f, .004f, 0), .0036f), new(knot + V(-.003f, .010f, .005f), .0036f), new(knot + V(.008f, .002f, .006f), .0036f), new(knot + V(.001f, -.009f, .005f), .0036f), new(knot + V(-.007f, -.001f, .008f), .0036f), new(knot + V(.004f, .006f, .010f), .0034f)], 5), .0006f);
         cord.Add(new Tube([new(knot, .0034f), new(knot + V(.016f, -.012f, .006f), .0034f), new(knot + V(.024f, -.046f, .013f), .0033f), new(knot + V(.022f, -.072f, .012f), .0045f)], 5), .0006f); cord.Add(new Tube([new(knot, .0034f), new(knot + V(-.012f, -.016f, .007f), .0034f), new(knot + V(-.012f, -.040f, .010f), .0033f), new(knot + V(-.015f, -.060f, .013f), .0045f)], 5), .0006f);

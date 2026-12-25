@@ -39,6 +39,10 @@ if (args is ["look", var file, ..])
     var (w, h, columns) = what switch { "face" => (620, 760, 2), "eyes" => (700, 450, 1), "mouth" => (540, 480, 2), "one" => (380, 470, 1), _ => (420, 520, 3) };
     Look.Sheet(file, head, views, w, h, columns, skin == null ? null : skin.Shade);
 }
+else if (args is ["wear", var which, var shown, ..])
+{
+    Kimono.Is = Dress.Shared.First(w => w.Name == which); var parts = Dress.Seat(out var pose); Kimono.Picture(shown, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), [(0, 8), (40, 15), (180, 10)], new(0, Kimono.Is.Kneel > .5f ? .36f : .62f, .04f), Kimono.Is.Kneel > .5f ? .82f : 1.4f, 420, 620); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, "wear_" + which + ".glb"), pose.Joints, parts);
+}
 else if (args is ["seat", var seen, ..])
 {
     var parts = Dress.Seat(out var pose); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_seat.glb"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
@@ -55,6 +59,9 @@ else
     var here = Path.GetDirectoryName(Here())!; bool all = args.Length == 0 && !named; string[] whom = all ? Who.All : [Who.Is.Name]; bool Wanted(string part) => args.Length == 0 || args.Contains(part);
     // What was made once from these very sources is kept, where MANTIS_FOUNDRY_CACHE says.
     string? store = all ? Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
+    // Clothes that several people wear.
+    foreach (var wear in Dress.Shared) if (all || args.Contains(wear.Name)) { string to = Path.Combine(here, "wear_" + wear.Name + ".glb"), kept = store == null ? "" : Path.Combine(store, "wear_" + wear.Name + ".glb"); if (File.Exists(kept)) { File.Copy(kept, to, true); continue; } Kimono.Is = wear; var made = Dress.Seat(out var stands); Glb.Write(to, stands.Joints, made); if (kept != "") try { Directory.CreateDirectory(store!); File.Copy(to, kept + ".part", true); File.Move(kept + ".part", kept, true); } catch (IOException) { } }
+    Kimono.Is = new("oyuki");
     foreach (string one in whom)
     {
         Who.Is = Who.Of(one); if (store != null && File.Exists(Path.Combine(store, one + ".done"))) { foreach (string f in Directory.GetFiles(store, one + "_*")) File.Copy(f, Path.Combine(here, Path.GetFileName(f)), true); continue; }

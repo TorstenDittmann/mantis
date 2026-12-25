@@ -9,10 +9,14 @@ using static System.MathF;
 /// </summary>
 static class Kimono
 {
-    const float Half = .285f, Long = 1.150f, Arm = .20f, Side = .27f, Drop = .43f, Reach = .30f, Neck = .085f, Shoulder = 1.245f; public const float ObiHigh = .215f, ObiLow = .345f;
+    const float Half = .285f, Arm = .20f, Side = .27f, Reach = .30f, Neck = .085f, Shoulder = 1.245f;
+    /// <summary>How one is cut and worn: its length from the shoulder, how deep the sleeves hang, and where the belt runs over the flat cloth.</summary>
+    public readonly record struct Wear(string Name, float Long = 1.150f, float Drop = .43f, float ObiHigh = .215f, float ObiLow = .345f, float Kneel = 1, bool Man = false);
+    public static Wear Is = new("oyuki");
+    static float Long => Is.Long; static float Drop => Is.Drop; public static float ObiHigh => Is.ObiHigh; public static float ObiLow => Is.ObiLow;
     const int Back = 0, Right = 1, Left = 2, SleeveBack = 3, SleeveFront = 4, Collar = 5;
     // How far the front edge has come to the middle, and over it, at each height.
-    static readonly Func<float, float> Edge = Curve((0, Neck), (.05f, .083f), (.20f, .042f), (.33f, -.026f), (.52f, -.105f), (.70f, -.118f), (Long, -.118f));
+    static readonly Func<float, float> Edge = Curve((0, Neck), (.05f, .083f), (.20f, .042f), (.33f, -.026f), (.52f, -.105f), (.70f, -.118f), (1.2f, -.118f));
 
     sealed class Cut
     {
@@ -150,7 +154,7 @@ static class Kimono
         // What lies below another layer and still shows through it is laid back under it.
         for (int round = 0; round < 3; round++) { Under(c, i => c.Panel[i] == Right, i => c.Panel[i] == Left); }
         return (c, pose);
-        static bool[] Band(Cloth c) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] <= Left && c.Flat[i].Y is > ObiHigh + .02f and < ObiLow - .02f || c.Panel[i] == Collar && false)];
+        static bool[] Band(Cloth c) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] <= Left && c.Flat[i].Y > ObiHigh + .02f && c.Flat[i].Y < ObiLow - .02f || c.Panel[i] == Collar && false)];
         static bool[] Tip(Cloth c, int panel) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] == panel && c.Flat[i].Y > .24f && Abs(c.Flat[i].X * (panel == Left ? 1 : -1) - Edge(c.Flat[i].Y)) < .025f)];
         static Vector3 Pull(Cloth c, int i, Vector3 to, float much) { var d = to - c.At[i]; d.Y = 0; float l = d.Length(); return l < 1e-4f ? default : d / l * Min(l, .0011f) * Clamp01(much * 2); }
     }
