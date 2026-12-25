@@ -31,6 +31,8 @@ public abstract class MenuGame : CommandGame, IProfileGame
     public Stage Stage { get; private set; }
     /// <summary>Ticks of play. Menus do not count.</summary>
     public int PlayTicks { get; private set; }
+    /// <summary>How the finished picture answers the bar for brightness. 1 changes nothing.</summary>
+    internal float Shine => Tale.Glim.Power(_light);
     /// <summary>How far the picture is between two ticks of play. Use it in Draw for everything that moves in Play.</summary>
     protected float PlayBlend(float blend) => _moving ? blend : 1;
     /// <summary>Radians for this tick of look input, after the player's own speed and direction.</summary>
@@ -74,7 +76,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
 
     private enum Page { Main, Settings, Controls, Anew }
     private Page _page;
-    private int _focus, _sound, _look;
+    private int _focus, _sound, _look, _light = 5;
     private bool _invert, _fullscreen, _quit, _moving, _centered;
     // Where the brush of the mouse is, in units of the picture, and whether the mouse was the last to move.
     private float _brushX, _brushY; private bool _brush;
@@ -85,6 +87,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         var kept = Profile.Current?.Data;
         _sound = Math.Clamp((int?)kept?["sound"] ?? 8, 0, 10);
         _look = Math.Clamp((int?)kept?["look"] ?? 5, 1, 10);
+        _light = Math.Clamp((int?)kept?["light"] ?? 5, 0, 10);
         _invert = (bool?)kept?["invert"] ?? false;
         _fullscreen = (bool?)kept?["fullscreen"] ?? false;
         _saved = kept?["saved"]?.DeepClone() as JsonObject;
@@ -92,7 +95,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         Mix();
         PlayTicks = 0;
         Begin(null);
-        Go(Stage.Title); if (Show.Menu) _page = Page.Controls;
+        Go(Stage.Title); if (Show.Menu is { } page) _page = Enum.Parse<Page>(page, true); if (Show.Light is { } light) _light = light;
     }
 
     protected sealed override void OnCommand(PlayerCommand input)
@@ -137,7 +140,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         {
             (Page.Settings, _) =>
             [
-                ($"Sound  {_sound}", by => { Change(ref _sound, by, 0); Mix(); }), ($"Look speed  {_look}", by => Change(ref _look, by, 1)),
+                ($"Sound  {_sound}", by => { Change(ref _sound, by, 0); Mix(); }), ($"Brightness  {_light}", by => Change(ref _light, by, 0)), ($"Look speed  {_look}", by => Change(ref _look, by, 1)),
                 ($"Invert look  {(_invert ? "on" : "off")}", _ => _invert = !_invert), .. OperatingSystem.IsBrowser() ? default(ReadOnlySpan<(string, Action<int>)>) : [($"Full screen  {(_fullscreen ? "on" : "off")}", _ => _fullscreen = !_fullscreen)], back
             ],
             (Page.Controls, _) => [back],
@@ -199,7 +202,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     {
         if (progress) _saved = Keep();
         if (!Profile.Enabled) return;
-        var data = new JsonObject { ["sound"] = _sound, ["look"] = _look, ["invert"] = _invert, ["fullscreen"] = _fullscreen, ["saved"] = _saved?.DeepClone() };
+        var data = new JsonObject { ["sound"] = _sound, ["look"] = _look, ["light"] = _light, ["invert"] = _invert, ["fullscreen"] = _fullscreen, ["saved"] = _saved?.DeepClone() };
         // A full disk must not stop the game.
         try { Profile.SaveInBackground(data); }
         catch (Exception) { Emit(new("not-saved", "game")); }
@@ -239,6 +242,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
             }
             y = Top;
         }
+        if (_page == Page.Settings) Tale.Glim.Draw(_ink, x + 150, 100, _light);
         foreach (var (i, row) in Rows().Index())
         {
             var text = Ink.Lay(row.Text, 13); bool on = i == _focus;
