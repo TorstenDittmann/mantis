@@ -63,6 +63,16 @@ static class Mill
         book.Takes("beans_near", 8, (k, d) => Dsp.New(.62).Mix(T(364687, .4 + .2 * k, .3).High(2600).Fade(.03, .1).Even(), 0, 1).Mix(T(364687, k % 2 == 0 ? 2.65 : 3.45, .2).Speed(1.2).High(3000).Fade(.01, .08).Even(), .3, .8).Mix(T(398893, new[] { 2.2, 3.32, 4.4, 7.6 }[k % 4], .28).Speed(1.3).High(1800).Fade(.02, .1).Even(), .02, .4), -27);
         // A monk who becomes as tall as a cedar while one looks: wet, heavy cloth that is drawn up and up, and wood that takes a load in the middle of it.
         book.Takes("grows", 5, (k, d) => Dsp.New(3.1).Mix(T(495400, .05 + .06 * k, 2.2).Speed(d.Between(.62, .72)).High(60).Low(2100).Fade(.35, .9).Even(), 0, 1).Mix(T(481905, new[] { .45, 4.85, 5.95, 7.7, 11.3 }[k], .6).Speed(.45).High(45).Low(1200).Fade(.12, .5).Even(), .25, .8).Mix(T(583286, new[] { 1.95, 5.2, 8.7, 3.5, 7.1 }[k], 1).Speed(d.Between(.26, .32)).High(40).Low(900).Fade(.4, 1.2).Even(), .2, .7).Fade(.05, 1), -17);
+        // Whoever has looked up at him until he falls over hears it from up there: a chest as wide as a gate. It falls, becomes slower, and does not quite end.
+        book.Takes("monk_laugh", 2, (k, d) =>
+        {
+            var x = (k == 0 ? T(466032, .1, 3.6) : T(540026, .1, 5.1)).Speed(.70 + .04 * k).High(48).Low(5200).Even().Fade(.03, .5); double s = x.Length / (double)Dsp.Rate;
+            return Dsp.New(s + 1.1).Mix(x, 0, 1).Mix(((double[])x.Clone()).Speed(.5).Low(320).High(35)[..(int)(s * Dsp.Rate)].Fade(.05, 1), 0, .35).Mix(((double[])x.Clone()).Low(1500), .34, .22).Mix(((double[])x.Clone()).Low(900), .73, .11);
+        }, -13);
+        // A basket tips over on the road: all of them at once, and then the last ones, each on its own way.
+        double[] grains = [1.63, 5.46, 8.23, 12.14, 15.31, 16.19, 18.9, 22.59, 25.42, 30.14, 33.72, 42.54, 47.31, 62.12];
+        double[] Last(Dice d) { var x = Dsp.New(2.6); double at = .12; for (int i = 0; i < 26; i++) { x.Mix(T(510289, grains[(int)d.Between(0, 13.99)] - .006, .045).Speed(d.Between(.42, .62)).High(500).Low(5200).Fade(.001, .05).Even(), at, d.Between(.25, .8) * (1 - .55 * at / 2.4)); at += d.Between(.012, .05) * (1 + 3.2 * at); if (at > 2.4) break; } return x; }
+        book.Takes("beans_fall", 3, (k, d) => Dsp.New(2.8).Mix(T(539273, new[] { 9.15, 10.75, 15.15 }[k], .55).Speed(.92).High(300).Low(6500).Fade(.01, .3).Even(), 0, 1).Mix(Last(d), 0, .9), -19);
         // The litter is taken up while one sees nothing: cloth over a mat of reed falls shut, four men breathe in under one weight, and the pole bends.
         book.Takes("curtain", 2, (k, d) => Dsp.New(1.2).Mix(T(595722, k == 0 ? 5.35 : 7.95, .8).Speed(k == 0 ? 1.15 : 1).High(160).Fade(.02, .3).Even(), 0, 1).Mix(T(288940, k == 0 ? 2.85 : 1.85, .45).Speed(.9).High(200).Fade(.02, .2).Even(), .12, .5), -24);
         (int Tape, double At, double Long)[] lifts = [(519200, .78, .5), (444726, 9.2, .7), (519200, 1.68, .6), (444726, 6.45, .6), (519200, 3.02, .45), (444726, 11.75, .8)];
