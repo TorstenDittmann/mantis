@@ -186,6 +186,13 @@ internal sealed class RoundTower : Place
         // Behind the joints and in the choked archways it is dark.
         {
             var v = new List<Vertex>(); var o = new List<uint>(); for (int i = 0; i <= 96; i++) { float a = i * MathF.Tau / 96; var n = -Way(a); foreach (float y in (float[])[-1, High - .6f]) v.Add(new(At(a, R + (Choked.Any(c => Off(a, c) < 3) ? 2.6f : .14f), y), n, new(.08f, .08f, .08f, .2f), new(a * R, y))); } for (uint i = 0; i < 96; i++) if (!Open.Any(b => Off((i + .5f) * MathF.Tau / 96, b) < 2)) { uint a = i * 2; o.AddRange([a, a + 1, a + 3, a, a + 3, a + 2]); }
+            // Above an open archway it goes on, down to the lintel.
+            for (int i = 0; i < 96; i++) if (Open.Any(b => Off((i + .5f) * MathF.Tau / 96, b) < 2)) { uint at = (uint)v.Count; foreach (int k in (int[])[i, i + 1]) foreach (float y in (float[])[4.3f, High - .6f]) { float a = k * MathF.Tau / 96; v.Add(new(At(a, R + .14f, y), -Way(a), new(.08f, .08f, .08f, .2f), new(a * R, y))); } o.AddRange([at, at + 1, at + 3, at, at + 3, at + 2]); }
+            // And within the stones of its frame, or the day shows between two of them.
+            foreach (float b in Open) foreach (int k in (int[])[-1, 1])
+            {
+                var way = Way(b); var side = new Vector3(way.Z, 0, -way.X); uint at = (uint)v.Count; foreach (float off in (float[])[k > 0 ? Arch + .9f : -Arch - .03f, k > 0 ? Arch + .03f : -Arch - .9f]) foreach (float y in (float[])[-1, 4.3f]) v.Add(new(At(b, R + .3f, y) + Exact.Scale(side, off), -way, new(.08f, .08f, .08f, .2f), new(off, y))); bool seen = Vector3.Dot(Vector3.Cross(v[(int)at + 2].Position - v[(int)at].Position, v[(int)at + 3].Position - v[(int)at].Position), way) < 0; o.AddRange(seen ? [at, at + 2, at + 3, at, at + 3, at + 1] : [at, at + 3, at + 2, at, at + 1, at + 3]);
+            }
             for (int i = 0; i < Cells; i++)
             {
                 const float In = .13f; var (a, b, r, y, z) = (Turn(i), Turn(i + 1), Inner(i) + In, Rise(i), Rise(i + 1));
@@ -207,7 +214,7 @@ internal sealed class RoundTower : Place
         _drawn.Add(Still(top.Mesh(DeepFinish.Stone(new(.95f, 0, .5f, .5f), .4f))!, "tower-ramp")); _drawn.Add(Still(edge.Mesh(look)!, "tower-edge")); yield return done;
         {
             // The stones on the ice lie before one's feet, those that hold the ramp hang above.
-            var points = new List<Vertex>(); var order = new List<uint>(); int seed = 1500; foreach (var (b, fine) in ((Marks.Block, float)[])[.. Bearers().Select(b => (b, b.At.Y > T.Y + 4 ? .11f : .065f)), .. Fallen().Select(b => (b, .065f))])
+            var points = new List<Vertex>(); var order = new List<uint>(); int seed = 1500; foreach (var (b, fine) in ((Marks.Block, float)[])[.. Bearers().Select(b => (b, b.At.Y > T.Y + 4 ? .15f : .075f)), .. Fallen().Select(b => (b, .065f))])
             {
                 Marks.Hew(points, order, b, seed++, new Vector4(tone * .92f, 1), fine); if (points.Count > 60_000) Lay("tower-bearers"); if (seed % 3 == 0) yield return done += .001f;
             }
@@ -217,7 +224,7 @@ internal sealed class RoundTower : Place
             // The ruins of the rim in four parts, and snow on whatever is flat. They stand 17 metres above and 20 away.
             var caps = new List<Instance>(); var all = Rim().ToArray(); int seed = 1700; for (int part = 0; part < 4; part++)
             {
-                var points = new List<Vertex>(); var order = new List<uint>(); for (int i = part * all.Length / 4; i < (part + 1) * all.Length / 4; i++) { Marks.Hew(points, order, all[i], seed++, new Vector4(tone * (all[i].Raw > 0 ? .95f : .72f), 1), .15f); if (i % 3 == 0) yield return done; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-rim"));
+                var points = new List<Vertex>(); var order = new List<uint>(); for (int i = part * all.Length / 4; i < (part + 1) * all.Length / 4; i++) { Marks.Hew(points, order, all[i], seed++, new Vector4(tone * (all[i].Raw > 0 ? .95f : .72f), 1), .24f); if (i % 3 == 0) yield return done; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-rim"));
             }
             foreach (var b in (Marks.Block[])[.. all, .. Fallen()])
             {
