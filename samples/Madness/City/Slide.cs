@@ -42,7 +42,7 @@ internal sealed class Slide(Func<float, float, float> ground, Vector3[] fangs, f
             _speed.X -= nx * into * 1.35f; _speed.Z -= nz * into * 1.35f; if (into < -2) { _numb = 40; world.Say("impact", _at + new Vector3(0, .8f, 0), new(nx, 0, nz), -into / 6, "hero", "stone"); world.Wound(Math.Clamp((-into - 1.5f) * .075f, .05f, .7f), new(fang.X, _at.Y + 1, fang.Y)); }
         }
         if (world.Tick % 12 == 0) world.Say(Bite > .4f ? "chip" : "slide", _at, -_speed, Math.Clamp(fast / 14, .1f, 1.5f), "hero", "ice");
-        hero.Feet = _at; hero.Speed = 0; hero.Noise = 14; hero.Roll = (float)Math.Round(_lean * .16, 5); hero.Eye = _at + new Vector3(0, .95f - .2f * Bite, .3f);
+        hero.Feet = _at; hero.Speed = 0; hero.Noise = 14; hero.Roll = (float)Math.Round(_lean * .16, 5); hero.Eye = _at + new Vector3(0, .95f - .27f * Arrest.Down(Bite), .3f); if (hero.Pitch > -.24) hero.Pitch += (-.24 - hero.Pitch) * .07 * Arrest.Down(Bite);
         _axe.Tick(world, Bite, fast, (float)_lean, _air); if (_at.Z < lip) world.Lose("fell"); else if (_at.Z < end && fast < .5f) world.Be(new Walk());
     }
     public override CameraPose Eyes(World world) => base.Eyes(world) with { FieldOfView = 1.15f + MathF.Min(.3f, Speed * .016f) };
@@ -76,9 +76,9 @@ internal sealed class Rescue(string friend, Vector3 edge, Vector3 safe) : Role
         // The first jerk drags the player to the edge.
         if (_slip > 3.7f) { _slip = MathF.Max(3.6f, _slip - 11 * dt); _tick = 0; if (world.Tick % 8 == 0) world.Say("slide", hero.Feet, new(0, 0, -1), 1.3f, "hero", "ice"); }
         else if (haul && !heavy) { Share = MathF.Min(1, Share + dt / 7.5f); if (_tick % 26 == 0) { world.Say("haul", hero.Eye, _side, Share, "hero"); _slip = MathF.Min(3.6f, _slip + .06f); } }
-        hero.Feet = new Vector3(edge.X, hero.Feet.Y, edge.Z) + Scale(_side, _slip); hero.Eye = hero.Feet + new Vector3(0, .85f - Bite * .2f, 0); hero.Roll = 0; hero.Speed = 0;
+        hero.Feet = new Vector3(edge.X, hero.Feet.Y, edge.Z) + Scale(_side, _slip); hero.Eye = hero.Feet + new Vector3(0, .85f - .2f * Arrest.Down(Bite), 0); if (hero.Pitch > -.24) hero.Pitch += (-.24 - hero.Pitch) * .07 * Arrest.Down(Bite); hero.Roll = 0; hero.Speed = 0;
         Hands(world, haul && !heavy);
-        if (world.Find<Person>(friend) is { } man) { man.Stop(); man.Put(edge + new Vector3(0, -2.2f - (1 - Share) * Deep, -.5f), 3.14f); if (Share >= 1) man.Put(world.Level.Floor(edge + Scale(_side, 1.4f)), 3.14f); }
+        if (world.Find<Person>(friend) is { } man) { man.Stop(); man.Put(edge + new Vector3(0, -2.2f - (1 - Share) * Deep, -.5f), 3.14f, world); if (Share >= 1) man.Put(world.Level.Floor(edge + Scale(_side, 1.4f)), 3.14f); }
         if (_slip < .1f) { world.Lose("fell"); return; } if (Share >= 1) { hero.Feet = safe; world.Say("land", edge, Vector3.UnitY, .6f, friend, "ice"); world.Be(new Walk()); }
     }
     // Hand over hand with the back, and when he swings back the axe goes into the ice and one hand keeps the rope.
@@ -98,7 +98,7 @@ internal sealed class Rescue(string friend, Vector3 edge, Vector3 safe) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         world.Hero.Limbs.Draw(scene, world, sight); if (Bite > .25f) _axe.Draw(scene, world, sight); if (_grip[0] == default) return; var a = Vector3.Lerp(_wasGrip[0], _grip[0], sight.Blend); var b = Vector3.Lerp(_wasGrip[1], _grip[1], sight.Blend); if (Vector3.Distance(a, edge) > Vector3.Distance(b, edge)) (a, b) = (b, a);
-        var waist = sight.Eye + new Vector3(0, -.62f, 0) + _side * .06f; var lip = edge + new Vector3(0, .03f, 0); var points = new List<Vector3>(); if (world.Find<Person>(friend) is { } man) points.Add(man.Feet + new Vector3(0, 1.05f, 0)); points.Add(edge + new Vector3(0, -.12f, 0) - _side * .10f); points.AddRange(Cord.Hang(lip, a, .10f * (1 - Pull))); if (Bite < .5f) points.Add(b); points.AddRange(Cord.Hang(Bite < .5f ? b : a, waist, .10f, 8)); Cord.Draw(scene, points, .0065f, -_came);
+        var waist = sight.Eye + new Vector3(0, -.62f, 0) + _side * .06f; var lip = edge + new Vector3(0, .03f, 0); var points = new List<Vector3>(); if (world.Find<Person>(friend) is { } man) points.Add(man.At(sight.Blend) + new Vector3(0, 1.05f, 0)); points.Add(edge + new Vector3(0, -.12f, 0) - _side * .10f); points.AddRange(Cord.Hang(lip, a, .10f * (1 - Pull))); if (Bite < .5f) points.Add(b); points.AddRange(Cord.Hang(Bite < .5f ? b : a, waist, .10f, 8)); Cord.Draw(scene, points, .0065f, -_came);
     }
     public override IEnumerable<(string, string)> Prompts(World world) => [("aim", "Dig in"), ("interact", $"Haul  {(int)(Share * 100)} %")];
     public override PlayerCommand Guide(World world) => Walk.Toward(world, edge) with { Held = _tick % Swing > Swing - Hang - Warn + 8 ? PlayerButtons.Aim : PlayerButtons.Interact };

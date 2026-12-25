@@ -124,7 +124,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     protected void Turn(Vector3 way) { if (way.X * way.X + way.Z * way.Z < 1e-4f) return; double turn = Math.Atan2(way.X, -way.Z) - Yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; Yaw += (float)Math.Round(turn * .12, 5); }
 
     /// <summary>Between the last two ticks.</summary>
-    protected Vector3 At(float blend) => Vector3.Lerp(_before, Feet, blend);
+    protected internal Vector3 At(float blend) => Vector3.Lerp(_before, Feet, blend);
     protected float Heading(float blend) { double turn = Yaw - _yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; return _yaw + (float)turn * blend; }
     protected virtual (float Wide, Vector3 Colour) Grey => (.5f, new(.30f, .22f, .15f));
     public virtual void Draw(Scene scene, World world, in Sight sight)

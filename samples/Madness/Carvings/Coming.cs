@@ -28,7 +28,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
 
     // ---- The matter
 
-    private Vector3 _at, _before, _size, _was, _to; private bool _held; private bool? _sends; private Vector3 _grip, _side; private float _reach;
+    private Vector3 _at, _before, _size, _was, _to; private bool _held; private bool? _sends; private Vector3 _grip, _side; private float _reach, _order, _ordered;
     private const float Mass = 60, Least = 1.7f; private static readonly Vector3 Lump = new(3.92f);
 
     // ---- The city
@@ -145,6 +145,8 @@ internal sealed class Coming(Vector3 origin) : History(origin)
         if (!Calls) _sends = null; else _sends ??= Hits(eye, way) < 0; if (_sends == true && way.Y < -.02f && !_held) { float far = eye.Y / -way.Y; if (far < 45) _to = eye + Scale(way, far); var go = _to - _at; go.Y = 0; float left = Length(go); if (left > .2f) _at += Scale(go, MathF.Min(1, 6.2f / (1 + _size.Y * .07f) * World.Dt / left)); }
         // It forgets its shape, unless somebody sings.
         if (!Calls && !_held) _size = Exact.Lerp(_size, Lump, 1 / 700f); _at = new(Math.Clamp(_at.X, -22, 22), 0, Math.Clamp(_at.Z, -47, -3)); Even(-1);
+        // The song lays its blisters in rows and gives it edges. A hand that pulls does half of that. Left alone it is a heap again.
+        _ordered = _order; _order += Math.Clamp((Calls ? 1 : _held ? .55f : 0) - _order, -.012f, .035f);
     }
     private float Hits(Vector3 eye, Vector3 way)
     {
@@ -209,7 +211,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
     private const int Quake = 330, Drop = 450; private Vector3 _under;
     private void Unasked(World world)
     {
-        _before = _at; _was = _size; var hero = world.Hero.Eye - O; if (Since == Quake) { world.Say("quake", O + Tower, Vector3.UnitY, 1.5f, "stone"); _under = hero; } if (Since < Quake) { Knead(world); return; }
+        _before = _at; _was = _size; _ordered = _order; var hero = world.Hero.Eye - O; if (Since >= Quake) _order = MathF.Max(0, _order - .05f); if (Since == Quake) { world.Say("quake", O + Tower, Vector3.UnitY, 1.5f, "stone"); _under = hero; } if (Since < Quake) { Knead(world); return; }
         var way = hero - _at; way.Y = 0; float left = Length(way); if (left > .1f && Since < Drop + 40) _at += Scale(way, MathF.Min(1, 17 * World.Dt / left)); _size = Exact.Lerp(_size, new(5.2f, hero.Y + 3, 4), .06f); if (Since == Drop) world.Say("crush", O + hero, -Vector3.UnitY, 1, "stone");
         if (Since == Drop - 60) world.Play("", 0); if (Since == Drop + 50) world.Play("dread", 1); if (Since == Drop + 50) world.Say("eye", O + hero, default, 1, "shoggoth"); if (Since == Drop + 60) world.Aim("Nobody told it to"); if (Since > Drop + 420) Next(world);
     }
@@ -304,9 +306,11 @@ internal sealed class Coming(Vector3 origin) : History(origin)
             {
                 // It stands over the one who made it, on all its arms.
                 float low = Math.Clamp((since - Quake - 30) / 70, 0, 1); low *= low * (3 - 2 * low); var middle = O + _under with { Y = 0 }; float high = _under.Y + 4.2f; for (int i = 0; i < 15; i++) { float a = i * MathF.Tau / 15 + .2f; if (MathF.Cos(a - .6f) > .72f) continue; var out_ = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); var foot = middle + out_ * (4.9f + .4f * (i % 2)); _flesh.Reach(foot, foot + out_ * .5f + new Vector3(0, high * .6f * low, 0), middle + out_ * 3.2f + new Vector3(0, high * 1.15f * low, 0), middle - out_ * .8f + new Vector3(0, high * low, 0), 1.25f, .75f, time / 60, i); } _flesh.Mound(middle + new Vector3(0, high * low - 1.1f, 0), new(7.5f, 2.6f, 7.5f), time / 60, 3);
+                // The matter is thin enough for the light of the sea. It closes, one sees where one is, and then something else opens.
+                float seeps = Math.Clamp((since - Quake - 50) / 60, 0, 1) * .5f + .5f * Math.Clamp((since - Drop - 50) / 20, 0, 1); var toEye = Vector3.Normalize(new(-1, 0, -1.4f)); sight.Lights.Add(LocalLight.Point(O + _under + new Vector3(0, 1.3f, 0) + toEye * 1.1f + Vector3.Cross(toEye, Vector3.UnitY) * 1.2f, new Vector3(.62f, .78f, .52f) * 9 * seeps, 9) with { Specular = .8f });
                 if (since > Drop + 50) { float open = Math.Clamp((since - Drop - 50) / 20, 0, 1); var way = Vector3.Normalize(new(-1, 0, -1.4f)); _flesh.Eye(O + _under + new Vector3(0, .5f, 0) + way * 3.7f, -way, .85f * (.5f + .5f * open), open, 1.2f, 4); }
             }
-            else _flesh.Mound(at, size, time / 60, 2);
+            else { float order = _ordered + (_order - _ordered) * blend; _flesh.Stage = 1.5f * (1 - order); _flesh.Mound(at, size, time / 60, 2, order * order * (3 - 2 * order)); }
             _flesh.Young(scene, "coming-matter");
             var eye = sight.Eye; void Kin(object of, Vector3 feet, float yaw, string? act, Vector3 look) { var figure = Figure(of); figure.Move(Clock, O + feet, yaw, act, O + look, O + look); figure.Draw(scene, eye, blend, 1, "coming-kin", 0, 11); }
             if (Stage == 1) { if (_lesson == 2) stars.Add(new(Matrix4x4.CreateScale(2.6f, 2.6f, 1) * Matrix4x4.CreateRotationX(-MathF.PI / 2) * Matrix4x4.CreateTranslation(O + Yonder), Vector4.One)); for (int i = 0; i < Landed; i++) { var (s, c) = SinCos(i * .5 + 1.8); var feet = new Vector3(s * 13, 0, -9 - c * 13); Kin((1, i), feet, i * .5f + 1.8f + MathF.PI, i % 3 == 0 ? "pipe" : "listen", _at + new Vector3(0, 2, 0)); } }
@@ -328,7 +332,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
             if (Stage == 3 && since > Quake) { float t = Math.Clamp((since - Drop + 45) / 45, 0, 1); var top = O + _under with { Y = 0 } + new Vector3(0, _under.Y + 5.2f, 0); caps.Add(new(Set(Vector3.Lerp(top + new Vector3(0, 16, 0), top, t * t), new(4.4f, 1.5f, 3), .3f), Vector4.One)); }
             if (stone.Count > 0) scene.Batches.Add(Living.Thing(Stone, [.. stone], 1, "coming-stone")); if (caps.Count > 0) scene.Batches.Add(Living.Thing(Capstone, [.. caps], 1, "coming-caps")); if (stars.Count > 0) scene.Batches.Add(Living.Thing(Star, [.. stars], 1, "coming-stars") with { Passes = RenderPass.Color });
         }
-        if (Armed) { foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(from, new Vector3(1, .66f, .24f) * 20 * (1 - gone), 9)); } Living.Cuts(scene, Rays, time, _ => -9999); Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 1); }
+        if (Armed) { foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(from, new Vector3(1, .66f, .24f) * 20 * (1 - gone), 9)); } Living.Cuts(scene, Rays, time, _ => -9999); Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Voice(blend), Charge, 1); }
         if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "coming-gold")); if (fire.Count > 0) scene.Batches.Add(Living.Blaze([.. fire], "coming-fire"));
         if (Stage > 0 && (Stage < 3 || since < Quake)) Shallows.Draw(scene, sight, O.Y + 52, time, .45f, 1, new(.62f, 1, .80f));
     }

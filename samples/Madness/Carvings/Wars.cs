@@ -19,7 +19,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
     private sealed class Wing { public Vector3 At, Before; public int Point; public float Lit; public bool Dead, Taken; public int Daze; }
     private enum Reach { Rest, Curl, Strike, Cut }
     private struct Arm { public Reach Now; public int Age; public Wing? At; public Vector3 Way; }
-    private sealed class Spawn { public Vector3 At, Before; public float Life = Whole, Full = Whole; public readonly Arm[] Arms = new Arm[6]; public int Hit = -9999, Next; public bool Dead; }
+    private sealed class Spawn { public Vector3 At, Before; public Vector3[]? Tips, TipsBefore; public float Life = Whole, Full = Whole; public readonly Arm[] Arms = new Arm[6]; public int Hit = -9999, Next; public bool Dead; }
     private enum Flight { Circle, Dive, Carry, Flee }
     private sealed class Winged { public Vector3 At, Before, Way; public Flight Now; public int Age, Solid, Seed; public Wing? Prey; public bool Dead; }
     private struct Slab { public Vector3 At, Size; public float Fall; public bool Hit; }
@@ -27,7 +27,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
     private const float Whole = 25, Long = 11.5f, Top = 176, Heaven = 150; private const int Curl = 64, Strike = 16;
     private static readonly Vector3 City = new(0, 0, -20);
     private readonly List<Wing> _wings = []; private readonly List<Spawn> _spawn = []; private readonly List<Winged> _winged = []; private readonly List<Slab> _slabs = [];
-    private Spawn? _mark; private int _rest, _wave, _pause, _seed, _flash = -999, _fail = -1; private float _city = 1, _below, _fallen; private int _left = 4;
+    private Spawn? _mark; private int _rest, _wave, _pause, _seed, _flash = -999, _fail = -1; private float _city = 1, _below, _belowBefore, _fallen; private int _left = 4;
 
     private float Chance() { _seed = (_seed * 1103 + 12345) & 0x7fff; return _seed / 32768f; }
     private int Points => 1 + _wings.Count(w => !w.Dead && !w.Taken && w.Lit >= 1);
@@ -57,9 +57,14 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         if (Stage == 2) Swim(world, command, 14, .035f, at => new(Math.Clamp(at.X, -65, 65), Math.Clamp(at.Y, 12, 78), Math.Clamp(at.Z, -65, 65))); else Swim(world, command, 8.4f, .06f, at => Stage == 1 ? new(Math.Clamp(at.X, -14, 14), MathF.Max(2, at.Y), Math.Clamp(at.Z, -14, 14)) : new(Math.Clamp(at.X, -45, 45), Math.Clamp(at.Y, 2, 34), Math.Clamp(at.Z, -65, 35)));
     }
 
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        base.Tick(world, command); foreach (var s in _spawn) if (!s.Dead && Down < 0) s.Tips = [.. Enumerable.Range(0, 6).Select(k => Tip(s, k))];
+    }
+
     protected override void Play(World world)
     {
-        var hero = world.Hero.Eye - O; foreach (var s in _spawn) s.Before = s.At; foreach (var w in _winged) w.Before = w.At; Lead(world, hero);
+        var hero = world.Hero.Eye - O; foreach (var s in _spawn) (s.Before, s.TipsBefore) = (s.At, s.Tips); foreach (var w in _winged) w.Before = w.At; foreach (var g in _grasps) g.Before = Tip(g); (_belowBefore, _massBefore, _gateBefore) = (_below, _mass, _gate); Lead(world, hero);
         switch (Stage)
         {
             case 0: Drown(world, hero); break;
@@ -292,7 +297,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
             foreach (int k in (int[])[-1, 1]) for (int j = 0; j < 3; j++) { var root = at + (side * k * 1.1f + up * .9f - to * 1.2f) * big; float beat = MathF.Sin(slow * 1.8f) * .8f; _flesh.Reach(root, root + (side * k * 2 + up * (2.6f - j)) * big, root + (side * k * (4.6f - j * .7f) + up * (2.4f - j * 1.5f + beat)) * big, root + (side * k * (5.6f - j * 1.2f) + up * (.6f - j * 1.6f + beat)) * big, .42f * big, .06f, slow, number + 12 + j + k * 4); }
             for (int k = 0; k < 6; k++)
             {
-                var tip = O + Tip(s, k); var way = tip - at; float far = way.Length(); var bend = new Vector3(MathF.Sin(time * .04f + k), -1.6f + .5f * MathF.Cos(time * .05f + k), MathF.Cos(time * .043f + k * 2)); _flesh.Reach(at + way / far * .8f, at + way * .35f + bend, at + way * .7f + bend * .6f, tip, .95f * big, .24f, slow, number + 20 + k);
+                var now = s.Tips?[k] ?? Tip(s, k); var tip = O + Vector3.Lerp(s.TipsBefore?[k] ?? now, now, blend); var way = tip - at; float far = way.Length(); var bend = new Vector3(MathF.Sin(time * .04f + k), -1.6f + .5f * MathF.Cos(time * .05f + k), MathF.Cos(time * .043f + k * 2)); _flesh.Reach(at + way / far * .8f, at + way * .35f + bend, at + way * .7f + bend * .6f, tip, .95f * big, .24f, slow, number + 20 + k);
                 // The arm that draws back: strokes of gold stand round its tip.
                 if (s.Arms[k].Now is Reach.Curl or Reach.Strike) { float open = s.Arms[k].Now == Reach.Strike ? 1 : Math.Clamp(s.Arms[k].Age / 40f, 0, 1); for (int j = 0; j < 14; j++) { float a = j * MathF.Tau / 14 + time * .05f; var out_ = side * MathF.Cos(a) + up * MathF.Sin(a); gold.Add(Living.Line(tip + out_ * (1.3f - .5f * open), out_ * (.35f + .7f * open), 3)); } sight.Lights.Add(LocalLight.Point(tip, new Vector3(1, .5f, .15f) * 40 * open, 8)); }
             }
@@ -302,8 +307,9 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         if (Stage == 1)
         {
             // What pulls the land down reaches after them.
-            for (int k = 0; k < 14; k++) { var (s, c) = SinCos(k * 2.4); var root = O + new Vector3(c * 11, _below - 14, s * 11); float a = time * .02f + k; _flesh.Reach(root, root + new Vector3(MathF.Sin(a) * 2, 6, MathF.Cos(a) * 2), root + new Vector3(MathF.Sin(a + 1.4f) * 4, 12, MathF.Cos(a * 1.1f + 2) * 4), root + new Vector3(MathF.Sin(a + 2.6f) * 5, 17, MathF.Cos(a * 1.1f + 3) * 5), 2.3f, .35f, time / 60, k); } foreach (int k in (int[])[-1, 1]) _flesh.Eye(O + new Vector3(k * 5, _below - 13, 0), Vector3.Normalize(sight.Eye - O - new Vector3(k * 5, _below - 13, 0)), 2.6f, 1, 1.4f, k + 5); _flesh.Foreign(scene, 0, "wars-deep");
-            sight.Lights.Add(LocalLight.Point(O + new Vector3(4, MathF.Min(Top, hero.Y + 24), -6), new Vector3(.70f, 1, .88f) * 800, 62, true)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, _below - 6, 0), new Vector3(1, .5f, .2f) * 260, 34)); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * 2 - Vector3.UnitX * 4, new Vector3(1, .72f, .42f) * 190, 46)); sight.Lights.Add(LocalLight.Point(sight.Eye - sight.Forward * 2 - Vector3.UnitX * 3, new Vector3(1, .72f, .42f) * 40, 12));
+            float below = float.Lerp(_belowBefore, _below, sight.Blend);
+            for (int k = 0; k < 14; k++) { var (s, c) = SinCos(k * 2.4); var root = O + new Vector3(c * 11, below - 14, s * 11); float a = time * .02f + k; _flesh.Reach(root, root + new Vector3(MathF.Sin(a) * 2, 6, MathF.Cos(a) * 2), root + new Vector3(MathF.Sin(a + 1.4f) * 4, 12, MathF.Cos(a * 1.1f + 2) * 4), root + new Vector3(MathF.Sin(a + 2.6f) * 5, 17, MathF.Cos(a * 1.1f + 3) * 5), 2.3f, .35f, time / 60, k); } foreach (int k in (int[])[-1, 1]) _flesh.Eye(O + new Vector3(k * 5, below - 13, 0), Vector3.Normalize(sight.Eye - O - new Vector3(k * 5, below - 13, 0)), 2.6f, 1, 1.4f, k + 5); _flesh.Foreign(scene, 0, "wars-deep");
+            sight.Lights.Add(LocalLight.Point(O + new Vector3(4, MathF.Min(Top, hero.Y + 24), -6), new Vector3(.70f, 1, .88f) * 800, 62, true)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, below - 6, 0), new Vector3(1, .5f, .2f) * 260, 34)); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * 2 - Vector3.UnitX * 4, new Vector3(1, .72f, .42f) * 190, 46)); sight.Lights.Add(LocalLight.Point(sight.Eye - sight.Forward * 2 - Vector3.UnitX * 3, new Vector3(1, .72f, .42f) * 40, 12));
         }
         foreach (var w in _winged)
         {
@@ -320,7 +326,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         if (stone.Count > 0) scene.Batches.Add(Living.Thing(Stone, [.. stone], 1, "wars-stone")); if (stars.Count > 0) scene.Batches.Add(Living.Thing(Star, [.. stars], 1, "wars-stars") with { Passes = RenderPass.Color }); if (husks.Count > 0) { scene.Batches.Add(Living.Thing(Husk, [.. husks], 1, "wars-husks")); scene.Batches.Add(Living.Thing(Vane, [.. vanes], 1, "wars-vanes")); }
         if (shades.Count > 0) { scene.Batches.Add(Living.Shade(Husk, [.. shades], "wars-shades")); scene.Batches.Add(Living.Shade(Vane, [.. folds], "wars-folds")); }
         Living.Cuts(scene, Rays, time, _ => -9999); foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(Vector3.Lerp(from, to, Math.Clamp(gone * 5, .3f, .96f)), new Vector3(1, .66f, .24f) * 40 * (1 - gone), 9)); }
-        Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 1); if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "wars-gold"));
+        Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Voice(blend), Charge, 1); if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "wars-gold"));
         // Above the city the sea is not deep. The land sinks far down, and on the way up the light comes back.
         if (sea) Shallows.Draw(scene, sight, O.Y + (Stage == 0 ? 46 : Top + 2), time, .5f, 1, new(.62f, 1, .80f));
     }

@@ -176,7 +176,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         // The leader has better things to do. Gedney shows how one calls her, and she takes no notice.
         if (w.Find<Dog>("juno") is { } juno)
         {
-            var post = w.Level.On(Sled.X, Sled.Z - SledgeLook.Lead); var fetch = new Fetch(juno, post, w.Level.On(-7, -40), new(South.Gully(-150).Middle, 14, -150)); juno.Put(w.Level.On(-7, -36.5f), 1.5f); yield return w.Hush(); w.Speak(Lines01.Juno); w.Be(fetch); w.Aim("Get Juno back to the sledge", Sled); yield return w.Walking();
+            var post = w.Level.On(Sled.X, Sled.Z - SledgeLook.Lead); var fetch = new Fetch(juno, post, w.Level.On(-7, -40), new(South.Gully(-150).Middle, 14, -150)); juno.Put(w.Level.On(-7, -36.5f), 1.5f); yield return w.Hush(); w.Speak(Lines01.Juno.First(2)); w.Be(fetch); w.Aim("Get Juno back to the sledge", Sled); yield return w.Walking();
             // She runs ahead to her place. He ties her in himself, and the others behind her.
             int called = w.Tick; yield return () => Vector3.Distance(juno.Feet, post) < .8f || w.Tick - called > 60 * 12;
             w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Put Juno into the traces") { Hold = 1.6f, Reach = 3, Grip = "tie", Fine = true }); w.Aim("Put Juno into the traces", handle: "juno"); yield return w.Done("juno");

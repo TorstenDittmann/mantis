@@ -95,7 +95,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     }
 
     // A page makes men and walls faster than the graphics card takes them over, and what waits for that lies in its memory. So the work rests until most of it has gone.
-    private bool Full => _work != null && Stock.Leaving > 3;
+    private bool Full => _work != null && Stock.Full;
 
     // Whether somebody looks at the game who does not wait for a picture, and so may see a chapter before it is there.
     private bool _live, _waiting;

@@ -44,6 +44,9 @@ internal sealed class Sheet
 {
     public const int Wide = 1200, Tall = 1800;
     public byte[] Pixels { get; } = new byte[Wide * Tall * 4];
+    /// <summary>The finished sheet as a picture. It lies on these pixels, because a copy of a page takes 8 MB.</summary>
+    public Atlas Marks => _picture ??= new(Wide, Tall, Pixels);
+    private Atlas? _picture;
     /// <summary>How long a hand needs for all of it, in seconds.</summary>
     public float Seconds { get; private set; }
     private readonly List<(float Time, Action<float, float> Do)> _marks = [];

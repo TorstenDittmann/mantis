@@ -56,19 +56,23 @@ internal static class Living
         for (int i = 0; i <= rings; i++) for (int j = 0; j <= round; j++) { var (s, c) = MathF.SinCos(j * MathF.Tau / round); points[i * (round + 1) + j] = new(new(c, s, i / (float)rings), Vector3.UnitZ, Vector4.One, new(j / (float)round, i / (float)rings)); if (i < rings && j < round) { uint a = (uint)(i * (round + 1) + j), b = a + (uint)round + 1; order.AddRange(a, a + 1, b, a + 1, b + 1, b); } }
         return (points, [.. order]);
     }
-    private static readonly (Vertex[], uint[]) Heap = Net(110, 220), Arm = Net(70, 40), Ball = Net(28, 40);
+    private static readonly (Vertex[], uint[]) Heap = Net(110, 220), Arm = Net(70, 40), Smooth = Net(110, 72), Ball = Net(28, 40);
 
     /// <summary>Everything of one or more shoggoths in a picture.</summary>
     internal sealed class Flesh
     {
         private readonly List<Instance> _heaps = [], _arms = [], _eyes = []; private readonly List<Vector4> _heapData = [], _armData = [];
+        /// <summary>How far what is added next has grown, from 0 that obeys to 4 that does not. See <see cref="Growth"/>.</summary>
+        public float Stage = 4;
+        private float Named(float number) => MathF.Floor(number) + Math.Clamp(Stage, 0, 4) / 5;
         /// <param name="wide">Its half width at the ground, and how high it is.</param>
         /// <param name="time">Its own time in seconds. It stands still when that does.</param>
-        public void Add(Vector3 at, float yaw, float wide, float tall, float skirt, float lean, float time, float number) { _heaps.Add(new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(at), new(wide, tall, skirt * wide, lean))); _heapData.Add(new(0, time, number, wide * .40f)); }
-        /// <summary>One that has been pulled into a shape, with the size that it has on each side.</summary>
-        public void Mound(Vector3 at, Vector3 size, float time, float number) { _heaps.Add(new(Matrix4x4.CreateScale(size.X * .56f, 1, size.Z * .56f) * Matrix4x4.CreateTranslation(at), new(1, size.Y, .22f, 0))); _heapData.Add(new(0, time, number, MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .42f)); }
+        /// <param name="block">How far it has made itself a block with edges, up to 1. A block has no skirt and does not lean.</param>
+        public void Add(Vector3 at, float yaw, float wide, float tall, float skirt, float lean, float time, float number, float block = 0) { _heaps.Add(new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(at), block > 0 ? new(wide, tall, -MathF.Min(block, 1), 1) : new(wide, tall, skirt * wide, lean))); _heapData.Add(new(0, time, Named(number), wide * .40f)); }
+        /// <summary>One that has been pulled into a shape, with the size that it has on each side. <paramref name="block"/> is how far it has made itself a block with edges, up to 1.</summary>
+        public void Mound(Vector3 at, Vector3 size, float time, float number, float block = 0) { _heaps.Add(new(Matrix4x4.CreateTranslation(at), new(size.X * (.56f - .01f * block), size.Y, -Math.Clamp(block, .001f, 1), size.Z / size.X))); _heapData.Add(new(0, time, Named(number), MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .33f)); }
         /// <summary>An arm along a curve, given by its two ends and two points that pull it.</summary>
-        public void Reach(Vector3 from, Vector3 by, Vector3 past, Vector3 to, float root, float tip, float time, float number) { Vector3 a = by - from, b = past - from, c = to - from; _arms.Add(new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, from.X, from.Y, from.Z, 1), new(root, tip, 0, 0))); _armData.Add(new(1, time, number, root * 1.1f)); }
+        public void Reach(Vector3 from, Vector3 by, Vector3 past, Vector3 to, float root, float tip, float time, float number) { Vector3 a = by - from, b = past - from, c = to - from; _arms.Add(new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, from.X, from.Y, from.Z, 1), new(root, tip, 0, 0))); _armData.Add(new(1, time, Named(number), root * 1.1f)); }
         /// <summary>An eye that looks along <paramref name="way"/>.</summary>
         public void Eye(Vector3 at, Vector3 way, float size, float open, float bright, float number, float alive = 1) { var z = Vector3.Normalize(way); var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(z.Y) > .95f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); _eyes.Add(new(new(x.X * size, x.Y * size, x.Z * size, 0, y.X * size, y.Y * size, y.Z * size, 0, z.X * size, z.Y * size, z.Z * size, 0, at.X, at.Y, at.Z, 1), new(open, bright * alive, number, alive))); }
         private static readonly Mesh Lens = new([.. Ball.Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, new(v.Position.Z, v.UV.X)); })], [.. Ball.Item2]);
@@ -82,9 +86,9 @@ internal static class Living
                 // The smooth body inside it throws its shadow, or the blisters would throw stripes on themselves.
                 scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data.Select(d => d with { X = d.X + .25f })], Id = id + part + "-shadow", Passes = RenderPass.Shadow });
             }
-            Put(Heap, _heaps, _heapData, "-heap"); Put(Arm, _arms, _armData, "-arms"); if (_eyes.Count > 0) scene.Batches.Add(new(new Mesh(Lens.Vertices, Lens.Indices) { Shading = _lens ??= Of("carving_eye") }, [.. _eyes]) { Id = id + "-eyes" });
+            Put(Heap, _heaps, _heapData, "-heap"); Put(_arms.Count > 16 ? Arm : Smooth, _arms, _armData, "-arms"); if (_eyes.Count > 0) scene.Batches.Add(new(new Mesh(Lens.Vertices, Lens.Indices) { Shading = _lens ??= Of("carving_eye") }, [.. _eyes]) { Id = id + "-eyes" });
             // The batches hold copies. The next picture starts empty.
-            _heaps.Clear(); _heapData.Clear(); _arms.Clear(); _armData.Clear(); _eyes.Clear();
+            _heaps.Clear(); _heapData.Clear(); _arms.Clear(); _armData.Clear(); _eyes.Clear(); Stage = 4;
         }
         private static ShaderMaterial? _lens, _nothing;
     }
@@ -134,9 +138,9 @@ internal static class Living
     public static Vector3 Bend(Vector3 a, Vector3 b, Vector3 c, float t) => a * ((1 - t) * (1 - t)) + b * (2 * t * (1 - t)) + c * (t * t);
 
     /// <summary>The weapon in one of the five arms of the player, before the eye. <paramref name="low"/> takes it down, and its points show the charge.</summary>
-    public static void Hold(Scene scene, in Sight sight, float kick, float time, bool low, float charge, float alive)
+    public static void Hold(Scene scene, in Sight sight, float kick, float time, float low, float charge, float alive)
     {
-        var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); var hand = sight.Eye - back * (.72f - kick * .12f) + right * .30f - top * (.24f + MathF.Sin(time * .03f) * .006f + (low ? .10f : 0));
+        var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); var hand = sight.Eye - back * (.72f - kick * .12f) + right * .30f - top * (.24f + MathF.Sin(time * .03f) * .006f + .10f * low);
         var held = Matrix4x4.CreateRotationZ(-.18f) * Matrix4x4.CreateRotationY(-.38f) * new Matrix4x4(right.X, right.Y, right.Z, 0, top.X, top.Y, top.Z, 0, back.X, back.Y, back.Z, 0, hand.X, hand.Y, hand.Z, 1); scene.Batches.Add(Thing(Weapon, [new(held, Vector4.One)], alive, "history-weapon") with { Passes = RenderPass.Color });
         var sparks = new List<Instance>(); for (int i = 0; i < 5; i++) if (charge > i + .99f) { var (s, c) = SinCos(i * Math.Tau / 5); sparks.Add(new(Matrix4x4.CreateScale(.0085f) * Matrix4x4.CreateTranslation(Vector3.Transform(new Vector3(-s * .118f, c * .118f, .012f), held)), Vector4.One)); }
         if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "history-sparks", Passes = RenderPass.Color });

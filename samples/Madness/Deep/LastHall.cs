@@ -95,10 +95,10 @@ internal sealed class LastHall(Path way, float shift, Func<Vector3, float> open,
         // The stones, two at a time, so that a browser goes on drawing.
         yield return .1f; var points = new List<Vertex>(); var order = new List<uint>(); _loose = new Mesh[Loose.Length]; for (int i = 0; i < Blocks.Length; i++)
         {
-            int free = Array.FindIndex(Loose, l => l.Stone == i); if (free < 0) Marks.Hew(points, order, Blocks[i], 1200 + i, new Vector4(.30f, 0, 0, 0)); else { var own = new List<Vertex>(); var turns = new List<uint>(); Marks.Hew(own, turns, Blocks[i], 1200 + i, new Vector4(.30f, 0, 0, 0)); _loose[free] = new([.. own], [.. turns]); }
+            int free = Array.FindIndex(Loose, l => l.Stone == i); if (free < 0) Marks.Hew(points, order, Blocks[i], 1200 + i, new Vector4(.30f, 0, 0, 0)); else { var own = new List<Vertex>(); var turns = new List<uint>(); Marks.Hew(own, turns, Blocks[i], 1200 + i, new Vector4(.30f, 0, 0, 0)); _loose[free] = new Mesh([.. own], [.. turns]).Drawn(); }
             if (i % 2 == 1) yield return .1f + .9f * i / Blocks.Length;
         }
-        _stones = new([.. points], [.. order]);
+        _stones = new Mesh([.. points], [.. order]).Drawn();
         // From the middle of the way up to the stone.
         Vector3 Roof(float s, float side) { var p = Way.At(s) + Way.Right(s) * side + new Vector3(0, 2.6f, 0); for (int i = 0; i < 40; i++) { float free = -open(p); if (free < .05f) break; p.Y += MathF.Max(.02f, free * .7f); } return p; }
         Vector3 Out(Vector3 p) { const float e = .08f; float d = open(p); var n = new Vector3(open(p + new Vector3(e, 0, 0)) - d, open(p + new Vector3(0, e, 0)) - d, open(p + new Vector3(0, 0, e)) - d); return n.LengthSquared() < 1e-9f ? -Vector3.UnitY : -Vector3.Normalize(n); }
@@ -144,19 +144,19 @@ internal sealed class LastHall(Path way, float shift, Func<Vector3, float> open,
             var (stone, _, side, ahead, turn) = Loose[k]; var block = Blocks[stone]; var place = Matrix4x4.Identity; if (_fell[k] >= 0)
             {
                 // It is pushed out, drops, strikes the floor once more and lies.
-                float t = MathF.Max(0, sight.Tick - _fell[k] + sight.Blend) / 60, s = Way.Near(block.At).S; var rest = Way.At(s + ahead) + Way.Right(s) * side + new Vector3(0, block.Half.Y - .02f, 0); float high = block.At.Y - rest.Y, land = MathF.Sqrt(high / 4.9f), fly = MathF.Min(1, t / land), after = MathF.Max(0, t - land), hop = after < .36f ? 1.76f * after - 4.9f * after * after : 0;
+                float t = MathF.Max(0, sight.Tick - _fell[k]) / 60, s = Way.Near(block.At).S; var rest = Way.At(s + ahead) + Way.Right(s) * side + new Vector3(0, block.Half.Y - .02f, 0); float high = block.At.Y - rest.Y, land = MathF.Sqrt(high / 4.9f), fly = MathF.Min(1, t / land), after = MathF.Max(0, t - land), hop = after < .36f ? 1.76f * after - 4.9f * after * after : 0;
                 var at = Vector3.Lerp(block.At, rest, fly); at.Y = rest.Y + MathF.Max(0, high - 4.9f * t * t) + MathF.Max(0, hop); float spin = fly * .8f + .2f * MathF.Min(1, after / .36f);
                 // It comes to lie flat, turned a little.
                 var stands = new Matrix4x4(block.X.X, block.X.Y, block.X.Z, 0, block.Y.X, block.Y.Y, block.Y.Z, 0, block.Z.X, block.Z.Y, block.Z.Z, 0, 0, 0, 0, 1); var lies = Matrix4x4.CreateRotationY(turn); if (stands.GetDeterminant() < 0) lies = Matrix4x4.CreateScale(1, 1, -1) * lies; var flat = Quaternion.CreateFromRotationMatrix(Matrix4x4.Transpose(stands) * lies);
                 place = Matrix4x4.CreateTranslation(-block.At) * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Quaternion.Identity, flat, spin)) * Matrix4x4.CreateTranslation(at);
             }
-            scene.Batches.Add(new(new Mesh(_loose[k].Vertices, _loose[k].Indices) { Shading = rock }, [new(place, Vector4.One)]) { Id = $"last-hall-{k}" });
+            scene.Batches.Add(new(_loose[k].WithShading(rock), [new(place, Vector4.One)]) { Id = $"last-hall-{k}" });
         }
     }
 
     public void Draw(Scene scene, World world, in Sight sight, ShaderMaterial rock)
     {
         if (Vector3.Distance(sight.Eye, _middle) > 45) { _then = -1; return; } Lead(scene, world, sight);
-        if (_stones == null) return; scene.Batches.Add(new(new Mesh(_stones.Vertices, _stones.Indices) { Shading = rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "last-hall" }); Fall(scene, sight, rock);
+        if (_stones == null) return; scene.Batches.Add(new(_stones.WithShading(rock), [new(Matrix4x4.Identity, Vector4.One)]) { Id = "last-hall" }); Fall(scene, sight, rock);
     }
 }

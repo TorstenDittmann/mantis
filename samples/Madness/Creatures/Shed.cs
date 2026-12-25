@@ -67,13 +67,13 @@ internal sealed class Shed(string id, Vector3 feet, float yaw = 0) : Being(id, f
 
     public override void Tick(World world)
     {
-        base.Tick(world); Crawl(world); bool fights = Foe && !Dead; string phase = fights ? Fight.Phase : "none", move = Dead ? "dead" : fights ? Fight.Move : Doing ?? ""; float share = fights ? Fight.Share : 0; var look = world.Hero.Eye; var at = Feet; var slope = _slope; Func<Vector3, Vector3> floor = p => world.Level.Floor(p, .6f, 1);
+        base.Tick(world); Crawl(world); bool fights = Foe && !Dead; string phase = fights ? Fight.Phase : "none", move = Dead ? "dead" : fights ? Fight.Move : Doing ?? ""; float share = fights ? Fight.Share : 0; var look = world.Hero.Eye; var at = Feet; var slope = _slope; Func<Vector3, Vector3> floor = p => world.Level.Floor(p, .6f, 1); Func<Vector3, Vector3>? stone = null;
         if (Aloft && slope != null)
         {
             if (_climb is Climb.Leaps or Climb.Falls) { float high = Feet.Y; floor = p => p with { Y = high }; if (!Dead) (move, phase, share) = ("leap", "strike", MathF.Min(1, _clock / (float)Jump)); if (_climb == Climb.Leaps) Look(_to - Feet, .2); }
-            else { at = Flat; float high = at.Y; floor = p => p with { Y = high }; Matrix4x4.Invert(slope.Turn(slope.Foot, 1), out var back); look = Vector3.Transform(look, back); (move, phase, share) = _climb == Climb.Aims ? ("leap", "windup", _clock / (float)Aim) : (!Foe && Doing == "call" ? "call" : "stalk", "none", 0); }
+            else { at = Flat; float high = at.Y; floor = p => p with { Y = high }; stone = p => { float up = Vector3.Dot(p - slope.Foot, slope.In), off = up < .08f ? 0 : slope.Stone(world, up, Vector3.Dot(p - slope.Foot, slope.Across)) ?? _out; return p with { Y = slope.Foot.Y + Math.Clamp(off, -.6f, .6f) }; }; Matrix4x4.Invert(slope.Turn(slope.Foot, 1), out var back); look = Vector3.Transform(look, back); (move, phase, share) = _climb == Climb.Aims ? ("leap", "windup", _clock / (float)Aim) : (!Foe && Doing == "call" ? "call" : "stalk", "none", 0); }
         }
-        _motion.Tick(new(at, Hangs ? _heading : Yaw, move == "" ? null : move, Since, phase, share, phase != "none" && !Aloft ? Fight.Reach : look, look, Burning > 0, Shone(world)), floor);
+        _motion.Tick(new(at, Hangs ? _heading : Yaw, move == "" ? null : move, Since, phase, share, phase != "none" && !Aloft ? Fight.Reach : look, look, Burning > 0, Shone(world)), floor, stone);
     }
     // Whether the beam of the player's torch lies on it.
     private bool Shone(World world) { var to = Feet + new Vector3(0, .3f, 0) - world.Hero.Eye; float far = Exact.Length(to); return world.Hero.Lit && far < 13 && Vector3.Dot(to, world.Hero.Forward) > far * .93f; }
@@ -89,9 +89,13 @@ internal readonly record struct ShedIntent(Vector3 Feet, float Yaw, string? Doin
 /// <summary>Moves one lump and says where its flesh lies. It is only the picture, no rule reads it.</summary>
 internal sealed class ShedMotion(int seed)
 {
-    private const int Links = 5; private struct Shape { public Vector3 A, B, C, D, E, HandL, HandR, Crown; public float Turn, Wide, Rise, Sink, Grip; }
-    private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) }; private readonly Vector3[] _spine = new Vector3[Links]; private readonly Vector3[] _hand = new Vector3[2], _from = new Vector3[2], _to = new Vector3[2]; private readonly float[] _swing = [1, 1];
-    private Shape _was, _is; private bool _started; private Vector3 _speed, _jolt, _look; private float _open, _lidWas, _rise, _wide = 1, _hop, _pain, _dead, _burn, _grip = 1; private int _tick = seed * 77; private readonly float _own = seed * .37f % 1;
+    private const int Links = 5; private struct Shape { public Vector3 A, B, C, D, E, HandL, HandR, Crown; public float Turn, Wide, Rise, Sink, Grip, HoldL, HoldR; public Vector3 AimL, AimR; }
+    private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) }; private readonly Vector3[] _spine = new Vector3[Links]; private readonly Vector3[] _hand = new Vector3[2], _from = new Vector3[2], _to = new Vector3[2]; private readonly float[] _swing = [1, 1], _hold = [0, 0]; private readonly Vector3[] _aim = new Vector3[2], _tips = new Vector3[10];
+    // How far each finger is turned to the side, and how long it is. The last one is the thumb.
+    private static readonly (float Turn, float Long)[] Fingers = [(.62f, .105f), (.24f, .150f), (-.10f, .140f), (-.46f, .110f), (1.25f, .080f)];
+    private Vector3 Finger(int s, int f, Vector3 aim) { var (fs, fc) = MathF.SinCos(Fingers[f].Turn * (s == 0 ? 1 : -1)); return aim * fc + new Vector3(-aim.Z, 0, aim.X) * fs; }
+    private float Long(int f) => Fingers[f].Long * (1 + .4f * _own);
+    private Shape _was, _is; private bool _started; private Vector3 _speed, _jolt, _look, _lookWas; private float _open, _lidWas, _rise, _wide = 1, _hop, _pain, _dead, _burn, _grip = 1; private int _tick = seed * 77; private readonly float _own = seed * .37f % 1;
     private static float Soft(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
     /// <summary>Where a point of its flat world lies in the picture, while it is on a wall or falls from one.</summary>
     public Func<Vector3, Matrix4x4>? Fold { get => _flesh.Fold; set => _flesh.Fold = value; }
@@ -101,22 +105,25 @@ internal sealed class ShedMotion(int seed)
     /// <summary>Moves everything that it remembers.</summary>
     public void Shift(Vector3 by)
     {
-        for (int i = 0; i < Links; i++) _spine[i] += by; for (int s = 0; s < 2; s++) { _hand[s] += by; _from[s] += by; _to[s] += by; } _look += by; _was = Moved(_was); _is = Moved(_is);
+        for (int i = 0; i < Links; i++) _spine[i] += by; for (int s = 0; s < 2; s++) { _hand[s] += by; _from[s] += by; _to[s] += by; } for (int i = 0; i < 10; i++) _tips[i] += by; _look += by; _lookWas += by; _was = Moved(_was); _is = Moved(_is);
         Shape Moved(Shape a) { a.A += by; a.B += by; a.C += by; a.D += by; a.E += by; a.HandL += by; a.HandR += by; a.Crown += by; return a; }
     }
     public void Jolt(Vector3 way) { _jolt += Vector3.Normalize(way) * .16f; _pain = 1; }
 
-    public void Tick(in ShedIntent it, Func<Vector3, Vector3> floor)
+    /// <param name="floor">Where the ground is under a point, for the body.</param>
+    /// <param name="stone">The same for the hands, where they have to look closer: a wall has edges and hollows.</param>
+    public void Tick(in ShedIntent it, Func<Vector3, Vector3> floor, Func<Vector3, Vector3>? stone = null)
     {
+        bool searches = stone != null; stone ??= floor;
         _tick++; float t = _tick / 60f; _lidWas = _open; _open += ((it.Beam && it.Doing != "dead" ? 1 : 0) - _open) * (it.Beam ? .10f : .05f); var ahead = new Vector3(MathF.Sin(it.Yaw), 0, -MathF.Cos(it.Yaw)); var right = new Vector3(-ahead.Z, 0, ahead.X); _was = _is;
-        if (!_started || Vector3.Distance(_spine[1], it.Feet) > 3) { for (int i = 0; i < Links; i++) _spine[i] = it.Feet + ahead * (.34f - i * .27f); for (int s = 0; s < 2; s++) _hand[s] = _from[s] = _to[s] = floor(it.Feet + ahead * .75f + right * (s == 0 ? -.32f : .32f)); _look = it.Look; }
+        if (!_started || Vector3.Distance(_spine[1], it.Feet) > 3) { for (int i = 0; i < Links; i++) _spine[i] = it.Feet + ahead * (.34f - i * .27f); for (int s = 0; s < 2; s++) { _hand[s] = _from[s] = _to[s] = stone(it.Feet + ahead * .75f + right * (s == 0 ? -.32f : .32f)); Close(s); } _look = it.Look; _lookWas = _look; }
         bool dead = it.Doing == "dead", leaps = it.Doing == "leap", clings = it.Doing == "cling", calls = it.Doing == "call"; float share = it.Share;
         // How it holds itself: it shrinks before a leap, stretches in the air, and spreads out where it lands.
         float wide = 1 + .05f * MathF.Sin(t * 2.3f + _own * 9), hop = 0, reach = .62f, grip = .9f, rise = calls ? Soft(0, 60, it.Since) : it.Doing == "watch" ? .28f : 0; if (dead) rise = 0;
         if (leaps) { if (it.Phase == "windup") { wide = 1 + .22f * share; reach = .62f - .22f * share; rise = .1f; } else if (it.Phase == "strike") { wide = .78f; hop = MathF.Sin(MathF.PI * share) * .75f; reach = 1.0f; grip = 0; } else { wide = 1.28f - .28f * share; reach = .8f; } }
         if (clings) { rise = it.Phase == "windup" ? .5f * share : it.Phase == "strike" ? .6f : .4f * (1 - share); grip = it.Phase == "strike" ? 1 : 0; }
         if (it.Doing is "stagger" or "flee") { wide = .9f; _pain = MathF.Max(_pain, .5f); }
-        float quick = it.Phase == "strike" ? .45f : .16f; _wide += (wide - _wide) * quick; _hop += (hop - _hop) * .5f; _rise += (rise - _rise) * (calls ? .07f : .13f); _grip += (grip - _grip) * .25f; _dead += ((dead ? 1 : 0) - _dead) * .045f; _burn += ((it.Burns ? 1 : 0) - _burn) * .08f; _pain = MathF.Max(_burn * .8f, _pain * .955f); _jolt *= .86f; _look = Vector3.Lerp(_look, it.Look, .07f);
+        float quick = it.Phase == "strike" ? .45f : .16f; _wide += (wide - _wide) * quick; _hop += (hop - _hop) * .5f; _rise += (rise - _rise) * (calls ? .07f : .13f); _grip += (grip - _grip) * .25f; _dead += ((dead ? 1 : 0) - _dead) * .045f; _burn += ((it.Burns ? 1 : 0) - _burn) * .08f; _pain = MathF.Max(_burn * .8f, _pain * .955f); _jolt *= .86f; _lookWas = _look; _look = Vector3.Lerp(_look, it.Look, .07f);
         // Whoever is pulled by two arms goes in jerks: the body follows when a hand has got hold.
         var head = it.Feet + ahead * (.34f + .05f * MathF.Sin(t * 5.2f)); _speed = Vector3.Lerp(_speed, (head - _spine[0]) * 60, .1f); _spine[0] = head;
         for (int i = 1; i < Links; i++) { var way = _spine[i] - _spine[i - 1]; way.Y = 0; float far = way.Length(), link = .27f * (leaps && it.Phase == "strike" ? 1.25f : 1); var at = _spine[i - 1] + (far > 1e-4f ? way * (link / far) : -ahead * link); at.Y = floor(at).Y; _spine[i] = Vector3.Lerp(_spine[i], at, .8f); }
@@ -128,27 +135,35 @@ internal sealed class ShedMotion(int seed)
             if (clings && it.Phase is "strike" or "windup" && clings) { var point = Vector3.Lerp(home + new Vector3(0, .5f, 0), it.Phase == "strike" ? it.Reach + right * side * .14f : home + new Vector3(0, .8f, 0) - ahead * .25f, it.Phase == "strike" ? 1 : share); var arm = point - it.Feet; if (arm.Length() > 1.5f) point = it.Feet + arm * (1.5f / arm.Length()); _hand[s] = Vector3.Lerp(_hand[s], point, .3f); _swing[s] = 1; _to[s] = _hand[s]; continue; }
             if (leaps && it.Phase == "strike") { _hand[s] = Vector3.Lerp(_hand[s], it.Feet + ahead * 1.15f + right * side * .3f + new Vector3(0, .5f + _hop, 0), .35f); _to[s] = _hand[s]; _swing[s] = 1; continue; }
             // A hand stays where it has got hold until the body has passed it. Never both at once.
-            if (_swing[s] >= 1) { _hand[s] = _to[s]; var off = _to[s] - floor(home); if ((Vector3.Dot(off, ahead) < -.42f || off.Length() > .62f || _hand[s].Y > floor(_hand[s]).Y + .12f) && _swing[1 - s] > .55f) { _from[s] = _hand[s]; _to[s] = floor(home + ahead * MathF.Min(.34f, pace * .12f)); _swing[s] = 0; } }
-            if (_swing[s] < 1) { _swing[s] = MathF.Min(1, _swing[s] + (.045f + .035f * MathF.Min(3, pace))); float w = Soft(0, 1, _swing[s]); _hand[s] = Vector3.Lerp(_from[s], _to[s], w) + new Vector3(0, .26f * MathF.Sin(MathF.PI * w), 0); }
+            if (_swing[s] >= 1) { _hand[s] = _to[s]; var off = (_to[s] - home) with { Y = 0 }; if ((Vector3.Dot(off, ahead) < -.42f || off.Length() > .62f || _hand[s].Y > stone(_hand[s]).Y + .12f) && _swing[1 - s] > .55f) { _from[s] = _hand[s]; _to[s] = Holds(home + ahead * MathF.Min(.34f, pace * .12f)); _swing[s] = 0; } }
+            if (_swing[s] < 1) { _swing[s] = MathF.Min(1, _swing[s] + (.045f + .035f * MathF.Min(3, pace))); float w = Soft(0, 1, _swing[s]); _hand[s] = Vector3.Lerp(_from[s], _to[s], w) + new Vector3(0, .26f * MathF.Sin(MathF.PI * w), 0); if (_swing[s] >= 1) Close(s); }
         }
+        // While a hand holds, it keeps its direction, and its fingers keep their places, however the body turns.
+        for (int s = 0; s < 2; s++)
+        {
+            bool holds = _swing[s] >= 1 && !(leaps && it.Phase == "strike") && !(clings && it.Phase is "strike" or "windup" && clings); _hold[s] = Math.Clamp(_hold[s] + (holds ? .17f : -.34f), 0, 1); if (_hold[s] <= 0) _aim[s] = ahead;
+        }
+        // On a wall it feels for what stands out, and takes that.
+        Vector3 Holds(Vector3 at) { var best = stone(at); if (!searches) return best; float most = best.Y + .05f; foreach (var (x, z) in ((float, float)[])[(-.14f, 0), (.14f, 0), (0, .14f), (0, -.14f)]) { var other = stone(at + right * x + ahead * z); if (other.Y > most) (best, most) = (other, other.Y); } return best; }
+        void Close(int s) { _aim[s] = ahead; for (int f = 0; f < 5; f++) { var way = Finger(s, f, ahead); var tip = stone(_hand[s] + ahead * .03f + way * Long(f)); float deep = Math.Clamp(tip.Y - _hand[s].Y, -.10f, .06f); _tips[s * 5 + f] = tip with { Y = _hand[s].Y + deep }; } }
         float R = .27f * _wide * (1 + .12f * _dead), low = (R * .82f + _hop) - _dead * .24f; Vector3 Up(float y) => new(0, y, 0); float beat = MathF.Sin(t * 3.1f + _own * 6) * .025f * (1 - _dead);
-        _is = new() { A = _spine[0] + Up(low + .05f + _rise * .26f) + _jolt, B = _spine[1] + Up(low + .05f + beat + _rise * .08f) + _jolt * .7f, C = _spine[2] + Up(low - .01f - beat), D = _spine[3] + Up(low - .08f + _hop * .1f), E = _spine[4] + Up(low - R * .38f), HandL = _hand[0], HandR = _hand[1], Turn = it.Yaw, Wide = R, Rise = _rise, Sink = _dead, Grip = _grip,
+        _is = new() { A = _spine[0] + Up(low + .05f + _rise * .26f) + _jolt, B = _spine[1] + Up(low + .05f + beat + _rise * .08f) + _jolt * .7f, C = _spine[2] + Up(low - .01f - beat), D = _spine[3] + Up(low - .08f + _hop * .1f), E = _spine[4] + Up(low - R * .38f), HandL = _hand[0], HandR = _hand[1], Turn = it.Yaw, Wide = R, Rise = _rise, Sink = _dead, Grip = _grip, HoldL = _hold[0], HoldR = _hold[1], AimL = _aim[0], AimR = _aim[1],
             Crown = _spine[0] + Up(low + .20f + .50f * _rise) + ahead * (.10f + .05f * MathF.Sin(t * 1.3f)) + right * (.09f * MathF.Sin(t * .9f + _own * 5)) + _jolt }; if (!_started) _was = _is; _started = true;
     }
 
     /// <summary>Puts the flesh into the picture and returns the faint light that its eyes throw, or null when it is dead.</summary>
     public LocalLight? Draw(Scene scene, string id, float seconds, float blend, bool near)
     {
-        Vector3 L(Vector3 a, Vector3 b) => Vector3.Lerp(a, b, blend); float F(float a, float b) => a + (b - a) * blend; float turn = _is.Turn - _was.Turn; turn = _was.Turn + (turn - MathF.Round(turn / MathF.Tau) * MathF.Tau) * blend; var (sin, cos) = MathF.SinCos(turn); Vector3 ahead = new(sin, 0, -cos), right = new(cos, 0, sin);
+        Vector3 L(Vector3 a, Vector3 b) => Vector3.Lerp(a, b, blend); var look = L(_lookWas, _look); float F(float a, float b) => a + (b - a) * blend; float turn = _is.Turn - _was.Turn; turn = _was.Turn + (turn - MathF.Round(turn / MathF.Tau) * MathF.Tau) * blend; var (sin, cos) = MathF.SinCos(turn); Vector3 ahead = new(sin, 0, -cos), right = new(cos, 0, sin);
         Vector3 a = L(_was.A, _is.A), b = L(_was.B, _is.B), c = L(_was.C, _is.C), d = L(_was.D, _is.D), e = L(_was.E, _is.E), crown = L(_was.Crown, _is.Crown); float r = F(_was.Wide, _is.Wide), rise = F(_was.Rise, _is.Rise), dead = F(_was.Sink, _is.Sink), grip = F(_was.Grip, _is.Grip);
-        _flesh.Flow = seconds * .45f + _own * 7; _flesh.Look = new(.38f * (1 - dead), .9f * (1 - .93f * dead)); _flesh.Pain = new(Math.Clamp(_pain, 0, 1) * (1 - dead), 0); _flesh.Gaze = new(Fold == null ? _look : Eye, .9f); _flesh.Slip = Seen(c); _flesh.Begin();
+        _flesh.Flow = seconds * .45f + _own * 7; _flesh.Look = new(.38f * (1 - dead), .9f * (1 - .93f * dead)); _flesh.Pain = new(Math.Clamp(_pain, 0, 1) * (1 - dead), 0); _flesh.Gaze = new(Fold == null ? look : Eye, .9f); _flesh.Slip = Seen(c); _flesh.Begin();
         // The lump is round pieces that grow into each other. No tube is ever seen from its open end.
         const float Bubble = .25f; void Round(Vector3 at, Vector3 way, float wide, float half, float bubbles) { way = Vector3.Normalize(way); _flesh.Limb(new(at - way * half * .18f, way, default, half * 1.18f, wide, wide), true, bubbles); _flesh.Limb(new(at + way * half * .18f, -way, default, half * 1.18f, wide, wide), true, bubbles); }
         Vector3 way; Round(a + ahead * r * .15f, ahead - new Vector3(0, .9f, 0), r * .88f, r * 1.0f, Bubble * .55f); Round((b + c) * .5f, b - c, r * 1.04f, r * 1.45f, Bubble * 1.1f); Round(d, c - d, r * .80f, r * 1.25f, Bubble); Round(e, d - e, r * .48f, r * .95f, Bubble * .8f);
         // An eye as large as a fist that sleeps in the flesh, and opens when a torch finds it.
         if (near)
         {
-            float side = _own < .5f ? -1 : 1, lid = F(_lidWas, _open), awake = Soft(.15f, .85f, lid) * (1 - dead); var out_ = Vector3.Normalize(ahead + right * side * .42f + new Vector3(0, .62f, 0)); var at = a + ahead * r * .15f + out_ * r * 1.0f; var to = Vector3.Normalize(Vector3.Lerp(out_, Vector3.Normalize(_look - at), .6f));
+            float side = _own < .5f ? -1 : 1, lid = F(_lidWas, _open), awake = Soft(.15f, .85f, lid) * (1 - dead); var out_ = Vector3.Normalize(ahead + right * side * .42f + new Vector3(0, .62f, 0)); var at = a + ahead * r * .15f + out_ * r * 1.0f; var to = Vector3.Normalize(Vector3.Lerp(out_, Vector3.Normalize(look - at), .6f));
             _flesh.Eye(at + to * .020f * awake, to, .088f, .02f + .98f * awake); var up = Vector3.Normalize(Vector3.UnitY - to * to.Y); var beside = Vector3.Cross(to, up);
             for (int l = 0; l < 5; l++)
             {
@@ -164,14 +179,14 @@ internal sealed class ShedMotion(int seed)
             for (int s = 0; s < 2; s++) { float side = s == 0 ? -1 : 1; _flesh.Eye(skull + (over * (s == 0 ? .004f : -.012f) + face * .088f + beside * side * .043f) * k, Vector3.Normalize(face + beside * side * .30f), (s == 0 ? .026f : .019f) * k, (1 - dead) * k * (.62f + .38f * F(_lidWas, _open))); } }
         for (int s = 0; s < 2; s++)
         {
-            float side = s == 0 ? -1 : 1; var hand = s == 0 ? L(_was.HandL, _is.HandL) : L(_was.HandR, _is.HandR); var shoulder = a + right * side * r * .72f - new Vector3(0, .02f, 0); var span = hand - shoulder; float far = span.Length(); var wrist = hand + new Vector3(0, .055f, 0) - ahead * .05f;
+            float side = s == 0 ? -1 : 1; var hand = s == 0 ? L(_was.HandL, _is.HandL) : L(_was.HandR, _is.HandR); var shoulder = a + right * side * r * .72f - new Vector3(0, .02f, 0); var span = hand - shoulder; float far = span.Length(); var aim = Vector3.Normalize(s == 0 ? L(_was.AimL, _is.AimL) : L(_was.AimR, _is.AimR)); float hold = s == 0 ? F(_was.HoldL, _is.HoldL) : F(_was.HoldR, _is.HoldR); var wrist = hand + new Vector3(0, .055f, 0) - aim * .05f;
             var elbow = (shoulder + wrist) * .5f + (new Vector3(0, 1, 0) + right * side * .55f) * MathF.Sqrt(MathF.Max(.004f, .115f - far * far * .13f)) * (1 - .8f * dead); _flesh.Limb(ShoggothFlesh.Arc(shoulder - right * side * .06f, Vector3.Normalize(right * side * .8f + new Vector3(0, .6f, 0) + ahead * .3f), elbow, .105f, .066f, out way), false, .11f); _flesh.Limb(ShoggothFlesh.Arc(elbow, way, wrist, .066f, .040f, out var down), false, .08f); if (near) { Round(elbow, way, .072f, .11f, .10f); Round(wrist, down, .046f, .07f, .06f); }
-            // The hand: a palm and five fingers. It has counted them.
-            var point = Vector3.Normalize(ahead + right * side * .18f + new Vector3(0, -.18f, 0)); var knuckle = wrist + point * .085f; Round(wrist + point * .045f, point, .046f, .075f, .06f); if (!near) continue;
+            // The hand: a palm and five fingers. It has counted them. In the air they hang, and where the hand has got hold each one bends over its knuckle and presses its tip into the stone.
+            var point = Vector3.Normalize(aim + new Vector3(0, -.18f, 0)); Round(wrist + point * .045f, point, .046f, .075f, .06f); if (!near) continue;
             for (int f = 0; f < 5; f++)
             {
-                float fan = (f - 1.8f) * .30f * side * -1; bool thumb = f == 4; var (fs, fc) = MathF.SinCos(thumb ? -side * 1.05f : fan); var across = Vector3.Normalize(Vector3.Cross(point, Vector3.UnitY)); var out_ = Vector3.Normalize(point * fc + across * fs); var root = thumb ? wrist + out_ * .03f : knuckle - point * .01f + across * MathF.Sin(fan) * .055f; float length = (thumb ? .075f : f == 1 ? .115f : f == 3 ? .085f : .105f) * (1 + .5f * _own); float curl = .35f + .8f * grip;
-var end = root + (out_ + new Vector3(0, .12f - .34f * curl, 0)) * length; _flesh.Limb(ShoggothFlesh.Arc(root, Vector3.Normalize(out_ + new Vector3(0, .55f, 0)), end, .0175f, .010f, out _), true, .026f);
+                var out_ = Finger(s, f, aim); float length = Long(f), curl = .35f + .5f * grip; var root = wrist + out_ * (f == 4 ? .03f : .072f) - new Vector3(0, .008f, 0); var loose = root + (out_ + new Vector3(0, .10f - .7f * curl, 0)) * length * .8f; var tip = Vector3.Lerp(loose, _tips[s * 5 + f] - new Vector3(0, .004f, 0), hold);
+                var bone = tip - root; float left = MathF.Max(0, length * 1.12f - bone.Length()); var joint = root + bone * .52f + new Vector3(0, .018f + .030f * hold + left * .35f, 0); _flesh.Limb(ShoggothFlesh.Arc(root, Vector3.Normalize(out_ + new Vector3(0, .7f, 0)), joint, .0185f, .0150f, out var bent), false, .026f); _flesh.Limb(ShoggothFlesh.Arc(joint, Vector3.Normalize(bent + new Vector3(0, -.5f * hold, 0)), tip, .0155f, .0085f, out _), true, .022f);
             }
         }
         _flesh.Draw(scene, id); Matrix4x4 Lump(Vector3 at, float wide, float high) => Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateTranslation(Seen(at));

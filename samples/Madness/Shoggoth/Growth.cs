@@ -28,17 +28,24 @@ internal static class Growth
     ];
     private static float Soft(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
+    /// <summary>How wide and how high the heap of a stage is for one metre of <c>wide</c> and <c>tall</c>. A history that knows the size of the body itself divides by it.</summary>
+    public static (float Wide, float Tall) Size(float stage) { stage = Math.Clamp(stage, 0, 4); int low = Math.Min(3, (int)stage); return (float.Lerp(Heaps[low].Wide, Heaps[low + 1].Wide, stage - low), float.Lerp(Heaps[low].Tall, Heaps[low + 1].Tall, stage - low)); }
+    /// <summary>How fast a slave of this stage lives. A history whose slaves grow adds up their time itself, and divides it by this.</summary>
+    public static float Pace(float stage) => .35f + .4f * Math.Clamp(stage, 0, 4);
+
     /// <summary>Adds one slave to the flesh of a picture.</summary>
     /// <param name="stage">From 0 to 4, see above. Anything between is on its way from one to the next.</param>
     /// <param name="yaw">Where it looks, as a <see cref="Being"/> does.</param>
     /// <param name="wide">Its half width when it obeys, in metres, and <paramref name="tall"/> its height then.</param>
     /// <param name="look">What its eyes look at.</param>
-    public static void Draw(Living.Flesh flesh, float stage, Vector3 at, float yaw, float wide, float tall, float time, float number, Vector3 look)
+    /// <param name="eyes">Whether it opens eyes of its own. A history whose player aims at eyes draws them itself.</param>
+    /// <param name="block">How far it has made itself a block with edges, as long as it obeys.</param>
+    public static void Draw(Living.Flesh flesh, float stage, Vector3 at, float yaw, float wide, float tall, float time, float number, Vector3 look, bool eyes = true, float block = 0)
     {
         stage = Math.Clamp(stage, 0, 4); int low = Math.Min(3, (int)stage); float t = stage - low; var (a, b) = (Heaps[low], Heaps[low + 1]); float w = wide * float.Lerp(a.Wide, b.Wide, t), h = tall * float.Lerp(a.Tall, b.Tall, t), skirt = float.Lerp(a.Skirt, b.Skirt, t), lean = float.Lerp(a.Lean, b.Lean, t);
-        var (sin, cos) = MathF.SinCos(yaw); Vector3 ahead = new(sin, 0, -cos), side = new(cos, 0, sin), up = Vector3.UnitY; float live = time * (.35f + .4f * stage), wild = Soft(1, 4, stage);
+        var (sin, cos) = MathF.SinCos(yaw); Vector3 ahead = new(sin, 0, -cos), side = new(cos, 0, sin), up = Vector3.UnitY; float live = time * Pace(stage), wild = Soft(1, 4, stage);
         // The shader leans a heap to its own right, so it is turned by a quarter to lean ahead.
-        flesh.Add(at, yaw - MathF.PI / 2, w, h, skirt, lean, live, number); Vector3 Out(float round) { var (s, c) = MathF.SinCos(round); return ahead * c + side * s; }
+        flesh.Stage = stage; flesh.Add(at, yaw - MathF.PI / 2, w, h, skirt, lean, live, number, stage < 1 ? block : 0); Vector3 Out(float round) { var (s, c) = MathF.SinCos(round); return ahead * c + side * s; }
         // A point of the skin, and which way it looks there.
         (Vector3 At, Vector3 Way) Skin(float round, float high) { var out_ = Out(round); float bow = MathF.Sqrt(MathF.Max(0, 1 - high * high)); return (at + out_ * (w * .92f * MathF.Pow(bow, .72f)) + up * (h * high * .95f) + ahead * (lean * h * high * .3f), Vector3.Normalize(out_ * (.25f + bow) + up * high * .8f)); }
         for (int i = 0; i < Arms.Length; i++)
@@ -47,7 +54,7 @@ internal static class Growth
             var end = root + out_ * (w * arm.Far * grown) + up * (h * (arm.High - arm.Up) * grown + h * wave * .5f) + across * (w * (arm.Bend + wave) * grown); end.Y = MathF.Max(end.Y, at.Y + .06f * h); var first = root + (way * .75f + up * .35f) * (w * .60f * grown); var second = Vector3.Lerp(first, end, .55f) + (up * .34f - across * arm.Bend * .8f) * (w * grown);
             flesh.Reach(root, first, second, end, w * arm.Thick * (.55f + .45f * grown), w * arm.Thick * (.34f - .16f * wild), live, number + 10 + i);
         }
-        for (int i = 0; i < Eyes.Length; i++)
+        if (eyes) for (int i = 0; i < Eyes.Length; i++)
         {
             var eye = Eyes[i]; float open = Soft(eye.From, eye.From + .35f, stage); if (open < .04f) continue; float blink = MathF.Sin(live * .37f + i * 1.9f) > .965f ? .12f : 1; var (spot, way) = Skin(eye.Round, eye.Up); var to = look - spot; to = to.LengthSquared() > .01f ? Vector3.Normalize(to) : way; float size = wide * eye.Wide * (.45f + .55f * open);
             flesh.Eye(spot + way * size * .15f, Vector3.Normalize(way * .55f + to * .45f), size, open * blink, 1, number + 30 + i);
@@ -62,7 +69,7 @@ internal static class Growth
         var flesh = new Living.Flesh(); var floor = Living.Blocks([(new(-14, -.6f, -9), new(14, 0, 9)), (new(-14, 0, -4.6f), new(14, 7, -4))]);
         Show.Add("growth", (scene, tick) =>
         {
-            float t = tick / 60; scene.Batches.Clear(); scene.Batches.Add(Living.Thing(floor, [new(Matrix4x4.Identity, Vector4.One)], 1, "floor")); for (int i = 0; i < 5; i++) Draw(flesh, i, new(-10.3f + i * 4.4f, 0, -.5f), MathF.PI + .5f - i * .15f, 1.35f, 2.1f, t, i + 1, new(0, 2, 9)); flesh.Draw(scene, 1, "slaves");
+            float t = tick / 60; scene.Batches.Clear(); scene.Batches.Add(Living.Thing(floor, [new(Matrix4x4.Identity, Vector4.One)], 1, "floor")); for (int i = 0; i < 5; i++) Draw(flesh, i, new(-10.3f + i * 4.4f, 0, -.5f), MathF.PI + .5f - i * .15f, 1.35f, 2.1f, t, i + 1, new(0, 2, 9)); for (int i = 0; i < 3; i++) Draw(flesh, i * .4f, new(-9 + i * 4.4f, 0, 4.5f), MathF.PI + .5f, 1.2f, 2.1f, t, i + 6, new(0, 2, 9), true, 1 - i * .3f); flesh.Draw(scene, 1, "slaves");
             scene.ViewProjection = (Studio.Eye ?? new CameraPose(new(0, 2.6f, 16.5f), new(0, 1.7f, 0), .72f)).ViewProjection(16f / 9, .02f, 100); scene.SunLight = default; scene.SunShadows = null; scene.Environment = new EnvironmentLighting(EnvironmentMap.Bake(16, 8, [.. Enumerable.Repeat(new Vector3(.03f, .036f, .04f), 128)])); scene.HdrExposure = .4f;
             scene.LocalLights = [LocalLight.Spot(new(-7, 6.5f, 15), new Vector3(1, .74f, .46f) * 620, 45, Vector3.Normalize(new(7, -5.5f, -15)), .8f, 1.3f, shadows: true), LocalLight.Point(new(12, 1.5f, 6), new Vector3(.25f, .6f, .62f) * 26, 22)];
         });

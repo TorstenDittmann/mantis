@@ -1373,6 +1373,8 @@
     "sound_say_c11.table.2": "sound/ogg/say_c11.table.2.ogg",
     "sound_say_c11.table.3": "sound/ogg/say_c11.table.3.ogg",
     "sound_say_c11.table": "sound/ogg/say_c11.table.ogg",
+    "sound_say_c11.toy.2": "sound/ogg/say_c11.toy.2.ogg",
+    "sound_say_c11.toy": "sound/ogg/say_c11.toy.ogg",
     "sound_say_c11.voice.2": "sound/ogg/say_c11.voice.2.ogg",
     "sound_say_c11.voice.3": "sound/ogg/say_c11.voice.3.ogg",
     "sound_say_c11.voice": "sound/ogg/say_c11.voice.ogg",
@@ -2267,11 +2269,21 @@
       "sound_gust_frame",
       "sound_wind_calls"
     ],
+    "heard-knocks": [
+      "sound_oar_knocks"
+    ],
+    "heard-grips": [
+      "sound_grip"
+    ],
+    "heard-flares": [
+      "sound_shot_flare",
+      "sound_flare_burns",
+      "sound_ignites"
+    ],
     "heard-arms": [
       "sound_blast",
       "sound_shot_",
       "sound_tail_",
-      "sound_ignites",
       "sound_draw",
       "sound_drum",
       "sound_bolt",
@@ -2280,7 +2292,6 @@
       "sound_empty_",
       "sound_lamp_out",
       "sound_body_falls",
-      "sound_flare_burns",
       "sound_fizz",
       "sound_drill_far"
     ],

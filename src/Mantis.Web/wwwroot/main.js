@@ -10,8 +10,21 @@ const capturing = params.get('capture') === '1';
 // An invitation to an online room, as #join=wss%3A%2F%2F... Browsers never send this part of the address to a server.
 const invitation = new URLSearchParams(location.hash.slice(1)).get('join') ?? '';
 
+// What a game let go of once it was on the graphics device cannot go to a new one. Saves stay in the browser, so begin again and
+// go on from there. Twice in a minute is no accident, and then the player should see what is wrong.
+function begunAgain() {
+    try {
+        const now = Date.now();
+        if (!window.mantisRenderer?.restores || now - Number(sessionStorage.getItem('mantis.restart')) < 60000) return false;
+        sessionStorage.setItem('mantis.restart', String(now));
+    } catch { return false; }
+    location.reload();
+    return true;
+}
+
 function fail(error) {
     console.error(error);
+    if (begunAgain()) return;
     $('.camera').hidden = $('footer').hidden = true;
     notice.removeAttribute('aria-label');
     notice.textContent = error.message;

@@ -50,8 +50,12 @@ internal static class Hours
             new("climb", 0, 0, a => a with { SunHeight = 9, SunWay = 74, Thin = .15f }), new("climb", 20, 150, a => a with { Thin = .8f }),
             new("gap", 0, 25, a => a with { SunHeight = 15, SunWay = 58, Thin = 1, Cold = -41 }), new("city", 0, 60, a => a with { SunHeight = 11, SunWay = 48, Thin = .9f }),
         ],
-        // The city by day: a wind that comes and goes between the towers, and a red sun that sinks into the streets.
-        [8] = [new("roofs", 0, 120, a => a with { SunHeight = 12, SunWay = 34 }), new("alleys", 0, 150, a => a with { SunHeight = 8, SunWay = 48, Drift = .28f, Cold = -34 }), new("square", 0, 90, a => a with { SunHeight = 6, SunWay = 56, Cloud = .12f })],
+        // They have landed under the dark sky of the pass, and the sun lies flat along the snow. Then the city by day: a wind that comes and goes between the towers, and a red sun that sinks into the streets.
+        [8] =
+        [
+            new("landing", 0, 0, a => a with { SunHeight = 13, SunWay = 48, Thin = .8f }), new("down", 0, 60, a => a with { SunHeight = 23, SunWay = 20, Thin = 0 }),
+            new("roofs", 0, 120, a => a with { SunHeight = 12, SunWay = 34 }), new("alleys", 0, 150, a => a with { SunHeight = 8, SunWay = 48, Drift = .28f, Cold = -34 }), new("square", 0, 90, a => a with { SunHeight = 6, SunWay = 56, Cloud = .12f }),
+        ],
         // Mist creeps out of the tower after them, and the last sun goes.
         [14] =
         [

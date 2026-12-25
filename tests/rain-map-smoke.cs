@@ -1,6 +1,7 @@
 // Rain and snow in a village without shelter boxes: a room whose roof opens, an archway, a turned roof and 56 more.
 // Looking straight down, each pixel of the ground must be as wet as Weather.Cover says there, in the native and browser
-// hosts. No drop falls in the closed room, and frames repeat after others. A surface function decides how much water stands on it.
+// hosts. No drop falls in the closed room, and frames repeat after others. A surface function decides how
+// much water stands and how much snow lies on it.
 // Usage: dotnet run tests/rain-map-smoke.cs -- [--out NEW_DIRECTORY | --measure]
 // CI weather: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
 #:project Support/Mantis.TestSupport.csproj
@@ -28,8 +29,9 @@ for (int i = 0; i < 6; i++) Add(Mapped, i % 2, 10 * i, 0, i / 2 % 2, 0);
 int again = Add(Mapped, 0, 60, 0, 1, 1), outside = Add(Outside, 0, 20, 0, 1, 1);
 // The ground again, colored by the functions that a project's surface can call: red for rain, green for snow.
 (int Frame, int Snow)[] asked = [(Add(Asked, 0, 0, 0, 1, 1), 0), (Add(Asked, 0, 60, 0, 1, 1), 0), (Add(Asked, 1, 15, 0, 1, 1), 1)];
-// Puddles on plain ground, and on ground whose surface function takes none in the west and half in the middle.
+// Puddles, then snow with a track, on plain ground and on ground whose surface function takes none in the west and half in the middle.
 int wetGround = plans[0].Open, pools = Add(Pools, 0, 0, 0, 0, 1), drained = Add(Drained, 0, 0, 0, 0, 1);
+int bareGround = plans[0].Dry, snowy = Add(Pools, 1, 0, 0, 0, 1), warm = Add(Drained, 1, 0, 0, 0, 1);
 
 return await Check.Run(async () =>
 {
@@ -93,22 +95,28 @@ Rgb[] Verify(string folder, bool isWeb, string? output, JsonNode[] results)
         Check.That(covered > 5000 && uncovered > 20000, (platform, frame, covered, uncovered));
         Console.WriteLine($"{platform}: {(snow == 1 ? "snowShelter" : "rainShelter")} agrees with Weather.Cover on {covered + uncovered} pixels");
     }
-    // West: only wet. Middle: water that is half there. East: the puddles of plain ground.
-    var water = new int[3];
-    for (int y = 0; y < Height; y++)
-        for (int x = 0; x < Width; x++)
-        {
-            double east = ((x + .5) / Width * 2 - 1) * 12 * Width / Height;
-            if (Math.Min(Math.Abs(east + 5), Math.Abs(east - 5)) < .2) continue;
-            int band = east < -5 ? 0 : east < 5 ? 1 : 2, p = (y * Width + x) * 3;
-            int Off(int frame) => Enumerable.Range(0, 3).Max(c => Math.Abs(images[frame].Pixels[p + c] - images[drained].Pixels[p + c]));
-            bool pool = Enumerable.Range(0, 3).Max(c => Math.Abs(images[wetGround].Pixels[p + c] - images[pools].Pixels[p + c])) > 12;
-            if (pool) water[band]++;
-            if (band != 1) Check.That(Off(band == 0 ? wetGround : pools) <= 1, (platform, "standing water", x, y, band));
-            else if (pool) Check.That(Off(wetGround) > 1 && Off(pools) > 1, (platform, "half the water", x, y, Off(wetGround), Off(pools)));
-        }
-    Check.That(water.Min() > 2000, (platform, "no puddles", string.Join(",", water)));
-    Console.WriteLine($"{platform}: a surface keeps {water[0]} pixels of puddles off, halves {water[1]} and leaves {water[2]}");
+    // West: only wet, or bare. Middle: half of the water or snow. East: as much as on plain ground.
+    foreach (var (none, all, some, what) in new[] { (wetGround, pools, drained, "puddles"), (bareGround, snowy, warm, "snow") })
+    {
+        var covered = new int[3];
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                double east = ((x + .5) / Width * 2 - 1) * 12 * Width / Height;
+                if (Math.Min(Math.Abs(east + 5), Math.Abs(east - 5)) < .2) continue;
+                int band = east < -5 ? 0 : east < 5 ? 1 : 2, p = (y * Width + x) * 3;
+                int Off(int a, int b) => Enumerable.Range(0, 3).Max(c => Math.Abs(images[a].Pixels[p + c] - images[b].Pixels[p + c]));
+                bool differs = Off(none, all) > 12;
+                if (differs) covered[band]++;
+                if (band != 1) Check.That(Off(band == 0 ? none : all, some) <= 1, (platform, what, x, y, band));
+                else if (differs) Check.That(Off(none, some) > 1 && Off(all, some) > 1, (platform, "half of the " + what, x, y, Off(none, some), Off(all, some)));
+            }
+        Check.That(covered.Min() > 2000, (platform, "too few " + what, string.Join(",", covered)));
+        Console.WriteLine($"{platform}: a surface keeps {covered[0]} pixels of {what} off, halves {covered[1]} and leaves {covered[2]}");
+    }
+    // The track shows on plain snow: its middle is darker than the snow beside it.
+    int middle = (Height / 2 * Width + 20) * 3, beside = (Height / 4 * Width + 20) * 3;
+    Check.That(images[snowy].Pixels[middle] + 8 < images[snowy].Pixels[beside], (platform, "no track", images[snowy].Pixels[middle], images[snowy].Pixels[beside]));
     // The hole itself: the middle of the room is dry before and wet after.
     char Middle(int index) => ((string)results[index]["cover"]!)[Height / 2 * Width + Width / 2];
     Check.Equal(('1', '0'), (Middle(plans[0].Map), Middle(plans[1].Map)));
@@ -127,7 +135,7 @@ byte[][] Prepare(string root)
     File.WriteAllText(Path.Combine(folder, "Art", "asked.glsl"),
         "void unlit(inout Unlit u, SurfaceInput i) { u.color = vec3(rainShelter(i.position), snowShelter(i.position), 0.); }");
     File.WriteAllText(Path.Combine(folder, "Art", "drained.glsl"),
-        "void surface(inout Surface s, SurfaceInput i) { s.baseColor *= i.instance.rgb; s.puddles *= i.position.x < -5. ? 0. : i.position.x < 5. ? .5 : 1.; }");
+        "void surface(inout Surface s, SurfaceInput i) { s.baseColor *= i.instance.rgb; s.puddles = s.snow = i.position.x < -5. ? 0. : i.position.x < 5. ? .5 : 1.; }");
     File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
     File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"),
         """{ "surfaces": { "asked": { "source": "asked.glsl", "lighting": "unlit" }, "drained": { "source": "drained.glsl" } }, "license": "Test fixture" }""");

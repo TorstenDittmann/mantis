@@ -30,7 +30,7 @@ internal static class Stock
     /// <summary>Another chapter begins. Let go of everything that belonged to the one before.</summary>
     public static void Leave()
     {
-        lock (s_ahead) s_ahead.Clear(); s_send.Clear(); s_leaving = null; lock (s_late) s_late.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
+        lock (s_ahead) { s_ahead.Clear(); s_heavy = 0; } s_send.Clear(); s_leaving = null; lock (s_late) s_late.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
         // The next chapter must find the room of this one, because the memory of a page only ever grows.
         if (Work.Alone) GC.Collect();
     }
@@ -39,13 +39,17 @@ internal static class Stock
     /// Say that nobody but the graphics card needs this mesh any more. A page then lets go of its vertices once they are drawn, which is most of what a
     /// city weighs. After this nobody may read <see cref="Mesh.Vertices"/> or wrap the mesh with another material: MAD_LIGHT=1 shows such a mistake on a desktop.
     /// </summary>
-    public static Mesh Drawn(this Mesh mesh) { if (Work.Light) lock (s_ahead) s_ahead.Enqueue(([mesh], () => mesh.DropCpuCopy())); return mesh; }
+    public static Mesh Drawn(this Mesh mesh) { if (Work.Light) Wait([mesh], () => mesh.DropCpuCopy()); return mesh; }
     /// <summary>The same for a body that moves: skin, hair and all. Its geometry is shared by everybody who has it, so say it when the last of them is made or when the others only take the part with <see cref="SkinPart.With"/>.</summary>
-    public static SkinnedModel Drawn(this SkinnedModel model) { if (Work.Light) lock (s_ahead) s_ahead.Enqueue(([.. model.CreatePose(SkinningMode.Gpu).Meshes], () => model.DropCpuCopy())); return model; }
+    public static SkinnedModel Drawn(this SkinnedModel model) { if (Work.Light) Wait([.. model.CreatePose(SkinningMode.Gpu).Meshes], () => model.DropCpuCopy()); return model; }
+    private static void Wait(IReadOnlyList<Mesh> meshes, Action gone) { lock (s_ahead) { s_ahead.Enqueue((meshes, gone)); s_heavy += meshes.Sum(Weight); } }
+    private static long Weight(Mesh mesh) => mesh.VertexCount * (long)System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>() + mesh.IndexCount * 4L; private static long s_heavy;
 
-    private static readonly Queue<(IReadOnlyList<Mesh> Meshes, Action Gone)> s_ahead = []; private static readonly Queue<Mesh> s_send = []; private static IEnumerator<bool>? s_leaving;
+    private static readonly Queue<(IReadOnlyList<Mesh> Meshes, Action Gone)> s_ahead = []; private static readonly Queue<(Mesh Mesh, long Weight, long Gone)> s_send = []; private static IEnumerator<bool>? s_leaving;
     /// <summary>How much still waits to leave the memory.</summary>
     public static int Leaving => s_ahead.Count + s_send.Count + (s_leaving == null ? 0 : 1);
+    /// <summary>So much waits that whoever makes more has to rest. A single wall can be 60 MB, so it is weighed and not counted.</summary>
+    public static bool Full { get { lock (s_ahead) return s_heavy > 24 << 20; } }
     /// <summary>
     /// Send what <see cref="Drawn(Mesh)"/> was said of to the graphics card with this picture, some megabytes at a time and without showing it. So a chapter leaves the memory of the page
     /// while its first page is being read, and nothing has to go there when a dog comes close. Before it goes it gets the coarser nets that <see cref="Thrift"/> draws from afar.
@@ -55,11 +59,16 @@ internal static class Stock
     {
         long end = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(spare / 1000 * System.Diagnostics.Stopwatch.Frequency);
         do { if (s_leaving == null) { lock (s_ahead) { if (!s_ahead.TryDequeue(out var next)) break; s_leaving = Go(next.Meshes, next.Gone).GetEnumerator(); } } if (!s_leaving.MoveNext()) s_leaving = null; } while (System.Diagnostics.Stopwatch.GetTimestamp() < end);
-        for (long room = 12 << 20; room > 0 && s_send.TryDequeue(out var mesh);) { room -= mesh.VertexCount * 80L; scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
+        for (long room = 12 << 20; room > 0 && s_send.TryDequeue(out var next);) { room -= next.Weight; lock (s_ahead) s_heavy -= next.Gone; scene.Batches.Add(new(next.Mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
         static IEnumerable<bool> Go(IReadOnlyList<Mesh> meshes, Action gone) 
         {
-            var (coarser, drawn) = (new List<Mesh>(), new List<Mesh>()); foreach (var mesh in meshes) foreach (bool _ in Thrift.Leave(mesh, coarser, drawn)) yield return true;
-            foreach (var mesh in coarser) mesh.DropCpuCopy(); gone(); foreach (var mesh in drawn) s_send.Enqueue(mesh); foreach (var mesh in meshes) s_send.Enqueue(mesh); yield return true;
+            var (coarser, drawn) = (new List<Mesh>(), new List<Mesh>()); var send = new List<(Mesh, long, long)>();
+            foreach (var mesh in meshes)
+            {
+                // All pieces of a net share its points, so only the first one brings them along.
+                drawn.Clear(); foreach (bool _ in Thrift.Leave(mesh, coarser, drawn)) yield return true; long points = mesh.VertexCount * 80L; foreach (var piece in drawn) { send.Add((piece, points + piece.IndexCount * 4L, 0)); points = 0; } send.Add((mesh, points + mesh.IndexCount * 4L, Weight(mesh)));
+            }
+            foreach (var mesh in coarser) mesh.DropCpuCopy(); gone(); foreach (var one in send) s_send.Enqueue(one); yield return true;
         }
     }
 
@@ -99,7 +108,7 @@ internal static class Stock
     /// <param name="whole">Somebody goes on in the middle of the chapter, so that "later" may be now.</param>
     public static bool Fetch(Chapter chapter, bool wait, bool whole = false)
     {
-        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (whole) foreach (string group in s_later) if (Core.Groups.Contains(group)) ready &= Core.LoadGroup(group).IsCompleted; if (whole && ready) Takes.Gather(); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
+        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (whole || wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; } if (whole ? ready : wait) Takes.Gather(); return ready;
     }
     private static Chapter? s_chapter; private static string[] s_first = [], s_later = [];
     private static bool Fetch(string[] groups, bool wait)

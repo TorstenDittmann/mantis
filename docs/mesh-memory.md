@@ -73,7 +73,7 @@ house.DropCpuCopy(() => LoadHouse("mill"));
 
 The function must return equal data each time and can run on any thread. The result is shared, and let go a few seconds later.
 
-It also decides what happens on the GPU. With a reload function, buffers that leave the scene are released like any others, and the mesh loads again when it returns. Without one the renderer keeps the buffers until the mesh itself is collected, and counts those out of the scene in `GpuHost.PinnedBytes`. A second renderer, or one created after a lost device, cannot draw a mesh without a reload function and says so.
+It also decides what happens on the GPU. With a reload function, buffers that leave the scene are released like any others, and the mesh loads again when it returns. Without one the renderer keeps the buffers until the mesh itself is collected, and counts those out of the scene in `GpuHost.PinnedBytes`. A second renderer, or one created after a lost device, cannot draw a mesh without a reload function and says so. A page whose device was lost begins again then, and the player goes on from the last save.
 
 Meshes that wrap the same arrays share them, so dropping one drops all. Give a mesh its material and surface shader variants before you drop it: a variant that needs more precise colors cannot get them from a copy that is gone. Meshes whose vertices change in place cannot drop their copy.
 
@@ -95,6 +95,8 @@ house.DropCpuCopy();
 far.DropCpuCopy();
 scene.Add(house.WithTriangles(far), place, Vector4.One);
 ```
+
+`Mesh.WithShading` draws a mesh with another surface shader instance, before and after the drop. Use it when a value of the shader changes with every picture, instead of `new Mesh(house.Vertices, house.Indices)`, which reads the arrays.
 
 It keeps the material, the maps and the skin of the first mesh. Keep the mesh it returns instead of making one per frame. `VertexIdentity` and `IndexIdentity` are keys for tables about geometry that outlive the arrays.
 
