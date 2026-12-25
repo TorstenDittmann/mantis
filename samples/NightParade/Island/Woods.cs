@@ -178,7 +178,7 @@ internal sealed class Woods
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
     private static float Path(float x, float z) => Ahead.Off(x, z);
     /// <summary>The same, measured and not looked up.</summary>
-    public static float Free(float x, float z) => Min(Town(new(x, 0, z)), Min(x is > -120 and < 150 && z is > -260 and < 110 ? Valley.Near(new(x, 0, z)).Off : 99, Max(0, Isle.RoadOff(x, z) - 1.2f)));
+    public static float Free(float x, float z) => Min(Town(new(x, 0, z)), Min(x is > -120 and < 150 && z is > -260 and < 110 ? Min(Valley.Near(new(x, 0, z)).Off, Ground.SegmentFar(new(x, 0, z), Valley.Way[8], Valley.DeadEnd) + .15f) : 99, Max(0, Isle.RoadOff(x, z) - 1.2f)));
     // Streets, yards and the square of a town are beaten earth.
     private static float Town(Vector3 p) { float best = 99; foreach (var place in Isle.Places) if (place.Kind is "town" or "village") best = Min(best, Max(0, place.Kind == "town" ? Fields.Street(p) - 21 : Exact.Far(p, place.At) - place.Radius * .8f)); return best; }
     private static float Patch(Vector3 p, float size, uint seed) => .5f + .65f * SeededNoise.Fractal(new Vector2(p.X, p.Z) / size, 3, seed);
@@ -216,7 +216,7 @@ internal sealed class Woods
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;
     internal static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
-    private static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
+    internal static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
 
     /// <param name="sudden">The eye has just come here. What is closest is placed at once and everything else in the next pictures.</param>
     public void Append(Scene scene, int width, int height, bool sudden)

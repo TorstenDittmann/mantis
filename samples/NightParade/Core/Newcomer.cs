@@ -16,7 +16,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly SeededRandom _random = new(seed, 91);
     private string _line = "", _voice = "", _place = "", _sign = "";
     private readonly HashSet<string> _known = [];
-    private int _idle, _stuck, _aside, _read; private bool _ran; private Vector3 _was;
+    private int _idle, _stuck, _aside, _read; private int _down; private bool _ran; private Vector3 _was;
     public bool Done { get; private set; }
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
@@ -56,6 +56,12 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private PlayerCommand? Errand()
     {
         Wish = ""; if (game.Chapter != Chapter.Free || game.Reading || game.Rival != null) return null;
+        // Down the stair again, when something in the street has woken it.
+        if (game.Running is not Tale.Upstairs && game.Hunter.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(game.Hunter.Feet, Homes.Loft.Foot) < 6.5f)
+        {
+            bool high = game.Hunter.Feet.Y > Homes.Loft.Middle.Y - .5f; _down = high ? Tale.Upstairs.Inside(game) && Far(game.Hunter.Feet, Homes.Loft.Landing) > .5f ? _down : 1 : 2;
+            return Walk(high ? Far(game.Hunter.Feet, Homes.Loft.Landing) < .5f || _down == 1 && !Tale.Upstairs.Inside(game) ? Homes.Loft.Foot : Far(game.Hunter.Feet, Homes.Loft.Doorway) > .4f && Tale.Upstairs.Inside(game) ? Homes.Loft.Doorway : Homes.Loft.Landing : Homes.Loft.Foot);
+        }
         if (game.Running != null) { Wish = game.Running.Id; return null; }
         string mill = game.Fact("hunt.mill");
         if (game.Fact("hunt.wake") != "none") return null;
@@ -67,11 +73,12 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
                 Wish = "board"; var at = Tale.Town.Board(0, 1.5f); if (Far(at, game.Hunter.Feet) > 1.7f) return Walk(at);
                 return Look(at, game.Offer?.Id == "board.mill" && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default);
             }
-            Wish = "mill"; return Road(Isle.Of("mill").At);
+            if (game.Fact("otama") == "") { Wish = "board"; var at = Tale.Town.Board(-.10f, 1.8f); if (Far(at, game.Hunter.Feet) > 1.7f) return Walk(at); if (game.Offer?.Id == "board.face" || ++_read < 200) return Look(at, game.Offer?.Id == "board.face" && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
+            _read = 0; Wish = "mill"; return Road(Isle.Of("mill").At);
         }
         if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
-        Wish = "back"; if (game.Fact("hunt.night") == "none" && ++_read > 600) { Done = true; return default(PlayerCommand); }
-        return game.Fact("hunt.night") == "none" ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
+        Wish = "back"; bool over = game.Fact("hunt.night") == "none" && game.Fact("rest.otama") == ""; if (over && ++_read > 600) { Done = true; return default(PlayerCommand); }
+        return over ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
     }
 
     private PlayerCommand Road(Vector3 to)

@@ -59,7 +59,7 @@ internal sealed class Dog(ProjectGame game)
 
     public void Tick()
     {
-        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick();
+        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick();
         (Before, AheadBefore) = (Feet, Ahead);
         Ticks++;
         if (Rest > 0) Rest--;
@@ -99,7 +99,7 @@ internal sealed class Dog(ProjectGame game)
                     Eye = goal; want = lead < 3.5f ? MathF.Min(8.6f, _pace + 3.4f) : _scent > 0 ? .25f : lead > 9 ? MathF.Max(1.7f, _pace * .8f) : MathF.Max(2.8f, _pace + .5f);
                 }
                 if (Ticks % 50 == 20 && want > 0) game.Cue("sniff", Feet, .5f);
-                if (Far(Feet, sign) < 1.4f) { Go(Dogs.Point); Eye = sign; game.Cue("bark", Feet, .9f); }
+                if (Far(Feet, sign) < 1.4f) { Go(Dogs.Point); Eye = sign; if (sign != Valley.Way[8]) game.Cue("bark", Feet, .9f); }
                 break;
             case Dogs.Point:
                 Low = .6f;
@@ -155,7 +155,7 @@ internal sealed class Dog(ProjectGame game)
                 break;
             case Dogs.Taken:
                 // The beast has it by the neck, or has left it in the fork of a tree.
-                if (game.Ape.Prey is { } held) { Feet = held; Eye = hunter.Feet; if (Ticks % 140 == 60) game.Cue("whine", Feet, 1); Show(); return; }
+                if (game.Ape.Prey is { } held) { Feet = held; if (game.Ape.Nest == held) { var out_ = Unit(Flat(Valley.Den - held)); Ahead = out_; Feet = held + new Vector3(0, .10f, 0); } Eye = hunter.Feet; if (Ticks % 140 == 60) game.Cue("whine", Feet, 1); Show(); return; }
                 Feet = Ground.On(Feet); Go(Dogs.Fight);
                 break;
             case Dogs.Hurt:
@@ -206,11 +206,11 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
             case Dogs.Hang: act = "hang"; break;
-            case Dogs.Taken: act = "lie"; watch = face; break;
+            case Dogs.Taken: act = "taken"; watch = face; break;
             case Dogs.Hurt: act = stands && Ticks % 260 > 110 ? "lick" : "hurt"; watch = face; break;
         }
         if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
-        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Mood == Dogs.Taken ? p with { Y = Feet.Y } : Ground.On(p));
+        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
     }
 
     /// <summary>The beast shakes it off. A god shakes harder.</summary>

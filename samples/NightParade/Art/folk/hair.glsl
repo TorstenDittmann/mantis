@@ -33,7 +33,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float hand = dot(a, cross(b, i.normal)) < 0. ? -1. : 1.;
     s.normal = normalize(n + hand * normalize(across + 1e-12) * (at * .55 * wide * fine + .25 * fine * (hash1(cell * 1.7 + lock_) - .5)));
 #endif
-    vec3 c = tone.rgb * mix(.55, 1.6, fract(one * 7.7));
+    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(.45, 1.15, fract(one * 7.7));
     // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
     float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
     old *= mix(1., .45, smoothstep(.1, .8, along) * step(.5, fract(one * 13.1)));
@@ -46,11 +46,13 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor *= mix(.62, 1., fine);
     s.occlusion = mix(.6, mix(.55, 1., mine), fine);
     // The edge of a lock lies under its neighbour, and no sky shines there.
-    float rim = smoothstep(.45, .95, abs(i.uv.x * 2. - 1.));
-    s.occlusion *= 1. - .8 * rim;
-    s.baseColor *= 1. - .6 * rim;
+    // And each lock is three thin ones, that cross a little.
+    float third = fract(i.uv.x * 3. + .22 * sin(along * 7. + lock_) + .1 * sin(along * 17. + lock_ * 2.));
+    float rim = max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .8 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
+    s.occlusion *= 1. - .55 * rim;
+    s.baseColor *= 1. - .35 * rim;
     // Many hairs at many angles leave little of the white that one hair would throw back.
-    s.specular = mix(.10, .45, fine) * (1. - rim);
+    s.specular = mix(.07, .34, fine) * (1. - rim);
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
     s.baseColor *= 1. - .72 * gap;
     s.occlusion *= 1. - .6 * gap;
