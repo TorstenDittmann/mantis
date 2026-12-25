@@ -95,6 +95,8 @@ internal sealed partial class Likeness
         ["sango"] = (new(.026f, .016f, .010f, .46f), new(.10f, .09f, .08f, -.60f), new(.48f, .295f, .192f)),
         ["umi"] = (new(.020f, .013f, .009f, .44f), new(.10f, .09f, .08f, -.60f), new(.46f, .275f, .176f)),
         // One who froze on the pass road. Only his head is made here.
+        // The head in the hub of the burning wheel. Only his head is made here.
+        ["wheel"] = (new(.050f, .040f, .034f, .50f), new(.62f, .56f, .50f, 1.10f), new(.360f, .150f, .085f)),
         ["frozen"] = (new(.020f, .017f, .015f, .50f), new(.60f, .64f, .68f, .35f), new(.36f, .33f, .34f)),
         ["yuki"] = (new(.0075f, .0085f, .0125f, .28f), new(.10f, .09f, .08f, -.60f), new(.66f, .61f, .62f)),
         ["koyuki"] = (new(.013f, .010f, .009f, .42f), new(.10f, .09f, .08f, -.60f), new(.56f, .362f, .255f)),
@@ -179,6 +181,7 @@ internal sealed partial class Likeness
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["sango"] = new(true, .80f, new(.060f, .085f, .120f, .90f), new(.20f, .22f, .23f, 0), new(2, .030f, 1, 0), new(.17f, .13f, .07f, .84f), .94f, 1.26f, 1.03f, .97f, "shore"),
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
+        ["wheel"] = new(true, 1, new(.030f, .024f, .020f, .86f), new(.05f, .04f, .035f, 0), new(0, .02f, .6f, 0), new(.12f, .06f, .03f, .8f)),
         ["frozen"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f)),
         // He has stood at a gate for forty winters, in the coat of a lord who is ice.
         // She goes from village to village with a song, in indigo that was mended by others.
@@ -196,7 +199,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "wheel" => "dokai", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku", "hayato", "kyuzo", "jiro", "mosuke"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";

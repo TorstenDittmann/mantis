@@ -632,6 +632,21 @@ if (args is ["road", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The road is as it should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["wheel", ..])
+{
+    // rounds.cs -- wheel [runs]: the burning wheel on the pass road.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 30, wrong = 0; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        string how = (k % 6) switch { 0 => "aside", 1 => "none", 2 => "out", 3 => "steps", _ => "up" }; float skill = .45f + .1f * (k / 6 % 6); var w = new ProjectGame { Staged = "longroads:wheel@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.WheelGuide(how, skill, k); var m = MantisProject.Blade.Nights.Of(w).Wheel; string moods = ""; var was = MantisProject.Blade.Rolls.Away; int over = 0; long from = -1, down = -1;
+        while (w.Tick < 60 * 200 && over < 60)
+        {
+            w.StepCommand(guide.Press(w)); m = MantisProject.Blade.Nights.Of(w).Wheel; if (m.Mood != was) { was = m.Mood; if (from < 0) from = w.Tick; moods += " " + m.Mood; if (m.Mood == MantisProject.Blade.Rolls.Lies && down < 0) down = w.Tick - from; } if (w.Fact("road.wheel") != "" || w.Falls > 1) over++;
+        }
+        string end = w.Fact("road.wheel"); bool fine = how switch { "aside" => end == "passed" && w.Taken == 0, "none" => w.Taken > 0, "steps" => end is "up" or "passed", "out" => end == "out", _ => end == "up" }; if (!fine) Interlocked.Increment(ref wrong); lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {(w.Tick - from) / 60,4}s down after {down / 60}s passes {m.Passes} falls {w.Falls} damage {w.Taken:F0} cuts {w.Hits} end '{end}' |{(moods.Length > 220 ? moods[..220] : moods)}{(fine ? "" : $" {m} you {w.Hunter.Feet:F1}")}";
+    });
+    foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The wheel is as it should be." : $"{wrong} WRONG"); return wrong;
+}
 if (args is ["tri"]) { Console.WriteLine(string.Join(" ", MantisProject.Blade.RankShape.Triangles) + " | " + MantisProject.Blade.RankShape.Pieces); return 0; }
 if (args is ["marsh", ..])
 {
