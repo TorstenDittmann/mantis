@@ -31,14 +31,14 @@ internal sealed class Evening : Hunt
     /// <summary>Where one sits in the water, and the flat stone at the edge on which the blade lies meanwhile.</summary>
     private static Vector3 Seat => BathYard.On(Edge.X + Into.X * .80f, Edge.Y + Into.Y * .80f);
     private static Vector3 Beside => BathYard.Stand(Edge.X - Into.X * .95f, Edge.Y - Into.Y * .95f);
-    private static Vector3 Stone { get { var p = Edge - Into * .32f + new Vector2(-Into.Y, Into.X) * .62f; return BathYard.On(p.X, p.Y, .30f); } }
+    private static Vector3 Stone { get { var p = Edge - Into * .50f + new Vector2(-Into.Y, Into.X) * .62f; return BathYard.On(p.X, p.Y, .255f); } }
     private static Vector3 Gate => BathYard.Stand(-1.7f, -1.45f);
-    /// <summary>The bar across the gate, at the height of a hand.</summary>
-    private static Vector3 Bar => BathYard.On(-1.7f, -1.45f, 1.06f);
+    /// <summary>The flat stone between the two posts, on which the cup stands.</summary>
+    private static Vector3 Bar => BathYard.On(-1.7f, -1.45f, .122f);
     private static Homestead Home => Yunomori.Fishers.At;
     private static Vector3 Mat => Home.On(.62f, .60f, .62f); private static Vector3 Sill => Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, Yunomori.Fishers.House.Z + 1.2f);
     /// <summary>The door that is ice in the morning.</summary>
-    private static Vector3 Door(float up, float out_ = 0) => Yunomori.Icy.At.On(0, up, Yunomori.Icy.House.Z + out_);
+    private static Vector3 Door(float up, float out_ = 0, float aside = 0) => Yunomori.Icy.At.On(aside, up, Yunomori.Icy.House.Z + out_);
 
     internal static string Map => $"gate {Gate:F1} sill {Sill:F1} mat {Mat:F1} door {Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, Yunomori.Fishers.House.Z):F1} half {Yunomori.Fishers.House.X:F1} {Yunomori.Fishers.House.Z:F1} ice {Door(0, 2):F1} lane {string.Join(" ", BathYard.Lane.Select(p => $"{p:F1}"))}";
     /// <summary>For the studio: where a step begins, and where one looks.</summary>
@@ -48,7 +48,7 @@ internal sealed class Evening : Hunt
 
     internal sealed class Now
     {
-        public bool Leaves, Gone, In, Asks, Stays, Out, Bed, Cup, Shuts; public string Said = "", Answer = ""; public int Ticks, Heard, Visit; public float Lid, LidBefore; public (string Id, string Text, int From)? Says; public Wake.Guest? Shino;
+        public bool Leaves, Gone, In, Asks, Stays, Out, Bed, Cup, Shuts; public string Said = "", Answer = ""; public int Ticks, Heard, Visit; public float Lid, LidBefore; public (string Id, string Text, int From)? Says;
         public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -69,7 +69,7 @@ internal sealed class Evening : Hunt
     internal static bool Knocks(ProjectGame w) => w.Running is Evening && w.Fact("hunt.bath") == "knock";
     /// <summary>How far the eyes are closed, from 0 to 1.</summary>
     internal static float Lid(ProjectGame w, float blend) => w.Running is Evening ? Easing.Smooth(float.Lerp(Of(w).LidBefore, Of(w).Lid, blend)) : 0;
-    internal static Vector3? Voice(ProjectGame w, string text) => w.Running is Evening && Of(w).Says is { } s && s.Text == text ? s.Id is "toyo" or "dokai" ? Bathers.Mouth(s.Id) + new Vector3(0, .1f, 0) : s.Id == "isaku" ? Home.On(-.1f, 1.5f, -.6f) : s.Id == "shino" && Of(w).Shino is { } her ? her.Feet + new Vector3(0, 1.4f, 0) : null : null;
+    internal static Vector3? Voice(ProjectGame w, string text) => w.Running is Evening && Of(w).Says is { } s && s.Text == text ? s.Id is "toyo" or "dokai" ? Bathers.Mouth(s.Id) + new Vector3(0, .1f, 0) : s.Id == "isaku" ? Home.On(-.1f, 1.5f, -.6f) : null : null;
 
     // STAND-IN until Pass's ColdWater.Visit is in the game branch: she asks after nine seconds and is gone five seconds after the answer.
     private static bool Visits(ProjectGame w, bool answered)
@@ -163,15 +163,11 @@ internal sealed class Evening : Hunt
 
     private static IEnumerable<Func<bool>> Ice(ProjectGame w)
     {
-        var n = Of(w); bool cup = w.Fact("water.first") == "cup"; if (w.Fact("water.first") == "") yield break; w.Dog.Naps = false; if (w.Hour is < 5 or > 12) w.Hour = 6.7f;
-        // The dog goes there first and stops before the threshold.
-        Vector3 to = cup ? Gate : Door(0, 2.3f), at = cup ? Gate + Scale(Unit(Flat(Middle - Gate)), 1.2f) : Door(0, 1.7f) + Scale(Unit(Flat(Door(0, 1) - Door(0))), .1f) + Scale(Right(Unit(Flat(Door(0, 1) - Door(0)))), 1.1f);
-        var her = n.Shino = new("shino", 0, 0, false); her.Feet = her.Before = Ground.On(at); var looks = cup ? Bar : Door(1); her.Look = looks; her.Ahead = Unit(Flat(looks - her.Feet)); w.Dog.Visit(Ground.On(to), looks);
-        int t = 0; yield return () => Far(w.Hunter.Feet, her.Feet) < 4.2f || Away(w, 90); if (Far(w.Hunter.Feet, her.Feet) > 5) yield break;
-        yield return () => ++t > 150; her.Look = w.Hunter.Feet; t = 0; yield return () => ++t > 50;
-        Speak(w, "shino", cup ? "“Nobody died,” says Shino, and it does not sound glad." : "“Four,” says Shino. “I pay for the winter, not for each.”", 300); t = 0; yield return () => { her.Look = w.Hunter.Feet; return ++t > 330; };
-        Speak(w, "shino", cup ? "“Do not do it again. She will come back to you.”" : "“And I want to hear nothing about it.”", 280); her.Look = looks; t = 0; yield return () => ++t > 300;
-        w.Facts["water.terms"] = "asked"; w.Finish(Verdict.None);
+        bool cup = w.Fact("water.first") == "cup"; if (w.Fact("water.first") == "") yield break; w.Dog.Naps = false; if (w.Hour is < 5 or > 12) w.Hour = 6.7f;
+        // Shino pays, and asks for nothing in the street. Whoever wants to hear more goes to her. The dog goes the other way, to where it happened, and stops before the threshold.
+        int t = 0; yield return () => ++t > 100; if (Inside(w.Hunter.Feet)) Speak(w, "isaku", "“Shino is awake already,” says Isaku.", 230);
+        w.Dog.Visit(Ground.On(cup ? Gate : Door(0, 1.6f, -1.9f)), cup ? Bar : Door(1)); yield return () => w.Fact("bath.seen") != "" || Away(w, 90); if (w.Fact("bath.seen") == "") yield break;
+        t = 0; yield return () => ++t > 300; w.Finish(Verdict.None);
     }
 
     /// <summary>Whoever goes away in the middle of it has had this evening, and no other story waits for them.</summary>
@@ -179,7 +175,7 @@ internal sealed class Evening : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 45f, 0, 1); n.Shino?.Tick(); if (Knocks(w) && n.Leaves && !n.Gone) n.Gone = !Visits(w, true); else if (Knocks(w) && n.Answer != "" && !n.Leaves) Visits(w, false);
+        var n = Of(w); n.Ticks++; n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 45f, 0, 1); if (Knocks(w) && n.Leaves && !n.Gone) n.Gone = !Visits(w, true); else if (Knocks(w) && n.Answer != "" && !n.Leaves) Visits(w, false);
         if (n.Says is { } s && n.Ticks - s.From > 330 && !n.Asks) n.Says = null;
     }
 
@@ -206,39 +202,47 @@ internal sealed class Evening : Hunt
             yield return new("bath.out", Stone, "Take the blade and get out", g => Of(g).Out = true) { Reach = 3 };
             yield return new("bath.stay", Middle + new Vector3(0, .35f, 0), "Close your eyes for a while", g => Of(g).Stays = true) { Reach = 5 };
         }
-        if (step == "knock" && n.Answer == "cup" && !n.Cup && !w.Hunter.Seated) yield return new("water.give", Bar, "Set a cup of cold water on the bar", g => Of(g).Cup = true) { Reach = 2.6f };
+        if (step == "knock" && n.Answer == "cup" && !n.Cup && !w.Hunter.Seated) yield return new("water.give", Bar, "Set a cup of cold water between the posts", g => Of(g).Cup = true) { Reach = 2.6f };
         if (step == "fire" && !n.Bed && !w.Hunter.Seated) yield return new("bath.bed", Mat + new Vector3(0, .1f, 0), "Lie down by the fire", g => Of(g).Bed = true) { Reach = 2.4f };
-        if (step == "ice" && w.Fact("water.first") != "cup") yield return new("ice.door", Door(1.1f), "Look closely", g => g.Tell("The ice is on the inside. Somebody has set out two cups.", 270)) { Reach = 2.6f };
+        if (step == "ice" && w.Fact("water.first") != "cup") yield return new("ice.door", Door(1.1f), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("The ice is on the inside. Somebody has set out two cups.", 270); }) { Reach = 3.2f };
     }
-    /// <summary>What stays for whoever comes back: the cup on the bar.</summary>
-    internal static IEnumerable<Handle> Left(ProjectGame w) { if (w.Fact("water.cup") == "ice" && !Knocks(w)) yield return new("ice.cup", Bar + new Vector3(0, .05f, 0), "Look closely", g => g.Tell("Ice, up to the edge. It has the print of a lip.", 250)) { Reach = 2.4f }; }
+    /// <summary>What stays for whoever comes back: the cup in the gate.</summary>
+    internal static IEnumerable<Handle> Left(ProjectGame w) { if (w.Fact("water.cup") == "ice" && !Knocks(w)) yield return new("ice.cup", Bar + new Vector3(0, .05f, 0), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("Ice, up to the edge. It has the print of a lip.", 250); }) { Reach = 2.4f }; }
 
     // ---------------------------------------------------------------- the picture
 
     private static readonly House Cup = new("evening-cup", (m, fine, _) => m.Turned(Looks.Clay, default, [new(0, .004f), new(.026f, 0), new(.034f, .012f), new(.039f, .062f), new(.0365f, .062f), new(.032f, .014f), new(0, .012f)], null, 28), .2f);
     private static readonly House Frozen = new("evening-cup-ice", (_, fine, _) => fine.Turned(Pass.Snow.Ice, default, [new(.0365f, .050f), new(.0370f, .0625f), new(.026f, .0655f), new(0, .0650f)], null, 28), .2f);
+    /// <summary>A low board for what one takes off, with a folded towel. The blade lies across it.</summary>
+    private static readonly House Board = new("evening-board", (m, _, _) => { m.Slab(Looks.Damp, new(0, -.055f, 0), new(1.04f, .020f, .34f), 0); foreach (float x in (float[])[-.36f, .36f]) m.Slab(Looks.Damp, new(x, -.080f, 0), new(.06f, .040f, .32f), 0); }, 1);
     /// <summary>Ice that came through the gaps of a door from inside, ran down and froze as it ran.</summary>
     private static readonly House Iced = new("evening-door-ice", (_, fine, _) =>
     {
-        for (int i = 0; i < 46; i++)
+        // A skin of ice over the whole door, thicker towards the sill, and over it what ran down last.
+        for (int i = 0; i < 34; i++)
         {
-            float x = -.46f + .92f * (i + .5f * Maker.Dice(i, 1601)) / 46, top = .62f + 1.42f * MathF.Pow(Maker.Dice(i, 1602), .6f), long_ = .25f + 1.1f * Maker.Dice(i, 1603), low = MathF.Max(.42f, top - long_), thick = .012f + .020f * Maker.Dice(i, 1604);
+            float x = -.80f + 1.60f * (i + .5f) / 34, top = 1.25f + .75f * Maker.Dice(i, 1611) * (.6f + .4f * MathF.Sin(i * .7f)), thick = .030f + .016f * Maker.Dice(i, 1612);
+            fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 14).Select(k => new Vector3(x + .010f * MathF.Sin(k * .8f + i * 1.3f), top + (.30f - top) * k / 13f, .004f + .020f * MathF.Pow(k / 13f, 3)))], t => thick * (.25f + .75f * MathF.Pow(t, .35f)), new(.5f, .6f, 1), 8);
+        }
+        for (int i = 0; i < 70; i++)
+        {
+            float x = -.80f + 1.60f * (i + .5f * Maker.Dice(i, 1601)) / 70, top = .62f + 1.42f * MathF.Pow(Maker.Dice(i, 1602), .6f), long_ = .25f + 1.1f * Maker.Dice(i, 1603), low = MathF.Max(.31f, top - long_), thick = .012f + .020f * Maker.Dice(i, 1604);
             fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 12).Select(k => new Vector3(x + .012f * MathF.Sin(k * .9f + i), top + (low - top) * k / 11f, .020f + .006f * MathF.Sin(k * 1.7f + i * 2)))], t => thick * (.35f + .65f * MathF.Pow(MathF.Sin(MathF.PI * Math.Clamp(t, .03f, .97f)), .5f)) * (1 + .2f * MathF.Sin(t * 23 + i)), new(.05f + .4f * Maker.Dice(i, 1605), 1, 1), 8);
         }
-        for (int i = 0; i < 26; i++) { float x = -.55f + 1.1f * Maker.Dice(i, 1606), l = .05f + .20f * Maker.Dice(i, 1607), r = .004f + .006f * Maker.Dice(i, 1608); fine.Turned(Pass.Snow.Ice, new(x, 2.06f, .05f + .05f * Maker.Dice(i, 1609)), [new(0, -l), new(r * .3f, -l * .8f), new(r * .7f, -l * .35f), new(r, 0), new(0, .012f)], null, 8); }
+        for (int i = 0; i < 34; i++) { float x = -.82f + 1.64f * Maker.Dice(i, 1606), l = .05f + .20f * Maker.Dice(i, 1607), r = .004f + .006f * Maker.Dice(i, 1608); fine.Turned(Pass.Snow.Ice, new(x, 2.06f, .05f + .05f * Maker.Dice(i, 1609)), [new(0, -l), new(r * .3f, -l * .8f), new(r * .7f, -l * .35f), new(r, 0), new(0, .012f)], null, 8); }
     }, 1);
 
     /// <summary>What lies there whether the story runs or not.</summary>
     internal static void Stays(ProjectGame w, Canvas canvas)
     {
         if (w.Fact("water.first") is not ("" or "cup") && w.Fact("hunt.bath") != "knock" && Vector3.Distance(canvas.Eye, Door(1)) < 60) Iced.Draw(canvas, Yunomori.Icy.At.Place with { Translation = Door(0, .02f) });
-        if (w.Fact("water.cup") is "full" or "ice" && Vector3.Distance(canvas.Eye, Bar) < 25) { var at = Matrix4x4.CreateTranslation(Bar + new Vector3(0, .055f, 0)); Cup.Draw(canvas, at); if (w.Fact("water.cup") == "ice") Frozen.Draw(canvas, at); }
+        if (w.Fact("water.cup") is "full" or "ice" && Vector3.Distance(canvas.Eye, Bar) < 25) { var at = Matrix4x4.CreateTranslation(Bar); Cup.Draw(canvas, at); if (w.Fact("water.cup") == "ice") Frozen.Draw(canvas, at); }
     }
     public override void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w); if (n.Shino is { } her) WakePicture.Body(canvas, her, w);
-        // The blade lies on the stone, an arm's length too far away.
-        if (!w.Hunter.Seated || w.Fact("hunt.bath") is not ("pool" or "knock" or "yard")) return; float turn = MathF.Atan2(Into.X, Into.Y) + 1.35f; var place = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Stone + new Vector3(0, .03f, 0));
+        var n = Of(w);
+        // The blade lies on the board, an arm's length too far away.
+        if (!w.Hunter.Seated || w.Fact("hunt.bath") is not ("pool" or "knock" or "yard")) return; float turn = MathF.Atan2(Into.X, Into.Y) + 1.35f; Board.Draw(canvas, Matrix4x4.CreateRotationY(turn + MathF.PI / 2) * Matrix4x4.CreateTranslation(Stone + new Vector3(0, .03f, 0))); var place = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Stone + new Vector3(0, .03f, 0));
         foreach (var (name, mesh) in Blade.Kit.Scabbard.Concat(Blade.Kit.Katana.Where(k => k.Name != "steel"))) canvas.Scene.Batches.Add(new(mesh, [new(place, Vector4.Zero)]) { Id = "evening-blade-" + name });
     }
 
@@ -258,7 +262,11 @@ internal sealed class Evening : Hunt
         if (step == "pool") return n.Pick == 3 ? Touch("bath.out", Stone, 9) : Touch("bath.stay", Middle + new Vector3(0, .35f, 0), 9);
         if (step == "knock") return n.Answer == "cup" && !n.Cup && !h.Seated ? Touch("water.give", Bar, 1.3f, Gate) : Look(Bar, default);
         if (step == "fire") return h.Seated ? default : Inside(h.Feet) ? Touch("bath.bed", Mat + new Vector3(0, .1f, 0), 1.2f) : Leads(h.Feet, Sill, Walk) ?? Walk(Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, h.Feet.Y < Mat.Y - .5f && Far(h.Feet, Sill) > 1 ? Yunomori.Fishers.House.Z + 1.0f : 0));
-        if (step == "ice" && n.Shino is { } her) return Far(her.Feet, h.Feet) < 3 ? Look(her.Feet + new Vector3(0, 1.4f, 0), default) : Inside(h.Feet) ? Walk(Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, Yunomori.Fishers.House.Z + 1.6f)) : Leads(h.Feet, her.Feet, Walk) ?? Walk(her.Feet);
+        if (step == "ice")
+        {
+            bool cup = w.Fact("water.first") == "cup"; if (w.Fact("bath.seen") != "") return default; if (Inside(h.Feet)) return Walk(Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, Yunomori.Fishers.House.Z + 1.6f)); var stand = cup ? Gate : Ground.On(Door(0, 1.5f, -1.0f));
+            return Far(Flat(stand), Flat(h.Feet)) > 3 && Leads(h.Feet, stand, Walk) is { } way ? way : Touch(cup ? "ice.cup" : "ice.door", cup ? Bar : Door(1.1f), 1.3f, stand);
+        }
         return default;
     }
     private static bool Inside(Vector3 at) { var p = at - Home.On(0, 0, 0); return MathF.Abs(p.X) < Yunomori.Fishers.House.X && MathF.Abs(p.Z) < Yunomori.Fishers.House.Z; }

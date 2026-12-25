@@ -290,7 +290,7 @@ if (args is ["evening"])
                 typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!.Invoke(later, [System.Text.Json.Nodes.JsonNode.Parse(json)]); w = later; tells += $"\n      {i / 60,4} s loaded in step {w.Fact("hunt.bath")}, facts {w.Facts.Count}"; step = "";
             }
         }
-        string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("water.terms") == "asked" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
+        string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("bath.seen") == "1" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, says {w.Fact("bath.count")}{tells}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
