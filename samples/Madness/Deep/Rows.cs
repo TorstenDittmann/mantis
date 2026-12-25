@@ -60,13 +60,13 @@ internal sealed class Rows : Place
 
     // ---- How it looks
 
-    private const int Kinds = 5; private const float Wide = .20f, Long = .26f, Fold = Long / 6; private Mesh? _pile, _stone;
+    private const int Kinds = 5; private const float Wide = .20f, Long = .26f; private Mesh? _pile, _stone;
     private readonly Mesh?[] _paper = new Mesh?[Kinds * 2], _near = new Mesh?[4], _ink = new Mesh?[Kinds], _dots = new Mesh?[Kinds + 1];
-    // Each has been folded twice for an envelope. Kind 2 has rolled itself up at one side, 3 has lost a corner, and 4 lifts one. Turned round they lift the other way.
+    // Each has been folded in four for a pocket. Kind 2 has rolled itself up at one side, 3 has lost a corner, and 4 lifts one. Turned round they lift the other way.
     private static float Curl(int kind, float x, float z, bool back = false)
     {
         float bend = kind switch { 2 => 6 * Pow(Max(0, x - .025f), 2), 3 => 2.2f * Pow(Max(0, x + z * .4f - .05f), 2), 4 => 4.2f * Pow(Max(0, .7f * (x - z) - .066f), 2), _ => 0 };
-        return .003f + .0032f * Min(1, Abs(Abs(z) - Fold) / Fold) + .10f * x * x + (back ? -bend : bend);
+        return .003f + .0022f * (Min(1, Abs(z) / .05f) + Min(1, Abs(x) / .04f)) + .10f * x * x + (back ? -bend : bend);
     }
     // Where the corner of kind 3 was torn off.
     private static float Torn(float x, float z) => .6f * z - .8f * x - .098f - .006f * Sin(z * 160) - .004f * Sin(x * 390);
@@ -85,19 +85,24 @@ internal sealed class Rows : Place
                     {
                         float x = ((i + c % 2) / (float)N - .5f) * Wide, z = ((j + c / 2) / (float)N - .5f) * Long; if (kind == 3 && Torn(x, z) is > 0 and var over) (x, z) = (x + .8f * over, z - .6f * over);
                         const float E = .002f; float nx = x + (mx - x) * .25f, nz = z + (mz - z) * .25f; var n = Vector3.Normalize(new(Curl(kind, nx - E, nz, back) - Curl(kind, nx + E, nz, back), 2 * E, Curl(kind, nx, nz - E, back) - Curl(kind, nx, nz + E, back)));
-                        // Dirt has stayed in the folds, and the edges are yellow.
-                        float fold = Exp(-Abs(Abs(z) - Fold) * 420), edge = Max(Abs(x) / (Wide / 2), Abs(z) / (Long / 2)), old = 1 - .30f * fold - .16f * Pow(edge, 9); v.Add(new(new(x, Curl(kind, x, z, back) - face * .0006f, z), back ? -n : n, new(old, old * (1 - .05f * Pow(edge, 6)), old * (1 - .14f * Pow(edge, 6)), 1), default));
+                        v.Add(new(new(x, Curl(kind, x, z, back) - face * .0006f, z), back ? -n : n, Vector4.One, new(x / Wide + .5f, z / Long + .5f)));
                     }
                     ids.AddRange(face == 0 ? [o, o + 2, o + 1, o + 1, o + 2, o + 3] : [o, o + 1, o + 2, o + 1, o + 3, o + 2]);
                 }
-                // Light comes through the paper that he holds before a lit floor. Only kinds 0 and 1 come into his hands.
-                if (kind < 2) _near[kind * 2 + face] = new Mesh([.. v], [.. ids]) { Material = new PbrMaterial(new(.50f, .46f, .36f, 1), 0, .9f, Emissive: new(.060f, .046f, .028f)) }.Drawn();
-                _paper[kind * 2 + face] = new Mesh([.. v], [.. ids]) { Material = new PbrMaterial(new(.50f, .46f, .36f, 1), 0, .9f) }.Drawn();
+                // Only kinds 0 and 1 come into his hands.
+                if (kind < 2) _near[kind * 2 + face] = new([.. v], [.. ids]); _paper[kind * 2 + face] = new Mesh([.. v], [.. ids]) { Shading = Leafy(Quaternion.CreateFromAxisAngle(Vector3.UnitY, PI / 2) * (back ? Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI) : Quaternion.Identity), 41 + kind) }.Drawn();
             }
             yield return .16f * (kind + .4f); _ink[kind] = Written(kind).Drawn(); yield return .16f * (kind + 1);
         }
         for (int k = 0; k <= Kinds; k++) { int number = k == Kinds ? 3 : 2; var (p, q) = (new List<Vertex>(), new List<uint>()); for (int i = 0; i < number; i++) { var (s, c) = SinCos(i * Tau / number); Disc(p, q, k % Kinds, new(s * .038f, 0, -c * .038f), .0085f); } _dots[k] = new Mesh([.. p], [.. q]) { Material = new PbrMaterial(new(.012f, .011f, .010f, 1), 0, .8f) }.Drawn(); }
         yield return .9f; _pile = Pile().Drawn(); _stone = Star().Drawn(); yield return 1;
+    }
+    // The paper of every other loose leaf of this game, without what is drawn on those. Light comes through one that is held before a lit floor.
+    private ShaderMaterial? _leafy, _shines;
+    private ShaderMaterial Leafy(Quaternion lies, int seed, bool held = false)
+    {
+        ShaderMaterial Make(Vector3 through) => Stock.Core.Surface("story_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f, Emissive: through)).With("marks", new TextureMap(new Atlas(4, 4, new byte[64]))).With("pick", default(Vector4)).With("written", new Vector4(1.1f, 1, 0, 0));
+        var q = lies.W < 0 ? -lies : lies; return (held ? _shines ??= Make(new(.055f, .040f, .022f)) : _leafy ??= Make(default)).With("leaf", new Vector4(3000 + seed, .35f, 0, 1)).With("lies", new Vector4(q.X, q.Y, q.Z, 0));
     }
     // Many sheets, edge on edge. A man would not lay them like this.
     private static Mesh Pile()
@@ -151,8 +156,8 @@ internal sealed class Rows : Place
         return new([.. v], [.. ids]) { Material = new PbrMaterial(new(.030f, .034f, .055f, 1), 0, .8f) };
     }
     // Some have been in the snow, and a few of them lay on a table at the camp when it happened.
-    private static Vector4 Tone(Leaf leaf) { int n = (int)Abs(leaf.At.X * 97 + leaf.At.Z * 389) % 23; float old = .62f + .30f * (n % 7) / 6f; return n is 4 or 17 ? new(.27f, .19f, .14f, 1) : new(old, old * .96f, old * .88f, 1); }
-    private void One(Scene scene, Leaf leaf, Matrix4x4 at) { for (int side = 0; side < 2; side++) scene.Batches.Add(new(_near[leaf.Kind * 2 + side]!, [new(at, Tone(leaf))]) { Id = $"leaf-{side}", FirstPerson = true }); scene.Batches.Add(new(_ink[leaf.Kind]!, [new(at, Vector4.One)]) { Id = "leaf-ink", FirstPerson = true }); if (leaf.Turned) scene.Batches.Add(new(_dots[leaf.Dots == 3 ? Kinds : leaf.Kind]!, [new(at, Vector4.One)]) { Id = "leaf-dots", FirstPerson = true }); }
+    private static Vector4 Tone(Leaf leaf) { int n = (int)Abs(leaf.At.X * 97 + leaf.At.Z * 389) % 23; float old = .52f + .30f * (n % 7) / 6f; return n is 4 or 17 ? new(.27f, .19f, .14f, 1) : new(old, old * .96f, old * .88f, 1); }
+    private void One(Scene scene, Leaf leaf, Matrix4x4 at) { for (int side = 0; side < 2; side++) scene.Batches.Add(new(new Mesh(_near[leaf.Kind * 2 + side]!.Vertices, _near[leaf.Kind * 2 + side]!.Indices) { Shading = Leafy(Quaternion.CreateFromRotationMatrix(at with { M41 = 0, M42 = 0, M43 = 0 }), 41 + leaf.Kind, true) }, [new(at, Tone(leaf))]) { Id = $"leaf-{side}", FirstPerson = true }); scene.Batches.Add(new(_ink[leaf.Kind]!, [new(at, Vector4.One)]) { Id = "leaf-ink", FirstPerson = true }); if (leaf.Turned) scene.Batches.Add(new(_dots[leaf.Dots == 3 ? Kinds : leaf.Kind]!, [new(at, Vector4.One)]) { Id = "leaf-dots", FirstPerson = true }); }
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
