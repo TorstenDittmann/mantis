@@ -1,4 +1,4 @@
-import { scenes } from "$lib/scenes";
+import { scenes } from "#lib/scenes.ts";
 import { error } from "@sveltejs/kit";
 import type { EntryGenerator, PageLoad } from "./$types";
 
