@@ -94,9 +94,9 @@ internal static class Layers
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
         On("steel", new Layer("steel_sheathe", .7f) { Close = true });
-        On("thud", new Layer("ape_fall", .75f) { Close = true, Pitch = 1.3f, Priority = 3 }, new Layer("leaves", .7f) { Close = true }, new Layer("hurt", .6f) { Close = true, After = .04f });
-        On("string", new Layer("blade_swing", .55f) { Close = true, Pitch = 1.7f }, new Layer("wood_tap", .6f) { Close = true, Pitch = 1.35f });
-        On("arrow", new Layer("stab_in", .7f, 4, 60) { Priority = 5, Parts = .6f, Pitch = 1.25f }, new Layer("cut_weight", .6f, 4, 50) { Priority = 4, Hush = .3f });
+        On("thud", new Layer("back_down", 1) { Close = true, Priority = 5, Hush = .9f, Alone = .45f }, new Layer("sub", .5f) { Close = true, Alone = .45f, Priority = 4 }, new Layer("leaves", .5f) { Close = true, After = .03f, Alone = .45f }, new Layer("hurt", .75f) { Close = true, After = .05f, Pitch = .94f, Alone = .45f });
+        On("string", new Layer("string", .8f) { Close = true, Priority = 4, Vary = .03f }); On("bow-draw", new Layer("bow_draw", .7f) { Close = true });
+        On("arrow", new Layer("arrow_flesh", 1, 9, 90) { Priority = 5, Parts = .6f, Hush = .3f, Vary = .04f }); On("arrow-wood", new Layer("arrow_wood", 1, 6, 110) { Priority = 3, Vary = .04f, Dull = 3600 }); On("wade", new Layer("wade", .9f, 2, 40) { Vary = .06f });
         On("click", new Layer("steel_click", .6f) { Close = true });
 
         // ---- The hunter
@@ -137,6 +137,10 @@ internal static class Layers
         On("last-broom", new Layer("last_broom", 1, 14, 130) { Vary = 0, Priority = 3, Hush = .5f }); On("bench", new Layer("bench", .8f, 3, 45) { Vary = .08f });
         // ---- The mill. The knock of the wood goes further than the water, and further than one can see.
         // The wheel the wrong way round, the pond that comes over its bank, and the wedge that ends both.
+        // Four men who run away. See Bearers.
+        On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
+        On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
+        On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
         On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
         On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
         On("wedge", new Layer("wedge", 1, 6, 120) { Priority = 5, Vary = .03f, Hush = .5f, Clear = true }, new Layer("sub", .35f, 3, 30) { Dry = true }); On("wheel-jam", new Layer("wheel_jam", 1, 12, 170) { Priority = 5, Hush = .35f, Clear = true, After = .04f }, new Layer("sub", .6f, 4, 50) { Dry = true });

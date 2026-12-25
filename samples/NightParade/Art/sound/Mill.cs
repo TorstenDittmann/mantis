@@ -43,6 +43,10 @@ static class Mill
         (int, double)[] soles = [(166975, .01), (166977, .01), (166970, .02), (166976, .07), (570787, .54)]; double[] Sole(int k, double speed) => T(soles[k % 5].Item1, soles[k % 5].Item2, .5).Speed(speed).High(90).Even();
         book.Takes("kappa_foot", 8, (k, d) => Rows(.6, (Sole(k, d.Between(.72, .86)), 1, 0), (((double[])drum[k % drum.Length].Clone()).Strike(.05).Speed(1.1).Low(300).Shape(t => Exp(-16 * t)).Even(), .3, 0)), -20);
         double[] drops = [.45, 1.7, 3.3, 4.55, 7.65, 9.15, 10.0, 11.0]; book.Takes("dish", 8, (k, d) => T(104670, drops[k], .7).Speed(d.Between(.6, .72)).High(160).Low(5200).Fade(.02, .25).Even(), -25);
+        // Something turns over at the bottom of the pond and lets one breath go. Low, once, and there is nothing to see.
+        book.Takes("gulp", 5, (k, d) => Rows(1.9, (T(119908, .62 + .07 * k, .75).Speed(d.Between(.36, .44)).High(45).Low(900).Fade(.03, .5).Even(), 1, 0), (T(104670, drops[(k * 3 + 1) % 8], .6).Speed(d.Between(.5, .6)).Low(2600).Fade(.02, .25).Even(), .4, 1.0 + .1 * k)), -21);
+        // A thumb over what somebody has scratched into wood or stone.
+        book.Takes("rub", 4, (k, d) => T(490877, sweeps[k], .5).Speed(d.Between(1.35, 1.6)).High(700).Low(6000).Fade(.06, .15).Even(), -27);
         double[] clicks = [.42, 2.78, 6.78, 8.78, 12.68, 14.55]; double[] Beak(int k, double seconds, double speed) => T(560772, clicks[k % 6] - .02, seconds * speed).Speed(speed).High(140).Low(6500).Even(); double[] Air(int k, double seconds) => T(538697, new[] { .2, 1.6, 5.1, 7.8, 9.3 }[k % 5], .7).Speed(.7 / seconds).High(250).Low(5000).Shape(t => Min(1, t / seconds * 1.2)).Fade(.03, .05).Even();
         // The claws: two short clicks and a breath between them.
         book.Takes("kappa_swipe", 5, (k, d) => Rows(.7, (Beak(k, .16, 1.25), 1, 0), (Air(k, .2), .5, .06), (Beak(k + 1, .1, 1.45), 1, .22)), -17);
