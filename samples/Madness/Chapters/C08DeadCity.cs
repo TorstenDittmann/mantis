@@ -33,7 +33,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         float broad = Range.Noise(x / 34 + 3, z / 52) * .75f + Range.Noise(x / 9, z / 13) * .25f; return broad - .30f * Smooth(6, 0, up) + (x > 30 ? .10f : -.10f) * Smooth(3, 14, up) > .45f;
     }
 
-    public override string[] Packs => ["c08", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), Matter.Pack("clearice")];
+    public override string[] Packs => ["c08", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), Matter.Pack("clearice"), .. Bagfuls.Packs];
     public override Beat[] Beats { get; } =
     [
         new("landing", new(Ski.X + 16, 0, Ski.Y - 2.6f), .08f, Landing, "city.rampart"),
@@ -46,7 +46,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
 
     // Each house has stones of its own: as small as a chest or as large as a cart, pale, or black and still as smooth as on the first day.
     private static readonly Cyclopean.Cut Small = new(.62f, .75f) { Tone = new(.92f, .90f, .90f) }, Large = new(1.75f) { Tone = new(.86f, .90f, .96f) }, Pale = new(1.2f, .5f) { Tone = new(1.16f, 1.12f, 1.04f) }, Black = new(2.1f, .12f, true);
-    private static readonly Vector2 Ski = new(16, -24); private readonly Rift _rift = new(new(37, -134), new(27, -74), 8); private readonly Loose _loose = new(); private readonly Cyclopean _walls = new() { Way = [City(36, -3, 1.5f), City(36, 80, 2.4f), City(40, 82, -12.5f), City(40, 125, -12.5f), City(30, 146, -12.5f), City(50, 146, -12.5f), City(50, 176, -12.5f)] }; private Watcher? _watcher; private (Being Body, Vector3 Door)? _still; private readonly int[] _stood = new int[15];
+    private static readonly Vector2 Ski = new(16, -24), Laid = Ski + new Vector2(11.3f, -8.6f); private readonly Rift _rift = new(new(37, -134), new(27, -74), 8); private readonly Loose _loose = new(); private readonly Cyclopean _walls = new() { Way = [City(36, -3, 1.5f), City(36, 80, 2.4f), City(40, 82, -12.5f), City(40, 125, -12.5f), City(30, 146, -12.5f), City(50, 146, -12.5f), City(50, 176, -12.5f)] }; private Watcher? _watcher; private (Being Body, Vector3 Door)? _still; private readonly int[] _stood = new int[15];
     private static readonly string Safe = "010" + "110" + "100" + "110" + "010";
     /// <summary>Where the stones come down, beside the way over the white ice.</summary>
     private static readonly Vector2[] Falling = [new(42.6f, 100.5f), new(41.2f, 103.5f), new(37.3f, 109.5f)];
@@ -56,7 +56,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         for (int row = 0; row < 5; row++) for (int c = 0; c < 3; c++) _loose.Add($"pane-{row * 3 + c}", City(36 + c * 2.7f, 96 + row * 3, Floor - .3f), City(38.65f + c * 2.7f, 98.95f + row * 3), Stuff.Ice, Safe[row * 3 + c] == '1' ? 2 : 1);
         for (int i = 0; i < 3; i++) _loose.Add($"roof-{i}", City(Falling[i].X - 1, Falling[i].Y - .8f, 3), City(Falling[i].X + 1, Falling[i].Y + .8f, 4.4f));
         _loose.Add("late", City(38.4f, 93, 3), City(40.2f, 91.4f, 4.3f)); for (int i = 0; i < 5; i++) _loose.Add($"bridge-{i}", City(20 + i * 8, 147.3f, -8.4f), City(28 + i * 8, 144.7f, -7.5f)); for (int i = 0; i < 3; i++) _loose.Add($"bridge-pillar-{i}", City(39.2f, 146.8f, Floor + i * 1.85f), City(40.8f, 145.2f, Floor + 1.85f + i * 1.85f));
-        return [_walls, new Parked(Ski), _rift, new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140), new Menagerie("oldone")];
+        return [_walls, new Parked(Ski), new Bagfuls(Laid), _rift, new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140), new Menagerie("oldone")];
     }
 
     /// <summary>The star-shaped rampart at the landing place. Its gaps lie to the north and to the south.</summary>
@@ -109,7 +109,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         }
     }
 
-    // Three of these fit in the bag, and what stays behind is not there when it is needed.
+    // Three of these fit in the bag, and what stays behind is not there when it is needed. They lie where the two stand at first, away from the plane: Camp/Bagfuls.cs.
     private static readonly (string Id, string Text, Action<World> Give)[] Load =
     [
         ("rifle", "Take the seal rifle, ten rounds", w => w.Arms.Give(Weapon.Rifle, 10)), ("rounds", "Take twelve more revolver rounds", w => w.Arms.Give(Weapon.Revolver, 12)), ("flares", "Take six flares", w => w.Arms.Give(Weapon.Flare, 6)),
@@ -137,8 +137,8 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
 
     private static IEnumerable<Func<bool>> Landing(World w)
     {
-        w.Play("city", .7f); w.Speak(Lines08.Landed); w.Find<Person>("danforth")?.Stop(); int took = Load.Count(i => w.Facts.Contains("city.took." + i.Id)); /* Danforth has carried everything out of the plane, and they stand over it with the city before them. */ var spots = new Vector3[] { new(15.1f, .7f, -5.5f), new(15.8f, .7f, -5.7f), new(16.5f, .7f, -5.6f), new(17.1f, .7f, -5.2f), new(14.4f, .7f, -5.2f) }.Select(p => p + new Vector3(Ski.X, 0, Ski.Y)).ToArray();
-        for (int i = 0; i < Load.Length; i++) { var item = Load[i]; w.Level.Add(new("take." + item.Id, w.Level.On(spots[i].X, spots[i].Z) + new Vector3(0, spots[i].Y, 0), item.Text, x => { x.Know("city.took." + item.Id); item.Give(x); took++; }) { Grip = "take", When = _ => took < 3 }); }
+        w.Play("city", .7f); w.Speak(Lines08.Landed); w.Find<Person>("danforth")?.Stop(); int took = Load.Count(i => w.Facts.Contains("city.took." + i.Id)); // Danforth has carried everything out of the plane, and they stand over it with the city before them.
+        for (int i = 0; i < Load.Length; i++) { var item = Load[i]; w.Level.Add(new("take." + item.Id, Bagfuls.Spot(w.Level, Laid, item.Id), item.Text, x => { x.Know("city.took." + item.Id); item.Give(x); took++; }) { Grip = "take", When = _ => took < 3 }); }
         while (took < 3) { int before = took; string next = Load.First(i => !w.Facts.Contains("city.took." + i.Id)).Id; w.Aim($"Three things fit in the bag. {(took == 0 ? "" : took == 1 ? "Two more. " : "One more. ")}", handle: "take." + next); yield return () => took > before; }
         w.Find<Person>("danforth")?.Follow(() => w.Hero.Feet, 2.6f);
         // A print in the snow, on the way that nobody has gone.
