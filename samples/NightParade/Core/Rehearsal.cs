@@ -15,7 +15,10 @@ public sealed partial class ProjectGame
     /// <summary>A stage as in <see cref="Show.Stage"/>, whether the hands of the recorded player move in it, and at which of its ticks a picture is taken.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Firsts =
     [
-        ("at:-80,-295,-100@6.1", false, [20]),
+        ("at:-80,-295,-100@5.9", false, [20]),
+        ("at:-101,-70,-45@7.5", false, [20]),
+        ("at:-498,-362,180@9", false, [20]),
+        ("at:-433,8,-145@6.2", false, [20]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
@@ -60,7 +63,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 95, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 96, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         try
         {
             foreach (var g in Walk()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }
