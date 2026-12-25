@@ -21,11 +21,12 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         new("camp", Look, 3.3f, Camp, "south.done"),
     ];
 
-    public override string[] Packs => ["c01", Matter.Pack("pine"), Matter.Pack("paint"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("rubble"), Matter.Pack("glacier"), Knitted.Pack];
+    public override string[] Packs => ["c01", Matter.Pack("pine"), Matter.Pack("paint"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("rubble"), Matter.Pack("glacier"), Knitted.Pack, "arms"];
     public override Place[] Places() { var barrier = new Barrier(); return [barrier, _calving, _ship = new Arkham(South.Brig), _sea, _berg = new Berg(_sea), _cargo = new Cargo(_sea), _fall = new Collapse(barrier), _mast, new Menagerie("dog", "penguin", "seal", "orca")]; }
 
     public override void Set(World world)
     {
+        _answer = 0;
         world.Bring(new Person("pabodie", South.Brig + new Vector3(-4, 3.2f, -3), .5f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(Mast.X - 2, Mast.Z + 3)));
         for (int i = 0; i < 6; i++) world.Bring(new Person($"sailor-{i}", South.Brig + new Vector3(i - 8, 3.2f, -2)));
         for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(6 + i % 2, -68 - i * 1.1f))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
@@ -39,6 +40,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         {
             var (pull, steer, ship) = _other.Pilot(South.Ahead(_other.At, 7)); bool wait = Length(_other.At - _boat.At) > _keep() && _other.At.Z < _boat.At.Z; (_other.Pull, _other.Steer, _other.Shipped) = (wait ? 0 : pull, steer, ship); if (_other.At.Z < -29) _other.Pull = 0; _other.Row(world);
         }
+        if (_answer > 0) Answer(world);
         if (_deep > 0) Deep(world); if (world.Beat.Name == "camp" && world.Hero.Feet.Y < South.Top - 9) world.Lose("fell");
         // Who does not row sits in the bow, or stands at the steering oar.
         static void Ride(World world, Whaleboat boat, string who, float z, float turn) { if (world.Find<Person>(who) is not { } man) return; if (turn > 0) { BoatLook.Helm(world, boat, man); return; } man.Feet = boat.Out(new(0, -.12f, z)); man.Yaw = boat.Yaw; man.Act("sit"); }
@@ -172,24 +174,31 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         var fine = w.Coming; w.Say("calve", w.Hero.Feet + new Vector3(0, 0, 40), Vector3.UnitY, 1.5f, "barrier"); w.Play("", 0); w.Blow(fine with { Mist = 1, Snow = .9f }, 1.4f); yield return w.After(2.2f); w.Hero.Place(w, w.Level.Floor(Look + new Vector3(0, 2, 0), 1, 8), 3.3f); w.Hero.Pitch = -.09; w.Rest(); w.Cut = true; w.Blow(fine, 3.5f);
     }
 
+    private static readonly Vector3 Inland = new(90, South.Top + 25, -1150); private int _answer;
+    private static void Turned(World w, Vector3? to) { foreach (var being in w.Beings) { if (being is Dog dog) { dog.Watch = to; dog.Act(to == null ? null : "listen"); if (to is { } where) dog.Look(where - dog.Feet); } if (being is Person { Id: "lake" or "gedney" or "danforth" } man) man.Face(to is { } far ? () => far : null); } }
+    // Something inland blows as she did, and then one blast too many. Everybody stands still and looks that way, and Danforth says what he sees.
+    private void Answer(World w)
+    {
+        int since = w.Tick - _answer; if (since is 0 or 380 or 760 or 1290) w.Say("horn", Inland, Vector3.UnitZ, 1, "inland"); if (since is 66 or 1350) Turned(w, Inland); if (since == 1200) w.Say("hush", w.Hero.Eye, strength: 9);
+        if (since == 1610) w.Speak(Lines01.Top); if (since > 1700) { _answer = 0; Turned(w, null); w.Play("awe", .4f); }
+    }
+
     /// <summary>
     /// The last look back. From the brink of the barrier the whole way lies below: the beach, the berg, the lead between the floes, and the ship, as long as a finger. She blows for them; whoever shows her a light gets an answer. Then
     /// the answer comes a second time, from the other side, where nobody is. It counts one more than she did. Whoever would rather work goes to the mast.
     /// </summary>
     private IEnumerable<Func<bool>> Farewell(World w)
     {
-        var inland = new Vector3(90, South.Top + 25, -1150); Func<bool> Busy(Func<bool> until) => () => until() || w.Hero.Feet.Z < Mast.Z + 9;
-        void Horn(bool ship) { if (ship) _ship.Blow(); else w.Say("horn", inland, Vector3.UnitZ, 1, "inland"); }
-        void Turned(Vector3? to) { foreach (var being in w.Beings) { if (being is Dog dog) { dog.Watch = to; dog.Act(to == null ? null : "listen"); if (to is { } where) dog.Look(where - dog.Feet); } if (being is Person { Id: "lake" or "gedney" or "danforth" } man) man.Face(to is { } far ? () => far : null); } }
-        if (w.Arms.Count(Weapon.Flare) == 0) w.Arms.Give(Weapon.Flare, 1); w.Arms.Take(Weapon.Flare); int stars = w.Fray.Stars;
-        yield return w.After(4.2f); Horn(true); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); Turned(_ship.Now); yield return w.After(1.6f); w.Speak(Lines01.Horn); w.Aim("Fire a flare into the sky");
-        yield return Busy(() => w.Fray.Stars > stars); if (w.Fray.Stars == stars) { Turned(null); _ship.Sail(); yield break; }
+        Func<bool> Busy(Func<bool> until) => () => until() || w.Hero.Feet.Z < Mast.Z + 9;
+                if (w.Arms.Count(Weapon.Flare) == 0) w.Arms.Give(Weapon.Flare, 1); w.Arms.Take(Weapon.Flare); int stars = w.Fray.Stars;
+        yield return w.After(4.2f); _ship.Blow(); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); Turned(w, _ship.Now); yield return w.After(1.6f); w.Speak(Lines01.Horn); w.Aim("Fire a flare into the sky");
+        yield return Busy(() => w.Fray.Stars > stars); if (w.Fray.Stars == stars) { Turned(w, null); _ship.Sail(); yield break; }
         // Three times she blows. The steam stands white over her before the sound has come up the ice.
-        w.Rest(); yield return w.After(2.4f); w.Play("", 0); yield return w.Hush(); w.Aim("Count the blasts", Look + new Vector3(-.8f, 1.05f, 4.2f));
-        for (int i = 0; i < 3; i++) { Horn(true); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); yield return w.After(1.7f); }
-        _ship.Sail(); w.Blow(w.Coming with { Mist = MathF.Max(w.Coming.Mist, .24f) }, 60); w.Say("hush", w.Hero.Eye, strength: 16); yield return w.After(2.6f);
-        for (int i = 0; i < 3; i++) { Horn(false); if (i == 0) { yield return w.After(1.1f); Turned(inland); yield return w.After(2.6f); } else yield return w.After(3.7f); }
-        yield return w.After(1.5f); Horn(false); yield return w.After(4.2f); w.Rest(); w.Speak(Lines01.Top); yield return w.After(3); Turned(null); w.Play("awe", .4f);
+        w.Rest(); yield return w.After(2.4f); w.Play("", 0); yield return w.Hush(); w.Aim("Count the blasts", Look + new Vector3(-.8f, 1.2f, 4.2f));
+        for (int i = 0; i < 3; i++) { _ship.Blow(); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); yield return w.After(2.7f); }
+        _ship.Sail(); w.Blow(w.Coming with { Mist = MathF.Max(w.Coming.Mist, .24f) }, 60); w.Say("hush", w.Hero.Eye, strength: 34); yield return w.After(1.2f);
+        // The answer begins while they still look at her. They go to work, and it goes on behind them, three times, and once more when nobody listens any longer.
+        _answer = w.Tick; yield return w.After(3.2f); w.Rest();
     }
 
     private IEnumerable<Func<bool>> Camp(World w)
