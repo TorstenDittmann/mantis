@@ -101,7 +101,7 @@ internal sealed class MillersDaughter : Hunt
     {
         var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k); k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
         if (w.Dog.Mood != Dogs.Hurt) w.Dog.Go(Dogs.Fight); yield return () => k.Mood == KappaMood.Kneel; w.Dog.Go(Dogs.Sit);
-        int t = 0; yield return () => ++t > 200; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“I kept my word all summer,” it says. “What has he done with his?”", 420); n.Told = true;
+        int t = 0; yield return () => ++t > 45; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“I kept my word all summer,” it says. “What has he done with his?”", 420); n.Told = true;
         yield return () => false;
     }
 
@@ -205,6 +205,8 @@ internal sealed class MillersDaughter : Hunt
     {
         var k = Of(w).Kappa!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("flesh", k.Heart, 1.3f); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", k.Heart, 1.2f); } else { w.Friends++; w.Cue("splash", k.Head, .8f); }
         w.Facts["mill.insulted"] = k.Insulted ? "1" : "0"; w.Finish(verdict);
+        // The last picture stands until one has read it. Only then the scroll opens.
+        if (w.Fresh == "mill") w.FreshTicks = -300;
         w.Speak(verdict switch
         {
             Verdict.Killed => "On the pier stand two small sandals, side by side. Behind you the wheel stops.",
