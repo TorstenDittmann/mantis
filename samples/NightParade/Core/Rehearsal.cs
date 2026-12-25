@@ -97,6 +97,6 @@ public sealed partial class ProjectGame
                 if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
             }
         }
-        finally { _looks = false; view.Turn(this); /* What the scouts leave behind is more than a gigabyte. It goes back now, while the bar still stands. */ GC.Collect(2, GCCollectionMode.Aggressive, true, true); }
+        finally { _looks = false; view.Turn(this); view.Draw(aspect, 1, 0); /* What the scouts leave behind is more than a gigabyte. It goes back now, while the bar still stands. */ GC.Collect(2, GCCollectionMode.Aggressive, true, true); }
     }
 }
