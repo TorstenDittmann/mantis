@@ -159,7 +159,7 @@ internal sealed class CampGround : Place
         CampLook.Of(Finish.Canvas, _after); yield return .1f; float done = .1f;
         foreach (var tent in TentPlan.All)
         {
-            foreach (var (name, _, _) in tent.Walls()) { var sheet = _sheets[$"{tent.Name}-{name}"]; sheet.Looks = [Wall(tent, name, false), Wall(tent, name, true)]; yield return done += .01f; }
+            foreach (var (name, _, _) in tent.Walls()) { var sheet = _sheets[$"{tent.Name}-{name}"]; sheet.Looks = [Wall(tent, name, false).Drawn(), Wall(tent, name, true).Drawn()]; yield return done += .01f; }
             var frame = Frame(tent, _after && tent.Name == "mess").Done(_after); if (tent.Name == "lab" && !_after) { _clean.Add("lab", frame, [new(Matrix4x4.Identity, Vector4.One)]); _marked.Add("lab", frame, [new(Matrix4x4.Identity, new(1, 1, 1, .5f))]); } else _standing.Add(tent.Name, frame, [new(Matrix4x4.Identity, Vector4.One)]); yield return done += .02f;
         }
         var bunks = new Maker(); for (int i = 0; i < 4; i++) { if (Flat(i)) Heap(bunks, On(Plan.Bunks[i]), i); else Bunk(bunks, On(Plan.Bunks[i]), i); yield return done += .02f; } _standing.Add("bunks", bunks, _after); yield return .6f;
@@ -290,7 +290,7 @@ internal sealed class CampGround : Place
     {
         // The saw leaves flat faces. Only the edges have crumbled, and the picture lies elsewhere on every kind.
         var (corners, order) = Rounded(new(.365f, WallPlan.Course / 2, WallPlan.Thick / 2), .035f); var points = corners.Select(v => { var p = v.Position; float dent = .004f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .003f * MathF.Sin(p.Z * 17 + p.X * 13 + seed), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, MathF.Max(MathF.Abs(v.Normal.X), MathF.Max(MathF.Abs(v.Normal.Y), MathF.Abs(v.Normal.Z))) < .97f || corner > .02f ? 1 : 0), v.UV + new Vector2(seed * 1.37f + v.Normal.X * .61f, seed * .83f + v.Normal.Z * .47f)); }).ToArray();
-        return new(points, order) { Shading = CampLook.Of(Finish.Snow, _after) };
+        return new Mesh(points, order) { Shading = CampLook.Of(Finish.Snow, _after) }.Drawn();
     }
     // A box with round edges from 288 triangles, because a camp has hundreds of them. Its points lie close together only where it bends.
     private static (Vertex[] Points, uint[] Order) Rounded(Vector3 half, float round)
