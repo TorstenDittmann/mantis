@@ -5,15 +5,5 @@
     "hounds_skin": { "source": "hounds/skin.glsl" },
     "hounds_fur": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["SHELL"] },
     "hounds_hair": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl" }
-  },
-  "sounds": {
-    "caw_0": "hounds/ogg/caw_0.ogg",
-    "caw_1": "hounds/ogg/caw_1.ogg",
-    "caw_2": "hounds/ogg/caw_2.ogg",
-    "caw_3": "hounds/ogg/caw_3.ogg",
-    "caw_4": "hounds/ogg/caw_4.ogg",
-    "wings_0": "hounds/ogg/wings_0.ogg",
-    "wings_1": "hounds/ogg/wings_1.ogg",
-    "wings_2": "hounds/ogg/wings_2.ogg"
   }
 }
