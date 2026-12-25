@@ -181,7 +181,7 @@ internal static class Loft
 
     public static void Draw(Canvas canvas, ProjectGame game, float far)
     {
-        if (far > 120) return; Made.Draw(canvas, Home.Place); if (far > 45) return;
+        if (far > 120) return; Made.Draw(canvas, Home.Place); if (Waits(game)) Below(canvas); if (far > 45) return;
         // It opens for whoever stands before it, unless a scene holds it shut.
         var door = Doorway; float near = Vector3.Distance(game.Hunter.Feet, door), open = Shut(game) ? 0 : Math.Clamp((2.1f - near) / .9f, 0, 1); float pass = Math.Clamp(canvas.Time - _seen, 0, 2) * 2.6f; _seen = canvas.Time; _open += Math.Clamp(open - _open, -pass, pass); Leaf.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, _open * .84f) * Home.Place, RenderPass.Both, true);
         for (int i = 0; i < Kept.Length && far < 14; i++) if (game.Fact("hunt." + Kept[i].Hunt) is "killed" or "bound" or "settled") Kept[i].Thing.Draw(canvas, Matrix4x4.CreateTranslation(.08f + i * .30f, 1.1945f, -Z + .15f) * Home.Place, RenderPass.Color);
@@ -189,4 +189,13 @@ internal static class Loft
         if (far < 30) canvas.Lights.Add(LocalLight.Point(Flame, new Vector3(1, .58f, .26f) * .24f * flicker, 6.5f, far < 8) with { Scatter = .2f, Falloff = 1.5f });
     }
     private static float _open, _seen;
+
+    /// <summary>Whether somebody has put a lamp at the foot of the stair for the hunter who comes home from the pond: as long as the first night up here is still ahead.</summary>
+    public static bool Waits(ProjectGame game) => game.Hour is > 17 or < 6.4f && game.Fact("hunt.night") != "none" && game.Fact("hunt.mill") is "killed" or "bound" or "settled";
+    private static void Below(Canvas canvas)
+    {
+        var (h, tea) = Momiji.Tea; var (x, z) = Dress.Foot(h); var at = Ground.On(tea.On(x + .74f, 0, z + .20f)); float flicker = 1 + .05f * Sin(canvas.Time * 8) + .03f * Sin(canvas.Time * 21);
+        Light.Draw(canvas, Matrix4x4.CreateTranslation(-LampAt) * Matrix4x4.CreateTranslation(at), RenderPass.Color);
+        canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .26f, 0), new Vector3(1, .56f, .24f) * .55f * flicker, 9) with { Scatter = .35f, Falloff = 1.5f });
+    }
 }

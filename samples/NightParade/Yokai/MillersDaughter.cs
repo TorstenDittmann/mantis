@@ -22,6 +22,8 @@ internal sealed class MillersDaughter : Hunt
     /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
     private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside, Wedge, Slips, Plan = -1, Rests; public Vector3 Was; public List<Vector2>? Trail; public int Leg, Since, Glance, Lost, Had; public string Nosed = ""; public readonly HashSet<string> Saw = [], Led = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     /// <summary>Where the girl stands, while she is at the pond.</summary>
     internal static Vector3? Bride(ProjectGame w) => Of(w).Girl is var at && at != default ? at : null;
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
@@ -99,7 +101,8 @@ internal sealed class MillersDaughter : Hunt
 
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k); k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
+        var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k);
+        int tries = (int.TryParse(w.Fact("mill.tries"), out int before) ? before : 0) + 1; w.Facts["mill.tries"] = $"{tries}"; k.Mercy = tries < 3 ? 0 : tries == 3 ? 2 : 3; k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
         if (w.Dog.Mood != Dogs.Hurt) w.Dog.Go(Dogs.Fight); yield return () => k.Mood == KappaMood.Kneel; w.Dog.Go(Dogs.Sit);
         int t = 0; yield return () => ++t > 45; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“I kept my word all summer,” it says. “What has he done with his?”", 420); n.Told = true;
         yield return () => false;

@@ -72,12 +72,12 @@ internal static class HindBody
         for (int e = 0; e < 2; e++)
         {
             Vector3 S(float x, float y, float z) => Side(new(x, y, z), e);
-            c.Egg(Skull, S(.0300f, 1.103f, -.5720f), new(.0200f, .0420f, .0480f), .03f, Vector3.Normalize(S(.3f, -.3f, 1))).Rod(Skull, S(.0400f, 1.156f, -.6260f), S(.0480f, 1.154f, -.5850f), .0070f, .0070f, 1, .018f, flow).Rod(Skull, S(.0300f, 1.116f, -.6500f), S(.0460f, 1.114f, -.5900f), .0090f, .0110f, 1, .018f, flow)
+            c.Egg(Skull, S(.0300f, 1.103f, -.5720f), new(.0200f, .0420f, .0480f), .03f, Vector3.Normalize(S(.3f, -.3f, 1))).Rod(Skull, S(.0350f, 1.149f, -.6300f), S(.0450f, 1.150f, -.5850f), .0070f, .0080f, 1, .034f, flow).Rod(Skull, S(.0300f, 1.116f, -.6500f), S(.0460f, 1.114f, -.5900f), .0090f, .0110f, 1, .018f, flow)
              .Egg(Skull, S(.0105f, 1.0900f, -.7400f), new(.0130f, .0140f, .0150f), .010f, flow)
              // The upper lip hangs over the lower one.
              .Rod(Skull, S(.0210f, 1.0850f, -.6300f), S(.0110f, 1.0775f, -.7380f), .0120f, .0105f, 1, .012f, flow);
         }
-        for (int e = 0; e < 2; e++) c.Cut(Side(EyeAt + new Vector3(.004f, 0, 0), e), Side(EyeAt + new Vector3(.018f, .001f, -.010f), e), .0125f, .0175f, .010f).Cut(Side(new(.0105f, 1.0935f, -.7610f), e), Side(new(.0135f, 1.0960f, -.7480f), e), .0042f, .0030f, .004f).Cut(Side(new(.034f, 1.118f, -.655f), e), Side(new(.037f, 1.124f, -.640f), e), .0030f, .0020f, .006f);
+        for (int e = 0; e < 2; e++) c.Cut(Side(EyeAt + new Vector3(.004f, 0, 0), e), Side(EyeAt + new Vector3(.018f, .001f, -.010f), e), .0118f, .0150f, .010f).Cut(Side(new(.0105f, 1.0935f, -.7610f), e), Side(new(.0135f, 1.0960f, -.7480f), e), .0042f, .0030f, .004f);
         c.Cut(new(0, 1.0865f, -.7580f), new(0, 1.0720f, -.7520f), .0014f, .0012f, .004f);
         return c;
     }
@@ -144,7 +144,7 @@ internal static class HindBody
         Vector4 Hide(Vector3 p, Vector3 n) { var c = Coat(p); return new(c.X, c.Y, p.Y < .040f ? 6 : 0, 1); }
         if (shade) { foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Sunk(piece), Hide); body.Clay(head, Sunk(face), Hide); for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Leaf(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => Vector4.One); } return [body.Part("body", null!)]; }
         foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Deep(piece, .0012f), Hide);
-        body.Clay(head, Deep(face, .0012f), (p, n) => { var c = Coat(p); float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); return new(c.X, c.Y, Smooth(1.06f, .98f, Snub(p)), (.25f + .75f * Smooth(1.00f, 1.08f, Snub(p))) * (.12f + .88f * Smooth(.0180f, .0215f, eye)) * (1 - .8f * Smooth(1.0740f, 1.0710f, p.Y) * Smooth(-.660f, -.680f, p.Z))); }, p => new(p.X, p.Y + p.Z * .7f));
+        body.Clay(head, Deep(face, .0030f), (p, n) => { var c = Coat(p); float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); return new(c.X, c.Y, Smooth(1.06f, .98f, Snub(p)), (.25f + .75f * Smooth(1.00f, 1.08f, Snub(p))) * (.12f + .88f * Smooth(.0180f, .0215f, eye)) * (1 - .8f * Smooth(1.0740f, 1.0710f, p.Y) * Smooth(-.660f, -.680f, p.Z))); }, p => new(p.X, p.Y + p.Z * .7f));
         body.Clay(chops, Deep(chin, .0010f), (p, n) => new(Coat(p).X, 0, 0, 1 - .8f * Smooth(1.0690f, 1.0720f, p.Y)));
         for (int s = 0; s < 2; s++)
         {
@@ -154,17 +154,11 @@ internal static class HindBody
             body.Sheet(20, 14, true, (u, v) => { var (sn, cs) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); return eye + (x * cs * b + y * sn * b + out_ * a) * EyeSize; }, (_, _) => new(Eye + side, 1), (u, v, p) => new(Vector3.Dot(p - eye, x) / EyeSize * .5f * .62f + .5f, Vector3.Dot(p - eye, y) / EyeSize * .5f * .80f + .5f, 2, Vector3.Dot(p - eye, out_) > 0 ? 1 : 0));
             body.Sheet(28, 5, true, (u, v) =>
             {
-                var (sn, cs) = SinCos(u * Tau * -to); float ex = .0148f * cs, ey = (sn > 0 ? .0098f : .0080f) * sn * (1 - .30f * cs * cs), wide = 1 + v * .62f; var flat = x * ex * wide + y * ey * wide; float r = EyeSize * 1.045f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
-                if (v < .01f) return on; var skinned = head.Onto(on); var lid = Vector3.Lerp(on + out_ * .0014f * Sin(v * PI), skinned - out_ * .0008f, Smooth(.3f, 1, v)) - eye; float deep = lid.Length() / (EyeSize * 1.06f); return eye + (deep < 1 ? lid / deep : lid);
-            }, (_, _) => new(Skull, 1), (u, v, p) => new(.95f, .3f, 0, Smooth(.35f, 1.1f, v)), false);
+                var (sn, cs) = SinCos(u * Tau * -to); float ex = .0138f * cs, ey = (sn > 0 ? .0098f : .0080f) * sn * (1 - .30f * cs * cs), wide = 1 + v * .85f; var flat = x * ex * wide + y * ey * wide; float r = EyeSize * 1.045f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
+                if (v < .01f) return on; var skinned = head.Onto(on); var off = skinned - on; if (off.Length() > .0045f) skinned = on + off * (.0045f / off.Length()); var lid = Vector3.Lerp(on + out_ * .0014f * Sin(v * PI), skinned - out_ * .0008f, Smooth(.3f, 1, v)) - eye; float deep = lid.Length() / (EyeSize * 1.06f); return eye + (deep < 1 ? lid / deep : lid);
+            }, (_, _) => new(Skull, 1), (u, v, p) => new(.95f, .3f, 0, .12f + .88f * Smooth(.12f, .75f, v)), false);
             body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.8f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(20, 18, false, (u, v) => Leaf(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(inner == 0 ? .95f : .45f, inner == 0 ? .35f : 0, 9, inner == 0 ? 1 : .40f + .60f * Smooth(.05f, .55f, v)), (side == 0) == (inner == 0)); }
-        }
-        // From the corner of the eye a wet line runs down to the muzzle.
-        for (int s = 0; s < 2; s++)
-        {
-            int side = s; Vector3 On(float t) { var p = Side(Vector3.Lerp(new(.0400f, 1.1290f, -.6270f), new(.0372f, 1.1215f, -.6470f), t) + new Vector3(0, -.0015f * Sin(t * PI), 0), side); return head.Onto(p); }
-            body.Sheet(4, 10, false, (u, v) => { var p = On(v); var way = Vector3.Normalize(On(Min(1, v + .05f)) - On(Max(0, v - .05f))); var n = head.Normal(p); float x = u * 2 - 1, wide = float.Lerp(.0030f, .0010f, Smooth(.05f, 1, v)); return p + Vector3.Cross(way, n) * x * wide + n * (.0036f - .0016f * x * x) * Smooth(0, .12f, v) * Smooth(1.05f, .75f, v); }, (_, _) => new(Skull, 1), (_, _, _) => new(.9f, .5f, 0, 0), side == 0);
         }
         // A short tail, dark above and white below.
         Vector3 Brush(float u, float v) { var (sn, cs) = SinCos(u * Tau); float r = .0125f * Pow(Sin(PI * Min(1, v * .86f + .12f)), .6f); return TailAt + new Vector3(cs * r * 1.3f, -.105f * v + sn * r * .3f, .012f + .030f * Sin(v * 2) + sn * r * .7f); }

@@ -101,6 +101,10 @@
   "otter": {
    "how": "A tiny animal that has learned a few words, high small squeaky voice, out of breath, guilty, like a voice actor in a serious animated film",
    "says": "It was not me. It was here already. I only looked at it, and then it was gone."
+  },
+  "caller": {
+   "how": "A woman of thirty calling her son home at night from an open door, clear strong voice, loud, drawn out, carrying far over the fields, warm and not angry, a slight Japanese accent, like an actor in a serious film",
+   "says": "It is late! Leave the frogs alone and come home! The soup is getting cold!"
   }
  }
 }
