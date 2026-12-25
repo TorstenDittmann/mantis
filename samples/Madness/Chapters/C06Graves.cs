@@ -21,7 +21,15 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
     public override Place[] Places() => [new CampGround(), CampGround.Range, new Rough((world, level) => { for (int i = 0; i < 6; i++) { var at = level.On(-40 - i % 3 * 5, -34 - i / 3 * 6); level.Stub(at - new Vector3(1.2f, .5f, 1.2f), at + new Vector3(1.2f, .7f, 1.2f), Stuff.Snow, i); } })];
-    public override void Set(World world) { world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(0, 10), 1)); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); }
+    public override void Set(World world) { world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(0, 10), 1)); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); Dead(world); }
+    // Ten of them, in the lee of the wall for the planes. Five have been covered already. The others are as Ropes found them.
+    private static void Dead(World world)
+    {
+        string[] covered = ["atwood", "mills", "boudreau", "orrendorf", "carroll"]; Vector3[] sheets = [new(.12f, .115f, .075f), new(.20f, .165f, .11f), new(.10f, .10f, .075f), new(.16f, .13f, .085f), new(.12f, .115f, .075f)];
+        for (int i = 0; i < covered.Length; i++) Lay(covered[i], -11.5f + i * 1.9f, 36.4f + .3f * (i * 7 % 3), 0, MathF.PI + .12f * (i * 5 % 3 - 1), "still").Covered = sheets[i];
+        Lay("fowler", .3f, 34.5f, .30f, 3.3f, "stiff-sit"); Lay("watkins", 2.2f, 34.7f, .16f, 2.8f, "stiff-cover"); Lay("moulton", 4.6f, 37.4f, .05f, 2.5f, "stiff-crawl"); Lay("mechanic-2", -1.3f, 36.8f, .04f, 1.9f, "stiff-lie"); Lay("mechanic-3", 6.8f, 40.5f, .06f, 2.2f, "stiff-crawl");
+        Person Lay(string who, float x, float z, float deep, float yaw, string act) => ((Person)world.Bring(new Person(who, world.Level.On(x, z) - new Vector3(0, deep, 0), yaw))).Lay(act);
+    }
     private static IEnumerable<Func<bool>> Arrival(World w) { w.Play("grief", .4f); w.Speak(Lines06.Arrival); var tents = w.Level.On(-6, -4); w.Aim("Look for the others", tents); yield return w.Near(tents, 5); w.Speak(Lines06.Dead); yield return w.Hush(); }
     private static IEnumerable<Func<bool>> Look(World w)
     {

@@ -78,7 +78,7 @@ internal static class Sounds
         foreach (string stuff in Enum.GetNames<Stuff>().Select(s => s.ToLowerInvariant())) On($"impact:{stuff}", new Sound("hit_" + Under(stuff), .8f, 5, 120) { Priority = 7 });
         foreach (string stuff in new[] { "rock", "stone", "polished", "metal" }) On($"impact:{stuff}", [.. Of[$"impact:{stuff}"], new Sound("ricochet", .3f, 5, 160) { Rest = .5f }]);
         On("impact", new Sound("hit_stone", .8f, 5, 120) { Priority = 7 }); var flesh = new Sound("hit_flesh", .85f, 4, 70) { Priority = 9 }; var slime = new Sound("hit_slime", .9f, 4, 80) { Priority = 9 };
-        On("hurt", flesh); On("dies", flesh, new Sound("body_falls", .8f, 4, 60) { After = .5f }); On("down", new Sound("body_falls", .8f, 4, 60) { Priority = 6 }); On("fall", new Sound("body_falls", .8f, 4, 60) { Priority = 6 }); On("splash", slime);
+        On("hurt", flesh); On("sever", new Sound("hit_slime", 1, 5, 90) { Priority = 12, Pitch = .8f }, new Sound("tear", .5f, 4, 50) { Pitch = .7f, Priority = 9 }, new Sound("body_falls", .4f, 3, 30) { After = .75f, Pitch = 1.4f }); On("dies", flesh, new Sound("body_falls", .8f, 4, 60) { After = .5f }); On("down", new Sound("body_falls", .8f, 4, 60) { Priority = 6 }); On("fall", new Sound("body_falls", .8f, 4, 60) { Priority = 6 }); On("splash", slime);
 
         // Who fights. Each kind says that it has heard you, that it comes, that it is about to strike and that it has lost you. Those four go before all
         // else, and no wall hides the third.

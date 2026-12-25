@@ -14,7 +14,7 @@ internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern
         level.Land((x, z) => 2 * MathF.Sin(x * .011f) * MathF.Cos(z * .009f) + 900 * Math.Clamp((-z - 9000) / 9000, 0, 1) * (.5f + .5f * MathF.Sin(x * .0007f)), new(0, -9000), 15000, 32); var at = level.On(0, 0); level.Zones.Add(new("cabin", at + new Vector3(-3, -.5f, -3), at + new Vector3(3, 2.6f, 5), "tent") { Shelter = 1, Warmer = 18 });
         level.Room(at + new Vector3(-3, .3f, -3), at + new Vector3(3, 2.6f, 5), Stuff.Cloth, southDoor: 1.2f, doorHigh: 2, thick: .1f); level.Stub(at + new Vector3(-1, .3f, -2.8f), at + new Vector3(1, 1.1f, -2), Stuff.Wood); level.Stub(at + new Vector3(28, 0, -8), at + new Vector3(30, 2.8f, 4), Stuff.Metal);
     })];
-    public override void Set(World world) { world.Bring(new Person("danforth", world.Level.On(1.6f, 1) + new Vector3(0, .3f, 0))); world.Bring(new Person("ropes", world.Level.On(26, 3))); }
+    public override void Set(World world) { world.Bring(new Person("danforth", world.Level.On(1.6f, 1) + new Vector3(0, .3f, 0))); world.Bring(new Person("ropes", world.Level.On(26, 3))); world.Bring(new Person("mctighe", world.Level.On(26.8f, -4), 1.4f)); world.Bring(new Person("sherman", world.Level.On(27.1f, .6f), 2.2f).Act("fold")); }
     private static IEnumerable<Func<bool>> Wireless(World w)
     {
         var set = w.Level.On(0, -2.4f) + new Vector3(0, 1.3f, 0); w.Aim("Try to reach Lake", set); yield return w.Near(set, 2.4f); w.Speak(Lines05.Call); w.Be(new Job("Turn the dial", set, 14, "static")); yield return w.Walking(); w.Speak(Lines05.Nothing, Lines05.Go); yield return w.Hush();
