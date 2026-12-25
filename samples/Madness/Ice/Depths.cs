@@ -10,7 +10,7 @@ internal sealed class Careful : Walk
 {
     public override PlayerCommand Guide(World world)
     {
-        var command = base.Guide(world); var hero = world.Hero; bool thin = hero.Feet.X > Chasm.Tongue - .9f && (hero.Feet.X > Chasm.Tongue || world.Goal?.At is { X: > Chasm.Tongue }); bool out_ = world.Goal?.At is { X: > Chasm.Tongue }, on = hero.Feet.X > Chasm.Tongue - .2f; var gate = Chasm.OnShelf(Chasm.Tongue - .5f, 0); if (out_ != on && Vector2.Distance(new(hero.Feet.X, hero.Feet.Z), new(gate.X, gate.Z)) > .45f) { var way = Toward(world, gate + new Vector3(0, .9f, 0)); command = way with { Pressed = way.Pressed | command.Pressed & PlayerButtons.Crouch }; }
+        var command = base.Guide(world); var hero = world.Hero; bool thin = hero.Feet.X > Chasm.Tongue - .9f && (hero.Feet.X > Chasm.Tongue || world.Goal?.At is { X: > Chasm.Tongue }); bool out_ = world.Goal?.At is { X: > Chasm.Tongue }, on = hero.Feet.X > Chasm.Tongue - .2f; var gate = Chasm.OnShelf(Chasm.Tongue - .5f, 0); if (out_ != on && MathF.Abs(hero.Feet.Z - gate.Z) > .4f) { var way = Toward(world, gate + new Vector3(0, .9f, 0)); command = way with { MoveY = Math.Abs(way.LookX) > .08 ? 0 : 1, Pressed = way.Pressed | command.Pressed & PlayerButtons.Crouch }; }
         var press = command.Pressed & ~PlayerButtons.Crouch; if (thin != hero.Crouched && world.Tick % 20 == 0) press |= PlayerButtons.Crouch; return command with { Pressed = press, Held = thin ? command.Held & ~PlayerButtons.Sprint : command.Held };
     }
 }
