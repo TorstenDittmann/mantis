@@ -18,9 +18,12 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
     public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Biscuit(new Biscuit.Left(Plan.Trail[0] + new Vector3(-1.70f, .012f, 1.22f), .8f, false, Biscuit.Broken)), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    private static Vector3 Cutter(World w) => w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0);
+    private static Vector3 Writer(World w) => w.Level.On(Plan.Lab.X - .95f, Plan.Lab.Z + 1.25f);
     public override void Set(World world)
     {
-        world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
+        // Both stand at once where they work, so that nobody has to jump there. Lake stands on his case.
+        world.Bring(new Person("lake", Cutter(world), 1.57f)); world.Bring(new Person("atwood", Writer(world), 1.35f)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
         bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(Plan.Trail[0].X - 2, Plan.Trail[0].Z + 2), .35f)); else Row(world);
     }
     /// <summary>The eight that lie behind the tent. They are there as soon as the last load is home.</summary>
@@ -34,7 +37,12 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     }
     private static IEnumerable<Func<bool>> Knife(World w)
     {
-        Row(w); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table, 0) { Bench = LabTent.Top }.Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); var before = w.Coming; w.Blow(w.Coming with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f, Dark = 0, Snow = 0, Drift = 0 }, 2); CampGround.Of(w).Shut = true; if (w.Find<Person>("lake") is { } lake) { lake.Put(w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0), 1.57f); lake.Stop().Act("dissect"); } if (w.Find<Person>("atwood") is { } atwood) { atwood.Put(w.Level.On(Plan.Lab.X - .95f, Plan.Lab.Z + 1.25f), 1.35f); atwood.Stop().Act("write"); } w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
+        Row(w); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var body = (OldOne)w.Bring(new OldOne("cut", table, 0) { Bench = LabTent.Top }.Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand);
+        // The two go to their places while nobody looks: after the last load they are still beside the sledge.
+        var (lake, atwood) = (w.Find<Person>("lake"), w.Find<Person>("atwood")); bool gone = false; bool Unseen(Vector3 at) { var to = at - w.Hero.Feet; to.Y = 0; return Vector3.Dot(w.Hero.Forward, to) < .35f * Exact.Length(to); }
+        void Work() { gone = true; if (lake != null) { lake.Act(null); lake.Stop(); lake.Put(Cutter(w), 1.57f); } if (atwood != null) { atwood.Act(null); atwood.Stop(); atwood.Put(Writer(w), 1.35f); } }
+        var near = w.Near(stand, .8f); yield return () => { if (!gone && w.Hero.Flat(stand) > 3.4f && (lake == null || Unseen(lake.Feet)) && (atwood == null || Unseen(atwood.Feet))) Work(); return near(); }; if (!gone) Work();
+        var before = w.Coming; w.Blow(w.Coming with { Cloud = 1, SunHeight = 4, Wind = new(11, 6), Deep = .9f, Dark = 0, Snow = 0, Drift = 0 }, 2); CampGround.Of(w).Shut = true; lake?.Act("dissect"); atwood?.Act("write"); w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
         yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .54f; w.Play("wrong", 1); w.Speak(Lines04.Alive); w.Find<Person>("lake")?.Act("lake-still"); w.Find<Person>("atwood")?.Act("frozen"); yield return w.Hush(); if (w.Role == lamp) w.Find<Person>("lake")?.Act("dissect"); yield return w.Walking(); w.Find<Person>("atwood")?.Act(null); CampGround.Of(w).Shut = false; w.Find<Person>("lake")?.Act(null); w.Blow(before with { Cloud = .8f }, 3); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Build(World w)
