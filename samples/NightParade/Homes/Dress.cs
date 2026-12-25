@@ -122,9 +122,10 @@ internal static class Dress
     private static void Contracts(Maker m, float a, float z)
     {
         float low = .95f, high = 2.05f, o = z + .17f; m.Box(Looks.Grime, new(1.60f, high - low, .035f), new Vector3(a + .9f, (low + high) / 2, o), new(1.5f, 1.4f, 1.3f)); m.Timber(Looks.Smoked, new(a + .04f, high + .04f, o + .05f), new(a + 1.76f, high + .04f, o + .05f), .05f, .20f, Vector3.UnitY, null, .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(a + .9f + s * .81f, low - .08f, o), new(a + .9f + s * .81f, high + .02f, o), .06f, .06f);
+        // In the middle there is room for the one that is still wanted.
         for (int i = 0; i < 15; i++)
         {
-            float w = .105f + .05f * Dice(i + 500), h = .30f + .20f * Dice(i + 510), x = a + .24f + (i % 8) * .175f + .03f * Dice(i + 520), y = (i < 8 ? high - .07f : high - .60f) - .05f * Dice(i + 530), old = i == 11 ? 1 : Dice(i + 540), lean = .10f * (Dice(i + 550) - .5f), curl = .05f * Dice(i + 560); int k = i;
+            if (i is 11 or 12) continue; float w = .105f + .05f * Dice(i + 500), h = .30f + .20f * Dice(i + 510), x = a + .24f + (i % 8) * .175f + .03f * Dice(i + 520), y = (i < 8 ? high - .07f : high - .60f) - .05f * Dice(i + 530), old = i == 13 ? 1 : Dice(i + 540), lean = .10f * (Dice(i + 550) - .5f), curl = .05f * Dice(i + 560); int k = i;
             var tint = Vector3.Lerp(new(.98f, .88f, .68f), new(.62f, .60f, .55f), old); m.Sheet(Looks.Sheet, (u, v) => new(x + (u - .5f) * w + lean * v * h, y - v * h, o + .021f + .002f * (k % 3) + curl * v * v * (u > .5f ? 1 : .4f)), 4, 8, Vector3.UnitZ, (u, v) => new(u * w + k, v * h), (_, v) => new(tint * (1 - .2f * v), 1)); m.Turned(Looks.Iron, new(x, y - .022f, o + .024f), [new(0, .004f), new(.005f, .003f), new(.006f, 0)], null, 8, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
             if (i == 3) Brushed.Write(m, "頼人", new(x - .042f, y - .05f, o + .030f), new(.084f, 0, 0), new(0, -.10f, 0), .13f); else if (old < .86f) for (int c = 0; c < 2; c++) Brushed.Scrawl(m, new(x + .012f - c * .048f, y - .055f, o + .028f), new(.030f, 0, 0), new(0, -.030f, 0), i * 5 + c, 4 + (int)(3 * Dice(i + c)));
         }

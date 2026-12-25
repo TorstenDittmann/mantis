@@ -74,8 +74,8 @@ internal static class Momiji
     private static readonly House Feast = new("feast", (shell, fine, _) => { foreach (var m in (Maker[])[shell, fine]) m.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); Street.Feast(shell, fine); }, 9), Awning = new("awning", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); Street.Awning(shell); }, 9), Paper = new("wake-lamp", (shell, _, _) => Dress.Lantern(shell, default, .17f, Looks.White, .30f), 1);
     private static ParticleEmitter[]? _fire, _smoke;
 
-    /// <summary>Whether the tables of your funeral stand in the street: on the morning after the great ape, until the story clears them away with the fact "wake" = "over".</summary>
-    public static bool Mourns(ProjectGame game) => game.Hour is > 3 and < 11 && (game.Fact("hunt.ape") != "" && game.Fact("wake") != "over" || Show.Stage is { } stage && stage.StartsWith("place:momiji", StringComparison.Ordinal));
+    /// <summary>Whether the tables of your funeral stand in the street: on the morning after the great ape, until the story clears them away with the fact "hunt.wake" = "none".</summary>
+    public static bool Mourns(ProjectGame game) => game.Fact("hunt.ape") != "" && !(game.Fact("hunt.wake") == "none" && game.Hour > 11) || game.Hour is > 3 and < 11 && (Show.Stage is { } stage && stage.StartsWith("place:momiji", StringComparison.Ordinal));
 
     private static void Things(Canvas canvas, ProjectGame game, float glow)
     {
