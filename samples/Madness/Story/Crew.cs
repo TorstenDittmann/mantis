@@ -25,7 +25,7 @@ internal static class Crew
         {
             Pages.Head(sheet, false); sheet.Write("With Lake", Pages.Hand, 96, 180, 84, 1000, strong: 1.1f, pace: 0, slope: -.012f);
             for (int i = 0; i < Men.Length; i++) sheet.Write(Men[i], Pages.Hand, 106, Notebook.First + i * Notebook.Step, Notebook.Size, 1080, pace: 0, line: 1.2f);
-            sheet.Write("I had to ask their names.", Pages.Hand, 150, Notebook.First + Men.Length * Notebook.Step - 12, 44, 900, strong: .85f, pace: 0);
+            sheet.Write("I had to ask what they were called.", Pages.Hand, 150, Notebook.First + Men.Length * Notebook.Step - 14, 44, 470, strong: .85f, pace: 0, line: 1.1f);
             for (int i = 0; i < Men.Length; i++) if (gone[i] && i != fresh) Cross(sheet, i, 0); if (fresh >= 0 && gone[fresh]) Cross(sheet, fresh, .5f);
             float y = Notebook.First + Gedney * Notebook.Step, x = 136 + Pages.Width(Men[Gedney]);
             if (gone[Gedney]) { if (fresh == Gedney) sheet.Wait(.8f); sheet.Write("and Juno", Pages.Hand, x, y, Notebook.Size, 700, pace: fresh == Gedney ? .07f : 0, line: 1.2f); }
