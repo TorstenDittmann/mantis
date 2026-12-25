@@ -57,7 +57,7 @@ internal sealed class Heaven
         });
     }
 
-    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
+    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, Ground = new(.30f, .235f, .165f), North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
 
     /// <summary>The look of an hour. They are blended around the clock.</summary>
     private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
@@ -113,6 +113,8 @@ internal sealed class Heaven
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f : .012f, Towers = .25f, Wind = air.Wind * 9 },
             Mist = new MistLayer(Mist) { Density = (tone.Mist + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain), Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
+        // Long enough for the crowns on the other side of a pond.
+        scene.Reflections = new ScreenReflections(MaxDistance: 70, Thickness: .8f) { VarySteps = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
         // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white.
@@ -128,7 +130,9 @@ internal sealed class Heaven
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         if (sky.Moonlit) { scene.SunLight *= Glade * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2.9f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White))) };
+        float fill = sky.Moonlit ? 2.9f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        // Water and paper mirror the sky as bright as it is. Only the shade is filled.
+        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
         return sky;
     }

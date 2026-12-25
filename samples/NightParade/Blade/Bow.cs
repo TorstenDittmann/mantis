@@ -52,6 +52,8 @@ internal sealed class Bow(ProjectGame game)
     public bool Ready => Out && Change == 0 && Arrows > 0 && Since >= Nocks;
 
     public void Reset() { (Out, Change, Drawn, DrawnBefore, Since, _let) = (false, 0, 0, 0, 999, false); Arrows = Owned ? Quiver : 0; Flown.Clear(); Hits.Clear(); }
+    /// <summary>A blow knocks the arrow off the string.</summary>
+    public void Drop() => (Drawn, Change) = (0, 0);
     public void Give() { game.Facts["bow"] = "1"; Arrows = Quiver; }
     /// <summary>Nothing moves in this tick.</summary>
     public void Stand() { DrawnBefore = Drawn; foreach (var a in Flown) (a.Before, a.WayBefore) = (a.At, a.Way); }
@@ -134,7 +136,7 @@ internal sealed class Bow(ProjectGame game)
         {
             var at = Mix(a.At, next, first); var b = hit.Foe.Body[hit.Part]; var core = Mix(b.A, b.B, hit.Along); a.At = at;
             // The point is a hand's width deep.
-            (a.Sticks, a.In, a.Part, a.Along) = (true, hit.Foe, hit.Part, hit.Along); a.Off = In_(hit.Foe, core + Scale(Unit(at - core), b.Radius * .55f) - core); a.Lean = In_(hit.Foe, a.Way);
+            (a.Sticks, a.In, a.Part, a.Along) = (true, hit.Foe, hit.Part, hit.Along); a.Off = In_(hit.Foe, core + Scale(Unit(at - core), b.Radius * .92f) - core); a.Lean = In_(hit.Foe, a.Way);
             var out_ = core + Scale(Unit(at - core), b.Radius); if (!hit.Foe.Dry) Hits.Add(new(game.Tick, out_, Scale(a.Way, -1), 3.4f, false));
             if (game.Shot(hit.Foe, hit.Part, 3 + 8 * a.Pull, out_) <= 0) a.Broken = true; return;
         }

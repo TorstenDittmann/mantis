@@ -49,7 +49,7 @@ internal static class Arms
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
-        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front);
+        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend);
         Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
@@ -66,11 +66,20 @@ internal static class Arms
             canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .055f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
         }
         var h = game.Hunter.Sword.Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
-        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Blend) is >= 0 and < 26 and var age)
             canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * .34f + up * .16f, new Vector3(1, .72f, .48f) * (blow.Heavy ? .040f : .026f) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
+    }
+
+    // On your back the left hand comes up between you and it, and then it pushes you off the ground.
+    private static (Vector3, Quaternion, float[], float)? Wards(Hunter h, float blend)
+    {
+        if (h.Act != Act.Thrown) return null; float t = h.Ticks - 1 + blend; float S(float a, float b) { float k = Math.Clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }
+        float comes = S(4, 16), pushes = S(Hunter.Flies + Hunter.Lies - 10, Hunter.Flies + Hunter.Lies + 4), goes = S(Hunter.Flies + Hunter.Lies + 14, Hunter.Flies + Hunter.Lies + Hunter.Rises), shakes = MathF.Sin(t * .9f) * .004f;
+        var at = Vector3.Lerp(new(.17f + shakes, -.07f, -.46f), new(.30f, -.40f, -.36f), pushes); var turn = Quaternion.Slerp(Limbs.Facing(new(-.22f, .92f, -.30f), new(.15f, .30f, 1)), Limbs.Facing(new(-.25f, -.10f, -1), new(.1f, 1, -.1f)), pushes);
+        return (at, turn, Curls.Of("open"), comes * (1 - goes));
     }
 
     // The lantern hangs from a stick as long as a forearm. The left hand holds it low, and swings it like a rod when it throws.

@@ -74,6 +74,20 @@ if (args is ["bow"])
     Go(2, PlayerButtons.Aim, PlayerButtons.Aim); Go(30); Is("the sword is back", !bow.Out); Go(4, PlayerButtons.Fire, PlayerButtons.Fire); Is("and it cuts", w.Hunter.Act != Act.Ready);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["breath"])
+{
+    // Breath, being thrown, getting up, and a blow that one has learned.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest,ape@16"); int bad = 0; ProjectGame w = null!; Hunter h = null!; int tick = 0;
+    void New() { w = new(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 4; i++) w.StepCommand(default); h = w.Hunter; w.Ape.Go(Mood.Rest); }
+    void Go(int ticks, PlayerButtons held = 0, PlayerButtons pressed = 0, double x = 0) { for (int i = 0; i < ticks; i++) { w.StepCommand(new(MoveX: x, Held: held | (i == 0 ? pressed : 0), Pressed: i == 0 ? pressed : 0)); tick++; } }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what} | {h.Act} {h.Ticks}, breath {h.Guard:F0}, health {h.Health:F0}, eye {h.Eye:F2}, at {h.Feet:F1}, rival {w.Rival?.Here}"); }
+    New(); h.Throw(Exact.Scale(h.Ahead, -3.5f), .35f, 5); var from = h.Feet; Go(Hunter.Flies); Is("you fly three metres and more", Exact.Far(from, h.Feet) > 3 && h.Struck(20, w.Ape.Feet, false, "hook") == Answer.Miss); Go(10); Is("you lie", h.Lying && h.Eye < .5f);
+    float had = h.Health; h.Struck(20, w.Ape.Feet, false, "leap"); Is("a blow on a lying hunter costs more and does not throw again", had - h.Health > 20 * (w.Rival?.Force ?? 1) && h.Act == Act.Thrown); Go(Hunter.Lies + Hunter.Rises); Is("you stand", h.Act == Act.Ready && h.Eye > 1.5f);
+    New(); h.Throw(Exact.Scale(h.Ahead, -3), .35f, 5); Go(Hunter.Flies + 10); Go(2, PlayerButtons.Jump, PlayerButtons.Jump, 1); Is("a roll is quicker", h.Act == Act.Ready && h.Dodging);
+    New(); for (int i = 0; i < 4; i++) { w.Ape.Go(Mood.Rest); Go(3, PlayerButtons.Jump, PlayerButtons.Jump, 1); h.Struck(20, w.Ape.Feet, true, "hook"); Go(60); } Is("a blow that passed you twice is known", h.Knows("hook") && !h.Knows("slam"));
+    New(); w.Ape.Go(Mood.Stalk); for (int i = 0; i < 12; i++) { w.Ape.Go(Mood.Fall); Go(16, PlayerButtons.Fire, PlayerButtons.Fire); Go(16); } Is("hacking without a pause takes your breath", h.Guard < 40);
+    w.Ape.Go(Mood.Rest); Go(200); Is("it comes back", h.Guard > 90); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["walker"])
 {
     // Somebody behind you on the mill road: let it pass, bow to it, strike at it, or take no notice.

@@ -12,11 +12,13 @@ internal sealed class Trail
     /// <summary>The sign at the end of the false trail, and the old hunters' camp.</summary>
     public readonly Sign Trick, Camp;
     public readonly Flocks Crows = new();
+    public readonly Hind Hind;
     /// <summary>The farthest point of the way that the hunter has seen.</summary>
     public float Reached;
 
-    public Trail(Nature nature)
+    public Trail(ProjectGame game, Nature nature)
     {
+        Hind = new(game);
         Sign Add(float x, float z, string look, string text, bool telling = false, bool scent = true)
         {
             var sign = new Sign(Ground.On(new(x, 0, z)), look, text, telling) { Scent = scent };
