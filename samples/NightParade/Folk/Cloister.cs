@@ -11,6 +11,17 @@ internal sealed partial class Likeness
     private static bool Shorn(string name) => name is "dokai" || Monk(name);
     private static bool Monk(string name) => name is "donen" or "tenzo" or "rosen" or "shoan" or "eko" or "gyoku";
 
+    /// <summary>A head that is shaved has no parting: what grows beside the line in the middle grows on it as well.</summary>
+    private static Vertex[] Unparted(Mesh skin)
+    {
+        var at = skin.Vertices.ToArray(); float top = at.Max(v => v.Position.Y); var beside = at.Where(v => Abs(v.Position.X) is > .013f and < .026f && v.Position.Y > top - .16f).Select(v => (v.Position, v.Color.Y)).ToArray(); if (beside.Length == 0) return at;
+        for (int k = 0; k < at.Length; k++)
+        {
+            var p = at[k].Position; if (Abs(p.X) > .013f || p.Y < top - .16f) continue; float near = 9, grows = 0; foreach (var (q, y) in beside) { float dy = q.Y - p.Y, dz = q.Z - p.Z, d = dy * dy + dz * dz; if (d < near) (near, grows) = (d, y); } at[k] = at[k] with { Color = at[k].Color with { Y = MathF.Max(at[k].Color.Y, grows) } };
+        }
+        return at;
+    }
+
     /// <summary>
     /// A piece of other cloth on the robe: the same folds once more, a hair further out, cut straight at its edges. Side is 1 for the front and -1 for the back.
     /// </summary>
@@ -35,26 +46,29 @@ internal sealed partial class Likeness
         }
         Patch(parts, from, "patch", -.13f, -.055f, 1.10f + down, 1.19f + down, -1, .0032f, Brown(10), thread, plain);
         // Two bands from the shoulders and the square between them, in the colour of dead leaves, with a border.
-        var leaf = new Vector4(.150f, .098f, .040f, .86f); foreach (int s in (int[])[-1, 1]) Patch(parts, from, "bib", s > 0 ? .052f : -.066f, s > 0 ? .066f : -.052f, 1.06f + down, 1.26f + down, 1, .0065f, leaf * new Vector4(.7f, .7f, .7f, 1), thread, plain);
+        var leaf = new Vector4(.150f, .098f, .040f, .86f); Band(parts, from, .066f, .150f, .0075f, .0022f, .013f, false, (_, _) => new(.075f, .052f, .026f));
         Patch(parts, from, "bib", -.082f, .082f, .935f + down, 1.075f + down, 1, .0075f, leaf * new Vector4(.62f, .62f, .62f, 1), thread, plain); for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) Patch(parts, from, "bib", -.073f + i * .050f, -.073f + i * .050f + .046f, .944f + j * .064f + down, .944f + j * .064f + .058f + down, 1, .0088f, leaf * new Vector4(.85f + .5f * Dice(20 + i + j * 3), .85f + .5f * Dice(20 + i + j * 3), .85f + .5f * Dice(20 + i + j * 3), 1), thread, new(1, .012f, .3f, 0));
     }
 
     /// <summary>A cotton towel that lies round the neck, with both ends on the breast. It has wiped glue for a year.</summary>
-    private static void Towel(List<SkinPart> parts, SkinnedModel from)
+    private static void Towel(List<SkinPart> parts, SkinnedModel from) => Band(parts, from, .050f, .205f, .019f, .0085f, .008f, true, (t, fold) => MathF.Min(t, 1 - t) is > .03f and < .045f or > .055f and < .062f ? new(.07f, .11f, .20f) : new Vector3(.43f, .41f, .35f) * (.80f + .20f * fold));
+
+    /// <summary>Something that lies round the neck and hangs down on both sides of the breast: how far apart its ends are, how far below the neck they end, and how wide and thick it is.</summary>
+    private static void Band(List<SkinPart> parts, SkinnedModel from, float apart, float low, float broad, float deep, float off, bool soft, Func<float, float, Vector3> dye)
     {
         var bones = Worlds([.. from.Bones]); int chest = from.FindBone("chest"); Matrix4x4.Invert(bones[chest], out var undo); var neck = bones[from.FindBone("neck")].Translation; var robe = parts.First(p => p.Name == "silk").Mesh.Vertices.ToArray();
         // How far forward the breast is at a place, with nothing of the sleeves.
         float Breast(float x, float y) => robe.Where(v => Abs(v.Position.X - x) < .022f && Abs(v.Position.Y - y) < .022f && v.Color.Z is < .5f or > .9f && v.Position.Z < .2f).Select(v => v.Position.Z).DefaultIfEmpty(.09f).Max();
-        var way = new List<Vector3>(); for (int s = -1; s <= 1; s += 2) { var half = new List<Vector3>(); for (int i = 0; i <= 5; i++) { float y = neck.Y - .205f + .036f * i, x = s * (.050f + .003f * i); half.Add(new(x, y, Breast(x, y) + .008f)); } half.Add(neck + new Vector3(s * .072f, .012f, .035f)); half.Add(neck + new Vector3(s * .066f, .040f, -.030f)); if (s > 0) half.Reverse(); if (s > 0) way.Add(neck + new Vector3(0, .050f, -.068f)); way.AddRange(half); }
+        var way = new List<Vector3>(); for (int s = -1; s <= 1; s += 2) { var half = new List<Vector3>(); for (int i = 0; i <= 5; i++) { float y = neck.Y - low + (low - .025f) / 5 * i, x = s * (apart + (.065f - apart) / 5 * i); half.Add(new(x, y, Breast(x, y) + off)); } half.Add(neck + new Vector3(s * .072f, .012f, .035f)); half.Add(neck + new Vector3(s * .066f, .040f, -.030f)); if (s > 0) half.Reverse(); if (s > 0) way.Add(neck + new Vector3(0, .050f, -.068f)); way.AddRange(half); }
         Vector3 On(float t) { float f = Math.Clamp(t, 0, 1) * (way.Count - 1); int i = Math.Min((int)f, way.Count - 2); f -= i; Vector3 P(int k) => way[Math.Clamp(k, 0, way.Count - 1)]; Vector3 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f); }
         const int Along = 60, Round = 10; var at = new List<Vertex>(); var ix = new List<uint>();
         for (int j = 0; j <= Along; j++)
         {
-            float t = j / (float)Along; var p = On(t); var go = Vector3.Normalize(On(t + .01f) - On(t - .01f)); var side = Vector3.Normalize(Vector3.Cross(go, Vector3.Normalize(p - (neck with { Y = p.Y - .02f })))); var out_ = Vector3.Cross(side, go); float end = Exp(-Pow(MathF.Min(t, 1 - t) / .10f, 2)), wide = .019f + .013f * end, thick = .0085f - .004f * end;
-            for (int i = 0; i <= Round; i++) { float a = i / (float)Round * Tau; var o = side * Cos(a) * wide + out_ * Sin(a) * (thick + .0016f * Sin(a * 5 + t * 30)); bool stripe = MathF.Min(t, 1 - t) is > .03f and < .045f or > .055f and < .062f; at.Add(new(p + o, Vector3.Normalize(side * Cos(a) / wide + out_ * Sin(a) / thick), new(stripe ? new Vector3(.07f, .11f, .20f) : new Vector3(.43f, .41f, .35f) * (.80f + .20f * Sin(a * 5 + t * 30)), 1), new(a * .02f, t * .8f))); }
+            float t = j / (float)Along; var p = On(t); var go = Vector3.Normalize(On(t + .01f) - On(t - .01f)); var side = Vector3.Normalize(Vector3.Cross(go, Vector3.Normalize(p - (neck with { Y = p.Y - .02f })))); var out_ = Vector3.Cross(side, go); float end = soft ? Exp(-Pow(MathF.Min(t, 1 - t) / .10f, 2)) : 0, wide = broad * (1 + .7f * end), thick = deep * (1 - .47f * end), rough = soft ? .0016f : 0;
+            for (int i = 0; i <= Round; i++) { float a = i / (float)Round * Tau; var o = side * Cos(a) * wide + out_ * Sin(a) * (thick + rough * Sin(a * 5 + t * 30)); at.Add(new(p + o, Vector3.Normalize(side * Cos(a) / wide + out_ * Sin(a) / thick), new(dye(t, Sin(a * 5 + t * 30)), 1), new(a * .02f, t * .8f))); }
         }
         for (uint j = 0; j < Along; j++) for (uint i = 0; i < Round; i++) { uint q = j * (Round + 1) + i, r = q + Round + 1; ix.AddRange([q, r + 1, r, q, q + 1, r + 1]); }
         for (int k = 0; k < ix.Count; k += 3) { var (a, b, c) = (at[(int)ix[k]], at[(int)ix[k + 1]], at[(int)ix[k + 2]]); if (Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - a.Position), a.Normal) < 0) (ix[k + 1], ix[k + 2]) = (ix[k + 2], ix[k + 1]); }
-        parts.Add(new("towel", new Mesh([.. at], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .9f) }, [chest], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []));
+        parts.Add(new(soft ? "towel" : "bands", new Mesh([.. at], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .9f) }, [chest], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []));
     }
 }
