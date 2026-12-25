@@ -31,7 +31,10 @@ internal static class Arms
         if (h.Act == Act.Stuck) c = Carry.Upright(c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 67), MathF.Sin(time * 79), 0) * .0022f, Point = c.Point + new Vector3(MathF.Sin(time * 53), MathF.Cos(time * 61), 0) * .004f });
         // A blow that is held makes the hands tremble.
         if (h.Act == Act.Draw && h.Heavy) c = c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 71), MathF.Sin(time * 83), 0) * .0014f };
-        Limbs.Twist = Math.Clamp((.10f - c.Hilt.X) * 1.15f, -.45f, .55f); float lift = Math.Clamp((c.Hilt.Y + .06f) / .28f, 0, 1); Limbs.Shoulders = new(0, -.235f + .003f * breath + .10f * lift, .10f - .05f * MathF.Max(0, c.Hilt.Z - .5f) - .10f * lift);
+        Limbs.Twist = Math.Clamp((.10f - c.Hilt.X) * 1.15f, -.45f, .55f); bool falls = h.Act == Act.Cut && h.Way == Way.Down; float lift = falls ? 0 : Math.Clamp((c.Hilt.Y + .06f) / .28f, 0, 1); Limbs.Shoulders = new(0, -.235f + .003f * breath + .10f * lift, .10f - .05f * MathF.Max(0, c.Hilt.Z - .5f) - .10f * lift);
+        float high = Math.Clamp((c.Hilt.Y - .02f) / .16f, 0, 1); Limbs.Falls = falls; high *= high * (3 - 2 * high); Limbs.Over = high;
+        // They go up a little higher than the rules have them, out of the picture, since nothing is hit up there.
+        c = c with { Hilt = c.Hilt + new Vector3(0, .17f, -.12f) * high };
         Limbs.Wring = h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
         Limbs.Time = time;
         // Who went under is wet to the shoulders, and hemp needs a minute and a half to dry.

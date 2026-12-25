@@ -135,8 +135,7 @@ public partial class GpuHost
         if (shaded && vertexCode == null)
         {
             bool mappedSurface = program == "mapped";
-            string fragmentCode = mappedSurface ? surface!.MappedWgsl! : surface!.Wgsl;
-            vertexName = fragmentCode.Contains("struct MantisDraw {", StringComparison.Ordinal) ? "custom" : "legacy";
+            vertexName = (mappedSurface ? surface!.MappedTakesDraw : surface!.TakesDraw) ? "custom" : "legacy";
             if (mappedSurface) vertexName += "mapped";
         }
         if (variant.Lightmap) vertexName += "baked";
@@ -308,7 +307,7 @@ public partial class GpuHost
     // A prepared surface reads the local lights and its own parameter block.
     private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped, ShaderVariant variant)
     {
-        byte[] code = System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedWgsl! : surface.Wgsl);
+        byte[] code = (mapped ? surface.MappedProgram! : surface.Program).Utf8();
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
         if (variant.Dissolve) code = DissolveShader(code, GPUShaderStage.Fragment);
         // A function's 3D textures fill some of slots 10 to 13.

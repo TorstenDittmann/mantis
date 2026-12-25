@@ -28,7 +28,10 @@ static class Moves
         var middle = Head.Eye with { X = Head.Eye.X * s }; var flip = new Vector3(s, 1, 1); var e = (m - middle) * flip; if (e.Z < -2 || Abs(e.X) > 18 || Abs(e.Y) > 16) return default;
         float x = Math.Clamp(e.X, -13.2f, 13), u = Head.Upper(x), l = Head.Lower(x), z = Sqrt(Max(9, Head.Ball * Head.Ball - x * x)), au = Atan2(u, z), al = Atan2(l, z), mid = (u + l) / 2, side = Smooth(17.5f, 12.5f, Abs(e.X)); float turn;
         if (e.Y > mid) turn = -(au - al) * down * Smooth(9.5f, .4f, e.Y - u) * side; else turn = (au - al) * up * Smooth(8, .4f, l - e.Y) * side;
-        if (grown is { } g) e = (g - middle) * flip; var to = new Vector3(e.X, e.Y * Cos(turn) + e.Z * Sin(turn), e.Z * Cos(turn) - e.Y * Sin(turn)); return (to - e) * flip;
+        if (grown is { } g) e = (g - middle) * flip; var to = new Vector3(e.X, e.Y * Cos(turn) + e.Z * Sin(turn), e.Z * Cos(turn) - e.Y * Sin(turn));
+        // A lid is thin: while it goes down it lies closer to the ball, and the skin under the brow comes after it, or one would see two balls.
+        if (grown == null && down > 0 && e.Y > mid) { float shut = Clamp01(-turn / Max(.01f, au - al)), r = to.Length(); to *= Mix(1, Min(1, (Head.Ball + .95f) / r), shut); to.Z += 2.6f * down * down * Exp(-(e.Y - 10.5f) * (e.Y - 10.5f) / 22) * side; }
+        return (to - e) * flip;
     }
     static (float Down, float Up) Lids(string name) => name[..^(name.EndsWith("Left") ? 4 : 5)] switch { "eyeBlink" => (.90f, .12f), "eyeWide" => (-.24f, -.05f), "eyeLookDown" => (.40f, -.12f), "eyeSquint" => (.16f, .24f), _ => default };
     public static Vector3 Lash(string name, Vector3 root, Vector3 at, float s) { var (down, up) = Lids(name); return Lid(root, s, down, up, at); }
