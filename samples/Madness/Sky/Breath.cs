@@ -20,7 +20,8 @@ internal sealed class Breath
         float now = world.Tick / 60f; _puffs.RemoveAll(p => now - p.Born > p.Life || p.Born > now); float cold = Cold(world, world.Hero.Eye); if (cold <= 0) return;
         // Running takes breath, and it comes back slowly.
         _spent = Math.Clamp(_spent + (world.Hero.Speed > 2.6f ? .16f : -.07f) * World.Dt, 0, 1); var hero = world.Hero;
-        if (world.Role is Walk and not Elder) Breathe("hero", hero.Eye + hero.Forward * .2f - new Vector3(0, .10f, 0), Vector3.Normalize(hero.Forward + new Vector3(0, -.16f, 0)) * 1.5f + Go(hero.Forward, hero.Speed), .5f + .5f * _spent, 3.6f - 2.1f * _spent, .8f);
+        // Whoever stands still and looks at something hardly sees his own breath, or it would hide what he looks at.
+        if (world.Role is Walk and not Elder) Breathe("hero", hero.Eye + hero.Forward * .2f - new Vector3(0, .10f, 0), Vector3.Normalize(hero.Forward + new Vector3(0, -.16f, 0)) * 1.5f + Go(hero.Forward, hero.Speed), (.16f + .30f * MathF.Min(1, hero.Speed / 1.6f)) * Math.Clamp(1.3f + 2.4f * hero.Forward.Y, .06f, 1) + .5f * _spent, 3.6f - 2.1f * _spent, .8f);
         foreach (var being in world.Beings)
         {
             if (being.Dead || Vector3.DistanceSquared(being.Feet, hero.Eye) > 900) continue; var ahead = new Vector3(MathF.Sin(being.Yaw), 0, -MathF.Cos(being.Yaw));

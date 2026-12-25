@@ -83,10 +83,11 @@ internal sealed class Tracks
         {
             var at = new Vector2(cue.At.X, cue.At.Z); float own = world.Tick * .137f % 1; if (!Lies(world, cue.At, 2.6f)) continue;
             if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, world.Beings.Exists(b => b.Id == cue.Who && b is OldOne or Shed or Shoggoth) ? Press.Kind.Ichor : Press.Kind.Blood, own), true); }
-            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); Add(new(at - way * .3f, at + way * .1f, .20f, .75f, Press.Kind.Ichor, own), true); }
+            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); Add(new(at - way * .3f, at + way * .1f, .20f * MathF.Min(1, .1f + cue.Strength), .75f, cue.What == "blood" ? Press.Kind.Blood : Press.Kind.Ichor, own), true); }
             // A runner of a sledge: from the place of the cue as far as its direction goes.
             else if (cue.Name is "print" && cue.What == "runner") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z), .036f, .55f, Press.Kind.Runner, own), true);
-            else if (cue.Name is "print") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z) * .1f, .27f, .95f, cue.What == "star" ? Press.Kind.Star : Press.Kind.Boot, own));
+            else if (cue.Name is "print" && cue.What == "pit") Add(new(at, at + new Vector2(.05f, 0), .40f, 1, Press.Kind.Body, own), true);
+            else if (cue.Name is "print") Add(new(at, at + new Vector2(cue.Direction.X, cue.Direction.Z) * .1f, cue.What == "paw" ? .038f : .27f, cue.What == "paw" ? .6f : .95f, cue.What switch { "star" => Press.Kind.Star, "paw" => Press.Kind.Paw, _ => Press.Kind.Boot }, own));
             else if (cue.Name is "land") Add(new(at, at + new Vector2(.05f, 0), .32f, .5f, Press.Kind.Body, own), true);
             else if (cue.Name is "blast") Add(new(at, at + new Vector2(.05f, 0), 1.6f, 1, Press.Kind.Body, own), true);
             else if (cue.Name is "impact" && cue.What is "snow" or "packed") Add(new(at, at + new Vector2(.02f, 0), .07f, .8f, Press.Kind.Body, own), true);
