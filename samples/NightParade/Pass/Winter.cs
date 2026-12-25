@@ -13,7 +13,7 @@ internal static class Winter
     /// <summary>Whether something that grows there would stand in one of them.</summary>
     public static bool Stands(float x, float z, float round) => ShutGate.Stands(x, z, round) || Nobody.Stands(x, z, round) || Harp.Stands(x, z, round) || Watch.Stands(x, z, round);
     public static bool Warm(ProjectGame w, Vector3 at) => ShutGate.Warm(w, at) || Nobody.Warm(w, at) || Watch.Warm(w, at);
-    public static Vector3? Mouth(ProjectGame w, string text) => ShutGate.Mouth(w, text) ?? Nobody.Mouth(w, text) ?? Harp.Mouth(w, text) ?? Watch.Mouth(w, text);
+    public static Vector3? Mouth(ProjectGame w, string text) => ShutGate.Mouth(w, text) ?? Nobody.Mouth(w, text) ?? Harp.Mouth(w, text) ?? Watch.Mouth(w, text) ?? Island.Orchard.Mouth(w, text);
     public static string? Thought(ProjectGame w, string place) => place switch { "gatehouse" => ShutGate.Thought(w), "bathhouse" => Nobody.Thought(w), "icefall" => Harp.Thought(w), "watch" => Watch.Thought(w), _ => null };
     /// <summary>What stands below when somebody at one of them asks, and what the hands press then.</summary>
     public static bool Asks(ProjectGame w) => Nobody.Asks(w) || Watch.Asks(w);
