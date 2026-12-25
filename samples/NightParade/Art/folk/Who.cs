@@ -148,6 +148,44 @@ sealed record Who
         Tone = new(.540f, .335f, .222f), Blood = new(.580f, .220f, .155f), Flush = 1.5f, Spots = .12f, Rough = .35f, Lips = new(.500f, .210f, .170f)
     };
 
-    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi"];
-    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, _ => Oyuki };
+    /// <summary>He drives the ox, 48. Weather, salt fish and a neck like a post.</summary>
+    public static Who Gonta => new()
+    {
+        Name = "gonta", Seed = 48, Hair = Cut.Fold, Hairs = 8000, Brow = 4, Loose = 1.8f, Brows = 700, BrowThick = 1.4f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 1, 3)), (new(32, -98, -20), 26, new(9, 1, 4)), (new(48, -82, -50), 28, new(10, 0, 2)), (new(45, -52, -18), 22, new(6, -2, 5)), (new(55, -20, -26), 18, new(4.5f, 0, 3)), // as broad as it is long
+            (new(0, 45, 6), 34, new(0, -4, 0)), (new(26, 24, 4), 13, new(0, -1, 3.4f)), (new(0, -109, -30), 24, new(0, -7, 4)), (new(19, -108, -45), 28, new(6, -7, 4)), (new(0, -12, 3), 12, new(0, 0, -1.5f))
+        ],
+        NoseWide = 1.32f, Bridge = -1.2f, Tip = 1.30f, Lift = 1.0f, Open = .72f, Under = .80f, Hood = 1.35f, Slant = .3f, MouthWide = 1.16f, Corner = .6f, UpperLip = .92f, LowerLip = 1.18f, Folds = .68f, Lines = .75f, Cords = .5f, Neck = 1.38f, Throat = 1.4f, Ears = 1.05f, Uneven = 1.4f,
+        Tone = new(.440f, .250f, .155f), Blood = new(.500f, .160f, .105f), Flush = 1.9f, Spots = .9f, Rough = 1.2f, Beard = .8f, Lips = new(.360f, .160f, .125f)
+    };
+
+    /// <summary>She dyes the cloth of the town, 56. Narrow, upright, and nobody owes her anything.</summary>
+    public static Who Sada => new()
+    {
+        Name = "sada", Seed = 56, Hair = Cut.Bun, Hairs = 9000, Brow = 6, Loose = .7f, Brows = 300, BrowThick = .9f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, -6, 3)), (new(32, -98, -20), 22, new(-4, -3, 0)), (new(48, -82, -50), 26, new(-5, -1, 0)), (new(45, -52, -18), 18, new(-4.5f, 0, -4)), (new(55, -20, -26), 14, new(.5f, 2, 1.5f)), // long, thin, high in the cheekbones
+            (new(57, 27, -36), 20, new(-3.5f, 0, -1)), (new(0, 30, 7), 14, new(0, 0, 1.6f))
+        ],
+        NoseWide = .88f, Bridge = 3.0f, Tip = .92f, Lift = -2.2f, Open = .82f, Under = .85f, Hood = 1.1f, Slant = 1.4f, MouthWide = .94f, Corner = -1.6f, UpperLip = .62f, LowerLip = .78f, Folds = .85f, Lines = .95f, Cords = .95f, Neck = .94f, Ears = 1.05f,
+        Tone = new(.520f, .335f, .235f), Blood = new(.440f, .185f, .130f), Flush = .5f, Spots = .8f, Rough = .8f, Lips = new(.360f, .165f, .135f)
+    };
+
+    /// <summary>A farmer's wife, 31. Sun on the nose, a gap in her sleep, and a soft chin.</summary>
+    public static Who Wife => new()
+    {
+        Name = "wife", Seed = 31, Hair = Cut.Nape, Hairs = 11000, Brow = 1, Loose = 2.0f, Brows = 560, BrowThick = 1.2f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 5, -4)), (new(32, -98, -20), 24, new(2, 4, -1)), (new(45, -48, -16), 20, new(3, -1, 3)), (new(55, -20, -26), 18, new(3, 0, 2.5f)), (new(0, 45, 6), 34, new(0, -2, 1)), (new(0, -57, 12), 16, new(0, 0, 2.2f)), (new(0, -109, -30), 22, new(0, -3, 0))
+        ],
+        NoseWide = 1.08f, Bridge = -1.4f, Tip = 1.04f, Lift = 1.4f, Open = .92f, Under = .95f, Hood = .95f, Slant = -.3f, MouthWide = 1.0f, Corner = .5f, Parted = .5f, Tired = .35f, UpperLip = 1.18f, LowerLip = 1.10f, Folds = .16f, Lines = .15f, Cords = .3f, Neck = 1.05f, Ears = .98f,
+        Tone = new(.490f, .295f, .190f), Blood = new(.540f, .195f, .135f), Flush = 1.8f, Spots = .55f, Rough = .8f, Lips = new(.440f, .185f, .150f)
+    };
+
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, _ => Oyuki };
 }

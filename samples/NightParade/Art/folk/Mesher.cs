@@ -20,8 +20,20 @@ static class Mesher
     public static Hide Cast(Clay clay, float cell, int budget, Func<Vector3, float>? care = null)
     {
         var net = Net(clay, cell); int before = net.Triangles;
-        var small = Reducer.Reduce(net, budget, care); Settle(clay, small, cell);
+        var small = Reducer.Reduce(net, budget, care); var was = (Vector3[])small.At.Clone(); Settle(clay, small, cell); Unfold(small, was);
         Console.WriteLine($"    net {before / 1000}k, kept {small.Triangles / 1000}k"); return small;
+    }
+
+    /// <summary>Where a triangle was turned over when its corners were laid on the surface, they go back to where they were, or to the middle between their neighbours.</summary>
+    static void Unfold(Hide h, Vector3[] was)
+    {
+        var bad = new HashSet<int>(); for (int round = 0; round < 12; round++)
+        {
+            bad.Clear(); foreach (var t in h.Index.Chunk(3)) { var m = Vector3.Cross(h.At[t[1]] - h.At[t[0]], h.At[t[2]] - h.At[t[0]]); var n = h.Normal[t[0]] + h.Normal[t[1]] + h.Normal[t[2]]; if (Vector3.Dot(m, n) < .15f * m.Length() * n.Length()) { bad.Add(t[0]); bad.Add(t[1]); bad.Add(t[2]); } }
+            if (bad.Count == 0) return; if (round == 0) { foreach (int i in bad) h.At[i] = was[i]; continue; }
+            var sum = bad.ToDictionary(i => i, _ => (At: Vector3.Zero, Normal: Vector3.Zero, Count: 0)); foreach (var t in h.Index.Chunk(3)) for (int k = 0; k < 3; k++) if (sum.TryGetValue(t[k], out var s)) sum[t[k]] = (s.At + h.At[t[(k + 1) % 3]] + h.At[t[(k + 2) % 3]], s.Normal + h.Normal[t[(k + 1) % 3]] + h.Normal[t[(k + 2) % 3]], s.Count + 2);
+            foreach (var (i, s) in sum) { h.At[i] = Vector3.Lerp(h.At[i], s.At / s.Count, .6f); if (s.Normal.LengthSquared() > 1e-6f) h.Normal[i] = Vector3.Normalize(h.Normal[i] + s.Normal / s.Count); }
+        }
     }
 
     static Hide Net(Clay clay, float h)
@@ -32,10 +44,11 @@ static class Mesher
         Parallel.For(0, nx * ny * nz, n =>
         {
             int bx = n % nx, by = n / nx % ny, bz = n / nx / ny; var corner = low + new Vector3(bx, by, bz) * size; var center = corner + new Vector3(size / 2);
-            var near = clay.Near(center, ball); if (near.Length == 0) return;
+            var near = clay.Near(center, ball + .008f); if (near.Length == 0) return;
             if (Abs(clay.At(center, near, false)) > ball * 1.5f + clay.SkinDepth + .004f) return;
             const int E = B + 1; var field = new float[E * E * E]; int inside = 0;
-            for (int z = 0, i = 0; z < E; z++) for (int y = 0; y < E; y++) for (int x = 0; x < E; x++, i++) { field[i] = clay.At(corner + new Vector3(x, y, z) * h, near); if (field[i] < 0) inside++; }
+            for (int z = 0, i = 0; z < E; z++) for (int y = 0; y < E; y++) for (int x = 0; x < E; x++, i++) { field[i] = clay.At(low + new Vector3(bx * B + x, by * B + y, bz * B + z) * h, near); 
+                if (field[i] < 0) inside++; }
             if (inside == 0 || inside == field.Length) return;
             var at = new List<Vector3>(); var cells = new int[B * B * B]; Array.Fill(cells, -1);
             Span<float> v = stackalloc float[8];
@@ -155,7 +168,7 @@ static class Reducer
             {
                 if (gone[t]) continue; int a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2]; if (a == with || b == with || c == with) continue;
                 var old = Vector3.Cross(at[b] - at[a], at[c] - at[a]); Vector3 A = a == v ? to : at[a], B = b == v ? to : at[b], C = c == v ? to : at[c]; var now = Vector3.Cross(B - A, C - A);
-                float l = now.Length(); if (l < 1e-14f || Vector3.Dot(old, now) < .5f * l * old.Length()) return true;
+                float l = now.Length(); if (l < 1e-14f || Vector3.Dot(old, now) < .5f * l * old.Length()) return true; if (hide.Normal.Length == n) { var up = hide.Normal[a] + hide.Normal[b] + hide.Normal[c]; if (Vector3.Dot(up, now) < .3f * l * up.Length()) return true; }
                 float longest = Max(Vector3.DistanceSquared(A, B), Max(Vector3.DistanceSquared(B, C), Vector3.DistanceSquared(C, A))); if (l < .06f * longest) return true;
             }
             return false;

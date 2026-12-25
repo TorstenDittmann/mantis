@@ -34,7 +34,7 @@ static class Dress
         foreach (string side in (string[])[".L", ".R"])
         {
             Vector3 a = pose["knee" + side], f = pose["foot" + side], t = pose["toe" + side]; float s = side == ".L" ? 1 : -1; var c = new Clay(); var way = Vector3.Normalize(t - f); var out_ = V(s, 0, 0); c.Add(new Tube([new(Vector3.Lerp(f, a, .30f), .036f), new(Vector3.Lerp(f, a, .1f), .031f), new(f, .033f), new(f - way * .010f + V(0, .008f, 0), .032f)], 5), .01f); c.Add(new Tube([new(f, .031f), new(Vector3.Lerp(f, t, .55f), .033f), new(t, .031f)], 5, Vector3.UnitY, .72f), .015f);
-            c.Cone(t - out_ * .016f, t - out_ * .018f + way * .038f, .014f, .0125f, .010f); c.Cone(t + out_ * .010f, t + out_ * .012f + way * .030f, .019f, .015f, .012f); c.Skin(.002f, p => (Cloud(p * 45, 2) - .5f) * .004f); var h = Mesher.Cast(c, .0016f, 5000); h.Uv = [.. h.At.Select(p => new Vector2(p.X, p.Z + p.Y))]; var part = new Part("sock", h); for (int i = 0; i < part.Paint.Length; i++) part.Paint[i] = new(.8f, .55f, .95f, 1); parts.Add(part.On(Bone("foot" + side)));
+            c.Cone(t - out_ * .016f, t - out_ * .018f + way * .038f, .014f, .0125f, .010f); c.Cone(t + out_ * .010f, t + out_ * .012f + way * .030f, .019f, .015f, .012f); c.Skin(.002f, p => (Cloud(p * 45, 2) - .5f) * .004f); var h = Mesher.Cast(c, .0016f, 5000); h.Uv = [.. h.At.Select(p => new Vector2(p.X, p.Z + p.Y))]; var part = new Part(side == ".L" ? "sock" : "tabi", h); for (int i = 0; i < part.Paint.Length; i++) part.Paint[i] = new(.8f, .55f, .95f, 1); parts.Add(part.On(Bone("foot" + side)));
         }
         Belt(cloth, pose, parts); Console.WriteLine($"  things {clock.Elapsed.TotalSeconds:0.0} s");
 
@@ -105,7 +105,11 @@ static class Dress
         // The neck itself is the one that carries the head, so that one skin runs into the other.
         c.Add(new Joined(Head.Sculpt(), Matrix4x4.CreateTranslation(Frame.Head + neck - Frame.Joints[Frame.Bone("neck")].At)), .012f);
         c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .040f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
-        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) { part.Paint[i] = new(.75f, .02f, 0, 1); part.Hide.At[i] -= part.Hide.Normal[i] * .0006f * Smooth(-.005f, .012f, part.Hide.At[i].Y - neck.Y); } for (int i = 0; i < used.Length; i++) part.Hide.At[i] += up; return part.On(Frame.Bone("chest"));
+        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) { part.Paint[i] = new(.75f, .02f, 0, 1); 
+            // Where the skin of the head still lies over it, it stays below, and it bends with it.
+            var m = (part.Hide.At[i] + up - Frame.Head) * 1000; part.Hide.At[i] -= part.Hide.Normal[i] * .0018f * Smooth(-172, -150, m.Y); float w = Smooth(-165, -85, m.Y - .25f * (m.Z + 70)), low = Smooth(-165, -205, m.Y); part.Joint[i] = (Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"), 0); part.Weight[i] = new(w, (1 - w) * (1 - low), (1 - w) * low, 0); part.Hide.At[i] += up;
+        }
+        return part;
     }
 
     /// <summary>A narrow belt, wound twice and pulled over itself at the back, with a cord on it.</summary>
