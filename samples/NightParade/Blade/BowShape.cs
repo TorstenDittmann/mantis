@@ -31,6 +31,8 @@ internal static class BowShape
         all[Pieces] = new(y, z); return all;
     }
     private static Mesh Of(Mesh mesh, PbrMaterial material) => new(mesh.Vertices, mesh.Indices) { Material = material };
+    /// <summary>The bow as it hangs, and the arrow.</summary>
+    public static void Make() { At(0); _ = Arrow; }
     private static Bent At(float pull)
     {
         int step = Math.Clamp((int)MathF.Round(pull * Steps), 0, Steps); if (Known[step] is { } made) return made;
