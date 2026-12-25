@@ -37,7 +37,7 @@ internal sealed class Watcher(World world, OldOne body, Vector3 home) : Place
     public override void Tick(World world)
     {
         if (!Awake || body.Dead) return; var friend = world.Find<Person>("danforth"); _tick++; int turn = _turn++ % (Stare + Walks);
-        if (_tick == 1) _life = body.Life; Blind = Gusts && _tick % 560 is > 400 and < 540; if (Gusts && _tick % 560 == 400) world.Blow(world.Air with { Snow = .9f, Drift = 1, Wind = new(13, 4) }, .8f); if (Gusts && _tick % 560 == 540) world.Blow(world.Air with { Snow = 0, Drift = .3f, Wind = new(5, 3) }, 1.2f);
+        if (_tick == 1) _life = body.Life; Blind = Gusts && _tick % 560 is > 400 and < 540; if (Gusts && _tick % 560 == 400) world.Blow(world.Coming with { Snow = .9f, Drift = 1, Wind = new(13, 4) }, .8f); if (Gusts && _tick % 560 == 540) world.Blow(world.Coming with { Snow = 0, Drift = .3f, Wind = new(5, 3) }, 1.2f);
         if (friend != null && !Alone)
         {
             bool stare = turn < Stare; if (stare && !Held) { friend.Stop().Face(() => body.Feet); Says?.Invoke("held"); } if (!stare && Held) { friend.Face(null).Follow(() => world.Hero.Feet, 1.6f, 4.6f); Says?.Invoke("run"); } Held = stare;
