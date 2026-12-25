@@ -152,6 +152,52 @@ if (args is ["hour", ..])
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
+if (args is ["novice", ..])
+{
+    // rounds.cs -- novice [runs] [0: told]: the first two fights, by somebody who has never held a sword in a game. It can walk, look and press the button that cuts. What else there is it knows only
+    // from a line that stood there long enough to be read, and it answers what it sees too early or too late, less so each time. It forgets what it has read, and hacks on, or stands there. All of these shares are guesses: compare two versions of the game with it, do not believe a single number. Hands from .2 (a parent) to .8 (somebody who plays much).
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 40; var lines = new string[runs]; var sums = new System.Collections.Concurrent.ConcurrentBag<(float Hands, int Falls, int Unread, int Parries, float First, float Seconds, bool Learned, bool Done)>();
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        float hands = .2f + .2f * (k % 4); var dice = new Mantis.Core.SeededRandom(k * 13 + 5, 7); var w = new ProjectGame(); w.Reset(); var pilot = new Pilot(w, k + 1, .5f, Verdict.Killed); var read = new HashSet<string>(); var tried = new Dictionary<string, int>();
+        string line = ""; int shown = 0, unread = 0, parries = 0, falls = 0, wait = 0, fought = 0, wasParry = 999; float first = -1, off = 0; var told = new List<string>(); Blow? blow = null; int press = 0, last = 0; float panic = 0; bool done = false; string hurt = "";
+        while (w.Tick < 60 * 60 * 14 && !done)
+        {
+            var h = w.Hunter; var ape = w.Ape; bool fight = w.Chapter is Chapter.Clearing or Chapter.Ambush && ape.Mood is not Mood.Flee;
+            if (!fight) { w.StepCommand(pilot.Think()); if (w.Chapter == Chapter.Den) done = true; continue; }
+            fought++;
+            // In the heat of it some lines are never noticed. Reading: half a second to notice a line in the middle of a fight, then six ticks a syllable of thought, which is quick.
+            if (w.Line != line) { (line, shown) = (w.Line, 0); if (dice.Value() > (h.Act == Act.Down ? .9f : .35f + .5f * hands)) shown = -9999; } if (w.LineTicks > 0 && w.VoiceTicks <= 0 && h.Act != Act.Thrown) shown++;
+            if (shown == 30 + line.Split(' ').Length * 9 - (int)(hands * 20)) foreach (var (key, word) in new[] { ("guard", "[guard]"), ("step", "[step]"), ("thrust", "[thrust]"), ("dog", "[dog]") }) if (line.Contains(word) && read.Add(key)) told.Add($"reads {key} {fought / 60f:F0}s");
+            PlayerCommand c = default; var to = ape.Heart - h.Eyes; float far = Exact.Far(ape.Feet, h.Feet);
+            double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)), dx = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .10, -.07, .07), dy = Math.Clamp((pitch - h.Pitch) * .10, -.05, .05);
+            if (h.Act is not Act.Down)
+            {
+                if (wait > 0) wait--;
+                if (ape.Mood == Mood.Attack && ape.Blow is { } b)
+                {
+                    int at = ape.Wind(b) - ape.Ticks; if (b != blow || at > last) { blow = b; string need = b.Name == "grab" ? "thrust" : b.Parry ? "guard" : "step"; int n = tried.GetValueOrDefault(need); press = read.Contains(need) && dice.Value() < .45f + .4f * hands + .06f * n ? 1 : 0; panic = dice.Value(); if (press > 0) tried[need] = n + 1; off = (dice.Value() + dice.Value() - 1) * (26 - 20 * hands) * MathF.Pow(.86f, n) + (10 - 10 * hands) * MathF.Pow(.8f, n); } last = at;
+                    // It wants to answer just before it lands. off is how much too early that comes.
+                    int lands = at + (b.Name switch { "leap" => b.Strike, "backhand" => 3, _ => 5 });
+                    if (press > 0 && b.Name != "grab" && b.Parry) c = lands <= 6 + off && lands > -8 ? new(Held: PlayerButtons.Aim) : default;
+                    else if (press > 0 && lands <= 7 + off && lands > -6) { c = b.Name == "grab" ? new(MoveY: 1, Held: PlayerButtons.Fire, Pressed: press == 1 ? PlayerButtons.Fire : 0) : new(MoveX: 1, Held: PlayerButtons.Jump, Pressed: press == 1 ? PlayerButtons.Jump : 0); press = 2; }
+                    else if (press == 0) c = panic < .30f && at < 20 ? new(MoveY: -1) : default;
+                }
+                else { blow = null; last = 0; }
+                if (c.Held == 0 && c.MoveY == 0) { bool swing = far < 2.5f && wait == 0 && (ape.Mood != Mood.Attack || press == 0 && panic > .55f); if (swing) { wait = 24 + (int)(dice.Value() * (50 - 30 * hands)); c = new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire); } else c = new(MoveY: far > 2.2f && ape.Mood != Mood.Attack ? 1 : 0); }
+                if (h.Act == Act.Held && w.Tick % 20 == 0) c = new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire);
+            }
+            float health = h.Health; w.StepCommand(c with { LookX = dx, LookY = dy }); h = w.Hunter;
+            if (h.SinceParry == 0 && wasParry != 0) { parries++; if (first < 0) { first = fought / 60f; told.Add($"turns one away {first:F0}s"); } } wasParry = h.SinceParry;
+            if (h.Health < health - 1) { hurt = ape.Blow?.Name ?? (h.Act == Act.Held ? "grab" : ape.Mood.ToString()); told.Add($"{hurt} {health - h.Health:F0}"); }
+            if (w.Falls > falls) { falls = w.Falls; string need = hurt == "grab" ? "thrust" : hurt is "slam" or "leap" ? "step" : "guard"; bool why = read.Contains(need); if (!why) unread++; told.Add($"FALLS by {hurt}{(why ? "" : ", never told")} {fought / 60f:F0}s"); if (falls > 7) done = true; }
+        }
+        bool through = w.Chapter == Chapter.Den; sums.Add((hands, falls, unread, parries, first, fought / 60f, first >= 0, through)); lines[k] = $"{k,3} hands {hands:F1} falls {falls} parries {parries,2} {(through ? "" : "GIVES UP ")}| {string.Join(", ", told)}";
+    });
+    if (runs <= 16) foreach (string l in lines) Console.WriteLine(l);
+    foreach (var g in sums.GroupBy(x => x.Hands).OrderBy(g => g.Key)) Console.WriteLine($"hands {g.Key:F1}: {g.Count()} players, falls {g.Average(x => x.Falls):F2}, of these without ever having read the answer {g.Average(x => x.Unread):F2}, turned away {g.Average(x => x.Parries):F1}, first after {(g.Any(x => x.Learned) ? g.Where(x => x.Learned).Average(x => x.First) : -1):F0} s of fight, never {g.Count(x => !x.Learned)}, both fights {g.Average(x => x.Seconds):F0} s, gives up {g.Count(x => !x.Done)}");
+    return 0;
+}
 if (args is ["contract", var id, ..])
 {
     // rounds.cs -- contract ID [runs]: every ending of one contract of the island, by players of different skill.
