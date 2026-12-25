@@ -27,7 +27,10 @@ internal static class Lines09
         Counted = Of("c09.counted", ("danforth", "That's our paper."), ("dyer", "I left it behind us."), ("danforth", "[very quietly] They've counted it.")),
         Shelf = Of("c09.shelf", ("danforth", "That's one of ours."), ("dyer", "Lake never came this far."), ("danforth", "[slowly] No. He didn't.")),
         Map = Of("c09.map", ("danforth", "That's us. That's the tunnel."), ("dyer", "Copy it.")),
-        Abyss = Of("c09.abyss", ("dyer", "A mile, and steep."), ("danforth", "We've light for four hours."), ("dyer", "One torch at a time, then."), ("danforth", "You're not going to say we should turn back?"), ("dyer", "Are you?"));
+        Abyss = Of("c09.abyss", ("dyer", "A mile, and steep."), ("danforth", "We've light for four hours."), ("dyer", "One torch at a time, then."), ("danforth", "You're not going to say we should turn back?"), ("dyer", "Are you?")),
+        /// <summary>Something went past behind them while they copied the map. They were alone when they came in.</summary>
+        Floor = Of("c09.floor", ("danforth", "[very low] Professor. The floor."), ("danforth", "That wasn't there when we came in.")),
+        Warm = Of("c09.warm", ("dyer", "[drawing back his hand] It's warm."), ("danforth", "We were standing right here."));
     public static readonly Line[] Before = [Bands, Slaves, Enemies, Snow];
     public static readonly Line[] After = [Made, Rose, Lost, Down];
 }
