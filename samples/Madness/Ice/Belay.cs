@@ -154,8 +154,13 @@ internal sealed class Belay(Team team, Dog[] dogs) : Role
         float b = sight.Blend; world.Hero.Limbs.Draw(scene, world, sight); IceAxe.Draw(scene, Axe(b, world), .2f, near: true); var at = Vector3.Lerp(_wasSledge, _sledge, b); SledgeLook.Still(scene, Matrix4x4.CreateRotationX(-.02f) * Matrix4x4.CreateRotationY(-_yawed * MathF.Max(0, 1 - _tick / 50f)) * Matrix4x4.CreateTranslation(at), _loads);
         // From the sledge around the axe, over the edge and down.
         var line = new List<Vector3> { at + new Vector3(0, .40f, -1.8f) }; if (Bites && _swing == 0) line.Add(_axe + new Vector3(-.03f, .10f, .05f)); float quiver = Coming ? .006f * MathF.Sin(sight.Tick * 2.4f) : 0; line.Add(_lip + new Vector3(quiver, .05f, .12f)); line.Add(_lip + new Vector3(quiver, -.02f, -.04f)); int last = 2; foreach (var d in Dogs) if (d.Now == State.Hangs) last = Math.Max(last == 2 ? 0 : last, d.Knot);
-        for (int k = 0; k < 3; k++) if (Under(k) > .05f) line.Add(Vector3.Lerp(_wasKnot[k], _knot[k], b)); if (Under(2) > .05f) { var end = line[^1]; line.Add(end + new Vector3(.03f, -.35f, .02f)); line.Add(end + new Vector3(-.02f, -.62f, .05f)); } Cord.Draw(scene, line, .010f, -_pull);
+        for (int k = 0; k < 3; k++) if (Under(k) > .05f) line.Add(Vector3.Lerp(_wasKnot[k], _knot[k], b)); if (Under(2) > .05f) { var end = line[^1]; line.Add(end + new Vector3(.03f, -.35f, .02f)); line.Add(end + new Vector3(-.02f, -.62f, .05f)); } Cord.Draw(scene, Bent(line), .010f, -_pull);
         foreach (var d in Dogs) if (d.Now == State.Hangs) { var hook = Under(d.Knot) > .05f ? Vector3.Lerp(_wasKnot[d.Knot], _knot[d.Knot], b) : _lip; Cord.Draw(scene, [hook, Vector3.Lerp(d.Was, d.At, d.Pull > 0 ? 1 : b)], .006f); }
+    }
+    // Hemp does not fold like wire: every corner becomes a bend.
+    private static List<Vector3> Bent(List<Vector3> line)
+    {
+        for (int turn = 0; turn < 2; turn++) { var soft = new List<Vector3> { line[0] }; for (int i = 1; i < line.Count - 1; i++) { Vector3 Near(Vector3 to) { var way = to - line[i]; float far = way.Length(); return line[i] + way * MathF.Min(.25f, (turn == 0 ? .12f : .04f) / MathF.Max(.01f, far)); } soft.Add(Near(line[i - 1])); soft.Add(Near(line[i + 1])); } soft.Add(line[^1]); line = soft; } return line;
     }
     public override IEnumerable<(string, string)> Prompts(World world)
     {

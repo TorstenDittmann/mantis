@@ -38,4 +38,6 @@ void surface(inout Surface s, SurfaceInput i) {
     // Deep in a cleft or a cave the light comes through the ice itself, and only the blue of it arrives.
     float lost = 1. - i.color.a; s.emissive = (sunshine.rgb * sunward.w * .05 + skylight.rgb * .30) * vec3(.03, .20, .34) * glow.x * lost * smoothstep(.3, .8, old);
     float day = (1. - i.color.b) * (1. - i.color.b); s.emissive *= day; s.baseColor *= day; s.specular *= day; s.occlusion *= day;
+    // Snow down there is lit by the walls more than by the strip of sky, so it stays pale.
+    if (i.color.b > 0.) { float lies = dot(s.normal, normalize(vec3(.35, 1., .25))) * .5 + .5; s.emissive += (sunshine.rgb * sunward.w * .115) * vec3(.68, .84, 1.) * white * snow * day * i.color.a * i.color.a * lies * lies * mix(1., .55 + .9 * cup, near); }
 }

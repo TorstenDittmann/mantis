@@ -54,7 +54,7 @@ internal sealed class IceFace
         Parallel.For(0, ny + 1, j => { for (int i = 0; i <= nx; i++) { float u = -wide / 2 + wide * i / nx, v = -.15f + tall * j / ny, over = MathF.Max(0, v - wall.Tall); float r = Relief(u, v, Math.Clamp(wall.Rot(u, v), 0, 1)); at[j * (nx + 1) + i] = new(u, MathF.Min(v, wall.Tall + .02f), r - over * 2.6f - .4f * South.Smooth(wall.Wide / 2 + .25f, wide / 2, MathF.Abs(u))); } });
         Parallel.For(0, ny + 1, j => { for (int i = 0; i <= nx; i++) { int k = j * (nx + 1) + i; var du = at[j * (nx + 1) + Math.Min(nx, i + 1)] - at[j * (nx + 1) + Math.Max(0, i - 1)]; var dv = at[Math.Min(ny, j + 1) * (nx + 1) + i] - at[Math.Max(0, j - 1) * (nx + 1) + i]; points[k] = new(at[k], Vector3.Normalize(Vector3.Cross(du, dv)), Vector4.One, new((at[k].X + wide / 2) / wide, (-.15f + tall * j / ny + .15f) / tall)); } });
         var corners = new List<uint>(); for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { uint a = (uint)(j * (nx + 1) + i), b = a + 1, d = a + (uint)nx + 1, c = d + 1; corners.AddRange([a, b, c, a, c, d]); }
-        return new() { _wall = new(points, [.. corners]) { Shading = look.With("marks", new TextureMap(Paint(wall, wide, tall), WrapS: 33071, WrapT: 33071, Anisotropy: 8)).With("span", new Vector4(wide, tall, 0, 0)) } };
+        return new() { _wall = new(points, [.. corners]) { Shading = look.With("marks", new TextureMap(Paint(wall, wide, tall), WrapS: 33071, WrapT: 33071, Anisotropy: 8)).With("span", new Vector4(wide, tall, wall.Dark, 0)) } };
     }
 
     // R how rotten, G cracks that run through the clear ice, B a second set of them that lies the other way, A bands of white ice full of air.

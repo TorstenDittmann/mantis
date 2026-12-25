@@ -30,5 +30,5 @@ internal static class Upland
     /// <summary>A place on the snow.</summary>
     public static Vector3 Way(float x, float z) => new(x, Snow(x, z), z);
     /// <summary>The ground as physics has it. Under the crack it falls away, a little behind the rim, and <see cref="Chasm"/> covers the gap.</summary>
-    public static float Height(float x, float z) { float half = Half(x); return half > .4f && MathF.Abs(z - Middle(x)) < half + 2.6f ? High - 90 : Snow(x, z); }
+    public static float Height(float x, float z) { float half = Half(x); return half > .4f && MathF.Abs(z - Middle(x)) < half + 4 ? High - 90 : Snow(x, z); }
 }

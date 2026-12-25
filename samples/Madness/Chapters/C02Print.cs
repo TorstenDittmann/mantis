@@ -13,11 +13,11 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
     [
-        new("drill", new(0, 0, 4), 0, Drilling, "print.blast"),
-        new("ridges", new(12, 0, -60), 0, Ridges, "print.ridges"),
-        new("dogs", Crack + new Vector3(0, 0, 26), 0, Dogs, "print.dogs"),
+        new("drill", Upland.Way(0, 4), 0, Drilling, "print.blast"),
+        new("ridges", Upland.Way(12, -60), 0, Ridges, "print.ridges"),
+        new("dogs", Upland.Way(30, -494), 0, Dogs, "print.dogs"),
         new("chasm", Upland.Way(36.6f, -512.6f), 0, Below, "print.up"),
-        new("slab", Pit + new Vector3(-6, 0, 24), 0, Slab, "print.found"),
+        new("slab", Upland.Way(54, -876), 0, Slab, "print.found"),
     ];
     public override string[] Packs => ["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("glacier")];
     public override Place[] Places() => [new Rough((world, level) =>
@@ -27,7 +27,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     }), _chasm, new Menagerie("dog")];
     public override void Set(World world)
     {
-        _gave = false;         world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));
+        _gave = false; world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));
     }
     private static IEnumerable<Func<bool>> Drilling(World w)
     {
