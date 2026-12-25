@@ -21,7 +21,7 @@ internal sealed class Survey
     private static readonly Dictionary<string, string> Names = new()
     {
         ["city:landing"] = "The plane.", ["city:down"] = "Rope here.", ["city:roofs"] = "Over the roofs.", ["city:alleys"] = "No daylight here.", ["city:square"] = "The square.", ["city:arch"] = "The way in.",
-        ["walls:coming"] = "How they came.", ["walls:rebellion"] = "The slaves rose.", ["walls:wars"] = "What they lost.", ["walls:school"] = "The school.", ["petrol:smell"] = "Petrol, from here on.", ["petrol:room"] = "Our tins.", ["petrol:tower"] = "The tower.",
+        ["walls:coming"] = "How they came.", ["walls:rebellion"] = "The slaves rose.", ["walls:wars"] = "What they lost.", ["walls:school"] = "The school.", ["petrol:smell"] = "Petrol, from here on.", ["petrol:room"] = "Our tins.", ["petrol:tower"] = "The tower.", ["petrol:keepers"] = "Three sledges.",
         ["birds:bird"] = "The bird.", ["birds:vault"] = "Somebody sweeps here.", ["birds:tunnel"] = "Down.", ["birds:near"] = "I will not draw this.",
     };
     private readonly Dictionary<(int, int, int), (Vector3 At, Vector3 Normal, int Count)> _walls = []; private int _looked;

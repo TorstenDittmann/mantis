@@ -10,13 +10,13 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
 
     // The round tower is 200 feet wide and open to the sky. Its ramp winds up 60 feet to the ice.
     public static readonly Vector3 Tower = new(-26, 0, -110); public const float Round = 30.5f;
-    public override Beat[] Beats { get; } = [new("smell", new(0, 0, -18), 0, Smell, "petrol.smell"), new("room", new(-20, 0, -40), -MathF.PI / 2, Room, "petrol.room"), new("tower", new(-26, 0, -72), 0, Hall, "petrol.found")];
+    public override Beat[] Beats { get; } = [new("smell", new(0, 0, -18), 0, Smell, "petrol.smell"), new("room", new(-20, 0, -40), -MathF.PI / 2, Room, "petrol.room"), new("tower", new(-26, 0, -72), 0, Hall, RoundTower.Bare, Crew.Found), new("keepers", Yard + new Vector3(0, .05f, 0), MathF.PI / 2, Keepers, "petrol.found")];
     public override Place[] Places() { var tower = new RoundTower(); return [_camp = new(tower), tower, new Finds(new Finds.Left(Laid.Pockets, new(-23.7f, 0, -37.7f), -.6f)), new Papers(new Papers.Left(Paper.Way, CubeCamp.Sketch, .5f)), new Bottles([.. Enumerable.Range(0, 4).Select(i => ($"bottle-{i}", CubeCamp.Can + new Vector3(.52f + .10f * i, 0, .20f - .07f * i + .06f * (i % 2)))), .. Enumerable.Range(0, 2).Select(i => ($"more-{i}", RoundTower.Shelf(-.06f + .13f * i)))])]; }
     private CubeCamp _camp = null!; private Dweller? _home; private static Petrol Me(World w) => (Petrol)w.Chapter;
     /// <summary>The dog under the cloth and one of its keepers, by the light that falls into the tower.</summary>
     public override void Rehearse(World world)
     {
-        if (world.Beat.Name != "tower") return; world.Hero.Place(world, Tower + new Vector3(0, .1f, 12), 0); var at = Tower + new Vector3(0, .5f, 8);
+        if (world.Beat.Name is not ("tower" or "keepers")) return; world.Hero.Place(world, Tower + new Vector3(0, .1f, 12), 0); var at = Tower + new Vector3(0, .5f, 8);
         world.Bring(new Dog("rehearsed", world.Level.Floor(at))); ((OldOne)world.Bring(new OldOne("rehearsed-too", world.Level.Floor(at + new Vector3(2, 0, 0))))).Act("frozen");
     }
     public override void Set(World world)
@@ -26,7 +26,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         // The lamp still burns only if nobody was frightened away from it.
         if (world.Facts.Contains("petrol.fled")) _camp.Bright = 0;
     }
-    public override void Tick(World world) { _home?.Tick(world); Keep(world); if (world.Beat.Name != "tower" && world.Find<Person>("danforth") is { } he) he.Lit = world.Hero.Lit; }
+    public override void Tick(World world) { _home?.Tick(world); Keep(world); if (world.Beat.Name is not ("tower" or "keepers") && world.Find<Person>("danforth") is { } he) he.Lit = world.Hero.Lit; }
 
     // Danforth smells it first. The straight way is choked, and light falls out of the side passage, where nobody can have lit a lamp.
     private static IEnumerable<Func<bool>> Smell(World w)
@@ -50,6 +50,11 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 2.5f); w.Play("city", .4f); w.Aim("Follow the tracks", RoundTower.Bend); yield return w.Near(RoundTower.Bend, 3); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false; // There is daylight here, and the battery is precious.
         // The heap of stones has hidden them until now.
         w.Speak(Lines10.Sledges); w.Aim("Look at the sledges", Yard); yield return w.Near(Yard, 1.6f); w.Level.Add(new("tarpaulin", RoundTower.Stand(2) + new Vector3(.42f, .72f, -.38f), "Lift the tarpaulin", x => x.Know(RoundTower.Bare)) { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush(); w.Say("names", w.Hero.Eye, what: "gedney"); yield return () => w.Facts.Contains(Crew.Found);
+    }
+    // Whoever falls in this fight begins here again, beside the sledges and not at the gate.
+    private static IEnumerable<Func<bool>> Keepers(World w)
+    {
+        w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 1); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false;
         // What the hands do until they are here is up to the player: fill bottles, take the dynamite, or cover him again.
         w.Level.Add(new("cover", RoundTower.Stand(2) + new Vector3(-.5f, .8f, .5f), "Cover him again", x => { x.Facts.Remove(RoundTower.Bare); x.Know("petrol.covered"); }) { Hold = 1.4f, Grip = "pull", Reach = 2.8f });
         for (int i = 0; i < 2; i++) w.Level.Add(new($"more-{i}", RoundTower.Stand(1) + new Vector3(-.15f + i * .3f, 1.05f, .5f), "Fill a bottle from the can on the sledge", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
