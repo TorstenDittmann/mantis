@@ -96,7 +96,7 @@ internal sealed class Tempest : Place
             points[i * (n + 1) + j] = new(new(At(i), h / Tall, At(j)), normal, new(Math.Clamp(.45f + .5f * Aloft.Noise(h / 15, shape, i * .02f), 0, 1), Math.Clamp((normal.Y - .46f + hollow) * 2.8f, 0, 1), open, 1), new((At(i) + At(j)) * Broad, h)); if (i == n || j == n) continue;
             uint o = (uint)(i * (n + 1) + j), w = (uint)n + 1; if (MathF.Max(MathF.Max(high[i, j], high[i + 1, j]), MathF.Max(high[i, j + 1], high[i + 1, j + 1])) > -.05f) order.AddRange([o, o + 1, o + w + 1, o, o + w + 1, o + w]);
         }
-        return _looks[shape, level] = new(points, [.. order]) { Shading = Cliffs.Look() };
+        return _looks[shape, level] = new Mesh(points, [.. order]) { Shading = Cliffs.Look() }.Drawn();
     }
     // The snow that has settled behind a rock, out of the wind: a long tail with a sharp crest, bright toward the wind and dim on the other side. As a share of the
     // size of the rock, with the way of the wind along x.
