@@ -12,7 +12,7 @@ internal static class Forging
 
     public static Part[] Read(string weapon)
     {
-        using var file = typeof(Forging).Assembly.GetManifestResourceStream($"arms/{weapon}.arm") ?? throw new FileNotFoundException($"There is no weapon '{weapon}'."); using var read = new BinaryReader(new DeflateStream(file, CompressionMode.Decompress));
+        using var file = Stock.Open("arms", $"arms/{weapon}.arm") ?? throw new FileNotFoundException($"There is no weapon '{weapon}'."); using var read = new BinaryReader(new DeflateStream(file, CompressionMode.Decompress));
         Vector3 Three() => new(read.ReadSingle(), read.ReadSingle(), read.ReadSingle()); var parts = new Part[read.ReadByte()];
         for (int p = 0; p < parts.Length; p++)
         {

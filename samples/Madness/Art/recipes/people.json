@@ -140,6 +140,9 @@
     "people/bodies/reliefs.jpg": "CC0, Poly Haven fabrics and patterns by the Mantis authors"
   },
   "packs": {
+    "rucksack": [
+      "people_pack"
+    ],
     "man-broad": [
       "people_own_broad",
       "people_look_broad"

@@ -44,5 +44,14 @@ void unlit(inout Unlit u, SurfaceInput i) {
         // The disc.
         float px = length(fwidth(d)) * 28.; c += sunshine.rgb * 26. * smoothstep(.27 + px, .27 - px, angle) * hide * hide * seen;
     }
+    // Stars, when the sun has gone. Low over the land the air hides them.
+    if (starlit.x > 0. && d.y > .01) {
+        vec3 a = abs(d); vec2 at = a.y > max(a.x, a.z) ? d.xz / a.y : a.x > a.z ? d.yz / a.x + 7. : d.xy / a.z + 13.; float wide = max(length(fwidth(d)) * .55, 5e-4);
+        for (int k = 0; k < 2; k++) {
+            float grid = k == 0 ? 19. : 52.; vec2 q = at * grid + float(k) * 31., cell = floor(q); vec3 r = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+            float off = length(fract(q) - .2 - .6 * r.xy) / grid, much = pow(r.z, k == 0 ? 46. : 34.) * smoothstep(.22, .72, noise2(at * 2.3 + 11.) * .6 + noise2(at * 6.1) * .4), beat = 1. + .3 * sin(i.time * (2. + 5. * r.x) + r.y * 40.);
+            c += mix(vec3(.75, .86, 1.), vec3(1., .86, .68), r.x * r.x) * much * beat * starlit.x * (k == 0 ? 1.9 : .9) * exp(-off * off / (wide * wide)) * smoothstep(.02, .30, d.y) * seen;
+        }
+    }
     u.color = mix(land, c, seen); u.alpha = 1.;
 }

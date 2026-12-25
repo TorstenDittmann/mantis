@@ -17,6 +17,8 @@ internal class Elder() : Walk(Tall)
     protected override bool Treads => false;
     /// <summary>From 0 to 1, how hard it still is to move, as after a very long sleep.</summary>
     public float Weak { get; set; }
+    /// <summary>From 0 to 1, how far it lets its arms sink, when there is something to look at.</summary>
+    public float Sinks { get; set; }
     /// <summary>Where in the world its left hand holds something up by a ring, or null.</summary>
     public Vector3? Carries { get; protected set; }
     /// <summary>How many of the five eyes are closed, see <see cref="OwnBody.Shut"/>.</summary>
@@ -31,7 +33,9 @@ internal class Elder() : Walk(Tall)
 
     /// <summary>What there is to see while it waits, for whoever plays by himself.</summary>
     public Vector3? Regards { get; set; }
-    public override PlayerCommand Guide(World world) => Regards is { } at && Length((world.Hero.Feet - Crack.Way(-3, .9f)) with { Y = 0 }) < .7f ? Toward(world, at) with { MoveX = 0, MoveY = 0, Pressed = 0, Held = 0 } : base.Guide(world);
+    /// <summary>The same, from wherever it stands.</summary>
+    public Func<Vector3>? Gazes { get; set; }
+    public override PlayerCommand Guide(World world) => Gazes is { } gaze ? Toward(world, gaze()) with { MoveX = 0, MoveY = 0, Pressed = 0, Held = 0 } : Regards is { } at && Length((world.Hero.Feet - Crack.Way(-3, .9f)) with { Y = 0 }) < .7f ? Toward(world, at) with { MoveX = 0, MoveY = 0, Pressed = 0, Held = 0 } : base.Guide(world);
     public override void Begin(World world) { base.Begin(world); world.Hero.Lit = false; world.Hero.Crouched = false; }
     public override void End(World world) { base.End(world); Thrust = default; }
 
@@ -64,7 +68,7 @@ internal class Elder() : Walk(Tall)
 internal sealed class OwnBody
 {
     private readonly ElderPose _want = new(), _now = new(); private readonly Bone[] _bones = new Bone[Elderly.Bones], _before = new Bone[Elderly.Bones]; private SkinPose? _pose; private bool _started;
-    private float _pitch, _turned, _yaw, _fire, _touch, _hurt, _wings, _glow, _glowed, _high = Elder.Tall, _highed = Elder.Tall, _near = 1; private Vector3 _go, _spot; private readonly int[] _shut = [90, 210, 330, 150, 400];
+    private float _sinks, _pitch, _turned, _yaw, _fire, _touch, _hurt, _wings, _glow, _glowed, _high = Elder.Tall, _highed = Elder.Tall, _near = 1; private Vector3 _go, _spot; private readonly int[] _shut = [90, 210, 330, 150, 400];
     private readonly List<(Vector3 From, Vector3 To, int At)> _rays = []; private Vector3 _star, _starred;
     public float[] Lids { get; } = [1, 1, 1, 1, 1];
     /// <summary>How many of the five eyes are closed for good, one after the other. The picture in the middle goes with the last one.</summary>
@@ -98,7 +102,7 @@ internal sealed class OwnBody
         // The barrel stands behind and below the eyes, and leans with the way it goes.
         _want.Shift += new Vector3(_turned * .2f, _high - Elder.Tall - .16f - .30f * role.Aloft, .40f + .50f * role.Aloft + .45f * MathF.Max(0, -_pitch)); _want.Lean = Quaternion.Normalize(ElderMotion.Tilt(_go * .035f) * _want.Lean); _want.Stand(); for (int k = 0; k < 5; k++) { var o = Elderly.Out(Elderly.Way(k)); _want.Feet[k] = new(o * (.95f + .10f * MathF.Sin(time * (1.2f + hero.Speed) + k * 2.5f)) + new Vector3(0, 0, .40f), Vector3.UnitY, .05f * MathF.Max(0, MathF.Sin(time * (1.2f + hero.Speed) + k * 2.5f)) * Math.Min(1, hero.Speed)); }
         void Put(int arm, Vector3 at, Vector3 bow, float splay, float curl, float long_ = 1, float stir = 1) => _want.Arms[arm] = new(at, bow, splay, curl, long_, stir);
-        float slow = time * .55f, n = role.Weak * .16f;
+        float slow = time * .55f, n = role.Weak * .16f + .42f * (_sinks += (role.Sinks - _sinks) * .04f);
         Put(Right, View(.50f + .03f * MathF.Sin(slow), -.40f - n + .025f * MathF.Sin(slow * 1.3f), .62f), new(.16f, -.10f, 0), .30f + .06f * MathF.Sin(slow * .8f), .20f + .16f * MathF.Sin(slow * .9f)); Put(Left, View(-.52f + .03f * MathF.Sin(slow + 2), -.43f - n + .025f * MathF.Sin(slow * 1.1f + 1), .58f), new(-.16f, -.10f, 0), .34f + .06f * MathF.Sin(slow * .7f + 3), .24f + .16f * MathF.Sin(slow * .8f + 2));
         Put(Middle, View(.05f + .04f * MathF.Sin(slow * .7f + 4), -.66f - n, .60f), new(0, -.12f, -.05f), .26f, .35f + .1f * MathF.Sin(slow));
         bool armed = world.Arms.Now == Weapon.Disturber && role.Carries == null && role.Aloft < .5f, ready = armed && world.Arms.Rounds.In > 0; float aims = armed ? world.Arms.Aimed : 0, up = armed ? .55f + .45f * MathF.Max(aims, _fire) : 0;

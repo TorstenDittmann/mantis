@@ -44,4 +44,14 @@ void surface(inout Surface s, SurfaceInput i) {
     s.normal = normalize(n + lean * (1. - all_) + vec3(fall.g - .5, 0., fall.b - .5) * .7 * cover * near); s.occlusion = clamp(openness, 0., 1.) * mix(clamp(tone * 1.6, .4, 1.), 1., all_) * (1. - .6 * joint);
     // In the shade the snow below throws a cold light on whatever stands above it.
     s.emissive = stone * (1. - all_) * skylight.rgb * vec3(.80, .95, 1.15) * .80 * (.65 - .35 * n.y) * s.occlusion;
+    // The windows of the houses, for as long as an old lamp remembers them. They wake from the lamp outward, and go out from the far end of the city toward it.
+    if (starlit.y > 0. && kind < .7 && abs(n.y) < .5) {
+        // Near ones are the holes that are there. Far ones are smaller than what is drawn, so every house has a few of its own, never smaller than a point.
+        bool hole = kind > .3; vec2 at = vec2(dot(p.xz, normalize(vec2(-n.z, n.x) + 1e-5)) / 5.5, p.y / 4.7), room = floor(at); float home = hole ? mason(floor(p.xz / 7.) + floor(p.y / 5.) * 3.7) : mason(room + floor(n.xz * 3.) * 17.), far = hole ? 1. : smoothstep(90., 200., away);
+        if (!hole) { vec2 pix = max(fwidth(at), vec2(1e-4)), half_ = max(vec2(.13, .17), pix * .6), off = abs(fract(at) - vec2(.3 + .4 * fract(home * 91.), .45)); far *= smoothstep(half_.x + pix.x * .5, half_.x - pix.x * .5, off.x) * smoothstep(half_.y + pix.y * .5, half_.y - pix.y * .5, off.y) * min(1., .13 * .17 / (half_.x * half_.y) * 1.6); }
+        float share = hole ? starlit.w * 1.6 : starlit.w * .24, burns = step(home, share) * far * (1. - smoothstep(starlit.z * .8, starlit.z + 1., away * (.8 + .4 * fract(home * 37.))));
+        s.emissive += vec3(.50, 1., .66) * starlit.y * burns * (.35 + .65 * fract(home * 411.)) * (.88 + .12 * sin(i.time * (1.5 + 2. * fract(home * 53.)) + home * 900.)) * (hole ? 1.1 : 2.8);
+    }
+    // When the sun goes under, its last light climbs up the towers, and what it has left stays dark.
+    if (dusk.r > 0.) { float edge = 9. * (noise2(p.xz / 40.) - .5), above = smoothstep(-5., 13., i.position.y - dusk.w + edge); s.emissive += (s.baseColor + .03) * dusk.rgb * max(dot(s.normal, sunward.xyz), 0.) * above * s.occlusion; }
 }

@@ -23,7 +23,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     private static float Height(float x, float z)
     {
         float v = Lip - z, t = Math.Clamp((-147 - z) / 408, 0, 1), height = Sheet * (.45f * Smooth(-147, -555, z) + .55f * (1 - (1 - t) * (1 - t))), side = MathF.Max(0, MathF.Abs(x - 30) - 13); height += MathF.Min(14, .035f * side * side) * Smooth(-165, -200, z) * Smooth(-560, -520, z) + 1.5f * Bump(z, -310, 9) + 1.9f * Bump(z, -428, 10) + .5f * (Range.Noise(x / 9, z / 9) - .5f) * Smooth(0, 30, -z) * Smooth(-570, -540, z);
-        if (Inside(x, v, -70, 130, 0, 230)) height = Sheet + Floor; if (Inside(x, v, 36.5f, 43.5f, 97, 110)) height = Sheet + Floor - 9; return height;
+        if (Inside(x, v, -70, 130, 0, 230)) height = float.Lerp(Sheet + Floor, height, MathF.Max(MathF.Max(Smooth(-40, -70, x), Smooth(102, 130, x)), Smooth(200, 230, v))); if (Inside(x, v, 36.5f, 43.5f, 97, 110)) height = Sheet + Floor - 9; return height;
     }
 
     // Where the wind has swept the ice. On the banks the snow lies in one piece: at their foot, and high up on the side away from the wind.

@@ -3,6 +3,8 @@
 // Usage: dotnet run samples/Madness/Art/recipes.cs
 // A recipe may also name asset groups: "packs": { "c03": ["camp_"] } puts every asset whose name begins with camp_ into the group c03. The longest
 // beginning wins, and an asset without a group is always in memory. After `mantis prepare`, run it again with the word "packs" to sort the files.
+// "carry": { "casts": ["camp/casts/*.cast", "c03"] } puts these files of Art/ into Assets/casts as they are, in the group c03. The game reads them with Stock.Open.
+// This also happens with the word "packs", so run that again after a tool has made new ones.
 // "make": { "carvings/sheets.glb": "carvings/carve.cs" } names a file that a tool draws. It is drawn again whenever the tool has changed, and stays out of Git.
 // A shader with a line "//+ other.glsl" gets the lines of that file there, in a copy named x.generated.glsl. The recipe names the copy.
 #:property PublishAot=false
@@ -34,7 +36,7 @@ var whole = new JsonObject(); var ran = new HashSet<string>();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))
     foreach (var (section, value) in JsonNode.Parse(File.ReadAllText(file))!.AsObject().ToArray())
     {
-        if (section == "packs") continue; if (section == "make") { foreach (var (made, tool) in value!.AsObject()) Make(made, (string)tool!); continue; }
+        if (section is "packs" or "carry") continue; if (section == "make") { foreach (var (made, tool) in value!.AsObject()) Make(made, (string)tool!); continue; }
         if (value is not JsonObject entries) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}' must be an object.");
         var target = whole[section] as JsonObject; if (target == null) whole[section] = target = [];
         foreach (var (name, entry) in entries)
@@ -67,6 +69,13 @@ void Sort()
             foreach (string path in Texts(entry).SelectMany(path => Pictures(assets, path).Prepend(path))) if (File.Exists(Path.Combine(assets, path))) of[path] = !of.TryGetValue(path, out var other) || other == group ? group : null;
         }
     var groups = new JsonObject(of.Where(p => p.Value != null).GroupBy(p => p.Value!, p => p.Key).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => KeyValuePair.Create(g.Key, (JsonNode?)new JsonArray([.. g.Order(StringComparer.Ordinal).Select(p => JsonValue.Create(p))]))));
+    foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json"))
+        if (JsonNode.Parse(File.ReadAllText(file))!["carry"] is JsonObject carry) foreach (var (folder, what) in carry)
+        {
+            string into = Path.Combine(assets, folder); if (Directory.Exists(into)) Directory.Delete(into, true); Directory.CreateDirectory(into);
+            foreach (string one in Directory.GetFiles(Path.Combine(here, Path.GetDirectoryName((string)what![0]!)!), Path.GetFileName((string)what![0]!))) File.Copy(one, Path.Combine(into, Path.GetFileName(one)));
+            string group = (string)what![1]!; if (groups[group] is JsonArray list) list.Add(folder + "/"); else groups[group] = new JsonArray(folder + "/");
+        }
     string to = Path.Combine(assets, "packs.json"); if (groups.Count > 0) File.WriteAllText(to, new JsonObject { ["groups"] = groups }.ToJsonString()); else File.Delete(to);
 }
 // The pictures of a scene lie beside it and are named inside it.
