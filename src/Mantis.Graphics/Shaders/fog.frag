@@ -497,6 +497,11 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
         if (t >= dist) break;
         vec3 p = eye + ray * t;
         float u = angle * radius, seed = float(layer) * 13.7;
+        // The wind leans the sheet around the eye's height. Leaning it around the ground would twist it further with
+        // every unit that the eye is above it, until streaks lie flat as arcs.
+        float lean = (p.y - eye.y) * dot(WEATHER_WIND.xy, tangent);
+        // Where drops come straight at the eye, or leave it, the sheet turns over. Nothing is drawn in that direction.
+        float turn = (p.y - eye.y) * dot(WEATHER_WIND.xy, ray.xz) / (flatLength * radius);
         float seen = (1. - covered) * pow(max(clearing, 1e-6), min(t / limit, 1.));
         // Rain: one thin streak per cell. Cells widen with distance, and a whole number of them goes
         // around the cylinder so that the sheet has no seam.
@@ -504,7 +509,7 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
             const float fall = 9., height = 1.2, streak = .5;
             float around = floor(2. * pi * radius / (.09 + .02 * radius));
             float width = 2. * pi * radius / around;
-            float x = (u + p.y * dot(WEATHER_WIND.xy, tangent) / fall) / width;
+            float x = (u + lean / fall) / width;
             float column = mod(floor(x), around);
             float y = (p.y + fall * time) / height + hash21(vec2(column, seed + 5.3));
             vec2 cell = vec2(column, floor(y)) + seed;
@@ -516,7 +521,8 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
                 float along = (fract(y) - hash21(cell + 7.7) * (1. - streak / height)) * height / streak;
                 float a = max(1. - across, 0.) * clamp(5. * along * (1. - along), 0., 1.) * min(real / drawn, 1.);
                 // Sheets fade out before a surface behind them, so they leave no line on the ground.
-                a *= STREAK * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t);
+                a *= STREAK * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t)
+                    * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 0) <= .5)
                     glow += a * seen * dropLight(p, t, ray, l, time, tile, clouds, .6);
             }
@@ -524,14 +530,14 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
         // Snow: soft flakes a third of a unit apart that drift and sway as they fall.
         if (snow > 0. && layer < 4) {
             float fall = 1.4;
-            float x = u + p.y * dot(WEATHER_WIND.xy, tangent) / fall;
+            float x = u + lean / fall;
             float y = p.y + fall * time;
             vec2 cell = floor(vec2(x, y) / .35) + seed + 41.;
             if (hash21(cell) < snow) {
                 vec2 center = (floor(vec2(x, y) / .35) + .2 + .6 * vec2(hash21(cell + 1.3), hash21(cell + 9.1))) * .35;
                 center.x += .06 * sin(time * 1.7 + 6.28 * hash21(cell + 4.4));
                 float r = length(vec2(x, y) - center) / (.012 + .004 * radius);
-                float a = (1. - smoothstep(.5, 1., r)) * .85;
+                float a = (1. - smoothstep(.5, 1., r)) * .85 * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 1) <= .5) {
                     sum += a * (1. - covered) * .9 * dropLight(p, t, ray, l, time, tile, clouds, 1.);
                     covered += a * (1. - covered);

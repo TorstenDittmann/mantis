@@ -13,7 +13,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A stone yard with a back wall and a roof that shelters its left side. Frame fields: variant,
-// time in ticks, wind along X in units per second.
+// time in ticks, wind along X in units per second and how far the eye is lifted.
 internal static partial class Program
 {
     internal const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Rain = 5, Clear = 6, Snowfall = 7,
@@ -68,12 +68,13 @@ internal static partial class Program
     {
         int variant = f[0], ticks = f[1];
         float wind = f.Length > 2 ? f[2] : 0;
+        var lift = new Vector3(0, f.Length > 3 ? f[3] : 0, 0);
         var result = new Scene
         {
-            ViewProjection = Matrix4x4.CreateLookAt(Eye, Target, Vector3.UnitY)
+            ViewProjection = Matrix4x4.CreateLookAt(Eye + lift, Target + lift, Vector3.UnitY)
                 * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, .1f, 60),
             Lighting = new Lighting(Lighting.DirectionalShadow(new(0, 0, 0), ToSun, 24, 2048),
-                new(Eye, ticks / 60f), new(ToSun, 1), default, default),
+                new(Eye + lift, ticks / 60f), new(ToSun, 1), default, default),
             ClearColor = new(.2f, .25f, .3f, 1),
             Environment = new EnvironmentLighting(_sky ??= Bake()),
         };

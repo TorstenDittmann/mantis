@@ -62,6 +62,8 @@ public class LooseGeometryTests
                 Assert.Equal(terrain.Sample(32, (int)z), vertex.Position.Y);
             }
         Assert.True(edges > 30);
+        // The triangles between those vertices are folded flat for as long as the tile beyond is a coarse one. That is no mistake.
+        Assert.DoesNotContain(GeometryAudit.Inspect(scene, 800, 800).Issues, i => i.Code == "degenerateTriangle");
     }
 
     [Fact]
@@ -79,5 +81,39 @@ public class LooseGeometryTests
         float deepest = scene.Batches.TakeLast(geometry.Squares).SelectMany(b => b.Mesh.Vertices.Take(33 * 33)).Max(v => v.Color.X);
         Assert.True(deepest > .02f, $"{deepest}");
         Assert.Equal(loose.At(8, 8.1f).Pressed, deepest, .02f);
+    }
+
+    [Fact]
+    public void RenewingPartOfASquareGivesWhatReadingAllOfItGives()
+    {
+        var terrain = new Terrain(Dunes.Height);
+        terrain.Stream(default, 100);
+        var loose = new LooseGround(terrain, new LooseMaterial("mud") { Flow = .3f }, (_, _) => 1);
+        using var tiles = new TerrainGeometry(terrain, (_, _) => Vector4.One);
+        Vector4 Tint(Vector4 color, LooseSpot spot) => new(spot.Pressed, spot.Loosened, spot.Rise, 1);
+        using var kept = new LooseGeometry(loose, tiles, Tint);
+        loose.Dig(new(31, 15), 1, .4f);
+        for (int tick = 0; tick < 90; tick++)
+        {
+            // A wheel goes across the borders of squares and of a tile, and what it leaves flows on behind it.
+            var wheel = new Vector3(24 + tick * .15f, terrain.Height(24 + tick * .15f, 15.7f), 15.7f);
+            loose.Press(wheel, wheel + new Vector3(.15f, 0, 0), .3f, 9_000);
+            loose.Step();
+            // From high above in some of the pictures, so that coarse grids are kept as well.
+            float height = (tick / 10 % 3) switch { 0 => 6, 1 => 30, _ => 90 };
+            var one = Look(new(31, height, 15), new(31, 0, 15));
+            kept.AppendVisible(one, 800, 800);
+            if (tick % 3 != 0) continue;
+            using var fresh = new LooseGeometry(loose, tiles, Tint);
+            var two = Look(new(31, height, 15), new(31, 0, 15));
+            fresh.AppendVisible(two, 800, 800);
+            Assert.True(kept.Squares > 0);
+            Assert.Equal(fresh.Squares, kept.Squares);
+            var grids = one.Batches.TakeLast(kept.Squares).ToDictionary(Key, b => b.Mesh.Vertices);
+            foreach (var batch in two.Batches.TakeLast(fresh.Squares)) Assert.Equal(batch.Mesh.Vertices, grids[Key(batch)]);
+        }
+
+        static (Matrix4x4, float, float, float) Key(Batch batch) =>
+            (batch.Instances[0].Model, batch.Mesh.Vertices[0].Position.X, batch.Mesh.Vertices[0].Position.Z, batch.Mesh.Vertices[1].Position.X);
     }
 }

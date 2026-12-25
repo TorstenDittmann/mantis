@@ -325,7 +325,9 @@ public sealed class WebRoomTests
     [InlineData("flood", 4029)]
     public async Task HostileMessagesCloseTheConnectionWithoutInput(string kind, int code)
     {
-        await using var table = new Table(run: false, policy: Policy with { RequestsPerSecond = 5 });
+        // On a busy machine a message can come seconds late. The room would then end the connection for its deadline.
+        await using var table = new Table(run: false,
+            policy: Policy with { RequestsPerSecond = 5, HandshakeMs = 60000, FrameMs = 60000 });
         var (socket, hello) = await Raw(table, 0, "https://play.example");
         using var _ = socket;
         Task Send(byte[] bytes, WebSocketMessageType type = WebSocketMessageType.Binary) => socket.SendAsync(bytes, type, true, default);

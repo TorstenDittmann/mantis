@@ -16,6 +16,15 @@ Windows opens Vulkan first. Direct3D 12 has only run without a window, on an RTX
 
 Not seen on a device: Direct3D 12 in a window, Windows on Arm, Intel Macs, AMD graphics, Intel graphics through the desktop host, and any Linux machine.
 
+## Phones and tablets
+
+| | Needs | Seen working on a device | Checked in CI only |
+| --- | --- | --- | --- |
+| Android | Android 8 and Vulkan, on Arm64 | none | Emulator with Android 16, x64, on a software renderer |
+| iOS and iPadOS | iOS 15, on Arm64 | none | iPhone simulator on an Apple silicon runner |
+
+[mantis export](phones.md) builds the apps. No game has run on a real phone yet, so speed, heat, battery life and the size of the touch controls in a hand are unknown.
+
 ## Browser
 
 A web export needs WebAssembly, WebGPU and a secure page. These browsers turn WebGPU on by themselves, by the [list of the WebGPU group](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status) of October 2026:

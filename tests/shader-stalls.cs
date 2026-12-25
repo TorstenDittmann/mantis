@@ -159,10 +159,10 @@ using (var host = Open())
     });
 }
 
-// A live reflection that comes into view, something that moves in it, a seek and its end.
-using (var host = Open())
+// A live reflection or the mirror of a floor that comes into view, something that moves in it, a seek and its end.
+foreach (var puddle in new[] { new LiveReflection(new(0, 1.5f, -2), new(4, 4, 4), size: 32), LiveReflection.Floor(new(0, 0, -2), new(4, .05f, 4), size: 256) })
 {
-    var puddle = new LiveReflection(new(0, 1.5f, -2), new(4, 4, 4), size: 32);
+    using var host = Open();
     var sky = EnvironmentMap.Bake(2, 1, [new(.4f, .5f, .6f), new(.2f, .2f, .2f)], 8, 4);
     Scene Wet(bool live, float x)
     {
@@ -174,7 +174,7 @@ using (var host = Open())
     host.Prepare(Wet(true, 0));
     host.BuildPrepared(wait: true);
     host.Draw(menu);
-    Quiet(host, "A live reflection that starts and ends", () =>
+    Quiet(host, $"A {(puddle.IsFloor ? "mirror" : "live reflection")} that starts and ends", () =>
     {
         foreach (bool live in new[] { false, true, false, true })
         {
@@ -183,7 +183,7 @@ using (var host = Open())
         }
         host.ResetHistory();
         host.Draw(Wet(true, 0));
-        Expect(host.LiveReflectionFaces == (6, 6), $"A seek drew {host.LiveReflectionFaces}.");
+        Expect(host.LiveReflectionFaces == (puddle.IsFloor ? (1, 1) : (6, 6)), $"A seek drew {host.LiveReflectionFaces}.");
     });
 }
 

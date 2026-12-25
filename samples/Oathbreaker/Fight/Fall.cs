@@ -96,11 +96,13 @@ internal sealed class Fall
         // The bind pose at the size and with the limbs of this kind.
         var at = new Vector3[Rig.Count]; for (int i = 0; i < bones.Length; i++) { var offset = (i == Rig.Hips ? Rig.At(Rig.Hips) + Vector3.UnitY * ((kind.Legs - 1) * (Rig.Thigh + Rig.Shin)) : bones[i].Translation) * s; bones[i] = bones[i] with { Translation = offset, Rotation = Quaternion.Identity }; at[i] = offset + (bones[i].Parent < 0 ? default : at[bones[i].Parent]); }
         Vector3 V(float x, float y, float z) => new Vector3(x, y, z) * s;
+        // A breastplate keeps the arms farther from the body than cloth does.
+        float shell = kind.Plated ? .025f : 0, inward = kind.Plated ? 1.3f : 1.5f;
         var parts = new List<RagdollPart>
         {
             new("hips", RigidShape.Box(V(.150f, .095f, .110f), at[Rig.Hips] + V(0, .01f, 0))),
-            new("belly", RigidShape.Box(V(.135f, .085f, .105f), at[Rig.Belly] + V(0, .02f, 0))) { Swing = .30f, Twist = .30f },
-            new("chest", RigidShape.Box(V(.170f, .125f, .130f), at[Rig.Chest] + V(0, .08f, .005f))) { Swing = .30f, Twist = .30f },
+            new("belly", RigidShape.Box(V(.135f + shell, .085f, .105f + shell), at[Rig.Belly] + V(0, .02f, 0))) { Swing = .30f, Twist = .30f },
+            new("chest", RigidShape.Box(V(.170f, .125f, .130f + shell), at[Rig.Chest] + V(0, .08f, .005f))) { Swing = .30f, Twist = .30f },
             new("head", RigidShape.Sphere(.125f * s, at[Rig.Head] + V(0, .09f, .01f))) { Swing = .60f, Twist = .8f },
         };
         foreach (var (side, x, arm, thigh) in new[] { ("L", 1f, Rig.ArmL, Rig.ThighL), ("R", -1f, Rig.ArmR, Rig.ThighR) })
@@ -108,7 +110,7 @@ internal sealed class Fall
             parts.Add(RagdollPart.Limb($"thigh.{side}", at[thigh], at[thigh + 1] + V(0, .02f, 0), .075f * s, .078f * s) with { Swing = .88f, Twist = .4f, Cone = new(.20f * x, -.84f, .50f) });
             parts.Add(RagdollPart.Limb($"shin.{side}", at[thigh + 1], at[thigh + 2] + V(0, .02f, 0), .056f * s, .060f * s) with { Axis = Vector3.UnitX, Lower = 0, Upper = 2.3f });
             parts.Add(new($"foot.{side}", RigidShape.Box(V(.050f, .045f, .125f), at[thigh + 2] + V(0, -.045f, .045f))) { Swing = .5f, Twist = .25f, Along = -Vector3.UnitY });
-            parts.Add(RagdollPart.Limb($"arm.{side}", at[arm], at[arm + 1] + V(0, .02f, 0), .056f * s, .058f * s) with { Swing = 1.5f, Twist = .9f, Along = -Vector3.UnitY, Cone = new(.75f * x, -.40f, .55f) });
+            parts.Add(RagdollPart.Limb($"arm.{side}", at[arm], at[arm + 1] + V(0, .02f, 0), .056f * s, .058f * s) with { Swing = inward, Twist = .9f, Along = -Vector3.UnitY, Cone = new(kind.Plated ? 1.05f * x : .75f * x, -.40f, .55f) });
             // The hand and the shield belong to the forearm.
             var fore = RagdollPart.Limb($"forearm.{side}", at[arm + 1], at[arm + 2] + V(0, -.10f, 0), .042f * s, .044f * s) with { Axis = Vector3.UnitX, Lower = -2.3f, Upper = 0 };
             if (x > 0 && !kind.Paired) fore = fore with { Shapes = [.. fore.Shapes, RigidShape.Box(V(.24f, .30f, .016f), at[Rig.Shield] + V(0, -.02f, .115f), density: .6f)] };

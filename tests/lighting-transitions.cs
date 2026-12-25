@@ -100,6 +100,7 @@ Scene Shot(int shot, bool rich)
     next.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]));
     return next;
 }
+Batch stage = new(mesh, [new(Matrix4x4.Identity, Vector4.One)]);
 var plain = new byte[2][];
 for (int rich = 0; rich < 2; rich++)
     using (var cold = new NativeHost(128, 128, true, "Mirror", "standard")) plain[rich] = cold.Read(Shot(0, rich == 1)).ToArray();
@@ -139,3 +140,27 @@ foreach (bool rich in new[] { false, true, false })
 if (order.SpecializedPipelines != programs || order.BuiltPipelines.Count != built)
     throw new Exception("The prepared programs do not cover both looks: " + string.Join(", ", order.BuiltPipelines.Skip(built).Select(b => b.Name)));
 Console.WriteLine($"A plain look before a rich one kept {both} pipelines.");
+
+// Reflections come on while the game plays and something moves. Later nothing does, and no program may be missing then.
+var walk = new DynamicInstances(1);
+var walker = new Mesh(mesh.Vertices, mesh.Indices) { Material = mesh.Material };
+Scene Stage(int tick, bool rich, bool moves)
+{
+    var next = Shot(0, rich);
+    next.SunShadows = next.SunShadows! with { ReuseTiles = true, ContactLength = .3f };
+    // The same array in each frame, which makes this caster a static one.
+    next.Batches[0] = stage;
+    if (!moves) return next;
+    walk[0] = new(Matrix4x4.CreateTranslation(0, 0, .01f * tick), Vector4.One);
+    next.Batches.Add(walk.Bind(walker));
+    return next;
+}
+using var late = new NativeHost(128, 128, true, "Reflections during play", "standard");
+for (int tick = 1; tick <= 3; tick++) late.Read(Stage(tick, false, true));
+late.Prepare(Stage(4, true, true));
+late.BuildPrepared(wait: true);
+int ready = late.BuiltPipelines.Count;
+for (int tick = 5; tick <= 12; tick++) late.Read(Stage(tick, true, tick < 8));
+if (late.BuiltPipelines.Count != ready)
+    throw new Exception("Built during play: " + string.Join(", ", late.BuiltPipelines.Skip(ready).Select(b => b.Name)));
+Console.WriteLine($"Reflections that came on during play needed none but the {ready} prepared pipelines.");
