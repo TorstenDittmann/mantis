@@ -208,6 +208,8 @@ internal sealed partial class Likeness
         var model = _model = Of(name); Full = Bathers.ContainsKey(name) ? Rig($"folk_{model.Made}_head") : model.Heads[0].Value; /* who sits in the bath has no dry head near by */ _rest = Full.Bones[Full.FindBone("neck")].Translation; _shape = new float[Full.Morphs.Count];
     }
 
+    /// <summary>Makes only the head, from close by and from afar.</summary>
+    public static void Faces(string name) { _ = new Likeness(name); for (int level = 0; level < 3; level++) _ = Of(name).Heads[level].Value; }
     /// <summary>Everything that a picture of somebody needs in this dress, from far to near, one piece after the other. Any thread may make it. See <see cref="People.Ahead"/>.</summary>
     public static IEnumerable<Action> Ahead(string name, Kind dressed, bool sits)
     {
