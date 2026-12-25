@@ -161,13 +161,16 @@ internal sealed class Halls : Place
     // Behind the joints it is dark, whatever stands or shines behind a wall.
     private static Batch Behind(Room room)
     {
-        const float In = .075f; var points = new List<Vertex>(); var order = new List<uint>(); int n = room.Floor.Length; var up = new Vector3(0, room.High + In, 0); var foot = Inset(room.Floor, -In);
+        // The slabs of the roof are large and hang crooked, so there it stays further away.
+        const float In = .075f, Over = .32f; var points = new List<Vertex>(); var order = new List<uint>(); int n = room.Floor.Length; var foot = Inset(room.Floor, -In);
+        // Below stairs and above them it follows the slope, or it would come through the slabs at one end.
+        var n0 = Vector3.Normalize(Vector3.Cross(room.Floor[1] - room.Floor[0], room.Floor[^1] - room.Floor[0])); float steep = 1 / MathF.Abs(n0.Y); for (int i = 0; i < n; i++) foot[i].Y = room.Floor[0].Y - (n0.X * (foot[i].X - room.Floor[0].X) + n0.Z * (foot[i].Z - room.Floor[0].Z)) / n0.Y;
         void Lay(Vector3 out_, params ReadOnlySpan<Vector3> corners) { uint first = (uint)points.Count; bool seen = Vector3.Dot(Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]), out_) > 0; foreach (var p in corners) points.Add(new(p, out_, new(.004f, .004f, .004f, 1), new(p.X + p.Z, p.Y))); for (uint i = 1; i + 1 < corners.Length; i++) order.AddRange(seen ? [first, first + i, first + i + 1] : [first, first + i + 1, first + i]); }
         for (int wall = 0; wall < n; wall++)
         {
-            var face = room.Wall(wall); float length = room.Length(wall); foreach (var piece in Pieces(room, wall, 0, room.High)) Lay(face.Out, [.. piece.Select(p => face.Point(new(p.X < .01f ? -In : p.X > length - .01f ? length + In : p.X, p.Y > room.High - .01f ? p.Y + In : p.Y < .01f ? -In : p.Y), -In))]);
+            var face = room.Wall(wall); float length = room.Length(wall); foreach (var piece in Pieces(room, wall, 0, room.High)) Lay(face.Out, [.. piece.Select(p => face.Point(new(p.X < .01f ? -In : p.X > length - .01f ? length + In : p.X, p.Y > room.High - .01f ? p.Y + Over * steep : p.Y < .01f ? -In : p.Y), -In))]);
         }
-        if (!room.Floorless) Lay(Vector3.UnitY, [.. foot.Reverse().Select(p => p - new Vector3(0, In, 0))]); if (room.Roofed) Lay(-Vector3.UnitY, [.. foot.Select(p => p + up)]);
+        if (!room.Floorless) Lay(Vector3.UnitY, [.. foot.Reverse().Select(p => p - new Vector3(0, In * steep, 0))]); if (room.Roofed) Lay(-Vector3.UnitY, [.. foot.Select(p => p + new Vector3(0, room.High + Over * steep, 0))]);
         return Still(new([.. points], [.. order]) { Shading = DeepFinish.Stone(default, 0) }, "joints");
     }
 
