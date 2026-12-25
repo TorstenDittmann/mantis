@@ -42,6 +42,7 @@ internal static class Driftwood
     /// <summary>At night she sleeps in her house, and the bed is no longer free.</summary>
     private static bool Asleep(ProjectGame w) => w.Hour is > 22.3f or < 5.4f;
     private static Vector3 Feet(ProjectGame w) => Asleep(w) ? In(-1.18f, .62f, -1.2f) : Day(w) ? W(Works_.At.X, Works_.At.Z) : W(Rests.At.X, Rests.At.Z);
+    internal static Vector3? Voice(ProjectGame w, string text) => (text.Contains("says the woman") || text.Contains(" she says")) && !Asleep(w) && By(w, Middle.Value, 40) ? Feet(w) + new Vector3(0, Day(w) ? 1.4f : .80f, 0) : null;
     /// <summary>What she decided is seen only by whoever comes back.</summary>
     public static void Tick(ProjectGame w) { if (w.Tick % 60 == 0 && End(w) is "fire" or "door" && !By(w, Middle.Value, 95)) w.Facts["shore.end"] = End(w) == "fire" ? "burnt" : "hung"; }
 
