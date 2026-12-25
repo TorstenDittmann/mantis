@@ -15,14 +15,18 @@
 #:include Folks.cs
 #:include Seasons.cs
 #:include Music.cs
+#:include Said.cs
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 string here = Path.GetDirectoryName(Here())!, folder = Path.Combine(here, "made"); if (args.Length == 0) { Console.Error.WriteLine("Name the folder with the recordings."); return 1; }
-Tapes.Folder = args[0]; var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); Folks.Make(book); Seasons.Make(book); Music.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+Tapes.Folder = args[0];
+// forge.cs FOLDER voices TAKES: only what people say, from the takes that were chosen in voices/.
+if (args.Length > 2 && args[1] == "voices") { Directory.CreateDirectory(Path.Combine(here, "said")); var said = new Book(Path.Combine(here, "said"), []); Said.Make(said, args[2], Path.Combine(here, "voices", "script.json")); said.Run(); args = [args[0], "voices"]; }
+var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); Folks.Make(book); Seasons.Make(book); Music.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 if (args.Length == 1) foreach (string old in Directory.GetFiles(folder, "*.ogg")) if (!book.Lines.ContainsKey(Path.GetFileNameWithoutExtension(old))) File.Delete(old);
-var sounds = new JsonObject(); foreach (string file in new[] { "ogg", "made" }.SelectMany(f => Directory.GetFiles(Path.Combine(here, f), "*.ogg")).OrderBy(Path.GetFileName, StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = $"sound/{Path.GetFileName(Path.GetDirectoryName(file))}/{Path.GetFileName(file)}";
+var sounds = new JsonObject(); foreach (string file in new[] { "ogg", "made", "said" }.Where(f => Directory.Exists(Path.Combine(here, f))).SelectMany(f => Directory.GetFiles(Path.Combine(here, f), "*.ogg")).OrderBy(Path.GetFileName, StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = $"sound/{Path.GetFileName(Path.GetDirectoryName(file))}/{Path.GetFileName(file)}";
 File.WriteAllText(Path.Combine(here, "..", "recipes", "sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(plain) + "\n");
 string list = Path.Combine(here, "sources.json"); var known = args.Length > 1 && File.Exists(list) ? JsonNode.Parse(File.ReadAllText(list))!.AsObject() : [];
 foreach (int id in Tapes.Used.Keys) known[$"{id}"] = JsonNode.Parse(File.ReadAllText(Path.Combine(args[0], $"{id}.json")));
