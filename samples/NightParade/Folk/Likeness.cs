@@ -288,7 +288,7 @@ internal sealed class Likeness
     /// <summary>How far a cloth has slipped from the neck, from 0 to 1.</summary>
     public float Slip { get; set; }
     // It opens, sinks together and lies on the collar, lower in front than behind.
-    private Matrix4x4 Loose() { var m = _loose ??= Files.Rig($"folk_{_model.Made}_hair").Parts.First(p => p.Name == "scarf").Mesh.Vertices is var v ? new Vector3(v.Average(a => a.Position.X), v.Average(a => a.Position.Y), v.Average(a => a.Position.Z)) : default; float s = Slip; return Matrix4x4.CreateTranslation(-m) * Matrix4x4.CreateScale(1 + .30f * s, 1 - .32f * s, 1 + .30f * s) * Matrix4x4.CreateRotationX(.20f * s) * Matrix4x4.CreateTranslation(m + new Vector3(0, -.046f * s, .010f * s)); }
+    private Matrix4x4 Loose() { var m = _loose ??= Files.Rig($"folk_{_model.Made}_hair").Parts.First(p => p.Name == "scarf").Mesh.Vertices is var v ? new Vector3(v.Average(a => a.Position.X), v.Average(a => a.Position.Y), v.Average(a => a.Position.Z)) : default; float s = Slip; return Matrix4x4.CreateTranslation(-m) * Matrix4x4.CreateScale(1 + .30f * s, 1 - .25f * s, 1 + .30f * s) * Matrix4x4.CreateRotationX(.20f * s) * Matrix4x4.CreateTranslation(m + new Vector3(0, -.031f * s, .010f * s)); }
     private Vector3? _loose;
 
     public void Draw(Canvas canvas, in Matrix4x4 place) => Draw(canvas, place, default);
