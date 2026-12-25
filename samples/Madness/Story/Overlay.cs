@@ -88,7 +88,7 @@ internal sealed class Overlay
     public static string Key(string action, bool pad) => (action, pad) switch
     {
         ("interact", false) => "F", ("interact", true) => "Y", ("move", false) => "W A S D", ("move", true) => "left stick", ("look", false) => "mouse", ("look", true) => "right stick", ("fire", false) => "left button", ("fire", true) => "RT", ("aim", false) => "right button", ("aim", true) => "LT",
-        ("jump", false) => "Space", ("jump", true) => "A", ("sprint", false) => "Shift", ("sprint", true) => "L3", ("crouch", false) => "C", ("crouch", true) => "B", ("reload", false) => "R", ("reload", true) => "X", ("use", false) => "V", ("use", true) => "up", ("prone", false) => "X", ("prone", true) => "down", _ => action,
+        ("jump", false) => "Space", ("jump", true) => "A", ("sprint", false) => "Shift", ("sprint", true) => "L3", ("crouch", false) => "C", ("crouch", true) => "B", ("more", false) => "Shift", ("more", true) => "RT", ("less", false) => "C", ("less", true) => "LT", ("back", false) => "S", ("back", true) => "stick back", ("forward", false) => "W", ("forward", true) => "stick forward", ("lean", false) => "A D", ("lean", true) => "left stick", ("reload", false) => "R", ("reload", true) => "X", ("use", false) => "V", ("use", true) => "up", ("prone", false) => "X", ("prone", true) => "down", _ => action,
     };
 
     // A torn leaf of any size: its corners stay as they are and the middle stretches.
