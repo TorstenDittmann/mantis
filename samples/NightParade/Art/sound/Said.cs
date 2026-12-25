@@ -15,8 +15,8 @@ static class Said
             book.Said("say_x" + id, d =>
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + gap).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + gap);
-                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), _ => x }; return new Stereo(x, x);
-            }, who is "kappa" or "ape" ? -17 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
+                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), "drowned" => Borrowed(x, d), _ => x }; return new Stereo(x, x);
+            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
         }
     }
 
@@ -25,6 +25,15 @@ static class Said
     {
         x = x.High(85); double floor = x.Loudest(.08) * .03; int step = Dsp.Rate / 100; double Level(int i) { double s = 0; for (int k = i; k < Min(x.Length, i + step); k++) s += x[k] * x[k]; return Sqrt(s / step); }
         int a = 0, b = x.Length - step; while (a < b && Level(a) < floor) a += step; while (b > a && Level(b) < floor) b -= step; return x[Max(0, a - 3 * step)..Min(x.Length, b + 12 * step)].Fade(.01, .08);
+    }
+
+    /// <summary>The voice of a girl, used by something that lives in water: a little too high, not quite steady, and what it comes out of is full.</summary>
+    private static double[] Borrowed(double[] x, Dice d)
+    {
+        x = x.Speed(1.11); double p = 0, e = 0; var dry = (double[])x.Clone(); for (int i = 0; i < x.Length; i++) { p += Tau * (31 + 9 * Sin(Tau * 2.1 * i / Dsp.Rate)) / Dsp.Rate; x[i] *= .86 + .14 * Sin(p); }
+        var pond = Tapes.Mono(213566, 2 + d.Between(0, 3), x.Length / (double)Dsp.Rate + .1).High(250).Low(3400).Even(); for (int i = 0; i < x.Length; i++) { e += (Abs(dry[i]) - e) * (Abs(dry[i]) > e ? .004 : .0002); if (i < pond.Length) x[i] += pond[i] * e * .8; }
+        // Over the water it comes back once from the mill.
+        x = x.Bell(700, 1, 3).High(220).Low(5600); return Dsp.New((double)x.Length / Dsp.Rate + .7).Mix(x).Mix(((double[])x.Clone()).Low(1500), .24, .12);
     }
 
     /// <summary>Called out of a door over wet fields: the air has taken the bottom and the top, and the houses on both sides of the street answer.</summary>

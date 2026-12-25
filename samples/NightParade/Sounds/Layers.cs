@@ -112,7 +112,7 @@ internal static class Layers
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
         On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", .6f, 1.5f, 14));
         On("whistle", new Layer("whistle", .6f) { Close = true }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
-        On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26)); On("cup-break", new Layer("cup_break", .95f, 2.5f, 40) { Priority = 4, Vary = .02f }); On("tray", new Layer("tray", .75f, 2.2f, 26));
+        On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26)); On("claws", new Layer("claws", .75f, 1.6f, 22) { Vary = .05f }); On("claws-bark", new Layer("claws_bark", .85f, 3, 45) { Vary = .06f, Dull = 3000 }); On("cup-break", new Layer("cup_break", .95f, 2.5f, 40) { Priority = 4, Vary = .02f }); On("tray", new Layer("tray", .75f, 2.2f, 26));
 
         // ---- The night, see Night
         // The red forest by day. See Day.
