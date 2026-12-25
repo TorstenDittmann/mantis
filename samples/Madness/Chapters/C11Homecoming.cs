@@ -16,6 +16,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     // In the city they come down where Dyer will fight two days later, with the measures of chapter 8. Below it is the way of chapter 12.
     private static Vector3 City(float x, float v, float y = -14) => new(x, -60 + y, -576 - v);
     private static readonly Vector3 Row = Plan.Specimen(5), Square = City(40, 122), Arch = City(50, 163), Stone = new(-2.7f, -3.5f, -24.4f), Vault = BlindBirds.Vault, Mouth = BlindBirds.Mouth, Cave = BlindBirds.Polished;
+    // Clear ice that the men have stood on end against the wind, behind the graves.
+    private static readonly Vector3 Slab = new(-47.8f, 0, -50.6f), SlabWay = Vector3.Normalize(new(.18f, 0, 1));
     public override Beat[] Beats { get; } =
     [
         new("wake", Row, 2.2f, Wake, "home.awake"), new("dogs", new(-25, 0, -23), 2.2f, Dogs, "home.dogs"), new("lamps", new(-20, 0, -27), 1.8f, Lamps, "home.lamps"), new("learn", new(-20, 0, -22), 1.6f, Learned, "home.learned"), new("flight", new(-37, 0, -30), -.6f, Flight, "home.flown"),
@@ -25,7 +27,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     {
         "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
         "deep" => [new DeepWay(), new Crack(), new Fresh(1), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
-        _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new Menagerie("oldone", "dog")],
+        _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new IceMirror(Slab, SlabWay), new Menagerie("oldone", "dog")],
     };
 
     public override void Set(World world)
@@ -122,7 +124,10 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         }
         for (int i = 0; i < 6; i++) graves.High[i] = graves.Star[i] = 1; yield return w.After(1.5f);
         // Home.
-        for (int i = 0; i < 3; i++) Kin(w, i).Act("listen"); w.Level.Add(new("rise", w.Level.On(-47, -46) + new Vector3(0, 1.6f, 0), "Open your wings") { Hold = .5f, Reach = 5, Grip = "touch" }); w.Aim("Go home, over the mountains", handle: "rise"); yield return w.Done("rise"); w.Speak(Lines11.Flight); w.Play("wonder", .7f);
+        for (int i = 0; i < 3; i++) Kin(w, i).Act("listen");
+        // Once in the night it sees what the men saw. It takes a moment to know who that is.
+        var slab = w.Level.On(Slab.X, Slab.Z); var image = (Reflected)w.Bring(new Reflected("image", slab, SlabWay)); var before = slab + Exact.Scale(SlabWay, 3); w.Rest(); yield return w.Hush(); w.Aim("Go home, over the mountains", before); yield return w.Near(before, 1.2f);
+        if (w.Role is Elder sees) (sees.Regards, sees.Sinks) = (slab + new Vector3(0, 2.0f, 0), 1); w.Speak(Lines11.Image); w.Rest(); yield return w.Hush(); if (w.Role is Elder rises) (rises.Regards, rises.Sinks) = (null, .6f); w.Level.Add(new("rise", slab + Exact.Scale(SlabWay, 1.5f) + new Vector3(0, 2.15f, 0), "Open your wings") { Hold = .5f, Reach = 6, Grip = "touch" }); w.Aim("Go home, over the mountains", handle: "rise"); yield return w.Done("rise"); w.Say("wings", w.Hero.Eye, Vector3.UnitY, 1, "hero"); image.Opens = true; w.Rest(); yield return w.After(2.6f); w.Beings.Remove(image); w.Speak(Lines11.Flight); w.Play("wonder", .7f);
         var from = w.Hero.Feet; Vector3 P(float x, float z, float up) => w.Level.On(x, z) + new Vector3(0, up, 0); var wings = new Homeward([from + new Vector3(0, Elder.Tall + .4f, 0), P(-20, -74, 13), P(26, -44, 24), P(30, 14, 34), P(-18, 34, 42), P(-66, 0, 46), P(-88, -80, 50), P(-108, -170, 60), P(-130, -260, 78), P(-152, -330, 96), P(-160, -372, 110)], (x, z) => w.Level.On(x, z).Y); w.Be(wings, cut: false); w.Aim("Fly home, over the mountains", P(-160, -372, 100)); int t = 0; bool white = false;
         yield return Until(() => wings.Passed >= 9 || t > 60 * 90, () => { t++; Along(w, wings, 3); if (!white && wings.Passed >= 7) { white = true; w.Blow(w.Coming with { Snow = .34f, Drift = 1, Mist = 1, Cloud = .5f, Wind = new(26, 10) }, 6); } }); w.Rest();
     }
