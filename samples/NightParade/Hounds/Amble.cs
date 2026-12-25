@@ -43,6 +43,8 @@ internal sealed class Amble(ProjectGame game)
             foreach (var (name, x, z, room) in Island.Finds.Spots)
             {
                 var at = new Vector3(x, 0, z); float far = Far(h.Feet, at); if (far > Scent || shown.Contains(name)) continue;
+                // What it can't reach from here it keeps to itself, until you come from another side.
+                if (far >= room + 4) { if (Far(feet, _vain) < 5) continue; if (Reaches(feet, at, room, [])) _by = []; else if (Ways.TryGetValue(name, out var by) && Reaches(feet, at, room, by)) _by = by; else { _vain = feet; continue; } }
                 game.Facts["dog.finds"] = shown == "" ? name : shown + "," + name; if (far < room + 4) return null;
                 (_find, _what, _to, _room, _since) = (name, Ground.On(at), feet, room, 0); Smells = false; game.Cue("sniff", feet, .8f); break;
             }
@@ -62,7 +64,23 @@ internal sealed class Amble(ProjectGame game)
         if (Far(h.Feet, feet) < 4 && _since > 30) { if (left < _room + 3) { Forget(); return null; } Step(feet); }
         return (feet, 0);
     }
-    private void Step(Vector3 feet) { (Act, _since) = ("track", 0); _to = Ground.On(feet + Scale(Unit(Flat(_what - feet)), MathF.Min(MathF.Max(Leg, Far(feet, _what) * .3f), MathF.Max(.6f, Far(feet, _what) - _room)))); }
+    /// <summary>Where the straight way ends at a bank: the points it goes by instead, along the crest of the hill.</summary>
+    private static readonly Dictionary<string, Vector3[]> Ways = new() { ["giant"] = [new(-34, 0, -289), new(-20, 0, -286), new(-5, 0, -283)] };
+    private Vector3[] _by = []; private Vector3 _vain = new(1e6f, 0, 0);
+    private static bool Reaches(Vector3 feet, Vector3 what, float room, Vector3[] by)
+    {
+        for (int k = 0; k < 700 && Far(feet, what) > room + 1; k++) { var was = feet; feet = Ground.On(Ground.Walk(feet, Scale(Unit(Flat(Aim(feet, what, by) - feet)), .1f), .3f)); if (k % 20 == 19 && Far(was, feet) < .02f) return false; }
+        return Far(feet, what) <= room + 1;
+    }
+    private static Vector3 Aim(Vector3 feet, Vector3 what, Vector3[] by)
+    {
+        if (by.Length == 0) return what;
+        // From the nearest point on, and past those that it has behind it.
+        int i = 0; for (int k = 1; k < by.Length; k++) if (Far(feet, by[k]) < Far(feet, by[i])) i = k;
+        while (i < by.Length && (Far(feet, by[i]) < 1.5f || Far(feet, what) < Far(by[i], what))) i++;
+        return i < by.Length ? by[i] : what;
+    }
+    private void Step(Vector3 feet) { (Act, _since) = ("track", 0); var aim = Aim(feet, _what, _by); _to = Ground.On(feet + Scale(Unit(Flat(aim - feet)), MathF.Min(MathF.Max(Leg, Far(feet, _what) * .3f), MathF.Max(.6f, Far(feet, aim) - (aim == _what ? _room : 0))))); }
     private void Forget() { (_find, Act) = (null, null); _left = 200; }
 
     public (Vector3 Goal, float Want) Tick(Vector3 feet, float pace)
