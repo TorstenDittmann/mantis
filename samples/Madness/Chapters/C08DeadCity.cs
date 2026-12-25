@@ -36,7 +36,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     public override string[] Packs => ["c08", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), Matter.Pack("clearice")];
     public override Beat[] Beats { get; } =
     [
-        new("landing", new(Ski.X + 3, 0, Ski.Y + 6), 0, Landing, "city.rampart"),
+        new("landing", new(Ski.X + 16, 0, Ski.Y - 2.6f), .08f, Landing, "city.rampart"),
         new("down", new(30, 0, -100), 0, Down, "city.down"),
         new("roofs", Roofs, 0, Over, "city.roofs"),
         new("alleys", Foot, 0, Alleys, "city.rope"),
@@ -118,7 +118,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     public override void Set(World world)
     {
         (_third, _spare, _wiped, _still) = (null, null, false, null);         world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Axe, 0); foreach (var item in Load) if (world.Facts.Contains("city.took." + item.Id)) item.Give(world); world.Needs.Paper = 40;
-        world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, 1, .4f)))).Follow(() => world.Hero.Feet, 2.6f);
+        world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + (world.Beat.Name == "landing" ? new Vector3(-1.4f, 1, -5.6f) : new Vector3(1.4f, 1, .4f))))).Follow(() => world.Hero.Feet, 2.6f);
     }
 
     // The track of somebody who walks beside the player, only where the player does not look, and the standing stone that is none.
@@ -137,14 +137,15 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
 
     private static IEnumerable<Func<bool>> Landing(World w)
     {
-        w.Play("city", .7f); w.Speak(Lines08.Landed); int took = Load.Count(i => w.Facts.Contains("city.took." + i.Id)); var spots = new Vector3[] { new(3, .7f, 2.6f), new(3.7f, .7f, 2.8f), new(4.4f, .7f, 3.1f), new(4.9f, .7f, 3.8f), new(2.3f, .7f, 2.8f) }.Select(p => p + new Vector3(Ski.X, 0, Ski.Y)).ToArray();
+        w.Play("city", .7f); w.Speak(Lines08.Landed); w.Find<Person>("danforth")?.Stop(); int took = Load.Count(i => w.Facts.Contains("city.took." + i.Id)); /* Danforth has carried everything out of the plane, and they stand over it with the city before them. */ var spots = new Vector3[] { new(15.1f, .7f, -5.5f), new(15.8f, .7f, -5.7f), new(16.5f, .7f, -5.6f), new(17.1f, .7f, -5.2f), new(14.4f, .7f, -5.2f) }.Select(p => p + new Vector3(Ski.X, 0, Ski.Y)).ToArray();
         for (int i = 0; i < Load.Length; i++) { var item = Load[i]; w.Level.Add(new("take." + item.Id, w.Level.On(spots[i].X, spots[i].Z) + new Vector3(0, spots[i].Y, 0), item.Text, x => { x.Know("city.took." + item.Id); item.Give(x); took++; }) { Grip = "take", When = _ => took < 3 }); }
         while (took < 3) { int before = took; string next = Load.First(i => !w.Facts.Contains("city.took." + i.Id)).Id; w.Aim($"Three things fit in the bag. {(took == 0 ? "" : took == 1 ? "Two more. " : "One more. ")}", handle: "take." + next); yield return () => took > before; }
+        w.Find<Person>("danforth")?.Follow(() => w.Hero.Feet, 2.6f);
         // A print in the snow, on the way that nobody has gone.
         var print = w.Level.On(33, -49); w.Level.Add(new("print", print + new Vector3(0, .15f, 0), "Kneel down to the mark in the snow") { Hold = 1, Grip = "wipe" }); w.Aim("Go to the star-shaped rampart", handle: "print"); yield return w.Done("print"); w.Speak(Lines08.Print);
         var inside = w.Level.On(Rampart.X, Rampart.Z); var me = (DeadCity)w.Chapter;
         // They leave two tracks. Whoever turns round finds a third one beside them, and it ends a few steps behind.
-        me._third = new(w.Hero.Feet); w.Aim("Look at the star-shaped rampart", inside, way: [w.Level.On(37, -72)]); yield return w.Near(w.Level.On(37, -72), 4); w.Find<Person>("danforth")!.Stop(); w.Aim("Look back at your tracks", w.Level.On(34, -48)); yield return () => w.Hero.Forward.Z > .75f; me._third = null; w.Rest(); w.Say("hush", w.Hero.Feet, Vector3.UnitY, 4); w.Play("dread", .4f); yield return w.After(3.2f); w.Find<Person>("danforth")!.Follow(() => w.Hero.Feet, 2.6f);
+        me._third = new(w.Hero.Feet); w.Aim("Look at the star-shaped rampart", inside, way: [w.Level.On(37, -72)]); var (gap, middle) = (w.Near(w.Level.On(37, -72), 4), w.Near(inside, 12)); yield return () => gap() || middle(); w.Find<Person>("danforth")!.Stop(); w.Aim("Look back at your tracks", w.Level.On(34, -48)); yield return () => w.Hero.Forward.Z > .75f; me._third = null; w.Rest(); w.Say("hush", w.Hero.Feet, Vector3.UnitY, 4); w.Play("dread", .4f); yield return w.After(3.2f); w.Find<Person>("danforth")!.Follow(() => w.Hero.Feet, 2.6f);
         w.Aim("Look at the star-shaped rampart", inside); yield return w.Near(inside, 16); w.Speak(Lines08.Rampart); yield return w.Near(inside, 5); yield return w.Hush();
         // Inside the star every step comes back from the walls. One comes back too much.
         w.Speak(Lines08.Steps); int still = 0; w.Rest(); yield return () => (still = w.Hero.Speed < .2f ? still + 1 : 0) > 50; var behind = w.Hero.Feet - Exact.Scale(w.Hero.Forward, 9); for (int i = 0; i < 3; i++) { w.Say("step", behind, Vector3.UnitY, .9f - i * .1f, "nobody", "snow"); yield return w.After(.55f); } yield return w.Hush();
