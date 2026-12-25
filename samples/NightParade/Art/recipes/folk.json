@@ -147,6 +147,26 @@
           0.36
         ]
       }
+    },
+    "folk_lock": {
+      "source": "folk/hair.glsl",
+      "parameters": {
+        "tone": [
+          0.022,
+          0.017,
+          0.014,
+          0.42
+        ],
+        "grey": [
+          0.3,
+          0.29,
+          0.275,
+          0.36
+        ]
+      },
+      "defines": [
+        "LOCK"
+      ]
     }
   }
 }

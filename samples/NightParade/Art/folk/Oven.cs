@@ -37,11 +37,13 @@ static class Oven
         // The face carries most of the triangles, and the lids and lips most of those.
         static float Care(Vector3 p) { var m = p * 1000; float x = Abs(m.X); float eye = Exp(-((x - 30) * (x - 30) / 380 + m.Y * m.Y / 200)), lips = Exp(-(x * x / 800 + (m.Y + 66) * (m.Y + 66) / 160)), front = Smooth(-60, 0, m.Z); return .25f + 1.2f * front + 26 * (eye + lips) * front; }
         float Open(Vector3 p, Vector3 n) { float open = 0; for (int i = 1; i <= 6; i++) { float e = .0014f * i * i; var q = p + n * e; float c = d(q); foreach (float s in (float[])[1, -1]) c = Min(c, Vector3.Distance(q, Head.Eye with { X = Head.Eye.X * s } / 1000) - Head.Ball / 1000); open += Clamp01(c / e) / 6; } return open; }
-        Part Finish(string name, Hide h, bool shapes, Func<Vector3, bool>? lower = null)
+        // Between the teeth, and where they stand in the gum, it is dark and brown.
+        static float Near(Func<Vector3, float> d, Vector3 p, Vector3 n) { float open = 0; for (int i = 1; i <= 4; i++) { float e = .00032f * i * i; open += Clamp01(d(p + n * e) / e) / 4; } return Mix(.25f, 1, open); }
+        Part Finish(string name, Hide h, bool shapes, Func<Vector3, bool>? lower = null, Func<Vector3, float>? row = null)
         {
             var part = new Part(name, h); Parallel.For(0, h.At.Length, i =>
             {
-                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
+                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : row != null ? Near(row, p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
                 // The neck bends over its length and stands on the chest.
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
@@ -50,7 +52,7 @@ static class Oven
         }
         var full = Mesher.Cast(clay, .00055f, 110_000, Care); var mid = Mesher.Cast(clay, .0011f, 22_000, Care); var far = Mesher.Cast(clay, .0022f, 3_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 3000);
-        Glb.Write(Path.Combine(folder, "oyuki_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false), Finish("under", under, true, _ => true), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Mane.Bristles(clay, lift, bone)]);
+        Glb.Write(Path.Combine(folder, "oyuki_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Mane.Bristles(clay, lift, bone)]);
         Glb.Write(Path.Combine(folder, "oyuki_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Eyes(lift, bone)]); Glb.Write(Path.Combine(folder, "oyuki_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 

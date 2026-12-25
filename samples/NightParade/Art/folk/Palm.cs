@@ -37,7 +37,7 @@ sealed class Palm
             var p = _p[f]; var w = _way[f]; var u = _up[f]; float r = Fingers[f].Thick, soft = f == 0 ? .008f : .005f;
             c.Ball(p[0] + u[0] * .0018f, r * 1.14f, .006f); c.Cone(p[0], p[1], r * .98f, r * .90f, soft); c.Muscle(p[0] - u[0] * r * .30f, p[1] - u[0] * r * .22f, r * .82f, .004f, ends: .5f); c.Ball(p[1] + u[0] * .0008f, r * 1.08f, .004f); c.Cone(p[1], p[2], r * .92f, r * .84f, .003f); c.Muscle(p[1] - u[1] * r * .28f, p[2] - u[1] * r * .20f, r * .74f, .003f, ends: .5f); c.Ball(p[2] + u[1] * .0005f, r * .97f, .003f);
             c.Cone(p[2], p[3] - w[2] * r * .74f, r * .86f, r * .76f, .003f); c.Add(new Egg(Vector3.Lerp(p[2], p[3], .60f) - u[2] * r * .22f, V(r * .80f, r * .66f, r * 1.25f), Look(w[2], u[2])), .004f);
-            var bed = Vector3.Lerp(p[2], p[3], .66f) + u[2] * r * .60f; var at = Look(Vector3.Normalize(w[2] - u[2] * .10f), u[2]); c.Cut(new Egg(bed + u[2] * .0010f, V(r * .72f, .0007f, r * .95f), at), .0016f); c.Add(new Egg(bed + w[2] * r * .10f - u[2] * .0002f, V(r * .67f, .0011f, r * .96f), at), .0004f);
+            var bed = Vector3.Lerp(p[2], p[3], .66f) + u[2] * r * .60f; var at = Look(Vector3.Normalize(w[2] - u[2] * .10f), u[2]); c.Cut(new Egg(bed + u[2] * .0008f, V(r * .72f, .0006f, r * .84f), at), .0018f); c.Add(new Egg(bed + w[2] * r * .04f - u[2] * .0007f, V(r * .66f, .0011f, r * .84f), at), .0007f);
             for (int k = 1; k < 3; k++) { if (f == 0 && k == 2) continue; var side = Vector3.Normalize(Vector3.Cross(w[k], u[k])); var mid = Vector3.Normalize(u[k - 1] + u[k]); for (int j = -2; j <= 2; j++) { var m = p[k] + w[k] * (j * .0019f) + mid * r * 1.02f; c.Line(-.0009f, .0012f, m - side * r * .6f - mid * r * .20f, m + w[k] * .0005f * j, m + side * r * .6f - mid * r * .20f); } var l = p[k] - mid * r * .86f; c.Line(-.0011f, .0020f, l - side * r * .75f + mid * r * .3f, l, l + side * r * .75f + mid * r * .3f); }
             // Sinews from the wrist to the knuckles.
             if (f > 0) c.Line(.0030f, .0052f, V(Fingers[f].At.X * .42f, .0150f, -.006f), V(Fingers[f].At.X * .8f, .0135f, -.055f), p[0] + V(0, r * 1.05f, .004f));
@@ -52,7 +52,7 @@ sealed class Palm
     /// <summary>Over .5 it is a nail, below it is how red the skin is: knuckles, tips and the inside.</summary>
     public float Paint(Vector3 p, Vector3 n)
     {
-        for (int f = 0; f < 5; f++) { var q = _p[f]; float r = Fingers[f].Thick; var way = _way[f][2]; var up = _up[f][2]; var d = p - (Vector3.Lerp(q[2], q[3], .66f) + up * r * .60f + way * r * .10f); float a = Vector3.Dot(d, way) / (r * .92f), b = Vector3.Dot(d, Vector3.Cross(way, up)) / (r * .64f), h = Vector3.Dot(d, up); if (a * a + b * b < 1 && Abs(h) < .003f && Vector3.Dot(n, up) > .5f) return .60f + .40f * Smooth(-.9f, .95f, a); }
+        for (int f = 0; f < 5; f++) { var q = _p[f]; float r = Fingers[f].Thick; var way = _way[f][2]; var up = _up[f][2]; var d = p - (Vector3.Lerp(q[2], q[3], .66f) + up * r * .60f + way * r * .04f); float a = Vector3.Dot(d, way) / (r * .81f), b = Vector3.Dot(d, Vector3.Cross(way, up)) / (r * .64f), h = Vector3.Dot(d, up); if (a * a + b * b < 1 && Abs(h) < .0035f && Vector3.Dot(n, up) > .5f) return .60f + .40f * Smooth(-.9f, .95f, a); }
         float red = .35f * Smooth(.2f, -.6f, n.Y); for (int f = 0; f < 5; f++) { var q = _p[f]; red = Max(red, Max(Bell(Vector3.Distance(p, q[0]), .014f) * (n.Y > 0 ? 1 : .4f), Max(Bell(Vector3.Distance(p, q[1]), .010f), Max(Bell(Vector3.Distance(p, q[2]), .008f), Bell(Vector3.Distance(p, q[3]), .013f))))); } return .45f * red;
     }
 }

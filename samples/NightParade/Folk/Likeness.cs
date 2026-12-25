@@ -30,7 +30,7 @@ internal sealed class Likeness
     {
         var from = Files.Rig(level switch { 0 => "folk_oyuki_head", 1 => "folk_oyuki_head_mid", _ => "folk_oyuki_head_far" }); var parts = new List<SkinPart>();
         foreach (var part in from.Parts) parts.Add(Wear(from, part, part.Name switch { "skin" => m => new(m.Vertices, m.Indices) { Shading = Skin }, "eyes" => m => new(m.Vertices, m.Indices) { Shading = Eye }, "bristles" => m => new(Hairy(m), m.Indices) { Shading = Bristle }, "tongue" => m => new([.. m.Vertices.Select(v => v with { Color = new(v.Color.X * .34f * Math.Clamp((v.Position.Z - .085f + .040f) / .034f, 0, 1), .45f, 0, 1) })], m.Indices) { Shading = Tongue }, _ => m => new(Plain(m), m.Indices) { Material = Tooth } }));
-        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); var hair = Comb(level); parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], [])); return new([.. parts], [.. from.Bones], []);
+        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); foreach (var (hair, _) in Comb("folk_oyuki_hair", level)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], [])); return new([.. parts], [.. from.Bones], []);
     }
     // Red says how open a place is, which plain materials take as their tint.
     private static Vertex[] Plain(Mesh m) => [.. m.Vertices.Select(v => v with { Color = new(v.Color.X, v.Color.X, v.Color.X, 1) })];
@@ -52,16 +52,39 @@ internal sealed class Likeness
         var to = new Matrix4x4[bones.Length]; for (int i = 0; i < bones.Length; i++) { var b = bones[i]; var own = Matrix4x4.CreateFromQuaternion(b.Rotation) * Matrix4x4.CreateTranslation(b.Translation); to[i] = b.Parent < 0 ? own : own * to[b.Parent]; } return to;
     }
 
-    /// <summary>Strands lie in the model as rows of points. Fewer and thicker ones do from farther away.</summary>
-    private static Mesh Comb(int level) => Strands("folk_oyuki_hair", level);
-    private static Mesh Strands(string rig, int level)
+    private static readonly ShaderMaterial Lock = Files.Surface("folk_lock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f) { Hair = new HairShading(Depth: .006f, Backlight: .8f) }, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
+    /// <summary>
+    /// Hairs lie in the model as rows of points. The hair that one sees is wide locks on which single hairs are painted, and over them some hairs that are really there.
+    /// In a talk that is 30,000 triangles for a head, at five metres 6,000, and farther away 1,000.
+    /// </summary>
+    private static (Mesh Mesh, int[] From)[] Comb(string rig, int level, bool tail = false)
     {
-        const int Points = 12; var rows = Files.Rig(rig).Parts[0].Mesh.Vertices; var strands = new List<HairStrand>(); float keep = level switch { 0 => 1, 1 => .3f, _ => .05f };
-        for (int i = 0; i * Points < rows.Length; i++)
+        const int Points = 12; var rows = Files.Rig(rig).Parts[0].Mesh.Vertices; int all = rows.Length / Points; var lines = Enumerable.Range(0, all).Select(i => rows.Skip(i * Points).Take(Points).Select(v => v.Position).ToArray()).ToArray();
+        var order = Locks(lines, Math.Min(all, level switch { 0 => tail ? 60 : 430, 1 => tail ? 24 : 190, _ => tail ? 8 : 60 })); int step = level switch { 0 => 1, 1 => 1, _ => 3 }; float wide = level switch { 0 => 1, 1 => 1.5f, _ => 2.6f } * (tail ? .0085f : .0125f);
+        var at = new List<Vertex>(); var ix = new List<uint>(); var from = new List<int>(); const int Across = 3;
+        foreach (int s in order)
         {
-            var line = new Vector3[Points]; for (int k = 0; k < Points; k++) line[k] = rows[i * Points + k].Position; var facts = rows[i * Points].UV; var tint = new Vector3(facts.X, SeededNoise.At((int)(line[0].X * 90) + 50, (int)(line[0].Z * 90) + 50), 0); strands.Add(new(line, facts.Y / 1000) { Root = tint, Tip = tint });
+            int start = at.Count, count = 0; float tint = rows[s * Points].UV.X;
+            for (int k = 0; k < Points; k += k + step < Points || k == Points - 1 ? step : Points - 1 - k)
+            {
+                var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float t = k / (Points - 1f), w = wide * (.8f + .4f * tint) * (1 - .55f * t);
+                // A lock is bent like a gutter turned over, so that light runs along its middle.
+                for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) - up * (u * u * w * .16f + .0006f), Vector3.Normalize(up + side * (u * .55f)), new(tint, Age(lines[s][0]), 0, 1), new(a / (Across - 1f), t))); from.Add(s * Points + k); }
+                if (count++ > 0) for (int a = 0; a + 1 < Across; a++) { uint q = (uint)(at.Count - 2 * Across + a), r = q + Across; ix.AddRange([q, q + 1, r + 1, q, r + 1, r]); }
+            }
         }
-        var mesh = HairStrands.Build(strands, new PbrMaterial(Vector4.One, 0, .4f), keep, level switch { 0 => 0, 1 => 7, _ => 4 }); return new(mesh.Vertices, mesh.Indices) { Shading = Strand };
+        var locks = new Mesh([.. at], [.. ix]) { Shading = Lock }; if (level > 0) return [(locks, [.. from])];
+        // Single hairs, and the ones that stand off first.
+        var few = Enumerable.Range(0, all).Where(i => i * .6180339887498949 % 1 < (tail ? .05 : .052)).ToArray(); var mesh = HairStrands.Build([.. few.Select(i => new HairStrand(lines[i], rows[i * Points].UV.Y / 1000 * 1.25f) { Root = new(rows[i * Points].UV.X, Age(lines[i][0]), 0), Tip = new(rows[i * Points].UV.X, Age(lines[i][0]), 0) })], new PbrMaterial(Vector4.One, 0, .4f));
+        return [(locks, [.. from]), (new(mesh.Vertices, mesh.Indices) { Shading = Strand }, [.. few.SelectMany(i => Enumerable.Range(0, Points).SelectMany(k => Enumerable.Repeat(i * Points + k, 3)))])];
+        static float Age(Vector3 root) => SeededNoise.At((int)(root.X * 90) + 50, (int)(root.Z * 90) + 50);
+    }
+    // Each lock is the hair that is farthest from all locks so far, judged by its root and its middle.
+    private static int[] Locks(Vector3[][] lines, int count)
+    {
+        var to = new int[count]; var off = new float[lines.Length]; Array.Fill(off, float.PositiveInfinity); int next = 0;
+        for (int g = 0; g < count; g++) { to[g] = next; var a = lines[next]; float most = -1; int far = 0; for (int i = 0; i < lines.Length; i++) { var l = lines[i]; off[i] = MathF.Min(off[i], Vector3.DistanceSquared(l[0], a[0]) + Vector3.DistanceSquared(l[5], a[5]) + .5f * Vector3.DistanceSquared(l[8], a[8])); if (off[i] > most) (most, far) = (off[i], i); } next = far; }
+        return to;
     }
 
     private static ShaderMaterial Worn(string name, bool both = false, PbrMaterial? of = null) => Files.Surface(name).CreateMaterial(of ?? new PbrMaterial(Vector4.One, 0, .7f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = both ? MaterialCull.None : MaterialCull.Back });
@@ -73,7 +96,7 @@ internal sealed class Likeness
         // What throws the shadow lies a little below what is seen, or the threads would saw the edge of every fold.
         var worn = from.Parts.Single(p => p.Name == "silk"); parts.Add(Wear(from, worn, m => new([.. m.Vertices.Select(v => v with { Position = v.Position - v.Normal * .007f })], m.Indices) { Shading = silk }, "shade"));
         // Three sides of a tube stand for each point of a strand, and go with its bones.
-        var tail = Files.Rig("folk_oyuki_tail").Parts[0]; var hair = Strands("folk_oyuki_tail", 0); parts.Add(new("tail", hair, [.. tail.Palette], [.. Undo(from, tail)], [.. Enumerable.Range(0, hair.Vertices.Length).Select(i => tail.Influences[i / 3])], []));
+        var tail = Files.Rig("folk_oyuki_tail").Parts[0]; foreach (var (hair, rows) in Comb("folk_oyuki_tail", 0, true)) parts.Add(new("tail", hair, [.. tail.Palette], [.. Undo(from, tail)], [.. rows.Select(i => tail.Influences[i])], []));
         return new([.. parts], [.. from.Bones], []);
     });
     private static IEnumerable<Matrix4x4> Undo(SkinnedModel of, SkinPart part) { var rest = Worlds([.. of.Bones]); return part.Palette.ToArray().Select(b => Matrix4x4.Invert(rest[b], out var undo) ? undo : throw new InvalidDataException("A bone has no size.")); }
@@ -124,14 +147,13 @@ internal sealed class Likeness
         // "oyuki-says" is her first line from its beginning. The seconds since then are the ticks of the picture.
         Show.Add("oyuki-says", c => { Under(c, 1); var place = Matrix4x4.CreateRotationY(-.25f); Matrix4x4.Invert(place, out var back); var mien = new Mien(she.Value, 4); float since = c.Time - .5f; mien.At(c.Time, Vector3.Transform(c.Eye, back), since > 0 ? "“They paid me with a comb.”" : null, since); she.Value.Draw(c, place); });
         Show.Add("oyuki-sits", c => { Under(c, 1, -.58f); Matrix4x4 place = Matrix4x4.Identity; var mien = new Mien(she.Value, 4) { Eye = new(0, .815f, .19f) }; float since = c.Time - .5f; mien.At(c.Time, c.Eye, since > 0 ? "“They paid me with a comb.”" : null, since); she.Value.Sit(c, place, .5f + .5f * Sin(c.Time * Tau / 4.6f)); });
-        // The same by a fire, as a guest sees her: the hearth between you, a paper lamp behind her shoulder.
-        Mesh[]? room = null;
+        // By the fire of the miller's house, as a guest sees her: the hearth lies between you.
+        var seat = Homes.Farmhouse.Fire + new Vector3(0, 0, -.98f); ParticleEmitter[]? fire = null;
         Show.Add("oyuki-hearth", c =>
         {
-            room ??= [Homes.Matter.Dress(Solid.Box(new(6, .02f, 5)).Mesh, Homes.Matter.Of("tatami", new Homes.Wear(.35f, .3f))), Homes.Matter.Dress(Solid.Box(new(6, 3, .05f)).Mesh, Homes.Matter.Of("clay", new Homes.Wear(.6f, .3f))), Homes.Matter.Dress(Solid.RoundedBox(new(.14f, 3, .14f), .012f).Mesh, Homes.Matter.Of("smoked", new Homes.Wear(.4f, .6f)), 3, true), Homes.Matter.Dress(Solid.RoundedBox(new(1.0f, .09f, .10f), .010f).Mesh, Homes.Matter.Of("smoked", new Homes.Wear(.3f, .8f)), 5), Homes.Matter.Dress(Solid.Box(new(.9f, .02f, .8f)).Mesh, Homes.Matter.Of("ash", new Homes.Wear(.2f, 0)))];
-            void Lay(int i, float x, float y, float z) => c.Scene.Add(room[i], Matrix4x4.CreateTranslation(x, y, z), Vector4.One);
-            Lay(0, 0, .005f, 0); Lay(1, 0, 1.5f, -1.5f); Lay(2, -1.05f, 1.5f, -1.42f); Lay(2, 1.25f, 1.5f, -1.42f); Lay(3, .1f, .02f, .62f); Lay(3, .1f, .02f, 1.45f); Lay(4, .1f, .018f, 1.03f);
-            float flicker = 1 + .06f * Sin(c.Time * 11) + .04f * Sin(c.Time * 23); c.Lights.Add(LocalLight.Point(new(.42f, .26f, .95f), new Vector3(1, .50f, .20f) * .075f * flicker, 7, shadows: true)); c.Lights.Add(LocalLight.Point(new(.85f, 1.05f, .25f), new Vector3(1, .72f, .44f) * .085f, 5, shadows: true)); c.Lights.Add(LocalLight.Point(new(-1.3f, 1.4f, -.5f), new Vector3(.45f, .62f, 1) * .030f, 6)); c.Glow(new Vector3(.16f, .045f, 1.03f), .05f); c.Glow(new Vector3(.08f, .04f, .99f), .035f);
+            Homes.Farmhouse.Made.Draw(c, Matrix4x4.CreateTranslation(-seat)); c.Scene.LocalShadowSize = 1024; var at = Homes.Farmhouse.Fire - seat;
+            foreach (var f in fire ??= [new(EffectLibrary.Flames(.17f), 3, at + new Vector3(0, -.10f, 0), 0), new(EffectLibrary.Embers(.16f), 5, at + new Vector3(0, -.06f, 0), 0)]) { f.Advance(c.Time); f.Draw(c.Scene); }
+            float flicker = 1 + .06f * Sin(c.Time * 11) + .04f * Sin(c.Time * 23); c.Lights.Add(LocalLight.Point(at + new Vector3(.10f, .20f, 0), new Vector3(1, .50f, .20f) * .085f * flicker, 7, shadows: true)); c.Lights.Add(LocalLight.Point(new(1.0f, 1.10f, .35f), new Vector3(1, .72f, .44f) * .085f, 6, shadows: true)); c.Lights.Add(LocalLight.Point(new(-1.3f, 1.4f, -.5f), new Vector3(.45f, .62f, 1) * .030f, 6));
             var mien = new Mien(she.Value, 4) { Eye = new(0, .815f, .19f) }; float since = c.Time - .5f; mien.At(c.Time, c.Eye, since > 0 ? "“They paid me with a comb.”" : null, since); she.Value.Sit(c, Matrix4x4.Identity, .5f + .5f * Sin(c.Time * Tau / 4.6f));
         });
         foreach (string name in Full.Morphs) Show.Add("oyuki-" + name, c => { Under(c, 1); she.Value[name] = 1; if (name.EndsWith("Left")) she.Value[name[..^4] + "Right"] = 1; she.Value.Draw(c, Matrix4x4.Identity); });

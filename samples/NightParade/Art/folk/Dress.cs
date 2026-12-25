@@ -10,9 +10,9 @@ static class Dress
     {
         var clock = Stopwatch.StartNew(); var (cloth, pose) = Kimono.Drape(1, .0085f); sits = pose; var parts = new List<Part>();
         // The hands. Both lie open in her lap, one in the other, and the comb lies in the upper one.
-        var comb = pose["hand.L"] + V(-.074f, .021f, .030f); float size = .88f;
+        var comb = pose["hand.L"] + V(-.064f, .019f, .027f); float size = .75f;
         Hand("left", ".L", V(-.88f, -.04f, .46f), V(.10f, -1, .10f), [V(6, 16, 14), V(20, 26, 16), V(20, 30, 18), V(24, 32, 20), V(28, 34, 22)], default);
-        Hand("right", ".R", V(.93f, -.10f, .34f), V(-.12f, -1, .14f), [V(2, 14, 10), V(16, 22, 14), V(18, 24, 14), V(20, 26, 16), V(24, 30, 18)], V(0, -.030f, .012f));
+        Hand("right", ".R", V(.93f, -.10f, .34f), V(-.12f, -1, .14f), [V(2, 14, 10), V(16, 22, 14), V(18, 24, 14), V(20, 26, 16), V(24, 30, 18)], V(0, -.026f, .010f));
         void Hand(string name, string side, Vector3 way, Vector3 back, Vector3[] bend, Vector3 shift)
         {
             float s = side == ".L" ? -1 : 1; way = Vector3.Normalize(way); back = Vector3.Normalize(back - way * Vector3.Dot(back, way)); var x = Vector3.Cross(back, -way) * s; // the hand's own x runs away from the thumb
@@ -43,17 +43,17 @@ static class Dress
     {
         const int Hairs = 1500; var tie = Head.Mm(0, -80, -159) + Frame.Head + pose["head"] - Frame.Joints[Frame.Bone("head")].At; var behind = new float[80]; Array.Fill(behind, tie.Z + .030f); float floor = tie.Y - 80 * .005f;
         foreach (var p in worn.Where(p => p.Name is "silk" or "belt" or "shirt").SelectMany(p => p.Hide.At)) if (Abs(p.X) < .035f && p.Z < pose["chest"].Z + .02f && p.Y > floor && p.Y < tie.Y) { int j = (int)((tie.Y - p.Y) / .005f); if (j < 80) behind[j] = Min(behind[j], p.Z); } for (int k = 0; k < 8; k++) for (int j = 1; j < 79; j++) behind[j] = Min(behind[j], (behind[j - 1] + behind[j + 1]) / 2);
-        var dice = new Random(11); var at = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); int bone = Array.FindIndex(pose.Joints, j => j.Name == "head"), chest = Array.FindIndex(pose.Joints, j => j.Name == "chest");
+        var dice = new Random(11); var at = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var out_ = new List<Vector3>(); int bone = Array.FindIndex(pose.Joints, j => j.Name == "head"), chest = Array.FindIndex(pose.Joints, j => j.Name == "chest");
         for (int h = 0; h < Hairs; h++)
         {
             float a = dice.NextSingle() * Tau, r = Sqrt(dice.NextSingle()), tint = dice.NextSingle(), wide = .17f * (.7f + .7f * dice.NextSingle()), length = Mix(.17f, .33f, Pow(dice.NextSingle(), .6f)); int lock_ = (int)(a / Tau * 5) + (r > .6f ? 5 : 0); float own = dice.NextSingle() * 9;
             for (int k = 0; k < Mane.Points; k++)
             {
                 float t = k / (Mane.Points - 1f), down = t * length, thick = Mix(.0065f, .0150f, Smooth(0, .25f, t)) * Mix(1, .45f, Smooth(.45f, 1, t)); var side = new Vector2(Cos(a), Sin(a)) * r * thick; side += new Vector2(Sin(lock_ * 2.1f + down * 24), Cos(lock_ * 1.7f + down * 19)) * .0045f * Smooth(.1f, .8f, t); side += .0045f * t * new Vector2(Noise(new Vector3(own, down * 38, 1)) - .5f, Noise(new Vector3(own, down * 38, 7)) - .5f);
-                float y = tie.Y - down * .985f, j = Math.Clamp((tie.Y - y) / .005f, 0, 78.9f), wall = Mix(behind[(int)j], behind[(int)j + 1], j - (int)j), z = Min(tie.Z - .010f * Smooth(0, .03f, down), wall - .004f - thick * .55f) + side.Y * .55f; at.Add(new(side.X * 1.25f + .012f * Sin(down * 7), y, z)); uv.Add(new(tint, wide)); if (k + 2 < Mane.Points) ix.AddRange([at.Count - 1, at.Count, at.Count + 1]);
+                float y = tie.Y - down * .985f, j = Math.Clamp((tie.Y - y) / .005f, 0, 78.9f), wall = Mix(behind[(int)j], behind[(int)j + 1], j - (int)j), z = Min(tie.Z - .010f * Smooth(0, .03f, down), wall - .004f - thick * .55f) + side.Y * .55f; at.Add(new(side.X * 1.25f + .012f * Sin(down * 7), y, z)); uv.Add(new(tint, wide)); out_.Add(Vector3.Normalize(V(Cos(a) * r, 0, Sin(a) * r - .35f))); if (k + 2 < Mane.Points) ix.AddRange([at.Count - 1, at.Count, at.Count + 1]);
             }
         }
-        var part = new Part("tail", new() { At = [.. at], Normal = [.. at.Select(_ => Vector3.UnitY)], Uv = [.. uv], Index = [.. ix] }); for (int i = 0; i < at.Count; i++) { float w = Smooth(tie.Y - .10f, tie.Y - .01f, at[i].Y); part.Joint[i] = (bone, chest, 0, 0); part.Weight[i] = new(w, 1 - w, 0, 0); } return part;
+        var part = new Part("tail", new() { At = [.. at], Normal = [.. out_], Uv = [.. uv], Index = [.. ix] }); for (int i = 0; i < at.Count; i++) { float w = Smooth(tie.Y - .10f, tie.Y - .01f, at[i].Y); part.Joint[i] = (bone, chest, 0, 0); part.Weight[i] = new(w, 1 - w, 0, 0); } return part;
     }
 
     /// <summary>Which bones carry a piece of cloth.</summary>
@@ -74,7 +74,7 @@ static class Dress
             float Side(Vector3 up) { float sum = 0, all = 0; foreach (var w in ways) { float k = Vector3.Dot(w, up); if (k <= .05f) continue; all += k; bool free = true; for (float t = .024f; t < .20f; t += .013f) { var q = c.At[i] + up * .008f + w * t; if (q.Y < 0 || full.Contains(Key(q)) || t > .03f && body(q) < 0) { free = false; break; } } if (free) sum += k; } return sum / all; }
             open[i] = Max(Side(n[i]), Side(-n[i]) * .8f);
         });
-        for (int round = 0; round < 3; round++) { var sum = (float[])open.Clone(); var count = Enumerable.Repeat(1f, open.Length).ToArray(); foreach (var t in c.Ties) { sum[t.A] += open[t.B]; sum[t.B] += open[t.A]; count[t.A]++; count[t.B]++; } for (int i = 0; i < open.Length; i++) open[i] = sum[i] / count[i]; }
+        for (int round = 0; round < 7; round++) { var sum = (float[])open.Clone(); var count = Enumerable.Repeat(1f, open.Length).ToArray(); foreach (var t in c.Ties) { sum[t.A] += open[t.B]; sum[t.B] += open[t.A]; count[t.A]++; count[t.B]++; } for (int i = 0; i < open.Length; i++) open[i] = sum[i] / count[i]; }
         return open;
     }
 
@@ -82,7 +82,9 @@ static class Dress
     {
         // The strip of the outer collar, a little further in and a little higher.
         var from = new Dictionary<int, int>(); var at = new List<Vector3>(); var normal = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var neck = pose["neck"];
-        for (int t = 0; t < c.Index.Count; t += 3) { int[] q = [c.Index[t], c.Index[t + 1], c.Index[t + 2]]; if (!q.Any(i => c.Panel[i] == 5) || q.Any(i => c.At[i].Y < neck.Y - .115f)) continue; foreach (int i in q) { if (!from.TryGetValue(i, out int j)) { from[i] = j = at.Count; var into = neck + V(0, .02f, .01f) - c.At[i]; into = Vector3.Normalize(into with { Y = Max(0, into.Y) }); var side = n[i] * (Vector3.Dot(n[i], c.At[i] - neck with { Y = c.At[i].Y }) > 0 ? -1 : 1); at.Add(c.At[i] + side * .0035f + into * .0105f); normal.Add(n[i]); uv.Add(c.Panel[i] == 5 ? c.Flat[i] : c.Flat[i]); } ix.Add(j); } }
+        // Cloth trembles from thread to thread, and a line of white would show every bit of it.
+        n = [.. n]; for (int round = 0; round < 14; round++) { var sum = (Vector3[])n.Clone(); foreach (var t in c.Ties) { sum[t.A] += n[t.B]; sum[t.B] += n[t.A]; } for (int i = 0; i < n.Length; i++) n[i] = Vector3.Normalize(sum[i] + V(0, 1e-9f, 0)); }
+        for (int t = 0; t < c.Index.Count; t += 3) { int[] q = [c.Index[t], c.Index[t + 1], c.Index[t + 2]]; if (!q.Any(i => c.Panel[i] == 5) || q.Any(i => c.At[i].Y < neck.Y - .115f)) continue; foreach (int i in q) { if (!from.TryGetValue(i, out int j)) { from[i] = j = at.Count; var into = neck + V(0, .02f, .01f) - c.At[i]; into = Vector3.Normalize(into with { Y = Max(0, into.Y) }); var side = n[i] * (Vector3.Dot(n[i], c.At[i] - neck with { Y = c.At[i].Y }) > 0 ? -1 : 1); at.Add(c.At[i] + side * .0050f + into * .0095f); normal.Add(n[i]); uv.Add(c.Panel[i] == 5 ? c.Flat[i] : c.Flat[i]); } ix.Add(j); } }
         var part = new Part("shirt", new() { At = [.. at], Normal = [.. normal], Uv = [.. uv], Index = [.. ix] }); for (int i = 0; i < at.Count; i++) { part.Paint[i] = new(.8f, 0, .95f, 1); (part.Joint[i], part.Weight[i]) = Hang(at[i], pose, false); } return part;
     }
 
@@ -90,8 +92,10 @@ static class Dress
     static Part Throat(Pose pose)
     {
         var c = pose.Body(.031f); var neck = pose["neck"]; foreach (int s in (int[])[1, -1]) { c.Line(.0050f, .009f, neck + V(s * .012f, -.030f, .062f), neck + V(s * .034f, -.024f, .060f), neck + V(s * .058f, -.017f, .050f)); c.Line(-.004f, .014f, neck + V(s * .050f, .004f, .048f), neck + V(s * .085f, .016f, .022f)); }
-        c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .030f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
-        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) part.Paint[i] = new(.75f, .02f, 0, 1); return part.On(Array.FindIndex(pose.Joints, j => j.Name == "chest"));
+        // The neck itself is the one that carries the head, so that one skin runs into the other.
+        c.Add(new Joined(Head.Sculpt(), Matrix4x4.CreateTranslation(Frame.Head + neck - Frame.Joints[Frame.Bone("neck")].At)), .012f);
+        c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .040f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
+        var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) { part.Paint[i] = new(.75f, .02f, 0, 1); part.Hide.At[i] -= part.Hide.Normal[i] * .0006f * Smooth(-.005f, .012f, part.Hide.At[i].Y - neck.Y); } return part.On(Array.FindIndex(pose.Joints, j => j.Name == "chest"));
     }
 
     /// <summary>A narrow belt, wound twice and pulled over itself at the back, with a cord on it.</summary>
@@ -99,7 +103,7 @@ static class Dress
     {
         const int Around = 160, High = 12; var band = Enumerable.Range(0, c.At.Length).Where(i => c.Panel[i] <= 2 && c.Flat[i].Y > Kimono.ObiHigh - .005f && c.Flat[i].Y < Kimono.ObiLow + .005f).Select(i => c.At[i]).ToArray(); float low = band.Min(p => p.Y) + .010f, high = low + .104f; Vector3 Axis(float y) => new(0, y, Mix(pose["spine"].Z, pose["chest"].Z, Clamp01((y - pose["spine"].Y) / .12f)) + .012f);
         // How far the cloth reaches at each angle, and the belt spans over what is hollow.
-        var reach = new float[High + 1, Around]; for (int j = 0; j <= High; j++) { float y = Mix(low, high, j / (float)High); var most = new float[Around]; foreach (var p in c.At) { if (Abs(p.Y - y) > .014f) continue; var d = p - Axis(y); float r = new Vector2(d.X, d.Z).Length(); if (r > .19f) continue; int a = ((int)Round(Atan2(d.X, d.Z) / Tau * Around) + Around) % Around; if (Abs(d.X) > .165f) continue; most[a] = Max(most[a], r); } for (int a = 0; a < Around; a++) { float wide = 0; for (int k = -14; k <= 14; k++) wide = Max(wide, most[(a + k + Around) % Around] * Cos(k * Tau / Around * .92f)); reach[j, a] = wide; } }
+        var reach = new float[High + 1, Around]; for (int j = 0; j <= High; j++) { float y = Mix(low, high, j / (float)High); var most = new float[Around]; for (int i = 0; i < c.At.Length; i++) { var p = c.At[i]; if (c.Panel[i] is 3 or 4 || Abs(p.Y - y) > .014f) continue; var d = p - Axis(y); float r = new Vector2(d.X, d.Z).Length(); if (r > .19f) continue; int a = ((int)Round(Atan2(d.X, d.Z) / Tau * Around) + Around) % Around; if (Abs(d.X) > .165f) continue; most[a] = Max(most[a], r); } for (int a = 0; a < Around; a++) { float wide = 0; for (int k = -14; k <= 14; k++) wide = Max(wide, most[(a + k + Around) % Around] * Cos(k * Tau / Around * .92f)); reach[j, a] = wide; } }
         for (int round = 0; round < 10; round++) { var next = (float[,])reach.Clone(); for (int j = 0; j <= High; j++) for (int a = 0; a < Around; a++) { float s = 0; for (int k = -2; k <= 2; k++) for (int l = -2; l <= 2; l++) s += reach[Math.Clamp(j + l, 0, High), (a + k + Around) % Around]; next[j, a] = Max(s / 25, round < 6 ? reach[j, a] - .0015f : 0); } reach = next; }
         float R(float y, float a) { float j = Clamp01((y - low) / (high - low)) * High, t = (a / Tau * Around % Around + Around) % Around; int j0 = Math.Min((int)j, High - 1), a0 = (int)t % Around, a1 = (a0 + 1) % Around; return Mix(Mix(reach[j0, a0], reach[j0, a1], t - (int)t), Mix(reach[j0 + 1, a0], reach[j0 + 1, a1], t - (int)t), j - j0); }
         Vector3 At(float y, float a, float off) { float r = R(y, a) + off; return Axis(y) + new Vector3(Sin(a) * r, 0, Cos(a) * r); }

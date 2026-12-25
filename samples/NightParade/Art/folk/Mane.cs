@@ -49,7 +49,9 @@ static class Mane
         });
         all.AddRange(made); Lock(all, .0085f, .55f); Lock(all, .0035f, .5f); Console.WriteLine($"  {all.Count} hairs");
         var pos = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); foreach (var h in all) for (int k = 0; k < Points; k++) { if (k + 2 < Points) ix.AddRange([pos.Count, pos.Count + 1, pos.Count + 2]); pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
-        return new Part("hair", new() { At = [.. pos], Normal = [.. pos.Select(_ => Vector3.UnitY)], Uv = [.. uv], Index = [.. ix] }).On(bone);
+        // Each point also knows which way is out of the skull, for the wide locks.
+        Vector3[] Outward() { var n = new Vector3[pos.Count]; Parallel.For(0, n.Length, i => { var p = pos[i] - lift; n[i] = Vector3.Normalize(Out(p) + (p - Head.Mm(0, 0, -85)) * 3); }); return n; }
+        return new Part("hair", new() { At = [.. pos], Normal = Outward(), Uv = [.. uv], Index = [.. ix] }).On(bone);
     }
     static Vector3[] Even(List<Vector3> line)
     {
