@@ -21,12 +21,14 @@ internal sealed class LampPicture
         if (!canvas.Sees(lamp.At, 1, 60)) { if (burning == 0) return; }
         var before = _motion.Before; var now = _motion.Now; before.Flame *= burning; now.Flame *= burning; before.Shade = now.Shade = lamp.Taken ? now.Shade : 0;
         _shape.Draw(canvas, before, now, .37f, !lamp.Taken, Size, light: false, bright: w.Chapter == Chapter.Litter ? 7 : 2.2f);
-        float time = canvas.Time, flicker = 1 + .08f * Sin(time * 11) + .05f * Sin(time * 23);
+        float time = canvas.Time, flicker = Skies.Candle.Flicker(time);
         if (burning > 0 && w.Chapter != Chapter.Litter)
         {
             var at = canvas.Between(lamp.Before, lamp.At); bool up = lamp.Where == LampAt.Hand;
             // At the hip it hangs a little further out than one sees, or your own body would stand in it.
-            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); canvas.Lights.Add(LocalLight.Point(up ? at - new Vector3(0, .36f, 0) : at - new Vector3(0, .15f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f, new Vector3(1, .54f, .2f) * (up ? .80f : 1.05f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
+            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); var flame = (up ? at - new Vector3(0, .36f, 0) : at - new Vector3(0, .15f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f);
+            var foot = _motion.Now.Hoop[0]; Skies.Candle.Cage(canvas, flame, foot.Up, foot.Right);
+            canvas.Lights.Add(LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .85f : 1.15f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.
