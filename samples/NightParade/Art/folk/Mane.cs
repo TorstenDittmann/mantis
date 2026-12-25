@@ -36,7 +36,7 @@ static class Mane
             float left = brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
             for (int k = 0; k < 90; k++)
             {
-                var n = Out(at); Vector3 to; if (loose) to = at + new Vector3(s * .10f, -1, .12f); else if (brief) { var whorl = Head.Mm(8, 98, -122); var away = at - whorl; to = at + Vector3.Normalize(away) + new Vector3(0, -.55f, 0) + .8f * new Vector3(Noise(p * 45) - .5f, 0, Noise(p * 45 + new Vector3(3)) - .5f); } else if (!parted) to = tie + new Vector3(0, .004f, .004f); else
+                var n = Out(at); Vector3 to; if (loose) to = at + new Vector3(s * .10f, -1, .12f); else if (brief) { var whorl = Head.Mm(8, 91, -124); var away = at - whorl; to = at + Vector3.Normalize(away) + new Vector3(0, -.55f, 0) + .8f * new Vector3(Noise(p * 45) - .5f, 0, Noise(p * 45 + new Vector3(3)) - .5f); } else if (!parted) to = tie + new Vector3(0, .004f, .004f); else
                 {
                     // From the parting it falls to the side, over the ear, and then back to the cord.
                     float ahead = Smooth(-.112f, -.060f, at.Z); var over = new Vector3(s * .074f, Math.Clamp(at.Y - .035f, .016f, .06f), -.108f); to = Vector3.Lerp(tie, over, ahead * Smooth(-.02f, .02f, at.Y + .025f));

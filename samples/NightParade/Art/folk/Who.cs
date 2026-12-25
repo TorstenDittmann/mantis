@@ -22,6 +22,15 @@ sealed record Who
     public float UpperLip { get; init; } = 1; public float LowerLip { get; init; } = 1;
     /// <summary>How wide the mouth is, and how far its corners are raised in millimetres.</summary>
     public float MouthWide { get; init; } = 1; public float Corner { get; init; }
+    /// <summary>How far the lips stand open in millimetres, how much a sleepless night shows round the eyes and on the lips, and how far the two halves of the face differ in millimetres.</summary>
+    public float Parted { get; init; } public float Tired { get; init; } public float Uneven { get; init; } = 1;
+    /// <summary>No face is the same left and right: one corner of the mouth, one brow, the tip of the nose and the chin go their own way. The eyes stay where the balls are.</summary>
+    public Vector3 Askew(Vector3 p)
+    {
+        var m = p * 1000; Vector3 to = default; int k = 0; float s = Seed % 2 == 0 ? 1 : -1; void Go(float x, float y, float z, float round, Vector3 v) => to += v * (.6f + .8f * (Seed * 31 % (7 + k++) / 6f)) * Exp(-Vector3.DistanceSquared(m, new(x, y, z)) / (round * round));
+        Go(s * 22, -67, 2, 11, new(0, 1.1f, 0)); Go(-s * 24, -66, 1, 10, new(0, -.5f, .4f)); Go(s * 30, 24, 4, 17, new(0, 1.5f, 0)); Go(0, -36, 14, 12, new(s * 1.1f, 0, 0)); Go(0, -100, 2, 30, new(-s * 1.6f, 0, 0)); Go(-s * 48, -50, -20, 20, new(-s * 1.4f, 0, .8f));
+        float near = Min(Vector2.Distance(new(m.X, m.Y), new(30.5f, 0)), Vector2.Distance(new(m.X, m.Y), new(-30.5f, 0))); return to * Uneven * Smooth(15, 26, near) * Smooth(-135, -110, m.Y) / 1000;
+    }
     /// <summary>How deep the folds of the flesh are, how deep the lines of the skin, and how strongly the cords of the neck show.</summary>
     public float Folds { get; init; } = 1; public float Lines { get; init; } = 1; public float Cords { get; init; } = 1;
     /// <summary>How thick the neck is, and how far the knot of the throat stands out in millimetres.</summary>
@@ -45,7 +54,7 @@ sealed record Who
     }
 
     /// <summary>The first bride. She is the measure, so nothing is moved.</summary>
-    public static Who Oyuki => new() { Name = "oyuki" };
+    public static Who Oyuki => new() { Name = "oyuki", Corner = -1.2f };
 
     /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
     public static Who Chiyo => new()
@@ -53,11 +62,11 @@ sealed record Who
         Name = "chiyo", Seed = 17, Hair = Cut.Nape, Brow = 3, Loose = 1.6f, Brows = 620, BrowThick = 1.15f,
         Bone =
         [
-            (new(0, -104, 4), 26, new(0, 6.5f, -3)), (new(30, -98, -22), 24, new(-3, 5.5f, 1)), (new(48, -82, -50), 24, new(-1.5f, 3, 0)), // a short chin and a small jaw
-            (new(42, -46, -8), 20, new(1.8f, -1, 3.4f)), (new(28, -52, 3), 14, new(0, 0, 2.2f)), (new(48, -64, -26), 18, new(3.6f, 0, 2.4f)), (new(55, -20, -26), 18, new(-3.2f, 0, -1)), // full cheeks over softer bones
-            (new(0, 42, 6), 34, new(0, 0, 3.6f)), (new(44, 47, -14), 26, new(2.4f, 0, 3)), (new(58, 25, -36), 18, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -1.8f)) // a round brow without ridges
+            (new(0, -104, 4), 26, new(0, 4.5f, -.5f)), (new(30, -98, -22), 24, new(-1.5f, 4, 1)), (new(48, -82, -50), 24, new(-1.5f, 3, 0)), // a short chin and a small jaw
+            (new(42, -46, -8), 20, new(1, -1, 2)), (new(28, -52, 3), 14, new(0, 0, 2.2f)), (new(48, -64, -26), 18, new(2, 0, 1.4f)), (new(55, -20, -26), 18, new(-1, 0, 0)), // full cheeks over softer bones
+            (new(0, 42, 6), 34, new(0, 0, 1.2f)), (new(44, 47, -14), 26, new(2.4f, 0, 3)), (new(58, 25, -36), 18, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -1.8f)) // a round brow without ridges
         ],
-        NoseWide = .84f, Bridge = -1.0f, Tip = .90f, Lift = 1.6f, Open = 1.32f, Under = 1.10f, Hood = .55f, Slant = .9f, MouthWide = .87f, Corner = 1.5f, UpperLip = 1.18f, LowerLip = 1.16f, Folds = .06f, Lines = 0, Cords = .12f, Neck = .95f, Ears = .92f,
+        NoseWide = .90f, Bridge = .5f, Tip = .86f, Lift = .5f, Open = .98f, Under = .94f, Hood = 1.15f, Slant = .9f, MouthWide = .93f, Corner = -.5f, UpperLip = 1.08f, LowerLip = 1.14f, Tired = .55f, Uneven = 1.3f, Folds = .08f, Lines = 0, Cords = .3f, Neck = 1.08f, Ears = .92f,
         Tone = new(.590f, .390f, .275f), Blood = new(.600f, .270f, .200f), Flush = .75f, Spots = .06f, Rough = .55f, Lips = new(.500f, .205f, .170f)
     };
 
@@ -71,7 +80,7 @@ sealed record Who
             (new(0, 30, 7), 18, new(0, 0, 2.6f)), (new(26, 24, 4), 13, new(0, 0, 3.2f)), (new(50, 24, -14), 14, new(1.5f, 0, 2.4f)), (new(0, 62, -2), 28, new(0, 0, -1.4f)), // ridges over the eyes, a brow that runs back
             (new(19, -108, -45), 28, new(3, -4, 2)), (new(0, -109, -30), 28, new(0, -3, 1)) // flesh below the chin
         ],
-        NoseWide = 1.10f, Bridge = 2.0f, Tip = 1.10f, Lift = -1.0f, Open = .74f, Under = 1.0f, Hood = 1.25f, Slant = -.6f, MouthWide = 1.05f, Corner = .8f, UpperLip = .82f, LowerLip = .95f, Folds = .72f, Lines = .62f, Cords = .30f, Neck = 1.20f, Throat = 1.6f, Ears = 1.10f,
+        NoseWide = 1.10f, Bridge = 2.0f, Tip = 1.10f, Lift = -1.0f, Open = .74f, Under = 1.0f, Hood = 1.25f, Slant = -.6f, MouthWide = 1.05f, Corner = -.2f, UpperLip = .82f, LowerLip = .95f, Folds = .72f, Lines = .62f, Cords = .30f, Neck = 1.20f, Throat = 1.6f, Ears = 1.10f,
         Tone = new(.555f, .350f, .235f), Blood = new(.520f, .200f, .135f), Flush = 1.15f, Spots = .45f, Beard = .55f, Lips = new(.400f, .180f, .145f)
     };
 
@@ -84,7 +93,7 @@ sealed record Who
             (new(0, -104, 4), 26, new(0, -2, 4.5f)), (new(32, -98, -20), 22, new(8, -1, 4)), (new(48, -82, -50), 24, new(9, -2, 0)), (new(45, -52, -18), 16, new(-2.5f, 0, -3.5f)), // a square jaw below hollow cheeks
             (new(0, 30, 7), 16, new(0, 0, 4.2f)), (new(26, 24, 4), 13, new(0, -1.5f, 5.4f)), (new(50, 24, -14), 14, new(3, 0, 4)), (new(54, -20, -24), 16, new(4, 0, 2.5f)), (new(0, 66, -5), 26, new(0, 0, -4)), (new(60, 40, -50), 20, new(-3, 0, 0))
         ],
-        NoseWide = 1.24f, Bridge = 1.4f, Tip = 1.22f, Lift = -1.8f, Open = .70f, Under = .82f, Hood = 1.5f, Slant = -.9f, MouthWide = 1.10f, Corner = -1.2f, UpperLip = .66f, LowerLip = .85f, Folds = 1.25f, Lines = 1.15f, Cords = 1.2f, Neck = 1.30f, Throat = 2.6f, Ears = 1.16f,
+        NoseWide = 1.24f, Bridge = 1.4f, Tip = 1.22f, Lift = -1.8f, Open = .70f, Under = .82f, Hood = 1.5f, Slant = -.9f, MouthWide = 1.10f, Corner = -2.6f, Uneven = 1.8f, UpperLip = .66f, LowerLip = .85f, Folds = 1.25f, Lines = 1.15f, Cords = 1.2f, Neck = 1.30f, Throat = 2.6f, Ears = 1.16f,
         Tone = new(.430f, .245f, .150f), Blood = new(.420f, .150f, .095f), Flush = 1.5f, Spots = 1.25f, Rough = 1.35f, Beard = .95f, Lips = new(.330f, .150f, .115f)
     };
 
@@ -97,7 +106,7 @@ sealed record Who
             (new(0, -104, 4), 24, new(0, 2, 0)), (new(32, -98, -20), 24, new(4, 0, 2.5f)), (new(48, -82, -50), 26, new(5.5f, -2, 2)), (new(45, -48, -16), 20, new(5, -1, 4.5f)), (new(55, -20, -26), 18, new(3.5f, 1, 2)), // a wide face, round everywhere
             (new(0, 42, 6), 30, new(0, 0, 1.4f)), (new(19, -108, -45), 24, new(3, -4, 3)), (new(0, -109, -30), 20, new(0, -4, 2))
         ],
-        NoseWide = 1.12f, Bridge = -.8f, Tip = 1.12f, Lift = .8f, Open = .95f, Under = .85f, Hood = .8f, Slant = .5f, MouthWide = 1.10f, Corner = 2.0f, UpperLip = 1.05f, LowerLip = 1.12f, Folds = .42f, Lines = .40f, Cords = .25f, Neck = 1.10f, Ears = 1,
+        NoseWide = 1.12f, Bridge = -.8f, Tip = 1.12f, Lift = .8f, Open = .95f, Under = .85f, Hood = .8f, Slant = .5f, MouthWide = 1.10f, Corner = 1.5f, Parted = .5f, Tired = .3f, UpperLip = 1.05f, LowerLip = 1.12f, Folds = .42f, Lines = .40f, Cords = .25f, Neck = 1.10f, Ears = 1,
         Tone = new(.580f, .372f, .255f), Blood = new(.560f, .205f, .145f), Flush = 1.5f, Spots = .35f, Rough = .8f, Lips = new(.460f, .175f, .140f)
     };
 
@@ -110,7 +119,7 @@ sealed record Who
             (new(0, -104, 6), 20, new(0, 5, 6)), (new(0, -84, 6), 12, new(0, 2, -1)), (new(0, -66, 9), 13, new(0, 1.5f, -4.5f)), (new(22, -66, 5), 12, new(0, 1, -3.5f)), // the chin comes up to a mouth without teeth
             (new(48, -82, -50), 24, new(-2, 4, 0)), (new(45, -52, -18), 16, new(-3.5f, 0, -4.5f)), (new(54, -18, -22), 15, new(3, 0, 3)), (new(57, 27, -36), 20, new(-3, 0, -1)), (new(0, 50, 2), 30, new(0, 0, 1.5f))
         ],
-        NoseWide = 1.06f, Bridge = -.4f, Tip = 1.10f, Lift = -2.4f, Open = .52f, Under = .70f, Hood = 1.6f, Slant = -1.4f, MouthWide = .92f, Corner = .9f, UpperLip = .55f, LowerLip = .62f, Folds = 1.45f, Lines = 1.6f, Cords = 1.35f, Neck = .92f, Ears = 1.14f,
+        NoseWide = 1.06f, Bridge = -.4f, Tip = 1.10f, Lift = -2.4f, Open = .52f, Under = .70f, Hood = 1.6f, Slant = -1.4f, MouthWide = .92f, Corner = 1.6f, UpperLip = .55f, LowerLip = .62f, Folds = 1.45f, Lines = 1.6f, Cords = 1.35f, Neck = .92f, Ears = 1.14f,
         Tone = new(.500f, .312f, .205f), Blood = new(.470f, .190f, .125f), Flush = .9f, Spots = 1.6f, Rough = 1.1f, Lips = new(.340f, .165f, .130f)
     };
 
@@ -122,7 +131,7 @@ sealed record Who
         [
             (new(0, -104, 4), 24, new(0, -1, 2.5f)), (new(32, -98, -20), 22, new(5, 0, 2)), (new(48, -82, -50), 24, new(6, 0, 0)), (new(45, -52, -18), 16, new(-.8f, 0, -1.5f)), (new(26, 24, 4), 13, new(0, 0, 2.6f)), (new(50, 24, -14), 14, new(1.5f, 0, 2)), (new(55, -20, -26), 16, new(2.5f, 0, 1)), (new(0, 60, -2), 26, new(0, -3, 0))
         ],
-        NoseWide = 1.18f, Bridge = .4f, Tip = 1.12f, Lift = .5f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.4f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
+        NoseWide = 1.18f, Bridge = .4f, Tip = 1.12f, Lift = .5f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.9f, Parted = .8f, Tired = .7f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
         Tone = new(.470f, .278f, .175f), Blood = new(.460f, .170f, .110f), Flush = 1.2f, Spots = .35f, Rough = 1.1f, Beard = .75f, Lips = new(.400f, .180f, .145f)
     };
 
@@ -132,10 +141,10 @@ sealed record Who
         Name = "kichi", Seed = 9, Hair = Cut.Short, Hairs = 10000, Brow = -4, Brows = 480, BrowThick = 1.0f,
         Bone =
         [
-            (new(0, -104, 4), 30, new(0, 15, -5)), (new(30, -98, -22), 26, new(-4, 13, 0)), (new(48, -82, -50), 28, new(-6, 9, 2)), (new(45, -52, -18), 20, new(2, 3, 4)), (new(55, -20, -26), 18, new(-3.5f, 0, -1)), // a child's face is all brow
-            (new(0, 45, 6), 36, new(0, 0, 5)), (new(44, 50, -14), 28, new(3, 2, 4)), (new(30, 24, 4), 14, new(0, 0, -2.4f)), (new(0, -30, 6), 12, new(0, 2, -1))
+            (new(0, -104, 4), 30, new(0, 14, -3)), (new(30, -98, -22), 26, new(-4, 13, 0)), (new(48, -82, -50), 28, new(-6, 9, 2)), (new(45, -52, -18), 20, new(2, 3, 4)), (new(55, -20, -26), 18, new(-3.5f, 0, -1)), // a child's face is all brow
+            (new(0, 45, 6), 36, new(0, 0, 2.5f)), (new(44, 50, -14), 28, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -2.4f)), (new(0, -30, 6), 12, new(0, 2, -1))
         ],
-        NoseWide = .92f, Bridge = -2.2f, Tip = .92f, Lift = 3.4f, Open = 1.55f, Under = 1.25f, Hood = .35f, Slant = .4f, MouthWide = .84f, Corner = 1.4f, UpperLip = 1.12f, LowerLip = 1.08f, Folds = .03f, Lines = 0, Cords = 0, Neck = .82f, Ears = 1.10f,
+        NoseWide = .92f, Bridge = -1.0f, Tip = .88f, Lift = 2.0f, Open = 1.18f, Under = 1.06f, Hood = .75f, Slant = .4f, MouthWide = .84f, Corner = .8f, Parted = .6f, UpperLip = 1.12f, LowerLip = 1.08f, Folds = .03f, Lines = 0, Cords = 0, Neck = .82f, Ears = 1.10f,
         Tone = new(.540f, .335f, .222f), Blood = new(.580f, .220f, .155f), Flush = 1.5f, Spots = .12f, Rough = .35f, Lips = new(.500f, .210f, .170f)
     };
 

@@ -48,13 +48,15 @@ static class Oven
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
             if (shapes) foreach (var (called, by) in Moves.All()) { var all = new Vector3[h.At.Length]; float most = 0; for (int i = 0; i < all.Length; i++) { var v = lower == null ? by(h.At[i] * 1000) / 1000 : called == "jawOpen" ? Moves.Whole(h.At[i] * 1000) / 1000 : default; if (v.LengthSquared() > 1e-10f) all[i] = v; most = Max(most, all[i].LengthSquared()); } if (most > 1e-8f) part.Shapes.Add((called, all)); }
-            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift; return part;
+            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift + (name == "skin" ? Who.Is.Askew(h.At[i]) : default); return part;
         }
         bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, first ? .00055f : .0007f, first ? 110_000 : 44_000, Care); var mid = Mesher.Cast(clay, .0011f, 22_000, Care); var far = Mesher.Cast(clay, .0022f, 3_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 3000);
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Mane.Bristles(clay, lift, bone), Dress.Throat()]);
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Dress.Throat()]);
         Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Eyes(lift, bone), Dress.Throat()]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
+
+    static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
 
     public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, [Mane.Grow(clay, lift, bone)]);
 

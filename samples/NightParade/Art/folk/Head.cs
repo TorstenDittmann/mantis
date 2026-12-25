@@ -17,10 +17,10 @@ static class Head
     static readonly float[] Points =
     [
         // The middle, without the nose.
-        0,104,-88, 0,100,-56, 0,89,-28, 0,71,-8, 0,53,2, 0,38,7, 0,22,7.4f, 0,6,2.4f, 0,-12,2.6f, 0,-30,6, 0,-46,10, 0,-57,12, 0,-66,10.5f, 0,-75,10, 0,-84,6, 0,-95,8.5f, 0,-103,4, 0,-108,-8, 0,-107,-28, 0,-108,-46, 0,-126,-61, 0,-160,-77, 0,-200,-88,
-        0,8,-164, 0,50,-158, 0,81,-136, 0,98,-112, 0,-25,-153, 0,-60,-136, 0,-100,-128, 0,-160,-143, 0,-200,-160,
-        24,99.5f,-88, 42,91.5f,-88, 57,78,-90, 24,92,-56, 42,83,-60, 26,92,-116, 44,81,-118,
-        24,72,-11, 44,71,-27, 60,69,-58, 66,68,-95, 57,70,-131, 30,72,-148,
+        0,95,-90, 0,92.5f,-60, 0,83,-30, 0,67,-9, 0,51,1.5f, 0,38,7, 0,22,7.4f, 0,6,2.4f, 0,-12,2.6f, 0,-30,6, 0,-46,10, 0,-57,12, 0,-66,10.5f, 0,-75,10, 0,-84,6, 0,-95,8.5f, 0,-103,4, 0,-108,-8, 0,-107,-28, 0,-108,-46, 0,-126,-61, 0,-160,-77, 0,-200,-88,
+        0,8,-164, 0,50,-158, 0,77,-142, 0,91,-119, 0,-25,-153, 0,-60,-136, 0,-100,-128, 0,-160,-143, 0,-200,-160,
+        24,92.5f,-90, 42,86,-90, 58,74,-91, 24,89.5f,-60, 42,82.5f,-63, 26,88,-119, 44,79.5f,-120,
+        24,68,-10.5f, 44,71,-27, 60,69,-58, 66,68,-95, 57,70,-131, 30,72,-148,
         21,50,2, 40,49,-8, 55,47,-28, 66,46,-62, 71,45,-97, 64,45,-136, 34,46,-156,
         19,27,7, 33,25,4, 46,22,-6, 55,22,-23, 63,23,-52, 70,22,-95, 63,22,-137, 33,22,-160,
         8,4,1.2f, 9.5f,-8,3.2f, 11,-19,5, 14,-33,6.6f, 15,3,-3, 30,10,1, 45,4,-11, 53,3,-19, 61,-1,-37, 65,-5,-58, 67,-5,-82, 68,0,-108, 60,0,-137, 32,0,-157,
@@ -39,7 +39,7 @@ static class Head
     public static float Upper(float x) => _upper(x) + (Who.Is.Open - 1) * 3.4f * Max(0, 1 - x * x / 169) + Who.Is.Slant * Smooth(-6, 13, x);
     public static float Lower(float x) => _lower(x) - (Who.Is.Under - 1) * 4.8f * Max(0, 1 - x * x / 169) + Who.Is.Slant * Smooth(-6, 13, x);
     /// <summary>Where the lips meet.</summary>
-    static readonly Func<float, float> _seam = Curve((0, -66.6f), (4, -66.1f), (9, -65.7f), (16, -66.4f), (22, -67.8f), (27, -69.4f));
+    static readonly Func<float, float> _seam = Curve((0, -66.6f), (4, -66.1f), (9, -65.8f), (16, -66.2f), (22, -66.9f), (27, -67.6f));
 
     public static float Seam(float x) => _seam(x / Who.Is.MouthWide) + Who.Is.Corner * Smooth(9, 26, x);
 
@@ -49,7 +49,7 @@ static class Head
         float Rough(Vector3 p)
         {
             static float Egg(Vector3 p, Vector3 r) { float a = (p / r).Length(), b = (p / (r * r)).Length(); return b < 1e-9f ? -.05f : a * (a - 1) / b; }
-            var q = p with { X = Abs(p.X) }; float d = Egg(p - Mm(0, 24, -80), Mm(73, 89, 89)); d = Melt(d, Egg(p - Mm(0, -48, -44), Mm(60, 62, 57)), .03f);
+            var q = p with { X = Abs(p.X) }; float d = Egg(p - Mm(0, 20, -80), Mm(73, 76, 89)); d = Melt(d, Egg(p - Mm(0, -48, -44), Mm(60, 62, 57)), .03f);
             var o = p - new Vector3(0, -.110f, Axis(p.Y) - .012f); return Melt(d, new Vector2(o.X / 1.05f, o.Z).Length() - .032f + .4f * Pow(Max(0, p.Y + .06f), 2) / .1f, .03f);
         }
         var points = new List<Vector3>(); for (int i = 0; i < Points.Length; i += 3) { var q = Who.Is.Moved(new(Points[i], Points[i + 1], Points[i + 2])); if (q.Y < -115) { float a = Axis(q.Y / 1000) * 1000; q = new(q.X * Who.Is.Neck, q.Y, a + (q.Z - a) * Who.Is.Neck); } points.Add(q / 1000); }
@@ -140,14 +140,14 @@ static class Head
         float w = Who.Is.MouthWide, e = Who.Is.Corner, a = Who.Is.UpperLip, b = Who.Is.LowerLip, u = (a - 1) * 3.5f, v = (b - 1) * 4;
         Both(s =>
         {
-            c.Add(new Tube([K(0, -63.2f, 10.6f + u, 3.1f * a), K(s * w * 5, -62.6f + u * .4f, 10.4f + u, 3.1f * a), K(s * w * 11, -63.9f, 8.4f + u * .7f, 2.6f * a), K(s * w * 18, -66.1f + e, 4.2f, 2), K(s * w * 24, -68.2f + e, -.6f, 1.2f)], 14), .0035f);
-            c.Add(new Tube([K(0, -70.2f - v * .3f, 9.8f + v, 3.7f * b), K(s * w * 7, -70 - v * .3f, 9 + v, 3.6f * b), K(s * w * 14, -69.7f, 6 + v * .6f, 2.8f * b), K(s * w * 20, -69 + e, 2.4f, 1.9f), K(s * w * 24, -68.5f + e, -.6f, 1.2f)], 14), .0035f);
+            c.Add(new Tube([K(0, -63.2f, 10.6f + u, 3.1f * a), K(s * w * 5, -62.6f + u * .4f, 10.4f + u, 3.1f * a), K(s * w * 11, -63.9f, 8.4f + u * .7f, 2.6f * a), K(s * w * 18, -65.6f + e, 4.2f, 2), K(s * w * 24, -66.8f + e, -.6f, 1.2f)], 14), .0035f);
+            c.Add(new Tube([K(0, -70.2f - v * .3f, 9.8f + v, 3.7f * b), K(s * w * 7, -70 - v * .3f, 9 + v, 3.6f * b), K(s * w * 14, -69.7f, 6 + v * .6f, 2.8f * b), K(s * w * 20, -68.4f + e, 2.4f, 1.9f), K(s * w * 24, -67.1f + e, -.6f, 1.2f)], 14), .0035f);
             // The two ridges below the nose.
             Fold(c, -.7f, 1.7f, 0, Vector3.UnitX, [Front(c, s * 3.9f, -50), Front(c, s * 4.5f, -55), Front(c, s * 5.2f, -61)], .6f, .6f);
         });
         Fold(c, .9f, 2.4f, 0, Vector3.UnitX, [Front(c, 0, -50), Front(c, 0, -55), Front(c, 0, -61.5f)], .6f, .6f);
         c.Cut(E(0, -67, -17, 21, 13, 21), .001f);
-        c.Cut(new Free(Mm(0, -67, 0), .03f, p => { float x = Abs(p.X) * 1000, y = p.Y * 1000, z = p.Z * 1000; return Max(Abs(y - Seam(x)) * .95f - .36f * (1 - Pow(Min(1, x / (24 * w)), 5)) - .02f * Max(0, 4 - z), Max(x - 23.6f * w, -14 - z)) / 1000; }), .0012f);
+        c.Cut(new Free(Mm(0, -67, 0), .03f, p => { float x = Abs(p.X) * 1000, y = p.Y * 1000, z = p.Z * 1000; return Max(Abs(y - Seam(x)) * .95f - (.36f + Who.Is.Parted) * (1 - Pow(Min(1, x / (24 * w)), 5)) - .02f * Max(0, 4 - z), Max(x - 23.6f * w, -14 - z)) / 1000; }), .0012f);
     }
 
     static void Ears(Clay c)
@@ -177,7 +177,7 @@ static class Head
             // Cheeks that hang a little over the jaw, and hollow temples.
             c.Raise(new Egg(Mm(s * 36, -88, -18), Mm(2, 2, 2)), .0016f * y, .018f); c.Raise(new Egg(Mm(s * 57, 27, -36), Mm(2, 2, 2)), -.0020f * y, .026f);
             // Bags below the eyes, and the groove that runs from them over the cheek.
-            Fold(c, .75f * y, 1.6f, .8f, Vector3.UnitY, [F(17, -7), F(23, -12.5f), F(31, -14.5f), F(39, -12.5f), F(45, -8)], .4f); Fold(c, .35f * y, .8f, .3f, Vector3.UnitY, [F(19, -6.5f), F(26, -9.3f), F(34, -10), F(42, -7)], .4f);
+            Fold(c, .75f * (y + Who.Is.Tired), 1.6f, .8f, Vector3.UnitY, [F(17, -7), F(23, -12.5f), F(31, -14.5f), F(39, -12.5f), F(45, -8)], .4f); Fold(c, .35f * (y + Who.Is.Tired), .8f, .3f, Vector3.UnitY, [F(19, -6.5f), F(26, -9.3f), F(34, -10), F(42, -7)], .4f);
             Fold(c, .8f * y, 3, .4f, new(-s, 1, 0), [F(18, -17), F(25, -22), F(34, -28), F(42, -37)], .4f);
             // From the nose to the corner of the mouth, and from there to the chin.
             Fold(c, 1.15f * y, 5.4f, 1.9f, outward, [F(16.5f, -29), F(21, -37), F(25.5f, -47), F(29, -58), F(31.5f, -68), F(32, -78)], .42f, .6f);

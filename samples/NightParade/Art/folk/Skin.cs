@@ -78,7 +78,7 @@ sealed class Skin
         float dry = (.35f + 1.0f * r.Eye + .5f * r.Cheek) * Clamp01(Who.Is.Lines + .1f); h -= (Crack(bent * new Vector3(.22f, .5f, .3f)) * .00007f + Crack(bent * new Vector3(.4f, .2f, .3f) + new Vector3(31)) * .000055f) * dry * (1 - r.Lips);
         h += .00010f * (Noise(m * .42f) - .5f) * soft + .00022f * Who.Is.Rough * (Cloud(m * .11f, 2) - .5f);
         // Lips crack across.
-        if (r.Lips > 0) h -= r.Lips * (.25f + .75f * Clamp01(Who.Is.Lines)) * (.00017f * Crack(new Vector3(m.X * .62f + .8f * Noise(m * .4f), m.Y * .10f, 3)) + .00008f * Crack(new Vector3(m.X * 1.5f, m.Y * .22f, 9)));
+        if (r.Lips > 0) h -= r.Lips * (.25f + .75f * Clamp01(Who.Is.Lines + Who.Is.Tired)) * (.00017f * Crack(new Vector3(m.X * .62f + .8f * Noise(m * .4f), m.Y * .10f, 3)) + .00008f * Crack(new Vector3(m.X * 1.5f, m.Y * .22f, 9)));
         return h;
     }
 
@@ -87,6 +87,7 @@ sealed class Skin
         var m = p * 1000; var r = Of(m); float patch = Cloud(m * .045f + new Vector3(3), 4) - .5f, spot = Cloud(m * .16f + new Vector3(11), 3) - .5f, fine = Noise(m * 1.3f) - .5f;
         var who = Who.Is; var c = who.Tone * (1 + (.46f * patch + .26f * spot) * (.35f + .65f * who.Spots) + .12f * fine);
         // Blood under thin skin, and a sun that she saw again only lately: pale, with old spots.
+        c = Vector3.Lerp(c, Vector3.Lerp(who.Blood, new(.30f, .13f, .13f), .45f), who.Tired * .55f * r.Eye * (.7f + .6f * patch)); // a night without sleep
         c = Vector3.Lerp(c, who.Blood, Clamp01(who.Flush * .62f * r.Cheek * (.75f + 2.2f * spot) + who.Flush * .50f * r.Nose * Smooth(-18, -34, m.Y) + .12f * Smooth(-86, -96, m.Y) * r.Front));
         // Ears are thin, and the blood in them shows.
         c = Vector3.Lerp(c, new(.56f, .185f, .125f), .55f * Smooth(66, 71, Abs(m.X)) * Smooth(-48, -30, m.Y) * Smooth(24, 8, m.Y));
