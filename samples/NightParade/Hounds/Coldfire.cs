@@ -58,6 +58,8 @@ internal sealed class Coldfire
         }
     }
     private void To(Does now) => (Now, _since) = (now, 0);
+    /// <summary>Whether these are her words, for the ear.</summary>
+    internal bool Says(string text) => _says == text;
     private void Say(ProjectGame w, string text, int ticks) { (_says, _saysAt) = (text, w.Tick); w.Speak(text, ticks); }
     private void Stand(ProjectGame w) { if (_sat < 0) return; _sat = -1; w.Hunter.Seated = false; w.Hunter.Low = 1.02f; }
     private void Reset() { (Now, Told, _since, _sat, _out, _greeted, _drawn) = (Does.Away, "", 0, -1, -1, false, false); }
@@ -121,7 +123,7 @@ internal sealed class Coldfire
             canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, .42f, 0), new Vector3(1, .56f, .25f) * .42f * burns * (1 + .07f * MathF.Sin(t * 9.1f) + .05f * MathF.Sin(t * 23)), 14, true) with { Scatter = .10f, Falloff = 1.2f }); canvas.Scene.LocalLights = [.. canvas.Lights];
         }
         if (n.Now is Does.Gone) return; var her = Her; bool looks = n._greeted;
-        Folk.People.Draw(canvas, new(Face(w), her, Unit(Flat(Seat - her)), looks ? canvas.Eye : fire + new Vector3(0, .3f, 0), true, w.VoiceTicks > 0 && w.Voice == n._says ? n._says : null, (w.Tick - n._saysAt) / 60f, Still: n.Now == Does.Hears ? .8f : 0));
+        Folk.People.Draw(canvas, new(Face(w), her, Unit(Flat(Seat - her)), looks ? canvas.Eye : fire + new Vector3(0, .3f, 0), true, w.VoiceTicks > 0 && w.Voice == n._says ? Sounds.Voices.Worn(w, n._says) : null, (w.Tick - n._saysAt) / 60f, Still: n.Now == Does.Hears ? .8f : 0));
         Slips.Breath(canvas, her, Unit(Flat(Seat - her)), .34f, .22f);
     }
 }
