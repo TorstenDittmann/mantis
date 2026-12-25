@@ -68,6 +68,7 @@ internal sealed class Night
         bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red;
         _wilds.Loops(w, rooms, (name, volume) => Bed(name, volume * quiet, cut), (name, at, volume, near, range) => At(name, at, volume, near, range)); _streets.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); Pass.ColdWater.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _wheel.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _day.Loops((name, volume) => Bed(name, volume * (.35f + .65f * open), cut), (name, at, volume, near, range) => At(name, at, volume * open, near, range), w);
         if (_dark > 0 && autumn) { Bed("bed_insects", .5f * _dark * _insects * quiet * (.4f + .6f * open), cut + 2500); Bed("bed_bells", .42f * _dark * _bells * quiet * (.4f + .6f * open), cut + 2500); }
+        if (White.Brook.Edge(w.Hunter.Feet.X, w.Hunter.Feet.Z) < 40) At("stream", White.Brook.Nearest(w.Hunter.Feet), .7f, 3, 40);
         if (Far(w.Hunter.Feet, Valley.Camp) < 200) At("stream", Ground.On(new(Math.Clamp(w.Hunter.Feet.X, -30, 40), 0, Valley.StreamZ)), .8f, 3, 40);
         if (w.Fire) At("camp", Ground.On(Valley.Den, .5f), .9f, 2, 26);
         if (w.Ape.Mood == Mood.Rest) At("asleep", w.Ape.Head, 1, 3, 30);

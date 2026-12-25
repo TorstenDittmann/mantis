@@ -29,6 +29,7 @@ internal static class Plans
         ["amagaura"] = Coast.Amagaura.Solids,
         ["reeds"] = Coast.Landings.Solids,
         ["tokowa"] = White.Tokowa.Solids,
+        ["dolls"] = White.Dolls.Solids,
         ["northshore"] = Island.Driftwood.Solids,
     };
 

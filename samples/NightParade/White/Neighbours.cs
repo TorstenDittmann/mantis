@@ -18,6 +18,7 @@ internal static class Neighbours
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
+        foreach (var h in Dolls.Handles(w)) yield return h;
         if (Exact.Far(w.Hunter.Feet, Isle.Of("tokowa").At) > 60) yield break; foreach (var h in Glass.Handles(w)) yield return h;
         foreach (string id in Tokowa.Here(w)) yield return new("talk." + id, Mouth(w, id), Called[id], x => { string text = Line(x, id); var n = Games.GetValue(x, _ => new()); (n.Who, n.Text, n.At) = (id, text, x.Tick); x.Speak(text, 90 + text.Length * 4); }) { Reach = 2.8f };
         yield return new("tokowa.kettle", Yard.On(Yard.Kettle.X, Yard.Kettle.Y, 1.05f), "Look at the kettle", x => { x.Facts["tokowa.kettle"] = "1"; x.Tell("The lid is tied down with new rope over old rope. There is not a grain of soot on the iron.", 300); }) { Reach = 2.6f };

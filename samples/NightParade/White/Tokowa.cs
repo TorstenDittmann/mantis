@@ -168,12 +168,13 @@ internal static class Tokowa
     {
         for (int i = 0; i < Village.Length; i++) Village[i].House.Solids(Village[i].At, plan); Yard.Solids(plan); Hedges.Solids(plan); Cords.Solids(plan);
     }
-    public static void Tick(ProjectGame w) { if (Exact.Far(w.Hunter.Feet, Place.At) > 140) return; Cords.Tick(w); Glass.Tick(w); }
+    public static void Tick(ProjectGame w) { Dolls.Tick(w); if (Exact.Far(w.Hunter.Feet, Place.At) > 140) return; Cords.Tick(w); Glass.Tick(w); }
 
     private static readonly House Lamp = new("tokowa-lamp", (m, _, _) => Dress.Lantern(m, default, .15f, Looks.Lit, .30f), 1), Out = new("tokowa-lamp-out", (m, _, _) => Dress.Lantern(m, default, .15f, Looks.Pane, .30f), 1);
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
+        Dolls.Draw(canvas, w);
         var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 760 || !Come(far)) return; float hour = w.Hour, glow = Homestead.Glow(canvas), t = canvas.Time; bool lit = hour is > 17.6f or < 6.2f, killed = Killed(w);
         bool joined = Row.Value.Far(canvas.Eye); if (joined && canvas.Sees(middle, 60, 760)) Row.Value.Draw(canvas); for (int i = 0; i < Village.Length; i++) { bool lamp = lit && !(killed && i is not (0 or 3)); Village[i].Draw(canvas, lamp, lamp ? glow * .62f : glow, joined); }
         for (int i = 0; i < Yard.Stacks.Length; i++) { var s = Yard.Stacks[i]; Yard.Wood[i].Draw(canvas, Matrix4x4.CreateRotationY(i * 1.3f) * Matrix4x4.CreateTranslation(On(s.X, s.Z))); } Yard.Shrine.Draw(canvas, Matrix4x4.CreateTranslation(On(Yard.Kettle.X, Yard.Kettle.Y))); if (far > 190) return;
