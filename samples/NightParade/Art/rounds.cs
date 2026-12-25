@@ -77,6 +77,11 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["further"])
+{
+    // rounds.cs -- further: the recorded game, from the litter to the town, and where it is every ten seconds.
+    Pilot.Record(60 * 600, further: true, watch: (g, _) => { if (g.Tick % 600 == 0) Console.WriteLine($"{g.Tick,6} {g.Chapter} {g.Hour:F1} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))} at {g.Hunter.Feet:F1} reading {g.Reading} | {(g.LineTicks > 0 ? g.Line : g.VoiceTicks > 0 ? g.Voice : "")}"); }); return 0;
+}
 if (args is ["contract", var id, ..])
 {
     // rounds.cs -- contract ID [runs]: every ending of one contract of the island, by players of different skill.

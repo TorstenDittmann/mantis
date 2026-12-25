@@ -58,14 +58,8 @@ internal sealed class Flesh
         return normal;
     }
 
-    /// <param name="bind">Where each bone is in the bind pose.</param>
     /// <param name="shapes">How far each vertex moves in a named shape.</param>
-    public SkinPart Part(string name, ShaderMaterial look, Func<int, Matrix4x4> bind, SurfaceMaps? maps = null, params MorphTarget[] shapes)
-    {
-        var back = _joints.Select(j => { Matrix4x4.Invert(bind(j), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; }).ToArray(); var all = Vertices.ToArray();
-        var mesh = new Mesh(all, [.. Indices]) { Shading = look, Maps = maps, Uv1 = maps == null ? null : [.. all.Select(v => v.UV)] };
-        return new(name, mesh, [.. _joints], back, [.. _weights], shapes);
-    }
+    public Cast Part(string name, params MorphTarget[] shapes) => new(name, [.. Vertices], [.. Indices], [.. _weights], [.. _joints], shapes);
 }
 
 /// <summary>Noise for shapes. It never reaches the rules.</summary>
