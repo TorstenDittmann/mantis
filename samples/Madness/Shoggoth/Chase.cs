@@ -106,7 +106,8 @@ internal sealed class Chase : Place
         var hero = world.Hero; float far = Length(hero.Feet - it.Feet); _long++; if (_bait > 0) _bait--;
         // It hears steps, sees light, and feels warmth that is close. A louder noise somewhere else draws it away.
         for (int i = 0; i < world.Cues.Count; i++) { var cue = world.Cues[i]; float loud = cue.Name switch { "squawk" => cue.Strength > .7f ? 14 : 0, "blast" => 60, "impact" => cue.What == "fire" ? 40 : 16, "shot" => 30, _ => 0 }; if (loud > Length(cue.At - it.Feet) && (cue.Name != "shot" || _bait == 0)) { _aim = Middle(cue.At); _bait = cue.Name == "impact" ? 420 : 200; if (cue.Name != "shot") _sure = 0; } }
-        float hides = Herd?.Cover ?? 0; bool feels = far < 2.9f - 1.4f * hides || hero.Noise * (1 - .6f * hides) > far || hero.Lit && _bait == 0 && far < 16 && world.Level.Sees(it.Feet + new Vector3(0, 2, 0), hero.Eye); if (_bait > 0 && far > 3 - 1.4f * hides) feels = false; _sure = Math.Clamp(_sure + (feels ? 3 : -1), 0, 150);
+        // Whoever was found here again and again is found a little later.
+        float hides = Herd?.Cover ?? 0, dull = 1 - .12f * Math.Min(world.Again, 4); bool feels = far < (2.9f - 1.4f * hides) * dull || hero.Noise * (1 - .6f * hides) * dull > far || hero.Lit && _bait == 0 && far < 16 && world.Level.Sees(it.Feet + new Vector3(0, 2, 0), hero.Eye); if (_bait > 0 && far > 3 - 1.4f * hides) feels = false; _sure = Math.Clamp(_sure + (feels ? 3 : -1), 0, 150);
         // The mist does not last.
         if (_long > 60 * 55) _sure = 150; if (_sure > 60) { _aim = hero.Feet; _bait = 0; }
         else if (_bait == 0 && it.Arrived && ++_rest > (_corner == Barred ? 320 : _corner > Barred ? 100 : 0)) { _rest = 0; _aim = _corner < First.Length ? First[_corner] : Corners[(_corner - First.Length) % Corners.Length]; _corner++; }

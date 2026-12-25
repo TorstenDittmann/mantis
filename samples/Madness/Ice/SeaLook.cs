@@ -12,8 +12,8 @@ internal sealed class SeaLook(Sea sea)
 
     public IEnumerable<float> Load(World world)
     {
-        foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
-        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); cake.Made[1] = Make(floe, 1); _cakes.Add(cake); if (++n % 2 == 0) yield return .3f * n / sea.Floes.Count; }
+        foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); foreach (float part in BoatLook.Load()) yield return .02f + .08f * part;
+        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); yield return .1f + .2f * n / sea.Floes.Count; cake.Made[1] = Make(floe, 1); _cakes.Add(cake); yield return .1f + .2f * ++n / sea.Floes.Count; }
         for (int k = 0; k < 5; k++)
         {
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
@@ -31,7 +31,7 @@ internal sealed class SeaLook(Sea sea)
             }
         }
         yield return .58f; foreach (var made in Breaker()) { (_swell, _foam) = made; yield return .585f; }
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); yield return .59f; _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.

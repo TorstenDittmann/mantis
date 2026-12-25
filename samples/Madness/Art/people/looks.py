@@ -1,4 +1,4 @@
-"""Make the pictures of the men: one sheet with all fabrics, and their faces, eyes, teeth and lashes, named by looks.gltf.
+"""Make the pictures of the men: one sheet with all fabrics, and their faces, eyes, teeth and lashes, named by looks.gltf and look_NAME.gltf.
 
   blender -b --python looks.py -- PACKS FOUNDRY OUTPUT
 
@@ -102,17 +102,24 @@ def material(name, colour, data=None, blend=False):
     materials.append(m)
 
 
-material('weaves', 'weaves.jpg', 'reliefs.jpg')
-# Sculpted faces of our own, from sculpt.py.
-for s in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/face_*.jpg')): material(f'face_{s}', f'face_{s}.jpg', f'relief_{s}.jpg')
-for e in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/eyes_*.jpg')): material(f'eyes_{e}', f'eyes_{e}.jpg')
-material('teeth', 'teeth.jpg')
+
+
+def scene(file):
+    """Write the materials that were named since the last file."""
+    json.dump(dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name='looks')],
+        meshes=[dict(name='looks', primitives=[dict(attributes=dict(POSITION=0, NORMAL=1, TEXCOORD_0=2), indices=3, material=i) for i in range(len(materials))])],
+        materials=materials, textures=textures, images=[dict(uri=f) for f in images], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)],
+        buffers=[dict(byteLength=len(data), uri='data:application/octet-stream;base64,' + base64.b64encode(data).decode())],
+        bufferViews=[dict(buffer=0, byteOffset=0, byteLength=36), dict(buffer=0, byteOffset=36, byteLength=36), dict(buffer=0, byteOffset=72, byteLength=24), dict(buffer=0, byteOffset=96, byteLength=6)],
+        accessors=[dict(bufferView=0, componentType=5126, count=3, type='VEC3', min=[0, 0, 0], max=[.001, .001, 0]), dict(bufferView=1, componentType=5126, count=3, type='VEC3'), dict(bufferView=2, componentType=5126, count=3, type='VEC2'), dict(bufferView=3, componentType=5123, count=3, type='SCALAR')]),
+        open(f'{OUT}/{file}.gltf', 'w'), indent=1)
+    materials.clear(); images.clear(); textures.clear()
+
+
 import base64
 data = np.array([0, 0, 0, .001, 0, 0, 0, .001, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], np.float32).tobytes() + np.array([0, 1, 2], np.uint16).tobytes()
-json.dump(dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name='looks')],
-    meshes=[dict(name='looks', primitives=[dict(attributes=dict(POSITION=0, NORMAL=1, TEXCOORD_0=2), indices=3, material=i) for i in range(len(materials))])],
-    materials=materials, textures=textures, images=[dict(uri=f) for f in images], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)],
-    buffers=[dict(byteLength=len(data), uri='data:application/octet-stream;base64,' + base64.b64encode(data).decode())],
-    bufferViews=[dict(buffer=0, byteOffset=0, byteLength=36), dict(buffer=0, byteOffset=36, byteLength=36), dict(buffer=0, byteOffset=72, byteLength=24), dict(buffer=0, byteOffset=96, byteLength=6)],
-    accessors=[dict(bufferView=0, componentType=5126, count=3, type='VEC3', min=[0, 0, 0], max=[.001, .001, 0]), dict(bufferView=1, componentType=5126, count=3, type='VEC3'), dict(bufferView=2, componentType=5126, count=3, type='VEC2'), dict(bufferView=3, componentType=5123, count=3, type='SCALAR')]),
-    open(f'{OUT}/looks.gltf', 'w'), indent=1)
+# Sculpted faces of our own, from sculpt.py. Each has a file of its own, so that a chapter only loads those that appear in it.
+for s in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/face_*.jpg')): material(f'face_{s}', f'face_{s}.jpg', f'relief_{s}.jpg'); scene('look_table' if s == 'lakearms' else f'look_{s}')
+material('weaves', 'weaves.jpg', 'reliefs.jpg')
+for e in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/eyes_*.jpg')): material(f'eyes_{e}', f'eyes_{e}.jpg')
+material('teeth', 'teeth.jpg'); scene('looks')

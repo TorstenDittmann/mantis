@@ -25,6 +25,8 @@ internal static class Lines14
         { Or = ("graves.honest", Of("c14.promise.honest", ("dyer", "[after a long while] They won't believe us."), ("danforth", "[gently] No, sir."))) },
         /// <summary>When the player turns round to see for himself. There is only sky.</summary>
         Dont = Of("c14.dont", ("danforth", "[quick, quiet] Don't, sir.")),
+        /// <summary>He gives him the first line of his own poem.</summary>
+        Poem = Of("c14.poem", ("dyer", "[slowly, offering it] The lavas that restlessly roll..."), ("danforth", "[politely] I don't know that one, sir.")),
         /// <summary>In the dark, after the engines have stopped.</summary>
         Undying = Of("c14.undying", ("danforth", "[whispering] The original. The eternal. The undying.")),
         Tower = Of("c14.tower", ("dyer", "Eyes on the snow. Only the snow."), ("danforth", "[tonelessly] Only the snow."));

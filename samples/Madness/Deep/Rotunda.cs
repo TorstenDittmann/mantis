@@ -137,11 +137,11 @@ internal sealed class DeepWay : Place
         var mason = new Mason(8080); int k = 0; foreach (var s in _dome.Concat(_rim)) { Set(mason, s, Warm.Tone * (k > _dome.Count ? 1.05f : .95f)); if (++k % 60 == 0) yield return .5f; }
         if (mason.Mesh(DeepFinish.Stone(Warm.Look, 0)) is { } mesh) _cap = Batch(mesh, "dome"); var dark = new List<Vertex>(); var faces = new List<uint>();
         foreach (var s in _dome) { uint first = (uint)dark.Count; foreach (var p in s) { var out_ = Vector3.Normalize(p - V - new Vector3(0, Drum, 0)); dark.Add(new(p + out_ * .12f, -out_, new(.1f, .1f, .1f, .2f), new(p.X, p.Z))); } for (uint i = 1; i + 1 < s.Length; i++) faces.AddRange([first, first + i, first + i + 1]); } _behind = Batch(new([.. dark], [.. faces]) { Shading = DeepFinish.Stone(Warm.Look, 0) }, "behind-dome"); yield return .55f;
-        _sky.Load();
-        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1));
-        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++, 0, (side, i) is (-1, 2) or (1, 0)); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
-        Face(points, order, V + new Vector3(3.35f, .10f, -Wide + 2.75f), .60f, seed++, -1.42f);
-        foreach (var (x, z, yaw) in Fallen) Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw);
+        _sky.Load(); yield return .55f;
+        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) { Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1)); if (seed % 2 == 0) yield return .55f; }
+        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) { Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++, 0, (side, i) is (-1, 2) or (1, 0)); yield return .55f; } Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
+        Face(points, order, V + new Vector3(3.35f, .10f, -Wide + 2.75f), .60f, seed++, -1.42f); yield return .55f;
+        foreach (var (x, z, yaw) in Fallen) { Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw); yield return .55f; }
         _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;
     }

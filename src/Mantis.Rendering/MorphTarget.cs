@@ -24,6 +24,7 @@ internal sealed class MorphSet
     internal const int Stride = 7;
     private const int MaxEntries = 4_000_000;
     internal static readonly uint[] EmptyTable = [0];
+    internal static readonly GeometryStore<uint> EmptyStore = Keep(EmptyTable);
     internal static readonly float[] EmptyWeights = [0];
 
     // The offsets of one shape over the vertices of one joint. Boxes include zero, the vertices it leaves alone.
@@ -32,7 +33,8 @@ internal sealed class MorphSet
     internal readonly string[] Names;
     internal readonly float[] Defaults;
     /// <summary>One start per vertex and a final end, then the entries. Floats are stored as their bits.</summary>
-    internal readonly uint[] Table;
+    internal readonly GeometryStore<uint> Store;
+    internal uint[] Table => Store.Dropped is { } gone ? gone.Read("Something needs").Indices : Store.Load();
     private readonly Reach[] _reach;
     private readonly int _entries;
 
@@ -74,8 +76,9 @@ internal sealed class MorphSet
         int total = counts[^1];
         if (total > MaxEntries) throw new ArgumentException($"The shapes move more than {MaxEntries:N0} vertices in total.", nameof(targets));
         _entries = counts.Length;
-        Table = new uint[_entries + total * Stride];
-        MemoryMarshal.Cast<int, uint>(counts).CopyTo(Table);
+        var table = new uint[_entries + total * Stride];
+        Store = Keep(table);
+        MemoryMarshal.Cast<int, uint>(counts).CopyTo(table);
 
         var reach = new Dictionary<(int, int), (Vector3 Min, Vector3 Max)>();
         int next = _entries;
@@ -84,8 +87,8 @@ internal sealed class MorphSet
         {
             if (!Moves(t, i)) continue;
             var (p, n) = (targets[t].Positions[i], normals[t][i]);
-            Table[next++] = (uint)t;
-            foreach (float f in (ReadOnlySpan<float>)[p.X, p.Y, p.Z, n.X, n.Y, n.Z]) Table[next++] = BitConverter.SingleToUInt32Bits(f);
+            table[next++] = (uint)t;
+            foreach (float f in (ReadOnlySpan<float>)[p.X, p.Y, p.Z, n.X, n.Y, n.Z]) table[next++] = BitConverter.SingleToUInt32Bits(f);
             void Include(int joint, float weight)
             {
                 if (weight == 0) return;
@@ -103,13 +106,22 @@ internal sealed class MorphSet
         bool Moves(int t, int i) => targets[t].Positions[i].Length() > still || normals[t][i].LengthSquared() > 1e-8f;
     }
 
+    // Not indices: the compute pass reads it.
+    private static GeometryStore<uint> Keep(uint[] table)
+    {
+        var store = GeometryStore<uint>.Of(table);
+        store.Computed = true;
+        return store;
+    }
+
     /// <summary>Move one bind vertex. The normal is not normalized, because skinning does that.</summary>
     internal void Apply(int vertex, ReadOnlySpan<float> weights, ref Vector3 position, ref Vector3 normal)
     {
         var (p, n) = (position, normal);
-        for (uint e = Table[vertex]; e < Table[vertex + 1]; e++)
+        var table = Table;
+        for (uint e = table[vertex]; e < table[vertex + 1]; e++)
         {
-            var entry = Table.AsSpan(_entries + (int)e * Stride, Stride);
+            var entry = table.AsSpan(_entries + (int)e * Stride, Stride);
             float weight = weights[(int)entry[0]];
             if (weight == 0) continue;
             var offset = MemoryMarshal.Cast<uint, Vector3>(entry[1..]);

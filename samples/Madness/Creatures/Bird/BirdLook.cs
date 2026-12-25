@@ -17,9 +17,9 @@ internal static class BirdLook
         (true, 0) => BirdBody.Build(Skin, Down, .011f, 40000, .0060f, true), (true, 1) => BirdBody.Build(Skin, Down, .020f, 9000, .0125f, true), (true, _) => BirdBody.Build(Skin, Down, .024f, 0, .02f, true),
     };
     /// <summary>One of the tall white ones of the deep or of the small ones of the shore: 0 for close by, 1 for some steps away, 2 for far.</summary>
-    public static SkinnedModel Of(bool small, int kind) => (small ? _small : _tall)[kind] ??= Sip.Whole(Build(small, kind));
+    public static SkinnedModel Of(bool small, int kind) => (small ? _small : _tall)[kind] ??= Sip.Whole(Build(small, kind)).Drawn();
     /// <summary>Builds the three of a kind behind the page, a little at a time.</summary>
-    public static IEnumerable<bool> Load(bool small) { var into = small ? _small : _tall; for (int k = 2; k >= 0; k--) if (into[k] == null) foreach (var step in Build(small, k)) { into[k] = step ?? into[k]; yield return true; } }
+    public static IEnumerable<bool> Load(bool small) { var into = small ? _small : _tall; for (int k = 2; k >= 0; k--) if (into[k] == null) foreach (var step in Build(small, k)) { into[k] = step?.Drawn() ?? into[k]; yield return true; } }
 
     public static void Forget(bool small) => Array.Clear(small ? _small : _tall);
 

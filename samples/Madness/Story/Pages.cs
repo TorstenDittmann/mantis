@@ -12,6 +12,8 @@ internal sealed class Pages
     public static readonly Typeface Hand = new(Stock.Core.Font("story_hand")), Quick = new(Stock.Core.Font("story_quick")), Typed = new(Stock.Core.Font("story_typed")), Print = new(Stock.Core.Font("story_text")), Slant = new(Stock.Core.Font("story_italic"));
     private readonly Dictionary<string, Task<Sheet>> _sheets = [];
     public Mood Mood { get; private set; } = new(1, 1, .5f, 0);
+    /// <summary>Whether Gedney's pencil lies beside the book, see <see cref="Desk.Pencil"/>.</summary>
+    public bool Bitten { get; set; }
 
     /// <summary>Where the values of a menu stand.</summary>
     public const float Value = 700;

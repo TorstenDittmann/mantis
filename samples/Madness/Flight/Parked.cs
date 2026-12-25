@@ -16,6 +16,8 @@ internal sealed class Parked(Vector2 at) : Place
 
     /// <summary>Put the covers back on. Say it in the Set of the chapter.</summary>
     public void Cover() { Array.Fill(_off, -1); Array.Clear(_kicks); (_turns[0], _turns[1], _turns[2]) = (.1, .23, .36); _hoods = null; }
+    /// <summary>All covers were pulled off before this moment.</summary>
+    public void Open() => Array.Fill(_off, _tick);
     /// <summary>Whether nothing covers an engine any more: 0 at the nose, 1 left, 2 right.</summary>
     public bool Bare(int engine) => _off[engine] >= 0;
     /// <summary>Where one takes hold of a cover, below the engine.</summary>
