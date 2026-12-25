@@ -4,7 +4,7 @@ using Mantis.Rendering;
 namespace MantisProject.Tale;
 
 /// <summary>
-/// The fox beside the bar for brightness. It sits in the darkest ground that the night has, and both answer the bar as the world does:
+/// The fox beside the bar for brightness. It is as dark as the darkest ground of the night, and it answers the bar as the world does:
 /// if one can just see it, one sees the way through the woods too.
 /// </summary>
 internal static class Glim
