@@ -69,8 +69,11 @@ internal sealed partial class Likeness
     /// <summary>An apron: the front of the skirt once more, a finger further out, in cloth that salt has made stiff and white.</summary>
     private static void Aproned(List<SkinPart> parts, SkinnedModel from)
     {
-        var silk = parts.First(p => p.Name == "silk"); var at = silk.Mesh.Vertices.ToArray(); bool Front(uint k) { var v = at[(int)k]; return v.Position.Y is < .86f and > .40f && Abs(v.Position.X) < .150f && v.Position.Z > .02f && v.Normal.Z > .1f; }
-        uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.All(Front)).SelectMany(t => t)]; parts.Add(new("apron", new Mesh([.. at.Select(v => v with { Position = v.Position + v.Normal * .008f })], kept) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.31f, .29f, .25f, .93f)).With("other", new Vector4(.42f, .41f, .38f, 0)).With("cut", new Vector4(0, .03f, .8f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
+        var silk = parts.First(p => p.Name == "silk"); var at = silk.Mesh.Vertices.ToArray(); bool Front(uint k) { var v = at[(int)k]; return v.Position.Y is < .86f and > .30f && Abs(v.Position.X) < .20f && v.Position.Z > .02f && v.Normal.Z > .1f; }
+        // What reaches over the edge of the apron is drawn back onto it, so that the edge is straight.
+        const float Low = .43f, Wide = .145f; bool Inside(uint k) => at[(int)k].Position.Y > Low && Abs(at[(int)k].Position.X) < Wide; uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.All(Front) && t.Any(Inside)).SelectMany(t => t)];
+        Vector3 On(Vertex v) { var p = v.Position + v.Normal * .008f; return p with { X = Math.Clamp(p.X, -Wide, Wide), Y = MathF.Max(p.Y, Low + .006f * Sin(p.X * 26)) }; }
+        parts.Add(new("apron", new Mesh([.. at.Select(v => v with { Position = On(v) })], kept) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.31f, .29f, .25f, .93f)).With("other", new Vector4(.42f, .41f, .38f, 0)).With("cut", new Vector4(0, .03f, .8f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
     }
 
     /// <summary>The form of a head with its hair: how far it reaches in each direction from its middle, smoothed, because cloth spans over what is hollow.</summary>
@@ -121,7 +124,6 @@ internal sealed partial class Likeness
             var tilt = Matrix4x4.CreateRotationZ(-.10f) * Matrix4x4.CreateRotationX(-.06f); var foot = Shell.Middle + new Vector3(0, .07f, 0);
             Vector3 On(float u, float v) { float a = Tau * u, front = Cos(a), up = .50f - .06f * front; var p = form.On(a, up, .0045f); float t = v, high = .125f + .018f * -front; p.Y += high * (1 - Pow(1 - t, 1.35f)); float thin = 1 - .55f * Pow(t, 1.6f) - .45f * Pow(Math.Clamp((t - .88f) / .12f, 0, 1), 2), deep = 1 - .16f * t - .22f * Pow(t, 5); p.X *= thin; p.Z = Shell.Middle.Z + (p.Z - Shell.Middle.Z) * deep - .020f * t; p.Z -= .012f * MathF.Max(0, front) * Exp(-Pow((t - .52f) / .16f, 2)) * Exp(-Pow(p.X / .035f, 2)); return foot + Vector3.Transform(p - foot, tilt); }
             Sheet(72 / fine, 32 / fine, On, (u, v) => new(u, v), (u, v) => new Vector3(.020f, .019f, .021f) * (v < .10f ? 1.6f : 1 + .5f * Sin(u * 300) * Sin(v * 90)));
-            if (level < 2) foreach (float s in (float[])[-1, 1]) { Vector3 from_ = form.On(s * 1.35f, .44f, .004f), chin = new(s * .005f, 1.338f, .052f); Sheet(6, 16, (u, v) => { var p = Vector3.Lerp(from_, chin, v) + new Vector3(s * .017f * Sin(v * PI), 0, .010f * Sin(v * PI)); return p + new Vector3(Cos(Tau * u), 0, Sin(Tau * u)) * .0022f; }, (u, v) => new(u, v), (_, _) => new(.44f, .42f, .38f)); }
             yield return new("cloth", new Mesh([.. at], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .46f), Shading = null }, [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []);
         }
         else
