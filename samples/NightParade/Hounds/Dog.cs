@@ -55,7 +55,7 @@ internal sealed class Dog(ProjectGame game)
 
     public void Tick()
     {
-        game.Trail.Crows.Tick(game);
+        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick();
         (Before, AheadBefore) = (Feet, Ahead);
         Ticks++;
         if (Rest > 0) Rest--;
@@ -70,7 +70,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Heel:
                 goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.25f) + Scale(hunter.Ahead, 1.5f + MathF.Min(1.6f, _pace * .4f));
                 want = Far(goal, Feet) is > .8f and var f ? MathF.Min(8.6f, 1.5f + f * 1.6f) : 0;
-                if (want == 0) Eye = game.Walker.Here ? game.Walker.Feet : game.Hunter.Feet + Scale(hunter.Ahead, 9);
+                if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 break;
             case Dogs.Lead:
                 // Nose down, some metres ahead, and it waits for slow hunters.

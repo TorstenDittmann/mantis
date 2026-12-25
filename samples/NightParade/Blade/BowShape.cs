@@ -120,8 +120,8 @@ internal static class BowShape
         float pull = Bow.Pull(drawn), rises = Ease(MathF.Min(1, drawn / 16)), kick = since < 40 ? MathF.Exp(-since / 7) : 0; if (bow.Drawn == 0 && since < 26) rises = MathF.Max(rises, 1 - Ease(MathF.Max(0, since - 6) / 20));
         // At rest it lies across the body, and it stands up as it is drawn. It comes from below.
         float away = 1 - Ease(MathF.Min(1, MathF.Max(0, change - Bow.Takes / 2f) / (Bow.Takes / 2f))); if (!bow.Out) away = Ease(MathF.Min(1, change / (Bow.Takes / 2f)));
-        float lean = float.Lerp(.95f, .30f, rises) + .10f * kick; var point = Vector3.Lerp(new(-.17f, -.255f, -.62f), new(-.024f, -.132f, -.760f - .035f * kick), rises) + sway * (1 - .7f * rises) - new Vector3(.04f, .52f, -.06f) * away;
-        var ahead = Vector3.Normalize(Vector3.Lerp(new(.42f, .16f, -1), new(.0008f, .0044f, -1), rises)); var up = new Vector3(-MathF.Sin(lean), MathF.Cos(lean), 0); up = Vector3.Normalize(up - ahead * Vector3.Dot(up, ahead)); var right = Vector3.Cross(ahead, up);
+        float lean = float.Lerp(.95f, .30f, rises) + .10f * kick; var point = Vector3.Lerp(new(-.17f, -.255f, -.62f), new(-.026f, -.104f, -.780f - .035f * kick), rises) + sway * (1 - .7f * rises) - new Vector3(.04f, .52f, -.06f) * away;
+        var ahead = Vector3.Normalize(Vector3.Lerp(new(.42f, .16f, -1), new(.0009f, .0029f, -1), rises)); var up = new Vector3(-MathF.Sin(lean), MathF.Cos(lean), 0); up = Vector3.Normalize(up - ahead * Vector3.Dot(up, ahead)); var right = Vector3.Cross(ahead, up);
         // The arms begin to shake when they tire.
         float tired = Math.Clamp((drawn - Bow.Tires) / 120, 0, 1), time = canvas.Time; point += new Vector3(MathF.Sin(time * 71), MathF.Sin(time * 83), 0) * (.0005f * pull + .0028f * tired);
         var grip = point - right * Beside - up * Above; var frame = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -ahead.X, -ahead.Y, -ahead.Z, 0, grip.X, grip.Y, grip.Z, 1); var bent = At(pull);
@@ -135,7 +135,7 @@ internal static class BowShape
         var mirror = new Vector3(-1, 1, 1); limbs.Hand = null; var (at, turn, curl) = Limbs.Around(In(0, -.006f, .002f) * mirror, up * mirror, (-right - ahead * .25f) * mirror, .0125f); limbs.Hand = (at, turn, curl, 1);
 
         // The right one: string, cheek, open behind the ear, down to the quiver, and back with the next one.
-        float loose = bow.Drawn > 0 || since >= Bow.Nocks ? 0 : since; bool has = bow.Arrows > 0 && (bow.Drawn > 0 || since >= Bow.Nocks * .62f); var onto = nock; var facing = Limbs.Facing(ahead * .80f - right * .62f - up * .12f, right * .50f + up * .80f + ahead * .1f);
+        float loose = bow.Drawn > 0 || since >= Bow.Nocks ? 0 : since; bool has = bow.Arrows > 0 && (bow.Drawn > 0 || since >= Bow.Nocks * .62f); var onto = nock; var facing = Limbs.Facing(ahead * .66f - right * .52f + up * .42f, right * .62f + up * .70f - ahead * .1f);
         var hip = new Vector3(.30f, -.62f, -.10f); var hook = Hook;
         if (loose > 0 || bow.Arrows == 0 && bow.Drawn == 0 && since < 9000)
         {
@@ -155,7 +155,7 @@ internal static class BowShape
     /// <summary>Where the string lies in the right hand, seen from its palm: in the bend of the thumb.</summary>
     private static readonly Vector3 Pinch = new(-.030f, -.004f, -.030f);
     // The thumb goes around the string, and two fingers hold the thumb.
-    private static readonly float[] Hook = [.80f, .22f, .55f, .75f, .95f, .95f, .40f, 1.10f, 1.10f, .50f, 1.30f, 1.35f, .70f, 1.40f, 1.40f, .75f, .05f], Open = [.10f, -.05f, .10f, .10f, .12f, .20f, .10f, .20f, .28f, .15f, .30f, .36f, .20f, .40f, .45f, .25f, .8f];
+    private static readonly float[] Hook = [.80f, .22f, .55f, .75f, 1.15f, 1.30f, .60f, 1.38f, 1.52f, .80f, 1.46f, 1.58f, .85f, 1.50f, 1.58f, .85f, .02f], Open = [.10f, -.05f, .10f, .10f, .12f, .20f, .10f, .20f, .28f, .15f, .30f, .36f, .20f, .40f, .45f, .25f, .8f];
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     private static void Add(Scene scene, Mesh mesh, in Matrix4x4 at, string id) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = id });
     private static void Line(Scene scene, Vector3 a, Vector3 b, in Matrix4x4 eyes) { var d = b - a; float l = d.Length(); scene.Batches.Add(new(Hemp, [new(Matrix4x4.CreateScale(.0014f, l, .0014f) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2) * eyes, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Id = "string" }); }
@@ -163,14 +163,16 @@ internal static class BowShape
     /// <summary>Those that fly, and those that stick somewhere.</summary>
     public static void Fly(Canvas canvas, ProjectGame game)
     {
-        var all = new List<Instance>();
+        // In a coat of hair one sees only the feathers, so there an arrow is a little stouter and its feathers are pale.
+        var all = new List<Instance>(); var bright = new List<Instance>();
         foreach (var a in game.Hunter.Bow.Flown)
         {
             var at = canvas.Between(a.Before, a.At); if (!canvas.Sees(at, 1, 120)) continue; var way = Vector3.Normalize(Vector3.Lerp(a.WayBefore, a.Way, canvas.Blend)); float t = a.Sticks ? a.Since + canvas.Blend : 99;
             // It shivers when it has struck, and its point is a hand's width deep.
             if (t < 26) { var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY) + new Vector3(0, .001f, 0)); way = Vector3.Normalize(way + side * (.055f * MathF.Exp(-t / 6) * MathF.Sin(t * 2.1f))); }
-            all.Add(new(Canvas.Upright(way) * Matrix4x4.CreateTranslation(at + (a.Sticks && a.In == null ? way * .07f : default)), Vector4.One));
+            var stands = Canvas.Upright(way) * Matrix4x4.CreateTranslation(at + (a.Sticks && a.In == null ? way * .07f : default)); if (a.In != null) stands = Matrix4x4.CreateScale(1.7f, 1, 1.7f) * stands;
+            all.Add(new(stands, Vector4.One)); bright.Add(new(stands, a.In != null ? new Vector4(4.5f, 4.3f, 4.0f, 1) : new Vector4(2, 2, 2, 1)));
         }
-        if (all.Count > 0) foreach (var (name, mesh) in Arrow) canvas.Scene.Batches.Add(new(mesh, [.. all]) { Id = "arrow-" + name });
+        if (all.Count > 0) foreach (var (name, mesh) in Arrow) canvas.Scene.Batches.Add(new(mesh, name == "vanes" ? [.. bright] : [.. all]) { Id = "arrow-" + name });
     }
 }
