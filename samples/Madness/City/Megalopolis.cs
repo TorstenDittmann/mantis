@@ -177,7 +177,7 @@ internal static class CityPlan
 /// <param name="own">What the chapter builds itself, as least X, least Z, most X and most Z in its own coordinates.</param>
 internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null) : Place
 {
-    private static Mesh[][]? _kinds; private static ShaderMaterial? _look; private static Vector3 _of; private ResidentScene? _town;
+    private static Mesh[][]? _kinds; private static BatchBounds[] _boxes = []; private static ShaderMaterial? _look; private static Vector3 _of; private ResidentScene? _town;
     /// <summary>The stone of the city for a chapter with this origin.</summary>
     public static ShaderMaterial Wall(Vector3 origin) => Stock.Of("land").Surface("land_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, 0)).With("cdslab", Matter.Pictures("sandstone").Facts).With("cdgrit", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
@@ -188,8 +188,8 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         if (_look == null || _of != origin || _kinds == null)
         {
             (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; int[] all = [.. Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels)]; (Vertex[] Vertices, uint[] Order) One(int i) => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels);
-            var made = new (Vertex[] Vertices, uint[] Order)[all.Length]; foreach (float done in Work.Steps(all, One, made)) yield return .05f + .4f * done;
-            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made[k * Levels + l].Vertices, made[k * Levels + l].Order) { Shading = _look }).ToArray())];
+            var made = new (Vertex[] Vertices, uint[] Order)[all.Length]; Stock.Passing(() => (_kinds, _look) = (null, null)); foreach (float done in Work.Steps(all, One, made)) yield return .05f + .4f * done;
+            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made[k * Levels + l].Vertices, made[k * Levels + l].Order) { Shading = _look }).ToArray())]; _boxes = [.. _kinds.Select(k => Box(k[0]))]; foreach (var mesh in _kinds.SelectMany(k => k)) mesh.Drawn();
         }
         yield return .5f; var houses = new List<CityPlan.House>(); foreach (float done in CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800, houses)) yield return .5f + .2f * done;
         if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");
@@ -201,7 +201,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         // Neighbours lie next to each other in the list, so that whole blocks of the city can be skipped at once.
         static uint Weave(float x, float z) { uint a = (uint)((x + 40000) / 90), b = (uint)((z + 80000) / 90), c = 0; for (int i = 0; i < 12; i++) c |= (a >> i & 1) << 2 * i | (b >> i & 1) << 2 * i + 1; return c; }
         Instance Of(CityPlan.House h) => new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateRotationZ(h.Lean) * Matrix4x4.CreateRotationY(h.Turn) * Matrix4x4.CreateTranslation(h.At - origin), new(h.Seed / 1000f, 0, 0, 1));
-        var list = houses.OrderBy(h => Weave(h.At.X, h.At.Z)).ToArray(); Instance[] all = [.. list.Select(Of)]; var levels = _kinds![kind]; var box = Box(levels[0]);
+        var list = houses.OrderBy(h => Weave(h.At.X, h.At.Z)).ToArray(); Instance[] all = [.. list.Select(Of)]; var levels = _kinds![kind]; var box = _boxes[kind];
         if (kind == CityPlan.Bridge) { town.Add(new Batch(levels[0], all) { Id = "city bridges" }); return; }
         float rough = kind > CityPlan.Bridge ? 2.6f : 1; for (int l = 0; l < levels.Length; l++) town.Add(new Batch(levels[l], all) { Passes = RenderPass.Color, Id = "city" }, [ResidentRange.Detail(box, Masonry.Error[l] * rough, l + 1 < levels.Length ? Masonry.Error[l + 1] * rough : float.PositiveInfinity, perInstance: true)]);
         foreach (var tile in list.GroupBy(h => ((int)MathF.Floor(h.At.X / 2000), (int)MathF.Floor(h.At.Z / 2000)))) town.Add(new Batch(levels[3], [.. tile.Select(Of)]) { Passes = RenderPass.Shadow, Id = "city shadow" }, until: 9000);

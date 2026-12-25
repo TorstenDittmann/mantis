@@ -43,6 +43,10 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 color = earth.rgb * (.45 + .8 * a.a) * (.55 + .7 * relief); color = mix(color, vec3(.13, .128, .125) * (.65 + .7 * h2) * (.6 + .6 * b.b), stone); color *= mix(1., .45, paved * (1. - stone));
     vec3 slope = mix(vec3(a.x * 2. - 1., 0., a.y * 2. - 1.) * .8, vec3(b.x * 2. - 1., 0., b.y * 2. - 1.) * .55 - lean * 1.6, paved);
 
+    // What has walked and fallen here tonight, see Night/Prints.cs. The edge crumbles, and a deep print in thin snow reaches the ground.
+    vec2 crumbs = vec2(noise2(p.xz * 37.) - .5, noise2(p.zx * 37. + 9.) - .5) + .6 * vec2(noise2(p.xz * 83.) - .5, noise2(p.zx * 83. + 4.) - .5);
+    vec3 fresh = snowTrack(p + vec3(crumbs.x, 0., crumbs.y) * .022); deep = max(deep - .30 * fresh.z, 0.);
+
     // Snow fills what lies low first. Its edge runs aslant to the rows.
     vec2 aslant = vec2(.8 * p.x + .6 * p.z, .8 * p.z - .6 * p.x); aslant += .22 * vec2(noise2(aslant * 2.9), noise2(aslant.yx * 2.9 + 3.));
     float cover = sky * smoothstep(.0, .24, deep * 1.25 - .62 * relief * (1. - .6 * smoothstep(.55, .9, deep)) + .34 * (noise2(aslant * 1.7) - .5) + .20 * (noise2(aslant * 6.1) - .5));
@@ -57,6 +61,8 @@ void surface(inout Surface s, SurfaceInput i) {
         float keep = smoothstep(26., 12., away) * cover, wheels = smoothstep(trail.y - 1.5, trail.y + 1.5, p.z); hollow = pressed(i.uv, wheels); const float g = .012;
         vec2 fall = vec2(pressed(i.uv + vec2(g, 0.), wheels) - hollow, pressed(i.uv + vec2(0., g), wheels) - hollow) * trail.w / g; crust += clamp(vec3(fall.x, 0., -fall.y) * -1., -1.4, 1.4) * keep; hollow = max(hollow, 0.) * cover * smoothstep(60., 14., away);
     }
+    // The snow that a boot pushes aside stands up around it as a rim.
+    crust -= clamp(vec3(fresh.x, 0., fresh.y) * .085 * mix(-.45, 1., smoothstep(.03, .16, fresh.z)), -1.5, 1.5); hollow = max(hollow, .9 * smoothstep(.12, .8, fresh.z));
     vec3 snow = white.rgb * (.90 + .14 * drift) * (1. - .22 * close * (1. - crumb.b) - .20 * near_ * (1. - grain.b)) * (1. - .30 * hollow); snow = mix(snow, earth.rgb * 2.2 + .10, setts.w * smoothstep(.75, .2, deep) * (.4 + .5 * a.a));
     snow *= 1. + 5. * glint(p.xz, i.view, away) * smoothstep(.5, .9, cover);
     s.baseColor = mix(color, snow, cover); s.alpha = 1.; s.metallic = 0.;

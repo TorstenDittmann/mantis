@@ -26,7 +26,7 @@ internal static class Cutscenes
     private static readonly Vector3 Goblet = new(-13.26f, HallFloor + .87f, -60.98f);
 
     /// <summary>The oath, the word that was struck from it, what came of it, and the road.</summary>
-    public static readonly Cutscene Opening = new("opening", Free + 80, new TimelineCue(24, "chisel") { Cosmetic = true }, new(66, "chisel") { Cosmetic = true }, new(108, "chisel") { Cosmetic = true }, new(Behind + 140, "howl") { Cosmetic = true })
+    public static readonly Cutscene Opening = new("opening", Free + 80, new TimelineCue(24, "chisel") { Cosmetic = true }, new(66, "chisel") { Cosmetic = true }, new(108, "chisel") { Cosmetic = true }, new(Road + 120, "lightning") { Cosmetic = true }, new(Behind + 140, "howl") { Cosmetic = true })
     {
         Shots = new(
             // Black, with the oath on it, then the brow of the helmet and the word that somebody struck out.
@@ -102,7 +102,7 @@ internal static class Cutscenes
     }
 
     /// <summary>The figure on the throne of rock, and a voice.</summary>
-    public static readonly Cutscene Castle = new("castle", 560, new TimelineCue(40, "wind") { Cosmetic = true })
+    public static readonly Cutscene Castle = new("castle", 560, new TimelineCue(40, "wind") { Cosmetic = true }, new(112, "lightning") { Cosmetic = true })
     {
         Shots = new(
             // The whole seat of the lord, then what looks down from it.
@@ -169,7 +169,7 @@ internal static class Cutscenes
     private static readonly Vector3 LordRises = Layout.Throne + new Vector3(0, 0, 2.7f), Kept = new(0, HallFloor, -66);
 
     /// <summary>He sits. His shadow already stands.</summary>
-    public static readonly Cutscene Throne = new("throne", 1520, new(430, "shadow-stands"), new(860, "radu-stands"), new(1516, "radu-risen"))
+    public static readonly Cutscene Throne = new("throne", 1520, new(430, "shadow-stands"), new(860, "radu-stands"), new(1300, "lightning") { Cosmetic = true }, new(1516, "radu-risen"))
     {
         Shots = new(
             Rail(0, 330, Lens(new(2.9f, HallFloor + .55f, -56.5f), new(-1.2f, HallFloor + 6.4f, -97), 36), Lens(new(2.3f, HallFloor + .55f, -60.5f), new(-.8f, HallFloor + 5.2f, -97), 34)),

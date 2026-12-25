@@ -28,7 +28,7 @@ internal abstract class Handwork(Vector3 at, string text) : Role
 
     public override void Begin(World world)
     {
-        var hero = world.Hero; var way = At - hero.Eye; _face = Math.Atan2(way.X, -way.Z); _level = Math.Atan2(way.Y, Math.Sqrt(way.X * way.X + way.Z * way.Z)); _from = hero.Eye; (hero.Pace, hero.Speed) = (default, 0); world.Say("begin", At, default, 1, "hero", Name);
+        var hero = world.Hero; var way = At - (Over ?? hero.Eye); _face = Math.Atan2(way.X, -way.Z); _level = Math.Atan2(way.Y, Math.Sqrt(way.X * way.X + way.Z * way.Z)); _from = hero.Eye; (hero.Pace, hero.Speed) = (default, 0); world.Say("begin", At, default, 1, "hero", Name);
     }
     public string Name => GetType().Name.ToLowerInvariant();
     public override void Tick(World world, in PlayerCommand command)
@@ -42,8 +42,10 @@ internal abstract class Handwork(Vector3 at, string text) : Role
     private int _left; private float _near;
     private void Lean(World world)
     {
-        _near += ((_left > 0 ? 0 : 1) - _near) * (_left > 0 ? .24f : .10f); var way = At - _from; float far = Length(way), go = Math.Clamp(far - Near, 0, Bows); if (go > 0) world.Hero.Eye = _from + Scale(way, go * _near / far);
+        _near += ((_left > 0 ? 0 : 1) - _near) * (_left > 0 ? .24f : .10f); if (Over is { } over) { world.Hero.Eye = Exact.Lerp(_from, over, _near); return; } var way = At - _from; float far = Length(way), go = Math.Clamp(far - Near, 0, Bows); if (go > 0) world.Hero.Eye = _from + Scale(way, go * _near / far);
     }
+    /// <summary>Where the eyes are at this work, for one that is looked at from above, or null to go straight toward it.</summary>
+    protected virtual Vector3? Over => null;
     /// <summary>How close the eyes come to the work, in metres.</summary>
     protected virtual float Near => 9;
     /// <summary>How far the head goes for that at most.</summary>

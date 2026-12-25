@@ -55,7 +55,7 @@ internal sealed class Weather(Takes takes)
             Go(Winds[i], share * strong * outside * (.22f + .78f * open * open), .94f + .012f * MathF.Min(12, MathF.Max(0, Speed - Speeds[i])) + .02f * _gust, 450 + 19000 * open * open * open);
         }
         Go("bed_drift", outside * open * Math.Clamp(air.Drift * .6f + air.Snow * .9f, 0, 1) * Math.Clamp(Speed / 14, .15f, 1), 1 + .05f * _gust);
-        Go("bed_whistle", outside * (.35f + .65f * open) * Math.Clamp((Speed - 9) / 14, 0, 1) * .8f, .62f + .016f * MathF.Min(Speed, 34) + .05f * _gust, 900 + 9000 * open);
+        Go("bed_whistle", outside * (.35f + .65f * open) * Math.Clamp((Speed - 9) / 14, 0, 1) * (world.Role is Fly ? .15f : .8f), .62f + .016f * MathF.Min(Speed, 34) + .05f * _gust, 900 + 9000 * open);
         bool tent = rooms.Kind == "tent"; Go("bed_tent", tent ? master * _breath * Math.Clamp((Speed - 7) / 17, 0, 1) : 0, .95f + .1f * Math.Clamp(Speed / 30, 0, 1)); Go("bed_tent_calm", tent ? .6f * master * Math.Clamp(1.2f - Speed / 14, .1f, 1) : 0, 1);
         Go("bed_walls", outside * closed * (tent ? .2f : 1) * Math.Clamp(Speed / 16, .1f, 1), .9f + .1f * _gust); Go("bed_chimney", outside * (rooms.Kind is "tower" or "alley" ? 1 : 0) * Math.Clamp(Speed / 8, .3f, 1), .9f);
         bool wet = rooms.Kind == "cave"; Go("bed_cave", wet ? master : 0, 1); Go("bed_deep", rooms.Kind is "hall" or "vault" or "tunnel" ? master * .9f * (1 - .85f * Carved) : 0, rooms.Kind == "tunnel" ? .84f : 1);

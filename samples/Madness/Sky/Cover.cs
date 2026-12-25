@@ -23,7 +23,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         if (world.Level.Ground is not { CellSize: <= 4 } land || world.Air.Deep > .6f) return; var eye = sight.Eye; if (MathF.Abs(eye.Y - land.Height(eye.X, eye.Z)) > 9) return;
         if (_level != world.Level || _drifted != drifts.Changes || MathF.Abs(eye.X - _plot.X) > 3 || MathF.Abs(eye.Z - _plot.Y) > 3) Survey(world.Level, land, eye);
         int first = detail == 0 ? 1 : 0; var nets = _nets[first] ??= Weave(first); float x = MathF.Round(eye.X / Coarsest) * Coarsest, z = MathF.Round(eye.Z / Coarsest) * Coarsest; var at = new Vector3(x, 0, z);
-        var look = Look.With("plot", _plot).With("span", new Vector4(_low, _range, Reach, 0)); float y = land.Height(eye.X, eye.Z); var turn = new Vector2(sight.Forward.X, sight.Forward.Z); if (detail > 0) Crumbs(scene, eye, new Vector4(_low, _range, Reach, 0), world.Tick - 1 + sight.Blend);
+        var look = Look.With("plot", _plot).With("span", new Vector4(_low, _range, Reach, world.Level.Swept != null ? 1 : 0)); float y = land.Height(eye.X, eye.Z); var turn = new Vector2(sight.Forward.X, sight.Forward.Z); if (detail > 0) Crumbs(scene, eye, new Vector4(_low, _range, Reach, 0), world.Tick - 1 + sight.Blend);
         foreach (var (mesh, middle) in nets)
         {
             // Leave out what lies behind the back.
@@ -77,8 +77,8 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         _low = high.Min(); _range = MathF.Max(1, high.Max() - _low);
         for (int k = 0; k < high.Length; k++)
         {
-            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind);
-            float roof = level.Room(new(x, y + .4f, z))?.Shelter ?? 0, deep = kind switch { Stuff.Snow => 1, Stuff.Packed => .62f, _ => 0 } * Math.Clamp(1.4f - roof * 2.4f, 0, 1); if (drift > .05f) deep = MathF.Max(deep, .8f);
+            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind); float swept = kind is Stuff.Snow or Stuff.Packed && drift < .03f ? level.Swept?.Invoke(x, z) ?? 0 : 0;
+            float roof = level.Room(new(x, y + .4f, z))?.Shelter ?? 0, deep = kind switch { Stuff.Snow => 1, Stuff.Packed => .62f, _ => 0 } * Math.Clamp(1.4f - roof * 2.4f, 0, 1) * Math.Clamp(1.15f - swept * 1.6f, 0, 1); if (drift > .05f) deep = MathF.Max(deep, .8f);
             int code = (int)((high[k] - _low) / _range * 65535), o = k * 4; (_heights.Pixels[o], _heights.Pixels[o + 1], _heights.Pixels[o + 2], _heights.Pixels[o + 3]) = ((byte)(code >> 8), (byte)code, (byte)(255 * float.Lerp(shade.Y, .12f, Math.Clamp(drift * 8, 0, 1))), (byte)(255 * deep));
         }
         _heights.MarkPixelsChanged();

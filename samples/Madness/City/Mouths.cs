@@ -107,7 +107,7 @@ internal sealed class Mouths(Vector3 origin) : Place
     private IEnumerable<float> Raise()
     {
         var made = new (Vertex[] Vertices, uint[] Order)[Shapes]; foreach (float done in Work.Steps([.. Enumerable.Range(0, Shapes)], Build, made)) yield return .9f * done;
-        var look = Megalopolis.Wall(origin); _meshes = [.. made.Select(m => new Mesh(m.Vertices, m.Order) { Shading = look })]; var plan = Plan();
+        var look = Megalopolis.Wall(origin); _meshes = [.. made.Select(m => new Mesh(m.Vertices, m.Order) { Shading = look }.Drawn())]; var plan = Plan();
         _all = [.. Enumerable.Range(0, Shapes).Select(s => plan.Where(p => p.Shape == s).Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationY(MathF.Atan2(p.Out.X, p.Out.Z)) * Matrix4x4.CreateTranslation(p.At - origin), Vector4.One)).ToArray())]; yield return 1;
     }
     public override void Draw(Scene scene, World world, in Sight sight)

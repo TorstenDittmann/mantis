@@ -14,7 +14,7 @@ internal sealed class Climb(IceWall wall) : Role
     /// <summary>The left one and the right one.</summary>
     public readonly Axe[] Axes = new Axe[2];
     public IceWall Wall { get; } = wall;
-    private Vector2 _body, _was; private float _sink; private int _age, _top, _last, _next = 1; private double _face; private Vector3 _start;
+    private readonly int[] _struck = new int[2]; private int _loose = -1, _plate; private Vector2 _body, _was; private float _sink; private int _age, _top, _last, _next = 1; private double _face; private Vector3 _start;
 
     public override void Begin(World world)
     {
@@ -40,6 +40,8 @@ internal sealed class Climb(IceWall wall) : Role
             // Bad ice gives way slowly, and an axe under full weight sooner.
             if (axe.Bites) { bool lone = !Axes[1 - i].Bites; axe.Good -= (lone ? .16f : .045f) * (1.15f - .6f * axe.Good) * World.Dt * (needs.Breath < .05f ? 3 : 1); if (axe.Good < .25f && _age % 20 == 0) world.Say("creak", Wall.Point(axe.At.X, axe.At.Y), Wall.Out, 1 - axe.Good, "hero", "ice"); if (axe.Good <= 0) { axe.Bites = false; Slip(world, axe.At); } }
         }
+        // The plate gives a warning: a crack runs around the axe, and a moment later the whole of it comes out.
+        if (_loose >= 0 && --_plate <= 0) { ref var axe = ref Axes[_loose]; var from = axe.At; _loose = -1; Wall.Gone.Add((from, .40f)); Wall.Bites.Add(new(from, .30f, world.Tick)); axe.Bites = false; axe.Good = 0; _sink = .62f; world.Say("crack", Wall.Point(from.X, from.Y), Wall.Out, 1.4f, "hero", "ice"); world.Say("smash", Wall.Point(from.X, from.Y), Wall.Out, 1.6f, "hero", "ice"); hero.Stumble(.8f, 1.2f); hero.Feel.Push(new(0, -.08f, .03f), new(-.12f, 0, _next == 0 ? .10f : -.10f)); needs.Breath = MathF.Max(.1f, needs.Breath - .15f); }
         bool left = Axes[0].Bites, right = Axes[1].Bites; if (!left && !right && Axes[0].Swing == 0 && Axes[1].Swing == 0) { Fall(world); return; }
         if ((command.Pressed & (PlayerButtons.Crouch | PlayerButtons.Jump)) != 0 && _age > 20) { Fall(world); return; }
         // The body hangs under what holds it, and pulls itself up when both hold.
@@ -54,8 +56,9 @@ internal sealed class Climb(IceWall wall) : Role
     }
     private void Land(World world, ref Axe axe, int hand)
     {
-        float rot = Math.Clamp(Wall.Rot(axe.To.X, axe.To.Y), 0, 1); var at = Wall.Point(axe.To.X, axe.To.Y); axe.At = axe.To; world.Hero.Feel.Push(new(0, .01f, -.02f), new(.03f, hand == 0 ? .03f : -.03f, 0)); bool hurried = _age - _last < 34; _last = _age;
+        float rot = Math.Clamp(Wall.Bad(axe.To.X, axe.To.Y), 0, 1); var at = Wall.Point(axe.To.X, axe.To.Y); axe.At = axe.To; world.Hero.Feel.Push(new(0, .01f, -.02f), new(.03f, hand == 0 ? .03f : -.03f, 0)); bool hurried = _age - _last < 34; _last = _age;
         Wall.Bites.Add(new(axe.To, rot > .5f ? .16f : .055f + .03f * rot, world.Tick)); if (rot > .5f) { world.Say("smash", at, Wall.Out, rot, "hero", "ice"); axe.Bites = false; axe.Good = 0; _next = hand; return; }
+        _struck[hand]++; if (axe.At.Y > Wall.Plate && Axes[1 - hand].Bites && Axes[1 - hand].Good > .4f) { Wall.Plate = float.PositiveInfinity; (_loose, _plate) = (hand, 34); world.Say("creak", at, Wall.Out, 1, "hero", "ice"); }
         axe.Bites = true; axe.Good = 1 - rot - (hurried ? .25f : 0); _next = 1 - hand; world.Say("bite", at, Wall.Out, axe.Good, "hero", "ice"); world.Hero.Noise = MathF.Max(world.Hero.Noise, 14);
     }
     private void Slip(World world, Vector2 at) { _sink = .25f; Wall.Bites.Add(new(at, .13f, world.Tick)); world.Say("smash", Wall.Point(at.X, at.Y), Wall.Out, 1, "hero", "ice"); world.Hero.Stumble(.4f, .8f); }
@@ -84,14 +87,18 @@ internal sealed class Climb(IceWall wall) : Role
     {
         for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, 0); var way = Vector3.Normalize(head - grip); world.Hero.Limbs.GripWorld(world, i == 0, head + Wall.Out * .13f - way * .40f, way, Wall.Side * (i == 0 ? -1 : 1) + Wall.Out * .35f, quick: Axes[i].Swing > 0 ? 6 : 3); }
     }
-    public override IEnumerable<(string, string)> Prompts(World world) => [("aim", "Left axe"), ("fire", "Right axe")];
+    public override IEnumerable<(string, string)> Prompts(World world) 
+    {
+        // Whoever has struck three times with a hand knows it. Somebody who hangs there and does nothing may have forgotten.
+        bool idle = _age - _last > 480; if (_top > 0) yield break; if (_struck[0] < 3 || idle) yield return ("aim", "Left axe"); if (_struck[1] < 3 || idle) yield return ("fire", "Right axe");
+    }
 
     // Metres to the upper edge from every spot of a grid, over good ice, with gaps that an arm can bridge.
     private float[,]? _way; private const float Cell = .15f; private int Column(float u) => Math.Clamp((int)((u + Wall.Wide / 2) / Cell), 0, _way!.GetLength(0) - 1); private int Row(float v) => Math.Clamp((int)(v / Cell), 0, _way!.GetLength(1) - 1);
     private float[,] Way()
     {
         int wide = (int)(Wall.Wide / Cell) + 1, tall = (int)(Wall.Tall / Cell) + 1; var far = new float[wide, tall]; var open = new PriorityQueue<(int, int), float>(); for (int x = 0; x < wide; x++) for (int y = 0; y < tall; y++) { far[x, y] = 1000; if (y == tall - 1) { far[x, y] = 0; open.Enqueue((x, y), 0); } }
-        while (open.TryDequeue(out var spot, out float so)) { var (x, y) = spot; if (so > far[x, y]) continue; for (int i = -3; i <= 3; i++) for (int k = -3; k <= 1; k++) { int a = x + i, b = y + k; if (a < 0 || b < 0 || a >= wide || b >= tall || Wall.Rot((a + .5f) * Cell - Wall.Wide / 2, (b + .5f) * Cell) > .42f) continue; float to = so + Cell * MathF.Sqrt(i * i + k * k); if (to < far[a, b] - 1e-4f) { far[a, b] = to; open.Enqueue((a, b), to); } } }
+        while (open.TryDequeue(out var spot, out float so)) { var (x, y) = spot; if (so > far[x, y]) continue; for (int i = -3; i <= 3; i++) for (int k = -3; k <= 1; k++) { int a = x + i, b = y + k; if (a < 0 || b < 0 || a >= wide || b >= tall || Wall.Bad((a + .5f) * Cell - Wall.Wide / 2, (b + .5f) * Cell) > .42f) continue; float to = so + Cell * MathF.Sqrt(i * i + k * k); if (to < far[a, b] - 1e-4f) { far[a, b] = to; open.Enqueue((a, b), to); } } }
         return far;
     }
     public override PlayerCommand Guide(World world)
@@ -99,7 +106,7 @@ internal sealed class Climb(IceWall wall) : Role
         if (_top > 0) return default; var pull = Axes[0].Bites && Axes[1].Bites; int hand = !Axes[0].Bites && Axes[0].Swing == 0 ? 0 : !Axes[1].Bites && Axes[1].Swing == 0 ? 1 : Axes[0].At.Y < Axes[1].At.Y ? 0 : 1;
         // The nearest way to the top over ice that holds.
         _way ??= Way();
-        Vector2 best = default; float worth = float.MinValue; for (int i = -4; i <= 4; i++) for (int k = 0; k < 7; k++) { var at = _body + new Vector2((hand * 2 - 1) * .2f + i * .1f, .15f + k * .12f); if (MathF.Abs(at.X) > Wall.Wide / 2 - .15f || at.Y > Wall.Tall - .05f || (at - _body).Length() > Arm - .04f) continue; if (Wall.Rot(at.X, at.Y) > .42f) continue; float w = -_way[Column(at.X), Row(at.Y)] - .5f * MathF.Max(0, Wall.Rot(at.X, at.Y) - .1f) - .1f * MathF.Abs(i * .1f); if (w > worth) (best, worth) = (at, w); }
+        Vector2 best = default; float worth = float.MinValue; for (int i = -4; i <= 4; i++) for (int k = 0; k < 7; k++) { var at = _body + new Vector2((hand * 2 - 1) * .2f + i * .1f, .15f + k * .12f); if (MathF.Abs(at.X) > Wall.Wide / 2 - .15f || at.Y > Wall.Tall - .05f || (at - _body).Length() > Arm - .04f) continue; if (Wall.Bad(at.X, at.Y) > .42f) continue; float w = -_way[Column(at.X), Row(at.Y)] - .5f * MathF.Max(0, Wall.Bad(at.X, at.Y) - .1f) - .1f * MathF.Abs(i * .1f); if (w > worth) (best, worth) = (at, w); }
         var command = Walk.Toward(world, Wall.Point(best.X, best.Y)); bool on = (Aim(world).At - best).Length() < .08f, ready = Axes[0].Swing + Axes[1].Swing == 0 && _age - _last > 36 && (!pull || world.Needs.Breath > .2f || MathF.Min(Axes[0].Good, Axes[1].Good) < .35f); return command with { Pressed = on && ready ? hand == 0 ? PlayerButtons.Aim : PlayerButtons.Fire : 0 };
     }
 }

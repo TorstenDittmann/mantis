@@ -8,7 +8,7 @@ internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern
     public override Air Air => new() { SunHeight = 11, SunWay = -80, Wind = new(7, 3), Drift = .4f, Cloud = .4f, Cold = -18 };
     public override string[] Packs => [.. ((string[])["c01", "c05", Matter.Pack("slate"), Matter.Pack("glacier"), .. CampLook.Packs, .. Cockpit.Packs]).Distinct()];
 
-    public override Beat[] Beats { get; } = [new("wireless", new(0, 0, 3), 0, Wireless, "silence.none"), new("northwest", new(30, 0, 0), 0, Flights.Northwest, "silence.up"), new("gale", new(-150, 310, -1750), 0, Flights.Gale, "silence.gale"), new("mirage", new(-420, 940, -6200), 0, Flights.Hanging, "silence.flown")];
+    public override Beat[] Beats { get; } = [new("wireless", new(0, 0, 3), 0, Wireless, "silence.none"), new("northwest", new(30, 0, 0), 0, Flights.Northwest, "silence.up"), new("gale", new(-150, 310, -1750), 0, Flights.Gale, "silence.gale"), new("mirage", new(-420, 940, -4900), 0, Flights.Hanging, "silence.flown")];
     public override Place[] Places() => [new Tempest(), new Mirage(), new Rough((_, level) => level.Land((x, z) => 2 * MathF.Sin(x * .011f) * MathF.Cos(z * .009f) + 900 * Math.Clamp((-z - 9000) / 9000, 0, 1) * (.5f + .5f * MathF.Sin(x * .0007f)), new(0, -9000), 15000, 32)), new Hut(), new Parked(Hut.Stand)];
     public override void Set(World world)
     {

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -270,7 +271,32 @@ internal sealed partial class ShaderTools
         var wgsl = new FileInfo(Path.Combine(folder, "shader.wgsl"));
         if (!wgsl.Exists || wgsl.Length > 2 * 1024 * 1024)
             throw new InvalidDataException($"Expected compiled output of at most 2 MiB for Art/{path}.");
-        return File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
+        string text = File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
+        foreach (string table in CopiedTables(text))
+            _warnings.Add($"Art/{path}: reads a constant table of {table} with an index known only while drawing, so the shader " +
+                "copies the whole table before each read. Compute the values, or read them from a texture.");
+        return text;
+    }
+
+    private readonly SortedSet<string> _warnings = new(StringComparer.Ordinal);
+    /// <summary>What compiled but will draw slowly, for the preparation report.</summary>
+    internal IReadOnlyCollection<string> Warnings => _warnings;
+
+    /// <summary>
+    /// The constant arrays of more than 64 bytes that a module copies into a variable to read one element, as in "16 vec3 (192 bytes)".
+    /// SPIR-V has no other way to index a constant, and glslang names each such variable indexable.
+    /// </summary>
+    internal static IEnumerable<string> CopiedTables(string wgsl)
+    {
+        foreach (Match match in CopiedTable().Matches(wgsl))
+        {
+            string type = match.Groups[1].Value, count = match.Groups[2].Value;
+            int parts = type.StartsWith("vec", StringComparison.Ordinal) ? type[3] - '0'
+                : type.StartsWith("mat", StringComparison.Ordinal) ? (type[3] - '0') * (type[5] - '0') : 1;
+            long bytes = long.Parse(count, CultureInfo.InvariantCulture) * parts * 4;
+            string name = type[0] switch { 'f' => "float", 'i' => "int", 'u' => "uint", 'm' => type[..6], _ => type[..4] };
+            if (bytes > 64) yield return $"{count} {name} ({bytes} bytes)";
+        }
     }
 
     /// <summary>Compile a function of another kind to WGSL.</summary>
@@ -364,6 +390,8 @@ internal sealed partial class ShaderTools
 
     [GeneratedRegex(@"//[^\n]*|/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comment();
+    [GeneratedRegex(@"^\s*var indexable\w*: array<((?:vec[234]|mat[234]x[234])<\w+>|[fiu]32), (\d+)>;", RegexOptions.Multiline)]
+    private static partial Regex CopiedTable();
     [GeneratedRegex(@"[A-Za-z_][A-Za-z0-9_]*")]
     private static partial Regex Identifier();
     [GeneratedRegex(@"^[ \t]*#[ \t]*(version|extension|include|line|pragma)\b", RegexOptions.Multiline)]

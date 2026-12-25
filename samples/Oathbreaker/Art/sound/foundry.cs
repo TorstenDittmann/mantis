@@ -72,6 +72,7 @@ book.Takes("gust", 5, (k, d) => Air.Gust(d, d.Between(2.6, 4)), -21, 3);
 book.Takes("ignite", 4, (k, d) => Air.Ignite(d, d.Between(.85, 1.2)), -16);
 book.Takes("drip", 9, (k, d) => Air.Drip(d), -24, 3);
 book.Takes("banner", 6, (k, d) => Air.Banner(d), -24, 3);
+book.Takes("thunder", 3, (k, d) => Air.Roll(d, d.Between(7.5, 9)), -12, 3);
 // ---------------------------------------------------------------- big and old things
 book.Takes("portcullis", 1, (k, d) => Air.Portcullis(d, .733), -11, 5);
 book.Takes("door", 2, (k, d) => Air.Door(d, 1.5), -14);

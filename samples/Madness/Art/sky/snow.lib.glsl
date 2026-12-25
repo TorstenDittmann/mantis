@@ -69,3 +69,13 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     s.baseColor = mix(s.baseColor, c, cover); s.normal = normalize(mix(s.normal, n, cover)); s.roughness = mix(s.roughness, rough, cover); s.metallic *= 1. - cover; s.specular = mix(s.specular, gleam, cover);
     s.occlusion = mix(s.occlusion, mix(1., .42, t.x) * mix(.86, 1., steps.b), cover); s.scatter *= cover * (1. - .8 * clamp(t.z * 2., 0., 1.)); s.emissive *= 1. - cover;
 }
+// Old snow that a storm has swept and polished: blue-grey and glazed, cut into low steps along the wind, with thin veils of new snow behind each. swept: 0 to 1.
+void snowGlaze(inout Surface s, SurfaceInput i, float swept) {
+    if (swept <= .01) return;
+    vec3 p = i.position; float away = distance(p, cameraPosition()), mid = 1. - smoothstep(20., 90., away), near = 1. - smoothstep(5., 18., away);
+    vec2 w = snowWind(p.xz); vec4 lanes = texture(crust, w * vec2(.045, .24) + 5.3), steps = texture(crust, w * vec2(.21, .83) + lanes.b * .3), fine = texture(crust, w * vec2(.9, 3.3));
+    float bare = smoothstep(.30, .70, swept + .75 * (lanes.b - .5) + .45 * (steps.b - .5) * mid + .3 * (fine.b - .5) * near);
+    vec2 cut = vec2(.21, .83) * (steps.rg - .5) * 64. * .020 * mid + vec2(.9, 3.3) * (fine.rg - .5) * 64. * .0022 * near; vec3 n = normalize(i.normal - vec3(snowBack(cut).x, 0., snowBack(cut).y) * i.normal.y);
+    vec3 c = mix(vec3(.20, .33, .47), vec3(.50, .62, .73), smoothstep(.25, .75, .6 * steps.b + .4 * lanes.a)); c = mix(c, c * vec3(.72, .84, .95), smoothstep(.60, .80, fine.a) * near * .6);
+    s.baseColor = mix(s.baseColor, c, bare * .85); s.roughness = mix(s.roughness, .30 + .22 * steps.a, bare); s.specular = mix(s.specular, .75, bare); s.normal = normalize(mix(s.normal, n, bare * .85));
+}
