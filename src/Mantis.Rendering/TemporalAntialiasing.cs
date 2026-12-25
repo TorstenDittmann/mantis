@@ -99,6 +99,38 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
         return now == before ? Matrix4x4.Identity : inverse * before;
     }
 
+    // How far away the points lie that CameraMoves follows, in world units.
+    private const float MovedDistance = 10;
+
+    /// <summary>
+    /// Whether a new camera moves most of a picture of this size by a quarter of a pixel or more, from which on the
+    /// resolve clips all history without a search. It follows five points that lie 10 units away. A camera that only
+    /// sways a little leaves them in place.
+    /// </summary>
+    internal static bool CameraMoves(Matrix4x4 current, Matrix4x4 previous, int width, int height)
+    {
+        if (current == previous || !Matrix4x4.Invert(current, out var inverse)) return false;
+        int moved = 0;
+        ReadOnlySpan<Vector2> places = [new(0, 0), new(-.6f, -.6f), new(.6f, -.6f), new(-.6f, .6f), new(.6f, .6f)];
+        foreach (var place in places)
+        {
+            Vector3 near = At(new(place, 0), inverse), far = At(new(place, .5f), inverse);
+            var point = near + Vector3.Normalize(far - near) * MovedDistance;
+            // Both go through the same rounding, so what is left of it far from the origin mostly cancels.
+            Vector3 now = At(point, current), before = At(point, previous);
+            var pixels = new Vector2(now.X - before.X, now.Y - before.Y) * new Vector2(width, height) * .5f;
+            // Also counts a point that the previous camera had behind it, whose place is not a number at worst.
+            if (!(pixels.Length() < .25f)) moved++;
+        }
+        return moved >= 3;
+
+        static Vector3 At(Vector3 p, Matrix4x4 m)
+        {
+            var clip = Vector4.Transform(new Vector4(p, 1), m);
+            return new Vector3(clip.X, clip.Y, clip.Z) / clip.W;
+        }
+    }
+
     internal static Vector2 JitterNdc(Vector2 pixels, int width, int height) =>
         new(2 * pixels.X / width, 2 * pixels.Y / height);
 }
