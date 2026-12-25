@@ -73,6 +73,8 @@ internal sealed class LastHall(Path way, float shift, Func<Vector3, float> open,
     private readonly List<Star> _stars = [], _lines = []; private float[] _held = []; private Instance[] _now = [], _nowLines = []; private Mesh? _star, _line, _stones; private Mesh[] _loose = []; private float _then = -1; private Instance _dark; private static readonly Mesh Night = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.004f, .006f, .009f, 1), 0, 1, Emissive: new(.006f, .012f, .022f)) }; private int _chain;
 
     /// <summary>A chain of clear stones under the roof, from the hall to the vault. They drink light like the stars of the vault and give it back for some seconds.</summary>
+    /// <summary>The chapter begins again with the same stones, and no star is lit yet.</summary>
+    public void Again() { Array.Clear(_held); _then = -1; }
     public IEnumerable<float> Load()
     {
         (_star, _line) = StoneSky.Cut(); _stars.Clear(); _lines.Clear(); var random = new Mason(77); Vector3? last = null; float before = 0;
