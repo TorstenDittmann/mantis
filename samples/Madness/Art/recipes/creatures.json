@@ -43,6 +43,35 @@
     "creatures_shade": {
       "source": "creatures/shade.glsl",
       "lighting": "unlit"
+    },
+    "creatures_image": {
+      "source": "creatures/image.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "pane": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "face": [
+          0,
+          1,
+          3,
+          1
+        ]
+      }
+    },
+    "creatures_slab": {
+      "source": "creatures/slab.glsl",
+      "parameters": {
+        "size": [
+          1,
+          3,
+          0,
+          0
+        ]
+      }
     }
   },
   "screens": {
