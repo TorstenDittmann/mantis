@@ -1,0 +1,169 @@
+using System.Numerics;
+using Mantis.Rendering;
+using static System.MathF;
+
+namespace MantisProject.Folk;
+
+using Bone = Mantis.Rendering.Bone;
+
+/// <summary>What hands do besides lying in the lap. Mends and Carves are done sitting, Drums and Beats standing, Claps and Blows both ways.</summary>
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows }
+
+internal sealed partial class Likeness
+{
+    public Work Does { get; set; }
+    /// <summary>Where the work is, in turns: at every whole number something is hit, a stroke of the knife ends, or the needle goes through.</summary>
+    public float Beat { get; set; }
+    private float _left, _right;
+    /// <summary>Where the body is, and its mouth.</summary>
+    public Matrix4x4 Place { get; private set; } = Matrix4x4.Identity; public Vector3 Mouth { get; private set; }
+    /// <summary>What the left and the right hand hold, since the body was last drawn: in the middle of the palm, with +Z to where the thumb is and +Y out of the back of the hand. In Tall times a metre.</summary>
+    public (Matrix4x4 Left, Matrix4x4 Right) Tools { get; private set; }
+
+    /// <summary>How each hand lay when the body was made: where the fingers point and where the palm looks. See Art/folk/Dress.cs.</summary>
+    private static (Vector3 Fingers, Vector3 Palm, Vector3 Off) Lay(bool sits, bool left) => (sits, left) switch
+    {
+        (true, true) => (new(-.84f, -.10f, .53f), -new Vector3(.06f, 1, .12f), new(0, -.006f, -.004f)), (true, false) => (new(.86f, -.13f, .50f), -new Vector3(.10f, 1, .14f), new(0, .012f, .004f)),
+        (false, true) => (new(-.88f, -.04f, .46f), -new Vector3(.10f, -1, .10f), default), _ => (new(.93f, -.10f, .34f), -new Vector3(-.12f, -1, .14f), new(0, -.026f, .010f))
+    };
+
+    /// <summary>The arms, for whatever is being done. Everything is written for somebody who stands, a metre and a half tall.</summary>
+    private void Toil(SkinnedModel model, Bone[] bones, bool sits)
+    {
+        var rest = Worlds([.. model.Bones]); var low = new Vector3(0, sits ? -.585f : 0, 0); (_left, _right) = (0, 0); float turn = Beat - Floor(Beat);
+        // Up slowly, a moment of rest, and down much faster than up.
+        static float Raised(float t) => Smooth(0, .42f, t) * (1 - Pow(Math.Clamp((t - .74f) / .26f, 0, 1), 2)); static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+        void Reach(bool left, Vector3 wrist, Vector3 fingers, Vector3 palm, float out_ = .5f)
+        {
+            string side = left ? ".L" : ".R"; float s = left ? 1 : -1; int arm = model.FindBone("arm" + side), elbow = model.FindBone("elbow" + side), hand = model.FindBone("hand" + side); Vector3 a = rest[arm].Translation, b = rest[elbow].Translation, c = rest[hand].Translation; float upper = Vector3.Distance(a, b), fore = Vector3.Distance(b, c);
+            var way = wrist + low - a; float far = Math.Clamp(way.Length(), .05f, (upper + fore) * .995f); way = Vector3.Normalize(way); float cos = Math.Clamp((upper * upper + far * far - fore * fore) / (2 * upper * far), -1, 1); var pole = new Vector3(s * out_, -1, -.35f); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+            var bend = a + (way * cos + pole * Sqrt(1 - cos * cos)) * upper; var first = Between(b - a, bend - a); var second = Between(c - b, a + way * far - bend); var (lay, look, _) = Lay(sits, left); var turned = Turned(Vector3.Normalize(fingers), palm) * Quaternion.Inverse(Turned(Vector3.Normalize(lay), look));
+            bones[arm] = bones[arm] with { Rotation = first }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Inverse(first) * second }; bones[hand] = bones[hand] with { Rotation = Quaternion.Inverse(second) * turned };
+        }
+        // A closed hand round something: where its middle is, where it points on the side of the thumb, and about where the fingers go.
+        void Hold(bool left, Vector3 at, Vector3 tip, Vector3 fingers, float closed = 1, float out_ = .5f)
+        {
+            tip = Vector3.Normalize(tip); fingers = Vector3.Normalize(fingers - tip * Vector3.Dot(fingers, tip)); var palm = left ? Vector3.Cross(fingers, tip) : Vector3.Cross(tip, fingers); if (left) _left = closed; else _right = closed; Reach(left, at - palm * .0195f - fingers * .0675f, fingers, palm, out_);
+        }
+        switch (Does)
+        {
+            case Work.Mends:
+            {
+                // Through the mesh, drawn out to the side until the thread is tight, and back underneath.
+                float pull = Smooth(.10f, .50f, turn) * (1 - Smooth(.66f, .96f, turn)), under = Sin(Smooth(.62f, 1, turn) * PI); Hold(true, new Vector3(.085f, .955f + .006f * Sin(turn * Tau), .270f), new(.10f, .95f, .15f), new(-.80f, -.05f, .60f), .95f);
+                Hold(false, Vector3.Lerp(new(-.055f, .955f, .285f), new(-.235f, 1.085f, .235f), pull) - new Vector3(0, .035f, -.01f) * under, Vector3.Lerp(new(.90f, .10f, .25f), new(.70f, .55f, .30f), pull), new(.20f, -.45f, .80f)); break;
+            }
+            case Work.Carves:
+            {
+                // Four strokes away from the body, and then the ladle is turned and looked at.
+                float five = (Beat % 5 + 5) % 5, look = Smooth(4, 4.35f, five) * (1 - Smooth(4.65f, 5, five)), cut = (1 - Smooth(.55f, 1, turn)) * (1 - look), roll = .8f * look; var tip = new Vector3(-.40f, .38f + .25f * look, .80f); Hold(true, new Vector3(.095f, .925f + .05f * look, .245f), tip, new(-.85f, -.35f + roll, -.10f));
+                Hold(false, Vector3.Lerp(new(-.135f, 1.010f, .330f), new(-.085f, .960f, .240f), cut) + new Vector3(-.06f, -.03f, -.02f) * look, new(.92f, .10f, .22f), new(-.05f, -.45f, .85f)); break;
+            }
+            case Work.Drums:
+                foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, t = (Beat + (left ? 1 : 0)) / 2; float up = Raised(t - Floor(t)); Hold(left, Vector3.Lerp(new(s * .215f, .905f, .290f), new(s * .235f, 1.075f, .235f), up), Vector3.Lerp(new(-s * .50f, -.36f, .80f), new(-s * .15f, .95f, .10f), up), Vector3.Lerp(new(s * .50f, -.40f, .72f), new(s * .05f, -.10f, .97f), up), 1, .75f); } break;
+            case Work.Beats:
+            {
+                float up = Raised(turn), after = Exp(-turn * 9) * Sin(turn * 34) * .012f; Hold(true, new Vector3(.150f + after, 1.075f, .285f), new(0, .95f, .25f), new(-.25f, -.25f, .93f), 1, .7f);
+                Hold(false, Vector3.Lerp(new(-.165f, .885f, .235f), new(-.225f, 1.025f, .225f), up), Vector3.Lerp(new(.90f, .08f, .30f), new(.40f, .88f, .20f), up), new(-.08f, -.30f, .94f), 1, .7f); break;
+            }
+            case Work.Claps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
+            // The right palm lies against the side of the shell, the left one carries it from below.
+            case Work.Blows: (_left, _right) = (.45f, .40f); Reach(false, new(-.022f, 1.262f, .150f), new(.35f, .32f, .85f), new(.85f, .30f, -.25f), .9f); Reach(true, new(.118f, 1.207f, .195f), new(-.55f, .12f, .80f), new(-.25f, .95f, .10f), .9f); break;
+        }
+    }
+
+    private void Grasped(SkinnedModel model, Matrix4x4[] now, bool sits, in Matrix4x4 place)
+    {
+        var rest = Worlds([.. model.Bones]); Matrix4x4 Tool(bool left, in Matrix4x4 place)
+        {
+            int hand = model.FindBone("hand" + (left ? ".L" : ".R")); var (f, p, off) = Lay(sits, left); f = Vector3.Normalize(f); p = Vector3.Normalize(p - f * Vector3.Dot(p, f)); var tip = left ? Vector3.Cross(p, f) : Vector3.Cross(f, p); var x = Vector3.Cross(-p, tip); var at = rest[hand].Translation + off + p * .0195f + f * .0675f;
+            Matrix4x4.Invert(rest[hand], out var undo); return new Matrix4x4(x.X, x.Y, x.Z, 0, -p.X, -p.Y, -p.Z, 0, tip.X, tip.Y, tip.Z, 0, at.X, at.Y, at.Z, 1) * undo * now[hand] * place;
+        }
+        Tools = (Tool(true, place), Tool(false, place)); Place = place; int head = model.FindBone("head"); Matrix4x4.Invert(rest[head], out var home); Mouth = Vector3.Transform(new Vector3(0, 1.328f, .112f) + (sits ? new Vector3(0, rest[head].Translation.Y, rest[head].Translation.Z) - new Vector3(0, 1.31f, -.01f) : default), home * now[head] * place);
+    }
+}
+
+/// <summary>What people work with. Everything is small and made here, in the measure of a body of a metre and a half.</summary>
+internal static class Works
+{
+    private sealed class Shape
+    {
+        private readonly List<Vertex> _at = []; private readonly List<uint> _ix = [];
+        public Shape Sheet(int across, int along, Func<float, float, Vector3> f, Func<float, float, Vector3> tint, Vector3? middle = null)
+        {
+            uint start = (uint)_at.Count; for (int j = 0; j <= along; j++) for (int i = 0; i <= across; i++)
+            {
+                float u = i / (float)across, v = j / (float)along; const float E = .003f; var p = f(u, v); var n = Vector3.Cross(f(u, MathF.Min(1, v + E)) - f(u, MathF.Max(0, v - E)), f(u + E, v) - f(u - E, v)); if (n.LengthSquared() < 1e-18f) n = Vector3.Cross(f(u, Math.Clamp(v, .02f, .98f) + E) - f(u, Math.Clamp(v, .02f, .98f) - E), f(u + E, Math.Clamp(v, .02f, .98f)) - f(u - E, Math.Clamp(v, .02f, .98f))); _at.Add(new(p, Vector3.Normalize(n + new Vector3(0, 1e-9f, 0)), new(tint(u, v), 1), new(u, v)));
+            }
+            for (uint j = 0; j < along; j++) for (uint i = 0; i < across; i++) { uint q = start + j * (uint)(across + 1) + i, r = q + (uint)across + 1; _ix.AddRange([q, r, r + 1, q, r + 1, q + 1]); }
+            return this;
+        }
+        /// <summary>Something turned round the axis from one point to another, as thick as r says along it.</summary>
+        public Shape Rod(Vector3 a, Vector3 b, Func<float, float> r, Func<float, float, Vector3> tint, int round = 10, int along = 10, float flat = 1)
+        {
+            var z = Vector3.Normalize(b - a); var x = Vector3.Normalize(Vector3.Cross(Abs(z.Y) > .9f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); return Sheet(round, along, (u, v) => Vector3.Lerp(a, b, v) + (x * Cos(Tau * u) + y * Sin(Tau * u) * flat) * r(v), tint);
+        }
+        public Mesh Done(float rough, bool both = false)
+        {
+            // Every side looks outward or, where a thing has two sides, both ways.
+            if (both) { uint n = (uint)_at.Count; int m = _ix.Count; _at.AddRange(_at.ToArray().Select(v => v with { Normal = -v.Normal })); for (int i = 0; i < m; i += 3) _ix.AddRange([_ix[i] + n, _ix[i + 2] + n, _ix[i + 1] + n]); }
+            for (int i = 0; i < _ix.Count; i += 3) { var (a, b, c) = (_at[(int)_ix[i]], _at[(int)_ix[i + 1]], _at[(int)_ix[i + 2]]); if (Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - a.Position), a.Normal + b.Normal + c.Normal) < 0) (_ix[i + 1], _ix[i + 2]) = (_ix[i + 2], _ix[i + 1]); }
+            return new([.. _at], [.. _ix]) { Material = new PbrMaterial(Vector4.One, 0, rough) };
+        }
+    }
+    private static float Dice(int a, int b) => Mantis.Core.SeededNoise.At(a, b); private static Vector3 V(float x, float y, float z) => new(x, y, z);
+    private static Vector3 Grain(Vector3 wood, float u, float v, float fine) => wood * (.78f + .30f * Sin(Tau * u * 3 + 9 * Dice((int)(u * 12), 5)) * Sin(v * fine) + .12f * Sin(v * fine * 3.7f + u * 20));
+
+    private static readonly Lazy<Mesh> Stick = new(() => new Shape().Rod(V(0, 0, -.055f), V(0, 0, .290f), v => .0105f * (v is < .002f or > .998f ? 0 : 1) * (1 - .22f * v), (u, v) => Grain(V(.30f, .19f, .10f), u, v, 24) * (v > .9f ? .7f : 1), 12, 16).Done(.6f)),
+        // A needle for nets: a flat tongue of bamboo with thread wound along it.
+        Needle = new(() => new Shape().Rod(V(0, 0, -.060f), V(0, 0, .120f), v => .0105f * Pow(MathF.Max(0, Sin(PI * Math.Clamp(.10f + .90f * v, 0, 1))), .45f), (u, v) => Grain(V(.42f, .31f, .15f), u, v, 18), 10, 18, .22f).Rod(V(0, 0, -.052f), V(0, 0, .062f), v => .0092f * (v is < .01f or > .99f ? .4f : 1) + .0009f * Sin(v * 150), (u, v) => V(.16f, .10f, .06f) * (.7f + .3f * Sin(v * 150)), 10, 60, .55f).Done(.7f)),
+        Knife = new(() => new Shape().Rod(V(0, 0, -.052f), V(0, 0, .040f), v => .0100f * (v is < .004f or > .996f ? 0 : 1) + .0007f * Sin(v * 60), (u, v) => Grain(V(.13f, .085f, .05f), u, v, 20), 10, 20, .8f).Rod(V(0, 0, .036f), V(.004f, 0, .125f), v => .0095f * (1 - Pow(v, 5)), (u, v) => V(.36f, .37f, .39f) * (Abs(u - .5f) < .12f ? 1.5f : .8f), 10, 14, .12f).Done(.35f)),
+        // Turned out of one piece of pale wood, and cut by a child: one still sees every stroke.
+        Ladle = new(() => { Vector3 Bowl(float u, float v, float r) => V(0, .010f, .245f) + V(Sin(Tau * u) * Sin(v * 1.62f), -Cos(v * 1.62f) * .72f, Cos(Tau * u) * Sin(v * 1.62f)) * (r * (1 + .012f * Sin(u * 80) * Sin(v * 17))); return new Shape().Rod(V(0, 0, -.115f), V(0, .012f, .205f), v => .0088f * (v < .003f ? 0 : 1) * (1 - .15f * v), (u, v) => Grain(V(.52f, .37f, .20f), u, v, 30), 9, 20, .85f).Sheet(28, 10, (u, v) => Bowl(u, v, .046f), (u, v) => Grain(V(.50f, .35f, .19f), u, v, 14)).Sheet(28, 10, (u, v) => Bowl(u, v, .040f), (u, v) => Grain(V(.56f, .41f, .24f), u, v, 14) * (.55f + .45f * v)).Sheet(28, 1, (u, v) => Bowl(u, 1, .040f + .006f * v), (_, _) => V(.58f, .42f, .24f)).Done(.7f, true); }),
+        Pot = new(() => { Vector3 On(float u, float v, float off) { float h = v < .5f ? v * 2 : 1, r = v < .5f ? .094f * Sqrt(MathF.Max(0, 1 - Pow(1 - h, 2.6f))) : .094f + .008f * Sin((v - .5f) * TauHalf); return V(Sin(Tau * u) * (r - off), -.225f + (v < .5f ? .055f * h * h : .055f + (v - .5f) * 2 * .080f) + (v < .02f ? off : 0), Cos(Tau * u) * (r - off)); } Vector3 Soot(float u, float v) => V(.030f, .028f, .027f) * (.7f + .8f * Dice((int)(u * 30), (int)(v * 14))) + V(.035f, .016f, .007f) * MathF.Max(0, Sin(u * 19 + v * 6)); return new Shape().Sheet(32, 16, (u, v) => On(u, v, 0), Soot).Sheet(32, 16, (u, v) => On(u, v, .005f), (u, v) => Soot(u, v) * .6f).Sheet(14, 1, (u, v) => V((u - .5f) * .006f * 0 + Cos(PI * u) * .100f, -.095f + .105f * Pow(MathF.Max(0, Sin(PI * u)), .6f), (v - .5f) * .007f), (_, _) => V(.05f, .045f, .04f)).Done(.62f, true); }),
+        Drum = new(() =>
+        {
+            // The barrel stands on a low rack, its skin held by two rows of nails.
+            const float R = .205f, Top = .800f, Deep = .33f; var c = V(0, Top, .545f); float Out(float v) => R * (1 + .16f * Sin(PI * v)); var s = new Shape().Sheet(48, 14, (u, v) => c + V(Sin(Tau * u) * Out(v), -Deep * v, Cos(Tau * u) * Out(v)), (u, v) => Grain(V(.150f, .050f, .026f), u * 2, v, 9) * (v is < .13f or > .87f ? 1.0f : .85f));
+            Vector3 Hide(float u, float v) => V(.52f, .43f, .30f) * (.72f + .28f * Smooth(.15f, .8f, v)) * (.92f + .12f * Dice((int)(u * 23), (int)(v * 9))); s.Sheet(48, 8, (u, v) => c + V(Sin(Tau * u) * R * v, .002f, Cos(Tau * u) * R * v), Hide); s.Sheet(48, 2, (u, v) => c + V(Sin(Tau * u) * (Out(v * .11f) + .0025f), .002f - Deep * .11f * v, Cos(Tau * u) * (Out(v * .11f) + .0025f)), (u, v) => Hide(u, 1) * (.95f - .25f * v));
+            for (int i = 0; i < 44; i++) { float a = Tau * (i + .5f) / 44; var o = V(Sin(a), 0, Cos(a)); var p = c + o * (Out(.06f) + .002f) - V(0, Deep * (i % 2 == 0 ? .045f : .080f), 0); s.Rod(p, p + o * .006f, v => .0075f * Sqrt(1 - v * .98f), (_, _) => V(.045f, .042f, .040f), 6, 2); }
+            foreach (int x in (int[])[-1, 1]) { s.Rod(c + V(x * .15f, -Deep + .02f, -.15f), V(x * .19f, 0, .545f - .20f), v => .017f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); s.Rod(c + V(x * .15f, -Deep + .02f, .15f), V(x * .19f, 0, .545f + .20f), v => .017f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); s.Rod(V(x * .182f, .20f, .545f - .21f), V(x * .182f, .20f, .545f + .21f), v => .013f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); } foreach (int z in (int[])[-1, 1]) s.Rod(V(-.21f, .33f, .545f + z * .172f), V(.21f, .33f, .545f + z * .172f), v => .015f, (u, v) => Grain(V(.16f, .11f, .07f), u, v, 16), 8, 8); return s.Done(.72f);
+        }),
+        // A net that comes out of the left hand, lies over both knees and goes on over the floor.
+        Net = new(() =>
+        {
+            (float D, Vector2 At)[] way = [(0, new(.262f, .372f)), (.10f, new(.300f, .300f)), (.24f, new(.415f, .258f)), (.34f, new(.500f, .205f)), (.52f, new(.560f, .030f)), (.62f, new(.640f, .008f)), (1.05f, new(1.050f, .006f))]; Vector3 On(float x, float d)
+            {
+                int k = 0; while (k < way.Length - 2 && d > way[k + 1].D) k++; float t = Math.Clamp((d - way[k].D) / (way[k + 1].D - way[k].D), 0, 1); var p = Vector2.Lerp(way[k].At, way[k + 1].At, t); float open = .06f + .94f * Smooth(0, .34f, d), fold = .012f * Sin(x * 38 + d * 9) * Smooth(.05f, .3f, d) + .008f * Sin(x * 17 - d * 21); float side = Smooth(.24f, .40f, Abs(x * open)) * Smooth(.2f, .4f, d) * (1 - Smooth(.45f, .60f, d)); return V(.085f * (1 - open) + x * open + .03f * Sin(d * 7), MathF.Max(.006f, MathF.Max(p.Y * (1 - .85f * side), .006f) + (d > .55f ? .5f : 1) * MathF.Max(0, fold) + .004f), p.X + .02f * Sin(x * 9) * Smooth(.5f, .9f, d));
+            }
+            var s = new Shape(); const float Wide = .42f, Long = 1.02f, Cell = .040f; void Thread(Vector2 a, Vector2 b)
+            {
+                int n = Math.Max(2, (int)(Vector2.Distance(a, b) / .020f)); var side = Vector2.Normalize(new Vector2(a.Y - b.Y, b.X - a.X)) * .0011f; s.Sheet(1, n, (u, v) => { var p = Vector2.Lerp(a, b, v); return On(p.X + side.X * (u - .5f) * 2, p.Y + side.Y * (u - .5f) * 2); }, (_, v) => V(.115f, .075f, .046f) * (.8f + .4f * Sin(v * n * 1.6f)));
+            }
+            for (float k = -Wide - Long; k < Wide + Long; k += Cell) foreach (int m in (int[])[-1, 1]) { float d0 = 0, d1 = Long; float X(float d) => k + m * (d - Long / 2); float a = MathF.Min((-Wide - k) * m, (Wide - k) * m) + Long / 2, b = MathF.Max((-Wide - k) * m, (Wide - k) * m) + Long / 2; d0 = MathF.Max(0, a); d1 = MathF.Min(Long, b); if (d1 - d0 > .02f) Thread(new(X(d0), d0), new(X(d1), d1)); }
+            // The rope at its edge, with floats of paulownia wood.
+            s.Sheet(6, 90, (u, v) => On(-Wide, .52f + v * (Long - .52f)) + V(Cos(Tau * u), Sin(Tau * u) + 1, 0) * .0038f, (u, v) => V(.24f, .18f, .10f) * (.75f + .25f * Sin(v * 300 + u * 6))); for (int i = 0; i < 5; i++) { var p = On(-Wide, .56f + i * .11f); s.Rod(p + V(-.004f, .012f, -.026f), p + V(.004f, .012f, .026f), v => .0135f * (v is < .01f or > .99f ? 0 : 1) * (1 + .1f * Sin(PI * v)), (u, v) => Grain(V(.34f, .25f, .15f), u, v, 12), 9, 6); }
+            return s.Done(.88f, true);
+        }),
+        // The shell itself belongs to a house on the coast. This one is only as large, for looking at the hands.
+        Shell = new(() => new Shape().Rod(default, V(0, 0, .25f), v => .008f + .062f * Pow(Sin(PI * Pow(v, .75f)), 1.4f) * (1 + .08f * Sin(v * 40)), (u, v) => V(.55f, .42f, .30f) * (.8f + .2f * Sin(v * 60)), 20, 40).Done(.4f)),
+        Thread = new(() => new Shape().Rod(default, Vector3.UnitZ, _ => .0011f, (_, _) => V(.14f, .09f, .055f), 4, 1).Done(.9f));
+    private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+
+    internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
+
+    /// <summary>Draw what belongs to the work, in the hands and before whoever does it. A conch belongs to a house, so whoever has one draws it at <see cref="People.Conch"/>.</summary>
+    public static void Draw(Canvas canvas, Work does, in Matrix4x4 left, in Matrix4x4 right, in Matrix4x4 body)
+    {
+        void Put(Lazy<Mesh> what, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(what.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
+        switch (does)
+        {
+            case Work.Mends:
+                Put(Net, body); Put(Needle, right); var from = Vector3.Transform(V(0, 0, -.05f), right); var to = Vector3.Transform(V(.02f, .372f, .285f), body); var way = to - from; float long_ = way.Length(); way /= long_; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side);
+                canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
+            case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
+            case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
+            case Work.Beats: Put(Stick, right); Put(Pot, Matrix4x4.CreateRotationY(Atan2(body.M31, body.M33)) * Matrix4x4.CreateTranslation(left.Translation)); break;
+        }
+    }
+}
