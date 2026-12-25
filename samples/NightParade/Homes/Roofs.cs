@@ -51,7 +51,7 @@ internal sealed class ThatchRoof
                 (u, v, n) => { float t = u * 2 - 1, y = float.Lerp(Eave, Ridge, v), k = y < Gable ? .5f * Exp(-(1 - Abs(t)) * Wide(y) / .30f) : 0; return Vector3.Normalize(Vector3.Lerp(n, new(Sign(t) * hipUp.X, hipUp.Y, 0), k)); });
             // The verge above the smoke gable, cut like the eaves.
             foreach (int x in (int[])[-1, 1]) shell.Sheet(Looks.Ends, (u, v) => { var p = Slope(z, x, float.Lerp((Gable - Eave) / (Ridge - Eave) - .015f, 1, u)); return p + new Vector3(-x * (.10f * v - .03f * Sin(PI * v)), -Thick * v * .95f, 0); }, 16, 4, new(x, 0, 0), (u, v) => new(u * 2.6f, v * Thick), (u, v) => new(Vector3.One * (1 - .45f * v), 1));
-            Edge(shell, u => Slope(z, u * 2 - 1, 0), new(0, 0, z), Long * 2, 64);
+            Edge(shell, u => Slope(z, u * 2 - 1, 0), new(0, 0, z), Long * 2, 84);
             // From inside: reed black with smoke.
             shell.Sheet(Looks.Reed, (u, v) => { float y = Eave + (Deep - In) * Tan * v, w = Wide(y) - In + .05f; return new((u * 2 - 1) * w, y - Thick, z * (float.Lerp(Deep - In, 0, v) - .01f)); }, 30, 12, -out_, (u, v) => new((u * 2 - 1) * Long, (1 - v) * length));
         }
@@ -60,7 +60,7 @@ internal sealed class ThatchRoof
             var out_ = new Vector3(x * hipUp.X, hipUp.Y, 0); float run = Vector2.Distance(new(Long, Eave), new(Top, Gable));
             shell.Sheet(Straw, (u, v) => Hip(x, u * 2 - 1, v), 48, 38, out_, (u, v) => new((u * 2 - 1) * Far(float.Lerp(Eave, Gable, v)), (1 - v) * run), (u, v) => Shade(Hip(x, u * 2 - 1, v), 1),
                 (u, v, n) => { float t = u * 2 - 1, k = .5f * Exp(-(1 - Abs(t)) * Far(float.Lerp(Eave, Gable, v)) / .30f) * Math.Clamp((1 - v) * 5, 0, 1); return Vector3.Normalize(Vector3.Lerp(n, Vector3.Normalize(new(0, 1, Sign(t) * Tan)), k)); });
-            Edge(shell, u => Hip(x, u * 2 - 1, 0), new(x, 0, 0), Deep * 2, 40);
+            Edge(shell, u => Hip(x, u * 2 - 1, 0), new(x, 0, 0), Deep * 2, 48);
             shell.Sheet(Looks.Reed, (u, v) => { float y = float.Lerp(Eave, Gable, v); return new(x * (float.Lerp(Long, Top, v) - In), y - Thick, (u * 2 - 1) * (Far(y) - In + .06f)); }, 16, 8, -out_, (u, v) => new((u * 2 - 1) * Deep, (1 - v) * run));
             // The small gable: a sill of thatch, a lattice of slats and black behind them. Soot runs down from it.
             float half = Far(Gable), back = Top - .42f;
@@ -77,6 +77,8 @@ internal sealed class ThatchRoof
     /// <summary>The cut face of the eaves: it leans in toward the wall, and its lower lip is round.</summary>
     private void Edge(Maker maker, Func<float, Vector3> line, Vector3 out_, float length, int steps)
     {
+        // As many corners along it as the slope above has, but always all of its rows.
+        bool sparing = maker.Across; maker.Across = false; if (sparing) steps = (steps * 3 + 4) / 5;
         maker.Sheet(Looks.Ends, (u, v) =>
         {
             // The first row is tucked in under the straw, the last one in over the reed, and at the corners both faces end in the same line: no sky between them.
@@ -85,6 +87,7 @@ internal sealed class ThatchRoof
             if (under) p.Y = Eave + .10f;
             return p + new Vector3(0, tucked ? .025f : -Thick * Sin(v * PI / 2), 0) - out_ * back - new Vector3(Abs(out_.Z) * Sign(p.X), 0, Abs(out_.X) * Sign(p.Z)) * (corner * back) + out_ * (.012f * (1 - corner) * Maker.Wave(u * length * 4, v * 3, 12));
         }, steps, 9, out_ - Vector3.UnitY * .3f, (u, v) => new(u * length, v * (Thick + .1f)), (u, v) => new(new Vector3(1.05f, 1, .92f) * (v < .2f ? .62f : v > .99f ? .3f : 1 - .35f * v), 1));
+        maker.Across = sparing;
     }
 
     private void RidgeOn(Maker m, Maker fine)

@@ -78,7 +78,7 @@ internal sealed class Homestead
         Coast.Ferry.Of(game).Draw(canvas, game);
         foreach (var home in All)
         {
-            if (home == Yokai.SilkHouse.Home && !Yokai.SilkPicture.Stands(canvas) || home == Coast.Isa.Home && !Coast.Amagaura.Stands || home == Mountain.Hermit.Home && !Mountain.Hermit.Stands(canvas) || home == Pass.Castle.Room && !Pass.Castle.Shows(canvas, game)) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
+            if (home == Yokai.SilkHouse.Home && !Yokai.SilkPicture.Stands(canvas) || home == Coast.Isa.Home && !Coast.Amagaura.Stands || home == Mountain.Hermit.Home && !Mountain.Hermit.Stands(canvas) || home == Pass.Castle.Room && !Pass.Castle.Shows(canvas, game)) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Yokai.SilkHouse.Home) Yokai.SilkHouse.Draw(canvas, Yokai.Silk.Of(game).Torn); else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
             if (home.Walls != null && far < home.Near && (home != Kitchen.Home || canvas.Eye.Y < home.On(0, 2.6f, 0).Y)) canvas.Scene.LiveLight = home.Light;
             // Eyes that come in from the day open to the dark. By night they are open already.
             if (home.Room != default)

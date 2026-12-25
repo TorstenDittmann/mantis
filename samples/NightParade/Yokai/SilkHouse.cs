@@ -21,10 +21,24 @@ internal static class SilkHouse
 
     public static readonly Homestead Home = new()
     {
-        House = new("silk-house", (m, fine, inside) => { Around(m, fine); Frame(m); Walls(m); Roof.Build(m, fine, 5200); Farmhouse.Rafters(m, inside, Roof, X, Z); Veranda(m, fine); Upper(m, inside); Rooms(inside); Trays(inside); }, 9) { Plain = 24 },
+        House = new("silk-house", (m, fine, inside) => { m.Spare = m.Across = true; Frame(m); Walls(m); Veranda(m, fine); }, 9) { Plain = 24 },
         At = Isle.Of("silk").At + new Vector3(1.5f, 0, -13f), Turn = .06f, Walls = Boxes, Room = new(X, 0, Z), Near = 20
     };
     private static float Land(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
+
+    // The rest is in pieces, so that nobody pays for what cannot be seen: the loft from the yard, the yard from the loft, and the rooms while the paper is whole.
+    private static readonly House Land_ = new("silk-land", (m, fine, _) => { m.Spare = true; Around(m, fine); }, 9) { Plain = 24 }, Thatch = new("silk-thatch", (m, fine, _) => { m.Spare = m.Across = fine.Spare = fine.Across = true; Roof.Build(m, new() { Coarse = true }, 0); }, 9) { Plain = 24 }, Stalks = new("silk-stalks", (m, _, _) => { m.Spare = m.Across = true; Roof.Build(new() { Coarse = true }, m, 3000); }, 9) { Plain = 14 },
+        Eaves = new("silk-eaves", (m, _, _) => { m.Spare = true; Farmhouse.Rafters(m, new() { Coarse = m.Coarse }, Roof, X, Z); }, 9) { Plain = 14 }, Reeds = new("silk-reeds", (m, _, _) => { m.Spare = true; Farmhouse.Rafters(new() { Coarse = m.Coarse }, m, Roof, X, Z); }, 9) { Plain = 14 },
+        Boards = new("silk-boards", (m, _, _) => { m.Spare = true; Upper(m, m); }, 9) { Plain = 24 }, Mats = new("silk-mats", (m, _, _) => { m.Spare = m.Across = true; Rooms(m); }, 9) { Plain = 24, Casts = 0b0001 }, Worms = new("silk-worms", (m, _, _) => { m.Spare = m.Across = true; Trays(m); }, 6) { Plain = 14, Casts = 0b0001 };
+    /// <summary>Whether an eye is up in the loft.</summary>
+    internal static bool Up(Vector3 eye) { var p = Silk.In(eye); return Silk.Within(p) && p.Y > 2.5f; }
+    public static void Draw(Canvas canvas, bool torn)
+    {
+        var at = Home.Place; var p = Silk.In(canvas.Eye); bool within = Silk.Within(p), up = Up(canvas.Eye), sees = within || torn || p.Z < -3.4f && Abs(p.X + 5.5f) < 5; Home.House.Draw(canvas, at); if (Vector3.Distance(canvas.Eye, Home.At) > 200) { Thatch.Draw(canvas, at); Land_.Draw(canvas, at); return; }
+        // What is not seen still keeps out the sun. The underside of the thatch is seen from the loft, and through the hole in its floor.
+        Thatch.Draw(canvas, at); if (!within) Stalks.Draw(canvas, at); Land_.Draw(canvas, at, up ? RenderPass.Shadow : RenderPass.Both); Eaves.Draw(canvas, at, within && !up ? RenderPass.Shadow : RenderPass.Both); Boards.Draw(canvas, at, sees ? RenderPass.Both : RenderPass.Shadow);
+        if (up) Reeds.Draw(canvas, at); if (sees && !up) Mats.Draw(canvas, at); if (within && (!up || p.X < 0) || sees && p.Z < 0) Worms.Draw(canvas, at);
+    }
 
     /// <summary>What somebody keeps free: the house, the yard, and the way to the back.</summary>
     public static bool Stands(float x, float z, float round) { if (Abs(x - Home.At.X) > 24 || Abs(z - Home.At.Z) > 24) return false; var p = Silk.In(new(x, 0, z)); return Abs(p.X) < 8.8f + round && p.Z > -6.4f - round && p.Z < 11.4f + round; }
@@ -88,7 +102,7 @@ internal static class SilkHouse
         {
             float x = (u * 2 - 1) * 8.6f, z = -6.0f + v * 17.9f, house = Max(Abs(x) - 7.3f, Max(-z - 4.9f, z - 5.3f)), way = Path(new(x, 0, z)) - .85f, well = Vector2.Distance(new(x, z), Well) - 1.35f, off = Min(house, Min(way, well)) + .30f * Maker.Wave(x * .8f, z * .8f, 4101) + .10f * Maker.Wave(x * 3, z * 3, 4102); if (z > 11.2f) off += (z - 11.2f) * 1.4f;
             return new(x, Land(x, z) + .055f - .20f * Smooth(-.1f, .5f, off) + .012f * Maker.Wave(x * 1.5f, z * 1.5f, 4103) + .006f * Maker.Wave(x * 5, z * 5, 4104), z);
-        }, 130, 134, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 8.6f, z = -6 + v * 17.9f; bool dry = x < Roof.Long - .15f && Abs(z) < Roof.Deep - .15f; return dry ? new(1.12f, 1.05f, .96f, 1) : new(.72f, .66f, .58f, .7f); });
+        }, 84, 88, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 8.6f, z = -6 + v * 17.9f; bool dry = x < Roof.Long - .15f && Abs(z) < Roof.Deep - .15f; return dry ? new(1.12f, 1.05f, .96f, 1) : new(.72f, .66f, .58f, .7f); });
         for (int i = 0; i < 9; i++) { float z = 5.95f + i * .62f, x = .9f + .25f * Sin(z * .9f) + .16f * (Dice(i) - .5f); m.Slab(Looks.Granite, new(x, Land(x, z) + .03f, z), new(.74f + .2f * Dice(i + 20), .16f, .46f + .1f * Dice(i + 40)), .3f * (Dice(i + 60) - .5f), new Vector3(.85f + .25f * Dice(i + 80)), 4, null, 20); }
         // A fence of brushwood, tied twice, with a gap where the path comes in.
         foreach (var (a, b) in Fences)
@@ -169,8 +183,8 @@ internal static class SilkHouse
         // Her room is shut with four sheets of paper. The rest of that wall is loam.
         for (int i = 0; i < 4; i++) Farmhouse.Paper(m, Her, .04f + i * .884f, F + .02f, .90f, Lintel - F - .04f, i % 2 == 0 ? .03f : -.01f, 3, 6, .34f, i * 7 + 330); m.Timber(Beam, Her.On(0, Lintel + .03f), Her.On(3.6f, Lintel + .03f), .13f, .10f, Her.Out, null, .002f); m.Flat(Looks.Room, new(2.67f, F, -Z), new(0, 0, Z - 1.7f), new(0, Plate - F, 0), -Vector3.UnitX, null, 6, 6, .004f); m.Flat(Looks.Room, new(2.67f, Lintel + .08f, -1.7f), new(0, 0, 3.6f), new(0, Plate - Lintel - .08f, 0), -Vector3.UnitX, null, 8, 2, .004f);
         // What she needs beside her: baskets of cocoons, a pot, wound silk in stacks.
-        foreach (var (x, z, r) in ((float, float, float)[])[(-.35f, 1.25f, .24f), (.28f, 1.42f, .19f), (2.28f, -3.1f, .28f)]) Put(m, new(x, F + .012f, z), x, q => { Basket(q, r, r * .8f); for (int i = 0; i < 30; i++) { float a = i * 2.4f, k = r * .72f * Sqrt((i + .5f) / 30); q.Stone(Raw, new(k * Cos(a), r * .62f + .035f - k * k * .6f, k * Sin(a)), new(.036f, .021f, .021f), a, 0, new(1.0f, .97f, .88f), 8); } });
-        for (int i = 0; i < 9; i++) m.Stone(Raw, new(-.42f + i % 3 * .16f, F + .06f + i / 3 * .085f, -3.25f + .05f * Dice(i + 3300)), new(.15f, .09f, .34f), .1f * (Dice(i + 3310) - .5f), .1f, null, 14);
+        foreach (var (x, z, r) in ((float, float, float)[])[(-.35f, 1.25f, .24f), (.28f, 1.42f, .19f), (2.28f, -3.1f, .28f)]) Put(m, new(x, F + .012f, z), x, q => { Basket(q, r, r * .8f); for (int i = 0; i < 30; i++) { float a = i * 2.4f, k = r * .72f * Sqrt((i + .5f) / 30); var c = new Vector3(k * Cos(a), r * .62f + .035f - k * k * .6f, k * Sin(a)); var l = new Vector3(Cos(a * 3), .3f * Sin(a), Sin(a * 3)) * .019f; q.Tube(Raw, [c - l, c - l * .7f, c, c + l * .7f, c + l], t => .0008f + .0105f * Sqrt(Max(0, 1 - Pow(t * 2 - 1, 2))), new(1.0f, .97f, .88f), 6); } });
+        for (int i = 0; i < 9; i++) m.Stone(Raw, new(-.42f + i % 3 * .16f, F + .06f + i / 3 * .085f, -3.25f + .05f * Dice(i + 3300)), new(.15f, .09f, .34f), .1f * (Dice(i + 3310) - .5f), .1f, null, 10);
     }
 
     /// <summary>Worms eat day and night. It sounds like rain on leaves.</summary>
@@ -184,7 +198,7 @@ internal static class SilkHouse
                 float y = .28f + k * .42f; foreach (int z in (int[])[-1, 1]) q.Bamboo(Looks.Bamboo, new(-wide / 2 - .06f, y - .03f, z * .27f), new(wide / 2 + .06f, y - .03f, z * .27f), .016f, new(.7f, .6f, .48f), 6);
                 for (int s = 0; s < 2; s++)
                 {
-                    float cx = (s - .5f) * wide / 2, half = wide / 4 - .03f; int own = seed + k * 20 + s * 7; q.Box(Looks.Mat, new(half * 2, .012f, .58f), new Vector3(cx, y, 0), new(.8f, .7f, .5f)); foreach (int e in (int[])[-1, 1]) { q.Box(Looks.Bamboo, new(half * 2, .045f, .014f), new Vector3(cx, y + .02f, e * .29f), new(.7f, .6f, .46f)); q.Box(Looks.Bamboo, new(.014f, .045f, .58f), new Vector3(cx + e * half, y + .02f, 0), new(.7f, .6f, .46f)); }
+                    float cx = (s - .5f) * wide / 2, half = wide / 4 - .03f; int own = seed + k * 20 + s * 7; q.Timber(Looks.Mat, new(cx - half, y, 0), new(cx + half, y, 0), .58f, .012f, null, new(.8f, .7f, .5f), .002f); foreach (int e in (int[])[-1, 1]) { q.Timber(Looks.Bamboo, new(cx - half, y + .02f, e * .29f), new(cx + half, y + .02f, e * .29f), .014f, .045f, null, new(.7f, .6f, .46f), .002f); q.Timber(Looks.Bamboo, new(cx + e * half, y + .02f, -.29f), new(cx + e * half, y + .02f, .29f), .014f, .045f, null, new(.7f, .6f, .46f), .002f); }
                     for (int i = 0; i < 22; i++) { float a = Dice(own + i * 5) * Tau, l = .055f + .035f * Dice(own + i * 5 + 1); var p = new Vector3(cx + (Dice(own + i * 5 + 2) - .5f) * half * 1.8f, y + .012f + .016f * Dice(own + i * 5 + 3), (Dice(own + i * 5 + 4) - .5f) * .50f); q.Sheet(Leaf, (u, v) => { float x = (u - .5f) * 2, w = Sqrt(Max(0, 1 - x * x)) * (1 - .35f * x); return p + Vector3.Transform(new Vector3(x * l, .010f * x * x + .006f * Abs(v - .5f), (v - .5f) * w * l * 1.2f), Matrix4x4.CreateRotationY(a)); }, 4, 2, Vector3.UnitY, (u, v) => new(u * .1f, v * .1f), (_, _) => new(Vector3.One * (.7f + .6f * Dice(own + i)), 1)); }
                     for (int i = 0; i < 13; i++) { float a = Dice(own + i * 5 + 11) * Tau, b = Dice(own + i * 5 + 12) * 2 - 1; var p = new Vector3(cx + (Dice(own + i * 5 + 13) - .5f) * half * 1.75f, y + .030f + .010f * Dice(own + i), (Dice(own + i * 5 + 14) - .5f) * .48f); var d = new Vector3(Cos(a), 0, Sin(a)); var o = new Vector3(-d.Z, 0, d.X); q.Tube(Worm, [p - d * .026f, p - d * .010f + o * .006f * b + new Vector3(0, .002f, 0), p + d * .010f + o * .009f * b, p + d * .028f + o * .003f * b + new Vector3(0, .008f, 0)], t => .0052f * (1 - .35f * Pow(Abs(t * 2 - 1), 3)), new Vector3(1, 1, .96f) * (.85f + .2f * Dice(i + own)), 5, null, 0, true); }
                 }
@@ -230,8 +244,8 @@ internal static class SilkHouse
     /// <summary>A skein as it hangs to dry. It leans toward the house, whatever the wind does.</summary>
     private static void Skein(Maker m, Vector3 at, float leans, int seed)
     {
-        float drop = .92f + .16f * Dice(seed), wide = .085f + .02f * Dice(seed + 1); const int strands = 15; Vector3 Line(float t, float a) { float down = Sin(t * PI), side = Cos(t * PI) * .030f; float r = wide * (.45f + .55f * Sin(Min(1, down * 1.4f) * PI / 2)); return at + new Vector3(Cos(a) * r * .8f, .030f * (1 - down) - drop * down * (1 - .16f * leans * down), side + Sin(a) * .022f - .62f * leans * down * down); }
-        for (int i = 0; i < strands; i++) { float a = i * 2.4f, w = .6f + .4f * Dice(seed + i + 2); var line = new Vector3[13]; for (int k = 0; k <= 12; k++) line[k] = Line(k / 12f, a) + new Vector3(.006f * Sin(k * 1.3f + i), 0, .005f * Sin(k * 1.9f + i * 2)); m.Tube(Strand, line, t => .0145f * w * (.75f + .35f * Sin(t * PI)), new Vector3(1, .985f, .94f) * (.84f + .22f * Dice(seed + i + 30)), 5); }
+        float drop = .92f + .16f * Dice(seed), wide = .085f + .02f * Dice(seed + 1); const int strands = 12; Vector3 Line(float t, float a) { float down = Sin(t * PI), side = Cos(t * PI) * .030f; float r = wide * (.45f + .55f * Sin(Min(1, down * 1.4f) * PI / 2)); return at + new Vector3(Cos(a) * r * .8f, .030f * (1 - down) - drop * down * (1 - .16f * leans * down), side + Sin(a) * .022f - .62f * leans * down * down); }
+        for (int i = 0; i < strands; i++) { float a = i * 2.4f, w = .6f + .4f * Dice(seed + i + 2); var line = new Vector3[11]; for (int k = 0; k <= 10; k++) line[k] = Line(k / 10f, a) + new Vector3(.006f * Sin(k * 1.3f + i), 0, .005f * Sin(k * 1.9f + i * 2)); m.Tube(Strand, line, t => .0165f * w * (.75f + .35f * Sin(t * PI)), new Vector3(1, .985f, .94f) * (.84f + .22f * Dice(seed + i + 30)), 4); }
         // Tied once, so that it stays one.
         var tie = Line(.62f, 0) + new Vector3(-wide * .8f, 0, 0); m.Tube(Looks.Rope, [.. Enumerable.Range(0, 13).Select(i => tie + new Vector3(Cos(i * Tau / 12) * wide * .95f, .01f * Sin(i), Sin(i * Tau / 12) * .045f))], _ => .0045f, new(1.6f, 1.5f, 1.3f), 4);
         // And one hair, that is much longer than the skein.
@@ -239,7 +253,7 @@ internal static class SilkHouse
     }
     private static House Yard(string name, float leans) => new(name, (m, _, _) =>
     {
-        int seed = 6000; foreach (var (a, b, z) in Racks)
+        m.Spare = true; int seed = 6000; foreach (var (a, b, z) in Racks)
         {
             foreach (float x in (float[])[a, b]) { float g = Land(x, z); foreach (int s in (int[])[-1, 1]) m.Log(Looks.Bamboo, new(x, g - .1f, z + s * .34f), new(x, g + 1.98f, z - s * .08f), .026f, .022f, default, new(.7f, .6f, .48f), .02f, 8); m.Lash(Looks.Rope, new(x, g + 1.76f, z), Vector3.UnitX, .035f, .006f, 4); }
             float ga = Land(a, z) + 1.80f, gb = Land(b, z) + 1.80f; m.Bamboo(Looks.Bamboo, new(a - .3f, ga, z), new(b + .3f, gb, z), .026f, new(.8f, .7f, .56f), 9); int many = (int)((b - a - .3f) / .27f); for (int i = 0; i < many; i++) { float x = a + .28f + i * .27f; Skein(m, new(x, float.Lerp(ga, gb, (x - a) / (b - a)) + .03f, z), leans * (.85f + .3f * Dice(seed + 9)), seed += 60); }
@@ -253,7 +267,7 @@ internal static class SilkHouse
     /// <summary>What she can pull in, each standing on the point where it stands: one stand of a rack, the post of the well, a stone roller.</summary>
     public static readonly House[] Things_ =
     [
-        new("silk-rack", (m, _, _) => { foreach (int s in (int[])[-1, 1]) foreach (int x in (int[])[-1, 1]) m.Log(Looks.Bamboo, new(x * .42f, -.05f, s * .30f), new(x * .42f, 1.55f, -s * .07f), .024f, .020f, default, new(.7f, .6f, .48f), .02f, 8); m.Bamboo(Looks.Bamboo, new(-.62f, 1.40f, 0), new(.62f, 1.41f, 0), .024f, new(.8f, .7f, .56f), 9); for (int i = 0; i < 2; i++) Skein(m, new(-.15f + i * .32f, 1.43f, 0), 1, 6950 + i * 60); }, 1.6f),
+        new("silk-rack", (m, _, _) => { m.Spare = true; foreach (int s in (int[])[-1, 1]) foreach (int x in (int[])[-1, 1]) m.Log(Looks.Bamboo, new(x * .42f, -.05f, s * .30f), new(x * .42f, 1.55f, -s * .07f), .024f, .020f, default, new(.7f, .6f, .48f), .02f, 8); m.Bamboo(Looks.Bamboo, new(-.62f, 1.40f, 0), new(.62f, 1.41f, 0), .024f, new(.8f, .7f, .56f), 9); for (int i = 0; i < 2; i++) Skein(m, new(-.15f + i * .32f, 1.43f, 0), 1, 6950 + i * 60); }, 1.6f),
         new("silk-post", (m, _, _) =>
         {
             // A trunk with a fork, and in the fork the beam with the rope. It is as old as the well, and polished by hands.
@@ -263,7 +277,7 @@ internal static class SilkHouse
     ];
 
     /// <summary>Nine pairs on the step and beside it, each a little different.</summary>
-    public static readonly House Sandals = new("silk-sandals", (m, _, _) => { for (int i = 0; i < 9; i++) Pair(m, Pairs(i), i); }, 1.5f) { Casts = 0b0001 }, Tenth = new("silk-tenth", (m, _, _) => Pair(m, default, 20, 1.28f), 1) { Casts = 0b0001 };
+    public static readonly House Tenth = new("silk-tenth", (m, _, _) => Pair(m, default, 20, 1.28f), 1) { Casts = 0b0001 };
     private static void Pair(Maker m, Vector3 at, int seed, float large = 1) { foreach (int s in (int[])[-1, 1]) Put(m, at + new Vector3(s * .058f * large, 0, .012f * (Dice(seed + s + 7100) - .5f)), PI / 2 + .10f * (Dice(seed * 2 + s + 7120) - .5f), q => Sandal(q, .205f * large * (.94f + .1f * Dice(seed + 7140)))); }
     public static Vector3 Pairs(int i) => i < 4 ? new(-.42f + i * .27f + (i > 1 ? .02f : 0), 0, 0) : new(-1.05f + (i - 4) * .27f, 0, .36f);
 
@@ -291,7 +305,7 @@ internal static class SilkHouse
             float a = float.Lerp(open, Tau - open, u), y = v * Tall, body = Pow(Sin(PI * Math.Clamp(.055f + .90f * v, 0, 1)), .52f), r = .335f * body * (1 - .13f * Smooth(.62f, .86f, v) + .05f * Sin(v * 9)); r *= 1 + .030f * Maker.Wave(Cos(a) * 2.2f + 5, v * 6 + Sin(a) * 2.2f, 4210) + .016f * Sin(y * 46 + 3 * Sin(a * 2)) + .022f * Maker.Wave(Cos(a) * 9 + 3, v * 26 + Sin(a) * 9, 4214) + .030f * Sin(a * 7 + 5 * v) * Smooth(.70f, .98f, v); float edge = Exp(-Min(u, 1 - u) * 15) * wide;
             r += edge * .085f * body; y -= edge * .10f * v; if (cut) y -= .10f * edge * Maker.Wave(v * 14, u < .5f ? 1 : 9, 4211); return new(Sin(a) * r * 1.02f, y, Cos(a) * r * .86f);
         }
-        m.Sheet(Felt, At, 72, 76, Vector3.UnitY, (u, v) => new(u * 2.0f, v * Tall), (u, v) => new(new Vector3(1, .985f, .94f) * (.86f + .14f * Maker.Wave(u * 13, v * 40, 4212)), 1), (u, v, n) => { var p = At(u, v); return Vector3.Dot(n, new(p.X, 0, p.Z)) < 0 ? -n : n; });
+        m.Sheet(Felt, At, 38, 42, Vector3.UnitY, (u, v) => new(u * 2.0f, v * Tall), (u, v) => new(new Vector3(1, .985f, .94f) * (.86f + .14f * Maker.Wave(u * 13, v * 40, 4212)), 1), (u, v, n) => { var p = At(u, v); return Vector3.Dot(n, new(p.X, 0, p.Z)) < 0 ? -n : n; });
         // Threads wound round it, crossing. Where it is open they hang down.
         for (int i = 0; i < 14; i++)
         {
@@ -308,5 +322,5 @@ internal static class SilkHouse
     }, .6f) { Casts = 0b0001 };
 
     /// <summary>What is made beside the game while one is still far away.</summary>
-    public static IEnumerable<House> All => [Home.House, Leans, Whole, Sandals, Stand, Wheel, .. Things_, .. Whites, Tear, Cut, Robe, Hangs, Tenth];
+    public static IEnumerable<House> All => [Home.House, Land_, Thatch, Stalks, Eaves, Boards, Reeds, Mats, Worms, Leans, Whole, Stand, Wheel, .. Things_, .. Whites, Tear, Cut, Robe, Hangs, Tenth];
 }
