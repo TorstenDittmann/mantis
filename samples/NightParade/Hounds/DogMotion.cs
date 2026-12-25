@@ -99,6 +99,9 @@ internal struct DogPose
             case "drink": p.Heart = -.09f; p.Rise = -.42f; p.Neck = -.88f; p.Nose = -.75f; p.Jaw = .10f + .08f * Sin(beat * 19); p.Tail = .7f; p.Apart = .02f; break;
             case "listen": p.Neck = 1.12f; p.Nose = .04f; p.Tilt = .40f * Smooth(.25f, .55f, Sin(t * 1.1f + own) * .5f + .5f); p.Ears = -.4f; p.Wag = 0; break;
             case "fear": p.Heart = -.085f; p.Loin = .20f; p.Rump = .55f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
+            // A wolf carries its head no higher than its back, and its tail hangs. Nothing in it asks to be liked.
+            case "wolf": p.Neck = .50f; p.Nose = -.04f; p.Tail = .10f; p.Wag = 0; p.Ears = -.25f; p.Heart = -.01f; break;
+            case "wolf-sits": p = Of("sit", t, own); p.Neck = .98f; p.Tail = .12f; p.Wag = 0; p.Ears = -.3f; break;
             case "howl": { float up = Smooth(0, 1.4f, t % 6) * (1 - Smooth(4.6f, 5.8f, t % 6)); p = Of("sit", t, own); p.Neck = 1.12f + .2f * up; p.Nose = -.05f + 1.12f * up; p.Jaw = .04f + .26f * up; p.Ears = .75f * up; p.Shut = .75f * up; p.Wag = 0; break; }
         }
         return p;
@@ -151,7 +154,7 @@ internal sealed class DogMotion(int seed = 0)
         _speed += (pace - _speed) * (jumped ? 1 : .18f); _pull += (Math.Clamp((_speed - was) * 60, -14, 14) - _pull) * .15f; if (jumped) _pull = 0;
         _turn += (Math.Clamp(turned * 60, -5, 5) - _turn) * .15f; _go += ((pace > .08f ? 1 : 0) - _go) * .16f;
 
-        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
+        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl" or "wolf-sits"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
         var want = DogPose.Of(act, it.Since / 60f, _own);
         if (act is null or "sit" or "lie" or "listen")
         {
