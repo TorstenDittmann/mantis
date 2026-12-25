@@ -280,7 +280,7 @@ sealed record Who
     /// <summary>Yasu heats the bath of Yunomori, 34. A good face with nothing left behind it: a soft mouth, eyes that are always a little red from the smoke, and he is always about to say sorry.</summary>
     public static Who Yasu => new()
     {
-        Name = "yasu", Seed = 34, Hair = Cut.High, Hairs = 9500, Brow = 3, Loose = 2.8f, Brows = 600, BrowThick = 1.2f,
+        Name = "yasu", Seed = 34, Hair = Cut.High, Hairs = 9500, Brow = 3, Loose = 1.1f, Brows = 600, BrowThick = 1.2f,
         Bone =
         [
             (new(0, -38, 14), 14, new(0, -1.2f, .6f)), (new(0, -10, 6), 12, new(0, 0, 1.4f)), // a straight nose
@@ -349,7 +349,7 @@ sealed record Who
     /// <summary>The guest who asks for cold water. Nothing in her face is wrong, and nothing in it moves: long, even, with a mouth as small as a painted one, and she has been thirty for a very long time.</summary>
     public static Who Yuki => new()
     {
-        Name = "yuki", Seed = 30, Hair = Cut.Nape, Hairs = 12000, Brow = -2, Loose = 1.6f, Brows = 150, BrowThick = .5f,
+        Name = "yuki", Seed = 30, Hair = Cut.Nape, Hairs = 12000, Brow = -2, Loose = 1.6f, Brows = 320, BrowThick = .8f,
         Bone =
         [
             (new(0, -104, 4), 24, new(0, 5, 0)), (new(32, -98, -20), 24, new(-6.5f, 5, -1)), (new(48, -82, -50), 26, new(-7, 4, 0)), (new(45, -48, -16), 19, new(-.5f, 0, 2.0f)), (new(0, -38, 14), 15, new(0, 2.6f, -.8f)), (new(0, -70, 8), 15, new(0, 2.5f, 1)), // an even oval
@@ -441,7 +441,21 @@ sealed record Who
         NoseWide = .90f, Bridge = 2.8f, Tip = .92f, Lift = -2.4f, Open = .80f, Under = 1.12f, Hood = 1.35f, Slant = -2.6f, MouthWide = 1.0f, Corner = 1.2f, Uneven = 1.5f, UpperLip = .60f, LowerLip = .90f, Tired = .75f, Folds = 1.20f, Lines = 1.25f, Cords = 1.35f, Neck = .94f, Throat = 3.2f, Ears = 1.14f,
         Tone = new(.470f, .285f, .185f), Blood = new(.470f, .175f, .125f), Flush = 1.1f, Spots = 1.2f, Rough = 1.1f, Beard = .6f, Lips = new(.350f, .165f, .135f)
     };
-    public static readonly string[] Winter = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi"];
-    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi"];
-    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, "yasu" => Yasu, "shino" => Shino, "kanbei" => Kanbei, "dokai" => Dokai, "toyo" => Toyo, "yuki" => Yuki, "genpachi" => Genpachi, "isa" => Isa, "nami" => Nami, "haru" => Haru, "heita" => Heita, "shichi" => Shichi, _ => Oyuki };
+    /// <summary>The ferryman of the reed lake, 71. Fifty years of light from the water have pressed his eyes to slits. Few teeth, so that the mouth has gone in and the chin has come up.</summary>
+    public static Who Ferryman => new()
+    {
+        Gaps = true, Crooked = .1f, Name = "ferryman", Seed = 71, Hair = Cut.Fold, Hairs = 4200, Brow = 14, Loose = 3.0f, Thick = .8f, Brows = 760, BrowThick = 1.9f,
+        Bone =
+        [
+            (new(0, -38, 14), 14, new(-.8f, 1.4f, -1.0f)), (new(0, -12, 7), 12, new(-1.0f, 0, -1.2f)), // a flat nose that has been broken
+            (new(0, -104, 4), 24, new(0, 10, 6)), (new(0, -66, 9), 14, new(0, 1.4f, -5.2f)), (new(24, -66, 4), 12, new(0, .6f, -3.6f)), (new(32, -98, -20), 24, new(-4, 7, 0)), (new(48, -82, -50), 26, new(-5, 5, 0)), // the mouth has gone in over the gums
+            (new(45, -52, -18), 17, new(-5.5f, 1, -6)), (new(54, -18, -22), 15, new(7, 1.5f, 5.5f)), (new(57, 27, -36), 18, new(-4, 0, -2)), (new(26, 24, 4), 13, new(0, -2.4f, 3.6f)), (new(0, 50, 4), 32, new(0, 0, -1.5f))
+        ],
+        NoseWide = 1.26f, Bridge = -1.4f, Tip = 1.08f, Lift = .2f, Open = .46f, Under = .55f, Hood = 1.45f, Slant = -1.0f, MouthWide = 1.10f, Corner = -.5f, Uneven = 1.5f, UpperLip = .42f, LowerLip = .55f, Folds = 1.5f, Lines = 1.9f, Cords = 1.8f, Neck = .94f, Throat = 2.4f, Ears = 1.24f,
+        Tone = new(.330f, .176f, .102f), Blood = new(.420f, .135f, .085f), Flush = 1.1f, Spots = 2.1f, Rough = 1.5f, Beard = 1.3f, Lips = new(.290f, .135f, .105f)
+    };
+
+    public static readonly string[] Winter = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman"];
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, "yasu" => Yasu, "shino" => Shino, "kanbei" => Kanbei, "dokai" => Dokai, "toyo" => Toyo, "yuki" => Yuki, "genpachi" => Genpachi, "isa" => Isa, "nami" => Nami, "haru" => Haru, "heita" => Heita, "shichi" => Shichi, "ferryman" => Ferryman, _ => Oyuki };
 }

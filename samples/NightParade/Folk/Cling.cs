@@ -72,18 +72,18 @@ internal sealed partial class Likeness
         Legs(parts, from, who, rest);
     }
 
-    /// <summary>Bare feet and bare legs, from the thigh down.</summary>
+    /// <summary>Bare feet and bare legs, from the thigh down. Those of the ferryman are brown to below the knee from fifty years of standing in peat water.</summary>
     private static void Legs(List<SkinPart> parts, SkinnedModel from, Model who, Matrix4x4[] rest)
     {
         int[] thighs = [from.FindBone("thigh.L"), from.FindBone("thigh.R")], knees = [from.FindBone("knee.L"), from.FindBone("knee.R")]; Matrix4x4 Undo(int b) => Matrix4x4.Invert(rest[b], out var to) ? to : default;
-        for (int k = 0; k < parts.Count; k++) if (parts[k].Name is "sock" or "tabi") { var p = parts[k]; parts[k] = new(p.Name, new Mesh([.. p.Mesh.Vertices.Select(v => v with { Color = new(.75f, .06f, 0, 1), UV = new(v.Position.X, v.Position.Y + v.Position.Z) })], Only(p.Mesh, v => v.Position.Y < .092f)) { Shading = who.Flesh }, [.. p.Palette], [.. p.Palette.Select(Undo)], [.. p.Influences], []); }
+        for (int k = 0; k < parts.Count; k++) if (parts[k].Name is "sock" or "tabi") { var p = parts[k]; parts[k] = new(p.Name, new Mesh([.. p.Mesh.Vertices.Select(v => v with { Color = new(.75f, .06f, 0, who.Name == "ferryman" ? 0 : 1), UV = new(v.Position.X, v.Position.Y + v.Position.Z) })], Only(p.Mesh, v => v.Position.Y < .092f)) { Shading = who.Flesh }, [.. p.Palette], [.. p.Palette.Select(Undo)], [.. p.Influences], []); }
         const int Round = 20, Down = 22; var skin = new List<Vertex>(); var ix = new List<uint>(); var hold = new List<SkinWeights>(); for (int side = 0; side < 2; side++)
         {
             var knee = rest[knees[side]].Translation; uint start = (uint)skin.Count; for (int j = 0; j <= Down; j++) for (int n = 0; n <= Round; n++)
             {
                 // Thigh, knee, calf and shin, from the ankle up.
                 float y = .070f + (.62f - .070f) * j / Down, a = Tau * n / Round, calf = Exp(-Pow((y - .295f) / .085f, 2)), over = Math.Clamp((y - .40f) / .2f, 0, 1), w = .040f + .006f * calf + .012f * Math.Clamp((y - .15f) / .25f, 0, 1) + .026f * over, z = -.004f - .014f * calf * (Cos(a) < 0 ? 1 : .2f); if (Cos(a) > 0) w += .006f * Exp(-Pow((y - .425f) / .035f, 2));
-                w *= .62f + .38f * Math.Clamp((y - .07f) / .05f, 0, 1); var normal = Vector3.Normalize(new(Sin(a), 0, Cos(a) - .15f * calf)); skin.Add(new(new(knee.X + Sin(a) * w, y, knee.Z + z + Cos(a) * w * 1.04f), normal, new(.85f, .03f + .05f * Exp(-Pow((y - .425f) / .03f, 2)), 0, 1), new(a * w + side, y))); float t = Math.Clamp((y - knee.Y) / .09f + .5f, 0, 1); hold.Add(new(side * 2, side * 2 + 1, 0, 0, new(1 - t, t, 0, 0)));
+                w *= .62f + .38f * Math.Clamp((y - .07f) / .05f, 0, 1); var normal = Vector3.Normalize(new(Sin(a), 0, Cos(a) - .15f * calf)); skin.Add(new(new(knee.X + Sin(a) * w, y, knee.Z + z + Cos(a) * w * 1.04f), normal, new(.85f, .03f + .05f * Exp(-Pow((y - .425f) / .03f, 2)), 0, who.Name == "ferryman" ? 1 - Math.Clamp((.325f + .012f * Sin(a * 3 + side) - y) / .05f, 0, 1) : 1), new(a * w + side, y))); float t = Math.Clamp((y - knee.Y) / .09f + .5f, 0, 1); hold.Add(new(side * 2, side * 2 + 1, 0, 0, new(1 - t, t, 0, 0)));
                 if (j < Down && n < Round) { uint q = start + (uint)(j * (Round + 1) + n), up = q + Round + 1; ix.AddRange([q, q + 1, up + 1, q, up + 1, up]); }
             }
         }
