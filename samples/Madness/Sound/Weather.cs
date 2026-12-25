@@ -45,7 +45,7 @@ internal sealed class Weather(Takes takes)
         float breath = world.Role is StormRope rope ? .2f + .8f * rope.Gust : 1 - lull * .86f * (1 - swell * swell * (3 - 2 * swell)); // In the lee of a wall it blows over one's head.
         if (world.Tick % 10 == 0) _lee += ((world.Level.Room(world.Hero.Eye) == null ? Gale.Lee(world, world.Hero.Feet) : 0) - _lee) * .25f; breath *= 1 - .65f * _lee;
         _breath += (breath - _breath) * (breath > _breath ? .035f : .014f);
-        float master = phase switch { Phase.Play => 1, Phase.Title => .8f, Phase.Page => .25f, Phase.Over => .3f, _ => .12f } * _hold; float outside = (1 - deep) * master * _breath, closed = rooms.Shelter, open = 1 - closed;
+        float master = phase switch { Phase.Play => 1, Phase.Title => .8f, Phase.Page => .25f, Phase.Over => .3f, _ => .12f } * _hold; float outside = (1 - deep) * master * _breath * (world.Role is Fly ? .3f : 1), closed = rooms.Shelter, open = 1 - closed;
         // Two of the four strengths are heard at a time.
         for (int i = 0; i < Winds.Length; i++)
         {
