@@ -12,7 +12,7 @@ namespace MantisProject;
 internal sealed class Astray(Vector3 door, OldOne? one) : Walk
 {
     // One round in ticks: when the gust is sent off, when it is here and when it lifts.
-    private const int Sent = 200, Here = Sent + 170, Clears = Here + 190, Round = Clears + 150;
+    private const int Sent = 200, Here = Sent + 210, Clears = Here + 190, Round = Clears + 150;
     private int _tick, _round, _fallen, _dark; private Vector3 _home; private bool _stands, _braced;
     /// <summary>How hard it blows, from 0 to 1.</summary>
     public float Gust { get; private set; }
@@ -24,7 +24,7 @@ internal sealed class Astray(Vector3 door, OldOne? one) : Walk
         var hero = world.Hero; var eye = hero.Eye; bool near = hero.Flat(door) < 12;
         if (_tick < Sent && near) Leave(world); _tick++; int since = _tick - Here; Gust = Ease((since + 8) / 28f) * (1 - Ease((_tick - Clears) / 50f));
         var to = door - hero.Feet; to.Y = 0; to = Scale(to, 1 / MathF.Max(1, Length(to))); var side = new Vector3(-to.Z, 0, to.X);
-        if (_tick == Sent) { Gale.Strike(world, eye, 170 / 60f, 190 / 60f, 1, side - Scale(to, .8f)); world.Say("wind", eye, side, 1); } if (since == -110) world.Say("hush", eye, strength: 1.5f); if (since == -72) world.Say("gust", eye - Scale(side, 6) + Scale(to, 5), side, 1);
+        if (_tick == Sent) { Gale.Strike(world, eye, (Here - Sent) / 60f, 190 / 60f, 1, side - Scale(to, .8f)); world.Say("wind", eye, side, 1); } if (since == -110) world.Say("hush", eye, strength: 1.5f); if (since == -72) world.Say("gust", eye - Scale(side, 6) + Scale(to, 5), side, 1);
         // What the white hides.
         if (since == 90 && !near)
         {

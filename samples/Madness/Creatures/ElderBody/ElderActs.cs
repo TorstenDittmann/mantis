@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The acts of an Old One, drawn over a body that already stands, walks and looks around. Outside a fight: "frozen", "lying", "cut", "rise", "thaw", "stand",
-/// "listen", "pipe", "examine", "lamp" (it holds a ring at its target), "prowl", "shadow", "tear", "grab", "carve", "recoil", "retreat", "warm", "mourn", "fly", "dead" and "headless". In a
+/// "listen", "pipe", "examine", "lamp" (it holds a ring at its target), "prowl", "shadow", "pass", "tear", "grab", "carve", "recoil", "retreat", "warm", "mourn", "fly", "dead" and "headless". In a
 /// fight: "lash", "grasp", "slam", "throw", "rush", "spread", "climb", "drop" and "crawl".
 /// </summary>
 internal static class ElderActs
@@ -67,6 +67,12 @@ internal static class ElderActs
                 int a = Near(to, 0); p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .10f) * p.Lean); p.Stand(); var from = p.Shoulder(a); var line = to - from; line.Y = 0; float far = Math.Max(.05f, line.Length()); p.Arms[a] = new(to + Up * .17f - line / far * Math.Min(.10f, far * .3f), Up * .26f, .10f, .95f, .85f, .04f); break;
             }
             case "prowl": p.Shift.Y -= .10f; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .20f) * p.Lean); p.Stand(); for (int r = 0; r < 3; r++) { int s = Near(to, r); Reach(s, p.Shoulder(s) + Out(Way(s)) * .5f + way * .25f + Up * (.15f + .12f * Sin(time * 1.1f + s)), .6f, .25f, .85f, .2f); } break;
+            case "pass":
+            {
+                // It goes by without a step. For a breath the five points turn to whoever stands there, and one wing opens a hand's width.
+                float sees = Soft(.15f, .55f, t) * (1 - Soft(1.25f, 1.9f, t)); p.Nod += new Vector2(way.Z, -way.X) * -1.35f * sees; p.Points += .8f * sees; p.Bend *= .4f; int near = Near(Vector3.Cross(way, Up), 0);
+                for (int s = 0; s < Sides; s++) { var o = Out(Way(s)); p.Feet[s] = new(o * .52f + Up * .03f, Up, 0); p.Arms[s] = p.Arms[s] with { Wrist = p.Shoulder(s) + o * .16f - Up * .42f, Splay = .12f, Curl = .3f, Stir = .3f }; } p.Wings[near] = new(.30f * sees, .1f, .2f, .8f); break;
+            }
             case "shadow": { float rise = .5f + .5f * Sin(time * .6f); p.Long = 1.06f; p.Stand(); for (int s = 0; s < Sides; s++) Reach(s, p.Shoulder(s) + Out(Way(s)) * .72f + Up * (.35f + .45f * rise), .95f, .35f + .3f * Sin(time * 1.7f + s), .95f, .25f, 1.15f); break; }
             case "tear":
             {

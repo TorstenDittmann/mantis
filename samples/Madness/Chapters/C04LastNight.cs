@@ -42,20 +42,20 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Line(World w)
     {
         w.Blow(Gale.Nightfall(w.Coming, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); CampGround.Of(w).Break(); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); if (w.Find<Person>("carroll") is { } carroll) w.Beings.Remove(carroll); var light = Kennel.Of(w).Lies; var rope = new StormRope(way, walker) { Light = light }; w.Be(rope);
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); if (w.Find<Person>("carroll") is { } carroll) w.Beings.Remove(carroll); var light = Kennel.Of(w).Lies; var rope = new StormRope(way) { Light = light }; w.Be(rope);
         // Moulton stands at the end of it with his lamp. One more gust, the thickest of all. Something goes past between him and the light, and then only the light is there.
         Kennel.Of(w).Lamp = true; var moulton = w.Find<Person>("moulton"); Vector3 from = default; yield return () =>
         {
             // It does not hurry, and it does not look at him. It comes nearer on its way, and where it has passed nobody stands any more.
             int last = rope.Last; if (last == 200) from = w.Hero.Feet; if (last is >= 200 and < 345)
             {
-                float t = (last - 200) / 145f; var way = Vector3.Normalize((light - from) with { Y = 0 }); var across = new Vector3(-way.Z, 0, way.X); var at = from + way * (3.7f - 2.2f * t) + across * (3.2f - 5.6f * t); walker.Put(w.Level.On(at.X, at.Z), MathF.Atan2(-across.X, across.Z)); walker.Act("stand");
+                float t = (last - 200) / 145f; var way = Vector3.Normalize((light - from) with { Y = 0 }); var across = new Vector3(-way.Z, 0, way.X); var at = from + way * (3.7f - 2.2f * t) + across * (3.2f - 5.6f * t); walker.Put(w.Level.On(at.X, at.Z), MathF.Atan2(-across.X, across.Z)); if (last == 200) walker.Act("pass"); walker.Target = w.Hero.Eye;
                 if (moulton != null && t > .5f) { var seen = moulton.Feet - from; if (Vector3.Dot(seen, across) / Vector3.Dot(seen, way) >= (3.2f - 5.6f * t) / (3.7f - 2.2f * t)) { w.Beings.Remove(moulton); moulton = null; } }
             }
             if (last == 345) walker.Put(w.Level.On(-60, -60), 0); if (last == 450) { w.Say("piping", w.Level.On(20, 14), default, .5f, "far"); rope.Free = true; } return w.Role is Walk;
         }; if (moulton != null) w.Beings.Remove(moulton); w.Beings.Remove(walker);
         // The ring is broken from the inside. Only Juno is left, and she knows where they went.
-        w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(10); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
+        w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(7); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
     }
     private static IEnumerable<Func<bool>> Storm(World w)
     {
