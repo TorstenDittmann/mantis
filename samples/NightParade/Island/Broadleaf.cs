@@ -80,6 +80,19 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         return shape.Done(bark);
     }
 
+    /// <summary>What the sun and the moon see: the trunk, and wedges with gaps between them for the leaves.</summary>
+    public Mesh Shade()
+    {
+        var shape = new Shape();
+        foreach (var limb in Limbs())
+        {
+            if (limb.Depth < 0) continue; Vector3 a = limb.Line[0], b = limb.Line[^1];
+            if (limb.Depth < 2) { var up = Vector3.Normalize(b - a); var side = Vector3.Normalize(Vector3.Cross(up, Abs(up.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var other = Vector3.Cross(side, up); shape.Grid(3, 1, true, (i, j) => { float t = i % 3 * Tau / 3; return ((j == 0 ? a : b) + (side * Cos(t) + other * Sin(t)) * (j == 0 ? limb.Wide : limb.Thin), Vector4.One, default); }); continue; }
+            var flat = (b - a) with { Y = 0 }; if (flat.LengthSquared() < 1e-4f) continue; flat = Vector3.Normalize(flat); var right = new Vector3(-flat.Z, 0, flat.X) * Size; var end = b + flat * .45f * Size; Cedar.Wedge(shape, a, end, right * .62f); Cedar.Wedge(shape, Vector3.Lerp(a, end, .3f), end, right * -.62f);
+        }
+        return shape.Plain();
+    }
+
     public Mesh Leaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
         var shape = new Shape(); var middle = new Vector3(0, Height * .60f, 0); float spread = Limbs().Where(l => l.Depth == 3).Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .5f, tall = Height * .45f;
