@@ -321,6 +321,12 @@
   "text": "“In thanks. They have called up her son, and not mine.” The paint is hardly dry."
  },
  {
+  "id": "093dda6f",
+  "who": "-",
+  "says": "Hunter, one soup.",
+  "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
+ },
+ {
   "id": "e028093f",
   "who": "-",
   "says": "59 more",
@@ -883,6 +889,33 @@
   "text": "“For whom is the eighth one?”"
  },
  {
+  "id": "adeeef04",
+  "who": "caller",
+  "says": "Kichi! Come in, and bring that light with you!",
+  "text": "“Kichi! Come in, and bring that light with you!”",
+  "how": "a mother calling loudly across dark fields to her little son, long drawn out, warm, not angry"
+ },
+ {
+  "id": "c3a3f590",
+  "who": "caller",
+  "says": "Kichi! Come in! Who is still out there?",
+  "text": "“Kichi! Come in! Who is still out there?”",
+  "how": "a mother calling loudly across dark fields to her little son, long drawn out, warm, not angry"
+ },
+ {
+  "id": "db0bcb9c",
+  "who": "drowned",
+  "says": "Here! I am here!",
+  "text": "“Here! I am here!” calls the girl's voice, out of the water.",
+  "parts": [
+   [
+    "daughter",
+    "Here! I am here!"
+   ]
+  ],
+  "how": "a girl calling loudly for help across water at night, out of breath, frightened"
+ },
+ {
   "id": "fee4409b",
   "who": "kappa",
   "says": "All summer I held it up for him. I can also let it go.",
@@ -1034,13 +1067,6 @@
   "says": "He counts the rice again. He counts it every night.",
   "text": "“He counts the rice again. He counts it every night.”",
   "how": "talking in her sleep, almost only breath, flat, slow, no expression, a whisper"
- },
- {
-  "id": "c8bc9b2c",
-  "who": "otama",
-  "says": "No.",
-  "text": "“No,” she says. She looks at the cloth for a long time.",
-  "how": "quiet, taken aback, one short word"
  },
  {
   "id": "5a7b849c",

@@ -99,7 +99,7 @@ internal static class LongNeckShow
     /// <summary>The head on the end of the neck. Asleep its eyes are open, and look at nothing.</summary>
     public static void Head(Canvas c, Matrix4x4 top, bool asleep = false, bool sees = false)
     {
-        _she ??= new("otama");
+        if (!Folk.Likeness.Here("otama")) return; _she ??= new("otama");
         if (asleep)
         {
             // The eyes are open and wet, and come after whoever stands there, slowly, like the eyes of somebody who is not sure whether this is still the dream.

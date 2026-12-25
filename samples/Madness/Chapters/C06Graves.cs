@@ -14,7 +14,8 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         new("traces", new(4, 0, 30), 0, Look, "graves.traces"),
         new("tent", new(-8, 0, -12), 0, Tent, "graves.tent", "graves.stone"),
         new("mounds", new(-24, 0, -13), 0, Dots, "graves.mounds"),
-        new("left", new(-30, 0, -24), 2.6f, Left, "graves.left"),
+        new("left", new(-30, 0, -24), 2.6f, Left),
+        new("held", new(17, 0, 58.5f), 0, Held, "graves.left"),
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
     public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new LastTraces(), new Kennel(), new Biscuit(new Biscuit.Left(Plan.Corral + new Vector3(-8.56f, .035f, -4.42f), 2.2f)), new SixGraves()];
@@ -103,12 +104,21 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
     // One of the eight never left. It has waited in the wrecks, and it is not sure of what it sees.
     private static IEnumerable<Func<bool>> Left(World w)
     {
-        Give(w); w.Arms.Give(Weapon.Revolver, 24); w.Arms.Give(Weapon.Rifle, 10); w.Blow(w.Coming with { Drift = .9f, Snow = .5f, Wind = new(17, 6), Gusts = .9f }, 20); w.Play("dread", .7f); var ropes = w.Find<Person>("ropes"); ropes?.Act(null); ropes?.Follow(() => w.Hero.Feet, 4); w.Speak(Lines06.Noise); Vector3 On(float x, float z) => w.Level.On(x, z);
+        Armed(w, 20); w.Speak(Lines06.Noise); Vector3 On(float x, float z) => w.Level.On(x, z);
         w.Say("knock", On(12, 44), default, 1, "left", "far"); var gate = On(23, 34); w.Aim("Something moves at the planes", gate, way: On(12, 8)); yield return w.Near(gate, 14);
         // First against the light, for as long as the gust takes to breathe in. It stands where he looks, and it is gone before he is there.
         var it = (OldOne)w.Bring(new OldOne("left", Ahead(w, 15), (float)w.Hero.Yaw + MathF.PI).Act("listen")); w.Say("piping", it.Head, default, .8f, it.Id); int since = 0; yield return () => ++since > 200 || w.Hero.Flat(it.Feet) < 13; Gale.Strike(w, it.Feet, .2f, 3.2f); yield return w.After(1.2f); it.Put(On(-1, 77), 0);
         // A tin rolls out from under the tail of the other one.
         var second = On(17, 58.5f); w.Aim("Follow it between the planes", second, way: [On(29.6f, 40), On(30, 53)]); yield return w.Near(second, 5); w.Say("knock", On(5, 61), default, .8f, "left", "rings"); it.Put(Ahead(w, 10), (float)w.Hero.Yaw + 1.2f); it.Act("listen"); w.Say("piping", it.Head, default, .7f, it.Id); since = 0; yield return () => ++since > 130 || w.Hero.Flat(it.Feet) < 9; Gale.Strike(w, it.Feet, .1f, 2.6f); yield return w.After(1); it.Put(On(8, 82), 0);
+    }
+    private static void Armed(World w, float seconds)
+    {
+        Give(w); w.Arms.Give(Weapon.Revolver, 24); w.Arms.Give(Weapon.Rifle, 10); w.Blow(w.Coming with { Drift = .9f, Snow = .5f, Wind = new(14, 5), Gusts = .9f }, seconds); w.Play("dread", .7f); var ropes = w.Find<Person>("ropes"); ropes?.Act(null); ropes?.Follow(() => w.Hero.Feet, 4);
+    }
+    private static IEnumerable<Func<bool>> Held(World w)
+    {
+        // Whoever falls here begins here again, with what he had in his hands.
+        Vector3 On(float x, float z) => w.Level.On(x, z); if (w.Find<OldOne>("left") is not { } it) { Armed(w, 0); it = (OldOne)w.Bring(new OldOne("left", On(8, 82), 0)); if (w.Find<Person>("ropes") is { } friend) friend.Put(On(19.5f, 61), 0); } int since;
         // Then it stands there, closer than it could have come. It holds something out.
         yield return w.After(1.6f); var ahead = Exact.Direction(w.Hero.Yaw, 0); var here = On(w.Hero.Feet.X + ahead.X * 6.2f, w.Hero.Feet.Z + ahead.Z * 6.2f); if (!w.Level.Sees(w.Hero.Eye, here + new Vector3(0, 1.6f, 0))) here = On(w.Hero.Feet.X - ahead.X * 6.2f, w.Hero.Feet.Z - ahead.Z * 6.2f); it.Put(here, (float)w.Hero.Yaw + MathF.PI); it.Act("lamp"); it.Face(() => w.Hero.Feet); w.Say("piping", it.Head, default, .4f, it.Id);
         // Shoot, stand still, or go there and take it.
@@ -119,8 +129,10 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         // The tin lies where it has fallen, or he still has it. What is left of it wants to go there.
         var lost = On(tin.X, tin.Z) + new Vector3(0, .05f, 0); if (!took) (traces.Fell, traces.Offered) = (true, lost); it.Fight.Wish = () => took ? w.Hero.Feet : lost; yield return () => it.Dead || it.Fight.Beaten;
         if (!it.Dead) { w.Rest(); w.Play("", 0); int lain = 0; yield return () => it.Dead || it.Fight.There && ++lain > 150; if (!it.Dead) { w.Know("graves.spared"); it.Hurt(w, new(it.Head, -Vector3.UnitY, 5, "cold", "nobody") { At = it.Head }); } }
-        w.Rest(); w.Play("dread", .4f); w.Speak(waited ? Lines06.Waited : Lines06.Killed); yield return w.Hush(); var lies = it.Feet + new Vector3(0, .5f, 0); Plate(w, "left", "what had waited", lies + new Vector3(0, .5f, 0), lies, 2.4f); w.Aim("The last plate", handle: "plate-left"); yield return w.Done("plate-left"); yield return w.Walking(); w.Rest(); w.Blow(w.Coming with { Drift = .6f, Snow = .1f, Wind = new(11, 4), Gusts = .5f }, 15);
+        w.Rest(); w.Play("dread", .4f); w.Speak(waited ? Lines06.Waited : Lines06.Killed); yield return w.Hush(); var lies = it.Feet + new Vector3(0, .5f, 0); Plate(w, "left", "what had waited", lies + new Vector3(0, .5f, 0), lies, 2.4f); w.Aim("The last plate", handle: "plate-left"); yield return w.Done("plate-left"); yield return w.Walking(); w.Rest(); w.Blow(Still(w), 12);
     }
+    // The wind lies down. Nobody has to freeze on the way back, however long he stands before the dead.
+    private static Air Still(World w) => w.Coming with { Drift = .15f, Snow = .05f, Wind = new(4, 1), Gusts = .2f };
     // A tin stands at the head of each of the five under the sheets. Nobody has seen who brought them.
     private static void Give(World w) { var given = Traces.Of(w).Given; given.Clear(); foreach (string who in Sheeted) if (w.Find<Person>(who) is { } man) { var at = man.Feet + Exact.Scale(Exact.Direction(man.Yaw, 0), 1.3f); given.Add(w.Level.On(at.X, at.Z) + new Vector3(0, .10f, 0)); } }
     // Before his eyes, so far away, wherever nothing stands between.
@@ -132,7 +144,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
     private static IEnumerable<Func<bool>> Report(World w)
     {
         // The way back leads past the dead, and something has been there before him.
-        if (Traces.Of(w).Given.Count == 0) Give(w); w.Play("grief", .5f); var tin = Traces.Of(w).Given[^1]; w.Level.Add(new("given", tin + new Vector3(0, .08f, 0), "Look at the tin", _ => { }) { Hold = .4f, Reach = 2.6f, Grip = "touch" }); w.Aim("Go back to the others", handle: "given", way: w.Hero.Feet.Z > 44 && w.Hero.Feet.X > 0 ? [w.Level.On(4, 46)] : []); yield return w.Done("given"); w.Rest(); w.Speak(Lines06.Row); yield return w.Hush(); yield return w.After(1.2f);
+        if (Traces.Of(w).Given.Count == 0) Give(w); w.Play("grief", .5f); var tin = Traces.Of(w).Given[^1]; w.Level.Add(new("given", tin + new Vector3(0, .08f, 0), "Look at the tin", _ => { }) { Hold = .4f, Reach = 2.6f, Grip = "touch" }); w.Aim("Go back to the others", handle: "given", way: w.Hero.Feet is { Z: > 44, X: > 12 } ? [w.Level.On(29.6f, 53), w.Level.On(29.6f, 40), w.Level.On(20, 39.4f)] : w.Hero.Feet is { Z: > 44, X: > 0 } ? [w.Level.On(4, 46)] : []); yield return w.Done("given"); w.Rest(); w.Speak(Lines06.Row); yield return w.Hush(); yield return w.After(1.2f);
         // Nobody says a word on the way to the wireless, so nobody has to walk it.
         w.Hero.Place(w, w.Level.On(-13.4f, -5.2f), -MathF.PI / 2); w.Cut = true; w.Find<Person>("mctighe")?.Put(w.Level.On(-16.4f, -7.6f), 1.6f); w.Find<Person>("danforth")?.Put(w.Level.On(-11.2f, -3.6f), -1.4f); w.Find<Person>("ropes")?.Put(w.Level.On(-9.6f, -7.4f), -1.6f);
         var set = w.Level.On(-20, -6) + new Vector3(-1.05f, .80f, 0); w.Level.Add(new("lie", set + new Vector3(.12f, .02f, .30f), "Send: it was the wind", x => { x.Know("graves.lied"); x.Level.Handle("truth")!.Used = true; }) { Grip = "touch", Hold = 1 }); w.Level.Add(new("truth", set + new Vector3(.12f, .02f, -.42f), "Send what the plates show", x => { x.Know("graves.honest"); x.Level.Handle("lie")!.Used = true; }) { Grip = "touch", Hold = 1 });

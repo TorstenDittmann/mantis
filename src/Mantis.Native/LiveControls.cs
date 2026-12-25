@@ -54,6 +54,8 @@ public sealed class LiveControls : ILiveControls
     private PlayerButtons _held, _pressed, _released;
     private double _mouseX, _mouseY, _leftX, _leftY, _rightX, _rightY, _touchX, _touchY;
 
+    private bool _onController;
+
     private readonly Dictionary<string, (string Action, PlayerButtons Button)> _controls;
     private readonly HashSet<string> _directions = [];
 
@@ -98,6 +100,9 @@ public sealed class LiveControls : ILiveControls
     {
         string key = input.Name;
         double value = input.Value;
+        if (key.StartsWith("pad.", StringComparison.Ordinal))
+            _onController |= key is "pad.LeftX" or "pad.LeftY" or "pad.RightX" or "pad.RightY" ? Stick(value) != 0 : value >= .5;
+        else if (value != 0 && key is not ("blur" or "disconnected")) _onController = false;
         switch (key)
         {
             case "text": _text.Append(input.Text!); return true;
@@ -152,7 +157,11 @@ public sealed class LiveControls : ILiveControls
 
     private int Axis(string action) => _directions.Contains(action) ? 1 : 0;
 
-    public bool Step(GameSession session, bool editing) => session.StepCommand(Consume(editing));
+    public bool Step(GameSession session, bool editing)
+    {
+        if (session.Game is CommandGame game) game.OnController = _onController;
+        return session.StepCommand(Consume(editing));
+    }
 
     private PlayerCommand Consume(bool editing)
     {

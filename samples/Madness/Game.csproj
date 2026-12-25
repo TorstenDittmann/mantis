@@ -3,6 +3,8 @@
     <!-- Every piece adds its things to the turntable from a module initializer. -->
     <NoWarn>$(NoWarn);CA2255</NoWarn>
     <TargetFramework>net11.0</TargetFramework>
+    <Product>At the Mountains of Madness</Product>
+    <MantisBundleId>page.yeet.madness</MantisBundleId>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Every piece adds its things to the turntable in a module initializer. -->
@@ -18,6 +20,7 @@
     <!-- The tools in Art/ look inside the game. A tool's assembly has the name of its file. -->
     <InternalsVisibleTo Include="flock" />
     <InternalsVisibleTo Include="play" />
+    <InternalsVisibleTo Include="between" />
     <InternalsVisibleTo Include="duel" />
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="minds" />

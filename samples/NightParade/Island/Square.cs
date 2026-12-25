@@ -13,7 +13,11 @@ internal static class Square
 {
     private static readonly Homestead Well = Stand(-.8f, -9.6f, .85f), Cart = Stand(-3.4f, 9.2f, 2.45f), Tree = Stand(0, .3f, 0);
     private static Homestead Stand(float s, float l, float quarters) => new() { House = null!, At = Momiji.On(s, l) with { Y = 0 }, Turn = Momiji.Toward(quarters) };
-    private static readonly House TheWell = new("well", (shell, fine, _) => Water(shell, fine), 2.6f) { Plain = 34 }, TheCart = new("cart", (shell, fine, _) => Load(shell, fine), 2.6f) { Plain = 34 }, Rope = new("maple-rope", (shell, _, _) => Holy(shell), 1.6f) { Casts = 0b0011 };
+    private static readonly House TheWell = new("well", (shell, fine, _) => Water(shell, fine), 2.6f) { Plain = 16 }, TheCart = new("cart", (shell, fine, _) => Load(shell, fine), 2.6f) { Plain = 16 }, Rope = new("maple-rope", (shell, _, _) => Holy(shell), 1.6f) { Casts = 0b0011 };
+
+    /// <summary>The boards that lie over half of the well, where the sun comes first, and a dry place beside the wheel of the cart.</summary>
+    public static Vector3 Lid => Well.On(.34f, .792f, .46f);
+    public static Vector3 ByCart => Ground.On(Cart.On(1.35f, 0, -1.0f));
 
     public static void Draw(Canvas canvas)
     {

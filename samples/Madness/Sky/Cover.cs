@@ -77,7 +77,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         _low = high.Min(); _range = MathF.Max(1, high.Max() - _low);
         for (int k = 0; k < high.Length; k++)
         {
-            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind); float swept = kind is Stuff.Snow or Stuff.Packed && drift < .03f ? level.Swept?.Invoke(x, z) ?? 0 : 0;
+            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind); float swept = kind is Stuff.Snow or Stuff.Packed && drift < .12f ? level.Bare(x, z) * Math.Clamp((.12f - drift) / .10f, 0, 1) : 0;
             float roof = level.Room(new(x, y + .4f, z))?.Shelter ?? 0, deep = kind switch { Stuff.Snow => 1, Stuff.Packed => .62f, _ => 0 } * Math.Clamp(1.4f - roof * 2.4f, 0, 1) * Math.Clamp(1.15f - swept * 1.6f, 0, 1); if (drift > .05f) deep = MathF.Max(deep, .8f);
             int code = (int)((high[k] - _low) / _range * 65535), o = k * 4; (_heights.Pixels[o], _heights.Pixels[o + 1], _heights.Pixels[o + 2], _heights.Pixels[o + 3]) = ((byte)(code >> 8), (byte)code, (byte)(255 * float.Lerp(shade.Y, .12f, Math.Clamp(drift * 8, 0, 1))), (byte)(255 * deep));
         }
