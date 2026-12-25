@@ -88,10 +88,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level.Places) { _work = null; _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); _work = _built.SelectMany(p => p.Load(_world)).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch(_world.Chapter, all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch(_world.Chapter, all && !OperatingSystem.IsBrowser(), _world.Beat != _world.Chapter.Beats[0]); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; Stock.Next(_world.Chapter); return true; }
         return false;
     }
+
+    // A page makes men and walls faster than the graphics card takes them over, and what waits for that lies in its memory. So the work rests until most of it has gone.
+    private bool Full => _work != null && Stock.Leaving > 3;
 
     // Whether somebody looks at the game who does not wait for a picture, and so may see a chapter before it is there.
     private bool _live, _waiting;
@@ -132,19 +135,19 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - Desk.LampOut - 1.2f) / 1.6f, 0, 1))); return _table;
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
-        _live = blend < 1 || OperatingSystem.IsBrowser(); _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && !Furnish(false, 60);
+        _live = blend < 1 || OperatingSystem.IsBrowser(); _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, 60));
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.
-            Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
+            bool full = Full; if (!full) Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
             // Chapter 4 ends in the dark, and the torn page comes out of it.
-            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, 12); return _table;
+            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, full ? 24 : 12); return _table;
         }
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
-        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null; scene.DepthOfField = null;
+        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f || _world.Role is Examine { Close: true }; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)

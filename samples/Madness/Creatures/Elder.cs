@@ -17,6 +17,8 @@ internal class Elder() : Walk(Tall)
     protected override bool Treads => false;
     /// <summary>From 0 to 1, how hard it still is to move, as after a very long sleep.</summary>
     public float Weak { get; set; }
+    /// <summary>It holds something small before its eyes, in both hands.</summary>
+    public bool Cradles { get; set; }
     /// <summary>From 0 to 1, how far it lets its arms sink, when there is something to look at.</summary>
     public float Sinks { get; set; }
     /// <summary>Where in the world its left hand holds something up by a ring, or null.</summary>
@@ -140,6 +142,11 @@ float share = role.Share; switch (works ? role.Aimed?.Grip : null)
         {
             // The hand hangs from above over the ring, and only the body behind it breathes.
             var to = eye + Vector3.Transform(hold - hero.Eye, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaw)); _want.Arms[Left] = new(to + new Vector3(-.03f, .17f, .05f), new(-.10f, .22f, 0), .10f, .95f, .85f, .06f);
+        }
+        if (role.Cradles)
+        {
+            // From both sides and from below, with the tips only.
+            Vector3 At(float x, float y) => View(x, -.18f + y + .012f * MathF.Sin(slow * 1.7f), .90f); _want.Arms[Right] = new(At(.33f, -.03f), new(.16f, -.12f, 0), .34f, .70f, .92f, .3f); _want.Arms[Left] = new(At(-.33f, -.02f), new(-.16f, -.12f, 0), .34f, .70f, .92f, .3f); _want.Arms[Middle] = new(At(0, -.30f), new(0, -.14f, 0), .42f, .55f, .9f, .3f);
         }
         if (role.Aloft > .01f)
         {

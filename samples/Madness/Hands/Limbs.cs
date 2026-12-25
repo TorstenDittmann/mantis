@@ -94,9 +94,10 @@ internal sealed class Limbs
         float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose", 1);
         // With the gun at the hip and an icy wind the free hand holds the collar shut. The elbow stays at the body and the wind tugs at the cloth.
         if (side.Left && world.Arms.Hold is { Rests: > .5f } && runs < .3f && world.Air.Cold < -12 && feel.Wind.Length() > 11) { float tug = MathF.Sin(t * 5.1f) * MathF.Sin(t * 1.9f + 1), step = MathF.Abs(MathF.Cos(feel.Stride * MathF.PI)) * walk; return new(new(-.045f + .004f * tug, -.172f + .005f * tug - .006f * step, -.300f), Facing(new(.92f, .30f, .12f), new(-.15f, .75f, -.75f)), "fist", 1); }
+        // The fingers point a little across the body, so that one sees a hand from the side and not the end of a stump.
         // In a walk one arm comes forward while the other hangs back, and the right one, that works more, a little further.
-        float calm = walk * (1 - runs), more = side.Left ? .85f : 1.1f; var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk - .035f * calm + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing) * (1 - calm) + .062f * swing * calm * more, -.055f * swing - .030f * swing * calm * more) * walk * (1 + 1.1f * runs);
-        return new(low, Facing(new(-(.22f + .20f * MathF.Max(0, swing) * calm) * m, -.35f + .55f * runs + .16f * swing * calm, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
+        float calm = walk * (1 - runs), more = side.Left ? .85f : 1.1f; var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk - .035f * calm + .085f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing) * (1 - calm) + .062f * swing * calm * more, -.055f * swing - .030f * swing * calm * more) * walk * (1 + 1.1f * runs);
+        return new(low, Facing(new(-(.22f + .34f * walk + .20f * MathF.Max(0, swing) * calm) * m, -.35f + .55f * runs + .16f * swing * calm, -1), new(.95f * m, .25f + .10f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
     }
 
     // ---- The picture

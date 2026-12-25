@@ -21,6 +21,7 @@ internal static class Lines11
         Fallen = Of("c11.fallen", ("elder", "The roof has come down here."), ("elder", "That stops only what has bones.")),
         Echo = Of("c11.echo", ("elder", "That was our own voice.")),
         Home = Of("c11.home", ("elder", "No lamp."), ("elder", "No voice."), ("elder", "Ice, up to the third floor.")),
+        Toy = Of("c11.toy", ("elder", "This was made for small arms."), ("elder", "It still knows our word.")),
         House = Of("c11.house", ("elder", "This was a door. Someone lived here who sang.")),
         Young = Of("c11.young", ("elder", "They left in order. The young ones first.")),
         Lights = Of("c11.lights", ("elder", "They took their lamps with them."), ("elder", "They meant to light them again.")),

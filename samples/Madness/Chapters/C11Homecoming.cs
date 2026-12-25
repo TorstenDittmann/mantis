@@ -20,12 +20,12 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static readonly Vector3 Slab = new(-47.8f, 0, -50.6f), SlabWay = Vector3.Normalize(new(.18f, 0, 1));
     public override Beat[] Beats { get; } =
     [
-        new("wake", Row, 2.2f, Wake, "home.awake"), new("dogs", new(-25, 0, -23), 2.2f, Dogs, "home.dogs"), new("lamps", new(-20, 0, -27), 1.8f, Lamps, "home.lamps"), new("learn", new(-20, 0, -22), 1.6f, Learned, "home.learned"), new("flight", new(-37, 0, -30), -.6f, Flight, "home.flown"),
+        new("wake", Row, 2.2f, Wake, "home.awake"), new("dogs", new(-25, 0, -23), 2.2f, Dogs, "home.dogs"), new("between", new(-20, 0, -27), 1.8f, Passed, "home.passed"), new("lamps", new(-2.6f, 0, -12.2f), -1.9f, Lamps, "home.lamps"), new("learn", new(-20, 0, -22), 1.6f, Learned, "home.learned"), new("flight", new(-37, 0, -30), -.6f, Flight, "home.flown"),
         new("home", City(40, 131), 0, Home, "home.seen"), new("wall", new(0, 0, 3), 0, Wall, "home.names"), new("voice", Vault + new Vector3(0, 0, 11), 0, Voice, "home.dead"),
     ];
     public override Place[] Places() => Here switch
     {
-        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
+        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)) { Nobody = City(49.2f, 143.6f, -9) }, new Toy(City(49.2f, 143.6f)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
         "deep" => [new DeepWay(), new Crack(), new Fresh(1), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new IceMirror(Slab, SlabWay), new Menagerie("oldone", "dog")],
     };
@@ -36,8 +36,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         if (Here == "deep") { for (int i = 0; i < 3; i++) ((OldOne)world.Bring(new OldOne($"kin-{i}", world.Level.Floor(world.Beat.Feet + new Vector3(-1.8f + i * 1.8f, .5f, 1.9f + i % 2))))).Follow(() => world.Hero.Feet, 2.8f, 4); return; }
         // Eight whole ones lay behind the tent. The player is one of them, and one lies inside on the table.
         bool awake = world.Facts.Contains("home.awake"); int kin = 0; for (int i = 0; i < 8; i++) if (i != 5) { var one = new OldOne($"kin-{kin++}", world.Level.On(Plan.Specimen(i).X, Plan.Specimen(i).Z)); world.Bring(awake ? one.Act("stand") : one.Act("frozen")); }
-        if (beat is "wake" or "dogs" or "lamps") foreach (var (id, x, z) in ((string, float, float)[])[("lake", -14.9f, -20.4f), ("gedney", -14, -13)]) ((Person)world.Bring(new Person(id, world.Level.On(x, z), id == "lake" ? 1.57f : 0))).Led = true;
-        if (beat is "wake" or "dogs" or "lamps") world.Bring(new OldOne("cut", world.Level.On(Plan.Lab.X, Plan.Lab.Z)) { Bench = LabTent.Top, Stray = 3 }.Act("cut"));
+        if (beat is "wake" or "dogs" or "between" or "lamps") foreach (var (id, x, z) in ((string, float, float)[])[("lake", -14.9f, -20.4f), ("gedney", -14, -13)]) ((Person)world.Bring(new Person(id, world.Level.On(x, z), id == "lake" ? 1.57f : 0))).Led = true;
+        if (beat is "wake" or "dogs" or "between" or "lamps") world.Bring(new OldOne("cut", world.Level.On(Plan.Lab.X, Plan.Lab.Z)) { Bench = LabTent.Top, Stray = 3 }.Act("cut"));
     }
 
     /// <summary>Cold does nothing to them, and what their hands make between them never runs out. They are too tall for the tents of men.</summary>
@@ -82,12 +82,19 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         Pack(3, 6, new(-34, 0, -10)); Pack(6, 9, new(-10, 0, -34)); yield return w.After(1); foreach (var dog in w.Beings.OfType<Dog>()) if (!dog.Dead) dog.Foe = true; yield return w.Won(); w.Rest(); w.Play("elder", .5f); yield return w.After(2);
     }
 
+    private static IEnumerable<Func<bool>> Passed(World w)
+    {
+        if (w.Role is not Elder) w.Be(new Elder(), cut: true); CampGround.Of(w).Shut = true; if (w.Arms.Now == null) w.Arms.Give(Weapon.Disturber, 24); w.Play("elder", .5f); var gedney = w.Find<Person>("gedney")!;
+        // It is the place and the moment of chapter 4. There something stood between him and the lamps when the white lifted, and here is who it was.
+        var place = w.Level.On(-2.6f, -12.2f); gedney.Bait = false; gedney.Put(w.Level.On(13, -11), -1.57f); w.Aim("Something warm walks out there", place, way: [w.Level.On(-18.2f, -21.5f), w.Level.On(-18.2f, -14.4f), w.Level.On(-9, -13.4f)]); yield return w.Near(place, 4); w.Rest(); var between = new Between(gedney, w.Level.On(Plan.Lab.X, Plan.Lab.Z) + new Vector3(0, 0, 3.7f)); w.Be(between); yield return Until(() => between.Over, () => { }); w.Be(new Elder()); gedney.Bait = true; w.Say("piping", w.Level.On(-20, -27) + new Vector3(0, 2, 0), default, .8f, "kin-0");
+    }
+
     private static IEnumerable<Func<bool>> Lamps(World w)
     {
-        if (w.Role is not Elder) w.Be(new Elder(), cut: true); var camp = CampGround.Of(w); camp.Shut = false; if (w.Arms.Now == null) w.Arms.Give(Weapon.Disturber, 24); w.Play("elder", .6f); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var lake = w.Find<Person>("lake")!; var cut = w.Find<OldOne>("cut")!; var gedney = w.Find<Person>("gedney")!;
+        if (w.Role is not Elder) w.Be(new Elder(), cut: true); var camp = CampGround.Of(w); camp.Shut = true; if (w.Arms.Now == null) w.Arms.Give(Weapon.Disturber, 24); w.Play("elder", .6f); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var lake = w.Find<Person>("lake")!; var cut = w.Find<OldOne>("cut")!; var gedney = w.Find<Person>("gedney")!;
         Vector3 Wall(string sheet) { var (a, b) = camp.Foot(sheet); return (a + b) / 2 + new Vector3(0, 1.45f, 0); } void Tear(string sheet) { camp.Set(sheet, CampGround.Cloth.Torn); w.Say("tear", Wall(sheet), default, 1, "hero", "cloth"); }
         // Inside is light, and one of them lies in it, open.
-        w.Level.Add(new("lab", Wall("lab-b0"), "Open the skin of the tent") { Hold = 1.2f, Reach = 3, Grip = "pull" }); w.Aim("One of us is in there, in the light", handle: "lab"); yield return w.Done("lab"); Tear("lab-b0"); lake.Act("lake-still").Face(() => w.Hero.Feet); w.Say("scream", lake.Head, default, .7f, "lake"); w.Speak(Lines11.Table); yield return w.Hush();
+        w.Level.Add(new("lab", Wall("lab-b0"), "Open the skin of the tent") { Hold = 1.2f, Reach = 3, Grip = "pull" }); w.Aim("One of us is in there, in the light", handle: "lab", way: w.Hero.Feet.Z > -18 ? [w.Level.On(-9, -13.6f), w.Level.On(-18.6f, -14.2f), w.Level.On(-18.8f, -21)] : []); yield return w.Done("lab"); camp.Shut = false; Tear("lab-b0"); lake.Act("lake-still").Face(() => w.Hero.Feet); w.Say("scream", lake.Head, default, .7f, "lake"); w.Speak(Lines11.Table); yield return w.Hush();
         w.Level.Add(new("lake", lake.Head - new Vector3(0, .3f, 0), "Take it away from the table") { Hold = .7f, Reach = 4.2f, Grip = "pull" }); w.Aim("It has the knife", handle: "lake"); yield return w.Done("lake"); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; w.Say("claw", lake.Head, default, 1, "hero"); w.Beings.Remove(lake); camp.Taken = true; cut.Act("rise"); w.Say("rise", cut.Head, default, 1, "cut"); yield return w.After(3); camp.Glow = 1; w.Say("light", lab + new Vector3(0, 2, 0), who: "lamp");
         // One of them has a stick that burns, and he stands where the lamps are. Without them he sees nothing.
         w.Play("fight", 1); var man = new Marksman(gedney); var left = new List<(string Name, string Sheet, Vector3 Post)> { ("lab", "lab-b0", new(-14, 0, -14.6f)), ("mess", "mess-w", new(-6.4f, 0, -12.6f)), ("wireless", "wireless-e", new(-12.6f, 0, -4.2f)) }; gedney.Put(w.Level.On(left[0].Post.X, left[0].Post.Z), 0);
@@ -165,6 +172,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
             if (i == 0) { yield return w.After(1.5f); var risen = new AboveRoofs(w.Hero.Feet, 46); w.Be(risen, cut: false); w.Aim("Rise and look"); yield return w.After(14.5f); risen.Falls = true; yield return Until(() => risen.Landed, () => { }); } else yield return w.After(4);
             foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); if (w.Role is Elder looked) looked.Gazes = null; w.Beings.RemoveAll(b => b is Shade);
         }
+        // One small thing is as it was. The others come to hear it.
+        foreach (var part in Toy.Of(w).Play(w)) yield return part; w.Say("piping", Kin(w, 1).Head, default, .35f, "kin-1"); yield return w.After(2.5f);
         w.Speak(Lines11.House); w.Aim("Someone must be here", Arch); yield return w.Near(Arch, 9); w.Say("piping", w.Hero.Eye, default, 1, "hero"); yield return w.Hush(); yield return w.Near(Arch, 3.5f); w.Rest();
     }
 

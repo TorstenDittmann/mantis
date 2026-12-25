@@ -156,7 +156,8 @@ internal static class Sounds
         On("whizz", new Sound("whizz", 1) { Close = true, Dry = true, Priority = 15 }); On("snow", new Sound("wipe", .8f, 3, 30)); On("splash@hero", new Sound("splash", .8f) { Close = true });
 
         // Ice, stone and dynamite.
-        On("blast", new Sound("blast", 1, 16, 500) { Until = 220, Priority = 20 }, new Sound("blast_far", 1, 160, 9000) { From = 45, Priority = 14, Through = true }, new Sound("rubble", .7f, 10, 150) { After = .7f }); On("crack", new Sound("crack", 1, 14, 700) { Priority = 15 });
+        On("blast", new Sound("blast", 1, 16, 500) { Until = 220, Priority = 20 }, new Sound("blast_far", 1, 160, 9000) { From = 45, Priority = 14, Through = true }, new Sound("rubble", .7f, 10, 150) { After = .7f }); On("crack", new Sound("crack", 1, 14, 700) { Priority = 15 }); On("crack@runner", new Sound("crack", .55f, 5, 80) { Pitch = 1.7f, Rest = .3f, Vary = .2f, Priority = 9 });
+        // The four notes: the player for his dog, the same from the gully, a little too late and a little too low, and once more out of a hole in the ice.
         // Sixty metres of ice go into the sea.
         On("calve:sea", new Sound("berg_falls", 1, 420, 9000) { Priority = 18, Through = true, Vary = .02f }, new Sound("ice_far", 1, 260, 5000) { Pitch = .6f, After = 4.5f, Priority = 14, Through = true });
         On("calve", new Sound("blast_far", 1, 260, 9000) { Pitch = .55f, Priority = 16, Through = true }, new Sound("rubble", 1, 220, 5000) { Pitch = .6f, After = .2f, Priority = 16, Through = true }, new Sound("ice_far", 1, 260, 5000) { Pitch = .6f, After = 1.4f, Priority = 14, Through = true });

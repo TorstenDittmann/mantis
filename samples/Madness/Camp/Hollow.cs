@@ -227,7 +227,7 @@ internal sealed class Hollow : Place
     // ---- The picture
 
     /// <summary>What a chapter names in its Packs before it shows the hollow.</summary>
-    public static readonly string[] Packs = ["c03", Matter.Pack("rubble"), Matter.Pack("sandstone")];
+    public static readonly string[] Packs = ["c03", "casts-cave", Matter.Pack("rubble"), Matter.Pack("sandstone")];
     public static ShaderMaterial Lime() { var (color, data, _) = Matter.Pictures("sandstone"); return Stock.Of("c03").Surface("camp_lime").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.34f, .24f, .13f), ScatterDepth = .012f }, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back }).With("grit", color).With("gritdata", data); }
 
     public override IEnumerable<float> Load(World world)
