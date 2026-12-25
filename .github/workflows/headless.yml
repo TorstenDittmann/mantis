@@ -108,8 +108,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
-    # Every sample adds to the 20 minutes this takes.
-    timeout-minutes: 35
+    # Every sample adds to the 25 minutes this takes, and a slow runner needs ten more.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
