@@ -38,7 +38,7 @@ internal static class Town
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Running is Wake || Far(w.Hunter.Feet, Wake.On(5, 0)) > 50) yield break;
-        foreach (var (x, up, text) in Strips) yield return new("board." + text.Length, Board(x, up), "Read", g => { g.Tell(text, 230); g.Cue("paper", Board(), .3f); }) { Reach = 2.2f };
+        foreach (var (x, up, text) in Strips) if (!Bride.Waits(w) || !text.Contains("Jinbei")) yield return new("board." + text.Length, Board(x, up), "Read", g => { g.Tell(text, 230); g.Cue("paper", Board(), .3f); }) { Reach = 2.2f };
         if (w.Fact("hunt.mill") is "" or "asked" && w.Fact("mill.terms") == "")
         {
             // The same paper, and two ways to take it. The price hangs on one word.

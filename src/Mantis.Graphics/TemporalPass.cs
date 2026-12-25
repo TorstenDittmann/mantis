@@ -21,7 +21,8 @@ public partial class GpuHost
     private nint _motionTiles;
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
     /// <summary>Resolve jittered samples into output-resolution history when the world is scaled.
-    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.</summary>
+    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.
+    /// A scene asks for the same with <see cref="TemporalAntialiasing.Upscale"/>.</summary>
     public bool TemporalUpscaling { get; set; }
     /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
     public bool TemporalUpscalingActive { get; private set; }
@@ -131,8 +132,8 @@ public partial class GpuHost
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
         TemporalUpscalingActive = false;
-        _reconstruct = TemporalUpscaling && _temporalActive && Scaled &&
-            scene.AutoExposure == null && scene.DepthOfField == null && scene.MotionBlur == null;
+        _reconstruct = (TemporalUpscaling || scene.Temporal is { Upscale: true }) && _temporalActive && Scaled &&
+            scene.AutoExposure == null && scene.DepthOfField == null;
         if (!_motionActive)
         {
             _temporal.Stop();
@@ -576,12 +577,28 @@ public partial class GpuHost
         _historyIndex ^= 1;
         bool reset = _temporal.Reset || _freshHistory;
         // The path that builds a larger picture has a search of its own.
-        if (!reset && !_reconstruct) TemporalStep(commands, _motionTiles, _postColor, _postColor, new(new(0, 1, 0, 2), Vector4.Zero));
+        if (!reset && !_reconstruct)
+        {
+            // Under a moving camera hardly any pixel searches, so finding the few still tiles costs more than it saves.
+            // Tiles that all claim motion leave out no search, and the picture stays the same.
+            if (TemporalAntialiasing.CameraMoves(_temporal.Current, _temporal.Previous, RenderWidth, RenderHeight)) FillMotionTiles(commands);
+            else TemporalStep(commands, _motionTiles, _postColor, _postColor, new(new(0, 1, 0, 2), Vector4.Zero));
+        }
         var feedback = scene.Temporal.GetValueOrDefault().Feedback;
         var jitter = _temporal.Jitter;
         TemporalStep(commands, next, previous, _motionTiles, new(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
             new(jitter.X, -jitter.Y, 0, 0)));
         return next;
+    }
+
+    private void FillMotionTiles(nint commands)
+    {
+        ReadOnlySpan<GPUColorTargetInfo> colors = [new()
+        {
+            Texture = _motionTiles, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+            ClearColor = new FColor { R = 1, G = 1, B = 0, A = 1 }
+        }];
+        EndGPURenderPass(Require(BeginGPURenderPass(commands, colors, 1, nint.Zero)));
     }
 
     // Draw the motion tiles or the resolve. Both are one program, so the tiles cost no pipeline of their own.

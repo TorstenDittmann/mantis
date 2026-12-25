@@ -61,10 +61,10 @@
   "how": "content, solemn"
  },
  {
-  "id": "d4c3f8fc",
+  "id": "b767c260",
   "who": "suma",
-  "says": "I have made eight combs for brides. None of them came back to be mended.",
-  "text": "“I have made eight combs for brides,” says Granny Suma. “None of them came back to be mended.”"
+  "says": "Eight.",
+  "text": "“Eight,” says Granny Suma, and closes the drawer."
  },
  {
   "id": "5c6a8523",
@@ -79,10 +79,16 @@
   "text": "“You have no hair to comb,” she says. “So you want to ask something.”"
  },
  {
-  "id": "bf7decb9",
+  "id": "664389e2",
   "who": "otama",
-  "says": "Read the board today. It is only paper until somebody takes it down.",
-  "text": "“Read the board today,” says Otama. “It is only paper until somebody takes it down.”"
+  "says": "Eat something first. It is a long night to sit still.",
+  "text": "“Eat something first,” says Otama. “It is a long night to sit still.”"
+ },
+ {
+  "id": "78e37d4d",
+  "who": "otama",
+  "says": "Forty mon for tonight, it says on the board. Other years they paid nobody.",
+  "text": "“Forty mon for tonight, it says on the board,” says Otama. “Other years they paid nobody.”"
  },
  {
   "id": "1f0cb9b7",
@@ -143,10 +149,10 @@
   "text": "“You are not what it expects,” says the headman. “Wear the hood.”"
  },
  {
-  "id": "c74175d6",
+  "id": "ad83a63d",
   "who": "headman",
-  "says": "One bride every seven years. For that the forest leaves us alone. It stands in the book.",
-  "text": "“One bride every seven years,” says the headman. “For that the forest leaves us alone. It stands in the book.”"
+  "says": "My daughter rides tonight. It is an honour. It was one every time.",
+  "text": "“My daughter rides tonight,” says the headman. “It is an honour. It was one every time.”"
  },
  {
   "id": "ea67fba9",
@@ -207,6 +213,12 @@
   "how": "very quiet, hurt"
  },
  {
+  "id": "56f1e875",
+  "who": "kichi",
+  "says": "Are you the bride now?",
+  "text": "“Are you the bride now?” asks Kichi."
+ },
+ {
   "id": "74bfecf1",
   "who": "kichi",
   "says": "Chiyo gets to ride in the litter. I never do.",
@@ -241,6 +253,12 @@
   "how": "excited, curious"
  },
  {
+  "id": "53e00c70",
+  "who": "jinbei",
+  "says": "You are heavier than she is. One will hear it in the poles.",
+  "text": "“You are heavier than she is,” says Jinbei. “One will hear it in the poles.”"
+ },
+ {
   "id": "5abd5216",
   "who": "jinbei",
   "says": "We carry it as far as the stone. Then we run. My father ran too.",
@@ -252,6 +270,12 @@
   "says": "We were four. If I had been alone, I would not have run. Yes, I would.",
   "text": "“We were four,” says Jinbei. “If I had been alone, I would not have run.” He thinks about it. “Yes, I would.”",
   "how": "defensive, then after a pause ashamed"
+ },
+ {
+  "id": "889a05e0",
+  "who": "smith",
+  "says": "In a litter one does not swing. One stabs.",
+  "text": "“In a litter one does not swing,” says the smith. “One stabs.”"
  },
  {
   "id": "f6b78ce0",
@@ -956,10 +980,10 @@
   "text": "She counts, and gives you one. “You do not go to a pond with empty hands.”"
  },
  {
-  "id": "a43ce43d",
+  "id": "4353408d",
   "who": "-",
-  "says": "For tonight: a blade, to sit where the bride sits.",
-  "text": "Take it: “For tonight: a blade, to sit where the bride sits.”"
+  "says": "For tonight: a blade, to sit where the bride sits. Forty mon.",
+  "text": "Take it: “For tonight: a blade, to sit where the bride sits. Forty mon.”"
  },
  {
   "id": "131a6d61",
@@ -1252,10 +1276,10 @@
   "how": "nearly laughing, tired"
  },
  {
-  "id": "4d79ac98",
+  "id": "1aba2336",
   "who": "guests",
-  "says": "Did anybody ask for the name? It was dark. One does not ask in the dark.",
-  "text": "“Did anybody ask for the name?” “It was dark. One does not ask in the dark.”",
+  "says": "Did anybody ask for the name? I thought that you had.",
+  "text": "“Did anybody ask for the name?” “I thought that you had.”",
   "parts": [
    [
     "guest-2",
@@ -1263,7 +1287,7 @@
    ],
    [
     "guest-1",
-    "It was dark. One does not ask in the dark."
+    "I thought that you had."
    ]
   ]
  },
@@ -1454,6 +1478,12 @@
   "text": "“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”"
  },
  {
+  "id": "cf520483",
+  "who": "otama",
+  "says": "The miller sat here all night. He told nobody that he knew you.",
+  "text": "“The miller sat here all night,” says the woman with the jug. “He told nobody that he knew you.”"
+ },
+ {
   "id": "eb9e85e3",
   "who": "-",
   "says": "The headman says that it was dry.",
@@ -1614,6 +1644,13 @@
   "says": "He said: when the maple is red, you may have what stands at my door in the morning. That was me.",
   "text": "“He said: when the maple is red, you may have what stands at my door in the morning.” She laughs. “That was me.”",
   "how": "telling a story against herself, a short unhappy laugh"
+ },
+ {
+  "id": "cdd87bee",
+  "who": "kappa",
+  "says": "You are not in this bargain. Go home, hunter.",
+  "text": "“You are not in this bargain,” it says. “Go home, hunter.”",
+  "how": "very polite and threatening, slow, deep and wet"
  },
  {
   "id": "1eee4ac1",

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import media from "$lib/media.json";
+  import media from "#lib/media.json";
   import type Breakdown from "./Breakdown.svelte";
   import type { Report } from "./film";
 

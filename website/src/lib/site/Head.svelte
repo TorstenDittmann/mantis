@@ -1,15 +1,12 @@
 <script lang="ts">
-  let {
-    title,
-    lead,
-    description = lead,
-  }: { title: string; lead: string; description?: string } = $props();
+  import Meta from "#lib/Meta.svelte";
+  import { pages, trail, type PageName } from "#lib/pages.ts";
+  let { name, title, lead }: { name: PageName; title: string; lead: string } =
+    $props();
+  const path = $derived(name + ".html");
 </script>
 
-<svelte:head>
-  <title>{title} · Mantis</title>
-  <meta name="description" content={description} />
-</svelte:head>
+<Meta {...pages[name]} {path} card={name} data={[trail([title, path])]} />
 <header class="ph w">
   <h1>{title}</h1>
   <p>{lead}</p>
