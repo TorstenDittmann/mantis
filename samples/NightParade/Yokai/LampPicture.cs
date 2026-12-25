@@ -18,7 +18,7 @@ internal sealed class LampPicture
     {
         var lamp = w.Hunter.Lamp; if (lamp.Where == LampAt.Lost || Teahouse.Now_(w) is { Lodged: true }) return;
         // Whoever told it that the last guest is home carries it on. It opens its eyes when something is near.
-        bool kept = w.Fact("hunt.lantern") == "settled", near = kept && w.Foes.Any(f => f.Here && f.Hostile && Exact.Far(f.Feet, w.Hunter.Feet) < 30); if (_tick < 0 || w.Tick < _tick || w.Tick - _tick > 20) _tick = w.Tick - 20; float burning = lamp.Lit && (dark || !lamp.Yours) ? 1 : 0;
+        bool kept = w.Fact("hunt.lantern") == "settled", near = kept && w.Foes.Any(f => f.Here && f.Hostile && Exact.Far(f.Feet, w.Hunter.Feet) < 30); if (_tick < 0 || w.Tick < _tick || w.Tick - _tick > 20) _tick = w.Tick - 20; float burning = lamp.Lit && (dark || !lamp.Yours) ? Great.SatoriFight.Cowers(canvas, w, lamp.At) : 0;
         for (; _tick < w.Tick; _tick++) { _taken = near ? _taken + 1 : 0; _motion.Tick(lamp.At, w.Hunter.Ahead, near ? "still" : "carried", _taken, w.Hunter.Eyes, -99); }
         if (!canvas.Sees(lamp.At, 1, 60)) { if (burning == 0) return; }
         var before = _motion.Before; var now = _motion.Now; before.Flame *= burning; now.Flame *= burning; before.Shade = now.Shade = near ? now.Shade : 0;
