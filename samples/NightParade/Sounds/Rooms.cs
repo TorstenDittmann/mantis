@@ -43,7 +43,7 @@ internal sealed class Rooms
     public string Sole(ProjectGame w)
     {
         var at = w.Hunter.Feet; if (Ground.Floor(at with { Y = at.Y + .3f }) > Ground.Height(at.X, at.Z) + .12f) return "foot-board";
-        if (Yokai.MillPond.Depth(at, w.Foes.OfType<Yokai.Kappa>().Select(k => k.Risen).DefaultIfEmpty(0).Max()) > .05f || Far(at, Valley.Camp) < 200 && Valley.Water(at.X, at.Z) <= 0) return "foot-wet";
+        if (Yokai.MillPond.Depth(at, w.Foes.OfType<Yokai.Kappa>().Select(k => k.Risen).DefaultIfEmpty(0).Max()) > .05f || Far(at, Valley.Camp) < 200 && Valley.Water(at.X, at.Z) <= 0 || White.Brook.Edge(at.X, at.Z) <= 0) return "foot-wet";
         if (Hounds.Snowed.Lies(w, at)) return w.Hunter.Sunk > .5f ? "foot-snow" : "foot-packed";
         return w.Here?.Kind is "town" or "village" || Isle.RoadOff(at.X, at.Z) < 2 ? "foot-dirt" : "foot";
     }

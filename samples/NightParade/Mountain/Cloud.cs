@@ -14,7 +14,7 @@ internal static class Cloud
     private static float Smooth(float a, float b, float x) => Easing.Smooth((x - a) / (b - a));
 
     /// <summary>How much of it there is where somebody stands: 0 on the plain, and 1 on the mountain.</summary>
-    public static float Near(Vector3 eye) => Smooth(390, 315, new Vector2(eye.X - Isle.Middle.X, eye.Z - Isle.Middle.Z).Length()) * Smooth(40, 78, eye.Y);
+    public static float Near(Vector3 eye) => Smooth(440, 350, new Vector2(eye.X - Isle.Middle.X, eye.Z - Isle.Middle.Z).Length()) * Smooth(27, 74, eye.Y);
     /// <summary>How deep inside of it one is. Above it the sky is open.</summary>
     public static float Inside(Vector3 eye) => Near(eye) * Smooth(Top + 16, Top - 10, eye.Y);
     /// <summary>How far one has come out of it.</summary>

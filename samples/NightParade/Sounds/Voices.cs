@@ -35,10 +35,14 @@ internal static class Voices
         if (Tale.Evening.Voice(w, text) is { } bather) return bather;
         if (Tale.Remains.Voice(w, text) is { } widow) return widow;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
-        if (Homes.Outlying.Voice(w, text) is { } shut) return shut;
+        if (Sites.All.Mouth(w, text) is { } shut) return shut;
         if (Coast.Knocks.Voice(w, text) is { } drowned) return drowned;
         if (Coast.Ferry.Voice(w, text) is { } poles) return poles;
         if (Island.Driftwood.Voice(w, text) is { } sorts) return sorts;
+        if (White.TeaHut.Mouth(w, text) is { } host) return host;
+        if (Island.Graves.Voice(w, text) is { } digs) return digs;
+        if (Island.Terraces.Voice(w, text) is { } plants) return plants;
+        if (Island.Hushed.Voice(w, text) is { } stem) return stem;
         if (White.Neighbours.Voice(w, text) is { } ageless) return ageless;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
         // The first words of the game come through the wall of the litter, from the one who carries its front corner.
