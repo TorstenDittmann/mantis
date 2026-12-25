@@ -141,6 +141,9 @@ internal sealed class Homecoming : Hunt
         (15, "“Upstairs is let,” says the woman with the jug. “To the hunter.”"), (14, "“The soup is finished.”"), (24, "“Mother says that we are not at home.”"),
         (22, "“My grandfather may have known you,” says the dyer. “He would have shut the door as well.”"), (13, "“We gave the paper. Nobody gives the paper and a bed.”"), (11, "“Is the hunter with you? ... Then no.”"), (25, "")
     ];
+    /// <summary>The gap in the door from which this is said, for whoever wants to hear it from there.</summary>
+    internal static Vector3? Behind(ProjectGame w, string text) => Voices.FirstOrDefault(v => v.Text == text) is { House: > 0, Text.Length: > 0 } v && Homes.Momiji.Doors.FirstOrDefault(d => d.House == v.House) is { House: > 0 } d ? d.At + new Vector3(0, 1.2f, 0) - Scale(d.Out, .3f) : null;
+
     private static void Answer(ProjectGame w, Now n)
     {
         if (n.Door == "" && n.Shuts.Count >= 3 && n.Wait == 0 && n.With && n.Old is { } old && Far(old.Feet, Town.Suma) < 14) { n.Door = "suma"; return; }
