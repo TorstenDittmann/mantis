@@ -44,7 +44,7 @@ internal static class Strokes
         Block = new(new(.012f, -.018f, -.050f), new(.02f, -.08f, -.10f), default);
 
     /// <summary>The steel is raised beside the head, and thrown down to the side, so that the blood leaves it.</summary>
-    private static readonly Carry Raised = Pose(.20f, -.06f, .40f, .30f, .90f, .16f, .75f, -.30f, .30f), Thrown = Pose(.05f, -.17f, .52f, .88f, -.24f, .40f, -.10f, -.95f, -.25f);
+    private static readonly Carry Raised = Pose(.20f, -.06f, .40f, .30f, .90f, .16f, .75f, -.30f, .30f), Thrown = Pose(.10f, -.15f, .50f, .86f, -.30f, .40f, -.10f, -.70f, -.70f);
     /// <summary>Ticks of that movement: up, down, and how long it stands.</summary>
     public const int Lift = 20, Snap = 5, Stands = 34;
     /// <summary>The sword at one tick of it.</summary>
@@ -56,14 +56,30 @@ internal static class Strokes
         float back = after * MathF.Max(0, 1 - after / 14) * .010f; return Carry.Upright(c with { Point = c.Point + new Vector3(-.4f * back, 1.6f * back, 0), Hilt = c.Hilt + new Vector3(0, .25f * back, 0) });
     }
 
+    // The scabbard at the left hip: its mouth, the way into it, and the sword with its edge up as it finds the mouth and as it is home.
+    private static readonly Vector3 Mouth = new(-.17f, -.36f, .24f), Into = Unit(new(-.80f, -.34f, -.50f));
+    private static readonly Carry Finds = Carry.Upright(new(Mouth - Scale(Into, .80f), Into, new(0, 1, 0)));
+    /// <summary>The sword in its scabbard.</summary>
+    public static readonly Carry Home = Carry.Upright(new(Mouth - Scale(Into, .06f), Into, new(0, 1, 0)));
+    /// <summary>Ticks until the point has found the scabbard, until the quick part of the way in is done, and until the guard touches the mouth.</summary>
+    public const int Seeks = 26, Slides = 38, Clicks = 62;
+    /// <summary>The sword at one tick of being put away: quick at first, and slow over the last hand's width.</summary>
+    public static Carry Put(in Carry from, int tick)
+    {
+        if (tick <= Seeks) { float t = tick / (float)Seeks; t = t * t * (3 - 2 * t); var c = Carry.Between(from, Finds, t); return c with { Hilt = c.Hilt + new Vector3(0, .10f * t * (1 - t), .16f * t * (1 - t)) }; }
+        float u = tick <= Slides ? .62f * Smooth((tick - Seeks) / (float)(Slides - Seeks)) : .62f + .38f * Smooth(MathF.Min(1, (tick - Slides) / (float)(Clicks - Slides)));
+        return Finds with { Hilt = Mix(Finds.Hilt, Home.Hilt, u) };
+        static float Smooth(float t) => t * t * (3 - 2 * t);
+    }
+
     private static readonly float[] Times = [0, .3f, .55f, 1, 1.5f];
     private static readonly Carry[] FromRight =
     [
-        Pose(.27f, .02f, .27f, .42f, .82f, -.38f, -.15f, .45f, .88f), Pose(.29f, -.07f, .46f, .74f, .62f, .26f, -.45f, .1f, .89f), Pose(.08f, -.23f, .60f, .12f, .44f, .90f, -.94f, -.33f, .1f), Pose(-.18f, -.27f, .50f, -.90f, -.10f, .42f, -.42f, -.35f, -.84f), Pose(-.22f, -.29f, .43f, -.98f, -.16f, -.02f, .05f, -.4f, -.9f)
+        Pose(.31f, -.08f, .30f, .46f, .82f, -.30f, -.15f, .40f, .90f), Pose(.31f, -.17f, .45f, .58f, .62f, .52f, -.60f, -.05f, .80f), Pose(.18f, -.29f, .57f, -.20f, .37f, .91f, -.94f, -.33f, .1f), Pose(-.18f, -.27f, .50f, -.90f, -.10f, .42f, -.42f, -.35f, -.84f), Pose(-.22f, -.29f, .43f, -.98f, -.16f, -.02f, .05f, -.4f, -.9f)
     ];
     private static readonly Carry[] FromLeft =
     [
-        Pose(-.13f, .02f, .29f, -.42f, .82f, -.38f, .15f, .45f, .88f), Pose(-.15f, -.07f, .48f, -.74f, .62f, .26f, .45f, .1f, .89f), Pose(.05f, -.23f, .60f, -.10f, .44f, .90f, .94f, -.33f, .1f), Pose(.28f, -.27f, .48f, .90f, -.10f, .42f, .42f, -.35f, -.84f), Pose(.32f, -.29f, .41f, .98f, -.16f, -.02f, -.05f, -.4f, -.9f)
+        Pose(-.17f, -.13f, .33f, -.52f, .82f, -.22f, .15f, .35f, .92f), Pose(-.12f, -.18f, .46f, -.58f, .62f, .52f, .60f, -.05f, .80f), Pose(-.04f, -.29f, .57f, .10f, .37f, .92f, .94f, -.33f, .1f), Pose(.28f, -.27f, .48f, .90f, -.10f, .42f, .42f, -.35f, -.84f), Pose(.32f, -.29f, .41f, .98f, -.16f, -.02f, -.05f, -.4f, -.9f)
     ];
     private static readonly Carry[] FromAbove =
     [
@@ -72,8 +88,8 @@ internal static class Strokes
     ];
     private static readonly Carry[] Forward =
     [
-        Pose(.24f, -.18f, .14f, -.10f, .08f, 1, .75f, -.65f, 0), Pose(.17f, -.20f, .45f, -.09f, .12f, 1, .75f, -.65f, 0), Pose(.09f, -.20f, .76f, -.07f, .15f, 1, .75f, -.65f, 0),
-        Pose(.07f, -.20f, .82f, -.06f, .16f, 1, .75f, -.65f, 0), Pose(.09f, -.22f, .72f, -.07f, .20f, 1, .7f, -.7f, 0)
+        Pose(.32f, -.24f, .14f, -.24f, .22f, 1, 0, -1, .2f), Pose(.28f, -.25f, .40f, -.25f, .25f, 1, 0, -1, .2f), Pose(.20f, -.23f, .70f, -.27f, .30f, 1, 0, -1, .2f),
+        Pose(.17f, -.22f, .78f, -.26f, .30f, 1, 0, -1, .2f), Pose(.20f, -.24f, .67f, -.25f, .32f, 1, 0, -1, .2f)
     ];
     private static Carry[] Of(Way way) => way switch { Way.Right => FromRight, Way.Left => FromLeft, Way.Down => FromAbove, _ => Forward };
 

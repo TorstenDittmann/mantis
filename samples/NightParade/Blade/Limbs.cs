@@ -47,11 +47,16 @@ internal sealed class Limbs
         var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
         if (Off >= 1) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
         Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
-        Steel(scene, sword * eyes, near);
+        // Drawn smaller and nearer it stands at the same place in the picture, but a thick coat closes only over its last third.
+        Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.5f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
+    /// <summary>The scabbard, where the sword is when it is home.</summary>
+    public static void Scabbard(Scene scene, in Carry home, in Matrix4x4 eyes) { Instance[] one = [new(Sword(home) * eyes, Vector4.Zero)]; foreach (var (name, mesh) in Kit.Scabbard) scene.Batches.Add(new(mesh, one) { FirstPerson = true, Layers = 1 | Layer, Id = "scabbard-" + name }); }
+    /// <summary>Is the blade in something, which then covers it?</summary>
+    public bool Inside;
     /// <summary>What only your own arms and sword are in, so that a light can be for them alone.</summary>
     public const int Layer = 1 << 9;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near ? 1 | Layer : 1, Id = "katana-" + name }); }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.

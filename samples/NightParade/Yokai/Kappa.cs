@@ -79,14 +79,14 @@ internal sealed class Kappa : Foe
             case KappaMood.Bow:
                 if (Ticks == 1) { _w.Tell("You bow. It stops, as if someone had called it by name."); _w.Cue("whimper", Head, .5f); } if (Ticks == 100) _w.Tell(Motion.Full < .4f ? "The water runs out of its head. Its hands come too late." : ""); if (Ticks > 215) Go(Motion.Full < .12f ? KappaMood.Dry : KappaMood.Stalk); break;
             case KappaMood.Nod: if (Ticks == 1) _w.Tell("This time it only nods. Even so, some of it runs over the rim."); if (Ticks > 110) Rest(20); break;
-            case KappaMood.Dry: if (Ticks == 1) _spell = 0; if (Ticks == 1 && !Second) _w.Tell("Without its water it can hardly hold up its own head.", 170); face = false; if (Ticks > (Second ? 150 : 210)) Go(KappaMood.Crawl); break;
+            case KappaMood.Dry: if (Ticks == 1) _spell = 0; if (Ticks == 1 && !Second) _w.Once("Without its water it can hardly hold up its head.", 150); face = false; if (Ticks > (Second ? 150 : 210)) Go(KappaMood.Crawl); break;
             case KappaMood.Crawl:
             case KappaMood.Fetch:
                 // To the water, round you if it has to. Dry it crawls.
                 if (Depth(Feet) > (Second ? .10f : .22f)) { Go(KappaMood.Dip); break; }
                 var pond = Unit(Flat(MillPond.Middle - Feet)); way = far < 2.2f && Dot(toward, pond) > .5f ? Unit(pond + Scale(Right(pond), 1.2f * _side)) : pond; face = false; Ahead = Turn(Ahead, way, .12f); speed = Mood == KappaMood.Crawl ? .75f : 3.1f;
                 if (Mood == KappaMood.Fetch && far < 1.3f && Dot(toward, pond) > .6f && _steady == 0) { _steady = 60; Go(KappaMood.Swipe); }
-                if (Mood == KappaMood.Fetch && Ticks == 1) _w.Tell("It wants to go to the water.", 100);
+                if (Mood == KappaMood.Fetch && Ticks == 1) _w.Once("It wants to go to the water.", 100);
                 break;
             case KappaMood.Dip: face = false; if (Ticks is > 34 and < 72) { Motion.Full = Math.Min(1, Motion.Full + 1 / 38f); if (Ticks == 36) _w.Cue("splash", Feet, .8f); } if (Ticks > 98) { Motion.Full = 1; _w.Tell("The dish is full again."); if (far < 2.2f) { _last = "swipe"; for (int i = 0; i < 5; i++) h.Shove(Scale(toward, .16f)); _w.Cue("splash", Feet, 1); Go(KappaMood.Swipe); } else Rest(8); } break;
             case KappaMood.Hurt: if (Ticks > 30) After(); break;
@@ -95,7 +95,7 @@ internal sealed class Kappa : Foe
             case KappaMood.Flood:
                 float gone = Far(Feet, MillPond.Middle); if (gone > 1.2f && Ticks < 400) { way = Unit(Flat(MillPond.Middle - Feet)); speed = 5; face = false; Ahead = Turn(Ahead, way, .2f); Ticks = Math.Min(Ticks, 40); }
                 if (Ticks == 60) { _w.Speak("“All summer I held it up for him. I can also let it go.”", 260); _w.Cue("roar", Head, .8f); } if (Ticks is 121 or 313) _w.Quake(Feet, .7f); if (Ticks > 90) { Risen = Math.Min(MillPond.Flood, Risen + MillPond.Flood / 200); Motion.Full = 1; }
-                if (Ticks > 330) { _w.Tell("The pond stands in the yard. Now it finds water everywhere."); Rest(30); }
+                if (Ticks > 330) {  Rest(30); }
                 break;
             case KappaMood.Kneel: way = toward; if (Motion.Full > .05f) Motion.Full -= .01f; break;
             case KappaMood.Dead: face = false; break;
@@ -149,7 +149,7 @@ internal sealed class Kappa : Foe
         {
             // It takes hold of an ankle. Only the blade in time is quicker than that hand.
             if (h.Guarding || h.Dodging) { if (h.Struck(6, Feet, true, "reach") is Answer.Parried) { _hit = true; Staggered(); } return; }
-            _hit = true; h.Seized(); Go(KappaMood.Drag); _w.Tell("It has your ankle. It pulls you to the water. Stab! [fire]", 200); _w.Cue("growl", Head, 1); return;
+            _hit = true; h.Seized(); Go(KappaMood.Drag); _w.Tell("[fire] Stab, or it drags you under", 160); _w.Cue("growl", Head, 1); return;
         }
         var answer = h.Struck(damage, Feet, parry, Mood == KappaMood.Push ? "push" : "swipe"); if (answer == Answer.Miss) return; _hit = true;
         if (answer == Answer.Parried) { Staggered(); return; }
@@ -173,7 +173,7 @@ internal sealed class Kappa : Foe
         if (part is ForeR or ArmR && Mood == KappaMood.Reach && !_hit) { _hit = true; Go(KappaMood.Stumble); Motion.Jolt(Scale(push, .12f)); _w.Cue("scream", Head, .8f); _w.Tell("The other arm shoots out of its sleeve of skin. They are one arm."); }
         else if (Mood == KappaMood.Dip && force > 9 && Ticks < 40 || Mood == KappaMood.Fetch || Mood != KappaMood.Dip && _steady == 0 && !open && cost > 3) { _steady = 70; Go(KappaMood.Hurt); }
         // Even empty it does not let itself be butchered. After three good cuts it pulls everything under the shell and crawls.
-        if (Mood == KappaMood.Dry && (_spell += cost) > 24) { _w.Tell("It draws head and arms under the shell and crawls for the water.", 160); Go(KappaMood.Crawl); }
+        if (Mood == KappaMood.Dry && (_spell += cost) > 24) {  Go(KappaMood.Crawl); }
         End(); return cost;
     }
     private void End()
