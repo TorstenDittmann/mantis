@@ -6,6 +6,8 @@ float swell3(vec3 p) {
     for (int i = 0; i < 8; i++) { vec3 o = vec3(i & 1, (i >> 1) & 1, i >> 2), w = mix(1. - f, f, o); r += hash33(mod(c + o, 289.)).x * w.x * w.y * w.z; }
     return r;
 }
+// Where the three big eyes sit on the front, in metres from its middle, and how wide they are. ShoggothFlesh.Stares puts them there with the same numbers.
+vec3 stare(int k, float flow) { vec3 e = k == 0 ? vec3(-.52, .62, .44) : k == 1 ? vec3(.78, .20, .33) : vec3(-.02, -.66, .27); return e + vec3(.13 * sin(flow * .51 + float(k) * 2.), .10 * sin(flow * .37 + float(k) * 4.), 0.); }
 // Metres right, up and ahead of the start of the piece, before it is bent.
 vec3 hull(vec2 way, float a, VertexInput i) {
     float kind = i.data.x, flow = i.data.z; vec4 c = i.instance;
@@ -21,12 +23,18 @@ vec3 hull(vec2 way, float a, VertexInput i) {
     if (kind > .5) { float wide = mix(c.z, c.w, a), z = a * i.data.y; vec3 at = i.origin + vec3(rim * .5, z); return vec3(rim * (wide - .10 * swell3((i.origin + mat3(i.transform) * vec3(rim, z)) * .9 - slip.xyz * .9)), z); }
     // The front: a dome that heaves, and tongues that run ahead of it along the walls.
     float deep = i.data.y, s = sin(min(a, 1.) * 1.5708), z = a < 1. ? deep * cos(a * 1.5708) : -(a - 1.) * 1.6; vec2 flat2 = rim * mix(s, 1. - pow(1. - min(s, 1.), 2.2), .55) * mix(1., c.z, max(a - 1., 0.));
+    // It is wider than its tunnel, and nowhere the same. The rock cuts it off, so that no edge of its own is ever seen.
+    flat2 *= mix(1., 1.16 + .40 * (swell3(vec3(way * 1.7 + 7., i.time * .13 + flow * .2)) - .5), smoothstep(.55, 1., s) * (1. - max(a - 1., 0.)));
     float grow = exp2(fract(flow)); vec3 p = vec3(rim * s, 0.) / grow; float e = smoothstep(0., 1., fract(flow));
     float heave = mix(swell3(p * 1.1 + floor(flow) * 5.3), swell3(p * 2.2 + floor(flow) * 5.3 + 5.3), e), slow = swell3(vec3(rim * s * .55, i.time * .35 + i.data.w * 7.));
     // Light and fire make the middle of it shrink back and boil.
     z -= look.z * (1.1 + .5 * swell3(vec3(rim * s * 1.7, i.time * 3.))) * (1. - s * s) * step(a, 1.);
     float edge = smoothstep(.45, .95, s) * (1. - smoothstep(1., 1.6, a)), low = .5 - .5 * way.y;
-    z += (heave - .45) * 1.7 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 2.2 * (1. - max(a - 1., 0.)); z += edge * bulk.w * (.25 + .75 * low) * smoothstep(.35, .8, swell3(vec3(way * 1.9, flow * .5 + i.time * .2)));
+    z += (heave - .45) * 1.7 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 2.2 * (1. - max(a - 1., 0.)); 
+    // It runs ahead along the floor and the ceiling in thick flaps, and its middle lags behind them.
+    z += edge * bulk.w * (.35 + 2.3 * (.45 + .55 * abs(low * 2. - 1.)) * smoothstep(.34, .72, swell3(vec3(way * 1.9, flow * .4 + i.time * .17))));
+    // Round a big eye the skin is stretched and calm.
+    for (int k = 0; k < 3; k++) { vec3 eye = stare(k, flow); vec2 off = (rim * s - eye.xy) / (eye.z * 1.25); z = mix(z, deep * cos(min(a, 1.) * 1.5708) - look.z * 1.35 * (1. - s * s), exp(-dot(off, off)) * step(a, 1.)); }
     // In a bend the outer side has further to go. It is thrown ahead and piles up on the rock, and the inner side hangs on the corner.
     float lean = dot(rim / bulk.xy * s, c.xy); z += (lean > 0. ? 1.3 * lean + 2.6 * lean * lean : 1.0 * lean) * (1. - max(a - 1., 0.));
     float loose = swell3(vec3(way * 1.4 + 3., i.time * .3 + flow * .4)); return vec3(flat2 * (1. - (.005 + .15 * loose * smoothstep(.98, .5, a)) * s), z);
@@ -48,7 +56,7 @@ void vertex(inout Vertex v, VertexInput i) {
     if (front) high *= 1. - smoothstep(1.7, 2., a) * .3;
     p += n * high;
     // The rock presses the bubbles at the rim flat.
-    if (front) { vec3 at = transpose(m) * (p - i.origin); vec2 on = abs(at.xy) / bulk.xy; float far = pow(pow(on.x, bulk.z) + pow(on.y, bulk.z), 1. / bulk.z), most = .985; if (far > .9) at.xy *= (.9 + (most - .9) * (1. - exp(-(far - .9) / (most - .9)))) / far; p = i.origin + m * at; }
+    if (front) { vec3 at = transpose(m) * (p - i.origin); vec2 on = abs(at.xy) / bulk.xy; float far = pow(pow(on.x, bulk.z) + pow(on.y, bulk.z), 1. / bulk.z), most = 1.36; if (far > 1.1) at.xy *= (1.1 + (most - 1.1) * (1. - exp(-(far - 1.1) / (most - 1.1)))) / far; p = i.origin + m * at; }
     if (i.data.x > 3.5) { p = i.origin + m * hull(way, a, i); n = normalize(p - i.origin); high = 0.; focus = i.origin; }
     v.position = p; v.normal = n; v.color = vec4(focus, high);
 }
