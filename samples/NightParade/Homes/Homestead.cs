@@ -66,7 +66,7 @@ internal sealed class Homestead
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game);
-        canvas.Scene.LiveLight = null; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512;
+        canvas.Scene.LiveLight = null; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas);
         foreach (var home in All)
         {
             float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
