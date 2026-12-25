@@ -16,9 +16,9 @@ internal sealed partial class AssetPrep
             if (!check && options[i] == "--check") check = true;
             else if (!rebuild && options[i] == "--rebuild") rebuild = true;
             else if (target == null && options[i] == "--target" && i + 1 < options.Length &&
-                     options[i + 1] is "universal" or "web" or "desktop")
+                     options[i + 1] is "universal" or "web" or "desktop" or "phone")
                 target = options[++i];
-            else throw new ArgumentException("Expected prepare --project DIR [--target universal|web|desktop] [--check | --rebuild].");
+            else throw new ArgumentException("Expected prepare --project DIR [--target universal|web|desktop|phone] [--check | --rebuild].");
         }
         if (check && rebuild) throw new ArgumentException("--rebuild writes files, so it does not go with --check.");
         return (check, rebuild, target ?? "universal");
@@ -30,13 +30,13 @@ internal sealed partial class AssetPrep
         if (recipe.ValueKind != JsonValueKind.Object) throw Error("Expected a JSON object.");
         if (!recipe.TryGetProperty("targets", out var variants)) return recipe;
         if (variants.ValueKind != JsonValueKind.Object)
-            throw Error("Expected a targets object with web or desktop overrides.");
+            throw Error("Expected a targets object with web, desktop or phone overrides.");
         var effective = JsonObject.Create(recipe)!;
         effective.Remove("targets");
         foreach (var variant in variants.EnumerateObject())
         {
-            if (variant.Name is not ("web" or "desktop") || variant.Value.ValueKind != JsonValueKind.Object)
-                throw Error($"Expected web or desktop settings in targets. Received '{variant.Name}'.");
+            if (variant.Name is not ("web" or "desktop" or "phone") || variant.Value.ValueKind != JsonValueKind.Object)
+                throw Error($"Expected web, desktop or phone settings in targets. Received '{variant.Name}'.");
             foreach (var section in variant.Value.EnumerateObject())
             {
                 bool selected = variant.Name == target;

@@ -1,0 +1,15 @@
+{
+  "surfaces": {
+    "people": { "source": "people.glsl", "vertex": "people-move.glsl" },
+    "cars": { "source": "cars.glsl" },
+    "ground": { "source": "ground.glsl", "textures": { "asphalt": "color", "asphaltdetail": "2d", "paving": "color", "pavingdetail": "2d" } },
+    "stone": { "source": "stone.glsl", "textures": { "granite": "color" } },
+    "city": { "source": "city.glsl", "parameters": { "grime": [0.8, 0.3, 1.0, 1] } },
+    "wall": { "source": "wall.glsl", "textures": { "picture": "color", "relief": "2d" }, "parameters": { "measure": [0.5, 1, 0, 1] } },
+    "plain": { "source": "plain.glsl", "parameters": { "plain": [0, 0.5, 0.5, 0] } },
+    "glass": { "source": "glass.glsl", "textures": { "rooms": "color" } },
+    "signs": { "source": "signs.glsl", "textures": { "sheet": "color" } }
+  },
+  "globals": { "dusk": [0, 0, 0, 0], "bones": "2d" },
+  "license": "Original surface functions for Kerbside and The Metropolis, MIT"
+}

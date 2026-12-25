@@ -71,7 +71,7 @@ internal sealed class CombinedPads(params PadBackend?[] backends) : PadBackend
 
 /// <summary>
 /// Gamepads with a standard layout. Windows reads XInput and HID pads such as PlayStation and Switch controllers, Linux reads evdev (/dev/input/event*, which needs
-/// read access, usually granted to the seat's user) and macOS uses the GameController framework.
+/// read access, usually granted to the seat's user) and macOS and iOS use the GameController framework. An Android app reports its controllers through <see cref="Phone"/>.
 /// Initialize, then poll <see cref="EventQueue"/>: each pad reports <see cref="EventKind.PadAdded"/> and sends
 /// button and axis events once opened. Virtual pads work without hardware, for tests.
 /// </summary>
@@ -110,7 +110,7 @@ public static class Gamepads
             try
             {
                 _backend = backend ?? (OperatingSystem.IsWindows() ? new CombinedPads(Windows.XInputPads.TryCreate(), new Windows.HidPads()) :
-                    OperatingSystem.IsMacOS() ? new MacOS.GameControllerPads() :
+                    OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? new MacOS.GameControllerPads() :
                     OperatingSystem.IsLinux() ? new Linux.EvdevPads() : null);
             }
             catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or PlatformNotSupportedException)

@@ -215,7 +215,7 @@ internal static class Skeleton
                 }
                 if (most.LengthSquared() < 1e-6f) break; moved += most * .9f; if (moved.Length() > .30f) moved *= .30f / moved.Length();
             }
-            if (last.Length > 3) { var change = moved - kept; if (change.Length() > .05f) moved = kept + change * (.05f / change.Length()); last[3] = moved; }
+            if (last.Length > 3) { var change = moved - kept; if (change.Length() > .08f) moved = kept + change * (.08f / change.Length()); last[3] = moved; }
             grip += moved;
         }
         Sword(turn, at, local, Rig.ClavR, grip, ref sword, false, pose.ElbowR, -1, last.Length > 0 ? last[..1] : default, ref rolls.X);

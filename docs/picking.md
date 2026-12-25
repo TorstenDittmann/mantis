@@ -53,7 +53,7 @@ Each layer has one `decision`.
 | `blended` | A transparent pass in front of the visible surface. |
 | `occluded` | Behind the visible surface. |
 | `covered` | A world surface under an overlay. |
-| `backFace` | A single-sided textured glTF surface seen from behind. Mirrored instances flip the front face as the shader does. |
+| `backFace` | A single-sided textured glTF surface seen from behind, or the side that a [surface shader](surface-shaders.md) leaves out. Mirrored instances flip the front face as the shader does. |
 | `alphaMask` | A masked texel below the material cutoff. |
 | `alphaDiscard` | A basic-shader texel below 1% alpha. |
 | `shadowOnly` | Geometry drawn only into shadow maps. |

@@ -253,7 +253,7 @@ public sealed class LoopHost : IDisposable
         if (options.CapturePath != null)
         {
             string path = Path.GetFullPath(options.CapturePath);
-            if (Path.Exists(path) || Path.Exists(path + ".json")) throw new ArgumentException("Choose a new PNG path for --capture.");
+            RequireNewPicture(path);
         }
         try
         {
@@ -304,9 +304,16 @@ public sealed class LoopHost : IDisposable
     public void Capture(string path)
     {
         path = Path.GetFullPath(path);
-        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || Path.Exists(path) || Path.Exists(path + ".json"))
-            throw new ArgumentException("Choose a new PNG path.");
+        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Expected a path that ends in .png.");
+        RequireNewPicture(path);
         _capture = path;
+    }
+
+    // Name the file in the way. After a picture is deleted, its receipt is easily overlooked.
+    private static void RequireNewPicture(string path)
+    {
+        foreach (string file in new[] { path, path + ".json" })
+            if (Path.Exists(file)) throw new ArgumentException($"Choose a new PNG path. {Path.GetFileName(file)} already exists.");
     }
 
     /// <summary>

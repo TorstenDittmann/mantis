@@ -8,6 +8,11 @@ struct Face {
     shape: vec4f,
     // Cosine and sine of the environment's rotation.
     turn: vec4f,
+    // For the mirror of a floor, the way from its eye to one unit of depth: in the middle of the picture, for one step
+    // right and for one up. Then the steepest rise of these ways, the height of the floor above the eye and 1.
+    ahead: vec4f,
+    right: vec4f,
+    up: vec4f,
 }
 @group(2) @binding(0) var color: texture_2d<f32>;
 @group(2) @binding(2) var depth: texture_2d<f32>;
@@ -56,8 +61,10 @@ fn sky(d: vec3f) -> vec3f {
 fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     let size = face.shape.y;
     let at = vec2f(pixel.x - face.shape.x * size, pixel.y);
-    let source = vec2i(i32(size) - 1 - i32(at.x), i32(at.y));
+    let mirror = face.up.w > 0.5;
+    let source = select(vec2i(i32(size) - 1 - i32(at.x), i32(at.y)), vec2i(i32(at.x), i32(size) - 1 - i32(at.y)), mirror);
     let st = 2.0 * at / size - 1.0;
+    let way = face.ahead.xyz + st.x * face.right.xyz + st.y * face.up.xyz;
     let drawn = textureLoad(color, source, 0);
     var light = max(drawn.rgb, vec3f(0.0));
     if (face.light.y < 0.5) {
@@ -65,13 +72,15 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     }
     light /= max(face.light.x, 1e-6);
     let covered = clamp(drawn.a, 0.0, 1.0);
-    if (covered < 1.0) { light += (1.0 - covered) * sky(direction(u32(face.shape.x), st)); }
+    if (covered < 1.0) { light += (1.0 - covered) * sky(select(direction(u32(face.shape.x), st), way, mirror)); }
     // The camera's depth runs from 1 at the near plane to 0 at the far one.
     let d = textureLoad(depth, source, 0).x;
     let near = face.light.z;
     let far = face.light.w;
     var inverse = 0.0;
     if (d > 0.0) { inverse = (near + d * (far - near)) / (near * far * sqrt(1.0 + dot(st, st))); }
+    // The near plane of a mirror is the floor. Alpha is one over the depth in the camera.
+    if (mirror && d > 0.0) { inverse = max(way.y - (1.0 - d) * face.ahead.w, 1e-5) / face.right.w; }
     // A lamp or the sun on one texel would turn into a disk in the blurred pictures.
     return vec4f(min(light, vec3f(1000.0)), inverse);
 }
