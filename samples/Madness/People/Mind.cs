@@ -153,7 +153,7 @@ internal sealed partial class Person
         // Some acts hold him where he is: he is out of his mind, or a chapter needs him there.
         if (Doing is "frozen" or "shine" or "cover" or "sit" or "lie" or "row" or "overboard" or "dissect" || Doing?.StartsWith("lake-") == true) return false;
         // Who runs for his life with the player does not stop to shoot.
-        if (world.Role is Flee && (Way.Count > 0 || Whom != null)) return false;
+        if (world.Role is Flee && (Way.Count > 0 || Whom != null || Doing is "hurt" or "kneel")) return false;
         if (Ally is { } ally)
         {
             // What a chapter told him goes first as long as nothing is close.

@@ -250,6 +250,9 @@ internal sealed class Body
     }
     /// <summary>A hand after <see cref="Solve"/>, in the space of the rig: what he holds goes there. Its +X is where a barrel points, +Y is up from the fist.</summary>
     public Matrix4x4 Hand(bool right = true) => _world[right ? HandR : HandL];
+    /// <summary>His upper arm from the shoulder to the elbow.</summary>
+    public (Vector3 Shoulder, Vector3 Elbow) Arm(bool right) => (_world[right ? TakeR.Upper : TakeL.Upper].Translation, _world[right ? TakeR.Lower : TakeL.Lower].Translation);
+    private static readonly (int Upper, int Lower) TakeR = (Wardrobe.Bone("upperarm_r"), Wardrobe.Bone("lowerarm_r")), TakeL = (Wardrobe.Bone("upperarm_l"), Wardrobe.Bone("lowerarm_l"));
     public Matrix4x4 Crown => _world[Head];
 
     /// <summary>Every bone in the world, as he is now.</summary>
