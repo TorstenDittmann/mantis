@@ -8,7 +8,7 @@ namespace MantisProject.Blade;
 /// <summary>Your arms and the sword between them, as you see them. The sword is where the rules have it, and everything here that moves it more rests while it cuts.</summary>
 internal static class Arms
 {
-    private static readonly Limbs Limbs = new();
+    private static readonly Limbs Limbs = new(); private static (float Wet, float At) _soaked;
     private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(6.5f, 4.8f, 2.6f)));
 
     public static void Draw(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
@@ -33,6 +33,9 @@ internal static class Arms
         if (h.Act == Act.Draw && h.Heavy) c = c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 71), MathF.Sin(time * 83), 0) * .0014f };
         Limbs.Twist = Math.Clamp((.10f - c.Hilt.X) * 1.15f, -.45f, .55f); float lift = Math.Clamp((c.Hilt.Y + .06f) / .28f, 0, 1); Limbs.Shoulders = new(0, -.235f + .003f * breath + .10f * lift, .10f - .05f * MathF.Max(0, c.Hilt.Z - .5f) - .10f * lift);
         Limbs.Wring = h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
+        Limbs.Time = time;
+        // Who went under is wet to the shoulders, and hemp needs a minute and a half to dry.
+        float since_ = time - _soaked.At; if (since_ is < 0 or > 1) since_ = 0; _soaked = (MathF.Max(0, h.Wet > .5f && h.Act is Act.Down or Act.Held or Act.Thrown ? 1 : _soaked.Wet - since_ / 90), time); Limbs.Wet = _soaked.Wet;
         Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
         // Somebody who reads has both hands on the scroll.
@@ -45,6 +48,8 @@ internal static class Arms
             // The sword goes home, or comes from there.
             if (t >= 1) t = MathF.Max(0, 2 - (h.Bow.Change + blend) / (Bow.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        // Who sits at a meal has other things in the hands.
+        if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;

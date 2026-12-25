@@ -164,7 +164,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         Falls++; _down = 1;
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
-        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" && Chapter != Chapter.Free ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
+        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
 
     // ---------------------------------------------------------------- one tick
@@ -228,6 +228,9 @@ public sealed partial class ProjectGame : MenuGame
     /// <summary>Says it only the first time. After that the eyes know it.</summary>
     internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
 
+    /// <summary>From here on it is silent: no text stands on the picture any more, not even one that somebody is still reading.</summary>
+    internal void Hush() => (LineTicks, VoiceTicks, Silent) = (0, 0, Tick);
+    internal long Silent { get; private set; } = -1;
     internal void Speak(string text, int ticks) => (Voice, VoiceTicks) = (text, ticks);
     internal void Quake(Vector3 at, float strength) => Shaking.AddAt(Hard, at, Hunter.Eyes, 14, MathF.Min(1, strength * .8f));
 

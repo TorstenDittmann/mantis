@@ -31,12 +31,12 @@ internal sealed class Otama : Hunt
 
     internal sealed class Now
     {
-        public LongNeck? Neck; public readonly LongNeckPicture Picture = new(); public Goes Goes; public int At, Ticks, Glared, Seen, Knocks, Met = -1; public bool Shut, Waits; public Wake.Guest? She, Head; public int Said, Choice = -1, Since;
+        public LongNeck? Neck; public readonly LongNeckPicture Picture = new(); public Goes Goes; public int At, Ticks, Glared, Seen, Knocks, Met = -1; public bool Shut, Waits; public Wake.Guest? She, Head; public Meal? Meal; public int Said, Choice = -1, Since;
         public int Plan = -1, Pick = -1, Wait, Stuck, Aside; public Vector3 Was;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); }
+    public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w).Meal is { } meal) meal.Up(w); Games.Remove(w); }
     /// <summary>The town sleeps: from late in the evening only one window has light.</summary>
     public static bool Sleeps(ProjectGame w) => (w.Running is Otama || w.Fact("rest.otama") != "") && w.Hour is (> 22.4f or < 4.6f);
 
@@ -81,7 +81,7 @@ internal sealed class Otama : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.She?.Tick(); n.Head?.Tick(); bool gone = n.Neck == null || n.Goes is Goes.In or Goes.Done; w.Facts[Leaf] = gone ? "" : n.Shut ? "pinched" : "ajar"; if (gone) return; var neck = n.Neck!; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
+        var n = Of(w); if (n is { She: { } brings, Meal: { } meal }) meal.Tick(w, brings); n.She?.Tick(); n.Head?.Tick(); bool gone = n.Neck == null || n.Goes is Goes.In or Goes.Done; w.Facts[Leaf] = gone ? n.Meal?.Open == true ? "open" : "" : n.Shut ? "pinched" : "ajar"; if (gone) return; var neck = n.Neck!; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
         var eyes = h.Eyes; var to = eyes - neck.Head; float far = Length(to); bool before = Dot(neck.Ahead, Unit(to)) > .25f;
         // One sees whose face it is only from the front, and only close by.
         if (n.Goes != Goes.Pass && far < 7 && before && Dot(h.Sight, Scale(Unit(to), -1)) > .92f) { if (++n.Seen == 50 && w.Fact("otama.face") == "") { w.Facts["otama.face"] = "1"; w.Tell("You know this face. This morning it asked whether you had eaten.", 260); } }
@@ -135,13 +135,14 @@ internal sealed class Otama : Hunt
         if (w.Hour is > 18 or < 4 && w.Fact("hunt.night") == "" && w.Fact("hunt.mill") is ("killed" or "bound" or "settled")) { w.Rest("morning"); yield break; }
         var n = Of(w); bool sat = false; n.Waits = false; if (w.Hour is > 6 and < 18) sat = true;
         yield return () => sat || n.Waits || w.Hour is > 6.4f and < 18; if (!sat && n.Waits) { w.Hour = 7.4f; w.Cue("wood", Gap, .8f); }
-        var she = n.She = new("otama", 0, 0, false); she.Feet = she.Before = Ground.On(Town.Tea); she.Ahead = Out; var head = n.Head = new("tadasuke", 0, 0, false); head.Feet = head.Before = Counter; head.Ahead = Unit(Flat(Momiji.On(0, 1.5f) - head.Feet));
-        yield return () => { she.Look = w.Hunter.Feet; if (Far(she.Feet, w.Hunter.Feet) < 5 && MathF.Abs(she.Feet.Y - w.Hunter.Feet.Y) < 1.2f && n.Said == 0) { n.Said = 1; w.Speak(Hello(w), 330); } if (Far(head.Feet, w.Hunter.Feet) < 6) head.Look = w.Hunter.Feet; return n.Choice >= 0; };
+        var she = n.She = new("otama", 0, 0, false); she.Feet = she.Before = Ground.On(Town.Tea); she.Ahead = Out; n.Meal = new(); var head = n.Head = new("tadasuke", 0, 0, false); head.Feet = head.Before = Counter; head.Ahead = Unit(Flat(Momiji.On(0, 1.5f) - head.Feet));
+        yield return () => { if (n.Meal.Now == Meal.Does.Stands) she.Look = w.Hunter.Feet; if (Far(she.Feet, w.Hunter.Feet) < 5 && MathF.Abs(she.Feet.Y - w.Hunter.Feet.Y) < 1.2f && n.Said == 0) { n.Said = 1; w.Speak(Hello(w), 330); } if (Far(head.Feet, w.Hunter.Feet) < 6) head.Look = w.Hunter.Feet; return n.Choice >= 0; };
         string end = n.Choice switch { 0 => "told", 1 => "quiet", 2 => "named", _ => "wind" }; int t = 0;
-        if (end == "told") { w.Speak("“No,” she says. She looks at the cloth for a long time.", 300); yield return () => { she.Look = she.Feet + Scale(Out, -1); return ++t > 330; }; she.Look = w.Hunter.Feet; w.Speak("“Is that why I know about the headman?”", 320); }
+        // Whoever says it hears a cup break, and nothing else for a while.
+        if (end == "told") { n.Meal.Break(w); yield return () => { she.Look = Meal.Fell - new Vector3(0, .3f, 0); return ++t > 330; }; she.Look = w.Hunter.Feet; w.Speak("“Is that why I know about the headman?”", 320); }
         else if (end == "quiet") w.Speak("“You look at me as if I had something on my face.”", 300);
         else { bool her = end == "named"; Town.Pay(w, 30); w.Speak(her ? "“Otama,” he reads. “She knows a great deal, that woman.”" : "“The wind,” he reads, and pays. The wind cannot complain.", 340); }
-        w.Facts["otama"] = end; t = 0; yield return () => ++t > 260; if (end is "told" or "quiet") w.Friends++; w.Finish(Verdict.None);
+        w.Facts["otama"] = end; t = 0; yield return () => { if (++t == 230) n.Meal.End(); return t > 260 && n.Meal.Over || t > 2400; }; if (end is "told" or "quiet") w.Friends++; w.Finish(Verdict.None);
     }
     private static string Hello(ProjectGame w) => w.Fact("otama.night") switch
     {
@@ -162,9 +163,14 @@ internal sealed class Otama : Hunt
             else if (n.Shut) yield return new("otama.open", Gap - new Vector3(0, .35f, 0), "Slide it open a hand wide", g => { var m = Of(g); m.Shut = false; if (m.Goes == Goes.Knock) m.Goes = Goes.Home; g.Cue("wood", Gap, .7f); }) { Reach = 2.4f };
         }
         if (step == "morning" && n.She == null && !n.Waits) yield return new("otama.dawn", Bench, "Sit here until it gets light", g => Of(g).Waits = true) { Reach = 2.6f };
-        if (step != "morning" || n.She is not { } she || n.Choice >= 0) yield break; var at = she.Feet; var door = Counter;
-        if (Knows(w)) yield return new("otama.tell", at + new Vector3(0, 1.62f, 0), "Tell her what you saw", g => Of(g).Choice = 0) { Reach = 2.8f };
-        if (n.Said > 0) yield return new("otama.quiet", at + new Vector3(0, 1.10f, 0), "Drink your tea and say nothing", g => Of(g).Choice = 1) { Reach = 2.8f };
+        if (step != "morning" || n.She is not { } she || n.Choice >= 0) yield break; var at = she.Feet; var door = Counter; foreach (var h in n.Said > 0 && n.Meal != null ? n.Meal.Handles(w) : []) yield return h;
+        if (n.Meal is { Sat: true } or { Now: > Meal.Does.Stands })
+        {
+            if (n.Meal.Ends is not { } ends) yield break; if (Knows(w)) yield return new("otama.tell", ends.Tell, "Tell her what you saw", g => Of(g).Choice = 0) { Reach = 2.8f };
+            if (n.Meal.Eaten || !n.Meal.Sat) yield return new("otama.quiet", ends.Quiet, "Drink your tea and say nothing", g => Of(g).Choice = 1) { Reach = 2.8f }; if (n.Meal.Sat) yield break;
+        }
+        bool stands = n.Meal is not { Now: > Meal.Does.Stands }; if (stands && Knows(w)) yield return new("otama.tell", at + new Vector3(0, 1.62f, 0), "Tell her what you saw", g => Of(g).Choice = 0) { Reach = 2.8f };
+        if (stands && n.Said > 0) yield return new("otama.quiet", at + new Vector3(0, 1.10f, 0), "Drink your tea and say nothing", g => Of(g).Choice = 1) { Reach = 2.8f };
         if (Knows(w)) yield return new("otama.name", door + new Vector3(0, 1.62f, 0), "Write on the strip: “Otama”", g => Of(g).Choice = 2) { Reach = 2.8f };
         yield return new("otama.wind", door + new Vector3(0, 1.10f, 0), "Write on the strip: “The wind”", g => Of(g).Choice = 3) { Reach = 2.8f };
     }
@@ -173,7 +179,7 @@ internal sealed class Otama : Hunt
 
     public override void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w); if (n.She is { } she) WakePicture.Body(canvas, she, w); if (n.Head is { } head) WakePicture.Body(canvas, head, w); if (n.Neck is not { } neck) return;
+        var n = Of(w); if (n.She is { } she) { WakePicture.Body(canvas, she, w); n.Meal?.Draw(w, canvas, she); } if (n.Head is { } head) WakePicture.Body(canvas, head, w); if (n.Neck is not { } neck) return;
         // The lamp behind the headman's paper lights what stands before it.
         Counting(canvas); if (Sleeps(w)) canvas.Lights.Add(LocalLight.Point(Momiji.On(-14.05f, -.35f, 1.35f), new Vector3(1, .60f, .28f) * .10f * (1 + .04f * MathF.Sin(canvas.Time * 9)), 4.5f, true) with { Falloff = 1.4f });
         if (n.Goes is Goes.In or Goes.Done) return; n.Picture.Draw(canvas, neck, .30f); LongNeckShow.Head(canvas, n.Picture.Top, true, n.Goes == Goes.Look);
@@ -216,6 +222,8 @@ internal sealed class Otama : Hunt
         }
         if (n.She == null) return n.Waits ? default : Go("otama.dawn", Bench, 13.4f); if (n.Choice >= 0) return default; int pick = !Knows(w) ? n.Pick % 2 == 0 ? 1 : 3 : n.Pick;
         var she = n.She.Feet; if (n.Said == 0) return Go("otama.quiet", she + new Vector3(0, 1.1f, 0), 15);
+        // Who does not go to the headman sits down first.
+        if (pick < 2 && n.Meal is { } meal) { if (meal.Next(n.Pick + (int)(n.Met & 1)) is { } next) return next.Id == "meal.sit" ? Go(next.Id, next.At, 13) : Look(next.At, next.Id != "" && w.Offer?.Id == next.Id && n.Wait == 0 ? Press(Interact) : default); if (meal.Ends is { } ends) return Look(pick == 0 ? ends.Tell : ends.Quiet, w.Offer?.Id == (pick == 0 ? "otama.tell" : "otama.quiet") && n.Wait == 0 ? Press(Interact) : default); if (meal.Sat) return default; }
         return pick switch { 0 => Go("otama.tell", she + new Vector3(0, 1.62f, 0), 15), 1 => Go("otama.quiet", she + new Vector3(0, 1.10f, 0), 15), 2 => Go("otama.name", Counter + new Vector3(0, 1.62f, 0), Beside(Counter)), _ => Go("otama.wind", Counter + new Vector3(0, 1.10f, 0), Beside(Counter)) };
     }
 }

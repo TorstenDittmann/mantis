@@ -13,7 +13,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal static class WayBack
 {
-    private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home; public Kawauso? Lead; }
+    private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home; public Kawauso? Lead; public int Leg, Point, Lost, Wait; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
@@ -38,10 +38,11 @@ internal static class WayBack
         else if (n.Set && !n.Home && !Sees(n.At))
         {
             if (w.Fact("sandals") == "back") n.Home = Far(n.At, h.Feet) > 7;
-            else if (n.Stand + 1 < Stands.Length && you < Stands[n.Stand].S - 5) { Put(n.Stand + 1); w.Cue("wood", n.At, .35f); }
+            else if (n.Stand + 1 < Stands.Length && you < Stands[n.Stand].S - 5 && Yokai.Walker.On(h.Feet).Off < 6) { Put(n.Stand + 1); w.Cue("wood", n.At, .35f); }
         }
         if (n.Lead == null && w.Fact("otter") is "fed" or "even" && w.Fact("otter.led") == "" && you is < 150 and > 60 && w.Rival == null) { n.Lead = new(); n.Lead.Light(Yokai.Walker.At(you - 11), h.Feet); w.Cue("brush", n.Lead.Feet, .5f); }
         if (n.Lead is not { } lead) return;
+        if (lead.Now == Kawauso.Does.Leads && n.Leg < 4 && Aside(w, n, lead, you)) return;
         if (lead.Now == Kawauso.Does.Leads)
         {
             // It goes ahead, and it does not go past that one alone.
@@ -51,6 +52,36 @@ internal static class WayBack
         }
         else lead.Tick(w, false);
     }
+
+    /// <summary>
+    /// Before the second place where that one stands it leaves the road, and goes over the dike to the bed. It waits for whoever follows. Who stays on the road has it back
+    /// there before long. What it does at the bed depends on what became of the one who tended it.
+    /// </summary>
+    private static bool Aside(ProjectGame w, Now n, Kawauso lead, float you)
+    {
+        var way = Bed.Way.Value; var h = w.Hunter; float far = Far(lead.Feet, h.Feet); void Leg(int to) => (n.Leg, n.Lost, n.Wait) = (to, 0, 0);
+        switch (n.Leg)
+        {
+            case 0: if (Yokai.Walker.On(lead.Feet).S > 105.5f) return false; Leg(1); n.Point = 1; return true;
+            case 1:
+                // Gone on along the road, or standing there: it gives up and comes after.
+                bool stays = Yokai.Walker.On(h.Feet) is { Off: < 5 } on && (on.S < 97 || far > 13); n.Lost = stays ? n.Lost + 1 : 0; if (n.Lost > 420 || stays && you < 88) { Leg(3); n.Point = Math.Min(n.Point, way.Length - 1); return true; }
+                if (Far(lead.Feet, way[n.Point]) < .5f && ++n.Point >= way.Length) { Leg(2); w.Facts["otter.bed"] = "1"; return true; }
+                lead.Lead(w, far > 8.5f ? null : way[n.Point], Mix(3.4f, 2.1f, Math.Clamp((far - 3) / 4, 0, 1))); return true;
+            case 2:
+                bool near = Far(h.Feet, way[^1]) < 6; if (near || n.Wait > 0) n.Wait++; else if (++n.Lost > 1200) { Leg(3); n.Point = way.Length - 1; return true; }
+                string end = w.Fact("hunt.mill"); lead.Stand(n.Wait < 90 ? Bed.At.Value : h.Feet); lead.Bow = end == "bound" ? Easing.Smooth(Math.Clamp(Math.Min(n.Wait - 130, 330 - n.Wait) / 45f, 0, 1)) : 0;
+                if (end == "killed") { if (n.Wait == 210) { lead.Dark = true; w.Cue("breath", lead.Feet, .25f); } if (n.Wait == 250) { w.Facts["otter.led"] = "dark"; n.Leg = 9; lead.Go(w); } return true; }
+                if (n.Wait > 380) { Leg(3); n.Point = way.Length - 1; } return true;
+            case 3:
+                if (Far(lead.Feet, way[n.Point]) < .5f && --n.Point < 0) { Leg(4); return false; }
+                lead.Lead(w, far > 9 && Far(h.Feet, way[0]) > 14 ? null : way[Math.Max(0, n.Point)], far > 12 ? 5 : Mix(3.4f, 2.1f, Math.Clamp((far - 3) / 4, 0, 1))); return true;
+        }
+        return false;
+    }
+    /// <summary>Where somebody goes who follows the light, while it is off the road.</summary>
+    public static Vector3? Follow(ProjectGame w) => Dark(w) && Of(w) is { Leg: > 0 and < 4, Lead: { Shows: true } l } && Far(l.Feet, w.Hunter.Feet) > 2.6f ? l.Feet : null;
+    public static bool Shown(ProjectGame w) => Dark(w) && Of(w) is { Leg: 2, Wait: > 0 };
 
     /// <summary>What a curious player still has to do on the way back.</summary>
     public static (string Id, Vector3 Stand, Vector3 Look)? Next(ProjectGame w, bool gives)
@@ -63,14 +94,15 @@ internal static class WayBack
     /// <summary>For pictures: somebody who walks home along the road and looks at who stands there.</summary>
     public static Mantis.Game.PlayerCommand Guide(ProjectGame w)
     {
-        var h = w.Hunter; var on = Yokai.Walker.On(h.Feet); if (Crow(w) is { } c && Far(c.At, h.Feet) < 9 && Dot(Unit(Flat(c.At - h.Feet)), Unit(Flat(Yokai.Walker.At(on.S - 2) - h.Feet))) > .3f) return Turned(c.At + new Vector3(0, 1.1f, 0), .75);
+        var h = w.Hunter; var on = Yokai.Walker.On(h.Feet); if (Shown(w)) return Turned(Bed.At.Value + new Vector3(0, .35f, 0), Far(h.Feet, Bed.At.Value) > 3 ? .5 : 0); if (Follow(w) is { } light) return Turned(light + new Vector3(0, .9f, 0), Far(light, h.Feet) > 4 ? 1 : 0); if (on.Off > 4) return Turned(Yokai.Walker.At(on.S) + new Vector3(0, 1, 0), 1);
+        if (Crow(w) is { } c && Far(c.At, h.Feet) < 9 && Dot(Unit(Flat(c.At - h.Feet)), Unit(Flat(Yokai.Walker.At(on.S - 2) - h.Feet))) > .3f) return Turned(c.At + new Vector3(0, 1.1f, 0), .75);
         return on.S > 14 ? Turned(Yokai.Walker.At(on.S - 5) + new Vector3(0, 1.2f, 0), 1) : default;
         Mantis.Game.PlayerCommand Turned(Vector3 at, double go) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return new(MoveY: go < 1 && Far(at with { Y = 0 }, h.Feet with { Y = 0 }) < 2.6f ? .4 : go, LookX: -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .08, -.05, .05), LookY: Math.Clamp((pitch - h.Pitch) * .08, -.05, .05)); }
     }
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (!Dark(w)) return; Of(w).Lead?.Draw(canvas);
+        if (w.Chapter == Chapter.Free) Bed.Draw(canvas); if (!Dark(w)) return; Of(w).Lead?.Draw(canvas);
         // It has put its light down where the houses begin.
         if (w.Fact("otter.led") is { Length: > 3 } at) { var p = at.Split(','); Kawauso.Lamp(canvas, Ground.On(new(float.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), 0, float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture))) + new Vector3(0, .110f, 0)); }
     }
