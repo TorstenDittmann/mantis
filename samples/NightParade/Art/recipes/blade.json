@@ -19,6 +19,7 @@
   "surfaces": {
     "blade_skin": {"source": "blade/arm.glsl", "defines": ["SKIN"], "textures": {"weave": "color", "relief": "2d"}},
     "blade_cloth": {"source": "blade/arm.glsl", "defines": ["CLOTH"], "textures": {"weave": "color", "relief": "2d"}},
+    "blade_coat": {"source": "blade/arm.glsl", "defines": ["CLOTH", "COAT"], "textures": {"weave": "color", "relief": "2d"}},
     "blade_cord": {"source": "blade/arm.glsl", "defines": ["CORD"]},
     "blade_beads": {"source": "blade/arm.glsl", "defines": ["BEADS"]},
     "blade_iron": {"source": "blade/arm.glsl", "defines": ["IRON"]},
