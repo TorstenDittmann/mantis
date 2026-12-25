@@ -21,6 +21,10 @@ internal sealed class HandLamp(ProjectGame game)
     public int Held { get; private set; } public int Burns { get; private set; }
     /// <summary>Something else is in it. Then the keys do nothing but throw.</summary>
     public bool Taken;
+    /// <summary>Ticks since the arm began to swing it, or 0, and how long after the last change it is.</summary>
+    public int Winds { get; private set; } public int Since => _since;
+    /// <summary>When a throw leaves the hand.</summary>
+    public const int Leaves = 11;
     private Vector3 _go; private int _since; private bool _made;
 
     public bool Yours => Where is LampAt.Hip or LampAt.Hand;
@@ -29,7 +33,7 @@ internal sealed class HandLamp(ProjectGame game)
     private bool Hour() => game.Hour is > 6 and < 18.2f;
     public Vector3 Flame => At - new Vector3(0, .35f, 0);
 
-    public void Reset() { (Where, Lit, Taken, Held, Burns, _go, _made) = (LampAt.Hip, true, false, 0, 0, default, false); }
+    public void Reset() { (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (LampAt.Hip, true, false, 0, 0, 0, default, false); }
     /// <summary>It stands somewhere and burns, as the bearers dropped it.</summary>
     public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, .42f, 0); _made = true; }
     public void Take() { if (Yours) return; Where = LampAt.Hip; _made = false; _since = 0; game.Cue("wood", game.Hunter.Feet, .4f); }
@@ -41,19 +45,22 @@ internal sealed class HandLamp(ProjectGame game)
         if (game.Chapter == Chapter.Litter || h.Act is Act.Down) return input;
         if (Yours && !(game.Chapter == Chapter.Den && game.Carried > 0))
         {
-            bool down = (input.Held & Key) != 0 && h.Act is Act.Ready or Act.Recover; int was = Held; Held = down ? Held + 1 : 0;
+            bool down = ((input.Held & Key) != 0 || Winds > 0) && h.Act is Act.Ready or Act.Recover; int was = Held; Held = down ? Held + 1 : 0;
             if (!down && was is > 0 and <= 12 && !Taken) { Lit = !Lit; game.Cue(Lit ? "paper" : "breath", h.Eyes, .6f); }
             Where = Held > 12 ? LampAt.Hand : LampAt.Hip;
+            if (Where != LampAt.Hand) Winds = 0;
             if (Where == LampAt.Hand)
             {
-                if ((input.Pressed & PlayerButtons.Fire) != 0) { Where = LampAt.Thrown; _since = 0; Held = 0; _go = Scale(h.Sight, 9.5f / 60) + new Vector3(0, 2.4f / 60, 0); game.Cue("cut", h.Eyes, .5f); }
-                else if ((input.Pressed & PlayerButtons.Interact) != 0) { Leave(Ground.On(h.Feet + Scale(h.Ahead, .7f))); Held = 0; _since = 0; game.Cue("wood", At, .5f); }
+                if (Winds > 0) Winds++; else if ((input.Pressed & PlayerButtons.Fire) != 0) Winds = 1;
+                // The arm swings back first. It flies where you look when it leaves the hand.
+                if (Winds >= Leaves) { Where = LampAt.Thrown; _since = 0; Held = Winds = 0; _go = Scale(h.Sight, 9.5f / 60) + new Vector3(0, 2.4f / 60, 0); game.Cue("cut", h.Eyes, .5f); }
+                else if (Winds == 0 && (input.Pressed & PlayerButtons.Interact) != 0) { Leave(Ground.On(h.Feet + Scale(h.Ahead, .7f))); Held = 0; _since = 0; game.Cue("wood", At, .5f); }
                 const PlayerButtons busy = PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Interact | Key; input = input with { Held = input.Held & ~busy, Pressed = input.Pressed & ~busy };
             }
         }
         // Left behind, it does not stay lost.
         if (Where == LampAt.Ground && !Taken && game.Chapter != Chapter.Clearing && Far(At, h.Feet) > 34 && game.Dog.Mood != Dogs.Away) { Take(); game.Tell("The dog has brought your lantern. Its handle is wet."); }
-        if (Yours) { var to = Rest(); At = _made ? Mix(At, to, Where == LampAt.Hand ? .30f : .45f) : to; if (!_made) Before = At; _made = true; }
+        if (Yours) { var to = Rest(); At = _made ? Mix(At, to, Winds > 6 ? .62f : Where == LampAt.Hand ? .30f : .45f) : to; if (!_made) Before = At; _made = true; }
         else if (Where == LampAt.Thrown) Fall();
         return input;
     }
@@ -61,7 +68,7 @@ internal sealed class HandLamp(ProjectGame game)
     // At the left hip, or in the left hand, high enough to shine over your own arm.
     private Vector3 Rest()
     {
-        var h = game.Hunter; var left = Scale(Right(h.Ahead), -1); return Where == LampAt.Hand ? h.Eyes + Scale(h.Sight, .70f) + Scale(left, .40f) + new Vector3(0, .20f, 0) : h.Feet + Scale(left, .42f) - Scale(h.Ahead, .16f) + new Vector3(0, .95f - (h.Crouched ? .25f : 0), 0);
+        var h = game.Hunter; var left = Scale(Right(h.Ahead), -1); float back = Winds == 0 ? 0 : Winds <= 6 ? 1 : -.55f; return Where == LampAt.Hand ? h.Eyes + Scale(h.Sight, .62f - .34f * back) + Scale(left, .30f + .10f * back) + new Vector3(0, .02f + .10f * back, 0) : h.Feet + Scale(left, .42f) - Scale(h.Ahead, .16f) + new Vector3(0, .95f - (h.Crouched ? .25f : 0), 0);
     }
 
     private void Fall()
