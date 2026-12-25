@@ -44,8 +44,9 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(1., .55 + .9 * wide, upon.w); rough = clamp(rough + .16 * (wide - .5) * upon.w, 0., 1.);
 
     // How sharply the shape bends here. Hands and wind take the edge first.
-    vec3 nx = dFdx(n), ny = dFdy(n); float edge = clamp((dot(nx, px) + dot(ny, py)) / max(dot(px, px) + dot(py, py), 1e-9) * .010, 0., 1.);
-    float worn = state.y * smoothstep(.25, .75, edge + .45 * (high - .5) + .35 * (cloud(at.xz * 7. + at.y * 5.) - .5)) * step(.02, edge + state.y - .6);
+    vec3 nx = dFdx(n), ny = dFdy(n); // An edge that turns within a pixel or two would only be a dashed line that flickers, so it loses its shine and its snow in time.
+    float calm = 1. - smoothstep(.12, .42, max(length(nx), length(ny))); float edge = clamp((dot(nx, px) + dot(ny, py)) / max(dot(px, px) + dot(py, py), 1e-9) * .010, 0., 1.);
+    float worn = state.y * smoothstep(.25, .75, edge + .45 * (high - .5) + .35 * (cloud(at.xz * 7. + at.y * 5.) - .5)) * step(.02, edge + state.y - .6) * calm;
     color = mix(color, color * 1.55 + .02, worn); rough = mix(rough, upon.z > .5 ? .30 : rough * .85, worn);
     // Dirt and soot sit where nobody wipes.
     float dirt = state.x * clamp(1.25 * (1. - hollow) + .55 * smoothstep(.45, .8, cloud(at.xz * 2.3 + at.y * 3. + 40.)), 0., 1.);
@@ -54,11 +55,11 @@ void surface(inout Surface s, SurfaceInput i) {
     // Water darkens what drinks it and upon on top as a film.
     float film = state.w * smoothstep(.15, .6, state.w + .5 * (wide - .5) + .35 * (1. - high)); color *= 1. - .5 * film * (1. - metal); rough = mix(rough, .07 + .12 * high, film * .92); bend *= 1. - .6 * film * (1. - high);
     // Frost begins on edges and in hollows and grows in ferns.
-    float fern = cloud(at.xz * 13. + at.y * 9.) * .6 + .4 * cloud(at.xz * 41. + at.y * 23.), frost = state.z * smoothstep(.95 - .65 * state.z, 1.20 - .65 * state.z, fern + .30 * edge + .25 * (1. - hollow) + .12 * (.5 - high));
+    float fern = cloud(at.xz * 13. + at.y * 9.) * .6 + .4 * cloud(at.xz * 41. + at.y * 23.), frost = state.z * smoothstep(.95 - .65 * state.z, 1.20 - .65 * state.z, fern + .30 * edge * calm + .25 * (1. - hollow) + .12 * (.5 - high));
     color = mix(color, vec3(.66, .72, .78) * (.8 + .35 * fern), frost * .85); rough = mix(rough, .62, frost); metal *= 1. - frost;
 
-    s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z * (1. - .5 * frost)); s.alpha = 1.;
+    s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z * (1. - .5 * frost)); s.alpha = 1.; s.specular *= mix(.15, 1., calm);
 #ifdef MATERIAL_SNOW
-    snow(s, i, clamp(upon.x * snowLies(normalize(n + bend * .35)) + .35 * upon.x * smoothstep(.75, .35, hollow) * smoothstep(-.2, .3, n.y), 0., 1.), upon.y);
+    snow(s, i, clamp(upon.x * snowLies(normalize(n + bend * .35)) + .35 * upon.x * smoothstep(.75, .35, hollow) * smoothstep(-.2, .3, n.y), 0., 1.) * calm, upon.y);
 #endif
 }

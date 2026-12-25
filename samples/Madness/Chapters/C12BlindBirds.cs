@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 2, Mist = .4f };
-    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "c12"];
+    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "carvings", "c12"];
 
     // A round vault a hundred feet wide and fifty high, a tunnel fifteen feet each way, and the polished cave of 75 by 50 feet.
     public static readonly Vector3 Vault = new(0, -8, -58), Mouth = new(0, -8, -73), Polished = new(0, -20, -165);
@@ -44,13 +44,13 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
             foreach (var step in Cavern.Walk(from, stops[i]))
             {
                 // It waits for them, as far ahead as their light reaches.
-                w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 0, 3.5f)); yield return () => w.Hero.Feet.Z - bird.Feet.Z < 9; bird.Act(null).Face(null).Go(1.75f, w.Level.Floor(step + new Vector3(0, .5f, 0)));
-                yield return () => { w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 0, 3.5f)); return bird.Arrived; };
+                w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 1.5f, 0)); yield return () => w.Hero.Feet.Z - bird.Feet.Z < 9; bird.Act(null).Face(null).Go(w.Hero.Flat(bird.Feet) < 5 ? 2.3f : 1.7f, w.Level.Floor(step + new Vector3(0, .5f, 0)));
+                yield return () => { w.Aim("Stay behind the bird", bird.Feet + new Vector3(0, 1.5f, 0)); return bird.Arrived; };
             }
             from = stops[i]; bird.Stop(); bird.Hark = Cavern.Way(Cavern.End); bird.Act(i == 2 ? "fear" : "hark"); if (i == 2) w.Speak(Lines12.Bird); me._harken.Begin(w, Cavern.Way(Cavern.End - 1), 5 + i, i == 2);
             var friend = w.Find<Person>("danforth"); if (i == 2) { me._glow = 1; if (friend != null) friend.Lit = false; } yield return () => { if (me._glow > 0) me._glow = MathF.Max(0, me._glow - 1 / 420f); return me._harken.Over(w); }; bird.Hark = null; bird.Act("call"); w.Say("squawk", bird.Head, default, .7f, bird.Id); yield return w.After(1);
         }
-        me._glow = 0; if (w.Find<Person>("danforth") is { } man) man.Lit = true; bird.Act(null).Go(2.2f, w.Level.Floor(Polished + new Vector3(-6, .5f, 5))); w.Aim("Follow it into the cave", Polished + new Vector3(0, 0, 9)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
+        me._glow = 0; if (w.Find<Person>("danforth") is { } man) man.Lit = true; bird.Act(null).Go(2.2f, w.Level.Floor(Polished + new Vector3(-6, .5f, 5))); w.Aim("Follow it into the cave", Polished + new Vector3(0, 1.4f, 8)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Near(World w)
     {
@@ -68,6 +68,10 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         // First one of them calls, and holds up what is meant to be a head. Then all of them come.
         var sheds = new Shed[5]; for (int i = 0; i < 5; i++) { sheds[i] = (Shed)w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2), 3.14f)); (sheds[i].Life, sheds[i].Fierce) = (1, (2.6f + i * .2f, .12f)); sheds[i].Act("still"); }
         sheds[2].Act("call"); w.Speak(Lines12.False); w.Aim("Who is calling?", sheds[2].Feet); int called = w.Tick; yield return () => w.Tick - called > 60 * 9 || w.Hero.Flat(sheds[2].Feet) < 4 || sheds.Any(s => s.Life < 1);
-        w.Play("fight", 1); foreach (var shed in sheds) if (!shed.Dead) shed.Foe = true; w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush();
+        w.Play("fight", 1); foreach (var shed in sheds) if (!shed.Dead) shed.Foe = true; w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush(); yield return w.After(2.2f);
+        // They were five, and he has counted five. The sixth has waited behind his back, and it has learned what a man says to his dog.
+        var (left, right) = (Polished + new Vector3(-5, 0, -9), Polished + new Vector3(4.6f, 0, -9)); float Behind(Vector3 at) { var to = at - w.Hero.Feet; return Vector3.Dot(to, w.Hero.Forward) / MathF.Max(1, Exact.Length(to)) + (Exact.Length(to) < 5 ? 2 : 0); }
+        var last = (Shed)w.Bring(new Shed("shed-5", Behind(left) < Behind(right) ? left : right, 3.14f)); (last.Life, last.Fierce) = (1, (3.2f, .12f)); last.Act("call"); w.Speak(Lines12.False2); yield return w.Hush(); yield return w.After(.7f);
+        last.Foe = true; w.Play("fight", .7f); w.Aim("Burn it"); yield return w.Won(); w.Rest(); yield return w.Hush();
     }
 }

@@ -61,3 +61,28 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
         }
     }
 }
+
+/// <summary>
+/// One lamp far away in a window of a tower, the only one in the whole city. It burns while one comes flying, and goes out as soon as one is near
+/// enough to hope.
+/// </summary>
+/// <param name="at">The middle of the window, on the wall.</param><param name="face">Where the wall looks.</param>
+internal sealed class LastLight(Vector3 at, Vector3 face) : Place
+{
+    public static LastLight Of(World world) => (LastLight)world.Level.Places.First(p => p is LastLight);
+    private static readonly Mesh Pane = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .02f, .02f, 1), 0, .9f, Emissive: new(46, 30, 11)) };
+    private float _full = 1, _light = 1, _was = 1;
+    public bool Burns => _full > 0;
+    public override void Lay(World world, Level level) => (_full, _light, _was) = (1, 1, 1);
+    public void Quench(World world) { if (_full == 0) return; _full = 0; world.Say("lamp-dies", at, face, 1, "last-light"); }
+    public override void Tick(World world) { _was = _light; if (_full == 0) _light = MathF.Max(0, _light - .0065f); }
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        // It sinks and flickers before it is gone.
+        float light = float.Lerp(_was, _light, sight.Blend); if (light < .01f) return; float t = sight.Seconds, beat = (1 + .08f * MathF.Sin(t * 2.1f) + .05f * MathF.Sin(t * 5.7f)) * (_full > 0 ? 1 : .7f + .3f * MathF.Sin(t * 13) * MathF.Sin(t * 7.3f)); light *= MathF.Max(0, beat);
+        // A high window with five edges would be a few points of the picture: three stones wide in the middle, narrower above and below.
+        var stand = Matrix4x4.CreateRotationY(MathF.Atan2(face.X, face.Z)) * Matrix4x4.CreateTranslation(at); float s = MathF.Sqrt(light);
+        scene.Batches.Add(new(Pane, [new(Matrix4x4.CreateScale(5.2f * s, 6.5f * s, 1.2f) * stand, Vector4.One), new(Matrix4x4.CreateScale(3.2f * s, 10.5f * s, 1.3f) * stand, Vector4.One)]) { Id = "last-light" });
+        OwnBody.Stars(scene, at + face * 3, sight, light, t, 9); sight.Lights.Add(LocalLight.Point(at + face * 7, new Vector3(1, .72f, .34f) * (9000 * light), 110) with { Scatter = .8f });
+    }
+}

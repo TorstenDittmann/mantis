@@ -75,6 +75,8 @@ internal sealed partial class Person : Being
 
     // ---- His body, which only the picture needs
 
+    // Lake stands at his table in chapter 4, and below the ice Danforth carries a pack.
+    internal string Dress(World world) { if (_wears == null) Wears = (Id, world.Chapter.Number) switch { ("lake", 4) => "lake-table", ("danforth", >= 8 and <= 13) => "danforth-pack", _ => Id }; return Wears; }
     /// <summary>Whose clothes he has on, by the names of <see cref="Outfit"/>. At his table Lake wears "lake-table".</summary>
     public string Wears { get => _wears ?? Id; set { if (Wears != value) (_wears, _body) = (value, null); } }
     /// <summary>The colour of the tarpaulin that somebody has laid over him, or null. He must lie, and he does not get up again.</summary>
@@ -113,14 +115,14 @@ internal sealed partial class Person : Being
         var at = At(sight.Blend); var way = at + new Vector3(0, 1, 0) - sight.Eye; float far = Length(way); if (far > 900 || far > 12 && Dot(way, sight.Forward) < 0) return;
         if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Rime * Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
         _shroud?.Draw(scene, sight.Blend, _frost, Id);
-        _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend), Vector3.Lerp(_leant, _lean, sight.Blend)) is var place && Covered != null ? Matrix4x4.CreateScale(1, .92f, 1) * place : place, sight.Blend, Covered != null ? MathF.Max(far, 3) : far, Id);
+        _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend), Vector3.Lerp(_leant, _lean, sight.Blend)) is var place && Covered != null ? Matrix4x4.CreateScale(1, .92f, 1) * place : place, sight.Blend, Covered != null ? MathF.Max(far, 5) : far, Id);
     }
 
     private bool _first = true;
     // Danforth has a revolver as soon as the player has something to fight with, and every chapter leaves less of him.
     private void Begin(World world)
     {
-        if (Id == "lake" && world.Chapter.Number == 4 && _wears == null) Wears = "lake-table"; if (Id != "danforth") return; if (world.Chapter.Number is >= 8 and <= 13 && _wears == null) Wears = "danforth-pack"; if (Calm == 1) Nerve = Calm = world.Chapter.Number switch { <= 5 => 1, 6 => .85f, 7 => .8f, 8 => .7f, 9 => .6f, 10 => .5f, 12 => .4f, 13 => .15f, _ => .1f }; if (Gun == null && world.Arms.Has.Count > 0) Armed(Weapon.Revolver, 18);
+        Dress(world); if (Id != "danforth") return; if (Calm == 1) Nerve = Calm = world.Chapter.Number switch { <= 5 => 1, 6 => .85f, 7 => .8f, 8 => .7f, 9 => .6f, 10 => .5f, 12 => .4f, 13 => .15f, _ => .1f }; if (Gun == null && world.Arms.Has.Count > 0) Armed(Weapon.Revolver, 18);
     }
 
     // ---- Hurt, down and up again

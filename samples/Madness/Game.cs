@@ -80,8 +80,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
-        if (_built != _world.Level.Places) { _built = _world.Level.Places; _work = _built.SelectMany(p => p.Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_built != _world.Level.Places) { _built = _world.Level.Places; _work = _built.SelectMany(p => p.Load(_world)).Concat(Wardrobe.Load(_world)).GetEnumerator(); }
+        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs, .. Shelves.For(_world.Chapter.Number)], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
     }
@@ -99,6 +99,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             foreach (var beat in _journey.Rehearse())
                 for (int look = 0; look < 3; look++)
                 {
+                    if (look == 1) _world.Chapter.Rehearse(_world);
                     for (int tick = 0; tick < 45; tick++) StepCommand(_journey.Guide()); var scene = Draw(is3D, aspect, 0, 1);
                     // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
                     if (scene.Atmosphere is { Clouds: null } air && _world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
