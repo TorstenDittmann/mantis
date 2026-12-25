@@ -135,17 +135,12 @@ internal static class Dolls
     // ---------------------------------------------------------------- drawing
 
     internal static House[] Pieces => [Bridge, .. Sitting, Grown, Clean, Face, Coat, Folded, .. Afloat, Gifts, Stand, Lit, Out, Snag];
-    private static IEnumerator<House>? _parts; private static Task? _coming; private static bool _ready; private static int _pictures;
-    /// <summary>All of it is made while one is still on the road, beside the game, or one part in every few pictures in a browser.</summary>
-    private static bool Come(float far)
-    {
-        if (_ready) return true; if (!OperatingSystem.IsBrowser()) { _coming ??= Task.Run(() => { foreach (var p in Pieces) while (p.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); _ready = _coming.IsCompleted; }
-        else if (++_pictures % 4 == 0) { _parts ??= ((IEnumerable<House>)Pieces).GetEnumerator(); if (_parts.Current is not { } now || !now.Ahead()) _ready = !_parts.MoveNext(); } return _ready || far < 60;
-    }
+    /// <summary>All of it is made while one is still on the road.</summary>
+    public static IEnumerable<Action> Parts() { foreach (var p in Pieces) { var one = p; yield return () => { while (one.Ahead()) { } }; } }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        float far = Vector3.Distance(canvas.Eye, Middle); if (far > 330 || !Come(far)) return; bool gone = Gone(w); float t = canvas.Time, hour = w.Hour, glow = Homestead.Glow(canvas); var here = Matrix4x4.CreateTranslation(Base);
+        float far = Vector3.Distance(canvas.Eye, Middle); if (far > 330) return; bool gone = Gone(w); float t = canvas.Time, hour = w.Hour, glow = Homestead.Glow(canvas); var here = Matrix4x4.CreateTranslation(Base);
         Bridge.Draw(canvas, here); if (!gone) foreach (var side in Sitting) side.Draw(canvas, here); Grown.Draw(canvas, here); var (at, _) = Brook.Run(Down); Snag.Draw(canvas, Matrix4x4.CreateTranslation(at)); if (far > 90) return;
         var bench = BenchTurn * Matrix4x4.CreateTranslation(On(Bench)); Gifts.Draw(canvas, bench); string coat = w.Fact("dolls.coat"); if (coat == "") Folded.Draw(canvas, CoatLies);
         if (coat == "laid") Folded.Draw(canvas, Matrix4x4.CreateRotationY(PI / 2 + .08f) * Matrix4x4.CreateTranslation(Place + new Vector3(.01f, 0, -.30f)) * here);
