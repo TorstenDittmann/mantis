@@ -615,6 +615,24 @@ if (args is ["whiteout"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["road", ..])
+{
+    // rounds.cs -- road [runs]: the armour without an army on the road to the coast. Teachers, one who posts it, fighters, one who walks past, and one who takes it as far as the marsh.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24, wrong = 0; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        string how = (k % 6) switch { 0 => "walk", 1 => "home", 2 => "post", 3 or 4 => "fight", _ => "teach" }; float skill = how == "fight" ? k % 12 < 6 ? .4f : .85f : .8f + .02f * (k % 7);
+        var w = new ProjectGame { Staged = (how == "home" ? "longroads:walk" : "longroads:drill") + "@20.5" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.RoadGuide(how, skill, k); int met = 0, over = 0; string moods = ""; var was = MantisProject.Blade.Alone.Away; var m = MantisProject.Blade.Nights.Of(w).Lost; long from = -1, taught = -1; float near = 999;
+        while (w.Tick < 60 * (how == "home" ? 900 : 240) && over < 240)
+        {
+            w.StepCommand(guide.Press(w)); m = MantisProject.Blade.Nights.Of(w).Lost; if (m.Mood != was) { if (was == MantisProject.Blade.Alone.Away) { met++; from = w.Tick; } was = m.Mood; if (!moods.EndsWith(m.Mood.ToString())) moods += " " + m.Mood; } if (m.Mood == MantisProject.Blade.Alone.Listens && taught < 0) taught = w.Tick - from; if (m.Stands) near = MathF.Min(near, Vector3.Distance(m.Feet, w.Hunter.Feet));
+            string lost = w.Fact("road.lost"); bool done = how switch { "walk" => near < 6 && Vector3.Distance(m.Feet, w.Hunter.Feet) > 30, "home" => lost == "home", "post" => lost.StartsWith("posted"), "fight" => lost == "fell", _ => m.Mood == MantisProject.Blade.Alone.Follows && m.Ticks > 1200 }; if (done || w.Falls > 2) over++;
+        }
+        bool fine = over >= 240 && (w.Falls == 0 || how == "fight") && met >= 1; if (!fine) Interlocked.Increment(ref wrong); lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {w.Tick / 60,4}s met {met} taught after {taught / 60}s falls {w.Falls} damage {w.Taken:F0} cuts {w.Hits} nearest {near:F1} fact {w.Fact("road.lost")} |{(moods.Length > 200 ? moods[..200] : moods)}{(fine ? "" : $" {m} you {w.Hunter.Feet:F1}")}";
+    });
+    foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The road is as it should be." : $"{wrong} WRONG"); return wrong;
+}
+if (args is ["tri"]) { Console.WriteLine(string.Join(" ", MantisProject.Blade.RankShape.Triangles) + " | " + MantisProject.Blade.RankShape.Pieces); return 0; }
 if (args is ["marsh", ..])
 {
     // rounds.cs -- marsh [runs]: the firefly marsh. Somebody who only walks, somebody who looks for the gongs, and fights by players of different skill.
