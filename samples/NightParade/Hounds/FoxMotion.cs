@@ -75,9 +75,10 @@ internal sealed class FoxMotion(int seed = 0)
         To(ref _tilt, tilt, .12f); To(ref _look, look, act == FoxAct.Goes ? .10f : .08f); To(ref _nod, nod, .12f);
         float blink = (time + 2.1f) % 6.3f, shut = act == FoxAct.Curls ? 1 : act == FoxAct.Leaps && ticks > Down - 6 ? 1 : act == FoxAct.Sits ? .22f : .10f; if (blink < .16f) shut = Max(shut, Sin(blink / .16f * PI)); To(ref _shut, shut, act == FoxAct.Curls ? .05f : .5f);
         To(ref _jaw, _go * Smooth(3, 5, _speed) * .5f, .1f); To(ref _prick, act switch { FoxAct.Listens or FoxAct.Leaps => 1, FoxAct.Curls => .2f, _ => watch != null ? .65f : .25f }, .12f); float wide = .14f + .70f * dark; Pupil += (wide - Pupil) * .03f; if (jumped) Pupil = wide;
-        float reach = _speed < 1 ? .56f : _speed < 2.8f ? .56f + (_speed - 1) * .24f / 1.8f : .80f + (_speed - 2.8f) * .34f; _phase = (_phase + (jumped ? 0 : pace / reach / 60)) % 1; Solve(time, reach); if (jumped) Bones.CopyTo(Before.AsSpan());
+        float reach = _speed < 1 ? .56f : _speed < 2.8f ? .56f + (_speed - 1) * .24f / 1.8f : .80f + (_speed - 2.8f) * .34f; if (jumped) _footing.Clear(); _phase = (_phase + (jumped ? 0 : pace / reach / 60)) % 1; Solve(time, reach); if (jumped) Bones.CopyTo(Before.AsSpan());
     }
 
+    private readonly Footing _footing = new(1, .055f);
     private void Solve(float time, float reach)
     {
         void Set(int i, (Vector3 At, Quaternion Turn) f, Vector3 scale) => Bones[i] = Bones[i] with { Translation = f.At, Rotation = Quaternion.Normalize(f.Turn), Scale = scale };
@@ -112,6 +113,7 @@ internal sealed class FoxMotion(int seed = 0)
         }
 
         // ---- Feet
+        bool stands = _act is not (FoxAct.Leaps or FoxAct.Curls);
         for (int s = 0; s < 2; s++)
         {
             float to = s == 0 ? -1 : 1; Vector3 J(Vector3 v) => DogBody.Side(v, s);
@@ -121,11 +123,11 @@ internal sealed class FoxMotion(int seed = 0)
             (float Along, float High) Step(float phase, float lift) { phase += _phase; phase -= Floor(phase); return phase < duty ? (stance * (phase / duty - .5f), 0) : (stance * (.5f - Smooth(0, 1, (phase - duty) / (1 - duty))), lift * Sin(PI * (phase - duty) / (1 - duty))); }
             var h = Step(hind, .055f + .05f * leap); var f = Step(fore, .065f + .05f * leap); float narrow = 1 - .72f * _go * (1 - .4f * leap); var ring = new Vector3(curl * (s == 1 ? .02f : .0f), 0, 0);
             // Hind leg
-            var hock = J(_pose.Hock with { X = _pose.Hock.X * narrow }) + ring + new Vector3(0, h.High * _go, h.Along * _go + wide); float roll = _go * (h.High > 0 ? -.60f * h.High / .055f : .38f * Smooth(0, .15f, h.Along)); if (roll > 0) hock.Y += roll * .045f;
+            var hock = J(_pose.Hock with { X = _pose.Hock.X * narrow }) + ring + new Vector3(0, h.High * _go, h.Along * _go + wide); hock = _footing.Hold(2 + s, hock, h.High == 0 || _go < .1f, stands, _go, Place.At, Place.Turn); float roll = _go * (h.High > 0 ? -.60f * h.High / .055f : .38f * Smooth(0, .15f, h.Along)); if (roll > 0) hock.Y += roll * .045f;
             var sole = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(Legs[3] - Legs[2]), new(0, -.10f, -1), flat)); sole = Vector3.Transform(sole, Quaternion.CreateFromAxisAngle(Vector3.UnitX, roll > 0 ? -roll * .7f : roll)); if (_act == FoxAct.Leaps && Place.Air > 0) sole = Vector3.Normalize(Vector3.Lerp(sole, new(0, -.35f, 1), Smooth(0, .3f, Place.Air))); float bone = Vector3.Distance(Legs[2], Legs[3]); var foot = hock + sole * bone; if (foot.Y < .022f && Place.Air <= 0) { float up = .022f - foot.Y; foot.Y += up; if (flat < .5f) hock.Y += up; }
             int b = Leg + s * 4; var from = From(hip, Pelvis, J(Legs[0])); Two(b, from, ref hock, Legs, new Vector3(to * (.08f + .02f * flat + curl), .15f + .8f * flat * (1 - curl), -1)); Set(b + 2, DogBody.Frame(hock, foot, Vector3.UnitX), new(1, Vector3.Distance(hock, foot) / bone, 1)); var toe = foot + Vector3.Transform(J(Legs[4]) - J(Legs[3]), Quaternion.CreateFromAxisAngle(Vector3.UnitX, h.High > 0 ? -_go * h.High * 14 : 0)); Set(b + 3, DogBody.Frame(foot, toe, Vector3.UnitX), Vector3.One);
             // Foreleg
-            var wrist = J(_pose.Wrist with { X = _pose.Wrist.X * narrow }) + new Vector3(curl * .06f, f.High * _go, f.Along * _go - wide); var palm = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(Fores[3] - Fores[2]), new(to * .10f, -.10f, -1), curl)); float drop = f.High > 0 ? _go * f.High * 15 : _act == FoxAct.Leaps && Place.Air > 0 ? .5f : 0; palm = Vector3.Transform(palm, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop)); var tip = Vector3.Transform(Vector3.Normalize(J(Fores[4]) - J(Fores[3])), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop * 1.2f));
+            var wrist = J(_pose.Wrist with { X = _pose.Wrist.X * narrow }) + new Vector3(curl * .06f, f.High * _go, f.Along * _go - wide); wrist = _footing.Hold(s, wrist, f.High == 0 || _go < .1f, stands, _go, Place.At, Place.Turn); var palm = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(Fores[3] - Fores[2]), new(to * .10f, -.10f, -1), curl)); float drop = f.High > 0 ? _go * f.High * 15 : _act == FoxAct.Leaps && Place.Air > 0 ? .5f : 0; palm = Vector3.Transform(palm, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop)); var tip = Vector3.Transform(Vector3.Normalize(J(Fores[4]) - J(Fores[3])), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop * 1.2f));
             b = Arm + s * 4; from = From(chest, Chest, J(Fores[0])); Two(b, from, ref wrist, Fores, new(to * .10f, 0, 1)); var knuckles = wrist + palm * Vector3.Distance(Fores[2], Fores[3]); if (knuckles.Y < .020f && Place.Air <= 0) { if (curl < .5f) wrist.Y += .020f - knuckles.Y; knuckles.Y = .020f; } Set(b + 2, DogBody.Frame(wrist, knuckles, Vector3.UnitX), Vector3.One); Set(b + 3, DogBody.Frame(knuckles, knuckles + tip * .03f, Vector3.UnitX), Vector3.One);
         }
         void Two(int bone, Vector3 from, ref Vector3 to, Vector3[] j, Vector3 pole)

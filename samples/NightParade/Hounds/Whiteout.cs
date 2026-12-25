@@ -71,7 +71,7 @@ internal sealed class Whiteout
         switch (Now)
         {
             case Does.Rises:
-                if (_since == 1) w.Speak("The wind turns. Your dog lifts its head.", 200); if (_since == 170) { w.Cue("growl", w.Dog.Feet, .7f); w.Dog.Visit(Vixen.On(Vixen.Along(h.Feet) + 34, 9), Vixen.On(260)); } if (_since is 240 or 300) w.Cue("bark", w.Dog.Feet, .9f);
+                if (_since == 1) w.Speak("The wind turns. Your dog lifts its head.", 200); if (_since == 170) { w.Cue("growl", w.Dog.Feet, .7f); w.Dog.Visit(Vixen.On(Vixen.Along(h.Feet) + 34, 9), Vixen.On(260)); } if (_since is 240 or 300) w.Cue("bark", w.Dog.Feet, .9f); if (_since is 212 or 330) w.Cue("bell", w.Dog.Feet + new Vector3(0, .5f, 0), .3f);
                 if (_since > 250 && Far(w.Dog.Feet, h.Feet) > 13 || _since > 560) { w.Dog.Leave(); w.Dog.Go(Dogs.Away); To(Does.Lost); } break;
             case Does.Lost:
                 // It comes when it is called. If nobody calls, it comes all the same.
@@ -95,8 +95,10 @@ internal sealed class Whiteout
         var d = w.Dog; var h = w.Hunter; float far = Far(d.Feet, h.Feet); if (Blade(w, d.Feet, 2.8f)) { w.Facts["fox.end"] = "gone"; Ends = "gone"; Off(w, true); return; }
         // She keeps just inside what you can see, and she waits. A little of the way at a time.
         if (_in < 0 && far < 6.2f && Far(d.Feet, Point(_s)) < 1.6f) _s += 1.9f / 60; d.Visit(Point(_s + 1.2f), far < 3 ? Point(_s + 6) : h.Feet);
+        // She has heard how a dog breathes, and does it as one counts: always the same, whether she stands or runs. And nothing rings at her neck.
+        if (_since % 96 == 40) w.Cue("pant", d.Feet, .5f);
         // The one that is really yours, a long way back and to the side. It has never learned what a crack is.
-        if (!_heard && Vixen.Along(h.Feet) > 236) { _heard = true; _broke = _since; } if (_heard && (_since - _broke) % 260 is 30 or 52 or 74) w.Cue("bark-far", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 34), 1);
+        if (!_heard && Vixen.Along(h.Feet) > 236) { _heard = true; _broke = _since; } if (_heard && (_since - _broke) % 260 is 30 or 52 or 74) w.Cue("bark-far", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 34), 1); if (_heard && (_since - _broke) % 260 == 118) w.Cue("bell", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 30), .5f);
         if (_s >= Whole.Value - 1 && far < 8) Faces(w);
     }
     private void Faces(ProjectGame w)

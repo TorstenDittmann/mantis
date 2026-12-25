@@ -130,6 +130,7 @@ internal sealed class DogMotion(int seed = 0)
 
     private struct Paw { public Vector3 Down, From, At; public float Step, Rate; public bool Air; }
     private readonly Paw[] _paws = new Paw[4];
+    private readonly bool[] _long = new bool[4];
     private readonly float _own = seed * .618034f % 1;
     private readonly float[] _tail = new float[TailCount], _tailSpeed = new float[TailCount], _ears = new float[2], _earSpeed = new float[2];
     private bool _started; private int _tick = seed * 531; private DogPose _now = DogPose.Stand, _rate;
@@ -198,7 +199,7 @@ internal sealed class DogMotion(int seed = 0)
             if (!paw.Air)
             {
                 bool mate = _paws[3 - l].Air, other = _paws[l ^ 1].Air || _paws[(l + 2) % 4].Air;
-                bool due = gait ? when >= duty && when < duty + (1 - duty) * .5f || off > .30f : off > (restful > .3f ? .035f : .055f) && !other && (!mate || off > .12f);
+                bool due = _long[l] || (gait ? when >= duty && when < duty + (1 - duty) * .5f || off > .30f : off > (restful > .3f ? .035f : .055f) && !other && (!mate || off > .12f) || off > .20f);
                 if (due) { paw.Air = true; paw.From = paw.Down; paw.Step = 0; }
             }
             paw.Rate = gait ? Max(beat / (1 - duty), .02f) : 1 / 15f;
@@ -243,7 +244,7 @@ internal sealed class DogMotion(int seed = 0)
         Vector3 Across(float yaw, float lean) => Right(yaw) * Cos(lean) + Vector3.UnitY * Sin(lean);
         float slope = Atan2(_fore - _hind, .44f) * (1 - Math.Clamp(p.Grip, 0, 1)), sway = go * walk * .5f * Sin(Tau * _phase), bend = Math.Clamp(_turn * .10f, -.38f, .38f) + p.Bend, curl = p.Curl, bank = Math.Clamp(_turn * _speed * .022f, -.30f, .30f), wring = time * 34;
         float spin = p.Spin * .42f;
-        var heart = new Vector3(sway * .012f + curl * -.08f - bank * .10f, Heart.Y + p.Heart + _fore * .6f + _hind * .4f, Heart.Z - p.Lean);
+        var heart = new Vector3(sway * .012f + curl * -.08f - bank * .10f, Heart.Y + p.Heart + _fore * .95f + _hind * .05f, Heart.Z - p.Lean);
         float chest = ChestUp + p.Rise + slope, chestYaw = bend * .8f + curl * .55f, back = p.Loin + slope, backYaw = -bend * .5f + curl * -.75f, rump = RumpUp * -1 + p.Rump + slope, rumpYaw = backYaw - bend * .8f + curl * -.75f;
         var withers = heart + Way(chestYaw, chest) * ChestLong; var middle = heart - Way(backYaw, back + (Heart.Y - Middle.Y) / BackLong * -1) * BackLong; var root = middle - Way(rumpYaw, rump) * RumpLong;
         float full = 1 + (p.Pant > .3f ? .012f : .018f) * breath;
@@ -298,7 +299,7 @@ internal sealed class DogMotion(int seed = 0)
             var from = hub.At + Vector3.Transform(Vector3.Transform(Side(j[0], s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn); var paw = Local(_paws[l].At); float step = _paws[l].Step, air = _paws[l].Air ? Sin(PI * step) : 0, flat = fore ? p.ForeFlat : p.HindFlat, ground = paw.Y; paw.Y += j[3].Y;
             // A shoulder blade slides with the reach of its leg.
             float reach = Math.Clamp(-(paw.Z - j[3].Z), -.3f, .3f); if (fore) from += new Vector3(0, .02f * Abs(reach), -reach * .23f); else from.Z -= reach * .08f;
-            if (fore) { var top = hub.At + Vector3.Transform(Vector3.Transform(Side(BladeAt, s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn) + new Vector3(0, .010f * Abs(reach) * 3, reach * .10f); Set(Scapula + s, Frame(top, from, Right(yaw)), 1, Vector3.Distance(top, from) / Vector3.Distance(BladeAt, j[0])); }
+            var top = hub.At + Vector3.Transform(Vector3.Transform(Side(BladeAt, s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn) + new Vector3(0, .010f * Abs(reach) * 3, reach * .10f);
             float held = fore && s == 1 ? p.Lift : 0; if (held > 0) { paw = Vector3.Lerp(paw, from + Way(yaw, 0) * .075f + new Vector3(0, -.175f, 0), held); air = Max(air, held * .9f); }
             float grip = fore ? Math.Clamp(p.Grip, 0, 1) : 0; if (grip > 0) { paw = Vector3.Lerp(paw, new(paw.X * .85f, .56f + p.Heart * 1.33f + (s == 0 ? .05f : 0), -DogPose.Trunk + .02f), grip); air = 0; float rake = time * 3.1f + s * .5f; rake -= Floor(rake); paw.Y += p.Rake * grip * (.05f - .13f * Smooth(.15f, .55f, rake) + .13f * Smooth(.6f, 1, rake)); paw.Z += p.Rake * grip * .05f * Sin(PI * Smooth(.6f, 1, rake)); }
             // Over a branch all four hang down on both sides of it, and swing a little, each by itself.
@@ -307,9 +308,23 @@ internal sealed class DogMotion(int seed = 0)
             var bone = Side(j[2] - j[3], s); float push = Max(0, -reach) * (1 - air), fold = fore ? air * (step < .55f || held > 0 ? 1.15f : .5f) - reach * .55f * (1 - air) + flat * 1.50f : -air * .30f + reach * 1.5f * (1 - air) + flat * 1.25f; fold = fore ? -fold : fold; if (fore) fold = held > 0 || air > 0 || flat > 0 ? fold : reach * .5f;
             var x = Right(yaw); var tip = Quaternion.CreateFromAxisAngle(x, fore ? Math.Clamp(fold, -1.7f, .5f) * -1 * (flat > .3f ? 1 : -1) : fold); var wrist = paw + Vector3.Transform(Vector3.Transform(bone, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)), tip);
             if (grip > 0) wrist = paw + Vector3.Transform(bone, Quaternion.CreateFromAxisAngle(x, grip * 1.35f)); else if (flat < .5f && over_ < .5f) wrist.Y = Max(wrist.Y, ground + .05f);
+            // No leg grows. What is too far first straightens the wrist, then the shoulder gives, and then a paw in the air comes nearer and one on the ground lets go.
+            _long[l] = false;
+            if (flat < .3f && over_ < .5f && grip <= 0)
+            {
+                float whole = (Vector3.Distance(j[0], j[1]) + Vector3.Distance(j[1], j[2])) * 1.02f;
+                if (Vector3.Distance(from, wrist) > whole)
+                {
+                    float shin = Vector3.Distance(wrist, paw); var bent = wrist; var straight = paw + Vector3.Normalize(from - paw) * shin; float low = 0, high = 1;
+                    for (int k = 0; k < 7; k++) { float t = (low + high) * .5f; wrist = paw + Vector3.Normalize(Vector3.Lerp(bent, straight, t) - paw) * shin; if (Vector3.Distance(from, wrist) > whole) low = t; else high = t; }
+                    var way = Vector3.Normalize(wrist - from); float over = Max(0, Vector3.Distance(from, wrist) - whole), gives = Min(over, fore ? .035f : .015f); from += way * gives; over -= gives;
+                    if (over > 0) { _long[l] = !_paws[l].Air && over > .004f; if (!_paws[l].Air) over = Max(0, over - .02f); paw -= way * over; wrist -= way * over; }
+                }
+            }
+            if (fore) Set(Scapula + s, Frame(top, from, Right(yaw)), 1, Vector3.Distance(top, from) / Vector3.Distance(BladeAt, j[0]));
             var pole = fore ? -Way(yaw, 0) + new Vector3(outward * .20f, -.15f, 0) : Way(yaw, .15f + .55f * flat) + Right(yaw) * outward * (.15f + .30f * flat); float upper = Vector3.Distance(j[0], j[1]), lower = Vector3.Distance(j[1], j[2]); var knee = Knee(from, wrist, upper, lower, pole);
             // A knee never rises to the hip of a dog that stands on it. The shin gives a little instead.
-            if (!fore && flat < .3f && over_ < .5f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); knee = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); } }
+            if (!fore && flat < .3f && over_ < .5f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); var under = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); float gave = Vector3.Distance(under, wrist) / lower - 1.08f; if (gave > 0) { float whole = Vector3.Distance(knee, wrist) / lower - 1.08f; under = Vector3.Lerp(under, knee, Math.Clamp(gave / Max(.001f, gave - whole), 0, 1)); } knee = under; } }
             if (flat > .3f) knee.Y = Max(knee.Y, ground + .035f);
             // Lying, the thigh spreads on the ground beside the belly, with the knee outside.
             float lies = fore ? 0 : flat * Smooth(-.18f, -.29f, p.Heart); if (lies > 0) knee = Vector3.Lerp(knee, new(knee.X + outward * .035f, Min(knee.Y, ground + .115f), knee.Z), lies);
@@ -325,4 +340,6 @@ internal sealed class DogMotion(int seed = 0)
     private Vector3 World(Vector3 at) => Vector3.Transform(at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Place.Turn)) + Place.At;
     /// <summary>A bone of the body in the world, as it is drawn.</summary>
     public Vector3 Point(int bone) => World(Bones[bone].Translation);
+    /// <summary>Whether a paw stands on the ground, and where it is drawn. Left fore, right fore, left hind, right hind. For tests.</summary>
+    internal (bool Stands, Vector3 At, Vector3 Meant) Foot(int l) => (!_paws[l].Air, Point(DogBody.Leg + l * 4 + 3), _paws[l].Down);
 }

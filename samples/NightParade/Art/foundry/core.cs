@@ -163,6 +163,16 @@ sealed class Matter(Recipe recipe)
 
 static class Png
 {
+    /// <summary>Only what Write has written: four bytes for a pixel, and every line as the difference to the one above.</summary>
+    public static (byte[] Rgba, int W, int H) Read(string path)
+    {
+        var file = File.ReadAllBytes(path); int w = 0, h = 0; var packed = new MemoryStream();
+        for (int at = 8; at < file.Length;) { int size = BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(at)); string name = System.Text.Encoding.ASCII.GetString(file, at + 4, 4); if (name == "IHDR") (w, h) = (BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(at + 8)), BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(at + 12))); if (name == "IDAT") packed.Write(file, at + 8, size); at += size + 12; }
+        packed.Position = 0; var to = new byte[w * h * 4]; var line = new byte[w * 4 + 1]; using var z = new ZLibStream(packed, CompressionMode.Decompress);
+        for (int y = 0; y < h; y++) { z.ReadExactly(line); if (line[0] != 2) throw new InvalidDataException($"{path} is not from here."); for (int i = 0; i < w * 4; i++) to[y * w * 4 + i] = (byte)(line[i + 1] + (y > 0 ? to[(y - 1) * w * 4 + i] : 0)); }
+        return (to, w, h);
+    }
+
     public static void Write(string path, byte[] rgb, int w, int h, int each = 3)
     {
         var raw = new MemoryStream(); using (var z = new ZLibStream(raw, CompressionLevel.Fastest, true)) { int wide = w * each; var line = new byte[wide + 1]; line[0] = 2; for (int y = 0; y < h; y++) { for (int i = 0; i < wide; i++) line[i + 1] = (byte)(rgb[y * wide + i] - (y > 0 ? rgb[(y - 1) * wide + i] : 0)); z.Write(line); } }
@@ -189,5 +199,22 @@ static class Easel
         Parallel.For(0, T, y => { for (int k = 0; k < 3; k++) { float sx = windows[k] / T / m.Recipe.Wide * S, sy = windows[k] / T / m.Recipe.High * S; int cx = Math.Clamp((int)Ceiling(sx), 1, 16), cy = Math.Clamp((int)Ceiling(sy), 1, 16); for (int x = 0; x < T; x++) { var sum = Vector3.Zero; for (int j = 0; j < cy; j++) for (int i = 0; i < cx; i++) sum += lit[((int)((y + (j + .5f) / cy) * sy) + (k == 0 ? S / 3 : 0)) % S * S + ((int)((x + (i + .5f) / cx) * sx) + (k == 0 ? S / 3 : 0)) % S]; Put(x + T * k, y, sum / (cx * cy)); } } });
         return (o, T * 3, T);
     }
+    public const int Cell = 512, Rim = 32;
+    /// <summary>Many tiles on one picture, eight in a row: two rows of squares, then two rows half as high. Each lies in the middle of its cell, and a rim around it goes on with the tile, so that smaller copies of the picture do not mix neighbours.</summary>
+    public static byte[] Sheet(string?[] files, bool color)
+    {
+        int wide = Cell * 8, high = Cell * 3, inner = Cell - 2 * Rim; var to = new byte[wide * high * 4]; float[] light = [.. Enumerable.Range(0, 256).Select(i => MathF.Pow(i / 255f, 2.2f))];
+        for (int c = 0; c < 32; c++)
+        {
+            var from = c < files.Length && files[c] is { } file ? Png.Read(file) : (Rgba: color ? [255, 255, 255, 128] : [128, 128, 255, 255], W: 1, H: 1); var (all, w, h) = from; int tall = c < 16 ? Cell : Cell / 2, low = tall - 2 * Rim, top = c < 16 ? c / 8 * Cell : Cell * 2 + (c - 16) / 8 * tall;
+            for (int y = 0; y < tall; y++) for (int x = 0; x < Cell; x++)
+            {
+                int u = ((x - Rim) % inner + inner) % inner, v = ((y - Rim) % low + low) % low, x0 = u * w / inner, x1 = Math.Max(x0 + 1, (u + 1) * w / inner), y0 = v * h / low, y1 = Math.Max(y0 + 1, (v + 1) * h / low), at = ((top + y) * wide + c % 8 * Cell + x) * 4, n = (x1 - x0) * (y1 - y0);
+                for (int k = 0; k < 4; k++) { bool bright = color && k < 3; float sum = 0; for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) { byte b = all[(j * w + i) * 4 + k]; sum += bright ? light[b] : b; } to[at + k] = (byte)MathF.Round(bright ? 255 * MathF.Pow(sum / n, 1 / 2.2f) : sum / n); }
+            }
+        }
+        return to;
+    }
+
     public static void Save(string path, List<(byte[] Rgb, int W, int H)> sheets) { int w = sheets[0].W; Png.Write(path, [.. sheets.SelectMany(s => s.Rgb)], w, sheets.Sum(s => s.H)); }
 }

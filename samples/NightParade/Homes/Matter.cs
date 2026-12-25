@@ -42,6 +42,8 @@ internal static class Matter
         ["steel"] = (.20f, .20f, 1, true), ["brass"] = (.16f, .16f, 1, true), ["rust"] = (.80f, .80f, 0, true), ["paint"] = (.90f, .90f, 0, true),
         ["leather"] = (.18f, .18f, 0, true), ["skin"] = (.06f, .06f, 0, true), ["fur"] = (.10f, .10f, 0, false), ["paper"] = (.21f, .21f, 0, false),
     };
+    /// <summary>Metres of one tile, how much of it is metal, and whether shifted copies hide that it repeats.</summary>
+    public static (Vector2 Wide, float Metal, bool Shift) Tile(string name) { var of = All[name]; return (new(of.Wide, of.High), of.Metal, of.Shift); }
     private static readonly ConcurrentDictionary<string, (TextureMap, TextureMap)> Loaded = [];
 
     /// <summary>

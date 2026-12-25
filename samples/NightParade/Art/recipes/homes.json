@@ -1,5 +1,8 @@
 {
+  "scenes": { "homes_sheet": "foundry/made/sheet.gltf" },
   "surfaces": {
-    "homes_dye": { "source": "homes/dye.glsl" }
+    "homes_dye": { "source": "homes/dye.glsl" },
+    "homes_sheet": { "source": "foundry/matter.glsl", "textures": { "picture": "color", "facts": "2d", "looks": "2d" }, "defines": ["TABLE", "SHEET"] },
+    "homes_looks": { "source": "foundry/matter.glsl", "textures": { "picture": "color", "facts": "2d", "looks": "2d" }, "defines": ["TABLE"] }
   }
 }
