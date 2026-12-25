@@ -109,6 +109,8 @@ internal sealed class Wake : Hunt
         ("tadasuke", "speech", "“... a person of few words,” the headman tries, under his breath. “No. A person of great courage.”"),
         ("gonta", "", "“And if it did not work?” “Eat.”")
     ];
+    /// <summary>Who says a line at the tables, for the picture of the mouth.</summary>
+    internal static string? Teller(string text) => Talk.FirstOrDefault(t => t.Text == text).By;
     private static Guest[] Everybody() =>
     [
         new("gonta", -4.0f, 2.75f, true, .25f), new("sada", -2.6f, 2.75f, true, .35f), new("otama", -.5f, 2.95f, false), new("genzo", 1.1f, 2.75f, true), new("jinbei", -1.4f, -2.75f, true, 1), new("suma", .6f, -2.75f, true),
