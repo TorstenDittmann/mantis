@@ -20,7 +20,9 @@ internal sealed class Upstairs : Hunt
     public override Place Where => Isle.Of("momiji");
     public override Step[] Steps { get; } = [new("stair", Stair), new("room", Room), new("night", Sleep)];
     private static bool Late(ProjectGame w) => w.Hour is > 18.4f or < 4;
-    public override bool Ready(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && Late(w) && Far(w.Hunter.Feet, Loft.Foot) < 42;
+    public override bool Ready(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && Late(w) && !(Face(w) && Woken(w)) && Far(w.Hunter.Feet, Loft.Foot) < (Face(w) ? 56 : 42);
+    /// <summary>Whether one has promised to give the face at the windows a name. Then this night belongs to it, and one is woken when the lamps are out.</summary>
+    private static bool Face(ProjectGame w) => w.Fact("otama") == "asked"; private static bool Woken(ProjectGame w) => w.Hour is > 22.45f or < 12;
 
     internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -73,6 +75,13 @@ internal sealed class Upstairs : Hunt
         var n = Of(w); n.Lies = true; Down(w); w.Facts["room.door"] = "shut"; w.Dog.Naps = true; w.Dog.Visit(Loft.Feet, Loft.Window); int t = 0; bool lamp = Loft.Burns(w);
         // The hours go by at the window: the stars, and the small lights under them.
         yield return () => ++t > 260;
+        if (Face(w))
+        {
+            yield return () => { w.Hour += .0058f; return Woken(w); };
+            // The dog hears it first. Then the roof creaks, slowly, from one end to the other, and nothing on it has feet.
+            w.Dog.Naps = false; w.Dog.Visit(Loft.Home.On(-.6f, 0, .3f), Loft.Window); t = 0; yield return () => { if (++t == 70) w.Cue("growl", w.Dog.Feet, .5f); if (t is 130 or 205 or 290) w.Cue("litter-creak", Loft.Middle + new Vector3((t - 210) * .012f, 1.9f, 0), 1); return t > 350; };
+            Up(w); w.Facts.Remove("room.door"); w.Finish(Verdict.None); w.Facts.Remove("hunt.night"); yield break;
+        }
         yield return () => { w.Hour += .0058f; if (w.Hour >= 24) w.Hour -= 24; return w.Hour is > 2.2f and < 12; };
         t = 0; yield return () => ++t > 200;
         // Somebody comes up. Each step waits for the one before it, and the third one is always the loud one.
