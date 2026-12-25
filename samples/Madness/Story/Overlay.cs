@@ -44,7 +44,7 @@ internal sealed class Overlay
         // The goal: a leaf torn from the book, held up for a moment.
         float shown = journey.Hints.Goal(blend); if (world.Goal is { } goal && shown > .01f)
         {
-            float t = 1 - shown, slide = t * t * 9; var words = Set(goal.Text, 6.6f, Pages.Hand, 98); float wide = words.Width + 20, tall = words.Height + 11; var on = new Vector4(1, 1, 1, shown);
+            float t = 1 - shown, slide = t * t * 9; var words = Set(journey.Hints.Clue.Words is { } where ? $"{goal.Text}{(char.IsPunctuation(goal.Text[^1]) ? " It must be" : ":")} {where}" : goal.Text, 6.6f, Pages.Hand, 98); float wide = words.Width + 20, tall = words.Height + 11; var on = new Vector4(1, 1, 1, shown);
             Leaf(new(7 - slide, 7, wide, tall), on); _hud.Text(words, 17 - slide, 12.6f, Lead with { W = shown * .92f }, (int)(journey.Hints.Written(blend) * 34));
         }
         if (world.Talk.Now is { } line && world.Settings.Subtitles) Said(line, (world.Talk.Since - 1 + blend) / 60, w, h);

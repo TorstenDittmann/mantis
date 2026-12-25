@@ -9,7 +9,7 @@ namespace MantisProject;
 internal sealed class Rockfall(Hollow hollow)
 {
     private sealed class Stone { public required Vector3 At, Down; public required float Size, Turn; public required int Wait, Kind; public float Y, Speed; public bool Lies; public int Id; }
-    private readonly List<Stone> _stones = []; private readonly List<(Vector3 At, float Much, int Id)> _dust = []; private int _made, _puffs;
+    private readonly List<Stone> _stones = []; private readonly List<(Vector3 At, float Much, int Id)> _dust = []; private int _made, _puffs, _hit = -999;
     /// <summary>How often the player was hit.</summary>
     public int Hits { get; private set; }
 
@@ -20,14 +20,14 @@ internal sealed class Rockfall(Hollow hollow)
     }
     /// <summary>Dust that bursts out of a place.</summary>
     public void Puff(Vector3 at, float much) => _dust.Add((at, much, ++_puffs));
-    public void Clear() { _stones.Clear(); _dust.Clear(); _drawn.Clear(); }
+    public void Clear() { _hit = -999; _stones.Clear(); _dust.Clear(); _drawn.Clear(); }
 
     public void Tick(World world)
     {
         foreach (var s in _stones)
         {
             if (s.Lies || s.Wait-- > 0) continue; s.Speed += 9.81f * World.Dt; s.Y -= s.Speed * World.Dt; float rest = s.Down.Y + s.Size * .28f; var hero = world.Hero;
-            if (s.Y < hero.Eye.Y && s.Y > hero.Feet.Y && hero.Flat(s.At) < s.Size * .45f + .26f && s.Speed > 1.5f) { Hits++; world.Wound(.16f + s.Size * .16f, s.At with { Y = s.Y + 1 }); hero.Stumble(.5f, .9f); s.Speed = 0; s.Y = rest; }
+            if (s.Y < hero.Eye.Y && s.Y > hero.Feet.Y && hero.Flat(s.At) < s.Size * .45f + .26f && s.Speed > 1.5f && world.Tick - _hit > 90) { Hits++; _hit = world.Tick; world.Wound(.16f + s.Size * .16f, s.At with { Y = s.Y + 1 }); hero.Stumble(.5f, .9f); s.Speed = 0; s.Y = rest; }
             if (s.Y > rest) continue; s.Y = rest; s.Lies = true; world.Say("impact", s.Down, Vector3.UnitY, MathF.Min(2, .6f + s.Size), "roof", "rock"); Puff(s.Down + new Vector3(0, .15f, 0), .3f + s.Size * .5f); hero.Shake = MathF.Max(hero.Shake, .10f * s.Size / (1 + hero.Flat(s.At) * .4f));
         }
     }

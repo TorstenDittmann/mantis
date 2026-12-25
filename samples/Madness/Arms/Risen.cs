@@ -30,7 +30,7 @@ internal sealed class Risen(string id, Vector3 feet, float yaw = 0) : Being(id, 
     public override void Tick(World world)
     {
         _was = _is; base.Tick(world); if (_age < Rising) _age++; if (Dead) _fallen++; if (_kneels > 0) _kneels--; _torn += ((_kneels > 60 ? 1 : 0) - _torn) * (_kneels > 60 ? .2f : .035f); _up = Soft(0, 1, _age / (float)Rising) * (1 - .72f * _torn) * (1 - Soft(0, 1, _fallen / (_burst ? 16f : 110f)));
-        if (!Dead && _age > 60 && _blow < 0 && _kneels == 0 && _in.Count == 0) { if (++_try >= Try) (_try, _tries) = (-Between, _tries + 1); } else if (_try >= 0) _try = _try < 76 ? 76 + (int)(36 * (1 - Share)) : _try + 1 >= Try ? -Between : _try + 1; _bows += ((_in.Count > 0 && !Dead ? 1 : 0) - _bows) * .12f; _pain = MathF.Max(Burning > 0 ? .7f : 0, _pain * .95f);
+        if (!Dead && _age > 60 && _blow < 0 && _kneels == 0 && _in.Count == 0) { if (++_try >= Try) (_try, _tries) = (-Between, _tries + 1); else if (_try == 1) world.Say("tries", Head, default, 1, Id, Tries); } else if (_try >= 0) { _try = _try < 76 ? 76 + (int)(36 * (1 - Share)) : _try + 1; if (_try >= Try) (_try, _tries) = (-Between, _tries + 1); } _bows += ((_in.Count > 0 && !Dead ? 1 : 0) - _bows) * .12f; _pain = MathF.Max(Burning > 0 ? .7f : 0, _pain * .95f);
         float raise = Threat < 0 ? 0 : _blow < Windup ? Soft(0, .8f, Threat) : 1 - 2 * Soft(0, 1, (_blow - Windup) / (float)Strike); _raised += (raise - _raised) * (raise < _raised ? .6f : .25f); if (_blow < 0 && _blow > -Rest) _raised *= .94f;
         _is = new(Feet, Yaw, _up, _went, Speed, Share, _raised, _bows, _pain, Dead ? Soft(0, 1, _fallen / 60f) : 0, _in.Count > 0 ? 1 - _in[0].Left / (float)Arms.Fuse : 0); if (!_drawn) (_was, _drawn) = (_is, true);
     }
