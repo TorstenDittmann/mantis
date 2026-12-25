@@ -1,0 +1,78 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject.Skies;
+
+/// <summary>The sky over the game: it tells <see cref="Heaven"/> the hour and the weather, and who walks through the mist.</summary>
+internal sealed class Air
+{
+    /// <summary>How far one sees at most.</summary>
+    public const float Far = 3200;
+    // The whole island, a point for each five metres.
+    private const float Spacing = 5; private const int Side = 544;
+    private static readonly Lazy<Heaven> Made = new(() => new(Heaven.Lay(Heights(), new(Isle.Middle.X - Spacing * Side / 2, Isle.Middle.Z - Spacing * Side / 2), Spacing, Side, Isle.Sea)));
+
+    /// <summary>Whether one lights a lantern now.</summary>
+    public static bool Dark(ProjectGame w) => w.Hour is < 6.1f or > 18f;
+
+    // The land is asked many times for the same points, so its heights are kept, and all processors help.
+    private static Func<float, float, float> Heights()
+    {
+        const int side = Side + 2; float x0 = Isle.Middle.X - Spacing * (Side / 2 + 1), z0 = Isle.Middle.Z - Spacing * (Side / 2 + 1); var all = new float[side * side];
+        Parallel.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
+        return (x, z) =>
+        {
+            float u = Math.Clamp((x - x0) / Spacing, 0, side - 1.001f), v = Math.Clamp((z - z0) / Spacing, 0, side - 1.001f); int i = (int)u, k = (int)v; int at = k * side + i;
+            return float.Lerp(float.Lerp(all[at], all[at + 1], u - i), float.Lerp(all[at + side], all[at + side + 1], u - i), v - k);
+        };
+    }
+
+    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new();
+    private Spell _spell = Spell.Clear; private bool _fresh = true;
+
+    /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
+    internal static Spell Over(ProjectGame w, Vector3 at)
+    {
+        var out_ = at - Isle.Middle; float wave = Easing.Smooth((SeededNoise.Value(new Vector2(w.Hour * .55f, 3), 17) - .35f) / .3f);
+        // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.
+        float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-out_.Z / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
+        Spell Of(Region region) => Drift.Turned(region, w.Season) switch
+        {
+            Region.Red => Spell.Clear,
+            Region.Rain => Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, wave),
+            Region.Shut => Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
+            Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => new(.8f, .9f, 0, 0, 0, new(1.1f, .4f))
+        };
+        var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
+        return Spell.Mix(here, Of(Region.Dark), dark);
+    }
+
+    public void Draw(Canvas canvas, ProjectGame w)
+    {
+        var wakes = new List<MistWake>();
+        void Part(Vector3 before, Vector3 now, float wide)
+        {
+            var at = canvas.Between(before, now); var went = (now - before) * 50; if (went.Length() > 7) went *= 7 / went.Length();
+            if (canvas.Sees(at, 4, 60)) wakes.Add(new(new(at.X, at.Z), new(at.X - went.X, at.Z - went.Z), wide));
+        }
+        Part(w.Hunter.FeetBefore, w.Hunter.Feet, 3.2f);
+        if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
+        if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
+        _spell = Over(w, canvas.Eye);
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, w.Hour, w.Season) { Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
+        _fresh = false;
+    }
+
+    /// <summary>Called when everything else is in the picture and all lamps are lit.</summary>
+    public void Finish(Canvas canvas, ProjectGame w)
+    {
+        _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell);
+        Heaven.Adapt(canvas.Scene, canvas.Eye, canvas.Front, canvas.Lights);
+        if (canvas.Scene.Globals is { } all) all["night"] = new(Easing.Smooth((w.Hour < 12 ? 5.5f - w.Hour : w.Hour - 18) / 1.2f), 0, 0, 0);
+    }
+
+    /// <summary>Called last: roofs keep rain and snow off.</summary>
+    public void Cover(Canvas canvas) { if (canvas.Scene.Weather != null) _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); }
+}

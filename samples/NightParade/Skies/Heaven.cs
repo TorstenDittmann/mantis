@@ -1,0 +1,163 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject.Skies;
+
+/// <summary>What the sky has to know about a picture.</summary>
+/// <param name="Hour">0 to 24. The sun is highest at 12.</param>
+/// <param name="Season">Autumn 0, winter 1, spring 2, summer 3, and between two while they change.</param>
+internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds, float Hour, float Season = 0)
+{
+    public Spell Spell { get; init; } = Spell.Clear;
+    /// <summary>Who parts the mist.</summary>
+    public MistWake[] Wakes { get; init; } = [];
+    /// <summary>One picture for review, which has no frames before it.</summary>
+    public bool Still { get; init; }
+}
+
+/// <summary>The weather of a moment. Each number runs from 0 to 1.</summary>
+internal readonly record struct Spell(float Clouds, float Mist, float Rain, float Snow, float Storm, Vector2 Wind)
+{
+    /// <summary>How wet the ground is, how much snow lies on it, and the light of a flash.</summary>
+    public float Wet { get; init; } public float White { get; init; } public float Flash { get; init; }
+    public static readonly Spell Clear = new(.25f, .6f, 0, 0, 0, new(.7f, .3f));
+    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t) };
+}
+
+/// <summary>Sun, moon, sky, mist and the finish of the picture, for every hour. One for the whole game.</summary>
+internal sealed class Heaven
+{
+    // The compass of the sky is turned, so that the moon of the first hunt stands ahead of whoever follows the trail north, the sun
+    // rises behind the ridge above the den, and the moon goes down over the dark mountain.
+    private const float Turn = 1.3f;
+    private const float Glade = 2.7f;
+    // One moon for all nights, a little past full. It stands in the east when it gets dark and in the west at dawn.
+    private static readonly float[] Days = [300, 20, 100, 195];
+    private readonly DaySky?[] _skies = new DaySky?[4];
+
+    public GroundMist Mist { get; }
+
+    public Heaven(GroundMist mist) => Mist = mist;
+
+    /// <summary>
+    /// Where mist lies on this land: deep in the hollows, which fill to the height of the land around them, and thin to the ankles on
+    /// everything else that is level. Steep ground sheds it.
+    /// </summary>
+    public static GroundMist Lay(Func<float, float, float> height, Vector2 corner, float spacing, int side, float sea = -1e6f)
+    {
+        var pools = GroundMist.Over(height, corner, spacing, side, 46, .9f);
+        return new(corner, spacing, side, p =>
+        {
+            float land = MathF.Max(height(p.X, p.Y), sea), pool = pools.At(p.X, p.Y).Surface; if (pool == 0) pool = land;
+            float x = height(p.X + 3, p.Y) - height(p.X - 3, p.Y), z = height(p.X, p.Y + 3) - height(p.X, p.Y - 3), steep = MathF.Sqrt(x * x + z * z) / 6;
+            // Its top stays below the eyes of whoever stands in it, but for a few deep hollows like the den. At dawn it rises over them.
+            float deep = pool - land;
+            return (land + Math.Clamp(deep, .7f, 1.35f) + Math.Clamp(1.4f * (deep - 4.5f), 0, 6), 1 - .8f * Easing.Smooth((steep - .3f) / .4f));
+        });
+    }
+
+    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, Ground = new(.30f, .235f, .165f), North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
+
+    /// <summary>The look of an hour. They are blended around the clock.</summary>
+    private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
+
+    private static readonly Tone[] Tones =
+    [
+        new(0,     .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(4.6f,  .35f, .0070f, .030f, 170, 2.4f, .70f, .100f, 1.3f, -.10f, 1.06f, .90f, new(.003f, .006f, .012f), new(.98f, 1, 1.03f)),
+        new(6.1f,  -.35f, .0022f, .020f, 330, 1.25f, .74f, .060f, 3f, .10f, 1.10f, .94f, new(.001f, .002f, .004f), new(1.06f, 1, .90f)),
+        new(7.6f,  -.15f, .0022f, .018f, 420, 1.25f, .72f, .055f, 1.4f, .10f, 1.09f, .98f, new(.001f, .002f, .004f), new(1.05f, 1, .92f)),
+        new(8.5f,  .00f, .0022f, .015f, 700, 1.2f, .66f, .050f, .2f, .04f, 1.05f, 1.05f, default, Vector3.One),
+        new(12,    -.10f, .0012f, .012f, 900, 1.0f, .60f, .015f, -.8f, .02f, 1.06f, 1.04f, default, Vector3.One),
+        new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
+        new(16.8f, -.60f, .0018f, .018f, 600, 1.0f, .60f, .040f, -.2f, .03f, 1.09f, .92f, new(.0005f, .001f, .003f), new(1.01f, 1, .99f)),
+        new(17.4f, -.70f, .0024f, .020f, 420, 1.0f, .58f, .060f, .2f, -.02f, 1.12f, .80f, new(.001f, .003f, .009f), new(1, 1, 1)),
+        new(18.0f, 1.20f, .0040f, .024f, 300, 1.6f, .64f, .060f, .25f, -.03f, 1.10f, .88f, new(.002f, .004f, .010f), new(1, 1, 1.02f)),
+        new(18.5f, 1.15f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(19.3f, -.55f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(20.4f, -.40f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(24,    .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+    ];
+
+    private static Tone At(float hour)
+    {
+        hour -= 24 * MathF.Floor(hour / 24);
+        int i = 0; while (i + 2 < Tones.Length && Tones[i + 1].Hour <= hour) i++;
+        Tone a = Tones[i], b = Tones[i + 1]; float t = Easing.Smooth((hour - a.Hour) / (b.Hour - a.Hour));
+        float M(float x, float y) => float.Lerp(x, y, t);
+        return new(hour, M(a.Stops, b.Stops), M(a.Fog, b.Fog), M(a.Thin, b.Thin), M(a.Reach, b.Reach), M(a.Shafts, b.Shafts), M(a.Lean, b.Lean), M(a.Mist, b.Mist), M(a.Rise, b.Rise), M(a.Warm, b.Warm), M(a.Contrast, b.Contrast), M(a.Colour, b.Colour), Vector3.Lerp(a.Lift, b.Lift, t), Vector3.Lerp(a.Gain, b.Gain, t));
+    }
+
+    /// <summary>
+    /// Called first, when the camera is set: the light, the air and the sky. Lamps and everything solid come afterwards.
+    /// Returns the sky's frame, which knows where sun and moon stand.
+    /// </summary>
+    public DaySky.Frame Light(Scene scene, in Sight sight)
+    {
+        var air = sight.Spell; var tone = At(sight.Hour);
+        // The sun moves in steps, so that shadows are not drawn again for every frame.
+        // The sun of autumn is up when a hunt ends, and then it takes its time: the ridge, the road of lanterns and the town lie in one light.
+        float late = (sight.Hour - 17.2f) / .8f, slow = sight.Hour is < 4.6f or > 9.5f ? sight.Hour : sight.Hour < 6 ? float.Lerp(4.6f, 6.84f, (sight.Hour - 4.6f) / 1.4f) : sight.Hour < 7.8f ? float.Lerp(6.84f, 7.36f, (sight.Hour - 6) / 1.8f) : float.Lerp(7.36f, 9.5f, (sight.Hour - 7.8f) / 1.7f);
+        double hour = Math.Floor((slow - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
+        var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
+        scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
+        scene.LocalShadowSize = 512;
+        scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
+        scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
+        {
+            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
+        };
+        var travel = air.Wind * sight.Seconds;
+        // From a height one looks over a whole night, and that is dark: a few warm points in it count for more than the trees.
+        float over = Easing.Smooth((sight.Eye.Y - 24) / 16) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f);
+        // The thick haze of midnight belongs to the wood of the first hunt. Over open land the night is clear, and one sees from the ridge to the mountain.
+        float wood = 1 - Easing.Smooth((new Vector2(sight.Eye.X, sight.Eye.Z + 115).Length() - 150) / 60) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f) * .82f;
+        // On the plain between the wood and the village no lamp burns but one's own. The night there is as dark as from the ridge, so that it counts.
+        float dark = Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7.6f) / 1.2f), plain = dark * (1 - wood) / .82f * (1 - over) * (.35f + .65f * Easing.Smooth((new Vector2(sight.Eye.X + 331, sight.Eye.Z + 300).Length() - 30) / 45));
+        scene.Atmosphere = new Atmosphere
+        {
+            Density = tone.Fog * wood * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
+            Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
+            Mist = new MistLayer(Mist) { Density = (tone.Mist + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain), Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
+        };
+        // Long enough for the crowns on the other side of a pond.
+        scene.Reflections = new ScreenReflections(MaxDistance: 70, Thickness: .8f) { VarySteps = true };
+        scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
+        scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
+        // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white.
+        float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
+        scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .05f * wet, 0, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * gray) * (1 - .30f * over - .12f * plain))
+        {
+            DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
+        };
+        scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
+        // The long exposure of dusk and dawn would fill a burning sky with stars.
+        sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
+        sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white);
+        // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
+        if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
+        // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
+        float fill = sky.Moonlit ? 2.9f - 1.0f * plain : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        // Water and paper mirror the sky as bright as it is. Only the shade is filled.
+        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
+        scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
+        return sky;
+    }
+
+    /// <summary>
+    /// Called when all lamps are lit. Eyes that stand in the light of a fire see less of the dark around it, so the picture closes a
+    /// little. It depends on where one stands and not on time.
+    /// </summary>
+    public static void Adapt(Scene scene, Vector3 eye, Vector3 ahead, IReadOnlyList<LocalLight> lamps)
+    {
+        float light = 0;
+        foreach (var lamp in lamps)
+        {
+            var to = lamp.Position + ahead * -1.5f - eye; float far = to.Length(); if (far > lamp.Range) continue;
+            float seen = .35f + .65f * Easing.Smooth((Vector3.Dot(to / MathF.Max(far, .01f), ahead) + .3f) / .8f), fade = 1 - far / lamp.Range;
+            light += Vector3.Dot(lamp.Intensity, new(.3f, .6f, .1f)) * seen * fade * fade / (1 + .12f * far * far);
+        }
+        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(1.5f, .75f * MathF.Log2(1 + 9 * light));
+    }
+}

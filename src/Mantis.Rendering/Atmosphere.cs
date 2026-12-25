@@ -49,6 +49,8 @@ public sealed record Atmosphere
     public FogVolume[] Volumes { get; init; } = [];
     /// <summary>Optional moving cloud layer. It shadows lit surfaces and the fog.</summary>
     public CloudLayer? Clouds { get; init; }
+    /// <summary>Optional mist that follows the land. It adds to the height fog and takes its color and asymmetry.</summary>
+    public MistLayer? Mist { get; init; }
 
     /// <summary>Step count for a host quality preset when <see cref="Steps"/> is zero.</summary>
     public static int StepsFor(string quality) => quality switch
@@ -105,6 +107,7 @@ public sealed record Atmosphere
                     "nonnegative softness.", nameof(Volumes));
         }
         Clouds?.Validate();
+        Mist?.Validate();
     }
 }
 
@@ -198,19 +201,20 @@ public sealed record CloudLayer
 /// Shared native and browser uniform data for the atmosphere pass, std140 like fog.frag: the inverse
 /// camera, the single sun map, eye and time, sun and exposure, fog color and density, fog shape,
 /// lighting, ambient with the volume count, the cloud layer and its travel, then <see cref="VolumeFloats"/> numbers per
-/// volume, the color of sunlight, the shape of the clouds, where they stand, the corner of their shadow map, and
-/// lightning with the pass.
+/// volume, the color of sunlight, the shape of the clouds, where they stand, the corner of their shadow map,
+/// lightning with the pass, and the <see cref="MistLayer"/> with its wakes.
 /// <see cref="CloudShadow"/> follows the cascades in the lit block, so surfaces and fog get the same cloud shadows.
 /// </summary>
 public sealed class AtmosphereBuffer
 {
     /// <summary>Center and bounding radius, albedo and density, drift and billows, inverse rotation, half extents and softness.</summary>
     public const int VolumeFloats = 20;
-    public const int Floats = 64 + VolumeFloats * Atmosphere.MaxVolumes + 20;
+    public const int Floats = 64 + VolumeFloats * Atmosphere.MaxVolumes + 20 + MistFloats;
+    private const int MistFloats = 12 + 8 * MistLayer.MaxWakes;
     /// <summary>Offset of the two cloud vectors.</summary>
     public const int CloudOffset = 56;
     /// <summary>Offset of the color of sunlight.</summary>
-    public const int SunOffset = Floats - 20;
+    public const int SunOffset = 64 + VolumeFloats * Atmosphere.MaxVolumes;
     /// <summary>Offset of the growth, travel and reach of the clouds and whether the half-size picture of them exists.</summary>
     public const int CloudShapeOffset = SunOffset + 4;
     private const int CloudMapOffset = CloudShapeOffset + 8, FlashOffset = CloudMapOffset + 4;
@@ -226,13 +230,21 @@ public sealed class AtmosphereBuffer
     /// and 2 blends those over the world. <see cref="Update"/> writes 0. The fraction moves the first sample of
     /// every ray, see <see cref="PhaseOf"/>.
     /// </summary>
-    public const int PassOffset = Floats - 1;
+    public const int PassOffset = MistOffset - 1;
+    /// <summary>
+    /// Offset of the mist: the corner of its grid, points per unit and the first column that the host adds, then rise,
+    /// softness, density and billows, then travel, billows per unit and churn. Two vectors for each wake follow: where
+    /// the body is and was, and radius, strength, the points along one side of the grid and the number of wakes.
+    /// </summary>
+    public const int MistOffset = SunOffset + 20;
     /// <summary>Offset of the channels of <see cref="ResolveEffect.AtDistance"/>, zero to blend the effect before the fog.</summary>
     public const int SmokeOffset = SunOffset + 3;
     public float[] Data { get; } = new float[Floats];
     private readonly FogVolumeSlots _volumes = new();
     /// <summary>True when the last update found Scene.Atmosphere.</summary>
     public bool Active { get; private set; }
+    /// <summary>The map of the mist in the last update, which hosts copy beside the light records.</summary>
+    public GroundMist? Mist { get; private set; }
     /// <summary>True when it has a layer of clouds to draw.</summary>
     public bool HasClouds => Data[CloudOffset + 1] > 0;
 
@@ -241,6 +253,7 @@ public sealed class AtmosphereBuffer
     {
         Array.Clear(Data);
         Active = false;
+        Mist = null;
         Array.Clear(CloudShadow);
         if (scene.Atmosphere is not { } fog || scene.Lighting is not { } sun) return;
         Active = true;
@@ -257,6 +270,20 @@ public sealed class AtmosphereBuffer
         Write(52, new Vector4(fog.Ambient, _volumes.Count));
         Write(SunOffset, new Vector4(scene.SunLight, scene.Resolve?.DistanceLayer ?? 0));
         if (fog.Clouds is { Coverage: > 0, Density: > 0 } c) UpdateClouds(scene, c, sun, fog.Height);
+        if (fog.Mist is { Density: > 0 } mist)
+        {
+            Mist = mist.Ground;
+            float unit = 1 / mist.FeatureSize;
+            Write(MistOffset, new Vector4(mist.Ground.Corner, 1 / mist.Ground.Spacing, 0));
+            Write(MistOffset + 4, new Vector4(mist.Rise, MathF.Max(mist.Softness, 1e-3f), mist.Density, mist.Billows));
+            Write(MistOffset + 8, new Vector4(mist.Travel * unit, unit, mist.Churn));
+            for (int i = 0; i < MistLayer.MaxWakes; i++)
+            {
+                var wake = i < mist.Wakes.Length ? mist.Wakes[i] : default;
+                Write(MistOffset + 12 + 8 * i, new Vector4(wake.Now, wake.Before.X, wake.Before.Y));
+                Write(MistOffset + 16 + 8 * i, new Vector4(wake.Radius, wake.Strength, mist.Ground.Side, mist.Wakes.Length));
+            }
+        }
         for (int i = 0; i < _volumes.Count; i++)
         {
             var v = fog.Volumes[_volumes.Drawn[i]];

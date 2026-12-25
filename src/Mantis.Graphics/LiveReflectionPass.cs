@@ -71,6 +71,7 @@ public partial class GpuHost
     private nint _livePackPipeline, _liveRestorePipeline;
     // While a face is drawn: its bit, the layers it shows and whether it draws the scenery that it keeps.
     private int _liveBit, _liveLayers;
+    private LodProjection _liveLod;
     private bool _liveKeeps;
 
     /// <summary>Probes of <see cref="Scene.LiveReflections"/> in the last frame.</summary>
@@ -373,6 +374,10 @@ public partial class GpuHost
         _activeCamera = faces.Views[face] with { ClearColor = scene.ClearColor with { W = 0 } };
         _liveBit = 1 << 6 * faces.Slot + face;
         _liveLayers = faces.Probe.Layers;
+        // A mirror's near plane is its floor. Whatever touches the floor would get the finest level at any distance.
+        var probeView = faces.Views[face];
+        _liveLod = LodProjection.Create(faces.Mirror?.Camera ?? probeView.ViewProjection, probeView.Target.Width, probeView.Target.Height,
+            scene.LodPixelError * faces.Probe.LodError);
         (target.MultisampleColor, target.MultisampleDepth) = (work.MultisampleColor, work.MultisampleDepth);
         if (faces.Probe.IsFloor)
         {
