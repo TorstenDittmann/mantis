@@ -199,6 +199,8 @@ internal sealed class Dog(ProjectGame game)
         Eye = hunter.Feet; return behind > 8 ? (hunter.Feet, MathF.Min(8.6f, _pace + 1)) : (Feet, 0);
     }
     private int _warm;
+    /// <summary>Whether it runs ahead because you go the right way, as everybody can see.</summary>
+    public bool Warm => Mood == Dogs.Lost && game.Trail.Sought != null && _warm > 14;
 
     /// <summary>A tick in which the world stands still.</summary>
     public void Hold() { (Before, AheadBefore) = (Feet, Ahead); Motion.Hold(); }
