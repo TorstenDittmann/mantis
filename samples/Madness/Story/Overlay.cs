@@ -49,10 +49,10 @@ internal sealed class Overlay
         }
         if (world.Talk.Now is { } line && world.Settings.Subtitles) Said(line, (world.Talk.Since - 1 + blend) / 60, w, h);
         // What the hands can do: the key in a ring, as somebody would draw it.
-        bool holds = world.Role is Examine or Compare or Kodak; float low = holds ? h * .44f : h * .60f; foreach (var (key, text) in world.Role.Prompts(world))
+        bool holds = world.Role is Examine or Compare or Kodak; float low = holds ? h * .44f : h * .60f; foreach (var cue in journey.Hints.Prompts.Lines)
         {
-            var name = Set(Key(key, journey.Notes.Pad), 5, Pages.Typed, 80); var does = Set(text, 6.4f, Pages.Print, 150); float ring = Max(9.5f, name.Width + 6), whole = ring + 4 + does.Width, x = holds ? w * .07f : (w - whole) / 2;
-            _hud.Image(new(x - 14, low - 5, whole + 28, 19), _shade, tint: new(1, 1, 1, .55f)); _hud.Panel(new(x, low, ring, 9.5f), new(new(0, 0, 0, .28f), Bone with { W = .85f }, .42f, 4.75f)); Bright(name, x + (ring - name.Width) / 2, low + 1.75f, Bone); Bright(does, x + ring + 4, low + .7f, Bone); low += 13;
+            float seen = cue.Was + (cue.On - cue.Was) * blend; if (seen < .01f) continue; var name = Set(Key(cue.Key, journey.Notes.Pad), 5, Pages.Typed, 80); var does = Set(cue.Text, 6.4f, Pages.Print, 150); float ring = Max(9.5f, name.Width + 6), whole = ring + 4 + does.Width, x = holds ? w * .07f : (w - whole) / 2;
+            _hud.Image(new(x - 14, low - 5, whole + 28, 19), _shade, tint: new(1, 1, 1, .55f * seen)); _hud.Panel(new(x, low, ring, 9.5f), new(new(0, 0, 0, .28f * seen), Bone with { W = .85f * seen }, .42f, 4.75f)); Bright(name, x + (ring - name.Width) / 2, low + 1.75f, Bone with { W = seen }); Bright(does, x + ring + 4, low + .7f, Bone with { W = seen }); low += 13 * seen;
         }
         // Rounds, one by one, for as long as they matter.
         float arm = journey.Hints.Arm(blend); if (world.Role is Walk and not Elder && world.Arms.Now is { } held && arm > .01f)
