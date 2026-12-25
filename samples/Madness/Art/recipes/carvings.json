@@ -5,7 +5,8 @@
     "carvings/ornament.glb": "carvings/carve.cs",
     "carvings/copy.glb": "carvings/carve.cs",
     "carvings/master.glb": "carvings/master.cs",
-    "carvings/mock.glb": "carvings/master.cs"
+    "carvings/mock.glb": "carvings/master.cs",
+    "carvings/fresh.glb": "carvings/fresh.cs"
   },
   "scenes": {
     "carving_early": "carvings/early.glb",
@@ -13,7 +14,8 @@
     "carving_ornament": "carvings/ornament.glb",
     "carving_copy": "carvings/copy.glb",
     "carving_master": "carvings/master.glb",
-    "carving_mock": "carvings/mock.glb"
+    "carving_mock": "carvings/mock.glb",
+    "carving_fresh": "carvings/fresh.glb"
   },
   "globals": {
     "lampone": [
@@ -137,6 +139,23 @@
     "carving_flame": {
       "source": "carvings/flame.glsl",
       "vertex": "carvings/flamebody.glsl"
+    },
+    "carving_fresh": {
+      "source": "carvings/fresh.glsl",
+      "parameters": {
+        "panel": [
+          0,
+          1,
+          0,
+          2
+        ]
+      },
+      "textures": {
+        "cutface": "2d",
+        "cutdeep": "2d",
+        "stone": "color",
+        "stonedata": "2d"
+      }
     }
   },
   "packs": {
@@ -152,6 +171,9 @@
     "masterwork": [
       "carving_master",
       "carving_mock"
+    ],
+    "newest": [
+      "carving_fresh"
     ]
   },
   "screens": {
