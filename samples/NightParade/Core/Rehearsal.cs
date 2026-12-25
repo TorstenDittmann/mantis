@@ -108,7 +108,7 @@ public sealed partial class ProjectGame
             {
                 var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
                 foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return view.Draw(aspect, 1, scout.Tick / 60f); }
-                if (stage == Firsts[0].Stage) { var scene = view.Draw(aspect, 1, scout.Tick / 60f); Ready.Show(scene, scout.Hunter.Eyes); yield return scene; foreach (var g in Hunts()) { view.Turn(g); yield return view.Draw(aspect, 1, g.Tick / 60f); } view.Turn(scout); }
+                if (stage == Firsts[0].Stage) { foreach (var g in Hunts()) { view.Turn(g); var scene = view.Draw(aspect, 1, g.Tick / 60f); /* At night with a lamp, whose programs also draw a clear dawn. */ if (g.Chapter == Chapter.Clearing) Ready.Show(scene, g.Hunter.Eyes); yield return scene; } view.Turn(scout); }
                 if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
             }
         }
