@@ -15,13 +15,13 @@ internal sealed class Calm
     private const float Dry = .05f, Falls = .16f;
     public const int First = 7 * 60;
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
-    private readonly (int Due, int Left)[] _pots = new (int, int)[Houses.Length]; private SeededRandom _dice = new(57, 6); private int _since = -1, _drum, _beat, _knock, _count, _calls; private bool _wet, _began;
+    private readonly (int Due, int Left)[] _pots = new (int, int)[Houses.Length]; private SeededRandom _dice = new(57, 6); private int _since = -1, _drum, _beat, _knock, _count, _calls, _line, _mute; private bool _wet, _began;
     /// <summary>Where they stand and beat, in the numbers of the pier: under the eaves, all on the side of the land.</summary>
     private static readonly (float X, float Z)[] Houses = [(9, -39), (-4, -47), (14, -52), (-15, -58), (3, -63)];
 
     /// <summary>Ticks since the rain stopped, or -1 while it falls.</summary>
     public int Since => _since;
-    public void Reset() { Now.Clear(); Array.Clear(_pots); _dice = new(57, 6); (_since, _drum, _beat, _knock, _count, _calls, _wet, _began) = (-1, 0, 0, 0, 0, 0, false, false); }
+    public void Reset() { Now.Clear(); Array.Clear(_pots); _dice = new(57, 6); (_since, _drum, _beat, _knock, _count, _calls, _line, _mute, _wet, _began) = (-1, 0, 0, 0, 0, 0, 0, 0, false, false); }
 
     /// <summary>How still it is, from 0 to 1, for whoever stands on the shore of the bay: no wave, no wind, no frog.</summary>
     public float Still { get; private set; }
@@ -40,16 +40,20 @@ internal sealed class Calm
         var end = Amagaura.On(0, 0, 0); float out_ = Easing.Smooth(1 - (Far(feet, end) - 5) / 26), loud = 1 - .86f * out_;
         for (int i = 0; i < _pots.Length; i++)
         {
-            var (due, left) = _pots[i]; if (--due > 0) { _pots[i] = (due, left); continue; }
+            if (i == 1) continue; var (due, left) = _pots[i]; if (--due > 0) { _pots[i] = (due, left); continue; }
             // Nobody keeps time, but each one keeps his own for a while.
             if (left <= 0) left = _dice.Next(7, 19); left--; _pots[i] = (left == 0 ? _dice.Next(50, 190) : 17 + 5 * i + _dice.Next(0, 5), left); Now.Add(("coast-pot", Mouth(i), loud * _dice.Range(.55f, 1)));
         }
-        if (--_drum <= 0) { _beat = (_beat + 1) % 4; _drum = _beat == 3 ? 27 : 54; Now.Add(("coast-drum", Mouth(4), loud * (_beat == 0 ? 1 : .7f))); }
+        if (--_drum <= 0) { _beat = (_beat + 1) % 4; _drum = _beat == 3 ? 27 : 54; Now.Add(("coast-drum", Mouth(4), loud * (_beat == 0 ? 1 : .7f)));
+            // One old man takes no pot. He hums the song that the rowers had, four lines and a rest, and breaks off when it knocks.
+            if (_beat == 0 && _mute <= 0) { _line = (_line + 1) % 6; if (_line < 4) Now.Add(("coast-hum" + (_line + 1), Mouth(1), 1)); }
+        }
+        if (_mute > 0) _mute--;
 
         if (--_knock > 0) return;
         // Three knocks, as evenly as one bails.
         if (_count == 0 && out_ < .35f) { _knock = 60; return; }
-        var from = Amagaura.On(-7 + 3 * MathF.Sin(_calls * 1.9f), -Pier.High + .2f, MathF.Max(34, 78 - 7 * _calls)); Now.Add(("hull-knock", from, 1));
+        var from = Amagaura.On(-7 + 3 * MathF.Sin(_calls * 1.9f), -Pier.High + .2f, MathF.Max(34, 78 - 7 * _calls)); Now.Add(("hull-knock", from, 1)); (_mute, _line) = (9 * 60, 5);
         if (_count == 0 && _calls == 0 && w.Dog.Mood != Dogs.Away) Now.Add(("whine", w.Dog.Feet + new Vector3(0, .5f, 0), .8f));
         _count = (_count + 1) % 3; if (_count > 0) { _knock = 41; return; } _calls++; _knock = _dice.Next(13 * 60, 19 * 60);
     }

@@ -68,6 +68,8 @@ internal sealed class Kuzuha
     }
     private static float Smooth(float t) => Mantis.Core.Easing.Smooth(Math.Clamp(t, 0, 1));
     private void To(Does now) => (Now, _since) = (now, 0);
+    /// <summary>Whether these are her words, for the ear.</summary>
+    internal bool Says(string text) => _says == text;
     private void Say(ProjectGame w, string text, int ticks) { (_says, _saysAt) = (text, w.Tick); w.Speak(text, ticks); }
     private void Turn(Vector3 to, float share) { var way = Flat(to - Feet); if (Length(way) < .05f) return; way = Unit(way); if (Dot(way, Ahead) < -.9f) way = Right(Ahead); Ahead = Unit(Mix(Ahead, way, share)); }
 
