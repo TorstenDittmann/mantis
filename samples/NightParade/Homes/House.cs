@@ -20,6 +20,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _made;
     /// <summary>The maps of the sun that it is drawn into, a bit for each, from the nearest to the furthest. What is low or small is not missed in the far ones.</summary>
     public int Casts { get; init; } = Batch.AllCascades;
+    /// <summary>For what glows by itself: the lamps that stand for its light leave this layer out, or they would burn it white from close by.</summary>
+    public int Layers { get; init; } = 1;
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made
     {
         get
@@ -40,7 +42,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     {
         var middle = at.Translation; if (!canvas.Sees(middle, radius * 1.5f, 1400)) return;
         float far = Vector3.Distance(canvas.Eye, middle); if (far > radius + 200) passes &= ~RenderPass.Shadow; if (passes == 0) return; Instance[] here = [new(at, new Vector4(light, light, light, 1))];
-        void Add(Mesh[] meshes, string part, RenderPass own, int maps = Batch.AllCascades) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, ShadowCascades = maps & Casts, Id = $"home-{id}-{copy}-{part}{i}" }); }
+        void Add(Mesh[] meshes, string part, RenderPass own, int maps = Batch.AllCascades) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, ShadowCascades = maps & Casts, Layers = Layers, Id = $"home-{id}-{copy}-{part}{i}" }); }
         // A plain copy throws the shadows: that of the walls into all maps, and that of small things and of what stands inside only into the nearest.
         bool copied = Plain < float.PositiveInfinity;
         if (copied) { Add(Simple.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow); if (far > Plain) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001); }
