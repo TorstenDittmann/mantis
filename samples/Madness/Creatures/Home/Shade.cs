@@ -41,6 +41,8 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
 
     public override void Lay(World world, Level level) { _feet = [.. _feet.Select(f => level.Floor(f, 1.5f, 4))]; foreach (var foot in _feet) level.Solid([RigidShape.Box(new(.30f, High / 2, .30f))], foot + new Vector3(0, High / 2, 0), null, Stuff.Stone); }
     public override IEnumerable<float> Load(World world) => Shade.Load();
+    /// <summary>The window nearest to this place stays dark, whatever lamp burns.</summary>
+    public Vector3? Nobody { get; init; }
     // How far through the city the windows wake with a lamp, in metres. The third wakes none.
     private float _reach, _reached, _share;
     public override void Tick(World world) { _reached = _reach; int wakes = Array.FindIndex(_left, l => l > 0); if (wakes >= 0 && _full[wakes] > .3f && _left[wakes] > 170) { (float most, _share) = _full[wakes] > .8f ? (4200f, .42f) : (420f, .16f); _reach = MathF.Min(most, _reach * 1.028f + .25f); } else _reach = MathF.Max(0, _reach * .978f - .2f); for (int i = 0; i < _light.Length; i++) { _was[i] = _light[i]; if (_left[i] > 0) _left[i]--; _light[i] += ((_left[i] > 0 ? _full[i] : 0) - _light[i]) * (_left[i] > 0 ? .035f : .028f); } }
@@ -51,12 +53,23 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
         (float R, float Y, float Edge)[] line = [(.34f, -.1f, .10f), (.33f, .03f, .10f), (.27f, .09f, .16f), (.205f, .24f, .24f), (.175f, .55f, .28f), (.165f, .90f, .28f), (.19f, 1.10f, .22f), (.27f, 1.20f, .14f), (.40f, 1.29f, .10f), (.445f, 1.345f, .16f), (.42f, 1.365f, .16f), (.33f, 1.325f, .10f), (.18f, 1.285f, .06f), (.001f, 1.275f, 0)]; const int Round = 80; var points = new List<Vertex>(); var faces = new List<uint>();
         Vector3 At(int j, int i) { var (r, y, edge) = line[Math.Clamp(j, 0, line.Length - 1)]; float a = i * MathF.Tau / Round, off = MathF.Abs(MathF.IEEERemainder(a - y * .62f, MathF.Tau / 5)) / (MathF.PI / 5); r *= 1 + edge * (.5f - MathF.Pow(off, .8f)) + .02f * (Grain.At(new(MathF.Cos(a) * 3, y * 7, MathF.Sin(a) * 3)) - .5f); return new(r * MathF.Sin(a), y, -r * MathF.Cos(a)); }
         for (int j = 0; j < line.Length; j++) for (int i = 0; i <= Round; i++) { var u = At(j, i + 1) - At(j, i - 1); var v = At(j + 1, i) - At(j - 1, i); var n = Vector3.Cross(v, u); n = n.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(n); points.Add(new(At(j, i), n, Vector4.One, new(i * 1.6f / Round, line[j].Y))); }
-        for (int j = 0; j + 1 < line.Length; j++) for (int i = 0; i < Round; i++) { uint a = (uint)(j * (Round + 1) + i), b = a + Round + 1; faces.AddRange([a, a + 1, b, b, a + 1, b + 1]); } return Matter.Dress(new Mesh([.. points], [.. faces]), look, 21);
+        for (int j = 0; j + 1 < line.Length; j++) for (int i = 0; i < Round; i++) { uint a = (uint)(j * (Round + 1) + i), b = a + Round + 1; faces.AddRange([a, b, a + 1, b, b + 1, a + 1]); } return Matter.Dress(new Mesh([.. points], [.. faces]), look, 21);
+    }
+    // The nearest of them light the wall around them and the snow below, as pane.glsl wakes them.
+    private readonly List<(float Far, Cyclopean.Lit Pane, float On)> _near = [];
+    private void Shine(Cyclopean walls, in Sight sight, float reach)
+    {
+        const float Far = 42; _near.Clear(); foreach (var pane in walls.Panes)
+        {
+            float far = Vector3.Distance(pane.At, sight.Eye); if (far > Far || pane.Own > _share * 1.9f || Vector3.Dot(sight.Eye - pane.At, pane.Out) < 0 || Vector3.Dot(pane.At - sight.Eye, sight.Forward) < -9) continue; float two = pane.Own * 57.31f; two -= MathF.Floor(two); float on = Range.Smooth(reach + 1, reach * .8f, far * (.8f + .4f * two)); if (on > .01f) _near.Add((far, pane, on));
+        }
+        _near.Sort((a, b) => a.Far.CompareTo(b.Far)); float last = _near.Count > 22 ? _near[22].Far : Far;
+        foreach (var (far, pane, on) in _near.Take(22)) sight.Lights.Add(LocalLight.Point(pane.At + pane.Out * 1.5f - new Vector3(0, .5f, 0), new Vector3(.40f, 1, .58f) * (9 * pane.Size * on * Range.Smooth(last, last * .75f, far)), 12));
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         _stones ??= [new(Column(Matter.Of("sandstone", new Wear(Dirt: .6f, Edges: .8f, Frost: .35f) { Uneven = .9f }, .55f)), [.. _feet.Select((f, i) => new Instance(Matrix4x4.CreateRotationY(i * 1.1f) * Matrix4x4.CreateTranslation(f), Vector4.One))]) { Id = "old-lamps" }]; foreach (var stone in _stones) scene.Batches.Add(stone);
-        float reach = float.Lerp(_reached, _reach, sight.Blend); if (reach > 1) { Heaven.Windows = new(1, reach, _share); foreach (var walls in world.Level.Places.OfType<Cyclopean>()) if (walls.Lights() is { } lights) scene.Batches.Add(new(lights, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "windows" }); }
+        float reach = float.Lerp(_reached, _reach, sight.Blend); if (reach > 1) { Heaven.Windows = new(1, reach, _share); foreach (var walls in world.Level.Places.OfType<Cyclopean>()) if (walls.Lights(Nobody) is { } lights) { scene.Batches.Add(new(lights, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "windows" }); Shine(walls, sight, reach); } }
         for (int i = 0; i < _light.Length; i++)
         {
             float light = float.Lerp(_was[i], _light[i], sight.Blend); if (light < .01f) continue; float t = sight.Seconds, beat = 1 + .07f * MathF.Sin(t * 2.3f + i) + .05f * MathF.Sin(t * 5.1f); var at = Dish(i) + new Vector3(0, .16f, 0); OwnBody.Stars(scene, at, sight, .30f * light * beat, t + i * 3, .30f);

@@ -95,9 +95,9 @@ static class Arm
         {
             // Creases lie across every joint and are deep inside the bend. The wrist is full of them.
             float around = Atan2(p.X, p.Y), low = Smooth(-.60f, -.52f, p.Z), wrist = Bell(p.Z - Wrist - .034f, .026f) + .9f * Bell(p.Z - Wrist + .022f, .016f), palm = Smooth(.010f, -.012f, p.Y) * Smooth(Wrist, Wrist - .02f, p.Z), joint = 0; for (int f = 0; f < 5; f++) { var j = Finger(f); for (int k = f == 0 ? 1 : 0; k < 3; k++) joint = Max(joint, Bell(Vector3.Distance(p, j[k] + V(0, -.004f, 0)) - .010f, .012f)); }
-            float a = Pow(1 - Abs(2 * Noise(V(Sin(around) * 1.2f, Cos(around) * 1.2f, p.Z * 52 + 2.4f * Cloud(p * 24, 2))) - 1), 1.7f), b = Pow(1 - Abs(2 * Cloud(V(p.X * 34 + 9, p.Y * 30, p.Z * 66 + p.X * 38), 2) - 1), 3.2f);
+            float a = Pow(1 - Abs(2 * Noise(V(Sin(around) * 1.2f, Cos(around) * 1.2f, p.Z * 52 + 1.3f * Cloud(p * 24, 2))) - 1), 1.7f), b = Pow(1 - Abs(2 * Cloud(V(p.X * 34 + 9, p.Y * 30, p.Z * 66 + p.X * 38), 2) - 1), 3.2f);
             // No fold runs all the way across, and between two deep ones the leather is smooth.
-            float gaps = .30f + .70f * Smooth(.40f, .62f, Cloud(p * 58 + V(3, 1, 7), 2)); b = .42f + (b - .42f) * gaps; return (a - .45f) * .0050f * (.10f * low + wrist) + (b - .42f) * .0030f * (.10f + .75f * joint * (.55f + .45f * palm) + .30f * palm) + (Cloud(p * 34, 3) - .5f) * .0052f;
+            float gaps = .30f + .70f * Smooth(.40f, .62f, Cloud(p * 58 + V(3, 1, 7), 2)); b = .42f + (b - .42f) * gaps; return (a - .45f) * .0034f * (.10f * low + wrist) + (b - .42f) * .0030f * (.10f + .75f * joint * (.55f + .45f * palm) + .30f * palm) + (Cloud(p * 34, 3) - .5f) * .0052f;
         }); return c;
     }
     static Hide Threads(Clay clay)

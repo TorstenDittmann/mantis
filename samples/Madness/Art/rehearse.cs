@@ -7,7 +7,9 @@
 #:project ../Game.csproj
 using System.Reflection; using Mantis.Game; using MantisProject;
 const BindingFlags All = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
-string[] names = args.Length > 0 ? args : [.. Book.All.Select(c => c.Name)]; int failed = 0;
+// Each chapter gets a program of its own, like a player who goes on from there. What an earlier chapter leaves in memory would hide what this one does not name.
+if (args.Length != 1) return (args.Length > 0 ? args : [.. Book.All.Select(c => c.Name)]).Count(name => { using var one = System.Diagnostics.Process.Start(Environment.ProcessPath!, name); one.WaitForExit(); return one.ExitCode != 0; }) == 0 ? 0 : 1;
+string[] names = args; int failed = 0;
 foreach (string name in names)
 {
     try

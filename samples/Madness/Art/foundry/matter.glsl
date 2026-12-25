@@ -59,6 +59,8 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(color, vec3(.66, .72, .78) * (.8 + .35 * fern), frost * .85); rough = mix(rough, .62, frost); metal *= 1. - frost;
 
     s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z * (1. - .5 * frost)); s.alpha = 1.; s.specular *= mix(.15, 1., calm);
+    // After sunset the last of the sky lies on every edge that looks up, and nothing else tells one stone from the next.
+    if (starlit.x > 0.) { float lip = smoothstep(.05, .45, open) * (1. - smoothstep(.70, 1., open)) * smoothstep(-.05, .30, n.y) * (1. - smoothstep(25., 90., away)); s.emissive += (s.baseColor + .05) * skylight.rgb * vec3(.75, .95, 1.35) * starlit.x * (3.8 * lip * (.4 + 1.2 * wide) + 1.5 * hollow * calm * smoothstep(.12, .75, n.y) * (1. - smoothstep(.80, .97, n.y))); }
 #ifdef MATERIAL_SNOW
     snow(s, i, clamp(upon.x * snowLies(normalize(n + bend * .35)) + .35 * upon.x * smoothstep(.75, .35, hollow) * smoothstep(-.2, .3, n.y), 0., 1.) * calm, upon.y);
 #endif

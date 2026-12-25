@@ -1,4 +1,4 @@
-// A sculpted face of our own, see sculpt.py. The relief holds the slope along u and v and the roughness. The vertex's red is shade, blue is where a beard grows,
+// A sculpted face of our own, see sculpt.py. The relief holds the slope along u and v and the roughness. The vertex's red is shade, green is cold skin, blue is where a beard grows,
 // and no alpha means that hair grows on the head there. The sheet says which part of the
 // unwrapping the pictures hold: left, top, width and height. The instance's w is the frost, and one more for the dead.
 
@@ -15,6 +15,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 color = texture(portrait, p).rgb, shape = texture(relief, p).rgb;
     float open = i.color.r, stubble = i.color.b;
     float hairs = noise2(i.uv * vec2(900., 2600.)) * .6 + noise2(i.uv * 1700.) * .4;
+    // Weeks without a warm day: whoever has pale skin is paler here than in the summer that the picture was painted for. The blood in it stays.
+    float blood = clamp((color.r / max(color.g, .01) - 1.75) * 1.4, 0., 1.);
+    color = mix(color * 1.45, color * mix(vec3(1.34, 1.52, 1.62), vec3(1.30, 1.42, 1.48), blood), smoothstep(.07, .18, dot(color, vec3(.3, .6, .1))));
+    // Green is where the frost bites first: the tip of the nose, the cheeks and the ears.
+    color = mix(color, color * vec3(1.06, .60, .58), i.color.g * .32);
     color *= look.rgb;
     // Skin between the hairs of a beard is dark with roots, and so is the head below its hair.
     color = mix(color, beard.rgb, stubble * beard.w * mix(.45, 1., smoothstep(.35, .7, hairs)));
@@ -34,7 +39,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = mix(color, vec3(.80, .84, .88), rime);
     s.roughness = mix(clamp(shape.b + .06 * h - .04, .12, 1.), .8, max(rime, scalp * .7));
     s.metallic = 0.;
-    s.occlusion = mix(.35, 1., open);
+    s.occlusion = mix(.62, 1., open);
     // The picture of a head has no place for the inside of his mouth, which lies beside it. It is wet, red and darker the deeper it goes.
     if (sheet.x > .5 && i.uv.x < .5) {
         float deep = clamp((i.uv.x - .1) / .15, 0., 1.);
