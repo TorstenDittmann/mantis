@@ -23,6 +23,8 @@ internal sealed class HandLamp(ProjectGame game)
     public int Held { get; private set; } public int Burns { get; private set; }
     /// <summary>Something else is in it. Then the keys do nothing but throw.</summary>
     public bool Taken;
+    /// <summary>For so many ticks the arm holds it up, whether you want it or not.</summary>
+    public int Lifts;
     /// <summary>Ticks since the arm began to swing it, or 0, and how long after the last change it is.</summary>
     public int Winds { get; private set; } public int Since => _since;
     /// <summary>When a throw leaves the hand.</summary>
@@ -35,7 +37,7 @@ internal sealed class HandLamp(ProjectGame game)
     private bool Hour() => game.Hour is > 6 and < 18.2f;
     public Vector3 Flame => At - new Vector3(0, Hangs * .83f, 0);
 
-    public void Reset() { (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, 0, default, false); }
+    public void Reset() { Lifts = 0; (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, 0, default, false); }
     /// <summary>It stands somewhere and burns, as the bearers dropped it.</summary>
     public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, Hangs, 0); _made = true; }
     /// <summary>It is broken. In the dark one sees little until somebody gives you another.</summary>
@@ -52,7 +54,7 @@ internal sealed class HandLamp(ProjectGame game)
         if (game.Chapter == Chapter.Litter || h.Act is Act.Down) return input;
         if (Yours && !(game.Chapter == Chapter.Den && game.Carried > 0))
         {
-            bool down = ((input.Held & Key) != 0 || Winds > 0) && h.Act is Act.Ready or Act.Recover; int was = Held; Held = down ? Held + 1 : 0;
+            if (Lifts > 0 && --Lifts > 0) Held = Math.Max(Held, 12); bool down = ((input.Held & Key) != 0 || Winds > 0 || Lifts > 0) && h.Act is Act.Ready or Act.Recover; int was = Held; Held = down ? Held + 1 : 0;
             if (!down && was is > 0 and <= 12 && !Taken) { Lit = !Lit; game.Cue(Lit ? "paper" : "breath", h.Eyes, .6f); }
             Where = Held > 12 ? LampAt.Hand : LampAt.Hip;
             if (Where != LampAt.Hand) Winds = 0;
@@ -75,7 +77,7 @@ internal sealed class HandLamp(ProjectGame game)
     // At the left hip, or before you at the end of the stick that the left hand holds low.
     private Vector3 Rest()
     {
-        var h = game.Hunter; var left = Scale(Right(h.Ahead), -1); float back = Winds == 0 ? 0 : Winds <= 6 ? 1 : -.55f; return Where == LampAt.Hand ? h.Eyes + Scale(h.Sight, .84f - .40f * back) + Scale(left, .30f + .06f * back) + new Vector3(0, -.13f + (back > 0 ? .30f : -.30f) * back, 0) : h.Feet + Scale(left, .42f) - Scale(h.Ahead, .16f) + new Vector3(0, .95f - (h.Crouched ? .25f : 0), 0);
+        var h = game.Hunter; var left = Scale(Right(h.Ahead), -1); float back = Winds == 0 ? 0 : Winds <= 6 ? 1 : -.55f; return Where == LampAt.Hand ? h.Eyes + Scale(h.Sight, .84f - .40f * back) + Scale(left, (Lifts > 0 ? .20f : .30f) + .06f * back) + new Vector3(0, (Lifts > 0 ? .07f : -.13f) + (back > 0 ? .30f : -.30f) * back, 0) : h.Feet + Scale(left, .42f) - Scale(h.Ahead, .16f) + new Vector3(0, .95f - (h.Crouched ? .25f : 0), 0);
     }
 
     private void Fall()

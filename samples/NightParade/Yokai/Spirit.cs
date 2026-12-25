@@ -105,7 +105,10 @@ internal sealed class Spirit : Foe
     /// <summary>It is in your lantern, and that hangs at your hip. Get rid of it.</summary>
     private void Lodging(Hunter h)
     {
-        var lamp = Yours; Feet = Ground.On(lamp.At); Ahead = Turn(Ahead, Unit(Flat(h.Eyes - lamp.At)), .2f); if (Ticks == 60) { _w.Cue("paper", lamp.At, 1.2f); _w.Tell("Your own lantern opens its eyes. Hold it up [lamp] and throw it. [fire]", 220); }
+        var lamp = Yours; Feet = Ground.On(lamp.At); Ahead = Turn(Ahead, Unit(Flat(h.Eyes - lamp.At)), .2f);
+        // Something pulls your arm up. Then it looks at you, from as near as you hold it.
+        if (Ticks == 24 && lamp.Yours) { lamp.Lifts = 150; _w.Cue("wood", lamp.At, .5f); }
+        if (Ticks == 60) { _w.Cue("paper", lamp.At, 1.2f); _w.Tell("Your own lantern opens its eyes. Hold it up [lamp] and throw it. [fire]", 220); }
         if (lamp.Yours)
         {
             if (Ticks > 130 && (Ticks - 130) % 95 == 0) { h.Bitten(11, Feet); _w.Cue("burn", lamp.At, .7f); }
@@ -129,7 +132,7 @@ internal sealed class Spirit : Foe
     private (string Act, int Since) Pose() => Mood switch
     {
         SpiritMood.Lead => ("carried", Ticks), SpiritMood.Wait or SpiritMood.Stalk => ("still", 200), SpiritMood.Snap => ("spring", Ticks), SpiritMood.Spit => ("spit", Ticks), SpiritMood.Laugh => ("laugh", Ticks), SpiritMood.Hurt => ("hurt", Ticks),
-        SpiritMood.Out => ("dark", Ticks), SpiritMood.Lodge => Yours.Where == LampAt.Hand || Ticks > 60 ? ("gape", Ticks) : ("still", Ticks), _ => ("gutter", Ticks)
+        SpiritMood.Out => ("dark", Ticks), SpiritMood.Lodge => Ticks > 60 ? ("gape", Ticks - 60) : ("still", Ticks), _ => ("gutter", Ticks)
     };
 
     private void Stand()

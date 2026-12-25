@@ -148,7 +148,7 @@ internal sealed class Teahouse : Hunt
         }
         if (s.Mood == SpiritMood.Plead) { var wish = Right_(w) ? n.Wish : Verdict.Killed; if (s.Ticks < 150) return Look(s.Heart, default, .06); if (far > (wish == Verdict.Killed ? 1.2f : 2)) return Walk(s.Feet, false) with { Held = None }; return Look(s.Heart, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire)); }
         if (s.Mood == SpiritMood.Out) return Look(s.Heart, new(MoveY: far < 3 ? -.6 : 0));
-        if (s.Mood == SpiritMood.Lodge) { if (!lamp.Yours) return Look(lamp.At, new(MoveY: far < 2.5f ? -.5 : 0)); if (s.Ticks < 60 + (1 - skill) * 200) return default; bool up = lamp.Where == LampAt.Hand; return Look(h.Eyes + h.Ahead + new Vector3(0, -.1f, 0), up && n.Wait == 0 ? new(Held: HandLamp.Key | Fire, Pressed: Fire) : new(Held: HandLamp.Key)); }
+        if (s.Mood == SpiritMood.Lodge) { if (!lamp.Yours) return Look(lamp.At, new(MoveY: far < 2.5f ? -.5 : 0)); if (s.Ticks < 110 + (1 - skill) * 200) return default; bool up = lamp.Where == LampAt.Hand; return Look(h.Eyes + h.Ahead + new Vector3(0, -.1f, 0), up && n.Wait == 0 ? new(Held: HandLamp.Key | Fire, Pressed: Fire) : new(Held: HandLamp.Key)); }
         if (s.Mood != n.Last) { n.Last = s.Mood; n.Answer = random.Value() < skill ? 1 : random.Chance(.5f) ? 2 : 0; }
         // It feeds on your light. Who has noticed that fights in the dark.
         if (skill > .6f && lamp.Lit && lamp.Yours && !s.Lodged && n.Wait == 0 && s.Mood == SpiritMood.Stalk) return Tap();
