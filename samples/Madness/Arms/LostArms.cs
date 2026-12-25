@@ -18,7 +18,7 @@ internal sealed class LostArms
     public void Clear() => _all.Clear();
     public void Cut(World world, Vector3 at, Vector3 way, float time)
     {
-        float seed = (at.X * 13.7f + at.Z * 7.3f) % 6.28f; var side = new Vector3(-way.Z, 0, way.X) * (Sin(seed * 9) > 0 ? 1 : -1); var speed = side * 1.9f + way * .7f + new Vector3(0, 2.7f, 0); var end = at + speed * .7f;
+        float seed = (at.X * 13.7f + at.Z * 7.3f) % 6.28f; var side = new Vector3(-way.Z, 0, way.X) * (Sin(seed * 9) > 0 ? 1 : -1); var speed = side * 1.9f + way * 1.9f + new Vector3(0, 2.7f, 0); var end = at + speed * .7f;
         float floor = world.Level.Floor(end with { Y = at.Y }, .3f, 6).Y, fall = Max(.05f, at.Y - floor); _all.Add(new(time, at, speed, floor, (speed.Y + Sqrt(speed.Y * speed.Y + 19.62f * fall)) / 9.81f, seed * 5, seed)); if (_all.Count > 6) _all.RemoveAt(0);
     }
     public void Draw(Scene scene, float now, float cold)

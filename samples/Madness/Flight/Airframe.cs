@@ -187,7 +187,7 @@ internal static class Airframe
         var points = new List<Vertex>(); var corners = new List<uint>();
         void Pane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, bool front)
         {
-            float w = Vector3.Distance(a, b), h = Vector3.Distance(a, d); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, (a + c) / 2 - new Vector3(0, 0, -4)) < 0) n = -n; uint f = (uint)points.Count; const int Cells = 6; var paint = new Vector4(MathF.Min(1, w / 2), MathF.Min(1, h / 2), front ? a.X == 0 && b.X < 0 ? 1 : .8f : .3f, 1);
+            float w = Vector3.Distance(a, b), h = Vector3.Distance(a, d); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, (a + c) / 2 - new Vector3(0, 0, -4)) < 0) n = -n; uint f = (uint)points.Count; const int Cells = 6; var paint = new Vector4(MathF.Min(1, w / 2), MathF.Min(1, h / 2), front ? a.X == 0 ? b.X < 0 ? 1 : .9f : .8f : .3f, 1);
             for (int y = 0; y <= Cells; y++) for (int x = 0; x <= Cells; x++) { float u = x / (float)Cells, v = y / (float)Cells; points.Add(new(Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), v), n, paint, new(u, v))); }
             for (uint y = 0; y < Cells; y++) for (uint x = 0; x < Cells; x++) { uint k = f + y * (Cells + 1) + x; corners.AddRange([k, k + 1, k + Cells + 2, k, k + Cells + 2, k + Cells + 1]); }
         }
