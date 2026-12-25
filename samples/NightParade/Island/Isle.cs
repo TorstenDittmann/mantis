@@ -92,10 +92,13 @@ internal static class Isle
     private static readonly Dictionary<string, Place> Names = Places.ToDictionary(p => p.Id);
     public static Place Of(string id) => Names[id];
 
+    /// <summary>Where the wood of the dark mountain begins.</summary>
+    public static readonly Vector3 Foot = new(-797, 0, 462);
     /// <summary>The season that a point belongs to. The regions meet like slices around the mountain.</summary>
     public static Region At(Vector3 p)
     {
-        if (Far(p, Middle) < 300) return Region.Dark;
+        // It reaches down to the first gate.
+        if (Far(p, Middle) < 300 || Far(p, Foot) < 105) return Region.Dark;
         return p.X > Middle.X ? p.Z < Middle.Z ? Region.Red : Region.Rain : p.Z < Middle.Z ? Region.Shut : Region.White;
     }
 

@@ -81,7 +81,7 @@ public sealed partial class ProjectGame
     private void Wander()
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
-        Mountain.Hermit.Step(this);
+        Mountain.Hermit.Step(this); Mountain.Gate.Step(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
@@ -226,6 +226,8 @@ public sealed partial class ProjectGame
             case "ferry": bool over = words[1] == "far"; at = Coast.Ferry.Landing(over); var lake = Coast.Landings.West.On(0, 0, 30) - at; if (over) { lake = Coast.Landings.East.On(0, 0, 30) - at; Facts["ferry.at"] = "east"; } yaw = Math.Atan2(-lake.X, -lake.Z); if (words[1] == "gone") Facts["ferry"] = "gone"; Facts["ferry.stage"] = words[1]; Facts["mon"] = "20"; break;
             // hermit:door before the hut, hermit:post at the years, hermit:cut when the last is made, hermit:tidy when one comes back, hermit:pegs, hermit:rope and hermit:fire.
             case "hermit": (at, var there) = Mountain.Hermit.From(words[1]); yaw = Math.Atan2(at.X - there.X, at.Z - there.Z); if (words[1] is "cut" or "tidy") Facts["hermit.stroke"] = "1"; if (words[1] == "tidy") Facts["hermit.tidy"] = "1"; break;
+            // gate:road from below, gate:rack, gate:shelf, gate:beam, gate:back from the mountain, gate:sorted. gate:seal has turned them all, gate:hunter comes after the ape, gate:soon the day before it.
+            case "gate": (at, var seen) = Mountain.Gate.From(words[1]); yaw = Math.Atan2(at.X - seen.X, at.Z - seen.Z); if (words[1] == "seal") for (int i = 0; i < 3; i++) Facts["gate.turned." + i] = "1"; if (words[1] == "hunter") Facts["hunt.ape"] = "settled"; if (words[1] == "soon") Facts["ape.terms"] = "1"; break;
             case "whiteout": at = Hounds.WhiteoutGuide.Start; yaw = Hounds.WhiteoutGuide.Yaw; Hounds.WhiteoutGuide.Facts(this, words[1]); break;
             case "coldfire": at = Hounds.ColdfireGuide.Start; yaw = Hounds.ColdfireGuide.Yaw; Hounds.ColdfireGuide.Facts(this, words[1]); break;
             case "vixen": at = Hounds.KuzuhaGuide.Start; yaw = Hounds.KuzuhaGuide.Yaw; Facts["fox"] = "met"; break;
