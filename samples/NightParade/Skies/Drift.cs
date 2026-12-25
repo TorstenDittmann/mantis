@@ -10,7 +10,7 @@ namespace MantisProject.Skies;
 /// </summary>
 internal sealed class Drift
 {
-    private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.42f, .75f, .07f));
+    private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.60f, .78f, .06f));
     private readonly Mesh _maple = Maple(), _petal = Petal(), _fly = Solid.Sphere(1, 6, 4).With(Spark);
     // Every leaf keeps its place in the array from picture to picture, or the renderer takes one for another and smears it over the sky. Those one does not see are nothing in size.
     private const int Near = 1000, Far = 3600, Flies = 900, Drops = 260;
@@ -129,7 +129,7 @@ internal sealed class Drift
             if (Wave(at.X * 1.6f, at.Z * 1.6f) < .42f && d < .85f) continue; float land = Ground.Height(at.X, at.Z); if (land <= Isle.Sea) continue;
             at.Y = land + .25f + 2.3f * c * c + .3f * MathF.Sin(time * .7f + d * 30); float beat = Part(time / 4 + .10f * d + .035f * (at.X + at.Z * .6f) / 4), shine = Easing.Smooth(beat / .10f) * (1 - Easing.Smooth((beat - .22f) / .33f));
             if (d > .85f) shine = Easing.Smooth((MathF.Sin(time * 1.3f + d * 90) - .1f) / .6f); float far = Vector3.Distance(at, eye); if (shine < .04f || far < 1.1f || Under(at)) continue;
-            Set(ref _flies, Flies, i, new(Matrix4x4.CreateScale((.010f + .0014f * far) * (.35f + .65f * shine) * Easing.Smooth((wide / 2 - MathF.Max(MathF.Abs(at.X - eye.X), MathF.Abs(at.Z - eye.Z))) / 5)) * Matrix4x4.CreateTranslation(at), Vector4.One));
+            Set(ref _flies, Flies, i, new(Matrix4x4.CreateScale((.016f + .0012f * far) * (.35f + .65f * shine) * Easing.Smooth((wide / 2 - MathF.Max(MathF.Abs(at.X - eye.X), MathF.Abs(at.Z - eye.Z))) / 5)) * Matrix4x4.CreateTranslation(at), Vector4.One));
         }
     }
 

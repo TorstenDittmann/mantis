@@ -127,7 +127,7 @@ internal sealed class Woods
 
         _all = [.. trees.Select((l, i) => ($"tree {i}", l)), .. low.Select((l, i) => ($"low {i}", l))];
         Trees = new(Heights.At, 128, [.. trees]) { Background = true };
-        Undergrowths = new(near, [.. low]) { Background = true };
+        Undergrowths = new(near, [.. low.Select(l => l with { Layers = Shades.Plants })]) { Background = true };
         Floor = new(near, season)
         {
             WeightDetail = 1,
