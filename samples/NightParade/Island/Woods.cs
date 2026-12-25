@@ -91,7 +91,12 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Fern(fern, maps, 0)), new FoliageLevel(.014f, Undergrowth.Fern(fern, maps, 1))) { Reach = 62, Dense = .35f, Tilt = .55f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.55f, .64f, .52f), new(.98f, .82f, .46f), p.Rank * p.Rank) });
         low.Add(new(new TerrainScatter(71, .62f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.4f || path < 1.5f || Valley.Water(p.X, p.Z) < 1.2f ? 0 : Room(p) * Clear(p) * Smooth(.54f, .66f, Patch(p, 15, 23)) * .8f; }) { MinScale = .65f, MaxScale = 1.35f },
             new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1))) { Reach = 66, Dense = .4f, Tilt = .4f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => new Vector3(.8f, .85f, .72f) * (.75f + .5f * p.Rank) });
-        low.Add(new(new TerrainScatter(81, 1.5f, (p, _) => Valley.Water(p.X, p.Z) < .4f ? 0 : Room(p) * .6f * (Path(p.X, p.Z) < .8f ? .25f : 1)) { MinScale = .6f, MaxScale = 1.3f }, new FoliageLevel(0, Undergrowth.Fallen(still, maps))) { Reach = 32, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(1, .93f, .85f) * (.55f + .7f * p.Rank) });
+        low.Add(new(new TerrainScatter(81, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .4f ? 0 : Room(p) * .40f * (Path(p.X, p.Z) < .8f ? .2f : 1)) { MinScale = .55f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Fallen(still, maps, 0)), new FoliageLevel(.012f, Undergrowth.Fallen(still, maps, 1))) { Reach = 32, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(1.15f, 1.02f, .88f) * (.75f + .7f * p.Rank) });
+        // Between the ferns: young green in the moss, dead branches, and small twigs around them.
+        low.Add(new(new TerrainScatter(161, .42f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.2f || path < .5f || Valley.Water(p.X, p.Z) < .8f || Isle.At(p) == Region.Shut ? 0 : Room(p) * Math.Clamp(Smooth(.38f, .60f, Patch(p, 2.6f, 65)) + .75f * Moss(p.X, p.Z), 0, 1) * Smooth(.5f, 1.4f, path) * .75f; }) { MinScale = .65f, MaxScale = 1.45f },
+            new FoliageLevel(0, Undergrowth.Sprouts(fern, maps, 0)), new FoliageLevel(.010f, Undergrowth.Sprouts(fern, maps, 1))) { Reach = 30, Dense = .4f, Tilt = .9f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.62f, .80f, .42f), new(1.0f, .95f, .50f), p.Rank) });
+        var dry = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1.55f, 1.35f, 1.12f, .45f));
+        for (int k = 0; k < 2; k++) { uint seed = 31 + 8 * (uint)k; low.Add(new(new TerrainScatter(170 + (ulong)k, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .3f ? 0 : Room(p) * .5f * (Path(p.X, p.Z) < .9f ? .12f : 1)) { MinScale = .6f, MaxScale = 1.5f }, new FoliageLevel(0, Undergrowth.Twigs(dry, seed, 0)), new FoliageLevel(.008f, Undergrowth.Twigs(dry, seed, 1))) { Reach = 34, Dense = .5f, Tilt = 1 }); }
 
         // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
@@ -109,8 +114,11 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack)) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
 
         // Below the maples the ground is red, and the wind has carried some further.
-        low.Add(new(new TerrainScatter(131, .8f, (p, slope) => Isle.At(p) != Region.Red || Valley.Water(p.X, p.Z) <= 0 ? 0 : Room(p) * Math.Clamp(1.25f * Forest.Broad(p.X, p.Z) * Smooth(.25f, .6f, Patch(p, 5, 47)) + .05f, 0, 1)) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Shed(still, broad, 18)), new FoliageLevel(.012f, Undergrowth.Shed(still, broad, 9)))
+        low.Add(new(new TerrainScatter(131, .8f, (p, slope) => Isle.At(p) != Region.Red || Valley.Water(p.X, p.Z) <= 0 ? 0 : Room(p) * Math.Clamp(1.25f * Forest.Broad(p.X, p.Z) * Smooth(.25f, .6f, Patch(p, 5, 47)) + .05f, 0, 1)) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Shed(still, broad, 18)), new FoliageLevel(.010f, Undergrowth.Shed(still, broad, 11, 1.4f)))
             { Reach = 46, Dense = .4f, Tilt = 1, Tint = static p => Dress(Forest.Maple, p) * .85f });
+        // The old maple of Momiji sheds onto the square, most of all between its roots.
+        var under = Forest.Old.Value.Foot; low.Add(new(new TerrainScatter(133, .50f, (p, _) => Math.Clamp(1.35f - Exact.Far(p, under) / 8, 0, 1) * (.35f + .65f * Smooth(.35f, .6f, Patch(p, 2.4f, 49)))) { MinScale = .85f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Shed(still, broad, 36)), new FoliageLevel(.008f, Undergrowth.Shed(still, broad, 20, 1.5f)))
+            { Reach = 70, Dense = .6f, Tilt = 1, Tint = static p => Vector3.Lerp(new(.42f, .045f, .022f), new(.78f, .16f, .035f), p.Rank) });
         for (int k = 0; k < 3; k++)
         {
             uint seed = 11 + 6 * (uint)k; var rest = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); Mesh far = Undergrowth.Log(rest, seed, 1);
@@ -166,7 +174,7 @@ internal sealed class Woods
     }
 
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
-    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.50f, .70f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
     /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
     private static float Worn(float x, float z)

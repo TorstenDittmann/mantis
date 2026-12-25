@@ -141,11 +141,14 @@ sealed class Matter(Recipe recipe)
     public static Vector3 Hex(int c) => new(Light((c >> 16 & 255) / 255f), Light((c >> 8 & 255) / 255f), Light((c & 255) / 255f));
     public string Report() { float low = Height.V.Min(), top = Height.V.Max(); var mean = Vector3.Zero; foreach (var c in Color) mean += c; mean /= Color.Length; return $"{(top - low) * 1000:0.00} mm deep, light {.21f * mean.X + .72f * mean.Y + .07f * mean.Z:0.000}, rough {Rough.V.Average():0.00}"; }
 
-    public void Write(string path)
+    /// <summary>Two pictures of half the size: color with the height in alpha, and slope, roughness and open sky. The ground needs only the first.</summary>
+    public void Write(string path, bool whole = true)
     {
         int n = Size * Size; byte[] color = new byte[n * 4], facts = new byte[n * 4]; var nor = Normals(); var ao = Occlusion(); static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255 + .5f); var order = Height.V.Where((_, i) => i % 97 == 0).Order().ToArray(); float low = order[order.Length / 100], high = Max(order[^(order.Length / 100 + 1)], low + 1e-7f);
         Parallel.For(0, n, i => { var c = Color[i]; int k = i * 4; color[k] = Srgb(c.X); color[k + 1] = Srgb(c.Y); color[k + 2] = Srgb(c.Z); color[k + 3] = B((Height.V[i] - low) / (high - low)); var m = nor[i]; facts[k] = B(m.X * .5f + .5f); facts[k + 1] = B(m.Y * .5f + .5f); facts[k + 2] = B(Rough.V[i]); facts[k + 3] = B(ao.V[i]); });
-        Parallel.Invoke(() => Png.Write(path + "-color.png", color, Size, Size, 4), () => Png.Write(path + "-facts.png", facts, Size, Size, 4));
+        int half = Size / 2; Png.Write(path + "-color.png", Half(color, 3), half, half, 4); if (whole) Png.Write(path + "-facts.png", Half(facts, 0), half, half, 4);
+        // The first channels hold colours, which mix as light.
+        byte[] Half(byte[] from, int light) { var to = new byte[half * half * 4]; Parallel.For(0, half, y => { for (int x = 0; x < half; x++) for (int c = 0; c < 4; c++) { float sum = 0; for (int k = 0; k < 4; k++) { float v = from[((y * 2 + (k >> 1)) * Size + x * 2 + (k & 1)) * 4 + c] / 255f; sum += c < light ? Light(v) : v; } to[(y * half + x) * 4 + c] = c < light ? Srgb(sum / 4) : B(sum / 4); } }); return to; }
     }
 }
 
