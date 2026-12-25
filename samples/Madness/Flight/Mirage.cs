@@ -12,7 +12,7 @@ namespace MantisProject;
 internal sealed class Mirage : Place
 {
     public static Mirage Of(World world) => (Mirage)world.Level.Places.First(p => p is Mirage);
-    private const float Far = 9200, Wide = 11500, Hangs = 5600; private const int Kinds = 9;
+    private const float Far = 9200, Wide = 11500, Hangs = 5150; private const int Kinds = 9;
     private int _land = -1, _city = -1, _breaks = -1; private Mesh[]? _shapes; private Mesh? _range; private Instance[][] _towers = [];
     public override void Lay(World world, Level level) => (_land, _city, _breaks) = (-1, -1, -1);
     /// <summary>The haze opens on the mountains.</summary>
@@ -56,8 +56,8 @@ internal sealed class Mirage : Place
         {
             float z = -row * 520, step = 900; (float X, float High, float Thick)? last = null; for (float x = -Wide; x < Wide; x += step * (.55f + .8f * H(id, 1)))
             {
-                id++; float middle = 1 - MathF.Abs(x) / Wide, rises = .32f + .68f * MathF.Pow(middle, .8f), high = (row % 2 == 0 ? 2500 : 3300) * rises * (.40f + 1.0f * H(id, 2) * H(id, 3) + .25f * H(id, 4)); int kind = (int)(H(id, 5) * 8); float broad = high * (.75f + .5f * H(id, 6)); if (kind is 5 or 1) (high, broad) = (high * .55f, high * .62f);
-                void Put(int k, float px, float pz, float tall, float wide) => all[k].Add(new(Matrix4x4.CreateScale(wide, -tall, wide) * Matrix4x4.CreateRotationY(H(id, 7) * 6) * Matrix4x4.CreateTranslation(px, 0, z + pz), new(H(id, 8), row / 5f, tall / 3800, 0)));
+                id++; float middle = 1 - MathF.Abs(x) / Wide, rises = .32f + .68f * MathF.Pow(middle, .8f), high = (row % 2 == 0 ? 3150 : 4150) * rises * (.40f + 1.0f * H(id, 2) * H(id, 3) + .25f * H(id, 4)); int kind = (int)(H(id, 5) * 8); float broad = high * (.75f + .5f * H(id, 6)); if (kind is 5 or 1) (high, broad) = (high * .55f, high * .62f);
+                void Put(int k, float px, float pz, float tall, float wide) => all[k].Add(new(Matrix4x4.CreateScale(wide, -tall, wide) * Matrix4x4.CreateRotationY(H(id, 7) * 6) * Matrix4x4.CreateTranslation(px, 0, z + pz), new(H(id, 8), row / 5f, tall / 4750, 0)));
                 if (kind == 3) { for (int i = 0; i < 5; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / 5 + .4f); Put(3, x + c * 170, s * 170, high * (1.05f + .22f * H(id + i, 9)), high * 1.1f); } } else Put(kind, x, 0, high, broad);
                 if (last is { } l && H(id, 10) < .62f && x - l.X < 1150) { float y = -MathF.Min(high, l.High) * (.35f + .35f * H(id, 11)); all[8].Add(new(Matrix4x4.CreateScale(60, x - l.X, 60) * Matrix4x4.CreateRotationZ(MathF.PI / 2) * Matrix4x4.CreateTranslation((x + l.X) / 2, y, z), new(H(id, 8), row / 5f, -y / 3800, 0))); } last = (x, high, broad);
             }
