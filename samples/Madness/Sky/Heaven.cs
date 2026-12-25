@@ -93,9 +93,9 @@ internal sealed class Heaven
         // The eye rests on what lies before it. Only close things throw the rest out of focus, as when one holds a page or looks into a face.
         // The shutter is open equally long for every picture. On a slow machine, or in a film of one picture a second, the world would run together.
         if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f * Math.Clamp(World.Dt / Math.Max(1e-3f, sight.Seconds - _looked), .001f, 1));
-        float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = Still ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
+        float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; bool fresh = Still || MathF.Abs(sight.Seconds - _looked) > .5f; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = fresh ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
         // The eye adapts to what the lamp lights. A wall close by keeps its shapes, and the dark around it gets darker. By day the lamp gives way instead, or the whole tent would go dim.
-        float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float spares = world.Hero.Lit && !Reading ? Spares(world, sight, MathF.Pow(2, stops)) : 1; _spares = Still ? spares : _spares + (spares - _spares) * (1 - MathF.Exp(-passed * 9)); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark)));
+        float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? 1.05f * MathF.Log2(glare / calm) : 0; _narrow = fresh ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float spares = world.Hero.Lit && !Reading ? Spares(world, sight, MathF.Pow(2, stops)) : 1; _spares = fresh ? spares : _spares + (spares - _spares) * (1 - MathF.Exp(-passed * 9)); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark)));
         // Deep inside, Dark opens the pupils of somebody without a lamp, until he sees by what shines faintly by itself.
         scene.HdrExposure = stops - _narrow * (1 - gives) + 3.2f * air.Dark * deep * (1 - world.Hero.Limbs.Torch);
         if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
@@ -141,7 +141,7 @@ internal sealed class Heaven
         for (int k = 0; k < 5; k++)
         {
             var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); bool wall = world.Level.Rigid.CastRay(from, from + ray * 30, out var hit); float reach = wall ? hit.Fraction * 30 : 30, aim = wall ? .35f + .65f * MathF.Abs(Vector3.Dot(hit.Normal, ray)) : 0;
-            if (aim == 0) continue; float far = MathF.Max(.4f, reach); sum += (k == 0 ? 520 : 260) * aim * .3f / MathF.PI / (far * far);
+            if (aim == 0) continue; float far = MathF.Max(.4f, reach); sum += (k == 0 ? 126 : 63) * aim * .3f / MathF.PI / MathF.Pow(far, 1.3f);
         }
         return sum / 5;
     }
@@ -151,7 +151,7 @@ internal sealed class Heaven
     private static float Spares(World world, in Sight sight, float bright)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); float most = 0;
-        foreach (var being in world.Beings) { var to = Vector3.Lerp(being.Feet, being.Head, .7f) - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .3f and < 14) most = MathF.Max(most, 95 / (.6f + along * along) * Math.Clamp(1.7f - beside / (.5f + .33f * along), 0, 1)); float near = to.Length(); if (being is Person && along > -.1f && near < 2.4f) most = MathF.Max(most, 60 / (.4f + near * near) * Math.Clamp((2.4f - near) / 1.2f, 0, 1)); }
+        foreach (var being in world.Beings) { var to = Vector3.Lerp(being.Feet, being.Head, .7f) - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .3f and < 14) most = MathF.Max(most, 26 / (.3f + MathF.Pow(along, 1.3f)) * Math.Clamp(1.7f - beside / (.5f + .33f * along), 0, 1)); float near = to.Length(); if (being is Person && along > -.1f && near < 2.4f) most = MathF.Max(most, 60 / (.4f + near * near) * Math.Clamp((2.4f - near) / 1.2f, 0, 1)); }
         return 1 / MathF.Max(1, most * bright / .45f);
     }
 
@@ -161,10 +161,11 @@ internal sealed class Heaven
         var from = Lamp(world, sight); var full = Math.Clamp(world.Needs.Battery * 4, 0, 1); var colour = Vector3.Lerp(new(.55f, .28f, .10f), new(1, .80f, .56f), full);
         // An old battery lamp is never quite steady, and one that dies flickers.
         float beat = dim * (1 - .05f * MathF.Max(0, MathF.Sin(sight.Seconds * 23) * MathF.Sin(sight.Seconds * 3.1f))); beat *= (.2f + .8f * full) * (full < .5f && MathF.Sin(sight.Seconds * 31) + MathF.Sin(sight.Seconds * 47.3f) > .6f + 2 * full ? .35f : 1); var way = Beam(world, sight);
+        // The torch falls off more slowly than light does, or it would burn the wall white that one stands close to, and its carvings would be gone.
         // On the fastest quality one lamp does the work of the two that cast shadows.
-        if (world.Settings.Detail == 0) sight.Lights.Add(LocalLight.Spot(from, colour * (430 * beat * spares), 50, way, .01f, .46f, shadows: true) with { Scatter = .8f, Specular = .4f });
-        else { sight.Lights.Add(LocalLight.Spot(from, colour * (330 * beat * spares), 55, way, .01f, .33f, shadows: true) with { Scatter = .6f, Specular = .4f }); sight.Lights.Add(LocalLight.Spot(from, colour * (165 * beat * MathF.Pow(spares, .95f)), 34, way, .01f, .62f, shadows: true) with { Scatter = .25f, Specular = .4f }); }
-        sight.Lights.Add(LocalLight.Spot(from, colour * (50 * beat * MathF.Pow(spares, .6f)), 24, way, .05f, 1.25f) with { Scatter = .12f, Specular = .5f });
+        if (world.Settings.Detail == 0) sight.Lights.Add(LocalLight.Spot(from, colour * (78 * beat * spares), 50, way, .01f, .46f, shadows: true) with { Falloff = 1.3f, Scatter = .8f, Specular = .4f });
+        else { sight.Lights.Add(LocalLight.Spot(from, colour * (58 * beat * spares), 55, way, .01f, .33f, shadows: true) with { Falloff = 1.3f, Scatter = .6f, Specular = .4f }); sight.Lights.Add(LocalLight.Spot(from, colour * (58 * beat * MathF.Pow(spares, .95f)), 34, way, .01f, .62f, shadows: true) with { Falloff = 1.35f, Scatter = .25f, Specular = .4f }); }
+        sight.Lights.Add(LocalLight.Spot(from, colour * new Vector3(1, .88f, .72f) * (9.5f * beat * MathF.Pow(spares, .6f)), 24, way, .05f, 1.25f) with { Falloff = 1, Scatter = .12f, Specular = .5f });
         Glimmer(world, sight, from, way, colour * beat);
         bool hits = world.Level.Rigid.CastRay(from, from + way * 30, out var hit); float near = hits ? hit.Fraction * 30 : 30;
         // A little of it falls back on the hands, and the eye that gets used to the wall must not lose them.
