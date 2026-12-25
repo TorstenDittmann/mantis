@@ -81,7 +81,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Weaponry _weaponry = new();
     private readonly Aftermath _aftermath = new();
     private readonly Burning _burning = new();
-    private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
+    private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new(), _night = new();
     // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
     private Place[]? _built; private int _chapter; private IEnumerator<float>? _work; private bool _builds;
 
@@ -148,6 +148,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             // Chapter 4 ends in the dark, and the torn page comes out of it.
             float dim = _journey.Phase == Phase.Title ? Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1) : _journey.Phase == Phase.Page && _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0; (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, Math.Max(full ? 24 : 12, (_waiting ? .6f : .3f) * took), _waiting ? 48 : 12); return _table;
         }
+        // Another ground within a chapter, or the same one after a fall. Black costs nothing, so all the time goes into the ground.
+        if (_waiting) { _night.Batches.Clear(); (_overlay ??= new()).Wait(_night, aspect, _world.Chapter.Meanwhile(_world.Beat.Name), (now - _black) / 1000f); Stock.Ahead(_night, Math.Max(24, .6f * took), 48); return _night; }
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
@@ -164,7 +166,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _album.Expose(scene); _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
         float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
-        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend, _waiting ? (now - _black) / 1000f : 0);
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
         Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
         Studio.Count(scene); Stock.Ahead(scene, blend == 1 && !Work.Alone ? 100000 : 3); return scene;
     }
