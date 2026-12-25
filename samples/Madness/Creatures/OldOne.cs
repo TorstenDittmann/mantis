@@ -39,12 +39,19 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
 
     public override void Tick(World world)
     {
-        _thinWas = _thin; _thin += (Thin - _thin) * .12f; base.Tick(world); if (!Awake) { if (Since < 2) Turned = Yaw; }
+        _thinWas = _thin; _thin += (Thin - _thin) * .12f; base.Tick(world); Room(world); if (!Awake) { if (Since < 2) Turned = Yaw; }
         else { double part = Math.Tau / 5, off = Yaw - Turned; off -= Math.Round(off / part) * part; Turned += Math.Round(Math.Clamp(off * .03, -.02, .02), 5); }
         Move(world);
         if (Dead && Doing == "dead" && !_motion.Laid && Since == (int)(ElderActs.Falls * 60)) world.Say("slam", Feet, Vector3.UnitY, 1, Id, "body");
         // It got up behind the table. From now on it is there for the rules too.
         if (Doing == "rise" && Since >= (int)(ElderActs.Rising * 60) && !Dead) { var (s, c) = SinCos(Turned); var at = Feet - Scale(new((float)s, 0, -(float)c), ElderActs.Behind); Put(new(at.X, Feet.Y, at.Z), Yaw); Act("listen"); _motion.Rebase(Feet); }
+    }
+    // Several that follow the same one would all end in the same place. Whoever has another one too near goes round the one they follow, away from it, as far as the walls allow.
+    private void Room(World world)
+    {
+        if (Whom == null || Foe || Dead || Thin > 0 || Way.Count > 0) return; var from = (Feet - Whom()) with { Y = 0 }; float far = Length(from), push = 0; if (far < .5f) return; var round = Scale(new Vector3(-from.Z, 0, from.X), 1 / far);
+        foreach (var being in world.Beings) if (being is OldOne { Dead: false } other && other != this) { var off = (Feet - other.Feet) with { Y = 0 }; float near = Length(off), side = Dot(off, round); if (near < 1.7f) push += (MathF.Abs(side) > .02f ? MathF.Sign(side) : string.CompareOrdinal(Id, other.Id) < 0 ? -1 : 1) * (1.7f - near); }
+        push = Math.Clamp(push * .06f, -.028f, .028f); if (MathF.Abs(push) < .002f) return; var hips = Feet + new Vector3(0, .9f, 0); if (world.Level.Sees(hips, hips + Scale(round, MathF.Sign(push) * .75f))) Feet = Settle(world, Feet + Scale(round, push));
     }
     // What it does in a fight, in the words of its acts.
     private string? Now => Dead || !Foe ? Doing : Fight.Move switch { "stagger" => "recoil", "flee" => "retreat", "hold" => "grab", "watch" => "listen", "stalk" => null, "lurk" => "prowl", var move => move };
