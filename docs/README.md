@@ -2,6 +2,8 @@
 
 New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
 
+[Make a good game](making-games.md) is the way from an idea to something worth playing. The [examples](../examples) are small games in one file each, about one subject each. `mantis docs` lists, searches and prints all of this from the installed tool, without a network.
+
 ## Gameplay and simulation
 
 - [Game loop](projects.md#api) with a fixed 60 ticks per second, independent of the frame rate, and optional interpolation for smooth motion on faster displays
@@ -162,6 +164,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 
+- [Playtests](playtest.md) that play a whole game and report flicker, black pictures, surfaces facing the wrong way, broken sound, slow spots and a stuck player, with one sheet of pictures over time
+
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
 
 - [Debug drawing](debug-drawing.md) of colliders, contacts, joints, routes, sight cones, sounds, lights and your own shapes over any frame
@@ -175,6 +179,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 ## Distribution
 
 - [Self-contained desktop builds](shipping.md) for Windows, macOS and Linux, with cross-platform packaging
+
+- [Android and iOS apps](phones.md) with touch controls
 
 - [Static web exports](projects.md#ship-a-build) with WebAssembly, WebGPU and optional ahead-of-time compilation
 

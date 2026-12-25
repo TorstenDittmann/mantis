@@ -16,6 +16,11 @@ internal static partial class Program
 {
     private static readonly Mesh Hand = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
         { Material = new PbrMaterial(new(.8f, .05f, .03f, 1), 0, .6f) };
+    // The same as a leaf that lets light pass, first without and then with a depth that covers its other box.
+    private static readonly Mesh Thin = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+        { Material = new PbrMaterial(new(.8f, .05f, .03f, 1), 0, .6f) { Translucency = new(.3f) } };
+    private static readonly Mesh Leaf = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+        { Material = new PbrMaterial(new(.8f, .05f, .03f, 1), 0, .6f) { Translucency = new(.3f), TranslucencyDepth = .3f } };
     private static readonly Mesh Wall = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
         { Material = new PbrMaterial(new(.05f, .1f, .7f, 1), 0, .8f) };
     private static readonly Mesh Mist = new(
@@ -28,6 +33,7 @@ internal static partial class Program
 
     // Words of a shot: "own" gives the hand its own depth, "close" puts the wall between the eye and the hand,
     // "bare" takes the wall away, "sun" adds shadow maps, "full" adds every pass that reads depth, and "contact" adds contact shadows.
+    // "thin" and "leaf" let light through the hand, "roof" shades it from behind the camera, and "open" leaves the sun's shadow out.
     // Fused shares the camera depth with the motion pass.
     private static Scene Frame(string shot, int frame)
     {
@@ -61,7 +67,10 @@ internal static partial class Program
         else _hand = [.. _hand];
         _hand[0] = new(Box(new(.12f, .1f, .6f), new(.16f + swing, -.14f, -.75f)), Vector4.One);
         _hand[1] = new(Box(new(.05f, .1f, .05f), new(.1f + swing, -.04f, -.62f)), Vector4.One);
-        scene.Batches.Add(new Batch(Hand, _hand) { FirstPerson = Has("own"), Passes = Has("sun") || Has("contact") ? RenderPass.Both : RenderPass.Color });
+        if (Has("roof"))
+            scene.Batches.Add(new(Wall, [new(Box(new(1.5f, .1f, 1.5f), new(-.7f, 1.05f, .6f)), Vector4.One)]));
+        scene.Batches.Add(new Batch(Has("leaf") ? Leaf : Has("thin") ? Thin : Hand, _hand)
+            { FirstPerson = Has("own"), ReceiveSunShadow = !Has("open"), Passes = Has("sun") || Has("contact") ? RenderPass.Both : RenderPass.Color });
         if (Has("full"))
             scene.Batches.Add(new Batch(Mist, [new(Matrix4x4.CreateTranslation(0, 0, -6), Vector4.One)])
                 { Passes = RenderPass.Transparent, SoftDistance = 1.5f });

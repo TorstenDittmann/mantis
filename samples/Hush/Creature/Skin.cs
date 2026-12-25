@@ -12,6 +12,8 @@ internal sealed class Skin
     private static readonly MaterialState Solid = new() { DepthWrite = true }, Loose = new() { DepthWrite = true, Order = -9 };
     private readonly Dictionary<string, ShaderMaterial> _looks = [];
     private readonly SkinPose _near, _far;
+    /// <summary>Lights with only this layer reach the creature and nothing else.</summary>
+    public const int Layer = 1 << 10;
 
     public Skin(Assets assets)
     {
@@ -69,10 +71,12 @@ internal sealed class Skin
     public void Draw(Scene scene, Creature creature, float blend, Vector3 eye)
     {
         var place = creature.At(blend);
-        bool near = Vector3.Distance(eye, place.Translation) < 7;
+        // With the eyes inside of it there is nothing to see but the inside.
+        float far = Vector3.Distance(eye, Vector3.Lerp(place.Translation, creature.Mouth, .3f));
+        bool near = far < 7;
         var pose = near ? _near : _far;
         pose.Blend(creature.Before, creature.Bones, blend);
-        Add(scene, pose, place, near ? RenderPass.Color : RenderPass.Both);
+        if (far > .75f) Add(scene, pose, place, near ? RenderPass.Color : RenderPass.Both);
         if (!near) return;
         _far.Blend(creature.Before, creature.Bones, blend);
         Add(scene, _far, place, RenderPass.Shadow);
@@ -81,7 +85,7 @@ internal sealed class Skin
     private static void Add(Scene scene, SkinPose pose, Matrix4x4 place, RenderPass passes)
     {
         int from = scene.Batches.Count;
-        pose.AddTo(scene, place, Vector4.One, passes);
+        pose.AddTo(scene, place, Vector4.One, passes, 1 | Layer);
         if (passes == RenderPass.Shadow) return;
         for (int i = from; i < scene.Batches.Count; i++)
             if (scene.Batches[i].Mesh.Shading?.State.Order == Loose.Order) scene.Batches[i] = scene.Batches[i] with { Passes = RenderPass.Transparent };

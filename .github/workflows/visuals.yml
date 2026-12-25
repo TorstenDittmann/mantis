@@ -69,7 +69,7 @@ jobs:
         # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
         # motion: fire and smoke, poses, skinning, animation, hair, cloth and games replayed in WebAssembly.
-        # physics: rigid and soft bodies, solids, cuts and wall impacts in WebAssembly.
+        # physics: rigid and soft bodies, solids, cuts, wall impacts and Deepglow's digs in WebAssembly.
         # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.

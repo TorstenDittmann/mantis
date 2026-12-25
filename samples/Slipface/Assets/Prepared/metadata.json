@@ -1,0 +1,93 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "db9ca38d3873a479e31e08d5d288c4d7c626f817ea28a36eab02b75cb7b041ad",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions by the Mantis authors, MIT. Barlow Condensed, SIL Open Font License 1.1",
+  "dependencies": {
+    "drift.glsl": {
+      "sha256": "91a6f04450a54ddf24cfc1eb49b784c49ab413062c82ff0470ad8a334b378cd3",
+      "bytes": 1220,
+      "license": null
+    },
+    "face.glsl": {
+      "sha256": "39d0f8e236f2d5b062e2bfb9de5a8ba6997dcdccc07adebc7f15aa93fe0e6cbf",
+      "bytes": 302,
+      "license": null
+    },
+    "flake.glsl": {
+      "sha256": "b59ba991a70a7460be1897791933d952d1a095cfd3e057cbdf8fb9bcbd6d5af3",
+      "bytes": 285,
+      "license": null
+    },
+    "flutter.glsl": {
+      "sha256": "1a5deea6bd3a8242d1f7f06a76df611a28b08af6f868fc54b12b00ff9da40083",
+      "bytes": 662,
+      "license": null
+    },
+    "ground.glsl": {
+      "sha256": "957d74f7e26c21f209f52313f344eb471f01cbddf69ccc8d369b94c53de3f0b1",
+      "bytes": 8169,
+      "license": null
+    },
+    "land.glsl": {
+      "sha256": "f9e65629cbe59dbe27bab202be4d62571eced24c515f63b21247d0116853d653",
+      "bytes": 2245,
+      "license": null
+    },
+    "lay.glsl": {
+      "sha256": "eae1465212a0426748d85ca7c0d09ab7f34b5d17d1c87674a3b2b86c365d5c2d",
+      "bytes": 222,
+      "license": null
+    },
+    "puff.glsl": {
+      "sha256": "c537330aef239581bb750f8f1d7ef73c01c73d7dddc89014ca01983fda15f983",
+      "bytes": 1295,
+      "license": null
+    },
+    "recede.glsl": {
+      "sha256": "fbdcade53a95081924374062b7aeb4196f99384f3e87e61e50aca85003c480d1",
+      "bytes": 239,
+      "license": null
+    },
+    "scarf.glsl": {
+      "sha256": "4a5e96797f5ac93c9dcbfe053865dd69b66c4eeffb8c2f12ca1c3d5d50b7c5c0",
+      "bytes": 380,
+      "license": null
+    },
+    "stone.glsl": {
+      "sha256": "5e9691c807f9834d4418c1aa92485bd796cc045e3c52ec8b2f2af53c97911232",
+      "bytes": 1255,
+      "license": null
+    },
+    "stuff.glsl": {
+      "sha256": "def636f00d3b8baf2fa830be6b7d279eeb5db54b3c3a8579f5fffd673c17319a",
+      "bytes": 2920,
+      "license": null
+    },
+    "tread.glsl": {
+      "sha256": "f8f413b76f42b23326fc600f2d2f8b688716390453e95af2bbfe3a6124ebeca4",
+      "bytes": 1288,
+      "license": null
+    },
+    "ui.ttf": {
+      "sha256": "262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17",
+      "bytes": 103360,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/1342d1b83457bbe9f8282c5ec7b80fd8b9447606714e7e6373b439704e3c15da.surface": "9e691569c0179dad8dcb87727c6f0be2f01e929ad848acd09f297dbd067b4ee7",
+    "Prepared/262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17.ttf": "262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17",
+    "Prepared/3af06b20a393b1eabe4f0ba081f4e84666c6735661aa70a3ed6cf2c53bb9266e.surface": "c65fe3e7898e09b38b155ee3a0c05fb3621a72cab3c564a4c07fc7862753b61d",
+    "Prepared/62911231b02561b301358c6f5c2790e9f3e0b72a0e643e27e8eda3b1770c0957.surface": "bebb178c81389fc2dfebb744b513ce41fb5ba666e95e633c949da5625c61f36e",
+    "Prepared/68800cf1848d5c22e7e9437de6c10411b591a0ef82e4bac96aff91dd24812e3b.surface": "0a6a513155a0611028e6584c50e5cda2a4f9d3ce38f7ac126016be0bbf1fac78",
+    "Prepared/9839b076f607fa2be0bb2fded9845c0d2d42e16fc32cc7c2195d59d89f639103.surface": "aa855705be9e83f89b6158cae30170e9741fbfd204723da37457dbae530e7ffe",
+    "Prepared/b514a489d19882761891b65b2637f37840b4fcaad88157c85353f7720c92ea0f.surface": "a6499993a417e1f06afc85be88c8d4ded00abc33eb766e3f4f593862b736797b",
+    "Prepared/c0dd3e2f851024a3fe20acfde4d9b5fe3b6a02d132feb4ef7eba6d73e7a1a0a3.surface": "0691a3992cb2bf444a8a0b28c4c6cea5f7275775242fbebc6d232d68fbc933e1",
+    "Prepared/cee6be4f1584987aeeb4732d754dc74f749649ea90e23649fd615b99d1c8a5b6.surface": "e5228066d5ef8faea6e772dece62fd87727338305a0f2c2d2e460a7fa2a1537b",
+    "manifest.json": "c597cf801e90eafabbf772f8ba4cd4c4479deffb9082aa80557d13386cb640ce"
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}

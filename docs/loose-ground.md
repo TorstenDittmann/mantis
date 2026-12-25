@@ -1,8 +1,12 @@
 # Loose sand, snow and mud
 
-[Engine overview](../README.md) · [Terrain](terrain.md) · [Rigid bodies](physics.md) · [Weather](weather.md) · [Tests](../tests/Mantis.Tests/LooseGroundTests.cs)
+[Engine overview](../README.md) · [Terrain](terrain.md) · [Rigid bodies](physics.md) · [Weather](weather.md) · [Tests](../tests/Mantis.Tests/LooseGroundTests.cs) · [Slipface](../samples/Slipface)
 
 `LooseGround` lays loose material over a [terrain](terrain.md) on a grid a few times finer than the terrain's own. Wheels, feet, boulders and ploughs sink in and push it aside. It piles up and slides where it is too steep, and the ruts stay. It lives in `Mantis.Core` and needs no GPU. `LooseGeometry` in `Mantis.Rendering` draws it together with the terrain.
+
+[![A truck in its own ruts, between dunes, on a drying lake and in deep snow](slipface.jpg)](../samples/Slipface)
+
+[Slipface](../samples/Slipface) is a game about it: a truck crosses dunes, a drying lake and a snowy pass, changes the pressure of its tires and digs itself out.
 
 ## Lay it over a terrain
 
@@ -69,7 +73,7 @@ var geometry = new LooseGeometry(ground, tiles);
 geometry.AppendVisible(scene, width, height);
 ```
 
-Tiles of the terrain that nothing touched are drawn as before. The others get finer squares near the camera and coarser ones far away, so tracks stay in sight across a valley. They use the terrain's own material, blend and [surface shader](surface-shaders.md).
+Tiles of the terrain that nothing touched are drawn as before. The others get finer squares near the camera and coarser ones far away, so tracks stay in sight across a valley. They use the terrain's own material, blend and [surface shader](surface-shaders.md). Effects far from the player should take their height from the terrain below: `ground.Surface` creates the fine ground wherever it is asked.
 
 A third argument sets the vertex color from the terrain's color and what lies there. A surface shader reads it as `i.color`. Without it, pressed ground is darker.
 
@@ -107,4 +111,4 @@ dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~LooseGroun
 dotnet run tests/loose-ground-smoke.cs
 ```
 
-The unit tests check the volume, the angle of repose, a drive that repeats bit by bit, and ruts that survive leaving and a restore. The second command drives, walks, digs and ploughs on the desktop and in the browser. Both must find the same ground, without cracks from near or far.
+The unit tests check the volume, the angle of repose, a drive that repeats bit by bit, and ruts that survive leaving and a restore. The second command drives, walks, digs and ploughs on the desktop and in the browser. Both must find the same ground, without cracks from near or far. `dotnet run tests/slipface-smoke.cs` does it for the whole drive of Slipface.

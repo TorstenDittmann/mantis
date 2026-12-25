@@ -1,5 +1,5 @@
 /* The marketing pages: home, features, showcase, guides, get started and open source.
-   Everything is scoped to .mk so that the game and film pages keep their own dark styles. */
+   Everything is scoped to .mk so that the game and film pages keep their own styles. */
 @font-face {
   font-family: "Onest";
   src: url("/fonts/onest.woff2") format("woff2");
@@ -13,8 +13,8 @@
   font-display: swap;
 }
 :root:has(.mk) {
-  color-scheme: light;
-  background: #fbfaf7;
+  color-scheme: dark;
+  background: #141310;
   scroll-padding-top: 88px;
 }
 .mk {
@@ -656,21 +656,22 @@
   }
 
   & {
-    --bg: #fbfaf7;
-    --fg: #1b1a17;
-    --soft: #6a665e;
-    --body: #3a3833;
-    --line: #e2dfd6;
-    --card: #f1eee7;
+    --bg: #141310;
+    --fg: #f3f0e8;
+    --soft: #a39d91;
+    --body: #d0cbc0;
+    --line: #35322b;
+    --card: #211f1a;
     --acc: #e5532f;
     --r: 20px;
     --r2: 99px;
     --r3: 10px;
     --mono: "JetBrains Mono", ui-monospace, monospace;
-    --codebg: #1b1a17;
+    --codebg: #0c0b09;
     --codefg: #f3f0e8;
-    --band: #f1eee7;
-    color-scheme: light;
+    --codeline: #35322b;
+    --band: #1b1916;
+    color-scheme: dark;
     font:
       17px/1.5 Onest,
       system-ui,
@@ -706,7 +707,7 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    background: #fbfaf7e6;
+    background: #141310e6;
     backdrop-filter: blur(14px);
     border-bottom: 1px solid #0000;
     transition: border-color 0.2s;
@@ -790,7 +791,7 @@
   .btn.ghost {
     background: #0000;
     color: var(--fg);
-    border-color: #1b1a1740;
+    border-color: #f3f0e840;
   }
   .btn.ghost:hover {
     border-color: var(--fg);
@@ -812,7 +813,7 @@
     border: 1px solid var(--line);
     border-radius: 99px;
     text-decoration: none;
-    background: #fff;
+    background: var(--card);
     margin-bottom: 26px;
   }
   .pill a::after {
@@ -844,8 +845,8 @@
     aspect-ratio: 16/8;
     background: #000;
     box-shadow:
-      0 40px 80px -40px #3b2a1466,
-      0 0 0 1px #0000000f;
+      0 40px 80px -40px #000,
+      0 0 0 1px #ffffff14;
   }
   .scr video {
     width: 100%;
@@ -856,8 +857,8 @@
     position: absolute;
     left: 18px;
     bottom: 18px;
-    background: #fffffff0;
-    color: #1b1a17;
+    background: #141310d9;
+    color: var(--fg);
     font-weight: 600;
     font-size: 15px;
     padding: 8px 16px;
@@ -929,14 +930,11 @@
   }
   .card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 24px 40px -24px #3b2a1455;
+    box-shadow: 0 24px 40px -24px #000;
   }
   .agent {
     margin-top: clamp(60px, 8vw, 120px);
-    background: #1b1a17;
-    color: #f3f0e8;
-    --fg: #f3f0e8;
-    --bg: #1b1a17;
+    background: var(--band);
   }
   .agent .w {
     display: grid;
@@ -946,32 +944,27 @@
     align-items: center;
   }
   .at p {
-    color: #f3f0e8bf;
+    color: var(--body);
     font-size: 18px;
     margin: 18px 0 28px;
     max-width: 28em;
-  }
-  .agent .btn {
-    background: #f3f0e8;
-    color: #1b1a17;
-    border-color: #f3f0e8;
   }
   .cmd div {
     display: grid;
     grid-template-columns: 11em minmax(0, 1fr);
     gap: 16px;
     padding: 14px 0;
-    border-bottom: 1px solid #ffffff1f;
+    border-bottom: 1px solid var(--line);
     align-items: baseline;
   }
   .cmd div:first-child {
-    border-top: 1px solid #ffffff1f;
+    border-top: 1px solid var(--line);
   }
   .cmd dt {
     font: 500 16px var(--mono);
   }
   .cmd dd {
-    color: #f3f0e8bf;
+    color: var(--body);
     font-size: 16px;
   }
   .made {
@@ -1323,7 +1316,7 @@
     overflow: hidden;
     aspect-ratio: 16/9;
     background: #000;
-    box-shadow: 0 40px 80px -40px #3b2a1466;
+    box-shadow: 0 40px 80px -40px #000;
   }
   .fv video {
     width: 100%;
@@ -1357,7 +1350,7 @@
     position: sticky;
     top: 68px;
     z-index: 5;
-    background: #fbfaf7f2;
+    background: #141310f2;
     backdrop-filter: blur(10px);
     padding: 12px 0;
     margin-bottom: 14px;
@@ -1371,7 +1364,7 @@
     border-radius: 99px;
     border: 1px solid var(--line);
     font-weight: 500;
-    background: #fff;
+    background: var(--card);
   }
   .flt span {
     color: var(--soft);
