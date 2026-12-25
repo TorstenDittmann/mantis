@@ -129,11 +129,11 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Roof(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = Danforth(w).Lit = true; me._each = null; w.Blow(w.Air with { Mist = .35f, Dark = 0 }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
+        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = Danforth(w).Lit = true; me._each = null; w.Blow(w.Air with { Mist = .35f, Dark = 0 }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); it.Hold(w, 2.2f + 1.1f * Math.Min(w.Again, 4), "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
         for (int i = 0; i < 3 && chase.Shut < 0; i++)
         {
             int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;
-            w.Aim("Away from it!", Out.At(s + 14), way: Chase.Along(Out, s, s + 12)); int since = w.Tick; yield return () => chase.Shut >= 0 || w.Tick - since > Chase.Fuse * 60 + 30 || Out.Near(w.Hero.Feet).S > s + 15;
+            w.Aim("Away from it!", Out.At(s + 14), way: Chase.Along(Out, s, s + 12)); int since = w.Tick; yield return () => chase.Shut >= 0 || w.Tick - since > chase.Fuse * 60 + 30 || Out.Near(w.Hero.Feet).S > s + 15;
         }
         if (chase.Shut is int kept and >= 0)
         {

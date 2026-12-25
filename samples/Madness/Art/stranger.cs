@@ -37,7 +37,7 @@ static Game Play(string stage, int seed, double most, bool say)
         for (; game.Ticks < most * 3600; game.Ticks++)
         {
             if (journey.Phase is not (Phase.Play or Phase.Fallen or Phase.Book) || world.Chapter.Number != game.Number) { over = true; break; }
-            world.Cues.Clear(); int tick = world.Tick; journey.Tick(he.Next());
+            var wish = he.Next(); world.Cues.Clear(); journey.Tick(wish); if (say) foreach (var c in world.Cues) if (c.Name == "wound") lock (game) Console.WriteLine($"{Time(game.Ticks)} wound {c.Strength:0.00} from {world.Hero.Eye - c.Direction:0.0} at {world.Hero.Feet:0.0}, life {world.Needs.Life:0.00}");
             if (journey.Phase == Phase.Fallen && phase != Phase.Fallen)
             {
                 game.Falls.Add(new(beat, world.Lost ?? "asked for it", here, world.Hero.Feet, world.Goal?.Text ?? "")); he.Fell(); here = 0;
@@ -46,7 +46,7 @@ static Game Play(string stage, int seed, double most, bool say)
             phase = journey.Phase; if (phase == Phase.Play) here++;
             if (world.Beat.Name != beat && phase == Phase.Play) { game.Beats.Add((beat, count)); (beat, here, count) = (world.Beat.Name, 0, 0); }
             if (he.Stuck is { } stuck) { game.Why = stuck; break; }
-            if (say && game.Ticks % 120 == 0) lock (game) Console.WriteLine($"{Time(game.Ticks)} {world.Beat.Name,-9} {world.Hero.Feet,24:0.0} {he.Mind,-22} {journey.Phase} {world.Goal?.Text}");
+            if (say && game.Ticks % 120 == 0) lock (game) Console.WriteLine($"{Time(game.Ticks)} {world.Beat.Name,-9} {world.Hero.Feet,24:0.0} {he.Mind,-22} {journey.Phase} {world.Needs.Life:0.00} {world.Goal?.Text}");
         }
         if (over) { game.Beats.Add((beat, count)); game.Done = true; } else game.Why ??= $"not over after {most} minutes, in '{beat}' at {world.Hero.Feet:0.0}: {world.Goal?.Text}"; he.Close();
         if (!game.Done) game.Beats.Add((beat, count));
@@ -110,7 +110,7 @@ internal sealed class Stranger
     public PlayerCommand Next()
     {
         _tick++; if (_journey.Phase != Phase.Play) { _late.AsSpan().Clear(); _again = true; return _journey.Guide(); } if (_again) { _again = false; _wayYaw = _first = _world.Hero.Yaw; _begun = _tick; _until = _tick + 60; }
-        var world = _world; var goal = world.Goal; _lastAt = world.Hero.Feet; Learn(goal); PlayerCommand wish;
+        var world = _world; var goal = world.Goal; _lastAt = world.Hero.Feet; foreach (var cue in world.Cues) if (cue.Name == "mist" && cue.Strength > .6f) { if (_tick - _dreaded > 300) _until = 0; (_dread, _dreaded) = (cue.At, _tick); } Learn(goal); PlayerCommand wish;
         // Nobody explores while something wants to eat him, nor in a plane.
         bool walks = world.Role is Walk && goal is not null, danger = world.Beings.Any(b => b.Foe && !b.Dead && world.Hero.Flat(b.Feet) < 30 && world.Level.Sees(world.Hero.Eye, b.Head)) || world.Beings.Any(b => b is Person { Down: true }) || world.Arms.Bleeding > 0;
         if (!walks || danger) { _still = 0; Mind = danger ? "in danger" : world.Role.GetType().Name; _known |= danger && _known; wish = world.Role is Walk or Flee ? Late(world.Role.Guide(world)) : Learn(world.Role); _snag = _tick; _snagAt = world.Hero.Feet; if (walks) _lost = true; }
@@ -149,10 +149,10 @@ internal sealed class Stranger
         if (_random.NextDouble() < _clumsy / 1500) { PlayerButtons[] wrong = [PlayerButtons.Jump, PlayerButtons.Jump, PlayerButtons.Crouch, PlayerButtons.Use, PlayerButtons.Reload, PlayerButtons.Fire, PlayerButtons.Fire, PlayerButtons.Vault, PlayerButtons.Interact, PlayerButtons.Inventory]; var key = wrong[_random.Next(wrong.Length)]; if (key == PlayerButtons.Use) _dark = _tick + 90; c = c with { Pressed = c.Pressed | key, Held = c.Held | key }; }
         // Whoever has put out his light by mistake or bowed down puts that right a moment later.
         if (_dark > 0 && _tick > _dark) { _dark = 0; if (!_world.Hero.Lit) c = c with { Pressed = c.Pressed | PlayerButtons.Use }; }
-        if (_world.Role is Walk && _world.Hero.Crouched && _world.Goal?.Text.StartsWith("Crawl") != true && _tick % 240 == 0 && Hero.Fits(_world, Posture.Stand, _world.Hero.Feet)) c = c with { Pressed = c.Pressed | PlayerButtons.Crouch };
+        if (_world.Role is Walk && _world.Hero.Crouched && _world.Goal?.Text.StartsWith("Crawl") != true && Vector3.Distance(_crawled, _world.Hero.Feet) > 8 && _tick % 240 == 0 && Hero.Fits(_world, Posture.Stand, _world.Hero.Feet)) c = c with { Pressed = c.Pressed | PlayerButtons.Crouch };
         return c with { MoveX = Math.Clamp(c.MoveX, -1, 1), MoveY = Math.Clamp(c.MoveY, -1, 1) };
     }
-    private int _dark; private bool _again = true; private double _first; private int _begun;
+    private int _dark; private bool _again = true; private Vector3 _crawled = new(1e9f, 0, 0), _dread; private int _dreaded = -9999; private double _first; private int _begun;
     // Where it went badly before. Nobody runs into the same thing gladly.
     private readonly List<Vector3> _deaths = []; private Vector3 _lastAt;
 
@@ -176,9 +176,11 @@ internal sealed class Stranger
         // He sees it, or in the open the tent or the house that it is in, or he stands in it, or somebody who knows the way stands there.
         var shown = goal.Handle != null ? at0() : at0() + new Vector3(0, 1.2f, 0); float far = Vector3.Distance(hero.Eye, shown), sight = MathF.Min(_world.Air.Deep > .5f ? 26 : 140, Gale.Sight(_world, hero.Eye) * 1.3f);
         if (hero.Flat(at0()) < 2.5f && MathF.Abs(hero.Feet.Y - at0().Y) < 3 || far < sight && Off(shown) < .75 && _world.Level.Sees(hero.Eye, hero.Eye + (shown - hero.Eye) * MathF.Max(0, 1 - (_world.Air.Deep > .5f ? .35f : MathF.Min(7, far * .3f)) / far))) _known = true;
+        else if (Been(goal.At!.Value)) _known = true; // He has been there before.
         else if (_since > 9000) { _known = _asked = true; Note("does not find the way"); }
         Vector3 at0() => goal.At!.Value;
     }
+    private bool Been(Vector3 at) { foreach (var c in _crumbs) if (Vector3.Distance(c, at) < 3) return true; return false; }
     private void Tell() { if (_text != null && _at != null && _since > 0) _game.Goals.Add(new(_beat!, _text, _since / 60f, _asked)); _at = null; _since = 0; }
     public void Close() => Tell();
     /// <summary>He comes back at the start of the beat, and remembers what he has seen.</summary>
@@ -195,26 +197,32 @@ internal sealed class Stranger
         var hero = _world.Hero; Mind = "explores"; _lost = true; Crumb(); if (_tick % 15 == 0) { var c = Cell(hero.Feet); _seen[c] = _seen.GetValueOrDefault(c) + 1; }
         if (_tick % 30 == 0 && _random.NextDouble() < _curious && Something() is { } thing) { _touch = thing; _touches = 0; _way = []; return default; }
         if (_random.NextDouble() < .0004) { _still = 60 + _random.Next(500); return default; }
+        // Somebody has shown him the way, or he has read it: he goes there for a while, as well as he has understood it.
+        var clue = _journey.Hints.Clue; if (clue.Given > _heard) { _heard = clue.Given; _wayYaw = Math.Atan2(clue.Toward.X - hero.Feet.X, -(clue.Toward.Z - hero.Feet.Z)) + (_random.NextDouble() - .5) * .7; _until = _tick + 420 + _random.Next(300); _against = 0; } else if (clue.Given < _heard) _heard = clue.Given;
         // Whoever walks ahead knows more than he does.
         if (_world.Beings.OfType<Person>().Where(p => !p.Down && !p.Dead && p.Speed > .8f && hero.Flat(p.Feet) is > 2.5f and < 22 && Vector3.Dot(p.Feet - hero.Feet, hero.Forward) > 0 && _world.Level.Sees(hero.Eye, p.Head)).MinBy(p => hero.Flat(p.Feet)) is { } friend) { Mind = "follows " + friend.Id; _until = 0; var at = Toward(friend.Head); _wayYaw = hero.Yaw; return at with { MoveY = 1, Held = hero.Flat(friend.Feet) > 7 ? PlayerButtons.Sprint : 0 }; }
-        bool blocked = hero.Speed < .35f; _against = blocked ? _against + 1 : 0; if (_tick > _until || _against > 45) { bool leaps = _against > 45 && _random.NextDouble() < .4; Choose(); if (leaps) { _against = 0; return Look(_wayYaw, 0) with { MoveY = 1, Pressed = PlayerButtons.Jump, Held = PlayerButtons.Jump }; } _against = 0; }
+        bool blocked = hero.Speed < .35f; _against = blocked ? _against + 1 : 0; if (_tick > _until || _against > 45) { bool leaps = _against > 45 && _random.NextDouble() < .4; bool flees = _tick - _dreaded < 90 && _against < 45; Choose(); if (flees) (_wayYaw, _runs, _until) = (Math.Atan2(hero.Feet.X - _dread.X, -(hero.Feet.Z - _dread.Z)) + (_random.NextDouble() - .5) * .8, true, _tick + 200); if (_tick - _dreaded < 90) _still = 0; if (leaps) { _against = 0; return Look(_wayYaw, 0) with { MoveY = 1, Pressed = PlayerButtons.Jump, Held = PlayerButtons.Jump }; } _against = 0; }
         if (Snagged(1500)) { Note("gets stuck while he explores"); (_known, _asked) = (true, true); }
         // The edge of something: most people stop.
         if (_tick % 6 == 0 && !_reckless && !Ground(_wayYaw, 1.1f)) { _until = 0; return Look(_wayYaw, -.5) with { MoveY = hero.Speed > 1 ? -1 : 0 }; }
         var look = Look(_wayYaw, .12 * Math.Sin(_tick * .011)); return look with { MoveY = Math.Abs(look.LookX) > .05 ? .3 : 1, Held = _runs ? PlayerButtons.Sprint : 0 };
     }
-    private bool _reckless;
+    private bool _reckless; private int _heard;
     private bool Ground(double yaw, float far) { var hero = _world.Hero; if (!hero.Grounded) return true; var at = hero.Feet + new Vector3((float)Math.Sin(yaw), 0, -(float)Math.Cos(yaw)) * far; return _world.Level.Floor(at, 1.2f, 2.6f) != at; }
 
     // The most open way that he has not been, and rather ahead than back. At first he trusts that the game has turned him the right way. Over open land he goes to where something stands.
     private void Choose()
     {
-        var hero = _world.Hero; double best = double.MinValue; double turn0 = _wayYaw; _reckless = _random.NextDouble() < .03 * _clumsy; _runs = _random.NextDouble() < .35; _until = _tick + 70 + _random.Next(170);
+        var hero = _world.Hero; double best = double.MinValue; double turn0 = _wayYaw; _reckless = _random.NextDouble() < .03 * _clumsy; _runs = _random.NextDouble() < .35; _until = _tick + (_world.Air.Deep > .5f ? 70 + _random.Next(170) : 150 + _random.Next(450));
+        // Over open land a tent draws him, and between walls the gap.
+        var from = hero.Feet + new Vector3(0, .8f, 0); var eye = from + new Vector3(0, 1.4f, 0); Span<bool> shut = stackalloc bool[20]; int stands = 0; for (int i = 0; i < 20; i++) if (shut[i] = !_world.Level.Sees(eye, eye + Way(i) * 110)) stands++;
         for (int i = 0; i < 20; i++)
         {
-            double yaw = turn0 + i * Math.Tau / 20; var way = new Vector3((float)Math.Sin(yaw), 0, -(float)Math.Cos(yaw)); var from = hero.Feet + new Vector3(0, .8f, 0); float open = 22; while (open > .6f && !_world.Level.Sees(from, from + way * open)) open *= .8f; if (open < 1 && !_reckless || !_reckless && !Ground(yaw, 1.4f)) continue;
-            double fresh = 0; for (float d = 2.5f; d <= 10 && d < open; d += 2.5f) fresh += 1.0 / (1 + _seen.GetValueOrDefault(Cell(hero.Feet + way * d))); bool built = open >= 21 && !_world.Level.Sees(from + new Vector3(0, 1.4f, 0), from + new Vector3(0, 1.4f, 0) + way * 110); double worth = open / 22 + (built ? 1.1 : 0) + .55 * fresh + .5 * Math.Cos(yaw - hero.Yaw) + 1.3 * Math.Exp(-(_tick - _begun) / 900.0) * Math.Cos(yaw - _first) + .8 * _random.NextDouble(); if (_deaths.Any(d => Vector3.Distance(d, hero.Feet) < 25 && Vector3.Dot(Vector3.Normalize(d - hero.Feet + new Vector3(.01f, 0, 0)), way) > .5f)) worth -= 1.5; if (worth > best) (best, _wayYaw) = (worth, yaw);
+            double yaw = turn0 + i * Math.Tau / 20; var way = Way(i); float open = 22; while (open > .6f && !_world.Level.Sees(from, from + way * open)) open *= .8f; if (open < 1 && !_reckless || !_reckless && !Ground(yaw, 1.4f)) continue;
+            double fresh = 0; for (float d = 2.5f; d <= 10 && d < open; d += 2.5f) fresh += 1.0 / (1 + _seen.GetValueOrDefault(Cell(hero.Feet + way * d))); bool draws = open >= 21 && stands is > 0 and < 20 && shut[i] == stands < 10;
+            double worth = open / 22 + (draws ? 1.1 : 0) + .55 * fresh + (_world.Air.Deep > .5f ? .5 : 1) * Math.Cos(yaw - hero.Yaw) + 1.3 * Math.Exp(-(_tick - _begun) / 900.0) * Math.Cos(yaw - _first) + .8 * _random.NextDouble(); if (_deaths.Any(d => Vector3.Distance(d, hero.Feet) < 25 && Vector3.Dot(Vector3.Normalize(d - hero.Feet + new Vector3(.01f, 0, 0)), way) > .5f)) worth -= 1.5; if (_tick - _dreaded < 300 && Vector3.Distance(_dread, hero.Feet) < 45) worth -= 1.5 * Vector3.Dot(Vector3.Normalize(_dread - hero.Feet + new Vector3(.01f, 0, 0)), way); if (worth > best) (best, _wayYaw) = (worth, yaw);
         }
+        Vector3 Way(int i) { double yaw = turn0 + i * Math.Tau / 20; return new((float)Math.Sin(yaw), 0, -(float)Math.Cos(yaw)); }
     }
 
     // Something to touch that he sees and has not tried.
@@ -255,7 +263,7 @@ internal sealed class Stranger
         while (_step < _way.Length && hero.Flat(_way[_step]) < .5f) { _step++; if (_step == _way.Length) _wayAt = Math.Min(_wayAt, _tick + 10); }
         var at = _step < _way.Length ? _way[_step] : end; if (Snagged(2400)) Trapped(goal); bool pushed = _tick - _snag > 100; var look = Toward(at with { Y = hero.Eye.Y }); double turn = Math.Abs(look.LookX);
         bool Clear(float high) => level.Sees(hero.Feet + new Vector3(0, high, 0), hero.Feet + new Vector3(0, high, 0) + hero.Forward with { Y = 0 } * 1.3f);
-        bool crawls = !hero.Crouched && (goal.Text.StartsWith("Crawl") && _goes > _slow * 3 || pushed && Clear(.5f) && !Clear(1.45f)); if (crawls && _tick % 40 == 0) return look with { Pressed = PlayerButtons.Crouch, Held = PlayerButtons.Crouch };
+        bool crawls = !hero.Crouched && (goal.Text.StartsWith("Crawl") && _goes > _slow * 3 || pushed && Clear(.5f) && !Clear(1.45f)); if (crawls) _crawled = hero.Feet; if (goal.Text.StartsWith("Crawl") && hero.Crouched) _crawled = hero.Feet; if (crawls && _tick % 40 == 0) return look with { Pressed = PlayerButtons.Crouch, Held = PlayerButtons.Crouch };
         return look with { MoveY = turn > .055 ? .25 : 1, MoveX = pushed ? (_tick / 70 % 2 == 0 ? .8 : -.8) : 0, Held = hero.Flat(end) > 12 && !pushed ? PlayerButtons.Sprint : 0, Pressed = pushed && _tick % 60 == 0 ? PlayerButtons.Jump : pushed && _tick % 400 == 30 ? PlayerButtons.Crouch : 0 };
     }
     private int _step; private bool _shut; // Bars are thinner than what the search sees: where it led him against them he tries the other way.

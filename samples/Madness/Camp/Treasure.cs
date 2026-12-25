@@ -39,7 +39,7 @@ internal sealed class Cavein(Hollow hollow, World world)
 {
     private readonly Vector3[] _way = [At(0), .. Hollow.Out]; private static Vector3 At(float _) => Hollow.At(9.5f, 0, -43.4f);
     /// <summary>Metres of the way out that are gone.</summary>
-    public float Front { get; private set; } = -6; public float Whole { get; private set; } private int _tick; public bool Over { get; set; }
+    public float Front { get; private set; } = -8 - 2 * Math.Min(world.Again, 4); public float Whole { get; private set; } private int _tick; public bool Over { get; set; }
     /// <summary>Seconds for the last row of pillars.</summary>
     public float Patience => MathF.Max(15, 34 - 7 * hollow.Cracked) + (world.Again > 1 ? 8 : 0);
     public (Vector3 At, Vector3 Ahead) On(float along) { for (int i = 0; ; i++) { var step = _way[i + 1] - _way[i]; float far = Length(step); if (along <= far || i + 2 >= _way.Length) { var ahead = Scale(step, 1 / far); return (_way[i] + Scale(ahead, along), ahead); } along -= far; } }
@@ -48,7 +48,7 @@ internal sealed class Cavein(Hollow hollow, World world)
     {
         _tick++; float hero = Along(world.Hero.Feet); bool open = hollow.Gates[2].Open; float gate = Along(hollow.Gates[2].Middle), t = _tick / 60f;
         float pace = !open && Front > gate - 7.5f ? t > Patience ? 1.3f : 0 : open ? Math.Clamp(1.2f + .55f * (hero - Front - 2), 1.1f, 4.4f) : .55f; Front += pace * World.Dt; if (hero < Front - .3f && !Over) { world.Wound(2, world.Hero.Eye + Vector3.UnitY); world.Lose("the roof"); return false; }
-        int n = _tick; float H(int k) => Maker.Hash(n, k); if (_tick % (open ? 9 : 26) == 0) { var (at, ahead) = On(MathF.Max(0, Front - .5f + 1.5f * H(1))); hollow.Fall.Drop(world, Floor(at, ahead, (H(2) - .5f) * 3), .5f + .8f * H(3), 0); hollow.Fall.Puff(at + new Vector3(0, 1.2f, 0), 1.4f); }
+        int n = _tick; float H(int k) => Maker.Hash(n, k); if (Front > .5f && _tick % (open ? 9 : 26) == 0) { var (at, ahead) = On(MathF.Max(0, Front - .5f + 1.5f * H(1))); hollow.Fall.Drop(world, Floor(at, ahead, (H(2) - .5f) * 3), .5f + .8f * H(3), 0); hollow.Fall.Puff(at + new Vector3(0, 1.2f, 0), 1.4f); }
         // Ahead of him it falls as well, first a trickle, then a stone. Whoever watches the roof goes round.
         if (world.Role is Walk && _tick % (open ? 40 : 110) == 39) { var (at, ahead) = On(hero + (open ? 4.4f : 1.4f) + 1.6f * H(4)); hollow.Fall.Drop(world, Floor(at, ahead, (H(5) - .5f) * 1.5f), .28f + .35f * H(6), open ? 44 : 60); }
         if (_tick % 150 == 1) world.Say("quake", world.Hero.Feet, Vector3.UnitY, open ? 1 : .6f, "roof", "stone"); world.Hero.Shake = MathF.Max(world.Hero.Shake, .035f + .10f * MathF.Exp(-MathF.Max(0, hero - Front) * .35f)); return true;
