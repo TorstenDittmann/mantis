@@ -44,6 +44,8 @@ internal sealed class Site(string id)
 
     /// <summary>How far the eyes are closed, from 0 to 1.</summary>
     public Func<ProjectGame, float, float>? Lid { get; init; }
+    /// <summary>Another hour, another compass and so many stops more light for the sky alone, for whoever moves the moon. Nobody else notices it.</summary>
+    public Func<ProjectGame, (float Hour, float Compass, float Bright)?>? Sky { get; init; }
     public Action<Canvas, ProjectGame>? Draw { get; init; }
     /// <summary>What takes long to make, in pieces. It is made beside the game while one is still <see cref="Ahead"/> metres away, in a browser one piece in every few pictures.</summary>
     public Func<IEnumerable<Action>>? Parts { get; init; }

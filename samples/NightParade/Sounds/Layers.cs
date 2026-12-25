@@ -174,6 +174,11 @@ internal static class Layers
         // ---- Music
         foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .42f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
+        // The abbot of the long wind: wings of seven metres that push the air away, a crow with the chest of a man, and the ground, which he does not like.
+        On("abbot-beat", new Layer("wings", 1, 7, 110) { Pitch = .46f, Vary = .06f, Priority = 3 }, new Layer("arm_swing", .8f, 6, 90) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
+        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true }, new Layer("wings", .8f, 7, 100) { Pitch = .7f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
+        On("abbot-caw", new Layer("caw", 1, 14, 260) { Pitch = .52f, Vary = .05f, Dull = 2400, Priority = 5, Clear = true }, new Layer("ape_breath", .45f, 4, 60) { Pitch = 1.25f });
+        On("abbot-falls", new Layer("trunk", .9f, 7, 110) { Pitch = .9f, Priority = 5, Hush = .4f }, new Layer("wings", 1, 7, 90) { Pitch = .5f }, new Layer("leaves", 1, 5, 60) { After = .06f }, new Layer("leaves", .6f, 4, 50) { After = .5f, Pitch = 1.2f }, new Layer("sub", .55f, 4, 40));
         On("nightingale", new Layer("nightingale", .9f, 14, 160) { Vary = .02f, Dull = 5000 }); On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
 
         // ---- Stone, fire, paper that means something

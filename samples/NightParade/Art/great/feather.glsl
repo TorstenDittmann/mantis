@@ -10,7 +10,7 @@ void surface(inout Surface s, SurfaceInput i) {
         float white = smoothstep(.93, .94, age); vec3 black = mix(vec3(.0065, .0065, .0085), vec3(.016, .0145, .017), strand * .6 + .4 * wide);
         // What the sun has done to old ones: brown at the ends and on the edges.
         float worn = smoothstep(.45, 1.15, age * .75 + .45 * smoothstep(.55, 1., along) + .38 * smoothstep(.55, 1., edge) * (.4 + .6 * wide) - .15); black = mix(black, mix(vec3(.050, .031, .019), vec3(.115, .076, .046), strand), worn * .75 * (1. - .6 * white));
-        c = mix(black, mix(vec3(.20, .185, .165), vec3(.40, .385, .355), strand), white); c *= .72 + .50 * hair * near + .28 * (1. - near);
+        c = mix(black, mix(vec3(.070, .066, .062), vec3(.155, .148, .138), strand), white); c *= .72 + .50 * hair * near + .28 * (1. - near);
         // Barred with a shadow of itself, seen only from the side, as on every big black bird.
         c *= 1. - .16 * smoothstep(.45, .75, noise2(vec2(p.y * 46., 2.))) * (kind < 1.5 ? 1. : 0.);
         // The colours of oil: violet where one looks straight at it, then blue, then green.

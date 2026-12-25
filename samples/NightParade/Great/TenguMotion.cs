@@ -20,6 +20,8 @@ internal static class TenguPose
     {
         Hips = new(0, .790f, .180f), Waist = new(0, 1, -.70f), Spine = new(0, .55f, -1), Front = new(0, -.10f, -1), Tilt = .38f, WristL = new(-.170f, .560f, -.130f), WristR = new(.170f, .560f, -.130f), AlongL = new(.25f, -.55f, -.8f), AlongR = new(-.25f, -.55f, -.8f), PalmL = new(.15f, -1, .3f), PalmR = new(-.15f, -1, .3f), CurlL = .30f, CurlR = .30f, ElbowL = new(-1, .1f, .5f), ElbowR = new(1, .1f, .5f), FootR = new(.125f, 0, .030f), Mouth = .10f, Lids = 1
     };
+    /// <summary>Lower still, his face before yours, his arms behind him like a crow that looks into a bowl.</summary>
+    public static readonly SatoriPose Near = Lean with { Hips = new(0, .74f, .26f), Waist = new(0, .55f, -1), Spine = new(0, .06f, -1), WristL = new(-.17f, .50f, -.16f), WristR = new(.17f, .50f, -.16f), ElbowL = new(-.7f, -.1f, .7f), ElbowR = new(.7f, -.1f, .7f) };
     /// <summary>As he sits on the ridge: squatting like a crow, his knees beside his ears.</summary>
     public static readonly SatoriPose Sit = Stand with
     {

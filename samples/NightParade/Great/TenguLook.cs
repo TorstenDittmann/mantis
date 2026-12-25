@@ -18,6 +18,9 @@ internal static class TenguLook
         return Models[level] = new([.. Cast.Load(file).Select(p => p.Part(Wings.At, plume, edges, v => new((MathF.Floor(v.Color.X) + (v.Color.X - MathF.Floor(v.Color.X) - .05f) / .9f * .98f + .01f) / 4, v.Color.Z)))], Wings.Rest, []);
     }
 
+    private static readonly Lock Making = new();
+    /// <summary>All of him is read while one is still on the road.</summary>
+    public static IEnumerable<Action> Parts() { for (int l = 0; l < 3; l++) { int level = l; yield return () => { lock (Making) Wing(level); }; yield return () => { lock (Making) Body(level); }; } }
     private static readonly SkinnedModel?[] Bodies = new SkinnedModel?[3];
     public static SkinnedModel Body(int level)
     {

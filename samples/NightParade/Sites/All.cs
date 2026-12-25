@@ -52,6 +52,7 @@ internal static partial class All
     public static bool Hands(ProjectGame w, Mantis.Game.PlayerCommand input) { foreach (var s in Each) if (s.Hands?.Invoke(w, input) == true) return true; return false; }
     public static bool Warm(ProjectGame w, Vector3 at) { foreach (var s in Each) if (s.Warm?.Invoke(w, at) == true) return true; return false; }
     public static Vector3? Mouth(ProjectGame w, string text) { foreach (var s in Each) if (s.Mouth?.Invoke(w, text) is { } at) return at; return null; }
+    public static (float Hour, float Compass, float Bright)? Sky(ProjectGame w) { foreach (var s in Each) if (s.Sky != null && s.Near(w.Hunter.Feet) && s.Sky(w) is { } sky) return sky; return null; }
     public static float Lid(ProjectGame w, float blend) { float lid = 0; foreach (var s in Each) if (s.Lid != null) lid = MathF.Max(lid, s.Lid(w, blend)); return lid; }
 
     // Which of them have been asked to come, and in a browser what is still to be made.

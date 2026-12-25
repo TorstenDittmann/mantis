@@ -14,6 +14,10 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     public MistWake[] Wakes { get; init; } = [];
     /// <summary>One picture for review, which has no frames before it.</summary>
     public bool Still { get; init; }
+    /// <summary>For a night in which somebody moves the moon: another compass for the sky, in radians.</summary>
+    public float? Compass { get; init; }
+    /// <summary>How many stops brighter the picture is than its hour.</summary>
+    public float Bright { get; init; }
 }
 
 /// <summary>The weather of a moment. Each number runs from 0 to 1.</summary>
@@ -38,7 +42,7 @@ internal sealed class Heaven
     private const float Glade = 2.7f;
     // One moon for all nights, a little past full. It stands in the east when it gets dark and in the west at dawn.
     private static readonly float[] Days = [300, 20, 100, 195];
-    private readonly DaySky?[] _skies = new DaySky?[16];
+    private readonly DaySky?[] _skies = new DaySky?[16]; private readonly Dictionary<float, DaySky> _turned = [];
 
     public GroundMist Mist { get; }
 
@@ -162,7 +166,7 @@ internal sealed class Heaven
         scene.Temporal = new TemporalAntialiasing { ShareDepth = true, Upscale = true };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
-        sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow)));
+        sky.Apply(scene, tone.Stops + sight.Bright - 1.15f * over - .7f * plain - .45f * wet - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow)));
         // The mirror of a bay shows the sky without the drawn clouds, and between them one sees the same. In rain that sky is no longer blue.
         if (wet > 0) scene.Batches[^1] = sky.Dome(MathF.Min(.72f, 1.8f * wet));
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
