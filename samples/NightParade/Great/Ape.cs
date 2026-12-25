@@ -446,7 +446,7 @@ internal sealed class Ape : Foe
         if (how == "blade") _ache = Aches;
         Flinch(part, at, d); bool deep = how == "stab" && Mood == Mood.Prowl;
         // A thrust goes in behind the first hair, and the mane around the steel soaks it up.
-        if (how != "stone") Motion.Open(part, deep ? at + Scale(Hunter.Sight, .12f) : at, d); if (deep) { (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.29f, 120); Motion.Open(part, at - Scale(Hunter.Sight, .06f), d); (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.24f, 60); }
+        if (how != "stone") Motion.Open(part, deep ? at + Scale(Hunter.Sight, .12f) : at, d, how == "blade" && _game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : default); if (deep) { (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.29f, 120); Motion.Open(part, at - Scale(Hunter.Sight, .06f), d); (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.24f, 60); }
         Health = MathF.Max(Floor, Health - d);
         _game.Cue(how == "stab" ? "stab" : "flesh", at, MathF.Min(1.3f, .6f + d / 20));
         if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");
