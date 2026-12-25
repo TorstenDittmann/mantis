@@ -201,6 +201,10 @@ public sealed class MeshMemoryTests
         Assert.NotSame(mesh.IndexIdentity, drawn.IndexIdentity);
         Assert.Equal(InstanceBlocks.LocalBounds(mesh), InstanceBlocks.LocalBounds(drawn));
         Assert.Throws<ArgumentException>(() => mesh.WithTriangles(other));
+        var shader = new SurfaceShader("other", [], [], "@fragment fn main() {}", "g").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
+        var shaded = mesh.WithShading(shader);
+        Assert.Equal((mesh.VertexCount, mesh.IndexCount, shader), (shaded.VertexCount, shaded.IndexCount, shaded.Shading));
+        Assert.Equal((mesh.VertexIdentity, mesh.IndexIdentity), (shaded.VertexIdentity, shaded.IndexIdentity));
     }
 
     [Fact]

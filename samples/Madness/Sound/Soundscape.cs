@@ -13,7 +13,7 @@ internal sealed class Soundscape
     private const int Fastest = 343;
     private readonly AudioMixer _mixer; private readonly Rooms _rooms; private readonly Takes _takes = new(); private readonly Weather _weather; private readonly Voices _voices; private readonly Lives _lives; private readonly Carved _carved = new(); private readonly Music _music = new();
     private readonly List<(int Due, SpatialSound Sound)> _later = []; private readonly Dictionary<string, int> _last = []; private static readonly string? Log = Environment.GetEnvironmentVariable("MAD_SOUND"); private readonly HashSet<string> _missing = [];
-    private Vector3 _ear; private Level? _level; private int _tick; private float _under; private string _said = "";
+    private Vector3 _ear; private Level? _level; private int _tick, _listens; private float _under; private string _said = "";
 
     public Soundscape(AudioMixer mixer)
     {
@@ -26,7 +26,7 @@ internal sealed class Soundscape
     public List<SpatialSound> Now { get; } = [];
     public Rooms Rooms => _rooms;
 
-    public void Reset() { Now.Clear(); _later.Clear(); _last.Clear(); _takes.Reset(); _rooms.Reset(); _weather.Reset(); _lives.Reset(); _carved.Reset(); _music.Reset(); (_level, _tick) = (null, 0); }
+    public void Reset() { Now.Clear(); _later.Clear(); _last.Clear(); _takes.Reset(); _rooms.Reset(); _weather.Reset(); _lives.Reset(); _carved.Reset(); _music.Reset(); (_level, _tick, _listens) = (null, 0, 0); }
 
     public void Tick(World world, Journey journey, Vector3 ear)
     {
@@ -45,6 +45,10 @@ internal sealed class Soundscape
     {
         // While it answers for the first time, nothing else calls.
         if (cue.Name == "piping" && world.Chapter.Number == 13 && world.Beat.Name == "four") return;
+        // Something answers the ship from inland, and no penguin says a word to it.
+        if (cue.Name == "squawk" && world.Chapter.Number == 1 && _weather.Hushed) return;
+        // The hole in the ice whistles like Gedney, and for as long as it does the ice that falls behind them holds its breath.
+        if (cue is { Name: "whistle", Who: "hole" }) _listens = _tick + 260; else if (_tick < _listens && cue.Name is ("rumble" or "crack")) return;
         if (world.Role is Shut && cue.Name.StartsWith("engine", StringComparison.Ordinal)) return; // The engines end with the picture, and not with a last cough.
         var sounds = world.Role is Remember ? Sounds.Carved(cue, Sounds.Kind(world, cue.Who)) : Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name) || Sounds.Known("~" + cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
         if (cue.Name == "says") _lives.Still(); if (cue is { Name: "claw", Who: "cut", What: null }) _voices.End("lake"); foreach (var sound in sounds)

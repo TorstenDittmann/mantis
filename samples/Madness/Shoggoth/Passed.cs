@@ -41,7 +41,7 @@ internal sealed class Passed(Vector3[] way, Vector3[] outs, float wide) : Place
         // Normals from the shape itself, and the side that one sees.
         for (int r = 0; r < rows.Count; r++) { for (int k = 0; k <= Across; k++) { int i = r * (Across + 1) + k; Vector3 u = points[r * (Across + 1) + Math.Min(k + 1, Across)].Position - points[r * (Across + 1) + Math.Max(k - 1, 0)].Position, v = points[Math.Min(r + 1, rows.Count - 1) * (Across + 1) + k].Position - points[Math.Max(r - 1, 0) * (Across + 1) + k].Position, n = Vector3.Normalize(Vector3.Cross(u, v)); points[i] = points[i] with { Normal = Vector3.Dot(n, rows[r].Out) < 0 ? -n : n }; } if (r % 80 == 79) yield return .7f + .2f * r / rows.Count; }
         for (int i = 0; i < order.Count; i += 3) { var (a, b, c) = (points[(int)order[i]], points[(int)order[i + 1]], points[(int)order[i + 2]]); if (Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - a.Position), a.Normal) < 0) (order[i + 1], order[i + 2]) = (order[i + 2], order[i + 1]); }
-        _band = new([.. points], [.. order]) { Shading = Burrows.Rock }; yield return 1;
+        _band = new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }.Drawn(); yield return 1;
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
