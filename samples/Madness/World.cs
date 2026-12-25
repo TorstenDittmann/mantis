@@ -185,7 +185,7 @@ internal sealed class World
             if (being.Dead || being.Id == hit.By || !being.Foe && friend) continue;
             if (being.Meets(hit.From, hit.Way, far, hit.Kind == "axe" ? .28f : .02f, out float along, out string where)) (far, met, part) = (along, being, where);
         }
-        var point = hit.From + Exact.Scale(hit.Way, far); if (met != null) met.Hurt(this, hit with { At = point, Part = part }); else if (wall) Say("impact", point, at.Normal, hit.Harm, hit.By, (hit.Kind == "axe" ? "axe " : "") + stuff.ToString().ToLowerInvariant()); return met;
+        var point = hit.From + Exact.Scale(hit.Way, far); if (met != null) met.Hurt(this, hit with { At = point, Part = Bodies.Meets(met, hit, part) }); else if (wall) Say("impact", point, at.Normal, hit.Harm, hit.By, (hit.Kind == "axe" ? "axe " : "") + stuff.ToString().ToLowerInvariant()); return met;
     }
     private static readonly RigidFilter Still = new() { Dynamic = false };
     /// <summary>An explosion. Walls protect from it.</summary>

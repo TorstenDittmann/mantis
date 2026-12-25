@@ -80,7 +80,7 @@ internal sealed class Hold
             case Act.Insert: return load + P(0, -.004f * Bump(.6f, .78f, 1, t), 0, -1.5f * Bump(.6f, .78f, 1, t), 0, 1.2f * Bump(.6f, .8f, 1, t));
             case Act.Close: return Pose.Mix(load, rest, Smooth(.35f, 1, t)) + P(0, .02f * Bump(.05f, .3f, .7f, t), 0, 9 * Bump(.05f, .32f, .7f, t), 0, 0);
             case Act.Butt: return Along([new(0, rest), new(.20f, P(.24f, -.02f, -.16f, 52, 34, 30)), new(.36f, P(-.02f, -.10f, -.46f, 8, 98, 74)), new(.52f, P(-.12f, -.16f, -.42f, 2, 112, 80)), new(1, rest)], t);
-            case Act.Raise: return Pose.Mix(hip, Pose.Mix(_arms.Left ? Low : High, Over, Smooth(16, 30, age)), Smooth(0, 13, age));
+            case Act.Raise: return Pose.Mix(hip, Pose.Mix(_arms.Left ? Low : High, Over, Smooth(16, 30, age)), Smooth(0, 13, age)) + Pose.Mix(default, P(0, -.15f, -.16f, -34), Bump(0, 6, 13, age)); // Around the face, not through it.
             case Act.Swing: case Act.Heavy:
                 bool heavy = _arms.Act == Act.Heavy, left = !_arms.Left; float hit = heavy ? .41f : .37f; var from = heavy ? Over : left ? Low : High;
                 // The head of the axe arrives in the middle of the picture. What it hits holds it for a moment; if it hits nothing, it goes on down.

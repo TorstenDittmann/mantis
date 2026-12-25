@@ -13,15 +13,15 @@ internal sealed class Aftermath
     private readonly record struct Hole(Matrix4x4 At, Vector4 Kind);
     private readonly record struct Shell(string Weapon, float Time, Vector3 From, Vector3 Speed, float Lands, Vector3 Spin);
     private ImpactEffects _burst = new(1); private readonly List<Hole> _holes = []; private readonly List<Shell> _shells = [];
-    private Level? _level; private int _seen; private ulong _next;
+    private readonly LostArms _limbs = new(); private Level? _level; private int _seen; private ulong _next;
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
         // Another chapter, or the beat again from its start: the air is clean.
-        if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); }
+        if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); _limbs.Clear(); }
         float now = sight.Seconds, start = (sight.Tick - sight.Blend) / 60; _burst.Wind = Gale.Wind(world, sight.Eye) * .5f;
         foreach (var (tick, cue) in world.Fray.Log) if (tick > _seen) Note(world, cue, start - (world.Time - tick) / 60f);
-        Feed(world, start, _seen); Spits(world, start, _seen); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now);
+        Feed(world, start, _seen); Spits(world, start, _seen); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
     }
 
     private void Set(float time, Vector3 at, Vector3 way, ImpactEffect effect) { if (way.LengthSquared() < 1e-6f) way = Vector3.UnitY; _next++; _burst.Record(new(_next, time, at, Vector3.Normalize(way), Seed: (uint)(_next * 7919)), effect); }
@@ -33,6 +33,7 @@ internal sealed class Aftermath
             case "shot" when cue.What is "rifle" or "revolver" or "flare":
                 // The cue comes from a hand's length before the eyes. The muzzle is as far ahead as the barrel is long.
                 bool big = cue.What == "rifle"; Set(time, cue.At + cue.Direction * (big ? .62f : .26f), cue.Direction, Fire(big ? 1 : cue.What == "flare" ? .8f : .7f)); break;
+            case "sever": var low = world.Level.Floor(cue.At, .2f, 8).Y; _limbs.Cut(world, cue.At, cue.Direction, time); Set(time, cue.At, cue.Direction + new Vector3(0, .5f, 0), Bleed(true, 1.3f, low)); for (int i = 1; i < 5; i++) Set(time + i * .16f, cue.At - cue.Direction * .25f, new Vector3(0, .4f, 0) - cue.Direction, Bleed(true, .8f - i * .13f, low)); break;
             case "impact": Hit(world, cue, time); break;
             case "hurt" or "dies" when cue.Who != "hero" && cue.What?.StartsWith("burn") != true:
                 bool elder = world.Find<Being>(cue.Who ?? "") is OldOne; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
