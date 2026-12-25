@@ -101,6 +101,40 @@ public static partial class Program
         OutOfReach(args[0] == "gpu");
         ReplacedPage(args[0] == "gpu");
         OutOfView(args[0] == "gpu");
+        if (args[0] == "gpu") Growth();
+    }
+
+    // Pages that come later get buffers of their own, so the ones in use are not made anew in the middle of play.
+    private static void Growth()
+    {
+        using var host = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = true, GpuDrivenShadows = true, KeepPixels = true };
+        using var plain = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = false, KeepPixels = true };
+        var world = new ResidentScene();
+        // Most of them stand behind the camera, where they cost memory but no time.
+        Batch Crowd(int seed, int count) => new(Cube, [.. Enumerable.Range(0, count).Select(k => k < 40
+            ? Tower((k * 7 + seed * 3) % 40 * .15f - 3, -(k + seed * 5) % 20 * .3f, .3f + (k + seed) % 5 * .2f, new(.2f + seed % 4 * .2f, .6f, .4f, 1))
+            : Tower(k % 200 * .1f - 10, 20 + k / 200 * .1f, .4f, Vector4.One))]);
+        for (int page = 0; page < 4; page++) world.Add(Crowd(page, 60000));
+        var sizes = new List<long>();
+        for (int i = 0; i < 12; i++)
+        {
+            if (i is >= 2 and < 8) world.Add(Crowd(i + 2, i == 2 ? 60000 : 9000));
+            var scene = new Scene
+            {
+                ViewProjection = Matrix4x4.CreateLookAt(new(i * .02f, 2, 5), new(i * .02f, .5f, 0), Vector3.UnitY)
+                    * Matrix4x4.CreatePerspectiveFieldOfView(.85f, 1.5f, .1f, 28),
+                Lighting = new(Matrix4x4.Identity, new(0, 2, 5, 0), new(Vector3.Normalize(new(-.6f, .8f, .25f)), 1.5f), default, default),
+                SunShadows = new() { Cascades = 2, Distance = 16, Resolution = 512 }
+            };
+            world.AppendTo(scene);
+            host.Draw(scene);
+            sizes.Add(host.ResidentAllocatedBytes / 1000000);
+            plain.Draw(scene);
+            if (!plain.Pixels.AsSpan().SequenceEqual(host.Pixels)) throw new InvalidOperationException($"Pages in several lists differ in frame {i}.");
+        }
+        Console.Error.WriteLine($"MB of new buffers per frame: {string.Join(' ', sizes)}");
+        if (sizes[0] < 90 || sizes.Skip(1).Max() > 40 || sizes.Skip(1).Count(s => s > 0) > 2)
+            throw new InvalidOperationException($"New pages made large buffers again: {string.Join(' ', sizes)} MB per frame.");
     }
 
     // A page that takes the place of another, as when a pane breaks, redraws the sun's maps once. A page that changes in
