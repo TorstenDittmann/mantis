@@ -105,6 +105,7 @@ internal sealed partial class Ape : Foe
     public float Threat => Mood == Mood.Attack && Blow is { } b && Ticks <= Wind(b) + b.Strike ? Math.Clamp(Ticks / (float)Wind(b), .01f, 1) : 0;
 
     // A blow that somebody sees for the first time is drawn up slowly, long enough to read what answers it.
+    internal bool Teaches => _lesson > 0 && Mood == Mood.Attack;
     private const int Lesson = 40; private int _lesson;
     public int Wind(Blow b)
     {
@@ -655,7 +656,9 @@ internal sealed partial class Ape : Foe
                     if (b.Name == "leap") (crouch, lean, chin) = (1.15f, 1.1f, .3f);
                     if (b == Blow.Throw) { if (Ticks < 18) { hand = new(.7f, .1f, .7f); (crouch, lean, twist) = (.85f, 1.05f, -.2f); } else (crouch, lean, twist) = (.2f, .0f, .8f); }
                     // In a lesson it does not stand like a statue. It goes on drawing back until the arm shakes.
-                    if (_lesson > 0 && b.Name is not ("leap" or "throw")) { float drawn = Math.Clamp((Ticks - 14) / (float)(wind - 14), 0, 1), shakes = (Ticks % 8 < 4 ? .075f : -.075f) * drawn * drawn; hand += new Vector3(.10f * drawn + shakes, .20f * drawn, -.26f * drawn + shakes); twist += .30f * drawn * to; crouch += .22f * drawn; lean -= .22f * drawn; }
+                    if (_lesson > 0 && b.Name is not ("leap" or "throw")) { float drawn = Math.Clamp((Ticks - 14) / (float)(wind - 14), 0, 1), shakes = (Ticks % 8 < 4 ? .075f : -.075f) * drawn * drawn; hand += new Vector3(.10f * drawn + shakes, .20f * drawn, -.26f * drawn + shakes); twist += .30f * drawn * to; crouch += .22f * drawn; lean -= .22f * drawn;
+                        // Twice it draws a breath and pulls: the first time it rocks toward you and thinks better of it, the second time it means it.
+                        float rolls = MathF.Max(0, Wave(Ticks - 10, 44)) * (1 - drawn), heave = Easing.Smooth(MathF.Abs((Ticks + 11) % 22 / 11f - 1)); lean += .42f * rolls; crouch += .20f * rolls + .07f * heave; chin += .22f * drawn - .15f * rolls; sway += (.12f * drawn - .06f * rolls) * to; hand += new Vector3(0, -.22f * rolls, .34f * rolls); }
                     float edge = Easing.InQuad((Ticks - wind + 9) / 9f);
                     hand += Scale(new Vector3(.08f, .1f, -.12f), edge); twist += .18f * edge * to;
                 }
