@@ -134,7 +134,7 @@ internal sealed class MillersDaughter : Hunt
     private static Vector3 Seat => Ground.On(MillPond.Middle + new Vector3(10.6f, 0, 6.6f), .4f);
 
     /// <summary>The scroll shows what one has found. The names themselves hang at the door of the mill.</summary>
-    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => c.Text)], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), w.Fact("mill.name") == "" ? "The papers hang at the door of the mill." : "One paper, one name.", _ => { });
+    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => (c.Id, c.Id switch { "steps" => "Skin between them", "gift" => "Not the fish", _ => "A dry month" }))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), w.Fact("mill.name") == "" ? "The papers hang at the door of the mill." : "One paper, one name.", _ => { });
 
     private static bool Right_(ProjectGame w) => w.Fact("mill.name") == "kappa";
 

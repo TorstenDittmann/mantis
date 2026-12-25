@@ -15,11 +15,11 @@ static class Katana
     {
         var k = new Kiln("katana", Joint, Bone); string[] b = ["sword"];
         k.Add("blade", "steel", Blade(), b, paint: (p, _) => Burnished(p));
-        k.Clay("habaki", "brass", Habaki(), .0006f, 3000, b, paint: (_, _) => .2f); k.Clay("washers", "brass", Washers(), .0006f, 3500, b, paint: (_, _) => .5f); k.Clay("menuki", "brass", Menuki(), .0004f, 5000, b, paint: (_, _) => .9f);
-        k.Clay("tsuba", "iron", Tsuba(), .0006f, 16000, b, paint: (_, _) => .3f); k.Clay("fittings", "iron", Fittings(), .0006f, 9000, b, paint: (_, _) => .5f);
-        k.Clay("grip", "wrap", Grip(), .00055f, 30000, b, paint: (p, _) => Bands(p).Cover);
+        k.Clay("habaki", "brass", Habaki(), .0006f, 1500, b, paint: (_, _) => .2f); k.Clay("washers", "brass", Washers(), .0006f, 1600, b, paint: (_, _) => .5f); k.Clay("menuki", "brass", Menuki(), .0004f, 2400, b, paint: (_, _) => .9f);
+        k.Clay("tsuba", "iron", Tsuba(), .0006f, 7000, b, paint: (_, _) => .3f); k.Clay("fittings", "iron", Fittings(), .0006f, 3600, b, paint: (_, _) => .5f);
+        k.Clay("grip", "wrap", Grip(), .00055f, 15000, b, paint: (p, _) => Bands(p).Cover);
         k.Fire(folder);
-        var s = new Kiln("scabbard", Joint, Bone); s.Clay("saya", "lacquer", Saya(), .0011f, 9000, b); s.Clay("mouth", "horn", Horn(), .0007f, 3500, b); s.Add("sageo", "cord", Sageo(), b); s.Fire(folder);
+        var s = new Kiln("scabbard", Joint, Bone); s.Clay("saya", "lacquer", Saya(), .0011f, 4500, b); s.Clay("mouth", "horn", Horn(), .0007f, 1800, b); s.Add("sageo", "cord", Sageo(), b); s.Fire(folder);
     }
 
     // ---- the blade

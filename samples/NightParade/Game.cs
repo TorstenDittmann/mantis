@@ -85,7 +85,7 @@ public sealed partial class ProjectGame : MenuGame
         Nature = Nature.All[Kind(Hunt)];
         (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
-        _heard.Clear(); _takes.Reset();
+        Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
     }
@@ -165,7 +165,7 @@ public sealed partial class ProjectGame : MenuGame
 
     protected override void Play(PlayerCommand input)
     {
-        _heard.Clear();
+        _heard.Clear(); Told.Clear();
         if (LineTicks > 0) LineTicks--;
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
@@ -251,7 +251,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         Deep++;
         if (Deep == Screams) { Ape.Go(Mood.Reel, 200); Cue("scream", Ape.Head, 1.2f); Jolt(Hard, .9f, Scale(Unit(Flat(Ape.Feet)), .06f)); }
-        if (Deep == Comes) { Cue("litter", Valley.Litter + new Vector3(0, 1, 0), .6f); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
+        if (Deep == Comes) { Cue("litter-jerk", Valley.Litter + new Vector3(0, 1, 0)); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
         float back = Deep < Screams ? .004f * (Deep % 2) : Deep < Comes ? .30f * Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams)) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
         var way = Unit(Flat(Ape.Feet)); var at = Ground.On(Scale(way, _deep.Far + back));
         Ape.Feet = at; Ape.Tick(); Ape.Feet = at; Ape.Ahead = Scale(way, -1);

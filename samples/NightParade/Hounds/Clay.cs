@@ -178,7 +178,7 @@ internal sealed class Flesh
     /// <param name="round">The last column meets the first one.</param>
     public void Sheet(int columns, int rows, bool round, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, bool flip = false)
     {
-        int wide = columns + 1; uint first = (uint)_vertices.Count;
+        columns = Math.Max(3, (int)(columns / Thin)); rows = Math.Max(1, (int)(rows / Thin)); int wide = columns + 1; uint first = (uint)_vertices.Count;
         var at = new Vector3[wide * (rows + 1)];
         for (int r = 0; r <= rows; r++) for (int c = 0; c <= columns; c++) at[r * wide + c] = point(round && c == columns ? 0 : c / (float)columns, r / (float)rows);
         for (int r = 0; r <= rows; r++) for (int c = 0; c <= columns; c++)
@@ -208,6 +208,8 @@ internal sealed class Flesh
     public SkinPart Part(string name, ShaderMaterial look) => Part(name, new Mesh([.. _vertices], [.. _indices]) { Shading = look }, [.. _weights]);
     /// <summary>A mesh that somebody else built, held by bones that this knows.</summary>
     public SkinPart Part(string name, Mesh mesh, SkinWeights[] weights) => new(name, Last == null ? mesh : new Mesh([.. mesh.Vertices.Select(v => v with { Position = Last(v.Position) })], mesh.Indices) { Shading = mesh.Shading, Maps = mesh.Maps, Uv1 = mesh.Uv1 }, [.. _joints], Back(), weights);
+    /// <summary>Sheets are cut into so many times fewer pieces, for a body that is seen from afar.</summary>
+    public float Thin = 1;
     /// <summary>What is done to every point at the very end.</summary>
     public Func<Vector3, Vector3>? Last;
 }
