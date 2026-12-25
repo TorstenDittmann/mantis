@@ -370,6 +370,9 @@ internal sealed partial class Likeness
     /// <summary>Whether the right hand carries a lantern on a stick, and where that hand is since the body was last drawn.</summary>
     public bool Lamp { get; set; }
     public Matrix4x4 Hand { get; private set; }
+    /// <summary>What both hands go out to, in the body's own space, and how far they are on the way, from 0 to 1.</summary>
+    public Vector3? Takes { get; set; }
+    public float Took { get; set; }
     /// <summary>The head goes round on the neck, level and without haste, and the eyes go to whoever is there.</summary>
     public void Wring(float left, Vector3? seen)
     {
@@ -411,6 +414,19 @@ internal sealed partial class Likeness
                 var bend = a + (way * cos + pole * Sqrt(1 - cos * cos)) * upper; var first = Between(b - a, bend - a); var second = Between(c - b, a + way * long_ - bend);
                 var fingers = Vector3.Normalize((c - b) with { Y = 0 }); var down = Vector3.Normalize(new Vector3(-s * .06f, -1, .16f)); var turned = Turned(down, new(-s, 0, .25f)) * Quaternion.Inverse(Turned(fingers, Vector3.UnitY));
                 bones[arm] = bones[arm] with { Rotation = first }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Inverse(first) * second }; bones[hand] = bones[hand] with { Rotation = Quaternion.Inverse(second) * Quaternion.Slerp(Quaternion.Identity, turned, t) };
+            }
+        }
+        if (Takes is { } wants && Took > 0 && !sits)
+        {
+            // Both hands go out to one thing, the palms toward each other, as one takes a face or a cup. The arms only reach so far, and then the hands stay before it.
+            var rest = Worlds([.. model.Bones]); float t = Took * Took * (3 - 2 * Took); foreach (var (side, s) in new[] { (".L", 1f), (".R", -1f) })
+            {
+                int arm = B("arm" + side), elbow = B("elbow" + side), hand = B("hand" + side); Vector3 a = rest[arm].Translation, b = rest[elbow].Translation, c = rest[hand].Translation; float upper = Vector3.Distance(a, b), fore = Vector3.Distance(b, c);
+                var to = wants + new Vector3(s * .075f, -.02f, -.115f); var way = to - a; float long_ = Math.Clamp(way.Length(), .16f, (upper + fore) * .985f); way = Vector3.Normalize(way);
+                float cos = Math.Clamp((upper * upper + long_ * long_ - fore * fore) / (2 * upper * long_), -1, 1); var pole = new Vector3(s * .55f, -1, -.25f); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+                var bend = a + (way * cos + pole * Sqrt(1 - cos * cos)) * upper; var end = a + way * long_; var first = Between(b - a, bend - a); var second = Between(c - b, end - bend);
+                var fingers = Vector3.Normalize((c - b) with { Y = 0 }); var along = Vector3.Normalize(Vector3.Normalize(end - bend) + new Vector3(-s * .15f, .35f, .5f)); var turned = Turned(along, new(-s, .25f, 0)) * Quaternion.Inverse(Turned(fingers, Vector3.UnitY));
+                bones[arm] = bones[arm] with { Rotation = Quaternion.Slerp(bones[arm].Rotation, first, t) }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Slerp(bones[elbow].Rotation, Quaternion.Inverse(first) * second, t) }; bones[hand] = bones[hand] with { Rotation = Quaternion.Slerp(bones[hand].Rotation, Quaternion.Inverse(second) * turned, t) };
             }
         }
         // Something in the hands stands in the lap between both palms, and goes up to the mouth with them. A hand that talks goes up alone.
