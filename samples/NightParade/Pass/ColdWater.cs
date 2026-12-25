@@ -58,7 +58,7 @@ internal sealed class ColdWater : Hunt
     internal const int Leaves = 1100;
     /// <summary>Where she is after so many ticks on her way back.</summary>
     internal static Vector3 Away(float ticks) => Guest.Floor(Her + Scale(Unit(new Vector3(5, 0, 9)), MathF.Max(0, ticks - 50) * 1.1f / 60));
-    private static void Sounds_(ProjectGame w, int t) { var gate = BathYard.Stand(Gate.X, Gate.Y) + new Vector3(0, 1.3f, 0); if (t == Knocks) w.Cue("knock", gate, .8f); if (t == Begs) w.Speak("“Forgive me. A cup of cold water.”", 260); if (t == Hums) w.Hush(); if (t == Breathes) Breath.Out(w, 1.6f); }
+    private static void Sounds_(ProjectGame w, int t) { var gate = BathYard.Stand(Gate.X, Gate.Y) + new Vector3(0, 1.3f, 0); if (t == Knocks) w.Cue("knock-gate", gate, 1); if (t == Begs) w.Speak("“Forgive me. A cup of cold water.”", 260); if (t == Hums) w.Hush(); if (t == Breathes) Breath.Out(w, 1.6f); }
     /// <summary>From the first gutter that stops until it is over nobody is in the street who does not belong to it.</summary>
     public static bool Night(ProjectGame w) => Step_(w) is "knock" or "fight" or "after";
     /// <summary>She is near and looks for what is warm.</summary>
@@ -78,7 +78,9 @@ internal sealed class ColdWater : Hunt
     public static Vector3? Voice(ProjectGame w, string text)
     {
         if ((Neighbours.Mouth(w, text) ?? ShutGate.Mouth(w, text)) is { } known) return known; if (!Night(w)) return null; var n = Of(w); if (text.Contains("says Yasu") || text.Contains("sang")) return n.Yasu + new Vector3(0, 1.45f, 0); if (text.Contains("Koyuki")) return n.Child + new Vector3(0, 1.05f, 0);
-        return text.Contains('“') ? n.Guest?.Head ?? Her + new Vector3(0, 1.5f, 0) : null;
+        if (!text.Contains('“')) return null;
+        // She does not raise her voice, and yet it is always as if she stood five steps away.
+        var her = (n.Guest?.Head ?? Her + new Vector3(0, 1.5f, 0)) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(her, MathF.Min(1, 4.5f / MathF.Max(1, Length(her))));
     }
     internal static readonly Vector2 Seat = new(-6.05f, -8.3f), Gate = new(-1.7f, -1.45f);
 

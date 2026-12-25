@@ -16,7 +16,7 @@ static class Yuki
         {
             var y = Dsp.New(.95); for (int i = 0; i < 17; i++) { double u = i / 16.0, at = .74 * Pow(u, .62); y.Mix(Blow(i * 3 + k, .16).Speed(.55 + .5 * u + d.Between(-.05, .05)).High(110).Low(700 + 3600 * u * u).Fade(.002, .09).Even(), at, .16 + .84 * u * u); }
             return y.Mix(T(263906, 3.0 + .25 * k, .9).Speed(.72).Low(420).Fade(.5, .1).Even(), 0, .6);
-        }, -19, 4);
+        }, -15.5, 4);
         // And it is out. A great crack with the ground in it, blades that shoot past each other, and then small pieces, for a long time.
         book.Takes("ice_burst", 5, (k, d) =>
         {
@@ -45,10 +45,25 @@ static class Yuki
             var x = Dsp.New(16).Mix(T(264991, 2, 16).High(1600).High(1200).Even(), 0, .55); for (int i = 0; i < 7; i++) x.Mix(T(263906, i % 2 == 0 ? 2.7 : 3.4, 2.9).Speed(.66 + .06 * (i % 4)).High(130).Low(3000).Swell(.8, .9).Even(), i * 2.1 + d.Between(0, .3), .6);
             x = x.Even().Drive(.9); return new Stereo(x, (double[])x.Clone()).Weave(1.5).L;
         }, -22, 3);
+        // The shut gate on the road. A bar that has lain in ice for forty winters: the wood strains, the ice answers, and after one second it lets go.
+        book.Takes("bar_frees", 2, (k, d) =>
+        {
+            var y = Dsp.New(2.6).Mix(T(590157, .3, 1.2).Speed(k == 0 ? .92 : 1.0).High(120).Low(3800).Fade(.12, .1).Even(), 0, .5); for (int i = 0; i < 6; i++) y.Mix(Blow(i * 3 + k, .2).Speed(.6 + .05 * i).High(120).Low(2600).Fade(.002, .12).Even(), .25 + .14 * i, .18 + .06 * i);
+            return y.Mix(T(135446, great[k], .42).Speed(.8).High(70).Fade(.002, .3).Even(), 1.0, 1).Mix(T(94355, 3.55, .5).Speed(.55).Low(1400).Fade(.003, .5).Even(), 1.02, .6).Mix(T(264420, 4.2 + 4.5 * k, 1.5).High(900).Fade(.05, .9).Even(), 1.1, .3);
+        }, -15);
+        // And the gate itself, which has forgotten that it can turn. Five seconds, on two hinges.
+        book.Takes("gate_opens", 1, (k, d) => Dsp.New(6.2).Mix(T(94355, 3.56, 2.5).Speed(.52).High(70).Low(3600).Swell(.2, 1.0).Even(), 0, .8).Mix(T(32265, 2.1, 2.3).Speed(.47).High(60).Low(2200).Swell(.5, 1.6).Even(), .5, .55).Mix(T(558193, .1, 3.0).Speed(.58).High(50).Low(1300).Swell(.4, 1.2).Even(), 0, .5), -17, 4);
+        // A cord round a village, with a hundred little bells of brass, so that they hear when something small comes in. A stretch of it shakes at once, and two or three of them are late.
+        double[] shaken = [2.9, 3.53, 4.78, 5.5, 7.74, 9.19, 11.17, 12.3, 13.53, 14.64, 15.98, 17.92], muffled = [.8, 1.66, 2.85, 3.58, 4.78, 5.46, 6.5, 7.82, 8.82, 9.5];
+        book.Takes("cord_bells", 6, (k, d) =>
+        {
+            double[] One(int i) => (i % 3 == 2 ? T(235458, muffled[(i * 3 + k) % 10] - .005, .26) : T(123654, shaken[(i * 5 + k) % 12] - .005, .34)).Speed(d.Between(.78, 1.16)).High(900).Low(9500).Fade(.001, .2).Even();
+            var y = Dsp.New(2.3); for (int i = 0; i < 8; i++) y.Mix(One(i), .012 + .035 * i + d.Between(0, .03), d.Between(.45, 1)); double[] late = [.62, 1.02, 1.63]; for (int i = 0; i < 3; i++) y.Mix(One(i + 8), late[i] + d.Between(-.08, .08), .42 - .1 * i); return y;
+        }, -19, 4);
         // One's own breath, in the night in which it can kill. Taken in fast and kept. Let out slowly between the teeth. And when it can no longer be held: out, and in again at once.
         double[] in_ = [29.42, 31.55, 84.55, 91.45]; double[] Take(int k, double long_) => T(444726, in_[k % 4], long_).High(200).Low(8000);
-        book.Takes("breath_hold", 4, (k, d) => Take(k, .62).Speed(d.Between(1.12, 1.25)).Swell(.12, .06).Even(), -27, 4);
-        (double At, double Long)[] slow = [(45.85, .75), (50.45, 1.1), (56.5, 1.15), (6.4, .7)]; book.Takes("breath_let", 4, (k, d) => T(444726, slow[k].At, slow[k].Long).Speed(d.Between(.86, .96)).High(180).Low(5200).Swell(.09, .4).Even(), -26, 4);
+        book.Takes("breath_hold", 4, (k, d) => Take(k, .62).Speed(d.Between(1.12, 1.25)).Swell(.12, .06).Even(), -23.5, 4);
+        (double At, double Long)[] slow = [(45.85, .75), (50.45, 1.1), (56.5, 1.15), (6.4, .7)]; book.Takes("breath_let", 4, (k, d) => T(444726, slow[k].At, slow[k].Long).Speed(d.Between(.86, .96)).High(180).Low(5200).Swell(.09, .4).Even(), -23.5, 4);
         double[] hard = [28.2, 30.42, 32.42]; book.Takes("breath_burst", 3, (k, d) => Dsp.New(2.6).Mix(T(444726, hard[k], .72).High(150).Low(7500).Fade(.01, .25).Even(), 0, 1).Mix(Take(k + 2, .8).Speed(1.05).Swell(.12, .12).Even(), .74, .75).Mix(T(444726, slow[k].At, .7).Speed(1.05).High(160).Low(5500).Swell(.06, .35).Even(), 1.5, .5), -21, 4);
     }
 }

@@ -74,6 +74,12 @@ else if (what.StartsWith("find:"))
         game.StepCommand(c); Hear(game); if (game.Tick == 400 && !done) Console.WriteLine($"nobody can do that here: {game.Hunter.Feet:F1}");
     }
 }
+else if (what.StartsWith("hunt:"))
+{
+    // hunt:water:fight begins a contract at a step, and the player who tests it plays on from there.
+    var game = new ProjectGame { Staged = what + "@" + Flag("--hour", "21") }; game.Reset(); game.StepCommand(begin); if (what == "hunt:water:fight") (game.Facts["water.name"], game.Facts["water.sign.comb"]) = ("tsurara", "1"); var random = new Mantis.Core.SeededRandom(int.Parse(Flag("--seed", "5")), 4); float skill = float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture);
+    while (game.Tick < last) { game.StepCommand(MantisProject.Hunt.Of(what.Split(':')[1])!.Guide(game, random, skill)); Hear(game); }
+}
 else if (what.StartsWith("roads:"))
 {
     // Two men go home on two roads. roads:0 goes with the one who laughs, roads:1 with the one who does not hear; roads:1:marsh:called begins at that step, with that answer.

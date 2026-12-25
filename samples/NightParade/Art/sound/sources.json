@@ -191,6 +191,14 @@
     "split": "train",
     "row": 146704
   },
+  "32265": {
+    "title": "cellar door.",
+    "by": "Paracelsus",
+    "license": "CC0-1.0",
+    "sha256": "40fddc78e186fcb64d44f04316c9d58da6b65e78d31b2ae1cdbd442fe2b55455",
+    "split": "test",
+    "row": 6791
+  },
   "33939": {
     "title": "Breathing.",
     "by": "scarbelly25",
@@ -327,6 +335,14 @@
     "split": "train",
     "row": 165005
   },
+  "94355": {
+    "title": "Knakande dörr.",
+    "by": "Ryding",
+    "license": "CC0-1.0",
+    "sha256": "c1742b9ba541316f9ada906bfa88e5cf7093f313d4b9dacc1959631bd149f95c",
+    "split": "test",
+    "row": 2869
+  },
   "100413": {
     "title": "cloth 01.",
     "by": "pushkin",
@@ -411,7 +427,9 @@
     "title": "Ghostbreath1.",
     "by": "slugzilla",
     "license": "CC0-1.0",
-    "sha256": "3ef2d8e3a40ab989d11ec8fe3cc87ec82b7d61dceb29511199fcafa24f3c87d6"
+    "sha256": "3ef2d8e3a40ab989d11ec8fe3cc87ec82b7d61dceb29511199fcafa24f3c87d6",
+    "split": "train",
+    "row": 56813
   },
   "123042": {
     "title": "howler monkey jungle 2.",
@@ -420,6 +438,14 @@
     "sha256": "1a4c5b7cdbd4d495116598e92f8f91c6fbb7e11b2b9b8e7cc1263f8bf8b52f0f",
     "split": "train",
     "row": 130977
+  },
+  "123654": {
+    "title": "md4trk10.",
+    "by": "alienistcog",
+    "license": "CC0-1.0",
+    "sha256": "601fe06686c937e5a1835f65fa90c25f98b506d274d3d9acc8205472a1fefadd",
+    "split": "test",
+    "row": 16747
   },
   "130532": {
     "title": "d#1.",
@@ -449,7 +475,9 @@
     "title": "ice1.",
     "by": "jwb4",
     "license": "CC0-1.0",
-    "sha256": "aa60050e24cba4f691d6be70ba4630cb41274c74826939f61e8e06f5152e1092"
+    "sha256": "aa60050e24cba4f691d6be70ba4630cb41274c74826939f61e8e06f5152e1092",
+    "split": "test",
+    "row": 7053
   },
   "151458": {
     "title": "Machete far 2.",
@@ -466,6 +494,14 @@
     "sha256": "314e3c9cb6fc25e01cf88f55705d27112d85c1cca10bc878e9ee1ffbf4ce447b",
     "split": "train",
     "row": 47844
+  },
+  "155317": {
+    "title": "Dog Pitiful Howl and Bark.",
+    "by": "Jace",
+    "license": "CC0-1.0",
+    "sha256": "607b606c4d97215d6ca8024ecb0cc0f3241f3003f684eb14a732241b115d7300",
+    "split": "train",
+    "row": 14778
   },
   "155660": {
     "title": "cig extinguish.",
@@ -607,13 +643,17 @@
     "title": "Ice Crack 6.",
     "by": "ecfike",
     "license": "CC0-1.0",
-    "sha256": "5e323be9e3ea7969895745a506a491684885d9bb447dea40fbb5ce622cb208ba"
+    "sha256": "5e323be9e3ea7969895745a506a491684885d9bb447dea40fbb5ce622cb208ba",
+    "split": "train",
+    "row": 29686
   },
   "177223": {
     "title": "Ice Crack 9.",
     "by": "ecfike",
     "license": "CC0-1.0",
-    "sha256": "b48f0227a62828c3bbde85e9f4cd4e7f6fd131a910e5a0f86ea5578c47f5117f"
+    "sha256": "b48f0227a62828c3bbde85e9f4cd4e7f6fd131a910e5a0f86ea5578c47f5117f",
+    "split": "test",
+    "row": 47542
   },
   "183450": {
     "title": "Wood Crack 5.",
@@ -831,6 +871,14 @@
     "split": "test",
     "row": 10153
   },
+  "235458": {
+    "title": "Broken Jingle Bell quick.",
+    "by": "jcdecha",
+    "license": "CC0-1.0",
+    "sha256": "12ed4af038bb3015cca61fe19692e9d59ab790e783f54efe13ca96a439419791",
+    "split": "train",
+    "row": 9537
+  },
   "235728": {
     "title": "nightingale.",
     "by": "viaaico2013",
@@ -915,13 +963,17 @@
     "title": "Ice 1 - Slow.",
     "by": "JarredGibb",
     "license": "CC0-1.0",
-    "sha256": "3affc12e3d105c9258c21d36907781e294d0a28eeec57efe10399441ccf3f091"
+    "sha256": "3affc12e3d105c9258c21d36907781e294d0a28eeec57efe10399441ccf3f091",
+    "split": "test",
+    "row": 29827
   },
   "263918": {
     "title": "Ice 6.",
     "by": "JarredGibb",
     "license": "CC0-1.0",
-    "sha256": "25e214400fef03dfeea074899fb43c5e9f8d1b452075f4c9db0b0b75cdb259af"
+    "sha256": "25e214400fef03dfeea074899fb43c5e9f8d1b452075f4c9db0b0b75cdb259af",
+    "split": "test",
+    "row": 4050
   },
   "264205": {
     "title": "Smaller Horn dropped on Stone floor.",
@@ -935,13 +987,17 @@
     "title": "ICICLES breaking series.",
     "by": "RMSound",
     "license": "CC0-1.0",
-    "sha256": "2f7e32e9bd735b909b0039b4271b8eb1418dd7d8c14e7ba450898e15a9aa3844"
+    "sha256": "2f7e32e9bd735b909b0039b4271b8eb1418dd7d8c14e7ba450898e15a9aa3844",
+    "split": "test",
+    "row": 38822
   },
   "264991": {
     "title": "Freezer crackling.",
     "by": "sethlind",
     "license": "CC0-1.0",
-    "sha256": "c5df65dea90fee92f46bd7e64c12ecb35372b2f7a9e54ee4f3a53fd28b37006f"
+    "sha256": "c5df65dea90fee92f46bd7e64c12ecb35372b2f7a9e54ee4f3a53fd28b37006f",
+    "split": "test",
+    "row": 22046
   },
   "265582": {
     "title": "Footsteps Water 01.",
@@ -1203,7 +1259,9 @@
     "title": "skyiing.",
     "by": "13FPanska_Marval_Lukas",
     "license": "CC0-1.0",
-    "sha256": "5ec1fb0d5461f8aeb05eae6e7e220823dcce6cff4695ea211b2960150adb7b1e"
+    "sha256": "5ec1fb0d5461f8aeb05eae6e7e220823dcce6cff4695ea211b2960150adb7b1e",
+    "split": "test",
+    "row": 16957
   },
   "389304": {
     "title": "woodpecker1a.",
@@ -1289,7 +1347,9 @@
     "title": "Breaking Ice.",
     "by": "Mrthenoronha",
     "license": "CC0-1.0",
-    "sha256": "0e560a1eaa7b1440f0052ec3aff563adf66c01ef08be957118e20ffbe258ee43"
+    "sha256": "0e560a1eaa7b1440f0052ec3aff563adf66c01ef08be957118e20ffbe258ee43",
+    "split": "train",
+    "row": 23151
   },
   "398893": {
     "title": "jelly beans 02.",
@@ -1682,6 +1742,14 @@
     "sha256": "93b4acd4a2534924ae6fdebd85a907a6c30d19d09fa67c7cb707cf144b05c22b",
     "split": "test",
     "row": 5467
+  },
+  "479635": {
+    "title": "R01-67-Dog Howling with Harmonica.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "9be1e4bbe6c0bd052a817a8a242cc4ad70d79b7772011ad05e6546da589f187d",
+    "split": "train",
+    "row": 36056
   },
   "479676": {
     "title": "R13-04-Horse Snort.",
@@ -2127,7 +2195,9 @@
     "title": "HumanBreeze.",
     "by": "MieliTietty",
     "license": "CC0-1.0",
-    "sha256": "083942f8d1ee9a1d7a6c26718fefa23e76670ee7d83433e5b868329bfd00c8ee"
+    "sha256": "083942f8d1ee9a1d7a6c26718fefa23e76670ee7d83433e5b868329bfd00c8ee",
+    "split": "train",
+    "row": 24856
   },
   "537424": {
     "title": "wood crackling-7.",
@@ -2176,6 +2246,14 @@
     "sha256": "95619fe3accf9910506539a54d394be1c7181bfde70a595e5ca105bdb0888c19",
     "split": "train",
     "row": 205962
+  },
+  "539161": {
+    "title": "2020-10-12 12.06.51 A young dog howling.",
+    "by": "sbioggio",
+    "license": "CC0-1.0",
+    "sha256": "894d7f7d1166bcf5ed381677586bbd61596ee37a808c7b585110b2eb5283b2bf",
+    "split": "train",
+    "row": 12450
   },
   "539273": {
     "title": "Pouring Coffee Beans.",
@@ -2273,11 +2351,21 @@
     "split": "train",
     "row": 163588
   },
+  "558193": {
+    "title": "Door Creak (Creaking).",
+    "by": "joelcarrsound",
+    "license": "CC0-1.0",
+    "sha256": "6e0b28bde99c60a82fa8bd8c6c67fb3dc7865d6904eaeaf0ecabab51546a55d4",
+    "split": "test",
+    "row": 6456
+  },
   "559063": {
     "title": "snowborder and his dog.",
     "by": "bruno.auzet",
     "license": "CC0-1.0",
-    "sha256": "edf3f9264b833af275ccee52179048069b8acb2bc9e052e0a6d1b4dfed9c1159"
+    "sha256": "edf3f9264b833af275ccee52179048069b8acb2bc9e052e0a6d1b4dfed9c1159",
+    "split": "train",
+    "row": 30481
   },
   "560772": {
     "title": "Rana.",
@@ -2427,7 +2515,9 @@
     "title": "Male exhale.",
     "by": "nuncaconoci",
     "license": "CC0-1.0",
-    "sha256": "db5f9757c2a4c24a87df42ec6a95286b23ce282a20dfb8df768979b0e7c27b69"
+    "sha256": "db5f9757c2a4c24a87df42ec6a95286b23ce282a20dfb8df768979b0e7c27b69",
+    "split": "train",
+    "row": 24301
   },
   "583286": {
     "title": "FX SaSc Wood Chair Periodic Creaking Squeak Movement.",
@@ -2468,6 +2558,14 @@
     "sha256": "854d807b2f9c44d25714a2ae7dfe36edb36f942131f6e1492fb8c3d796196ab1",
     "split": "test",
     "row": 22589
+  },
+  "590157": {
+    "title": "Creaking Wood 9.",
+    "by": "Greg_Surr",
+    "license": "CC0-1.0",
+    "sha256": "0c88bf244a00ef0210cf1d8ccc3fc5c226000848ee838eea87e8f63ade35a44e",
+    "split": "test",
+    "row": 8855
   },
   "591579": {
     "title": "Pub.",
