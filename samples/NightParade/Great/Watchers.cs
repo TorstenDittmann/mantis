@@ -15,14 +15,14 @@ internal sealed class Watchers
 {
     private const float Wide = 7.7f; private const int Small = 17;
     private readonly SatoriMotion _all = new(TroopBody.Body), _small = new(TroopBody.Body); private readonly SkinPose?[,] _poses = new SkinPose?[2, 3]; private SatoriPose _now = SatoriPose.Squat, _late = SatoriPose.Squat;
-    private readonly Vector3[] _at = new Vector3[Troop.Many], _was = new Vector3[Troop.Many]; private readonly float[] _yaw = new float[Troop.Many], _turned = new float[Troop.Many], _hop = new float[Troop.Many], _hopped = new float[Troop.Many]; private int _age; private readonly Rite[] _past = new Rite[24]; private int _since; private Sarugami.Gift? _shows; private int _there; private Vector3 _lamp, _lampWas; private bool _lit;
+    private readonly Vector3[] _at = new Vector3[Troop.Many], _was = new Vector3[Troop.Many]; private readonly float[] _yaw = new float[Troop.Many], _turned = new float[Troop.Many], _hop = new float[Troop.Many], _hopped = new float[Troop.Many]; private int _age; private float _shines = .5f; private readonly Rite[] _past = new Rite[24]; private int _since; private Sarugami.Gift? _shows; private int _there; private Vector3 _lamp, _lampWas; private bool _lit;
     private static float Dice(int i, int k) => Maker.Dice(i * 7 + k * 131, 879);
     /// <summary>Where the i-th sits: in a wide bow, open toward the shrine, two rows deep.</summary>
     private static Vector3 Seat(int i) { float a = -2.25f + 4.5f * (i + .5f + .5f * (Dice(i, 1) - .5f)) / Troop.Many, r = Wide + 1.1f * (i % 2) + .5f * Dice(i, 2); return Shrine.On(Sin(a) * r, -10.5f - Cos(a) * r); }
 
     public void Tick(ProjectGame w, Sarugami god)
     {
-        bool cut = _age++ == 0; var h = w.Hunter; if (_past[0] != god.Mood) _since = 0; else _since++; Array.Copy(_past, 0, _past, 1, _past.Length - 1); _past[0] = god.Mood; if (cut) Array.Fill(_past, god.Mood); var small = _past[14];
+        bool cut = _age++ == 0; var h = w.Hunter; _shines = MathF.Max(0, _shines + Math.Clamp((!Skies.Air.Dark(w) ? 0 : h.Lamp.Lit && h.Lamp.Yours ? 1 : .5f) - _shines, -.02f, .02f)); if (_past[0] != god.Mood) _since = 0; else _since++; Array.Copy(_past, 0, _past, 1, _past.Length - 1); _past[0] = god.Mood; if (cut) Array.Fill(_past, god.Mood); var small = _past[14];
         // ---- The smallest has seen that nobody understands. It goes to a basket that nobody has kicked over, sets it straight, and looks at you.
         if (god.Mood == Rite.Cradles && god.Ticks > 300 && _shows == null) _shows = god.Gifts.Where(g => g.Fell < 0).MinBy(g => Far(g.At, h.Feet)); if (god.Mood != Rite.Cradles || _shows is { Fell: >= 0 }) (_shows, _there) = (null, 0);
         for (int i = 0; i < Troop.Many; i++)
@@ -32,7 +32,7 @@ internal sealed class Watchers
             else if (brings) seat = god.Feet + Scale(god.Ahead, 2.45f) + Scale(Right(god.Ahead), 1.45f);
             // Whoever comes too near makes them scatter.
             else foreach (var (at, room) in ((Vector3, float)[])[(god.Feet, god.Mood == Rite.Runs ? 3.4f : 2.5f), (h.Feet, 1.9f)]) { var off = Flat(seat - at); float d = Length(off); if (d < room) seat = at + Scale(d > .05f ? off / d : new Vector3(1, 0, 0), room); }
-            if (cut) { _at[i] = _was[i] = Ground.On(seat); } var go = Flat(seat - _at[i]); float left = Length(go), step = Math.Min(left, (shows ? 3.8f : brings ? 3.4f : god.Mood == Rite.Runs ? 7 : 4.2f) / 60); bool moves = left > .06f; if (moves) _at[i] = Ground.On(_at[i] + Scale(go / left, step));
+            if (cut) { _at[i] = _was[i] = Ground.On(seat); } var go = Flat(seat - _at[i]); float left = Length(go), step = Math.Min(left, (shows ? 3.8f : brings ? 3.4f : god.Mood == Rite.Runs ? 7 : 4.2f) / 60); bool moves = left > .06f; if (moves) { _at[i] = Ground.On(_at[i] + Scale(go / left, step)); Yielding.Of(w).Touch(_at[i], .46f); }
             _hop[i] = moves ? _hop[i] + .30f : 0; var look = moves ? go : shows ? Flat((_there < 74 ? _shows!.At : h.Feet) - _at[i]) : Flat(god.Feet - _at[i]); float yaw = Atan2(-look.X, -look.Z); if (cut) _yaw[i] = _turned[i] = yaw; else { float d = yaw - _yaw[i]; d -= Round(d / Tau) * Tau; _yaw[i] += d * .12f; _turned[i] = _yaw[i] - d * .12f; }
             if (brings) { _lampWas = _lit ? _lamp : _at[i]; _lamp = moves ? _at[i] + Scale(Unit(go), .22f) + new Vector3(0, .20f, 0) : Exact.Mix(_lamp, Ground.On(_at[i] + Scale(Unit(Flat(god.Feet + Scale(god.Ahead, 1.75f) + Scale(Right(god.Ahead), 1.35f) - _at[i])), .52f)), .15f); if (!_lit) _lampWas = _lamp; _lit = true; }
             if (shows && !moves && ++_there is 24 or 60) w.Cue("wood", _shows!.At, .45f);
@@ -71,6 +71,6 @@ internal sealed class Watchers
             bool small = i == Small; float size = TroopBody.Size * (small ? .72f : .95f + .22f * Dice(i, 5)); var at = canvas.Between(_was[i], _at[i]) + new Vector3(0, .11f * Abs(Sin(float.Lerp(_hopped[i], _hop[i], canvas.Blend))), 0); if (!canvas.Sees(at + new Vector3(0, .3f, 0), .7f, 90)) continue;
             float far = Vector3.Distance(at, canvas.Eye); int level = far < 1.8f ? 0 : far < 7 ? 1 : 2; near[small ? 1 : 0, level].Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(float.Lerp(_turned[i], _yaw[i], canvas.Blend)) * Matrix4x4.CreateTranslation(at), new Vector4(0, .012f, 0, 0)));
         }
-        if (_lit) Shrine.Light(canvas, canvas.Between(_lampWas, _lamp), 1.25f); Troop.Put(canvas, near, _poses, [_all, _small]);
+        if (_lit) Shrine.Light(canvas, canvas.Between(_lampWas, _lamp), 1.25f); Troop.Put(canvas, near, _poses, [_all, _small], _shines);
     }
 }
