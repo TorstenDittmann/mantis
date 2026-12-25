@@ -38,9 +38,11 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         float left = mx - _wide, top = my - _high, y = top + 4, split = _wide * .72f;
         for (int i = 0; i < riddle.Found.Length; i++)
         {
-            // Short pulls of the brush, one under the other, as one keeps a tally.
-            ink.Stroke(left, y + 4.4f, 9, 2.6f, 1, In(Red));
-            y += ink.Write(riddle.Found[i], left + 14, y, 8.6f, In(Ink.Black), split - 22, lines: 1.32f) + 6.5f;
+            // Small drawings, two beside each other, none quite straight above the last, with a few words under each.
+            var (picture, words) = riddle.Found[i]; float cell = (split - 14) / 2, cx = left + cell * (i % 2 + .5f) + (i % 3 - 1) * 3, cy = top + 2 + i / 2 * (_high - 1) + (i % 2) * 5, most = _high - 21;
+            if (Painted.Has(picture)) { var image = Painted.Of("find_" + picture); float size = Math.Min(most / image.Height, (cell - 12) / image.Width), w = image.Width * size, h = image.Height * size; Hud.Image(new(cx - w / 2, cy + (most - h) / 2, w, h), image, tint: new(1, 1, 1, .92f * _strong)); }
+            else ink.Stroke(cx - 14, cy + most / 2, 28, 3, 1, In(Red));
+            var said = Ink.Lay(words, 7.6f); ink.Write(words, cx - said.Width / 2, cy + most + 2, 7.6f, In(Ink.Black, .85f));
         }
         if (riddle.Found.Length == 0) ink.Write("Nothing yet.", left, y, 8.6f, In(Pale));
         float from = left + split + 12, wide = _wide * 2 - split - 12, each = wide / riddle.Names.Length;
@@ -120,6 +122,10 @@ internal static class Painted
 {
     private static readonly Dictionary<string, UiTexture> Cut = [];
     private static UiTexture? _map; private static int _walked = -1;
+
+    /// <summary>The things that have a drawing, see the recipe.</summary>
+    private static readonly HashSet<string> Drawn = ["steps", "gift", "wheel", "Satori1", "Sarugami3", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
+    public static bool Has(string find) => Drawn.Contains(find);
 
     public static UiTexture Of(string name)
     {

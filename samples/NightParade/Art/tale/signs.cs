@@ -75,5 +75,16 @@ Paint("find_wheel", 300, 320, s =>
 });
 Paint("find_Satori1", 400, 300, s => { Ape(s, 128, 150, MathF.PI + .16f, 128, 1, 3); Ape(s, 268, 146, MathF.PI - .12f, 128, -1, 23); });
 Paint("find_Sarugami3", 460, 300, s => { Ape(s, 60, 236, .10f, 54, 1, 3); Ape(s, 118, 156, .06f, 54, -1, 13); Ape(s, 62, 78, .55f, 54, 1, 23); Pull(s, [(116, 70, 2), (206, 28, 4), (302, 44, 5), (356, 92, 1)], .35f, .55f, true, 41); Ape(s, 382, 150, .10f, 54, -1, 33); Ape(s, 420, 74, .06f, 54, 1, 43); });
+Paint("find_Sarugami2", 460, 260, s =>
+{
+    // Seven combs in a row that comes nearer. The first has lost its red and most of its teeth.
+    for (int i = 0; i < 7; i++)
+    {
+        float near = .55f + i * .095f, x = 42 + i * 52 + i * i * 1.9f, y = 56 + i * 21, z = 34 * near, turn = -.20f + .10f * (i % 3); (float X, float Y, float R)[] At(params (float X, float Y, float R)[] p) => [.. p.Select(q => { var t = Turned([(q.X, q.Y)], x, y, turn, z); return (t[0].Item1, t[0].Item2, q.R * z); })];
+        var back = Turned([(-1, .1f), (-.92f, -.35f), (-.5f, -.72f), (0, -.84f), (.5f, -.72f), (.92f, -.35f), (1, .1f)], x, y, turn, z); if (i > 0) Wash(s, back, .55f + .06f * i, true, 5 + i);
+        Pull(s, At((-1, .1f, .07f), (-.86f, -.45f, .10f), (0, -.86f, .12f), (.86f, -.45f, .10f), (1, .1f, .06f)), 1.2f, .95f, false, i * 9); Pull(s, At((-1, .1f, .06f), (0, .14f, .05f), (1, .1f, .06f)), 1.2f, .9f, false, i * 9 + 1);
+        for (int k = 0; k < 9; k++) { if (Hash(k, i, 91) < (6 - i) * .13f) continue; float tx = -.84f + k * .21f; Pull(s, At((tx, .14f, .045f), (tx * .98f, .82f - .12f * tx * tx, .030f)), 1.2f, .92f, false, i * 31 + k); }
+    }
+});
 
 sealed class Sheet(int wide, int high) { public readonly int Wide = wide, High = high; public readonly float[] Ink = new float[wide * high], Red = new float[wide * high]; }
