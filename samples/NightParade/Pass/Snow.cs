@@ -22,6 +22,8 @@ internal sealed class Snow
     /// <summary>Everything added is moved by this first.</summary>
     public Matrix4x4 At = Matrix4x4.Identity;
     public int Triangles => _corners.Count / 3;
+    /// <param name="keep">How many of the triangles stay.</param>
+    public Mesh Done(float keep, bool ground = false) { var (points, corners) = Lean.Snow([.. _points], [.. _corners], keep, ground); return new(points, corners) { Shading = Lying }; }
     public Mesh Done() => new([.. _points], [.. _corners]) { Shading = Lying };
     private static float Dice(int k, uint s) => Maker.Dice(k, s);
 
