@@ -17,7 +17,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
         // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
-        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "10 .8").Split(' ');
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "11 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
