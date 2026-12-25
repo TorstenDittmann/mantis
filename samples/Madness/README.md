@@ -2,7 +2,7 @@
 
 A first-person horror and action game that plays the whole of H. P. Lovecraft's story, from the landing on Ross Island to the look back from the plane. Fourteen chapters. An automatic player needs an hour and a half for them, and a person probably longer.
 
-Play it in the browser: **<https://bright-cloud-4f10.yeet.page>**. It needs WebGPU and loads about 50 MB before the title.
+Play it in the browser: **<https://intelligent-storm-8f7c.yeet.page>**. It needs WebGPU and loads about 50 MB before the title.
 
 | Keyboard and mouse | Gamepad | Action |
 | --- | --- | --- |
