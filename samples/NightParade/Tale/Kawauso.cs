@@ -58,15 +58,17 @@ internal sealed class Kawauso
     public void Go(ProjectGame w) => Off(w);
     /// <summary>It stands and looks at something. How deep it bows, and whether its light is out.</summary>
     public void Stand(Vector3 at) { Before = Feet; Ticks++; Face = Unit(Face + Scale(Unit(Flat(at - Feet)), .08f)); Pose(Vector3.Lerp(at + new Vector3(0, 1.0f, 0), Feet + Scale(Face, .35f), Bow)); }
-    public float Bow; public bool Dark;
+    public float Bow; public bool Dark, Chews;
+    /// <summary>It puts its light down and eats what it has.</summary>
+    public void Sets() { Ticks = 0; Chews = true; }
     private float _steps;
-    public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .85f) + Scale(Unit(Flat(Feet - w.Hunter.Feet)), .65f)), Feet); w.Cue("yelp", Feet, .35f); w.Speak("“Not me,” it says.", 170); }
+    public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .85f) + Scale(Unit(Flat(Feet - w.Hunter.Feet)), .65f)), Feet); w.Cue("yelp", Feet, .35f); w.Hush(); w.Speak("“Not me,” it says.", 170); }
 
     // ---------------------------------------------------------------- the picture
 
     internal const float Piece = .085f; internal static readonly House End = new("cucumber-end", (m, _, _) => Cucumber.Grow(m, Piece, 5, .2f), 1);
     private readonly OtterMotion _body = new(); private OtterSight? _sight;
-    private void Pose(Vector3? watch) => _body.Tick(Feet, Face, Now switch { Does.Eats => OtterAct.Eats, Does.Seen => OtterAct.Seen, Does.Held => OtterAct.Held, Does.Leads => OtterAct.Leads, _ => OtterAct.Runs }, Ticks, p => Ground.On(p), watch);
+    private void Pose(Vector3? watch) => _body.Tick(Feet, Face, Now switch { Does.Eats => OtterAct.Eats, Does.Seen => OtterAct.Seen, Does.Held => OtterAct.Held, Does.Leads => Chews ? OtterAct.Eats : OtterAct.Leads, _ => OtterAct.Runs }, Ticks, p => Ground.On(p), watch);
 
     private static readonly House Stick = new("kawauso-stick", (m, _, _) => { m.Tube(Looks.Bamboo, [new(0, -.10f, -.06f), new(0, .03f, .03f), new(0, .15f, .17f), new(0, .17f, .24f)], t => .0055f - .002f * t, null, 8, null, 0, true); m.Cord(Looks.Hemp, .0016f, new Vector3(0, .17f, .235f), new Vector3(0, .12f, .236f)); }, 1), Small = new("kawauso-lamp", (m, _, _) => Dress.Lantern(m, default, .060f, Looks.Lit, .05f), 1), Rush = new("kawauso-hat", (m, _, _) => Things.Hat(m), 1);
     /// <summary>Its small light, hanging or put down.</summary>
@@ -83,7 +85,9 @@ internal sealed class Kawauso
         // Every bite takes a piece off it.
         if (Now is Does.Eats or Does.Seen) End.Draw(canvas, _body.Food(blend, Piece, Now == Does.Seen ? .55f : 1 - .24f * OtterMotion.Bites.Count(b => Ticks > b + 5)));
         if (Now != Does.Leads) return;
+        if (Chews) Trap.Rest.Draw(canvas, _body.Food(blend, .10f, 1 - .7f * Math.Clamp(Ticks / 210f, 0, 1)));
         Rush.Draw(canvas, Matrix4x4.CreateScale(.72f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .10f) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, -.022f, .004f) * _body.Crown(blend));
+        if (Chews) { Lamp(canvas, Ground.On(Feet + Scale(Face, .22f) + Scale(Right(Face), .26f)) + new Vector3(0, .110f, 0)); return; }
         var hand = Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z)) * Matrix4x4.CreateTranslation(_body.Hand(1, blend).Translation); Stick.Draw(canvas, hand);
         if (!Dark) Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin((Ticks + blend) * .17f)));
     }
