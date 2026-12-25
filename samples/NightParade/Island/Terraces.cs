@@ -126,6 +126,8 @@ internal static class Terraces
         if (w.Tick % 60 == 0 && End(w) is "told" or "sent" && !By(w, Hill, 175)) w.Facts["steps.end"] = End(w) == "told" ? "rice" : "weeds";
     }
 
+    /// <summary>Where his words come from, for the ears.</summary>
+    internal static Vector3? Voice(ProjectGame w, string text) => (text.Contains("says the farmer") || text.Contains(" he says")) && By(w, Shed, 48) && Feet(w) is { } him ? him + new Vector3(0, Sits(w) ? .85f : 1.42f, 0) : null;
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!By(w, Shed, 48)) yield break; string end = End(w); bool later = end is "rice" or "weeds";

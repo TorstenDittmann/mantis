@@ -46,6 +46,8 @@ internal static class Graves
     public static void Tick(ProjectGame w) { Blooms = End(w) == "trees" && By(w, Middle, 420); if (w.Tick % 60 == 0 && End(w) is "plant" or "dig" && !By(w, Middle, 110)) w.Facts["graves.end"] = End(w) == "plant" ? "trees" : "yours"; }
     public static PlacedPlant[] Trees() => [.. Pits.Value.Where(p => p != Bed.Value).Select((p, i) => new PlacedPlant(p.Mid.X + .3f * (Maker.Dice(i, 1201) - .5f), p.Mid.Z) { Height = Rim(p) - .42f, Scale = .26f + .10f * Maker.Dice(i, 1202), Stretch = 1.05f + .2f * Maker.Dice(i, 1203), Turn = Maker.Dice(i, 1204), Rank = Maker.Dice(i, 1205) })];
 
+    /// <summary>Where his words come from, for the ears.</summary>
+    internal static Vector3? Voice(ProjectGame w, string text) => By(w, Middle, 30) && !Asleep(w) && (text.Contains("says the gravedigger") || text.Contains("“It takes me a day") || text.Contains("When a child is born") || text.Contains("not had work")) ? Feet(w) + new Vector3(0, Day(w) ? 1.45f : .85f, 0) : null;
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!By(w, Middle, 30)) yield break; string end = End(w); bool saw = w.Fact("graves.long") != "";
