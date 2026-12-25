@@ -153,7 +153,7 @@ internal static class OtterBody
     public static SkinPart[] Cast(DogBody.Detail d)
     {
         var trunk = Trunk(); var head = Head(); var chops = Chops(); var body = new Flesh { At = At, Thin = d.Thin }; bool shade = d.Shells == 0; const float collar = .507f;
-        var hide = trunk.Skin(shade ? d.Cell : d.Coat, p => p.Y < collar + d.Coat && FromPaws(p) > (p.Y < .06f ? .0085f : .0075f)); var face = head.Skin(d.Face, p => p.Y > collar - d.Face); var chin = chops.Skin(d.Face);
+        var hide = trunk.Skin(shade ? d.Cell : d.Coat, p => p.Y < collar + d.Coat * 1.5f && FromPaws(p) > (p.Y < .06f ? .0085f : .0075f)); var face = head.Skin(d.Face, p => p.Y > collar - d.Face); var chin = chops.Skin(d.Face);
         body.Clay(trunk, Deep(hide, shade ? .004f : .0010f), (p, _) => new(Coat(p, false) with { Z = 0 }, 1));
         body.Clay(head, Deep(face, shade ? .003f : .0006f), (p, _) => { float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)), mouth = Smooth(.5262f, .5290f, p.Y) + Smooth(-.080f, -.070f, p.Z); return new(Coat(p, true).X, .3f, 0, (.12f + .88f * Smooth(1.00f, 1.10f, Snub(p))) * (.15f + .85f * Smooth(.0092f, .0122f, eye)) * (.35f + .65f * Math.Clamp(mouth, 0, 1))); }, p => new(p.X, p.Y + p.Z * .7f));
         body.Clay(chops, Deep(chin, .0004f), (p, n) => new(.2f, 0, 0, Smooth(.5290f, .5265f, p.Y)));
@@ -186,7 +186,7 @@ internal static class OtterBody
             body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.03f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.85f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(12, 10, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(.95f, .3f, 0, inner == 0 ? 1 : .35f + .5f * Smooth(.15f, .5f, Abs(u - .5f))), (side == 0) != (inner == 0)); }
         }
-        SkinPart[] parts = [body.Part("body", null!), Pelt("coat", trunk, trunk.Skin(d.Coat, p => p.Y < collar + .006f && FromPaws(p) > .0125f), false), Pelt("face", head, head.Skin(d.FaceFur, p => p.Y > collar - .004f), true), Pelt("chin", chops, chops.Skin(d.FaceFur), true)];
+        SkinPart[] parts = [body.Part("body", null!), Pelt("coat", trunk, trunk.Skin(d.Coat, p => p.Y < collar + .016f && FromPaws(p) > .0125f), false), Pelt("face", head, head.Skin(d.FaceFur, p => p.Y > collar - .004f), true), Pelt("chin", chops, chops.Skin(d.FaceFur), true)];
         return [.. parts, Hairs()];
 
         static Hide Deep(Hide h, float by) => new([.. h.At.Select((p, i) => p - h.Normal[i] * by)], h.Normal, h.Faces);

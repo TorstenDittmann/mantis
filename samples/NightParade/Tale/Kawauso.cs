@@ -1,4 +1,6 @@
 using System.Numerics;
+using Mantis.Rendering;
+using Mantis.Core;
 using MantisProject.Homes;
 using MantisProject.Hounds;
 using MantisProject.Island;
@@ -12,7 +14,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal sealed class Kawauso
 {
-    public enum Does { Away, Out, Eats, Seen, Runs, Held }
+    public enum Does { Away, Out, Eats, Seen, Runs, Held, Leads }
     public Does Now { get; private set; }
     /// <summary>From 0 to 1: how far the basket is moved to the hip, so that one sees what is there.</summary>
     public float Hip, HipBefore; public Vector3 Feet, Before, Face = Vector3.UnitZ; public int Ticks, Ends, Still; private int _side = 1; private Vector3 _to;
@@ -38,32 +40,48 @@ internal sealed class Kawauso
                 if (Ticks is 26 or 47) w.Cue("twig", Feet, .3f); if (Ticks > 78) Off(w); break;
             case Does.Seen: Face = Unit(Flat(h.Eyes - Feet)); if (Ticks > 46) Off(w); break;
             case Does.Held: Face = Unit(Flat(h.Eyes - Feet)); if (Ticks > 170) { w.Dog.Leave(); Off(w); } break;
+            case Does.Leads: break;
             case Does.Runs: Move(_to, 5.4f); if (Ticks % 17 == 3) w.Cue("brush", Feet, .25f); if (Ticks > 130 || Far(Feet, _to) < .3f) { _side = -_side; Go(Does.Away); } break;
         }
-        if (Shows) _body.Tick(Feet, Face, Act, Ticks, p => Ground.On(p), Now is Does.Seen or Does.Held or Does.Eats ? h.Eyes : null);
+        if (Shows) Pose(Now is Does.Seen or Does.Held or Does.Eats ? h.Eyes : null);
     }
     private Vector3 Side(Hunter h, float far) => h.Feet - Scale(h.Ahead, 3) + Scale(Right(h.Ahead), _side * far);
     private void Off(ProjectGame w) { var on = Yokai.Walker.On(Feet); var a = Yokai.Walker.At(on.S); var o = Flat(Feet - a); if (o.LengthSquared() < .1f) o = Right(w.Hunter.Ahead) * _side; _to = Ground.On(Feet + Scale(Unit(o - Scale(w.Hunter.Ahead, .5f)), 9)); w.Cue("brush", Feet, .6f); Go(Does.Runs); }
+    /// <summary>At night it comes out of the grass with a light and goes ahead.</summary>
+    public void Light(Vector3 at, Vector3 to) { Feet = Before = Ground.On(at); Face = Unit(Flat(to - Feet)); Go(Does.Leads); }
+    public void Lead(ProjectGame w, Vector3? to, float pace)
+    {
+        Before = Feet; Ticks++; var way = to is { } t ? Flat(t - Feet) : default; if (way.Length() < .05f) { Face = Unit(Face + Scale(Unit(Flat(w.Hunter.Feet - Feet)), .06f)); Pose(w.Hunter.Eyes); return; }
+        way = Unit(way); Face = Unit(Face + Scale(way, .14f)); Feet = Ground.On(Feet + Scale(way, pace / 60)); _steps += pace / 60 / .19f; if ((int)_steps != (int)(_steps - pace / 60 / .19f)) w.Cue("foot-wet", Feet, .10f); Pose(null);
+    }
+    /// <summary>The light stays, and it is gone.</summary>
+    public void Go(ProjectGame w) => Off(w);
+    private float _steps;
     public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .85f) + Scale(Unit(Flat(Feet - w.Hunter.Feet)), .65f)), Feet); w.Cue("yelp", Feet, .35f); w.Speak("“Not me,” it says.", 170); }
 
     // ---------------------------------------------------------------- the picture
 
-    internal const float Piece = .085f; internal static readonly House End = new("cucumber-end", (m, _, _) =>
-    {
-        // The end of a cucumber: dark green, with paler stripes and rows of small warts, a dried flower in front, and pale flesh where a tooth was.
-        const float thick = .0135f; Vector3 Along(float t) => new(0, .003f * MathF.Sin(t * MathF.PI), (.5f - t) * Piece); float Round(float t) => thick * MathF.Pow(MathF.Min(1, (1 - t) * 5.5f + .05f), .45f); float Stripe(float a) => MathF.Pow(.5f + .5f * MathF.Sin(a * 9), 3);
-        m.Sheet(Looks.Leafy, (u, v) => { float a = u * MathF.Tau; return Along(v) + new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * Round(v) * (1 + .03f * MathF.Sin(a * 9)); }, 54, 24, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(Vector3.Lerp(new(.20f, .48f, .24f), new(.62f, 1.02f, .52f), Stripe(u * MathF.Tau) * (.35f + .65f * v)), 1), (u, v, n) => Vector3.Dot(n, new(MathF.Cos(u * MathF.Tau), MathF.Sin(u * MathF.Tau), 0)) < 0 ? -n : n);
-        for (int i = 0; i < 44; i++) { float t = .06f + .84f * Maker.Dice(i, 871), a = (i % 9 + .5f + .3f * Maker.Dice(i, 872)) / 9 * MathF.Tau; var o = new Vector3(MathF.Cos(a), MathF.Sin(a), 0); var p = Along(t) + o * Round(t) * .99f; m.Stalk(Looks.Leafy, p, p + o * .0016f, .0013f, new(.75f, 1.05f, .62f)); }
-        m.Sheet(Looks.Cake, (u, v) => { float a = u * MathF.Tau; return Along(0) + new Vector3(MathF.Cos(a) * thick * v * .97f, MathF.Sin(a) * thick * v * .97f, -.0022f * (1 - v * v) + .0012f * MathF.Sin(a * 5) * v); }, 24, 5, Vector3.UnitZ, (u, v) => new(u, v), (_, v) => new(Vector3.Lerp(new(.80f, .92f, .60f), new(.55f, .85f, .38f), v * v), 1));
-        for (int i = 0; i < 7; i++) { float a = i * MathF.Tau / 7; var p = Along(1); m.Stalk(Looks.Leafy, p, p + new Vector3(MathF.Cos(a) * .005f, MathF.Sin(a) * .005f, -.006f), .0011f, new(1.3f, .75f, .30f)); }
-    }, 1);
+    internal const float Piece = .085f; internal static readonly House End = new("cucumber-end", (m, _, _) => Cucumber.Grow(m, Piece, 5, .2f), 1);
     private readonly OtterMotion _body = new(); private OtterSight? _sight;
-    private OtterAct Act => Now switch { Does.Eats => OtterAct.Eats, Does.Seen => OtterAct.Seen, Does.Held => OtterAct.Held, _ => OtterAct.Runs };
+    private void Pose(Vector3? watch) => _body.Tick(Feet, Face, Now switch { Does.Eats => OtterAct.Eats, Does.Seen => OtterAct.Seen, Does.Held => OtterAct.Held, Does.Leads => OtterAct.Leads, _ => OtterAct.Runs }, Ticks, p => Ground.On(p), watch);
+
+    private static readonly House Stick = new("kawauso-stick", (m, _, _) => { m.Tube(Looks.Bamboo, [new(0, -.10f, -.06f), new(0, .03f, .03f), new(0, .15f, .17f), new(0, .17f, .24f)], t => .0055f - .002f * t, null, 8, null, 0, true); m.Cord(Looks.Hemp, .0016f, new Vector3(0, .17f, .235f), new Vector3(0, .12f, .236f)); }, 1), Small = new("kawauso-lamp", (m, _, _) => Dress.Lantern(m, default, .060f, Looks.Lit, .05f), 1), Rush = new("kawauso-hat", (m, _, _) => Things.Hat(m), 1);
+    /// <summary>Its small light, hanging or put down.</summary>
+    public static void Lamp(Canvas canvas, Vector3 at)
+    {
+        if (!canvas.Sees(at, 1, 110)) return; float glow = Homestead.Glow(canvas), t = canvas.Time + at.Y; Small.Draw(canvas, Matrix4x4.CreateRotationY(t * .3f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, true, 3, glow * 1.3f);
+        // The light hangs a finger below it, or its own paper would keep the light in.
+        canvas.Lights.Add(LocalLight.Point(at - new Vector3(0, .095f, 0), new Vector3(1, .54f, .22f) * .52f * (1 + .06f * MathF.Sin(t * 9) + .04f * MathF.Sin(t * 21)), 13, true) with { Scatter = .22f, Falloff = 1.3f }); canvas.Scene.LocalLights = [.. canvas.Lights]; // The town is drawn after the lights have been handed over.
+    }
 
     public void Draw(Canvas canvas)
     {
-        if (!Shows) return; (_sight ??= new(_body)).Draw(canvas.Scene, canvas.Eye, canvas.Blend); if (Now is not (Does.Eats or Does.Seen)) return;
+        if (!Shows) return; float blend = canvas.Blend; (_sight ??= new(_body)).Draw(canvas.Scene, canvas.Eye, blend);
         // Every bite takes a piece off it.
-        float left = Now == Does.Seen ? .55f : 1 - .24f * OtterMotion.Bites.Count(b => Ticks > b + 5); End.Draw(canvas, _body.Food(canvas.Blend, Piece, left));
+        if (Now is Does.Eats or Does.Seen) End.Draw(canvas, _body.Food(blend, Piece, Now == Does.Seen ? .55f : 1 - .24f * OtterMotion.Bites.Count(b => Ticks > b + 5)));
+        if (Now != Does.Leads) return;
+        Rush.Draw(canvas, Matrix4x4.CreateScale(.72f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .10f) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, -.022f, .004f) * _body.Crown(blend));
+        var hand = Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z)) * Matrix4x4.CreateTranslation(_body.Hand(1, blend).Translation); Stick.Draw(canvas, hand);
+        Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin((Ticks + blend) * .17f)));
     }
 }

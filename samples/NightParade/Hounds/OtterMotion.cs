@@ -46,7 +46,7 @@ internal sealed class OtterMotion
         if (act == OtterAct.Held) { float away = ticks < 40 ? 0 : ticks < 96 ? .85f : ticks < 140 ? -.70f : 0; look = float.Lerp(look, look + away, 1); if (away != 0) nod = ticks < 96 ? .10f : .45f; }
         if (act == OtterAct.Eats) { look *= .3f; nod = -.16f + (since < 9 ? -.16f * Sin(PI * since / 9) : .03f * Sin(ticks * .85f)); }
         if (act == OtterAct.Leads) look += .25f * Sin(time * 1.7f); To(ref _look, look, still ? .5f : .13f); To(ref _nod, nod, still ? .5f : act == OtterAct.Eats ? .4f : .12f);
-        float beat = _up > .5f ? pace / .36f : pace / 1.02f; _phase = (_phase + beat / 60) % 1; To(ref _low, act == OtterAct.Eats ? 1 : 0, .15f);
+        float beat = _up > .5f ? MathF.Min(6.5f, pace / .36f) : pace / 1.02f; _phase = (_phase + beat / 60) % 1; To(ref _low, act == OtterAct.Eats ? 1 : 0, .15f);
         float breath = still ? 0 : Sin(time * (act == OtterAct.Held ? 13 : 8)); Solve(time, breath, gulp, still); if (jumped) Bones.CopyTo(Before.AsSpan());
         static float Bump(int t, int a, int b) => t <= a || t >= b ? 0 : Sin(PI * (t - a) / (b - a));
     }
@@ -101,7 +101,7 @@ internal sealed class OtterMotion
             var wrist = Vector3.Lerp(J(new(.044f, .024f, 0)) with { Z = shoulder.Z - .015f } + new Vector3(0, land.High * _go, land.Along * _go), hang, up); var fingers = Vector3.Normalize(Vector3.Lerp(new(0, -.12f, -1), new(-to * .15f, -.75f, -.65f), up)); var palm = Vector3.UnitX; float curl = .30f * up;
             float hold = Smooth(0, 1, _hold), fold = Smooth(0, 1, _fold), lamp = s == 1 ? Smooth(0, 1, _lamp) : 0;
             // The end of the cucumber lies between both hands and points at the mouth.
-            wrist = Vector3.Lerp(wrist, mouth + new Vector3(to * .027f, -.022f - .006f * _low, .010f), hold); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-to * .55f, .45f, -.75f), hold)); curl = float.Lerp(curl, 1.0f, hold); palm = Vector3.Normalize(Vector3.Lerp(palm, new(.45f, to * .8f, 0), hold));
+            wrist = Vector3.Lerp(wrist, mouth + new Vector3(to * .025f, -.010f - .004f * _low, .012f), hold); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-to * .55f, .45f, -.75f), hold)); curl = float.Lerp(curl, 1.0f, hold); palm = Vector3.Normalize(Vector3.Lerp(palm, new(.45f, to * .8f, 0), hold));
             var belly = at[2] + new Vector3(to * .036f, -.004f, -.082f); wrist = Vector3.Lerp(wrist, belly + new Vector3(0, .004f * Sin(time * 5 + s * 2), -.002f * s), fold); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-to * 1, -.10f + .25f * s, -.12f), fold)); curl = float.Lerp(curl, .55f, fold); palm = Vector3.Normalize(Vector3.Lerp(palm, new(.15f, to * -.9f, 0), fold));
             wrist = Vector3.Lerp(wrist, shoulder + new Vector3(.030f, .010f + .006f * waddle, -.112f), lamp); fingers = Vector3.Normalize(Vector3.Lerp(fingers, new(-.1f, .25f, -1), lamp)); curl = float.Lerp(curl, 1.25f, lamp);
             Two(Arm + s * 4, shoulder, ref wrist, Fores, Vector3.Lerp(new Vector3(to * .25f, .1f, 1), new Vector3(to * .8f, -.7f, .4f), up)); float a = Vector3.Distance(Fores[2], Fores[3]), b = Vector3.Distance(Fores[3], Fores[4]); var knuckles = wrist + fingers * a; var hand = DogBody.Frame(wrist, knuckles, palm); Set(Arm + s * 4 + 2, hand, Vector3.One);

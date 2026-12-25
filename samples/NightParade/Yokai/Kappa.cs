@@ -53,7 +53,7 @@ internal sealed class Kappa : Foe
     public override void Tick()
     {
         Array.Copy(Body, Before, Body.Length); Ticks++; Age++; if (_steady > 0) _steady--; if (Mood == KappaMood.Gone) return;
-        var h = _w.Hunter; var to = Flat(h.Feet - Feet); float far = Length(to); var toward = Unit(to); float speed = 0; var way = toward; bool face = true;
+        var h = _w.Hunter; h.Wade(Depth(h.Feet)); var to = Flat(h.Feet - Feet); float far = Length(to); var toward = Unit(to); float speed = 0; var way = toward; bool face = true;
         // Manners. A bow has to be answered. The first time it cannot help itself, the second time it is careful, the third time it only watches.
         bool bows = h.Crouched && h.Pitch < -.5 && far < 8 && Dot(h.Ahead, Scale(toward, -1)) > .75f && h.Act == Act.Ready; _bowed = bows ? _bowed + 1 : 0;
         if (_bowed == 26 && !Insulted && (Mood is KappaMood.Stalk or KappaMood.Rise || Mood == KappaMood.Sumo && Ticks < 60)) { Bows++; if (Bows == 1) Go(KappaMood.Bow); else if (Bows == 2) Go(KappaMood.Nod); else _w.Cue("growl", Head, .5f); }
@@ -200,7 +200,7 @@ internal sealed class Kappa : Foe
     }
     private void End()
     {
-        if (!Second && Health <= 50) { Health = 68; Second = true; Go(KappaMood.Flood); _w.Cue("kappa-scream", Head, 1); }
+        if (!Second && Health <= 50) { Health = 86; Second = true; Go(KappaMood.Flood); _w.Cue("kappa-scream", Head, 1); }
         else if (Health <= 0) Fall();
     }
     private void Fall() { Health = 0; Go(KappaMood.Kneel); _w.Cue("kappa-whine", Head, 1); }

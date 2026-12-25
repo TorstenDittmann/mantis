@@ -36,5 +36,5 @@ void surface(inout Surface s, SurfaceInput i) {
         c = mix(vec3(.020, .017, .017), vec3(.006, .005, .005), smoothstep(.25, .6, near)); rough = mix(.50, .34, smoothstep(.3, .6, near));
         n = normalize(n + vec3(-way.x, -way.y, 0.) * .30 * smoothstep(.1, .5, near));
     }
-    s.alpha = 1.; s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.occlusion = 1.;
+    s.alpha = 1.; s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.occlusion = mix(1., mix(.25, 1., rim), i.instance.x * i.instance.y * step(t, .5));
 }
