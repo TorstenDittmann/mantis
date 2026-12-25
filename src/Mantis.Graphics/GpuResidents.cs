@@ -74,7 +74,8 @@ public partial class GpuHost
 
     private readonly Dictionary<(ResidentPage Page, int View), ResidentTarget> _residentTargets = [];
     private readonly List<ResidentTarget> _residentFrame = [];
-    private readonly HashSet<ResidentPage> _shadowPages = [];
+    // Pages in this frame's scene whose lists stay while no view shows them, for the shadows and for the camera.
+    private readonly HashSet<ResidentPage> _shadowPages = [], _colorPages = [];
     private readonly nint[] _residentKernels = new nint[3];
     private nint _residentDownload;
 
@@ -83,6 +84,7 @@ public partial class GpuHost
         foreach (var target in _residentFrame) target.Active = false;
         _residentFrame.Clear();
         _shadowPages.Clear();
+        _colorPages.Clear();
         IndirectDrawCalls = ShadowIndirectDrawCalls = 0;
         HierarchicalDepthActive = false;
         ResidentCandidates = ResidentScratchBytes = 0;
@@ -95,7 +97,15 @@ public partial class GpuHost
         if ((batch.Passes & RenderPass.Color) != 0)
         {
             ResidentCandidates += batch.Instances.Length;
-            PrepareResident(scene, batch, page, MainView, scene.ViewProjection);
+            // A page out of view needs no culling on the GPU. Its draws take the blocks that their own view shows, which are
+            // none for the camera and may be some for a reflection.
+            if (_preparing || page.Intersects(scene.ViewProjection)) PrepareResident(scene, batch, page, MainView, scene.ViewProjection);
+            else
+            {
+                _colorPages.Add(page);
+                // The depth pyramid stays too, or looking away from everything behind a wall would release and make it again.
+                HierarchicalDepthActive |= WaitsForDepth(scene, page);
+            }
         }
         if (!GpuDrivenShadows || (batch.Passes & RenderPass.Shadow) == 0 || scene.Lighting is not { } light) return;
         if (UploadCacheLimit > 0) _shadowPages.Add(page);
@@ -107,6 +117,9 @@ public partial class GpuHost
         foreach (int tile in _localRedraws)
             PrepareResident(scene, batch, page, SunShadows.MaxCascades + tile, _localLights.Matrix(tile));
     }
+
+    private static bool WaitsForDepth(Scene scene, ResidentPage page) =>
+        scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
 
     private void PrepareResident(Scene scene, in Batch batch, ResidentPage page, int view, Matrix4x4 vp)
     {
@@ -131,7 +144,7 @@ public partial class GpuHost
         var camera = scene.Lighting.GetValueOrDefault().EyeTime;
         var eye = page.UsesDistance ? new Vector3(camera.X, camera.Y, camera.Z) : Vector3.Zero;
         // A caster behind a wall or outside the camera can still shade the visible world.
-        bool late = view == MainView && scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
+        bool late = view == MainView && WaitsForDepth(scene, page);
         if (target.List == null || target.Late != late)
         {
             ReleaseResident(target);
@@ -186,6 +199,8 @@ public partial class GpuHost
     {
         PrepareHierarchy();
         ListResidents();
+        foreach (var list in _residentLists)
+            ResidentScratchBytes += list.Sources.Buffer.UsedBytes + list.Blocks.Buffer.UsedBytes + list.Data.Buffer.UsedBytes;
         if (_residentFrame.Count == 0) return;
 
         ReadOnlySpan<string> names = ["mark", "prefix", "scatter"];
@@ -194,8 +209,6 @@ public partial class GpuHost
                 _residentKernels[i] = Kernel(ShaderText("resident.comp"), names[i], 5, 3);
         foreach (var target in _residentFrame) ResidentScratchBytes += target.Bytes;
         ShareResidents(commands);
-        foreach (var list in _residentLists)
-            ResidentScratchBytes += list.Sources.Buffer.UsedBytes + list.Blocks.Buffer.UsedBytes + list.Data.Buffer.UsedBytes;
         CompactResidents(commands, late: false);
     }
 
@@ -304,6 +317,7 @@ public partial class GpuHost
     {
         foreach (var target in _residentTargets.Values) ReleaseResident(target);
         _shadowPages.Clear();
+        _colorPages.Clear();
         _residentTargets.Clear();
         _residentFrame.Clear();
         ReleaseShared();
