@@ -94,8 +94,7 @@ return await Check.Run(() =>
         Thread.Sleep(4000);
         Check.That((int)reports.Until("the last report", _ => true)["tick"]! == left, "the game played on behind the home screen");
         Launch();
-        var back = reports.Until("the game comes back", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left);
-        Check.That((string?)back["state"]!["game"]!["stage"] == "pause", back);
+        var back = reports.Until("the game comes back with its menu", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left && (string?)r["state"]!["game"]!["stage"] == "pause");
         Check.That((int)back["tick"]! < left + 400, $"the game caught up from tick {left} to {back["tick"]}");
         PhoneReports.HasPicture(Picture("back"), "the game after a pause");
         Swipe(jumpX, jumpY, jumpX, jumpY, 400);
