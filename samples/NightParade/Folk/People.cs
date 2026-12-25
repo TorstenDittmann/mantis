@@ -94,12 +94,12 @@ internal static class People
         var feet = canvas.Between(mother.Before, mother.Feet); if (!canvas.Sees(feet, 2, 60)) return; float dt = canvas.Time - _upAt; _upAt = canvas.Time; float goal = mother.Sits ? 0 : 1; _up = dt is < 0 or > .5f ? goal : _up + Math.Clamp(goal - _up, -dt / 1.6f, dt / 1.6f);
         if (!Known.TryGetValue("mei", out var seen)) Known["mei"] = seen = new("mei"); var left = Vector3.Normalize(new Vector3(mother.Ahead.Z, 0, -mother.Ahead.X));
         if (_up >= 1) { Draw(canvas, new("mei", feet + left * .42f - mother.Ahead * .10f, mother.Ahead, null, false)); return; }
-        // On the side, with the head on the lap, the knees drawn up, and the face to the table.
+        // On the side, with the head on the lap, the knees drawn up as in a cradle, and the face to the table. Halfway up she stands on her feet.
         var up = Vector3.Normalize(-left + new Vector3(0, .13f, 0)); var ahead = Vector3.Normalize(mother.Ahead - up * Vector3.Dot(mother.Ahead, up)); var side = Vector3.Cross(up, ahead); float tall = seen.Body.Tall;
         var lies = new Matrix4x4(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1); var stands = Matrix4x4.CreateRotationY(Atan2(mother.Ahead.X, mother.Ahead.Z)); float t = _up * _up * (3 - 2 * _up);
-        var head = feet + mother.Ahead * .24f + left * .02f + new Vector3(0, .30f, 0) - up * (1.36f * tall); var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(lies), Quaternion.CreateFromRotationMatrix(stands), t);
+        var head = feet + mother.Ahead * .24f + left * .02f + new Vector3(0, .30f, 0) - up * ((t < .5f ? .79f : 1.36f) * tall); var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(lies), Quaternion.CreateFromRotationMatrix(stands), t);
         var place = Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(Vector3.Lerp(head, feet + left * .42f - mother.Ahead * .10f, t)); var mien = seen.Up ??= new(seen.Body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
-        mien.Asleep = 1 - t; mien.At(canvas.Time, null, null, 0); (seen.Body.Curl, seen.Body.Lift, seen.Body.Lean) = (1 - t, 0, 0); seen.Body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * 1.2f), false); seen.Body.Curl = 0;
+        mien.Asleep = 1 - t; mien.At(canvas.Time, null, null, 0); (seen.Body.Curl, seen.Body.Lift, seen.Body.Lean) = (1 - t, 0, 0); seen.Body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * 1.2f), t < .5f); seen.Body.Curl = 0;
     }
 
     /// <summary>Somebody who goes about the island. Within six metres they look at you, and whoever is nearest says what is written on the screen.</summary>
