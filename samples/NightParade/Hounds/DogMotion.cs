@@ -18,13 +18,15 @@ internal struct DogPose
     public float Neck, Nose, Look, Tilt, Jaw;
     /// <summary>Ears laid back from 0 to 1 and pricked below 0. Lids shut from 0 to 1. Tail: 1 curled over the back, 0 hanging, -1 between the legs.</summary>
     public float Ears, Shut, Tail, Wag;
-    /// <summary>Where the paws rest against standing: ahead, lying flat, and apart. Lift holds up the right forepaw, Grip lays both against a trunk that stands <see cref="Trunk"/> ahead.</summary>
-    public float Fore, ForeFlat, Hind, HindFlat, Apart, Lift, Grip;
+    /// <summary>Where the paws rest against standing: ahead, lying flat, and apart. Lift holds up the right forepaw, Rake scratches with both, Grip lays them against a trunk that stands <see cref="Trunk"/> ahead.</summary>
+    public float Fore, ForeFlat, Hind, HindFlat, Apart, Lift, Grip, Rake;
     /// <summary>How far a trunk is from the middle of a dog that stands up against it.</summary>
     public const float Trunk = .40f;
     /// <summary>Curled up to the right, rolled to its side, panting, trembling, bristling, shaking water off, and bent to the right.</summary>
     public float Curl, Roll, Pant, Shake, Bristle, Spin, Bend;
 
+    // Half as high as against a tree, with its face before yours when you sit.
+    private static void Up(ref DogPose p, float more) { p.Grip = 1; p.Heart = .20f + more; p.Lean = -.05f; p.Rise = .66f; p.Loin = .70f; p.Rump = .66f; }
     public static DogPose Stand => new() { Neck = .90f, Nose = -.06f, Tail = 1, Wag = .05f };
 
     private static Span<float> Numbers(ref DogPose p) => MemoryMarshal.Cast<DogPose, float>(MemoryMarshal.CreateSpan(ref p, 1));
@@ -47,8 +49,14 @@ internal struct DogPose
             case "taken": { float cry = Smooth(.9f, 1.15f, t) * (1 - Smooth(1.7f, 2.2f, t)); p.Heart = -.295f; p.Loin = .02f; p.Rump = .10f; p.Fore = .13f + .02f * Sin(beat * 1.1f); p.Hind = .19f; p.HindFlat = 1; p.Apart = .025f; p.Neck = -.42f + .75f * cry; p.Nose = -.95f + 1.0f * cry; p.Tilt = .16f * (1 - cry); p.Look = .30f * Sin(own * 9) * (1 - cry); p.Jaw = .10f * cry; p.Ears = 1.1f; p.Tail = -.6f; p.Wag = 0; p.Shake = .7f; break; }
             case "sleep": p.Heart = -.308f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .03f; p.Curl = .22f; p.Neck = -.16f; p.Nose = -.10f; p.Tilt = .22f; p.Look = .25f; p.Shut = 1; p.Ears = .35f; p.Tail = .85f; p.Wag = 0; break;
             // Up on its hind legs, the forefeet against a trunk as high as they come, and the nose at whoever sits up there. Every bark goes through the whole dog.
-            case "tree": { float bark = Smooth(.08f, .14f, t) * (1 - Smooth(.18f, .32f, t)) + Smooth(.45f, .51f, t) * (1 - Smooth(.55f, .70f, t)); p.Grip = 1; p.Heart = .30f + .02f * bark; p.Lean = -.15f; p.Rise = .95f; p.Loin = .98f; p.Rump = .92f; p.Neck = 1.25f + .10f * bark; p.Nose = .62f + .15f * bark; p.Jaw = .05f + .42f * bark; p.Ears = -.15f + .5f * bark; p.Tail = .8f; p.Wag = .10f; p.Bristle = .8f; break; }
+            case "tree": { p.Rake = 1; float bark = Smooth(.08f, .14f, t) * (1 - Smooth(.18f, .32f, t)) + Smooth(.45f, .51f, t) * (1 - Smooth(.55f, .70f, t)); p.Grip = 1; p.Heart = .30f + .02f * bark; p.Lean = -.15f; p.Rise = .95f; p.Loin = .98f; p.Rump = .92f; p.Neck = 1.25f + .10f * bark; p.Nose = .62f + .15f * bark; p.Jaw = .05f + .42f * bark; p.Ears = -.15f + .5f * bark; p.Tail = .8f; p.Wag = .10f; p.Bristle = .8f; break; }
             // It has heard something above and does not move: one forefoot up, the nose high, and it turns its ears from tree to tree.
+            // It has found you, and there is wood between. The nose comes through, it pushes, and everything behind its ribs wags.
+            case "bars": { p.Rake = .5f; float push = Smooth(-.2f, .8f, Sin(beat * 2.3f)); Up(ref p, .02f * push); p.Neck = .70f + .06f * push; p.Nose = -.10f; p.Tilt = .20f * Sin(beat * 1.3f); p.Look = .14f * Sin(beat * 1.9f); p.Ears = .55f; p.Tail = .85f; p.Wag = 1; p.Pant = .45f; p.Bend = .04f * Sin(beat * 5); break; }
+            // Ears up, mouth shut, nothing moves any more.
+            case "hears": Up(ref p, .03f); p.Neck = 1.20f; p.Nose = .10f; p.Ears = -.45f; p.Tail = .7f; p.Wag = 0; break;
+            case "warns": Up(ref p, 0); p.Neck = 1.05f; p.Nose = .15f; p.Jaw = .11f + .015f * Sin(t * 47); p.Ears = .25f; p.Tail = .45f; p.Wag = 0; p.Shake = .25f; p.Bristle = 1; break;
+            case "frozen": p.Heart = -.085f; p.Lean = -.03f; p.Loin = .05f; p.Neck = .70f; p.Nose = .34f; p.Ears = 1; p.Tail = .05f; p.Wag = 0; p.Apart = .012f; p.Bristle = 1; break;
             case "harks": p.Neck = 1.0f; p.Nose = .30f + .12f * Sin(beat * .9f); p.Look = .55f * Sin(beat * .55f); p.Tilt = .20f * Sin(beat * .8f + 1); p.Lift = .8f; p.Ears = -.35f; p.Tail = .35f; p.Wag = 0; p.Bristle = .35f; break;
             // Nose down, sweeping over the ground. It stops for a breath where the scent is strong.
             case "track":
@@ -199,7 +207,7 @@ internal sealed class DogMotion(int seed = 0)
         float a = floor(it.Feet + ahead * .18f).Y - it.Feet.Y, b = floor(it.Feet - ahead * .26f).Y - it.Feet.Y;
         a = Math.Clamp(a, -.3f, .3f); b = Math.Clamp(b, -.3f, .3f); _fore = jumped ? a : _fore + (a - _fore) * .2f; _hind = jumped ? b : _hind + (b - _hind) * .2f;
 
-        var p = _now; float breath = Sin(time * (p.Pant > .3f ? 15 : act == "sleep" ? 1.5f : act is "track" ? 9 : 2.6f) + _own * 6); p.Jaw += Min(1, p.Pant) * (.20f + .035f * breath);
+        var p = _now; float breath = act == "frozen" ? 0 : Sin(time * (p.Pant > .3f ? 15 : act == "sleep" ? 1.5f : act is "track" ? 9 : 2.6f) + _own * 6); p.Jaw += Min(1, p.Pant) * (.20f + .035f * breath);
         if (p.Shake > .01f) { p.Heart += p.Shake * .0025f * Sin(time * 61); p.Look += p.Shake * .02f * Sin(time * 53); }
         float blink = (time + _own * 5) % 4.1f; p.Shut = Math.Clamp(Max(p.Shut, blink < .15f ? Sin(blink / .15f * PI) : 0), 0, 1); _wag += .11f + .27f * Min(1, p.Wag);
         Solve(p, time, breath, walk, _go, floor);
@@ -284,7 +292,7 @@ internal sealed class DogMotion(int seed = 0)
             float reach = Math.Clamp(-(paw.Z - j[3].Z), -.3f, .3f); if (fore) from += new Vector3(0, .02f * Abs(reach), -reach * .23f); else from.Z -= reach * .08f;
             if (fore) { var top = hub.At + Vector3.Transform(Vector3.Transform(Side(BladeAt, s) - home.At, Quaternion.Conjugate(home.Turn)), hub.Turn) + new Vector3(0, .010f * Abs(reach) * 3, reach * .10f); Set(Scapula + s, Frame(top, from, Right(yaw)), 1, Vector3.Distance(top, from) / Vector3.Distance(BladeAt, j[0])); }
             float held = fore && s == 1 ? p.Lift : 0; if (held > 0) { paw = Vector3.Lerp(paw, from + Way(yaw, 0) * .075f + new Vector3(0, -.175f, 0), held); air = Max(air, held * .9f); }
-            float grip = fore ? Math.Clamp(p.Grip, 0, 1) : 0; if (grip > 0) { paw = Vector3.Lerp(paw, new(paw.X * .85f, 1.0f + (s == 0 ? .05f : 0), -DogPose.Trunk + .02f), grip); air = 0; }
+            float grip = fore ? Math.Clamp(p.Grip, 0, 1) : 0; if (grip > 0) { paw = Vector3.Lerp(paw, new(paw.X * .85f, .56f + p.Heart * 1.33f + (s == 0 ? .05f : 0), -DogPose.Trunk + .02f), grip); air = 0; float rake = time * 3.1f + s * .5f; rake -= Floor(rake); paw.Y += p.Rake * grip * (.05f - .13f * Smooth(.15f, .55f, rake) + .13f * Smooth(.6f, 1, rake)); paw.Z += p.Rake * grip * .05f * Sin(PI * Smooth(.6f, 1, rake)); }
             // Wrist and hock fold in the air, stretch behind when they push off, and lie down with a dog that rests.
             var bone = Side(j[2] - j[3], s); float push = Max(0, -reach) * (1 - air), fold = fore ? air * (step < .55f || held > 0 ? 1.15f : .5f) - reach * .55f * (1 - air) + flat * 1.50f : -air * .30f + reach * 1.5f * (1 - air) + flat * 1.25f; fold = fore ? -fold : fold; if (fore) fold = held > 0 || air > 0 || flat > 0 ? fold : reach * .5f;
             var x = Right(yaw); var tip = Quaternion.CreateFromAxisAngle(x, fore ? Math.Clamp(fold, -1.7f, .5f) * -1 * (flat > .3f ? 1 : -1) : fold); var wrist = paw + Vector3.Transform(Vector3.Transform(bone, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)), tip);
