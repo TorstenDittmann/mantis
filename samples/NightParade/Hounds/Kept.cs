@@ -6,10 +6,10 @@ namespace MantisProject.Hounds;
 /// <summary>What Art/hounds/bake.cs has made ahead, in the small files of <see cref="Cast"/>: a fifth of what a model file needs.</summary>
 internal static class Kept
 {
-    /// <summary>Numbers of materials and other large ones are stored as shares of this.</summary>
+    /// <summary>The number of a material is stored as a share of 16, see <see cref="DogCoat.Grow"/>.</summary>
     public static void Save(string path, IEnumerable<SkinPart> parts) => Cast.Save(path, parts.Select(p =>
     {
-        float kinds = p.Name == "body" ? 8 : 1;
+        float kinds = p.Name == "body" ? 16 : 1;
         return new Cast(p.Name, [.. p.Mesh.Vertices.ToArray().Select(v => v with { Color = v.Color with { Z = v.Color.Z / kinds } })], [.. p.Mesh.Indices], [.. p.Influences], [.. p.Palette], []);
     }));
 

@@ -18,6 +18,8 @@ internal static class DogShape
         foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act);
 
+        HindMotion? hind = null; HindSight? she = null; int steps = 0;
+        Show.Add("hind", canvas => { hind ??= new(); she ??= new(hind); for (; steps <= canvas.Time * 60; steps++) hind.Tick(new(default, 0, 0, 1, 0, null), p => p with { Y = 0 }); she.Draw(canvas.Scene, canvas.Eye, 1); });
         static void Otter(OtterAct act)
         {
             OtterMotion? motion = null; OtterSight? sight = null; int done = 0; float pace = act == OtterAct.Runs ? 4.4f : act == OtterAct.Leads ? 1.9f : 0;

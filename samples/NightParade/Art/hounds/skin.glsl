@@ -8,7 +8,11 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(vec3(.010, .008, .008), c, smoothstep(.15, .85, rim)); rough = mix(mix(.30, .64, i.instance.x * i.instance.y), .8, rim);
     c *= mix(1., .20, i.instance.x * i.instance.y);
     s.scatter = vec3(0.);
-    if (t > 7.5) {
+    if (t > 8.5) {
+        // The shell of an ear is thin: skin with veins, and the light behind it comes through.
+        float vein = smoothstep(.10, .02, abs(noise2(i.uv * vec2(7., 9.) + 3.) - .5)); c = mix(c, vec3(.30, .16, .11), .45 * (1. - rim * .5)); c *= 1. - .22 * vein; s.scatter = mix(vec3(.62, .20, .10), vec3(.40, .10, .05), vein); rough = .7;
+    }
+    else if (t > 7.5) {
         // A strip of cedar with a circle of ink on it.
         vec2 e = i.color.xy; c = vec3(.36, .22, .115) * (.75 + .4 * noise2(e * vec2(26., 3.))); rough = .6;
         vec2 o = (e - .5) * vec2(1., 1.6); float around = atan(o.y, o.x) / 6.2832 + .5, ink = smoothstep(.10 - .05 * around, .05 - .04 * around, abs(length(o) - .32)) * step(.06, around);

@@ -28,7 +28,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     float wet = i.instance.y; c *= mix(1., .42, wet);
     // An otter is always wet: deep brown, and only the tips of its locks shine.
-    float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .88, river);
+    float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .74, river);
 #ifndef MATERIAL_SHELL
     c *= 1. - .35 * river;
 #endif
