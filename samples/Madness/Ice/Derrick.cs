@@ -54,7 +54,7 @@ internal sealed class Derrick : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Hole = new(Upland.Bore.X, Upland.High, Upland.Bore.Y); (Rev, Turned, Wheel, Yoke, Shakes, Rods, Next, Aside, Blown, End, Plunge) = (0, 0, MathF.PI, Top, 0, 1, 3, 0, -1, null, 0); _hushed = 0; (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Top, 0, Wheel, 0); Wire.Clear(); _dust.Clear(); _puffs.Clear();
+        _level = level; Hole = new(Upland.Bore.X, Upland.High, Upland.Bore.Y); (Rev, Turned, Wheel, Yoke, Shakes, Rods, Next, Aside, Blown, End, Plunge) = (0, 0, MathF.PI, Top, 0, 1, 3, 0, -1, null, 0); _hushed = 0; Tube = false; Bearer = null; (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Top, 0, Wheel, 0); Wire.Clear(); _dust.Clear(); _puffs.Clear();
         _lid = Ground(Flat); _pit = Ground(Torn); _level.Rigid.SetEnabled(_pit, false); Foot(default); if (world.Facts.Contains("print.blast")) { Aside = _wasAside = 1; Blown = -9999; Plunge = 1; _level.Rigid.SetEnabled(_lid, false); _level.Rigid.SetEnabled(_pit, true); }
         if (Aside == 1) { foreach (int id in _stands) level.Rigid.SetEnabled(id, false); Foot(Away); }
         level.Box(Bench - new Vector3(.85f, 0, .28f), Bench + new Vector3(.85f, .74f, .28f), Stuff.Wood); var p = Upland.Way(Plunger.X, Plunger.Y); level.Box(p + new Vector3(-2.2f, -.1f, -1.35f), p + new Vector3(2.2f, 1.02f, -.85f), Stuff.Snow); level.Box(p + new Vector3(-.32f, -.1f, -.26f), p + new Vector3(.32f, Stool + .28f, .26f), Stuff.Wood);
@@ -164,13 +164,26 @@ internal sealed class Derrick : Place
     public const float CoreLong = .56f, CoreThick = .052f;
     private static Mesh Core(int which)
     {
-        if (_core[which] is { } made) return made; const int L = 90, N = 28; var points = new List<Vertex>(); var corners = new List<uint>();
-        Vector3 Colour(float x, float a, Vector3 p) { float n = FloeShape.Murk(p * 26, 3, 911 + (uint)which), y = FloeShape.Murk(new Vector2(x * 34 + .4f * MathF.Sin(a), which), 3, 914); return which switch { 0 => Vector3.Lerp(new(.62f, .66f, .70f), new(.86f, .88f, .90f), n) * (1 - .22f * Smooth(.55f, .7f, y)), 1 => Vector3.Lerp(new(.10f, .27f, .36f), new(.52f, .66f, .72f), Smooth(.45f, .75f, n) * .7f + .6f * Smooth(.56f, .68f, y)), _ => x > .33f ? Vector3.Lerp(new(.022f, .022f, .026f), new(.06f, .06f, .065f), n) : Vector3.Lerp(new(.15f, .14f, .135f), new(.42f, .39f, .37f), Smooth(.3f, .7f, n)) }; }
-        for (int i = 0; i <= L; i++) for (int k = 0; k <= N; k++) { float x = i / (float)L * CoreLong; var (s, c) = SinCos(k % N * Math.Tau / N); float end = MathF.Min(i, L - i) == 0 ? .985f : 1, chip = .0022f * SeededNoise.Gradient(new Vector2(x * 60, k % N * .8f), 917) - (MathF.Min(i, L - i) < 6 ? .010f * MathF.Max(0, SeededNoise.Gradient(new Vector2(k % N * .5f, i < 9 ? 1 : 7), 918)) : 0), r = CoreThick * end + chip; var p = new Vector3(x - CoreLong / 2, (float)c * r, (float)s * r); points.Add(new(p, Vector3.Normalize(new(0, (float)c, (float)s)), new(Colour(x, (float)(k * Math.Tau / N), p), 1), new(x, k / (float)N * .3f))); }
-        for (int i = 0; i < L; i++) for (int k = 0; k < N; k++) { uint a = (uint)(i * (N + 1) + k), b = a + 1, d = a + N + 1, e = d + 1; corners.AddRange([a, b, e, a, e, d]); }
+        if (_core[which] is { } made) return made; int L = which == 2 ? 200 : 90, N = which == 2 ? 120 : 28; var points = new List<Vertex>(); var corners = new List<uint>();
+        Vector3 Colour(float x, float a, Vector3 p) { float n = FloeShape.Murk(p * 26, 3, 911 + (uint)which), y = FloeShape.Murk(new Vector2(x * 34 + .4f * MathF.Sin(a), which), 3, 914); return which switch { 0 => Vector3.Lerp(new(.62f, .66f, .70f), new(.86f, .88f, .90f), n) * (1 - .22f * Smooth(.55f, .7f, y)), 1 => Vector3.Lerp(new(.10f, .27f, .36f), new(.52f, .66f, .72f), Smooth(.45f, .75f, n) * .7f + .6f * Smooth(.56f, .68f, y)), _ => x > .42f ? Vector3.Lerp(new(.022f, .022f, .026f), new(.06f, .06f, .065f), n) : Vector3.Lerp(new(.15f, .14f, .135f), new(.42f, .39f, .37f), Smooth(.3f, .7f, n)) * (1 - .8f * Marked(x, a)) }; }
+        for (int i = 0; i <= L; i++) for (int k = 0; k <= N; k++) { float x = i / (float)L * CoreLong; var (s, c) = SinCos(k % N * Math.Tau / N); float end = MathF.Min(i, L - i) == 0 ? .985f : 1, chip = .0022f * SeededNoise.Gradient(new Vector2(x * 60, k % N * (22.4f / N)), 917) - (MathF.Min(i, L - i) < 6 ? .010f * MathF.Max(0, SeededNoise.Gradient(new Vector2(k % N * (14f / N), i < 9 ? 1 : 7), 918)) : 0), r = CoreThick * end + chip - (which == 2 ? .0032f * Marked(x, k % N * Math.Tau / N) : 0); var p = new Vector3(x - CoreLong / 2, (float)c * r, (float)s * r); points.Add(new(p, Vector3.Normalize(new(0, (float)c, (float)s)), new(Colour(x, (float)(k * Math.Tau / N), p), 1), new(x, k / (float)N * .3f))); }
+        for (int i = 0; i < L; i++) for (int k = 0; k < N; k++) { uint a = (uint)(i * (N + 1) + k), b = a + 1, d = a + (uint)N + 1, e = d + 1; corners.AddRange([a, b, e, a, e, d]); }
         foreach (int i in (int[])[0, L]) { uint m = (uint)points.Count; float x = i / (float)L * CoreLong; float way = i == 0 ? -1 : 1; points.Add(new(new(x - CoreLong / 2 + way * .004f, 0, 0), new(way, 0, 0), new(Colour(x, 0, new(x, 0, 0)), 1), default)); for (int k = 0; k <= N; k++) points.Add(points[i * (N + 1) + k] with { Normal = new(way, 0, 0) }); for (uint k = 0; k < N; k++) corners.AddRange(way > 0 ? [m, m + 1 + k, m + 2 + k] : [m, m + 2 + k, m + 1 + k]); }
         return _core[which] = new([.. points], [.. corners]) { Shading = Looks.Climb };
     }
+    /// <summary>Where on the stone core the marks lie, as an angle around it: lines in a wedge that no bit has made.</summary>
+    public const double Marks = 2.6;
+    // How deep a point lies in one of them, from 0 to 1.
+    private static float Marked(float x, double a)
+    {
+        double off = a - Marks; off -= Math.Round(off / Math.Tau) * Math.Tau; float t = (x - .17f) / .20f, wide = .95f * t + .05f; if (t is < 0 or > 1) return 0; float across = (float)off / wide; if (MathF.Abs(across) > 1) return 0;
+        float line = MathF.Abs(across * 3.5f - MathF.Round(across * 3.5f)) * 2, rib = MathF.Abs(MathF.Sin(t * 17)) ; return Smooth(.62f, .25f, line) * (.55f + .45f * rib) * Smooth(1, .93f, t) * Smooth(0, .06f, t);
+    }
+    /// <summary>The tube with the stone core hangs below the bar.</summary>
+    public bool Tube { get; set; }
+    /// <summary>Who carries the stone core away.</summary>
+    public Person? Bearer { get; set; }
+    private static Mesh? _tube; private static Mesh Barrel => _tube ??= Solid.Cylinder(.066f, 1, 20).With(new PbrMaterial(new(.30f, .32f, .34f, 1), .9f, .42f));
     /// <summary>Draw a core. Its length runs along X.</summary>
     public static void DrawCore(Scene scene, int which, Matrix4x4 at, bool near = false) => scene.Batches.Add(new(Core(which), [new(at, new(0, 0, 0, 1))]) { Id = "core", FirstPerson = near });
     /// <summary>Where the cores lie: null while nobody has drawn them, else 0 to 2 in the trough, 10 to 12 in the box, -1 in his hands.</summary>
@@ -235,6 +248,8 @@ internal sealed class Derrick : Place
         if (Next >= 3 || Aside == 0 && Next < 3) { float top = Next >= 3 ? yoke - .13f : yoke - .13f; if (Aside < .02f) { float from = Next >= 3 ? top : Top - Rod - .13f; Long(new(bar.X, from, bar.Z), from + 1.5f); if (Next < 3) { var held = Next < 1 ? default(Vector3?) : Next < 2 ? Vector3.Lerp(new(-.62f, Top - .16f, .18f), new(0, Top - .13f + .05f, 0), Next - 1) : new(0, Top - .13f + .05f * (3 - Next), 0); if (held is { } h) Parts(_rod, Matrix4x4.CreateScale(1, Rod - .02f, 1) * Matrix4x4.CreateRotationY((Next - 2) * 6) * Matrix4x4.CreateTranslation(h) * rig, "rod"); } } }
         void Long(Vector3 at, float long_) { Parts(_rod, Matrix4x4.CreateScale(1, long_, 1) * Matrix4x4.CreateRotationY(turned) * Matrix4x4.CreateTranslation(at) * rig, "rod"); for (float y = at.Y - (Next >= 3 ? 0 : -Rod) - Rod; y > .1f; y -= Rod) Parts(_joint, Matrix4x4.CreateRotationY(turned) * Matrix4x4.CreateTranslation(at.X, y, at.Z) * rig, "joint"); if (Next >= 3) Parts(_joint, Matrix4x4.CreateRotationY(turned) * Matrix4x4.CreateTranslation(at) * rig, "joint"); }
         Cord.Draw(scene, [Vector3.Transform(new(-.10f, Crown - .15f, 0), rig), Vector3.Transform(bar + new Vector3(0, .17f, 0), rig)], .010f, yoke); Belt(scene, rig, wheel);
+        if (Tube) { scene.Batches.Add(new(Barrel, [new(Matrix4x4.CreateScale(1, .62f, 1) * Matrix4x4.CreateTranslation(bar + new Vector3(0, -.40f, 0)) * rig, Vector4.One)]) { Id = "drill_tube" }); DrawCore(scene, 2, Matrix4x4.CreateRotationZ(MathF.PI / 2) * Matrix4x4.CreateTranslation(bar + new Vector3(0, -.68f, 0)) * rig); }
+        if (Bearer is { } man && man.Hand(sight.Blend, false) is { } l && man.Hand(sight.Blend) is { } r) { var way = Vector3.Normalize(r.Translation - l.Translation); var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var up = Vector3.Cross(side, way); var mid = (l.Translation + r.Translation) / 2 + up * .06f; DrawCore(scene, 2, new(way.X, way.Y, way.Z, 0, up.X, up.Y, up.Z, 0, side.X, side.Y, side.Z, 0, mid.X, mid.Y, mid.Z, 1)); }
         Parts(_bench, Matrix4x4.CreateTranslation(Bench), "bench"); if (Cores is { } cores) for (int i = 0; i < 3; i++) if (cores[i] >= 0) DrawCore(scene, i, Matrix4x4.CreateRotationX(i * 2.1f) * Matrix4x4.CreateTranslation(Lies(cores[i])));
         var box = Upland.Way(Plunger.X, Plunger.Y); Parts(_knob, Matrix4x4.CreateTranslation(box + new Vector3(0, Stool + .26f - .22f * Plunge, 0)), "knob"); if (Wire.Count > 0) { var line = new List<Vector3>(Wire); if (End is { } end) line.Add(end); if (line.Count > 1) Cord.Draw(scene, line, .0045f); }
         // The black mouth of the bore, once nothing stands in it.

@@ -11,6 +11,7 @@ internal static class Lines02
         Drill = Of("c02.drill", ("pabodie", "[fond] Let her do the work."), ("pabodie", "When she sings, ease off.")),
         Sings = Of("c02.sings", ("pabodie", "[sharply] She's singing! Ease off!")) with { Loud = true },
         Core = Of("c02.core", ("pabodie", "[pleased] Granite. Older than fish."), ("atwood", "Older than what?"), ("pabodie", "Than anything, Atwood.")),
+        Marks = Of("c02.marks", ("dyer", "There's something in it."), ("atwood", "[flat] The bit does that, sir. They all come up scratched.")),
         Charge = Of("c02.charge", ("atwood", "[calm] Gently. It doesn't like the cold any more than you do.")),
         Blast = Of("c02.blast", ("atwood", "[bellowing] Ears!")) with { Loud = true },
         Seals = Of("c02.seals", ("pabodie", "[low] Clean, if you can. The dogs don't care, but I do.")),

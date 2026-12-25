@@ -26,6 +26,8 @@ internal sealed class Chasm : Place
     private float _was; private readonly int[] _thinFell = [-1, -1, -1]; private int _gave = -1;
     /// <summary>The lower end of the rope that hangs from the south edge, or null while somebody is on it or before it is there.</summary>
     public Vector3? Line { get; set; }
+    /// <summary>Nobody is on the rope, so it swings. And where it runs over the edge, on X.</summary>
+    public bool Swings { get; set; } public float Over { get; set; } = RopeX;
     /// <summary>Where that rope runs over the edge.</summary>
     public static Vector3 Knot => Lip(RopeX) + new Vector3(0, 0, -.12f);
     /// <summary>Where somebody stands who comes down on it.</summary>
@@ -225,7 +227,9 @@ internal sealed class Chasm : Place
         }
         // Down there the day is a strip far above. It gives everybody a soft shadow under the feet.
         float under = Smooth(3, 11, Upland.High - sight.Eye.Y); if (under > 0) { float x = Math.Clamp(sight.Eye.X + 2.6f, 35, 43.5f); sight.Lights.Add(LocalLight.Point(new(x, Upland.High - 5.2f, Upland.Middle(x) + .4f), new Vector3(.62f, .82f, 1) * (Daylight * under), 19) with { Shadows = true, Specular = .5f }); }
-        if (Line is { } end) { var knot = Knot; Cord.Draw(scene, [Upland.Way(RopeX - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0), end], .0085f, end.Y); }
+        if (Line is { } end) { var knot = Lip(Over) + new Vector3(0, 0, -.12f); // As long as nobody is on it, it swings in the draught of the crack, and the loop at its end turns.
+            var line = new List<Vector3> { Upland.Way(Over - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0) }; if (!Swings) line.Add(end); else { float clock = sight.Seconds; Vector3 Hang(float t) => Vector3.Lerp(knot, end, t) + new Vector3(.62f * t * MathF.Sin(clock * 1.05f - 1.1f * t) + .10f * t * MathF.Sin(clock * 2.7f - 4 * t), .05f * t * t, .16f * t * (MathF.Sin(clock * .8f + 1 - t) - .6f)); for (int i = 1; i <= 14; i++) line.Add(Hang(i / 14f)); var low = line[^1]; float spin = .9f * MathF.Sin(clock * .6f); for (int i = 1; i <= 12; i++) { var (sin, cos) = MathF.SinCos(i * MathF.Tau / 12); line.Add(low + new Vector3(sin * .15f * MathF.Cos(spin), (cos - 1) * .20f, sin * .15f * MathF.Sin(spin))); } }
+            Cord.Draw(scene, line, .0105f, end.Y); }
         for (int i = _puffs.Count - 1; i >= 0; i--) { var (effect, at, tick) = _puffs[i]; float age = now - tick; if (age < 0) continue; if (age < 200) _dust.Add(new(effect, (uint)(tick + at.X * 7), at, sight.Seconds - age / 60)); _puffs.RemoveAt(i); } foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
     }
 }
