@@ -21,12 +21,14 @@ internal sealed class Neighbours
     /// <summary>A place where somebody is. Way leads to it from the place in the middle that all places of one person have in common, and Face is whom they look at.</summary>
     internal sealed record Post(Vector3 At, Vector3 Toward, bool Sits, Work Does = Work.None, string? Face = null, Vector3? Sees = null, params Vector3[] Way);
 
+    /// <summary>What their hands sound like in this step. Calm takes it.</summary>
+    public readonly List<(string Cue, Vector3 At, float Strength)> Heard = [];
     internal sealed class One(string id)
     {
         public readonly string Id = id; public Vector3 Feet, Before, Ahead = new(0, 0, 1); public bool Here; internal Post? At, Goes; internal readonly Queue<Vector3> Road = []; public int Waits;
         /// <summary>Whether they are where they want to be, and settled.</summary>
         public bool Settled => Here && Goes == At && Road.Count == 0 && Waits == 0;
-        internal float Beat;
+        internal float Beat, Turns;
         /// <summary>Nobody gets up at the same moment as the others.</summary>
         internal int Late => Id switch { "haru" => 0, "tome" => 75, "heita" => 38, "umi" => 30, "nami" => 90, _ => 0 };
     }
@@ -86,6 +88,12 @@ internal sealed class Neighbours
         float rain = Air.Over(w, Bay.Village).Rain; if (rain > .16f) _wet = true; else if (rain < .05f) _wet = false; else if (!_here) _wet = true;
         Now = w.Hour is >= 6.6f and < 17.6f ? Hours.Day : w.Hour is >= 4.6f and < 6.6f ? Hours.Dawn : _wet || w.Hour is >= 17.6f and <= 18.6f ? Hours.Rain : Hours.Calm;
         foreach (var a in All) { a.Before = a.Feet; Go(a, Place(a.Id, Now), _here); } _here = true;
+        // Isa keeps the time in the house, and the children are never quite with her. Tome claps to the drum, see Calm.
+        foreach (var a in All)
+        {
+            if (a is not { Settled: true, At.Does: Work.Claps } || a.Id == "tome") continue; float was = MathF.Floor(a.Beat); a.Beat = this["isa"].Turns + (a.Id == "isa" ? 0 : a.Id == "sango" ? -.045f : .06f * MathF.Sin(this["isa"].Turns * .9f)); if (a.Id == "isa") { a.Turns += 1.7f / 60; a.Beat = a.Turns; }
+            if (MathF.Floor(a.Beat) > was) Heard.Add((a.Id == "isa" ? "coast-clap" : "coast-clap-child", a.Feet + new Vector3(0, .5f, 0) + Scale(a.Ahead, .25f), .8f + .2f * MathF.Abs(MathF.Sin(a.Beat * 7.3f + a.Id.Length))));
+        }
     }
 
     private static void Go(One a, Post? goal, bool walks)
@@ -162,7 +170,7 @@ internal sealed class Neighbours
             bool small = a.Id is "sango" or "umi", sleeps = small && late && post is { Sits: true, Does: Work.None }; float far = Vector3.Distance(feet, canvas.Eye); int seed = a.Id.Sum(c => c);
             Vector3? look = post?.Sees ?? (post?.Face is { } face && this[face] is { Here: true } other ? canvas.Between(other.Before, other.Feet) + new Vector3(0, other.Settled && other.At?.Sits == true ? .78f : 1.35f, 0) : null);
             if (post?.Does is null or Work.None or Work.Claps && far < 4.5f && a.Id != "nami" && (canvas.Time + seed) % 9 < 4) look = canvas.Eye;
-            var does = post?.Does ?? Work.None; People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats ? a.Beat : null));
+            var does = post?.Does ?? Work.None; People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beat : null));
         }
     }
 }

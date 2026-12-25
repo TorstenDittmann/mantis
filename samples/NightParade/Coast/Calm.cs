@@ -34,11 +34,11 @@ internal sealed class Calm
         if (!_began) { _began = true; _wet = rain > Dry; _since = _wet || !night ? -1 : First; _knock = 120; _drum = 0; }
         if (_wet && rain < Dry && night) { _wet = false; _since = 0; _calls = 0; _knock = First; _drum = 170; for (int i = 0; i < _pots.Length; i++) _pots[i] = (i == 0 ? 80 : 150 + 16 * i, 0); }
         if (rain > Falls || !night) { _wet = rain > Dry; _since = -1; }
-        Still += Math.Clamp((_since < 0 ? 0 : 1) - Still, -.004f, .008f); if (_since < 0 || w.Rival != null) return; _since++;
+        Still += Math.Clamp((_since < 0 ? 0 : 1) - Still, -.004f, .008f); var all = Neighbours.Of(w); if (w.Rival == null) Now.AddRange(all.Heard); all.Heard.Clear(); if (_since < 0 || w.Rival != null) return; _since++;
 
         // The pier is long. At its end the noise is only something behind one's back.
         var end = Amagaura.On(0, 0, 0); float out_ = Easing.Smooth(1 - (Far(feet, end) - 5) / 26), loud = 1 - .86f * out_;
-        var all = Neighbours.Of(w); bool stands = all["haru"].Settled && all["heita"].Settled;
+        bool stands = all["haru"].Settled && all["heita"].Settled;
         for (int i = 0; i < _pots.Length; i++)
         {
             // What one sees and what one hears is the same: Heita has the first pot, and Haru the drum.
@@ -47,10 +47,11 @@ internal sealed class Calm
             if (left <= 0) left = _dice.Next(7, 19); left--; _pots[i] = (left == 0 ? _dice.Next(50, 190) : 17 + 5 * i + _dice.Next(0, 5), left); Now.Add(("coast-pot", Mouth(i), loud * _dice.Range(.55f, 1))); if (i == 0) _struck++;
         }
         if (stands && --_drum <= 0) { _hit++; _beat = (_beat + 1) % 4; _drum = _beat == 3 ? 27 : 54; Now.Add(("coast-drum", Mouth(4), loud * (_beat == 0 ? 1 : .7f)));
+            if (all["tome"].Settled) Now.Add(("coast-clap-old", all["tome"].Feet + new Vector3(0, 1.0f, 0), loud * _dice.Range(.8f, 1)));
             // One old man takes no pot. He hums the song that the rowers had, four lines and a rest, and breaks off when it knocks.
             if (_beat == 0 && _mute <= 0) { _line = (_line + 1) % 6; if (_line < 4) Now.Add(("coast-hum" + (_line + 1), Mouth(1), 1)); }
         }
-        all.Hits("heita", _struck, _pots[0].Due, 17); all.Hits("haru", _hit, _drum, 27); if (_mute > 0) _mute--;
+        all.Hits("heita", _struck, _pots[0].Due, 17); all.Hits("haru", _hit, _drum, 27); if (stands) all.Hits("tome", _hit, _drum, 40); if (_mute > 0) _mute--;
 
         if (--_knock > 0) return;
         // Three knocks, as evenly as one bails.

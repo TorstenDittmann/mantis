@@ -21,7 +21,6 @@ internal static class Shed
 
     private static readonly Look Post = new("cedar", new Wear(.7f, .5f, .2f, .7f) { Uneven = 1, Relief = 1.3f, Tint = new(.60f, .54f, .47f, 1) }), Tar = new("smoked", new Wear(.5f, .3f, .05f, .7f) { Uneven = 1, Tint = new(.55f, .52f, .50f, 1) }), Board = new("cedar", new Wear(.75f, .3f, .2f, .7f) { Uneven = 1, Tint = new(.50f, .46f, .42f, 1) });
     private static readonly Look Cords = new("rope", new Wear(.5f, 0) { Uneven = .8f, Tint = new(.34f, .26f, .19f, .7f) }), Sand = new("loam", new Wear(.05f, 0) { Uneven = .25f, Tint = new(1.65f, 1.42f, 1.10f, .5f) }), Bleached = new("hinoki", new Wear(.4f, .4f) { Uneven = .8f, Tint = new(.62f, .56f, .48f, 1) });
-    private static readonly Look Pane = new("washi", new Wear(.15f, 0) { Both = true, Uneven = .5f, Tint = new(.95f, .86f, .68f, 1) }) { Plain = new(new(.80f, .62f, .38f, 1), 0, .9f, new(2.1f, 1.05f, .34f)) };
     private static float Dice(int k) => Maker.Dice(k, 940);
 
     /// <param name="ground">How high the ground lies at a point of the shed.</param>
@@ -115,7 +114,9 @@ internal static class Shed
     }
 
     /// <summary>The paper of the lamp. It is drawn by itself, because its light leaves it out.</summary>
-    public static readonly House Paper = new("coast-lamp", (m, _, _) => { foreach (int s in (int[])[-1, 1]) { m.Sheet(Pane, (u, v) => new((u - .5f) * .19f, (v - .5f) * .30f, s * .098f), 2, 2, new(0, 0, s), (u, v) => new(u * .2f, v * .3f)); m.Sheet(Pane, (u, v) => new(s * .098f, (v - .5f) * .30f, (u - .5f) * .19f), 2, 2, new(s, 0, 0), (u, v) => new(u * .2f, v * .3f)); } }, .3f) { Layers = 1 << 5 };
+    public static readonly House Paper = new("coast-lamp", (m, _, _) => { foreach (int s in (int[])[-1, 1]) { m.Sheet(Looks.Lit, (u, v) => new((u - .5f) * .19f, (v - .5f) * .30f, s * .098f), 4, 8, new(0, 0, s), (u, v) => new(u * .2f, v * .3f), Flame); m.Sheet(Looks.Lit, (u, v) => new(s * .098f, (v - .5f) * .30f, (u - .5f) * .19f), 4, 8, new(s, 0, 0), (u, v) => new(u * .2f, v * .3f), Flame); } }, .3f) { Layers = 1 << 5 };
+    // Brightest a little below the middle, where the wick is, and brown toward the frame.
+    private static readonly Func<float, float, Vector4> Flame = (u, v) => { float near = Exp(-Pow((v - .40f) * 2.6f, 2) - Pow((u - .5f) * 1.5f, 2)); return new(Vector3.Lerp(new(.30f, .19f, .095f), new(.95f, .74f, .48f), near), 1); };
 
     /// <summary>What lies about where boats come and go. In the kept place there is none of it.</summary>
     private static void Things_(Maker m, Maker fine, Func<float, float, float> ground)

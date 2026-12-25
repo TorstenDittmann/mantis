@@ -28,7 +28,7 @@ internal static class Isa
     {
         House = new("coast-isa", (m, fine, inside) => { Frame(m, fine); Walls(m, fine); Reed.Build(m, fine, 2200); Farmhouse.Rafters(m, inside, Reed, X, Z); Shed.Net(m, fine, Reed, 12, 300); Around(m, fine); Room(inside); }, 8) { Plain = 19, Within = Shades.Rooms },
         At = Amagaura.On(14.5f, 0, -41.5f), Turn = Amagaura.Turn - .30f, Walls = Boxes, Room = new(X, 0, Z), Hearth = Fire + new Vector3(0, -.10f, 0), Near = 22,
-        Lamps = [(Fire + new Vector3(.02f, .17f, .05f), new Vector3(1, .50f, .20f) * .92f, 9, true), (Fire + new Vector3(.06f, .44f, .30f), new Vector3(1, .52f, .22f) * .16f, 3.2f, false), (new(-1.75f, F + .36f, -1.95f), new Vector3(1, .60f, .27f) * .16f, 6, false)]
+        Lamps = [(Fire + new Vector3(.02f, .17f, .05f), new Vector3(1, .50f, .20f) * .48f, 9, true), (Fire + new Vector3(.06f, .44f, .30f), new Vector3(1, .52f, .22f) * .16f, 3.2f, false), (new(-1.75f, F + .36f, -1.95f), new Vector3(1, .60f, .27f) * .16f, 6, false)]
     };
     private static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
 
