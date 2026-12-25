@@ -10,7 +10,7 @@ internal sealed class Drips
 {
     internal enum Kind { Pillar, Slim, Twins, Icicle, Cluster, Curtain, Straw, Candle, Block }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone, int Id);
-    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, bool), Instance[]> _shown = []; private static readonly Dictionary<Kind, (Mesh Near, Mesh Far)> Meshes = [];
+    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly Dictionary<Kind, Mesh[]> Meshes = [];
 
     /// <summary>Place one. Pillars and candles stand on their foot, and everything else hangs from its root. Models are one metre high, and a pillar is .2 metres wide at its waist.</summary>
     public void Put(Kind kind, Vector3 at, float turn, float high, float wide, float pale = 1, int id = -1)
@@ -52,14 +52,16 @@ internal sealed class Drips
     /// <summary>Model the kinds that are here, one at a time.</summary>
     public IEnumerable<int> Model(ShaderMaterial look)
     {
-        foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Block).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); var near = Red(kind, shape, Cells(kind)); yield return 0; var far = Red(kind, shape, Cells(kind) * 2 / 5); Meshes[kind] = (near, far); yield return 0; }
-        Mesh Red(Kind kind, Sculpture shape, int cells) { var mesh = Solid.Sculpted(shape, cells, parts: 1).Mesh; return new([.. mesh.Vertices.Select(v => v with { Color = kind == Kind.Block ? new(.2f, 0, .35f, 1) : new(1, 0, 0, 1) })], mesh.Indices) { Shading = look }; }
+        foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Block).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); var near = Red(kind, 0, () => Solid.Sculpted(shape, Cells(kind), parts: 1).Mesh); yield return 0; var some = Red(kind, 1, () => Solid.Sculpted(shape, Cells(kind) * 2 / 5, parts: 1).Mesh); yield return 0; Meshes[kind] = [near, some, Red(kind, 2, () => Less(some, 5))]; yield return 0; }
+        Mesh Red(Kind kind, int level, Func<Mesh> make) { var mesh = Casts.Of($"drip-{kind}-{level}".ToLowerInvariant(), make); return new([.. mesh.Vertices.Select(v => v with { Color = kind == Kind.Block ? new(.2f, 0, .35f, 1) : new(1, 0, 0, 1) })], mesh.Indices) { Shading = look }; }
     }
+    /// <summary>The same shape with a part of its triangles, for where the lamp hardly reaches.</summary>
+    public static Mesh Less(Mesh mesh, int part) { var less = MeshReducer.Simplify(mesh, mesh.Indices.Length / 3 / part); return new(less.Vertices, less.Indices) { Shading = mesh.Shading }; }
     /// <summary>Pieces that have come off, wherever they are now.</summary>
-    public void Loose(Scene scene, List<Instance> blocks) { if (Meshes.TryGetValue(Kind.Block, out var mesh)) scene.Batches.Add(new(mesh.Far, [.. blocks]) { Id = "drips-loose" }); }
+    public void Loose(Scene scene, List<Instance> blocks) { if (Meshes.TryGetValue(Kind.Block, out var mesh)) scene.Batches.Add(new(mesh[2], [.. blocks]) { Id = "drips-loose" }); }
     public void Draw(Scene scene, in Sight sight)
     {
-        if (Vector3.DistanceSquared(_from, sight.Eye) > .8f) { _from = sight.Eye; var eye = sight.Eye; _shown.Clear(); foreach (var group in _pieces.Select(p => (p, Far: Vector3.Distance(p.Place, eye))).Where(p => p.Far < 12 + p.p.Size * 14).GroupBy(p => (p.p.Kind, Near: p.Far < 1.5f + p.p.Size * 1.5f))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
-        foreach (var ((kind, near), list) in _shown) if (Meshes.TryGetValue(kind, out var mesh)) scene.Batches.Add(new(near ? mesh.Near : mesh.Far, list) { Id = $"drips-{kind}" });
+        if (Vector3.DistanceSquared(_from, sight.Eye) > .8f) { _from = sight.Eye; var eye = sight.Eye; _shown.Clear(); foreach (var group in _pieces.Select(p => (p, Far: Vector3.Distance(p.Place, eye))).Where(p => p.Far < 12 + p.p.Size * 14).GroupBy(p => (p.p.Kind, p.Far < .8f + p.p.Size * .9f ? 0 : p.Far < 3 + p.p.Size * 1.5f ? 1 : 2))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
+        foreach (var ((kind, level), list) in _shown) if (Meshes.TryGetValue(kind, out var mesh)) scene.Batches.Add(new(mesh[level], list) { Id = $"drips-{kind}" });
     }
 }

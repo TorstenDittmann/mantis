@@ -11,7 +11,7 @@ internal static class Treasure
 {
     private static Mesh? _star, _slab;
     /// <summary>Six inches of greenish stone, with rounded points and dots in rows. Its dotted side looks along +Y.</summary>
-    public static Mesh Star => _star ??= Make(() =>
+    public static Mesh Star => _star ??= Make("star", () =>
     {
         var body = Sculpture.Of(p =>
         {
@@ -25,12 +25,12 @@ internal static class Treasure
     }, new PbrMaterial(new(.19f, .25f, .20f, 1), 0, .40f) { Scatter = new(.12f, .22f, .15f), ScatterDepth = .006f });
 
     /// <summary>A slab of old mud, 80 cm long, that keeps three prints. Its marked side looks along +Y.</summary>
-    public static Mesh Slab => _slab ??= Make(() =>
+    public static Mesh Slab => _slab ??= Make("slab", () =>
     {
         var slab = Sculpture.Box(new(.84f, .10f, .50f), .03f).Rough(.05f, .22f, 3, 8); foreach (var (x, z, turn) in (ReadOnlySpan<(float, float, float)>)[(-.25f, .06f, .1f), (.02f, -.07f, .35f), (.28f, .05f, .2f)]) for (int k = 0; k < 5; k++) { var (s, c) = SinCos(turn + k * Math.Tau / 5); slab = slab.Carve(Sculpture.Capsule(new(x + s * .02f, .062f, z + c * .02f), new(x + s * .11f, .058f, z + c * .11f), .026f, .012f), .012f); for (int j = 1; j < 5; j++) slab = slab.Join(Sculpture.Capsule(new(x + s * .022f * j - c * .02f, .026f, z + c * .022f * j + s * .02f), new(x + s * .022f * j + c * .02f, .026f, z + c * .022f * j - s * .02f), .0045f), .004f); }
         return Solid.Sculpted(slab, 180, parts: 1).Mesh;
     }, null);
-    private static Mesh Make(Func<Mesh> shape, PbrMaterial? plain) { var mesh = shape(); return plain is { } p ? new(mesh.Vertices, mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
+    private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new(mesh.Vertices, mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
     public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near });
 }
 

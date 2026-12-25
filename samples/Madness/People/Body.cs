@@ -279,10 +279,10 @@ internal sealed class Body
     /// <param name="far">Metres from the eye.</param>
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
-        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; bool Has(int l) => _poses[l] != null || Wardrobe.Ask(Id, l) is { } made && Pose(l, made) != null; if (far < 4) _alone = 0;
+        int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; bool Has(int l) => _poses[l] != null || Wardrobe.Ask(Id, l) is { } made && Pose(l, made) != null; if (far < 4) _alone = 0;
         // Whoever comes closer is made in more detail before one sees it, and until that is done he stays as he is. Whom nobody has seen yet, or only from afar, is made at once.
         if (_poses[level] == null) { int coarse = level; while (coarse < 4 && _poses[coarse] == null) coarse++; if (coarse == 4 || level < 2 && coarse == 3) Pose(level, Wardrobe.Cut(Id, level)); else if (!Has(level)) level = coarse; }
-        if (far < 22 && Has(2) && far < 4 && Has(1)) Has(0); var pose = _poses[level]!; var model = _models[level]!; Solve(blend); Grasp(place);
+        if (far < 22 && Has(2) && far < 4 && Has(1)) Has(Wardrobe.Closest); var pose = _poses[level]!; var model = _models[level]!; Solve(blend); Grasp(place);
         if (level < 3)
         {
             for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); for (int i = 0; i < _load.Length; i++) _shape[_load[i]] = i switch { 0 => float.Lerp(_was.Load.X, _is.Load.X, blend), 1 => float.Lerp(_was.Load.Y, _is.Load.Y, blend), _ => float.Lerp(_was.Load.Z, _is.Load.Z, blend) }; { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Wardrobe.Sketch.FindMorph(model.Morphs[i])]; pose.SetLocal(_bones, few); }

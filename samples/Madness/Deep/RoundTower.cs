@@ -37,10 +37,12 @@ internal sealed class RoundTower : Place
     }
 
     private readonly Rubble _rubble = new(), _heap = new(); private readonly Halls _ways = new();
+    /// <summary>The rooms around it, for whoever adds some, and the passage that comes from the city.</summary>
+    public Halls Ways => _ways; public Room South { get; }
     public RoundTower()
     {
         // The way in from the city, and the way on that goes down to the dark.
-        var mood = new RoomMood(.45f, .05f, .5f, .3f); var south = _ways.Passage("tower-in", T + new Vector3(0, 0, 50), T + new Vector3(0, 0, R - .15f), 3.3f, 3.7f, mood, 611); _ways.Open(south, T + new Vector3(0, 0, R - .15f)); var north = _ways.Passage("tower-out", T - new Vector3(0, 0, R - .15f), T - new Vector3(0, 0, 48), 3.3f, 3.7f, mood, 612); _ways.Open(north, T - new Vector3(0, 0, R - .15f));
+        var mood = new RoomMood(.45f, .05f, .5f, .3f); var south = _ways.Passage("tower-in", T + new Vector3(0, 0, 66.3f), T + new Vector3(0, 0, R - .15f), 3.3f, 3.7f, mood, 611); _ways.Open(south, T + new Vector3(0, 0, R - .15f)); South = south; var north = _ways.Passage("tower-out", T - new Vector3(0, 0, R - .15f), T - new Vector3(0, 0, 48), 3.3f, 3.7f, mood, 612); _ways.Open(north, T - new Vector3(0, 0, R - .15f));
         int seed = 600; foreach (float a in Choked) { _rubble.Heap(At(a, R + .9f, 0), 2.0f, 3.2f, 46, 1.15f, seed++); _rubble.Heap(At(a, R - .9f, 0), 2.6f, 1.5f, 34, .9f, seed++); }
         // A large heap hides the sledges from the way in.
         foreach (var (x, z, wide, high, n) in ((float, float, float, float, int)[])[(-14.6f, 1.6f, 3.4f, 2.7f, 60), (-18.6f, .4f, 2.6f, 1.9f, 40), (-12.4f, 3.6f, 2.0f, 1.3f, 26)]) _heap.Heap(T + new Vector3(x, Floor(x, z) - .1f, z), wide, high, n, 1.7f, seed++);
@@ -51,8 +53,8 @@ internal sealed class RoundTower : Place
 
     private static void Slab(Halls.Hull shape, int i)
     {
-        var (a, b, r, y, z) = (Turn(i), Turn(i + 1), Inner(i), Rise(i), Rise(i + 1)); shape.Quad(At(a, r, y), At(b, r, z), At(b, R, z), At(a, R, y)); shape.Quad(At(a, r, y - Thick), At(b, r, z - Thick), At(b, r, z), At(a, r, y));
-        shape.Quad(At(a, R, y - Thick), At(b, R, z - Thick), At(b, r, z - Thick), At(a, r, y - Thick)); if (i > 0 && Inner(i - 1) < r) shape.Quad(At(a, Inner(i - 1), y - Thick), At(a, r, y - Thick), At(a, r, y), At(a, Inner(i - 1), y)); if (i + 1 < Cells && Inner(i + 1) < r) shape.Quad(At(b, Inner(i + 1), z - Thick), At(b, r, z - Thick), At(b, r, z), At(b, Inner(i + 1), z));
+        var (a, b, r, y, z) = (Turn(i), Turn(i + 1), Inner(i), Rise(i), Rise(i + 1)); shape.Quad(At(a, R, y), At(b, R, z), At(b, r, z), At(a, r, y)); shape.Quad(At(a, r, y), At(b, r, z), At(b, r, z - Thick), At(a, r, y - Thick));
+        shape.Quad(At(a, r, y - Thick), At(b, r, z - Thick), At(b, R, z - Thick), At(a, R, y - Thick)); if (i > 0 && Inner(i - 1) < r) shape.Quad(At(a, Inner(i - 1), y), At(a, r, y), At(a, r, y - Thick), At(a, Inner(i - 1), y - Thick)); if (i + 1 < Cells && Inner(i + 1) < r) shape.Quad(At(b, Inner(i + 1), z), At(b, r, z), At(b, r, z - Thick), At(b, Inner(i + 1), z - Thick));
     }
     // What holds the ramp: stones that stick out of the wall below it, and piles of them where it is not too high.
     private static IEnumerable<Marks.Block> Bearers()
@@ -113,7 +115,7 @@ internal sealed class RoundTower : Place
         });
         level.Later.Enqueue(() => { var floor = new Halls.Hull(); foreach (var (a, b, c, d) in Ground()) floor.Quad(a, b, c, d); floor.Lay(level, Stuff.Ice); });
         foreach (var b in (Marks.Block[])[.. Bearers(), .. Fallen()]) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
-        level.Pressed.AddRange(Pressed()); level.Snowy = (x, z) => MathF.Abs(x - T.X) < R + 1 && (x - T.X) * (x - T.X) + (z - T.Z) * (z - T.Z) < R * R ? T.Y + Floor(x - T.X, z - T.Z) : float.NaN; for (int i = 0; i < 3; i++) level.Solid([RigidShape.Box(new(.36f, .40f, 1.25f))], Stand(i) + new Vector3(0, .42f, 0), Exact.Turn(Vector3.UnitY, Heads), Stuff.Wood); level.Later.Enqueue(() => _rubble.Lay(level)); level.Later.Enqueue(() => _heap.Lay(level)); level.Zones.Add(new("tower-in", T + new Vector3(-2, -1, R), T + new Vector3(2, 5, 51), "tunnel") { Shelter = 1 }); level.Zones.Add(new("tower-out", T - new Vector3(2, 1, 49), T + new Vector3(2, 5, -R), "tunnel") { Shelter = 1 }); level.Zones.Add(new("tower", T - new Vector3(31, 1, 31), T + new Vector3(31, 40, 31), "tower") { Shelter = .8f });
+        level.Pressed.AddRange(Pressed()); level.Snowy = (x, z) => MathF.Abs(x - T.X) < R + 1 && (x - T.X) * (x - T.X) + (z - T.Z) * (z - T.Z) < R * R ? T.Y + Floor(x - T.X, z - T.Z) : float.NaN; for (int i = 0; i < 3; i++) level.Solid([RigidShape.Box(new(.36f, .40f, 1.25f))], Stand(i) + new Vector3(0, .42f, 0), Exact.Turn(Vector3.UnitY, Heads), Stuff.Wood); level.Later.Enqueue(() => _rubble.Lay(level)); level.Later.Enqueue(() => _heap.Lay(level)); level.Zones.Add(new("tower-in", T + new Vector3(-2, -1, R), T + new Vector3(2, 5, 66.4f), "tunnel") { Shelter = 1 }); level.Zones.Add(new("tower-out", T - new Vector3(2, 1, 49), T + new Vector3(2, 5, -R), "tunnel") { Shelter = 1 }); level.Zones.Add(new("tower", T - new Vector3(31, 1, 31), T + new Vector3(31, 40, 31), "tower") { Shelter = .8f });
     }
     private const int Rings = 44, Parts = 150;
     private static Vector3 Lies(int ring, int part) { float r = (R + .3f) * ring / Rings; var p = Exact.Scale(Way(part % Parts * MathF.Tau / Parts), r); return T + p + new Vector3(0, Floor(p.X, p.Z), 0); }
@@ -242,11 +244,15 @@ internal sealed class RoundTower : Place
         yield return 1;
     }
 
+    /// <summary>A place on the ramp, a turn around the middle that lies between <see cref="From"/> and its end, away from the broken edge.</summary>
+    public static Vector3 Ramp(float turn) => At(turn, R - Wide + 1.75f, (turn - From) / Turns * High);
     /// <summary>The fact that says that the tarpaulin is off.</summary>
     public const string Bare = "petrol.bare";
     public override void Tick(World world) => Sheet.Tick(world.Facts.Contains(Bare) ? 1 : world.Role is Walk { Aimed.Id: "tarpaulin" } walk ? walk.Share * .55f : 0);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Vector3.Distance(sight.Eye, T) > 75) return; _ways.Draw(scene, world, sight); foreach (var batch in _drawn) scene.Batches.Add(batch); for (int i = 0; i < 3; i++) SledgeLook.Still(scene, Pose(i), Loads[i]); Sheet.Draw(scene, sight); _heap.Draw(scene, () => DeepFinish.Stone(new(.42f, .10f, .45f, 0), .25f)); _rubble.Draw(scene, () => DeepFinish.Stone(new(.5f, 0, .4f, 0), .2f, 0, "slate"));
+        _ways.Draw(scene, world, sight); if (Vector3.Distance(sight.Eye, T) > 75) return; foreach (var batch in _drawn) scene.Batches.Add(batch); for (int i = 0; i < 3; i++) SledgeLook.Still(scene, Pose(i), Loads[i]); Sheet.Draw(scene, sight); _heap.Draw(scene, () => DeepFinish.Stone(new(.42f, .10f, .45f, 0), .25f)); _rubble.Draw(scene, () => DeepFinish.Stone(new(.5f, 0, .4f, 0), .2f, 0, "slate"));
+        // The snow throws the sky back, from below and from every side: without it whoever stands before the wall is a black shape.
+        int lit = 0; foreach (var being in world.Beings) { var way = sight.Eye - being.Feet; way.Y = 0; float far = way.Length(); if (being is not (Person or OldOne) || far is > 16 or < .5f || Vector3.Distance(being.Feet with { Y = T.Y }, T) > R - 1 || lit++ > 2) continue; sight.Lights.Add(LocalLight.Point(being.Feet + way / far * 1.3f + new Vector3(0, .45f, 0), new Vector3(.62f, .76f, 1) * 1.6f, 4.2f) with { Specular = 0, Scatter = 0 }); }
     }
 }

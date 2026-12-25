@@ -67,10 +67,12 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     private readonly float[] _wounds = new float[4]; private int _wound;
     private static float Mark(Vector2 at) => 1 + MathF.Floor(at.X * 254) + Math.Clamp(at.Y / 2, .01f, .98f);
 
+    /// <summary>Metres within which it is drawn with all its folds. Where nine lie in a heap, only the nearest need them.</summary>
+    public float Fine { get; init; } = 11;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); if (_motion.Bones[0].Name == null) return; float far = Vector3.Distance(at, sight.Eye); if (far > 900) return;
-        bool near = far < 11; var pose = near ? _near ??= ElderLook.Near.CreatePose(SkinningMode.Gpu) : _far ??= ElderLook.Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count; Vector4[] data = [new(_wounds[0], _wounds[1], _wounds[2], _wounds[3])];
+        bool near = far < Fine; var pose = near ? _near ??= ElderLook.Near.CreatePose(SkinningMode.Gpu) : _far ??= ElderLook.Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count; Vector4[] data = [new(_wounds[0], _wounds[1], _wounds[2], _wounds[3])];
         pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), Math.Clamp(.65f - _frost, 0, 1), _motion.Glow, 1 + _snow)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id, Data = data };
     }
 }

@@ -10,8 +10,8 @@ internal sealed class OldBones
 {
     internal enum Kind { Thigh, Rib, Joint, Coil, Shell, Plate, Jaw, Skull, Hoop, Cut }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone);
-    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, bool), Instance[]> _shown = [];
-    private static readonly Dictionary<Kind, (Mesh Near, Mesh Far)> Meshes = [];
+    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = [];
+    private static readonly Dictionary<Kind, Mesh[]> Meshes = [];
     public int Count => _pieces.Count;
 
     /// <summary>Lay one down. The size is its longest side in metres.</summary>
@@ -62,15 +62,15 @@ internal sealed class OldBones
     /// <summary>Model the kinds that lie here, one at a time.</summary>
     public IEnumerable<int> Model()
     {
-        var look = Look(); foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Cut).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); var near = Solid.Sculpted(shape, Cells(kind), parts: 1).Mesh; yield return 0; var far = Solid.Sculpted(shape, Cells(kind) / 3, parts: 1).Mesh; Meshes[kind] = (new(near.Vertices, near.Indices) { Shading = look }, new(far.Vertices, far.Indices) { Shading = look }); yield return 0; }
+        var look = Look(); foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Cut).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); string name = $"bone-{kind}-".ToLowerInvariant(); var near = Casts.Of(name + 0, () => Solid.Sculpted(shape, Cells(kind), parts: 1).Mesh); yield return 0; var plain = Casts.Of(name + 1, () => Solid.Sculpted(shape, Cells(kind) / 3, parts: 1).Mesh); yield return 0; var some = new Mesh(plain.Vertices, plain.Indices) { Shading = look }; Meshes[kind] = [new(near.Vertices, near.Indices) { Shading = look }, some, new(Casts.Of(name + 2, () => Drips.Less(some, 4)) is var far ? far.Vertices : [], far.Indices) { Shading = look }]; yield return 0; }
     }
 
     /// <summary>One bone for itself, such as in a hand.</summary>
-    public static void One(Scene scene, Kind kind, Matrix4x4 at) { if (Meshes.TryGetValue(kind, out var mesh)) scene.Batches.Add(new(mesh.Near, [new(at, new(.40f, .15f, .3f, 1))]) { Id = "bone" }); }
+    public static void One(Scene scene, Kind kind, Matrix4x4 at) { if (Meshes.TryGetValue(kind, out var mesh)) scene.Batches.Add(new(mesh[0], [new(at, new(.40f, .15f, .3f, 1))]) { Id = "bone" }); }
     public void Draw(Scene scene, in Sight sight)
     {
         // What lies close is drawn with all its pores, and what is far away in the dark not at all.
-        if (Vector3.DistanceSquared(_from, sight.Eye) > .6f) { _from = sight.Eye; var eye = sight.Eye; _shown.Clear(); foreach (var group in _pieces.Where(p => Meshes.ContainsKey(p.Kind)).Select(p => (p, Far: Vector3.Distance(p.Place, eye) - p.Size)).Where(p => p.Far < 9 + p.p.Size * 45).GroupBy(p => (p.p.Kind, Near: p.Far < 1.2f + p.p.Size * 4.5f))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
-        foreach (var ((kind, near), list) in _shown) scene.Batches.Add(new(near ? Meshes[kind].Near : Meshes[kind].Far, list) { Id = $"bones-{kind}" });
+        if (Vector3.DistanceSquared(_from, sight.Eye) > .6f) { _from = sight.Eye; var eye = sight.Eye; _shown.Clear(); foreach (var group in _pieces.Where(p => Meshes.ContainsKey(p.Kind)).Select(p => (p, Far: Vector3.Distance(p.Place, eye) - p.Size)).Where(p => p.Far < 9 + p.p.Size * 45).GroupBy(p => (p.p.Kind, p.Far < 1 + p.p.Size * 2.5f ? 0 : p.Far < 2.5f + p.p.Size * 5 ? 1 : 2))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
+        foreach (var ((kind, level), list) in _shown) scene.Batches.Add(new(Meshes[kind][level], list) { Id = $"bones-{kind}" });
     }
 }

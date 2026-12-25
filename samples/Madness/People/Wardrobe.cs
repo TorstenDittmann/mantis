@@ -132,16 +132,25 @@ internal static class Wardrobe
         int[] joints = [.. used]; var place = new int[Rest.Length]; for (int i = 0; i < joints.Length; i++) place[joints[i]] = i;
         return new(name, mesh, joints, [.. joints.Select(j => Undo(Bind[j]))], [.. weights.Select(w => new SkinWeights(place[w.A], place[w.B], place[w.C], place[w.D], w.Weights))], shapes);
     }
+    private const float Chest = 1.43f;
     /// <summary>What a man sees of himself when he looks down: his clothes without the hood, the shoulders and the arms.</summary>
     public static SkinnedModel Below(string id)
     {
         if (Kept(Heads, (id, Self)) is { } known) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
         var man = Outfit.Of(id); var furs = new List<SkinPart>(); lock (Loom) if (man.Head != "table") foreach (int _ in Fur(man, 1, furs)) { } lock (Loom) foreach (var part in (SkinPart[])[With(Cloth(man, 0), Dress(man)), .. furs.Select(f => With(f, Pelt(man)))])
         {
-            bool[] off = [.. part.Influences.Select((w, i) => part.Mesh.Vertices[i].Position.Y > 1.47f || gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var keep = new List<uint>(); var all = part.Mesh.Indices!; for (int i = 0; i < all.Length; i += 3) if (!off[all[i]] && !off[all[i + 1]] && !off[all[i + 2]]) keep.AddRange([all[i], all[i + 1], all[i + 2]]);
-            if (keep.Count > 0) parts.Add(new(part.Name, new Mesh(part.Mesh.Vertices, [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))]));
+            // Cut straight across the chest, so that the edge is one line, and leave out the arms.
+            bool[] arm = [.. part.Influences.Select(w => gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var made = new List<Vertex>(part.Mesh.Vertices); var weigh = new List<SkinWeights>(part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))); var keep = new List<uint>(); var all = part.Mesh.Indices!;
+            uint Edge(uint low, uint high) { var (p, q) = (made[(int)low], made[(int)high]); float t = (Chest - p.Position.Y) / (q.Position.Y - p.Position.Y); made.Add(p with { Position = Vector3.Lerp(p.Position, q.Position, t), Normal = Vector3.Normalize(Vector3.Lerp(p.Normal, q.Normal, t)), Color = Vector4.Lerp(p.Color, q.Color, t), UV = Vector2.Lerp(p.UV, q.UV, t) }); weigh.Add(weigh[(int)low]); return (uint)made.Count - 1; }
+            for (int i = 0; i < all.Length; i += 3)
+            {
+                uint x = all[i], y = all[i + 1], z = all[i + 2]; if (arm[x] || arm[y] || arm[z]) continue; bool X = made[(int)x].Position.Y < Chest, Y = made[(int)y].Position.Y < Chest, Z = made[(int)z].Position.Y < Chest; int below = (X ? 1 : 0) + (Y ? 1 : 0) + (Z ? 1 : 0); if (below == 0) continue; if (below == 3) { keep.AddRange([x, y, z]); continue; }
+                // Turn it until the corner that is alone on its side comes first.
+                while (X == Y || X == Z) { (x, y, z) = (y, z, x); (X, Y, Z) = (Y, Z, X); } if (X) keep.AddRange([x, Edge(x, y), Edge(x, z)]); else { uint one = Edge(y, x), two = Edge(z, x); keep.AddRange([one, y, z, one, z, two]); }
+            }
+            if (keep.Count > 0) parts.Add(new(part.Name, new Mesh([.. made], [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. weigh]));
         }
-        var made = new SkinnedModel([.. parts], Rest, []); Heads[(id, Self)] = new(made); return made;
+        var whole = new SkinnedModel([.. parts], Rest, []); Heads[(id, Self)] = new(whole); return whole;
         // Close below the belt a raised thigh folds the coat over itself, and from above one would look into the fold. There it stays with the hips.
         static SkinWeights Calm(SkinPart part, SkinWeights w, float y)
         {
@@ -385,6 +394,9 @@ internal static class Wardrobe
 
     private static ShaderMaterial Dress(Outfit man) => Stock.Core.Surface("people_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f), new MaterialState { Blend = MaterialBlend.Opaque }).With("coat", new Vector4(man.Coat, man.Worn)).With("legs", new Vector4(man.Legs, man.Dark)).With("wool", new Vector4(man.Wool, 0)).With("pelt", new Vector4(man.Pelt, 0)).With("weaves", Looks["weaves"].BaseColor!).With("reliefs", Looks["weaves"].MetallicRoughness!);
     private static ShaderMaterial Pelt(Outfit man) => Stock.Core.Surface("people_strands").CreateMaterial(new PbrMaterial(Vector4.One, 0, .45f) { Hair = new HairShading(Depth: .010f, Backlight: .8f - .6f * man.Dark) }, new MaterialState { Blend = MaterialBlend.Opaque }).With("tone", new Vector4(man.Pelt * 1.5f, .5f)).With("tips", new Vector4(new Vector3(.46f, .37f, .27f) * (1 - .9f * man.Dark), (man.Head == "hood" ? .75f : .5f) * (1 - man.Dark)));
+
+    /// <summary>How closely a man is seen at most. A page has 2 GB for everything, and the single hairs of five men would take a quarter of that.</summary>
+    public static readonly int Closest = OperatingSystem.IsBrowser() || Environment.GetEnvironmentVariable("MAD_LIGHT") != null ? 1 : 0;
 
     /// <summary>A man's model near (0), across a table (1), from some metres away (2) and far away (3). It is made at once, which takes a while.</summary>
     public static SkinnedModel Cut(string id, int hairs)
