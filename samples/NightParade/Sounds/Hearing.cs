@@ -18,13 +18,15 @@ public sealed partial class ProjectGame
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
     /// <summary>People who talk at a table, until they do not.</summary>
     internal readonly Crowd Table = new();
-    private int _ear, _breath, _voiced; private float _parted; private Chapter _heardChapter; private readonly AudioBus _throat;
+    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
     /// <summary>How much of the bed is held back, because something stands alone for a moment. From 0 to 1.</summary>
     internal float Hushed { get; private set; }
     /// <summary>How much of a cry a blow has just cut off, from 0 to 1.</summary>
     internal float Parted => _parted;
+    /// <summary>What is left of the world, from 1 to 0. It is 0 for a moment after a blow that changes everything, and nearly 0 just before the foe strikes.</summary>
+    internal float Aloud => 1 - _still;
 
     public ProjectGame()
     {
@@ -35,7 +37,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Table.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, Hushed) = (0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Table.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -52,9 +54,10 @@ public sealed partial class ProjectGame
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
             float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Alone > 0 ? null : layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
+            if (layer.Wakes) (_hold, _still) = (0, 0); else _hold = Math.Max(_hold, (int)(layer.Alone * 60));
             _parted = MathF.Max(_parted, layer.Parts * MathF.Min(1, strength));
             // Something loud and far away is seen before it is heard.
             int late = (int)(layer.After * 60 + (far > 25 ? far / 343 * 60 : 0)); if (late > 0) _later.Add((_ear + late, sound)); else _heard.Add(sound);
@@ -68,6 +71,9 @@ public sealed partial class ProjectGame
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
         // A cry that a blow has cut off comes back within half a second, from below.
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
+        // It holds its breath before it strikes, and so does the valley. Whoever has learned to hear that can turn the blow with closed eyes.
+        float still = _hold > 0 ? 1 : Rival is Ape foe && foe.Threat is > .76f and < 1 ? .92f : 0; if (_hold > 0) _hold--;
+        _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
         _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));

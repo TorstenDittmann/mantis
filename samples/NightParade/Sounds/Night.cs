@@ -31,7 +31,7 @@ internal sealed class Night
         void To(ref float now, float want) => now += (want - now) * (want < now ? .03f : .0022f);
         // Whoever cannot be seen on the mill road is noticed by the crickets.
         if (w.Walker.Here) far = MathF.Min(far, 11);
-        To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); To(ref _air, 1 - .75f * w.Hushed);
+        To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
         bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(1300, 2900); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
@@ -47,8 +47,9 @@ internal sealed class Night
     public void Loops(ProjectGame w, AudioLoops loops, Rooms rooms)
     {
         float open = 1 - rooms.Shelter, quiet = 1 - .85f * w.Hushed; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
-        void Bed(string name, float volume, float low = 20000) { if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
-        void At(string name, Vector3 at, float volume, float near, float range) { if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
+        float world = w.Aloud * w.Aloud;
+        void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
+        void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
         float gust = .75f + .25f * SeededNoise.Value(new Vector2(_tick / 340f, 2), 9);
         Bed("bed_wind", (dark ? .55f : .42f) * gust * _air * (.35f + .65f * open), cut);
         bool autumn = w.Season % 4 == 0;

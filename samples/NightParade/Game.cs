@@ -245,7 +245,7 @@ public sealed partial class ProjectGame : MenuGame
     // ---------------------------------------------------------------- the litter
 
     /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
-    internal const int Screams = 16, Comes = 30, Tears = 52;
+    internal const int Screams = 34, Comes = 48, Tears = 70;
     // The blade is in it and holds. For a moment it does not understand. Then it drags you by your own sword.
     private void Pierced()
     {
