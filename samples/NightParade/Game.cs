@@ -52,7 +52,8 @@ public sealed partial class ProjectGame : MenuGame
     internal Vector3 Knelt, KneltTo = new(0, 0, 1);
     internal readonly List<Vector3> Ropes = [];
     internal int Carried;
-    internal (Vector3 From, Vector3 To, int Ticks, bool Right)? Paper;
+    /// <summary>The paper that you throw. Set one, and the hand, the flight and the fire follow.</summary>
+    internal Charm? Paper;
     internal string Line = "", Voice = "";
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
@@ -227,7 +228,14 @@ public sealed partial class ProjectGame : MenuGame
         }
         var part = (Part)which;
         if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
-        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
+        if (Chapter == Chapter.Litter)
+        {
+            // Who looks at the face stabs the face. Everybody else hits under the collar bone, in the middle of the gap, with both eyes above it.
+            var near = Closest(Hunter.Eyes, Hunter.Eyes + Scale(Hunter.Sight, 1.6f), Ape.Body[0].A, Ape.Body[0].B);
+            if (near.Distance < .17f) (which, part, at) = (0, Part.Head, Hunter.Eyes + Scale(Hunter.Sight, 1.6f * near.S - .2f)); else at = Mix(Ape.Head, Ape.Heart, .80f) + Scale(Unit(Flat(Hunter.Eyes - Ape.Heart)), .16f);
+            Stabbed = true; LineTicks = 0; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f);
+            (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return;
+        }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         Stop(heavy ? 10 : done > 9 ? 8 : 7);
@@ -259,7 +267,7 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Shake.Blast, .8f);
         var away = Unit(Flat(Ape.Feet));
         Ape.Feet = Ground.On(Scale(away, 3.4f)); Ape.Lift = 0;
-        Ape.Floor = Ape.Runs;
+        Ape.Floor = Ape.Runs; Ape.Plant();
         if (hurt) { Ape.Go(Mood.Reel, 84); } else Ape.Go(Mood.Stalk);
         Dog.Place(new(5, 0, 17), Dogs.Fight);
         Cue("bark", Dog.Feet, 1.2f);
@@ -295,16 +303,13 @@ public sealed partial class ProjectGame : MenuGame
                 Cue("roar", Ape.Heart, 1.3f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.3f);
             }
         }
-        if (Has(Use) && Charms > 0 && Paper == null && Ape.Here)
+        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here)
         {
             if (Named < 0) Tell("Blank paper. It needs a name first. [scroll]");
             else
             {
-                var to = Ape.Heart - Hunter.Eyes;
-                bool on = Length(to) < 15 && Dot(Unit(to), Hunter.Sight) > .86f;
                 Charms--;
-                Paper = (Hunter.Eyes, on ? Ape.Heart : Hunter.Eyes + Scale(Hunter.Sight, 12), 0, on);
-                Cue("paper", Hunter.Eyes, 1);
+                Paper = new(Ape, Nature.All[Named].Name, Answers);
             }
         }
         if (Has(Prone) && Carried > 0 && Chapter is Chapter.Den)
@@ -346,13 +351,13 @@ public sealed partial class ProjectGame : MenuGame
 
     private void Fly()
     {
-        if (Paper is not { } p) return;
-        p.Ticks++;
-        if (p.Right) p.To = Ape.Heart;
-        Paper = p;
-        if (p.Ticks < 14) return;
-        Paper = null;
-        if (!p.Right || !Ape.Here) return;
+        if (Paper is { } p && !p.Tick(this)) Paper = null;
+    }
+
+    // The paper is on it.
+    private void Answers()
+    {
+        if (Paper is { } p) p.Right = RightName;
         Ape.Named(RightName);
         if (RightName) Tell($"{Nature.Name}.", 120);
         else { Cue("burn", Ape.Heart, 1); Tell($"The paper burns. It is no {Nature.All[Named].Name}.", 170); }

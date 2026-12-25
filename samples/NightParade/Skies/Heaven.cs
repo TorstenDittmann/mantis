@@ -71,7 +71,8 @@ internal sealed class Heaven
         new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
         new(17.4f, -.50f, .0040f, .020f, 420, 1.8f, .74f, .060f, .2f, -.02f, 1.12f, .80f, new(.001f, .003f, .009f), new(1, 1, 1)),
         new(18.5f, 1.15f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
-        new(20.2f, -.45f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(19.3f, -.70f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(20.4f, -.75f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
         new(24,    .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
     ];
 
@@ -100,14 +101,14 @@ internal sealed class Heaven
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
-            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 2.2f : 1.2f)
+            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
         };
         var travel = air.Wind * sight.Seconds;
         scene.Atmosphere = new Atmosphere
         {
             Density = tone.Fog * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f : .012f, Towers = .25f, Wind = air.Wind * 9 },
-            Mist = new MistLayer(Mist) { Density = tone.Mist * (.3f + 1.2f * air.Mist), Rise = tone.Rise, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
+            Mist = new MistLayer(Mist) { Density = (tone.Mist + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain), Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
