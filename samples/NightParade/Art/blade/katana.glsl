@@ -8,6 +8,7 @@ float temper(float y) { float k = smoothstep(.07, .16, y); return .0062 + k * (.
 #endif
 
 void surface(inout Surface s, SurfaceInput i) {
+    s.alpha = 1.;
     vec3 n = normalize(i.normal); float open = clamp(i.color.r, 0., 1.), bend = i.color.g * 2. - 1., paint = i.color.b; vec3 p = vec3(i.uv.x, i.color.a - .5, i.uv.y), color; float rough, facing = clamp(dot(n, i.view), 0., 1.), edge = clamp(bend * 2.2, 0., 1.), hollow = clamp(-bend * 2.4, 0., 1.), broad = cloud3(p * 60.), fine = cloud3(p * 320.); s.metallic = 0.; s.scatter = vec3(0.); vec3 bumped = n;
 #ifdef MATERIAL_STEEL
     float d = i.uv.x, y = i.uv.y, line = temper(y), burnished = step(.8, paint), point_ = step(.3, paint) * (1. - burnished);

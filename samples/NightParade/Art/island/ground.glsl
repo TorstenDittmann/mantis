@@ -11,11 +11,15 @@ void surface(inout Surface s, SurfaceInput i) {
     float trod = smoothstep(.10, .46, way + .34 * (cloud(p.xz * .8) - .5) + .16 * (fine - .5) - .22 * (a.a - .4)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
     float side = (way - .80 + .012 * (cloud(p.xz * .5) - .5)) / .050, rut = exp(-side * side) * smoothstep(.15, .45, cloud(p.xz * .17 + 9.) + .2), ridge = smoothstep(.87, .96, way);
     float pebble = smoothstep(.62, .78, d.a) * smoothstep(.50, .72, cloud(p.xz * 1.9 + 3.)) * (1. - rut), wet = damp * (.35 + .65 * rut);
+    // Moss creeps out of its beds in small tongues, and climbs where the litter lies low.
+    float creep = smoothstep(.42, .60, cloud(p.xz * 1.15 + 3.7) + .20 * (fine - .5) - .30 * (a.a - .4)) * smoothstep(.26, .50, cloud(p.xz * .19 + 2.1)); creep *= .85 * share.x; share.x -= creep; share.y += creep;
     vec4 e = vec4(mix(vec3(.138, .086, .048), vec3(.240, .166, .102), .45 * wide + .55 * grain) * (.82 + .36 * fine), .38 + .22 * grain - .20 * rut); e.rgb = mix(e.rgb, d.rgb * vec3(1., .92, .80), .8 * pebble); e.a += .25 * pebble; e.rgb *= (1. - .52 * wet) * mix(.40, 1., i.color.a);
     // What the wind has blown on it, most of all between the wheels and at the edges.
     e = mix(e, vec4(a.rgb * .85, a.a), smoothstep(.52, .80, a.a + .5 * (wide - .5) + .22 * ridge - .3 * rut + .2 * (1. - trod)) * .75);
     vec4 rise = (vec4(a.a, b.a * .9 + .1, e.a, d.a) * .6 + share) * step(.004, share); float top = max(max(rise.x, rise.y), max(rise.z, rise.w)); vec4 blend = max(rise - top + mix(.16, .5, far), 0.); blend /= blend.x + blend.y + blend.z + blend.w;
-    a.rgb *= mix(vec3(.62, .60, .60), vec3(1.15, 1.05, .95), wide); b.rgb *= mix(vec3(.45, .52, .42), vec3(.82, .76, .55), fine);
+    a.rgb = mix(vec3(dot(a.rgb, vec3(.35, .5, .15))) * vec3(1.35, .98, .66), a.rgb, .55); a.rgb *= mix(vec3(.95, .90, .86), vec3(1.75, 1.55, 1.35), wide); // What fell this year is rust, what fell before it is black earth, and the wind sorts both.
+    float fresh = smoothstep(.42, .66, cloud(p.xz * .62 + 11.)), humus = smoothstep(.56, .74, cloud(p.xz * .47 + 23.)); a.rgb *= mix(vec3(1.), vec3(1.28, 1.05, .84), fresh) * (1. - .22 * humus * (1. - fresh));
+    b.rgb *= mix(vec3(.62, .72, .55), vec3(1.10, 1.05, .72), fine);
     s.baseColor = a.rgb * blend.x + b.rgb * blend.y + e.rgb * blend.z + d.rgb * blend.w;
     float high = dot(blend, vec4(a.a, b.a, .55 + e.a, d.a));
     // The slope of the heights bends the light. A few steps beside the place are smoother than the difference between two pixels.
@@ -37,6 +41,6 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
-    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .35, 1.8), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
+    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
     s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .42, wet * wet), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
 }

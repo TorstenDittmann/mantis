@@ -67,7 +67,8 @@ sealed class Sheet(int size, float wide, bool wraps)
             int o = y * n + x; float each = 1 / Max(cover, 1); color[o] = new(c * each, cover / 4); s *= each; var up = Vector3.Normalize(new(s.X, s.Y, Sqrt(Max(1 - s.LengthSquared(), .05f)))); normals[o * 3] = B(up.X * .5f + .5f); normals[o * 3 + 1] = B(up.Y * .5f + .5f); normals[o * 3 + 2] = B(up.Z * .5f + .5f); facts[o * 3] = B(cover > 0 ? open * each : 1); facts[o * 3 + 1] = B(cover > 0 ? rough * each : .6f); facts[o * 3 + 2] = B(thin * each);
         } });
         Spread(color, n); var rgba = new byte[n * n * 4]; for (int i = 0; i < n * n; i++) { rgba[i * 4] = Matter.Srgb(color[i].X); rgba[i * 4 + 1] = Matter.Srgb(color[i].Y); rgba[i * 4 + 2] = Matter.Srgb(color[i].Z); rgba[i * 4 + 3] = B(color[i].W); }
-        Png.Write(path + "-color.png", rgba, n, n, 4); Png.Write(path + "-normal.png", normals, n, n); Png.Write(path + "-facts.png", facts, n, n);
+        Png.Write(path + "-color.png", rgba, n, n, 4); Png.Write(path + "-normal.png", Half(normals), n / 2, n / 2); Png.Write(path + "-facts.png", Half(facts), n / 2, n / 2);
+        byte[] Half(byte[] from) { int m = n / 2; var to = new byte[m * m * 3]; for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) for (int c = 0; c < 3; c++) { int At(int i, int k) => from[((y * 2 + k) * n + x * 2 + i) * 3 + c]; to[(y * m + x) * 3 + c] = (byte)((At(0, 0) + At(1, 0) + At(0, 1) + At(1, 1) + 2) / 4); } return to; }
     }
     // Empty places take the color of their neighbors, or smaller pictures get dark rims.
     private static void Spread(Vector4[] all, int n)

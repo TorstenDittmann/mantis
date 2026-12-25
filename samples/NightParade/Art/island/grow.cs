@@ -13,18 +13,20 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 string here = Path.GetDirectoryName(Here())!, made = Path.Combine(here, "made"); Directory.CreateDirectory(made);
+// The shader of the ground takes the slope of these from their height.
+string[] flat = ["litter", "moss", "shingle"];
 bool look = args is ["look", ..]; string[] names = look ? args[2..] : args;
 if (look) { Easel.Save(args[1], [.. ForestWorks.All.Where(r => names.Contains(r.Name)).Select(r => { var w = System.Diagnostics.Stopwatch.StartNew(); var m = r.Pour(); Console.WriteLine($"{r.Name}: {w.Elapsed.TotalSeconds:0.0} s, {m.Report()}"); return Easel.Look(m); })]); return; }
-foreach (var r in ForestWorks.All.Where(r => names.Length == 0 || names.Contains(r.Name))) { r.Pour().Write(Path.Combine(made, r.Name)); Console.WriteLine(r.Name); }
+foreach (var r in ForestWorks.All.Where(r => names.Length == 0 || names.Contains(r.Name))) { r.Pour().Write(Path.Combine(made, r.Name), !flat.Contains(r.Name)); Console.WriteLine(r.Name); }
 if (names.Length == 0 || names.Contains("leaves")) { Leaves.Write(Path.Combine(made, "leaves")); Console.WriteLine("leaves"); }
 if (names.Length == 0 || names.Contains("boughs")) { Boughs.Write(Path.Combine(made, "boughs")); Console.WriteLine("boughs"); }
 // One small scene for each, so that `mantis prepare` compresses the pictures.
 foreach (string name in ForestWorks.All.Select(r => r.Name).Append("leaves").Append("boughs"))
 {
     bool cut = name is "leaves" or "boughs"; var square = new byte[96]; Buffer.BlockCopy((float[])[0, 0, 0, .01f, 0, 0, 0, .01f, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 0, square, 0, 96);
-    var pbr = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = 0 }, ["metallicRoughnessTexture"] = new JsonObject { ["index"] = 1 } }; var material = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr };
+    var pbr = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = 0 } }; if (!flat.Contains(name)) pbr["metallicRoughnessTexture"] = new JsonObject { ["index"] = 1 }; var material = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr };
     if (cut) { material["alphaMode"] = "MASK"; material["alphaCutoff"] = .4; material["doubleSided"] = true; material["normalTexture"] = new JsonObject { ["index"] = 2 }; material["occlusionTexture"] = new JsonObject { ["index"] = 1 }; }
-    string[] parts = cut ? ["color", "facts", "normal"] : ["color", "facts"];
+    string[] parts = cut ? ["color", "facts", "normal"] : flat.Contains(name) ? ["color"] : ["color", "facts"];
     var scene = new JsonObject
     {
         ["asset"] = new JsonObject { ["version"] = "2.0" }, ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray(0) }), ["nodes"] = new JsonArray(new JsonObject { ["mesh"] = 0, ["name"] = name }),
