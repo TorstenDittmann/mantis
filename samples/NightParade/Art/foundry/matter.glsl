@@ -1,4 +1,6 @@
 // Any surface of the foundry. MATERIAL_ROUND lays the picture from three sides of the world, for things that stand still and have no UV. Otherwise UV is in metres.
+// MATERIAL_TABLE is for many looks in one mesh: "looks" holds the four values below for each of them, and UV is in tiles, with 64 more for the next look and 16 looks in a row.
+// With MATERIAL_SHEET all surfaces lie on one picture as well, and each look has room for 512 tiles. See Homes/Sheet.cs.
 // The vertex colour tints, and its alpha is how open the place is: 0 deep in a joint, 1 on the face.
 //   weave  metres of one tile along U and V, relief, and 1 to hide that the picture repeats
 //   state  dirt in the hollows, wear on edges, moss, wet, each from 0 to 1
@@ -7,13 +9,26 @@
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 float cloud3(vec3 p) { return (noise2(p.xy + p.z * .7) + noise2(p.yz * 1.1 + p.x * .6 + 5.) + noise2(p.zx * .9 + p.y * .8 + 11.)) / 3.; }
 
+#ifdef MATERIAL_TABLE
+vec4 weave, state, upon, hue; vec3 thin;
+#endif
+#ifdef MATERIAL_SHEET
+// Where the tile lies on the sheet and how large it is, in pixels. A rim goes on with it, which would run out beyond four halvings.
+vec4 cell; const vec2 sheetSize = vec2(4096., 1536.);
+vec2 lay(vec2 uv, inout vec2 dx, inout vec2 dy) { dx *= cell.zw; dy *= cell.zw; float k = min(1., 16. / max(max(length(dx), length(dy)), 1e-6)); dx *= k / sheetSize; dy *= k / sheetSize; return (cell.xy + fract(uv) * cell.zw) / sheetSize; }
+vec4 pictureAt(vec2 uv, vec2 dx, vec2 dy) { vec2 at = lay(uv, dx, dy); return textureGrad(picture, at, dx, dy); }
+vec4 factsAt(vec2 uv, vec2 dx, vec2 dy) { vec2 at = lay(uv, dx, dy); return textureGrad(facts, at, dx, dy); }
+#else
+#define pictureAt(uv, dx, dy) textureGrad(picture, uv, dx, dy)
+#define factsAt(uv, dx, dy) textureGrad(facts, uv, dx, dy)
+#endif
 // The picture at a place. Two copies of it lie shifted over each other and change every few tiles, the higher one on top, so that nothing repeats.
 void sheet(vec2 uv, vec2 dx, vec2 dy, out vec4 c, out vec4 d) {
-    if (weave.w < .5) { c = textureGrad(picture, uv, dx, dy); d = textureGrad(facts, uv, dx, dy); return; }
+    if (weave.w < .5) { c = pictureAt(uv, dx, dy); d = factsAt(uv, dx, dy); return; }
     float k = noise2(uv * .83 + 3.1) * 7., f = fract(k); vec2 a = fract(vec2(.3719, .7213) * floor(k)), b = fract(vec2(.3719, .7213) * floor(k + 1.));
-    vec4 ca = textureGrad(picture, uv + a, dx, dy), cb = textureGrad(picture, uv + b, dx, dy);
+    vec4 ca = pictureAt(uv + a, dx, dy), cb = pictureAt(uv + b, dx, dy);
     f = smoothstep(.3, .7, f + .5 * (cb.a - ca.a) * (1. - abs(2. * f - 1.)));
-    c = mix(ca, cb, f); d = mix(textureGrad(facts, uv + a, dx, dy), textureGrad(facts, uv + b, dx, dy), f);
+    c = mix(ca, cb, f); d = mix(factsAt(uv + a, dx, dy), factsAt(uv + b, dx, dy), f);
 }
 // The directions on the surface in which the picture runs right and down.
 mat3 frame(vec3 n, vec3 px, vec3 py, vec2 ux, vec2 uy) {
@@ -33,10 +48,29 @@ void surface(inout Surface s, SurfaceInput i) {
     if (w.z > 0.) { sheet(vec2(p.x, -p.y) * r, vec2(dx.x, -dx.y) * r, vec2(dy.x, -dy.y) * r, e, g); c += e * w.z; d += g * w.z; slope = g.xy * 2. - 1.; bend += w.z * vec3(slope.x, slope.y, 0.); }
     vec3 at = p; float wide = cloud3(p * .31 + 2.);
 #else
-    vec2 r = 1. / weave.xy, ux = dFdx(i.uv), uy = dFdy(i.uv); mat3 to = frame(n, px, py, ux, uy); sheet(i.uv * r, ux * r, uy * r, c, d); slope = d.xy * 2. - 1.; bend = to[0] * slope.x - to[1] * slope.y;
+#ifdef MATERIAL_TABLE
+#ifdef MATERIAL_SHEET
+    const float room = 512.;
+#else
+    const float room = 64.;
+#endif
+    vec2 id = floor(i.uv / room + .5), uv = i.uv - id * room; int look = int(id.x + 8. + (id.y + 8.) * 16. + .5); vec4 more = texelFetch(looks, ivec2(look, 3), 0);
+    state = texelFetch(looks, ivec2(look, 0), 0); upon = texelFetch(looks, ivec2(look, 1), 0); hue = texelFetch(looks, ivec2(look, 2), 0); hue.rgb *= hue.rgb * 4.; thin = texelFetch(looks, ivec2(look, 5), 0).rgb; thin *= thin * 4.;
+    weave = vec4(texelFetch(looks, ivec2(look, 4), 0).xy * 4., upon.w * 2., more.y); upon = vec4(upon.x * 3. - 1., more.w, upon.y, upon.z);
+#ifdef MATERIAL_SHEET
+    float index = floor(more.x * 255. + .5); cell = index < 15.5 ? vec4(mod(index, 8.) * 512., floor(index / 8.) * 512., 512., 512.) : vec4(mod(index, 8.) * 512., 1024. + floor((index - 16.) / 8.) * 256., 512., 256.); cell += vec4(32., 32., -64., -64.);
+#endif
+    vec2 r = vec2(1.), ux = dFdx(uv), uy = dFdy(uv); vec3 at = vec3(uv.x * weave.x, 0., uv.y * weave.y);
+#else
+    vec2 uv = i.uv, r = 1. / weave.xy, ux = dFdx(uv), uy = dFdy(uv); vec3 at = vec3(uv.x, 0., uv.y);
+#endif
+    mat3 to = frame(n, px, py, ux, uy); sheet(uv * r, ux * r, uy * r, c, d); slope = d.xy * 2. - 1.; bend = to[0] * slope.x - to[1] * slope.y;
     // From close by, large stones show their weave a second time, smaller.
-    if (near > .01 && weave.x > .9) { e = texture(picture, i.uv * r * 5.3 + .37); g = texture(facts, i.uv * r * 5.3 + .37); c.rgb *= mix(1., .55 + .9 * e.a, near); slope = g.xy * 2. - 1.; bend += (to[0] * slope.x - to[1] * slope.y) * .45 * near; }
-    vec3 at = vec3(i.uv.x, 0., i.uv.y); float wide = cloud(i.uv * .47 + 2.);
+    if (near > .01 && weave.x > .9) { e = pictureAt(uv * r * 5.3 + .37, ux * r * 5.3, uy * r * 5.3); g = factsAt(uv * r * 5.3 + .37, ux * r * 5.3, uy * r * 5.3); c.rgb *= mix(1., .55 + .9 * e.a, near); slope = g.xy * 2. - 1.; bend += (to[0] * slope.x - to[1] * slope.y) * .45 * near; }
+    float wide = cloud(at.xz * .47 + 2.);
+#ifdef MATERIAL_TABLE
+    d.b *= more.z;
+#endif
 #endif
     float open = i.color.a, high = c.a, hollow = d.a * mix(.35, 1., open), rough = d.b;
     vec3 own = mix(vec3(dot(c.rgb, vec3(.3, .55, .15))), c.rgb, hue.w), color = own * hue.rgb * i.color.rgb * i.instance.rgb;
@@ -70,6 +104,9 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z); s.alpha = 1.;
     // Thick clouds and long fibres of paper let less light through.
     if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.03, .68, smoothstep(.15, .95, high)) * mix(1., .55, dirt);
+#ifdef MATERIAL_TABLE
+    s.translucency *= thin;
+#endif
     if (upon.x > .5) s.translucency *= mix(1.25, .30, smoothstep(.15, .95, high)) * mix(1., .8, dirt);
     // Paper and white plaster hang under eaves and see little of the sky. By night they must not shine brighter than a window with a lamp behind it.
     if (upon.x > 1.5) s.occlusion *= mix(1., .14, night.x); else if (upon.x < -.5) s.occlusion *= mix(1., .35, night.x);
