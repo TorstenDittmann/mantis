@@ -64,6 +64,13 @@ public sealed partial class ProjectGame : MenuGame
     private int _stop, _down;
     /// <summary>A hit holds the world for a few ticks, and only the eyes still turn. Whatever stands still is drawn where it is, never on its way there again.</summary>
     internal bool Frozen { get; private set; }
+    /// <summary>Whoever is held looks at what holds them: at which point, before this tick and now, and how far the head has been turned there, from 0 to 1.</summary>
+    internal (Vector3 Before, Vector3 At, float ShareBefore, float Share) Gripped { get; private set; }
+    private void Grips()
+    {
+        var g = Gripped; bool held = Hunter.Act == Act.Held; var at = held ? (Rival ?? Ape).Head + new Vector3(0, .05f, 0) : g.At;
+        Gripped = (held && g.Share == 0 ? at : g.At, at, g.Share, Math.Clamp(g.Share + (held ? .11f : -.07f), 0, 1));
+    }
     private JsonObject _check = null!;
 
     internal int Fee => Math.Max(20, 100 - 15 * Falls);
@@ -134,7 +141,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
-        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
+        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
@@ -212,6 +219,7 @@ public sealed partial class ProjectGame : MenuGame
         Dog.Tick();
         Fly();
         if (Chapter == Chapter.Free) Wander(); else Story();
+        Grips();
         if (Rival == null && Hunter.Act != Act.Down) Hunter.Health = MathF.Min(100, Hunter.Health + .12f);
         Listen();
     }
