@@ -109,7 +109,7 @@ internal sealed class Pages
     public static Typeface Whose(int number) => Gedney(number) ? Quick : Hand;
     private static readonly string[] Captions =
     [
-        "Erebus smoking. The ship is the Arkham, or the Miskatonic. Pabodie says I cannot draw ships.", "Pabodie's drill. Forty-one feet in an hour, and it weighs nothing.", "Down the hole. Thirty million years of bones and nobody had swept.", "Our street. That on the sledge is No. 7.",
+        "Erebus smoking. The ship is the Arkham, or the Miskatonic. Pabodie says I cannot draw ships.", "Pabodie's drill. Forty-one feet in an hour, and it weighs nothing.", "Down the hole. Thirty million years of bones and nobody had swept.", "Our street. On the sledge: No. 7.",
         "What we saw at 10:30, upside down over the mountains. Sherman saw it too.", "Six of them. I counted the points twice.", "The pass. Every one of those mouths is square.", "From the rampart. I gave up counting towers at four hundred.", "From the walls. This is how they drew themselves.",
         "Sixty feet of ramp still stands. The sledges are ours.", "As it was. Nobody has seen this. I do not know why I can draw it.", "Six feet tall. They have not needed eyes for a long time.", "I did not see it well. This is not what it looked like.", "D. began this one in the aeroplane. He will not finish it.",
     ];
