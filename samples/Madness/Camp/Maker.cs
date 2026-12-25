@@ -143,7 +143,7 @@ internal sealed class Standing
     private readonly List<Batch> _batches = [];
     private static readonly Instance[] Here = [new(Matrix4x4.Identity, Vector4.One)];
     public void Add(string id, Maker maker, bool after, bool shadows = true, bool inside = false) => Add(id, maker.Done(after, inside: inside), Here, shadows);
-    public void Add(string id, (Finish, Mesh)[] parts, Instance[] at, bool shadows = true) { foreach (var (finish, mesh) in parts) _batches.Add(new(mesh, at) { Id = $"camp-{id}-{finish}", StaticTransforms = true, Passes = Maker.Clear(finish) ? RenderPass.Transparent : shadows ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color }); }
-    public void Add(string id, Mesh mesh, Instance[] at) { if (at.Length > 0) _batches.Add(new(mesh, at) { Id = "camp-" + id, StaticTransforms = true }); }
+    public void Add(string id, (Finish, Mesh)[] parts, Instance[] at, bool shadows = true) { foreach (var (finish, mesh) in parts) _batches.Add(new(mesh.Drawn(), at) { Id = $"camp-{id}-{finish}", StaticTransforms = true, Passes = Maker.Clear(finish) ? RenderPass.Transparent : shadows ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color }); }
+    public void Add(string id, Mesh mesh, Instance[] at) { if (at.Length > 0) _batches.Add(new(mesh.Drawn(), at) { Id = "camp-" + id, StaticTransforms = true }); }
     public void AppendTo(Scene scene) { foreach (var batch in _batches) scene.Batches.Add(batch); }
 }
