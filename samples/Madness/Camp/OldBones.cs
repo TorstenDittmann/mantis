@@ -11,7 +11,7 @@ internal sealed class OldBones
     internal enum Kind { Thigh, Rib, Joint, Coil, Shell, Plate, Jaw, Skull, Hoop, Cut }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone);
     private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = [];
-    private static readonly Dictionary<Kind, Mesh[]> Meshes = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
     public int Count => _pieces.Count;
 
     /// <summary>Lay one down. The size is its longest side in metres.</summary>
@@ -44,11 +44,14 @@ internal sealed class OldBones
             case Kind.Plate: return Sculpture.Box(new(1, .10f, .78f), .05f).Within(Sculpture.Cylinder(.52f, 1).Stretch(new(1, 1, .84f)), .06f).Shift(p => .03f * MathF.Abs(MathF.Sin(MathF.Sqrt(p.X * p.X + p.Z * p.Z) * 30)) + .05f * p.X * p.X, .06f).Rough(.02f, .12f, 3, 11);
             case Kind.Jaw or Kind.Skull:
                 bool skull = kind == Kind.Skull; var head = skull
-                    ? Sculpture.Union(.10f, Bar(new(-.36f, .06f, 0), new(-.22f, .08f, 0), .13f), Bar(new(-.2f, .05f, .02f), new(.46f, .0f, .015f), .10f, .035f), Bar(new(-.2f, .05f, -.02f), new(.46f, 0, -.015f), .10f, .035f), Bar(new(-.40f, .02f, .16f), new(-.05f, .0f, .13f), .04f, .03f), Bar(new(-.40f, .02f, -.16f), new(-.05f, 0, -.13f), .04f, .03f))
-                        .Carve(Sculpture.Sphere(.075f).Stretch(new(1.2f, 1, .8f)).Move(new(-.12f, .10f, .125f)), .02f).Carve(Sculpture.Sphere(.075f).Stretch(new(1.2f, 1, .8f)).Move(new(-.12f, .10f, -.125f)), .02f).Carve(Bar(new(-.34f, .16f, .075f), new(-.26f, .16f, .07f), .045f), .02f).Carve(Bar(new(-.34f, .16f, -.075f), new(-.26f, .16f, -.07f), .045f), .02f).Carve(Ball(new(-.52f, .06f, 0), .07f), .03f)
+                    // A long snout, cheek bones that stand off it, great round eyes that look half ahead, and a lower jaw that hangs a little open.
+                    ? Sculpture.Union(.035f, Bar(new(-.38f, .075f, 0), new(-.17f, .10f, 0), .088f, .082f), Bar(new(-.17f, .085f, .028f), new(.47f, .0f, .008f), .062f, .020f), Bar(new(-.17f, .085f, -.028f), new(.47f, 0, -.008f), .062f, .020f), Bar(new(-.20f, .150f, 0), new(.10f, .085f, 0), .026f, .014f),
+                            Bar(new(-.43f, .02f, .175f), new(-.20f, .0f, .165f), .030f, .024f), Bar(new(-.20f, 0, .165f), new(.02f, .01f, .080f), .024f, .026f), Bar(new(-.43f, .02f, -.175f), new(-.20f, 0, -.165f), .030f, .024f), Bar(new(-.20f, 0, -.165f), new(.02f, .01f, -.080f), .024f, .026f), Bar(new(-.40f, .10f, .05f), new(-.43f, .02f, .175f), .034f, .028f), Bar(new(-.40f, .10f, -.05f), new(-.43f, .02f, -.175f), .034f, .028f), Bar(new(-.21f, .155f, .055f), new(-.02f, .10f, .070f), .020f, .018f), Bar(new(-.21f, .155f, -.055f), new(-.02f, .10f, -.070f), .020f, .018f))
+                        .Carve(Ball(new(-.115f, .075f, .118f), .066f), .012f).Carve(Ball(new(-.115f, .075f, -.118f), .066f), .012f).Carve(Bar(new(-.33f, .12f, .092f), new(-.26f, .13f, .088f), .036f), .012f).Carve(Bar(new(-.33f, .12f, -.092f), new(-.26f, .13f, -.088f), .036f), .012f).Carve(Bar(new(.12f, .075f, .034f), new(.19f, .060f, .030f), .015f), .006f).Carve(Bar(new(.12f, .075f, -.034f), new(.19f, .060f, -.030f), .015f), .006f).Carve(Ball(new(-.49f, .06f, 0), .05f), .02f)
+                        .Join(Sculpture.Union(.02f, Bar(new(-.43f, -.055f, .165f), new(.44f, -.085f, .012f), .030f, .017f), Bar(new(-.43f, -.055f, -.165f), new(.44f, -.085f, -.012f), .030f, .017f), Bar(new(-.43f, -.05f, .165f), new(-.40f, .02f, .165f), .026f, .016f), Bar(new(-.43f, -.05f, -.165f), new(-.40f, .02f, -.165f), .026f, .016f)), .004f)
                     : Sculpture.Union(.03f, Bar(new(-.42f, .05f, .20f), new(.44f, 0, .02f), .038f, .026f), Bar(new(-.42f, .05f, -.20f), new(.44f, 0, -.02f), .038f, .026f), Bar(new(-.42f, .05f, .20f), new(-.40f, .17f, .21f), .035f, .02f), Bar(new(-.42f, .05f, -.20f), new(-.40f, .17f, -.21f), .035f, .02f));
                 // Teeth, long and short by turns. Some are gone.
-                for (int i = 0; i < 13; i++) foreach (float s in (ReadOnlySpan<float>)[1, -1]) { if (Maker.Hash(i, (int)s + (skull ? 3 : 9)) < .2f) continue; float t = i / 12f, x = skull ? -.06f + .50f * t : -.12f + .54f * t, z = s * (skull ? .092f - .062f * t : .145f - .125f * t), y = skull ? -.035f + .005f * t : .03f, long_ = (i % 2 == 0 ? .062f : .038f) * (skull ? -1 : 1); head = head.Join(Bar(new(x, y, z), new(x - .012f, y + long_, z * 1.06f), .011f, .003f), .008f); }
+                for (int i = 0; i < 13; i++) foreach (float s in (ReadOnlySpan<float>)[1, -1]) { if (Maker.Hash(i, (int)s + (skull ? 3 : 9)) < .2f) continue; float t = i / 12f, x = skull ? -.02f + .46f * t : -.12f + .54f * t, z = s * (skull ? .080f - .062f * t : .145f - .125f * t), y = skull ? .015f - .022f * t : .03f, long_ = (i % 2 == 0 ? .062f : .038f) * (skull ? -1 : 1); head = head.Join(Bar(new(x, y, z), new(x - .012f, y + long_, z * 1.06f), .011f, .003f), .008f); }
                 return head.Rough(.006f, .05f, 2, 13);
             default:
                 // A pair of ribs that meet at the back: 1 wide and 1 high, on its two feet.
@@ -56,7 +59,7 @@ internal sealed class OldBones
                 return Sculpture.Path(rim.ToArray(), thick.ToArray(), .02f).Stretch(new(1, 1, 1.5f)).Rough(.008f, .09f, 3, 21);
         }
     }
-    private static int Cells(Kind kind) => kind switch { Kind.Skull or Kind.Jaw => 120, Kind.Coil or Kind.Joint => 60, Kind.Hoop => 96, Kind.Shell or Kind.Plate => 44, _ => 64 };
+    private static int Cells(Kind kind) => kind switch { Kind.Skull => 150, Kind.Jaw => 120, Kind.Coil or Kind.Joint => 60, Kind.Hoop => 96, Kind.Shell or Kind.Plate => 44, _ => 64 };
 
     private static ShaderMaterial Look() => Stock.Of("c03").Surface("camp_bone").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Scatter = new(.22f, .15f, .08f), ScatterDepth = .006f }, new MaterialState { Blend = MaterialBlend.Opaque });
     /// <summary>Model the kinds that lie here, one at a time.</summary>

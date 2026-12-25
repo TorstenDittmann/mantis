@@ -307,7 +307,8 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
                 Check.That(result["cascades"]!.AsArray().All(t => (bool)t!["redrawn"]!), (name, parameter, "cut fit"));
                 Check.Equal(parameter == 33, (bool)result["moving"]!);
             }
-            if (parameter is 2 or 5 or 6 or 12 or 22 or 29 or 30 or 32 or 35)
+            // Step 7 replaces a page, whose successor joins the same redraw, so step 8 has nothing left to do.
+            if (parameter is 2 or 5 or 6 or 8 or 12 or 22 or 29 or 30 or 32 or 35)
             {
                 Check.That((bool)result["reused"]!, (name, parameter, "no sun reuse"));
                 Check.That(!(bool)result["moving"]!, (name, parameter, "stale overlay"));
@@ -321,7 +322,7 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
                 Check.That(result["cascades"]!.AsArray().All(t => !(bool)t!["redrawn"]!), (name, parameter, "streaming arrival"));
                 Check.Equal(1, (int)result["indirect"]!);
             }
-            if (parameter is 7 or 8 or 9 or 21)
+            if (parameter is 7 or 9 or 21)
             {
                 var tiles = result["cascades"]!.AsArray();
                 Check.That((bool)tiles[0]!["redrawn"]! && tiles.Skip(1).All(t => !(bool)t!["redrawn"]!), (name, parameter, "edit mask"));

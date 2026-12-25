@@ -112,7 +112,8 @@ public sealed partial class ProjectGame
                 Key(Code.Up, false);
                 Tap(Code.Space);
                 break;
-            case 18: Send(Event.Of(EventKind.Quit)); break;
+            // One frame shows what the restart asked of the host.
+            case 19: Send(Event.Of(EventKind.Quit)); break;
         }
     }
 

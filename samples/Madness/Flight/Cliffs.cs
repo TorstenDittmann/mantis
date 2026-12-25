@@ -32,7 +32,8 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
         /// <summary>The beds are not level: they rise and fold along the wall.</summary>
         public float Fold(float s) => s * .055f + 26 * Aloft.Noise(s / 520, 4, Seed) + 5 * Aloft.Noise(s / 90, 8, Seed);
     }
-    private sealed class Piece { public required Batch[] Steps; public required Batch Shade; public Vector3 Low, High; }
+    private sealed class Piece { public required Batch[] Steps; public required Batch Shade; public Vector3 Low, High, Into; }
+    private const float Near = 2300, Gone = 3200;
     private Piece[]? _pieces;
 
     // ---- The line of a wall
@@ -156,11 +157,14 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
             foreach (var net in Build(wall, from, from + Long, cell)) { if (net is not { } ready) { yield return null; continue; } if (ready.Order.Length > 0) steps.Add(new Batch(new Mesh(ready.Points, ready.Order) { Shading = look }, [new(Matrix4x4.CreateTranslation(gap), Vector4.One)]) { Passes = RenderPass.Color, Id = "cliffs" }); } yield return null;
         }
         if (steps.Count == 0) yield break; var shade = new Batch(steps[^1].Mesh, steps[^1].Instances) { Passes = RenderPass.Shadow, Id = "cliff shadow" };
-        var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } yield return new Piece { Steps = [.. steps], Shade = shade, Low = low, High = high };
+        var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } foreach (var step in steps) step.Mesh.Drawn(); yield return new Piece { Steps = [.. steps], Shade = shade, Low = low, High = high, Into = Inward(wall, from + Long / 2) };
     }
+    private static Vector3 Inward(Wall wall, float s) { var way = wall.Along(MathF.Min(s, wall.Long)).Out; return new(-way.X, 0, -way.Y); }
     internal static ShaderMaterial Look() => Stock.Core.Surface("flight_cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("cliff", Matter.Pictures("slate").Facts).With("bank", Matter.Pictures("glacier").Facts);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        _pieces ??= Raise(); foreach (var p in _pieces) { var eye = sight.Eye - gap; float d = Vector3.Distance(Vector3.Clamp(eye, p.Low, p.High), eye); int step = p.Steps.Length == 3 ? d < 260 ? 0 : d < 800 ? 1 : 2 : d < 1700 ? 0 : 1; scene.Batches.Add(p.Steps[Math.Min(step, p.Steps.Length - 1)]); scene.Batches.Add(p.Shade); }
+        _pieces ??= Raise(); foreach (var p in _pieces) { var eye = sight.Eye - gap; float d = Vector3.Distance(Vector3.Clamp(eye, p.Low, p.High), eye); int step = p.Steps.Length == 3 ? d < 260 ? 0 : d < 800 ? 1 : 2 : d < 1700 ? 0 : 1; var rock = p.Steps[Math.Min(step, p.Steps.Length - 1)]; if (d < Near) { scene.Batches.Add(rock); scene.Batches.Add(p.Shade); continue; }
+            // From the city one would see where the ledges end on the bare slope, like a tree of discs. Far away the wall draws back into the mountain.
+            if (d > Gone) continue; Instance[] at = [new(Matrix4x4.CreateTranslation(gap + p.Into * (320 * Range.Smooth(Near, Gone, d))), Vector4.One)]; scene.Batches.Add(new(rock.Mesh, at) { Passes = rock.Passes, Id = rock.Id }); scene.Batches.Add(new(p.Shade.Mesh, at) { Passes = p.Shade.Passes, Id = p.Shade.Id }); }
     }
 }

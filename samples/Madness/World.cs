@@ -39,6 +39,8 @@ internal readonly record struct Air()
     public float Lid { get; init; }
     /// <summary>How thin the air is: 0 at the sea, 1 at seven thousand metres, where the sky turns nearly black overhead and shadows are deep.</summary>
     public float Thin { get; init; }
+    /// <summary>How clean the air is: 0 far things are pale as ever, 1 a mountain ten miles away is as dark as one that is near.</summary>
+    public float Clean { get; init; }
     /// <summary>How low <see cref="Mist"/> lies: 0 it reaches higher than one can see, 1 it is a few metres of smoke on the sea or the ground.</summary>
     public float Low { get; init; }
     /// <summary>Degrees Celsius.</summary>
@@ -52,7 +54,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Low = L(a.Low, b.Low), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Low = L(a.Low, b.Low), Clean = L(a.Clean, b.Clean), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }
@@ -166,7 +168,10 @@ internal sealed class World
 
     /// <summary>The wall of snow that runs over the land, see <see cref="Gale.Strike"/>.</summary>
     public Squall? Squall { get; set; }
-    /// <summary>The weather that is on its way, or the one that is here.</summary>
+    /// <summary>
+    /// The weather that is on its way, or the one that is here. Whoever changes a part of the weather, or keeps it for later, starts from this and not from
+    /// <see cref="Air"/>. In the middle of a change <see cref="Air"/> is something between two weathers, and that would then stay for ever.
+    /// </summary>
     public Air Coming => _since < _length ? _to : Air;
     /// <summary>Let the weather change to another one within some seconds.</summary>
     public void Blow(Air to, float seconds) { (_from, _to, _since, _length) = (Air, to, 0, (int)(seconds * 60)); if (_length == 0) Air = to; }

@@ -39,11 +39,11 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         Hang(world, stage switch { 0 => new(0, 14, 16), 1 => new(0, 4, 0), 2 => new(0, 30, 20), _ => new(0, 12, 0) }, 0, stage == 1 ? 1.1 : stage == 3 ? 1 : 0); _wings.Clear(); for (int i = 0; i < many; i++) _wings.Add(new() { Point = i + 1, At = world.Hero.Eye - O + new Vector3((i - 1.5f) * 3, 0, 4), Before = world.Hero.Eye - O });
         switch (stage)
         {
-            case 0: world.Aim("They come down on the city. Sing, and the others close the star"); break;
-            case 1: for (int i = 0; i < 52; i++) _slabs.Add(new() { At = new((Chance() - .5f) * 24, 16 + i * 5.4f, (Chance() - .5f) * 24), Size = new(4 + Chance() * 5, 2 + Chance() * 3, 4 + Chance() * 5), Fall = 3 + Chance() * 4 }); world.Aim("The new land sinks, and takes them with it. Up, out of the water", O + new Vector3(0, Top, 0)); break;
-            case 2: world.Aim("Others come out of the sky. A shot goes through them, unless they strike"); break;
-            case 3: _winged.Add(new() { At = new(0, 34, -14), Before = new(0, 34, -14), Now = Flight.Flee, Solid = 9999 }); world.Aim("It flees to the stars. After it"); break;
-            case 4: Dusk(world); break;
+            case 0: world.Aim("They come down on the city. Sing, and the others close the star"); world.Play("danger", .5f); break;
+            case 1: for (int i = 0; i < 52; i++) _slabs.Add(new() { At = new((Chance() - .5f) * 24, 16 + i * 5.4f, (Chance() - .5f) * 24), Size = new(4 + Chance() * 5, 2 + Chance() * 3, 4 + Chance() * 5), Fall = 3 + Chance() * 4 }); world.Aim("The new land sinks, and takes them with it. Up, out of the water", O + new Vector3(0, Top, 0)); world.Play("danger", .7f); break;
+            case 2: world.Aim("Others come out of the sky. A shot goes through them, unless they strike"); world.Play("danger", .9f); break;
+            case 3: _winged.Add(new() { At = new(0, 34, -14), Before = new(0, 34, -14), Now = Flight.Flee, Solid = 9999 }); world.Aim("It flees to the stars. After it"); world.Play("awe", 1); break;
+            case 4: world.Play("", 0); Dusk(world); break;
         }
     }
 

@@ -31,6 +31,7 @@ internal static class Lines06
         Offers = Of("c06.offers", ("danforth", "[whispering] It's holding something out.")),
         Waited = Of("c06.waited", ("danforth", "It was holding a tin."), ("ropes", "[hoarse] I thought it had you, sir."), ("dyer", "So did I."), ("danforth", "[shaking] It was only holding a tin."), ("dyer", "Nobody hears of this. Nobody.")),
         Killed = Of("c06.killed", ("dyer", "[fighting for breath] Is it dead?"), ("danforth", "It was holding a tin."), ("danforth", "[shaking] It was only holding a tin."), ("dyer", "Nobody hears of this. Nobody.")),
+        Row = Of("c06.row", ("danforth", "[quietly] That wasn't there this morning."), ("danforth", "One for each of them."), ("danforth", "And it had one left.")),
         World = Of("c06.world", ("mctighe", "Arkham's asking, sir. So is Boston."), ("mctighe", "What do I send?")),
         Told = Of("c06.told", ("dyer", "[dictating] Frightful wind. Eleven dead. Gedney missing."), ("mctighe", "And the rest of it?"), ("dyer", "Every word of that is true.")) with
         { Or = ("graves.honest", Of("c06.honest", ("dyer", "[dictating] They were not killed by the wind."), ("mctighe", "[after a silence] They'll say the cold got to you, sir."), ("dyer", "Send it."))) };

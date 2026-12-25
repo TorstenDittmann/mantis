@@ -35,7 +35,7 @@ internal static class Lamps
     }
 
     // How bright a lamp makes a place, without what stands between them.
-    private static float Falls(in LocalLight light, Vector3 at)
+    internal static float Falls(in LocalLight light, Vector3 at)
     {
         var to = at - light.Position; float far = to.Length(); if (light.Range > 0 && far >= light.Range) return 0; float edge = light.Range > 0 ? 1 - MathF.Pow(far / light.Range, 4) : 1;
         float bright = Vector3.Dot(light.Intensity, new(.3f, .6f, .1f)) * edge * edge / MathF.Pow(MathF.Max(far, .3f), light.Falloff); if (!light.IsSpot) return bright;

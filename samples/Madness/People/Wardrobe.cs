@@ -43,10 +43,10 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
 
     private static readonly Dictionary<string, Outfit> All = new()
     {
-        ["dyer"] = new("dyer", Olive, Oat) { Head = "cap", Glass = "up", Beard = Beard.Short, Hair = new(.10f, .085f, .07f), Grey = .7f, Eyes = "grey" },
+        ["dyer"] = new("dyer", new(.088f, .055f, .034f), Oat) { Head = "cap", Glass = "up", Beard = Beard.Short, Hair = new(.10f, .085f, .07f), Grey = .7f, Eyes = "grey" },
         ["danforth"] = new("danforth", Umber, Ochre) { Head = "cap", Glass = null, Beard = Beard.Stubble, Hair = new(.030f, .018f, .012f), Eyes = "blue", Tall = .985f, Gloves = true, Worn = .35f, Pelt = new(.070f, .044f, .028f), Dark = .45f },
-        // The same man on foot in the city and below it: his hood is up, and he carries what they need.
-        ["danforth-pack"] = new("danforth", Umber, Ochre) { Head = "hood", Glass = null, Beard = Beard.Stubble, Hair = new(.030f, .018f, .012f), Eyes = "blue", Tall = .985f, Worn = .8f, Pelt = new(.055f, .034f, .021f), Dark = .75f, Legs = new(.030f, .029f, .031f), Pack = (new(.037f, .027f, .018f), new(.052f, .020f, .017f)) },
+        // The same man on foot in the city and below it: his hood is up, and he carries what they need. Reddish, because the thing in chapter 13 shines green and makes plain brown yellow.
+        ["danforth-pack"] = new("danforth", new(.040f, .0185f, .011f), Ochre) { Head = "hood", Glass = null, Beard = Beard.Stubble, Hair = new(.030f, .018f, .012f), Eyes = "blue", Tall = .985f, Worn = .8f, Pelt = new(.055f, .034f, .021f), Dark = .75f, Legs = new(.030f, .029f, .031f), Pack = (new(.034f, .018f, .011f), new(.052f, .020f, .017f)) },
         ["lake"] = new("lake", Rust, Coal) { Head = "hood", Glass = null, Beard = Beard.Full, Hair = new(.085f, .036f, .017f), Grey = .25f, Tall = 1.03f, Pelt = new(.045f, .030f, .022f) },
         // The same man in the tent: hood off, and no snow.
         ["lake-table"] = new("lake", Rust, Oat) { Head = "table", Glass = null, Eyes = "lake", Beard = Beard.Full, Hair = new(.040f, .017f, .009f), Grey = .16f, Tall = 1.03f, Pelt = new(.045f, .030f, .022f) },
@@ -136,7 +136,9 @@ internal static class Wardrobe
     public static SkinnedModel Below(string id)
     {
         if (Kept(Heads, (id, Self)) is { } known) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
-        var man = Outfit.Of(id); var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int _ in Fur(man, 1, furs)) { } foreach (var part in (SkinPart[])[With(Cloth(man, 0), Dress(man)), .. furs.Select(f => With(f, Pelt(man)))])
+        // His own torch is an arm's length away and would make brown cloth glow, so he sees himself darker than others see him.
+        var own = Outfit.Of(id); own = own with { Coat = own.Coat * .45f, Legs = own.Legs * .45f, Wool = own.Wool * .45f, Dark = MathF.Max(own.Dark, .6f) };
+        var man = Outfit.Of(id); var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int _ in Fur(man, 1, furs)) { } foreach (var part in (SkinPart[])[With(Cloth(man, 0), Dress(own)), .. furs.Select(f => With(f, Pelt(man)))])
         {
             // Cut straight across the chest, so that the edge is one line, and leave out the arms.
             bool[] arm = [.. part.Influences.Select(w => gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var made = new List<Vertex>(part.Mesh.Vertices); var weigh = new List<SkinWeights>(part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))); var keep = new List<uint>(); var all = part.Mesh.Indices!;

@@ -49,6 +49,7 @@ Keep one `LiveReflection` object for each place and add it again every frame. Th
 - `size` is 32, 64, 128 (default) or 256 pixels along each edge of a face. One pixel of a 128 face covers about 0.7 degrees, or 6 cm at a distance of 5 m.
 - `Intensity` multiplies its light.
 - `Layers` chooses which batches it shows. Leave out what surrounds the center, such as a closed car, by giving that batch another `Batch.Layers` bit.
+- `LodError` (1 to 64) multiplies `Scene.LodPixelError` for the picture. Water with waves can show distant trees from a coarser level. With 4, a wood costs a fraction of its triangles.
 
 A scene accepts up to `LiveReflection.Limit` (4). Earlier ones take precedence where they overlap. They require `Scene.Lighting` and `Scene.Environment`.
 

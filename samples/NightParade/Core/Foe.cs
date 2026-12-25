@@ -1,0 +1,68 @@
+using System.Numerics;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>A capsule of a body: the picture, the blade and the blows all use the same ones.</summary>
+internal readonly record struct Bone(Vector3 A, Vector3 B, float Radius);
+
+/// <summary>Anything that one can fight. Its bones are what the blade cuts and what hits the hunter.</summary>
+internal abstract class Foe(int bones)
+{
+    public readonly Bone[] Body = new Bone[bones], Before = new Bone[bones];
+    /// <summary>What each part has suffered.</summary>
+    public readonly float[] Hurt = new float[bones];
+    public Vector3 Feet, Ahead = new(0, 0, 1);
+    public float Health;
+
+    /// <summary>It is in the world and can be met.</summary>
+    public abstract bool Here { get; }
+    /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
+    public virtual bool Open => false;
+    /// <summary>There is bone right under the skin, so a blade sticks in it for a moment.</summary>
+    public virtual bool Hard(int part) => false;
+    /// <summary>There is no blood in it: paper, wood, bones. What flies from a cut is drawn by the foe itself, see <see cref="Blade.Landed.Dry"/>.</summary>
+    public virtual bool Dry => false;
+    /// <summary>It wants to fight. Dog, music and the blade's rest position follow this.</summary>
+    public virtual bool Hostile => Here;
+    public virtual Vector3 Head => Body[0].B;
+    public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
+    /// <summary>How much harder its blows are than their table says.</summary>
+    public virtual float Force => 1;
+
+    /// <summary>One tick: keep Body in Before, decide, move, set Body.</summary>
+    public abstract void Tick();
+    /// <summary>After everybody has moved: does it touch the hunter?</summary>
+    public virtual void Touch() { }
+    /// <summary>A part is hurt. How is "blade", "stab", "arrow", "fire", "fall" or a name of your own. Returns what it cost.</summary>
+    public abstract float Wound(int part, float force, Vector3 at, string how);
+    /// <summary>A paper with a name on it has reached it.</summary>
+    public virtual void Named(bool right) { }
+    /// <summary>The dog jumps at it. True if it has a hold.</summary>
+    public virtual bool Bite() => false;
+    /// <summary>The dog still has a hold, and what its teeth do meanwhile.</summary>
+    public virtual bool Bitten => false;
+    public virtual void Gnaw() { }
+    /// <summary>The dog can get at it.</summary>
+    public virtual bool Reachable => Here;
+    /// <summary>A stab while it holds the hunter. True when it lets go.</summary>
+    public virtual void Stabbed(int count) { }
+    public virtual void Draw(Canvas canvas) { }
+
+    /// <summary>What a blade touches first between two moments, or null.</summary>
+    public (int Part, Vector3 At)? Cut(Vector3 hilt0, Vector3 tip0, Vector3 hilt1, Vector3 tip1)
+    {
+        for (int k = 1; k <= 5; k++)
+        {
+            Vector3 a = Mix(hilt0, hilt1, k / 5f), b = Mix(tip0, tip1, k / 5f);
+            float best = .04f; int which = -1; float along = 0;
+            for (int i = 0; i < Body.Length; i++)
+            {
+                var (s, _, d) = Closest(a, b, Body[i].A, Body[i].B);
+                if (d - Body[i].Radius < best) (best, which, along) = (d - Body[i].Radius, i, s);
+            }
+            if (which >= 0) return (which, Mix(a, b, along));
+        }
+        return null;
+    }
+}

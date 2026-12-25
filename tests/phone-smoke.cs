@@ -22,7 +22,9 @@ return await Check.Run(() =>
     {
         var result = Command.Run("xvfb-run", ["-a", "-s", "-screen 0 1280x1024x24", Environment.ProcessPath!, .. args], environment: new Dictionary<string, string>
         {
-            ["MANTIS_PHONE_INNER"] = "1", ["MANTIS_AUDIO_DRIVER"] = "dummy", ["MANTIS_VIDEO_DRIVER"] = "x11"
+            ["MANTIS_PHONE_INNER"] = "1", ["MANTIS_AUDIO_DRIVER"] = "dummy", ["MANTIS_VIDEO_DRIVER"] = "x11",
+            // The graphics card refuses what an iPhone could not draw.
+            ["MANTIS_GPU_LIMITS"] = "iphone"
         }, timeout: TimeSpan.FromMinutes(3));
         Console.Write(result.Output);
         Check.That(result.Code == 0, (result.Output, result.Error));

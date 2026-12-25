@@ -15,17 +15,72 @@ internal sealed class Shed(string id, Vector3 feet, float yaw = 0) : Being(id, f
     private static int Seed(string id) { int h = 7; foreach (char c in id) h = (h * 31 + c) % 9973; return h; }
     private readonly ShedMotion _motion = new(Seed(id));
 
+    // ---- Walls. In a fight one of them at a time goes up a wall, crawls along it until it is over the player, turns its head down and jumps.
+    private enum Climb { None, Goes, Up, Along, Aims, Leaps, Falls }
+    private Climb _climb; private Slope? _slope; private float _up, _across, _out, _heading; private int _clock, _rest = 70; private Vector3 _from, _to; private bool _hit; private Func<Vector3, Matrix4x4>? _fold; private float _tilt, _tiltWas;
+    /// <summary>It hangs on a wall or is on its way down from one.</summary>
+    public bool Aloft => _climb >= Climb.Up;
+    /// <summary>It is on the stone, where one can shoot it down.</summary>
+    public bool Hangs => _climb is Climb.Up or Climb.Along or Climb.Aims;
+    private const int Aim = 40, Jump = 30, Drop = 24;
+
+    protected override void Hunt(World world)
+    {
+        if (Aloft) return; if (_climb == Climb.Goes) { base.Hunt(world); if (!Foe || Dead) return; float left = Exact.Length((_slope!.Foot - Feet) with { Y = 0 }); if (left < .85f) Mount(world); else if (!Fight.Sent) (_climb, _rest) = (Climb.None, 200); return; }
+        base.Hunt(world); if (--_rest > 0 || !Foe || Dead || !Fight.Idle) return; _rest = 45; float far = Exact.Length(world.Hero.Feet - Feet); if (far is < 2.5f or > 13 || world.Beings.Any(b => b is Shed { _climb: not Climb.None } other && other != this)) return;
+        if (Slope.Near(world, Feet, 4.5f) is not { } slope || Exact.Length((slope.Foot - world.Hero.Feet) with { Y = 0 }) is < 1.2f or > 9) return; (_slope, _climb) = (slope, Climb.Goes); Fight.Send(world, [slope.Foot - Exact.Scale(slope.In, .5f)], 3.2f);
+    }
+    /// <summary>Puts it on the wall, as if it had climbed up there before anybody came.</summary>
+    /// <returns>False where there is no wall that it can hold on to.</returns>
+    public bool Perch(World world, float far = 6) { if (Slope.Near(world, Feet, far) is not { } slope) return false; _slope = slope; Mount(world); (_up, _climb) = (slope.High * .9f, Climb.Along); Feet = slope.At(_up, 0); return true; }
+    private void Mount(World world) { var slope = _slope!; _climb = Climb.Up; _clock = 0; _up = Exact.Dot(Feet - slope.Foot, slope.In); _across = Exact.Dot(Feet - slope.Foot, slope.Across); _out = 0; _heading = Yaw; world.Say("scrape", Feet, Vector3.UnitY, .7f, Id); }
+    private void Crawl(World world)
+    {
+        var slope = _slope; if (slope == null) return; _clock++; _tiltWas = _tilt; var hero = world.Hero.Feet; float dt = World.Dt;
+        if (Hangs)
+        {
+            float want = Math.Clamp(Exact.Dot(hero - slope.Foot, slope.Across), -3.5f, 3.5f), side = want - _across, along = 0, up = 0; Vector3 way = slope.In; bool over = MathF.Abs(side) < .5f;
+            if (Dead) { Fall(world); return; }
+            if (_climb == Climb.Up) { up = 1.35f; if (_up >= slope.High || _clock > 240 || _up > .6f && slope.Stone(world, _up + .45f, _across) is null or > .42f or < -.42f) (_climb, _clock) = (Climb.Along, 0); }
+            else if (_climb == Climb.Along)
+            {
+                if (!Foe) { _clock = 0; over = true; way = Doing == "call" ? -slope.In : way; } if (!over) { along = MathF.Sign(side) * 1.25f; way = Exact.Scale(slope.Across, MathF.Sign(side)); if (slope.Stone(world, _up, _across + MathF.Sign(side) * .5f) is null or > .42f or < -.42f) { along = 0; over = true; } }
+                float far = Exact.Length((hero - Feet) with { Y = 0 }); if (Foe && (over && _clock > 50 && far < 6.5f && world.Level.Sees(Feet + Exact.Scale(slope.Out, .5f), world.Hero.Eye) && world.Fray.Ask(Fight) || _clock > 60 * 5)) { (_climb, _clock) = (Climb.Aims, 0); world.Say("windup", Head, default, 1, Id, "leap"); }
+            }
+            else { way = -slope.In; if (_clock >= Aim) { Leap(world, hero); return; } }
+            _up = MathF.Max(_up + up * dt, -.8f); _across += along * dt; if (_up > .3f && slope.Stone(world, _up, _across) is { } stone) _out += (Math.Clamp(stone, -.4f, .4f) - _out) * .12f;
+            _heading += (float)Math.Round(Fray.Turns(_heading, way) * (_climb == Climb.Aims ? .14 : .10), 5); var at = _up > 0 ? slope.At(_up, _across) + Exact.Scale(slope.Out, _out) : slope.Flat(_up, _across); Step(at, MathF.Abs(along) + up); if ((_clock & 31) == 0 && Speed > 0) world.Say("scrape", at, slope.Out, .5f, Id); return;
+        }
+        if (_climb is not (Climb.Leaps or Climb.Falls)) return; int all = _climb == Climb.Leaps ? Jump : Drop; float u = MathF.Min(1, _clock / (float)all); _tilt = MathF.Max(0, 1 - u * 1.4f); var now = Exact.Lerp(_from, _to, u); now.Y = _from.Y + (_to.Y - _from.Y) * u * u + (_climb == Climb.Leaps ? .8f * u * (1 - u) : 0); Step(now, 5);
+        if (_climb == Climb.Leaps && !_hit && u > .5f && Exact.Length((hero - now) with { Y = 0 }) < 1.1f && MathF.Abs(hero.Y - now.Y) < 1.6f) Strike(world);
+        if (u < 1) return; Feet = world.Level.Floor(_to, 1, 3); world.Say("land", Feet, Vector3.UnitY, .8f, Id, "stone"); if (!Dead) world.Fray.Done(Fight, 1.1f); (_climb, _slope, _rest, _tilt, _tiltWas) = (Climb.None, null, 420, 0, 0);
+    }
+    private void Strike(World world)
+    {
+        _hit = true; var way = world.Hero.Feet - _from; way.Y = 0; if (world.Arms.Slips) { world.Say("whiff", world.Hero.Eye, way, 1, Id, "leap"); return; } int guard = world.Arms.Guards(world, Head); if (guard > 0) world.Say("parry", world.Hero.Eye + Exact.Scale(world.Hero.Forward, .5f), way, guard, Id); world.Wound((guard > 0 ? .03f : .13f) * world.Fray.Harm, Head, guard > 0 ? 1 : 3); if (guard == 0) world.Fray.Breathe(1.3f * world.Fray.Patience);
+    }
+    // From here on it is in the world of everybody else again, and turned by as much as the wall was.
+    private void Off(Climb what, Vector3 to) { _motion.Shift(Feet - Flat); (_from, _to, _climb, _clock, _hit, _tilt, _tiltWas) = (Feet, to, what, 0, false, 1, 1); }
+    private Vector3 Flat => _slope!.Flat(_up, _across) + new Vector3(0, _up > .3f ? _out : 0, 0);
+    private void Leap(World world, Vector3 hero) { var way = (hero - Feet) with { Y = 0 }; float far = Exact.Length(way); var to = Feet + Exact.Scale(way, MathF.Min(6.5f, far) / MathF.Max(.1f, far)); to.Y = hero.Y; Off(Climb.Leaps, world.Level.Floor(to, 1, 3)); Yaw = _heading; world.Say("claw", Head, way, .5f, Id, "leap"); }
+    private void Fall(World world) { var to = _slope!.Foot + Exact.Scale(_slope.Across, _across) - Exact.Scale(_slope.In, 1.0f); Off(Climb.Falls, world.Level.Floor(to, 1, 3)); Yaw = _heading; world.Fray.Done(Fight, .6f); world.Say("falls", Feet, Vector3.UnitY, 1, Id); }
+
     public override void Tick(World world)
     {
-        base.Tick(world); bool fights = Foe && !Dead; string phase = fights ? Fight.Phase : "none";
-        _motion.Tick(new(Feet, Yaw, Dead ? "dead" : fights ? Fight.Move : Doing, Since, phase, fights ? Fight.Share : 0, phase != "none" ? Fight.Reach : world.Hero.Eye, world.Hero.Eye, Burning > 0, Shone(world)), at => world.Level.Floor(at, .6f, 1));
+        base.Tick(world); Crawl(world); bool fights = Foe && !Dead; string phase = fights ? Fight.Phase : "none", move = Dead ? "dead" : fights ? Fight.Move : Doing ?? ""; float share = fights ? Fight.Share : 0; var look = world.Hero.Eye; var at = Feet; var slope = _slope; Func<Vector3, Vector3> floor = p => world.Level.Floor(p, .6f, 1);
+        if (Aloft && slope != null)
+        {
+            if (_climb is Climb.Leaps or Climb.Falls) { float high = Feet.Y; floor = p => p with { Y = high }; if (!Dead) (move, phase, share) = ("leap", "strike", MathF.Min(1, _clock / (float)Jump)); if (_climb == Climb.Leaps) Look(_to - Feet, .2); }
+            else { at = Flat; float high = at.Y; floor = p => p with { Y = high }; Matrix4x4.Invert(slope.Turn(slope.Foot, 1), out var back); look = Vector3.Transform(look, back); (move, phase, share) = _climb == Climb.Aims ? ("leap", "windup", _clock / (float)Aim) : (!Foe && Doing == "call" ? "call" : "stalk", "none", 0); }
+        }
+        _motion.Tick(new(at, Hangs ? _heading : Yaw, move == "" ? null : move, Since, phase, share, phase != "none" && !Aloft ? Fight.Reach : look, look, Burning > 0, Shone(world)), floor);
     }
     // Whether the beam of the player's torch lies on it.
     private bool Shone(World world) { var to = Feet + new Vector3(0, .3f, 0) - world.Hero.Eye; float far = Exact.Length(to); return world.Hero.Lit && far < 13 && Vector3.Dot(to, world.Hero.Forward) > far * .93f; }
-    public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Jolt(Exact.Length(hit.Way) > 0 ? hit.Way : Vector3.UnitY); return felt; }
+    public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); if (Hangs && _up > .3f && (Dead || hit.Kind != "burn" && felt > .02f)) Fall(world); _motion.Jolt(Exact.Length(hit.Way) > 0 ? hit.Way : Vector3.UnitY); return felt; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Vector3.Distance(sight.Eye, Feet) > 90) return; if (_motion.Draw(scene, Id, sight.Seconds, sight.Blend, MathF.Max(0, 1 - Vector3.Distance(sight.Eye, Feet) / 14) > 0) is { } light) sight.Lights.Add(light); if (!Dead && Vector3.Distance(sight.Eye, Feet) < 12) sight.Lights.Add(_motion.Edge(sight.Eye));
+        if (Vector3.Distance(sight.Eye, Feet) > 90) return; if (_slope is not { } slope || !Aloft) _fold = null; else if (Hangs) _fold = slope.Fold; else { var turned = slope.Turn(At(sight.Blend), float.Lerp(_tiltWas, _tilt, sight.Blend)); _fold = _ => turned; } _motion.Fold = _fold; _motion.Eye = sight.Eye; if (_motion.Draw(scene, Id, sight.Seconds, sight.Blend, MathF.Max(0, 1 - Vector3.Distance(sight.Eye, Feet) / 14) > 0) is { } light) sight.Lights.Add(light); if (!Dead && Vector3.Distance(sight.Eye, Feet) < 12) sight.Lights.Add(_motion.Edge(sight.Eye, Hangs && _slope is { } wall ? wall.Up * .6f + wall.Out * .7f : null));
     }
 }
 
@@ -38,6 +93,17 @@ internal sealed class ShedMotion(int seed)
     private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) }; private readonly Vector3[] _spine = new Vector3[Links]; private readonly Vector3[] _hand = new Vector3[2], _from = new Vector3[2], _to = new Vector3[2]; private readonly float[] _swing = [1, 1];
     private Shape _was, _is; private bool _started; private Vector3 _speed, _jolt, _look; private float _open, _lidWas, _rise, _wide = 1, _hop, _pain, _dead, _burn, _grip = 1; private int _tick = seed * 77; private readonly float _own = seed * .37f % 1;
     private static float Soft(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+    /// <summary>Where a point of its flat world lies in the picture, while it is on a wall or falls from one.</summary>
+    public Func<Vector3, Matrix4x4>? Fold { get => _flesh.Fold; set => _flesh.Fold = value; }
+    /// <summary>Where the player's eye really is.</summary>
+    public Vector3 Eye { get; set; }
+    private Vector3 Seen(Vector3 at) => Fold is { } fold ? Vector3.Transform(at, fold(at)) : at;
+    /// <summary>Moves everything that it remembers.</summary>
+    public void Shift(Vector3 by)
+    {
+        for (int i = 0; i < Links; i++) _spine[i] += by; for (int s = 0; s < 2; s++) { _hand[s] += by; _from[s] += by; _to[s] += by; } _look += by; _was = Moved(_was); _is = Moved(_is);
+        Shape Moved(Shape a) { a.A += by; a.B += by; a.C += by; a.D += by; a.E += by; a.HandL += by; a.HandR += by; a.Crown += by; return a; }
+    }
     public void Jolt(Vector3 way) { _jolt += Vector3.Normalize(way) * .16f; _pain = 1; }
 
     public void Tick(in ShedIntent it, Func<Vector3, Vector3> floor)
@@ -75,7 +141,7 @@ internal sealed class ShedMotion(int seed)
     {
         Vector3 L(Vector3 a, Vector3 b) => Vector3.Lerp(a, b, blend); float F(float a, float b) => a + (b - a) * blend; float turn = _is.Turn - _was.Turn; turn = _was.Turn + (turn - MathF.Round(turn / MathF.Tau) * MathF.Tau) * blend; var (sin, cos) = MathF.SinCos(turn); Vector3 ahead = new(sin, 0, -cos), right = new(cos, 0, sin);
         Vector3 a = L(_was.A, _is.A), b = L(_was.B, _is.B), c = L(_was.C, _is.C), d = L(_was.D, _is.D), e = L(_was.E, _is.E), crown = L(_was.Crown, _is.Crown); float r = F(_was.Wide, _is.Wide), rise = F(_was.Rise, _is.Rise), dead = F(_was.Sink, _is.Sink), grip = F(_was.Grip, _is.Grip);
-        _flesh.Flow = seconds * .45f + _own * 7; _flesh.Look = new(.38f * (1 - dead), .9f * (1 - .93f * dead)); _flesh.Pain = new(Math.Clamp(_pain, 0, 1) * (1 - dead), 0); _flesh.Gaze = new(_look, .9f); _flesh.Slip = c; _flesh.Begin();
+        _flesh.Flow = seconds * .45f + _own * 7; _flesh.Look = new(.38f * (1 - dead), .9f * (1 - .93f * dead)); _flesh.Pain = new(Math.Clamp(_pain, 0, 1) * (1 - dead), 0); _flesh.Gaze = new(Fold == null ? _look : Eye, .9f); _flesh.Slip = Seen(c); _flesh.Begin();
         // The lump is round pieces that grow into each other. No tube is ever seen from its open end.
         const float Bubble = .25f; void Round(Vector3 at, Vector3 way, float wide, float half, float bubbles) { way = Vector3.Normalize(way); _flesh.Limb(new(at - way * half * .18f, way, default, half * 1.18f, wide, wide), true, bubbles); _flesh.Limb(new(at + way * half * .18f, -way, default, half * 1.18f, wide, wide), true, bubbles); }
         Vector3 way; Round(a + ahead * r * .15f, ahead - new Vector3(0, .9f, 0), r * .88f, r * 1.0f, Bubble * .55f); Round((b + c) * .5f, b - c, r * 1.04f, r * 1.45f, Bubble * 1.1f); Round(d, c - d, r * .80f, r * 1.25f, Bubble); Round(e, d - e, r * .48f, r * .95f, Bubble * .8f);
@@ -108,13 +174,13 @@ internal sealed class ShedMotion(int seed)
 var end = root + (out_ + new Vector3(0, .12f - .34f * curl, 0)) * length; _flesh.Limb(ShoggothFlesh.Arc(root, Vector3.Normalize(out_ + new Vector3(0, .55f, 0)), end, .0175f, .010f, out _), true, .026f);
             }
         }
-        _flesh.Draw(scene, id); Matrix4x4 Lump(Vector3 at, float wide, float high) => Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateTranslation(at);
+        _flesh.Draw(scene, id); Matrix4x4 Lump(Vector3 at, float wide, float high) => Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateTranslation(Seen(at));
         scene.Batches.Add(new(Shade, [new(Lump(a, r * .95f, r * .9f), Vector4.One), new(Lump((b + c) * .5f, r, r * .9f), Vector4.One), new(Lump(d, r * .75f, r * .7f), Vector4.One)]) { Passes = RenderPass.Shadow, Id = id + "-shade" });
-        return dead > .8f ? null : LocalLight.Point(a + ahead * .3f + new Vector3(0, .25f, 0), new Vector3(.25f, .8f, .22f) * .34f * (1 - dead) * (.8f + .2f * MathF.Sin(seconds * 3 + _own * 8)), 3) with { Specular = .4f };
+        return dead > .8f ? null : LocalLight.Point(Seen(a + ahead * .3f + new Vector3(0, .25f, 0)), new Vector3(.25f, .8f, .22f) * .34f * (1 - dead) * (.8f + .2f * MathF.Sin(seconds * 3 + _own * 8)), 3) with { Specular = .4f };
     }
     /// <summary>A little light from behind it, seen from the player, that lies on the wet rim of its back and on nothing else that one would notice.</summary>
-    public LocalLight Edge(Vector3 eye) { var away = _is.B - eye; away.Y = 0; away = Vector3.Normalize(away); return LocalLight.Point(_is.B + away * .75f + new Vector3(0, .75f, 0), new Vector3(.42f, .62f, .50f) * .55f, 1.9f) with { Specular = 2.2f, Scatter = 0 }; }
-    private static readonly Mesh Shade = Ball();
+    public LocalLight Edge(Vector3 eye, Vector3? over = null) { var back = Seen(_is.B); var away = back - eye; away.Y = 0; away = Vector3.Normalize(away); return LocalLight.Point(back + (over ?? away * .75f + new Vector3(0, .75f, 0)), new Vector3(.42f, .62f, .50f) * .55f, 1.9f) with { Specular = 2.2f, Scatter = 0 }; }
+    internal static readonly Mesh Shade = Ball();
     private static Mesh Ball() { const int n = 10, m = 6; var v = new Vertex[(n + 1) * (m + 1)]; var o = new List<uint>(); for (int j = 0; j <= m; j++) for (int i = 0; i <= n; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / n); var (b, a) = MathF.SinCos(j * MathF.PI / m); var p = new Vector3(b * c, a, b * s); v[j * (n + 1) + i] = new(p, p, Vector4.One, default); if (i < n && j < m) { uint k = (uint)(j * (n + 1) + i); o.AddRange([k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1]); } } return new(v, [.. o]) { Material = new PbrMaterial(Vector4.One, 0, 1) }; }
 
     [ModuleInitializer]
