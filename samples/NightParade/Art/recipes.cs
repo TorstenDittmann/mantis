@@ -45,18 +45,22 @@ void Make(string made, string tool)
 {
     string file = Path.Combine(here, made), stamp = file + ".stamp", now = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. Sources(Path.Combine(here, tool)).SelectMany(File.ReadAllBytes)])); if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp) == now) return;
     // What a tool made once is kept in MANTIS_FOUNDRY_CACHE, so that a fresh clone does not make it again.
-    string? store = Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") is { Length: > 0 } dir ? Path.Combine(dir, "made", $"{tool.Replace('/', '-')}-{now[..16]}") : null, folder = Path.Combine(here, Path.GetDirectoryName(tool)!);
+    string? store = Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") is { Length: > 0 } dir ? Path.Combine(dir, made.StartsWith("../Assets/", StringComparison.Ordinal) ? "made2" : "made", $"{tool.Replace('/', '-')}-{now[..16]}") : null, folder = Path.Combine(here, Path.GetDirectoryName(tool)!), beside = Path.GetFullPath(Path.Combine(here, "..", "Assets"));
+    // A tool may also write straight into Assets/NAME. In the store that lies under "assets~", and in a folder of its own, because older versions of this file look into "made" and do not know it.
+    string? apart = made.StartsWith("../Assets/", StringComparison.Ordinal) ? Path.GetFullPath(Path.GetDirectoryName(file)!) : null;
     if (store != null && Directory.Exists(store) && !ran.Contains(tool))
     {
-        ran.Add(tool); foreach (string kept in Directory.GetFiles(store, "*", SearchOption.AllDirectories)) { string to = Path.Combine(folder, Path.GetRelativePath(store, kept)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(kept, to, true); }
+        ran.Add(tool); foreach (string kept in Directory.GetFiles(store, "*", SearchOption.AllDirectories)) { string rest = Path.GetRelativePath(store, kept), to = rest.StartsWith("assets~", StringComparison.Ordinal) ? Path.Combine(beside, rest[8..]) : Path.Combine(folder, rest); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(kept, to, true); }
     }
+    // What is kept may be from another version that keeps it in another way. Then it is made here after all.
+    if (!File.Exists(file)) ran.Remove(tool);
     if (ran.Add(tool))
     {
         var start = DateTime.UtcNow.AddSeconds(-1); using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", "-c", "Release", "--file", Path.Combine(here, tool)]))!; run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidDataException($"{tool} failed.");
         if (store != null)
         {
             // Copied under another name first, because others may look at the same moment.
-            string half = store + "." + Environment.ProcessId; foreach (string file2 in Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => File.GetLastWriteTimeUtc(f) >= start && !f.EndsWith(".stamp") && !f.EndsWith(".generated.glsl"))) { string to = Path.Combine(half, Path.GetRelativePath(folder, file2)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(file2, to, true); }
+            string half = store + "." + Environment.ProcessId; foreach (string file2 in Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Concat(apart != null && Directory.Exists(apart) ? Directory.GetFiles(apart) : []).Where(f => File.GetLastWriteTimeUtc(f) >= start && !f.EndsWith(".stamp") && !f.EndsWith(".generated.glsl"))) { string to = Path.Combine(half, apart != null && Path.GetFullPath(file2).StartsWith(apart, StringComparison.Ordinal) ? Path.Combine("assets~", Path.GetRelativePath(beside, file2)) : Path.GetRelativePath(folder, file2)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(file2, to, true); }
             if (Directory.Exists(half) && !Directory.Exists(store)) try { Directory.Move(half, store); } catch (IOException) { Directory.Delete(half, true); }
         }
     }

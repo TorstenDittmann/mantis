@@ -1,7 +1,7 @@
 // The coat of a dog. Vertex color: x how red, y how many black tips, z a number of the lock or the hair.
 //   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
 vec3 coat(vec3 m, float along, float dice, float deer) {
-    vec3 ivory = mix(vec3(.56, .50, .40), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .175, .062), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
+    vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .150, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
     vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
     // Wool below is paler and duller than the hairs above it.
     c = mix(mix(vec3(dot(c, vec3(.3, .5, .2))), c, .7) * .8, c, smoothstep(.1, .7, along));
@@ -28,7 +28,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     float wet = i.instance.y; c *= mix(1., .42, wet);
     // An otter is always wet: deep brown, and only the tips of its locks shine.
-    float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .88, river);
+    float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .74, river);
 #ifndef MATERIAL_SHELL
     c *= 1. - .35 * river;
 #endif

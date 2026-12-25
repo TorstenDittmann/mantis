@@ -164,7 +164,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         Falls++; _down = 1;
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
-        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" && Chapter != Chapter.Free ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
+        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
 
     // ---------------------------------------------------------------- one tick
@@ -209,7 +209,9 @@ public sealed partial class ProjectGame : MenuGame
     private static string Answer(string blow) => blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
-            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands", _ => ""
+            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands",
+            "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks", "kappa-push" => "[step] After the stamp it comes, and no guard holds it",
+            "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
         };
     /// <summary>
     /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.
@@ -219,13 +221,16 @@ public sealed partial class ProjectGame : MenuGame
     {
         string text = Answer(blow); if (blow == "backhand") return false;
         if (text == "") { text = Yokai.KappaShow.Teach(blow); if (text != "" && _taught.Add(blow)) Tell(text, 200); return false; }
-        var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow) || times > 0 && Tick - last < 300) return false;
+        var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow == "throw" ? "stone" : blow) || times > 0 && Tick - last < 300) return false;
         _lessons[blow] = (times + 1, Tick); Tell(text, 200); return true;
     }
 
     /// <summary>Says it only the first time. After that the eyes know it.</summary>
     internal void Once(string text, int ticks = 0) { if (_taught.Add(text)) Tell(text, ticks); }
 
+    /// <summary>From here on it is silent: no text stands on the picture any more, not even one that somebody is still reading.</summary>
+    internal void Hush() => (LineTicks, VoiceTicks, Silent) = (0, 0, Tick);
+    internal long Silent { get; private set; } = -1;
     internal void Speak(string text, int ticks) => (Voice, VoiceTicks) = (text, ticks);
     internal void Quake(Vector3 at, float strength) => Shaking.AddAt(Hard, at, Hunter.Eyes, 14, MathF.Min(1, strength * .8f));
 
@@ -321,7 +326,8 @@ public sealed partial class ProjectGame : MenuGame
     // ---------------------------------------------------------------- the hands
 
     internal Sign? Near => Ape.Here || Chapter == Chapter.Free ? null : Trail.Signs.Where(s => !s.Read && s.Spoken && Far(s.At, Hunter.Feet) < 2.7f).MinBy(s => Far(s.At, Hunter.Feet));
-    internal bool Petting => Rival == null && Offer == null && Far(Dog.Feet, Hunter.Feet) < 1.7f && Near == null;
+    /// <summary>One looks at the dog and it is in reach. Nobody is told about it who only looks at the valley.</summary>
+    internal bool Petting => Rival == null && Offer == null && Far(Dog.Feet, Hunter.Feet) < 1.7f && Near == null && Dot(Unit(Dog.Feet + new Vector3(0, .5f, 0) - Hunter.Eyes), Hunter.Sight) > .88f;
 
     private void Hands(PlayerCommand input)
     {
