@@ -50,7 +50,7 @@ internal sealed class ParadePicture
                 case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, canvas.Eye, _pond.Before, _pond.Now, canvas.Blend, 1); break;
                 case Parade.Kind.Armour:
                     // Their spears stand upright, and only the hat turns.
-                    var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 2 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), Vector3.Distance(canvas.Eye, feet) < 6); break;
+                    var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), Vector3.Distance(canvas.Eye, feet) < 6); break;
                 case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls); break;
                 case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true)); if (!Folk.People.Has(a.Id)) break;
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
@@ -68,12 +68,13 @@ internal sealed class ParadePicture
     /// <summary>Her body walks along with the others, small steps, the hands folded. The neck goes up out of the collar, and where the head is, is another matter.</summary>
     private void Long(Parade.Now n, Parade.Walker a, Vector3 feet, Canvas canvas)
     {
-        Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .04f, Headless: true, Holds: true)); if (!Folk.People.Has(a.Id)) return;
-        var head = canvas.Between(n.HeadBefore, n.Head) + new Vector3(0, .05f * Sin(canvas.Time * 1.3f), 0); var collar = feet + new Vector3(0, 1.385f, 0) + a.Ahead * .015f; var look = Vector3.Normalize(n.Sees - head); var way = new List<Vector3> { collar - new Vector3(0, .10f, 0), collar + new Vector3(0, .12f, 0) };
-        float far = Vector3.Distance(collar, head); var up = collar + new Vector3(0, .26f + .26f * Min(1.6f, far * .4f), 0); var down = head - look * (.35f + .10f * far) + new Vector3(0, -.10f + .12f * far, 0); var side = Exact.Right(a.Ahead);
+        // At first she is a woman with her back to you.
+        bool out_ = Parade.Out(n); Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .04f, Headless: out_, Holds: true)); if (!out_ || !Folk.People.Has(a.Id)) return;
+        var head = canvas.Between(n.HeadBefore, n.Head) + new Vector3(0, .05f * Sin(canvas.Time * 1.3f), 0); var collar = feet + new Vector3(0, 1.385f, 0) + a.Ahead * .015f; var look = Vector3.Normalize(n.Sees - head); var way = new List<Vector3> { collar - new Vector3(0, .22f, 0), collar - new Vector3(0, .05f, 0) };
+        float far = Vector3.Distance(collar, head); var up = collar + new Vector3(0, .10f + .34f * Min(1.6f, far * .5f), 0); var down = head - look * (.35f + .10f * far) + new Vector3(0, -.10f + .12f * far, 0); var side = Exact.Right(a.Ahead);
         for (int i = 1; i <= 7; i++) { float t = i / 8f, s = 1 - t; var p = collar * (s * s * s) + up * (3 * s * s * t) + down * (3 * s * t * t) + head * (t * t * t); way.Add(p + side * (.13f * far * Sin(t * Tau) * Sin(canvas.Time * .5f + a.Seed))); }
-        way.Add(head); var crown = Vector3.Normalize(Vector3.UnitY - look * Vector3.Dot(Vector3.UnitY, look) + new Vector3(0, .25f, 0)); if (far < .5f) way.RemoveRange(3, 6);
-        _neck.Draw(canvas, way, crown, look, [], 1); LongNeckShow.Head(canvas, _neck.Top, true, n.In || n.Asks);
+        way.Add(head); var crown = Vector3.Normalize(Vector3.UnitY - look * Vector3.Dot(Vector3.UnitY, look) + new Vector3(0, .25f, 0)); if (far < .9f) way.RemoveRange(2, 7);
+        _neck.Draw(canvas, way, crown, look, [], 1, 1); LongNeckShow.Head(canvas, _neck.Top, true, n.In || n.Asks);
     }
 
     /// <summary>The basket that begging monks once wore over the whole head, with a window in front. Its rim is at 0.</summary>
