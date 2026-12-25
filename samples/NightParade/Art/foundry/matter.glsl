@@ -2,7 +2,7 @@
 // The vertex colour tints, and its alpha is how open the place is: 0 deep in a joint, 1 on the face.
 //   weave  metres of one tile along U and V, relief, and 1 to hide that the picture repeats
 //   state  dirt in the hollows, wear on edges, moss, wet, each from 0 to 1
-//   upon   1 for paper that light comes through, nothing, how much of it is metal, how much light and dark change over metres
+//   upon   1 for paper that light comes through, how bright a lamp behind it is (the vertex colour says where), how much of it is metal, how much light and dark change over metres
 //   hue   colour to multiply, and how much the picture keeps its own colour
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 float cloud3(vec3 p) { return (noise2(p.xy + p.z * .7) + noise2(p.yz * 1.1 + p.x * .6 + 5.) + noise2(p.zx * .9 + p.y * .8 + 11.)) / 3.; }
@@ -65,5 +65,6 @@ void surface(inout Surface s, SurfaceInput i) {
 
     s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z); s.alpha = 1.;
     // Thick clouds and long fibres of paper let less light through.
+    if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.2, .45, smoothstep(.15, .95, high)) * mix(1., .55, dirt);
     if (upon.x > .5) s.translucency *= mix(1.25, .30, smoothstep(.15, .95, high)) * mix(1., .8, dirt);
 }

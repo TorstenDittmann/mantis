@@ -11,14 +11,17 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     public Vector3 Feet, Before, Ahead = new(0, 0, 1);
     /// <summary>Where it is at an hour of the day. By default outside by day and gone from six in the evening.</summary>
     public Func<float, Vector3?> Where { get; init; } = hour => hour is > 5.5f and < 20 ? Isle.Of(place).Plan.On(x, 0, z) : null;
+    /// <summary>Where it is because of what has happened. It goes before <see cref="Where"/>.</summary>
+    public Func<ProjectGame, Vector3?>? Stands { get; init; }
     public bool Here { get; private set; }
     public string Says(ProjectGame w) => says(w);
 
     public void Tick(ProjectGame w)
     {
         Before = Feet;
-        var goal = Where(w.Hour);
-        if (goal is not { } to) { Here = false; return; }
+        var goal = Stands != null ? Stands(w) : Where(w.Hour);
+        // Whoever has a name in this town sits at the wake as long as it lasts.
+        if (goal is not { } to || place == "momiji" && w.Running is Tale.Wake || id == "oyuki" && w.Running is Tale.Homecoming) { Here = false; return; }
         if (!Here || Far(Feet, w.Hunter.Feet) > 90) { Feet = Before = to; Here = true; }
         var way = Flat(to - Feet);
         if (Length(way) > .3f) { Ahead = Turn(Ahead, Unit(way), .1f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.2f / 60), .3f); }
@@ -28,14 +31,19 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     /// <summary>Everybody on the island who has a name.</summary>
     public static Soul[] All() =>
     [
-        new("oyuki", "Oyuki", "momiji", 3, 6, w => w.Fact("hunt.ape") switch
+        new("oyuki", "Oyuki", "momiji", 3, 6, w => w.Fact("oyuki.home") switch
         {
-            "killed" => "“You killed it. Some of us slept better in its den than here. Did anyone tell you that?”",
-            "bound" => "“Is it in there? In the paper? Does it hear me?”",
-            "settled" => "“One night a year, you promised it. I will be the one who hangs up the lanterns.”",
-            _ => "“They paid me with a comb.”"
-        }),
-        new("genzo", "Genzo the smith", "momiji", -6, 5, w => w.Bones > 0 ? "“Bone. Good. Steel remembers what it is made of.”" : "“That blade is honest. It is also dull.”"),
+            "suma" => "“She made it for me when we were seventeen,” says Oyuki. “She says that I have ruined it.”",
+            "headman" => "“I have read the whole book,” says Oyuki. “It is mostly rice.”",
+            _ => w.Fact("hunt.ape") switch { "killed" => "“You killed it. Some of us slept better up there than here.”", "bound" => "“Is it in there? In the paper? Does it hear me?”", "settled" => "“One night a year, you promised it. I will be the one who hangs up the lanterns.”", _ => "“They paid me with a comb.”" }
+        }) { Stands = w => w.Hour is < 6 or > 19.5f ? null : w.Fact("oyuki.home") switch { "suma" => Tale.Wake.On(15.2f, -2.6f), "headman" => Tale.Wake.On(29.4f, 2.6f), "den" => null, _ => Tale.Wake.On(14.2f, -1.2f) } },
+        new("suma", "Granny Suma", "momiji", 0, 0, w => w.Fact("oyuki.home") == "suma" ? "“She talks all night,” says Granny Suma. “Forty-nine years of it.”" : w.Fact("met.suma") == "" ? "“You have no hair to comb,” she says. “So you want to ask something.”" : "She puts a comb back into its drawer and waits until you look somewhere else.") { Stands = w => w.Hour is > 7 and < 18 && w.Running is not Tale.Homecoming ? Tale.Town.Suma : null },
+        new("otama", "Otama", "momiji", 0, 0, w => w.Fact("mill.terms") == "" ? "“Eat first,” she says. “Then read the board. Nobody reads it the other way round twice.”" : w.Fact("hunt.mill") is "" or "asked" or "signs" ? "“He used to bring two children to the market,” she says. “Ask him nothing.”" : "“You owe me nothing yet,” she says. “I keep an eye on it.”") { Stands = w => w.Hour is > 5.5f and < 22 ? Tale.Town.Tea : null },
+        new("tadasuke", "The headman", "momiji", 0, 0, w => w.Fact("oyuki.home") == "headman" ? "“She corrects my sums,” says the headman. “She is right, too.”" : w.Fact("wake.pay") switch { "eighth" => "He looks at you as one looks at a dog that has understood a word.", "kept" => "“It stands in the book,” says the headman. “Everything stands in the book.”", _ => "“If you need anything,” says the headman, and does not say from whom." }) { Stands = w => w.Hour is > 8 and < 18 && w.Running is not Tale.Homecoming ? Tale.Town.Head : null },
+        new("chiyo", "Chiyo", "momiji", 0, 0, w => w.Fact("wake.told") switch { "killed" => "“I sleep now,” says Chiyo. “I did not know that one can sleep so long.”", "bound" => "“Do not open it here,” says Chiyo.", "settled" => "“I go up to the edge of the wood in the evening,” says Chiyo. “It is polite.”", _ => "“You never told me,” says Chiyo." }) { Stands = w => w.Hour is > 8 and < 19 && w.Fact("hunt.wake") == "none" ? Tale.Wake.On(22, 1.8f) : null },
+        new("kichi", "Kichi", "momiji", 0, 0, w => w.Fact("wake.rice") != "" ? "“You ate the rice,” Kichi whispers. “From the dead bowl! What does it taste of?”" : "“Does it bite?” asks Kichi, and has his hand in its fur already.") { Stands = w => w.Hour is > 7 and < 18.5f ? Tale.Wake.On(8.6f, -1.6f) : null },
+        new("jinbei", "Jinbei", "momiji", 0, 0, w => "“We were four,” says Jinbei. “If I had been alone, I would not have run.” He thinks about it. “Yes, I would.”") { Stands = w => w.Hour is > 9 and < 20 ? Tale.Wake.On(5, 2.4f) : null },
+        new("genzo", "Genzo the smith", "momiji", 0, 0, w => w.Fact("ground") != "" ? "“Do not let it rust,” says the smith. “It has only just learned to talk.”" : w.Bones > 0 ? "“Bone. Good. Steel remembers what it is made of.”" : "“That blade is honest. It is also dull.”") { Stands = w => w.Hour is > 5.5f and < 20 ? Tale.Wake.On(-12.6f, 2.2f) : null },
         new("miller", "The miller", "mill", 6, 8, Yokai.MillersDaughter.Miller),
         new("shichi", "Shichi the tea seller", "momiji", 9, -3, Yokai.Teahouse.Seller),
         new("suzu", "Suzu", "mill", 3.4f, 6.5f, Yokai.MillersDaughter.Suzu)
