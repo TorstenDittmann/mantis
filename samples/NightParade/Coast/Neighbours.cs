@@ -37,6 +37,8 @@ internal sealed class Neighbours
     public static Neighbours Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     public readonly One[] All = [new("isa"), new("sango"), new("umi"), new("haru"), new("heita"), new("tome"), new("nami"), new("genpachi")];
+    /// <summary>Whoever tells a story here keeps them at one of their hours with this, and gives them free with null. The weather goes on as it likes.</summary>
+    public Hours? Held;
     public Hours Now { get; private set; } private bool _here, _wet;
     public One this[string id] => All.First(a => a.Id == id);
 
@@ -94,7 +96,7 @@ internal sealed class Neighbours
     {
         if (Far(w.Hunter.Feet, Yard) > 150) { if (_here) { _here = false; foreach (var a in All) a.Here = false; } return; }
         float rain = Air.Over(w, Bay.Village).Rain; if (rain > .16f) _wet = true; else if (rain < .05f) _wet = false; else if (!_here) _wet = true;
-        Now = w.Hour is >= 6.6f and < 17.6f ? Hours.Day : w.Hour is >= 4.6f and < 6.6f ? Hours.Dawn : _wet || w.Hour is >= 17.6f and <= 18.6f ? Hours.Rain : Hours.Calm;
+        Now = Held is { } held ? held : w.Hour is >= 6.6f and < 17.6f ? Hours.Day : w.Hour is >= 4.6f and < 6.6f ? Hours.Dawn : _wet || w.Hour is >= 17.6f and <= 18.6f ? Hours.Rain : Hours.Calm;
         foreach (var a in All) { a.Before = a.Feet; Go(a, Place(a.Id, Now), _here); } _here = true;
         // Isa keeps the time in the house, and the children are never quite with her. Tome claps to the drum, see Calm.
         foreach (var a in All)

@@ -196,6 +196,8 @@ internal static class Works
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The drum while nobody stands behind it. At is where a drummer would stand, and +Z where they would look.</summary>
+    /// <summary>The pole of the ferryman when nobody pushes with it: its lower end is the middle, and +Z goes up along it.</summary>
+    internal static void Staff(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Pole.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
     internal static void Alone(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Drum.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The pole of a boat beside whoever stands there: its foot is the middle, and +Z goes up along it.</summary>
