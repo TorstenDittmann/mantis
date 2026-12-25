@@ -11,6 +11,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     private static readonly string[]? Said = Environment.GetEnvironmentVariable("NIGHT_SAY")?.Split('|');
     /// <summary>The scroll in the hands. The arms draw it, and the words lie on it.</summary>
     public static readonly Scroll Scroll = new();
+    private readonly Shelf _shelf = new();
     private readonly Ink _ink = new(); private Pages? _pages;
     private float _health = 1, _guard = 1, _lost = 1, _bars;
     private string _line = "", _voice = "", _ask = "";
@@ -21,6 +22,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
 
     public void Draw(float aspect, float hurt, float time)
     {
+        _shelf.Follow(game);
         Scroll.Aspect = aspect;
         var h = game.Hunter; long now = game.Tick; var hud = _ink.Hud;
         hud.Begin(aspect);
@@ -40,18 +42,22 @@ internal sealed class Words(ProjectGame game, Scene scene)
         bool free = h.Act != Act.Down && !h.Seated, choice = free && game.Choosing;
         // Everything in the middle stands in the lowest fifth and grows upward: what one can do, what one sees, what somebody says.
         float bottom = l - 13, room = _bars > 0 ? 235 : 300; _ink.Axis = choice ? w / 2 : w / 2 - 58;
-        // Never two things at a time: what somebody says goes before what one sees, unless that is newer, and both go before what the hands could do.
-        bool says = game.VoiceTicks > 0 && (game.LineTicks <= 0 || _voiceAt >= _lineAt), sees = game.LineTicks > 0 && !says;
+        // What somebody says and what one sees go before what the hands could do.
+        bool says = game.VoiceTicks > 0 || game.LineTicks > 0;
         if (choice) bottom = Ends(w, l) - 5;
         else if (free)
         {
             string ask = game.Near is { Look: "camp" } ? "[look] Search the camp" : game.Near != null ? "[look] Look closer" : h.Lamp.Near && game.Chapter != Chapter.Clearing ? "[look] Take up the lantern" : game.Offer is { } offer ? "[look] " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "[look] Pet the dog" : "";
             if (ask != _ask) (_ask, _askAt) = (ask, now);
-            if (ask != "" && !says && !sees) bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
+            if (ask != "" && !says) bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
         }
-        if (Said is [var line, var voice]) { bottom = _ink.Middle(line, bottom, 9.5f, Ink.Paper) - 5; _ink.Middle(voice, bottom, 10.5f, Ink.Warm, 340); }
-        if (sees) _ink.Middle(game.Line, bottom, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }, room);
-        if (says) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, room);
+        if (Said is [var line, var voice]) { _shelf.Rows.Clear(); foreach (string said in new[] { voice, line }) if (said != "") _shelf.Rows.Add(new() { Text = said, Voice = said == voice, At = now - 60, Until = now + 60 }); }
+        // The newest stands lowest. What is not read yet moves up for it, paler, and leaves when there was time enough.
+        for (int i = 0; i < _shelf.Rows.Count; i++)
+        {
+            var row = _shelf.Rows[i]; row.Y = float.IsNaN(row.Y) ? bottom : row.Y + (bottom - row.Y) * MathF.Min(1, pass * 9); float shown = Shown(now - row.At, (int)Math.Min(999, row.Until - now)) * (i == 0 ? 1 : .76f);
+            bottom = _ink.Middle(row.Text, row.Y, (row.Voice ? 10.5f : 9.5f) * (i == 0 ? 1 : .84f), (row.Voice ? Ink.Warm : Ink.Paper) with { W = shown }, room) - 5;
+        }
 
         Bars(l, pass);
         if (free && !choice) Tools(w, l);

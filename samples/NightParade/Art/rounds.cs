@@ -152,6 +152,34 @@ if (args is ["hour", ..])
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
+if (args is ["read", ..])
+{
+    // rounds.cs -- read [runs]: every text of the first hour, and how long it really stands there.
+    // Somebody who reads slowly needs half a second to notice a text and one second for eleven letters. In a fight that is hopeless, so those are listed on their own.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; var texts = new System.Collections.Concurrent.ConcurrentBag<(string Text, float Stood, bool Fight, string By, long At, string Where)>();
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        var shelf = new MantisProject.Tale.Shelf(); var on = new Dictionary<MantisProject.Tale.Shelf.Row, (long Seen, bool Fight, string Where)>();
+        Newcomer.Record(60 * 60 * 40, 3 + k, .35f + .2f * (k % 3), (Verdict)(1 + k % 3), (g, _) =>
+        {
+            shelf.Follow(g); string by = shelf.Rows.Count > 0 ? shelf.Rows[0].Text : g.Reading ? "the scroll" : "";
+            foreach (var gone in on.Keys.Where(r => !shelf.Rows.Contains(r)).ToArray()) { on.Remove(gone, out var was); texts.Add((gone.Text, was.Seen / 60f, was.Fight, by, gone.At, was.Where)); }
+            foreach (var row in shelf.Rows)
+            {
+                if (!on.TryGetValue(row, out var one)) one = (0, g.Chapter is not Chapter.Free && g.Ape.Mood is Mood.Attack or Mood.Stalk or Mood.Approach or Mood.Hold || g.Rival is { Health: > 0 } && g.Running != null && g.Hunter.SinceHurt < 600, g.Running?.Id ?? g.Chapter.ToString());
+                on[row] = one with { Seen = one.Seen + (g.Reading ? 0 : 1) };
+            }
+        });
+    });
+    float Need(string t) => MantisProject.Tale.Shelf.Need(t) / 60f;
+    foreach (bool f in new[] { false, true })
+    {
+        Console.WriteLine(f ? "In a fight:" : "In peace:");
+        foreach (var g in texts.GroupBy(t => t.Text).Where(g => g.Count(t => t.Fight) * 2 > g.Count() == f).Select(g => (g.Key, Best: g.Max(t => t.Stood), Least: g.MinBy(t => t.Stood), Times: g.Count(), Short: g.Count(t => t.Stood < Need(t.Text) * .9f))).Where(g => g.Short * 3 > g.Times).OrderBy(g => g.Least.At))
+            Console.WriteLine($"  {g.Least.At / 3600}:{g.Least.At / 60 % 60:00} {g.Least.Where,-8} stood {g.Least.Stood:F1} to {g.Best:F1} s, needs {Need(g.Key):F1} | {g.Short} of {g.Times} | {g.Key}{(g.Least.By == "" ? "" : $"   <- covered by: {g.Least.By}")}");
+    }
+    Console.WriteLine($"{texts.Select(t => t.Text).Distinct().Count()} texts"); return 0;
+}
 if (args is ["novice", ..])
 {
     // rounds.cs -- novice [runs] [den]: the first two fights, and with den also the last one, by somebody who has never held a sword in a game. It can walk, look and press the button that cuts. What else there is it knows only
