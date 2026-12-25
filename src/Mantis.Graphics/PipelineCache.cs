@@ -21,11 +21,13 @@ public partial class GpuHost
         // Every game's desktop host assembly is called Desktop, so the folder the game runs from tells games apart.
         string app = Assembly.GetEntryAssembly()?.GetName().Name ?? "Mantis";
         foreach (char invalid in Path.GetInvalidFileNameChars()) app = app.Replace(invalid, '_');
-        app += "-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(AppContext.BaseDirectory)))[..12];
+        // A phone gives each app a folder of its own, and the app itself moves with every update.
+        if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
+            app += "-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(AppContext.BaseDirectory)))[..12];
         if (!string.IsNullOrEmpty(setting)) return Path.Combine(Path.GetFullPath(setting), app);
         if (!windowed) return null;
         string root = OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
-            : OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches")
+            : OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches")
             : Environment.GetEnvironmentVariable("XDG_CACHE_HOME") is { Length: > 0 } xdg ? xdg
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
         return string.IsNullOrEmpty(root) ? null : Path.Combine(root, "Mantis", "pipelines", app);

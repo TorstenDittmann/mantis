@@ -7,7 +7,7 @@ namespace Mantis.Gpu;
 public static unsafe partial class Api
 {
     /// <summary>The native window a swapchain presents to. Canvas is the page's canvas in the browser.</summary>
-    public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer, Canvas }
+    public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer, Canvas, AndroidWindow }
 
     public readonly record struct SurfaceSource(SurfaceKind Kind, nint Display, nint Window);
 
@@ -39,6 +39,33 @@ public static unsafe partial class Api
     public static nint ClaimWindowForGPUDevice(nint device, SurfaceSource source, Func<(uint Width, uint Height)> size)
     {
         var owner = Get<Device>(device);
+        var window = new Window { Size = size, Format = N.TextureFormat.BGRA8Unorm };
+        return Attach(owner, window, source) ? Handle(window) : 0;
+    }
+
+    /// <summary>
+    /// Let go of a window's native surface, as a phone asks before it takes the screen away. The swapchain stays valid
+    /// and has no image to give until <see cref="RestoreGPUSwapchainSurface"/>.
+    /// </summary>
+    public static void DropGPUSwapchainSurface(nint device, nint window) =>
+        ReleaseSurface(Get<Device>(device), Get<Window>(window));
+
+    /// <summary>Give a swapchain a new native surface after <see cref="DropGPUSwapchainSurface"/>.</summary>
+    public static bool RestoreGPUSwapchainSurface(nint device, nint window, SurfaceSource source)
+    {
+        var owner = Get<Device>(device);
+        var owned = Get<Window>(window);
+        ReleaseSurface(owner, owned);
+        owned.Width = owned.Height = 0;
+        bool hdr = owned.Hdr;
+        if (!Attach(owner, owned, source)) return false;
+        owned.Format = hdr ? N.TextureFormat.RGBA16Float : owned.Standard;
+        return true;
+    }
+
+    // Create the native surface and choose its format and present modes.
+    private static bool Attach(Device owner, Window window, SurfaceSource source)
+    {
         nint surface;
         var descriptor = N.SurfaceDescriptor.Init;
         switch (source.Kind)
@@ -79,6 +106,17 @@ public static unsafe partial class Api
                 surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
                 break;
             }
+            case SurfaceKind.AndroidWindow:
+            {
+                var android = new N.SurfaceSourceAndroidNativeWindow
+                {
+                    Chain = new N.ChainedStruct { SType = N.SType.SurfaceSourceAndroidNativeWindow },
+                    Window = (void*)source.Window
+                };
+                descriptor.NextInChain = &android.Chain;
+                surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
+                break;
+            }
             case SurfaceKind.Canvas:
                 surface = N.Browser.CanvasSurface();
                 break;
@@ -94,8 +132,8 @@ public static unsafe partial class Api
                 break;
             }
         }
-        if (surface == 0) { Fail("wgpuInstanceCreateSurface failed."); return 0; }
-        var window = new Window { Surface = surface, Size = size, Format = N.TextureFormat.BGRA8Unorm };
+        if (surface == 0) return Fail("wgpuInstanceCreateSurface failed.");
+        window.Surface = surface;
         var capabilities = N.SurfaceCapabilities.Init;
         if (source.Kind == SurfaceKind.Canvas)
             window.Format = N.Browser.PreferredFormat() == "rgba8unorm" ? N.TextureFormat.RGBA8Unorm : N.TextureFormat.BGRA8Unorm;
@@ -113,7 +151,7 @@ public static unsafe partial class Api
         // A page would otherwise compile this for the first frame of play, on the thread that draws every tab.
         if (source.Kind == SurfaceKind.Canvas) BlitPipeline(owner, window.Format);
         owner.Windows.Add(window);
-        return Handle(window);
+        return true;
     }
 
     public static void ReleaseWindowFromGPUDevice(nint device, nint window)
@@ -153,6 +191,7 @@ public static unsafe partial class Api
     {
         var owned = Get<Window>(window);
         if (owned.Canvas) return N.Browser.CanvasHdr();
+        if (owned.Surface == 0) return false;
         var capabilities = N.SurfaceCapabilities.Init;
         if (W.SurfaceGetCapabilities(owned.Surface, Get<Device>(device).Adapter, &capabilities) != N.Status.Success) return false;
         bool found = new Span<N.TextureFormat>(capabilities.Formats, (int)capabilities.FormatCount).Contains(N.TextureFormat.RGBA16Float);
@@ -220,7 +259,8 @@ public static unsafe partial class Api
         commands.WindowFrame = true;
         // The previous image has to be presented before the surface gives another.
         Drain(commands.Device);
-        var (width, height) = owned.Stub == GPUSwapchainStub.ZeroSize ? (0u, 0u) : owned.Size();
+        // Between two native surfaces there is nothing to show an image on.
+        var (width, height) = owned.Stub == GPUSwapchainStub.ZeroSize || owned.Surface == 0 ? (0u, 0u) : owned.Size();
         swapchainTextureWidth = width;
         swapchainTextureHeight = height;
         if (width == 0 || height == 0) return true;

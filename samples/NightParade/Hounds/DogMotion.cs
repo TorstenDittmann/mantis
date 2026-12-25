@@ -59,6 +59,12 @@ internal struct DogPose
             case "wait": { float bow = Smooth(.55f, .9f, Sin(beat * 1.7f)); p.Heart = -.012f - .055f * bow; p.Loin = -.16f * bow; p.Fore = .05f * bow; p.Neck = 1.0f; p.Nose = .06f; p.Pant = .8f; p.Wag = .75f; p.Ears = -.1f; p.Lift = .35f * Smooth(.8f, 1, Sin(beat * 2.9f)); break; }
             // A hand on its head: it leans in and shuts its eyes.
             case "petted": p.Heart = -.014f; p.Neck = 1.02f; p.Nose = .30f + .05f * Sin(beat * 2.2f); p.Tilt = .20f * Sin(beat * 1.1f); p.Look = .14f * Sin(beat * 1.6f); p.Shut = .72f + .28f * Sin(beat * .8f); p.Ears = .80f; p.Wag = 1; p.Pant = .35f; p.Bend = .08f; break;
+            // The nose under your hand: it pushes up twice, looks, and pushes again.
+            case "nudge": { float push = Max(0, Sin(beat * 5.2f)) * Smooth(.1f, .5f, Sin(beat * 1.3f)); p.Lean = .03f + .02f * push; p.Neck = .86f + .16f * push; p.Nose = .12f + .42f * push; p.Tilt = .14f * Sin(beat * .7f); p.Ears = .35f; p.Wag = .85f; p.Tail = .9f; p.Lift = .5f * Smooth(.75f, .95f, Sin(beat * 1.3f + 2)); break; }
+            // Its whole side against your leg, and its weight with it.
+            // Sitting, with a hand on its head.
+            case "stroked": { var hand = Of("petted", t, own); p = Of("sit", t, own); p.Neck += .06f; p.Nose = hand.Nose; p.Tilt = hand.Tilt; p.Look = hand.Look; p.Shut = hand.Shut; p.Ears = .8f; p.Wag = .8f; p.Pant = .2f; break; }
+            case "lean": p.Heart = -.012f; p.Roll = .075f + .008f * Sin(beat * 1.1f); p.Bend = -.12f; p.Neck = 1.05f; p.Nose = .26f; p.Look = -.30f; p.Tilt = -.16f; p.Shut = .45f + .25f * Sin(beat * .6f); p.Ears = .55f; p.Wag = .3f; p.Pant = .2f; break;
             case "bark": { float b = t * 2.4f % 1, on = Sin(PI * Min(1, b * 3.2f)); p.Neck = .66f + .10f * on; p.Nose = .02f + .22f * on; p.Jaw = .06f + .48f * on; p.Heart = -.020f + .024f * on; p.Rise = .02f + .06f * on; p.Lean = .03f * on; p.Tail = .95f; p.Bristle = .6f; p.Ears = -.1f + .5f * on; break; }
             case "growl": p.Heart = -.055f; p.Rise = -.10f; p.Loin = .03f; p.Neck = .16f; p.Nose = -.08f; p.Jaw = .12f + .015f * Sin(t * 47); p.Ears = .75f; p.Tail = .70f; p.Wag = 0; p.Apart = .016f; p.Shake = .2f; p.Bristle = 1; break;
             case "leap": p.Heart = .02f; p.Rise = .16f; p.Neck = .30f; p.Nose = .10f; p.Jaw = .62f; p.Ears = 1; p.Tail = .45f; p.Bristle = 1; p.Wag = 0; break;
@@ -243,7 +249,7 @@ internal sealed class DogMotion(int seed = 0)
             var q = Quaternion.CreateFromYawPitchRoll(to * (laid * .60f + flick * .35f), laid * .95f, to * (.05f + laid * .30f)); Put(Ear + s, On(Side(EarAt, s)), Quaternion.Normalize(turn * q), big);
             // The brows rise when it looks up or asks for something, one a little before the other.
             float ask = .0022f * Math.Clamp(_gazeY * 3 + .8f * _peer + .6f * Sin(time * .9f + s * .5f) * Sin(time * .37f), -1, 1.3f) - .0016f * p.Bristle; Put(Brow + s, On(Side(BrowAt, s)) + Vector3.Transform(new Vector3(to * .3f * ask, ask, 0), turn) * HeadSize, turn, big);
-            var eye = On(Side(EyeAt, s)); Put(Lid + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.0f - p.Shut * 1.82f + Min(0, _gazeY) * .5f)), big * (.93f + .07f * Smooth(0, .2f, p.Shut)));
+            var eye = On(Side(EyeAt, s)); Put(Lid + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.0f - p.Shut * 1.9f + Min(0, _gazeY) * .5f)), big * (.93f + .07f * Smooth(0, .2f, p.Shut)));
             Put(Eye + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromYawPitchRoll(to * -.10f - _gazeX, _gazeY + .06f, 0)), big);
         }
 

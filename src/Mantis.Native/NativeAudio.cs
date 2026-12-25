@@ -17,7 +17,8 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     private AudioDevice? _device;
     private bool _attempted;
     private long _retry;
-    private int _taken;
+    private int _taken, _pastUnderruns, _pastReopened;
+    private bool _suspended;
     private WaveRecorder? _recorder;
 
     public bool Muted { get; private set; }
@@ -25,9 +26,9 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     public int LoopsStarted { get { lock (Sync) return _mixer.LoopsStarted; } }
     public int SampleRate => _mixer.SampleRate;
     /// <summary>Times the device ran short of samples, from the driver or a late mix. Zero before it opens.</summary>
-    public int Underruns => _device?.Underruns ?? 0;
+    public int Underruns => _pastUnderruns + (_device?.Underruns ?? 0);
     /// <summary>Times the sound moved to another device, because the one it played on was unplugged or stopped being the default.</summary>
-    public int Reopened => _device?.Reopened ?? 0;
+    public int Reopened => _pastReopened + (_device?.Reopened ?? 0);
     public string? Driver => _device?.Driver;
     /// <summary>Errors that silenced a voice, bypassed an effect or stopped a recording instead of ending the game.</summary>
     public int Faults => _mixer.Faults;
@@ -118,6 +119,26 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     {
         Muted = !Muted;
         if (Muted) Stop();
+    }
+
+    /// <summary>
+    /// Give the device back while nobody can hear the game, as when a phone shows another app. What plays stands still
+    /// and goes on after <see cref="Resume"/>.
+    /// </summary>
+    public void Suspend()
+    {
+        if (_device is not { } device) return;
+        _suspended = true;
+        (_pastUnderruns, _pastReopened) = (Underruns, Reopened);
+        _device = null;
+        device.Dispose();
+    }
+
+    public void Resume()
+    {
+        if (!_suspended) return;
+        _suspended = false;
+        Open();
     }
 
     /// <summary>Silence every voice and effect tail at once, such as after a seek.</summary>
