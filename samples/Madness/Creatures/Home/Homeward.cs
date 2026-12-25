@@ -34,13 +34,13 @@ internal sealed class Homeward(Vector3[] way, Func<float, float, float> ground) 
         var want = Scale(ahead, _speed) + new Vector3(0, 3.4f * _own, 0); if (lands) want = Exact.Lerp(want, Scale(last + new Vector3(0, Tall, 0) - _at, MathF.Max(3, left * .42f) / MathF.Max(.2f, left)), Math.Clamp((55 - left) / 30, 0, 1));
         // The wind of the way.
         var (from, to) = (way[_next - 1], way[_next]); var leg = to - from; float part = Math.Clamp(Dot(_at - from, leg) / MathF.Max(1, Dot(leg, leg)), 0, 1); var off = from + Scale(leg, part) - _at; float strays = Length(off); if (strays > 45) want += Scale(off, MathF.Min(14, (strays - 45) * .16f) / strays);
-        _go = Exact.Lerp(_go, want, .040f); float gust = .5f * SinCos(world.Tick * .031).Sin + .3f * SinCos(world.Tick * .083).Sin; _at += Scale(_go, dt) + new Vector3(0, gust * dt * MathF.Min(1, Length(world.Air.Wind.X, world.Air.Wind.Y) / 14), 0);
+        _go = Exact.Lerp(_go, want, .040f); float gust = .5f * SinCos(world.Tick * .031).Sin + .3f * SinCos(world.Tick * .083).Sin; _at += Scale(_go, dt) + new Vector3(0, gust * dt * MathF.Min(1, Flat(world.Air.Wind.X, world.Air.Wind.Y) / 14), 0);
         float low = ground(_at.X, _at.Z) + (lands ? Tall : 5.5f); if (_at.Y < low) { _at.Y += (low - _at.Y) * .2f; if (_go.Y < 0) _go.Y *= .8f; }
         if (_next < way.Length - 1 && (Length((_at - to) with { Y = 0 }) < 34 || part >= 1)) _next++;
         double turn = Math.IEEERemainder(hero.Yaw - _was, Math.Tau); _was = hero.Yaw; _bank += ((float)Math.Clamp(turn * 26, -.55, .55) - _bank) * .05f; hero.Roll = _bank; Aloft = lands ? Math.Clamp((left - 2.5f) / 9, .05f, 1) : 1; hero.Eye = _at; hero.Feet = _at - new Vector3(0, Tall, 0); hero.Speed = Length(_go); hero.Pace = new(_go.X, _go.Z); hero.Grounded = false; Body.Tick(world, this);
         if (lands && left < .9f) { Landed = true; hero.Roll = 0; hero.Pace = default; hero.Place(world, world.Level.Floor(last + new Vector3(0, .4f, 0)), hero.Yaw); world.Say("land", hero.Feet, Vector3.UnitY, .6f, "hero", "ice"); world.Be(new Elder()); }
     }
-    private static float Length(float x, float y) => MathF.Sqrt(x * x + y * y);
+    private static float Flat(float x, float y) => MathF.Sqrt(x * x + y * y);
     public override CameraPose Eyes(World world) { var hero = world.Hero; return new(_at, _at + hero.Forward, (1.36f + .16f * Math.Clamp((_speed - 12) / 20, 0, 1)) * world.Settings.Field / 1.15f, hero.Roll); }
     public override IEnumerable<(string, string)> Prompts(World world) { if (world.Tick < 60 * 14 || _speed < 9) yield return ("jump", "Beat your wings"); }
     public override PlayerCommand Guide(World world) => Toward(world, way[_next] + new Vector3(0, _next == way.Length - 1 ? 6 : 0, 0)) with { MoveY = 0, MoveX = 0, Held = 0, Pressed = _cool == 0 && _speed < 21 ? PlayerButtons.Jump : 0 };

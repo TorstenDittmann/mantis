@@ -48,7 +48,13 @@ internal class Elder() : Walk(Tall)
     }
 
     public override CameraPose Eyes(World world) { var hero = world.Hero; var kick = world.Arms.Kick; return new(hero.Eye, hero.Eye + Direction(hero.Yaw + kick.Y * .5f, hero.Pitch + kick.X * .5f), 1.36f * world.Settings.Field / 1.15f * (1 + .05f * Swoops) * world.Arms.Zoom, hero.Roll + kick.Z * .5f); }
-    public override void Draw(Scene scene, World world, in Sight sight) { Body.Draw(scene, world, sight); FiveEyes.See(scene, world, sight, Body.Lids, 1, Body.Dark); }
+    public override void Draw(Scene scene, World world, in Sight sight) 
+    {
+        // They see where men see nothing. What is near them stands out of the dark, and it comes and goes like breath.
+        float night = Math.Clamp(world.Air.Deep * world.Air.Dark * 1.2f, 0, 1); if (night > .05f) { float ahead = world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * 5, out var wall) ? Math.Clamp(wall.Fraction * 5 - 2.4f, -.4f, 2.2f) : 2.2f, t = sight.Seconds, breath = .85f + .15f * MathF.Sin(t * .8f); sight.Lights.Add(LocalLight.Point(sight.Eye + new Vector3(0, .5f, 0) + sight.Forward * ahead, new Vector3(.42f, .95f, .85f) * (NightSight * night * breath), 22) with { Scatter = 0 }); }
+        Body.Draw(scene, world, sight); FiveEyes.See(scene, world, sight, Body.Lids, 1, Body.Dark);
+    }
+    private const float NightSight = 2.6f;
 }
 
 /// <summary>The body of the player as an Old One, seen from its own eyes. Nothing here reaches the rules.</summary>
@@ -87,7 +93,7 @@ internal sealed class OwnBody
         _want.Calm(time); _want.Head = 0; var look = Quaternion.CreateFromAxisAngle(Vector3.UnitX, _pitch); var eye = new Vector3(0, _high, 0);
         Vector3 View(float x, float y, float z) => eye + Vector3.Transform(new(x + _turned * .5f, y - _hurt * .06f, -z * (z > 0 ? _near : 1)), look) - _go * .018f;
         // The barrel stands behind and below the eyes, and leans with the way it goes.
-        _want.Shift += new Vector3(_turned * .2f, _high - Elder.Tall - .16f, .40f); _want.Lean = Quaternion.Normalize(ElderMotion.Tilt(_go * .035f) * _want.Lean); _want.Stand(); for (int k = 0; k < 5; k++) { var o = Elderly.Out(Elderly.Way(k)); _want.Feet[k] = new(o * (.95f + .10f * MathF.Sin(time * (1.2f + hero.Speed) + k * 2.5f)) + new Vector3(0, 0, .40f), Vector3.UnitY, .05f * MathF.Max(0, MathF.Sin(time * (1.2f + hero.Speed) + k * 2.5f)) * Math.Min(1, hero.Speed)); }
+        _want.Shift += new Vector3(_turned * .2f, _high - Elder.Tall - .16f - .30f * role.Aloft, .40f + .50f * role.Aloft + .45f * MathF.Max(0, -_pitch)); _want.Lean = Quaternion.Normalize(ElderMotion.Tilt(_go * .035f) * _want.Lean); _want.Stand(); for (int k = 0; k < 5; k++) { var o = Elderly.Out(Elderly.Way(k)); _want.Feet[k] = new(o * (.95f + .10f * MathF.Sin(time * (1.2f + hero.Speed) + k * 2.5f)) + new Vector3(0, 0, .40f), Vector3.UnitY, .05f * MathF.Max(0, MathF.Sin(time * (1.2f + hero.Speed) + k * 2.5f)) * Math.Min(1, hero.Speed)); }
         void Put(int arm, Vector3 at, Vector3 bow, float splay, float curl, float long_ = 1, float stir = 1) => _want.Arms[arm] = new(at, bow, splay, curl, long_, stir);
         float slow = time * .55f, n = role.Weak * .16f;
         Put(Right, View(.50f + .03f * MathF.Sin(slow), -.40f - n + .025f * MathF.Sin(slow * 1.3f), .62f), new(.16f, -.10f, 0), .30f + .06f * MathF.Sin(slow * .8f), .20f + .16f * MathF.Sin(slow * .9f)); Put(Left, View(-.52f + .03f * MathF.Sin(slow + 2), -.43f - n + .025f * MathF.Sin(slow * 1.1f + 1), .58f), new(-.16f, -.10f, 0), .34f + .06f * MathF.Sin(slow * .7f + 3), .24f + .16f * MathF.Sin(slow * .8f + 2));
@@ -107,10 +113,10 @@ internal sealed class OwnBody
             void Hand(int arm, Vector3 off, float splay, float curl, float m) => _want.Arms[arm] = Limb.Lerp(_want.Arms[arm], new(eye + to - into * .26f + off, new(0, .10f, 0), splay, curl, .9f, .4f), m);
             Hand(Right, side * .10f + new Vector3(0, .04f + .03f * MathF.Sin(time * 2.1f), 0), .62f, .42f + .12f * MathF.Sin(time * 2.6f), much); Hand(Left, side * -.14f + new Vector3(0, .05f * MathF.Sin(time * 1.7f), 0), .70f, .30f + .15f * MathF.Sin(time * 2.2f + 1), much * .92f); if (works) Hand(Middle, new(.02f, -.20f, 0), .75f, .20f, much * .8f);
         }
-        if (role.Carries is { } ring)
+        if (role.Carries is { } hold)
         {
             // The hand hangs from above over the ring, and only the body behind it breathes.
-            var to = eye + Vector3.Transform(ring - hero.Eye, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaw)); _want.Arms[Left] = new(to + new Vector3(-.03f, .17f, .05f), new(-.10f, .22f, 0), .10f, .95f, .85f, .06f);
+            var to = eye + Vector3.Transform(hold - hero.Eye, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaw)); _want.Arms[Left] = new(to + new Vector3(-.03f, .17f, .05f), new(-.10f, .22f, 0), .10f, .95f, .85f, .06f);
         }
         if (role.Aloft > .01f)
         {

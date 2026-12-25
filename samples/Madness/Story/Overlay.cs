@@ -55,7 +55,7 @@ internal sealed class Overlay
             _hud.Image(new(x - 14, low - 5, whole + 28, 19), _shade, tint: new(1, 1, 1, .55f)); _hud.Panel(new(x, low, ring, 9.5f), new(new(0, 0, 0, .28f), Bone with { W = .85f }, .42f, 4.75f)); Bright(name, x + (ring - name.Width) / 2, low + 1.75f, Bone); Bright(does, x + ring + 4, low + .7f, Bone); low += 13;
         }
         // Rounds, one by one, for as long as they matter.
-        float arm = journey.Hints.Arm(blend); if (world.Role is Walk && world.Arms.Now is { } held && arm > .01f)
+        float arm = journey.Hints.Arm(blend); if (world.Role is Walk and not Elder && world.Arms.Now is { } held && arm > .01f)
         {
             var (inside, spare) = world.Arms.Rounds; float x = w - 9, y = h - 21; if (held.Holds > 0) { for (int i = 0; i < held.Holds; i++) _hud.Image(new(x - 3.6f * (i + 1), y, 3.2f, 12), _round, tint: i < inside ? new(1, 1, 1, arm) : new(.25f, .25f, .27f, arm * .55f)); var more = Set($"{spare}", 5.4f, Pages.Hand, 40); Bright(more, x - 3.6f * held.Holds - 5 - more.Width, y + 4, Pale with { W = arm }); }
         }

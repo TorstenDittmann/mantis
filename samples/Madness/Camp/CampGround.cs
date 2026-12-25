@@ -9,6 +9,9 @@ internal sealed class CampGround : Place
 {
     public static readonly Vector3 Table = Plan.Lab, Corral = Plan.Corral, Tents = new(-8, 0, -14), Planes = new(10, 0, 44), Wireless = Plan.Wireless;
 
+    /// <summary>It is the night of chapter 4 again, whatever has happened since, and the camp still stands.</summary>
+    public bool Tonight { get; init; }
+
     /// <summary>What one wall of a tent is: whole, torn open from top to bottom, or gone with the wind.</summary>
     internal enum Cloth { Whole, Torn, Gone }
     private sealed class Sheet { public int Body; public Cloth State; public Vector3 From, To; public Mesh[]? Looks; }
@@ -22,7 +25,7 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(High, new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        _level = level; _after = !Tonight && world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(High, new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
         if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }

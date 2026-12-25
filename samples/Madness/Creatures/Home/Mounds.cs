@@ -18,13 +18,13 @@ internal sealed class Mounds : Place
         const int Round = 120, Rows = 44; const float Wide = 1.55f; var points = new List<Vertex>(); var faces = new List<uint>();
         float Tall(float r, float a)
         {
-            float t = r / Wide, dome = 1.02f * Pow(MathF.Max(0, 1 - t * t), 1.35f) + .05f * (Grain.Cloud(new(r * Sin(a) * 2.2f, 3, r * Cos(a) * 2.2f), 4) - .5f) * MathF.Min(1, (1 - t) * 5); if (!star) return dome - .02f; float off = Abs(IEEERemainder(a, Tau / 5)), side = r * Sin(off), arm = Grain.Smooth(.17f * (1 - t * .92f) + .02f, .0f, side) * Grain.Smooth(1.0f, .86f, t); dome += .085f * arm;
+            float t = r / Wide, dome = 1.02f * Pow(MathF.Max(0, 1 - t * t), 1.35f) + .05f * (Grain.Cloud(new(r * Sin(a) * 2.2f, 3, r * Cos(a) * 2.2f), 4) - .5f) * MathF.Min(1, (1 - t) * 5); if (!star) return dome - .02f; float off = Abs(IEEERemainder(a, Tau / 5)), side = r * Sin(off), arm = Grain.Smooth(.17f * (1 - t * .92f) + .02f, .0f, side) * Grain.Smooth(1.0f, .86f, t); dome += .15f * arm;
             // Between the points lie the dots, five and five.
-            for (int k = 0; k < 5; k++) { float b = k * Tau / 5, u = r * Cos(IEEERemainder(a - Tau / 10, Tau / 5)) - .86f - .085f * Cos(b), v = r * Sin(IEEERemainder(a - Tau / 10, Tau / 5)) - .085f * Sin(b); dome -= .045f * Exp(-(u * u + v * v) / .0009f); } return dome - .02f;
+            for (int k = 0; k < 5; k++) { float b = k * Tau / 5, u = r * Cos(IEEERemainder(a - Tau / 10, Tau / 5)) - .86f - .085f * Cos(b), v = r * Sin(IEEERemainder(a - Tau / 10, Tau / 5)) - .085f * Sin(b); dome -= .07f * Exp(-(u * u + v * v) / .0009f); } return dome - .02f;
         }
         Vector3 At(int j, int i) { float r = Wide * j / Rows, a = i * Tau / Round; return new(r * Sin(a), Tall(r, a), -r * Cos(a)); }
-        for (int j = 0; j <= Rows; j++) for (int i = 0; i <= Round; i++) { float r = Wide * j / Rows, a = i * Tau / Round; const float E = .012f; float x = r * Sin(a), z = -r * Cos(a), H(float X, float Z) { return Tall(Sqrt(X * X + Z * Z), Atan2(X, -Z)); } var n = Vector3.Normalize(new Vector3(H(x - E, z) - H(x + E, z), 2 * E, H(x, z - E) - H(x, z + E))); points.Add(new(At(j, i), n, Vector4.One, new(x, z))); }
-        for (int j = 0; j < Rows; j++) for (int i = 0; i < Round; i++) { uint a = (uint)(j * (Round + 1) + i), b = a + Round + 1; faces.AddRange([a, a + 1, b, b, a + 1, b + 1]); } return Matter.Dress(new Mesh([.. points], [.. faces]), Matter.Of("glacier", new Wear(Frost: 1) { Relief = .5f, Tint = new(1.12f, 1.14f, 1.16f, 1) }, .8f), 3);
+        for (int j = 0; j <= Rows; j++) for (int i = 0; i <= Round; i++) { float r = Wide * j / Rows, a = i * Tau / Round; const float E = .012f; float x = r * Sin(a), z = -r * Cos(a); float H(float X, float Z) { return Tall(Sqrt(X * X + Z * Z), Atan2(X, -Z)); } var n = Vector3.Normalize(new Vector3(H(x - E, z) - H(x + E, z), 2 * E, H(x, z - E) - H(x, z + E))); points.Add(new(At(j, i), n, Vector4.One, new(x, z))); }
+        for (int j = 0; j < Rows; j++) for (int i = 0; i < Round; i++) { uint a = (uint)(j * (Round + 1) + i), b = a + Round + 1; faces.AddRange([a, a + 1, b, b, a + 1, b + 1]); } return new Mesh([.. points], [.. faces]) { Shading = CampLook.Of(Finish.Snow, false) };
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {

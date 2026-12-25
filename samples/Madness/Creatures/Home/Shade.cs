@@ -39,7 +39,7 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
     /// <summary>It shines for some seconds.</summary>
     public void Wake(World world, int i, float seconds, float full = 1) { (_left[i], _full[i]) = ((int)(seconds * 60), full); world.Say("lamp-wakes", Dish(i), Vector3.UnitY, full, $"old-lamp-{i}"); }
 
-    public override void Lay(World world, Level level) { _feet = [.. feet.Select(f => level.Floor(f, 1.5f, 4))]; foreach (var foot in _feet) level.Solid([RigidShape.Box(new(.30f, High / 2, .30f))], foot + new Vector3(0, High / 2, 0), null, Stuff.Stone); }
+    public override void Lay(World world, Level level) { _feet = [.. _feet.Select(f => level.Floor(f, 1.5f, 4))]; foreach (var foot in _feet) level.Solid([RigidShape.Box(new(.30f, High / 2, .30f))], foot + new Vector3(0, High / 2, 0), null, Stuff.Stone); }
     public override IEnumerable<float> Load(World world) => Shade.Load();
     public override void Tick(World world) { for (int i = 0; i < _light.Length; i++) { _was[i] = _light[i]; if (_left[i] > 0) _left[i]--; _light[i] += ((_left[i] > 0 ? _full[i] : 0) - _light[i]) * (_left[i] > 0 ? .035f : .028f); } }
 
@@ -57,7 +57,7 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
         for (int i = 0; i < _light.Length; i++)
         {
             float light = float.Lerp(_was[i], _light[i], sight.Blend); if (light < .01f) continue; float t = sight.Seconds, beat = 1 + .07f * MathF.Sin(t * 2.3f + i) + .05f * MathF.Sin(t * 5.1f); var at = Dish(i) + new Vector3(0, .16f, 0); OwnBody.Stars(scene, at, sight, light * beat, t + i * 3, .34f);
-            sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .15f, 0), new Vector3(.62f, 1, .72f) * (34 * light * beat), 26, shadows: true) with { Scatter = .6f });
+            sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .15f, 0), new Vector3(.62f, 1, .72f) * (46 * light * beat), 30, shadows: true) with { Scatter = .6f });
         }
     }
 }

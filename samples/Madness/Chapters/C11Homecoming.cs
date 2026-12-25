@@ -9,7 +9,7 @@ namespace MantisProject;
 internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. Lake's camp, 24 January 1931")
 {
     public override string Eyes => "elder";
-    public override Air Air => new() { SunHeight = 3, SunWay = 262, Wind = new(24, 12), Gusts = .9f, Snow = .62f, Drift = .8f, Cloud = 1, Cold = -31 };
+    public override Air Air => Gale.Nightfall(new() { SunHeight = 3, SunWay = 262, Wind = new(24, 12), Gusts = .9f, Snow = .62f, Drift = .8f, Cloud = 1, Cold = -31 }, .62f);
     public override string[] Packs => [.. CampLook.Wide, "c08", .. DeepFinish.Packs, .. Finds.Packs, "carvings", "c11", "c12"];
     public override string Ground(string beat) => beat switch { "home" => "city", "wall" or "voice" => "deep", _ => "camp" };
 
@@ -19,13 +19,13 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     public override Beat[] Beats { get; } =
     [
         new("wake", Row, 2.2f, Wake, "home.awake"), new("dogs", new(-25, 0, -23), 2.2f, Dogs, "home.dogs"), new("lamps", new(-20, 0, -27), 1.8f, Lamps, "home.lamps"), new("learn", new(-20, 0, -22), 1.6f, Learned, "home.learned"), new("flight", new(-37, 0, -30), -.6f, Flight, "home.flown"),
-        new("home", City(40, 118), 0, Home, "home.seen"), new("wall", new(0, 0, 3), 0, Wall, "home.names"), new("voice", Vault + new Vector3(0, 0, 11), 0, Voice, "home.dead"),
+        new("home", City(40, 131), 0, Home, "home.seen"), new("wall", new(0, 0, 3), 0, Wall, "home.names"), new("voice", Vault + new Vector3(0, 0, 11), 0, Voice, "home.dead"),
     ];
     public override Place[] Places() => Here switch
     {
-        "city" => [.. new DeadCity().Places(), new OldLamps(City(35, 117), City(46, 131), City(35.5f, 152)), new Menagerie("oldone")],
+        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new Menagerie("oldone")],
         "deep" => [new DeepWay(), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
-        _ => [new CampGround(), CampGround.Range, new Mounds(), new Menagerie("oldone", "dog")],
+        _ => [new CampGround { Tonight = true }, CampGround.Range, new Mounds(), new Menagerie("oldone", "dog")],
     };
 
     public override void Set(World world)
@@ -36,6 +36,13 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         bool awake = world.Facts.Contains("home.awake"); int kin = 0; for (int i = 0; i < 8; i++) if (i != 5) { var one = new OldOne($"kin-{kin++}", world.Level.On(Plan.Specimen(i).X, Plan.Specimen(i).Z)); world.Bring(awake ? one.Act("stand") : one.Act("frozen")); }
         if (beat is "wake" or "dogs" or "lamps") foreach (var (id, x, z) in ((string, float, float)[])[("lake", -14.9f, -20.4f), ("gedney", -14, -13)]) ((Person)world.Bring(new Person(id, world.Level.On(x, z), id == "lake" ? 1.57f : 0))).Led = true;
         if (beat is "wake" or "dogs" or "lamps") world.Bring(new OldOne("cut", world.Level.On(Plan.Lab.X, Plan.Lab.Z)) { Bench = LabTent.Top, Stray = 3 }.Act("cut"));
+    }
+
+    /// <summary>Cold does nothing to them, and what their hands make between them never runs out. They are too tall for the tents of men.</summary>
+    public override void Tick(World world)
+    {
+        (world.Needs.Warmth, world.Needs.Fingers) = (1, 1); if (world.Role is not Elder me) return; if (world.Arms.Now == Weapon.Disturber && world.Arms.Rounds.Spare < 8) world.Arms.Give(Weapon.Disturber, 24);
+        bool low = false; if (Here == "camp") foreach (var zone in world.Level.Zones) if (zone.Echo == "tent") { var at = world.Hero.Feet; low |= at.X > zone.Low.X - .7f && at.X < zone.High.X + .7f && at.Z > zone.Low.Z - .7f && at.Z < zone.High.Z + .7f; } me.Bows = low ? .70f : 1;
     }
 
     /// <summary>Do something every tick until something else is true.</summary>
@@ -59,8 +66,11 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     {
         if (w.Role is not Elder) w.Be(new Elder(), cut: true); w.Play("fight", .8f); w.Arms.Give(Weapon.Disturber, 24); foreach (var one in w.Beings.OfType<OldOne>()) if (one.Id != "cut" && one.Doing == "stand") one.Act("listen");
         // From this side they are fast, loud and many. They come out of the white where the noise was.
-        for (int i = 0; i < 7; i++) { var dog = (Dog)w.Bring(new Dog($"dog-{i}", w.Level.On(-6 + i % 3 * 2.2f, -6 + i / 3 * 2.4f), -.8f)); (dog.Life, dog.Fierce) = (.5f, (4.4f + .3f * (i % 3), .07f)); dog.Go(5.4f, w.Level.On(-22 + i % 4 * 1.5f, -24 + i % 3 * 1.6f)); w.Say("bark", dog.Head, default, 1, dog.Id); }
-        w.Aim("Small warm animals. They burn"); yield return w.After(1.2f); foreach (var dog in w.Beings.OfType<Dog>()) dog.Foe = true; yield return w.Won(); w.Rest(); w.Play("elder", .5f); yield return w.After(2);
+        void Pack(int from, int to, Vector3 at) { for (int i = from; i < to; i++) { var dog = (Dog)w.Bring(new Dog($"dog-{i}", w.Level.On(at.X + i % 3 * 2.2f, at.Z + i / 3 * 2.4f), -.8f)); (dog.Life, dog.Fierce) = (.5f, (4.4f + .3f * (i % 3), .07f)); dog.Go(5.4f, w.Level.On(-22 + i % 4 * 1.5f, -24 + i % 3 * 1.6f)); w.Say("bark", dog.Head, default, 1, dog.Id); } }
+        Pack(0, 3, new(-6, 0, -6));
+        w.Aim("Small warm animals. They burn"); yield return w.After(1.2f); foreach (var dog in w.Beings.OfType<Dog>()) dog.Foe = true; yield return w.Won(); yield return w.After(2.5f);
+        // The rest of them were cleverer, and come from two sides.
+        Pack(3, 6, new(-34, 0, -10)); Pack(6, 9, new(-10, 0, -34)); yield return w.After(1); foreach (var dog in w.Beings.OfType<Dog>()) if (!dog.Dead) dog.Foe = true; yield return w.Won(); w.Rest(); w.Play("elder", .5f); yield return w.After(2);
     }
 
     private static IEnumerable<Func<bool>> Lamps(World w)
@@ -68,19 +78,19 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         if (w.Role is not Elder) w.Be(new Elder(), cut: true); var camp = CampGround.Of(w); camp.Shut = false; if (w.Arms.Now == null) w.Arms.Give(Weapon.Disturber, 24); w.Play("elder", .6f); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var lake = w.Find<Person>("lake")!; var cut = w.Find<OldOne>("cut")!; var gedney = w.Find<Person>("gedney")!;
         Vector3 Wall(string sheet) { var (a, b) = camp.Foot(sheet); return (a + b) / 2 + new Vector3(0, 1.45f, 0); } void Tear(string sheet) { camp.Set(sheet, CampGround.Cloth.Torn); w.Say("tear", Wall(sheet), default, 1, "hero", "cloth"); }
         // Inside is light, and one of them lies in it, open.
-        w.Level.Add(new("lab", Wall("lab-a0"), "Open the skin of the tent") { Hold = 1.2f, Reach = 3, Grip = "pull" }); w.Aim("One of us is in there, in the light", handle: "lab", way: [w.Level.On(-13.5f, -27), w.Level.On(-9.6f, -24.5f)]); yield return w.Done("lab"); Tear("lab-a0"); lake.Act("lake-still").Face(() => w.Hero.Feet); w.Say("scream", lake.Head, default, .7f, "lake"); w.Speak(Lines11.Table); yield return w.Hush();
+        w.Level.Add(new("lab", Wall("lab-b0"), "Open the skin of the tent") { Hold = 1.2f, Reach = 3, Grip = "pull" }); w.Aim("One of us is in there, in the light", handle: "lab"); yield return w.Done("lab"); Tear("lab-b0"); lake.Act("lake-still").Face(() => w.Hero.Feet); w.Say("scream", lake.Head, default, .7f, "lake"); w.Speak(Lines11.Table); yield return w.Hush();
         w.Level.Add(new("lake", lake.Head - new Vector3(0, .3f, 0), "Take it away from the table") { Hold = .7f, Reach = 4.2f, Grip = "pull" }); w.Aim("It has the knife", handle: "lake"); yield return w.Done("lake"); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; w.Say("claw", lake.Head, default, 1, "hero"); w.Beings.Remove(lake); camp.Taken = true; cut.Act("rise"); w.Say("rise", cut.Head, default, 1, "cut"); yield return w.After(3); camp.Glow = 1; w.Say("light", lab + new Vector3(0, 2, 0), who: "lamp");
         // One of them has a stick that burns, and he stands where the lamps are. Without them he sees nothing.
-        w.Play("fight", 1); var man = new Marksman(gedney); var left = new List<(string Name, string Sheet, Vector3 Post)> { ("lab", "lab-a0", new(-14, 0, -14.6f)), ("mess", "mess-a1", new(-6.4f, 0, -12.6f)), ("wireless", "wireless-a0", new(-16.6f, 0, -4.2f)) }; gedney.Put(w.Level.On(left[0].Post.X, left[0].Post.Z), 0);
+        w.Play("fight", 1); var man = new Marksman(gedney); var left = new List<(string Name, string Sheet, Vector3 Post)> { ("lab", "lab-b0", new(-14, 0, -14.6f)), ("mess", "mess-w", new(-6.4f, 0, -12.6f)), ("wireless", "wireless-e", new(-12.6f, 0, -4.2f)) }; gedney.Put(w.Level.On(left[0].Post.X, left[0].Post.Z), 0);
         foreach (var one in w.Beings.OfType<OldOne>().ToArray()) if (one.Id is "kin-1" or "kin-3") one.Act(null).Go(2.4f, w.Level.On(one.Id == "kin-1" ? -5 : -26, -26), w.Level.On(one.Id == "kin-1" ? 7 : -26, one.Id == "kin-1" ? -20 : -6));
         while (left.Count > 0)
         {
-            foreach (var (name, sheet, _) in left) if (w.Level.Handle("out-" + name) == null) w.Level.Add(new("out-" + name, Wall(sheet), "Put out the light") { Hold = .9f, Reach = 3, Grip = "pull" }); var next = left.MinBy(l => w.Hero.Flat(Wall(l.Sheet))); w.Aim("Put out their lights", handle: "out-" + next.Name); int before = left.Count;
+            foreach (var (name, sheet, _) in left) if (w.Level.Handle("out-" + name) == null) w.Level.Add(new("out-" + name, name == "lab" ? lab + new Vector3(-.6f, 1.6f, -1) : Wall(sheet), "Put out the light") { Hold = .9f, Reach = 3, Grip = "pull" }); var next = left.MinBy(l => w.Hero.Flat(Wall(l.Sheet))); w.Aim("Put out their lights", handle: "out-" + next.Name, way: next.Name == "mess" && w.Hero.Feet.Z < -16 && w.Hero.Feet.X < -10 ? [w.Level.On(-18.2f, -21.5f), w.Level.On(-18.2f, -15.2f), w.Level.On(-9, -15.2f)] : []); int before = left.Count;
             yield return Until(() => left.Any(l => w.Done("out-" + l.Name)()), () => man.Tick(w)); var gone = left.First(l => w.Done("out-" + l.Name)()); left.Remove(gone); if (gone.Name == "lab") camp.Glow = 0; else { camp.Out.Add(gone.Name); Tear(gone.Sheet); } w.Say("dark", Wall(gone.Sheet), default, 1, "lamp"); w.Say("piping", Wall(gone.Sheet), default, .8f, "kin-0"); man.Rests = 1.1f + .6f * left.Count;
             if (left.Count > 0) { var post = left[0].Post; gedney.Act(null); gedney.Go(3.6f, w.Level.On(post.X, post.Z)); yield return w.After(1.2f); }
         }
         // It is dark, and only one light is left, in his hand. It shakes.
-        w.Play("elder", .3f); w.Rest(); gedney.Act(null); gedney.Lit = true; var place = w.Level.On(-9.5f, -7.5f); gedney.Go(1.6f, place); gedney.Face(() => w.Hero.Feet); w.Speak(Lines11.Lamp); w.Aim("Go to the last light", place); yield return () => w.Hero.Flat(gedney.Feet) < 6;
+        w.Play("elder", .3f); w.Rest(); gedney.Act(null); gedney.Lit = true; var place = gedney.Stop().Feet; gedney.Face(() => w.Hero.Feet); w.Speak(Lines11.Lamp); w.Aim("Go to the last light", place); yield return () => w.Hero.Flat(gedney.Feet) < 6;
         gedney.Stop().Act("aim"); w.Say("empty", gedney.Head, who: "gedney", what: "rifle"); yield return w.After(1); gedney.Lit = false; gedney.Act("hurt"); w.Rest(); yield return w.After(2); w.Speak(Lines11.Word); yield return w.Hush(); w.Speak(Lines11.Answer); yield return w.Hush();
         w.Level.Add(new("hold", gedney.Feet + new Vector3(0, .7f, 0), "Hold it") { Hold = 3, Reach = 3.4f, Grip = "touch" }); w.Aim("It is so cold", handle: "hold"); yield return w.Done("hold"); gedney.Act("still"); w.Say("hush", w.Hero.Feet, Vector3.UnitY, 4); w.Rest(); yield return w.After(3);
     }
@@ -88,15 +98,15 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static IEnumerable<Func<bool>> Learned(World w)
     {
         // The same table, the same lamp, the same four places. Nobody is angry.
-        var before = w.Chapter.Air; var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = .1f; camp.Set("lab-a0", CampGround.Cloth.Torn); w.Blow(before with { Deep = .92f, Dark = 0, Snow = 0, Drift = 0, Wind = new(9, 5) }, 0); w.Beings.RemoveAll(b => b is Person or Dog || b.Id is "cut"); w.Arms.Reset(); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z);
-        var man = (Person)w.Bring(new Person("gedney", table + new Vector3(0, .66f, 1.0f), 0)); man.Led = true; man.Act("still"); var cuts = (OldOne)w.Bring(new OldOne("cutter", table + new Vector3(-1.28f, 0, .35f), MathF.PI / 2).Act("examine")); w.Bring(new OldOne("watcher", table + new Vector3(.2f, 0, 2.35f), 0).Act("listen"));
-        w.Play("wrong", .5f); var learn = new Learn(cuts); w.Be(learn, cut: true); w.Aim("Hold the light"); yield return w.After(2); w.Speak(Lines11.Learn); yield return () => learn.Share >= 1; w.Play("grief", .5f); w.Aim("Wrap it up"); yield return () => learn.Done; w.Rest(); yield return w.After(3);
+        var before = w.Chapter.Air; var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = .1f; camp.Set("lab-b0", CampGround.Cloth.Torn); w.Blow(before with { Deep = .92f, Dark = 0, Snow = 0, Drift = 0, Wind = new(9, 5) }, 0); w.Beings.RemoveAll(b => b is Person or Dog || b.Id is "cut"); w.Arms.Reset(); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z);
+        var man = (Person)w.Bring(new Person("gedney", table + new Vector3(0, .66f, .05f), 0)); man.Led = true; man.Act("still"); var cuts = (OldOne)w.Bring(new OldOne("cutter", table + new Vector3(-1.28f, 0, .35f), MathF.PI / 2).Act("examine")); w.Bring(new OldOne("watcher", table + new Vector3(.2f, 0, 2.35f), 0).Act("listen"));
+        w.Play("wrong", .5f); var learn = new Learn(cuts); w.Be(learn, cut: true); w.Aim("Hold the light"); yield return w.After(2); w.Speak(Lines11.Learn); yield return () => learn.Learnt >= 1; w.Play("grief", .5f); w.Aim("Wrap it up"); yield return Until(() => learn.Done, () => { if (learn.Wrapped) w.Beings.Remove(man); }); w.Rest(); yield return w.After(3);
         w.Beings.RemoveAll(b => b.Id is "cutter" or "watcher" or "gedney"); camp.Glow = 0; w.Blow(before with { Snow = .35f, Drift = .5f, Wind = new(13, 6), Gusts = .5f }, 0);
     }
 
     private static IEnumerable<Func<bool>> Flight(World w)
     {
-        w.Hero.Place(w, w.Level.On(-37, -30), -.6f); w.Be(new Elder(), cut: true); w.Blow(w.Chapter.Air with { Snow = .3f, Drift = .45f, Wind = new(12, 5), Gusts = .4f, Cloud = .8f }, 0); w.Play("grief", .5f); var graves = Mounds.Of(w); int[] mine = [0, 1]; for (int i = 0; i < 3; i++) { Kin(w, i).Put(graves.At(3 + i) + new Vector3(1.3f, 0, 1.5f), 0); Kin(w, i).Act("warm"); Kin(w, i).Target = graves.At(3 + i) + new Vector3(0, .6f, 0); }
+        w.Hero.Place(w, w.Level.On(-37, -30), -.6f); w.Be(new Elder(), cut: true); w.Blow(w.Chapter.Air with { Snow = .04f, Drift = .35f, Wind = new(9, 4), Gusts = .4f, Cloud = .35f, Dark = .15f, SunHeight = 3, SunWay = 215 }, 0); w.Play("grief", .5f); var graves = Mounds.Of(w); int[] mine = [0, 1]; for (int i = 0; i < 3; i++) { Kin(w, i).Put(graves.At(3 + i) + new Vector3(1.3f, 0, 1.5f), 0); Kin(w, i).Act("warm"); Kin(w, i).Target = graves.At(3 + i) + new Vector3(0, .6f, 0); }
         // The six that Lake's men broke out of the ice in pieces are set upright, as one does it.
         w.Speak(Lines11.Six); foreach (int i in mine)
         {
@@ -106,8 +116,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         for (int i = 0; i < 6; i++) graves.High[i] = graves.Star[i] = 1; yield return w.After(1.5f);
         // Home.
         for (int i = 0; i < 3; i++) Kin(w, i).Act("listen"); w.Level.Add(new("rise", w.Level.On(-47, -46) + new Vector3(0, 1.6f, 0), "Open your wings") { Hold = .5f, Reach = 5, Grip = "touch" }); w.Aim("Go home, over the mountains", handle: "rise"); yield return w.Done("rise"); w.Speak(Lines11.Flight); w.Play("wonder", .7f);
-        var from = w.Hero.Feet; Vector3 P(float x, float z, float up) => w.Level.On(x, z) + new Vector3(0, up, 0); var wings = new Homeward([from + new Vector3(0, Elder.Tall + .4f, 0), P(-56, -78, 14), P(-80, -130, 30), P(-104, -190, 46), P(-128, -250, 64), P(-150, -320, 90)], (x, z) => w.Level.On(x, z).Y); w.Be(wings, cut: false); w.Aim("Fly home, over the mountains", P(-150, -320, 60)); int t = 0;
-        yield return Until(() => wings.Passed >= 3 || t > 60 * 40, () => { t++; Along(w, wings, 3); if (t == 60 * 7) w.Blow(w.Air with { Snow = 1, Drift = 1, Mist = 1, Cloud = 1, Wind = new(26, 10) }, 7); }); w.Rest();
+        var from = w.Hero.Feet; Vector3 P(float x, float z, float up) => w.Level.On(x, z) + new Vector3(0, up, 0); var wings = new Homeward([from + new Vector3(0, Elder.Tall + .4f, 0), P(-20, -74, 13), P(26, -44, 24), P(30, 14, 34), P(-18, 34, 42), P(-66, 0, 46), P(-88, -80, 50), P(-108, -170, 60), P(-130, -260, 78), P(-152, -330, 96), P(-160, -372, 110)], (x, z) => w.Level.On(x, z).Y); w.Be(wings, cut: false); w.Aim("Fly home, over the mountains", P(-160, -372, 100)); int t = 0; bool white = false;
+        yield return Until(() => wings.Passed >= 9 || t > 60 * 90, () => { t++; Along(w, wings, 3); if (!white && wings.Passed >= 7) { white = true; w.Blow(w.Air with { Snow = 1, Drift = 1, Mist = 1, Cloud = 1, Wind = new(26, 10) }, 6); } }); w.Rest();
     }
     /// <summary>The three fly beside the player, each a little by itself.</summary>
     private static void Along(World w, Homeward wings, int many)
@@ -120,15 +130,15 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 
     private static IEnumerable<Func<bool>> Home(World w)
     {
-        w.Blow(w.Chapter.Air with { Wind = new(2, 1), Snow = 0, Drift = .05f, Cloud = .1f, SunHeight = 2.2f, SunWay = 40, Gusts = .2f, Cold = -36 }, 0); w.Play("city", .6f);
-        var wings = new Homeward([new(150, 210, 330), new(96, 120, 60), new(44, 42, -170), new(34, -6, -350), new(37, -28, -520), new(39, -44, -640), City(40, 121)], (x, z) => z < -576 ? -60 : w.Level.On(x, z).Y); w.Be(wings, cut: true); for (int i = 0; i < 3; i++) Kin(w, i).Put(wings.At + new Vector3(-9 + i * 9, -2, -12 - i * 4), 0); w.Aim("Come down where the lamps were", City(40, 121)); int t = 0; bool said = false;
-        yield return Until(() => wings.Landed, () => { t++; Along(w, wings, 3); if (!said && wings.Passed >= 2) { said = true; w.Speak(Lines11.Home); } }); for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Put(w.Level.Floor(City(34 + i * 6, 113 + i % 2 * 2, -13)), 0); kin.Act(null).Follow(() => w.Hero.Feet, 4.5f, 3.6f); } yield return w.Hush();
+        w.Blow(w.Chapter.Air with { Wind = new(2, 1), Snow = 0, Drift = .05f, Cloud = .1f, SunHeight = 2.2f, SunWay = 40, Dark = .4f, Gusts = .2f, Cold = -36 }, 0); w.Play("city", .6f);
+        var wings = new Homeward([new(150, 210, 330), new(96, 120, 60), new(44, 42, -170), new(34, -6, -350), new(37, -28, -520), new(39, -44, -640), City(40, 132.5f)], (x, z) => z < -640 ? -74 : z < -576 ? -60 : w.Level.On(x, z).Y); w.Be(wings, cut: true); for (int i = 0; i < 3; i++) Kin(w, i).Put(wings.At + new Vector3(-9 + i * 9, -2, -12 - i * 4), 0); w.Aim("Come down where the lamps were", City(40, 132.5f)); int t = 0; bool said = false;
+        yield return Until(() => wings.Landed, () => { t++; Along(w, wings, 3); if (!said && wings.Passed >= 2) { said = true; w.Speak(Lines11.Home); } }); for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Put(w.Level.Floor(City(33 + i * 6, 129.5f + i % 2, -13)), 0); kin.Act(null).Follow(() => w.Hero.Feet, 4.5f, 3.6f); } yield return w.Hush();
         // The first lamp still remembers. The second one a little. The third nothing.
-        var lamps = OldLamps.Of(w); w.Play("wonder", .5f); (float X, float V, float Turn, string? Does)[][] lived = [[(31, 121, 1.2f, "listen"), (33, 124, 2.4f, "examine"), (44, 118, 4, null), (47, 123, 3, "pipe"), (38, 128, 0, null)], [(50, 134, 3.6f, "warm"), (43.5f, 135, .7f, "listen"), (52, 128, 2, null)]];
+        var lamps = OldLamps.Of(w); w.Play("wonder", .5f); (float X, float V, float Turn, string? Does)[][] lived = [[(46, 141.5f, 5.6f, "listen"), (38, 139.5f, 1.2f, "examine"), (35, 137, 1.4f, null), (45.5f, 135.5f, 4, "pipe"), (40, 141, 2.6f, null)], [(28.5f, 141.5f, 2, "warm"), (33, 146.5f, 5.9f, "listen"), (29, 148, .4f, null)]];
         for (int i = 0; i < 3; i++)
         {
             w.Level.Add(new($"lamp-{i}", lamps.Dish(i), "Wake the lamp") { Hold = 1.2f, Reach = 3, Grip = "touch" }); w.Aim("Wake the lamps", handle: $"lamp-{i}"); yield return w.Done($"lamp-{i}"); if (i == 2) { lamps.Wake(w, 2, .5f, .22f); w.Play("grief", .5f); yield return w.After(4); break; }
-            lamps.Wake(w, i, i == 0 ? 13 : 6, i == 0 ? 1 : .55f); var shades = lived[i].Select((l, k) => (Shade)w.Bring(new Shade($"shade-{i}-{k}", w.Level.Floor(City(l.X, l.V, -13)), l.Turn) { There = 1 }).Act(l.Does)).ToArray(); foreach (var shade in shades) if (shade.Doing == null) shade.Go(.8f, w.Level.Floor(shade.Feet + new Vector3(shade.Yaw > 2 ? -9 : 7, .5f, -7))); w.Say("piping", shades[^1].Head, default, .5f, "shade"); yield return w.After(2); w.Say("piping", shades[0].Head, default, .4f, "shade"); yield return w.After(i == 0 ? 11 : 4); foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); w.Beings.RemoveAll(b => b is Shade);
+            lamps.Wake(w, i, i == 0 ? 13 : 6, i == 0 ? 1 : .55f); var shades = lived[i].Select((l, k) => (Shade)w.Bring(new Shade($"shade-{i}-{k}", w.Level.Floor(City(l.X, l.V, -13)), l.Turn) { There = 1 }).Act(l.Does)).ToArray(); foreach (var shade in shades) if (shade.Doing == null) shade.Go(.8f, w.Level.Floor(shade.Feet + new Vector3(shade.Yaw > 2 ? -7 : 5, .5f, -5))); w.Say("piping", shades[^1].Head, default, .5f, "shade"); yield return w.After(2); w.Say("piping", shades[0].Head, default, .4f, "shade"); yield return w.After(i == 0 ? 11 : 4); foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); w.Beings.RemoveAll(b => b is Shade);
         }
         w.Speak(Lines11.House); w.Aim("Someone must be here", Arch); yield return w.Near(Arch, 9); w.Say("piping", w.Hero.Eye, default, 1, "hero"); yield return w.Hush(); yield return w.Near(Arch, 3.5f); w.Rest();
     }

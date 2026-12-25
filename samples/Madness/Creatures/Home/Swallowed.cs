@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using static MantisProject.Exact;
 
 namespace MantisProject;

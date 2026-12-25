@@ -18,6 +18,8 @@ internal partial class Walk(float eyes = Hero.EyeHeight) : Role
 
     /// <summary>For a body that is not a man's: how many times faster it is, whether it treads with two feet, and what carries it along besides them, in metres per second.</summary>
     protected virtual float Quick => 1;
+    /// <summary>How much of its height it keeps when it stands. Less under a low roof.</summary>
+    public float Bows { get; set; } = 1;
     protected virtual bool Treads => true;
     protected Vector2 Thrust { get; set; }
 
@@ -95,7 +97,7 @@ internal partial class Walk(float eyes = Hero.EyeHeight) : Role
         if (Pressed(PlayerButtons.Use, command)) { hero.Lit = !hero.Lit; world.Say("click", hero.Eye, who: "hero"); }
 
         // ---- The eyes
-        float high = hero.Slides ? .5f : hero.Posture switch { Posture.Crouch => .56f, Posture.Crawl => .27f, _ => 1 }; if (heavy) high *= .96f; _eye += (_tall * high - _eye) * (hero.Slides ? .22f : .13f); _height += (hero.Feet.Y - _height) * (body.Grounded ? .3f : 1); hero.Eye = new(hero.Feet.X, _height + _eye, hero.Feet.Z);
+        float high = hero.Slides ? .5f : hero.Posture switch { Posture.Crouch => .56f, Posture.Crawl => .27f, _ => Bows }; if (heavy) high *= .96f; _eye += (_tall * high - _eye) * (hero.Slides ? .22f : .13f); _height += (hero.Feet.Y - _height) * (body.Grounded ? .3f : 1); hero.Eye = new(hero.Feet.X, _height + _eye, hero.Feet.Z);
         // Lean out beside a corner. Whoever runs looks back over that shoulder instead.
         double lean = command.Lean; bool turns = Math.Abs(lean) > .3 && hero.Speed > 2.4f && y > .3; if (turns) _side = Math.Sign(lean); _back += ((turns ? 1 : 0) - _back) * .16f; if (_back < .002f) _back = 0;
         _peek += ((turns || hero.Speed > 2.4f || hero.Posture is Posture.Crawl or Posture.Squeeze ? 0 : (float)lean) - _peek) * .14f; if (MathF.Abs(_peek) < .002f) _peek = 0;
