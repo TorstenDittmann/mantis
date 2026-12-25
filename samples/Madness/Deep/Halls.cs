@@ -179,13 +179,15 @@ internal sealed class Halls : Place
             {
                 var (a, b, c, d) = (rim[i], rim[(i + 1) % n], inner[(i + 1) % n], inner[i]); var right = b - a; right = Vector3.Normalize(right); var up = d - a; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); var face = new Face(a, right, up); Vector2 P(Vector3 v) => new(Vector3.Dot(v - a, right), Vector3.Dot(v - a, up)); Row(mason, face, [P(a), P(b), P(c), P(d)], mood.Tone * .9f, .01f, 1.5f, .02f);
             }
-            var roof = new Face(inner[0], Vector3.UnitX, Slope(inner, Vector3.UnitZ)); mason.Pave(roof, [.. inner.Select(p => new Vector2(p.X - inner[0].X, p.Z - inner[0].Z))], 2.6f, mood.Tone * .85f, 1.3f, .03f, .2f); yield return null;
+            var roof = new Face(inner[0], Vector3.UnitX, Slope(inner, Vector3.UnitZ)); int parts = Parts(inner); for (int i = 0; i < parts; i++) { mason.Pave(roof, [.. inner.Select(p => new Vector2(p.X - inner[0].X, p.Z - inner[0].Z))], 2.6f, mood.Tone * .85f, 1.3f, .03f, .2f, null, i, parts); yield return null; }
         }
         if (mason.Mesh(plain) is { } walls) yield return Still(walls, "walls");
         if (room.Floorless) yield break; var ground = new Mason(room.Seed * 101 + 5); var outline = room.Floor.Select(p => new Vector2(p.X - room.Floor[0].X, room.Floor[0].Z - p.Z)).Reverse().ToArray(); var level = new Face(room.Floor[0], Vector3.UnitX + new Vector3(0, Slope(room.Floor, Vector3.UnitX).Y, 0), -Slope(room.Floor, Vector3.UnitZ));
-        if (room.Ribbed) Ribs(ground, room); else ground.Pave(level, outline, 1.55f, mood.Tone * .95f, 1.4f, .016f, room.Seed * .37f, p => Mason.Noise(p * .9f + new Vector2(room.Seed)) * .03f);
+        if (room.Ribbed) Ribs(ground, room); else { int parts = 2 * Parts(room.Floor); for (int i = 0; i < parts; i++) { ground.Pave(level, outline, 1.55f, mood.Tone * .95f, 1.4f, .016f, room.Seed * .37f, p => Mason.Noise(p * .9f + new Vector2(room.Seed)) * .03f, i, parts); yield return null; } }
         yield return ground.Mesh(DeepFinish.Stone(mood.Look, mood.Grit)) is { } floor ? Still(floor, "floor") : null;
     }
+    // A page stands still while it lays a floor, so a large one is laid in parts.
+    private static int Parts(Vector3[] corners) => 1 + (int)((corners.Max(p => p.X) - corners.Min(p => p.X)) * (corners.Max(p => p.Z) - corners.Min(p => p.Z)) / 600);
     // One metre along an axis on the plane of these corners.
     private static Vector3 Slope(Vector3[] corners, Vector3 axis) { var n = Vector3.Normalize(Vector3.Cross(corners[1] - corners[0], corners[^1] - corners[0])); return axis - Vector3.UnitY * (Vector3.Dot(axis, n) / n.Y); }
     private static Vector3[] Inset(Vector3[] corners, float by)
