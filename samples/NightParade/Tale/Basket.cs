@@ -93,20 +93,22 @@ internal sealed class Basket : Hunt
     // ---------------------------------------------------------------- the picture
 
     private static Vector3 Stands(Wake.Guest g) => Ground.On(Rests + Scale(Right(g.Ahead), .55f));
-    private static readonly House[] Baskets = [.. Enumerable.Range(0, 9).Select(many => new House("cucumbers-" + many, (shell, fine, _) =>
+    // From nothing to eight, with none to three of them eaten at the end.
+    private static readonly House[] Baskets = [.. Enumerable.Range(0, 36).Select(what => new House("cucumbers-" + what, (shell, fine, _) =>
     {
-        Things.Basket(shell, .23f, .17f); for (int i = 0; i < many; i++) { int k = i; Things.Put(fine, new((k % 3 - 1) * .085f, .165f + .03f * (k / 3), (k % 2 - .5f) * .06f), .9f * (k % 4 - 1.5f), q => Watermill.Cucumber(q, .27f + .02f * (k % 3), false), .35f + .15f * (k % 3 - 1)); }
+        int many = what / 4, ends = what % 4; Things.Basket(shell, .23f, .17f); for (int i = 0; i < many; i++) { int k = i; Things.Put(fine, new((k % 3 - 1) * .085f, .165f + .03f * (k / 3), (k % 2 - .5f) * .06f), .9f * (k % 4 - 1.5f), q => Cucumber.Grow(q, .27f + .02f * (k % 3), k + 1, k >= many - ends ? .13f + .03f * (k % 3) : 0), .35f + .15f * (k % 3 - 1)); }
     }, 1))];
-    private static readonly House One = new("cucumber", (shell, _, _) => Watermill.Cucumber(shell, .20f, false), 1);
+    private static House Full(Now n) => Baskets[Math.Min(8, n.In) * 4 + Math.Min(3, n.Thief.Ends)];
+    private static readonly House One = new("cucumber", (shell, _, _) => Cucumber.Grow(shell, .24f, 3), 1);
     public override void Draw(ProjectGame w, Canvas canvas)
     {
         var n = Of(w); if (n.Girl is not { } g) return; WakePicture.Body(canvas, g, w); var h = w.Hunter;
         if (n.Mine)
         {
             var feet = canvas.Between(h.FeetBefore, h.Feet); float hip = Easing.Smooth(float.Lerp(n.Thief.HipBefore, n.Thief.Hip, canvas.Blend)), step = .012f * MathF.Sin(h.Feet.X * 4 + h.Feet.Z * 4); float turn = MathF.Atan2(h.Ahead.X, h.Ahead.Z);
-            Baskets[Math.Min(8, n.In)].Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + Scale(h.Ahead, .50f - .16f * hip) - Scale(Right(h.Ahead), .46f * hip) + new Vector3(0, .93f + step - .16f * hip, 0)));
+            Full(n).Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + Scale(h.Ahead, .50f - .16f * hip) - Scale(Right(h.Ahead), .46f * hip) + new Vector3(0, .93f + step - .16f * hip, 0)));
         }
-        else Baskets[Math.Min(8, n.In)].Draw(canvas, Matrix4x4.CreateTranslation(n.Hers ? Ground.On(g.Feet + Scale(g.Ahead, .4f)) : Stands(g)));
+        else Full(n).Draw(canvas, Matrix4x4.CreateTranslation(n.Hers ? Ground.On(g.Feet + Scale(g.Ahead, .4f)) : Stands(g)));
         foreach (var at in n.Lost) One.Draw(canvas, Matrix4x4.CreateRotationY(at.X * 9) * Matrix4x4.CreateTranslation(at));
         n.Thief.Draw(canvas); if (n.Laid >= 0) One.Draw(canvas, Matrix4x4.CreateRotationY(1.2f) * Matrix4x4.CreateTranslation(Mound + new Vector3(.07f, .20f, .06f)));
     }

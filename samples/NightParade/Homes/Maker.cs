@@ -59,6 +59,8 @@ internal sealed class Maker
         float e = edge > 0 ? edge : MathF.Min(.012f, MathF.Min(wide, thick) * .13f), w = wide / 2, t = thick / 2, tone = .86f + .28f * Dice(seed, 1); var color = (tint ?? Vector3.One) * tone; var shift = new Vector2(Dice(seed, 2) * 7, Dice(seed, 3) * 7);
         if (Coarse)
         {
+            // It throws the shadow, so it lies a little inside of the hewn one. Else a lamp close by draws its flat face as spots on the uneven wood.
+            float inside = hewn * 1.8f + .0015f; w -= MathF.Min(inside, w * .3f); t -= MathF.Min(inside, t * .3f);
             foreach (var (o, s, half, wideSide) in ((Vector3, Vector3, float, float)[])[(x * w, y * t, t, thick), (-x * w, y * t, t, thick), (y * t, x * w, w, wide), (-y * t, x * w, w, wide)]) Quad(look, a + o - s, a + o + s, b + o + s, b + o - s, o, new(color, 1), shift, shift + new Vector2(0, wideSide), shift + new Vector2(length, wideSide), shift + new Vector2(length, 0)); return this;
         }
         var (points, corners) = Part(look);
@@ -245,6 +247,9 @@ internal sealed class Maker
         foreach (var (look, (from, corners)) in other._parts) { var (points, all) = Part(look); uint first = (uint)points.Count; foreach (var v in from) Put(points, Vector3.Transform(v.Position, at), Vector3.TransformNormal(v.Normal, at), v.Color, v.UV); foreach (uint i in corners) all.Add(first + i); }
         return this;
     }
+
+    /// <summary>Darkens or tints all that it has made so far by a function of the place, as soot does above a fire.</summary>
+    public Maker Tone(Func<Vector3, Vector3> by) { foreach (var (points, _) in _parts.Values) for (int i = 0; i < points.Count; i++) { var v = points[i]; points[i] = v with { Color = v.Color * new Vector4(by(v.Position), 1) }; } return this; }
 
     public Maker Take(Maker other) => Join(other, Matrix4x4.Identity);
 
