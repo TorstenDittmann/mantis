@@ -37,6 +37,8 @@ internal sealed class Hunter(ProjectGame game)
     public readonly List<Landed> Blows = [];
     /// <summary>How far the left hand has let go of the grip. Only the picture shows it.</summary>
     public float Loose, LooseBefore;
+    /// <summary>How far the left hand is at the lantern instead. Only the picture shows it.</summary>
+    public float Lifts, LiftsBefore;
     /// <summary>The blood you last shook off the steel.</summary>
     public Landed? Shed;
     public float Noise;
@@ -73,7 +75,7 @@ internal sealed class Hunter(ProjectGame game)
     }
 
     /// <summary>Nothing moves in this tick.</summary>
-    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore) = (Feet, Eye, Sword, Loose); Gait.Stand(); }
+    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore, LiftsBefore) = (Feet, Eye, Sword, Loose, Lifts); Gait.Stand(); }
 
     /// <summary>Turn to a point, for the few moments that take the view.</summary>
     internal void Face(Vector3 at)
@@ -139,6 +141,7 @@ internal sealed class Hunter(ProjectGame game)
         // When it is over, you shake the blood off the steel. Whatever you do next goes first.
         if (_flick < 0 && _put < 0 && _calm > 80 && Blood > .12f) Flick(); else if (_calm == 80 && Blood > 0) Put();
         if (Act != Act.Ready || Guarding || _dodge > 0 || Seated || _put >= 0 && game.Rival != null && !Drill.On) _flick = _put = -1;
+        Lifts = Math.Clamp(Lifts + (Lamp.Held > 6 || Lamp.Where is LampAt.Hand || Lamp.Where is LampAt.Thrown && Lamp.Since < 9 ? .20f : -.10f), 0, 1);
         Loose = Math.Clamp(Loose + (_flick >= 0 || _put >= 0 ? .10f : -.09f), 0, 1);
         Settle();
     }
@@ -227,7 +230,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             // Two hands' width of the blade are in it. The arms go with it as far as they reach, and the hands shake.
             var d = _sticks - Eyes; var r = Right(Ahead); var f = Sight; var u = Cross(r, f); var at = new Vector3(Dot(d, r), Dot(d, u), Dot(d, f));
-            var arm = new Vector3(.16f, -.24f, 0); var point = Unit(at - new Vector3(.45f, -.42f, .12f)); var hilt = at - Scale(point, Edge - .24f); float reach = Length(hilt - arm); if (reach > .70f) hilt = arm + Scale(hilt - arm, .70f / reach); point = Unit(at - hilt);
+            var arm = new Vector3(.24f, -.32f, 0); var point = Unit(at - new Vector3(.52f, -.50f, .10f)); var hilt = at - Scale(point, Edge - Strokes.Deep); float reach = Length(hilt - arm); if (reach > .70f) hilt = arm + Scale(hilt - arm, .70f / reach); hilt.Y = MathF.Min(hilt.Y, -.20f); point = Unit(at - hilt);
             Sword = Carry.Between(Sword, Carry.Upright(new(hilt, point, new(0, -1, .2f))), .55f); _speed = default; return;
         }
         if (Act is Act.Draw)

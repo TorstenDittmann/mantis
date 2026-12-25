@@ -116,7 +116,7 @@ public sealed partial class ProjectGame
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             foreach (var s in ape.Stones) _canvas.Ball(_canvas.Between(s.Before, s.At), .3f, Canvas.Pale);
             foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }
-            if (game.Paper is { } p) _canvas.Lit(Matrix4x4.CreateScale(.1f, .3f, .01f) * Matrix4x4.CreateRotationY(time * 15) * Matrix4x4.CreateTranslation(Vector3.Lerp(p.From, p.To, (p.Ticks + _canvas.Blend) / 14)));
+            CharmShape.Fly(_canvas, game);
         }
     }
 }

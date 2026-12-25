@@ -214,7 +214,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
             return Swing(far);
         }
         if (ape.Mood is Mood.Perch or Mood.Climb) return far > 15 ? Walk(ape.Feet, false) : default;
-        if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper == null && _wait == 0) { _wait = 420; return Press(Use); }
+        if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper is null or { Gone: true } && _wait == 0) { _wait = 420; return Press(Use); }
         if (game.Pictures > 0 && game.Called == 0 && far < 6 && game.Chapter == Chapter.Den) return Press(Reload);
         if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380) return Press(Vault);
         if (ape.Open) return Swing(far);

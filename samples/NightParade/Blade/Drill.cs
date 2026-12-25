@@ -7,7 +7,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Blade;
 
 /// <summary>
-/// The training ground, for pictures of the sword. NIGHT_STAGE="drill:right,left,down,thrust,heavy,guard,block,parry,step,walk,run,look,flick,rest@21" stands before a rolled
+/// The training ground, for pictures of the sword. NIGHT_STAGE="drill:right,left,down,thrust,heavy,guard,block,parry,step,walk,run,look,flick,charm,rest@21" stands before a rolled
 /// straw mat at that hour, and does one thing after the other: the first begins at tick 40, and each next one 40 ticks later. A shipped game never sets it.
 /// </summary>
 internal static class Drill
@@ -35,11 +35,12 @@ internal static class Drill
 internal sealed class Straw(ProjectGame game) : Foe(1)
 {
     public override bool Here => true;
+    public override Vector3 Heart => Feet + new Vector3(0, 1.35f, 0);
     public override Vector3 Head => Feet + new Vector3(0, 1.5f, 0);
     public override void Tick()
     {
         Before[0] = Body[0]; Body[0] = new(Feet + new Vector3(0, .5f, 0), Feet + new Vector3(0, 1.62f, 0), .075f);
-        var (name, t) = Drill.At(game.Tick); if (name is "parry" or "block" && t == 14) game.Hunter.Struck(8, Feet, true, "hook"); if (name == "flick" && t == 0) game.Hunter.Flick();
+        var (name, t) = Drill.At(game.Tick); if (name is "parry" or "block" && t == 14) game.Hunter.Struck(8, Feet, true, "hook"); if (name == "flick" && t == 0) game.Hunter.Flick(); if (name == "charm" && t == 0) game.Paper = new(this, "Hihi", () => game.Paper!.Right = true);
     }
     public override float Wound(int part, float force, Vector3 at, string how) { Hurt[part] += force; return force; }
     public override void Draw(Canvas canvas) { canvas.Limb(Feet, Body[0].A, .03f, Canvas.Wood); canvas.Limb(Body[0].A, Body[0].B, .075f, Canvas.Paper); }
