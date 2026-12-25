@@ -5,7 +5,8 @@ void surface(inout Surface s, SurfaceInput i) {
     if (dot(n, i.view) < 0.) n = -n;
     vec3 c = mix(vec3(.46, .405, .325), mix(vec3(.28, .125, .046), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
     float rim = clamp(i.color.w, 0., 1.);
-    c = mix(vec3(.010, .008, .008), c, smoothstep(.15, .85, rim)); rough = mix(.30, .8, rim);
+    c = mix(vec3(.010, .008, .008), c, smoothstep(.15, .85, rim)); rough = mix(mix(.30, .46, i.instance.x * i.instance.y), .8, rim);
+    c *= mix(1., .20, i.instance.x * i.instance.y);
     s.scatter = vec3(0.);
     if (t > 7.5) {
         // A strip of cedar with a circle of ink on it.
