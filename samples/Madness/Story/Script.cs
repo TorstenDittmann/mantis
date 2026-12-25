@@ -21,9 +21,9 @@ internal static class Script
     [
         new("south:floes", 9, Lines01.Bump), new("south:beach", 14, Lines01.Juno), new("south:beach", 40, Lines01.Load), new("south:barrier", 14, Lines01.Edge), new("south:camp", 3, Lines01.Top),
         new("print:drill", 20, Lines02.Core), new("print:drill", 3, Lines02.Charge, "charge"), new("print:ridges", 25, Lines02.Bridge), new("print:slab", 3, Lines02.Lake),
-        new("cave:boring", 4, Lines03.Whistle), new("cave:bones", 3, Lines03.Dark, "shells"), new("cave:bones", 6, Lines03.Cut, "print"), new("cave:stones", 5, Lines03.Echo),
+        new("cave:boring", 4, Lines03.Whistle),
         new("night:haul", 16, Lines04.Heavy), new("night:haul", 34, Lines04.Moved), new("night:walls", 14, Lines04.Looking), new("night:storm", 4, Lines04.Fewer),
-        new("graves:traces", 30, Lines06.Prints), new("pass:climb", 38, Lines07.Windows), new("pass:gap", 16, Lines07.Weight), new("pass:city", 30, Lines07.River),
+        new("graves:traces", 30, Lines06.Prints), new("pass:climb", 12, Lines07.Poem), new("pass:gap", 16, Lines07.Weight), new("pass:city", 30, Lines07.River),
         new("city:down", 16, Lines08.Steps), new("city:alleys", 12, Lines08.Below), new("city:arch", 2, Lines08.Two),
         new("walls:rebellion", 4, Lines09.Graves), new("walls:map", 2, Lines09.Shunned), new("petrol:room", 8, Lines10.Tin),
         new("chase:run", 7, Lines13.Hurt), new("last:engine", 14, Lines14.Hurry),

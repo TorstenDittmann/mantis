@@ -19,6 +19,6 @@ internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern
         var set = w.Level.On(0, 0) + Hut.Dial; w.Aim("Try to reach Lake", set); yield return w.Near(set, 1.2f);
         // First there is something, in the noise near the end of the dial. Then there is nothing on all of it.
         w.Speak(Lines05.Call); w.Be(new Tune(set, .81f, 2.5f, bare: false)); yield return w.Walking(); w.Speak(Lines05.Signal); w.Aim("Go on turning", set); yield return w.After(1); w.Be(new Tune(set, null, bare: false)); yield return w.Walking(); w.Speak(Lines05.Nothing, Lines05.Go); yield return w.Hush();
-        var plane = w.Level.On(27.4f, 1); w.Aim("Go to the plane", plane, way: [w.Level.On(0, 8), w.Level.On(24, 8)]); yield return w.Near(plane, 3);
+        var plane = w.Level.On(27.4f, 1); w.Find<Person>("danforth")?.Follow(() => w.Hero.Feet, 2.4f); w.Speak(Lines05.Poem); w.Aim("Go to the plane", plane, way: [w.Level.On(0, 8), w.Level.On(24, 8)]); yield return w.Near(plane, 3);
     }
 }

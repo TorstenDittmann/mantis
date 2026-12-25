@@ -17,7 +17,7 @@ internal sealed class Wrapped(Matrix4x4 pose)
         ("pelvis", "spine_03", .15f), ("spine_03", "neck_01", .125f), ("neck_01", "head", .10f), ("upperarm_l", "lowerarm_l", .07f), ("upperarm_r", "lowerarm_r", .07f), ("lowerarm_l", "hand_l", .06f), ("lowerarm_r", "hand_r", .06f),
         ("thigh_l", "calf_l", .09f), ("thigh_r", "calf_r", .09f), ("calf_l", "foot_l", .075f), ("calf_r", "foot_r", .075f), ("foot_l", "ball_l", .06f), ("foot_r", "ball_r", .06f),
     ];
-    private Body? _man; private HoundMotion? _dog; private SkinPose? _coat; private Matrix4x4 _lies; private Mesh? _plaster;
+    private Body? _man; private HoundMotion? _dog; private SkinPose? _coat; private Matrix4x4 _lies, _half; private Mesh? _plaster, _scarf;
     private ClothMesh? _mesh; private Cloth? _cloth; private Vector3[] _goal = [], _edge = []; private ClothCollider[] _under = []; private int _fell, _still; private float _share, _shown;
 
     /// <summary>Whether the cloth has settled.</summary>
@@ -58,6 +58,8 @@ internal sealed class Wrapped(Matrix4x4 pose)
                 for (int i = 0; i < N; i++) strips.Quad(On(i, -1, 0), On(i + 1, -1, 0), On(i + 1, 1, 0), On(i, 1, 0)); for (int i = 0; i < N; i++) strips.Quad(On(i + 1, -1, 0), On(i, -1, 0), On(i, 1, 0), On(i + 1, 1, 0));
             }
             _plaster = strips.Build(Looks.Canvas);
+            // The scarf that the dog has worn, and before her nose the half of a biscuit that was in his pocket.
+            _scarf = Knitted.Laid(from, axis, up, .165f, .30f); var nose = _dog.Bones[HoundBody.Skull].Translation; var dog = Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At); _half = Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(Vector3.Transform(nose + Vector3.Transform(new Vector3(0, .30f, 0), _dog.Bones[HoundBody.Skull].Rotation), dog));
         }
         // Whoever comes back later finds it as it was left.
         for (int i = 0; i < 240 && _share == 1; i++) { Tick(1); if (i % 3 == 2) yield return .99f; }
@@ -79,7 +81,7 @@ internal sealed class Wrapped(Matrix4x4 pose)
         if (_man == null || _dog == null || _coat == null || _cloth == null || _mesh == null) return; float far = Vector3.Distance(sight.Eye, pose.Translation); if (far > 60) return; bool moves = _still <= 100;
         if (_shown > .01f)
         {
-            _man.Draw(scene, _lies, 1, far, "gedney"); _coat.Blend(_dog.Before, _dog.Bones, 1); _coat.AddTo(scene, Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At), new(0, .10f, .16f, .3f)); if (_plaster != null) scene.Batches.Add(new(_plaster, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "plaster" });
+            _man.Draw(scene, _lies, 1, far, "gedney"); _coat.Blend(_dog.Before, _dog.Bones, 1); _coat.AddTo(scene, Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At), new(0, .10f, .16f, .3f)); if (_plaster != null) scene.Batches.Add(new(_plaster, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "plaster" }); if (_scarf != null) { scene.Batches.Add(new(_scarf, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "scarf" }); scene.Batches.Add(Biscuit.Half(true, _half)); }
         }
         scene.Batches.Add(_mesh.Draw(_cloth, moves ? sight.Blend : 1) with { Instances = [new(Matrix4x4.Identity, new(0, 0, 0, .16f))], Id = "gedney-cloth" });
     }

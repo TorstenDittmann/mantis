@@ -17,7 +17,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         new("left", new(-30, 0, -24), 2.6f, Left, "graves.left"),
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new LastTraces(), new Kennel(), new SixGraves()];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new LastTraces(), new Kennel(), new Biscuit(new Biscuit.Left(Plan.Corral + new Vector3(-8.56f, .010f, -4.42f), 2.2f)), new SixGraves()];
     public override void Set(World world)
     {
         world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(-4.4f, 39.2f), 1)).Act("frozen"); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); Dead(world);

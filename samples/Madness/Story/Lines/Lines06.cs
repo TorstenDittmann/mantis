@@ -21,7 +21,7 @@ internal static class Lines06
         Tent = Of("c06.tent", ("dyer", "[after a long silence] Nobody else comes in here."), ("danforth", "[outside] Is it Lake?"), ("dyer", "I'm not going to say who it is."), ("dyer", "[to himself] They cleaned the knives.")),
         Book = Of("c06.book", ("dyer", "[reading] 'Eight of them perfect.'"), ("danforth", "Where are the eight?"), ("dyer", "Blown away."), ("danforth", "[gently] It took three men to lift one.")),
         Prints = Of("c06.prints", ("danforth", "There. In the lee of the wall."), ("danforth", "Three-cornered."), ("dyer", "[rubbing it out with his boot] I don't see anything.")),
-        Mounds = Of("c06.mounds", ("danforth", "Professor. Behind the tents."), ("danforth", "Somebody's been burying.")),
+        Mounds = Of("c06.mounds", ("danforth", "Professor. Behind the tents.")),
         Dots = Of("c06.dots", ("danforth", "Six of them. Stars."), ("danforth", "There are dots under the snow. Have you still got that stone?")),
         Other = Of("c06.other", ("danforth", "[turning away] That's one of the broken ones."), ("danforth", "That's not the name, Professor. Look at the order.")),
         Named = Of("c06.named", ("dyer", "This is Lake's. The one he cut."), ("danforth", "They've put him back together."), ("danforth", "[after a silence] It isn't a pattern. It's his name.")),

@@ -35,7 +35,7 @@ internal static class Lines01
         Home = Of("c01.home", ("dyer", "[shouting] The beach! Pull, all of you!")) with { Loud = true },
         Landing = Of("c01.landing", ("lake", "[amused] Mind the penguins. They've never met a professor."), ("gedney", "They think you're one of them, sir.")),
         Juno = Of("c01.juno", ("gedney", "[fond] That's Juno. She picks who she works for."), ("whistle", "[four notes, whistled by Gedney, lightly]"), ("gedney", "See? She comes to that."), ("dyer", "Where did you get that tune?"), ("gedney", "Off the wind, sir. At Cape Adare. You heard it too."), ("dyer", "[a little too quickly] No.")),
-        Load = Of("c01.load", ("pabodie", "[anxious] That's my drill. Carry it like your mother.")),
+        Load = Of("c01.load", ("pabodie", "[anxious] That's my drill. Carry it like your mother."), ("gedney", "[laughing] Mine knitted me a scarf. Juno's wearing it.")),
         /// <summary>The ice with the loads on it breaks off the beach.</summary>
         Shelf = Of("c01.shelf", ("lake", "[shouting] The ice is going! Our loads are on it!"), ("gedney", "[calling] Throw them, sir! I'll catch!")),
         Kept = Of("c01.kept", ("lake", "[laughing] I've seen porters do worse.")),

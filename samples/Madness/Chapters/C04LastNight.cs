@@ -17,7 +17,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Biscuit(new Biscuit.Left(Plan.Trail[0] + new Vector3(-1.70f, .012f, 1.22f), .8f, false, Biscuit.Broken)), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
@@ -27,7 +27,9 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static void Row(World w) { for (int i = 0; i < 8; i++) if (w.Find<OldOne>($"old-{i}") == null && (i != 4 || !w.Facts.Contains("night.seven"))) w.Bring(new OldOne($"old-{i}", w.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen")); }
     private static IEnumerable<Func<bool>> Drag(World w)
     {
-        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
+        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); yield return w.Hush();
+        // He breaks his biscuit with her, as on every day. Today she looks past it at the sledge.
+        var juno = w.Find<Dog>("juno"); if (juno != null) { w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Break your biscuit with Juno", x => x.Know(Biscuit.Broken)) { Hold = .8f, Reach = 2.6f, Grip = "take" }); w.Aim("Get Juno to pull", handle: "juno"); yield return w.Done("juno"); juno.Act("sniff"); yield return w.After(1.6f); juno.Watch = w.Hero.Feet; juno.Act("fear"); } w.Speak(Lines04.Smell); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
         w.Aim("Bring the last of them to the camp, and let no dog near it", way[^1]); w.Be(new LastLoad(way)); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking();
     }
     private static IEnumerable<Func<bool>> Knife(World w)
