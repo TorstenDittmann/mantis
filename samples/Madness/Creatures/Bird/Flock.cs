@@ -44,7 +44,7 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
     public Flock Gather(World world)
     {
         foreach (char c in Id) _seed = (_seed ^ c) * 16777619; if (_seed == 0) _seed = 1;
-        for (int i = 0; i < count; i++) { var bird = (Penguin)world.Bring(new Penguin($"{Id}-{i}", world.Level.Floor(Spot(i) + new Vector3(0, .5f, 0)), Dice() * 6.283f, blind)); Birds.Add(bird); _state[bird] = (0, (int)(Dice() * 200), bird.Life, 0); }
+        for (int i = 0; i < count; i++) { var bird = (Penguin)world.Bring(new Penguin($"{Id}-{i}", world.Level.Floor(Spot(i) + new Vector3(0, .5f, 0)), Dice() * 6.283f, blind) { Flocks = true }); Birds.Add(bird); _state[bird] = (0, (int)(Dice() * 200), bird.Life, 0); }
         return this;
     }
 
@@ -59,7 +59,7 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
         {
             var bird = Birds[i]; var state = _state[bird]; if (bird.Dead) { if (state.Life > 0) Hit(world, bird); _state[bird] = state with { Life = 0 }; continue; }
             if (bird.Life < state.Life) { Hit(world, bird); state.Life = bird.Life; }
-            var gap = bird.Feet - hero.Feet; gap.Y = 0; float far = Length(gap); if (far < Room * 1.9f) around++;
+            bird.Highest = Length(bird.Feet - Home) < 6 ? Home.Y + .5f : float.MaxValue; var gap = bird.Feet - hero.Feet; gap.Y = 0; float far = Length(gap); if (far < Room * 1.9f) around++;
             if (noise is { } n) { state.Fright = 150; bird.Hark = n; }
             else if (loud && far < 3.2f && _anger == 0) { if (state.Fright == 0) Cry(world, bird, .8f); state.Fright = 90; }
             if (state.Fright > 0) state.Fright--; if (state.Next > 0) state.Next--;
@@ -120,6 +120,6 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
     {
         var push = Vector3.Zero; for (int k = 0; k < Birds.Count; k++) if (k != i && !Birds[k].Dead) { var d = bird.Feet - Birds[k].Feet; d.Y = 0; float near = Length(d), room = Room * .74f; if (near < room && near > .001f) push += Scale(d, (room - near) / near * .8f); }
         const float Wide = .74f; float space = _anger > 0 ? .6f : blind ? Wide : .5f; if (far < space && far > .001f) push += Scale(gap, (space - far) / far);
-        float step = Length(push); if (step < .002f) return; push = Shorten(push, _anger > 0 || _state[bird].Fright > 0 ? .045f : .02f); bird.Step(world.Level.Floor(bird.Feet + push + new Vector3(0, .5f, 0)), bird.Speed);
+        float step = Length(push); if (step < .002f) return; push = Shorten(push, _anger > 0 || _state[bird].Fright > 0 ? .045f : .02f); bird.Step(bird.Tread(world, bird.Feet + push), bird.Speed);
     }
 }
