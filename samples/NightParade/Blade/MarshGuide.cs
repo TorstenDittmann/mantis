@@ -8,7 +8,7 @@ namespace MantisProject.Blade;
 /// <summary>Somebody in the marsh, for the pictures and the tests. "walk" goes along the dike with the blade in its sheath, "gong" looks for both gongs, and "north", "south" and "both" fight. Skill is how often a blow is answered in time.</summary>
 internal sealed class MarshGuide(string how, float skill = .75f, int seed = 1)
 {
-    private readonly SeededRandom _dice = new(seed, 67); private bool _held, _parries; private int _seen = -1, _cut, _back; private double _look, _pitch;
+    private readonly SeededRandom _dice = new(seed, 67); private bool _held, _parries; private int _seen = -1, _cut, _back, _since = -1; private Host? _with; private double _look, _pitch;
 
     private double Aim(Hunter h, Vector3 at, double most = .09)
     {
@@ -50,6 +50,9 @@ internal sealed class MarshGuide(string how, float skill = .75f, int seed = 1)
             int left = (blow.Mood == Soldiers.Shoves ? Soldier.Shove - 2 : Soldier.Arrives - 4) - blow.Ticks, key = blow.Number * 100000 + blow.Age - blow.Ticks; if (key != _seen) { _seen = key; _parries = _dice.Chance(skill); }
             Aim(h, blow.Heart); if (left < 14) { if (_parries && left is <= 5 and > -8) hold |= PlayerButtons.Aim; else if (!_parries) y = -.8; if (left < 8) return; }
         }
+        // Some go round the side, to the one with the fan, and give that up when it does not work.
+        if (_with != host) (_with, _since) = (host, host.Age);
+        if (seed % 5 == 0 && host.Age - _since < 1500 && host.Chief is { Stands: true } chief && host.Up.Count() > 1) { near = chief; far = Far(chief.Feet, h.Feet); var d = Flat(h.Feet - host.Middle); var r = Right(host.Face); float side = Dot(d, r) < 0 ? -1 : 1; if (Dot(d, host.Face) > -2 && far > 2.2f) { Aim(h, host.Middle + Scale(r, side * 4.6f) - Scale(host.Face, 4) + new Vector3(0, 1.2f, 0)); y = 1; hold |= PlayerButtons.Sprint; if (MathF.Abs(Dot(d, r)) < 3.2f) x = side * (Dot(host.Face, h.Ahead) < 0 ? -1 : 1); return; } Aim(h, near.Heart); }
         if (far > 1.75f) y = blow == null || near.Open ? .9 : .2; else if (far < 1.1f) y = -.4; if (host.Order == Orders.Forward && blow == null && far is > 1.8f and < 4) x = seed % 2 == 0 ? .7 : -.7;
         if (far < 2.15f && _cut == 0) { press = PlayerButtons.Fire; _cut = 30 + _dice.Next(0, 12); }
     }

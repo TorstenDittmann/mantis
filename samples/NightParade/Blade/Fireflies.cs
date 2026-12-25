@@ -16,6 +16,7 @@ internal sealed class Fireflies
     private static readonly ConditionalWeakTable<ProjectGame, Fireflies> All = [];
     /// <summary>Two ranks of eighteen on each side, and what a figure is made of.</summary>
     private const int Ranks = 2, Files = 18, Each = 22, Figures = Ranks * Files, Lights = 2 * Figures * Each, Worn = 2 * (Host.Many + 1), Within = 12, Sparks = 18;
+    internal static Mesh One => Fly;
     private static readonly Mesh Fly = Solid.Sphere(1, 6, 4).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(.85f, 1.55f, .05f)));
     private readonly RankShape _shape = new();
     private static float Dice(int k, uint s) => SeededNoise.At(k, seed: 2300 + s);
@@ -32,7 +33,7 @@ internal sealed class Fireflies
     private static readonly Vector3[] Body = [new(0, 1.66f, 0), new(-.15f, 1.57f, 0), new(.15f, 1.57f, 0), new(0, 1.47f, .05f), new(-.20f, 1.36f, 0), new(.20f, 1.36f, 0), new(-.08f, 1.24f, .08f), new(.09f, 1.18f, .08f), new(-.17f, 1.05f, 0), new(.16f, 1.02f, 0), new(0, .92f, .06f), new(-.19f, .74f, 0), new(.19f, .72f, 0), new(-.11f, .42f, 0), new(.11f, .38f, 0),
         new(.31f, 1.10f, .16f), new(.31f, 1.48f, .16f), new(.31f, 1.86f, .16f), new(.31f, 2.24f, .16f), new(.31f, 2.62f, .16f), new(.31f, 3.00f, .16f), new(.31f, 3.38f, .16f)];
 
-    private readonly Instance[] _lights = new Instance[Lights], _worn = new Instance[Worn * (Within + Sparks)]; private readonly float[] _shine = new float[Lights];
+    private readonly Instance[] _lights = new Instance[Lights], _worn = new Instance[Worn * (Within + Sparks)], _lone = new Instance[2]; private readonly float[] _shine = new float[Lights];
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
@@ -67,6 +68,9 @@ internal sealed class Fireflies
             // What so many of them throw on the water and the reeds.
             if (far < 90 && Left(host, since) is > 0 and var left) for (int q = -1; q <= 1; q++) { float shine = .12f + .88f * (host.Fights ? MathF.Max(.15f, drum) : Flash(both && since > 600 ? time / 3 : Rhythm(s, time) + .04f + .1f * q)); canvas.Lights.Add(LocalLight.Point(new(Marsh.Middle.X + q * 15, Marsh.Level + 1.5f, Marsh.Middle.Z + s * (Marsh.Front + 2.5f)), new Vector3(.50f, .72f, .08f) * (.24f * shine * left * dusk), 13) with { Scatter = .35f }); }
         }
+        // One on each side has left its rank. It does not flash, and it does not go away from the place where the rope floats.
+        for (int s = -1; s <= 1; s += 2) { var on = Marsh.Hole(s) with { Y = Marsh.Level + .42f } + new Vector3(.16f * MathF.Sin(time * .9f + s), .07f * MathF.Sin(time * 1.3f), .16f * MathF.Cos(time * .7f + s)); float size = truce.Gong(s) == "" ? (.009f + .0022f * Vector3.Distance(on, eye)) * dusk : 1e-5f; _lone[(s + 1) / 2] = new(Matrix4x4.CreateScale(MathF.Max(1e-5f, size)) * Matrix4x4.CreateTranslation(on), Vector4.One); }
+        canvas.Scene.Batches.Add(new(Fly, _lone) { Passes = RenderPass.Color, Id = "marsh-lone" });
         static float Left(Host host, float since) => host.Order == Orders.Broken ? 1 - Ease(0, 200, since) : 1;
         canvas.Scene.Batches.Add(new(Fly, _lights) { Passes = RenderPass.Color, Id = "marsh-lights" });
     }
@@ -95,7 +99,7 @@ internal sealed class Fireflies
                 for (int i = 0; i < Sparks; i++)
                 {
                     int n = m.Number * 40 + i + (host.Side < 0 ? 1000 : 1400); if (since < 0 || since > life || !falls && i > 8) { _worn[at++] = new(none * Matrix4x4.CreateTranslation(p.Feet), Vector4.One); continue; } float s = since / 60, a = Dice(n, 30) * MathF.Tau, out_ = (falls ? .5f : 1.5f) * (.4f + Dice(n, 31)); var from = falls ? held.Heart + new Vector3(0, .2f * (Dice(n, 32) - .5f) + .5f, 0) : m.Struck_.At;
-                    var on = from + new Vector3(MathF.Sin(a) * out_, falls ? .9f + .8f * Dice(n, 33) : .8f * (Dice(n, 33) - .3f), MathF.Cos(a) * out_) * ((1 - MathF.Exp(-1.6f * s)) / 1.6f * (falls ? 1.5f : 2)) + new Vector3(MathF.Sin(s * 3 + a), 0, MathF.Cos(s * 2.3f + a)) * .06f * s; _worn[at++] = new(Matrix4x4.CreateScale(MathF.Max(1e-5f, (.010f + .001f * away) * (1 - s * 60 / life) * MathF.Min(1, dusk + .3f) * Ease(.35f, 1.3f, Vector3.Distance(on, canvas.Eye)))) * Matrix4x4.CreateTranslation(on), Vector4.One);
+                    var on = from + new Vector3(MathF.Sin(a) * out_, falls ? .9f + .8f * Dice(n, 33) : .8f * (Dice(n, 33) - .3f), MathF.Cos(a) * out_) * ((1 - MathF.Exp(-1.6f * s)) / 1.6f * (falls ? 1.5f : 2)) + new Vector3(MathF.Sin(s * 3 + a), 0, MathF.Cos(s * 2.3f + a)) * .06f * s; _worn[at++] = new(Matrix4x4.CreateScale(MathF.Max(1e-5f, (.0065f + .001f * away) * (1 - s * 60 / life) * MathF.Min(1, dusk + .3f) * Ease(.35f, 1.3f, Vector3.Distance(on, canvas.Eye)))) * Matrix4x4.CreateTranslation(on), Vector4.One);
                 }
                 if (alive > 0) lamps.Add((away, held.Heart + p.Ahead * .12f, alive * (stunned ? .4f : shine)));
             }
@@ -121,6 +125,12 @@ internal static class Relics
     }
     private static readonly Lazy<Mesh[]> Gong = new(() => { var m = new Maker(); Disc(m); foreach (int s in (int[])[-1, 1]) m.Cord(Looks.Rope, .007f, new Vector3(s * .10f, .185f, -.03f), new Vector3(s * .12f, .30f, -.01f), new Vector3(s * .13f, .46f, 0)); return m.Done(); }), Sunk = new(() => { var m = new Maker(); Disc(m); m.Tone(_ => new(.42f, .62f, .50f)); for (int k = 0; k < 7; k++) { float a = k * .9f; m.Stalk(Looks.Leafy, new(MathF.Sin(a) * .18f, MathF.Cos(a) * .18f, .02f), new(MathF.Sin(a) * .28f, MathF.Cos(a) * .28f, .09f), .012f, new(.6f, .8f, .5f), default); } return m.Done(); });
 
+    /// <summary>What is left of the rope that it hung from. It floats, and the other end goes down into the dark.</summary>
+    private static readonly Lazy<Mesh[]> Rope = new(() =>
+    {
+        var m = new Maker(); Vector3[] way = [new(.02f, -.42f, 0), new(.05f, -.22f, .03f), new(.10f, -.05f, .02f), new(.20f, .006f, .05f), new(.34f, .008f, -.02f), new(.47f, .006f, .06f), new(.60f, .008f, .16f), new(.66f, .006f, .32f), new(.55f, .006f, .42f)]; for (int k = 0; k < 3; k++) way = [way[0], .. Enumerable.Range(0, way.Length - 1).SelectMany(i => (Vector3[])[Vector3.Lerp(way[i], way[i + 1], .25f), Vector3.Lerp(way[i], way[i + 1], .75f)]), way[^1]];
+        m.Tube(Looks.Rope, way, _ => .010f, new(.62f, .56f, .46f), 8); m.Log(Wood, new(.50f, .010f, .36f), new(.62f, .012f, .49f), .024f, .022f, default, new(1.6f, 1.5f, 1.4f), .03f, 9); return m.Done();
+    });
     private static void Frame(Maker m, Maker fine, int side)
     {
         var foot = On(-6 * side, side * Marsh.Behind); Things.Put(m, foot, 0, q =>
@@ -156,18 +166,28 @@ internal static class Relics
         var was = fine.At; fine.At = Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(at) * was;
         Brushed.Write(fine, "鼓は進め", new(.125f, 1.36f, .158f), new(.13f, 0, 0), new(0, -.175f, 0), .125f, Cut); Brushed.Write(fine, "鉦は帰れ", new(-.125f, 1.36f, .158f), new(.13f, 0, 0), new(0, -.175f, 0), .125f, Cut);
         // A small lantern for each man who still has somebody. On the left side five burn down each year, on the right one three.
-        for (int k = 0; k < 8; k++) { float x = k < 5 ? -.95f - .27f * k : .95f + .30f * (k - 5), z = .42f + .10f * Dice(k, 40); Things.Put(fine, new(x, .02f, z), Dice(k, 41) * 3, q => { q.Box(Looks.Hinoki, new(.12f, .018f, .12f), new Vector3(0, .009f, 0), new(.6f, .5f, .4f)); foreach (int a in (int[])[-1, 1]) foreach (int b in (int[])[-1, 1]) q.Box(Looks.Hinoki, new(.009f, .17f, .009f), new Vector3(a * .05f, .10f, b * .05f), new(.55f, .45f, .36f)); for (int f = 0; f < 4; f++) { var turn = Matrix4x4.CreateRotationY(f * MathF.PI / 2); var c = Vector3.Transform(new(-.05f, .03f, .05f), turn); q.Flat(Looks.Sheet, c, Vector3.TransformNormal(new(.10f, 0, 0), turn), new(0, .14f, 0), Vector3.TransformNormal(Vector3.UnitZ, turn), new Vector3(.95f, .90f, .78f) * (k == 7 ? .55f : 1), 3, 3, .003f); } }, k == 7 ? .5f : 0); }
+        for (int k = 0; k < 8; k++) { var (x, z) = Lantern(k); Things.Put(fine, new(x, .02f, z), Dice(k, 41) * 3, q => { q.Box(Looks.Hinoki, new(.12f, .018f, .12f), new Vector3(0, .009f, 0), new(.6f, .5f, .4f)); foreach (int a in (int[])[-1, 1]) foreach (int b in (int[])[-1, 1]) q.Box(Looks.Hinoki, new(.009f, .17f, .009f), new Vector3(a * .05f, .10f, b * .05f), new(.55f, .45f, .36f)); for (int f = 0; f < 4; f++) { var turn = Matrix4x4.CreateRotationY(f * MathF.PI / 2); var c = Vector3.Transform(new(-.05f, .03f, .05f), turn); q.Flat(Looks.Sheet, c, Vector3.TransformNormal(new(.10f, 0, 0), turn), new(0, .14f, 0), Vector3.TransformNormal(Vector3.UnitZ, turn), new Vector3(.95f, .90f, .78f) * (k == 7 ? .55f : 1), 3, 3, .003f); } }, k == 7 ? .5f : 0); }
         Things.Put(fine, new(0, .275f, .33f), 0, q => { Things.Bowl(q, Looks.Bowl, .070f, .060f); q.Turned(Looks.Water, default, [new(0, .054f), new(.064f, .054f), new(.058f, .050f), new(0, .050f)], null, 24); }); fine.At = was;
     }
+    private static (float X, float Z) Lantern(int k) => (k < 5 ? -.95f - .27f * k : .95f + .30f * (k - 5), .42f + .10f * Dice(k, 40));
+    /// <summary>The paper of a lantern that burns. Seven of the eight do, from dusk until they have burnt down.</summary>
+    private static readonly Mesh Burns = Solid.RoundedBox(new(.103f, .128f, .103f), .004f, 1).With(new PbrMaterial(new(.30f, .20f, .10f, 1), 0, .9f, new(.80f, .36f, .09f)));
+    private static void Lit(Canvas canvas, ProjectGame w)
+    {
+        if (!Skies.Air.Dark(w) || w.Hour is > 1 and < 6.2f) return; var here = Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(Ground.On(Marsh.Mound)); var all = new Instance[7];
+        for (int k = 0; k < 7; k++) { var (x, z) = Lantern(k); float glow = .86f + .14f * MathF.Sin(canvas.Time * (5 + k) + k * 2) * MathF.Sin(canvas.Time * 3.1f + k); all[k] = new(Matrix4x4.CreateRotationY(Dice(k, 41) * 3) * Matrix4x4.CreateTranslation(x, .02f + .10f, z) * here, new(glow, glow, glow, 1)); }
+        canvas.Scene.Batches.Add(new(Burns, all) { Passes = RenderPass.Color, Id = "marsh-lanterns" }); foreach (float x in (float[])[-1.5f, 1.25f]) canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new(x, .32f, .62f), here), new Vector3(1, .47f, .14f) * (x < 0 ? .30f : .20f) * (.95f + .05f * MathF.Sin(canvas.Time * 6.3f)), 6) with { Scatter = .3f });
+    }
     private static readonly House Made = new("marsh", (m, fine, _) => Build(m, fine), 40) { Plain = 44, FineLayer = Shades.Fine };
-    public static bool Beside() => Made.Beside(); public static void Make() { while (Made.Ahead()) { } _ = Gong.Value; _ = Sunk.Value; }
+    public static IEnumerable<Mesh> Few => Gong.Value.Concat(Sunk.Value).Concat(Rope.Value).Append(Burns);
+    public static void Make() { while (Made.Ahead()) { } _ = Gong.Value; _ = Sunk.Value; _ = Rope.Value; }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (Show.Stage != null) while (Made.Ahead()) { } else if (Made.Beside()) return; Made.Draw(canvas, Matrix4x4.CreateTranslation(O)); var truce = Truce.Of(w);
+        if (Show.Stage != null) while (Made.Ahead()) { } else if (Made.Beside()) return; Made.Draw(canvas, Matrix4x4.CreateTranslation(O)); Lit(canvas, w); var truce = Truce.Of(w);
         for (int s = -1; s <= 1; s += 2)
         {
-            if (w.Fact("marsh.gong." + Truce.Name(s)) == "") { var at = Matrix4x4.CreateRotationX(-1.25f) * Matrix4x4.CreateRotationY(s) * Matrix4x4.CreateTranslation(Ground.On(Marsh.Hole(s), .05f)); foreach (var part in Sunk.Value) canvas.Scene.Batches.Add(new(part, [new(at, Vector4.One)]) { Id = "marsh-sunk" + s, StaticTransforms = true }); }
+            if (w.Fact("marsh.gong." + Truce.Name(s)) == "") { var at = Matrix4x4.CreateRotationX(-1.25f) * Matrix4x4.CreateRotationY(s) * Matrix4x4.CreateTranslation(Ground.On(Marsh.Hole(s), .05f)); foreach (var part in Sunk.Value) canvas.Scene.Batches.Add(new(part, [new(at, Vector4.One)]) { Id = "marsh-sunk" + s, StaticTransforms = true }); var floats = Matrix4x4.CreateRotationY(s + .12f * MathF.Sin(canvas.Time * .23f + s)) * Matrix4x4.CreateTranslation(Marsh.Hole(s) with { Y = Marsh.Level + .006f * MathF.Sin(canvas.Time * 1.1f + s) }); foreach (var part in Rope.Value) canvas.Scene.Batches.Add(new(part, [new(floats, Vector4.One)]) { Id = "marsh-rope" + s }); }
             if (w.Fact("marsh.frame." + Truce.Name(s)) == "") continue; float since = (w.Tick - truce.Rung[s < 0 ? 0 : 1] + canvas.Turns) / 60, swing = since > 12 ? 0 : .30f * MathF.Exp(-since * .45f) * MathF.Sin(since * 4.2f); var hangs = Matrix4x4.CreateTranslation(0, -.48f, 0) * Matrix4x4.CreateRotationX(swing) * Matrix4x4.CreateTranslation(Truce.Bell(s) + new Vector3(0, .48f, 0)); foreach (var part in Gong.Value) canvas.Scene.Batches.Add(new(part, [new(hangs, Vector4.One)]) { Id = "marsh-gong" + s });
         }
     }

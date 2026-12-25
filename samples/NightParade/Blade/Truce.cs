@@ -45,6 +45,8 @@ internal sealed class Truce
         if (edge < 0 && h.Deck == null) h.Wade(Marsh.Depth(h.Feet));
         // Whoever treads on it hears it.
         for (int s = -1; s <= 1; s += 2) { bool on = Gong(s) == "" && Far(h.Feet, Marsh.Hole(s)) < .75f; if (on && !_on) { _w.Cue("marsh-dull", Ground.On(Marsh.Hole(s)), .8f); _w.Once("Something under your foot has rung.", 150); } if (Far(h.Feet, Marsh.Hole(s)) < 6) _on = on; }
+        // They stand still, but somebody in so many always shifts his weight, and iron knocks against iron.
+        if (dark && _w.Tick % 430 == 97 && edge < 25) { var quiet = this[_w.Tick % 860 < 430 ? -1 : 1]; if (quiet.Order == Orders.Stands) _w.Cue("geta", quiet.Post + new Vector3((float)(_w.Tick / 430 * 7 % 34) - 17, 1, 0), .4f); }
         var awake = Hosts.FirstOrDefault(o => o.Fights);
         if (awake == null && dark && edge < 3 && _w.Rival == null)
         {

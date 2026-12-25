@@ -25,7 +25,7 @@ internal sealed class Host
     public Vector3 Middle, Face;
     /// <summary>What the drum has said, for the pictures and the tests: the tick of the last beat, and how loud it was.</summary>
     public (int Age, float Loud) Beaten { get; private set; } = (-999, 0);
-    private int _long, _volleys, _fell, _lost, _away; private bool _second, _met; private Vector3 _to;
+    private int _long, _turned, _volleys, _fell, _lost, _away; private bool _second, _met; private Vector3 _to;
     public int Volleys { get; private set; } public int Fallbacks { get; private set; } public int Closed { get; private set; }
 
     public Host(ProjectGame w, int side, int seed)
@@ -71,19 +71,24 @@ internal sealed class Host
             case Orders.Rises: if (Ticks is 1 or Beat or 2 * Beat) Drum(.5f + .25f * (Ticks / Beat)); break;
             case Orders.Forward:
                 // One pace on every beat, all with the same foot.
-                if (beat == 1) Drum(.8f); if (beat < 22 && ahead > 3.0f) { float pace = (ahead > 8 ? 1.7f : .95f) / 22; Middle += Scale(Unit(Scale(Face, 1) + Scale(Right(Face), Math.Clamp(aside * .16f, -.4f, .4f))), pace); } Turn_(.010f); break;
-            case Orders.Wheels: if (beat == 1) Drum(.65f); Turn_(.026f); break;
+                if (beat == 1) Drum(.8f); if (beat < 22 && ahead > 3.0f) { float pace = (ahead > 8 ? 1.7f : .95f) / 22; Middle += Scale(Unit(Scale(Face, 1) + Scale(Right(Face), Math.Clamp(aside * .16f, -.4f, .4f))), pace); } Turn_(.007f); break;
+            case Orders.Wheels: if (beat == 1) Drum(.65f); Turn_(.008f); break;
             case Orders.Volley:
                 // Two strokes: the points go back, and the points go forward. Sometimes the second rank waits for half a beat.
-                if (Ticks == 1) { Drum(.7f); _to = h.Feet; foreach (var m in _line) { bool rear = _line.IndexOf(m) >= Fronts(_line.Count); m.Thrusts(_second && rear ? Beat / 2 + 4 : 0, !rear || _line.Count > 3); } } if (Ticks == Soldier.Winds) Drum(1); Turn_(.006f); break;
-            case Orders.Turns: Turn_(.034f); if (beat == 1) Drum(.9f); break;
+                if (Ticks == 1) { Drum(.7f); _to = h.Feet; foreach (var m in _line) { bool rear = _line.IndexOf(m) >= Fronts(_line.Count); m.Thrusts(_second && rear ? Beat / 2 + 4 : 0, !rear || _line.Count > 3); } } if (Ticks == Soldier.Winds) Drum(1); Turn_(.004f); break;
+            case Orders.Turns: Turn_(.012f); if (beat == 1) Drum(.9f); break;
             case Orders.Back:
                 if (beat is 1 or 12) Drum(.55f); { var back = Scale(Face, -1.55f / 60); if (Marsh.Edge(Middle.X + back.X * 90, Middle.Z + back.Z * 90) < -3.5f) Middle += back; } Turn_(.012f); break;
             case Orders.Lost:
                 // The nearest one takes up the fan, if they get the time for it.
                 if (Ticks >= _long && _line.Count > 1) { Chief = _line[^1]; _line.RemoveAt(_line.Count - 1); Chief.Takes(); _lost++; Middle -= Scale(Face, .5f); Drum(1); Go(Orders.Back, 2); } else if (Ticks >= _long) Go(Orders.Lost, 9); break;
         }
-        for (int i = 0; i < _line.Count; i++) _line[i].To = Slot(i); if (Chief != null) { var post = Middle - Scale(Face, 4.4f) + Scale(Right(Face), 1.2f * SinCos(Age * .013).Sin); if (Far(Chief.Feet, h.Feet) < 3.4f && Chief.Mood == Soldiers.Ranks) post = Chief.Feet + Scale(Unit(Flat(Chief.Feet - h.Feet)), 1.5f); Chief.To = Marsh.Edge(post.X, post.Z) < -1.5f ? post : Chief.Feet; }
+        for (int i = 0; i < _line.Count; i++) _line[i].To = Slot(i); if (Chief != null) { var post = Middle - Scale(Face, 4.4f) + Scale(Right(Face), 1.2f * SinCos(Age * .013).Sin); if (Far(Chief.Feet, h.Feet) < 3.4f && Chief.Mood == Soldiers.Ranks) post = Chief.Feet + Scale(Unit(Flat(Chief.Feet - h.Feet)), 1.5f); if (_line.Count == 0)
+            {
+                // Nobody is left to whom he could give an order. He comes himself.
+                var to_ = Flat(h.Feet - Chief.Feet); post = Length(to_) > 1.5f ? h.Feet - Scale(Unit(to_), 1.3f) : Chief.Feet; Middle = Chief.Feet; Turn_(.05f);
+            }
+            Chief.To = Marsh.Edge(post.X, post.Z) < -1.5f ? post : Chief.Feet; }
         if (Ticks >= _long && Order != Orders.Lost) Decide(h, ahead, aside);
     }
 
@@ -93,9 +98,10 @@ internal sealed class Host
         // After every loss, and after some volleys, they go back three paces and close up. With their backs to the reeds they stay.
         if (_fell > 0 && _line.Count > 1 || _volleys >= 3 + _dice.Next(0, 2)) { if (_fell > 0) Closed++; (_fell, _volleys) = (0, 0); Fallbacks++; Go(Orders.Back, 3); Sort(h); return; }
         if (among) { Go(Orders.Back, 2); Fallbacks++; return; }
-        if (flank) { Go(ahead < 2 ? Orders.Turns : Orders.Wheels, 2); return; }
+        // Whoever only runs round them drives them back to the reeds, and there is no other side.
+        if (flank) { if (++_turned > 4) { _turned = 0; Fallbacks++; Go(Orders.Back, 4); return; } Go(ahead < 2 ? Orders.Turns : Orders.Wheels, 2); return; } _turned = 0;
         if (ahead > 3.75f) { Go(Orders.Forward, ahead > 7 ? 3 : 1); return; }
-        _second = _line.Count >= 5 && _dice.Chance(.45f); _volleys++; Volleys++; Go(Orders.Volley, 2); if (_second) _long += 20;
+        _second = _line.Count >= 5 && _dice.Chance(.45f); _volleys++; Volleys++; Go(Orders.Volley, _dice.Chance(.35f) ? 3 : 2); if (_second) _long += 20;
     }
     /// <summary>Whoever still has a whole spear goes to the front.</summary>
     private void Sort(Hunter h) { var sorted = _line.OrderBy(m => m.Short ? 1 : 0).ThenBy(m => Dot(m.Feet - Middle, Right(Face))).ToArray(); int front = Fronts(sorted.Length); _line.Clear(); _line.AddRange(sorted.Take(front).OrderBy(m => Dot(m.Feet - Middle, Right(Face)))); _line.AddRange(sorted.Skip(front).OrderBy(m => Dot(m.Feet - Middle, Right(Face)))); }
@@ -189,11 +195,11 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
         if (Mood == Soldiers.Thrusts && t is > Winds and <= Arrives + 2)
         {
             var (hand, tip) = Spear(Pose); var (_, _, d) = Closest(Mix(hand, tip, .5f), tip, h.Feet + new Vector3(0, .35f, 0), h.Feet + new Vector3(0, 1.45f, 0)); if (d > .30f || Far(h.Feet, Feet) < 1.15f) return; _hit = true; if (!host.First()) return;
-            var answer = h.Struck(Short ? 9 : 16, Feet, true, "spear"); if (answer == Answer.Parried) { _way = Scale(Right(Ahead), number % 2 * 2 - 1); Go(Soldiers.Reels, 74); host.Aside(this); w.Cue("wood", tip, 1); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f); else if (answer == Answer.Blocked) w.Cue("wood", tip, .8f); else if (answer == Answer.Miss) w.Once("Past the points they cannot reach you.", 130);
+            var answer = h.Struck(Short ? 8 : 15, Feet, true, "spear"); if (answer == Answer.Parried) { _way = Scale(Right(Ahead), number % 2 * 2 - 1); Go(Soldiers.Reels, 74); host.Aside(this); w.Cue("wood", tip, 1); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f); else if (answer == Answer.Blocked) w.Cue("wood", tip, .8f); else if (answer == Answer.Miss) w.Once("Past the points they cannot reach you.", 130);
         }
         if (Mood == Soldiers.Shoves && Ticks is >= Shove - 2 and <= Shove + 3)
         {
-            var to = Flat(h.Feet - Feet); if (Length(to) > (Leads ? 1.85f : 1.45f) || Dot(Unit(to), Ahead) < .35f) return; _hit = true; var answer = h.Struck(Leads ? 17 : 8, Feet, true, Leads ? "fan" : "shaft"); if (answer == Answer.Parried) { _way = Scale(Ahead, -1); Go(Soldiers.Reels, 80); } else if (answer == Answer.Hit) { w.Cue("wood", h.Eyes, .9f); h.Shove(Scale(Ahead, .25f)); }
+            var to = Flat(h.Feet - Feet); if (Length(to) > (Leads ? 1.85f : 1.45f) || Dot(Unit(to), Ahead) < .35f) return; _hit = true; var answer = h.Struck(Leads ? 15 : 7, Feet, true, Leads ? "fan" : "shaft"); if (answer == Answer.Parried) { _way = Scale(Ahead, -1); Go(Soldiers.Reels, 80); } else if (answer == Answer.Hit) { w.Cue("wood", h.Eyes, .9f); h.Shove(Scale(Ahead, .25f)); }
         }
     }
 
