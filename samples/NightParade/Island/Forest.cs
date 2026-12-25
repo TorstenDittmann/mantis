@@ -1,0 +1,142 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using Mantis.Core;
+using static MantisProject.Exact;
+
+namespace MantisProject.Island;
+
+/// <summary>
+/// Which tree or stone stands where. One grid of places covers the island, and every kind of tree takes its share of it. The picture and
+/// the rules read the same places, so a drawn trunk is always one that stops you.
+/// </summary>
+internal static class Forest
+{
+    /// <summary>The kinds that share the grid: cedars from thin to giant, two maples, an oak, a cherry, and boulders in three shapes.</summary>
+    public const int Giant = 3, Maple = 4, Oak = 6, Cherry = 7, Boulders = 8, Kinds = 11;
+    /// <summary>The very old maple in the middle of Momiji.</summary>
+    public static readonly Lazy<Pillar> Old = new(() => new(Ground.On(Isle.Of("momiji").At), .8f, 14, Pillar.Trunk));
+    private const int Tile = 32;
+    private static readonly TerrainScatter[] Places = [.. Enumerable.Range(0, Kinds).Select(kind => Of(kind, 1, 1))];
+    private static readonly ConcurrentDictionary<(int, int), Pillar[]> Tiles = [];
+    // Heights do not decide anything here, so the places are asked on flat ground.
+    private static readonly float[] Level = new float[TerrainTile.Stride * TerrainTile.Stride];
+
+    /// <summary>The places of one kind, for a shape that is this wide and this tall. The last function may colour each.</summary>
+    public static TerrainScatter Of(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint>? more = null) => new(77, 5.2f, (p, _) => Kind(p.X, p.Z) == kind ? Thick(p.X, p.Z) : 0)
+    {
+        Jitter = .86f, Adjust = p => { var (r, h) = Size(p.Position.X, p.Position.Z); p = p with { Scale = r / radius, Stretch = h / height * radius / r }; return more?.Invoke(p) ?? p; }
+    };
+
+    /// <summary>One throw of the dice for a place.</summary>
+    public static float Dice(float x, float z, int which) => SeededNoise.At((int)MathF.Floor(x * 32), (int)MathF.Floor(z * 32), which);
+    private static bool Stone(float x, float z) => Dice(x, z, 4) > .93f;
+    private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
+    private static int Kind(float x, float z)
+    {
+        if (Stone(x, z)) return Boulders + (int)(Dice(x, z, 7) * 2.99f);
+        float r = Full(x, z).Radius, dice = Dice(x, z, 9), broad = Broad(x, z); if (r > .6f) return Giant;
+        // Small maples stand better than small cedars, where the view needs room.
+        if (Outlook(x, z) < 12) return Maple;
+        if (dice < broad) return Isle.At(new(x, 0, z)) switch { Region.Rain => Oak, Region.White => dice < broad * .12f ? Oak : Cherry, _ => r < .36f ? Maple : Maple + 1 };
+        return r < .30f ? 0 : r < .415f ? 1 : 2;
+    }
+
+    /// <summary>The share of trees with broad leaves. They stand in groves of their own, and in the first valley they follow the light: the water and the edges of clearings.</summary>
+    public static float Broad(float x, float z)
+    {
+        var p = new Vector3(x, 0, z); float grove = SeededNoise.Value(new Vector2(x / 52, z / 52), 61), valley = Smooth(75, 45, Valley.Near(p).Off);
+        float wild = Isle.At(p) switch { Region.Red => .08f + .88f * Smooth(.36f, .56f, grove), Region.Rain => .15f + .7f * Smooth(.35f, .6f, grove), Region.White => .3f + .65f * Smooth(.3f, .55f, grove), _ => 0 };
+        float light = .75f * Smooth(16, 5, Valley.Water(x, z)) + .5f * Smooth(26, 14, Far(p, Valley.Litter)) + .6f * Smooth(30, 20, Far(p, Valley.Den)) + .8f * Smooth(.62f, .74f, grove);
+        return Mix(wild, MathF.Min(light, .85f), valley);
+    }
+
+    /// <summary>How thick and how tall. What would stand in the view from the ridge stays small.</summary>
+    private static (float Radius, float Height) Size(float x, float z)
+    {
+        var (r, h) = Full(x, z); float most = Stone(x, z) ? 99 : Outlook(x, z); if (h <= most) return (r, h);
+        float part = MathF.Max(most * (.72f + .4f * Dice(x, z, 11)), 6) / h; if (part > 1) part = 1; return (r * part, h * part);
+    }
+
+    private static (float Radius, float Height) Full(float x, float z)
+    {
+        float a = Dice(x, z, 5), b = Dice(x, z, 6); if (Stone(x, z)) return (.7f + a * .6f, .8f + b);
+        // Here a thicket of thin ones, there old ones far apart, and now and then a giant.
+        float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), giant = Dice(x, z, 10);
+        if (giant > .982f && age > .35f) return (.80f + .35f * a, 27 + 6 * b);
+        float r = Math.Clamp(.2f + .32f * (.55f * a + .9f * (age - .28f)), .17f, .52f); if (Dice(x, z, 9) < Broad(x, z)) return (r, 7.5f + 11 * r + 3 * b);
+        return (r, 12 + 20 * r + 3.5f * b);
+    }
+
+    public static Pillar[] Plant(int x0, int z0, int size)
+    {
+        bool In(Vector3 p) => p.X >= x0 && p.X < x0 + size && p.Z >= z0 && p.Z < z0 + size;
+        var all = new List<Pillar>();
+        foreach (var p in Valley.Stones) if (In(p.Foot)) all.Add(p);
+        foreach (var place in Isle.Places) foreach (var p in place.Plan.Pillars) if (In(p.Foot)) all.Add(p);
+        if (In(Isle.Of("momiji").At)) all.Add(Old.Value);
+        foreach (var p in Fields.Solids.Value) if (In(p.Foot)) all.Add(p);
+        for (int i = x0 >> 5; i <= (x0 + size - 1) >> 5; i++)
+            for (int k = z0 >> 5; k <= (z0 + size - 1) >> 5; k++) all.AddRange(Wild(i, k).Where(p => In(p.Foot)));
+        return [.. all];
+    }
+
+    private static Pillar[] Wild(int i, int k)
+    {
+        if (Tiles.TryGetValue((i, k), out var made)) return made;
+        var found = new List<ScatterPoint>(); var all = new List<Pillar>();
+        for (int kind = 0; kind < Kinds; kind++)
+        {
+            found.Clear(); Places[kind].Collect(Level, new(i, k), 1, found);
+            foreach (var p in found) all.Add(new(p.Position with { Y = Ground.Height(p.Position.X, p.Position.Z) }, p.Scale, p.Scale * p.Stretch, kind < Boulders ? Pillar.Trunk : Pillar.Boulder));
+        }
+        return Tiles[(i, k)] = [.. all];
+    }
+
+    /// <summary>How dense the wood is, from 0 to 1. Clearings let the view out.</summary>
+    private static float Thick(float x, float z)
+    {
+        var p = new Vector3(x, 0, z);
+        if (Valley.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
+        if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f) return 0;
+        float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
+        if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;
+        // Old trees keep the young ones away, so a thicket is dense and an old wood is open.
+        float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), room = Mix(1, .52f, Smooth(.35f, .75f, age));
+        if (Valley.Near(p).Off < 60) return .97f * room;
+        float grove = SeededNoise.Value(new Vector2(x / 95, z / 95), 31);
+        return Isle.At(p) switch
+        {
+            Region.Red => MathF.Max(Math.Clamp((grove - .30f) * 4, .06f, .95f), Outlook(x, z) < 99 ? .9f : Far(p, Isle.Middle) < 520 ? .8f : 0) * room, Region.Rain => Math.Clamp((grove - .55f) * 4, .03f, .7f), Region.White => Math.Clamp((grove - .5f) * 4, .06f, .7f),
+            Region.Shut => Math.Clamp((grove - .42f) * 4, .03f, .7f), _ => high > 130 ? 0 : Math.Clamp((grove - .2f) * 4, .25f, .95f) * Smooth(130, 95, high)
+        };
+    }
+
+    // Where the moon stands during the first hunt, along the ground, and how far its light climbs for each metre. It comes from Skies/Heaven.cs at 22.2.
+    private static readonly Vector3 Moon = new(.367f, 0, -.930f); private const float Climbs = .960f;
+    /// <summary>The way of the hunt has a spot of moonlight every eight metres or so.</summary>
+    private static readonly Lazy<Vector3[]> Spots = new(() => [.. Enumerable.Range(0, 34).Select(i => Valley.At(6 + i * 7.6f) + new Vector3(SeededNoise.At(i, 1, 91) - .5f, 0, SeededNoise.At(i, 2, 91) - .5f) * 2.4f)]);
+
+    /// <summary>No tree holds its crown between the moon and one of those spots. Close to the way trunks stay, since the light comes in under the branches.</summary>
+    private static bool Moonlit(Vector3 p, float high)
+    {
+        if (Valley.Near(p).Off > 40) return false; float tall = Size(p.X, p.Z).Height; bool broad = Dice(p.X, p.Z, 9) < Broad(p.X, p.Z) && !Stone(p.X, p.Z);
+        foreach (var spot in Spots.Value)
+        {
+            var to = Flat(p - spot); float ahead = Dot(to, Moon); if (ahead < 0 || ahead > 40) continue;
+            // How high the light passes here, as a part of the tree, and how wide the tree is there.
+            float at = (ahead * Climbs + Isle.Shape(spot.X, spot.Z) - high) / tall, bare = broad ? .25f : .36f; if (at < bare - .05f || at > 1) continue;
+            float wide = (broad ? 3.6f : 2.7f) * (1 - .8f * (at - bare)); if (MathF.Abs(to.X * Moon.Z - to.Z * Moon.X) < wide + .7f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>From the ridge one sees the whole island: over the tops of the wood, and in one gap down to the streets of Momiji. How tall a tree may be here.</summary>
+    private static float Outlook(float x, float z)
+    {
+        var p = new Vector3(x, 0, z); var eye = Isle.Of("ridge").At; float far = Far(p, eye); if (far > 420 || far < 1) return 99; var to = Scale(Flat(p - eye), 1 / far);
+        if (Dot(to, Unit(Flat(Isle.Middle - eye))) < .55f) return 99;
+        if (far < 70) return 0; float gap = Smooth(.965f, .985f, Dot(to, Unit(Flat(Isle.Of("momiji").At - eye)))); float most = Isle.Shape(eye.X, eye.Z) + 1 - far * Mix(.035f, .115f, gap) - Isle.Shape(x, z);
+        // Behind the valley the land itself climbs into the view, and there the wood hides nothing.
+        return most < 9 && far > 190 && gap < .5f ? 99 : most;
+    }
+}

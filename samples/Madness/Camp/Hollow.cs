@@ -25,7 +25,7 @@ internal sealed class Hollow : Place
     private static readonly Part[] Parts =
     [
         new("landing", new(-.6f, -1.6f), new(.4f, -3), 4.4f, 2.45f), new("gate", new(-1.6f, -6), new(-3.4f, -11), 1.7f, 2.0f), new("forest", new(-9, -18), new(1, -20), 7.6f, 2.5f), new("crawl", new(-11.5f, -25), new(-13, -35), .95f, .98f),
-        new("chamber", new(-13, -40), new(-12.2f, -41.4f), 4.3f, 3.3f), new("narrow", new(-8, -42.4f), new(3, -44), 1.55f, 2.1f), new("ice", new(8, -44), new(11, -43), 4.6f, 2.8f), new("back", new(8.4f, -38), new(4.4f, -25), 1.5f, 2.0f), new("cleft", new(16, -44.4f), new(21, -46.6f), 2.3f, 1.9f),
+        new("chamber", new(-13, -40), new(-12.2f, -41.4f), 4.3f, 3.3f), new("narrow", new(-8, -42.4f), new(3, -44), 1.55f, 2.1f), new("ice", new(8, -44), new(11, -43), 4.6f, 2.8f), new("back", new(8.4f, -38), new(4.4f, -25), 1.5f, 2.0f), new("cleft", new(16.9f, -44.6f), new(21.0f, -46.2f), 3.7f, 3.1f),
     ];
     /// <summary>The way that somebody takes who knows it, from the hole to the thing in the ice.</summary>
     public static readonly Vector3[] In = [At(-1.4f, 0, -5.4f), At(-3.2f, 0, -10.6f), At(-5.4f, 0, -14.5f), At(-9.6f, 0, -20.4f), At(-11.5f, 0, -24.6f), At(-12.9f, 0, -34.6f), At(-12.8f, 0, -38.4f)], Across = [At(-8.4f, 0, -42.3f), At(-2.4f, 0, -43.2f), At(3, 0, -44), At(6.4f, 0, -43.6f)], Out = [At(8.4f, 0, -38.4f), At(6.6f, 0, -31.6f), At(4.6f, 0, -25.6f), At(1.4f, 0, -20.4f), At(-3.1f, 0, -14.4f), At(-3, 0, -10.2f), At(-1.4f, 0, -5.4f), At(0, 0, -.6f)];
@@ -155,7 +155,7 @@ internal sealed class Hollow : Place
     {
         for (int g = 0; g < Gates.Length; g++)
         {
-            var gate = Gates[g]; level.Add(new("gate-" + gate.Name, gate.Foot(gate.Count / 2) + new Vector3(0, 1.3f, 0) - Scale(gate.Way, Gate.Thick + .04f), "Knock on the pillars", w => w.Be(new Sounding(this, gate))) { Again = true, Stays = true, Reach = 2.2f, Grip = "strike", When = _ => !gate.Open });
+            var gate = Gates[g]; level.Add(new("gate-" + gate.Name, gate.Foot(gate.Count / 2) + new Vector3(0, 1.3f, 0) - Scale(gate.Way, Gate.Thick + .04f), "Knock on the pillars", w => w.Be(new Sounding(this, gate))) { Again = true, Stays = true, Reach = 2.2f, Grip = "strike", When = w => !gate.Open && (gate.Name != "back" || w.Beat.Name == "roof") });
             for (int i = 0; i < gate.Count; i++)
             {
                 var foot = gate.Foot(i); float x = foot.X - Foot.X, z = foot.Z - Foot.Z, roof = Ceiling(x, z) ?? 2.2f, floor = Floor(x, z); bool free = i == gate.Free;
@@ -169,10 +169,10 @@ internal sealed class Hollow : Place
 
     private void Strew()
     {
-        int n = 1000; for (float z = -50; z < 4; z += .42f) for (float x = -20; x < 17; x += .42f)
+        Beasts(); int n = 1000; for (float z = -50; z < 4; z += .42f) for (float x = -20; x < 17; x += .42f)
         {
-            n++; var p = new Vector2(x + Hash(n, 1) * .42f, z + Hash(n, 2) * .42f); float edge = Edge(p); if (edge > -.1f) continue; float bed = Bed(p, edge), pick = Hash(n, 3); if (Hash(n, 4) > .10f + bed * 1.7f) continue;
-            var (kind, size) = pick < .30f ? (OldBones.Kind.Thigh, .22f + .34f * Hash(n, 5)) : pick < .50f ? (OldBones.Kind.Rib, .30f + .45f * Hash(n, 5)) : pick < .63f ? (OldBones.Kind.Joint, .09f + .16f * Hash(n, 5)) : pick < .74f ? (OldBones.Kind.Coil, .10f + .30f * Hash(n, 5) * Hash(n, 6)) : pick < .86f ? (OldBones.Kind.Shell, .07f + .14f * Hash(n, 5)) : pick < .95f ? (OldBones.Kind.Plate, .14f + .22f * Hash(n, 5)) : pick < .98f ? (OldBones.Kind.Jaw, .28f + .3f * Hash(n, 5)) : (OldBones.Kind.Skull, .32f + .3f * Hash(n, 5));
+            n++; var p = new Vector2(x + Hash(n, 1) * .42f, z + Hash(n, 2) * .42f); float edge = Edge(p); if (edge > -.1f) continue; float bed = Bed(p, edge), pick = Hash(n, 3); if (Hash(n, 4) > .06f + bed * 1.1f) continue;
+            var (kind, size) = pick < .30f ? (OldBones.Kind.Thigh, .26f + .75f * Hash(n, 5) * Hash(n, 6)) : pick < .50f ? (OldBones.Kind.Rib, .34f + .80f * Hash(n, 5) * Hash(n, 6)) : pick < .63f ? (OldBones.Kind.Joint, .09f + .16f * Hash(n, 5)) : pick < .74f ? (OldBones.Kind.Coil, .10f + .30f * Hash(n, 5) * Hash(n, 6)) : pick < .86f ? (OldBones.Kind.Shell, .07f + .14f * Hash(n, 5)) : pick < .95f ? (OldBones.Kind.Plate, .14f + .22f * Hash(n, 5)) : pick < .98f ? (OldBones.Kind.Jaw, .34f + .5f * Hash(n, 5)) : (OldBones.Kind.Skull, .40f + .5f * Hash(n, 5));
             if (edge > -size * .5f) continue; Bones.Lay(kind, At(p.X, bed + size * (kind is OldBones.Kind.Skull ? .10f : .04f), p.Y), Any(n), size, .35f + .6f * Hash(n, 8), .2f + .6f * Hash(n, 9));
         }
         // One beast lies in the low passage, and the only way on leads through its ribs.
@@ -182,7 +182,24 @@ internal sealed class Hollow : Place
             float t = i / 14f, size = 1.02f + .34f * MathF.Sin(MathF.PI * MathF.Min(1, t * 1.1f + .1f)); var at = from + way * t; Bones.Lay(OldBones.Kind.Hoop, At(at.X, Floor(at.X, at.Z) - .12f, at.Z), Mul(Turn(Vector3.UnitY, yaw + (Hash(i, 31) - .5f) * .16f), Turn(Vector3.UnitX, .16f + (Hash(i, 32) - .5f) * .14f)), size, .34f, .55f);
             Bones.Lay(OldBones.Kind.Joint, At(at.X, Floor(at.X, at.Z) - .12f + size * .97f, at.Z), Mul(Turn(Vector3.UnitY, yaw + MathF.PI / 2), Turn(Vector3.UnitX, (Hash(i, 33) - .5f) * .2f)), .40f, .32f, .5f);
         }
-        Bones.Lay(OldBones.Kind.Skull, At(-11.2f, .22f, -37.2f), Mul(Turn(Vector3.UnitY, 1.9f), Turn(Vector3.UnitX, .22f)), 1.9f, .85f, .5f);
+        // Its head lies where the passage ends, and looks at whoever comes out.
+        Bones.Lay(OldBones.Kind.Skull, At(-10.4f, .27f, -39.8f), Mul(Turn(Vector3.UnitY, 3.9f), Turn(Vector3.UnitZ, .10f)), 1.9f, .85f, .5f);
+    }
+
+    /// <summary>Beasts that died here whole: a back that winds over the floor, ribs that still stand on it, and a head at its end.</summary>
+    private void Beasts()
+    {
+        int b = 0; foreach (var (x, z, yaw, size) in (ReadOnlySpan<(float, float, float, float)>)[(-2.9f, -.9f, 2.2f, .75f), (3.4f, -3.2f, .5f, .6f), (-10.6f, -16.6f, .4f, 1.15f), (-3.4f, -18.0f, 2.6f, .9f), (-13.4f, -20.4f, 1.3f, .8f), (4.9f, -19.4f, 2.0f, 1.1f), (-15.6f, -42.6f, 1.2f, .9f), (10.6f, -46.4f, .15f, .8f), (17.4f, -47.2f, .5f, .7f)])
+        {
+            b++; var at = new Vector2(x, z); float turn = yaw; int many = 11 + (int)(5 * Hash(b, 91)); for (int i = 0; i < many; i++)
+            {
+                turn += .16f * (Hash(b, 92) - .5f) + .20f * (Hash(b * 40 + i, 93) - .5f); float t = i / (many - 1f), big = size * (.13f + .15f * MathF.Sin(MathF.PI * MathF.Min(1, .25f + t * .75f))); var (s, c) = SinCos(turn); var ahead = new Vector2((float)c, -(float)s); at += ahead * (big * .56f); if (Edge(at) > -.25f) break;
+                float floor = Floor(at.X, at.Y); var lies = Mul(Turn(Vector3.UnitY, turn), Turn(Vector3.UnitX, .5f + .3f * (Hash(b * 40 + i, 94) - .5f))); Bones.Lay(OldBones.Kind.Joint, At(at.X, floor + big * .16f, at.Y), lies, big, .75f + .2f * Hash(i, 95), .3f);
+                // Ribs in the middle of the back. Some have fallen.
+                if (t is > .25f and < .85f) foreach (int side in (ReadOnlySpan<int>)[-1, 1]) { float r = Hash(b * 40 + i, 96 + side); if (r < .2f) continue; float reach = size * (.42f + .30f * MathF.Sin(MathF.PI * t)); var out_ = new Vector2(-ahead.Y, ahead.X) * (side * reach * .50f); if (Edge(at + out_ * 2) > -.1f) continue; bool down = r < .4f; Bones.Lay(OldBones.Kind.Rib, At(at.X + out_.X, floor + (down ? .03f : reach * .16f), at.Y + out_.Y), Mul(Turn(Vector3.UnitY, turn - side * MathF.PI / 2 + .3f * (r - .5f)), Turn(Vector3.UnitX, down ? 1.4f : -side * .25f)), reach, .7f + .25f * r, .35f); }
+                if (i == many - 1 || b % 3 == 0 && i == many - 2) { var head = at + ahead * (size * .34f); if (Edge(head) < -.3f) Bones.Lay(OldBones.Kind.Skull, At(head.X, Floor(head.X, head.Y) + size * .07f, head.Y), Mul(Turn(Vector3.UnitY, turn + .5f * (Hash(b, 97) - .5f)), Turn(Vector3.UnitX, .4f * (Hash(b, 98) - .5f))), size * .72f, .9f, .3f); break; }
+            }
+        }
     }
 
     private SculptedGround _rock = null!; private SculptedGeometry? _look; private static Mesh? _sky; private const float Cell = .125f;
@@ -216,9 +233,16 @@ internal sealed class Hollow : Place
         for (int i = scene.Batches.Count - 1; i >= first; i--) if (scene.Batches[i].Passes == RenderPass.Shadow && Vector3.Distance(scene.Batches[i].Instances[0].Model.Translation, eye) > 15) scene.Batches.RemoveAt(i);
         Bones.Draw(scene, sight); Drips.Draw(scene, sight); Fall.Draw(scene, sight, Drips); var lies = Matrix4x4.CreateRotationY(.4f);
         if (StarLies) Treasure.Draw(scene, Treasure.Star, lies * Matrix4x4.CreateTranslation(Star)); Treasure.Draw(scene, Treasure.Slab, Matrix4x4.CreateRotationX(.5f) * Matrix4x4.CreateRotationY(2.6f) * Matrix4x4.CreateTranslation(Slab)); if (CutLies) OldBones.One(scene, OldBones.Kind.Cut, Matrix4x4.CreateScale(.62f) * Matrix4x4.CreateRotationZ(.35f) * Matrix4x4.CreateRotationY(-.6f) * Matrix4x4.CreateTranslation(Cut));
-        if (_plug >= 0) { _opened |= world.Role is Chip; Frozen.Wall(scene, Ice, _opened); } if (Lamp is { } lamp) { float flame = 1 + .05f * MathF.Sin(sight.Seconds * 9) + .04f * MathF.Sin(sight.Seconds * 23); Lantern.Draw(scene, lamp + new Vector3(0, .34f, 0), flame, 0, default, .1f); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lamp + new Vector3(0, .34f, 0)), new Vector3(1, .62f, .30f) * (9 * flame), 11, shadows: true)); }
+        if (_plug >= 0)
+        {
+            _opened |= world.Role is Chip; Frozen.Wall(scene, Ice, _opened);
+            // His lamp goes into the ice and stays in it, so that whatever stands there is a shape before it is a thing.
+            var into = Ice - eye; float far = into.Length(), looks = Math.Clamp((Vector3.Dot(sight.Forward, into) / MathF.Max(.1f, far) - .55f) * 3, 0, 1) * Math.Clamp((13 - far) / 5, 0, 1); if (world.Hero.Lit && looks > .01f) { sight.Lights.Add(LocalLight.Point(Ice + new Vector3(2.4f, .5f, 1.1f), new Vector3(.50f, .82f, .86f) * (16 * looks), 7, shadows: false)); sight.Lights.Add(LocalLight.Point(Ice + new Vector3(-1.3f, .9f, -1.2f), new Vector3(1, .82f, .60f) * (3.2f * looks), 6, shadows: false) with { Specular = 0 }); }
+        }
+        // The far end of the grotto is ice as well, and gives back the light of the lantern.
+        if (eye.X > Foot.X + 4) Frozen.Wall(scene, At(21.6f, 1.2f, -45.6f), false); if (Lamp is { } lamp) { float flame = 1 + .05f * MathF.Sin(sight.Seconds * 9) + .04f * MathF.Sin(sight.Seconds * 23); Lantern.Draw(scene, lamp + new Vector3(0, .34f, 0), flame, 0, default, .1f); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lamp + new Vector3(0, .34f, 0)), new Vector3(1, .66f, .36f) * (26 * flame), 13, shadows: true)); sight.Lights.Add(LocalLight.Point(At(20.6f, 1.6f, -45.4f), new Vector3(.55f, .80f, .82f) * (5 * flame), 7, shadows: false)); }
         // He has laid the lamp down beside him to have both hands free.
-        if (world.Role is Examine) { var over = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Point(sight.Eye - over * .35f + new Vector3(0, .22f, 0) + sight.Forward * .05f, new Vector3(1, .80f, .55f) * .55f, 2.2f, shadows: false) with { Specular = 0 }); }
+        if (world.Role is Examine) { var over = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Point(sight.Eye - over * .35f + new Vector3(0, .22f, 0) + sight.Forward * .05f, new Vector3(1, .84f, .64f) * 2.4f, 2.6f, shadows: false) with { Specular = 0 }); }
         Halls.Bounce(world, sight, .7f);
         // Daylight falls through the hole.
         _sky ??= Solid.Cylinder(.80f, .02f, 24).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new Vector3(.62f, .80f, 1) * 5)); scene.Batches.Add(new(_sky, [new(Matrix4x4.CreateTranslation(At(0, 7.9f, 0)), Vector4.One)]) { Id = "daylight", Passes = RenderPass.Color });

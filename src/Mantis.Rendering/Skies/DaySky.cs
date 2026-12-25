@@ -455,6 +455,8 @@ public sealed class DaySky
         internal float Cover { get; init; }
         internal Quaternion StarTurn { get; init; }
         internal float StarLight { get; init; }
+        /// <summary>Share of the stars that shows, for example less while a picture is exposed long for the last light.</summary>
+        public float Stars { get; set; } = 1;
         internal Vector3 SunDisc { get; init; }
 
         /// <summary>The radiance that the sky shows in a direction, without the discs of the sun and moon and the stars.</summary>
@@ -493,7 +495,7 @@ public sealed class DaySky
                 .With("sunAxis", new Vector4(SunDirection, _sun.Strength * _sun.Table.Peak))
                 .With("moonAxis", new Vector4(MoonDirection, _moon.Strength * _moon.Table.Peak))
                 .With("overcast", new Vector4(Overcast, cover ?? Cover))
-                .With("discs", new Vector4(AirModel.DiscRadius * s.MoonSize, StarLight, AirModel.DiscRadius * s.SunSize,
+                .With("discs", new Vector4(AirModel.DiscRadius * s.MoonSize, StarLight * Stars, AirModel.DiscRadius * s.SunSize,
                     s.SunIntensity * DiscBrightness))
                 .With("skyHigh", high).With("skyLow", low);
             var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = material };

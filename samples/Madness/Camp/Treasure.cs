@@ -22,7 +22,7 @@ internal static class Treasure
         // Dots in groups: one, two, three, five and eight, a group to each point.
         int[] counts = [1, 2, 3, 5, 8]; var pits = new List<Sculpture>(); for (int k = 0; k < 5; k++) for (int i = 0; i < counts[k]; i++) { var (s, c) = SinCos(k * Math.Tau / 5); int row = i / 2; float along = .026f + row * .0085f, across = counts[k] == 1 ? 0 : (i % 2 - .5f) * .0085f; if (counts[k] % 2 == 1 && i == counts[k] - 1) across = 0; pits.Add(Sculpture.Sphere(.0026f).Move(new(s * along + c * across, .0112f - .05f * along + .0006f, c * along - s * across))); }
         return Solid.Sculpted(body.Carve(Sculpture.Union(0, pits.ToArray()), .0012f).Rough(.0006f, .012f, 2, 4), 170, parts: 1).Mesh;
-    }, new PbrMaterial(new(.19f, .25f, .20f, 1), 0, .40f) { Scatter = new(.12f, .22f, .15f), ScatterDepth = .006f });
+    }, new PbrMaterial(Vector4.One, 0, .36f));
 
     /// <summary>A slab of old mud, 80 cm long, that keeps three prints. Its marked side looks along +Y.</summary>
     public static Mesh Slab => _slab ??= Make("slab", () =>
@@ -30,7 +30,14 @@ internal static class Treasure
         var slab = Sculpture.Box(new(.84f, .10f, .50f), .03f).Rough(.05f, .22f, 3, 8); foreach (var (x, z, turn) in (ReadOnlySpan<(float, float, float)>)[(-.25f, .06f, .1f), (.02f, -.07f, .35f), (.28f, .05f, .2f)]) for (int k = 0; k < 5; k++) { var (s, c) = SinCos(turn + k * Math.Tau / 5); slab = slab.Carve(Sculpture.Capsule(new(x + s * .02f, .062f, z + c * .02f), new(x + s * .11f, .058f, z + c * .11f), .026f, .012f), .012f); for (int j = 1; j < 5; j++) slab = slab.Join(Sculpture.Capsule(new(x + s * .022f * j - c * .02f, .026f, z + c * .022f * j + s * .02f), new(x + s * .022f * j + c * .02f, .026f, z + c * .022f * j - s * .02f), .0045f), .004f); }
         return Solid.Sculpted(slab, 180, parts: 1).Mesh;
     }, null);
-    private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new(mesh.Vertices, mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
+    // Grey-green stone, clouded and veined, darker where dirt has stayed in the dots and paler where hands or water have worn its edges.
+    private static Vector4 Soapstone(Vector3 p, Vector3 n)
+    {
+        float cloud = Math.Clamp(.5f + SeededNoise.Fractal(p * 34, 4, 71), 0, 1), vein = MathF.Exp(-MathF.Abs(SeededNoise.Fractal(p * 21 + new Vector3(3, 1, 7), 3, 72)) * 26), spot = Math.Clamp((SeededNoise.Fractal(p * 150, 2, 73) - .16f) * 6, 0, 1), r = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
+        float dirt = Math.Clamp((.0108f - .05f * r - MathF.Abs(p.Y)) / .0012f, 0, 1) * MathF.Abs(n.Y), worn = Math.Clamp(1.1f - MathF.Abs(n.Y), 0, 1) * Math.Clamp((r - .05f) / .03f, 0, 1);
+        var tone = Vector3.Lerp(new(.050f, .088f, .062f), new(.165f, .215f, .160f), cloud); tone = Vector3.Lerp(tone, new(.30f, .34f, .25f), vein * .55f); tone = Vector3.Lerp(tone, new(.030f, .040f, .032f), spot * .6f); tone = Vector3.Lerp(tone, new(.24f, .29f, .22f), worn * .45f); return new(Vector3.Lerp(tone * 1.5f, new(.030f, .024f, .016f), dirt * .85f), 1);
+    }
+    private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new([.. mesh.Vertices.Select(v => v with { Color = Soapstone(v.Position, v.Normal) })], mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
     public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near });
 }
 
@@ -39,7 +46,7 @@ internal sealed class Cavein(Hollow hollow, World world)
 {
     private readonly Vector3[] _way = [At(0), .. Hollow.Out]; private static Vector3 At(float _) => Hollow.At(9.5f, 0, -43.4f);
     /// <summary>Metres of the way out that are gone.</summary>
-    public float Front { get; private set; } = -6; public float Whole { get; private set; } private int _tick; public bool Over { get; set; }
+    public float Front { get; private set; } = -8 - 2 * Math.Min(world.Again, 4); public float Whole { get; private set; } private int _tick; public bool Over { get; set; }
     /// <summary>Seconds for the last row of pillars.</summary>
     public float Patience => MathF.Max(15, 34 - 7 * hollow.Cracked) + (world.Again > 1 ? 8 : 0);
     public (Vector3 At, Vector3 Ahead) On(float along) { for (int i = 0; ; i++) { var step = _way[i + 1] - _way[i]; float far = Length(step); if (along <= far || i + 2 >= _way.Length) { var ahead = Scale(step, 1 / far); return (_way[i] + Scale(ahead, along), ahead); } along -= far; } }
@@ -48,7 +55,7 @@ internal sealed class Cavein(Hollow hollow, World world)
     {
         _tick++; float hero = Along(world.Hero.Feet); bool open = hollow.Gates[2].Open; float gate = Along(hollow.Gates[2].Middle), t = _tick / 60f;
         float pace = !open && Front > gate - 7.5f ? t > Patience ? 1.3f : 0 : open ? Math.Clamp(1.2f + .55f * (hero - Front - 2), 1.1f, 4.4f) : .55f; Front += pace * World.Dt; if (hero < Front - .3f && !Over) { world.Wound(2, world.Hero.Eye + Vector3.UnitY); world.Lose("the roof"); return false; }
-        int n = _tick; float H(int k) => Maker.Hash(n, k); if (_tick % (open ? 9 : 26) == 0) { var (at, ahead) = On(MathF.Max(0, Front - .5f + 1.5f * H(1))); hollow.Fall.Drop(world, Floor(at, ahead, (H(2) - .5f) * 3), .5f + .8f * H(3), 0); hollow.Fall.Puff(at + new Vector3(0, 1.2f, 0), 1.4f); }
+        int n = _tick; float H(int k) => Maker.Hash(n, k); if (Front > .5f && _tick % (open ? 9 : 26) == 0) { var (at, ahead) = On(MathF.Max(0, Front - .5f + 1.5f * H(1))); hollow.Fall.Drop(world, Floor(at, ahead, (H(2) - .5f) * 3), .5f + .8f * H(3), 0); hollow.Fall.Puff(at + new Vector3(0, 1.2f, 0), 1.4f); }
         // Ahead of him it falls as well, first a trickle, then a stone. Whoever watches the roof goes round.
         if (world.Role is Walk && _tick % (open ? 40 : 110) == 39) { var (at, ahead) = On(hero + (open ? 4.4f : 1.4f) + 1.6f * H(4)); hollow.Fall.Drop(world, Floor(at, ahead, (H(5) - .5f) * 1.5f), .28f + .35f * H(6), open ? 44 : 60); }
         if (_tick % 150 == 1) world.Say("quake", world.Hero.Feet, Vector3.UnitY, open ? 1 : .6f, "roof", "stone"); world.Hero.Shake = MathF.Max(world.Hero.Shake, .035f + .10f * MathF.Exp(-MathF.Max(0, hero - Front) * .35f)); return true;

@@ -29,6 +29,12 @@ internal static class Gale
         float behind = q.Front(seconds) - q.Along(at); return behind > 0 ? calm + (Squall.Force - calm) * q.Strong * Smooth(behind / 5) * (1 - Smooth((behind - q.Deep) / 26)) : calm + (MathF.Min(calm, .35f) - calm) * q.Strong * Smooth((behind + 60) / 25);
         static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     }
+    /// <summary>How deep inside a squall a place is, from 0 to 1.</summary>
+    public static float Within(World world, double seconds, Vector3 at)
+    {
+        if (world.Squall is not { } q) return 0; float behind = q.Front(seconds) - q.Along(at); return q.Strong * Ease(behind / 7) * (1 - Ease((behind - q.Deep) / 26));
+        static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    }
     /// <summary>
     /// Send a white wall of snow over the land with the wind. The wind holds its breath before it, so one sees it come. It reaches a place after some seconds
     /// and stays for some more. A new one takes the place of the last.

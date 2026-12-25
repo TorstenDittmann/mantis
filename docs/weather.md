@@ -150,6 +150,8 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | `Lightning`, `LightningColor` | Adds a flash of light from the sky, stronger on upward faces. Shelters block three quarters of it. |
 | `Rain`, `Snow`, `Wind` | With an atmosphere: a light haze, streaks on six layers from 1.5 to 48 units from the eye and flakes on four from 1.5 to 12, slanted by the wind. |
 | `Streaks`, `Flakes`, `Ripples` | The drawn drops, the drawn flakes and the rings in puddles, each in [0, 1]. Null, the default, follows `Rain`, `Snow` and `Rain`. |
+| `StreakWeight` | How heavy the streaks are in [0, 1]: more, longer and wider ones for a downpour. Default 0. |
+| `FlakeVariety` | How much flakes differ in [0, 1]: many small and few large ones, soft ones before the eyes, eddies, and two further layers. Default 0. |
 | `DropColor` | Linear color multiplied into the light of streaks and flakes, white by default. Values above 1 brighten them. |
 | `Shelters` | Up to eight boxes. Below a box, the sheltered values replace the open ones and nothing falls. |
 | `Map` | [Shelter from the scene](#shelter-from-the-scene) itself. It adds to the boxes. |

@@ -42,11 +42,19 @@ internal static class Fencer
             Being? heard = null; float close = 60; foreach (var being in world.Beings) if (being.Foe && !being.Dead && hero.Flat(being.Feet) is var d && d < close) (heard, close) = (being, d); var look = heard != null && tick / 100 % 2 == 0 ? Walk.Toward(world, heard.Feet + new Vector3(0, 1.5f, 0)) : default; return new(Pressed: next, LookX: look.LookX * .5, LookY: look.LookY * .5);
         }
         var fight = foe.Fight; float near = hero.Flat(foe.Feet);
+        // With nothing left that hurts it, he runs for what lies ready.
+        if (foe is Risen { Threat: < 0 } && world.Goal is { Handle: "sticks" } && arms.Act != Act.Lit) return null;
+        // With only dynamite left he runs until there is room to throw it, and waits until it is near enough.
+        if (foe is Risen { Threat: < 0 } && arms.Act != Act.Lit && arms.Count(Weapon.Dynamite) > 0 && arms.Count(Weapon.Rifle) + arms.Count(Weapon.Revolver) + arms.Count(Weapon.Flare) == 0)
+        {
+            if (near < 7.5f || near < 11 && hero.Speed > 3) { var off = hero.Feet - foe.Feet; off.Y = 0; float turn = tick / 240 % 2 == 0 ? .5f : -.5f; var (sin, cos) = SinCos(turn); off = new(off.X * cos - off.Z * sin, 0, off.X * sin + off.Z * cos); return Walk.Toward(world, hero.Eye + Scale(off, 8 / MathF.Max(.2f, Length(off)))) with { MoveY = 1, Held = PlayerButtons.Sprint }; }
+            if (near > 18) return Walk.Toward(world, foe.Feet + new Vector3(0, foe.Tall, 0));
+        }
         // Whoever has somewhere to go does not wait for small things far away.
-        if (foe.Style.Small && near > 7 && world.Goal is { At: not null } && arms.Act != Act.Lit) return null; var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : .9f), 0); double sway = (1 - skill) * .05; if (fight.Shields && skill > .3f && near < 22) aim = foe.Feet + new Vector3(0, .22f, 0); aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
+        if (foe.Style.Small && near > 7 && world.Goal is { At: not null } && arms.Act != Act.Lit) return null; var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : .9f), 0); double sway = (1 - skill) * .05; if (foe is Risen { Tries: "head" }) aim = foe.Feet + new Vector3(0, 1.25f, 0); if (fight.Shields && skill > .3f && near < 22) aim = foe.Feet + new Vector3(0, .22f, 0); aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
         var command = Walk.Toward(world, aim); PlayerButtons held = 0, pressed = 0; double x = 0, y = 0; var best = Best(arms, foe, near, foe.Feet.Y - hero.Feet.Y);
         // A blow that he sees coming he dodges, or takes on the shaft. A beginner sees one of three.
-        bool runs = fight.Move is "rush" or "leap" or "drop", late = runs ? fight.Phase == "strike" && near < 2.3f : fight.Phase == "windup" && fight.Share > .84f && near < 5 || fight.Phase == "strike" && fight.Share < .3f, sees = fight.Phase is "windup" or "strike" && (fight.Clock * 37 + foe.Id.Length * 7) % 100 < 20 + skill * 75;
+        bool runs = fight.Move is "rush" or "leap" or "drop", late = foe is Risen risen ? risen.Threat > .94f : runs ? fight.Phase == "strike" && near < 2.3f : fight.Phase == "windup" && fight.Share > .84f && near < 5 || fight.Phase == "strike" && fight.Share < .3f, sees = (fight.Phase is "windup" or "strike" || foe is Risen { Threat: > 0 }) && (foe is Risen { Blows: var struck } ? struck * 37 : fight.Clock * 37 + foe.Id.Length * 7) % 100 < 20 + skill * 75;
         foreach (var it in fray.Missiles) if (it.By != "hero" && it.Kind == "block" && !it.Lies && Length(it.At - hero.Eye) < 3.2f && fight.Clock * 37 % 100 < 20 + skill * 75) { pressed |= PlayerButtons.Jump; x = 1; }
         bool guards = arms.Now == Weapon.Axe && skill > .7f && fight.Clock % 3 == 0 && !runs && fight.Move != "grasp"; if (sees && fight.Move is not ("throw" or "shoot")) { if (guards) { if (fight.Share > .7f || fight.Phase == "strike") held |= PlayerButtons.Aim; } else if (late) { pressed |= PlayerButtons.Jump; x = tick / 200 % 2 == 0 ? 1 : -1; y = -.4; } } sees &= guards || late;
         // Whoever dares strikes into the blow, early enough, and takes the arm.
@@ -55,7 +63,7 @@ internal static class Fencer
         if (arms.Now is not { } weapon) return command;
         double wide = Math.Max(.011, foe.Girth * .5 / Math.Max(1, near)); bool on = Math.Abs(command.LookX) < wide && Math.Abs(command.LookY) < wide;
         if (weapon.Holds == 0) { if (near > 1.9f) y = 1; if (near < 2.5f && arms.Act == Act.Ready && !sees) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } else if (arms.Act == Act.Raise && arms.Since < (fight.Open ? 20 : 3)) held |= PlayerButtons.Fire; if (near < 5 && !sees && fight.Phase == "none" && near > 2.6f) y = 0; }
-        else if (weapon.Thrown) { if (arms.Act == Act.Lit) { if (arms.Burnt < 8 + 110 * Math.Max(0, skill - .2) && near > 4) held |= PlayerButtons.Fire; } else if (near > 7 && on) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } }
+        else if (weapon.Thrown) { if (arms.Act == Act.Lit) { if (arms.Burnt < 8 + 110 * Math.Max(0, skill - .2) && near > 4) held |= PlayerButtons.Fire; } else if (near > 6.5f && on) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } }
         else
         {
             if (!sees && near > 1.5f) held |= PlayerButtons.Aim; if (near < 4.5f && x == 0) { y = -1; x = tick / 120 % 2 == 0 ? .5 : -.5; }
@@ -71,5 +79,5 @@ internal static class Fencer
         var arms = world.Arms; var command = Walk.Toward(world, holder.Me.Head); if (arms.Act == Act.Raise) return command; return command with { Pressed = arms.Wait == 0 && world.Tick % 8 == 0 ? PlayerButtons.Fire | PlayerButtons.Interact : world.Tick % 9 == 0 ? PlayerButtons.Interact : 0 };
     }
     // What a shoggoth sheds minds fire and little else.
-    private static Weapon? Best(Arms arms, Being? foe, float near = 0, float high = 0) => arms.Has.Where(w => w.Holds == 0 || arms.Count(w) > 0).OrderByDescending(w => w.Id switch { "disturber" => 9, "flare" or "bottle" when foe?.Style == Style.Shed => 8, "axe" when foe?.Style == Style.Shed => 7, "dynamite" when foe?.Style == Style.Elder && !foe.Fight.Duel && near is > 6.5f and < 15 && foe.Fight.Move is not ("climb" or "lurk") && high < 2 => 7, "rifle" => 6, "revolver" => 5, "flare" => 4, "bottle" => 3, "axe" => 2, _ => 1 }).FirstOrDefault();
+    private static Weapon? Best(Arms arms, Being? foe, float near = 0, float high = 0) => arms.Has.Where(w => w.Holds == 0 || arms.Count(w) > 0).OrderByDescending(w => w.Id switch { "disturber" => 9, "dynamite" when foe is Risen { Up: true } && near is > 6.5f and < 20 => 9, "flare" when foe?.Style == Style.Shed => 8, "bottle" when foe?.Style == Style.Shed && near > 6.5f => 8, "axe" when foe?.Style == Style.Shed => 7, "dynamite" when foe?.Style == Style.Elder && !foe.Fight.Duel && near is > 6.5f and < 15 && foe.Fight.Move is not ("climb" or "lurk") && high < 2 => 7, "rifle" => 6, "revolver" => 5, "flare" => 4, "axe" => 3, "bottle" => 2, _ => 1 }).FirstOrDefault();
 }

@@ -24,7 +24,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     public override Place[] Places() => Here switch
     {
         "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
-        "deep" => [new DeepWay(), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
+        "deep" => [new DeepWay(), new Crack(), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new Menagerie("oldone", "dog")],
     };
 
@@ -124,7 +124,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         // Home.
         for (int i = 0; i < 3; i++) Kin(w, i).Act("listen"); w.Level.Add(new("rise", w.Level.On(-47, -46) + new Vector3(0, 1.6f, 0), "Open your wings") { Hold = .5f, Reach = 5, Grip = "touch" }); w.Aim("Go home, over the mountains", handle: "rise"); yield return w.Done("rise"); w.Speak(Lines11.Flight); w.Play("wonder", .7f);
         var from = w.Hero.Feet; Vector3 P(float x, float z, float up) => w.Level.On(x, z) + new Vector3(0, up, 0); var wings = new Homeward([from + new Vector3(0, Elder.Tall + .4f, 0), P(-20, -74, 13), P(26, -44, 24), P(30, 14, 34), P(-18, 34, 42), P(-66, 0, 46), P(-88, -80, 50), P(-108, -170, 60), P(-130, -260, 78), P(-152, -330, 96), P(-160, -372, 110)], (x, z) => w.Level.On(x, z).Y); w.Be(wings, cut: false); w.Aim("Fly home, over the mountains", P(-160, -372, 100)); int t = 0; bool white = false;
-        yield return Until(() => wings.Passed >= 9 || t > 60 * 90, () => { t++; Along(w, wings, 3); if (!white && wings.Passed >= 7) { white = true; w.Blow(w.Air with { Snow = .34f, Drift = 1, Mist = 1, Cloud = .5f, Wind = new(26, 10) }, 6); } }); w.Rest();
+        yield return Until(() => wings.Passed >= 9 || t > 60 * 90, () => { t++; Along(w, wings, 3); if (!white && wings.Passed >= 7) { white = true; w.Blow(w.Coming with { Snow = .34f, Drift = 1, Mist = 1, Cloud = .5f, Wind = new(26, 10) }, 6); } }); w.Rest();
     }
     /// <summary>The three fly beside the player, each a little by itself.</summary>
     private static void Along(World w, Homeward wings, int many)
@@ -157,11 +157,18 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static IEnumerable<Func<bool>> Wall(World w)
     {
         w.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -2, Mist = .25f, Dark = .9f }, 0); w.Play("grief", .4f);
-        // One calls, and three walls answer. What the last of them says is the way down, whichever it is.
-        var walls = TalkingWalls.Of(w); walls.Begin(w, "Feel along it"); w.Be(new Asking(walls), cut: true); Line[] says = [Lines11.Young, Lines11.Lights, Lines11.Deep]; for (int told = 0; told < walls.Count; told++) { int next = Enumerable.Range(0, walls.Count).First(i => !walls.Wakes(i)); w.Aim("Ask the walls where they went", handle: TalkingWalls.Name(next)); int before = told; yield return () => walls.Awake > before; w.Speak(says[told]); yield return w.Hush(); }
+        // One calls, and three walls answer. Whoever calls again while one still speaks may have woken all of them. What the last of them says is the way down, whichever it is.
+        var walls = TalkingWalls.Of(w); walls.Begin(w, "Feel along it"); w.Be(new Asking(walls), cut: true); Line[] says = [Lines11.Young, Lines11.Lights, Lines11.Deep]; for (int told = 0; told < walls.Count; told++) { int next = Enumerable.Range(0, walls.Count).Where(i => !walls.Wakes(i)).FirstOrDefault(-1); if (next >= 0) w.Aim("Ask the walls where they went", handle: TalkingWalls.Name(next)); int before = told; yield return () => walls.Awake > before; w.Speak(says[told]); yield return w.Hush(); }
         w.Be(new Elder());
-        var top = Stone + new Vector3(0, Finds.High, 0); w.Level.Handles.RemoveAll(h => h.Id == "paper-names"); w.Level.Add(new("lay", top, "Lay it down", x => { x.Know("home.laid"); x.Speak(Lines11.Names); }) { Hold = 1.2f, Reach = 3.2f, Grip = "take" }); w.Aim("Follow them down", handle: "lay", way: [new(0, 0, -4), new(0, -3.5f, -21)]); yield return w.Done("lay"); yield return w.Hush(); w.Rest(); yield return w.After(.5f); w.Aim("Follow them down", Vault + new Vector3(0, 0, 11), way: [new(0, -3.5f, -28)]); yield return w.Near(Vault + new Vector3(0, 0, 11), 2.5f);
+        var top = Stone + new Vector3(0, Finds.High, 0); w.Level.Handles.RemoveAll(h => h.Id == "paper-names"); w.Level.Add(new("lay", top, "Lay it down", x => { x.Know("home.laid"); x.Speak(Lines11.Names); }) { Hold = 1.2f, Reach = 3.2f, Grip = "take" }); w.Aim("Follow them down", handle: "lay", way: [new(0, 0, -4), new(0, -3.5f, -21)]); yield return w.Done("lay"); yield return w.Hush(); w.Rest(); yield return w.After(.5f); // The roof has come down in the passage. The others go through what is left of it, one after the other, and then it is the player's turn.
+        w.Aim("Follow them down", Crack.Way(-3.2f), way: [new(0, -3.5f, -28)]); for (int i = 0; i < 3; i++) Kin(w, i).Go(1.7f, w.Level.Floor(new(-.3f * i, -3, -27.6f)), Crack.Way(i == 0 ? -1.6f : -2.9f - i * .8f, i == 0 ? 0 : -1.05f)); yield return Until(() => w.Hero.Feet.Z < -28.4f, () => Fold(w)); w.Speak(Lines11.Fallen); if (w.Role is Elder waits) waits.Regards = Crack.Middle + new Vector3(0, 1.4f, 0); w.Aim("Let them go first", Crack.Way(-3.0f, .9f) + new Vector3(0, 2.1f, 0));
+        for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Go(.95f, Crack.Way(-1.5f), Crack.Way(1.9f), Crack.Way(5.2f - i * 1.5f, i - 1)); int began = w.Tick; yield return Until(() => kin.Feet.Z < Crack.Middle.Z - 1 || w.Tick - began > 60 * 9, () => Fold(w)); }
+        if (w.Role is Elder goes) goes.Regards = null; w.Level.Add(new("crack", Crack.Way(-.62f) + new Vector3(0, 1.75f, 0), "Fold yourself through") { Hold = .8f, Reach = 3.4f, Grip = "touch" }); w.Aim("Follow them down", handle: "crack"); yield return Until(w.Done("crack"), () => Fold(w)); var folds = new Folded(w.Hero.Feet, Crack.Way(2.3f)); w.Be(folds, cut: false); yield return Until(() => folds.Through, () => Fold(w)); w.Rest();
+        for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Thin = 0; kin.Act(null).Follow(() => w.Hero.Feet, 2.8f, 4); } w.Aim("Follow them down", Vault + new Vector3(0, 0, 11)); yield return w.Near(Vault + new Vector3(0, 0, 11), 2.5f);
     }
+
+    // Who comes near the crack folds itself together, and unfolds behind it.
+    private static void Fold(World w) { for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Thin = Crack.Within(kin.Feet); if (kin.Thin > .25f) { kin.Target = kin.Feet + new Vector3(0, 1.5f, -2); if (kin.Doing != "squeeze") { kin.Act("squeeze"); w.Say("scrape", kin.Head, default, .7f, kin.Id); } } else if (kin.Doing == "squeeze") { kin.Target = null; kin.Act(null); } } }
 
     private static IEnumerable<Func<bool>> Voice(World w)
     {

@@ -1,0 +1,15 @@
+{
+  "make": {
+    "../Assets/Great/ape-near.cast": "great/bake.cs",
+    "../Assets/Great/ape-middle.cast": "great/bake.cs",
+    "../Assets/Great/ape-far.cast": "great/bake.cs"
+  },
+  "surfaces": {
+    "great_skin": {
+      "source": "great/skin.generated.glsl"
+    },
+    "great_hair": {
+      "source": "great/hair.generated.glsl"
+    }
+  }
+}

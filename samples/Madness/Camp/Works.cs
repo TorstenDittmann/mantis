@@ -23,7 +23,7 @@ internal sealed class Works
 
     public Works(World world)
     {
-        (_world, _camp, _calm) = (world, CampGround.Of(world), world.Air); _men = [.. new[] { "moulton", "carroll", "atwood" }.Select(world.Find<Person>).Where(m => m != null)!];
+        (_world, _camp, _calm) = (world, CampGround.Of(world), world.Coming); _men = [.. new[] { "moulton", "carroll", "atwood" }.Select(world.Find<Person>).Where(m => m != null)!];
         _sites = [.. WallPlan.All.Select(w => new Site(w, WallPlan.Quarry(w.Name)))];
         foreach (var site in _sites)
         {

@@ -86,7 +86,7 @@ internal sealed partial class AssetPrep(string project)
         using var doc = ReadRecipe(recipe);
         var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "scans" or "splats" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "sounds" or "sheets" or "maps" or "texts" or "dialogues" or "captions" or "textures" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "scans" or "splats" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "sounds" or "sheets" or "maps" or "texts" or "dialogues" or "captions" or "textures" or "models" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -116,6 +116,7 @@ internal sealed partial class AssetPrep(string project)
         var resolves = ReadResolves(spec);
         var licenses = ReadLicenses(spec);
         var textures = ReadTextures(spec, target);
+        bool roundModels = ReadModels(spec);
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
         int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count
             + surfaces.Count + screens.Count + resolves.Count + particles.Count + fonts.Count + sounds.Count + scans.Count + splats.Count
@@ -158,6 +159,7 @@ internal sealed partial class AssetPrep(string project)
         if (maps.Count != 0) key = Digest(Encode(new { key, maps }));
         if (sounds.Count != 0) key = Digest(Encode(new { key, sounds }));
         if (texts.Count + dialogues.Count + captions.Count != 0) key = Digest(Encode(new { key, texts, dialogues, captions }));
+        if (roundModels) key = Digest(Encode(new { key, ModelRounding.Version }));
         if (playback.Count != 0) key = Digest(Encode(new { key, playback }));
         if (environments.Count != 0)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
@@ -199,7 +201,7 @@ internal sealed partial class AssetPrep(string project)
             }
             if (materials.Count > 0) manifest.Add("materials", materials);
             if (meshes.Count > 0) manifest.Add("meshes", BakeMeshes(meshes, settings, compatible, meshesBaked, token));
-            if (rigs.Count > 0) manifest.Add("rigs", CopyFiles(rigs));
+            if (rigs.Count > 0) manifest.Add("rigs", roundModels ? rigs.ToDictionary(r => r.Key, r => RoundFile(r.Value)) : CopyFiles(rigs));
             if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
             if (particles.Count > 0) manifest.Add("particles", CopyFiles(particles));
             if (fonts.Count > 0) manifest.Add("fonts", CopyFiles(fonts));
@@ -357,6 +359,29 @@ internal sealed partial class AssetPrep(string project)
     {
         string name = $"Prepared/{_dependencies[path].Sha256}{Path.GetExtension(path).ToLowerInvariant()}";
         _outputs[name] = _inputs[path];
+        _sources.TryAdd(name, path);
+        return name;
+    }
+
+    // { "round": true } rounds the numbers of every rig. See ModelRounding.
+    private static bool ReadModels(JsonElement spec)
+    {
+        if (!spec.TryGetProperty("models", out var section)) return false;
+        if (section.ValueKind != JsonValueKind.Object || section.EnumerateObject().Any(s => s.Name != "round" || s.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
+            throw Error("Expected 'models' to be an object with 'round': true or false.");
+        return section.TryGetProperty("round", out var round) && round.GetBoolean();
+    }
+
+    private string RoundFile(string path)
+    {
+        byte[] model;
+        try { model = ModelRounding.Round(_inputs[path]); }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException or IndexOutOfRangeException)
+        {
+            throw Error($"Cannot round the model '{path}'. {e.Message}");
+        }
+        string name = $"Prepared/{Digest(model)}.glb";
+        _outputs[name] = model;
         _sources.TryAdd(name, path);
         return name;
     }
