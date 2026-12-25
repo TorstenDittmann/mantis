@@ -59,6 +59,7 @@ internal sealed class Night
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Named(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
         float gust = .75f + .25f * SeededNoise.Value(new Vector2(_tick / 340f, 2), 9);
         Bed("bed_wind", (dark ? .55f : .42f) * gust * _air * (1 - .75f * _coast.Still) * (.35f + .65f * open), cut);
+        if (Hounds.Whiteout.Blows(w) is > 0 and var blows) Bed("bed_blizzard", .85f * blows * (.82f + .18f * gust) * (.35f + .65f * open), MathF.Min(cut, 2500 + 17500 * blows));
         bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red;
         _wilds.Loops(w, rooms, (name, volume) => Bed(name, volume * quiet, cut), (name, at, volume, near, range) => At(name, at, volume, near, range)); _streets.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); Pass.ColdWater.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _wheel.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _day.Loops((name, volume) => Bed(name, volume * (.35f + .65f * open), cut), (name, at, volume, near, range) => At(name, at, volume * open, near, range), w);
         if (_dark > 0 && autumn) { Bed("bed_insects", .5f * _dark * _insects * quiet * (.4f + .6f * open), cut + 2500); Bed("bed_bells", .42f * _dark * _bells * quiet * (.4f + .6f * open), cut + 2500); }
