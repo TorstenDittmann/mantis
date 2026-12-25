@@ -43,9 +43,9 @@ internal sealed class Night
         if (wild && --_twig <= 0) { _twig = _dice.Next(500, 1300); if (calm || w.Hunter.Seated) Now.Add(("twig", Around(w, 7, 18, 0), _dice.Range(.4f, 1))); }
         if (dark && calm && autumn && --_stag <= 0) { _stag = _dice.Next(3000, 6000); Now.Add(("stag", Around(w, 120, 190, 10), 1)); }
         // In the litter: the boards answer to every breath one takes, and one hears oneself.
-        if (w.Hunter.Seated && --_creak <= 0) { _creak = _dice.Next(170, 420); if (w.Smell != ProjectGame.Nose.Looks) Now.Add(("litter-creak", Around(w, .7f, 1, _dice.Range(-.6f, .4f)), _dice.Range(.3f, .8f))); }
+        if (w.Hunter.Seated && w.Chapter == Chapter.Litter && --_creak <= 0) { _creak = _dice.Next(170, 420); if (w.Smell != ProjectGame.Nose.Looks) Now.Add(("litter-creak", Around(w, .7f, 1, _dice.Range(-.6f, .4f)), _dice.Range(.3f, .8f))); }
         bool held = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Looks;
-        To2(ref _self, !w.Hunter.Seated ? 0 : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
+        To2(ref _self, !w.Hunter.Seated ? 0 : w.Chapter != Chapter.Litter ? .18f : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
     }
 
@@ -67,7 +67,7 @@ internal sealed class Night
         if (Yokai.Teahouse.Living(w) is { Mood: not (Yokai.SpiritMood.Out or Yokai.SpiritMood.Gone or Yokai.SpiritMood.Fallen) } spirit) At("bed_flame", spirit.Heart, .15f + .8f * spirit.Glow, 1.8f, 30);
         // The bearers' lantern on the ground, a small flame that one hears only because nothing else is there.
         Bed("self_breath", .5f * _self);
-        bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
+        bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated && w.Chapter == Chapter.Litter) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
         if (w.Hunter.Health < 40 && w.Hunter.Act != Act.Down) Bed("self_hurt", .5f);
     }
 }

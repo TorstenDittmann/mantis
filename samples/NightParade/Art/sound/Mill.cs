@@ -49,6 +49,12 @@ static class Mill
         double[] puffs = [1.75, 3.55, 1.95, 3.8]; book.Takes("blow", 4, (k, d) => Rows(1.1, (T(573035, puffs[k], .8).Speed(d.Between(.9, 1.1)).High(260).Low(6500).Swell(.12, .45).Even(), 1, 0)), -24);
         book.Takes("embers", 4, (k, d) => Rows(1.2, (T(471158, .3 + .28 * k, 1).Speed(d.Between(.8, 1)).High(300).Low(8000).Fade(.02, .4).Even(), 1, .1)), -26);
 
+        // The room above the teahouse. A child with bare feet, a stair that says which of its steps is the old one, a dog that drinks, and a procession on a mountain where nobody lives.
+        var feet = Hits(273360, 14, 0, 45, .5, .5); book.Takes("foot_small", 7, (k, d) => Rows(.4, (((double[])feet[k * 2 % feet.Length].Clone()).Speed(d.Between(1.05, 1.2)).High(110).Low(5000).Shape(t => Exp(-7 * t)).Even(), 1, 0)), -27);
+        (double, double)[] steps = [(.35, .5), (2.1, .55), (3.5, .55), (5.1, .6), (12.3, .75), (18.0, .5)]; book.Takes("stair", 6, (k, d) => Rows(1, (T(553210, steps[k].Item1, steps[k].Item2).Speed(d.Between(.85, .95)).High(90).Low(5500).Fade(.01, .2).Even(), 1, 0), (((double[])feet[(k * 2 + 1) % feet.Length].Clone()).High(100).Low(3000).Shape(t => Exp(-8 * t)).Even(), .6, 0)), -23);
+        book.Takes("lap", 2, (k, d) => T(461842, 2.1 + 2.6 * k, 4.4).High(180).Low(7500).Fade(.05, .6).Even(), -24);
+        var hills = new Hall(3.4, 2.4, 1600, 1.3, .06); book.Takes("parade_far", 1, (k, d) => { var x = T(39051, 9.5, 24).Speed(.8).High(70).Low(1100).Swell(6, 10); var y = hills.Around(new(x, (double[])x.Clone()), .3, 3, .9); var m = new double[y.L.Length]; for (int i = 0; i < m.Length; i++) m[i] = .5 * (y.L[i] + y.R[i]); return m; }, -28);
+
         // Benches on boards and on earth. Somebody has sat for a long time.
         (int, double, double)[] seats = [(419976, .72, 2.2), (509460, 5.7, 1.2), (509460, 11.6, 1.3), (509460, 7.65, 1.1), (35033, 25.6, 1.4), (35033, 45.0, 1.8), (509460, 2.55, 1.0)];
         book.Takes("bench", 7, (k, d) => Rows(2.4, (T(seats[k].Item1, seats[k].Item2, seats[k].Item3).Speed(d.Between(.66, .76)).High(110).Low(4500).Fade(.02, .3).Even(), 1, 0)), -20);
