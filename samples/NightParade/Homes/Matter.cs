@@ -73,7 +73,7 @@ internal static class Matter
         var (color, facts, tile) = Pictures(name); var of = All[name];
         var own = factors ?? new PbrMaterial(Vector4.One, 0, 1) { Translucency = wear.Thin, TranslucencyDepth = wear.Thin == default ? 0 : .05f };
         return Files.Surface(surface).CreateMaterial(own, new MaterialState { Blend = MaterialBlend.Opaque, Cull = wear.Both ? MaterialCull.None : MaterialCull.Back }).With("picture", color).With("facts", facts)
-            .With("weave", new Vector4(tile * scale, wear.Relief, of.Shift ? 1 : 0)).With("state", new Vector4(wear.Dirt, wear.Edges, wear.Moss, wear.Wet)).With("upon", new Vector4(wear.Thin == default ? 0 : 1, wear.Glow, of.Metal, wear.Uneven)).With("hue", wear.Tint);
+            .With("weave", new Vector4(tile * scale, wear.Relief, of.Shift ? 1 : 0)).With("state", new Vector4(wear.Dirt, wear.Edges, wear.Moss, wear.Wet)).With("upon", new Vector4(name == "washi" ? 2 : name == "lime" ? -1 : wear.Thin == default ? 0 : 1, wear.Glow, of.Metal, wear.Uneven)).With("hue", wear.Tint);
     }
 
     /// <summary>Linear light of a color as one picks it, 0xrrggbb.</summary>

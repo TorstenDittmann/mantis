@@ -37,6 +37,7 @@ internal static class DogShape
         foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
+        foreach (var act in Enum.GetValues<FoxAct>()) foreach (var coat in Enum.GetValues<FoxCoat>()) Fox(act, coat, act == FoxAct.Goes ? .8f : 0); Fox(FoxAct.Goes, FoxCoat.White, 2.4f, "trots"); Fox(FoxAct.Goes, FoxCoat.Red, 6, "runs");
         HindMotion? hind = null; HindSight? she = null; int steps = 0;
         Show.Add("hind", canvas => { hind ??= new(); she ??= new(hind); for (; steps <= canvas.Time * 60; steps++) hind.Tick(new(default, 0, 0, 1, 0, null), p => p with { Y = 0 }); she.Draw(canvas.Scene, canvas.Eye, 1); });
         static void Cat(CatAct act, CatCoat coat, float pace, string? name = null)
@@ -46,6 +47,20 @@ internal static class DogShape
             {
                 motion ??= new(coat == CatCoat.Black ? 1 : .2f, (int)coat); sight ??= new(motion, coat);
                 for (; done <= canvas.Time * 60; done++) { float turn = pace * done / 60 / 1.2f; motion.Tick(pace == 0 ? default : new Vector3(-MathF.Cos(turn), 0, -MathF.Sin(turn)) * 1.2f, turn, act, done, act == CatAct.Goes ? new Vector3(-MathF.Cos(turn + 1.2f) * 1.2f, .4f, -MathF.Sin(turn + 1.2f) * 1.2f) : canvas.Eye); }
+                sight.Draw(canvas.Scene, canvas.Eye, 1);
+            });
+        }
+        static void Fox(FoxAct act, FoxCoat coat, float pace, string? name = null)
+        {
+            FoxMotion? motion = null; FoxSight? sight = null; int done = 0;
+            Show.Add($"fox-{name ?? act.ToString().ToLowerInvariant()}{(coat == FoxCoat.White ? "" : "-red")}", canvas =>
+            {
+                motion ??= new((int)coat); sight ??= new(motion, coat); const float round = 1.6f;
+                for (; done <= canvas.Time * 60; done++)
+                {
+                    float turn = pace * done / 60 / round, t = Math.Clamp((done % 140 - FoxMotion.Up) / (float)(FoxMotion.Down - FoxMotion.Up), 0, 1); var at = pace != 0 ? new Vector3(-MathF.Cos(turn), 0, -MathF.Sin(turn)) * round : act == FoxAct.Leaps ? new Vector3(0, 0, .7f - 1.4f * t) : default;
+                    motion.Tick(at, turn, act, act == FoxAct.Leaps ? done % 140 : done, act == FoxAct.Goes ? null : canvas.Eye);
+                }
                 sight.Draw(canvas.Scene, canvas.Eye, 1);
             });
         }

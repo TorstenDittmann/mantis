@@ -21,7 +21,7 @@ internal sealed class Limbs
     private readonly Side _right = new(), _left = new();
 
     /// <summary>How much blood is on the blade and on the arms, how wet they are, and how bright a charm on the steel glows.</summary>
-    public float Blood, Stained, Wet, Glow;
+    public float Blood, Stained, Wet, Glow, Cold;
     /// <summary>From 0 for hands that rest on the grip to 1 for hands that wring it.</summary>
     public float Wring;
     /// <summary>Where the shoulders are, and how far the body has turned with a blow, in radians. Positive turns to the left.</summary>
@@ -145,9 +145,9 @@ internal sealed class Limbs
         if (!float.IsNaN(Time) && Matrix4x4.Invert(at, out var back))
         {
             side.Sleeve.Follow(side.Bones, Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, back)), Time);
-            scene.Batches.Add(new(side.Sleeve.Mesh, [new(at, new(Stained, Wet, 0, left ? 1 : 0))]) { Id = left ? "sleeve-left" : "sleeve-right", FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 });
+            scene.Batches.Add(new(side.Sleeve.Mesh, [new(at, new(Stained, Wet, Cold, left ? 1 : 0))]) { Id = left ? "sleeve-left" : "sleeve-right", FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 });
         }
-        var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, 0, left ? 1 : 0))];
+        var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, Cold, left ? 1 : 0))];
         for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 }); }
     }
 
