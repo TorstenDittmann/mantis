@@ -154,5 +154,11 @@
     "arms_mark": {
       "source": "arms/mark.glsl"
     }
+  },
+  "carry": {
+    "arms": [
+      "arms/*.arm",
+      "arms"
+    ]
   }
 }

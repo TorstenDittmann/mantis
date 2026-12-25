@@ -16,7 +16,7 @@ internal static class Stock
     public static Assets Of(string group)
     {
         if (!Core.Groups.Contains(group)) return Core;
-        if (s_named is { } named && !named.Contains(group) && Unnamed.Add(group)) Console.Error.WriteLine($"This chapter shows something from '{group}' and does not name it in its Packs. A browser cannot wait for it and stops here.");
+        if (s_named is { } named && !named.Contains(group) && !Late(group) && Unnamed.Add(group)) Console.Error.WriteLine($"This chapter shows something from '{group}' and does not name it in its Packs. A browser cannot wait for it and stops here.");
         var load = Core.LoadGroup(group); return load.IsCompleted ? load.Assets : Work.Alone ? throw new InvalidOperationException($"The assets '{group}' are not loaded. Name them in the Packs of the chapter.") : load.Wait();
     }
     /// <summary>What was shown although the chapter did not name it. Art/rehearse.cs fails when there is any.</summary>
@@ -30,7 +30,7 @@ internal static class Stock
     /// <summary>Another chapter begins. Let go of everything that belonged to the one before.</summary>
     public static void Leave()
     {
-        lock (s_ahead) s_ahead.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
+        lock (s_ahead) s_ahead.Clear(); s_send.Clear(); s_leaving = null; lock (s_late) s_late.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
         // The next chapter must find the room of this one, because the memory of a page only ever grows.
         if (Work.Alone) GC.Collect();
     }
@@ -39,25 +39,71 @@ internal static class Stock
     /// Say that nobody but the graphics card needs this mesh any more. A page then lets go of its vertices once they are drawn, which is most of what a
     /// city weighs. After this nobody may read <see cref="Mesh.Vertices"/> or wrap the mesh with another material: MAD_LIGHT=1 shows such a mistake on a desktop.
     /// </summary>
-    public static Mesh Drawn(this Mesh mesh) { if (Work.Light) { mesh.DropCpuCopy(); lock (s_ahead) s_ahead.Enqueue(mesh); } return mesh; }
+    public static Mesh Drawn(this Mesh mesh) { if (Work.Light) lock (s_ahead) s_ahead.Enqueue(([mesh], () => mesh.DropCpuCopy())); return mesh; }
     /// <summary>The same for a body that moves: skin, hair and all. Its geometry is shared by everybody who has it, so say it when the last of them is made or when the others only take the part with <see cref="SkinPart.With"/>.</summary>
-    public static SkinnedModel Drawn(this SkinnedModel model) { if (Work.Light) { model.DropCpuCopy(); lock (s_ahead) foreach (var mesh in model.CreatePose(SkinningMode.Gpu).Meshes) s_ahead.Enqueue(mesh); } return model; }
+    public static SkinnedModel Drawn(this SkinnedModel model) { if (Work.Light) lock (s_ahead) s_ahead.Enqueue(([.. model.CreatePose(SkinningMode.Gpu).Meshes], () => model.DropCpuCopy())); return model; }
 
-    private static readonly Queue<Mesh> s_ahead = [];
+    private static readonly Queue<(IReadOnlyList<Mesh> Meshes, Action Gone)> s_ahead = []; private static readonly Queue<Mesh> s_send = []; private static IEnumerator<bool>? s_leaving;
+    /// <summary>How much still waits to leave the memory.</summary>
+    public static int Leaving => s_ahead.Count + s_send.Count + (s_leaving == null ? 0 : 1);
     /// <summary>
     /// Send what <see cref="Drawn(Mesh)"/> was said of to the graphics card with this picture, some megabytes at a time and without showing it. So a chapter leaves the memory of the page
-    /// while its first page is being read, and nothing has to go there when a dog comes close.
+    /// while its first page is being read, and nothing has to go there when a dog comes close. Before it goes it gets the coarser nets that <see cref="Thrift"/> draws from afar.
     /// </summary>
-    public static void Ahead(Scene scene)
+    /// <param name="spare">How many milliseconds this may take. A page that is read has more of them than a picture in which somebody runs.</param>
+    public static void Ahead(Scene scene, float spare)
     {
-        lock (s_ahead) for (long room = 12 << 20; room > 0 && s_ahead.TryDequeue(out var mesh);) { room -= mesh.VertexCount * 80L; scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
+        long end = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(spare / 1000 * System.Diagnostics.Stopwatch.Frequency);
+        do { if (s_leaving == null) { lock (s_ahead) { if (!s_ahead.TryDequeue(out var next)) break; s_leaving = Go(next.Meshes, next.Gone).GetEnumerator(); } } if (!s_leaving.MoveNext()) s_leaving = null; } while (System.Diagnostics.Stopwatch.GetTimestamp() < end);
+        for (long room = 12 << 20; room > 0 && s_send.TryDequeue(out var mesh);) { room -= mesh.VertexCount * 80L; scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
+        static IEnumerable<bool> Go(IReadOnlyList<Mesh> meshes, Action gone) 
+        {
+            var (coarser, drawn) = (new List<Mesh>(), new List<Mesh>()); foreach (var mesh in meshes) foreach (bool _ in Thrift.Leave(mesh, coarser, drawn)) yield return true;
+            foreach (var mesh in coarser) mesh.DropCpuCopy(); gone(); foreach (var mesh in drawn) s_send.Enqueue(mesh); foreach (var mesh in meshes) s_send.Enqueue(mesh); yield return true;
+        }
     }
 
-    /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
-    public static bool Fetch(string[] groups, bool wait)
+    /// <summary>Every group that a chapter needs before its first picture.</summary>
+    public static string[] For(Chapter chapter) => [.. ((string[])[.. chapter.Packs, .. Desk.Packs, .. Shelves.For(chapter.Number), .. Outfit.Packs(chapter.Number), .. Armory.Packs(chapter.Number)]).Distinct()];
+
+    private static readonly HashSet<string> s_late = [];
+    /// <summary>
+    /// Is a group there? If not, it begins to load and stays until the chapter ends. This is for what can come a moment late, such as a man whom the chapter
+    /// does not name: ask again with the next picture. Tools on a desktop wait for it.
+    /// </summary>
+    public static bool Here(string group)
     {
-        s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) { Core.Unload(old); Relief.Forget(); }
+        if (!Core.Groups.Contains(group)) return true; if (s_named?.Contains(group) != true) { Delayed.Add(group); lock (s_late) s_late.Add(group); }
+        var load = Core.LoadGroup(group); if (!load.IsCompleted && !Work.Alone) load.Wait(); return load.IsCompleted;
+    }
+
+    /// <summary>What came late because no list names it for its chapter. Art/rehearse.cs writes it down.</summary>
+    public static HashSet<string> Delayed { get; } = [];
+
+    /// <summary>A raw file of a group, such as a cast, or null when there is none.</summary>
+    public static Stream? Open(string group, string path) { Of(group); return Assets.Open(typeof(ProjectGame).Assembly, path); }
+
+    /// <summary>
+    /// The chapter is ready. What it needs only after its first minutes loads now, and after that a page downloads what the next chapter needs, so that
+    /// nobody waits at a page of the book.
+    /// </summary>
+    public static void Next(Chapter now)
+    {
+        string[] later = [.. Shelves.Later(now.Number).Where(Core.Groups.Contains)], have = [.. For(now), .. later]; foreach (string group in later) Core.LoadGroup(group);
+        if (now.Number < Book.Count) foreach (string group in For(Book.Open(now.Number + 1)).Concat(Shelves.Later(now.Number + 1)).Except(have)) if (Core.Groups.Contains(group)) Core.FetchAhead(group);
+    }
+
+    /// <summary>Begin to load what a chapter needs, and forget the rest, but not what it needs later. Returns whether all of it is there.</summary>
+    public static bool Fetch(Chapter chapter, bool wait)
+    {
+        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
+    }
+    private static Chapter? s_chapter; private static string[] s_first = [], s_later = [];
+    private static bool Fetch(string[] groups, bool wait)
+    {
+        s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old) && !s_later.Contains(old) && !Late(old)) { Core.Unload(old); Relief.Forget(); }
         bool ready = true; foreach (string group in groups) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; }
         if (ready) Takes.Gather(); return ready;
     }
+    private static bool Late(string group) { lock (s_late) return s_late.Contains(group); }
 }

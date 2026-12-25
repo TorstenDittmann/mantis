@@ -143,7 +143,7 @@ internal sealed class Limbs
     internal static void Add(Scene scene, Side side, Matrix4x4 at, bool near, Needs? needs, SkinnedModel? model = null, float shade = 0)
     {
         var pose = side.Pose ??= (model ?? ArmLook.Arm).CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(side.Frost, 0, side.Mitt > .5f ? -shade : needs == null ? 0 : 1 - needs.Fingers, side.Blood))]; Instance[] fur = [new(at, new(Vector3.Lerp(Vector3.One, new(2.6f, 3.4f, 4.6f), side.Frost * .75f) * (1 - shade), 1))];
-        for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part is "mitt" or "fur" or "thread" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part == "fur" ? fur : one) { Id = "arm-" + part, FirstPerson = near }); }
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = ArmLook.Arm.Parts[i].Name; if (part is "mitt" or "fur" or "fur-shadow" or "thread" && side.Mitt < .5f || part is "bare" or "knit" && side.Mitt > .5f) continue; scene.Batches.Add(new(pose.Meshes[i], part is "fur" or "fur-shadow" ? fur : one) { Id = "arm-" + part, FirstPerson = near, Passes = part == "fur" ? RenderPass.Color : part == "fur-shadow" ? RenderPass.Shadow : RenderPass.Both }); }
     }
 
     // Two bones from the shoulder to the wrist, and then the fingers.
@@ -220,7 +220,9 @@ internal static class ArmLook
             if (part.Name.StartsWith("fur"))
             {
                 const int Shells = 22; var hair = FurShells.Build(new Mesh([.. bare.Vertices.Select(v => v with { Color = Vector4.One })], bare.Indices), new PbrMaterial(new(.36f, .27f, .18f, 1), 0, .55f) { Hair = new HairShading(Depth: .012f, Backlight: 1.2f) }, FurShells.Map(256, 44, .7f, 5), .021f, 26, Shells, v => new Vector3(.25f * MathF.Sin(v.Position.X * 160), -.15f, .55f) * .6f);
-                parts.Add(new("fur", hair, joints, inverse, [.. Enumerable.Range(0, Shells + 1).SelectMany(_ => weights)])); continue;
+                parts.Add(new("fur", hair, joints, inverse, [.. Enumerable.Range(0, Shells + 1).SelectMany(_ => weights)]));
+                // Every fifth layer is enough for its shadow, which each lamp draws.
+                int each = bare.Vertices.Length; uint[] some = [.. hair.Indices.Chunk(3).Where(t => t[0] / each % 5 == 1).SelectMany(t => t)]; parts.Add(new("fur-shadow", hair.WithTriangles(new Mesh(hair.Vertices, some)), joints, inverse, [.. Enumerable.Range(0, Shells + 1).SelectMany(_ => weights)])); continue;
             }
             string name = part.Name.Split('.')[0]; var shading = name switch { "sleeve" => Made("hands_cloth", "twill", plain), "knit" => Made("hands_knit", "knit", plain), "thread" or "hems" => Made("hands_thread", "twill", plain), "bare" => Made("hands_skin", "skin", plain with { Scatter = new(.06f, .045f, .04f), ScatterDepth = .0015f, Translucency = new(.01f) }).With("years", new Vector4(old ? 1 : 0, 0, 0, 0)), _ => Made("hands_leather", "leather", plain) };
             // The wrist stays inside the cuff.

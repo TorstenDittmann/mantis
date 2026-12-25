@@ -142,17 +142,28 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 
     private static IEnumerable<Func<bool>> Home(World w)
     {
-        w.Blow(w.Chapter.Air with { Wind = new(2, 1), Snow = 0, Drift = .05f, Cloud = .1f, SunHeight = 2.2f, SunWay = 40, Dark = .4f, Gusts = .2f, Cold = -36 }, 0); w.Play("city", .6f);
+        w.Blow(w.Chapter.Air with { Wind = new(2, 1), Snow = 0, Drift = .05f, Cloud = .1f, SunHeight = 1.4f, SunWay = 66, Dark = .22f, Gusts = .2f, Cold = -36 }, 0); w.Play("city", .6f);
         var wings = new Homeward([new(150, 210, 330), new(96, 120, 60), new(44, 42, -170), new(34, -6, -350), new(37, -28, -520), new(39, -44, -640), City(40, 132.5f)], (x, z) => z < -640 ? -74 : z < -576 ? -60 : w.Level.On(x, z).Y); w.Be(wings, cut: true); for (int i = 0; i < 3; i++) Kin(w, i).Put(wings.At + new Vector3(-9 + i * 9, -2, -12 - i * 4), 0); w.Aim("Come down where the lamps were", City(40, 132.5f)); int t = 0, heard = 0; bool said = false; wings.Calls = true;
         // Somebody has left a lamp burning, high up in a tower beside the way. One calls to it, and it goes out.
         var last = LastLight.Of(w);
-        yield return Until(() => wings.Landed, () => { t++; Along(w, wings, 3); if (wings.Called > heard && wings.Quiet > 210) { heard = wings.Called; if (heard == 1) w.Speak(Lines11.Echo); } if (last.Burns && (wings.At.Z < -430 || wings.Called >= 2 && wings.Quiet > 150 && wings.At.Z < -150)) { last.Quench(w); w.Play("grief", .4f); t = 0; } if (!said && !last.Burns && t > 200) { said = true; wings.Calls = false; w.Speak(Lines11.Home); } }); for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Put(w.Level.Floor(City(33 + i * 6, 129.5f + i % 2, -13)), 0); kin.Act(null).Follow(() => w.Hero.Feet, 4.5f, 3.6f); } yield return w.Hush();
+        yield return Until(() => wings.Landed, () =>
+        {
+            // It is the last evening of the city. The sun goes under while they glide in, and its light climbs up the towers before them until it has nothing left to stand on.
+            if (w.Tick % 30 == 0) { float come = Math.Clamp((300 - wings.At.Z) / 900, 0, 1); w.Blow(w.Coming with { Dusk = MathF.Max(w.Coming.Dusk, come), Dark = .22f + .40f * MathF.Max(w.Coming.Dusk, come) }, .6f); }
+            t++; Along(w, wings, 3); if (wings.Called > heard && wings.Quiet > 210) { heard = wings.Called; if (heard == 1) w.Speak(Lines11.Echo); } if (last.Burns && (wings.At.Z < -430 || wings.Called >= 2 && wings.Quiet > 150 && wings.At.Z < -150)) { last.Quench(w); w.Play("grief", .4f); t = 0; } if (!said && !last.Burns && t > 200) { said = true; wings.Calls = false; w.Speak(Lines11.Home); }
+        }); for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Put(w.Level.Floor(City(33 + i * 6, 129.5f + i % 2, -13)), 0); kin.Act(null).Follow(() => w.Hero.Feet, 4.5f, 3.6f); } yield return w.Hush();
         // The first lamp still remembers. The second one a little. The third nothing.
         var lamps = OldLamps.Of(w); w.Play("wonder", .5f); (float X, float V, float Turn, string? Does)[][] lived = [[(46, 141.5f, 5.6f, "listen"), (38, 139.5f, 1.2f, "examine"), (35, 137, 1.4f, null), (45.5f, 135.5f, 4, "pipe"), (40, 141, 2.6f, null)], [(28.5f, 141.5f, 2, "warm"), (33, 146.5f, 5.9f, "listen"), (29, 148, .4f, null)]];
         for (int i = 0; i < 3; i++)
         {
-            w.Level.Add(new($"lamp-{i}", lamps.Dish(i), "Wake the lamp") { Hold = 1.2f, Reach = 3, Grip = "touch" }); w.Aim("Wake the lamps", handle: $"lamp-{i}"); yield return w.Done($"lamp-{i}"); if (i == 2) { lamps.Wake(w, 2, .5f, .22f); w.Play("grief", .5f); yield return w.After(4); break; }
-            lamps.Wake(w, i, i == 0 ? 13 : 6, i == 0 ? 1 : .55f); var shades = lived[i].Select((l, k) => (Shade)w.Bring(new Shade($"shade-{i}-{k}", w.Level.Floor(City(l.X, l.V, -13)), l.Turn) { There = 1 }).Act(l.Does)).ToArray(); foreach (var shade in shades) if (shade.Doing == null) shade.Go(.8f, w.Level.Floor(shade.Feet + new Vector3(shade.Yaw > 2 ? -7 : 5, .5f, -5))); w.Say("piping", shades[^1].Head, default, .5f, "shade"); yield return w.After(2); w.Say("piping", shades[0].Head, default, .4f, "shade"); yield return w.After(i == 0 ? 11 : 4); foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); w.Beings.RemoveAll(b => b is Shade);
+            w.Level.Add(new($"lamp-{i}", lamps.Dish(i), "Wake the lamp") { Hold = 1.2f, Reach = 3, Grip = "touch" }); w.Aim("Wake the lamps", handle: $"lamp-{i}"); yield return w.Done($"lamp-{i}"); if (i == 2) { lamps.Wake(w, 2, .5f, .22f); w.Play("grief", .5f); w.Blow(w.Coming with { Dark = .72f, Wind = new(3.5f, 1.5f), Drift = .16f, Gusts = .4f }, 7); yield return w.After(4); break; }
+            lamps.Wake(w, i, i == 0 ? 19 : 6, i == 0 ? 1 : .55f); var shades = lived[i].Select((l, k) => (Shade)w.Bring(new Shade($"shade-{i}-{k}", w.Level.Floor(City(l.X, l.V, -13)), l.Turn) { There = 1 }).Act(l.Does)).ToArray(); foreach (var shade in shades) if (shade.Doing == null) shade.Go(.8f, w.Level.Floor(shade.Feet + new Vector3(shade.Yaw > 2 ? -7 : 5, .5f, -5))); w.Say("piping", shades[^1].Head, default, .5f, "shade"); yield return w.After(1.5f);
+            // First one sees who stands around the lamp, and then how window after window wakes above them, up the houses and out over the city.
+            int since = w.Tick; var from = lamps.Dish(i); if (w.Role is Elder looks) looks.Gazes = () => { float s = (w.Tick - since) / 60f; return from + (s < 2 ? shades[0].Head - from : Vector3.Lerp(new(6, 1, -16), new(-14, 15, -22), Range.Smooth(2, 6, s))); };
+            yield return w.After(.5f); w.Say("piping", shades[0].Head, default, .4f, "shade");
+            // The first one burns long enough to rise above the roofs and see the whole city as it was. The lights go out from its far end, and with the last of them one stands in the dark again.
+            if (i == 0) { yield return w.After(1.5f); var risen = new AboveRoofs(w.Hero.Feet, 46); w.Be(risen, cut: false); w.Aim("Rise and look"); yield return w.After(14.5f); risen.Falls = true; yield return Until(() => risen.Landed, () => { }); } else yield return w.After(4);
+            foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); if (w.Role is Elder looked) looked.Gazes = null; w.Beings.RemoveAll(b => b is Shade);
         }
         // One small thing is as it was. The others come to hear it.
         foreach (var part in Toy.Of(w).Play(w)) yield return part; w.Say("piping", Kin(w, 1).Head, default, .35f, "kin-1"); yield return w.After(2.5f);

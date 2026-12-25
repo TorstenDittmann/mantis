@@ -185,6 +185,25 @@ public sealed class MeshMemoryTests
     }
 
     [Fact]
+    public void ADroppedMeshCanDrawTheTrianglesOfAnotherOneOverItsVertices()
+    {
+        var cube = Cube();
+        var material = new PbrMaterial(new(1, .5f, .2f, 1), 0, .5f);
+        var mesh = new Mesh(cube.Vertices, cube.Indices) { Material = material };
+        var coarse = new Mesh(cube.Vertices, cube.Indices[..6]);
+        var other = new Mesh([.. cube.Vertices], [0, 1, 2]);
+        mesh.DropCpuCopy();
+        coarse.DropCpuCopy();
+        var drawn = mesh.WithTriangles(coarse);
+        Assert.Equal((mesh.VertexCount, 6, material), (drawn.VertexCount, drawn.IndexCount, drawn.Material));
+        Assert.Same(mesh.VertexIdentity, drawn.VertexIdentity);
+        Assert.Same(coarse.IndexIdentity, drawn.IndexIdentity);
+        Assert.NotSame(mesh.IndexIdentity, drawn.IndexIdentity);
+        Assert.Equal(InstanceBlocks.LocalBounds(mesh), InstanceBlocks.LocalBounds(drawn));
+        Assert.Throws<ArgumentException>(() => mesh.WithTriangles(other));
+    }
+
+    [Fact]
     public void ADroppedMeshStillDrawsAndExplainsWhatItCannotDo()
     {
         var mesh = Cube();

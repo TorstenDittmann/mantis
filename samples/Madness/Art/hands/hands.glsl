@@ -70,4 +70,8 @@ void surface(inout Surface s, SurfaceInput i) {
         color = mix(color * (1. - .25 * smoothstep(edgeOf - .22, edgeOf, lying)), vec3(.76, .80, .85) * mix(.80, 1., grit_), lies); rough = mix(rough, .78, lies); bumped = normalize(mix(bumped, n + (vec3(grit_, lumps, broad) - .5) * .7, lies * .7)); s.scatter = mix(s.scatter, vec3(.25, .30, .35), packed);
     }
     s.baseColor = color; s.roughness = clamp(rough, .2, 1.); s.normal = bumped; s.occlusion = mix(.18, 1., smoothstep(0., .85, open)) * mix(.7, 1., form.b); s.specular = mix(.35, 1., open);
+#if !defined(MATERIAL_SKIN) && !defined(MATERIAL_KNIT) && !defined(MATERIAL_CLOTH) && !defined(MATERIAL_THREAD)
+    // Dry leather scatters what falls along it. With the full shine of a smooth thing a low sun burns the edge of a glove white.
+    s.specular *= mix(.30, 1., max(wet, .5 * smoothstep(.2, .8, facing)));
+#endif
 }

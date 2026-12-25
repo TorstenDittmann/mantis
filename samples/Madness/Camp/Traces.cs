@@ -120,7 +120,7 @@ internal sealed class Traces : Place
         return m;
     }
 
-    private (Finish Finish, Mesh Mesh)[] Made(string thing) { if (!_made.TryGetValue(thing, out var made)) _made[thing] = made = (thing switch { "plane" => Cover(), "furs" => Coat(), _ => Ink() }).Done(false, inside: true); return made; }
+    private (Finish Finish, Mesh Mesh)[] Made(string thing) { if (!_made.TryGetValue(thing, out var made)) _made[thing] = made = (thing switch { "plane" => Cover(), "furs" => Coat(), _ => Ink() }).Done(false, inside: true); foreach (var (_, mesh) in made) mesh.Drawn(); return made; }
     private Mesh[] Tin => _tin ??= [.. Finds.Tin().Select(part => Matter.Dress(part, Matter.Of("tin", new Wear(Dirt: .55f, Edges: .5f) { Uneven = .45f, Relief = .4f, Tint = new(.40f, .39f, .37f, 1) }, .16f), 11))];
     /// <summary>One of them, turned so that its plain side looks along +Z.</summary>
     private void Show(Scene scene, string thing, Matrix4x4 at, bool near = true)
@@ -134,7 +134,7 @@ internal sealed class Traces : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        Made("plane"); yield return .1f; var coat = new Maker(); foreach (float part in Coat(coat, false)) yield return .1f + part * .2f; _made.TryAdd("furs", coat.Done(false, inside: true)); yield return .3f; Made("book"); yield return .35f; _ = Tin; yield return .4f; _ = Treasure.Star; yield return .5f; Strew(); yield return .8f; Sheet(0); yield return .85f; _plain ??= Coat(true).Done(false, inside: true); yield return .9f; if (_parcels == null) { var wrapped = new Maker(); foreach (float part in Parcels(wrapped)) yield return .9f + part * .09f; _parcels = wrapped.Done(false, inside: true); } yield return 1;
+        Made("plane"); yield return .1f; var coat = new Maker(); foreach (float part in Coat(coat, false)) yield return .1f + part * .2f; _made.TryAdd("furs", coat.Done(false, inside: true)); foreach (var (_, mesh) in _made["furs"]) mesh.Drawn(); yield return .3f; Made("book"); yield return .35f; _ = Tin; yield return .4f; _ = Treasure.Star; yield return .5f; Strew(); yield return .8f; Sheet(0); yield return .85f; _plain ??= Coat(true).Done(false, inside: true); yield return .9f; if (_parcels == null) { var wrapped = new Maker(); foreach (float part in Parcels(wrapped)) yield return .9f + part * .09f; _parcels = wrapped.Done(false, inside: true); } yield return 1;
     }
     private void Strew()
     {

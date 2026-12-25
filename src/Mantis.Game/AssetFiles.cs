@@ -56,7 +56,7 @@ public static class AssetFiles
         // Shaders share a file with all their lines, which the page loads at the start.
         string[] shaders = [.. paths.Where(AssetLines.Holds)];
         Dictionary<string, byte[]> parts = [];
-                if (shaders.Length > 1)
+        if (shaders.Length > 1)
         {
             var (shared, files) = AssetLines.Split([.. shaders.AsParallel().AsOrdered().Select(path => AssetLines.Tidy(File.ReadAllBytes(Path.Combine(root, path))))]);
             for (int i = 0; i < files.Length; i++) parts.Add(shaders[i], files[i]);
@@ -242,6 +242,8 @@ public interface IAssetDownloads
     /// <summary>A downloaded file by its name in the index, or null when its group is not there.</summary>
     byte[]? Read(string file);
     void Release(string group);
+    /// <summary>Put a group's files into the browser's cache when nothing else is downloading, without keeping them in memory.</summary>
+    void Ahead(string group) { }
 }
 
 /// <summary>A texture that shows its preview until the host adds the sharper levels in one encoding.</summary>
@@ -304,6 +306,7 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
     {
         if (group != AssetGroups.Core) downloads.Release(group);
     }
+    public override void Ahead(string group) => downloads.Ahead(group);
 
     private void Add(TextureDetail detail)
     {

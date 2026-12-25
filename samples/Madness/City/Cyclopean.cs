@@ -201,6 +201,15 @@ internal sealed class Cyclopean : Place
                     float round = deep * (1 - MathF.Sqrt(1 - MathF.Pow(1 - MathF.Min(1, edge / broad), 2) * .98f)), upper = Soft(.22f, 0, y1 - y0 - vs[b]); round += .06f * upper * upper * (.3f + soft) + calm * tilt * (us[a] / (s1 - s0) - .5f) + .10f * (.3f + old) * MathF.Pow(1 - Soft(0, .22f, turn_), 2) + calm * nod * (vs[b] / (y1 - y0) - .5f); if (far && edge > .01f) edge = 9; float d = push + rough - round - chip; if (hole > 0) d = push - .10f - hole * Soft(.02f, .06f, edge); if (burrow) { float dx = us[a] - (s1 - s0) / 2, dy = vs[b] - .5f, turn = MathF.Atan2(dx, dy), five = MathF.Sqrt(dx * dx + dy * dy) * MathF.Cos(turn - MathF.Tau / 5 * MathF.Round(turn / (MathF.Tau / 5))); d -= 1.9f * Soft(.44f, .41f, five) + .05f * Soft(.56f, .53f, five); } if (band) d += Carved(s, (y - y0) / (y1 - y0), seed); d = float.Lerp(lean - (y0 > h.Street + 5 ? .10f : .20f), d, Soft(-.001f, .022f, edge)); if (first) s -= d * meet0 * (1 - us[a] / (s1 - s0)); if (last) s += d * meet1 * us[a] / (s1 - s0); net[i] = Bent(s, open ? y : MathF.Min(y, Rim(us[a] + s0)), d); clear[i] = hole > 0 ? edge < .03f ? .5f : .12f : d < lean - .5f ? .06f : Soft(-.02f, .13f, edge);
                 }
                 stone.Net(net, wide, hole > 0 ? colour * .55f : colour, i => clear[i], street ? at => { float up = at.Y - h.Street - .5f * Range.Noise(at.X / 2 + at.Z / 2, seed); return .5f + 1.05f * Soft(.35f, .8f, up) + 1.3f * Soft(.9f, 1.3f, up) * Soft(2.6f, 1.6f, up) + .5f * Soft(3.5f, 11, up); } : null);
+                // High up there were more windows once than time has left open.
+                bool closed = hole == 0 && !burrow && y0 > h.Street + 9 && s1 - s0 > 1.3f && H(seed, k * 64 + j, 82) < .15f;
+                if (window || closed || burrow && !far)
+                {
+                    // Where a light can stand behind a hole, see Lights.
+                    const int Fine = 5; float middle = (s0 + s1) / 2, half = closed ? MathF.Min(.55f, (s1 - s0) / 2 - .3f) : (s1 - s0) / 2 - .06f, rim = closed ? .22f * (y1 - y0) : .06f, deepest = closed ? push + .10f : burrow ? lean - 1.1f : push - .06f - hole; var pane = new Vertex[Fine * Fine];
+                    for (int b = 0, i = 0; b < Fine; b++) for (int a = 0; a < Fine; a++, i++) { float s = middle + half * (a / (Fine - 1f) * 2 - 1), y = float.Lerp(y0 + rim, y1 - rim, b / (Fine - 1f)); pane[i] = new(Bent(s, y, deepest), new(outward.X, 0, outward.Y), new(H(seed, k * 64 + j, 81), y1 - y0 - 2 * rim, 0, 1), new(s - middle, y - y0 - rim)); }
+                    _panes.Add((seed, k * 64 + j, pane));
+                }
                 // Close behind the joints lies more stone, bent as they are. Whoever looks up from the street sees no sky between two rows.
                 if (hole == 0 && !burrow)
                 {
@@ -316,7 +325,7 @@ internal sealed class Cyclopean : Place
         const int Rings = 5; float y = h.Core; int n = h.Sides; var net = new Vector3[(n + 1) * (Rings + 1)]; for (int j = 0, i = 0; j <= Rings; j++) for (int k = 0; k <= n; k++, i++) { var p = h.Middle + (h.Corner(k) - h.Middle) * h.Share(y) * (1 - j / (float)Rings); net[i] = new(p.X, y - .1f + .3f * Range.Noise(p.X / 2 + h.Seed, p.Y / 2) * j / Rings, p.Y); } stone.Net(net, n + 1, new(.8f), _ => 1);
     }
 
-    public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); _slopes.Clear(); _stretches.Clear(); }
+    public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); _slopes.Clear(); _stretches.Clear(); _panes.Clear(); _lights = null; }
     public override IEnumerable<float> Load(World world) { foreach (float done in Raise()) yield return done; }
     private IEnumerable<float> Raise()
     {
@@ -336,6 +345,17 @@ internal sealed class Cyclopean : Place
         _parts = [.. all.Select(m => m.Drawn())]; _hang = [.. parts.SelectMany(m => m.hang)]; var bound = new Mesh[Left.Length]; var sheaf = Matter.Round("sandstone", new Wear(.35f, .7f, .42f) { Snow = .55f, Hard = .4f, Uneven = 1, Relief = 1.5f, Tint = new(1.16f, 1.13f, 1.06f, .5f) }); foreach (float done in Work.Steps([.. Enumerable.Range(0, Left.Length)], k => Bound(sheaf, k), bound)) yield return .8f + .2f * done; _sheaf = bound; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = Matter.Round("clearice", new Wear(.1f, .3f, .75f) { Snow = .5f, Tint = new(1.05f, 1, .97f, .35f) }) }; yield return 1;
     }
     private Mesh[] _parts = [];
+    private readonly System.Collections.Concurrent.ConcurrentBag<(int, int, Vertex[] Points)> _panes = [];
+    private Mesh? _lights;
+    /// <summary>What shines out of the windows and the five-pointed holes, for whoever remembers the houses as they were.</summary>
+    public Mesh? Lights()
+    {
+        if (_lights != null || _panes.IsEmpty) return _lights; var points = new List<Vertex>(); var order = new List<uint>(); foreach (var (_, _, pane) in _panes.OrderBy(p => p.Item1).ThenBy(p => p.Item2))
+        {
+            uint first = (uint)points.Count, wide = (uint)MathF.Round(MathF.Sqrt(pane.Length)); points.AddRange(pane); for (uint b = 0; b + 1 < wide; b++) for (uint a = 0; a + 1 < wide; a++) { uint q = first + b * wide + a; order.AddRange([q, q + 1, q + wide + 1, q, q + wide + 1, q + wide]); }
+        }
+        return _lights = new([.. points], [.. order]) { Shading = Stock.Core.Surface("sky_pane").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, DepthWrite = false, Order = -6 }) };
+    }
     // An icicle of one metre with its root at the origin.
     private static (Vertex[] Vertices, uint[] Order) Spike()
     {

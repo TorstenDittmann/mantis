@@ -204,7 +204,12 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         var list = houses.OrderBy(h => Weave(h.At.X, h.At.Z)).ToArray(); Instance[] all = [.. list.Select(Of)]; var levels = _kinds![kind]; var box = _boxes[kind];
         if (kind == CityPlan.Bridge) { town.Add(new Batch(levels[0], all) { Id = "city bridges" }); return; }
         float rough = kind > CityPlan.Bridge ? 2.6f : 1; for (int l = 0; l < levels.Length; l++) town.Add(new Batch(levels[l], all) { Passes = RenderPass.Color, Id = "city" }, [ResidentRange.Detail(box, Masonry.Error[l] * rough, l + 1 < levels.Length ? Masonry.Error[l + 1] * rough : float.PositiveInfinity, perInstance: true)]);
-        foreach (var tile in list.GroupBy(h => ((int)MathF.Floor(h.At.X / 2000), (int)MathF.Floor(h.At.Z / 2000)))) town.Add(new Batch(levels[3], [.. tile.Select(Of)]) { Passes = RenderPass.Shadow, Id = "city shadow" }, until: 9000);
+        // From a plane the last part of the sun's map is so wide that a house is two or three points in it, and there the roughest shape does.
+        foreach (var tile in list.GroupBy(h => ((int)MathF.Floor(h.At.X / 2000), (int)MathF.Floor(h.At.Z / 2000))))
+        {
+            Instance[] here = [.. tile.Select(Of)]; if (own != null) { town.Add(new Batch(levels[3], here) { Passes = RenderPass.Shadow, Id = "city shadow" }); continue; }
+            town.Add(new Batch(levels[3], here) { Passes = RenderPass.Shadow, ShadowCascades = 7, Id = "city shadow" }); town.Add(new Batch(levels[^1], here) { Passes = RenderPass.Shadow, ShadowCascades = 8, Id = "city shadow far" });
+        }
     }
     // A bridge of the unit size: a road with a parapet over a flat arch.
     private static (Vertex[] Vertices, uint[] Order) Span()
@@ -217,7 +222,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_town == null) foreach (float _ in Raise()) ; _town!.AppendTo(scene);
+        if (_town == null) foreach (float _ in Raise()) ; int first = scene.Batches.Count; _town!.AppendTo(scene); Thrift.Keep(scene, first);
         // Frost smoke lies between the houses, and the great ones stand out of it.
         // Clouds lie over it. They are closed for whoever comes through the gap, and torn away when the plane has passed the lip. For ten seconds the whole city lies bare, and then they gather again.
         if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float north = sight.Eye.Z + origin.Z, near = Range.Smooth(-15500, -20300, north); if (near <= 0) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20800, -21350, north);

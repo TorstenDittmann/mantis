@@ -10,9 +10,9 @@ namespace MantisProject;
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 internal sealed class Crags(Vector3 origin = default) : Place
 {
-    private const int Shapes = 14; private static readonly float[] Error = [0, .0019f, .012f, .026f];
-    // Smaller than this share of a pixel for its size nobody finds a piece in the slope any more. It is eighteen pixels high then.
-    private const float Lost = .055f;
+    private const int Shapes = 14; private static readonly float[] Error = [0, .0011f, .007f, .016f];
+    // Smaller than this share of a pixel for its size nobody finds a piece in the slope any more. It is twenty-four pixels high then.
+    private const float Lost = .042f;
     private ResidentScene? _rocks;
 
     /// <summary>One buttress, one metre high and about as wide, with its foot at -.5. The front looks along +Z. Level 0 has every bed, 2 only the outline and 3 the least of it.</summary>
@@ -74,8 +74,10 @@ internal sealed class Crags(Vector3 origin = default) : Place
         for (int l = 0; l < Error.Length; l++)
         {
             var (vertices, order) = Rock(shape, l); var mesh = new Mesh(vertices, order) { Shading = look }; rocks.Add(new Batch(mesh, all) { Passes = RenderPass.Color, Id = "crags" }, [ResidentRange.Detail(box, Error[l], l + 1 < Error.Length ? Error[l + 1] : Lost, perInstance: true) with { Blend = true }]);
-            if (l == 2) rocks.Add(new Batch(mesh, all) { Passes = RenderPass.Shadow, Id = "crag shadow" }, until: 9000);
         }
+        // The sun sees them in squares of a kilometre and a half, so that each part of its map draws only what falls into it, and without a shader of their own what stands still is drawn once and kept. A range would undo that, because it asks where the eye is.
+        var (points, faces) = Rock(shape, 3); var plain = new Mesh(points, faces) { Material = new PbrMaterial(Vector4.One, 0, 1) };
+        foreach (var tile in all.GroupBy(a => ((int)MathF.Floor(a.Model.M41 / 1500), (int)MathF.Floor(a.Model.M43 / 1500)))) rocks.Add(new Batch(plain, [.. tile]) { Passes = RenderPass.Shadow, Id = "crag shadow" });
     }
-    public override void Draw(Scene scene, World world, in Sight sight) { if (_rocks == null) foreach (float _ in Raise()) ; _rocks!.AppendTo(scene); /* Most of them stand behind a ridge or behind the board of the cockpit. */ scene.HierarchicalDepth = true; }
+    public override void Draw(Scene scene, World world, in Sight sight) { if (_rocks == null) foreach (float _ in Raise()) ; int first = scene.Batches.Count; _rocks!.AppendTo(scene); Thrift.Keep(scene, first); /* Most of them stand behind a ridge or behind the board of the cockpit. */ scene.HierarchicalDepth = true; }
 }

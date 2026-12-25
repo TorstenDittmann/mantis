@@ -7,3 +7,7 @@ Measured on At the Mountains of Madness with `dotnet run -c Release samples/Madn
 Checks: `dotnet test tests/Mantis.Tests -c Release` (2,681 passed) and `dotnet run tests/texture-press-smoke.cs`, which runs the page's worker in Chromium.
 
 Not done: phones still download ASTC blocks, and `scenes` with meshes are not rounded. The program of a game stays as it is.
+
+## The next level ahead of time
+
+`Assets.FetchAhead(group)` puts a group's files into the browser's cache while nothing else loads. `tests/packs-web-smoke.cs` checks that they are downloaded once, after everything else, and not again by a second visit. Its last step, a page that gives up after three lost graphics devices within a minute, cannot pass on a computer that needs more than 20 seconds for a new device. On a 4-core container with software rendering each took 13 to 39 seconds, with and without this change.
