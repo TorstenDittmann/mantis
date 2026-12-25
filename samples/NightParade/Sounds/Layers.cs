@@ -35,6 +35,8 @@ internal sealed record Layer(string Family, float Volume = 1, float Near = 3, fl
     public float Parts { get; init; }
     /// <summary>Seconds in which nothing else is heard at all: no wind, no insects, no voice. Only what has this number itself.</summary>
     public float Alone { get; init; }
+    /// <summary>Somebody plays it. It is nowhere, and never out of tune.</summary>
+    public bool Tune { get; init; }
     /// <summary>It ends such a silence.</summary>
     public bool Wakes { get; init; }
 }
@@ -110,6 +112,9 @@ internal static class Layers
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
+        // ---- Music
+        foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .6f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
+        On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         On("nightingale", new Layer("nightingale", .9f, 14, 160) { Vary = .02f, Dull = 5000 }); On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
 
         // ---- Stone, fire, paper that means something

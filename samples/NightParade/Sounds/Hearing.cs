@@ -17,7 +17,7 @@ public sealed partial class ProjectGame
     private readonly Takes _takes = new();
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
     /// <summary>People who talk at a table, until they do not.</summary>
-    internal readonly Crowd Table = new();
+    internal readonly Crowd Table = new(); private readonly Score _score = new();
     private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
@@ -37,7 +37,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Table.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -53,7 +53,7 @@ public sealed partial class ProjectGame
             if (_takes.Next(layer.Family) is not { } take) { Told.Add($"   {layer.Family} has no recording"); continue; }
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
             float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
-            var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
+            var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, layer.Tune ? AudioGroup.Music : AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
                 { Priority = layer.Priority, Bus = layer.Alone > 0 ? null : layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
@@ -75,7 +75,7 @@ public sealed partial class ProjectGame
         float still = _hold > 0 ? 1 : Rival is Ape foe && foe.Threat is > .76f and < 1 ? .92f : 0; if (_hold > 0) _hold--;
         _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
-        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this);
+        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
     }
 
@@ -91,6 +91,7 @@ public sealed partial class ProjectGame
     public override void Loops(AudioLoops loops)
     {
         if (Stage == Stage.Pause) return;
+        if (Stage == Stage.Title) { if (Takes.Get("tune_title") is { } title) loops.Add("title", new(title, null, .7f, Group: AudioGroup.Music)); return; }
         _night.Loops(this, loops, _rooms); _drums.Loops(this, loops); Table.Loops(this, loops, _rooms);
     }
 }
