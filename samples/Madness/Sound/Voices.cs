@@ -24,7 +24,7 @@ internal sealed class Voices
         if (_ended != null && world.Talk.Now?.Who != _ended) _ended = null; if (_ended != null) return;
         if (world.Talk.Now is not { } line || Takes.Get("say_" + line.Id) is not { } clip) return; float at = world.Talk.Since / 60f; if (at > clip.Duration - .3f || loops.Count >= AudioLoops.Limit - 1) return;
         var said = new SpatialSound(clip, Group: AudioGroup.Dialogue) { StartOffset = at, Priority = 20 }; string key = $"say-{line.Id}"; bool inside = line.Who is "book" or "diary" or "elder" || world.Role is Fly || line.Who == Self(world);
-        var mouth = inside ? null : world.Beings.Find(b => b.Id == line.Who)?.Head; if (mouth is not { } head) { loops.Add(key, said with { Volume = .9f }); return; }
+        var mouth = inside ? null : (world.Beings.Find(b => b.Id == line.Who) ?? (line.Who.StartsWith("shed-") ? world.Beings.Where(b => b.Id.StartsWith("shed-") && !b.Dead).OrderBy(b => b.Doing == "call" ? 0 : 1).ThenBy(b => Vector3.DistanceSquared(b.Head, ear)).FirstOrDefault() : null))?.Head; if (mouth is not { } head) { loops.Add(key, said with { Volume = .9f }); return; }
         // A voice is never lost: it comes from the mouth, and a part of it always reaches the ear.
         float wall = Rooms.Between(world, ear, head); bool calls = line.Loud || line.How.Contains("shout") || line.How.Contains("call") || line.How.Contains("scream") || line.How.Contains("roar") || line.How.Contains("bellow");
         loops.Add(key, said with { Volume = .30f }); loops.Add(key + "-there", said with { Position = head, Volume = .85f, ReferenceDistance = calls ? 14 : 4.5f, MaxDistance = calls ? 160 : 60, DistanceLowPass = 4200, Occlusion = wall * .7f });

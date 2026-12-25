@@ -65,7 +65,7 @@ static class Beasts
 
     // ---- What a shoggoth sheds: too small for the voice it has
 
-    private static double[] Wet(Dice d, double seconds, double speed) { var y = Dsp.New(seconds); double at = 0; int[] id = [589538, 589425, 589661, 433840]; double[] len = [.45, .2, .45, .7]; while (at < seconds) { int k = d.Pick(4); var x = T(id[k], 0, len[k]).Speed(speed * d.Between(.8, 1.25)).Even(); y.Mix(x, at, d.Between(.4, 1)); at += d.Between(.05, .22); } return y; }
+    internal static double[] Wet(Dice d, double seconds, double speed) { var y = Dsp.New(seconds); double at = 0; int[] id = [589538, 589425, 589661, 433840]; double[] len = [.45, .2, .45, .7]; while (at < seconds) { int k = d.Pick(4); var x = T(id[k], 0, len[k]).Speed(speed * d.Between(.8, 1.25)).Even(); y.Mix(x, at, d.Between(.4, 1)); at += d.Between(.05, .22); } return y; }
     /// <summary>A man's voice in a throat of slime.</summary>
     private static double[] Stolen(Dice d, int id, double from, double length, double speed, double seconds) { var x = Pipes.Play(T(id, from, length).High(120), 0, seconds, t => 12 * Log2(speed) + 1.5 * Sin(Tau * 7 * t) - 3 * t); var w = Dsp.Drift(seconds, 26, d); return x.Even().Shape(t => .6 + .8 * Abs(w[Min(w.Length - 1, (int)(t * Dsp.Rate))])).Bell(700, 1.5, 6).Bell(1900, 2, 5); }
     private static void Shed(Book book)
