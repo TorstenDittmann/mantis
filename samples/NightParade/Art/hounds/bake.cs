@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
-// Cast the dog and the hind ahead, once for each distance and once for their shadows. It takes seconds, which nobody should wait for in the game.
-// Usage: dotnet run -c Release --file samples/NightParade/Art/hounds/bake.cs     Writes dog-touch.glb, dog-near.glb, dog-middle.glb, dog-far.glb, dog-shade.glb and the same for the hind, and find-NAME.glb for each thing on the trail, next to this file.
+// Cast the dog, the hind and the otter ahead, once for each distance and once for their shadows. It takes seconds, which nobody should wait for in the game.
+// Usage: dotnet run -c Release --file samples/NightParade/Art/hounds/bake.cs     Writes dog-touch.glb, dog-near.glb, dog-middle.glb, dog-far.glb, dog-shade.glb and the same for the hind and the otter, and find-NAME.glb for each thing on the trail, next to this file.
 // The game puts its own bones and materials on it and lets the fur grow, see Hounds/DogCoat.cs. So the nodes here only count the bones.
 #:project ../../../../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
@@ -8,6 +8,7 @@
 #:include ../../Hounds/DogBody.cs
 #:include ../../Hounds/DogCoat.cs
 #:include ../../Hounds/HindBody.cs
+#:include ../../Hounds/OtterBody.cs
 #:include ../../Hounds/Craft.cs
 #:include ../../Hounds/FindShapes.cs
 using System.Numerics;
@@ -20,6 +21,7 @@ using MantisProject.Hounds;
 
 Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"dog-{l.Name}.glb"), DogBody.Cast(l.Detail), DogBody.Bones));
 Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"hind-{l.Name}.glb"), HindBody.Cast(l.Detail), HindBody.Bones));
+Parallel.ForEach(OtterBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"otter-{l.Name}.glb"), OtterBody.Cast(l.Detail), OtterBody.Bones));
 // The things on the trail, once for each distance. Each is made as finely as its number of triangles allows.
 (string Name, int Most, float Least)[] distances = [("touch", 36000, 0), ("near", 9000, .012f), ("far", 3600, .05f), ("shade", 1500, .09f)];
 Parallel.ForEach(Finds.All, look =>

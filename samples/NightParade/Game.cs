@@ -142,7 +142,7 @@ public sealed partial class ProjectGame : MenuGame
         Trail.Reached = Valley.Near(at).Along;
         Dog.Place(at + Scale(Hunter.Ahead, -2), Dogs.Heel);
         if (Chapter == Chapter.Clearing) { Ape.Floor = Ape.Runs; Ape.Place(at + Scale(Hunter.Ahead, 5), Scale(Hunter.Ahead, -1), Mood.Stalk); Dog.Go(Dogs.Fight); }
-        else if (Chapter == Chapter.Ambush) { Ape.Floor = Ape.Health - 30; Spring(); }
+        else if (Chapter == Chapter.Ambush) { Ape.Floor = Ape.Health - 30; Spring(true); }
         else if (Chapter == Chapter.Den)
         {
             // Who falls in the dark begins again in the dark.
@@ -209,7 +209,9 @@ public sealed partial class ProjectGame : MenuGame
     private static string Answer(string blow) => blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
-            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands", _ => ""
+            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands",
+            "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks", "kappa-push" => "[step] After the stamp it comes, and no guard holds it",
+            "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
         };
     /// <summary>
     /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.
@@ -219,7 +221,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         string text = Answer(blow); if (blow == "backhand") return false;
         if (text == "") { text = Yokai.KappaShow.Teach(blow); if (text != "" && _taught.Add(blow)) Tell(text, 200); return false; }
-        var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow) || times > 0 && Tick - last < 300) return false;
+        var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow == "throw" ? "stone" : blow) || times > 0 && Tick - last < 300) return false;
         _lessons[blow] = (times + 1, Tick); Tell(text, 200); return true;
     }
 
@@ -472,11 +474,13 @@ public sealed partial class ProjectGame : MenuGame
                 break;
             case Chapter.Ambush:
                 _sprung = true;
-                if (Ape.Mood != Mood.Flee && Ape.Mood is not (Mood.Hold or Mood.Gone) && (Ape.Health <= Ape.Floor || Since > 1500 && Ape.Mood == Mood.Stalk))
+                if (Since == 260) Once("It is above you. Look where the dog looks.", 200);
+                if (Ape.Leaves)
                 {
+                    // It loses more blood on the way than you see it bleed here.
                     Ape.Goal = new(20, 0, -150); Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
                 }
-                if (Ape.Mood == Mood.Gone) { Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
+                if (Ape.Mood == Mood.Gone) { Ape.Health = Ape.Floor; Ape.Calm(); Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
             case Chapter.Den: Lair(); break;
         }
@@ -485,20 +489,14 @@ public sealed partial class ProjectGame : MenuGame
     private bool _sprung;
     private int _spring;
 
-    private void Spring()
-    {
-        var back = Unit(Flat(new Vector3(4, 0, 6)));
-        Ape.Calm();
-        Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 8), default, Ape.Radius), Scale(back, -1), Mood.Attack);
-        Ape.Begin(Blow.Leap);
-        Dog.Place(Dog.Feet, Dogs.Fight); Cue("bark", Dog.Feet, 1.2f);
-    }
+    /// <summary>It is no longer where its trail ends. It is above you. See Great/Hunts.cs.</summary>
+    private void Spring(bool again = false) { Ape.Hunt(again); if (Dog.Mood != Dogs.Away) { Dog.Place(Dog.Feet, Dogs.Above); Cue("growl", Dog.Feet, 1.2f); } }
 
     /// <summary>Somebody walked past its trap. It leans too far out of its tree to see where he goes, and comes down with the bough.</summary>
     private void Outwitted()
     {
         _sprung = true; Ape.Floor = Ape.Health - 30; Enter(Chapter.Ambush);
-        var back = Unit(Flat(Valley.DeadEnd - Hunter.Feet)); Ape.Calm(); Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 6.5f), default, Ape.Radius), Scale(back, -1), Mood.Fall); Ape.Down(190);
+        var back = Unit(Flat(Valley.DeadEnd - Hunter.Feet)); Ape.Calm(); Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 6.5f), default, Ape.Radius), Scale(back, -1), Mood.Fall); Ape.Falls(190);
         Cue("trunk", Ape.Feet, 1.4f); Cue("bar-break", Ape.Feet, 1.2f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.1f); Dog.Place(Dog.Feet, Dogs.Fight); Cue("bark", Dog.Feet, 1.2f);
     }
 

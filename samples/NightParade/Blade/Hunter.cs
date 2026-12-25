@@ -83,7 +83,15 @@ internal sealed class Hunter(ProjectGame game)
     public float Wet { get; private set; }
     /// <summary>You stand in water as deep as this. Whoever has the water says it in every tick.</summary>
     public void Wade(float depth) => _depth = depth;
-    private void Soak() { float to = Easing.Smooth(Math.Clamp((_depth - Ankle) / (Knee - Ankle), 0, 1)); Wet = MathF.Abs(to - Wet) < .001f ? to : Mix(Wet, to, .15f); _depth = 0; if (Wet > .6f && Winded && game.Rival != null) game.Once("No breath comes back in the water. Get to dry ground.", 200); }
+    /// <summary>The water takes the breath and does not give it back. That is said until you have once caught your breath on dry ground, three times at most and never over a lesson about a blow.</summary>
+    private void Gasp()
+    {
+        if (game.Rival == null || Met("dry")) return;
+        if (Wet > .6f && Winded && _gasps < 3 && game.LineTicks <= 0 && game.Tick - _gasped > 600) { _gasps++; _gasped = game.Tick; game.Tell("No breath comes back in the water. Get to dry ground.", 200); }
+        if (_gasps > 0 && Wet < .3f && Guard > 70) game.Facts["knows.dry"] = "1";
+    }
+    private int _gasps; private long _gasped = -9999;
+    private void Soak() { float to = Easing.Smooth(Math.Clamp((_depth - Ankle) / (Knee - Ankle), 0, 1)); Wet = MathF.Abs(to - Wet) < .001f ? to : Mix(Wet, to, .15f); _depth = 0; Gasp(); }
 
     // ---- Thrown. You fly, land on your back, lie there, and get up. A roll is quicker, if you still have the breath for it.
     /// <summary>Ticks in the air, on the ground, and until you stand.</summary>
@@ -293,7 +301,7 @@ internal sealed class Hunter(ProjectGame game)
         Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
         _stride += went;
-        if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("splash", Feet, Crouched ? .12f : .28f); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
+        if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
         Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall, .2f);
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
@@ -347,7 +355,7 @@ internal sealed class Hunter(ProjectGame game)
             return;
         }
         // Held up against the beast, carried low on the trail and when it is over.
-        bool up = !Bow.Out && Bow.Change == 0 && game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
+        bool up = !Bow.Out && Bow.Change == 0 && game.Rival?.Here == true && !(game.Ape is { Hunts: true, Landed: false } ape && ape.Mood is not (Great.Mood.Attack or Great.Mood.Fall) && ape.Stones.Count == 0) && game.Chapter is < Chapter.Judge or Chapter.Free;
         var (to, quick) = Guarding ? (Strokes.Guard, .62f)
             : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, Act == Act.Reel && Ticks < 9 ? .15f : .34f)
             : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)
@@ -413,7 +421,7 @@ internal sealed class Hunter(ProjectGame game)
                 Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
-                if (how != "stone") game.Once("Turned away. Now.", 70);
+                if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
                 return Answer.Parried;
             }
             Guard -= parry ? damage * 1.35f : 100;
@@ -448,7 +456,7 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Smite(Vector3 to, float much) => (SinceHurt, BlowSide, BlowFront) = (0, Dot(to, Right(Ahead)) * much, Dot(to, Ahead) * much);
 
-    public void Bitten(float damage, Vector3 from) { LastBlow = "grab"; Wound(damage, Unit(Flat(from - Feet))); }
+    public void Bitten(float damage, Vector3 from, string how = "grab") { LastBlow = how; Wound(damage, Unit(Flat(from - Feet))); }
     public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("[fire] Stab", 90); }
     public void Freed(Vector3 way) { if (Act != Act.Held) return; Go(Act.Reel); _push = Scale(way, .16f); _dodge = 8; }
     /// <summary>A large head that leans over you takes your place. You give way to it, step by step, and never see it from the inside.</summary>

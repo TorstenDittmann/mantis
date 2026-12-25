@@ -70,6 +70,7 @@ internal sealed class Air
     {
         _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell);
         Heaven.Adapt(canvas.Scene, canvas.Eye, canvas.Front, canvas.Lights);
+        if (canvas.Scene.Globals is { } all) all["night"] = new(Easing.Smooth((w.Hour < 12 ? 5.5f - w.Hour : w.Hour - 18) / 1.2f), 0, 0, 0);
     }
 
     /// <summary>Called last: roofs keep rain and snow off.</summary>

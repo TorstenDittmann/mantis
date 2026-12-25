@@ -103,6 +103,30 @@ public sealed class ResidentSceneTests
         Assert.Equal(1, scene.Batches[1].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
     }
 
+    // Mirrors and lamps cull on the CPU. A block of trees can be far larger than what they see.
+    [Fact]
+    public void AVisibleBlockLeavesOutInstancesOutsideTheVolume()
+    {
+        var world = new ResidentScene();
+        world.Add(new(Geometry.Cube, [.. new[] { 0, 9, .2f, .4f, -9, 1.6f }.Select(x => new Instance(Matrix4x4.CreateTranslation(x, 0, .5f), Vector4.One))]));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var page = scene.Batches[0].Resident!;
+        var runs = new (int First, int Count)[page.MaxRuns];
+        Assert.Equal(2, page.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal([(0, 1), (2, 2)], runs[..2]);
+        Assert.Equal(1, page.Visible(Matrix4x4.Identity, default, false, runs));
+        Assert.Equal((0, 6), runs[0]);
+
+        // Wind moves the last one into view.
+        world = new ResidentScene { Slack = .7f };
+        world.Add(new(Geometry.Cube, scene.Batches[0].Instances));
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.Equal(3, scene.Batches[0].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal((5, 1), runs[2]);
+    }
+
     [Fact]
     public void EachInstanceDisappearsAtItsOwnDistance()
     {
