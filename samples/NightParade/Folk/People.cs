@@ -58,11 +58,28 @@ internal static class People
         foreach (var (id, dressed, sits) in who) if (Has(id)) foreach (var piece in Likeness.Ahead(Whose(id), dressed, sits)) yield return piece;
     }
 
+    private static readonly Dictionary<(string, Likeness.Kind, bool), Task> Made_ = [];
+    /// <summary>
+    /// Whoever comes into sight is made beside the game, and is left out for these few pictures. Whoever stands right before you is made at once.
+    /// From near by the other posture comes too, so that nothing stops when they sit down or get up.
+    /// </summary>
+    private static bool Made(Canvas canvas, in Moment now)
+    {
+        if (OperatingSystem.IsBrowser() || Show.Still) return true; string who = Whose(now.Id); var dressed = now.Bathes ? Likeness.Kind.Bathing : now.Within ? Likeness.Kind.Within : Likeness.Kind.Out; float far = Vector3.Distance(canvas.Eye, now.Feet);
+        Task Of(bool sits)
+        {
+            if (Made_.TryGetValue((who, dressed, sits), out var comes)) { if (comes.IsFaulted) comes.GetAwaiter().GetResult(); return comes; }
+            return Made_[(who, dressed, sits)] = Task.Run(() => { foreach (var piece in Likeness.Ahead(who, dressed, sits)) piece(); });
+        }
+        bool ready = Of(now.Sits).IsCompleted; if (ready && far < 30 && dressed != Likeness.Kind.Bathing) Of(!now.Sits); return ready || far < 9;
+    }
+
     /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
     public static bool Draw(Canvas canvas, in Moment given)
     {
         var now = given; if (now.Bathes && Has(now.Id)) now = now with { Feet = now.Feet - new Vector3(0, Likeness.Deep(Whose(now.Id)), 0), Barefoot = true };
         if (!Has(now.Id)) return Likeness.Names.Contains(Whose(now.Id)); if (!canvas.Sees(now.Feet, 2, 120)) return true;
+        if (!Made(canvas, now)) return true;
         if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
         var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = now.Does != Work.Hush, Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
@@ -155,6 +172,7 @@ internal static class People
     {
         if (!Has(soul.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time + game.Waits);
         var feet = canvas.Between(soul.Before, soul.Feet); float far = Vector3.Distance(feet, canvas.Eye); bool talks = game.VoiceTicks > 0 && far < 4 && _voice.Contains('“') && !game.Souls.Any(s => s != soul && s.Here && Vector3.Distance(s.Feet, canvas.Eye) < far);
-        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 ? canvas.Eye : null, false, talks ? _voice : null, canvas.Time - _voiceAt, Speed: Exact.Far(soul.Before, soul.Feet) * 60));
+        var (does, sits) = soul.Busy?.Invoke(game) ?? (Work.None, false); if (far < 4 && does != Work.Pastes) does = Work.None;
+        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 && (does == Work.None || talks) ? canvas.Eye : null, sits, talks ? _voice : null, canvas.Time - _voiceAt, Speed: Exact.Far(soul.Before, soul.Feet) * 60, Does: does));
     }
 }

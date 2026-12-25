@@ -19,7 +19,7 @@ for (int r = from; r <= to; r++)
     var game = new ProjectGame { Staged = string.Create(c, $"at:{bed[0].X:F1},{bed[0].Z:F1},0@{hour}") }; game.Reset(); var clock = Stopwatch.StartNew(); long began = game.Tick; var p = Ground.On(bed[0]); float ran = 0;
     void Step() { long mine = GC.GetAllocatedBytesForCurrentThread(); long at = Stopwatch.GetTimestamp(); bool starts = game.Tick - began == 29; game.StepCommand(starts ? new(Held: Mantis.Game.PlayerButtons.Jump, Pressed: Mantis.Game.PlayerButtons.Jump) : default); steps++; stepped += GC.GetAllocatedBytesForCurrentThread() - mine; worstStep = Math.Max(worstStep, Stopwatch.GetElapsedTime(at).TotalMilliseconds); thought += Stopwatch.GetElapsedTime(at).TotalMilliseconds; }
     // The first seconds after a jump belong to the loading, and do not count.
-    for (int i = 0; i < 240; i++) { Step(); if (i % 3 == 0) game.DrawFrame(true, 16 / 9f, 0); Wait(); }
+    for (int i = 0; i < 240; i++) { Step(); if (i % 3 == 0) game.DrawFrame(true, 16 / 9f, 0, .5f); Wait(); }
     for (int k = 1; k < bed.Length; k++)
         while (Exact.Far(Exact.Flat(p), Exact.Flat(bed[k])) > .15f)
         {
@@ -29,12 +29,13 @@ for (int r = from; r <= to; r++)
         }
     void Look(int road, float metres)
     {
-        long mine = GC.GetAllocatedBytesForCurrentThread(); var gc = GC.GetTotalPauseDuration(); long at = Stopwatch.GetTimestamp(); game.DrawFrame(true, 16 / 9f, 0); double took = Stopwatch.GetElapsedTime(at).TotalMilliseconds, paused = (GC.GetTotalPauseDuration() - gc).TotalMilliseconds; bytes += GC.GetAllocatedBytesForCurrentThread() - mine; all.Add(took); foreach (var (piece, _, b) in Weight.Took!) let[piece] = let.GetValueOrDefault(piece) + b;
+        long mine = GC.GetAllocatedBytesForCurrentThread(); var gc = GC.GetTotalPauseDuration(); long at = Stopwatch.GetTimestamp(); game.DrawFrame(true, 16 / 9f, 0, .5f); double took = Stopwatch.GetElapsedTime(at).TotalMilliseconds, paused = (GC.GetTotalPauseDuration() - gc).TotalMilliseconds; bytes += GC.GetAllocatedBytesForCurrentThread() - mine; all.Add(took); foreach (var (piece, _, b) in Weight.Took!) let[piece] = let.GetValueOrDefault(piece) + b;
         if (took < least) return; stops++; lost += took; var worst = Weight.Took!.GroupBy(q => q.Piece).Select(q => (q.Key, Ms: q.Sum(x => x.Took))).OrderByDescending(q => q.Ms).ToArray(); var near = Isle.Places.MinBy(q => Exact.Far(q.At, p))!; string name = paused > took / 2 ? "collector" : worst[0].Key;
         var old = pieces.GetValueOrDefault(name); pieces[name] = (old.Ms + took, old.Times + 1, old.Where ?? near.Id); Console.WriteLine($"road {road,2} {metres,5:F0} m {took,6:F0} ms, collector {paused,3:F0} | {string.Join(", ", worst.Take(3).Select(q => $"{q.Key} {q.Ms:F0}"))} | {Exact.Far(near.At, p):F0} m from {near.Id}");
     }
     void Wait() { double early = (game.Tick - began) / 60.0 / pace - clock.Elapsed.TotalSeconds; if (early > .004) Thread.Sleep((int)(early * 1000)); }
 }
+Console.WriteLine($"the collector came {GC.CollectionCount(0)} times, {GC.CollectionCount(1)} for the middle, {GC.CollectionCount(2)} for everything, {GC.GetTotalPauseDuration().TotalMilliseconds:F0} ms in all, {GC.GetTotalMemory(false) >> 20} MB alive");
 all.Sort(); Console.WriteLine($"{all.Count} pictures, middle {all[all.Count / 2]:F1} ms, one in a hundred over {all[all.Count * 99 / 100]:F1} ms, {bytes / 1024 / Math.Max(1, all.Count)} KB let go in each; {stops} stops of {least} ms or more, {lost / 1000:F1} s in all");
 if (thought == 0) Console.WriteLine("NOTHING WAS PLAYED");
 foreach (var (piece, p) in pieces.OrderByDescending(q => q.Value.Ms)) Console.WriteLine($"  {piece}: {p.Times} times, {p.Ms:F0} ms, first near {p.Where}");

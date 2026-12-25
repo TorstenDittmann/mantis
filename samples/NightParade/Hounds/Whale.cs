@@ -42,7 +42,7 @@ internal sealed class Whale
         In = [new(-238, 0, 650), new(-251, 0, 662), new(-257.6f, 0, 673)], Off = [new(-257, 0, 702), new(-247, 0, 715), new(-226, 0, 712)], Out = [new(-256, 0, 704), new(-240, 0, 722), new(-196, 0, 716), new(-150, 0, 752)];
 
     public readonly Beast Mother = new(), Calf = new(); public Does Now { get; private set; } = Does.Far; public int Ticks { get; private set; } public int Rests; private int _still, _alone, _heard, _next = 300, _call = 900; private bool _here;
-    public bool Paired; public long Touched = -1;
+    public bool Paired; public long Touched = -1, Nudged = -1; private bool _greeted;
     /// <summary>What the calf knows of the place where it comes up: before her mouth, looking at her.</summary>
     private static readonly Vector3 Meets = Beside + new Vector3(1.15f, 0, 10.4f);
 
@@ -65,7 +65,7 @@ internal sealed class Whale
 
     // ---------------------------------------------------------------- the rules
 
-    private const int Answers = 170, Grows = 300, Full = 1080, Parts = 3000;
+    private const int Answers = 170, Grows = 300, Full = 1080, Greets = 1320, Back = 2700, Parts = 3500;
     public static void Tick(ProjectGame w) { if (Far(w.Hunter.Feet, Bay) > 420) { if (Games.TryGetValue(w, out var gone)) gone._here = false; return; } Of(w).Step(w); }
 
     private void Step(ProjectGame w)
@@ -126,19 +126,29 @@ internal sealed class Whale
     }
 
     /// <summary>Somebody laid what the calf hears with into the water, and she was there.</summary>
-    public void Give(ProjectGame w) { w.Facts["whale.end"] = "sea"; w.Facts.Remove("whale.ear"); To(Does.Meets); Touched = -1; w.Cue("ear-hum", WhaleShrine.Edge, 1.3f); w.Cue("splash", WhaleShrine.Edge, .3f); }
+    public void Give(ProjectGame w) { w.Facts["whale.end"] = "sea"; w.Facts.Remove("whale.ear"); To(Does.Meets); (Touched, Nudged, _greeted) = (-1, -1, false); w.Cue("ear-hum", WhaleShrine.Edge, 1.3f); w.Cue("splash", WhaleShrine.Edge, .3f); }
     private void Meet(ProjectGame w)
     {
         if (Ticks == 1) { (Calf.At, Calf.Ahead, Calf.Up, Calf.Flesh, Calf.Force) = (Meets + new Vector3(3.5f, 0, 5), Unit(new(-.4f, 0, -1)), -3.6f, 0, .4f); Calf.Keep(); _next = 700; }
         if (Ticks == Answers) w.Cue("whale-answer", Calf.At with { Y = Isle.Sea }, 1); if (Ticks == Answers + 200) w.Cue("whale-call", Mother.Hole(1), 1.2f); if (Ticks == Answers + 330) w.Cue("whale-answer", Calf.Hole(.38f), 1);
-        if (Ticks < 1500) { var way = Meets - Calf.At; way.Y = 0; Calf.At += Scale(way, .006f); Calf.Ahead = Turn(Calf.Ahead, Unit(Flat(Mother.At + Scale(Mother.Ahead, 6.5f) - Calf.At)), .010f); Calf.Beat += .32f / 60; Calf.Force += (.30f - Calf.Force) * .02f; Calf.Rise(-.22f - .05f * SinCos(Ticks * .02).Sin, .02f); }
+        // Then the small one comes along the edge of the rock and looks at whoever stands there.
+        bool visits = Ticks is >= Greets and < Back; if (visits)
+        {
+            var me = w.Hunter.Feet; var goal = new Vector3(Math.Clamp(me.X + .9f, -265.2f, -262.2f), 0, WhaleShrine.Rock.Z + 6.25f); var way = goal - Calf.At; way.Y = 0; float gap = Length(way);
+            Calf.At += Scale(way, MathF.Min(.012f, .016f / MathF.Max(gap, .01f))); Calf.Ahead = Turn(Calf.Ahead, gap > 1.6f ? Unit(way) : Unit(new(-1, 0, -.12f)), .011f); Calf.Beat += (.22f + gap * .10f) / 60; Calf.Force += ((gap > 1 ? .5f : .2f) - Calf.Force) * .02f;
+            if (gap < 1.3f && !_greeted) { _greeted = true; Calf.Blow(w.Tick); w.Cue("whale-breath-small", Calf.Hole(.38f), 1.2f); }
+            float push = Nudged < 0 ? 0 : Ease((w.Tick - Nudged) / 40f) * (1 - Ease((w.Tick - Nudged - 80) / 90f)); Calf.Rise((gap < 2 ? -.10f : -.24f) - .04f * SinCos(Ticks * .02).Sin + .26f * push, .05f);
+        }
+        else if (Ticks < Back + 420) { var way = Meets - Calf.At; way.Y = 0; Calf.At += Scale(way, .006f); Calf.Ahead = Turn(Calf.Ahead, Unit(Flat(Mother.At + Scale(Mother.Ahead, 6.5f) - Calf.At)), .010f); Calf.Beat += .32f / 60; Calf.Force += (.30f - Calf.Force) * .02f; Calf.Rise(-.22f - .05f * SinCos(Ticks * .02).Sin, .02f); }
         else Beside_(.2f);
         // Flesh comes from the tail to the head, on the small one first.
         Calf.Flesh = Ease((Ticks - Grows) / 420f); Mother.Flesh = Ease((Ticks - Grows - 180) / 600f); Ride(w); Mother.Force += .0012f;
-        if (Ticks == 820 || Ticks > 1000 && Ticks % 520 == 0) { Calf.Blow(w.Tick); Array.Fill(Calf.Breaths, (w.Tick, Calf.Hole(.38f), Calf.Ahead), 0, 1); w.Cue("whale-breath-small", Calf.Hole(.38f), 1); }
-        if (Ticks >= Parts || Touched >= 0 && Ticks > Full + 400 && w.Tick - Touched > 60 * 9 || _alone > 900 && Ticks > Full) { To(Does.Leaves); w.Cue("whale-answer", Calf.Hole(.38f), .8f); }
+        if (Ticks == 820 || Ticks > 1000 && !visits && Ticks % 520 == 0) { Calf.Blow(w.Tick); Array.Fill(Calf.Breaths, (w.Tick, Calf.Hole(.38f), Calf.Ahead), 0, 1); w.Cue("whale-breath-small", Calf.Hole(.38f), 1); }
+        if (Ticks >= Parts || Touched >= 0 && Ticks > Back + 420 && w.Tick - Touched > 60 * 9 || _alone > 900 && Ticks > Full) { To(Does.Leaves); w.Cue("whale-answer", Calf.Hole(.38f), .8f); }
     }
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    /// <summary>Whether the small one waits at the edge for a hand.</summary>
+    public bool Curious => Now == Does.Meets && _greeted && Ticks < Back - 120 && Nudged < 0;
     public bool Warm => Now == Does.Meets && Ticks > Full && Touched < 0;
 
     // ---------------------------------------------------------------- the picture
