@@ -21,7 +21,7 @@ internal sealed class MikoshiPicture
     private static Folk.Likeness? _face;
     private readonly SkinPose[] _poses = new SkinPose[2]; private readonly Joint[] _bones = new Joint[Joints]; private ParticleEmitter? _smoke; private long _puffed = -1; private float _dread;
 
-    public static void Draw(ProjectGame w, Canvas canvas) { if (Vector3.Distance(canvas.Eye, Mikoshi.At) < 150) All.GetValue(w, _ => new()).Show(w, canvas); }
+    public static void Draw(ProjectGame w, Canvas canvas) { if (Vector3.Distance(canvas.Eye, Mikoshi.At) < 150 && Folk.Likeness.Here("monk")) All.GetValue(w, _ => new()).Show(w, canvas); }
 
     // ---------------------------------------------------------------- the cloth
 
