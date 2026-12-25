@@ -23,6 +23,8 @@ internal sealed class Hunter(ProjectGame game)
     public Way Way;
     public int Ticks, Streak;
     public bool Heavy, Guarding, Crouched, Seated;
+    /// <summary>How high the eyes are while one is seated. Lying in a bed they are lower. And whether the hands ask to get up.</summary>
+    public float Low = 1.02f; public bool Wants { get; private set; }
     /// <summary>The sword that cuts, and where it was a tick ago. See <see cref="Carry"/>.</summary>
     public Carry Sword = Strokes.Low, SwordBefore = Strokes.Low;
     public Vector3 Hilt => Sword.Hilt;
@@ -129,7 +131,7 @@ internal sealed class Hunter(ProjectGame game)
         Feet = FeetBefore = Ground.On(at);
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
-        (Guarding, _next, Seated) = (false, false, false);
+        (Guarding, _next, Seated, Low) = (false, false, false, 1.02f);
         (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; Stand(); Lamp.Reset(); Bow.Reset();
     }
 
@@ -262,7 +264,7 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Moving(PlayerCommand input, Vector3 move)
     {
-        if (Seated) { Eye = 1.02f; return; }
+        Wants = MathF.Abs(move.X) + MathF.Abs(move.Z) > .3f; if (Seated) { Eye = Low; return; }
         Crouched = (input.Held & Crouch) != 0 && _dodge == 0;
         bool aims = Bow.Drawn > 0, run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready;
         float speed = aims ? 1.5f : Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;

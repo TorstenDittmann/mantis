@@ -45,6 +45,8 @@ internal static class Arms
             // The sword goes home, or comes from there.
             if (t >= 1) t = MathF.Max(0, 2 - (h.Bow.Change + blend) / (Bow.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        // Who lies in a bed has the sword beside it.
+        if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
         float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend);

@@ -13,6 +13,22 @@ using MantisProject.Blade;
 using MantisProject.Great;
 using MantisProject.Island;
 
+if (args is ["otama", ..])
+{
+    // Her night and the morning after, many times: every way through must be found, and every one must end.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24, open = 0; var ends = new System.Collections.Concurrent.ConcurrentBag<string>(); var spent = Stopwatch.StartNew();
+    Parallel.For(0, runs, i =>
+    {
+        var last = default(ProjectGame)!; int ticks = 0; Pilot.Record(60 * 60 * 8, i, .8f, contract: "otama", watch: (g, _) => { last = g; if (g.Running != null) ticks++; });
+        bool done = last.Fact("hunt.otama") == "none"; if (!done) Interlocked.Increment(ref open);
+        ends.Add($"{(done ? "" : "OPEN at " + last.Fact("hunt.otama") + " ")}{last.Fact("otama"),-6} night {last.Fact("otama.night"),-7} face {last.Fact("otama.face"),1} in {last.Fact("otama.in"),1} met {last.Fact("otama.met"),1} heard {last.Fact("otama.heard"),1} {ticks / 60,4} s  run {i}{(done ? "" : $" at {last.Hunter.Feet:F1} hour {last.Hour:F1}")}");
+    });
+    foreach (string end in ends.Order()) Console.WriteLine(end); Console.WriteLine($"{open} of {runs} do not end, {spent.Elapsed.TotalSeconds:F0} s"); return open > 0 ? 1 : 0;
+}
+if (args is ["lights"])
+{
+    var eye = MantisProject.Homes.Loft.Pillow + new Vector3(0, .25f, 0); var f = Exact.Unit(Exact.Flat(MantisProject.Homes.Loft.Window - eye)); var r = Exact.Right(f); foreach (var p in MantisProject.Tale.Lights.Points()) { var to = p - eye; float d = Vector3.Dot(to, f); float free = 9; for (int i = 5; i < 98; i++) { var q = Vector3.Lerp(eye, p, i / 100f); free = MathF.Min(free, q.Y - Ground.Height(q.X, q.Z)); } Console.WriteLine($"{p:F0} side {Vector3.Dot(to, r) / d:F3} up {to.Y / d:F3} far {to.Length():F0} free {free:F1}"); } return 0;
+}
 if (args is ["roads"])
 {
     // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
@@ -118,7 +134,7 @@ if (args is ["hour", ..])
             (event_, last) = (g.Tick, what + " " + value); Console.WriteLine($"{At(g.Tick)} {g.Tick,6} {g.Hour,4:F1}h {what,-7} {value}   [{g.Hunter.Feet.X:F0},{g.Hunter.Feet.Z:F0}]");
         }
         See("chapter", g.Chapter.ToString()); See("place", g.Arrived?.Id ?? ""); See("line", g.LineTicks > 0 ? g.Line : ""); See("voice", g.VoiceTicks > 0 ? g.Voice : ""); See("foe", g.Rival == null ? "" : g.Rival.GetType().Name + " is there");
-        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
+        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("lights", g.Fact("lights")); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }

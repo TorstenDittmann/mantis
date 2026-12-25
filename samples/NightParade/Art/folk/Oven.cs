@@ -55,7 +55,7 @@ static class Oven
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 3000);
         var throat = Dress.Throat();
         Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), throat]);
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Reducer.Thin(Eyes(lift, bone), 900), Reducer.Thin(throat, 1600)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 500), Reducer.Thin(Eyes(lift, bone), 900), Reducer.Thin(throat, 1600)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }

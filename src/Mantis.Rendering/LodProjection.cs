@@ -40,6 +40,10 @@ public readonly struct LodProjection
         return MathF.Max(0, Minimum(_w, center, radius)) * ErrorPerW;
     }
 
+    /// <summary>The largest tolerance anywhere in the box.</summary>
+    internal float Most(Vector3 center, Vector3 radius) =>
+        MathF.Max(0, Vector3.Dot(_w.AsVector3(), center) + _w.W + Vector3.Dot(Vector3.Abs(_w.AsVector3()), radius)) * ErrorPerW;
+
     private static float Minimum(Vector4 plane, Vector3 center, Vector3 radius) =>
         Vector3.Dot(plane.AsVector3(), center) + plane.W - Vector3.Dot(Vector3.Abs(plane.AsVector3()), radius);
 

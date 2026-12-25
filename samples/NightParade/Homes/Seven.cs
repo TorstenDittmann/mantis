@@ -102,14 +102,12 @@ internal static class Seven
         }
     }
 
-    private static readonly Look Green = new("fieldstone", new Wear(.2f, 0, 1) { Uneven = .8f, Tint = new(.34f, .44f, .20f, .25f) }, 1, true);
-    /// <summary>What the years have laid round it: moss, needles, and bare earth where somebody kneels.</summary>
+    /// <summary>What the years have laid round it: stones, needles, and nothing that grows where somebody kneels.</summary>
     private static void Ground_(Maker m, Maker fine, int i, Cut c)
     {
         var bare = i switch { 0 => new[] { .0f }, 4 => [-.36f, .38f], 1 or 2 => [], _ => [.05f] }; float wide = .55f + .35f * c.Moss, foot = c.Foot.Where(p => p.Y < .2f).Select(p => p.R).DefaultIfEmpty(.12f).Max() * .8f + (i == 2 ? .2f : 0);
-        if (c.Moss > .15f) m.Sheet(Green, (u, v) => { float a = u * Tau, r = float.Lerp(foot * .5f, wide * (1 + .25f * Maker.Wave(Cos(a) * 2 + i * 5, Sin(a) * 2, 535)), v), x = Cos(a) * r * 1.15f, z = Sin(a) * r, high = .035f * c.Moss * (1 - v * v) + .016f * Maker.Wave(x * 13, z * 13 + i, 536) * (1 - v) + .009f * Maker.Wave(x * 42, z * 42, 537) * (1 - v * v) + .016f; foreach (float k in bare) high -= .09f * Exp(-Pow((x - k) / .22f, 4) - Pow((z - .56f) / .20f, 4)); return new(x, Land(i, x, z) + high + .004f - .06f * Pow(v, 6), z); }, 72, 22, Vector3.UnitY, (u, v) => new(Cos(u * Tau) * v * wide, Sin(u * Tau) * v * wide), (u, v) => new(Vector3.One * (.75f + .35f * Maker.Wave(u * 13, v * 6, 538)), 1));
-        // Two hollows of the knees, smooth as a bowl.
-        foreach (float k in bare) m.Sheet(Looks.Doma, (u, v) => { float a = u * Tau, r = v * .25f, x = k + Cos(a) * r * 1.05f, z = .58f + Sin(a) * r * .78f; float knees = 0; foreach (int s in (int[])[-1, 1]) knees += Exp(-Pow((x - k - s * .085f) / .058f, 2) - Pow((z - .55f) / .09f, 2)); return new(x, Land(i, x, z) + .013f * (1 - v * v) - .016f * knees - .03f * Pow(v, 8), z); }, 48, 14, Vector3.UnitY, (u, v) => new(k + Cos(u * Tau) * v * .25f, Sin(u * Tau) * v * .2f), (_, v) => new(Vector3.One * (.52f + .2f * v), 1));
+        // Stones that were wedged under the foot, half in the ground, with the same moss as the lantern.
+        for (int k = 0; k < 7; k++) { float a = k * .9f + 2.2f * Dice(i * 20 + k + 3100), r = foot * 1.15f + .09f * Dice(i * 20 + k + 3200), x = Cos(a) * r, z = Sin(a) * r, s = .07f + .09f * Dice(i * 20 + k + 3300); m.Stone(c.Stone, new(x, Land(i, x, z) - s * .10f, z), new(s * 1.3f, s * .8f, s), a, .5f, new(.62f), 12); }
         if (i == 0) Put(fine, new(.02f, Land(i, .02f, .60f) + .012f, .60f), .2f, q => Seat(q)); // Granny Suma still comes.
         if (i == 6)
         {
@@ -158,7 +156,8 @@ internal static class Seven
         var middle = Spots.Value[3].At; if (Vector3.Distance(canvas.Eye, middle) > 260) return; string how = game.Fact("hunt.ape"); float glow = Math.Clamp(Homestead.Glow(canvas) * 1.6f, .15f, 1); bool burns = Sky(game.Hour) > 0 && !(how == "settled" && game.Hour is > 6.5f and < 17); int lamps = 0;
         foreach (int i in Enumerable.Range(0, 7).OrderBy(i => Vector3.DistanceSquared(Spots.Value[i].At, canvas.Eye)))
         {
-            Built[i].Draw(canvas, Place(i)); if (!burns) continue; var at = Flame(i); float far = Vector3.Distance(canvas.Eye, at); if (far > 200) continue;
+            Built[i].Draw(canvas, Place(i)); if (!burns || i is 1 or 4) continue; // For these two nobody has brought oil.
+            var at = Flame(i); float far = Vector3.Distance(canvas.Eye, at); if (far > 200) continue;
             // They tremble when somebody carries a bound name past them.
             float fear = how == "bound" ? Exp(-far * far / 9) : 0, t = canvas.Time + i * 5.1f, beat = 1 + (.07f + .5f * fear) * Sin(t * 9.3f) * Sin(t * 3.1f + i) + (.04f + .3f * fear) * Sin(t * 23); beat = Max(.12f, beat);
             canvas.Glow(Matrix4x4.CreateScale(.0062f, .019f * beat, .0062f) * Matrix4x4.CreateRotationZ(.12f * Sin(t * 2.3f)) * Matrix4x4.CreateTranslation(at + new Vector3(0, .012f, 0))); if (lamps++ < 6 && far < 70) canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .055f, 0), new Vector3(1, .55f, .22f) * .55f * glow * beat, 5.2f) with { Scatter = .35f, Falloff = 1.4f });

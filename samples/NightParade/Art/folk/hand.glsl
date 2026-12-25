@@ -20,11 +20,11 @@ void surface(inout Surface s, SurfaceInput i) {
     float open = i.color.r, mark = i.color.g, nail = smoothstep(.50, .58, mark), red = (1. - nail) * clamp(mark * 2.2, 0., 1.);
     float near = 1. - smoothstep(.35, 1.4, distance(i.position, cameraPosition()));
     float big = cloud(uv * 38.), mid = cloud(uv * 160.);
-    vec3 c = tone.rgb * (.78 + .44 * big) * (.93 + .14 * mid);
+    vec3 c = tone.rgb * mix(1., .78 + .44 * big, .35 + .65 * tone.w) * (.93 + .14 * mid);
     c = mix(c, vec3(.52, .195, .135), red * .55);
-    // Spots from the sun.
+    // Spots from the sun. A throat has seen less of it than a hand, and the fourth number of the tone says so.
     float spot = smoothstep(.62, .68, cloud(uv * 95. + 3.)) * (1. - red);
-    c = mix(c, vec3(.235, .118, .060), .55 * spot);
+    c = mix(c, vec3(.235, .118, .060), .55 * spot * tone.w);
     // Veins shine through bluish.
     c = mix(c, vec3(.32, .25, .23), .35 * smoothstep(.05, .0, abs(noise2(uv * vec2(75., 30.) + 2.) - .5)) * (1. - red));
     const float e = .00009;
