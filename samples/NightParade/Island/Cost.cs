@@ -13,6 +13,8 @@ internal static class Cost
     /// <summary>Triangles that all plants and the ground of one picture may have, and how many of them may cast into the maps of the sun.</summary>
     public const int Budget = 1_200_000, Casters = 600_000;
     public static readonly int Lines = int.TryParse(Environment.GetEnvironmentVariable("NIGHT_COST"), out int n) ? n : 0;
+    /// <summary>A tool sets 1 for a wood without trees and 2 for one without any plant, to weigh them.</summary>
+    public static int Bare;
     private static bool _told;
 
     public static void Tell(Scene scene, Terrain ground, IReadOnlyList<(string Name, FoliageLayer Layer)> layers, int land)

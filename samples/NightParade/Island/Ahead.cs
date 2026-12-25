@@ -38,11 +38,11 @@ internal static class Ahead
         var h = made.Off; int at = k * Columns + i; u -= i; v -= k; float a = h[at] + u * (h[at + 1] - h[at]), b = h[at + Columns] + u * (h[at + Columns + 1] - h[at + Columns]); return (a + v * (b - a)) / 20;
     }
 
-    /// <summary>The places of one kind of tree, for a shape that is this wide and this tall.</summary>
-    public static ScatterSource Places(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint> more, bool stone = false)
+    /// <summary>The places of one kind of tree, for a shape that is this wide and this tall, and those that somebody chose by hand. Together they cost one draw where two lists cost two.</summary>
+    public static ScatterSource Places(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint> more, bool stone = false, PlacedPlant[]? own = null)
     {
         if (Made.Value is not { } made) return Forest.Of(kind, radius, height, more);
-        return new PlacedPlants([.. made.Trees[kind].Select(t =>
+        return new PlacedPlants([.. own ?? [], .. made.Trees[kind].Select(t =>
         {
             float r = (float)t.Radius, tall = (float)t.Height / height * radius / r, rank = t.Rank / 65535f; Vector3 tint = new((float)t.Red, (float)t.Green, (float)t.Blue);
             if (stone) (tall, tint) = more(new ScatterPoint(new(t.X, 0, t.Z), Vector3.UnitY, 0, r, rank) { Stretch = tall }) is var p ? (p.Stretch, p.Tint) : default;
