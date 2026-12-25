@@ -103,7 +103,7 @@ static class Mane
     /// <summary>A comb of boxwood before the knot, a lacquered pin through it with a bead at each end, and a red cord round its foot.</summary>
     public static Part[] Comb(Vector3 lift, int bone)
     {
-        var at = new List<Vector3>(); var normal = new List<Vector3>(); var paint = new List<Vector4>(); var ix = new List<int>();
+        var at = new List<Vector3>(); var normal = new List<Vector3>(); var paint = new List<Vector4>(); var ix = new List<int>(); Vector2[]? uvs = null;
         void Sheet(int a, int b, Func<float, float, Vector3> f, Vector3 color)
         {
             int start = at.Count; const float E = .002f; for (int j = 0; j <= b; j++) for (int i = 0; i <= a; i++) { float u = i / (float)a, v = j / (float)b; var p = f(u, v); float v0 = Math.Clamp(v, .02f, .98f); var n = Vector3.Cross(f(u + E, v0) - f(u - E, v0), f(u, v0 + E) - f(u, v0 - E)); at.Add(p); normal.Add(Vector3.Normalize(n + new Vector3(0, 1e-12f, 0))); paint.Add(new(color, 1)); }
@@ -122,12 +122,12 @@ static class Mane
         {
             at.Clear(); normal.Clear(); paint.Clear(); ix.Clear(); Sheet(96, 40, (u, v) =>
             {
-                float a = Tau * u, y = Mix(-112, -176, v) + 7 * Sin(a + .6f) * (1 - v) - 6 * Cos(a) * v, turns = v * 2.6f * Tau + 1.3f * Sin(a * 2 + 1) + .8f * Sin(a * 5), full = Pow(Max(0, 1 - Pow(Abs(2 * v - 1), 6)), .5f); float r = 44 + 13 * full + 9 * v * full + 3.2f * Sin(turns) * full + 1.6f * Sin(turns * 2.3f + a * 3) * full; float z = Head.Axis(-.13f) * 1000 + 2;
+                float a = Tau * u, y = Mix(-112, -176, v) + 7 * Sin(a + .6f) * (1 - v) - 6 * Cos(a) * v, fold = v * 3.1f + .34f * Sin(a + .7f) + .17f * Sin(a * 2 + 2) + .5f * (Cloud(new Vector3(Sin(a) * 1.6f, v * 1.5f, Cos(a) * 1.6f) + new Vector3(4), 2) - .5f), roll = Pow(.5f + .5f * Cos(Tau * fold), .55f), small = Sin(fold * Tau * 2.7f + a * 5) * Smooth(.2f, .8f, Cloud(new Vector3(Sin(a) * 3, v * 2, Cos(a) * 3), 2)), full = Pow(Max(0, 1 - Pow(Abs(2 * v - 1), 6)), .5f); float r = 44 + 13 * full + 9 * v * full + (5.2f * roll - 2.6f + .9f * small) * full; float z = Head.Axis(-.13f) * 1000 + 2;
                 return Head.Mm(Sin(a) * r * 1.04f, y, z + Cos(a) * r);
-            }, new(.36f, .115f, .030f)); return Made("scarf", bone);
+            }, new(1, 0, 0)); int row = 0; uvs = [.. at.Select(_ => { int i = row % 97, j = row++ / 97; return new Vector2(i / 96f * .36f, j / 40f * .11f); })]; for (int i = 0; i < at.Count; i++) { var p = at[i]; var out_ = Vector3.Normalize(new Vector3(p.X, 0, p.Z - Head.Axis(-.13f))); paint[i] = new(Math.Clamp(.35f + .65f * (new Vector2(p.X, p.Z - Head.Axis(-.13f)).Length() * 1000 - 46) / 16, .25f, 1), 0, 0, 1); } return Made("scarf", bone);
         }
         Part Made(string name, int bone) {
-        var part = new Part(name, new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part; }
+        var part = new Part(name, new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = uvs ?? new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part; }
     }
     public const int Locks = 430, Singles = 420, AtBrow = 620;
     /// <summary>Lines in such an order that each is as far as possible from all before it, judged by the root and the middle.</summary>
