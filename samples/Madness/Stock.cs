@@ -12,12 +12,19 @@ internal static class Stock
     public static Assets Core { get; } = Assets.Load(typeof(ProjectGame).Assembly);
 
     /// <summary>The assets of a group, with everything that is always there. Inside <see cref="Place.Load"/> and Draw it is ready.</summary>
-    public static Assets Of(string group) { if (!Core.Groups.Contains(group)) return Core; var load = Core.LoadGroup(group); return load.IsCompleted ? load.Assets : load.Wait(); }
+    public static Assets Of(string group)
+    {
+        if (!Core.Groups.Contains(group)) return Core;
+        if (s_named is { } named && !named.Contains(group) && Unnamed.Add(group)) Console.Error.WriteLine($"This chapter shows something from '{group}' and does not name it in its Packs. A browser cannot wait for it and stops here.");
+        var load = Core.LoadGroup(group); return load.IsCompleted ? load.Assets : Work.Alone ? throw new InvalidOperationException($"The assets '{group}' are not loaded. Name them in the Packs of the chapter.") : load.Wait();
+    }
+    /// <summary>What was shown although the chapter did not name it. Art/rehearse.cs fails when there is any.</summary>
+    public static HashSet<string> Unnamed { get; } = []; private static string[]? s_named;
 
     /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
     public static bool Fetch(string[] groups, bool wait)
     {
-        foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) { Core.Unload(old); Relief.Forget(); }
+        s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) { Core.Unload(old); Relief.Forget(); }
         bool ready = true; foreach (string group in groups) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; }
         if (ready) Takes.Gather(); return ready;
     }
