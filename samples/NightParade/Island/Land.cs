@@ -36,7 +36,7 @@ internal sealed class Land
     }
 
     /// <summary>Call it last, because water lets one see what is behind it.</summary>
-    public void Pour(Canvas canvas, ProjectGame w) => _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780);
+    public void Pour(Canvas canvas, ProjectGame w) => _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea));
 
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>
     private static float Low(float x, float z)

@@ -62,6 +62,16 @@ internal static class Boat
         Things.Put(fine, new(.24f, Max(rain - .03f, .30f), -.42f), .7f, Scoop, .10f, .08f);
     }
 
+    /// <summary>Loose boards to stand on between the beams, over the water that always gathers in the bottom.</summary>
+    public static void Floor(Maker m)
+    {
+        foreach (var (from, to) in ((float, float)[])[(.20f, .455f), (.485f, .725f)]) for (int i = -2; i <= 2; i++)
+        {
+            float x = i * .148f, cut = .012f * Maker.Dice(i + 9, 907); m.Timber(Inside, At(from + cut, new(x, .215f), 1), At(to - cut, new(x * (to > .6f ? .92f : 1), .215f), 1), .138f, .024f, Vector3.UnitX, new Vector3(1.10f, 1.0f, .88f) * (.78f + .32f * Maker.Dice(i + 9, 908)), .003f);
+        }
+        foreach (float t in (float[])[.24f, .42f, .52f, .69f]) m.Timber(Inside, At(t, new(-.40f, .188f), 1), At(t, new(.40f, .188f), 1), .06f, .03f, Vector3.UnitZ, new(.8f, .74f, .66f), .002f);
+    }
+
     /// <summary>The long oar that is sculled over the stern: a blade, and a handle that is lashed on at an angle.</summary>
     private static void Oar(Maker m)
     {

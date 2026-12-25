@@ -53,6 +53,14 @@ internal sealed class Hunter(ProjectGame game)
 
     private int _load = 13, _drag, _guard = 999, _dodge, _broken, _still, _stabs, _wantStep;
     private Vector3 _push, _dash;
+    // On wet ground a foot that comes out of a run slides on, and the cut with it.
+    private const float Slides = .068f, Glides = .085f, Holds = .90f; private Vector3 _slide; private float _rush;
+    /// <summary>How slippery it is under your feet, from 0 to 1.</summary>
+    public float Slippery { get; private set; }
+    /// <summary>How fast you slide at the moment, in metres of one tick.</summary>
+    public float Sliding => Length(_slide);
+    /// <summary>The rain that a cut threw off the blade.</summary>
+    public Rinsed? Rinse;
     private Carry _from, _speed;
     // How far the hands are through the stroke, and how far the blade is, which a body holds back.
     private float _through, _steel;
@@ -80,6 +88,9 @@ internal sealed class Hunter(ProjectGame game)
     private void Spend(float much) { if (game.Rival == null) return; Guard = MathF.Max(0, Guard - much); _spent = 0; }
 
     // ---- Water. From the ankle to the knee it takes your legs: steps are slow, whoever swings with the whole body has no footing, and nobody gets his breath back. A thrust needs only the arms.
+    /// <summary>What carries the feet instead of the ground, such as a boat: it takes a step in the world and says where the feet are then. Without it they are on the ground.</summary>
+    public Func<Vector3, Vector3>? Deck;
+    private Vector3 Go(Vector3 by) => Deck?.Invoke(by) ?? Ground.Walk(Feet, by, .34f);
     private const float Ankle = .08f, Knee = .26f; private float _depth;
     /// <summary>How much the water holds you, from 0 on dry ground to 1 at the knee.</summary>
     public float Wet { get; private set; }
@@ -110,7 +121,7 @@ internal sealed class Hunter(ProjectGame game)
     public void Throw(Vector3 way, float high, float damage)
     {
         if (Act is Act.Down || Flying) return;
-        Guarding = false; _dodge = 0; Heavy = false; _fly = Scale(Flat(way), 1f / Flies); _high = high; _push = default; Bow.Drop();
+        Guarding = false; _dodge = 0; Heavy = false; _fly = Scale(Flat(way), 1f / Flies); _high = high; _push = _slide = default; Bow.Drop();
         if (damage > 0) Wound(damage, Unit(Flat(way))); if (Health <= 0) return;
         Go(Act.Thrown); game.Cue("step", Feet, 1.2f);
     }
@@ -118,7 +129,7 @@ internal sealed class Hunter(ProjectGame game)
     {
         if (Ticks <= Flies)
         {
-            float s = Ticks / (float)Flies; Feet = Ground.Walk(Feet, _fly, .34f); Eye = MathF.Max(.34f, Tall + (.36f - Tall) * s * s + _high * 4 * s * (1 - s));
+            float s = Ticks / (float)Flies; Feet = Go(_fly); Eye = MathF.Max(.34f, Tall + (.36f - Tall) * s * s + _high * 4 * s * (1 - s));
             if (Ticks == Flies) { Shake = 2; Guard = MathF.Max(0, Guard - 20); _spent = 0; game.Cue("thud", Feet, 1); if (Wet > .3f) game.Cue("splash", Feet, 1.2f); }
             Settle(); return;
         }
@@ -154,7 +165,7 @@ internal sealed class Hunter(ProjectGame game)
     {
         Feet = FeetBefore = Ground.On(at);
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
-        (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
+        (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default); (_slide, _rush, Slippery, Rinse) = (default, 0, 0, null);
         (Guarding, _next, Seated, Low) = (false, false, false, 1.02f);
         (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset();
     }
@@ -199,6 +210,7 @@ internal sealed class Hunter(ProjectGame game)
         if (_broken > 0) _broken--; _spent++;
         if (_wantStep > 0) _wantStep--;
         Shake *= .9f;
+        if (Slippery > 0) Blood = MathF.Max(0, Blood - .0006f * Skies.Air.Over(game, Feet).Rain);
         if (game.Rival == null) { Blood = MathF.Max(0, Blood - .0002f); _calm++; } else _calm = 0;
         if (Act == Act.Down) { Eye = Mix(Eye, .35f, .08f); Settle(); return; }
         if (Act == Act.Held) { Struggle(input); return; }
@@ -290,27 +302,33 @@ internal sealed class Hunter(ProjectGame game)
         if (Way is Way.Left or Way.Right) _wide = Way == Way.Right;
         _from = Sword; _slow = Winded; _late = (_slow ? 8 : 0) + Pass.Cold.Slows(game); _load = 13 + (int)(9 * Wet + .5f);
         Go(Act.Draw);
+        // Whoever stands for a third of a second first cuts as on dry ground.
+        if (_rush > 0 && Slippery > 0 && !Seated) Slip(Ahead, Slides * _rush * Slippery);
     }
+    private void Slip(Vector3 way, float fast) { _slide = Scale(way, fast); _rush = 0; game.Cue("slide", Feet, MathF.Min(1, fast * 15)); }
 
     private void Moving(PlayerCommand input, Vector3 move)
     {
         Wants = MathF.Abs(move.X) + MathF.Abs(move.Z) > .3f; if (Seated) { Eye = Low; return; }
         Crouched = (input.Held & Crouch) != 0 && _dodge == 0;
         bool aims = Bow.Drawn > 0, run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready && Wet < .5f;
+        _rush = run ? MathF.Min(1, _rush + .08f) : MathF.Max(0, _rush - .05f);
+        if (game.Tick % 12 == 0) Slippery = Slick.At(game, Feet) * (1 - Wet); if (_dodge == 9 && Slippery > 0) Slip(_dash, Glides * Slippery);
         float speed = aims ? 1.5f : Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;
         if (_broken > 0) speed = 1.4f;
         if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet;
         var by = Scale(Right(Ahead), move.X * speed / 60) + Scale(Ahead, move.Z * speed / 60);
         if (_dodge > 9) by = Scale(_dash, .235f * (1 - .45f * Wet) * Easing.OutQuad((_dodge - 9) / 15f));
-        by += _push; _push = Scale(_push, .8f);
+        by += _push + _slide; _push = Scale(_push, .8f); _slide = Length(_slide) < .004f ? default : Scale(_slide, Holds);
         var old = Feet;
-        Feet = Ground.Walk(Feet, by, .34f);
+        Feet = Go(by);
         float went = Far(old, Feet);
         Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
-        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall, .2f);
+        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, .2f);
+        if (Deck != null) return;
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
     }
@@ -333,10 +351,12 @@ internal sealed class Hunter(ProjectGame game)
         if (Act is Act.Cut)
         {
             // A body holds the steel. The hands go on a little, so the wrists give, and then it breaks through and the blade catches up.
-            float step = 1f / (Swing + (Heavy ? 1 + 3 * Wet : Way == Way.Thrust ? 0 : Wet)); bool held = _drag > 0; if (held) _drag--;
+            float had = _steel, step = 1f / (Swing + (Heavy ? 1 + 3 * Wet : Way == Way.Thrust ? 0 : Wet)); bool held = _drag > 0; if (held) _drag--;
             _through = MathF.Min(1, _through + step * (held ? .26f : 1)); _steel = MathF.Min(_through, _steel + step * (held ? .045f : _cut ? 2.1f : 1));
             Sword = Strokes.Cut(Way, _steel) with { Hilt = Strokes.Cut(Way, _through).Hilt };
             if (_lie > 0) { Sword = Laid(Sword, _lies.Foe.Body[_lies.Part].A + _lies.At, _lie); _lie = held ? _lie : _lie > .08f ? _lie * .42f : 0; }
+            // In the middle of the stroke the rain leaves the steel, where one looks.
+            if (Slippery > .2f && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Rinse = new(game.Tick, h, t, Unit(t - was), Unit(t - h)); }
             Bite();
             return;
         }
@@ -473,7 +493,7 @@ internal sealed class Hunter(ProjectGame game)
         const float Room = .72f; if (Act is Act.Held or Act.Down or Act.Thrown || Seated || head.Y > Eyes.Y + .75f || head.Y < Eyes.Y - .75f) return; float near = Far(head, Eyes); if (near >= Room) return;
         Shove(Scale(near > .02f ? Scale(Flat(Eyes - head), 1 / near) : Scale(Ahead, -1), MathF.Min(.07f, Room - near)));
     }
-    public void Shove(Vector3 by) => Feet = Ground.Walk(Feet, by, .34f);
+    public void Shove(Vector3 by) => Feet = Go(by);
 
     private void Struggle(PlayerCommand input)
     {

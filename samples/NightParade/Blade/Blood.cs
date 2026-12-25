@@ -7,6 +7,9 @@ namespace MantisProject.Blade;
 /// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. Whoever draws a foe may bend it by the last one.</summary>
 internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false);
 
+/// <summary>A stroke in the rain: where the blade was in the middle of it, which way it went, and which way it pointed.</summary>
+internal readonly record struct Rinsed(long Tick, Vector3 Hilt, Vector3 Tip, Vector3 Way, Vector3 Out);
+
 /// <summary>What a blow throws: drops that fly with the steel, fall, and lie where they fell until the hunt has moved on.</summary>
 internal static class Blood
 {
@@ -57,9 +60,25 @@ internal static class Blood
         return new(at, way, size, t, new(p.X, h + .003f, p.Z), Vector3.Normalize(new(-dx, .1f, -dz)), turn * MathF.Tau);
     }
 
+    // The rain on a blade leaves it during the stroke, first at the point, and hangs in the air as a fan. It is only water, so nothing of it stays.
+    private static void Rain(Canvas canvas, Rinsed b, float since)
+    {
+        if (since is < 0 or > .8f) return; const int Drops = 90; var all = new List<Instance>(Drops); var way = b.Way / MathF.Max(b.Way.Length(), .001f);
+        for (int i = 0; i < Drops; i++)
+        {
+            float R(int k) => (SeededNoise.Hash((int)b.Tick, 700 + i, k) & 0xffff) / 65535f;
+            float along = 1 - .75f * R(1) * R(1), t = since - .05f * R(2); if (t < 0) continue;
+            var go = way * ((3.2f + 4.5f * R(3)) * along) + new Vector3(R(4) - .5f, R(5) * 1.3f - .15f, R(6) - .5f) * 1.1f + b.Out * (1.2f * R(7)); var at = Vector3.Lerp(b.Hilt, b.Tip, along) + go * t - new Vector3(0, 4.9f * t * t, 0);
+            var now = go - new Vector3(0, 9.8f * t, 0); float fast = now.Length(), thin = (.0011f + .0016f * R(8) * R(8)) * (1 - since / .8f); if (at.Y < Ground.Height(at.X, at.Z)) continue;
+            all.Add(new(Matrix4x4.CreateScale(thin, .004f + fast * .006f, thin) * Canvas.Upright(now / MathF.Max(fast, .01f)) * Matrix4x4.CreateTranslation(at), new(.80f, .85f, .90f, 1)));
+        }
+        if (all.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. all]) { Id = "rinse", Passes = RenderPass.Color });
+    }
+
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.055f, .0024f, .0021f, 1);
+        if (game.Hunter.Rinse is { } wet) Rain(canvas, wet, (game.Tick - wet.Tick + canvas.Turns) / 60);
         foreach (var b in (game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows).Concat(game.Hunter.Bow.Hits))
         {
             if (b.Dry) continue; float t = (game.Tick - b.Tick + canvas.Turns) / 60; if (t < 0 || t * 60 > Lies) continue;

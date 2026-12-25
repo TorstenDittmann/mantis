@@ -31,12 +31,14 @@ internal sealed class Waters
         _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f) };
     }
 
-    public void Append(Scene scene, long tick, float blend, bool calm = false)
+    public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null)
     {
         if (calm)
         {
             _still ??= new(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)); _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
-            if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } _calm.Append(scene, blend); return;
+            if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } int from = scene.Batches.Count; _calm.Append(scene, blend); if (hulls == null) return; int sea = scene.Batches.Count; hulls(_calm); if (scene.Batches.Count == sea) return;
+            // What closes a boat has to be drawn before the sea around it.
+            var all = scene.Batches.GetRange(from, scene.Batches.Count - from).OrderBy(b => b.Mesh.Shading?.State.Order ?? 0).ToArray(); scene.Batches.RemoveRange(from, all.Length); scene.Batches.AddRange(all); return;
         }
         // It only has to move on, not to know everything that happened.
         if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) _water.Step();
