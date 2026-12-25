@@ -614,5 +614,9 @@
  "c09.floor": 1,
  "c09.floor.2": 1,
  "c09.warm": 2,
- "c09.warm.2": 2
+ "c09.warm.2": 2,
+ "c02.low": 3,
+ "c02.thin": 3,
+ "c02.opens": 1,
+ "c02.gone": 2
 }

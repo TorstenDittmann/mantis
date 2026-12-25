@@ -20,6 +20,12 @@ internal sealed class Derrick : Place
     // What Boring and the chapter set.
     /// <summary>How fast the engine turns: 0 stands, 1 is its pace, and more when the load falls away.</summary>
     public float Rev { get; set; }
+    // For so many ticks the sound of the start or of the end speaks for the engine.
+    private int _hushed;
+    /// <summary>The engine catches: shot after shot, until it runs.</summary>
+    public void Starts(World world) { world.Say("chug-starts", Engine + Shift(Aside), Vector3.UnitY, 1, "drill"); _hushed = 210; }
+    /// <summary>The engine gives up, or somebody shuts it off.</summary>
+    public void Dies(World world) { world.Say("chug-dies", Engine + Shift(Aside), Vector3.UnitY, 1, "drill"); _hushed = int.MaxValue; }
     /// <summary>Radians the table has turned, and the flywheel.</summary>
     public float Turned { get; set; } public float Wheel { get; set; }
     /// <summary>Height of the handles over the snow, and how much they shake.</summary>
@@ -48,7 +54,7 @@ internal sealed class Derrick : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Hole = new(Upland.Bore.X, Upland.High, Upland.Bore.Y); (Rev, Turned, Wheel, Yoke, Shakes, Rods, Next, Aside, Blown, End, Plunge) = (0, 0, MathF.PI, Top, 0, 1, 3, 0, -1, null, 0); (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Top, 0, Wheel, 0); Wire.Clear(); _dust.Clear(); _puffs.Clear();
+        _level = level; Hole = new(Upland.Bore.X, Upland.High, Upland.Bore.Y); (Rev, Turned, Wheel, Yoke, Shakes, Rods, Next, Aside, Blown, End, Plunge) = (0, 0, MathF.PI, Top, 0, 1, 3, 0, -1, null, 0); _hushed = 0; (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Top, 0, Wheel, 0); Wire.Clear(); _dust.Clear(); _puffs.Clear();
         _lid = Ground(Flat); _pit = Ground(Torn); _level.Rigid.SetEnabled(_pit, false); Foot(default); if (world.Facts.Contains("print.blast")) { Aside = _wasAside = 1; Blown = -9999; Plunge = 1; _level.Rigid.SetEnabled(_lid, false); _level.Rigid.SetEnabled(_pit, true); }
         if (Aside == 1) { foreach (int id in _stands) level.Rigid.SetEnabled(id, false); Foot(Away); }
         level.Box(Bench - new Vector3(.85f, 0, .28f), Bench + new Vector3(.85f, .74f, .28f), Stuff.Wood); var p = Upland.Way(Plunger.X, Plunger.Y); level.Box(p + new Vector3(-2.2f, -.1f, -1.35f), p + new Vector3(2.2f, 1.02f, -.85f), Stuff.Snow); level.Box(p + new Vector3(-.32f, -.1f, -.26f), p + new Vector3(.32f, Stool + .28f, .26f), Stuff.Wood);
@@ -184,7 +190,7 @@ internal sealed class Derrick : Place
     public override void Tick(World world)
     {
         (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Yoke, Turned, Wheel, Aside); Turned += Rev * .16f; Wheel += Rev * .21f; Shakes *= .93f; if (_puffs.Count > 30) _puffs.RemoveRange(0, 10);
-        if (Rev > .06f && world.Tick % 6 == 0) world.Say("chug", Engine + Shift(Aside) + new Vector3(0, .6f, 0), Vector3.UnitY, Rev * .5f, "drill");
+        if (_hushed is > 0 and < int.MaxValue) _hushed--; if (Rev > .06f && _hushed == 0 && world.Tick % 6 == 0) world.Say("chug", Engine + Shift(Aside) + new Vector3(0, .6f, 0), Vector3.UnitY, Rev * .5f, "drill");
         if (Rev > .3f && world.Tick % 9 == 0) Puff(world, Smoke, Engine + Shift(Aside) + new Vector3(.54f, 1.05f, .02f));
         if (Wire.Count > 0 && End is { } end && Length(end - Wire[^1]) > .45f && Wire.Count < 120) Wire.Add(_level.Floor(end + new Vector3(0, .5f, 0)) + new Vector3(0, .015f, 0));
     }

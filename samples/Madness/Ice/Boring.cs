@@ -25,7 +25,7 @@ internal sealed class Crank(Derrick rig) : Handwork(rig.Hub, "Swing the flywheel
             _wait = 14; if (Rises) { _speed = MathF.Min(.30f, _speed + .058f); _pull = 16; world.Say("heave", Knob, Vector3.UnitY, .5f + _speed * 2, "hero", "crank"); world.Hero.Feel.Push(new(0, .015f, -.01f), new(.03f, 0, 0)); if (_speed < .16f) world.Say("engine-cough", rig.Engine, Vector3.UnitY, _speed * 4, "drill"); }
             else { _speed *= .45f; _kicked = 1; Flaw(world, "kick", Knob); world.Say("bump", Knob, Vector3.UnitY, 1, "hero", "crank"); }
         }
-        if (_speed > .185f) { _caught = 1; rig.Rev = .35f; rig.Shakes = 1; world.Say("engine-start", rig.Engine, Vector3.UnitY, 1, "drill"); rig.Rattle(world); for (int i = 0; i < 3; i++) world.Say("bump", rig.Engine, Vector3.UnitY, .6f, "drill", "engine"); }
+        if (_speed > .185f) { _caught = 1; rig.Rev = .35f; rig.Shakes = 1; rig.Starts(world); rig.Rattle(world); for (int i = 0; i < 3; i++) world.Say("bump", rig.Engine, Vector3.UnitY, .6f, "drill", "engine"); }
         Share = _caught > 0 ? .02f : 0;
     }
     protected override void Arms(World world, Limbs limbs) { if (_caught > 0) return; var on = _kicked > .3f ? Knob + new Vector3(.10f, .12f, .14f) * _kicked : Knob; limbs.GripWorld(world, false, on, new(0, 0, 1), new(.5f, .8f, .2f), "stick", 6); limbs.GripWorld(world, true, rig.Engine + new Vector3(.10f, .72f, .10f), new(1, 0, 0), new(0, 1, .2f), "loose", 3); }
@@ -69,7 +69,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
                 rig.Rev += (1 - .22f * MathF.Max(0, Weight) - .55f * Bind - rig.Rev) * .08f; rig.Shakes = MathF.Max(rig.Shakes, .10f + .12f * MathF.Max(0, Weight) + .95f * Bind * Bind);
                 if (_tick % 5 == 0) { world.Say("drill", rig.At(0, .2f, 0), Vector3.UnitY, .25f + .75f * Bind, "hero", Bind > .3f ? "binds" : "bites"); hero.Feel.Push(new(.002f * MathF.Sin(_tick), .003f + .010f * Bind, .002f), new(.003f + .016f * Bind, .010f * Bind * MathF.Sin(_tick * 1.7f), .012f * Bind * MathF.Cos(_tick))); hero.Noise = MathF.Max(hero.Noise, 40); }
                 if (eats > .12f && _tick % 6 == 0) rig.Chips(world, Rod == 0 ? Share > .5f ? 1 : 0 : Rod == 1 ? 1 : 2, eats); if (_tick % 21 == 0 && Bind > .3f) world.Say("creak", bar, Vector3.UnitY, Bind, "drill", "steel");
-                if (Bind >= 1) { Stalls++; Weight = 0; rig.Rev = 0; rig.Shakes = 2.4f; world.Say("stall", bar, Vector3.UnitY, 1, "hero", "drill"); world.Say("engine-off", rig.Engine, Vector3.UnitY, 1, "drill"); world.Say("wrench", bar, Vector3.UnitY, 1, "hero", "bar"); rig.Rattle(world); hero.Stumble(.7f, .9f); hero.Feel.Push(new(.06f, -.03f, .03f), new(.03f, -.16f, .16f)); _give = 0; Go(Phase.Stuck); break; }
+                if (Bind >= 1) { Stalls++; Weight = 0; rig.Rev = 0; rig.Shakes = 2.4f; world.Say("stall", bar, Vector3.UnitY, 1, "hero", "drill"); rig.Dies(world); world.Say("wrench", bar, Vector3.UnitY, 1, "hero", "bar"); rig.Rattle(world); hero.Stumble(.7f, .9f); hero.Feel.Push(new(.06f, -.03f, .03f), new(.03f, -.16f, .16f)); _give = 0; Go(Phase.Stuck); break; }
                 if (Rod == rods - 1 && Share > .88f) { rig.Rev = 1.7f; rig.Shakes = 1.6f; world.Say("drop", rig.At(0, .1f, 0), -Vector3.UnitY, 1.4f, "drill", "hollow"); world.Say("clatter", rig.At(0, .2f, 0), Vector3.UnitY, 1, "drill", "steel"); hero.Feel.Push(new(0, -.12f, -.05f), new(-.16f, .02f, .03f)); hero.Stumble(.5f, .6f); Go(Phase.Through); break; }
                 if (Weight > .05f && _tick % 6 == 0) world.Say("bores", rig.At(0, .2f, 0), Vector3.UnitY, Weight, "drill");
                 if (Share >= 1) { Rod++; Weight = Bind = 0; world.Say("click", bar, Vector3.UnitY, 1, "hero", "clutch"); Go(Phase.Raise); }
@@ -77,7 +77,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
             case Phase.Stuck:
                 // Take the weight off, and she frees herself. Then somebody has to swing the wheel again, and that is Pabodie.
                 _give = lift ? _give + dt : MathF.Max(0, _give - dt * .5f); if (_give > 0 && _in % 14 == 0) { world.Say("strain", bar, Vector3.UnitY, .7f, "hero", "bar"); rig.Shakes = .4f; } if (_give < .8f) { _in = 0; break; }
-                Bind = MathF.Max(0, Bind - dt); if (_in == 40) { world.Say("engine-start", rig.Engine, Vector3.UnitY, 1, "drill"); rig.Shakes = .8f; } if (_in > 40) rig.Rev = MathF.Min(1, rig.Rev + .012f); if (_in > 110) { Bind = 0; Go(Phase.Down); } break;
+                Bind = MathF.Max(0, Bind - dt); if (_in == 40) { rig.Starts(world); rig.Shakes = .8f; } if (_in > 40) rig.Rev = MathF.Min(1, rig.Rev + .012f); if (_in > 110) { Bind = 0; Go(Phase.Down); } break;
             case Phase.Raise:
                 rig.Next = 0; rig.Rev += (.45f - rig.Rev) * .05f; float up = Math.Clamp((_in - 12) / 74f, 0, 1); up = up * up * (3 - 2 * up); rig.Yoke = Derrick.Top - Derrick.Rod * (1 - up); if (_in % 24 == 12) world.Say("rope", rig.At(0, 3, 0), Vector3.UnitY, .7f, "drill", "creak"); if (_in == 60) rig.Rev = 0.0f; if (_in == 58) { world.Say("click", rig.Engine, Vector3.UnitY, 1, "drill", "clutch"); } if (_in > 60) { rig.Next = 1; rig.Rev = 0; } if (_in > 90) { Share = 0; Go(Phase.Take); } break;
             case Phase.Take:
@@ -87,7 +87,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
                 if (_turns == 4 && _wait == 0) { rig.Next = 3; rig.Rods++; world.Say("knock", bar, Vector3.UnitY, 1, "hero", "steel"); world.Say("engine", rig.Engine, Vector3.UnitY, 1, "drill"); rig.Rev = .3f; rig.Shakes = .6f; Go(Phase.Down); } break;
             case Phase.Through:
                 // It fell into nothing. The engine races until Pabodie closes the cock, and then one hears how quiet it is.
-                rig.Yoke += (Derrick.Top - Derrick.Rod - rig.Yoke) * .3f; Weight = 0; Bind = 0; if (_in == 75) world.Say("engine-off", rig.Engine, Vector3.UnitY, 1, "drill"); if (_in > 75) rig.Rev = MathF.Max(0, rig.Rev - .016f); if (_in > 190) { world.Say("release", bar, default, .6f, "hero", "bar"); world.Be(new Walk()); } break;
+                rig.Yoke += (Derrick.Top - Derrick.Rod - rig.Yoke) * .3f; Weight = 0; Bind = 0; if (_in == 75) rig.Dies(world); if (_in > 75) rig.Rev = MathF.Max(0, rig.Rev - .016f); if (_in > 190) { world.Say("release", bar, default, .6f, "hero", "bar"); world.Be(new Walk()); } break;
         }
         var stand = rig.Stand; float bow = Math.Clamp((Derrick.Top - rig.Yoke) * .42f, 0, .5f); var eye = stand + new Vector3(0, Hero.EyeHeight - bow, -.10f * bow); hero.Eye = Lerp(_from, eye, come) + new Vector3(0, .0015f * rig.Shakes * MathF.Sin(_tick * 2.3f), 0); hero.Feet = stand; hero.Speed = 0; Hands(world);
     }

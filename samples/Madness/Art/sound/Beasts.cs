@@ -145,6 +145,8 @@ static class Beasts
         book.Takes("it_whimpers", 5, (k, d) => Stolen(d, 542008, .15, .65, .8 + .1 * k, 1.5).Swell(.15, .7).Low(3000), -21);
         // One breath of something as wide as the tunnel.
         // Something goes past in the hall, very heavy and soft: a weight that slides over stone. No voice and no notes. One is not sure of it.
+        // It gets up in the mist: weight and no voice, the way ice moves under a ship. It grows for a second, stands for three, and sinks.
+        book.Takes("it_looms", 4, (k, d) => { const double s = 5.6; var y = Rows(s, (T(513236, 0, 2.7).Speed(.34 + .03 * k).Low(260).Swell(1.3, 2.6).Even(), 1, 0), (T(49301, 20 + 3 * k, 5).Speed(.8).Low(170).Swell(1.4, 2).Even(), .9, 0), (T(52603, .4 + 1.3 * k, 1.9).Speed(.36).Low(480).Swell(1.4, 2.2).Even(), .55, .2), (T(620195, .4 * k, 1.8).Speed(.36).Low(650).Swell(.8, 1.8).Even(), .85, d.Between(.7, 1.1)), (T(620195, .5 + .4 * k, 1.5).Speed(.3).Low(500).Swell(.6, 1.6).Even(), .7, d.Between(2.2, 2.7)), (T(569502, 0, .9).Speed(.3).Low(320).Swell(.15, 1.5).Even(), 1, 1.2)); var heave = Dsp.Drift(s + .1, 1.6, d); return y.Shape(t => .45 + 1.1 * Abs(heave[(int)(t * Dsp.Rate)])).Swell(1.1, 1.8); }, -18, 4);
         book.Bed("it_passes", 1, d => { var y = Dsp.New(9.5); for (int k = 0; k < 6; k++) y.Mix(T(52603, .4 + 1.1 * k, 1.3).Speed(.34).Low(420).Even(0, .5).Swell(.9, 1.3), k * 1.45, d.Between(.5, .8)); y.Mix(T(513236, 0, 2.7).Speed(.3).Low(150).Even(0, .4), 0, .8).Mix(T(455551, .3, 4.2).Speed(.45).Low(700).Even(0, .3), 0, .35); return Loop(y, 8); }, -24, 4);
         // A feeler before the face, six seconds: three pulls of wet skin, a lid that comes unstuck, almost nothing, and gone. Every time is that of the arm itself.
         book.Takes("it_feels", 3, (k, d) =>
