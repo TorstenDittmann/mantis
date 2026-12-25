@@ -62,6 +62,10 @@ On Windows and Linux, `MANTIS_SUBMIT_THREAD=1` finishes, submits and presents wi
 
 The offscreen benchmark cannot show stutter. To find out why a window or a page missed a frame, record a [frame trace](frame-traces.md).
 
+## Measure while somebody plays
+
+Start a window with `MANTIS_GPU_TIMES=1`, also an exported game. When it closes, its receipt holds `gpuStages`, the average milliseconds that each stage cost the graphics card.
+
 ## Inspect one frame
 
 For a frame at tick N greater than zero, start at N − 1 and request one measured frame. Use the actual returned tick if the game ended or the replay wrapped. A single measurement is useful for diagnosis. Use a longer run for percentiles.

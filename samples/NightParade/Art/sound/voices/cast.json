@@ -125,6 +125,18 @@
   "genpachi": {
    "how": "An old fisherman of seventy, hoarse flat weathered male voice, stubborn, speaking too loudly because he pretends to be deaf, a slight Japanese accent, like an actor in a serious film",
    "says": "What? The net? It is a good net. It has been mended more often than it has been wet. Speak up, or go home."
+  },
+  "toyo": {
+   "how": "A small round old woman of seventy-six without teeth, soft warm low voice, slow and dry, amused and never laughing, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have sat in this water every evening since I could walk. It has not become hotter. Sit down, and do not splash."
+  },
+  "washer": {
+   "how": "A tiny old man, toothless, dry papery low voice, close to the microphone, absorbed in counting, a little mad and very friendly, a slight Japanese accent, like an actor in a serious film",
+   "says": "Two hundred and three. Two hundred and four. No, that one is a stone. I can count anything, you know. Ask me how many leaves."
+  },
+  "monk": {
+   "how": "An old pompous Buddhist monk, big resonant deep male voice, proud, theatrical and easily offended, a slight Japanese accent, like an actor in a serious film",
+   "says": "I was as tall as the pagoda. People fell over backwards, and I let them. Nobody ever looks at the feet. Why would you look at the feet?"
   }
  }
 }

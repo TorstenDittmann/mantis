@@ -53,6 +53,8 @@ else if (what.StartsWith("whiteout:"))
     while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
 }
 else if (what == "litter") { var game = new ProjectGame { Staged = "litter" }; game.Reset(); game.StepCommand(begin); while (game.Tick < last) { game.StepCommand(default); Hear(game); } }
+else if (what.StartsWith("mikoshi:")) { var game = new ProjectGame { Staged = what + "@7" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.MikoshiGuide(what[8..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
+else if (what.StartsWith("beans:")) { var game = new ProjectGame { Staged = what + "@10" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.BeansGuide(what[6..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("coldfire:"))
 {
     // At the fire that warms nobody. coldfire:truth is asked by Oyuki, coldfire:bowls by the bearer.

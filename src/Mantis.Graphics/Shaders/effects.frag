@@ -127,23 +127,25 @@ vec2 streak(vec4 motion, ivec2 size) {
     return l > effectData[0].y ? v * (effectData[0].y / l) : v;
 }
 
-// Step 3: the longest streak in each 32 x 32 tile of the motion vectors in effectAux.
-vec4 blurTile() {
+// Steps 3 and 5: the longest streak in each 32 x 32 tile of the motion vectors in effectAux, first along each row of a tile
+// and then down its rows, which hold the streaks already. One loop over a whole tile would wait for 1024 reads one after another.
+vec4 blurTile(bool rows) {
     ivec2 size = textureSize(effectAux, 0);
-    ivec2 tile = topDown(int(effectMode.y)) * BLUR_TILE;
+    ivec2 at = ivec2(gl_FragCoord.xy), stride = rows ? ivec2(1, 0) : ivec2(0, 1);
+    at *= stride * (BLUR_TILE - 1) + 1;
     vec2 best = vec2(0.);
     float longest = 0.;
-    for (int y = 0; y < BLUR_TILE; y++)
-        for (int x = 0; x < BLUR_TILE; x++) {
-            ivec2 p = tile + ivec2(x, y);
-            if (p.x >= size.x || p.y >= size.y) continue;
-            vec2 v = streak(fetch(effectAux, p), size);
-            float l = dot(v, v);
-            if (l > longest) {
-                longest = l;
-                best = v;
-            }
+    for (int k = 0; k < BLUR_TILE; k++) {
+        ivec2 p = at + k * stride;
+        if (p.x >= size.x || p.y >= size.y) break;
+        vec4 found = fetch(effectAux, p);
+        vec2 v = rows ? streak(found, size) : found.xy;
+        float l = dot(v, v);
+        if (l > longest) {
+            longest = l;
+            best = v;
         }
+    }
     return vec4(best, 0., 1.);
 }
 
@@ -198,6 +200,7 @@ void main() {
     if (mode == 0) pixel = meterBlock();
     else if (mode == 1) pixel = adapt();
     else if (mode == 2) pixel = focus();
-    else if (mode == 3) pixel = blurTile();
+    else if (mode == 3) pixel = blurTile(false);
+    else if (mode == 5) pixel = blurTile(true);
     else pixel = blurGather();
 }
