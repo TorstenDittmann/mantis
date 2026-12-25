@@ -26,7 +26,7 @@ internal sealed class Desk
     private const int Across = 64, Along = 24;
     private sealed class Leaf(ShaderMaterial plain)
     {
-        public readonly Atlas Marks = new(Sheet.Wide, Sheet.Tall, new byte[Sheet.Wide * Sheet.Tall * 4]); public string Name = ""; public Sheet? Sheet; public ShaderMaterial Paper = plain; public float Seed;
+        public string Name = ""; public Sheet? Sheet; public ShaderMaterial Paper = plain; public float Seed;
     }
     private readonly Pages _pages; private readonly SurfaceShader _paper = Stock.Core.Surface("story_paper");
     private readonly Dictionary<string, Leaf> _leaves = []; private readonly List<string> _used = [];
@@ -148,10 +148,10 @@ internal sealed class Desk
         string key = (left ? "<" : ">") + name; _used.Remove(key); _used.Add(key); if (_leaves.TryGetValue(key, out var leaf)) { Renew(leaf); return leaf; }
         // Six leaves are enough: two that lie, two that turn, two that are ready.
         if (_leaves.Count >= 6) { string old = _used.First(k => _leaves.ContainsKey(k)); leaf = _leaves[old]; _leaves.Remove(old); _used.Remove(old); }
-        else { leaf = new(_paper.CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f))); leaf.Paper = leaf.Paper.With("marks", new TextureMap(leaf.Marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
+        else leaf = new(_paper.CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)));
         (leaf.Name, leaf.Seed) = (name, 1 + name.GetHashCodeStable() % 97); _leaves[key] = leaf; Renew(leaf); return leaf;
     }
-    private void Renew(Leaf leaf) { var sheet = _pages.Get(leaf.Name); if (ReferenceEquals(sheet, leaf.Sheet)) return; leaf.Sheet = sheet; sheet.Pixels.CopyTo(leaf.Marks.Pixels, 0); leaf.Marks.MarkPixelsChanged(); }
+    private void Renew(Leaf leaf) { var sheet = _pages.Get(leaf.Name); if (ReferenceEquals(sheet, leaf.Sheet)) return; leaf.Sheet = sheet; leaf.Paper = leaf.Paper.With("marks", new TextureMap(sheet.Marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
 
     private void Page(Scene scene, in Place at, Vertex[] face, string name, bool left, float written, in OpenPages spread, Tip? tip = null)
     {
