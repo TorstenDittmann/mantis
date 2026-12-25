@@ -17,6 +17,7 @@ internal static class Lines11
         Answer = Of("c11.answer", ("piping", "[the four notes, answered by an Old One, gently]"), ("elder", "It says the word, and does not know what it says.")),
         Learn = Of("c11.learn", ("elder", "They opened one of us, to learn."), ("elder", "We open one of them.")),
         Flight = Of("c11.flight", ("elder", "The stars have moved."), ("elder", "The mountains have not.")),
+        Echo = Of("c11.echo", ("elder", "That was our own voice.")),
         Home = Of("c11.home", ("elder", "No lamp."), ("elder", "No voice."), ("elder", "Ice, up to the third floor.")),
         House = Of("c11.house", ("elder", "This was a door. Someone lived here who sang.")),
         Young = Of("c11.young", ("elder", "They left in order. The young ones first.")),
