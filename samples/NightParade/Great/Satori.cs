@@ -28,7 +28,7 @@ internal sealed class Satori : Foe
     public int Evades { get; private set; } public int Known { get; private set; }
 
     /// <summary>Something that will happen, and nobody knows when. Eyes is how long you have looked at it.</summary>
-    internal sealed class Trap(string kind, Vector3 at) { public readonly string Kind = kind; public readonly Vector3 At = at; public int Fuse = -1, Set, Fell = -1; public float Eyes; public bool Known; }
+    internal sealed class Trap(string kind, Vector3 at) { public readonly string Kind = kind; public readonly Vector3 At = at; public Vector3 Onto = at; public int Fuse = -1, Set, Fell = -1; public float Eyes; public bool Known; }
     /// <summary>The bamboo that lies in the fire now.</summary>
     public Trap? Bamboo { get; private set; } public int Stock { get; private set; } = 5;
     /// <summary>Trees with a load of wet snow on them.</summary>
@@ -65,7 +65,7 @@ internal sealed class Satori : Foe
 
     private void Listen()
     {
-        var h = _w.Hunter;
+        var h = _w.Hunter; Evening();
         if (Bamboo is { } b)
         {
             // Whoever has just laid it there may look at it for a moment.
@@ -76,7 +76,7 @@ internal sealed class Satori : Foe
         {
             if (bough.Fell >= 0) { bough.Fell++; if (bough.Fell == 46) { _w.Cue("thud", bough.At, 1); _w.Cue("brush", bough.At, 1.2f); Accident(bough, 3.0f, 9); } continue; }
             if (!bough.Known && Far(bough.At, h.Feet) < 14) { bough.Eyes = MathF.Max(0, bough.Eyes + (Rests(bough.At + new Vector3(0, 4.0f, 0), .966f) ? 1 : -.25f)); if (bough.Eyes > 50) { bough.Known = true; Known++; _saidAt = -999; Says("“The bough. You look up.”"); } }
-            if (bough.Fuse > 0 && --bough.Fuse == 0) { bough.Fell = 0; _w.Cue("branch", bough.At + new Vector3(0, 3, 0), .8f); }
+            if (bough.Fuse > 0 && --bough.Fuse == 0) { bough.Fell = 0; bough.Onto = Far(Feet, bough.At) < 3.4f ? Feet : bough.At; _w.Cue("branch", bough.At + new Vector3(0, 3, 0), .8f); }
         }
         // A cut that ends in a trunk, as if it had missed.
         if (h.Act == Act.Cut && _act != Act.Cut)
@@ -88,13 +88,18 @@ internal sealed class Satori : Foe
                 break;
             }
         // Wet snow does not ask anybody. Sooner or later a bough lets go, and the longer it takes the nearer it is.
-        if (--_drop <= 0) { _drop = 2300 + _dice.Next(0, 900); if (Boughs.Where(t => t.Fuse < 0 && t.Fell < 0).OrderBy(t => Far(t.At, Feet)).FirstOrDefault() is { } next && Far(next.At, Feet) < 9) { next.Fuse = 1; next.Known = false; } }
+        if (--_drop <= 0 && Boughs.Where(t => t.Fuse < 0 && t.Fell < 0).OrderBy(t => Far(t.At, Feet)).FirstOrDefault() is { } next && Far(next.At, Feet) < (_drop < -600 ? 9 : 2.4f)) { _drop = 2300 + _dice.Next(0, 900); next.Fuse = 1; next.Known = false; }
         // The first accident may be one that nobody has laid.
         if (!Dark && --_log == 0) { _w.Cue("branch", Charcoal.Fire, .9f); Burst = _w.Tick; if (Accidents == 0) Accident(new("log", Charcoal.Fire), 5, 14); }
         // Your lantern, thrown or left behind, makes a noise where nobody stands.
         if (h.Lamp.Where != _lamp) { _lamp = h.Lamp.Where; if (_lamp == LampAt.Ground && Far(h.Lamp.At, h.Feet) > 2.5f) Hark(h.Lamp.At); }
         Dogs_(h); _act = h.Act;
     }
+    /// <summary>Whoever puts out a fire in the woods lets the evening in.</summary>
+    private void Evening() { if (!Dark || ++_night > 1500) return; if (_night == 1) _dusk = _w.Hour; if (_w.Hour is > 12 and < 19.1f) _w.Hour = MathF.Max(_w.Hour, _dusk + (19.1f - _dusk) * Easing.Smooth(_night / 1500f)); }
+    private int _night; private float _dusk;
+    /// <summary>How far the evening has come, from 0 to 1.</summary>
+    public float Late => Easing.Smooth(MathF.Min(1, _night / 1500f));
     /// <summary>The tick in which something burst in the fire, for the picture.</summary>
     public long Burst { get; private set; } = -9999;
 
@@ -221,14 +226,13 @@ internal sealed class Satori : Foe
     }
 
     /// <summary>What only the picture knows: how it holds itself.</summary>
-    private readonly SatoriMotion _motion = new(); private readonly SkinPose?[] _poses = new SkinPose?[3]; private SatoriPose _pose = SatoriPose.Stand; private int _posed = -1; private float _stride;
+    private readonly SatoriMotion _motion = new(); private readonly SkinPose?[] _poses = new SkinPose?[3]; private SatoriPose _pose = SatoriPose.Stand; private int _posed = -1;
     /// <summary>One tick of the picture. Nothing in the rules reads it.</summary>
     private void Shape()
     {
         if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var p = SatoriPose.Mix(SatoriPose.Stand, SatoriPose.Squat, Mood is Hears.Struck or Hears.Kneels ? 1 : Mood == Hears.Bitten ? .4f : 0); float quick = .17f; var want = _motion.Want; Array.Clear(want); void Face(string shape, float much) => want[Array.IndexOf(SatoriFace.Shapes, shape)] = much;
         float rock = MathF.Sin(Age * .023f); _motion.Gaze = new(.2f, .1f); (_motion.EarL, _motion.EarR) = (.25f, .05f);
-        // Its legs go as fast as the ground under them.
-        _stride += Went * 3.4f; float step = Math.Clamp(Went * 60 / 2.4f, 0, 1.5f); if (Mood is not (Hears.Struck or Hears.Kneels)) { float s = MathF.Sin(_stride), c = MathF.Cos(_stride); p.FootL += new Vector3(0, MathF.Max(0, c) * .12f, -s * .22f) * step; p.FootR += new Vector3(0, MathF.Max(0, -c) * .12f, s * .22f) * step; p.Hips.Y -= .03f * step; p.WristL.Z += s * .10f * step; p.WristR.Z -= s * .10f * step; }
+        float step = Math.Clamp(Went * 60 / 2.4f, 0, 1.5f); if (Mood is not (Hears.Struck or Hears.Kneels)) { p.Hips.Y -= .03f * step; p.WristL.Z += _soles.Arms * .10f * step; p.WristR.Z -= _soles.Arms * .10f * step; }
         switch (Mood)
         {
             case Hears.Listens: p.Tilt = .26f + .06f * rock; var h = _w.Hunter; if (h.Act != Act.Ready || h.Guarding) { Face("brow", .8f); Face("squint", .4f); } else if (h.SinceHurt < 90) { Face("worry", .9f); Face("sulk", .4f); } else { Face("smile", .5f); Face("lift", .2f); } break;
@@ -246,8 +250,9 @@ internal sealed class Satori : Foe
             case Hears.Douses: p.Spine += new Vector3(0, -.1f, -.35f); p.WristL = new(-.14f, .72f, -.42f); p.WristR = new(.14f, .72f, -.42f); p.AlongL = new(.6f, 0, -.8f); p.AlongR = new(-.6f, 0, -.8f); p.PalmL = p.PalmR = new(0, 1, -.1f); if (_slip > 0) { float t = Math.Clamp((Ticks - _slip) / 26f, 0, 1); p.WristL.Y += .3f * t - .5f * t * t; p.WristR.Y += .3f * t - .5f * t * t; } Face("squint", .7f); break;
             case Hears.Kneels: p.Front = new(.1f, -.10f, -1); p.Tilt = .35f; Face("worry", .7f); Face("smile", .35f); quick = .06f; break;
         }
-        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); _motion.Tick(_pose, cut);
+        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); var q = _pose; _soles.Step(ref q, Feet, Ahead, cut); _motion.Tick(q, cut);
     }
+    private readonly Soles _soles = new(1);
     /// <summary>The snow that it carries to the fire.</summary>
     public bool Carries => Mood == Hears.Douses && (_slip == 0 || Ticks < _slip + 20);
 

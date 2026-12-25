@@ -54,22 +54,21 @@ internal static class Tablet
 
     // ---------------------------------------------------------------- the picture
 
-    /// <summary>A tablet of thin wood with a small roof, and a cord to hang it by. Ahead is Z.</summary>
-    private static House Made(string id, int seed, bool seal, Vector3 tint) => new(id, (m, fine, _) =>
+    /// <summary>The second one is of another hand: a tablet of thin wood with a small roof, and a cord to hang it by. Ahead is Z.</summary>
+    private static House Made(string id, int seed, Vector3 tint) => new(id, (m, fine, _) =>
     {
         var wood = new Look("hinoki", new Wear(.45f, .35f) { Uneven = .8f, Tint = new(tint, .8f) }); const float X = .075f, Low = -.055f, High = .035f;
         m.Slab(wood, new(0, (Low + High) / 2, 0), new(2 * X, High - Low, .009f), 0, null, 9); foreach (int s in (int[])[-1, 1]) m.Timber(wood, new(s * (X + .006f), High - .004f, 0), new(0, High + .034f, 0), .013f, .012f, Vector3.UnitZ, null, .0010f, default, .003f);
         m.Sheet(wood, (u, v) => new((u - .5f) * 2 * X * (1 - v), High - .004f + .036f * v, .0040f), 8, 4, Vector3.UnitZ, (u, v) => new(u * .15f, v * .04f));
         for (int c = 0; c < 3; c++) Brushed.Scrawl(m, new(.040f - c * .030f - .012f, .022f, .0052f), new(.019f, 0, 0), new(0, -.018f, 0), seed + c, c == 2 ? 2 : 3);
-        if (seal) m.Sheet(new Look("ash", default) { Plain = new(new(.42f, .030f, .018f, 1), 0, .7f) }, (u, v) => new(-.056f + .019f * u, -.028f - .019f * v, .0054f), 2, 2, Vector3.UnitZ, (u, v) => new(u, v));
         fine.Cord(Looks.Rope, .0022f, new Vector3(-.018f, High + .024f, .003f), new Vector3(0, High + .085f, .002f), new Vector3(.018f, High + .024f, .003f)); m.Log(Looks.Iron, new(0, High + .082f, -.006f), new(0, High + .084f, .012f), .0030f, .0024f);
     }, .2f);
-    private static readonly House First = Made("seal-tablet", 11, true, new(1.02f, .90f, .70f)), Second = Made("seal-tablet-second", 24, false, new(.88f, .80f, .68f));
+    private static readonly House Second = Made("seal-tablet-second", 24, new(.88f, .80f, .68f));
 
     internal static void Draw(ProjectGame w, Canvas canvas)
     {
         if (w.Chapter != Chapter.Free || w.Fact("seal.given") != "board" || !canvas.Sees(Town.Board(), 2, 90)) return; var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X) + MathF.PI;
         void Hang(House what, float x, float up, float lean) => what.Draw(canvas, Matrix4x4.CreateRotationZ(lean + .008f * MathF.Sin(canvas.Time * 1.7f + x * 20)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)));
-        Hang(First, .04f, 1.33f, .02f); if (Nights(w) > 0) Hang(Second, -.15f, 1.21f, -.04f);
+        Mountain.Gate.Sealed.Draw(canvas, Matrix4x4.CreateRotationZ(.02f + .008f * MathF.Sin(canvas.Time * 1.7f + 1)) * Matrix4x4.CreateRotationY(turn + MathF.PI) * Matrix4x4.CreateTranslation(Town.Board(.04f, 1.45f))); if (Nights(w) > 0) Hang(Second, -.15f, 1.21f, -.04f);
     }
 }

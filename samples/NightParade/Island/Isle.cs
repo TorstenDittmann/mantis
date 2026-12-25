@@ -118,6 +118,9 @@ internal static class Isle
         return best;
     }
 
+    /// <summary>Round knolls on the slopes, and torn edges round the crater.</summary>
+    private static float Crags(float x, float z, float r) { float n = MathF.Abs(Noise(x, z, 33, 29)), torn = Smooth(165, 120, r); return torn <= 0 ? n : Mix(n, .52f * MathF.Max(0, 1 - 3.4f * n) + .16f * MathF.Max(0, 1 - 3.0f * MathF.Abs(Noise(x, z, 14, 33))), torn); }
+
     /// <summary>The land before anybody built on it.</summary>
     private static float Raw(float x, float z)
     {
@@ -138,7 +141,7 @@ internal static class Isle
             float t = Math.Clamp((480 - r) / 410, 0, 1), spur = MathF.Abs(SeededNoise.Value(new Vector2(way.X * 4.2f + 30 + r * .004f, way.Z * 4.2f), 28) - .5f) * 2, jag = 1 - 2 * MathF.Abs(Noise(x, z, 95, 27)), wild = Smooth(24, 80, Planned(p));
             // In the middle every direction meets, so spurs begin some way out.
             spur = Mix(.4f, spur, Smooth(30, 130, r));
-            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + MathF.Abs(Noise(x, z, 33, 29)) * 34 * t * Smooth(40, 150, r));
+            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + Crags(x, z, r) * 34 * t * Smooth(40, 150, r));
         }
         // The ridge of a hundred lights stands over the woods, or nobody would see the town from it. To the west it falls away at once.
         float rx = x + 60, rz = z + 292, near = rx * rx / (rx < 0 ? 95 * 95 : 60 * 60) + rz * rz / (80 * 80);
@@ -250,9 +253,9 @@ internal static class Isle
     public static float Before(float x, float z) => Flatted(x, z);
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Stranger.Dig(x, z, Graves.Dig(x, z, Whole(x, z)));
+    public static float Shape(float x, float z) => Stranger.Dig(x, z, Graves.Dig(x, z, Great.Shrine.Level(x, z, Whole(x, z))));
     /// <summary>The same before anybody dug graves into it.</summary>
-    internal static float Whole(float x, float z) => Pass.Castle.Dig(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, White.Brook.Dig(x, z, Terraces.Raise(x, z, Built(x, z))))))))));
+    internal static float Whole(float x, float z) => Sites.All.Dig(x, z, Pass.Castle.Dig(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, White.Brook.Dig(x, z, Terraces.Raise(x, z, Built(x, z)))))))))));
     private static float Built(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;

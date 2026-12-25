@@ -76,6 +76,20 @@ if (args is ["gate"])
     Is("no word about the hunter yet", !Use("hunter")); g.Facts["hunt.ape"] = "settled"; Is("a new tablet", Use("hunter")); Is("through the gate and behind the tree", Walk((.6f, 5), (0, 1.5f), (0, -2.5f), (-1.6f, -5.2f), (-3.3f, -5.0f))); Is("somebody has read them", Use("sorted")); Is("the shelf", Walk((-1.6f, -5.2f), (0, -2.5f), (0, 3), (-1.6f, 6), (-2.7f, 6.0f)));
     Is("nobody walks through the trees", !(Exact.Far(Ground.Walk(MantisProject.Mountain.Gate.On(3.5f, 0, 2.2f), MantisProject.Mountain.Gate.On(3.5f, 0, 0) - MantisProject.Mountain.Gate.On(3.5f, 0, 2.2f), .34f), MantisProject.Mountain.Gate.On(3.5f, 0, 0)) < .8f)); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
 }
+if (args is ["hall"])
+{
+    // Walk in, sit down, carry water with and without a kept bargain, slowly and in a hurry, and go to every seat.
+    var g = new ProjectGame { Staged = "hall:road@11" }; g.Reset(); int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
+    for (int i = 0; i < 700; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 0 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default);
+    // Hunters move before the hall counts what was spilled, so the speed is told by the distance to the tick before.
+    float pace = .055f; bool Walk(params (float Angle, float R)[] way) { foreach (var (angle, r) in way) { var (s, c) = Exact.SinCos(angle * Math.PI / 180); var to = MantisProject.Mountain.Hall.On(s * r, 0, c * r); int n = 0; while (Exact.Far(g.Hunter.Feet, to) > .3f && n++ < 1500) { var was = g.Hunter.Feet; g.Hunter.Feet = Ground.Walk(was, Exact.Scale(Exact.Unit(Exact.Flat(to - was)), pace), .34f); g.Hunter.FeetBefore = was; MantisProject.Mountain.Hall.Step(g); if (n % 4 == 0) { var now = g.Hunter.Feet; g.StepCommand(default); g.Hunter.Feet = now; } } if (n >= 1500) { Console.WriteLine($"stuck at {g.Hunter.Feet:F2} on the way to {to:F2}"); return false; } } return true; }
+    bool Can(string id) { var h = Isle.Of("hall").Plan.Handles.FirstOrDefault(h => h.Id == "hall." + id); return h != null && h.When?.Invoke(g) != false && Vector3.Distance(h.At, g.Hunter.Feet + new Vector3(0, 1.5f, 0)) <= h.Reach + 1.0f; } bool Use(string id) { if (!Can(id)) return false; Isle.Of("hall").Plan.Handles.First(h => h.Id == "hall." + id).Use(g); return true; } void Wait(int n) { for (int i = 0; i < n; i++) g.StepCommand(default); }
+    Is("up the steps", Walk((0, 17), (0, 13), (0, 8), (30, 3.7f))); Is("take the dipper", Use("take")); Is("nothing to fill yet", !Can("again")); Is("to the dry bowl", Walk((38, 7.7f))); Is("pour", Use("pour")); float had = MantisProject.Mountain.Hall.Water(g).Bowl; Is($"something was spilled on the way, {had:F2} left", had is > .75f and < 1); Wait(1500); Is($"it goes away again, {MantisProject.Mountain.Hall.Water(g).Bowl:F2}", MantisProject.Mountain.Hall.Water(g).Bowl == 0 && g.Fact("hall.bowl") == "");
+    g.Facts["hunt.mill"] = "settled"; Is("back", Walk((30, 3.7f))); Is("fill", Use("again")); pace = .10f; Is("in a hurry", Walk((38, 7.7f)) && Use("pour")); float less = MantisProject.Mountain.Hall.Water(g).Bowl; Is($"less has arrived, {less:F2}", less < had - .15f && g.Fact("hall.bowl") == ""); pace = .055f; Is("once more", Walk((30, 3.7f)) && Use("again") && Walk((38, 7.7f)) && Use("pour")); Wait(1500); Is("now it stays", g.Fact("hall.bowl") == "full" && MantisProject.Mountain.Hall.Water(g).Bowl == 1); Is("and nobody needs more", Walk((30, 3.7f)) && Use("again") && Walk((38, 7.7f)) && !Can("pour")); Is("lay it back", Walk((30, 3.7f)) && Use("back"));
+    Is("the dog lies beside the seat", g.Dog.Lies); Is("sit down", Walk((32, 7.6f), (34, 9.2f)) && Use("sit") && g.Hunter.Seated && g.Fact("hall.sat") == "1"); Wait(200); Is("it stays so", g.Hunter.Seated); for (int i = 0; i < 5; i++) g.StepCommand(new(MoveY: 1)); Is("stand up", !g.Hunter.Seated); Wait(20);
+    foreach (int seat in (int[])[80, 120, 160, 200, 240, 280, 320]) Is($"the seat at {seat}", Walk((seat - 20, 5.5f), (seat - 9, 7.2f), (seat - 20, 5.5f))); Is("nobody walks through a pillar", Exact.Far(Ground.Walk(MantisProject.Mountain.Hall.On(4, 0, 10), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f) - MantisProject.Mountain.Hall.On(4, 0, 10), .34f), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f)) > .3f);
+    Is("the crater is deep", Ground.Height(-787, 90) < Ground.Height(-774, 150) - 35); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
+}
 if (args is ["roads"])
 {
     // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
@@ -705,6 +719,21 @@ if (args is ["evening"])
         }
         string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("bath.seen") == "1" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, says {w.Fact("bath.count")}{tells}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade"])
+{
+    // The last row of the parade by five people, eight times each: how long, how often they were asked, and how much of the time somebody stared.
+    int bad = 0; foreach (float skill in new[] { 1, .8f, .55f, .35f, 0 })
+    {
+        string row = ""; int passed = 0, asked = 0; for (int seed = 0; seed < 8; seed++)
+        {
+            var w = new ProjectGame { Staged = "hunt:parade:row@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(seed + 3, 4); int asks = 0, lost = 0, stares = 0, i = 0, in_ = 0, from = -1; bool was = false;
+            for (; i < 60 * 240 && w.Fact("parade.row") == ""; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.In && from < 0) from = i; if (n.Asks && !was) asks++; lost = Math.Max(lost, n.Lost); was = n.Asks; if (n.In) in_++; if (n.Doubt > .26f) stares++; w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+            row += $" {w.Fact("parade.row")} {(i - from) / 60}s asked {asks} left behind {lost} stared {stares / 60}s;"; asked += asks; if (w.Fact("parade.row") == "passed") passed++; else if (w.Fact("parade.row") == "") bad++;
+        }
+        bool right = skill > .7f ? asked == 0 && passed == 8 : skill > .5f ? asked <= 8 && passed >= 6 : skill > 0 || asked >= 8; if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: passed {passed} of 8, asked {asked} times:{row}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }

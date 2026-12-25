@@ -11,12 +11,12 @@ internal static class Weight
     private static readonly bool Asked = Environment.GetEnvironmentVariable("NIGHT_WEIGHT") == "1";
     private static readonly List<(string Piece, int To)> Pieces = [];
 
-    /// <summary>Milliseconds that each piece took in this picture, for Art/hitches.cs. Null as long as nobody asks.</summary>
-    public static List<(string Piece, double Took)>? Took; private static long _at;
-    public static void Begin() { Pieces.Clear(); Took?.Clear(); _at = System.Diagnostics.Stopwatch.GetTimestamp(); }
+    /// <summary>Milliseconds that each piece took in this picture, and how many bytes it let go, for Art/hitches.cs and Art/journey.cs. Null as long as nobody asks.</summary>
+    public static List<(string Piece, double Took, long Let)>? Took; private static long _at, _let;
+    public static void Begin() { Pieces.Clear(); Took?.Clear(); _at = System.Diagnostics.Stopwatch.GetTimestamp(); if (Took != null) _let = GC.GetAllocatedBytesForCurrentThread(); }
 
     /// <summary>Everything that was added to the scene since the last call belongs to this piece.</summary>
-    public static void Of(string piece, Scene scene) { if (Took != null) { long now = System.Diagnostics.Stopwatch.GetTimestamp(); Took.Add((piece, (now - _at) * 1000.0 / System.Diagnostics.Stopwatch.Frequency)); _at = now; } if (Asked) Pieces.Add((piece, scene.Batches.Count)); }
+    public static void Of(string piece, Scene scene) { if (Took != null) { long now = System.Diagnostics.Stopwatch.GetTimestamp(); Took.Add((piece, (now - _at) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, GC.GetAllocatedBytesForCurrentThread() - _let)); _at = System.Diagnostics.Stopwatch.GetTimestamp(); _let = GC.GetAllocatedBytesForCurrentThread(); } if (Asked) Pieces.Add((piece, scene.Batches.Count)); }
 
     public static void Tell(Scene scene)
     {
