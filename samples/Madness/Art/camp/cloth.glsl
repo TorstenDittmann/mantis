@@ -27,6 +27,8 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 slope = vec2(noise2(q + vec2(e, 0.)) + .5 * noise2((q + vec2(e, 0.)) * 2.7 + 4.) + .25 * noise2((q + vec2(e, 0.)) * 6.1) - crease,
                       noise2(q + vec2(0., e)) + .5 * noise2((q + vec2(0., e)) * 2.7 + 4.) + .25 * noise2((q + vec2(0., e)) * 6.1) - crease) / e;
     vec3 color = s.baseColor * (.62 + .6 * a.r) * (.78 + .38 * old);
+    // Sun and salt wind have bleached the side that is outside. A low sun is yellow enough by itself.
+    if (!inside) color = mix(color, dot(color, vec3(.2126, .7152, .0722)) * vec3(.87, .86, .85), .72);
     color = mix(color, color * vec3(.62, .55, .45), (stain * .55 + .25 * smoothstep(.6, 1., old)) * look.z);
     // Widths of cloth are sewn together with two rows of thread, and the seam pulls.
     float across = fract(i.uv.x / .74) * .74 - .37, seam = abs(across), wide = max(fwidth(i.uv.x), 1e-4);

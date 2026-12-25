@@ -97,10 +97,11 @@ internal sealed class Follower(Func<float?> front) : Place
         if (front() is not { } z) return; float t = sight.Seconds; _puffs.Clear();
         for (int i = 0; i < Balls; i++)
         {
+            // Up where the last sun still reaches it, the mist is darker by itself, or it would burn white before the evening sky and hide what stands in it.
             // Every ball rolls over the front: it comes out of the wall high up, sinks before it, and is drawn in again below.
             float H(int n) => Masonry.Hash(i, n, 77); float turn = (t * (.05f + .05f * H(0)) + H(1)) % 1, x = -58 + 122 * H(2), deep = H(3), wide = 10 + 9 * H(4) + 12 * deep;
             float ahead = 5 * MathF.Sin(turn * MathF.PI) + 5 * (Range.Noise(x / 17 + 3, t * .06f) - .5f), high = (4 + 20 * deep) * (1 - turn * turn) + 1.5f, cover = .97f * MathF.Min(1, MathF.Min(turn, 1 - turn) * 6);
-            _puffs.Add(new(world.Level.On(x, z - wide * .5f - deep * 26 + ahead) + new Vector3(0, high, 0), wide, Vector3.Lerp(new(.62f, .72f, .66f), new(.86f, .90f, .86f), turn), cover, H(5), Wear: .05f + .4f * turn, Height: wide * .75f));
+            _puffs.Add(new(world.Level.On(x, z - wide * .5f - deep * 26 + ahead) + new Vector3(0, high, 0), wide, Vector3.Lerp(new(.62f, .72f, .66f), new(.86f, .90f, .86f), turn) * Vector3.Lerp(new(.80f), new(.17f, .15f, .22f), Range.Smooth(1.5f, 8, high)), cover, H(5), Wear: .05f + .4f * turn, Height: wide * .75f));
         }
         _puffs.Draw(scene);
     }
