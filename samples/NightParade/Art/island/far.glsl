@@ -7,4 +7,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.roughness = .92; s.metallic = 0.; s.specular = .3; s.alpha = 1.;
     // Water runs off a slope. It stands only where the ground is almost level.
     s.puddles *= smoothstep(.975, .997, normalize(i.normal).y);
+    s.wet *= .4;
 }

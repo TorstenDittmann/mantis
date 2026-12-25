@@ -25,6 +25,7 @@ internal static class Voices
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
         if (Tale.WayBack.Caller(w, text) is { } mother) return mother;
         if (w.Asides.Voice(text) is { } tree) return tree;
+        if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
         // The first words of the game come through the wall of the litter, from the one who carries its front corner.
         if (w.Hunter.Seated && text.Contains("says a bearer")) return w.Hunter.Eyes + Scale(w.Hunter.Ahead, .9f) + Scale(Right(w.Hunter.Ahead), .8f) + new Vector3(0, .35f, 0);
@@ -39,6 +40,8 @@ internal static class Voices
         if (w.Running is Tale.Homecoming) { var n = Tale.Homecoming.Of(w); people = new[] { n.Old, n.Other }.OfType<Tale.Wake.Guest>().Select(g => (g.Id, Head(g.Feet))); }
         // It calls from where the water splashes, and it is not there.
         if (text.Contains("calls the girl's voice") && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault()?.Calls is { } false_) return false_ + new Vector3(0, .3f, 0);
+        // The woman with the lantern on the pass, who walks ahead. She does not raise her voice, and yet it is always as if she stood five steps away.
+        if (Hounds.Kuzuha.Of(w) is var ahead && ahead.Says(text)) { var to = Head(ahead.Feet) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(to, MathF.Min(1, 4.5f / MathF.Max(1, Length(to)))); }
         // The bearer who hides says it out of the cedar.
         if (text.Contains("says the tree")) return Head(Great.Asides.Stands);
         // At the pond there are two who speak, and what stands in the water says "it".
