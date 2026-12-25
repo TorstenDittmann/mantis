@@ -89,6 +89,9 @@ public sealed partial class ProjectGame
         ("at:-268,598,146@20", false, [20]),
         ("at:-262.8,582.5,20@20", false, [20]),
         ("at:-265.2,576.4,20@13", false, [20]),
+        ("at:-374,648,150@10", false, [20]),
+        ("at:-268,687,90:whale-near@22", false, [60, 420]),
+        ("at:-268,687,90:whale-sea@17.3", false, [60, 420]),
     ];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
