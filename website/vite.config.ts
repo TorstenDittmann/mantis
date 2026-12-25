@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite";
 
@@ -17,6 +18,12 @@ const clips = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [sveltekit()],
+  plugins: [
+    sveltekit({
+      adapter: adapter(),
+      prerender: { concurrency: 4 },
+      paths: { origin: "https://mantis.torsten.work" },
+    }),
+  ],
   define: { __CLIPS__: JSON.stringify(clips) },
 });
