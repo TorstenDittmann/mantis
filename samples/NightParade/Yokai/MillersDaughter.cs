@@ -22,6 +22,8 @@ internal sealed class MillersDaughter : Hunt
     /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
     private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside, Wedge, Slips, Plan = -1, Rests; public Vector3 Was; public List<Vector2>? Trail; public int Leg, Since, Glance, Lost, Had; public string Nosed = ""; public readonly HashSet<string> Saw = [], Led = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     /// <summary>Where the girl stands, while she is at the pond.</summary>
     internal static Vector3? Bride(ProjectGame w) => Of(w).Girl is var at && at != default ? at : null;
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());

@@ -16,7 +16,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly SeededRandom _random = new(seed, 91);
     private string _line = "", _voice = "", _place = "", _sign = "";
     private readonly HashSet<string> _known = [];
-    private int _idle, _stuck, _aside, _read, _look, _kitchen; private int _down; private bool _ran; private Vector3 _was, _crow;
+    private int _idle, _stuck, _aside, _read, _look, _kitchen; private bool _ran; private Vector3 _was, _crow;
     public bool Done { get; private set; }
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
@@ -26,6 +26,25 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         var game = new ProjectGame(); game.Reset(); var who = new Newcomer(game, seed, skill, wish); var inputs = new List<ScheduledInput<PlayerCommand>>();
         while (game.Tick < most && !who.Done) { var c = who.Think(); inputs.Add(new(game.Tick + 1, c)); game.StepCommand(c); watch?.Invoke(game, who); }
         return new([.. inputs]);
+    }
+
+    /// <summary>Somebody who plays until a tick and then does not know what to do: up and down within a few metres, looking round, with no hand on anything. If it follows, it goes where the dog goes, and nowhere else.</summary>
+    public static void Lost(int from, int ticks, int seed, float skill, Verdict wish, Action<ProjectGame, int> watch, bool follow = false)
+    {
+        var game = new ProjectGame(); game.Reset(); var who = new Newcomer(game, seed, skill, wish); while (game.Tick < from) game.StepCommand(who.Think());
+        var home = game.Hunter.Feet; for (int t = 0; t < ticks; t++)
+        {
+            var h = game.Hunter; var back = home - h.Feet; double yaw = Math.IEEERemainder(Math.Atan2(-back.X, -back.Z) - h.Yaw, Math.Tau); bool far = Far(home, h.Feet) > 5; int turn = t % 420;
+            if (follow && game.Reading) { game.StepCommand(new(Pressed: t % 60 == 59 ? Reload : default)); watch(game, t); continue; }
+            if (follow && game.Dog.Goes is { } dog) { home = h.Feet; game.StepCommand(Far(dog, h.Feet) > 2 ? who.Walk(dog) : default); watch(game, t); continue; }
+            game.StepCommand(far ? new(MoveY: Math.Abs(yaw) < .6 ? 1 : 0, LookX: -Math.Clamp(yaw * .1, -.06, .06)) : new(MoveY: turn is > 60 and < 200 ? 1 : 0, LookX: Math.Round(.014 * Math.Sin(t / 47.0) + (turn < 60 ? .012 : 0), 5), LookY: -h.Pitch * .02)); watch(game, t);
+        }
+    }
+
+    /// <summary>Somebody who sits down again at a game that was saved and goes on with it.</summary>
+    public static void Go(ProjectGame game, int most, int seed, float skill, Verdict wish, Func<ProjectGame, bool> until)
+    {
+        var who = new Newcomer(game, seed, skill, wish); for (int i = 0; i < most && !who.Done && !until(game); i++) game.StepCommand(who.Think());
     }
 
     private PlayerCommand Think()
@@ -62,8 +81,9 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         // Down the stair again, when something in the street has woken it.
         if (game.Running is not Tale.Upstairs && game.Hunter.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(game.Hunter.Feet, Homes.Loft.Foot) < 6.5f)
         {
-            bool high = game.Hunter.Feet.Y > Homes.Loft.Middle.Y - .5f; _down = high ? Tale.Upstairs.Inside(game) && Far(game.Hunter.Feet, Homes.Loft.Landing) > .5f ? _down : 1 : 2;
-            return Walk(high ? Far(game.Hunter.Feet, Homes.Loft.Landing) < .5f || _down == 1 && !Tale.Upstairs.Inside(game) ? Homes.Loft.Foot : Far(game.Hunter.Feet, Homes.Loft.Doorway) > .4f && Tale.Upstairs.Inside(game) ? Homes.Loft.Doorway : Homes.Loft.Landing : Homes.Loft.Foot);
+            // Through the door first, and down only when the wall of the room is behind it.
+            var h = game.Hunter.Feet; bool high = h.Y > Homes.Loft.Middle.Y - .5f; float past = Dot(Flat(h - Homes.Loft.Doorway), Unit(Flat(Homes.Loft.Landing - Homes.Loft.Doorway)));
+            return Walk(!high || past > .30f ? Homes.Loft.Foot : past > -.2f && Far(h, Homes.Loft.Doorway) < .4f ? Homes.Loft.Landing : Homes.Loft.Doorway);
         }
         if (game.Running != null) { Wish = game.Running.Id; return null; }
         string mill = game.Fact("hunt.mill");

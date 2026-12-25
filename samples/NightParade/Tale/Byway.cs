@@ -115,15 +115,20 @@ internal static class Byway
             float a = u * MathF.Tau, c = MathF.Cos(a), s = MathF.Sin(a), k = MathF.Pow(MathF.Pow(MathF.Abs(c), 7) + MathF.Pow(MathF.Abs(s), 7), -1 / 7f), top = Math.Clamp((v - .82f) / .18f, 0, 1), y = v < .82f ? float.Lerp(-.25f, 1.06f, v / .82f) : 1.06f + .10f * MathF.Sin(top * MathF.PI / 2), in_ = MathF.Cos(top * MathF.PI / 2), taper = 1 - .07f * Math.Clamp(y, 0, 1);
             float chip = MathF.Max(0, MathF.Cos(a - .72f)) * MathF.Exp(-MathF.Pow((y - .98f) / .09f, 2)); float rough = 1 + .010f * MathF.Sin(a * 7 + y * 9) + .008f * MathF.Sin(y * 23 + a * 2) - .16f * MathF.Pow(chip, 6) + .012f * (Mantis.Core.SeededNoise.Value(new Vector2(c * 9 + s * 3, y * 14), 5) - .5f); return new(c * k * .165f * taper * in_ * rough, y, s * k * .120f * taper * in_ * rough);
         }
-        static Vector4 Stained(float v) => new(new Vector3(.30f, .33f, .36f) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
+        // Hands and sleeves have worn the head and the four edges pale, so that the stone keeps its form by moonlight.
+        static Vector4 Stained(float u, float v)
+        {
+            float a = u * MathF.Tau, edge = MathF.Exp(-MathF.Pow((MathF.Abs(MathF.Cos(a)) - MathF.Abs(MathF.Sin(a))) / .13f, 2)), worn = MathF.Max(edge * .7f, Math.Clamp((v - .78f) / .1f, 0, 1)) * Math.Clamp(v * 2 - .2f, 0, 1);
+            return new((new Vector3(.62f, .66f, .68f) + new Vector3(.9f, .9f, .84f) * worn) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
+        }
         // Tonight the water has stood at it, up to the highest line on either side.
         if (wet)
         {
             static bool Dry(float u, float v) => -.25f + 1.31f * v / .82f > .955f + .014f * MathF.Sin(u * 31) + .010f * MathF.Sin(u * 77);
             Vector3 Film(float u, float v) { var p = Skin(u, v); return p + Vector3.Normalize(p with { Y = 0 }) * .0012f; }
-            m.Sheet(Soaked, Film, 144, 220, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (_, v) => Stained(v) * new Vector4(.62f, .64f, .68f, 1), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; }, Dry);
+            m.Sheet(Soaked, Film, 144, 220, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (u, v) => Stained(u, v) * new Vector4(.62f, .64f, .68f, 1), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; }, Dry);
         }
-        m.Sheet(Looks.Granite, Skin, 144, 96, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (_, v) => Stained(v), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; });
+        m.Sheet(Looks.Granite, Skin, 144, 96, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (u, v) => Stained(u, v), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; });
         foreach (int side in (int[])[-1, 1])
         {
             var marks = side < 0 ? Town_ : Wheel; Vector3 Face(float x, float y) { float t = 1 - .07f * y, z = .120f * t * MathF.Pow(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(x) / (.165f * t), 7)), 1 / 7f), a = side * MathF.PI / 2; return new(x, y, side * (z * (1 + .010f * MathF.Sin(a * 7 + y * 9) + .008f * MathF.Sin(y * 23 + a * 2)) + .0014f)); }

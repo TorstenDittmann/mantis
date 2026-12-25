@@ -27,7 +27,7 @@ internal sealed class Meal
     private const float High = .47f;
     private static Vector3 Out => Unit(Flat(Momiji.On(13, 0) - Momiji.On(13, -2)));
     private static Vector3 Seat => Momiji.On(12.95f, -2.74f);
-    private static Vector3 Hers => Momiji.On(13.90f, -3.66f, High);
+    private static Vector3 Hers => Momiji.On(13.90f, -3.66f, High + .022f);
     private static Vector3 Tray => Momiji.On(13.38f, -3.55f, High);
     private static Vector3 Step => Momiji.On(13.62f, -2.45f);
     /// <summary>Where the cup lies that she had in her hand.</summary>
@@ -117,7 +117,7 @@ internal sealed class Meal
     private static readonly Lazy<Mesh[]> Stick = new(() => { var m = new Maker(); m.Tube(Looks.Hinoki, [new(0, -.085f, 0), new(0, .04f, 0), new(0, .175f, 0)], t => .0036f - .0018f * t, new(.50f, .20f, .15f), 8, null, 0, true); return m.Done(); }), Lump = new(() => { var m = new Maker(); Grains(m, .010f, .004f, .009f, 40, 9); return m.Done(); });
     private static void Rice(Maker m, int gone)
     {
-        Things.Bowl(m, Looks.Bowl, .060f, .058f); if (gone >= Bowls) { Grains(m, .026f, .012f, .002f, 9, 3); return; } float level = gone switch { 0 => .046f, 1 => .036f, _ => .024f }, r = gone switch { 0 => .056f, 1 => .050f, _ => .042f }, heap = gone == 0 ? .030f : .008f;
+        Things.Bowl(m, Looks.Jar, .060f, .058f); if (gone >= Bowls) { Grains(m, .026f, .012f, .002f, 9, 3); return; } float level = gone switch { 0 => .046f, 1 => .036f, _ => .024f }, r = gone switch { 0 => .056f, 1 => .050f, _ => .042f }, heap = gone == 0 ? .030f : .008f;
         m.Turned(Looks.Cake, default, [new(0, level + heap * .85f), new(r * .5f, level + heap * .62f), new(r * .85f, level + heap * .15f), new(r, level - .003f)], new(1.0f, .97f, .90f), 28); Grains(m, r, level, heap, 620, gone);
     }
     // Grain by grain, for one looks at it from very near.
