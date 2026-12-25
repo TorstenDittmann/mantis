@@ -104,11 +104,11 @@ internal static partial class Castle
     private sealed class Now { public long Breath = -9999; public int Rest = 700; public string Text = ""; public long Since; public float Drop = -1, Slip = -1; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
-    /// <summary>For pictures a stage at the castle can end in :breath, :saved, :thaw (everybody is alive) or :late (nobody has done anything).</summary>
+    /// <summary>For pictures a stage at the castle can end in :fires (all basins burn), :open (the great door stands open), :hall (one stands on its floor), :breath, :saved, :thaw (everybody is alive) or :late (nobody has done anything).</summary>
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ =>
     {
         var n = new Now(); if (Show.Stage?.Contains("at:-1", StringComparison.Ordinal) != true) return n; bool Is(string word) => Show.Stage?.Contains(word, StringComparison.Ordinal) == true;
-        if (Is(":saved") || Is(":thaw")) foreach (var f in (string[])["arrow", "spear", "knife", "stone"]) w.Facts["castle." + f] = "1"; if (Is(":thaw") || Is(":late")) w.Facts["castle.end"] = "thaw"; if (Is(":breath")) n.Rest = 30; return n;
+        if (Is(":saved") || Is(":thaw")) foreach (var f in (string[])["arrow", "spear", "knife", "stone"]) w.Facts["castle." + f] = "1"; if (Is(":thaw") || Is(":late")) w.Facts["castle.end"] = "thaw"; if (Is(":breath")) n.Rest = 30; if (Is(":fires")) w.Facts["castle.fires"] = "abcdef"; if (Is(":open")) w.Facts["castle.open"] = "1"; if (Is(":hall")) w.Hunter.Feet = w.Hunter.FeetBefore = w.Hunter.Feet with { Y = Hall.Y }; return n;
     });
     private static bool There(ProjectGame w) => w.Chapter == Chapter.Free; private static bool Is(ProjectGame w, string fact) => w.Fact("castle." + fact) != "";
     /// <summary>Whether the winter has left it. Great's hunt says so with the fact castle.end.</summary>
@@ -138,7 +138,7 @@ internal static partial class Castle
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!There(w)) yield break; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (Outside(x, z) > 2) yield break; var n = Of(w);
+        if (!There(w)) yield break; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (Outside(x, z) > 2) yield break; var n = Of(w); if (Within(h.Eyes)) { foreach (var one in InHall(w)) yield return one; yield break; }
         if (Thawed(w)) { foreach (var one in After(w, n)) yield return one; yield break; }
         if (!Is(w, "arrow")) yield return new("castle.arrow", Middle + Nock + ArrowWay * .35f, "Take the arrow out of the air", g => { g.Facts["castle.arrow"] = "1"; g.Cue("ice-crack", Middle + Nock, .5f); g.Tell("It lets go of the air as a fruit lets go of a twig. The captain looks past you, at the place where it was.", 420); }) { Reach = 2.2f };
         if (!Is(w, "spear")) yield return new("castle.spear", Middle + SpearEnd + SpearWay * 1.5f, "Take the spear out of his hands", g => { g.Facts["castle.spear"] = "1"; Of(g).Slip = 0; g.Cue("ice-crack", Middle + GripL, .7f); g.Tell("One finger after the other. Now he stands bent over a boy, and holds nothing.", 380); }) { Reach = 2.2f };
@@ -180,7 +180,9 @@ internal static partial class Castle
     public static void Solids(Plan plan)
     {
         Vector4 none = new(1, 1, 1, 0); void Box(float x, float z, float y, float wide, float high, float deep) => plan.Box(At(x, y, z), new(wide, high, deep), 0, none);
-        float kx = KeepAt.X, kz = KeepAt.Y; Box(kx, kz, Court - 1, 2 * Wide + 2.0f, 1 + Rise, 2 * Deep + 2.0f); foreach (int s in (int[])[-1, 1]) { Box(kx + s * (Wide - Thick / 2), kz, Court, Thick, 14, 2 * Deep); Box(kx, kz + s * (Deep - Thick / 2), Court, 2 * Wide, 14, Thick); Box(kx + s * 3.45f, Steps * .19f + 1.05f, Court - 1, .6f, 1 + Rise + .1f, Steps * .38f + .6f); }
+        float kx = KeepAt.X, kz = KeepAt.Y; Box(kx, kz, Court - 1, 2 * Wide + 2.0f, 1 + Rise, 2 * Deep + 2.0f); foreach (int s in (int[])[-1, 1]) { Box(kx + s * (Wide - Thick / 2), kz, Court, Thick, 14, 2 * Deep); if (s < 0) Box(kx, kz - (Deep - Thick / 2), Court, 2 * Wide, 14, Thick); else foreach (int q in (int[])[-1, 1]) Box(kx + q * (Wide + 1.6f) / 2, kz + Deep - Thick / 2, Court, Wide - 1.6f, 14, Thick); Box(kx + s * 3.45f, Steps * .19f + 1.05f, Court - 1, .6f, 1 + Rise + .1f, Steps * .38f + .6f); }
+        // The great door is shut. When somebody opens it, this one has to go.
+        Box(kx, kz + Deep - .15f, Court, 3.2f, 14, .3f); HallSolids((x, z, y, wide, high, deep) => Box(kx + x, kz + z, Court + Rise + y, wide, high, deep));
         for (int i = 0; i < Steps; i++) { float deep = (Steps - i) * .38f + 1.0f; Box(kx, deep / 2, Court - 1, 6.4f, 1 + Rise * (i + 1) / Steps, deep); }
         const float e = 1.85f; Box(0, North + e, Court - 1, East - West - 2, 3.1f, .6f); Box(0, South - e, Court - 1, East - West - 2, 3.1f, .6f); Box(East - e, (North + South) / 2, Court - 1, .6f, 3.1f, South - North - 2); float a = GateAt.Y - 6.4f, b = GateAt.Y + 6.4f; Box(West + e, (North + a) / 2, Court - 1, .6f, 3.1f, a - North - 1); Box(West + e, (South + b) / 2, Court - 1, .6f, 3.1f, South - b - 1);
         foreach (int s in (int[])[-1, 1]) Box(GateAt.X, GateAt.Y + s * (Through + 6.6f) / 2, Court - 1, 4.6f, 9, 6.6f - Through); foreach (var (x, z, t) in Corners) Box(x, z, Court - 1, 7.4f, 8.5f, 7.4f); Box(GateAt.X - .4f, GateAt.Y - .72f, Court, 7.6f, .88f, .85f);
@@ -285,7 +287,7 @@ internal static partial class Castle
     });
     public static IEnumerable<Action> Parts()
     {
-        yield return () => _ = Made.Value; foreach (var h in (House[])[Keep_, .. Ring_, Ice_, Surge, .. Armies, Spent_]) { var house = h; yield return () => { while (house.Ahead()) { } }; } yield return () => { foreach (var h in (House[])[Shaft, Pike_, Blade_, Block_, Leaves, Seam, Wake, Mat]) while (h.Ahead()) { } };
+        yield return () => _ = Made.Value; foreach (var h in (House[])[Keep_, .. Ring_, Ice_, Surge, .. Armies, Spent_]) { var house = h; yield return () => { while (house.Ahead()) { } }; } yield return () => { foreach (var h in (House[])[Shaft, Pike_, Blade_, Block_, Leaves, Seam, .. HallParts, Wake, Mat]) while (h.Ahead()) { } };
         foreach (var part in Folk.People.Ahead([.. Names.Select(n => (n, Folk.Likeness.Kind.Out, false))])) yield return part;
     }
     private static readonly House[] Armies = [Army(0), Army(1), Army(2), Army(3)];
@@ -296,12 +298,12 @@ internal static partial class Castle
     private static Matrix4x4 Along(Vector3 at, Vector3 way) { var side = Vector3.Normalize(Vector3.Cross(Abs(way.Y) > .95f ? Vector3.UnitX : Vector3.UnitY, way)); var up = Vector3.Cross(way, side); return new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X, way.Y, way.Z, 0, at.X, at.Y, at.Z, 1); }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (!There(w)) return; float away = Vector3.Distance(canvas.Eye, Middle); if (away > 1300) return; var here = Matrix4x4.CreateTranslation(Middle); var n = Of(w); bool thawed = Thawed(w);
+        if (!There(w)) return; float away = Vector3.Distance(canvas.Eye, Middle); if (away > 1300) return; _ = Of(w); DrawHall(canvas, w); if (Within(canvas.Eye) && !Open(w)) { Keep_.Draw(canvas, Matrix4x4.CreateTranslation(KeepHeart) * Matrix4x4.CreateTranslation(Middle), RenderPass.Shadow); return; } var here = Matrix4x4.CreateTranslation(Middle); var n = Of(w); bool thawed = Thawed(w);
         Keep_.Draw(canvas, Matrix4x4.CreateTranslation(KeepHeart) * here); for (int k = 0; k < 4; k++) Ring_[k].Draw(canvas, Matrix4x4.CreateTranslation(Sides[k]) * here); if (away > 700) return; var (keep, ring, men, court, floor, moat) = Made.Value;
         void Lay(Mesh mesh, Vector3 heart, string id, float round, int maps) { if (canvas.Sees(Middle + heart, round, 700)) canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(heart) * here, Vector4.One)]) { StaticTransforms = true, Id = "pass-castle-" + id, ShadowCascades = maps, Layers = Shades.Fine }); }
         Lay(keep, KeepHeart, "keep-snow", 40, 0b0011); Lay(ring, RingHeart, "ring-snow", 56, 0b0011); if (away > 420) return; Lay(court, default, "court-snow", 60, 0b0001);
         if (canvas.Sees(Middle, 70, 420)) { if (!thawed) canvas.Scene.Batches.Add(new(floor, [new(here, default)]) { StaticTransforms = true, Id = "pass-castle-floor", Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(moat, [new(here, default)]) { StaticTransforms = true, Id = "pass-castle-moat", Passes = RenderPass.Color }); }
-        if (!thawed) Ice_.Draw(canvas, Matrix4x4.CreateTranslation(RingHeart) * here); if (away > 190) return; var army = Matrix4x4.CreateTranslation(ArmyHeart) * here; Spent_.Draw(canvas, army); Leaves.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here); if (!thawed) Seam.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here);
+        if (!thawed) Ice_.Draw(canvas, Matrix4x4.CreateTranslation(RingHeart) * here); if (away > 190) return; var army = Matrix4x4.CreateTranslation(ArmyHeart) * here; Spent_.Draw(canvas, army); if (!Open(w)) Leaves.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here); if (!thawed && !Open(w)) Seam.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here);
         // One window at the top has light. Somebody up there has not blown out his lamp for a long time.
         canvas.Lights.Add(LocalLight.Point(At(KeepAt.X - 5.2f, Court + Rise + 28.4f, KeepAt.Y + 1.0f), new Vector3(1, .55f, .22f) * 1.4f, 7, false));
         if (thawed) { Later(canvas, w, n); return; }
