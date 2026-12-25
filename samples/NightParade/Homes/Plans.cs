@@ -37,8 +37,6 @@ internal static class Plans
         ["graves"] = Island.Graves.Solids,
     };
 
-    /// <summary>The old hall behind the orchard belongs to it.</summary>
-    private static readonly Action<Plan> Orchard = Real["orchard"] += Great.Shrine.Solids;
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";
 
     public static Plan Build(Place place)
