@@ -16,7 +16,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private static readonly Lazy<Replay<PlayerCommand>> Run = new(() =>
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
-        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "3 .8").Split(' ');
+        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "10 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
@@ -145,6 +146,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         _asked = 0;
         // Along the trail to the next sign, the way the dog shows, and by the stones where it cannot.
         var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Valley.Near(s.At).Along > game.Trail.Reached - 14);
+        // What has no words it only looks at.
+        if (next is { Spoken: false } && next != game.Trail.Trick && Far(h.Feet, next.At) < 3.4f) { Aim(next.Face); return default; }
         var to = next == null ? Valley.Den : next.At;
         var step = Far(h.Feet, to) < 7 ? to : game.Trail.Toward(h.Feet, to);
         return Walk(step, true);

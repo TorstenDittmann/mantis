@@ -17,8 +17,8 @@ public sealed partial class ProjectGame
         if (Chapter != Chapter.Den || Fire || !Ape.Dark) { Kindled = 0; return; }
         bool near = Far(Hunter.Feet, Embers) < 2.1f; if (near) Once("[use] Hold: blow on the embers", 200);
         if (!near || !held || Hunter.Act != Act.Ready) { Kindled = Math.Max(0, Kindled - 2); return; }
-        if (++Kindled % 36 == 8) Cue("breath", Hunter.Eyes, .8f);
+        if (++Kindled % 36 == 8) Cue("kindle", Ground.On(Embers, .2f), 1);
         if (Kindled < Kindles) return;
-        Kindled = 0; Fire = true; Cue("burn", Embers, 1.4f);
+        Kindled = 0; Fire = true; Cue("burn", Ground.On(Embers, .3f), 1.4f);
     }
 }

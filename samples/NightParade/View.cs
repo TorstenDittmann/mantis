@@ -76,7 +76,7 @@ public sealed partial class ProjectGame
             }
             Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
-            _land.Pour(_canvas, game);
+            _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             _canvas.End(); Weight.Of("simple shapes", Scene);
@@ -113,10 +113,9 @@ public sealed partial class ProjectGame
             var fire = Ground.On(Valley.Den + new Vector3(2.6f, 0, 1.6f), .35f);
             if (game.Fire)
             {
-                _canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, .5f, 0), new Vector3(1, .5f, .18f) * 3.2f * flicker, 22, shadows: true));
-                for (int i = 0; i < 5; i++) _canvas.Glow(Matrix4x4.CreateScale(.16f + .05f * MathF.Sin(time * 9 + i * 2), .3f + .14f * MathF.Sin(time * 13 + i * 3), .16f) * Matrix4x4.CreateTranslation(fire + new Vector3(.2f * MathF.Sin(i * 2.1f), .1f * i, .2f * MathF.Cos(i * 2.1f))));
+                _canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, .42f, 0), new Vector3(1, .5f, .18f) * 3.2f * flicker, 22, shadows: true) with { Scatter = .22f });
             }
-            for (int i = 0; i < 6; i++) _canvas.Box(new(.9f, .13f, .13f), fire + new Vector3(0, -.2f, 0), Canvas.Dim, i * 1.05f);
+            Great.Campfire.Draw(_canvas, game);
             Litter.Draw(_canvas, game); Weight.Of("litter", Scene);
             // In the dark of the den no sign lights up any more.
             int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);

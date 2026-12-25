@@ -35,15 +35,15 @@ internal static class People
         if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean); }
         else
         {
-            // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre.
-            var way = now.Feet - seen.Was; way.Y = 0; float gone = way.Length(); seen.Step = (seen.Step + gone / (.82f * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(gone / dt / .9f, 0, 1) - seen.Far) * go;
+            // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre. Whoever hurries takes longer ones, and leans into them.
+            var way = now.Feet - seen.Was; way.Y = 0; float gone = way.Length(); float quick = gone / dt / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, .8f); seen.Step = (seen.Step + gone / (.82f * (1 + longer) * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(quick, 0, 1) * (1 + longer) - seen.Far) * go;
             float off = IEEERemainder(turn - seen.Turn, Tau); seen.Turn += off * (1 - Exp(-dt * 10)); seen.Was = now.Feet;
             seen.Low = now.Sits ? MathF.Min(1, seen.Low + dt / 1.3f) : MathF.Max(0, seen.Low - dt / 1.1f); seen.Still += (now.Still - seen.Still) * (1 - Exp(-dt * 5)); seen.Sleep = now.Asleep ? MathF.Min(1, seen.Sleep + dt / 2) : MathF.Max(0, seen.Sleep - dt * 5);
         }
         if (dt is > 0 and <= .5f) { float up_ = 1.1f * dt; seen.Lift += Math.Clamp(now.Lift - seen.Lift, -up_, up_); seen.Lean += (now.Lean - seen.Lean) * (1 - Exp(-dt * 2.6f)); }
         seen.At = canvas.Time; (body.Lift, body.Lean, body.One) = (seen.Lift, seen.Lean, now.One);
         // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
-        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
+        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + MathF.Max(0, seen.Far - 1) * .22f + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
         var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
@@ -94,12 +94,12 @@ internal static class People
         var feet = canvas.Between(mother.Before, mother.Feet); if (!canvas.Sees(feet, 2, 60)) return; float dt = canvas.Time - _upAt; _upAt = canvas.Time; float goal = mother.Sits ? 0 : 1; _up = dt is < 0 or > .5f ? goal : _up + Math.Clamp(goal - _up, -dt / 1.6f, dt / 1.6f);
         if (!Known.TryGetValue("mei", out var seen)) Known["mei"] = seen = new("mei"); var left = Vector3.Normalize(new Vector3(mother.Ahead.Z, 0, -mother.Ahead.X));
         if (_up >= 1) { Draw(canvas, new("mei", feet + left * .42f - mother.Ahead * .10f, mother.Ahead, null, false)); return; }
-        // On the side, with the head on the lap, the knees drawn up, and the face to the table.
+        // On the side, with the head on the lap, the knees drawn up as in a cradle, and the face to the table. Halfway up she stands on her feet.
         var up = Vector3.Normalize(-left + new Vector3(0, .13f, 0)); var ahead = Vector3.Normalize(mother.Ahead - up * Vector3.Dot(mother.Ahead, up)); var side = Vector3.Cross(up, ahead); float tall = seen.Body.Tall;
         var lies = new Matrix4x4(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1); var stands = Matrix4x4.CreateRotationY(Atan2(mother.Ahead.X, mother.Ahead.Z)); float t = _up * _up * (3 - 2 * _up);
-        var head = feet + mother.Ahead * .24f + left * .02f + new Vector3(0, .30f, 0) - up * (1.36f * tall); var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(lies), Quaternion.CreateFromRotationMatrix(stands), t);
+        var head = feet + mother.Ahead * .24f + left * .02f + new Vector3(0, .30f, 0) - up * ((t < .5f ? .79f : 1.36f) * tall); var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(lies), Quaternion.CreateFromRotationMatrix(stands), t);
         var place = Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(Vector3.Lerp(head, feet + left * .42f - mother.Ahead * .10f, t)); var mien = seen.Up ??= new(seen.Body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
-        mien.Asleep = 1 - t; mien.At(canvas.Time, null, null, 0); (seen.Body.Curl, seen.Body.Lift, seen.Body.Lean) = (1 - t, 0, 0); seen.Body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * 1.2f), false); seen.Body.Curl = 0;
+        mien.Asleep = 1 - t; mien.At(canvas.Time, null, null, 0); (seen.Body.Curl, seen.Body.Lift, seen.Body.Lean) = (1 - t, 0, 0); seen.Body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * 1.2f), t < .5f); seen.Body.Curl = 0;
     }
 
     /// <summary>Somebody who goes about the island. Within six metres they look at you, and whoever is nearest says what is written on the screen.</summary>
