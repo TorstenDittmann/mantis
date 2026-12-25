@@ -60,6 +60,8 @@ internal static class Watch
     public static Vector3? Mouth(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? On(n.At, n.Sits ? 1.1f : 1.45f) : null;
     private static string Next(ProjectGame w, string id, params string[] lines) { int i = int.TryParse(w.Fact("said." + id), out int k) ? k : 0; w.Facts["said." + id] = $"{i + 1}"; return lines[Math.Min(i, lines.Length - 1)]; }
     public static string Thought(ProjectGame w) => Ended(w) switch { "answered" when Gone(w) => "The fire burns. Below somebody answers.", "told" when Gone(w) => "The fire burns on without him.", "answered" => "They have answered.", "told" => "He has known it for twelve winters.", _ => w.Fact("watch.sticks") != "" ? "Twenty-three names, and one stick without." : w.Fact("watch.knows") != "" ? "He burns the town." : w.Fact("watch.met") != "" ? "A fire for a town. Which town?" : "" };
+    /// <summary>Where the fire is, while it burns.</summary>
+    internal static Vector3? Blaze(ProjectGame w) => Night(w) ? On(Fire, .9f) : null;
     public static bool Warm(ProjectGame w, Vector3 at) => Night(w) && Vector3.Distance(at, On(Fire)) < 3.4f;
 
     public static void Tick(ProjectGame w)

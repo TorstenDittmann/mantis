@@ -41,6 +41,8 @@ internal sealed class Ferry
         _float = new(world, new Water(Lagoon.Level, new WaterWaves(new(.6f, .4f), 4, .008f))); _hull = _float.AddHull(_body, [Space(.035f, .04f, .5f)], []); _hull.Pour(0, .045f); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
     }
     private static (Vector3 At, float Turn) Where(float s) { Vector3 a = Lane.At(s - 2.2f).Position, b = Lane.At(s + 2.2f).Position; return (Mix(a, b, .5f), (float)Math.Atan2(b.X - a.X, b.Z - a.Z)); }
+    /// <summary>The ferryman speaks from where he stands with his pole.</summary>
+    internal static Vector3? Voice(ProjectGame w, string text) => text.Contains("says the ferryman") && Of(w) is { _world: not null } n ? n.To(new(n._x, 1.45f, n._z)) : null;
     public Vector3 To(Vector3 p) { var b = _world![_body]; return b.Position + Vector3.Transform(p, b.Orientation); }
     private float Heading { get { var f = Vector3.Transform(Vector3.UnitZ, _world![_body].Orientation); return (float)Math.Atan2(f.X, f.Z); } }
     /// <summary>How far it lies from the first landing, how deep its middle lies in the water, and how far it leans to the side of the seat.</summary>

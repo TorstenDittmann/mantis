@@ -460,6 +460,19 @@ if (args is ["mikoshi"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["silk", ..])
+{
+    // The silk house: take the threads off and lay them on one of three things, cut them, go on resting, go in at the back, cut in the loft, or stay on the road.
+    int bad = 0; string[] all = ["post", "rack", "roller", "cuts", "stays", "sneaks", "slashes", "by"];
+    foreach (string how in args.Length > 1 ? args[1..] : all)
+    {
+        var w = new ProjectGame { Staged = "silk:" + (how is "by" or "sneaks" ? "road" : "guide") + "@19.5" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.SilkGuide(how); int until = 0; float jump = 0; int limit = how is "cuts" or "stays" or "by" ? 60 * 75 : 60 * 360; var moods = new List<string>();
+        for (int i = 1; i < limit && until == 0; i++) { w.StepCommand(guide.Press(w)); var n = MantisProject.Yokai.Silk.Of(w); if (Environment.GetEnvironmentVariable("EACH") != null && i % 240 == 0) Console.WriteLine($"  {i / 60} s {n.Mood} {MantisProject.Yokai.Silk.In(w.Hunter.Feet):F2} hears {n.Hears:F2} left {n.Left} works {n.Works} offer {w.Offer?.Id}"); if (moods.Count == 0 || moods[^1] != n.Mood.ToString()) moods.Add(n.Mood.ToString()); if (guide.Caught == 0) jump = MathF.Max(jump, Exact.Far(w.Hunter.Feet, w.Hunter.FeetBefore)); var p = MantisProject.Yokai.Silk.In(w.Hunter.Feet); if (w.Fact("silk") != "" && p.Z > 10 || how == "by" && p.X > 13 || how == "stays" && guide.Caught > 0 || how == "rack" && n.Mood == MantisProject.Yokai.Reeling.Dark && p.Z > 10) until = i; }
+        string fact = w.Fact("silk"); bool right = how switch { "post" or "roller" or "sneaks" => fact == "opened" && guide.Caught == 0, "rack" => MantisProject.Yokai.Silk.State(w).Count(c => c == 'o') >= 1 && guide.Caught == 0, "slashes" => fact == "cut", "stays" => guide.Caught == 1 && guide.Most >= 6, "cuts" => fact == "" && w.Fact("silk.cut") == "1", _ => fact == "" && guide.Caught == 0 && guide.Most == 0 } && w.Hunter.Health >= 90 && jump < .5f; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} after {(until > 0 ? until : limit) / 60f:F0} s, {guide.Most} threads, fact '{fact}', bundles {MantisProject.Yokai.Silk.State(w)}, nights {guide.Caught}, she came {guide.Came}, largest step {jump:F2} m, at {MantisProject.Yokai.Silk.In(w.Hunter.Feet):F1}; {string.Join(" ", moods)}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["beans"])
 {
     // Somebody washes beans beside the road to the mill: stand still and turn slowly, turn fast, run after the sound, or walk on.

@@ -69,6 +69,7 @@ internal sealed partial class Likeness
         ["masa"] = (new(.022f, .018f, .015f, .42f), new(.42f, .41f, .39f, .50f), new(.480f, .300f, .200f)),
         ["suga"] = (new(.022f, .018f, .015f, .46f), new(.42f, .41f, .39f, .48f), new(.325f, .170f, .098f)),
         ["priest"] = (new(.075f, .070f, .064f, .44f), new(.62f, .61f, .58f, 1.12f), new(.510f, .335f, .235f)),
+        ["fuki"] = (new(.090f, .086f, .080f, .46f), new(.70f, .69f, .66f, 1.30f), new(.415f, .250f, .165f)),
         ["yohei"] = (new(.050f, .046f, .042f, .50f), new(.56f, .55f, .52f, .95f), new(.455f, .280f, .190f)),
         ["muneji"] = (new(.040f, .037f, .034f, .50f), new(.44f, .43f, .41f, .78f), new(.445f, .260f, .168f)),
         // They look fifty, and their hair has gone grey as far as it had forty years ago.
@@ -140,6 +141,7 @@ internal sealed partial class Likeness
         ["suga"] = new(false, 1.0f, new(.120f, .130f, .140f, .90f), new(.23f, .24f, .25f, 0), new(1, .022f, .8f, 0), new(.10f, .060f, .040f, .86f), .93f, 1.0f, 1.02f, .98f, "shore"),
         // A robe that was white, and trousers of a blue that one sees only beside the white.
         ["priest"] = new(true, 1.06f, new(.47f, .455f, .42f, .84f), new(.52f, .51f, .48f, 0), new(3, .040f, .06f, 0), new(.17f, .22f, .27f, .82f), .96f, .99f, .95f, 1.05f),
+        ["fuki"] = new(false, .90f, new(.050f, .050f, .056f, .92f), new(.115f, .115f, .12f, 0), new(1, .018f, .9f, 0), new(.045f, .040f, .040f, .86f), .90f, 1.0f, 1.0f, .97f, "shore"),
         ["yohei"] = new(true, .99f, new(.040f, .046f, .062f, .90f), new(.10f, .10f, .10f, 0), new(1, .020f, 1, 0), new(.070f, .055f, .040f, .86f), .94f, 1.02f, .97f, 1.03f, "hat"),
         ["muneji"] = new(true, 1.10f, new(.034f, .036f, .042f, .88f), new(.075f, .070f, .062f, 0), new(1, .022f, 1, 0), new(.095f, .072f, .048f, .86f), 1.03f, .97f, 1.0f, 1.04f),
         // Tokowa: good cloth that is older than it looks, washed pale and mended so well that one has to look for it.
@@ -173,7 +175,7 @@ internal sealed partial class Likeness
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
     private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" or "fuki" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", _ => name };
     // The faces of the winter country come later than those of the village.
-    private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei"];
+    private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";
     private readonly Model _model;
     /// <summary>The bones and shapes of the near head.</summary>
@@ -202,7 +204,7 @@ internal sealed partial class Likeness
     private static readonly ShaderMaterial Eye = Files.Surface("folk_eyes").CreateMaterial(new PbrMaterial(Vector4.One, 0, .06f), Solid_);
     private static readonly ShaderMaterial Hair = Files.Surface("folk_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f) { Hair = new HairShading(Depth: .006f, Backlight: .22f) }, Solid_);
     // How old the hands are, from 0 to 1: spots, veins and blotches come with the years.
-    private static float Years(string name) => name switch { "chiyo" or "suzu" or "koyuki" or "yuki" or "nami" or "sango" or "umi" => .06f, "kichi" => .2f, "wife" or "haru" => .28f, "kuzuha" => .10f, "otama" => .3f, "jinbei" or "miller" or "roku" or "yasu" or "heita" or "sen" => .45f, "shino" => .5f, "sada" or "gonta" or "tadasuke" or "umeno" or "kume" or "denzo" or "kyubei" => .6f, _ => 1 };
+    private static float Years(string name) => name switch { "chiyo" or "suzu" or "koyuki" or "yuki" or "nami" or "sango" or "umi" => .06f, "kichi" => .2f, "wife" or "haru" => .28f, "kuzuha" => .10f, "otama" or "setsu" => .3f, "jinbei" or "miller" or "roku" or "yasu" or "heita" or "sen" => .45f, "shino" => .5f, "sada" or "gonta" or "tadasuke" or "umeno" or "kume" or "denzo" or "kyubei" => .6f, _ => 1 };
     private static readonly ShaderMaterial Palms = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.38f, .21f, .15f), ScatterDepth = .0030f }, Solid_);
     private static readonly PbrMaterial Lacquer = new(Vector4.One, 0, .28f);
     private static readonly PbrMaterial Tooth = new(new(.50f, .40f, .27f, 1), 0, .22f) { Scatter = new(.2f, .16f, .10f), ScatterDepth = .002f };
@@ -597,7 +599,7 @@ internal sealed partial class Likeness
         Show.Add("bath-row", c => { Under(c, 1.6f, -.9f); c.Scene.Batches.Add(new(pool, [new(Matrix4x4.CreateTranslation(0, .03f, 0), Vector4.One)])); for (int i = 0; i < 5; i++) Bath(c, bathers[i], (i - 2) * .75f - (i == 0 ? .3f : 0)); });
         foreach (string name in bathers) Show.Add("bath-" + name, c => { Under(c, 1, -.9f); c.Scene.Batches.Add(new(pool, [new(Matrix4x4.CreateTranslation(0, .03f, 0), Vector4.One)])); Bath(c, name, 0); });
         // The people of the coast at work.
-        foreach (var (name, does, sits) in new[] { ("isa", Work.Mends, true), ("genpachi", Work.Mends, true), ("nami", Work.Carves, true), ("haru", Work.Drums, false), ("heita", Work.Beats, false), ("sango", Work.Claps, false), ("tome", Work.Claps, true), ("isa", Work.Blows, false), ("ferryman", Work.Poles, false), ("umeno", Work.Sews, true), ("kume", Work.Sweeps, false), ("denzo", Work.Leans, false), ("kyubei", Work.Carves, true), ("muneji", Work.Beats, false), ("suga", Work.Rakes, false), ("masa", Work.Stirs, false), ("priest", Work.Sweeps, false) }) Show.Add($"{name}-{does.ToString().ToLowerInvariant()}", c => { Under(c, 1, sits ? -.58f : 0); People.Draw(c, new(name, default, new(0, 0, 1), does is Work.Mends or Work.Carves or Work.Poles or Work.Sews or Work.Sweeps or Work.Rakes or Work.Stirs ? null : c.Eye, sits, Barefoot: name is "suga" or "masa", Does: does, Years: name == "priest" ? 0 : does is Work.Sews or Work.Sweeps or Work.Leans || name == "kyubei" ? 1 : 0)); if (name == "isa" && does == Work.Blows) Works.Horn(c, People.Conch(name)); });
+        foreach (var (name, does, sits) in new[] { ("isa", Work.Mends, true), ("genpachi", Work.Mends, true), ("nami", Work.Carves, true), ("haru", Work.Drums, false), ("heita", Work.Beats, false), ("sango", Work.Claps, false), ("tome", Work.Claps, true), ("isa", Work.Blows, false), ("ferryman", Work.Poles, false), ("umeno", Work.Sews, true), ("kume", Work.Sweeps, false), ("denzo", Work.Leans, false), ("kyubei", Work.Carves, true), ("muneji", Work.Beats, false), ("suga", Work.Rakes, false), ("masa", Work.Stirs, false), ("priest", Work.Sweeps, false), ("fuki", Work.Pastes, true) }) Show.Add($"{name}-{does.ToString().ToLowerInvariant()}", c => { Under(c, 1, sits ? -.58f : 0); People.Draw(c, new(name, default, new(0, 0, 1), does is Work.Mends or Work.Carves or Work.Poles or Work.Sews or Work.Pastes or Work.Sweeps or Work.Rakes or Work.Stirs ? null : c.Eye, sits, Barefoot: name is "suga" or "masa", Does: does, Years: name == "priest" ? 0 : does is Work.Sews or Work.Sweeps or Work.Leans || name == "kyubei" ? 1 : 0)); if (name == "isa" && does == Work.Blows) Works.Horn(c, People.Conch(name)); });
         foreach (string name in (string[])["genzo", "muneji"]) Show.Add($"{name}-forges", c => { Under(c, 1, -.58f); People.Draw(c, new(name, default, new(0, 0, 1), null, true, Does: Work.Forges)); });
         Show.Add("shore-row", c => { Under(c, 1.7f, 0); (string, Work, float)[] all = [("heita", Work.Beats, -1.05f), ("sango", Work.Claps, -.45f), ("tome", Work.Claps, .02f), ("haru", Work.Drums, .62f), ("nami", Work.None, 1.25f), ("umi", Work.None, 1.62f)]; foreach (var (name, does, x) in all) People.Draw(c, new(name, new(x, 0, -.15f * Abs(x)), Vector3.Normalize(new(-x * .35f, 0, 1)), null, Does: does)); });
         // The bearer in the cedar, beside a trunk as thick as his.

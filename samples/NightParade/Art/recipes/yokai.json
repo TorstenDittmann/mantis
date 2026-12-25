@@ -22,6 +22,9 @@
       }
     },
     "yokai_drowned": { "source": "yokai/drowned.glsl" },
+    "yokai_silkscreen": { "source": "yokai/silkscreen.glsl" },
+    "yokai_cocoon": { "source": "yokai/cocoon.glsl" },
+    "yokai_silkhand": { "source": "yokai/silkhand.glsl" },
     "yokai_lantern": { "source": "yokai/lantern.glsl" },
     "yokai_flame": { "source": "yokai/flame.glsl", "lighting": "unlit" },
     "yokai_neck": { "source": "yokai/neck.glsl", "parameters": { "tone": [0.55, 0.352, 0.24, 1] } },
