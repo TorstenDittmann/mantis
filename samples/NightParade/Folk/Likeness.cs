@@ -196,9 +196,9 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "hayato" => "kanbei", "kyuzo" => "yasu", "jiro" => "heita", "mosuke" => "genpachi", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", _ => name };
     // The faces of the winter country come later than those of the village.
-    private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku"];
+    private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku", "hayato", "kyuzo", "jiro", "mosuke"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";
     private readonly Model _model;
     /// <summary>The bones and shapes of the near head.</summary>
@@ -229,7 +229,7 @@ internal sealed partial class Likeness
     private static readonly ShaderMaterial Eye = Files.Surface("folk_eyes").CreateMaterial(new PbrMaterial(Vector4.One, 0, .06f), Solid_);
     private static readonly ShaderMaterial Hair = Files.Surface("folk_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f) { Hair = new HairShading(Depth: .006f, Backlight: .22f) }, Solid_);
     // How old the hands are, from 0 to 1: spots, veins and blotches come with the years.
-    private static float Years(string name) => name switch { "chiyo" or "suzu" or "shoan" or "koyuki" or "yuki" or "nami" or "sango" or "umi" => .06f, "kichi" => .2f, "wife" or "haru" => .28f, "kuzuha" => .10f, "otama" or "setsu" => .3f, "jinbei" or "miller" or "roku" or "yasu" or "heita" or "eko" or "sen" => .45f, "shino" => .5f, "sada" or "gonta" or "tadasuke" or "umeno" or "kume" or "denzo" or "kyubei" or "donen" or "tenzo" => .6f, _ => 1 };
+    private static float Years(string name) => name switch { "chiyo" or "suzu" or "shoan" or "koyuki" or "yuki" or "nami" or "sango" or "umi" => .06f, "kichi" or "jiro" => .2f, "wife" or "haru" => .28f, "kuzuha" => .10f, "otama" or "setsu" => .3f, "jinbei" or "miller" or "roku" or "yasu" or "kyuzo" or "heita" or "eko" or "sen" => .45f, "shino" => .5f, "sada" or "gonta" or "tadasuke" or "umeno" or "kume" or "denzo" or "kyubei" or "donen" or "tenzo" or "hayato" or "mosuke" => .6f, _ => 1 };
     private static readonly ShaderMaterial Palms = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.38f, .21f, .15f), ScatterDepth = .0030f }, Solid_);
     private static readonly PbrMaterial Lacquer = new(Vector4.One, 0, .28f);
     private static readonly PbrMaterial Tooth = new(new(.50f, .40f, .27f, 1), 0, .22f) { Scatter = new(.2f, .16f, .10f), ScatterDepth = .002f };

@@ -172,6 +172,7 @@ internal static class People
     {
         if (!Has(soul.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time + game.Waits);
         var feet = canvas.Between(soul.Before, soul.Feet); float far = Vector3.Distance(feet, canvas.Eye); bool talks = game.VoiceTicks > 0 && far < 4 && _voice.Contains('“') && !game.Souls.Any(s => s != soul && s.Here && Vector3.Distance(s.Feet, canvas.Eye) < far);
-        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 ? canvas.Eye : null, false, talks ? _voice : null, canvas.Time - _voiceAt, Speed: Exact.Far(soul.Before, soul.Feet) * 60));
+        var (does, sits) = soul.Busy?.Invoke(game) ?? (Work.None, false); if (far < 4 && does != Work.Pastes) does = Work.None;
+        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 && (does == Work.None || talks) ? canvas.Eye : null, sits, talks ? _voice : null, canvas.Time - _voiceAt, Speed: Exact.Far(soul.Before, soul.Feet) * 60, Does: does));
     }
 }

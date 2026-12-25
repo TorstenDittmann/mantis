@@ -22,9 +22,9 @@ void surface(inout Surface s, SurfaceInput i) {
         // Round the eye the skin lies in folds.
         s.emissive = vec3(0.);
     } else if (kind < .37) {
-        float age = i.color.y, big = cloud(p * 3.1), pores = .5 * noise2(p * 60.) + .5 * noise2(p * 140.), long_ = noise2(vec2(p.x * 9., p.y * 46.));
-        c = mix(vec3(.50, .46, .37), vec3(.74, .70, .60), big) * (.72 + .3 * long_); c = mix(c, vec3(.20, .16, .10), smoothstep(.45, .95, age * .6 + big * .55) * .45);
-        c = mix(c, vec3(.050, .075, .030), smoothstep(.50, .74, noise2(p * 2.3 + age * 9.) + .22 * n.y) * .75); c *= mix(.80, 1., smoothstep(.22, .62, pores)); rough = .42 + .3 * pores; shade = .85;
+        float age = i.color.y, big = cloud(p * 3.1), pores = .5 * noise2(p * 60.) + .5 * noise2(p * 140.), long_ = noise2(vec2(p.x * 5., p.y * 21.));
+        c = mix(vec3(.55, .51, .42), vec3(.74, .70, .60), big) * (.86 + .13 * long_); c = mix(c, vec3(.20, .16, .10), smoothstep(.55, 1., age * .6 + big * .55) * .35);
+        c = mix(c, vec3(.050, .075, .030), smoothstep(.60, .80, noise2(p * 2.3 + age * 9.) + .16 * n.y) * .55); c *= mix(.88, 1., smoothstep(.22, .62, pores)); rough = .42 + .3 * pores; shade = .85;
     } else if (kind < .62) {
         c = mix(vec3(.030, .028, .026), vec3(.12, .10, .075), smoothstep(.5, 1., i.color.y)) * (.6 + .8 * noise2(vec2(p.x * 160., p.y * 5.))); rough = .45; s.translucency = c * .5;
     } else if (kind < .82) {
