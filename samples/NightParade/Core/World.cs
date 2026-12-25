@@ -72,7 +72,7 @@ public sealed partial class ProjectGame
 
     private void Wander()
     {
-        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; }
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         if (Since % 10 == 0)
@@ -143,7 +143,7 @@ public sealed partial class ProjectGame
     internal void Finish(Verdict verdict)
     {
         if (Running == null) return;
-        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant();
+        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
         Running.Clear(this); Running = null; _story = null; _check = Spot();
         if (Profile.Enabled) Save();
     }
@@ -162,7 +162,7 @@ public sealed partial class ProjectGame
         {
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
-            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
+            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Wake or Tale.Homecoming) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             case "show": at = default; break;
             // read:LEAF opens the scroll, with a few things in it.

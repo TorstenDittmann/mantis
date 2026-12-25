@@ -27,7 +27,7 @@ internal static class WakePicture
     {
         var heap = new Heap(canvas);
         if (canvas.Sees(Wake.Lantern, 3, 160)) Eighth(n, canvas, heap);
-        if (n.Guests.Length > 0 && canvas.Sees(Wake.On(0, 0), 10, 200)) Tables(w, n, canvas, heap);
+        if (n.Guests.Length > 0 && canvas.Sees(Wake.On(0, 0), 10, 200)) Name(w, heap);
         heap.Pour();
         if (n.Chiyo is { } c) Body(canvas, c, w); foreach (var g in n.Guests) Body(canvas, g, w);
     }
@@ -56,31 +56,11 @@ internal static class WakePicture
         canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .07f, 0), new Vector3(1, .55f, .22f) * .10f * strength * beat, 3.2f) with { Scatter = .2f });
     }
 
-    private static void Tables(ProjectGame w, Wake.Now n, Canvas canvas, Heap heap)
+    /// <summary>Homes builds the tables, see <see cref="Homes.Street"/>. Here is only the paper with the name that one has written, pasted over the word on the board.</summary>
+    private static void Name(ProjectGame w, Heap heap)
     {
-        var u = Wake.Along; Mesh top = Make("top", () => Wood(new(1.9f, .035f, .56f), .006f, "cedar", 3)), leg = Make("leg", () => Wood(new(.045f, .30f, .46f), .008f, "cedar", 9)), mat = Make("mat", () => Matter.Dress(Solid.RoundedBox(new(2.1f, .022f, 1.0f), .008f, 2).Mesh, Stuff("mat", .5f, .6f), 5));
-        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 3; i++)
-        {
-            float x = -3.3f + i * 2.15f, v = side * 1.95f; var foot = Wake.On(x, v); heap.Put(top, Set(foot + new Vector3(0, .325f, 0), u)); foreach (float k in (float[])[-.78f, .78f]) heap.Put(leg, Set(Wake.On(x + k, v, .15f) with { Y = foot.Y + .15f }, u));
-            heap.Put(mat, Set(Wake.On(x, side * 2.85f, .012f), u, .01f * i)); if (side < 0 && i == 0) heap.Put(mat, Set(Wake.On(x, -1.2f, .012f), u, .04f));
-            for (int k = 0; k < 4; k++)
-            {
-                float roll = (k * 37 + i * 61 + side * 17) % 10 / 10f; Vector3 P(float along, float over) { var p = Wake.On(x + along, v + over * side); return p with { Y = foot.Y + .343f }; }
-                heap.Put(Bowl(k % 2), Set(P(-.68f + k * .45f, .13f + .03f * roll), u)); if (roll < .75f) heap.Put(Cup, Set(P(-.54f + k * .45f, .08f - .22f * roll), u)); else heap.Put(Cup, Matrix4x4.CreateRotationZ(1.57f) * Set(P(-.54f + k * .45f, -.1f) + new Vector3(0, .027f, 0), u, roll * 9));
-                if (k == 1) heap.Put(Jug, Set(P(-.1f, -.14f), u));
-            }
-        }
-        // At the end of the street side: a box with a white cloth, the board, rice with the chopsticks standing in it, and a candle.
-        var end = Wake.On(6.1f, 0); heap.Put(Make("box", () => Wood(new(.62f, .52f, 1.5f), .01f, "hinoki", 2)), Set(end + new Vector3(0, .26f, 0), u)); heap.Put(Make("cloth", () => Matter.Dress(Solid.RoundedBox(new(.66f, .012f, 1.56f), .005f, 2).Mesh, Stuff("canvas", .2f, .3f, new(.78f, .77f, .73f, .9f)))), Set(end + new Vector3(0, .526f, 0), u));
-        Vector3 Q(float along, float over, float high) => Wake.On(6.1f + along, over) with { Y = end.Y + .532f + high };
-        heap.Put(Bowl(1), Set(Q(-.12f, -.25f, 0), u)); if (w.Fact("wake.rice") == "") { heap.Put(Make("rice", () => Matter.Dress(Solid.Sphere(.052f, 20, 12).Mesh, Stuff("lime", 0, 0, new(.86f, .85f, .80f, .8f)))), Matrix4x4.CreateScale(1, .8f, 1) * Matrix4x4.CreateTranslation(Q(-.12f, -.25f, .058f))); foreach (float k in (float[])[-.008f, .008f]) heap.Put(Make("stick", () => Matter.Dress(Solid.Cylinder(.0030f, .20f, 8).Mesh, Stuff("hinoki"))), Matrix4x4.CreateRotationX(k * 3) * Matrix4x4.CreateTranslation(Q(-.12f + k, -.25f, .17f))); }
-        heap.Put(Dish, Set(Q(-.05f, -.55f, 0), u)); Flame(canvas, Q(-.02f, -.55f, .05f), 1.1f);
-        if (w.Fact("wake.board") == "")
-        {
-            var stand = Set(Q(.10f, .45f, 0), u); heap.Put(Make("foot", () => Wood(new(.16f, .045f, .34f), .008f, "hinoki", 5)), Matrix4x4.CreateTranslation(0, .022f, 0) * stand); heap.Put(Make("board", () => Wood(new(.028f, .92f, .24f), .010f, "hinoki", 6, true)), Matrix4x4.CreateTranslation(0, .50f, 0) * stand);
-            string signs = Written.Person(Wake.Name(w)) is { Length: > 0 } own ? own : "狩人"; for (int i = 0; i < signs.Length; i++) { string sign = signs[i].ToString(); heap.Put(Make("sign" + sign, () => Solid.Text(sign, Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .17f, .0015f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .75f))), Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-.0150f, signs.Length == 1 ? .56f : .70f - i * .21f, 0) * stand); }
-        }
-        // Two sandals, because there was nobody to lay down.
-        foreach (float k in (float[])[-.055f, .055f]) heap.Put(Make("sandal", () => Matter.Dress(Solid.RoundedBox(new(.24f, .018f, .085f), .0085f, 3).Mesh, Stuff("straw", .6f, .8f))), Set(Q(-.62f, .30f + k, -.522f), u, k));
+        if (w.Fact("wake.board") != "" || Written.Person(Wake.Name(w)) is not { Length: > 0 } sign) return;
+        var at = Set(Wake.On(6.705f, 0, 1.18f), Wake.Along, .02f); heap.Put(Make("strip", () => Matter.Dress(Solid.RoundedBox(new(.0016f, .46f, .20f), .0005f, 1).Mesh, Stuff("washi", .1f, .2f, new(.95f, .90f, .78f, .9f)))), at);
+        heap.Put(Make("sign" + sign, () => Solid.Text(sign, Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .17f, .0008f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f))), Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-.0022f, 0, 0) * at);
     }
 }
