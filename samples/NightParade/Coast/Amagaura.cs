@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using MantisProject.Homes;
 using static MantisProject.Exact;
@@ -48,19 +49,21 @@ internal static class Amagaura
     private static readonly House Roofed = Shed.Made(Low), Dry = new("coast-dry", (m, fine, _) => Boat.Build(m, fine, 0, false), 3.6f) { Plain = 15, Within = Shades.Rooms };
 
     /// <summary>From how far one sees the village. Whoever comes nearer has it made for him then, and sees it when all of it is there.</summary>
-    private const float Reach = 420, Late = 90;
+    private const float Used = 5.2f, Reach = 420, Late = 90;
     public static bool Stands { get; private set; }
 
-    public static void Draw(Canvas canvas, float hour)
+    public static void Draw(Canvas canvas, ProjectGame game)
     {
-        float t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside());
+        float hour = game.Hour, t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside() && !Neighbours.Stake.Beside() && !Neighbours.Mat.Beside());
         Strand.Draw(canvas); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
+        // Whoever sits by these lamps does not see as far into the dark as somebody who has stood in it for an hour.
+        if (canvas.Scene.HdrExposure is > Used and var stops) { float dusk = MathF.Max(Easing.Smooth((hour - 17.6f) / .5f), Easing.Smooth((5.6f - hour) / .5f)), near = 1 - Easing.Smooth((away - 45) / 60); canvas.Scene.HdrExposure = float.Lerp(stops, Used, .85f * dusk * near); }
         // The water lies so still that it shows the hills on the other shore.
         if (Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 40) canvas.Scene.LiveReflections.Add(Mirror);
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, t, hour); Isa.Draw(canvas, hour);
+        Beach(canvas, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game);
     }
 
     private static void Beach(Canvas canvas, float t, float hour)

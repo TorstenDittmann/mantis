@@ -152,6 +152,9 @@ internal static class Works
 
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
+    /// <summary>The drum while nobody stands behind it. At is where a drummer would stand, and +Z where they would look.</summary>
+    internal static void Alone(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Drum.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
+
     /// <summary>Draw what belongs to the work, in the hands and before whoever does it. A conch belongs to a house, so whoever has one draws it at <see cref="People.Conch"/>.</summary>
     public static void Draw(Canvas canvas, Work does, in Matrix4x4 left, in Matrix4x4 right, in Matrix4x4 body)
     {

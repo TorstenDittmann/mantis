@@ -231,7 +231,7 @@ public partial class GpuHost
     }
 
     // Features that every program with their code tests at run time, so it also draws without them.
-    private const UnusedFeatures Tested = UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
+    private const UnusedFeatures Tested = UnusedFeatures.CloudShadows | UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
         | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections;
 
     // Specialized only finds a richer program that came first. When a loading screen prepares a plain title before the
