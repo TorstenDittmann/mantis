@@ -31,10 +31,11 @@ public sealed partial class ProjectGame
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
+        ("hunt:roads@6.4", true, [30, 300]),
     ];
 
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
-    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("place:amagaura@15", false, [20]), ("coldfire:truth@21", false, [20]), ("place:yunomori@17.4", false, [20]), ("at:-1146,-309,250@8", false, [20]), ("at:-268,598,146@20", false, [20]), ("at:-262.8,582.5,20@20", false, [20]), ("at:-265.2,576.4,20@13", false, [20])];
+    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("hunt:roads:forty@8", true, [700]), ("hunt:roads:marsh@17.6", true, [20]), ("place:amagaura@15", false, [20]), ("coldfire:truth@21", false, [20]), ("place:yunomori@17.4", false, [20]), ("at:-1146,-309,250@8", false, [20]), ("at:-268,598,146@20", false, [20]), ("at:-262.8,582.5,20@20", false, [20]), ("at:-265.2,576.4,20@13", false, [20])];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
     private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
@@ -108,7 +109,7 @@ public sealed partial class ProjectGame
             {
                 var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
                 foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return view.Draw(aspect, 1, scout.Tick / 60f); }
-                if (stage == Firsts[0].Stage) { var scene = view.Draw(aspect, 1, scout.Tick / 60f); Ready.Show(scene, scout.Hunter.Eyes); yield return scene; foreach (var g in Hunts()) { view.Turn(g); yield return view.Draw(aspect, 1, g.Tick / 60f); } view.Turn(scout); }
+                if (stage == Firsts[0].Stage) { foreach (var g in Hunts()) { view.Turn(g); var scene = view.Draw(aspect, 1, g.Tick / 60f); /* At night with a lamp, whose programs also draw a clear dawn. */ if (g.Chapter == Chapter.Clearing) Ready.Show(scene, g.Hunter.Eyes); yield return scene; } view.Turn(scout); }
                 if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
             }
         }

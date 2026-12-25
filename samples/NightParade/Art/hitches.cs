@@ -10,7 +10,14 @@ using MantisProject;
 int from = args.Length > 0 ? int.Parse(args[0]) : 0, to = args.Length > 1 ? int.Parse(args[1]) : 7200, every = args.Length > 3 ? int.Parse(args[3]) : 3; double least = args.Length > 2 ? double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 25;
 var clock = Stopwatch.StartNew(); if (Environment.GetEnvironmentVariable("COLD") == null) { var first = new ProjectGame(); first.Reset(); double longest = 0, was = 0; int steps = 0; foreach (float _ in first.Loading()) { double now = clock.Elapsed.TotalSeconds; longest = Math.Max(longest, now - was); was = now; steps++; } Console.WriteLine($"loaded in {clock.Elapsed.TotalSeconds:F1} s, {steps} steps, the longest {longest:F1} s, {GC.GetTotalMemory(true) >> 20} MB"); }
 Weight.Took = []; var all = new List<double>(); var pieces = new Dictionary<string, double>(); double lost = 0; int stops = 0;
-Pilot.Record(to, further: args.Length <= 4, watch: (g, _) =>
+// With a stage it plays from there, and the loading bar has still been there first.
+void Play(Action<ProjectGame, Mantis.Game.PlayerCommand> watch)
+{
+    if (args.Length <= 4) { Pilot.Record(to, further: true, watch: watch); return; }
+    var game = new ProjectGame { Staged = args[4] }; game.Reset(); var hands = new Pilot(game, 11, .8f);
+    while (game.Tick < to) { var c = game.Tick == 29 ? new Mantis.Game.PlayerCommand(Held: Mantis.Game.PlayerButtons.Jump, Pressed: Mantis.Game.PlayerButtons.Jump) : game.Tick < 32 ? default : hands.Think(); game.StepCommand(c); watch(game, c); }
+}
+Play((g, _) =>
 {
     if (g.Tick < from || g.Tick % every != 0) return;
     var gc = GC.GetTotalPauseDuration(); long at = Stopwatch.GetTimestamp(); g.DrawFrame(true, 16 / 9f, 0); double took = Stopwatch.GetElapsedTime(at).TotalMilliseconds, paused = (GC.GetTotalPauseDuration() - gc).TotalMilliseconds; all.Add(took);
