@@ -190,6 +190,11 @@ internal sealed class AgentTools(string workspace)
                 Choices: ["embedded", "packs"]),
             ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")
         }),
+        ["export_phone"] = new("Build the game as an app for a phone or tablet. Android gives an .apk to install and an .aab for Google Play, and needs the .NET android workload, the Android SDK and a JDK. iOS gives an .app, and needs a Mac with Xcode and the ios workload. Signing keys come from the environment of this server. The result says signed debug or none without them.", new()
+        {
+            ["platform"] = new("string", "The system to build for.", true, Choices: ["android", "ios"]),
+            ["target"] = new("string", "android-arm64 (default), android-x64 or both with a comma. For ios one of ios-arm64 (default), iossimulator-arm64 and iossimulator-x64.")
+        }),
         ["live"] = new("Build the watch-only live page into artifacts/agent/live for a static host. Returns its revision and the files that changed and were removed since the last call, so only those need to be uploaded.", new()
         {
             ["update"] = new("boolean", "When only game code changed, write artifacts/agent/live-update.json for the open page to swap in and leave the page's files alone. The update field of the result is null when a full build was needed."),
@@ -207,7 +212,7 @@ internal sealed class AgentTools(string workspace)
         ["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
         {
             ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
-                Choices: ["universal", "web", "desktop"]),
+                Choices: ["universal", "web", "desktop", "phone"]),
             ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs."),
             ["rebuild"] = new("boolean", "Replace generated files under Assets/Prepared that no longer match their receipt, for example after a merge.")
         })
@@ -394,6 +399,11 @@ internal sealed class AgentTools(string workspace)
                 Option("target");
                 Option("assets");
                 if (args["archive"]?.GetValue<bool>() == true) command.Add("--archive");
+                break;
+            case "export_phone":
+                string platform = args["platform"]!.GetValue<string>();
+                command = ["export", platform, "--out", Artifact(platform, id)];
+                Option("target");
                 break;
             case "live":
                 command = ["live", "--out", CheckedPath("artifacts", "agent", "live")];

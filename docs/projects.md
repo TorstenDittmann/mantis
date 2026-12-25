@@ -101,7 +101,11 @@ Without that switch, a command still skips the build when no input or output cha
 mantis export desktop --out artifacts/desktop
 mantis export desktop --out artifacts/release --target all --archive
 mantis export web --out artifacts/site
+mantis export android --out artifacts/android
+mantis export ios --out artifacts/ios
 ```
+
+The [phone guide](phones.md) covers the last two.
 
 Without `--target`, a desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), the wgpu-native library and the required notices. With `--target`, one machine exports every listed runtime: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64` and `osx`, a universal macOS app for both architectures. `all` exports Windows x64, both Linux targets and all three macOS variants. Each target gets a folder with the matching wgpu-native library, the game's native libraries and its asset packs, and `--archive` adds a `.zip` or `.tar.gz` that keeps executable permissions. macOS targets are `.app` bundles with `Info.plist`, an icon and an ad-hoc signature. The target `xbox-pc` prepares a game for the [Xbox app on PC](shipping.md#xbox-app-on-pc). The [shipping guide](shipping.md) covers names, versions, icons, store SDKs, code signing and notarisation.
 

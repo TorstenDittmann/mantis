@@ -134,15 +134,25 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// </summary>
     public virtual bool Fullscreen => false;
     /// <summary>
-    /// Whether the player wants highlights brighter than white on a screen that shows HDR. The hosts follow each change
-    /// between frames, and before the first one what the window or the page was opened with stays. See docs/hdr.md.
+    /// Whether the player wants highlights brighter than white on a screen that shows HDR. The desktop and browser hosts follow each
+    /// change between frames, and before the first one what the window or the page was opened with stays. See docs/hdr.md.
     /// </summary>
     public virtual bool HdrOutput => false;
     /// <summary>
-    /// Whether the player wants the edges in the finished picture smoothed with one small pass. The hosts follow each change
+    /// Whether the player wants the edges in the finished picture smoothed with one small pass. The same hosts follow each change
     /// as with <see cref="HdrOutput"/>. A scene with temporal anti-aliasing skips it. See docs/edge-smoothing.md.
     /// </summary>
     public virtual bool SmoothEdges => false;
+    /// <summary>
+    /// Whether <see cref="PlayerButtons.Pause"/> would stop play now. A phone then presses it when the player leaves the
+    /// app, so they come back to the menu. Return false while the menu is already open.
+    /// </summary>
+    public virtual bool CanPause => false;
+    /// <summary>
+    /// The buttons a phone shows, the most used one first. The stick, looking around and pausing are there without them.
+    /// Return the list of what works now to change them during play, such as another set in a vehicle.
+    /// </summary>
+    public virtual IReadOnlyList<TouchButton> TouchButtons => TouchButton.Default;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>
