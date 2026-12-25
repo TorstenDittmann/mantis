@@ -200,7 +200,7 @@ internal sealed class Parting : Hunt
 
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
     {
-        var n = Of(w); var h = w.Hunter; if (n.Pick < 0) n.Pick = (int)(random.Value() * 4.999f);
+        var n = Of(w); var h = w.Hunter; if (n.Pick < 0) n.Pick = Environment.GetEnvironmentVariable("NIGHT_PICK") is { Length: 1 } own ? own[0] - (char)48 : (int)(random.Value() * 4.999f);
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
         PlayerCommand Go(Vector3 to, float until) { if (Far(to, h.Feet) < until) { n.Stuck = 0; return Look(to + new Vector3(0, 1.2f, 0), default); } n.Stuck = Far(n.Was, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Was = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 40 : -40; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .2f }, new(MoveX: side, MoveY: 1)); }
         // Zero and one go with a man, two and three send the dog with the other one first, and four stays where it is.
