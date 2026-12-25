@@ -165,11 +165,13 @@ internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.
     private float _shown; private int _beat, _since = 999; private bool _good; private float Turn_ => _beat / (every * 60);
     /// <summary>From 0 to 1 through one call. The right moment is around .75.</summary>
     public float Phase => Turn_;
-    private bool Now => Turn_ is > .62f and < .92f;
+    private bool Now => Turn_ is > .62f and < .92f; private int _still;
+    /// <summary>Everybody stands still with the rope in his hands, and nobody calls. What is up stays up.</summary>
+    public void Hush(int ticks) => (_still, _beat, _good) = (ticks, 0, false);
     public override void Tick(World world, in PlayerCommand command)
     {
-        Turn(world, command); _since++; if (++_beat >= every * 60) { _beat = 0; if (!_good && Share > 0) Share = MathF.Max(0, Share - .25f / pulls); _good = false; } if (_beat == (int)(every * 60 * .62f)) world.Say("heave", at, Vector3.UnitY, 1, "men");
-        if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _since > 20) { _since = 0; if (Now && !_good) { _good = true; Share = MathF.Min(1, Share + 1f / pulls); world.Say("haul", at, Vector3.UnitY, Share, "hero"); } else { Share = MathF.Max(0, Share - .6f / pulls); world.Say("slip", at, -Vector3.UnitY, .6f, "hero"); } }
+        Turn(world, command); _since++; if (_still > 0) _still--; else if (++_beat >= every * 60) { _beat = 0; if (!_good && Share > 0) Share = MathF.Max(0, Share - .25f / pulls); _good = false; } if (_beat == (int)(every * 60 * .62f)) world.Say("heave", at, Vector3.UnitY, 1, "men");
+        if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _since > 20 && _still == 0) { _since = 0; if (Now && !_good) { _good = true; Share = MathF.Min(1, Share + 1f / pulls); world.Say("haul", at, Vector3.UnitY, Share, "hero"); } else { Share = MathF.Max(0, Share - .6f / pulls); world.Say("slip", at, -Vector3.UnitY, .6f, "hero"); } }
         _shown += (Share - _shown) * .09f; done?.Invoke(world, _shown); if (Share >= 1 && _shown > .985f) { done?.Invoke(world, 1); world.Be(new Walk()); }
         if (rig != null) Hands(world, rig);
     }
@@ -214,6 +216,6 @@ internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.
     }
     public override void End(World world) { if (rig == null) return; rig.Hands = null; foreach (var man in Crew(world)) man.Lean = default; world.Hero.Roll = 0; if (_stand is { } eye) world.Hero.Eye = eye; }
     public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
-    public override IEnumerable<(string, string)> Prompts(World world) => [("interact", Now ? $"{text}: now!" : $"{text}, with the call")];
+    public override IEnumerable<(string, string)> Prompts(World world) => _still > 0 ? [] : [("interact", Now ? $"{text}: now!" : $"{text}, with the call")];
     public override PlayerCommand Guide(World world) => (rig == null ? Walk.Toward(world, at) : Walk.Look(world, Math.Atan2(at.X - world.Hero.Eye.X, world.Hero.Eye.Z - at.Z), Low + .40 * Share)) with { Pressed = Turn_ > .72f && !_good && _since > 30 ? PlayerButtons.Interact : 0 };
 }
