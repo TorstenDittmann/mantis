@@ -38,6 +38,7 @@ internal static class Campfire
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var hole = Ground.On(Valley.Cave); if (Vector3.Distance(canvas.Eye, hole) < 160) foreach (var r in Roof) canvas.Scene.Batches.Add(new(r.Shape, [new(Matrix4x4.CreateRotationZ(r.Lean) * Matrix4x4.CreateRotationY(r.Turn) * Matrix4x4.CreateTranslation(hole + r.At), Vector4.One)]));
+        Litter.Older(canvas);
         var at = Ground.On(ProjectGame.Embers, .02f); if (Vector3.Distance(canvas.Eye, at) > 90) return; bool kicked = game.Ape.Dark || game.Ape.Turned;
         canvas.Scene.Batches.Add(new(Bed, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]));
         for (int i = 0; i < 9; i++)
