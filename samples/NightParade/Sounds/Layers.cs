@@ -182,8 +182,6 @@ internal static class Layers
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
         On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });
         // It walks on the hour of the night when nothing else walks. One must be able to count its steps.
-        // Beans in a basket, one wash of the hands. Until they are recorded it is many acorns at once.
-        On("beans", new Layer("acorn", .75f, 3.5f, 32) { Pitch = 1.7f, Vary = .15f, Clear = true }, new Layer("acorn", .6f, 3.5f, 32) { Pitch = 2.1f, Vary = .15f, After = .07f }, new Layer("acorn", .65f, 3.5f, 32) { Pitch = 1.5f, Vary = .15f, After = .15f }, new Layer("acorn", .5f, 3.5f, 32) { Pitch = 1.9f, Vary = .15f, After = .22f }, new Layer("rub", .5f, 2.5f, 22) { Pitch = 1.4f });
         On("geta", new Layer("geta", .95f, 4, 46) { Vary = .035f, Priority = 3, Dull = 3600 }); On("walker-gasp", new Layer("walker_gasp", .8f, 3, 40) { Priority = 3 });
     }
 }

@@ -45,39 +45,82 @@ internal sealed class KappaShape
         scene.Batches.Add(new(KappaLook.Water, [new(new Matrix4x4(x.X, x.Y, x.Z, 0, up.X, up.Y, up.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), new(j.Full, Math.Min(1, j.Tremble), own * 7, 0))]));
     }
 
-    // What runs over the rim: drops that fall one behind the other, drawn as one string while they are close.
-    private readonly List<Drop> _drops = []; private uint _dice = 1;
-    private sealed class Drop { public Vector3 At, Was, Go, Side; public float Size; public int String, Age, Bead; public bool Lies, Heavy; }
-    private int _string, _bead; private readonly List<(Vector3 At, float Wet)> _patches = [];
+    // What runs over the rim: beads that fall one behind the other, drawn as one string while they are close, and single drops.
+    private readonly List<Drop> _drops = []; private readonly List<Thread_> _threads = []; private uint _dice = 1;
+    private sealed class Drop { public Vector3 At, Was, Go, Side; public float Size; public int Age, Bead, Lay = -1; public bool Lies, Heavy, Torn; }
+    /// <summary>One string from its first bead to its last. A bead that has torn off or lies on the ground stays in it, without any width, until nothing of its piece is left.
+    /// So each ring of the skin belongs to the same bead as long as it lives, and nothing slides when a bead comes or goes.</summary>
+    private sealed class Thread_ { public readonly List<Drop> Line = []; public int From, Piece; public bool Runs = true; public readonly Dictionary<int, SkinPose> Pieces = []; }
+    private int _bead; private readonly List<(Vector3 At, float Wet)> _patches = [];
+    // How many beads lie between two rings, and how many of them one piece of the skin covers. Two pieces share the ring between them.
+    private const float Step = .6f; private const int Piece = KappaLook.Rings - 1;
     private float Any() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
+    private static float Tears(Drop d) => 13 + 7 * Noise.Dice(d.Bead / 5, 3, 9);
     /// <param name="floor">How high the ground is.</param>
     public void Pour(in KappaJoints before, in KappaJoints now, Func<Vector3, float> floor)
     {
-        foreach (var d in _drops) { d.Was = d.At; d.Age++; if (d.Lies) continue; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; float h = floor(d.At); if (d.At.Y < h + .004f) { d.At = d.At with { Y = h + .003f }; d.Lies = true; d.Age = 0; if (d.String >= 0 || d.Heavy) { if (_patches.Count == 0 || Vector3.Distance(_patches[^1].At, d.At) > .16f) { if (_patches.Count > 11) _patches.RemoveAt(0); _patches.Add((d.At, 0)); } _patches[^1] = (_patches[^1].At, Math.Min(1, _patches[^1].Wet + d.Size * 1.1f)); } if (d.Size > .004f) for (int i = 0; i < 5; i++) { float turn = Any() * Tau, fast = .35f + .75f * Any(); _splash.Add(new() { At = d.At, Was = d.At, Go = new(Sin(turn) * fast, .6f + Any() * 1.5f, Cos(turn) * fast), Size = .0014f + Any() * Any() * .0045f, String = -1 }); } } }
-        // Below the knee the string has torn: what was next to each other gathers in single drops that wobble down on their own.
-        foreach (var d in _drops) if (d.String >= 0 && !d.Lies && d.Age > 13 + 7 * Noise.Dice(d.Bead / 5, 3, 9)) { d.String = -1; if (d.Bead % 5 == 3) { d.Heavy = true; d.Size *= .42f + .34f * Any(); d.Go += new Vector3(Any() - .5f, (Any() - .5f) * .5f, Any() - .5f) * .22f; } else if (Any() < .14f) { d.Size *= .16f; d.Go += new Vector3(Any() - .5f, Any() * .4f, Any() - .5f) * .5f; } else { d.Lies = true; d.Age = 99; } }
-        _drops.AddRange(_splash); _splash.Clear(); _drops.RemoveAll(d => d.Lies && d.Age > (d.String < 0 ? 1 : 3)); if (now.Spill <= .0004f) { _string++; return; }
+        void Fall(Drop d, bool wets)
+        {
+            d.Was = d.At; d.Age++; if (d.Lies) { d.Lay++; return; } d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; float h = floor(d.At); if (d.At.Y >= h + .004f) return; d.At = d.At with { Y = h + .003f }; d.Lies = true; d.Lay = 0; if (d.Torn) return;
+            if (wets) { if (_patches.Count == 0 || Vector3.Distance(_patches[^1].At, d.At) > .16f) { if (_patches.Count > 11) _patches.RemoveAt(0); _patches.Add((d.At, 0)); } _patches[^1] = (_patches[^1].At, Math.Min(1, _patches[^1].Wet + d.Size * 1.1f)); }
+            if (d.Size > .004f) for (int i = 0; i < 5; i++) { float turn = Any() * Tau, fast = .35f + .75f * Any(); _splash.Add(new() { At = d.At, Was = d.At, Go = new(Sin(turn) * fast, .6f + Any() * 1.5f, Cos(turn) * fast), Size = .0014f + Any() * Any() * .0045f }); }
+        }
+        foreach (var d in _drops) Fall(d, d.Heavy);
+        foreach (var thread in _threads) foreach (var d in thread.Line)
+        {
+            Fall(d, true); if (d.Torn || d.Lies || d.Age <= Tears(d)) continue; d.Torn = true;
+            // Below the knee the string has torn: what was next to each other gathers in single drops that wobble down on their own.
+            if (d.Bead % 5 == 3) _splash.Add(new() { At = d.At, Was = d.Was, Bead = d.Bead, Heavy = true, Size = d.Size * (.42f + .34f * Any()), Go = d.Go + new Vector3(Any() - .5f, (Any() - .5f) * .5f, Any() - .5f) * .22f });
+            else if (Any() < .14f) _splash.Add(new() { At = d.At, Was = d.Was, Bead = d.Bead, Size = d.Size * .16f, Go = d.Go + new Vector3(Any() - .5f, Any() * .4f, Any() - .5f) * .5f });
+        }
+        foreach (var d in _splash) Let(d); _splash.Clear(); if (_drops.TrueForAll(d => d.Lies)) _drops.Clear();
+        foreach (var thread in _threads)
+        {
+            // A piece goes when none of its beads shows any more. The two beads before the next piece stay, since its first ring asks where they are.
+            while ((int)MathF.Ceiling((thread.Piece + 1) * Piece * Step) - thread.From is var many && thread.Line.Count > many + 1 && thread.Line.Take(many + 1).All(Gone)) { thread.Piece++; thread.Line.RemoveRange(0, many - 2); thread.From += many - 2; }
+        }
+        _threads.RemoveAll(t => !t.Runs && t.Line.All(Gone)); if (now.Spill <= .0004f) { if (_threads.Count > 0) _threads[^1].Runs = false; return; }
+        if (_threads.Count == 0 || !_threads[^1].Runs) _threads.Add(new());
         var pace = now.Lip - before.Lip; var out_ = now.Lip - now.Skull; out_.Y = 0; if (out_.LengthSquared() > 1e-6f) out_ = Vector3.Normalize(out_); float size = .003f + .0165f * Sqrt(Math.Min(1, now.Spill / .02f));
-        for (int i = 1; i >= 0; i--) { var go = pace * 24 + out_ * (.10f + .30f * size / .0165f) + new Vector3(Any() - .5f, 0, Any() - .5f) * .004f; _drops.Add(new() { At = now.Lip + go * (i * .5f / 60), Was = now.Lip - pace * (1 - i * .5f), Go = go - new Vector3(0, i * .5f * 9.81f / 60, 0), Side = new(-out_.Z, 0, out_.X), Size = size, String = _string, Bead = _bead++ }); }
-        if (Any() < .5f) _drops.Add(new() { At = now.Lip, Was = now.Lip, Go = pace * 20 + out_ * .3f + new Vector3(Any() - .5f, Any() * .5f, Any() - .5f) * .7f, Size = .002f + .003f * Any(), String = -1 });
+        for (int i = 1; i >= 0; i--) { var go = pace * 24 + out_ * (.10f + .30f * size / .0165f) + new Vector3(Any() - .5f, 0, Any() - .5f) * .004f; _threads[^1].Line.Add(new() { At = now.Lip + go * (i * .5f / 60), Was = now.Lip - pace, Go = go - new Vector3(0, i * .5f * 9.81f / 60, 0), Side = new(-out_.Z, 0, out_.X), Size = size, Bead = _bead++ }); }
+        if (Any() < .5f) Let(new() { At = now.Lip, Was = now.Lip, Go = pace * 20 + out_ * .3f + new Vector3(Any() - .5f, Any() * .5f, Any() - .5f) * .7f, Size = .002f + .003f * Any() });
     }
+    // A new drop takes the place of one that has reached the ground, so that all others keep theirs.
+    private void Let(Drop d) { int free = _drops.FindIndex(o => o.Lies && o.Lay > 0); if (free < 0) _drops.Add(d); else _drops[free] = d; }
+    private static bool Gone(Drop d) => d.Torn || d.Lay > 3;
     private readonly List<Drop> _splash = [];
-    private static float Wobble(Drop d) => Sin(d.Age * .9f + d.Bead);
+    private static float Wobble(Drop d, float blend) => Sin((d.Age + blend) * .9f + d.Bead);
     private void Falling(Scene scene, float blend)
     {
-        if (_patches.Count > 0) scene.Batches.Add(new(KappaLook.Patch, [.. _patches.Select(p => new Instance(Matrix4x4.CreateScale(.34f, 1, .34f) * Matrix4x4.CreateTranslation(p.At + new Vector3(0, .002f, 0)), new(0, 1, .25f + .6f * p.Wet, 0)))]));
-        if (_drops.Count == 0) return; Vector3 At(Drop d) => Vector3.Lerp(d.Was, d.At, blend); var balls = _drops.Where(d => d.String < 0 && !d.Lies).Select(d => new Instance(Matrix4x4.CreateScale(d.Size * (1 - .16f * Wobble(d)), d.Size * (1.10f + .30f * Wobble(d)), d.Size * (1 - .16f * Wobble(d))) * Matrix4x4.CreateTranslation(At(d)), Vector4.Zero)).ToArray(); if (balls.Length > 0) scene.Batches.Add(new(KappaLook.Bead, balls));
-        // Each string is one long skin over its drops. It gets thinner the faster it falls, and it leaves the rim as a sheet.
-        int used = 0; foreach (var string_ in _drops.Where(d => d.String >= 0).GroupBy(d => d.String))
+        if (_patches.Count > 0) scene.Batches.Add(new(KappaLook.Patch, [.. _patches.Select(p => new Instance(Matrix4x4.CreateScale(.34f, 1, .34f) * Matrix4x4.CreateTranslation(p.At + new Vector3(0, .002f, 0)), new(0, 1, .25f + .6f * p.Wet, 0)))]) { Passes = RenderPass.Transparent });
+        Vector3 At(Drop d) => Vector3.Lerp(d.Was, d.At, blend); var balls = _drops.Select(d => new Instance(Matrix4x4.CreateScale((d.Lies ? 1e-5f : d.Size) * new Vector3(1 - .16f * Wobble(d, blend), 1.10f + .30f * Wobble(d, blend), 1 - .16f * Wobble(d, blend))) * Matrix4x4.CreateTranslation(At(d)), Vector4.Zero)).ToArray(); if (balls.Length > 0) scene.Batches.Add(new(KappaLook.Bead, balls) { Passes = RenderPass.Transparent });
+        // Each string is one long skin over its beads. It gets thinner the faster it falls, and it leaves the rim as a sheet.
+        foreach (var thread in _threads)
         {
-            var line = string_.ToArray(); if (line.Length < 3) continue; if (_streams.Count == used) _streams.Add(KappaLook.Stream.CreatePose(SkinningMode.Gpu)); int n = KappaLook.Rings; var at = new Vector3[n]; var turn = new Quaternion[n]; var wide = new Vector2[n];
-            for (int i = 0; i < n; i++) { float t = i / (n - 1f) * (line.Length - 1), age = blend; int k = Math.Min((int)t, line.Length - 2); var (p, q) = (line[k], line[k + 1]); t -= k; at[i] = Vector3.Lerp(At(p), At(q), t); float fast = Vector3.Lerp(p.Go, q.Go, t).Length(), g = float.Lerp(p.Size, q.Size, t) / Sqrt(1 + .55f * fast) * Math.Min(1, Math.Min(i, n - 1 - i) / 2f + .05f); age += float.Lerp(p.Age, q.Age, t); // Falling water cannot stay a rod. It swells and narrows, and in the end it is a row of drops.
-                float beat = Sin((p.Bead + t) * .52f) * .75f + .25f * Sin((p.Bead + t) * .23f + 2), torn = Math.Clamp(age * .062f - .25f, 0, 1.35f); g *= Math.Max(.03f, 1 + torn * (beat > 0 ? .75f * beat : 1.0f * beat)); float broad = 1 + 2.2f * Exp(-age * .20f); wide[i] = new(g * broad, g / broad); }
-            for (int i = 0; i < n; i++) { var y = at[Math.Min(n - 1, i + 1)] - at[Math.Max(0, i - 1)]; y = y.LengthSquared() < 1e-10f ? -Vector3.UnitY : Vector3.Normalize(y); turn[i] = Frame(default, y, line[Math.Min(line.Length - 1, i * line.Length / n)].Side).Turn; _rings[i] = new($"w{i}", -1, at[i], turn[i], new(wide[i].X, Math.Max(.05f, Vector3.Distance(at[i], at[Math.Min(n - 1, i + 1)]) / KappaLook.Gap), wide[i].Y)); }
-            _streams[used].SetLocal(_rings); _streams[used].AddTo(scene, Matrix4x4.Identity, new(.34f, 0, 0, 0)); if (++used == 4) break;
+            var line = thread.Line; if (line.Count < 2) continue; float first = thread.From, end = thread.From + line.Count - 1, head = end - (line[^1].Age == 0 ? 2 * (1 - blend) : 0);
+            (Drop P, Drop Q, float T) Bead(float u) { u = Math.Clamp(u, first, end) - first; int k = Math.Min((int)u, line.Count - 2); return (line[k], line[k + 1], u - k); }
+            Vector3 On(int ring) { var (p, q, t) = Bead(ring * Step); return Vector3.Lerp(At(p), At(q), t); }
+            // How much of a bead still belongs to the string: it thins out before it tears off, and after it has reached the ground.
+            float Left(Drop d) => Math.Clamp((Tears(d) - d.Age - blend + 1) / 3, 0, 1) * (d.Lies ? Math.Clamp(1 - (d.Lay + blend) / 3, 0, 1) : 1);
+            int from = thread.Piece, to = (int)(end / (Piece * Step));
+            foreach (int old in thread.Pieces.Keys.Where(k => k < from).ToArray()) { _spare.Push(thread.Pieces[old]); thread.Pieces.Remove(old); }
+            for (int piece = from; piece <= to; piece++)
+            {
+                if (!thread.Pieces.TryGetValue(piece, out var pose)) thread.Pieces[piece] = pose = _spare.Count > 0 ? _spare.Pop() : KappaLook.Stream.CreatePose(SkinningMode.Gpu); bool seen = false;
+                for (int i = 0; i < KappaLook.Rings; i++)
+                {
+                    int ring = piece * Piece + i; float u = ring * Step; var (p, q, t) = Bead(u); var at = On(ring); var next = On(ring + 1); float age = float.Lerp(p.Age, q.Age, t) + blend, fast = (Vector3.Lerp(p.Go, q.Go, t) + new Vector3(0, 9.81f / 60 * (1 - blend), 0)).Length();
+                    float g = float.Lerp(p.Size, q.Size, t) / Sqrt(1 + .55f * fast) * Math.Clamp(head - u, 0, 1) * Math.Clamp(u + .2f, 0, 1) * float.Lerp(Left(p), Left(q), t);
+                    // Falling water cannot stay a rod. It swells and narrows, and in the end it is a row of drops.
+                    float bead = float.Lerp(p.Bead, q.Bead, t), beat = Sin(bead * .52f) * .75f + .25f * Sin(bead * .23f + 2), torn = Math.Clamp(age * .062f - .25f, 0, 1.35f); g *= Math.Max(.03f, 1 + torn * (beat > 0 ? .75f * beat : 1.0f * beat)); float broad = 1 + 2.2f * Exp(-age * .20f); seen |= g > 1e-4f;
+                    var up = next - On(ring - 1) + new Vector3(0, .002f, 0); up = up.LengthSquared() < 1e-10f ? Vector3.UnitY : Vector3.Normalize(up);
+                    _rings[i] = new($"w{i}", -1, at, Frame(default, up, Vector3.Lerp(p.Side, q.Side, t)).Turn, new(Math.Max(1e-5f, g * broad), Math.Max(.05f, Vector3.Distance(at, next) / KappaLook.Gap), Math.Max(1e-5f, g / broad)));
+                }
+                if (seen) { pose.SetLocal(_rings); pose.AddTo(scene, Matrix4x4.Identity, new(.34f, 0, 0, 0), RenderPass.Transparent); }
+            }
         }
     }
-    private readonly List<SkinPose> _streams = []; private readonly Joint[] _rings = new Joint[KappaLook.Rings];
+    private readonly Stack<SkinPose> _spare = []; private readonly Joint[] _rings = new Joint[KappaLook.Rings];
 
     private static Quaternion Basis(Vector3 right, Vector3 up) { var z = Vector3.Normalize(Vector3.Cross(right, up)); var x = Vector3.Normalize(Vector3.Cross(up, z)); var y = Vector3.Cross(z, x); return Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1)); }
 
