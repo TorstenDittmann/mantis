@@ -115,7 +115,7 @@ internal sealed partial class Person : Being
         var at = At(sight.Blend); var way = at + new Vector3(0, 1, 0) - sight.Eye; float far = Length(way); if (far > 900 || far > 12 && Dot(way, sight.Forward) < 0) return;
         if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Rime * Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
         _shroud?.Draw(scene, sight.Blend, _frost, Id);
-        _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend), Vector3.Lerp(_leant, _lean, sight.Blend)) is var place && Covered != null ? Matrix4x4.CreateScale(1, .92f, 1) * place : place, sight.Blend, Covered != null ? MathF.Max(far, 3) : far, Id);
+        _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend), Vector3.Lerp(_leant, _lean, sight.Blend)) is var place && Covered != null ? Matrix4x4.CreateScale(1, .92f, 1) * place : place, sight.Blend, Covered != null ? MathF.Max(far, 5) : far, Id);
     }
 
     private bool _first = true;

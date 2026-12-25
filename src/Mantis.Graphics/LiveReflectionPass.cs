@@ -20,7 +20,11 @@ public partial class GpuHost
         public readonly bool[] Moved = new bool[6];
         public readonly CameraView[] Views = new CameraView[6];
         public nint Light, Texels;
+        public RenderTexture Image = null!;
         public nint[] Kernels = [];
+        // A floor has one picture, of the camera below it. Null when the camera sees none.
+        public LiveReflection.Mirror? Mirror;
+        public int Pictures => Probe.IsFloor ? 1 : 6;
     }
 
     // A batch that has been the same for at least two frames can be kept. Bits name the faces that keep it.
@@ -32,11 +36,11 @@ public partial class GpuHost
     }
 
     // Games often add single objects with a new array every frame, so those compare by value.
-    private readonly record struct LiveBatchKey(Mesh Mesh, Instance[]? Instances, Instance Only, bool Blends, int Layers)
+    private readonly record struct LiveBatchKey(Mesh Mesh, Instance[]? Instances, Instance Only, bool Blends, int Layers, bool Shadowed)
     {
         public static LiveBatchKey Of(in Batch batch) => batch.Instances.Length == 1
-            ? new(batch.Mesh, null, batch.Instances[0], Blend(batch), batch.Layers)
-            : new(batch.Mesh, batch.Instances, default, Blend(batch), batch.Layers);
+            ? new(batch.Mesh, null, batch.Instances[0], Blend(batch), batch.Layers, batch.ReceiveSunShadow)
+            : new(batch.Mesh, batch.Instances, default, Blend(batch), batch.Layers, batch.ReceiveSunShadow);
 
         // The camera decides whether geometry that culls itself casts a shadow, so that says nothing about the batch.
         private static bool Blend(in Batch batch) => (batch.Passes & RenderPass.Transparent) != 0;
@@ -55,12 +59,15 @@ public partial class GpuHost
     private readonly float[] _liveReflectionData = new float[LiveReflection.Floats];
     private readonly List<LiveReflection> _shownReflections = [];
     private long _liveScan;
+    // With and without the jitter of TAA. A mirror is drawn without, and with the other each pixel finds the same place
+    // in it in every frame. Reflections do not move with the surface, so TAA could not smooth out a jitter in them.
+    private Matrix4x4 _liveCamera, _jitteredCamera;
     private (GPUTextureFormat Format, int Samples) _liveShape;
     private EnvironmentAtlas? _liveReflectionImage;
     // Targets that one face after another uses, by size.
     private readonly Dictionary<int, ViewTarget> _liveWork = [];
     // Blur programs by size. They stay when a scene drops its probes, because the next ones build nothing then.
-    private readonly Dictionary<int, nint[]> _liveBlurs = [];
+    private readonly Dictionary<(int Size, bool Floor), nint[]> _liveBlurs = [];
     private nint _livePackPipeline, _liveRestorePipeline;
     // While a face is drawn: its bit, the layers it shows and whether it draws the scenery that it keeps.
     private int _liveBit, _liveLayers;
@@ -85,7 +92,7 @@ public partial class GpuHost
             {
                 long pixels = (long)faces.Probe.Size * faces.Probe.Size;
                 var (width, height) = faces.Probe.Block;
-                total += 6 * pixels * (color + 4 + 8) + (long)width * height * 8;
+                total += (faces.Probe.IsFloor ? pixels * 8 : 6 * pixels * (color + 4 + 8)) + (long)width * height * 8;
             }
             foreach (int size in _liveWork.Keys) total += (long)size * size * (color + 4) * (_liveShape.Samples > 1 ? 1 + _liveShape.Samples : 1);
             return total;
@@ -93,7 +100,7 @@ public partial class GpuHost
     }
 
     // After PrepareFrame, which settles the world format and sample count.
-    private void PrepareLiveReflections(Scene scene)
+    private void PrepareLiveReflections(Scene scene, in Matrix4x4 camera)
     {
         LiveReflections = scene.Lighting.HasValue ? scene.LiveReflections.Count : 0;
         LiveReflectionFaces = default;
@@ -136,6 +143,7 @@ public partial class GpuHost
         _shownReflections.Clear();
         _shownReflections.AddRange(scene.LiveReflections);
         ScanLiveBatches(scene);
+        (_liveCamera, _jitteredCamera) = (camera, scene.ViewProjection);
         PlanLiveReflections(scene);
     }
 
@@ -143,24 +151,24 @@ public partial class GpuHost
     {
         const GPUTextureUsageFlags depth = GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler;
         int size = probe.Size;
-        var faces = new LiveFaces { Probe = probe, Slot = slot, Listed = true };
-        var image = new RenderTexture(size, size);
-        for (int i = 0; i < 6; i++)
+        var faces = new LiveFaces { Probe = probe, Slot = slot, Listed = true, Image = new(size, size) };
+        for (int i = 0; i < 6 && !probe.IsFloor; i++)
         {
             faces.Color[i] = Target(size, size, _worldFormat, SampledColor);
             faces.Depth[i] = Target(size, size, Depth, depth);
-            faces.Views[i] = new(image, probe.ViewProjection(i), probe.Center);
+            faces.Views[i] = new(faces.Image, probe.ViewProjection(i), probe.Center);
         }
-        faces.Light = Target(6 * size, size, FloatColor, SampledColor);
+        faces.Light = Target(faces.Pictures * size, size, FloatColor, SampledColor);
         var (width, height) = probe.Block;
         faces.Texels = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
             { Size = (uint)(width * height * 8), Usage = GPUBufferUsageFlags.Storage }));
-        if (!_liveBlurs.TryGetValue(size, out var kernels))
+        if (!_liveBlurs.TryGetValue((size, probe.IsFloor), out var kernels))
         {
             string code = ShaderText("livereflection.comp").Replace("const size = 128u;", $"const size = {size}u;")
                 .Replace("const columns = 800u;", $"const columns = {width}u;");
-            kernels = new nint[LiveReflection.Levels];
-            _liveBlurs.Add(size, kernels);
+            if (probe.IsFloor) code = code.Replace("const tiles = 6u;", "const tiles = 1u;");
+            kernels = new nint[probe.Levels];
+            _liveBlurs.Add((size, probe.IsFloor), kernels);
             for (int level = 0; level < kernels.Length; level++)
                 kernels[level] = Kernel(code, level == 0 ? "sharp" : $"blur{level}", 0, 1, false);
         }
@@ -230,7 +238,7 @@ public partial class GpuHost
             for (int i = 0; i < _probeFaces.Count; i++)
             {
                 var faces = _probeFaces[i];
-                for (int face = 0; face < 6; face++)
+                for (int face = 0; face < faces.Pictures; face++)
                     if ((record.Kept >> 6 * faces.Slot + face & 1) != 0
                         && Geometry.Visible(record.Box.Min, record.Box.Max, faces.Probe.ViewProjection(face)))
                         _reflectionNeeds[6 * i + face] |= LiveReflectionPlan.Need.Scenery;
@@ -245,12 +253,25 @@ public partial class GpuHost
         for (int i = 0; i < _probeFaces.Count; i++)
         {
             var faces = _probeFaces[i];
+            if (faces.Probe.IsFloor)
+            {
+                var sun = scene.Lighting.GetValueOrDefault().EyeTime;
+                faces.Mirror = faces.Probe.MirrorOf(_liveCamera, new(sun.X, sun.Y, sun.Z));
+                if (faces.Mirror is { } mirror)
+                    faces.Views[0] = new(faces.Image, mirror.Clipped, mirror.Eye);
+            }
             bool seen = _preparing || faces.Probe.Reaches(scene.ViewProjection);
-            foreach (var view in scene.Views) seen |= faces.Probe.Reaches(view.ViewProjection);
+            if (!faces.Probe.IsFloor) foreach (var view in scene.Views) seen |= faces.Probe.Reaches(view.ViewProjection);
             for (int face = 0; face < 6; face++)
             {
                 ref var need = ref _reflectionNeeds[6 * i + face];
                 if (!seen) need |= LiveReflectionPlan.Need.Hidden;
+                if (faces.Probe.IsFloor)
+                {
+                    // It follows the camera, so it is new every frame, or waits.
+                    need = face == 0 && seen && faces.Mirror != null ? LiveReflectionPlan.Need.Everything : LiveReflectionPlan.Need.Hidden;
+                    continue;
+                }
                 if (LiveMoves(scene, faces, face) || faces.Moved[face]) need |= LiveReflectionPlan.Need.Movement;
             }
         }
@@ -294,9 +315,11 @@ public partial class GpuHost
             int face = _reflectionPlan.Turns[i].Face;
             var view = _probeFaces[face / 6].Views[face % 6];
             var target = _liveTurns[i];
-            target.Lights.Update(scene, view.ViewProjection, view.Eye);
+            // The near plane of a mirror is no use for sorting lights by distance.
+            var camera = _probeFaces[face / 6].Mirror?.Camera ?? view.ViewProjection;
+            target.Lights.Update(scene, camera, view.Eye);
             var sun = scene.Lighting.GetValueOrDefault().EyeTime;
-            _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye, view.ViewProjection);
+            _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye, camera);
             LocalLightBytes += UploadLights(commands, target.Lights, target.LightData);
         }
     }
@@ -351,6 +374,19 @@ public partial class GpuHost
         _liveBit = 1 << 6 * faces.Slot + face;
         _liveLayers = faces.Probe.Layers;
         (target.MultisampleColor, target.MultisampleDepth) = (work.MultisampleColor, work.MultisampleDepth);
+        if (faces.Probe.IsFloor)
+        {
+            // Nothing is kept, so one pass draws what stands and what moves.
+            (target.Color, target.Depth, target.Load, _liveKeeps) = (work.Color, work.Depth, false, false);
+            bool blends = scene.Batches.Exists(b => (b.Passes & RenderPass.Transparent) != 0 && LiveDraws(b) && (b.Layers & faces.Probe.Layers) != 0);
+            Render(commands, scene, RenderPass.Color, retainForAlpha: blends, keepDepth: true);
+            target.Load = true;
+            if (blends) Render(commands, scene, RenderPass.Transparent, keepDepth: true);
+            if (LitSamples > 1) ResolveLiveDepth(commands, work.MultisampleDepth, work.Depth);
+            PackLiveFace(commands, scene, faces, 0, work.Color, work.Depth);
+            (target.Color, target.Depth, target.MultisampleColor, target.MultisampleDepth) = (0, 0, 0, 0);
+            return;
+        }
         if (scenery)
         {
             for (int i = 0; i < _liveBatchOf.Count; i++)
@@ -469,10 +505,12 @@ public partial class GpuHost
             BindGPUFragmentSamplers(pass, 0, textures, 3);
             var sky = scene.Environment!.Value;
             var (sin, cos) = MathF.SinCos(sky.Rotation);
+            var mirror = faces.Mirror.GetValueOrDefault();
             ReadOnlySpan<Vector4> data =
             [
                 new(scene.Lighting!.Value.SunExposure.W, _worldFormat == FloatColor ? 1 : 0, LiveReflection.Near, LiveReflection.Far),
-                new(face, size, sky.Map.Size + 2, sky.Intensity), new(cos, sin, 0, 0)
+                new(face, size, sky.Map.Size + 2, sky.Intensity), new(cos, sin, 0, 0),
+                mirror.Ahead, mirror.Right, mirror.Up
             ];
             var bytes = MemoryMarshal.AsBytes(data);
             PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
@@ -519,7 +557,7 @@ public partial class GpuHost
                 BindGPUComputePipeline(pass, faces.Kernels[level]);
                 BindDepthReduction(pass, faces.Texels, faces.Light);
                 int pitch = LiveReflection.Side(faces.Probe.Size, level) + 2;
-                DispatchGPUCompute(pass, (uint)(6 * pitch + 7) / 8, (uint)(pitch + 7) / 8, 1);
+                DispatchGPUCompute(pass, (uint)(faces.Pictures * pitch + 7) / 8, (uint)(pitch + 7) / 8, 1);
             }
         }
         finally { EndGPUComputePass(pass); }
@@ -531,8 +569,7 @@ public partial class GpuHost
         if (LiveReflections == 0 || _liveBit != 0 || _environmentMap == null) Array.Clear(_liveReflectionData);
         else
         {
-            LiveReflection.Write(_liveReflectionData, _shownReflections, _environmentMap);
-            _liveReflectionData[1] = _temporalActive ? 1 + TemporalFrame % 64 : 0;
+            LiveReflection.Write(_liveReflectionData, _shownReflections, _environmentMap, _jitteredCamera, _activeView == null);
         }
         return _liveReflectionData;
     }
@@ -548,8 +585,8 @@ public partial class GpuHost
     {
         for (int i = 0; i < 6; i++)
         {
-            ReleaseTarget(faces.Color[i]);
-            ReleaseTarget(faces.Depth[i]);
+            if (faces.Color[i] != 0) ReleaseTarget(faces.Color[i]);
+            if (faces.Depth[i] != 0) ReleaseTarget(faces.Depth[i]);
         }
         ReleaseTarget(faces.Light);
         ReleaseGPUBuffer(_device, faces.Texels);

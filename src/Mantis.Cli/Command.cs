@@ -15,9 +15,10 @@ public static class Command
         Mantis · game development tools
           mantis --version
           mantis doctor [--project DIR] [--json]
-          mantis new DIR [--title NAME]
-          mantis prepare --project DIR [--target universal|web|desktop] [--check | --rebuild]
-          mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
+          mantis new DIR [--template duck-rescue|first-person|third-person|platformer|top-down|driving] [--title NAME]
+          mantis docs [GUIDE[#SECTION] | search WORDS] [--all] [--json]
+          mantis prepare --project DIR [--target universal|web|desktop|phone] [--check | --rebuild]
+          mantis finishes --project DIR [--target desktop|web|phone] [--size N] [--check]
           mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
@@ -44,6 +45,8 @@ public static class Command
                         [--before-pick FILE --after-pick FILE] [--project DIR]
           mantis export web --project DIR --out DIR [--player] [--aot|--no-aot] [--assets files|embedded|packs]
           mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
+          mantis export android --project DIR --out DIR [--target android-arm64,android-x64]
+          mantis export ios --project DIR --out DIR [--target ios-arm64|iossimulator-arm64|iossimulator-x64]
           mantis live --project DIR [--port N]
           mantis live --project DIR --out DIR [--update FILE] [--note TEXT]
           mantis mcp --project DIR
@@ -55,6 +58,7 @@ public static class Command
         Only build projects you trust. Trace commands work without project source.
 
         Runs replay the game's own inputs, or with --replay a JSON array of {"tick":30,"input":"use"} entries.
+        docs               List, search and read the guides and examples of this version, without a network.
         --bind             Move a command game control, e.g. KeyW=KeyI. Use reset to restore defaults.
         --join             Enter an online room with the invitation its server printed.
         --swap             Exchange two assigned controls, e.g. PadSouth=PadWest.
@@ -76,15 +80,19 @@ public static class Command
                            --map writes every pixel for review --before-pick and --after-pick.
         bookmark           List, save or delete named cameras in the project's cameras.json.
         --bookmark NAME    Use a saved camera with pick, audit or capture.
-        finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web.
+        finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web, 1K ASTC for phone.
                            Play, capture and export run it automatically when stale.
         bake               Trace indirect light for static surfaces and probes into Assets/Baked, on the CPU.
                            Only changed parts are traced again. --check returns 1 for missing or stale light.
         --force            Trace everything again, without the cache in obj/.
-        prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
+        playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
+                           facing the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
+                           pictures over time. --web also loads the exported page. Returns 1 when it finds a fault.
+        prepare            Pack assets for universal (default), web, desktop or phone. --check returns 1 for stale outputs.
                            --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
                            osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.
+                           Phones default to android-arm64 and ios-arm64. The others are for emulators and simulators.
         live               Serve a page that follows the replay and swaps in each edit at the running tick.
                            --out writes one build for a static host and lists the changed files instead.
         --player           Export the page for players: the game alone, without replay and debug controls. The files in
@@ -129,6 +137,7 @@ public static class Command
                 output.WriteLine(Help);
                 return 0;
             }
+            if (args is ["docs", .. var docs]) return Guides.Execute(docs, output);
             if (GameProject.Dispatch(ref args, output, error, discover, token) is int code) return code;
             switch (args)
             {
@@ -145,7 +154,7 @@ public static class Command
                     var change = ProjectTrace.Difference(ProjectTrace.Read(before), ProjectTrace.Read(after));
                     output.WriteLine(JsonSerializer.Serialize(new { equal = change == null, difference = change }));
                     return change == null ? 0 : 1;
-                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live", ..]:
+                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live" or "playtest", ..]:
                     throw new ArgumentException($"No game to {args[0]}. Add --project DIR or start in a folder with a Game.csproj. " +
                         "Create one with 'mantis new DIR', or try samples/LockedGate in the engine's repository.");
                 default:

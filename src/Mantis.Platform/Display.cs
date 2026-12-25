@@ -69,6 +69,7 @@ public static class Monitors
     {
         IReadOnlyList<Monitor> found;
         if (Window.Current is { } window) found = window.Backend.Monitors();
+        else if (Phone.Enabled) found = [];
         else if (OperatingSystem.IsWindows()) found = Windows.Win32Window.ListMonitors();
         else if (OperatingSystem.IsMacOS()) found = MacOS.CocoaWindow.ListMonitors();
         else found = Window.LinuxDriver() == "wayland" ? Linux.WaylandWindow.ListMonitors() : Linux.X11Window.ListMonitors();

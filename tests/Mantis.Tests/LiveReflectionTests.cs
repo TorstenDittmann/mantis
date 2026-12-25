@@ -47,6 +47,32 @@ public sealed class LiveReflectionTests
     }
 
     [Fact]
+    public void AFloorShowsTheWorldAboveItUpsideDown()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => LiveReflection.Floor(Vector3.Zero, Vector3.One, size: 128));
+        var floor = LiveReflection.Floor(new(0, 1, 0), new(5, .05f, 5));
+        Assert.Equal((true, 1024, 8), (floor.IsFloor, floor.Size, floor.Levels));
+        Vector3 eye = new(.5f, 3, 6);
+        var camera = Matrix4x4.CreateLookAt(eye, new(0, 1.2f, -2), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.6f, .1f, 100);
+        var mirror = Assert.NotNull(floor.MirrorOf(camera, eye));
+        Assert.Equal(new(.5f, -1, 6), mirror.Eye);
+        Assert.True(floor.Mirrors);
+        foreach (var point in new Vector3[] { new(0, 1.1f, 0), new(-1, 2, -3), new(2, 4, -20), new(0, 30, -90) })
+        {
+            var direct = Vector4.Transform(new Vector4(point with { Y = 2 - point.Y }, 1), camera);
+            var shown = Vector4.Transform(new Vector4(point, 1), mirror.Clipped);
+            Assert.Equal(direct.X / direct.W, shown.X / shown.W, 4);
+            Assert.Equal(-direct.Y / direct.W, shown.Y / shown.W, 4);
+            Assert.InRange(shown.Z / shown.W, 0, 1);
+        }
+        Assert.True(Vector4.Transform(new Vector4(0, .9f, 0, 1), mirror.Clipped).Z < 0);
+        // From below, and without perspective, there is no mirror.
+        Assert.Null(floor.MirrorOf(camera, eye with { Y = .5f }));
+        Assert.False(floor.Mirrors);
+        Assert.Null(floor.MirrorOf(Matrix4x4.CreateOrthographic(4, 4, .1f, 10), eye));
+    }
+
+    [Fact]
     public void OnlyScenesWithAProbeDrawItsFaces()
     {
         var scene = Lit();
@@ -130,7 +156,7 @@ public sealed class LiveReflectionTests
             Assert.True(atlas.Pixels.AsSpan(row * atlas.Width * 4, plain.Width * 4).SequenceEqual(plain.Pixels.AsSpan(row * plain.Width * 4, plain.Width * 4)));
 
         var data = new float[LiveReflection.Floats];
-        LiveReflection.Write(data, scene.LiveReflections, atlas);
+        LiveReflection.Write(data, scene.LiveReflections, atlas, Matrix4x4.Identity);
         Assert.Equal(2, data[0]);
         Assert.Equal([atlas.Live[1].X, atlas.Live[1].Y, 256f], data[24..27]);
         scene.LiveReflections.Clear();

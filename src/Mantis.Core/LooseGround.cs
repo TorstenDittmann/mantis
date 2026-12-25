@@ -35,6 +35,8 @@ public sealed partial class LooseGround
         public readonly uint[] Active = new uint[Size];
         public int ActiveRows;
         public bool Awake, Stale;
+        // The samples that changed since the last time the listeners heard of it.
+        public int X0, Z0, X1, Z1;
         // The underside of what lay on each sample in this tick. Nothing slides in above it.
         public int[]? Roof;
 
@@ -103,6 +105,8 @@ public sealed partial class LooseGround
 
     /// <summary>Raised for each square of 32 × 32 samples whose ground changed, after a tick or an edit. Handlers should only mark caches dirty.</summary>
     public event Action<TerrainTile>? Changed;
+    // The first and the last samples that changed in one of those squares, for drawing no more than that again.
+    internal event Action<int, int, int, int>? Stirred;
 
     /// <summary>Squares of 32 × 32 samples in memory at full size.</summary>
     public int LiveBlocks => _blocks.Count;
@@ -197,16 +201,16 @@ public sealed partial class LooseGround
     /// </summary>
     /// <param name="x">First sample, in cells of <see cref="CellSize"/>.</param>
     /// <param name="side">Samples per side to return.</param>
-    internal void Gather(int x, int z, int step, int side, Span<float> heights, Span<float> rises, Span<LooseSpot> spots)
+    internal void Gather(int x, int z, int step, int wide, int deep, Span<float> heights, Span<float> rises, Span<LooseSpot> spots)
     {
-        for (int j = 0; j < side; j++)
-            for (int i = 0; i < side; i++)
+        for (int j = 0; j < deep; j++)
+            for (int i = 0; i < wide; i++)
             {
                 int sx = x + i * step, sz = z + j * step;
                 var block = Peek(sx >> 5, sz >> 5);
                 int at = Index(sx, sz);
-                rises[j * side + i] = block is null ? 0 : (float)block.Rise(at) / Units;
-                heights[j * side + i] = (block is null ? Height(sx, sz) : block.Exact[at]) + rises[j * side + i];
+                rises[j * wide + i] = block is null ? 0 : (float)block.Rise(at) / Units;
+                heights[j * wide + i] = (block is null ? Height(sx, sz) : block.Exact[at]) + rises[j * wide + i];
                 var spot = At(block, sx, sz);
                 if (step > 1)
                 {
@@ -221,7 +225,7 @@ public sealed partial class LooseGround
                     float all = step * step;
                     spot = spot with { Rise = rise / (all * Units), Pressed = pressed / (all * Units), Loosened = loosened / (all * 255) };
                 }
-                spots[j * side + i] = spot;
+                spots[j * wide + i] = spot;
             }
 
         float Height(int x, int z)
@@ -383,7 +387,11 @@ public sealed partial class LooseGround
             block.Stale = false;
             Surface.Refresh(block.X, block.Z);
         }
-        foreach (var block in _stale) Changed?.Invoke(new(block.X, block.Z));
+        foreach (var block in _stale)
+        {
+            Stirred?.Invoke(block.X * Size + block.X0, block.Z * Size + block.Z0, block.X * Size + block.X1, block.Z * Size + block.Z1);
+            Changed?.Invoke(new(block.X, block.Z));
+        }
         _stale.Clear();
     }
 
