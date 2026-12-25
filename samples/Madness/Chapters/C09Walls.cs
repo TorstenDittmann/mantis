@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Inside the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -18, Mist = .05f };
-    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "carvings", "c09"];
+    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "carvings", "c09", Matter.Pack("glacier")];
 
     // Rooms ten metres square and six high in a row to the north, a ramp down, and the school: 200 feet square and 60 high.
     private const float Wide = 9.2f, High = 6.1f; private static readonly string[] Histories = ["coming", "rebellion", "wars", "cold"];
@@ -35,13 +35,13 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         var school = halls.Box("school", new(-30.5f, -9, -136.5f), new(30.5f, 9.3f, -75.5f), mood with { History = "cold", Frost = .1f }, 40, 2.4f); halls.Door(ramp, school, new(0, -9, -75)); halls.History(school, new(0, -9, -136.5f), "cold", 10.97f, 5.49f);
         // The roof has come down in a corner of every room, and small stuff lies along the walls.
         for (int i = 0; i < 3; i++) { var m = Middle(i); float x = i % 2 == 0 ? -1 : 1; halls.Rubble.Heap(m + new Vector3(x * 3.4f, 0, -3.2f), 1.9f, 1.1f, 42, .9f, 5 + i).Scatter(m + new Vector3(-4.5f, 0, 4.2f), m + new Vector3(-4.5f, 0, -4.2f), -2.4f, 60, .22f, 9 + i).Scatter(m + new Vector3(4.5f, 0, -4.2f), m + new Vector3(4.5f, 0, 4.2f), -2.4f, 60, .22f, 19 + i); }
-        return [halls, _maze, new Menagerie("living"), new Rough((world, level) =>
+        return [halls, _maze, _ice, new Menagerie("living"), new Rough((world, level) =>
         {
             foreach (var room in halls.Rooms) level.Zones.Add(new(room.Name, room.Low - Vector3.One, room.Top + Vector3.One, room.Name == "school" ? "vault" : room.Name.StartsWith("room") ? "hall" : "tunnel") { Shelter = 1 });
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
         }), new Memory(), _passed, new Finds(new Finds.Left(Laid.Tin, Middle(2) + new Vector3(-3.1f, 0, 2.3f), .4f))];
     }
-    private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
+    private readonly IceCurtain _ice = new((new(5.35f, 0, Maze.First.Z), Vector3.UnitZ, 2.5f, 3.68f), (new(0, 0, -40.75f), Vector3.UnitX, 2.4f, 3.7f)); private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
     // Above each picture stands its number.
     private static Vector3 Out(int room) => room % 2 == 0 ? -Vector3.UnitX : Vector3.UnitX;
     private static Vector3 Plate(int room) => Wall(room) with { Y = 3.95f } + Exact.Scale(Out(room), .02f);
@@ -94,20 +94,21 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     }
     // Where one stands to hold the light to a carving.
     private static Vector3 Before(int i) => (Wall(i) + (i < 3 ? new Vector3(i % 2 == 0 ? -2.4f : 2.4f, 0, 0) : new(0, 0, 3))) with { Y = Middle(i).Y };
-    public override void Set(World world) { _passed.Since = null; _guest = null; _dead.Clear(); (_fell, _seen, _back, _dark, _round) = (false, false, false, 0, 0); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
+    public override void Set(World world) { int past = Array.FindIndex(Beats, b => b == world.Beat); if (past > 1) _ice.Clear(world, 0); if (past > 3) _ice.Clear(world, 1); _passed.Since = null; _guest = null; _dead.Clear(); (_fell, _seen, _back, _dark, _round) = (false, false, false, 0, 0); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {
         w.Play("wonder", .3f + i * .15f); w.Speak(Lines09.Before[i]); var wall = Wall(i); var stand = Before(i); w.Aim(i < 3 ? "Look at the picture on the wall" : "Go down into the great hall", stand, way: i < 3 ? [Middle(i) + new Vector3(0, 0, 3)] : [Middle(3) + new Vector3(0, 0, 20)]);
-        // Danforth does not leave a picture that nobody has looked at. He stays before it and calls, and who goes on all the same, into the maze or down the ramp, has left it out.
-        var friend = w.Find<Person>("danforth"); bool here = false, stays = false; bool Past() => i < 2 ? w.Hero.Flat(Maze.First) < 2.5f && MathF.Abs(w.Hero.Feet.Y) < 1 : i == 2 && w.Hero.Feet.Y < -5;
+        // Danforth does not leave a picture that nobody has looked at. He stays before it and calls. The doors behind the second and the third are frozen shut, and he has the axe.
+        var me = (Walls)w.Chapter; var friend = w.Find<Person>("danforth"); bool here = false, stays = false;
         Func<bool> Or(Func<bool> done) => () =>
         {
             float far = w.Hero.Flat(Middle(i)); here |= far < 4.5f; if (i < 3 && here && !stays && far > 7.5f && friend != null) { stays = true; friend.Stop(); friend.Go(2.2f, Middle(i), stand + new Vector3(0, 0, 1.3f)); friend.Call(w, "way", true); }
-            if (stays && far < 4) { stays = false; friend!.Stop(); friend.Follow(() => w.Hero.Feet, 2.4f); } return done() || Past();
+            if (stays && far < 4) { stays = false; friend!.Stop(); friend.Follow(() => w.Hero.Feet, 2.4f); } return done();
         };
-        yield return Or(w.Near(stand, 2)); if (Past()) { friend?.Stop(); friend?.Follow(() => w.Hero.Feet, 2.4f); yield break; }
-        w.Level.Add(new("carving", wall, "Hold the light to the carving") { Hold = .8f, Grip = "touch", Reach = 4.2f }); w.Aim("Hold the light to the carving", handle: "carving"); yield return Or(w.Done("carving")); if (!w.Done("carving")()) { friend?.Stop(); friend?.Follow(() => w.Hero.Feet, 2.4f); yield break; }
+        yield return Or(w.Near(stand, 2));
+        w.Level.Add(new("carving", wall, "Hold the light to the carving") { Hold = .8f, Grip = "touch", Reach = 4.2f }); w.Aim("Hold the light to the carving", handle: "carving"); yield return Or(w.Done("carving"));
         w.Be(new Remember(Histories[i], wall)); yield return w.Walking(); w.Speak(Lines09.After[i]); yield return w.Hush();
+        if (i is 1 or 2) { w.Level.Add(me._ice.Hack(i - 1)); w.Aim(i == 1 ? "The door with three dots is frozen shut" : "The door to the ramp is frozen shut", handle: $"ice-{i - 1}"); yield return () => me._ice.Open(i - 1); yield return w.After(.8f); }
         if (i == 1) { w.Aim("Follow the door with three dots", Maze.First, way: [new(3.6f, 0, Maze.First.Z)]); yield return w.Near(Maze.First + new Vector3(-1.4f, 0, 0), 1.6f); }
         if (i == 0) { var next = Middle(i + 1) + new Vector3(0, 0, 5.4f); w.Aim("Go on to the second picture", next, way: [Middle(i) + new Vector3(0, 0, -3)]); yield return w.Near(next, 1.4f); }
         if (i == 2) { var down = new Vector3(0, -9, -80); w.Aim("Follow the ramp down", down, way: [Middle(2) + new Vector3(0, 0, -3), new(0, 0, -42)]); yield return w.Near(down, 2); }

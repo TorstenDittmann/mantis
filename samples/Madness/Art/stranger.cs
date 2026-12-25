@@ -112,8 +112,8 @@ internal sealed class Stranger
         _tick++; if (_journey.Phase != Phase.Play) { _late.AsSpan().Clear(); _again = true; return _journey.Guide(); } if (_again) { _again = false; _wayYaw = _first = _world.Hero.Yaw; _begun = _tick; _until = _tick + 60; }
         var world = _world; var goal = world.Goal; _lastAt = world.Hero.Feet; foreach (var cue in world.Cues) if (cue.Name == "mist" && cue.Strength > .6f) { if (_tick - _dreaded > 300) _until = 0; (_dread, _dreaded) = (cue.At, _tick); } Learn(goal); PlayerCommand wish;
         // Nobody explores while something wants to eat him, nor in a plane.
-        bool walks = world.Role is Walk && goal is not null, danger = world.Beings.Any(b => b.Foe && !b.Dead && world.Hero.Flat(b.Feet) < 30 && world.Level.Sees(world.Hero.Eye, b.Head)) || world.Beings.Any(b => b is Person { Down: true }) || world.Arms.Bleeding > 0;
-        if (!walks || danger) { _still = 0; Mind = danger ? "in danger" : world.Role.GetType().Name; _known |= danger && _known; wish = world.Role is Walk or Flee ? Late(world.Role.Guide(world)) : Learn(world.Role); _snag = _tick; _snagAt = world.Hero.Feet; if (walks) _lost = true; }
+        bool walks = world.Role is Walk and not Homeward && goal is not null, danger = world.Beings.Any(b => b.Foe && !b.Dead && world.Hero.Flat(b.Feet) < 30 && world.Level.Sees(world.Hero.Eye, b.Head)) || world.Beings.Any(b => b is Person { Down: true }) || world.Arms.Bleeding > 0;
+        if (!walks || danger) { _still = 0; Mind = danger ? "in danger" : world.Role.GetType().Name; _known |= danger && _known; wish = world.Role is Walk and not Homeward or Flee ? Late(world.Role.Guide(world)) : Learn(world.Role); _snag = _tick; _snagAt = world.Hero.Feet; if (walks) _lost = true; }
         else if (_still > 0) { _still--; Mind = "stands"; wish = Look(_wayYaw + .9 * Math.Sin(_tick * .02), .1 * Math.Sin(_tick * .013)); _snag = _tick; }
         else if (_touch != null) wish = Touch();
         else if (goal!.At is not { }) { Mind = "does as told"; wish = Late(world.Role.Guide(world)); if (wish == default && _random.NextDouble() < .7) wish = Look(_wayYaw + .7 * Math.Sin(_tick * .015), 0); _snag = _tick; }
@@ -171,7 +171,7 @@ internal sealed class Stranger
             // He reads, and looks around before he goes.
             Tell(); (_text, _at, _known, _asked, _lost, _since) = (goal?.Text, goal?.At, false, false, false, 0); _way = []; _wayAt = _goes = _held = 0; _shut = false; if (goal != null && _world.Role is Walk) _still = 20 + _random.Next(70); if (_random.NextDouble() < .02 * _clumsy) _still += 1500 + _random.Next(2400);
         }
-        if (goal?.At is { } at) _at = at; if (goal?.At == null || _known || _world.Role is not Walk) return; _since++;
+        if (goal?.At is { } at) _at = at; if (goal?.At == null || _known || _world.Role is not Walk or Homeward) return; _since++;
         if (_tick % 12 != 0) return; var hero = _world.Hero;
         // He sees it, or in the open the tent or the house that it is in, or he stands in it, or somebody who knows the way stands there.
         var shown = goal.Handle != null ? at0() : at0() + new Vector3(0, 1.2f, 0); float far = Vector3.Distance(hero.Eye, shown), sight = MathF.Min(_world.Air.Deep > .5f ? 26 : 140, Gale.Sight(_world, hero.Eye) * 1.3f);

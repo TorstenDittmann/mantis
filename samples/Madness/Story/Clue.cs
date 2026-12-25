@@ -24,7 +24,7 @@ internal sealed class Clue
     {
         if (_shows != null && world.Tick >= _until) { if (_shows.Doing == "point") _shows.Act(null); if (_shows.Facing == _turns) _shows.Face(null); _shows = null; }
         var goal = world.Goal; if (goal?.Text != _was?.Text || goal?.At is { } now && _was?.At is { } then && Length(now - then) > 6) (_best, _lost, _given, Words) = (1e9f, 0, 0, null); _was = goal;
-        if (goal?.At is not { } end || world.Role is not Walk || world.Talk.Now != null || world.Arms.Bleeding > 0) return false;
+        if (goal?.At is not { } end || world.Role is not Walk or Homeward || world.Talk.Now != null || world.Arms.Bleeding > 0) return false;
         foreach (var being in world.Beings) if (being.Foe && !being.Dead && world.Hero.Flat(being.Feet) < 30) return false;
         // Five metres nearer is on the way, and whoever stands before it and works at it is not lost.
         float left = world.Hero.Flat(end) + 2 * MathF.Abs(world.Hero.Feet.Y - end.Y); if (left < _best - 5) { _best = left; if (_lost > 0) Words = null; _lost = 0; } if (left < 4) return false;
