@@ -33,7 +33,7 @@ internal sealed class Calving : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        _ice = new Mesh[4]; for (int k = 0; k < 4; k++) { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .32f, .42f), (uint)k * 37 + 11, 2, new(k == 0 ? .1f : .45f, k == 0 ? .5f : .16f, .3f, 1)); _ice[k] = shape.Build(Looks.Floe); } yield return .4f;
+        _ice = new Mesh[4]; for (int k = 0; k < 4; k++) { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .32f, .42f), (uint)k * 37 + 11, 2, new(k == 0 ? .1f : .45f, k == 0 ? .5f : .16f, .3f, 1)); _ice[k] = shape.Build(Looks.Floe).Drawn(); } yield return .4f;
         _slabs.Clear(); foreach (var slab in Cut()) _slabs.Add(slab); _spray = []; _burst = false; yield return 1;
     }
 

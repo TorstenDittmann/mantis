@@ -16,6 +16,8 @@ internal sealed class Collapse(Barrier barrier) : Place
         public (Vector3 From, Vector3 To, Vector3 Out, float Wide, float When)[]? Crack; /// <summary>The hollow that stays in the wall.</summary>
         public Mesh? Scar; public (Vector3 Of, float High) Rest; public bool Lies; public bool Aimed; public float Turn; }
     public List<Tower> Towers { get; } = [];
+    /// <summary>The middle of the mouth of the round hole.</summary>
+    public Vector3 Mouth => barrier.Hole;
     /// <summary>Everything south of this has gone, or not a number before it begins.</summary>
     public float Front { get; private set; } = float.NaN;
     public const int Warning = 70, Falling = 66;
@@ -25,7 +27,7 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Towers.Clear(); Front = float.NaN; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(8, (South.Top - South.Slope(z)) * .5f) + 3, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
+        _level = level; Stars.Clear(); _breath = null; Towers.Clear(); Front = float.NaN; _closed = false; _powder = null; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17 && MathF.Abs(z - South.HoleZ) > 13) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(8, (South.Top - South.Slope(z)) * .5f) + 3, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
         foreach (var tower in Towers)
         {
             // It stands half out of the wall, where one can see it, before it breaks.
@@ -51,7 +53,7 @@ internal sealed class Collapse(Barrier barrier) : Place
             var slant = Vector3.Normalize(way - along * deep + new Vector3(0, rough * 1.3f, rough * .9f)); scar.Point(at + way * (.05f + .16f * (1 - f * f) + .12f * rough), slant, new(here.X, here.Y), new(0, MathF.Min(1, .86f + .3f * rough), 0, Math.Clamp(.62f + .30f * (1 - f) - .28f * f * MathF.Max(0, along.Y), .3f, 1)));
         }
         uint row = (uint)rim.Length + 1; for (uint j = 0; j < rings; j++) for (uint k = 0; k + 1 < row; k++) { uint a = j * row + k, b = a + row; if (west) { scar.Face(a, b, b + 1); scar.Face(a, b + 1, a + 1); } else { scar.Face(a, b + 1, b); scar.Face(a, a + 1, b + 1); } }
-        tower.Scar = scar.Build(Looks.Cliff);
+        tower.Scar = scar.Build(Looks.Cliff).Drawn();
         for (int side = -1; side <= 1; side += 2)
         {
             var was = On(0, 1.05f, 0); for (int k = 1; k <= 13; k++)
@@ -63,16 +65,23 @@ internal sealed class Collapse(Barrier barrier) : Place
         }
         tower.Crack = [.. list];
     }
-    private Mesh? _gap;
+    private Mesh? _gap; private bool _closed;
     private static readonly Vector3[]?[] _hulls = new Vector3[4][];
     private static Vector3[] Hull(uint kind) => _hulls[kind] ??= FloeShape.Corners(new(.86f, 1, .86f), kind * 41 + 40);
-    public void Begin(float z) => Front = z;
+    public void Begin(float z) => Front = _wasFront = z;
+    private float _wasFront;
+    /// <summary>It is over. What has not fallen lies too, and the powder still stands over the gully for a while.</summary>
+    public void Close(World world) { if (_closed) return; (_closed, Front) = (true, float.NaN); foreach (var t in Towers) if (!t.Lies) (t.Lies, t.Age, t.Fell) = (true, Warning + Falling + 1, world.Tick - 9000); }
+    private static readonly ParticleEffect Powder = new() { Capacity = 260, Rate = 9, Duration = 70, Lifetime = new(14, 26), Shape = ParticleShape.Box, ShapeSize = new(16, 6, 110), Direction = Vector3.UnitY, Spread = .5f, Speed = new(1.2f, 3.4f), Drag = .1f, Size = new(12, 22), SizeCurve = new(.5f, 1, 1.6f, 2.2f), Opacity = new(0, .5f, .3f, 0), StartColor = new(.86f, .90f, .95f), EndColor = new(.88f, .91f, .95f), Look = ParticleLook.Puff };
+    private ParticleEmitter? _powder;
     /// <summary>Begin again after a fall of the player. What lay across the way is there from the start then.</summary>
     public override void Tick(World world)
     {
-        if (float.IsNaN(Front)) return; var team = (world.Role as Sledge)?.Team; float at = team?.At.Z ?? world.Hero.Feet.Z, gap = Front - at;
+        _wasFront = Front; if (float.IsNaN(Front)) return; var team = (world.Role as Sledge)?.Team; float at = team?.At.Z ?? world.Hero.Feet.Z, gap = Front - at;
         // It gains on a slow driver and lets a fast one feel it.
-        if (at > -418 && Front > -402) Front -= (gap > 46 ? 9.5f : gap > 22 ? 5.4f : gap > 12 ? 4.1f : 2.9f) * World.Dt; if (gap < 0 && Front > -400) world.Lose("fell"); if (world.Tick % 24 == 0 && gap < 70) world.Say("rumble", new(at > -300 ? 0 : 4, South.Slope(Front), Front), Vector3.UnitY, Math.Clamp(1.4f - gap / 50, .2f, 1.4f), "ice");
+        if (at > -418 && Front > -402) Front -= (gap > 46 ? 11 : gap > 22 ? 7.2f : gap > 12 ? 5.4f : 3.6f) * World.Dt; if (gap < 0 && Front > -400) world.Lose("fell"); if (world.Tick % 24 == 0 && gap < 70) world.Say("rumble", new(at > -300 ? 0 : 4, South.Slope(Front), Front), Vector3.UnitY, Math.Clamp(1.4f - gap / 50, .2f, 1.4f), "ice");
+        // Bare ice takes the weight badly. It cracks under the runners, and the cracks run on beside them.
+        if (team is { Glides: > .6f, Speed: > 2 } && (Stars.Count == 0 || Length(Stars[^1].At - team.At) > 3.4f)) { Stars.Add((team.At, world.Tick)); world.Say("crack", team.At, Vector3.UnitY, .5f, "runner"); }
         foreach (var tower in Towers)
         {
             if (tower.Age < 0) { if (tower.At.Z > at - 31 && tower.At.Z < at - 8 && !tower.Lies) { (tower.Age, tower.Began) = (0, world.Tick); if (tower.Aimed && team != null) { var way = team.Lead; var (middle, half) = South.Gully(tower.At.Z); tower.At.X = Math.Clamp(way.X, middle - half * .7f, middle + half * .7f); tower.At.Y = South.Height(tower.At.X, tower.At.Z); } world.Say("crack", tower.From, Vector3.UnitY, 1.4f, "tower"); } continue; }
@@ -81,6 +90,26 @@ internal sealed class Collapse(Barrier barrier) : Place
             if (team == null) continue; team.Dodge(_level, tower.At, tower.Size + .8f); float x = team.At.X - tower.At.X, z = team.At.Z - tower.At.Z, far = MathF.Sqrt(x * x + z * z); if (far < tower.Size + .9f) { world.Wound(.35f, tower.At); team.Tip(world, x); } 
         }
     }
+    /// <summary>Where the ice cracked under the sledge, and when.</summary>
+    public List<(Vector3 At, int Tick)> Stars { get; } = [];
+    private void Splits(List<Instance> gaps, World world, in Sight sight)
+    {
+        for (int n = 0; n < Stars.Count; n++)
+        {
+            var (at, tick) = Stars[n]; if (Vector3.DistanceSquared(at, sight.Eye) > 60 * 60 || !float.IsNaN(Front) && at.Z > Front) continue; float t = (world.Tick - 1 - tick + sight.Blend) / 60, grown = 1 - MathF.Exp(-MathF.Max(0, t) * 9); float R(int i, int k) => SeededNoise.At(i, n, k, 437);
+            for (int arm = 0; arm < 7; arm++)
+            {
+                float turn = (arm + .8f * R(arm, 1)) * MathF.Tau / 7, reach = (1.3f + 4.2f * R(arm, 2) * R(arm, 3)) * grown; var from = at; for (int k = 0; k < 5; k++)
+                {
+                    turn += (R(arm * 9 + k, 4) - .5f) * 1.1f; var (s, c) = MathF.SinCos(turn); var to = from + new Vector3(c, 0, s) * (reach / 5); if (South.Slick(to.X, to.Z) < .45f) break; to.Y = South.Height(to.X, to.Z); var along = (to - from) * .56f; var side = Vector3.Normalize(new(-along.Z, 0, along.X)) * (.006f + .020f * (1 - k / 5f) * R(arm, 5)); var middle = (from + to) / 2;
+                    gaps.Add(new(new(side.X, side.Y, side.Z, 0, 0, .006f, 0, 0, along.X, along.Y, along.Z, 0, middle.X, middle.Y + .012f, middle.Z, 1), new(.72f, .84f, .90f, 1))); from = to;
+                }
+            }
+        }
+    }
+    // The hole breathes out: a slow push of cold air with grains of ice in it, and then nothing for a while.
+    private static readonly ParticleEffect Breath = new() { Capacity = 160, Rate = 46, Duration = 1.9f, Lifetime = new(1.6f, 3.2f), Shape = ParticleShape.Sphere, ShapeSize = new(1.5f, 1.3f, 1.5f), Direction = -South.HoleWay, Spread = .28f, Speed = new(3, 6.5f), Gravity = new(0, -.12f, 0), Drag = .9f, Size = new(1.2f, 2.6f), SizeCurve = new(.4f, 1, 1.7f, 2.4f), Opacity = new(0, .30f, .16f, 0), StartColor = new(.80f, .87f, .94f), EndColor = new(.86f, .90f, .95f), Look = ParticleLook.Puff };
+    private ParticleEmitter? _breath; private int _breaths;
     /// <summary>The way that somebody takes who sees the towers lean, for the one who plays by itself.</summary>
     public Vector3 Course(Vector3 at)
     {
@@ -89,8 +118,8 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        _ice = new Mesh[4]; _dust.Clear(); _wall = null; _drawn = 0; for (int k = 0; k < 4; k++) { var s = new Shape(); FloeShape.Block(s, new(.86f, 1, .86f), (uint)k * 41 + 40, 16, 2.2f); _ice[k] = s.Build(Looks.Cliff); yield return .2f * k; }
-        var island = new Shape(); FloeShape.Block(island, new(3.15f, 9.2f, 8.8f), 77, 18); _island = island.Build(Looks.Cliff); foreach (var tower in Towers) { Tear(tower); yield return .8f; } _gap = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(Vector4.One, 0, .9f));
+        _ice = new Mesh[4]; _dust.Clear(); _wall = null; _drawn = 0; for (int k = 0; k < 4; k++) { var s = new Shape(); FloeShape.Block(s, new(.86f, 1, .86f), (uint)k * 41 + 40, 16, 2.2f); _ice[k] = s.Build(Looks.Cliff).Drawn(); yield return .2f * k; }
+        var island = new Shape(); FloeShape.Block(island, new(3.15f, 9.2f, 8.8f), 77, 18); _island = island.Build(Looks.Cliff).Drawn(); foreach (var tower in Towers) { Tear(tower); yield return .8f; } _gap = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(Vector4.One, 0, .9f));
     }
     private static readonly ParticleEffect Cloud = new() { Capacity = 90, Rate = 0, Bursts = [new(0, 26)], Lifetime = new(1.6f, 4.2f), Shape = ParticleShape.Sphere, ShapeSize = new(1.6f, .6f, 1.6f), Direction = Vector3.UnitY, Spread = 1.4f, Speed = new(1.5f, 7), Gravity = new(0, -.9f, 0), Drag = 1.6f, Size = new(1.6f, 3.8f), SizeCurve = new(.4f, 1, 1.7f, 2.4f), Opacity = new(.65f, .5f, .22f, 0), StartColor = new(.86f, .90f, .95f), EndColor = new(.86f, .90f, .95f), Look = ParticleLook.Puff };
     private static readonly ParticleEffect Wall = new() { Capacity = 420, Rate = 95, Lifetime = new(2.6f, 5.5f), Shape = ParticleShape.Box, ShapeSize = new(34, 3, 7), Direction = Vector3.Normalize(new(0, 1, -.35f)), Spread = .7f, Speed = new(2.5f, 9), Gravity = new(0, -.7f, 0), Drag = .9f, Size = new(4, 9), SizeCurve = new(.4f, 1, 1.6f, 2.2f), Opacity = new(.0f, .62f, .34f, 0), StartColor = new(.84f, .885f, .94f), EndColor = new(.86f, .90f, .95f), Look = ParticleLook.Puff };
@@ -99,6 +128,7 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        if (_closed) { _powder ??= new(Powder, 5, new(-3, South.Top - 4, -255), sight.Seconds - 20); _powder.Wind = new(world.Air.Wind.X, 0, world.Air.Wind.Y); _powder.Advance(sight.Seconds); _powder.Draw(scene); }
         if (_ice.Length == 0 || sight.Eye.Z > -20 && float.IsNaN(Front)) return; var list = new List<Instance>[] { [], [], [], [] }; float floor = South.Height(Island.X, Island.Z);
         if (_island != null) scene.Batches.Add(new(_island, [new(Matrix4x4.CreateTranslation(Island.X, floor + 3.6f, Island.Z), Piece)]) { StaticTransforms = true, Id = "ice_tower" });
         foreach (var tower in Towers)
@@ -107,7 +137,7 @@ internal sealed class Collapse(Barrier barrier) : Place
             list[tower.Seed % 4].Add(new(Pose(tower, at, lean), Piece));
         }
         // The crack opens first, then small pieces fall out of it, then the block.
-        var gaps = new List<Instance>(); foreach (var tower in Towers)
+        var gaps = new List<Instance>(); Splits(gaps, world, sight); foreach (var tower in Towers)
         {
             if (tower.Began < 0 || tower.Crack == null || !float.IsNaN(Front) && tower.At.Z > Front + 4 || Vector3.DistanceSquared(tower.From, sight.Eye) > 140 * 140) continue; float t = world.Tick - 1 - tower.Began + sight.Blend, done = t / (Warning * .8f);
             foreach (var (from, to, way, wide, when) in tower.Crack!)
@@ -136,10 +166,11 @@ internal sealed class Collapse(Barrier barrier) : Place
             }
         }
         // The floor goes down in slabs. The powder hides most of it.
-        if (!float.IsNaN(Front)) for (int i = 0; i < 46; i++) { float t = (sight.Seconds * .55f + SeededNoise.At(i, 1, 0, 7)) % 1, z = Front + 2 + 9 * SeededNoise.At(i, 2, 0, 7) + 5 * t; var (middle, half) = South.Gully(z); float x = middle + (SeededNoise.At(i, 3, 0, 7) * 2 - 1) * half, s = .5f + 1.5f * SeededNoise.At(i, 4, 0, 7); list[i % 4].Add(new(Matrix4x4.CreateScale(s * 1.4f, s * .7f, s) * Matrix4x4.CreateRotationZ(t * 2.6f * (i % 2 == 0 ? 1 : -1)) * Matrix4x4.CreateRotationX(t * 1.7f) * Matrix4x4.CreateTranslation(x, South.Slope(z) + 1.2f * MathF.Sin(t * 2.5f) - 14 * t * t, z), Piece)); }
+        if (!float.IsNaN(Front)) for (int i = 0; i < 46; i++) { float t = (sight.Seconds * .55f + SeededNoise.At(i, 1, 0, 7)) % 1, z = _wasFront + (Front - _wasFront) * sight.Blend + 2 + 9 * SeededNoise.At(i, 2, 0, 7) + 5 * t; var (middle, half) = South.Gully(z); float x = middle + (SeededNoise.At(i, 3, 0, 7) * 2 - 1) * half, s = .5f + 1.5f * SeededNoise.At(i, 4, 0, 7); list[i % 4].Add(new(Matrix4x4.CreateScale(s * 1.4f, s * .7f, s) * Matrix4x4.CreateRotationZ(t * 2.6f * (i % 2 == 0 ? 1 : -1)) * Matrix4x4.CreateRotationX(t * 1.7f) * Matrix4x4.CreateTranslation(x, South.Slope(z) + 1.2f * MathF.Sin(t * 2.5f) - 14 * t * t, z), Piece)); }
         for (int k = 0; k < 4; k++) if (list[k].Count > 0) scene.Batches.Add(new(_ice[k], [.. list[k]]) { Id = "ice_tower" });
         foreach (var tower in Towers) { if (tower.Age == 1 || tower.Age > 1 && tower.Age < 12 && _drawn != (int)tower.Seed + 1000) { _drawn = (int)tower.Seed + 1000; var crumbs = new ParticleEmitter(Crumbs with { Duration = 2 }, tower.Seed + 1, tower.From - new Vector3(0, tower.Size, 0), sight.Seconds); _dust.Add(crumbs); } if (tower.Lies && tower.Age == Warning + Falling) { tower.Age++; _dust.Add(new(Cloud, tower.Seed + 90, tower.At + Vector3.UnitY, sight.Seconds)); } }
         if (!float.IsNaN(Front)) { _wall ??= new(Wall, 3, new(0, South.Slope(Front), Front), sight.Seconds); _wall.Position = new(South.Gully(Front).Middle, South.Slope(Front) + .5f, Front + 5); _wall.Advance(sight.Seconds); _wall.Draw(scene); }
+        if (sight.Eye.Z < -140 && (float.IsNaN(Front) || South.HoleZ < Front) && MathF.Abs(sight.Eye.Z - South.HoleZ) < 70) { int now_ = (int)(sight.Seconds / 4.6f); if (_breath == null || now_ != _breaths) { _breaths = now_; _breath = new(Breath, (uint)now_ + 200, barrier.Hole + South.HoleWay * 2, sight.Seconds); } _breath.Advance(sight.Seconds); _breath.Draw(scene); }
         foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float now = sight.Seconds; _dust.RemoveAll(d => d.Finished(now));
     }
 }

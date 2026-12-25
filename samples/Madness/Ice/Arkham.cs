@@ -26,8 +26,28 @@ internal sealed class Arkham(Vector3 at) : Place
         (new(1.4f, .45f, -2.4f), new(1.6f, .9f, 1.2f), 'c', .12f), (new(3.6f, .5f, -2.7f), new(1.2f, 1.0f, .9f), 'c', -.1f), (new(-13.2f, .4f, 0), new(1.6f, .8f, 1.3f), 'w', 0), (new(-6.2f, .28f, 2.6f), new(1.8f, .55f, 1.7f), 'w', 0),
     ];
 
+    // ---- Under steam. From the top of the barrier she is a toy, and she leaves before the ice shuts.
+
+    /// <summary>Where she is, the way she has turned from where she lay, and how fast she goes.</summary>
+    public Vector3 Now { get; private set; }
+    private float _turn, _pace; private Vector3 _was; private float _wasTurn; private bool _sails; private int _puffs; private ParticleEmitter? _smoke, _steam;
+    private static Vector3 Funnel(Vector3 now, float turn) { var (s, c) = Exact.SinCos(turn); return now + new Vector3(12.85f * c, Deck + 8, -12.85f * s); }
+    /// <summary>She has come in to the edge of the ice and waits.</summary>
+    public void Wait(Vector3 where) => Now = _was = where;
+    /// <summary>She turns her bow to the open sea and goes.</summary>
+    public void Sail() => _sails = true;
+    /// <summary>One blast of her horn. Whoever is far away sees the steam before the sound arrives.</summary>
+    public void Blow() => _puffs++;
+    public override void Tick(World world)
+    {
+        (_was, _wasTurn) = (Now, _turn); if (!_sails) return; _pace = MathF.Min(3.4f, _pace + .10f * World.Dt); _turn = MathF.Min(1.75f, _turn + _pace * .0135f * World.Dt); var (s, c) = Exact.SinCos(_turn); Now += Exact.Scale(new Vector3(-c, 0, s), _pace * World.Dt);
+    }
+    private static readonly ParticleEffect Coal = new() { Capacity = 220, Rate = 5.5f, Lifetime = new(18, 30), Shape = ParticleShape.Sphere, ShapeSize = new(.5f), Direction = Vector3.UnitY, Spread = .22f, Speed = new(1.6f, 2.6f), Gravity = new(0, -.02f, 0), Drag = .12f, Size = new(1.7f, 2.6f), SizeCurve = new(.5f, 1.6f, 3.4f, 6.0f), Opacity = new(.75f, .42f, .20f, 0), StartColor = new(.10f, .095f, .09f), EndColor = new(.36f, .36f, .37f), Look = ParticleLook.Puff };
+    private static readonly ParticleEffect Steam = new() { Capacity = 120, Rate = 34, Duration = 1.9f, Lifetime = new(3, 6.5f), Shape = ParticleShape.Sphere, ShapeSize = new(.35f), Direction = Vector3.UnitY, Spread = .3f, Speed = new(11, 19), Drag = .8f, Size = new(3.4f, 6), SizeCurve = new(.4f, 1.4f, 2.3f, 3.2f), Opacity = new(1, .85f, .5f, 0), StartColor = new(.95f, .95f, .95f), EndColor = new(.9f, .92f, .95f), Look = ParticleLook.Puff };
+
     public override void Lay(World world, Level level)
     {
+        (Now, _was, _turn, _wasTurn, _pace, _sails, _puffs) = (at, at, 0, 0, 0, false, 0); (_smoke, _steam, _drawn) = (null, null, 0);
         level.Box(at + new Vector3(-17, -2, -Beam), at + new Vector3(18, Deck, Beam), Stuff.Wood);
         // The rail in short pieces that follow her side. The last ones close bow and stern.
         for (int i = -9; i < 9; i++)
@@ -39,7 +59,7 @@ internal sealed class Arkham(Vector3 at) : Place
         foreach (var (middle, size, kind, turn) in Cargo) level.Solid([RigidShape.Box(size / 2)], at + middle + new Vector3(0, Deck, 0), Exact.Turn(Vector3.UnitY, turn), kind == 'c' ? Stuff.Wood : Stuff.Wood);
     }
 
-    private readonly List<Mesh> _parts = [];
+    private int _drawn; private readonly List<Mesh> _parts = [];
     public override IEnumerable<float> Load(World world)
     {
         _parts.Clear(); Shape hull = new(), wood = new(), spar = new(), canvas = new(), tar = new(), iron = new(), funnel = new(), paint = new(), sheet = new(), rope = new();
@@ -103,7 +123,7 @@ internal sealed class Arkham(Vector3 at) : Place
         for (int k = 0; k < 9; k++) foreach (int s in (ReadOnlySpan<int>)[-1, 1]) { float x = -15 + k * 3.3f; if (s < 0 && Gap(x)) continue; var p = new Vector3(x, Deck + .75f, s * (Wide(x / Half) - .32f)); for (int j = 0; j < 4; j++) rope.Tube([.. Enumerable.Range(0, 13).Select(i => { var (sn, c) = MathF.SinCos(i * MathF.Tau / 12); return p + new Vector3(sn * (.13f + .02f * j), c * .24f - .1f, -s * (.02f + .02f * j)); })], _ => .014f, 5, false); }
         // The ladder of rope down to the boat.
         for (int k = 0; k < 9; k++) wood.Box(new(-6, Deck - .1f - k * .34f, -4.62f), new(.5f, .035f, .11f)); foreach (float x in (ReadOnlySpan<float>)[-6.22f, -5.78f]) rope.Rope(new(x, Deck + .1f, -4.5f), new(x, .1f, -4.62f), .014f, 0, 2); wood.Box(new(-6, Deck - .2f, -Beam - .35f), new(.8f, .06f, .7f));
-        foreach (var (shape, look) in new[] { (hull, Looks.Hull), (wood, Looks.Wood), (spar, Looks.Spar), (canvas, Looks.Canvas), (tar, Looks.Tar), (iron, Looks.Iron), (funnel, Looks.Funnel), (paint, Looks.Paint), (sheet, Looks.Tarpaulin), (rope, Looks.Rope) }) _parts.Add(shape.Build(look)); yield return .4f;
+        foreach (var (shape, look) in new[] { (hull, Looks.Hull), (wood, Looks.Wood), (spar, Looks.Spar), (canvas, Looks.Canvas), (tar, Looks.Tar), (iron, Looks.Iron), (funnel, Looks.Funnel), (paint, Looks.Paint), (sheet, Looks.Tarpaulin), (rope, Looks.Rope) }) _parts.Add(shape.Build(look).Drawn()); yield return .4f;
     }
 
     /// <summary>A crate out of boards with battens, or a hatch with a coaming.</summary>
@@ -119,6 +139,9 @@ internal sealed class Arkham(Vector3 at) : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // She rolls a little in what is left of the swell. The deck under the player does not.
-        var place = new Instance[] { new(Matrix4x4.CreateTranslation(at), Vector4.One) }; foreach (var part in _parts) scene.Batches.Add(new(part, place) { StaticTransforms = true, Id = "arkham" });
+        var now = Vector3.Lerp(_was, Now, sight.Blend); float turn = _wasTurn + (_turn - _wasTurn) * sight.Blend; var place = new Instance[] { new(Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(now), Vector4.One) }; foreach (var part in _parts) scene.Batches.Add(new(part, place) { StaticTransforms = !_sails, Id = "arkham" });
+        // The fire is always lit under her boiler, and the wind lays the smoke down over the water.
+        var wind = new Vector3(world.Air.Wind.X, 0, world.Air.Wind.Y); _smoke ??= new(Coal, 7, Funnel(now, turn), sight.Seconds - 28); _smoke.Position = Funnel(now, turn); _smoke.Wind = wind; _smoke.Advance(sight.Seconds); _smoke.Draw(scene);
+        if (_puffs > _drawn) { _drawn = _puffs; _steam = new(Steam, (uint)_puffs + 20, Funnel(now, turn) + new Vector3(-.9f, 1, 0), sight.Seconds); } if (_steam == null) return; _steam.Wind = wind; _steam.Advance(sight.Seconds); _steam.Draw(scene);
     }
 }
