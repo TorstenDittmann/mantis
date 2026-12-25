@@ -38,6 +38,18 @@ internal static class DogShape
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
         foreach (var act in Enum.GetValues<FoxAct>()) foreach (var coat in Enum.GetValues<FoxCoat>()) Fox(act, coat, act == FoxAct.Goes ? .8f : 0); Fox(FoxAct.Goes, FoxCoat.White, 2.4f, "trots"); Fox(FoxAct.Goes, FoxCoat.Red, 6, "runs");
+        Turns("cat-turns", cat: true); Turns("fox-turns", cat: false);
+        // On the spot, to and fro: whose feet slide is seen here first.
+        static void Turns(string name, bool cat)
+        {
+            CatMotion? one = null; CatSight? of = null; FoxMotion? two = null; FoxSight? sight = null; int done = 0;
+            Show.Add(name, canvas =>
+            {
+                one ??= new(); of ??= new(one, CatCoat.Three); two ??= new(); sight ??= new(two, FoxCoat.Red);
+                for (; done <= canvas.Time * 60; done++) { float turn = 1.4f * MathF.Sin(done / 70f); one.Tick(default, turn, CatAct.Goes, done); two.Tick(default, turn, FoxAct.Stands, done); }
+                if (cat) of.Draw(canvas.Scene, canvas.Eye, 1); else sight.Draw(canvas.Scene, canvas.Eye, 1);
+            });
+        }
         HindMotion? hind = null; HindSight? she = null; int steps = 0;
         Show.Add("hind", canvas => { hind ??= new(); she ??= new(hind); for (; steps <= canvas.Time * 60; steps++) hind.Tick(new(default, 0, 0, 1, 0, null), p => p with { Y = 0 }); she.Draw(canvas.Scene, canvas.Eye, 1); });
         static void Cat(CatAct act, CatCoat coat, float pace, string? name = null)
