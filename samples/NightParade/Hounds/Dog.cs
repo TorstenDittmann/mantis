@@ -106,7 +106,7 @@ internal sealed class Dog(ProjectGame game)
                 (goal, want) = _amble.Tick(Feet, _pace); if (Shoal.Of(game).Hushed) want = 0; if (_eats > 0) { want = 0; if (--_eats % 46 == 12) game.Cue("chew", Feet + Scale(Ahead, .5f), .8f); } if (_sings > 0) { want = 0; if (_sings-- == 190) game.Cue("howl-dog", Feet + new Vector3(0, .6f, 0), 1); }
                 if (_amble.Act != null) Eye = _amble.Watch;
                 else if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
-                else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
+                else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : Yokai.Silk.Of(game).Threads > 0 ? game.Hunter.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 break;
             case Dogs.Lead:
                 // Nose down, some metres ahead, and it waits for slow hunters.

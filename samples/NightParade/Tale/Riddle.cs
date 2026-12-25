@@ -70,8 +70,8 @@ internal static class Leaves
         "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
-        "gatehouse" or "bathhouse" or "icefall" or "watch" => Pass.Winter.Thought(w, place) ?? "",
-        _ => ""
+        "silk" => w.Fact("silk") switch { "opened" => "Nine pairs of sandals, and they point to the road.", "cut" => "One of them was breathing.", _ => w.Fact("silk.loft") != "" ? "Something hangs in the loft, and some of it breathes." : w.Fact("silk.cut") != "" ? "She feels it when one cuts." : w.Fact("silk.sandals") != "" ? "Nine pairs of sandals. All of them point into the house." : w.Fact("silk.met") != "" ? "A lady who reels, and never shows her face." : "" },
+        _ => Sites.All.Of(place)?.Thought?.Invoke(w) ?? ""
     };
 
     /// <summary>Where a contract that one has taken wants one to go. The map opens there.</summary>

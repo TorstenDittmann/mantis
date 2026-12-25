@@ -7,18 +7,18 @@ namespace MantisProject.Homes;
 /// <summary>What is built on each place. A place without a real plan stays empty in the game. With NIGHT_GREY=1 it shows a grey one from its kind, to see how much room it needs.</summary>
 internal static class Plans
 {
-    /// <summary>The real ones, by the id of the place. Add yours in one line.</summary>
+    /// <summary>The older ones, by the id of the place. A new one goes into its own file in Sites.</summary>
     private static readonly Dictionary<string, Action<Plan>> Real = new()
     {
         ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); },
         ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); },
         ["teahouse"] = Ruin.Solids,
+        ["silk"] = Yokai.SilkHouse.Solids,
         ["lanterns"] = Seven.Solids,
         ["ridge"] = Ridge.Solids,
         ["wolves"] = Pass.Wolves.Solids,
-        ["tunnel"] = Pass.Tunnel.Solids, ["orchard"] = Island.Orchard.Solids,
+        ["tunnel"] = Pass.Tunnel.Solids,
         ["hermit"] = Mountain.Hermit.Solids,
-        ["whale"] = Hounds.WhaleShrine.Solids,
         ["foxgate"] = FoxGate.Solids,
         ["charcoal"] = Great.Charcoal.Solids,
         ["snowmen"] = Pass.Forty.Solids,
@@ -42,7 +42,7 @@ internal static class Plans
     public static Plan Build(Place place)
     {
         var plan = new Plan(place);
-        if (Real.TryGetValue(place.Id, out var build)) build(plan); else if (Greys) Grey(place, plan);
+        if (Real.TryGetValue(place.Id, out var build)) build(plan); else if (Sites.All.Of(place.Id)?.Solids is { } solids) solids(plan); else if (Greys) Grey(place, plan);
         return plan;
     }
 

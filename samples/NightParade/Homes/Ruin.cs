@@ -93,7 +93,7 @@ internal static class Ruin
         for (int i = 0; i < 90; i++) { float x = -3 + 6.5f * Dice(i + 1300), z = -2.7f + 5.4f * Dice(i + 1400); Leaf(fine, On(x, z, .055f + .03f * Dice(i + 1500)), Dice(i + 1600) * Tau, .045f + .02f * Dice(i + 1700), i + 1800); }
     }
     /// <summary>A maple leaf with five points, a little cupped.</summary>
-    private static void Leaf(Maker m, Vector3 at, float turn, float size, int seed)
+    internal static void Leaf(Maker m, Vector3 at, float turn, float size, int seed)
     {
         float red = .75f + .5f * Dice(seed); var tone = new Vector4(5.6f * red, 1.15f * (.5f + 1.2f * Dice(seed + 7)), .9f, 1); Vector3 P(float a, float r) => at + new Vector3(Cos(turn + a) * r, r * .22f * Sin(seed + a), Sin(turn + a) * r) * size;
         for (int i = -2; i <= 2; i++) { float a = i * .72f, l = i == 0 ? 1.1f : Abs(i) == 1 ? .95f : .62f; m.Quad(Looks.Leafy, at, P(a - .34f, l * .46f), P(a, l), P(a + .34f, l * .46f), Vector3.UnitY, tone, default, new(.01f, 0), new(.02f, .02f), new(0, .01f)); }

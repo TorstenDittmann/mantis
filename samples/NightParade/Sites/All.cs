@@ -1,0 +1,67 @@
+using System.Numerics;
+
+namespace MantisProject.Sites;
+
+/// <summary>Everything that has a file in this folder, asked together. To add one that is not here yet, write its file and put its name into the list, in the order of the alphabet.</summary>
+internal static partial class All
+{
+    private static Site[]? _each;
+    public static Site[] Each => _each ??=
+    [
+        Abbot,
+        Bathhouse,
+        Bell,
+        Castle,
+        Dolls,
+        FirstGate,
+        Gatehouse,
+        Hall,
+        Icefall,
+        LongRoads,
+        Monastery,
+        Orchard,
+        Parade,
+        Ropeway,
+        Roots,
+        Salt,
+        Smithy,
+        Tea,
+        Temple,
+        Umbrellas,
+        Watch,
+        WetWoman,
+        Whale,
+        Wreck,
+    ];
+
+    private static readonly Lazy<Func<Vector3, bool>[]> _open = new(() => [.. Each.Select(s => s.Open).OfType<Func<Vector3, bool>>()]), _bare = new(() => [.. Each.Select(s => s.Bare).OfType<Func<Vector3, bool>>()]);
+
+    public static Site? Of(string id) => Array.Find(Each, s => s.Id == id);
+    public static bool Open(Vector3 p) { foreach (var ask in _open.Value) if (ask(p)) return true; return false; }
+    public static bool Bare(Vector3 p) { foreach (var ask in _bare.Value) if (ask(p)) return true; return false; }
+
+    public static void Tick(ProjectGame w) { foreach (var s in Each) if (s.Tick != null && s.Near(w.Hunter.Feet)) s.Tick(w); }
+    public static void Forget(ProjectGame w) { foreach (var s in Each) s.Forget?.Invoke(w); }
+    public static IEnumerable<Handle> Handles(ProjectGame w) { foreach (var s in Each) if (s.Handles != null && s.Near(w.Hunter.Feet)) foreach (var h in s.Handles(w)) yield return h; }
+    public static bool Asks(ProjectGame w) { foreach (var s in Each) if (s.Asks?.Invoke(w) == true) return true; return false; }
+    public static (string Do, string Then)[]? Choices(ProjectGame w) { foreach (var s in Each) if (s.Choices?.Invoke(w) is { } all) return all; return null; }
+    public static bool Hands(ProjectGame w, Mantis.Game.PlayerCommand input) { foreach (var s in Each) if (s.Hands?.Invoke(w, input) == true) return true; return false; }
+    public static bool Warm(ProjectGame w, Vector3 at) { foreach (var s in Each) if (s.Warm?.Invoke(w, at) == true) return true; return false; }
+    public static Vector3? Mouth(ProjectGame w, string text) { foreach (var s in Each) if (s.Mouth?.Invoke(w, text) is { } at) return at; return null; }
+    public static float Lid(ProjectGame w, float blend) { float lid = 0; foreach (var s in Each) if (s.Lid != null) lid = MathF.Max(lid, s.Lid(w, blend)); return lid; }
+
+    // Which of them have been asked to come, and in a browser what is still to be made.
+    private static readonly HashSet<string> _asked = []; private static readonly Queue<Action> _parts = []; private static int _pictures;
+    public static void Draw(Canvas canvas, ProjectGame w)
+    {
+        foreach (var s in Each)
+        {
+            if (s.Parts != null && !_asked.Contains(s.Id) && Vector3.Distance(canvas.Eye, s.At()) < s.Ahead)
+            {
+                _asked.Add(s.Id); var parts = s.Parts(); if (OperatingSystem.IsBrowser()) foreach (var part in parts) _parts.Enqueue(part); else Task.Run(() => { foreach (var part in parts) part(); });
+            }
+            if (s.Draw != null && s.Near(canvas.Eye)) s.Draw(canvas, w);
+        }
+        if (_parts.Count > 0 && ++_pictures % 4 == 0) _parts.Dequeue()();
+    }
+}
