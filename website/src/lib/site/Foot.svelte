@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { groups, RELEASE, REPO, ROADMAP, VERSION } from "$lib/site";
+  import { groups, RELEASE, REPO, ROADMAP, VERSION } from "#lib/site.ts";
   import Mark from "./Mark.svelte";
 </script>
 
