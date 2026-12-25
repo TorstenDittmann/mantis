@@ -565,6 +565,8 @@ internal static class Lengths
         ["c11.table.2"] = 7.6004376f,
         ["c11.table.3"] = 6.0447917f,
         ["c11.table"] = 8.443438f,
+        ["c11.toy.2"] = 7.3461456f,
+        ["c11.toy"] = 7.2899585f,
         ["c11.voice.2"] = 6.8204794f,
         ["c11.voice.3"] = 5.6799583f,
         ["c11.voice"] = 11.665f,
