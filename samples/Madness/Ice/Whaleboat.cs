@@ -89,7 +89,7 @@ internal sealed class Whaleboat : Adrift
             {
                 var tip = lockAt + right * (side * reach) - new Vector3(0, .38f, 0); foreach (var floe in _sea.Floes) if (Sea.Gap(floe, tip) < -.25f)
                 {
-                    float force = MathF.Abs(speed); if (force < .5f && !pulls) break; _jam[i] = 70; Worn[i]++; if (Worn[i] >= 3) { Oars[i] = false; world.Say("snap", tip, -ahead, 1, Name, "oar"); } else world.Say("knock", tip, -ahead, .5f + force * .3f, Name, "oar");
+                    float force = MathF.Abs(speed); if (force < .5f && !pulls) break; _jam[i] = 70; Worn[i]++; if (Worn[i] >= 3 && Spare(i)) { Oars[i] = false; world.Say("snap", tip, -ahead, 1, Name, "oar"); } else world.Say("knock", tip, -ahead, .5f + force * .3f, Name, "oar");
                     _rigid.ApplyImpulse(Body, ahead * (-speed * .22f * mass)); _rigid.SetVelocity(Body, _rigid[Body].Velocity, _rigid[Body].AngularVelocity + new Vector3(0, -side * .16f * force, 0)); break;
                 }
             }
@@ -117,6 +117,8 @@ internal sealed class Whaleboat : Adrift
     public void Shove(Vector3 way, float speed) { var state = _rigid[Body]; _rigid.ApplyImpulse(Body, way * (speed * state.Mass)); }
     /// <summary>Something struck the hull from below or from the side.</summary>
     public void Slam(World world, Vector3 at, Vector3 way, float speed) { var state = _rigid[Body]; _rigid.ApplyImpulse(Body, way * (speed * state.Mass), at); Hull.Pour(0, .16f * speed); world.Say("slam", at, way, speed, Name, "hull"); }
+    // The last oar of a side is pulled in before it breaks. Without it a boat would lie still for good.
+    private bool Spare(int oar) { for (int i = 0; i < 4; i++) if (i != oar && Side(i) == Side(oar) && Oars[i] && Men[i]) return true; return false; }
     public int Rowing { get { int n = 0; for (int i = 0; i < 4; i++) if (Oars[i] && Men[i]) n++; return n; } }
 
     /// <summary>Steer along the lead, as somebody who knows it.</summary>

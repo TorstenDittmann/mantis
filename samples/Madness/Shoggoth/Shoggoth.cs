@@ -84,9 +84,16 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     private static (float, float, float) Seen(Stare eye) => (eye.Shut ? 0 : eye.Lit > 0 ? .92f - .62f * eye.Blind : 1 - .4f * eye.Blind, eye.Shut || eye.Lit <= 0 ? 0 : Math.Clamp(eye.Lit / 4f, 0, 1) * Math.Clamp((44 - eye.Lit) / 14f, .12f, 1), eye.Bare);
     /// <summary>How much of a cave it lights by itself, from 0 to 1, for those who meet it in the dark.</summary>
     public float Lantern { get; set; }
+    /// <summary>It stretches a feeler over whatever stands between, up to an arm's length before the player's face, opens an eye at its tip, looks at him, and takes it back.</summary>
+    public void Feel(World world) { _felt = 1; world.Say("feel", Head, Scale(world.Hero.Eye - Head, 1 / MathF.Max(.1f, Length(world.Hero.Eye - Head))), 1, Id); }
+    /// <summary>How many ticks it feels: it comes, it looks, it goes.</summary>
+    public const int Comes = 110, Looks = 170, Goes = 80;
+    public bool Feels => _felt > 0;
+    private int _felt;
 
     public override void Tick(World world)
     {
+        if (_felt > 0 && ++_felt > Comes + Looks + Goes) _felt = 0; if (Doing == "hunt" && _felt > Comes && _felt < Comes + Looks) _felt = Comes + Looks; // It has heard enough.
         _was = Feet; base.Tick(world); _wentBefore = _went; _went += Length(Feet - _was); Pulls(world); _flowBefore = _flow; _flow += (Speed / 2.3f * .45f + (Held > 0 ? .5f : .16f)) * World.Dt; _gaze += (world.Hero.Eye - _gaze) * .12f;
         _pain += ((Held > 0 || Doing is "recoil" or "burst" ? 1 : 0) - _pain) * .09f; for (int i = 0; i < world.Cues.Count; i++) if (world.Cues[i].Name == "burst" && world.Cues[i].Who == Id) _burst = 1; _burst = MathF.Max(_burst * .965f, Glare * Glare * .3f);
         if (_behind.Count == 0 || Length(Feet - _behind[^1]) > .5f) { _behind.Add(Feet); if (_behind.Count > Long * 2 + 2) _behind.RemoveAt(0); }
@@ -131,9 +138,10 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var front = Vector3.Lerp(_was, Feet, sight.Blend); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
-        _flesh.Flow = flow; _flesh.Look = new(Eyes, 1 - .55f * world.Air.Dark); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Phase = Stares != null ? Phase : null; _flesh.Eyes3 = Stares is { } three ? [Seen(three[0]), Seen(three[1]), Seen(three[2])] : null; _flesh.Begin();
+        _flesh.Flow = flow; _flesh.Look = new(Eyes, 1 - .55f * world.Air.Dark); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe || _felt > Comes && _felt < Comes + Looks ? .95f : .3f); _flesh.Phase = Stares != null ? Phase : null; _flesh.Eyes3 = Stares is { } three ? [Seen(three[0]), Seen(three[1]), Seen(three[2])] : null; _flesh.Begin();
         float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3);
-        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Lantern > 0) sight.Lights.Add(LocalLight.Point(rim + way * 2.4f + new Vector3(0, .6f, 0), new Vector3(.40f, .80f, .34f) * Lantern * (430 + 90 * MathF.Sin(sight.Seconds * 1.1f) + 45 * MathF.Sin(sight.Seconds * 2.7f)), 36) with { Shadows = true, Scatter = .35f, Specular = .5f });
+        if (_felt > 0) _flesh.Feeler(rim, world.Hero.Eye, Feet.Y, (_felt - 1 + sight.Blend) / 60, sight.Seconds, sight.Lights);
+        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Lantern > 0) sight.Lights.Add(LocalLight.Point(rim + way * 2.4f + new Vector3(0, .6f, 0), new Vector3(.40f, .80f, .34f) * Lantern * (430 + 90 * MathF.Sin(sight.Seconds * 1.1f) + 45 * MathF.Sin(sight.Seconds * 2.7f)), 36) with { Shadows = true, Scatter = Foe ? .35f : .14f, Specular = .5f });
         if (Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
     }
 }

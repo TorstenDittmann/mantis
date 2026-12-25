@@ -11,7 +11,7 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
     // A round vault a hundred feet wide and fifty high, a tunnel fifteen feet each way, and the polished cave of 75 by 50 feet.
     public static readonly Vector3 Vault = new(0, -8, -58), Mouth = new(0, -8, -73), Polished = new(0, -20, -165);
     public override Beat[] Beats { get; } = [new("bird", new(0, 0, 0), 0, Bird, "birds.met"), new("vault", new(0, -8, -46), 0, Rotunda, "birds.vault"), new("tunnel", Mouth + new Vector3(0, -.5f, -6), 0, Tunnel, "birds.polished"), new("near", Polished + new Vector3(0, 0, 9), 0, Near, "birds.near")];
-    public override Place[] Places() => [new DeepWay(), new Menagerie("bird"), new Finds(new Finds.Left(Laid.Stone, new(-2.7f, -3.5f, -24.4f), .5f)), new Papers(new Papers.Left(Paper.Names, new(-2.7f, -3.5f + Finds.High, -24.4f), 1.3f))];
+    public override Place[] Places() => [new DeepWay(), new Speck(), new Menagerie("bird"), new Finds(new Finds.Left(Laid.Stone, new(-2.7f, -3.5f, -24.4f), .5f)), new Papers(new Papers.Left(Paper.Names, new(-2.7f, -3.5f + Finds.High, -24.4f), 1.3f))];
     private Harken _harken = new(); private float _glow;
     /// <summary>Something that shines goes by at the end of the tunnel: from 1, when it comes, to 0, when it is gone.</summary>
     public float Glow => _glow;
@@ -58,10 +58,10 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         // Whoever was heard on the way down has less time, and it is surer of him.
         var me = (BlindBirds)w.Chapter; var flock = w.Find<Flock>("cave")!; var from = Polished + new Vector3(24, 0, -4); flock.Dread = from; w.Speak(Lines12.Quiet, Lines12.Smell); var friend = w.Find<Person>("danforth")!;
         w.Level.Add(new("among", flock.Home + new Vector3(0, 1.3f, 0), "Stand among them, and put out the light", x => x.Hero.Lit = false) { Hold = .4f, Reach = 2.4f }); w.Aim("Hide among the birds, and put out the light", handle: "among"); int since = w.Tick; yield return () => w.Done("among")() || w.Tick - since > 60 * (me._harken.Heard > 1 ? 9 : 16);
-        friend.Lit = false; w.Rest(); w.Blow(w.Air with { Dark = 1 }, 5); w.Play("shoggoth", .8f); var it = (Shoggoth)w.Bring(new Shoggoth("it", from)); it.Eyes = 1; it.Act("search").Go(2.6f, Polished + new Vector3(1.5f, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); int sure = Math.Min(2, me._harken.Heard) * 25;
+        friend.Lit = false; w.Rest(); w.Blow(w.Air with { Dark = 1 }, 5); w.Play("shoggoth", .8f); var it = (Shoggoth)w.Bring(new Shoggoth("it", from)); it.Eyes = 1; it.Lantern = .014f; it.Act("search").Go(2.6f, Polished + new Vector3(1.5f, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); int sure = Math.Min(2, me._harken.Heard) * 25;
         bool Hears() { bool finds = Exact.Length(it.Feet - w.Hero.Feet) < (w.Hero.Lit ? 20 : 11) && (w.Hero.Lit || w.Hero.Speed > .9f || w.Hero.Noise > 4 || flock.Cover < .1f || flock.Angry); sure = Math.Clamp(sure + (finds ? 2 : -1), 0, 200); it.Act(sure > 60 ? "hunt" : "search"); if (sure > 130 && w.Role is not Taken) w.Be(new Taken(it)); return sure < 60; }
-        // It stops before them for six seconds.
-        yield return () => Hears() && it.Arrived; w.Say("piping", it.Feet, default, .6f, "it"); int stood = w.Tick; yield return () => Hears() && w.Tick - stood > 60 * 6; it.Go(2.6f, Polished + new Vector3(-24, 0, -4)); yield return () => Hears() && it.Arrived;
+        // It stops before them and feels for what does not belong there. Whoever holds still while an eye opens before his face is a bird.
+        yield return () => Hears() && it.Arrived; w.Say("piping", it.Feet, default, .6f, "it"); int stood = w.Tick; yield return () => Hears() && w.Tick - stood > 50; it.Feel(w); yield return () => Hears() && !it.Feels; stood = w.Tick; yield return () => Hears() && w.Tick - stood > 40; it.Go(2.6f, Polished + new Vector3(-24, 0, -4)); yield return () => Hears() && it.Arrived;
         // They begin to talk again, and that is how one knows.
         w.Beings.Remove(it); flock.Dread = null; yield return () => !flock.Hushed; yield return w.After(1.5f); w.Blow(w.Air with { Dark = 0 }, 1); w.Hero.Lit = friend.Lit = true; w.Speak(Lines12.After); yield return w.After(3); flock.Home = Polished + new Vector3(-9, 0, 3);
         // What it left on the floor crawls after them.
