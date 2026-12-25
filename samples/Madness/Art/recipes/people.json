@@ -1,0 +1,187 @@
+{
+  "rigs": {
+    "people_man": "people/bodies/man.glb",
+    "people_mid": "people/bodies/man_mid.glb",
+    "people_far": "people/bodies/man_far.glb",
+    "people_head_shapes": "people/bodies/head_shapes.glb",
+    "people_own_broad": "people/bodies/own_broad.glb",
+    "people_own_danforth": "people/bodies/own_danforth.glb",
+    "people_own_dark": "people/bodies/own_dark.glb",
+    "people_own_dyer": "people/bodies/own_dyer.glb",
+    "people_own_gedney": "people/bodies/own_gedney.glb",
+    "people_own_lake": "people/bodies/own_lake.glb",
+    "people_own_lean": "people/bodies/own_lean.glb",
+    "people_own_old": "people/bodies/own_old.glb",
+    "people_own_pabodie": "people/bodies/own_pabodie.glb",
+    "people_table": "people/bodies/table.glb",
+    "people_table_mid": "people/bodies/table_mid.glb",
+    "people_table_far": "people/bodies/table_far.glb",
+    "people_lake_acts": "people/bodies/lake_acts.glb",
+    "people_pack": "people/bodies/pack.glb",
+    "people_pack_mid": "people/bodies/pack_mid.glb",
+    "people_pack_far": "people/bodies/pack_far.glb"
+  },
+  "scenes": {
+    "people_looks": "people/bodies/looks.gltf",
+    "people_look_broad": "people/bodies/look_broad.gltf",
+    "people_look_danforth": "people/bodies/look_danforth.gltf",
+    "people_look_dark": "people/bodies/look_dark.gltf",
+    "people_look_dyer": "people/bodies/look_dyer.gltf",
+    "people_look_gedney": "people/bodies/look_gedney.gltf",
+    "people_look_lake": "people/bodies/look_lake.gltf",
+    "people_look_table": "people/bodies/look_table.gltf",
+    "people_look_lean": "people/bodies/look_lean.gltf",
+    "people_look_old": "people/bodies/look_old.gltf",
+    "people_look_pabodie": "people/bodies/look_pabodie.gltf"
+  },
+  "surfaces": {
+    "people_cloth": {
+      "source": "people/cloth.glsl",
+      "vertex": "people/flutter.glsl",
+      "parameters": {
+        "coat": [
+          0.2,
+          0.16,
+          0.1,
+          0.6
+        ],
+        "legs": [
+          0.05,
+          0.05,
+          0.055,
+          0
+        ],
+        "wool": [
+          0.3,
+          0.05,
+          0.04,
+          0
+        ],
+        "pelt": [
+          0.08,
+          0.055,
+          0.035,
+          0
+        ]
+      },
+      "textures": {
+        "weaves": "color",
+        "reliefs": "2d"
+      }
+    },
+    "people_strands": {
+      "source": "people/strands.glsl",
+      "vertex": "people/gust.glsl",
+      "parameters": {
+        "tone": [
+          0.08,
+          0.05,
+          0.03,
+          0.4
+        ],
+        "tips": [
+          0.5,
+          0.42,
+          0.32,
+          0.6
+        ],
+        "grey": [
+          0.4,
+          0.38,
+          0.36,
+          0
+        ]
+      }
+    },
+    "people_eyes": {
+      "source": "people/eyes.glsl",
+      "parameters": {
+        "look": [
+          0.4,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "ball": "color"
+      }
+    },
+    "people_face": {
+      "source": "people/face.glsl",
+      "parameters": {
+        "look": [
+          0.95,
+          0.95,
+          0.95,
+          1
+        ],
+        "beard": [
+          0.05,
+          0.035,
+          0.025,
+          0
+        ],
+        "sheet": [
+          0.63574,
+          0.16992,
+          0.36426,
+          0.68604
+        ]
+      },
+      "textures": {
+        "portrait": "color",
+        "relief": "2d"
+      }
+    }
+  },
+  "licenses": {
+    "people/bodies/weaves.jpg": "CC0, Poly Haven fabrics and patterns by the Mantis authors",
+    "people/bodies/reliefs.jpg": "CC0, Poly Haven fabrics and patterns by the Mantis authors"
+  },
+  "packs": {
+    "rucksack": [
+      "people_pack"
+    ],
+    "man-broad": [
+      "people_own_broad",
+      "people_look_broad"
+    ],
+    "man-danforth": [
+      "people_own_danforth",
+      "people_look_danforth"
+    ],
+    "man-dark": [
+      "people_own_dark",
+      "people_look_dark"
+    ],
+    "man-dyer": [
+      "people_own_dyer",
+      "people_look_dyer"
+    ],
+    "man-gedney": [
+      "people_own_gedney",
+      "people_look_gedney"
+    ],
+    "man-lake": [
+      "people_own_lake",
+      "people_look_lake"
+    ],
+    "man-lean": [
+      "people_own_lean",
+      "people_look_lean"
+    ],
+    "man-old": [
+      "people_own_old",
+      "people_look_old"
+    ],
+    "man-pabodie": [
+      "people_own_pabodie",
+      "people_look_pabodie"
+    ],
+    "man-table": [
+      "people_table",
+      "people_look_table"
+    ]
+  }
+}

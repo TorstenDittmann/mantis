@@ -1,0 +1,33 @@
+{
+  "scenes": {
+    "matter_canvas": "foundry/made/canvas.gltf",
+    "matter_gabardine": "foundry/made/gabardine.gltf",
+    "matter_blanket": "foundry/made/blanket.gltf",
+    "matter_knit": "foundry/made/knit.gltf",
+    "matter_rope": "foundry/made/rope.gltf",
+    "matter_pine": "foundry/made/pine.gltf",
+    "matter_walnut": "foundry/made/walnut.gltf",
+    "matter_slate": "foundry/made/slate.gltf",
+    "matter_sandstone": "foundry/made/sandstone.gltf",
+    "matter_polished": "foundry/made/polished.gltf",
+    "matter_gunsteel": "foundry/made/gunsteel.gltf",
+    "matter_tin": "foundry/made/tin.gltf",
+    "matter_brass": "foundry/made/brass.gltf",
+    "matter_rust": "foundry/made/rust.gltf",
+    "matter_paint": "foundry/made/paint.gltf",
+    "matter_leather": "foundry/made/leather.gltf",
+    "matter_skin": "foundry/made/skin.gltf",
+    "matter_fur": "foundry/made/fur.gltf",
+    "matter_paper": "foundry/made/paper.gltf",
+    "matter_glacier": "foundry/made/glacier.gltf",
+    "matter_clearice": "foundry/made/clearice.gltf",
+    "matter_rubble": "foundry/made/rubble.gltf"
+  },
+  "surfaces": {
+    "matter": {"source": "foundry/matter.generated.glsl", "parameters": {"weave": [1, 1, 1, 1], "state": [0.3, 0.3, 0, 0], "upon": [0, 0, 0, 0.5], "hue": [1, 1, 1, 1]}, "textures": {"picture": "color", "facts": "2d"}},
+    "matter_round": {"source": "foundry/matter.generated.glsl", "parameters": {"weave": [1, 1, 1, 1], "state": [0.3, 0.3, 0, 0], "upon": [0, 0, 0, 0.5], "hue": [1, 1, 1, 1]}, "textures": {"picture": "color", "facts": "2d"}, "defines": ["ROUND"]},
+    "matter_snow": {"source": "foundry/matter.generated.glsl", "parameters": {"weave": [1, 1, 1, 1], "state": [0.3, 0.3, 0, 0], "upon": [0, 0, 0, 0.5], "hue": [1, 1, 1, 1]}, "textures": {"picture": "color", "facts": "2d"}, "defines": ["SNOW"]},
+    "matter_round_snow": {"source": "foundry/matter.generated.glsl", "parameters": {"weave": [1, 1, 1, 1], "state": [0.3, 0.3, 0, 0], "upon": [0, 0, 0, 0.5], "hue": [1, 1, 1, 1]}, "textures": {"picture": "color", "facts": "2d"}, "defines": ["ROUND", "SNOW"]}
+  },
+  "packs": { "matter-canvas": ["matter_canvas"], "matter-gabardine": ["matter_gabardine"], "matter-blanket": ["matter_blanket"], "matter-knit": ["matter_knit"], "matter-rope": ["matter_rope"], "matter-pine": ["matter_pine"], "matter-walnut": ["matter_walnut"], "matter-slate": ["matter_slate"], "matter-sandstone": ["matter_sandstone"], "matter-polished": ["matter_polished"], "matter-gunsteel": ["matter_gunsteel"], "matter-tin": ["matter_tin"], "matter-brass": ["matter_brass"], "matter-rust": ["matter_rust"], "matter-paint": ["matter_paint"], "matter-leather": ["matter_leather"], "matter-skin": ["matter_skin"], "matter-fur": ["matter_fur"], "matter-paper": ["matter_paper"], "matter-glacier": ["matter_glacier"], "matter-clearice": ["matter_clearice"], "matter-rubble": ["matter_rubble"] }
+}

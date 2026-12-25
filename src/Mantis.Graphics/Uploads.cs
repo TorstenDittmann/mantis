@@ -139,9 +139,9 @@ public partial class GpuHost
             if (mesh.Skin is { } skin)
             {
                 // The bind vertices above are the input. The palette and the shape weights are all that change per pose.
-                Queue(skin.Weights);
+                QueueStore(skin.WeightStore, 0);
                 Queue(skin.Palette, skin.Revision);
-                Queue(skin.MorphTable);
+                QueueStore(skin.MorphStore, 0);
                 Queue(skin.MorphWeights, skin.Morphs ? skin.Revision : 0);
                 QueueSkin(skin);
             }
@@ -366,6 +366,7 @@ public partial class GpuHost
         // Prepared images already carry their filtered levels. Only runtime pixels need generated mips.
         foreach (var key in _newImages)
             if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
+        LetRefinementsGo();
         FinishAreaImages(commands);
         PatchMips(commands);
 
@@ -409,7 +410,7 @@ public partial class GpuHost
                 GeometryBytes += buffer.Bytes;
                 return;
             }
-            var form = store is GeometryStore<Vertex> vertices ? FormOf(vertices) : FormOf((GeometryStore<uint>)(object)store);
+            var form = FormOf(store);
             int bytes = BytesOf(store, form);
             GeometryBytes += bytes;
             if (held && buffer.Revision == revision && buffer.Form == form && !(store.Computed && IsGPUBufferShared(buffer.Handle))) return;
@@ -475,18 +476,18 @@ public partial class GpuHost
 
     private static GPUBufferUsageFlags UsageOf(object source) => source switch
     {
-        GeometryStore<uint> => GPUBufferUsageFlags.Index,
+        GeometryStore<uint> { Computed: false } => GPUBufferUsageFlags.Index,
         // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
         GeometryStore<Vertex> or Instance[] or System.Numerics.Vector4[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
         ResidentBlock[] => GPUBufferUsageFlags.Storage,
-        System.Numerics.Matrix4x4[] or SkinWeights[] or uint[] or float[] => GPUBufferUsageFlags.Storage,
+        System.Numerics.Matrix4x4[] or GeometryStore<SkinWeights> or GeometryStore<uint> or float[] => GPUBufferUsageFlags.Storage,
         _ => GPUBufferUsageFlags.Vertex
     };
 
     // Bytes of one element when a buffer can share a larger one: it keeps its contents, and only draws read it.
     private static uint StrideOf(object source, ulong revision, GeometryForm form) => source switch
     {
-        GeometryStore<uint> => form.Short ? 2u : 4u,
+        GeometryStore<uint> { Computed: false } => form.Short ? 2u : 4u,
         _ when revision != 0 => 0,
         GeometryStore<Vertex> { Computed: false } => (uint)GPUVertexSize(form.Layout),
         Instance[] => 80,
@@ -556,8 +557,6 @@ public partial class GpuHost
         Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
         ResidentBlock[] blocks => MemoryMarshal.AsBytes(blocks.AsSpan()),
         System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
-        SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
-        uint[] table => MemoryMarshal.AsBytes(table.AsSpan()),
         float[] amounts => MemoryMarshal.AsBytes(amounts.AsSpan()),
         byte[] bytes => bytes,
         _ => throw new InvalidOperationException("Unsupported vertex data.")

@@ -1,0 +1,75 @@
+{
+  "scenes": {
+    "hands_skins": "hands/skins.gltf"
+  },
+  "rigs": {
+    "hands_arm": "hands/arm.glb",
+    "hands_torch": "hands/torch.glb", "hands_lantern": "hands/lantern.glb", "hands_axe": "hands/axe.glb"
+  },
+  "surfaces": {
+    "hands_cloth": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "CLOTH"
+      ], "parameters": { "dye": [1, 1, 1, 1] },
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_leather": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "LEATHER"
+      ], "parameters": { "dye": [1, 1, 1, 1] },
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_knit": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "KNIT"
+      ], "parameters": { "dye": [1, 1, 1, 1] },
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_skin": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "SKIN"
+      ], "parameters": { "dye": [1, 1, 1, 1], "years": [0, 0, 0, 0] },
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    },
+    "hands_metal": "hands/metal.glsl",
+    "hands_wood": "hands/wood.glsl",
+    "hands_rope": "hands/rope.glsl",
+    "hands_thread": {
+      "source": "hands/hands.glsl",
+      "defines": [
+        "THREAD"
+      ], "parameters": { "dye": [1, 1, 1, 1] },
+      "textures": {
+        "weave": "color",
+        "relief": "2d"
+      }
+    }
+  },
+  "licenses": {
+    "hands/leather.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/leather-relief.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/twill.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/twill-relief.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/knit.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/knit-relief.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/skin.jpg": "Made for this game with Art/hands/skins.cs",
+    "hands/skin-relief.jpg": "Made for this game with Art/hands/skins.cs"
+  },
+  "packs": { "tools": ["hands_torch", "hands_axe"] }
+}
