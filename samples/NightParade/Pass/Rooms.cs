@@ -155,7 +155,7 @@ internal static class Rooms
 
     private static Plot? _bath, _isaku;
     private static Plot Bath => _bath ??= new(Yunomori.Hall_, 2.05f, [2, 3]); private static Plot Isaku => _isaku ??= new(Yunomori.Fishers, 1.35f, [1]);
-    private static Homestead Made(string id, Plot at, Action<Maker, Maker> build, Homestead house) => new() { House = new House(id, (shell, fine, _) => build(shell, fine), at.X) { Plain = 16 }, At = house.At, Turn = house.Turn, Walls = () => Walls(at), Room = new(at.X, 0, at.Z), Near = 12, Hearth = house.Hearth, Lamps = house.Lamps };
+    private static Homestead Made(string id, Plot at, Action<Maker, Maker> build, Homestead house) => new() { House = new House(id, (shell, fine, _) => build(shell, fine), at.X) { Plain = 16, Casts = 0, FineLayer = Shades.Fine }, At = house.At, Turn = house.Turn, Walls = () => Walls(at), Room = new(at.X, 0, at.Z), Near = 12, Shut = true, Hearth = house.Hearth, Lamps = house.Lamps };
     /// <summary>Added to the other homes, which follow light through their rooms and open the eyes of whoever comes in.</summary>
     public static readonly Homestead[] All =
     [
@@ -171,6 +171,16 @@ internal static class Rooms
     private static readonly House Hangs = new("yunomori-room-lamp", (m, _, _) => Dress.Lantern(m, default, .16f, Looks.Lit, .36f), 1);
     private static readonly PuffField Mist = new(90, new PuffStyle { Erosion = .45f, Translucency = .8f, Billows = 1.4f });
     /// <summary>What moves in the rooms, and who is there.</summary>
+    /// <summary>The map of what falls is too coarse for a wall of paper, and the wind would leave a line of snow at its foot. Whoever is inside sees a dry floor.</summary>
+    public static WeatherShelter? Roof(Canvas canvas, Weather weather)
+    {
+        const float high = .9f; if (!Within(canvas)) return null;
+        var home = All.MinBy(h => Vector3.DistanceSquared(canvas.Eye, h.On(0, 1, 0)))!; var floor = home.On(0, Raised, 0); var low = floor; var top = floor;
+        foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) { var p = home.On(x * home.Room.X, Raised, z * home.Room.Z); low = Vector3.Min(low, p); top = Vector3.Max(top, p); }
+        // The way of a flake is slanted, so the roof reaches as far into the wind as it needs.
+        var way = weather.Wind / weather.FallSpeed * (high + Raised); var into = new Vector3(-way.X, 0, -way.Y); var rim = new Vector3(.12f, 0, .12f);
+        return new(Vector3.Min(low, low + into) - rim + new Vector3(0, high, 0), Vector3.Max(top, top + into) + rim + new Vector3(0, high + .1f, 0));
+    }
     /// <summary>Whether the eye is in one of the two rooms, from where only a doorway of the village is seen.</summary>
     public static bool Within(Canvas canvas) => All.Any(h => { var p = canvas.Eye - h.On(0, 0, 0); return Abs(p.X) < h.Room.X && Abs(p.Z) < h.Room.Z && p.Y < Top + .6f; });
     public static void Draw(Canvas canvas, ProjectGame game)
