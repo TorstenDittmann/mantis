@@ -74,7 +74,7 @@ internal sealed class Scroll
     }
 
     /// <summary>Draw it with the hands that hold it. <paramref name="eyes"/> goes from the space of the eyes to the world.</summary>
-    public void Draw(Canvas canvas, Limbs limbs, in Matrix4x4 eyes, bool dark)
+    public void Draw(Canvas canvas, Limbs limbs, in Matrix4x4 eyes)
     {
         Make(); var middle = new Vector3(Middle, -Away); var at = eyes;
         void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]) { FirstPerson = true, Layers = Limbs.Layer });
@@ -87,8 +87,12 @@ internal sealed class Scroll
         }
         Vector3 Held(int s) => middle + new Vector3(s * (Half + Roll * .35f), -.085f, -.004f);
         limbs.Rods(canvas.Scene, eyes, Held(1), Held(-1), Roll);
-        // One reads by the lantern, which is lifted a little for it. By day the sky is enough.
-        var lamp = Vector3.Transform(new Vector3(-.16f, .20f, .06f), eyes);
-        canvas.Lights.Add(LocalLight.Point(lamp, (dark ? new Vector3(1, .66f, .36f) * .062f : new Vector3(1, .93f, .80f) * .085f) * Ease(Open), 1.6f) with { Scatter = 0, Layers = Limbs.Layer });
+    }
+
+    /// <summary>At night one reads by the lantern, which is lifted a little for it. Its light falls on the paper and the hands alone.</summary>
+    public void Light(Canvas canvas, Vector3 eye, Vector3 right, Vector3 up, Vector3 front, bool reading)
+    {
+        float t = canvas.Time, beat = 1 + .05f * MathF.Sin(t * 11) + .03f * MathF.Sin(t * 23);
+        canvas.Lights.Add(LocalLight.Point(eye - right * .20f + up * .13f - front * .16f, new Vector3(1, .62f, .32f) * .088f * beat * (reading ? 1 : Ease(Open)), 1.8f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 }

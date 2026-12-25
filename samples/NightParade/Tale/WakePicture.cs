@@ -10,7 +10,12 @@ internal static class WakePicture
 {
     private static readonly Dictionary<string, Mesh> Made = [];
     private static Mesh Make(string name, Func<Mesh> make) => Made.TryGetValue(name, out var known) ? known : Made[name] = make();
-    private static ShaderMaterial Stuff(string name, float dirt = .3f, float edges = .5f, Vector4 tint = default, float moss = 0) => tint == default ? Matter.Of(name, new Wear(dirt, edges, moss)) : Matter.Of(name, new Wear(dirt, edges, moss) { Tint = tint });
+    // The recipes look for these names in the text, so each stands beside Matter.
+    private static ShaderMaterial Stuff(string name, float dirt = .3f, float edges = .5f, Vector4 tint = default, float moss = 0)
+    {
+        var wear = tint == default ? new Wear(dirt, edges, moss) : new Wear(dirt, edges, moss) { Tint = tint };
+        return name switch { "cedar" => Matter.Of("cedar", wear), "hinoki" => Matter.Of("hinoki", wear), "mat" => Matter.Of("mat", wear), "canvas" => Matter.Of("canvas", wear), "fieldstone" => Matter.Of("fieldstone", wear), "stoneware" => Matter.Of("stoneware", wear), "lacquer" => Matter.Of("lacquer", wear), "glaze" => Matter.Of("glaze", wear), "lime" => Matter.Of("lime", wear), "straw" => Matter.Of("straw", wear), _ => throw new ArgumentException(name) };
+    }
     private static Mesh Wood(Vector3 size, float round, string stuff, int seed, bool turn = false) => Matter.Dress(Solid.RoundedBox(size, round, 2).Mesh, Stuff(stuff), seed, turn);
     private static Mesh Pot(string stuff, Vector4 tint, params ReadOnlySpan<Vector2> profile) => Matter.Dress(Solid.Turned(profile, 28).Mesh, Stuff(stuff, .2f, .4f, tint));
 
@@ -76,6 +81,6 @@ internal static class WakePicture
             string signs = Written.Person(Wake.Name(w)) is { Length: > 0 } own ? own : "狩人"; for (int i = 0; i < signs.Length; i++) { string sign = signs[i].ToString(); heap.Put(Make("sign" + sign, () => Solid.Text(sign, Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .17f, .0015f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .75f))), Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-.0150f, signs.Length == 1 ? .56f : .70f - i * .21f, 0) * stand); }
         }
         // Two sandals, because there was nobody to lay down.
-        foreach (float k in (float[])[-.055f, .055f]) heap.Put(Make("sandal", () => Matter.Dress(Solid.RoundedBox(new(.24f, .018f, .085f), .030f, 4).Mesh, Stuff("straw", .6f, .8f))), Set(Q(-.62f, .30f + k, -.522f), u, k));
+        foreach (float k in (float[])[-.055f, .055f]) heap.Put(Make("sandal", () => Matter.Dress(Solid.RoundedBox(new(.24f, .018f, .085f), .0085f, 3).Mesh, Stuff("straw", .6f, .8f))), Set(Q(-.62f, .30f + k, -.522f), u, k));
     }
 }
