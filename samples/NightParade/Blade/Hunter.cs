@@ -60,6 +60,8 @@ internal sealed class Hunter(ProjectGame game)
 
     /// <summary>The steel is in a body now, so the picture lets hair and flesh close over it.</summary>
     public bool Inside => Act == Act.Cut && _cut && _drag > 0;
+    /// <summary>How far from the right hand the steel goes into it.</summary>
+    public float Goes { get; private set; }
     public bool JustSwung => Act is Act.Draw && Ticks == 1;
     public bool Dodging => _dodge > 5;
     public bool Broken => _broken > 0;
@@ -287,10 +289,10 @@ internal sealed class Hunter(ProjectGame game)
     private Carry Lying(in Carry c, Vector3 at, float much)
     {
         var d = at - Eyes; var r = Right(Ahead); var f = Sight; var to = new Vector3(Dot(d, r), Dot(d, Cross(r, f)), Dot(d, f));
-        var hilt = c.Hilt with { Y = MathF.Min(c.Hilt.Y, -.27f) }; var way = Unit(to - hilt); var hold = to - Scale(way, Edge - Strokes.Deep);
+        var hilt = c.Hilt with { Y = MathF.Min(c.Hilt.Y, -.25f) }; var way = Unit(to - hilt); var hold = to - Scale(way, Edge - Strokes.Deep);
         // The arms reach only so far. What is nearer has more of the blade in it.
-        var arm = new Vector3(.10f, -.30f, 0); float reach = Length(hold - arm); if (reach > .66f) hold = arm + Scale(hold - arm, .66f / reach); hold = new(hold.X, MathF.Min(hold.Y, -.25f), MathF.Max(hold.Z, .34f));
-        return Carry.Between(c, Carry.Upright(new(hold, to - hold, c.Edge)), much);
+        var arm = new Vector3(.10f, -.30f, 0); float reach = Length(hold - arm); if (reach > .66f) hold = arm + Scale(hold - arm, .66f / reach); hold = new(Math.Clamp(hold.X, -.34f, .34f), MathF.Min(hold.Y, -.24f), MathF.Max(hold.Z, .52f));
+        Goes = Length(to - hold); return Carry.Between(c, Carry.Upright(new(hold, to - hold, c.Edge)), much);
     }
 
     private void Knock(Carry by) => _speed = new(_speed.Hilt + by.Hilt, _speed.Point + by.Point, _speed.Edge + by.Edge);
