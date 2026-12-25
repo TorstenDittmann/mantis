@@ -24,7 +24,7 @@ internal sealed class Otama : Hunt
     public override Place Where => Street_;
     public override Step[] Steps { get; } = [new("night", Night), new("morning", Morning)];
     /// <summary>When the lamps are lit, in the street, once the strip has been taken from the board.</summary>
-    public override bool Ready(ProjectGame w) => w.Fact("otama") == "asked" && w.Hour is > 18.3f or < 4 && Far(w.Hunter.Feet, Gap) < 45;
+    public override bool Ready(ProjectGame w) => w.Fact("rest.otama") != "" ? w.Hour is > 5.7f and < 18 && Far(w.Hunter.Feet, Gap) < 45 : w.Fact("otama") == "asked" && w.Hour is > 18.3f or < 4 && Far(w.Hunter.Feet, Gap) < 45;
 
     internal enum Goes { In, Out, Listen, Home, Look, Knock, Fright, Done }
     private sealed record Stop(Vector3 At, Vector3 Look, int Wait = 0, string Hears = "", bool Back = false);
@@ -38,7 +38,7 @@ internal sealed class Otama : Hunt
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); }
     /// <summary>The town sleeps: from late in the evening only one window has light.</summary>
-    public static bool Sleeps(ProjectGame w) => w.Running is Otama && w.Hour is > 22.4f or < 4.6f;
+    public static bool Sleeps(ProjectGame w) => (w.Running is Otama || w.Fact("rest.otama") != "") && w.Hour is (> 22.4f or < 4.6f);
 
     // ---------------------------------------------------------------- the street
 
@@ -116,10 +116,12 @@ internal sealed class Otama : Hunt
 
     private static IEnumerable<Func<bool>> Morning(ProjectGame w)
     {
+        // The rest of this night belongs to the room above the teahouse. What the morning is told comes after it.
+        if (w.Hour is > 18 or < 4 && w.Fact("hunt.night") == "" && w.Fact("hunt.mill") is ("killed" or "bound" or "settled")) { w.Rest("morning"); yield break; }
         var n = Of(w); bool sat = false; n.Waits = false; if (w.Hour is > 6 and < 18) sat = true;
         yield return () => sat || n.Waits || w.Hour is > 6.4f and < 18; if (!sat && n.Waits) { w.Hour = 7.4f; w.Cue("wood", Gap, .8f); }
         var she = n.She = new("otama", 0, 0, false); she.Feet = she.Before = Ground.On(Town.Tea); she.Ahead = Out; var head = n.Head = new("tadasuke", 0, 0, false); head.Feet = head.Before = Counter; head.Ahead = Unit(Flat(Momiji.On(0, 1.5f) - head.Feet));
-        yield return () => { she.Look = w.Hunter.Feet; if (Far(she.Feet, w.Hunter.Feet) < 5 && n.Said == 0) { n.Said = 1; w.Speak(Hello(w), 330); } if (Far(head.Feet, w.Hunter.Feet) < 6) head.Look = w.Hunter.Feet; return n.Choice >= 0; };
+        yield return () => { she.Look = w.Hunter.Feet; if (Far(she.Feet, w.Hunter.Feet) < 5 && MathF.Abs(she.Feet.Y - w.Hunter.Feet.Y) < 1.2f && n.Said == 0) { n.Said = 1; w.Speak(Hello(w), 330); } if (Far(head.Feet, w.Hunter.Feet) < 6) head.Look = w.Hunter.Feet; return n.Choice >= 0; };
         string end = n.Choice switch { 0 => "told", 1 => "quiet", 2 => "named", _ => "wind" }; int t = 0;
         if (end == "told") { w.Speak("“No,” she says. She looks at the cloth for a long time.", 300); yield return () => { she.Look = she.Feet + Scale(Out, -1); return ++t > 330; }; she.Look = w.Hunter.Feet; w.Speak("“Is that why I know about the headman?”", 320); }
         else if (end == "quiet") w.Speak("“You look at me as if I had something on my face.”", 300);
