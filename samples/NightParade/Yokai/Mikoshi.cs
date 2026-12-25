@@ -104,7 +104,7 @@ internal sealed class Mikoshi
     }
     private void Topple(ProjectGame w)
     {
-        var h = w.Hunter; h.Throw(Scale(Unit(Flat(h.Feet - Feet)), 2.6f), .30f, 0); w.Cue("old-laugh", Feet + new Vector3(0, High, 0), 1.2f); Puff(w, 1); w.Facts["mikoshi.falls"] = (Falls(w) + 1).ToString(CultureInfo.InvariantCulture);
+        var h = w.Hunter; h.Throw(Scale(Unit(Flat(h.Feet - Feet)), 2.6f), .30f, 0); w.Cue("monk-laugh", Feet + new Vector3(0, High, 0), 1.2f); Puff(w, 1); w.Facts["mikoshi.falls"] = (Falls(w) + 1).ToString(CultureInfo.InvariantCulture);
         w.Tell("He was as tall as you looked.", 260);
     }
     private static int Falls(ProjectGame w) => int.TryParse(w.Fact("mikoshi.falls"), out int n) ? n : 0;
