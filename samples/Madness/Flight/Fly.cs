@@ -31,6 +31,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public float Icing { get; set; }
     /// <summary>Somebody else flies as long as this is false, for example Danforth before he lets go.</summary>
     public bool Yours { get; set; } = pilot;
+    /// <summary>The guest in the right seat lends a hand: he rubs his glass clear and pumps fuel to a dead engine, while another man flies.</summary>
+    public bool Helps { get; init; }
     /// <summary>What happens on the way, each once, when that share of the route is behind the plane. A story can also wait with <see cref="Past"/>.</summary>
     public (float Share, Action<World, Fly> Do)[] Along { get; init; } = [];
 
@@ -70,7 +72,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public float Grab { get; private set; }
     private float _side; private int _shutter;
     /// <summary>How far frost has closed over the glass, from 0 to 1. Breath makes it grow, and it stays.</summary>
-    public float Rime { get; private set; } = .2f;
+    public float Rime { get; set; } = .2f;
     /// <summary>The hole that a mitten has rubbed into it before the pilot. It closes again in a good minute.</summary>
     public float Hole { get; private set; }
     /// <summary>How strongly the sun comes in from ahead and melts the frost, from 0 to 1.</summary>
@@ -85,7 +87,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         bool rubs = holds && Hole < .98f && Rime > .3f; Rubs += Math.Clamp((rubs ? 1 : 0) - Rubs, -.06f, .06f); var plane = Plane; float cold = plane.Grounded ? .3f : 1 + plane.Ice; Rime = Sun > 0 ? MathF.Max(.10f, Rime - World.Dt * Sun / 9) : MathF.Min(1, Rime + World.Dt / 150 * cold);
         if (Rubs < .8f) Hole = MathF.Max(0, Hole - World.Dt / 80 * cold); else { Hole = MathF.Min(1, Hole + World.Dt / 2.4f); if (world.Tick % 22 == 0) world.Say("rub", world.Hero.Eye, strength: .5f, who: "hero", what: "glass"); }
         // One hand holds only half as well, and the wheel wants to go where the air pushes it.
-        if (Rubs > .3f) { plane.Bank = Math.Clamp(plane.Bank * .62f + Math.Clamp(plane.Twist * .05f, -.3f, .3f), -1, 1); plane.Pull *= .7f; }
+        if (Rubs > .3f && Yours) { plane.Bank = Math.Clamp(plane.Bank * .62f + Math.Clamp(plane.Twist * .05f, -.3f, .3f), -1, 1); plane.Pull *= .7f; }
     }
     /// <summary>He takes hold of the wheel and tears it to a side: -1 left, 1 right.</summary>
     public void Seize(World world, float side) { (Grab, _side) = (1, side); world.Say("grab", Plane.At, strength: 1, who: "danforth"); }
@@ -135,7 +137,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public override void Tick(World world, in PlayerCommand command)
     {
         var plane = Plane; var ground = world.Level.Ground; Air.Tick(world); (_wasAt, _wasTurn) = (plane.At, plane.Turn);
-        if (Yours) Hold(world, command); else Lead(world);
+        if (Yours) Hold(world, command); else { Lead(world); if (Helps) { Start(world, command); Rub(world, Dead < 0 && (command.Held & PlayerButtons.Interact) != 0); } }
         plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); _shreds.Tick(); Cockpit.Tick(world, this); Follow(); Weather(world); Hears?.Invoke(world);
         // A hose from the engines keeps the cabin just warm enough, as long as they run.
         world.Needs.Warm(.22f * plane.Give);
@@ -207,7 +209,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     private void Weather(World world)
     {
         var plane = Plane; if (Icing > 0 && !plane.Grounded) plane.Ice = MathF.Min(1, plane.Ice + Icing * World.Dt); else plane.Ice = MathF.Max(0, plane.Ice - World.Dt * .002f);
-        if (!Yours && plane.Ice > .5f) plane.Ice = .1f; if (plane.Stalled && world.Tick % 40 == 0) world.Say("stall", plane.At, who: "plane"); if (plane.Shudder > .3f && world.Tick % 6 == 0) world.Say("shudder", plane.At, strength: plane.Shudder, who: "plane");
+        if (!Yours && !Helps && plane.Ice > .5f) plane.Ice = .1f; if (plane.Stalled && world.Tick % 40 == 0) world.Say("stall", plane.At, who: "plane"); if (plane.Shudder > .3f && world.Tick % 6 == 0) world.Say("shudder", plane.At, strength: plane.Shudder, who: "plane");
     }
 
     // ---- The eyes
@@ -239,7 +241,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (!Yours) yield break; if (Grab > 0) { yield return ("interact", "Hold him off with one hand"); yield break; }
+        if (!Yours) { if (Helps && Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Helps && (Blind > .5f || Rubs > .5f)) yield return ("interact", "Rub the glass clear"); yield break; } if (Grab > 0) { yield return ("interact", "Hold him off with one hand"); yield break; }
         if (Sights.Length > 0) yield return ("use", _shutter > 0 ? "Wind the plate on" : "Take a photograph"); else if (Thrown < Loose.Length && Plane.At.Y < _route[^1].Y - 60 && (Plane.At.Z - _route[^1].Z) is < 4500) yield return ("use", $"Throw out {Loose[Thrown].Name}, to fly higher");
         if (Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Plane.Ice > .3f) yield return ("move", Black ? "Throw the wheel left and right to shake it off" : "Throw the wheel left and right to break the ice off");
         else if (Plane.Soft > .3f && MathF.Abs(Plane.Against) < .3f && MathF.Abs(Plane.Roll) > .35f) yield return ("sprint", "Lean and push with the outer engine");
@@ -295,7 +297,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public override PlayerCommand Guide(World world)
     {
         // Look where it goes, or at the other man while he speaks.
-        double look = Math.Clamp(((world.Talk.Now?.Who == Mate && Grab <= 0 ? .85 : 0) - _yaw) * .1, -.05, .05), tilt = Math.Clamp((-.12 - _pitch) * .1, -.05, .05); if (!Yours) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4));
+        double look = Math.Clamp(((world.Talk.Now?.Who == Mate && Grab <= 0 ? .85 : 0) - _yaw) * .1, -.05, .05), tilt = Math.Clamp((-.12 - _pitch) * .1, -.05, .05); if (!Yours) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4), Held: Helps && (Dead >= 0 ? _primes ? _prime < .66f : _prime < .02f : Rubs > 0 ? Hole < .97f : Blind > .58f) ? PlayerButtons.Interact : 0);
         var (x, y, power) = Steer(world); var held = power > Plane.Throttle + .02f ? PlayerButtons.Sprint : power < Plane.Throttle - .02f ? PlayerButtons.Crouch : 0; if (Plane.Ice > .3f && Plane.Over > 80) x = world.Tick / 24 % 2 == 0 ? .8f : -.8f;
         if (Plane.Soft > .3f) held = MathF.Abs(x * .98f - Plane.Roll) > .16f ? PlayerButtons.Sprint : held; if (Dead >= 0 && (_primes ? _prime < .66f : _prime < .02f)) held |= PlayerButtons.Interact; if (Grab > 0) held |= PlayerButtons.Interact; if (Dead < 0 && Grab <= 0 && (Rubs > 0 ? Hole < .97f : Blind > .58f) && (Rubs > 0 || MathF.Abs(x) < .3f)) held |= PlayerButtons.Interact; if (world.Settings.Upside) y = -y; PlayerButtons pressed = _lift != null && Thrown == 0 && world.Tick % 600 == 0 ? PlayerButtons.Use : 0;
         // Look at the next sight and take it when it is close.

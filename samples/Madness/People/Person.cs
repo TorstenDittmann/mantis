@@ -87,6 +87,8 @@ internal sealed partial class Person : Being
     private float Rime => Dead ? 1 : .5f;
     private Line? _says;
     /// <summary>Where his right or left hand is, for whatever he holds, or null as long as nobody has seen him.</summary>
+    /// <summary>His upper arm in the world, for whoever takes hold of him.</summary>
+    public (Vector3 Shoulder, Vector3 Elbow)? Arm(float blend, bool right) { if (_body == null) return null; _body.Solve(blend); var (a, b) = _body.Arm(right); var place = _body.Place(At(blend), Heading(blend), Vector3.Lerp(_leant, _lean, blend)); return (Vector3.Transform(a, place), Vector3.Transform(b, place)); }
     public Matrix4x4? Hand(float blend, bool right = true) { if (_body == null) return null; _body.Solve(blend); return _body.Hand(right) * _body.Place(At(blend), Heading(blend), Vector3.Lerp(_leant, _lean, blend)); }
     /// <summary>Keep both hands on something that moves, such as an oar. Say it every tick that he does. The function finds the left and the right place in the world between two ticks.</summary>
     public void Hold(World world, Func<float, (Vector3 Left, Vector3 Right)> places) => (_places, _held) = (places, world.Tick);

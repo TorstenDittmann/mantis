@@ -79,7 +79,7 @@ static class Things
         book.Takes("stone_door", 3, (k, d) => Rows(4.6, (T(161227, new[] { 1.4, 4.6, 11.4 }[k], 2.2).Speed(.5).Swell(.3, .5).Even(0, .3), 1, 0), (T(513236, 0, 2.6).Speed(.65).Swell(.4, 1).Low(500).Even(0, .3), .8, 0), (T(465807, 0, .9).Speed(.7).Even(), 1.1, 3.4)), -14);
         book.Takes("splash", 4, (k, d) => Rows(1.6, (T(438846, 3 + 4.4 * k, 1.5).Swell(.005, .9).Even(), 1, 0), (T(483985, 0, .4).Speed(.5).Even(), .6, 0)), -15);
         // Oars, and the hull that answers.
-        book.Bed("oars", 1, d => Loop(T(438846, 3, 26), 1.5), -23, 3);
+        book.Bed("oars", 1, d => Loop(T(438846, 3, 26).High(140), 1.5), -23, 3);
         book.Bed("sledge", 1, d => { var y = Dsp.New(9.4); double at = 0; foreach (var (a, l) in new[] { (2.5, 1.7), (5.0, 1.7), (.4, 1.6), (7.7, 1.3), (2.6, 1.6), (5.2, 1.5) }) { y.Mix(T(450847, a, l).Speed(.85).Fade(.2, .2), at, 1); at += l / .85 - .2; } return Loop(y, .6); }, -20, 3);
         // The hum of the wire that nobody answers on.
         book.Bed("wire", 1, d => Loop(T(45642, 0, 11).Speed(.5).Band(190, 1.2).Mix(T(272165, 3, 8).Speed(.5).Low(300), 0, .06), 2), -28, 3);

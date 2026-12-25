@@ -35,12 +35,15 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
     private ShaderMaterial Broken => field ??= Stock.Core.Surface("sky_clod").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f) { Scatter = new(.12f, .15f, .19f), ScatterDepth = .012f }).With("lies", new TextureMap(_heights, WrapS: 33071, WrapT: 33071));
     private Mesh Lump => field ??= Clod();
     // What a boot breaks loose lies around its print, most of it before the toe.
+    private readonly List<Instance> _crumbs = []; private readonly Dictionary<(Vector2, int), Instance[]> _settled = [];
     private void Crumbs(Scene scene, Vector3 eye, Vector4 span, float now)
     {
-        var all = new List<Instance>();
+        var all = _crumbs; all.Clear(); if (_settled.Count > 480) _settled.Clear();
         foreach (var (boot, tick) in tracks.Boots)
         {
-            float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
+            float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue;
+            // Lumps that have come down stay as they lie, until the snow begins to cover them.
+            bool lies = now - tick > 26 && left > .667f; if (lies && _settled.TryGetValue((boot.A, tick), out var known)) { all.AddRange(known); continue; } int first = all.Count; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
             var way = boot.B - boot.A; float length = way.Length(); way /= length; var side = new Vector2(-way.Y, way.X); int count = 26 + random.Next(26);
             for (int k = 0; k < count; k++)
             {
@@ -49,6 +52,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
                 float flight = .16f + .26f * R(), t = Math.Clamp((now - tick) / 60 / flight, 0, 1), high = 0; if (t < 1) { at = Vector2.Lerp((boot.A + boot.B) / 2 + way * length * .3f, at, t); high = 4 * t * (1 - t) * (.02f + .45f * flight * flight); }
                 var turn = Matrix4x4.CreateFromYawPitchRoll(R() * 6.28f, R() * 6.28f, R() * 6.28f); all.Add(new(Matrix4x4.CreateScale(large * (.8f + .7f * R()), large * (.55f + .4f * R()), large * (.7f + .6f * R())) * turn * Matrix4x4.CreateTranslation(at.X, high, at.Y), Vector4.One));
             }
+            if (lies) _settled[(boot.A, tick)] = [.. all.Skip(first)];
         }
         if (all.Count > 0) scene.Batches.Add(new(new Mesh(Lump.Vertices, Lump.Indices) { Shading = Broken.With("plot", _plot).With("span", span) }, [.. all]) { Passes = RenderPass.Color, Bounds = new(eye - new Vector3(8), eye + new Vector3(8)), Id = "clods" });
     }

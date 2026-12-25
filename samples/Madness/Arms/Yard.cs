@@ -14,7 +14,7 @@ internal sealed class Yard() : Chapter(Book.Yard, "yard", "The Yard", "Nowhere")
     public override Beat[] Beats { get; } =
     [
         Fight("one", w => { Guns(w, 24, 10, 3); w.Fray.Breathe(1); Elder(w, "a", 0, -22, 5); }), Fight("two", w => { Guns(w, 24, 15, 4); Elder(w, "a", -9, -20, 4); Elder(w, "b", 14, -14, 4); }),
-        Fight("axe", w => { w.Arms.Give(Weapon.Axe, 0); Elder(w, "a", 0, -16, 4); }), Fight("rifle", w => { w.Arms.Give(Weapon.Rifle, 30); Elder(w, "a", 0, -22, 5); }),
+        Fight("axe", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Fray.Glows.Add(w.Level.On(-2.2f, -3.4f)); w.Arms.Give(Weapon.Axe, 0); Elder(w, "a", 0, -16, 4); }), Fight("rifle", w => { w.Arms.Give(Weapon.Rifle, 30); Elder(w, "a", 0, -22, 5); }),
         // One man, one rifle, one lamp and one of them, in the storm of the last night.
         Fight("duel", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Arms.Give(Weapon.Rifle, 15); w.Fray.Breathe(1); Elder(w, "a", 3, -20, 6); w.Beings[^1].Fight.Duel = true; w.Fray.Glows.Add(w.Level.On(-2.2f, -3.4f)); }), Fight("revolver", w => { w.Arms.Give(Weapon.Revolver, 60); Elder(w, "a", 0, -22, 5); }),
         Fight("friends", w => { Guns(w, 24, 15, 4); w.Arms.Give(Weapon.Axe, 0); Friend(w, "carroll", 3, 1); Friend(w, "moulton", -3, 1.5f); Elder(w, "a", -9, -20, 4); Elder(w, "b", 14, -14, 4); Elder(w, "c", 2, 22, 4); }),
