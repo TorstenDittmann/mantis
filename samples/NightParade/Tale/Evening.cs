@@ -41,6 +41,10 @@ internal sealed class Evening : Hunt
     private static Vector3 Door(float up, float out_ = 0, float aside = 0) => Yunomori.Icy.At.On(aside, up, Yunomori.Icy.House.Z + out_);
 
     internal static string Map => $"gate {Gate:F1} sill {Sill:F1} mat {Mat:F1} door {Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, Yunomori.Fishers.House.Z):F1} half {Yunomori.Fishers.House.X:F1} {Yunomori.Fishers.House.Z:F1} ice {Door(0, 2):F1} lane {string.Join(" ", BathYard.Lane.Select(p => $"{p:F1}"))}";
+    /// <summary>He sits down while you do. Until then his place is empty, so that nobody sees him appear in it.</summary>
+    internal static bool Undresses(ProjectGame w) => w.Fact("roads.end") == "yunomori" && w.Fact("hunt.bath") is "" or "yard" && Far(w.Hunter.Feet, Middle) < 60;
+    /// <summary>The way from the street into the yard, for whoever tries the game without having seen it.</summary>
+    internal static Vector3? Next(ProjectGame w) { if (w.Fact("roads.end") != "yunomori" || w.Fact("hunt.bath") != "") return null; var h = w.Hunter.Feet; var turn = BathYard.On(-3.9f, -3.6f); return Far(h, Middle) < Far(turn, Middle) - .5f ? Beside : Far(h, Gate) > 1.2f && Far(h, Middle) > Far(Gate, Middle) ? Gate : turn; }
     /// <summary>For the studio: where a step begins, and where one looks.</summary>
     internal static (Vector3 At, Vector3 To) From(string step) => step switch { "fire" => (Mat, Home.On(.75f, .9f, -.55f)), "ice" => (Mat, Sill), _ => (BathYard.Stand(-5.4f, -6.7f), Middle) };
 
@@ -55,7 +59,7 @@ internal sealed class Evening : Hunt
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>A new game begins, and nothing of the last one may be left.</summary>
     internal static void Forget(ProjectGame w) => Games.Remove(w);
-    public override void Clear(ProjectGame w) { base.Clear(w); if (w.Hunter.Seated) Up(w, w.Hunter.Feet); Games.Remove(w); ColdWater.Forget(w); w.Dog.Naps = false; w.Dog.Leave(); }
+    public override void Clear(ProjectGame w) { base.Clear(w); if (w.Hunter.Seated) Up(w, w.Hunter.Feet); float lid = Of(w).Lid; Games.Remove(w); (Of(w).Lid, Of(w).LidBefore) = (lid, lid); /* Eyes that are closed open again in the next step. */ ColdWater.Forget(w); w.Dog.Naps = false; w.Dog.Leave(); }
 
     /// <summary>Whether somebody sits in the water without a blade. Then the others go on talking.</summary>
     internal static bool Bathes(ProjectGame w) => w.Running is Evening && w.Hunter.Seated && w.Fact("hunt.bath") is "pool" or "yard";
