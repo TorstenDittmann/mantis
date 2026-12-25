@@ -29,7 +29,8 @@ internal sealed partial class Likeness
             if (Made != name) Skin = Skin.With("look", new Vector4(skin / Colours[Made].Skin, 1)); /* who has somebody else's face has the skin of their own hands on it */ if (name == "frozen") Skin = Skin.With("look", new Vector4(1.10f, 1.50f, 2.05f, 1)); if (name == "dokai") Skin = Skin.With("scalp", new Vector4(.150f, .135f, .125f, .42f)); Heads = [.. Enumerable.Range(0, 9).Select(i => Made_(i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
         }
     }
-    private static readonly Dictionary<string, Model> Models = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Model>> Models = [];
+    private static Model Of(string name) => Models.GetOrAdd(name, n => new(() => new(n))).Value;
     /// <summary>The colour of the hair, of the grey in it and how much of it there is, and the skin of hands and throat.</summary>
     private static readonly Dictionary<string, (Vector4 Hair, Vector4 Grey, Vector3 Skin)> Colours = new()
     {
@@ -139,7 +140,18 @@ internal sealed partial class Likeness
     internal readonly SkinnedModel Full;
     public Likeness(string name = "oyuki")
     {
-        if (!Models.TryGetValue(name, out var model)) Models[name] = model = new(name); _model = model; Full = model.Heads[0].Value; _rest = Full.Bones[Full.FindBone("neck")].Translation; _shape = new float[Full.Morphs.Count];
+        var model = _model = Of(name); Full = Bathers.ContainsKey(name) ? Rig($"folk_{model.Made}_head") : model.Heads[0].Value; /* who sits in the bath has no dry head near by */ _rest = Full.Bones[Full.FindBone("neck")].Translation; _shape = new float[Full.Morphs.Count];
+    }
+
+    /// <summary>Everything that a picture of somebody needs in this dress, from far to near, one piece after the other. Any thread may make it. See <see cref="People.Ahead"/>.</summary>
+    public static IEnumerable<Action> Ahead(string name, Kind dressed, bool sits)
+    {
+        yield return () => _ = new Likeness(name);
+        for (int level = 2; level >= 0; level--)
+        {
+            int head = level + 3 * (int)dressed, body = dressed == Kind.Bathing && !sits ? -1 : sits && dressed == Kind.Out && Outfits[name].Straw is "cape" or "hat" or "rain" ? 8 + level : 2 * level + (sits ? 0 : 1);
+            yield return () => _ = Of(name).Heads[head].Value; if (body >= 0) yield return () => _ = Of(name).Bodies[body].Value;
+        }
     }
 
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);

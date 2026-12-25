@@ -41,6 +41,15 @@ internal static class People
     // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
     private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), _ => (default, 0, .2f) };
 
+    /// <summary>
+    /// The bodies of those who will soon be met, as pieces of work, so that no picture has to wait for them. On a computer they are made beside the game, in a browser one in every few pictures.
+    /// Say how each is dressed there, as <see cref="Moment.Bathes"/> and <see cref="Moment.Within"/> do, and whether they sit. Who does both is named twice.
+    /// </summary>
+    public static IEnumerable<Action> Ahead(params (string Id, Likeness.Kind Dressed, bool Sits)[] who)
+    {
+        foreach (var (id, dressed, sits) in who) if (Has(id)) foreach (var piece in Likeness.Ahead(Whose(id), dressed, sits)) yield return piece;
+    }
+
     /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
     public static bool Draw(Canvas canvas, in Moment given)
     {
