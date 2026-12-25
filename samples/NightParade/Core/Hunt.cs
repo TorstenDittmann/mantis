@@ -39,6 +39,7 @@ internal abstract class Hunt
     public static readonly Hunt[] All =
     [
         new Yokai.MillersDaughter(),
+        new Yokai.Teahouse(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
 }

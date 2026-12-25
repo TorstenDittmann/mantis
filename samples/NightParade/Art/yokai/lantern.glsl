@@ -41,6 +41,7 @@ void surface(inout Surface s, SurfaceInput i) {
         vec2 q = vec2(a * .1, y + gap); float wear = .55 * noise2(q * vec2(40., 90.) + own * 9.) + .45 * noise2(q * vec2(160., 240.)), edge = smoothstep(.0985, .1012, gap) * .26 + .5 * smoothstep(.62, .80, noise2(vec2(a * 1.6 + own * 30., q.y * 40.))) * smoothstep(.55, .75, noise2(vec2(a * 3., q.y * 900.))) - .12, crack = smoothstep(.02, .0, abs(noise2(vec2(a * 9., 1.7)) - .5)) * step(.8, noise2(vec2(a * 2., y * 50.)) + .2); float red = smoothstep(.70, .77, wear + edge), wood = smoothstep(.84, .90, wear + edge);
         vec3 c = mix(vec3(.0065, .0055, .0060), vec3(.16, .013, .008), red); c = mix(c, vec3(.10, .060, .028), wood); s.baseColor = c * (1. - .8 * crack); s.roughness = mix(.13 + .22 * noise2(q * 60.), .6, max(wood, .4 * red)) + .10 * noise2(q * 300.); s.normal = n; s.emissive = inside ? vec3(0.) : warm * fire * .02 * near * LIGHT * step(gap, .085); return;
     }
+    if (kind < 2.9) { s.baseColor = vec3(.0045, .0035, .0030); s.roughness = 1.; s.occlusion = .15; s.normal = n; return; }
     if (kind < 3.5) { float rust = noise2(vec2(gap * 60., i.color.x * 30.) + i.position.xy * 40.); s.baseColor = mix(vec3(.10, .095, .09), vec3(.16, .055, .018), smoothstep(.4, .75, rust)); s.metallic = 1. - .8 * smoothstep(.4, .75, rust); s.roughness = mix(.38, .8, rust); s.normal = n; return; }
     if (kind < 4.5) {
         // The tongue. x across, y along, z above or below.
