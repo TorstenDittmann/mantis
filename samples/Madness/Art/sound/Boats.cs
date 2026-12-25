@@ -14,7 +14,7 @@ static class Boats
         int[] strokes = [316567, 316568, 316569, 316574, 316581, 316588, 316590, 316592], drops = [316577, 316578, 316584, 316594, 316597, 316572], wood = [569706, 569709, 569713, 569717];
         double[] Stroke(int k, double speed) => T(strokes[k % 8], 0, 1.4).Speed(speed).Even(0, .3);
         double[] Creak(int k, double speed) => T(113362, .2 + .9 * (k % 5), .8).Speed(speed).High(90).Even(.02, .25);
-        book.Takes("oar_in", 8, (k, d) => Rows(1.7, (Stroke(k, d.Between(.7, .78)), 1, 0), (Stroke(k + 3, d.Between(.78, .86)), .7, d.Between(.03, .08)), (T(wood[k % 4], 0, .4).Speed(.8).Low(1400).Even(), .3, .06), (Creak(k, .9), .22, .15)), -18);
+        book.Takes("oar_in", 8, (k, d) => Rows(1.45, (Stroke(k, d.Between(.7, .78)), 1, 0), (Stroke(k + 3, d.Between(.78, .86)), .7, d.Between(.03, .08)), (T(wood[k % 4], 0, .4).Speed(.8).Low(1400).Even(), .3, .06), (Creak(k, .9), .22, .15)).High(85).Low(6500).Shape(t => t < .05 ? 20 * t : t < .34 ? 1 : .10 * (1.45 - t) + .86 * Exp(-4.2 * (t - .34))), -17);
         book.Takes("oar_out", 6, (k, d) => Rows(1.1, (T(drops[k], 0, .7).Speed(d.Between(.8, .95)).Even(), 1, 0), (T(drops[(k + 2) % 6], 0, .5).Speed(1.1).Even(), .5, d.Between(.12, .25)), (T(wood[(k + 1) % 4], 0, .3).Speed(.95).Low(1800).Even(), .2, 0)), -25);
         // A blade against ice, and the ash that breaks at the third blow.
         book.Takes("oar_knocks", 5, (k, d) => Rows(.8, (T(wood[k % 4], 0, .5).Strike().Speed(d.Between(.95, 1.1)).Even(), 1, 0), (T(177223, new[] { 0, .5, .85 }[k % 3], .2).Speed(1.1).Even(), .5, .004), (T(drops[k], 0, .5).Even(), .3, .08)), -17);
