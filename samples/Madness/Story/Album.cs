@@ -16,7 +16,7 @@ internal sealed class Album
     /// <summary>What there is to photograph, by the names that <see cref="Fly.Sights"/> gives, and what Dyer writes below.</summary>
     public static readonly (string Name, string Note)[] Plates = [("the round tower", "The tower, from below its roof."), ("the ramparts", "The ramparts, which nobody built."), ("the dry river", "D. counted the bridges, and stopped."),
         // The six from Lake's camp, which nobody was to see.
-        ("the shelter", "Five of them. The wind did not lay them in a row."), ("the wall of the dogs", "Broken from within, on the side of the tents."), ("the tins", "One, two, three, five, eight."), ("Lake's table", "His knives. They cleaned them."), ("the grave", "It has a name on it."), ("what had waited", "It was holding a tin.")];
+        ("the shelter", "Five of them, in a row."), ("the wall of the dogs", "Broken from within."), ("the tins", "One, two, three, five, eight."), ("Lake's table", "His knives. They cleaned them."), ("the grave", "It has a name on it."), ("what had waited", "It was holding a tin.")];
     /// <summary>So many of them are taken from the air, in chapter 7. The others belong to chapter 6.</summary>
     public const int Flown = 3;
     /// <summary>A plate below this has nothing on it.</summary>
