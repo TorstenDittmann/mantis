@@ -170,6 +170,11 @@ internal static class Layers
         // The lake warns three times, each time nearer. Then it opens, and for as long as one is under it there is no world.
         On("ice-crack", new Layer("ice_sing", 1, 12, 160) { Priority = 4, Vary = .08f, Clear = true, Hush = .7f }, new Layer("ice_crack", 1, 6, 60) { Priority = 5, After = .05f, Vary = .1f, Clear = true }, new Layer("ice_crack", .8f, 6, 60) { Priority = 5, Least = .8f, After = .34f, Pitch = .82f }, new Layer("sub", .35f) { Close = true, Dry = true, Least = 1, Priority = 4, After = .05f });
         On("ice-break", new Layer("ice_break", 1) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
+        On("monk-laugh", new Layer("monk_laugh", 1, 13, 160) { After = .35f, Dull = 3200, Priority = 6, Clear = true, Hush = .7f, Alone = .25f }); On("beans-fall", new Layer("beans_fall", 1, 3.5f, 34) { Dull = 4200, Priority = 4, Hush = .3f });
+        // Off the roads: see Island/Finds.
+        On("sand-bell", new Layer("sand_bell", 1, 6, 160) { Priority = 5, Hush = .6f, Dull = 2600 }); On("sea-bell", new Layer("sea_bell", 1, 22, 240) { Priority = 5, Clear = true, Hush = .8f, Dull = 1800 });
+        On("little-knock", new Layer("little_knock", .9f, 1.6f, 14), new Layer("walker_gasp", .7f, 1.8f, 12) { After = .75f, Pitch = 1.75f }, new Layer("lamp_out", .9f, 2, 12) { After = 1.15f, Pitch = 1.6f }); On("straw-turn", new Layer("straw_turn", 1, 6, 55) { Vary = .06f, Hush = .3f }); On("straw", new Layer("straw", .8f) { Close = true, Vary = .06f });
+        On("rope-down", new Layer("rope_down", .9f, 2, 20), new Layer("pole", .5f, 4, 24) { Pitch = .75f, After = .1f }); On("stone-feet", new Layer("stone_feet", 1, 24, 90) { Clear = true, Hush = .8f, Dull = 2200, Priority = 5 });
         On("bowl-far", new Layer("bowl_far", .9f, 11, 70) { Vary = .02f, Dull = 3000, Priority = 4, Clear = true, Hush = .35f });
         On("beans", new Layer("beans", .9f, 4.5f, 42) { Vary = .05f, Dull = 4200, Priority = 3, Clear = true }, new Layer("beans_near", .9f, 1.2f, 7) { Vary = .05f, Until = 7, Priority = 3 });
         On("monk-grows", new Layer("grows", .9f, 6, 80) { Vary = .06f, Dull = 2200, Priority = 3, Hush = .4f }, new Layer("sub", .5f, 5, 40) { Dry = true, Least = 1, After = .3f });
@@ -182,8 +187,6 @@ internal static class Layers
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
         On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });
         // It walks on the hour of the night when nothing else walks. One must be able to count its steps.
-        // Beans in a basket, one wash of the hands. Until they are recorded it is many acorns at once.
-        On("beans", new Layer("acorn", .75f, 3.5f, 32) { Pitch = 1.7f, Vary = .15f, Clear = true }, new Layer("acorn", .6f, 3.5f, 32) { Pitch = 2.1f, Vary = .15f, After = .07f }, new Layer("acorn", .65f, 3.5f, 32) { Pitch = 1.5f, Vary = .15f, After = .15f }, new Layer("acorn", .5f, 3.5f, 32) { Pitch = 1.9f, Vary = .15f, After = .22f }, new Layer("rub", .5f, 2.5f, 22) { Pitch = 1.4f });
         On("geta", new Layer("geta", .95f, 4, 46) { Vary = .035f, Priority = 3, Dull = 3600 }); On("walker-gasp", new Layer("walker_gasp", .8f, 3, 40) { Priority = 3 });
     }
 }
