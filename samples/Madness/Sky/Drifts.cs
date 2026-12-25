@@ -129,7 +129,7 @@ internal sealed class Drifts
             ref int have = ref use[j * across + i]; if (have > 0) return (uint)have - 1; float x = (key.X * Side + i) * Cell, z = (key.Z * Side + j) * Cell, d = lies[j * across + i]; var at = new Vector3(x, land.Height(x, z) + d - .012f, z);
             float L(int a, int b) => lies[Math.Clamp(b, 0, Side) * across + Math.Clamp(a, 0, Side)] + land.Height(x + (Math.Clamp(a, 0, Side) - i) * Cell, z + (Math.Clamp(b, 0, Side) - j) * Cell);
             float ex = (L(i + 1, j) - L(i - 1, j)) / (Cell * (Math.Min(i + 1, Side) - Math.Max(i - 1, 0))), ez = (L(i, j + 1) - L(i, j - 1)) / (Cell * (Math.Min(j + 1, Side) - Math.Max(j - 1, 0)));
-            float whole = Math.Clamp((d - .02f) / .10f, 0, 1); vertices.Add(new(at, Vector3.Normalize(new(-ex, 1, -ez)), Vector4.Lerp(Snow.Shade(level.Lies(at)), new(1, .12f, 0, 1), whole), new(x, z))); low = Vector3.Min(low, at); high = Vector3.Max(high, at); have = vertices.Count; return (uint)have - 1;
+            float whole = Math.Clamp((d - .02f) / .10f, 0, 1); vertices.Add(new(at, Vector3.Normalize(new(-ex, 1, -ez)), Vector4.Lerp(level.Shade(at, Snow.Shade(level.Lies(at))), new(1, .12f, 0, 1), whole), new(x, z))); low = Vector3.Min(low, at); high = Vector3.Max(high, at); have = vertices.Count; return (uint)have - 1;
         }
     }
 }
