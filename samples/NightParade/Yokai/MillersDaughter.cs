@@ -20,7 +20,7 @@ internal sealed class MillersDaughter : Hunt
     public override Step[] Steps { get; } = [new("asked", Asked), new("signs", Signs), new("dusk", Dusk), new("fight", Fight)];
 
     /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
-    private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside, Wedge, Slips, Plan = -1; public Vector3 Was; public List<Vector2>? Trail; public int Leg, Since, Glance, Lost, Had; public string Nosed = ""; public readonly HashSet<string> Saw = [], Led = []; }
+    private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside, Wedge, Slips, Plan = -1, Rests; public Vector3 Was; public List<Vector2>? Trail; public int Leg, Since, Glance, Lost, Had; public string Nosed = ""; public readonly HashSet<string> Saw = [], Led = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     /// <summary>Where the girl stands, while she is at the pond.</summary>
     internal static Vector3? Bride(ProjectGame w) => Of(w).Girl is var at && at != default ? at : null;
@@ -291,6 +291,10 @@ internal sealed class MillersDaughter : Hunt
             case KappaMood.Push: return t == 24 && n.Answer > 0 ? Look(k.Head, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(k.Head, default);
             case KappaMood.Leap: return t == 38 && n.Answer > 0 ? Look(k.Head, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(k.Head, default);
             case KappaMood.Flood: return Look(k.Head, new(MoveY: far < 8 ? -1 : 0));
+            // In the water the breath does not come back. Who notices that goes to the knoll, to the bank under the lantern or over the rim, whichever is near, and stands there for a moment.
+            case KappaMood.Under or KappaMood.Stalk or KappaMood.Nod when k.Risen > .3f && (n.Rests > 0 || (h.Winded || h.Guard < 25) && n.Answer == 1):
+                if (n.Rests == 0) n.Rests = 400; if (--n.Rests == 0 || h.Guard > 75) { n.Rests = 0; break; }
+                var middle = MillPond.Middle; var dry = new[] { Ground.On(MillPond.Knoll), Ground.On(middle + new Vector3(15.6f, 0, 12.4f)), Ground.On(middle + Scale(Unit(Flat(h.Feet - middle)), MillPond.Yard + 2.2f)) }.MinBy(p => Far(p, h.Feet)); return Far(dry, h.Feet) > .9f ? Walk(dry) : Look(k.Head, default);
             case KappaMood.Under or KappaMood.Stalk when k.Second && !k.Stopped:
                 // The wheel runs backwards, and beside it the ground is dry. Who sees one of the two, uses it. Others stay in the water and wait.
                 if (n.Plan < 0) n.Plan = random.Value() < .25f + .6f * skill ? random.Chance(.6f) ? 0 : 1 : 2;
