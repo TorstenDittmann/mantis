@@ -122,7 +122,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         }
         else { _chasm.Line = null; bool left = w.Beings.Contains(far); w.Be(new Drawn(foot, knot, Upland.Way(Chasm.RopeX, knot.Z + 1.4f))); w.Rest(); if (left) { far.Stop(); far.Act("howl"); far.Watch = null; } int since = w.Tick; yield return Then(() => { if (w.Tick - since > 60 * 5) _chasm.Give(w); if (_chasm.Given && w.Beings.Contains(far)) { far.Act("hang"); far.Put(far.Feet - new Vector3(0, .05f + (w.Tick - since - 300) * .0027f, 0), far.Yaw); if (far.Feet.Y < Upland.High - 40) w.Beings.Remove(far); } return w.Role is Walk; }, Deep); w.Know("print.lost.dog-0"); }
         if (w.Find<Person>("pabodie") is { } stands) stands.Act(null); bool all = !Kennel.Any(id => w.Facts.Contains($"print.lost.{id}")); if (all) w.Know("print.saved"); w.Play("awe", .2f); w.Rest(); yield return w.After(1.5f); w.Speak(Lines02.Lost); yield return w.Hush();
-        var pit = w.Level.On(Pit.X - 6, Pit.Z + 24); w.Be(new Sledge(pit, 7) { From = (Upland.Way(60, -545), 0) }); w.Aim("Drive on to Lake", pit); yield return w.Walking();
+        var pit = w.Level.On(Pit.X - 6, Pit.Z + 24); w.Be(new Sledge(pit, 7) { From = (Upland.Way(60, -712), 0) }); w.Aim("Drive on to Lake", pit); yield return w.Walking();
 
         void Hoist(Dog dog) { on = dog; share = 0; up = w.Tick; dog.Stop(); _chasm.Line = null; w.Say("rope", foot, Vector3.UnitY, 1, "hero", "creak"); }
         void Lift()

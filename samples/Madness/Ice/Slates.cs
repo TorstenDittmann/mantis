@@ -123,18 +123,18 @@ internal sealed class Slates : Place
         var m = new Maker(); for (int i = 0; i < 4; i++) m.Beam(Finish.Planks, new(-.50f, -.022f, -.255f + i * .17f), new(.50f, -.022f, -.255f + i * .17f), .165f, .018f, Pine * (.70f + .22f * Maker.Hash(i, 3))); foreach (float z in (ReadOnlySpan<float>)[-.345f, .345f]) m.Beam(Finish.Timber, new(-.51f, -.008f, z), new(.51f, -.008f, z), .020f, .046f, Pine * .85f); foreach (float x in (ReadOnlySpan<float>)[-.505f, .505f]) m.Beam(Finish.Timber, new(x, -.008f, -.335f), new(x, -.008f, .335f), .020f, .046f, Pine * .78f);
         for (int i = 0; i < 4; i++) foreach (float x in (ReadOnlySpan<float>)[-.44f, .44f]) m.Add(Finish.Iron, Solid.Cylinder(.005f, .004f, 8), Put(new(x, -.012f, -.255f + i * .17f)), Iron * 1.6f); return m;
     }
-    private static Maker Around(Vector3 at)
+    private static IEnumerable<Maker> Around(Vector3 at)
     {
         // The crate under the tray, a second one with his hammer and chisel, a brush, a canvas bag, and the spades of the men who have stopped digging.
-        var m = new Maker(); var foot = at - new Vector3(0, High, 0); m.Join(Wares.Of("crate", new(.46f, .355f, .33f), 71), Put(foot, .02f)); m.Join(Wares.Of("crate", new(.30f, .20f, .22f), 73), Put(foot + new Vector3(1.05f, 0, -.42f), .5f)); m.Join(Wares.Of("chest", new(.34f, .18f, .22f), 74), Put(foot + new Vector3(-2.1f, 0, -.9f), -.7f));
-        var top = foot + new Vector3(1.05f, .41f, -.42f); m.Beam(Finish.Timber, top + new Vector3(-.17f, .018f, .06f), top + new Vector3(.11f, .018f, -.04f), .026f, .022f, Pine * .7f).Add(Finish.Iron, Solid.RoundedBox(new(.032f, .034f, .12f), .006f, 3), Put(top + new Vector3(.12f, .02f, -.045f), -.33f), Iron * 1.5f); m.Add(Finish.Steel, Solid.Cylinder(.009f, .19f, 6), Put(top + new Vector3(-.02f, .01f, -.12f), .8f, MathF.PI / 2), Iron * 2.2f); m.Beam(Finish.Timber, top + new Vector3(-.20f, .014f, -.08f), top + new Vector3(-.08f, .014f, -.14f), .03f, .016f, Pine * .5f);
-        m.Join(Wares.Spade(), Put(Upland.Way(Middle.X + 3.0f, Middle.Y - 4.0f), .4f, .12f, .08f)).Join(Wares.Spade(), Put(Upland.Way(Middle.X - 2.4f, Middle.Y - 5.6f), 2.0f, -.10f, .1f)); return m;
+        var m = new Maker(); var foot = at - new Vector3(0, High, 0); m.Join(Wares.Of("crate", new(.46f, .355f, .33f), 71), Put(foot, .02f)); yield return m; m = new Maker(); m.Join(Wares.Of("crate", new(.30f, .20f, .22f), 73), Put(foot + new Vector3(1.05f, 0, -.42f), .5f)); m.Join(Wares.Of("chest", new(.34f, .18f, .22f), 74), Put(foot + new Vector3(-2.1f, 0, -.9f), -.7f));
+        yield return m; m = new Maker(); var top = foot + new Vector3(1.05f, .41f, -.42f); m.Beam(Finish.Timber, top + new Vector3(-.17f, .018f, .06f), top + new Vector3(.11f, .018f, -.04f), .026f, .022f, Pine * .7f).Add(Finish.Iron, Solid.RoundedBox(new(.032f, .034f, .12f), .006f, 3), Put(top + new Vector3(.12f, .02f, -.045f), -.33f), Iron * 1.5f); m.Add(Finish.Steel, Solid.Cylinder(.009f, .19f, 6), Put(top + new Vector3(-.02f, .01f, -.12f), .8f, MathF.PI / 2), Iron * 2.2f); m.Beam(Finish.Timber, top + new Vector3(-.20f, .014f, -.08f), top + new Vector3(-.08f, .014f, -.14f), .03f, .016f, Pine * .5f);
+        m.Join(Wares.Spade(), Put(Upland.Way(Middle.X + 3.0f, Middle.Y - 4.0f), .4f, .12f, .08f)).Join(Wares.Spade(), Put(Upland.Way(Middle.X - 2.4f, Middle.Y - 5.6f), 2.0f, -.10f, .1f)); yield return m;
     }
 
     private readonly Standing _still = new(); private (Finish, Mesh)[] _tray = []; private readonly Mesh?[] _piece = new Mesh?[3]; private Vector2 _wasLean, _wasOff; private float _wasSpin;
     public override IEnumerable<float> Load(World world)
     {
-        if (_tray.Length > 0) yield break; _tray = TrayShape().Done(false); yield return .1f; _still.Add("lake", Around(At), false); yield return .3f; Beds(); yield return .4f; var look = Matter.Of("slate", new Wear(.35f, .45f) { Relief = .8f }, .42f); for (int k = 0; k < 3; k++) { _piece[k] = Piece(k, look); yield return .5f + .15f * k; } yield return 1;
+        if (_tray.Length > 0) yield break; _tray = TrayShape().Done(false); yield return .1f; int n = 0; foreach (var maker in Around(At)) { yield return .12f + .06f * n; _still.Add($"lake-{n++}", maker, false); yield return .15f + .06f * n; } Beds(); yield return .4f; var look = Matter.Of("slate", new Wear(.35f, .45f) { Relief = .8f }, .42f); for (int k = 0; k < 3; k++) { _piece[k] = Piece(k, look); yield return .5f + .15f * k; } yield return 1;
     }
     public override void Tick(World world) { (_wasLean, _wasOff, _wasSpin) = (Lean, Off, Spin); if (_piece[2] != null && (_dirty && world.Tick % 3 == 0 || _veil[0] == null)) { _dirty = false; for (int k = 0; k < 3; k++) _veil[k] = Veil(k); } }
     /// <summary>The way up on the tray.</summary>

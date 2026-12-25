@@ -92,6 +92,11 @@ internal sealed class Derrick : Place
         for (int k = 0; k < 4; k++) { m.Beam(Finish.Timber, Leg(k, -.02f), Leg(k, 3.55f), .115f, .115f, Pine * Tone(k)); m.Beam(Finish.Timber, Leg(k, 3.45f), Leg(k, Crown), .095f, .095f, Pine * Tone(k + 9)); var joint = Leg(k, 3.5f); m.Beam(Finish.Iron, Leg(k, 3.28f), Leg(k, 3.72f), .135f, .135f, Iron); for (int b = 0; b < 2; b++) m.Add(Finish.Steel, Solid.Cylinder(.013f, .19f, 8), Put(joint + new Vector3(0, b * .2f - .1f, 0), 0, 0, MathF.PI / 2), Steel * .7f); m.Beam(Finish.Iron, Leg(k, .02f), Leg(k, .24f), .135f, .135f, Iron); }
         // Girts and crossed laths. The side of the driller stays open up to a man's reach.
         for (int k = 0; k < 4; k++) { int n = (k + 1) % 4; bool front = k == 2; foreach (float y in (ReadOnlySpan<float>)[2.45f, 4.5f, 6.1f]) m.Beam(Finish.Timber, Leg(k, y), Leg(n, y), .085f, .035f, Pine * Tone(k * 5 + (int)y)); foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(.15f, 2.45f), (2.45f, 4.5f), (4.5f, 6.1f)]) { if (front && a < 1) continue; if (k == 3 && a < 1) { m.Beam(Finish.Timber, Leg(k, b), Leg(n, a + 1.1f), .06f, .022f, Pine * Tone(k + 40)); continue; } m.Beam(Finish.Timber, Leg(k, a), Leg(n, b), .06f, .022f, Pine * Tone(k * 3 + (int)a + 20)); m.Beam(Finish.Timber, Leg(n, a), Leg(k, b), .06f, .022f, Pine * Tone(k * 3 + (int)a + 30)); } }
+        return m;
+    }
+    private static Maker Deck()
+    {
+        var m = new Maker(); float Tone(int n) => .74f + .30f * Maker.Hash(n, 7);
         // The floor: planks with a gap around the rods, ice between them.
         for (int i = 0; i < 13; i++) { float z = -1.26f + i * .205f; if (MathF.Abs(z) < .16f) { m.Beam(Finish.Planks, new(-1.3f, .075f, z), new(-.17f, .075f, z), .192f, .036f, Pine * Tone(i + 60)); m.Beam(Finish.Planks, new(.17f, .075f, z), new(1.3f, .075f, z), .192f, .036f, Pine * Tone(i + 70)); } else m.Beam(Finish.Planks, new(-1.3f + .03f * Maker.Hash(i, 2), .075f, z), new(1.3f - .03f * Maker.Hash(i, 3), .075f, z), .192f, .036f, Pine * Tone(i + 60)); }
         // The crown with its wheels, and the lines that hold the handles and go to a cleat.
@@ -103,8 +108,12 @@ internal sealed class Derrick : Place
         // The gear box beside the table and the shaft that comes from the belt.
         m.Add(Finish.Enamel, Solid.RoundedBox(new(.30f, .26f, .30f), .04f, 4), Put(new(-.42f, .24f, 0)), Red * .9f).Add(Finish.Iron, Solid.Cylinder(.024f, 1.15f, 16), Put(new(-1.0f, .27f, 0), 0, 0, MathF.PI / 2), Steel * .5f).Beam(Finish.Timber, new(-1.28f, .10f, 0), new(-1.28f, .30f, 0), .10f, .12f, Pine * .6f); m.Add(Finish.Iron, Solid.Torus(.225f, .035f, 40, 10), Put(new(0, .12f, 0)), Iron); for (int k = 0; k < 6; k++) { var (s, c) = SinCos(k * Math.Tau / 6); m.Add(Finish.Steel, Solid.Cylinder(.014f, .03f, 6), Put(new((float)s * .225f, .155f, (float)c * .225f)), Steel * .7f); }
         m.Bank(new(-1.9f, 0, -1.9f), new(1.9f, 0, -1.95f), .20f, .5f, 41).Bank(new(1.75f, 0, -1.8f), new(1.8f, 0, .6f), .13f, .35f, 42);
+        return m;
+    }
+    private static Maker Motor()
+    {
         // The engine on its own bed, bolted to the runners.
-        foreach (float z in (ReadOnlySpan<float>)[-.65f, .0f]) m.Beam(Finish.Timber, new(-3.5f, .0f, z), new(-1.5f, .0f, z), .12f, .10f, Pine * .55f); m.Join(DrillSite.Engine(false, false), Put(new(-2.75f, 0, -.35f))); return m;
+        var m = new Maker();         foreach (float z in (ReadOnlySpan<float>)[-.65f, .0f]) m.Beam(Finish.Timber, new(-3.5f, .0f, z), new(-1.5f, .0f, z), .12f, .10f, Pine * .55f); m.Join(DrillSite.Engine(false, false), Put(new(-2.75f, 0, -.35f))); return m;
     }
     private static Maker Handles()
     {
@@ -156,7 +165,7 @@ internal sealed class Derrick : Place
     private readonly Standing _still = new(); private (Finish, Mesh)[] _tower = [], _yoke = [], _rod = [], _joint = [], _table = [], _wheel = [], _crank = [], _knob = [], _bench = []; private Mesh? _flat, _torn; private static Mesh[] _chunk = [];
     public override IEnumerable<float> Load(World world)
     {
-        if (_tower.Length > 0) yield break; var tower = Tower(); yield return .2f; _tower = tower.Done(false); yield return .3f; _yoke = Handles().Done(false); _rod = Rods_().Done(false); _joint = Joint().Done(false); _table = Table().Done(false); yield return .4f; _wheel = DrillSite.Flywheel().Done(false); _crank = CrankShape().Done(false); _knob = Knob().Done(false); yield return .5f;
+        if (_tower.Length > 0) yield break; var made = new List<(Finish, Mesh)>(); foreach (var part in (Func<Maker>[])[Tower, Deck, Motor]) { var maker = part(); yield return .1f + .03f * made.Count; made.AddRange(maker.Done(false)); yield return .12f + .03f * made.Count; } _tower = [.. made]; _yoke = Handles().Done(false); _rod = Rods_().Done(false); _joint = Joint().Done(false); _table = Table().Done(false); yield return .4f; _wheel = DrillSite.Flywheel().Done(false); _crank = CrankShape().Done(false); _knob = Knob().Done(false); yield return .5f;
         _bench = BenchShape().Done(false); yield return .55f; var p = Upland.Way(Plunger.X, Plunger.Y); _still.Add("plunger", new Maker().Join(Box(), Matrix4x4.CreateTranslation(p)), false); yield return .6f; _flat = Skin(Flat, false); yield return .7f; _torn = Skin(Torn, true); yield return .8f; for (int i = 0; i < 3; i++) { Core(i); yield return .85f; }
         _chunk = [.. Enumerable.Range(0, 5).Select(k => { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .30f, .38f), (uint)k * 31 + 7, 0, k == 4 ? new(.09f, .09f, .10f, 1) : k > 1 ? new(.40f, .55f, .63f, 1) : new(.78f, .82f, .86f, 1), .07f); return shape.Build(Looks.Climb); })]; yield return 1;
     }
