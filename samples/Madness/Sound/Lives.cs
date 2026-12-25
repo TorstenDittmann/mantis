@@ -1,3 +1,4 @@
+using Mantis.Core;
 using System.Numerics;
 using Mantis.Game;
 
@@ -59,7 +60,7 @@ internal sealed class Lives
         }
         // After a blow the air stands still, and the engines alone go on.
         _calm *= .99f;
-        string role = world.Role.GetType().Name; if (role != "Fly") _flown = null; if (world.Role is Shut) _loops.Clear(); if (world.Role is Fly fly) Flies(fly);
+        string role = world.Role.GetType().Name; if (role != "Fly") _flown = null; if (world.Role is Shut) _loops.Clear(); _ground = world.Level.Ground; if (world.Role is Fly fly) Flies(fly);
         if (role == "Soar") Loop("wing", "wing_wind", null, Math.Clamp(_speed / 28, 0, .8f), .7f + .5f * Math.Clamp(_speed / 30, 0, 1)); if (role == "Sledge") Loop("sledge", "sledge", null, Math.Clamp(_speed / 5, 0, 1), .75f + .05f * MathF.Min(_speed, 9)); if (role == "Haul") Loop("sledge", "sledge", null, Math.Clamp(_speed / 3, 0, 1) * (.14f + .38f * MathF.Pow(MathF.Abs(MathF.Sin(_tick * .038f)), 1.5f)), .6f + .05f * MathF.Min(_speed, 5));
         // The nearest tents beat in the wind.
         if (world.Air.Deep < .5f && wind > 6) { int n = 0; bool inside = world.Level.Room(ear)?.Echo == "tent"; foreach (var tent in world.Level.Zones.Where(z => z.Echo == "tent" && !z.Holds(ear)).OrderBy(z => Vector3.DistanceSquared((z.Low + z.High) / 2, ear)).Take(2)) if (Vector3.Distance((tent.Low + tent.High) / 2, ear) < 45) Loop($"canvas-{tent.Name}", $"canvas:{n++}", (tent.Low + tent.High) / 2 + new Vector3(0, 1, 0), Math.Clamp((wind - 6) / 20, 0, 1) * (inside ? .3f : 1), .85f + .012f * MathF.Min(wind, 30) + .06f * n, 5, 60); }
@@ -72,7 +73,7 @@ internal sealed class Lives
     }
 
     // What one hears in the cabin: three engines that are never quite together, each where it hangs, the wind on the canvas, and a frame that takes every push. A pilot flies by it.
-    private Vector3 _pastAt, _pastWay; private int _passes; private float _pushed, _steady, _news; private int _groans, _boarded; private Fly? _flown;
+    private Vector3 _pastAt, _pastWay; private int _passes; private float _pushed, _steady, _news; private int _groans, _boarded; private float _rises, _rock; private Vector3 _rockAt; private Terrain? _ground; private Fly? _flown;
     private void Flies(Fly fly)
     {
         var plane = fly.Plane; float strong = 0, turns = 0; int runs = 0; foreach (var e in plane.Engines) { strong += e.Power / 3; if (e.Runs) { turns += e.Rate; runs++; } } float share = _engine ? runs / 3f : 0, rate = runs > 0 ? turns / runs / 28 : .5f;
@@ -84,6 +85,10 @@ internal sealed class Lives
         for (int i = 0; i < 3; i++) { var e = plane.Engines[i]; var at = plane.At + Vector3.Transform(i == 0 ? new(0, 0, -7.5f) : new(i == 1 ? -4.2f : 4.2f, -.2f, -3.6f), plane.Turn); Loop("engine-" + i, "engine_out", at, _engine && e.Runs ? (.12f + .52f * e.Power) * Swell(i) * thin * still : 0, .66f + .012f * e.Rate + .013f * (i - 1), 5, 60); }
         float fast = Math.Clamp(plane.Speed / 75, 0, 1.3f), uneven = MathF.Abs(plane.Load.Y - 1) + MathF.Abs(plane.Load.X); _pushed += (uneven - _pushed) * (uneven > _pushed ? .12f : .02f);
         Loop("wing", "wing_wind", null, (fast * fast * .42f + .5f * MathF.Min(1, _pushed)) * (1 - .85f * _calm), .72f + .36f * fast + .12f * MathF.Min(1, _pushed));
+        // The ear finds what the eye looks for: air that rises, and rock that is too near.
+        float rises = plane.Grounded ? 0 : Math.Clamp((plane.Wind.Y - 1.5f) / 11, 0, 1); _rises += (rises - _rises) * .02f; Loop("wires", "wires", null, MathF.Sqrt(_rises), 1.05f + .6f * _rises);
+        if (_tick % 6 == 0) { _rock = 0; if (!plane.Grounded && _ground is { } ground) for (int k = 0; k < 16; k++) { float far = k < 8 ? 110 : 230; var to = plane.At + far * new Vector3(MathF.Cos(k * MathF.PI / 4), 0, MathF.Sin(k * MathF.PI / 4)); float near = 1 - far / 330 * .8f; if (plane.High(ground, to.X, to.Z) > plane.At.Y - 25 && near > _rock) (_rock, _rockAt) = (near, plane.At + 14 * Vector3.Normalize(to - plane.At)); } float below = plane.Grounded ? 0 : .55f * (1 - plane.Over / 130); if (below > _rock) (_rock, _rockAt) = (below, plane.At - 14 * Vector3.UnitY); }
+        Loop("rock", "rock_back", _rockAt, _engine ? MathF.Max(0, _rock) * (.3f + .6f * strong) * share : 0, .66f + .32f * rate, 12, 90);
         if (_groans > 0) _groans--; else if (!plane.Grounded && _pushed > .16f && Chance() < .012f + .09f * _pushed) { _groans = 50 + (int)(Chance() * 150); Sounds.Add((new("load_creaks", .35f + .5f * MathF.Min(1, _pushed), 3, 30) { Pitch = .75f + .2f * Chance() }, plane.At + Vector3.Transform(new(Chance() * 3 - 1.5f, .8f, 1 + Chance() * 4), plane.Turn), 1)); }
     }
 
