@@ -11,6 +11,7 @@ internal sealed class Trail
     public readonly List<(Vector3 At, float Size)> Blood = [];
     /// <summary>The sign at the end of the false trail, and the old hunters' camp.</summary>
     public readonly Sign Trick, Camp;
+    public readonly Flocks Crows = new();
     /// <summary>The farthest point of the way that the hunter has seen.</summary>
     public float Reached;
 

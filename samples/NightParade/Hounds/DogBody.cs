@@ -209,7 +209,7 @@ internal static class DogBody
         body.Clay(head, face, (p, n) =>
         {
             bool nose = Snub(p) < 1.05f, inside = n.Y < -.80f && p.Z is < -.425f and > -.478f && p.Y < .6455f && Abs(p.X) < .0110f;
-            float lip = 1 - Smooth(.0026f, .0006f, Abs(p.Y - Lips)) * Smooth(-.428f, -.440f, p.Z), eye = Smooth(.0085f, .0105f, Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)));
+            float lip = 1 - Smooth(.0026f, .0006f, Abs(p.Y - Lips)) * Smooth(-.428f, -.440f, p.Z), eye = .72f + .28f * Smooth(.0085f, .0115f, Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)));
             var c = Coat(p); return new(c.X, c.Y, inside && !nose ? 5 : Smooth(1.08f, .98f, Snub(p)), lip * eye * (.25f + .75f * Smooth(1.00f, 1.09f, Snub(p))));
         }, p => new(p.X * (1 + (p.Z + .51f) * 50), p.Y + p.Z * .7f));
         body.Clay(chops, chin, (p, n) => new(0, 0, n.Y > .60f && Abs(p.X) < .0110f && p.Z < -.41f ? 5 : 0, 1 - Smooth(.6340f, .6375f, p.Y) * Smooth(-.428f, -.440f, p.Z)));
@@ -224,12 +224,13 @@ internal static class DogBody
             body.Sheet(28, 5, true, (u, v) =>
             {
                 var (sn, cs) = SinCos(u * Tau); float a = .0078f, b = sn > 0 ? .0044f : .0027f; float ex = a * cs, ey = b * sn * (1 - .38f * cs * cs) * (1 - .25f * cs) + .46f * ex;
-                float wide = 1 + v * .30f; var flat = x * ex * wide + y * ey * wide;
+                // The skin around it never lies inside the ball.
+                float wide = 1 + v * (sn > 0 ? .55f : .55f + 1.55f * -sn); var flat = x * ex * wide + y * ey * wide;
                 float r = EyeSize * 1.045f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
-                if (v < .01f) return on; var skinned = head.Onto(on); return Vector3.Lerp(on + out_ * .0009f * Sin(v * PI), skinned - out_ * .0005f, Smooth(0, 1, v));
-            }, (_, _) => new(Skull, 1), (u, v, p) => new(Max(.6f, Coat(p).X), 0, 0, Smooth(.25f, 1, v) * .42f), side == 1);
+                if (v < .01f) return on; var skinned = head.Onto(on); var lid = Vector3.Lerp(on + out_ * .0009f * Sin(v * PI), skinned - out_ * .0005f, Smooth(.3f, 1, v)) - eye; float deep = lid.Length() / (EyeSize * 1.06f); return eye + (deep < 1 ? lid / deep : lid);
+            }, (_, _) => new(Skull, 1), (u, v, p) => new(Max(.35f, Coat(p).X), 0, 0, Smooth(.05f, 1.1f, v)), side == 1);
             // The lid that shuts is a shell inside that almond.
-            body.Sheet(16, 8, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .5f); return eye + new Vector3(cs * flat * to, up, -sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.8f, 0, 0, .45f), side == 0);
+            body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + new Vector3(cs * flat * to, up, -sn * flat) * EyeSize * 1.028f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.8f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
             // Ears: a thick cupped leaf with a back and an inside.
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(12, 12, false, (u, v) => Leaf(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(inner == 0 ? 1 : .15f, inner == 0 ? .3f : 0, 0, inner == 0 ? 1 : .9f), (side == 0) == (inner == 0)); }
             for (int t = 0; t < 6; t++)
