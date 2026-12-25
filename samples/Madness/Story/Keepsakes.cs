@@ -153,12 +153,13 @@ internal static class Keepsakes
         yield return new(Wire(null, brass, Ring(.00135f, .00245f, 28), _ => .00048f, true, 8), [.. links]);
     }
 
-    public static IEnumerable<Batch> Glasses(Matrix4x4 at)
+    /// <param name="plain">Glass that bends no light. One piece that does doubles the shaders of the whole camp, and the picture stops while they are built.</param>
+    public static IEnumerable<Batch> Glasses(Matrix4x4 at, bool plain = false)
     {
         // Folded: the lenses lie on top, and the two arms cross below them with their hooks for the ears.
         const float apart = .0325f, r = .0205f, high = .0068f; foreach (float side in (float[])[-1, 1])
         {
-            var here = Matrix4x4.CreateRotationZ(side * .05f) * Matrix4x4.CreateTranslation(side * apart, high, 0) * at; yield return Set(Wire(Steel, null, Ring(r, r * .96f), _ => .00085f, true), here); var lens = Pane(r - .0004f, -.0003f, .0011f); yield return Clear(lens, Matrix4x4.CreateScale(1, 1, .96f) * here);
+            var here = Matrix4x4.CreateRotationZ(side * .05f) * Matrix4x4.CreateTranslation(side * apart, high, 0) * at; yield return Set(Wire(Steel, null, Ring(r, r * .96f), _ => .00085f, true), here); var lens = Pane(r - .0004f, -.0003f, .0011f); if (plain) lens = new(lens.Vertices, lens.Indices) { Material = new PbrMaterial(new(.75f, .8f, .78f, .13f), 0, .04f) }; yield return Clear(lens, Matrix4x4.CreateScale(1, 1, .96f) * here);
             var hinge = new Vector3(side * (apart + r + .0015f), high - .001f, -.004f); yield return Set(Turned(null, [new(.0001f, -.0022f), new(.0013f, -.0022f), new(.0013f, .0022f), new(.0001f, .0022f)], 20) is var pin ? new Mesh(pin.Vertices, pin.Indices) { Material = Steel } : null!, Matrix4x4.CreateTranslation(hinge) * at);
             float low = side < 0 ? .0010f : .0030f; yield return Set(Wire(Steel, null, Smooth(40, hinge, new(side * .040f, low, -.0040f), new(side * -.010f, low, -.0020f + side * .001f), new(side * -.040f, low, .0010f), new(side * -.056f, low, .0060f), new(side * -.064f, low, .0170f), new(side * -.060f, low, .0275f)), t => t < .55f ? .00085f : .00062f + .0002f * Sin(t * 900) * (t < .9f ? 1 : 0) + .0005f * Bead((t - .975f) / .024f)), at);
         }

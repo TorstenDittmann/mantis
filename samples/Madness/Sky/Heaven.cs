@@ -61,7 +61,7 @@ internal sealed class Heaven
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toSun, 60), new(sight.Eye, sight.Seconds), new(toSun, 1), default, default);
         // No sun reaches the deep, and in a storm nobody sees a shadow beyond the snow in the air. Those casters were more than half of all triangles.
         float shows = Gale.Thick(air, 1) > .01f ? Math.Clamp(2.2f / Gale.Thick(air, .5f), 24, 160) : 160;
-        scene.SunShadows = deep > .995f ? null : new SunShadows { Cascades = shows < 60 ? 2 : detail == 0 || shows < 110 ? 3 : 4, Distance = MathF.Min(shows, detail == 0 ? 80 : 160), Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = shows < 60 ? 60 : 220, SplitBlend = .85f, ReuseTiles = true };
+        scene.SunShadows = deep > .995f ? null : new SunShadows { Cascades = shows < 60 ? 2 : detail == 0 || shows < 110 ? 3 : 4, Distance = MathF.Min(shows, detail == 0 ? 80 : 160), Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = shows < 60 ? 60 : 220, SplitBlend = .85f, ReuseTiles = true, LayeredDepth = false };
         scene.Environment = new EnvironmentLighting(Around(air), -MathF.Atan2(toSun.Z, toSun.X), MathF.Max(.004f, day));
 
         float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
