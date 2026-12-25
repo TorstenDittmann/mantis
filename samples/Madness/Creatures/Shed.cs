@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// What a shoggoth sheds: a lump the size of a dog that crawls by itself and calls with voices that it has heard. It pulls itself along with two arms that end
-/// in hands, because it has seen hands. When it calls, it raises something that is meant to be a head. Fire kills it, light holds it off.
+/// in hands, because it has seen hands. When it calls, it raises something that is meant to be a head, with two eyes and a jaw that moves. Fire kills it, light holds it off.
 /// Acts: "call", "still", or null.
 /// </summary>
 internal sealed class Shed(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw)
@@ -76,9 +76,13 @@ internal sealed class ShedMotion(int seed)
         _flesh.Flow = seconds * .45f + _own * 7; _flesh.Look = new(.38f * (1 - dead), .9f * (1 - .93f * dead)); _flesh.Pain = new(Math.Clamp(_pain, 0, 1) * (1 - dead), 0); _flesh.Gaze = new(_look, .9f); _flesh.Slip = c; _flesh.Begin();
         // The lump is round pieces that grow into each other. No tube is ever seen from its open end.
         const float Bubble = .25f; void Round(Vector3 at, Vector3 way, float wide, float half, float bubbles) { way = Vector3.Normalize(way); _flesh.Limb(new(at - way * half * .18f, way, default, half * 1.18f, wide, wide), true, bubbles); _flesh.Limb(new(at + way * half * .18f, -way, default, half * 1.18f, wide, wide), true, bubbles); }
-        Vector3 way; Round(a + ahead * r * .15f, ahead - new Vector3(0, .9f, 0), r * .88f, r * 1.0f, Bubble); Round((b + c) * .5f, b - c, r * 1.04f, r * 1.45f, Bubble * 1.1f); Round(d, c - d, r * .80f, r * 1.25f, Bubble); Round(e, d - e, r * .48f, r * .95f, Bubble * .8f);
+        Vector3 way; Round(a + ahead * r * .15f, ahead - new Vector3(0, .9f, 0), r * .88f, r * 1.0f, Bubble * .55f); Round((b + c) * .5f, b - c, r * 1.04f, r * 1.45f, Bubble * 1.1f); Round(d, c - d, r * .80f, r * 1.25f, Bubble); Round(e, d - e, r * .48f, r * .95f, Bubble * .8f);
         // What is meant to be a head, on what is meant to be a neck.
-        if (rise > .12f) { float k = Soft(.12f, .8f, rise); var foot = a + ahead * r * .1f + new Vector3(0, r * .05f, 0); var chin = Vector3.Lerp(foot, crown, .72f); _flesh.Limb(ShoggothFlesh.Arc(foot, Vector3.Normalize(new Vector3(0, 1, 0) - ahead * .25f), chin, .115f * k + .02f, .060f * k + .01f, out way), false, .13f); var tip = chin + Vector3.Normalize(way * .8f + ahead * .35f + new Vector3(0, .5f, 0)) * .25f * k; var brow = Vector3.Lerp(chin, tip, .5f); Round(brow, tip - chin, .100f * k, .150f * k, .15f); }
+        if (rise > .12f) { float k = Soft(.12f, .8f, rise); var foot = a + ahead * r * .1f + new Vector3(0, r * .05f, 0); var chin = Vector3.Lerp(foot, crown, .72f); _flesh.Limb(ShoggothFlesh.Arc(foot, Vector3.Normalize(new Vector3(0, 1, 0) - ahead * .25f), chin, .115f * k + .02f, .060f * k + .01f, out way), false, .13f); 
+            // A skull, a jaw that hangs from it and moves as if it spoke, a brow, and two eyes about where it has seen eyes. The cheeks do not match.
+            var face = Vector3.Normalize(ahead * 1.0f + new Vector3(0, .12f, 0) + right * (.10f * MathF.Sin(seconds * .9f + _own * 5))); var beside = Vector3.Normalize(Vector3.Cross(face, Vector3.UnitY)); var over = Vector3.Cross(beside, face); float speaks = MathF.Max(0, rise - .55f) / .45f * (.45f + .30f * MathF.Sin(seconds * 9.7f) + .25f * MathF.Sin(seconds * 5.3f + 1)); var skull = chin + (over * .150f + face * .060f) * k;
+            Round(skull, over + face * .25f, .098f * k, .135f * k, .055f); Round(skull + (over * .035f + face * .055f) * k, beside, .040f * k, .100f * k, .030f); Round(skull + (over * -.045f + face * .040f - beside * .050f) * k, over, .038f * k, .060f * k, .030f); Round(skull + (over * (-.110f - .055f * speaks) + face * (.078f - .020f * speaks)) * k, face - over * (.15f + .7f * speaks), .050f * k, .085f * k, .035f);
+            for (int s = 0; s < 2; s++) { float side = s == 0 ? -1 : 1; _flesh.Eye(skull + (over * (s == 0 ? .004f : -.012f) + face * .088f + beside * side * .043f) * k, Vector3.Normalize(face + beside * side * .30f), (s == 0 ? .026f : .019f) * k, (1 - dead) * k); } }
         for (int s = 0; s < 2; s++)
         {
             float side = s == 0 ? -1 : 1; var hand = s == 0 ? L(_was.HandL, _is.HandL) : L(_was.HandR, _is.HandR); var shoulder = a + right * side * r * .72f - new Vector3(0, .02f, 0); var span = hand - shoulder; float far = span.Length(); var wrist = hand + new Vector3(0, .055f, 0) - ahead * .05f;

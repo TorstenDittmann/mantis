@@ -15,7 +15,7 @@ internal sealed class Overlay
     private readonly UiTexture _slip = Slip(), _shade = Shade(); private readonly Dictionary<string, UiTexture> _rounds = [];
 
     /// <summary>Who speaks, as it stands before what they say.</summary>
-    public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", _ => string.Join(' ', who.Replace("radio-", "").Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
+    public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", _ => string.Join(' ', who.Replace("radio-", "").Replace("shed-", "").Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
 
     private TextLayout Set(string text, float size, Typeface face, float wide, TextAlign align = TextAlign.Left)
     {

@@ -9,9 +9,9 @@ vec3 coat(float k, vec2 m) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     s.alpha = 1.;
-    float dread = floor(i.instance.y) / 8., blood = fract(i.instance.y); float t = floor(i.color.z + .5), k = i.instance.x; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; vec3 c = coat(k, i.color.xy) * .72; c = mix(vec3(.008, .007, .007), c, clamp(i.color.w, 0., 1.)); float gum = smoothstep(.0, .5, -i.color.x); c = mix(c, vec3(.10, .032, .030), gum); float rough = mix(mix(.35, .85, clamp(i.color.w, 0., 1.)), .28, gum); s.scatter = vec3(0.);
+    float dread = floor(i.instance.y) / 8., blood = fract(i.instance.y); float t = floor(i.color.z + .5), k = i.instance.x; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; vec3 c = coat(k, i.color.xy) * .72; c = mix(vec3(.008, .007, .007), c, clamp(i.color.w, 0., 1.)); float gum = smoothstep(.0, .5, -i.color.x); c = mix(c, vec3(.040, .015, .014), gum); float rough = mix(mix(.35, .85, clamp(i.color.w, 0., 1.)), .28, gum); s.scatter = vec3(0.);
     if (t > 3.5) { c = vec3(.62, .57, .46); rough = .25; }
-    else if (t > 2.5) { c = i.color.w > 1.2 ? vec3(.42, .115, .105) : vec3(.10, .032, .030); rough = .28; }
+    else if (t > 2.5) { c = i.color.w > 1.2 ? vec3(.30, .095, .088) : vec3(.055, .020, .019); rough = .28; }
     else if (t > 1.5) {
         // The eye looks ahead and a little out. Juno's right one is pale blue, and so are both of some others.
         vec2 e = i.color.xy * 2. - 1.; float side = i.color.w > .5 ? 1. : -1.; float r = length(e - vec2(side * mix(.34, .20, dread), mix(.05, -.04, dread))) * (1. + .42 * dread); vec3 iris = k < .5 ? (side > 0. ? vec3(.30, .52, .66) : vec3(.20, .075, .018)) : i.instance.w > .7 ? vec3(.30, .50, .62) : vec3(.19, .080, .020);

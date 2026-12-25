@@ -14,7 +14,7 @@ internal static class HoundLook
     /// <summary>Builds all four behind the page, a little at a time.</summary>
     public static IEnumerable<bool> Load()
     {
-        if (_speck == null) foreach (var step in HoundBody.Build(Skin, Fur, .030f, 0, 0)) { _speck = step ?? _speck; yield return true; }
+        if (_speck == null) foreach (var step in HoundBody.Build(Skin, Fur, .046f, 0, 0)) { _speck = step ?? _speck; yield return true; }
         if (_far == null) foreach (var step in HoundBody.Build(Skin, Fur, .022f, 1200, .018f)) { _far = step ?? _far; yield return true; }
         if (_middle == null) foreach (var step in HoundBody.Build(Skin, Fur, .015f, 4200, .0098f)) { _middle = step ?? _middle; yield return true; }
         if (_near == null) foreach (var step in HoundBody.Build(Skin, Fur, .008f, 30000, .0034f)) { _near = step ?? _near; yield return true; }
@@ -24,13 +24,14 @@ internal static class HoundLook
     public static SkinnedModel Far => _far ??= Sip.Whole(HoundBody.Build(Skin, Fur, .022f, 1200, .018f));
 
     /// <summary>For a dog that is only a few points of the picture: no hair, no teeth, no lids.</summary>
-    public static SkinnedModel Speck => _speck ??= Sip.Whole(HoundBody.Build(Skin, Fur, .030f, 0, 0));
+    public static SkinnedModel Speck => _speck ??= Sip.Whole(HoundBody.Build(Skin, Fur, .046f, 0, 0));
 
     [ModuleInitializer]
     internal static void Turntable()
     {
         Add("dog", 1, null, 0); Add("juno", 0, null, 0); foreach (string act in (string[])["sit", "lie", "sleep", "howl", "bark", "growl", "fear", "eat", "sniff", "pull", "listen", "greet", "play", "hang", "bite", "dead"]) Add("dog-" + act, act is "greet" or "play" or "listen" ? 0 : 2 + act.Length % 4, act, 0); Add("dog-walk", 1, null, 1); Add("dog-trot", 0, null, 3); Add("dog-run", 3, null, 7);
-        Show.Add("dogs", Pack, 3.2f);
+        Show.Add("dogs", Pack, 3.2f); Show.Add("dogs-far", Distant, 3.2f);
+        static void Distant(Scene scene, float tick) { for (int i = 0; i < 6; i++) { var motion = new HoundMotion(i / 2 * 7 + 1); for (int t = 0; t < 90; t++) motion.Tick(new(new(0, 0, i > 3 ? -3 * t / 60f : 0), 0, null, t, null, false, 0), at => at with { Y = 0 }); var pose = (i % 2 == 0 ? Far : Speck).CreatePose(SkinningMode.Gpu); pose.SetLocal(motion.Bones); pose.AddTo(scene, Matrix4x4.CreateRotationY(1.2f) * Matrix4x4.CreateTranslation(i * 1.3f - 3.2f, 0, 0), new(1 + i / 2, 0, 0, .3f)); } }
         static void Add(string name, int coat, string? act, float pace)
         {
             HoundMotion? motion = null; SkinPose? pose = null; int done = 0; Show.Add(name, (scene, tick) =>
