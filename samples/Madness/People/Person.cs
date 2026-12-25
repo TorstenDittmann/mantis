@@ -83,6 +83,8 @@ internal sealed partial class Person : Being
     /// <summary>Somebody whom they find dead, stiff as the cold left him: "still", "stiff-sit", "stiff-cover", "stiff-crawl" or "stiff-lie".</summary>
     public Person Lay(string act, Vector3? cover = null) { (Life, Covered) = (0, cover); Act(act); return this; }
     private string? _wears; private Body? _body; private Vector3 _breeze; private float _frost;
+    // Snow lies on the shoulders and the caps of men who move. It covers only those who do not.
+    private float Rime => Dead ? 1 : .5f;
     private Line? _says;
     /// <summary>Where his right or left hand is, for whatever he holds, or null as long as nobody has seen him.</summary>
     public Matrix4x4? Hand(float blend, bool right = true) { if (_body == null) return null; _body.Solve(blend); return _body.Hand(right) * _body.Place(At(blend), Heading(blend), Vector3.Lerp(_leant, _lean, blend)); }
@@ -96,18 +98,18 @@ internal sealed partial class Person : Being
     {
         _leant = _lean; _lean = Lean; if (Covered is { } cloth && _shroud == null) { _breeze = Gale.Wind(world, Feet); _body ??= new(Wears); _body.Tick(Now(world)); _shroud = new(Id, _body.Limbs(_body.Place(Feet, Yaw)), Feet, cloth); }
         if (_body == null) return; if (world.Talk.Now is { } line && line.Who == Id) _says = line; else _says = null;
-        if ((world.Tick + _seed) % 12 == 0) { _breeze = Gale.Wind(world, Feet); float lee = Gale.Lee(world, Feet), cold = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - world.Air.Deep * .6f); _frost += Math.Clamp(cold * (1 - lee) - _frost, -.004f, .004f); }
+        if ((world.Tick + _seed) % 12 == 0) { _breeze = Gale.Wind(world, Feet); float lee = Gale.Lee(world, Feet), cold = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - world.Air.Deep * .6f); _frost += Math.Clamp(Rime * cold * (1 - lee) - _frost, -.004f, .004f); }
         _body.Tick(Now(world)); if (Length(world.Hero.Feet - Feet) < 25) _shroud?.Tick(_breeze, world.Tick);
     }
     private Bearing Now(World world)
     {
-        var (act, since) = Doing == "dissect" ? LakeTable.Work(Since) : (Doing, Since); bool fights = Gun != null && _foe != null && Up; bool cold = _frost > .3f && !fights && Speed < .3f;
+        var (act, since) = Doing == "dissect" ? LakeTable.Work(Since) : (Doing, Since); bool fights = Gun != null && _foe != null && Up; bool cold = _frost > .3f * Rime && !fights && Speed < .3f;
         return new(Feet, Yaw, Speed, Lit && _shone && act == null && !fights ? "torch" : act, since, Gaze, _breeze, Nerve, Stroke, fights ? Gun!.Id : null, Kick, Loads, _says, _says == null ? 0 : world.Talk.Since, _frost, cold);
     }
     private void Show(Scene scene, World world, in Sight sight)
     {
         var at = At(sight.Blend); var way = at + new Vector3(0, 1, 0) - sight.Eye; float far = Length(way); if (far > 900 || far > 12 && Dot(way, sight.Forward) < 0) return;
-        if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
+        if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Rime * Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
         _shroud?.Draw(scene, sight.Blend, _frost, Id);
         _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend), Vector3.Lerp(_leant, _lean, sight.Blend)) is var place && Covered != null ? Matrix4x4.CreateScale(1, .92f, 1) * place : place, sight.Blend, Covered != null ? MathF.Max(far, 3) : far, Id);
     }
