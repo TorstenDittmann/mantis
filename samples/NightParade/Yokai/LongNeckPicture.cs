@@ -22,7 +22,7 @@ internal sealed class LongNeckPicture
     private static (Vector3 At, float Tendon) Skin_(float a, float y)
     {
         var (s, c) = SinCos(a); float turn = Tau * y / ((Rings - 1) * Gap), side = Abs(a), at = 1.02f + .34f * Sin(turn) + .10f * Sin(3 * turn), tendon = Exp(-Pow((side - at) / .20f, 2)), pipe = Exp(-Pow(a / .34f, 2)), pit = Exp(-Pow((side - at + .42f) / .20f, 2)), nape = Exp(-Pow((side - 2.75f) / .30f, 2));
-        float r = 1 + .21f * tendon + .17f * pipe - .17f * pit + .09f * nape; return (new(s * Wide * r, y, c * Deep * r), tendon);
+        float r = 1 + .12f * tendon + .10f * pipe - .09f * pit + .09f * nape; return (new(s * Wide * r, y, c * Deep * r), tendon);
     }
     private static SkinnedModel Build(int fine)
     {
@@ -60,7 +60,7 @@ internal sealed class LongNeckPicture
             var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .66f + .34f * Smooth(.035f, .24f, s) - .46f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .58f + .24f * Smooth(0, .075f, s) + .18f * Smooth(.06f, .30f, s) - .46f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
                 _bones[k] = new($"n{k}", -1, line[i], turn[i], new Vector3(thin, 1, thin));
             }
             poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold));

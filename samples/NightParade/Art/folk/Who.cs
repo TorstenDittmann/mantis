@@ -2,7 +2,7 @@ using System.Numerics;
 using static Forms;
 using static System.MathF;
 
-enum Cut { Nape, Bun, Fold, High, Short }
+enum Cut { Nape, Bun, Fold, High, Short, Crown }
 
 /// <summary>What makes one face another: bone first, then flesh, then years, then skin. All the makers of this folder ask Who.Is.</summary>
 sealed record Who
@@ -102,7 +102,7 @@ sealed record Who
     /// <summary>She keeps the teahouse and hears everything, 44. Broad, quick, a mouth made for laughing.</summary>
     public static Who Otama => new()
     {
-        Crooked = .34f, Name = "otama", Seed = 44, Hair = Cut.Bun, Loose = 1.2f, Brow = 2, Brows = 460, BrowThick = 1.1f,
+        Crooked = .34f, Name = "otama", Seed = 44, Hair = Cut.Crown, Loose = 1.2f, Brow = 2, Brows = 460, BrowThick = 1.1f,
         Bone =
         [
             (new(0, -104, 4), 24, new(0, 2, 0)), (new(32, -98, -20), 24, new(4, 0, 2.5f)), (new(48, -82, -50), 26, new(5.5f, -2, 2)), (new(45, -48, -16), 20, new(5, -1, 4.5f)), (new(55, -20, -26), 18, new(3.5f, 1, 2)), // a wide face, round everywhere
