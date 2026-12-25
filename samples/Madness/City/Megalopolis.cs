@@ -7,7 +7,11 @@ namespace MantisProject;
 internal static class CityPlan
 {
     /// <summary>One building: which kind, its foot, how it is turned and its size.</summary>
-    public readonly record struct House(int Kind, Vector3 At, float Turn, Vector3 Size, int Seed);
+    public readonly record struct House(int Kind, Vector3 At, float Turn, Vector3 Size, int Seed)
+    {
+        /// <summary>How far it has sunk over to one side, in radians.</summary>
+        public float Lean { get; init; }
+    }
     /// <summary>In front of the landing place the city begins here (Z). To both sides it climbs the feet of the mountains.</summary>
     public const float Edge = -26450;
     private const float Cell = 42, Big = 430, Huge = 1350;
@@ -35,12 +39,14 @@ internal static class CityPlan
                 // Streets bend, and every now and then one is wide.
                 float x = px + (H(0) - .5f) * 13 + 90 * bend, z = pz + (H(1) - .5f) * 13 + 90 * (Range.Noise(px / 1500 + 9, pz / 1500) - .5f), deep = Deep(x, z); if (deep < 0 && !Drowned(x, z, deep, H(12)) || ((i % 13 + 13) % 13 == 0 || (j % 17 + 17) % 17 == 0) && H(2) < .85f) continue; float river = Range.River(x, z); if (river < 105 + 50 * Range.Noise(x / 150, z / 150)) continue;
                 // Far away one large building stands for several.
-                float away = Vector2.Distance(new(x, z), new(2500, -21600)), keep = away < 8500 ? 1 : away < 14000 ? .42f : away < 23000 ? .18f : .07f, stand = away < 8500 ? 1 : away < 14000 ? 1.4f : away < 23000 ? 2 : 3.1f, thin = Range.Noise(px / 420 + 40, pz / 420) < .2f ? .35f : .95f; if (H(3) > thin * keep * (deep < 0 ? 1 : Range.Smooth(-200, 500, deep) * .7f + .3f)) continue;
+                float away = Vector2.Distance(new(x, z), new(2500, -21600)), keep = away < 8500 ? 1 : away < 14000 ? .42f : away < 23000 ? .18f : .07f, stand = away < 8500 ? 1 : away < 14000 ? 1.4f : away < 23000 ? 2 : 3.1f, thin = Range.Smooth(.20f, .34f, Range.Noise(px / 420 + 40, pz / 420)) * .87f + .08f; if (H(3) > thin * keep * (deep < 0 ? 1 : Range.Smooth(-200, 500, deep) * .7f + .3f)) continue;
                 // Around a great building nothing else has room.
                 if (Bare(x, z) || Among(x, z, 0) || Avenue(x, z, 10)) continue; bool room = true; for (int b = -1; b <= 1 && room; b++) for (int a = -1; a <= 1; a++) if (Landmark((int)MathF.Floor(x / Big) + a, (int)MathF.Floor(z / Big) + b, Big) is { } mark && Vector2.Distance(new(mark.At.X, mark.At.Z), new(x, z)) < 25 * mark.Size.X + 12 || Landmark((int)MathF.Floor(x / Huge) + a, (int)MathF.Floor(z / Huge) + b, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 12) { room = false; break; }
                 if (!room || away < 9000 && Steep(x, z) > .8f) continue;
                 float heart = Range.Noise(x / 900 + 3, z / 900 + 8), size = (.78f + .62f * H(4) * H(4) + .3f * heart) * stand, tall = size / MathF.Sqrt(stand) * (.6f + .5f * H(5) + .5f * H(10) * H(10) * H(10)) * (.38f + 1.5f * heart * heart * heart + .35f * heart); int kind = (int)(H(6) * Masonry.Kinds); if (kind % 9 == 8 && H(11) < .75f) kind -= 7; if (kind % 9 is 5 or 2 or 7) size *= .8f;
-                float sunk = deep < 0 ? (.25f + .5f * H(13)) * 14 * size : 0; list.Add(new(kind, new(x, Range.Height(x, z) - .5f - sunk, z), bend * 3 + MathF.Floor(H(7) * 4) * MathF.PI / 2 + (H(8) - .5f) * .15f, new(size, tall, size), (int)(H(9) * 1000)));
+                // Boxes of one width would look like a town of our own time: some turn into cones and bulbs, and here and there a very wide one lies between them.
+                if (kind % 9 is 1 or 7 && H(14) < .45f) kind = kind - kind % 9 + (H(15) < .6f ? 0 : 6); if (H(16) < .045f) { kind = kind - kind % 9 + (H(17) < .5f ? 5 : 2); size *= 2.1f; tall *= 1.25f; }
+                float sunk = deep < 0 ? (.25f + .5f * H(13)) * 14 * size : 0; list.Add(new(kind, new(x, Range.Height(x, z) - .5f - sunk, z), bend * 3 + MathF.Floor(H(7) * 4) * MathF.PI / 2 + (H(8) - .5f) * .15f, new(size, tall, size), (int)(H(9) * 1000)) { Lean = H(18) < .07f ? .04f + .14f * H(19) : 0 });
             }
             return list;
         }, all)) yield return done;
@@ -112,7 +118,7 @@ internal static class CityPlan
     {
         float H(int n) => Masonry.Hash(a, b, 500 + n + (int)grid); bool huge = grid == Huge; if (H(0) > (huge ? .85f : .8f)) return null; float x = (a + .2f + .6f * H(1)) * grid, z = (b + .2f + .6f * H(2)) * grid, size = huge ? 4.2f + 5 * H(3) * H(3) : 1.5f + 2.6f * H(3) * H(3); if (Deep(x, z) < (huge ? 350 : 60) || Range.River(x, z) < 130 + size * 30 || Steep(x, z) > .5f || Among(x, z, 26 * size) || Avenue(x, z, 26 * size)) return null;
         if (!huge) for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (Landmark((int)MathF.Floor(x / Huge) + u, (int)MathF.Floor(z / Huge) + v, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 30 * size) return null;
-        var kinds = huge ? Greatest : Great; return new(kinds[(int)(H(4) * kinds.Length)], new(x, Range.Height(x, z) - size, z), H(5) * 6.28f, new(size, size * (huge ? 1.05f + .8f * H(6) : .75f + .5f * H(6)), size), (int)(H(7) * 1000));
+        var kinds = huge ? Greatest : Great; return new(kinds[(int)(H(4) * kinds.Length)], new(x, Range.Height(x, z) - size, z), H(5) * 6.28f, new(size, size * (huge ? 1.05f + .8f * H(6) : .75f + .5f * H(6)), size), (int)(H(7) * 1000)) { Lean = !huge && H(8) < .14f ? .07f + .07f * H(9) : 0 };
     }
 }
 
@@ -147,7 +153,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
     {
         // Neighbours lie next to each other in the list, so that whole blocks of the city can be skipped at once.
         static uint Weave(float x, float z) { uint a = (uint)((x + 40000) / 90), b = (uint)((z + 80000) / 90), c = 0; for (int i = 0; i < 12; i++) c |= (a >> i & 1) << 2 * i | (b >> i & 1) << 2 * i + 1; return c; }
-        Instance Of(CityPlan.House h) => new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateRotationY(h.Turn) * Matrix4x4.CreateTranslation(h.At - origin), new(h.Seed / 1000f, 0, 0, 1));
+        Instance Of(CityPlan.House h) => new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateRotationZ(h.Lean) * Matrix4x4.CreateRotationY(h.Turn) * Matrix4x4.CreateTranslation(h.At - origin), new(h.Seed / 1000f, 0, 0, 1));
         var list = houses.OrderBy(h => Weave(h.At.X, h.At.Z)).ToArray(); Instance[] all = [.. list.Select(Of)]; var levels = _kinds![kind]; var box = Box(levels[0]);
         if (kind == CityPlan.Bridge) { town.Add(new Batch(levels[0], all) { Id = "city bridges" }); return; }
         float rough = kind > CityPlan.Bridge ? 2.6f : 1; for (int l = 0; l < levels.Length; l++) town.Add(new Batch(levels[l], all) { Passes = RenderPass.Color, Id = "city" }, [ResidentRange.Detail(box, Masonry.Error[l] * rough, l + 1 < levels.Length ? Masonry.Error[l + 1] * rough : float.PositiveInfinity, perInstance: true)]);
@@ -169,11 +175,14 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         // Clouds lie over it. They are closed for whoever comes through the gap, and open when the plane has passed the lip.
         if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float north = sight.Eye.Z + origin.Z, near = Range.Smooth(-15500, -20300, north); if (near <= 0) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20900, -21500, north);
         // Whoever stands in the haze looks through its whole depth at once. A thicker, thinner haze that ends earlier keeps the sky free of grain.
+        // From the ground the clouds would cover the feet of the towers, which then hang in the air. There only the high ice clouds of the sky are left.
         float down = Range.Smooth(700, 150, sight.Eye.Y - plateau);
+        // South of the mountains the land falls away and no haze lies over it. Whoever looks out there from high up would see it as a grey bar under the horizon.
+        float haze = 1 - .97f * near * (1 - down) * Range.Smooth(-.5f, 0, sight.Forward.Z);
         scene.Atmosphere = air with
         {
-            Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near), Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
-            Clouds = new CloudLayer { Coverage = (.84f - .40f * passed) * near, Base = plateau + 240, Thickness = float.Lerp(620, 460, passed), Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
+            Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near) * haze, Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
+            Clouds = new CloudLayer { Coverage = (.84f - .40f * passed) * near, Base = plateau + 240, Thickness = float.Lerp(620, 460, passed), Density = MathF.Max(1e-6f, .03f * (1 - down)), FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
         };
     }
 }

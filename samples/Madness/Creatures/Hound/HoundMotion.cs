@@ -121,7 +121,7 @@ internal sealed class HoundMotion(int seed)
         for (int s = 0; s < 2; s++)
         {
             float flick = Max(0, Sin(time * 1.7f + s * 2.6f + _own * 20) - .93f) * 6, laid = Math.Clamp(p.Ears, -.4f, 1.2f); var q = Quaternion.CreateFromYawPitchRoll((s == 0 ? 1 : -1) * (laid * .55f + flick * .3f), laid * 1.05f, (s == 0 ? 1 : -1) * (.10f + laid * .25f)); Put(Ear + s, On(Side(EarAt, s)), Quaternion.Normalize(turn * q), Vector3.One);
-            Put(Lid + s, On(Side(EyeAt, s)), Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .40f - p.Shut * 1.40f)), Vector3.One);
+            Put(Lid + s, On(Side(EyeAt, s)), Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .72f - p.Shut * 1.72f)), Vector3.One);
         }
         // ---- The tail is a chain that bends over the back, hangs or hides
         var at = root; float tailUp = p.Tail < 0 ? float.Lerp(-1.15f, -1.75f, -p.Tail) : float.Lerp(-1.15f, .55f, p.Tail), curlUp = p.Tail < 0 ? -p.Tail * -.42f : p.Tail * p.Tail * .52f - (1 - p.Tail) * -.12f, tailYaw = rumpYaw + curl * -.35f; for (int k = 0; k < TailCount; k++)

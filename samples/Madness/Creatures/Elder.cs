@@ -111,7 +111,23 @@ internal sealed class OwnBody
         {
             var at = role.Aimed?.At ?? _spot; var local = eye + Vector3.Transform(at - hero.Eye, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaw)); var to = local - eye; float far = to.Length(), most = 1.35f; if (far > most) to *= most / far; float much = works ? MathF.Min(1, role.Share * 6) : role.Aimed != null ? .12f : _touch; var side = new Vector3(1, 0, 0); var into = Vector3.Normalize(to + new Vector3(0, 0, -1e-3f));
             void Hand(int arm, Vector3 off, float splay, float curl, float m) => _want.Arms[arm] = Limb.Lerp(_want.Arms[arm], new(eye + to - into * .26f + off, new(0, .10f, 0), splay, curl, .9f, .4f), m);
-            Hand(Right, side * .10f + new Vector3(0, .04f + .03f * MathF.Sin(time * 2.1f), 0), .62f, .42f + .12f * MathF.Sin(time * 2.6f), much); Hand(Left, side * -.14f + new Vector3(0, .05f * MathF.Sin(time * 1.7f), 0), .70f, .30f + .15f * MathF.Sin(time * 2.2f + 1), much * .92f); if (works) Hand(Middle, new(.02f, -.20f, 0), .75f, .20f, much * .8f);
+float share = role.Share; switch (works ? role.Aimed?.Grip : null)
+            {
+                case "wipe":
+                    // Flat on the wall or the snow, one to each side, and to and fro.
+                    float sweep = .16f * MathF.Sin(share * 14); Hand(Right, side * (.24f + sweep) + new Vector3(0, .06f, 0), .95f, .06f, much); Hand(Left, side * (-.24f + sweep) + new Vector3(0, .02f, 0), .95f, .06f, much); Hand(Middle, new(-sweep, -.20f, 0), .9f, .08f, much); break;
+                case "pull":
+                    // Into the same slit, and then apart.
+                    float open = share * share * (3 - 2 * share); var back = into * -.22f * open; Hand(Right, side * (.05f + .44f * open) + back, .25f, .95f, much); Hand(Left, side * (-.05f - .44f * open) + back, .25f, .95f, much); Hand(Middle, new Vector3(0, -.10f - .16f * open, 0) + back, .3f, .9f, much * .8f); break;
+                case "write":
+                    // One draws the five lines, the others wait beside it.
+                    float line = share * 5, part = line - MathF.Floor(line); static Vector3 Tip(int k) { float a = k * MathF.Tau * 2 / 5; return new(.21f * MathF.Sin(a), .21f * MathF.Cos(a), 0); } Hand(Right, Vector3.Lerp(Tip((int)line), Tip((int)line + 1), part) + into * .05f, .10f, .15f, much); Hand(Left, side * -.42f + new Vector3(0, -.10f, 0), .5f, .5f, much * .5f); break;
+                case "take":
+                    // Laid down with both, slowly, so that it does not blow away.
+                    var low = new Vector3(0, .26f * (1 - share), 0); Hand(Right, side * .13f + low, .45f, .7f, much); Hand(Left, side * -.13f + low, .45f, .7f, much); break;
+                default:
+                    Hand(Right, side * .10f + new Vector3(0, .04f + .03f * MathF.Sin(time * 2.1f), 0), .62f, .42f + .12f * MathF.Sin(time * 2.6f), much); Hand(Left, side * -.14f + new Vector3(0, .05f * MathF.Sin(time * 1.7f), 0), .70f, .30f + .15f * MathF.Sin(time * 2.2f + 1), much * .92f); if (works) Hand(Middle, new(.02f, -.20f, 0), .75f, .20f, much * .8f); break;
+            }
         }
         if (role.Carries is { } hold)
         {
