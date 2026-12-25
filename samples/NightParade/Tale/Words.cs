@@ -34,7 +34,6 @@ internal sealed class Words(ProjectGame game, Scene scene)
         float low = Math.Clamp((45 - h.Health) / 45, 0, 1);
         _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .75f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
-        if (game.Chapter == Chapter.Page && game.Since > 110) { End(w, l); hud.AppendTo(scene); return; }
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
 
@@ -117,35 +116,10 @@ internal sealed class Words(ProjectGame game, Scene scene)
     private void Reads(float w, float l, float time)
     {
         _pages ??= new(game, _ink); _pages.Draw(Scroll, time); if (!game.Reading || Scroll.Open < .9f) return;
+        if (game.Fresh != "" && game.FreshTicks < Pages.Stamps + 40) return;
+        if (game.Chapter == Chapter.Page) { _ink.Middle("[fire] Out onto the ridge", l - 13, 8.5f, Ink.Paper); return; }
         string first = "";
         if (game.Leafed == Leaves.Names && Leaves.Riddle(game) is { } riddle) first = riddle.Bar != "" ? riddle.Bar + " ~ " : riddle.Written == game.Focus ? "" : "[look] Write this name ~ ";
         _ink.Middle(first + "[scroll] Roll it up", l - 13, 8.5f, Ink.Paper);
     }
-
-    private void End(float w, float l)
-    {
-        float t = Math.Clamp((game.Since - 110) / 60f, 0, 1);
-        _ink.Hud.Fill(new(0, 0, w, l), new(.012f, .012f, .018f, .8f * t));
-        if (t < 1) return;
-        var n = game.Nature; float since = game.Since - 170;
-        var (sign, head, told, left) = game.Verdict switch
-        {
-            Verdict.Killed => ("殺", $"You killed the {n.Name}", "The women walk home behind you and nobody speaks. In the year's last parade there will be one more, and it will be angry.", $"Bone for the blade. It bites {12 * game.Bones} percent deeper."),
-            Verdict.Bound => ("封", $"The {n.Name} is in the scroll", "The ink is still wet and it breathes. You can feel its weight on your back.", "[scroll] lets it out once, in a fight of your choice."),
-            _ => ("和", $"You settled it with the {n.Name}", $"{n.Grievance} {n.Settled}", "It will remember you once, when you fall.")
-        };
-        float x = w / 2 - 130, y = 66;
-        _ink.Column(Written.Beast(n.Name), w / 2 - 188, 62, 46, Ink.Paper, since / 60);
-        _ink.Column(sign, w / 2 - 188, 74 + Written.Beast(n.Name).Length * 47, 26, Ink.Vermilion, (since - 40) / 40);
-        _ink.Say(head, x, y, 19, Ink.Paper); y += 34;
-        var body = Ink.Lay(told, 11, 330); _ink.Say(body, x, y, Ink.Warm); y += body.Height + 10;
-        _ink.Line(left, x, y, 9.5f, Ink.Paper); y += 26;
-        string named = game.Named < 0 ? $"You never named it. It was a {n.Name}." : game.RightName ? "You gave it its right name." : $"You called it {Nature.All[game.Named].Name}. It was a {n.Name}.";
-        foreach (string s in new[] { named, $"Signs read: {game.Trail.Read} of {game.Trail.Telling}", $"{game.Clock / 3600}:{game.Clock / 60 % 60:00} on its trail, {(game.Falls == 0 ? "and never down" : game.Falls == 1 ? "down once" : $"down {game.Falls} times")}", game.Verdict == Verdict.Killed ? $"The village owes you {game.Fee} mon." : game.Verdict == Verdict.Bound ? $"The village owes you {game.Fee / 2} mon. There is no body." : "The village owes you nothing, it will say." })
-        { _ink.Say(s, x, y, 8.8f, Ink.Faint); y += 14; }
-        if (game.Since <= 200) return;
-        _ink.Middle("Behind the den the slope climbs to a ridge. Up there it is getting light.", l - 40, 10.5f, Ink.Warm);
-        const string Go = "[fire] Out onto the ridge ~ [scroll] Hunt another beast"; _ink.Line(Go, (w - _ink.Line(Go, 0, 0, 8.5f, default, true)) / 2, l - 28, 8.5f, Ink.Paper);
-    }
 }
-

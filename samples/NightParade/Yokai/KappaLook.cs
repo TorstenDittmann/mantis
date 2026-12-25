@@ -59,9 +59,10 @@ internal static class KappaLook
 
     public static readonly HairStrand[] Wreath = Comb(5800);
     public static readonly HairDesign Style = new(HairStrands.Guides(Wreath, 84, 9));
-    private static HairMesh? _hair;
+    private static readonly HairMesh?[] _hair = new HairMesh?[3];
     /// <summary>A head of hair for one more kappa. All share the strands.</summary>
-    public static HairMesh Hair() => (_hair ??= new(Style, Wreath, Wet)).Copy();
+    /// <param name="level">0 at arm's length, 1 in a fight, 2 across the pond. The fewer strands there are, the wider each one is.</param>
+    public static HairMesh Hair(int level) => (_hair[level] ??= new(Style, Wreath, Wet, level switch { 0 => .5f, 1 => .14f, _ => .04f }, level == 2 ? 3 : 4)).Copy();
     /// <summary>What the hair lies on, in the space of the skull.</summary>
     private static float Scalp(Vector3 p) => Math.Min(Egg(p - (new Vector3(0, .912f, -.088f) - KappaBody.Head), new(.115f, .081f, .111f)), Math.Min(Egg(p - (new Vector3(0, .815f, -.10f) - KappaBody.Head), new(.082f, .06f, .085f)), Vector3.Distance(p with { X = Abs(p.X) }, KappaBody.EyeAt - KappaBody.Head) - .039f));
 

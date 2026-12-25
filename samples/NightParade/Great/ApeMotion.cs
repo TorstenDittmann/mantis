@@ -29,9 +29,11 @@ internal sealed class ApeMotion
     public readonly List<Gash> Cuts = [];
     private static int On(Part part) => part switch { Part.Head => Skull, Part.Chest => Chest, Part.Belly => Loin, Part.ArmL => Arm, Part.ForeL => Fore, Part.ArmR => Arm + 1, Part.ForeR => Fore + 1, Part.ThighL => Thigh, Part.ShinL => Shin, Part.ThighR => Thigh + 1, _ => Shin + 1 };
 
-    public void Open(Part part, Vector3 at, float force)
+    public void Open(Part part, Vector3 at, float force, Vector3 way = default)
     {
         int bone = On(part); var local = Vector3.Transform(at - Now[bone].Translation, Quaternion.Conjugate(Now[bone].Rotation)); if (bone == Skull) local = OnSkin(bone, local); float wide = .035f + force * .0042f;
+        // The gash runs the way the steel went. Its last digits say which way that is, see cut.glsl.
+        if (way != default) { if (way.Y < 0) way = -way; float lean = Atan2(way.Z, way.X) / Tau; wide = (Floor(MathF.Max(wide, .062f) * 977) + lean - Floor(lean)) / 977; }
         // A second cut in the same place makes the first one worse.
         if (Cuts.Find(c => c.Bone == bone && Vector3.Distance(c.Place, local) < .09f) is { } old) { old.Wide = Min(.17f, old.Wide + wide * .5f); old.Age /= 2; return; }
         Cuts.Add(new(bone, local, wide)); if (Cuts.Count > 14) Cuts.Remove(Cuts.MinBy(c => c.Wide)!);

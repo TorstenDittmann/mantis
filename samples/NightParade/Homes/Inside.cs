@@ -7,7 +7,7 @@ namespace MantisProject.Homes;
 /// <summary>What is under the roof of the miller. The family sleeps round the hearth since the thing in the pond has bowed to the girl.</summary>
 internal static partial class Farmhouse
 {
-    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Shell(shell, fine); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9);
+    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Shell(shell, fine); Rafters(shell, inside); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 48 };
 
     /// <summary>The middle of the hearth, on the floor boards, and half its width.</summary>
     public static readonly Vector3 Fire = new(.95f, Raised, .25f);
@@ -106,7 +106,7 @@ internal static partial class Farmhouse
         Put(m, new(-2.75f, .10f, 1.85f), .7f, Mortar); m.Sheet(Looks.Mat, (u, v) => { float x = -3.95f + u * 1.35f, z = -.75f + v * .95f; return new(x + .03f * v, .118f + .008f * Maker.Wave(x * 4, z * 4, 186) + (u > .93f ? (u - .93f) * .5f : 0), z + .04f * u); }, 30, 20, Vector3.UnitY, (u, v) => new(u * 1.35f, v * .95f)); Put(m, new(-3.35f, .125f, -.30f), .4f, Quern); Put(m, new(-2.85f, .125f, -.62f), 0, q => Basket(q, .17f, .10f));
         // Hats, capes, rope and a broom, each on its peg by the great door.
         Put(m, new(-1.75f, 1.05f, Z - .14f), PI, Cape); Put(m, new(-1.30f, 1.78f, Z - .06f), PI, Hat); Put(m, new(-2.20f, 1.90f, Z - .06f), PI, Hat); for (int i = 0; i < 3; i++) { float x = -2.45f; for (int k = 0; k < 3; k++) { var ring = new Vector3[25]; for (int j = 0; j <= 24; j++) { float a = j * Tau / 24; ring[j] = new(x + (.10f + .01f * k) * Sin(a) + .02f * i, 1.35f + (.17f + .012f * k) * Cos(a) - .02f * k, Z - .09f - .012f * k - .015f * i); } if (i == 0) m.Tube(Looks.Rope, ring, _ => .007f, null, 6, null, 0, false, .05f); } } Put(m, new(-2.58f, .10f, Z - .24f), .3f, Broom, .10f);
-        // Before the door to the pond: gourds, a sickle and paper on a cord. Whatever comes from the water does not like iron and gourds.
+        // Before the back door: gourds, a sickle and paper on a cord. Whatever comes from the water does not like iron and gourds.
         float dx = -X + 1.5f * Ken + Ken * 0, dz = -Z + .10f; float left = X - 6 * Ken, right = left + Ken; m.Cord(Looks.Straw, .013f, new Vector3(left + .05f, 2.12f, dz), new Vector3((left + right) / 2, 1.96f, dz + .02f), new Vector3(right - .05f, 2.14f, dz)); for (int i = 0; i < 4; i++) Put(m, new(left + .30f + i * .40f, 2.02f - .035f * Sin(i * 1.05f), dz + .02f), 0, q => Strip(q, .13f)); _ = dx;
         for (int i = 0; i < 3; i++) Put(m, new(right + .15f + i * .17f, 2.18f - .12f * i, dz - .02f), i, q => Gourd(q, .10f - .012f * i)); Put(m, new((left + right) / 2 - .05f, 1.50f, dz - .02f), 0, Sickle, 0, 1.3f);
     }

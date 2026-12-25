@@ -55,11 +55,11 @@ internal sealed class Wake : Hunt
     private static readonly Lazy<(Vector3 At, Vector3 On)> Eighth = new(() => { int i = Enumerable.Range(1, Bed.Value.Count - 2).MinBy(k => Far(Bed.Value[k], Isle.Of("lanterns").At)); var on = Unit(Flat(Bed.Value[i + 1] - Bed.Value[i - 1])); if (Dot(on, Isle.Of("momiji").At - Bed.Value[i]) < 0) on = -on; return (Ground.On(Bed.Value[i] + Scale(Right(on), 3.4f)), on); });
     internal static Vector3 Lantern => Eighth.Value.At;
     /// <summary>The tables stand along the street, where it comes into the town. U goes along it into the town, V to the right.</summary>
-    private static readonly Lazy<(Vector3 At, Vector3 U)> Tables = new(() => { var town = Isle.Of("momiji").At; int i = Enumerable.Range(1, Bed.Value.Count - 2).MinBy(k => MathF.Abs(Far(Bed.Value[k], town) - 25)); return (Bed.Value[i], Unit(Flat(town - Bed.Value[i]))); });
-    internal static Vector3 On(float u, float v, float up = 0) { var (at, along) = Tables.Value; return Ground.On(at + Scale(along, u) + Scale(Right(along), v), up); }
-    internal static Vector3 Along => Tables.Value.U;
-    private static Vector3 Board => On(6.1f, .55f, 1.15f);
-    private static Vector3 Rice => On(5.8f, -.25f, .55f);
+    private static readonly Lazy<Vector3> Into = new(() => Unit(Flat(Homes.Momiji.On(0, 0) - Homes.Momiji.On(Homes.Street.Wake, 0))));
+    internal static Vector3 On(float u, float v, float up = 0) => Homes.Momiji.On(Homes.Street.Wake - u, -v - .13f, up);
+    internal static Vector3 Along => Into.Value;
+    private static Vector3 Board => On(6.7f, 0, 1.25f);
+    private static Vector3 Rice => On(6.0f, 0, .62f);
     private static Vector3 Seat => On(-3.9f, -1.55f, .4f);
 
     // ---------------------------------------------------------------- the road

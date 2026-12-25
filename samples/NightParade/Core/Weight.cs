@@ -1,0 +1,34 @@
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// What each piece brings into the picture. NIGHT_WEIGHT=1 prints it for every picture, and weigh.sh sorts it. Nothing in the game asks for it.
+/// The first number is in the picture, the second in the maps of the sun, before anything out of sight is left out. Plants and ground choose for themselves, see <c>Island.Cost</c>.
+/// </summary>
+internal static class Weight
+{
+    private static readonly bool Asked = Environment.GetEnvironmentVariable("NIGHT_WEIGHT") == "1";
+    private static readonly List<(string Piece, int To)> Pieces = [];
+
+    public static void Begin() => Pieces.Clear();
+
+    /// <summary>Everything that was added to the scene since the last call belongs to this piece.</summary>
+    public static void Of(string piece, Scene scene) { if (Asked) Pieces.Add((piece, scene.Batches.Count)); }
+
+    public static void Tell(Scene scene)
+    {
+        int most = scene.SunShadows?.Cascades ?? 0, i = 0;
+        foreach (var (piece, to) in Pieces)
+        {
+            long seen = 0, cast = 0; int draws = to - i;
+            for (; i < to; i++)
+            {
+                var b = scene.Batches[i]; long all = b.Mesh.Indices.Length / 3L * b.Instances.Length;
+                if ((b.Passes & ~RenderPass.Shadow) != 0) seen += all;
+                if ((b.Passes & RenderPass.Shadow) != 0) cast += all * System.Numerics.BitOperations.PopCount((uint)(b.ShadowCascades & (1 << most) - 1));
+            }
+            if (draws > 0) Console.Error.WriteLine($"WEIGHT {piece} {seen} {cast} {draws}");
+        }
+    }
+}

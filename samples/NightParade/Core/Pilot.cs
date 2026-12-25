@@ -76,8 +76,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (Drill.On) return Drill.Press(game.Tick);
         if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
+        if (game.Chapter == Chapter.Page) { game.Again = !Further; return Press(game.Since >= 260 && game.Since % 40 == 20 && game.Hunt < 99 ? Further ? Interact : Reload : None); }
         if (game.Reading) return Show.Stage?.StartsWith("read:") == true ? default : Leaf();
-        if (game.Chapter == Chapter.Page) return Press(game.Since == 260 && game.Hunt < 99 ? Further ? Interact : Reload : None);
         if (game.Hunter.Act == Act.Down) return default;
         return game.Chapter switch
         {
