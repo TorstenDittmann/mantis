@@ -5,14 +5,14 @@ using MantisProject.Island;
 namespace MantisProject.Pass;
 
 /// <summary>
-/// Yunomori has eleven houses, a yard and two rooms, and to make them takes more than a second. Nobody who starts the game shall wait for that, and nobody who
+/// Yunomori has eleven houses, a yard, two rooms and the people in them, and to make them takes more than a second. Nobody who starts the game shall wait for that, and nobody who
 /// walks there shall stand still. So they are made while one is still some minutes away: beside the game on a computer, and one part in every few pictures in a browser.
 /// </summary>
 internal static class Coming
 {
     private const float Far = 420;
     private static IEnumerator<Action>? _parts; private static bool _asked; private static int _pictures;
-    private static IEnumerable<Action> All() { yield return Forty.Ahead; yield return Fishing.Ahead; foreach (var part in Yunomori.Parts()) yield return part; }
+    private static IEnumerable<Action> All() { yield return Forty.Ahead; yield return Fishing.Ahead; foreach (var part in Yunomori.Parts()) yield return part; foreach (var part in Folk.People.Ahead(Yunomori.Folk_)) yield return part; }
 
     public static void Come(Canvas canvas)
     {

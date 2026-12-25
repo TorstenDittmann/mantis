@@ -80,6 +80,34 @@ if (args is ["yunomori"])
     snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
+// The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+if (args is ["water", "ticks"])
+{
+    // For pictures: at which tick of the recorded run (NIGHT_STAGE) she does what, and where the two stand in the yard.
+    string was = ""; MantisProject.Pilot.Record(35900, 11, .8f, further: true, watch: (g, _) => { var n = MantisProject.Pass.ColdWater.Of(g); var o = MantisProject.Pass.BathYard.On(0, 0); string now = $"{g.Fact("hunt.water")} {n.Guest?.Mood} {n.Guest?.Has} cup {n.Cup}"; if (now != was || g.Tick % 600 == 0) Console.WriteLine($"{g.Tick,5} {was = now} she {(n.Guest?.Feet ?? o) - o:0.0} you {g.Hunter.Feet - o:0.0}"); }); return 0;
+}
+if (args is ["water", ..])
+{
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24; string from = args.Length > 2 ? args[2] : "fight"; bool aloud = runs == 1 && args.Length > 3; var spent = Stopwatch.StartNew(); int open = 0;
+    foreach (float skill in args.Length > 3 ? [float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture)] : (float[])[.2f, .5f, .9f])
+    {
+        var all = new System.Collections.Concurrent.ConcurrentBag<(string End, int Falls, float First, float Learnt, float Won, int Held, int Hit)>();
+        Parallel.For(0, runs, i =>
+        {
+            var g = new ProjectGame { Staged = $"hunt:water:{from}@16.5" }; g.Reset(); if (from == "fight") (g.Facts["water.name"], g.Facts["water.sign.comb"]) = ("tsurara", "1"); var dice = new Mantis.Core.SeededRandom(i, 5); int began = -1, fell = -1, learnt = -1, over = -1, falls = 0, held = 0, hit = 0; string last = "", mood = "";
+            for (int t = 0; t < 60 * 60 * 12 && over < 0; t++)
+            {
+                var c = g.Stage == Stage.Title ? t % 60 == 30 ? new PlayerCommand(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default : g.Running is MantisProject.Pass.ColdWater water ? water.Guide(g, dice, skill) : default; if (g.Reading && g.Running?.Riddle(g) is { Bar: "" } riddle) riddle.Write(g.Running.Wants(g)); g.StepCommand(c); string step = g.Fact("hunt.water"); var n = MantisProject.Pass.ColdWater.Of(g);
+                if (step == "fight" && began < 0 && n.Guest is { Hostile: true }) began = t; if (g.Falls > falls) { falls = g.Falls; if (fell < 0) fell = t; } if (learnt < 0 && g.Line.Contains("Hold your breath")) learnt = t; if (n.Guest is { } she) { held = Math.Max(held, n.Held); hit = Math.Max(hit, she.Struck_); }
+                if (aloud) { string now = $"{step} {n.Guest?.Mood} {n.Guest?.Has} h {n.Guest?.Health:F0} you {g.Hunter.Health:F0}{(n.Carries > 0 ? " carries" : "")}{(n.Stone != null ? " stone lies" : "")}"; if (from == "signs" && t % 240 == 0 && step == "signs") Console.WriteLine($"{t / 60} s at {g.Hunter.Feet - MantisProject.Pass.BathYard.On(0, 0):0.0} offer {g.Offer?.Id} line {g.Line} reading {g.Reading}"); if (now != mood) Console.WriteLine($"{t / 60f,6:F1} {mood = now} far {(n.Guest is { } x ? Exact.Far(x.Feet, g.Hunter.Feet) : 0):F1} held {MantisProject.Pass.Breath.Held(g)}"); if (g.Voice != last && g.VoiceTicks > 0) Console.WriteLine($"        {last = g.Voice}"); if (g.LineTicks > 0 && g.Line != "" && g.Told.Count > 0) { } }
+                if (step is "killed" or "bound" or "settled") over = t; if (from == "fight" && skill < .66f && began > 0 && (falls > 0 || t - began > 60 * 180)) over = t;
+            }
+            if (over < 0) Interlocked.Increment(ref open); all.Add((over < 0 ? "OPEN at " + g.Fact("hunt.water") : g.Fact("hunt.water"), falls, fell < 0 ? -1 : (fell - began) / 60f, learnt < 0 ? -1 : (learnt - began) / 60f, (over - began) / 60f, held, hit));
+        });
+        Console.WriteLine($"skill {skill}: " + string.Join(", ", all.GroupBy(a => a.End).Select(a => $"{a.Key} {a.Count()}")) + $" | falls {all.Average(a => a.Falls):F1}, first after {all.Where(a => a.First > 0).Select(a => a.First).DefaultIfEmpty(-1).Average():F0} s, told after {all.Where(a => a.Learnt > 0).Select(a => a.Learnt).DefaultIfEmpty(-1).Average():F0} s, ends after {all.Average(a => a.Won):F0} s ({all.Min(a => a.Won):F0} to {all.Max(a => a.Won):F0}), she held {all.Average(a => a.Held):F1}, hit you {all.Average(a => a.Hit):F1}");
+    }
+    Console.WriteLine($"{open} open, {spent.Elapsed.TotalSeconds:F0} s"); return open > 0 ? 1 : 0;
+}
 if (args is ["pad"])
 {
     // Everything with a controller in the hands, from the first button on: through the menus with the cross and with the stick, and then each thing that the hands can do.
@@ -116,6 +144,37 @@ if (args is ["lamp"])
     for (int i = 0; i < 1500 && !lamp.Yours; i++) Go(1, 0, 0, -1);
     Is("left behind, the dog brings it", lamp.Where == LampAt.Hip);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (Environment.GetEnvironmentVariable("RAIN") == "1") Drill.Rains = true;
+if (args is ["boat"])
+{
+    // Hands and arrows in the boat of the coast.
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    foreach (string does in new[] { "pull", "bail" })
+    {
+        var w = new ProjectGame { Staged = $"skiff:{does}@13" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var boat = MantisProject.Coast.Skiff.Of(w); float most = 0, jump = 0; for (int i = 0; i < 260; i++) { w.StepCommand(default); most = MathF.Max(most, w.Hunter.Hauls); jump = MathF.Max(jump, MathF.Abs(w.Hunter.Hauls - w.Hunter.HaulsBefore)); }
+        Is($"{does}: both hands are at it ({most:F2}), and they come and go softly ({jump:F2} in a tick)", most == 1 && jump < .2f && w.Hunter.Scoops == (does == "bail")); w.StepCommand(new(Pressed: PlayerButtons.Fire, Held: PlayerButtons.Fire)); for (int i = 0; i < 12; i++) w.StepCommand(default); Is($"{does}: the sword comes when it is needed", w.Hunter.Hauls < .1f);
+        if (does == "pull") continue; for (int i = 0; i < 60; i++) w.StepCommand(default); w.Hunter.Bow.Give(); void Go(int ticks, PlayerButtons press = 0, double look = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(LookY: look, Held: press, Pressed: i == 0 ? press : 0)); }
+        Go(2, Bow.Key); Go(40); for (int i = 0; i < 40; i++) Go(1, 0, -.04); Go(50, PlayerButtons.Fire); for (int i = 0; i < 30 && !w.Hunter.Bow.Flown.Any(b => b.Sticks); i++) Go(1); Go(6); var a = w.Hunter.Bow.Flown.FirstOrDefault(); Is($"an arrow into the boards sticks in the boat ({a?.Aboard:F2})", a is { Aboard: not null, Sticks: true }); if (a?.Aboard is { } on) { Is("and goes with it", Exact.Far(a.At, boat.To(on)) < .05f); Go(60); Is("one takes it back", w.Hunter.Bow.Arrows == Bow.Quiver); }
+        for (int i = 0; i < 26; i++) Go(1, 0, .04); Go(50, PlayerButtons.Fire); Go(400); Is($"the sea keeps the others ({w.Hunter.Bow.Flown.Count(b => b.Aboard == null && b.Sticks)} left)", w.Hunter.Bow.Flown.All(b => b.Aboard != null || b.Broken));
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["slide"])
+{
+    // Wet ground: a cut out of a run slides on and reaches further, a short stand before it takes that away, and a sidestep goes a little further.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest@16"); int bad = 0;
+    (float Went, float Reach, float Stepped, int Ticks, float Longest) Try(bool rain, int stands, double x)
+    {
+        Drill.Rains = rain; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); w.Foes[^1].Feet += new Vector3(0, 50, 0); for (int i = 0; i < 20; i++) w.StepCommand(default); var h = w.Hunter; float longest = 0;
+        for (int i = 0; i < 40; i++) w.StepCommand(new(MoveY: 1, Held: PlayerButtons.Sprint)); for (int i = 0; i < stands; i++) w.StepCommand(default);
+        var from = h.Feet; var way = h.Ahead; float reach = 0; int ticks = 0; for (int i = 0; i < 50; i++) { var was = h.Feet; w.StepCommand(new(MoveX: i == 0 ? x : 0, Pressed: i == 0 ? PlayerButtons.Fire : 0)); longest = MathF.Max(longest, Exact.Far(was, h.Feet)); if (h.Act == Act.Cut) { if (ticks == 0) ticks = i; var (_, tip) = h.Blade(h.Hilt, h.Point); reach = MathF.Max(reach, Exact.Dot(tip - from, way)); } }
+        float went = Exact.Far(from, h.Feet); from = h.Feet; for (int i = 0; i < 60; i++) w.StepCommand(new(MoveX: i == 0 ? 1 : 0, Pressed: i == 0 ? PlayerButtons.Jump : 0)); return (went, reach, Exact.Far(from, h.Feet), ticks, longest);
+    }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var dry = Try(false, 0, 1); var wet = Try(true, 0, 1); var dryStands = Try(false, 22, 1); var stood = Try(true, 22, 1); Console.WriteLine($"dry {dry}\nwet {wet}\ndry, stands first {dryStands}\nwet, stands first {stood}");
+    Is("out of a run it slides .3 to .7 m further", wet.Went - dry.Went is > .3f and < .7f); Is("and the steel reaches further", wet.Reach - dry.Reach > .15f); Is("the sword does not answer later", wet.Ticks == dry.Ticks); Is("who stands first cuts as on dry ground", MathF.Abs(stood.Went - dryStands.Went) < .02f && MathF.Abs(stood.Reach - dryStands.Reach) < .02f);
+    Is("a sidestep goes 15 to 40 % further", wet.Stepped / dry.Stepped is > 1.15f and < 1.4f); Is("no tick is faster than a run", wet.Longest < Hunter.Run / 60 * 1.7f); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["bow"])
 {
@@ -266,6 +325,32 @@ if (args is ["men"])
         Play(w, 2, when * 60); string json = ((System.Text.Json.Nodes.JsonObject)keep.Invoke(w, null)!).ToJsonString(), before = w.Fact("roads.first"), with = w.Fact("dog.with"); var later = Fresh(); start.Invoke(later, [System.Text.Json.Nodes.JsonNode.Parse(json)]); later.StepCommand(default); string mood = later.Dog.Mood.ToString(); Play(later, 3, 60 * 120);
         string first = later.Fact("roads.first"), then = later.Fact("dog.with"); bool right = before == "" ? first == "genpachi" && then == "tokuji" && mood != "Away" : first == before && then == with && mood == "Away"; if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} saved after {when} s with '{before}', dog with '{with}'; loaded: dog {mood}, at the end with '{first}', dog with '{then}'");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["evening"])
+{
+    // The evening in Yunomori in four ways: bring her the cup, send her away, be quiet, or get out in time. Then each step once more from a saved game.
+    int bad = 0; if (Environment.GetEnvironmentVariable("EACH") == "way") Console.WriteLine(MantisProject.Tale.Evening.Map);
+    foreach (int pick in Environment.GetEnvironmentVariable("PICK") is { } only ? new[] { int.Parse(only) } : new[] { 0, 1, 2, 3, 10, 11, 12, 13 })
+    {
+        var w = new ProjectGame { Staged = "hunt:bath@17.6" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(2, 4); string step = "", said = "", tells = ""; int end = 0, i = 0; const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        for (; i < 60 * 400 && end == 0; i++)
+        {
+            MantisProject.Tale.Evening.Of(w).Pick = pick % 10; w.StepCommand(MantisProject.Hunt.Of("bath")!.Guide(w, random, .5f)); string now = w.Fact("hunt.bath");
+            if (now != step) { step = now; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h step {step} at {w.Hunter.Feet:F1}, {w.Facts.GetValueOrDefault("bath.count")} {w.Facts.GetValueOrDefault("water.first")}"; }
+            if (w.VoiceTicks > 0 && w.Voice != said) { said = w.Voice; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h {said}"; }
+            if (Environment.GetEnvironmentVariable("EACH") == "way" && i % 120 == 0 && step is "fire" or "ice") tells += $" {w.Hunter.Feet:F1}";
+            if (step == "none") end = i;
+            // Whoever stops and goes on later begins the step again.
+            if (pick >= 10 && now == new[] { "knock", "ice", "fire", "pool" }[pick % 10] && w.Facts.TryAdd("test.saved", "1"))
+            {
+                string json = ((System.Text.Json.Nodes.JsonObject)typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!.Invoke(w, null)!).ToJsonString(); var later = new ProjectGame { Staged = "hunt:bath@17.6" }; later.Reset(); later.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+                typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!.Invoke(later, [System.Text.Json.Nodes.JsonNode.Parse(json)]); w = later; tells += $"\n      {i / 60,4} s loaded in step {w.Fact("hunt.bath")}, facts {w.Facts.Count}"; step = "";
+            }
+        }
+        string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("bath.seen") == "1" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, says {w.Fact("bath.count")}{tells}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }

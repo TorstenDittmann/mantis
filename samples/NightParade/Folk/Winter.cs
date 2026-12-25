@@ -58,8 +58,9 @@ internal static class Winter
     private static Vector3 Tint(int i, uint seed) { float a = Dice(i, seed), b = Dice(i, seed + 1); return Vector3.Lerp(new(.150f, .100f, .052f), new(.420f, .322f, .190f), a) * (.70f + .40f * b); }
     private static readonly Vector3 Deep = new(.115f, .080f, .044f);
 
+    /// <param name="gap">How far it is open in front, to each side of the middle, in radians. Whoever needs both arms wears it on the back.</param>
     /// <summary>The coat hangs over the shoulders like a tent: along every direction it follows the outermost line of the body and never comes in again.</summary>
-    public static SkinPart Cape(SkinnedModel body, Matrix4x4[] rest, IEnumerable<Vector3> skin, int level, string name_, float low = 0)
+    public static SkinPart Cape(SkinnedModel body, Matrix4x4[] rest, IEnumerable<Vector3> skin, int level, string name_, float low = 0, float gap = .07f)
     {
         const int Ways = 48; int neck = body.FindBone("neck"), chest = body.FindBone("chest"); var root = rest[neck].Translation; float top = root.Y + .005f; var axis = new Vector2(root.X, root.Z + .012f); var bins = new List<Vector2>[Ways]; for (int i = 0; i < Ways; i++) bins[i] = [new(.078f, top)];
         foreach (var p in skin) { var d = new Vector2(p.X, p.Z) - axis; float r = d.Length(); if (p.Y > top || p.Y < .45f - low * .6f || r < .06f) continue; int k = (int)Round(Atan2(d.X, d.Y) / Tau * Ways) + Ways; for (int o = -1; o <= 1; o++) bins[(k + o) % Ways].Add(new(r, p.Y)); }
@@ -78,7 +79,7 @@ internal static class Winter
             float f = (a / Tau % 1 + 1) % 1 * Ways, g = Math.Clamp(t, 0, 1) * Steps; int i = (int)f % Ways, s = Math.Min((int)g, Steps - 1); var p = Vector2.Lerp(Vector2.Lerp(line[i][s], line[i][s + 1], g - s), Vector2.Lerp(line[(i + 1) % Ways][s], line[(i + 1) % Ways][s + 1], g - s), f - (int)f);
             float r = p.X + off * (.35f + .65f * Min(1, t * 3)); return new(axis.X + Sin(a) * r, p.Y + off * .8f * (1 - Min(1, t * 2)), axis.Y + Cos(a) * r);
         }
-        var to = new Sheaf(); const float Gap = .07f; float Open(float t) => Gap + .05f * t;
+        var to = new Sheaf(); float Gap = gap; float Open(float t) => Gap + .05f * t;
         to.Sheet(level == 0 ? 96 : 48, level == 0 ? 24 : 10, (u, v) => On(Gap + .09f + (Tau - 2 * Gap - .18f) * u, v * .90f, .008f), (u, v) => Deep * (.5f + .3f * v + .9f * Dice((int)(u * 95.9f), 61)), true);
         // Six rows, each bound at its head and lying over the one below.
         int rows = level == 0 ? 7 : level == 1 ? 5 : 3, seed = 0; for (int row = rows - 1; row >= 0; row--)
@@ -91,15 +92,15 @@ internal static class Winter
             }
         }
         // A braided collar, and a cord that is tied in front.
-        var cord = new Vector3(.30f, .22f, .125f); to.Rope([.. Enumerable.Range(0, 49).Select(k => On(Gap * .6f + (Tau - 1.2f * Gap) * k / 48, 0, .016f) + new Vector3(0, .004f, 0))], .011f, cord, level == 0 ? 8 : 5);
-        if (level < 2) foreach (float s in (float[])[-1, 1]) { var p = On(0, 0, .024f); to.Rope([.. Enumerable.Range(0, 14).Select(k => { float t = k / 13f; return On(s * (Gap * .7f - .06f * t), t * .34f, .030f) + new Vector3(s * .006f * Sin(t * 5), 0, 0); })], .0045f, cord, 5); }
+        var cord = new Vector3(.30f, .22f, .125f); to.Rope([.. Enumerable.Range(0, 49).Select(k => On(.042f + (Tau - .084f) * k / 48, 0, .016f) + new Vector3(0, .004f, 0))], .011f, cord, level == 0 ? 8 : 5);
+        if (level < 2) foreach (float s in (float[])[-1, 1]) { var p = On(0, 0, .024f); to.Rope([.. Enumerable.Range(0, 14).Select(k => { float t = k / 13f; return On(s * (.049f - .06f * t), t * .34f, .030f) + new Vector3(s * .006f * Sin(t * 5), 0, 0); })], .0045f, cord, 5); }
         return Hung("straw", to, [chest], rest, v => new(0, 0, 0, 0, Vector4.UnitX));
     }
 
     /// <summary>A hat of sedge: a flat cone, sewn round and round, with ribs of bamboo below.</summary>
-    public static SkinPart Hat(int head, Matrix4x4 undo, int level)
+    public static SkinPart Hat(int head, Matrix4x4 undo, int level, float wide = .245f)
     {
-        Matrix4x4.Invert(undo, out var bone); var middle = new Vector3(0, Crown.Y - .048f, Crown.Z); var to = new Sheaf(); const float Wide = .245f, Deepness = .150f; int round = level switch { 0 => 144, 1 => 48, _ => 20 }, down = level switch { 0 => 90, 1 => 14, _ => 4 };
+        Matrix4x4.Invert(undo, out var bone); var middle = new Vector3(0, Crown.Y - .048f, Crown.Z); var to = new Sheaf(); float Wide = wide, Deepness = .150f * wide / .245f; int round = level switch { 0 => 144, 1 => 48, _ => 20 }, down = level switch { 0 => 90, 1 => 14, _ => 4 };
         Vector3 Top(float u, float v) { float a = Tau * u, r = Wide * v * (1 + .012f * Sin(a * 3 + 1) + .006f * Sin(a * 7)); return middle + new Vector3(Sin(a) * r, .040f - Deepness * (v * .86f + .14f * v * v) + (level == 0 ? .0011f * Sin(v * Tau * 30) : 0) + .004f * Sin(a * 2 + .5f) * v, Cos(a) * r); }
         to.Sheet(round, down, Top, (u, v) => { float row = Floor(v * 30), streak = Dice((int)(u * 143) + (int)row * 7, 41); return Vector3.Lerp(new(.200f, .145f, .080f), new(.400f, .320f, .195f), .35f + .4f * streak) * (.72f + .28f * Sin(v * Tau * 30)) * (.85f + .15f * Dice((int)row, 42)); });
         to.Sheet(level == 0 ? 72 : 24, level == 0 ? 10 : 3, (u, v) => Top(1 - u, v) - new Vector3(0, .005f, 0), (u, v) => new Vector3(.20f, .135f, .065f) * (.5f + .5f * v));

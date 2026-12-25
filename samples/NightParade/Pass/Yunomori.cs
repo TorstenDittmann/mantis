@@ -96,10 +96,12 @@ internal static class Yunomori
     ]);
     /// <summary>The two houses that one can enter: the bath, and the first one in the street.</summary>
     public static Cottage Hall_ => Bath.Value; public static Cottage Fishers => Village.Value[0];
+    /// <summary>The house on the other side of the street, whose door is ice one morning. See Tale.Evening.</summary>
+    internal static Cottage Icy => Village.Value[2];
     private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
-    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; yield return Rooms.Ahead; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; }
+    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh]) while (thing.Ahead()) { } }; }
 
     public static void Solids(Plan plan)
     {
@@ -125,12 +127,13 @@ internal static class Yunomori
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 620) return; float hour = game.Hour, glow = Homestead.Glow(canvas); bool lit = hour is > 15.8f or < 7.2f;
+        var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 620) return; float hour = game.Hour, glow = Homestead.Glow(canvas); bool lit = (hour is > 15.8f or < 7.2f) && !ColdWater.Dark(game); string end = game.Fact("hunt.water");
         Bath.Value.Draw(canvas, lit, lit ? glow * .62f : glow); // On a dark day of snow three houses have lit their lamps at noon.
-        bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit || dull && i is 0 or 1 or 8; Village.Value[i].Draw(canvas, lamp, lamp ? glow * .62f : glow); } if (far > 160) return;
+        bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit && !(end == "bound" && i % 2 == 1) || dull && i is 0 or 1 or 8; Village.Value[i].Draw(canvas, lamp, lamp ? glow * .62f : glow); } if (far > 160) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, snow, floor, street, water, thaw, heavy, casts, close) = Yard.Value; void Add(Mesh mesh, string id, RenderPass passes = RenderPass.Both, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-" + id, Passes = passes, ShadowCascades = maps, Layers = id[0] != 'y' || mesh.Indices.Length > 40_000 ? Shades.Fine : 1 });
-        for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); bool within = Rooms.Within(canvas); Add(casts, "yard-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); Add(heavy, "heavy-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color); if (far < 60 && !within) Add(close, "close-casts", RenderPass.Shadow, 0b0001); Add(snow, "loads", RenderPass.Color); Add(floor, "floor", RenderPass.Color); Add(street, "street", RenderPass.Color); Add(water, "water", RenderPass.Color); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
-        Lights(canvas, lit, glow); if (!within) Steams(canvas, ColdWater.Still(game)); People(canvas, game); Rooms.Draw(canvas, game);
+        for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); bool within = Rooms.Within(canvas); Add(casts, "yard-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); Add(heavy, "heavy-casts", RenderPass.Shadow, within ? 0b0001 : 0b0011); if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color); if (far < 60 && !within) Add(close, "close-casts", RenderPass.Shadow, 0b0001); Add(snow, "loads", RenderPass.Color); float ice = ColdWater.Iced(game); foreach (var (mesh, id) in ((Mesh, string)[])[(floor, "floor"), (street, "street"), (water, "water")]) canvas.Scene.Batches.Add(new(mesh, [new(here, new Vector4(1, 1, 1, 1 - ice))]) { StaticTransforms = ice == 0, Id = "yunomori-" + id, Passes = RenderPass.Color, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
+        if (far < 70 && !within && end != "settled") (end == "killed" ? BathYard.Dry : BathYard.Eleventh).Draw(canvas, here);
+        Lights(game, canvas, lit, glow, ColdWater.Iced(game) > .12f); if (!within) Steams(canvas, ColdWater.Still(game), end switch { "killed" => 1.5f, "bound" => .45f, _ => 1 - ColdWater.Iced(game) }); People(canvas, game); Rooms.Draw(canvas, game);
     }
 
     /// <summary>Whether one stands here where the hands get warm: by the hot water, at the stove, or under a window in which a lamp burns.</summary>
@@ -143,7 +146,7 @@ internal static class Yunomori
         return false;
     }
 
-    private static void Lights(Canvas canvas, bool lit, float glow)
+    private static void Lights(ProjectGame game, Canvas canvas, bool lit, float glow, bool cold)
     {
         float t = canvas.Time, strong = Math.Clamp(glow * 1.6f, .30f, 1); var hall = Bath.Value.At;
         foreach (int s in (int[])[-1, 1])
@@ -159,20 +162,21 @@ internal static class Yunomori
         // Light through the paper of the hall lies on the snow before it.
         if (lit) foreach (float x in (float[])[-3.6f, 3.6f]) canvas.Lights.Add(LocalLight.Point(hall.On(x, 1.5f, 4.3f), new Vector3(1, .60f, .28f) * .07f * strong, 7, false) with { Scatter = .1f, Falloff = 1.4f, Specular = .2f });
         if (lit) { BathYard.Flame.Draw(canvas, Matrix4x4.CreateTranslation(BathYard.Light), RenderPass.Color, light: glow * .5f); canvas.Lights.Add(LocalLight.Point(BathYard.Light + new Vector3(0, .15f, 0), new Vector3(1, .54f, .22f) * .16f * strong * (1 + .06f * Sin(t * 8.3f) + .04f * Sin(t * 19)), 9, false) with { Scatter = .35f, Falloff = 1.2f }); }
-        var fire = BathYard.Fire; // Whoever stands before the stove has eyes for the fire, and the night around it goes dark.
-        if (canvas.Scene.HdrExposure is > 1 and var stops) canvas.Scene.HdrExposure = stops - 2.8f * (1 - Easing.Smooth(Math.Clamp((Vector3.Distance(canvas.Eye, fire) - 1.6f) / 4.5f, 0, 1))) * Min(1, (stops - 1) / 2);
+        if (cold) return; var fire = BathYard.Fire; // Whoever stands before the stove has eyes for the fire, and the night around it goes dark.
+        if (canvas.Scene.HdrExposure is > 1 and var stops) canvas.Scene.HdrExposure = stops - (ColdWater.Hunts(game) ? .9f : 2.8f) * (1 - Easing.Smooth(Math.Clamp((Vector3.Distance(canvas.Eye, fire) - 1.6f) / 4.5f, 0, 1))) * Min(1, (stops - 1) / 2);
         canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.02f * Sin(t * 7), .16f, .42f), new Vector3(1, .40f, .12f) * float.Lerp(.045f, .30f, Easing.Smooth(Math.Clamp((Vector3.Distance(canvas.Eye, fire) - 2) / 9, 0, 1))) * strong * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 7, Vector3.Distance(canvas.Eye, fire) < 7) with { Scatter = .3f, Falloff = 1.4f });
         if (Vector3.Distance(canvas.Eye, fire) < 40) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.13f), 3, fire, 0), new(EffectLibrary.Embers(.12f), 5, fire, 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
 
     /// <summary>Everything that breathes in the cold. Where each puff is follows from the time alone.</summary>
-    private static void Steams(Canvas canvas, float still)
+    private static void Steams(Canvas canvas, float still, float much)
     {
+        if (much <= .01f) return;
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); int id = 0;
         void Rise(Vector3 from, float life, float high, float from_, float to, float cover, Vector3 blow, int own)
         {
             float clock = time / life + Dice(own * 7 + 1); int turn = (int)Floor(clock); float age = clock - turn, a = Dice(own * 31 + turn * 17), b = Dice(own * 37 + turn * 13); var p = from + new Vector3(0, high * (1 - Pow(1 - age, 1.6f)) * (1 - .94f * still), 0) + blow * (age * age * life * (1 - still)) + new Vector3(a - .5f, 0, b - .5f) * (.5f * from_ + age * to * .5f);
-            float size = float.Lerp(from_, to, Pow(age, .7f)), seen = cover * (1 - .45f * still) * Easing.Smooth(age * 5) * Easing.Smooth((1 - age) * 1.7f) * Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.4f); id++; if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, a, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
+            float size = float.Lerp(from_, to, Pow(age, .7f)), seen = cover * much * (1 - .45f * still) * Easing.Smooth(age * 5) * Easing.Smooth((1 - age) * 1.7f) * Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.4f); id++; if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, a, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
         }
         var wind = new Vector3(.16f, 0, .06f);
         for (int i = 0; i < 150; i++) { float a = Dice(i + 100) * Tau, r = Sqrt(Dice(i + 200)); Rise(On(BathYard.Pool.X + Cos(a) * r * 3.3f, BathYard.Pool.Y + Sin(a) * r * 2.4f, .25f), 6 + 4 * Dice(i + 300), 1.1f + 2.3f * Pow(Dice(i + 400), 2), .55f, 1.9f, .20f + .14f * Dice(i + 450), wind, i); }
@@ -183,12 +187,22 @@ internal static class Yunomori
     }
 
     private static readonly House Soup = new("yunomori-soup", (m, _, _) => { m.Slab(Looks.Black, default, new(.25f, .012f, .18f), 0); Put(m, new(-.035f, .008f, 0), 0, q => { Bowl(q, Looks.Red, .062f, .060f); q.Turned(Looks.Clay, new(0, .046f, 0), [new(.054f, 0), new(0, .001f)], new(.75f, .55f, .30f), 20); }); }, 1);
+    /// <summary>Who is met here, and how: first those in the yard and the pool in the evening, then those in the rooms.</summary>
+    internal static readonly (string, Likeness.Kind, bool)[] Folk_ =
+    [
+        ("isaku", Likeness.Kind.Out, false), ("koyuki", Likeness.Kind.Out, false), ("yasu", Likeness.Kind.Out, false), ("tokuji", Likeness.Kind.Out, false), .. Bathers.Names.Select(n => (n, Likeness.Kind.Bathing, n == "toyo")),
+        ("shino", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Within, true), ("tokuji", Likeness.Kind.Within, true), ("koyuki", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Out, true)
+    ];
+
     /// <summary>Koyuki stands before the towel of her mother, and Isaku watches her from the porch. His breath smokes in the cold. Hers does not.</summary>
     /// <summary>Where the old man stands in the yard.</summary>
     public static Vector3 Isaku => BathYard.Stand(-9.15f, -15.2f);
+    public static Vector3 Koyuki => BathYard.Stand(-5.62f, -10.2f);
+    /// <summary>Whether the old man and the child are in the yard.</summary>
+    public static bool Outside(ProjectGame w) => w.Hour is > 15 and < 21.5f && !ColdWater.Night(w);
     private static void People(Canvas canvas, ProjectGame game)
     {
-        Bathers.Draw(canvas, game); if (game.Hour is < 15 or > 21.5f) return; var old = Isaku; var child = BathYard.Stand(-5.62f, -10.2f); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), child + new Vector3(0, 1.0f, 0))); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), towel + new Vector3(0, .1f, .55f), Holds: true));
+        Bathers.Draw(canvas, game); Neighbours.Draw(canvas, game); if (!Outside(game)) return; var old = Isaku; var child = Koyuki; var (asks, since) = Neighbours.Says(game, "isaku"); var (tells, from) = Neighbours.Says(game, "koyuki"); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), asks != null ? canvas.Eye : child + new Vector3(0, 1.0f, 0), Says: asks, Since: since)); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), tells != null ? canvas.Eye : towel + new Vector3(0, .1f, .55f), Says: tells, Since: from, Holds: true));
         if (Folk.People.Has("koyuki") && canvas.Sees(child, 2, 60)) Soup.Draw(canvas, Matrix4x4.CreateTranslation(0, .006f, .05f) * Folk.People.Held("koyuki"), RenderPass.Color);
     }
 }
