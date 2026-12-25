@@ -98,6 +98,9 @@ internal static class Yunomori
     public static Cottage Hall_ => Bath.Value; public static Cottage Fishers => Village.Value[0];
     private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
 
+    /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
+    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; yield return Rooms.Ahead; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; }
+
     public static void Solids(Plan plan)
     {
         foreach (var c in Village.Value.Skip(1)) c.House.Solids(c.At, plan); Rooms.Solids(plan); var hall = Bath.Value.At; foreach (int s in (int[])[-1, 1]) hall.Solid(plan, s * Porch, 3.6f + Reach - .25f, .22f, .22f, -.2f, Eave); hall.Solid(plan, 0, 4.55f, 3.3f, .85f, -.2f, .25f); BathYard.Solids(plan); Street.Solids(plan);

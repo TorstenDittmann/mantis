@@ -66,6 +66,12 @@ internal sealed class Cottage
     /// <summary>How high the roof is, some way from the ridge.</summary>
     public float Roof(float z) => House.Plate + .17f + (House.Z - Abs(z)) * .40f;
 
+    /// <summary>Everything of this house that takes long to make, one part after the other.</summary>
+    public IEnumerable<Action> Parts()
+    {
+        foreach (var part in (House[])[_far, _near, _day, _night, _dayFar, _nightFar, _shade]) yield return () => { while (part.Ahead()) { } }; yield return () => _ = _snow.Value;
+    }
+
     public void Draw(Canvas canvas, bool lit, float glow)
     {
         var row = Row.Drawn(this, canvas.Eye); row?.Draw(canvas, this); if (!canvas.Sees(Middle, _round * 1.5f, 700)) return; var at = At.Place; bool close = Close(canvas.Eye);
