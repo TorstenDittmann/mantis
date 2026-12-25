@@ -22,7 +22,7 @@ static class Mane
 
     public static Part Grow(Clay clay, Vector3 lift, int bone)
     {
-        var d = Oven.Quick(clay); var dice = new Random(5); var all = new List<Strand>(); var cut = Who.Is.Hair; float wild = Who.Is.Loose; var tie = cut switch { Cut.Bun => Head.Mm(0, 6, -174), Cut.Fold => Head.Mm(0, 74, -150), Cut.High => Head.Mm(0, 70, -158), _ => Head.Mm(0, -66, -157) }; bool parted = cut is Cut.Nape or Cut.Bun;
+        var d = Oven.Quick(clay); var dice = new Random(5); var all = new List<Strand>(); var cut = Who.Is.Hair; float wild = Who.Is.Loose; var tie = cut switch { Cut.Bun => Head.Mm(0, 6, -174), Cut.Fold => Head.Mm(0, 74, -150), Cut.High => Head.Mm(0, 70, -158), Cut.Crown => Head.Mm(0, 104, -122), _ => Head.Mm(0, -66, -157) }; bool parted = cut is Cut.Nape or Cut.Bun;
         Vector3 Out(Vector3 p) { const float E = .0012f; return Vector3.Normalize(new(d(p + new Vector3(E, 0, 0)) - d(p - new Vector3(E, 0, 0)), d(p + new Vector3(0, E, 0)) - d(p - new Vector3(0, E, 0)), d(p + new Vector3(0, 0, E)) - d(p - new Vector3(0, 0, E)) + 1e-9f)); }
         var seeds = new List<(Vector3 Root, float A, float B, float C, float D)>(); for (int tries = 0; seeds.Count < Who.Is.Hairs && tries < 600000; tries++)
         {
@@ -34,6 +34,8 @@ static class Mane
         {
             var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool brief = cut == Cut.Short, loose = !brief && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
             float left = brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
+            // Combed up over a pad: high above the brow, wide over the ears, and a little loose at the nape.
+            float whole = Vector3.Distance(p, tie) * 1.35f + .001f, pad = cut == Cut.Crown && !loose ? (.017f * Smooth(-.09f, -.03f, p.Z) + .012f * Smooth(.03f, .07f, Abs(p.X)) + .007f * Smooth(-.13f, -.17f, p.Z)) * (.75f + .25f * b) : 0;
             for (int k = 0; k < 90; k++)
             {
                 var n = Out(at); Vector3 to; if (loose) to = at + new Vector3(s * .10f, -1, .12f); else if (brief) { var whorl = Head.Mm(8, 91, -124); var away = at - whorl; to = at + Vector3.Normalize(away) + new Vector3(0, -.55f, 0) + .8f * new Vector3(Noise(p * 45) - .5f, 0, Noise(p * 45 + new Vector3(3)) - .5f); } else if (!parted) to = tie + new Vector3(0, .004f, .004f); else
@@ -43,15 +45,21 @@ static class Mane
                 }
                 var want = Vector3.Normalize(to - at); want += .22f * (new Vector3(Noise(at * 60 + wave * .02f), Noise(at * 60 + new Vector3(7)), Noise(at * 60 + new Vector3(13))) - new Vector3(.5f)) + (stray || brief ? .3f : .10f) * (new Vector3(Noise(at * 150 + wave), Noise(at * 150 + wave + new Vector3(5)), Noise(at * 150 + wave + new Vector3(9))) - new Vector3(.5f));
                 float height = d(at); if (!loose || height < .004f) want -= n * Vector3.Dot(want, n); want = Vector3.Normalize(want); go = go == default ? want : Vector3.Normalize(go * .55f + want * .45f); const float Step = .006f; at += go * Step; gone += Step;
-                float hold = layer * (brief ? 1.6f + 1.4f * gone / left : 1) * Smooth(0, .012f, gone) + (stray ? .0012f * Sin(Min(1, gone / .12f) * PI) : 0); height = d(at); if (!loose || height < .0015f) at += Out(at) * (Max(hold, .0010f) - height) * (loose ? 1 : .8f); line.Add(at);
+                float hold = layer * (brief ? 1.6f + 1.4f * gone / left : 1) * Smooth(0, .012f, gone) + pad * Pow(Max(0, Sin(PI * Pow(Min(1, gone / whole), .62f))), .8f) + (stray ? .0012f * Sin(Min(1, gone / .12f) * PI) : 0); height = d(at); if (!loose || height < .0015f) at += Out(at) * (Max(hold, .0010f) - height) * (loose ? 1 : .8f); line.Add(at);
                 if ((loose || brief) && gone > left || Vector3.Distance(at, tie) < .020f && !brief) break;
             }
-            if (!loose && !brief) { var last = line[^1]; var spread = (last - tie) * .30f; line.Add(tie + spread * 1.2f + (cut == Cut.Nape ? new Vector3(0, -.004f, -.002f) : new Vector3(0, .001f, -.004f))); line.Add(tie + spread + (cut switch { Cut.Nape => new Vector3(0, -.014f, -.001f), Cut.Bun => new(0, 0, -.012f), _ => new(0, .010f, -.006f) })); }
+            if (!loose && !brief) { var last = line[^1]; var spread = (last - tie) * .30f; line.Add(tie + spread * 1.2f + (cut == Cut.Nape ? new Vector3(0, -.004f, -.002f) : new Vector3(0, .001f, -.004f))); line.Add(tie + spread + (cut switch { Cut.Nape => new Vector3(0, -.014f, -.001f), Cut.Bun => new(0, 0, -.012f), Cut.Crown => new(0, .012f, 0), _ => new(0, .010f, -.006f) })); }
             made[i] = new(Even(line), e, .00017f * Who.Is.Thick * (.7f + .7f * c));
         });
         all.AddRange(made); Lock(all, .0085f, .55f); Lock(all, .0035f, .5f); int grown = all.Count; var turned = new List<Vector3>(); Tied(all, turned, tie, dice); Console.WriteLine($"  {all.Count} hairs");
+        // The wide locks begin a little behind the edge, where the hair is thick. Before them come single hairs on a dark ground.
+        Vector3[] Behind(Vector3[] line)
+        {
+            float gone = 0; for (int k = 0; k + 1 < line.Length && gone < .013f; k++) { float l = Vector3.Distance(line[k], line[k + 1]); for (float t = 0; t < l && gone < .013f; t += .001f, gone += .001f) { var p = Vector3.Lerp(line[k], line[k + 1], t / l); if (Thick(p) > .9f) return gone < .001f ? line : Even([p, .. line[(k + 1)..]]); } } return Even([Vector3.Lerp(line[1], line[2], .5f), .. line[3..]]);
+        }
+        bool AtEdge(int i) => i < grown && Thick(all[i].Line[0]) < .93f && all[i].Line[0].Z > -.11f;
         // Only some are kept: first the wide locks, each the one that is farthest from all before it, and then the single hairs that are drawn over them.
-        var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < Singles / (double)all.Count)); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select(i => all[i])];
+        var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); int locks = kept.Count, many = 0; for (int i = 0; i < all.Count; i++) if (AtEdge(i)) many++; kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < (AtEdge(i) ? AtBrow / (double)Math.Max(1, many) : Singles / (double)all.Count))); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select((i, k) => k < locks && i < grown ? all[i] with { Line = Behind(all[i].Line) } : all[i])];
         var pos = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); foreach (var h in all) for (int k = 0; k < Points; k++) { if (k + 2 < Points) ix.AddRange([pos.Count, pos.Count + 1, pos.Count + 2]); pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
         // Each point also knows which way is out of the skull, for the wide locks.
         Vector3[] Outward() { var n = new Vector3[pos.Count]; Parallel.For(0, n.Length, i => { if (turned[i] != default) { n[i] = turned[i]; return; } var p = pos[i] - lift; n[i] = Vector3.Normalize(Out(p) + (p - Head.Mm(0, 0, -85)) * 3); }); return n; }
@@ -61,7 +69,16 @@ static class Mane
     static void Tied(List<Strand> all, List<Vector3> out_, Vector3 tie, Random dice)
     {
         float R(float a, float b) => a + (b - a) * dice.NextSingle();
-        if (Who.Is.Hair == Cut.Bun)
+        if (Who.Is.Hair == Cut.Crown)
+        {
+            // A roll of hair that lies across the crown, from the front over the top and under again.
+            var middle = Knot; for (int i = 0; i < 1700; i++)
+            {
+                float u = R(-1, 1), lat = u * 1.45f, deep = .90f + .10f * Sqrt(dice.NextSingle()), from = R(2.0f, 2.35f), to = R(-2.5f, -1.9f), skew = R(-.10f, .10f); var line = new Vector3[Points]; for (int k = 0; k < Points; k++) { float t = k / (Points - 1f), f = Mix(from, to, t), l = lat + skew * Sin(t * 4), waist = 1 - .16f * Exp(-u * u / .02f); var n = new Vector3(Sin(l), Cos(l) * Cos(f), Cos(l) * Sin(f)); line[k] = middle + n * new Vector3(.043f, .024f * waist, .031f * waist) * deep; out_.Add(Vector3.Normalize(n * new Vector3(.6f, 1.2f, 1))); }
+                all.Add(new(line, dice.NextSingle(), .00018f * R(.7f, 1.4f)));
+            }
+        }
+        else if (Who.Is.Hair == Cut.Bun)
         {
             // Wound twice around itself, flat against the head.
             var middle = tie + Head.Mm(0, 2, -15); float size = Who.Is.Name == "suma" ? .021f : .028f;
@@ -82,7 +99,26 @@ static class Mane
             }
         }
     }
-    public const int Locks = 430, Singles = 620;
+    static readonly Vector3 Knot = Head.Mm(0, 126, -126);
+    /// <summary>A comb of boxwood before the knot, a lacquered pin through it with a bead at each end, and a red cord round its foot.</summary>
+    public static Part Comb(Vector3 lift, int bone)
+    {
+        var at = new List<Vector3>(); var normal = new List<Vector3>(); var paint = new List<Vector4>(); var ix = new List<int>();
+        void Sheet(int a, int b, Func<float, float, Vector3> f, Vector3 color)
+        {
+            int start = at.Count; const float E = .002f; for (int j = 0; j <= b; j++) for (int i = 0; i <= a; i++) { float u = i / (float)a, v = j / (float)b; var p = f(u, v); float v0 = Math.Clamp(v, .02f, .98f); var n = Vector3.Cross(f(u + E, v0) - f(u - E, v0), f(u, v0 + E) - f(u, v0 - E)); at.Add(p); normal.Add(Vector3.Normalize(n + new Vector3(0, 1e-12f, 0))); paint.Add(new(color, 1)); }
+            for (int j = 0; j < b; j++) for (int i = 0; i < a; i++) { int q = start + j * (a + 1) + i; ix.AddRange([q, q + 1, q + a + 2, q, q + a + 2, q + a + 1]); }
+        }
+        void Rod(Vector3 from, Vector3 to, Func<float, float> thick, Vector3 color) { var way = Vector3.Normalize(to - from); var x = Vector3.Normalize(Vector3.Cross(way, new(.1f, 1, .2f))); var y = Vector3.Cross(way, x); Sheet(12, 24, (u, v) => Vector3.Lerp(from, to, v) + (x * Cos(Tau * u) + y * Sin(Tau * u)) * thick(Math.Clamp(v, 0, 1)), color); }
+        // The comb is a half moon, thick at the back and thin at the teeth, and leans against the roll.
+        var foot = Knot + Head.Mm(0, -6, 33); var up = Vector3.Normalize(new Vector3(0, 1, .22f)); var front = Vector3.Normalize(new Vector3(0, -.22f, 1)); const float W = .027f, H = .019f;
+        Sheet(48, 10, (u, v) => { float a = PI * (1 - 2 * Abs(u - .5f)), side = u < .5f ? 1 : -1, r = Sin(PI * v * .5f); float c = Cos(a) * r, h = Sin(a) * r; return foot + Vector3.UnitX * (W * c * (u < .5f ? 1 : 1)) + up * (H * h) + front * (side * .0024f * Sqrt(Max(0, 1 - r * r * .92f))); }, new(.200f, .085f, .026f));
+        Rod(Knot + Head.Mm(-74, 5, 4), Knot + Head.Mm(74, -3, 4), v => .0019f, new(.055f, .012f, .010f));
+        foreach (float s in (float[])[-1, 1]) { var c = Knot + Head.Mm(s * 74, 1 - s * 4, 4); Rod(c - new Vector3(.0053f, 0, 0), c + new Vector3(.0053f, 0, 0), v => .0054f * Sqrt(Max(0, 1 - (2 * v - 1) * (2 * v - 1))), new(.21f, .020f, .014f)); }
+        Sheet(40, 8, (u, v) => Knot + Head.Mm(0, -20, 2) + new Vector3(Cos(Tau * u), 0, -Sin(Tau * u)) * new Vector3(.027f, 1, .023f) * (1 + .16f * Cos(Tau * v)) + new Vector3(0, -.0045f * Sin(Tau * v), 0), new(.33f, .040f, .024f));
+        var part = new Part("comb", new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part;
+    }
+    public const int Locks = 430, Singles = 420, AtBrow = 620;
     /// <summary>Lines in such an order that each is as far as possible from all before it, judged by the root and the middle.</summary>
     public static List<int> Spread(Vector3[][] lines, int count, Func<int, float>? weight = null)
     {
