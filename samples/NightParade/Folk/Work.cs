@@ -219,7 +219,7 @@ internal static class Works
             foreach (float z in (float[])[.335f, .29f, .24f]) s.Rod(V(0, 0, z - .009f), V(0, 0, z + .009f), v => (.024f + (.335f - z) * .20f) * (1 + .05f * Sin(v * 19)), (_, v) => V(.115f, .080f, .045f) * (.7f + .4f * Sin(v * 19)), 12, 6, .8f); return s.Done(.8f);
         }),
         // A staff of a young oak, black where two hands have lain on it for forty years.
-        Staff = new(() => new Shape().Rod(default, V(0, 0, 1.0f), v => (v is < .002f or > .998f ? 0 : 1) * (.0135f + .0035f * v + .0016f * Sin(v * 23) + .0012f * Sin(v * 41 + 1) + .006f * Smooth(.95f, .985f, v)), (u, v) => Vector3.Lerp(Grain(V(.24f, .165f, .095f), u, v, 16), V(.055f, .036f, .022f), .85f * Smooth(.80f, .90f, v)) * (v < .03f ? .5f : 1), 11, 70).Done(.42f)),
+        Stave = new(() => new Shape().Rod(default, V(0, 0, 1.0f), v => (v is < .002f or > .998f ? 0 : 1) * (.0135f + .0035f * v + .0016f * Sin(v * 23) + .0012f * Sin(v * 41 + 1) + .006f * Smooth(.95f, .985f, v)), (u, v) => Vector3.Lerp(Grain(V(.24f, .165f, .095f), u, v, 16), V(.055f, .036f, .022f), .85f * Smooth(.80f, .90f, v)) * (v < .03f ? .5f : 1), 11, 70).Done(.42f)),
         // A kimono for somebody who is two spans long. It lies over the knees, one sleeve in the hand that holds it.
         Small = new(() =>
         {
@@ -235,6 +235,8 @@ internal static class Works
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The drum while nobody stands behind it. At is where a drummer would stand, and +Z where they would look.</summary>
+    /// <summary>The pole of the ferryman when nobody pushes with it: its lower end is the middle, and +Z goes up along it.</summary>
+    internal static void Staff(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Pole.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
     internal static void Alone(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Drum.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The pole of a boat beside whoever stands there: its foot is the middle, and +Z goes up along it.</summary>
@@ -252,7 +254,7 @@ internal static class Works
                 canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
             case Work.Sweeps: Put(Broom, Along(Strokes.At(beat - Floor(beat))) * body); break;
-            case Work.Leans: Put(Staff, Along(Strokes.Staff) * body); break;
+            case Work.Leans: Put(Stave, Along(Strokes.Staff) * body); break;
             case Work.Sews: Put(Small, body); Put(Needle, Matrix4x4.CreateScale(.32f, .32f, .55f) * right); break;
             case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
             case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
