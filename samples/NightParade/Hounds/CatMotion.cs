@@ -67,9 +67,10 @@ internal sealed class CatMotion(float tail = .2f, int seed = 0)
         float blink = (time + 1.3f) % 5.7f, slowly = act == CatAct.Sits ? Smooth(3.0f, 3.6f, blink) * Smooth(4.6f, 4.1f, blink) * .85f : 0, shut = act switch { CatAct.Sleeps => 1, CatAct.Rests => .42f, CatAct.Washes => .80f, CatAct.Stares or CatAct.Arches => -.10f, CatAct.Begs => 0, _ => .24f }; if (act != CatAct.Sleeps && blink < .15f) shut = Max(shut, Sin(blink / .15f * PI)); To(ref _shut, Max(shut, slowly), act is CatAct.Sleeps or CatAct.Rests ? .06f : .5f);
         float call = act == CatAct.Begs && ticks % 260 is > 20 and < 58 ? Sin((ticks % 260 - 20) * PI / 38) : 0; To(ref _jaw, act == CatAct.Eats ? .12f + .12f * Sin(time * 17) : act == CatAct.Arches ? .55f : _wash > .5f && !wipes ? .20f + .10f * _lick : call * .62f, .4f); if (call > .2f) _shut = Max(_shut, call * .5f);
         To(ref _lay, act == CatAct.Arches ? 1 : 0, .2f); To(ref _ear, act is CatAct.Stares or CatAct.Begs ? .5f : act == CatAct.Sleeps ? -.25f : 0, .1f); float wide = act is CatAct.Stares or CatAct.Arches ? .45f + .5f * dark : .16f + .68f * dark; Pupil += (wide - Pupil) * .03f; if (jumped) Pupil = wide;
-        float reach = _speed < 1.1f ? .34f : _speed < 2.6f ? .34f + (_speed - 1.1f) * .13f : .54f + (_speed - 2.6f) * .16f; _phase = (_phase + (jumped ? 0 : pace / reach / 60)) % 1; Solve(time, reach); if (jumped) Bones.CopyTo(Before.AsSpan());
+        float reach = _speed < 1.1f ? .34f : _speed < 2.6f ? .34f + (_speed - 1.1f) * .13f : .54f + (_speed - 2.6f) * .16f; if (jumped) _footing.Clear(); _phase = (_phase + (jumped ? 0 : pace / reach / 60)) % 1; Solve(time, reach); if (jumped) Bones.CopyTo(Before.AsSpan());
     }
 
+    private readonly Footing _footing = new(Size, .040f);
     private void Solve(float time, float reach)
     {
         void Set(int i, (Vector3 At, Quaternion Turn) f, Vector3 scale) => Bones[i] = Bones[i] with { Translation = f.At, Rotation = Quaternion.Normalize(f.Turn), Scale = scale };
@@ -105,20 +106,21 @@ internal sealed class CatMotion(float tail = .2f, int seed = 0)
         }
 
         // ---- Feet
+        bool stands = _act is not (CatAct.Sleeps or CatAct.Rests);
         for (int s = 0; s < 2; s++)
         {
             float to = s == 0 ? -1 : 1; Vector3 J(Vector3 v) => DogBody.Side(v, s);
-            float duty = float.Lerp(float.Lerp(.46f, .62f, walk), .34f, leap), stance = Min(.21f, reach * duty);
+            float duty = Min(float.Lerp(float.Lerp(.46f, .62f, walk), .34f, leap), .21f / reach), stance = reach * duty;
             // One side after the other when it walks, crosswise when it trots, both together when it runs.
             float hind = float.Lerp(float.Lerp(s * .5f, s * .5f, walk), .55f + s * .08f, leap), fore = float.Lerp(float.Lerp(s * .5f + .5f, s * .5f + .25f, walk), .10f + s * .12f, leap);
             (float Along, float High) Step(float phase, float lift) { phase += _phase; phase -= Floor(phase); return phase < duty ? (stance * (phase / duty - .5f), 0) : (stance * (.5f - Smooth(0, 1, (phase - duty) / (1 - duty))), lift * Sin(PI * (phase - duty) / (1 - duty))); }
             var h = Step(hind, .030f + .03f * leap); var f = Step(fore, .036f + .03f * leap); float narrow = 1 - .35f * _go;
             // Hind leg
-            var hock = J(_pose.Hock with { X = _pose.Hock.X * narrow }) + new Vector3(0, h.High * _go, h.Along * _go); float roll = _go * (h.High > 0 ? -.55f * h.High / .03f : .35f * Smooth(0, .1f, h.Along)); if (roll > 0) hock.Y += roll * .03f;
+            var hock = J(_pose.Hock with { X = _pose.Hock.X * narrow }) + new Vector3(0, h.High * _go, h.Along * _go); hock = _footing.Hold(2 + s, hock, h.High == 0 || _go < .1f, stands, _go, Place.At, Place.Turn); float roll = _go * (h.High > 0 ? -.55f * h.High / .03f : .35f * Smooth(0, .1f, h.Along)); if (roll > 0) hock.Y += roll * .03f;
             var flat_ = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(Legs[3] - Legs[2]), new(0, -.12f, -1), _pose.Flat)); flat_ = Vector3.Transform(flat_, Quaternion.CreateFromAxisAngle(Vector3.UnitX, roll > 0 ? -roll * .7f : roll)); float bone = Vector3.Distance(Legs[2], Legs[3]); var foot = hock + flat_ * bone; if (foot.Y < .016f) { float up = .016f - foot.Y; foot.Y += up; if (_pose.Flat < .5f) hock.Y += up; }
             int b = Leg + s * 4; var from = From(hip, Pelvis, J(Legs[0])); Two(b, from, ref hock, Legs, new Vector3(to * (.10f + .10f * _pose.Flat), .15f + .8f * _pose.Flat, -1)); Set(b + 2, DogBody.Frame(hock, foot, Vector3.UnitX), new(1, Vector3.Distance(hock, foot) / bone, 1)); var toe = foot + Vector3.Transform(J(Legs[4]) - J(Legs[3]), Quaternion.CreateFromAxisAngle(Vector3.UnitX, h.High > 0 ? -_go * h.High * 22 : 0)); Set(b + 3, DogBody.Frame(foot, toe, Vector3.UnitX), Vector3.One);
             // Foreleg
-            var wrist = J(_pose.Wrist with { X = _pose.Wrist.X * narrow }) + new Vector3(0, f.High * _go, f.Along * _go); var palm = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(Fores[3] - Fores[2]), new(-to * .55f, -.10f, .8f), _pose.Fold)); float drop = f.High > 0 ? _go * f.High * 26 : 0; palm = Vector3.Transform(palm, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop)); var tip = Vector3.Normalize(Vector3.Lerp(J(Fores[4]) - J(Fores[3]), new Vector3(-to * .6f, -.05f, .7f) * .02f, _pose.Fold)); tip = Vector3.Transform(tip, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop * 1.2f)); var pole = new Vector3(to * .15f, 0, 1);
+            var wrist = J(_pose.Wrist with { X = _pose.Wrist.X * narrow }) + new Vector3(0, f.High * _go, f.Along * _go); wrist = _footing.Hold(s, wrist, f.High == 0 || _go < .1f, stands, _go, Place.At, Place.Turn); var palm = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(Fores[3] - Fores[2]), new(-to * .55f, -.10f, .8f), _pose.Fold)); float drop = f.High > 0 ? _go * f.High * 26 : 0; palm = Vector3.Transform(palm, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop)); var tip = Vector3.Normalize(Vector3.Lerp(J(Fores[4]) - J(Fores[3]), new Vector3(-to * .6f, -.05f, .7f) * .02f, _pose.Fold)); tip = Vector3.Transform(tip, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -drop * 1.2f)); var pole = new Vector3(to * .15f, 0, 1);
             if (s == 1 && _wash > .01f)
             {
                 // To the tongue, or over the ear and down to the cheek.
