@@ -47,36 +47,37 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(_was, pose.Eye) > 12) _cuts++; _was = pose.Eye;
             Scene.ViewProjection = pose.ViewProjection(aspect, .05f, Air.Far);
             Scene.CameraShot = _cuts;
-            Scene.Batches.Clear();
+            Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
             _canvas.Begin(pose.Eye, front, blend, time);
-            _air.Draw(_canvas, game);
+            _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
                 return Scene;
             }
-            _land.Draw(_canvas, game);
-            Homestead.Draw(_canvas, game);
+            _land.Draw(_canvas, game); Weight.Of("land", Scene);
+            Homestead.Draw(_canvas, game); Weight.Of("homes", Scene);
             Great.ApeBreath.Draw(_canvas, game);
             if (!studio) Lamp(feet, front, right, time);
             if (!title && !studio && Air.Dark(game)) Arms.Light(_canvas, game, pose.Eye, right, up, front);
-            if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
+            if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title); Weight.Of("hunt", Scene);
             if (game.Chapter == Chapter.Free)
             {
-                Yokai.WalkerPicture.Draw(game, _canvas); Yokai.Teahouse.DrawRuin(game, _canvas);
+                Yokai.WalkerPicture.Draw(game, _canvas); Yokai.Teahouse.DrawRuin(game, _canvas); Weight.Of("walker and ruin", Scene);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
-                foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
-                game.Running?.Draw(game, _canvas);
+                foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Weight.Of("yokai", Scene);
+                game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
-            Blood.Draw(_canvas, game);
-            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog);
+            Blood.Draw(_canvas, game); Weight.Of("blood", Scene);
+            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
             _land.Pour(_canvas, game);
-            _air.Finish(_canvas, game);
-            _canvas.End();
-            if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); }
-            _air.Cover(_canvas);
-            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); }
+            _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
+            _canvas.End(); Weight.Of("simple shapes", Scene);
+            if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
+            _air.Cover(_canvas); Weight.Of("cover", Scene);
+            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("arms and words", Scene);
+            Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;
         }
 
@@ -108,11 +109,11 @@ public sealed partial class ProjectGame
                 for (int i = 0; i < 5; i++) _canvas.Glow(Matrix4x4.CreateScale(.16f + .05f * MathF.Sin(time * 9 + i * 2), .3f + .14f * MathF.Sin(time * 13 + i * 3), .16f) * Matrix4x4.CreateTranslation(fire + new Vector3(.2f * MathF.Sin(i * 2.1f), .1f * i, .2f * MathF.Cos(i * 2.1f))));
             }
             for (int i = 0; i < 6; i++) _canvas.Box(new(.9f, .13f, .13f), fire + new Vector3(0, -.2f, 0), Canvas.Dim, i * 1.05f);
-            Litter.Draw(_canvas, game);
-            Signs.Draw(_canvas, game);
+            Litter.Draw(_canvas, game); Weight.Of("litter", Scene);
+            Signs.Draw(_canvas, game); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(ape.Heart + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
-            if (ape.Mood != Mood.Gone) ape.Draw(_canvas);
+            if (ape.Mood != Mood.Gone) ape.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             foreach (var s in ape.Stones) _canvas.Ball(_canvas.Between(s.Before, s.At), .3f, Canvas.Pale);
             foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }
