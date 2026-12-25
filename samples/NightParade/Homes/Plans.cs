@@ -25,6 +25,9 @@ internal static class Plans
         ["icefall"] = Pass.Harp.Solids,
         ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); },
         ["amagaura"] = Coast.Amagaura.Solids,
+        ["reeds"] = Coast.Landings.Solids,
+        ["tokowa"] = White.Tokowa.Solids,
+        ["northshore"] = Island.Driftwood.Solids,
     };
 
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";
