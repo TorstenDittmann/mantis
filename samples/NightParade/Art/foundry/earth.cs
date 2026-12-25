@@ -8,7 +8,7 @@ static class EarthWorks
     public static readonly Recipe[] All =
     [
         new("clay", "earth.cs", 1.6f, 1.6f, 1024, Clay), new("lime", "earth.cs", 2f, 2f, 1024, Lime), new("loam", "earth.cs", 2f, 2f, 1024, Loam),
-        new("granite", "earth.cs", 1.2f, 1.2f, 1024, Granite), new("fieldstone", "earth.cs", 1.4f, 1.4f, 1024, Fieldstone), new("ash", "earth.cs", .6f, .6f, 1024, Ash),
+        new("granite", "earth.cs", 1.2f, 1.2f, 1024, Granite), new("fieldstone", "earth.cs", 1.4f, 1.4f, 1024, Fieldstone), new("ash", "earth.cs", .6f, .6f, 512, Ash),
     ];
 
     /// <summary>Short pieces of straw that lie in all directions: how high each place is on one, from 0 to 1, and a number of the piece.</summary>

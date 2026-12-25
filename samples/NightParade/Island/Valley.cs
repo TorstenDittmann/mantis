@@ -19,6 +19,8 @@ internal static class Valley
     /// <summary>The false trail that it laid, from the ninth point of the way to a dead end.</summary>
     public static readonly Vector3 DeadEnd = P(-12, -117);
     public static readonly Vector3 Camp = P(36, -145), Den = P(-2, -230), Cave = P(-2, -245), Litter = P(0, 0);
+    /// <summary>One old cedar stands inside the ring of the den. The dog hangs in it, where it can be seen from everywhere.</summary>
+    public static readonly Vector3 Gallows = Den + new Vector3(8.4f, 0, -10.2f);
     public const float StreamZ = -58, DenRadius = 13;
 
     /// <summary>The boulders round the den, the posts of the camp and the tree at the dead end.</summary>
@@ -102,6 +104,7 @@ internal static class Valley
     {
         var all = new List<Pillar>();
         void Add(float x, float z, float r, float h, int kind) => all.Add(new(P(x, z) with { Y = Shape(x, z) }, r, h, kind));
+        Add(Gallows.X, Gallows.Z, .42f, 22, Pillar.Trunk);
         // The ring of boulders round the den opens to the south, where the way comes in.
         for (int i = 0; i < 26; i++)
         {

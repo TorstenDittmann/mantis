@@ -17,7 +17,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
         // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
-        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "10 .8").Split(' ');
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "11 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
@@ -208,8 +208,9 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (h.Act == Act.Thrown) return Press(h.Lying && _random.Chance(.06f * skill) ? Jump : None, 1);
         Aim(ape.Mood is Mood.Fall or Mood.Laugh or Mood.Stuck ? ape.Head : Mix(ape.Heart, ape.Head, .4f), .2, .13);
 
+        if (ape.Hunts && !ape.Landed && ape.Mood is Mood.Perch or Mood.Climb or Mood.Attack or Mood.Stalk && !(ape.Mood == Mood.Attack && _hears)) return Stalked();
         // A stone comes: turn it back or step aside.
-        if (ape.Stones.FirstOrDefault(s => !s.Returned) is { } stone)
+        if (ape.Stones.FirstOrDefault(s => !s.Returned) is { } stone && (!ape.Hunts || Dot(Unit(stone.At - h.Eyes), h.Sight) > .25f))
         {
             Aim(stone.At, .3, .2);
             if (!_stoneSeen) { _stoneSeen = true; _answer = _random.Value() < skill ? 1 : 2; }
@@ -261,6 +262,22 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         return Walk(Valley.Den + new Vector3((float)(4 * Sin(game.Tick / 90.0)), 0, (float)(4 * Cos(game.Tick / 90.0))), false);
     }
     private float _wits = -1;
+
+    /// <summary>It is above. Nobody sees through leaves: this player turns to what it has heard, true or not, and to where the dog looks if it is clever enough to look at the dog.</summary>
+    private PlayerCommand Stalked()
+    {
+        var h = game.Hunter; var ape = game.Ape;
+        if (ape.Noise.Tick != _noise) { _noise = ape.Noise.Tick; _turns = game.Tick + 16 + (int)((1 - skill) * 45); float wrong = (1 - skill) * .9f * (_random.Value() - .5f); var to = ape.Noise.At - h.Eyes; _heard = h.Eyes + to + Scale(Right(Unit(Flat(to))), wrong * Far(ape.Noise.At, h.Eyes)); _asks = _random.Value() < skill; _hears = false; }
+        if (game.Dog.Mood == Hounds.Dogs.Above && game.Dog.Knows && _asks) (_look, _turns) = (game.Dog.Eye, long.MaxValue); else if (game.Tick >= _turns) (_look, _turns) = (_heard, long.MaxValue);
+        // The branch, or the shadow itself. Who has neither stands where it lands.
+        if (ape.Mood == Mood.Attack && !_hears && ape.Ticks == 2) _hears = Dot(Unit(ape.Head - h.Eyes), h.Sight) > .55f || _random.Value() < skill * .75f;
+        if (_look == default) _look = h.Eyes + h.Ahead; Aim(_look, .09, .06);
+        // Looking round it goes on slowly, and stands again. Who has understood the lantern lifts it.
+        if (ape.Noise.At is var last && Far(last, h.Feet) > 13 && Dot(Unit(Flat(last - h.Feet)), h.Ahead) > .8f) _follows = 60; else if (_follows > 0) _follows--;
+        if (h.Lamp is { Lit: false, Yours: true } && game.Tick % 90 == 0 && h.Act == Act.Ready) return new(Held: HandLamp.Key, Pressed: HandLamp.Key);
+        bool goes = _follows > 0 || game.Tick / 170 % 3 == 0; return new(MoveY: goes ? .5 : 0, Held: skill > .5f && game.Dog.Knows ? HandLamp.Key : None);
+    }
+    private long _noise, _turns = long.MaxValue; private Vector3 _heard, _look; private bool _asks, _hears; private int _follows;
 
     private PlayerCommand Swing(float far, bool thrust = false)
     {
