@@ -83,7 +83,7 @@ internal static class Cold
 
     private static bool Near(ProjectGame w, Vector3 at)
     {
-        if (Yunomori.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
+        if (Yunomori.Warm(w, at) || Fishing.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
         // Under a roof where a lamp burns, and right before the door.
         return Homestead.All.Any(h => { var p = h.At - at; return Length(p with { Y = 0 }) < MathF.Max(h.Room.X, h.Room.Z) + 1.2f && MathF.Abs(p.Y) < 4; });
     }
