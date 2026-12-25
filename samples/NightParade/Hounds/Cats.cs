@@ -34,7 +34,9 @@ internal sealed class Cats
     private Vector3 _off; private int _sent; private bool _begun; private int _asks, _eats = -1, _still, _far;
 
     private static Vector3 Step => Momiji.On(14.66f, -2.12f, .15f);
-    private static bool Has(ProjectGame w) => w.Fact("trap.eel") == "mine";
+    private static bool Has(ProjectGame w) => w.Fact("trap.eel") == "mine" || Shoal.Mine(w);
+    /// <summary>The eel first, because it smells more.</summary>
+    private void Takes(ProjectGame w, string how) { _trout = w.Fact("trap.eel") != "mine"; if (_trout) w.Facts["trout"] = ""; else w.Facts["trap.eel"] = "cat"; w.Facts["cat"] = how; } private bool _trout;
     /// <summary>Whether the third one has had an eel out of your hand.</summary>
     public static bool Friend(ProjectGame w) => w.Fact("cat") == "friend";
 
@@ -110,7 +112,7 @@ internal sealed class Cats
         c.Turn(h.Feet, .08f); c.Do(wants && !inside ? CatAct.Begs : CatAct.Sits); if (!wants || inside) return;
         if (c.Ticks % 260 == 22) w.Cue("meow", c.Head, .8f);
         // It asks for a while. Then it helps itself, when nobody looks.
-        _asks++; bool seen = Dot(Unit(c.Head - h.Eyes), h.Sight) > .55f; if (_asks > 1100 && !seen && !h.Seated && far < 2.7f) { w.Facts["trap.eel"] = "cat"; w.Facts["cat"] = "thief"; _eats = 0; w.Cue("cloth", h.Feet + new Vector3(0, .9f, 0), .8f); }
+        _asks++; bool seen = Dot(Unit(c.Head - h.Eyes), h.Sight) > .55f; if (_asks > 1100 && !seen && !h.Seated && far < 2.7f) { Takes(w, "thief"); _eats = 0; w.Cue("cloth", h.Feet + new Vector3(0, .9f, 0), .8f); }
     }
     /// <summary>One step on the way there. False when it is there.</summary>
     private static bool Goes(Cat c, Vector3 to, float pace)
@@ -127,7 +129,7 @@ internal sealed class Cats
         if (Has(w) && n._eats < 0 && n.Thief.Act == CatAct.Begs) yield return new("cat.eel", n.Thief.Head, "Hold it out", g => Of(g).Give(g)) { Reach = 3.2f };
         else foreach (var c in n.All) if (c.Act is CatAct.Sleeps or CatAct.Rests or CatAct.Sits or CatAct.Washes && c.Rubbed > 50) yield return new("cat.stroke", c.Head, "Stroke it", g => Stroke(g, c)) { Reach = 2.0f };
     }
-    private void Give(ProjectGame w) { w.Facts["trap.eel"] = "cat"; w.Facts["cat"] = "friend"; _eats = 1; w.Hush(); w.Cue("cloth", w.Hunter.Eyes, .5f); }
+    private void Give(ProjectGame w) { Takes(w, "friend"); _eats = 1; w.Hush(); w.Cue("cloth", w.Hunter.Eyes, .5f); }
     /// <summary>Three times is too often. The ears say so before the claws do.</summary>
     private static void Stroke(ProjectGame w, Cat c)
     {
@@ -142,6 +144,8 @@ internal sealed class Cats
         var n = Of(w); if (!n._begun) return;
         foreach (var c in n.All) if (canvas.Sees(c.Feet, .6f, 70)) (c.Sight ??= new(c.Body, c.Coat)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
         // What lies before it, or hangs out of its mouth.
-        if (n._eats is >= 0 and < 560) { var c = n.Thief; var place = c.Body.Set_(canvas.Blend); Tale.Trap.Rest.Draw(canvas, n._eats == 0 ? Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, .235f, -.26f) * place : Matrix4x4.CreateScale(1, 1, 1 - n._eats / 700f) * Matrix4x4.CreateRotationZ(1.4f) * Matrix4x4.CreateTranslation(.02f, .018f, -.24f) * place); }
+        if (n._eats is >= 0 and < 560) { var c = n.Thief; var place = c.Body.Set_(canvas.Blend);
+            if (n._trout) TroutBody.Draw(canvas.Scene, [new((n._eats == 0 ? Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, .235f, -.26f) : Matrix4x4.CreateScale(1, 1, 1 - n._eats / 700f) * Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(1.2f) * Matrix4x4.CreateTranslation(.02f, .018f, -.24f)) * place, new(0, .1f, .6f, .3f))], []);
+            else Tale.Trap.Rest.Draw(canvas, n._eats == 0 ? Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(0, .235f, -.26f) * place : Matrix4x4.CreateScale(1, 1, 1 - n._eats / 700f) * Matrix4x4.CreateRotationZ(1.4f) * Matrix4x4.CreateTranslation(.02f, .018f, -.24f) * place); }
     }
 }
