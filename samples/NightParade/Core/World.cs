@@ -87,6 +87,7 @@ public sealed partial class ProjectGame
         Tale.Parting.Walk(this);
         Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.Winter.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Roadside.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
+        White.Tokowa.Tick(this);
         if (Since % 10 == 0)
         {
             var here = Isle.Places.FirstOrDefault(p => Far(p.At, Hunter.Feet) < p.Radius);
@@ -115,6 +116,7 @@ public sealed partial class ProjectGame
         foreach (var h in Island.Wayside.Handles(this)) Try(h);
         foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.Winter.Handles(this)) Try(h);
         foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h); foreach (var h in Coast.Ferry.Handles(this)) Try(h);
+        foreach (var h in White.Neighbours.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h);

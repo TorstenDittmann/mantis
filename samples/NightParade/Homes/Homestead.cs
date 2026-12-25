@@ -69,6 +69,7 @@ internal sealed class Homestead
     {
         if (game.Wetted) Sheet.Ready(canvas);
         Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game); Pass.Coming.Come(canvas); Pass.Yunomori.Draw(canvas, game); Pass.Fishing.Draw(canvas, game); Pass.Forty.Draw(canvas, game); Pass.Winter.Draw(canvas, game); Pass.Wolves.Draw(canvas, game); Pass.Tunnel.Draw(canvas, game); Pass.Cold.Breath(canvas, game); Pass.Breath.Draw(canvas, game);
+        White.Tokowa.Draw(canvas, game);
         canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas, game);
         Coast.Ferry.Of(game).Draw(canvas, game);
         foreach (var home in All)
