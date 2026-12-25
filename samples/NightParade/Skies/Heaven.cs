@@ -128,16 +128,16 @@ internal sealed class Heaven
         scene.Reflections = new ScreenReflections(MaxDistance: 70, Thickness: .8f) { VarySteps = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
-        // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white.
+        // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white. While it falls thick there is no sun on it, and no white to leave room for.
         float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
         scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .05f * wet, 0, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * gray) * (1 - .30f * over - .12f * plain))
         {
-            DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
+            DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), Vector3.Lerp(new(.95f, .985f, 1.05f), new(.88f, .97f, 1.13f), MathF.Min(1, 1.7f * air.Snow)), white)
         };
         scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
-        sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white);
+        sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow)));
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
