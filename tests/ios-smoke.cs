@@ -1,7 +1,7 @@
 // Export a new game with mantis export ios, for a phone and for the simulator, and run it in the simulator: the title, the
 // recorded run, away to another app and back. Apple's tools send no touches, so tests/phone-smoke.cs tests those.
 // .github/workflows/phones.yml runs it on a Mac with Xcode. It creates a simulator of its own and deletes it again.
-// Usage: dotnet run tests/ios-smoke.cs -- [--out DIR] [--skip-device]
+// Usage: dotnet run tests/ios-smoke.cs -- [--out DIR] [--skip-device | --skip-simulator]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Runtime.InteropServices;
@@ -29,6 +29,17 @@ return await Check.Run(() =>
         return output.Trim();
     }
     Mantis("new", game, "--template", "first-person", "--title", "Phone Test");
+    if (!args.Contains("--skip-device"))
+    {
+        var device = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "device"));
+        Console.WriteLine(device.ToJsonString());
+        Large("device");
+        string binary = Path.Combine(scratch.Path, "device", (string)device["entry"]!, "MantisApp");
+        Check.That(Run("xcrun", "vtool", "-show-build", binary).Contains("platform IOS\n"), "the app is not for a phone");
+        Check.That((string?)device["signed"] == "none", device);
+    }
+    if (args.Contains("--skip-simulator")) return Task.CompletedTask;
+
     var headless = Mantis("run", "--project", game, "--json");
     string target = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "iossimulator-arm64" : "iossimulator-x64";
     var export = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "app"), "--target", target);
@@ -86,15 +97,6 @@ return await Check.Run(() =>
         Command.Run("xcrun", ["simctl", "delete", phone]);
     }
 
-    if (!args.Contains("--skip-device"))
-    {
-        var device = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "device"));
-        Console.WriteLine(device.ToJsonString());
-        Large("device");
-        string binary = Path.Combine(scratch.Path, "device", (string)device["entry"]!, "MantisApp");
-        Check.That(Run("xcrun", "vtool", "-show-build", binary).Contains("platform IOS\n"), "the app is not for a phone");
-        Check.That((string?)device["signed"] == "none", device);
-    }
     return Task.CompletedTask;
 
     // What makes the app as large as it is.

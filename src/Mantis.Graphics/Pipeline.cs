@@ -322,6 +322,18 @@ public partial class GpuHost
         }
     }
 
+    // An iPhone, and Vulkan at its least, pass 15 values between the stages, in slots 0 to 14. Only surfaces use the last slot, and none of those
+    // use slot 9 but the ones prepared for an early engine, which fill all 16. Both stages come through here, so the
+    // slot moves in both, and prepared surfaces stay valid.
+    internal static string FitVaryings(string code)
+    {
+        const string last = "@location(15) @interpolate(flat)", free = "@location(9) @interpolate(flat)";
+        if (!code.Contains(last, StringComparison.Ordinal)) return code;
+        if (code.Contains(free, StringComparison.Ordinal))
+            throw new InvalidOperationException("A surface was prepared for an early engine, which an iPhone cannot draw. Prepare it again with mantis prepare --rebuild.");
+        return code.Replace(last, free, StringComparison.Ordinal);
+    }
+
     private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0,
         uint volumes = 0, uint depthArrays = 0, bool atFirstUse = false)
     {
@@ -336,6 +348,7 @@ public partial class GpuHost
             DepthArraySlots = depthArrays,
             AtFirstUse = atFirstUse
         };
+        if (GPUVaryings(_device) < 16) code = System.Text.Encoding.UTF8.GetBytes(FitVaryings(System.Text.Encoding.UTF8.GetString(code)));
         return Require(CreateGPUShader(_device, info, code, "main"));
     }
 }
