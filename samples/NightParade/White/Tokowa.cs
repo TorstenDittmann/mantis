@@ -38,15 +38,15 @@ internal static class Tokowa
         {
             float a = -x + i * Townhouse.Ken; int k = seed * 23 + i; switch (h.Front[i])
             {
-                case Bars: if (seed == 153) break; if (Dice(k) < .5f) for (int j = 0; j < 4; j++) { int at = j; Put(shell, new(a + .28f + j * .42f, 0, z + .42f), 0, m => Jar(m, .62f - at * .11f)); } else for (int j = 0; j < 3; j++) { int at = j; Put(shell, new(a + .36f + j * .52f, 0, z + .40f), 0, m => Tub(m, .22f - .025f * at, .34f - .04f * at, true, .8f)); } break;
-                case Wall: Put(shell, new(a + .15f, 0, z + .27f), 0, m => Firewood(m, 1.5f, 1.12f, .38f)); break;
+                case Bars: if (seed == 153) break; if (Dice(k) < .5f) for (int j = 0; j < 4; j++) { int at = j; Put(shell, new(a + .28f + j * .42f, 0, z + .42f), 0, m => Jar(m, .62f - at * .11f)); } else for (int j = 0; j < 3; j++) { int at = j; Put(shell, new(a + .36f + j * .52f, 0, z + .40f), 0, m => Plain.Tub(m, .22f - .025f * at, .34f - .04f * at, .8f)); } break;
+                case Wall: Put(shell, new(a + .15f, 0, z + .27f), 0, m => Plain.Rick(m, 1.5f, 1.12f, .38f, seed)); break;
                 case Door:
                     // Two pairs of sandals, side by side to a hair. Beside the door hangs a mirror, and it shows its back.
-                    for (int j = 0; j < 4; j++) Put(fine, new(a + .52f + j * .10f + j / 2 * .16f, .225f, z + .60f), PI / 2, m => Sandal(m, .24f)); Put(shell, new(a + Townhouse.Ken - .10f, 0, z + .32f), .2f, Broom, -.10f); break;
+                    for (int j = 0; j < 4; j++) Put(fine, new(a + .52f + j * .10f + j / 2 * .16f, .225f, z + .60f), PI / 2, m => { var one = new Maker(); Sandal(one, .24f); m.Take(one.Less(.22f)); }); Put(shell, new(a + Townhouse.Ken - .10f, 0, z + .32f), .2f, Broom, -.10f); break;
             }
         }
         // Along the side the wood of one winter, which was not cold.
-        foreach (int s in (int[])[-1, 1]) Put(shell, new(s * (x + .30f), 0, z - .9f), PI / 2, m => Firewood(m, 2.6f, 1.45f, .40f));
+        foreach (int s in (int[])[-1, 1]) Put(shell, new(s * (x + .30f), 0, s > 0 ? z - .9f : z - 3.5f), s * PI / 2, m => Plain.Rick(m, 2.6f, 1.45f, .40f, seed + s));
         if (seed == 151) Glass.Room(h, shell, fine); if (seed == 152) Sewing(h, shell, fine); if (seed == 153) Spoons(h, shell, fine); if (seed == 155) Brooms(h, fine); if (seed == 154) Marks(h, shell);
     }
 
@@ -61,7 +61,7 @@ internal static class Tokowa
     /// <summary>One spoon for each day. They hang before the house in strings of seven, and when a string is full he begins another.</summary>
     private static void Spoons(Townhouse h, Maker m, Maker fine)
     {
-        float a = -h.X, y = Townhouse.Raised + .015f, z = h.Z; m.Box(Looks.Mat, new(1.60f, .02f, 1.40f), new Vector3(a + .9f, y, z - .90f), null, .004f); Put(m, new(a + .92f, y + .01f, z - .82f), 0, Seat); Put(m, new(a + 1.42f, y + .01f, z - .50f), 0, q => Basket(q, .20f, .20f)); Put(m, new(a + .34f, y + .01f, z - 1.35f), .3f, Things.Lamp);
+        float a = -h.X, y = Townhouse.Raised + .015f, z = h.Z; m.Box(Looks.Mat, new(1.60f, .02f, 1.40f), new Vector3(a + .9f, y, z - .90f), null, .004f); Put(m, new(a + .92f, y + .01f, z - .82f), 0, Seat); Put(m, new(a + 1.42f, y + .01f, z - .50f), 0, q => Plain.Basket(q, .20f, .20f)); Put(m, new(a + .34f, y + .01f, z - 1.35f), .3f, Things.Lamp);
         for (int i = 0; i < 60; i++) { var c = new Vector3(a + .55f + .75f * Dice(i + 120), y + .014f, z - .62f + .40f * Dice(i + 180)); var d = new Vector3(Cos(i * 2.4f), .2f * Dice(i), Sin(i * 2.4f)) * (.011f + .010f * Dice(i + 60)); fine.Timber(Looks.Clean, c - d, c + d, .008f, .003f, null, new(1.2f, .98f, .72f), 0); }
         void Spoon(Maker q, Vector3 at, float turn, float age, int k)
         {
@@ -92,7 +92,7 @@ internal static class Tokowa
 
     private static readonly Lazy<(Mesh[] Near, Mesh[] Fine, Mesh Casts)> Yard_ = new(() =>
     {
-        Maker m = new() { Spare = true }, fine = new() { Spare = true }, ground = new() { Spare = true }; Yard.Ground_(ground, Village); Yard.Prints(ground); Yard.Petals(m, fine); Yard.Props(m); Yard.Beds(m, fine);
+        Maker m = new() { Spare = true }, fine = new() { Spare = true }, ground = new() { Spare = true }; Yard.Ground_(ground, Village); Yard.Prints(ground); Yard.Petals(m, fine); Yard.Props(m); Yard.Beds(m, fine); Hedges.Make(m, ground);
         var casts = Lean.Shadow(m.Shapes(), .16f, .02f); ground.Take(m); return (ground.Done(casts: false), fine.Done(casts: false), casts);
     });
 
@@ -113,6 +113,9 @@ internal static class Tokowa
         ["kume"] = (On(4.4f, -7.2f), Vector3.Normalize(new Vector3(1, 0, .22f)), Work.Sweeps, [On(-1.0f, -11.5f), On(-6.8f, -21), On(-10.6f, -33.8f)], 2, .10f)
     };
     private static Vector3 Ahead(int house) { var (s, c) = MathF.SinCos(Village[house].At.Turn); return new(s, 0, c); }
+
+    /// <summary>How far a point is from the ways that they walk in the evening and in the morning.</summary>
+    internal static float Trodden(Vector2 p) { float best = 99; var o = On(0, 0); foreach (var post in Posts.Values) { var line = post.Way.Prepend(post.Place).ToArray(); for (int i = 0; i + 1 < line.Length; i++) best = Min(best, Ground.SegmentFar(new(o.X + p.X, 0, o.Z + p.Y), line[i] with { Y = 0 }, line[i + 1] with { Y = 0 })); } return best; }
 
     /// <summary>Where somebody is at an hour. It follows from the hour alone, so that nobody has to be watched while nobody is there.</summary>
     internal static Stand Where(ProjectGame w, string id)
@@ -163,7 +166,7 @@ internal static class Tokowa
 
     public static void Solids(Plan plan)
     {
-        for (int i = 0; i < Village.Length; i++) Village[i].House.Solids(Village[i].At, plan); Yard.Solids(plan); Cords.Solids(plan);
+        for (int i = 0; i < Village.Length; i++) Village[i].House.Solids(Village[i].At, plan); Yard.Solids(plan); Hedges.Solids(plan); Cords.Solids(plan);
     }
     public static void Tick(ProjectGame w) { if (Exact.Far(w.Hunter.Feet, Place.At) > 140) return; Cords.Tick(w); Glass.Tick(w); }
 

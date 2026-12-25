@@ -25,7 +25,12 @@ internal sealed class Streets
     {
         Now.Clear(); if (_tick++ % 60 == 0) Find(w); if (_town == null || w.Rival != null) return;
         // In Tokowa nobody has died for forty years, and nobody was born. No hen, no cock, no iron: only a broom, from the first light until the lamps, that never quite stops.
-        if (_town.Id == "tokowa") { if (Works(w.Hour, 5.5f, 19) && --_sweep <= 0) { if (_sweeps <= 0) _sweeps = _dice.Next(20, 45); _sweep = --_sweeps == 0 ? _dice.Next(150, 260) : _dice.Next(74, 98); Now.Add(("broom", _broom, _dice.Range(.7f, 1))); } return; }
+        if (_town.Id == "tokowa")
+        {
+            // Kume holds that broom, so it is heard where it touches the ground, and when. A stroke begins with every whole beat.
+            var kume = White.Tokowa.Where(w, "kume"); if (kume.Does == Folk.Work.Sweeps && (int)(w.Tick / 60f * .42f) != (int)((w.Tick - 1) / 60f * .42f)) Now.Add(("broom-tokowa", kume.Feet + kume.Ahead * .8f, _dice.Range(.7f, 1)));
+            return;
+        }
         float h = w.Hour; bool wake = w.Fact("hunt.wake") == "wake";
         // When they have all gone home somebody sweeps, once. Then nobody begins with anything for a minute and a half, not even a hen.
         if (w.Told.Any(t => t.StartsWith("last-broom"))) _still = Pause; else if (_wake && !wake && _still == 0) { _still = Pause; Now.Add(("last-broom", Homes.Momiji.On(Homes.Street.Wake, 0) + new Vector3(0, .5f, 0), 1)); }

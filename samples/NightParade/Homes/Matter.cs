@@ -35,7 +35,7 @@ internal static class Matter
     private static readonly Dictionary<string, (float Wide, float High, float Metal, bool Shift)> All = new()
     {
         ["cedar"] = (1.8f, .45f, 0, false), ["hinoki"] = (1.8f, .45f, 0, false), ["smoked"] = (1.8f, .45f, 0, false), ["floor"] = (1.8f, .45f, 0, false), ["bamboo"] = (.5f, .125f, 0, false),
-        ["clay"] = (1.6f, 1.6f, 0, true), ["lime"] = (2, 2, 0, true), ["loam"] = (2, 2, 0, true), ["granite"] = (1.2f, 1.2f, 0, true), ["fieldstone"] = (1.4f, 1.4f, 0, true), ["ash"] = (.6f, .6f, 0, true),
+        ["clay"] = (1.6f, 1.6f, 0, true), ["lime"] = (2, 2, 0, true), ["loam"] = (2, 2, 0, true), ["drywall"] = (2.6f, 1.3f, 0, false), ["granite"] = (1.2f, 1.2f, 0, true), ["fieldstone"] = (1.4f, 1.4f, 0, true), ["ash"] = (.6f, .6f, 0, true),
         ["thatch"] = (1.2f, 1.2f, 0, true), ["reedends"] = (.5f, .5f, 0, true), ["tatami"] = (.30f, .30f, 0, false), ["mat"] = (.40f, .40f, 0, false), ["washi"] = (.60f, .60f, 0, false), ["straw"] = (.24f, .12f, 0, false),
         ["tile"] = (.60f, .60f, 0, true), ["lacquer"] = (.50f, .50f, 0, true), ["castiron"] = (.30f, .30f, .7f, true), ["glaze"] = (.24f, .24f, 0, true), ["stoneware"] = (.30f, .30f, 0, true),
         ["canvas"] = (.16f, .16f, 0, false), ["gabardine"] = (.07f, .07f, 0, false), ["blanket"] = (.22f, .22f, 0, false), ["knit"] = (.20f, .20f, 0, false), ["rope"] = (.12f, .06f, 0, false),
