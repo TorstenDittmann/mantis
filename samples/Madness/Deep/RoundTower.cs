@@ -179,9 +179,9 @@ internal sealed class RoundTower : Place
                     float shift = row % 2 * .5f + .22f * Hash(row, 17), a = (q * Quarter + k + shift) * MathF.Tau / Long, b = a + MathF.Tau / Long, y = row * Row, z = y + Row; if (y > Crown((a + b) / 2) || Hole((a + b) / 2, y + .4f, .3f)) continue;
                     Set(mason, [At(b, R, y), At(a, R, y), At(a, R, z), At(b, R, z)], tone * ((1.02f - .02f * (row % 3)) * Under((a + b) / 2, y + Row / 2)), mason.Next(-.05f, .05f), 3.4f, .045f);
                 }
-                if (row % 2 == 1) yield return done += .008f;
+                if (mason.Part(look) is { } part) _drawn.Add(Still(part, "tower-wall")); if (row % 2 == 1) yield return done += .008f;
             }
-            _drawn.Add(Still(mason.Mesh(look)!, "tower-wall")); yield return done;
+            if (mason.Mesh(look) is { } rest) _drawn.Add(Still(rest, "tower-wall")); yield return done;
         }
         // Behind the joints and in the choked archways it is dark.
         {
@@ -206,13 +206,18 @@ internal sealed class RoundTower : Place
         }
         _drawn.Add(Still(top.Mesh(DeepFinish.Stone(new(.95f, 0, .5f, .5f), .4f))!, "tower-ramp")); _drawn.Add(Still(edge.Mesh(look)!, "tower-edge")); yield return done;
         {
-            var points = new List<Vertex>(); var order = new List<uint>(); int seed = 1500; foreach (var b in (Marks.Block[])[.. Bearers(), .. Fallen()]) { Marks.Hew(points, order, b, seed++, new Vector4(tone * .92f, 1)); if (seed % 3 == 0) yield return done += .001f; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-bearers"));
+            // The stones on the ice lie before one's feet, those that hold the ramp hang above.
+            var points = new List<Vertex>(); var order = new List<uint>(); int seed = 1500; foreach (var (b, fine) in ((Marks.Block, float)[])[.. Bearers().Select(b => (b, b.At.Y > T.Y + 4 ? .11f : .065f)), .. Fallen().Select(b => (b, .065f))])
+            {
+                Marks.Hew(points, order, b, seed++, new Vector4(tone * .92f, 1), fine); if (points.Count > 60_000) Lay("tower-bearers"); if (seed % 3 == 0) yield return done += .001f;
+            }
+            Lay("tower-bearers"); void Lay(string id) { if (points.Count == 0) return; _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, id)); points.Clear(); order.Clear(); }
         }
         {
-            // The ruins of the rim in four parts, and snow on whatever is flat.
+            // The ruins of the rim in four parts, and snow on whatever is flat. They stand 17 metres above and 20 away.
             var caps = new List<Instance>(); var all = Rim().ToArray(); int seed = 1700; for (int part = 0; part < 4; part++)
             {
-                var points = new List<Vertex>(); var order = new List<uint>(); for (int i = part * all.Length / 4; i < (part + 1) * all.Length / 4; i++) { Marks.Hew(points, order, all[i], seed++, new Vector4(tone * (all[i].Raw > 0 ? .95f : .72f), 1)); if (i % 3 == 0) yield return done; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-rim"));
+                var points = new List<Vertex>(); var order = new List<uint>(); for (int i = part * all.Length / 4; i < (part + 1) * all.Length / 4; i++) { Marks.Hew(points, order, all[i], seed++, new Vector4(tone * (all[i].Raw > 0 ? .95f : .72f), 1), .15f); if (i % 3 == 0) yield return done; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-rim"));
             }
             foreach (var b in (Marks.Block[])[.. all, .. Fallen()])
             {
