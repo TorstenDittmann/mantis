@@ -157,6 +157,17 @@ if (args is ["count", ..])
     g.Hunter.Place(MantisProject.Ground.On(MantisProject.Tale.Wake.On(8, 0) + new System.Numerics.Vector3(300, 0, 0)), new(1, 0, 0)); Is("far away one hears nobody", !Ring(5, 1).Contains("One"));
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+if (args is ["tablet", ..])
+{
+    // The tablet with the headman's seal, given back to him, and hung on the board until the next morning.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    ProjectGame Stands(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); for (int i = 0; i < 200; i++) g.StepCommand(i == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return g; }
+    void Use(ProjectGame g, string id) { if (MantisProject.Tale.Tablet.Handles(g).FirstOrDefault(h => h.Id == id) is not { } h) { Is($"{id} is there", false); return; } g.Hunter.Face(h.At); var to = h.At - g.Hunter.Eyes; g.Hunter.Pitch = Math.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)); g.StepCommand(default); Is($"{id}: {g.Offer?.Text}", g.Offer?.Id == id); g.StepCommand(new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact)); Console.WriteLine($"      {(g.VoiceTicks > 0 ? g.Voice : g.LineTicks > 0 ? g.Line : "")}"); for (int i = 0; i < 340; i++) g.StepCommand(default); }
+    string Asks(ProjectGame g, string id) { string says = g.Souls.First(s => s.Id == id).Says(g); Console.WriteLine($"      {says}"); return says; }
+    var w = Stands("tablet:taken@11"); int mon = MantisProject.Tale.Town.Mon(w); Use(w, "seal.show"); Use(w, "seal.give"); Is("forty mon", MantisProject.Tale.Town.Mon(w) == mon + 40); Is("which tablet", Asks(w, "tadasuke").Contains("Which")); Is("once", !Asks(w, "tadasuke").Contains("Which")); Is("it is gone", !MantisProject.Tale.Tablet.Handles(w).Any());
+    var b = Stands("tablet:hung@11"); Use(b, "seal.back"); Use(b, "seal.hang"); Is("Chiyo has read it", Asks(b, "chiyo").Contains("short")); Is("he says nothing yet", !Asks(b, "tadasuke").Contains("good morning")); b.Hour = 22; for (int i = 0; i < 9; i++) b.StepCommand(default); b.Hour = 9; for (int i = 0; i < 90; i++) b.StepCommand(default); Is("one night", MantisProject.Tale.Tablet.Nights(b) == 1); Use(b, "seal.second"); Is("nobody greets him", Asks(b, "tadasuke").Contains("good morning"));
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["left", ..])
 {
     // What is left of the man who walked alone: both capes, torn and thawed, the peg in the bath, and what the villages do with it.

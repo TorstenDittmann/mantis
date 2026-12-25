@@ -87,6 +87,7 @@ public sealed partial class ProjectGame
         Tale.Parting.Walk(this);
         Tale.Remains.Tick(this);
         Tale.Count.Tick(this);
+        Tale.Tablet.Tick(this);
         Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.Winter.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Roadside.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
         White.Tokowa.Tick(this);
@@ -122,6 +123,7 @@ public sealed partial class ProjectGame
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Remains.Handles(this)) Try(h);
         foreach (var h in Tale.Count.Handles(this)) Try(h);
+        foreach (var h in Tale.Tablet.Handles(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
@@ -208,6 +210,9 @@ public sealed partial class ProjectGame
             // hunt:seat:rain, calm, night, pier or light: the evening in Amagaura. Its hour is 17.8, or 19.3 for the pier and 4.9 for the light.
             case "hunt" when words[1] == "seat": string seat = words.Length > 2 ? words[2] : "rain"; (at, var fire) = Tale.Seat.From(seat); yaw = Math.Atan2(at.X - fire.X, at.Z - fire.Z); contract = "seat"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "genpachi", "tokuji", "amagaura");
                 if (words.Length > 2) { Facts["hunt.seat"] = seat == "pier" ? "night" : seat; if (seat != "rain") Facts["coast.seat"] = words.Length > 3 ? words[3] : "sat"; if (seat is "night" or "pier" or "light") Facts["coast.clap"] = "still"; } break;
+            // tablet:taken before the headman, tablet:hung before the board, tablet:second on the next morning.
+            case "tablet": at = words[1] == "taken" ? Tale.Wake.On(36.3f, -1.3f) : Tale.Wake.On(13.3f, 3.0f); var read = (words[1] == "taken" ? Tale.Town.Head : Tale.Town.Board()) - at; yaw = Math.Atan2(-read.X, -read.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["otama"], Facts["gate.seal"]) = ("settled", "Hihi", "none", "none", "settled", "named", "taken");
+                if (words[1] != "taken") (Facts["seal.given"], Facts["seal.nights"]) = ("board", words[1] == "second" ? "1" : "0"); break;
             // left:gate, bath or shed: what is left of the man who walked alone. left:bath:torn has the torn cape, left:bath:hung has it on the cane.
             case "left": at = words[1] == "gate" ? Pass.ShutGate.On(1.0f, 9.4f) : words[1] == "bath" ? Pass.BathYard.Stand(-5.4f, -6.7f) : Coast.Amagaura.In(2.6f, 0, 3.9f); var rest = (words[1] == "gate" ? Tale.Remains.Stood : words[1] == "bath" ? Pass.Bathers.Peg : Tale.Remains.Hung) - at; yaw = Math.Atan2(-rest.X, -rest.Z);
                 (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["hunt.bath"], Facts["hunt.seat"], Facts["left.lies"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "none", "none", "1");
