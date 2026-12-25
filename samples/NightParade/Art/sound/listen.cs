@@ -40,6 +40,12 @@ else if (what.StartsWith("walker"))
     string how = what.Contains(':') ? what[7..] : ""; var game = new ProjectGame { Staged = "walker:" + how + "@22" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.WalkerGuide(how);
     while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
 }
+else if (what.StartsWith("vixen:"))
+{
+    // Over the frozen lake with the vixen. vixen:believes breaks in, vixen:blade makes her drop the lantern.
+    var game = new ProjectGame { Staged = what + "@21" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Hounds.KuzuhaGuide(what[6..]);
+    while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
+}
 else
 {
     string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
