@@ -173,6 +173,32 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["mikoshi"])
+{
+    // The monk below the ridge: look him up and up, look him down to the feet, strike at him, or look only at the road.
+    int bad = 0; Console.WriteLine($"he stands at {MantisProject.Yokai.Mikoshi.At:F2}, his stone at {MantisProject.Yokai.Mikoshi.Stone:F2}");
+    foreach (string how in new[] { "up", "over", "cut", "by" })
+    {
+        var w = new ProjectGame { Staged = "mikoshi:" + how + "@7" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.MikoshiGuide(how); int near = 0, out_ = 0;
+        for (int i = 1; i < 60 * 90 && out_ == 0; i++) { w.StepCommand(guide.Press(w)); float s = Exact.Dot(w.Hunter.Feet - MantisProject.Yokai.Mikoshi.At, MantisProject.Yokai.Mikoshi.On); if (s > -10 && near == 0) near = i; if (s > 20) out_ = i; }
+        string fact = w.Fact("mikoshi"); bool right = out_ > 0 && out_ - near < 60 * 60 && w.Hunter.Health >= 100 && guide.Fell == (how == "up") && fact == (how is "over" or "cut" ? how : "") && (how == "by" ? guide.Peak < 5 : how == "cut" || guide.Peak > 6); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-5} past him after {(out_ - near) / 60f:F0} s, he was {guide.Peak:F1} m high, fell {guide.Fell}, fact '{fact}', health {w.Hunter.Health:F0}, mon {MantisProject.Tale.Town.Mon(w)}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["beans"])
+{
+    // Somebody washes beans beside the road to the mill: stand still and turn slowly, turn fast, run after the sound, or walk on.
+    int bad = 0;
+    foreach (string how in new[] { "still", "fast", "runs", "by" })
+    {
+        var w = new ProjectGame { Staged = "beans:" + how + "@10" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.BeansGuide(how); int near = 0, out_ = 0; bool rolled = false;
+        for (int i = 1; i < 60 * 120 && out_ == 0; i++) { w.StepCommand(guide.Press(w)); rolled |= w.Beans.Mood == MantisProject.Yokai.BeanMood.Rolls; if (near == 0 && w.Beans.Here) near = i; if (how == "fast" && rolled && w.Beans.Ticks > 340 || w.Fact("beans") == "lifted" || MantisProject.Yokai.Walker.On(w.Hunter.Feet).S > MantisProject.Yokai.Beans.To + 8) out_ = i; }
+        string fact = w.Fact("beans"); bool right = near > 0 && out_ > 0 && out_ - near < 60 * 60 && rolled == (how == "fast") && fact == (how == "still" ? "lifted" : "") && (how != "runs" || guide.Moves >= 3); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-6} over after {(out_ - near) / 60f:F0} s, it moved {guide.Moves} times and was behind you for {guide.Behind / 60f:F0} s, rolled {rolled}, fact '{fact}' {MantisProject.Yokai.Beans.Left(w)?.At:F2}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["whiteout"])
 {
     // The storm: who follows the prints comes over dry, who goes straight or after the bark falls, and all four ends can be reached.
