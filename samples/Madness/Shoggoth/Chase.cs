@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
 using static MantisProject.Exact;
@@ -51,7 +52,7 @@ internal sealed class Chase : Place
     public const float Fuse = 2.4f;
     public static Vector3 Arch(int i) => Burrows.Out.At(Burrows.Arches[i]);
     /// <summary>The number of the arch that shut the tunnel behind the player, or -1.</summary>
-    public int Shut { get; private set; } = -1;
+    public int Shut { get; set; } = -1;
     public void Offer(World world)
     {
         for (int k = 0; k < 3; k++) { int i = k; world.Level.Add(new($"arch-{i}", Arch(i) + Scale(Burrows.Out.Right(Burrows.Arches[i]), 1.9f) + new Vector3(0, 1.4f, 0), "Push dynamite into the crack", w => { _fuse[i] = (int)(Fuse * 60); w.Say("fuse", Arch(i), who: $"arch-{i}"); }) { Hold = .6f, Grip = "strike", Reach = 2.6f }); }
@@ -59,14 +60,26 @@ internal sealed class Chase : Place
     private void Charges(World world)
     {
         for (int i = 0; i < 3; i++) if (_fuse[i] > 0 && --_fuse[i] == 0) world.Blast(world.Level.Handle($"arch-{i}")?.At ?? Arch(i), 4.5f, 5, "charge");
-        if (Shut >= 0) foreach (float push in CrackedRoof.Pushes) if (world.Time - Fell[Shut] == (int)(push * 60)) world.Say("shove", Arch(Shut), Vector3.UnitY, 1.5f, $"arch-{Shut}");
-        for (int c = 0; c < world.Cues.Count; c++) if (world.Cues[c].Name == "blast") for (int i = 0; i < 3; i++) if (Fell[i] < 0 && Length(world.Cues[c].At - Arch(i) - new Vector3(0, 2, 0)) < 5) Fall(world, i);
+        if (Shut >= 0) foreach (float push in CrackedRoof.Pushes) if (world.Tick - Down[Shut] == (int)(push * 60)) world.Say("shove", Arch(Shut), Vector3.UnitY, 1.5f, $"arch-{Shut}");
+        for (int c = 0; c < world.Cues.Count; c++) if (world.Cues[c].Name == "blast") for (int i = 0; i < 3; i++) if (Down[i] < 0 && Length(world.Cues[c].At - Arch(i) - new Vector3(0, 2, 0)) < 5) Fall(world, i);
     }
     private void Fall(World world, int i)
     {
-        Fell[i] = world.Time; var at = Arch(i); float s = Burrows.Arches[i], me = Burrows.Out.Near(world.Hero.Feet).S; world.Say("collapse", at, Vector3.UnitY, 3, $"arch-{i}"); if (MathF.Abs(me - s) < 3) world.Lose("buried");
+        Fell[i] = world.Time; Down[i] = world.Tick; var at = Arch(i); float s = Burrows.Arches[i], me = Burrows.Out.Near(world.Hero.Feet).S; world.Say("collapse", at, Vector3.UnitY, 3, $"arch-{i}"); if (MathF.Abs(me - s) < 3) world.Lose("buried");
         foreach (var being in world.Beings.ToArray()) if (being is Shoggoth it && it.Foe) { float there = Burrows.Out.Near(it.Feet).S; if (there < s + 3.5f && me > s) { it.Hold(world, 60, "rock"); Shut = i; } else it.Hold(world, 1.5f, "rock"); }
-        world.Level.Stub(at + new Vector3(-2.6f, -.4f, -1.6f), at + new Vector3(2.6f, 4.9f, 1.6f), Stuff.Rock);
+        _heap = world.Level.Solid([RigidShape.Box(new(2.6f, 2.65f, 1.6f))], at + new Vector3(0, 2.25f, 0), Quaternion.Identity, Stuff.Rock);
+    }
+    private int _heap = -1;
+    /// <summary>The same moments as <see cref="Fell"/> for the rules. Only the picture may use a clock that goes on in menus.</summary>
+    public readonly int[] Down = [-1, -1, -1];
+    /// <summary>Whether a fuse burns at an arch.</summary>
+    public bool Burns(int i) => _fuse[i] > 0;
+    /// <summary>The <see cref="World.Time"/> in which it throws the stones of the last arch out of its way, or less than 0.</summary>
+    public int Broke { get; private set; } = -1;
+    /// <summary>It comes through the stones of the last arch. They fly toward whoever stands on the other side.</summary>
+    public void Break(World world)
+    {
+        if (_heap < 0 || Down[2] < 0) return; Broke = world.Time; Shut = -1; world.Level.Rigid.Remove(_heap); _heap = -1; world.Say("collapse", Arch(2), Burrows.Out.Way(Burrows.Arches[2]), 3, "arch-2"); world.Say("shove", Arch(2), Vector3.UnitY, 3, "arch-2");
     }
 
     // ---- Blind man's buff in the cave
@@ -120,7 +133,7 @@ internal sealed class Chase : Place
         // A torch that comes from the side draws every edge of what is cut into them.
         if (world.Hero.Lit) foreach (var sign in _signs) { var at = sign.Model.Translation; var to = at - sight.Eye; float far = to.Length(); if (far > 17 || Vector3.Dot(to, sight.Forward) < 0) continue; Vector3 x = Vector3.Normalize(new(sign.Model.M11, sign.Model.M12, sign.Model.M13)), face = new(sign.Model.M31, sign.Model.M32, sign.Model.M33); if (Vector3.Dot(face, to) > 0) continue; sight.Lights.Add(LocalLight.Point(at + x * (Vector3.Dot(x, to) > 0 ? -1.25f : 1.25f) + face * .42f + new Vector3(0, .9f, 0), new Vector3(1, .82f, .60f) * (1.5f * Math.Clamp((17 - far) / 4, 0, 1)), 3.2f) with { Scatter = 0, Specular = .4f }); }
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
-        _roof.Draw(scene, sight, Fell, _fuse);
+        _roof.Draw(scene, sight, Fell, _fuse, Shut, Broke);
     }
 }
 

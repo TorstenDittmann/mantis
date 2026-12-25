@@ -174,7 +174,7 @@ internal sealed class ShoggothFlesh
             var upper = Arc(hole - across * .3f, across + up * (.16f * share), bent, .30f * size, .150f * size, out var way); Limb(upper, false, .34f); var lower = Arc(bent, way, tip, .150f * size, (holds ? .19f : .11f) * size, out way); Limb(lower, !holds || share < .97f, .34f, upper.Length); var to = Vector3.Normalize(eye - tip);
             if (share > .5f) foreach (var (back, wide, late) in ((float, float, float)[])[(.42f, .15f, .25f), (1.15f, .10f, .5f), (whole * .62f, .125f, .8f)]) { if (back > whole * .8f) continue; var at = back < lower.Length ? tip - way * back : bent; var face = Vector3.Normalize(eye - at); face = Vector3.Normalize(face - across * Vector3.Dot(face, across)); Eye(at + face * .13f * size, face, wide * size, Math.Clamp((since - late) * 3.5f, 0, 1) * leave); }
             // Slime runs off it in strings that grow, tear, and grow again.
-            for (int d = 0; d < 6 && share > .9f; d++) { float t = (d + .5f) / 6 + .05f * MathF.Sin(d * 5.3f + seed), long_ = seconds * (.35f + .1f * MathF.Sin(d * 3.1f)) + d * .37f; long_ -= MathF.Floor(long_); long_ = (.10f + .55f * long_ * long_) * MathF.Min(1, since * 2) * leave; var from = Vector3.Lerp(hole, tip, t); from.Y = MathF.Max(from.Y - .10f * size, floor + .02f); long_ = MathF.Min(long_, from.Y - floor); if (long_ > .06f) Limb(Arc(from, -Vector3.UnitY, from + new Vector3(.02f * MathF.Sin(seconds * 2 + d), -long_, .02f), .013f, .024f, out _), true, .008f, d * 3); }
+            for (int d = 0; d < 6 && share > .9f; d++) { float t = (d + .5f) / 6 + .05f * MathF.Sin(d * 5.3f + seed), long_ = seconds * (.35f + .1f * MathF.Sin(d * 3.1f)) + d * .37f; long_ -= MathF.Floor(long_); long_ = (.10f + .55f * long_ * long_) * MathF.Min(1, since * 2) * leave; var from = Vector3.Lerp(hole, tip, t); from.Y = MathF.Max(from.Y - .10f * size, floor + .02f); long_ = MathF.Min(long_, from.Y - floor); if (long_ > .06f) Limb(Arc(from, -Vector3.UnitY, from + new Vector3(.02f * MathF.Sin(seconds * 2 + d), -long_, .02f), .005f, .011f, out _), true, .004f, d * 3); }
             if (holds && share > .97f) { Print(end + across * .10f, -across, up, (1.0f + .4f * MathF.Min(1, since)) * size); Crumble(end + across * .1f, -across, floor, since - .2f, seed); } else if (holds && since > .5f) Print(end + across * .10f, -across, up, 1.4f * size);
             if (holds) for (int f = 0; f < 6; f++)
             {
@@ -195,8 +195,24 @@ internal sealed class ShoggothFlesh
         float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .6f, .3f) * .33f * beat, 7) with { Specular = .3f };
     }
 
+    // Three big eyes, which look for the player. The numbers are those of stare() in body.glsl, where the skin makes room for them.
+    private static readonly Vector3[] Big = [new(-.52f, .62f, .44f), new(.78f, .20f, .33f), new(-.02f, -.66f, .27f)];
+    private void Stares()
+    {
+        var m = _front.Model; float deep = _frontData.Y, flow = Flow;
+        for (int k = 0; k < Big.Length; k++)
+        {
+            float x = Big[k].X + .13f * MathF.Sin(flow * .51f + k * 2), y = Big[k].Y + .10f * MathF.Sin(flow * .37f + k * 4), s = MathF.Pow(MathF.Pow(MathF.Abs(x) / Shape.X, Shape.Z) + MathF.Pow(MathF.Abs(y) / Shape.Y, Shape.Z), 1 / Shape.Z), wide = Big[k].Z;
+            float lean = x / Shape.X * _front.Color.X + y / Shape.Y * _front.Color.Y, z = deep * MathF.Sqrt(1 - s * s) - Pain.X * 1.35f * (1 - s * s) + (lean > 0 ? 1.3f * lean + 2.6f * lean * lean : lean), flat = (s + (1 - MathF.Pow(1 - s, 2.2f) - s) * .55f) / s;
+            // Now and then one of them blinks.
+            float blink = flow * .23f + k * .37f; blink -= MathF.Floor(blink); float open = Math.Clamp(MathF.Abs(blink - .5f) * 22 - .3f, 0, 1) * (1 - .2f * Pain.X);
+            var at = Vector3.Transform(new Vector3(x * flat, y * flat, z + .10f + wide * .42f), m); Eye(at, new(m.M31, m.M32, m.M33), wide, open);
+        }
+    }
+
     public void Draw(Scene scene, string id = "shoggoth")
     {
+        if (_any) Stares();
         _skin ??= Stock.Of("shoggoth").Surface("shoggoth_flesh").CreateMaterial(new PbrMaterial(Vector4.One, .7f, .2f));
         var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, Solid));
         void Put(Mesh mesh, Instance[] pieces, Vector4[] data, string part) { if (pieces.Length > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = skin }, pieces) { Data = data, Passes = RenderPass.Color, Id = id + part }); }
