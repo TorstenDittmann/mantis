@@ -1,0 +1,97 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using static Mantis.Game.PlayerButtons;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Somebody who has never seen the game. It fights like <see cref="Pilot"/>, but it reads, looks round at each new place, runs only when the way is long,
+/// and plays the whole first hour in one go: the litter, the den, the town, the pond and the road by night. briefs/first-hour.md comes from it.
+/// </summary>
+internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict wish)
+{
+    private readonly Pilot _hands = new(game, seed, skill, wish) { Further = true };
+    private readonly SeededRandom _random = new(seed, 91);
+    private string _line = "", _voice = "", _place = "", _sign = "";
+    private readonly HashSet<string> _known = [];
+    private int _idle, _stuck, _aside, _read; private bool _ran; private Vector3 _was;
+    public bool Done { get; private set; }
+    /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
+    public string Wish { get; private set; } = "";
+
+    public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .55f, Verdict wish = Verdict.Settled, Action<ProjectGame, Newcomer>? watch = null)
+    {
+        var game = new ProjectGame(); game.Reset(); var who = new Newcomer(game, seed, skill, wish); var inputs = new List<ScheduledInput<PlayerCommand>>();
+        while (game.Tick < most && !who.Done) { var c = who.Think(); inputs.Add(new(game.Tick + 1, c)); game.StepCommand(c); watch?.Invoke(game, who); }
+        return new([.. inputs]);
+    }
+
+    private PlayerCommand Think()
+    {
+        if (game.Stage == Stage.Title) return game.Tick == 480 ? new(Held: Jump, Pressed: Jump) : default;
+        bool quiet = game.Rival == null && game.Hunter.Act != Act.Down && game.Chapter is not (Chapter.Litter or Chapter.Judge or Chapter.Clearing or Chapter.Ambush) && game.Running?.Asks(game) != true;
+        if (game.Chapter == Chapter.Page && game.Since < 660) return default;
+        if (game.Fresh != "" && game.Chapter == Chapter.Free && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
+        if (quiet)
+        {
+            // A new sentence is read, standing still for half of it. A new place gets a look round.
+            if (game.LineTicks > 0 && game.Line != _line) { _line = game.Line; Pause(_line); }
+            if (game.VoiceTicks > 0 && game.Voice != _voice) { _voice = game.Voice; Pause(_voice); }
+            if (game.Arrived is { } p && p.Id != _place) { _place = p.Id; _idle = Math.Max(_idle, 210); }
+            string sign = game.Near?.Text ?? ""; if (sign != _sign) { _sign = sign; if (sign != "") _idle = Math.Max(_idle, 70); }
+            string offer = game.Offer?.Id ?? ""; if (offer != "" && _known.Add(offer)) { _idle = Math.Max(_idle, 40); }
+            if (_idle > 0) { _idle--; return new(LookX: game.Offer != null ? 0 : Math.Round(.012 * Math.Sin(game.Tick / 32.0), 5)); }
+        }
+        var c = Errand() ?? _hands.Think();
+        if (!quiet) return c;
+        // It runs for a while, stops running to look, and runs again.
+        if (_random.Chance(.004f)) _ran = !_ran;
+        return _ran ? c : c with { Held = c.Held & ~Sprint };
+    }
+    private void Pause(string text) => _idle = Math.Max(_idle, 20 + text.Split(' ').Length * 8);
+
+    // What nobody has told it, but what the town offers: the board, the paper, the way to the pond and back by night.
+    private PlayerCommand? Errand()
+    {
+        Wish = ""; if (game.Chapter != Chapter.Free || game.Reading || game.Rival != null) return null;
+        if (game.Running != null) { Wish = game.Running.Id; return null; }
+        string mill = game.Fact("hunt.mill");
+        if (game.Fact("hunt.wake") != "none") return null;
+        if (game.Fact("hunt.home") != "none") { Wish = "town"; return Walk(Tale.Wake.On(14, 0)); }
+        if (mill == "")
+        {
+            if (game.Fact("mill.terms") == "")
+            {
+                Wish = "board"; var at = Tale.Town.Board(0, 1.5f); if (Far(at, game.Hunter.Feet) > 1.7f) return Walk(at);
+                return Look(at, game.Offer?.Id == "board.mill" && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default);
+            }
+            Wish = "mill"; return Road(Isle.Of("mill").At);
+        }
+        if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
+        Wish = "back"; if (Far(game.Hunter.Feet, Isle.Of("momiji").At) < 26) { Done = true; return default(PlayerCommand); }
+        return Road(Tale.Wake.On(14, 0));
+    }
+
+    private PlayerCommand Road(Vector3 to)
+    {
+        // Out from under the eaves first.
+        var street = game.Hunter.Feet - Tale.Wake.On(0, 0); float u = Dot(street, Tale.Wake.Along), v = Dot(street, Right(Tale.Wake.Along)); if (u is > 0 and < 24 && Math.Abs(v) is > 2 and < 8 && _aside == 0) return Walk(Tale.Wake.On(u, 0));
+        var on = Yokai.Walker.On(game.Hunter.Feet); if (on.Off > 3 && Far(to, game.Hunter.Feet) > 20) return Walk(Yokai.Walker.At(on.S));
+        float s = on.S, end = Yokai.Walker.On(to).S;
+        return Walk(Math.Abs(end - s) < 6 ? to : Yokai.Walker.At(s + 4 * Math.Sign(end - s)));
+    }
+    private PlayerCommand Look(Vector3 at, PlayerCommand c)
+    {
+        var to = at - game.Hunter.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z));
+        return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - game.Hunter.Yaw, Math.Tau) * .1, -.08, .08), LookY = Math.Clamp((pitch - game.Hunter.Pitch) * .1, -.08, .08) };
+    }
+    private PlayerCommand Walk(Vector3 to)
+    {
+        var h = game.Hunter; _stuck = Far(_was, h.Feet) < .012f ? _stuck + 1 : Math.Max(0, _stuck - 1); _was = h.Feet;
+        if (_stuck > 25) { _stuck = 0; _aside = (int)((_random.Value() - .5f) * 300); }
+        double side = Math.Sign(_aside); _aside -= Math.Sign(_aside);
+        return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: Sprint));
+    }
+}

@@ -38,17 +38,17 @@ internal sealed class Hearths
             for (int i = 0; i < roofs.Length; i++)
             {
                 float own = SeededNoise.At(i, 1, 311), strong = Math.Clamp((burning - .7f * own) * 4, 0, 1); if (strong <= 0) continue;
-                var from = roofs[i]; float high = MathF.Max(9, ceiling - from.Y + 26 * MathF.Pow(SeededNoise.At(i, 2, 311), 3));
+                var from = roofs[i]; float high = MathF.Max(9, ceiling - from.Y + 3 * SeededNoise.At(i, 2, 311));
                 for (int k = 0; k < Puffs; k++)
                 {
                     float clock = time / Life + (k + own) / Puffs; int turn = (int)MathF.Floor(clock); float age = clock - turn, a = SeededNoise.At(k + 97 * i, turn, 312), b = SeededNoise.At(k + 97 * i, turn, 313);
                     // It rises quickly while it is warm. Up there it is as cold as the air, and only the wind still moves it.
-                    float up = 1 - MathF.Exp(-4.2f * age), out_ = age * age * Life;
-                    var p = from + new Vector3(0, high * up, 0) + blow * (out_ * 1.15f + 3 * age) + new Vector3(a - .5f, 0, b - .5f) * (1 + 15 * age * age);
-                    p.X += .7f * MathF.Sin(time * .21f + i + 5 * age) * up; float size = .9f + 17 * MathF.Pow(age, .9f);
+                    float up = 1 - MathF.Exp(-4.2f * age), out_ = MathF.Max(0, age - .16f) * Life * Easing.Smooth((age - .16f) / .3f);
+                    var p = from + new Vector3(0, high * up, 0) + blow * (out_ * 2.6f + 5 * age) + new Vector3(a - .5f, 0, b - .5f) * (1 + 15 * age * age);
+                    p.X += .7f * MathF.Sin(time * .21f + i + 5 * age) * up; float size = .6f + 1.6f * Easing.Smooth(age * 6) + 17 * age * age;
                     // Low over the roof the puffs are long, so that they make one thread. Later they lie flat.
                     float tall = MathF.Max(size * float.Lerp(1, .34f, Easing.Smooth(age * 2)), MathF.Min(size * 14, 2.4f * high * 4.2f * MathF.Exp(-4.2f * age) / Puffs));
-                    float cover = strong * Easing.Smooth(age * 14) * Easing.Smooth((1 - age) * 1.8f) * float.Lerp(.55f, .24f, age); if (cover < .01f) continue;
+                    float cover = strong * Easing.Smooth(age * 14) * Easing.Smooth((1 - age) * 1.8f) * float.Lerp(.46f, .17f, Easing.Smooth(age * 2)); if (cover < .01f) continue;
                     // One never stands with the eye inside of a puff.
                     cover *= Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 4); if (cover < .01f) continue;
                     _smoke.Add(new Puff(p, size, Vector3.Lerp(new(.17f, .18f, .21f), new(.30f, .315f, .35f), age), cover, a, 0, age, time - age * Life, tall));

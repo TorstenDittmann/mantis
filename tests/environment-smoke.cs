@@ -11,10 +11,11 @@ const long MapBytes = 6 * 8 * (24 + 2) * (24 + 2) * 8;
 const double Turn = .95;
 // A negative intensity asks the fixture to remove the environment. Zero keeps
 // the map bound and removes indirect light, including the fallback ambient.
+// Ten more turns the reflections off and keeps the diffuse light.
 (string Name, double Rotation, double Power)[] shots =
 [
     ("initial", 0, -1), ("west", -Turn, 1), ("front", 0, 1), ("east", Turn, 1),
-    ("dim", Turn, .25), ("black", Turn, 0), ("back", -Turn, 1), ("off", 0, -1),
+    ("dim", Turn, .25), ("black", Turn, 0), ("dull", Turn, 11), ("back", -Turn, 1), ("off", 0, -1),
     ("reload", -Turn, 1), ("end", 0, -1),
 ];
 
@@ -98,6 +99,10 @@ static void Light(Dictionary<string, Rgb> views, string host)
     }
     Check.That(Clay("east", 366) > Clay("dim", 366) + 15, host);
     Check.That(Clay("initial", 366) > 20 && Clay("black", 366) < 1, host);
+    // Without reflections the metals go dark, and the clay keeps nearly all of its light.
+    double Chrome(string shot) => views[shot].Crop(42, 41, 102, 101).Luma().Mean();
+    Check.That(Chrome("east") > 20 && Chrome("dull") < 1, (host, "reflections", Chrome("east"), Chrome("dull")));
+    Check.That(Clay("east", 366) - Clay("dull", 366) is >= 0 and < 12, (host, "clay", Clay("east", 366), Clay("dull", 366)));
     foreach (var (original, repeats) in new[] { ("west", new[] { "back", "reload" }), ("initial", new[] { "off", "end" }) })
         foreach (var repeat in repeats)
             Check.That(views[original].SameAs(views[repeat]), (host, original, repeat));

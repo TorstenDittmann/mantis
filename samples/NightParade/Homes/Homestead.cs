@@ -17,7 +17,11 @@ internal sealed class Homestead
     public Vector3 Room;
     public (Vector3 At, Vector3 Light, float Range, bool Shadows)[] Lamps = [];
 
-    public Vector3 On(float x, float y, float z) { var (s, c) = SinCos(Turn); return Ground.On(At) + new Vector3(x * c + z * s, y, -x * s + z * c); }
+    /// <summary>For a room that lies above the ground: At is the middle of its floor.</summary>
+    public bool Aloft;
+    /// <summary>From how far light is followed through it.</summary>
+    public float Near = 26;
+    public Vector3 On(float x, float y, float z) { var (s, c) = SinCos(Turn); return (Aloft ? At : Ground.On(At)) + new Vector3(x * c + z * s, y, -x * s + z * c); }
     private static readonly Vector4 Unseen = new(1, 1, 1, 0);
     /// <summary>Something solid that the house itself draws: its middle, how wide and deep it is, and from where to where it stands.</summary>
     public void Solid(Plan plan, float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, Unseen);
@@ -28,7 +32,7 @@ internal sealed class Homestead
         House = Farmhouse.Made, At = new(-251, 0, -409), Turn = -2.162f, Walls = Farmhouse.Walls, Room = new(6, 0, 3.3f), Hearth = Farmhouse.Fire + new Vector3(0, -.10f, 0),
         Lamps = [(Farmhouse.Fire + new Vector3(.02f, .13f, .02f), new Vector3(1, .50f, .20f) * .72f, 9, true), (new(2.30f, .5f + .36f, -.62f), new Vector3(1, .60f, .27f) * .16f, 7, false)]
     };
-    private static readonly Homestead[] All = [Mill];
+    private static Homestead[] All => _all ??= [Mill, Loft.Home]; private static Homestead[]? _all;
 
     public Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
     /// <summary>Where a fire burns.</summary>
@@ -61,12 +65,12 @@ internal sealed class Homestead
     public static float Glow(Canvas canvas) => Math.Clamp(1.9f * MathF.Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .04f, 1.6f);
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game);
+        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game);
         canvas.Scene.LiveLight = null; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512;
         foreach (var home in All)
         {
-            home.House.Draw(canvas, home.Place); float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
-            if (home.Walls != null && far < 26) canvas.Scene.LiveLight = home.Light;
+            float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
+            if (home.Walls != null && far < home.Near) canvas.Scene.LiveLight = home.Light;
             // Eyes that come in from the day open to the dark. By night they are open already.
             if (home.Room != default)
             {
