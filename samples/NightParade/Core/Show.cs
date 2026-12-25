@@ -5,7 +5,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The studio, for pictures of one thing or one place. NIGHT_STAGE chooses it, and a shipped game never sets it:
-/// "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north, with an eel in the sleeve if ":eel" follows and with frozen hands after ":cold",
+/// "litter" begins with the hunt for the ape instead of the open island, "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north, with an eel in the sleeve if ":eel" follows and with frozen hands after ":cold",
 /// "hunt:ID:STEP" begins a step, "walker:let", "walker:bow" and "walker:chased" go down the mill road with somebody behind, "back" is the road from the pond at night, "read:LEAF" opens the scroll, and "show:NAME" or "show:NAME@11" puts one thing on a turntable. NIGHT_EYE="x,y,z:x,y,z:degrees" moves the camera.
 /// </summary>
 internal static class Show

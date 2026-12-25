@@ -35,6 +35,38 @@ static class Seasons
         // Rain on leaves and earth, and drops from an eave for whoever stands under one.
         book.Wide("bed_rain", d => Wide(87781, 30, 66, 30, x => x.High(170).Low(8000)).Calm(-28, 2.4, .05, .6).Weave(3), -26, 2);
         book.Bed("bed_eaves", 1, d => { var x = T(240079, .2, 13.4).High(200); return new Stereo(x, (double[])x.Clone()).Weave(1).L; }, -26, 3);
+        // Melt water from three gutters of the bath yard. Each keeps its own pace and falls on something else: on snow that has gone to ice, on a stone, into a full tub.
+        double[] falls = [.806, 2.157, 2.932, 8.339, 9.665, 10.808, 12.306, 13.538, 14.489, 15.486, 17.042, 18.491, 20.517, 23.2, 30.286, 31.67, 34.896, 36.725, 38.633, 40.315]; double[] pace = [1.16, .73, 1.92], pitch = [1.22, .95, .66], rings = [2600, 1500, 620];
+        for (int g = 0; g < 3; g++)
+        {
+            int k = g; book.Wide($"bed_drops_{k}", d =>
+            {
+                int count = (int)Round(21 / pace[k]); double each = 21 / (double)count; var x = Dsp.New(21); void Fall(double at, double gain)
+                {
+                    var one = T(414104, falls[(int)(d.Unit() * 19.99)] - .008, .34).Speed(pitch[k] * d.Between(.93, 1.08)).High(190).Bell(rings[k], 2.2, 7).Low(9000).Fade(.002, .2).Even(); int from = (int)(at * Dsp.Rate); for (int i = 0; i < one.Length; i++) x[(from + i) % x.Length] += one[i] * gain;
+                }
+                for (int i = 0; i < count; i++) { double at = i * each + d.Between(0, .12) * each; Fall(at, d.Between(.55, 1)); if (k == 2 || d.Unit() < .12) Fall(at + d.Between(.16, .3), d.Between(.15, .4)); }
+                return new(x, x);
+            }, -37, 3);
+        }
+        // A frozen lake. Its crack runs away under the ice faster than sound, high tones ahead of the low ones, so one hears a long falling note. Then it breaks dry, here.
+        double[] runs = [.62, .74, .52]; book.Takes("ice_sing", 3, (k, d) => { var x = T(497048, 3.58, 4.3).High(70).Speed(runs[k]).Fade(.004, 2.4); return x.Low(7000).Bell(900, .7, 4).Level(1).Drive(1.8); }, -14.5, 3);
+        (int Tape, double At)[] dry = [(554856, 4.98), (554856, 8.2), (625740, 1.55), (268862, 10.05), (554856, 11.75), (268862, 24.5)];
+        book.Takes("ice_crack", 6, (k, d) => Dsp.New(1.3).Mix(T(dry[k].Tape, dry[k].At, .5).Speed(.78).High(120).Fade(.002, .3).Even(), 0, 1).Mix(T(dry[(k + 2) % 6].Tape, dry[(k + 2) % 6].At, .5).Speed(.42).Low(1400).Fade(.004, .5).Even(), .012, .7).Level(1).Drive(3), -14);
+        // It opens: the sheet gives way in three pieces, the water comes up over the ears, and above it nothing is left but one's own blood and bubbles.
+        book.Takes("ice_break", 2, (k, d) => Dsp.New(.52).Mix(T(268862, 24.4, .7).Speed(.7).High(70).Fade(.002, .4).Even(), 0, 1).Mix(T(625740, k == 0 ? 14.2 : 20.6, .7).Speed(.85).Fade(.002, .4).Even(), .1, .7).Mix(T(268862, 10.0, .8).Speed(.5).Low(1800).Fade(.004, .5).Even(), .2, .8).Fade(.002, .3), -15);
+        book.Takes("under", 2, (k, d) =>
+        {
+            // The splash closes over the head within a third of a second. After one second the head is out again.
+            var x = T(434978, .05, 1.8).Speed(k == 0 ? .9 : .82).High(40); double low = 0, low2 = 0; for (int i = 0; i < x.Length; i++) { double t = i / (double)Dsp.Rate, cut = t < .16 ? 9000 : 380 + 8600 * Exp(-(t - .16) * 11), a = 1 - Exp(-Tau * cut / Dsp.Rate); low += (x[i] - low) * a; low2 += (low - low2) * a; x[i] = low2; }
+            return Dsp.New(1.5).Mix(x.Fade(.003, .7).Even(), 0, 1).Mix(T(411617, .05, 1.2).High(28).Fade(.08, .5).Even(), .18, .6).Mix(T(191555, 9 + 4 * k, 1.1).High(60).Low(620).Fade(.2, .4).Even(), .25, .5);
+        }, -16);
+        // A lantern of paper falls into deep snow: a soft fold, and the flame drowns.
+        book.Takes("lamp_out", 2, (k, d) => Dsp.New(2.1).Mix(T(521530, 2.34, .34).Low(2400).Fade(.01, .15).Even(), 0, .5).Mix(T(155660, .02, .95).Speed(k == 0 ? .82 : .92).High(900).Low(8500).Fade(.01, .5).Even(), .16, 1).Mix(T(21065, 3.36, 1.6).High(1800).Low(9000).Fade(.03, 1.3).Even(), .22, .45), -20);
+        // Somebody hums while she works, behind a wall of cedar. A wall takes the breath and the consonants, and leaves the tune.
+        book.Bed("bed_hum", 1, d => T(183565, .08, 18.6).Speed(.93).High(120).Low(1500).Low(1900).Bell(330, .8, 3).Fade(.05, .7), -29, 3);
+        // Two breaths into a cold fist: no voice in them, near, and a little wet.
+        book.Takes("blow_hands", 4, (k, d) => (k % 2 == 0 ? T(340986, .16, .68) : T(340988, .04, .72)).Speed(k < 2 ? .92 : 1.03).High(140).Low(4200).Bell(420, .9, 4).Fade(.09, .3), -25);
         book.Bed("bed_shore", 1, d => { var x = T(587248, 17, 34).High(60).Low(7000); return new Stereo(x, (double[])x.Clone()).Weave(4).L; }, -22, 2);
         // Bamboo that knocks against bamboo.
         book.Bed("bed_bamboo", 1, d => { var x = T(67046, .3, 24).High(150).Low(6000).Speed(.8); return new Stereo(x, (double[])x.Clone()).Weave(1.5).L; }, -24, 2);

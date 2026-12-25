@@ -19,7 +19,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
         string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "11 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
-        return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
+        // Ten minutes are the longest that one recording of the tools may be. It ends in the wake.
+        return Record(35900, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
     public static Replay<PlayerCommand> Recorded => Run.Value;
 
@@ -34,13 +35,13 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     /// <summary>Play one whole hunt, from the title to the page behind it, and keep what was pressed.</summary>
     public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null, bool further = false, string? contract = null)
     {
-        var game = new ProjectGame { Staged = contract == null ? null : "hunt:" + contract + (seed % 3 == 0 || contract == "night" ? "@20.6" : "@16.5") };
+        var game = new ProjectGame { Staged = contract == null ? further ? null : "litter" : "hunt:" + contract + (seed % 3 == 0 || contract == "night" ? "@20.6" : "@16.5") };
         game.Reset();
         var pilot = new Pilot(game, seed, skill, wish, wise) { Further = further };
         var inputs = new List<ScheduledInput<PlayerCommand>>();
         int over = 0;
-        // In the studio a minute is enough for a picture.
-        if (Show.Stage != null) most = 60 * 90;
+        // In the studio a minute is enough for a picture, except for the way to the lake.
+        if (Show.Stage is not (null or "litter")) most = 60 * (Show.Stage.StartsWith("vixen:") ? 150 : 90);
         while (game.Tick < most && over < 240)
         {
             var command = pilot.Think();
@@ -68,15 +69,17 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose();
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _snow != null || _cold != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
-    private Yokai.WalkerGuide? _road;
+    private Yokai.WalkerGuide? _road; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold;
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
+        if (Show.Stage?.StartsWith("coldfire:") == true) return (_cold ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("vixen:") == true) return (_snow ??= new(Show.Stage[6..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
         if (game.Chapter == Chapter.Page) { game.Again = !Further; return Press(game.Since >= 260 && game.Since % 40 == 20 && game.Hunt < 99 ? Further ? Interact : Reload : None); }
@@ -86,7 +89,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         {
             Chapter.Litter => Sit(),
             Chapter.Judge => Decide(),
-            Chapter.Free => game.Running?.Guide(game, _random, skill) ?? (Further && Show.Stage == null ? Stroll() : default),
+            Chapter.Free => game.Running?.Guide(game, _random, skill) ?? (Further && Show.Stage is null or "litter" ? Stroll() : default),
             _ when game.Ape.Here && game.Ape.Mood is not (Mood.Flee or Mood.Rest) => Fight(),
             Chapter.Den when game.Ape.Mood == Mood.Rest => Creep(),
             _ => Follow()
@@ -176,6 +179,11 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerCommand Stroll()
     {
         var h = game.Hunter;
+        if (Tale.Bride.Next(game) is { } next)
+        {
+            if (Far(h.Feet, next.At) > (next.Id == "" ? 0 : 1.7f)) return Walk(next.At, true);
+            Aim(next.At); return Press(game.Offer?.Id == next.Id && game.Tick % 30 == 0 ? Interact : None);
+        }
         var bride = game.Souls.First(s => s.Id == "oyuki");
         if (bride.Here && Far(h.Feet, bride.Feet) < 30)
         {

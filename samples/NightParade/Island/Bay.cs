@@ -33,7 +33,7 @@ internal static class Bay
     }
 
     /// <summary>How much a point belongs to the flat shore of the village, from 0 to 1.</summary>
-    private static float At(float x, float z) => 1 - Easing.Smooth((Far(new(x, 0, z), Village) - 62) / 50);
+    public static float At(float x, float z) => 1 - Easing.Smooth((Far(new(x, 0, z), Village) - 62) / 50);
 
     /// <summary>The land with the bay in it. It only ever takes away.</summary>
     public static float Dig(float x, float z, float high)

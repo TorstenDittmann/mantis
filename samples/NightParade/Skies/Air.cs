@@ -49,6 +49,8 @@ internal sealed class Air
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
         here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
+        // Around the woman who asks for cold water nothing falls any more, and the sky opens.
+        if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
     }
 
@@ -78,5 +80,5 @@ internal sealed class Air
     }
 
     /// <summary>Called last: roofs keep rain and snow off.</summary>
-    public void Cover(Canvas canvas) { if (canvas.Scene.Weather != null) _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); }
+    public void Cover(Canvas canvas) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); } }
 }

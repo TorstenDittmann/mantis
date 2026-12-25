@@ -86,6 +86,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
             return Walk(!high || past > .30f ? Homes.Loft.Foot : past > -.2f && Far(h, Homes.Loft.Doorway) < .4f ? Homes.Loft.Landing : Homes.Loft.Doorway);
         }
         if (game.Running != null) { Wish = game.Running.Id; return null; }
+        if (Tale.Bride.Next(game) is { } bride) { Wish = "bride"; return Far(bride.At, game.Hunter.Feet) > (bride.Id == "" ? 0 : 1.7f) ? Walk(bride.At) : Look(bride.At, game.Offer?.Id == bride.Id && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
         string mill = game.Fact("hunt.mill");
         if (game.Fact("hunt.wake") != "none") return null;
         if (game.Fact("hunt.home") != "none") { Wish = "town"; return Walk(Tale.Wake.On(14, 0)); }

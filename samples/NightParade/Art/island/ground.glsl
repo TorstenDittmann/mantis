@@ -45,4 +45,8 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
     s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
     s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
+    // Water runs off a slope. It stands only where the ground is almost level.
+    s.puddles *= smoothstep(.975, .997, normalize(i.normal).y);
+    // Far away the wet bends of the ground are too small to see, and a whole slope would mirror the sky like a pane.
+    s.wet *= 1. - .6 * max(1. - smoothstep(.94, .99, normalize(i.normal).y), smoothstep(30., 110., away));
 }

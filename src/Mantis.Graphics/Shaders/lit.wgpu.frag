@@ -260,6 +260,7 @@ struct Surface {
     float specular;
     float puddles;
     float snow;
+    float wet;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -325,7 +326,10 @@ float keptSpecular = 1.;
 float keptPuddles = 1.;
 // Surface.snow: the share of the snow cover that weather puts here.
 float keptSnow = 1.;
+// Surface.wet: the share of the wetness that weather puts here.
+float keptWet = 1.;
 #else
+const float keptWet = 1.;
 const float keptSnow = 1.;
 const float keptSpecular = 1.;
 #ifdef IMPOSTOR
@@ -737,7 +741,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
                   vec3 geometric) {
     float boxes = shelterCover(world);
     float cover = max(boxes, mapCover(world, geometric, 0));
-    float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
+    float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover) * keptWet;
     float snow = 0.;
     if (WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
         snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
@@ -1800,7 +1804,7 @@ vec4 physicalColor() {
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
-        drawScatter.rgb, strand, 1., 1., 1.);
+        drawScatter.rgb, strand, 1., 1., 1., 1.);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1821,6 +1825,7 @@ vec4 physicalColor() {
     keptSpecular = clamp(s.specular, 0., 1.);
     keptPuddles = clamp(s.puddles, 0., 1.);
     keptSnow = clamp(s.snow, 0., 1.);
+    keptWet = clamp(s.wet, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);

@@ -15,8 +15,8 @@ static class Said
             book.Said("say_x" + id, d =>
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + gap).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + gap);
-                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), "drowned" => Borrowed(x, d), _ => x }; return new Stereo(x, x);
-            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
+                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), "satori" => Before(x), "drowned" => Borrowed(x, d), _ => x }; return new Stereo(x, x);
+            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "satori" or "guest" ? -22 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
         }
     }
 
@@ -34,6 +34,12 @@ static class Said
         var pond = Tapes.Mono(213566, 2 + d.Between(0, 3), x.Length / (double)Dsp.Rate + .1).High(250).Low(3400).Even(); for (int i = 0; i < x.Length; i++) { e += (Abs(dry[i]) - e) * (Abs(dry[i]) > e ? .004 : .0002); if (i < pond.Length) x[i] += pond[i] * e * .8; }
         // Over the water it comes back once from the mill.
         x = x.Bell(700, 1, 3).High(220).Low(5600); return Dsp.New((double)x.Length / Dsp.Rate + .7).Mix(x).Mix(((double[])x.Clone()).Low(1500), .24, .12);
+    }
+
+    /// <summary>Whoever hears thoughts is with every word a moment ahead of it. One hears it twice, and the first time is hardly there.</summary>
+    private static double[] Before(double[] x)
+    {
+        x = x.High(95).Bell(210, .8, 2.5).Low(9000); return Dsp.New((double)x.Length / Dsp.Rate + .16).Mix(((double[])x.Clone()).High(500).Low(3800), 0, .13).Mix(x, .15);
     }
 
     /// <summary>Called out of a door over wet fields: the air has taken the bottom and the top, and the houses on both sides of the street answer.</summary>
