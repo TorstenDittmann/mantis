@@ -1,0 +1,113 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using MantisProject.Blade;
+using MantisProject.Hounds;
+using static MantisProject.Exact;
+
+namespace MantisProject.Great;
+
+/// <summary>
+/// The first ten seconds with Satori. One sits down at a fire that somebody has left, the flame lies flat although there is no wind, and somebody sits on the other side.
+/// It says what you do before you do it. Then a log cracks, and it flinches like everybody else: nobody had thought of that. Only the studio begins it.
+/// </summary>
+internal sealed class Fireside : Hunt
+{
+    public override string Id => "satori";
+    public override string Title => "The second bowl";
+    public override Place Where => Isle.Of("charcoal");
+    public override Step[] Steps { get; } = [new("fire", Fire)];
+    public override bool Ready(ProjectGame w) => false;
+
+    /// <summary>The ticks at which things happen, counted from the moment one sits.</summary>
+    internal const int Flat = 150, Comes = 168, Speaks = 262, Second = 560, Dog = 760, Cracks = 1010, Lies = 1330, Gone = 1348;
+    internal sealed class Now { public int T = -1, Heard = -9999, Said = -1; public bool No, Dogs; public Vector3 At, Noise; public readonly SatoriMotion Body = new(); public readonly SkinPose?[] Poses = new SkinPose?[3]; public bool Here => T is >= Comes and < Gone; }
+    private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w).T >= 0) { w.Hunter.Seated = false; w.Hunter.Low = 1.02f; } Games.Remove(w); w.Dog.Leave(); }
+
+    /// <summary>The first snow falls straight down, and only here, while this is told.</summary>
+    internal static float Snows(ProjectGame w, Vector3 at) => w.Running is Fireside ? 1 - Math.Clamp((Far(at, Isle.Of("charcoal").At) - 60) / 60, 0, 1) : 0;
+
+    private static IEnumerable<Func<bool>> Fire(ProjectGame w)
+    {
+        var n = Of(w); var from = Charcoal.On(.9f, 5.2f); w.Hunter.Place(from, Charcoal.Fire - from); if (w.Hunter.Lamp.Lit) w.Hunter.Lamp.Lit = false; w.Dog.Place(Charcoal.On(2.0f, 4.6f), Hounds.Dogs.Heel);
+        yield return () => n.T >= 0; w.Dog.Visit(Charcoal.On(1.15f, 1.25f), Charcoal.Fire); yield return () => n.T > Gone + 240; w.Finish(Verdict.None);
+    }
+
+    private static void Says(ProjectGame w, string text, int ticks) { Of(w).Said = Of(w).T; w.Speak(text, ticks); }
+
+    public override void Tick(ProjectGame w)
+    {
+        var n = Of(w); var h = w.Hunter; if (n.T < 0) return; int t = ++n.T; h.Feet = h.FeetBefore = Charcoal.Seat; if (h.Wants && t > Gone + 60) { Clear(w); return; }
+        if (t == Flat) w.Cue("breath", Charcoal.Fire, .5f);
+        if (t == Speaks) Says(w, "“You will look up now.”", 200);
+        bool dog = Dot(Unit(w.Dog.Feet + new Vector3(0, .4f, 0) - h.Eyes), h.Sight) > .93f;
+        // Your hand has not moved yet.
+        if (!n.No && t > Speaks + 160 && t < Cracks - 100 && (h.Act != Act.Ready || h.Guarding || t >= Second)) { n.No = true; Says(w, "“No.”", 130); }
+        else if (!n.Dogs && n.No && t > n.Said + 110 && t < Cracks - 60 && (dog || t >= Dog)) { n.Dogs = true; Says(w, "“It is afraid. You are too.”", 190); }
+        if (t == Cracks) { (n.Heard, n.Noise) = (t, Charcoal.Fire); w.Cue("branch", Charcoal.Fire, .9f); w.Hush(); }
+        if (t == Lies) w.Cue("breath", Charcoal.Fire, .6f);
+        if (n.Here) Sit(n, t, dog);
+    }
+
+    private static void Sit(Now n, int t, bool dog)
+    {
+        var p = SatoriPose.Squat; int since = t - n.Heard; var want = n.Body.Want; Array.Clear(want); void Face(string shape, float much) => want[Array.IndexOf(SatoriFace.Shapes, shape)] = much;
+        // It listens past you, a little to one side, and rocks as old people do.
+        float rock = MathF.Sin(t * .021f), turn = .16f * MathF.Sin(t * .0083f + 1); p.Front = new(turn, -.06f + .02f * rock, -1); p.Tilt = .26f + .06f * rock; p.Hips += new Vector3(0, 0, .010f * rock); n.Body.Gaze = new(.22f - turn, .10f);
+        // Your own face, a little before you make it: surprise when it is there, a hard mouth before your hand goes to the sword, and worry for the dog.
+        if (t < Speaks + 70) { Face("lift", .9f); Face("smile", .15f); } else if (t is > Second - 40 and < Second + 90) { Face("brow", .75f); Face("squint", .4f); } else if (dog || t is > Dog - 40 and < Dog + 170) { Face("worry", 1); Face("sulk", .35f); } else { Face("smile", .55f); Face("lift", .25f); }
+        (n.Body.EarL, n.Body.EarR) = (.25f, .05f);
+        // Long fingers lie round the bowl, not through it.
+        if (n.Heard < 0) { p.WristL.X -= .020f; p.WristR.X += .020f; p.AlongL.X = .20f; p.AlongR.X = -.20f; p.CurlL = p.CurlR = .22f; }
+        if (since is >= 0 and < 300)
+        {
+            // Nobody has thought of that. It goes back from the fire, both hands come up, and the ears turn before the head does.
+            float jump = since < 5 ? since / 5f : MathF.Max(0, 1 - (since - 24) / 90f); jump = Math.Clamp(jump, 0, 1); p.Hips += new Vector3(0, .02f, .10f) * jump; p.Spine = Vector3.Lerp(p.Spine, new(.10f, 1, .10f), jump); p.WristL += new Vector3(-.13f, .10f, .02f) * jump; p.WristR += new Vector3(.12f, .14f, .04f) * jump; p.CurlL *= 1 - .8f * jump; p.CurlR *= 1 - .8f * jump;
+            // First it is only frightened, with its face up and its palms out. Then one ear goes to the fire, and there it stays.
+            float ear = Easing.Smooth((since - 34) / 16f) * (since < 230 ? 1 : MathF.Max(0, 1 - (since - 230) / 60f)); p.Front = Vector3.Lerp(Vector3.Lerp(p.Front, new(.30f, .10f, -.95f), jump), new(-.80f, -.22f, -.62f), ear);
+            p.AlongL = Vector3.Lerp(p.AlongL, new(-.25f, 1, -.12f), jump); p.AlongR = Vector3.Lerp(p.AlongR, new(.25f, 1, -.12f), jump); p.PalmL = Vector3.Lerp(p.PalmL, new(.15f, .1f, -1), jump); p.PalmR = Vector3.Lerp(p.PalmR, new(-.15f, .1f, -1), jump);
+            p.Tilt -= .5f * jump; p.Mouth = .30f * jump; p.Lids = .55f + .45f * jump; Array.Clear(want); Face("lift", 1); Face("worry", .8f * jump); Face("bare", .5f * jump); (n.Body.EarL, n.Body.EarR) = (.9f * MathF.Min(1, since / 4f), .9f * MathF.Min(1, since / 4f)); n.Body.Gaze = new(0, -.25f);
+        }
+        n.Body.Tick(p, t == Comes);
+    }
+
+    /// <summary>It has no direction. It is as close as your own voice.</summary>
+    internal static Vector3? Voice(ProjectGame w) => w.Running is Fireside ? w.Hunter.Eyes + Scale(w.Hunter.Ahead, .35f) : null;
+
+    public override IEnumerable<Handle> Handles(ProjectGame w)
+    {
+        if (Of(w).T < 0) yield return new("satori.sit", Charcoal.Seat + new Vector3(0, .15f, 0), "Sit down and warm your hands", g => { Of(g).T = 0; var h = g.Hunter; h.Seated = true; h.Low = .96f; h.Feet = h.FeetBefore = Charcoal.Seat; h.Yaw = h.YawBefore = 0; h.Pitch = h.PitchBefore = -.30; g.Cue("cloth", h.Feet, .5f); }) { Reach = 2.6f };
+    }
+
+    /// <summary>One looks harder at whoever sits there, and the hut falls away at the sides. The crack of the log throws one's eyes open again.</summary>
+    public static float Lens(ProjectGame w, float blend)
+    {
+        if (w.Running is not Fireside || Of(w) is not { T: > Speaks } n) return 1; float t = n.T + blend, hard = Easing.Smooth((t - Speaks - 30) / 150); if (t > Cracks) hard = MathF.Max(1 - Easing.Smooth((t - Cracks) / 7), .8f * Easing.Smooth((t - Cracks - 50) / 160)); return 1 - .38f * hard * (1 - Easing.Smooth((t - Lies) / 12));
+    }
+    /// <summary>How flat the flame lies: twice for a moment, without any wind.</summary>
+    private static float Flame(Now n, float t) { float One(int at) => Easing.Smooth((t - at) / 8) * (1 - Easing.Smooth((t - at - 26) / 30)); return n.T < 0 ? 0 : MathF.Max(One(Flat), One(Lies)); }
+    /// <summary>The place is there for everybody. Who sits in it is only there in this story.</summary>
+    public static void Place(Canvas canvas, ProjectGame w)
+    {
+        if (!canvas.Sees(Charcoal.Fire, 9, 260)) return; var n = w.Running is Fireside ? Of(w) : null; Charcoal.Draw(canvas, n == null ? 0 : Flame(n, n.T + canvas.Blend), n != null, n is not { Here: true });
+        if (n is not { Here: true }) return; SatoriLook.Draw(canvas, n.Body, n.Poses, Charcoal.Other, MathF.PI);
+        // It holds the second bowl in both hands, until the log cracks. Then nobody holds it.
+        float fell = n.Heard < 0 ? 0 : MathF.Max(0, n.T - n.Heard + canvas.Blend - 3) / 60, drop = MathF.Min(1, fell / .29f), roll = MathF.Min(1, fell / .7f); float ground = Ground.Height(Charcoal.Other.X, Charcoal.Other.Z + .44f) + .05f;
+        var held = Charcoal.Other + Vector3.Transform(new(0, .452f, -.425f), Matrix4x4.CreateRotationY(MathF.PI)); held.Y = float.Lerp(held.Y, ground, drop * drop); held.X -= .16f * roll * (2 - roll);
+        Charcoal.DrawBowl(canvas, Matrix4x4.CreateRotationZ(1.75f * roll * (2 - roll)) * Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(held));
+        // The log has cracked: a handful of sparks, straight up.
+        int since = n.T - n.Heard; if (since < 80) for (int i = 0; i < 26; i++) { float t = (since + canvas.Blend) / 60, up = .6f + 1.6f * SeededNoise.At(i, 1, 840), life = .4f + .9f * SeededNoise.At(i, 2, 840); if (t > life) continue; float a = i * 2.4f; canvas.Scene.Batches.Add(new(Spark, [new(Matrix4x4.CreateScale(.0035f, .010f, .0035f) * Matrix4x4.CreateTranslation(Charcoal.Fire + new Vector3(MathF.Cos(a) * .35f * t, .15f + up * t - .5f * t * t, MathF.Sin(a) * .35f * t)), Vector4.One)]) { Passes = RenderPass.Color }); }
+    }
+    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(9, 3.6f, .7f)));
+
+    public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
+    {
+        var n = Of(w); var h = w.Hunter; PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .1, -.08, .08), LookY = Math.Clamp((pitch - h.Pitch) * .1, -.08, .08) }; }
+        if (n.T < 0) return Far(h.Feet, Charcoal.Seat) > 1.5f ? Look(Charcoal.Seat with { Y = h.Eyes.Y - .5f }, new(MoveY: 1)) : Look(Charcoal.Seat, w.Offer?.Id == "satori.sit" && w.Tick % 24 == 0 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default);
+        var face = Charcoal.Other + new Vector3(0, .62f, 0); return Look(n.T < Speaks + 20 ? Charcoal.Fire + new Vector3(0, .1f, 0) : n.T is > Dog - 60 and < Dog + 50 ? w.Dog.Feet + new Vector3(0, .4f, 0) : face, default);
+    }
+}

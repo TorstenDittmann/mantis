@@ -45,7 +45,8 @@ internal sealed class Air
             Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => new(.8f, .9f, 0, 0, 0, new(1.1f, .4f))
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
-        return Spell.Mix(here, Of(Region.Dark), dark);
+        here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
+        return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
     }
 
     public void Draw(Canvas canvas, ProjectGame w)
