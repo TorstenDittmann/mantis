@@ -13,7 +13,7 @@ internal static class Halo
     /// <param name="reach">At this distance a third of it is left.</param>
     public static void Draw(Scene scene, World world, in Sight sight, Vector3 at, Vector3 colour, float strong, float wide = 3.2f, float reach = 26)
     {
-        var to = sight.Eye - at; float far = to.Length(), hides = Math.Clamp((world.Air.Snow - .3f) / .3f, 0, 1) * (1 - world.Air.Deep) * (1 - (world.Level.Room(sight.Eye)?.Shelter ?? 0));
+        var to = sight.Eye - at; float far = to.Length(), hides = Math.Clamp(MathF.Max(world.Air.Snow - .3f, world.Air.Mist - .25f) / .3f, 0, 1) * (1 - world.Air.Deep) * (1 - (world.Level.Room(sight.Eye)?.Shelter ?? 0));
         // From close by the lamp itself does this. Farther out it takes over.
         float left = strong * hides * MathF.Exp(-far / reach) * Math.Clamp((far - 6) / 8, 0, 1); if (left < .01f) return; to /= far;
         s_look ??= Stock.Core.Surface("sky_halo").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, DepthWrite = false, Fog = false, Order = 3 });
