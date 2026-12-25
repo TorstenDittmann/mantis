@@ -185,6 +185,12 @@ internal static class Isle
                 for (int i = 1; i + 1 < _bed.Count; i++) _bed[i] = _bed[i] with { Y = (_bed[i - 1].Y + _bed[i].Y * 2 + _bed[i + 1].Y) / 4 };
                 Hold();
             }
+            // Up there it climbs evenly from one of those places to the next, bends included, whatever the land does.
+            if (_bed.Any(p => Far(p, Middle) < 300)) for (int round = 0; round < 600; round++)
+            {
+                for (int i = 1; i + 1 < _bed.Count; i++) if (Far(_bed[i], Middle) < 330) { float before = Far(_bed[i - 1], _bed[i]), after = Far(_bed[i], _bed[i + 1]); _bed[i] = _bed[i] with { Y = Mix(_bed[i - 1].Y, _bed[i + 1].Y, before / MathF.Max(.01f, before + after)) }; }
+                Hold();
+            }
             // No road is steeper than a body with a load can walk.
             for (int round = 0; round < 40; round++)
                 for (int i = 0; i + 1 < _bed.Count; i++)
