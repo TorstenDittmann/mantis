@@ -19,6 +19,11 @@ public sealed partial class ProjectGame
         ("at:-101,-70,-45@7.5", false, [20]),
         ("at:-498,-362,180@9", false, [20]),
         ("at:-433,8,-145@6.2", false, [20]),
+        ("at:-90,262,180@10", false, [20]),
+        ("at:-84,344,180@10", false, [20]),
+        ("at:-85,-376,0@9", false, [20]),
+        ("at:2,-284,90@9", false, [20]),
+        ("at:90,-290,90@9", false, [20]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
@@ -63,7 +68,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 96, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 101, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         try
         {
             foreach (var g in Walk()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }
