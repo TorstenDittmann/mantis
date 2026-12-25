@@ -128,5 +128,40 @@
   "licenses": {
     "people/bodies/weaves.jpg": "CC0, Poly Haven fabrics and patterns by the Mantis authors",
     "people/bodies/reliefs.jpg": "CC0, Poly Haven fabrics and patterns by the Mantis authors"
+  },
+  "packs": {
+    "face-broad": [
+      "people_own_broad"
+    ],
+    "face-danforth": [
+      "people_own_danforth"
+    ],
+    "face-dark": [
+      "people_own_dark"
+    ],
+    "face-dyer": [
+      "people_own_dyer"
+    ],
+    "face-gedney": [
+      "people_own_gedney"
+    ],
+    "face-lake": [
+      "people_own_lake"
+    ],
+    "face-lean": [
+      "people_own_lean"
+    ],
+    "face-old": [
+      "people_own_old"
+    ],
+    "face-pabodie": [
+      "people_own_pabodie"
+    ],
+    "lake-table": [
+      "people_table"
+    ],
+    "rucksack": [
+      "people_pack"
+    ]
   }
 }

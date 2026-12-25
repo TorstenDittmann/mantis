@@ -24,6 +24,8 @@ internal static class Armory
         .. ((string[])["wood", "stock", "steel", "worn", "bright", "brass", "copper", "paper"]).Select(Stuff),
         .. ((string[])["metal", "wood"]).Select(name => Stock.Core.Surface("hands_" + name).CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }))
     ];
+    /// <summary>What a chapter names in its Packs when somebody has a weapon.</summary>
+    public static string[] Packs(int chapter) => chapter is 4 or 6 or 8 or > 9 ? ["arms"] : [];
     private static Dictionary<string, Piece> Kit(string weapon)
     {
         if (Kits.TryGetValue(weapon, out var kit)) return kit; kit = [];
@@ -43,7 +45,7 @@ internal static class Armory
     /// <param name="look">Frost, heat.</param>
     public static void Add(Scene scene, string weapon, Matrix4x4 at, in Parts parts, int loaded, int spent, Vector2 look = default, bool first = false)
     {
-        var kit = Kit(weapon); var color = new Vector4(look, 0, 1); var passes = first ? RenderPass.Color : RenderPass.Color | RenderPass.Shadow; bool near = first;
+        if (!Kits.ContainsKey(weapon) && !Stock.Here("arms")) return; var kit = Kit(weapon); var color = new Vector4(look, 0, 1); var passes = first ? RenderPass.Color : RenderPass.Color | RenderPass.Shadow; bool near = first;
         void Put(string name, params ReadOnlySpan<Matrix4x4> places) { if (places.Length == 0) return; var many = new Instance[places.Length]; for (int i = 0; i < many.Length; i++) many[i] = new(places[i], color); scene.Batches.Add(new(kit[name].Mesh, many) { Id = "arms-" + name, FirstPerson = near, Passes = passes }); }
         // Turned around its pivot, and then with whatever carries it.
         Matrix4x4 On(string name, Matrix4x4 turn, Matrix4x4 with) => turn * Matrix4x4.CreateTranslation(kit[name].Pivot) * with; static Matrix4x4 X(float degrees) => Matrix4x4.CreateRotationX(degrees * MathF.PI / 180);
@@ -72,7 +74,7 @@ internal static class Armory
     /// <summary>One cartridge, in a hand or in the snow. Its base is at the origin and it points along -Z.</summary>
     public static void Round(Scene scene, string weapon, Matrix4x4 at, bool empty, bool first = false)
     {
-        var kit = Kit(weapon); foreach (string name in weapon == "flare" ? (string[])["base", "paper"] : empty ? ["case"] : ["case", "bullet"]) scene.Batches.Add(new(kit[name].Mesh, [new(at, new(0, 0, 0, 1))]) { Id = "arms-" + name, FirstPerson = first, Passes = first ? RenderPass.Color : RenderPass.Color | RenderPass.Shadow });
+        if (!Kits.ContainsKey(weapon) && !Stock.Here("arms")) return; var kit = Kit(weapon); foreach (string name in weapon == "flare" ? (string[])["base", "paper"] : empty ? ["case"] : ["case", "bullet"]) scene.Batches.Add(new(kit[name].Mesh, [new(at, new(0, 0, 0, 1))]) { Id = "arms-" + name, FirstPerson = first, Passes = first ? RenderPass.Color : RenderPass.Color | RenderPass.Shadow });
     }
 
     [ModuleInitializer]

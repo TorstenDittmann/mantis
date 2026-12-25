@@ -78,7 +78,7 @@ internal sealed class Body
     public string Id { get; }
     private readonly SkinPose?[] _poses = new SkinPose?[4]; private readonly SkinnedModel?[] _models = new SkinnedModel?[4]; private int _alone; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
-    private readonly (Vector3 L, Vector3 R) _eyes; private readonly int _brow; private readonly int[] _load;
+    private (Vector3 L, Vector3 R)? _eyes; private readonly int _brow; private readonly int[] _load;
     // What changes from tick to tick, as it was and as it is.
     /// <summary>His feet go backwards.</summary>
     public bool Backs { get; set; }
@@ -87,8 +87,7 @@ internal sealed class Body
 
     public Body(string id)
     {
-        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
-        _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
+        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")];
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }
 
@@ -180,7 +179,7 @@ internal sealed class Body
         float yaw = L(_was.Yaw, _is.Yaw), pitch = L(_was.Pitch, _is.Pitch) - .13f * Max(0, L(_was.Voice, _is.Voice) - .3f); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -(yaw - Max(0, Abs(yaw) - 1.15f) * Math.Sign(yaw)) * .42f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -pitch * .4f); Spin(Neck, turn); Spin(Head, turn);
         // Whoever looks behind him turns his shoulders too.
         float back = Max(0, Abs(yaw) - .75f) * Math.Sign(yaw); if (back != 0) foreach (int bone in Back) Spin(bone, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -back * .30f));
-        var eye = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -L(_was.EyeYaw, _is.EyeYaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -L(_was.EyePitch, _is.EyePitch)); _bones[EyeL] = _bones[EyeL] with { Translation = _eyes.L }; _bones[EyeR] = _bones[EyeR] with { Translation = _eyes.R }; Look(EyeL, eye); Look(EyeR, eye);
+        var eye = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -L(_was.EyeYaw, _is.EyeYaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -L(_was.EyePitch, _is.EyePitch)); if ((_eyes ??= Wardrobe.Eyes(Id)) is { } own) { _bones[EyeL] = _bones[EyeL] with { Translation = own.L }; _bones[EyeR] = _bones[EyeR] with { Translation = own.R }; } Look(EyeL, eye); Look(EyeR, eye);
         Wardrobe.Worlds(_bones, _world); if (Reach is { } bar) { Hold(true, bar.Left, L(_was.GripL, _is.GripL)); Hold(false, bar.Right, L(_was.GripR, _is.GripR)); } return _bones;
         // Eyes turn against the head, not against the world.
         void Look(int bone, Quaternion by) { var bind = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Bind[Head])); _bones[bone] = _bones[bone] with { Rotation = Quaternion.Normalize(Quaternion.Conjugate(bind) * by * bind * Wardrobe.Rest[bone].Rotation) }; }
@@ -273,7 +272,7 @@ internal sealed class Body
     /// <param name="seen">Whether he can look down at it.</param>
     public void DrawOwn(Scene scene, in Matrix4x4 place, float blend, bool seen)
     {
-        var pose = _poses[2] ?? Pose(2, Wardrobe.Cut(Id, 2)); var model = _models[2]!; Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
+        if (!Wardrobe.Here(Id)) return; var pose = _poses[2] ?? Pose(2, Wardrobe.Cut(Id, 2)); var model = _models[2]!; Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
         for (int i = 0; i < pose.Meshes.Count; i++) if (pose.Meshes[i].Maps is not { Translucent: true } && model.Parts[i].Name != "frame") scene.Batches.Add(new(pose.Meshes[i], own) { Id = "self-shadow", Passes = RenderPass.Shadow });
         if (!seen) return; var below = _own2 ??= Wardrobe.Below(Id).CreatePose(SkinningMode.Gpu); below.SetLocal(_bones); foreach (var mesh in below.Meshes) scene.Batches.Add(new(mesh, own) { Id = "self", Passes = RenderPass.Color });
     }
@@ -284,6 +283,7 @@ internal sealed class Body
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
         int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; bool Has(int l) => _poses[l] != null || Wardrobe.Ask(Id, l) is { } made && Pose(l, made) != null; if (far < 4) _alone = 0;
+        if (!Wardrobe.Here(Id)) return;
         // Whoever comes closer is made in more detail before one sees it, and until that is done he stays as he is. Whom nobody has seen yet, or only from afar, is made at once.
         if (_poses[level] == null) { int coarse = level; while (coarse < 4 && _poses[coarse] == null) coarse++; if (coarse == 4 || level < 2 && coarse == 3) Pose(level, Wardrobe.Cut(Id, level)); else if (!Has(level)) level = coarse; }
         if (far < 22 && Has(2) && far < 4 && Has(1)) Has(Wardrobe.Closest); var pose = _poses[level]!; var model = _models[level]!; Solve(blend); Grasp(place);

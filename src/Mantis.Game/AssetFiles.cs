@@ -242,6 +242,8 @@ public interface IAssetDownloads
     /// <summary>A downloaded file by its name in the index, or null when its group is not there.</summary>
     byte[]? Read(string file);
     void Release(string group);
+    /// <summary>Put a group's files into the browser's cache when nothing else is downloading, without keeping them in memory.</summary>
+    void Ahead(string group) { }
 }
 
 /// <summary>A texture that shows its preview until the host adds the sharper levels in one encoding.</summary>
@@ -304,6 +306,7 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
     {
         if (group != AssetGroups.Core) downloads.Release(group);
     }
+    public override void Ahead(string group) => downloads.Ahead(group);
 
     private void Add(TextureDetail detail)
     {
