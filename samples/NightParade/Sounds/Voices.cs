@@ -32,6 +32,7 @@ internal static class Voices
         if (w.Asides.Voice(text) is { } tree) return tree;
         if (Tale.Seat.Voice(w, text) is { } fisher) return fisher;
         if (Tale.Evening.Voice(w, text) is { } bather) return bather;
+        if (Tale.Remains.Voice(w, text) is { } widow) return widow;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
         if (Great.Fireside.Voice(w) is { } thought) return thought;
         // The first words of the game come through the wall of the litter, from the one who carries its front corner.
