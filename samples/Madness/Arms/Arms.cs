@@ -229,5 +229,5 @@ internal sealed class Arms
     /// <summary>What somebody who can fight would press now, or null while there is nobody to fight.</summary>
     public PlayerCommand? Guide(World world) => Fencer.Guide(world);
     /// <summary>Where the weapon and both hands are, in the space of the eyes. Null without a weapon.</summary>
-    public Hold? Hold => Now == null ? null : new(this);
+    public Hold? Hold => Now == null ? null : field ??= new(this);
 }
