@@ -25,8 +25,8 @@ internal static class Script
         new("night:haul", 16, Lines04.Heavy), new("night:haul", 34, Lines04.Moved), new("night:walls", 14, Lines04.Looking), new("night:storm", 4, Lines04.Fewer),
         new("graves:traces", 30, Lines06.Prints), new("pass:climb", 38, Lines07.Windows), new("pass:gap", 16, Lines07.Weight), new("pass:city", 30, Lines07.River),
         new("city:down", 16, Lines08.Steps), new("city:alleys", 12, Lines08.Below), new("city:arch", 2, Lines08.Two),
-        new("walls:rebellion", 4, Lines09.Graves), new("walls:map", 2, Lines09.Shunned), new("petrol:smell", 12, Lines10.Tracks), new("petrol:room", 8, Lines10.Tin),
-        new("birds:vault", 9, Lines12.Birds), new("chase:run", 7, Lines13.Hurt), new("last:engine", 14, Lines14.Hurry),
+        new("walls:rebellion", 4, Lines09.Graves), new("walls:map", 2, Lines09.Shunned), new("petrol:room", 8, Lines10.Tin),
+        new("chase:run", 7, Lines13.Hurt), new("last:engine", 14, Lines14.Hurry),
     ];
 
     private static Line One(string id, string who, string text) => Line.Of("bark." + id, (who, text));

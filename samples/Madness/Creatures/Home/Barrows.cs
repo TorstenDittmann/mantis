@@ -5,11 +5,11 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>Six graves of snow behind the camp. Who did not wake stands upright in them, under a mound with five points and dots in groups of five.</summary>
-internal sealed class Mounds : Place
+internal sealed class Barrows : Place
 {
     /// <summary>How far each is heaped up, from 0 to 1, and whether the star is drawn on it.</summary>
     public float[] High { get; } = new float[6]; public float[] Star { get; } = new float[6];
-    public static Mounds Of(World world) => (Mounds)world.Level.Places.First(p => p is Mounds);
+    public static Barrows Of(World world) => (Barrows)world.Level.Places.First(p => p is Barrows);
     private Mesh? _bare, _drawn; private Vector3[] _at = [];
     public override void Lay(World world, Level level) => _at = [.. Enumerable.Range(0, 6).Select(i => level.On(Plan.Grave(i).X, Plan.Grave(i).Z))];
     public Vector3 At(int i) => _at[i];

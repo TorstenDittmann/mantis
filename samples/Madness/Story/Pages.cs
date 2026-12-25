@@ -24,7 +24,7 @@ internal sealed class Pages
     public void Prepare(string name) { if (!_sheets.ContainsKey(name)) { var parts = name.Split(':', '#'); int chapter = parts.Length > 1 && int.TryParse(parts[1], out int n) ? n : 0; Begin(name, sheet => Make(sheet, parts[0], chapter)); } }
     private void Begin(string name, Action<Sheet> write)
     {
-        _order.Enqueue(name); while (_order.Count > 14) _sheets.Remove(_order.Dequeue());
+        _order.Enqueue(name); while (_order.Count > (OperatingSystem.IsBrowser() ? 8 : 14)) _sheets.Remove(_order.Dequeue());
         Sheet Do() { var sheet = new Sheet(); write(sheet); return sheet.Finish(); } _sheets[name] = OperatingSystem.IsBrowser() ? Task.FromResult(Do()) : Task.Run(Do);
     }
     private readonly Queue<string> _order = new();

@@ -16,5 +16,9 @@ internal static class LinesFly
         Right = Of("c07.right", ("danforth", "[shouting] Right! The caves on the right!")) with { Loud = true },
         Early = Of("c07.early", ("danforth", "[shouting] Now! It's coming now!"), ("dyer", "It isn't. Listen to the rock.")) with { Loud = true },
         Plates = Of("c07.plates", ("danforth", "The camera's on its strap. Nobody will believe us without plates."), ("danforth", "Lower. Hold her level, and take them when they fill the glass.")),
-        Land = Of("c07.land", ("danforth", "There. Above the last roofs. Flat as a table."), ("danforth", "[lightly] After you, Professor."));
+        Land = Of("c07.land", ("danforth", "There. Above the last roofs. Flat as a table."), ("danforth", "[lightly] After you, Professor.")),
+        Edge = Of("c07.edge", ("danforth", "The snow pours over it. Don't go in under that."), ("danforth", "And keep off the ribs. Where it's smooth.")),
+        Down = Of("c07.down", ("dyer", "[breathing out] Switch her off.")),
+        Nothing = Of("c07.nothing", ("danforth", "[very low] Listen."), ("dyer", "There's nothing."), ("danforth", "No.")),
+        Ski = Of("c14.ski", ("dyer", "The left ski is bent. She will pull."));
 }
