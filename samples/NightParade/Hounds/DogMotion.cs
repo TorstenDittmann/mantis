@@ -88,6 +88,10 @@ internal struct DogPose
             case "leap": p.Heart = .02f; p.Rise = .16f; p.Neck = .30f; p.Nose = .10f; p.Jaw = .62f; p.Ears = 1; p.Tail = .45f; p.Bristle = 1; p.Wag = 0; break;
             // Teeth in a leg: it hangs back with all its weight and jerks.
             case "hang": { float jerk = Sin(t * 11) * Smooth(-.2f, .6f, Sin(t * 2.4f)); p.Heart = -.10f - .015f * jerk; p.Lean = -.07f + .025f * jerk; p.Rise = .10f; p.Loin = .16f; p.Fore = .12f; p.Hind = .09f; p.Neck = .52f; p.Nose = .20f; p.Look = .28f * jerk; p.Tilt = .3f * jerk; p.Jaw = .20f; p.Ears = 1; p.Tail = .55f; p.Bristle = 1; p.Apart = .03f; p.Wag = 0; break; }
+            // Thrown off: nothing under the feet, and half on its side. Then it lies there for a breath and gathers its legs.
+            case "thrown": { float over = Smooth(0, .22f, t); p.Hang = .85f * over; p.Roll = .40f * over; p.Bend = -.35f * over; p.Loin = .22f; p.Neck = .35f; p.Nose = .30f; p.Jaw = .34f; p.Ears = 1; p.Tail = .25f; p.Wag = 0; p.Bristle = 1; break; }
+            case "drops": { float over = Smooth(0, .3f, t); p.Hang = .45f * over; p.Fore = .10f; p.Rise = .10f - .22f * over; p.Loin = .16f; p.Neck = .45f; p.Nose = -.30f; p.Ears = .8f; p.Tail = .9f; p.Wag = 0; break; }
+            case "lands": { float up = Smooth(.02f, .30f, t); float low = 1 - up; p.Heart = -.25f * low; p.Fore = .14f * low; p.ForeFlat = low; p.Hind = .17f * low; p.HindFlat = low; p.Rise = -.06f; p.Neck = .30f; p.Nose = -.05f; p.Apart = .05f; p.Jaw = .12f; p.Ears = .9f; p.Tail = .3f; p.Wag = 0; p.Bristle = 1; break; }
             case "hurt": p.Heart = -.035f; p.Rise = -.05f; p.Loin = .08f; p.Rump = .18f; p.Neck = .42f; p.Nose = -.12f; p.Lift = .85f; p.Ears = .7f; p.Tail = .12f; p.Wag = 0; p.Pant = .5f; break;
             case "lick": p.Heart = -.03f; p.Rise = -.12f; p.Neck = -.30f; p.Nose = -1.15f + .10f * Sin(beat * 9); p.Look = .20f; p.Lift = 1; p.Jaw = .10f + .08f * Sin(beat * 9); p.Ears = .5f; p.Tail = .5f; p.Wag = 0; break;
             case "shake": { float on = Smooth(0, .25f, t) * (1 - Smooth(1.1f, 1.5f, t)); p.Spin = on; p.Heart = -.03f * on; p.Neck = .55f; p.Shut = on; p.Ears = .4f; p.Apart = .03f * on; p.Tail = .8f; p.Bristle = .5f * on; break; }
@@ -176,7 +180,7 @@ internal sealed class DogMotion(int seed = 0)
         // Weight: it leans into a start, sits back into a stop and lies into a turn.
         want.Lean += _pull * .0035f; want.Heart -= Abs(_pull) * .0022f; want.Rise -= _pull * .008f;
 
-        float stiff = act is "bark" or "leap" or "hang" or "point" ? 22 : act is "track" or "growl" or "lost" ? 13 : rests ? 7 : act == "sleep" ? 4 : 11; if (_go > .4f && run > .3f) stiff = Max(stiff, 24);
+        float stiff = act is "bark" or "leap" or "hang" or "thrown" or "drops" or "lands" or "point" ? 22 : act is "track" or "growl" or "lost" ? 13 : rests ? 7 : act == "sleep" ? 4 : 11; if (_go > .4f && run > .3f) stiff = Max(stiff, 24);
         if (jumped) { _now = want; _rate = default; _look = peer; _started = true; } else DogPose.Follow(ref _now, ref _rate, want, stiff);
 
         // ---- Paws
@@ -187,6 +191,8 @@ internal sealed class DogMotion(int seed = 0)
             Vector3 Home(Vector3 feet, float yaw) { var f = new Vector3(Sin(yaw), 0, -Cos(yaw)); var r = new Vector3(-f.Z, 0, f.X); var j = Joints[l / 2][3]; return feet + r * (side * (j.X * narrow + _now.Apart)) + f * (-j.Z + (fore ? _now.Fore : _now.Hind)); }
             var home = floor(Home(it.Feet, it.Yaw)); if (Abs(home.Y - it.Feet.Y) > .45f) home.Y = it.Feet.Y;
             if (jumped) { paw = new() { Down = home, At = home }; continue; }
+            // In the air the paws go where the body goes. On the ground they stay where they stepped.
+            if (act is "thrown" or "drops" or "taken") { paw.Down += moved; paw.From += moved; paw.At += moved; }
             float when = (_phase + walk * Walks[l] + trot * Trots[l] + run * Leaps[l]) % 1, off = new Vector2(paw.Down.X - home.X, paw.Down.Z - home.Z).Length();
             bool gait = pace > .25f && _go > .12f;
             if (!paw.Air)

@@ -44,6 +44,9 @@ internal static class Voices
         // It calls from where the water splashes, and it is not there.
         if (text.Contains("calls the girl's voice") && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault()?.Calls is { } false_) return false_ + new Vector3(0, .3f, 0);
         if (Hounds.Coldfire.Of(w).Says(text)) return Head(Hounds.Coldfire.Her, true);
+        // Two small ones by day: he who counts behind you, at the height of your shoulder, and he who is no longer higher than your ankle.
+        if (text.Contains("behind you. “Two hundred") || text.Contains("“Eight bowls. I have")) return w.Beans.Feet + new Vector3(0, 1.05f, 0);
+        if (text.Contains("beside your foot")) return w.Mikoshi.Feet + new Vector3(0, .25f, 0);
         // The woman with the lantern on the pass, who walks ahead. She does not raise her voice, and yet it is always as if she stood five steps away.
         if (Hounds.Kuzuha.Of(w) is var ahead && ahead.Says(text)) { var to = Head(ahead.Feet) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(to, MathF.Min(1, 4.5f / MathF.Max(1, Length(to)))); }
         // The bearer who hides says it out of the cedar.
