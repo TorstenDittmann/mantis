@@ -1,0 +1,191 @@
+using System.Numerics;
+using static Forms;
+using static System.MathF;
+
+enum Cut { Nape, Bun, Fold, High, Short }
+
+/// <summary>What makes one face another: bone first, then flesh, then years, then skin. All the makers of this folder ask Who.Is.</summary>
+sealed record Who
+{
+    /// <summary>The person that is being made now.</summary>
+    public static Who Is = Oyuki;
+
+    public string Name { get; init; } = "";
+    public int Seed { get; init; } = 7;
+    /// <summary>Bone: places in millimetres, how far around them it is felt, and where they move to. Both halves move alike.</summary>
+    public (Vector3 At, float Round, Vector3 Move)[] Bone { get; init; } = [];
+    /// <summary>How wide the nose is, how much its bridge stands out in millimetres, how thick its tip is, and how far the tip is lifted.</summary>
+    public float NoseWide { get; init; } = 1; public float Bridge { get; init; } public float Tip { get; init; } = 1; public float Lift { get; init; }
+    /// <summary>How far the eyes are open above and below, how much the roll of the lid hangs, and how much the outer corner is raised in millimetres.</summary>
+    public float Open { get; init; } = 1; public float Under { get; init; } = 1; public float Hood { get; init; } = 1; public float Slant { get; init; }
+    /// <summary>How full the two lips are.</summary>
+    public float UpperLip { get; init; } = 1; public float LowerLip { get; init; } = 1;
+    /// <summary>How wide the mouth is, and how far its corners are raised in millimetres.</summary>
+    public float MouthWide { get; init; } = 1; public float Corner { get; init; }
+    /// <summary>How far the lips stand open in millimetres, how much a sleepless night shows round the eyes and on the lips, and how far the two halves of the face differ in millimetres.</summary>
+    public float Parted { get; init; } public float Tired { get; init; } public float Uneven { get; init; } = 1;
+    /// <summary>No face is the same left and right: one corner of the mouth, one brow, the tip of the nose and the chin go their own way. The eyes stay where the balls are.</summary>
+    public Vector3 Askew(Vector3 p)
+    {
+        var m = p * 1000; Vector3 to = default; int k = 0; float s = Seed % 2 == 0 ? 1 : -1; void Go(float x, float y, float z, float round, Vector3 v) => to += v * (.6f + .8f * (Seed * 31 % (7 + k++) / 6f)) * Exp(-Vector3.DistanceSquared(m, new(x, y, z)) / (round * round));
+        Go(s * 22, -67, 2, 11, new(0, 1.1f, 0)); Go(-s * 24, -66, 1, 10, new(0, -.5f, .4f)); Go(s * 30, 24, 4, 17, new(0, 1.5f, 0)); Go(0, -36, 14, 12, new(s * 1.1f, 0, 0)); Go(0, -100, 2, 30, new(-s * 1.6f, 0, 0)); Go(-s * 48, -50, -20, 20, new(-s * 1.4f, 0, .8f));
+        float near = Min(Vector2.Distance(new(m.X, m.Y), new(30.5f, 0)), Vector2.Distance(new(m.X, m.Y), new(-30.5f, 0))); return to * Uneven * Smooth(15, 26, near) * Smooth(-135, -110, m.Y) / 1000;
+    }
+    /// <summary>How deep the folds of the flesh are, how deep the lines of the skin, and how strongly the cords of the neck show.</summary>
+    public float Folds { get; init; } = 1; public float Lines { get; init; } = 1; public float Cords { get; init; } = 1;
+    /// <summary>How thick the neck is, and how far the knot of the throat stands out in millimetres.</summary>
+    public float Neck { get; init; } = 1; public float Throat { get; init; }
+    public float Ears { get; init; } = 1;
+    /// <summary>The colour of the skin, how much blood is in cheeks and nose, how many spots the sun has made, how rough it is, and a shadow of beard.</summary>
+    public Vector3 Tone { get; init; } = new(.540f, .345f, .235f); public Vector3 Blood { get; init; } = new(.500f, .205f, .135f); public float Flush { get; init; } = 1; public float Spots { get; init; } = 1; public float Rough { get; init; } = 1; public float Beard { get; init; }
+    public Vector3 Lips { get; init; } = new(.385f, .168f, .135f);
+
+    /// <summary>How the hair is worn: tied at the nape, wound into a knot at the back, folded forward over a shaved crown as men wear it, tied up high, or cut short.</summary>
+    public Cut Hair { get; init; } = Cut.Nape;
+    /// <summary>How far the hairline is moved up in millimetres, how many hairs there are, how much stands off, and how thick one is.</summary>
+    public float Brow { get; init; } public int Hairs { get; init; } = 11000; public float Loose { get; init; } = 1; public float Thick { get; init; } = 1;
+    /// <summary>How many hairs the brows have, and how strong they are.</summary>
+    public int Brows { get; init; } = 420; public float BrowThick { get; init; } = 1;
+
+    /// <summary>A measured place, moved to where this person has it.</summary>
+    public Vector3 Moved(Vector3 p)
+    {
+        var to = p; foreach (var (at, round, move) in Bone) { var q = p with { X = Abs(p.X) }; float k = Exp(-Vector3.DistanceSquared(q, at) / (round * round)); to += move with { X = move.X * Smooth(0, 14, Abs(p.X)) * (p.X < 0 ? -1 : 1) } * k; } return to;
+    }
+
+    /// <summary>The first bride. She is the measure, so nothing is moved.</summary>
+    public static Who Oyuki => new() { Name = "oyuki", Corner = -1.2f };
+
+    /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
+    public static Who Chiyo => new()
+    {
+        Name = "chiyo", Seed = 17, Hair = Cut.Nape, Brow = 3, Loose = 1.6f, Brows = 620, BrowThick = 1.15f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 4.5f, -.5f)), (new(30, -98, -22), 24, new(-1.5f, 4, 1)), (new(48, -82, -50), 24, new(-1.5f, 3, 0)), // a short chin and a small jaw
+            (new(42, -46, -8), 20, new(1, -1, 2)), (new(28, -52, 3), 14, new(0, 0, 2.2f)), (new(48, -64, -26), 18, new(2, 0, 1.4f)), (new(55, -20, -26), 18, new(-1, 0, 0)), // full cheeks over softer bones
+            (new(0, 42, 6), 34, new(0, 0, 1.2f)), (new(44, 47, -14), 26, new(2.4f, 0, 3)), (new(58, 25, -36), 18, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -1.8f)) // a round brow without ridges
+        ],
+        NoseWide = .90f, Bridge = .5f, Tip = .86f, Lift = .5f, Open = .98f, Under = .94f, Hood = 1.15f, Slant = .9f, MouthWide = .93f, Corner = -.5f, UpperLip = 1.08f, LowerLip = 1.14f, Tired = .55f, Uneven = 1.3f, Folds = .08f, Lines = 0, Cords = .3f, Neck = 1.08f, Ears = .92f,
+        Tone = new(.590f, .390f, .275f), Blood = new(.600f, .270f, .200f), Flush = .75f, Spots = .06f, Rough = .55f, Lips = new(.500f, .205f, .170f)
+    };
+
+    /// <summary>The headman, 51. A long, soft face that has eaten well, heavy lids from the account book, and the same straight brow as his daughter.</summary>
+    public static Who Tadasuke => new()
+    {
+        Name = "tadasuke", Seed = 51, Hair = Cut.Fold, Hairs = 9000, Brow = 6, Loose = .3f, Brows = 760, BrowThick = 1.5f,
+        Bone =
+        [
+            (new(0, -104, 4), 30, new(0, -4, 1)), (new(32, -98, -20), 26, new(5.5f, -2, 2)), (new(48, -82, -50), 28, new(6.5f, -2, 1)), (new(45, -62, -26), 22, new(4.5f, 0, 2.5f)), // a long heavy jaw
+            (new(0, 30, 7), 18, new(0, 0, 2.6f)), (new(26, 24, 4), 13, new(0, 0, 3.2f)), (new(50, 24, -14), 14, new(1.5f, 0, 2.4f)), (new(0, 62, -2), 28, new(0, 0, -1.4f)), // ridges over the eyes, a brow that runs back
+            (new(19, -108, -45), 28, new(3, -4, 2)), (new(0, -109, -30), 28, new(0, -3, 1)) // flesh below the chin
+        ],
+        NoseWide = 1.10f, Bridge = 2.0f, Tip = 1.10f, Lift = -1.0f, Open = .74f, Under = 1.0f, Hood = 1.25f, Slant = -.6f, MouthWide = 1.05f, Corner = -.2f, UpperLip = .82f, LowerLip = .95f, Folds = .72f, Lines = .62f, Cords = .30f, Neck = 1.20f, Throat = 1.6f, Ears = 1.10f,
+        Tone = new(.555f, .350f, .235f), Blood = new(.520f, .200f, .135f), Flush = 1.15f, Spots = .45f, Beard = .55f, Lips = new(.400f, .180f, .145f)
+    };
+
+    /// <summary>The smith, 60, with one good eye. Hard bones, a broken nose, skin that has looked into the fire for forty years.</summary>
+    public static Who Genzo => new()
+    {
+        Name = "genzo", Seed = 60, Hair = Cut.Fold, Hairs = 7000, Brow = 10, Loose = 2.2f, Brows = 820, BrowThick = 1.7f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, -2, 4.5f)), (new(32, -98, -20), 22, new(8, -1, 4)), (new(48, -82, -50), 24, new(9, -2, 0)), (new(45, -52, -18), 16, new(-2.5f, 0, -3.5f)), // a square jaw below hollow cheeks
+            (new(0, 30, 7), 16, new(0, 0, 4.2f)), (new(26, 24, 4), 13, new(0, -1.5f, 5.4f)), (new(50, 24, -14), 14, new(3, 0, 4)), (new(54, -20, -24), 16, new(4, 0, 2.5f)), (new(0, 66, -5), 26, new(0, 0, -4)), (new(60, 40, -50), 20, new(-3, 0, 0))
+        ],
+        NoseWide = 1.24f, Bridge = 1.4f, Tip = 1.22f, Lift = -1.8f, Open = .70f, Under = .82f, Hood = 1.5f, Slant = -.9f, MouthWide = 1.10f, Corner = -2.6f, Uneven = 1.8f, UpperLip = .66f, LowerLip = .85f, Folds = 1.25f, Lines = 1.15f, Cords = 1.2f, Neck = 1.30f, Throat = 2.6f, Ears = 1.16f,
+        Tone = new(.430f, .245f, .150f), Blood = new(.420f, .150f, .095f), Flush = 1.5f, Spots = 1.25f, Rough = 1.35f, Beard = .95f, Lips = new(.330f, .150f, .115f)
+    };
+
+    /// <summary>She keeps the teahouse and hears everything, 44. Broad, quick, a mouth made for laughing.</summary>
+    public static Who Otama => new()
+    {
+        Name = "otama", Seed = 44, Hair = Cut.Bun, Loose = 1.2f, Brow = 2, Brows = 460, BrowThick = 1.1f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, 2, 0)), (new(32, -98, -20), 24, new(4, 0, 2.5f)), (new(48, -82, -50), 26, new(5.5f, -2, 2)), (new(45, -48, -16), 20, new(5, -1, 4.5f)), (new(55, -20, -26), 18, new(3.5f, 1, 2)), // a wide face, round everywhere
+            (new(0, 42, 6), 30, new(0, 0, 1.4f)), (new(19, -108, -45), 24, new(3, -4, 3)), (new(0, -109, -30), 20, new(0, -4, 2))
+        ],
+        NoseWide = 1.12f, Bridge = -.8f, Tip = 1.12f, Lift = .8f, Open = .95f, Under = .85f, Hood = .8f, Slant = .5f, MouthWide = 1.10f, Corner = 1.5f, Parted = .5f, Tired = .3f, UpperLip = 1.05f, LowerLip = 1.12f, Folds = .42f, Lines = .40f, Cords = .25f, Neck = 1.10f, Ears = 1,
+        Tone = new(.580f, .372f, .255f), Blood = new(.560f, .205f, .145f), Flush = 1.5f, Spots = .35f, Rough = .8f, Lips = new(.460f, .175f, .140f)
+    };
+
+    /// <summary>The comb maker, 67, who was Oyuki's friend. She has shrunk, her mouth has fallen in, and her eyes have nearly closed from laughing and from small work.</summary>
+    public static Who Suma => new()
+    {
+        Name = "suma", Seed = 67, Hair = Cut.Bun, Hairs = 7000, Brow = 9, Loose = 1.8f, Thick = .85f, Brows = 200, BrowThick = .8f,
+        Bone =
+        [
+            (new(0, -104, 6), 20, new(0, 5, 6)), (new(0, -84, 6), 12, new(0, 2, -1)), (new(0, -66, 9), 13, new(0, 1.5f, -4.5f)), (new(22, -66, 5), 12, new(0, 1, -3.5f)), // the chin comes up to a mouth without teeth
+            (new(48, -82, -50), 24, new(-2, 4, 0)), (new(45, -52, -18), 16, new(-3.5f, 0, -4.5f)), (new(54, -18, -22), 15, new(3, 0, 3)), (new(57, 27, -36), 20, new(-3, 0, -1)), (new(0, 50, 2), 30, new(0, 0, 1.5f))
+        ],
+        NoseWide = 1.06f, Bridge = -.4f, Tip = 1.10f, Lift = -2.4f, Open = .52f, Under = .70f, Hood = 1.6f, Slant = -1.4f, MouthWide = .92f, Corner = 1.6f, UpperLip = .55f, LowerLip = .62f, Folds = 1.45f, Lines = 1.6f, Cords = 1.35f, Neck = .92f, Ears = 1.14f,
+        Tone = new(.500f, .312f, .205f), Blood = new(.470f, .190f, .125f), Flush = .9f, Spots = 1.6f, Rough = 1.1f, Lips = new(.340f, .165f, .130f)
+    };
+
+    /// <summary>One of the four bearers, 33. A strong young man who has not slept.</summary>
+    public static Who Jinbei => new()
+    {
+        Name = "jinbei", Seed = 33, Hair = Cut.High, Brow = 4, Loose = 2.4f, Brows = 760, BrowThick = 1.5f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, -1, 2.5f)), (new(32, -98, -20), 22, new(5, 0, 2)), (new(48, -82, -50), 24, new(6, 0, 0)), (new(45, -52, -18), 16, new(-.8f, 0, -1.5f)), (new(26, 24, 4), 13, new(0, 0, 2.6f)), (new(50, 24, -14), 14, new(1.5f, 0, 2)), (new(55, -20, -26), 16, new(2.5f, 0, 1)), (new(0, 60, -2), 26, new(0, -3, 0))
+        ],
+        NoseWide = 1.18f, Bridge = .4f, Tip = 1.12f, Lift = .5f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.9f, Parted = .8f, Tired = .7f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
+        Tone = new(.470f, .278f, .175f), Blood = new(.460f, .170f, .110f), Flush = 1.2f, Spots = .35f, Rough = 1.1f, Beard = .75f, Lips = new(.400f, .180f, .145f)
+    };
+
+    /// <summary>He follows the dog, 9. Large eyes, a small chin, ears that he has not grown into.</summary>
+    public static Who Kichi => new()
+    {
+        Name = "kichi", Seed = 9, Hair = Cut.Short, Hairs = 10000, Brow = -4, Brows = 480, BrowThick = 1.0f,
+        Bone =
+        [
+            (new(0, -104, 4), 30, new(0, 14, -3)), (new(30, -98, -22), 26, new(-4, 13, 0)), (new(48, -82, -50), 28, new(-6, 9, 2)), (new(45, -52, -18), 20, new(2, 3, 4)), (new(55, -20, -26), 18, new(-3.5f, 0, -1)), // a child's face is all brow
+            (new(0, 45, 6), 36, new(0, 0, 2.5f)), (new(44, 50, -14), 28, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -2.4f)), (new(0, -30, 6), 12, new(0, 2, -1))
+        ],
+        NoseWide = .92f, Bridge = -1.0f, Tip = .88f, Lift = 2.0f, Open = 1.18f, Under = 1.06f, Hood = .75f, Slant = .4f, MouthWide = .84f, Corner = .8f, Parted = .6f, UpperLip = 1.12f, LowerLip = 1.08f, Folds = .03f, Lines = 0, Cords = 0, Neck = .82f, Ears = 1.10f,
+        Tone = new(.540f, .335f, .222f), Blood = new(.580f, .220f, .155f), Flush = 1.5f, Spots = .12f, Rough = .35f, Lips = new(.500f, .210f, .170f)
+    };
+
+    /// <summary>He drives the ox, 48. Weather, salt fish and a neck like a post.</summary>
+    public static Who Gonta => new()
+    {
+        Name = "gonta", Seed = 48, Hair = Cut.Fold, Hairs = 8000, Brow = 4, Loose = 1.8f, Brows = 700, BrowThick = 1.4f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 1, 3)), (new(32, -98, -20), 26, new(9, 1, 4)), (new(48, -82, -50), 28, new(10, 0, 2)), (new(45, -52, -18), 22, new(6, -2, 5)), (new(55, -20, -26), 18, new(4.5f, 0, 3)), // as broad as it is long
+            (new(0, 45, 6), 34, new(0, -4, 0)), (new(26, 24, 4), 13, new(0, -1, 3.4f)), (new(0, -109, -30), 24, new(0, -7, 4)), (new(19, -108, -45), 28, new(6, -7, 4)), (new(0, -12, 3), 12, new(0, 0, -1.5f))
+        ],
+        NoseWide = 1.32f, Bridge = -1.2f, Tip = 1.30f, Lift = 1.0f, Open = .72f, Under = .80f, Hood = 1.35f, Slant = .3f, MouthWide = 1.16f, Corner = .6f, UpperLip = .92f, LowerLip = 1.18f, Folds = .68f, Lines = .75f, Cords = .5f, Neck = 1.38f, Throat = 1.4f, Ears = 1.05f, Uneven = 1.4f,
+        Tone = new(.440f, .250f, .155f), Blood = new(.500f, .160f, .105f), Flush = 1.9f, Spots = .9f, Rough = 1.2f, Beard = .8f, Lips = new(.360f, .160f, .125f)
+    };
+
+    /// <summary>She dyes the cloth of the town, 56. Narrow, upright, and nobody owes her anything.</summary>
+    public static Who Sada => new()
+    {
+        Name = "sada", Seed = 56, Hair = Cut.Bun, Hairs = 9000, Brow = 6, Loose = .7f, Brows = 300, BrowThick = .9f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, -6, 3)), (new(32, -98, -20), 22, new(-4, -3, 0)), (new(48, -82, -50), 26, new(-5, -1, 0)), (new(45, -52, -18), 18, new(-4.5f, 0, -4)), (new(55, -20, -26), 14, new(.5f, 2, 1.5f)), // long, thin, high in the cheekbones
+            (new(57, 27, -36), 20, new(-3.5f, 0, -1)), (new(0, 30, 7), 14, new(0, 0, 1.6f))
+        ],
+        NoseWide = .88f, Bridge = 3.0f, Tip = .92f, Lift = -2.2f, Open = .82f, Under = .85f, Hood = 1.1f, Slant = 1.4f, MouthWide = .94f, Corner = -1.6f, UpperLip = .62f, LowerLip = .78f, Folds = .85f, Lines = .95f, Cords = .95f, Neck = .94f, Ears = 1.05f,
+        Tone = new(.520f, .335f, .235f), Blood = new(.440f, .185f, .130f), Flush = .5f, Spots = .8f, Rough = .8f, Lips = new(.360f, .165f, .135f)
+    };
+
+    /// <summary>A farmer's wife, 31. Sun on the nose, a gap in her sleep, and a soft chin.</summary>
+    public static Who Wife => new()
+    {
+        Name = "wife", Seed = 31, Hair = Cut.Nape, Hairs = 11000, Brow = 1, Loose = 2.0f, Brows = 560, BrowThick = 1.2f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 5, -4)), (new(32, -98, -20), 24, new(2, 4, -1)), (new(45, -48, -16), 20, new(3, -1, 3)), (new(55, -20, -26), 18, new(3, 0, 2.5f)), (new(0, 45, 6), 34, new(0, -2, 1)), (new(0, -57, 12), 16, new(0, 0, 2.2f)), (new(0, -109, -30), 22, new(0, -3, 0))
+        ],
+        NoseWide = 1.08f, Bridge = -1.4f, Tip = 1.04f, Lift = 1.4f, Open = .92f, Under = .95f, Hood = .95f, Slant = -.3f, MouthWide = 1.0f, Corner = .5f, Parted = .5f, Tired = .35f, UpperLip = 1.18f, LowerLip = 1.10f, Folds = .16f, Lines = .15f, Cords = .3f, Neck = 1.05f, Ears = .98f,
+        Tone = new(.490f, .295f, .190f), Blood = new(.540f, .195f, .135f), Flush = 1.8f, Spots = .55f, Rough = .8f, Lips = new(.440f, .185f, .150f)
+    };
+
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, _ => Oyuki };
+}

@@ -1,0 +1,55 @@
+// Single hairs. Red is a number for the hair, and along runs from the root to the tip. She has gone grey one hair at a time.
+#ifdef MATERIAL_LOCK
+float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+#endif
+void surface(inout Surface s, SurfaceInput i) {
+    float one = i.color.r, along = i.uv.y;
+#ifdef MATERIAL_LOCK
+    // The cap below the locks: dark, dull, and closed.
+    if (i.color.b > .5) {
+        s.baseColor = tone.rgb * .55;
+        s.roughness = .95;
+        s.occlusion = .35;
+        s.specular = 0.;
+        return;
+    }
+    // A lock of many hairs. They cross a little on their way, and each has a round side to the light.
+    const float Hairs = 26.;
+    float lock_ = one * 311., x = i.uv.x + .035 * sin(along * 9. + lock_) * along + .012 * sin(along * 31. + lock_ * 3.);
+    float cell = floor(x * Hairs), mine = hash1(cell + lock_), at = fract(x * Hairs) * 2. - 1.;
+    // The edge is ragged, the end thins out, and at the root the first hairs come one by one.
+    float edge = min(i.uv.x, 1. - i.uv.x) * 2.;
+    float full = smoothstep(.0, .55, edge + .25 * (mine - .5)) * smoothstep(1.02, .86, along + .12 * mine) * smoothstep(-.01, .035, along - .03 * mine);
+    // Across a room a hair is thinner than a dot of the picture, so there a lock is one calm piece.
+    float fine = 1. - smoothstep(.22, .75, length(vec2(dFdx(x), dFdy(x))) * Hairs);
+    if (mix(.40, mine * .92 + .06 * abs(at), fine) > full) discard;
+    one = mix(fract(one * 5.3), fract(mine * 7.31 + one), fine);
+    vec3 a = dFdx(i.position), b = dFdy(i.position);
+    vec2 c0 = dFdx(i.uv), d0 = dFdy(i.uv);
+    vec3 across = cross(b, i.normal) * c0.x + cross(i.normal, a) * d0.x;
+    float wide = 1. - smoothstep(.25, .9, length(vec2(c0.x, d0.x)) * Hairs);
+    vec3 n = dot(i.normal, cameraPosition() - i.position) < 0. ? -i.normal : i.normal;
+    float hand = dot(a, cross(b, i.normal)) < 0. ? -1. : 1.;
+    s.normal = normalize(n + hand * normalize(across + 1e-12) * (at * .55 * wide * fine + .25 * fine * (hash1(cell * 1.7 + lock_) - .5)));
+#endif
+    vec3 c = tone.rgb * mix(.55, 1.6, fract(one * 7.7));
+    // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
+    float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
+    old *= mix(1., .45, smoothstep(.1, .8, along) * step(.5, fract(one * 13.1)));
+    c = mix(c, grey.rgb * mix(.7, 1.25, fract(one * 31.1)), old);
+    s.baseColor = c;
+    s.roughness = tone.w + .1 * old;
+#ifdef MATERIAL_LOCK
+    // Between the hairs it is dark.
+    s.baseColor *= mix(.75, 1. - .45 * at * at, wide);
+    s.baseColor *= mix(.62, 1., fine);
+    s.occlusion = mix(.6, mix(.55, 1., mine), fine);
+    // The edge of a lock lies under its neighbour, and no sky shines there.
+    float rim = smoothstep(.45, .95, abs(i.uv.x * 2. - 1.));
+    s.occlusion *= 1. - .8 * rim;
+    s.baseColor *= 1. - .6 * rim;
+    // Many hairs at many angles leave little of the white that one hair would throw back.
+    s.specular = mix(.10, .45, fine) * (1. - rim);
+    s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
+#endif
+}
