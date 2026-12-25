@@ -22,7 +22,7 @@ internal sealed class Upstairs : Hunt
     private static bool Late(ProjectGame w) => w.Hour is > 18.4f or < 4;
     public override bool Ready(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && Late(w) && Far(w.Hunter.Feet, Loft.Foot) < 42;
 
-    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
+    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Dog.Leave(); w.Dog.Naps = false; w.Facts.Remove("room.door"); if (w.Hunter.Seated) Up(w); }
@@ -48,7 +48,7 @@ internal sealed class Upstairs : Hunt
     private static IEnumerable<Func<bool>> Stair(ProjectGame w)
     {
         // It is there before you, as if it had lived here.
-        int t = 0; w.Dog.Visit(Loft.Foot, Loft.Landing);
+        int t = 0; w.Facts.Remove("room.door"); w.Dog.Visit(Loft.Foot, Loft.Landing);
         yield return () => Inside(w) || Far(w.Hunter.Feet, Loft.Foot) < 5; w.Dog.Visit(Loft.Landing, Loft.Doorway);
         yield return () => Inside(w) || w.Dog.Visits || ++t > 400; w.Dog.Visit(Loft.Home.On(-.95f, 0, -.95f), Loft.Bowl);
         yield return () => Inside(w);
@@ -70,7 +70,7 @@ internal sealed class Upstairs : Hunt
 
     private static IEnumerable<Func<bool>> Sleep(ProjectGame w)
     {
-        var n = Of(w); n.Lies = true; Down(w); w.Facts["room.door"] = "shut"; w.Dog.Naps = true; w.Dog.Visit(Loft.Feet, Loft.Window); int t = 0; bool lamp = Loft.Burns(w), up = false;
+        var n = Of(w); n.Lies = true; Down(w); w.Facts["room.door"] = "shut"; w.Dog.Naps = true; w.Dog.Visit(Loft.Feet, Loft.Window); int t = 0; bool lamp = Loft.Burns(w);
         // The hours go by at the window: the stars, and the small lights under them.
         yield return () => ++t > 260;
         yield return () => { w.Hour += .0058f; if (w.Hour >= 24) w.Hour -= 24; return w.Hour is > 2.2f and < 12; };
@@ -106,17 +106,20 @@ internal sealed class Upstairs : Hunt
                 girl.Goal = null; girl.Look = Loft.Window; t = 0; yield return () => ++t > 260; w.Speak("“There are more than yesterday,” she says.", 260); w.Cue("parade-far", Loft.Window, .6f); t = 0; yield return () => ++t > 330;
                 girl.Goal = Mat; t = 0; yield return () => Far(girl.Feet, Mat) < .4f || ++t > 300; girl.Goal = null; girl.Look = Loft.Window; girl.Sits = true; w.Dog.Naps = true; w.Dog.Visit(Mat + Scale(Unit(Loft.West), .7f), Mat);
             }
-            w.Facts["room.door"] = "shut"; w.Cue("door", Loft.Doorway, .5f); n.Lies = false; up = true; yield return () => n.Lies;
+            // The door is not locked. Who does not want to lie down again can go.
+            w.Cue("door", Loft.Doorway, .5f); n.Lies = false; n.Again = true; yield return () => n.Lies; n.Again = false;
             Down(w);
         }
         t = 0; yield return () => ++t > 200; yield return () => { w.Hour += .0058f; return w.Hour is > 5.75f and < 12; };
         // Morning. Whoever slept here has gone, and has folded the blanket very small.
-        n.Girl = null; t = 0; yield return () => ++t > 420; w.Dog.Naps = false; w.Dog.Leave(); w.Facts.Remove("room.door"); w.Facts.Remove("room.lamp"); w.Facts["slept"] = "1"; w.Hunter.Health = 100; Up(w); w.Finish(Verdict.None); _ = up;
+        n.Girl = null; t = 0; yield return () => ++t > 420; w.Dog.Naps = false; w.Dog.Leave(); w.Facts.Remove("room.door"); w.Facts.Remove("room.lamp"); w.Facts["slept"] = "1"; w.Hunter.Health = 100; Up(w); w.Finish(Verdict.None);
     }
 
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); n.Girl?.Tick();
+        // Who walks away from the town in the middle of it has had this night.
+        if (w.Fact("hunt.night") == "night" && Far(w.Hunter.Feet, Loft.Foot) > 60) { w.Finish(Verdict.None); return; }
         // Nobody stays lying who wants to stand up.
         if (w.Hunter.Seated && n.Girl != null && !n.Opened && w.Hunter.Wants) { Up(w); n.Lies = false; }
     }
@@ -141,7 +144,7 @@ internal sealed class Upstairs : Hunt
         if (w.Fact("night.scroll") == "") yield return new("night.scroll", Loft.Nail, "Hang the scroll on the nail", g => { g.Facts["night.scroll"] = "1"; g.Cue("paper", Loft.Nail, .9f); }) { Reach = 2.2f };
         if (w.Fact("night.water") == "") yield return new("night.water", Loft.Bowl + new Vector3(0, .1f, 0), "Water for the dog", g => { g.Facts["night.water"] = "1"; g.Cue("lap", Loft.Bowl, .7f); }) { Reach = 2.4f };
         bool out_ = w.Fact("room.lamp") == "out"; yield return new("night.lamp", Loft.Flame, out_ ? "Light the lamp" : "Blow out the lamp", g => { if (g.Fact("room.lamp") == "out") g.Facts.Remove("room.lamp"); else g.Facts["room.lamp"] = "out"; g.Cue(out_ ? "burn" : "breath", Loft.Flame, .3f); }) { Reach = 2.2f };
-        if (step == "room" || step == "night" && n is { Opened: true, Asked: false, Lies: false } && w.Fact("room.door") == "shut") yield return new("night.bed", Loft.Pillow, "Lie down", g => { var m = Of(g); m.Lies = true; }) { Reach = 2.2f };
+        if (step == "room" || step == "night" && n.Again) yield return new("night.bed", Loft.Pillow, "Lie down", g => { var m = Of(g); m.Lies = true; }) { Reach = 2.2f };
     }
 
     // ---------------------------------------------------------------- the picture
@@ -187,6 +190,6 @@ internal sealed class Upstairs : Hunt
             if (w.Fact("night.water") == "" && skill > .4f) return Use_("night.water", Loft.Bowl); if (w.Fact("night.scroll") == "") return Use_("night.scroll", Loft.Nail); if (n.Pick == 3 && w.Fact("room.lamp") == "") return Use_("night.lamp", Loft.Flame, 1.3f); return Use_("night.bed", Loft.Pillow, .9f);
         }
         if (n.Girl != null && !n.Opened && Far(n.Girl.Feet, Loft.Landing) < .6f && n.Pick != 2) return h.Seated ? new(MoveY: 1) : Use_("night.open", Loft.Doorway + new Vector3(0, 1.0f, 0), 1.2f);
-        return n is { Opened: true, Lies: false } && w.Fact("room.door") == "shut" ? Use_("night.bed", Loft.Pillow, .9f) : default;
+        return n.Again ? Use_("night.bed", Loft.Pillow, .9f) : default;
     }
 }
