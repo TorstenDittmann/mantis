@@ -83,6 +83,27 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, vec3(.150, .098, .055) * (.7 + .6 * mid), mud * .82);
     rough = mix(rough, .92, mud);
 #endif
+#ifdef MATERIAL_ROBE
+    // Everyday clothes. cut.x chooses the pattern: 0 plain, 1 stripes, 2 checks, 3 hemp leaves, 4 small splashes, as they come out when the yarn is tied before dyeing.
+    // cut.y is its size in metres, cut.z how worn the cloth is, and cut.w shows the leaves only as a shine.
+    float worn_ = cut.z, much = 0.;
+    vec2 at_ = uv + .0006 * vec2(noise2(uv * 220.), noise2(uv * 220. + 5.));
+    if (cut.x > .5 && cut.x < 1.5) { float w = abs(fract(at_.x / cut.y) - .5); much = smoothstep(.17, .13, w) * .75 + smoothstep(.035, .02, abs(w - .30)); }
+    if (cut.x > 1.5 && cut.x < 2.5) { vec2 w = step(.5, fract(at_ / cut.y)); much = .5 * (w.x + w.y); }
+    if (cut.x > 2.5 && cut.x < 3.5) much = leaf(at_ / cut.y);
+    if (cut.x > 3.5) { vec2 q = at_ / cut.y; q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q) - .5; f *= 1. + .8 * (noise2(floor(q) * 7.3) - .5); much = max(smoothstep(.16, .06, abs(f.x)) * smoothstep(.34, .22, abs(f.y)), smoothstep(.16, .06, abs(f.y)) * smoothstep(.34, .22, abs(f.x))) * (.6 + .5 * noise2(uv * 900.)); }
+    c = mix(c, other.rgb, much * (1. - cut.w));
+    rough = mix(rough, rough - .17, much * cut.w);
+    c *= .84 + .32 * mid;
+    // Washed a hundred times: paler where it rubs, on shoulders, knees and hems.
+    float rub = smoothstep(.42, .75, big + .35 * open - .2) * worn_;
+    c = mix(c, vec3(dot(c, vec3(.33))) * 1.6 + .035, .5 * rub);
+    vec3 t = weave(uv, 760., 1.1);
+    slope += t.yz * .26 * close;
+    c *= mix(1., .86 + .18 * t.x, near);
+    float mud = smoothstep(.62, 1.05, low + .5 * (big - .45) + .22 * (mid - .5)) * worn_;
+    c = mix(c, vec3(.110, .075, .045), mud * .7);
+#endif
 #ifdef MATERIAL_BELT
     // Indigo cotton with a woven rib, pale where it was folded for years.
     vec3 t = weave(uv, 900., .8);

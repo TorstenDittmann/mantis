@@ -49,7 +49,11 @@
     "folk/kichi_head_far.glb": "folk/folk.cs",
     "folk/kichi_hair.glb": "folk/folk.cs",
     "folk/kichi_face_color.png": "folk/folk.cs",
-    "folk/kichi_face_facts.png": "folk/folk.cs"
+    "folk/kichi_face_facts.png": "folk/folk.cs",
+    "folk/wear_woman_sits.glb": "folk/folk.cs",
+    "folk/wear_woman_stands.glb": "folk/folk.cs",
+    "folk/wear_man_sits.glb": "folk/folk.cs",
+    "folk/wear_man_stands.glb": "folk/folk.cs"
   },
   "rigs": {
     "folk_oyuki_head": "folk/oyuki_head.glb",
@@ -85,7 +89,11 @@
     "folk_kichi_head": "folk/kichi_head.glb",
     "folk_kichi_head_mid": "folk/kichi_head_mid.glb",
     "folk_kichi_head_far": "folk/kichi_head_far.glb",
-    "folk_kichi_hair": "folk/kichi_hair.glb"
+    "folk_kichi_hair": "folk/kichi_hair.glb",
+    "folk_wear_woman_sits": "folk/wear_woman_sits.glb",
+    "folk_wear_woman_stands": "folk/wear_woman_stands.glb",
+    "folk_wear_man_sits": "folk/wear_man_sits.glb",
+    "folk_wear_man_stands": "folk/wear_man_stands.glb"
   },
   "scenes": {
     "folk_looks": "folk/looks.gltf"
@@ -237,6 +245,32 @@
       "defines": [
         "LOCK"
       ]
+    },
+    "folk_robe": {
+      "source": "folk/cloth.glsl",
+      "defines": [
+        "ROBE"
+      ],
+      "parameters": {
+        "tone": [
+          0.12,
+          0.1,
+          0.08,
+          0.78
+        ],
+        "other": [
+          0.2,
+          0.18,
+          0.15,
+          0
+        ],
+        "cut": [
+          1,
+          0.02,
+          0.3,
+          0
+        ]
+      }
     }
   }
 }

@@ -1,0 +1,53 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static System.MathF;
+
+namespace MantisProject.Folk;
+
+/// <summary>
+/// The picture of everybody who has a body of their own. Whoever moves people about says where they are and what they look at, and the rest is done here:
+/// steps, breath, faces, lips. Nothing in the game reads it.
+/// </summary>
+internal static class People
+{
+    /// <summary>One person at one moment. Look is where the eyes go, in the world, or null when they rest. Says is what is being said, begun Since seconds ago. Bow leans the back forward, in radians.</summary>
+    internal readonly record struct Moment(string Id, Vector3 Feet, Vector3 Ahead, Vector3? Look = null, bool Sits = false, string? Says = null, float Since = 0, float Bow = 0);
+
+    private sealed class Seen(string id)
+    {
+        public readonly Likeness Body = new(id); public readonly int Seed = id.Sum(c => c); public Mien? Up, Down; public Vector3 Was; public float Step, Far, Turn, At = -1;
+    }
+    private static readonly Dictionary<string, Seen> Known = [];
+    private static string _voice = ""; private static float _voiceAt;
+
+    public static bool Has(string id) => Likeness.Names.Contains(id);
+
+    /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>
+    public static bool Draw(Canvas canvas, in Moment now)
+    {
+        if (!Has(now.Id)) return false; if (!canvas.Sees(now.Feet, 2, 120)) return true;
+        if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(now.Id);
+        var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
+        if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn) = (now.Feet, 0, turn); }
+        else
+        {
+            // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre.
+            var way = now.Feet - seen.Was; way.Y = 0; float gone = way.Length(); seen.Step = (seen.Step + gone / (.82f * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(gone / dt / .9f, 0, 1) - seen.Far) * go;
+            float off = IEEERemainder(turn - seen.Turn, Tau); seen.Turn += off * (1 - Exp(-dt * 10)); seen.Was = now.Feet;
+        }
+        seen.At = canvas.Time; var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet);
+        var mien = now.Sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
+        Vector3? look = null; if (now.Look is { } to && Matrix4x4.Invert(place, out var back)) { look = Vector3.Transform(to, back) / body.Tall; if (look.Value.Z < -.2f && Abs(look.Value.X) < 1.5f * -look.Value.Z) look = null; }
+        mien.At(canvas.Time, look, now.Says, now.Since); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), now.Sits, seen.Step, seen.Far, now.Bow); return true;
+    }
+
+    /// <summary>Somebody who goes about the island. Within six metres they look at you, and whoever is nearest says what is written on the screen.</summary>
+    public static bool Draw(Canvas canvas, Soul soul, ProjectGame game)
+    {
+        if (!Has(soul.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time);
+        var feet = canvas.Between(soul.Before, soul.Feet); float far = Vector3.Distance(feet, canvas.Eye); bool talks = game.VoiceTicks > 0 && far < 4 && _voice.Contains('“') && !game.Souls.Any(s => s != soul && s.Here && Vector3.Distance(s.Feet, canvas.Eye) < far);
+        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 ? canvas.Eye : null, false, talks ? _voice : null, canvas.Time - _voiceAt));
+    }
+}
