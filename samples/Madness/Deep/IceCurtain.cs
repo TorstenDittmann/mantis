@@ -33,10 +33,10 @@ internal sealed class IceCurtain(params (Vector3 At, Vector3 Across, float Wide,
             var (at, across, wide, high) = doors[i]; var random = new Mason(900 + i); var points = new List<Vertex>(); var order = new List<uint>(); var out_ = Vector3.Cross(across, Vector3.UnitY); int n = (int)(wide / .19f); float Slope(float x) => high + .06f - 1.1f * MathF.Abs(x);
             for (int k = 0; k <= n; k++) { float x = (k / (float)n - .5f) * (wide - .1f), top = Slope(x); Marks.Icicle(points, order, at + across * x + out_ * (.10f * (random.Next() - .5f)) + new Vector3(0, top, 0), top + .02f, .10f + .05f * random.Next(), .11f + .06f * random.Next(), random); if (k % 4 == 3) yield return (i + .5f * k / n) / doors.Length; }
             for (int k = 0; k < 22; k++) { float x = (random.Next() - .5f) * wide; Marks.Icicle(points, order, at + across * x + out_ * ((k % 2 * 2 - 1) * (.16f + .16f * random.Next())) + new Vector3(0, Slope(x), 0), .25f + 1.7f * random.Next() * random.Next(), .035f + .05f * random.Next(), 0, random); }
-            _whole[i] = new([.. points], [.. order]) { Shading = Look() }; yield return (i + .7f) / doors.Length; points = []; order = [];
+            _whole[i] = new Mesh([.. points], [.. order]) { Shading = Look() }.Drawn(); yield return (i + .7f) / doors.Length; points = []; order = [];
             // What is left hangs along the two slopes of the lintel.
             for (int k = 0; k < 34; k++) { float x = (k / 33f - .5f) * wide; Marks.Icicle(points, order, at + across * x + out_ * (.30f * (random.Next() - .5f)) + new Vector3(0, Slope(x), 0), .22f + .85f * random.Next() * random.Next(), .07f + .07f * random.Next(), 0, random); }
-            _stumps[i] = new([.. points], [.. order]) { Shading = Look() }; yield return (i + 1f) / doors.Length;
+            _stumps[i] = new Mesh([.. points], [.. order]) { Shading = Look() }.Drawn(); yield return (i + 1f) / doors.Length;
         }
     }
 

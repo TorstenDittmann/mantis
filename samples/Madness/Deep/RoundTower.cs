@@ -156,7 +156,7 @@ internal sealed class RoundTower : Place
     private static IEnumerable<Press> Pressed() { foreach (var p in Old()) { float deep = Math.Clamp((Snowed(p.A.X - T.X, p.A.Y - T.Z) - .30f) / .35f, 0, 1); if (deep > .03f) yield return p with { Depth = p.Depth * deep }; } }
     // One stone by its corners, counter-clockwise as one looks at it.
     private static void Set(Mason mason, ReadOnlySpan<Vector3> s, Vector3 tone, float proud, float wear, float rough) { var right = Vector3.Normalize(s[1] - s[0]); var middle = (s[0] + s[1] + s[2] + s[3]) / 4; var up = middle - s[0]; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); Span<Vector2> flat = stackalloc Vector2[4]; for (int i = 0; i < 4; i++) flat[i] = new(Vector3.Dot(s[i] - s[0], right), Vector3.Dot(s[i] - s[0], up)); mason.Stone(new Face(s[0], right, up), flat, tone, proud, wear, rough, .05f, step: .55f); }
-    private static Batch Still(Mesh mesh, string id) => new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
+    private static Batch Still(Mesh mesh, string id) => new(mesh.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
     // How much light gets below the ramp to a place on the wall, from 0 to 1.
     private static float Under(float a, float y)
     {
