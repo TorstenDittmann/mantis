@@ -29,11 +29,35 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
 
     public override void Tick(World world)
     {
-        base.Tick(world); var eye = world.Hero.Eye; float far = Length(eye - Head); Vector3? watch = Watch ?? (far < 7 ? eye : null);
+        _turns = false; base.Tick(world); if (_turns) Look(_along, .35); if (_air && Speed < .01f && !Dead) Feet = Hops(world, Feet, default); var eye = world.Hero.Eye; float far = Length(eye - Head); Vector3? watch = Watch ?? (far < 7 ? eye : null);
         // Nobody told it anything: it sits, lies down, sniffs, listens, and turns a little to where it likes to look. Only the picture knows, the rules see it stand.
         bool free = Doing == null && !Foe && !Dead && Speed < .05f && Arrived && Whom == null; _still = free ? _still + 1 : 0; if (_still > 50 && far > 3.4f) { int turn = (world.Tick + _seed * 97) / (430 + _seed % 5 * 60); if (turn != _turned) (_turned, _mood, _began) = (turn, Moods[(turn * 7 + _seed) % Moods.Length], 0); _began++; } else (_mood, _turned) = (null, -1);
         float lean = _still > 50 ? ((_seed * 13 + Math.Max(0, _turned) * 5) % 11 - 5) * .11f : 0; _lean += (lean - _lean) * .03f;
         _motion.Tick(new(Feet, Yaw + _lean, _mood ?? Doing, _mood != null ? _began : Since, watch, Dead, far < 4 ? Fond : 0), at => world.Level.Floor(at, .5f, 1));
+    }
+    // It does not run into what stands in its way. It turns to the side that is open first, and follows what is there on that side, also back out of a corner, until the way is free and it is further than where it began.
+    // What is lower than its head it jumps over.
+    private int _aside, _round; private bool _turns, _air; private Vector3 _along, _met;
+    protected override Vector3 Settle(World world, Vector3 at)
+    {
+        var way = (at - Feet) with { Y = 0 }; float step = Length(way); if (step < .002f || step > .5f) return base.Settle(world, at); way = Scale(way, 1 / step);
+        bool Free(Vector3 to, float far) { var low = Feet + new Vector3(0, .9f, 0); var beside = Scale(new Vector3(-to.Z, 0, to.X), Girth * .8f); return world.Level.Sees(low, low + Scale(to, far)) && world.Level.Sees(low + beside, low + beside + Scale(to, far)) && world.Level.Sees(low - beside, low - beside + Scale(to, far)); }
+        static Vector3 Turned(Vector3 way, double by) { var (s, c) = SinCos(by); return new(way.X * c - way.Z * s, 0, way.X * s + way.Z * c); }
+        // Whoever finds no way around it for fifteen seconds goes straight on.
+        if (_round > 900) { if (++_round > 960) (_aside, _round) = (0, 0); return Hops(world, at, way); }
+        if (Free(way, 1.0f) && (_aside == 0 || Dot(Feet - _met, way) > .1f)) { (_aside, _round) = (0, 0); return Hops(world, at, way); }
+        // It does not run around a tent to somebody who is just behind the canvas. It waits there.
+        if (Whom != null && Length((Whom() - Feet) with { Y = 0 }) < 3.5f) { (_aside, _round) = (0, 0); return Feet; }
+        if (_aside == 0) { for (int i = 1; i <= 6 && _aside == 0; i++) foreach (int side in (ReadOnlySpan<int>)[1, -1]) if (Free(Turned(way, side * i * .42), .8f)) { _aside = side; break; } (_met, _along) = (Feet, way); }
+        // Along it, and round its end in a small bow.
+        for (int i = 0; i < 12 && _aside != 0; i++) { var to = Turned(_along, _aside * (i == 0 ? -.10 : (i - 1) * .28)); if (!Free(to, .8f)) continue; _round++; (_along, _turns) = (to, true); return Hops(world, Feet + Scale(to, step), to); }
+        _aside = 0; return Hops(world, at, way);
+    }
+    // The floor there. Before the edge of something low it rises already, and behind it it comes down like something with weight.
+    private Vector3 Hops(World world, Vector3 at, Vector3 way)
+    {
+        var floor = base.Settle(world, at); float high = floor.Y, on = base.Settle(world, at + Scale(way, .7f)).Y - high; if (on is > .35f and < 1.0f && base.Settle(world, at + Scale(way, .15f)).Y - high < .06f) high += on;
+        float off = high - Feet.Y; _air = high != floor.Y || MathF.Abs(off) >= .13f; return MathF.Abs(off) < .13f ? floor with { Y = high } : floor with { Y = Feet.Y + Math.Clamp(off, -.075f, .12f) };
     }
     public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Jolt(hit.Way); _blood = Math.Min(1, _blood + .5f); return felt; }
 

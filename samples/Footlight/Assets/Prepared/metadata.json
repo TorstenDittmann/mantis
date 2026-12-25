@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "9ffa21c933d1966a48e01143d4bb988b2d7e373ae3a55fc5be7a9e8bf2f19b1b",
+  "fingerprint": "36ac4fe297e92679cf7fa9e18b5d49ccaacdf07eb72438e6c9035f98e958d1dd",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT",
@@ -33,11 +33,11 @@
   },
   "files": {
     "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
-    "Prepared/42f35ae3823fcc040b477535eb969f6bfbd74b088325ed4ce65627a2981c8fc4.surface": "1208b4bfce36fccb8d409424b562405be999e1c89103107aa8b42ab6d596e97e",
-    "Prepared/631192ae9b3e2479abca7546f224d166b2e989a91421d6d25403cb5eb321bf69.surface": "8f2bbfaa2c4de104054b224290623b593e1e7cd56884ec7d68b192e4502c4b49",
-    "Prepared/9a90499dd4e4312da7cc192dd9ca2e1c424a6b3eaa85d86fec3718e7d66bf368.surface": "d27ac9e03824e521fabfc38c5b43eae4ff2a3028602e4b588009418799fd0fb7",
-    "Prepared/d8e026e837768bb6d05541881fd3ed60e8c3a437ab7e985769d74272fd1f5aed.surface": "f6db811e510faa9023bdf8539925bbca23b73ecda973649306008aba26d39360",
-    "manifest.json": "912c21e931443af313f7617cf2acd872c8cbebfd1faf16537463a4640af87c51"
+    "Prepared/372ad09705b2f8ff028ca6ccc521683f59752f543b5f1748a3beb02174d2d0a2.surface": "197d3f673727e5d76c736530d9f79c182cbd5f087e73c36c78a1275c9c33c0bb",
+    "Prepared/84e68c9a1743b7338ebea3558cb294cfe30765713ea19f4e64abd8f68a09dfdb.surface": "7cab7b42397e393d134fe318cb4f075e83900cc23ac0effd8aba22231b19da8a",
+    "Prepared/b7794eca2d2da16676b8560ab3c97bb842b662f4a4550876e47971682bcf1e8e.surface": "e4f7409f0932b760d90ba0b539dfdf0a6e73c785f94b8f90f612c34a9e6b71c7",
+    "Prepared/bf4e1853b54f2cdc8732ebca00460938e8b7cb01e23383cf41c10571bc3906e5.surface": "bb02c86737c449df8bd3e258707e47a93425da82978cd79dd078e5c3cc6fd8d2",
+    "manifest.json": "788b23fb287ef97bbf6bdc9f835df8d85394fdd4dc09789871b055f434ffa2a2"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"
