@@ -200,7 +200,7 @@ internal sealed class Ferry
     private static void Lit(Canvas canvas, ProjectGame w, Matrix4x4 at, float strong, float reach, float seed, bool shadow)
     {
         if (w.Hour is >= 6 and <= 17.2f) { Shed.Paper.Draw(canvas, at, RenderPass.Color, light: .03f); return; } var p = at.Translation; float t = canvas.Time + seed, flicker = 1 + .05f * MathF.Sin(t * 6.9f) + .04f * MathF.Sin(t * 16.3f), far = Vector3.Distance(canvas.Eye, p); if (far > 260) return;
-        Shed.Paper.Draw(canvas, at, RenderPass.Color, light: Homestead.Glow(canvas) * flicker); canvas.Lights.Add(LocalLight.Point(p - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * strong * flicker, reach, shadow && far < 20) with { Scatter = .25f, Falloff = 1.4f });
+        Shed.Paper.Draw(canvas, at, RenderPass.Color, light: Homestead.Glow(canvas) * flicker); canvas.Lights.Add(LocalLight.Point(p - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * strong * .75f * flicker, reach, shadow && far < 20) with { Scatter = .3f, Falloff = 1.0f, Specular = .10f });
     }
     /// <summary>The water in it, and none of the lake.</summary>
     public void Pour(Canvas canvas, WaterGeometry water) { if (_world == null) return; var (at, turn) = Shown(canvas.Blend); water.AppendHull(canvas.Scene, _hull!, at, turn, canvas.Blend); }
