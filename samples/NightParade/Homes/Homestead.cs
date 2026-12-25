@@ -50,13 +50,22 @@ internal sealed class Homestead
     }
 
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    private ParticleEmitter[]? _smoke;
+    /// <summary>What tells from outside that somebody is at home: paper with the fire behind it, and smoke.</summary>
+    private static void Evening(Canvas canvas, Homestead home, float hour, float far)
+    {
+        if (home != Mill || far > 260) return; if (hour is > 15.6f or < 7) Farmhouse.Panes.Draw(canvas, home.Place, RenderPass.Color, light: Glow(canvas));
+        if (far < 140) for (int i = 0; i < 2; i++) { var one = (home._smoke ??= [.. Farmhouse.Vents.Select((v, k) => new ParticleEmitter(EffectLibrary.Smoke(.55f, .42f).Layers[0].Effect, 31 + (uint)k, home.On(v.X, v.Y, v.Z), 0))])[i]; one.Advance(canvas.Time); one.Draw(canvas.Scene); }
+    }
+    /// <summary>Paper with a lamp behind it looks alike to eyes that are used to the hour.</summary>
+    public static float Glow(Canvas canvas) => Math.Clamp(1.9f * MathF.Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .04f, 1.6f);
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         Momiji.Draw(canvas, game);
         canvas.Scene.LiveLight = null; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512;
         foreach (var home in All)
         {
-            home.House.Draw(canvas, home.Place); float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (far > 40) continue;
+            home.House.Draw(canvas, home.Place); float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
             if (home.Walls != null && far < 26) canvas.Scene.LiveLight = home.Light;
             // Eyes that come in from the day open to the dark. By night they are open already.
             if (home.Room != default)

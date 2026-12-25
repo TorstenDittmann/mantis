@@ -74,10 +74,13 @@ internal static class Momiji
     private static readonly House Feast = new("feast", (shell, fine, _) => { foreach (var m in (Maker[])[shell, fine]) m.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); Street.Feast(shell, fine); }, 9), Awning = new("awning", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); Street.Awning(shell); }, 9), Paper = new("wake-lamp", (shell, _, _) => Dress.Lantern(shell, default, .17f, Looks.White, .30f), 1);
     private static ParticleEmitter[]? _fire, _smoke;
 
-    private static void Things(Canvas canvas, float hour, float glow)
+    /// <summary>Whether the tables of your funeral stand in the street: on the morning after the great ape, until the story clears them away with the fact "wake" = "over".</summary>
+    public static bool Mourns(ProjectGame game) => game.Hour is > 3 and < 11 && (game.Fact("hunt.ape") != "" && game.Fact("wake") != "over" || Show.Stage is { } stage && stage.StartsWith("place:momiji", StringComparison.Ordinal));
+
+    private static void Things(Canvas canvas, ProjectGame game, float glow)
     {
-        var wake = Along * Matrix4x4.CreateTranslation(On(Street.Wake, 0)); Feast.Draw(canvas, wake); Awning.Draw(canvas, wake);
-        if (Vector3.Distance(canvas.Eye, wake.Translation) < 60)
+        float hour = game.Hour; var wake = Along * Matrix4x4.CreateTranslation(On(Street.Wake, 0)); Awning.Draw(canvas, wake); bool mourns = Mourns(game); if (mourns) Feast.Draw(canvas, wake);
+        if (mourns && Vector3.Distance(canvas.Eye, wake.Translation) < 60)
         {
             for (int i = 0; i < Street.Lanterns.Length; i++) { bool white = Street.Lanterns[i].White; var p = Vector3.Transform(Street.Hang(i), Along) + Zero; float t = canvas.Time + i * 1.7f; (white ? Paper : Burning).Draw(canvas, Matrix4x4.CreateTranslation(0, -.4f, 0) * Matrix4x4.CreateRotationZ(.03f * Sin(t * 1.1f)) * Matrix4x4.CreateTranslation(p + new Vector3(0, .4f, 0)), RenderPass.Color, true, 60 + i, hour is > 8 and < 16.5f ? .02f : glow); if (hour is < 8 or > 16.5f) canvas.Lights.Add(LocalLight.Point(p, (white ? new Vector3(1, .72f, .44f) : new Vector3(1, .56f, .24f)) * .30f * (1 + .05f * Sin(t * 9)), 6, i < 1) with { Scatter = .3f, Falloff = 1.4f }); }
             if (Vector3.Distance(canvas.Eye, wake.Translation) < 24) { var incense = Vector3.Transform(Street.Smoke, Along) + Zero; foreach (var one in _smoke ??= [new(EffectLibrary.Smoke(.030f, .6f).Layers[0].Effect, 21, incense, 0), new(EffectLibrary.Flames(.035f), 23, Vector3.Transform(Street.Wick, Along) + Zero, 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); } }
@@ -97,9 +100,8 @@ internal static class Momiji
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         float far = Vector3.Distance(canvas.Eye, Zero); if (far > 620) return; bool lit = game.Hour is > 17.1f or < 5.7f, burn = game.Hour is > 16.8f or < 6.8f;
-        // Paper with a lamp behind it looks alike to eyes that are used to the hour.
-        float glow = Math.Clamp(1.9f * Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .04f, 1.6f);
-        foreach (var row in All.Value) row.Draw(canvas, lit, glow); Things(canvas, game.Hour, glow);
+        float glow = Homestead.Glow(canvas);
+        foreach (var row in All.Value) row.Draw(canvas, lit, glow); Things(canvas, game, glow);
         if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); (burn ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, burn ? glow : 1); }
         if (!burn) return; int n = 0; foreach (var p in lamps.OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .42f * Math.Clamp(glow * 1.6f, .45f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1.4f }); }
     }

@@ -29,7 +29,9 @@ internal static partial class Farmhouse
 
     /// <summary>Splashes of rain and mud at the foot of a wall, soot under the eaves.</summary>
     /// <summary>Forty winters of smoke hang under the roof and in the corners.</summary>
-    private static Vector4 Smoke(Vector3 p) => new(new Vector3(1.05f, 1, .95f) * float.Lerp(1.1f, .34f, Easing((p.Y - 1.3f + .35f * Maker.Wave(p.X * .8f + p.Z, p.Y * .5f, 74)) / 2.1f)) * (p.Y < .75f ? .7f + .3f * Easing((p.Y - .1f) / .6f) : 1), 1);
+    // Black near the fire. In the rooms behind the doors the loam has kept its pale colour.
+    private static Vector4 Smoke(Vector3 p) { float away = Easing((Vector2.Distance(new(p.X, p.Z), new(Fire.X, Fire.Z)) - 2.6f) / 2.4f); return new(Vector3.Lerp(new(1), new(1.75f, 1.82f, 1.95f), away) * new Vector3(Sooted(p).X, Sooted(p).Y, Sooted(p).Z) * (1 + .35f * away), 1); }
+    private static Vector4 Sooted(Vector3 p) => new(new Vector3(1.05f, 1, .95f) * float.Lerp(1.1f, .34f, Easing((p.Y - 1.3f + .35f * Maker.Wave(p.X * .8f + p.Z, p.Y * .5f, 74)) / 2.1f)) * (p.Y < .75f ? .7f + .3f * Easing((p.Y - .1f) / .6f) : 1), 1);
     private static Vector4 Splashed(Vector3 p)
     {
         float high = .55f + .22f * Maker.Wave(p.X * 1.7f + p.Z * 1.3f, 2, 61) + .10f * Maker.Wave(p.X * 7 + p.Z * 6, 3, 62), mud = Math.Clamp((high - p.Y) / .5f, 0, 1), under = Math.Clamp((p.Y - 2.6f) / .9f, 0, 1); var c = Vector3.Lerp(Vector3.One, new(.42f, .36f, .30f), mud * .85f) * (1 - .35f * under); return new(c, 1 - .5f * mud);
@@ -70,8 +72,14 @@ internal static partial class Farmhouse
         m.Sheet(Looks.Loam, (u, v) =>
         {
             float x = (u * 2 - 1) * 10.5f, z = (v * 2 - 1) * 8.6f, ax = Max(0, Abs(x) - 7.0f), az = Max(0, Abs(z) - 4.8f), off = Sqrt(ax * ax + az * az) + .35f * Maker.Wave(x * .7f, z * .7f, 71) + .12f * Maker.Wave(x * 2.9f, z * 2.9f, 75);
-            float drip = Exp(-Pow((Max(Abs(x) - Roof.Long + .1f, Abs(z) - Roof.Deep + .1f)) / .16f, 2)); return new(x, .10f - .12f * Easing((off - .5f) / .9f) - .05f * drip + .018f * Maker.Wave(x * 1.3f, z * 1.3f, 72) + .008f * Maker.Wave(x * 4, z * 4, 73) + Rise(x, z) * Easing(off / 1.0f), z);
+            float drip = Exp(-Pow((Max(Abs(x) - Roof.Long + .1f, Abs(z) - Roof.Deep + .1f)) / .16f, 2)); return new(x, .10f - .20f * Easing((off - .42f) / .45f) - .05f * drip + .018f * Maker.Wave(x * 1.3f, z * 1.3f, 72) + .008f * Maker.Wave(x * 4, z * 4, 73) + Rise(x, z) * Easing(off / 1.0f), z);
         }, 150, 124, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 10.5f, z = Abs(v * 2 - 1) * 8.6f; bool dry = x < Roof.Long - .15f && z < Roof.Deep - .15f; return dry ? new(1.15f, 1.12f, 1.06f, 1) : new(.66f, .62f, .56f, .6f); });
+        // Its edge is held by stones from the pond, sunk in, some of them gone.
+        for (int i = 0; i < 118; i++)
+        {
+            float all = (7.35f + 5.15f) * 4, t = (i + .3f * Maker.Dice(i, 85)) / 118 * all, a = 14.7f, b = 10.3f; var p = t < a ? new Vector3(t - 7.35f, 0, 5.15f) : t < a + b ? new(7.35f, 0, t - a - 5.15f) : t < 2 * a + b ? new(t - a - b - 7.35f, 0, -5.15f) : new(-7.35f, 0, t - 2 * a - b - 5.15f); if (Maker.Dice(i, 86) > .93f || p is { Z: > 5, X: > -4.6f and < -2.6f }) continue;
+            float s = .26f + .22f * Maker.Dice(i, 87); m.Stone(Looks.Field, new(p.X + .10f * (Maker.Dice(i, 88) - .5f), .03f + Rise(p.X, p.Z), p.Z + .10f * (Maker.Dice(i, 89) - .5f)), new(s * 1.35f, s * .72f, s), i * 1.7f, .6f, null, 10);
+        }
         for (int i = 0; i < 1500; i++)
         {
             float t = Maker.Dice(i, 81) * (Roof.Long + Roof.Deep) * 4, a = Roof.Long * 2, b = Roof.Deep * 2, off = (Maker.Dice(i, 82) - .5f) * .34f - .10f; var p = t < a ? new Vector3(t - Roof.Long, 0, Roof.Deep + off) : t < a + b ? new(Roof.Long + off, 0, t - a - Roof.Deep) : t < 2 * a + b ? new(t - a - b - Roof.Long, 0, -Roof.Deep - off) : new(-Roof.Long - off, 0, t - 2 * a - b - Roof.Deep);
@@ -124,9 +132,16 @@ internal static partial class Farmhouse
         Paper(m, b, .07f, low + .04f, Ken / 2 - .05f, high - low - .08f, -.045f, 2, 3, 0, 5); Paper(m, b, .62f, low + .04f, Ken / 2 - .05f, high - low - .08f, -.078f, 2, 3, 0, 9);
     }
 
+    /// <summary>Set while only the light on the paper is made. By day it is not drawn.</summary>
+    [ThreadStatic] private static Maker? Glowing;
+    public static readonly House Panes = new("farmhouse-panes", (shell, _, _) => { Glowing = shell; var none = new Maker(); Window(none, Front(-X), 1.20f, 2.12f); Slides(none, Front(Step), 1.05f); Slides(none, Front(Rooms), 0); Window(none, Back(X - 2 * Ken), 1.5f, 2.1f); Window(none, Left(-Z + Ken), 1.35f, 2.1f); Glowing = null; }, 8);
+    /// <summary>Where the smoke of the hearth finds its way out, at both ends of the ridge.</summary>
+    public static readonly Vector3[] Vents = [new(-4.7f, 6.9f, 0), new(4.7f, 6.9f, 0)];
+
     /// <summary>A frame with paper on it. X and y are its lower left corner, z how far out it stands.</summary>
     private static void Paper(Maker m, Bay b, float x, float y, float wide, float high, float z, int across, int down, float board, int seed)
     {
+        if (Glowing is { } lit) { float low = Max(board, .03f); lit.Sheet(Looks.Lit, (u, v) => b.On(x + .032f + u * (wide - .064f), y + low + v * (high - .045f - low), z - .0045f), 5, 6, b.Out, (u, v) => new(u * wide, v * high), (u, v) => { float d = (u - .5f) * (u - .5f) * 1.6f + (v - .25f) * (v - .25f) * 1.4f, near = Exp(-Pow((b.On(x, 0).X - Fire.X) / 4.2f, 2)); return new(new Vector3(1, .92f, .84f) * (.25f + .85f * near) * (.35f + .7f * Exp(-d * 2.6f)), 1); }); return; }
         Vector3 On(float u, float v, float o = 0) => b.On(x + u, y + v, z + o); var wood = new Vector3(.80f, .68f, .56f) * (.8f + .3f * Maker.Dice(seed, 3)); const float s = .032f, t = .028f;
         foreach (float u in (float[])[s / 2, wide - s / 2]) m.Timber(Looks.Hinoki, On(u, 0), On(u, high), s, t, b.Along, wood, .0008f);
         foreach (float v in (float[])[.028f, high - .022f]) m.Timber(Looks.Hinoki, On(s, v), On(wide - s, v), .05f, t * .96f, Vector3.UnitY, wood, .0008f);

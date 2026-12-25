@@ -29,15 +29,17 @@ internal static class Litter
 
     private static void Stud(Maker m, Vector3 at, Vector3 out_, float r) { var turn = Vector3.Dot(out_, Vector3.UnitY) > .99f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)), PI / 2); m.Turned(Looks.Brass, at, [new(r, -.002f), new(r, .0015f), new(r * .8f, .003f), new(r * .55f, .0065f), new(0, .009f)], Gold, 14, turn); }
 
-    /// <summary>The side toward which one sits.</summary>
-    private const int Front = 2;
-    private static float Place(int side, int i) => side == Front ? i switch { -1 or 1 => i * .205f, -2 or 2 => i * .175f, _ => i * .165f } : i * .165f;
+    /// <summary>The bar that a fist tries, whole and broken. What is left of it hangs from the upper rail and stands in the lower one.</summary>
+    private static readonly House Tried = new("litter-bar", (m, _, _) => Bar(m, .165f, Low + .02f, High - .02f, Half), 1), Stub = new("litter-stub", (m, _, _) =>
+    {
+        const float x = .165f, z = Half; m.Timber(Looks.Bar, new(x, Low + .02f, z), new(x + .006f, .47f, z - .012f), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, new(x + .006f, .47f, z - .012f), Vector3.Normalize(new(.03f, 1, -.1f)), .05f, .024f, 41); m.Timber(Looks.Bar, new(x, High - .02f, z), new(x + .018f, High - .17f, z - .03f), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, new(x + .018f, High - .17f, z - .03f), Vector3.Normalize(new(.1f, -1, -.2f)), .05f, .024f, 42);
+    }, 1);
     /// <summary>A side, seen as the one toward +Z.</summary>
     private static void Side(Maker m, int side)
     {
         const float z = Half;
-        // In front the middle bar is missing: a bride of an earlier year got that far. One looks out there, and something looks in.
-        for (int i = -3; i <= 3; i++) if (side != Front || i != 0) Bar(m, Place(side, i), Low + .02f, High - .02f, z); else { m.Timber(Looks.Bar, new(.004f, Low + .02f, z), new(0, .44f, z), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, new(0, .44f, z), Vector3.UnitY, .05f, .024f, 41); m.Timber(Looks.Bar, new(-.004f, High - .02f, z), new(.012f, High - .15f, z), .052f, .026f, Vector3.UnitX, null, .0008f, default, .005f); Torn(m, new(.012f, High - .15f, z), -Vector3.UnitY, .05f, .024f, 42); }
+        // The bar right of the middle can break, so it is drawn by itself.
+        for (int i = -3; i <= 3; i++) if (i != 1) Bar(m, i * .165f, Low + .02f, High - .02f, z);
         m.Timber(Looks.Ebony, new(-Half, Low, z), new(Half, Low, z), .075f, .055f, Vector3.UnitY, null, .001f, default, .006f); m.Timber(Looks.Ebony, new(-Half, High, z), new(Half, High, z), .080f, .055f, Vector3.UnitY, null, .001f, default, .006f);
         // A low board in a frame. Outside it has waves and a crane in gold, inside it is bare red.
         m.Timber(Looks.Red, new(-Half + .04f, .29f, z + .001f), new(Half - .04f, .29f, z + .001f), .16f, .016f, Vector3.UnitY, null, .0008f, default, .002f); m.Timber(Looks.Ebony, new(-Half, .385f, z), new(Half, .385f, z), .034f, .040f, Vector3.UnitY, null, .001f, default, .004f);
@@ -47,7 +49,7 @@ internal static class Litter
     /// <summary>What hangs on a side and shines there.</summary>
     private static void Trim(Maker m, int side)
     {
-        const float z = Half; for (int i = -3; i <= 3; i++) foreach (float y in (float[])[Low, High]) Stud(m, new(Place(side, i), y, z + .027f), Vector3.UnitZ, .012f);
+        const float z = Half; for (int i = -3; i <= 3; i++) foreach (float y in (float[])[Low, High]) Stud(m, new(i * .165f, y, z + .027f), Vector3.UnitZ, .012f);
         foreach (int s in (int[])[-1, 1])
         {
             // Plates on the corners, a silk curtain bound to the post, and a tassel under the eaves.
@@ -56,7 +58,7 @@ internal static class Litter
             m.Sheet(Looks.Silk, (u, v) =>
             {
                 // It falls from the rail, is gathered at the knot, and opens again below.
-                float y = float.Lerp(High - .05f, bottom + (torn ? .22f * Maker.Wave(u * 9 + seed, 3, 302) + .12f * u : .02f * Sin(u * 9)), v), knot = Exp(-Pow((y - .86f) / .13f, 2)), wide = float.Lerp(side == Front ? .13f : .235f, .045f, knot); float fold = Sin(u * 24 + seed) * (.016f - .010f * knot) + .006f * Sin(u * 61 + y * 3); return new(s * (Half - .055f - u * wide - .02f * knot), y, z - .042f + fold);
+                float y = float.Lerp(High - .05f, bottom + (torn ? .22f * Maker.Wave(u * 9 + seed, 3, 302) + .12f * u : .02f * Sin(u * 9)), v), knot = Exp(-Pow((y - .86f) / .13f, 2)), wide = float.Lerp(.235f, .045f, knot); float fold = Sin(u * 24 + seed) * (.016f - .010f * knot) + .006f * Sin(u * 61 + y * 3); return new(s * (Half - .055f - u * wide - .02f * knot), y, z - .042f + fold);
             }, 44, 30, -Vector3.UnitZ, (u, v) => new(u * .5f, v * .95f), (u, v) => new(new Vector3(1, .94f, .9f) * (.72f + .28f * Sin(u * 24 + seed + .6f)), 1)); m.Lash(Looks.GoldCord, new(s * (Half - .10f), .86f, z - .042f), Vector3.UnitY, .026f, .0045f, 3);
         }
         // A blind of split bamboo, rolled up under the rail and tied.
@@ -182,7 +184,7 @@ internal static class Litter
         {
             // It creaks and gives when a fist takes hold of it.
             var ape = game.Ape; float near = game.Chapter == Chapter.Litter ? Math.Clamp((3.0f - Exact.Far(ape.Feet, Valley.Litter)) / .8f, 0, 1) : 0, t = canvas.Time; var way = near > 0 ? Vector3.Normalize((ape.Feet - Valley.Litter) with { Y = 0 } + new Vector3(1e-4f, 0, 0)) : Vector3.UnitX; float give = near * (.010f + .007f * Sin(t * 2.7f) + .004f * Sin(t * 7.9f));
-            Whole.Draw(canvas, Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at));
+            var stands = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at); Whole.Draw(canvas, stands); for (int k = 0; k < 4; k++) (k == game.Gap && game.Smell >= ProjectGame.Nose.Breaks ? Stub : Tried).Draw(canvas, Matrix4x4.CreateRotationY(k * PI / 2) * stands, copy: k);
             if (game.Chapter == Chapter.Litter && game.Since < 420)
                 for (int i = 0; i < 4; i++)
                 {
@@ -209,5 +211,5 @@ internal static class Litter
         Fly(Hat, 90, 2.55f, 3.1f, 1.5f, .30f, .9f, Rest(0, 2.62f)); Fly(Pole, 91, 5.2f, 2.0f, .9f, .10f, .5f, Rest(2, .05f)); Fly(Pole, 92, 1.3f, 2.6f, .7f, .10f, 2.3f, Rest(2, .05f));
     }
 
-    public static void Show() => MantisProject.Show.Add("litter", c => Whole.Draw(c, Matrix4x4.Identity));
+    public static void Show() => MantisProject.Show.Add("litter", c => { Whole.Draw(c, Matrix4x4.Identity); for (int k = 0; k < 4; k++) Tried.Draw(c, Matrix4x4.CreateRotationY(k * PI / 2), copy: k); });
 }
