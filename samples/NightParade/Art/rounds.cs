@@ -694,6 +694,21 @@ if (args is ["evening"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "wet", ..])
+{
+    // The wet row, with a ladle without a bottom, with a whole one, and with nothing.
+    int bad = 0; foreach (string has in new[] { ":ladle", ":whole", "" }) foreach (float skill in new[] { 1, .55f, .35f, 0 })
+    {
+        string row = ""; int passed = 0, held = 0; float all = 0; for (int seed = 0; seed < 6; seed++)
+        {
+            var w = new ProjectGame { Staged = "hunt:parade:row:wet" + has + "@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(seed + 3, 4); int lost = 0, i = 0, from = -1, caught = 0;
+            for (; i < 60 * 240 && w.Fact("parade.wet") == ""; i++) { var n = MantisProject.Tale.Parade.Of(w); if (args.Length > 2 && seed == 0 && skill == 1 && has == "" && i % 60 == 0) Console.WriteLine($"{i / 60} s: {n.S - MantisProject.Tale.Parade.Find(w.Hunter.Feet).S:0.0} behind the first, hand {n.Hand} out {n.Out:0.0} fist {n.Fist:0.0} breath {n.Breath}, V {n.V:0.0}, doubt {n.Doubt:0.00}, in {n.In}"); if (n.Row != 1 && i > 60) { row += " wrong row"; break; } if (n.In && from < 0) from = i; lost = Math.Max(lost, n.Lost); caught = Math.Max(caught, n.Caught); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+            row += $" {w.Fact("parade.wet")} {(i - from) / 60}s held {caught} left behind {lost} gave {w.Fact("parade.gave")};"; held += caught; all += (i - from) / 60f; if (w.Fact("parade.wet") == "passed") passed++; else if (w.Fact("parade.wet") == "") bad++;
+        }
+        bool right = skill > .5f ? passed == 6 && held <= (skill > .9f || has == ":ladle" ? 0 : 6) : skill > 0 || held >= 6; if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {(has == "" ? ":nothing" : has)}, skill {skill}: passed {passed} of 6, {all / 6:0} s, held {held} times:{row}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade"])
 {
     // The last row of the parade by five people, eight times each: how long, how often they were asked, and how much of the time somebody stared.

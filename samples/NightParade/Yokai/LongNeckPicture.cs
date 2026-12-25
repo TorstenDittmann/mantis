@@ -95,11 +95,11 @@ internal sealed class LongNeckPicture
 /// <summary>On the turntable: "show:neck" comes out of a collar and grows, "show:neck-near" is one piece of it at arm's length.</summary>
 internal static class LongNeckShow
 {
-    private static Folk.Likeness? _she;
+    private static Folk.Likeness? _warm, _bloodless;
     /// <summary>The head on the end of the neck. Asleep its eyes are open, and look at nothing.</summary>
     public static void Head(Canvas c, Matrix4x4 top, bool asleep = false, bool sees = false, bool stern = false)
     {
-        if (!Folk.Likeness.Here("otama")) return; _she ??= new("otama");
+        if (!Folk.Likeness.Here("otama")) return; var _she = stern ? _bloodless ??= new("bloodless") : _warm ??= new("otama");
         if (asleep)
         {
             // The eyes are open and wet, and come after whoever stands there, slowly, like the eyes of somebody who is not sure whether this is still the dream.
