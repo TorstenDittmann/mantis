@@ -167,17 +167,26 @@ internal static class Wardrobe
         var man = Outfit.Of(id); var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int _ in Fur(man, 1, furs, read: true)) { } foreach (var part in (SkinPart[])[With(Cloth(man, 0), Dress(own)), .. furs.Select(f => With(f, Pelt(man)))])
         {
             // Cut straight across the chest, so that the edge is one line, and leave out the arms.
-            bool[] arm = [.. part.Influences.Select(w => gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var made = new List<Vertex>(part.Mesh.Vertices); var weigh = new List<SkinWeights>(part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))); var keep = new List<uint>(); var all = part.Mesh.Indices!;
+            bool[] arm = [.. part.Influences.Select(w => gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var made = new List<Vertex>(part.Mesh.Vertices.Select(Flat)); var weigh = new List<SkinWeights>(part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))); var keep = new List<uint>(); var all = part.Mesh.Indices!;
             uint Edge(uint low, uint high) { var (p, q) = (made[(int)low], made[(int)high]); float t = (Chest - p.Position.Y) / (q.Position.Y - p.Position.Y); made.Add(p with { Position = Vector3.Lerp(p.Position, q.Position, t), Normal = Vector3.Normalize(Vector3.Lerp(p.Normal, q.Normal, t)), Color = Vector4.Lerp(p.Color, q.Color, t), UV = Vector2.Lerp(p.UV, q.UV, t) }); weigh.Add(weigh[(int)low]); return (uint)made.Count - 1; }
             for (int i = 0; i < all.Length; i += 3)
             {
-                uint x = all[i], y = all[i + 1], z = all[i + 2]; if (arm[x] || arm[y] || arm[z]) continue; bool X = made[(int)x].Position.Y < Chest, Y = made[(int)y].Position.Y < Chest, Z = made[(int)z].Position.Y < Chest; int below = (X ? 1 : 0) + (Y ? 1 : 0) + (Z ? 1 : 0); if (below == 0) continue; if (below == 3) { keep.AddRange([x, y, z]); continue; }
+                uint x = all[i], y = all[i + 1], z = all[i + 2]; if (arm[x] || arm[y] || arm[z]) continue; /* The trousers end under the hem, so that no knee comes through the coat. */ if (made[(int)x] is { Color.W: >= .125f and < .25f } && MathF.Max(made[(int)x].Position.Y, MathF.Max(made[(int)y].Position.Y, made[(int)z].Position.Y)) > .73f) continue; if (Lining(made[(int)x], made[(int)y], made[(int)z])) continue; bool X = made[(int)x].Position.Y < Chest, Y = made[(int)y].Position.Y < Chest, Z = made[(int)z].Position.Y < Chest; int below = (X ? 1 : 0) + (Y ? 1 : 0) + (Z ? 1 : 0); if (below == 0) continue; if (below == 3) { keep.AddRange([x, y, z]); continue; }
                 // Turn it until the corner that is alone on its side comes first.
                 while (X == Y || X == Z) { (x, y, z) = (y, z, x); (X, Y, Z) = (Y, Z, X); } if (X) keep.AddRange([x, Edge(x, y), Edge(x, z)]); else { uint one = Edge(y, x), two = Edge(z, x); keep.AddRange([one, y, z, one, z, two]); }
             }
             if (keep.Count > 0) parts.Add(new(part.Name, new Mesh([.. made], [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. weigh]));
         }
         var whole = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, Self)] = new(whole); return whole;
+        // The hem is turned in and up. Nobody sees that from above, but a thigh pushes it through the cloth in front of it as a black hole.
+        static bool Lining(in Vertex a, in Vertex b, in Vertex c) { var n = Vector3.Cross(b.Position - a.Position, c.Position - a.Position); return a is { Color.W: < .125f, Position.Y: > .68f and < .76f } && MathF.Max(a.Position.Y, MathF.Max(b.Position.Y, c.Position.Y)) > .70f && n.X * a.Position.X + n.Z * a.Position.Z < 0; }
+        // The fold in the middle of his coat stands five centimetres off it. From the side that is cloth, but from above it is a stiff ridge between his knees that his torch burns white.
+        static Vertex Flat(Vertex v)
+        {
+            float x = MathF.Abs(v.Position.X), y = v.Position.Y, over = v.Position.Z - .150f; if (over <= 0 || x > .20f || y is < .60f or > 1.01f) return v;
+            float much = Smooth((.20f - x) / .13f) * Smooth((1.01f - y) / .12f) * Smooth((y - .60f) / .05f), left = 1 - .78f * much; return v with { Position = v.Position with { Z = .150f + over * left }, Normal = Vector3.Normalize(v.Normal with { Z = v.Normal.Z / left }) };
+            static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+        }
         // Close below the belt a raised thigh folds the coat over itself, and from above one would look into the fold. There it stays with the hips.
         static SkinWeights Calm(SkinPart part, SkinWeights w, float y)
         {
