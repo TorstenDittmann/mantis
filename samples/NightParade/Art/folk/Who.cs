@@ -46,6 +46,8 @@ sealed record Who
     public Cut Hair { get; init; } = Cut.Nape;
     /// <summary>How far the hairline is moved up in millimetres, how many hairs there are, how much stands off, and how thick one is.</summary>
     public float Brow { get; init; } public int Hairs { get; init; } = 11000; public float Loose { get; init; } = 1; public float Thick { get; init; } = 1;
+    /// <summary>Whether the knot has slipped, with strands hanging at the temples.</summary>
+    public bool Undone { get; init; }
     /// <summary>How many hairs the brows have, and how strong they are.</summary>
     public int Brows { get; init; } = 420; public float BrowThick { get; init; } = 1;
 
@@ -56,19 +58,19 @@ sealed record Who
     }
 
     /// <summary>The first bride. She is the measure, so nothing is moved.</summary>
-    public static Who Oyuki => new() { Gaps = true, Name = "oyuki", Corner = -1.2f };
+    public static Who Oyuki => new() { Gaps = true, Name = "oyuki", Corner = -1.2f, Folds = .72f, Lines = .7f, Spots = .4f };
 
     /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
     public static Who Chiyo => new()
     {
-        Name = "chiyo", Seed = 17, Hair = Cut.Nape, Brow = 3, Loose = 1.6f, Brows = 620, BrowThick = 1.15f,
+        Name = "chiyo", Seed = 17, Hair = Cut.Crown, Undone = true, Brow = -3, Loose = 2.2f, Brows = 430, BrowThick = .8f,
         Bone =
         [
-            (new(0, -104, 4), 26, new(0, 4.5f, -.5f)), (new(30, -98, -22), 24, new(-1.5f, 4, 1)), (new(48, -82, -50), 24, new(-1.5f, 3, 0)), // a short chin and a small jaw
-            (new(42, -46, -8), 20, new(1, -1, 2)), (new(28, -52, 3), 14, new(0, 0, 2.2f)), (new(48, -64, -26), 18, new(2, 0, 1.4f)), (new(55, -20, -26), 18, new(-1, 0, 0)), // full cheeks over softer bones
+            (new(0, -104, 4), 26, new(0, 8.5f, -1.5f)), (new(30, -98, -22), 24, new(-3, 7, 0)), (new(48, -82, -50), 26, new(-2.5f, 5, 0)), // a short chin and a small jaw
+            (new(42, -40, -8), 20, new(1, 1, 3)), (new(28, -50, 3), 14, new(0, 0, 2.6f)), (new(48, -60, -24), 20, new(1.5f, 1, 2)), (new(55, -20, -26), 18, new(-1, 0, 0)), // full cheeks over softer bones
             (new(0, 42, 6), 34, new(0, 0, 1.2f)), (new(44, 47, -14), 26, new(2.4f, 0, 3)), (new(58, 25, -36), 18, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -1.8f)) // a round brow without ridges
         ],
-        NoseWide = .90f, Bridge = .5f, Tip = .86f, Lift = .5f, Open = .98f, Under = .94f, Hood = 1.15f, Slant = .9f, MouthWide = .93f, Corner = -.5f, UpperLip = 1.08f, LowerLip = 1.14f, Tired = .55f, Uneven = 1.3f, Folds = .08f, Lines = 0, Cords = .3f, Neck = 1.08f, Ears = .92f,
+        NoseWide = .82f, Bridge = 0, Tip = .80f, Lift = .4f, Open = 1.12f, Under = 1.04f, Hood = .9f, Slant = 1.1f, MouthWide = .85f, Corner = -.2f, UpperLip = 1.2f, LowerLip = 1.25f, Tired = .12f, Uneven = .7f, Folds = .08f, Lines = 0, Cords = .1f, Neck = .92f, Ears = .88f,
         Tone = new(.590f, .390f, .275f), Blood = new(.600f, .270f, .200f), Flush = .75f, Spots = .06f, Rough = .55f, Lips = new(.500f, .205f, .170f)
     };
 
@@ -209,7 +211,7 @@ sealed record Who
     /// <summary>His daughter Suzu, 8. Polite and stubborn: a broad brow, full cheeks, a mouth that is kept shut.</summary>
     public static Who Suzu => new()
     {
-        Name = "suzu", Seed = 8, Hair = Cut.Nape, Hairs = 11000, Brow = -2, Loose = 2.0f, Brows = 380, BrowThick = .9f,
+        Name = "suzu", Seed = 8, Hair = Cut.Short, Hairs = 11000, Brow = -4, Loose = 2.0f, Brows = 380, BrowThick = .9f,
         Bone =
         [
             (new(0, -104, 4), 30, new(0, 15, -1)), (new(30, -98, -22), 26, new(-2, 13, 1)), (new(48, -82, -50), 28, new(-4, 9, 3)), (new(42, -48, -12), 22, new(4.5f, 1, 5)), (new(48, -64, -26), 18, new(3.5f, 2, 3)), (new(55, -20, -26), 18, new(-1, 0, 1)), // cheeks from ear to ear
