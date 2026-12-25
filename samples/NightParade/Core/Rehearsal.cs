@@ -40,6 +40,8 @@ public sealed partial class ProjectGame
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
         ("prints:rain@15", false, [30]),
+        ("nozuchi:near@11", false, [20]),
+        ("nozuchi:heard@11", false, [900]),
         ("silk:six@20", true, [30]),
         ("silk:pulls@20", true, [120]),
         ("silk:free@20", true, [40]),
