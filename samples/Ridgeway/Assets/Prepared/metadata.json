@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "647c14153ee87e95a742c8b3d5263eddd1dcab12a24b3f12eb848ff2d1d51c76",
+  "fingerprint": "3bc7a3a8222e9d82181a7ff7d66b90b31289e5808965f200b9d464fe5540a219",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT",
@@ -16,8 +16,8 @@
       "license": null
     },
     "plant.glsl": {
-      "sha256": "47a04e132acc28a0f60a74fe88c9edd9173293a0b1e3a2fdc1b86e412b279227",
-      "bytes": 680,
+      "sha256": "e4ffa2b39b409d220ddc9f09e16edbc30affe539076efa8b0e8ab41cb18e287d",
+      "bytes": 758,
       "license": null
     },
     "shed.glsl": {
@@ -32,11 +32,11 @@
     }
   },
   "files": {
-    "Prepared/4138d4f47d3df545870023f2602323ba8e61e9f43f72ddc08667c7127a149e0c.surface": "802fa22994c817afe025fc4a402b6973297706f179a5888c8177cad9e34956da",
-    "Prepared/61868ae26d49ae6a005ad1f42b789790a6b4157dac13668ff32cf6afe77e0e8e.surface": "b579ba2920cf5fe7883ee121fb44d76d7112bba2a4ec09dd3b953797f713e735",
-    "Prepared/7b3fd6efc0f7c0053708d369358fcc3fbb65c000f2bbebf3b2e776cc11eac6eb.surface": "68d39995a6cf913fa1e810615a74e6868b81eae0cb116a7f2477586b60a7a665",
-    "Prepared/9f8dcb77779de15bb94764c6d2eb9e5ca3b54f19e5bca2cf44efe3da33318f35.surface": "283f8774f8de63207c4188627d37f04c70c4148b9c00f64e8225f97e1a39db18",
-    "manifest.json": "a43d594b44d428fde631558e161c3bb835612570dfd6b5ed0df81a863aa9d17c"
+    "Prepared/3a4767c63b868a951ed30241896aad570de01aefcaa487f6a6c247e99f84dc04.surface": "bff19ed51fd5c4c75a62ed80b3ef29a99ece1be342eba3ae2d392efe7f1a991d",
+    "Prepared/70b2e505af55c9a6426a3a936ce3d3614fbab5f35d98dabdafad676e1a8c447f.surface": "79cb160d5cbc6220be22b2a4c8016bd9d85df019bed74a6ed87c8b6dc3c9a928",
+    "Prepared/bfd4eab655160d0d09c65b0a040a2ee936df27bea07a1762f82b0ee473905b62.surface": "6a338225b9f310a312d9d45cf27b5f895d2ad6bcf6ebbc7d116cfd493e53279e",
+    "Prepared/f104ea5664283a49edc0c1ad958608ae55b6a039e9abd9520f18d8fa7297a708.surface": "11ee5dffe3942cedff4601f2a34e4205922abf0ad81ef204faefd95e386c5016",
+    "manifest.json": "71e4e64c6b488af3f625420f8a58c332c77f4e7178ff96d93fb5ee2a9eb84fbd"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"

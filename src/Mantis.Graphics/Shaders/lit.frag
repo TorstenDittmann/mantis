@@ -233,6 +233,7 @@ struct Surface {
     vec3 scatter;
     vec3 strand;
     float specular;
+    float puddles;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -294,8 +295,16 @@ const float SKY_DEPTH = 0.;
 // Surface.specular: the share of the white highlight that a surface which is not metal keeps.
 #ifdef CUSTOM
 float keptSpecular = 1.;
+// Surface.puddles: the share of the standing water that weather puts here.
+float keptPuddles = 1.;
 #else
 const float keptSpecular = 1.;
+#ifdef IMPOSTOR
+// Leaves let water run off. Their average can look as level as the ground.
+const float keptPuddles = 0.;
+#else
+const float keptPuddles = 1.;
+#endif
 #endif
 
 float hash21(vec2 p) {
@@ -703,7 +712,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
     float snow = 0.;
     if (WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
         snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
-    float puddles = WEATHER_OPEN.y * (1. - cover);
+    float puddles = keptPuddles > 0. ? WEATHER_OPEN.y * (1. - cover) : 0.;
     float rings = WEATHER_RIPPLES * (1. - cover);
     float up = clamp(geometric.y, 0., 1.);
     vec2 xz = world.xz / max(WEATHER_WIND.w, .001);
@@ -721,7 +730,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
     }
     if (puddles > 0. && up > .9) {
         // Fill the lowest parts of the noise first. The edge stays soft so puddles grow smoothly.
-        float water = smoothstep(1. - puddles - .04, 1. - puddles + .04, 1. - pattern) * smoothstep(.9, .97, up);
+        float water = smoothstep(1. - puddles - .04, 1. - puddles + .04, 1. - pattern) * smoothstep(.9, .97, up) * keptPuddles;
         base *= 1. - .35 * water * (1. - metallic);
         metallic = mix(metallic, 0., water);
         roughness = mix(roughness, .02, water);
@@ -1762,7 +1771,7 @@ vec4 physicalColor() {
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
-        drawScatter.rgb, strand, 1.);
+        drawScatter.rgb, strand, 1., 1.);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1781,6 +1790,7 @@ vec4 physicalColor() {
     scatter = clamp(s.scatter, 0., 1.);
     strand = unitOr(s.strand, vec3(0., 1., 0.));
     keptSpecular = clamp(s.specular, 0., 1.);
+    keptPuddles = clamp(s.puddles, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
