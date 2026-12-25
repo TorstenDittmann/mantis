@@ -12,6 +12,9 @@ public sealed partial class ProjectGame : CommandGame
     public override string Title => "Harbor watch";
     public override bool IsComplete => false;
     public override bool WantsTextInput => _editing;
+    // As a settings page would, the restart asks for another picture.
+    public override bool HdrOutput => _restarts > 0;
+    public override bool SmoothEdges => _restarts > 0;
     public override Replay<PlayerCommand> CommandReplay { get; } = new([]);
 
     private readonly Menu _menu = new(new("Resume"), new("Load", false), new("Name"), new("Restart"));

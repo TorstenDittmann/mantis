@@ -1038,6 +1038,18 @@
     "sound_thud_4": "sound/ogg/thud_4.ogg",
     "sound_thud_5": "sound/ogg/thud_5.ogg",
     "sound_thud_6": "sound/ogg/thud_6.ogg",
+    "sound_thunder_0": {
+      "path": "sound/ogg/thunder_0.ogg",
+      "stream": true
+    },
+    "sound_thunder_1": {
+      "path": "sound/ogg/thunder_1.ogg",
+      "stream": true
+    },
+    "sound_thunder_2": {
+      "path": "sound/ogg/thunder_2.ogg",
+      "stream": true
+    },
     "sound_timber_0": {
       "path": "sound/ogg/timber_0.ogg",
       "stream": true
