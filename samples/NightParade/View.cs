@@ -57,7 +57,7 @@ public sealed partial class ProjectGame
             Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
             _canvas.Begin(pose.Eye, front, blend, time);
-            _air.Draw(_canvas, game); Weight.Of("air", Scene);
+            Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
@@ -77,7 +77,7 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
-            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
+            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) Cats.Draw(game, _canvas); Weight.Of("dog", Scene);
             _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;

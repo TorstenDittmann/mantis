@@ -11,12 +11,12 @@ namespace MantisProject.Skies;
 internal sealed class Drift
 {
     private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.60f, .78f, .06f));
-    private readonly Mesh _maple = Maple(), _petal = Petal(), _fly = Solid.Sphere(1, 6, 4).With(Spark);
+    private readonly Mesh _maple = Maple(), _speck = Speck(), _petal = Petal(), _fly = Solid.Sphere(1, 6, 4).With(Spark);
     // Every leaf keeps its place in the array from picture to picture, or the renderer takes one for another and smears it over the sky. Those one does not see are nothing in size.
     private const int Near = 1000, Far = 3600, Flies = 900, Drops = 260;
     private static Vector4[] Dice(int count, int seed) => [.. Enumerable.Range(0, count).Select(i => new Vector4(SeededNoise.At(i, 1, seed), SeededNoise.At(i, 2, seed), SeededNoise.At(i, 3, seed), SeededNoise.At(i, 4, seed)))];
     private static readonly Vector4[] Close = Dice(Near, 71), Away = Dice(Far, 80), Swarm = Dice(Flies, 77);
-    private Instance[]? _leaves, _petals, _flies, _bursts;
+    private Instance[]? _leaves, _specks, _petals, _flies, _bursts;
     private static void Set(ref Instance[]? all, int count, int i, in Instance one) { if (all == null) { all = new Instance[count]; Array.Fill(all, new(Matrix4x4.CreateScale(1e-5f) * Matrix4x4.CreateTranslation(one.Model.Translation), Vector4.One)); } all[i] = one; }
 
     // Five fingers of a maple leaf, a little cupped, seen from both sides.
@@ -27,6 +27,12 @@ internal sealed class Drift
         for (int i = 0; i < reach.Length; i++) { float a = -2.35f + i * .5222f; if (i == 9) a = MathF.PI; var p = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)) * reach[i]; p.Y = .22f * p.LengthSquared(); v.Add(new(p, Vector3.Normalize(new(-.4f * p.X, 1, -.4f * p.Z)), Vector4.One, default)); }
         for (uint i = 0; i < 10; i++) { uint a = 1 + i, b = 1 + (i + 1) % 10; ix.AddRange([0, a, b, 0, b, a]); }
         return new([.. v], [.. ix]) { Material = Thin };
+    }
+    // From eleven metres on a leaf is a few pixels, and one sees only that it turns. There are thousands of them.
+    private static Mesh Speck()
+    {
+        var v = new List<Vertex>(); foreach (var (x, z, y) in new[] { (0f, 1.05f, .2f), (.60f, 0, .1f), (0, -.65f, .1f), (-.60f, 0, .1f) }) v.Add(new(new(x, y, z), Vector3.UnitY, Vector4.One, default));
+        return new([.. v], [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) { Material = Thin };
     }
     private static Mesh Petal()
     {
@@ -81,13 +87,13 @@ internal sealed class Drift
 
     public void Draw(Canvas canvas, ProjectGame w, in Spell air)
     {
-        _leaves = _petals = _flies = _bursts = null; if (air.Rain > .02f) Rain(canvas, air.Rain);
+        _leaves = _specks = _petals = _flies = _bursts = null; if (air.Rain > .02f) Rain(canvas, air.Rain);
         float time = canvas.Time; bool dark = w.Hour is < 5.4f or > 18.6f;
         if (dark && air.Rain < .2f) Glow(canvas, w, time);
         // A near box with single leaves that one can follow, and a far one that shows the gusts between the trees.
         Fall(canvas, w, air, time, Close, 32, 7, 0); Fall(canvas, w, air, time, Away, 96, 24, 1);
-        void Put(Mesh mesh, Instance[]? all, string id) { if (all != null) canvas.Scene.Batches.Add(new(mesh, all) { Passes = RenderPass.Color, Id = id }); }
-        Put(_maple, _leaves, "leaves"); Put(_petal, _petals, "petals"); Put(_fly, _flies, "fireflies"); Put(_burst, _bursts, "bursts");
+        void Put(Mesh mesh, Instance[]? all, string id) { if (all != null) canvas.Scene.Batches.Add(new(mesh, all) { Passes = RenderPass.Color, Layers = Shades.Fine, Id = id }); }
+        Put(_maple, _leaves, "leaves"); Put(_speck, _specks, "far-leaves"); Put(_petal, _petals, "petals"); Put(_fly, _flies, "fireflies"); Put(_burst, _bursts, "bursts");
     }
 
     /// <summary>What the wind carries. Gusts travel with it: in one the air is full, behind it hardly anything falls.</summary>
@@ -109,7 +115,7 @@ internal sealed class Drift
             float edge = gust * Easing.Smooth((away - 1.5f) / 1.3f) * Easing.Smooth((wide / 2 - MathF.Max(MathF.Abs(p.X - eye.X), MathF.Abs(p.Z - eye.Z))) / (wide * .1f)) * Easing.Smooth((tall / 2 - MathF.Abs(p.Y - eye.Y - tall * .2f)) / 1.5f) * (far == 1 ? Easing.Smooth((away - 11) / 4) : 1);
             float size = (petal ? .019f : .028f) * (.75f + .5f * d) * edge * (1 + MathF.Max(0, away - 4) * (petal ? .22f : .30f)); if (size < .002f) continue;
             var one = new Instance(Matrix4x4.CreateScale(size) * turn * Matrix4x4.CreateTranslation(p), new(petal ? Vector3.Lerp(new(.90f, .50f, .60f), new(.92f, .74f, .78f), b) : Vector3.Lerp(new(.55f, .06f, .015f), new(.62f, .26f, .03f), b), 1));
-            if (petal) Set(ref _petals, Near + Far, far * Near + i, one); else Set(ref _leaves, Near + Far, far * Near + i, one);
+            if (petal) Set(ref _petals, Near + Far, far * Near + i, one); else if (far == 1) Set(ref _specks, Far, i, one); else Set(ref _leaves, Near, i, one);
         }
     }
 
