@@ -117,6 +117,17 @@ byte[] Prepare(string root)
     Check.That(((string)data["wgsl"]!).Contains("fn main(") && ((string)data["mappedWgsl"]!).Contains("fn main("), "wgsl entry points");
     Check.Json("[0.3, 1, 0, 0]", data["parameters"]![1]!["default"]);
 
+    // A constant table read with a changing index compiles, and the report says what it costs. A constant index is free.
+    Check.That(report["shaderWarnings"] is null, report.ToJsonString());
+    const string table = "const vec3 TINTS[8] = vec3[8](vec3(.1), vec3(.2), vec3(.3), vec3(.4), vec3(.5), vec3(.6), vec3(.7), vec3(.8));\n";
+    foreach (var (index, warnings) in new[] { ("int(i.uv.x * 7.)", 1), ("3", 0) })
+    {
+        var tinted = Project(Path.Combine(root, "table"), table + Source.Replace("s.occlusion = finish.y;", $"s.occlusion = finish.y * TINTS[{index}].x;"));
+        var told = Cli.Json("prepare", "--project", tinted)["shaderWarnings"]?.AsArray();
+        Check.Equal(warnings, told?.Count ?? 0);
+        if (warnings == 1) Check.That(((string)told![0]!).StartsWith("Art/test.glsl: reads a constant table of 8 vec3 (96 bytes)"), told.ToJsonString());
+    }
+
     // A verified unchanged preparation needs no compiler, also when a check runs.
     var bare = new Dictionary<string, string> { ["PATH"] = "/nonexistent", ["MANTIS_GLSLANG"] = "", ["MANTIS_SPIRV_CROSS"] = "" };
     foreach (var command in new[] { new[] { "prepare", "--check" }, ["prepare"] })

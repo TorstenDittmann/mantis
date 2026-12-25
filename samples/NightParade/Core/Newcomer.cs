@@ -81,6 +81,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         }
         if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
         Wish = "back"; bool over = game.Fact("hunt.night") == "none" && game.Fact("rest.otama") == ""; if (over && ++_read > 600) { Done = true; return default(PlayerCommand); }
+        if (!over && seed % 4 != 0 && (Tale.WayBack.Shown(game) || Tale.WayBack.Follow(game) != null)) return Tale.WayBack.Follow(game) is { } light ? Walk(light) : Look(Tale.Bed.At.Value + new Vector3(0, .3f, 0), default);
         if (!over && Tale.WayBack.Next(game, seed % 2 == 1) is { } next && ++_look < 900) return Far(Flat(game.Hunter.Feet), Flat(next.Stand)) > .7f ? Walk(next.Stand) : Look(next.Look, game.Offer?.Id == next.Id && game.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         return over ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
     }

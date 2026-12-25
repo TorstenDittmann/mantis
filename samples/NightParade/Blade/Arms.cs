@@ -45,6 +45,8 @@ internal static class Arms
             // The sword goes home, or comes from there.
             if (t >= 1) t = MathF.Max(0, 2 - (h.Bow.Change + blend) / (Bow.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        // Who sits at a meal has other things in the hands.
+        if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;

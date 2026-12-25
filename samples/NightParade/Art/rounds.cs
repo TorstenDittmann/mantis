@@ -29,7 +29,11 @@ if (args is ["lights"])
 {
     var eye = MantisProject.Homes.Loft.Pillow + new Vector3(0, .25f, 0); var f = Exact.Unit(Exact.Flat(MantisProject.Homes.Loft.Window - eye)); var r = Exact.Right(f); foreach (var p in MantisProject.Tale.Lights.Points()) { var to = p - eye; float d = Vector3.Dot(to, f); float free = 9; for (int i = 5; i < 98; i++) { var q = Vector3.Lerp(eye, p, i / 100f); free = MathF.Min(free, q.Y - Ground.Height(q.X, q.Z)); } Console.WriteLine($"{p:F0} side {Vector3.Dot(to, r) / d:F3} up {to.Y / d:F3} far {to.Length():F0} free {free:F1}"); } return 0;
 }
-if (args is ["back"]) { var g = new ProjectGame { Staged = "back@20.9" }; g.Reset(); for (int i = 0; i < 6000; i++) { g.StepCommand(g.Stage == Stage.Title ? i == 480 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default : MantisProject.Tale.WayBack.Guide(g)); if (i % 120 == 0) Console.WriteLine($"{i} s {MantisProject.Yokai.Walker.On(g.Hunter.Feet).S:0} crow {(MantisProject.Tale.WayBack.Crow(g) is { } c ? $"{MantisProject.Yokai.Walker.On(c.At).S:0} far {System.Numerics.Vector3.Distance(c.At, g.Hunter.Feet):0}" : "home")} light {(MantisProject.Tale.WayBack.LightAt(g) is { } l ? $"{MantisProject.Yokai.Walker.On(l).S:0.0}" : "none")} {g.Running?.Id}"); } return 0; }
+if (args is ["back", var ended]) { var g = new ProjectGame { Staged = $"back:{ended}@20.9" }; g.Reset(); for (int i = 0; i < 9000; i++) { g.StepCommand(g.Stage == Stage.Title ? i == 480 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default : MantisProject.Tale.WayBack.Guide(g)); if (i % 120 == 0) Console.WriteLine($"{i} s {MantisProject.Yokai.Walker.On(g.Hunter.Feet).S:0} crow {(MantisProject.Tale.WayBack.Crow(g) is { } c ? $"{MantisProject.Yokai.Walker.On(c.At).S:0} far {System.Numerics.Vector3.Distance(c.At, g.Hunter.Feet):0}" : "home")} light {(MantisProject.Tale.WayBack.LightAt(g) is { } l ? $"{MantisProject.Yokai.Walker.On(l).S:0.0}" : "none")} {g.Running?.Id} bed {g.Fact("otter.bed")} led {g.Fact("otter.led")} at {g.Hunter.Feet:0}"); } return 0; }
+// NIGHT_STAGE=hunt:otama:morning@7.4 rounds.cs -- meal: what players of different seeds do at the bench, by the tick of the picture.
+if (args is ["meal"]) { for (int seed = 0; seed < 8; seed++) { string last = ""; Console.Write($"seed {seed}:"); Pilot.Record(60 * 130, seed, .8f, watch: (g, i) => { var n = MantisProject.Yokai.Otama.Of(g); string now = n.Meal is { } m ? $"{m.Now}{(m.Sat ? "" : "/up")} bites {m.Bites} salt {m.Salt} slip {n.She?.Slip:0.0} choice {n.Choice}" : "none"; if (now != last) Console.Write($" | {g.Tick} {last = now}"); }); Console.WriteLine(); } return 0; }
+if (args is ["tea"]) { var o = MantisProject.Homes.Momiji.On(0, .3f); var x = MantisProject.Homes.Momiji.On(1, .3f) - o; var z = MantisProject.Homes.Momiji.On(0, 1.3f) - o; void P(string n, System.Numerics.Vector3 p) => Console.WriteLine($"{n} {p:0.00} s {System.Numerics.Vector3.Dot(p - o, x with { Y = 0 }):0.00} l {System.Numerics.Vector3.Dot(p - o, z with { Y = 0 }):0.00}"); P("tea", MantisProject.Tale.Town.Tea); P("gap", MantisProject.Yokai.Otama.Gap); P("bench", MantisProject.Homes.Momiji.On(13.4f, -2.35f)); foreach (var d in MantisProject.Homes.Momiji.Doors) P("door " + d.House + " way " + d.Out.ToString("0.0"), d.At); return 0; }
+if (args is ["dike"]) { var bw = MantisProject.Tale.Bed.Way.Value; float bl = 0; for (int i = 1; i < bw.Length; i++) bl += System.Numerics.Vector3.Distance(bw[i], bw[i - 1]); Console.WriteLine($"way {bl:0} m, bed {MantisProject.Tale.Bed.At.Value:0.0}: " + string.Join(" ", bw.Select(p => $"{p.X:0},{p.Z:0},{p.Y:0.0}{(MantisProject.Island.Fields.In(p.X, p.Z) > .3f ? "#" : MantisProject.Island.Fields.Edge(p.X, p.Z) > .5f ? "=" : "")}"))); for (float z = -450; z < -290; z += 5) { var row = new System.Text.StringBuilder($"{z:0} {MantisProject.Ground.Height(-360, z):00} {MantisProject.Ground.Height(-320, z):00} "); for (float x = -420; x < -200; x += 3) { bool rice = false, bank = false; for (int k = 0; k < 9; k++) { float px = x + (k % 3 - 1) * 1.8f, pz = z + (k / 3 - 1) * 1.8f; rice |= MantisProject.Island.Fields.In(px, pz) > .1f; bank |= MantisProject.Island.Fields.Edge(px, pz) > .1f; } row.Append(MantisProject.Yokai.Walker.On(new(x, 0, z)).Off < 2.5f ? '+' : rice ? '#' : bank ? '=' : MantisProject.Ground.Slope(x, z) is < .14f ? '.' : MantisProject.Ground.Slope(x, z) < .3f ? ',' : '^'); } Console.WriteLine(row); } foreach (var f in MantisProject.Island.Fields.Rice.Select(f => (F: f, On: MantisProject.Yokai.Walker.On(f.Middle))).Where(f => f.On.Off < 60).OrderBy(f => f.On.S)) Console.WriteLine($"{f.F.Middle.X:0},{f.F.Middle.Z:0} high {f.F.High:0.0} s {f.On.S:0} off {f.On.Off:0.0} side {(System.Numerics.Vector3.Dot(f.F.Middle - MantisProject.Yokai.Walker.At(f.On.S), Exact.Right(System.Numerics.Vector3.Normalize(MantisProject.Yokai.Walker.At(f.On.S + 1) - MantisProject.Yokai.Walker.At(f.On.S - 1)))) > 0 ? "R" : "L")}"); return 0; }
 if (args is ["byway"]) { float end = MantisProject.Yokai.Walker.On(Isle.Of("mill").At).S; Console.WriteLine($"end {end} stone {MantisProject.Tale.Byway.Post:0.00} crow {MantisProject.Tale.Byway.Straw:0.00}"); for (float q = 0; q < end; q += 12) Console.WriteLine($"{q} {MantisProject.Yokai.Walker.At(q):0.0}"); foreach (var f in MantisProject.Island.Fields.Rice.OrderBy(f => MantisProject.Yokai.Walker.On(f.Middle).Off).Take(9)) { var on = MantisProject.Yokai.Walker.On(f.Middle); Console.WriteLine($"field {f.Middle:0.0} s {on.S:0} off {on.Off:0.0} dice {f.Dice:0.00}"); } return 0; }
 if (args is ["roads"])
 {
@@ -151,6 +155,34 @@ if (args is ["hour", ..])
         See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("lights", g.Fact("lights")); See("bowl", g.Fact("night.bowl")); See("knock", g.Fact("night.knock")); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
+}
+if (args is ["read", ..])
+{
+    // rounds.cs -- read [runs]: every text of the first hour, and how long it really stands there.
+    // Somebody who reads slowly needs half a second to notice a text and one second for eleven letters. In a fight that is hopeless, so those are listed on their own.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 4; var texts = new System.Collections.Concurrent.ConcurrentBag<(string Text, float Stood, bool Fight, string By, long At, string Where)>();
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        var shelf = new MantisProject.Tale.Shelf(); var on = new Dictionary<MantisProject.Tale.Shelf.Row, (long Seen, bool Fight, string Where)>();
+        Newcomer.Record(60 * 60 * 40, 3 + k, .35f + .2f * (k % 3), (Verdict)(1 + k % 3), (g, _) =>
+        {
+            shelf.Follow(g); string by = shelf.Rows.Count > 0 ? shelf.Rows[0].Text : g.Reading ? "the scroll" : "";
+            foreach (var gone in on.Keys.Where(r => !shelf.Rows.Contains(r)).ToArray()) { on.Remove(gone, out var was); texts.Add((gone.Text, was.Seen / 60f, was.Fight, by, gone.At, was.Where)); }
+            foreach (var row in shelf.Rows)
+            {
+                if (!on.TryGetValue(row, out var one)) one = (0, g.Chapter is not Chapter.Free && g.Ape.Mood is Mood.Attack or Mood.Stalk or Mood.Approach or Mood.Hold || g.Rival is { Health: > 0 } && g.Running != null && g.Hunter.SinceHurt < 600, g.Running?.Id ?? g.Chapter.ToString());
+                on[row] = one with { Seen = one.Seen + (g.Reading ? 0 : 1) };
+            }
+        });
+    });
+    float Need(string t) => MantisProject.Tale.Shelf.Need(t) / 60f;
+    foreach (bool f in new[] { false, true })
+    {
+        Console.WriteLine(f ? "In a fight:" : "In peace:");
+        foreach (var g in texts.GroupBy(t => t.Text).Where(g => g.Count(t => t.Fight) * 2 > g.Count() == f).Select(g => (g.Key, Best: g.Max(t => t.Stood), Least: g.MinBy(t => t.Stood), Times: g.Count(), Short: g.Count(t => t.Stood < Need(t.Text) * .9f))).Where(g => g.Short * 3 > g.Times).OrderBy(g => g.Least.At))
+            Console.WriteLine($"  {g.Least.At / 3600}:{g.Least.At / 60 % 60:00} {g.Least.Where,-8} stood {g.Least.Stood:F1} to {g.Best:F1} s, needs {Need(g.Key):F1} | {g.Short} of {g.Times} | {g.Key}{(g.Least.By == "" ? "" : $"   <- covered by: {g.Least.By}")}");
+    }
+    Console.WriteLine($"{texts.Select(t => t.Text).Distinct().Count()} texts"); return 0;
 }
 if (args is ["novice", ..])
 {

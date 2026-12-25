@@ -52,10 +52,13 @@ internal sealed class Kawauso
     public void Lead(ProjectGame w, Vector3? to, float pace)
     {
         Before = Feet; Ticks++; var way = to is { } t ? Flat(t - Feet) : default; if (way.Length() < .05f) { Face = Unit(Face + Scale(Unit(Flat(w.Hunter.Feet - Feet)), .06f)); Pose(w.Hunter.Eyes); return; }
-        way = Unit(way); Face = Unit(Face + Scale(way, .14f)); Feet = Ground.On(Feet + Scale(way, pace / 60)); _steps += pace / 60 / .19f; if ((int)_steps != (int)(_steps - pace / 60 / .19f)) w.Cue("foot-wet", Feet, .10f); Pose(null);
+        way = Unit(way); Face = Unit(Face + Scale(way, .14f)); Feet = Ground.On(Feet + Scale(way, pace / 60)); _steps += pace / 60 / .19f; if ((int)(_steps / 3) != (int)((_steps - pace / 60 / .19f) / 3)) w.Cue("foot-wet", Feet, .14f); Pose(null);
     }
     /// <summary>The light stays, and it is gone.</summary>
     public void Go(ProjectGame w) => Off(w);
+    /// <summary>It stands and looks at something. How deep it bows, and whether its light is out.</summary>
+    public void Stand(Vector3 at) { Before = Feet; Ticks++; Face = Unit(Face + Scale(Unit(Flat(at - Feet)), .08f)); Pose(Vector3.Lerp(at + new Vector3(0, 1.0f, 0), Feet + Scale(Face, .35f), Bow)); }
+    public float Bow; public bool Dark;
     private float _steps;
     public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .85f) + Scale(Unit(Flat(Feet - w.Hunter.Feet)), .65f)), Feet); w.Cue("yelp", Feet, .35f); w.Speak("“Not me,” it says.", 170); }
 
@@ -82,6 +85,6 @@ internal sealed class Kawauso
         if (Now != Does.Leads) return;
         Rush.Draw(canvas, Matrix4x4.CreateScale(.72f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .10f) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, -.022f, .004f) * _body.Crown(blend));
         var hand = Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z)) * Matrix4x4.CreateTranslation(_body.Hand(1, blend).Translation); Stick.Draw(canvas, hand);
-        Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin((Ticks + blend) * .17f)));
+        if (!Dark) Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin((Ticks + blend) * .17f)));
     }
 }

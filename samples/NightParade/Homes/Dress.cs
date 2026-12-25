@@ -80,7 +80,7 @@ internal static class Dress
             case Trade.Pots:
                 for (int i = 0; i < 9; i++) { float s = .10f + .12f * Dice(k + i); int row = i % 3; Put(m, new(a + .25f + (i / 3) * .62f + .1f * Dice(i), y, z - .30f - row * .42f), i, q => { if (i % 2 == 0) Bowl(q, i % 4 == 0 ? Looks.Celadon : Looks.Bowl, s * .8f, s * .7f); else Flask(q, s * 1.7f, i % 3 == 0 ? Looks.Celadon : null); }); } break;
             case Trade.Tea:
-                foreach (int s in (int[])[0, 1]) Put(m, new(a + .52f + s * .85f, y, z - 1.05f), 0, Seat); Put(m, new(a + .95f, y, z - .50f), .1f, q => Tray(q, false)); m.Turned(Looks.Stove, new(a + .30f, y, z - .34f), [new(0, 0), new(.15f, 0), new(.17f, .12f), new(.16f, .22f), new(.13f, .22f), new(.12f, .12f), new(0, .10f)], null, 24); Put(m, new(a + .30f, y + .30f, z - .34f), .6f, TeaKettle);
+                foreach (int s in (int[])[0, 1]) Put(m, new(a + .52f + s * .85f, y, z - 1.05f), 0, Seat); if (a > -2) Put(m, new(a + .95f, y, z - .50f), .1f, q => Tray(q, false)); m.Turned(Looks.Stove, new(a + .30f, y, z - .34f), [new(0, 0), new(.15f, 0), new(.17f, .12f), new(.16f, .22f), new(.13f, .22f), new(.12f, .12f), new(0, .10f)], null, 24); Put(m, new(a + .30f, y + .30f, z - .34f), .6f, TeaKettle);
                 for (int i = 0; i < 6; i++) Put(m, new(a + .7f + i * .14f, y + 1.10f, z - 1.54f), i, q => Flask(q, .15f + .06f * Dice(i + k))); m.Timber(Looks.Smoked, new(a + .08f, y + 1.09f, z - 1.54f), new(a + Ken - .08f, y + 1.09f, z - 1.54f), .22f, .03f, Vector3.UnitZ, null, .001f); break;
             case Trade.Combs: Combs(m, a, z); break;
         }

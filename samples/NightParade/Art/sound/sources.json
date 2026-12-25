@@ -679,6 +679,14 @@
     "split": "train",
     "row": 2712
   },
+  "218335": {
+    "title": "Cereal bowl, pick up, put down on countertop table.",
+    "by": "SpliceSound",
+    "license": "CC0-1.0",
+    "sha256": "7fcbfc4a93097c27c90490f6081cee9a67999a82f2463ff8df3b2c8e98570574",
+    "split": "test",
+    "row": 45304
+  },
   "218461": {
     "title": "wood block.",
     "by": "thomasjaunism",
@@ -958,6 +966,14 @@
     "sha256": "04b3d8ae41cdb4a0b8a558b88bd503a53b2f1753577d64f54b9b34ebf9973656",
     "split": "train",
     "row": 75607
+  },
+  "377051": {
+    "title": "Placing tray on the table.",
+    "by": "MilanKovanda",
+    "license": "CC0-1.0",
+    "sha256": "d0587d9e637c13a0357978b915a43f8e8521f9c11493a6fba9b9f7a7575cdc45",
+    "split": "train",
+    "row": 199147
   },
   "389304": {
     "title": "woodpecker1a.",
@@ -1471,6 +1487,14 @@
     "split": "train",
     "row": 8288
   },
+  "493518": {
+    "title": "HOR Gore Celeri 09.",
+    "by": "Globbie",
+    "license": "CC0-1.0",
+    "sha256": "86f35fb138db3d47e258979f601d8ca1b06edfb3bf6855207d8241a478eedcc0",
+    "split": "test",
+    "row": 20834
+  },
   "499709": {
     "title": "shakuhachi sound.",
     "by": "PhonosUPF",
@@ -1543,6 +1567,14 @@
     "split": "train",
     "row": 173645
   },
+  "507807": {
+    "title": "cup-falls-1.",
+    "by": "Lorettov",
+    "license": "CC0-1.0",
+    "sha256": "356bc93eb843cb994cd37a72494c3451418334d944c13efda26fc24db6c76085",
+    "split": "train",
+    "row": 48757
+  },
   "508674": {
     "title": "Fluttering Chinese Fan 01.",
     "by": "leonelmail",
@@ -1614,6 +1646,14 @@
     "sha256": "04c1c78bdabfe4aefc508ba279136d4c12acc6deba9d2e2232e4b7ae3096de8e",
     "split": "train",
     "row": 80487
+  },
+  "528894": {
+    "title": "Bowl Put Down On Table.",
+    "by": "Jae-Aye",
+    "license": "CC0-1.0",
+    "sha256": "427db5e0a8278b7c52dcad178033b088acd0a64b898f462649690b9b2258d7b1",
+    "split": "train",
+    "row": 74738
   },
   "530078": {
     "title": "flapping.",
@@ -1982,6 +2022,14 @@
     "sha256": "325131170b186fb30ce33082c40aa6332c6aaa39e538c12741996f3bc58f61a3",
     "split": "train",
     "row": 197757
+  },
+  "632337": {
+    "title": "Mug smash.",
+    "by": "MordinSolus",
+    "license": "CC0-1.0",
+    "sha256": "3c3bdb4ae6a58689c4b06bf500f2111b9e909e91c639d1caf036ab0ef61bd29d",
+    "split": "train",
+    "row": 221455
   },
   "633220": {
     "title": "kid gasp.",
