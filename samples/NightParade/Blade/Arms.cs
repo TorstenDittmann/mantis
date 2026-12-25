@@ -64,7 +64,7 @@ internal static class Arms
             canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .055f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
         }
         var h = game.Hunter.Sword.Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
-        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Blend) is >= 0 and < 26 and var age)
             canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * .34f + up * .16f, new Vector3(1, .72f, .48f) * (blow.Heavy ? .040f : .026f) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
