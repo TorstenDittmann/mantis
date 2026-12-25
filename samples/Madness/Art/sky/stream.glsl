@@ -5,13 +5,13 @@
 float landAt(vec2 p) { vec2 q = textureLod(heights, (p - plot.xy) / plot.z + .5, 0.).rg; return span.x + (q.x * 65280. + q.y * 255.) / 65535. * span.y; }
 // The front of a squall is a wall that rolls: round lumps with deep folds between them, higher and lower along its length, that lean over what lies before
 // them. Before it the wind holds its breath. x: strength of the wind, y: how near its skin is, z: how much of the squall is here, w: how close to its crest.
-float lumps(vec2 p) { return min(abs(2. * noise2(p) - 1.) * 1.7, 1.); }
+float lumps(vec2 p) { float x = 2. * noise2(p) - 1.; return min(sqrt(x * x + .035) * 1.7 - .2, 1.); }
 vec4 gustAt(vec2 p, float up) {
     vec2 r = p - cameraPosition().xz; float g = mix(waves.x, waves.y, clamp((dot(r, breeze.xy) + 60.) / 100., 0., 1.)); if (waves.w <= 0.) return vec4(clamp(g, .2, 1.8), 0., 0., 0.);
     float turn = (fract(waves.w) - .5) * 6.2831853; vec2 to = vec2(cos(turn), sin(turn)); float c = dot(p, vec2(-to.y, to.x)), far = smoothstep(2., 20., length(r)), rolls = waves.z * .045;
-    float crest = 9. + 13. * noise2(vec2(c * .021, 3.)) + 5. * lumps(vec2(c * .085, rolls * .6)), high = up / crest;
+    float crest = 14. + 19. * noise2(vec2(c * .021, 3.)) + 5. * lumps(vec2(c * .085, rolls * .6)), high = up / crest;
     float bulge = (noise2(vec2(c * .022, rolls * .4)) - .5) * 12. + (lumps(vec2(c * .075, up * .10 + rolls)) - .5) * 9. + (lumps(vec2(c * .21 + 7., up * .27 + rolls * 2.2)) - .5) * 3.5 + 3. * sin(min(high, 1.) * 3.14) - 7. * high * high;
-    float behind = waves.z - dot(r, to) + bulge * far, on = behind > 0. ? smoothstep(0., 2.5, behind) * (1. - smoothstep(0., 26., behind - floor(waves.w))) * mix(1., smoothstep(1.25, .85, high), far) : 0.;
+    float behind = waves.z - dot(r, to) + bulge * far, on = behind > 0. ? smoothstep(0., 7., behind) * (1. - smoothstep(0., 26., behind - floor(waves.w))) * mix(1., smoothstep(1.4, .55, high), far) : 0.;
     return vec4(clamp(behind > 0. ? mix(g, 1.8, on) : mix(g, min(g, .06), smoothstep(-60., -35., behind)), .05, 1.8), on * exp(-max(behind, 0.) / 5.) * smoothstep(3., 14., length(r)), on, smoothstep(.35, 1.05, high));
 }
 // How much of a layer that thins out upward lies between two heights above the ground.
@@ -49,7 +49,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         // A thick curtain keeps the light from its own heart.
         float falling = fog * veil * (.15 * smoothstep(0., .3, g) + .80 * g * g) * (1. + 3. * blown.y * smoothstep(1., .2, up / (9. + 9. * noise2(w * .11)))), lost = 1. - exp(-(thick + falling) * l); vec3 lit = storm ? sky * mix(1.28, .52, clamp(veil * .32, 0., 1.)) : skylight.rgb * .92;
         // By day such a wall shines. At night it swallows what light there is, and only its crest and the snow it tears up at its foot keep some of it.
-        lit *= mix(1. + 1.1 * blown.y * exp(-up / 12.), mix(1., .16 + blown.y * (1.0 * blown.w * blown.w * blown.w + .5 * exp(-up / 1.5)), min(blown.z * 4., 1.)), min(night * 1.6, 1.));
+        lit *= mix(1. + 1.1 * blown.y * exp(-up / 12.), mix(1., .16 + blown.y * (.35 * blown.w * blown.w + .4 * exp(-up / 1.5)), min(blown.z * 40., 1.)), min(night * 1.6, 1.));
         light += clear * lost * (lit + sunshine.rgb * gold * sun); clear *= 1. - lost; at = next; before = after;
     }
     if (storm && all > end) { float lost = 1. - exp(-fog * min(all - end, 4000.)); light += clear * lost * (sky + sunshine.rgb * gold); clear *= 1. - lost; }

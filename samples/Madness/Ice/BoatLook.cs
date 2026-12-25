@@ -32,10 +32,10 @@ internal static class BoatLook
     private static Vector4 Tone(float paint, float wear = 0, float shade = 1) => new(paint, 0, wear, shade);
     private static Mesh Finish(Shape shape, ShaderMaterial look, float lift = 0) => shape.Build(look, v => v with { Color = v.Color with { Y = Math.Clamp((v.Position.Y + lift + .5f) / 1.6f, 0, 1) } });
 
-    public static void Load()
+    public static IEnumerable<float> Load()
     {
-        if (Parts.Count > 0 && ReferenceEquals(_from, Stock.Of("c01"))) return; _from = Stock.Of("c01"); Parts.Clear(); Stock.Passing(() => { _from = null; Parts.Clear(); }); Shape hull = new(), wood = new(), rope = new(), sheet = new(), iron = new(), pale = new();
-        foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+        if (Parts.Count > 0 && ReferenceEquals(_from, Stock.Of("c01"))) yield break; _from = Stock.Of("c01"); Parts.Clear(); Stock.Passing(() => { _from = null; Parts.Clear(); }); Shape hull = new(), wood = new(), rope = new(), sheet = new(), iron = new(), pale = new();
+        foreach (int s in (int[])[-1, 1])
         {
             // Nine strakes, each lapping over the one below. The lowest edge of each is rubbed bare first.
             for (int k = 0; k < 9; k++)
@@ -45,6 +45,7 @@ internal static class BoatLook
                 // The thickness of its edge, which throws the line of shadow.
                 hull.Sheet((u, v) => Side(s > 0 ? 1 - 2 * u : 2 * u - 1, a, .020f * v, s), 40, 1, (u, v) => new((row + .01f) * Strake + v * .02f, (s > 0 ? 1 - 2 * u : 2 * u - 1) * Half + shift), (_, _) => Tone(Bare, 0, .5f));
             }
+            yield return s < 0 ? .1f : .5f;
             // The inside shows the same strakes.
             for (int k = 0; k < 9; k++) { float a = k / 9f, b = (k + 1) / 9f; int row = k * 3 + 40; wood.Sheet((u, v) => { float t = (s < 0 ? 1 - 2 * u : 2 * u - 1) * .985f; var p = Side(t, a + (b - a) * v, -.028f - .012f * v, s); return p with { Y = p.Y + .02f * (1 - (a + (b - a) * v)) }; }, 30, 2, (u, v) => new((v + row) * .15f, (u * 2 - 1) * Half + k * .9f), (_, v) => Tone(Grey, .1f + (v > .9f ? .3f : 0), (.55f + .45f * (a + (b - a) * v)) * (v > .9f ? .7f : 1))); }
             // Rail with a rubbing strake under it, the board that carries the thwarts, ribs.
@@ -58,6 +59,7 @@ internal static class BoatLook
                 float z = Whaleboat.Thwarts[oar] + Lock; var p = Side(z / Half, 1, 0, s); wood.Tone = Tone(Bare, 0, .7f); wood.Box(new(p.X, p.Y + .035f, z), new(.075f, .05f, .34f), seed: (uint)oar + 3); foreach (float d in (ReadOnlySpan<float>)[-.05f, .05f]) iron.Tube([new(p.X, p.Y + .04f, z + d), new(p.X, p.Y + .13f, z + d * 1.05f), new(p.X, p.Y + .175f, z + d * 1.35f)], t => .011f - .002f * t, 8);
                 for (int w = 0; w < 3; w++) rope.Tube([.. Enumerable.Range(0, 13).Select(i => { var (sn, c) = MathF.SinCos(i * MathF.Tau / 12); return new Vector3(p.X + c * .052f, p.Y + .012f + sn * .058f, z + (w - 1) * .021f + .13f); })], _ => .0095f, 6, false);
             }
+            yield return s < 0 ? .3f : .7f;
             // The line along her side, for whoever is in the water. Short lashings hold it at the rail.
             for (int i = -4; i < 4; i++)
             {
@@ -69,6 +71,7 @@ internal static class BoatLook
         }
         foreach (float e in (ReadOnlySpan<float>)[-1, 1]) { hull.Tone = Tone(White, .55f, .9f); hull.Tube([new(0, Whaleboat.Keel(e) - .04f, e * Half * .985f), new(0, .15f, e * (Half + .012f)), new(0, .5f, e * (Half + .03f)), new(0, Whaleboat.Rim(e) + .16f, e * (Half + .05f))], t => .045f - .006f * t, 10); iron.Tube([new(0, .0f, e * (Half + .045f)), new(0, .4f, e * (Half + .068f)), new(0, Whaleboat.Rim(e) + .05f, e * (Half + .088f))], _ => .012f, 6); }
         hull.Tone = Tone(White, .5f, .9f); hull.Box(new(0, -.33f, 0), new(.07f, .09f, Whaleboat.Long * .86f));
+        yield return .8f;
         // Boards on the bottom, thwarts that breeches have polished, knees that hold them, and a stretcher for the feet of each rower.
         for (int i = -2; i <= 2; i++) { wood.Tone = Tone(Bare, 0, .62f + .1f * SeededNoise.At(i, 3, 5, 8)); wood.Box(new(i * .17f, -.165f, 0), new(.155f, .025f, 5.6f), seed: (uint)(i + 20)); }
         foreach (float z in Whaleboat.Thwarts) { float wide = Whaleboat.Beam(z / Half); wood.Tone = Tone(Bare, 0, .92f); wood.Box(new(0, .235f, z - .02f), new(wide * 1.86f, .04f, .25f), seed: (uint)(z * 9 + 60)); wood.Tone = Tone(Bare, 0, .6f); wood.Box(new(0, -.09f, z + .66f), new(wide * 1.45f, .10f, .03f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), (uint)(z * 9 + 90)); foreach (int s in (ReadOnlySpan<int>)[-1, 1]) wood.Tube([new(s * wide * .70f, .265f, z), new(s * wide * .86f, .29f, z), new(s * wide * .93f, .40f, z), new(s * wide * .965f, .50f, z)], t => .024f - .006f * t, 6); }

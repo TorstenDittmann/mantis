@@ -15,7 +15,9 @@ internal static class Paths
     {
         if (Open(level, from, to) && !sees && MathF.Abs(from.Y - to.Y) < 1.5f) return [to];
         // The points of the search lie on a grid that begins under the feet. The door of a tent can fall between two of them, so look again with smaller steps, unless the one who asks has little time.
-        var way = Search(level, from, to, close, sees, most, .5f); return way.Length > 0 || most < 2000 ? way : Search(level, from, to, close, sees, most * 2, .3f);
+        var way = Search(level, from, to, close, sees, most, .5f); if (way.Length > 0) return way;
+        // With little time a long way around a heap or a tower is found in strides.
+        if (most < 2000) return Exact.Length((to - from) with { Y = 0 }) > 7 ? Search(level, from, to, MathF.Max(close, 1.2f), sees, most, 1.1f) : way; return Search(level, from, to, close, sees, most * 2, .3f);
     }
 
     private static Vector3[] Search(Level level, Vector3 from, Vector3 to, float close, bool sees, int most, float cell)

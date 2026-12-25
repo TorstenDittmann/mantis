@@ -31,6 +31,8 @@ internal sealed class Wrapped(Matrix4x4 pose)
         // However the clip leaves him, he lies on his back with his head to the front of the sledge.
         var limbs = _man.Limbs(_man.Place(default, 0)); Vector3 At(string bone) => limbs[Wardrobe.Bone(bone)].Translation; string head = Wardrobe.Rest.Any(b => b.Name == "Head") ? "Head" : "head"; var hips = At("pelvis"); var way = At(head) - hips; float turn = Atan2(-way.X, -way.Z);
         var place = Matrix4x4.CreateTranslation(-hips) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(0, Deck + .135f, .02f) * pose; _lies = _man.Place(default, 0) * place; limbs = _man.Limbs(_lies); yield return .2f;
+        // The dog is made piece by piece, or a page would stand still for two seconds.
+        foreach (bool _ in HoundLook.Load()) yield return .25f;
         _dog = new(3); var spot = Vector3.Transform(new Vector3(.02f, Deck + .20f, .34f), pose); for (int i = 0; i < 2; i++) _dog.Tick(new(spot, Atan2(-pose.M31, pose.M33) + PI / 2, "sleep", 400, null, false, 0), at => at with { Y = spot.Y }); _coat = HoundLook.Near.CreatePose(SkinningMode.Gpu); yield return .3f;
 
         var points = new Vertex[(Columns + 1) * (Rows + 1)]; var order = new List<uint>();

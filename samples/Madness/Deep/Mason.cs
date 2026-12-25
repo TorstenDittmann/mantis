@@ -101,12 +101,14 @@ internal sealed class Mason(int seed)
 
     /// <summary>Fill an outline with stones of five sides, as somebody lays them who counts in fives.</summary>
     /// <param name="sunk">How deep the stone at a point has settled. One metre and more leaves it out.</param>
-    public void Pave(in Face face, IReadOnlyList<Vector2> outline, float size, Vector3 tone, float wear, float rough, float turn = 0, Func<Vector2, float>? sunk = null)
+    public void Pave(in Face face, IReadOnlyList<Vector2> outline, float size, Vector3 tone, float wear, float rough, float turn = 0, Func<Vector2, float>? sunk = null, int part = 0, int parts = 1)
     {
         var (s, c) = MathF.SinCos(turn); var low = new Vector2(1e9f); var high = -low; foreach (var p in outline) { var q = new Vector2(p.X * c + p.Y * s, -p.X * s + p.Y * c); low = Vector2.Min(low, q); high = Vector2.Max(high, q); }
         // Every square cell is cut in two, one lying and the next standing. The ends of each cut are drawn in, and so all halves have five corners.
         const float E = .21f; Span<Vector2> stone = stackalloc Vector2[5];
-        for (int y = (int)MathF.Floor(low.Y / size) - 1; y <= high.Y / size + 1; y++)
+        // A large floor is laid in several parts, each some rows.
+        int first = (int)MathF.Floor(low.Y / size) - 1, rows = (int)MathF.Floor(high.Y / size + 1) - first + 1;
+        for (int y = first + rows * part / parts; y < first + rows * (part + 1) / parts; y++)
             for (int x = (int)MathF.Floor(low.X / size) - 1; x <= high.X / size + 1; x++)
                 for (int half = 0; half < 2; half++)
                 {

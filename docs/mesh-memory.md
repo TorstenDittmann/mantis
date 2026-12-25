@@ -75,7 +75,17 @@ The function must return equal data each time and can run on any thread. The res
 
 It also decides what happens on the GPU. With a reload function, buffers that leave the scene are released like any others, and the mesh loads again when it returns. Without one the renderer keeps the buffers until the mesh itself is collected, and counts those out of the scene in `GpuHost.PinnedBytes`. A second renderer, or one created after a lost device, cannot draw a mesh without a reload function and says so.
 
-Meshes that wrap the same arrays share them, so dropping one drops all. Give a mesh its material and surface shader variants before you drop it: a variant that needs more precise colors cannot get them from a copy that is gone. Skinned meshes and meshes whose vertices change in place cannot drop their copy.
+Meshes that wrap the same arrays share them, so dropping one drops all. Give a mesh its material and surface shader variants before you drop it: a variant that needs more precise colors cannot get them from a copy that is gone. Meshes whose vertices change in place cannot drop their copy.
+
+A rig gives up the vertices, indices, weights and shapes of all its parts at once:
+
+```csharp
+var model = assets.Rig("knight");
+model.DropCpuCopy();
+var pose = model.CreatePose(SkinningMode.Gpu);
+```
+
+Poses in `SkinningMode.Gpu` need nothing else, also those created later. Poses on the CPU, picking and cloth read the vertices, so they throw. There is no reload function: the buffers stay on the GPU until the model is collected. `SkinPart.With` gives a part another surface shader, before and after the drop, and shares all geometry with the first.
 
 The [geometry audit](geometry-audit.md) skips the index check of dropped meshes and reports them as `droppedCpuCopy`.
 
@@ -88,7 +98,7 @@ var model = Dress(assets.Rig("knight"));
 assets.ReleaseRig("knight");
 ```
 
-The garbage collector then frees whatever the new model does not share. Models and poses made before stay intact. The next `assets.Rig("knight")` reads the file again. Rigs that share one file go together.
+The garbage collector then frees whatever the new model does not share. Drop the copy of the new model as well, as [above](#drop-the-cpu-copy), if only the GPU deforms it. Models and poses made before stay intact. The next `assets.Rig("knight")` reads the file again. Rigs that share one file go together.
 
 ## Stream an area
 
