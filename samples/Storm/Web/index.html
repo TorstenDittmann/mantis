@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05090c">
+  <title>The Storm</title>
+  <meta name="description" content="Carry medicine over a container ship in a hurricane, from the bridge to a helicopter at the bow.">
+  <meta property="og:title" content="The Storm">
+  <meta property="og:description" content="Carry medicine over a container ship in a hurricane, from the bridge to a helicopter at the bow.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b141b'/%3E%3Cpath fill='%23e9f1f5' d='M18 3 8 17h7l-2 9L24 12h-7z'/%3E%3Cpath fill='none' stroke='%233f7f95' stroke-width='2.4' d='M2 27q4-4 7 0t7 0 7 0 7 0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="loading">
+  <main>
+    <canvas tabindex="0" aria-label="The Storm">A browser with WebGPU is required to play.</canvas>
+    <div class="name" aria-hidden="true">The Storm</div>
+    <div class="notice" role="status" id="notice">
+      <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
+      <span id="loaded">Loading</span>
+    </div>
+    <nav aria-label="Sound and screen">
+      <button hidden id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#speaker"/></svg></button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><use href="#expand"/></svg></button>
+    </nav>
+    <span id="look-hint">Click to look around</span>
+    <div class="board">
+      <button id="start">Start</button>
+      <dl>
+        <div><dt>W A S D</dt><dd>Walk</dd></div>
+        <div><dt>Shift</dt><dd>Run</dd></div>
+        <div><dt>E</dt><dd>Take, open, work</dd></div>
+        <div><dt>Space</dt><dd>Hold on</dd></div>
+      </dl>
+    </div>
+    <div class="touch">
+      <button data-input="north" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="m4 15 8-8 8 8"/></svg></button>
+      <button data-input="west" aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button>
+      <button data-input="south" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button>
+      <button data-input="east" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <div class="touch act">
+      <button data-command="Reload">Again</button>
+      <button data-command="Sprint">Run</button>
+      <button data-command="Interact">Use</button>
+      <button data-command="Jump">Hold on</button>
+    </div>
+  </main>
+  <svg hidden>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+  </svg>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

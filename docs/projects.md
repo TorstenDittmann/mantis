@@ -21,6 +21,27 @@ The tool copies its bundled source to a content-specific directory under the gam
 
 To create a package from source, run `dotnet pack src/Mantis.Cli -c Release -o artifacts/packages` in the engine repository. This is a local development package. It has no public feed dependency for Mantis itself.
 
+### Choose a starting point
+
+`mantis new` makes the duck rescue below, a small complete game. `--template` makes a plain base for a kind of game instead:
+
+```sh
+mantis new MyGame --template third-person
+```
+
+| Template | What works from the start |
+| --- | --- |
+| `duck-rescue` | A small game on a grid, in 2D and 3D. It is the default. |
+| `first-person` | Walk, run, jump and look around |
+| `third-person` | A character that runs and jumps, with a camera that orbits it and stays out of walls |
+| `platformer` | A 2D character that runs and jumps through a level made of letters |
+| `top-down` | Walk, aim and shoot, seen from above |
+| `driving` | A car with springs, engine and handbrake, with a camera that follows it |
+
+[![The five templates: plain boxes on a grid, and a 2D level](templates.jpg)](../templates)
+
+All but the duck rescue have a title, a pause menu, settings, sound, saving, a sun with shadows in 3D, and controls for keyboard, mouse and controller. There is nothing to win and there are no asset files, only plain shapes to replace. `Game.cs` holds the rules and the picture, and `Menu.cs` the rest. Each README names a first change to try.
+
 ### Check setup
 
 `mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` lists the available host files. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](beta-feedback.md).
@@ -80,9 +101,13 @@ Without that switch, a command still skips the build when no input or output cha
 mantis export desktop --out artifacts/desktop
 mantis export desktop --out artifacts/release --target all --archive
 mantis export web --out artifacts/site
+mantis export android --out artifacts/android
+mantis export ios --out artifacts/ios
 ```
 
-Without `--target`, a desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), the wgpu-native library and the required notices. With `--target`, one machine exports every listed runtime: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64` and `osx`, a universal macOS app for both architectures. `all` exports Windows x64, both Linux targets and all three macOS variants. Each target gets a folder with the matching wgpu-native library, the game's native libraries and its asset packs, and `--archive` adds a `.zip` or `.tar.gz` that keeps executable permissions. macOS targets are `.app` bundles with `Info.plist`, an icon and an ad-hoc signature. The [shipping guide](shipping.md) covers names, versions, icons, store SDKs, code signing and notarisation.
+The [phone guide](phones.md) covers the last two.
+
+Without `--target`, a desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), the wgpu-native library and the required notices. With `--target`, one machine exports every listed runtime: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64` and `osx`, a universal macOS app for both architectures. `all` exports Windows x64, both Linux targets and all three macOS variants. Each target gets a folder with the matching wgpu-native library, the game's native libraries and its asset packs, and `--archive` adds a `.zip` or `.tar.gz` that keeps executable permissions. macOS targets are `.app` bundles with `Info.plist`, an icon and an ad-hoc signature. The target `xbox-pc` prepares a game for the [Xbox app on PC](shipping.md#xbox-app-on-pc). The [shipping guide](shipping.md) covers names, versions, icons, store SDKs, code signing and notarisation.
 
 The executable is trimmed, so it carries only the parts of the .NET runtime the game uses. The game and engine are also compiled ahead of time, so the first frames do not wait for the JIT compiler. The starter game shows its first frame in about a third of the time, and its executable is about 30 MB instead of 17 MB. Set `<PublishReadyToRun>false</PublishReadyToRun>` in `Game.csproj` for the smaller file. Game code that serializes with reflection, such as `JsonSerializer.Serialize` on an anonymous object, breaks in a trimmed build and in the browser. Use `System.Text.Json.Nodes` or a source-generated `JsonSerializerContext` instead. The build reports such code as a trim warning. Keep the directory together. No SDK or engine checkout is required to play. A compatible graphics driver is still required.
 

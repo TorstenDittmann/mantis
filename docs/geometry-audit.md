@@ -42,7 +42,7 @@ Exit 0 allows warnings and optimization suggestions. Exit 1 returns a report wit
 
 ## Check a proposed fix
 
-For `degenerateTriangle`, first inspect the generator. A sphere needs only one triangle per slice along each pole. For static geometry, [Geometry.RemoveDegenerateTriangles(mesh)](../src/Mantis.Rendering/Geometry.cs) preserves vertex order, UVs and material bindings while dropping zero-area faces. Store the returned mesh. Do not filter posed or shader-deformed geometry where a collapsed triangle may open later.
+For `degenerateTriangle`, first inspect the generator. A sphere needs only one triangle per slice along each pole. For static geometry, [Geometry.RemoveDegenerateTriangles(mesh)](../src/Mantis.Rendering/Geometry.cs) preserves vertex order, UVs and material bindings while dropping zero-area faces. Store the returned mesh. Do not filter posed or shader-deformed geometry where a collapsed triangle may open later. The audit does not report the triangles that `LooseGeometry` folds flat where a square of ruts meets the coarser terrain.
 
 For high subpixel counts, choose a lower level of detail or simplify a flat patch without changing its boundary or UV mapping. Keep the original recording. Verify it against the edited build, repeat the audit and compare the same camera on both visual hosts. Also inspect close-ups and shadows.
 

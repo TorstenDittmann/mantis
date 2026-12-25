@@ -101,9 +101,8 @@ internal static unsafe partial class DisplaySleep
 
     [LibraryImport("kernel32.dll")] private static partial uint SetThreadExecutionState(uint state);
 
-    private const string IOKit = "/System/Library/Frameworks/IOKit.framework/IOKit";
-    [LibraryImport(IOKit)] private static partial int IOPMAssertionCreateWithName(nint kind, uint level, nint name, uint* assertion);
-    [LibraryImport(IOKit)] private static partial int IOPMAssertionRelease(uint assertion);
+    [LibraryImport(Mantis.Platform.MacOS.MacLibraries.Power)] private static partial int IOPMAssertionCreateWithName(nint kind, uint level, nint name, uint* assertion);
+    [LibraryImport(Mantis.Platform.MacOS.MacLibraries.Power)] private static partial int IOPMAssertionRelease(uint assertion);
 
     private const string DBus = "libdbus-1.so.3";
     [LibraryImport(DBus)] private static partial int dbus_threads_init_default();

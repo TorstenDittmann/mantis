@@ -144,7 +144,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
         if (_tale.Still) blend = 1;
-        var pose = Studio.Eye ?? _camera.PoseAt(blend);
+        var pose = Studio.EyeAt((float)TickAt(blend)) ?? _camera.PoseAt(blend);
         _lights.Clear(); _fires.Clear();
         var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);

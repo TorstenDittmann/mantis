@@ -26,7 +26,7 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
     public bool Angry => _anger > 0;
 
     private int _hush, _anger, _talk, _turn, _bite; private readonly Dictionary<Penguin, (int Fright, int Next, float Life, int Idle)> _state = [];
-    private uint _seed = 2166136261;
+    private Vector3 _where; private uint _seed = 2166136261;
     /// <summary>A number from 0 to 1. The same game gives the same numbers.</summary>
     private float Dice() { _seed ^= _seed << 13; _seed ^= _seed >> 17; _seed ^= _seed << 5; return (_seed >> 8) / 16777216f; }
     private float Room => blind ? .98f : .48f;
@@ -51,7 +51,7 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
     public override void Tick(World world)
     {
         Mark(); _turn++; if (_hush > 0) _hush--; if (_anger > 0) _anger--; if (_bite > 0) _bite--; if (_talk > 0) _talk--;
-        var hero = world.Hero; bool dread = Fears(world, out var where); if (dread) { if (_hush == 0) world.Say("hush", Home, default, 5, null, "birds"); _hush = 240; }
+        var hero = world.Hero; bool dread = Fears(world, out var where); if (dread) { _where = where; if (_hush == 0) world.Say("hush", Home, default, 5, null, "birds"); _hush = 240; }
         // A shot or a blast sends them all running, and a torch says nothing to them.
         Vector3? noise = null; foreach (var cue in world.Cues) if (cue.Name is "shot" or "blast" or "impact" && Length(cue.At - Home) < 25) noise = cue.At;
         bool loud = hero.Speed > 2.6f && !hero.Crouched; int around = 0;
@@ -66,7 +66,7 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
 
             if (_anger > 0 && state.Fright == 0) Attack(world, bird, i, far);
             else if (state.Fright > 0) Flee(world, bird, noise ?? hero.Feet, i);
-            else if (_hush > 0) { bird.Stop(); bird.Hark = where; bird.Face(null).Act("fear"); }
+            else if (_hush > 0) { bird.Stop(); bird.Hark = _where; if (Length(_where - bird.Feet) <= 15) bird.Face(null).Act("fear"); else if (bird.Doing != "hark") bird.Face(() => _where).Act("hark"); }
             else Live(world, bird, ref state, i, far);
             _state[bird] = state; Part(world, bird, i, gap, far);
         }
@@ -86,7 +86,7 @@ internal sealed class Flock(string id, Vector3 home, int count, bool blind = tru
     /// <summary>What they do when nothing happens: stand in their place, talk, sleep, preen, and go to another place now and then.</summary>
     private void Live(World world, Penguin bird, ref (int Fright, int Next, float Life, int Idle) state, int i, float far)
     {
-        bird.Hark = null; var spot = Spot(i); var way = spot - bird.Feet; way.Y = 0; float off = Length(way);
+        bird.Hark = null; if (bird.Doing is "hark" or "fear") bird.Face(null).Act(null); var spot = Spot(i); var way = spot - bird.Feet; way.Y = 0; float off = Length(way);
         if (off > Room * .75f && bird.Arrived) { bird.Act(null).Go(.35f + MathF.Min(.75f, off * .2f), world.Level.Floor(spot + new Vector3(0, .5f, 0))); state.Next = 120; }
         if (!bird.Arrived || state.Next > 0) return;
         float dice = Dice(); state.Next = 150 + (int)(Dice() * 420);

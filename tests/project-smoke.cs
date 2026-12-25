@@ -28,6 +28,8 @@ return await Check.Run(() =>
     var source = Path.Combine(project, "Game.cs");
     var original = File.ReadAllText(source);
     Refused("new", project, "--title", "Replacement");
+    Check.That(Refused("new", project + " 2", "--template", "chess").Contains("third-person"), "The refusal names the templates");
+    Refused("new", project + " 2", "--template");
     Check.Equal(original, File.ReadAllText(source));
 
     // Load a real embedded resource from a nested path, independently of the working directory.
@@ -67,6 +69,10 @@ return await Check.Run(() =>
     var result = Json("review", before, after, "--out", review);
     Check.That((int)result["tick"]! == 15 && File.Exists(Path.Combine(review, "index.html")), result);
     Check.That(File.Exists(Path.Combine(review, ((string)result["pinned"]!).Split('?')[0])), result["pinned"]);
+
+    // The hosts compile against the game. A game may use the names of types that they need.
+    File.WriteAllText(Path.Combine(project, "Names.cs"), "namespace MantisProject;\npublic enum Task { Fetch, Climb }\npublic sealed class Path;\npublic sealed class Settings;\n");
+    Check.That((int)Json("export", "web", "--no-aot", "--out", Path.Combine(work, "names"), "--project", project)["files"]! > 0, "export with taken names");
 
     assets["meshes"]!["broken-hull"] = "models/missing.obj";
     File.WriteAllText(manifest, assets.ToJsonString());
