@@ -24,12 +24,12 @@ internal static class CityPlan
     private static float Steep(float x, float z) { float h = Range.Height(x, z); return MathF.Max(MathF.Abs(Range.Height(x + 20, z) - h), MathF.Abs(Range.Height(x, z + 20) - h)) / 20; }
 
     /// <summary>All buildings with a foot in a rectangle of the range, always the same ones.</summary>
-    public static List<House> Houses(float x0, float z0, float x1, float z1)
+    public static IEnumerable<float> Houses(float x0, float z0, float x1, float z1, List<House> into)
     {
         var all = new List<House>[(int)MathF.Ceiling((z1 - z0) / Cell) + 1]; int first = (int)MathF.Floor(z0 / Cell);
-        Parallel.For(0, all.Length, row =>
+        foreach (float done in Work.Steps([.. Enumerable.Range(0, all.Length)], row =>
         {
-            var list = all[row] = []; int j = first + row; for (int i = (int)MathF.Floor(x0 / Cell); i * Cell < x1; i++)
+            var list = new List<House>(); int j = first + row; for (int i = (int)MathF.Floor(x0 / Cell); i * Cell < x1; i++)
             {
                 float H(int n) => Masonry.Hash(i, j, 400 + n); float px = (i + .5f) * Cell, pz = (j + .5f) * Cell, bend = Range.Noise(px / 1700, pz / 1700) - .5f;
                 // Streets bend, and every now and then one is wide.
@@ -42,8 +42,9 @@ internal static class CityPlan
                 float heart = Range.Noise(x / 900 + 3, z / 900 + 8), size = (.78f + .62f * H(4) * H(4) + .3f * heart) * stand, tall = size / MathF.Sqrt(stand) * (.6f + .5f * H(5) + .5f * H(10) * H(10) * H(10)) * (.38f + 1.5f * heart * heart * heart + .35f * heart); int kind = (int)(H(6) * Masonry.Kinds); if (kind % 9 == 8 && H(11) < .75f) kind -= 7; if (kind % 9 is 5 or 2 or 7) size *= .8f;
                 float sunk = deep < 0 ? (.25f + .5f * H(13)) * 14 * size : 0; list.Add(new(kind, new(x, Range.Height(x, z) - .5f - sunk, z), bend * 3 + MathF.Floor(H(7) * 4) * MathF.PI / 2 + (H(8) - .5f) * .15f, new(size, tall, size), (int)(H(9) * 1000)));
             }
-        });
-        var marks = new List<House>(); foreach (float grid in (float[])[Big, Huge]) for (int b = (int)MathF.Floor(z0 / grid); b * grid < z1; b++) for (int a = (int)MathF.Floor(x0 / grid); a * grid < x1; a++) if (Landmark(a, b, grid) is { } mark) marks.Add(mark); return [.. all.SelectMany(l => l), .. marks, .. Rampart(), .. Rulers(), .. Clinging(x0, x1)];
+            return list;
+        }, all)) yield return done;
+        var marks = new List<House>(); foreach (float grid in (float[])[Big, Huge]) for (int b = (int)MathF.Floor(z0 / grid); b * grid < z1; b++) for (int a = (int)MathF.Floor(x0 / grid); a * grid < x1; a++) if (Landmark(a, b, grid) is { } mark) marks.Add(mark); yield return 1; into.AddRange(all.SelectMany(l => l)); into.AddRange(marks); into.AddRange(Rampart()); into.AddRange(Rulers()); yield return 1; into.AddRange(Clinging(x0, x1)); yield return 1;
     }
     // The giants rule the picture from the gap. Each is a hill of masonry: a heart, rings of towers around it that get lower, and bridges between them.
     private static readonly (float X, float Z, float Size)[] Giants = [(3950, -28350, 1.75f), (1150, -29300, 1.15f), (6500, -29400, 1.35f), (-1500, -31800, 1.7f), (2750, -34200, 1.9f), (9900, -30800, 1.3f), (6300, -38500, 2.3f), (-5600, -38000, 2.1f), (12000, -38000, 2.2f), (900, -45000, 2.7f)];
@@ -134,14 +135,12 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         if (_look == null || _of != origin || _kinds == null)
         {
             (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; int[] all = [.. Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels)]; (Vertex[] Vertices, uint[] Order) One(int i) => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels);
-            // A browser makes one after the other, so that its page stays alive.
-            Task<(Vertex[] Vertices, uint[] Order)[]> made; if (OperatingSystem.IsBrowser()) { var some = new (Vertex[], uint[])[all.Length]; foreach (int i in all) { some[i] = One(i); yield return .3f * i / all.Length; } made = Task.FromResult(some); }
-            else { made = Task.Run(() => Work.Each(all, One)); while (!made.IsCompleted) { made.Wait(20); yield return .3f; } }
-            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made.Result[k * Levels + l].Vertices, made.Result[k * Levels + l].Order) { Shading = _look }).ToArray())];
+            var made = new (Vertex[] Vertices, uint[] Order)[all.Length]; foreach (float done in Work.Steps(all, One, made)) yield return .05f + .4f * done;
+            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made[k * Levels + l].Vertices, made[k * Levels + l].Order) { Shading = _look }).ToArray())];
         }
-        yield return .5f; var plan = Work.Run(() => CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800)); while (!plan.IsCompleted) { plan.Wait(20); yield return .6f; }
-        var houses = plan.Result; if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");
-        var town = new ResidentScene(); foreach (var kind in houses.GroupBy(h => h.Kind).OrderBy(g => g.Key)) Settle(town, kind.Key, [.. kind]); _town = town; yield return 1;
+        yield return .5f; var houses = new List<CityPlan.House>(); foreach (float done in CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800, houses)) yield return .5f + .2f * done;
+        if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");
+        var town = new ResidentScene(); foreach (var kind in houses.GroupBy(h => h.Kind).OrderBy(g => g.Key)) { Settle(town, kind.Key, [.. kind]); yield return .8f; } _town = town; yield return 1;
     }
     // It is a method of its own because as a part of the loader it crashed the runtime now and then.
     private void Settle(ResidentScene town, int kind, CityPlan.House[] houses)

@@ -65,18 +65,20 @@ internal sealed class Marks
     // ---- The picture
 
     private Batch? _stones, _ice, _bones; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.75f, .82f, .88f, 1), 0, .5f) };
-    public void Load()
+    /// <summary>Every step is a short one, so that a browser goes on drawing.</summary>
+    public IEnumerable<float> Load()
     {
-        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 0; foreach (var b in Blocks) Hew(points, order, b, seed++);
+        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 0; foreach (var b in Blocks) { Hew(points, order, b, seed++); yield return .3f * seed / Blocks.Length; }
         _stones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks" };
-        points = []; order = []; var random = new Mason(417);
+        yield return .32f; points = []; order = []; var random = new Mason(417);
         // Water has run down the wall and frozen: columns that reach the floor, and many that do not.
-        foreach (float along in s_columns) Icicle(points, order, Out(Ice + along, 1.98f, 4.75f), 4.85f, .30f, .34f, random);
-        for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y + .04f), .1f + (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); }
+        foreach (float along in s_columns) { Icicle(points, order, Out(Ice + along, 1.98f, 4.75f), 4.85f, .30f, .34f, random); yield return .36f; }
+        for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y + .04f), .1f + (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); if (i % 10 == 9) yield return .4f; }
         _ice = new(new Mesh([.. points], [.. order]) { Shading = Matter.Round("clearice", new Wear(.2f, 0, .35f), .5f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ice" };
         // The gate and the ribs are the same stone as the tunnel, and only their edges are pale.
-        points = []; order = []; foreach (var b in Beams()) Hew(points, order, b, seed++);
-        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) Grow(points, order, Rib(i), k, Gone(i, k), i); Spine(points, order);
+        points = []; order = []; yield return .45f; foreach (var b in Beams()) { Hew(points, order, b, seed++); yield return .5f; }
+        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) { Grow(points, order, Rib(i), k, Gone(i, k), i); yield return .55f + .4f * i / Pairs; }
+        Spine(points, order);
         _bones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ribs" };
     }
 

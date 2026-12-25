@@ -39,21 +39,44 @@ internal sealed class Cyclopean : Place
     private static Mesh Bound(ShaderMaterial look, int broken)
     {
         // Seen from above it is a star with five blunt points. Dots in groups of five are cut into its flat sides, and its edges have lost pieces.
-        var pile = new Pile(); Star(0, Left[broken], broken, Matrix4x4.Identity);
+        bool great = broken >= 3; int seed = broken; var pile = new Pile(); Star(0, Left[broken], broken, Matrix4x4.Identity);
         if (broken is 1 or 2) Star(Left[broken] + .02f, 1, broken + 7, Matrix4x4.CreateTranslation(0, -2.4f * Left[broken] - .1f, 0) * Matrix4x4.CreateRotationZ(1.46f) * Matrix4x4.CreateRotationY(broken * 2.2f) * Matrix4x4.CreateTranslation(new Vector3(MathF.Sin(broken * 2.2f + 1.3f), 0, MathF.Cos(broken * 2.2f + 1.3f)) * .75f + new Vector3(0, .22f, 0)));
         return pile.Mesh(look)!;
-        void Star(float from, float to, int seed, Matrix4x4 place)
+        void Star(float from, float to, int own, Matrix4x4 place)
         {
-            const int Round = 80; int rows = (int)((to - from) * 70) + 6; var net = new Vector3[(Round + 1) * (rows + 1)]; var dark = new float[net.Length]; for (int j = 0, n = 0; j <= rows; j++) for (int i = 0; i <= Round; i++, n++)
+            seed = own; bool whole = to == 1; int round = great ? 200 : 80, rows = (int)((to - from) * (great ? 260 : 70)) + 6; var net = new Vector3[(round + 1) * (rows + 1)]; var dark = new float[net.Length]; var edge = new float[round + 1]; var brink = new float[round + 1]; for (int j = 0, n = 0; j <= rows; j++) for (int i = 0; i <= round; i++, n++)
             {
-                float a = -i * MathF.Tau / Round, t = float.Lerp(from, to, MathF.Min(1, j / (rows - 3f))), y = 2.4f * t, turn = a / MathF.Tau * 5, off = MathF.Abs(turn - MathF.Round(turn)) * 2, body = .215f + .075f * MathF.Exp(-MathF.Pow((t - .45f) / .27f, 2));
-                float r = body * (1.13f - .42f * MathF.Pow(off, .75f)), x = MathF.Sin(a) * 3, z = MathF.Cos(a) * 3; r -= .055f * Soft(.62f, .8f, Range.Noise(x + seed * 5, y * 2.3f + z)) * Soft(.5f, 0, off) + .012f * Range.Noise(x * 4 + seed, y * 9 + z * 4);
-                float cut = 0; for (int g = 0; g < 4; g++) { float v = (y - .55f - g * .45f) / .05f, u = (off - 1) * 3.2f; for (int q = 0; q < 5; q++) { float b = q * MathF.Tau / 5, du = u - 1.7f * MathF.Sin(b) * .55f, dv = v - 1.7f * MathF.Cos(b); cut = MathF.Max(cut, 1 - (du * du * 1.5f + dv * dv) / .45f); } } r -= .022f * Math.Clamp(cut * 2, 0, 1); dark[n] = 1 - .75f * Math.Clamp(cut * 2, 0, 1);
-                // The ends close to the middle: a worn dome where it is whole, a rough break where it is not.
-                float end = MathF.Max(0, j - (rows - 3)) / 3f; bool whole = to == 1; y -= whole ? -.05f * end : .20f * Range.Noise(MathF.Sin(a) * 1.6f + seed, MathF.Cos(a) * 1.6f) * (j >= rows - 3 ? 1 : 0); r *= 1 - end; if (from > 0 && j == 0) r = 0; if (from == 0 && t < .04f) r *= 1.12f;
-                net[n] = Vector3.Transform(new(MathF.Sin(a) * r, y - (from == 0 ? .1f * (1 - t) : 0), MathF.Cos(a) * r), place);
+                float a = -i * MathF.Tau / round, t = float.Lerp(from, whole ? 1 : to + .05f, MathF.Min(1, j / (whole ? rows - 3f : rows))), y = 2.4f * t, r = Side(a, y, out dark[n]);
+                // A whole one closes in a worn dome. A broken one ends at the break, and has a face of its own there with a sharp edge around it.
+                if (whole) { float end = MathF.Max(0, j - (rows - 3)) / 3f; y += .05f * end; r *= 1 - end; }
+                else { float rim = Plain(a, to), top = 2.4f * to + Break(MathF.Sin(a) * rim, MathF.Cos(a) * rim, seed); if (y > top || j == rows) { y = top; r = Side(a, y, out dark[n]); } }
+                if (j == rows) (edge[i], brink[i]) = (r, y); if (from > 0 && j == 0) r = 0; if (from == 0 && t < .04f) r *= 1.12f;
+                net[n] = Vector3.Transform(new(MathF.Sin(a) * r, y - (from == 0 ? .1f * MathF.Max(0, 1 - t / to) : 0), MathF.Cos(a) * r), place);
             }
-            pile.Net(net, Round + 1, new(1.7f, 1.8f, 1.66f), i => dark[i]);
+            pile.Net(net, round + 1, new(1.7f, 1.8f, 1.66f), i => dark[i]); if (whole) return;
+            const int Rings = 14; var face = new Vector3[(round + 1) * (Rings + 1)]; for (int j = 0, n = 0; j <= Rings; j++) for (int i = 0; i <= round; i++, n++)
+            {
+                float a = -i * MathF.Tau / round, r = edge[i] * (1 - j / (float)Rings), x = MathF.Sin(a) * r, z = MathF.Cos(a) * r; face[n] = Vector3.Transform(new(x, j == 0 ? brink[i] : 2.4f * to + Break(x, z, seed) - (j is > 0 and < Rings ? .010f * Range.Noise(x * 45 + seed, z * 45) : 0), z), place);
+            }
+            pile.Net(face, round + 1, new(1.9f, 1.95f, 1.8f), _ => 1);
+        }
+        static float Off(float a) { float turn = a / MathF.Tau * 5; return MathF.Abs(turn - MathF.Round(turn)) * 2; }
+        static float Plain(float a, float t) => (.215f + .075f * MathF.Exp(-MathF.Pow((t - .45f) / .27f, 2))) * (1.13f - .42f * MathF.Pow(Off(a), .75f));
+        // How far the side is from the middle at this height, and how open it lies there.
+        float Side(float a, float y, out float open)
+        {
+            float off = Off(a), x = MathF.Sin(a) * 3, z = MathF.Cos(a) * 3, r = Plain(a, y / 2.4f);
+            r -= .055f * Soft(.62f, great ? .67f : .8f, Range.Noise(x + seed * 5, y * 2.3f + z)) * Soft(.5f, 0, off) + .012f * Range.Noise(x * 4 + seed, y * 9 + z * 4); open = 1;
+            // A great one is built of drums that have shifted a little, with a joint between them.
+            if (great) { float drum = y / .27f, bed = MathF.Abs(drum - MathF.Round(drum)), joint = Soft(.035f, .012f, bed); r += .012f * (H((int)MathF.Floor(drum), seed, 71) - .5f) - .016f * joint; open -= .7f * joint; }
+            float cut = 0; for (int g = 0; g < 4; g++) { float v = (y - .55f - g * .45f) / .05f, u = (off - 1) * 3.2f; for (int q = 0; q < 5; q++) { float b = q * MathF.Tau / 5, du = u - 1.7f * MathF.Sin(b) * .55f, dv = v - 1.7f * MathF.Cos(b); cut = MathF.Max(cut, 1 - (du * du * 1.5f + dv * dv) / .45f); } }
+            r -= .022f * Math.Clamp(cut * 2, 0, 1); open *= 1 - .75f * Math.Clamp(cut * 2, 0, 1); return r;
+        }
+        // Hard stone breaks along flat faces: the lowest of a few leaning planes is what is left.
+        static float Break(float x, float z, int seed)
+        {
+            float low = .05f + .35f * x - .15f * z; for (int k = 0; k < 5; k++) { float a = (k + H(k, seed, 72) * .8f) * MathF.Tau / 5, lean = .3f + .7f * H(k, seed, 73); low = MathF.Min(low, .07f + .10f * H(k, seed, 74) - lean * (MathF.Sin(a) * x + MathF.Cos(a) * z)); }
+            return low - .03f;
         }
     }
 
@@ -69,6 +92,8 @@ internal sealed class Cyclopean : Place
             }
             for (int j = 0; j + 1 < high; j++) for (int i = 0; i + 1 < wide; i++) { uint a = first + (uint)(j * wide + i), b = a + 1, c = a + (uint)wide, d = c + 1; _order.AddRange([a, b, d, a, d, c]); }
         }
+        /// <summary>Put another pile on top of this one.</summary>
+        public void Take(Pile other) { uint first = (uint)_points.Count; _points.AddRange(other._points); foreach (uint i in other._order) _order.Add(first + i); }
         public Mesh? Mesh(ShaderMaterial look) => _points.Count == 0 ? null : new([.. _points], [.. _order]) { Shading = look };
     }
 
@@ -231,17 +256,23 @@ internal sealed class Cyclopean : Place
     }
 
     public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); _slopes.Clear(); _stretches.Clear(); }
-    public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
-    private void Raise()
+    public override IEnumerable<float> Load(World world) { foreach (float done in Raise()) yield return done; }
+    private IEnumerable<float> Raise()
     {
-        var made = Work.Each(_houses, h =>
+        // A house is made in five steps, its four sides and its roof, and put together from them.
+        var steps = _houses.SelectMany(h => Enumerable.Range(0, 5).Select(k => (House: h, Part: k))).ToArray(); var parts = new (Pile stone, Pile ice, Pile snow, List<Instance> hang, Pile roof)[steps.Length]; foreach (float done in Work.Steps(steps, step =>
         {
-            var (stone, ice, snow, hang, roof) = (new Pile(), new Pile(), new Pile(), new List<Instance>(), new Pile()); Vector2 a = new(h.Low.X, h.Low.Z), b = new(h.High.X, h.Low.Z), c = new(h.High.X, h.High.Z), d = new(h.Low.X, h.High.Z);
-            Side(stone, ice, snow, hang, h, 0, b, a); Side(stone, ice, snow, hang, h, 1, a, d); Side(stone, ice, snow, hang, h, 2, d, c); Side(stone, ice, snow, hang, h, 3, c, b); Roof(roof, h); return (stone, ice, snow, hang, roof);
-        });
+            var (h, part) = step; var (stone, ice, snow, hang, roof) = (new Pile(), new Pile(), new Pile(), new List<Instance>(), new Pile()); Vector2 a = new(h.Low.X, h.Low.Z), b = new(h.High.X, h.Low.Z), c = new(h.High.X, h.High.Z), d = new(h.Low.X, h.High.Z);
+            if (part == 4) Roof(roof, h); else Side(stone, ice, snow, hang, h, part, part switch { 0 => b, 1 => a, 2 => d, _ => c }, part switch { 0 => a, 1 => d, 2 => c, _ => b }); return (stone, ice, snow, hang, roof);
+        }, parts)) yield return .7f * done;
         var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
-        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide); foreach (var piece in _stretches) Piece(flat, sides, piece);
-        _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = [.. Enumerable.Range(0, Left.Length).Select(k => Bound(Matter.Round("sandstone", new Wear(.35f, .7f, .42f) { Snow = .55f, Hard = .4f, Uneven = 1, Relief = 1.5f, Tint = new(1.16f, 1.13f, 1.06f, .5f) }), k))]; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
+        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) { Slope(flat, sides, from, to, wide); yield return .7f; } foreach (var piece in _stretches) { Piece(flat, sides, piece); yield return .72f; }
+        var all = new List<Mesh>(((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>()); for (int n = 0; n < parts.Length; n += 5)
+        {
+            var whole = parts[n]; for (int k = 1; k < 5; k++) { var p = parts[n + k]; whole.stone.Take(p.stone); whole.ice.Take(p.ice); whole.snow.Take(p.snow); whole.roof.Take(p.roof); }
+            all.AddRange(((Mesh?[])[whole.stone.Mesh(rock), whole.roof.Mesh(level), whole.ice.Mesh(clear), whole.snow.Mesh(white)]).OfType<Mesh>()); yield return .75f;
+        }
+        _parts = [.. all]; _hang = [.. parts.SelectMany(m => m.hang)]; var bound = new Mesh[Left.Length]; var sheaf = Matter.Round("sandstone", new Wear(.35f, .7f, .42f) { Snow = .55f, Hard = .4f, Uneven = 1, Relief = 1.5f, Tint = new(1.16f, 1.13f, 1.06f, .5f) }); foreach (float done in Work.Steps([.. Enumerable.Range(0, Left.Length)], k => Bound(sheaf, k), bound)) yield return .8f + .2f * done; _sheaf = bound; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear }; yield return 1;
     }
     private Mesh[] _parts = [];
     // An icicle of one metre with its root at the origin.
@@ -252,6 +283,6 @@ internal sealed class Cyclopean : Place
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_parts.Length == 0 && _houses.Count > 0) Raise(); foreach (var part in _parts) scene.Batches.Add(new(part, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "cyclopean" }); for (int k = 0; k < _sheaf.Length; k++) if (_sheaves.Any(s => s.Kind == k)) scene.Batches.Add(new(_sheaf[k], [.. _sheaves.Where(s => s.Kind == k).Select(s => new Instance(s.At, Vector4.One))]) { Id = "sheaves" }); if (_hang.Length > 0) scene.Batches.Add(new(_spikes!, _hang) { Id = "icicles" });
+        if (_parts.Length == 0 && _houses.Count > 0) foreach (float _ in Raise()) { } foreach (var part in _parts) scene.Batches.Add(new(part, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "cyclopean" }); for (int k = 0; k < _sheaf.Length; k++) if (_sheaves.Any(s => s.Kind == k)) scene.Batches.Add(new(_sheaf[k], [.. _sheaves.Where(s => s.Kind == k).Select(s => new Instance(s.At, Vector4.One))]) { Id = "sheaves" }); if (_hang.Length > 0) scene.Batches.Add(new(_spikes!, _hang) { Id = "icicles" });
     }
 }
