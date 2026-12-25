@@ -26,6 +26,7 @@ internal static class Lights
     });
 
     internal static Vector3[] Points() => Way.Value;
+    public static Vector3 Middle => Way.Value[Way.Value.Length / 2];
     public static int Many(ProjectGame w) { int n = 0; foreach (string id in (string[])["ape", "mill", "lantern", "otama"]) if (w.Fact("hunt." + id) is "killed" or "bound" or "settled") n++; return 7 + 5 * n; }
 
     public static void Draw(ProjectGame w, Canvas canvas)
