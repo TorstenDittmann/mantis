@@ -20,8 +20,8 @@ internal static class Thrown
     internal static readonly ShaderMaterial Bark = Matter.Of("cedar", new Wear(.2f, .1f)).With("picture", Woods.Picture(Files, "cedarbark")).With("facts", Woods.Facts(Files, "cedarbark")).With("weave", new Vector4(1, 1, 1.15f, 0));
     private static readonly PuffField Smoke = new(48, new() { Erosion = .8f, Translucency = .5f, Billows = 1.4f });
 
-    /// <summary>A block that broke along flat faces, with worn edges. <paramref name="side"/> cuts it through and keeps one half.</summary>
-    internal static Mesh Rock(int kind, int side, Vector3? big = null)
+    /// <summary>A block that broke along flat faces, with worn edges. <paramref name="side"/> cuts it through and keeps one half. <paramref name="shade"/> makes the coarse copy that throws the shadow.</summary>
+    internal static Mesh Rock(int kind, int side, Vector3? big = null, bool shade = false)
     {
         float Dice(int i, int n) => SeededNoise.At(i, kind * 9 + n); const int count = 13; const float worn = .030f;
         var cuts = Enumerable.Range(0, count).Select(i => { float y = 1 - (i + .5f) * 2 / count, a = i * 2.39996f + kind, r = Sqrt(1 - y * y); return (Way: Vector3.Normalize(new Vector3(Cos(a) * r, y, Sin(a) * r) + .6f * new Vector3(Dice(i, 1) - .5f, Dice(i, 2) - .5f, Dice(i, 3) - .5f)), At: .60f + .32f * Dice(i, 4)); }).ToList();
@@ -42,7 +42,7 @@ internal static class Thrown
         {
             var both = faces[a].Where(p => Abs(Vector3.Dot(p, cuts[b].Way) - cuts[b].At) < 1e-4f).ToArray(); if (both.Length < 2) continue; var n = Vector3.Normalize(cuts[a].Way + cuts[b].Way); planes.Add((n, Vector3.Dot(both[0], n) - worn * (.6f + .9f * Dice(a * 17 + b, 5)) * (a == fresh || b == fresh ? .3f : 1)));
         }
-        var points = new List<Vertex>(); var corners = new List<uint>(); var form = big ?? new Vector3(1.12f, .82f, .95f); float fine = big == null ? .10f : .07f;
+        var points = new List<Vertex>(); var corners = new List<uint>(); var form = big ?? new Vector3(1.12f, .82f, .95f); float fine = shade ? 9 : big == null ? .10f : .07f;
         void Add(Vector3 p, int face)
         {
             var n = Vector3.Zero; for (int k = 0; k < planes.Count; k++) n += planes[k].Way * Exp(-Max(0, planes[k].At - Vector3.Dot(p, planes[k].Way)) / .007f); n = Vector3.Normalize(n); bool raw = face == fresh;
