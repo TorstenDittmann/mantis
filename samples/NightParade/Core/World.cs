@@ -102,7 +102,7 @@ public sealed partial class ProjectGame
             if (straight > near) (best, near) = (h, straight);
         }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
-        foreach (var h in Tale.Offering.Handles(this)) Try(h);
+        foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h);
         if (Here?.Id == "momiji") foreach (var h in Tale.Town.Handles(this)) Try(h);
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
