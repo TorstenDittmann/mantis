@@ -27,6 +27,9 @@ internal sealed class Shape
         for (int j = 0; j < rows; j++) for (int i = 0; i < columns; i++) { uint a = first + (uint)(j * (columns + 1) + i), b = a + 1, c = a + (uint)columns + 1, d = c + 1; Face(a, c, b); Face(b, c, d); }
     }
 
+    /// <summary>For shadows only: no surface, no picture.</summary>
+    public Mesh Plain() => new([.. _points], [.. _corners]) { Material = new PbrMaterial(Vector4.One, 0, 1) };
+
     public Mesh Done(ShaderMaterial shading, SurfaceMaps? maps = null) => new([.. _points], [.. _corners]) { Shading = shading, Maps = maps, Uv1 = maps == null ? null : [.. _points.Select(p => p.UV)] };
 }
 
