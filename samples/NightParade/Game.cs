@@ -143,7 +143,12 @@ public sealed partial class ProjectGame : MenuGame
         Dog.Place(at + Scale(Hunter.Ahead, -2), Dogs.Heel);
         if (Chapter == Chapter.Clearing) { Ape.Floor = Ape.Runs; Ape.Place(at + Scale(Hunter.Ahead, 5), Scale(Hunter.Ahead, -1), Mood.Stalk); Dog.Go(Dogs.Fight); }
         else if (Chapter == Chapter.Ambush) { Ape.Floor = Ape.Health - 30; Spring(); }
-        else if (Chapter == Chapter.Den) Sleep();
+        else if (Chapter == Chapter.Den)
+        {
+            // Who falls in the dark begins again in the dark.
+            Sleep(); if (Ape.Health > Ape.Turns + .1f) return;
+            Ape.Go(Mood.Stalk); Dog.Go(Dogs.Fight); Fire = false; Ape.Floor = Ape.Last; if (Ape.Health > Ape.Last + .1f) Ape.IntoTheTrees(); else { Ape.Floor = 0; Ape.Cornered(); }
+        }
     }
 
     internal void Fallen()
@@ -203,7 +208,7 @@ public sealed partial class ProjectGame : MenuGame
         string text = blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
-            "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" => "[guard] At the right moment a stone goes back", _ => Yokai.KappaShow.Teach(blow)
+            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" => "[guard] At the right moment a stone goes back", _ => Yokai.KappaShow.Teach(blow)
         };
         if (text != "" && _taught.Add(blow)) Tell(text, 200);
     }
@@ -312,6 +317,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         bool Has(PlayerButtons b) => (input.Pressed & b) != 0;
         if (Has(Vault)) Dog.Call();
+        Kindle((input.Held & Interact) != 0);
         if (Chapter == Chapter.Judge) { Decide(input); return; }
         if (Running?.Hands(this, input) == true) return;
         if (Has(Interact))
@@ -509,10 +515,10 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
-            Fire = false; Ape.Floor = 0; Cue("burn", Valley.Den, 1.3f);
-            Ape.ToTheRocks();
-            Tell("[guard] Turn its stones back", 200);
+            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Embers, 1.3f);
+            Ape.IntoTheTrees(); Mark();
         }
+        else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }
         if (Ape.Health > 0) return;
         if (Ape.Mood == Mood.Hold) Ape.Release(true);
         if (Ape.Lift > .05f) return;
