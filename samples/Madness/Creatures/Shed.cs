@@ -82,8 +82,8 @@ internal sealed class ShedMotion(int seed)
         // An eye as large as a fist that sleeps in the flesh, and opens when a torch finds it.
         if (near)
         {
-            float side = _own < .5f ? -1 : 1, lid = F(_lidWas, _open), awake = Soft(.15f, .85f, lid) * (1 - dead); var out_ = Vector3.Normalize(ahead + right * side * .42f + new Vector3(0, .62f, 0)); var at = a + out_ * r * .80f; var to = Vector3.Normalize(Vector3.Lerp(out_, Vector3.Normalize(_look - at), .6f));
-            _flesh.Eye(at + to * .012f * awake, to, .092f, .02f + .98f * awake); var up = Vector3.Normalize(Vector3.UnitY - to * to.Y); var beside = Vector3.Cross(to, up);
+            float side = _own < .5f ? -1 : 1, lid = F(_lidWas, _open), awake = Soft(.15f, .85f, lid) * (1 - dead); var out_ = Vector3.Normalize(ahead + right * side * .42f + new Vector3(0, .62f, 0)); var at = a + ahead * r * .15f + out_ * r * 1.0f; var to = Vector3.Normalize(Vector3.Lerp(out_, Vector3.Normalize(_look - at), .6f));
+            _flesh.Eye(at + to * .020f * awake, to, .088f, .02f + .98f * awake); var up = Vector3.Normalize(Vector3.UnitY - to * to.Y); var beside = Vector3.Cross(to, up);
             for (int l = 0; l < 5; l++)
             {
                 float turned = l * 1.257f + .4f * MathF.Sin(l * 4.7f + _own * 9), wide = .078f + .018f * awake, thick = .026f + .012f * MathF.Abs(MathF.Sin(l * 2.9f + _own * 5)); var (ls, lc) = MathF.SinCos(turned); var (ls2, lc2) = MathF.SinCos(turned + 1.6f);
