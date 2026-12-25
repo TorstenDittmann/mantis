@@ -22,7 +22,9 @@ public sealed partial class ProjectGame
         private readonly bool _sculpting = Great.ApeLook.Warm();
         private readonly Air _air = new();
         private readonly Land _land = new();
-        private readonly Words _words = new(game, Scene);
+        private Words _words = new(game, Scene);
+        /// <summary>The same pictures of another game. Behind the loading bar one runs ahead: Core/Rehearsal.cs.</summary>
+        public void Turn(ProjectGame to) { game = to; _words = new(to, Scene); }
         private Vector3 _was;
         private int _cuts;
 
@@ -87,7 +89,7 @@ public sealed partial class ProjectGame
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
             _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game);
-            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("arms and words", Scene);
+            if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;
         }
