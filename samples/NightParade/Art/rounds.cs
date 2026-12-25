@@ -147,6 +147,17 @@ if (args is ["dolls"])
     return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+// The lord's hall behind it, before the hunt: every way between the posts, each basin, and what can be read and heard.
+if (args is ["hall"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var o = MantisProject.Pass.Castle.Hall; Vector3 At(float x, float z) => o + new Vector3(x, 0, z);
+    void Goes(string what, params Vector3[] way) { var p = way[0]; foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 2500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 2500) { Is($"{what}: stuck at {p - o:F2} on the way to {to - o:F2}", false); return; } } Is($"{what}, at height {p.Y - o.Y:F2}", MathF.Abs(p.Y - o.Y) < .05f); }
+    Goes("up the middle", At(0, 15), At(0, -9)); Goes("behind the posts and round all of it", At(0, 11), At(-10, 11), At(-10, -14.5f), At(-6, -15.5f), At(-5.4f, -8), At(5.4f, -8), At(6, -15), At(10.5f, -14), At(10, 11), At(0, 11)); foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 4; i++) Goes($"between two posts, {s} {i}", At(s * 4, -10.2f + 6.8f * i + 1.4f), At(s * 10, -10.2f + 6.8f * i + 1.4f));
+    var g = new ProjectGame { Staged = "place:castle@12" }; g.Reset(); for (int i = 0; i < 100; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default);
+    void Use(string id, Vector3 from) { g.Hunter.Feet = g.Hunter.FeetBefore = from; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = MantisProject.Pass.Castle.Handles(g).FirstOrDefault(h => h.Id == id); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"{id} from {far:0.0} m: {h?.Text}", h != null && far < h.Reach); if (h == null) return; h.Use(g); for (int i = 0; i < 90; i++) g.StepCommand(default); if (g.LineTicks > 0) Console.WriteLine("    " + g.Line); }
+    var basins = MantisProject.Pass.Castle.Basins; for (int i = 0; i < basins.Length; i++) Use("castle.basin" + i, o + basins[i] + new Vector3(basins[i].X < 0 ? 1.1f : -1.1f, 0, 0)); Is("all of them burn", g.Fact("castle.fires").Length == 6); Use("castle.letter", At(2.9f, -11.2f)); Use("castle.small", At(11.7f, -11)); Use("castle.small", At(11.7f, -11));
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 // The castle in the ice on foot: over the dam, through the gate, to each of the four and up to the door. What one takes out of the air, and who sits at the fire afterwards.
 if (args is ["castle"])
 {
