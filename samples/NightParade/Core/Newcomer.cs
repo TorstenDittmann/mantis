@@ -18,6 +18,8 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly HashSet<string> _known = [];
     private int _idle, _stuck, _aside, _read, _look, _kitchen; private bool _ran; private Vector3 _was, _crow;
     public bool Done { get; private set; }
+    /// <summary>The island is open. This one goes to the pond first, sleeps in the town and gets into the litter only on the second day. For checks: POND=1.</summary>
+    internal static readonly bool Pond = Environment.GetEnvironmentVariable("POND") == "1";
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
 
@@ -86,10 +88,11 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
             return Walk(!high || past > .30f ? Homes.Loft.Foot : past > -.2f && Far(h, Homes.Loft.Doorway) < .4f ? Homes.Loft.Landing : Homes.Loft.Doorway);
         }
         if (game.Running != null) { Wish = game.Running.Id; return null; }
-        if (Tale.Bride.Next(game) is { } bride) { Wish = "bride"; return Far(bride.At, game.Hunter.Feet) > (bride.Id == "" ? 0 : 1.7f) ? Walk(bride.At) : Look(bride.At, game.Offer?.Id == bride.Id && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
+        bool pond = Pond && game.Fact("hunt.night") != "none";
+        if (!pond && Tale.Bride.Next(game) is { } bride) { Wish = "bride"; return Far(bride.At, game.Hunter.Feet) > (bride.Id == "" ? 0 : 1.7f) ? Walk(bride.At) : Look(bride.At, game.Offer?.Id == bride.Id && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
         string mill = game.Fact("hunt.mill");
-        if (game.Fact("hunt.wake") != "none") return null;
-        if (game.Fact("hunt.home") != "none") { Wish = "town"; return Walk(Tale.Wake.On(14, 0)); }
+        if (!pond && game.Fact("hunt.wake") != "none") return null;
+        if (!pond && game.Fact("hunt.home") != "none") { Wish = "town"; return Walk(Tale.Wake.On(14, 0)); }
         if (mill == "")
         {
             if (game.Fact("mill.terms") == "")
