@@ -245,7 +245,7 @@ internal sealed class RoundTower : Place
     }
 
     /// <summary>A place on the ramp, a turn around the middle that lies between <see cref="From"/> and its end, away from the broken edge.</summary>
-    public static Vector3 Ramp(float turn) => At(turn, R - 1.75f, (turn - From) / Turns * High);
+    public static Vector3 Ramp(float turn) => At(turn, R - Wide + 1.75f, (turn - From) / Turns * High);
     /// <summary>The fact that says that the tarpaulin is off.</summary>
     public const string Bare = "petrol.bare";
     public override void Tick(World world) => Sheet.Tick(world.Facts.Contains(Bare) ? 1 : world.Role is Walk { Aimed.Id: "tarpaulin" } walk ? walk.Share * .55f : 0);

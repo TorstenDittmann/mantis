@@ -1,4 +1,5 @@
-// What somebody has left on the floor: instance.x is the kind, 0 for the scrapes of two runners, 1 for a place where something burnt, 2 for spilt petrol,
+// What somebody has left on the floor: instance.x is the kind, 0 for the scrapes of two runners, 1 for a place where something burnt, 2 for spilt petrol, 3 for
+// the soot of a lamp that has long burnt before a wall,
 // and instance.y tells one mark from the next. UV is in metres from the middle, or from the start of the way along V. The vertex colour says how strong it is.
 float cloudy(vec2 p) { return .6 * noise2(p) + .28 * noise2(p * 2.3 + 9.1) + .12 * noise2(p * 5.1 + 3.7); }
 void surface(inout Surface s, SurfaceInput i) {
@@ -18,6 +19,10 @@ void surface(inout Surface s, SurfaceInput i) {
         float r = length(p) + .16 * (cloudy(p * 5. + seed) - .5), ash = smoothstep(.17, .05, r + .10 * (noise2(p * 31.) - .5)), fleck = smoothstep(.72, .80, noise2(p * 95. + seed));
         color = mix(vec3(.010, .009, .009), vec3(.30, .29, .28) * (.55 + .7 * noise2(p * 60.)), ash * .8); color = mix(color, vec3(.42, .41, .40), fleck * smoothstep(.5, .15, r) * .7);
         alpha = (1. - smoothstep(.16, .58, r)) * (.80 + .3 * noise2(p * 24.)); rough = .97;
+    } else if (kind > 2.5) {
+        // It rises from the lamp, widens, and ends in wisps. V is the height.
+        float h = p.y + .9, wide = .10 + .24 * h, side = p.x + .05 * sin(h * 3.1 + seed) + .10 * (cloudy(vec2(p.x * 3., h * 1.1) + seed) - .5);
+        alpha = exp(-pow(side / wide, 2.) * 1.6) * smoothstep(0., .35, h) * (1. - smoothstep(.7, 1.8, h + .5 * (cloudy(p * 2.7 + seed) - .5))); alpha *= .62 * (.75 + .4 * noise2(p * 21.)); color = vec3(.012, .010, .009); rough = .98;
     } else {
         // It ran along the joints, and it has not dried.
         float r = length(p * vec2(1., .72)) + .34 * (cloudy(p * 2.6 + seed) - .5); alpha = 1. - smoothstep(.42, .50, r); float deep = 1. - smoothstep(.20, .46, r);

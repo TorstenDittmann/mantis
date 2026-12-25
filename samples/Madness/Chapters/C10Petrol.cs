@@ -41,16 +41,17 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     private static Vector3 Yard => RoundTower.Stand(2) + new Vector3(1.0f, 0, .95f);
     private static IEnumerable<Func<bool>> Hall(World w)
     {
-        w.Blow(w.Air with { Deep = .15f, SunHeight = 5 }, 2.5f); w.Play("city", .4f); w.Aim("Follow the tracks", RoundTower.Bend); yield return w.Near(RoundTower.Bend, 3);
+        w.Blow(w.Air with { Deep = .15f, SunHeight = 5 }, 2.5f); w.Play("city", .4f); w.Aim("Follow the tracks", RoundTower.Bend); yield return w.Near(RoundTower.Bend, 3); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false; // There is daylight here, and the battery is precious.
         // The heap of stones has hidden them until now.
         w.Speak(Lines10.Sledges); w.Aim("Look at the sledges", Yard); yield return w.Near(Yard, 1.6f); w.Level.Add(new("tarpaulin", RoundTower.Stand(2) + new Vector3(.42f, .72f, -.38f), "Lift the tarpaulin", x => x.Know(RoundTower.Bare)) { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush(); w.Say("names", w.Hero.Eye, what: "gedney"); yield return () => w.Facts.Contains(Crew.Found);
-        // They come back to what they have packed, high up on the ramp. What the hands do until then is up to the player: fill bottles, take the dynamite, or cover him again.
-        var me = Me(w); w.Play("dread", .8f); w.Say("pipe", RoundTower.Ramp(Top), Vector3.UnitY, 1, "keeper-0"); yield return w.After(1.6f);
-        w.Speak(Lines10.Ramp); w.Play("fight", .7f); for (int i = 0; i < 2; i++) { var it = (OldOne)w.Bring(new OldOne($"keeper-{i}", RoundTower.Ramp(Top + i * .22f), 3).Attack(4.5f)); me._keepers.Add(new(it)); Down(w, it, Top); }
+        // What the hands do until they are here is up to the player: fill bottles, take the dynamite, or cover him again.
         w.Level.Add(new("cover", RoundTower.Stand(2) + new Vector3(-.5f, .8f, .5f), "Cover him again", x => { x.Facts.Remove(RoundTower.Bare); x.Know("petrol.covered"); }) { Hold = 1.4f, Grip = "pull", Reach = 2.8f });
         for (int i = 0; i < 2; i++) w.Level.Add(new($"more-{i}", RoundTower.Stand(1) + new Vector3(-.15f + i * .3f, 1.05f, .5f), "Fill a bottle from the can on the sledge", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
         w.Level.Add(new("sticks", RoundTower.Stand(1) + new Vector3(.45f, .75f, -.45f), "Take two sticks of dynamite", x => x.Arms.Give(Weapon.Dynamite, 2)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
-        w.Aim("Two of them, up on the ramp. Get ready, or stop them there with fire", handle: "more-0"); yield return () => w.Level.Handle("more-0")!.Used || me._keepers.Any(k => !k.It.Fight.Sent); w.Play("fight", 1); w.Aim("Fight them off");
+        // They come over the rim with the last light behind them and glide down to the ramp, one after the other.
+        var me = Me(w); w.Play("dread", .8f); w.Say("pipe", Glide(0, 0), Vector3.UnitY, 1, "keeper-0"); yield return w.After(.9f); w.Aim("Something is coming over the wall. Get ready", handle: "more-0"); for (int i = 0; i < 2; i++) { var it = (OldOne)w.Bring(new OldOne($"keeper-{i}", Glide(i, 0), 3)); it.Act("fly"); me._keepers.Add(new(it) { Air = 1 - i * 50 }); }
+        yield return () => me._keepers[0].Air == Flight; w.Speak(Lines10.Ramp); w.Play("fight", .7f); yield return () => me._keepers.All(k => k.Air >= Flight);
+        w.Aim("Get ready, or stop them on the ramp with fire", handle: "more-1"); yield return () => me._keepers.Any(k => !k.It.Fight.Sent || k.Hop > 0); w.Play("fight", 1); w.Aim("Fight them off");
         // The first one that falls changes the other. It stands over the sledge and does nothing.
         yield return () => me._keepers.Any(k => !k.Up); if (me._keepers.FirstOrDefault(k => k.Up) is { } last)
         {
@@ -61,8 +62,14 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         }
         w.Rest(); w.Play("grief", .6f); if (me._keepers.All(k => k.It.Dead)) w.Speak(Lines10.Down); yield return w.After(3); yield return w.Hush();
     }
-    private const float Top = 7.4f;
-    private sealed class Keeper(OldOne it) { public OldOne It { get; } = it; public float Life; public int Stood; public bool Up => !It.Dead && !It.Fight.Beaten; }
+    private const float Top = 6.3f; private const int Flight = 300, Leap = 105; private const float Edge = 4.9f; private static readonly Vector3 Yards = Tower + new Vector3(-10, 0, -1);
+    // The way through the air: from the rim across the yard to the ramp, low over the heads of the men, and up a little before it lands.
+    private static Vector3 Glide(int who, float share)
+    {
+        float turn = 7.9f + who * .25f, t = share * share * (3 - 2 * share); var from = Exact.SinCos(turn); var a = Tower + new Vector3(31.5f * from.Sin, 21.5f, 31.5f * from.Cos); var b = RoundTower.Ramp(Top - who * .16f); var low = Tower + new Vector3(-24 + who * 6, 11.5f, 3 - who * 7);
+        return Exact.Scale(a, (1 - t) * (1 - t)) + Exact.Scale(low, 2 * t * (1 - t)) + Exact.Scale(b, t * t);
+    }
+    private sealed class Keeper(OldOne it) { public OldOne It { get; } = it; public float Life; public int Stood, Air, Hop; public Vector3 From; public bool Up => !It.Dead && !It.Fight.Beaten; }
     private readonly List<Keeper> _keepers = []; private Keeper? _mourns;
     // Along the ramp from a turn around the middle, and over the floor to the sledges.
     private static List<Vector3> Way(float from) { var way = new List<Vector3>(); for (float a = from - .16f; a > RoundTower.From; a -= .16f) way.Add(RoundTower.Ramp(a)); if (way.Count > 0) way.Add(RoundTower.Ramp(RoundTower.From) + new Vector3(2.5f, 0, 2)); way.Add(RoundTower.Stand(2) + new Vector3(4, 0, 0)); return way; }
@@ -72,7 +79,19 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     {
         foreach (var k in _keepers)
         {
+            if (k.Air < Flight)
+            {
+                if (++k.Air < 1) continue; var at = Glide(k.It.Id == "keeper-0" ? 0 : 1, k.Air / (float)Flight); var way = at - k.It.Feet; k.It.Put(at, way.X * way.X + way.Z * way.Z > 1e-6f ? (float)Math.Atan2(way.X, -way.Z) : k.It.Yaw); if (k.Air < Flight) continue;
+                world.Say("slam", at, Vector3.UnitY, .7f, k.It.Id, "body"); k.It.Attack(4.5f); Down(world, k.It, k.It.Id == "keeper-0" ? Top : Top - .16f);
+            }
+            // Where the ramp comes over the heads of the men they let go of it and sail down into the yard.
+            if (k.Hop is > 0 and < Leap)
+            {
+                float t = ++k.Hop / (float)Leap; var to = Yards + new Vector3(k.It.Id == "keeper-0" ? 0 : 4.5f, 0, 0); var at = Exact.Scale(k.From, 1 - t) + Exact.Scale(to, t) + new Vector3(0, 5.5f * t * (1 - t), 0); var way = at - k.It.Feet; k.It.Put(at, (float)Math.Atan2(way.X, -way.Z)); if (k.Hop < Leap) continue;
+                k.It.Put(world.Level.Floor(to), k.It.Yaw); k.It.Attack(k.It.Life); world.Say("slam", to, Vector3.UnitY, .8f, k.It.Id, "body");
+            }
             if (!k.Up || k == _mourns) continue; var fight = k.It.Fight; float up = k.It.Feet.Y - Tower.Y; if (up < 1.2f && !fight.Sent && k.Stood == 0) continue; bool burns = world.Fray.Fire(k.It.Feet, 3.4f) != null;
+            if (up > 1.2f && up < Edge && k.Hop == 0 && !k.It.Fight.Works) { k.Hop = 1; k.From = k.It.Feet; k.It.Foe = false; k.It.Act("fly"); world.Say("piping", k.It.Head, default, 1, k.It.Id, "elder"); continue; }
             if (burns && (fight.Sent || k.Stood > 0)) { if (k.Stood++ == 0) { fight.Stance = "recoil"; fight.Wait(true); world.Say("piping", k.It.Head, default, 1, k.It.Id, "elder"); } }
             else if (k.Stood > 0) { k.Stood = 0; fight.Wait(false); Down(world, k.It, RoundTower.From + up / RoundTower.High * RoundTower.Turns); }
             // A shot or a long way makes it forget where it was going, but up there it has nothing else to do.
