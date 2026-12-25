@@ -54,7 +54,9 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     // Whoever falls in this fight begins here again, beside the sledges and not at the gate.
     private static IEnumerable<Func<bool>> Keepers(World w)
     {
-        w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 1); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false;
+        w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 1); w.Hero.Lit = false; var friend = w.Find<Person>("danforth"); if (friend != null) friend.Lit = false;
+        // He needs room for his own gun, and must not stand before the player's.
+        friend?.Follow(() => w.Hero.Feet, 4.5f);
         // What the hands do until they are here is up to the player: fill bottles, take the dynamite, or cover him again.
         w.Level.Add(new("cover", RoundTower.Stand(2) + new Vector3(-.5f, .8f, .5f), "Cover him again", x => { x.Facts.Remove(RoundTower.Bare); x.Know("petrol.covered"); }) { Hold = 1.4f, Grip = "pull", Reach = 2.8f });
         for (int i = 0; i < 2; i++) w.Level.Add(new($"more-{i}", RoundTower.Stand(1) + new Vector3(-.15f + i * .3f, 1.05f, .5f), "Fill a bottle from the can on the sledge", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
@@ -72,7 +74,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
             yield return () => last.It.Dead || last.It.Life < last.Life - .01f || w.Facts.Contains("petrol.spared"); me._mourns = null;
             if (!last.It.Dead && !w.Facts.Contains("petrol.spared")) { last.It.Stop(); last.It.Attack(last.It.Life); w.Play("fight", 1); w.Aim("Fight it off"); yield return w.Won(); }
         }
-        w.Rest(); w.Play("grief", .6f); if (me._keepers.All(k => k.It.Dead)) w.Speak(Lines10.Down); yield return w.After(3); yield return w.Hush();
+        friend?.Follow(() => w.Hero.Feet, 2.4f); w.Rest(); w.Play("grief", .6f); if (me._keepers.All(k => k.It.Dead)) w.Speak(Lines10.Down); yield return w.After(3); yield return w.Hush();
     }
     private const float Top = 6.3f; private const int Flight = 300, Leap = 105; private const float Edge = 4.9f; private static readonly Vector3 Yards = Tower + new Vector3(-10, 0, -1);
     // The way through the air: from the rim across the yard to the ramp, low over the heads of the men, and up a little before it lands.
