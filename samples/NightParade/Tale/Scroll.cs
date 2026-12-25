@@ -77,7 +77,7 @@ internal sealed class Scroll
     public void Draw(Canvas canvas, Limbs limbs, in Matrix4x4 eyes, bool dark)
     {
         Make(); var middle = new Vector3(Middle, -Away); var at = eyes;
-        void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]) { FirstPerson = true, Layers = 1 | Limbs.Layer });
+        void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]) { FirstPerson = true, Layers = Limbs.Layer });
         Put(Sheet(), Matrix4x4.CreateTranslation(middle));
         foreach (int s in (int[])[-1, 1])
         {

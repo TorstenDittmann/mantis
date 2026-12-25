@@ -62,8 +62,9 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         var seen = Leaves.Seen(game); float side = _high * 2 + 8, x = mx - _wide - 6, y = my - side / 2;
         // At first the paper shows the valley, later the whole island: always as much as one has walked.
         var on = seen.Select(p => Chart.On(p.At)).ToArray(); Vector2 low = new(1), high = default; foreach (var p in on) (low, high) = (Vector2.Min(low, p), Vector2.Max(high, p));
-        float span = on.Length == 0 ? 1 : Math.Clamp(MathF.Max(high.X - low.X, high.Y - low.Y) + .22f, .38f, 1); var corner = on.Length == 0 ? default : Vector2.Clamp((low + high) / 2 - new Vector2(span / 2), Vector2.Zero, new(1 - span));
-        var map = Painted.Map(on); Hud.Image(new(x, y, side, side), map, new(corner.X * map.Width, corner.Y * map.Height, span * map.Width, span * map.Height), new(1, 1, 1, _strong));
+        float span = on.Length == 0 ? 1 : Math.Clamp(MathF.Max(high.X - low.X, high.Y - low.Y) + .20f, .36f, 1); var corner = on.Length == 0 ? default : Vector2.Clamp((low + high) / 2 - new Vector2(span / 2), Vector2.Zero, new(1 - span));
+        // The picture goes on to the right under the words as far as it is painted. There is nearly always sea, or nothing yet.
+        var map = Painted.Map(on); float over = MathF.Min(1 - corner.X, span * (_wide * 2 + 12) / side); Hud.Image(new(x, y, over / span * side, side), map, new(corner.X * map.Width, corner.Y * map.Height, over * map.Width, span * map.Height), new(1, 1, 1, _strong));
         if (seen.Length == 0) return;
         int focus = Math.Clamp(game.Spotted, 0, seen.Length - 1); var stand = game.Here is { } here && seen.Contains(here) ? here : seen.MinBy(p => Exact.Far(p.At, game.Hunter.Feet))!;
         Vector2 At(Vector2 p) => new(x + (p.X - corner.X) / span * side, y + (p.Y - corner.Y) / span * side);
