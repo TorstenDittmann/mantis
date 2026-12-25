@@ -27,7 +27,7 @@ internal static class Charcoal
     public static Vector3 Yours => On(.40f, .50f, .02f);
     public static Vector3 Its => On(-.40f, -.40f, .02f);
 
-    private static readonly Look Bark = new("cedar", new Wear(.5f, .1f, .25f) { Uneven = 1, Relief = 1.6f, Tint = new(.46f, .38f, .32f, 1) }), Pole = new("cedar", new Wear(.5f, .3f, .15f) { Uneven = .9f, Tint = new(.55f, .47f, .40f, 1) }), Black = new("ash", new Wear(0, 0) { Uneven = 1, Tint = new(.05f, .048f, .046f, 1) }), Kilned = new("clay", new Wear(.6f, .2f) { Uneven = 1, Relief = 1.5f, Tint = new(.52f, .42f, .35f, 1) });
+    private static readonly Look Bark = new("cedar", new Wear(.5f, .1f, .25f) { Uneven = 1, Relief = 1.6f, Tint = new(.46f, .38f, .32f, 1) }), Pole = new("cedar", new Wear(.5f, .3f, .15f) { Uneven = .9f, Tint = new(.55f, .47f, .40f, 1) }), Black = new("ash", new Wear(0, 0) { Uneven = 1, Tint = new(.05f, .048f, .046f, 1) }), Mud = new("loam", new Wear(.2f, .1f) { Uneven = 1, Relief = 1.3f, Tint = new(.34f, .27f, .22f, 1) }), Kilned = new("clay", new Wear(.6f, .2f) { Uneven = 1, Relief = 1.5f, Tint = new(.52f, .42f, .35f, 1) });
 
     private static readonly House Built = new("charcoal", (m, fine, _) => { Hut(m, fine); Kiln(m); Things_(m, fine); }, 8);
 
@@ -65,6 +65,8 @@ internal static class Charcoal
         m.Sheet(Looks.Straw, (u, v) => { float x = (Half - .04f) * (2 * u - 1), z = Back + .06f + 2.75f * v, edge = Min(1, Min(1 - v, 1) * 5) * Min(1, 9 * Min(u, 1 - u)); if (z > Mouth) x *= 1 - .30f * Pow((z - Mouth) / .5f, 2); return P(x, z, -.03f + .055f * edge + .012f * Maker.Wave(x * 5, z * 5, 836)); }, 44, 34, Vector3.UnitY, (u, v) => new(u * 3.4f, v * 2.6f), (u, v) => new(new Vector3(.62f, .54f, .42f) * (.75f + .5f * Maker.Wave(u * 9, v * 7, 837)), 1));
         for (int i = 0; i < 900; i++) { float x = (Half - .15f) * (2 * Dice(i + 4000) - 1), z = Back + .2f + 2.45f * Dice(i + 4600), a = Dice(i + 5200) * Tau, l = .12f + .22f * Dice(i + 5800); var p = P(x, z, .015f + .05f * Dice(i + 6400)); fine.Stalk(Looks.Straw, p, p + new Vector3(Cos(a) * l, .03f * Dice(i), Sin(a) * l), .003f, new(.85f, .78f, .62f)); }
         Put(m, P(1.18f, -2.1f, .02f), .2f, q => Bale(q)); Put(fine, new(-Half + .10f, 1.28f, -1.0f), PI / 2, q => Hat(q), 1.4f); Put(fine, new(Half - .02f, 1.12f, -1.55f), -PI / 2, q => Cape(q));
+        // Around the fire many feet have trodden the grass into the mud, and it never dries.
+        m.Sheet(Mud, (u, v) => { float a = u * Tau, r = v * (1.50f + .22f * Maker.Wave(Cos(a) * 2, Sin(a) * 2, 851) + .10f * Maker.Wave(Cos(a) * 6, Sin(a) * 6, 852)), x = .08f + Cos(a) * r, z = .28f + Sin(a) * r; return P(x, z, .016f * (1 - v * v * v * v * 3) + .008f * Maker.Wave(x * 5, z * 5, 853)); }, 72, 18, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * 1.5f, (u, v) => new(new Vector3(.8f + .3f * Maker.Wave(u * 11, v * 5, 854)), 1));
         // Two seats of straw at the fire, and one of them is worn.
         Put(fine, Seat - Fire + new Vector3(0, .01f, 0), .3f, q => Seat_(q)); Put(fine, Other - Fire + new Vector3(0, .01f, 0), 1.1f, q => Seat_(q));
     }
@@ -106,8 +108,31 @@ internal static class Charcoal
     private static Mesh Melted()
     {
         var v = new List<Vertex> { new(default, Vector3.UnitY, Vector4.One, default) }; var ix = new List<uint>(); const uint n = 40;
-        for (uint i = 0; i < n; i++) { float a = i * Tau / n, r = 1.08f + .16f * Maker.Wave(Cos(a) * 2, Sin(a) * 2, 838) + .06f * Maker.Wave(Cos(a) * 7, Sin(a) * 7, 839); v.Add(new(new(Cos(a) * r, 0, Sin(a) * r), Vector3.UnitY, Vector4.One, default)); ix.AddRange([0, 1 + (i + 1) % n, 1 + i]); }
+        for (uint i = 0; i < n; i++) { float a = i * Tau / n, r = .88f + .13f * Maker.Wave(Cos(a) * 2, Sin(a) * 2, 838) + .06f * Maker.Wave(Cos(a) * 7, Sin(a) * 7, 839); v.Add(new(new(Cos(a) * r, 0, Sin(a) * r), Vector3.UnitY, Vector4.One, default)); ix.AddRange([0, 1 + (i + 1) % n, 1 + i]); }
         return new([.. v], [.. ix]);
+    }
+    /// <summary>What lies between the snow and the bare ground: a wet, grey rim that crumbles, and a row of small holes where the roof drips.</summary>
+    public static void Melt(SnowTracks snow)
+    {
+        var middle = Fire + new Vector3(.08f, 0, .28f);
+        for (int i = 0; i < 420; i++)
+        {
+            float a = Dice(i + 8000) * Tau, t = Dice(i + 8500), r = .84f + .13f * Maker.Wave(Cos(a) * 2, Sin(a) * 2, 838) + .62f * t; var at = Ground.On(middle + new Vector3(Cos(a) * r, 0, Sin(a) * r)); snow.Press(new(0, at, at, (.05f + .15f * Dice(i + 9000)) * (1.15f - .5f * t), Math.Clamp(1.05f - .85f * t + .3f * (Dice(i + 9500) - .5f), .12f, 1)));
+        }
+        for (int i = 0; i < 46; i++) { var at = Ground.On(Fire + new Vector3(Drip(i % 23).X, 0, Drip(i % 23).Z) + new Vector3(.05f * (Dice(i + 600) - .5f), 0, .09f * (Dice(i + 640) - .5f))); snow.Press(new(0, at, at, .035f + .05f * Dice(i + 660), .5f + .5f * Dice(i + 680))); }
+    }
+    /// <summary>Where the edge of the roof lets go of its drops.</summary>
+    private static Vector3 Drip(int i) => new(-Half - .28f + i * (2 * Half + .56f) / 22 + .10f * (Dice(i + 560) - .5f), Top + .16f, Mouth + .62f);
+    private static readonly Mesh Drop = Solid.Sphere(1, 8, 6).With(new PbrMaterial(new(.55f, .60f, .66f, 1), 0, .06f));
+    private static void Drips(Canvas canvas)
+    {
+        var all = new Instance[23]; for (int i = 0; i < all.Length; i++)
+        {
+            // It hangs, grows heavy, and falls.
+            var edge = Drip(i); float every = 1.3f + 3.4f * Dice(i + 580), t = (canvas.Time + every * Dice(i + 590)) % every, falls = MathF.Max(0, t - (every - .66f)), size = .0055f * Min(1, t / (every - .66f)) + .0005f, y = edge.Y - 4.9f * falls * falls;
+            all[i] = new(Matrix4x4.CreateScale(size, size * (1.3f + 5 * falls), size) * Matrix4x4.CreateTranslation(Fire + (edge with { Y = y })), Vector4.One);
+        }
+        canvas.Scene.Batches.Add(new(Drop, all) { Passes = RenderPass.Color });
     }
     private static ParticleEmitter[]? _fire;
     /// <param name="lies">How flat the flame lies, from 0 to 1.</param>
@@ -118,8 +143,9 @@ internal static class Charcoal
         if (far > 45 || !burns) return; Cup.Draw(canvas, Matrix4x4.CreateTranslation(Yours)); if (bowl) Cup.Draw(canvas, Matrix4x4.CreateRotationY(1) * Matrix4x4.CreateTranslation(Its));
         _fire ??= [new(EffectLibrary.Flames(.20f), 3, Fire + new Vector3(0, .07f, 0), 0), new(EffectLibrary.Embers(.18f), 5, Fire + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Flames(.055f), 9, Fire + new Vector3(.03f, .07f, .02f), 0)];
         for (int i = 0; i < 3; i++) { _fire[i].Advance(canvas.Time); if (i == 1 || i == 0 == lies < .5f) _fire[i].Draw(canvas.Scene); }
+        Drips(canvas);
         // The fire has melted the snow around it, and no flake reaches it. What keeps them off hangs so high that nobody sees its shadow.
         canvas.Scene.Batches.Add(new(Warm, [new(Matrix4x4.CreateTranslation(Fire + new Vector3(.08f, 9, .28f)), Vector4.One)]) { Passes = RenderPass.Shadow, Layers = 4 });
-        float glow = (1 - .86f * lies) * (1 + .06f * Sin(canvas.Time * 9) + .04f * Sin(canvas.Time * 23)); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(canvas.Time * 7), .36f, .02f), new Vector3(1, .44f, .13f) * (.80f * glow), 9) with { Scatter = .4f, Shadows = true });
+        float glow = (1 - .86f * lies) * (1 + .06f * Sin(canvas.Time * 9) + .04f * Sin(canvas.Time * 23)); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(canvas.Time * 7), .36f, .02f), new Vector3(1, .44f, .13f) * (.66f * glow), 9) with { Scatter = .4f, Shadows = true });
     }
 }

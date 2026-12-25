@@ -23,7 +23,7 @@ public sealed partial class ProjectGame : MenuGame
         "[move] | Walk",
         "[run] [low] | Run, or go low and quiet: held down, or a tap",
         "[fire] | Cut. The way you move is the way you cut. Hold it for a heavy one",
-        "[guard] | Guard. In the last moment it turns the blow away",
+        "[guard] or [guard-key] | Guard. In the last moment it turns the blow away",
         "[step] | Step aside",
         "[dog] | The dog. It finds the trail and holds the beast",
         "[look] | Look closer, talk, take, pet the dog",
@@ -85,7 +85,7 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
-        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
