@@ -22,9 +22,9 @@ internal static class Living
     private static SkinnedModel Near => s_near ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .8f);
     private static SkinnedModel Far => s_far ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f);
 
-    /// <summary>Builds both behind the page, a little at a time.</summary>
     public static void Forget() => s_near = s_far = null;
-    public static IEnumerable<bool> Load() { yield return Far != null; foreach (var history in (Type[])[typeof(Coming), typeof(Rebellion), typeof(Wars), typeof(Cold)]) { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(history.TypeHandle); yield return true; } if (s_near == null) foreach (var step in ElderSkin.Steps(Of("carving_figure"), Of("carving_figure"), .8f)) { s_near = step ?? s_near; yield return true; } }
+    /// <summary>Builds both behind the page, a little at a time. A page is trimmed, so each history must stand here by its name.</summary>
+    public static IEnumerable<bool> Load() { yield return Far != null; RuntimeHelpers.RunClassConstructor(typeof(Coming).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Rebellion).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Wars).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Cold).TypeHandle); yield return true; if (s_near == null) foreach (var step in ElderSkin.Steps(Of("carving_figure"), Of("carving_figure"), .8f)) { s_near = step ?? s_near; yield return true; } }
     private static SkinnedModel? s_near, s_far;
 
     /// <summary>One Old One in a history. It moves by the ticks of the history and only for the picture.</summary>
