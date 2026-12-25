@@ -62,7 +62,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
                 // Something small is always faster than the rest.
                 if (now > 0) for (int i = 0; i < now + 1; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f - .3f * Math.Min(w.Again, 3), .15f - .025f * Math.Min(w.Again, 3))); }
             }
-            if (part < 2) return !held && stop == part + 1 && w.Hero.Feet.Z > (part == 0 ? 66 : 132) && w.Beings.TrueForAll(b => b is not Shed { Foe: true, Dead: false });
+            if (part < 2) return !held && stop == part + 1 && w.Hero.Feet.Z > (part == 0 ? 66 : 132);
             return !held && stop == Stops.Length && w.Hero.Flat(plane) < 4;
         };
         if (part < 2 && w.Lost == null) yield break; friend.Backs = false; last._mist = null; w.Rest();
