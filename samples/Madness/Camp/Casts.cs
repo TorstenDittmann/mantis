@@ -10,15 +10,16 @@ namespace MantisProject;
 /// </summary>
 internal static class Casts
 {
-    /// <summary>Where new casts are written. Only Art/camp/cast.cs sets it. Then every shape is made anew.</summary>
+    /// <summary>Where new casts are written. Only Art/camp/cast.cs and Art/deep/laid.cs set it. Then every shape is made anew.</summary>
     public static string? Folder { get; set; }
     public static List<string> Made { get; } = [];
 
     /// <summary>A shape by its name, white and without a look. It is made here and now when nobody has cast it yet.</summary>
-    public static Mesh Of(string name, Func<Mesh> shape)
+    /// <param name="where">The group and the folder in which it is kept, as the "carry" of a recipe says it, such as "c10/laid". Without it the shape belongs to the camp, see Home.</param>
+    public static Mesh Of(string name, Func<Mesh> shape, string? where = null)
     {
         if (Folder != null) { var made = shape(); Directory.CreateDirectory(Folder); using (var file = File.Create(System.IO.Path.Combine(Folder, name + ".cast"))) Write(file, made); Made.Add($"{name}: {made.Indices.Length / 3} triangles, {new FileInfo(System.IO.Path.Combine(Folder, name + ".cast")).Length / 1024} KB"); return made; }
-        string group = Home(name); using var kept = Stock.Open(group, $"{(group == "c03" ? "casts" : group)}/{name}.cast"); if (kept != null) return Read(kept); lock (Stock.Delayed) Stock.Delayed.Add($"the cast {name}, which no line of Art/recipes/camp.json carries"); return shape();
+        string home = Home(name), group = where?[..where.IndexOf('/')] ?? home; using var kept = Stock.Open(group, $"{(where != null ? where[(where.IndexOf('/') + 1)..] : home == "c03" ? "casts" : home)}/{name}.cast"); if (kept != null) return Read(kept); lock (Stock.Delayed) Stock.Delayed.Add($"the cast {name}, which no recipe carries"); return shape();
     }
 
     // Which chapters load a cast. Art/recipes/camp.json puts the files there, so a new kind of shape needs a line in both, unless all of the camp needs it.
