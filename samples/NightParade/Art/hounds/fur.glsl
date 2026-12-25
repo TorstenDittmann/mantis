@@ -23,11 +23,16 @@ void surface(inout Surface s, SurfaceInput i) {
     c *= mix(vec3(.30, .25, .22), vec3(1.), clamp(i.color.z, 0., 1.));
 #endif
 #ifndef MATERIAL_SHELL
-    // The single hairs of a deer stand in the light above the coat and must not glitter there.
-    c *= mix(1., .66, i.instance.x);
+    // Single hairs stand in the light above the coat. As bright as the coat they would glitter there like salt.
+    c *= mix(.52, .66, i.instance.x);
 #endif
     float wet = i.instance.y; c *= mix(1., .42, wet);
+    // An otter is always wet: deep brown, and only the tips of its locks shine.
+    float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .88, river);
+#ifndef MATERIAL_SHELL
+    c *= 1. - .35 * river;
+#endif
     c = mix(c, vec3(.10, .006, .004), i.instance.z * step(.4, fract(dice * 7.7)) * .8);
-    s.baseColor = c; s.roughness = mix(.52, .24, wet); s.metallic = 0.;
+    s.baseColor = c; s.roughness = mix(.52, mix(.24, .46, i.instance.x), wet); s.metallic = 0.;
     s.occlusion = mix(.40, 1., smoothstep(0., .7, along));
 }

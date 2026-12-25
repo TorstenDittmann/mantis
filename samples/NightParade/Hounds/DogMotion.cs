@@ -286,7 +286,9 @@ internal sealed class DogMotion(int seed = 0)
             // A knee never rises to the hip of a dog that stands on it. The shin gives a little instead.
             if (!fore && flat < .3f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); knee = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); } }
             if (flat > .3f) knee.Y = Max(knee.Y, ground + .035f);
-            int b = Leg + l * 4; Set(b, Frame(from, knee, x), 1, Vector3.Distance(from, knee) / upper); Set(b + 1, Frame(knee, wrist, x), 1, Vector3.Distance(knee, wrist) / lower); Set(b + 2, Frame(wrist, paw, x), 1, Vector3.Distance(wrist, paw) / Vector3.Distance(j[2], j[3]));
+            // Lying, the thigh spreads on the ground beside the belly, with the knee outside.
+            float lies = fore ? 0 : flat * Smooth(-.18f, -.29f, p.Heart); if (lies > 0) knee = Vector3.Lerp(knee, new(knee.X + outward * .035f, Min(knee.Y, ground + .115f), knee.Z), lies);
+            int b = Leg + l * 4; Set(b, Frame(from, knee, x), 1 + .25f * lies, Vector3.Distance(from, knee) / upper); Set(b + 1, Frame(knee, wrist, x), 1, Vector3.Distance(knee, wrist) / lower); Set(b + 2, Frame(wrist, paw, x), 1, Vector3.Distance(wrist, paw) / Vector3.Distance(j[2], j[3]));
             var toes = Vector3.Transform(j[4] - j[3], Quaternion.CreateFromAxisAngle(Vector3.UnitX, -air * (fore ? 1.0f : .8f) - push * .5f)); toes = Vector3.Transform(toes, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)); Set(b + 3, Frame(paw, paw + toes, x));
         }
         if (p.Roll > .01f) for (int i = 0; i < DogBody.Bones; i++) Put(i, Vector3.Transform(Bones[i].Translation, roll), roll * Bones[i].Rotation, Bones[i].Scale);

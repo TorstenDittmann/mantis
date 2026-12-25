@@ -147,6 +147,9 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         _asked = 0;
         // Along the trail to the next sign, the way the dog shows, and by the stones where it cannot.
         var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Valley.Near(s.From ?? s.At).Along > game.Trail.Reached - 14);
+        // Both lies: it believes one as often as it fails to turn a blow. Down the stream it goes until the stone comes, and then it knows better.
+        if (next?.Look == "stones") { _down ??= _random.Range(0f, 1f) > skill; if (_down == true && !game.Trail.Lies.Paid) return Walk(new(-19, 0, Valley.Stream(-19) + 1), true); }
+        if (next == game.Trail.Trick) { _false ??= _random.Range(0f, 1f) > skill; if (_false == false) return Walk(game.Trail.Toward(h.Feet, Valley.Way[10]), true); }
         // What has no words it only looks at.
         if (next is { Spoken: false } && next != game.Trail.Trick && Far(h.Feet, next.At) < 3.4f) { Aim(next.Face); return default; }
         if (next?.From is { } aside && next == game.Trail.Sought && Far(h.Feet, next.At) > 4.5f && _searched < 60 * 60) return Search(aside);
@@ -155,7 +158,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         return Walk(step, true);
     }
 
-    private int _searched; private float _heading;
+    private int _searched; private float _heading; private bool? _down, _false;
     /// <summary>It does not know where the sign is. It walks some steps, looks at the dog, and turns when the dog stays behind. When the dog runs ahead it follows the dog.</summary>
     private PlayerCommand Search(Vector3 aside)
     {
