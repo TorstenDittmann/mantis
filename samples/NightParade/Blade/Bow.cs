@@ -135,8 +135,8 @@ internal sealed class Bow(ProjectGame game)
         if (first <= 1 && met is { } hit)
         {
             var at = Mix(a.At, next, first); var b = hit.Foe.Body[hit.Part]; var core = Mix(b.A, b.B, hit.Along); a.At = at;
-            // The point is a hand's width deep.
-            (a.Sticks, a.In, a.Part, a.Along) = (true, hit.Foe, hit.Part, hit.Along); a.Off = In_(hit.Foe, core + Scale(Unit(at - core), b.Radius * .92f) - core); a.Lean = In_(hit.Foe, a.Way);
+            // The point is more than a hand's width deep, less in what is thin.
+            (a.Sticks, a.In, a.Part, a.Along) = (true, hit.Foe, hit.Part, hit.Along); a.Off = In_(hit.Foe, core + Scale(Unit(at - core), b.Radius * .92f) + Scale(a.Way, MathF.Min(.09f, b.Radius * .5f)) - core); a.Lean = In_(hit.Foe, a.Way);
             var out_ = core + Scale(Unit(at - core), b.Radius); if (!hit.Foe.Dry) Hits.Add(new(game.Tick, out_, Scale(a.Way, -1), 3.4f, false));
             if (game.Shot(hit.Foe, hit.Part, 3 + 8 * a.Pull, out_) <= 0) a.Broken = true; return;
         }

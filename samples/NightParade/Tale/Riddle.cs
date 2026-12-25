@@ -78,6 +78,7 @@ internal static class Leaves
     {
         if (w.Fact("hunt.mill") is "settled") return ""; string all = "";
         foreach (var (who, note) in ((string, string)[])[("genzo", "The smith: it turned all summer."), ("tadasuke", "The headman: dry all summer."), ("kichi", "The boy: it bowed."), ("gonta", "Cucumbers."), ("sada", "The girl greets the water."), ("wife", "Nobody fetches water there."), ("suma", "His father promised as well."), ("otama", "“Twice.”")]) if (w.Fact("asked." + who) == "1") all += "\n" + note;
+        all += (w.Fact("stone.town"), w.Fact("stone.wheel")) switch { ("1", "1") => "\nThe stone: both are right.", ("1", _) => "\nThe stone: no water in the town.", (_, "1") => "\nThe stone: high water at the wheel.", _ => "" };
         return all;
     }
 }

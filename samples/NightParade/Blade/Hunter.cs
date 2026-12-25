@@ -46,6 +46,8 @@ internal sealed class Hunter(ProjectGame game)
     public Landed? Shed;
     public float Noise;
     public int SinceHurt = 999, SinceParry = 999;
+    /// <summary>From where the last blow came: to the right, and from the front. What a block caught counts a third, and leaves no red.</summary>
+    public float BlowSide, BlowFront; public bool Caught;
 
     private int _drag, _guard = 999, _dodge, _broken, _still, _stabs, _wantStep;
     private Vector3 _push, _dash;
@@ -335,7 +337,7 @@ internal sealed class Hunter(ProjectGame game)
         // Held up against the beast, carried low on the trail and when it is over.
         bool up = !Bow.Out && Bow.Change == 0 && game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
         var (to, quick) = Guarding ? (Strokes.Guard, .62f)
-            : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, .42f)
+            : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, Act == Act.Reel && Ticks < 9 ? .15f : .34f)
             : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)
             : Act == Act.Down || Act == Act.Thrown && Ticks < Flies ? (Strokes.Down, .2f) : Act == Act.Thrown ? (Strokes.Reel, .3f)
             : Seated ? game.MayStab ? (Strokes.Seated, .3f) : (Strokes.Lap, .2f)
@@ -404,7 +406,7 @@ internal sealed class Hunter(ProjectGame game)
             }
             Guard -= parry ? damage * 1.35f : 100;
             _push += Scale(to, -.07f);
-            SinceHurt = 0; Shake = 1; Knock(Strokes.Block);
+            Smite(to, .35f); Caught = true; Shake = 1; Knock(Strokes.Block);
             if (Guard > 0) { game.Cue("block", Eyes + Scale(Ahead, .7f)); game.Stop(3); return Answer.Blocked; }
             Guard = 0; _broken = 80; Guarding = false; damage *= .6f;
             game.Cue("break", Eyes, 1.2f);
@@ -414,6 +416,8 @@ internal sealed class Hunter(ProjectGame game)
         Wound(damage, to); if (Act == Act.Thrown) { game.Stop(5); return Answer.Hit; }
         _push = Scale(to, how is "slam" or "leap" ? -.2f : -.12f);
         if (Health > 0) Go(Act.Reel);
+        // The arm goes first. From the front it is thrown out and back, from the side across the body.
+        Knock(new(new(.050f * MathF.Max(0, BlowFront) - .045f * BlowSide, .040f, -.05f), new(.23f * MathF.Max(0, BlowFront) - .22f * BlowSide, .05f, -.20f), default));
         game.Stop(5);
         return Answer.Hit;
     }
@@ -421,12 +425,14 @@ internal sealed class Hunter(ProjectGame game)
     private void Wound(float damage, Vector3 to)
     {
         damage *= game.Rival?.Force ?? 1;
-        Health -= damage; SinceHurt = 0; Shake = 2;
+        Health -= damage; Smite(to, 1); Caught = false; Shake = 2;
         game.Taken += damage;
         game.Cue("hurt", Eyes, 1);
         if (Health > 0) return;
         Health = 0; Go(Act.Down); game.Fallen();
     }
+
+    private void Smite(Vector3 to, float much) => (SinceHurt, BlowSide, BlowFront) = (0, Dot(to, Right(Ahead)) * much, Dot(to, Ahead) * much);
 
     public void Bitten(float damage, Vector3 from) => Wound(damage, Unit(Flat(from - Feet)));
     public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("[fire] Stab", 90); }
