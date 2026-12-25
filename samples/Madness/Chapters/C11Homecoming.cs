@@ -10,7 +10,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 {
     public override string Eyes => "elder";
     public override Air Air => Gale.Nightfall(new() { SunHeight = 3, SunWay = 262, Wind = new(24, 12), Gusts = .9f, Snow = .62f, Drift = .8f, Cloud = 1, Cold = -31 }, .62f);
-    public override string[] Packs => [.. CampLook.Wide, "c08", .. DeepFinish.Packs, .. Finds.Packs, "carvings", "c11", "c12"];
+    public override string[] Packs => [.. CampLook.Wide, "c08", .. DeepFinish.Packs, .. Finds.Packs, "carvings", "copies", Matter.Pack("clearice"), "c11", "c12"];
     public override string Ground(string beat) => beat switch { "home" => "city", "wall" or "voice" => "deep", _ => "camp" };
 
     // In the city they come down where Dyer will fight two days later, with the measures of chapter 8. Below it is the way of chapter 12.

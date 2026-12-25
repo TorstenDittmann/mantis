@@ -24,6 +24,8 @@ static class Things
         Hit("flesh", (k, d) => Rows(.8, (T(522091, 0, .5).Strike().Speed(d.Between(.8, 1)).Even(), 1, 0), (T(217328, .08, .5).Strike().Speed(d.Between(.9, 1.2)).Even(), .6, 0), (T(new[] { 493510, 493518, 621977 }[k % 3], new[] { .4, .75, .1 }[k % 3], .4).Even(), .3, .01)), -12);
         Hit("slime", (k, d) => Rows(.8, (T(217328, .08, .6).Strike().Speed(d.Between(.6, .8)).Even(), 1, 0), (T(589425, 0, .2).Strike().Speed(.6).Even(), .7, 0), (T(589661, 0, .45).Speed(d.Between(.7, 1)).Even(), .5, .06)));
         Hit("water", (k, d) => T(438846, 1 + 2.3 * k, .9).Speed(.8).Swell(.004, .5).Even(), -17);
+        // A bullet that misses the ear: a snap, and the air that closes behind it.
+        book.Takes("whizz", 5, (k, d) => Rows(.6, (T(394099, 0, .4).Speed(d.Between(1.7, 2)).High(1200).Even(), 1, 0), (T(148827, new[] { .32, 1.87, 2.97, 3.99, 5.26 }[k], .4).High(900).Speed(d.Between(1.15, 1.35)).Swell(.012, .26).Even(), .45, .006)), -15);
         book.Takes("ricochet", 5, (k, d) => T(148827, new[] { .3, 1.85, 2.95, 3.97, 5.24 }[k], .55).High(300).Speed(d.Between(.8, 1)).Fade(.002, .3), -18);
         // The handle against the arms of something, and what holds the player.
         book.Takes("guard", 5, (k, d) => Rows(.6, (T(481105, new[] { 1.02, 11.18, 19.3 }[k % 3], .6).Strike().Speed(1.3).Even(), 1, 0), (T(422512, .05, .25).Speed(.8).Even(), .4, 0), (T(501012, .3 * k, .4).Even(), .3, .05)), -15);

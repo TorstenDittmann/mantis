@@ -12,11 +12,11 @@ foreach (string name in names)
 {
     try
     {
-        var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); game.Output = new(320, 180); var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var kind = held.GetType();
+        Stock.Unnamed.Clear(); var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); game.Output = new(320, 180); var held = typeof(ProjectGame).GetField("_journey", All)!.GetValue(game)!; var kind = held.GetType();
         kind.GetMethods(All).First(m => m.Name == "Reset" && m.GetParameters().FirstOrDefault()?.ParameterType == typeof(string)).Invoke(held, [name]); foreach (float _ in game.Loading()) { }
         var beats = (System.Collections.IEnumerable)kind.GetMethod("Rehearse", All)!.Invoke(held, null)!; var guide = kind.GetMethod("Guide", All)!; int looks = 0;
         foreach (var beat in beats) for (int look = 0; look < 3; look++) { if (look == 1) game.World.Chapter.Rehearse(game.World); for (int t = 0; t < 45; t++) game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); game.Draw(true, 16f / 9, 0, 1); looks++; }
-        Console.WriteLine($"{name}: {looks} looks are right");
+        if (Stock.Unnamed.Count > 0) { failed++; Console.WriteLine($"{name} FAILED: its Packs do not name {string.Join(", ", Stock.Unnamed)}"); } else Console.WriteLine($"{name}: {looks} looks are right");
     }
     catch (Exception e) { failed++; Console.WriteLine($"{name} FAILED: {e.GetBaseException()}"); }
     GC.Collect();

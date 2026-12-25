@@ -24,7 +24,7 @@ internal sealed class SixGraves : Place
 
     public override void Lay(World world, Level level) { _level = level; for (int i = 0; i < 6; i++) level.Made(_solid[i] = level.Rigid.Add(RigidMotion.Kinematic, [RigidShape.Cylinder(High * .40f, .95f)], At(i) + new Vector3(0, High * .36f, 0), null, friction: .8f), Stuff.Snow); }
     public bool Bare(int i) => _bare[i];
-    public void Wipe(World world, int i) { _bare[i] = true; world.Say("chip", At(i) + new Vector3(0, High, 0), Vector3.UnitY, .3f, "hero", "snow"); }
+    public void Wipe(World world, int i) { _bare[i] = true; world.Say("snow", At(i) + new Vector3(0, High, 0), Vector3.UnitY, .3f, "hero", "snow"); }
     /// <summary>From 0 to 1, how far a grave is open.</summary>
     public void Dig(World world, int i, float share) { _dug[i] = share; if (share >= 1 && _solid[i] >= 0) { world.Level.Rigid.Remove(_solid[i]); _solid[i] = -1; } }
 

@@ -76,7 +76,7 @@ internal sealed class Body
     // ---- One man
 
     public string Id { get; }
-    private readonly SkinPose?[] _poses = new SkinPose?[4]; private readonly SkinnedModel _full; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
+    private readonly SkinPose?[] _poses = new SkinPose?[4]; private readonly SkinnedModel?[] _models = new SkinnedModel?[4]; private int _alone; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
     private readonly (Vector3 L, Vector3 R) _eyes; private readonly int _brow; private readonly int[] _load;
     // What changes from tick to tick, as it was and as it is.
@@ -85,13 +85,14 @@ internal sealed class Body
 
     public Body(string id)
     {
-        Id = id; _full = Wardrobe.Cut(id, Wardrobe.Closest); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; _brow = _full.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [_full.FindMorph("swing"), _full.FindMorph("heave"), _full.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
+        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
         _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }
 
     public void Tick(in Bearing at)
     {
+        if (++_alone == 300) (_poses[0], _poses[1], _models[0], _models[1]) = (null, null, null, null); // Five seconds after the last look from near, that model goes.
         _at = at; if (_fresh) { _is = new() { Time = _own * 10, Phase = _own, Mix = 1 }; _yaw = at.Yaw; } _was = _is; var s = _is; s.Time += World.Dt;
         // Which clip, and since when.
         string? act = at.Act; if (at.Gun is { } gun && act == null) { act = at.Loads > 0 ? "load" : at.Kick > 0 ? "shoot" : "aim"; if (gun != "rifle") act += "-revolver"; }
@@ -270,20 +271,23 @@ internal sealed class Body
     /// <param name="seen">Whether he can look down at it.</param>
     public void DrawOwn(Scene scene, in Matrix4x4 place, float blend, bool seen)
     {
-        var model = Wardrobe.Cut(Id, 2); var pose = _poses[2] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
+        var pose = _poses[2] ?? Pose(2, Wardrobe.Cut(Id, 2)); var model = _models[2]!; Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
         for (int i = 0; i < pose.Meshes.Count; i++) if (pose.Meshes[i].Maps is not { Translucent: true } && model.Parts[i].Name != "frame") scene.Batches.Add(new(pose.Meshes[i], own) { Id = "self-shadow", Passes = RenderPass.Shadow });
         if (!seen) return; var below = _own2 ??= Wardrobe.Below(Id).CreatePose(SkinningMode.Gpu); below.SetLocal(_bones); foreach (var mesh in below.Meshes) scene.Batches.Add(new(mesh, own) { Id = "self", Passes = RenderPass.Color });
     }
 
+    private SkinPose Pose(int level, SkinnedModel model) { _models[level] = model; return _poses[level] = model.CreatePose(SkinningMode.Gpu); }
     /// <summary>Add him to the picture.</summary>
     /// <param name="far">Metres from the eye.</param>
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
-        int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Grasp(place);
+        int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; bool Has(int l) => _poses[l] != null || Wardrobe.Ask(Id, l) is { } made && Pose(l, made) != null; if (far < 4) _alone = 0;
+        // Whoever comes closer is made in more detail before one sees it, and until that is done he stays as he is. Whom nobody has seen yet, or only from afar, is made at once.
+        if (_poses[level] == null) { int coarse = level; while (coarse < 4 && _poses[coarse] == null) coarse++; if (coarse == 4 || level < 2 && coarse == 3) Pose(level, Wardrobe.Cut(Id, level)); else if (!Has(level)) level = coarse; }
+        if (far < 22 && Has(2) && far < 4 && Has(1)) Has(Wardrobe.Closest); var pose = _poses[level]!; var model = _models[level]!; Solve(blend); Grasp(place);
         if (level < 3)
         {
-            for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); Span<float> screams = stackalloc float[_now?.Face == "scream" ? _shape.Length : 0]; if (screams.Length > 0) _shape.CopyTo(screams); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); /* Who screams does not shut his mouth between two syllables. */ for (int i = 0; i < screams.Length; i++) _shape[i] = Max(_shape[i], screams[i]); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); for (int i = 0; i < _load.Length; i++) _shape[_load[i]] = i switch { 0 => float.Lerp(_was.Load.X, _is.Load.X, blend), 1 => float.Lerp(_was.Load.Y, _is.Load.Y, blend), _ => float.Lerp(_was.Load.Z, _is.Load.Z, blend) }; if (level < 2) pose.SetLocal(_bones, _shape);
-            else { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[_full.FindMorph(model.Morphs[i])]; pose.SetLocal(_bones, few); }
+            for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); Span<float> screams = stackalloc float[_now?.Face == "scream" ? _shape.Length : 0]; if (screams.Length > 0) _shape.CopyTo(screams); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); /* Who screams does not shut his mouth between two syllables. */ for (int i = 0; i < screams.Length; i++) _shape[i] = Max(_shape[i], screams[i]); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); for (int i = 0; i < _load.Length; i++) _shape[_load[i]] = i switch { 0 => float.Lerp(_was.Load.X, _is.Load.X, blend), 1 => float.Lerp(_was.Load.Y, _is.Load.Y, blend), _ => float.Lerp(_was.Load.Z, _is.Load.Z, blend) }; { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Wardrobe.Sketch.FindMorph(model.Morphs[i])]; pose.SetLocal(_bones, few); }
         }
         else pose.SetLocal(_bones);
         // The instance carries the wind and the frost to the shaders. Eyes, teeth and brows have plain materials, which it would tint.
@@ -328,7 +332,9 @@ internal sealed class Body
         Show.Add("crew", (scene, tick) => { for (int i = 0; i < crew.Length; i++) Stand(scene, tick, crew[i], t => Calm(), Matrix4x4.CreateTranslation((i % 6 - 2.5f) * 1.0f, 0, i / 6 * -1.3f), 1); }, 5f);
         // Many at once in front of a camera at +Z: six faces in two rows, and the gestures six at a time.
         string[] heads = ["dyer", "danforth", "lake", "gedney", "pabodie", "boudreau"];
-Show.Add("faces", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, heads[i], t => Calm("idle", t, look: new(0, 1.6f, 3)), Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation((2.5f - i) * .46f, -1.2f, 0), 1); }, 1.2f);
+        Show.Add("faces", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, heads[i], t => Calm("idle", t, look: new(0, 1.6f, 3)), Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation((2.5f - i) * .46f, -1.2f, 0), 1); }, 1.2f);
+        // One face in six moods: he calls, sees what cannot be, gasps, aims, smiles, and it hurts.
+        string[] moods = ["shout", "frozen", "pant", "aim", "wave", "hurt"]; Show.Add("moods", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, "danforth@" + moods[i], t => Calm(moods[i], t, look: new(0, 1.6f, 3)) with { Frost = 0 }, Matrix4x4.CreateTranslation((i - 2.5f) * .9f, -1.2f, 0), 1); }, 1.2f);
         string[] all = [.. Acts]; for (int page = 0; page * 6 < all.Length; page++)
         {
             int first = page * 6; Show.Add("acts-" + page, (scene, tick) => { for (int i = first; i < Math.Min(all.Length, first + 6); i++) { string act = all[i]; Stand(scene, tick, "boudreau@" + act, t => Calm(act, t), Matrix4x4.CreateRotationY(PI + .5f) * Matrix4x4.CreateTranslation(1.9f - (i - first) % 3 * 1.9f, (i - first) / 3 * -2.1f, 0), 1); } }, 5f);

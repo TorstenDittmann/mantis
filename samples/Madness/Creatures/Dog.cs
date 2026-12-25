@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// A sledge dog. Acts: "sit", "lie", "sleep", "bark", "growl", "howl", "fear", "eat", "sniff", "pull", "listen" (with its head on one side), "greet", "play",
-/// "bite", "snap" and "dead". It walks, trots and gallops by itself, as fast as it is moved. The dog named "juno" is Juno: white with rust patches,
+/// "bite", "snap", "hang" (in its harness, over nothing) and "dead". It walks, trots and gallops by itself, as fast as it is moved. The dog named "juno" is Juno: white with rust patches,
 /// one dark ear, a dark ring around her brown left eye, and a blue right eye.
 /// </summary>
 internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw)
