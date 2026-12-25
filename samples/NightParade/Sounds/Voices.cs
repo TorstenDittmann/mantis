@@ -22,6 +22,8 @@ internal static class Voices
         string id = Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
         if (w.Running is Tale.Wake) { var n = Tale.Wake.Of(w); people = n.Guests.Select(g => (g.Id, Head(g.Feet, g.Sits))); if (n.Chiyo is { } c) people = people.Append(("chiyo", Head(c.Feet, c.Sits))); }
+        if (w.Running is Tale.Homecoming && Tale.Homecoming.Behind(w, text) is { } door) return door;
+        if (w.Running is Tale.Upstairs && Tale.Upstairs.Of(w).Girl is { } girl) return Head(girl.Feet) - new Vector3(0, .25f, 0);
         if (w.Running is Tale.Homecoming) { var n = Tale.Homecoming.Of(w); people = new[] { n.Old, n.Other }.OfType<Tale.Wake.Guest>().Select(g => (g.Id, Head(g.Feet))); }
         if (w.Walker.Here) return Head(w.Walker.Feet) - new Vector3(0, .5f, 0);
         if (id == "" && w.Rival is { } foe) return foe is Ape ape ? ape.Head : Head(foe.Feet) - new Vector3(0, .4f, 0);

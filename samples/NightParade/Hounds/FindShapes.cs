@@ -94,6 +94,22 @@ internal static partial class Finds
         c.Place = Matrix4x4.Identity;
     }
 
+    /// <summary>A stone as large as a head, torn out of a bank.</summary>
+    public static Mesh Boulder()
+    {
+        // A ball cut by the planes along which it broke.
+        var cuts = new (Vector3 To, float Far)[] { (V(1, .25f, .2f), .21f), (V(-.9f, .5f, .1f), .19f), (V(.2f, 1, -.35f), .15f), (V(-.25f, -1, .2f), .16f), (V(.15f, .3f, 1), .20f), (V(-.35f, -.1f, -1), .23f), (V(.7f, -.6f, .7f), .20f), (V(.6f, .5f, -.8f), .20f), (V(-.8f, -.4f, .7f), .22f), (V(-.6f, .7f, -.6f), .21f) };
+        for (int i = 0; i < cuts.Length; i++) cuts[i].To = Vector3.Normalize(cuts[i].To);
+        Vector3 At(float u, float v)
+        {
+            float a = u * Tau, b = (v - .5f) * PI; var way = V(Cos(a) * Cos(b), Sin(b), Sin(a) * Cos(b)); float far = .27f, next = .27f;
+            foreach (var (to, d) in cuts) { float at = d / Max(.05f, Vector3.Dot(way, to)); if (at < far) { next = far; far = at; } else if (at < next) next = at; }
+            // Worn where two planes meet, and rough all over.
+            far -= .012f * Max(0, 1 - (next - far) / .03f); return way * (far + .010f * (Grain.Cloud(way * 5) - .5f));
+        }
+        return new Craft().Net(56, 36, true, At, (_, _) => new((int)Stuff.Stone / 20f, .3f, 0, 1), (u, v) => { var p = At(u, v); return new(p.X + p.Y * .7f, p.Z - p.Y * .7f); }, true).Done();
+    }
+
     private static void Jar(Craft c)
     {
         // A tray of cedar on four feet, the full jar with a cord around its neck, and two cups turned over.
