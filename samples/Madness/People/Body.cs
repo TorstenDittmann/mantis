@@ -326,7 +326,9 @@ internal sealed class Body
         Show.Add("crew", (scene, tick) => { for (int i = 0; i < crew.Length; i++) Stand(scene, tick, crew[i], t => Calm(), Matrix4x4.CreateTranslation((i % 6 - 2.5f) * 1.0f, 0, i / 6 * -1.3f), 1); }, 5f);
         // Many at once in front of a camera at +Z: six faces in two rows, and the gestures six at a time.
         string[] heads = ["dyer", "danforth", "lake", "gedney", "pabodie", "boudreau"];
-Show.Add("faces", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, heads[i], t => Calm("idle", t, look: new(0, 1.6f, 3)), Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation((2.5f - i) * .46f, -1.2f, 0), 1); }, 1.2f);
+        Show.Add("faces", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, heads[i], t => Calm("idle", t, look: new(0, 1.6f, 3)), Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation((2.5f - i) * .46f, -1.2f, 0), 1); }, 1.2f);
+        // One face in six moods: he calls, sees what cannot be, gasps, aims, smiles, and it hurts.
+        string[] moods = ["shout", "frozen", "pant", "aim", "wave", "hurt"]; Show.Add("moods", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, "danforth@" + moods[i], t => Calm(moods[i], t, look: new(0, 1.6f, 3)) with { Frost = 0 }, Matrix4x4.CreateTranslation((i - 2.5f) * .9f, -1.2f, 0), 1); }, 1.2f);
         string[] all = [.. Acts]; for (int page = 0; page * 6 < all.Length; page++)
         {
             int first = page * 6; Show.Add("acts-" + page, (scene, tick) => { for (int i = first; i < Math.Min(all.Length, first + 6); i++) { string act = all[i]; Stand(scene, tick, "boudreau@" + act, t => Calm(act, t), Matrix4x4.CreateRotationY(PI + .5f) * Matrix4x4.CreateTranslation(1.9f - (i - first) % 3 * 1.9f, (i - first) / 3 * -2.1f, 0), 1); } }, 5f);
