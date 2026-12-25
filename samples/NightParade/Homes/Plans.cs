@@ -24,11 +24,15 @@ internal static class Plans
         ["gatehouse"] = Pass.ShutGate.Solids,
         ["bathhouse"] = Pass.Nobody.Solids,
         ["icefall"] = Pass.Harp.Solids,
+        ["watch"] = Pass.Watch.Solids,
         ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); },
         ["amagaura"] = Coast.Amagaura.Solids,
         ["reeds"] = Coast.Landings.Solids,
         ["tokowa"] = White.Tokowa.Solids,
         ["northshore"] = Island.Driftwood.Solids,
+        ["terraces"] = Island.Terraces.Solids,
+        ["bamboo"] = Island.Hushed.Solids,
+        ["graves"] = Island.Graves.Solids,
     };
 
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";

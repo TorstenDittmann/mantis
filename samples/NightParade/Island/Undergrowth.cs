@@ -60,10 +60,10 @@ internal static class Undergrowth
     }
 
     /// <summary>One bright spot on the sheet of the boughs. The tint and the colour of a point do the rest.</summary>
-    private static readonly Vector2 Spot = new(.223f, .968f);
+    internal static readonly Vector2 Spot = new(.223f, .968f);
 
     /// <summary>A straw or a blade: a strip that may bend down, as wide at its end as this share.</summary>
-    private static void Straw(Shape shape, Vector3 from, Vector3 way, float l, float wide, float drop, int bits, Vector4 color, float end = .5f, Vector3? light = null)
+    internal static void Straw(Shape shape, Vector3 from, Vector3 way, float l, float wide, float drop, int bits, Vector4 color, float end = .5f, Vector3? light = null)
     {
         var side = Vector3.Normalize(Vector3.Cross(way, new(.31f, .22f, .93f))) * wide; var at = from; uint p = 0, q = 0;
         for (int j = 0; j <= bits; j++)
@@ -90,6 +90,23 @@ internal static class Undergrowth
                 Straw(shape, foot + way * (tall + .5f) * up, out_, dice.Between(.38f, .72f), .0125f * broad, old ? 2.3f : 1.35f, level == 0 ? 4 : 2, new(green, 1), .12f);
             }
             if (plume && level < 2) for (int i = 0; i < (level == 0 ? 5 : 2); i++) Straw(shape, foot + way * (tall + .44f), Vector3.Normalize(new(.30f + dice.Between(-.16f, .16f), 1, dice.Between(-.16f, .22f))), dice.Between(.18f, .30f), .016f * broad, .9f, level == 0 ? 3 : 1, new(new Vector3(1.25f, .92f, .72f) * tone, 1), .25f);
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>What stands in the wet fields of the white valley: a square of 1.2 m. Kind 0 is rice that was set this spring, 1 is ripe and hangs its ears, 2 is what comes up when nobody plants.</summary>
+    public static Mesh Paddy(ShaderMaterial leaf, SurfaceMaps maps, int kind, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(311 + 7 * (uint)kind); int rows = kind == 2 ? 4 : 5; float gap = 1.2f / rows; int blades = (kind, level) switch { (0, 0) => 6, (0, _) => 3, (_, 0) => 13, (_, 1) => 6, _ => 3 }; float broad = level switch { 0 => 1, 1 => 2, _ => 3.6f };
+        for (int row = 0; row < rows; row++) for (int k = 0; k < rows; k++)
+        {
+            float loose = kind == 2 ? .30f : .025f; var at = new Vector3((row - (rows - 1) * .5f) * gap + dice.Around() * loose, .0f, (k - (rows - 1) * .5f) * gap + dice.Around() * loose); float big = kind == 2 ? dice.Between(.5f, 1.5f) : 1, tone = dice.Between(.75f, 1.12f);
+            for (int i = 0; i < blades; i++)
+            {
+                float a = i * 2.39996f + dice.Next(), lean = kind switch { 0 => .22f, 1 => .30f, _ => .55f } * dice.Between(.4f, 1.3f), l = kind switch { 0 => dice.Between(.26f, .38f), 1 => dice.Between(.66f, .86f), _ => dice.Between(.3f, .75f) * big }; var way = Vector3.Normalize(new(Cos(a) * lean, 1, Sin(a) * lean)); var foot = at + new Vector3(Cos(a), 0, Sin(a)) * .018f; bool ear = kind == 1 && i % 2 == 0;
+                Straw(shape, foot, way, l, (kind == 0 ? .0045f : .0065f) * broad, kind switch { 0 => .30f, 1 => ear ? 1.1f : .5f, _ => .9f }, level == 0 ? 3 : 2, new(tone, tone, tone, 1), .25f, Vector3.Normalize(new(way.X, 1.4f, way.Z)));
+                if (ear && level < 2) { var top = foot + way * l * .86f; for (int e = 0; e < (level == 0 ? 3 : 1); e++) Straw(shape, top + new Vector3(Cos(a), -.35f * e, Sin(a)) * .03f, Vector3.Normalize(new(Cos(a + e * .5f - .5f) * .9f, .25f, Sin(a + e * .5f - .5f) * .9f)), .17f, .009f * broad, 1.7f, 2, new(tone * 1.45f, tone * 1.18f, tone * .72f, 1), .6f); }
+            }
         }
         return shape.Done(leaf, maps);
     }
