@@ -17,13 +17,14 @@
 #:include wares.cs
 #:include metal.cs
 #:include hide.cs
+#:include island.cs
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
 string here = Path.GetDirectoryName(Here())!, made = Path.Combine(here, "made"); Directory.CreateDirectory(made);
-var all = new List<Recipe>(); all.AddRange(ClothWorks.All); all.AddRange(WoodWorks.All); all.AddRange(EarthWorks.All); all.AddRange(ReedWorks.All); all.AddRange(WareWorks.All); all.AddRange(MetalWorks.All); all.AddRange(HideWorks.All);
+var all = new List<Recipe>(); all.AddRange(ClothWorks.All); all.AddRange(WoodWorks.All); all.AddRange(EarthWorks.All); all.AddRange(ReedWorks.All); all.AddRange(WareWorks.All); all.AddRange(MetalWorks.All); all.AddRange(HideWorks.All); all.AddRange(IslandWorks.All);
 if (args is ["look", ..])
 {
     var sheets = args[2..].Select(name => { var watch = System.Diagnostics.Stopwatch.StartNew(); var r = all.Single(r => r.Name == name); var m = r.Pour(); Console.WriteLine($"{name}: {watch.Elapsed.TotalSeconds:0.0} s, {m.Report()}"); return Easel.Look(m); }).ToList();
@@ -42,7 +43,7 @@ Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 2 }, r =>
     if (store is { Length: > 0 }) { Directory.CreateDirectory(store); foreach (string p in parts) { string half = Stored(p) + "." + Environment.ProcessId; File.Copy(To(p), half, true); File.Move(half, Stored(p), true); } } Console.WriteLine($"poured {r.Name}");
 });
 // All that houses are made of on one picture: Homes/Sheet.cs has the same names in the same order.
-string[] names = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint"];
+string[] names = ["clay", "lime", "loam", "granite", "fieldstone", "ash", "thatch", "reedends", "tatami", "mat", "washi", "tile", "lacquer", "castiron", "glaze", "stoneware", "cedar", "hinoki", "smoked", "floor", "bamboo", "straw", "canvas", "rope", "steel", "brass", "rust", "paint", "drywall"];
 if (names.All(n => !all.Any(r => r.Name == n) || File.Exists(Path.Combine(made, n + ".sum"))))
 {
     string sum = string.Concat(names.Select(n => all.Any(r => r.Name == n) ? File.ReadAllText(Path.Combine(made, n + ".sum")) : "-")) + "3", mark = Path.Combine(made, "sheet.sum");

@@ -1,6 +1,19 @@
-// Ice that has grown drop by drop: clear at the tip, white inside, with rings where it stopped for a night. color R is how white it is.
+// Ice that has grown drop by drop: dark and clear in its heart, pale where it is thin, with white plumes, bubbles and cracks that lie inside and move against the surface as one walks past.
+//   color R how white it is, G how fast water runs down over it, or is all there is
+// The noise is asked at turned and bent places, because a grid of squares shows in anything as smooth as ice.
+float cloud(vec2 p) { p = vec2(.80 * p.x - .60 * p.y, .60 * p.x + .80 * p.y); p += .45 * vec2(noise2(p * 1.3 + 4.), noise2(p.yx * 1.3 + 11.)); return .52 * noise2(p) + .28 * noise2(p.yx * 2.17 + 7.1) + .20 * noise2(p * 4.63 + 2.3); }
+// Air that has frozen in: long drops in rows, each in a cell of its own.
+float bubbles(vec2 p, float size) { p /= size; p.y *= .42; vec2 c = floor(p), f = fract(p) - .5; float dice = hash21(c), r = .10 + .26 * hash21(c + 5.3); vec2 off = (vec2(hash21(c + 1.7), hash21(c + 9.1)) - .5) * .4; float d = length(f - off) / r; return dice > .70 ? smoothstep(1., .82, d) * (.6 + .4 * smoothstep(.35, .95, d)) : 0.; }
 void surface(inout Surface s, SurfaceInput i) {
-    vec3 p = i.position, n = normalize(i.normal); float ring = noise2(vec2(p.y * 46., p.x * 3. + p.z * 3.)), milk = clamp(i.color.r * (.45 + .8 * noise2(p.xy * 17. + p.z * 13.)), 0., 1.), rim = pow(1. - abs(dot(n, i.view)), 2.5);
-    s.baseColor = mix(vec3(.16, .23, .27), vec3(.74, .81, .86), clamp(milk + .45 * rim, 0., 1.)); s.normal = normalize(n + vec3(0., (ring - .5) * .5, 0.)); s.roughness = mix(.05, .40, milk); s.metallic = 0.; s.alpha = 1.;
-    s.translucency = vec3(.42, .56, .64) * (1. - .5 * milk); s.specular = 1.;
+    vec3 p = i.position, n = normalize(i.normal), eye = normalize(cameraPosition() - p), side = normalize(vec3(n.z, 0., -n.x) + 1e-5); float away = distance(p, cameraPosition()), close = 1. - smoothstep(5., 20., away), near = 1. - smoothstep(1.5, 6., away), runs = i.color.g, white = i.color.r, y = p.y + runs * 5.5 * i.time;
+    // Where one looks to inside: the ray bends at the surface and goes on for a hand's breadth.
+    vec3 into = refract(-eye, n, .76); float turn = .4 * dot(n.xz, vec2(.56, -.83)), along = dot(p.xz, vec2(.83, .56)) + turn; vec3 q = p + into * .07, r = p + into * .20; float a = dot(q.xz, vec2(.83, .56)) + turn * .7, b = dot(r.xz, vec2(.83, .56)) + turn * .4;
+    float facing = clamp(dot(n, eye), 0., 1.), thin = pow(1. - facing, 1.7);
+    float grown = cloud(vec2(along * 15., y * 2.6 + 9.)), ring = cloud(vec2(p.y * 21., along * 1.7)), plume = smoothstep(.46, .78, cloud(vec2(a * 7., q.y * 1.3 + 3.))), deep = smoothstep(.42, .80, cloud(vec2(b * 4., r.y * .8 + 17.)));
+    float air = close * (1. - runs) * white * (.8 * bubbles(vec2(a, q.y), .014) * near * smoothstep(.52, .66, cloud(vec2(a * 2.9, q.y * 1.1 + 23.))) + .6 * bubbles(vec2(b + 3., r.y), .030) * smoothstep(.54, .68, cloud(vec2(b * 1.9, r.y * .7 + 5.))));
+    // A crack is a face inside the ice. It shines where it is seen from its side.
+    float bend = noise2(vec2(b * 2.1 + r.y * .7, r.y * .5 + 31.)) - .5, crack = (smoothstep(.030, .0, abs(bend)) + .30 * smoothstep(.16, .0, bend) * step(0., bend)) * smoothstep(.40, .62, cloud(vec2(a * 1.3, q.y * .5 + 40.))) * close * (1. - runs) * white;
+    float milk = clamp(white * (.10 + .62 * plume + .50 * deep) + .85 * thin + .55 * air + .50 * crack, 0., 1.);
+    s.baseColor = mix(vec3(.030, .090, .120), vec3(.70, .79, .85), milk); s.normal = normalize(n + vec3(0., (ring - .5) * .40 * (1. - runs), 0.) + side * (grown - .5) * (.35 + .5 * runs) * close); s.roughness = mix(.05, .30, plume * white); s.metallic = 0.; s.alpha = 1.;
+    s.translucency = vec3(.30, .52, .62) * (.35 + .65 * milk); s.specular = 1.; if (runs > 0.) s.snow = 0.;
 }

@@ -94,7 +94,11 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
-        Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Pass.Winter.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Pass.Winter.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Hounds.Roadside.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Hounds.Shoal.Forget(this);
+        Seat.Forget(this);
+        Remains.Forget(this);
+        White.Neighbours.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
@@ -224,9 +228,9 @@ public sealed partial class ProjectGame : MenuGame
         Choose();
 
         input = Hunter.Lamp.Tick(read ? default : input);
-        input = Hunter.Bow.Tick(read ? default : input);
-        var skiff = Coast.Skiff.Of(this); skiff.Tick(this);
-        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this);
+        input = Hunter.Bow.Tick(Hunter.Hook.Tick(read ? default : input));
+        var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
+        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this); ferry.Carry(this);
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();

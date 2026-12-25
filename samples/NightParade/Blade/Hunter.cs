@@ -33,7 +33,7 @@ internal sealed class Hunter(ProjectGame game)
     public readonly Gait Gait = new();
     /// <summary>Your lantern, see <see cref="MantisProject.HandLamp"/>.</summary>
     public readonly HandLamp Lamp = new(game);
-    public readonly Bow Bow = new(game);
+    public readonly Bow Bow = new(game); public readonly Hook Hook = new(game);
     /// <summary>How much blood is on the steel.</summary>
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
@@ -173,7 +173,7 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default); (_slide, _rush, Slippery, Rinse) = (default, 0, 0, null); (Snow, Sunk, Dust, _white) = (new(), 0, null, 0);
         (Guarding, _next, Seated, Low) = (false, false, false, 1.02f);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset(); Hook.Reset();
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -191,6 +191,8 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Go(Act act) => (Act, Ticks) = (act, 0);
     private Vector3 Turned(Vector3 local) { var f = Sight; var r = Right(Ahead); var u = Cross(r, f); return Scale(r, local.X) + Scale(u, local.Y) + Scale(f, local.Z); }
+    /// <summary>A place before the eyes, with X to the right and Z ahead, in the world.</summary>
+    public Vector3 World(Vector3 local) => Eyes + Turned(local);
     public (Vector3 Hilt, Vector3 Tip) Blade(Vector3 hilt, Vector3 point) => (Eyes + Turned(hilt), Eyes + Turned(hilt + Scale(Unit(point), Edge)));
 
     public void Look(double x, double y)
@@ -398,7 +400,7 @@ internal sealed class Hunter(ProjectGame game)
             return;
         }
         // Held up against the beast, carried low on the trail and when it is over.
-        bool up = !Bow.Out && Bow.Change == 0 && game.Rival?.Here == true && !(game.Ape is { Hunts: true, Landed: false } ape && ape.Mood is not (Great.Mood.Attack or Great.Mood.Fall) && ape.Stones.Count == 0) && game.Chapter is < Chapter.Judge or Chapter.Free;
+        bool up = !Bow.Out && !Hook.Out && Bow.Change == 0 && game.Rival?.Here == true && !(game.Ape is { Hunts: true, Landed: false } ape && ape.Mood is not (Great.Mood.Attack or Great.Mood.Fall) && ape.Stones.Count == 0) && game.Chapter is < Chapter.Judge or Chapter.Free;
         var (to, quick) = Guarding ? (Strokes.Guard, .62f)
             : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, Act == Act.Reel && Ticks < 9 ? .15f : .34f)
             : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)

@@ -85,8 +85,8 @@ internal sealed class Guest : Foe
                 // She stands and listens with her skin. When nothing is warm, she goes slowly to where something was.
                 if (--_wait <= 0 && Warmest() is { } found)
                 {
-                    float gap = Far(Flat(found.At), Flat(Feet)); if (gap > 6.5f && found.What is "hunter" or "breath" && Age - _blown > 780 - 200 * (Second ? 1 : 0) && _dice.Chance(.6f)) { (To, _blown) = (found.At, Age); Go(GuestMood.Blows); _w.Cue("breath", Head, 1); break; }
-                    To = found.At; _lost = found.At; Go(GuestMood.Goes); _w.Cue("whoosh", Head, .35f); break;
+                    float gap = Far(Flat(found.At), Flat(Feet)); if (gap > 6.5f && found.What is "hunter" or "breath" && Age - _blown > 780 - 200 * (Second ? 1 : 0) && _dice.Chance(.6f)) { (To, _blown) = (found.At, Age); Go(GuestMood.Blows); _w.Cue("her-draw", Head, 1); break; }
+                    To = found.At; _lost = found.At; Go(GuestMood.Goes); break;
                 }
                 if (_wait < -30 && _lost != default) Toward(_lost, Far(Flat(_lost), Flat(Feet)) > .6f ? .75f : 0, .04f); else Ahead = Turn(Ahead, Unit(Flat(_lost == default ? h.Feet - Feet : _lost - Feet)), .02f);
                 if (_wait < -240 && Ticks % 200 == 60) _lost = Feet + new Vector3(_dice.Value() * 8 - 4, 0, _dice.Value() * 8 - 4);
@@ -94,23 +94,23 @@ internal sealed class Guest : Foe
             case GuestMood.Goes:
                 if (Far(Flat(To), Flat(Feet)) > 1.8f && Warmest() is { } now && (now.What is "stone" or "lamp" || Far(now.At, To) > .4f)) To = _lost = now.At;
                 float left = Far(Flat(To), Flat(Feet)); if (Ticks <= tell) { Toward(To, .4f, .16f); reach = .35f * Ticks / tell; break; }
-                Toward(To, left > .7f ? 8.6f : 0, .25f); reach = left < 3 ? 1 : .45f; if (Ticks % 9 == 0) _w.Cue("snow-gives", Feet, .5f); if (left < .75f || Ticks > 210) Go(GuestMood.Shuts); break;
+                Toward(To, left > .7f ? 8.6f : 0, .25f); reach = left < 3 ? 1 : .45f; if ((Ticks - tell) % 24 == 1) _w.Cue("her-glide", Feet, 1); if (left < .75f || Ticks > 210) Go(GuestMood.Shuts); break;
             case GuestMood.Shuts:
                 reach = 1; int shut = 12 + 3 * Mercy; if (Ticks == shut) Close(); if (Ticks > shut + 26) Rest((Second ? 20 : 38) + (_hit ? 100 : 0)); break;
             case GuestMood.Holds:
                 // Nobody has given her anything warm for a long time.
-                reach = 1; To = Feet + new Vector3(0, 1.22f + .10f * Easing.Smooth(MathF.Min(1, Ticks / 60f)), 0) + Scale(Ahead, .27f); if (Ticks == 40) _w.Cue("breath", Head, .4f); if (--Left <= 0) { Drop(); Rest(30); } break;
+                reach = 1; To = Feet + new Vector3(0, 1.22f + .10f * Easing.Smooth(MathF.Min(1, Ticks / 60f)), 0) + Scale(Ahead, .27f); if (Ticks == 40) _w.Cue("her-draw", Head, .5f); if (--Left <= 0) { Drop(); Rest(30); } break;
             case GuestMood.Bitten: reach = 1; To = Feet + new Vector3(0, 1.22f, 0) + Scale(Ahead, .27f); if (Ticks > 100) { Drop(); Go(GuestMood.Bursts); } break;
             case GuestMood.Bursts:
                 // It grows out of the ground around her, and one hears it come.
-                if (Ticks is 1 or 16) _w.Cue("ice-crack", Feet, .7f + .02f * Ticks); int bursts = 46 + 5 * Mercy; if (Ticks == bursts)
+                int bursts = 46 + 5 * Mercy; if (Ticks == 1) _w.Cue("ice-grow", Feet, 1); if (Ticks == bursts - 45) _w.Cue("ice-swell", Feet, 1); if (Ticks == bursts)
                 {
-                    _w.Cue("ice-break", Feet, 1); _w.Quake(Feet, .5f); _n.Grow(Feet, 1.7f, 9); if (Far(h.Feet, Feet) < 2.15f && !_hit) { _hit = true; Touches(22, "guest-ring"); }
+                    _w.Cue("ice-burst", Feet, 1); _w.Quake(Feet, .5f); _n.Grow(Feet, 1.7f, 9); if (Far(h.Feet, Feet) < 2.15f && !_hit) { _hit = true; Touches(22, "guest-ring"); }
                 }
                 if (Ticks > bursts + 34) Rest(Second ? 24 : 44); break;
             case GuestMood.Blows:
                 // Her own breath. It has no warmth in it.
-                Toward(To, 0, Ticks < 44 ? .06f : .006f); if (Ticks < 40 && Warmest() is { } there) To = there.At; if (Ticks == 46) _w.Cue("whoosh-big", Head, 1);
+                Toward(To, 0, Ticks < 44 ? .06f : .006f); if (Ticks < 40 && Warmest() is { } there) To = there.At; if (Ticks == 46) _w.Cue("her-wind", Head, 1);
                 if (Ticks is > 48 and < 100)
                 {
                     float out_ = (Ticks - 48) * .32f; var way = Flat(h.Feet - Feet); float gone = Length(way); if (!_hit && gone < out_ && gone < 12 && gone > .1f && Dot(Unit(way), Ahead) > .955f) { _hit = true; Touches(13, "guest-breath"); } if (Ticks % 8 == 0) { Breath.Freeze(_w, Feet + new Vector3(0, 1.4f, 0) + Scale(Ahead, out_), 1.8f); if (out_ is > 2 and < 12) _n.Grow(Floor(Feet + Scale(Ahead, out_)), .1f, 1); }
@@ -127,7 +127,7 @@ internal sealed class Guest : Foe
     /// <summary>Her hands close. What was warm there is snow.</summary>
     private void Close()
     {
-        var h = _w.Hunter; Reached++; _w.Cue("ice-crack", To, .8f); float much = Breath.Freeze(_w, To, 1.5f); _n.Grow(Floor(To + Scale(Ahead, .15f)), .3f, 3);
+        var h = _w.Hunter; Reached++; _w.Cue("ice-grow", To, 1); float much = Breath.Freeze(_w, To, 1.5f); _n.Grow(Floor(To + Scale(Ahead, .15f)), .3f, 3);
         bool near = Far(Flat(h.Feet), Flat(To)) < 1.05f; var lamp = h.Lamp; if (lamp.Lit && (lamp.Yours ? near : lamp.At is var at && Far(Flat(at), Flat(To)) < 1)) { lamp.Lit = false; _w.Cue("lamp-out", lamp.At, 1); }
         if (_n.Stone is { } stone && Far(Flat(stone), Flat(To)) < 1.1f) { _n.Stone = null; if (Far(Flat(h.Feet), Flat(To)) < .55f) Touches(12, "guest-hands"); Take("stone", 330); return; }
         if (near && !_hit) { _hit = true; if (Touches(19, "guest-hands")) { if (_n.Carries > 0) { _n.Carries = 0; Take("stone", 150); } return; } }
@@ -135,10 +135,10 @@ internal sealed class Guest : Foe
         if (much >= 1.9f) Take("breath", (int)(80 + 55 * much + 15 * Mercy));
     }
     private void Take(string what, int ticks) { (Has, Left, All, _cost) = (what, ticks, ticks, 0); Go(GuestMood.Holds); _n.Held++; }
-    private void Drop() { Has = ""; _w.Cue("ice-crack", Feet, .5f); }
+    private void Drop() { Has = ""; _w.Cue("ice-grow", Feet, .6f); }
     private bool Touches(float damage, string how)
     {
-        var answer = _w.Hunter.Struck(damage, Feet, false, how); if (answer == Answer.Miss) return false; Struck_++; _w.Cue("ice-crack", _w.Hunter.Eyes, 1); Cold.Add(_w, .35f); return answer == Answer.Hit;
+        var answer = _w.Hunter.Struck(damage, Feet, false, how); if (answer == Answer.Miss) return false; Struck_++; _w.Cue("ice-touch", _w.Hunter.Eyes, 1); Cold.Add(_w, .35f); return answer == Answer.Hit;
     }
     private void Rest(int ticks) { Has = ""; Go(GuestMood.Seeks); _wait = ticks + 8 * Mercy; }
 
@@ -149,7 +149,7 @@ internal sealed class Guest : Foe
     private void Freezes(Action<Vector3, float, float> toward, ref float reach)
     {
         if (Dips < 0) { if (Ticks < 40) return; if (Far(Flat(Water), Flat(Feet)) > .5f && Ticks < 400) { toward(Water, 4.5f, .15f); return; } Dips = 0; }
-        Dips++; toward(BathYard.On(BathYard.Pool.X, BathYard.Pool.Y), 0, .1f); if (Dips == 40) _w.Speak("“They carried me in, singing,” she says. “It was so warm.”", 330); if (Dips == 170) { Second = true; _w.Cue("ice-break", Feet, 1.2f); _w.Quake(Feet, .8f); } if (Dips is 250 or 330) { _w.Cue("ice-crack", BathYard.Stream(.4f), 1); _w.Quake(_w.Hunter.Feet, .25f); }
+        Dips++; toward(BathYard.On(BathYard.Pool.X, BathYard.Pool.Y), 0, .1f); if (Dips == 40) _w.Speak("“They carried me in, singing,” she says. “It was so warm.”", 330); if (Dips == 170) { Second = true; _w.Cue("ice-burst", Feet, 1.2f); _w.Quake(Feet, .8f); } if (Dips is 250 or 330) _w.Quake(_w.Hunter.Feet, .25f);
         if (Dips > 460) { Rest(60); _lost = _w.Hunter.Feet; }
     }
     /// <summary>She sits on her heels at the water, or in the snow when it is over.</summary>
@@ -167,14 +167,14 @@ internal sealed class Guest : Foe
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (Mood is GuestMood.Kneels or GuestMood.Drinks or GuestMood.Gone or GuestMood.Freezes) return 0; _n.Chip(at, Open);
-        if (Mood == GuestMood.Comes) { _w.Cue("snow-gives", at, 1); _sure = 60; Go(GuestMood.Seeks); _wait = 10; return 0; }
+        if (Mood == GuestMood.Comes) { _w.Cue("snow-through", at, 1); _sure = 60; Go(GuestMood.Seeks); _wait = 10; return 0; }
         if (!Open)
         {
             // It is like a cut through falling snow. But now she knows where somebody warm stands.
-            Passed++; _w.Cue("snow-gives", at, 1); _w.Cue("whoosh", at, .5f); _sure = 50; if (Mood == GuestMood.Seeks) _wait = Math.Min(_wait, 85); return 0;
+            Passed++; _w.Cue("snow-through", at, 1); _sure = 50; if (Mood == GuestMood.Seeks) _wait = Math.Min(_wait, 85); return 0;
         }
-        Found++; float cost = .66f * force * (part == Skull ? 1.15f : part is ArmL or ArmR ? .8f : 1); Hurt[part] += cost; _cost += cost; Health -= cost; _w.Cue("cut", at, .8f); _w.Cue("ice-crack", at, .6f);
-        if (!Second && Health <= 50) { Health = 50; Drop(); Go(GuestMood.Freezes); _w.Cue("ice-break", Feet, .8f); _w.Hush(); }
+        Found++; float cost = .66f * force * (part == Skull ? 1.15f : part is ArmL or ArmR ? .8f : 1); Hurt[part] += cost; _cost += cost; Health -= cost; _w.Cue("cut", at, .5f); _w.Cue("ice-chip", at, 1);
+        if (!Second && Health <= 50) { Health = 50; Drop(); Go(GuestMood.Freezes); _w.Cue("ice-burst", Feet, .8f); _w.Hush(); }
         else if (Health <= 0) { Health = 0; Drop(); Go(GuestMood.Kneels); _w.Hush(); }
         else if (_cost > (Second ? 15 : 21)) { Drop(); Go(GuestMood.Bursts); }
         return cost;

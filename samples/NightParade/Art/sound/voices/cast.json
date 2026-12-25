@@ -141,6 +141,30 @@
   "hunter": {
    "how": "Somebody around thirty, androgynous, breathy half whisper, neither clearly man nor woman, tense and careful, like an actor in a serious film",
    "says": "Hello? Is somebody there? I am only passing. I do not want to wake anybody."
+  },
+  "yasu": {
+   "how": "A man of thirty-four, soft tired low male voice, keeps a fire going day and night, friendly, too quick with an answer, ashamed underneath, a slight Japanese accent, like an actor in a serious film",
+   "says": "The fire must not go out, that is all there is to it. I do not mind. One is warm here, and one does not have to talk much."
+  },
+  "shino": {
+   "how": "A woman of fifty-eight, dry firm low voice, a housekeeper who counts money, short, unfriendly without being loud, a slight Japanese accent, like an actor in a serious film",
+   "says": "Towels are two mon. The soup is three. What people do in the water is their own affair, and what they say in it is not mine."
+  },
+  "isaku": {
+   "how": "An old man of seventy-two, thin slow quiet low male voice, dry throat, looks at the ice and not at you, gentle, avoids things, a slight Japanese accent, like an actor in a serious film",
+   "says": "One cuts the hole in the evening and waits. They come or they do not come. I have never asked them why."
+  },
+  "koyuki": {
+   "how": "A small girl of seven, clear small voice, calm and friendly, without any fear, a slight Japanese accent, speaking quietly, like a child actor in a serious film",
+   "says": "I made a rabbit out of snow. It has been there since the beginning of winter. I say good morning to it, and it is still there."
+  },
+  "dokai": {
+   "how": "A pilgrim of fifty, deep warm sleepy male voice, half asleep in hot water, slow, content, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have walked for eleven days. Now I sit. Do not ask me how far it still is, or I shall have to think about it."
+  },
+  "guard": {
+   "how": "An old gate guard of sixty-eight, dry cracked low male voice, tired and exact, says every word singly, a soldier who has stood in the cold too long, a slight Japanese accent, like an actor in a serious film",
+   "says": "The gate is shut. It has been shut since the evening. I do not make the rule. I stand in front of it."
   }
  }
 }

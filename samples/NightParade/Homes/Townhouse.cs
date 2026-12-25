@@ -25,6 +25,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
     public Look Wall = Looks.Clay, Boards = Looks.Damp; public Look? Curtain; public Vector3 CurtainTint = Vector3.One; public int Mark;
     public float X => front.Length * Ken / 2; public float Z => Deep * Ken / 2;
     public float Plate => First + (Tall ? 1.95f : .35f) + .22f * Dice(1);
+    /// <summary>An open bay whose back wall and what is behind it somebody else builds.</summary>
+    public int Through = -1;
     private const float Over = 1.02f, Side = .62f, Pitch = .40f;
     public float Ridge => Plate + (Z + Over) * Pitch;
     /// <summary>From far off: broad shingles, every second bar.</summary>
@@ -85,7 +87,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
                 break;
             case Opening.Shop:
                 // Boards at sitting height, wares on them, and the room behind.
-                Farmhouse.Boarding(m, b, .40f, Boards); m.Flat(Looks.Dark, b.On(.05f, Raised + .02f, -1.74f), b.Along * (Ken - .1f), new(0, First - Raised - .1f, 0), b.Out); Glow(day, night, b, .07f, Raised + .06f, Ken - .14f, 1.68f, -1.72f, 1); foreach (float q in (float[])[.09f, .9f, 1.71f]) m.Timber(Looks.Smoked, b.On(q, Raised, -1.70f), b.On(q, First - .1f, -1.70f), .05f, .04f, b.Along, null, .001f); for (int r = 0; r < 6; r++) m.Timber(Looks.Smoked, b.On(.05f, Raised + .08f + r * .29f, -1.70f), b.On(Ken - .05f, Raised + .08f + r * .29f, -1.70f), .018f, .018f, Vector3.UnitY, null, .0005f);
+                Farmhouse.Boarding(m, b, .40f, Boards); if (i != Through) { m.Flat(Looks.Dark, b.On(.05f, Raised + .02f, -1.74f), b.Along * (Ken - .1f), new(0, First - Raised - .1f, 0), b.Out); Glow(day, night, b, .07f, Raised + .06f, Ken - .14f, 1.68f, -1.72f, 1); foreach (float q in (float[])[.09f, .9f, 1.71f]) m.Timber(Looks.Smoked, b.On(q, Raised, -1.70f), b.On(q, First - .1f, -1.70f), .05f, .04f, b.Along, null, .001f); for (int r = 0; r < 6; r++) m.Timber(Looks.Smoked, b.On(.05f, Raised + .08f + r * .29f, -1.70f), b.On(Ken - .05f, Raised + .08f + r * .29f, -1.70f), .018f, .018f, Vector3.UnitY, null, .0005f); }
                 for (int r = 0; r < 9; r++) m.Timber(Looks.Cedar, b.On(0, Raised - .02f, .10f - r * .205f), b.On(Ken, Raised - .02f, .10f - r * .205f), .202f, .035f, b.Out, new Vector3(.92f, .78f, .66f) * (.8f + .3f * Maker.Dice(own + r, 403)), .0015f); m.Flat(Looks.Dark, b.On(0, First - .05f, -1.75f), b.Along * Ken, b.Out * 1.75f, -Vector3.UnitY);
                 foreach (int s in (int[])[0, 1]) { bool wall = s == 0 ? i == 0 || front[i - 1] != Opening.Shop : i == front.Length - 1 || front[i + 1] != Opening.Shop; if (wall) m.Flat(Looks.Sooty, b.On(s == 0 ? .07f : Ken - .07f, Raised, -1.74f), b.Out * 1.72f, new(0, First - Raised - .08f, 0), s == 0 ? b.Along : -b.Along, new(.9f, .85f, .8f), 6, 6, .008f); }
                 m.Timber(Looks.Smoked, b.On(0, Raised + .015f, .20f), b.On(Ken, Raised + .015f, .20f), .10f, .07f, b.Out, null, .003f); break;
