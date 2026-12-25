@@ -7,7 +7,9 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>
-/// Along a rope through a storm in which nobody sees his own hand. In a gust both hands belong on the rope, or it is gone and has to be found again.
+/// Along a rope through a storm in which nobody sees his own hand. The gusts have a rhythm that one learns: two short ones, which only slow a man who walks and
+/// throw one who runs, and then the great one. Then both hands belong on the rope, or it is gone and has to be found again. Before each of them the wind holds
+/// its breath, a pale wall comes over the snow, and the rope begins to sing. After the great one there is time to run.
 /// Then somebody else is on the same rope, and comes nearer, hand over hand.
 /// </summary>
 /// <param name="way">Where the rope runs, from the tent to the end.</param>
@@ -25,7 +27,25 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     public float? Other { get; private set; }
     public bool Met { get; private set; }
     public float Whole { get; private set; }
-    private int _tick, _silent, _lost, _still; private float _pace, _drift, _was; private bool _braced, _hurt; private Vector3 _eye;
+    // One round of the wind, in ticks: when each gust arrives, how strong it is and how long it lasts.
+    private const int Round = 1020; private static readonly (int At, float Strong, int Lasts)[] Beats = [(240, .5f, 45), (490, .5f, 45), (770, 1, 150)];
+    /// <summary>How the rope sings under the hands, from 0 to 1. It begins before the gust is there.</summary>
+    public float Sings { get; private set; }
+    /// <summary>The great one is less than a second and a half away, or here.</summary>
+    public bool Great { get; private set; }
+    private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    private void Blow(World world, Vector3 ahead, Vector3 right)
+    {
+        int beat = _tick % Round; var eye = world.Hero.Eye; (Gust, Sings, Great) = (0, 0, false);
+        foreach (var (at, strong, lasts) in Beats)
+        {
+            int since = beat - at; if (since == -170) Gale.Strike(world, eye, 170 / 60f, lasts / 60f, strong, right - Scale(ahead, .8f));
+            if (since == -110 && strong >= 1) world.Say("hush", eye, strength: 1.5f); if (since == -72) world.Say("gust", eye - Scale(right, 6) + Scale(ahead, 5), new(.3f, 0, 1), strong * .9f + .1f * strong * strong);
+            Gust = MathF.Max(Gust, strong * Ease((since + 8) / 28f) * (1 - Ease((since - lasts) / 50f))); Sings = MathF.Max(Sings, strong * Ease((since + 90) / 90f) * (1 - Ease((since - lasts) / 40f))); if (strong >= 1 && since > -85 && since < lasts) Great = true;
+        }
+        if (Sings > .02f && _tick % 20 == 0) world.Say("sings", eye, strength: Sings, who: "rope");
+    }
+    private int _slips, _torn; private int _tick, _silent, _lost, _still; private float _pace, _drift, _was, _leans; private bool _braced, _hurt; private Vector3 _eye;
 
     private (Vector3 At, Vector3 Ahead) On(float along) { for (int i = 0; ; i++) { var step = way[i + 1] - way[i]; step.Y = 0; float far = Length(step); if (along <= far || i + 2 >= way.Length) { var ahead = Scale(step, 1 / far); return (way[i] + Scale(ahead, along), ahead); } along -= far; } }
     public override void Begin(World world) { Whole = 0; for (int i = 0; i + 1 < way.Length; i++) { var s = way[i + 1] - way[i]; s.Y = 0; Whole += Length(s); } var (_, ahead) = On(0); world.Hero.Yaw = Math.Atan2(ahead.X, -ahead.Z); _eye = world.Hero.Eye; }
@@ -33,22 +53,27 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     public override void Tick(World world, in PlayerCommand command)
     {
         Turn(world, command); _tick++; var hero = world.Hero; var (at, ahead) = On(Along); var right = new Vector3(-ahead.Z, 0, ahead.X); float dt = World.Dt;
-        // One gust every ten seconds, and it is heard before it is there.
-        int beat = (_tick + 200) % 620; if (beat == 330) Gale.Strike(world, hero.Eye, 170 / 60f, 1.9f, toward: right - Scale(ahead, .8f)); if (beat == 430) world.Say("gust", hero.Eye, new(.3f, 0, 1), 1); Gust = beat > 500 ? 1 : beat > 430 ? (beat - 430) / 70f : MathF.Max(0, 1 - beat / 40f);
+        Blow(world, ahead, right);
         _braced = Holds && (command.Held & PlayerButtons.Interact) != 0; float x = (float)command.MoveX, y = (float)command.MoveY; var (s, c) = SinCos(hero.Yaw); var wish = new Vector3(s * y + c * x, 0, -c * y + s * x); float forth = Dot(wish, ahead), beside = Dot(wish, right);
+        if (Gust < .9f || _braced) _torn = 0;
         if (Holds)
         {
-            Aside += -Aside * .1f; float want = _braced ? 0 : forth * ((command.Held & PlayerButtons.Sprint) != 0 ? 2.5f : 1.6f) * (1 - .6f * Gust); _pace += (want - _pace) * .12f; Along = Math.Clamp(Along + _pace * dt, 0, Whole); if (MathF.Abs(_pace) > .3f && _tick % 34 == 0) world.Say("rope", at + new Vector3(0, High, 0), ahead, .5f, "hero", "rope");
-            if (Gust >= 1 && !_braced && beat > 520) { Holds = false; _drift = 15; world.Wound(.12f, hero.Eye - right); world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = 0; } else if (!_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
+            Aside += -Aside * .1f; bool runs = (command.Held & PlayerButtons.Sprint) != 0; float want = _braced || _slips > 0 ? 0 : forth * (runs ? 2.7f : 1.6f) * (1 - .75f * Gust); if (_slips > 0) _slips--;
+            // Whoever runs into a gust loses his feet, but not the rope.
+            if (runs && _pace > 1.7f && Gust > .3f && !_braced) { _slips = 55; hero.Stumble(.8f, .8f); world.Say("slip", hero.Feet, right, .8f, "hero", "snow"); }
+             _pace += (want - _pace) * .12f; Along = Math.Clamp(Along + _pace * dt, 0, Whole); if (MathF.Abs(_pace) > .3f && _tick % 34 == 0) world.Say("rope", at + new Vector3(0, High, 0), ahead, .5f, "hero", "rope");
+            if (Gust >= .98f && !_braced && (_torn += 1) > 24) { Holds = false; _drift = 15; world.Wound(.12f, hero.Eye - right); world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = _torn = 0; } else if (!_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
         }
         else
         {
-            _lost++; _drift *= .93f; float speed = 1.3f * (1 - .5f * Gust); Aside += (beside * speed + _drift) * dt; Along = Math.Clamp(Along + forth * speed * dt, 0, Whole); _still = Dot(wish, wish) < .02f ? _still + 1 : 0; if (Gust >= 1 && _still < 20) Aside += .5f * dt; _pace = Length(wish) * speed;
+            _lost++; _drift *= .93f; float speed = 1.3f * (1 - .5f * Gust); Aside += (beside * speed + _drift) * dt; Along = Math.Clamp(Along + forth * speed * dt, 0, Whole); _still = Dot(wish, wish) < .02f ? _still + 1 : 0; if (Gust >= .98f && _still < 20) Aside += .5f * dt; _pace = Length(wish) * speed;
             if (MathF.Abs(Aside) < .35f && _lost > 80 && (Other is not { } o || MathF.Abs(o - Along) > 2)) { Holds = true; world.Say("grip", hero.Eye, who: "hero", what: "rope"); } if (MathF.Abs(Aside) > 13) { world.Lose("the storm"); return; } if (_lost % 60 == 0 && MathF.Abs(Aside) > 1) world.Needs.Warmth = MathF.Max(.1f, world.Needs.Warmth - .035f);
         }
         if (_pace > .4f && _tick % 40 == 0) world.Say("step", hero.Feet, Vector3.UnitY, .6f, "hero", "snow");
         Dogs(world); Come(world);
-        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .30f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.46f : 1.62f, 0); _eye += (eye - _eye) * .2f; _out = On(Along).Ahead; _load += ((!Holds ? 0 : _braced ? .35f + .65f * Gust : .3f * Gust) - _load) * .11f; hero.Eye = _eye + Scale(right, (.07f + .03f * SinCos(_tick * .31).Sin) * _load); hero.Speed = _pace; hero.Roll = Gust * .05f * SinCos(_tick * .13).Sin;
+        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .30f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.46f : 1.62f, 0); _eye += (eye - _eye) * .2f; _out = On(Along).Ahead; _load += ((!Holds ? 0 : _braced ? .35f + .65f * Gust : .3f * Gust) - _load) * .11f; hero.Eye = _eye + Scale(right, (.07f + .03f * SinCos(_tick * .31).Sin) * _load); hero.Speed = _pace;
+        // The body leans against it, and is let go again when it stops.
+        _leans += (Gust - _leans) * .07f; hero.Roll = -.065f * _leans + Gust * .03f * SinCos(_tick * .13).Sin;
         Hands(world);
         if (Along > Whole - .6f && Holds) { hero.Roll = 0; world.Be(new Walk()); }
     }
@@ -62,7 +87,9 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         if (!_braced) { if (_left < Along + .34f && _held++ > 9) (_left, _held) = (Along + .76f, 0); else if (_right < Along + .18f && _held++ > 9) (_right, _held) = (Along + .58f, 0); } else { _left += (Along + .70f - _left) * .12f; _right += (Along + .47f - _right) * .12f; }
         float quick = _braced ? 3 : 2; limbs.GripWorld(world, true, Line(world, _left, t), -ahead, out_ * -.35f + Vector3.UnitY * .8f - ahead * .3f, "stick", quick); limbs.GripWorld(world, false, Line(world, _right, t), ahead, out_ * .7f + Vector3.UnitY * .6f, "stick", quick);
     }
-    private Vector3 Line(World world, float along, float time) { along = Math.Clamp(along, 0, Whole); var (at, _) = On(along); float sway = .05f + .07f * Gust, taut = Holds ? Math.Clamp(MathF.Abs(along - Along - .35f) / 1.4f, 0, 1) : 1, shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; return world.Level.On(at.X, at.Z) + new Vector3(0, High + sway * taut * MathF.Sin(along * .8f + time * 5) + shake - .05f * Bend(along), 0) + new Vector3(-_out.Z, 0, _out.X) * (.24f * Bend(along)); }
+    private Vector3 Line(World world, float along, float time) { along = Math.Clamp(along, 0, Whole); var (at, _) = On(along); float sway = .05f + .07f * Gust, taut = Holds ? Math.Clamp(MathF.Abs(along - Along - .35f) / 1.4f, 0, 1) : 1, shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; // It trembles long before the gust, and then its whole length lies on the wind.
+        float hum = Sings * (.006f + .016f * taut) * MathF.Sin(time * 67 + along * 9) * (.6f + .4f * MathF.Sin(time * 11)), belly = Holds ? .55f * Gust * (1 - MathF.Exp(-MathF.Abs(along - Along - .35f) / 5)) : .4f * Gust;
+        return world.Level.On(at.X, at.Z) + new Vector3(-_out.Z, .35f, _out.X) * belly + new Vector3(0, High + hum + sway * taut * MathF.Sin(along * .33f + time * 5) + shake - .05f * Bend(along), 0) + new Vector3(-_out.Z, 0, _out.X) * (.24f * Bend(along)); }
     // The weight of a man who hangs on it with his whole body pulls it out of its line.
     private float Bend(float along) => _load * MathF.Max(0, 1 - MathF.Abs(along - Along - .35f) / 2.6f); private Vector3 _out;
 
@@ -88,12 +115,12 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (Holds && Gust > .1f) yield return ("interact", "Both hands on the rope"); else if (!Holds && _lost > 60) yield return ("move", "Find the rope"); else if (_tick < 300) yield return ("move", "Follow the rope");
+        if (Holds && Great) yield return ("interact", "Both hands on the rope"); else if (!Holds && _lost > 60) yield return ("move", "Find the rope"); else if (_tick < 300) yield return ("move", "Follow the rope");
     }
     public override PlayerCommand Guide(World world)
     {
         var (at, ahead) = On(Along); var look = Walk.Toward(world, world.Hero.Eye + Scale(ahead, 5)); if (Math.Abs(look.LookX) > .05) return look; bool near = Other is { } o && o - Along is < 5 and > -3;
-        if (near) return look with { MoveX = Holds ? 1 : Aside < 2.4f && Other - Along > 3.2f ? 1 : 0 }; if (!Holds) return look with { MoveX = Aside > 0 ? -1 : 1 }; return look with { MoveY = 1, Held = Gust > .3f ? PlayerButtons.Interact : 0 };
+        if (near) return look with { MoveX = Holds ? 1 : Aside < 2.4f && Other - Along > 3.2f ? 1 : 0 }; if (!Holds) return look with { MoveX = Aside > 0 ? -1 : 1 }; return look with { MoveY = 1, Held = Great || Gust > .6f ? PlayerButtons.Interact : 0 };
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

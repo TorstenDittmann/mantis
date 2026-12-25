@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -33,20 +34,40 @@ internal sealed class SledgeLook
         Make(); if (Goods.TryGetValue(name, out var old)) return old; Shape wood = new(), iron = new(), cloth = new(), dark = new(), cord = new(), tin = new(); uint seed = (uint)name.Sum(c => c);
         switch (name)
         {
-            case "dynamite": Arkham.Crate(wood, iron, new(0, .15f, 0), new(.52f, .30f, .44f), Quaternion.Identity, seed); wood.Tone = new(1.6f, .35f, .2f, 1); foreach (int s in (ReadOnlySpan<int>)[-1, 1]) wood.Box(new(0, .15f, s * .222f), new(.36f, .07f, .006f)); break;
+            case "dynamite": Arkham.Crate(wood, iron, new(0, .15f, 0), new(.52f, .30f, .44f), Quaternion.Identity, seed); break;
             case "fuel": for (int k = 0; k < 2; k++) { tin.Tone = new(1.5f, .55f, .3f, 1); var m = new Vector3((k - .5f) * .27f, .17f, 0); tin.Box(m, new(.25f, .34f, .36f)); tin.Box(m + new Vector3(0, .18f, 0), new(.21f, .015f, .32f)); iron.Tube([m + new Vector3(0, .17f, -.1f), m + new Vector3(0, .23f, -.08f), m + new Vector3(0, .23f, .08f), m + new Vector3(0, .17f, .1f)], _ => .008f, 6); iron.Tube(m + new Vector3(.07f, .17f, .12f), m + new Vector3(.07f, .21f, .12f), .022f, 10); } break;
             case "rifle": Arkham.Crate(wood, iron, new(0, .10f, 0), new(.30f, .20f, 1.15f), Quaternion.Identity, seed); break;
-            case "food": for (int k = 0; k < 3; k++) cloth.Lump(new((k - 1) * .19f, .16f + (k == 1 ? .06f : 0), (k - 1) * .05f), new(.17f, .17f, .25f), seed + (uint)k, .16f, 18, 12, .3f); break;
+            case "food": Bag(cloth, cord); break;
             case "rope": for (int j = 0; j < 7; j++) for (int k = 0; k < 2; k++) cord.Tube([.. Enumerable.Range(0, 25).Select(i => { var (s, c) = MathF.SinCos(i * MathF.Tau / 24); float r = .22f - .02f * (j % 3) - k * .05f; return new Vector3(s * r, .03f + j * .035f, c * r); })], _ => .018f, 6, false); break;
             case "wireless": Arkham.Crate(wood, iron, new(0, .19f, 0), new(.50f, .38f, .42f), Quaternion.Identity, seed); dark.Lump(new(0, .40f, 0), new(.27f, .06f, .23f), seed, .1f, 16, 8, .7f); break;
             default: dark.Lump(new(0, .20f, 0), new(.27f, .20f, .40f), seed, .10f, 22, 14, .6f); break;
         }
         if (name is not ("rope" or "fuel" or "food")) { float high = name == "rifle" ? .205f : name == "food" ? .39f : name == "dynamite" ? .305f : name == "wireless" ? .465f : .40f, half = name == "rifle" ? .155f : name == "food" ? .34f : .27f; foreach (float z in (ReadOnlySpan<float>)[-.12f, .12f]) cord.Tube([new(-half, -.03f, z), new(-half, high * .8f, z), new(-half * .8f, high, z), new(half * .8f, high, z), new(half, high * .8f, z), new(half, -.03f, z)], _ => .009f, 5, false); }
-        var list = new List<Mesh>(); foreach (var (shape, look) in new[] { (wood, Looks.Wood), (iron, Looks.Iron), (cloth, Looks.Canvas), (dark, Looks.Tarpaulin), (cord, Looks.Rope), (tin, Looks.Funnel) }) if (shape.Triangles > 0) list.Add(shape.Build(look)); return Goods[name] = list;
+        var list = new List<Mesh>(); foreach (var (shape, look) in new[] { (wood, Looks.Crate), (iron, Looks.Iron), (cloth, Looks.Sack), (dark, Looks.Tarpaulin), (cord, Looks.Rope), (tin, Looks.Funnel) }) if (shape.Triangles > 0) list.Add(shape.Build(look)); foreach (var (text, size, at) in Marks(name)) list.Add(Stencil(text, size, at)); return Goods[name] = list;
     }
+    // A sack of dogs' food that lies on its side: heavy at the bottom, flat where it lies, drawn together at the neck and tied three times round.
+    private static void Bag(Shape cloth, Shape cord)
+    {
+        const float Long = .60f, Neck = .80f; float Round(float t) => t < Neck ? .148f * MathF.Pow(MathF.Max(0, MathF.Sin(MathF.Min(1, t / Neck * 1.06f + .04f) * MathF.PI * .93f)), .42f) * (1 - .16f * t) : float.Lerp(.030f, .085f, MathF.Pow((t - Neck) / (1 - Neck), .7f)); float Tie(float t) => South.Smooth(Neck - .20f, Neck, t);
+        Vector3 At(float u, float v)
+        {
+            float a = u * MathF.Tau, r = MathF.Max(.004f, float.Lerp(Round(v), .032f, v < Neck ? MathF.Pow(Tie(v), 1.6f) : 0)), folds = .22f * Tie(v) * MathF.Sin(a * 9 + 1.2f * MathF.Sin(a * 2)) + .09f * Tie(v) * MathF.Sin(a * 17), lumps = .09f * (FloeShape.Murk(new Vector2(MathF.Cos(a) * 1.3f + 7, v * 5 + MathF.Sin(a) * 1.3f), 3, 97) * 2 - 1) * (1 - Tie(v)); r *= 1 + folds + lumps;
+            float x = MathF.Cos(a) * r * 1.12f, y = MathF.Sin(a) * r, low = -.098f * (1 - .6f * Tie(v)); if (y < low) y = low + (y - low) * .18f; float lift = .10f + .05f * Tie(v); return new(x + .02f * MathF.Sin(v * 5), y + lift, (v - .5f) * Long);
+        }
+        cloth.Sheet((u, v) => At(1 - u, v), 72, 56, (u, v) => new(u * .92f, v * Long)); var middle = Vector3.Zero; for (int i = 0; i < 24; i++) middle += At(i / 24f, Neck) / 24; for (int k = 0; k < 3; k++) cord.Tube([.. Enumerable.Range(0, 21).Select(i => { var (s, c) = MathF.SinCos(i * MathF.Tau / 20); return middle + new Vector3(c * .040f, s * .040f, (k - 1) * .012f); })], _ => .0062f, 6, false);
+        cord.Tube([middle + new Vector3(.035f, .02f, 0), middle + new Vector3(.075f, -.01f, .03f), middle + new Vector3(.085f, -.09f, .06f), middle + new Vector3(.12f, -.125f, .11f)], t => .0055f, 6); cord.Tube([middle + new Vector3(.03f, .03f, 0), middle + new Vector3(.08f, .03f, -.03f), middle + new Vector3(.11f, -.06f, -.06f), middle + new Vector3(.10f, -.125f, -.10f)], t => .0055f, 6);
+    }
+    // What somebody has painted on a crate through a sheet of zinc.
+    private static (string Text, float Size, Matrix4x4 At)[] Marks(string name)
+    {
+        static Matrix4x4 Side(float x, float y, float z, float turn = 0) => Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, y, z);
+        static Matrix4x4 Top(float x, float y, float z, float turn = 0) => Matrix4x4.CreateRotationX(-MathF.PI / 2) * Side(x, y, z, turn);
+        return name switch { "dynamite" => [("DYNAMITE", .066f, Top(0, .2965f, .03f)), ("M.U.A.E.", .040f, Top(0, .2965f, .12f)), ("DYNAMITE", .062f, Side(0, .165f, .2262f)), ("HANDLE WITH CARE", .026f, Side(0, .115f, .2262f)), ("DYNAMITE", .062f, Side(0, .165f, -.2262f, MathF.PI))], "rifle" => [("M.U.A.E.", .070f, Top(.02f, .1965f, .37f, MathF.PI / 2)), ("RIFLES", .070f, Top(.02f, .1965f, -.37f, MathF.PI / 2)), ("M.U.A.E.", .055f, Side(.1562f, .105f, .22f, MathF.PI / 2)), ("ARKHAM MASS.", .034f, Side(.1562f, .085f, -.22f, MathF.PI / 2)), ("M.U.A.E.", .055f, Side(-.1562f, .105f, 0, -MathF.PI / 2))], "wireless" => [("WIRELESS", .058f, Side(0, .235f, .2162f)), ("THIS SIDE UP", .032f, Side(0, .175f, .2162f)), ("WIRELESS", .058f, Side(0, .235f, -.2162f, MathF.PI))], _ => [] };
+    }
+    private static Mesh Stencil(string text, float size, Matrix4x4 at) { var flat = Solid.Text(text, Stock.Core.Font("story_text"), size, .0005f, centered: true, curveSteps: 2).With(new PbrMaterial(new(.012f, .012f, .014f, 1), 0, .85f)); return new([.. flat.Vertices.Select(v => v with { Position = Vector3.Transform(v.Position, at), Normal = Vector3.TransformNormal(v.Normal, at) })], flat.Indices) { Material = flat.Material }; }
     public static void Good(Scene scene, string name, Matrix4x4 at) { foreach (var part in Good(name)) scene.Batches.Add(new(part, [new(at, Vector4.One)]) { Id = "load" }); }
     /// <summary>Where the loads lie on the sledge, the first at the back.</summary>
-    private static readonly Vector3[] Places = [new(0, .355f, .62f), new(0, .355f, .02f), new(0, .355f, -.58f), new(0, .78f, .35f), new(0, .74f, -.25f), new(0, .70f, -.72f)];
+    internal static readonly Vector3[] Places = [new(0, .355f, .62f), new(0, .355f, .02f), new(0, .355f, -.58f), new(0, .78f, .35f), new(0, .74f, -.25f), new(0, .70f, -.72f)];
 
     /// <summary>The sledge alone, for one that stands somewhere.</summary>
     public static void Still(Scene scene, Matrix4x4 pose, IReadOnlyList<string> loads) { Make(); foreach (var part in Frame) scene.Batches.Add(new(part, [new(pose, Vector4.One)]) { Id = "sledge" }); for (int i = 0; i < loads.Count && i < Places.Length; i++) Good(scene, loads[i], Matrix4x4.CreateTranslation(Places[i]) * pose); }

@@ -17,11 +17,11 @@ internal static class Charge
     /// <summary>The fist takes it by its lower end, so that the stamp and the fuse can be seen.</summary>
     public static readonly Vector3 InHand = new(0, .046f, 0);
     /// <summary>A burning match between two fingers of a hand, and its flame.</summary>
-    public static void Match(Scene scene, in Sight sight, Matrix4x4 hand, float lit)
+    public static void Match(Scene scene, in Sight sight, Matrix4x4 hand, float lit, float strong = 1)
     {
         var stick = Matrix4x4.CreateScale(.0018f, .0018f, .050f) * Matrix4x4.CreateTranslation(0, -.018f, -.128f) * hand; scene.Batches.Add(new(Wood, [new(stick, Vector4.One)]) { Id = "arms-match", FirstPerson = true, Passes = RenderPass.Color }); if (lit <= 0) return;
         float s = sight.Seconds, high = lit * (.013f + .003f * MathF.Sin(s * 29) + .002f * MathF.Sin(s * 47)); var end = Vector3.Transform(new(0, -.018f, -.152f), hand); scene.Batches.Add(new(Flame, [new(Matrix4x4.CreateScale(.0042f * lit, high, .0042f * lit) * Matrix4x4.CreateTranslation(end + new Vector3(.002f * MathF.Sin(s * 17), high * .75f, 0)), Vector4.One)]) { Id = "arms-match", FirstPerson = true, Passes = RenderPass.Color });
-        sight.Lights.Add(LocalLight.Point(end + new Vector3(0, .02f, .03f), new Vector3(1, .56f, .20f) * (.55f * lit * (1 + .12f * MathF.Sin(s * 23) + .08f * MathF.Sin(s * 41))), 5));
+        sight.Lights.Add(LocalLight.Point(end + new Vector3(0, .02f, .03f), new Vector3(1, .56f, .20f) * (.55f * strong * lit * (1 + .12f * MathF.Sin(s * 23) + .08f * MathF.Sin(s * 41))), 5));
     }
     private static readonly Mesh Wood = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.50f, .36f, .20f, 1), 0, .8f) }, Flame = Drop();
     private static Mesh Drop()
@@ -100,4 +100,14 @@ internal static class Charge
 
     [ModuleInitializer]
     internal static void Turntable() => Show.Add("dynamite", (scene, tick) => { Draw(scene, Matrix4x4.CreateRotationZ(-.35f) * Matrix4x4.CreateTranslation(-.02f, .10f, 0), 1, false); Draw(scene, Matrix4x4.CreateRotationZ(1.52f) * Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(.05f, .017f, -.10f), .5f, true); }, .28f);
+}
+
+/// <summary>Two sticks that lie where a handle is, for as long as nobody has taken them.</summary>
+internal sealed class Sticks(string handle) : Place
+{
+    public override void Lay(World world, Level level) { }
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (world.Level.Handle(handle) is not { Used: false } there) return; for (int i = 0; i < 2; i++) Charge.Draw(scene, Matrix4x4.CreateRotationZ(1.55f) * Matrix4x4.CreateRotationY(.4f + i * .5f) * Matrix4x4.CreateTranslation(there.At + new Vector3(.03f * i, 0, .07f * i)), 1, false, .15f);
+    }
 }

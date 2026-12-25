@@ -28,7 +28,8 @@ internal static class Paths
             if (Left(at) < close && MathF.Abs(at.Y - to.Y) < 4 && (!sees || level.Sees(at + new Vector3(0, 1.6f, 0), to + Scale(at + new Vector3(0, 1.6f, 0) - to, .12f)))) return Straighten(level, [.. Back(here).Reverse().Select(Place)]);
             foreach (var (dx, dz) in Steps)
             {
-                var there = (here.X + dx, here.Z + dz); if (closed.Contains(there)) continue; var flat = new Vector3(from.X + there.Item1 * cell, at.Y, from.Z + there.Item2 * cell); var foot = level.Floor(flat, .9f, 1.4f); if (foot == flat || MathF.Abs(foot.Y - at.Y) > .42f || !Open(level, at, foot)) continue;
+                // Floor gives back what it was given where there is none, so ask from a little above, or level stone counts as a hole.
+                var there = (here.X + dx, here.Z + dz); if (closed.Contains(there)) continue; var flat = new Vector3(from.X + there.Item1 * cell, at.Y + .013f, from.Z + there.Item2 * cell); var foot = level.Floor(flat, .9f, 1.4f); if (foot == flat || MathF.Abs(foot.Y - at.Y) > .42f || !Open(level, at, foot)) continue;
                 float far = cost[here] + cell * (dx != 0 && dz != 0 ? 1.414f : 1); if (cost.TryGetValue(there, out float old) && old <= far) continue; (cost[there], came[there], floors[there]) = (far, here, foot.Y); next.Enqueue(there, (far + Left(foot) * 1.05f, ++order));
             }
         }

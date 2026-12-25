@@ -182,7 +182,7 @@ public sealed class AtmosphereTests
         buffer.Update(scene);
         Assert.True(buffer.Active);
         var d = buffer.Data;
-        Assert.Equal(4 * 61, AtmosphereBuffer.Floats);
+        Assert.Equal(4 * 76, AtmosphereBuffer.Floats);
         ReversedDepth.Inverse(scene.ViewProjection, out var inverse);
         Assert.Equal(inverse, MemoryMarshal.Cast<float, Matrix4x4>(d.AsSpan())[0]);
         Assert.Equal(new[] { 1f, 2, 3, 4.5f, 0, 1, 0, .8f }, d[32..40]);
@@ -206,7 +206,7 @@ public sealed class AtmosphereTests
         Assert.Equal(48, Atmosphere.StepsFor("cinematic"));
         Assert.Equal(24, Atmosphere.StepsFor("auto"));
         // The host picks the pass. A round of temporal frames visits every eighth of a step once.
-        Assert.Equal(AtmosphereBuffer.Floats - 1, AtmosphereBuffer.PassOffset);
+        Assert.Equal(AtmosphereBuffer.MistOffset - 1, AtmosphereBuffer.PassOffset);
         Assert.Equal(0, d[AtmosphereBuffer.PassOffset]);
         Assert.Equal(new[] { 0f, .5f, .25f, .75f, .125f, .625f, .375f, .875f },
             Enumerable.Range(8, 8).Select(AtmosphereBuffer.PhaseOf));
