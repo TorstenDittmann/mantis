@@ -143,6 +143,8 @@ internal static class Sounds
         On("looms", new Sound("it_looms", 1, 16, 260) { Through = true, Priority = 15, Vary = .05f });
         On("chug-starts", new Sound("chug_starts", 1, 5, 120) { Priority = 12 }); On("chug-dies", new Sound("chug_dies", 1, 5, 120) { Priority = 12 });
         On("bump@drill", new Sound("pan", .5f, 4, 50) { Pitch = .6f, Rest = .08f, Priority = 9 }, new Sound("oar_knocks", .7f, 4, 50) { Pitch = .8f, Rest = .08f });
+        // Somebody still carves, far down, and nobody is sure of it.
+        On("chip@fresh", new Sound("chisel", .9f, 7, 110) { Priority = 14, Through = true, Vary = .05f });
         On("sift", new Sound("snow_falls", .9f, 7, 90) { Priority = 12 }); On("creak@bridge", new Sound("stone_grinds", .8f, 7, 90) { Pitch = .7f, Priority = 14, Through = true }, new Sound("stone_far", .9f, 7, 90) { Pitch = .7f, After = .4f, Priority = 13, Through = true });
         On("whine", new Sound("dog_whines", .8f, 4, 60) { Priority = 9 }); On("snowfall", new Sound("snow_falls", .9f, 6, 80) { Priority = 8 }); On("creak:ice", new Sound("chip", .5f, 3, 40) { Pitch = .7f, Rest = .3f }, new Sound("ice_far", .5f, 4, 60) { Pitch = 1.5f, Rest = .6f, Through = true });
         On("whizz", new Sound("whizz", 1) { Close = true, Dry = true, Priority = 15 }); On("snow", new Sound("wipe", .8f, 3, 30)); On("splash@hero", new Sound("splash", .8f) { Close = true });
