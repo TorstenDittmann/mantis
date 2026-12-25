@@ -22,6 +22,8 @@ internal sealed class MillersDaughter : Hunt
     /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
     private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside, Wedge, Slips, Plan = -1; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>Where the girl stands, while she is at the pond.</summary>
+    internal static Vector3? Bride(ProjectGame w) => Of(w).Girl is var at && at != default ? at : null;
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Kappa = null; n.Thrown = n.Told = false; n.Girl = default; n.Last = default; n.Wedge = 0; n.Plan = -1; w.Bound = 0; }
 
@@ -136,7 +138,7 @@ internal sealed class MillersDaughter : Hunt
         if (w.Fact("hunt.mill") == "asked" && !w.Souls.Any(s => s.Id == "miller" && s.Here)) yield return new("mill.knock", Door, "Knock at the shutter", g => { g.Cue("wood", Door, .8f); g.Speak(Miller(g) + " The shutter stays closed.", 330); });
         if (Of(w).Slips <= 0 && Of(w).Kappa is { Second: true, Stopped: false } && w.Fact("hunt.mill") == "fight") yield return new("mill.wedge", Wheel, Of(w).Wedge switch { 0 => "Ram the wedge under the wheel", 1 => "Again", _ => "Once more" }, g =>
         {
-            var n = Of(g); n.Slips = 75; g.Cue("wood", Wheel, 1.2f); g.Quake(Wheel, .3f); if (++n.Wedge >= 3) { n.Kappa?.Stop(); g.Cue("clash", Wheel, 1); } // Each blow takes a moment, and it does not wait.
+            var n = Of(g); n.Slips = 75; g.Cue("wedge", Wheel, .8f + .2f * n.Wedge); g.Quake(Wheel, .3f); if (++n.Wedge >= 3) { n.Kappa?.Stop(); g.Cue("wheel-jam", Wheel, 1); } // Each blow takes a moment, and it does not wait.
         }) { Reach = 2.6f, Fights = true };
         if (w.Fact("hunt.mill") != "signs") yield break; var m = MillPond.Middle;
         foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 260); if (Found(g) == 2) g.Facts["mill.ink"] = "1"; g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 2.6f };
