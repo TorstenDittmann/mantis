@@ -144,7 +144,7 @@ internal sealed class LastHall(Path way, float shift, Func<Vector3, float> open,
             var (stone, _, side, ahead, turn) = Loose[k]; var block = Blocks[stone]; var place = Matrix4x4.Identity; if (_fell[k] >= 0)
             {
                 // It is pushed out, drops, strikes the floor once more and lies.
-                float t = MathF.Max(0, sight.Tick - _fell[k] + sight.Blend) / 60, s = Way.Near(block.At).S; var rest = Way.At(s + ahead) + Way.Right(s) * side + new Vector3(0, block.Half.Y - .02f, 0); float high = block.At.Y - rest.Y, land = MathF.Sqrt(high / 4.9f), fly = MathF.Min(1, t / land), after = MathF.Max(0, t - land), hop = after < .36f ? 1.76f * after - 4.9f * after * after : 0;
+                float t = MathF.Max(0, sight.Tick - _fell[k]) / 60, s = Way.Near(block.At).S; var rest = Way.At(s + ahead) + Way.Right(s) * side + new Vector3(0, block.Half.Y - .02f, 0); float high = block.At.Y - rest.Y, land = MathF.Sqrt(high / 4.9f), fly = MathF.Min(1, t / land), after = MathF.Max(0, t - land), hop = after < .36f ? 1.76f * after - 4.9f * after * after : 0;
                 var at = Vector3.Lerp(block.At, rest, fly); at.Y = rest.Y + MathF.Max(0, high - 4.9f * t * t) + MathF.Max(0, hop); float spin = fly * .8f + .2f * MathF.Min(1, after / .36f);
                 // It comes to lie flat, turned a little.
                 var stands = new Matrix4x4(block.X.X, block.X.Y, block.X.Z, 0, block.Y.X, block.Y.Y, block.Y.Z, 0, block.Z.X, block.Z.Y, block.Z.Z, 0, 0, 0, 0, 1); var lies = Matrix4x4.CreateRotationY(turn); if (stands.GetDeterminant() < 0) lies = Matrix4x4.CreateScale(1, 1, -1) * lies; var flat = Quaternion.CreateFromRotationMatrix(Matrix4x4.Transpose(stands) * lies);

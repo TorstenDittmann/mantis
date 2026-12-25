@@ -56,6 +56,13 @@ internal sealed class ShoggothFlesh
         way = Vector3.Normalize(way); var side = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .95f ? Vector3.UnitX : Vector3.UnitY)); var up = Vector3.Cross(side, way);
         return new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X, way.Y, way.Z, 0, at.X, at.Y, at.Z, 1);
     }
+    // Round things have no upper side, so their skin turns as little as it can. Measured from what is above, it would snap round when a finger points up or down.
+    private static readonly Vector3 Rest = -Vector3.Normalize(new(.25f, .93f, .25f)), Beside = Vector3.Normalize(Vector3.Cross(Rest, Vector3.UnitY)), Above = Vector3.Cross(Beside, Rest);
+    private static Matrix4x4 Rolled(Vector3 at, Vector3 way)
+    {
+        way = Vector3.Normalize(way); var both = (Rest + way) / MathF.Max(1e-4f, 1 + Vector3.Dot(Rest, way)); var side = Vector3.Normalize(Beside - both * Vector3.Dot(Beside, way)); var up = Vector3.Cross(side, way);
+        return new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X, way.Y, way.Z, 0, at.X, at.Y, at.Z, 1);
+    }
     private static Vector4 Bent(in Matrix4x4 frame, Vector3 bend, float from, float to) => new(bend.X * frame.M11 + bend.Y * frame.M12 + bend.Z * frame.M13, bend.X * frame.M21 + bend.Y * frame.M22 + bend.Z * frame.M23, from, to);
 
     /// <summary>Where a limb goes that is given at a place, for something that lies around a corner. Without it everything stays where it was put.</summary>
@@ -67,7 +74,7 @@ internal sealed class ShoggothFlesh
     public void Head(Vector3 at, Vector3 way, float deep = 1.5f, float scale = 1, Vector3 swing = default) { var frame = Frame(at, way); _front = new(frame, Bent(frame, swing, .96f, Phase ?? Flow)); _frontData = new(0, deep, Flow, scale); _any = true; }
     public void Add(in Piece p, float scale = 1) { var frame = Frame(p.At, p.Way); _body.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _bodyData.Add(new(1, p.Length, Flow, scale)); }
     /// <param name="before">How much of the arm lies before this piece, in metres.</param>
-    public void Limb(in Piece p, bool tip, float scale, float before = 0) { var frame = Frame(p.At, p.Way); _arms.Add(new(Folded(frame, p.At + Vector3.Normalize(p.Way) * p.Length * .5f), Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, before, scale)); }
+    public void Limb(in Piece p, bool tip, float scale, float before = 0) { var frame = Rolled(p.At, p.Way); _arms.Add(new(Folded(frame, p.At + Vector3.Normalize(p.Way) * p.Length * .5f), Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, before, scale)); }
 
     /// <summary>An eye that looks out of an arm.</summary>
     public void Eye(Vector3 at, Vector3 way, float wide, float open) { var frame = Frame(at, way); _arms.Add(new(Folded(frame, at), new(0, 0, wide, wide))); _armData.Add(new(4, wide, open, 1)); }
