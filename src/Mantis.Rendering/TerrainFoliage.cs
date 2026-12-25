@@ -146,6 +146,8 @@ public sealed class TerrainFoliage : IDisposable
     private readonly List<Want> _missing = [], _order = [];
     private readonly List<TerrainTile> _remove = [];
     private bool _disposed;
+    // Finished tiles of a layer that a call takes over at once.
+    private const int Together = 8;
     // For plants on a height function: where its tiles were last loaded for, how far, and how many did not come yet.
     private readonly bool _own;
     private Vector2 _center = new(float.NaN);
@@ -300,8 +302,8 @@ public sealed class TerrainFoliage : IDisposable
     /// <summary>
     /// Append the plants around the eye of <see cref="Scene.Lighting"/>, including those outside the view, because the
     /// GPU selects them. Places new tiles, nearest first, up to a number per call that spreads the cost over frames.
-    /// Tiles with edited ground are always placed again at once. With <see cref="Background"/> the number limits the
-    /// finished tiles that a call takes over.
+    /// Tiles with edited ground are always placed again at once. With <see cref="Background"/> the number limits how
+    /// often a call takes over finished tiles, each time up to eight of one layer, because these cost one copy together.
     /// </summary>
     public void Append(Scene scene, int maxTiles = int.MaxValue)
     {
@@ -323,8 +325,13 @@ public sealed class TerrainFoliage : IDisposable
             // Keep a tile a little longer than needed, so that small movements do not place it over and over.
             float reach = kind.Layer.Reach, keep = reach + ahead + size / 2;
             _remove.Clear();
+            // Each tile that leaves makes its pages new, so let a row of them leave together.
+            bool leave = false;
             foreach (var (tile, patch) in kind.Patches)
-                if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
+                if (leave = patch.Stale || Distance(tile) > keep + size / 2) break;
+            if (leave)
+                foreach (var (tile, patch) in kind.Patches)
+                    if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
             foreach (var tile in _remove)
             {
                 Remove(kind, tile);
@@ -348,12 +355,35 @@ public sealed class TerrainFoliage : IDisposable
         Fit();
         for (int i = 0; i < _missing.Count;)
         {
-            var (_, _, k, tile) = _missing[i];
+            var (later, _, k, tile) = _missing[i];
             var kind = _kinds[k];
             kind.Jobs.TryGetValue(tile, out var job);
-            if (workers && job is not { Plan.IsCompleted: true })
+            if (workers)
             {
-                i++;
+                // Tiles that nobody sees yet wait for each other.
+                if (job is not { Plan.IsCompleted: true } || later && kind.Jobs.Count < Together && kind.Jobs.Values.Any(static j => !j.Plan.IsCompleted))
+                {
+                    i++;
+                    continue;
+                }
+                if (maxTiles-- <= 0) break;
+                _missing.RemoveAt(i);
+                kind.Jobs.Remove(tile);
+                Join(kind, tile, job.Plan.GetAwaiter().GetResult());
+                for (int j = i, others = Together - 1; j < _missing.Count && others > 0;)
+                {
+                    var next = _missing[j];
+                    if (next.Kind != k || !kind.Jobs.TryGetValue(next.Tile, out var ready) || !ready.Plan.IsCompleted)
+                    {
+                        j++;
+                        continue;
+                    }
+                    others--;
+                    _missing.RemoveAt(j);
+                    kind.Jobs.Remove(next.Tile);
+                    Join(kind, next.Tile, ready.Plan.GetAwaiter().GetResult());
+                }
+                Fit();
                 continue;
             }
             if (maxTiles-- <= 0) break;
@@ -418,8 +448,9 @@ public sealed class TerrainFoliage : IDisposable
 
     private void Start(int loads)
     {
-        // Finished tiles that a call did not take over yet count too, so that they do not pile up.
-        loads -= _kinds.Sum(static k => k.Jobs.Count);
+        // A few finished tiles may wait for others of their layer, but they must not pile up.
+        int all = _kinds.Sum(static k => k.Jobs.Count), busy = _kinds.Sum(static k => k.Jobs.Values.Count(static j => !j.Plan.IsCompleted));
+        loads = Math.Min(loads - busy, Together * loads - all);
         foreach (var want in _missing)
         {
             if (loads <= 0) return;
