@@ -37,7 +37,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); _spoken = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -64,13 +64,16 @@ public sealed partial class ProjectGame
         }
     }
 
-    /// <summary>A line that somebody says is heard from where that person stands, and what is around it steps back.</summary>
+    /// <summary>A line that somebody says is heard from where that person stands, and what is around it steps back. One must understand it, so walls take only half of it.</summary>
     private void Say(string text)
     {
-        if (text.Length == 0 || Takes.Get(Voices.Family(text)) is not { } clip) return; var mouth = Voices.Mouth(this, text); float wall = mouth is { } at ? _rooms.Between(this, at) : 0;
-        _heard.Add(new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 2.6f, 40, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = wall, DistanceLowPass = 3500 }); Hushed = MathF.Max(Hushed, .5f); Told.Add("says " + text);
+        if (text.Length == 0 || Takes.Get(Voices.Family(text)) is not { } clip) return; var mouth = Voices.Mouth(this, text); if (mouth is { } from && text.Contains("only you can hear") && Length(from - Hunter.Eyes) > 1.1f) mouth = Hunter.Eyes + Vector3.Normalize(from - Hunter.Eyes) * 1.1f;
+        float wall = mouth is { } at ? _rooms.Between(this, at) : 0; var sound = new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 5, 60, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = .5f * wall, DistanceLowPass = 5000 };
+        // Nobody begins while the last sentence is still in the air, unless it lasts too long.
+        int wait = Math.Clamp(_spoken - _ear + 12, 0, 150); if (wait > 12) _later.Add((_ear + wait, sound)); else { wait = 0; _heard.Add(sound); } _spoken = _ear + wait + (int)(clip.Frames * 60L / clip.Rate) - 60;
+        Hushed = MathF.Max(Hushed, .5f); Told.Add($"says at {(mouth is { } m ? Length(m - Hunter.Eyes) : 0):F1} m behind {wall:F1}, waits {wait / 60f:F1} s: {text}");
     }
-    private string _line = "", _voice = "";
+    private string _line = "", _voice = ""; private int _spoken;
 
     /// <summary>Once in every tick, also while a blow stops the world.</summary>
     private void Listen()

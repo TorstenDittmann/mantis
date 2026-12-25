@@ -12,7 +12,7 @@ Every shape that is not listed here is still a grey box, cylinder or ball.
 
 ## Sound
 
-Nothing here is computed. Every sound is a recording of something real, cut, pitched and laid over others.
+Every sound and every note is a recording of something real, cut, pitched and laid over others. Only the voices are made by a speech model, see below.
 
 [Art/sound/forge.cs](Art/sound/forge.cs) makes `Art/sound/made` from the recordings of [Freesound](https://freesound.org), all marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) there. [sources.json](Art/sound/sources.json) names each with its author, licence and SHA-256. [tapes.py](Art/sound/tapes.py) fetches them from the data set [freesound-laion-640k](https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k).
 
@@ -29,8 +29,12 @@ Nothing here is computed. Every sound is a recording of something real, cut, pit
 | The wake | A full pub and a small hall in stretches over each other, men who laugh, cups, somebody who snores |
 | Drums | A low tom and a bass drum, played by the forge |
 | The island by region: `bed_cicadas`, `bed_frogs`, `bed_katydids`, `bed_birds`, `nightingale`, `bed_frost`, `bed_rain`, `bed_eaves`, `bed_shore`, `bed_bamboo` | Cicadas, frogs, insects at night, a forest at dawn, a nightingale, wind that howls round edges, rain, drops, waves, bamboo that knocks |
+| The mill: `wheel_blade`, `wheel_axle`, `wheel_water`, `bed_wheel` | Knocks on wood and a low tom, slowed creaks of boards, a running watermill |
+| The end of the wake: `bench`, `last_broom` | Chairs on boards, a broom |
 | Music: `tune_dawn`, `tune_town`, `tune_night`, `tune_page`, `tune_title` | Seventeen single strings of a kayageum, two long notes of a shakuhachi, a gong. `Art/sound/Music.cs` holds the scores and plays them |
 | The town: `door`, `drawer`, `page`, `old_laugh`, `anvil`, `broom`, `chop`, `hen`, `cock`, `bed_children` | A blacksmith, a broom, a knife on a board, hens, a cock, children in a yard. A drawer that runs on wood, twice, once slow and heavy as a sliding door. Leaves of a book. Two laughs, slowed until they are old |
+
+**Voices.** [record.py](Art/sound/voices/record.py) speaks the lines with [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2), an open speech model whose code and weights are under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). [cast.json](Art/sound/voices/cast.json) describes each voice in words, such as age, breath and mood. No recording of a person was given to the model and nobody is imitated.
 
 [Art/sound/cut.cs](Art/sound/cut.cs) cuts `Art/sound/ogg`. These recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
 
