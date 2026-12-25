@@ -71,7 +71,7 @@ internal static class BathYard
         return snow.Sheet(columns, rows, (u, v) =>
         {
             var p = At(u, v); var (high, _, _) = Lies(p.X, p.Y); float edge = Min(Min(p.X - West, East - p.X), Min(p.Y - North, South - p.Y)), fade = Smooth(.2f, 4.5f, edge + 1.1f * Maker.Wave(p.X * .4f, p.Y * .4f, 973)); return P(p, float.Lerp(-.10f, high, fade));
-        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }, (u, v) => { var p = At(u, v); return FromPool(p.X, p.Y) < -.5f || Abs(p.X + 8) < 5.60f && Abs(p.Y + 22) < 3.75f; }).Done();
+        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }, (u, v) => { var p = At(u, v); return FromPool(p.X, p.Y) < -.5f || Abs(p.X + 8) < 5.60f && Abs(p.Y + 22) < 3.75f; }).Done(.21f, true);
     }
 
     /// <summary>The street along the channel, from the yard to the last house. It sinks below the land on both sides like the yard does.</summary>
@@ -82,7 +82,7 @@ internal static class BathYard
         return snow.Sheet(across, long_, (u, v) =>
         {
             var p = At(u, v); float side = Min(u, 1 - u) * (north + south), end = Min(v * l + .4f, (1 - v) * l), fade = Smooth(.05f, 1.7f, side + .5f * Maker.Wave(p.X * .5f, p.Y * .5f, 973)) * Smooth(0, 1.6f, end); return P(p, float.Lerp(-.10f, Lies(p.X, p.Y).High - .012f, fade));
-        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }).Done();
+        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }).Done(.34f, true);
     }
 
     // The flakes come slanting from the west, so the cover reaches further on that side.
@@ -118,7 +118,7 @@ internal static class BathYard
         const int many = 25; for (int i = 0; i < many; i++)
         {
             float a = (i + .5f * (Dice(i) - .5f)) * Tau / many, big = .62f + .50f * Dice(i + 40), tall = .42f + .42f * Pow(Dice(i + 80), 2) + (Sin(a) < -.3f ? .22f : 0); if (i == 0 || Vector2.Distance(Rim(a), Channel[0]) < .5f) continue; var at = Rim(a, .30f + .10f * Dice(i + 120));
-            m.Stone(Wet, P(at, .10f + tall * .16f), new(big, tall, big * (.72f + .3f * Dice(i + 160))), -a + PI / 2, .75f, null, 26); if (Dice(i + 200) > .45f) m.Stone(Wet, P(Rim(a + .10f, .72f + .2f * Dice(i + 220)), .08f), new Vector3(.34f, .24f, .30f) * (.7f + .7f * Dice(i + 240)), i, .7f, null, 16);
+            m.Stone(Wet, P(at, .10f + tall * .16f), new(big, tall, big * (.72f + .3f * Dice(i + 160))), -a + PI / 2, .75f, null, 36); if (Dice(i + 200) > .45f) m.Stone(Wet, P(Rim(a + .10f, .72f + .2f * Dice(i + 220)), .08f), new Vector3(.34f, .24f, .30f) * (.7f + .7f * Dice(i + 240)), i, .7f, null, 22);
             if (Sin(a) < -.3f && Dice(i + 260) > .25f) snow.Cap(P(at + (at - Pool) * .03f, .10f + tall * .62f), big * .34f, .13f + .05f * Dice(i + 280), i, big * .28f);
         }
         // One flat stone leads into the water, and it is worn where one sits down.
@@ -249,7 +249,7 @@ internal static class BathYard
         Vector2 a = new(-12.6f, -2.9f), b = new(-11.35f, -7.0f); Vector2 way = Vector2.Normalize(b - a), side = new(-way.Y, way.X); int many = (int)(Vector2.Distance(a, b) / .33f);
         for (int i = 0; i <= many; i++)
         {
-            int s = i % 2 * 2 - 1; var foot = Vector2.Lerp(a, b, i / (float)many) + side * (s * .075f); void Blot(Vector2 at, float wide, float l) { snow.Sheet(12, 4, (u, v) => { float t = u * Tau; var q = at + (side * (Cos(t) * wide) + way * (Sin(t) * l)) * v; return P(q, Lies(q.X, q.Y).High + .012f - .016f * (1 - v * v)); }, (_, v) => new(0, .25f, 1 - .55f * v * v, .55f + .45f * v)); }
+            int s = i % 2 * 2 - 1; var foot = Vector2.Lerp(a, b, i / (float)many) + side * (s * .075f); void Blot(Vector2 at, float wide, float l) { snow.Sheet(12, 4, (u, v) => { float t = u * Tau; var q = at + (side * (Cos(t) * wide) + way * (Sin(t) * l)) * v; return P(q, Lies(q.X, q.Y).High + .019f - .016f * (1 - v * v)); }, (_, v) => new(0, .25f, 1 - .55f * v * v, .55f + .45f * v)); }
             Blot(foot + way * .055f, .044f, .062f); Blot(foot - way * .070f, .032f, .042f); Blot(foot - way * .005f + side * (s * .014f), .021f, .06f); for (int k = 0; k < 5; k++) Blot(foot + way * (.132f - .010f * k) + side * (-s * (.030f - .0165f * k)), .0125f - .0015f * k, .015f - .0015f * k);
         }
     }

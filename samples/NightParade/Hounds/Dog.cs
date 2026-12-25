@@ -229,8 +229,22 @@ internal sealed class Dog(ProjectGame game)
         }
         else if (Mood == Dogs.Bars && game.Smell == ProjectGame.Nose.Leaves) Ahead = Turn(Ahead, Scale(_wall, -1), .12f);
         else if (Far(Eye, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(Eye - Feet)), .1f);
-        Show();
+        Breathes(); Show();
     }
+
+    private float _run; private int _breaths, _breath, _ring;
+    /// <summary>
+    /// On the open road it pants after a run, quickly at first and then slower, never twice at the same distance, and the bell on its collar rings when it stops. Nobody says what that is good for:
+    /// whatever only looks like it does neither. See <see cref="Whiteout"/>.
+    /// </summary>
+    private void Breathes()
+    {
+        if (_ring > 0) _ring--; if (game.Chapter != Chapter.Free || game.Rival != null || Mood is not (Dogs.Heel or Dogs.Sit) || Whiteout.Wears(game)) { _run = 0; return; }
+        bool ran = _run > 90; _run = Math.Clamp(_run + (_speed > 2.6f ? 1 : -.45f), 0, 420); if (_speed > 1.2f) { _breath = Math.Max(_breath, 24); _stood = false; return; }
+        if (!_stood && _speed < .3f) { _stood = true; if (ran && _ring == 0 && Goes == null) { game.Cue("bell", Feet + new Vector3(0, .5f, 0), .16f); _ring = 900; } }
+        if (_run <= 40 || --_breath > 0) return; game.Cue("pant", Feet, .3f + .3f * _run / 420); _breath = 84 + (int)(95 * Mantis.Core.SeededNoise.At(++_breaths, 3, 0, 97) + 50 * (1 - _run / 420));
+    }
+    private bool _stood;
 
     /// <summary>
     /// It smells that something is near, but not where. You choose the way, and it shows what it thinks of it: it runs ahead with its nose down

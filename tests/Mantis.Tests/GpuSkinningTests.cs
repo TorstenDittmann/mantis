@@ -111,6 +111,35 @@ public sealed class GpuSkinningTests
     }
 
     [Fact]
+    public void APartInAnotherMeshSharesItsWeightsAndMovesAlike()
+    {
+        var model = Rig();
+        var body = model.Parts[0];
+        var red = new PbrMaterial(new(1, 0, 0, 1), 0, .5f);
+        var same = body.With(new Mesh(body.Mesh.Vertices, body.Mesh.Indices) { Material = red }, "red");
+        Vertex[] wider = [.. body.Mesh.Vertices.Select(v => v with { Position = v.Position * new Vector3(2, 1, 2) })];
+        var wide = body.With(new Mesh(wider, [.. body.Mesh.Indices.Take(6)]));
+        Assert.Equal("red", same.Name);
+        Assert.Equal("body", wide.Name);
+        Assert.Equal(red, same.Mesh.Material);
+        Assert.Same(body.Influences, same.Influences);
+
+        var pose = new SkinnedModel([body, same, wide], [.. model.Bones], [.. model.Clips]).CreatePose(SkinningMode.Gpu);
+        pose.Sample("bend", .7f);
+        Assert.Same(pose.Meshes[0].Skin!.Weights, pose.Meshes[2].Skin!.Weights);
+        Assert.Equal(pose.Meshes[0].Skin!.Deformed(), pose.Meshes[1].Skin!.Deformed());
+        Assert.Equal(pose.Meshes[0].Skin!.Min, pose.Meshes[1].Skin!.Min);
+        // The bounds follow the vertices of the new mesh.
+        var (min, max) = Exact(pose, 2);
+        Assert.True(Vector3.LessThanOrEqualAll(pose.Meshes[2].Skin!.Min, min + new Vector3(1e-4f)));
+        Assert.True(Vector3.GreaterThanOrEqualAll(pose.Meshes[2].Skin!.Max, max - new Vector3(1e-4f)));
+
+        Assert.Throws<ArgumentException>(() => body.With(new Mesh(wider[1..], [0, 1, 2])));
+        Assert.Throws<ArgumentException>(() => body.With(new Mesh([.. wider], [0, 1, 999])));
+        Assert.Throws<ArgumentException>(() => body.With(new Mesh([.. wider.Select(v => v with { Normal = new(float.NaN) })], [0, 1, 2])));
+    }
+
+    [Fact]
     public void AnUnchangedPaletteKeepsItsRevisionAndModesSwitchWithoutLosingThePose()
     {
         var model = Rig();
