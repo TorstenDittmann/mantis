@@ -12,17 +12,20 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
     public static readonly Vector3 Vault = new(0, -8, -58), Mouth = new(0, -8, -73), Polished = new(0, -20, -165);
     public override Beat[] Beats { get; } = [new("bird", new(0, 0, 0), 0, Bird, "birds.met"), new("vault", new(0, -8, -46), 0, Rotunda, "birds.vault"), new("tunnel", Mouth + new Vector3(0, -.5f, -6), 0, Tunnel, "birds.polished"), new("near", Polished + new Vector3(0, 0, 9), 0, Near, "birds.near")];
     public override Place[] Places() => [new DeepWay(), new Fresh(), new Speck(), new Menagerie("bird"), new Finds(new Finds.Left(Laid.Stone, new(-2.7f, -3.5f, -24.4f), .5f)), new Papers(new Papers.Left(Paper.Names, new(-2.7f, -3.5f + Finds.High, -24.4f), 1.3f))];
-    private Harken _harken = new(); private float _glow;
+    private Harken _harken = new(); private Watched _watched = new(); private float _glow;
+    /// <summary>What goes on at the newest carvings.</summary>
+    public Watched Watched => _watched;
     /// <summary>Something that shines goes by at the end of the tunnel: from 1, when it comes, to 0, when it is gone.</summary>
     public float Glow => _glow;
     /// <summary>The sheet of paper on the landing.</summary>
     public override void Rehearse(World world) { if (world.Beat.Name == "bird") world.Hero.Place(world, new(-2.4f, -3.4f, -22.6f), 0); }
     public override void Set(World world)
     {
-        (_harken, _glow) = (new(), 0);
+        (_harken, _watched, _glow) = (new(), new(), 0);
         world.Arms.Give(Weapon.Revolver, 30); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 6); world.Arms.Give(Weapon.Dynamite, 3); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.2f, .5f, 1.4f)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true;
         world.Bring(new Penguin("bird-0", world.Level.Floor(new(1, -3, -24)), 3, true)); ((Flock)world.Bring(new Flock("flock", world.Level.Floor(Vault + new Vector3(0, .5f, 1)), 16))).Gather(world); ((Flock)world.Bring(new Flock("cave", world.Level.Floor(Polished + new Vector3(0, .5f, 1.4f)), 13))).Gather(world);
     }
+    public override void Tick(World world) => _watched.Tick(world, _harken);
     private static IEnumerable<Func<bool>> Bird(World w)
     {
         w.Play("dread", .3f); yield return w.After(2); w.Say("squawk", new(1, -3, -24), default, 1, "bird-0"); w.Speak(Lines12.Sound); var bird = w.Find<Penguin>("bird-0")!; w.Aim("Go toward the sound", bird.Feet); yield return w.Beside(bird, 4); w.Speak(Lines12.Penguin); bird.Go(.8f, w.Level.Floor(new(0, -8, -50))); w.Aim("Follow the bird", Vault + new Vector3(0, 0, 11)); yield return w.Near(Vault + new Vector3(0, 0, 11), 3);

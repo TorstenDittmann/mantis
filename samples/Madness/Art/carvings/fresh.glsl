@@ -25,10 +25,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 uv = i.uv;
     float far = distance(cameraPosition(), i.position), close = 1. - smoothstep(2., 7., far), jitter = hash21(gl_FragCoord.xy);
     if (panel.z > .5) {
-        // What has fallen out of the cuts: flour, with splinters in it.
-        float c = noise2(uv * 150.), d = noise2(uv * 38.), chip = smoothstep(.74, .80, noise2(uv * 55. + 9.));
-        s.baseColor = mix(vec3(.29, .30, .30), vec3(.12, .13, .14), chip * .7) * (.75 + .3 * c + .2 * d); s.roughness = .96; s.specular *= .4;
-        s.normal = normalize(n + (side * (noise2(uv * 150. + vec2(.7, 0.)) - c) + up * (noise2(uv * 150. + vec2(0., .7)) - c)) * .9 * close);
+        // What has fallen out of the cuts: flour, with splinters in it. It thins out over the floor, and the grain of the stone comes through it.
+        float c = noise2(uv * 210.), d = noise2(uv * 9.) * .6 + noise2(uv * 31.) * .4, chip = smoothstep(.80, .90, noise2(uv * 70. + 9.)) * smoothstep(.35, .7, noise2(uv * 13. + 3.));
+        s.baseColor = mix(vec3(.118, .124, .124), vec3(.050, .055, .058), chip * .6) * (.66 + .18 * c + .50 * d);
+        float thick = i.color.r + (noise2(uv * 11.) - .5) * .30 * (1. - i.color.r) + (noise2(uv * 170.) - .5) * .26 * (1. - i.color.r) - .10; s.alpha = smoothstep(.06, .50, thick) * step(.004, i.color.r); s.roughness = .96; s.specular *= .4;
+        s.normal = normalize(n + (side * (noise2(uv * 210. + vec2(.7, 0.)) - c) + up * (noise2(uv * 210. + vec2(0., .7)) - c)) * .38 * close);
         return;
     }
     vec2 gx = dFdx(uv) / SIZE * vec2(1., -1. / 3.), gy = dFdy(uv) / SIZE * vec2(1., -1. / 3.);

@@ -10,7 +10,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 {
     public override string Eyes => "elder";
     public override Air Air => Gale.Nightfall(new() { SunHeight = 3, SunWay = 262, Wind = new(24, 12), Gusts = .9f, Snow = .62f, Drift = .8f, Cloud = 1, Cold = -31 }, .62f);
-    public override string[] Packs => [.. CampLook.Wide, "c08", .. DeepFinish.Packs, .. Finds.Packs, "carvings", "copies", Matter.Pack("clearice"), "c11", "c12"];
+    public override string[] Packs => [.. CampLook.Wide, "c08", .. DeepFinish.Packs, .. Finds.Packs, "carvings", "newest", "copies", Matter.Pack("clearice"), "c11", "c12"];
     public override string Ground(string beat) => beat switch { "home" => "city", "wall" or "voice" => "deep", _ => "camp" };
 
     // In the city they come down where Dyer will fight two days later, with the measures of chapter 8. Below it is the way of chapter 12.
@@ -24,7 +24,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     public override Place[] Places() => Here switch
     {
         "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
-        "deep" => [new DeepWay(), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
+        "deep" => [new DeepWay(), new Fresh(1), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new Menagerie("oldone", "dog")],
     };
 
