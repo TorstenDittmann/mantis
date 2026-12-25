@@ -82,7 +82,7 @@ public sealed partial class ProjectGame
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
-        Island.Wayside.Tick(this);
+        Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
         Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
