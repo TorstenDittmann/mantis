@@ -140,6 +140,7 @@ internal sealed class Fireside : Hunt
     /// <summary>The place is there for everybody. Who sits in it is only there in this story.</summary>
     public static void Place(Canvas canvas, ProjectGame w)
     {
+        Offering.Place(canvas, w);
         if (!canvas.Sees(Charcoal.Fire, 9, 260)) return; var n = w.Running is Fireside ? Of(w) : null; Charcoal.Draw(canvas, n == null ? 0 : Flame(n, n.T + canvas.Blend), n is { It: null } or { It.Dark: false }, n is not { Here: true } and not { It: not null });
         if (n?.It is { } it) SatoriFight.Draw(canvas, w, it);
         if (n is not { Here: true }) return; SatoriLook.Draw(canvas, n.Body, n.Poses, Charcoal.Other, MathF.PI);

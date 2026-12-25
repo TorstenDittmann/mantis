@@ -346,7 +346,7 @@ internal static class Hall
             "post" => (Of(Fox, 1.28f, .1f, .95f), Of(Fox, 1.28f, .9f, 0)), "sat" => (Before(Human, 1.6f), Of(Human, 0, .1f, 0)), "bowl" => (Before(Human, 1.9f, .1f), Of(Human, 0, .1f, 0)), "pool" => (new Vector3(1.6f, F + .1f, 3.6f), new(-1.5f, .6f, -2)), "crater" => (P(212 * Deg, 14.5f, .2f), P(222 * Deg, 40, -26)), "road" => (new(1.5f, 0, 27), new(0, 4, 0)), _ => (new Vector3(.6f, F + .1f, 12.6f), new(-1.2f, 1.7f, 0)) }; return (On(a), On(b));
     }
 
-    private static readonly Look Cliff = new("fieldstone", new Wear(.45f, .45f, .22f) { Uneven = 1, Relief = 1.3f, Tint = new(.27f, .275f, .29f, .85f) }, 1.8f, true);
+    private static readonly Look Cliff = new("fieldstone", new Wear(.45f, .45f, .22f) { Uneven = 1, Relief = 1.3f, Tint = new(.175f, .180f, .195f, .9f) }, 1.8f, true);
     /// <summary>The rock of the crater has cooled in columns with six sides. The floor of the hall was cut from them.</summary>
     private static readonly House Column = new("hall-column", (m, _, _) =>
     {

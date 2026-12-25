@@ -33,7 +33,7 @@ internal static class SatoriBody
         parts.Add(limbs.Part("limbs").Less(Few(38000, 14000, 4000))); parts.Add(SatoriCoat.Grow(head, face, body, trunk, fine).Part("coat")); parts.Add(Shade(head, body).Less(Few(8000, 5000, 2000))); return [.. parts];
     }
 
-    private static float Knuckle(Vector3 q)
+    internal static float Knuckle(Vector3 q)
     {
         float most = 0; for (int f = 0; f < 5; f++) for (int k = 0; k < B.Fingers[f].Length; k++) { var j = B.Fingers[f][k]; most = Max(most, Hill((q - B.Across * j.X - B.Along * j.Y - B.Palm * j.Z).Length(), .012f)); } return most;
     }
@@ -53,7 +53,7 @@ internal static class SatoriBody
     }
 
     /// <summary>Long nails, yellow and ridged, that nobody has cut.</summary>
-    private static void Nails(Flesh flesh, int side)
+    internal static void Nails(Flesh flesh, int side)
     {
         for (int f = 0; f < 5; f++)
         {

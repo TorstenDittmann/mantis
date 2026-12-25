@@ -128,7 +128,7 @@ internal static class Wayside
         m.Tube(Looks.Bamboo, [new(0, .07f, 0), new(.003f, .6f, 0), new(0, High - .02f, 0)], _ => .0135f, null, 12, null, 0, true); m.Turned(Looks.Black, new(0, High - .35f, 0), [new(.014f, 0), new(.034f, .004f), new(.034f, .03f), new(.014f, .034f)], null, 14); for (int k = 0; k < 9; k++) fine.Tube(Looks.Thread, [new(-.015f, .26f + k * .012f, .004f), new(0, .264f + k * .012f, .016f), new(.015f, .26f + k * .012f, .004f)], _ => .005f, null, 5);
         Geta(m);
     }, 1) { Plain = 50, Casts = 0b0111 };
-    private static void Geta(Maker m)
+    internal static void Geta(Maker m)
     {
         m.Box(Looks.Hinoki, new(.095f, .022f, .235f), new Vector3(0, .062f, 0), new(.85f, .72f, .58f), .009f); foreach (float z in (float[])[-.052f, .052f]) m.Box(Looks.Hinoki, new(.092f, .052f, .020f), new Vector3(0, .026f, z), new(.62f, .52f, .42f), .003f); foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Red, [new(0, .072f, -.062f), new(s * .020f, .104f, -.02f), new(s * .040f, .094f, .035f), new(s * .042f, .070f, .066f)], _ => .0065f, null, 7);
     }

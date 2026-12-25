@@ -39,14 +39,22 @@ internal static class SatoriFight
     }, 3);
     private static float D(int a, int b) => SeededNoise.At(a, b, 861);
 
+    /// <summary>What is left of a flame when Satori stands beside it, from 1 down to a tenth. It lies flat, as the fire did.</summary>
+    public static float Cowers(Canvas canvas, ProjectGame w, Vector3 lamp) => Fireside.Of(w).It is { Here: true } it ? .06f + .94f * Easing.Smooth(Math.Clamp((Vector3.Distance(it.Feet with { Y = lamp.Y }, lamp) - .7f) / 4.3f, 0, 1)) : 1;
+
+    /// <summary>White hair needs a fraction of the light that dark hair needs, and in the dark even less.</summary>
+    public static float Pale(ProjectGame w) => Fireside.Of(w).It is { Here: true } it ? .45f - .33f * it.Late : 1;
+
     public static void Draw(Canvas canvas, ProjectGame w, Satori it)
     {
+        // The eye would make a bright day of an evening in the snow. Here it stays evening.
+        if (it.Late > 0 && canvas.Scene.HdrExposure is { } stops) canvas.Scene.HdrExposure = stops - 2.1f * MathF.Min(1, it.Late * 1.8f);
         if (it.Bamboo != null) Canes.Draw(canvas, Matrix4x4.CreateTranslation(Charcoal.Fire)); else if (it is { Stock: > 0, Dark: false }) Canes.Draw(canvas, Matrix4x4.CreateRotationY(1.9f) * Matrix4x4.CreateTranslation(Charcoal.On(-1.15f, .35f, -.03f)));
         var snow = new List<Instance>(); var crumbs = new List<Instance>(); void Bit(Vector3 at, Vector3 size, float turn, float tip) => crumbs.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateRotationX(tip) * Matrix4x4.CreateTranslation(at), Vector4.One)); void Lump(Vector3 at, Vector3 size, float turn = 0) => snow.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), Vector4.One));
         for (int k = 0; k < it.Boughs.Count; k++)
         {
             var bough = it.Boughs[k]; float fell = bough.Fell < 0 ? -1 : (bough.Fell + canvas.Blend) / 60;
-            var turn = Matrix4x4.CreateRotationY(k * 1.9f); Limbs.Draw(canvas, turn * Matrix4x4.CreateTranslation(bough.At));
+            var turn = Matrix4x4.CreateRotationY(k * 1.9f); var drift = bough.Onto - bough.At with { Y = bough.Onto.Y }; if (drift.Length() > 1.5f) drift *= 1.5f / drift.Length(); Limbs.Draw(canvas, turn * Matrix4x4.CreateTranslation(bough.At));
             for (int i = 0; i < 25; i++)
             {
                 // It lies along the boughs in lumps that grow into each other, and slides off from the tips inward.
@@ -57,15 +65,15 @@ internal static class SatoriFight
                 for (int j = 0; j < 34; j++)
                 {
                     bool slab = j < 2; int o = i * 34 + j; var off = new Vector3(D(o, 311) - .5f, D(o, 312) - .5f, D(o, 313) - .5f); float lag = slab ? .03f * j : .16f * D(o, 314), q = MathF.Max(0, t - lag), y = p.Y + off.Y * .16f - (slab ? 5.6f : 4.6f) * q * q; var side = off with { Y = 0 } * (.34f + (slab ? .35f : .9f) * MathF.Min(q, .9f));
-                    var bit = slab ? size * new Vector3(.50f - .16f * j, .80f - .2f * j, .55f) * (1 - .45f * MathF.Min(1, q)) : new Vector3(.012f + .050f * D(o, 315) * D(o, 316) * D(o, 318)); var spot = at + side;
+                    var bit = slab ? size * new Vector3(.50f - .16f * j, .80f - .2f * j, .55f) * (1 - .45f * MathF.Min(1, q)) : new Vector3(.012f + .050f * D(o, 315) * D(o, 316) * D(o, 318)); var spot = at + side + drift * MathF.Min(1, q / .75f);
                     if (y > .06f) { if (slab && q < .25f) Lump(spot with { Y = bough.At.Y + y }, bit, a); else Bit(spot with { Y = bough.At.Y + y }, bit * new Vector3(1, slab ? 1.1f : 1 + 3.2f * MathF.Min(q, .9f), 1), a + j, slab ? 3 * q * (D(o, 317) - .5f) : .16f * (D(o, 317) - .5f)); }
                     else Bit(Ground.On(spot, slab ? 0 : .01f), slab ? bit * new Vector3(1.6f, .55f, 1.6f) : bit, a + j, 0);
                 }
             }
             // The veil that hangs where it came through the air.
-            if (fell is > .05f and < 3) for (int i = 0; i < 320; i++) { float born = .75f * D(i, 401), t = fell - born; if (t < 0 || t > 1.9f) continue; float a = i * 2.4f, r = 1.9f * MathF.Sqrt(D(i, 402)) + .12f * t; Bit(bough.At + new Vector3(MathF.Cos(a) * r, 3.2f - 5.2f * born * born - .55f * t, MathF.Sin(a) * r), new((.005f + .013f * D(i, 403)) * (1 - t / 1.9f)), i, 0); }
+            if (fell is > .05f and < 3) for (int i = 0; i < 320; i++) { float born = .75f * D(i, 401), t = fell - born; if (t < 0 || t > 1.9f) continue; float a = i * 2.4f, r = 1.9f * MathF.Sqrt(D(i, 402)) + .12f * t; Bit(bough.At + drift * born / .75f + new Vector3(MathF.Cos(a) * r, 3.2f - 5.2f * born * born - .55f * t, MathF.Sin(a) * r), new((.005f + .013f * D(i, 403)) * (1 - t / 1.9f)), i, 0); }
             // Powder stands in the air where it has come down.
-            if (fell is > .7f and < 2.6f) for (int i = 0; i < 260; i++) { float t = fell - .7f, a = i * 2.4f, out_ = (.5f + 2.6f * D(i, 7)) * (1 - MathF.Exp(-2.4f * t)), s = (.006f + .022f * D(i, 8) * D(i, 10)) * (1 - t / 1.9f); Bit(bough.At + new Vector3(MathF.Cos(a) * out_, .1f + 1.5f * D(i, 9) * (1 - MathF.Exp(-3 * t)) - .3f * t, MathF.Sin(a) * out_), new(s), i, 0); }
+            if (fell is > .7f and < 2.6f) for (int i = 0; i < 260; i++) { float t = fell - .7f, a = i * 2.4f, out_ = (.5f + 2.6f * D(i, 7)) * (1 - MathF.Exp(-2.4f * t)), s = (.006f + .022f * D(i, 8) * D(i, 10)) * (1 - t / 1.9f); Bit(bough.At + drift + new Vector3(MathF.Cos(a) * out_, .1f + 1.5f * D(i, 9) * (1 - MathF.Exp(-3 * t)) - .3f * t, MathF.Sin(a) * out_), new(s), i, 0); }
         }
         if (it.Carries) { var hands = it.Feet + Scale(it.Ahead, .50f) + new Vector3(0, .74f, 0); Lump(hands, new(.17f, .10f, .14f)); Lump(hands + new Vector3(.05f, .07f, .02f), new(.10f, .07f, .09f)); }
         float dark = (w.Tick - it.Doused + canvas.Blend) / 60; if (it.Dark) for (int i = 0; i < 7; i++) { float a = i * .9f; Lump(Charcoal.Fire + new Vector3(MathF.Cos(a) * .16f * (i % 3), .07f + .04f * D(i, 3), MathF.Sin(a) * .16f * (i % 3)), new Vector3(.15f, .06f, .13f) * Math.Clamp(dark * 8, .01f, 1), a); }
