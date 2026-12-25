@@ -27,7 +27,7 @@ internal static class Armory
     private static Dictionary<string, Piece> Kit(string weapon)
     {
         if (Kits.TryGetValue(weapon, out var kit)) return kit; kit = [];
-        foreach (var part in Forging.Read(weapon)) kit[part.Name] = new(new Mesh(part.Vertices, part.Indices) { Shading = Stuff(part.Stuff) }, part.Pivot);
+        foreach (var part in Forging.Read(weapon)) kit[part.Name] = new(new Mesh(part.Vertices, part.Indices) { Shading = Stuff(part.Stuff) }.Drawn(), part.Pivot);
         return Kits[weapon] = kit;
     }
 
