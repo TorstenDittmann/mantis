@@ -80,11 +80,11 @@ internal sealed class Looming(Func<float?> edge, Func<int> from) : Place
     {
         if (edge() is not { } z) return; float time = (world.Tick - from() - 1 + sight.Blend) / 60; int turn = (int)(time / Every); float t = time - turn * Every, last = Aside(turn - 1), here = Aside(turn), goes = Ease(t / 1.6f);
         // The light swims from where it was to where it looks out next, and swells before the shadow stands in it.
-        float x = world.Hero.Feet.X + last + (here - last) * goes, swell = Ease((t - .6f) / 1.2f) * (1 - Ease((t - Out - .4f) / 1.2f)), beat = (.42f + .58f * swell) * (.85f + .15f * MathF.Sin(time * 2.3f)); var level = world.Level;
+        float x = Shoggoth.Face(world, sight).X + last + (here - last) * goes, swell = Ease((t - .6f) / 1.2f) * (1 - Ease((t - Out - .4f) / 1.2f)), beat = (.42f + .58f * swell) * (.85f + .15f * MathF.Sin(time * 2.3f)); var level = world.Level;
         for (int i = 0; i < 3; i++) { var (s, c) = MathF.SinCos(time * (.5f + .2f * i) + i * 2.1f); sight.Lights.Add(LocalLight.Point(level.On(x + s * 3.4f + (i - 1) * 2.5f, z - 6 - i * 4) + new Vector3(0, 4.2f + i * 1.6f + c, 0), new Vector3(.34f, .78f, .32f) * (150 - 25 * i) * beat, 24) with { Scatter = 1, Specular = 0 }); }
         float lean = Ease((t - 1) / 1.3f) * (1 - Ease((t - Out) / 1.4f)); if (lean < .02f) return;
         // Half of the balls of mist hang before it even when it is nearest, so that only its outline and the brightest of its eyes come through.
-        float front = z - 21 + 13 * lean, side = world.Hero.Feet.X + here, swing = 1.4f * MathF.Sin(time * .7f + turn);
-        _flesh.Flow = time * .5f; _flesh.Look = new(.6f, 1.2f + 5 * lean); _flesh.Gaze = new(world.Hero.Eye, lean); _flesh.Begin(); _flesh.Pose(d => level.On(side + swing * Math.Clamp(1 + d / 9, 0, 1), front + d) - new Vector3(0, 1.7f, 0), time * .35f, 1.1f, time, 7, 2.5f * lean); _flesh.Draw(scene, "looming");
+        float front = z - 21 + 13 * lean, side = Shoggoth.Face(world, sight).X + here, swing = 1.4f * MathF.Sin(time * .7f + turn);
+        _flesh.Flow = time * .5f; _flesh.Look = new(.6f, 1.2f + 5 * lean); _flesh.Gaze = new(Shoggoth.Face(world, sight), lean); _flesh.Begin(); _flesh.Pose(d => level.On(side + swing * Math.Clamp(1 + d / 9, 0, 1), front + d) - new Vector3(0, 1.7f, 0), time * .35f, 1.1f, time * 1.232f, time, 7, 2.5f * lean); _flesh.Draw(scene, "looming");
     }
 }

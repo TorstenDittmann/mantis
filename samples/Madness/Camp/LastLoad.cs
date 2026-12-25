@@ -30,7 +30,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
     /// <summary>The load moved by itself.</summary>
     public bool Moved { get; private set; }
 
-    private readonly List<Stray> _strays = []; private readonly List<Vector3> _ice = []; private Vector3 _at, _before; private float _heading, _was, _swing, _whole, _ride; private Vector3 _left; private int _next, _wave, _voice, _tie, _down, _sat, _stuck, _pace; private Vector3 _flare; private int _burns; private Being[] _men = [];
+    private readonly List<Stray> _strays = []; private readonly List<Vector3> _ice = []; private Vector3 _at, _before; private float _wasLean, _wasHeading, _heading, _was, _swing, _whole, _ride; private Vector3 _left; private int _next, _wave, _voice, _tie, _down, _sat, _stuck, _pace; private Vector3 _flare; private int _burns; private Being[] _men = [];
     private static readonly float[] Waves = [.16f, .36f, .60f, .80f];
 
     private float Left() { float sum = 0; var from = _at; for (int i = _next; i < way.Length; i++) { sum += Flat(way[i] - from); from = way[i]; } return sum; }
@@ -54,7 +54,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
     /// <param name="start">Where the one stands who will push it.</param>
     public void Ready(World world, Vector3 start)
     {
-        _at = _before = world.Level.Floor(start); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = 0; _whole = Left(); _at = _before = _left = world.Level.Floor(_at + Scale(Ahead, 1.9f), 3, 8); _ride = _at.Y; world.Find<OldOne>("load")?.Put(Load - new Vector3(0, .06f, 0), _heading);
+        _at = _before = world.Level.Floor(start); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = 0; _wasHeading = _heading; _whole = Left(); _at = _before = _left = world.Level.Floor(_at + Scale(Ahead, 1.9f), 3, 8); _ride = _at.Y; world.Find<OldOne>("load")?.Put(Load - new Vector3(0, .06f, 0), _heading);
         // Hard ridges of ice lie across the straight way, a little to one side each time.
         var from = _at; int n = 0; foreach (var to in way) { var step = to - from; float far = Flat(step); var side = new Vector3(-step.Z / far, 0, step.X / far); if (n > 0 && n < way.Length - 1) foreach (float t in (ReadOnlySpan<float>)[.3f, .8f]) { float off = ((n * 7 + (t > .5f ? 3 : 0)) % 5 - 2) * .75f; var at = world.Level.Floor(from + Scale(step, t) + Scale(side, off), 4, 8); _ice.Add(at); } from = to; n++; }
         foreach (var at in _ice) world.Level.Solid([RigidShape.Sphere(1.0f)], at - new Vector3(0, .55f, 0), null, Stuff.Ice);
@@ -98,7 +98,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
 
     public override void Tick(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; Turn(world, command); if (_voice > 0) _voice--; if (_burns > 0) _burns--; float dt = World.Dt; bool holds = (command.Held & PlayerButtons.Interact) != 0, pressed = (command.Pressed & PlayerButtons.Interact) != 0;
+        (_wasLean, _wasHeading) = (Lean, _heading); var hero = world.Hero; Turn(world, command); if (_voice > 0) _voice--; if (_burns > 0) _burns--; float dt = World.Dt; bool holds = (command.Held & PlayerButtons.Interact) != 0, pressed = (command.Pressed & PlayerButtons.Interact) != 0;
         if (!Moved && Share > .5f) { Moved = true; Shift = -1; _swing -= .9f; Lash -= .12f; world.Say("creak", Load, default, 1, "load"); world.Speak(Lines04.Moved); }
 
         // It lies on its side: lift it, while the dogs come closer.
@@ -212,7 +212,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
             for (int i = 0; i < 12; i++) m.Beam(Finish.Timber, new(-.62f, .46f, 1.65f - i * .3f), new(.62f, .46f, 1.65f - i * .3f), .11f, .03f, wood); m.Beam(Finish.Timber, new(-.50f, 1.22f, 1.80f), new(.50f, 1.22f, 1.80f), .032f, .032f, wood);
             _sledge = m.Done(false); foreach (var (_, mesh) in _sledge) mesh.Drawn();
         }
-        Lines(scene, sight); var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
+        Lines(scene, sight); var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-float.Lerp(_wasLean, Lean, sight.Blend)) * Matrix4x4.CreateRotationY(-float.Lerp(_wasHeading, _heading, sight.Blend)) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
         foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateRotationY(ice.X * 1.7f + ice.Z) * Matrix4x4.CreateTranslation(ice), Vector4.One)]) { Id = "haul-ice", StaticTransforms = true });
         Ropes(scene, world, pose, sight);
     }
@@ -227,7 +227,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
             Toys.Rope(scene, points);
         }
         // And one from the bow to the hips of each man.
-        for (int i = 0; i < _men.Length; i++) { float x = i % 2 == 0 ? -.6f : .6f, far = -5.1f - i / 2 * 1.9f; Vector3 T(float t) => Vector3.Transform(new(float.Lerp(x * .75f, x, t), float.Lerp(.46f, 1.02f, t) - (Speed > .5f ? .05f : .22f) * MathF.Sin(t * MathF.PI), float.Lerp(-2.25f, far, t)), pose); Toys.Rope(scene, T(0), T(.2f), T(.4f), T(.6f), T(.8f), T(1)); }
+        for (int i = 0; i < _men.Length; i++) { float x = i % 2 == 0 ? -.6f : .6f, far = -5.1f - i / 2 * 1.9f; Vector3 T(float t) => Vector3.Transform(new(float.Lerp(x * .75f, x, t), float.Lerp(.46f, 1.02f, t) - float.Lerp(.22f, .05f, MathF.Min(1, Speed)) * MathF.Sin(t * MathF.PI), float.Lerp(-2.25f, far, t)), pose); Toys.Rope(scene, T(0), T(.2f), T(.4f), T(.6f), T(.8f), T(1)); }
         static float High(float z) => z < 0 ? .90f : .76f;
     }
 

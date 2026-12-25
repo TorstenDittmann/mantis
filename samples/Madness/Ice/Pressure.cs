@@ -98,7 +98,7 @@ internal sealed class Pressure : Place
     private readonly Mesh[] _near = new Mesh[Kinds], _middle = new Mesh[Kinds], _far = new Mesh[Kinds]; private (Vector3 Middle, int Kind, Instance[] At)[]? _cells;
     public override IEnumerable<float> Load(World world)
     {
-        for (int k = 0; k < Kinds; k++) { if (_near[k] != null) continue; var s = new Shape(); FloeShape.Block(s, Half, Seed(k), 9, 1.5f); _near[k] = s.Build(Looks.Cliff); yield return (k + .4f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 5, 1.5f); _middle[k] = s.Build(Looks.Cliff); yield return (k + .7f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 2, 1.5f); _far[k] = s.Build(Looks.Cliff); yield return (k + 1f) / Kinds; }
+        for (int k = 0; k < Kinds; k++) { if (_near[k] != null) continue; var s = new Shape(); FloeShape.Block(s, Half, Seed(k), 9, 1.5f); _near[k] = s.Build(Looks.Cliff).Drawn(); yield return (k + .4f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 5, 1.5f); _middle[k] = s.Build(Looks.Cliff).Drawn(); yield return (k + .7f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 2, 1.5f); _far[k] = s.Build(Looks.Cliff).Drawn(); yield return (k + 1f) / Kinds; }
     }
     private static Matrix4x4 Matrix(Slab s) => Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(s.Turn) * Matrix4x4.CreateTranslation(s.At);
     private static readonly Vector4 Piece = new(0, .25f, 0, 1), Rests = new(0, 1, 0, 1);

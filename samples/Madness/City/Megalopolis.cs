@@ -35,7 +35,10 @@ internal static class CityPlan
         {
             var list = new List<House>(); int j = first + row; for (int i = (int)MathF.Floor(x0 / Cell); i * Cell < x1; i++)
             {
-                float H(int n) => Masonry.Hash(i, j, 400 + n); float px = (i + .5f) * Cell, pz = (j + .5f) * Cell, bend = Range.Noise(px / 1700, pz / 1700) - .5f;
+                float H(int n) => Masonry.Hash(i, j, 400 + n); float px = (i + .5f) * Cell, pz = (j + .5f) * Cell;
+                // Far away most cells stay empty whatever the ground is like. The streets bend by less than 80 metres, so that can be said before anything is measured.
+                float least = Vector2.Distance(new(px, pz), new(2500, -21600)) - 80; if (least > 11000 && H(3) > .82f * (least < 14000 ? .42f : least < 23000 ? .18f : .07f)) continue;
+                float bend = Range.Noise(px / 1700, pz / 1700) - .5f;
                 // Streets bend, and every now and then one is wide.
                 float x = px + (H(0) - .5f) * 11 + 90 * bend, z = pz + (H(1) - .5f) * 11 + 90 * (Range.Noise(px / 1500 + 9, pz / 1500) - .5f), deep = Deep(x, z); if (deep < 0 && !Drowned(x, z, deep, H(12)) || ((i % 13 + 13) % 13 == 0 || (j % 17 + 17) % 17 == 0) && H(2) < .85f) continue; float river = Range.River(x, z); if (river < 105 + 50 * Range.Noise(x / 150, z / 150)) continue;
                 // Far away one large building stands for several.
@@ -161,7 +164,10 @@ internal static class CityPlan
     }
     private static readonly int[] Great = [2, 11, 20, 29, 9, 27, 45, 5, 14, 23, 8, 17, 26, 35, 0, 9, 6, 24], Greatest = [2, 11, 20, 38, 0, 9, 18, 4, 13, 22, 5, 14];
     /// <summary>A building that one sees over all the others. The greatest are like hills, and some of them were hills.</summary>
-    private static House? Landmark(int a, int b, float grid)
+    // Every house asks for the great buildings around it, and most of them ask for the same ones.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int, float), House?> Marks = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<(int, int, float), House?>());
+    private static House? Landmark(int a, int b, float grid) => Marks.TryGetValue((a, b, grid), out var known) ? known : Marks[(a, b, grid)] = Raised(a, b, grid);
+    private static House? Raised(int a, int b, float grid)
     {
         float H(int n) => Masonry.Hash(a, b, 500 + n + (int)grid); bool huge = grid == Huge; if (H(0) > (huge ? .85f : .8f)) return null; float x = (a + .2f + .6f * H(1)) * grid, z = (b + .2f + .6f * H(2)) * grid, size = huge ? 4.2f + 5 * H(3) * H(3) : 1.5f + 2.6f * H(3) * H(3); if (Deep(x, z) < (huge ? 350 : 60) || Range.River(x, z) < 130 + size * 30 || Steep(x, z) > .5f || Among(x, z, 26 * size) || Avenue(x, z, 26 * size)) return null;
         if (!huge) for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (Landmark((int)MathF.Floor(x / Huge) + u, (int)MathF.Floor(z / Huge) + v, Huge) is { } great && Vector2.Distance(new(great.At.X, great.At.Z), new(x, z)) < 25 * great.Size.X + 30 * size) return null;

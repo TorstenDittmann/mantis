@@ -93,22 +93,22 @@ internal sealed class Compare(int mound, Vector3 at, Action<World, bool> says) :
 /// <summary>Dig with a spade. Hold fire to drive it in with the boot, let go to throw. Snow that was stroked smooth is hard, so half a drive brings little.</summary>
 internal sealed class Dig(Vector3 at, Action<float> done, float throws = 7, string text = "Dig") : Handwork(at + new Vector3(0, .25f, 0), text)
 {
-    private float _in, _load, _swing, _wasIn, _wasSwing; private bool _down; private static (Finish Finish, Mesh Mesh)[]? _spade; protected override float Near => 1.5f;
+    private float _in, _load, _swing, _drive, _wasDrive, _wasSwing; private bool _down; private static (Finish Finish, Mesh Mesh)[]? _spade; protected override float Near => 1.5f;
     protected override void Work(World world, in PlayerCommand command)
     {
-        (_wasIn, _wasSwing) = (_in, _swing); if (_swing > 0) { _swing = MathF.Max(0, _swing - World.Dt / .62f); if (_swing == 0) _load = 0; return; }
+        (_wasDrive, _wasSwing) = (_drive, _swing); _drive += (_in - _drive) * .3f; if (_swing > 0) { _swing = MathF.Max(0, _swing - World.Dt / .62f); if (_swing == 0) _load = 0; return; }
         if (Held(command, PlayerButtons.Fire)) { if (!_down) { _down = true; world.Say("chip", At, Vector3.UnitY, .35f, "hero", "snow"); } _in = MathF.Min(1, _in + World.Dt / .7f); return; } if (!_down) return; _down = false; if (_in < .2f) { _in = 0; return; }
-        _load = _in; _swing = 1; Share = MathF.Min(1, Share + _in * _in / throws + .001f); done(Share); _in = 0; world.Say("shovel", At, Vector3.UnitY, _load, "hero", "snow"); world.Hero.Feel.Push(new(0, -.03f, .02f), new(-.05f * _load, .05f, .03f)); world.Hero.Noise = MathF.Max(world.Hero.Noise, 7);
+        _load = _in; _swing = _wasSwing = 1; Share = MathF.Min(1, Share + _in * _in / throws + .001f); done(Share); _in = 0; world.Say("shovel", At, Vector3.UnitY, _load, "hero", "snow"); world.Hero.Feel.Push(new(0, -.03f, .02f), new(-.05f * _load, .05f, .03f)); world.Hero.Noise = MathF.Max(world.Hero.Noise, 7);
     }
     // The spade in the space of the eyes: its blade points down and away, and swings over the left shoulder when it throws.
     private static Matrix4x4 Pose(float drive, float swing) { float go = swing > 0 ? MathF.Sin((1 - swing) * MathF.PI) : 0, dip = drive * .16f; return Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateRotationX(-1.02f + .62f * go - .10f * drive) * Matrix4x4.CreateRotationY(.16f + .75f * go) * Matrix4x4.CreateTranslation(.10f - .28f * go, -.42f + .24f * go - dip, -.62f - .06f * drive); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        base.Draw(scene, world, sight); _spade ??= Wares.Spade().Done(false); var at = Pose(float.Lerp(_wasIn, _in, sight.Blend), float.Lerp(_wasSwing, _swing, sight.Blend)) * world.Hero.Sway(sight); foreach (var (finish, mesh) in _spade) scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "spade", FirstPerson = true });
+        base.Draw(scene, world, sight); _spade ??= Wares.Spade().Done(false); var at = Pose(float.Lerp(_wasDrive, _drive, sight.Blend), float.Lerp(_wasSwing, _swing, sight.Blend)) * world.Hero.Sway(sight); foreach (var (finish, mesh) in _spade) scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "spade", FirstPerson = true });
     }
     protected override void Arms(World world, Limbs limbs)
     {
-        var at = Pose(_in, _swing); var way = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, at)); limbs.Grip(true, Vector3.Transform(new(.02f, .04f, 0), at), way, new(-.5f, .75f, .2f), quick: 5); limbs.Grip(false, Vector3.Transform(new(-.42f, .037f, 0), at), way, new(.75f, .55f, .1f), quick: 5);
+        var at = Pose(_drive, _swing); var way = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, at)); limbs.Grip(true, Vector3.Transform(new(.02f, .04f, 0), at), way, new(-.5f, .75f, .2f), quick: 5); limbs.Grip(false, Vector3.Transform(new(-.42f, .037f, 0), at), way, new(.75f, .55f, .1f), quick: 5);
     }
     public override IEnumerable<(string, string)> Prompts(World world) => [("fire", _in > .85f ? "Let go to throw" : "Hold to drive the spade in")];
     public override PlayerCommand Guide(World world) => Walk.Toward(world, At) with { Held = Age > 34 && _swing == 0 && _in < .97f ? PlayerButtons.Fire : 0 };

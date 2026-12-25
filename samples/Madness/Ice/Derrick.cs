@@ -198,7 +198,7 @@ internal sealed class Derrick : Place
     {
         if (_tower.Length > 0) yield break; foreach (float part in Looks.Prepare()) yield return part * .1f; var made = new List<(Finish, Mesh)>(); foreach (var part in (Func<Maker>[])[Tower, Deck, Motor]) { var maker = part(); yield return .1f + .03f * made.Count; made.AddRange(maker.Done(false, inside: part == Deck)); yield return .12f + .03f * made.Count; } _tower = [.. made]; _yoke = Handles().Done(false); _rod = Rods_().Done(false); _joint = Joint().Done(false); _table = Table().Done(false); yield return .4f; _wheel = DrillSite.Flywheel().Done(false); _crank = CrankShape().Done(false); _knob = Knob().Done(false); yield return .5f;
         _bench = BenchShape().Done(false); yield return .55f; var p = Upland.Way(Plunger.X, Plunger.Y); _still.Add("plunger", new Maker().Join(Box(), Matrix4x4.CreateTranslation(p)), false); yield return .6f; _flat = Skin(Flat, false); yield return .7f; _torn = Skin(Torn, true); yield return .8f; for (int i = 0; i < 3; i++) { Core(i); yield return .85f; }
-        _chunk = [.. Enumerable.Range(0, 5).Select(k => { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .30f, .38f), (uint)k * 31 + 7, 0, k == 4 ? new(.09f, .09f, .10f, 1) : k > 1 ? new(.40f, .55f, .63f, 1) : new(.78f, .82f, .86f, 1), .07f); return shape.Build(Looks.Climb); })]; yield return 1;
+        _chunk = [.. Enumerable.Range(0, 5).Select(k => { var shape = new Shape(); FloeShape.Chunk(shape, new(.5f, .30f, .38f), (uint)k * 31 + 7, 0, k == 4 ? new(.09f, .09f, .10f, 1) : k > 1 ? new(.40f, .55f, .63f, 1) : new(.78f, .82f, .86f, 1), .07f); return shape.Build(Looks.Climb).Drawn(); })]; yield return 1;
     }
     public override void Tick(World world)
     {
