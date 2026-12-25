@@ -96,9 +96,9 @@ internal sealed class Whiteout
         // She keeps just inside what you can see, and she waits. A little of the way at a time.
         if (_in < 0 && far < 6.2f && Far(d.Feet, Point(_s)) < 1.6f) _s += 1.9f / 60; d.Visit(Point(_s + 1.2f), far < 3 ? Point(_s + 6) : h.Feet);
         // She has heard how a dog breathes, and does it as one counts: always the same, whether she stands or runs. And nothing rings at her neck.
-        if (_since % 96 == 40) w.Cue("pant", d.Feet, .5f);
+        if (_since % 96 == 40) w.Cue("pant-storm", d.Feet, .7f);
         // The one that is really yours, a long way back and to the side. It has never learned what a crack is.
-        if (!_heard && Vixen.Along(h.Feet) > 236) { _heard = true; _broke = _since; } if (_heard && (_since - _broke) % 260 is 30 or 52 or 74) w.Cue("bark-far", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 34), 1); if (_heard && (_since - _broke) % 260 == 118) w.Cue("bell", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 30), .5f);
+        if (!_heard && Vixen.Along(h.Feet) > 236) { _heard = true; _broke = _since; } if (_heard && (_since - _broke) % 260 is 30 or 52 or 74) w.Cue("bark-far", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 34), 1); if (_heard && (_since - _broke) % 260 == 118) w.Cue("bell-storm", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 30), .5f);
         if (_s >= Whole.Value - 1 && far < 8) Faces(w);
     }
     private void Faces(ProjectGame w)
