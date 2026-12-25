@@ -631,12 +631,15 @@
  "c05.poem": { "how": "reciting a poem too lightly, a nervous joke that nobody laughs at, quiet", "says": "Their sulphurous currents down Yaanek... in the ultimate climes of the pole." },
  "c05.poem.2": { "how": "low, tired, not unkind", "says": "Not now." },
  "c07.poem": { "how": "reciting, trying to be light, then he loses the words and searches for them", "says": "That groan as they roll down... ... down..." },
- "c07.poem.2": { "how": "low, dry, gentle, helping him", "says": "Mount Yaanek." },
  "c07.poem.3": { "how": "quiet, a little ashamed, puzzled at himself", "says": "I knew that." },
- "c08.deep": { "how": "low, uneasy, looking down at the ice between his boots", "says": "How thick is this?" },
  "c08.deep.2": { "how": "low, short, firm", "says": "Don't stand on it." },
  "c10.knots": { "how": "low, slow, unwilling respect", "says": "Look at the knots. ... They're better than ours." },
  "c12.unfinished": { "how": "very low, almost a breath, he has just understood it", "says": "It isn't finished." },
  "c14.poem": { "how": "slow, very gentle, offering it like a hand to a child, afraid of the answer", "says": "The lavas... that restlessly roll..." },
- "c14.poem.2": { "how": "light, polite, perfectly calm, as if to a stranger", "says": "I don't know that one, sir." }
+ "c14.poem.2": { "how": "light, polite, perfectly calm, as if to a stranger", "says": "I don't know that one, sir." },
+ "c08.deep": { "how": "A young American man in his twenties with a low chest voice, looking down at the ice below his feet, quiet and uneasy", "says": "How thick... is this?" },
+ "call.danforth.way.0": { "how": "A young American man in his twenties with a low chest voice, calling over his shoulder to a friend", "says": "This way, Professor!" },
+ "call.danforth.way.1": { "how": "A young American man in his twenties with a low chest voice, calling to a friend, not quite sure", "says": "Over here, ... I think!" },
+ "c07.poem.2": { "how": "short, dry, helping him out", "says": "Mount... Yah-neck." },
+ "c01.foot": { "how": "low and quiet, a warning without hurry", "says": "Not too near her, sir. ... She pulls." }
 }
