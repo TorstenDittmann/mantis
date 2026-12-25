@@ -132,7 +132,7 @@ internal sealed class Drift
             var at = new Vector3(Around(a * wide + 1.3f * MathF.Sin(time * .23f + b * 50) + .4f * MathF.Sin(time * .9f + d * 40), eye.X, wide), 0, Around(b * wide + 1.3f * MathF.Cos(time * .19f + a * 50) + .4f * MathF.Cos(time * .8f + c * 40), eye.Z, wide));
             if (!canvas.Sees(at with { Y = eye.Y }, 3, wide) || Turned(Isle.At(at), w.Season) != Region.Rain) continue;
             // They keep to swarms, and a few of them fly alone.
-            if (Wave(at.X * 1.6f, at.Z * 1.6f) < .42f && d < .85f) continue; float land = Ground.Height(at.X, at.Z); if (land <= Isle.Sea) continue;
+            if (Wave(at.X * 1.6f, at.Z * 1.6f) < .42f && d < .85f) continue; if (Blade.Marsh.Edge(at.X, at.Z) < 6) continue; float land = Ground.Height(at.X, at.Z); if (land <= Isle.Sea) continue;
             at.Y = land + .25f + 2.3f * c * c + .3f * MathF.Sin(time * .7f + d * 30); float beat = Part(time / 4 + .10f * d + .035f * (at.X + at.Z * .6f) / 4), shine = Easing.Smooth(beat / .10f) * (1 - Easing.Smooth((beat - .22f) / .33f));
             if (d > .85f) shine = Easing.Smooth((MathF.Sin(time * 1.3f + d * 90) - .1f) / .6f); float far = Vector3.Distance(at, eye); if (shine < .04f || far < 1.1f || Under(at)) continue;
             Set(ref _flies, Flies, i, new(Matrix4x4.CreateScale((.016f + .0012f * far) * (.35f + .65f * shine) * Easing.Smooth((wide / 2 - MathF.Max(MathF.Abs(at.X - eye.X), MathF.Abs(at.Z - eye.Z))) / 5)) * Matrix4x4.CreateTranslation(at), Vector4.One));

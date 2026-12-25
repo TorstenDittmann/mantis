@@ -13,12 +13,13 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     // Places that are still far away are made beside the game, so each copy is behind one reference, and all behind one lock.
     private sealed record Copy((Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Meshes);
     private Copy? _plain, _joined, _whole, _made;
+    // What only the graphics card needs is not kept here a second time. The rain asks what throws shadows where it is dry, so that stays, packed.
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Once(ref Copy? copy, string what, bool coarse, bool far, bool casts)
     {
         if (Volatile.Read(ref copy) is { } was) return was.Meshes;
         lock (this)
         {
-            if (copy is { } now) return now.Meshes; Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); Volatile.Write(ref copy, ready);
+            if (copy is { } now) return now.Meshes; Maker shell = new() { Coarse = coarse }, fine = new() { Coarse = coarse }, inside = new() { Coarse = coarse }; build(shell, fine, inside); var ready = new Copy((shell.Done(far, casts), fine.Done(far, casts), inside.Done(far, casts))); foreach (var mesh in (Mesh[])[.. ready.Meshes.Shell, .. ready.Meshes.Fine, .. ready.Meshes.Inside]) if (casts) mesh.CompressCpuCopy(); else mesh.DropCpuCopy(); Volatile.Write(ref copy, ready);
             if (Show.Stage != null) Console.Error.WriteLine($"{id}, {what}: {shell.Triangles / 1000}k triangles outside, {fine.Triangles / 1000}k fine, {inside.Triangles / 1000}k inside, {ready.Meshes.Shell.Length + ready.Meshes.Fine.Length + ready.Meshes.Inside.Length} draws"); return ready.Meshes;
         }
     }

@@ -30,7 +30,7 @@ public sealed partial class ProjectGame
     internal Place? Arrived { get; private set; }
     internal long ArrivedAt { get; private set; }
     /// <summary>Whether something kneels and waits for its ending.</summary>
-    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Pass.Winter.Asks(this);
+    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Sites.All.Asks(this);
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
     private int _stage;
@@ -82,12 +82,15 @@ public sealed partial class ProjectGame
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
+        Sites.All.Tick(this);
+        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
         Tale.Remains.Tick(this);
-        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.Winter.Tick(this);
+        Tale.Count.Tick(this);
+        Tale.Tablet.Tick(this);
+        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Roadside.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
         White.Tokowa.Tick(this);
         if (Since % 10 == 0)
@@ -96,7 +99,7 @@ public sealed partial class ProjectGame
             if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { (Arrived, ArrivedAt) = (here, Tick); Cue("bell", Hunter.Eyes, .2f); }
             Here = here;
         }
-        Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this);
+        Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this); Yokai.Silk.Of(this).Tick(this);
         Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
@@ -116,12 +119,14 @@ public sealed partial class ProjectGame
         if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
         foreach (var h in Island.Wayside.Handles(this)) Try(h);
-        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.Winter.Handles(this)) Try(h); foreach (var h in Island.Orchard.Handles(this)) Try(h);
+        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Sites.All.Handles(this)) Try(h);
         foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h); foreach (var h in Coast.Ferry.Handles(this)) Try(h);
         foreach (var h in White.Neighbours.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Remains.Handles(this)) Try(h);
-        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
+        foreach (var h in Tale.Count.Handles(this)) Try(h);
+        foreach (var h in Tale.Tablet.Handles(this)) Try(h);
+        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h); foreach (var h in Yokai.Silk.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
@@ -204,9 +209,15 @@ public sealed partial class ProjectGame
             // hunt:bath:yard, pool, knock, fire or ice: the evening in Yunomori. Its hour is 17.6, or 6.7 for the ice.
             case "hunt" when words[1] == "bath": (at, var bath) = Tale.Evening.From(words.Length > 2 ? words[2] : "yard"); yaw = Math.Atan2(at.X - bath.X, at.Z - bath.Z); contract = "bath"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"], Facts["roads.count"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "tokuji", "genpachi", "yunomori", "more");
                 if (words.Length > 2) { Facts["hunt.bath"] = words[2]; if (words[2] is "ice" or "fire") Facts["water.first"] = words.Length > 3 ? words[3] : "silent"; if (words.Length > 3 && words[3] == "cup") Facts["water.cup"] = "ice"; } break;
+            // marsh:day on the dike, marsh:ranks between the armies, marsh:fight:north or south with one of them awake, marsh:gong with both gongs hung up, marsh:home after both were struck.
+            case "marsh": at = Blade.Marsh.Middle + (words[1] == "road" ? new Vector3(44, 0, 0) : words[1] == "gong" ? new Vector3(-6, 0, Blade.Marsh.Behind - 2) : new Vector3(8, 0, words[1] == "fight" && words.Length > 2 && words[2] == "south" ? 1 : 0)); yaw = words[1] == "fight" ? words.Length > 2 && words[2] == "south" ? Math.PI : 0 : words[1] == "gong" ? Math.PI : Math.PI / 2;
+                if (words[1] is "gong" or "home") foreach (string side in new[] { "north", "south" }) { (Facts["marsh.gong." + side], Facts["marsh.frame." + side]) = ("used", "1"); if (words[1] == "home") (Facts["marsh." + side], Facts["marsh.end"]) = ("called", "called"); } break;
             // hunt:seat:rain, calm, night, pier or light: the evening in Amagaura. Its hour is 17.8, or 19.3 for the pier and 4.9 for the light.
             case "hunt" when words[1] == "seat": string seat = words.Length > 2 ? words[2] : "rain"; (at, var fire) = Tale.Seat.From(seat); yaw = Math.Atan2(at.X - fire.X, at.Z - fire.Z); contract = "seat"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "genpachi", "tokuji", "amagaura");
                 if (words.Length > 2) { Facts["hunt.seat"] = seat == "pier" ? "night" : seat; if (seat != "rain") Facts["coast.seat"] = words.Length > 3 ? words[3] : "sat"; if (seat is "night" or "pier" or "light") Facts["coast.clap"] = "still"; } break;
+            // tablet:taken before the headman, tablet:hung before the board, tablet:second on the next morning.
+            case "tablet": at = words[1] == "taken" ? Tale.Wake.On(36.3f, -1.3f) : Tale.Wake.On(13.3f, 3.0f); var read = (words[1] == "taken" ? Tale.Town.Head : Tale.Town.Board()) - at; yaw = Math.Atan2(-read.X, -read.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["otama"], Facts["gate.seal"]) = ("settled", "Hihi", "none", "none", "settled", "named", "taken");
+                if (words[1] != "taken") (Facts["seal.given"], Facts["seal.nights"]) = ("board", words[1] == "second" ? "1" : "0"); break;
             // left:gate, bath or shed: what is left of the man who walked alone. left:bath:torn has the torn cape, left:bath:hung has it on the cane.
             case "left": at = words[1] == "gate" ? Pass.ShutGate.On(1.0f, 9.4f) : words[1] == "bath" ? Pass.BathYard.Stand(-5.4f, -6.7f) : Coast.Amagaura.In(2.6f, 0, 3.9f); var rest = (words[1] == "gate" ? Tale.Remains.Stood : words[1] == "bath" ? Pass.Bathers.Peg : Tale.Remains.Hung) - at; yaw = Math.Atan2(-rest.X, -rest.Z);
                 (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["hunt.bath"], Facts["hunt.seat"], Facts["left.lies"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "none", "none", "1");
@@ -214,7 +225,7 @@ public sealed partial class ProjectGame
             // The first hunt from its beginning.
             case "litter": Hour = 22.2f; return null;
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
-            case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; if (words.Length > 2 && words[2] == "eel") Facts["trap.eel"] = "mine"; break;
+            case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; if (words.Length > 2 && words[2] == "eel") Facts["trap.eel"] = "mine"; else if (words.Length > 2) foreach (string fact in words[2].Split('+')) if (fact.Split('=') is [var name, var value]) Facts[name] = value; break;
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { Facts["sandals"] = "1"; at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words is [_, _, "morning"]) { Facts["otama.face"] = "1"; Facts["trap.eel"] = "mine"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Pass.ColdWater && words is [_, _, "after", ..]) { (Facts["water.end"], Facts["water.name"], Facts["water.sign.comb"]) = (words.Length > 3 ? words[3] : "settled", "tsurara", "1"); at = Pass.BathYard.Stand(-2.6f, -4.9f); var to = Pass.BathYard.Stand(-6, -9) - at; yaw = Math.Atan2(-to.X, -to.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "foxgate": at = Isle.Of("foxgate").At + new Vector3(0, 0, 14); Facts["fox.end"] = words[1]; break;
             // skiff:lent at the end of the pier, skiff:out in the boat at the end of its rope, skiff:wet with water in it. A third word is the ladle one has: skiff:out:whole, skiff:out:open.
@@ -228,6 +239,8 @@ public sealed partial class ProjectGame
             case "vixen": at = Hounds.KuzuhaGuide.Start; yaw = Hounds.KuzuhaGuide.Yaw; Facts["fox"] = "met"; break;
             case "mikoshi": at = Yokai.MikoshiGuide.Start; yaw = Yokai.MikoshiGuide.Yaw; break;
             case "beans": at = Yokai.BeansGuide.Start; yaw = Yokai.BeansGuide.Yaw; break;
+            // silk:met on the step of the silk house, silk:six with threads on the boot, silk:pulls, silk:torn, silk:room, silk:loft, silk:free, and silk:opened or silk:cut afterwards.
+            case "silk": (at, yaw) = Yokai.Silk.Stage(this, words[1]); break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             // The way home from the pond at night, by somebody who kept the sandals and fed the otter.
             case "back": string how = words.Length > 1 ? words[1] : "settled"; at = Yokai.Walker.At(138); var home = Yokai.Walker.At(134) - at; yaw = Math.Atan2(-home.X, -home.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.mill"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.suzu"]) = ("bound", "Hihi", how, "none", "none", "none"); (Facts["sandals"], Facts["otter"], Facts["walker"]) = ("1", "fed", "let"); break;
@@ -235,6 +248,7 @@ public sealed partial class ProjectGame
             // read:LEAF opens the scroll, with a few things in it.
             case "read": at = Isle.Of("momiji").At + new Vector3(30, 0, 60); foreach (string id in new[] { "litter", "den", "ridge", "lanterns", "momiji", "mill" }) Facts["seen." + id] = "1"; (Facts["hunt.ape"], Facts["ape.name"]) = ("bound", "Hihi"); if (words[1] == "1") (Facts["mill.terms"], Facts["asked.genzo"], Facts["asked.tadasuke"], Facts["asked.kichi"], Facts["asked.gonta"]) = ("quiet", "1", "1", "1", "1");  else if (words[1] == "0") { contract = "mill"; (Facts["hunt.mill"], Facts["mill.sign.steps"], Facts["mill.sign.gift"], Facts["mill.sign.wheel"], Facts["mill.name"]) = ("signs", "1", "1", "1", "kappa"); } else if (words[1] != "1") Facts["hunt.mill"] = "settled"; break;
             case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
+            case var id when Sites.All.Of(id)?.Stage is { } own: (at, yaw) = own(this, words); break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
         }
         return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["y"] = (double)at.Y, ["yaw"] = Math.Round(yaw, 4), ["contract"] = contract };

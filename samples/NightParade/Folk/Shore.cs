@@ -98,7 +98,7 @@ internal sealed partial class Likeness
     /// <summary>What is on the head: a cloth over the hair, tied in the nape, or a towel twisted into a band.</summary>
     private static IEnumerable<SkinPart> Tied(Model who, SkinnedModel from, int head, Matrix4x4 undo, int level)
     {
-        bool cloth = who.Name is "isa" or "haru" or "tome" or "suga", band = who.Name is "heita", cap = who.Name == "priest"; if (!cloth && !band && !cap) yield break;
+        bool cloth = who.Name is "isa" or "haru" or "tome" or "suga" or "fuki", band = who.Name is "heita", cap = who.Name == "priest"; if (!cloth && !band && !cap) yield break;
         var form = new Shell(from.Parts.Single(p => p.Name == "skin").Mesh.Vertices.ToArray().Concat(Rig($"folk_{who.Made}_hair").Parts[0].Mesh.Vertices.ToArray()).Select(v => v.Position)); var at = new List<Vertex>(); var ix = new List<uint>(); int fine = level switch { 0 => 1, 1 => 2, _ => 4 };
         void Sheet(int across, int along, Func<float, float, Vector3> f, Func<float, float, Vector2> uv, Func<float, float, Vector3> tint)
         {
@@ -115,7 +115,7 @@ internal sealed partial class Likeness
             Vector3 On(float u, float v) { float a = Tau * u + PI, edge = Edge(a), t = MathF.Min(1, v / .94f), up = PI / 2 + (edge - PI / 2) * t; float fold = Math.Clamp((v - .94f) / .06f, 0, 1); return form.On(a, up + .012f * Sin(fold * PI), Pull(a, up) + .0028f * Sin(fold * PI * .5f + PI * .5f * MathF.Min(1, MathF.Max(0, (t - .97f) / .03f))) - .0050f * fold); }
             Sheet(96 / fine, 40 / fine, On, (u, v) => { var p = On(u, v); return new(p.X + p.Z * .3f, p.Z - p.Y * .8f); }, (_, _) => Vector3.UnitX);
             if (level < 2) { var knot = form.On(PI, -.30f, .010f); Sheet(16 / fine, 10 / fine, (u, v) => knot + new Vector3(Sin(Tau * u) * Sin(PI * v) * .017f, Cos(PI * v) * .012f, Cos(Tau * u) * Sin(PI * v) * .012f) * (1 + .14f * Sin(Tau * u * 3 + v * 5)), (u, v) => new(u * .06f, v * .04f), (_, _) => Vector3.UnitX); End(knot + new Vector3(.006f, -.004f, 0), knot + new Vector3(.034f, -.060f, -.006f), .017f, .9f); End(knot + new Vector3(-.006f, -.004f, 0), knot + new Vector3(-.026f, -.072f, -.004f), .016f, -.7f); }
-            var (tone, other, cut) = who.Name switch { "isa" => (new Vector4(.050f, .080f, .135f, .92f), new Vector4(.42f, .42f, .39f, 0), new Vector4(4, .022f, .4f, 0)), "haru" => (new(.40f, .37f, .32f, .92f), new(.13f, .045f, .035f, 0), new(1, .040f, .5f, 0)), "suga" => (new(.36f, .35f, .32f, .92f), new(.10f, .13f, .19f, 0), new(1, .050f, .5f, 0)), _ => (new Vector4(.33f, .32f, .29f, .92f), new Vector4(.08f, .11f, .15f, 0), new Vector4(2, .028f, .4f, 0)) };
+            var (tone, other, cut) = who.Name switch { "isa" => (new Vector4(.050f, .080f, .135f, .92f), new Vector4(.42f, .42f, .39f, 0), new Vector4(4, .022f, .4f, 0)), "haru" => (new(.40f, .37f, .32f, .92f), new(.13f, .045f, .035f, 0), new(1, .040f, .5f, 0)), "fuki" => (new(.15f, .15f, .155f, .92f), new(.10f, .10f, .105f, 0), new(1, .05f, .5f, 0)), "suga" => (new(.36f, .35f, .32f, .92f), new(.10f, .13f, .19f, 0), new(1, .050f, .5f, 0)), _ => (new Vector4(.33f, .32f, .29f, .92f), new Vector4(.08f, .11f, .15f, 0), new Vector4(2, .028f, .4f, 0)) };
             yield return new("cloth", new Mesh([.. at], [.. ix]) { Shading = Worn("folk_robe", true).With("tone", tone).With("other", other).With("cut", cut) }, [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []);
         }
         else if (cap)

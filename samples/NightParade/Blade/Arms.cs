@@ -61,12 +61,16 @@ internal static class Arms
             if (h.Hook.Out) { h.Hook.Draw(canvas, Limbs, move * .5f, eyes); return; }
             float t = MathF.Min(1, (h.Hook.Change + blend) / (Hook.Takes / 2f)); if (t >= 1) t = MathF.Max(0, 2 - (h.Hook.Change + blend) / (Hook.Takes / 2f)); c = c with { Hilt = c.Hilt + new Vector3(-.12f, -.50f, .05f) * t * t };
         }
+        // Nobody kneels with a sword before a god.
+        if (h.Seated && game.Running is Great.Offering) return;
         // Who sits at a meal has other things in the hands.
         if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
         // Who pulls on a rope or throws out water has no hand left for a sword.
         if (Haul.Draw(canvas, game, Limbs, eye, eyes)) return;
-        // Who lies in a bed has the sword beside it, and nobody kneels with it before a god.
-        if (h.Seated && (h.Low < .6f || game.Running is Great.Offering)) return;
+        // Who sits in the tea hut has hung the sword up outside.
+        if (White.TeaHut.Holds(canvas, game, Limbs, eyes)) return;
+        // Who lies in a bed has the sword beside it.
+        if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
         // The hunt knows a head only as a capsule. The steel is seen where the skin of the face really is, a little way in.
         if (poise.Flesh > 0 && h.Goes > 0 && h.Way != Way.Thrust && Skin(game, h, blend) is { } skin)

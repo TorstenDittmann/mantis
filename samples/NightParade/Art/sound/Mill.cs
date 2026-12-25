@@ -81,6 +81,10 @@ static class Mill
         book.Takes("chime", 6, (k, d) => Dsp.New(2.2).Mix(Plum(tones[k]), 0, 1).Mix(Plum(tones[k] * 1.006), .09 + .05 * (k % 3), .35), -24);
         // What answers lies under the water: no stroke, only the hum, which comes and goes with the swell.
         book.Takes("sea_bell", 2, (k, d) => Dsp.New(9.6).Mix(Bronze(.70 - .035 * k, 9.4).High(40).Low(620).Low(900).Shape(s => .72 + .28 * Sin(2 * PI * .43 * s + k)).Fade(.28, 4.5).Even(), 0, 1).Mix(Bronze(.70 - .035 * k, 8).High(300).Low(800).Fade(.5, 5).Even(), .55, .25), -17);
+        // The gong of an army, hung on a rope: a soft hammer, the low hum at once, and the shimmer of a thin disc that swells after the stroke. Two hands' breadths of mud have not harmed it.
+        book.Takes("marsh_gong", 2, (k, d) => Dsp.New(8.6).Mix(Bronze(.92 + .02 * k, 8).High(70).Low(3400).Shape(s => .55 + .45 * Exp(-1.1 * s)).Fade(.004, 3.6).Even(), 0, 1).Mix(Bronze(1.37 + .03 * k, 5.2).High(500).Low(5200).Shape(s => (1 - Exp(-9 * s)) * Exp(-.7 * s)).Fade(.02, 2.4).Even(), .01, .42).Mix(T(134915, 2.24, .3).Speed(.42).Low(420).Fade(.002, .3).Even(), 0, .5).Fade(.002, 1.5), -14);
+        // The same bronze with a foot on it, under mud and water.
+        book.Takes("marsh_dull", 3, (k, d) => Dsp.New(1.5).Mix(Bronze(1.1 + .07 * k, 1.4).High(90).Low(700).Shape(s => Exp(-4.2 * s)).Fade(.004, .5).Even(), 0, 1).Mix(T(134915, 2.24, .3).Speed(.55).Low(700).Fade(.002, .2).Even(), 0, .5), -21);
         // Somebody knocks with one knuckle on a door that is as high as a knee.
         book.Takes("little_knock", 1, (k, d) => T(134915, .05, .78).Speed(1.75).High(380).Low(6000).Fade(.002, .06).Even(), -22);
         // Straw as thick as a man, bound with rope, turns by a hand's breadth.
