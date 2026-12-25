@@ -7,7 +7,7 @@ namespace MantisProject.Homes;
 /// <summary>What is under the roof of the miller. The family sleeps round the hearth since the thing in the pond has bowed to the girl.</summary>
 internal static partial class Farmhouse
 {
-    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Shell(shell, fine); Rafters(shell, inside); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 48 };
+    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Shell(shell, fine); Rafters(shell, inside); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 12 };
 
     /// <summary>The middle of the hearth, on the floor boards, and half its width.</summary>
     public static readonly Vector3 Fire = new(.95f, Raised, .25f);

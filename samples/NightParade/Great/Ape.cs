@@ -5,7 +5,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Great;
 
 internal enum Part { Head, Chest, Belly, ArmL, ForeL, ArmR, ForeR, ThighL, ShinL, ThighR, ShinR }
-internal enum Mood { Gone, Prowl, Stalk, Approach, Attack, Hold, Reel, Fall, Laugh, Evade, Harried, Stuck, Flee, Rest, Climb, Perch, Kneel, Dead }
+internal enum Mood { Gone, Prowl, Stalk, Approach, Attack, Hold, Reel, Fall, Laugh, Evade, Harried, Stuck, Flee, Rest, Climb, Perch, Kneel, Dead, Washes }
 
 /// <summary>
 /// A blow. The hands draw back to Up, pass Over and come to End, in metres right of, above and ahead of the feet, for the
@@ -94,9 +94,9 @@ internal sealed partial class Ape : Foe
     }
 
     private Hunter Hunter => _game.Hunter;
-    public override bool Hostile => Mood is not (Mood.Gone or Mood.Dead or Mood.Kneel or Mood.Rest or Mood.Prowl);
-    /// <summary>Who has fallen more than twice meets a beast that has fought as long as he has.</summary>
-    public override float Force => (Fury > 0 ? 1.6f : Rage ? 1.25f : 1) * MathF.Max(.55f, 1 - .12f * MathF.Max(0, _game.Falls - 2));
+    public override bool Hostile => Mood is not (Mood.Gone or Mood.Dead or Mood.Kneel or Mood.Rest or Mood.Prowl or Mood.Washes);
+    /// <summary>Who has fallen twice meets a beast that has fought as long as he has.</summary>
+    public override float Force => (Fury > 0 ? 1.6f : Rage ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;
@@ -116,6 +116,8 @@ internal sealed partial class Ape : Foe
         if (Rage) t *= .84f;
         if (Fury > 0) t *= .8f;
         if (b.Right && Maimed(true) || b.Left && Maimed(false)) t += 9;
+        // Who has fallen twice sees every blow coming a little earlier. Nobody says so.
+        if (_game.Falls >= 2) t *= 1 + .10f * Math.Min(3, _game.Falls - 1);
         return (int)MathF.Max(15, t);
     }
 
@@ -196,7 +198,7 @@ internal sealed partial class Ape : Foe
         if (Mood is not (Mood.Gone or Mood.Prowl or Mood.Hold or Mood.Climb or Mood.Perch or Mood.Dead) && Lift < .5f && Far(Hunter.Feet, Feet) is var near && near < .95f)
             Hunter.Shove(Scale(near > .01f ? Scale(Flat(Hunter.Feet - Feet), 1 / near) : Ahead, .95f - near));
         Pose(.2f);
-        Motion.Tick(this, Hunter.Eyes);
+        Motion.Tick(this, Mood == Mood.Washes ? Hand(true) : Hunter.Eyes);
     }
 
     private void Face(Vector3 toward, float most) => Ahead = Turn(Ahead, toward, most);
@@ -400,7 +402,7 @@ internal sealed partial class Ape : Foe
             // One bound into the middle of your fire, and from there up. What burned lies where its foot sent it.
             float leg = MathF.Min(1, (Ticks - 16) / MathF.Max(14, 3.2f * Far(_leapFrom, goal))); Feet = Ground.On(Mix(_leapFrom, goal, leg)); Lift = 4 * 1.1f * leg * (1 - leg); Face(Unit(Flat(goal - _leapFrom)), .2f);
             if (leg < 1) return;
-            _through = false; Douse(_perch - goal); _game.Quake(Feet, .6f); _leapFrom = Feet; Ticks = 12; return;
+            _through = false; Douse(_perch - goal); _game.Quake(Feet, .6f); _leapFrom = Feet; Ticks = 4; return;
         }
         float s = MathF.Min(1, (Ticks - 16) / MathF.Max(38, 2.4f * Far(_leapFrom, _perch)));
         var at = Mix(_leapFrom, _perch, s);
@@ -632,6 +634,10 @@ internal sealed partial class Ape : Foe
             case Mood.Kneel or Mood.Dead when Ticks < 16: (crouch, lean, chin, twist) = (.35f, -.15f, .8f, .3f * _hurtSide); (right, left) = (new(.85f, .8f, .1f), new(-.85f, .9f, .1f)); quick = .14f; break;
             case Mood.Kneel: (crouch, lean, chin) = (1.4f, 1.05f, -.3f + breath * 2); (right, left) = (new(.5f, .05f, .9f), new(-.5f, .05f, .9f)); quick = .09f; break;
             case Mood.Dead: (crouch, lean, chin, sway) = (1.78f, 1.75f, -.75f, .05f); (right, left) = (new(.75f, .06f, 1.5f), new(-.85f, .06f, .75f)); quick = Ticks < 34 ? .08f : .13f; break;
+            case Mood.Washes:
+                // It squats at the water. The right hand goes down, fills, and lays it on the wound at the breast. Then it holds still, because it is cold.
+                float w = Ticks % 170, dips = Easing.Smooth((w - 8) / 24) * (1 - Easing.Smooth((w - 44) / 30)), holds = Easing.Smooth((w - 46) / 30) * (1 - Easing.Smooth((w - 132) / 30)), rubs = holds * Wave(Ticks, 16);
+                (crouch, lean, chin, twist) = (1.24f + .12f * dips, .66f + .55f * dips, -.32f - .22f * holds - .15f * dips, -.22f * dips + .12f * holds); right = Vector3.Lerp(new(.46f, .42f, .82f), new(.24f, -.28f, 1.28f), dips); right = Vector3.Lerp(right, new(-.22f + .05f * rubs, 1.02f + .07f * rubs, .46f), holds); left = new(-.60f, .06f, .72f); quick = .16f; break;
             case Mood.Laugh:
                 // It slaps its belly and rocks.
                 float ha = Wave(Ticks, 10), rock = Wave(Ticks, 46);

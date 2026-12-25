@@ -102,7 +102,9 @@ internal sealed class Smith
     /// <summary>A bent tube through points.</summary>
     public Smith Pipe(Metal metal, ReadOnlySpan<Vector3> way, float radius, int sides = 8, float worn = .1f, float tone = 0, bool closed = false) => Add(metal, Solid.Tube(Curve.Through(way, closed), radius, sides: sides), Matrix4x4.Identity, worn, tone);
     // The same name stands on both sides of four planes, and to cut one takes a twentieth of a second.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, float, float), Mesh> Cut = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, float, float), Mesh> Cut = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<(string, float, float), Mesh>());
+    /// <summary>Everything that has letters is made. To keep them costs a page more than to cut them again.</summary>
+    public static void Forget() => Cut.Clear();
     /// <summary>Letters of paint: only their front, because an old typeface has a rough edge with hundreds of corners.</summary>
     public Smith Letters(Metal metal, string text, Font font, float size, float depth, Matrix4x4 at, float worn = .1f, float tone = 0)
     {

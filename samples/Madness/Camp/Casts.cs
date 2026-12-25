@@ -18,8 +18,9 @@ internal static class Casts
     /// <param name="where">The group and the folder in which it is kept, as the "carry" of a recipe says it.</param>
     public static Mesh Of(string name, Func<Mesh> shape, string where = "c03/casts")
     {
-        if (Folder != null) { var made = shape(); Directory.CreateDirectory(Folder); using (var file = File.Create(System.IO.Path.Combine(Folder, name + ".cast"))) Write(file, made); Made.Add($"{name}: {made.Indices.Length / 3} triangles, {new FileInfo(System.IO.Path.Combine(Folder, name + ".cast")).Length / 1024} KB"); return made; }
-        using var kept = Stock.Open(where[..where.IndexOf('/')], $"{where[(where.IndexOf('/') + 1)..]}/{name}.cast"); return kept == null ? shape() : Read(kept);
+        // The names on the planes are seen in seven chapters, and only some of those have the camp in memory. They lie by themselves and are always there.
+        bool letters = name.StartsWith("letters-", StringComparison.Ordinal); if (Folder is { } folder) { if (letters) folder = System.IO.Path.Combine(folder, "../../flight/letters"); var made = shape(); Directory.CreateDirectory(folder); using (var file = File.Create(System.IO.Path.Combine(folder, name + ".cast"))) Write(file, made); Made.Add($"{name}: {made.Indices.Length / 3} triangles, {new FileInfo(System.IO.Path.Combine(folder, name + ".cast")).Length / 1024} KB"); return made; }
+        using var kept = letters ? Stock.Open("", $"letters/{name}.cast") : Stock.Open(where[..where.IndexOf('/')], $"{where[(where.IndexOf('/') + 1)..]}/{name}.cast"); return kept == null ? shape() : Read(kept);
     }
 
     // Places in 16 bits of the box around them, each as the step from the one before it, and the other numbers alike.

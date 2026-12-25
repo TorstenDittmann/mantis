@@ -24,7 +24,7 @@ public partial class GpuHost
 
     // An old prepared surface switches its levels at once.
     private static bool CanDissolve(Mesh mesh) => mesh.Shading is not { Shader: var shader } ||
-        (mesh.Maps != null ? shader.MappedWgsl! : shader.Wgsl).Contains("struct MantisDraw {", StringComparison.Ordinal);
+        (mesh.Maps != null ? shader.MappedTakesDraw : shader.TakesDraw);
 
     /// <summary>Pass the part on, and give the program a clean transform.</summary>
     internal static string DissolveVertex(string code)

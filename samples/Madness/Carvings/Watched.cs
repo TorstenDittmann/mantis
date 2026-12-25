@@ -9,7 +9,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Watched
 {
-    private const string Touch = "fresh-stone"; private int _chips, _wait = 130, _white, _gone; private bool _seen;
+    private const string Touch = "fresh-stone"; private int _chips, _wait = 130, _white, _gone; private bool _seen, _said;
     /// <summary>How long the player has looked at the panel that is not finished, in ticks.</summary>
     public int Looked { get; private set; }
     /// <summary>The tick of the last hand on the stone, or 0.</summary>
@@ -25,7 +25,11 @@ internal sealed class Watched
         if (away is > -9 and < 9 && world.Level.Handle(Touch) == null) world.Level.Add(new(Touch, last, "Touch the stone", w => { (_white, Rubbed) = (40, w.Tick); w.Say("rub", Last, Vector3.UnitX, .8f, "hero"); }) { Hold = .5f, Reach = 1.9f, Grip = "wipe" });
         // What he brushes off falls on his mitten, and does not melt.
         if (_white > 0) { _white--; var side = hero.Limbs.Right; side.Frost += MathF.Max(0, .76f - side.Frost) * .10f; } else if (Rubbed > 0) hero.Limbs.Right.Frost = MathF.Max(.50f, hero.Limbs.Right.Frost);
-        var to = last - hero.Eye; float far = Length(to); if (far < 3.6f && Vector3.Dot(hero.Forward, to) > far * .86f) Looked++;
+        var to = last - hero.Eye; float far = Length(to); if (far < 3.6f && Vector3.Dot(hero.Forward, to) > far * .86f)
+        {
+            // Whoever stands there for more than four seconds hears it said, once, and never into the silence.
+            Looked++; if (!_said && Looked > 240 && !harken.Listens && world.Talk.Now == null) { _said = true; world.Speak(Lines12.Unfinished); }
+        }
         if (_gone > 900 || world.Find<Person>("danforth") is not { } man) return; float his = man.Feet.Z - last.Z;
         if (_gone > 0) { if (++_gone > 900 || _gone > 90 && (man.Arrived && hero.Flat(man.Feet) < 5 || hero.Feet.Z < man.Feet.Z - 1)) { _gone = 901; man.Follow(() => world.Hero.Feet, 2.4f); } return; }
         if (!_seen && his < 2.6f && away < 9 && world.Talk.Now == null) (_seen, _wait) = (true, 100);

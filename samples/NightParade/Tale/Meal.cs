@@ -27,7 +27,7 @@ internal sealed class Meal
     private const float High = .47f;
     private static Vector3 Out => Unit(Flat(Momiji.On(13, 0) - Momiji.On(13, -2)));
     private static Vector3 Seat => Momiji.On(12.95f, -2.74f);
-    private static Vector3 Hers => Momiji.On(13.90f, -3.66f, High);
+    private static Vector3 Hers => Momiji.On(13.90f, -3.66f, High + .022f);
     private static Vector3 Tray => Momiji.On(13.38f, -3.55f, High);
     private static Vector3 Step => Momiji.On(13.62f, -2.45f);
     /// <summary>Where the cup lies that she had in her hand.</summary>
@@ -51,7 +51,7 @@ internal sealed class Meal
             case Does.Brings: she.Goal = she.Goal is { } g && g == Step || Far(she.Feet, Before) < .5f ? Step : Before; if (Far(she.Feet, Step) < .4f || Ticks > 600) { she.Goal = null; _from = she.Feet; To(Does.Sets); } break;
             case Does.Sets:
                 // She turns to the floor, bends deep, and puts it down beside you. The cloth is not tied as well as it is in the evening.
-                she.Look = Tray; she.Bow = .62f * Easing.Smooth(Math.Clamp(Math.Min(Ticks - 18, 128 - Ticks) / 34f, 0, 1)); if (Ticks == 58) { she.Holds = false; w.Cue("cup", Tray, .8f); } if (Ticks == 66) w.Cue("cloth", she.Feet + new Vector3(0, 1.2f, 0), .5f);
+                she.Look = Tray; she.Bow = .62f * Easing.Smooth(Math.Clamp(Math.Min(Ticks - 18, 128 - Ticks) / 34f, 0, 1)); if (Ticks == 58) { she.Holds = false; w.Cue("tray", Tray, .9f); } if (Ticks == 66) w.Cue("cloth", she.Feet + new Vector3(0, 1.2f, 0), .5f);
                 if (Ticks > 140) { _from = she.Feet; To(Does.Rests); w.Cue("cloth", Hers, .4f); } break;
             case Does.Rests:
                 if (Ticks <= 60) { float t = Easing.Smooth(Ticks / 60f); she.Feet = Vector3.Lerp(_from, Hers, t) + new Vector3(0, .16f * Sin(t * PI), 0); she.Sits = Ticks > 24; }
@@ -72,7 +72,7 @@ internal sealed class Meal
     public void End() { if (Now == Does.Rests) (Now, Ticks) = (Does.Takes, 0); }
     public bool Over => Now is Does.Stands or Does.Gone;
     /// <summary>The cup that she had in her hand.</summary>
-    public void Break(ProjectGame w) { Broke = 0; var at = Fell; w.Cue("cup-break", at); w.Cue("cup", at, 1.6f); w.Cue("cup", at + new Vector3(.2f, 0, 0), 1.0f); }
+    public void Break(ProjectGame w) { Broke = 0; var at = Fell; w.Hush(); w.Cue("cup-break", at); }
 
     public IEnumerable<Handle> Handles(ProjectGame w)
     {
@@ -105,12 +105,19 @@ internal sealed class Meal
     // A little heap on a dish as large as a coin, as it stands beside a door.
     Salt_ = new("tea-salt", (m, _, _) => { m.Turned(Looks.Black, default, [new(0, .002f), new(.018f, 0), new(.034f, .008f), new(.035f, .011f), new(.020f, .005f), new(0, .004f)], null, 28); m.Sheet(Looks.Cake, (u, v) => { float t = u * Tau, r = .023f * v; return new(Cos(t) * r, .005f + .046f * (1 - v) * (1 - .15f * Sin(v * PI)) + .0009f * Maker.Wave(Cos(t) * r * 900, Sin(t) * r * 900, 771), Sin(t) * r); }, 40, 20, Vector3.UnitY, (u, v) => new(u * .1f, v * .04f), (u, v) => new(1.35f, 1.35f, 1.4f, 1)); }, .2f),
     Shards_ = new("tea-shards", (m, _, _) => { for (int i = 0; i < 11; i++) { float turn = i * 2.4f, r = .02f + .013f * i * Maker.Dice(i, 772), wide = .35f + .5f * Maker.Dice(i, 773), high = .024f + .036f * Maker.Dice(i, 774); var was = m.At; m.At = Matrix4x4.CreateRotationZ(1.2f + .5f * Maker.Dice(i, 775)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Cos(turn) * r, .012f, Sin(turn) * r) * was; foreach (float o in (float[])[0, .003f]) m.Sheet(Looks.Bowl, (u, v) => { float t = (u - .5f) * wide * 2; return new Vector3(Sin(t) * (.033f - o), (v - .5f) * high * (1 + .5f * Sin(u * 7 + i)), Cos(t) * (.033f - o) - .033f); }, 8, 4, o == 0 ? Vector3.UnitZ : -Vector3.UnitZ, (u, v) => new(u * .05f, v * .04f)); m.At = was; } m.Sheet(Looks.Floor, (u, v) => { float t = u * Tau, r = v * (.085f + .022f * Sin(t * 3) + .012f * Sin(t * 5 + 1)); return new(Cos(t) * r, .0016f - .0022f * v * v, Sin(t) * r); }, 40, 6, Vector3.UnitY, (u, v) => new(u * .3f, v * .1f), (u, v) => new(.30f, .24f, .20f, 1)); }, .4f);
+    private static readonly House Eel_ = new("tea-eel", (m, _, _) =>
+    {
+        // Split, on two skewers, and dark from the coals.
+        m.Turned(Looks.Black, default, [new(0, .002f), new(.030f, 0), new(.046f, .007f), new(.048f, .010f), new(.028f, .005f), new(0, .004f)], null, 28);
+        for (int i = 0; i < 3; i++) { float x = (i - 1) * .023f; m.Sheet(Looks.Clay, (u, v) => new(x + (v - .5f) * .020f, .012f + .0045f * Sin(v * PI) + .0012f * Sin(u * 40 + i), (u - .5f) * .058f), 30, 8, Vector3.UnitY, (u, v) => new(u * .06f, v * .02f), (u, v) => new(new Vector3(.62f, .27f, .09f) * (.55f + .6f * Maker.Wave(u * 9, v * 5 + i * 7, 797)), 1)); }
+        foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Bamboo, [new(-.052f, .0135f, s * .014f), new(.050f, .0135f, s * .014f)], _ => .0014f, new(.9f, .8f, .6f), 6, null, 0, true);
+    }, .2f);
     private static readonly House[] Rice_ = [.. Enumerable.Range(0, Bowls + 1).Select(i => new House("tea-rice" + i, (m, _, _) => Rice(m, i), .2f))];
     private static readonly Lazy<Mesh[]>[] Near = [.. Enumerable.Range(0, Bowls + 1).Select(i => new Lazy<Mesh[]>(() => { var m = new Maker(); Rice(m, i); return m.Done(); }))];
     private static readonly Lazy<Mesh[]> Stick = new(() => { var m = new Maker(); m.Tube(Looks.Hinoki, [new(0, -.085f, 0), new(0, .04f, 0), new(0, .175f, 0)], t => .0036f - .0018f * t, new(.50f, .20f, .15f), 8, null, 0, true); return m.Done(); }), Lump = new(() => { var m = new Maker(); Grains(m, .010f, .004f, .009f, 40, 9); return m.Done(); });
     private static void Rice(Maker m, int gone)
     {
-        Things.Bowl(m, Looks.Bowl, .060f, .058f); if (gone >= Bowls) { Grains(m, .026f, .012f, .002f, 9, 3); return; } float level = gone switch { 0 => .046f, 1 => .036f, _ => .024f }, r = gone switch { 0 => .056f, 1 => .050f, _ => .042f }, heap = gone == 0 ? .030f : .008f;
+        Things.Bowl(m, Looks.Jar, .060f, .058f); if (gone >= Bowls) { Grains(m, .026f, .012f, .002f, 9, 3); return; } float level = gone switch { 0 => .046f, 1 => .036f, _ => .024f }, r = gone switch { 0 => .056f, 1 => .050f, _ => .042f }, heap = gone == 0 ? .030f : .008f;
         m.Turned(Looks.Cake, default, [new(0, level + heap * .85f), new(r * .5f, level + heap * .62f), new(r * .85f, level + heap * .15f), new(r, level - .003f)], new(1.0f, .97f, .90f), 28); Grains(m, r, level, heap, 620, gone);
     }
     // Grain by grain, for one looks at it from very near.
@@ -131,7 +138,7 @@ internal sealed class Meal
         if (Now is Does.Stands or Does.Goes or Does.Within or Does.Gone || !canvas.Sees(Tray, 6, 40)) return;
         var at = On(default, Tray); if (she.Holds) { if (!Folk.People.Has("otama")) return; at = Matrix4x4.CreateTranslation(0, -.004f, .055f) * Folk.People.Held("otama"); }
         Tray_.Draw(canvas, at); var up = new Vector3(0, Board, 0); void Put(House what, Vector3 on) => what.Draw(canvas, Matrix4x4.CreateTranslation(on + up) * at);
-        Put(Cup_, AtCup); if (!InHand(canvas.Blend)) Put(Rice_[Math.Min(Bites, Bowls)], AtRice); if (Salt > 0) { var salt = AtSalt - up + new Vector3(0, -.001f, 0); if (she.Holds || Now != Does.Rests) salt = new(-.12f, 0, -.09f); Put(Salt_, salt); }
+        Put(Cup_, AtCup); if (w.Fact("trap.eel") == "mine") Put(Eel_, new(-.130f, 0, -.085f)); if (!InHand(canvas.Blend)) Put(Rice_[Math.Min(Bites, Bowls)], AtRice); if (Salt > 0) { var salt = AtSalt - up + new Vector3(0, -.001f, 0); if (she.Holds || Now != Does.Rests) salt = new(-.12f, 0, -.09f); Put(Salt_, salt); }
         if (Broke >= 0) Shards_.Draw(canvas, On(default, Fell));
     }
 

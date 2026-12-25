@@ -46,7 +46,7 @@ internal static class Knitted
             }
         }
     }
-    private static Mesh Sewn(List<Vertex> v, List<uint> ids) => new([.. v], [.. ids]) { Shading = Wool() };
+    private static Mesh Sewn(List<Vertex> v, List<uint> ids) => new Mesh([.. v], [.. ids]) { Shading = Wool() }.Drawn();
 
     /// <summary>As the dog wears it, built around her as she stands: twice around the neck, and both ends hang down before the chest.</summary>
     private static Mesh Worn()
