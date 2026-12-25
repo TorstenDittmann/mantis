@@ -31,7 +31,7 @@ internal static class Treasure
         return Solid.Sculpted(slab, 180, parts: 1).Mesh;
     }, null);
     private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new(mesh.Vertices, mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
-    public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near });
+    public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) { if (near || scene.Lighting is not { } light || Vector3.Distance(at.Translation, new(light.EyeTime.X, light.EyeTime.Y, light.EyeTime.Z)) < 200) scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near }); }
 }
 
 /// <summary>The roof comes down from behind. It waits at the last row of pillars for as long as the roof is sound, and a player who has broken the wrong ones has less time.</summary>
