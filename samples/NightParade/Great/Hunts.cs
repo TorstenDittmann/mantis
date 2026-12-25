@@ -5,10 +5,16 @@ using static MantisProject.Exact;
 namespace MantisProject.Great;
 
 /// <summary>Something that it threw to where it is not: the hat of a bearer, or a stone.</summary>
-internal readonly record struct Decoy(long Tick, Vector3 From, Vector3 To, bool Hat)
+internal readonly record struct Decoy(long Tick, Vector3 From, Vector3 Past, Vector3 To, bool Hat)
 {
-    public const int Flies = 54;
-    public Vector3 At(float t) { float s = Math.Clamp(t / Flies, 0, 1); return Mix(From, To, s) + new Vector3(0, 4 * 2.6f * s * (1 - s), 0); }
+    /// <summary>How long it is in the air. A hat sails, a stone falls.</summary>
+    public int Flies => Hat ? 84 : 54;
+    public Vector3 At(float t)
+    {
+        float s = Math.Clamp(t / Flies, 0, 1); if (!Hat) return Mix(From, To, s) + new Vector3(0, 4 * 2.6f * s * (1 - s), 0);
+        // It swings once through the edge of your light, and lands behind you.
+        var mid = Scale(Past, 2) - Scale(From + To, .5f); return Mix(Mix(From, mid, s), Mix(mid, To, s), s);
+    }
 }
 
 /// <summary>
@@ -37,21 +43,22 @@ internal sealed partial class Ape
     private float _patience;
     private int _event, _stare, _quiet, _ground2, _comes, _runs;
     /// <summary>It leans out from behind its trunk. Only then can anybody find it.</summary>
-    public bool Peers => Hunts && Mood == Mood.Perch && (Curious || _comes > 0 || Ticks > _event + (_trick == Trick.Lures ? Decoy.Flies + 30 : -40));
+    public bool Peers => Hunts && Mood == Mood.Perch && (Curious || _comes > 0 || Ticks > _event + (_trick == Trick.Lures ? Flown + 30 : -40));
     /// <summary>Not a leaf moves, and the wood holds its breath. It has understood what your light is.</summary>
     public bool Hushed => Hunts && !Landed && _hush > 0;
-    private int _hush; private bool _snuffed;
+    private int _hush; private bool _snuffed, _off; private Vector3 _home;
+    private int Flown => Decoys.Count > 0 ? Decoys[^1].Flies : 54;
 
     /// <summary>It begins up there, and one hears it for the first time.</summary>
     public void Hunt(bool again)
     {
-        Calm(); (Hunts, Landed, Curious, Bled, Found, _stare, _quiet, _comes, _patience, _ground2, _runs) = (true, false, false, false, 0, 0, 0, 0, again ? 5 : 0, 0, 0); Decoys.Clear(); (_hush, _snuffed) = (0, again);
+        Calm(); (Hunts, Landed, Curious, Bled, Found, _stare, _quiet, _comes, _patience, _ground2, _runs) = (true, false, false, false, 0, 0, 0, 0, again ? 5 : 0, 0, 0); Decoys.Clear(); (_hush, _snuffed, _off) = (0, again, false);
         var seat = Tree(Hunter.Feet - Scale(Hunter.Ahead, 4), 7, 17, 5.4f); _tree = _next; Place(seat, Hunter.Feet - seat, Mood.Perch); Lift = seat.Y - Feet.Y; Pose(1); Array.Copy(Body, Before, Bones);
         _game.Cue("trunk", Head, 1.4f); _moves = 0;
     }
 
     /// <summary>It lets itself fall out of its tree because you were cleverer, and climbs again when it can.</summary>
-    public void Falls(int ticks) { (Hunts, Landed, Curious, Bled, Found, _stare, _quiet, _comes, _patience, _ground2, _runs) = (true, false, false, false, 0, 0, 0, 0, 3, 0, 0); Decoys.Clear(); (_hush, _snuffed) = (0, true); _moves = 1; Go(Mood.Fall); Down(ticks); }
+    public void Falls(int ticks) { (Hunts, Landed, Curious, Bled, Found, _stare, _quiet, _comes, _patience, _ground2, _runs) = (true, false, false, false, 0, 0, 0, 0, 3, 0, 0); Decoys.Clear(); (_hush, _snuffed, _off) = (0, true, false); _moves = 1; Go(Mood.Fall); Down(ticks); }
 
     private bool Holds => Hunter.Lamp is { Lit: true, Where: LampAt.Hand };
 
@@ -72,6 +79,8 @@ internal sealed partial class Ape
     private void Sounds(string cue, Vector3 at, float loud) { _game.Cue(cue, at, loud); Noise = (_game.Tick, at); }
 
     /// <summary>The trunk on which it sits, and the one to which it flies.</summary>
+    /// <summary>The tree in which it sits, and how thick that is where a dog can reach.</summary>
+    internal (Vector3 Foot, float Radius) Sits => (_tree.Foot, Bole(_tree, _tree.Foot.Y + 1));
     private Pillar _tree, _next; private const float Off = .62f;
     /// <summary>How thick a trunk is up there.</summary>
     private static float Bole(in Pillar p, float y) => p.Radius * Math.Clamp(1 - .75f * (y - p.Foot.Y) / p.Height, .3f, .85f);
@@ -96,7 +105,7 @@ internal sealed partial class Ape
     /// <summary>On to another tree.</summary>
     private void Flit(bool close = false)
     {
-        var from = Feet + new Vector3(0, Lift, 0); Curious = close; (_leapFrom, _perch) = (from, close ? Tree(Hunter.Feet, 3.2f, 7.5f, 1.5f) : Tree(Hunter.Feet, 8, 17, 4.9f));
+        var from = Feet + new Vector3(0, Lift, 0); Curious = close; (_leapFrom, _perch) = (from, close ? Tree(Hunter.Feet, 3.2f, 7.5f, 1.5f) : _off ? Tree(Feet + Scale(Unit(Flat(_home - Feet)), 9), 0, 8, 6.2f) : Tree(Hunter.Feet, 8, 17, 4.9f));
         _stare = 0; if (_hush == 0) { Shed = (_game.Tick, from); Sounds("leaves", from, close ? .4f : .8f); } Go(Mood.Climb);
     }
 
@@ -106,6 +115,7 @@ internal sealed partial class Ape
     /// <summary>One tick on its tree.</summary>
     private void Haunt(Vector3 toward, float far)
     {
+        if (Ticks == 1 && _off) { if (_runs-- > 0) Flit(); else Go(Mood.Gone); return; }
         if (Ticks == 1) _tree = _next; Round(); Face(toward, .08f); var lamp = Hunter.Lamp;
         if (Ticks == 1)
         {
@@ -140,7 +150,7 @@ internal sealed partial class Ape
         {
             if (Ticks == _event) Lure();
             // It looks whether you have looked away.
-            if (Ticks > _event + Decoy.Flies + 45 && Ticks < _event + Decoy.Flies + 130 && _patience >= 8 && Dot(Unit(Flat(way)), Hunter.Ahead) < .1f) { Comes(); return; }
+            if (Ticks > _event + Flown + 45 && Ticks < _event + Flown + 130 && _patience >= 8 && Dot(Unit(Flat(way)), Hunter.Ahead) < .1f) { Comes(); return; }
         }
         else if (_trick == Trick.Throws)
         {
@@ -164,14 +174,15 @@ internal sealed partial class Ape
     private void Lure()
     {
         var out_ = Unit(Flat(Hunter.Feet - Feet)); float turn = (_random.Chance(.5f) ? 1 : -1) * _random.Range(.2f, 1.1f); out_ = Turn(out_, Unit(out_ + Scale(Right(out_), turn)), 1.2f);
-        var to = Ground.On(Hunter.Feet + Scale(out_, _random.Range(7, 11))); Decoys.Add(new(_game.Tick, Hand(true), to, !Decoys.Any(d => d.Hat))); if (Decoys.Count > 4) Decoys.RemoveAt(0);
+        var to = Ground.On(Hunter.Feet + Scale(out_, _random.Range(7, 11))); bool hat = !Decoys.Any(d => d.Hat); var by = Right(Hunter.Ahead); if (Dot(by, Feet - Hunter.Feet) < 0) by = Scale(by, -1);
+        Decoys.Add(new(_game.Tick, Hand(true), Hunter.Eyes + Scale(Hunter.Sight, 2.6f) + Scale(by, -.55f) + new Vector3(0, .15f, 0), to, hat)); if (hat) _game.Cue("swing", Hunter.Eyes + Scale(Hunter.Ahead, 2), .5f); if (Decoys.Count > 4) Decoys.RemoveAt(0);
     }
 
     /// <summary>What goes on whether it sits, flies or fights.</summary>
     private void Hunted()
     {
         if (_hush > 0) _hush--; Snuff();
-        foreach (var d in Decoys) if (_game.Tick - d.Tick == Decoy.Flies) { Sounds("leaves", d.To + new Vector3(0, 2.5f, 0), 1); _game.Cue(d.Hat ? "twig" : "stone", d.To, .9f); }
+        foreach (var d in Decoys) if (_game.Tick - d.Tick == d.Flies) { Sounds("leaves", d.To + new Vector3(0, 2.5f, 0), 1); _game.Cue(d.Hat ? "twig" : "stone", d.To, .9f); }
         if (!Landed)
         {
             if (Mood is Mood.Stalk && _moves > 0) { if (_ground2 > 0) _ground2--; else Flit(); }
@@ -182,7 +193,10 @@ internal sealed partial class Ape
     }
     private bool _knocked;
     /// <summary>One blow on each side. Then it has had enough of the ground.</summary>
-    internal bool Leaves => Hunts && Landed && Mood is Mood.Stalk or Mood.Approach && (Bled || _ground2 > 260);
+    internal bool Leaves => Hunts && !_off && Landed && Mood is Mood.Stalk or Mood.Approach && (Bled || _ground2 > 260);
+
+    /// <summary>It has had enough, and goes the way it came: up a trunk and from crown to crown towards somewhere.</summary>
+    internal void Away(Vector3 home) { (_off, _home, _runs, Goal) = (true, home, 3, home); Stones.Clear(); Flit(); }
 
     /// <summary>Out of the tree, before your feet.</summary>
     private void Knocked(int ticks)

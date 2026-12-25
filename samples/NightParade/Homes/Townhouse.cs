@@ -51,7 +51,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
             shell.Sheet(Wall, (u, v) => { float q = float.Lerp(-z, z, u); return new(s * (x + .028f), float.Lerp(plate, Under(q) - .02f, v), q); }, 12, 4, new(s, 0, 0), (u, v) => new(u * z * 2, -v), (_, v) => new(Vector3.One * (.8f - .25f * v), 1));
             shell.Timber(Looks.Cedar, new(s * (x + .03f), plate, 0), new(s * (x + .03f), Ridge - .16f, 0), .12f, .05f, Vector3.UnitZ, new(.6f, .55f, .5f), .002f);
         }
-        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); Farmhouse.Boarding(shell, b, 1.62f, Boards); Farmhouse.Fill(shell, b, 1.59f, plate - .1f, Wall == Looks.Lime, false, false); }
+        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); if (Loft && i == Kitchen.Bay) { Kitchen.Back(shell, b, plate, Wall == Looks.Lime, Boards); continue; } Farmhouse.Boarding(shell, b, 1.62f, Boards); Farmhouse.Fill(shell, b, 1.59f, plate - .1f, Wall == Looks.Lime, false, false); }
         for (int i = 0; i < n; i++) Bay(shell, fine, day, night, i);
         shell.Timber(Looks.Smoked, new(-x, First - .10f, z), new(x, First - .10f, z), .17f, .12f, Vector3.UnitY, null, .004f);
         Pent(shell); if (Tall) Upper(shell, day, night); else for (int i = 0; i < n; i++) Farmhouse.Fill(shell, Farmhouse.Front(-x + i * Ken, z), First - .02f, plate - .06f, Wall == Looks.Lime, false, false);
@@ -212,7 +212,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
     public void Shade(Maker m)
     {
         float x = X, z = Z, low = -.1f, y = Plate + .16f + Z * Pitch, run = Z + Over, fall = run * Pitch, open = front.Contains(Opening.Shop) ? z - 1.72f : z - .09f; var up = new Vector3(0, Plate + .1f - low, 0); var all = Looks.Dark;
-        m.Flat(all, new(-x, low, -z), new(x * 2, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
+        if (!Loft) m.Flat(all, new(-x, low, -z), new(x * 2, 0, 0), up, -Vector3.UnitZ); else { m.Flat(all, new(-x, low, -z), new(x + Kitchen.DoorFrom, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(Kitchen.DoorTo, low, -z), new(x - Kitchen.DoorTo, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(Kitchen.DoorFrom, Kitchen.Lintel, -z), new(Kitchen.DoorTo - Kitchen.DoorFrom, 0, 0), up - new Vector3(0, Kitchen.Lintel - low, 0), -Vector3.UnitZ); }
+        m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
             // Through the window of the room the evening sun comes in.
             if (Loft && s < 0) { float sill = Dress.Rise + Homes.Loft.Sill - low, top = Dress.Rise + Homes.Loft.Head; m.Flat(all, new(-x, low, -z), new(0, 0, z * 2), new(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, -z), new(0, 0, z + Homes.Loft.WindowFrom), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, Homes.Loft.WindowTo), new(0, 0, z - Homes.Loft.WindowTo), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, top, Homes.Loft.WindowFrom), new(0, 0, Homes.Loft.WindowTo - Homes.Loft.WindowFrom), new(0, low + up.Y - top, 0), -Vector3.UnitX); }
             else m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); }
@@ -224,7 +225,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
 
     public void Solids(Homestead at, Plan plan)
     {
-        void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float back = front.Contains(Opening.Shop) ? Z - 1.75f : Z; Box(-X - .05f, X + .05f, -Z - .05f, back, -.3f, Loft ? Dress.Rise : Plate);
+        void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float back = front.Contains(Opening.Shop) ? Z - 1.75f : Z; if (Loft) Kitchen.Solids(this, plan); else Box(-X - .05f, X + .05f, -Z - .05f, back, -.3f, Loft ? Dress.Rise : Plate);
         if (back == Z) return; for (int i = 0; i < front.Length; i++) { float a = -X + i * Ken; if (front[i] == Opening.Shop) Box(a, a + Ken, back, Z + .2f, -.3f, Raised); else Box(a, a + Ken, back, Z + .1f, -.3f, Loft && i < 2 ? Dress.Rise : Plate); }
     }
 }
