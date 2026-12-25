@@ -146,6 +146,7 @@ if (args is ["lamp"])
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (Environment.GetEnvironmentVariable("RAIN") == "1") Drill.Rains = true;
+if (Environment.GetEnvironmentVariable("SNOW") == "1") Drill.Snows = true;
 if (args is ["boat"])
 {
     // Hands and arrows in the boat of the coast.
@@ -175,6 +176,20 @@ if (args is ["slide"])
     var dry = Try(false, 0, 1); var wet = Try(true, 0, 1); var dryStands = Try(false, 22, 1); var stood = Try(true, 22, 1); Console.WriteLine($"dry {dry}\nwet {wet}\ndry, stands first {dryStands}\nwet, stands first {stood}");
     Is("out of a run it slides .3 to .7 m further", wet.Went - dry.Went is > .3f and < .7f); Is("and the steel reaches further", wet.Reach - dry.Reach > .15f); Is("the sword does not answer later", wet.Ticks == dry.Ticks); Is("who stands first cuts as on dry ground", MathF.Abs(stood.Went - dryStands.Went) < .02f && MathF.Abs(stood.Reach - dryStands.Reach) < .02f);
     Is("a sidestep goes 15 to 40 % further", wet.Stepped / dry.Stepped is > 1.15f and < 1.4f); Is("no tick is faster than a run", wet.Longest < Hunter.Run / 60 * 1.7f); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["drift"])
+{
+    // Fresh snow is slow, trodden snow is quick, new snow fills it again, and the sword never notices.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest@16"); int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    ProjectGame New(bool snow) { Drill.Snows = snow; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); w.Foes[^1].Feet += new Vector3(0, 50, 0); for (int i = 0; i < 40; i++) w.StepCommand(default); return w; }
+    ProjectGame dry = null!; float Go(ProjectGame w, double y, int ticks = 90) { Drill.Snows = w != dry; var from = w.Hunter.Feet; for (int i = 0; i < ticks; i++) w.StepCommand(new(MoveY: y, Held: PlayerButtons.Sprint)); float went = Exact.Far(from, w.Hunter.Feet); for (int i = 0; i < 40; i++) w.StepCommand(default); return went; }
+    int Cut(ProjectGame w) { for (int i = 0; i < 60; i++) { w.StepCommand(new(Pressed: i == 0 ? PlayerButtons.Fire : 0)); if (w.Hunter.Act == Act.Cut) return i; } return -1; }
+    dry = New(false); var snow = New(true); float dryOn = Go(dry, 1), dryBack = Go(dry, -1), on = Go(snow, 1), back = Go(snow, -1); Console.WriteLine($"dry {dryOn:F2} on {dryBack:F2} back, snow {on:F2} on {back:F2} back");
+    Is("fresh snow takes 15 to 30 % of a run", on / dryOn is > .70f and < .85f); Is("the own trail is quicker", back / dryBack > on / dryOn + .08f); var start = dry.Hunter.Feet; for (int k = 0; k < 4; k++) { snow.Hunter.Feet = start; Go(snow, 1); }
+    dry.Hunter.Feet = snow.Hunter.Feet = start; float often = Go(snow, 1) / Go(dry, 1); snow.Hunter.Feet = start; for (int i = 0; i < 20; i++) snow.StepCommand(default); Console.WriteLine($"after some times {often:P0}"); Is("after some times it is almost dry ground", often > .93f); int cut = Cut(New(false)); Is("the cut comes at the same tick", cut >= 0 && cut == Cut(New(true)));
+    var at = snow.Hunter.Feet; float then = snow.Hunter.Snow.Deep(snow, at); for (int i = 0; i < 60 * 310; i++) snow.StepCommand(default); float now = snow.Hunter.Snow.Deep(snow, at); Console.WriteLine($"deep {then:F2}, five minutes later {now:F2}"); Is("new snow fills it", now > .9f && then < .5f);
+    var foes = New(true); var place = foes.Hunter.Feet + new Vector3(6, 0, 0); float before = foes.Hunter.Snow.Deep(foes, place); for (int i = 0; i < 6; i++) { foes.Foes[^1].Feet = place + new Vector3((i % 2) * .8f, 0, 0); foes.StepCommand(default); } Is("a beast treads it down too", before > .9f && foes.Hunter.Snow.Deep(foes, place) < .5f);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["bow"])
 {
