@@ -43,6 +43,13 @@ static class Coast
         book.Takes("coast_clap_child", 8, (k, d) => House(d, Hands(d, k + 13, 1.38, 5600, .002)), -25);
         // Old Tome, outside: dry skin, no strength, and no wall that helps.
         book.Takes("coast_clap_old", 8, (k, d) => Dsp.New(.5).Mix(Hands(d, (k * 3 + 1) % 24, .76, 2700, .006), .002).Mix(Hands(d, (k * 3 + 1) % 24, .76, 1100, .01), .19, .03), -23);
+        // The shell that tells the boats that they may go. One real shell, blown on a roof in the morning: it begins too low and finds its note, and the bay gives it back from two shores, the far one with less in it.
+        double[] Bay(Dice d, double[] x, double room, double answer) => Dsp.New(room).Mix(x, .01).Walls(d, answer, .40, .74, 16, 1100).Walls(d, answer * .5, 1.05, 1.60, 16, 650).Fade(.01, .8);
+        (int Tape, double At, double Long, double Speed)[] calls = [(78974, .36, 5.95, .78), (64830, 1.15, 6.4, .66), (78974, .36, 5.95, .74)];
+        book.Takes("coast_conch", 3, (k, d) => Bay(d, Tapes.Mono(calls[k].Tape, calls[k].At, calls[k].Long).Speed(calls[k].Speed).High(120).Low(5200).Bell(500, 1, 3).Even().Fade(.03, .12), 11.6, .16), -15);
+        // The first breath after nine years: the lips slip, and the note breaks before it is one.
+        int[] tries = [570667, 570666, 570663];
+        book.Takes("coast_conch_try", 3, (k, d) => Bay(d, Tapes.Mono(tries[k], 0, k == 1 ? .5 : .34).Speed(k == 1 ? .66 : .62).High(120).Low(3600).Even().Fade(.02, .14), 2.6, .15), -21);
         // The drum of the shrine, with an old skin.
         book.Takes("coast_drum", 5, (k, d) => Rows(1.8, (((double[])drum[(k * 2 + 1) % drum.Length].Clone()).Strike(.12).Speed(d.Between(.76, .80)).High(45).Low(1500).Shape(t => Exp(-3.6 * t)).Even(), 1, 0), (((double[])knock[(k + 5) % knock.Length].Clone()).Speed(.8).Low(2400).Shape(t => Exp(-22 * t)).Even(), .22, 0)), -17);
         // An old man hums the song of the rowers, alone, over a net. One man hummed seven notes; each keeps its own beginning and its own tremble, and is only moved a little to where the
