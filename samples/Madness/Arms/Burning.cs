@@ -36,6 +36,8 @@ internal sealed class Burning
         {
             float age = (lamp.Since + sight.Blend) / 60f, how = lamp.Lit ? MathF.Min(1, age * 2) : MathF.Max(0, 1 - age * 5); if (how <= 0) continue; how *= 1 + .04f * MathF.Sin(s * 9 + lamp.At.X) + .03f * MathF.Sin(s * 23);
             if (lamp.Shaken) how *= .45f + .35f * MathF.Sin(s * 19) * MathF.Sin(s * 7.3f) + .15f * MathF.Sin(s * 41);
+            // A haze of light over the ridge. Snow swallows it, so the further away it is, the stronger it burns: from every lamp one finds the next.
+            float far = Vector3.Distance(lamp.At, sight.Eye); sight.Lights.Add(LocalLight.Point(lamp.At + new Vector3(0, 3.4f, 0), new Vector3(1, .52f, .16f) * (.24f * MathF.Exp(MathF.Min(far, 30) * .085f) * MathF.Max(0, how)), 3.2f) with { Scatter = 6, Specular = 0 });
             foreach (float side in (ReadOnlySpan<float>)[-1, 1]) sight.Lights.Add(LocalLight.Point(lamp.At + new Vector3(side * lamp.Round * .75f, 3.3f, lamp.Round * .35f * side), new Vector3(1, .60f, .27f) * (13 * MathF.Max(0, how)), lamp.Round + 7) with { Scatter = 0 });
         }
         // Fires throw a light that never stands still.

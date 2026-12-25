@@ -35,6 +35,8 @@ internal readonly record struct Air()
     public float Dark { get; init; }
     /// <summary>How brightly a signal star of the flare pistol hangs in the storm, 0 without one. Its light carries much farther than a lamp. Arms sets it.</summary>
     public float Lit { get; init; }
+    /// <summary>A roof of slate cloud over the whole sky, 0 to 1. It ends far out toward the sun, and only there light comes in under it.</summary>
+    public float Lid { get; init; }
     /// <summary>Degrees Celsius.</summary>
     public float Cold { get; init; } = -15;
     /// <summary>1 deep inside, where no light of the sky arrives.</summary>
@@ -46,7 +48,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }

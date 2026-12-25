@@ -65,7 +65,7 @@ internal sealed class Sea : Place
         // The same sea is laid again when the chapter is rehearsed or begins anew.
         (_level, _rigid, Press, Wave) = (level, level.Rigid, 0, float.NaN); Floes.Clear(); Boats.Clear();
         var bed = new WaterBed(new(-320, -140), 640, level.Ground!.Height, 321);
-        Water = new(0, new WaterWaves(new(.25f, -1), 19, .22f, choppiness: .4f), bed) { Ripples = new(160, .4f) { WaveSpeed = 4.2f, Fade = 5 } };
+        Water = new(0, new WaterWaves(new(.25f, -1), 19, .22f, choppiness: .4f), bed) { Ripples = new(256, .25f) { WaveSpeed = 3.4f, Fade = 6 } };
         Floats = new(_rigid, Water) { Drag = 1 }; Freeze();
     }
 
@@ -174,6 +174,7 @@ internal sealed class Sea : Place
 
     public override void Tick(World world)
     {
+        Water.Ripples!.Focus = new(world.Hero.Feet.X, world.Hero.Feet.Z);
         foreach (var floe in Floes) if (!floe.Held) floe.Follow(_rigid); foreach (var boat in Boats) boat.Follow(_rigid);
         // The pack breathes: leads close and open again, slowly enough to wait for.
         foreach (var floe in Floes)
