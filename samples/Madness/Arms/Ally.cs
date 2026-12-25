@@ -35,7 +35,7 @@ internal sealed class Ally(Being me, Weapon weapon, int rounds)
     public bool Tick(World world)
     {
         Since++; if (Held != null) { if (Held.Holds != me) Drop(world); return true; }
-        Being? foe = null; float near = MathF.Min(30, world.Fray.View * 1.15f); foreach (var being in world.Beings) if (being.Foe && !being.Dead) { var to = being.Feet - me.Feet; to.Y = 0; float far = Length(to); if (far < near && world.Level.Sees(me.Head, being.Feet + new Vector3(0, being.Tall * .7f, 0))) (foe, near) = (being, far); }
+        Being? foe = null; float near = MathF.Min(30, world.Fray.View * 1.15f); foreach (var being in world.Beings) if (being.Foe && !being.Dead && !being.Fight.Hides) { var to = being.Feet - me.Feet; to.Y = 0; float far = Length(to); if (far < near && world.Level.Sees(me.Head, being.Feet + new Vector3(0, being.Tall * .7f, 0))) (foe, near) = (being, far); }
         if (foe == null) { Aim = null; if (Doing != "load") { if (In < Weapon.Holds && Spare > 0) Do("load"); else { Do("ready"); _body = null; return false; } } }
         else { Aim = foe.Feet + new Vector3(0, foe.Tall * .75f, 0); me.Look(foe.Feet - me.Feet, .14); if (Doing is "ready" or "back") Do(In > 0 ? "aim" : Spare > 0 ? "load" : "empty"); }
         if (Doing == "load") { if (Since % 26 == 0) world.Say("round", me.Head, who: me.Id, what: Weapon.Id); if (Since == 1) world.Say("load", me.Head, who: me.Id, what: Weapon.Id); if (Since > Weapon.Load * 75) { int more = Math.Min(Weapon.Holds - In, Spare); In += more; Spare -= more; Do("ready"); } }

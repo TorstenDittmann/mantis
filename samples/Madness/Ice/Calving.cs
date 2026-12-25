@@ -18,7 +18,7 @@ internal sealed class Calving : Place
 
     public override void Lay(World world, Level level)
     {
-        float mouth = South.Gully(South.Front).Middle;
+        _heaps.Clear(); _since = -1; float mouth = South.Gully(South.Front).Middle;
         for (int i = 0; i < 1500; i++)
         {
             float R(int k) => SeededNoise.At(i, k, 0, 641); float x = -470 + 940 * R(1), s = South.Along(x), much = MathF.Max(WallShape.Fall(s, 3), .16f); if (R(2) > much || MathF.Abs(x - mouth) < 36 || MathF.Abs(x - Side) < 30) continue;

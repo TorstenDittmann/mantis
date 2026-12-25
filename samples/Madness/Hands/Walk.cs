@@ -8,13 +8,20 @@ namespace MantisProject;
 
 /// <summary>On foot: walking, running, sliding, crawling, squeezing, wading, and whatever the hands do meanwhile.</summary>
 /// <param name="eyes">How high the eyes are.</param>
-internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
+internal partial class Walk(float eyes = Hero.EyeHeight) : Role
 {
     public override bool Stands => true;
     /// <summary>How steep polished rock must be before the feet slip on it.</summary>
     public float Slips { get; init; } = .24f;
     public const float Pace = 2.0f, Run = 4.6f, Low = 1.25f;
     private readonly float _tall = eyes; private float _eye = eyes, _height, _peek, _back, _stoop, _low; private int _dash, _side; private bool _ran;
+
+    /// <summary>For a body that is not a man's: how many times faster it is, whether it treads with two feet, and what carries it along besides them, in metres per second.</summary>
+    protected virtual float Quick => 1;
+    /// <summary>How much of its height it keeps when it stands. Less under a low roof.</summary>
+    public float Bows { get; set; } = 1;
+    protected virtual bool Treads => true;
+    protected Vector2 Thrust { get; set; }
 
     /// <summary>The rope that a hand slides along now, or null.</summary>
     public Handrail? Rail { get; private set; }
@@ -50,7 +57,7 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         var (s, c) = SinCos(hero.Yaw); float x = (float)command.MoveX, y = (float)command.MoveY, length = MathF.Sqrt(x * x + y * y); var wish = length < .01f ? default : new Vector2(s * y + c * x, -c * y + s * x) / MathF.Max(1, length);
         Bend(world, wish);
         float top = hero.Posture switch { Posture.Crawl => .95f, Posture.Squeeze => .6f, Posture.Crouch => Low, _ => runs ? Run : heavy ? 1.35f : Pace }; if (y < 0) top *= .75f; if (runs) top *= .8f + .2f * MathF.Min(1, world.Needs.Breath * 2.5f);
-        top *= hero.Footing * (1 - .62f * Math.Clamp((deep - .06f) / .55f, 0, 1)) * (1 - .65f * Math.Clamp(wet / 1.1f, 0, 1)) * (.8f + .2f * MathF.Min(1, world.Needs.Warmth * 3));
+        top *= Quick * hero.Footing * (1 - .62f * Math.Clamp((deep - .06f) / .55f, 0, 1)) * (1 - .65f * Math.Clamp(wet / 1.1f, 0, 1)) * (.8f + .2f * MathF.Min(1, world.Needs.Warmth * 3));
         // Uphill costs.
         var normal = body.Grounded ? body.GroundNormal : Vector3.UnitY; var fall = new Vector2(normal.X, normal.Z) / MathF.Max(.3f, normal.Y); float steep = MathF.Sqrt(fall.X * fall.X + fall.Y * fall.Y), rise = -(fall.X * wish.X + fall.Y * wish.Y); if (rise > .2f) top *= 1 - .5f * Math.Clamp((rise - .2f) / .9f, 0, 1);
         var goal = wish * top;
@@ -77,10 +84,10 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
 
         var before = body.Feet; bool air = !body.Grounded; float drop = body.Velocity.Y; bool jumps = Pressed(PlayerButtons.Jump, command) && body.Grounded && !heavy && hero.Posture is (Posture.Stand or Posture.Crouch) && hero.Footing > .6f && wet < .6f;
         if (jumps && hero.Slides) { hero.Slides = false; _dash = 0; hero.Crouched = false; }
-        var step = body.Move(new(pace + push + world.Arms.Shove, jumps, Held(PlayerButtons.Jump, command) && !heavy)); hero.Yaw += body.Turned; hero.Feet = body.Feet; hero.Grounded = body.Grounded;
+        var step = body.Move(new(pace + push + Thrust + world.Arms.Shove, jumps, Held(PlayerButtons.Jump, command) && !heavy)); hero.Yaw += body.Turned; hero.Feet = body.Feet; hero.Grounded = body.Grounded;
         float dx = hero.Feet.X - before.X, dz = hero.Feet.Z - before.Z; hero.Speed = MathF.Sqrt(dx * dx + dz * dz) / World.Dt; hero.Noise *= .95f;
         // What stops the body stops its weight too, and a wall at full speed hurts.
-        var real = new Vector2(dx, dz) / World.Dt - push - world.Arms.Shove; float was = MathF.Sqrt(pace.X * pace.X + pace.Y * pace.Y), left = MathF.Sqrt(real.X * real.X + real.Y * real.Y); if (left < was * .9f && step.Contact.Blocked) { if (was - left > 7) { world.Wound(MathF.Min(.4f, (was - left - 6) * .05f), hero.Feet + new Vector3(pace.X, 1, pace.Y)); hero.Stumble(.7f); } pace = real; } hero.Pace = pace;
+        var real = new Vector2(dx, dz) / World.Dt - push - Thrust - world.Arms.Shove; float was = MathF.Sqrt(pace.X * pace.X + pace.Y * pace.Y), left = MathF.Sqrt(real.X * real.X + real.Y * real.Y); if (left < was * .9f && step.Contact.Blocked) { if (was - left > 7) { world.Wound(MathF.Min(.4f, (was - left - 6) * .05f), hero.Feet + new Vector3(pace.X, 1, pace.Y)); hero.Stumble(.7f); } pace = real; } hero.Pace = pace;
         if (step.Event == TraversalEvent.MantleStarted) world.Say("mantle", hero.Eye, default, 1, "hero"); if (step.Mode != TraversalMode.Walking) hero.Pace = default;
 
         stuff = world.Level.Of(body.Ground, hero.Feet); string made = wet > .05f ? "water" : stuff.ToString().ToLowerInvariant();
@@ -88,11 +95,11 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         {
             float soft = MathF.Min(1, deep); world.Say("land", hero.Feet, Vector3.UnitY, -drop / 6, "hero", made); hero.Noise = MathF.Max(hero.Noise, -drop * 3 * (1 - soft)); float hurt = (-drop - 8 - 5 * soft) / 8; if (hurt > 0) { world.Wound(hurt, hero.Feet); hero.Stumble(.8f, MathF.Min(1, .5f + hurt)); }
         }
-        Step(world, runs, made);
+        if (Treads) Step(world, runs, made);
         if (Pressed(PlayerButtons.Use, command)) { hero.Lit = !hero.Lit; world.Say("click", hero.Eye, who: "hero"); }
 
         // ---- The eyes
-        float high = hero.Slides ? .5f : hero.Posture switch { Posture.Crouch => .56f, Posture.Crawl => .27f, _ => 1 }; if (heavy) high *= .96f; _eye += (_tall * high - _eye) * (hero.Slides ? .22f : .13f); _height += (hero.Feet.Y - _height) * (body.Grounded ? .3f : 1); hero.Eye = new(hero.Feet.X, _height + _eye, hero.Feet.Z);
+        float high = hero.Slides ? .5f : hero.Posture switch { Posture.Crouch => .56f, Posture.Crawl => .27f, _ => Bows }; if (heavy) high *= .96f; _eye += (_tall * high - _eye) * (hero.Slides ? .22f : .13f); _height += (hero.Feet.Y - _height) * (body.Grounded ? .3f : 1); hero.Eye = new(hero.Feet.X, _height + _eye, hero.Feet.Z);
         // Lean out beside a corner. Whoever runs looks back over that shoulder instead.
         double lean = command.Lean; bool turns = Math.Abs(lean) > .3 && hero.Speed > 2.4f && y > .3; if (turns) _side = Math.Sign(lean); _back += ((turns ? 1 : 0) - _back) * .16f; if (_back < .002f) _back = 0;
         _peek += ((turns || hero.Speed > 2.4f || hero.Posture is Posture.Crawl or Posture.Squeeze ? 0 : (float)lean) - _peek) * .14f; if (MathF.Abs(_peek) < .002f) _peek = 0;
