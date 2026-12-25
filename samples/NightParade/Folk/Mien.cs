@@ -16,7 +16,7 @@ internal sealed class Mien
     private readonly float[] _shapes;
     private (string Text, MotionClip Clip, float Seconds)? _line;
 
-    public Mien(Likeness body, int seed) { _body = body; _seed = seed; _face = new(Likeness.Full); _shapes = new float[Likeness.Full.Morphs.Count]; }
+    public Mien(Likeness body, int seed) { _body = body; _seed = seed; _face = new(body.Full); _shapes = new float[body.Full.Morphs.Count]; }
 
     /// <summary>One moment of a line that somebody plays: what the face does, where the eyes go away from you, and how the head turns, tips and leans.</summary>
     public readonly record struct Beat(float At, (string Shape, float Much)[] Face, Vector2 Eyes = default, Vector3 Head = default);
@@ -81,7 +81,7 @@ internal sealed class Mien
             {
                 var mouth = new float[_shapes.Length]; line.Clip.SampleMorphs(mouth, since, loop: false); float into = Ease(since / .12f) * Ease((line.Seconds + .3f - since) / .3f);
                 // An old mouth is lazy. It opens less than the words ask for, and lets one corner lead.
-                for (int i = 0; i < mouth.Length; i++) { string name = Likeness.Full.Morphs[i]; float much = name.StartsWith("mouthPress") || name.StartsWith("mouthRoll") ? 1.5f : name == "jawOpen" ? .85f : name.EndsWith("Left") ? .80f : .68f; _shapes[i] = _shapes[i] * (1 - .6f * into) + mouth[i] * much * into; if (name == "jawOpen") loud = mouth[i] * into; }
+                for (int i = 0; i < mouth.Length; i++) { string name = _body.Full.Morphs[i]; float much = name.StartsWith("mouthPress") || name.StartsWith("mouthRoll") ? 1.5f : name == "jawOpen" ? .85f : name.EndsWith("Left") ? .80f : .68f; _shapes[i] = _shapes[i] * (1 - .6f * into) + mouth[i] * much * into; if (name == "jawOpen") loud = mouth[i] * into; }
             }
         }
         // Somebody who plays a line decides where she looks. Between the beats everything eases.
@@ -117,6 +117,6 @@ internal sealed class Mien
             return [.. all];
         }
         Vector2 Small(int n) => new((Chance(n, 16) - .5f) * .055f, (Chance(n, 17) - .5f) * .035f);
-        void Add(string shape, float much) { int i = Likeness.Full.FindMorph(shape); if (i >= 0) _shapes[i] += much; }
+        void Add(string shape, float much) { int i = _body.Full.FindMorph(shape); if (i >= 0) _shapes[i] += much; }
     }
 }

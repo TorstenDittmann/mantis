@@ -24,7 +24,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 
 // The first word may be a name.
-if (args.Length > 0 && Who.Of(args[0]).Name == args[0]) { Who.Is = Who.Of(args[0]); args = args[1..]; }
+bool named = args.Length > 0 && Who.All.Contains(args[0]); if (named) { Who.Is = Who.Of(args[0]); args = args[1..]; }
 if (args is ["look", var file, ..])
 {
     var head = Head.Sculpt(); string what = args.Length > 2 ? args[2] : "turn"; bool grey = args.Contains("grey"); var face = Head.Mm(0, -18, -20); var skin = grey ? null : new Skin(head, p => head.At(p));
@@ -41,7 +41,7 @@ if (args is ["look", var file, ..])
 }
 else if (args is ["seat", var seen, ..])
 {
-    var parts = Dress.Seat(out var pose); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, "oyuki_seat.glb"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, "oyuki_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
+    var parts = Dress.Seat(out var pose); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_seat.glb"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
         Kimono.Picture(paper, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "comb" => new(.55f, .33f, .13f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), view, at, high, 600, 620);
 }
 else if (args is ["drape", var sheet, ..])
@@ -51,11 +51,20 @@ else if (args is ["drape", var sheet, ..])
 }
 else
 {
-    // Everything, or only what is named: head, skin, small (skin at half size, for a first look).
-    var here = Path.GetDirectoryName(Here())!; bool Wanted(string name) => args.Length == 0 || args.Contains(name); var clay = Head.Sculpt();
-    if (Wanted("head")) Oven.Head_(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"));
-    if (Wanted("hair")) Oven.Hair(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"));
-    if (Wanted("seat")) { var worn = Dress.Seat(out var pose); Glb.Write(Path.Combine(here, "oyuki_seat.glb"), pose.Joints, worn); Glb.Write(Path.Combine(here, "oyuki_tail.glb"), pose.Joints, [Dress.Tail(worn, pose)]); }
-    if (Wanted("skin")) Oven.Pictures(here, "oyuki_face", clay, 4096, 4096); else if (args.Contains("small")) Oven.Pictures(here, "oyuki_face", clay, 2048, 2048); Oven.Card(here, "oyuki_face");
+    // Everybody, or one who was named, and of them everything or only what is named: head, hair, seat, skin, small (skin at half size, for a first look).
+    var here = Path.GetDirectoryName(Here())!; bool all = args.Length == 0 && !named; string[] whom = all ? Who.All : [Who.Is.Name]; bool Wanted(string part) => args.Length == 0 || args.Contains(part);
+    // What was made once from these very sources is kept, where MANTIS_FOUNDRY_CACHE says.
+    string? store = all ? Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
+    foreach (string one in whom)
+    {
+        Who.Is = Who.Of(one); if (store != null && File.Exists(Path.Combine(store, one + ".done"))) { foreach (string f in Directory.GetFiles(store, one + "_*")) File.Copy(f, Path.Combine(here, Path.GetFileName(f)), true); continue; }
+        var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = first ? 4096 : 2048;
+        if (Wanted("head")) Oven.Head_(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"));
+        if (Wanted("hair")) Oven.Hair(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"));
+        if (Wanted("seat") && first) { var worn = Dress.Seat(out var pose); Glb.Write(Path.Combine(here, one + "_seat.glb"), pose.Joints, worn); Glb.Write(Path.Combine(here, one + "_tail.glb"), pose.Joints, [Dress.Tail(worn, pose)]); }
+        if (Wanted("skin")) Oven.Pictures(here, one + "_face", clay, wide, wide); else if (args.Contains("small")) Oven.Pictures(here, one + "_face", clay, 2048, 2048);
+        if (store != null) try { Directory.CreateDirectory(store); foreach (string f in Directory.GetFiles(here, one + "_*").Where(f => !f.EndsWith(".stamp"))) { string to = Path.Combine(store, Path.GetFileName(f)); File.Copy(f, to + ".part", true); File.Move(to + ".part", to, true); } File.WriteAllText(Path.Combine(store, one + ".done"), ""); } catch (IOException e) { Console.WriteLine($"  not kept: {e.Message}"); }
+    }
+    Oven.Card(here, [.. Who.All.Select(n => n + "_face")]);
 }
 static string Here([CallerFilePath] string path = "") => path;

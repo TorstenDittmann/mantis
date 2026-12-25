@@ -53,6 +53,8 @@ static class Dress
                 float y = tie.Y - down * .985f, j = Math.Clamp((tie.Y - y) / .005f, 0, 78.9f), wall = Mix(behind[(int)j], behind[(int)j + 1], j - (int)j), z = Min(tie.Z - .010f * Smooth(0, .03f, down), wall - .004f - thick * .55f) + side.Y * .55f; at.Add(new(side.X * 1.25f + .012f * Sin(down * 7), y, z)); uv.Add(new(tint, wide)); out_.Add(Vector3.Normalize(V(Cos(a) * r, 0, Sin(a) * r - .35f))); if (k + 2 < Mane.Points) ix.AddRange([at.Count - 1, at.Count, at.Count + 1]);
             }
         }
+        // As with the hair on the head, a few wide locks first and then some single hairs.
+        { const int N = Mane.Points; var lines = Enumerable.Range(0, Hairs).Select(i => at.GetRange(i * N, N).ToArray()).ToArray(); var kept = Mane.Spread(lines, 60); kept.AddRange(Enumerable.Range(0, Hairs).Where(i => i % 19 == 0)); List<T> Few<T>(List<T> l) => [.. kept.SelectMany(i => l.GetRange(i * N, N))]; (at, uv, out_) = (Few(at), Few(uv), Few(out_)); ix = [.. Enumerable.Range(0, kept.Count).SelectMany(i => Enumerable.Range(0, N - 2).SelectMany(k => new[] { i * N + k, i * N + k + 1, i * N + k + 2 }))]; }
         var part = new Part("tail", new() { At = [.. at], Normal = [.. out_], Uv = [.. uv], Index = [.. ix] }); for (int i = 0; i < at.Count; i++) { float w = Smooth(tie.Y - .10f, tie.Y - .01f, at[i].Y); part.Joint[i] = (bone, chest, 0, 0); part.Weight[i] = new(w, 1 - w, 0, 0); } return part;
     }
 

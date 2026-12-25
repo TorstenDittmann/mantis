@@ -2,6 +2,8 @@ using System.Numerics;
 using static Forms;
 using static System.MathF;
 
+enum Cut { Nape, Bun, Fold, High, Short }
+
 /// <summary>What makes one face another: bone first, then flesh, then years, then skin. All the makers of this folder ask Who.Is.</summary>
 sealed record Who
 {
@@ -29,6 +31,13 @@ sealed record Who
     public Vector3 Tone { get; init; } = new(.540f, .345f, .235f); public Vector3 Blood { get; init; } = new(.500f, .205f, .135f); public float Flush { get; init; } = 1; public float Spots { get; init; } = 1; public float Rough { get; init; } = 1; public float Beard { get; init; }
     public Vector3 Lips { get; init; } = new(.385f, .168f, .135f);
 
+    /// <summary>How the hair is worn: tied at the nape, wound into a knot at the back, folded forward over a shaved crown as men wear it, tied up high, or cut short.</summary>
+    public Cut Hair { get; init; } = Cut.Nape;
+    /// <summary>How far the hairline is moved up in millimetres, how many hairs there are, how much stands off, and how thick one is.</summary>
+    public float Brow { get; init; } public int Hairs { get; init; } = 11000; public float Loose { get; init; } = 1; public float Thick { get; init; } = 1;
+    /// <summary>How many hairs the brows have, and how strong they are.</summary>
+    public int Brows { get; init; } = 420; public float BrowThick { get; init; } = 1;
+
     /// <summary>A measured place, moved to where this person has it.</summary>
     public Vector3 Moved(Vector3 p)
     {
@@ -41,7 +50,7 @@ sealed record Who
     /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
     public static Who Chiyo => new()
     {
-        Name = "chiyo", Seed = 17,
+        Name = "chiyo", Seed = 17, Hair = Cut.Nape, Brow = 3, Loose = 1.6f, Brows = 620, BrowThick = 1.15f,
         Bone =
         [
             (new(0, -104, 4), 26, new(0, 6.5f, -3)), (new(30, -98, -22), 24, new(-3, 5.5f, 1)), (new(48, -82, -50), 24, new(-1.5f, 3, 0)), // a short chin and a small jaw
@@ -55,7 +64,7 @@ sealed record Who
     /// <summary>The headman, 51. A long, soft face that has eaten well, heavy lids from the account book, and the same straight brow as his daughter.</summary>
     public static Who Tadasuke => new()
     {
-        Name = "tadasuke", Seed = 51,
+        Name = "tadasuke", Seed = 51, Hair = Cut.Fold, Hairs = 9000, Brow = 6, Loose = .3f, Brows = 760, BrowThick = 1.5f,
         Bone =
         [
             (new(0, -104, 4), 30, new(0, -4, 1)), (new(32, -98, -20), 26, new(5.5f, -2, 2)), (new(48, -82, -50), 28, new(6.5f, -2, 1)), (new(45, -62, -26), 22, new(4.5f, 0, 2.5f)), // a long heavy jaw
@@ -69,7 +78,7 @@ sealed record Who
     /// <summary>The smith, 60, with one good eye. Hard bones, a broken nose, skin that has looked into the fire for forty years.</summary>
     public static Who Genzo => new()
     {
-        Name = "genzo", Seed = 60,
+        Name = "genzo", Seed = 60, Hair = Cut.Fold, Hairs = 7000, Brow = 10, Loose = 2.2f, Brows = 820, BrowThick = 1.7f,
         Bone =
         [
             (new(0, -104, 4), 26, new(0, -2, 4.5f)), (new(32, -98, -20), 22, new(8, -1, 4)), (new(48, -82, -50), 24, new(9, -2, 0)), (new(45, -52, -18), 16, new(-2.5f, 0, -3.5f)), // a square jaw below hollow cheeks
@@ -82,7 +91,7 @@ sealed record Who
     /// <summary>She keeps the teahouse and hears everything, 44. Broad, quick, a mouth made for laughing.</summary>
     public static Who Otama => new()
     {
-        Name = "otama", Seed = 44,
+        Name = "otama", Seed = 44, Hair = Cut.Bun, Loose = 1.2f, Brow = 2, Brows = 460, BrowThick = 1.1f,
         Bone =
         [
             (new(0, -104, 4), 24, new(0, 2, 0)), (new(32, -98, -20), 24, new(4, 0, 2.5f)), (new(48, -82, -50), 26, new(5.5f, -2, 2)), (new(45, -48, -16), 20, new(5, -1, 4.5f)), (new(55, -20, -26), 18, new(3.5f, 1, 2)), // a wide face, round everywhere
@@ -95,7 +104,7 @@ sealed record Who
     /// <summary>The comb maker, 67, who was Oyuki's friend. She has shrunk, her mouth has fallen in, and her eyes have nearly closed from laughing and from small work.</summary>
     public static Who Suma => new()
     {
-        Name = "suma", Seed = 67,
+        Name = "suma", Seed = 67, Hair = Cut.Bun, Hairs = 7000, Brow = 9, Loose = 1.8f, Thick = .85f, Brows = 200, BrowThick = .8f,
         Bone =
         [
             (new(0, -104, 6), 20, new(0, 5, 6)), (new(0, -84, 6), 12, new(0, 2, -1)), (new(0, -66, 9), 13, new(0, 1.5f, -4.5f)), (new(22, -66, 5), 12, new(0, 1, -3.5f)), // the chin comes up to a mouth without teeth
@@ -108,7 +117,7 @@ sealed record Who
     /// <summary>One of the four bearers, 33. A strong young man who has not slept.</summary>
     public static Who Jinbei => new()
     {
-        Name = "jinbei", Seed = 33,
+        Name = "jinbei", Seed = 33, Hair = Cut.High, Brow = 4, Loose = 2.4f, Brows = 760, BrowThick = 1.5f,
         Bone =
         [
             (new(0, -104, 4), 24, new(0, -1, 2.5f)), (new(32, -98, -20), 22, new(5, 0, 2)), (new(48, -82, -50), 24, new(6, 0, 0)), (new(45, -52, -18), 16, new(-.8f, 0, -1.5f)), (new(26, 24, 4), 13, new(0, 0, 2.6f)), (new(50, 24, -14), 14, new(1.5f, 0, 2)), (new(55, -20, -26), 16, new(2.5f, 0, 1)), (new(0, 60, -2), 26, new(0, -3, 0))
@@ -120,7 +129,7 @@ sealed record Who
     /// <summary>He follows the dog, 9. Large eyes, a small chin, ears that he has not grown into.</summary>
     public static Who Kichi => new()
     {
-        Name = "kichi", Seed = 9,
+        Name = "kichi", Seed = 9, Hair = Cut.Short, Hairs = 10000, Brow = -4, Brows = 480, BrowThick = 1.0f,
         Bone =
         [
             (new(0, -104, 4), 30, new(0, 15, -5)), (new(30, -98, -22), 26, new(-4, 13, 0)), (new(48, -82, -50), 28, new(-6, 9, 2)), (new(45, -52, -18), 20, new(2, 3, 4)), (new(55, -20, -26), 18, new(-3.5f, 0, -1)), // a child's face is all brow
