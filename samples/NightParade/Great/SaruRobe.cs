@@ -41,6 +41,23 @@ internal static class SaruRobe
         return new(one + k, (1 - f) * (1 - g), one + k + 1, (1 - f) * g, two + k, f * (1 - g), two + k + 1, f * g);
     }
 
+    /// <summary>How high the collar of a robe stands, all the way round.</summary>
+    private static float Collar(float round, int l) { float a = Abs(round > PI ? round - Tau : round); return 1.400f - .012f * l * Smooth(.8f, 1.4f, a) + .010f * Smooth(1.6f, PI, a) - (.265f - .030f * l) * Smooth(1.05f, .0f, a) - .030f * Hill(a - 1.45f, .35f); }
+
+    /// <summary>What lies on the skin: the oldest cloth of all, wound tightly round trunk, shoulders and legs. It moves with the skin itself, so nothing bare looks out where the wide robes open.</summary>
+    public static void Wind(Flesh flesh, Clay body, Hide skin)
+    {
+        // How far inside the cloth a point is, in metres of the body.
+        float Inside(Vector3 p)
+        {
+            float x = Abs(p.X), round = Atan2(p.X, .058f - p.Z), neck = Collar(round, 4) - .012f - p.Y; if (x > .15f) neck = Max(neck, x - .15f);
+            var q = p with { X = x }; var w = B.Wrist - B.Elbow; float cuff = (.34f - Vector3.Dot(q - B.Elbow, w) / w.LengthSquared()) * w.Length(); if (p.Y > B.Belt && x < B.Shoulder.X) cuff = 1; float leg = x < .22f ? p.Y - .20f - .02f * Sin(p.Z * 40) : 1; return Min(Min(neck, cuff), leg);
+        }
+        int first = flesh.Vertices.Count; var at = skin.At.Select((p, i) => p + skin.Normal[i] * (.012f + .0007f * Sin(p.Y * 120 + p.X * 35 + 7 * At(p * 7)) + .003f * At(p * 23))).ToArray(); var there = skin.At.Select(Inside).ToArray();
+        var faces = new List<uint>(); for (int i = 0; i < skin.Faces.Length; i += 3) if (there[skin.Faces[i]] > 0 && there[skin.Faces[i + 1]] > 0 && there[skin.Faces[i + 2]] > 0) faces.AddRange([skin.Faces[i], skin.Faces[i + 1], skin.Faces[i + 2]]);
+        flesh.Add(new Hide(at, skin.Normal, [.. faces]), p => body.At(p, .018f).Hold, (p, n) => new(.05f, .60f + .05f * Sin(p.Y * 120 + p.X * 35 + 7 * At(p * 7)), Smooth(.045f, .004f, Inside(p - n * .011f)), 1), (p, n) => new Vector2(p.X + p.Z, p.Y) * B.Size);
+    }
+
     public static void Sew(Flesh flesh, Clay body, float fine)
     {
         int Few(int n) => Math.Max(4, (int)(n / fine));
@@ -48,7 +65,7 @@ internal static class SaruRobe
         {
             int l = layer; float tone = (l + .5f) / 10, inside = .0125f * l;
             // ---- Above the belt: from the collar down. In front it crosses, the left side over the right one, and each robe shows a finger's breadth more of its collar.
-            float Top(float round) { float a = Abs(round > PI ? round - Tau : round); return 1.400f - .012f * l * Smooth(.8f, 1.4f, a) + .010f * Smooth(1.6f, PI, a) - (.265f - .030f * l) * Smooth(1.05f, .0f, a) - .030f * Hill(a - 1.45f, .35f); }
+            float Top(float round) => Collar(round, l);
             Vector3 Upper(float u, float v)
             {
                 float round = u * Tau, top = Top(round), y = float.Lerp(top, B.Belt, v), h = (y - B.Belt) / (1.36f - B.Belt); var (sin, cos) = SinCos(round); float wide = float.Lerp(.166f, .232f, Smooth(0, .62f, h)) * (1 - .60f * Smooth(.74f, 1.12f, h)), deep = float.Lerp(.136f, .150f, Smooth(0, .5f, h)) * (1 - .32f * Smooth(.70f, 1.12f, h));

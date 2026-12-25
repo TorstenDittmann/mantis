@@ -232,7 +232,7 @@ internal sealed class Satori : Foe
     {
         if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var p = SatoriPose.Mix(SatoriPose.Stand, SatoriPose.Squat, Mood is Hears.Struck or Hears.Kneels ? 1 : Mood == Hears.Bitten ? .4f : 0); float quick = .17f; var want = _motion.Want; Array.Clear(want); void Face(string shape, float much) => want[Array.IndexOf(SatoriFace.Shapes, shape)] = much;
         float rock = MathF.Sin(Age * .023f); _motion.Gaze = new(.2f, .1f); (_motion.EarL, _motion.EarR) = (.25f, .05f);
-        float step = Math.Clamp(Went * 60 / 2.4f, 0, 1.5f); if (Mood is not (Hears.Struck or Hears.Kneels)) { p.Hips.Y -= .03f * step; p.WristL.Z += _arms * .10f * step; p.WristR.Z -= _arms * .10f * step; }
+        float step = Math.Clamp(Went * 60 / 2.4f, 0, 1.5f); if (Mood is not (Hears.Struck or Hears.Kneels)) { p.Hips.Y -= .03f * step; p.WristL.Z += _soles.Arms * .10f * step; p.WristR.Z -= _soles.Arms * .10f * step; }
         switch (Mood)
         {
             case Hears.Listens: p.Tilt = .26f + .06f * rock; var h = _w.Hunter; if (h.Act != Act.Ready || h.Guarding) { Face("brow", .8f); Face("squint", .4f); } else if (h.SinceHurt < 90) { Face("worry", .9f); Face("sulk", .4f); } else { Face("smile", .5f); Face("lift", .2f); } break;
@@ -250,28 +250,9 @@ internal sealed class Satori : Foe
             case Hears.Douses: p.Spine += new Vector3(0, -.1f, -.35f); p.WristL = new(-.14f, .72f, -.42f); p.WristR = new(.14f, .72f, -.42f); p.AlongL = new(.6f, 0, -.8f); p.AlongR = new(-.6f, 0, -.8f); p.PalmL = p.PalmR = new(0, 1, -.1f); if (_slip > 0) { float t = Math.Clamp((Ticks - _slip) / 26f, 0, 1); p.WristL.Y += .3f * t - .5f * t * t; p.WristR.Y += .3f * t - .5f * t * t; } Face("squint", .7f); break;
             case Hears.Kneels: p.Front = new(.1f, -.10f, -1); p.Tilt = .35f; Face("worry", .7f); Face("smile", .35f); quick = .06f; break;
         }
-        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); var q = _pose; Steps(ref q, cut); _motion.Tick(q, cut);
+        _pose = cut ? p : SatoriPose.Mix(_pose, p, quick); var q = _pose; _soles.Step(ref q, Feet, Ahead, cut); _motion.Tick(q, cut);
     }
-    /// <summary>Where each sole stands on the ground, from where it was lifted, and how many ticks it has been in the air. Which way the arms swing against them, from -1 to 1.</summary>
-    private readonly Vector3[] _sole = new Vector3[2], _from = new Vector3[2]; private readonly int[] _air = new int[2]; private float _arms; private Vector3 _stood;
-    /// <summary>A sole that stands does not move. When the body has gone on far enough, the one that is further behind is lifted and comes down as far ahead.</summary>
-    private void Steps(ref SatoriPose p, bool cut)
-    {
-        Vector3 goes = cut ? default : Flat(Feet - _stood), side = Right(Ahead); _stood = Feet; int most = (int)Math.Clamp(17 - 70 * Length(goes), 9, 17); if (Length(goes) > .5f) (cut, goes) = (true, default);
-        Vector3 Rest(Vector3 foot) => Feet + Scale(side, foot.X) + Scale(Ahead, -foot.Z);
-        for (int i = 0; i < 2; i++)
-        {
-            var rest = Rest(i == 0 ? p.FootL : p.FootR); if (cut) { _sole[i] = rest; _air[i] = 0; }
-            if (_air[i] == 0 && _air[1 - i] == 0 && Far(_sole[i], rest) > Length(goes) * most * .45f + .05f && Far(_sole[i], rest) >= Far(_sole[1 - i], Rest(i == 0 ? p.FootR : p.FootL)) - .001f) { _air[i] = 1; _from[i] = _sole[i]; }
-            float lift = 0; if (_air[i] > 0)
-            {
-                float k = MathF.Min(1, _air[i] / (float)most); _sole[i] = Mix(_from[i], rest + Scale(goes, most * (1 - k) + most * .5f), k * k * (3 - 2 * k)); lift = MathF.Sin(MathF.PI * k) * MathF.Min(.13f, .03f + .35f * Far(_from[i], rest)); _arms = Mix(_arms, (i == 0 ? -1 : 1) * MathF.Cos(MathF.PI * k), .3f);
-                _air[i] = k >= 1 ? 0 : _air[i] + 1;
-            }
-            else _arms *= .97f;
-            var way = _sole[i] - Feet; var foot = new Vector3(Dot(Flat(way), side), Ground.Floor(_sole[i] with { Y = Feet.Y }) - Feet.Y + lift, -Dot(Flat(way), Ahead)); if (i == 0) p.FootL = foot; else p.FootR = foot;
-        }
-    }
+    private readonly Soles _soles = new(1);
     /// <summary>The snow that it carries to the fire.</summary>
     public bool Carries => Mood == Hears.Douses && (_slip == 0 || Ticks < _slip + 20);
 

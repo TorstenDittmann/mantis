@@ -50,17 +50,27 @@ internal sealed class SaruMotion() : SatoriMotion(B.Body)
         for (int c = 0; c < Chains; c++)
         {
             bool sleeve = c < B.SleeveChains; float piece = sleeve ? B.SleevePiece : B.HemPiece; int first = c * Points; var (bone, root, next) = Built(c, 0); var way = Way(bone, Vector3.Normalize(next - root)); var along = sleeve ? Way(bone, Side(S.Along, c / 2)) : default;
+            // A skirt hangs from a bent back as from a straight one. Only on all fours it lies over the back.
+            if (!sleeve) way = Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(next - root), Grain.Smooth(0, .35f, Vector3.Transform(Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(B.Body.Bind[bone].Turn)), Now[bone].Rotation).Y)));
             _at[first] = _was[first] = On(bone, root);
             for (int k = 1; k < Points; k++) { int i = first + k; var go = (_at[i] - _was[i]) * .955f; _was[i] = _at[i]; _at[i] += go + new Vector3(0, -.00115f, 0) + Blown * (k * .4f); }
             for (int turn = 0; turn < 4; turn++) for (int k = 1; k < Points; k++)
             {
                 int i = first + k; var from = _at[i - 1]; var to = _at[i] - from; to = to.LengthSquared() < 1e-10f ? way : Vector3.Normalize(to);
-                if (sleeve) { float a = Vector3.Dot(to, along); if (Abs(a) > .62f) { var off = to - along * a; off = off.LengthSquared() < 1e-6f ? way : Vector3.Normalize(off); to = off * .785f + along * (.62f * Sign(a)); } to = Vector3.Normalize(to + way * .05f); }
+                if (sleeve) { float a = Vector3.Dot(to, along); if (Abs(a) > .62f) { var off = to - along * a; off = off.LengthSquared() < 1e-6f ? way : Vector3.Normalize(off); to = off * .785f + along * (.62f * Sign(a)); } // The cut of the sleeve holds it only while it hangs. Turned over, it falls by its weight.
+                    to = Vector3.Normalize(to + way * (.05f * Math.Clamp(.15f - way.Y, 0, 1))); }
                 else to = Vector3.Normalize(to + way * (.035f / k));
-                var at = from + to * piece; if (!sleeve) for (int s = 0; s < 2; s++) { at = Off(at, Now[S.Thigh + s].Translation, Now[S.Shin + s].Translation, .130f); at = Off(at, Now[S.Shin + s].Translation, Now[S.Foot + s].Translation, .095f); }
+                var at = from + to * piece; if (!sleeve) { var out_ = Vector3.Normalize(B.Out(B.Round(c - B.SleeveChains), 0)); for (int s = 0; s < 2; s++) { at = Over(at, Now[S.Thigh + s].Translation, Now[S.Shin + s].Translation, out_, .168f); at = Over(at, Now[S.Shin + s].Translation, Now[S.Foot + s].Translation, out_, .110f); } }
                 _at[i] = at;
             }
         }
+    }
+    /// <summary>Cloth lies on the outside of a leg, however quickly the leg came forward: it is lifted the way its chain hangs from the belt, never pushed aside.</summary>
+    private static Vector3 Over(Vector3 p, Vector3 a, Vector3 b, Vector3 way, float r)
+    {
+        var w = b - a; float whole = w.Length(); w /= whole; float t = Vector3.Dot(p - a, w); if (t < -.03f || t > whole + .03f) return Off(p, a, b, r);
+        var o = p - a - w * t; var up = way - w * Vector3.Dot(way, w); float l = up.Length(); if (l < .45f) return Off(p, a, b, r); up /= l; float along = Vector3.Dot(o, up), aside = (o - up * along).Length(); if (aside >= r) return p;
+        float want = Sqrt(r * r - aside * aside); return along >= want ? p : p + up * Min(want - along, .30f);
     }
     private static Vector3 Off(Vector3 p, Vector3 a, Vector3 b, float r) { var w = b - a; float t = Math.Clamp(Vector3.Dot(p - a, w) / w.LengthSquared(), 0, 1); var o = p - a - w * t; float d = o.Length(); return d >= r || d < 1e-5f ? p : p + o * ((r - d) / d); }
 

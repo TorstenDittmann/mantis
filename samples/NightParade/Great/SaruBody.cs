@@ -29,7 +29,7 @@ internal static class SaruBody
         limbs.Add(trunk, p => body.At(p, .018f).Hold, (p, n) => new(.25f, .35f + .65f * ApeBody.Light(body, p, n, .035f), Face.Skin, .95f), (p, n) => new Vector2(p.X + p.Z, p.Y) * Metres);
         for (int s = 0; s < 2; s++) { Hand(limbs, s, fine); Leg(limbs, s, fine); }
         parts.Add(limbs.Part("limbs").Less(Few(42000, 14000, 4000)));
-        var robes = new Flesh(); SaruRobe.Sew(robes, body, fine); parts.Add(robes.Part("robe")); parts.Add(SaruCoat.Grow(head, face, body, trunk, fine).Part("coat"));
+        var robes = new Flesh(); SaruRobe.Sew(robes, body, fine); SaruRobe.Wind(robes, body, trunk); parts.Add(robes.Part("robe")); parts.Add(SaruCoat.Grow(head, face, body, trunk, fine).Part("coat"));
         var shade = new Flesh(); void Put(Clay clay, float cell, float wide, float thick, Func<Vector3, bool>? keep = null) { var hide = clay.Skin(cell, keep); shade.Add(new Hide([.. hide.At.Select((p, i) => p + hide.Normal[i] * thick)], hide.Normal, hide.Faces), p => clay.At(p, wide).Hold, (_, _) => default, (_, _) => default); }
         Put(head, .012f, .013f, .012f, p => p.Y > B.Head.Y - .19f); SaruRobe.Sew(shade, body, 2.4f); for (int s = 0; s < 2; s++) { Hand(shade, s, 3); Leg(shade, s, 3); } Put(body, .020f, .02f, .002f); parts.Add(shade.Part("shade").Less(Few(24000, 14000, 5000))); return [.. parts];
     }

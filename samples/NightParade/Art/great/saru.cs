@@ -33,5 +33,5 @@ foreach (var (name, fine) in ((string, float)[])[("near", 1), ("middle", 2), ("f
     var parts = SaruBody.Build(fine); string file = Path.Combine(to, $"saru-{name}.cast"); Cast.Save(file, parts);
     Console.WriteLine($"saru-{name}: {parts.Where(p => p.Name != "shade").Sum(p => p.Indices.Length / 3):N0} triangles, {new FileInfo(file).Length / 1024:N0} KB: {string.Join(", ", parts.Select(p => $"{p.Name} {p.Indices.Length / 3:N0}"))}");
 }
-foreach (var (name, fine) in ((string, float)[])[("near", 1), ("middle", 1.9f)]) { var parts = TroopBody.Build(fine); string file = Path.Combine(to, $"troop-{name}.cast"); Cast.Save(file, parts); Console.WriteLine($"troop-{name}: {parts.Sum(p => p.Indices.Length / 3):N0} triangles, {new FileInfo(file).Length / 1024:N0} KB: {string.Join(", ", parts.Select(p => $"{p.Name} {p.Indices.Length / 3:N0}"))}"); }
+foreach (var (name, fine) in ((string, float)[])[("near", 1), ("middle", 1.9f), ("far", 3.4f)]) { var parts = TroopBody.Build(fine); string file = Path.Combine(to, $"troop-{name}.cast"); Cast.Save(file, parts); Console.WriteLine($"troop-{name}: {parts.Sum(p => p.Indices.Length / 3):N0} triangles, {new FileInfo(file).Length / 1024:N0} KB: {string.Join(", ", parts.Select(p => $"{p.Name} {p.Indices.Length / 3:N0}"))}"); }
 static string Here([CallerFilePath] string path = "") => path;

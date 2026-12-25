@@ -21,8 +21,8 @@ internal static class SaruLook
         return Models[level] = new([.. Cast.Load(file).Select(p => p.Name switch { "shade" => p.Part(SaruBones.At, null, null), "coat" => p.Part(SaruBones.At, hair, tufts), "robe" => p.Part(SaruBones.At, robe, threads, v => new(v.UV.X * 2.2f, v.Color.Z)), _ => p.Part(SaruBones.At, skin, null) })], SaruBones.Body.Rest, []);
     }
 
-    private static readonly SkinnedModel?[] Troops = new SkinnedModel?[2];
-    /// <summary>One of the thirty: 0 beside you, 1 across the hall.</summary>
+    private static readonly SkinnedModel?[] Troops = new SkinnedModel?[3];
+    /// <summary>One of the thirty: 0 beside you, 1 across the hall, 2 at the edge of the wood.</summary>
     public static SkinnedModel Small(int level)
     {
         if (Troops[level] is { } made) return made; var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque }; var skin = stock.Surface("great_mask").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), solid);

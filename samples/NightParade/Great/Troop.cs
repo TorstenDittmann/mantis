@@ -58,10 +58,16 @@ internal sealed class Troop
             else { (at, yaw) = Ring(i, small ? t - Beat / 2 : t); kind = small ? 1 : 0; if (small) yaw += .10f; yaw += PI; }
             var place = Shrine.Middle + at; if (!canvas.Sees(place + new Vector3(0, .4f, 0), .7f, 60)) continue; int level = Vector3.Distance(place, canvas.Eye) < 1.5f ? 0 : 1; near[kind, level].Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(place), new Vector4(0, .012f, 0, 0)));
         }
+        Put(canvas, near, _poses, [_dances, _late, _climbs]);
+    }
+
+    /// <summary>Draw many bodies that share a few movements: which movement comes first, then how near.</summary>
+    internal static void Put(Canvas canvas, List<Instance>[,] near, SkinPose?[,] poses, SatoriMotion[] moves)
+    {
         Span<float> face = stackalloc float[SaruLook.Small(0).Morphs.Count];
-        for (int kind = 0; kind < 3; kind++) for (int level = 0; level < 2; level++)
+        for (int kind = 0; kind < near.GetLength(0); kind++) for (int level = 0; level < near.GetLength(1); level++)
         {
-            var all = near[kind, level]; if (all.Count == 0) continue; var motion = kind switch { 0 => _dances, 1 => _late, _ => _climbs }; var model = SaruLook.Small(level); var pose = _poses[kind, level] ??= model.CreatePose(SkinningMode.Gpu);
+            var all = near[kind, level]; if (all.Count == 0) continue; var motion = moves[kind]; var model = SaruLook.Small(level); var pose = poses[kind, level] ??= model.CreatePose(SkinningMode.Gpu);
             var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
             pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One); Instance[] many = [.. all]; for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Instances = many, Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Color : RenderPass.Both, ShadowCascades = 1 };
         }
