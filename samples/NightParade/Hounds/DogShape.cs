@@ -35,10 +35,20 @@ internal static class DogShape
     {
         Marks.Shows(); Finds.Shows(); Crow.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
         foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
-        foreach (var act in Enum.GetValues<OtterAct>()) Otter(act);
+        foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
         HindMotion? hind = null; HindSight? she = null; int steps = 0;
         Show.Add("hind", canvas => { hind ??= new(); she ??= new(hind); for (; steps <= canvas.Time * 60; steps++) hind.Tick(new(default, 0, 0, 1, 0, null), p => p with { Y = 0 }); she.Draw(canvas.Scene, canvas.Eye, 1); });
+        static void Cat(CatAct act, CatCoat coat, float pace, string? name = null)
+        {
+            CatMotion? motion = null; CatSight? sight = null; int done = 0;
+            Show.Add($"cat-{name ?? act.ToString().ToLowerInvariant()}{(coat == CatCoat.Three ? "" : "-" + coat.ToString().ToLowerInvariant())}", canvas =>
+            {
+                motion ??= new(coat == CatCoat.Black ? 1 : .2f, (int)coat); sight ??= new(motion, coat);
+                for (; done <= canvas.Time * 60; done++) { float turn = pace * done / 60 / 1.2f; motion.Tick(pace == 0 ? default : new Vector3(-MathF.Cos(turn), 0, -MathF.Sin(turn)) * 1.2f, turn, act, done, act == CatAct.Goes ? new Vector3(-MathF.Cos(turn + 1.2f) * 1.2f, .4f, -MathF.Sin(turn + 1.2f) * 1.2f) : canvas.Eye); }
+                sight.Draw(canvas.Scene, canvas.Eye, 1);
+            });
+        }
         static void Otter(OtterAct act)
         {
             OtterMotion? motion = null; OtterSight? sight = null; int done = 0; float pace = act == OtterAct.Runs ? 4.4f : act == OtterAct.Leads ? 1.9f : 0;
