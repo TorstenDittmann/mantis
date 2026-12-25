@@ -71,7 +71,7 @@ static class Seasons
             var one = ((double[])Tapes.File($"ogg/bark_{k}.ogg").Clone()).High(420).High(420).Low(1500).Low(1700).Even(); var y = Dsp.New(1.5); double eats = d.Between(.05, .2);
             foreach (var (at, gain) in new[] { (0, 1.0), (.043, .5), (.091, .42), (.17, .3), (.29, .2), (.46, .11) }) y.Mix(((double[])one.Clone()).Low(1700 - 1800 * at), at, gain);
             return y.Shape(t => 1 - .75 * Exp(-Pow((t - eats) / .045, 2))).Fade(.03, .5);
-        }, -24);
+        }, -15);
         // Snow over a crack gives way: no edge and no ring, only a breath of the whole slope, and then it falls for a long time.
         book.Takes("snow_gives", 3, (k, d) => Dsp.New(3.2).Mix(T(450848, 0, .5).Speed(d.Between(.36, .44)).Low(900).Fade(.02, .5).Even(), 0, 1).Mix(T(620195, .25, 3.2).Speed(d.Between(.8, .95)).High(50).Low(2200).Fade(.12, 2.2).Even(), .1, .7).Mix(T(451980, new[] { 3.9, 7.4, 20.6 }[k], 1).Speed(.6).Low(2600).Fade(.05, .8).Even(), .05, .35), -17);
         // Somebody hums while she works, behind a wall of cedar. A wall takes the breath and the consonants, and leaves the tune.
