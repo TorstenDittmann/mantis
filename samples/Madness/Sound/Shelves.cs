@@ -27,7 +27,11 @@ internal static class Shelves
         ("heard-dogs", ["breath_ends", "course", "dogs", "drawing", "first_step", "flinches", "gedney_gasps", "gutter", "hit_cloth", "knot", "lamp", "pack_", "rope_runs", "saw_snow", "stir", "stove", "thrum", "tug"], [4]),
         ("heard-tents", ["bed_tent", "canvas", "flap", "dog_growls", "handle", "knife", "snuffed", "steel", "tarpaulin"], [4, 6, 11, 14]),
         ("heard-engines", ["engine_", "rock_back", "shudders", "wing_wind", "wire", "pump", "gust_frame", "wind_calls"], [2, 3, 4, 5, 7, 14]),
-        ("heard-arms", ["blast", "shot_", "tail_", "ignites", "draw", "drum", "bolt", "load_revolver", "load_rifle", "empty_", "lamp_out", "body_falls", "flare_burns", "fizz", "drill_far"], [4, 6, 8, 10, 11, 12, 13, 14]),
+        // The flare that says good-bye to the ship in chapter 1 is the only shot there.
+        ("heard-knocks", ["oar_knocks"], [1, 2]),
+        ("heard-grips", ["grip"], [.. Enumerable.Range(1, 14)]),
+        ("heard-flares", ["shot_flare", "flare_burns", "ignites"], [1, 4, 6, 8, 10, 11, 12, 13, 14]),
+        ("heard-arms", ["blast", "shot_", "tail_", "draw", "drum", "bolt", "load_revolver", "load_rifle", "empty_", "lamp_out", "body_falls", "fizz", "drill_far"], [4, 6, 8, 10, 11, 12, 13, 14]),
         ("heard-below", ["pipes", "cave_pipes", "step_polished", "land_polished", "step_slime", "land_slime", "torch_rolls", "disturb", "penguin_fears"], [7, 8, 9, 10, 11, 12, 13, 14]),
         ("heard-inland", ["bed_walls", "bed_wind_storm", "block", "book_shut", "camera", "charge", "chip", "click", "collapse", "crash", "dog_draws", "dog_hurt", "frost_wind", "gedney_hurt", "glass", "grip", "guard", "gust", "hit_metal", "hit_snow", "hit_stone", "hit_wood", "land_ice", "land_metal", "land_packed", "land_rock", "latch", "match", "page", "pan", "ricochet", "rope_burns", "scrape_metal", "snow_falls", "spade_in", "spade_out", "static", "step_ice", "step_metal", "step_packed", "step_rock", "tin_rolls", "touch", "whizz", "winded", "say_bark"], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
     ];
