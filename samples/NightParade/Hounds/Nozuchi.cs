@@ -85,8 +85,16 @@ internal sealed class Nozuchi : Foe
     public static void Step(ProjectGame w)
     {
         var n = Of(w); if (n.Shown != "") { n.Begins(n.Shown); n.Shown = ""; } if (w.Tick < n._tick || w.Tick > n._tick + 30 || w.Falls != n._falls) n.Reset(); n._tick = w.Tick; bool there = !Done(w) || n.Mood == Blind.Bound; if (there && !w.Foes.Contains(n)) w.Foes.Add(n); if (!there) { w.Foes.Remove(n); n.Tick(); }
+        n.Dog();
         if (w.Fact("nozuchi.spout") == "runs" && w.Tick % Beat == Knocks) w.Cue("nozuchi-knock", Spring + new Vector3(0, .35f, 0), 1);
     }
+    /// <summary>Your dog goes as far as the road. There it lies down flat, and nothing brings it nearer or makes it bark, until it is over.</summary>
+    private void Dog()
+    {
+        var d = _w.Dog; float far = Far(_w.Hunter.Feet, Middle); bool lies = d.Lies && d.Goes is { } at && Far(at, Flattens) < .1f, over = Done(_w);
+        if (!lies && !over && far < 23 && d.Mood is Dogs.Heel or Dogs.Sit && d.Goes == null && Far(d.Feet, Flattens) < 60) { d.Lies = true; d.Visit(Flattens, Middle); } else if (lies && (over || far > 32)) { d.Lies = false; d.Leave(); }
+    }
+    private static readonly Vector3 Flattens = Ground.On(new(-693.4f, 0, 582.2f));
     private void Begins(string how)
     {
         _tick = _w.Tick; _falls = _w.Falls; var h = _w.Hunter.Feet; if (how == "near") { Lay(h + new Vector3(-1.5f, 0, -1.1f), new(.8f, 0, .6f)); _heard = h; Heard = _w.Tick; Rears = .7f; Gape = 1; Go(Blind.Near); } else if (how == "stunned") { Lay(Rock + new Vector3(-1.4f, 0, -1.4f), new(.75f, 0, .66f)); Go(Blind.Stunned); }

@@ -87,7 +87,7 @@ internal sealed class Dog(ProjectGame game)
         Ticks++; _onward.Tick();
         if (Rest > 0) Rest--; if (_fed > 0 && --_fed % 3 == 0 && Rest > 0) Rest--; // Who has eaten is sooner on its legs again.
         var hunter = game.Hunter;
-        var foe = game.Rival;
+        var foe = game.Rival is Nozuchi ? null : game.Rival; // To that one it makes no sound.
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0;

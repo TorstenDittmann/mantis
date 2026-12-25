@@ -37,7 +37,7 @@ internal static class NozuchiPlace
         // Three stones lie in the gutter's bed, and each one is heard.
         if (spout is ("set" or "two" or "one") && w.Tick - n.Lifted is > 80 or < 0) yield return new("nozuchi." + spout, axle + new Vector3(-.2f, .35f, -.8f), "Lift a stone out of the water", g => { Nozuchi.Of(g).Lifted = g.Tick; g.Facts["nozuchi.spout"] = spout switch { "set" => "two", "two" => "one", _ => "runs" }; g.Cue("stone", axle, 1); g.Cue("splash", axle, .6f); }) { Reach = 2.6f, Fights = true };
         if (spout == "" && w.Fact("nozuchi.seen") == "") yield return new("nozuchi.look", axle, "Look at the spring", g => { g.Facts["nozuchi.seen"] = "1"; g.Tell("Two posts and a pin, worn round. Something hung here that moved. The stone under it has a dent as deep as a thumb.", 330); }) { Reach = 2.3f };
-        if (end is "heard" or "killed" && w.Fact("nozuchi.bell") == "") yield return new("nozuchi.bell", Bell(w), "Pick up what fell out of its mouth", g => { g.Facts["nozuchi.bell"] = "1"; g.Charms++; g.Cue("cup", Bell(g), .6f); g.Tell("A monk's hand bell. The clapper is worn away on one side. A paper is wound around the handle, and the prayer on it is much too long.", 380); }) { Reach = 2.3f };
+        if (end is "heard" or "killed" && w.Fact("nozuchi.bell") == "") yield return new("nozuchi.bell", Bell(w), "Pick up what fell out of its mouth", g => { g.Facts["nozuchi.bell"] = "1"; g.Charms++; g.Cue("cup", Bell(g), .6f); g.Tell("A monk's hand bell. The clapper is worn away on one side. A paper is wound around the handle, and the prayer on it is much too long.", 380); }) { Reach = 2.8f };
     }
     private static Vector3 Bell(ProjectGame w) { var n = Nozuchi.Of(w); var head = n.Spine[0]; var off = Exact.Unit(Exact.Flat(head - n.Spine[2])); return Ground.On(head + Exact.Scale(off, .55f), .05f); }
 
@@ -50,7 +50,7 @@ internal static class NozuchiPlace
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly Look Mud = new("loam", new Wear(.6f, 0) { Uneven = .8f, Wet = .8f, Tint = new(.95f, .80f, .60f, .6f) }), Wetstone = new("granite", new Wear(.4f, .4f, .75f) { Uneven = 1, Relief = 1.1f, Wet = .5f, Tint = new(.62f, .64f, .60f, .7f) }, .8f, true), Bark = new("cedar", new Wear(.6f, .2f, .5f) { Uneven = 1, Relief = 1.3f, Wet = .5f, Tint = new(.55f, .42f, .33f, .7f) });
+    private static readonly Look Mud = new("loam", new Wear(.6f, 0) { Uneven = 1, Relief = 1.5f, Wet = .30f, Tint = new(.80f, .66f, .46f, .7f) }), Wetstone = new("granite", new Wear(.4f, .4f, .75f) { Uneven = 1, Relief = 1.1f, Wet = .5f, Tint = new(.62f, .64f, .60f, .7f) }, .8f, true), Bark = new("cedar", new Wear(.6f, .2f, .5f) { Uneven = 1, Relief = 1.3f, Wet = .5f, Tint = new(.55f, .42f, .33f, .7f) });
 
     private static void Build(Maker m, Maker fine)
     {
@@ -63,7 +63,9 @@ internal static class NozuchiPlace
         m.Turned(Looks.Water, L(Spring, .10f), [new(0, 0), new(.52f, 0), new(.52f, .002f), new(0, .002f)], null, 26); m.Stone(Wetstone, L(Spring.X, Spring.Z + .33f, .13f), new(.30f, .20f, .26f), .3f, .3f, new(1.0f), 20);
         foreach (int s in (int[])[-1, 1]) m.Log(Bark, L(Spring.X + s * .17f, Spring.Z - .12f, -.1f), L(Spring.X + s * .17f, Spring.Z - .12f, .70f), .042f, .038f, default, null, .04f, 10); m.Tube(Looks.Bamboo, [L(Spring.X - .24f, Spring.Z - .12f, .56f), L(Spring.X + .24f, Spring.Z - .12f, .56f)], _ => .012f, new(.6f), 8, null, 0, true);
         foreach (float z in (float[])[-1.35f, -2.6f]) foreach (int s in (int[])[-1, 1]) m.Log(Bark, L(Spring.X + s * .16f, Spring.Z + z, -.1f), L(Spring.X - s * .07f, Spring.Z + z, .95f - z * .02f), .026f, .022f, default, null, .05f, 8);
-        for (int k = 0; k < 9; k++) m.Stone(Wetstone, L(Spring.X - 1.1f + 2.2f * Dice(k, 9), Spring.Z - 3.5f - .7f * Dice(k, 10), .2f), new(.7f + .5f * Dice(k, 11), .7f + .5f * Dice(k, 12), .6f), Dice(k, 13) * 6, .5f, new(.65f + .25f * Dice(k, 14)), 16);
+        ReadOnlySpan<(float X, float Z, float Up, float Wide, float High, float Deep, float Turn)> bank = [(-.62f, -3.55f, .10f, 1.5f, .8f, 1.0f, .5f), (.70f, -3.85f, .16f, 1.7f, 1.15f, 1.2f, -.4f), (.05f, -4.45f, .42f, 1.9f, 1.0f, 1.1f, .2f), (-1.55f, -4.15f, .02f, .8f, .5f, .7f, 1.1f), (1.75f, -3.35f, .02f, .7f, .42f, .6f, 2.0f), (.12f, -3.22f, .01f, .5f, .32f, .4f, .9f), (-1.1f, -2.95f, 0, .36f, .24f, .3f, 0)];
+        int stone = 0; foreach (var b in bank) { m.Stone(Wetstone, L(Spring.X + b.X, Spring.Z + b.Z, b.Up), new(b.Wide, b.High, b.Deep), b.Turn, .34f, new(.62f + .22f * Dice(stone, 14)), 34); stone++; }
+        for (int k = 0; k < 90; k++) { float a = Dice(k, 60) * Tau; var at = L(Spring.X + (Dice(k, 61) - .5f) * 3.4f, Spring.Z - 3.0f - 1.1f * Dice(k, 62), .02f); fine.Stalk(Looks.Leafy, at, at + new Vector3(Cos(a) * .16f, .20f + .26f * Dice(k, 63), Sin(a) * .16f), .013f, new Vector3(.75f, 1.1f, .5f) * (.7f + .5f * Dice(k, 64))); }
         // Three young cedars that it broke. They all point down the slope.
         Felled(m, fine, new(-711.6f, 0, 551.6f), new(-707.4f, 0, 556.8f), 1); Felled(m, fine, new(-700.4f, 0, 556.5f), new(-699.2f, 0, 563.6f), 2); Felled(m, fine, new(-718.6f, 0, 563.4f), new(-713.6f, 0, 567.8f), 3);
         // Somebody's sandal, and somebody's hat, as flat as paper.
@@ -75,10 +77,11 @@ internal static class NozuchiPlace
         // Bends run softly into each other.
         Vector3 On(float t) { t *= lane.Length - 1; int i = Math.Min((int)t, lane.Length - 2); t -= i; Vector3 a = lane[Math.Max(0, i - 1)], b = lane[i], c = lane[i + 1], d = lane[Math.Min(lane.Length - 1, i + 2)]; return .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }
         Vector3 Way(float t) { var w = On(Min(1, t + .01f)) - On(Max(0, t - .01f)); w.Y = 0; return Vector3.Normalize(w); }
-        Vector3 At(float u, float v) { var p = On(v); var w = Way(v); float x = u * 2 - 1, wide = .56f * (1 + .55f * Maker.Wave(v * 24, u > .5f ? 2 : 7, 7340 + (uint)id) + .2f * Maker.Wave(v * 80, u > .5f ? 3 : 9, 7345)); p += new Vector3(-w.Z, 0, w.X) * x * wide; float edge = Max(Pow(Abs(x), 5), Max(Easing.Smooth(1 - v / .04f), Easing.Smooth((v - .96f) / .04f))); return L(p.X, p.Z, .050f - .055f * (1 - x * x) * .35f - .13f * edge + .014f * Maker.Wave(p.X * 3.1f, p.Z * 3.1f, 7350)); }
-        m.Sheet(Mud, At, 10, 110, Vector3.UnitY, (u, v) => { var p = At(u, v); return new(p.X * .8f, p.Z * .8f); }, (u, v) => new(Vector3.One * (.70f + .35f * Maker.Wave(v * 50, u * 4, 7360)), 1));
+        Vector3 At(float u, float v) { var p = On(v); var w = Way(v); float x = u * 2 - 1, wide = .56f * (1 + .55f * Maker.Wave(v * 24, u > .5f ? 2 : 7, 7340 + (uint)id) + .2f * Maker.Wave(v * 80, u > .5f ? 3 : 9, 7345)); p += new Vector3(-w.Z, 0, w.X) * x * wide; float edge = Max(Pow(Abs(x), 5), Max(Easing.Smooth(1 - v / .04f), Easing.Smooth((v - .96f) / .04f))); return L(p.X, p.Z, .050f - .055f * (1 - x * x) * .35f - .13f * edge + .020f * Maker.Wave(p.X * 3.1f, p.Z * 3.1f, 7350) + .022f * Maker.Wave(p.X * 8.3f, p.Z * 8.3f, 7351)); }
+        m.Sheet(Mud, At, 14, 300, Vector3.UnitY, (u, v) => { var p = At(u, v); return new(p.X * .8f, p.Z * .8f); }, (u, v) => new(Vector3.One * (.70f + .35f * Maker.Wave(v * 50, u * 4, 7360)), 1));
         // Reeds and grass that lie in the direction in which it came.
         for (int k = 0; k < 760; k++) { float t = Dice(k, 20 + (uint)id), x = (Dice(k, 30 + (uint)id) + Dice(k, 34 + (uint)id) - 1) * 1.05f; var p = On(t); var w = Way(t); var side = new Vector3(-w.Z, 0, w.X); p += side * x; float tall = .22f + .34f * Dice(k, 40), lean = (Dice(k, 41) - .5f) * .9f + x * .5f; var tip = p + (w + side * lean) * tall; float up = Abs(x) > .7f ? .16f : .02f; (Abs(x) > .7f ? m : fine).Stalk(Looks.Leafy, L(p.X, p.Z, .035f), L(tip.X, tip.Z, .050f + up * Dice(k, 42)), .011f, Vector3.Lerp(new(1.05f, 1.25f, .55f), new(1.7f, 1.35f, .75f), Dice(k, 43)) * (.65f + .5f * Dice(k, 44)), new(0, .02f, 0)); }
+        for (int k = 0; k < 900; k++) { float t = Dice(k, 70 + (uint)id), s = k % 2 * 2 - 1, x = s * (.36f + .40f * Dice(k, 74)); var p = On(t); var w = Way(t); var side = new Vector3(-w.Z, 0, w.X); p += side * x; var tip = p + side * (s * (.10f + .16f * Dice(k, 75))) + w * (.22f * Dice(k, 76)); m.Stalk(Looks.Leafy, L(p.X, p.Z, .01f), L(tip.X, tip.Z, .10f + .26f * Dice(k, 77)), .013f, Vector3.Lerp(new(.70f, 1.05f, .42f), new(1.35f, 1.25f, .60f), Dice(k, 78)) * (.6f + .5f * Dice(k, 79))); }
     }
     private static void Felled(Maker m, Maker fine, Vector3 root, Vector3 top, int id)
     {
