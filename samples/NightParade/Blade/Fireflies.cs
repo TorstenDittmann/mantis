@@ -85,7 +85,7 @@ internal sealed class Fireflies
             foreach (var m in host.Men)
             {
                 var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (m.Mood == Soldiers.Lies) p = p with { Up = 0, Step = 0 }; float ground = Ground.Height(p.Feet.X, p.Feet.Z); if (away > 55) { for (int i = 0; i < Within + Sparks; i++) _worn[at++] = new(none * Matrix4x4.CreateTranslation(p.Feet), Vector4.One); continue; }
-                var held = _shape.Add(p, host.Side, m.Number + (host.Side < 0 ? 0 : 20), m.Leads && m.Number == Host.Many ? Bears.Fan : m.Leads ? Bears.Fan : m.Short ? Bears.Stump : Bears.Spear, m.Number == Host.Many, ground, away < 7);
+                var held = _shape.Add(p, host.Side, m.Number + (host.Side < 0 ? 0 : 20), m.Leads && m.Number == Host.Many ? Bears.Fan : m.Leads ? Bears.Fan : m.Short ? Bears.Stump : Bears.Spear, m.Number == Host.Many, ground, RankShape.Seen(away));
                 float alive = m.Mood == Soldiers.Lies ? 0 : m.Mood == Soldiers.Falls ? 1 - Ease(0, 30, m.Ticks) : Ease(.02f, .4f, p.Up), shine = .35f + .65f * drum, t = m.Mood == Soldiers.Thrusts ? m.Ticks + canvas.Blend : 0; bool stunned = m.Mood is Soldiers.Reels or Soldiers.Bitten;
                 for (int i = 0; i < Within; i++)
                 {

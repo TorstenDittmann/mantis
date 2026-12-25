@@ -13,6 +13,8 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     public Func<float, Vector3?> Where { get; init; } = hour => hour is > 5.5f and < 20 ? Isle.Of(place).Plan.On(x, 0, z) : null;
     /// <summary>Where it is because of what has happened. It goes before <see cref="Where"/>.</summary>
     public Func<ProjectGame, Vector3?>? Stands { get; init; }
+    /// <summary>What the hands do while nobody comes near, and whether one kneels for it.</summary>
+    public Func<ProjectGame, (Folk.Work Does, bool Sits)>? Busy { get; init; }
     public bool Here { get; private set; }
     public string Says(ProjectGame w) => says(w);
 
@@ -46,7 +48,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
         new("genzo", "Genzo the smith", "momiji", 0, 0, w => Tale.Bride.Waits(w) && w.Fact("ape.terms") != "" ? "“In a litter one does not swing,” says the smith. “One stabs.”" : w.Fact("ground") != "" ? "“Do not let it rust,” says the smith. “It has only just learned to talk.”" : w.Bones > 0 ? "“Bone. Good. Steel remembers what it is made of.”" : "“That blade is honest. It is also dull.”") { Stands = w => w.Hour is > 5.5f and < 20 ? Tale.Wake.On(-26.4f, -2.8f) : null },
         new("miller", "The miller", "mill", 6, 8, Yokai.MillersDaughter.Miller),
         new("shichi", "Shichi the tea seller", "momiji", 9, -3, Yokai.Teahouse.Seller),
-        new("fuki", "Fuki", "fireflies", 0, 0, Blade.Truce.Fuki) { Stands = Blade.Truce.Mourns },
+        new("fuki", "Fuki", "fireflies", 0, 0, Blade.Truce.Fuki) { Stands = Blade.Truce.Mourns, Busy = w => Skies.Air.Dark(w) ? (Folk.Work.None, false) : (Folk.Work.Pastes, true) },
         new("suzu", "Suzu", "mill", 3.4f, 6.5f, Yokai.MillersDaughter.Suzu)
     ];
 }

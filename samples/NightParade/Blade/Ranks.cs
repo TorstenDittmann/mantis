@@ -180,14 +180,16 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
     /// <summary>At the breast of whoever stands there, as far as the line lets him turn.</summary>
     private Vector3 Aims(Hunter h) { var hand = Feet + new Vector3(0, .9f, 0); var to = h.Eyes - new Vector3(0, .42f, 0) - hand; var flat = Unit(Flat(to)); if (Dot(flat, host.Face) < .87f) { float side = Dot(flat, Right(host.Face)) < 0 ? -1 : 1; flat = Unit(Scale(host.Face, .87f) + Scale(Right(host.Face), .49f * side)); } return Unit(flat + new Vector3(0, Math.Clamp(to.Y / MathF.Max(1, Length(Flat(to))), -.25f, .25f), 0)); }
 
+    private void Bones() => Bones(Pose, Leads, Short, Body);
+    private (Vector3 Hand, Vector3 Tip) Spear(in RankPose p) => Spear(p, Leads, Short);
     /// <summary>The same places as in the picture: see <see cref="RankShape.Add"/>.</summary>
-    private void Bones()
+    internal static void Bones(in RankPose p, bool leads, bool cut, Bone[] body)
     {
-        var p = Pose; var r = Right(Ahead); Vector3 P(float x, float y, float z) => Feet + Scale(r, x) + new Vector3(0, y, 0) + Scale(Ahead, z); float hip = Mix(.10f, .84f - .10f * p.Level, p.Up), lean = p.Lean + .12f * p.Level;
-        Body[Skirt] = new(P(0, hip - .20f, 0), P(0, hip + .05f, .02f), .19f); Body[Chest] = new(P(p.Sway * .2f, hip + .12f, lean * .2f), P(p.Sway * .4f, hip + .40f, lean * .4f), .19f); Body[Skull] = new(P(p.Sway * .7f, hip + .68f, lean * .7f), P(p.Sway * .7f, hip + .76f, lean * .7f), .15f); Body[Legs] = new(P(0, .08f, .05f), P(0, MathF.Max(.1f, hip - .25f), 0), .13f);
-        var (hand, tip) = Spear(p); Body[Shaft] = Leads ? new(hand, hand + Scale(Unit(tip - hand), .4f), .03f) : new(Mix(hand, tip, .22f), tip, .022f);
+        var feet = p.Feet; var ahead = p.Ahead; var r = Right(ahead); Vector3 P(float x, float y, float z) => feet + Scale(r, x) + new Vector3(0, y, 0) + Scale(ahead, z); float hip = Mix(.10f, .84f - .10f * p.Level, p.Up), lean = p.Lean + .12f * p.Level;
+        body[Skirt] = new(P(0, hip - .20f, 0), P(0, hip + .05f, .02f), .19f); body[Chest] = new(P(p.Sway * .2f, hip + .12f, lean * .2f), P(p.Sway * .4f, hip + .40f, lean * .4f), .19f); body[Skull] = new(P(p.Sway * .7f, hip + .68f, lean * .7f), P(p.Sway * .7f, hip + .76f, lean * .7f), .15f); body[Legs] = new(P(0, .08f, .05f), P(0, MathF.Max(.1f, hip - .25f), 0), .13f);
+        var (hand, tip) = Spear(p, leads, cut); body[Shaft] = leads ? new(hand, hand + Scale(Unit(tip - hand), .4f), .03f) : new(Mix(hand, tip, .22f), tip, .022f);
     }
-    private (Vector3 Hand, Vector3 Tip) Spear(in RankPose p) { var r = Right(p.Ahead); float k = Easing.Smooth(p.Level); var hand = Mix(p.Feet + Scale(r, .27f) + new Vector3(0, 1.02f, 0) + Scale(p.Ahead, .16f), p.Feet + Scale(r, .20f) + new Vector3(0, .90f, 0) + Scale(p.Ahead, -.02f) + Scale(p.Aim, p.Reach), p.Level); var way = Unit(Mix(new Vector3(0, 1, 0) + Scale(r, .04f), p.Aim + new Vector3(0, -.06f, 0), k)); return (hand, hand + Scale(way, Leads ? .45f : Short ? RankShape.Short : RankShape.Fore)); }
+    internal static (Vector3 Hand, Vector3 Tip) Spear(in RankPose p, bool leads, bool cut) { var r = Right(p.Ahead); float k = Easing.Smooth(p.Level); var hand = Mix(p.Feet + Scale(r, .27f) + new Vector3(0, 1.02f, 0) + Scale(p.Ahead, .16f), p.Feet + Scale(r, .20f) + new Vector3(0, .90f, 0) + Scale(p.Ahead, -.02f) + Scale(p.Aim, p.Reach), p.Level); var way = Unit(Mix(new Vector3(0, 1, 0) + Scale(r, .04f), p.Aim + new Vector3(0, -.06f, 0), k)); return (hand, hand + Scale(way, leads ? .45f : cut ? RankShape.Short : RankShape.Fore)); }
 
     public override void Touch()
     {

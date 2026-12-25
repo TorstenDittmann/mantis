@@ -55,17 +55,28 @@ internal static partial class All
     public static float Lid(ProjectGame w, float blend) { float lid = 0; foreach (var s in Each) if (s.Lid != null) lid = MathF.Max(lid, s.Lid(w, blend)); return lid; }
 
     // Which of them have been asked to come, and in a browser what is still to be made.
-    private static readonly HashSet<string> _asked = []; private static readonly Queue<Action> _parts = []; private static int _pictures;
+    private static readonly Dictionary<string, Task> _asked = []; private static readonly Queue<Action> _parts = []; private static int _pictures;
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         foreach (var s in Each)
         {
-            if (s.Parts != null && !_asked.Contains(s.Id) && Vector3.Distance(canvas.Eye, s.At()) < s.Ahead)
+            bool late = false;
+            if (s.Parts != null)
             {
-                _asked.Add(s.Id); var parts = s.Parts(); if (OperatingSystem.IsBrowser()) foreach (var part in parts) _parts.Enqueue(part); else Task.Run(() => { foreach (var part in parts) part(); });
+                float far = Vector3.Distance(canvas.Eye, s.At()); _asked.TryGetValue(s.Id, out var comes);
+                if (comes == null && far < s.Ahead) _asked[s.Id] = comes = Comes(s.Parts());
+                if (comes?.IsFaulted == true) comes.GetAwaiter().GetResult();
+                // Nobody waits for a place that is still far away: it comes into the picture when all of it has been made.
+                late = comes?.IsCompleted != true && far > 70 && !Show.Still;
             }
-            if (s.Draw != null && s.Near(canvas.Eye)) s.Draw(canvas, w);
+            if (!late && s.Draw != null && s.Near(canvas.Eye)) { s.Draw(canvas, w); Weight.Part("site " + s.Id, canvas.Scene); }
         }
         if (_parts.Count > 0 && ++_pictures % 4 == 0) _parts.Dequeue()();
+    }
+
+    private static Task Comes(IEnumerable<Action> parts)
+    {
+        if (!OperatingSystem.IsBrowser()) return Task.Run(() => { foreach (var part in parts) part(); });
+        var done = new TaskCompletionSource(); foreach (var part in parts) _parts.Enqueue(part); _parts.Enqueue(done.SetResult); return done.Task;
     }
 }
