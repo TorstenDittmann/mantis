@@ -2221,5 +2221,39 @@
   "who": "-",
   "says": "After you.",
   "text": "“After you.”"
+ },
+ {
+  "id": "8d5f4425",
+  "who": "genpachi",
+  "says": "They do not hear me either!",
+  "text": "“They do not hear me either!” says Genpachi.",
+  "how": "loud, much too loud, joking, pleased",
+  "parts": [
+   [
+    "genpachi",
+    "They do not hear me either!"
+   ]
+  ]
+ },
+ {
+  "id": "cbc8016b",
+  "who": "hunter",
+  "says": "Genpachi.",
+  "text": "“Genpachi.”",
+  "how": "almost a whisper, saying the name of a man standing close"
+ },
+ {
+  "id": "6cb334ee",
+  "who": "genpachi",
+  "says": "You did ask. On the road. I heard you.",
+  "text": "“You did ask,” says Genpachi, quite softly. “On the road. I heard you.”",
+  "how": "softly, gentle, slow, close"
+ },
+ {
+  "id": "ad9deeb0",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” shouts Genpachi. Nobody has said anything.",
+  "how": "loud, shouting through rain"
  }
 ]
