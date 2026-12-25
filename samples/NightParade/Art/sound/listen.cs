@@ -15,6 +15,12 @@ string Flag(string name, string other) { int i = Array.IndexOf(args, name); retu
 var plain = args.TakeWhile(a => !a.StartsWith("--")).ToArray();
 string path = plain[0], what = plain.Length > 1 ? plain[1] : "play"; double from = plain.Length > 2 ? double.Parse(plain[2], CultureInfo.InvariantCulture) : 0, seconds = plain.Length > 3 ? double.Parse(plain[3], CultureInfo.InvariantCulture) : 120;
 var only = Flag("--only", ""); bool told = args.Contains("--told"); if (File.Exists(path)) File.Delete(path);
+// --solo coast-clap leaves only these cues, with commas between them, to measure one sound in its place.
+if (Flag("--solo", "") is { Length: > 0 } solo)
+{
+    var of = (IDictionary<string, MantisProject.Sounds.Layer[]>)typeof(MantisProject.Sounds.Layers).GetField("Of", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+    foreach (string cue in of.Keys.Where(k => !solo.Split(',').Contains(k)).ToArray()) of[cue] = [];
+}
 var mixer = new SoundMixer(48000); var player = new AudioPlayer(mixer); var block = new float[1600]; double power = 0, worst = 0; int loud = 0, first = (int)(from * 60), last = first + (int)(seconds * 60); string chapter = "";
 void Hear(ProjectGame game)
 {
