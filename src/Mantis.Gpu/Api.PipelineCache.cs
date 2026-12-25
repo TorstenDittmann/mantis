@@ -442,17 +442,23 @@ public static unsafe partial class Api
                 // Another thread may have compiled the same text meanwhile.
                 if (!cache.Modules.TryAdd(hash, module)) return module;
                 W.ShaderModuleAddRef(module);
-                try
-                {
-                    string path = ShaderPath(cache, hash);
-                    if (!File.Exists(path)) WriteAtomic(path, code.ToArray());
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    device.Pipelines.Error = e.Message;
-                }
+                StoreText(device, cache, hash, code);
             }
         return module;
+    }
+
+    // Keep the shader text that a recipe names. Lock Modules, since builder threads store text too.
+    private static void StoreText(Device device, PipelineCache cache, string hash, ReadOnlySpan<byte> code)
+    {
+        try
+        {
+            string path = ShaderPath(cache, hash);
+            if (!File.Exists(path)) WriteAtomic(path, code.ToArray());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            device.Pipelines.Error = e.Message;
+        }
     }
 
     private static nint CompileModule(Device device, ReadOnlySpan<byte> code)
