@@ -53,8 +53,11 @@ internal sealed class Finds(params Finds.Left[] lies) : Place
         Matrix4x4 In(int k) => Matrix4x4.CreateTranslation(0, 0, .225f) * Matrix4x4.CreateRotationY(k * Tau / 5) * top; for (int k = 0; k < 5; k++) yield return Set(dish, In(k));
         // Small green stars of soapstone in one of them, as they gave them to the dead.
         var green = Matter.Of("sandstone", new Wear(Dirt: .3f, Edges: .5f) { Uneven = .4f, Relief = .3f, Tint = new(.42f, .62f, .50f, 1) }, .1f); var star = Matter.Dress(Star(.017f, .0055f), green, 5); foreach (var (x, z, turn) in ((float, float, float)[])[(-.022f, -.014f, .3f), (.018f, -.020f, 1.1f), (.004f, .021f, 2f)]) yield return Set(star, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, .0026f, z) * In(3));
-        if (find != Laid.Tin) yield break; var metal = Matter.Of("tin", new Wear(Dirt: .30f, Edges: .6f) { Uneven = .35f, Relief = .4f }, .16f); foreach (var part in Tin()) yield return Set(Matter.Dress(part, metal, 11), Matrix4x4.CreateRotationY(.55f) * Matrix4x4.CreateTranslation(0, .0022f, 0) * In(0));
+        if (find != Laid.Tin) yield break; foreach (var part in Opened()) yield return Set(part, Matrix4x4.CreateRotationY(.55f) * Matrix4x4.CreateTranslation(0, .0022f, 0) * In(0));
     }
+
+    /// <summary>A tin as they open it, standing on its foot, for whoever lays down more of them.</summary>
+    public static IEnumerable<Mesh> Opened() { var metal = Matter.Of("tin", new Wear(Dirt: .75f, Edges: .8f) { Uneven = .7f, Relief = .4f, Tint = new(1.7f, 1.45f, 1.2f, 1) }, .42f); foreach (var part in Tin()) yield return Matter.Dress(part, metal, 11); }
 
     // ---- Shapes
 

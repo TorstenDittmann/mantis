@@ -26,7 +26,7 @@ internal static class Script
         new("silence:wireless", 10, Lines05.Signal), new("silence:northwest", 30, Lines05.Shaft), new("silence:northwest", 62, Lines05.Larsen),
         new("graves:traces", 30, Lines06.Prints), new("pass:climb", 38, Lines07.Windows), new("pass:gap", 16, Lines07.Weight), new("pass:city", 30, Lines07.River),
         new("city:down", 16, Lines08.Steps), new("city:alleys", 12, Lines08.Below), new("city:arch", 2, Lines08.Two),
-        new("walls:rebellion", 4, Lines09.Graves), new("walls:map", 2, Lines09.Shunned), new("petrol:smell", 12, Lines10.Tracks), new("petrol:room", 8, Lines10.Tin),
+        new("walls:rebellion", 4, Lines09.Graves), new("walls:map", 2, Lines09.Shunned), new("petrol:room", 8, Lines10.Tin),
         new("home:wake", 10, Lines11.Table), new("home:wake", 22, Lines11.Six), new("home:home", 14, Lines11.House), new("birds:vault", 9, Lines12.Birds), new("chase:run", 7, Lines13.Hurt), new("last:engine", 14, Lines14.Hurry),
     ];
 
