@@ -13,7 +13,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
     private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist; private int _looms; private readonly LongStreet _street = new([new(-10, 0, 244), new(27, 0, 186), new(17, 0, 155), new(22, 0, 121), new(12, 0, 90), new(4, 0, 40), new(1, 0, 14)]);
     public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
-    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Looming(() => _mist, () => _looms), new Speck()];
+    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Sticks("sticks"), new Looming(() => _mist, () => _looms), new Speck()];
     private void Lay(Level level)
     {
         level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); DeadCity.Star(level, _walls, Rampart);
@@ -75,7 +75,18 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             if (off.Count == 0) { int next = Enumerable.Range(0, 3).Where(i => !parked.Bare(i)).MinBy(i => w.Hero.Flat(parked.Hem(w, i))); w.Aim("Pull the covers off the engines", handle: $"cover-{next}"); }
             yield return () => off.Count > 0; int bare = off.Dequeue(); yield return w.After(1.4f); parked.Try(w, bare); Come(bare == 2 ? 8 : -48); yield return w.After(1.2f); if (done > 0) Come(bare == 2 ? -40 : 2);
         }
-        w.Aim("Keep them away from the plane"); yield return w.Won(); parked.Try(w, 0); w.Rest(); yield return w.Hush();
+        w.Aim("Keep them away from the plane");
+        // When only a few are left they turn away from him, and more come from both sides that do not look at him either. All of them creep to one place and become one heap.
+        yield return () => w.Beings.Count(b => b is Shed { Foe: true }) <= 2; w.Rest(); w.Play("dread", 1); var heap = w.Level.On(Plane.X + 3, Plane.Z - 27); foreach (float x in (float[])[-26, -17, 19, 28]) w.Bring(new Shed($"late-{x}", w.Level.On(Plane.X + x, Plane.Z - 38 + MathF.Abs(x) * .3f)));
+        foreach (var it in w.Beings) if (it is Shed && !it.Dead) { it.Foe = false; it.Go(4.6f, heap); } int since = w.Tick; yield return () => w.Beings.All(b => b is not Shed || b.Dead || Exact.Length(b.Feet - heap) < 1.6f) || w.Tick - since > 60 * 10;
+        w.Beings.RemoveAll(b => b is Shed && !b.Dead); var risen = (Risen)w.Bring(new Risen("risen", heap, 3.14f)); (risen.Life, risen.Foe, risen.Fierce) = (5, true, (1.6f, .27f)); yield return () => risen.Up || risen.Dead; w.Play("fight", 1); w.Aim(w.Arms.Count(Weapon.Dynamite) > 0 ? "Stop it. You still have dynamite" : "Stop it. Shoot when it shows a head");
+        // Whoever has thrown his last stick gets two more, beside the plane. The way there is what they cost.
+        var won = w.Won(); int empty = 0; yield return () =>
+        {
+            if (risen.Dead || w.Arms.Count(Weapon.Dynamite) > 0 || w.Level.Handle("sticks") is { Used: false }) empty = 0; else if (++empty == 60 * 5) { w.Level.Add(new("sticks", w.Level.On(Plane.X + 3.4f, Plane.Z - 3.5f) + new Vector3(0, .03f, 0), "Take two sticks of dynamite", x => { x.Arms.Give(Weapon.Dynamite, 2); x.Aim("Stop it. You still have dynamite"); }) { Hold = .6f, Reach = 2.4f, Grip = "take" }); w.Aim("Danforth has put more dynamite beside the plane", handle: "sticks"); }
+            return won();
+        };
+        parked.Try(w, 0); w.Rest(); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Flight(World w)
     {
