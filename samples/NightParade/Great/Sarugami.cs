@@ -181,7 +181,7 @@ internal sealed class Sarugami : Foe
     private const float Most = 8, Reels = 11;
     private float Lose(float cost)
     {
-        cost = MathF.Min(cost, (Mood == Rite.Dizzy ? Reels : Most) - _bled); if (!Ashamed) cost = MathF.Min(cost, Health - 46); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
+        cost = MathF.Min(cost, (Mood == Rite.Dizzy ? Reels : Ashamed ? Most * 1.25f : Most) - _bled); if (!Ashamed) cost = MathF.Min(cost, Health - 46); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
         Health = 0; Go(Rite.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.3f); Says("“Say it. Please. Somebody must still know it.”", 260); return cost;
     }
     public override float Wound(int part, float force, Vector3 at, string how)
@@ -218,7 +218,7 @@ internal sealed class Sarugami : Foe
             Arms(new(-.24f, .05f + .20f * MathF.Max(0, MathF.Cos(a)) * run, -.92f - .34f * l * run), new(.24f, .05f + .20f * MathF.Max(0, MathF.Cos(a + 2.2f)) * run, -.92f - .34f * r * run), new(.05f, -.45f, -.9f), .55f); p.PalmL = p.PalmR = new(0, -.8f, .5f); p.KneeL = new(-.6f, .1f, -1); p.KneeR = new(.6f, .1f, -1);
             p.FootL = new(-.16f, .10f * MathF.Max(0, MathF.Cos(a + 3.4f)) * run, .16f - .26f * MathF.Sin(a + 3.4f) * run); p.FootR = new(.16f, .10f * MathF.Max(0, MathF.Cos(a + 3.9f)) * run, .16f - .26f * MathF.Sin(a + 3.9f) * run);
         }
-        void Knees() { p.Hips = new(0, .40f, .12f); p.Waist = new(0, 1, -.10f); p.Spine = new(0, 1, -.22f); p.KneeL = new(-.35f, -.6f, -1); p.KneeR = new(.35f, -.6f, -1); p.FootL = new(-.15f, .02f, .50f); p.FootR = new(.15f, .02f, .50f); Arms(new(-.20f, .42f, -.24f), new(.20f, .42f, -.24f), new(.25f, -.35f, -1), .15f); steps = false; }
+        void Knees() { p.Hips = new(0, .40f, .12f); p.Waist = new(0, 1, -.10f); p.Spine = new(0, 1, -.22f); p.KneeL = new(-.35f, -.6f, -1); p.KneeR = new(.35f, -.6f, -1); p.FootL = new(-.15f, .02f, .50f); p.FootR = new(.15f, .02f, .50f); Arms(new(-.13f, .40f, -.30f), new(.13f, .40f, -.30f), new(.45f, -.35f, -.8f), .20f); p.ElbowL = new(-.55f, -.9f, .35f); p.ElbowR = new(.55f, -.9f, .35f); steps = false; }
         var dog = _w.Dog.Feet + new Vector3(0, .5f, 0); p.Front = Gaze(Dogward && _w.Dog.Mood != Dogs.Away ? dog : h.Eyes); p.Lids = .55f;
         switch (Mood)
         {
