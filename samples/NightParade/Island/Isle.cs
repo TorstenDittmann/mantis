@@ -63,6 +63,7 @@ internal static class Isle
         new("fireflies", "Firefly marsh", Region.Rain, -281, 440, 40, "view"),
         new("wreck", "The guest from far away", Region.Rain, -420, 760, 14, "camp"),
         new("ropeway", "The two roofs", Region.Rain, -600, 560, 14, "hut"),
+        new("nozuchi", "The broken spout", Region.Rain, -704, 570, 6, "stones"),
         // White valley, spring.
         new("tokowa", "Tokowa", Region.White, -1478, 577, 52, "village"),
         new("roots", "The hall of roots", Region.White, -1211, 718, 40, "great"),
