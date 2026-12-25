@@ -46,7 +46,8 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); float far = Vector3.Distance(at, sight.Eye), turn = to.Turn - from.Turn; if (far > 700) return; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau;
-        int kind = far < 3.4f ? 0 : far < 18 ? 1 : 2; var pose = _poses[kind] ??= (kind == 0 ? HoundLook.Near : kind == 1 ? HoundLook.Middle : HoundLook.Far).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
+        // A dog that runs is seen from behind and in motion, so its longest fur is only for the one at the knee.
+        int kind = far < (Vector3.Distance(from.At, to.At) > .03f ? 1.7f : 3.4f) ? 0 : far < 18 ? 1 : 2; var pose = _poses[kind] ??= (kind == 0 ? HoundLook.Near : kind == 1 ? HoundLook.Middle : HoundLook.Far).CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count;
         pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Coat, _blood, Snow, _seed * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
     }
 }

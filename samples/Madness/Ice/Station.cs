@@ -64,10 +64,10 @@ internal sealed class Station : Place
     {
         if (_ready) yield break; for (int i = 0; i < 3; i++) { var tent = Tent(i + 1); yield return .1f + i * .15f; int kind = i; _still.Add($"pyramid-{i}", tent.Done(false), [.. Tents.Where((_, n) => n % 3 == kind).Select(t => new Instance(Matrix4x4.CreateRotationY(t.Turn) * Matrix4x4.CreateTranslation(Upland.Way(t.X, t.Z)), Vector4.One))]); yield return .2f + i * .15f; }
         var goods = Goods(); yield return .55f; _still.Add("stores", goods.Done(false), [new(Put(Upland.Way(Stores.X, Stores.Y), .12f), Vector4.One)]); yield return .6f; for (int i = 0; i < 2; i++) { int kind = i; _still.Add($"flag-{i}", Flag(i).Done(false), [.. Flags.Where((_, n) => n % 2 == kind).Select(f => new Instance(Put(Upland.Way(f.X, f.Z), .15f * f.X), Vector4.One))]); } yield return .65f;
-        _still.Add("line", Line().Done(false), [new(Put(Upland.Way(19, -48), 1.35f), Vector4.One)]); yield return .7f; foreach (float part in MantisProject.Planes.Ready(PlaneLook.Whole)) yield return .7f + part * .3f; _ready = true;
+        _still.Add("line", Line().Done(false), [new(Put(Upland.Way(19, -48), 1.35f), Vector4.One)]); yield return .7f; foreach (float part in MantisProject.Planes.Ready(PlaneLook.Whole, afar: false)) yield return .7f + part * .3f; _ready = true;
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (!_ready || sight.Eye.Z < -330) return; _still.AppendTo(scene); foreach (var (at, yaw) in Parked) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Upland.Way(at.X, at.Y), yaw), PlaneLook.Whole, eye: sight.Eye);
+        if (!_ready || sight.Eye.Z < -330) return; _still.AppendTo(scene); foreach (var (at, yaw) in Parked) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Upland.Way(at.X, at.Y), yaw), PlaneLook.Whole);
     }
 }

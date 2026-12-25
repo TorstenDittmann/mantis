@@ -153,13 +153,13 @@ internal static class Airframe
         foreach (float s in (float[])[-1, 1]) smith.Sheet(Metal.Smooth, Smith.Steps(.06f, 1.45f, 26), Smith.Steps(0, 2, 14), (r, a) => { float f = r / 1.45f, c = .10f + .13f * MathF.Sin(MathF.Min(1, f * 1.25f) * 2.2f) * MathF.Sqrt(MathF.Max(.0f, 1 - MathF.Pow(f, 9))), pitch = 1.15f - .85f * f, thick = .045f * (1 - f) + .007f, x = (a <= 1 ? a * 2 - 1 : 3 - 2 * a) * c / 2, y = (a <= 1 ? 1 : -.25f) * thick * (1 - MathF.Pow(MathF.Abs(a <= 1 ? a * 2 - 1 : 3 - 2 * a), 2)); if (f < .12f) (x, y) = (x * .5f, y + (a <= 1 ? 1 : -1) * .02f); return new(r * s, (x * MathF.Cos(pitch) - y * MathF.Sin(pitch)) * s, -(x * MathF.Sin(pitch) + y * MathF.Cos(pitch))); }, (r, a) => new(r, a), p => new(0, -MathF.Sin(1.15f - .85f * MathF.Abs(p.X) / 1.45f) * 0, 0), .4f, .6f);
     }
     /// <summary>Small things that make it a machine: steps, rails, a mast with its wire, the tube that feels the speed, and a name on the side.</summary>
-    public static void Fittings(Smith smith, Font font)
+    public static IEnumerable<int> Fittings(Smith smith, Font font)
     {
         smith.Rod(Metal.Iron, new(0, 1.5f, -.6f), new(0, 2.15f, -.5f), .02f, 8); smith.Rod(Metal.Iron, new(0, 2.12f, -.5f), new(0, 3.0f, 9.3f), .004f, 4); smith.Rod(Metal.Iron, new(-8.2f, 1.36f, -2.6f), new(-8.2f, 1.30f, -3.5f), .014f, 8); smith.Rod(Metal.Brass, new(-8.2f, 1.30f, -3.5f), new(-8.2f, 1.30f, -3.68f), .010f, 8);
         foreach (float s in (float[])[-1, 1]) { smith.Pipe(Metal.Iron, [new(s * 1.1f, .92f, -2.6f), new(s * 1.16f, .92f, -2.4f), new(s * 1.16f, .92f, 1.2f), new(s * 1.1f, .92f, 1.4f)], .011f, 6); foreach (float y in (float[])[-.55f, -.05f]) smith.Pipe(Metal.Iron, [new(s * 1.06f, y, -3.5f), new(s * 1.16f, y - .03f, -3.5f), new(s * 1.16f, y - .03f, -3.25f), new(s * 1.08f, y, -3.25f)], .012f, 6); }
         smith.Box(Metal.Iron, new(-1.45f, -1.28f, 1.85f), new(-1.08f, -1.24f, 2.55f), .01f, .7f); foreach (float z in (float[])[1.9f, 2.5f]) smith.Rod(Metal.Iron, new(-1.4f, -1.26f, z), new(-1.02f, -.95f, z), .012f, 6);
         void Name(string text, float size, float y, float z, float side) => smith.Letters(Metal.Chalk, text, font, size, .004f, Matrix4x4.CreateRotationY(side * MathF.PI / 2) * Matrix4x4.CreateTranslation(side * 1.106f, y, z), .6f, 1);
-        foreach (float s in (float[])[-1, 1]) { Name("MISKATONIC UNIVERSITY", .20f, .74f, s > 0 ? -.05f : -.6f, s); Name("ANTARCTIC EXPEDITION 1930-31", .15f, -.19f, -.6f, s); }
+        foreach (float s in (float[])[-1, 1]) { yield return 0; Name("MISKATONIC UNIVERSITY", .20f, .74f, s > 0 ? -.05f : -.6f, s); yield return 1; Name("ANTARCTIC EXPEDITION 1930-31", .15f, -.19f, -.6f, s); }
     }
     /// <summary>The door of the cabin, hinged in front. An angle of zero is shut.</summary>
     public static void Hatch(Smith smith, float angle)

@@ -52,7 +52,7 @@ internal static class Planes
     private static IEnumerable<float> Join(Smith smith, PlaneLook look, bool far)
     {
         bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose;
-        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); yield return .1f; Airframe.Nose(smith); Airframe.Frames(smith); yield return .2f; Airframe.Tail(smith); yield return .3f; if (!far) Airframe.Fittings(smith, Stock.Core.Font("story_text")); yield return .4f; if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); yield return .5f; if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); yield return .1f; Airframe.Nose(smith); Airframe.Frames(smith); yield return .2f; Airframe.Tail(smith); yield return .3f; if (!far) foreach (int _ in Airframe.Fittings(smith, Stock.Core.Font("story_text"))) yield return .35f; yield return .4f; if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); yield return .5f; if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
         Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); if (far) Airframe.Plain(smith, e > 0, (.1f + e * .13f) * MathF.Tau); else Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; yield return .7f + e * .1f; }
     }
     private static (Mesh Body, Mesh Glass) Finished(Smith smith, PlaneLook look)
@@ -61,10 +61,11 @@ internal static class Planes
     }
 
     /// <summary>Make both bodies of a plane now, in steps, before somebody sees it.</summary>
-    public static IEnumerable<float> Ready(PlaneLook look) 
+    /// <param name="afar">Also the simpler body that <see cref="Draw"/> shows far away. Leave it out for a plane that is drawn without an eye.</param>
+    public static IEnumerable<float> Ready(PlaneLook look, bool afar = true)
     {
         if (!Built.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, false)) yield return part * .5f; Built[look] = Finished(smith, look); yield return .6f; }
-        if (!Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
+        if (afar && !Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
         yield return 1;
     }
     private static Mesh Less(Mesh near) { var small = MeshReducer.Simplify(near, near.Indices.Length / 9); return new(small.Vertices, small.Indices) { Shading = near.Shading }; }

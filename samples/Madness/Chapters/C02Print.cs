@@ -19,7 +19,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         new("chasm", Upland.Way(36.6f, -512.6f), 0, Below, "print.up"),
         new("slab", Upland.Way(54, -876), 0, Slab, "print.found"),
     ];
-    public override string[] Packs => [.. ((string[])["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("slate"), .. CampLook.Packs, .. Cockpit.Packs]).Distinct()];
+    public override string[] Packs => [.. ((string[])["c01", "c02", "climb", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("slate"), .. CampLook.Packs, .. Cockpit.Packs]).Distinct()];
     public override Place[] Places() => [new Rough((world, level) =>
     {
         level.Land(Upland.Height, new(20, -450), 640, 2);

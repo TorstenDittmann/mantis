@@ -9,7 +9,7 @@ using MantisProject;
 
 foreach (string stage in args.Where(a => char.IsLower(a[0])))
 {
-    var world = new World(); new Journey(world).Reset(stage); string? only = args.FirstOrDefault(a => char.IsUpper(a[0]));
+    var world = new World(); new Journey(world).Reset(stage); Stock.Fetch([.. world.Chapter.Packs, .. Desk.Packs], true); string? only = args.FirstOrDefault(a => char.IsUpper(a[0]));
     foreach (var place in world.Level.Places)
     {
         string name = place.GetType().Name; if (only != null && name != only) continue; var steps = new List<double>(); var watch = new Stopwatch(); using var load = place.Load(world).GetEnumerator();

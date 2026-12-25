@@ -95,10 +95,10 @@ internal sealed class Pressure : Place
 
     // ---- The picture
 
-    private readonly Mesh[] _near = new Mesh[Kinds], _far = new Mesh[Kinds]; private (Vector3 Middle, int Kind, Instance[] At)[]? _cells;
+    private readonly Mesh[] _near = new Mesh[Kinds], _middle = new Mesh[Kinds], _far = new Mesh[Kinds]; private (Vector3 Middle, int Kind, Instance[] At)[]? _cells;
     public override IEnumerable<float> Load(World world)
     {
-        for (int k = 0; k < Kinds; k++) { if (_near[k] != null) continue; var s = new Shape(); FloeShape.Block(s, Half, Seed(k), 9, 1.5f); _near[k] = s.Build(Looks.Cliff); yield return (k + .5f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 2, 1.5f); _far[k] = s.Build(Looks.Cliff); yield return (k + 1f) / Kinds; }
+        for (int k = 0; k < Kinds; k++) { if (_near[k] != null) continue; var s = new Shape(); FloeShape.Block(s, Half, Seed(k), 9, 1.5f); _near[k] = s.Build(Looks.Cliff); yield return (k + .4f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 5, 1.5f); _middle[k] = s.Build(Looks.Cliff); yield return (k + .7f) / Kinds; s = new(); FloeShape.Block(s, Half, Seed(k), 2, 1.5f); _far[k] = s.Build(Looks.Cliff); yield return (k + 1f) / Kinds; }
     }
     private static Matrix4x4 Matrix(Slab s) => Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(s.Turn) * Matrix4x4.CreateTranslation(s.At);
     private static readonly Vector4 Piece = new(0, .25f, 0, 1), Rests = new(0, 1, 0, 1);
@@ -106,7 +106,7 @@ internal sealed class Pressure : Place
     {
         while (_smoke.Count > 0 && _smoke[0].Tick < _drawn) _smoke.RemoveAt(0); foreach (var (effect, at, tick) in _smoke) _clouds.Add(new(effect, (uint)(tick * 7 + (int)(at.X * 31)), at, sight.Seconds - Math.Clamp(world.Tick - 1 + sight.Blend - tick, 0, 120) / 60f)); _smoke.Clear(); foreach (var cloud in _clouds) { cloud.Advance(sight.Seconds); cloud.Draw(scene); } float now = sight.Seconds; _clouds.RemoveAll(c => c.Finished(now));
         if (_near[0] == null || sight.Eye.Z < Lanes.North - 260 || sight.Eye.Z > 60) return; _cells ??= [.. _slabs.GroupBy(s => (X: (int)MathF.Floor(s.At.X / Step), Z: (int)MathF.Floor(s.At.Z / Step), s.Kind)).Select(g => (new Vector3((g.Key.X + .5f) * Step, Upland.High, (g.Key.Z + .5f) * Step), g.Key.Kind, g.Select(s => new Instance(Matrix(s), Rests)).ToArray()))];
-        foreach (var (middle, kind, at) in _cells) { float far = Vector2.Distance(new(middle.X, middle.Z), new(sight.Eye.X, sight.Eye.Z)); if (far < 330) scene.Batches.Add(new(far < 52 ? _near[kind] : _far[kind], at) { StaticTransforms = true, Id = far < 52 ? "ridge" : "ridge_far" }); }
+        foreach (var (middle, kind, at) in _cells) { float far = Vector2.Distance(new(middle.X, middle.Z), new(sight.Eye.X, sight.Eye.Z)); if (far < 330) scene.Batches.Add(new(far < 30 ? _near[kind] : far < 75 ? _middle[kind] : _far[kind], at) { StaticTransforms = true, Id = far < 75 ? "ridge" : "ridge_far" }); }
         if (Began < 0) return; float t = Began == 0 ? 99 : (world.Tick - 1 - Began + sight.Blend) / 60; foreach (var (slab, _, when) in _born) { float up = Up(when, t); if (up <= 0) continue; var m = Matrix4x4.CreateScale(slab.Size) * Matrix4x4.CreateFromQuaternion(slab.Turn) * Matrix4x4.CreateRotationZ((1 - up) * .5f) * Matrix4x4.CreateTranslation(slab.At - new Vector3(0, (1 - up) * 4.4f, 0)); scene.Batches.Add(new(_near[slab.Kind], [new(m, Piece)]) { Id = "ridge_born" }); }
     }
 }
