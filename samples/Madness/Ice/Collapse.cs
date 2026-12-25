@@ -68,7 +68,8 @@ internal sealed class Collapse(Barrier barrier) : Place
     private Mesh? _gap; private bool _closed;
     private static readonly Vector3[]?[] _hulls = new Vector3[4][];
     private static Vector3[] Hull(uint kind) => _hulls[kind] ??= FloeShape.Corners(new(.86f, 1, .86f), kind * 41 + 40);
-    public void Begin(float z) => Front = z;
+    public void Begin(float z) => Front = _wasFront = z;
+    private float _wasFront;
     /// <summary>It is over. What has not fallen lies too, and the powder still stands over the gully for a while.</summary>
     public void Close(World world) { if (_closed) return; (_closed, Front) = (true, float.NaN); foreach (var t in Towers) if (!t.Lies) (t.Lies, t.Age, t.Fell) = (true, Warning + Falling + 1, world.Tick - 9000); }
     private static readonly ParticleEffect Powder = new() { Capacity = 260, Rate = 9, Duration = 70, Lifetime = new(14, 26), Shape = ParticleShape.Box, ShapeSize = new(16, 6, 110), Direction = Vector3.UnitY, Spread = .5f, Speed = new(1.2f, 3.4f), Drag = .1f, Size = new(12, 22), SizeCurve = new(.5f, 1, 1.6f, 2.2f), Opacity = new(0, .5f, .3f, 0), StartColor = new(.86f, .90f, .95f), EndColor = new(.88f, .91f, .95f), Look = ParticleLook.Puff };
@@ -76,7 +77,7 @@ internal sealed class Collapse(Barrier barrier) : Place
     /// <summary>Begin again after a fall of the player. What lay across the way is there from the start then.</summary>
     public override void Tick(World world)
     {
-        if (float.IsNaN(Front)) return; var team = (world.Role as Sledge)?.Team; float at = team?.At.Z ?? world.Hero.Feet.Z, gap = Front - at;
+        _wasFront = Front; if (float.IsNaN(Front)) return; var team = (world.Role as Sledge)?.Team; float at = team?.At.Z ?? world.Hero.Feet.Z, gap = Front - at;
         // It gains on a slow driver and lets a fast one feel it.
         if (at > -418 && Front > -402) Front -= (gap > 46 ? 11 : gap > 22 ? 7.2f : gap > 12 ? 5.4f : 3.6f) * World.Dt; if (gap < 0 && Front > -400) world.Lose("fell"); if (world.Tick % 24 == 0 && gap < 70) world.Say("rumble", new(at > -300 ? 0 : 4, South.Slope(Front), Front), Vector3.UnitY, Math.Clamp(1.4f - gap / 50, .2f, 1.4f), "ice");
         // Bare ice takes the weight badly. It cracks under the runners, and the cracks run on beside them.
@@ -165,7 +166,7 @@ internal sealed class Collapse(Barrier barrier) : Place
             }
         }
         // The floor goes down in slabs. The powder hides most of it.
-        if (!float.IsNaN(Front)) for (int i = 0; i < 46; i++) { float t = (sight.Seconds * .55f + SeededNoise.At(i, 1, 0, 7)) % 1, z = Front + 2 + 9 * SeededNoise.At(i, 2, 0, 7) + 5 * t; var (middle, half) = South.Gully(z); float x = middle + (SeededNoise.At(i, 3, 0, 7) * 2 - 1) * half, s = .5f + 1.5f * SeededNoise.At(i, 4, 0, 7); list[i % 4].Add(new(Matrix4x4.CreateScale(s * 1.4f, s * .7f, s) * Matrix4x4.CreateRotationZ(t * 2.6f * (i % 2 == 0 ? 1 : -1)) * Matrix4x4.CreateRotationX(t * 1.7f) * Matrix4x4.CreateTranslation(x, South.Slope(z) + 1.2f * MathF.Sin(t * 2.5f) - 14 * t * t, z), Piece)); }
+        if (!float.IsNaN(Front)) for (int i = 0; i < 46; i++) { float t = (sight.Seconds * .55f + SeededNoise.At(i, 1, 0, 7)) % 1, z = _wasFront + (Front - _wasFront) * sight.Blend + 2 + 9 * SeededNoise.At(i, 2, 0, 7) + 5 * t; var (middle, half) = South.Gully(z); float x = middle + (SeededNoise.At(i, 3, 0, 7) * 2 - 1) * half, s = .5f + 1.5f * SeededNoise.At(i, 4, 0, 7); list[i % 4].Add(new(Matrix4x4.CreateScale(s * 1.4f, s * .7f, s) * Matrix4x4.CreateRotationZ(t * 2.6f * (i % 2 == 0 ? 1 : -1)) * Matrix4x4.CreateRotationX(t * 1.7f) * Matrix4x4.CreateTranslation(x, South.Slope(z) + 1.2f * MathF.Sin(t * 2.5f) - 14 * t * t, z), Piece)); }
         for (int k = 0; k < 4; k++) if (list[k].Count > 0) scene.Batches.Add(new(_ice[k], [.. list[k]]) { Id = "ice_tower" });
         foreach (var tower in Towers) { if (tower.Age == 1 || tower.Age > 1 && tower.Age < 12 && _drawn != (int)tower.Seed + 1000) { _drawn = (int)tower.Seed + 1000; var crumbs = new ParticleEmitter(Crumbs with { Duration = 2 }, tower.Seed + 1, tower.From - new Vector3(0, tower.Size, 0), sight.Seconds); _dust.Add(crumbs); } if (tower.Lies && tower.Age == Warning + Falling) { tower.Age++; _dust.Add(new(Cloud, tower.Seed + 90, tower.At + Vector3.UnitY, sight.Seconds)); } }
         if (!float.IsNaN(Front)) { _wall ??= new(Wall, 3, new(0, South.Slope(Front), Front), sight.Seconds); _wall.Position = new(South.Gully(Front).Middle, South.Slope(Front) + .5f, Front + 5); _wall.Advance(sight.Seconds); _wall.Draw(scene); }

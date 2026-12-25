@@ -66,13 +66,19 @@ internal sealed class Team
     public Vector3 Front => At + Scale(Way(Yaw), 1.5f);
     public (Vector3 At, float Yaw, float Tilt, float Pitch) Before { get; private set; }
 
+    // The trace as it is drawn, now and a tick ago: thirteen points of the long one, then for each of six dogs his place and his knot.
+    private Vector3[] _line = new Vector3[25], _wasLine = new Vector3[25];
+    private void String() { (_wasLine, _line) = (_line, _wasLine); for (int k = 0; k <= 12; k++) _line[k] = Along(Trace * (1 - k / 12f)); for (int i = 1; i < 7; i++) { _line[11 + i * 2] = Post(i); _line[12 + i * 2] = Along((i + 1) / 2 * 2.35f + 1); } }
+    /// <summary>A point of the trace between two ticks.</summary>
+    public Vector3 Drawn(int k, float blend) => Vector3.Lerp(_wasLine[k], _line[k], blend);
+
     private static readonly RigidFilter Still = new() { Dynamic = false };
     public static Vector3 Way(float yaw) { var (s, c) = SinCos(yaw); return new(s, 0, -c); }
     private static float Turned(Vector3 from, Vector3 to) { float cross = from.X * to.Z - from.Z * to.X, dot = from.X * to.X + from.Z * to.Z; return dot < 0 ? cross < 0 ? -1.4f : 1.4f : cross; }
 
     public Team(World world, Vector3 at, float yaw, Dog[] dogs)
     {
-        _dogs = dogs; At = world.Level.Floor(at, 3, 8); (Yaw, LeadYaw) = (yaw, yaw); var way = Way(yaw); Lead = At + Scale(way, 1.5f + Slack + Trace); for (int i = 0; i < _trail.Length; i++) _trail[i] = Lead - Scale(way, i * .25f); Before = (At, Yaw, 0, 0); Array.Fill(Effort, 1); for (int i = 0; i < dogs.Length; i++) { var p = Post(i); dogs[i].Put(world.Level.Floor(p, 3, 8), yaw); }
+        _dogs = dogs; At = world.Level.Floor(at, 3, 8); (Yaw, LeadYaw) = (yaw, yaw); var way = Way(yaw); Lead = At + Scale(way, 1.5f + Slack + Trace); for (int i = 0; i < _trail.Length; i++) _trail[i] = Lead - Scale(way, i * .25f); Before = (At, Yaw, 0, 0); Array.Fill(Effort, 1); for (int i = 0; i < dogs.Length; i++) { var p = Post(i); dogs[i].Put(world.Level.Floor(p, 3, 8), yaw); } String(); String();
     }
 
     /// <summary>A point on the trace, so many metres behind the leader.</summary>
@@ -159,6 +165,7 @@ internal sealed class Team
         {
             var dog = _dogs[i]; var post = Post(i); var to = post - dog.Feet; to.Y = 0; float far = Length(to); if (far > .02f) dog.Go(MathF.Min(14, far / dt), post + Scale(to, 1.5f / far)); else dog.Stop(); dog.Act(_balk > 0 ? "bark" : Pace > .3f || tension > 300 ? "pull" : null); if (far < .3f && Pace > .5f) dog.Yaw += Math.Clamp(Turned(Way(dog.Yaw), Way(i == 0 ? LeadYaw : Heading(i))), -.1f, .1f);
         }
+        String();
         if (world.Tick % 20 == 0 && Speed > 1 && !Flies) world.Say("runners", At, way, MathF.Min(1.5f, Speed / 7), "sledge", Glides > .5f ? "ice" : Drift > .3f ? "drift" : "snow");
         float Heading(int i) { int pair = (i + 1) / 2; var d = Along(pair * 2.35f - .4f) - Along(pair * 2.35f + .4f); return Yawn(d); }
     }

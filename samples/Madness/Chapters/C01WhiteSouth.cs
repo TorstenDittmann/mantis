@@ -40,7 +40,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         {
             var (pull, steer, ship) = _other.Pilot(South.Ahead(_other.At, 7)); bool wait = Length(_other.At - _boat.At) > _keep() && _other.At.Z < _boat.At.Z; (_other.Pull, _other.Steer, _other.Shipped) = (wait ? 0 : pull, steer, ship); if (_other.At.Z < -29) _other.Pull = 0; _other.Row(world);
         }
-        if (_answer > 0) Answer(world);
+        if (_answer > 0 && world.Tick >= _answer) Answer(world);
         if (_deep > 0) Deep(world); if (world.Beat.Name == "camp" && world.Hero.Feet.Y < South.Top - 9) world.Lose("fell");
         // Who does not row sits in the bow, or stands at the steering oar.
         static void Ride(World world, Whaleboat boat, string who, float z, float turn) { if (world.Find<Person>(who) is not { } man) return; if (turn > 0) { BoatLook.Helm(world, boat, man); return; } man.Feet = boat.Out(new(0, -.12f, z)); man.Yaw = boat.Yaw; man.Act("sit"); }
@@ -190,7 +190,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private IEnumerable<Func<bool>> Farewell(World w)
     {
         Func<bool> Busy(Func<bool> until) => () => until() || w.Hero.Feet.Z < Mast.Z + 9;
-                if (w.Arms.Count(Weapon.Flare) == 0) w.Arms.Give(Weapon.Flare, 1); w.Arms.Take(Weapon.Flare); int stars = w.Fray.Stars;
+        if (w.Arms.Count(Weapon.Flare) == 0) w.Arms.Give(Weapon.Flare, 1); w.Arms.Take(Weapon.Flare); int stars = w.Fray.Stars;
         yield return w.After(4.2f); _ship.Blow(); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); Turned(w, _ship.Now); yield return w.After(1.6f); w.Speak(Lines01.Horn); w.Aim("Fire a flare into the sky");
         yield return Busy(() => w.Fray.Stars > stars); if (w.Fray.Stars == stars) { Turned(w, null); _ship.Sail(); yield break; }
         // Three times she blows. The steam stands white over her before the sound has come up the ice.
@@ -198,7 +198,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         for (int i = 0; i < 3; i++) { _ship.Blow(); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); yield return w.After(2.7f); }
         _ship.Sail(); w.Blow(w.Coming with { Mist = MathF.Max(w.Coming.Mist, .24f) }, 60); w.Say("hush", w.Hero.Eye, strength: 34); yield return w.After(1.2f);
         // The answer begins while they still look at her. They go to work, and it goes on behind them, three times, and once more when nobody listens any longer.
-        _answer = w.Tick; yield return w.After(3.2f); w.Rest();
+        _answer = w.Tick + 1; yield return w.After(3.2f); w.Rest();
     }
 
     private IEnumerable<Func<bool>> Camp(World w)
