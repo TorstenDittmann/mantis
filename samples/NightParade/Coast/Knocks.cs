@@ -25,8 +25,10 @@ internal sealed class Knocks
     public int Side { get; private set; } = 1;
     /// <summary>What they have in their hands: nothing, a whole ladle, or one without a bottom.</summary>
     public string With { get; private set; } = "";
+    /// <summary>What the boat hook has done: until when each of them stays away, and how many have had enough. After the last one they go.</summary>
+    private readonly int[] _away = new int[5]; public int Taken { get; private set; } public const int All = 10;
     private int _still, _asked, _rap; private bool _over;
-    private const int Cycle = 96, Most = 5, Raising = 4 * 60;
+    private const int Cycle = 96, Most = 5, Raising = 4 * 60, Ends = 10 * Cycle;
 
     /// <summary>What the hunter has taken from the last post: "whole", "open", or nothing.</summary>
     public static string Ladle(ProjectGame w) => w.Fact("coast.ladle");
@@ -34,15 +36,18 @@ internal sealed class Knocks
     public static bool Hangs(ProjectGame w) => w.Fact("coast.took") == "";
     public static bool Calm(ProjectGame w) => w.Hour is > 18.6f or < 4.6f && Air.Over(w, Bay.Village).Rain < .05f;
 
-    /// <summary>How many of them pour at the same time.</summary>
     /// <summary>How hard they hold on to the rail while they work, from 0 to 1.</summary>
     public float Holds => Now == Part.Pours && With != "open" ? Easing.Smooth(Since / 240f) * (With == "whole" ? 1 : .6f) : 0;
-    private int Many => Now != Part.Pours ? 0 : With == "open" ? 2 : Math.Min(With == "whole" ? Most : 3, 1 + Since / Raising);
-    /// <summary>Two sit on one side and three on the other.</summary>
+    /// <summary>Two sit on one side and three on the other. The first is where it knocked.</summary>
+    internal (float Side, float Z, int Late) Seat(int i) { var (side, z, late) = Place(i); return (side * Side, z, late); }
+    // Each begins with a cup that is under water, and with a ladle without a bottom nobody begins what he cannot finish.
+    private int Begins(int i) => (i * (With == "open" ? 200 : Raising) + Cycle - 1) / Cycle * Cycle + Seat(i).Late;
+    /// <summary>Whether one of them scoops and pours at this tick.</summary>
+    internal bool Works(int i, int since) { int begins = Begins(i); return i < (With == "open" ? 2 : With == "whole" ? Most : 3) && since >= begins && since >= _away[i] && (With != "open" || since + Cycle - (since - begins) % Cycle <= Ends); }
     private static (float Side, float Z, int Late) Place(int i) => i switch { 0 => (1, -.35f, 0), 1 => (-1, .55f, 41), 2 => (1, 1.05f, 67), 3 => (-1, -1.10f, 18), _ => (1, -1.75f, 82) };
 
     public void Reset() { (Now, Since, _still, _asked, _over, With) = (Part.None, 0, 0, 0, false, ""); }
-    private void Go(Part part) { (Now, Since) = (part, 0); }
+    private void Go(Part part) { (Now, Since) = (part, 0); if (part == Part.Pours) { Array.Clear(_away); Taken = 0; } }
 
     public void Tick(ProjectGame w, Skiff boat)
     {
@@ -73,21 +78,22 @@ internal sealed class Knocks
                 if (Since > 17 * 60) { With = ""; Go(Part.Pours); w.Speak("Nobody asks any more. Something wet lays itself on the rail, and then more of it.", 260); }
                 break;
             case Part.Pours:
-                for (int i = 0; i < Many; i++)
+                for (int i = 0; i < Most; i++)
                 {
-                    var (side, z, late) = Place(i); int at = (Since + Cycle * 9 - late) % Cycle, begins = i * (With == "" || With == "whole" ? Raising : 200) + late; if (Since < begins) continue;
+                    var (side, z, late) = Seat(i); int at = (Since + Cycle * 9 - late) % Cycle; if (!Works(i, Since)) continue;
                     if (at == 6) w.Cue("splash", boat.To(new(side * 1.2f, .1f, z)), .30f);
                     if (at == 52 && With != "open") { boat.Pour(With == "whole" ? .036f : .020f); w.Cue("splash", boat.To(new(side * .4f, .3f, z)), .55f); }
                     if (at == 52 && With == "open") w.Cue("splash", boat.To(new(side * .7f, .6f, z)), .10f);
                 }
-                if (With == "open" && Since > 15 * 60) { w.Speak("“Thank you,” says the voice, already further away. “It will be empty soon.”", 330); Gone(w); Go(Part.Leaves); }
+                if (With == "open" && Since > Ends) { w.Speak("“Thank you,” says the voice, already further away. “It will be empty soon.”", 330); Gone(w); Go(Part.Leaves); }
                 break;
             case Part.Leaves: if (Since > 5 * 60) Go(Part.None); break;
         }
     }
 
-    /// <summary>For the studio: skiff:out:pours shows them at work.</summary>
-    internal void Shown(ProjectGame w) { w.Facts.Remove("coast.ladle"); (With, Now, Since) = ("whole", Part.Pours, 5 * Raising); }
+    /// <summary>For the studio: skiff:out:pours shows them at work, and raps, asks, late, bare and leaves the rest of it.</summary>
+    internal static bool Staged(ProjectGame w) => Ladle(w) is "raps" or "asks" or "late" or "pours" or "bare" or "leaves";
+    internal void Shown(ProjectGame w) { string what = Ladle(w); w.Facts.Remove("coast.ladle"); (With, Now, Since) = what switch { "raps" => ("", Part.Raps, 1), "asks" => ("", Part.Asks, 1), "late" => ("", Part.Asks, 720), "bare" => ("", Part.Pours, 1), "leaves" => ("open", Part.Pours, Ends - 100), _ => ("whole", Part.Pours, 5 * Raising + Cycle) }; Yokai.Drowned.Of(w).Settle(this); }
     private void Ask(ProjectGame w) => w.Speak(_asked++ switch
     {
         0 => "“Good evening,” says somebody beside the boat, close to the water. “Would you lend us a ladle?”",
@@ -99,6 +105,27 @@ internal sealed class Knocks
     {
         With = which; w.Facts.Remove("coast.ladle"); Go(Part.Pours); w.Cue("wood", w.Hunter.Eyes, .4f);
         w.Speak(which == "whole" ? "A hand takes it, cold as a fish and quite careful. “Thank you,” says somebody. Then the first ladle comes back over the rail, and it is full." : "A hand takes it. For a while one hears only drops.", 300);
+    }
+
+    /// <summary>What of each of them is up over the rail so many ticks from now, in the numbers of the boat. Only that can be hooked.</summary>
+    private Vector3? High(int i, int ahead)
+    {
+        if (Now != Part.Pours || !Works(i, Since + ahead) || Goes(i, Since + ahead) is { Up: < .8f } or { Over: < .4f }) return null; if (With != "") return Vector3.Transform(new(0, -.12f, 0), Held(i, Since + ahead)); var (side, z, _) = Seat(i); return new(side * .62f, .74f, z);
+    }
+    internal IEnumerable<Vector3> Up(int ahead = 0) { for (int i = 0; i < Most; i++) if (High(i, ahead) is { } at) yield return at; }
+    /// <summary>How far away the one is that somebody looks at, so many ticks from now, or nothing.</summary>
+    internal float? Aimed(Skiff boat, Vector3 eyes, Vector3 sight, int ahead)
+    {
+        float best = .90f; float? far = null; foreach (var p in Up(ahead)) { var d = boat.To(p) - eyes; float l = Length(d), on = Dot(d, sight) / l; if (on > best) (best, far) = (on, l * on); } return far;
+    }
+    /// <summary>The boat hook reaches over the rail. It pulls a ladle out of a hand, or thrusts a hand off the rail, but only what is up out of the water. Another one comes in its place after a while.</summary>
+    internal bool Met(ProjectGame w, Skiff boat, Vector3 from, Vector3 tip, bool pulls)
+    {
+        if (Now != Part.Pours || With == "open" || pulls != (With == "whole")) return false; float best = .24f; int met = -1; var near = Mix(from, tip, .55f);
+        for (int i = 0; i < Most; i++) { if (High(i, 0) is not { } p) continue; var at = boat.To(p); var (_, _, far) = Closest(near, tip, at, at + new Vector3(0, .02f, 0)); if (far < best) (best, met) = (far, i); }
+        if (met < 0) return false; Taken++; var (side, z, late) = Seat(met); int back = Since + 4 * 60; _away[met] = back + (Cycle - (back + Cycle * 9 - late) % Cycle) % Cycle; w.Cue("splash", boat.To(new(side * 1.2f, .1f, z)), .6f);
+        if (Taken >= All) { With = "hook"; Gone(w); Go(Part.Leaves); w.Speak("“Keep it, then,” says the voice, and now it is tired. For a long time something moves away through the water.", 330); }
+        return true;
     }
 
     // ---------------------------------------------------------------- what the hands can do
@@ -124,20 +151,24 @@ internal sealed class Knocks
         for (uint j = 0; j < rows; j++) for (uint i = 0; i < round; i++) { uint q = j * (round + 1) + i; ix.AddRange([q, q + round + 1, q + 1, q + 1, q + round + 1, q + round + 2]); } return new([.. at], [.. ix]) { Material = new PbrMaterial(new(.045f, .05f, .05f, 1), 0, .22f) };
     });
 
-    /// <summary>Where the ends of the handles are in this picture, for whoever draws the hands. The handle runs down from there, along -Y.</summary>
-    public static readonly List<Matrix4x4> Grips = [];
+    private static float S(float a, float b, float x) => Easing.Smooth((x - a) / (b - a));
+    /// <summary>How far one of them is out of the water, over the rail, and tipped.</summary>
+    internal (float Up, float Over, float Tips) Goes(int i, float now) { float t = (now + Cycle * 9 - Seat(i).Late) % Cycle / Cycle; return (S(.04f, .30f, t) * (1 - S(.80f, .98f, t)), S(.17f, .42f, t) * (1 - S(.72f, .88f, t)), S(.44f, .58f, t) * (1 - S(.66f, .78f, t))); }
+    /// <summary>Where the end of a handle is in the space of the boat. The handle runs down from there, along -Y.</summary>
+    internal Matrix4x4 Held(int i, float now)
+    {
+        // Up out of the water, over the rail, emptied with a turn of the wrist, and back the same way.
+        var (side, z, _) = Seat(i); var (up, over, tip) = Goes(i, now); float x = 1.42f - .90f * over, y = -.22f + 1.10f * up;
+        return Matrix4x4.CreateTranslation(0, Pier.Grip, 0) * Matrix4x4.CreateRotationY(1.95f * tip * side) * Matrix4x4.CreateRotationZ(-MathF.PI / 2 + .62f - .84f * over) * Matrix4x4.CreateRotationY(side > 0 ? 0 : MathF.PI) * Matrix4x4.CreateTranslation(side * x, y, z + .03f * MathF.Sin(now * .03f + i));
+    }
     /// <param name="boat">Where the boat is in this picture.</param>
     public void Draw(Canvas canvas, ProjectGame w, Matrix4x4 boat, Matrix4x4 pier)
     {
-        Grips.Clear(); if (Hangs(w)) Pier.Fresh.Draw(canvas, pier); if (Now != Part.Pours || With == "") return; var falls = new List<Instance>(); float now = Since + canvas.Blend - 1;
-        for (int i = 0; i < Many; i++)
+        if (Hangs(w)) Pier.Fresh.Draw(canvas, pier); Yokai.Drowned.Of(w).Draw(canvas, this, boat); if (Now != Part.Pours) return; var falls = new List<Instance>(); float now = Since + canvas.Blend - 1;
+        for (int i = 0; i < Most; i++)
         {
-            var (side, z, late) = Place(i); if (Since < i * (With == "whole" ? Raising : 200) + late) continue; float t = ((now + Cycle * 9 - late) % Cycle) / Cycle; static float S(float a, float b, float x) => Easing.Smooth((x - a) / (b - a));
-            // Up out of the water and over the rail, tipped, and back the same way. Nobody sees who holds it.
-            float up = S(.04f, .40f, t) * (1 - S(.74f, .98f, t)), tip = S(.44f, .56f, t) * (1 - S(.68f, .80f, t)), x = 1.42f - .80f * up, y = -.22f + 1.30f * up, slope = .35f + 1.15f * tip;
-            var hold = Matrix4x4.CreateTranslation(0, Pier.Grip, 0) * Matrix4x4.CreateRotationZ(-MathF.PI / 2 - .30f + slope) * Matrix4x4.CreateRotationY(side > 0 ? 0 : MathF.PI) * Matrix4x4.CreateTranslation(side * x, y, z + .05f * MathF.Sin(now * .03f + i));
-            (With == "open" ? Pier.Open : Pier.Whole).Draw(canvas, hold * boat, moves: true, copy: i, light: .42f); Grips.Add(Matrix4x4.CreateTranslation(0, -.02f, 0) * hold * boat);
-            float pours = S(.49f, .54f, t) * (1 - S(.66f, .74f, t)); if (pours > .02f) falls.Add(new(Matrix4x4.CreateScale(With == "open" ? .25f * pours : pours, MathF.Max(.05f, y - .28f), With == "open" ? .25f * pours : pours) * Matrix4x4.CreateTranslation(side * (x - .15f), y - .07f, z) * boat, Vector4.One));
+            if (!Works(i, Since)) continue; var (side, z, late) = Seat(i); float t = (now + Cycle * 9 - late) % Cycle / Cycle, y = .88f, x = .52f; if (With != "") (With == "open" ? Pier.Open : Pier.Whole).Draw(canvas, Held(i, now) * boat, moves: true, copy: i, light: .42f); else (x, y) = (.62f, .74f);
+            float pours = S(.49f, .54f, t) * (1 - S(.64f, .72f, t)), thin = With == "open" ? .25f * pours : With == "" ? .55f * pours : pours; if (pours > .02f) falls.Add(new(Matrix4x4.CreateScale(thin, MathF.Max(.05f, y - .28f), thin) * Matrix4x4.CreateTranslation(side * x, y - .05f, z + (With == "" ? 0 : .10f)) * boat, Vector4.One));
         }
         if (falls.Count > 0) canvas.Scene.Batches.Add(new(Fall.Value, [.. falls]) { Passes = RenderPass.Color, Id = "knock-water" });
     }

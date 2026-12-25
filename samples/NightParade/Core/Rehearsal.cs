@@ -35,7 +35,29 @@ public sealed partial class ProjectGame
     ];
 
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
-    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("hunt:roads:forty@8", true, [700]), ("hunt:roads:marsh@17.6", true, [20]), ("hunt:bath:pool@17.6", true, [120, 200]), ("hunt:bath:knock@21.8", true, [60, 330]), ("place:amagaura@15", false, [20]), ("skiff:wet@15", false, [20]), ("coldfire:truth@21", false, [20]), ("place:yunomori@17.4", false, [20]), ("at:-890,-483,-85@9.5", false, [20]), ("at:-1375.5,-206.8,-143@17.5", false, [20]), ("at:-1378.6,-202.6,-143:come@20.5", false, [20]), ("at:-1361.5,-339,0:wind@9.5", false, [20, 200]), ("at:-1361.5,-339,0:after@9.5", false, [20]), ("hunt:water:fight@21", true, [150, 1200]), ("hunt:water:after:settled@21", true, [60]), ("at:-1146,-309,250@8", false, [20]), ("at:-268,598,146@20", false, [20]), ("at:-262.8,582.5,20@20", false, [20]), ("at:-265.2,576.4,20@13", false, [20])];
+    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
+        // One line for each, so that two who add one do not meet.
+        ("hunt:roads:forty@8", true, [700]),
+        ("hunt:roads:marsh@17.6", true, [20]),
+        ("hunt:bath:pool@17.6", true, [120, 200]),
+        ("hunt:bath:knock@21.8", true, [60, 330]),
+        ("place:amagaura@15", false, [20]),
+        ("skiff:wet@15", false, [20]),
+        ("skiff:out:pours@20.2", true, [100]),
+        ("coldfire:truth@21", false, [20]),
+        ("place:yunomori@17.4", false, [20]),
+        ("at:-890,-483,-85@9.5", false, [20]),
+        ("at:-1375.5,-206.8,-143@17.5", false, [20]),
+        ("at:-1378.6,-202.6,-143:come@20.5", false, [20]),
+        ("at:-1361.5,-339,0:wind@9.5", false, [20, 200]),
+        ("at:-1361.5,-339,0:after@9.5", false, [20]),
+        ("hunt:water:fight@21", true, [150, 1200]),
+        ("hunt:water:after:settled@21", true, [60]),
+        ("at:-1146,-309,250@8", false, [20]),
+        ("at:-268,598,146@20", false, [20]),
+        ("at:-262.8,582.5,20@20", false, [20]),
+        ("at:-265.2,576.4,20@13", false, [20]),
+    ];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
     private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
