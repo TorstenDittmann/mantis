@@ -33,6 +33,8 @@ public partial class GpuHost
         public int Idle;
         public long Clock;
         public readonly Dictionary<nint, Func<ShaderVariant, nint>> Specializable = [];
+        // Those whose fragment program can leave pixels out.
+        public readonly HashSet<nint> CutsOut = [];
         public readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> Specialized = [];
         // Programs that stand in for a simpler one that was never built.
         public readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> Richer = [];

@@ -56,7 +56,7 @@ internal sealed class Land
     private static Vector3 Of(Vector3[] colors, Vector3 p)
     {
         float wave = (SeededNoise.Value(new Vector2(p.X / 40, p.Z / 40), 33) - .5f) * 80;
-        float east = Math.Clamp((p.X - Isle.Middle.X + wave) / 120 + .5f, 0, 1), north = Math.Clamp((-Pass.Tunnel.South_(p) + wave) / 120 + .5f, 0, 1), dark = Math.Clamp((430 - Far(p, Isle.Middle) + wave * .9f) / 110, 0, 1);
+        float east = Math.Clamp((p.X - Isle.Middle.X + wave) / 120 + .5f, 0, 1), north = Math.Clamp((-Pass.Tunnel.South_(p) + wave) / 120 + .5f, 0, 1), dark = Math.Clamp(MathF.Max((430 - Far(p, Isle.Middle) + wave * .9f) / 110, (170 - Far(p, Isle.Foot) + wave * .5f) / 60), 0, 1);
         return Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(colors[2], colors[1], east), Vector3.Lerp(colors[3], colors[0], east), north), colors[4], dark);
     }
 
