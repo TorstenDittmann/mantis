@@ -33,10 +33,17 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset() { _journey.Reset(); _sound.Reset(); _camera.Show(_world.Role.Eyes(_world), cut: true); }
 
+    /// <summary>Let the camera be the eye of whoever one is. The step before it is where the pictures between two ticks begin, so the camera has to hear of every tick.</summary>
+    private void Look(bool cut) { var eyes = _world.Role.Eyes(_world); _camera.Tick(new(eyes.Eye)); _camera.Show(eyes, cut); }
+
+    /// <summary>Where the camera is between the last tick and this one, and which shot it is. For the tools.</summary>
+    internal CameraPose Between(float blend) => _camera.PoseAt(blend);
+    internal int Shot => _camera.Shot;
+
     protected override void OnCommand(PlayerCommand command)
     {
         _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.Press(command, (int)Tick);
-        _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
+        _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); Look(_journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
@@ -96,6 +103,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
+        Thrift.Curtain = true;
         try
         {
             foreach (var beat in _journey.Rehearse())
@@ -109,7 +117,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
                     yield return scene;
                 }
         }
-        finally { Reset(); }
+        finally { Reset(); Thrift.Curtain = false; }
     }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
@@ -130,7 +138,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             // The chapter loads while its page is being read.
             Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
             // Chapter 4 ends in the dark, and the torn page comes out of it.
-            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table); return _table;
+            float dim = _journey.Phase == Phase.Page ? _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, 12); return _table;
         }
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
@@ -149,6 +157,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
-        Studio.Count(scene); Stock.Ahead(scene); return scene;
+        Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
+        Studio.Count(scene); Stock.Ahead(scene, blend == 1 && !Work.Alone ? 100000 : 3); return scene;
     }
 }

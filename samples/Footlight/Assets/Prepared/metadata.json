@@ -1,0 +1,44 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "f9371622e90d1fc3de0dcb301418f631629895147570bc81786eda3e0f0216dc",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions by the Mantis authors, MIT",
+  "dependencies": {
+    "eye.glsl": {
+      "sha256": "2c26a8a42bf28247e0761d08d84de8741fca36914a7f0143c8f55cc9e712ab96",
+      "bytes": 2978,
+      "license": null
+    },
+    "skin.glsl": {
+      "sha256": "60471e1ec9b004882176d3eaf306077c8e1cd7e670aaa62baac192041ae7391e",
+      "bytes": 2036,
+      "license": null
+    },
+    "space-grotesk.woff2": {
+      "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+      "bytes": 22288,
+      "license": null
+    },
+    "strand.glsl": {
+      "sha256": "20a2192f8d2ed48be59c6b0ba6b430687bf0b8b325e74ee7b17538f289469d91",
+      "bytes": 336,
+      "license": null
+    },
+    "wool.glsl": {
+      "sha256": "70edde32ecde8623ab5da9ce5031cfc439c7425d8722fcd7fae57e7045309234",
+      "bytes": 1602,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+    "Prepared/24cfcd196b10f42dee24624dd3edb9ba9c2168877fa55f1272a355302ddcc40d.surface": "d9e9661897f0b4a30d137ae1c067b3744f637dd5d68dfdf76d820fb7bf4aee69",
+    "Prepared/26443746dd3f8ebe323bb6244fe757399725d7523aa5f7d0d31eab4fba8b3288.surface": "c96b9d6cb19ea7d33004270ced6965cd62e13e7778901425eacabc2f0d7bcb5c",
+    "Prepared/4fd582a715835a01670af0d98c4c4faf44b3894ce94685bdbc273e1f9735bcd7.surface": "ffeaea18d8cee5c2053938d7c841cd8ad9182d9a40904db4c5734e923b56e400",
+    "Prepared/ce89b9c941e4c3c6b34a151fafea32d4b03c1c77c8883370f5195c5b31dce28d.surface": "c75fbad1609702fbbbe6da94a59a2bc33362ed60b0d76fffecd3d280a2b7ca3f",
+    "manifest.json": "bb6db0ea86bf9c86ffcbbf8ccb681037fb73874a6eea64e85852ef9847eba192"
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}

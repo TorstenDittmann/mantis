@@ -71,6 +71,22 @@ sealed class Cloth
         Many(n, i => { if (count[i] > 0 && Free[i] > 0) { var p = push[i] / Max(1, count[i] * .5f); At[i] += p; Was[i] += p * .9f; } });
     }
 
+    /// <summary>Where the cloth was pushed together so hard that neighbouring threads look away from each other, it is laid out softly. Round folds stay as they are.</summary>
+    public void Calm(int rounds)
+    {
+        var near = new HashSet<int>[At.Length]; for (int i = 0; i < near.Length; i++) near[i] = []; var edges = new Dictionary<(int, int), int>();
+        for (int t = 0; t < Index.Count; t += 3) for (int k = 0; k < 3; k++) { int a = Index[t + k], b = Index[t + (k + 1) % 3]; near[a].Add(b); near[b].Add(a); var e = (Math.Min(a, b), Math.Max(a, b)); edges[e] = edges.GetValueOrDefault(e) + 1; }
+        var hem = new bool[At.Length]; foreach (var (e, n) in edges) if (n == 1) hem[e.Item1] = hem[e.Item2] = true; var strong = new float[At.Length];
+        for (int round = 0; round < rounds; round++)
+        {
+            var bend = new float[At.Length];
+            var n = Normals(); Many(At.Length, i => { foreach (int j in near[i]) bend[i] = Max(bend[i], 1 - Vector3.Dot(n[i], n[j])); });
+            // The neighbours of a crease give way a little too.
+            Many(At.Length, i => { float w = bend[i]; foreach (int j in near[i]) w = Max(w, bend[j] * .8f); strong[i] = Max(strong[i] * .9f, Smooth(.10f, .45f, w)); });
+            var to = new Vector3[At.Length]; Many(At.Length, i => { to[i] = At[i]; if (hem[i] || near[i].Count == 0 || strong[i] == 0) return; var sum = Vector3.Zero; foreach (int j in near[i]) sum += At[j]; to[i] = Vector3.Lerp(At[i], sum / near[i].Count, .55f * strong[i]); }); At = to;
+        }
+    }
+
     public Vector3[] Normals()
     {
         var n = new Vector3[At.Length]; for (int t = 0; t < Index.Count; t += 3) { int a = Index[t], b = Index[t + 1], c = Index[t + 2]; var w = Vector3.Cross(At[b] - At[a], At[c] - At[a]); n[a] += w; n[b] += w; n[c] += w; } for (int i = 0; i < n.Length; i++) n[i] = Vector3.Normalize(n[i] + new Vector3(0, 1e-12f, 0)); return n;

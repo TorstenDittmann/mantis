@@ -42,9 +42,11 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         var all = _crumbs; var fine = _grains; all.Clear(); fine.Clear(); if (_settled.Count > 480) _settled.Clear();
         foreach (var (boot, tick) in tracks.Boots)
         {
-            float left = tracks.Left(boot); if (left < .25f || Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)) > 49) continue;
+            float left = tracks.Left(boot); float off = Vector2.DistanceSquared(boot.A, new(eye.X, eye.Z)); if (left < .25f || off > 49) continue;
+            // A lump four steps away has as few sides as a pea at one's feet, and a pea is smaller than a pixel there.
+            var into = off > 6 ? _grains : _crumbs; bool peas = off < 16;
             // Lumps that have come down stay as they lie, until the snow begins to cover them.
-            bool lies = now - tick > 26 && left > .667f; if (lies && _settled.TryGetValue((boot.A, tick), out var known)) { all.AddRange(known.Crumbs); fine.AddRange(known.Grains); continue; } int first = all.Count, firstGrain = fine.Count; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
+            bool lies = now - tick > 26 && left > .667f; if (lies && _settled.TryGetValue((boot.A, tick), out var known)) { into.AddRange(known.Crumbs); if (peas) fine.AddRange(known.Grains); continue; } int first = all.Count, firstGrain = fine.Count; var random = new Random(HashCode.Combine((int)(boot.A.X * 1000), (int)(boot.A.Y * 1000))); float R() => random.NextSingle();
             var way = boot.B - boot.A; float length = way.Length(); way /= length; var side = new Vector2(-way.Y, way.X); int count = 26 + random.Next(26);
             for (int k = 0; k < count; k++)
             {
@@ -75,7 +77,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         _low = high.Min(); _range = MathF.Max(1, high.Max() - _low);
         for (int k = 0; k < high.Length; k++)
         {
-            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind); float swept = kind is Stuff.Snow or Stuff.Packed && drift < .03f ? level.Swept?.Invoke(x, z) ?? 0 : 0;
+            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind); float swept = kind is Stuff.Snow or Stuff.Packed && drift < .12f ? level.Bare(x, z) * Math.Clamp((.12f - drift) / .10f, 0, 1) : 0;
             float roof = level.Room(new(x, y + .4f, z))?.Shelter ?? 0, deep = kind switch { Stuff.Snow => 1, Stuff.Packed => .62f, _ => 0 } * Math.Clamp(1.4f - roof * 2.4f, 0, 1) * Math.Clamp(1.15f - swept * 1.6f, 0, 1); if (drift > .05f) deep = MathF.Max(deep, .8f);
             int code = (int)((high[k] - _low) / _range * 65535), o = k * 4; (_heights.Pixels[o], _heights.Pixels[o + 1], _heights.Pixels[o + 2], _heights.Pixels[o + 3]) = ((byte)(code >> 8), (byte)code, (byte)(255 * float.Lerp(shade.Y, .12f, Math.Clamp(drift * 8, 0, 1))), (byte)(255 * deep));
         }

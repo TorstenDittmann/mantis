@@ -80,7 +80,7 @@ internal sealed class Land
         bool whole = canvas.Blend == 1; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
         else _near.Stream(at, Close, whole ? int.MaxValue : 1);
         _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
-        _farShape.AppendVisible(scene, 1280, 720);
+        int first = scene.Batches.Count; _farShape.AppendVisible(scene, 1280, 720); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         // Leaves move with the wind, and their motion is written where their depth is, so that nothing is drawn twice for it.
         scene.Wind ??= WindField.Steady(new(3, 1.5f), .7f, canvas.Time);
         scene.Details ??= _details; scene.LodPixelError = 1.5f;

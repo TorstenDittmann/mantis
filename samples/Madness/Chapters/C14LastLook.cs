@@ -100,6 +100,8 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             if (risen.Dead || w.Arms.Count(Weapon.Dynamite) > 0 || w.Level.Handle("sticks") is { Used: false }) empty = 0; else if (++empty == 60 * 5) { w.Level.Add(new("sticks", w.Level.On(Plane.X + 3.4f, Plane.Z - 3.5f) + new Vector3(0, .03f, 0), "Take two sticks of dynamite", x => { x.Arms.Give(Weapon.Dynamite, 2); x.Aim("Stop it. You still have dynamite"); }) { Hold = .6f, Reach = 2.4f, Grip = "take" }); w.Aim("Danforth has put more dynamite beside the plane", handle: "sticks"); }
             return won();
         };
+        // Nobody flies away from him while he lies in the snow.
+        if (w.Find<Person>("danforth") is { Down: true } friend) { w.Aim("Pull Danforth up", handle: "help-danforth"); yield return () => !friend.Down; }
         parked.Try(w, 0); w.Rest(); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Flight(World w)

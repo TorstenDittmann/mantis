@@ -24,8 +24,10 @@ internal sealed class Upstairs : Hunt
     /// <summary>Whether one has promised to give the face at the windows a name. Then this night belongs to it, and one is woken when the lamps are out.</summary>
     private static bool Face(ProjectGame w) => w.Fact("otama") == "asked" && w.Fact("otama.night") == ""; private static bool Woken(ProjectGame w) => w.Hour is > 22.45f or < 12;
 
-    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
+    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt, Heard; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Dog.Leave(); w.Dog.Naps = false; w.Facts.Remove("room.door"); if (w.Hunter.Seated) Up(w); }
 
@@ -50,7 +52,8 @@ internal sealed class Upstairs : Hunt
     private static IEnumerable<Func<bool>> Stair(ProjectGame w)
     {
         // It is there before you, as if it had lived here.
-        int t = 0; w.Facts.Remove("room.door"); w.Dog.Visit(Loft.Foot, Loft.Landing);
+        // Whoever is still far away keeps it at his side, for by night it is the only one who knows the way. See Hounds.Onward.
+        int t = 0; w.Facts.Remove("room.door"); yield return () => Inside(w) || Far(w.Hunter.Feet, Loft.Foot) < 20; w.Dog.Visit(Loft.Foot, Loft.Landing);
         yield return () => Inside(w) || Far(w.Hunter.Feet, Loft.Foot) < 5; w.Dog.Visit(Loft.Landing, Loft.Doorway);
         yield return () => Inside(w) || w.Dog.Visits || ++t > 400; w.Dog.Visit(Loft.Home.On(-.95f, 0, -.95f), Loft.Bowl);
         yield return () => Inside(w);
@@ -146,7 +149,9 @@ internal sealed class Upstairs : Hunt
         : [(Interact, "[look]", "“Come in.”", "in"), (Use, "[charm]", "“Go home.”", "home")];
     public override bool Hands(ProjectGame w, PlayerCommand input)
     {
-        var n = Of(w); if (!n.Asked) return false;
+        var n = Of(w); if (!n.Asked) { n.Heard = 0; return false; }
+        // The hand that has just opened the door does not answer for you.
+        if (++n.Heard < 45) return true;
         foreach (var (press, _, _, does) in Says(w)) if ((input.Pressed & press) != 0) { n.Answer = does; break; }
         return true;
     }

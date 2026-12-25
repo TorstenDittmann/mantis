@@ -87,6 +87,17 @@ var pose = model.CreatePose(SkinningMode.Gpu);
 
 Poses in `SkinningMode.Gpu` need nothing else, also those created later. Poses on the CPU, picking and cloth read the vertices, so they throw. There is no reload function: the buffers stay on the GPU until the model is collected. `SkinPart.With` gives a part another surface shader, before and after the drop, and shares all geometry with the first.
 
+`Mesh.WithTriangles` draws a mesh with the triangles of another one over the same vertices, also after the drop. Make coarser index lists while the arrays are here, drop those meshes too, and each distance costs only indices:
+
+```csharp
+var far = new Mesh(house.Vertices, coarseIndices);
+house.DropCpuCopy();
+far.DropCpuCopy();
+scene.Add(house.WithTriangles(far), place, Vector4.One);
+```
+
+It keeps the material, the maps and the skin of the first mesh. Keep the mesh it returns instead of making one per frame. `VertexIdentity` and `IndexIdentity` are keys for tables about geometry that outlive the arrays.
+
 The [geometry audit](geometry-audit.md) skips the index check of dropped meshes and reports them as `droppedCpuCopy`.
 
 ## Let go of a rig
