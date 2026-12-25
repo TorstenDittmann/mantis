@@ -65,7 +65,7 @@ internal sealed class Likeness
     internal readonly SkinnedModel Full;
     public Likeness(string name = "oyuki")
     {
-        if (!Models.TryGetValue(name, out var model)) Models[name] = model = new(name); _model = model; Full = model.Heads[0].Value; _shape = new float[Full.Morphs.Count];
+        if (!Models.TryGetValue(name, out var model)) Models[name] = model = new(name); _model = model; Full = model.Heads[0].Value; _rest = Full.Bones[Full.FindBone("neck")].Translation; _shape = new float[Full.Morphs.Count];
     }
 
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
@@ -118,12 +118,23 @@ internal sealed class Likeness
         foreach (int s in order)
         {
             if (!tail && Vector3.Distance(lines[s][0], lines[s][^1]) < .035f) continue; // a lock as wide as it is long is a plate
-            int start = at.Count, count = 0; float tint = rows[s * Points].UV.X;
+            int count = 0; float tint = rows[s * Points].UV.X;
             for (int k = 0; k < Points; k += k + step < Points || k == Points - 1 ? step : Points - 1 - k)
             {
                 var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float t = k / (Points - 1f), w = wide * (.8f + .4f * tint) * (1 - .55f * t);
                 // A lock is bent like a gutter turned over, so that light runs along its middle.
-                for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) - up * (u * u * w * .16f + .0006f), Vector3.Normalize(up + side * (u * .55f)), new(tint, Age(lines[s][0]), 0, 1), new(a / (Across - 1f), t))); from.Add(s * Points + k); }
+                for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) - up * (u * u * w * .16f + .0006f), Vector3.Normalize(up + side * (u * .26f)), new(tint, Age(lines[s][0]), 0, 1), new(a / (Across - 1f), t))); from.Add(s * Points + k); }
+                if (count++ > 0) for (int a = 0; a + 1 < Across; a++) { uint q = (uint)(at.Count - 2 * Across + a), r = q + Across; ix.AddRange([q, q + 1, r + 1, q, r + 1, r]); }
+            }
+        }
+        // Below them lies a dark cap of wide smooth bands, so that no light and no skin comes through.
+        if (!tail) for (int s = 0; s < order.Count(); s += 2)
+        {
+            if (Vector3.Distance(lines[s][0], lines[s][^1]) < .035f) continue; int count = 0; float tint = rows[s * Points].UV.X;
+            for (int k = 0; k < Points; k += k == 0 ? 2 : 3)
+            {
+                var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float w = wide * 1.9f * (1 - .5f * k / Points);
+                for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) - up * (.0022f + u * u * w * .14f), up, new(tint, Age(lines[s][0]), 1, 1), new(a / (Across - 1f), k / (Points - 1f)))); from.Add(s * Points + k); }
                 if (count++ > 0) for (int a = 0; a + 1 < Across; a++) { uint q = (uint)(at.Count - 2 * Across + a), r = q + Across; ix.AddRange([q, q + 1, r + 1, q, r + 1, r]); }
             }
         }
@@ -170,7 +181,7 @@ internal sealed class Likeness
         // The palms lie in each other in front of the belt. What somebody holds stands on them.
         var palms = (now[B("hand.L")].Translation + now[B("hand.R")].Translation) / 2 + new Vector3(0, .012f, .062f); Held = Matrix4x4.CreateTranslation(palms) * place;
         // The head was made on a standing body, so it is moved to where the neck is now.
-        Draw(canvas, Matrix4x4.CreateTranslation(-Worlds([.. Full.Bones])[Full.FindBone("neck")].Translation) * Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromRotationMatrix(now[chest])) * Matrix4x4.CreateTranslation(now[neck].Translation) * place);
+        Draw(canvas, Matrix4x4.CreateTranslation(-Worlds([.. Full.Bones])[Full.FindBone("neck")].Translation) * Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromRotationMatrix(now[chest])) * Matrix4x4.CreateTranslation(now[neck].Translation) * place, _rest - model.Bones[neck].Translation);
     }
 
     private readonly SkinPose?[] _poses = new SkinPose?[3];
@@ -184,13 +195,18 @@ internal sealed class Likeness
     /// <summary>How the head is turned on the neck: to the left, up, and to the side.</summary>
     public Vector3 Turn { get; set; }
 
-    public void Draw(Canvas canvas, in Matrix4x4 place)
+    public void Draw(Canvas canvas, in Matrix4x4 place) => Draw(canvas, place, default);
+    /// <summary>The head alone. Its skin goes on about three centimetres below the jaw and ends there grain by grain.</summary>
+    public void Alone(Canvas canvas, in Matrix4x4 place) => Draw(canvas, place, default, true);
+    private readonly Vector3 _rest;
+    // Whoever sits holds the neck further forward than whoever stands, so the breast below it goes back by that much, or it would come through the cloth.
+    private void Draw(Canvas canvas, in Matrix4x4 place, Vector3 back, bool alone = false)
     {
         float far = Vector3.Distance(canvas.Eye, place.Translation + new Vector3(0, 1.4f, 0)); int level = far < 1.9f ? 0 : far < 9 ? 1 : 2; var model = _model.Heads[level].Value; var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu);
-        var bones = _bones[level] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"); var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn };
+        var bones = _bones[level] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn };
         if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Full.FindMorph(model.Morphs[i])]; pose.SetLocal(bones, few); } else pose.SetLocal(bones);
         float blink = MathF.Max(_shape[Full.FindMorph("eyeBlinkLeft")], .4f * _shape[Full.FindMorph("eyeLookDownLeft")]);
-        for (int i = 0; i < pose.Meshes.Count; i++) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name == "bristles" ? RenderPass.Color : RenderPass.Both });
+        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name != "throat") canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name == "bristles" ? RenderPass.Color : RenderPass.Both });
     }
 
     public static void Shows()
@@ -202,7 +218,6 @@ internal sealed class Likeness
             key *= Pow(2, -(canvas.Scene.HdrExposure ?? 0)) * (canvas.Scene.HdrExposure > 1.5f ? 1 : .35f); canvas.Lights.Add(LocalLight.Point(new(.95f, 1.78f + lift, 1.0f), new Vector3(1, .82f, .64f) * .95f * key, 6, shadows: true));
             canvas.Lights.Add(LocalLight.Point(new(-.8f, 1.7f + lift, -.7f), new Vector3(.55f, .72f, 1) * .42f * key, 6)); canvas.Lights.Add(LocalLight.Point(new(-.9f, 1.3f + lift, 1.5f), new Vector3(.8f, .88f, 1) * .10f * key, 6));
         }
-        Show.Add("folk-where", c => { var s = ""; foreach (var (u, v) in new[] { (0f, 0f), (-7f, 0f), (3f, 0f), (0f, 2.75f), (0f, -2.75f), (6f, 0f) }) s += $"{u},{v}: {Tale.Wake.On(u, v)}\n"; File.WriteAllText("/tmp/where.txt", s + "lantern " + Tale.Wake.Lantern); });
         Show.Add("oyuki", c => { Under(c, 1); she.Value.Draw(c, Matrix4x4.Identity); });
         // "oyuki-says" is her first line from its beginning. The seconds since then are the ticks of the picture.
         Show.Add("oyuki-says", c => { Under(c, 1); var place = Matrix4x4.CreateRotationY(-.25f); Matrix4x4.Invert(place, out var back); var mien = new Mien(she.Value, 4); float since = c.Time - .5f; mien.At(c.Time, Vector3.Transform(c.Eye, back), since > 0 ? "“They paid me with a comb.”" : null, since); she.Value.Draw(c, place); });

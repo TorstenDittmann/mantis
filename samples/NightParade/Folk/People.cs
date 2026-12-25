@@ -42,8 +42,8 @@ internal static class People
         }
         seen.At = canvas.Time;
         // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
-        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.12f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
-        var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0));
+        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
+        var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
         var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
         var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); var goal = now.Look is { } seenAt ? Vector3.Normalize(seenAt - eyes + new Vector3(0, 0, 1e-5f)) : now.Ahead; if (dt is <= 0 or > .5f) { if (dt != 0) seen.Faced = seen.Pull = goal; } else { seen.Pull += (goal - seen.Pull) * (1 - Exp(-dt * 4.5f)); seen.Faced += (seen.Pull - seen.Faced) * (1 - Exp(-dt * 4.5f)); }

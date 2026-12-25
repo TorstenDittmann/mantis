@@ -43,11 +43,14 @@ void surface(inout Surface s, SurfaceInput i) {
     float x = w.x * side * 12.1, top = mix(3.4 - .032 * x * x, -4.2, i.instance.z), low = -4.9 + .024 * x * x;
     float shade = smoothstep(-.2, 3.4, top - w.y * 12.1) * smoothstep(-.6, 1.5, w.y * 12.1 - low) * smoothstep(13.4, 9.4, abs(x));
     s.baseColor = color * mix(vec3(.22, .13, .11), vec3(1.), shade);
+    // Across a table the shade of brow and lashes is finer than a dot, and without it an eye stares.
+    float away = smoothstep(1.4, 5., distance(i.position, cameraPosition()));
+    s.baseColor *= 1. - .55 * away * smoothstep(.40, .52, r);
     float clear_ = 1. - smoothstep(.40, .52, length(q));
     s.normal = bent(n, i.position, w, -q * clear_ * .7);
     s.roughness = mix(.20, .11, clear_);
     s.metallic = 0.;
     // The lids and the brow keep most of the sky out of the mirror.
     s.occlusion = mix(.10, .55, shade);
-    s.specular = mix(.35, 1., shade);
+    s.specular = mix(.35, 1., shade) * (1. - .6 * away);
 }

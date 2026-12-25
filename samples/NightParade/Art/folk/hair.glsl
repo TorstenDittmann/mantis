@@ -5,6 +5,13 @@ float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 void surface(inout Surface s, SurfaceInput i) {
     float one = i.color.r, along = i.uv.y;
 #ifdef MATERIAL_LOCK
+    // The cap below the locks: dark, dull, and closed.
+    if (i.color.b > .5) {
+        s.baseColor = tone.rgb * .55;
+        s.roughness = .95;
+        s.occlusion = .35;
+        return;
+    }
     // A lock of many hairs. They cross a little on their way, and each has a round side to the light.
     const float Hairs = 26.;
     float lock_ = one * 311., x = i.uv.x + .035 * sin(along * 9. + lock_) * along + .012 * sin(along * 31. + lock_ * 3.);
@@ -36,6 +43,10 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor *= mix(.75, 1. - .45 * at * at, wide);
     s.baseColor *= mix(.62, 1., fine);
     s.occlusion = mix(.6, mix(.55, 1., mine), fine);
-    s.roughness = min(1., s.roughness + .28 * (1. - fine));
+    // The edge of a lock lies under its neighbour, and no sky shines there.
+    float rim = smoothstep(.45, .95, abs(i.uv.x * 2. - 1.));
+    s.occlusion *= 1. - .8 * rim;
+    s.baseColor *= 1. - .6 * rim;
+    s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
 #endif
 }

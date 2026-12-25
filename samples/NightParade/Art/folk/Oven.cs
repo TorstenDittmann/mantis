@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Text;
 using System.Text.Json.Nodes;
 using static Forms;
 using static System.MathF;
@@ -90,9 +91,20 @@ static class Oven
         Png(Path.Combine(folder, name + "_color.png"), color, w, h); Png(Path.Combine(folder, name + "_facts.png"), facts, w, h); Console.WriteLine($"  pictures {clock.Elapsed.TotalSeconds:0.0} s");
     }
     static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * Pow(Clamp01(x), 1 / 2.4f) - .055f;
+    static readonly uint[] Table = [.. Enumerable.Range(0, 256).Select(n => { uint c = (uint)n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ c >> 1 : c >> 1; return c; })];
     public static void Png(string file, byte[] rgb, int w, int h)
     {
-        using var run = Process.Start(new ProcessStartInfo("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{w}x{h}", "-i", "-", "-pix_fmt", "rgb24", file]) { RedirectStandardInput = true })!; run.StandardInput.BaseStream.Write(rgb); run.StandardInput.Close(); run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidOperationException("ffmpeg could not write " + file);
+        // Written by hand, since the machines that check the game have no tool for pictures.
+        using var raw = new MemoryStream(); using (var z = new System.IO.Compression.ZLibStream(raw, System.IO.Compression.CompressionLevel.Optimal, true))
+        {
+            var line = new byte[w * 3 + 1]; line[0] = 2; for (int y = 0; y < h; y++) { int o = y * w * 3; for (int i = 0; i < w * 3; i++) line[i + 1] = (byte)(rgb[o + i] - (y > 0 ? rgb[o - w * 3 + i] : 0)); z.Write(line); }
+        }
+        using var f = File.Create(file); f.Write([137, 80, 78, 71, 13, 10, 26, 10]); Span<byte> head = stackalloc byte[13]; System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(head, w); System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(head[4..], h); head[8] = 8; head[9] = 2; head[10] = head[11] = head[12] = 0; Piece("IHDR", head); Piece("IDAT", raw.GetBuffer().AsSpan(0, (int)raw.Length)); Piece("IEND", []);
+        void Piece(string name, ReadOnlySpan<byte> data)
+        {
+            Span<byte> four = stackalloc byte[4]; System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(four, data.Length); f.Write(four); var called = Encoding.ASCII.GetBytes(name); f.Write(called); f.Write(data);
+            uint sum = 0xffffffff; foreach (byte b in called) sum = Table[(byte)(sum ^ b)] ^ sum >> 8; foreach (byte b in data) sum = Table[(byte)(sum ^ b)] ^ sum >> 8; System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(four, ~sum); f.Write(four);
+        }
     }
 
     /// <summary>A flat card that names every picture, because the engine prepares pictures of scenes.</summary>

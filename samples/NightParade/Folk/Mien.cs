@@ -47,6 +47,8 @@ internal sealed class Mien
 
     /// <summary>From 0 to 1: how much somebody has gone rigid, because they stare at what cannot be there. And how deeply somebody sleeps.</summary>
     public float Still { get; set; } public float Asleep { get; set; }
+    /// <summary>From 0 to 1: asleep with open eyes. The lids hang, the mouth is loose, the eyes stay where they are and look at nothing.</summary>
+    public float Dreams { get; set; }
 
     /// <summary>Where the eyes are, in the space of the body.</summary>
     public Vector3 Eye { get; init; } = new(0, 1.395f, .16f);
@@ -116,6 +118,7 @@ internal sealed class Mien
         // Brows and lower lids work along with what is stressed.
         Add("browInnerUp", .30f * loud * Chance(turn, 10) + .05f + .05f * Drift(time * .8f, 11)); Add("browOuterUpLeft", .22f * loud * Chance(turn, 12)); Add("browDownLeft", .16f * loud * Chance(turn, 13)); Add("browDownRight", .16f * loud * Chance(turn, 13)); Add("cheekSquintLeft", .10f * loud); Add("eyeSquintLeft", .10f + .06f * Drift(time * .5f, 14)); Add("eyeSquintRight", .08f + .06f * Drift(time * .5f, 15));
         if (Still > 0) { Add("eyeWideLeft", .45f * Still); Add("eyeWideRight", .40f * Still); Add("browInnerUp", .45f * Still); Add("browOuterUpLeft", .20f * Still * Chance(1, 22)); Add("jawOpen", .10f * Still * Chance(2, 22)); }
+        if (Dreams > 0) { _body.Gaze = Vector2.Lerp(gaze, new(0, .06f), Dreams); for (int i = 0; i < _shapes.Length; i++) _shapes[i] *= 1 - Dreams; Add("eyeBlinkLeft", .30f * Dreams); Add("eyeBlinkRight", .36f * Dreams); Add("jawOpen", (.13f + .02f * breath) * Dreams); Add("mouthLowerDownLeft", .12f * Dreams); }
         if (Asleep > 0) { _body.Gaze = Vector2.Lerp(gaze, new(0, -.3f), Asleep); _body.Turn = Vector3.Lerp(_body.Turn, new(.5f, -.1f, .12f), Asleep); foreach (string s in (string[])["eyeBlinkLeft", "eyeBlinkRight"]) { int i = _body.Full.FindMorph(s); _shapes[i] = float.Lerp(_shapes[i], 1, Asleep); } Add("jawOpen", .16f * Asleep); }
         for (int i = 0; i < _shapes.Length; i++) _body[i] = Math.Clamp(_shapes[i], 0, 1);
         static MouthCue[] Cues(string text, float seconds)
