@@ -80,6 +80,18 @@ if (args is ["yunomori"])
     snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
+// Tokowa on foot: into the open room, the mirror round and back, over the cord, past everything one can look at, and where everybody is at each hour.
+if (args is ["tokowa"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var o = Isle.Of("tokowa").At; Vector3 At(float x, float z) => Ground.On(o + new Vector3(x, 0, z));
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    bool Goes(params Vector3[] way) { var p = Ground.On(way[0]); foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 1500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 1500) { Console.WriteLine($"stuck at {p - o:F2} on the way to {to - o:F2}"); return false; } } return true; }
+    var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{o.X - 15.4f},{o.Z + 2.2f},270@10") }; g.Reset(); Step(g, 200); Handle? Hand(string id) => MantisProject.White.Neighbours.Handles(g).FirstOrDefault(h => h.Id == id);
+    Is($"the mirror is in reach, {Hand("tokowa.mirror")?.Text}", Hand("tokowa.mirror") is { } h && Vector3.Distance(h.At, g.Hunter.Eyes) < h.Reach + .6f); Hand("tokowa.mirror")!.Use(g); Step(g, 100); Is("she looks out of it", MantisProject.White.Glass.Shows(g) && g.Fact("tokowa.saw") == "1"); Hand("talk.sen")!.Use(g); Is(g.Voice, g.Voice != "");
+    g.Hunter.Feet = g.Hunter.FeetBefore = At(0, 20); Step(g, 400); Is("Sen has turned it back", !MantisProject.White.Glass.Shows(g)); g.Hunter.Feet = g.Hunter.FeetBefore = At(-14, -41); Step(g, 5); g.Hunter.Feet = g.Hunter.FeetBefore = At(-14.6f, -44.5f); Step(g, 5); Is("the bells ring when one steps over the cord", MantisProject.White.Cords.Rang(g).Since < 12);
+    Is("in by the north road and out by the others", Goes(At(-18, -56), At(-14, -42), At(-2, -5), At(1, 0), At(48, 6.2f)) && Goes(At(1, 0), At(38, 32))); foreach (string who in MantisProject.White.Tokowa.Folk_) Is($"one gets to {who}", Goes(At(1, -1), At(-4, -5), At(-12, -4), MantisProject.White.Neighbours.Handles(g).First(x => x.Id == "talk." + who).At is var m ? who is "sen" ? At(-15.6f, 3) : who is "umeno" ? At(7.6f, -15) : who is "kyubei" ? At(-18.5f, -13) : Ground.On(m) + new Vector3(1.2f, 0, 0) : default));
+    return bad;
+}
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
 if (args is ["watch"])
 {

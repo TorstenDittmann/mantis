@@ -455,7 +455,98 @@ sealed record Who
         Tone = new(.330f, .176f, .102f), Blood = new(.420f, .135f, .085f), Flush = 1.1f, Spots = 2.1f, Rough = 1.5f, Beard = 1.3f, Lips = new(.290f, .135f, .105f)
     };
 
-    public static readonly string[] Winter = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman"];
-    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman"];
-    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, "yasu" => Yasu, "shino" => Shino, "kanbei" => Kanbei, "dokai" => Dokai, "toyo" => Toyo, "yuki" => Yuki, "genpachi" => Genpachi, "isa" => Isa, "nami" => Nami, "haru" => Haru, "heita" => Heita, "shichi" => Shichi, "ferryman" => Ferryman, _ => Oyuki };
+    /// <summary>The woman whose mirror one can turn, 52 for forty years now. She was the most beautiful of the valley, and it has not gone away. That is what is wrong with it.</summary>
+    public static Who Sen => new()
+    {
+        Name = "sen", Seed = 53, Hair = Cut.Bun, Hairs = 11000, Brow = 1, Loose = .45f, Brows = 300, BrowThick = .70f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 6.5f, .5f)), (new(32, -98, -20), 24, new(-2, 5, 0)), (new(48, -82, -50), 26, new(-1.5f, 4, 0)), (new(43, -48, -13), 18, new(0, .5f, 1.2f)), (new(0, -36, 14), 13, new(0, 2.6f, -.8f)), // a small chin and a short nose below high cheekbones
+            (new(55, -20, -26), 15, new(2.2f, 2, 3.2f)), (new(0, 48, 6), 32, new(0, 1.5f, 1.5f)), (new(0, -14, 8), 12, new(0, 0, 1.0f)), (new(0, -109, -30), 22, new(0, -1.5f, 0))
+        ],
+        NoseWide = .80f, Bridge = 1.0f, Tip = .78f, Lift = .3f, Open = 1.02f, Under = .96f, Hood = .95f, Slant = 2.1f, MouthWide = .88f, Corner = -.2f, UpperLip = 1.02f, LowerLip = 1.12f, Uneven = .4f, Folds = .34f, Lines = .36f, Cords = .55f, Neck = .92f, Ears = .98f,
+        Tone = new(.585f, .398f, .290f), Blood = new(.520f, .210f, .155f), Flush = .7f, Spots = .25f, Rough = .55f, Lips = new(.450f, .165f, .135f)
+    };
+
+    /// <summary>What stands in her mirror. The bones are hers, and the forty years are there as well.</summary>
+    public static Who Aged => Sen with
+    {
+        Name = "aged", Hair = Cut.Nape, Hairs = 3400, Brow = 13, Loose = 3.2f, Thick = .8f, Brows = 110, BrowThick = .6f, Gaps = true, Crooked = .15f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, 5.0f, 4.0f)), (new(32, -98, -20), 24, new(-5, 1, -2)), (new(48, -82, -50), 26, new(-4.5f, 0, 0)), (new(45, -52, -18), 18, new(-7.0f, 0, -7)), (new(0, -66, 9), 13, new(0, 1.0f, -4.5f)), (new(22, -66, 5), 12, new(0, .8f, -3.6f)), // cheeks and lips have gone in, since no teeth hold them
+            (new(55, -20, -26), 15, new(2.6f, 2, 4.4f)), (new(56, 24, -36), 18, new(-5.0f, 0, -2)), (new(0, 48, 6), 32, new(0, 1.5f, 1.8f)), (new(0, -14, 8), 12, new(0, 0, 2.2f)), (new(0, -38, 14), 12, new(0, -2.8f, 1.0f)), (new(0, -109, -30), 22, new(0, -4, 1)), (new(26, 24, 4), 13, new(0, -.4f, 2.0f))
+        ],
+        NoseWide = .92f, Bridge = 3.4f, Tip = .96f, Lift = -3.0f, Open = .66f, Under = 1.10f, Hood = 1.6f, Slant = -.6f, MouthWide = .96f, Corner = -2.2f, UpperLip = .46f, LowerLip = .55f, Uneven = 1.4f, Folds = 1.55f, Lines = 1.85f, Cords = 1.7f, Neck = .84f, Ears = 1.16f, Tired = 1.0f,
+        Tone = new(.530f, .365f, .270f), Blood = new(.440f, .190f, .150f), Flush = .5f, Spots = 2.4f, Rough = 1.1f, Lips = new(.350f, .180f, .150f)
+    };
+
+    /// <summary>Umeno, who sews small clothes. 49 and round, with a face that was made for laughing with somebody on her lap.</summary>
+    public static Who Umeno => new()
+    {
+        Name = "umeno", Seed = 48, Hair = Cut.Crown, Hairs = 10000, Brow = 2, Loose = 1.2f, Brows = 380, BrowThick = .85f,
+        Bone =
+        [
+            (new(0, -104, 4), 26, new(0, 5, 0)), (new(32, -98, -20), 24, new(5, 1, 2)), (new(48, -82, -50), 26, new(6, 0, 1)), (new(44, -44, -13), 20, new(4.5f, -1, 4.0f)), (new(42, -60, -10), 16, new(3, -2, 2.5f)), // full cheeks that begin to hang
+            (new(55, -20, -26), 17, new(3, 0, 1.0f)), (new(0, -38, 14), 14, new(0, 1.8f, 0)), (new(0, 45, 6), 34, new(0, -1.0f, 1.0f)), (new(0, -109, -30), 24, new(0, -6, 3))
+        ],
+        NoseWide = 1.12f, Bridge = -1.4f, Tip = 1.12f, Lift = .8f, Open = .84f, Under = .82f, Hood = 1.25f, Slant = -1.0f, MouthWide = 1.0f, Corner = .6f, UpperLip = .80f, LowerLip = 1.04f, Uneven = .8f, Folds = .62f, Lines = .50f, Cords = .1f, Neck = 1.12f, Ears = 1.0f,
+        Tone = new(.560f, .365f, .255f), Blood = new(.580f, .200f, .145f), Flush = 1.7f, Spots = .4f, Rough = .7f, Lips = new(.430f, .180f, .145f)
+    };
+
+    /// <summary>Kume, who sweeps. 55, thin and brown, with a mouth that has counted petals for forty years.</summary>
+    public static Who Kume => new()
+    {
+        Name = "kume", Seed = 54, Hair = Cut.Nape, Hairs = 8500, Brow = 6, Loose = 1.0f, Brows = 260, BrowThick = .9f,
+        Bone =
+        [
+            (new(0, -104, 4), 22, new(0, -4, 4)), (new(32, -98, -20), 22, new(-5, -1, 1)), (new(48, -82, -50), 26, new(-2, -3, 0)), (new(45, -52, -18), 18, new(-5.5f, 0, -4.5f)), (new(55, -20, -26), 15, new(2.5f, 0, 3.5f)), // a pointed chin and hollow cheeks
+            (new(0, -38, 14), 13, new(0, -1.6f, 2.2f)), (new(0, -52, 11), 12, new(0, -1.4f, 1.2f)), (new(26, 24, 4), 13, new(0, .8f, 1.4f)), (new(0, 52, 4), 32, new(0, 2, -.5f))
+        ],
+        NoseWide = .96f, Bridge = 1.6f, Tip = 1.0f, Lift = -1.8f, Open = .72f, Under = .78f, Hood = 1.3f, Slant = .8f, MouthWide = .88f, Corner = -2.0f, UpperLip = .55f, LowerLip = .70f, Uneven = 1.2f, Folds = .88f, Lines = .85f, Cords = 1.1f, Neck = .92f, Ears = 1.1f,
+        Tone = new(.450f, .268f, .170f), Blood = new(.470f, .170f, .115f), Flush = 1.0f, Spots = 1.0f, Rough = .95f, Lips = new(.370f, .165f, .130f)
+    };
+
+    /// <summary>Denzo, the headman of Tokowa, 58. A long mild face with heavy lids, that has given the same answer very often.</summary>
+    public static Who Denzo => new()
+    {
+        Name = "denzo", Seed = 57, Hair = Cut.Fold, Hairs = 7000, Brow = 10, Loose = .5f, Brows = 640, BrowThick = 1.5f,
+        Bone =
+        [
+            (new(0, -104, 4), 28, new(0, -6, 0)), (new(32, -98, -20), 24, new(1.5f, -4, 0)), (new(48, -82, -50), 26, new(1, -4, 0)), (new(45, -52, -18), 18, new(-2, -2, -1.5f)), // long, with cheeks that have come down
+            (new(0, -38, 14), 14, new(0, -2.2f, 1.4f)), (new(0, -52, 11), 12, new(0, -2.0f, 1.0f)), (new(0, 58, 0), 32, new(0, 4, 1)), (new(26, 24, 4), 13, new(0, 1.6f, 1.2f)), (new(0, -109, -30), 24, new(0, -5, 1))
+        ],
+        NoseWide = 1.02f, Bridge = 1.8f, Tip = 1.05f, Lift = -1.4f, Open = .64f, Under = 1.0f, Hood = 1.55f, Slant = -2.2f, MouthWide = 1.04f, Corner = .3f, UpperLip = .70f, LowerLip = .96f, Uneven = .9f, Folds = .95f, Lines = .72f, Cords = .8f, Neck = 1.02f, Throat = 2.4f, Ears = 1.22f,
+        Tone = new(.530f, .335f, .230f), Blood = new(.480f, .190f, .135f), Flush = .8f, Spots = .7f, Rough = .8f, Beard = .35f, Lips = new(.390f, .180f, .145f)
+    };
+
+    /// <summary>Kyubei, who splits and stacks wood. 50, broad and square, with a nose that was broken by a branch before all this.</summary>
+    public static Who Kyubei => new()
+    {
+        Name = "kyubei", Seed = 45, Hair = Cut.High, Hairs = 8000, Brow = 7, Loose = 1.6f, Brows = 820, BrowThick = 1.6f,
+        Bone =
+        [
+            (new(0, -104, 4), 28, new(0, -1, 3)), (new(32, -98, -20), 26, new(6, 0, 2)), (new(48, -82, -50), 28, new(7.5f, 0, 0)), (new(45, -52, -18), 18, new(1.5f, 0, .5f)), (new(55, -20, -26), 17, new(4, 0, 3)),
+            (new(0, -14, 8), 11, new(1.6f, 0, 2.4f)), (new(0, -38, 14), 14, new(0, .4f, -.8f)), (new(26, 24, 4), 13, new(0, -1.4f, 3.4f)), (new(0, 50, 4), 32, new(0, -2, -1)), (new(19, -108, -45), 26, new(4, -2, 1))
+        ],
+        NoseWide = 1.24f, Bridge = .8f, Tip = 1.18f, Lift = -.2f, Open = .76f, Under = .88f, Hood = 1.2f, Slant = -.4f, MouthWide = 1.12f, Corner = -1.0f, UpperLip = .78f, LowerLip = .95f, Uneven = 1.5f, Folds = .68f, Lines = .70f, Cords = .8f, Neck = 1.26f, Throat = 1.8f, Ears = 1.1f,
+        Tone = new(.445f, .258f, .162f), Blood = new(.520f, .165f, .110f), Flush = 1.5f, Spots = .8f, Rough = 1.1f, Beard = .9f, Lips = new(.380f, .165f, .130f)
+    };
+
+    /// <summary>Muneji, 57, who has not lit his fire for ten years. He has the brow and the nose of his brother Genzo, and none of the weight.</summary>
+    public static Who Muneji => Genzo with
+    {
+        Name = "muneji", Seed = 59, Gaps = false, Hair = Cut.Nape, Hairs = 7600, Brow = 8, Loose = 3.4f, Thick = .95f, Brows = 760, BrowThick = 1.6f,
+        Bone =
+        [
+            (new(0, -38, 16), 13, new(0, -3.4f, 1.6f)), (new(0, -14, 8), 12, new(0, 0, 1.4f)),
+            (new(0, -104, 4), 24, new(0, -3, 3.0f)), (new(32, -98, -20), 22, new(1.5f, -1, 1)), (new(48, -82, -50), 24, new(1.5f, -1, 0)), (new(45, -52, -18), 18, new(-6.0f, 0, -6)), // the same jaw with nothing on it
+            (new(0, 30, 7), 16, new(0, 0, 4.0f)), (new(26, 24, 4), 13, new(0, -1.2f, 5.2f)), (new(50, 24, -14), 14, new(1.5f, 0, 3)), (new(54, -20, -24), 16, new(3.0f, 0, 4.0f)), (new(56, 24, -36), 18, new(-3.5f, 0, -1)), (new(0, 66, -5), 26, new(0, 0, -3))
+        ],
+        NoseWide = 1.12f, Tip = 1.14f, Open = .80f, Hood = 1.35f, Corner = -1.8f, Uneven = 1.4f, Folds = 1.05f, Lines = 1.0f, Cords = 1.45f, Neck = 1.08f, Throat = 3.0f, Tired = .8f, Tone = new(.470f, .282f, .185f), Blood = new(.430f, .165f, .110f), Flush = .9f, Spots = .9f, Beard = 1.1f
+    };
+
+    public static readonly string[] Winter = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji"];
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, "yasu" => Yasu, "shino" => Shino, "kanbei" => Kanbei, "dokai" => Dokai, "toyo" => Toyo, "yuki" => Yuki, "genpachi" => Genpachi, "isa" => Isa, "nami" => Nami, "haru" => Haru, "heita" => Heita, "shichi" => Shichi, "ferryman" => Ferryman, "sen" => Sen, "umeno" => Umeno, "kume" => Kume, "denzo" => Denzo, "kyubei" => Kyubei, "aged" => Aged, "muneji" => Muneji, _ => Oyuki };
 }
