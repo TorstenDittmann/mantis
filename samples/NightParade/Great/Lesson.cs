@@ -19,7 +19,7 @@ internal sealed class Lesson : Hunt
     public override string Id => "tengu";
     public override string Title => "The tenth mat";
     public override Place Where => Isle.Of("monastery");
-    public override Step[] Steps { get; } = [new("lesson", Answers), new("fight", Fight)];
+    public override Step[] Steps { get; } = [new("lesson", Answers), new("fight", Fight), new("ridge", Ridge)];
     public override bool Ready(ProjectGame w) => w.Fact("wind.lesson") != "" && w.Hunter.Seated && Far(w.Hunter.Feet, LongWind.Mat(9)) < 1.2f;
 
     /// <summary>The ticks at which things happen, counted from your answer: the wings open, he lets go, he stands before you, he leans down, and it begins.</summary>
@@ -27,11 +27,11 @@ internal sealed class Lesson : Hunt
     internal sealed class Now
     {
         public int T, Age, Wait, Cuts, Rest, Late, Answer; public string Said = "answered"; public readonly TenguMotion Body = new(); public SatoriPose Pose; public WingPose Wing; public bool Hung; public Vector3 At, Was, Ahead = new(0, 0, 1), Faced = new(0, 0, 1); public float Pitch, PitchWas;
-        public Abbot? It; public Sermon Last; public Verdict Wish, Close; public int Veil = -1; public readonly LessonLeaves Leaves = new();
+        public Abbot? It; public Sermon Last; public Verdict Wish, Close; public int Veil = -1; public bool High; public readonly LessonLeaves Leaves = new();
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public override void Clear(ProjectGame w) { base.Clear(w); w.Hunter.Seated = false; w.Hunter.Low = 1.02f; w.Bound = 0; w.Facts.Remove("wind.fight"); Games.Remove(w); }
+    public override void Clear(ProjectGame w) { base.Clear(w); w.Hunter.Seated = false; w.Hunter.Deck = null; w.Hunter.Low = 1.02f; w.Bound = 0; w.Facts.Remove("wind.fight"); w.Facts.Remove("wind.helps"); Games.Remove(w); }
 
     /// <summary>Between the mats, a step to the right of your knees.</summary>
     private static Vector3 Before => LongWind.Home.On(1.25f, .02f, -1.0f); private static Vector3 Perch => Mix(LongWind.Ridge.From, LongWind.Ridge.To, .5f);
@@ -46,9 +46,20 @@ internal sealed class Lesson : Hunt
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
         var h = w.Hunter; var old = Of(w); bool came = old.Hung && old.T > 100; var n = new Now { Veil = came ? 0 : -1 }; Games.AddOrUpdate(w, n); w.Facts["wind.fight"] = "1"; w.Facts["wind.tonight"] = "1"; for (int i = 0; i < 3; i++) if (LongWind.Tall(w, i) != 0) LongWind.Turn(w, i, 0);
-        h.Seated = false; h.Low = 1.02f; var stands = LongWind.Home.On(0, .02f, 2.2f); if (!came) h.Place(stands, To(stands, Before)); var it = n.It = new Abbot(w, 31 + w.Falls * 7); var at = came ? old.At : Before; it.Place(at, To(at, h.Feet)); w.Foes.Add(it); w.Dog.Go(Dogs.Away); yield return () => false;
+        h.Seated = false; h.Low = 1.02f; var stands = LongWind.Home.On(0, .02f, 2.2f); if (!came) h.Place(stands, To(stands, Before)); var it = n.It = new Abbot(w, 31 + w.Falls * 7) { Patient = !came && Again(w) }; var at = came ? old.At : Before; it.Place(at, To(at, h.Feet)); w.Foes.Add(it); w.Dog.Go(Dogs.Away); yield return () => it.Top;
+    }
+    /// <summary>Whoever has been up there once and falls begins again up there.</summary>
+    private static IEnumerable<Func<bool>> Ridge(ProjectGame w)
+    {
+        w.Facts["wind.fight"] = "ridge"; w.Facts["wind.tonight"] = "1"; if (Of(w).It is not { Top: true })
+        {
+            var n = new Now { Veil = 0, High = true }; Games.AddOrUpdate(w, n); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; for (int i = 0; i < 3; i++) if (LongWind.Tall(w, i) != 0) LongWind.Turn(w, i, 0); var it = n.It = new Abbot(w, 47 + w.Falls * 7) { Patient = Again(w) }; it.Begins(h); w.Foes.Add(it); w.Dog.Go(Dogs.Away);
+        }
+        yield return () => false;
     }
 
+    /// <summary>One more beginning after the first. Whether it was the third fall.</summary>
+    private static bool Again(ProjectGame w) { int n = (int.TryParse(w.Fact("wind.begun"), out int k) ? k : 0) + 1; w.Facts["wind.begun"] = n.ToString(); return n > 3; }
     private static void End(ProjectGame w, Verdict verdict)
     {
         var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("cloth", it.Heart, .7f); }
@@ -77,7 +88,7 @@ internal sealed class Lesson : Hunt
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); var h = w.Hunter; w.Dog.Go(Dogs.Away); n.Age++; if (n.Veil >= 0) n.Veil++; n.Leaves.Tick(w, n.It);
-        if (n.It is { } it) { if (it.Mood is Sermon.Falls or Sermon.Bows && it.Ticks > (it.Mood == Sermon.Falls ? 420 : 400)) { h.Seated = false; h.Low = 1.02f; it.Go(Sermon.Gone); w.Finish(n.Close); } return; }
+        if (n.It is { } it) { if (it.Mood == Sermon.Carries && it.Ticks >= Folded) n.High = true; if (it.Mood is Sermon.Falls or Sermon.Bows && it.Ticks > (it.Mood == Sermon.Falls ? 420 : 400)) { h.Seated = false; h.Low = 1.02f; it.Go(Sermon.Gone); w.Finish(n.Close); } return; }
         int t = ++n.T; if (n.Said == "answered") Floats(w, n, t); else if (n.Said == "unknown") Tumbles(w, n, t); else Behind(w, n, t);
     }
 
@@ -120,15 +131,19 @@ internal sealed class Lesson : Hunt
 
     public override void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w); n.Leaves.Draw(canvas); if (n.Veil is >= 0 and < 100) LessonLeaves.Veil(canvas, w, n.Veil + canvas.Blend); if (n.It != null || !n.Hung) return; if (n.T > Lands - 60) Abbot.Moon(canvas, canvas.Between(n.Was, n.At)); Abbot.Show(canvas, n.Body, canvas.Between(n.Was, n.At), Vector3.Normalize(Vector3.Lerp(n.Faced, n.Ahead, canvas.Blend)), float.Lerp(n.PitchWas, n.Pitch, canvas.Blend), 0);
+        var n = Of(w); n.Leaves.Draw(canvas); if (n.It is { Across: { } across } blows) LessonLeaves.Gale(canvas, across, blows); if (n.Veil is >= 0 and < 100) LessonLeaves.Veil(canvas, w, n.Veil + canvas.Blend); if (n.It != null || !n.Hung) return; if (n.T > Lands - 60) Abbot.Moon(canvas, canvas.Between(n.Was, n.At)); Abbot.Show(canvas, n.Body, canvas.Between(n.Was, n.At), Vector3.Normalize(Vector3.Lerp(n.Faced, n.Ahead, canvas.Blend)), float.Lerp(n.PitchWas, n.Pitch, canvas.Blend), 0);
     }
     /// <summary>What moves, the flag or the wind? You close your eyes once, and now it is the moon. It climbs over your head and stops behind him, and there it stays until it is decided.</summary>
-    public static (float Hour, float Compass, float Bright)? Sky(ProjectGame w)
+    public static Sites.OwnSky? Sky(ProjectGame w)
     {
-        if (w.Running is not Lesson) return null; var n = Of(w); if (n.It == null && n.T < Shut) return null; float t = n.It != null ? 1 : Easing.Smooth((n.T - 120) / 330f); return (float.Lerp(21, 27.5f, t) % 24, Compass, .75f);
+        if (w.Running is not Lesson) return null; var n = Of(w); if (n.High) return new(20.6f, 2.06f, 1.0f, 10, .97f); if (n.It == null && n.T < Shut) return null; float t = n.It != null ? 1 : Easing.Smooth((n.T - 120) / 330f); return new(float.Lerp(21, 27.5f, t) % 24, Compass, .75f);
     }
-    private const int Shut = 14; private const float Compass = .50f;
-    public static float Lid(ProjectGame w, float blend) { if (w.Running is not Lesson || Of(w) is not { It: null } n) return 0; float t = n.T + blend; return Easing.Smooth(t / 11) * (1 - Easing.Smooth((t - Shut - 5) / 14)); }
+    private const int Shut = 14, Folded = 16; private const float Compass = .50f;
+    public static float Lid(ProjectGame w, float blend)
+    {
+        // When he takes you, his wing closes before your eyes once. Up there the moon stands low and large at the end of the ridge.
+        if (w.Running is Lesson && Of(w).It is { Mood: Sermon.Carries } up) { float c = up.Ticks + blend; return Easing.Smooth((c - 4) / 10) * (1 - Easing.Smooth((c - Folded - 6) / 16)); }
+        if (w.Running is not Lesson || Of(w) is not { It: null } n) return 0; float t = n.T + blend; return Easing.Smooth(t / 11) * (1 - Easing.Smooth((t - Shut - 5) / 14)); }
     /// <summary>Where his voice comes from.</summary>
     public static Vector3? Voice(ProjectGame w, string text) { if (w.Running is not Lesson || !text.StartsWith('“')) return null; var n = Of(w); return n.It is { Here: true } it ? it.Head : n.Hung ? n.At + new Vector3(0, 1.7f, 0) : null; }
 

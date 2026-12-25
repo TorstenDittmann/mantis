@@ -43,6 +43,17 @@ internal sealed class LessonLeaves
         }
         Leaf.Many(canvas, all, "yard");
     }
+    /// <summary>What he blows across the ridge: leaves in long flat lines, first a few, and then so many that one lies down by oneself.</summary>
+    public static void Gale(Canvas canvas, Vector3 across, Abbot it)
+    {
+        const int many = 300; var all = new Instance[many]; float t = it.Ticks - 1 + canvas.Blend, much = Math.Clamp((t - 6) / 40, 0, 1) * Math.Clamp((130 - t) / 20, 0, 1); var ridge = LongWind.Ridge; var middle = (ridge.From + ridge.To) / 2; var along = Vector3.Normalize(ridge.To - ridge.From);
+        for (int i = 0; i < many; i++)
+        {
+            float pace = .012f + .010f * D(i, 41), k = (D(i, 42) + t * pace) % 1, x = -9 + 18 * k; bool goes = D(i, 43) < much; var at = middle + along * ((D(i, 44) - .5f) * 15) + across * x + Vector3.UnitY * (-.35f * MathF.Max(0, MathF.Abs(x) - 1.2f) + .15f + 2.1f * D(i, 45) * D(i, 45) + .18f * MathF.Sin(k * 11 + i)); float s = k * 40 + i, size = goes ? (1 + .6f * D(i, 46)) * MathF.Min(1, 8 * MathF.Min(k, 1 - k)) : .001f;
+            all[i] = new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(s) * Matrix4x4.CreateRotationZ(s * .7f) * Matrix4x4.CreateTranslation(at), Vector4.One);
+        }
+        Leaf.Many(canvas, all, "gale");
+    }
     /// <summary>One beat of his wings throws all the leaves past your face, and behind them the nine have gone.</summary>
     public static void Veil(Canvas canvas, ProjectGame w, float t)
     {

@@ -18,6 +18,8 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     public float? Compass { get; init; }
     /// <summary>How many stops brighter the picture is than its hour.</summary>
     public float Bright { get; init; }
+    /// <summary>The size of the moon under another compass, and how much of the haze and the clouds is swept away.</summary>
+    public float Moon { get; init; } = 3.2f; public float Swept { get; init; }
 }
 
 /// <summary>The weather of a moment. Each number runs from 0 to 1.</summary>
@@ -133,7 +135,7 @@ internal sealed class Heaven
         var travel = air.Wind * sight.Seconds;
         // From a height one looks over a whole night, and that is dark: a few warm points in it count for more than the trees.
         // On the mountain one stands over a sea of cloud instead, and the moon shines on it.
-        float open_ = 1 - .85f * Mountain.Cloud.Above(sight.Eye), over = open_ * Easing.Smooth((sight.Eye.Y - 24) / 16) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f);
+        float open_ = 1 - .85f * Mountain.Cloud.Above(sight.Eye), bare = sight.Swept, over = (1 - bare) * open_ * Easing.Smooth((sight.Eye.Y - 24) / 16) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f);
         // The thick haze of midnight belongs to the wood of the first hunt. Over open land the night is clear, and one sees from the ridge to the mountain.
         float wood = 1 - Easing.Smooth((new Vector2(sight.Eye.X, sight.Eye.Z + 115).Length() - 150) / 60) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f) * .82f;
         // On the plain between the wood and the village no lamp burns but one's own. The night there is as dark as from the ridge, so that it counts.
@@ -149,6 +151,8 @@ internal sealed class Heaven
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
             Mist = new MistLayer(Mist) { Density = (tone.Mist * (1 + .8f * road) + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain) + .9f * road, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
+        // Under a swept sky nothing hangs before the moon.
+        if (bare > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = o.Density * (1 - bare), Clouds = bare > .9f ? null : o.Clouds }; }
         // The dark mountain wears a cloud. One walks into it behind the first gate and climbs out of it before the hut, and then it lies there like a sea.
         float cloud = Mountain.Cloud.Near(sight.Eye), inside = Mountain.Cloud.Inside(sight.Eye), above = Mountain.Cloud.Above(sight.Eye);
         if (cloud > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = MathF.Max(o.Density, Mountain.Cloud.Density(sight.Eye)), Height = float.Lerp(o.Height, Mountain.Cloud.Top, cloud), Falloff = float.Lerp(o.Falloff, Mountain.Cloud.Thins, cloud), Distance = float.Lerp(float.Lerp(o.Distance, 220, inside), MathF.Max(o.Distance, 1100), above), Albedo = Vector3.Lerp(o.Albedo, new(.76f, .92f, .93f), inside), SunIntensity = o.SunIntensity * (1 - .8f * inside), LocalLights = float.Lerp(o.LocalLights, 1, inside) }; }

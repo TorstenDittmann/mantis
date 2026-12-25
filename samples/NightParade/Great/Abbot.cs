@@ -8,14 +8,14 @@ using static MantisProject.Exact;
 namespace MantisProject.Great;
 
 /// <summary>What the abbot does. From <see cref="Rises"/> to <see cref="Stalls"/> he is in the air.</summary>
-internal enum Sermon { Gone, Waits, Walks, Pecks, Stuck, Buffets, Crouches, Rises, Circles, Hangs, Dives, Stalls, Crashes, Sprawls, GetsUp, Storm, Kneels, Falls, Bows }
+internal enum Sermon { Gone, Waits, Walks, Pecks, Stuck, Buffets, Crouches, Rises, Circles, Hangs, Dives, Takes, Carries, Lands, Stalls, Crashes, Sprawls, GetsUp, Storm, Gales, Kneels, Falls, Bows }
 
 /// <summary>
 /// The abbot of the long wind. Every good blow is a good answer, and a good answer lifts him: he bleeds a little, is delighted, and comes back faster and from higher up. What hurts him is the ground.
 /// Whoever steps out of the way of his dive, or stands there with the blade down and says nothing, lets him fall on his face. Whoever turns the wind against him drops him like a sack. Down there he is an old
 /// man with two heavy wings, and steel bites. He turns back the fan that was turned last. One can tell him at any time that he is right.
 /// </summary>
-internal sealed class Abbot : Foe
+internal sealed partial class Abbot : Foe
 {
     public const int Head_ = 0, Chest = 1, Belly = 2, WingL = 3, WingR = 4, LegL = 5, LegR = 6; private const float Size = TenguBones.Size;
     private readonly ProjectGame _w; private readonly SeededRandom _dice;
@@ -33,15 +33,17 @@ internal sealed class Abbot : Foe
     /// <summary>Where he will hang before he comes. One can see it by the way he flies.</summary>
     public Vector3 Goal => _start;
 
+    /// <summary>For whoever has fallen three times. He lies there longer, and hears better what one says to him.</summary>
+    public bool Patient { get; init; }
     public Abbot(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 53); Health = 100; for (int i = 0; i < 3; i++) _fans[i] = LongWind.Tall(w, i); }
     public override bool Here => Mood != Sermon.Gone;
     public override bool Hostile => Mood is not (Sermon.Gone or Sermon.Kneels or Sermon.Falls or Sermon.Bows);
-    public override bool Open => Mood is Sermon.Sprawls or Sermon.Stuck or Sermon.Crashes;
+    public override bool Open => Mood is Sermon.Sprawls or Sermon.Stuck or Sermon.Crashes || Spent;
     public bool Flies => Mood is >= Sermon.Rises and <= Sermon.Stalls;
     public override bool Treads => !Flies; public override bool Reachable => Mood is Sermon.Sprawls;
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public override float Force => 1 + .12f * Math.Max(0, Pride - 2);
-    public override string ToString() => $"{Mood} {Ticks} health {Health:F0} pride {Pride} answers {Answers} missed {Missed} silences {Silences} dropped {Dropped} stuck {Stucks} hits {Hits}{(Glad ? " glad" : "")}";
+    public override string ToString() => $"{Mood} {Ticks} health {Health:F0} pride {Pride} answers {Answers} missed {Missed} silences {Silences} dropped {Dropped} stuck {Stucks} hits {Hits} taken {Taken} slid {Slid} helped {Helped}{(Top ? " top" : "")}{(Glad ? " glad" : "")}";
     public void Go(Sermon mood) { (Mood, Ticks, _hit) = (mood, 0, false); }
     public void Place(Vector3 at, Vector3 ahead) { Feet = Ground.On(at); Ahead = Unit(Flat(ahead)); (_from, _faced) = (Feet, Ahead); Go(Sermon.Waits); Stand(); Array.Copy(Body, Before, Body.Length); }
     private void Says(string text, int ticks = 170) => _w.Speak(text, ticks);
@@ -66,7 +68,7 @@ internal sealed class Abbot : Foe
     /// <summary>One does not walk away from an argument. Beyond the walls the wind turns against whoever tries it.</summary>
     private void Keeps(Hunter h)
     {
-        if (!Hostile) return; var middle = LongWind.Home.On(0, 0, 3); var off = Flat(middle - h.Feet); float far = Length(off); if (far < 17 || h.Seated) return; h.Shove(Scale(Unit(off), .012f * MathF.Min(6, far - 17))); if (Age - _kept > 1500 && far > 18) { _kept = Age; _w.Cue("whoosh-big", h.Feet, .8f); _w.Tell("The wind does not let you go.", 160); }
+        if (!Hostile || h.Feet.Y > Yard + 3 || h.Act == Act.Held) return; var middle = LongWind.Home.On(0, 0, 3); var off = Flat(middle - h.Feet); float far = Length(off); if (far < 17 || h.Seated) return; h.Shove(Scale(Unit(off), .012f * MathF.Min(6, far - 17))); if (Age - _kept > 1500 && far > 18) { _kept = Age; _w.Cue("whoosh-big", h.Feet, .8f); _w.Tell("The wind does not let you go.", 160); }
     }
     private int _kept = -9999; private bool _wary, _twice;
 
@@ -74,23 +76,24 @@ internal sealed class Abbot : Foe
     {
         Array.Copy(Body, Before, Body.Length); (_from, _faced, _pitchWas, _rollWas) = (Feet, Ahead, _pitch, _roll); Ticks++; Age++; if (Mood == Sermon.Gone) return; var h = _w.Hunter; Mind(h);
         var you = Flat(h.Feet - Feet); float far = Length(you), speed = 0, turn = .06f; var toward = Unit(you); Vector3? face = toward; float floor = Ground.Floor(Feet); float slow = h.Snow.Slows(_w, Feet);
-        Keeps(h);
+        Keeps(h); Slips(h); Heights(h); toward = Unit(Flat(h.Feet - Feet)); if (face != null) face = toward;
         switch (Mood)
         {
-            case Sermon.Waits: if (Ticks > 60) Go(Pride > 1 ? Sermon.Crouches : Sermon.Walks); break;
+            case Sermon.Waits: if (Ticks > 60) Go(Pride > 1 && !Top ? Sermon.Crouches : Sermon.Walks); break;
             // ---- On foot. He walks badly, and he is ashamed of it.
             case Sermon.Walks:
-                speed = far > 1.75f ? 2.0f : 0; if (Ticks > 420 || _pecks >= 3) { Pride = Math.Max(Pride, 2); _pecks = 0; Go(Sermon.Crouches); break; }
-                if (Ticks > 34 && far < 2.2f && h.Act is not (Act.Down or Act.Thrown)) { _pecks++; Go(_pecks == 2 ? Sermon.Buffets : Sermon.Pecks); } break;
+                speed = far > 1.75f ? Top ? 1.3f : 2.0f : 0; if (Ticks > 420 || _pecks >= (Top ? 2 : 3)) { Pride = Math.Max(Pride, 2); _pecks = 0; Go(Sermon.Crouches); break; }
+                if (Ticks > 34 && far < 2.2f && h.Act is not (Act.Down or Act.Thrown)) { _pecks++; Go(_pecks == 2 ? Top ? Sermon.Gales : Sermon.Buffets : Sermon.Pecks); } break;
             case Sermon.Pecks:
                 if (Ticks < 30) _spot = h.Feet; else face = null; if (Ticks == 4) _w.Cue("abbot-caw", Head, .5f); if (Ticks == 34) _w.Cue("whoosh", Head, .8f);
-                if (Ticks == 42 && !_hit) { _w.Cue("stone", Ground.On(_spot), .8f); Stucks++; Go(Sermon.Stuck); if (Stucks == 1) Says("“Mmpf.”", 90); break; } if (Ticks > 76) Go(Sermon.Walks); break;
+                if (Ticks == 42 && !_hit) { _w.Cue(Top ? "wood" : "stone", Under(_spot), .8f); Stucks++; Go(Sermon.Stuck); if (Stucks == 1) Says("“Mmpf.”", 90); break; } if (Ticks > 76) Go(Sermon.Walks); break;
             case Sermon.Stuck: face = null; if (Ticks == 1) _bled = 0; if (Ticks > 84) Go(Sermon.Walks); break;
             // Both wings at once. It does not hurt much, but it moves you.
             case Sermon.Buffets:
                 if (Ticks == 30) { _w.Cue("whoosh-big", Heart, 1); _w.Cue("abbot-beat", Heart, 1); } if (Ticks > 28) face = null; if (Ticks is > 31 and < 50 && far < 5 && Dot(toward, Ahead) > .1f) h.Shove(Scale(toward, .07f * (1 - far / 6))); if (Ticks > 82) Go(Sermon.Walks); break;
+            case Sermon.Gales: turn = .02f; Gales(h); break;
             // ---- In the air. He never stays up there long, he cannot bear to be alone.
-            case Sermon.Crouches: if (Ticks == 16) { _w.Cue("abbot-beat", Heart, 1.2f); _w.Cue("whoosh", Heart, .7f); } if (Ticks > 20) { _go = Scale(Ahead, -1.2f) + new Vector3(0, 6.2f, 0); Go(Sermon.Rises); } break;
+            case Sermon.Crouches: _pecks = 0; if (Ticks == 16) { _w.Cue("abbot-beat", Heart, 1.2f); _w.Cue("whoosh", Heart, .7f); } if (Ticks > 20) { _go = Scale(Ahead, -1.2f) + new Vector3(0, 6.2f, 0); Go(Sermon.Rises); } break;
             case Sermon.Rises:
                 // He goes back from you as he goes up, and beats three times.
                 if (Ticks % 24 == 8) _w.Cue("abbot-beat", Heart, 1); var up = Unit(Scale(toward, -1)); Steer(new Vector3(up.X * 2.6f, Feet.Y - floor < 5 ? 5.6f : 1, up.Z * 2.6f), .05f); if (Ticks > (_twice ? 34 : 58)) Chooses(h); break;
@@ -103,23 +106,26 @@ internal sealed class Abbot : Foe
                 break;
             }
             // For less than a second he hangs there, and one can see where he will come from, because the leaves make way.
-            case Sermon.Hangs: _spot = h.Feet; turn = .2f; Steer(Scale(Unit(Flat(Feet - h.Feet)), .9f), .12f); if (Ticks == Hang - 8) _w.Cue("abbot-dives", Feet, 1); if (Ticks > Hang) { _start = Feet; _dir = toward; _long = Math.Clamp((int)(Length(h.Feet - Feet) * (4.7f - .30f * Pride) * (With ? .84f : 1)), 26, 62); Go(Sermon.Dives); } break;
+            case Sermon.Hangs: _spot = h.Feet; turn = .2f; Fans(h, toward); Steer(Scale(Unit(Flat(Feet - h.Feet)), .9f), .12f); if (Ticks == Hang - 8) _w.Cue("abbot-dives", Feet, 1); if (Ticks > Hang) { _start = Feet; _dir = toward; _long = Math.Clamp((int)(Length(h.Feet - Feet) * (4.7f - .30f * Pride) * (With ? .84f : 1)), 26, 62); Go(_wants && !Top && h.Feet.Y < Yard + 3 && (Taken == 0 || _dice.Chance(.6f)) ? Sermon.Takes : Sermon.Dives); } break;
+            case Sermon.Takes: face = null; Fetches(h); break;
+            case Sermon.Carries: face = null; Carries(h); break;
+            case Sermon.Lands: Alights(); turn = .1f; break;
             case Sermon.Dives:
             {
-                if (Ticks <= 12) { _spot = h.Feet; _dir = Unit(Flat(_spot - _start)); } Ahead = Turn(Ahead, _dir, .2f); face = null; float k = Ticks / (float)_long; var end = Ground.On(_spot + Scale(_dir, 1.4f)) + new Vector3(0, .15f, 0); var next = Bend(_start, Ground.On(_spot - Scale(_dir, 3.2f)) + new Vector3(0, .1f, 0), end, k * (.62f + .38f * k)); _go = Scale(next - Feet, 60); Feet = next;
+                if (Ticks <= 12) { _spot = h.Feet; _dir = Unit(Flat(_spot - _start)); } Ahead = Turn(Ahead, _dir, .2f); face = null; float k = Ticks / (float)_long; var end = Under(_spot + Scale(_dir, 1.4f)) + new Vector3(0, .15f, 0); var next = Bend(_start, Under(_spot - Scale(_dir, 3.2f)) + new Vector3(0, .1f, 0), end, k * (.62f + .38f * k)); _go = Scale(next - Feet, 60); Feet = next;
                 // The wind stands against him. For a moment he hangs on it, and then nothing holds him.
-                if (k is > .30f and < .75f && Against) { Dropped++; _w.Cue("cloth", Heart, 1.4f); _go = Scale(_go, .25f); if (Dropped == 1) _w.Once("The wind lets him fall.", 90); Pride = Math.Max(_least, Pride - 1); _back = _last; _most = 11; _wary = true; Go(Sermon.Stalls); break; }
-                if (k > .45f && !_hit && !With && Silent(h) && _silent < 2 && Length(Flat(Heart - h.Feet)) < 2.6f) { Silences++; _silent++; _hit = true; _most = 8.5f; if (Silences == 1) _w.Once("He waited for an answer.", 100); Falls_(); break; }
+                if (k is > .30f and < .75f && Against) { Dropped++; _w.Cue("cloth", Heart, 1.4f); _go = Scale(_go, .25f); if (Dropped == 1) _w.Once("The wind lets him fall.", 90); Pride = Math.Max(_least, Pride - 1); _back = _last; _most = 8; _wary = true; Go(Sermon.Stalls); break; }
+                if (k > .45f && !_hit && !With && Silent(h) && _silent < 2 && Length(Flat(Heart - h.Feet)) < 2.6f) { Silences++; _silent++; _hit = true; _most = Top ? 5.5f : 6.5f; if (Silences == 1) _w.Once("He waited for an answer.", 100); Falls_(); break; }
                 if (k >= 1) { if (_hit) { Lifted(); break; }
                     // When he is glad he asks twice in one breath.
-                    if (Glad && !_twice && _dice.Chance(.45f)) { _twice = true; _w.Cue("abbot-caw", Head, 1); Lifted(); break; } _twice = false; Missed++; _silent = 0; _most = 6.5f; Falls_(); } break;
+                    if (Glad && !_twice && _dice.Chance(.45f)) { _twice = true; _w.Cue("abbot-caw", Head, 1); Lifted(); break; } _twice = false; Missed++; _silent = 0; _most = 5.5f; Falls_(); } break;
             }
             case Sermon.Stalls: face = null; Feet += Scale(_go, 1 / 60f); _go = new(_go.X * .97f, _go.Y - .30f, _go.Z * .97f); if (Feet.Y <= Ground.Floor(Feet) + .05f) { _dir = Ahead; _go = default; Go(Sermon.Crashes); _long = 0; } break;
             // ---- And down.
             case Sermon.Crashes:
-                face = null; if (Ticks == 1) { _bled = 0; _w.Cue("abbot-falls", Feet, 1); _w.Quake(Feet, .45f); } if (Slides()) { Ticks = Math.Min(Ticks, 20); break; } if (_long > 0) Feet = Ground.Walk(Feet, Scale(_dir, .16f * MathF.Max(0, 1 - Ticks / 34f)), .5f); if (Ticks > 34) Go(Sermon.Sprawls); break;
-            case Sermon.Sprawls: face = null; if (Ticks == 70) _w.Cue("breath", Head, .8f); if (Ticks > (_long == 0 ? 236 : Glad ? 160 : 196)) { if (!Glad && Health <= 52) { Glad = true; Go(Sermon.GetsUp); } else Go(Sermon.GetsUp); } break;
-            case Sermon.GetsUp: turn = .03f; if (Ticks == 20) _w.Cue("cloth", Heart, .8f); if (Ticks > 58) { if (Glad && !_stormed) { _stormed = true; Pride = 3; Says("“Nobody has contradicted me like this for three hundred years!”", 260); Go(Sermon.Storm); } else Go(Pride > 1 ? Sermon.Crouches : Sermon.Walks); } break;
+                face = null; if (Ticks == 1) { _bled = 0; _w.Cue("abbot-falls", Feet, 1); _w.Quake(Feet, .45f); } if (!Top && Slides()) { Ticks = Math.Min(Ticks, 20); break; } if (_long > 0) Feet = Ground.Walk(Feet, Scale(_dir, .16f * MathF.Max(0, 1 - Ticks / 34f)), .5f); if (Ticks > 34) Go(Sermon.Sprawls); break;
+            case Sermon.Sprawls: face = null; if (Ticks == 70) _w.Cue("breath", Head, .8f); if (Ticks > (_long == 0 ? 236 : Glad ? 160 : 196) + (Patient ? 80 : 0)) { if (!Glad && Health <= 52) { Glad = true; Go(Sermon.GetsUp); } else Go(Sermon.GetsUp); } break;
+            case Sermon.GetsUp: turn = .03f; if (Ticks == 20) _w.Cue("cloth", Heart, .8f); if (Ticks > 58) { if (Glad && !_stormed) { _stormed = true; _wants = true; Pride = 3; Says("“Nobody has contradicted me like this for three hundred years!”", 260); Go(Sermon.Storm); } else Go(Pride > 1 && !(Top && _flown) ? Sermon.Crouches : Sermon.Walks); _flown = !_flown; } break;
             // He is so glad that all the fans turn at once.
             case Sermon.Storm:
                 if (Ticks % 26 == 4) { _w.Cue("abbot-beat", Heart, 1.3f); _w.Cue("whoosh-big", Heart, 1); } if (Ticks == 40) { for (int i = 0; i < 3; i++) LongWind.Turn(_w, i, 0); _last = _back = -1; Array.Clear(_fans); } if (Ticks > 20 && far < 9) h.Shove(Scale(toward, .030f * (1 - far / 10))); if (Ticks > 130) Go(Sermon.Crouches); break;
@@ -128,7 +134,7 @@ internal sealed class Abbot : Foe
             case Sermon.Bows: turn = .04f; break;
         }
         if (face is { } look) Ahead = Turn(Ahead, look, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(Ahead, speed / 60 * slow), .45f); if (Mood == Sermon.Crashes && Feet.Y > Yard + 1.1f) { } else if (!Flies) Feet.Y = Ground.Floor(Feet); else { float over = Roof(Feet); Feet.Y = MathF.Max(Feet.Y, over < Yard + 1.1f ? over : Mood is Sermon.Stalls or Sermon.Dives ? over : Mix(Feet.Y, over + 1.4f, .2f)); }
-        if (Hostile && !Flies && far < .8f) h.Shove(Scale(far > .01f ? toward : Ahead, (.8f - far) * .3f)); Tilts(); Stand(); Shape();
+        Keeps_(); if (Hostile && !Flies && far < .8f && h.Act != Act.Held) h.Shove(Scale(far > .01f ? toward : Ahead, (.8f - far) * .3f)); Tilts(); Stand(); Shape();
     }
     private static float Roof(Vector3 p) => MathF.Max(LongWind.Roof(p.X, p.Z) ?? -99, Ground.Floor(p with { Y = p.Y + 9 })); private static float Yard => LongWind.Home.On(0, 0, 0).Y;
     /// <summary>No roof holds him. He slides down to the yard, his wings after him.</summary>
@@ -136,7 +142,7 @@ internal sealed class Abbot : Foe
     {
         float roof = Roof(Feet); if (roof < Yard + 1.1f && Feet.Y < Yard + 1.1f) return false; var in_ = Unit(Flat(LongWind.Home.On(0, 0, 3) - Feet)); Ahead = Turn(Ahead, in_, .04f); _dir = in_; if (Ticks % 9 == 0) _w.Cue("claws-bark", Feet, .7f); Feet += Scale(in_, .075f); Feet.Y = MathF.Max(Roof(Feet), Feet.Y - .17f); _long = Math.Max(_long, 1); return true;
     }
-    private const int Hang = 40; private bool _stormed;
+    private const int Hang = 40; private bool _stormed, _flown = true;
     /// <summary>The wind is behind him in his dive, or against him.</summary>
     private bool With => Dot(Wind, _dir) > .5f; private bool Against => Dot(Wind, _dir) < -.5f;
     private void Steer(Vector3 want, float quick) { _go = Mix(_go, want, quick); Feet += Scale(_go, 1 / 60f); if (Length(Flat(_go)) > 3) Ahead = Turn(Ahead, Unit(Flat(_go)), .09f); }
@@ -146,6 +152,13 @@ internal sealed class Abbot : Foe
     /// <summary>Where he will come from. The better he is contradicted, the more he cares for having the wind behind him.</summary>
     private void Chooses(Hunter h)
     {
+        if (Aloft(h.Feet) && h.Act != Act.Held) Top = true;
+        if (Top)
+        {
+            // Up there he comes along the ridge, and he takes the longer way to you.
+            for (int i = 0; i < 3; i++) if (LongWind.Tall(_w, i) != 0) { LongWind.Turn(_w, i, 0); _fans[i] = 0; } _last = _back = -1;
+            float own = At_(h.Feet), s = MathF.Abs(own) > 1.2f ? -MathF.Sign(own) : _dice.Chance(.5f) ? 1 : -1; _start = h.Feet + Scale(Axis, s * 9.5f); _start.Y = Middle.Y + 4.4f + .3f * Pride; var o_ = Flat(Feet - h.Feet); _side = Dot(Right(Unit(o_)), Scale(Axis, s)) >= 0 ? 1 : -1; _wary = false; Go(Sermon.Circles); return;
+        }
         var wind = Wind; var from = !_wary && (_silent >= 2 || _dice.Chance(.25f + .15f * Pride)) ? Scale(wind, -1) : _dice.Chance(.5f) ? Right(wind) : Scale(Right(wind), -1); // Never from over the hall or from behind the walls: there he would hang in the roof or in a tree.
         for (int i = 0; i < 4 && !Clear_(h.Feet + Scale(from, 9.5f)); i++) from = Right(from); _start = (h.Feet + Scale(from, 9.5f)) with { Y = Yard + 5.6f + .5f * Pride };
         var o = Flat(Feet - h.Feet); _side = Dot(Right(Unit(o)), from) >= 0 ? 1 : -1; _wary = false; Go(Sermon.Circles);
@@ -164,15 +177,15 @@ internal sealed class Abbot : Foe
 
     private float Lose(float cost, float most)
     {
-        cost = MathF.Min(cost, most - _bled); if (!Glad) cost = MathF.Min(cost, Health - 48); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
+        cost = MathF.Min(cost, most + (Patient ? 3 : 0) - _bled); if (!Glad) cost = MathF.Min(cost, Health - 48); if (cost <= 0) return 0; _bled += cost; Health -= cost; if (Health > 0) return cost;
         Health = 0; Go(Sermon.Kneels); _w.Hush(); _w.Cue("breath", Head, 1.2f); Says("“And now?” he asks. He really wants to know.", 260); return cost;
     }
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Hostile) return 0; float cost = force * (part is Head_ or Chest ? .60f : part is WingL or WingR ? .35f : .5f); _w.Cue("flesh", at, .7f);
-        if (Open) { Hurt[part] += cost; return MathF.Max(.1f, Lose(cost, Mood == Sermon.Stuck ? 4 : _most)); }
+        if (Open) { Hurt[part] += cost; return MathF.Max(.1f, Lose(cost, Mood == Sermon.Stuck ? 3 : Spent ? 5 : _most)); }
         if (how == "arrow" && Flies && Mood != Sermon.Stalls) { Answered(); return .1f; }
-        if (Mood is Sermon.GetsUp or Sermon.Storm or Sermon.Stalls) return .1f;
+        if (Mood is Sermon.GetsUp or Sermon.Storm or Sermon.Stalls or Sermon.Carries) return .1f;
         // Well said. He bleeds a little, and up he goes.
         Hurt[part] += cost * .2f; _bled = 0; Answered(); float took = Lose(cost * .12f, 2); if (Mood is Sermon.Walks or Sermon.Pecks or Sermon.Buffets or Sermon.Waits && Pride > 1) { _pecks = 0; Go(Sermon.Crouches); } return MathF.Max(.1f, took);
     }
@@ -184,7 +197,7 @@ internal sealed class Abbot : Foe
     /// <summary>How he lies in the air: nose down, and over to the side into which he turns. In radians.</summary>
     private void Tilts()
     {
-        float cross = _faced.X * Ahead.Z - _faced.Z * Ahead.X, down = !Flies ? 0 : Mood is Sermon.Rises ? -.55f : Mood is Sermon.Hangs ? -.75f : Mood == Sermon.Stalls ? -.5f - .012f * Ticks : Math.Clamp(-_go.Y / MathF.Max(4, Length(_go)), -.8f, .95f);
+        float cross = _faced.X * Ahead.Z - _faced.Z * Ahead.X, down = !Flies ? 0 : Mood is Sermon.Rises or Sermon.Carries or Sermon.Lands ? -.45f : Mood is Sermon.Hangs ? -.75f : Mood == Sermon.Stalls ? -.5f - .012f * Ticks : Math.Clamp(-_go.Y / MathF.Max(4, Length(_go)), -.8f, .95f);
         _pitch = Mix(_pitch, down, Flies ? .12f : .22f); _roll = Mix(_roll, Mood == Sermon.Circles ? Math.Clamp(cross * 13, -.75f, .75f) : 0, .08f);
     }
     /// <summary>How flat he lies, from standing to on his face.</summary>
@@ -193,7 +206,7 @@ internal sealed class Abbot : Foe
     {
         bool prone = Mood is Sermon.Crashes or Sermon.Sprawls or Sermon.Falls; Low = Mix(Low, Flies ? .85f : prone ? 1 : Mood is Sermon.Kneels or Sermon.Stuck ? .45f : 0, Mood == Sermon.Crashes ? .3f : .12f);
         Vector3 P(float x, float y, float z) => Feet + Scale(Right(Ahead), x * Size) + new Vector3(0, y * Size, 0) + Scale(Ahead, z * Size); float hip = Flies ? .78f : prone ? Mix(.85f, .16f, Low) : Mix(.85f, .40f, Low), tall = .50f * (1 - Low) + .06f, lean = Mix(.16f, .50f, Low);
-        Body[Head_] = new(P(0, hip + tall + .16f * (1 - Low), lean + .20f), P(0, hip + tall + .20f * (1 - Low), lean + .12f), .21f); Body[Chest] = new(P(0, hip + tall * .5f, lean * .55f), P(0, hip + tall, lean), .34f); Body[Belly] = new(P(0, hip, -.05f), P(0, hip + tall * .5f, lean * .5f), .32f); bool wide = Flies || prone || Mood is Sermon.Buffets && Ticks > 14;
+        Body[Head_] = new(P(0, hip + tall + .16f * (1 - Low), lean + .20f), P(0, hip + tall + .20f * (1 - Low), lean + .12f), .21f); Body[Chest] = new(P(0, hip + tall * .5f, lean * .55f), P(0, hip + tall, lean), .34f); Body[Belly] = new(P(0, hip, -.05f), P(0, hip + tall * .5f, lean * .5f), .32f); bool wide = Flies || prone || Mood is Sermon.Buffets or Sermon.Gales && Ticks > 14;
         foreach (int s in (int[])[0, 1]) { float x = s == 0 ? -1 : 1; Body[WingL + s] = wide ? new(P(.14f * x, hip + tall, lean - .1f), P(1.15f * x, hip + tall + (prone ? -.02f : .12f), lean - .35f), .14f) : new(P(.18f * x, hip + tall, 0), P(.24f * x, .25f, -.22f), .15f); Body[LegL + s] = Low > .7f ? new(P(.10f * x, hip, -.10f), P(.10f * x, MathF.Max(.05f, hip - .2f), -.60f), .15f) : new(P(.11f * x, .04f, 0), P(.10f * x, hip, 0), .18f); }
     }
 
@@ -228,6 +241,12 @@ internal sealed class Abbot : Foe
                 float tries = Mood == Sermon.Sprawls ? S((t - 110) / 30) : 0, wag = MathF.Sin(t * .13f); p = Flat_(); if (Mood == Sermon.Sprawls) { p.Front = new(.75f, .35f, -.6f); p.Spine.Y += .30f * tries; p.WristL = Vector3.Lerp(p.WristL, new(-.30f, .05f, -.62f), tries); p.WristR = Vector3.Lerp(p.WristR, new(.30f, .05f, -.58f), tries); p.Tilt = -.2f; Face("worry", .7f); } p.Lids = Mood == Sermon.Falls ? .1f * (1 - S((t - 60) / 60)) : 1; p.Mouth = Mood == Sermon.Crashes ? .8f : .2f;
                 l = new() { Open = .80f, Lift = .06f + .05f * wag * tries, Hand = -.10f, Back = .15f, Pitch = .05f, Load = -.2f }; r = new() { Open = .55f, Lift = .22f - .05f * wag * tries, Hand = .35f, Back = .45f, Pitch = -.10f, Load = 0 }; same = false; steps = false; quick = Mood == Sermon.Crashes ? .34f : .09f; wing = Mood == Sermon.Crashes ? .3f : .08f; wind = 0; break;
             case Sermon.GetsUp: float rise = S(t / 46); p = SatoriPose.Mix(TenguPose.Sit, TenguPose.Stand, rise); l = WingPose.Mix(new() { Open = .6f, Lift = .25f }, WingPose.Folded, S((t - 14) / 40)); if (t > 30) l.Lift += .10f * MathF.Sin(t * .9f) * (1 - S((t - 44) / 14)); wing = .2f; quick = .12f; Face("sulk", .7f); break;
+            case Sermon.Takes: goto case Sermon.Dives;
+            // You hang from both his hands, and his wings beat slowly and hard.
+            case Sermon.Carries: p = TenguPose.Fly; p.Hips = new(0, .84f, .04f); p.Waist = new(0, 1, -.4f); p.Spine = new(0, 1, -.6f); p.WristL = new(-.10f, .92f, -.50f); p.WristR = new(.10f, .92f, -.50f); p.AlongL = p.AlongR = new(0, -.4f, -1); p.CurlL = p.CurlR = .9f; p.Front = new(0, -.35f, -1); p.Lids = 1; Face("smile", 1); l = Beat(.27f, .95f); wing = .5f; quick = .2f; steps = false; break;
+            case Sermon.Lands: p = TenguPose.Fly; p.Front = Gaze(h.Eyes); float down = S((t - 26) / 24); p.FootL = Vector3.Lerp(p.FootL, new(-.12f, .10f, -.10f), down); p.FootR = Vector3.Lerp(p.FootR, new(.12f, .08f, -.06f), down); l = WingPose.Mix(Beat(.27f, .6f), new() { Open = 1, Lift = .62f, Hand = .2f, Pitch = -.35f, Load = 1 }, down); wing = .4f; steps = false; break;
+            // Both wings wide against the wind, one a little higher than the other.
+            case Sermon.Gales: float opens = S(t / 34) * (1 - S((t - 104) / 26)), shiver = opens * MathF.Sin(t * .8f); p.Hips.Y -= .10f * opens; p.Spine = new(0, 1, -.35f - .35f * S((t - 104) / 30)); p.Front = Gaze(h.Eyes); p.Mouth = t > 104 ? .6f : .25f; p.WristL = Vector3.Lerp(p.WristL, new(-.50f, .95f, -.20f), opens); p.WristR = Vector3.Lerp(p.WristR, new(.50f, .95f, -.20f), opens); l = WingPose.Mix(WingPose.Folded, new() { Open = 1, Lift = .30f + .03f * shiver, Hand = .15f, Pitch = -.35f, Load = Blowing }, opens); r = WingPose.Mix(WingPose.Folded, new() { Open = 1, Lift = .05f - .03f * shiver, Hand = .05f, Pitch = .25f, Load = Blowing }, opens); same = false; wind = 1.6f * Blowing; wing = .2f; break;
             case Sermon.Storm: p.Spine = new(0, 1, .12f); p.Front = new(0, .25f, -1); p.Mouth = .9f; p.Lids = .5f; p.WristL = new(-.52f, 1.10f, -.25f); p.WristR = new(.52f, 1.10f, -.25f); p.AlongL = new(-.7f, .5f, -.4f); p.AlongR = new(.7f, .5f, -.4f); p.PalmL = p.PalmR = new(0, .5f, -1); p.CurlL = p.CurlR = .05f; Face("smile", 1); l = Beat(.24f, .7f); l.Back -= .45f * MathF.Max(0, -MathF.Cos(_flap)); wing = .45f; wind = 1; break;
             // He sits in the leaves like a child that has fallen, his wings beside him.
             case Sermon.Kneels: p = TenguPose.Sit; p.Hips = new(0, .17f, .14f); p.Spine = new(0, 1, -.30f); p.Waist = new(0, 1, -.1f); p.FootL = new(-.18f, .03f, -.52f); p.FootR = new(.20f, .03f, -.44f); p.WristL = new(-.30f, .08f, -.02f); p.WristR = new(.12f, .30f, -.36f); p.AlongL = new(-.3f, -.6f, .4f); p.PalmL = new(0, -1, 0); p.Front = Gaze(h.Eyes); p.Tilt = .30f; p.Lids = .9f; Face("lift", .6f); l = new() { Open = .62f, Lift = -.18f, Hand = .1f, Back = .2f }; r = l with { Open = .5f, Lift = -.10f, Back = .45f }; same = false; quick = .07f; wing = .07f; steps = false; break;
@@ -242,13 +261,13 @@ internal sealed class Abbot : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet)); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
+        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet), Top ? 1.7f : 1); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
     }
     /// <summary>The moon goes with him wherever he is. It stands behind him and above, as seen by whoever looks, so that one never loses a black bird in a black sky.</summary>
-    public static void Moon(Canvas canvas, Vector3 feet)
+    public static void Moon(Canvas canvas, Vector3 feet, float much = 1)
     {
         var middle = feet + new Vector3(0, 1.5f, 0); var from = middle - canvas.Eye; float far = from.Length(); if (far > 60) return; from.Y = 0; from = Vector3.Normalize(from + new Vector3(0, 0, .001f)); var side = Vector3.Cross(from, Vector3.UnitY);
-        canvas.Lights.Add(LocalLight.Point(middle + from * 1.9f + new Vector3(0, 2.4f, 0), new Vector3(.50f, .72f, 1) * .62f, 6.5f, false) with { Falloff = 1.2f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(middle - from * 2.2f + side * 1.6f + new Vector3(0, 1.1f, 0), new Vector3(.66f, .74f, .86f) * .16f, 6, false) with { Falloff = 1.2f, Scatter = 0 });
+        canvas.Lights.Add(LocalLight.Point(middle + from * 1.9f + new Vector3(0, 2.4f, 0), new Vector3(.50f, .72f, 1) * .62f * much, 6.5f, false) with { Falloff = 1.2f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(middle - from * 2.2f + side * 1.6f + new Vector3(0, 1.1f, 0), new Vector3(.66f, .74f, .86f) * .16f * much, 6, false) with { Falloff = 1.2f, Scatter = 0 });
     }
     /// <summary>He is turned round his middle and not round his feet.</summary>
     public static void Show(Canvas canvas, TenguMotion motion, Vector3 feet, Vector3 ahead, float pitch, float roll)

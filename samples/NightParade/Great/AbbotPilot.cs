@@ -28,6 +28,13 @@ internal static class AbbotPilot
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Answer = random.Value() < skill ? 1 : 0; n.Late = (int)((1 - skill) * 40 * random.Value()); }
         var mat = LongWind.Mat(9); if (Mind == 4) return Far(mat, h.Feet) > .9f ? Drift(mat, mat, true) : Look(mat, w.Offer?.Id == "tengu.right" && n.Wait == 0 ? Press(Interact) : default, .3);
+        // Up there one crouches when he opens his wings, and creeps to him meanwhile. He does not come down for somebody who stands still.
+        if (h.Act == Act.Held) return default;
+        if (it.Mood == Sermon.Gales && it.Top) return it.Ticks < 8 + n.Late / 2 || n.Answer == 0 && Mind != 2 ? Look(it.Heart, default) : it.Ticks < 104 ? far > 1.5f ? Drift(it.Heart, it.Heart) with { Held = Crouch } : Look(it.Heart, new(Held: Crouch)) : Swing();
+        if (it.Top && it.Mood == Sermon.Dives) return n.Answer == 1 && it.Quiet > 1 && Length(Flat(it.Heart - h.Feet)) < 2.9f ? Look(it.Heart, new(Held: Aim, Pressed: h.Guarding ? None : Aim), .3) : Look(it.Heart, default);
+        if (it.Top && it.Mood == Sermon.Pecks) return it.Ticks > 28 && n.Answer == 1 ? Look(it.Heart, new(MoveY: -1, Held: it.Ticks == 31 ? Jump : None, Pressed: it.Ticks == 31 ? Jump : None)) : Look(it.Heart, default);
+        if (it.Mood == Sermon.Takes) return Look(it.Heart, default);
+        if (it.Top) return it.Open ? it.Ticks > n.Late / 2 ? Swing() : Look(it.Heart, default) : Look(it.Heart, default);
         // Down there steel bites. One runs to him.
         if (it.Open) return Mind != 3 && it.Mood == Sermon.Crashes ? Drift(it.Heart, it.Heart, far > 3) : it.Ticks > n.Late / 2 ? Swing() : Look(it.Heart, default);
         float near = Length(Flat(it.Heart - h.Feet)); int aside = (it.Age / 700) % 2 == 0 ? 1 : -1;
