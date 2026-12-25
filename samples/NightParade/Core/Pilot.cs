@@ -17,6 +17,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
         string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "3 .8").Split(' ');
+        if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         return Record(60 * 60 * 20, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
     });
     public static Replay<PlayerCommand> Recorded => Run.Value;
@@ -152,7 +153,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerButtons Reset(PlayerButtons b) { _asked = 0; return b; }
 
     /// <summary>Whether it goes on into the open island after the first hunt: down the road to the town, to talk to the oldest bride.</summary>
-    private bool Further { get; init; }
+    internal bool Further { get; init; }
 
     private PlayerCommand Stroll()
     {
