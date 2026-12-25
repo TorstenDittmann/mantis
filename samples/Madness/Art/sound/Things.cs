@@ -78,6 +78,8 @@ static class Things
             return y.Mix(T(507890, 2 + k, 1).Swell(.02, .8).Even(), .05, .4);
         }, -11, 5);
         book.Takes("chip", 6, (k, d) => Rows(.6, (T(177223, new[] { .5, .85, 1.05 }[k % 3], .2).Speed(d.Between(1, 1.3)).Even(), 1, 0), (T(422621, .8 + .2 * k, .4).Swell(.01, .3).Even(), .35, .04)), -19);
+        // A small hard tool on stone, a long way down a tunnel. The room behind it was recorded with it.
+        book.Takes("chisel", 6, (k, d) => Rows(1.5, (T(k % 2 == 0 ? 70877 : 70876, 0, k % 2 == 0 ? .70 : .56).Speed(d.Between(.88, 1.12)).Even(0, .15), 1, 0), (T(513236, .3 * k, .3).Speed(1.5).High(900).Even().Fade(.01, .2), .10, .12)).High(260).Low(4200), -20);
         book.Takes("rubble", 5, (k, d) => Rows(2.4, (T(513236, .3 * k, 1.6).Speed(.9).Swell(.02, .9).Even(), .8, 0), (T(569502, 0, 1).Speed(.8).Even(), 1, 0), (T(569507, 0, 1).Speed(.9).Even(), .8, .2 + .1 * k), (T(422621, .6, 1.8).Swell(.05, 1).Even(), .3, .25)), -14);
         book.Takes("collapse", 3, (k, d) => Rows(6, (T(258195, 0, 2.6).Speed(.6).Even(), 1, 0), (T(513236, 0, 2.8).Speed(.5).Swell(.05, 2).Even(), 1, .1), (T(620195, 0, 3.8).Speed(.8).Swell(.1, 2).Even(), .7, .2), (T(569502, 0, 1).Speed(.45).Even(), 1, .05 + .2 * k), (T(569503, 0, 1).Speed(.4).Even(), .9, .9), (T(569507, 0, 1).Speed(.5).Even(), .7, 1.7)), -9, 5);
         book.Takes("snow_falls", 3, (k, d) => T(620195, 0, 3.8).Speed(.7 + .12 * k).Swell(.2, 2), -18);

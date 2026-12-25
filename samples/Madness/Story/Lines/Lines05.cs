@@ -17,7 +17,9 @@ internal static class Lines05
         Ice = Of("c05.ice", ("mctighe", "[shouting] Ice on the wings! Rock her loose!")) with { Loud = true },
         Engine = Of("c05.engine", ("mctighe", "[shouting] Number two's gone! Keep her level!")) with { Loud = true },
         Larsen = Of("c05.larsen", ("larsen", "[shouting, a Norwegian] Land! There! Mountains!"), ("mctighe", "How far?"), ("pabodie", "[slowly] That can't be right.")),
-        Mirage = Of("c05.mirage", ("danforth", "Professor. Above the peaks."), ("danforth", "[whispering] It's a city.")),
+        // The poem of chapter 1 goes on. In chapter 7 he loses the end of a line, and in chapter 14 he does not know it any more.
+        Poem = Of("c05.poem", ("danforth", "[too lightly] Their sulphurous currents down Yaanek, in the ultimate climes of the pole."), ("dyer", "[not unkindly] Not now.")),
+        Mirage = Of("c05.mirage", ("danforth", "Professor. Above the peaks.")),
         Mirage2 = Of("c05.mirage2", ("dyer", "Ice dust. It's a mirage."), ("danforth", "Of what?")),
         Smoke = Of("c05.smoke", ("ropes", "I see the camp."), ("ropes", "[after a pause] Nobody's waving."));
 }
