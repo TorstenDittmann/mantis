@@ -13,6 +13,8 @@ internal sealed class Onward(ProjectGame game)
     private const int Patience = 40 * 60; private const float Round = 14;
     /// <summary>How far it runs ahead, and how close one has to come before it runs on.</summary>
     private const float Ahead = 11, Near = 5.5f;
+    /// <summary>Whether it stands there and asks you to come.</summary>
+    public bool Asks => _leads;
     private Vector3 _from, _to; private int _lost, _waits; private bool _leads;
 
     /// <summary>Where the story goes on. Null where it goes on by itself, or where one should find it alone.</summary>
