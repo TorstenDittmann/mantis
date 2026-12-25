@@ -18,7 +18,7 @@ internal static class Casts
     public static Mesh Of(string name, Func<Mesh> shape)
     {
         if (Folder != null) { var made = shape(); Directory.CreateDirectory(Folder); using (var file = File.Create(System.IO.Path.Combine(Folder, name + ".cast"))) Write(file, made); Made.Add($"{name}: {made.Indices.Length / 3} triangles, {new FileInfo(System.IO.Path.Combine(Folder, name + ".cast")).Length / 1024} KB"); return made; }
-        using var kept = typeof(Casts).Assembly.GetManifestResourceStream($"cast/{name}.cast"); return kept == null ? shape() : Read(kept);
+        using var kept = Stock.Open("c03", $"casts/{name}.cast"); return kept == null ? shape() : Read(kept);
     }
 
     // Places in 16 bits of the box around them, each as the step from the one before it, and the other numbers alike.

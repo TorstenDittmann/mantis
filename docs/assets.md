@@ -112,7 +112,10 @@ if (!town.IsCompleted) return DrawLoading(town.Progress);
 var hut = town.Assets.Mesh("hut");              // same IDs as before; core IDs resolve too
 
 assets.Unload("town");                           // between levels
+assets.FetchAhead("harbor");                     // the level after this one
 ```
+
+`FetchAhead` tells a browser which group is next. The page downloads its files into the browser's cache while nothing else loads, sharper texture levels included, so the later `LoadGroup` hardly waits for the network. Nothing is decoded or kept in memory. On a desktop it does nothing.
 
 `AssetLoad` reports `Progress` from 0 to 1 by bytes, `Task` completes with the group's `Assets`, and `Cancel()` or a cancelled token stops it. A failed or cancelled load is forgotten, so a later `LoadGroup` starts again. A group's lookups fall back to the core assets, so its prefabs can use core meshes and materials. Sprites follow the atlas and materials always stay in the core group. `Unload` drops the group. Its meshes, textures and GPU buffers are freed once the game stops drawing and holding them. `LoadedGroups` lists the groups that are ready.
 

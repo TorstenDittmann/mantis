@@ -119,7 +119,7 @@ function openStores(address) {
  * address of the list of files that other sites hold, if there are any.
  */
 export function openAssets(site, count, lent) {
-    const status = { files: 0, bytes: 0, textures: { expected: 0, applied: 0, missed: 0 } };
+    const status = { files: 0, bytes: 0, ahead: 0, textures: { expected: 0, applied: 0, missed: 0 } };
     const stores = lent && openStores(lent), restore = openPress();
 
     // A damaged or missing download gets one more try past the cache.
@@ -193,11 +193,40 @@ export function openAssets(site, count, lent) {
         return started.done;
     }
 
+    // Groups that the game needs soon go into the browser's cache, a few files at a time and never beside a load.
+    const wanted = [], early = new Set(), formats = new Set();
+    let fetching = false;
+    async function ahead() {
+        if (fetching) return;
+        fetching = true;
+        await index.catch(() => {});
+        while (wanted.length) {
+            const files = [];
+            for (const entry of groups.get(wanted.shift())?.values() ?? []) {
+                files.push(entry.file);
+                const all = entry.detail?.encodings ?? [];
+                // Only the encoding that this graphics card takes, once a texture has shown which one that is.
+                if (all.length) files.push((all.find(e => formats.has(e.format)) ?? all[0]).file);
+            }
+            await each(files.filter(file => !early.has(file)), 2, async file => {
+                await Promise.allSettled([refining, ...[...loads.values()].map(({ done }) => done)]);
+                early.add(file);
+                if (await stores?.home(file)) return;
+                try {
+                    const response = await fetch(new URL(file, site), { cache: 'force-cache', credentials: 'same-origin', priority: 'low' });
+                    await response.arrayBuffer();
+                    status.ahead++;
+                } catch { early.delete(file); }
+            });
+        }
+        fetching = false;
+    }
+
     const core = load('core', (entry, loaded) => count(entry.file, loaded, entry.bytes));
     // The page awaits this later. A failure before that must not count as unhandled.
     core.catch(() => {});
 
-    let game = null, redraw = null, waiting = false, turn = Promise.resolve();
+    let game = null, redraw = null, waiting = false, turn = Promise.resolve(), refining = turn;
     const nextFrame = () => new Promise(resolve => document.hidden ? setTimeout(resolve, 50) : requestAnimationFrame(resolve));
 
     // Fetch sharper levels in the background and add one texture per frame, so uploads do not stall the picture.
@@ -205,6 +234,7 @@ export function openAssets(site, count, lent) {
         waiting = false;
         const list = JSON.parse(game.TextureDetails()).map(([id, file]) => ({ id, entry: details.get(file) }));
         status.textures.expected += list.length;
+        for (const { entry } of list) formats.add(entry.format);
         const total = list.reduce((sum, item) => sum + item.entry.bytes, 0);
         let loaded = 0;
         await each(list, paced ? parallelDetails : parallel, async ({ id, entry }) => {
@@ -230,7 +260,7 @@ export function openAssets(site, count, lent) {
         if (!redraw || waiting) return;
         waiting = true;
         // Textures of one group arrive together. Collect them.
-        setTimeout(() => refine(true).catch(console.warn));
+        refining = new Promise(resolve => setTimeout(() => refine(true).catch(console.warn).then(resolve)));
     }
 
     return {
@@ -255,6 +285,10 @@ export function openAssets(site, count, lent) {
             release(group) {
                 loads.get(group)?.stop.abort();
                 loads.delete(group);
+            },
+            ahead(group) {
+                wanted.push(group);
+                ahead();
             },
             added: follow
         },

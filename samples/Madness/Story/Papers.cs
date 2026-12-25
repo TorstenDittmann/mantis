@@ -130,7 +130,7 @@ internal sealed class Papers(params Papers.Left[] lies) : Place
     /// <summary>What lies where: about how high, how it is turned, and the fact that must be known before it is there, or null.</summary>
     /// <param name="Or">Where it lies while there is nothing at its first spot to lie on.</param>
     internal readonly record struct Left(Paper Paper, Vector3 At, float Turn, string? Since = null, Vector3? Or = null);
-    private readonly Leaflet[] _leaves = [.. lies.Select(l => new Leaflet(l.Paper))]; private Vector3[] _spots = [];
+    private readonly Leaflet[] _leaves = [.. lies.Select(l => new Leaflet(l.Paper))]; private Vector3[] _spots = []; private bool _shown;
 
     public override void Lay(World world, Level level)
     {
@@ -141,6 +141,8 @@ internal sealed class Papers(params Papers.Left[] lies) : Place
     public override IEnumerable<float> Load(World world) { for (int i = 0; i < _leaves.Length; i++) { while (!_leaves[i].Ready) yield return i / (float)_leaves.Length; } yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        // Once, far too small to be seen: so its shader is there before somebody comes near.
+        if (!_shown && _leaves.All(l => l.Ready)) { _shown = true; foreach (var leaf in _leaves) leaf.Lie(scene, Matrix4x4.CreateScale(1e-4f) * Matrix4x4.CreateTranslation(sight.Eye - new Vector3(0, .5f, 0))); }
         for (int i = 0; i < lies.Length; i++)
         {
             if (lies[i].Since is { } since && !world.Facts.Contains(since) || Vector3.DistanceSquared(sight.Eye, _spots[i]) > 400) continue;

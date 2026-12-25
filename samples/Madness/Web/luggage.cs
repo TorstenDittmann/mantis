@@ -25,14 +25,14 @@ foreach (var f in JsonNode.Parse(File.ReadAllText(Directory.GetFiles(Path.Combin
 }
 // The host packs the program and the text of the page while it sends them.
 long program = Directory.GetFiles(site, "*", SearchOption.AllDirectories).Where(f => !f.Contains($"{Path.DirectorySeparatorChar}assets{Path.DirectorySeparatorChar}") && !f.EndsWith(".txt")).Sum(Sent);
-string[] desk = [.. Desk.Packs]; var have = new HashSet<string>(); long whole = program;
+var have = new HashSet<string>(); long whole = program;
 Console.WriteLine($"{"MB",-22}{string.Concat(kinds.Select(k => $"{k,10}"))}{"all",10}\n{"program",-22}{program / 1e6,70:0.0}");
 long start = Show("before the title", f => f.Group == "core" && !f.Later) + Show("  sharper after it", f => f.Group == "core" && f.Later); whole += start;
 var uses = new Dictionary<string, List<int>>();
 foreach (var chapter in Book.All)
 {
-    string[] groups = [.. chapter.Packs, .. desk, .. Shelves.For(chapter.Number)]; foreach (string g in groups.Distinct()) { if (!uses.TryGetValue(g, out var u)) uses[g] = u = []; u.Add(chapter.Number); }
-    Show($"{chapter.Number} {chapter.Name}, all", f => groups.Contains(f.Group), true); Show("  new before it", f => groups.Contains(f.Group) && !f.Later); Show("  new while it plays", f => groups.Contains(f.Group) && f.Later);
+    string[] first = Stock.For(chapter), groups = [.. first, .. Shelves.Later(chapter.Number)]; foreach (string g in groups) { if (!uses.TryGetValue(g, out var u)) uses[g] = u = []; u.Add(chapter.Number); }
+    Show($"{chapter.Number} {chapter.Name}, all", f => groups.Contains(f.Group), true); Show("  new before it", f => first.Contains(f.Group) && !f.Later); Show("  new while it plays", f => groups.Contains(f.Group));
 }
 Show("in no chapter", _ => true);
 Console.WriteLine($"\nEverything: {(program + files.DistinctBy(f => f.File).Sum(f => f.Bytes)) / 1e6:0.0} MB in {files.DistinctBy(f => f.File).Count()} files\n\nGroups, MB and chapters");
