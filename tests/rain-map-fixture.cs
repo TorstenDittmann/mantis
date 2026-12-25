@@ -18,7 +18,8 @@ internal static partial class Program
 {
     // Frame fields. State: 0 dry, 1 wet or snowy without a map, 2 with the map, 3 the room from inside without rain,
     // 4 the same with rain, 5 the village from outside, 6 without the map, 7 the ground in the colors of rainShelter and snowShelter,
-    // 8 the ground under puddles, 9 the same with a surface that takes none in the west and half in the middle. Then snow, wind in tenths of a unit, camera, open roof, wait.
+    // 8 the ground under puddles, or under snow with a
+    // track, 9 the same with a surface that takes none in the west and half in the middle. Then snow, wind in tenths of a unit, camera, open roof, wait.
     private const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Bare = 6, Asked = 7, Pools = 8, Drained = 9;
 
     // A surface that shows what the shader functions say, and one that sets how much water stands on it. See rain-map-smoke.cs.
@@ -35,6 +36,15 @@ internal static partial class Program
 
     private static Instance Box(Vector3 center, Vector3 size, float turn = 0) => new(Matrix4x4.CreateScale(size)
         * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(center), new(.9f, .7f, .55f, 1));
+
+    // A wide track from west to east, which leaves pressed snow.
+    private static readonly SnowTracks Prints = Track();
+    private static SnowTracks Track()
+    {
+        var tracks = new SnowTracks(new WeatherTimeline(1, new WeatherRates(), new WeatherKey(0)), 512, .1f);
+        tracks.Press(new(0, new(-20, 0, 0), new(20, 0, 0), 4, .6f));
+        return tracks;
+    }
 
     private sealed class Village
     {
@@ -116,8 +126,9 @@ internal static partial class Program
             {
                 Dry => null, InsideRain => weather with { Rain = 1, Snow = .5f, Ripples = 0 },
                 Outside or Bare => weather with { Rain = 1, Puddles = .5f },
-                Pools or Drained => weather with { Puddles = .5f }, _ => weather
+                Pools or Drained => weather with { Puddles = snow ? 0 : .5f }, _ => weather
             };
+            if (snow && state is (Pools or Drained)) Prints.Update(scene, 0);
             if (!plan) scene.Atmosphere = new Atmosphere { Density = 0, Ambient = new(.3f, .33f, .36f), Steps = 4, LocalLights = 0 };
             var shader = state == Asked ? _asked : state == Drained ? _drained : null;
             var ground = shader != null ? new Mesh(Stone.Vertices, Stone.Indices) { Shading = shader.CreateMaterial(Stone.Material!.Value) } : Stone;
