@@ -59,6 +59,7 @@ internal sealed class Limbs
         // The mitts come off with the teeth, one after the other.
         if (hero.Bare != _bare) { _bare = hero.Bare; _strip = 34; } if (_strip > 0) { _strip--; float t = 1 - _strip / 34f, near = MathF.Sin(t * MathF.PI); if (Right.Want == null) Reach(false, new(.05f + .10f * (1 - near), -.30f + .13f * near, -.30f + .04f * near), new(-.7f, .5f, -.4f), new(.2f, .6f, -.8f), t < .5f ? "pinch" : "loose", 1.6f); if (Left.Want == null || _strip > 0) Reach(true, new(-.02f - .14f * (1 - near), -.32f + .13f * near, -.30f), new(.6f, .4f, -.6f), new(-.3f, .8f, -.5f), "loose", 1.6f); }
         // A weapon leads the hands exactly, and Arms knows how.
+        world.Arms.Hold?.Tick(world);
         (Right.WasTool, Left.WasTool) = (Right.Tool, Left.Tool); bool armed = world.Role is Walk { Rail: null } && hero.Carries == null && Right.Want == null && world.Arms.Hold != null; var (gl, gr) = armed ? world.Arms.Hold!.At(0) : default; foreach (bool left in (bool[])[true, false]) { var side = left ? Left : Right; var g = left ? gl : gr; float w = armed ? g.Weight : 0; side.Tool += Math.Clamp(w - side.Tool, -.14f, .14f); if (w > .3f) { side.Want = g; side.Quick = 3; } }
         Right.Mitt = Left.Mitt = _bare ? _strip > 17 ? 1 : 0 : _strip > 17 ? 0 : 1;
         float snow = world.Air.Snow * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), frost = Math.Clamp(.25f + .75f * snow, 0, 1) * Math.Clamp((-world.Air.Cold - 2) / 22, 0, 1);
@@ -91,6 +92,8 @@ internal sealed class Limbs
         if (hero.Posture == Posture.Squeeze) return new(new(.20f * m, -.13f, -.34f - .04f * swing), Facing(new(-.2f * m, .8f, -.5f), new(.2f * m, .3f, .9f)), "flat", 1);
         // A strong wind from ahead brings an arm before the face.
         float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose", 1);
+        // With the gun at the hip and an icy wind the free hand holds the collar shut. The elbow stays at the body and the wind tugs at the cloth.
+        if (side.Left && world.Arms.Hold is { Rests: > .5f } && runs < .3f && world.Air.Cold < -12 && feel.Wind.Length() > 11) { float tug = MathF.Sin(t * 5.1f) * MathF.Sin(t * 1.9f + 1), step = MathF.Abs(MathF.Cos(feel.Stride * MathF.PI)) * walk; return new(new(-.045f + .004f * tug, -.172f + .005f * tug - .006f * step, -.300f), Facing(new(.92f, .30f, .12f), new(-.15f, .75f, -.75f)), "fist", 1); }
         // In a walk one arm comes forward while the other hangs back, and the right one, that works more, a little further.
         float calm = walk * (1 - runs), more = side.Left ? .85f : 1.1f; var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk - .035f * calm + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing) * (1 - calm) + .062f * swing * calm * more, -.055f * swing - .030f * swing * calm * more) * walk * (1 + 1.1f * runs);
         return new(low, Facing(new(-(.22f + .20f * MathF.Max(0, swing) * calm) * m, -.35f + .55f * runs + .16f * swing * calm, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
