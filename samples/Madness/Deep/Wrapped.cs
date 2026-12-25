@@ -11,7 +11,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Wrapped(Matrix4x4 pose)
 {
-    private const float Around = .079f; private const int Columns = 30, Rows = 44; private const float Wide = 1.46f, Long = 2.16f, Deck = .362f;
+    private const int Columns = 30, Rows = 44; private const float Wide = 1.46f, Long = 2.16f, Deck = .362f;
     private static readonly (string From, string To, float Thick)[] Limbs =
     [
         ("pelvis", "spine_03", .15f), ("spine_03", "neck_01", .125f), ("neck_01", "head", .10f), ("upperarm_l", "lowerarm_l", .07f), ("upperarm_r", "lowerarm_r", .07f), ("lowerarm_l", "hand_l", .06f), ("lowerarm_r", "hand_r", .06f),
@@ -51,21 +51,24 @@ internal sealed class Wrapped(Matrix4x4 pose)
         // From now on the hands have its edge at the head.
         _goal = new Vector3[start.Length]; for (int i = 0; i < start.Length; i++) _goal[i] = _cloth.At(i); _edge = (Vector3[])_goal.Clone(); var held = _mesh.Design; float front = Vector3.Dot(Vector3.Transform(new Vector3(0, 0, -1.02f), pose), Back);
         _cloth = new(held, p => Vector3.Dot(p, Back) - front < .02f ? 0 : float.PositiveInfinity, new() { Weight = 1.1f, Stiffness = .22f, Friction = .7f, Damping = .4f, Drag = .1f, Room = .018f, Steps = 7, JumpDistance = 50 }); _cloth.Reset(_goal); _still = 0;
-        // Strips of plaster, crosswise from his jaw to his collar. Whoever put them there took care that they lie flat.
-        {
-            var strips = new Shape { Tone = new(1.7f, 1.65f, 1.55f, 1) }; Vector3 from = At("neck_01"), to = At(head), axis = Vector3.Normalize(to - from), up = Vector3.Normalize(Vector3.UnitY - axis * axis.Y), side = Vector3.Cross(axis, up); var middle = Vector3.Lerp(from, to, 1) - axis * .006f;
-            foreach (var (turn0, tilt, shift, half) in ((float, float, float, float)[])[(.85f, .75f, -.004f, .050f), (.85f, -.75f, -.004f, .050f), (-.55f, .30f, -.012f, .046f), (1.5f, .10f, -.006f, .040f)])
-            {
-                const int N = 8; Vector3 On(int i, float wide, float high) { float t = i / (float)N * 2 - 1, a = turn0 + t * half / Around, z = shift + t * half * tilt + wide * .0115f; return middle + axis * z + (up * Cos(a) + side * Sin(a)) * (Around + high); }
-                for (int i = 0; i < N; i++) strips.Quad(On(i, -1, 0), On(i + 1, -1, 0), On(i + 1, 1, 0), On(i, 1, 0)); for (int i = 0; i < N; i++) strips.Quad(On(i + 1, -1, 0), On(i, -1, 0), On(i, 1, 0), On(i + 1, 1, 0));
-            }
-            _plaster = strips.Build(Looks.Canvas);
-            // The scarf that the dog has worn, and before her nose the half of a biscuit that was in his pocket.
-            _scarf = Knitted.Laid(from, axis, up, .165f, .30f); var nose = _dog.Bones[HoundBody.Skull].Translation; var dog = Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At); _half = Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(Vector3.Transform(nose + Vector3.Transform(new Vector3(0, .30f, 0), _dog.Bones[HoundBody.Skull].Rotation), dog));
-        }
+        // The scarf that the dog has worn, and the plaster at his neck. Both were laid over him once by Art/deep/laid.cs, which must run again when he lies in another way.
+        _scarf = Knitted.Of(Casts.Of("scarf", Nothing, "c10/laid")); _plaster = Tape(Casts.Of("plaster", Nothing, "c10/laid")); static Mesh Nothing() => new(new Vertex[3], [0, 1, 2]);
+        // Before her nose lies the half of a biscuit that was in his pocket.
+        var nose = _dog.Bones[HoundBody.Skull].Translation; var dog = Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At); _half = Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(Vector3.Transform(nose + Vector3.Transform(new Vector3(0, .30f, 0), _dog.Bones[HoundBody.Skull].Rotation), dog));
         // Whoever comes back later finds it as it was left.
         for (int i = 0; i < 240 && _share == 1; i++) { Tick(1); if (i % 3 == 2) yield return .99f; }
         yield return 1;
+    }
+    /// <summary>How he lies, and where his bones are then, as soon as <see cref="Load"/> has come that far.</summary>
+    internal (Matrix4x4 Place, Matrix4x4[] Limbs)? Lies => _lies.M44 == 0 || _man == null ? null : (_lies, _man.Limbs(_lies));
+    // Woven tape over a piece of gauze. V is 0 to 1 across a tape, and 2 to 3 on the gauze, where U says how far a place is from the middle.
+    private static Mesh Tape(Mesh mesh)
+    {
+        return new Mesh([.. mesh.Vertices.Select(v =>
+        {
+            float worn = SeededNoise.Fractal(v.Position * 90, 3, 41); if (v.UV.Y >= 2) { float seeps = Exp(-Pow(v.UV.X / (.016f + .010f * worn), 2)); return v with { Color = new(Vector3.Lerp(new(1.15f, 1.08f, .94f), new(.20f, .055f, .030f), .85f * seeps), 1), UV = new(v.Position.X, v.Position.Z) }; }
+            float rim = Pow(Abs(v.UV.Y * 2 - 1), 5), dirt = Math.Clamp(rim * (.65f + 1.4f * worn) + .22f * Max(0, worn), 0, 1); return v with { Color = new(Vector3.Lerp(new(1.05f, .95f, .85f), new(.34f, .27f, .20f), dirt), 1), UV = new(v.UV.X, v.UV.Y * .011f) };
+        })], mesh.Indices) { Shading = Matter.Of("canvas", new Wear(Dirt: .15f, Edges: 0) { Relief = .9f, Uneven = .2f }, .30f) }.Drawn();
     }
     private Vector3 Back => Vector3.TransformNormal(Vector3.UnitZ, pose);
     private Vector3[] Points() { var list = new Vector3[_mesh!.Design.Points.Length]; for (int i = 0; i < list.Length; i++) list[i] = _mesh.Design.Points[i]; return list; }
@@ -83,7 +86,7 @@ internal sealed class Wrapped(Matrix4x4 pose)
         if (_man == null || _dog == null || _coat == null || _cloth == null || _mesh == null) return; float far = Vector3.Distance(sight.Eye, pose.Translation); if (far > 60) return; bool moves = _still <= 100;
         if (_shown > .01f)
         {
-            _man.Draw(scene, _lies, 1, far, "gedney"); _coat.Blend(_dog.Before, _dog.Bones, 1); _coat.AddTo(scene, Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At), new(0, .10f, .16f, .3f)); if (_plaster != null) scene.Batches.Add(new(_plaster, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "plaster" }); if (_scarf != null) { scene.Batches.Add(new(_scarf, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "scarf" }); scene.Batches.Add(Biscuit.Half(true, _half)); }
+            _man.Draw(scene, _lies, 1, far, "gedney"); _coat.Blend(_dog.Before, _dog.Bones, 1); _coat.AddTo(scene, Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At), new(0, .10f, .16f, .3f)); if (_plaster != null) scene.Batches.Add(new(_plaster, [new(pose, Vector4.One)]) { Id = "plaster" }); if (_scarf != null) { scene.Batches.Add(new(_scarf, [new(pose, Vector4.One)]) { Id = "scarf" }); scene.Batches.Add(Biscuit.Half(true, _half)); }
         }
         scene.Batches.Add(_mesh.Draw(_cloth, moves ? sight.Blend : 1) with { Instances = [new(Matrix4x4.Identity, new(0, 0, 0, .16f))], Id = "gedney-cloth" });
     }

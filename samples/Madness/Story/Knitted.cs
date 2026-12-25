@@ -72,19 +72,6 @@ internal static class Knitted
         scene.Batches.Add(new(_worn, [new(Matrix4x4.CreateTranslation(-bind.At) * Matrix4x4.CreateFromQuaternion(Quaternion.Conjugate(bind.Turn)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at) * place, Vector4.One)]) { Id = "scarf" });
     }
 
-    /// <summary>As it lies on him: around the back of his neck, and both ends straight down his chest, one exactly as long as the other.</summary>
-    /// <param name="neck">The foot of his neck.</param>
-    /// <param name="head">From there to his head.</param>
-    /// <param name="chest">How high his chest is above the foot of the neck, and how far down the ends reach.</param>
-    public static Mesh Laid(Vector3 neck, Vector3 head, Vector3 up, float chest, float reach)
-    {
-        var v = new List<Vertex>(); var ids = new List<uint>(); var side = Vector3.Cross(up, head); var way = new List<Vector3>(); var off = new List<Vector3>(); const float round = .105f;
-        void Side(float s, bool back)
-        {
-            var points = new List<(Vector3, Vector3)>(); for (int k = 0; k < 22; k++) { float t = 1 - k / 21f; points.Add((neck - head * (.035f + reach * t) + side * (s * (.066f + .012f * t)) + up * (chest + .082f * Sin(t * PI * .5f) + .0025f * Sin(t * 19 + s * 2)) + side * (s * .010f * Sin(t * 5.5f + s)), Vector3.Normalize(up + side * s * .18f))); }
-            if (back) points.Reverse(); foreach (var (p, o) in points) { way.Add(p); off.Add(o); }
-        }
-        Side(1, false); for (int k = 1; k < 24; k++) { float a = k / 24f * PI; var (s, c) = SinCos(a); var o = side * c - up * s; way.Add(neck + head * (.030f * s - .035f * (1 - s)) + side * (c * .066f + c * (round - .066f) * s) + up * (chest * (1 - Min(1, s * 1.5f)) - .085f * s)); off.Add(Vector3.Normalize(o + up * (1 - s) * 1.2f)); } Side(-1, true);
-        Band(v, ids, [.. way], [.. off], t => 1 - .38f * Exp(-Pow((t - .5f) / .16f, 4)), true, true); return Sewn(v, ids);
-    }
+    /// <summary>The same wool on another shape whose UV is in metres. As it lies on him in chapter 10 it is made by Art/deep/laid.cs.</summary>
+    public static Mesh Of(Mesh shape) => new Mesh(shape.Vertices, shape.Indices) { Shading = Wool() }.Drawn();
 }

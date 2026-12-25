@@ -101,5 +101,11 @@
     "deep": [
       "deep_"
     ]
+  },
+  "carry": {
+    "laid": [
+      "deep/laid/*.cast",
+      "c10"
+    ]
   }
 }

@@ -10,15 +10,16 @@ namespace MantisProject;
 /// </summary>
 internal static class Casts
 {
-    /// <summary>Where new casts are written. Only Art/camp/cast.cs sets it. Then every shape is made anew.</summary>
+    /// <summary>Where new casts are written. Only Art/camp/cast.cs and Art/deep/laid.cs set it. Then every shape is made anew.</summary>
     public static string? Folder { get; set; }
     public static List<string> Made { get; } = [];
 
     /// <summary>A shape by its name, white and without a look. It is made here and now when nobody has cast it yet.</summary>
-    public static Mesh Of(string name, Func<Mesh> shape)
+    /// <param name="where">The group and the folder in which it is kept, as the "carry" of a recipe says it.</param>
+    public static Mesh Of(string name, Func<Mesh> shape, string where = "c03/casts")
     {
         if (Folder != null) { var made = shape(); Directory.CreateDirectory(Folder); using (var file = File.Create(System.IO.Path.Combine(Folder, name + ".cast"))) Write(file, made); Made.Add($"{name}: {made.Indices.Length / 3} triangles, {new FileInfo(System.IO.Path.Combine(Folder, name + ".cast")).Length / 1024} KB"); return made; }
-        using var kept = Stock.Open("c03", $"casts/{name}.cast"); return kept == null ? shape() : Read(kept);
+        using var kept = Stock.Open(where[..where.IndexOf('/')], $"{where[(where.IndexOf('/') + 1)..]}/{name}.cast"); return kept == null ? shape() : Read(kept);
     }
 
     // Places in 16 bits of the box around them, each as the step from the one before it, and the other numbers alike.
