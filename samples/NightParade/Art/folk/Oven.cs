@@ -1,0 +1,108 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using static Forms;
+using static System.MathF;
+
+/// <summary>Turns the clay of a person into a model and pictures of the skin.</summary>
+static class Oven
+{
+    const float Top = 116, Low = -206;
+    // The front of the head gets more of the picture than the back.
+    static float Bend(float t) => 1.4f * t - .4f * t * t; static float Unbend(float b) => (1.4f - Sqrt(1.96f - 1.6f * b)) / .8f;
+    public static Vector2 Uv(Vector3 p) { float t = Atan2(p.X, p.Z - Head.Axis(p.Y)) / PI; return new(.5f + .5f * Math.Sign(t) * Bend(Abs(t)), (Top - p.Y * 1000) / (Top - Low)); }
+
+    /// <summary>Distance that remembers which clay matters where.</summary>
+    public static Func<Vector3, float> Quick(Clay clay, float room = .01f)
+    {
+        var rooms = new System.Collections.Concurrent.ConcurrentDictionary<(int, int, int), int[]>();
+        return p => clay.At(p, rooms.GetOrAdd(((int)Floor(p.X / room), (int)Floor(p.Y / room), (int)Floor(p.Z / room)), k => clay.Near(new Vector3(k.Item1 + .5f, k.Item2 + .5f, k.Item3 + .5f) * room, room)));
+    }
+
+    /// <summary>Unroll the head, and split the triangles at the back where the picture ends.</summary>
+    static Hide Unroll(Hide h)
+    {
+        var at = h.At.ToList(); var normal = h.Normal.ToList(); var uv = h.At.Select(Uv).ToList(); var index = (int[])h.Index.Clone(); var twin = new Dictionary<int, int>();
+        for (int t = 0; t < index.Length; t += 3)
+        {
+            float lo = Min(uv[index[t]].X, Min(uv[index[t + 1]].X, uv[index[t + 2]].X)), hi = Max(uv[index[t]].X, Max(uv[index[t + 1]].X, uv[index[t + 2]].X)); if (hi - lo < .5f || at[index[t]].Z > Head.Axis(at[index[t]].Y)) continue;
+            for (int k = 0; k < 3; k++) { int i = index[t + k]; if (uv[i].X > .5f) continue; if (!twin.TryGetValue(i, out int j)) { twin[i] = j = at.Count; at.Add(at[i]); normal.Add(normal[i]); uv.Add(uv[i] + Vector2.UnitX); } index[t + k] = j; }
+        }
+        return new() { At = [.. at], Normal = [.. normal], Uv = [.. uv], Index = index };
+    }
+
+    public static void Head_(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone, int neck, int chest)
+    {
+        var clock = Stopwatch.StartNew(); var d = Quick(clay);
+        // The face carries most of the triangles, and the lids and lips most of those.
+        static float Care(Vector3 p) { var m = p * 1000; float x = Abs(m.X); float eye = Exp(-((x - 30) * (x - 30) / 380 + m.Y * m.Y / 200)), lips = Exp(-(x * x / 800 + (m.Y + 66) * (m.Y + 66) / 160)), front = Smooth(-60, 0, m.Z); return .25f + 1.2f * front + 26 * (eye + lips) * front; }
+        float Open(Vector3 p, Vector3 n) { float open = 0; for (int i = 1; i <= 6; i++) { float e = .0014f * i * i; var q = p + n * e; float c = d(q); foreach (float s in (float[])[1, -1]) c = Min(c, Vector3.Distance(q, Head.Eye with { X = Head.Eye.X * s } / 1000) - Head.Ball / 1000); open += Clamp01(c / e) / 6; } return open; }
+        Part Finish(string name, Hide h, bool shapes, Func<Vector3, bool>? lower = null)
+        {
+            var part = new Part(name, h); Parallel.For(0, h.At.Length, i =>
+            {
+                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
+                // The neck bends over its length and stands on the chest.
+                float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
+            });
+            if (shapes) foreach (var (called, by) in Moves.All()) { var all = new Vector3[h.At.Length]; float most = 0; for (int i = 0; i < all.Length; i++) { var v = lower == null ? by(h.At[i] * 1000) / 1000 : called == "jawOpen" ? Moves.Whole(h.At[i] * 1000) / 1000 : default; if (v.LengthSquared() > 1e-10f) all[i] = v; most = Max(most, all[i].LengthSquared()); } if (most > 1e-8f) part.Shapes.Add((called, all)); }
+            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift; return part;
+        }
+        var full = Mesher.Cast(clay, .00055f, 110_000, Care); var mid = Mesher.Cast(clay, .0011f, 22_000, Care); var far = Mesher.Cast(clay, .0022f, 3_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 3000);
+        Glb.Write(Path.Combine(folder, "oyuki_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false), Finish("under", under, true, _ => true), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Mane.Bristles(clay, lift, bone)]);
+        Glb.Write(Path.Combine(folder, "oyuki_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Eyes(lift, bone)]); Glb.Write(Path.Combine(folder, "oyuki_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+    }
+
+    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, "oyuki_hair.glb"), joints, [Mane.Grow(clay, lift, bone)]);
+
+    /// <summary>Two balls that stand still in the head. Their surface function turns the iris, so the lids can shade them. The coordinates are the direction from the middle.</summary>
+    static Part Eyes(Vector3 lift, int bone)
+    {
+        const int A = 48, B = 26; var at = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var paint = new List<Vector4>();
+        foreach (float s in (float[])[1, -1])
+        {
+            int start = at.Count; for (int j = 0; j <= B; j++) for (int i = 0; i <= A; i++) { float off = 1.75f * j / B, a = Tau * i / A; var w = new Vector3(Sin(off) * Cos(a), Sin(off) * Sin(a), Cos(off)); at.Add((Head.Eye with { X = Head.Eye.X * s } + w * Head.Ball) / 1000 + lift); n.Add(w); uv.Add(new(w.X * .5f + .5f, w.Y * .5f + .5f)); paint.Add(new(s > 0 ? 1 : 0, 1, 1, 1)); }
+            for (int j = 0; j < B; j++) for (int i = 0; i < A; i++) { int q = start + j * (A + 1) + i; ix.AddRange([q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2]); }
+        }
+        var part = new Part("eyes", new() { At = [.. at], Normal = [.. n], Uv = [.. uv], Index = [.. ix] }) { Paint = [.. paint] }; return part.On(bone);
+    }
+
+    /// <summary>The pictures of the skin: colour, and slope along both ways of the picture with the roughness.</summary>
+    public static void Pictures(string folder, string name, Clay clay, int w, int h)
+    {
+        var clock = Stopwatch.StartNew(); var d = Quick(clay); var skin = new Skin(clay, d); var at = new Vector3[w * h]; var high = new float[w * h]; var color = new byte[w * h * 3]; var facts = new byte[w * h * 3];
+        Parallel.For(0, h, y => { float last = .125f; for (int x = 0; x < w; x++) { float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis(p.Y)).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
+        Console.WriteLine($"  relief {clock.Elapsed.TotalSeconds:0.0} s");
+        Parallel.For(0, h, y =>
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x, l = y * w + (x + w - 1) % w, r = y * w + (x + 1) % w, t = Math.Max(0, y - 1) * w + x, b = Math.Min(h - 1, y + 1) * w + x; float Slope(int a, int c) { float g = Vector3.Distance(at[a], at[c]); return g > .0035f ? 0 : (high[c] - high[a]) / Max(g, 1e-5f); }
+                var (c, rough) = skin.Look(at[i], high[i]); for (int k = 0; k < 3; k++) color[i * 3 + k] = (byte)Round(255 * Srgb(c[k])); facts[i * 3] = (byte)Round(255 * Clamp01(.5f + .5f * Slope(l, r))); facts[i * 3 + 1] = (byte)Round(255 * Clamp01(.5f + .5f * Slope(t, b))); facts[i * 3 + 2] = (byte)Round(255 * rough);
+            }
+        });
+        Png(Path.Combine(folder, name + "_color.png"), color, w, h); Png(Path.Combine(folder, name + "_facts.png"), facts, w, h); Console.WriteLine($"  pictures {clock.Elapsed.TotalSeconds:0.0} s");
+    }
+    static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * Pow(Clamp01(x), 1 / 2.4f) - .055f;
+    public static void Png(string file, byte[] rgb, int w, int h)
+    {
+        using var run = Process.Start(new ProcessStartInfo("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{w}x{h}", "-i", "-", "-pix_fmt", "rgb24", file]) { RedirectStandardInput = true })!; run.StandardInput.BaseStream.Write(rgb); run.StandardInput.Close(); run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidOperationException("ffmpeg could not write " + file);
+    }
+
+    /// <summary>A flat card that names every picture, because the engine prepares pictures of scenes.</summary>
+    public static void Card(string folder, params string[] names)
+    {
+        var pictures = names.SelectMany(n => new[] { n + "_color.png", n + "_facts.png" }).ToArray(); byte[] data = new byte[4 * 32 + 12]; float[] p = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]; float[] q = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]; float[] t = [0, 0, 1, 0, 1, 1, 0, 1]; ushort[] x = [0, 1, 2, 0, 2, 3]; Buffer.BlockCopy(p, 0, data, 0, 48); Buffer.BlockCopy(q, 0, data, 48, 48); Buffer.BlockCopy(t, 0, data, 96, 32); Buffer.BlockCopy(x, 0, data, 128, 12);
+        JsonObject View(int from, int size) => new() { ["buffer"] = 0, ["byteOffset"] = from, ["byteLength"] = size }; JsonObject Accessor(int view, int component, string type, int count) => new() { ["bufferView"] = view, ["componentType"] = component, ["type"] = type, ["count"] = count }; var place = Accessor(0, 5126, "VEC3", 4); place["min"] = new JsonArray(0, 0, 0); place["max"] = new JsonArray(1, 1, 0);
+        var all = new JsonObject
+        {
+            ["asset"] = new JsonObject { ["version"] = "2.0" }, ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray(0) }), ["nodes"] = new JsonArray(new JsonObject { ["mesh"] = 0, ["name"] = "looks" }),
+            ["meshes"] = new JsonArray(new JsonObject { ["name"] = "looks", ["primitives"] = new JsonArray([.. names.Select((_, i) => (JsonNode)new JsonObject { ["attributes"] = new JsonObject { ["POSITION"] = 0, ["NORMAL"] = 1, ["TEXCOORD_0"] = 2 }, ["indices"] = 3, ["material"] = i })]) }),
+            ["materials"] = new JsonArray([.. names.Select((n, i) => (JsonNode)new JsonObject { ["name"] = n, ["pbrMetallicRoughness"] = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = i * 2 }, ["metallicRoughnessTexture"] = new JsonObject { ["index"] = i * 2 + 1 } } })]),
+            ["textures"] = new JsonArray([.. pictures.Select((_, i) => (JsonNode)new JsonObject { ["source"] = i, ["sampler"] = 0 })]), ["samplers"] = new JsonArray(new JsonObject { ["magFilter"] = 9729, ["minFilter"] = 9987, ["wrapS"] = 10497, ["wrapT"] = 10497 }), ["images"] = new JsonArray([.. pictures.Select(f => (JsonNode)new JsonObject { ["uri"] = f })]),
+            ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = data.Length, ["uri"] = "data:application/octet-stream;base64," + Convert.ToBase64String(data) }), ["bufferViews"] = new JsonArray(View(0, 48), View(48, 48), View(96, 32), View(128, 12)), ["accessors"] = new JsonArray(place, Accessor(1, 5126, "VEC3", 4), Accessor(2, 5126, "VEC2", 4), Accessor(3, 5123, "SCALAR", 6)),
+        };
+        File.WriteAllText(Path.Combine(folder, "looks.gltf"), all.ToJsonString());
+    }
+}
