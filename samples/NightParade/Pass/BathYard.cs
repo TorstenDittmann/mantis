@@ -64,7 +64,7 @@ internal static class BathYard
         return snow.Sheet(columns, rows, (u, v) =>
         {
             var p = At(u, v); var (high, _, _) = Lies(p.X, p.Y); float edge = Min(Min(p.X - West, East - p.X), Min(p.Y - North, South - p.Y)), fade = Smooth(.2f, 4.5f, edge + 1.1f * Maker.Wave(p.X * .4f, p.Y * .4f, 973)); return P(p, float.Lerp(-.10f, high, fade));
-        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }, (u, v) => { var p = At(u, v); return FromPool(p.X, p.Y) < -.5f; }).Done();
+        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }, (u, v) => { var p = At(u, v); return FromPool(p.X, p.Y) < -.5f || Abs(p.X + 8) < 5.60f && Abs(p.Y + 22) < 3.75f; }).Done();
     }
 
     /// <summary>The street along the channel, from the yard to the last house. It sinks below the land on both sides like the yard does.</summary>

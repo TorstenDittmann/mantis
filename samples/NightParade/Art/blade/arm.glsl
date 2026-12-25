@@ -88,6 +88,12 @@ void surface(inout Surface s, SurfaceInput i) {
     rough = .66 - .20 * smoothstep(.35, .75, fine * .5 + edge * .6 + .2 * form.b) + .12 * (1. - form.b) + .10 * crease - .10 * i.instance.y; s.scatter = vec3(.018, .010, .008); s.translucency = vec3(.005, .0018, .0012) * (.3 + .7 * edge);
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.40, .215, .165), vec3(.44, .36, .28), smoothstep(.80, .92, t)); color *= mix(.72, 1., fine) * mix(1., .55, smoothstep(.90, .99, t)); rough = .32; bumped = normalize(mix(bumped, n, .8)); }
 #endif
+    // Rime on whatever looks up: first on the edges of the weave, then on the hairs of the hand.
+    float cold = clamp(i.instance.z, 0., 1.); if (cold > .0) { float grain_ = cloud3(p * 210.) * .6 + cloud3(p * 95. + 4.) * .4, sits = .34 * clamp(n.y, 0., 1.) + .42 * edge + .55 * (broad - .5) + .80 * (grain_ - .5) + .10 * height; float lies = smoothstep(.72 - .30 * cold, 1.02 - .28 * cold, sits) * smoothstep(.25, .85, cold) * .85;
+#if defined(MATERIAL_SKIN)
+        lies *= .16; color = mix(color, vec3(.285, .066, .062) * mix(.7, 1.15, fine), cold * clamp(.20 + 1.3 * edge + .55 * red, 0., 1.) * .62);
+#endif
+        color = mix(color, vec3(.50, .56, .64), lies * .80); rough = mix(rough, .82, lies); s.metallic *= 1. - lies; }
     float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float drops = smoothstep(.62, .66, cloud3(p * 160.) * .7 + .4 * blood * broad), lies = max(smoothstep(1.02 - blood * .60, 1.08 - blood * .60, broad * .55 + fine * .55), drops * smoothstep(0., .25, blood)); color = mix(color, vec3(.070, .004, .003), lies * .92); rough = mix(rough, .28, lies * .8); s.metallic *= 1. - lies; }
     float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .28, wet * .6);
     s.snow = 0.; // Warm hands, and they never keep still.

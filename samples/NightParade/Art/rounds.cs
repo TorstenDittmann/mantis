@@ -59,6 +59,27 @@ if (args is ["roads"])
     Console.WriteLine($"{Isle.Beds.Count()} roads, {Isle.Places.Length} places, lowest {lowest:F1}, {bad} mistakes");
     return bad > 0 ? 1 : 0;
 }
+// Into the two rooms of Yunomori and out again, and how fast the cold comes and goes.
+if (args is ["yunomori"])
+{
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var (bath, hut) = (MantisProject.Pass.Rooms.All[0], MantisProject.Pass.Rooms.All[1]);
+    bool Goes(params Vector3[] way)
+    {
+        var p = Ground.On(way[0]);
+        foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 900) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 900 || MathF.Abs(p.Y - to.Y) > .25f) { Console.WriteLine($"stuck at {p:F2} on the way to {to:F2}"); return false; } }
+        return true;
+    }
+    float d = -.91f * 1.5f, e = -.91f * 1.5f; Vector3[] into = [bath.On(d, .0f, 8), bath.On(d, .30f, 3.0f), bath.On(d, .60f, 1.4f), bath.On(-2.5f, .60f, 1.0f)];
+    Is("into the bath", Goes(into)); Is("and out", Goes([.. into.Reverse()]));
+    foreach (float x in (float[])[-3.2f, -2.7f, -2.3f, -1.9f, -1.4f, -.9f, -.5f, .5f]) if (Goes(hut.On(x, 0, 5), hut.On(x, .30f, hut.Room.Z - .4f))) { e = x; break; }
+    Vector3[] home = [hut.On(e, 0, 5), hut.On(e, .30f, hut.Room.Z - .4f), hut.On(e, .60f, .6f)]; Is($"into the hut of the fishers at {e}", Goes(home)); Is("and out", Goes([.. home.Reverse()]));
+    ProjectGame Stands(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); return g; }
+    float After(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return MantisProject.Pass.Cold.Hands(g); }
+    var snow = Stands("at:-1380,-330,0@13"); float half = After(snow, 60 * 300), all = After(snow, 60 * 500); Is($"five minutes in the snow {half:F2}, thirteen {all:F2}, health {snow.Hunter.Health:F0}", half is > .3f and < .8f && all > .95f && snow.Hunter.Health >= 100);
+    snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
+    Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
+}
 if (args is ["pad"])
 {
     // Everything with a controller in the hands, from the first button on: through the menus with the cross and with the stick, and then each thing that the hands can do.
