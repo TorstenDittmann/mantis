@@ -72,6 +72,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Water Paddle med 011](https://freesound.org/s/316592/) | EpicWizard |
 | [Water Paddle med 007](https://freesound.org/s/316594/) | EpicWizard |
 | [Water Paddle soft 024](https://freesound.org/s/316597/) | EpicWizard |
+| [Ocean Cruise Liner Ship](https://freesound.org/s/317386/) | TiredHippo |
 | [small-shot-glass-breaking](https://freesound.org/s/320167/) | joshs |
 | [Rough Breathing](https://freesound.org/s/320258/) | nicktermer |
 | [jump into water splash sound](https://freesound.org/s/320330/) | NIkhill Kumar |
@@ -86,6 +87,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [ROAD FLARE](https://freesound.org/s/348766/) | frankelmedico |
 | [road flare ignite burns](https://freesound.org/s/348767/) | frankelmedico |
 | [Bubbling Mud with Steam](https://freesound.org/s/352904/) | ProductionNow |
+| [Hamburg ship horns big](https://freesound.org/s/353435/) | ckater |
 | [Sheet Metal](https://freesound.org/s/360656/) | yosarrian |
 | [Balloon Sample 10](https://freesound.org/s/367720/) | cabled\_mess |
 | [Mosin Nagant Bolt Action Cycle](https://freesound.org/s/370345/) | Zott820 |
@@ -97,7 +99,9 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [PAGES TURNING](https://freesound.org/s/388782/) | ThatMisfit |
 | [Tearing Cotton Cloth](https://freesound.org/s/389805/) | krnash |
 | [Whip Crack Swish](https://freesound.org/s/394099/) | deleted\_user\_6479820 |
+| [Steam](https://freesound.org/s/398077/) | SukritSen |
 | [Drops in the small cave](https://freesound.org/s/402929/) | Selector |
+| [Pug Sphere Concrete Spin](https://freesound.org/s/403637/) | LamaMakesMusic |
 | [Dog Growl - Beast / Creature](https://freesound.org/s/404920/) | coldvet |
 | [water - ice - cooler - dropping a chunk of ice into cooler 08](https://freesound.org/s/406074/) | Anthousai |
 | [Stationary Petrol-Gas-Engine 2](https://freesound.org/s/407396/) | mike\_stranks |
@@ -140,6 +144,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Male Heavy Breathing](https://freesound.org/s/474647/) | fadyhaddad |
 | [Big dynamite explosion in an open mine (Chile)](https://freesound.org/s/475780/) | felix.blume |
 | [R30-13-Lighting Gas Torch and Rising Hiss](https://freesound.org/s/479301/) | craigsmith |
+| [R20-36-Boat Steam Whistle](https://freesound.org/s/480005/) | craigsmith |
 | [R27-18-Axe Hits Wood Door](https://freesound.org/s/481105/) | craigsmith |
 | [Wind over chimney (open fire)](https://freesound.org/s/482285/) | richwise |
 | [R23-13-Whales in Water](https://freesound.org/s/482850/) | craigsmith |
@@ -172,6 +177,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Bullet - Concrete Hit (3)](https://freesound.org/s/522402/) | FilmmakersManual |
 | [Bullet - Metal Hit (1)](https://freesound.org/s/522510/) | FilmmakersManual |
 | [Semi Auto Pistol - Pistol Firing Single Shot (5)](https://freesound.org/s/522533/) | FilmmakersManual |
+| [ocarina 1](https://freesound.org/s/527520/) | Narjara |
 | [Glass Smash 4](https://freesound.org/s/529144/) | magnuswaker |
 | [wet plastic hit](https://freesound.org/s/532139/) | j1987 |
 | [Leather Creak / Stretching](https://freesound.org/s/536187/) | IENBA |

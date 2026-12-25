@@ -27,6 +27,18 @@ static class Beasts
         const double N = Pipes.Home; static double Up(double t, double a, double b) => Dsp.Ease((t - a) / (b - a));
         // It has heard you: one voice that rises and does not come down.
         book.Takes("elder_hears", 5, (k, d) => { double top = d.Between(6.6, 7.6), long_ = d.Between(.7, .9); return Reeds(d, long_, t => N + 4.8 + top * Up(t, .22, long_ - .1), .4, .3, .12, 2).Swell(.05, .12); }, -20);
+        // A child's top of green stone with holes in its wings: a small ocarina of clay that speaks through four holes, one after the other, and each time a hole comes round it breathes.
+        book.Takes("top_spins", 3, (k, d) =>
+        {
+            const double Whole = 9, Falls = 6; double[] word = [0, 7.2, 4.8, 0]; double off = d.Between(.2, .4); var clay = T(527520, .70, .36);
+            static double Way(double t) => t < Falls ? 13 * t - .35 * t * t : 13 * Falls - .35 * Falls * Falls + 8.8 * (t - Falls) - 1.05 * (t - Falls) * (t - Falls);
+            double Down(double t) => t < Falls ? .06 * t : .36 + 1.15 * (t - Falls) * (t - Falls); double Leans(double t) => t < Falls - .4 ? 0 : Dsp.Ease((t - Falls + .4) / 1.6);
+            double Note(double t) { double u = t / .75; int n = (int)u % 4, b = (n + 3) % 4; return 81 + off + (t < .2 ? -2.5 * (1 - t / .2) : 0) + word[b] + (word[n] - word[b]) * Dsp.Ease((u - (int)u) / .14) - Down(t) + .8 * Leans(t) * Sin(Tau * 1.9 * t); }
+            var hum = Pipes.Play(clay, 76.4, Whole, Note, d.Unit()).High(300).Even().Shape(t => (.62 + (.30 + .2 * Leans(t)) * Sin(Tau * Way(t))) * Dsp.Ease(t / .35) * (1 - .75 * Dsp.Ease((t - Falls) / 2.6)) * Dsp.Ease((8.75 - t) / .5));
+            var low = Pipes.Play(clay, 76.4, Whole, t => Note(t) - 12 + .1, d.Unit()).High(200).Even().Shape(t => (.7 + .3 * Sin(Tau * Way(t) + 1.7)) * Dsp.Ease(t / .8) * (1 - .8 * Dsp.Ease((t - Falls) / 2.4)) * Dsp.Ease((8.6 - t) / .5));
+            var stone = T(403637, 3.4 + 9.5 * k, Whole).High(350).Low(5200).Even().Shape(t => (.35 + .65 * Leans(t)) * (.55 + .45 * Sin(Tau * Way(t) * (1 + .0 * t))) * Dsp.Ease(t / .1) * Dsp.Ease((8.85 - t) / .12));
+            return Rows(Whole + .1, (hum, 1, 0), (low, .35, 0), (stone, .30, 0)).Low(7000);
+        }, -22, 4);
         // It comes: a chain of short notes that hurries.
         book.Takes("elder_comes", 6, (k, d) =>
         {
