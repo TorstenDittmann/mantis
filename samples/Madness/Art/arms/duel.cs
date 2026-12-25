@@ -29,7 +29,7 @@ static Result Run(string stage, int seed, float skill, bool tell)
         var before = world.Arms.Tally; world.Cues.Clear(); journey.Tick(journey.Guide()); calm++; tally = world.Beat.Name == beat ? world.Arms.Tally : before;
         foreach (var cue in world.Cues)
         {
-            if (tell && cue.Name == "hurl" && cue.What == "dynamite") Console.WriteLine("THROWN BACK"); if (cue.Name is "claw" or "wound" or "hurt" or "shot") { longest = Math.Max(longest, calm); calm = 0; }
+            if (tell && cue.Name == "blast") Console.WriteLine($"BLAST {tick} {cue.At}"); if (tell && cue.Name == "hurl" && cue.What == "dynamite") Console.WriteLine("THROWN BACK"); if (cue.Name is "claw" or "wound" or "hurt" or "shot") { longest = Math.Max(longest, calm); calm = 0; }
             switch (cue.Name) { case "bind": bled++; break; case "parry": parried++; break; case "grab" or "taken": held++; break; case "dodge": dodges++; break; case "tear": torn++; break; case "climb": climbed++; break; case "blow": break; case "dies" when world.Beings.Any(b => b.Id == cue.Who && b.Ally != null): lost++; break; }
             if (tell && cue.Name is not ("step" or "line" or "goal" or "fact" or "fizz" or "drip")) Console.WriteLine(FormattableString.Invariant($"{tick / 60f,6:0.0}  {cue.Name,-9} {cue.Who,-10} {cue.What,-14} {cue.Strength,5:0.00}   life {world.Needs.Life:0.00}  {string.Join("  ", world.Beings.Where(b => b.Foe).Select(b => FormattableString.Invariant($"{b.Id}:{b.Life:0.0} {b.Fight.Move}/{b.Fight.Phase} {world.Hero.Flat(b.Feet):0.0}m at {b.Feet.X:0.0} {b.Feet.Y:0.0} {b.Feet.Z:0.0}")))}"));
         }
