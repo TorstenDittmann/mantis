@@ -220,7 +220,7 @@ internal static class Wardrobe
     /// <summary>Hair of the furs, near or from some metres away. The sway of a vertex that is fur says how long its hair is.</summary>
     private static IEnumerable<int> Fur(Outfit man, int level, List<SkinPart> to, bool read = false)
     {
-        string[] pieces = [.. Pieces(man).Where(p => p is "clothes" or "mittens" or "hood_up" or "hood_down" or "helmet")]; string key = $"{level}:{string.Join('+', pieces)}"; if (Kept(Furs, key) is { } known && !(read && known.Mesh.CpuCopyDropped)) { to.Add(known); yield break; }
+        string[] pieces = [.. Pieces(man).Where(p => p is "clothes" or "mittens" or "hood_up" or "hood_down" or "helmet")]; string key = $"{level}:{string.Join('+', pieces)}"; bool own = read && MantisProject.Work.Light && !MantisProject.Work.Alone /* another thread may let go of it at any moment */; if (!own && Kept(Furs, key) is { } known && !(read && known.Mesh.CpuCopyDropped)) { to.Add(known); yield break; }
         var source = Join("fur", [.. pieces.Select(p => (Man, p))]); var strands = new List<HairStrand>(); var of = new List<int>(); var near = new Near(source.Mesh.Vertices);
         static float Long(Vertex v) { float a = v.Color.W * 8; return (int)a == 5 ? Math.Clamp((a - 5.02f) / .9f, 0, 1) : 0; }
         foreach (var root in HairStrands.Scatter(source.Mesh, 23000, 7, v => Long(v) is var l && l < .1f ? 0 : l < .35f ? .18f : l < .7f ? .5f : 1))
@@ -236,7 +236,7 @@ internal static class Wardrobe
             for (int k = 0; k <= joints; k++) { float t = k / (float)joints; points[k] = root.Position - n * .002f + way * (length * t) + (lean * (.30f + .5f * wave) + down * (ruff ? .22f : .30f) - n * .30f + stray * .10f) * (length * t * t); }
             strands.Add(new(points, (ruff ? .00046f : .00046f) * (.7f + .6f * z)) { Root = new(r, 0, ruff ? 1 : .35f), Tip = new(r, rime, ruff ? 1 : .35f) }); of.Add(at);
         }
-        yield return 0; Clump(strands, .0105f, .80f); yield return 0; var made = Hair("fur", strands, of, source, level, 0); Furs[key] = new(made); to.Add(made); yield return 0;
+        yield return 0; Clump(strands, .0105f, .80f); yield return 0; var made = Hair("fur", strands, of, source, level, 0); if (!own) Furs[key] = new(made); to.Add(made); yield return 0;
     }
     private static float Part(float x) => x - Floor(x);
     private static float Noise(Vector3 p) { float x = Sin(p.X * 1.7f + 1.3f * Sin(p.Y * 1.1f)) + Sin(p.Y * 1.9f + 1.7f * Sin(p.Z * .9f)) + Sin(p.Z * 1.6f + 1.5f * Sin(p.X * 1.2f)); return .5f + x / 6; }
