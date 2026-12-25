@@ -958,6 +958,130 @@
   "how": "quiet and friendly, close to a wooden door at night, polite"
  },
  {
+  "id": "c6bfeffb",
+  "who": "tokuji",
+  "says": "It was as long as my arm, and it looked at me.",
+  "text": "“It was as long as my arm, and it looked at me.”",
+  "how": "proud, telling a story, with a chuckle"
+ },
+ {
+  "id": "bb86257e",
+  "who": "toyo",
+  "says": "You told that one last winter, and it was shorter.",
+  "text": "“You told that one last winter, and it was shorter.”",
+  "how": "dry, bored"
+ },
+ {
+  "id": "9700864f",
+  "who": "tokuji",
+  "says": "A trout does not look at anybody.",
+  "text": "“A trout does not look at anybody.”",
+  "how": "insisting, amused"
+ },
+ {
+  "id": "3ba66369",
+  "who": "toyo",
+  "says": "This one has seen you without your clothes.",
+  "text": "“This one has seen you without your clothes.”",
+  "how": "dry"
+ },
+ {
+  "id": "1d032d26",
+  "who": "tokuji",
+  "says": "My brother came home on the third night. He wanted his pipe.",
+  "text": "“My brother came home on the third night. He wanted his pipe.”",
+  "how": "quiet, not joking for once"
+ },
+ {
+  "id": "d68f0f4b",
+  "who": "toyo",
+  "says": "And did you give it to him?",
+  "text": "“And did you give it to him?”",
+  "how": "interested, calm"
+ },
+ {
+  "id": "1c3429b1",
+  "who": "tokuji",
+  "says": "I gave him mine. His was broken.",
+  "text": "“I gave him mine. His was broken.”",
+  "how": "a little laugh at the end",
+  "parts": [
+   [
+    "tokuji",
+    "I gave him mine. His was broken. Ha ha ha."
+   ]
+  ]
+ },
+ {
+  "id": "62b8833c",
+  "who": "toyo",
+  "says": "Then he will come back for the tobacco.",
+  "text": "“Then he will come back for the tobacco.”",
+  "how": "matter-of-fact"
+ },
+ {
+  "id": "59091933",
+  "who": "tokuji",
+  "says": "Is the water hotter, or am I thinner?",
+  "text": "“Is the water hotter, or am I thinner?”",
+  "how": "comfortable, sighing in hot water"
+ },
+ {
+  "id": "9aa9d514",
+  "who": "toyo",
+  "says": "You are older. It is the same water.",
+  "text": "“You are older. It is the same water.”",
+  "how": "dry"
+ },
+ {
+  "id": "6af26eae",
+  "who": "tokuji",
+  "says": "Last winter there were six of us in here.",
+  "text": "“Last winter there were six of us in here.”",
+  "how": "thinking, a little unsure"
+ },
+ {
+  "id": "140cdcca",
+  "who": "toyo",
+  "says": "There were five. I counted.",
+  "text": "“There were five. I counted.”",
+  "how": "calm, a little too certain"
+ },
+ {
+  "id": "f611d2d3",
+  "who": "tokuji",
+  "says": "I laughed so much at the funeral that they sent me home.",
+  "text": "“I laughed so much at the funeral that they sent me home.”",
+  "how": "laughing while he speaks",
+  "parts": [
+   [
+    "tokuji",
+    "I laughed so much at the funeral that they sent me home. Ha ha ha."
+   ]
+  ]
+ },
+ {
+  "id": "31cdf2b5",
+  "who": "toyo",
+  "says": "You laughed at your wedding, too.",
+  "text": "“You laughed at your wedding, too.”",
+  "how": "dry"
+ },
+ {
+  "id": "f3a78a27",
+  "who": "tokuji",
+  "says": "My goat would not go over the old bridge today.",
+  "text": "“My goat would not go over the old bridge today.”",
+  "how": "puzzled"
+ },
+ {
+  "id": "f869df6a",
+  "who": "toyo",
+  "says": "Then you do not go over it either.",
+  "text": "“Then you do not go over it either.”",
+  "how": "quiet and serious"
+ },
+ {
   "id": "ab4446d0",
   "who": "daughter",
   "says": "It may have the ends. The middles are promised.",
