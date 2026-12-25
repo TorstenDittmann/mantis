@@ -16,7 +16,7 @@ internal static class Shrine
 {
     private static float Dice(int k) => Maker.Dice(k, 870);
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
-    private const float X0 = -1388, Z0 = 671, Land = 6.4f;
+    private const float X0 = -1372, Z0 = 712, Land = 4.1f;
     /// <summary>How high the floor lies over the ground, half its length and depth, how high the beams lie, and the ring in which they dance.</summary>
     public const float Up = .44f, Long = 4.7f, Deep = 4.2f, Beam = 3.60f, Ring = 2.55f;
     /// <summary>The middle of the floor.</summary>
@@ -32,8 +32,8 @@ internal static class Shrine
     {
         float dx = (x - X0) / 6.6f, dz = (z - Z0 + 1.2f) / 7.2f, far = Sqrt(dx * dx + dz * dz); return far >= 2 ? land : Land + (land - Land) * Smooth(1, 2, far);
     }
-    /// <summary>Nothing tall grows here.</summary>
-    public static bool Tended(Vector3 p) => Abs(p.X - X0) < 7.4f && Abs(p.Z - Z0 + 3.5f) < 10.6f || Abs(p.X - X0) < 1.6f && p.Z < Z0 && p.Z > Z0 - 17;
+    /// <summary>Nothing tall grows here: round the hall, on the ground before it, and on the way from the orchard.</summary>
+    public static bool Tended(Vector3 p) { float x = p.X - X0, z = p.Z - Z0; if (x * x + z * z > 900) return false; return Abs(x) < 7.4f && Abs(z) < 7 || x * x + (z + 11) * (z + 11) < 9.6f * 9.6f || Abs(x) < 1.6f && z is < 0 and > -27; }
 
     private static readonly Look Worn = new("hinoki", new Wear(.14f, .55f) { Uneven = .7f, Tint = new(.50f, .40f, .32f, 1) }), Post = new("smoked", new Wear(.30f, .60f, .04f) { Uneven = .9f, Tint = new(2.3f, 1.95f, 1.65f, 1) }), Dark = new("smoked", new Wear(.25f, .3f) { Tint = new(1.25f, 1.15f, 1.05f, 1) }),
         Flaked = new("lacquer", new Wear(.75f, .75f) { Uneven = 1, Tint = new(.42f, .062f, .035f, 1) }), Raw = new("hinoki", new Wear(.05f, .1f) { Uneven = .4f, Tint = new(1.02f, .92f, .78f, 1) }), Straw = new("straw", new Wear(.35f, 0) { Uneven = .7f, Both = true, Tint = new(.80f, .72f, .56f, .8f) }), Petal = new("washi", new Wear(.05f, 0) { Uneven = .3f, Both = true, Tint = new(1.25f, .98f, 1.02f, .3f), Thin = new(.30f, .20f, .22f) });
@@ -161,8 +161,13 @@ internal static class Shrine
         if (!_asked && Vector3.Distance(canvas.Eye, Middle) < 420) { _asked = true; if (!OperatingSystem.IsBrowser()) Task.Run(() => { while (Built.Ahead() || Lamps.Ahead()) { } }); }
         if (!canvas.Sees(Middle, 11, 320)) return; Built.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) > 60) return;
         if (open >= 0) { var at = Matrix4x4.CreateRotationY(.06f) * Matrix4x4.CreateTranslation(Chest); Box.Draw(canvas, at); Lid.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, Broad + .04f) * Matrix4x4.CreateRotationX(-1.75f * open) * Matrix4x4.CreateTranslation(0, High + .018f, -Broad - .04f) * at, moves: open is > 0 and < 1); }
-        if (lamp <= 0) return; float t = canvas.Time, flicker = 1 + .05f * Sin(t * 9.1f) + .03f * Sin(t * 23.7f); Lamps.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(Lit), RenderPass.Color, light: Homestead.Glow(canvas) * lamp * flicker);
-        canvas.Lights.Add(LocalLight.Point(Lit + new Vector3(0, .40f, 0), new Vector3(1, .56f, .24f) * (.30f * lamp * flicker), 12, true) with { Scatter = .12f, Falloff = 1.2f });
+        if (lamp > 0) Light(canvas, Lit, lamp);
+    }
+    /// <summary>One of its small lamps, wherever somebody has put it down.</summary>
+    public static void Light(Canvas canvas, Vector3 at, float lamp)
+    {
+        float t = canvas.Time, flicker = 1 + .05f * Sin(t * 9.1f) + .03f * Sin(t * 23.7f); Lamps.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, light: Homestead.Glow(canvas) * lamp * flicker);
+        canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .40f, 0), new Vector3(1, .56f, .24f) * (.30f * lamp * flicker), 12, true) with { Scatter = .12f, Falloff = 1.2f });
     }
 
     public static void Solids(Plan plan)

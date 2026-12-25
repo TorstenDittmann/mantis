@@ -50,7 +50,15 @@ internal static class SarugamiFight
     {
         var h = w.Hunter; if (n.Wait > 0) n.Wait--; float far = Far(it.Feet, h.Feet); PlayerCommand Press(PlayerButtons b, int wait = 24) { n.Wait = wait; return new(Held: b, Pressed: b); }
         PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .18) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -.14, .14), LookY = Math.Clamp((pitch - h.Pitch) * share, -.12, .12) }; }
-        PlayerCommand Drift(Vector3 to, Vector3 eye, bool run = false) { var way = Scale(Unit(Flat(to - h.Feet)), .98f); return Look(eye, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead), Held: run ? Sprint : None)); }
+        PlayerCommand Drift(Vector3 to, Vector3 eye, bool run = false) { to = Round(h.Feet, to); var way = Scale(Unit(Flat(to - h.Feet)), .98f); return Look(eye, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead), Held: run ? Sprint : None)); }
+        // The hall has a rail, and one leaves it as one came in, between the two middle posts.
+        static Vector3 Round(Vector3 from, Vector3 to)
+        {
+            Vector3 a = from - Shrine.Middle, b = to - Shrine.Middle; static bool In(Vector3 p) => MathF.Abs(p.X) < Shrine.Long + .3f && MathF.Abs(p.Z) < Shrine.Deep + .3f; if (In(a) == In(b)) return to;
+            float door = -Shrine.Deep; return In(a) ? MathF.Abs(a.X) > .9f && a.Z > door - .2f ? Shrine.On(0, door + 1.0f) : Shrine.On(0, door - 1.6f) : MathF.Abs(a.X) > .9f ? Shrine.On(0, door - 1.6f) : Shrine.On(0, door + 1.4f);
+        }
+        // It is over, and one looks at the face.
+        if (it.Mood is Rite.Falls or Rite.Rises) return Look(it.Mood == Rite.Falls ? it.Feet + Scale(it.Ahead, 1.7f) + new Vector3(0, .4f, 0) : it.Head, default, .06);
         var low = it.Feet + new Vector3(0, 1.3f, 0);
         PlayerCommand Swing() { if (far > 1.55f) return Drift(it.Feet, low, far > 3); double side = n.Cuts % 2 == 0 ? .5 : -.5; if (h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4) { n.Cuts++; return Look(low, new(MoveX: side, Held: Fire, Pressed: Fire), .25); } return Look(low, default, .25); }
         if (it.Mood == Rite.Kneels)

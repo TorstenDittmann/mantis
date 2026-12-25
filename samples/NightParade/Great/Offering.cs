@@ -64,7 +64,7 @@ internal sealed class Offering : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); var h = w.Hunter; if (n.It is { } god) { if (god.Mood is Rite.Falls or Rite.Rises && god.Ticks > 330) { god.Go(Rite.Gone); w.Finish(n.Close); } return; } n.Age++; h.Feet = h.FeetBefore = Shrine.Seat; w.Dog.Go(Dogs.Away); if (n.T >= 0) n.T++; int t = n.T;
+        var n = Of(w); var h = w.Hunter; if (n.It is { } god) { if (god.Mood is Rite.Falls or Rite.Rises && god.Ticks > (god.Mood == Rite.Falls ? 540 : 330)) { god.Go(Rite.Gone); w.Finish(n.Close); } return; } n.Age++; h.Feet = h.FeetBefore = Shrine.Seat; w.Dog.Go(Dogs.Away); if (n.T >= 0) n.T++; int t = n.T;
         // In the open chest it sits and looks up at you. Under the lid it lies, and its nose goes to where the air comes in.
         bool lies = t > 6, hides = t > Lays - 46; n.Low = Mix(n.Low, hides ? -.02f : lies ? .245f : .04f, hides ? .16f : .11f); n.Dog.Tick(new(Shrine.Chest + new Vector3(.10f, n.Low, hides ? -.16f : lies ? -.105f : -.05f), MathF.PI, lies ? "lie" : "sit", lies ? t - 6 : n.Age, hides ? Shrine.Chest + new Vector3(0, .1f, 1) : h.Eyes), p => p with { Y = Shrine.Chest.Y + n.Low });
         if (t < 0) return;
