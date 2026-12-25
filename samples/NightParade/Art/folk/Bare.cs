@@ -97,7 +97,7 @@ static class Bare
                 float mm = (p.Y - Frame.Head.Y) * 1000, w = Smooth(-165, -85, mm - .25f * ((p.Z - Frame.Head.Z) * 1000 + 70)), low = Smooth(-165, -205, mm), inside = Max(Smooth(.110f, .070f, Abs(p.X)), Smooth(1.245f, 1.295f, p.Y)); w *= inside; low = 1 - (1 - low) * inside;
                 p -= n * .0018f * Smooth(-172, -150, mm) * inside;
                 // At its edge the skin closes round the neck, also where strong shoulders climb up beside it.
-                var q = p - Frame.Head; float gap = skull(q), close = Smooth(-.042f, -.010f, p.Y - Rim(p)); if (gap > -.002f && close > 0) p -= Off(q) * ((gap + .002f) * close); part.Hide.At[i] = p; part.Joint[i] = (Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"), 0); part.Weight[i] = new(w, (1 - w) * (1 - low), (1 - w) * low, 0);
+                var q = p - Frame.Head; float gap = skull(q), close = Smooth(-.042f, -.010f, p.Y - Rim(p)); close *= 1 - Smooth(.012f, .022f, gap); if (gap > -.002f && close > 0) p -= Off(q) * ((gap + .002f) * close); part.Hide.At[i] = p; part.Joint[i] = (Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"), 0); part.Weight[i] = new(w, (1 - w) * (1 - low), (1 - w) * low, 0);
             });
             if (name == "near") Last = part; parts.Add(part);
         }
