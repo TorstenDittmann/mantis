@@ -14,7 +14,8 @@ namespace Mantis.Probe;
 
 // A walk through a forest at eye height. "plain" submits every plant in ordinary batches with full detail, "exact"
 // draws the same with TerrainFoliage, and "tuned" adds detail levels, thinning and simple shadows. "tuned-direct" lets
-// the CPU select the plants. "background" is "tuned" placed by workers. See foliage-smoke.cs.
+// the CPU select the plants. "background" is "tuned" placed by workers, and "swaying" is "tuned" with plants that may leave
+// their meshes. See foliage-smoke.cs.
 public static partial class Program
 {
     private const int Width = 480, Height = 270;
@@ -79,7 +80,7 @@ public static partial class Program
         }
         Ground.Stream(default, 100);
         _ground ??= new(Ground, (_, n) => new(.35f, .3f * n.Y, .2f, 1)) { Material = Material };
-        _foliage ??= mode == "plain" ? null : new(Ground, mode == "exact" ? Exact : Tuned) { Background = mode == "background" };
+        _foliage ??= mode == "plain" ? null : new(Ground, mode switch { "exact" => Exact, "swaying" => [.. Tuned.Select(l => l with { Sway = .3f })], _ => Tuned }) { Background = mode == "background" };
         float x = -45 + 12 * Math.Min(i, 3);
         var eye = new Vector3(x, Ground.Height(x, 0) + 1.7f, 0);
         Scene.ViewProjection = Matrix4x4.CreateLookAt(eye, eye + new Vector3(1, -.06f, -.08f), Vector3.UnitY)

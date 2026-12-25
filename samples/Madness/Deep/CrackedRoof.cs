@@ -101,7 +101,7 @@ internal sealed class CrackedRoof
     /// <param name="shut">The arch whose heap it stands behind, or -1.</param>
     /// <param name="broke">The tick in which something came through the stones of the last arch, or less than 0.</param>
     /// <param name="fuse">For each arch how many ticks its fuse still burns.</param>
-    public void Draw(Scene scene, in Sight sight, int[] fell, int[] fuse, int shut, int broke = -1)
+    public void Draw(Scene scene, in Sight sight, int[] fell, int[] fuse, int shut, float length, int broke = -1)
     {
         if (Burrows.Out.Near(sight.Eye).Off > 24) return;
         _stones ??= [.. Enumerable.Range(0, 3).Select(i => Stones.Select((p, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Put(i, p), 900 + i * 40 + k, new Vector4(.16f, 0, 0, 0)); return new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }; }).ToArray())];
@@ -117,7 +117,7 @@ internal sealed class CrackedRoof
                 var split = foot + right * 1.93f + new Vector3(0, 1.41f, 0); _sand[i] ??= new(Trickle with { Rate = 130, ShapeSize = new(.03f, .02f, .5f) }, (uint)(80 + i), split, sight.Seconds - 3); _sand[i]!.Advance(sight.Seconds); _sand[i]!.Draw(scene);
                 if (fuse[i] <= 0) continue;
                 // Three sticks tied together in the split, and the fuse that eats its way in.
-                float left = fuse[i] / (Chase.Fuse * 60); for (int k = 0; k < 3; k++) scene.Batches.Add(new(new Mesh(Stick.Vertices, Stick.Indices) { Material = new PbrMaterial(new(.30f, .035f, .025f, 1), 0, .75f) }, [new(Matrix4x4.CreateScale(.034f, .24f, .034f) * Matrix4x4.CreateRotationZ(MathF.PI / 2) * new Matrix4x4(right.X, 0, right.Z, 0, 0, 1, 0, 0, way.X, 0, way.Z, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(split + new Vector3(0, k == 2 ? .035f : 0, 0) + way * ((k - .5f) * (k == 2 ? 0 : .04f)) - right * .02f), Vector4.One)]) { Id = "dynamite" });
+                float left = fuse[i] / (length * 60); for (int k = 0; k < 3; k++) scene.Batches.Add(new(new Mesh(Stick.Vertices, Stick.Indices) { Material = new PbrMaterial(new(.30f, .035f, .025f, 1), 0, .75f) }, [new(Matrix4x4.CreateScale(.034f, .24f, .034f) * Matrix4x4.CreateRotationZ(MathF.PI / 2) * new Matrix4x4(right.X, 0, right.Z, 0, 0, 1, 0, 0, way.X, 0, way.Z, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(split + new Vector3(0, k == 2 ? .035f : 0, 0) + way * ((k - .5f) * (k == 2 ? 0 : .04f)) - right * .02f), Vector4.One)]) { Id = "dynamite" });
                 var fire = split - right * (.14f + .12f * left) + new Vector3(0, .03f + .05f * left, 0); _sparks[i] ??= new(Sparks, (uint)(90 + i), fire, sight.Seconds - .3f); _sparks[i]!.Position = fire; _sparks[i]!.Advance(sight.Seconds); _sparks[i]!.Draw(scene); sight.Lights.Add(LocalLight.Point(fire, new Vector3(1, .62f, .26f) * (3 + 1.6f * MathF.Sin(sight.Seconds * 47) * MathF.Sin(sight.Seconds * 31)), 6) with { Scatter = .4f }); continue;
             }
             float open = i == shut ? Gap(age) : 0, through = i == 2 && broke >= 0 ? MathF.Max(0, sight.Tick - broke + sight.Blend) / 60 : -1;

@@ -8,7 +8,7 @@ SAMPLER(1) uniform sampler3D cloudNoise;
 // Matches AtmosphereBuffer, as in fog.frag.
 layout(set=3, binding=0, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[53];
+    vec4 fogData[68];
 };
 layout(location=0) out vec4 pixel;
 
