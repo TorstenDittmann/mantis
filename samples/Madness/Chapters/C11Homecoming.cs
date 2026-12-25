@@ -124,7 +124,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         // Home.
         for (int i = 0; i < 3; i++) Kin(w, i).Act("listen"); w.Level.Add(new("rise", w.Level.On(-47, -46) + new Vector3(0, 1.6f, 0), "Open your wings") { Hold = .5f, Reach = 5, Grip = "touch" }); w.Aim("Go home, over the mountains", handle: "rise"); yield return w.Done("rise"); w.Speak(Lines11.Flight); w.Play("wonder", .7f);
         var from = w.Hero.Feet; Vector3 P(float x, float z, float up) => w.Level.On(x, z) + new Vector3(0, up, 0); var wings = new Homeward([from + new Vector3(0, Elder.Tall + .4f, 0), P(-20, -74, 13), P(26, -44, 24), P(30, 14, 34), P(-18, 34, 42), P(-66, 0, 46), P(-88, -80, 50), P(-108, -170, 60), P(-130, -260, 78), P(-152, -330, 96), P(-160, -372, 110)], (x, z) => w.Level.On(x, z).Y); w.Be(wings, cut: false); w.Aim("Fly home, over the mountains", P(-160, -372, 100)); int t = 0; bool white = false;
-        yield return Until(() => wings.Passed >= 9 || t > 60 * 90, () => { t++; Along(w, wings, 3); if (!white && wings.Passed >= 7) { white = true; w.Blow(w.Air with { Snow = .34f, Drift = 1, Mist = 1, Cloud = .5f, Wind = new(26, 10) }, 6); } }); w.Rest();
+        yield return Until(() => wings.Passed >= 9 || t > 60 * 90, () => { t++; Along(w, wings, 3); if (!white && wings.Passed >= 7) { white = true; w.Blow(w.Coming with { Snow = .34f, Drift = 1, Mist = 1, Cloud = .5f, Wind = new(26, 10) }, 6); } }); w.Rest();
     }
     /// <summary>The three fly beside the player, each a little by itself.</summary>
     private static void Along(World w, Homeward wings, int many)

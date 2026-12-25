@@ -1,4 +1,4 @@
-// The land. Vertex color: snow in R, how hard it is in G, ice in B. Without snow it is dark, frost-broken rock and gravel.
+// The land. Vertex color: snow in R, how hard it is in G, ice in B, and in A one less how far a storm has swept and polished the snow. Without snow it is dark, frost-broken rock and gravel.
 //+ snow.lib.glsl
 float lot(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // Long cracks across one direction, `apart` metres from each other. They stand upright in the ice, so the eye that looks in at a slant sees the face of the crack behind its edge.
@@ -36,4 +36,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = rock; float steep = smoothstep(.52, .70, i.normal.y + (stone.b - .5) * .2);
     // Between stones some snow always stays.
     snow(s, i, max(max(i.color.r, .36 * (1. - ice)), hollows) * steep, i.color.g * .8);
+    s.alpha = 1.; snowGlaze(s, i, min(1., (1. - i.color.a) * 1.7) * steep);
 }

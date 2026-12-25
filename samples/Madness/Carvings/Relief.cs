@@ -10,7 +10,7 @@ internal static class Relief
 {
     /// <summary>How high a course is, in metres, and how long a row of pictures is before the next one begins.</summary>
     public const float Course = .9144f, Row = 8 * Course;
-    private static readonly Dictionary<(string, int, string?), ShaderMaterial> Made = [];
+    private static readonly Dictionary<(string, int, string?), ShaderMaterial> Made = Stock.Passing(new Dictionary<(string, int, string?), ShaderMaterial>());
 
     /// <summary>
     /// What to put on a flat course of a wall. UV is in metres, U to the right as you look at the wall and V up from its lower edge, and the

@@ -29,14 +29,14 @@ internal static class Planes
     ];
     /// <summary>The middle of each propeller: nose, left, right.</summary>
     public static readonly Vector3[] Propellers = [new(0, -.25f, -7.36f), new(-4.2f, 0, -4.12f), new(4.2f, 0, -4.12f)];
-    private static readonly Dictionary<PlaneLook, (Mesh Body, Mesh Glass)> Built = []; private static readonly Dictionary<string, Mesh> Parts = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<PlaneLook, (Mesh Body, Mesh Glass)> Built = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<PlaneLook, (Mesh Body, Mesh Glass)>()); private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Mesh> Parts = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<string, Mesh>());
     /// <summary>The surface function of everything but the glass.</summary>
     /// <param name="cold">Rime, snow on top, how far the wind has polished it, light of the dials.</param>
     public static ShaderMaterial Skin(Vector4 cold, Vector4 weather) => Stock.Core.Surface("flight_skin").CreateMaterial(new PbrMaterial(Vector4.One, 1, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }).With("cold", cold).With("storm", weather);
     public static ShaderMaterial Glass(Vector4 frost) => Stock.Core.Surface("flight_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { TranslucencyDepth = .1f }, new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None }).With("frost", frost);
     internal static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look); } return mesh; }
 
-    private static readonly Dictionary<PlaneLook, Mesh> Distant = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<PlaneLook, Mesh> Distant = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<PlaneLook, Mesh>());
     /// <summary>From here on a plane is drawn with a simple body, in metres.</summary>
     public const float Afar = 60;
     // The shape of the same plane without its small things, and with engines that are a ring, nine cylinders and a hub.
@@ -61,10 +61,11 @@ internal static class Planes
     }
 
     /// <summary>Make both bodies of a plane now, in steps, before somebody sees it.</summary>
-    public static IEnumerable<float> Ready(PlaneLook look) 
+    /// <param name="afar">Also the simpler body that <see cref="Draw"/> shows far away. Leave it out for a plane that is drawn without an eye.</param>
+    public static IEnumerable<float> Ready(PlaneLook look, bool afar = true)
     {
         if (!Built.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, false)) yield return part * .5f; Built[look] = Finished(smith, look); yield return .6f; }
-        if (!Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
+        if (afar && !Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
         yield return 1;
     }
     private static Mesh Less(Mesh near) { var small = MeshReducer.Simplify(near, near.Indices.Length / 9); return new(small.Vertices, small.Indices) { Shading = near.Shading }; }
@@ -85,7 +86,7 @@ internal static class Planes
 
     // How much of the wing is left: rock breaks its end off in three steps.
     private static readonly float[] Left = [1, .955f, .915f, .865f]; private static int Broken(float scar) => scar <= .02f ? 0 : scar < .3f ? 1 : scar < .65f ? 2 : 3;
-    private static readonly Dictionary<(int, int), Mesh> Wings = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), Mesh> Wings = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<(int, int), Mesh>());
     private static Mesh Wing(int left, int right)
     {
         if (Wings.TryGetValue((left, right), out var ready)) return ready; var s = new Smith(); Airframe.Wing(s, -Left[left], Left[right]); if (left > 0) Stump(s, -1, Left[left]); if (right > 0) Stump(s, 1, Left[right]); return Wings[(left, right)] = s.Done(Skin(new(.12f, 0, .1f, 0), new(.3f, .954f, .45f, 0)));

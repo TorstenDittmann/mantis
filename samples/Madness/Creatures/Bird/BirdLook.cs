@@ -21,6 +21,8 @@ internal static class BirdLook
     /// <summary>Builds the three of a kind behind the page, a little at a time.</summary>
     public static IEnumerable<bool> Load(bool small) { var into = small ? _small : _tall; for (int k = 2; k >= 0; k--) if (into[k] == null) foreach (var step in Build(small, k)) { into[k] = step ?? into[k]; yield return true; } }
 
+    public static void Forget(bool small) => Array.Clear(small ? _small : _tall);
+
     [ModuleInitializer]
     internal static void Turntable()
     {

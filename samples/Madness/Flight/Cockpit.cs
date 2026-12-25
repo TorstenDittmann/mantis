@@ -31,7 +31,7 @@ internal sealed class Cockpit
     /// <summary>What a chapter names in its Packs when somebody sits in here.</summary>
     public static string[] Packs => [Matter.Pack("leather"), Matter.Pack("walnut"), Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("gabardine"), Matter.Pack("paint")];
     private sealed record Piece(Mesh Rest, List<(string Name, Mesh Shape)> Dressed);
-    private static readonly Dictionary<string, (Assets Of, ShaderMaterial Look)> Looks = [];
+    private static readonly Dictionary<string, (Assets Of, ShaderMaterial Look)> Looks = Stock.Passing(new Dictionary<string, (Assets Of, ShaderMaterial Look)>());
     private static ShaderMaterial Look(string name)
     {
         var from = Stock.Of(Matter.Pack(name)); if (Looks.TryGetValue(name, out var had) && had.Of == from) return had.Look;
@@ -154,14 +154,17 @@ internal sealed class Cockpit
         var (rest, dressed) = smith.Split(_skin!, (metal, tone) => metal switch { Metal.Leather => "leather", Metal.Wood => tone > .25f ? "pine" : "walnut", Metal.Felt or Metal.Web => "canvas", Metal.Wool when tone < .5f => "gabardine", Metal.Enamel when tone > .5f => "paint", _ => null }, true); return new(rest, dressed);
     }
 
-    private static void Build()
+    private static void Build() { foreach (float _ in Load()) { } }
+    /// <summary>Makes the room of the pilots behind the page, one part after the other.</summary>
+    public static IEnumerable<float> Load()
     {
-        if (_room != null) return; var font = Stock.Core.Font("story_text"); _skin = Planes.Skin(new(.05f, 0, 0, .35f), new(.3f, .95f, 0, 0)); Mesh Make(Action<Smith> what) { var smith = new Smith(); what(smith); return smith.Done(_skin!); } Piece Dressed(Action<Smith> what) { var smith = new Smith(); what(smith); return Split(smith); }
+        if (_room != null) yield break; var font = Stock.Core.Font("story_text"); _skin = Planes.Skin(new(.05f, 0, 0, .35f), new(.3f, .95f, 0, 0)); Mesh Make(Action<Smith> what) { var smith = new Smith(); what(smith); return smith.Done(_skin!); } Piece Dressed(Action<Smith> what) { var smith = new Smith(); what(smith); return Split(smith); }
         _needle = Make(s => { s.Sheet(Metal.Chalk, [-1, 0, 1], [-.22f, 0, .80f, .92f], (x, y) => new(x * (y < 0 ? .055f : y < .81f ? .040f : 0), y, x == 0 ? .02f : 0), (x, y) => new(x, y), _ => Vector3.UnitZ); s.Lathe(Metal.Iron, default, Vector3.UnitZ, [new(.09f, 0), new(.09f, .03f), new(0, .05f)], 14, .4f); });
-        _wheel = Dressed(Wheel); _column = Dressed(Column); _lever = Make(Lever); _card = Make(s => Card(s, font)); _pump = Dressed(s => { s.Rod(Metal.Iron, default, new(0, .05f, .02f), .008f, 8, .7f); s.Rod(Metal.Wood, new(-.075f, .055f, .02f), new(.075f, .055f, .02f), .015f, 12, .8f); }); _pedal = Make(s => { s.Slab(Metal.Smooth, default, new(.10f, .16f, .018f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), .006f, .9f, .5f); s.Rod(Metal.Iron, new(0, -.02f, -.01f), new(0, -.16f, -.12f), .012f, 8, .5f); });
-        _ball = Make(s => { foreach (var (from, metal, tone) in (ReadOnlySpan<(float, Metal, float)>)[(0, Metal.Rubber, 0f), (.5f, Metal.Smooth, .4f)]) s.Sheet(metal, [0, 1], Smith.Steps(from + .25f, from + .75f, 18), (r, a) => new Vector3(MathF.Sin(a * MathF.Tau), MathF.Cos(a * MathF.Tau), 0) * r * .0745f, (r, a) => new(r * .1f, a), _ => Vector3.UnitZ, 0, tone); s.Box(Metal.Chalk, new(-.075f, -.0016f, 0), new(.075f, .0016f, .0015f), .0004f); }); _bubble = Make(s => s.Lathe(Metal.Iron, default, Vector3.UnitZ, [new(.0075f, 0), new(.006f, .004f), new(0, .006f)], 12, 1));
-        _charm = Make(s => { s.Pipe(Metal.Leather, [new(-.004f, 0, 0), new(-.0035f, -.09f, .001f), new(0, -.170f, 0), new(.0035f, -.09f, -.001f), new(.004f, 0, 0)], .0014f, 6, .3f, .4f); s.Pipe(Metal.Iron, [.. Enumerable.Range(0, 10).Select(k => new Vector3(.011f * MathF.Sin(k * MathF.Tau / 10), -.181f + .013f * MathF.Cos(k * MathF.Tau / 10), 0))], .0026f, 8, .8f, 0, true); s.Rod(Metal.Iron, new(0, -.193f, 0), new(0, -.246f, 0), .0030f, 10, .8f); s.Box(Metal.Iron, new(0, -.243f, -.0013f), new(.014f, -.231f, .0013f), .0005f, .8f); s.Box(Metal.Iron, new(.004f, -.2385f, -.0020f), new(.0085f, -.2355f, .0020f), .0003f, .2f); s.Lathe(Metal.Iron, new(0, -.193f, 0), -Vector3.UnitY, [new(.003f, 0), new(.0052f, .002f), new(.0052f, .004f), new(.003f, .006f)], 12, .9f); });
-        _room = Dressed(s => Room(s, font));
+        yield return .08f; _wheel = Dressed(Wheel); yield return .16f; _column = Dressed(Column); yield return .24f; _lever = Make(Lever); yield return .32f; _card = Make(s => Card(s, font)); yield return .40f; _pump = Dressed(s => { s.Rod(Metal.Iron, default, new(0, .05f, .02f), .008f, 8, .7f); s.Rod(Metal.Wood, new(-.075f, .055f, .02f), new(.075f, .055f, .02f), .015f, 12, .8f); }); yield return .48f; _pedal = Make(s => { s.Slab(Metal.Smooth, default, new(.10f, .16f, .018f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), .006f, .9f, .5f); s.Rod(Metal.Iron, new(0, -.02f, -.01f), new(0, -.16f, -.12f), .012f, 8, .5f); });
+        yield return .56f; _ball = Make(s => { foreach (var (from, metal, tone) in (ReadOnlySpan<(float, Metal, float)>)[(0, Metal.Rubber, 0f), (.5f, Metal.Smooth, .4f)]) s.Sheet(metal, [0, 1], Smith.Steps(from + .25f, from + .75f, 18), (r, a) => new Vector3(MathF.Sin(a * MathF.Tau), MathF.Cos(a * MathF.Tau), 0) * r * .0745f, (r, a) => new(r * .1f, a), _ => Vector3.UnitZ, 0, tone); s.Box(Metal.Chalk, new(-.075f, -.0016f, 0), new(.075f, .0016f, .0015f), .0004f); }); yield return .64f; _bubble = Make(s => s.Lathe(Metal.Iron, default, Vector3.UnitZ, [new(.0075f, 0), new(.006f, .004f), new(0, .006f)], 12, 1));
+        yield return .72f; _charm = Make(s => { s.Pipe(Metal.Leather, [new(-.004f, 0, 0), new(-.0035f, -.09f, .001f), new(0, -.170f, 0), new(.0035f, -.09f, -.001f), new(.004f, 0, 0)], .0014f, 6, .3f, .4f); s.Pipe(Metal.Iron, [.. Enumerable.Range(0, 10).Select(k => new Vector3(.011f * MathF.Sin(k * MathF.Tau / 10), -.181f + .013f * MathF.Cos(k * MathF.Tau / 10), 0))], .0026f, 8, .8f, 0, true); s.Rod(Metal.Iron, new(0, -.193f, 0), new(0, -.246f, 0), .0030f, 10, .8f); s.Box(Metal.Iron, new(0, -.243f, -.0013f), new(.014f, -.231f, .0013f), .0005f, .8f); s.Box(Metal.Iron, new(.004f, -.2385f, -.0020f), new(.0085f, -.2355f, .0020f), .0003f, .2f); s.Lathe(Metal.Iron, new(0, -.193f, 0), -Vector3.UnitY, [new(.003f, 0), new(.0052f, .002f), new(.0052f, .004f), new(.003f, .006f)], 12, .9f); });
+        yield return .80f; // Two seconds of carving, so it is done beside the page where there is a second thread.
+        var walls = Work.Run(() => { var smith = new Smith(); Room(smith, font); return smith; }); while (!walls.Wait(5)) yield return .85f; _room = Split(walls.Result);
     }
 
     // ---- Every tick, only for the picture
@@ -211,6 +214,7 @@ internal sealed class Cockpit
         Whole(_room!, I(Matrix4x4.Identity));
         // Needles tremble with the engines.
         var needles = new List<Instance>(); for (int n = 0; n < Dials.Length; n++) { var d = Dials[n]; float shiver = _thrown[n] + .0022f * p.Give * MathF.Sin(world.Tick * (1.9f + n * .13f)); void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-(turn + shiver) * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(d.Needle(p), d.Size); if (d.Second != null) Hand(d.Second(p), d.Size * .62f); }
+        fly.Mirror.Draw(scene, at, p, sight);
         // A key on a boot lace, for a door in Arkham.
         { var side = Vector3.Normalize(Vector3.Cross(_bob, Vector3.UnitZ)); var front = Vector3.Cross(side, _bob); One(_charm!, I(new Matrix4x4(side.X, side.Y, side.Z, 0, -_bob.X, -_bob.Y, -_bob.Z, 0, front.X, front.Y, front.Z, 0, Charm.X, Charm.Y, Charm.Z, 1))); }
         One(_needle!, [.. needles]); One(_bubble!, I(Matrix4x4.CreateTranslation(-.46f + Math.Clamp(p.Load.X, -.35f, .35f) * -.10f, -.066f, Board + .0112f)));

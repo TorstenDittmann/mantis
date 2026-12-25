@@ -27,6 +27,8 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 slope = vec2(noise2(q + vec2(e, 0.)) + .5 * noise2((q + vec2(e, 0.)) * 2.7 + 4.) + .25 * noise2((q + vec2(e, 0.)) * 6.1) - crease,
                       noise2(q + vec2(0., e)) + .5 * noise2((q + vec2(0., e)) * 2.7 + 4.) + .25 * noise2((q + vec2(0., e)) * 6.1) - crease) / e;
     vec3 color = s.baseColor * (.62 + .6 * a.r) * (.78 + .38 * old);
+    // Sun and salt wind have bleached the side that is outside. A low sun is yellow enough by itself.
+    if (!inside) color = mix(color, dot(color, vec3(.2126, .7152, .0722)) * vec3(.87, .86, .85), .72);
     color = mix(color, color * vec3(.62, .55, .45), (stain * .55 + .25 * smoothstep(.6, 1., old)) * look.z);
     // Widths of cloth are sewn together with two rows of thread, and the seam pulls.
     float across = fract(i.uv.x / .74) * .74 - .37, seam = abs(across), wide = max(fwidth(i.uv.x), 1e-4);
@@ -35,6 +37,15 @@ void surface(inout Surface s, SurfaceInput i) {
     float pull = smoothstep(.09, .012, seam) * (noise2(vec2(i.uv.y * 26., floor(i.uv.x / .74) * 7.)) - .5);
     color *= mix(1., .86, felled) * (1. + .22 * pull);
     color = mix(color, color * .35 + vec3(.05, .042, .03), stitch * .8);
+    // After a storm (snow of more than one on it) the hem has drunk from the drift, and melting snow has run down from the roof in tongues.
+    float wet = 0.;
+    if (look.y > 1.) color = mix(vec3(dot(color, vec3(.3, .5, .2))), color, .62); // A summer of sun and frost has bleached it.
+    if (!inside && look.y > 1.) {
+        float foot = i.position.y - .35 + .55 * (cloud(i.uv * vec2(1.9, .5) + 21.) - .5), run = noise2(vec2(i.uv.x * 5.3, 3.)) * .65 + noise2(vec2(i.uv.x * 17., 8.)) * .35;
+        wet = max(smoothstep(.42, .0, foot), smoothstep(.50, .70, run) * smoothstep(.35 + 1.2 * run, 1.75, i.position.y) * step(n.y, .3) * .8);
+        wet = max(wet, .55 * smoothstep(.56, .74, cloud(i.uv * vec2(.8, .6) + 31.)));
+        color *= mix(vec3(1.), vec3(.50, .47, .44), wet);
+    }
     // Smoke and breath: dark under the ridge, and rime near the ground that glitters.
     float rime = 0.;
     if (inside) {
@@ -74,9 +85,9 @@ void surface(inout Surface s, SurfaceInput i) {
         color *= mix(vec3(1.), vec3(.30, .32, .27), damp);
     }
     s.baseColor = mix(color, vec3(.80, .84, .89), lies);
-    s.roughness = mix(mix(.93, .82, lies), .38, damp);
+    s.roughness = mix(mix(mix(.93, .66, wet), .82, lies), .38, damp);
     s.normal = normalize(mix(normal, n, lies * .5));
-    s.translucency = color * look.x * (1. - .75 * lies) * (.7 + .5 * a.r);
+    s.translucency = color * look.x * (1. - .75 * lies) * (1. - .5 * wet) * (.7 + .5 * a.r);
     s.occlusion *= mix(1., d.w, .6);
     s.metallic = 0.;
     s.alpha = 1.;

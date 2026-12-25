@@ -25,7 +25,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         world.Bring(new Person("lake", world.Level.On(-157, -236), 2)); world.Bring(new Person("moulton", world.Level.On(-156, -243))); world.Bring(new Person("atwood", world.Level.On(-150, -238))); world.Bring(new Person("fowler", world.Level.On(-163, -242.6f), 1)); foreach (var (name, i) in ((string[])["carroll", "orrendorf", "mills"]).Select((n, i) => (n, i))) world.Bring(new Person(name, world.Level.On(-6 + i * 4, -14 - i * 2), i));
         for (int i = 0; i < 6; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(20 + i * 2, 12))); string beat = world.Facts.Contains("cave.found") ? "roof" : world.Facts.Contains("cave.star") ? "ice" : world.Facts.Contains("cave.down") ? "star" : ""; Hollow.Of(world).Ready(world, beat);
     }
-    private static void Below(World w) { w.Hero.Lit = true; w.Blow(w.Air with { Deep = 1, Wind = default, Snow = 0, Drift = 0, Cold = -9 }, 0); }
+    private static void Below(World w) { w.Hero.Lit = true; w.Blow(w.Coming with { Deep = 1, Wind = default, Snow = 0, Drift = 0, Cold = -9 }, 0); }
 
     private static IEnumerable<Func<bool>> Boring(World w)
     {

@@ -24,6 +24,7 @@ public static unsafe partial class Api
         public readonly List<SharedChunk> SharedChunks = [];
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
+        public uint Varyings = 16;
         public long MaxStorageBinding = 128 << 20;
         public bool Bc, Astc;
         // Whether the arguments of an indirect draw may name a first instance.

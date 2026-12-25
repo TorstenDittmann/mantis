@@ -7,9 +7,10 @@ namespace MantisProject;
 /// What came up the ramp, while the plane rolls. It is faster than a plane that is still slow: it draws level at one side of the nose, gathers itself, and throws
 /// itself to where the plane will be. Whoever turns away in that moment sees it lie in the snow beside him. Whoever does not carries a piece of it.
 /// </summary>
-internal sealed class Racer(Shoggoth it)
+/// <param name="tries">How often it throws itself at the plane before it stays behind.</param>
+internal sealed class Racer(Shoggoth it, int tries = 4)
 {
-    // It has four tries. After the last one it stays behind, and nobody has to race it all the way.
+    // After its last try it stays behind, and nobody has to race it all the way.
     private const float Fast = 40, Flies = 1.5f, Wide = 4.8f; private const int Puffs = 84;
     private enum Act { Creeps, Runs, Gathers, Throws, Lies }
     private Act _act; private int _since, _level, _side = -1; private Vector3 _way; private bool _hit; private int _throws; private Vector3 _led;
@@ -27,18 +28,18 @@ internal sealed class Racer(Shoggoth it)
         switch (_act)
         {
             // As long as an engine is dead it takes its time.
-            case Act.Creeps: wish = Exact.Scale(to, 3.4f / MathF.Max(1, far)); if (far < 9) Strike(world, fly, right); else if (pace > 6) Now(Act.Runs); break;
+            case Act.Creeps: wish = Exact.Scale(to, 3.4f / MathF.Max(1, far)); if (far < 9) Strike(world, fly, right); else if (pace > 6 && !(p.Held > 0)) Now(Act.Runs); break;
             case Act.Runs:
                 // Whoever has come to a stand has not got away.
-                if (_throws > 3 && pace < 3) { Now(Act.Creeps); break; }
+                if (_throws >= tries && pace < 3) { Now(Act.Creeps); break; }
                 var beside = p.At + Exact.Scale(nose, 24 + pace * .45f) + Exact.Scale(right, _side * 14) - it.Feet; beside.Y = 0; wish = rolls + Exact.Scale(beside, 1.1f); _level = Exact.Length(beside) < 12 ? _level + 1 : Math.Max(0, _level - 1);
-                if (_throws < 4 && _level > 45 + 40 * _throws && p.Over < 4) { _throws++; _led = rolls; Now(Act.Gathers); world.Say("piping", it.Head, default, 1.4f, it.Id); } break;
+                if (_throws < tries && _level > 45 + 40 * _throws && p.Over < 4) { _throws++; _led = rolls; Now(Act.Gathers); world.Say("piping", it.Head, default, 1.4f, it.Id); } break;
             case Act.Gathers: beside = p.At + Exact.Scale(nose, 26 + pace * .45f) + Exact.Scale(right, _side * 16) - it.Feet; beside.Y = 0; wish = rolls + Exact.Scale(beside, 1.1f);
                 if (_since > 40) { _way = Exact.Scale((p.At + Exact.Scale(_led, Flies) + Exact.Scale(nose, 3) - it.Feet) with { Y = 0 }, 1 / Flies); _hit = false; Now(Act.Throws); world.Say("lash", it.Head, _way, 1, it.Id); } break;
             case Act.Throws: wish = _way; agile = 200; if (!_hit && far < Wide && p.Over < 5.5f) { _hit = true; Strike(world, fly, right); } else if (_since > Flies * 60) Now(Act.Lies); break;
             case Act.Lies: agile = 26; if (_since > 70) { _side = Exact.Dot(it.Feet - p.At, right) < 0 ? -1 : 1; _level = 0; Now(Act.Runs); } break;
         }
-        float most = MathF.Max(1, Exact.Length(wish) / (_throws > 3 && _act == Act.Runs ? 9 : Fast)); wish = Exact.Scale(wish, 1 / most); var off = wish - _speed; float much = Exact.Length(off); _speed = much <= agile * dt ? wish : _speed + Exact.Scale(off, agile * dt / much);
+        float most = MathF.Max(1, Exact.Length(wish) / (_throws >= tries && _act == Act.Runs ? 9 : Fast)); wish = Exact.Scale(wish, 1 / most); var off = wish - _speed; float much = Exact.Length(off); _speed = much <= agile * dt ? wish : _speed + Exact.Scale(off, agile * dt / much);
         float quick = Exact.Length(_speed); if (quick > .2f) { var next = it.Feet + Exact.Scale(_speed, .5f); it.Paces = (quick, quick, quick); it.Chase(next with { Y = p.High(ground, next.X, next.Z) }); } else it.Rest();
         if (_act is Act.Gathers or Act.Throws) it.Act("recoil");
         if (world.Tick % 2 == 0) { _at[_next % Puffs] = (it.Feet, _speed, world.Tick); _next++; }

@@ -24,8 +24,9 @@ internal static class Hours
         [
             new("floes", 0, 22, a => a with { Mist = .50f, Dark = .46f, Lid = .85f, Snow = .06f, Wind = new(1.6f, .8f), Cold = -14 }),
             new("hunt", 0, 4, _ => Crown), new("hunt", 14, 9, a => a with { Mist = .50f, Low = .45f }), new("hunt", 30, 7, a => a with { Mist = .34f, Low = .7f }), new("hunt", 44, 8, a => a with { Mist = .52f, Low = .4f }),
-            new("beach", 0, 14, a => a with { Mist = .12f, Low = .8f, Cloud = .22f, Lid = 1, Snow = 0, Dark = 0, SunHeight = 6.5f, SunWay = 118 }), new("beach", 75, 30, a => a with { Dark = .30f, SunHeight = 5 }),
-            new("barrier", 0, 10, a => a with { SunHeight = 10, SunWay = 128, Mist = 0, Low = 0, Lid = 0, Cloud = .34f, Dark = .30f, Wind = new(4, 5), Gusts = .4f, Drift = .15f, Cold = -18 }),
+            // First the smoke lies down, then the light comes in under the clouds for as long as one needs to look up and see it.
+            new("beach", 0, 5, a => a with { Mist = .16f, Low = .8f, Cloud = .88f, Lid = 1, Snow = 0, Dark = 0, SunHeight = 6.5f, SunWay = 118 }), new("beach", 5.1f, 12, a => a with { Mist = .12f, Cloud = .30f }), new("beach", 75, 30, a => a with { Dark = .30f, SunHeight = 5 }),
+            new("barrier", 0, 10, a => a with { SunHeight = 10, SunWay = 128, Mist = 0, Low = 0, Lid = 0, Cloud = .62f, Dark = .22f, Wind = new(4, 5), Gusts = .4f, Drift = .15f, Cold = -18 }),
             new("camp", 0, 12, a => a with { SunHeight = 5, SunWay = 140, Lid = 0, Cloud = .18f, Dark = 0, Wind = new(9, 6), Gusts = .6f, Drift = .42f, Cold = -24 }),
         ],
         // White noon without a cloud. Then a haze of ice comes from the west, where the dogs do not want to go.

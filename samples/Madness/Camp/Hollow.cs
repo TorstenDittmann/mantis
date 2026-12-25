@@ -69,7 +69,9 @@ internal sealed class Hollow : Place
         var p = world - Foot; var on = new Vector2(p.X, p.Z); float shaft = MathF.Sqrt(p.X * p.X + p.Z * p.Z) - .78f; if (p.Y > 4.5f) return -MathF.Max(shaft - (p.Y > 5 ? .10f * SeededNoise.Fractal(Scale(p, 1.6f), 2, 3) : 0), p.Y - 8.2f);
         float edge = Edge(on); if (edge > 2.5f || p.Y < -1.5f) return MathF.Max(MathF.Min(edge, 9) - 1, p.Y < -1.5f ? -p.Y - .6f : 0);
         float roof = Roof(on), rough = SeededNoise.Fractal(Scale(p, .55f), 3, 91), fine = SeededNoise.Fractal(Scale(p, 2.3f), 2, 17); float low = roof < 1.3f ? .3f : 1; edge -= rough * .85f * low;
-        float floor = p.Y - Bed(on, edge) - fine * .05f * low, top = roof + rough * .35f * low + fine * .07f - p.Y; float open = -Soft(-edge, Soft(floor, top, .5f), .9f * low);
+        float floor = p.Y - Bed(on, edge) - fine * .05f * low, over = roof + rough * .35f * low + fine * .07f;
+        // Nobody may knock his head on the way out, where he runs.
+        if (roof > 1.6f && over < 2.2f) over += (2.2f - over) * Ease((1.5f - Off(on, Out)) / .7f); float top = over - p.Y; float open = -Soft(-edge, Soft(floor, top, .5f), .9f * low);
         open = Soft(open, MathF.Max(shaft, 1 - p.Y), .5f);
         // Pillars are thin in the middle, and spread where they meet the floor and the roof.
         foreach (var pillar in Pillars) { float x = on.X - pillar.At.X, z = on.Y - pillar.At.Y, flat = x * x + z * z; if (flat > 4) continue; float t = (p.Y - roof * .45f) / roof * 2, wide = pillar.Waist * .8f * (1 + .25f * SeededNoise.Fractal(new Vector3(pillar.Seed, p.Y * 2.2f, 0), 2, 7)) + .10f * t * t * t * t; open = -Soft(-open, MathF.Sqrt(flat) - wide - fine * .03f, .38f); }
@@ -98,7 +100,7 @@ internal sealed class Hollow : Place
         {
             n++; var p = new Vector2(x + Hash(n, 1) * .62f, z + Hash(n, 2) * .62f); float edge = Edge(p); if (edge > -.25f || Hash(n, 3) > .22f + .9f * Ease((Wave(p, .33f, 77) - .42f) / .3f) || p.X * p.X + p.Y * p.Y < 1.6f) continue; float way = MathF.Min(Off(p, In), MathF.Min(Off(p, Across), Off(p, Out))); if (Ceiling(p.X, p.Y) is not { } roof) continue;
             bool low = roof < 1.4f; float pick = Hash(n, 4), most = MathF.Min(low ? .12f : way < .7f ? roof - 1.95f : roof * .42f, 1.1f); if (most < .05f) continue; float long_ = most * (.3f + .7f * Hash(n, 5));
-            var kind = pick < .30f ? Drips.Kind.Straw : pick < .62f ? Drips.Kind.Cluster : pick < .90f ? Drips.Kind.Icicle : Drips.Kind.Curtain; if (kind == Drips.Kind.Curtain) long_ = MathF.Max(long_, most * .8f); float wide = kind switch { Drips.Kind.Straw => .8f, Drips.Kind.Curtain => long_ * 1.6f, _ => MathF.Max(long_ * .95f, .16f) };
+            var kind = pick < .30f ? Drips.Kind.Straw : pick < .62f ? Drips.Kind.Cluster : pick < .90f ? Drips.Kind.Icicle : Drips.Kind.Curtain; if (kind == Drips.Kind.Curtain) long_ = MathF.Max(long_, most * .8f); float wide = kind switch { Drips.Kind.Straw => .8f, Drips.Kind.Curtain => long_ * 1.25f, _ => MathF.Max(long_ * .95f, .16f) };
             Drips.Put(kind, At(p.X, roof + .03f, p.Y), Hash(n, 6) * 6.28f, long_, wide, .75f + .35f * Hash(n, 7));
             // Where a drop has fallen on the same place for long enough, a candle stands.
             if (kind == Drips.Kind.Icicle && !low && way > .6f) Drips.Put(Drips.Kind.Candle, At(p.X, Floor(p.X, p.Y) - .05f, p.Y), Hash(n, 8) * 6.28f, .14f + .6f * Hash(n, 9) * Hash(n, 10), .32f + .35f * Hash(n, 11), .8f + .3f * Hash(n, 12));

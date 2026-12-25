@@ -56,6 +56,10 @@ internal sealed class Plane(Airfoil wing, Aloft air)
     public float[] Skis { get; } = [0, 0];
     /// <summary>The ski that has broken off, 0 left or 1 right, or -1. The stump of its leg ploughs through the snow.</summary>
     public int Gone { get; set; } = -1;
+    /// <summary>What the engines give more than they should for a minute or so, with everything that is left in the tanks: 1 is what they were built for.</summary>
+    public float Strong { get; set; } = 1;
+    /// <summary>How firmly something holds its skis to the snow, from 0 to 1. The engines alone do not get it off.</summary>
+    public float Held { get; set; }
     /// <summary>The height of the snow where it is known better than the ground of the level knows it.</summary>
     public Func<float, float, float>? Snow { get; set; }
     public float High(Terrain ground, float x, float z) => Snow?.Invoke(x, z) ?? ground.Height(x, z);
@@ -102,7 +106,7 @@ internal sealed class Plane(Airfoil wing, Aloft air)
         // ---- Forces, in metres per second squared
         var force = Wing.Pull(Velocity, Wind, Turn, Thick, out float angle, ice: Ice); Angle = angle; float edge = Airfoil.Stall * (1 - .3f * Ice); Stalled = Speed > 6 && angle > edge && !Grounded; float shudder = Grounded ? 0 : Math.Clamp((angle - edge * .72f) / (edge * .3f), 0, 1); Shudder += (shudder - Shudder) * .15f;
         // Full power climbs well at the height of the camp and only just holds the plane at its ceiling.
-        float rest = Math.Clamp((Ceiling - Air.Above(At.Y)) / 4200, -.5f, 1.1f), full = G * (1 / Wing.Glide + .17f * rest); force += Exact.Scale(ahead, full * Give * MathF.Min(1.9f, 1.95f - .95f * Speed / Wing.Cruise));
+        float rest = Math.Clamp((Ceiling - Air.Above(At.Y)) / 4200, -.5f, 1.1f), full = G * (1 / Wing.Glide + .17f * rest); force += Exact.Scale(ahead, full * Strong * Give * MathF.Min(1.9f, 1.95f - .95f * Speed / Wing.Cruise));
         // Idle propellers are three brakes.
         if (Throttle < .1f) force -= Exact.Scale(ahead, G * .085f * MathF.Min(1.5f, press));
 
@@ -135,6 +139,8 @@ internal sealed class Plane(Airfoil wing, Aloft air)
                 float along = Exact.Dot(moves, ahead), side = Exact.Dot(moves, right), rub = (i == Gone ? .75f : (Throttle < .08f ? .24f : .07f) * (i < 2 ? 1 + 1.2f * Skis[i] : 1)) * press1; var push = Exact.Scale(normal, press1) + Exact.Scale(ahead, -Math.Clamp(along * 3, -rub, rub)) + Exact.Scale(right, -Math.Clamp(side * 3, -.7f * press1, .7f * press1));
                 force += push; var lever = Exact.Rotate(Cross(arm, push), Exact.Back(Turn)); spin += new Vector3(lever.X / 19, lever.Y / 30, lever.Z / 22) * dt;
             }
+            // What clings to the legs lets it creep, not roll.
+            if (Held > 0 && Grounded) { var flat = Velocity with { Y = 0 }; float pace = Exact.Length(flat); force -= Exact.Scale(flat, (1.2f + 5 * Held) * MathF.Min(1, pace / .4f)); }
             // On one ski the belly ploughs through the snow, and a wing that hangs does not carry.
             if (Gone >= 0 && Over < 5) force -= new Vector3(Velocity.X * .36f, MathF.Max(0, Velocity.Y) * 2 + 4, Velocity.Z * .36f);
             if (Grounded) { spin = new(spin.X * .97f, spin.Y * .97f, spin.Z * .95f); spin.Y -= Bank * Math.Clamp(Exact.Length(Velocity) / 12, 0, 1) * 1.1f * dt + Bank * Give * .35f * dt; }
