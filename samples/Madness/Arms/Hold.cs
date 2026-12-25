@@ -43,6 +43,8 @@ internal sealed class Hold
     // Where each weapon is held at the hip and along its sights, and while it is loaded.
     // The axe before a blow: high on the right, low on the left, and with both hands over the head.
     private static readonly Pose High = P(.34f, .02f, -.32f, 58, 22, -26), Low = P(-.16f, -.22f, -.34f, 44, -40, 52), Over = P(.06f, .21f, -.40f, 74, 0, -5);
+    // A stick of dynamite while its fuse is lit, and held up beside the eyes while it burns.
+    private static readonly Pose Lights = P(.13f, -.29f, -.47f, -6, -10, 24), Burns = P(.215f, -.165f, -.45f, 6, -8, 13);
     private static readonly Pose Below = P(.05f, -.42f, .10f, -45, 10, 10);
     private static (Pose Hip, Pose Sights, Pose Load) Places(Weapon weapon) => weapon.Id switch
     {
@@ -52,6 +54,8 @@ internal sealed class Hold
         "lamp" => (P(.24f, -.10f, -.56f, 4, -6, 0), P(.24f, -.10f, -.56f, 4, -6, 0), default),
         "axe" => (P(.24f, -.30f, -.42f, 28, -8, 12), P(.10f, -.12f, -.40f, 12, 62, 58), default),
         "disturber" => (P(0, -.22f, -.48f), P(0, -.16f, -.42f), P(0, -.25f, -.44f, 20)),
+        // Dynamite leans to the middle, so that one sees how much of the fuse is left.
+        "dynamite" => (P(.215f, -.235f, -.47f, -4, -8, 16), P(.215f, -.235f, -.47f, -4, -8, 16), default),
         _ => (P(.20f, -.19f, -.42f, 8, -6, 0), P(.20f, -.19f, -.42f, 8, -6, 0), P(.12f, -.30f, -.30f)),
     };
 
@@ -88,6 +92,9 @@ internal sealed class Hold
                 float pull = _arms.Sticks > 0 ? MathF.Sin(_arms.Sticks * 1.9f) : 0; if (_arms.Bit) ends = meets + P(.02f, .03f, .10f, 14, 0, 0); if (pull != 0) meets += P(0, 0, .004f * pull, 1.4f * pull, 0, 1.8f * pull);
                 return Along([new(0, from), new(hit * .45f, from + P(0, .02f, .03f, 8)), new(hit, meets), new(hit + .20f, ends), new(1, hip)], t);
             case Act.Guard: return Pose.Mix(hip, sights, Smooth(0, 8, age));
+            case Act.Light when weapon.Id == "dynamite": return Pose.Mix(rest, Lights, Smooth(0, .4f, t));
+            case Act.Lit when weapon.Id == "dynamite": return Pose.Mix(Lights, Burns, Smooth(0, 14, age)) + P(.003f * MathF.Sin(age * .9f), .002f * MathF.Sin(age * 1.3f), 0);
+            case Act.Throw when weapon.Id == "dynamite": return Along([new(0, Burns), new(.16f, P(.10f, .02f, -.62f, -50, 0, 0)), new(1, Below)], t);
             case Act.Light: return rest + P(-.10f * Bump(0, .5f, 1.4f, t), .03f * Bump(0, .5f, 1.4f, t), .06f * Bump(0, .5f, 1.4f, t), 0, 18 * Bump(0, .5f, 1.4f, t), 0);
             case Act.Lit when weapon.Id == "lamp": return Pose.Mix(rest, P(.30f, .05f, -.58f, 12, -8, -8), Smooth(0, 16, age));
             case Act.Lit: return Pose.Mix(rest, P(.28f, .02f, -.26f, 46, -10, -14), Smooth(0, 16, age));
@@ -144,6 +151,11 @@ internal sealed class Hold
             case "dynamite": case "bottle": case "lamp":
             {
                 var right = On(w, default, new(.9f, 0, .3f), new(-.35f, 0, -1), weapon.Id == "bottle" ? "bottle" : weapon.Id == "lamp" ? "shaft" : "stick", _arms.Act == Act.Throw ? 1 - Smooth(.5f, 1, t) : 1); if (_arms.Act != Act.Light || weapon.Id == "lamp") return (free, right);
+                if (weapon.Id == "dynamite")
+                {
+                    // Two fingers bring the match from below, and are gone as soon as it hisses.
+                    var end = Vector3.Transform(Charge.Tip(1), Matrix4x4.CreateTranslation(Charge.InHand) * w); var fingers = Vector3.Normalize(new Vector3(.55f, .62f, -.56f)); var match = On(Matrix4x4.Identity, end - fingers * .150f, new(-.75f, .60f, .28f), fingers, "pinch", 1); return (Mix(Pocket, match, Smooth(.05f, .55f, t) * (1 - Smooth(.86f, 1, t) * .5f)), right);
+                }
                 var tip = On(w, new(-.02f, .16f, 0), new(-.8f, .3f, .3f), new(.6f, .1f, -1), "pinch", 1); return (Mix(Pocket, tip, Smooth(.05f, .55f, t)), right);
             }
         }
