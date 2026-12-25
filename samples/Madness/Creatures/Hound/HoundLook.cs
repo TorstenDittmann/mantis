@@ -11,9 +11,16 @@ internal static class HoundLook
     private static ShaderMaterial Skin => field ??= Stock.Core.Surface("creatures_hound").CreateMaterial(new PbrMaterial(Vector4.One, 0, .7f), new MaterialState { Blend = MaterialBlend.Opaque });
     private static ShaderMaterial Fur => field ??= Stock.Core.Surface("creatures_houndfur").CreateMaterial(new PbrMaterial(Vector4.One, 0, .46f) { Hair = new HairShading(Depth: .018f, Backlight: .8f) }, new MaterialState { Blend = MaterialBlend.Opaque });
     private static SkinnedModel? _near, _middle, _far;
-    public static SkinnedModel Near => _near ??= HoundBody.Build(Skin, Fur, .008f, 30000, .0034f);
-    public static SkinnedModel Middle => _middle ??= HoundBody.Build(Skin, Fur, .015f, 4200, .0098f);
-    public static SkinnedModel Far => _far ??= HoundBody.Build(Skin, Fur, .022f, 1200, .018f);
+    /// <summary>Builds all three behind the page, a little at a time.</summary>
+    public static IEnumerable<bool> Load()
+    {
+        if (_far == null) foreach (var step in HoundBody.Build(Skin, Fur, .022f, 1200, .018f)) { _far = step ?? _far; yield return true; }
+        if (_middle == null) foreach (var step in HoundBody.Build(Skin, Fur, .015f, 4200, .0098f)) { _middle = step ?? _middle; yield return true; }
+        if (_near == null) foreach (var step in HoundBody.Build(Skin, Fur, .008f, 30000, .0034f)) { _near = step ?? _near; yield return true; }
+    }
+    public static SkinnedModel Near => _near ??= Sip.Whole(HoundBody.Build(Skin, Fur, .008f, 30000, .0034f));
+    public static SkinnedModel Middle => _middle ??= Sip.Whole(HoundBody.Build(Skin, Fur, .015f, 4200, .0098f));
+    public static SkinnedModel Far => _far ??= Sip.Whole(HoundBody.Build(Skin, Fur, .022f, 1200, .018f));
 
     [ModuleInitializer]
     internal static void Turntable()

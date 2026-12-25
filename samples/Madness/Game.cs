@@ -75,12 +75,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Burning _burning = new();
     private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
     // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
-    private Level? _built; private IEnumerator<float>? _work; private bool _builds;
+    private Place[]? _built; private IEnumerator<float>? _work; private bool _builds;
 
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
-        if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
+        if (_built != _world.Level.Places) { _built = _world.Level.Places; _work = _built.SelectMany(p => p.Load(_world)).GetEnumerator(); }
         if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
@@ -90,6 +90,25 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override bool Waiting => _waiting;
     public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
+    /// <summary>What the chapter behind the title will show, beat by beat, so that the hosts build its shaders behind their curtain.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
+        try
+        {
+            foreach (var beat in _journey.Rehearse())
+                for (int look = 0; look < 3; look++)
+                {
+                    for (int tick = 0; tick < 45; tick++) StepCommand(_journey.Guide()); var scene = Draw(is3D, aspect, 0, 1);
+                    // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
+                    if (scene.Atmosphere is { Clouds: null } air && _world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
+                    if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, _world.Hero.Feet, (float)TickAt(1) / 60); }
+                    yield return scene;
+                }
+        }
+        finally { Reset(); }
+    }
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Showing is { } thing) return Show.Draw(thing, (float)TickAt(blend), aspect);
@@ -98,7 +117,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         {
             // The last page, and what becomes of the book.
             float gone = _journey.Gone(blend), shut = gone - Journey.Shuts; var (last, _) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).End(_table, aspect, (float)TickAt(blend) / 60, last, gone, shut, _album);
-            (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - 5) / 1.2f, 0, 1))); return _table;
+            (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - Desk.LampOut - 1.2f) / 1.6f, 0, 1))); return _table;
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
         _waiting = _journey.Phase is Phase.Play or Phase.Fallen && (blend < 1 || OperatingSystem.IsBrowser()) && !Furnish(false, 60);
