@@ -68,11 +68,13 @@ internal sealed class PondPicture
         if (went > .10f) { _drift.Throw(top + ahead * .2f, pace * 14, 9, .22f, 2.6f); Splash(top, .42f, .10f); _strode = 0; }
         else if (_strode > .55f) { _strode = 0; _foot ^= 1; var foot = top + side * (_foot == 0 ? 1 : -1) + ahead * .25f; Splash(foot, .26f, .20f); _drift.Throw(foot, pace * 22, 10, .10f, 1.7f); }
     }
-    private int _still;
+    private int _still; private (KappaMood Mood, int Ticks) _last;
     /// <summary>The kappa comes down out of its leap, or up out of the water.</summary>
     private void Fall(Kappa k)
     {
-        bool leaps = k.Mood == KappaMood.Leap; int at = leaps && k.Ticks == 53 ? 2 : leaps && k.Ticks == 25 || k.Mood is KappaMood.Reach or KappaMood.Swipe && k.Ticks == 2 ? 1 : 0; if (at == 0 || !Under(k.Feet, .06f)) return;
+        // A slow screen shows one tick in two or three, so what counts is that a moment has passed since the last look.
+        var (mood, ticks) = _last; _last = (k.Mood, k.Ticks); if (mood != k.Mood) ticks = 0; bool Now(int tick) => ticks < tick && k.Ticks >= tick && k.Ticks < tick + 6; bool leaps = k.Mood == KappaMood.Leap;
+        int at = leaps && Now(53) ? 2 : leaps && Now(25) || k.Mood is KappaMood.Reach or KappaMood.Swipe && Now(2) ? 1 : 0; if (at == 0 || !Under(k.Feet, .06f)) return;
         var top = k.Feet with { Y = _water.Level }; Splash(top, .35f + .25f * at, .15f * at); _drift.Throw(top, k.Ahead * .5f * at, 38 * at, .20f * at, 1.8f + .9f * at);
     }
 

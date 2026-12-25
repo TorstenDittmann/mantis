@@ -16,24 +16,26 @@ internal sealed class PondDrift
     /// <summary>Water jumps up around a point. It goes the way of what hit it.</summary>
     public void Throw(Vector3 at, Vector3 pace, int count, float wide, float high)
     {
-        for (int i = 0; i < count && _drops.Count < 260; i++)
+        for (int i = 0; i < count * 3 && _drops.Count < 480; i++)
         {
             float a = Any() * Tau, up = high * (.35f + .65f * Any()); var out_ = new Vector3(Sin(a), 0, Cos(a)); var from = at + out_ * wide * (.5f + .5f * Any());
-            _drops.Add(new() { At = from, Was = from, Go = out_ * (.35f + 1.1f * Any()) * Sqrt(high) * .55f + pace * (.4f + .6f * Any()) + new Vector3(0, up, 0), Size = .0025f + .0095f * Any() * Any() });
+            _drops.Add(new() { At = from, Was = from, Go = out_ * (.35f + 1.1f * Any()) * Sqrt(high) * .55f + pace * (.4f + .6f * Any()) + new Vector3(0, up, 0), Size = .0022f + .010f * Pow(Any(), 4) });
         }
     }
     /// <returns>Where drops fall back into the water, for small rings.</returns>
     public void Step(float level, Action<Vector3> falls)
     {
-        foreach (var d in _drops) { d.Was = d.At; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; if (d.At.Y < level && d.Size > .007f) falls(d.At); }
+        foreach (var d in _drops) { d.Was = d.At; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; if (d.At.Y < level && d.Size > .008f) falls(d.At); }
         _drops.RemoveAll(d => d.At.Y < level - .02f);
     }
     public void Draw(Canvas canvas)
     {
         if (_drops.Count == 0) return; float blend = canvas.Blend;
         // A drop is drawn along its way, as the eye sees it.
-        canvas.Scene.Batches.Add(new(KappaLook.Bead, [.. _drops.Select(d => { var up = d.Go.LengthSquared() > .01f ? Vector3.Normalize(d.Go) : Vector3.UnitY; var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.X) > .8f ? Vector3.UnitZ : Vector3.UnitX)); var z = Vector3.Cross(x, up); float s = d.Size, l = s * (1 + .45f * d.Go.Length()); var p = Vector3.Lerp(d.Was, d.At, blend); return new Instance(new Matrix4x4(x.X * s, x.Y * s, x.Z * s, 0, up.X * l, up.Y * l, up.Z * l, 0, z.X * s, z.Y * s, z.Z * s, 0, p.X, p.Y, p.Z, 1), Vector4.Zero); })]));
+        canvas.Scene.Batches.Add(new(Bead, [.. _drops.Select(d => { var up = d.Go.LengthSquared() > .01f ? Vector3.Normalize(d.Go) : Vector3.UnitY; var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.X) > .8f ? Vector3.UnitZ : Vector3.UnitX)); var z = Vector3.Cross(x, up); float s = d.Size, l = s * (1.1f + .75f * d.Go.Length()); var p = Vector3.Lerp(d.Was, d.At, blend); return new Instance(new Matrix4x4(x.X * s, x.Y * s, x.Z * s, 0, up.X * l, up.Y * l, up.Z * l, 0, z.X * s, z.Y * s, z.Z * s, 0, p.X, p.Y, p.Z, 1), Vector4.One); })]));
     }
+    // White as torn water is, and thin: a lantern behind it shines through.
+    private static Mesh Bead => field ??= new(KappaLook.Bead.Vertices, KappaLook.Bead.Indices) { Material = new PbrMaterial(new(.34f, .38f, .37f, 1), 0, .10f) { Translucency = new(.5f) } };
 
     // ---- What lay in the yard
 
