@@ -14,6 +14,7 @@ internal static class Campfire
     private static readonly Mesh Bed = Ashes();
     /// <summary>What lies over the mouth of the hole behind the den: three blocks that slid down and wedged.</summary>
     private static readonly (Mesh Shape, Vector3 At, float Turn, float Lean)[] Roof = [(Thrown.Rock(11, 0, new(4.6f, 1.25f, 2.7f)), new(-.6f, 5.0f, -.2f), .10f, .07f), (Thrown.Rock(12, 0, new(2.7f, 1.5f, 2.2f)), new(3.1f, 5.7f, -.6f), -.4f, -.16f), (Thrown.Rock(14, 0, new(2.2f, 1.0f, 1.8f)), new(-2.8f, 6.3f, -1.0f), .7f, .12f)];
+    private static readonly Mesh[] Shades = [Thrown.Rock(11, 0, new(4.6f, 1.25f, 2.7f), true), Thrown.Rock(12, 0, new(2.7f, 1.5f, 2.2f), true), Thrown.Rock(14, 0, new(2.2f, 1.0f, 1.8f), true)], Stones = [.. Enumerable.Range(0, 3).Select(i => Thrown.Rock(i, 0, null, true))];
     private static ParticleEmitter[]? _fire;
 
     private static Mesh Log(int i)
@@ -37,14 +38,14 @@ internal static class Campfire
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var hole = Ground.On(Valley.Cave); if (Vector3.Distance(canvas.Eye, hole) < 160) foreach (var r in Roof) canvas.Scene.Batches.Add(new(r.Shape, [new(Matrix4x4.CreateRotationZ(r.Lean) * Matrix4x4.CreateRotationY(r.Turn) * Matrix4x4.CreateTranslation(hole + r.At), Vector4.One)]));
+        var hole = Ground.On(Valley.Cave); if (Vector3.Distance(canvas.Eye, hole) < 160) for (int i = 0; i < Roof.Length; i++) { var r = Roof[i]; Instance[] lies = [new(Matrix4x4.CreateRotationZ(r.Lean) * Matrix4x4.CreateRotationY(r.Turn) * Matrix4x4.CreateTranslation(hole + r.At), Vector4.One)]; canvas.Scene.Batches.Add(new(r.Shape, lies) { Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(Shades[i], lies) { Passes = RenderPass.Shadow }); }
         Litter.Older(canvas);
         var at = Ground.On(ProjectGame.Embers, .02f); if (Vector3.Distance(canvas.Eye, at) > 90) return; bool kicked = game.Ape.Dark || game.Ape.Turned;
         canvas.Scene.Batches.Add(new(Bed, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]));
         for (int i = 0; i < 9; i++)
         {
             float D(int n) => SeededNoise.At(i, 60 + n) - .5f; float a = i * Tau / 9 + .25f * D(1), r = .64f + .08f * D(2), size = .125f + .06f * D(3); if (kicked && i is 2 or 3) r += .35f + .3f * D(4);
-            var p = Ground.On(at + new Vector3(Cos(a) * r, 0, Sin(a) * r), size * .42f); float soot = .36f + .2f * D(5); canvas.Scene.Batches.Add(new(Thrown.Rocks[i % 3], [new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(i * 2.1f, .5f * D(6), .5f * D(7)) * Matrix4x4.CreateTranslation(p), new(soot, soot, soot, 1))]));
+            var p = Ground.On(at + new Vector3(Cos(a) * r, 0, Sin(a) * r), size * .42f); float soot = .36f + .2f * D(5); Instance[] one = [new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(i * 2.1f, .5f * D(6), .5f * D(7)) * Matrix4x4.CreateTranslation(p), new(soot, soot, soot, 1))]; canvas.Scene.Batches.Add(new(Thrown.Rocks[i % 3], one) { Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(Stones[i % 3], one) { Passes = RenderPass.Shadow });
         }
         for (int i = 0; i < 5; i++)
         {
@@ -55,6 +56,6 @@ internal static class Campfire
             canvas.Scene.Batches.Add(new(Logs[i], [new(place, Vector4.One)]));
         }
         if (!game.Fire) return;
-        foreach (var one in _fire ??= [new(EffectLibrary.Flames(.52f), 13, at + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Embers(.34f), 7, at + new Vector3(0, .16f, 0), 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
+        foreach (var burns in _fire ??= [new(EffectLibrary.Flames(.52f), 13, at + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Embers(.34f), 7, at + new Vector3(0, .16f, 0), 0)]) { burns.Advance(canvas.Time); burns.Draw(canvas.Scene); }
     }
 }

@@ -154,21 +154,23 @@ if (args is ["hour", ..])
 }
 if (args is ["novice", ..])
 {
-    // rounds.cs -- novice [runs] [0: told]: the first two fights, by somebody who has never held a sword in a game. It can walk, look and press the button that cuts. What else there is it knows only
+    // rounds.cs -- novice [runs] [den]: the first two fights, and with den also the last one, by somebody who has never held a sword in a game. It can walk, look and press the button that cuts. What else there is it knows only
     // from a line that stood there long enough to be read, and it answers what it sees too early or too late, less so each time. It forgets what it has read, and hacks on, or stands there. All of these shares are guesses: compare two versions of the game with it, do not believe a single number. Hands from .2 (a parent) to .8 (somebody who plays much).
+    bool lair = args.Contains("den"); var den = new System.Collections.Concurrent.ConcurrentBag<(float Hands, int Falls, float Light, float Dark, float Last, bool Fire, bool Done)>(); var by = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
     int runs = args.Length > 1 ? int.Parse(args[1]) : 40; var lines = new string[runs]; var sums = new System.Collections.Concurrent.ConcurrentBag<(float Hands, int Falls, int Unread, int Parries, float First, float Seconds, bool Learned, bool Done)>();
     Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
     {
         float hands = .2f + .2f * (k % 4); var dice = new Mantis.Core.SeededRandom(k * 13 + 5, 7); var w = new ProjectGame(); w.Reset(); var pilot = new Pilot(w, k + 1, .5f, Verdict.Killed); var read = new HashSet<string>(); var tried = new Dictionary<string, int>();
-        string line = ""; int shown = 0, unread = 0, parries = 0, falls = 0, wait = 0, fought = 0, wasParry = 999; float first = -1, off = 0; var told = new List<string>(); Blow? blow = null; int press = 0, last = 0; float panic = 0; bool done = false; string hurt = "";
+        string line = ""; int shown = 0, unread = 0, parries = 0, falls = 0, wait = 0, fought = 0, wasParry = 999; float first = -1, off = 0; var told = new List<string>(); Blow? blow = null; int press = 0, last = 0; float panic = 0; bool done = false; string hurt = ""; int dens = 0, lit = 0, above = 0, below = 0, idle = 0; bool kindled = false, flying = false;
         while (w.Tick < 60 * 60 * 14 && !done)
         {
-            var h = w.Hunter; var ape = w.Ape; bool fight = w.Chapter is Chapter.Clearing or Chapter.Ambush && ape.Mood is not Mood.Flee;
-            if (!fight) { w.StepCommand(pilot.Think()); if (w.Chapter == Chapter.Den) done = true; continue; }
+            var h = w.Hunter; var ape = w.Ape; bool inside = w.Chapter == Chapter.Den, fight = (w.Chapter is Chapter.Clearing or Chapter.Ambush || lair && inside) && ape.Mood is not (Mood.Flee or Mood.Rest);
+            if (inside && fight) { if (dens == 0) dens = falls; if (!ape.Dark) lit++; else if (ape.Lift > 1) above++; else below++; kindled |= ape.Dark && w.Fire; if (falls - dens > 7) break; }
+            if (!fight) { w.StepCommand(pilot.Think()); if (lair ? w.Chapter > Chapter.Den : inside) done = true; continue; }
             fought++;
             // In the heat of it some lines are never noticed. Reading: half a second to notice a line in the middle of a fight, then six ticks a syllable of thought, which is quick.
             if (w.Line != line) { (line, shown) = (w.Line, 0); if (dice.Value() > (h.Act == Act.Down ? .9f : .35f + .5f * hands)) shown = -9999; } if (w.LineTicks > 0 && w.VoiceTicks <= 0 && h.Act != Act.Thrown) shown++;
-            if (shown == 30 + line.Split(' ').Length * 9 - (int)(hands * 20)) foreach (var (key, word) in new[] { ("guard", "[guard]"), ("step", "[step]"), ("thrust", "[thrust]"), ("dog", "[dog]") }) if (line.Contains(word) && read.Add(key)) told.Add($"reads {key} {fought / 60f:F0}s");
+            if (shown == 30 + line.Split(' ').Length * 9 - (int)(hands * 20)) foreach (var (key, word) in new[] { ("guard", "[guard]"), ("step", "[step]"), ("thrust", "[thrust]"), ("dog", "[dog]"), ("blow", "blow on"), ("glow", "still glows"), ("stone", "stone goes back") }) if (line.Contains(word) && read.Add(key)) told.Add($"reads {key} {fought / 60f:F0}s");
             PlayerCommand c = default; var to = ape.Heart - h.Eyes; float far = Exact.Far(ape.Feet, h.Feet);
             double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)), dx = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .10, -.07, .07), dy = Math.Clamp((pitch - h.Pitch) * .10, -.05, .05);
             if (h.Act is not Act.Down)
@@ -184,19 +186,82 @@ if (args is ["novice", ..])
                     else if (press == 0) c = panic < .30f && at < 20 ? new(MoveY: -1) : default;
                 }
                 else { blow = null; last = 0; }
-                if (c.Held == 0 && c.MoveY == 0) { bool swing = far < 2.5f && wait == 0 && (ape.Mood != Mood.Attack || press == 0 && panic > .55f); if (swing) { wait = 24 + (int)(dice.Value() * (50 - 30 * hands)); c = new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire); } else c = new(MoveY: far > 2.2f && ape.Mood != Mood.Attack ? 1 : 0); }
+                // A stone out of the tree: each one is a try, answered with the blade once that has been read, with a step aside by whoever was hit twice, and else not at all.
+                if (inside && ape.Lift > 1 && ape.Stones.Where(x => !x.Returned).Select(x => (x.At, Speed: (x.At - x.Before).Length())).OrderBy(x => (x.At - h.Eyes).Length()).FirstOrDefault() is { Speed: > .01f } stone)
+                {
+                    if (!flying) { flying = true; int n = tried["stone"] = tried.GetValueOrDefault("stone") + 1; press = (read.Contains("stone") || n > 2) && dice.Value() < .45f + .4f * hands + .04f * Math.Min(n, 10) ? 1 : 0; off = (dice.Value() + dice.Value() - 1) * (26 - 20 * hands) * MathF.Pow(.93f, n); }
+                    float lands = (stone.At - h.Eyes).Length() / stone.Speed; if (press > 0 && lands <= 6 + off) { c = read.Contains("stone") ? new(Held: PlayerButtons.Aim) : new(MoveX: 1, Held: PlayerButtons.Jump, Pressed: press == 1 ? PlayerButtons.Jump : 0); press = 2; }
+                }
+                else flying = false;
+                // It is in the trees and it is dark. One looks about, walks up and down, and in the end goes to what glows. Only who has read that one can blow on it, does.
+                if (inside && ape.Lift > 1 && c.Held == 0 && c.MoveX == 0)
+                {
+                    idle++; if (ape.Dark && !w.Fire && idle > (read.Contains("glow") ? 60 : 420 + 900 * dice.Value()))
+                    {
+                        idle = Math.Max(idle, 2000); var e = ProjectGame.Embers - h.Feet; double turn = Math.IEEERemainder(Math.Atan2(-e.X, -e.Z) - h.Yaw, Math.Tau); dx = -Math.Clamp(turn * .10, -.07, .07); dy = 0; float near = Exact.Far(ProjectGame.Embers, h.Feet);
+                        c = near > 1.6f ? new(MoveY: Math.Abs(turn) < .5 ? 1 : 0) : read.Contains("blow") ? new(Held: PlayerButtons.Interact) : default;
+                    }
+                }
+                else if (!inside || ape.Lift <= 1) { if (idle >= 2000) idle = 0; if (c.Held == 0 && c.MoveY == 0) { bool swing = far < 2.5f && wait == 0 && (ape.Mood != Mood.Attack || press == 0 && panic > .55f); if (swing) { wait = 24 + (int)(dice.Value() * (50 - 30 * hands)); c = new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire); } else c = new(MoveY: far > 2.2f && ape.Mood != Mood.Attack ? 1 : 0); } }
                 if (h.Act == Act.Held && w.Tick % 20 == 0) c = new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire);
             }
             float health = h.Health; w.StepCommand(c with { LookX = dx, LookY = dy }); h = w.Hunter;
             if (h.SinceParry == 0 && wasParry != 0) { parries++; if (first < 0) { first = fought / 60f; told.Add($"turns one away {first:F0}s"); } } wasParry = h.SinceParry;
             if (h.Health < health - 1) { hurt = ape.Blow?.Name ?? (h.Act == Act.Held ? "grab" : ape.Mood.ToString()); told.Add($"{hurt} {health - h.Health:F0}"); }
-            if (w.Falls > falls) { falls = w.Falls; string need = hurt == "grab" ? "thrust" : hurt is "slam" or "leap" ? "step" : "guard"; bool why = read.Contains(need); if (!why) unread++; told.Add($"FALLS by {hurt}{(why ? "" : ", never told")} {fought / 60f:F0}s"); if (falls > 7) done = true; }
+            if (w.Falls > falls) { falls = w.Falls; if (inside) { idle = 0; by.AddOrUpdate(hurt + (ape.Dark ? " in the dark" : ""), 1, (_, m) => m + 1); } string need = hurt == "grab" ? "thrust" : hurt is "slam" or "leap" ? "step" : "guard"; bool why = read.Contains(need); if (!why) unread++; told.Add($"FALLS by {hurt}{(why ? "" : ", never told")} {fought / 60f:F0}s"); if (falls > 7) done = true; }
         }
-        bool through = w.Chapter == Chapter.Den; sums.Add((hands, falls, unread, parries, first, fought / 60f, first >= 0, through)); lines[k] = $"{k,3} hands {hands:F1} falls {falls} parries {parries,2} {(through ? "" : "GIVES UP ")}| {string.Join(", ", told)}";
+        if (lair) den.Add((hands, falls - dens, lit / 60f, above / 60f, below / 60f, kindled, done)); bool through = done; sums.Add((hands, falls, unread, parries, first, fought / 60f, first >= 0, through)); lines[k] = $"{k,3} hands {hands:F1} falls {falls} parries {parries,2} {(through ? "" : "GIVES UP ")}| {string.Join(", ", told)}";
     });
     if (runs <= 16) foreach (string l in lines) Console.WriteLine(l);
+    foreach (var g in den.GroupBy(x => x.Hands).OrderBy(g => g.Key)) Console.WriteLine($"den, hands {g.Key:F1}: falls {g.Average(x => x.Falls):F2}, by firelight {g.Average(x => x.Light):F0} s, it sits in the trees {g.Average(x => x.Dark):F0} s, dark and below {g.Average(x => x.Last):F0} s, lit the fire {g.Count(x => x.Fire)}, through {g.Count(x => x.Done)} of {g.Count()}");
+    if (lair) Console.WriteLine("den, falls by: " + string.Join(", ", by.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
     foreach (var g in sums.GroupBy(x => x.Hands).OrderBy(g => g.Key)) Console.WriteLine($"hands {g.Key:F1}: {g.Count()} players, falls {g.Average(x => x.Falls):F2}, of these without ever having read the answer {g.Average(x => x.Unread):F2}, turned away {g.Average(x => x.Parries):F1}, first after {(g.Any(x => x.Learned) ? g.Where(x => x.Learned).Average(x => x.First) : -1):F0} s of fight, never {g.Count(x => !x.Learned)}, both fights {g.Average(x => x.Seconds):F0} s, gives up {g.Count(x => !x.Done)}");
     return 0;
+}
+if (args is ["novice-pond", ..])
+{
+    // rounds.cs -- novice-pond [runs]: the same person at the pond. From the ape it knows that one turns blows away and steps aside, and answers as well as in the second fight.
+    // Of the kappa it knows nothing but what it has read: not that water makes it strong, not that the bow empties it, not where the ground is dry. Guesses again: compare, do not believe.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 40; var lines = new string[runs]; var sums = new System.Collections.Concurrent.ConcurrentBag<(float Hands, int Falls, float Seconds, int Spilled, float Breathless, bool Done, float First)>(); var by = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        float hands = .2f + .2f * (k % 4); var dice = new Mantis.Core.SeededRandom(k * 17 + 3, 7); var w = new ProjectGame { Staged = "hunt:mill:fight@20.6" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        string line = "", hurt = ""; int shown = 0, falls = 0, wait = 0, fought = 0, n = 6, spilled = 0, breathless = 0, press = 0, half = -1; float off = 0, panic = 0; bool dry = false, rests = false, done = false; var knows = new HashSet<string>(); var felt = new Dictionary<string, int>(); var last = MantisProject.Yokai.KappaMood.Gone; var told = new List<string>(); MantisProject.Yokai.Kappa? was = null;
+        while (w.Tick < 60 * 60 * 12 && !done && falls < 8)
+        {
+            var h = w.Hunter; var kappa = w.Foes.OfType<MantisProject.Yokai.Kappa>().FirstOrDefault(); if (kappa == null) { w.StepCommand(default); continue; }
+            if (kappa != was) { was = kappa; last = MantisProject.Yokai.KappaMood.Gone; } if (kappa.Mood is MantisProject.Yokai.KappaMood.Kneel or MantisProject.Yokai.KappaMood.Dead or MantisProject.Yokai.KappaMood.Gone) { done = true; break; }
+            fought++; if (kappa.Second && half < 0) { half = fought; told.Add($"flood {fought / 60}s"); }
+            if (w.Line != line) { (line, shown) = (w.Line, 0); if (dice.Value() > (h.Act == Act.Down ? .9f : .35f + .5f * hands)) shown = -9999; } if (w.LineTicks > 0 && w.VoiceTicks <= 0 && h.Act != Act.Thrown) shown++;
+            if (shown == 30 + line.Split(' ').Length * 9 - (int)(hands * 20)) { told.Add($"reads '{line}' {fought / 60}s"); if (line.Contains("dry ground")) dry = true; foreach (var (key, word) in new[] { ("Push", "stamp"), ("Swipe", "spills"), ("Reach", "shrinks"), ("Leap", "comes down"), ("Drag", "Stab") }) if (line.Contains(word)) knows.Add(key); }
+            PlayerCommand c = default; float far = Exact.Far(kappa.Feet, h.Feet); var look = kappa.Heart; int t = kappa.Ticks;
+            if (h.Winded) breathless++;
+            if (h.Act != Act.Down)
+            {
+                if (wait > 0) wait--;
+                var (lands, guard) = kappa.Mood switch { MantisProject.Yokai.KappaMood.Swipe => (22, true), MantisProject.Yokai.KappaMood.Reach => (33, true), MantisProject.Yokai.KappaMood.Push => (31, false), MantisProject.Yokai.KappaMood.Leap => (42, false), _ => (0, false) };
+                if (kappa.Mood != last) { last = kappa.Mood; press = lands > 0 && dice.Value() < .45f + .4f * hands + .04f * Math.Min(n, 10) ? 1 : 0; if (lands > 0) n++; off = (dice.Value() + dice.Value() - 1) * (26 - 20 * hands) * MathF.Pow(.93f, n); panic = dice.Value(); }
+                bool sure = knows.Contains(kappa.Mood.ToString()) || felt.GetValueOrDefault(kappa.Mood.ToString()) >= 2; if (dry && h.Wet > .3f && h.Guard < 30) rests = true; if (h.Guard > 70) rests = false;
+                if (press > 0 && lands > 0 && !sure && !guard) c = lands - t <= 6 + off && lands - t > -10 ? new(Held: PlayerButtons.Aim) : default;
+                else if (press > 0 && guard) c = lands - t <= 6 + off && lands - t > -10 ? new(Held: PlayerButtons.Aim) : default;
+                else if (press > 0 && lands > 0 && lands - t <= 7 + off && lands - t > -6) { c = new(MoveX: 1, Held: PlayerButtons.Jump, Pressed: press == 1 ? PlayerButtons.Jump : 0); press = 2; }
+                else if (h.Act == Act.Held) c = w.Tick % (sure ? 20 : 45) == 0 ? new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire) : default;
+                else if (rests && lands == 0 && h.Wet <= .3f) { }
+                else if (rests && h.Wet > .3f) { var knoll = MantisProject.Yokai.MillPond.Knoll; look = knoll with { Y = h.Eyes.Y - .3f }; c = new(MoveY: 1); }
+                else if (far < 2.2f && wait == 0 && kappa.Mood != MantisProject.Yokai.KappaMood.Under && (lands == 0 || panic > .55f)) { wait = 24 + (int)(dice.Value() * (50 - 30 * hands)); c = new(Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire); }
+                else c = new(MoveY: far > 1.8f && lands == 0 && kappa.Mood != MantisProject.Yokai.KappaMood.Under ? 1 : 0);
+            }
+            var to = look - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); float health = h.Health; bool open = kappa.Open; string mood = kappa.Mood.ToString();
+            w.StepCommand(c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .10, -.07, .07), LookY = Math.Clamp((pitch - h.Pitch) * .10, -.05, .05) }); h = w.Hunter;
+            if (!open && kappa.Mood == MantisProject.Yokai.KappaMood.Dry) spilled++;
+            if (h.Health < health - 1) { hurt = mood; felt[mood] = felt.GetValueOrDefault(mood) + 1; told.Add($"{hurt} {health - h.Health:F0}"); }
+            if (w.Falls > falls) { falls = w.Falls; by.AddOrUpdate(hurt + (kappa.Second ? " in the flood" : ""), 1, (_, m) => m + 1); told.Add($"FALLS by {hurt} {fought / 60}s"); half = -1; }
+        }
+        sums.Add((hands, falls, fought / 60f, spilled, breathless / 60f, done, half / 60f)); lines[k] = $"{k,3} hands {hands:F1} falls {falls} {fought / 60}s {(done ? "" : "GIVES UP ")}| {string.Join(", ", told)}";
+    });
+    if (runs <= 16) foreach (string l in lines) Console.WriteLine(l);
+    foreach (var g in sums.GroupBy(x => x.Hands).OrderBy(g => g.Key)) Console.WriteLine($"hands {g.Key:F1}: {g.Count()} players, falls {g.Average(x => x.Falls):F2}, fight {g.Average(x => x.Seconds):F0} s, dried out {g.Average(x => x.Spilled):F1} times, out of breath {g.Average(x => x.Breathless):F0} s, gives up {g.Count(x => !x.Done)}");
+    Console.WriteLine("falls by: " + string.Join(", ", by.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"))); return 0;
 }
 if (args is ["contract", var id, ..])
 {

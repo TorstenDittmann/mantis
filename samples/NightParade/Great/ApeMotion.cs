@@ -29,9 +29,12 @@ internal sealed class ApeMotion
     public readonly List<Gash> Cuts = [];
     private static int On(Part part) => part switch { Part.Head => Skull, Part.Chest => Chest, Part.Belly => Loin, Part.ArmL => Arm, Part.ForeL => Fore, Part.ArmR => Arm + 1, Part.ForeR => Fore + 1, Part.ThighL => Thigh, Part.ShinL => Shin, Part.ThighR => Thigh + 1, _ => Shin + 1 };
 
+    private const int Winces = 20; private int _wince; private float _from, _away;
     public void Open(Part part, Vector3 at, float force, Vector3 way = default)
     {
         int bone = On(part); var local = Vector3.Transform(at - Now[bone].Translation, Quaternion.Conjugate(Now[bone].Rotation)); if (bone == Skull) local = OnSkin(bone, local); float wide = .035f + force * .0042f;
+        // Steel hurts at once: the eyes shut, the lips go back and the head turns from it.
+        if (_placed && force > 1.5f) (_wince, _from) = (Winces, bone == Skull || part is Part.Chest or Part.ArmL or Part.ArmR ? local.X >= 0 ? 1 : -1 : 0);
         // The gash runs the way the steel went. Its last digits say which way that is, see cut.glsl.
         if (way != default) { if (way.Y < 0) way = -way; float lean = Atan2(way.Z, way.X) / Tau; wide = (Floor(MathF.Max(wide, .062f) * 977) + lean - Floor(lean)) / 977; }
         // A second cut in the same place makes the first one worse.
@@ -81,9 +84,10 @@ internal sealed class ApeMotion
 
         // ---- Head and gaze
         var skull = B(Part.Head).A; var front = Unit(B(Part.Head).B - skull, ahead); var sideways = Unit(Vector3.Cross(front, Vector3.UnitY), right); sideways = Unit(sideways + across * .25f, right); var z = -front; sideways = Unit(sideways - z * Vector3.Dot(sideways, z), right); var y = Vector3.Cross(z, sideways);
+        _away = To(_away, _wince > 5 ? .55f * _from : 0, _wince > 5 ? .5f : .14f); if (Abs(_away) > .005f) { var turn = Spin(Vector3.UnitY, _away); front = Vector3.Transform(front, turn); sideways = Vector3.Transform(sideways, turn); z = -front; y = Vector3.Cross(z, sideways); }
         Set(Skull, (skull, Quaternion.CreateFromRotationMatrix(new(sideways.X, sideways.Y, sideways.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1))), HeadSize);
         Set(Neck, Frame(top, skull, across)); Expression(ape, out float open, out float lid, out float curl, out Vector3 palm, out bool flat);
-        _jaw = To(_jaw, open, .30f); float shut = _blink < 7 ? 1 - Abs(_blink - 3) / 4f : 0; if (--_blink < 0) _blink = 70 + _age * 37 % 190; _lid = To(_lid, lid, .3f); float lids = Min(_lid, 1 - shut);
+        _jaw = To(_jaw, open, .30f); float shut = _blink < 7 ? 1 - Abs(_blink - 3) / 4f : 0; if (--_blink < 0) _blink = 70 + _age * 37 % 190; _lid = To(_lid, lid, _wince > 0 ? .6f : .3f); float lids = Min(_lid, 1 - shut);
         Ride(Jaw, Skull, Spin(Vector3.UnitX, ApeBones.Open * (1 - _jaw)), HeadSize);
         var see = Vector3.Transform(watch - skull, Quaternion.Conjugate(Now[Skull].Rotation)); see = Unit(see, -Vector3.UnitZ); var gaze = see.Z < -.1f ? new Vector2(Math.Clamp(Atan2(-see.X, -see.Z), -.5f, .5f), Math.Clamp(Asin(see.Y), -.35f, .35f)) : default; _gaze = Vector2.Lerp(_gaze, gaze, .35f);
         for (int s = 0; s < 2; s++)
@@ -148,8 +152,11 @@ internal sealed class ApeMotion
                 float on = Grain.Smooth(6, 24, t) * Grain.Smooth(105, 88, t), ha = .5f + .5f * Sin(t * .63f); grin = 1; brow = snarl = 0; open = .62f + .38f * ha * on; want[5] = on < .5f ? on * 2 : 2 - on * 2; want[6] = Max(0, on * 2 - 1); lid = To(.6f, .05f, on); lift = 1 - on; curl = .35f; palm = new(-1, .2f, -.2f); quick = .55f; break;
             case Mood.Attack when ape.Blow is { } b:
                 float threat = Math.Clamp(t / (float)ape.Wind(b), 0, 1); bool after = t > ape.Wind(b) + b.Strike; brow = 1; snarl = after ? .4f : .6f + .4f * threat; open = after ? .25f : b.Name is "slam" or "leap" ? .35f + .65f * threat : .2f + .4f * threat; lid = 1; quick = .35f;
-                (curl, palm) = b.Name switch { "slam" => (.98f, new Vector3(-1, 0, 0)), "leap" => (threat < 1 ? .9f : .3f, new(0, -.5f, .8f)), "grab" => (after ? .6f : .10f, new(-1, 0, .25f)), "throw" => (after || t > ape.Wind(b) + 4 ? .1f : .7f, new(-.2f, .3f, 1)), "backhand" => (.6f, new(-.6f, 0, -.7f)), _ => (.42f, new(-1, -.1f, .35f)) }; if (b.Name == "leap" && threat < 1) flat = true; break;
+                (curl, palm) = b.Name switch { "slam" => (.98f, new Vector3(-1, 0, 0)), "leap" => (threat < 1 ? .9f : .3f, new(0, -.5f, .8f)), "grab" => (after ? .6f : .10f, new(-1, 0, .25f)), "throw" => (after || t > ape.Wind(b) + 4 ? .1f : .7f, new(-.2f, .3f, 1)), "backhand" => (.6f, new(-.6f, 0, -.7f)), _ => (.42f, new(-1, -.1f, .35f)) }; if (b.Name == "leap" && threat < 1) flat = true;
+                // Before a first blow the hand opens like a fan and closes to a claw, and the teeth come slowly.
+                if (ape.Teaches && !after && b.Name is "hook") curl = threat < .55f ? To(.42f, .02f, Grain.Smooth(.1f, .4f, threat)) : To(.02f, .80f, Grain.Smooth(.55f, .85f, threat)); if (ape.Teaches && !after) open = .10f + .85f * Grain.Smooth(.35f, 1, threat); break;
         }
+        if (_wince > 0) { _wince--; if (ape.Mood is not (Mood.Dead or Mood.Laugh)) { brow = 1; snarl = 1; grin = .5f; lift = 0; pout = 0; lid = 0; open = .30f; quick = .55f; } }
         for (int i = 0; i < Face.Length; i++) Face[i] = To(Face[i], Math.Clamp(want[i], 0, 1), quick);
         Glow = To(Glow, glow * lid * (1 - Face[6]), .2f);
     }
