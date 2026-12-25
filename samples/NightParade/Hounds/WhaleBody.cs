@@ -116,18 +116,20 @@ internal static class WhaleBody
         var heap = new Heap(); Vector4 Bone(float age) => new(.25f, age, 0, 1); int S(int n) => Math.Max(4, (int)(n * detail));
         // The skull: a small case for a small brain behind, and from it the bow of the upper jaw.
         var c = new Clay().Egg(0, V(0, .72f, -3.15f), V(1.02f, .52f, .52f), .20f).Egg(0, V(0, .98f, -3.55f), V(.55f, .34f, .55f), .20f).Egg(0, V(0, .35f, -2.80f), V(.34f, .34f, .30f), .15f);
-        for (int i = 0; i + 1 < Bow.Length; i++) c.Rod(0, Bow[i] - V(0, .16f, 0), Bow[i + 1] - V(0, .10f, 0), .23f - .042f * i, .23f - .042f * (i + 1), 1.35f, .10f);
+        for (int i = 0; i + 1 < Bow.Length; i++) c.Rod(0, Bow[i] - V(0, .16f, 0), Bow[i + 1] - V(0, .10f, 0), .23f - .045f * i, .23f - .045f * (i + 1), 1.85f - .16f * i, .10f);
+        // Along the upper jaw two bones lie side by side, with a groove between them.
+        for (int i = 0; i + 1 < Bow.Length; i++) c.Cut(Bow[i] + V(0, .13f - .042f * i, 0), Bow[i + 1] + V(0, .15f - .042f * (i + 1), 0), .055f - .008f * i, .047f - .008f * i, .05f);
         foreach (int s in (int[])[-1, 1])
         {
             c.Rod(0, V(s * .60f, .80f, -3.35f), V(s * 1.22f, .18f, -3.62f), .19f, .15f, 1, .16f).Rod(0, V(s * 1.22f, .18f, -3.62f), V(s * 1.26f, -.10f, -3.20f), .15f, .20f, 1, .12f);
             // The nose opens on top, and behind it lie the hollows for the ears.
-            c.Cut(V(s * .13f, 1.40f, -3.9f), V(s * .16f, .95f, -3.45f), .10f, .07f, .06f).Cut(V(s * .62f, .34f, -2.65f), V(s * .55f, .42f, -3.0f), .17f, .10f, .08f).Cut(V(s * 1.35f, -.20f, -3.55f), V(s * 1.05f, .12f, -3.40f), .13f, .10f, .06f);
+            c.Cut(V(s * .13f, 1.40f, -3.9f), V(s * .16f, .95f, -3.45f), .10f, .07f, .06f).Cut(V(s * .62f, .34f, -2.65f), V(s * .55f, .42f, -3.0f), .17f, .10f, .08f).Egg(0, V(s * 1.16f, .06f, -3.44f), V(.17f, .32f, .34f), .10f).Cut(V(s * 1.42f, .02f, -3.46f), V(s * 1.10f, .08f, -3.42f), .22f, .15f, .035f);
         }
         heap.Add(c.Skin(cell * .75f), p => Bone(.45f + .4f * Cloud(p * 1.2f, 2)), p => new(p.Z, p.X + p.Y));
         foreach (int s in (int[])[-1, 1])
         {
             // The lower jaw: two bones like the frames of a boat.
-            heap.Tube([V(s * 1.16f, -.28f, -3.18f), V(s * 1.46f, -.52f, -4.0f), V(s * 1.52f, -.72f, -4.9f), V(s * 1.22f, -.82f, -5.9f), V(s * .62f, -.74f, -6.62f), V(s * .10f, -.62f, -6.92f)], t => .125f + .085f * Pow(Abs(t * 2 - 1), 3) + .03f * Sin(PI * t), Bone(.55f), S(14), Math.Max(2, (int)(6 * detail)), .72f);
+            heap.Tube([V(s * 1.16f, -.28f, -3.18f), V(s * 1.46f, -.52f, -4.0f), V(s * 1.52f, -.72f, -4.9f), V(s * 1.28f, -.82f, -5.9f), V(s * .84f, -.74f, -6.60f), V(s * .34f, -.62f, -6.96f)], t => .125f + .085f * Pow(Abs(t * 2 - 1), 3) + .03f * Sin(PI * t), Bone(.55f), S(14), Math.Max(2, (int)(6 * detail)), .72f);
             // What is left of the plates through which it ate. They hang from the bow like a torn curtain.
             int many = detail > .7f ? 92 : 34; for (int k = 0; k < many; k++)
             {
