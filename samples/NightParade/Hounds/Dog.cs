@@ -47,6 +47,7 @@ internal sealed class Dog(ProjectGame game)
     public Vector3? Goes => _visit?.At;
     /// <summary>It goes with somebody else, as it goes with you. Nobody there any more means that it is out of sight, and gone with them.</summary>
     public Func<(Vector3 Feet, Vector3 Ahead)?>? Lent;
+    private readonly Amble _amble = new(game);
     private readonly Onward _onward = new(game);
     public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
 
@@ -94,9 +95,9 @@ internal sealed class Dog(ProjectGame game)
                 return;
             case Dogs.Bars: (goal, want) = Bars(); break;
             case Dogs.Heel:
-                goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.25f) + Scale(hunter.Ahead, 1.5f + MathF.Min(1.6f, _pace * .4f));
-                want = Far(goal, Feet) is > .8f and var f ? MathF.Min(8.6f, 1.5f + f * 1.6f) : 0;
-                if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
+                (goal, want) = _amble.Tick(Feet, _pace);
+                if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
+                else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 break;
             case Dogs.Lead:
                 // Nose down, some metres ahead, and it waits for slow hunters.
@@ -296,6 +297,7 @@ internal sealed class Dog(ProjectGame game)
         switch (Mood)
         {
             // It glances up at you now and then, and sits down when you stay.
+            case Dogs.Heel when _amble.Smells && stands: act = "track"; break;
             case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 ? face : null; 
                 // Who stays long gets a nose under the hand. Then it sits, lies down, and at last it sleeps.
                 if (stands && _still > 200) (act, since) = _still < 330 && near < 2 ? ("nudge", _still - 200) : _still < 1100 ? ("sit", _still - 330) : _still < 2400 ? ("lie", _still - 1100) : ("sleep", _still - 2400);
