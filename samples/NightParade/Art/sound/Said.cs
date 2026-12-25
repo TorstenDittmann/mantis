@@ -16,7 +16,7 @@ static class Said
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + .45).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + .45);
                 x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "walker" => x.Speed(1.12).High(300), _ => x }; return new Stereo(x, x);
-            }, -19, 3);
+            }, Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : -19, 3);
         }
     }
 
@@ -25,6 +25,18 @@ static class Said
     {
         x = x.High(85); double floor = x.Loudest(.08) * .03; int step = Dsp.Rate / 100; double Level(int i) { double s = 0; for (int k = i; k < Min(x.Length, i + step); k++) s += x[k] * x[k]; return Sqrt(s / step); }
         int a = 0, b = x.Length - step; while (a < b && Level(a) < floor) a += step; while (b > a && Level(b) < floor) b -= step; return x[Max(0, a - 3 * step)..Min(x.Length, b + 12 * step)].Fade(.01, .08);
+    }
+
+    /// <summary>How much of it has a tone. A whisper has none, and must stay as quiet as a whisper is.</summary>
+    private static double Voiced(double[] x)
+    {
+        int size = Dsp.Rate / 25, all = 0, tone = 0; double loud = x.Loudest(.08) * .15; for (int at = 0; at + size * 2 < x.Length; at += size)
+        {
+            double e = 0; for (int i = 0; i < size; i += 3) e += x[at + i] * x[at + i]; if (Sqrt(e / (size / 3)) < loud) continue; all++; double best = 0;
+            for (int lag = Dsp.Rate / 420; lag < Dsp.Rate / 70; lag += 2) { double c = 0, f = 0; for (int i = 0; i < size; i += 3) { c += x[at + i] * x[at + i + lag]; f += x[at + i + lag] * x[at + i + lag]; } best = Max(best, c / Sqrt(e * f + 1e-12)); }
+            if (best > .75) tone++;
+        }
+        return all == 0 ? 1 : (double)tone / all;
     }
 
     /// <summary>The words of something that weighs as much as four men: lower, and an octave under it a chest that hums along.</summary>

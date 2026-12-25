@@ -120,6 +120,10 @@ internal static class Momiji
         if (Vector3.Distance(canvas.Eye, fire) < 30) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.20f), 13, fire + new Vector3(0, -.06f, 0), 0), new(EffectLibrary.Embers(.20f), 15, fire, 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
 
+    /// <summary>The doors of the street, by the number of their house: where one stands to knock, and the way out of the house.</summary>
+    public static IReadOnlyList<(int House, Vector3 At, Vector3 Out)> Doors => Doorsteps.Value;
+    private static readonly Lazy<(int, Vector3, Vector3)[]> Doorsteps = new(() => [.. Rows.Value.Where(l => l.House.Front.Contains(Door)).Select(l => { float x = (Array.IndexOf(l.House.Front, Door) + .5f) * Townhouse.Ken - l.House.X; Vector3 a = l.At.On(x, 0, l.House.Z + .5f), b = l.At.On(x, 0, l.House.Z + 1.5f); return (l.House.Seed, Ground.On(a), Vector3.Normalize((b - a) with { Y = 0 })); })]);
+
     /// <summary>The lamps beside the doors: where they hang, and whether they burn. The nearest ones throw light.</summary>
     private static readonly Lazy<Vector3[]> Lamps = new(() => [.. Rows.Value.Select(l => l.At.On((Array.IndexOf(l.House.Front, Door) + (Array.IndexOf(l.House.Front, Door) > l.House.Front.Length / 2 ? 0 : 1)) * Townhouse.Ken - l.House.X, 1.86f, l.House.Z + .52f))]);
     private static readonly House Lamp = new("door-lamp", (shell, _, _) => Dress.Lantern(shell, default, .135f, Looks.Pane), 1), Burning = new("door-lamp-lit", (shell, _, _) => Dress.Lantern(shell, default, .135f, Looks.Lit), 1);
@@ -129,7 +133,7 @@ internal static class Momiji
         float far = Vector3.Distance(canvas.Eye, Zero); if (far > 620) return; bool lit = game.Hour is > 17.1f or < 5.7f, burn = game.Hour is > 16.8f or < 6.8f;
         float glow = Homestead.Glow(canvas);
         foreach (var row in All.Value) row.Draw(canvas, game, lit, glow); Things(canvas, game, glow);
-        if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); (burn ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, burn ? glow : 1); }
-        if (!burn) return; int n = 0; foreach (var p in lamps.OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .42f * Math.Clamp(glow * 1.6f, .22f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1.4f }); }
+        if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); (burn ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, burn ? glow * .72f : 1); }
+        if (!burn) return; int n = 0; foreach (var p in lamps.OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .24f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1 }); }
     }
 }
