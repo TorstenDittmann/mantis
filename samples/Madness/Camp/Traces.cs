@@ -82,22 +82,25 @@ internal sealed class Traces : Place
         m.Add(Finish.Brass, Solid.Tube(Curve.Through(wire), .00125f, sides: 6), Matrix4x4.Identity, Copper); return m;
     }
     /// <summary>A coat of reindeer, cut open and sewn together again for a body that has five arms.</summary>
-    private static Maker Coat()
+    private static Maker Coat(bool far = false) { var m = new Maker(); foreach (float _ in Coat(m, far)) { } return m; }
+    private static IEnumerable<float> Coat(Maker m, bool far)
     {
         // The skins, as one shape: a barrel, and five sleeves around its middle.
         var skin = Sculpture.Of(p =>
         {
             float t = (p.Y + .30f) / .60f, wide = .115f + .045f * MathF.Sin(Math.Clamp(t, 0, 1) * MathF.PI), body = MathF.Max(MathF.Sqrt(p.X * p.X + p.Z * p.Z * 12) - wide, MathF.Abs(p.Y) - .27f); float all = body;
             for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5 + .3); var way = new Vector3(s, c, 0); float along = Math.Clamp(Dot(p, way), 0, .36f), droop = .06f * along * along / .13f; var q = p - way * along + new Vector3(0, droop, 0); float far = MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z * 5), sleeve = far - (.066f - .030f * along); float h = MathF.Max(.05f - MathF.Abs(all - sleeve), 0) / .05f; all = MathF.Min(all, sleeve) - h * h * .0125f; }
-            return (all + .010f * SeededNoise.Fractal(p * 9, 3, 5) + .004f * SeededNoise.Fractal(p * 40, 2, 6)) * .5f;
+            return all * .5f;
         }, new(-.46f, -.46f, -.12f), new(.46f, .46f, .12f), 1.6f);
-        var mesh = Solid.Sculpted(skin, 150, parts: 1).Mesh; var m = new Maker(); m.Add(Finish.Fur, new Mesh([.. mesh.Vertices.Select(v => v with { UV = new(v.Position.X * 1.6f, v.Position.Y * 1.6f) })], mesh.Indices), Matrix4x4.Identity, Hide);
+        // The folds come afterwards, along the normals, because noise in every cell takes seconds.
+        string which = far ? "far-" : ""; var mesh = Casts.Of(which + "coat", () => Solid.Sculpted(skin, far ? 46 : 120, parts: 1).Mesh); yield return .2f; float Fold(Vector3 p) => -.012f * SeededNoise.Fractal(p * 9, 3, 5) - .004f * SeededNoise.Fractal(p * 40, 2, 6);
+        m.Add(Finish.Fur, new Mesh([.. mesh.Vertices.Select(v => { var n = v.Normal; const float e = .004f; float here = Fold(v.Position); var slope = new Vector3(Fold(v.Position + new Vector3(e, 0, 0)) - here, Fold(v.Position + new Vector3(0, e, 0)) - here, Fold(v.Position + new Vector3(0, 0, e)) - here) / e; return v with { Position = v.Position + n * here, Normal = Vector3.Normalize(n - (slope - n * Vector3.Dot(slope, n))), UV = new(v.Position.X * 1.6f, v.Position.Y * 1.6f) }; })], mesh.Indices), Matrix4x4.Identity, Hide); yield return .4f;
         // Pale fur at each opening, and nothing in it. The hood has been turned into the fifth.
-        for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5 + .3); var end = new Vector3(s * .405f, c * .405f - .062f, 0); var turn = Matrix4x4.CreateRotationZ(-(float)(i * Math.Tau / 5 + .3)); float wide = i == 2 ? .070f : .047f; var ring = new Vector3[25]; for (int k = 0; k <= 24; k++) { var (a, b) = SinCos(k * Math.Tau / 24); ring[k] = Vector3.Transform(new Vector3(a * wide, .004f * MathF.Sin(k * 2.7f), b * .026f), turn) + end; } var fringe = Solid.Sculpted(Sculpture.Path(ring, Enumerable.Repeat(.0125f, 25).ToArray(), .004f).Rough(.016f, .013f, 2, (uint)i + 3).Rough(.012f, .05f, 2, (uint)i), 80, parts: 1).Mesh; m.Add(Finish.Fur, new Mesh([.. fringe.Vertices.Select(v => v with { UV = new(v.Position.X * 3, v.Position.Y * 3 + v.Position.Z * 3) })], fringe.Indices), Matrix4x4.Identity, Maker.Tone(0x9c8c74)); m.Add(Finish.Dark, Solid.Sphere(1), Matrix4x4.CreateScale(wide, .010f, .024f) * turn * Matrix4x4.CreateTranslation(end), Black * .1f); }
+        for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5 + .3); var end = new Vector3(s * .405f, c * .405f - .062f, 0); var turn = Matrix4x4.CreateRotationZ(-(float)(i * Math.Tau / 5 + .3)); float wide = i == 2 ? .070f : .047f; var ring = new Vector3[25]; for (int k = 0; k <= 24; k++) { var (a, b) = SinCos(k * Math.Tau / 24); ring[k] = Vector3.Transform(new Vector3(a * wide, .004f * MathF.Sin(k * 2.7f), b * .026f), turn) + end; } int n = i; var fringe = Casts.Of($"{which}cuff-{i}", () => Solid.Sculpted(Sculpture.Path(ring, Enumerable.Repeat(.0125f, 25).ToArray(), .004f).Rough(.016f, .013f, 2, (uint)n + 3).Rough(.012f, .05f, 2, (uint)n), far ? 18 : 60, parts: 1).Mesh); yield return .4f + i * .1f; m.Add(Finish.Fur, new Mesh([.. fringe.Vertices.Select(v => v with { UV = new(v.Position.X * 3, v.Position.Y * 3 + v.Position.Z * 3) })], fringe.Indices), Matrix4x4.Identity, Maker.Tone(0x9c8c74)); m.Add(Finish.Dark, Solid.Sphere(1), Matrix4x4.CreateScale(wide, .010f, .024f) * turn * Matrix4x4.CreateTranslation(end), Black * .1f); }
         // Seams of the furriers, straight ones, which the slashes cross.
         foreach (float x in (ReadOnlySpan<float>)[-.045f, .045f]) foreach (float side in (ReadOnlySpan<float>)[-1, 1]) m.Add(Finish.Leather, Solid.Tube(Curve.Through([new(x * 1.3f, .24f, side * .036f), new(x, .08f, side * .056f), new(x, -.10f, side * .056f), new(x * 1.5f, -.25f, side * .036f)]), .0045f, sides: 6), Matrix4x4.Identity, Hide * .45f);
         // Slashes that run straight through a sleeve that did not fit, laced with rope through holes that were punched and not cut.
-        for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5 + .3); for (int k = 0; k < 5; k++) { float r = .085f + k * .021f; var a = new Vector3(s * r - c * .030f, c * r + s * .030f, -.052f); var b = new Vector3(s * (r + .012f) + c * .030f, c * (r + .012f) - s * .030f, -.052f); m.Add(Finish.Rope, Solid.Tube(Curve.Through([a + new Vector3(0, 0, .022f), a, (a + b) / 2 - new Vector3(0, 0, .008f), b, b + new Vector3(0, 0, .022f)]), .0042f, sides: 6), Matrix4x4.Identity, Pale * .8f); } } return m;
+        for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5 + .3); for (int k = 0; k < 5; k++) { float r = .085f + k * .021f; var a = new Vector3(s * r - c * .030f, c * r + s * .030f, -.052f); var b = new Vector3(s * (r + .012f) + c * .030f, c * (r + .012f) - s * .030f, -.052f); m.Add(Finish.Rope, Solid.Tube(Curve.Through([a + new Vector3(0, 0, .022f), a, (a + b) / 2 - new Vector3(0, 0, .008f), b, b + new Vector3(0, 0, .022f)]), .0042f, sides: 6), Matrix4x4.Identity, Pale * .8f); } } yield return 1;
     }
     /// <summary>A sheet out of Lake's book. On one side he has drawn one of them. On the other somebody has tried the ink.</summary>
     private static Maker Ink()
@@ -120,14 +123,14 @@ internal sealed class Traces : Place
     {
         if (thing == "stone") { Treasure.Draw(scene, Treasure.Star, Matrix4x4.CreateRotationX(near ? -.5f : 0) * at, near); return; }
         if (thing == "tins") { var turned = Matrix4x4.CreateTranslation(0, -.049f, 0) * Matrix4x4.CreateRotationY(MathF.PI) * at; foreach (var part in Tin) scene.Batches.Add(new(part, [new(turned, Vector4.One)]) { Id = "trace-tin", FirstPerson = near }); return; }
-        foreach (var (finish, mesh) in thing == "furs" && !near && Vector3.DistanceSquared(at.Translation, _eye) > 20 ? _plain ??= [.. Made(thing).Select(m => (m.Finish, Drips.Less(m.Mesh, 14)))] : Made(thing)) scene.Batches.Add(new(mesh, [new((thing == "furs" ? Matrix4x4.CreateScale(near ? 1 : 1.35f) : Matrix4x4.Identity) * at, Vector4.One)]) { Id = "trace-" + thing, FirstPerson = near });
+        foreach (var (finish, mesh) in thing == "furs" && !near && Vector3.DistanceSquared(at.Translation, _eye) > 20 ? _plain ??= Coat(true).Done(false, inside: true) : Made(thing)) scene.Batches.Add(new(mesh, [new((thing == "furs" ? Matrix4x4.CreateScale(near ? 1 : 1.35f) : Matrix4x4.Identity) * at, Vector4.One)]) { Id = "trace-" + thing, FirstPerson = near });
     }
 
     // ---- What only lies there
 
     public override IEnumerable<float> Load(World world)
     {
-        foreach (string thing in (string[])["plane", "furs", "book"]) { Made(thing); yield return .2f; } _ = Tin; yield return .4f; _ = Treasure.Star; yield return .5f; Strew(); yield return .8f; Sheet(0); yield return .9f; _parcels ??= Parcels().Done(false, inside: true); yield return 1;
+        Made("plane"); yield return .1f; var coat = new Maker(); foreach (float part in Coat(coat, false)) yield return .1f + part * .2f; _made.TryAdd("furs", coat.Done(false, inside: true)); yield return .3f; Made("book"); yield return .35f; _ = Tin; yield return .4f; _ = Treasure.Star; yield return .5f; Strew(); yield return .8f; Sheet(0); yield return .85f; _plain ??= Coat(true).Done(false, inside: true); yield return .9f; if (_parcels == null) { var wrapped = new Maker(); foreach (float part in Parcels(wrapped)) yield return .9f + part * .09f; _parcels = wrapped.Done(false, inside: true); } yield return 1;
     }
     private void Strew()
     {
@@ -146,15 +149,16 @@ internal sealed class Traces : Place
     }
     // Seven parcels lie on the table, by size, with the same space between them. Each is wrapped in canvas and tied with wire, five times around.
     private static (float Z, float Half, float High) Parcel(int i) => (-1.02f + i * .235f, .30f - i * .024f, .152f - i * .014f);
-    private static Maker Parcels()
+    private static Maker Parcels() { var m = new Maker(); foreach (float _ in Parcels(m)) { } return m; }
+    private static IEnumerable<float> Parcels(Maker m)
     {
-        var m = new Maker(); for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 7; i++)
         {
             var (at, half, high) = Parcel(i); int seed = i * 17; float deep = .080f - i * .004f; Vector3 Skin(float u, float v, float off) { float x = (u - .5f) * 2, a = v * MathF.Tau, end = MathF.Pow(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(x), 5)), .5f), tie = 0; for (int k = -2; k <= 2; k++) tie += MathF.Exp(-MathF.Pow((x - k * .34f) * 15, 2)); var (s, c) = SinCos(a); float lump = 1 + .13f * SeededNoise.Fractal(new Vector3(x * 2.2f, s, c + seed), 3, 6) - .13f * tie + .035f * MathF.Sin(a * 6 + x * 9) * (1 - tie * .5f); return new(x * half, high / 2 + c * (high / 2 * end * lump + off), at + s * (deep * end * lump + off)); }
             m.Sheet(Finish.Canvas, (u, v) => Skin(u, v, 0), new(half * 2, .5f), 72, 40, Vector3.Lerp(Maker.Tone(0x8f8568), Maker.Tone(0x4a3226), .25f + .5f * Hash(i, 8)));
             for (int k = -2; k <= 2; k++) { var wire = new Vector3[33]; for (int j = 0; j <= 32; j++) wire[j] = Skin(.5f + k * .17f + .004f * MathF.Sin(j * .9f + k), j / 32f, .0015f); m.Add(Finish.Brass, Solid.Tube(Curve.Through(wire), .0017f, sides: 6), Matrix4x4.Identity, Copper); }
+            yield return i / 7f;
         }
-        return m;
     }
     private float _was = -1; private (Finish, Mesh)[] _sheet = [];
     // The sheet over them. Somebody takes it by its near edge and turns it back.

@@ -20,9 +20,9 @@ internal static class LabTent
     private static Matrix4x4 At(float x, float y, float z, float turn = 0, float pitch = 0, float roll = 0) => Matrix4x4.CreateFromYawPitchRoll(turn, pitch, roll) * Matrix4x4.CreateTranslation(x, y, z);
     private static float Hash(int a, int b = 0) => Maker.Hash(a, b);
 
-    public static Maker Build()
+    public static IEnumerable<float> Build(Maker m)
     {
-        var m = new Maker(); Ties(m); Floor(m); Pinned(m); Case(m); Table(m); Tray(m); Line(m); var bench = new Maker(); Workbench(bench); m.Join(bench, Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-1.3f, 0, -.72f)); var stove = new Maker(); Stove(stove); m.Join(stove, Matrix4x4.CreateRotationY(MathF.PI)); return m;
+        int done = 0; foreach (var part in (Action<Maker>[])[Ties, Floor, Pinned, Case, Table, Tray, Line]) { part(m); yield return ++done / 10f; } var bench = new Maker(); Workbench(bench); m.Join(bench, Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-1.3f, 0, -.72f)); yield return .85f; var stove = new Maker(); Stove(stove); m.Join(stove, Matrix4x4.CreateRotationY(MathF.PI)); yield return 1;
     }
 
     /// <summary>Both lamps. They throw no shadow of themselves, because their flame stands in the middle of them.</summary>
@@ -277,10 +277,11 @@ internal static class LabTent
     private static void Line(Maker m)
     {
         var a = new Vector3(-.05f, 2.28f, -2.86f); var b = new Vector3(-2.2f, 1.72f, -1.45f); m.Rope(a, b, .09f, .0045f, 0x9a8a68); Vector3 On(float t) => Vector3.Lerp(a, b, t) - new Vector3(0, .09f * 4 * t * (1 - t), 0); var way = Vector3.Normalize(b - a);
-        for (int i = 0; i < 2; i++) { var top = On(.42f + i * .1f); var turn = Matrix4x4.CreateRotationY(MathF.Atan2(-way.Z, way.X) + .2f * i) * Matrix4x4.CreateTranslation(top); m.Add(Finish.Fur, Solid.Sculpted(Mitten(), 36), turn, Maker.Tone(0x54422e)); }
+        for (int i = 0; i < 2; i++) { var top = On(.42f + i * .1f); var turn = Matrix4x4.CreateRotationY(MathF.Atan2(-way.Z, way.X) + .2f * i) * Matrix4x4.CreateTranslation(top); m.Add(Finish.Fur, Mitten, turn, Maker.Tone(0x54422e)); }
         float w = .17f; m.Sheet(Finish.Fur, (u, v) => { var p = On(.66f + (u - .5f) * .09f); float drop = v * .62f; return p + new Vector3(.02f * MathF.Sin(v * 5 + u * 3), .004f - drop, .025f * MathF.Sin(u * 9 + v * 2)) + Vector3.Cross(way, Vector3.UnitY) * (.015f * MathF.Sin(u * 14)); }, new(w, .62f), 16, 24, Maker.Tone(0x6c2a24));
         // His furs, on the pole beside the door.
         m.Rope(new(1.95f, 1.74f, 2.7f), new(1.95f, 1.4f, 2.6f), .06f, .008f);
     }
-    internal static Sculpture Mitten() => Sculpture.Sphere(1).Stretch(new(.05f, .085f, .024f)).Move(new(0, -.1f, 0)).Join(Sculpture.Capsule(new(.03f, -.1f, 0), new(.075f, -.06f, 0), .015f), .02f).Join(Sculpture.Sphere(1).Stretch(new(.04f, .04f, .024f)).Move(new(0, -.02f, 0)), .02f);
+    private static Mesh? _mitten;
+    internal static Mesh Mitten => _mitten ??= Casts.Of("mitten", () => Solid.Sculpted(Sculpture.Sphere(1).Stretch(new(.05f, .085f, .024f)).Move(new(0, -.1f, 0)).Join(Sculpture.Capsule(new(.03f, -.1f, 0), new(.075f, -.06f, 0), .015f), .02f).Join(Sculpture.Sphere(1).Stretch(new(.04f, .04f, .024f)).Move(new(0, -.02f, 0)), .02f), 36, parts: 1).Mesh);
 }

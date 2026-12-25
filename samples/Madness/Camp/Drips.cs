@@ -52,8 +52,8 @@ internal sealed class Drips
     /// <summary>Model the kinds that are here, one at a time.</summary>
     public IEnumerable<int> Model(ShaderMaterial look)
     {
-        foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Block).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); var near = Red(kind, shape, Cells(kind)); yield return 0; var some = Red(kind, shape, Cells(kind) * 2 / 5); yield return 0; Meshes[kind] = [near, some, Less(some, 5)]; yield return 0; }
-        Mesh Red(Kind kind, Sculpture shape, int cells) { var mesh = Solid.Sculpted(shape, cells, parts: 1).Mesh; return new([.. mesh.Vertices.Select(v => v with { Color = kind == Kind.Block ? new(.2f, 0, .35f, 1) : new(1, 0, 0, 1) })], mesh.Indices) { Shading = look }; }
+        foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Block).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); var near = Red(kind, 0, () => Solid.Sculpted(shape, Cells(kind), parts: 1).Mesh); yield return 0; var some = Red(kind, 1, () => Solid.Sculpted(shape, Cells(kind) * 2 / 5, parts: 1).Mesh); yield return 0; Meshes[kind] = [near, some, Red(kind, 2, () => Less(some, 5))]; yield return 0; }
+        Mesh Red(Kind kind, int level, Func<Mesh> make) { var mesh = Casts.Of($"drip-{kind}-{level}".ToLowerInvariant(), make); return new([.. mesh.Vertices.Select(v => v with { Color = kind == Kind.Block ? new(.2f, 0, .35f, 1) : new(1, 0, 0, 1) })], mesh.Indices) { Shading = look }; }
     }
     /// <summary>The same shape with a part of its triangles, for where the lamp hardly reaches.</summary>
     public static Mesh Less(Mesh mesh, int part) { var less = MeshReducer.Simplify(mesh, mesh.Indices.Length / 3 / part); return new(less.Vertices, less.Indices) { Shading = mesh.Shading }; }

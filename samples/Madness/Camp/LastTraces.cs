@@ -50,22 +50,24 @@ internal sealed class LastTraces : Place
         for (int i = 0; i < 16; i++) for (int s = -1; s <= 1; s += 2) world.Say("print", _level.On(from.X + way.X * i + side.X * .27f * s, from.Z + way.Z * i + side.Z * .27f * s), way, 1, "sledge", "runner");
         for (int i = 0; i < 9; i++) { var at = from + way * (1.6f + i * 1.55f) + side * (i % 2 == 0 ? .62f : -.55f); world.Say("print", _level.On(at.X, at.Z), way, 1, "sledge", "star"); }
     }
+    public override IEnumerable<float> Load(World world)
+    {
+        var m = new Maker(); var speck = Solid.Sphere(1, 6, 4); var soot = Maker.Tone(0x24211f); var red = Maker.Tone(0x7c2418);
+        foreach (var (at, n) in _burnt.Select((p, i) => (p, i)))
+        {
+            // A pan that has melted down to the hard ground: soot, thinner toward its rim, and what is left of the flare.
+            float wide = .26f + .08f * Maker.Hash(n, 1);
+            for (int k = 0; k < 420; k++) { float a = Maker.Hash(k, n) * Tau, r = wide * 1.15f * Pow(Maker.Hash(k, n + 40), .8f), size = .0025f + .006f * Pow(Maker.Hash(k, n + 80), 3) * (1.3f - r / wide); m.Add(Finish.Timber, speck, Matrix4x4.CreateScale(size * 1.5f, size * .5f, size) * Matrix4x4.CreateRotationY(a * 5) * Matrix4x4.CreateTranslation(at + new Vector3(Sin(a) * r, .012f, Cos(a) * r)), soot * .5f); }
+            m.Add(Finish.Paper, Solid.Cylinder(.019f, .085f, 18), Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(Maker.Hash(n, 3) * 6) * Matrix4x4.CreateTranslation(at + new Vector3(.05f, .054f, .02f)), red * .5f); m.Add(Finish.Brass, Solid.Cylinder(.0205f, .022f, 18), Matrix4x4.CreateTranslation(0, .052f, 0) * Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(Maker.Hash(n, 3) * 6) * Matrix4x4.CreateTranslation(at + new Vector3(.05f, .054f, .02f)), Maker.Tone(0x7a6334));
+        }
+        _standing = new(); _standing.Add("burnt", m, false, shadows: false, inside: true); yield return .5f;
+        var one = new Maker(); one.Add(Finish.Fur, LabTent.Mitten, Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationY(2.4f) * Matrix4x4.CreateTranslation(_fell + new Vector3(0, .062f, 0)), Maker.Tone(0x4e3824)); var lie = Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationY(2.4f) * Matrix4x4.CreateTranslation(_fell + new Vector3(0, .062f, 0)); one.Add(Finish.Fur, Casts.Of("mitten-cuff", () => Solid.Sculpted(Sculpture.Sphere(1).Stretch(new(.050f, .030f, .034f)).Move(new(0, .012f, 0)).Rough(.008f, .02f, 3, 5), 36, parts: 1).Mesh), lie, Maker.Tone(0xa08a66)); _mitten = new(); _mitten.Add("mitten", one, false, inside: true);
+        yield return 1;
+    }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_standing == null)
-        {
-            var m = new Maker(); var speck = Solid.Sphere(1, 6, 4); var soot = Maker.Tone(0x24211f); var red = Maker.Tone(0x7c2418);
-            foreach (var (at, n) in _burnt.Select((p, i) => (p, i)))
-            {
-                // A pan that has melted down to the hard ground: soot, thinner toward its rim, and what is left of the flare.
-                float wide = .26f + .08f * Maker.Hash(n, 1);
-                for (int k = 0; k < 420; k++) { float a = Maker.Hash(k, n) * Tau, r = wide * 1.15f * Pow(Maker.Hash(k, n + 40), .8f), size = .0025f + .006f * Pow(Maker.Hash(k, n + 80), 3) * (1.3f - r / wide); m.Add(Finish.Timber, speck, Matrix4x4.CreateScale(size * 1.5f, size * .5f, size) * Matrix4x4.CreateRotationY(a * 5) * Matrix4x4.CreateTranslation(at + new Vector3(Sin(a) * r, .012f, Cos(a) * r)), soot * .5f); }
-                m.Add(Finish.Paper, Solid.Cylinder(.019f, .085f, 18), Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(Maker.Hash(n, 3) * 6) * Matrix4x4.CreateTranslation(at + new Vector3(.05f, .054f, .02f)), red * .5f); m.Add(Finish.Brass, Solid.Cylinder(.0205f, .022f, 18), Matrix4x4.CreateTranslation(0, .052f, 0) * Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(Maker.Hash(n, 3) * 6) * Matrix4x4.CreateTranslation(at + new Vector3(.05f, .054f, .02f)), Maker.Tone(0x7a6334));
-            }
-            _standing = new(); _standing.Add("burnt", m, false, shadows: false, inside: true);
-            var one = new Maker(); one.Add(Finish.Fur, Solid.Sculpted(LabTent.Mitten(), 34, parts: 1), Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationY(2.4f) * Matrix4x4.CreateTranslation(_fell + new Vector3(0, .062f, 0)), Maker.Tone(0x4e3824)); var lie = Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationY(2.4f) * Matrix4x4.CreateTranslation(_fell + new Vector3(0, .062f, 0)); one.Add(Finish.Fur, Solid.Sculpted(Sculpture.Sphere(1).Stretch(new(.050f, .030f, .034f)).Move(new(0, .012f, 0)).Rough(.008f, .02f, 3, 5), 36, parts: 1), lie, Maker.Tone(0xa08a66)); _mitten = new(); _mitten.Add("mitten", one, false, inside: true);
-        }
-        _standing.AppendTo(scene); if (!world.Facts.Contains("graves.mitten")) _mitten!.AppendTo(scene);
+        if (_mitten == null) foreach (float _ in Load(world)) { }
+        var eye = sight.Eye; if (_burnt.Exists(p => Vector3.DistanceSquared(p, eye) < 24 * 24)) _standing!.AppendTo(scene); if (!world.Facts.Contains("graves.mitten")) _mitten!.AppendTo(scene);
     }
     private Standing? _mitten;
 }
