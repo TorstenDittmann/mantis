@@ -27,8 +27,8 @@ foreach (string stage in stages)
         foreach (var (id, at) in b) if (!cut && a.TryGetValue(id, out var x) && c.TryGetValue(id, out var y))
         {
             float moved = Vector3.Distance(x, y), off = Vector3.Distance(at, (x + y) / 2), near = MathF.Max(1, Vector3.Distance(at, to.Eye));
-            if (off > .004f * near && off > moved * .2f) Jumps(id + " is not halfway", off, $"tick {tick}, {near:0} m away");
-            if (ended != null && ended.TryGetValue(id, out var z) && Vector3.Distance(x, z) is var step && step > .004f * near && step > moved * .3f) Jumps(id + " begins elsewhere", step, $"tick {tick}, {near:0} m away");
+            string what = id[..id.LastIndexOf('#')]; if (off > .004f * near && off > moved * .2f) Jumps(what + " is not halfway", off, $"tick {tick}, {near:0} m away");
+            if (ended != null && ended.TryGetValue(id, out var z) && Vector3.Distance(x, z) is var step && step > .004f * near && step > moved * .3f) Jumps(what + " begins elsewhere", step, $"tick {tick}, {near:0} m away");
         }
         ended = c;
     }
