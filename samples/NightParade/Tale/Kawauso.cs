@@ -69,14 +69,17 @@ internal sealed class Kawauso
         var p = place.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); if (p.Length < 2) return;
         var at = Matrix4x4.CreateRotationY(p.Length > 2 ? p[2] : 0) * Matrix4x4.CreateTranslation(Ground.On(new(p[0], 0, p[1])) + new Vector3(0, .085f, 0)); Stick.Draw(canvas, at); Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), at) - new Vector3(0, .115f, 0), lit);
     }
+    /// <summary>Whether it has put its light down and eats what it has.</summary>
+    public bool Chews;
+    public void Sets() { Ticks = 0; Chews = true; }
     private float _steps;
-    public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .85f) + Scale(Unit(Flat(Feet - w.Hunter.Feet)), .65f)), Feet); w.Cue("yelp", Feet, .35f); w.Speak("“Not me,” it says.", 170); }
+    public void Grab(ProjectGame w) { Go(Does.Held); var side = Right(w.Hunter.Ahead); w.Dog.Visit(Ground.On(Feet + Scale(side, .85f) + Scale(Unit(Flat(Feet - w.Hunter.Feet)), .65f)), Feet); w.Cue("yelp", Feet, .35f); w.Hush(); w.Speak("“Not me,” it says.", 170); }
 
     // ---------------------------------------------------------------- the picture
 
     internal const float Piece = .085f; internal static readonly House End = new("cucumber-end", (m, _, _) => Cucumber.Grow(m, Piece, 5, .2f), 1);
     private readonly OtterMotion _body = new(); private OtterSight? _sight;
-    private void Pose(Vector3? watch) => _body.Tick(Feet, Face, Now switch { Does.Eats => OtterAct.Eats, Does.Seen => OtterAct.Seen, Does.Held => OtterAct.Held, Does.Leads => _act is OtterAct.Bows or OtterAct.Sets ? _act : OtterAct.Leads, _ => OtterAct.Runs }, Now == Does.Leads && _since > 0 ? _since : Ticks, p => Ground.On(p), watch);
+    private void Pose(Vector3? watch) => _body.Tick(Feet, Face, Now switch { Does.Eats => OtterAct.Eats, Does.Seen => OtterAct.Seen, Does.Held => OtterAct.Held, Does.Leads => Chews ? OtterAct.Eats : _act is OtterAct.Bows or OtterAct.Sets ? _act : OtterAct.Leads, _ => OtterAct.Runs }, Now == Does.Leads && _since > 0 ? _since : Ticks, p => Ground.On(p), watch);
 
     private static readonly House Stick = new("kawauso-stick", (m, _, _) => { m.Tube(Looks.Bamboo, [new(0, -.10f, -.06f), new(0, .03f, .03f), new(0, .15f, .17f), new(0, .17f, .24f)], t => .0055f - .002f * t, null, 8, null, 0, true); m.Cord(Looks.Hemp, .0016f, new Vector3(0, .17f, .235f), new Vector3(0, .12f, .236f)); }, 1), Small = new("kawauso-lamp", (m, _, _) => Dress.Lantern(m, default, .060f, Looks.Lit, .05f), 1), Rush = new("kawauso-hat", (m, _, _) => Things.Hat(m), 1);
     /// <summary>Its small light, hanging or put down.</summary>
@@ -93,7 +96,9 @@ internal sealed class Kawauso
         // Every bite takes a piece off it.
         if (Now is Does.Eats or Does.Seen) End.Draw(canvas, _body.Food(blend, Piece, Now == Does.Seen ? .55f : 1 - .24f * OtterMotion.Bites.Count(b => Ticks > b + 5)));
         if (Now != Does.Leads) return;
+        if (Chews) Trap.Rest.Draw(canvas, _body.Food(blend, .10f, 1 - .7f * Math.Clamp(Ticks / 210f, 0, 1)));
         Rush.Draw(canvas, Matrix4x4.CreateScale(.72f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .10f) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, -.022f, .004f) * _body.Crown(blend));
+        if (Chews) { Lamp(canvas, Ground.On(Feet + Scale(Face, .22f) + Scale(Right(Face), .26f)) + new Vector3(0, .110f, 0)); return; }
         if (Put) return;
         var hand = Matrix4x4.CreateRotationY(MathF.Atan2(Face.X, Face.Z)) * Matrix4x4.CreateTranslation(_body.Hand(1, blend).Translation); Stick.Draw(canvas, hand);
         Lamp(canvas, Vector3.Transform(new Vector3(0, .17f, .236f), hand) - new Vector3(0, .115f, 0) + Scale(Right(Face), .02f * MathF.Sin((Ticks + blend) * .17f)));

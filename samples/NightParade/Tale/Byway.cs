@@ -44,7 +44,7 @@ internal static class Byway
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!There(w)) yield break; var h = w.Hunter;
+        if (!There(w)) yield break; var h = w.Hunter; foreach (var eel in Trap.Handles(w)) yield return eel;
         var (at, on) = Stone.Value;
         if (Far(h.Feet, at) < 5)
         {

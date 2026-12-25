@@ -375,7 +375,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         sign.Read = true;
         Cue(sign.Look is "camp" or "jar" ? "wood" : "brush", sign.At, .5f);
-        Tell(sign.Text, 260);
+        Tell(sign.Text, sign == Trail.Camp ? 380 : 260);
         if (sign == Trail.Camp && !Camped)
         {
             Camped = true; Charms = 3; Carried = 2; Hunter.Bow.Give();
@@ -387,13 +387,15 @@ public sealed partial class ProjectGame : MenuGame
     /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
     internal int Leafed, Spotted;
     /// <summary>The contract that has just ended and is painted on the scroll now, and for how long. See <see cref="Tale.Pages"/>.</summary>
-    internal string Fresh = ""; internal int FreshTicks;
+    internal string Fresh = ""; internal int FreshTicks; private int _waits;
     /// <summary>A played recording hunts again and again. Whoever really plays goes out into the world.</summary>
     internal bool Again;
     private void Paint()
     {
         if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
-        FreshTicks++;
+        // The scroll waits until the last words have been read, but not for ever.
+        if (FreshTicks == Pages.Lifts - 1 && (VoiceTicks > 0 || LineTicks > 0) && ++_waits < 300) return;
+        FreshTicks++; _waits = 0;
         if (FreshTicks == Pages.Lifts) { (Reading, Leafed) = (true, Leaves.Parade); Cue("paper", Hunter.Eyes, .9f); }
         if (FreshTicks <= Pages.Lifts) return;
         if (!Reading) { Fresh = ""; return; }
@@ -482,7 +484,7 @@ public sealed partial class ProjectGame : MenuGame
                 if (Ape.Leaves)
                 {
                     // It loses more blood on the way than you see it bleed here.
-                    Ape.Goal = new(20, 0, -150); Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
+                    Ape.Away(new(20, 0, -150)); Cue("scream", Ape.Head);
                 }
                 if (Ape.Mood == Mood.Gone) { Ape.Health = Ape.Floor; Ape.Calm(); Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
@@ -536,7 +538,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
-            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Ground.On(Embers, .3f), 1.3f);
+            Ape.Floor = Ape.Last;
             Ape.IntoTheTrees(); Mark();
         }
         else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }

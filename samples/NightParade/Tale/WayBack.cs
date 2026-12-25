@@ -13,7 +13,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal static class WayBack
 {
-    private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home; public Kawauso? Lead; public int Leg, Point, Lost, Wait; }
+    private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home, Trapped; public Kawauso? Lead; public int Leg, Point, Lost, Wait; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
@@ -26,6 +26,7 @@ internal static class WayBack
 
     /// <summary>Where the last hunter stands tonight, or nothing while it is where it was put.</summary>
     public static (Vector3 At, Vector3 Face)? Crow(ProjectGame w) { if (!Dark(w)) return null; var n = Of(w); return n.Set && !n.Home ? (n.At, n.Face) : null; }
+    public static Kawauso? Leader(ProjectGame w) => Of(w).Lead;
     public static Vector3? LightAt(ProjectGame w) => Of(w).Lead is { Shows: true } l ? l.Feet : null;
 
     public static void Tick(ProjectGame w)
@@ -71,9 +72,11 @@ internal static class WayBack
             case 1:
                 // Gone on along the road, or standing there: it gives up and comes after.
                 bool stays = Yokai.Walker.On(h.Feet) is { Off: < 5 } on && (on.S < 97 || far > 13); n.Lost = stays ? n.Lost + 1 : 0; if (n.Lost > 420 || stays && you < 88) { Leg(3); n.Point = Math.Min(n.Point, way.Length - 1); return true; }
+                if (n.Point > Trap.Point && !n.Trapped) { if (Trap.Of(w).Tick(w, lead)) return true; n.Trapped = true; }
                 if (Far(lead.Feet, way[n.Point]) < .5f && ++n.Point >= way.Length) { Leg(2); w.Facts["otter.bed"] = "1"; return true; }
                 lead.Lead(w, far > 8.5f ? null : way[n.Point], Mix(3.4f, 2.1f, Math.Clamp((far - 3) / 4, 0, 1))); return true;
             case 2:
+                if (n.Wait == 125) w.Hush();
                 bool near = Far(h.Feet, way[^1]) < 6; if (near || n.Wait > 0) n.Wait++; else if (++n.Lost > 1200) { Leg(3); n.Point = way.Length - 1; return true; }
                 string end = w.Fact("hunt.mill"); int sets = n.Wait - 92, bows = n.Wait - 130;
                 lead.Stand(n.Wait < 90 || end == "killed" ? Bed.At.Value : h.Feet, end == "killed" && sets > 0 ? OtterAct.Sets : end == "bound" && bows is > 0 and < 200 ? OtterAct.Bows : OtterAct.Leads, end == "killed" ? sets : bows);
@@ -100,7 +103,10 @@ internal static class WayBack
     /// <summary>For pictures: somebody who walks home along the road and looks at who stands there.</summary>
     public static Mantis.Game.PlayerCommand Guide(ProjectGame w)
     {
-        var h = w.Hunter; var on = Yokai.Walker.On(h.Feet); if (Shown(w)) return Turned(Bed.At.Value + new Vector3(0, .35f, 0), Far(h.Feet, Bed.At.Value) > 3 ? .5 : 0); if (Follow(w) is { } light) return Turned(light + new Vector3(0, .9f, 0), Far(light, h.Feet) > 4 ? 1 : 0); if (on.Off > 4) return Turned(Yokai.Walker.At(on.S) + new Vector3(0, 1, 0), 1);
+        var h = w.Hunter; var on = Yokai.Walker.On(h.Feet);
+        if (Trap.Next(w, w.Fact("hunt.mill") != "settled", w.Fact("hunt.mill") == "bound") is { } eel) return Turned(Far(h.Feet, eel.Stand) > .7f ? eel.Stand + new Vector3(0, .6f, 0) : eel.Look, Far(h.Feet, eel.Stand) > .7f ? .5 : 0) with { Pressed = eel.Now && w.Offer?.Id == eel.Id && w.Tick % 12 == 0 ? Mantis.Game.PlayerButtons.Interact : default };
+        if (Trap.Of(w).Shown && LightAt(w) is { } eats) return Turned(eats + new Vector3(0, .4f, 0), 0);
+        if (Shown(w)) return Turned(Bed.At.Value + new Vector3(0, .35f, 0), Far(h.Feet, Bed.At.Value) > 3 ? .5 : 0); if (Follow(w) is { } light) return Turned(light + new Vector3(0, .9f, 0), Far(light, h.Feet) > 4 ? 1 : 0); if (on.Off > 4) return Turned(Yokai.Walker.At(on.S) + new Vector3(0, 1, 0), 1);
         if (Crow(w) is { } c && Far(c.At, h.Feet) < 9 && Dot(Unit(Flat(c.At - h.Feet)), Unit(Flat(Yokai.Walker.At(on.S - 2) - h.Feet))) > .3f) return Turned(c.At + new Vector3(0, 1.1f, 0), .75);
         return on.S > 14 ? Turned(Yokai.Walker.At(on.S - 5) + new Vector3(0, 1.2f, 0), 1) : default;
         Mantis.Game.PlayerCommand Turned(Vector3 at, double go) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return new(MoveY: go < 1 && Far(at with { Y = 0 }, h.Feet with { Y = 0 }) < 2.6f ? .4 : go, LookX: -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .08, -.05, .05), LookY: Math.Clamp((pitch - h.Pitch) * .08, -.05, .05)); }
@@ -110,7 +116,7 @@ internal static class WayBack
     private const int Out = 232;
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (w.Chapter == Chapter.Free) Bed.Draw(canvas); if (w.Fact("otter.dark") is { Length: > 0 } dark) Kawauso.Left(canvas, dark, Dark(w) && Of(w) is { Leg: 2, Wait: < Out }); if (!Dark(w)) return; Of(w).Lead?.Draw(canvas);
+        if (w.Chapter == Chapter.Free) { Bed.Draw(canvas); Trap.Draw(w, canvas); } if (w.Fact("otter.dark") is { Length: > 0 } dark) Kawauso.Left(canvas, dark, Dark(w) && Of(w) is { Leg: 2, Wait: < Out }); if (!Dark(w)) return; Of(w).Lead?.Draw(canvas);
         // It has put its light down where the houses begin.
         if (w.Fact("otter.led") is { } led && led.Contains(',')) Kawauso.Left(canvas, led, true);
     }

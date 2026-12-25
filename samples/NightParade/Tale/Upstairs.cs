@@ -24,7 +24,7 @@ internal sealed class Upstairs : Hunt
     /// <summary>Whether one has promised to give the face at the windows a name. Then this night belongs to it, and one is woken when the lamps are out.</summary>
     private static bool Face(ProjectGame w) => w.Fact("otama") == "asked" && w.Fact("otama.night") == ""; private static bool Woken(ProjectGame w) => w.Hour is > 22.45f or < 12;
 
-    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
+    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked, Again; public string Answer = ""; public int Halt, Heard; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Dog.Leave(); w.Dog.Naps = false; w.Facts.Remove("room.door"); if (w.Hunter.Seated) Up(w); }
@@ -146,7 +146,9 @@ internal sealed class Upstairs : Hunt
         : [(Interact, "[look]", "“Come in.”", "in"), (Use, "[charm]", "“Go home.”", "home")];
     public override bool Hands(ProjectGame w, PlayerCommand input)
     {
-        var n = Of(w); if (!n.Asked) return false;
+        var n = Of(w); if (!n.Asked) { n.Heard = 0; return false; }
+        // The hand that has just opened the door does not answer for you.
+        if (++n.Heard < 45) return true;
         foreach (var (press, _, _, does) in Says(w)) if ((input.Pressed & press) != 0) { n.Answer = does; break; }
         return true;
     }
