@@ -95,17 +95,19 @@ internal sealed class LongNeckPicture
 /// <summary>On the turntable: "show:neck" comes out of a collar and grows, "show:neck-near" is one piece of it at arm's length.</summary>
 internal static class LongNeckShow
 {
-    private static Folk.Likeness? _she;
+    private static Folk.Likeness? _warm, _bloodless;
     /// <summary>The head on the end of the neck. Asleep its eyes are open, and look at nothing.</summary>
-    public static void Head(Canvas c, Matrix4x4 top, bool asleep = false, bool sees = false)
+    public static void Head(Canvas c, Matrix4x4 top, bool asleep = false, bool sees = false, bool stern = false)
     {
-        if (!Folk.Likeness.Here("otama")) return; _she ??= new("otama");
+        if (!Folk.Likeness.Here("otama")) return; var _she = stern ? _bloodless ??= new("bloodless") : _warm ??= new("otama");
         if (asleep)
         {
             // The eyes are open and wet, and come after whoever stands there, slowly, like the eyes of somebody who is not sure whether this is still the dream.
             float dt = Math.Clamp(c.Time - _then, 0, .1f); _then = c.Time; Matrix4x4.Invert(top, out var back); var to = Vector3.Transform(c.Eye, back) - new Vector3(0, .12f, .06f); bool front = sees && to.Z > .15f;
             var want = front ? new Vector2(Math.Clamp(Atan2(to.X, to.Z), -.42f, .42f), Math.Clamp(Atan2(to.Y, to.Z), -.25f, .25f)) : new(0, -.03f); _gaze = Vector2.Lerp(want, _gaze, Exp(-dt * 1.6f)); _wonder = float.Lerp(front ? 1 : 0, _wonder, Exp(-dt * 1.2f));
             float wink = Exp(-Pow((c.Time % 5.3f - 4.1f) / .13f, 2)); _she["eyeBlinkLeft"] = MathF.Max(.26f - .26f * _wonder, wink * .95f); _she["eyeBlinkRight"] = MathF.Max(.33f - .33f * _wonder, wink * .95f); _she["jawOpen"] = .07f + .06f * _wonder; _she["browInnerUp"] = .15f + .55f * _wonder; _she["eyeWideLeft"] = _she["eyeWideRight"] = .30f * _wonder; _she.Gaze = _gaze;
+            // In the row she does not blink, and wonders about nothing.
+            _she["mouthFrownLeft"] = _she["mouthFrownRight"] = stern ? .55f : 0; if (stern) { _she["eyeBlinkLeft"] = _she["eyeBlinkRight"] = 0; _she["jawOpen"] = .02f; _she["browInnerUp"] = 0; _she["browDownLeft"] = _she["browDownRight"] = .25f; _she["eyeWideLeft"] = _she["eyeWideRight"] = .55f; } else _she["browDownLeft"] = _she["browDownRight"] = 0;
         }
         var rest = Folk.Likeness.Worlds([.. _she.Full.Bones])[_she.Full.FindBone("neck")].Translation; _she.Alone(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * top);
     }

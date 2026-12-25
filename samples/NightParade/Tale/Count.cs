@@ -47,8 +47,9 @@ internal static class Count
         if (n.Stroke == 0) return; long since = w.Tick - n.At; int known = Known(w), k = n.Stroke;
         if (since == 75 && k <= known) { Says(w, n, k); return; }
         if (since == 75 && k > known) { w.Facts["bell.morning"] = "more"; if (k <= Said.Length && k == known + 1 && Hears(w)) n.Offers = Math.Min(n.Apart - 90, 330); }
-        if (since == 170 && k <= known && !n.Mine) Puts(w, n, Houses[k - 1]);
-        if (k != n.All) return;
+        if (since == 170 && k <= known && !n.Mine && n.All > 1) Puts(w, n, Houses[k - 1]);
+        // It rings once when something has died. Somebody says one, and lies there waiting for two.
+        if (k != n.All || n.All == 1) return;
         // One of them is used to one more, and says it before he has noticed.
         if (since == n.Apart + 75 && k < known) { n.Alone = true; Says(w, n, k + 1); } if (n.Alone && since == n.Apart + 330) { Puts(w, n, Houses[k]); w.Facts["bell.known"] = k.ToString(); w.Facts["bell.morning"] = "less"; }
         if (since > n.Apart + 700) n.Stroke = 0;
