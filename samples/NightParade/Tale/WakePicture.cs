@@ -14,7 +14,7 @@ internal static class WakePicture
     private static ShaderMaterial Stuff(string name, float dirt = .3f, float edges = .5f, Vector4 tint = default, float moss = 0)
     {
         var wear = tint == default ? new Wear(dirt, edges, moss) : new Wear(dirt, edges, moss) { Tint = tint };
-        return name switch { "cedar" => Matter.Of("cedar", wear), "hinoki" => Matter.Of("hinoki", wear), "mat" => Matter.Of("mat", wear), "canvas" => Matter.Of("canvas", wear), "fieldstone" => Matter.Of("fieldstone", wear), "stoneware" => Matter.Of("stoneware", wear), "lacquer" => Matter.Of("lacquer", wear), "glaze" => Matter.Of("glaze", wear), "lime" => Matter.Of("lime", wear), "straw" => Matter.Of("straw", wear), _ => throw new ArgumentException(name) };
+        return name switch { "cedar" => Matter.Of("cedar", wear), "hinoki" => Matter.Of("hinoki", wear), "washi" => Matter.Of("washi", wear), "mat" => Matter.Of("mat", wear), "canvas" => Matter.Of("canvas", wear), "fieldstone" => Matter.Of("fieldstone", wear), "stoneware" => Matter.Of("stoneware", wear), "lacquer" => Matter.Of("lacquer", wear), "glaze" => Matter.Of("glaze", wear), "lime" => Matter.Of("lime", wear), "straw" => Matter.Of("straw", wear), _ => throw new ArgumentException(name) };
     }
     private static Mesh Wood(Vector3 size, float round, string stuff, int seed, bool turn = false) => Matter.Dress(Solid.RoundedBox(size, round, 2).Mesh, Stuff(stuff), seed, turn);
     private static Mesh Pot(string stuff, Vector4 tint, params ReadOnlySpan<Vector2> profile) => Matter.Dress(Solid.Turned(profile, 28).Mesh, Stuff(stuff, .2f, .4f, tint));
@@ -35,7 +35,7 @@ internal static class WakePicture
     public static void Body(Canvas canvas, Wake.Guest g, ProjectGame w)
     {
         if (!canvas.Sees(g.Feet, 2, 120)) return; var at = canvas.Between(g.Before, g.Feet); float goes = Math.Clamp(Far(g.Before, g.Feet) * 50, 0, 1);
-        canvas.Person(at - new Vector3(0, g.Sits ? .52f : 0, 0), g.Ahead, MathF.Sin(canvas.Time * 7) * goes, g.Id switch { "chiyo" => new(.40f, .10f, .08f, 1), "oyuki" => new(.36f, .33f, .28f, 1), "tadasuke" => new(.10f, .11f, .14f, 1), _ => new(.17f + g.Id.Length % 3 * .05f, .15f, .15f + g.Id.Length % 2 * .05f, 1) }, g.Id == "jinbei" && !g.Knows ? .32f : .03f);
+        canvas.Person(at - new Vector3(0, (g.Sits ? .52f : 0) + (g.Id is "suzu" or "kichi" ? .42f : 0), 0), g.Ahead, MathF.Sin(canvas.Time * 7) * goes, g.Id switch { "chiyo" => new(.40f, .10f, .08f, 1), "oyuki" => new(.36f, .33f, .28f, 1), "suzu" => new(.16f, .22f, .30f, 1), "tadasuke" => new(.10f, .11f, .14f, 1), _ => new(.17f + g.Id.Length % 3 * .05f, .15f, .15f + g.Id.Length % 2 * .05f, 1) }, g.Id == "jinbei" && !g.Knows ? .32f : .03f);
     }
 
     private static void Eighth(Wake.Now n, Canvas canvas, Heap heap)

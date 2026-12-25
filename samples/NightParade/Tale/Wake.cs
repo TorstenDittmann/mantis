@@ -30,9 +30,12 @@ internal sealed class Wake : Hunt
         /// <summary>From 0 to 1: how sure somebody is that there is a face that ought not to be there.</summary>
         public float Doubt; public int Saw = -1, Told = -1; public bool Sits = sits;
         public bool Knows => Saw >= 0;
+        /// <summary>The way home, point by point, and how long until one gets up for it. Behind its last point is a door.</summary>
+        public readonly Queue<Vector3> Home = []; public float Hurry = 1; public int Stays; public bool Gone; private int _way;
         public void Tick()
         {
-            Before = Feet; if (Goal is { } to && Flat(to - Feet) is var way && Length(way) > .25f) { Sits = false; Ahead = Turn(Ahead, Unit(way), .12f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.25f / 60), .22f); return; }
+            if (Home.Count > 0 && --Stays < 0) { if (Goal is not { } g || Far(g, Feet) < .5f || ++_way > 1300) { if (Goal == Home.Peek()) { _way = 0; Home.Dequeue(); if (Home.Count == 0) { Gone = true; return; } } Goal = Home.Peek(); } }
+            Before = Feet; if (Goal is { } to && Flat(to - Feet) is var way && Length(way) > .25f) { Sits = false; Ahead = Turn(Ahead, Unit(way), .12f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.25f * Hurry / 60), .22f); return; }
             if (Far(Look, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(Look - Feet)), Knows ? .035f : .06f);
         }
     }
@@ -134,7 +137,33 @@ internal sealed class Wake : Hunt
         yield return () => { head.Look = w.Hunter.Feet; return n.Answer != "" || Far(w.Hunter.Feet, On(0, 0)) > 34; }; if (n.Answer == "") { w.Facts["wake.pay"] = "left"; w.Speak("", 0); } n.Ask = -1;
         t = 0; yield return () => ++t > 420; if (n.Answer == "eighth") { foreach (var g in n.Guests) g.Look = Table(g); n.Guests.First(g => g.Id == "suma").Look = w.Hunter.Feet; }
         t = 0; yield return () => ++t > 160; w.Dog.Leave(); n.Done = true; if (Far(w.Hunter.Feet, On(0, 0)) < 18) w.Speak("“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”", 340);
-        t = 0; yield return () => { if (++t == 400) foreach (var g in n.Guests) g.Look = Table(g); return Far(w.Hunter.Feet, On(0, 0)) > 62; }; w.Finish(Verdict.None);
+        t = 0; yield return () => ++t > 260 || Far(w.Hunter.Feet, On(0, 0)) > 40;
+        // It is over. One after the other gets up and goes through a door, and in the end somebody stands there who has none.
+        var rest = Leaving(w); rest.Clear(); foreach (var g in n.Guests) { g.Goal = null; Leave(g); rest.Add(g); } if (n.Chiyo is { } girl) { girl.Goal = null; Leave(girl); rest.Add(girl); } n.Guests = []; n.Chiyo = null;
+        t = 0; yield return () => ++t > 420 || Far(w.Hunter.Feet, On(0, 0)) > 40; w.Finish(Verdict.None);
+    }
+    /// <summary>Who is still on the way home from the wake. They go on walking when the contract has ended.</summary>
+    internal static List<Guest> Leaving(ProjectGame w) => Leavers.GetValue(w, _ => []); private static readonly ConditionalWeakTable<ProjectGame, List<Guest>> Leavers = [];
+    /// <summary>Where the oldest bride stands when everybody has gone.</summary>
+    internal static Vector3 Alone => On(9.4f, -1.0f);
+    private static void Leave(Guest g)
+    {
+        float side = g.Feet is var at && Dot(at - On(0, 0), Right(Along)) < 0 ? -1 : 1; (int House, int Order) = g.Id switch { "gonta" => (14, 0), "sada" => (14, 1), "jinbei" => (24, 2), "wife" => (24, 3), "kichi" => (24, 4), "genzo" => (22, 1), "otama" => (15, 3), "suma" => (23, 5), "oyuki" => (0, 1), _ => (31, g.Id == "chiyo" ? 6 : 5) }; g.Stays = 20 + Order * 55;
+        float u = Dot(g.Feet - On(0, 0), Along); g.Home.Enqueue(On(u, side * 3.15f)); if (House == 0) { g.Home.Clear(); g.Home.Enqueue(On(u, side * 3.15f)); g.Home.Enqueue(On(8.6f, side * 3.15f)); g.Home.Enqueue(Alone); return; }
+        var door = House == 31 ? (At: Town.Head, Out: Town.Out(false)) : House == 23 ? (At: Town.Suma, Out: Town.Out(true)) : Homes.Momiji.Doors.First(d => d.House == House) is var d ? (d.At, d.Out) : default; float to = Dot(door.At - On(0, 0), Along), across = Dot(door.At - On(0, 0), Right(Along));
+        // Round the end of the tables, if the door is on the other side.
+        if (House == 31 || across * side < 0) { float end = to > 0 || House == 31 ? 8.6f : -6.2f; g.Home.Enqueue(On(end, side * 3.15f)); if (House == 31) g.Home.Enqueue(On(12, 0)); else g.Home.Enqueue(On(end, -side * 3.15f)); }
+        if (House != 31) g.Home.Enqueue(On(to, MathF.Sign(across) * 3.15f)); g.Home.Enqueue(Ground.On(door.At + Scale(door.Out, .1f)));
+    }
+    /// <summary>One tick for those who go home. Each door is heard.</summary>
+    internal static void Walk(ProjectGame w) { var rest = Leaving(w); foreach (var g in rest) { if (g.Stays == 0 && g.Sits) w.Cue("bench", g.Feet, .6f); g.Tick(); if (g.Gone && g.Id != "oyuki") w.Cue("door", g.Feet, .7f); } if (rest.RemoveAll(g => g.Gone && g.Id != "oyuki") > 0 && rest.Count(g => g.Id != "oyuki") == 0) w.Cue("last-broom", On(3, 1.5f), .8f); }
+
+    /// <summary>From six to eight the sun stands behind whoever comes in from the ridge. The own shadow is there first: this long, and this way.</summary>
+    private const float Shade = 8; private static Vector3 Falls => Unit(Along + Scale(Right(Along), .25f));
+    /// <summary>Whether the shadow of the hunter lies on the table before this guest.</summary>
+    private static bool Shaded(ProjectGame w, Guest g)
+    {
+        if (w.Hour is < 6 or > 8 || w.Weather is "rain" or "snow") return false; var h = w.Hunter; var at = Table(g) - h.Feet; float s = Math.Clamp(Dot(Flat(at), Falls), 0, h.Crouched ? Shade * .6f : Shade); return s > .8f && Far(Table(g), h.Feet + Scale(Falls, s)) < .55f;
     }
     private static Vector3 Table(Guest g) => g.Id switch { "tadasuke" => Board, "kichi" => On(-7, 0), "oyuki" => On(0, 2), _ => On(g.U, g.V > 0 ? 1.9f : -1.9f) };
 
@@ -173,6 +202,8 @@ internal sealed class Wake : Hunt
             float far = Far(g.Feet, h.Feet), front = Dot(g.Ahead, Unit(Flat(h.Feet - g.Feet))); if (g.Sleepy >= 1 || far > 10) continue;
             // Somebody who sits there and eats is a guest. Somebody who runs is not.
             float sees = far < .9f ? 1.4f : front > .35f ? 1 - far / 11 : front > -.2f ? .25f * (1 - far / 8) : 0;
+            // A shadow on the table that belongs to none of those who sit there. One looks for whose it is, also behind oneself.
+            if (Shaded(w, g)) { sees = MathF.Max(sees, .85f); if (g.Doubt < .3f) g.Doubt = .3f; }
             g.Doubt = Math.Clamp(g.Doubt + (sees > 0 ? sees * eats * moves * (1 - g.Sleepy * .6f) / 330 : -.0012f), 0, 1);
             if (g.Doubt > .45f && n.Ticks % 90 < 40) g.Look = h.Feet; else if (g.Told < 0) g.Look = Table(g);
             if (g.Doubt < 1) continue;
@@ -258,7 +289,7 @@ internal sealed class Wake : Hunt
         if (n.Pick < 0) n.Pick = (int)(random.Value() * 3.999f);
         if (Asks(w)) { var says = Sayings(w); if (n.Asked && n.Pick == 3) return Go(On(0, 0), true); return Press(says[n.Pick % says.Length].Press & (Interact | Reload | Use)); }
         if (w.Fact("hunt.wake") == "road") return n.Answer != "" || w.Fact("wake.told") != "" ? n.Lit && n.Answer != "silent" ? default : Go(On(0, 0), true) : Far(h.Feet, n.Chiyo?.Feet ?? Lantern) > 4 ? Go(n.Chiyo?.Feet ?? Lantern, true) : Look((n.Chiyo?.Feet ?? Lantern) + new Vector3(0, 1.2f, 0), default);
-        if (n.Done) return Go(Lantern, true); if (n.Quiet >= 0 || n.Guests.Length == 0) return Far(h.Feet, On(0, 0)) > 12 ? Go(On(0, 0), true) : default;
+        if (n.Done) return default; if (n.Quiet >= 0 || n.Guests.Length == 0) return Far(h.Feet, On(0, 0)) > 12 ? Go(On(0, 0), true) : default;
         // A careful guest eats, listens, writes a name and only then thanks the headman. A careless one runs in.
         if (skill < .5f) return Use_("wake.headman", n.Guests.First(g => g.Id == "tadasuke").Feet + new Vector3(0, 1.45f, 0));
         if (n.Ate < 0) return Use_("wake.eat", Seat); if (n.Ticks - n.Ate < 500) return default;

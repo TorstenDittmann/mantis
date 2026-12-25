@@ -98,7 +98,7 @@ internal static class Watermill
         m.Sheet(Looks.Water, (u, v) => new(Trough + (u - .5f) * 1.10f, Floor + .27f - .05f * v + .006f * Maker.Wave(u * 5, v * 24, 485), float.Lerp(-3.3f, 2.72f, v)), 8, 60, Vector3.UnitY, (u, v) => new(u, v * 6)); m.Sheet(Looks.Water, (u, v) => { float s = v * 1.05f; return new(Trough + (u - .5f) * (1.06f - .1f * v) , Floor + .22f - .62f * v * v, 2.72f + .42f * s + .02f * Sin(u * 19)); }, 10, 8, Vector3.UnitZ, (u, v) => new(u, v)); 
     }, 5);
 
-    private static void Cucumber(Maker m, float l, bool bitten)
+    internal static void Cucumber(Maker m, float l, bool bitten)
     {
         var path = new Vector3[9]; for (int i = 0; i < 9; i++) { float t = i / 8f; path[i] = new(.03f * Sin(t * PI), 0, (t - .5f) * l); } m.Tube(Looks.Leafy, path, t => .0165f * Pow(Sin(PI * Math.Clamp(t * .92f + .04f, .02f, .98f)), .32f) * (bitten && t > .8f ? .6f : 1), new(.55f, 1.25f, .8f), 10, (t, a) => 1 + .05f * Sin(a * 5) + .05f * Maker.Wave(t * 30, a * 3, 482), 0, true); if (bitten) m.Turned(Looks.Cake, path[7] + new Vector3(0, 0, .004f), [new(0, 0), new(.013f, 0), new(.011f, .004f), new(0, .003f)], new(.55f, .62f, .35f), 9, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
     }
