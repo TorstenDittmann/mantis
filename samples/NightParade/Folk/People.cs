@@ -66,7 +66,7 @@ internal static class People
     }
 
     // Who says what is written on the screen, by the words around it.
-    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki")];
+    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki"), ("says Tokuji", "tokuji"), ("says Genpachi", "genpachi"), ("this hot here", "tokuji"), ("with the net", "genpachi")];
     /// <summary>Somebody in a scene that is told. What they look at is a place on the ground, and if somebody stands there it is the face that they look at.</summary>
     public static bool Draw(Canvas canvas, Tale.Wake.Guest who, ProjectGame game)
     {
@@ -100,7 +100,7 @@ internal static class People
         }
         // What two of them mutter is not heard, but one sees the lips.
         bool mutters = says && !(game.VoiceTicks > 0 && _voice.Contains('“'));
-        if (who.Id == "otama") { if (seen == null) Known[who.Id] = seen = new(who.Id); seen.Body.Slip = who.Slip; } return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, who.Bow, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one, nod, who.Holds || who.Id == "otama" && game.Running is Tale.Wake || who.Id == "suzu" && game.Running is Tale.Upstairs && game.Fact("hunt.mill") == "settled", game.Running is Tale.Upstairs, Exact.Far(who.Before, who.Feet) * 60, who.Sits && !sleeps && game.Running is Tale.Wake ? Grips(who.Id) : 0));
+        if (who.Id == "otama") { if (seen == null) Known[who.Id] = seen = new(who.Id); seen.Body.Slip = who.Slip; } return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, who.Bow, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one, nod, who.Holds || who.Id == "otama" && game.Running is Tale.Wake || who.Id == "suzu" && game.Running is Tale.Upstairs && game.Fact("hunt.mill") == "settled", game.Running is Tale.Upstairs, Exact.Far(who.Before, who.Feet) * 60, who.Sits && !sleeps && game.Running is Tale.Wake ? Grips(who.Id) : 0, Within: who.Sits));
     }
     // Cups and bowls of the wake, see WakePicture.Body: how wide each is from its middle to its side.
     private static float Grips(string id) => id switch { "suma" or "sada" or "genzo" => .028f, "gonta" or "wife" => .058f, _ => 0 };
