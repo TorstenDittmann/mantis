@@ -70,6 +70,8 @@ public sealed partial class ProjectGame
         ("at:-1361.5,-339,0:after@9.5", false, [20]),
         ("at:-1581,-76.5,-120:strike@21", false, [20, 140]),
         ("at:-1628,-74,-95:gone@21", false, [20]),
+        ("at:-1287,-105.2,40:breath@12", false, [20, 90]),
+        ("at:-1277.5,-108.5,0:thaw@9", false, [20]),
         ("hunt:water:fight@21", true, [150, 1200]),
         ("hunt:water:after:settled@21", true, [60]),
         ("at:-1146,-309,250@8", false, [20]),
