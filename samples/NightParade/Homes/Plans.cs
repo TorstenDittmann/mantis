@@ -34,6 +34,7 @@ internal static class Plans
         ["terraces"] = Island.Terraces.Solids,
         ["bamboo"] = Island.Hushed.Solids,
         ["graves"] = Island.Graves.Solids,
+        ["wreck"] = Island.Stranger.Solids,
     };
 
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";

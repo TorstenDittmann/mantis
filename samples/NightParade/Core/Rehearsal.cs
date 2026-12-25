@@ -42,6 +42,8 @@ public sealed partial class ProjectGame
         ("place:terraces@9", false, [20]),
         ("place:bamboo@9", false, [20]),
         ("place:graves@9", false, [20]),
+        ("at:-420,738,185@13", false, [20]),
+        ("at:-419.4,759,180@20.5@wreck.end=shop", false, [20]),
         ("hermit:tidy@16", false, [20]),
         ("hermit:door@21", false, [20]),
         ("at:-745,363,280@16", false, [20]),
