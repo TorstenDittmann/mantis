@@ -25,6 +25,8 @@ internal static class Cold
     public static float Seen(ProjectGame w, float blend) { var n = Of(w); return Math.Clamp((Mix(n.Before, n.Much, blend) - .20f) / .80f, 0, 1); }
     /// <summary>Whoever breaks through ice has frozen hands at once.</summary>
     public static void Freeze(ProjectGame w) => Of(w).Much = 1;
+    /// <summary>Hands that something cold has touched.</summary>
+    public static void Add(ProjectGame w, float much) { var n = Of(w); n.Much = MathF.Min(1, n.Much + much); }
     /// <summary>Whether something warm is near enough to hold the hands to it.</summary>
     public static bool Warm(ProjectGame w) => Of(w).Warm;
     /// <summary>Ticks that every blow begins later. The first half of the cold costs nothing.</summary>
@@ -60,6 +62,7 @@ internal static class Cold
     /// <summary>Where the left hand is now, in the space of the eyes with X to the left, or nothing.</summary>
     public static (Vector3, Quaternion, float[], float)? Hand(ProjectGame w, float blend, float time)
     {
+        if (ColdWater.Of(w).Carries > 0) return (new Vector3(.165f, -.110f, -.470f), Blade.Limbs.Facing(new(-.22f, -.30f, -.93f), new(.30f, .93f, -.25f)), Blade.Curls.Of("left"), 1);
         var n = Of(w); float free = Mix(n.FreeBefore, n.Free, blend); if (free <= 0) return null; free = free * free * (3 - 2 * free); float shiver = MathF.Sin(time * 61) * .0012f * n.Much;
         if (n.Holds) return (new Vector3(.15f + shiver, -.13f, -.50f), Blade.Limbs.Facing(new(-.20f, .80f, -.55f), new(.12f, .50f, .85f)), Blade.Curls.Of("open"), free);
         return (new Vector3(.085f + shiver, -.150f + .004f * MathF.Sin(time * 2.1f), -.33f), Blade.Limbs.Facing(new(-.80f, .55f, -.25f), new(.30f, .45f, .85f)), Cupped, free);
@@ -83,7 +86,7 @@ internal static class Cold
 
     private static bool Near(ProjectGame w, Vector3 at)
     {
-        if (Yunomori.Warm(w, at) || Fishing.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
+        if (ColdWater.Iced(w) > .5f && Far(at, Isle.Of("yunomori").At) < 60) return false; if (Yunomori.Warm(w, at) || Fishing.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
         // Under a roof where a lamp burns, and right before the door.
         return Homestead.All.Any(h => { var p = h.At - at; return Length(p with { Y = 0 }) < MathF.Max(h.Room.X, h.Room.Z) + 1.2f && MathF.Abs(p.Y) < 4; });
     }

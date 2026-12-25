@@ -4,7 +4,7 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Homes;
 
-/// <summary>What is built on each place. A place without a real plan gets a grey one from its kind.</summary>
+/// <summary>What is built on each place. A place without a real plan stays empty in the game. With NIGHT_GREY=1 it shows a grey one from its kind, to see how much room it needs.</summary>
 internal static class Plans
 {
     /// <summary>The real ones, by the id of the place. Add yours in one line.</summary>
@@ -13,10 +13,12 @@ internal static class Plans
         ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); }, ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); }, ["teahouse"] = Ruin.Solids, ["lanterns"] = Seven.Solids, ["ridge"] = Ridge.Solids, ["foxgate"] = FoxGate.Solids, ["charcoal"] = Great.Charcoal.Solids, ["snowmen"] = Pass.Forty.Solids, ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); }, ["amagaura"] = Coast.Amagaura.Solids,
     };
 
+    private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";
+
     public static Plan Build(Place place)
     {
         var plan = new Plan(place);
-        if (Real.TryGetValue(place.Id, out var build)) build(plan); else Grey(place, plan);
+        if (Real.TryGetValue(place.Id, out var build)) build(plan); else if (Greys) Grey(place, plan);
         return plan;
     }
 

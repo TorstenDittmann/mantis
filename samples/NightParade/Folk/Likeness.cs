@@ -29,7 +29,8 @@ internal sealed partial class Likeness
             if (Made != name) Skin = Skin.With("look", new Vector4(skin / Colours[Made].Skin, 1)); /* who has somebody else's face has the skin of their own hands on it */ if (name == "frozen") Skin = Skin.With("look", new Vector4(1.10f, 1.50f, 2.05f, 1)); if (name == "dokai") Skin = Skin.With("scalp", new Vector4(.150f, .135f, .125f, .42f)); Heads = [.. Enumerable.Range(0, 9).Select(i => Made_(i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
         }
     }
-    private static readonly Dictionary<string, Model> Models = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Model>> Models = [];
+    private static Model Of(string name) => Models.GetOrAdd(name, n => new(() => new(n))).Value;
     /// <summary>The colour of the hair, of the grey in it and how much of it there is, and the skin of hands and throat.</summary>
     private static readonly Dictionary<string, (Vector4 Hair, Vector4 Grey, Vector3 Skin)> Colours = new()
     {
@@ -139,7 +140,18 @@ internal sealed partial class Likeness
     internal readonly SkinnedModel Full;
     public Likeness(string name = "oyuki")
     {
-        if (!Models.TryGetValue(name, out var model)) Models[name] = model = new(name); _model = model; Full = model.Heads[0].Value; _rest = Full.Bones[Full.FindBone("neck")].Translation; _shape = new float[Full.Morphs.Count];
+        var model = _model = Of(name); Full = Bathers.ContainsKey(name) ? Rig($"folk_{model.Made}_head") : model.Heads[0].Value; /* who sits in the bath has no dry head near by */ _rest = Full.Bones[Full.FindBone("neck")].Translation; _shape = new float[Full.Morphs.Count];
+    }
+
+    /// <summary>Everything that a picture of somebody needs in this dress, from far to near, one piece after the other. Any thread may make it. See <see cref="People.Ahead"/>.</summary>
+    public static IEnumerable<Action> Ahead(string name, Kind dressed, bool sits)
+    {
+        yield return () => _ = new Likeness(name);
+        for (int level = 2; level >= 0; level--)
+        {
+            int head = level + 3 * (int)dressed, body = dressed == Kind.Bathing && !sits ? -1 : sits && dressed == Kind.Out && Outfits[name].Straw is "cape" or "hat" or "rain" ? 8 + level : 2 * level + (sits ? 0 : 1);
+            yield return () => _ = Of(name).Heads[head].Value; if (body >= 0) yield return () => _ = Of(name).Bodies[body].Value;
+        }
     }
 
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
@@ -240,11 +252,13 @@ internal sealed partial class Likeness
         // The rows come in an order in which any first part covers the head.
         int locks_ = tail ? 60 : 430; var order = Enumerable.Range(0, level switch { 0 => locks_, 1 => tail ? 20 : 150, _ => tail ? 6 : 40 }); int step = level switch { 0 => 1, 1 => 2, _ => 3 }; float wide = level switch { 0 => 1, 1 => 2.1f, _ => 3.4f } * (tail ? .0085f : .0125f);
         // Before the ears hang a few thin ends. Where all hair is short, as on a boy, each of them has to cover its place.
-        bool crop = lines.Take(locks_).Order(Comparer<Vector3[]>.Create((a, b) => Way(a).CompareTo(Way(b)))).ElementAt(Math.Min(lines.Length, locks_) / 2) is var middle && Way(middle) < .10f;
+        bool cropped = lines.Take(locks_).Order(Comparer<Vector3[]>.Create((a, b) => Way(a).CompareTo(Way(b)))).ElementAt(Math.Min(lines.Length, locks_) / 2) is var middle && Way(middle) < .10f;
+        // A child's fringe is cut too, though the rest is tied: it ends above the eyes.
+        bool Cut_(Vector3[] l) => cropped || !tail && l[^1] is { Z: > -.030f, Y: > .022f } end && MathF.Abs(end.X) < .053f && l[0].Y > .060f;
         var at = new List<Vertex>(); var ix = new List<uint>(); var from = new List<int>(); const int Across = 3;
         foreach (int s in order)
         {
-            if (!tail && Way(lines[s]) < .035f) continue; // a lock as wide as it is long is a plate
+            if (!tail && Way(lines[s]) < .035f) continue; bool crop = Cut_(lines[s]); // a lock as wide as it is long is a plate
             int count = 0; float tint = rows[s * Points].UV.X, slim = tail || crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim;
             if (!tail && level == 0)
             {
@@ -273,7 +287,7 @@ internal sealed partial class Likeness
         // Below them lies a dark cap of wide smooth bands, so that no light and no skin comes through.
         if (!tail) for (int s = 0; s < order.Count(); s++)
         {
-            if (Way(lines[s]) < .035f) continue; int count = 0; float tint = rows[s * Points].UV.X; float slim = crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim; if (slim < .45f) continue; // a thin end hangs alone before the ear, and a dark band behind it would be a stick
+            if (Way(lines[s]) < .035f) continue; bool crop = Cut_(lines[s]); int count = 0; float tint = rows[s * Points].UV.X; float slim = crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim; if (slim < .45f) continue; // a thin end hangs alone before the ear, and a dark band behind it would be a stick
             for (int k = 0; k < Points - 2; k += k == 0 ? 2 : 3)
             {
                 var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float w = wide * slim * 1.9f * (1 - .5f * k / Points) * (k == 0 ? .35f : 1);
@@ -364,6 +378,9 @@ internal sealed partial class Likeness
     /// <summary>Whether the right hand carries a lantern on a stick, and where that hand is since the body was last drawn.</summary>
     public bool Lamp { get; set; }
     public Matrix4x4 Hand { get; private set; }
+    /// <summary>What both hands go out to, in the body's own space, and how far they are on the way, from 0 to 1.</summary>
+    public Vector3? Takes { get; set; }
+    public float Took { get; set; }
     /// <summary>The head goes round on the neck, level and without haste, and the eyes go to whoever is there.</summary>
     public void Wring(float left, Vector3? seen)
     {
@@ -405,6 +422,19 @@ internal sealed partial class Likeness
                 var bend = a + (way * cos + pole * Sqrt(1 - cos * cos)) * upper; var first = Between(b - a, bend - a); var second = Between(c - b, a + way * long_ - bend);
                 var fingers = Vector3.Normalize((c - b) with { Y = 0 }); var down = Vector3.Normalize(new Vector3(-s * .06f, -1, .16f)); var turned = Turned(down, new(-s, 0, .25f)) * Quaternion.Inverse(Turned(fingers, Vector3.UnitY));
                 bones[arm] = bones[arm] with { Rotation = first }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Inverse(first) * second }; bones[hand] = bones[hand] with { Rotation = Quaternion.Inverse(second) * Quaternion.Slerp(Quaternion.Identity, turned, t) };
+            }
+        }
+        if (Takes is { } wants && Took > 0 && !sits)
+        {
+            // Both hands go out to one thing, the palms toward each other, as one takes a face or a cup. The arms only reach so far, and then the hands stay before it.
+            var rest = Worlds([.. model.Bones]); float t = Took * Took * (3 - 2 * Took); foreach (var (side, s) in new[] { (".L", 1f), (".R", -1f) })
+            {
+                int arm = B("arm" + side), elbow = B("elbow" + side), hand = B("hand" + side); Vector3 a = rest[arm].Translation, b = rest[elbow].Translation, c = rest[hand].Translation; float upper = Vector3.Distance(a, b), fore = Vector3.Distance(b, c);
+                var to = wants + new Vector3(s * .075f, -.02f, -.115f); var way = to - a; float long_ = Math.Clamp(way.Length(), .16f, (upper + fore) * .985f); way = Vector3.Normalize(way);
+                float cos = Math.Clamp((upper * upper + long_ * long_ - fore * fore) / (2 * upper * long_), -1, 1); var pole = new Vector3(s * .55f, -1, -.25f); pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way));
+                var bend = a + (way * cos + pole * Sqrt(1 - cos * cos)) * upper; var end = a + way * long_; var first = Between(b - a, bend - a); var second = Between(c - b, end - bend);
+                var fingers = Vector3.Normalize((c - b) with { Y = 0 }); var along = Vector3.Normalize(Vector3.Normalize(end - bend) + new Vector3(-s * .15f, .35f, .5f)); var turned = Turned(along, new(-s, .25f, 0)) * Quaternion.Inverse(Turned(fingers, Vector3.UnitY));
+                bones[arm] = bones[arm] with { Rotation = Quaternion.Slerp(bones[arm].Rotation, first, t) }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Slerp(bones[elbow].Rotation, Quaternion.Inverse(first) * second, t) }; bones[hand] = bones[hand] with { Rotation = Quaternion.Slerp(bones[hand].Rotation, Quaternion.Inverse(second) * turned, t) };
             }
         }
         // Something in the hands stands in the lap between both palms, and goes up to the mouth with them. A hand that talks goes up alone.

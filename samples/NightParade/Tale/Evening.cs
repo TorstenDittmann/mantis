@@ -48,14 +48,14 @@ internal sealed class Evening : Hunt
 
     internal sealed class Now
     {
-        public bool Leaves, Gone, In, Asks, Stays, Out, Bed, Cup, Shuts; public string Said = "", Answer = ""; public int Ticks, Heard, Visit; public float Lid, LidBefore; public (string Id, string Text, int From)? Says;
+        public bool Here, Leaves, Gone, In, Asks, Stays, Out, Bed, Cup, Shuts; public string Said = "", Answer = ""; public int Ticks, Heard; public float Lid, LidBefore; public (string Id, string Text, int From)? Says;
         public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>A new game begins, and nothing of the last one may be left.</summary>
     internal static void Forget(ProjectGame w) => Games.Remove(w);
-    public override void Clear(ProjectGame w) { base.Clear(w); if (w.Hunter.Seated) Up(w, w.Hunter.Feet); Games.Remove(w); w.Dog.Naps = false; w.Dog.Leave(); }
+    public override void Clear(ProjectGame w) { base.Clear(w); if (w.Hunter.Seated) Up(w, w.Hunter.Feet); Games.Remove(w); ColdWater.Forget(w); w.Dog.Naps = false; w.Dog.Leave(); }
 
     /// <summary>Whether somebody sits in the water without a blade. Then the others go on talking.</summary>
     internal static bool Bathes(ProjectGame w) => w.Running is Evening && w.Hunter.Seated && w.Fact("hunt.bath") is "pool" or "yard";
@@ -70,13 +70,6 @@ internal sealed class Evening : Hunt
     /// <summary>How far the eyes are closed, from 0 to 1.</summary>
     internal static float Lid(ProjectGame w, float blend) => w.Running is Evening ? Easing.Smooth(float.Lerp(Of(w).LidBefore, Of(w).Lid, blend)) : 0;
     internal static Vector3? Voice(ProjectGame w, string text) => w.Running is Evening && Of(w).Says is { } s && s.Text == text ? s.Id is "toyo" or "dokai" ? Bathers.Mouth(s.Id) + new Vector3(0, .1f, 0) : s.Id == "isaku" ? Home.On(-.1f, 1.5f, -.6f) : null : null;
-
-    // STAND-IN until Pass's ColdWater.Visit is in the game branch: she asks after nine seconds and is gone five seconds after the answer.
-    private static bool Visits(ProjectGame w, bool answered)
-    {
-        var n = Of(w); if (!answered) { if (n.Visit < 540 && ++n.Visit == 300) w.Speak("“Forgive me. A cup of cold water.”", 240); return n.Visit >= 540; }
-        return ++n.Visit < 840;
-    }
 
     private static void Speak(ProjectGame w, string id, string text, int ticks) { Of(w).Says = (id, text, Of(w).Ticks); w.Speak(text, ticks); }
     private static void Down(ProjectGame w, Vector3 at, float low, Vector3 to) { var h = w.Hunter; h.Feet = h.FeetBefore = at; h.Seated = true; h.Low = low; h.Face(to); h.Pitch = -.02; }
@@ -118,8 +111,8 @@ internal sealed class Evening : Hunt
     private static IEnumerable<Func<bool>> Knock(ProjectGame w)
     {
         if (w.Fact("water.first") == "slept") yield break;
-        var n = Of(w); w.Facts.Remove("water.first"); w.Facts.Remove("water.cup"); Down(w, Seat, .52f, Middle); w.Hour = MathF.Max(w.Hour, 21.7f); w.Hunter.Lamp.Lit = false; w.Dog.Naps = false; w.Dog.Visit(BathYard.Stand(Edge.X - Into.X * 1.0f + .9f, Edge.Y - Into.Y * 1.0f + .7f), Gate); bool here = false;
-        yield return () => here = Visits(w, false); n.Asks = true; int t = 0; yield return () => { Visits(w, false); return n.Answer != "" || ++t > 1100; };
+        var n = Of(w); w.Facts.Remove("water.first"); w.Facts.Remove("water.cup"); Down(w, Seat, .52f, Middle); w.Hour = MathF.Max(w.Hour, 21.7f); w.Hunter.Lamp.Lit = false; w.Dog.Naps = false; w.Dog.Visit(BathYard.Stand(Edge.X - Into.X * 1.0f + .9f, Edge.Y - Into.Y * 1.0f + .7f), Gate); 
+        yield return () => n.Here; n.Asks = true; int t = 0; yield return () => n.Answer != "" || ++t > 1100;
         n.Asks = false; if (n.Answer == "") n.Answer = "silent";
         if (n.Answer == "cup")
         {
@@ -128,9 +121,9 @@ internal sealed class Evening : Hunt
             t = 0; yield return () => n.Cup || ++t > 2700 || Away(w, 40);
             if (n.Cup)
             {
-                // She takes it in both hands, and gives it back.
-                w.Facts["water.cup"] = "full"; w.Cue("cup", Bar, .8f); t = 0; yield return () => ++t > 120; w.Facts["water.cup"] = "gone"; t = 0; yield return () => ++t > 170; w.Speak("“It is still warm,” she says, and thanks you.", 300);
-                t = 0; yield return () => ++t > 230; w.Facts["water.cup"] = "ice"; w.Cue("cup", Bar, .6f); Cold.Freeze(w);
+                // Nobody sees her take it. One blinks, a cup is set down, and it stands where it stood.
+                w.Facts["water.cup"] = "full"; w.Cue("cup", Bar, .8f); t = 0; yield return () => ++t > 100; foreach (var part in Shut(w, () => { w.Facts["water.cup"] = "ice"; w.Cue("cup", Bar, .6f); Cold.Freeze(w); }, 70)) yield return part;
+                w.Speak("“It is still warm,” she says, and thanks you.", 300); t = 0; yield return () => ++t > 200;
             }
             else n.Answer = "silent";
         }
@@ -138,11 +131,11 @@ internal sealed class Evening : Hunt
         w.Facts["water.first"] = n.Answer; w.Facts["evening.cup"] = n.Answer == "sent" ? "away" : n.Answer; n.Leaves = true;
         if (n.Answer != "cup")
         {
-            // Three knocks, but not here. A door slides, as a door slides for a guest.
-            t = 0; yield return () => ++t > 420; w.Cue("knock", Door(1.3f), 1); t = 0; yield return () => ++t > 260; w.Cue("door", Door(1), .9f);
+            // Three knocks, but not here. A door slides, as a door slides for a guest. Whoever has got out of the water by then can still do nothing about it.
+            t = 0; yield return () => ++t > 900; w.Cue("knock", Door(1.3f), 1); t = 0; yield return () => ++t > 230; w.Cue("door", Door(1), .9f); t = 0;
         }
-        t = 0; yield return () => ++t > 240 && n.Gone;
-        if (w.Hunter.Seated) foreach (var part in Shut(w, () => Up(w, Beside), 20)) yield return part;
+        t = 0; yield return () => ++t > 200 && n.Gone;
+        if (w.Hunter.Seated) { t = 0; yield return () => n.Out || ++t > 600; foreach (var part in Shut(w, () => Up(w, Beside), 20)) yield return part; }
     }
 
     // ---------------------------------------------------------------- the night, and the morning
@@ -175,7 +168,7 @@ internal sealed class Evening : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 45f, 0, 1); if (Knocks(w) && n.Leaves && !n.Gone) n.Gone = !Visits(w, true); else if (Knocks(w) && n.Answer != "" && !n.Leaves) Visits(w, false);
+        var n = Of(w); n.Ticks++; n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 45f, 0, 1); if (Knocks(w) && !n.Gone) { n.Here = ColdWater.Visit(w, n.Leaves); n.Gone = n.Leaves && !n.Here; }
         if (n.Says is { } s && n.Ticks - s.From > 330 && !n.Asks) n.Says = null;
     }
 
@@ -202,6 +195,7 @@ internal sealed class Evening : Hunt
             yield return new("bath.out", Stone, "Take the blade and get out", g => Of(g).Out = true) { Reach = 3 };
             yield return new("bath.stay", Middle + new Vector3(0, .35f, 0), "Close your eyes for a while", g => Of(g).Stays = true) { Reach = 5 };
         }
+        if (step == "knock" && n.Gone && w.Hunter.Seated) yield return new("bath.out", Stone, "Take the blade and get out", g => Of(g).Out = true) { Reach = 3 };
         if (step == "knock" && n.Answer == "cup" && !n.Cup && !w.Hunter.Seated) yield return new("water.give", Bar, "Set a cup of cold water between the posts", g => Of(g).Cup = true) { Reach = 2.6f };
         if (step == "fire" && !n.Bed && !w.Hunter.Seated) yield return new("bath.bed", Mat + new Vector3(0, .1f, 0), "Lie down by the fire", g => Of(g).Bed = true) { Reach = 2.4f };
         if (step == "ice" && w.Fact("water.first") != "cup") yield return new("ice.door", Door(1.1f), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("The ice is on the inside. Somebody has set out two cups.", 270); }) { Reach = 3.2f };
@@ -240,7 +234,7 @@ internal sealed class Evening : Hunt
     }
     public override void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w);
+        if (Knocks(w)) Frost.Draw(w, canvas, ColdWater.Of(w));
         // The blade lies on the board, an arm's length too far away.
         if (!w.Hunter.Seated || w.Fact("hunt.bath") is not ("pool" or "knock" or "yard")) return; float turn = MathF.Atan2(Into.X, Into.Y) + 1.35f; Board.Draw(canvas, Matrix4x4.CreateRotationY(turn + MathF.PI / 2) * Matrix4x4.CreateTranslation(Stone + new Vector3(0, .03f, 0))); var place = Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Stone + new Vector3(0, .03f, 0));
         foreach (var (name, mesh) in Blade.Kit.Scabbard.Concat(Blade.Kit.Katana.Where(k => k.Name != "steel"))) canvas.Scene.Batches.Add(new(mesh, [new(place, Vector4.Zero)]) { Id = "evening-blade-" + name });
@@ -260,6 +254,7 @@ internal sealed class Evening : Hunt
         if (n.Shuts) return default;
         if (step == "yard") return Touch("bath.in", Stone, 1.2f, Beside);
         if (step == "pool") return n.Pick == 3 ? Touch("bath.out", Stone, 9) : Touch("bath.stay", Middle + new Vector3(0, .35f, 0), 9);
+        if (step == "knock" && n.Gone && h.Seated) return Touch("bath.out", Stone, 9);
         if (step == "knock") return n.Answer == "cup" && !n.Cup && !h.Seated ? Touch("water.give", Bar, 1.3f, Gate) : Look(Bar, default);
         if (step == "fire") return h.Seated ? default : Inside(h.Feet) ? Touch("bath.bed", Mat + new Vector3(0, .1f, 0), 1.2f) : Leads(h.Feet, Sill, Walk) ?? Walk(Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, h.Feet.Y < Mat.Y - .5f && Far(h.Feet, Sill) > 1 ? Yunomori.Fishers.House.Z + 1.0f : 0));
         if (step == "ice")

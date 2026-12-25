@@ -32,7 +32,7 @@ internal static class Leaves
     /// <summary>What was hunted, in the order in which it is painted: contract, name, picture, and how it ended.</summary>
     public static IEnumerable<(string Hunt, string Name, string Picture, string Ending)> Ended(ProjectGame w)
     {
-        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern")])
+        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki")])
             if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
     }
 
@@ -50,6 +50,9 @@ internal static class Leaves
             ("mill", _) => "The wheel turns a beat faster.",
             ("lantern", "killed") => "The road is dark now, as a road is.",
             ("lantern", "bound") => "One can read by this page at night.",
+            ("water", "killed") => "The girl of the bath asks who that was.",
+            ("water", "bound") => "This page is cold, even in summer.",
+            ("water", _) => "In Yunomori a window stays open at night.",
             ("lantern", _) => "Nobody has lit your lantern tonight.",
             _ => ""
         }, ending switch { "killed" => "Your blade bites deeper.", "bound" => "It comes out once, in a fight.", _ => "It will remember you once, when you fall." });
