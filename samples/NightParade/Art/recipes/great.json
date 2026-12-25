@@ -5,7 +5,12 @@
     "../Assets/Great/ape-far.cast": "great/bake.cs",
     "../Assets/Great/satori-near.cast": "great/satori.cs",
     "../Assets/Great/satori-middle.cast": "great/satori.cs",
-    "../Assets/Great/satori-far.cast": "great/satori.cs"
+    "../Assets/Great/satori-far.cast": "great/satori.cs",
+    "../Assets/Great/saru-near.cast": "great/saru.cs",
+    "../Assets/Great/saru-middle.cast": "great/saru.cs",
+    "../Assets/Great/saru-far.cast": "great/saru.cs",
+    "../Assets/Great/troop-near.cast": "great/saru.cs",
+    "../Assets/Great/troop-middle.cast": "great/saru.cs"
   },
   "surfaces": {
     "great_skin": {
@@ -19,6 +24,12 @@
     },
     "great_rime": {
       "source": "great/rime.glsl"
+    },
+    "great_mask": {
+      "source": "great/mask.glsl"
+    },
+    "great_robe": {
+      "source": "great/robe.glsl"
     }
   }
 }

@@ -9,7 +9,7 @@ float creases(vec2 p) { return .55 * abs(noise2(p * vec2(1., 2.6)) - .5) + .45 *
 // p is in millimetres.
 float relief(float kind, vec2 p) { if (kind > .5) return 0.; return .00032 * creases(p * .22) + .00020 * creases(p * .62) + .00007 * fields(p * vec2(.85, 1.15) + 1.2 * noise2(p * .3)); }
 void surface(inout Surface s, SurfaceInput i) {
-    float kind = floor(i.color.z + .5); vec2 p = i.uv * 1000.; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    float kind = floor(i.color.z + .5); vec2 p = i.uv * 1000.; vec3 n = normalize(i.normal); bool back = dot(n, i.view) < 0.; if (back) n = -n;
     vec3 c; s.metallic = 0.; float rough = .55, open = clamp(i.color.y, 0., 1.); s.scatter = vec3(.45, .22, .16);
     if (kind > 5.5) {
         // Moss
@@ -34,6 +34,7 @@ void surface(inout Surface s, SurfaceInput i) {
         c *= .88 + .15 * fields(p * vec2(.85, 1.15) + 1.2 * noise2(p * .3)); c *= mix(vec3(.38, .22, .19), vec3(1.), smoothstep(0., .75, open)); c = mix(c, vec3(.33, .295, .255), under * .85);
         float wet = smoothstep(.15, .85, -i.color.w + .25 * (noise2(p * .5) - .5)); c = mix(c, vec3(.13, .030, .030) * mix(.15, 1., open), wet); rough = mix(.50, .66, cloud) + .12 * under; rough = mix(rough, .26, wet);
     }
+    if (back) s.scatter = vec3(.05); // The engine lets red light run round the other side of a sheet, and only green and blue would be left here.
     s.snow = 0.; // It is warm.
     float height = relief(kind, p); vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = ((relief(kind, p + dFdx(p)) - height) * r1 + (relief(kind, p + dFdy(p)) - height) * r2) * sign(area); float near = 1. - smoothstep(.0003, .0014, length(dx) + length(dy));
     s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.occlusion = mix(.25, 1., open); s.alpha = 1.;

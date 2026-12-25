@@ -41,7 +41,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         var inputs = new List<ScheduledInput<PlayerCommand>>();
         int over = 0;
         // In the studio a minute is enough for a picture, except for the way to the lake.
-        if (Show.Stage is not (null or "litter")) most = 60 * (Show.Stage.StartsWith("vixen:") ? 150 : 90);
+        if (Show.Stage is not (null or "litter")) most = 60 * (Show.Stage.StartsWith("vixen:") ? 150 : Show.Stage.StartsWith("hunt:sarugami") ? 240 : 90);
         while (game.Tick < most && over < 240)
         {
             var command = pilot.Think();
@@ -69,16 +69,17 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose();
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _silk != null || _snow != null || _cold != null || _white != null || _marsh != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _silk != null || _snow != null || _cold != null || _white != null || _marsh != null || _lost != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
-    private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Yokai.SilkGuide? _silk; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white; private Blade.MarshGuide? _marsh;
+    private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Yokai.SilkGuide? _silk; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white; private Blade.MarshGuide? _marsh; private Blade.RoadGuide? _lost;
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
         if (Show.Stage?.StartsWith("whiteout:") == true) return (_white ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
+        if (Show.Stage?.StartsWith("longroads:") == true) return (_lost ??= new(Show.Stage[10..].Split('@')[0] switch { "drill" or "follow" => "teach", "post" => "walk", var other => other })).Press(game);
         if (Show.Stage?.StartsWith("marsh:fight") == true || Show.Stage?.StartsWith("marsh:walk") == true || Show.Stage?.StartsWith("marsh:seek") == true) return (_marsh ??= new(Show.Stage.Split('@')[0].Split(':') is [_, "fight", var side] ? side : Show.Stage.StartsWith("marsh:walk") ? "walk" : "gong")).Press(game);
         if (Show.Stage?.StartsWith("coldfire:") == true) return (_cold ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("vixen:") == true) return (_snow ??= new(Show.Stage[6..].Split('@')[0])).Press(game);

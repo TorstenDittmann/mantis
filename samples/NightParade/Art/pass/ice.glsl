@@ -1,11 +1,11 @@
 // Ice that has grown drop by drop: dark and clear in its heart, pale where it is thin, with white plumes, bubbles and cracks that lie inside and move against the surface as one walks past.
-//   color R how white it is, G how fast water runs down over it, or is all there is, B 1 where it lies and does not hang, and .25 or .65 instead where it also gives light of its own, as bright as alpha and whoever draws it say
+//   color R how white it is, G how fast water runs down over it, or is all there is, B 1 where it lies and does not hang, alpha below 1 where it gives light of its own, so much, times how bright whoever draws it says
 // The noise is asked at turned and bent places, because a grid of squares shows in anything as smooth as ice.
 float cloud(vec2 p) { p = vec2(.80 * p.x - .60 * p.y, .60 * p.x + .80 * p.y); p += .45 * vec2(noise2(p * 1.3 + 4.), noise2(p.yx * 1.3 + 11.)); return .52 * noise2(p) + .28 * noise2(p.yx * 2.17 + 7.1) + .20 * noise2(p * 4.63 + 2.3); }
 // Air that has frozen in: long drops in rows, each in a cell of its own.
 float bubbles(vec2 p, float size) { p /= size; p.y *= .42; vec2 c = floor(p), f = fract(p) - .5; float dice = hash21(c), r = .10 + .26 * hash21(c + 5.3); vec2 off = (vec2(hash21(c + 1.7), hash21(c + 9.1)) - .5) * .4; float d = length(f - off) / r; return dice > .70 ? smoothstep(1., .82, d) * (.6 + .4 * smoothstep(.35, .95, d)) : 0.; }
 void surface(inout Surface s, SurfaceInput i) {
-    vec3 p = i.position, n = normalize(i.normal), eye = normalize(cameraPosition() - p), side = normalize(vec3(n.z, 0., -n.x) + 1e-5); float away = distance(p, cameraPosition()), close = 1. - smoothstep(5., 20., away), near = 1. - smoothstep(1.5, 6., away), runs = i.color.g, white = i.color.r, y = p.y + runs * 5.5 * i.time, lies = step(.5, i.color.b), glows = step(.1, i.color.b) * step(i.color.b, .4) + step(.6, i.color.b) * step(i.color.b, .7);
+    vec3 p = i.position, n = normalize(i.normal), eye = normalize(cameraPosition() - p), side = normalize(vec3(n.z, 0., -n.x) + 1e-5); float away = distance(p, cameraPosition()), close = 1. - smoothstep(5., 20., away), near = 1. - smoothstep(1.5, 6., away), runs = i.color.g, white = i.color.r, y = p.y + runs * 5.5 * i.time, lies = step(.5, i.color.b), glows = step(i.color.a, .99);
     // What lies has its rows along the ground.
     p.y += lies * 1.3 * dot(p.xz, vec2(-.56, .83)); y += lies * 1.3 * dot(p.xz, vec2(-.56, .83));
     // What is as large as a house has large flutes and plumes.

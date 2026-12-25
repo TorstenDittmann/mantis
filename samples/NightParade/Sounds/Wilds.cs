@@ -57,11 +57,15 @@ internal sealed class Wilds
         if (sings && season == Region.White && calm > .8f && --_song <= 0) { _song = _dice.Next(420, 1100); var (s, c) = SinCos(_dice.Range(0, 6.283f)); float far = _dice.Range(18, 45); Now.Add(("nightingale", w.Hunter.Eyes + new Vector3(s * far, 5, c * far), 1)); }
     }
 
+    private static float Under(ProjectGame w) => Easing.Smooth(Coast.Umbrellas.Shelter(w));
+
     /// <param name="bed">Plays a recording around the player.</param>
     /// <param name="at">Plays one at a point: name, where, volume, near, far.</param>
     public void Loops(ProjectGame w, Rooms rooms, Action<string, float> bed, Action<string, Vector3, float, float, float> at)
     {
-        float roof = rooms.Shelter, open = .35f + .65f * (1 - roof); foreach (var (name, volume) in _now) bed(name, volume * open);
+        float roof = rooms.Shelter, open = .35f + .65f * (1 - roof); foreach (var (name, volume) in _now) bed(name, volume * open * (name == "bed_rain" ? 1 - .4f * Under(w) : 1));
+        // Under an umbrella the rain is no longer around one. It is a hand above one's head, on paper.
+        if (_now.GetValueOrDefault("bed_rain") > .02f && Under(w) > .02f) bed("bed_umbrella", .75f * _now["bed_rain"] * Under(w) * (1 - roof));
         if (_now.GetValueOrDefault("bed_rain") > .02f && roof > .3f) bed("bed_eaves", _now["bed_rain"] * roof);
         // In the bay of Amagaura it only laps, and when the rain has stopped one hears nothing of it.
         float bay = Easing.Smooth((Coast.Bay.Off(w.Hunter.Feet.X, w.Hunter.Feet.Z) - 40) / 90); if (_coast > 0) at("bed_shore", _sea, .9f * (.28f * (1 - .85f * Quiet) * (1 - bay) + bay), 20, 260);
