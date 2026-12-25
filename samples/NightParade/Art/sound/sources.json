@@ -1353,6 +1353,12 @@
     "split": "train",
     "row": 123260
   },
+  "450848": {
+    "title": "snow block of snow igloo brick put down crunch or hit or pat (works at low level).",
+    "by": "kyles",
+    "license": "CC0-1.0",
+    "sha256": "c1639188bd2d1bb999161b6ff7eee285e417c7bbf0b0f6f35dc57ca8858646c8"
+  },
   "451907": {
     "title": "moving junk debris to open blocked apartment back door wood.",
     "by": "kyles",
@@ -1360,6 +1366,12 @@
     "sha256": "d81e6ae6a566aa6ea7b088ba82da567229c529b7001443638da62eb7726738f0",
     "split": "train",
     "row": 26134
+  },
+  "451980": {
+    "title": "footsteps heavy rubber boots forest deep packed snow falls.",
+    "by": "kyles",
+    "license": "CC0-1.0",
+    "sha256": "029bbb20618ef3ffb7a01b6041d233f20f0eeee8290481345f807b43ed56348a"
   },
   "452109": {
     "title": "branch break snap crunch nice.",
@@ -1528,6 +1540,12 @@
     "sha256": "0784d583bf6a057e13824623dfde1c0752bcdce74393e036880d1f5b2b6c24f3",
     "split": "test",
     "row": 11842
+  },
+  "481148": {
+    "title": "R27-28-Big Cold Winter Wind.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "59fac02a1408fdc2fb3f7e89d84023d4a9f817f873244710dd42ca71665dd60a"
   },
   "481861": {
     "title": "R18-33-Drag Wood Box on Wood Floor.",
@@ -2055,6 +2073,18 @@
     "split": "train",
     "row": 189320
   },
+  "567105": {
+    "title": "200227 Winter wind in coniferous tree, slow sweeping STRATFORD.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "e0d08370f3313358294f6894757065eb4a26ade5c8b625881799918730ecb35c"
+  },
+  "567296": {
+    "title": "200421 Wind snow pellets, omni, 11am.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "97b2ceda6bf03fd3d2795ae1ea6010eebd5724f3f97a1724d59f1539440cfc00"
+  },
   "567536": {
     "title": "creaks.",
     "by": "Tnext54",
@@ -2298,6 +2328,12 @@
     "sha256": "f59ea31c8887fc732bd8a1931f969a763763456261695e06681f3bd2e3f1f651",
     "split": "train",
     "row": 103720
+  },
+  "620195": {
+    "title": "avalanche.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "715b2412731e3ff3f01a0aa8b9d9933f4fe6f029fe793a0d53da1ee6a55bf4c4"
   },
   "624162": {
     "title": "purr.",

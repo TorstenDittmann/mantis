@@ -63,6 +63,17 @@ static class Seasons
         }, -16);
         // A lantern of paper falls into deep snow: a soft fold, and the flame drowns.
         book.Takes("lamp_out", 2, (k, d) => Dsp.New(2.1).Mix(T(521530, 2.34, .34).Low(2400).Fade(.01, .15).Even(), 0, .5).Mix(T(155660, .02, .95).Speed(k == 0 ? .82 : .92).High(900).Low(8500).Fade(.01, .5).Even(), .16, 1).Mix(T(21065, 3.36, 1.6).High(1800).Low(9000).Fade(.03, 1.3).Even(), .22, .45), -20);
+        // A snowstorm in a wood: the howl over the ridge, the firs that bend under it, and grains of ice against the hood.
+        book.Wide("bed_blizzard", d => new Stereo(26).Add(new Stereo(T(481148, 3, 30).High(70).Low(5200), T(481148, 33, 30).High(70).Low(5200))).Add(new Stereo(T(567105, 8, 30).High(90), T(567105, 34, 30).High(90)), 0, .9).Add(new Stereo(T(567296, 3, 30).High(1800), T(567296, 5.5, 30).High(1800)), 0, .55).Weave(4), -22, 3);
+        // The own dog, a long way off in that storm. Only the middle of its voice comes through, from two hillsides, and the wind takes a piece out of every bark.
+        book.Takes("bark_far", 6, (k, d) =>
+        {
+            var one = ((double[])Tapes.File($"ogg/bark_{k}.ogg").Clone()).High(420).High(420).Low(1500).Low(1700).Even(); var y = Dsp.New(1.5); double eats = d.Between(.05, .2);
+            foreach (var (at, gain) in new[] { (0, 1.0), (.043, .5), (.091, .42), (.17, .3), (.29, .2), (.46, .11) }) y.Mix(((double[])one.Clone()).Low(1700 - 1800 * at), at, gain);
+            return y.Shape(t => 1 - .75 * Exp(-Pow((t - eats) / .045, 2))).Fade(.03, .5);
+        }, -24);
+        // Snow over a crack gives way: no edge and no ring, only a breath of the whole slope, and then it falls for a long time.
+        book.Takes("snow_gives", 3, (k, d) => Dsp.New(3.2).Mix(T(450848, 0, .5).Speed(d.Between(.36, .44)).Low(900).Fade(.02, .5).Even(), 0, 1).Mix(T(620195, .25, 3.2).Speed(d.Between(.8, .95)).High(50).Low(2200).Fade(.12, 2.2).Even(), .1, .7).Mix(T(451980, new[] { 3.9, 7.4, 20.6 }[k], 1).Speed(.6).Low(2600).Fade(.05, .8).Even(), .05, .35), -17);
         // Somebody hums while she works, behind a wall of cedar. A wall takes the breath and the consonants, and leaves the tune.
         book.Bed("bed_hum", 1, d => T(183565, .08, 18.6).Speed(.93).High(120).Low(1500).Low(1900).Bell(330, .8, 3).Fade(.05, .7), -29, 3);
         // Two breaths into a cold fist: no voice in them, near, and a little wet.
