@@ -716,7 +716,8 @@ async function start() {
     const [{ dotnet }, { createRenderer, compileState }, trace] = await Promise.all([
         import('./_framework/dotnet.js'), graphics, readTrace()
     ]);
-    const runtime = await counted(dotnet).create();
+    // A page has 2 GB. The collector would let a large game grow by a third before it looks for garbage again.
+    const runtime = await counted(dotnet).withEnvironmentVariable('MONO_GC_PARAMS', 'soft-heap-limit=1g').create();
     progress('Starting');
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);

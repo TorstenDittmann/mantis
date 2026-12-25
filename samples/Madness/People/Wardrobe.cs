@@ -128,7 +128,7 @@ internal static class Wardrobe
     public static SkinnedModel Below(string id)
     {
         if (Heads.TryGetValue(id + ":below", out var known)) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
-        foreach (var part in (SkinPart[])[Cut(id, 0).Parts.First(p => p.Name == "cloth"), .. Cut(id, 1).Parts.Where(p => p.Name == "fur")])
+        foreach (var part in (SkinPart[])[Cut(id, Closest).Parts.First(p => p.Name == "cloth"), .. Cut(id, 1).Parts.Where(p => p.Name == "fur")])
         {
             bool[] off = [.. part.Influences.Select((w, i) => part.Mesh.Vertices[i].Position.Y > 1.47f || gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var keep = new List<uint>(); var all = part.Mesh.Indices!; for (int i = 0; i < all.Length; i += 3) if (!off[all[i]] && !off[all[i + 1]] && !off[all[i + 2]]) keep.AddRange([all[i], all[i + 1], all[i + 2]]);
             if (keep.Count > 0) parts.Add(new(part.Name, new Mesh(part.Mesh.Vertices, [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))]));

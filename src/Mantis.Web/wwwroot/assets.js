@@ -122,7 +122,7 @@ export function openAssets(site, count) {
                 progress?.(loaded += entry.bytes, total);
                 await (turn = turn.catch(() => {}).then(async () => {
                     if (paced) await nextFrame();
-                    game.RefineTexture(id, data);
+                    game.RefineTexture(id, data, paced);
                     status.textures.applied++;
                     redraw?.();
                 }));
