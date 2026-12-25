@@ -12,8 +12,8 @@ internal static class DogShape
     public static void Draw(Canvas canvas, Dog dog)
     {
         if (!canvas.Sees(dog.Feet, 1, 160)) return;
-        // In the crown of the cedar the moon shines straight on it. Its coat is damp from the mist there, or it would be white like a toy.
-        var sight = Sights.GetValue(dog.Motion, m => new(m)); sight.Wet = dog.Mood == Dogs.Taken ? .35f : 0; sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        // In the crown of the cedar the moon shines straight on it. Its coat is a little damp from the mist, or it would be white like a toy.
+        var sight = Sights.GetValue(dog.Motion, m => new(m)); sight.Wet = dog.Mood == Dogs.Taken ? .15f : 0; sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend);
         if (dog.Shows < .01f) return;
         // What it says matters now, so the moon finds it: a rim on its back from behind, and a little of the mist's light on the side one sees. In the litter it is the bearers' lantern that shines through to its face.
         var at = canvas.Between(dog.Before, dog.Feet); var you = canvas.Eye - at; you.Y = 0; you = you.LengthSquared() < .01f ? Vector3.UnitZ : Vector3.Normalize(you); var side = new Vector3(-you.Z, 0, you.X); bool bars = dog.Mood == Dogs.Bars;

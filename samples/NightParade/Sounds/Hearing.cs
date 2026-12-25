@@ -73,7 +73,9 @@ public sealed partial class ProjectGame
         int wait = Math.Clamp(_spoken - _ear + 12, 0, 150);
         // What has only one throat cries first and speaks after it. While a foe speaks the world makes room for it.
         bool beast = mouth is { } lips && Foes.Any(f => f is Yokai.Kappa k && Length(k.Head - lips) < .6f); if (beast && _breath > _ear) wait = Math.Max(wait, Math.Min(100, _breath - _ear + 6));
-        if (beast) (_from, _until) = (_ear + wait, _ear + wait + (int)(clip.Frames * 60L / clip.Rate));
+        // So does a false voice: whoever does not hear it cannot fall for it.
+        bool lure = Foes.Any(f => f is Yokai.Kappa { Calls: not null }) && text.Contains("calls the girl's voice"); if (lure) sound = sound with { ReferenceDistance = 10 };
+        if (beast || lure) (_from, _until) = (_ear + wait, _ear + wait + (int)(clip.Frames * 60L / clip.Rate));
          if (wait > 12) { _later.Add((_ear + wait, sound)); Waits = wait / 60f; } else { wait = 0; _heard.Add(sound); } _spoken = _ear + wait + (int)(clip.Frames * 60L / clip.Rate) - 60;
         Hushed = MathF.Max(Hushed, .5f); Told.Add($"says at {(mouth is { } m ? Length(m - Hunter.Eyes) : 0):F1} m behind {wall:F1}, waits {wait / 60f:F1} s: {text}");
     }
