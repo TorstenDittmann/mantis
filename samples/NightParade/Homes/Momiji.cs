@@ -93,6 +93,10 @@ internal static class Momiji
         if (Vector3.Distance(canvas.Eye, fire) < 30) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.20f), 13, fire + new Vector3(0, -.06f, 0), 0), new(EffectLibrary.Embers(.20f), 15, fire, 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
 
+    /// <summary>The doors of the street, by the number of their house: where one stands to knock, and the way out of the house.</summary>
+    public static IReadOnlyList<(int House, Vector3 At, Vector3 Out)> Doors => Doorsteps.Value;
+    private static readonly Lazy<(int, Vector3, Vector3)[]> Doorsteps = new(() => [.. Rows.Value.Where(l => l.House.Front.Contains(Door)).Select(l => { float x = (Array.IndexOf(l.House.Front, Door) + .5f) * Townhouse.Ken - l.House.X; Vector3 a = l.At.On(x, 0, l.House.Z + .5f), b = l.At.On(x, 0, l.House.Z + 1.5f); return (l.House.Seed, Ground.On(a), Vector3.Normalize((b - a) with { Y = 0 })); })]);
+
     /// <summary>The lamps beside the doors: where they hang, and whether they burn. The nearest ones throw light.</summary>
     private static readonly Lazy<Vector3[]> Lamps = new(() => [.. Rows.Value.Select(l => l.At.On((Array.IndexOf(l.House.Front, Door) + (Array.IndexOf(l.House.Front, Door) > l.House.Front.Length / 2 ? 0 : 1)) * Townhouse.Ken - l.House.X, 1.86f, l.House.Z + .52f))]);
     private static readonly House Lamp = new("door-lamp", (shell, _, _) => Dress.Lantern(shell, default, .135f, Looks.Pane), 1), Burning = new("door-lamp-lit", (shell, _, _) => Dress.Lantern(shell, default, .135f, Looks.Lit), 1);

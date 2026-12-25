@@ -6,6 +6,7 @@
 #:property PublishAot=false
 #:property AssemblyName=rounds
 using System.Diagnostics;
+using System.Numerics;
 using MantisProject;
 using Mantis.Game;
 using MantisProject.Blade;
@@ -69,6 +70,26 @@ if (args is ["further"])
 {
     // rounds.cs -- further: the recorded game, from the litter to the town, and where it is every ten seconds.
     Pilot.Record(60 * 600, further: true, watch: (g, _) => { if (g.Tick % 600 == 0) Console.WriteLine($"{g.Tick,6} {g.Chapter} {g.Hour:F1} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))} at {g.Hunter.Feet:F1} reading {g.Reading} | {(g.LineTicks > 0 ? g.Line : g.VoiceTicks > 0 ? g.Voice : "")}"); }); return 0;
+}
+if (args is ["hour", ..])
+{
+    // rounds.cs -- hour [seed] [skill] [verdict]: the whole first hour, played by somebody who has never seen it, event by event, and every stretch in which nothing happens.
+    int who = args.Length > 1 ? int.Parse(args[1]) : 3; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .55f; var end = (Verdict)(args.Length > 3 ? int.Parse(args[3]) : 3);
+    var before = new Dictionary<string, string>(); long event_ = 0; string last = "the title"; var empty = new List<string>(); ProjectGame g0 = null!; int walked = 0, still = 0; Vector3 feet = default;
+    string At(long t) => $"{t / 3600,2}:{t / 60 % 60:00}";
+    Newcomer.Record(60 * 60 * 40, who, can, end, (g, n) =>
+    {
+        g0 = g; if (Exact.Far(feet, g.Hunter.Feet) > .01f) walked++; else still++; feet = g.Hunter.Feet;
+        void See(string what, string value)
+        {
+            if (before.GetValueOrDefault(what, "") == value) return; before[what] = value; if (value == "") return;
+            if (g.Tick - event_ > 60 * 20) empty.Add($"{At(event_)} to {At(g.Tick)}, {(g.Tick - event_) / 60} s, after '{last}'");
+            (event_, last) = (g.Tick, what + " " + value); Console.WriteLine($"{At(g.Tick)} {g.Tick,6} {g.Hour,4:F1}h {what,-7} {value}   [{g.Hunter.Feet.X:F0},{g.Hunter.Feet.Z:F0}]");
+        }
+        See("chapter", g.Chapter.ToString()); See("place", g.Arrived?.Id ?? ""); See("line", g.LineTicks > 0 ? g.Line : ""); See("voice", g.VoiceTicks > 0 ? g.Voice : ""); See("foe", g.Rival == null ? "" : g.Rival.GetType().Name + " is there");
+        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
+    });
+    Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
 if (args is ["contract", var id, ..])
 {
