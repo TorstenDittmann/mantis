@@ -32,6 +32,8 @@ internal sealed class Wake : Hunt
         public bool Knows => Saw >= 0;
         /// <summary>For the picture: something stands on the hands, how far the back is bent, and how far the cloth has slipped from the neck.</summary>
         public bool Holds; public float Bow, Slip;
+        /// <summary>What the hands do meanwhile. Whoever works and looks at nothing (a Look of zero) looks at the work.</summary>
+        public Folk.Work Does;
         /// <summary>The way home, point by point, and how long until one gets up for it. Behind its last point is a door.</summary>
         public readonly Queue<Vector3> Home = []; public float Hurry = 1; public int Stays; public bool Gone; private int _way;
         public void Tick()
