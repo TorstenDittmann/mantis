@@ -1,6 +1,6 @@
 // A sculpted face of our own, see sculpt.py. The relief holds the slope along u and v and the roughness. The vertex's red is shade, blue is where a beard grows,
 // and no alpha means that hair grows on the head there. The sheet says which part of the
-// unwrapping the pictures hold: left, top, width and height. The instance's w is the frost.
+// unwrapping the pictures hold: left, top, width and height. The instance's w is the frost, and one more for the dead.
 
 vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
     vec3 a = dFdx(p), b = dFdy(p);
@@ -26,7 +26,11 @@ void surface(inout Surface s, SurfaceInput i) {
     float h = noise2(i.uv * 4100.) + .5 * noise2(i.uv * 8300. + 3.);
     vec2 tiny = vec2(noise2((i.uv + vec2(e, 0.)) * 4100.) + .5 * noise2((i.uv + vec2(e, 0.)) * 8300. + 3.) - h, noise2((i.uv + vec2(0., e)) * 4100.) + .5 * noise2((i.uv + vec2(0., e)) * 8300. + 3.) - h);
     s.normal = bent(i.normal, i.position, i.uv, (shape.rg - .5) * 3. * look.w + tiny * .16 * near);
-    float rime = i.instance.w * smoothstep(.55, .95, hairs * .6 + stubble * .35 + max(0., i.normal.y) * .3) * (stubble * .8 + .12);
+    float frost = min(i.instance.w, 1.), dead = clamp(i.instance.w - 1., 0., 1.);
+    // No blood is left in a dead face, and snow does not melt on it.
+    color = mix(color, vec3(dot(color, vec3(.3, .5, .2))) * vec3(.86, .98, 1.12) + .035, dead * .85);
+    float rime = frost * smoothstep(.55, .95, hairs * .6 + stubble * .35 + max(0., i.normal.y) * .3) * (stubble * .8 + .12);
+    rime = max(rime, dead * smoothstep(.62, .95, noise2(i.uv * 90.) * .35 + noise2(i.uv * 900.) * .25 + max(0., i.normal.y) * .75 + .10) * .9);
     s.baseColor = mix(color, vec3(.80, .84, .88), rime);
     s.roughness = mix(clamp(shape.b + .06 * h - .04, .12, 1.), .8, max(rime, scalp * .7));
     s.metallic = 0.;

@@ -16,7 +16,8 @@ internal sealed class Limbs
     internal sealed class Side(bool left)
     {
         public readonly bool Left = left; public Vector3 At = new(.3f, -.6f, -.1f), Speed, WasAt = new(.3f, -.6f, -.1f); public Quaternion Turn = Quaternion.Identity, WasTurn = Quaternion.Identity; public readonly float[] Curl = new float[Fist.Size], WasCurl = new float[Fist.Size];
-        public Grasp? Want; public Vector3 Spot, WasSpot; public Quaternion SpotTurn = Quaternion.Identity, WasSpotTurn = Quaternion.Identity; public bool Fixed; internal Vector3 WasSpotNow; internal Quaternion WasTurnNow = Quaternion.Identity; public float Firm, WasFirm, Tool, WasTool; public float Quick = 1, Frost, Blood, Mitt = 1; public SkinPose? Pose; public Bone[] Bones => field ??= [.. ArmLook.Rest];
+        public Grasp? Want; public Vector3 Spot, WasSpot; public Quaternion SpotTurn = Quaternion.Identity, WasSpotTurn = Quaternion.Identity; public bool Fixed; internal Vector3 WasSpotNow; internal Quaternion WasTurnNow = Quaternion.Identity; public float Firm, WasFirm, Tool, WasTool; /// <summary>The frost has taken the last joints of the ring finger and the little finger.</summary>
+        public bool Lost; public float Quick = 1, Frost, Blood, Mitt = 1; public SkinPose? Pose; public Bone[] Bones => field ??= [.. ArmLook.Rest];
     }
     /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
     public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
@@ -91,7 +92,7 @@ internal sealed class Limbs
         // A strong wind from ahead brings an arm before the face.
         float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose", 1);
         var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing), -.055f * swing) * walk * (1 + 1.1f * runs);
-        return new(low, Facing(new(-.22f * m, -.35f + .9f * runs, -1), new(.95f * m, .25f, 0)), runs > .5f ? "fist" : "loose", 1);
+        return new(low, Facing(new(-.22f * m, -.35f + .55f * runs, -1), new((.95f - .20f * runs) * m, .25f + .55f * runs, .15f * runs)), runs > .5f ? "fist" : "loose", 1);
     }
 
     // ---- The picture
@@ -121,7 +122,7 @@ internal sealed class Limbs
     public bool Away { get; set; }
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Away) return;
+        world.Hero.Trunk.Draw(scene, world, sight); if (Away) return;
         var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs); }
         float up = float.Lerp(_was, Torch, sight.Blend); if (up > .05f) ArmLook.DrawTorch(scene, ArmLook.TorchAt * Hand(world, true, sight), world.Hero.Lit ? .25f + .75f * MathF.Min(1, world.Needs.Battery * 3) : 0, Left.Frost, true);
     }
@@ -138,7 +139,7 @@ internal sealed class Limbs
     {
         var wrist = at - Vector3.Transform(Palm, turn); var shoulder = new Vector3(.195f, -.235f, .10f); const float Upper = ArmLook.Upper, Fore = ArmLook.Fore; var way = wrist - shoulder; float far = way.Length();
         // The shoulder follows a far reach.
-        if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.12f - far); way = wrist - shoulder; far = way.Length(); } way /= far;
+        if (far > Upper + Fore - .015f) { shoulder.Y -= MathF.Min(.13f, (far - Upper - Fore + .015f) * .6f); way = wrist - shoulder; far = way.Length(); shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.12f - far); way = wrist - shoulder; far = way.Length(); } way /= far;
         var hand = Vector3.Transform(-Vector3.UnitZ, turn); var pole = new Vector3(.50f, -1, .25f) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way)); float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a)); var elbow = shoulder + way * a + pole * h;
         // Whoever knows where the elbow is gets a shoulder that fits: behind it and above.
         if (lean is { } given) { var along = Vector3.Normalize(wrist - given); elbow = wrist - along * Fore; pole = Vector3.Normalize(new Vector3(.25f, -1, 0) - along * Vector3.Dot(new(.25f, -1, 0), along)); shoulder = elbow - Vector3.Normalize(along - pole * .35f) * Upper; }
@@ -146,7 +147,7 @@ internal sealed class Limbs
         // The forearm shares the turn of the hand, more and more toward the wrist.
         var rest = Quaternion.Conjugate(fore) * turn; float roll = 2 * MathF.Atan2(rest.Z, rest.W); if (roll > MathF.PI) roll -= MathF.Tau; if (roll < -MathF.PI) roll += MathF.Tau; fore = fore * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .25f); var twist = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .42f);
         bones[0] = bones[0] with { Translation = shoulder, Rotation = upper }; bones[1] = bones[1] with { Rotation = Quaternion.Conjugate(upper) * fore }; bones[2] = bones[2] with { Rotation = twist }; bones[3] = bones[3] with { Rotation = Quaternion.Conjugate(fore * twist) * turn };
-        Fist.Fill(bones, side.WasCurl, side.Curl, blend);
+        Fist.Fill(bones, side.WasCurl, side.Curl, blend); if (side.Lost) foreach (int end in (int[])[15, 18]) bones[end] = bones[end] with { Scale = new(.30f, .30f, .06f) };
     }
     private static Quaternion Between(Vector3 a, Vector3 b) { var c = Vector3.Cross(a, b); return Quaternion.Normalize(new(c, 1 + Vector3.Dot(a, b))); }
 }
@@ -190,14 +191,14 @@ internal static class ArmLook
     public const float Upper = .28f, Fore = .26f;
     private static readonly Dictionary<string, SurfaceMaps> Skins = Stock.Core.Scene("hands_skins").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
     private static ShaderMaterial Made(string surface, string skin, PbrMaterial start) => Stock.Core.Surface(surface).CreateMaterial(start, new MaterialState { Blend = MaterialBlend.Opaque }).With("weave", Skins[skin].BaseColor!).With("relief", Skins[skin].MetallicRoughness!);
-    private static readonly Dictionary<Vector3, SkinnedModel> Dyed = []; private static Mesh? _metal, _mirror, _glass, _bulb;
+    private static readonly Dictionary<(Vector3, bool), SkinnedModel> Dyed = []; private static Mesh? _metal, _mirror, _glass, _bulb;
     public static Bone[] Rest { get; } = [.. Source.Bones];
     private static SkinnedModel Source => Stock.Core.Rig("hands_arm");
     /// <summary>Sleeve, knitted cuff, mitten, its fur and the bare hand.</summary>
     public static SkinnedModel Arm => In(Vector3.One);
     /// <summary>The same arm in another color, for another man.</summary>
-    public static SkinnedModel In(Vector3 dye) => Dyed.TryGetValue(dye, out var made) ? made : Dyed[dye] = Build(dye);
-    private static SkinnedModel Build(Vector3 dye)
+    public static SkinnedModel In(Vector3 dye, bool old = false) => Dyed.TryGetValue((dye, old), out var made) ? made : Dyed[(dye, old)] = Build(dye, old);
+    private static SkinnedModel Build(Vector3 dye, bool old)
     {
         ShaderMaterial Made(string surface, string skin, PbrMaterial start) => ArmLook.Made(surface, skin, start).With("dye", new Vector4(surface is "hands_skin" or "hands_thread" ? Vector3.One : dye, 1));
         var parts = new List<SkinPart>(); var plain = new PbrMaterial(Vector4.One, 0, .8f);
@@ -209,8 +210,10 @@ internal static class ArmLook
                 const int Shells = 22; var hair = FurShells.Build(new Mesh([.. bare.Vertices.Select(v => v with { Color = Vector4.One })], bare.Indices), new PbrMaterial(new(.36f, .27f, .18f, 1), 0, .55f) { Hair = new HairShading(Depth: .012f, Backlight: 1.2f) }, FurShells.Map(256, 44, .7f, 5), .021f, 26, Shells, v => new Vector3(.25f * MathF.Sin(v.Position.X * 160), -.15f, .55f) * .6f);
                 parts.Add(new("fur", hair, joints, inverse, [.. Enumerable.Range(0, Shells + 1).SelectMany(_ => weights)])); continue;
             }
-            string name = part.Name.Split('.')[0]; var shading = name switch { "sleeve" => Made("hands_cloth", "twill", plain), "knit" => Made("hands_knit", "knit", plain), "thread" or "hems" => Made("hands_thread", "twill", plain), "bare" => Made("hands_skin", "skin", plain with { Scatter = new(.06f, .045f, .04f), ScatterDepth = .0015f, Translucency = new(.01f) }), _ => Made("hands_leather", "leather", plain) };
-            parts.Add(new(name, new Mesh(bare.Vertices, bare.Indices) { Shading = shading }, joints, inverse, weights));
+            string name = part.Name.Split('.')[0]; var shading = name switch { "sleeve" => Made("hands_cloth", "twill", plain), "knit" => Made("hands_knit", "knit", plain), "thread" or "hems" => Made("hands_thread", "twill", plain), "bare" => Made("hands_skin", "skin", plain with { Scatter = new(.06f, .045f, .04f), ScatterDepth = .0015f, Translucency = new(.01f) }).With("years", new Vector4(old ? 1 : 0, 0, 0, 0)), _ => Made("hands_leather", "leather", plain) };
+            // The wrist stays inside the cuff.
+            uint[] order = bare.Indices!; if (old && name == "bare") order = [.. order.Chunk(3).Where(t => t.Any(i => bare.Vertices[i].Position.Z < -.534f)).SelectMany(t => t)];
+            parts.Add(new(name, new Mesh(bare.Vertices, order) { Shading = shading }, joints, inverse, weights));
         }
         return new([.. parts], Rest, []);
     }
@@ -248,6 +251,7 @@ internal static class ArmLook
             for (int i = 0; i < 3; i++) { var at = new Vector3(-.20f + .20f * i, .14f, 0); pair[i].Draw(scene, Matrix4x4.CreateTranslation(at), at + new Vector3(i == 0 ? -.05f : .05f, -.06f, .30f), i == 2 ? "push" : "bar", near: false); }
             scene.Batches.Add(new(bar, [new(Matrix4x4.CreateTranslation(0, .14f, 0), Vector4.One)]) { Id = "bar" });
         }, .5f);
+        Mitts? old = null; Show.Add("old", (scene, tick) => (old ??= new(false, new(.36f, .34f, .36f), true)).Draw(scene, Matrix4x4.CreateRotationX(.35f) * Matrix4x4.CreateTranslation(0, .15f, 0), new(.04f, .10f, .30f), "flat", "loose", .5f, near: false), .30f);
     }
     private static Mesh Bar(float r, float wide)
     {

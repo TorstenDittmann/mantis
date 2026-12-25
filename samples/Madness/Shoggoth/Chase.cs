@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
 using static MantisProject.Exact;
@@ -51,7 +52,7 @@ internal sealed class Chase : Place
     public const float Fuse = 2.4f;
     public static Vector3 Arch(int i) => Burrows.Out.At(Burrows.Arches[i]);
     /// <summary>The number of the arch that shut the tunnel behind the player, or -1.</summary>
-    public int Shut { get; private set; } = -1;
+    public int Shut { get; set; } = -1;
     public void Offer(World world)
     {
         for (int k = 0; k < 3; k++) { int i = k; world.Level.Add(new($"arch-{i}", Arch(i) + Scale(Burrows.Out.Right(Burrows.Arches[i]), 1.9f) + new Vector3(0, 1.4f, 0), "Push dynamite into the crack", w => { _fuse[i] = (int)(Fuse * 60); w.Say("fuse", Arch(i), who: $"arch-{i}"); }) { Hold = .6f, Grip = "strike", Reach = 2.6f }); }
@@ -59,14 +60,26 @@ internal sealed class Chase : Place
     private void Charges(World world)
     {
         for (int i = 0; i < 3; i++) if (_fuse[i] > 0 && --_fuse[i] == 0) world.Blast(world.Level.Handle($"arch-{i}")?.At ?? Arch(i), 4.5f, 5, "charge");
-        if (Shut >= 0) foreach (float push in CrackedRoof.Pushes) if (world.Time - Fell[Shut] == (int)(push * 60)) world.Say("shove", Arch(Shut), Vector3.UnitY, 1.5f, $"arch-{Shut}");
-        for (int c = 0; c < world.Cues.Count; c++) if (world.Cues[c].Name == "blast") for (int i = 0; i < 3; i++) if (Fell[i] < 0 && Length(world.Cues[c].At - Arch(i) - new Vector3(0, 2, 0)) < 5) Fall(world, i);
+        if (Shut >= 0) foreach (float push in CrackedRoof.Pushes) if (world.Tick - Down[Shut] == (int)(push * 60)) world.Say("shove", Arch(Shut), Vector3.UnitY, 1.5f, $"arch-{Shut}");
+        for (int c = 0; c < world.Cues.Count; c++) if (world.Cues[c].Name == "blast") for (int i = 0; i < 3; i++) if (Down[i] < 0 && Length(world.Cues[c].At - Arch(i) - new Vector3(0, 2, 0)) < 5) Fall(world, i);
     }
     private void Fall(World world, int i)
     {
-        Fell[i] = world.Time; var at = Arch(i); float s = Burrows.Arches[i], me = Burrows.Out.Near(world.Hero.Feet).S; world.Say("collapse", at, Vector3.UnitY, 3, $"arch-{i}"); if (MathF.Abs(me - s) < 3) world.Lose("buried");
+        Fell[i] = world.Time; Down[i] = world.Tick; var at = Arch(i); float s = Burrows.Arches[i], me = Burrows.Out.Near(world.Hero.Feet).S; world.Say("collapse", at, Vector3.UnitY, 3, $"arch-{i}"); if (MathF.Abs(me - s) < 3) world.Lose("buried");
         foreach (var being in world.Beings.ToArray()) if (being is Shoggoth it && it.Foe) { float there = Burrows.Out.Near(it.Feet).S; if (there < s + 3.5f && me > s) { it.Hold(world, 60, "rock"); Shut = i; } else it.Hold(world, 1.5f, "rock"); }
-        world.Level.Stub(at + new Vector3(-2.6f, -.4f, -1.6f), at + new Vector3(2.6f, 4.9f, 1.6f), Stuff.Rock);
+        _heap = world.Level.Solid([RigidShape.Box(new(2.6f, 2.65f, 1.6f))], at + new Vector3(0, 2.25f, 0), Quaternion.Identity, Stuff.Rock);
+    }
+    private int _heap = -1;
+    /// <summary>The same moments as <see cref="Fell"/> for the rules. Only the picture may use a clock that goes on in menus.</summary>
+    public readonly int[] Down = [-1, -1, -1];
+    /// <summary>Whether a fuse burns at an arch.</summary>
+    public bool Burns(int i) => _fuse[i] > 0;
+    /// <summary>The <see cref="World.Time"/> in which it throws the stones of the last arch out of its way, or less than 0.</summary>
+    public int Broke { get; private set; } = -1;
+    /// <summary>It comes through the stones of the last arch. They fly toward whoever stands on the other side.</summary>
+    public void Break(World world)
+    {
+        if (_heap < 0 || Down[2] < 0) return; Broke = world.Time; Shut = -1; world.Level.Rigid.Remove(_heap); _heap = -1; world.Say("collapse", Arch(2), Burrows.Out.Way(Burrows.Arches[2]), 3, "arch-2"); world.Say("shove", Arch(2), Vector3.UnitY, 3, "arch-2");
     }
 
     // ---- Blind man's buff in the cave
@@ -120,7 +133,7 @@ internal sealed class Chase : Place
         // A torch that comes from the side draws every edge of what is cut into them.
         if (world.Hero.Lit) foreach (var sign in _signs) { var at = sign.Model.Translation; var to = at - sight.Eye; float far = to.Length(); if (far > 17 || Vector3.Dot(to, sight.Forward) < 0) continue; Vector3 x = Vector3.Normalize(new(sign.Model.M11, sign.Model.M12, sign.Model.M13)), face = new(sign.Model.M31, sign.Model.M32, sign.Model.M33); if (Vector3.Dot(face, to) > 0) continue; sight.Lights.Add(LocalLight.Point(at + x * (Vector3.Dot(x, to) > 0 ? -1.25f : 1.25f) + face * .42f + new Vector3(0, .9f, 0), new Vector3(1, .82f, .60f) * (1.5f * Math.Clamp((17 - far) / 4, 0, 1)), 3.2f) with { Scatter = 0, Specular = .4f }); }
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
-        _roof.Draw(scene, sight, Fell, _fuse);
+        _roof.Draw(scene, sight, Fell, _fuse, Shut, Broke);
     }
 }
 
@@ -151,17 +164,34 @@ internal sealed class Taken(Shoggoth it) : Role
 /// <param name="friend">Who holds the second torch, or null.</param>
 internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
 {
-    private readonly Walk _legs = new(); private int _age;
+    private readonly Walk _legs = new(); private int _age, _aim = -1; private readonly Shoggoth.Stare[] _eyes = it.Stares = [new(), new(), new()];
     /// <summary>How blind it is, from 0 to 1.</summary>
-    public float Blind { get; private set; }
+    public float Blind => (_eyes[0].Blind + _eyes[1].Blind + _eyes[2].Blind) / 3;
     public bool On { get; private set; }
-    public Vector3 Knot { get { var (s, c) = SinCos(_age / 60.0 * 1.15); var (u, _) = SinCos(_age / 60.0 * 1.9 + 1); var ahead = Direction(it.Yaw, 0); return it.Feet + Scale(ahead, .8f) + Scale(new Vector3(-ahead.Z, 0, ahead.X), s * 1.35f) + new Vector3(0, 2.2f + u * 1.1f + c * .2f, 0); } }
-    public override void Begin(World world) => _legs.Begin(world);
+    /// <summary>The eye that the beam is on, or the next one that is still open.</summary>
+    public Vector3 Knot => Eye(Math.Max(0, _aim));
+    private Vector3 Eye(int k) { var spot = ShoggothFlesh.Spot(k, it.Phase); var ahead = Direction(it.Yaw, 0); return it.Feet + Scale(ahead, .55f) + Scale(new Vector3(-ahead.Z, 0, ahead.X), spot.X) + new Vector3(0, 2.3f + spot.Y, 0); }
+    public override void Begin(World world) { it.Phase = it.Flow; _legs.Begin(world); }
     public override void End(World world) => _legs.End(world);
     public override void Tick(World world, in PlayerCommand command)
     {
-        _age++; _legs.Tick(world, command with { Held = command.Held & ~PlayerButtons.Sprint, Pressed = command.Pressed & ~PlayerButtons.Crouch }); var hero = world.Hero; var to = Knot - hero.Eye; float far = Length(to), along = Dot(to, hero.Forward);
-        On = hero.Lit && Length(it.Feet - hero.Feet) < 11 && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? friend != null ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); it.Glare = Blind; if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
+        _age++; _legs.Tick(world, command with { Held = command.Held & ~PlayerButtons.Sprint, Pressed = command.Pressed & ~PlayerButtons.Crouch }); var hero = world.Hero; it.Phase += 2.2f * World.Dt;
+        // The beam is on whichever open eye is nearest to its middle. One that it finds starts, burns, and shuts for good. One that it leaves recovers.
+        int found = -1, next = -1; float best = 1e9f, nearest = 1e9f;
+        for (int k = 0; k < 3; k++)
+        {
+            if (_eyes[k].Shut) continue; var to = Eye(k) - hero.Eye; float far = Length(to), along = Dot(to, hero.Forward), off = along > 0 ? Length(to - Scale(hero.Forward, along)) : 99 + far; if (off < nearest) (next, nearest) = (k, off);
+            if (hero.Lit && Length(it.Feet - hero.Feet) < 11 && off < .42f + far * .04f && off < best) (found, best) = (k, off);
+        }
+        // It keeps to one eye for as long as it can.
+        if (_aim >= 0 && !_eyes[_aim].Shut && found >= 0 && found != _aim) { var to = Eye(_aim) - hero.Eye; float along = Dot(to, hero.Forward); if (along > 0 && Length(to - Scale(hero.Forward, along)) < .42f + Length(to) * .04f) found = _aim; }
+        On = found >= 0; _aim = On ? found : _aim < 0 || _eyes[_aim].Shut || !hero.Lit ? next : _aim;
+        for (int k = 0; k < 3; k++)
+        {
+            var eye = _eyes[k]; bool lit = k == found; eye.Bare += ((lit ? 1 : eye.Shut ? .45f : 0) - eye.Bare) * .07f; if (eye.Shut) continue; if (!lit) { eye.Lit = 0; eye.Blind = MathF.Max(0, eye.Blind - World.Dt / 7); continue; }
+            if (++eye.Lit == 1) world.Say("flinch", Eye(k), default, 1, it.Id); if (eye.Lit > 30) eye.Blind = MathF.Min(1, eye.Blind + World.Dt * (friend != null ? 1 / 1.7f : 1 / 2.9f)); if (eye.Lit % 20 == 0) world.Say("sear", Eye(k), default, eye.Blind, it.Id); if (eye.Shut) { eye.Lit = 0; world.Say("shut", Eye(k), default, 1, it.Id); }
+        }
+        it.Glare = Blind;
         // It shrinks from the light and comes on without it.
         var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On && gap < 7.5f ? "recoil" : "hunt"); if (!On || gap < 4.6f || gap > 5.4f) { float step = (On ? gap < 5 ? .9f : -MathF.Min(4.5f, gap - 5) : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
         if (gap < 3.5f) Chase.Of(world).Take(world, it);

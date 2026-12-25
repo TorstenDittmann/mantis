@@ -22,17 +22,20 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(High, new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
         if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }
         foreach (var wall in WallPlan.All) LayWall(level, wall, wall.Courses(world.Facts));
-        for (int i = 0; i < 4; i++) MantisProject.Planes.Lay(level, On(Plan.Plane(i)), 0, Looks(i));
+        for (int i = 0; i < 4; i++) MantisProject.Planes.Lay(level, Stands(i), 0, Looks(i));
         foreach (var (_, at, half, turn) in Stacks()) level.Solid([RigidShape.Box(half)], On(at) + new Vector3(0, half.Y, 0), Exact.Turn(Vector3.UnitY, turn), Stuff.Wood);
         if (!_after) { var lab = On(Plan.Lab); level.Box(lab + new Vector3(-1.5f, 0, -3), lab + new Vector3(1.02f, .87f, -2.22f), Stuff.Wood); level.Box(lab + new Vector3(-1.95f, 0, 1.95f), lab + new Vector3(-1.3f, .84f, 2.6f), Stuff.Metal); level.Box(lab + new Vector3(1.38f, 0, 1.88f), lab + new Vector3(2.12f, .73f, 2.52f), Stuff.Wood); level.Box(lab + new Vector3(-1.32f, 0, -.5f), lab + new Vector3(-.76f, .3f, .32f), Stuff.Wood); level.Box(lab + new Vector3(.76f, 0, -1.76f), lab + new Vector3(1.28f, .84f, -1.08f), Stuff.Wood); }
         // The table in the middle of Lake's tent, and the stove and the table of the mess.
         level.Box(On(Plan.Lab) + new Vector3(-.55f, 0, -1.3f), On(Plan.Lab) + new Vector3(.55f, _after ? .92f : .64f, 1.3f), Stuff.Wood); level.Box(On(Plan.Mess) + new Vector3(-3.6f, 0, -.45f), On(Plan.Mess) + new Vector3(-1.9f, .8f, .45f), Stuff.Wood);
     }
+    // The planes stand where they stood before the storm, and the snow has drifted against them.
+    private float Drifted(float x, float z) { float high = 0; if (_after) for (int i = 0; i < 4; i++) { var at = Plan.Plane(i); high = MathF.Max(high, MantisProject.Planes.Drift(Looks(i), x - at.X, z - at.Z)); } return high; }
+    private Vector3 Stands(int plane) { var at = On(Plan.Plane(plane)); return at - new Vector3(0, Drifted(at.X, at.Z), 0); }
     private Vector3 On(Vector3 at) => _level.On(at.X, at.Z) + new Vector3(0, at.Y, 0);
     /// <summary>The mountains above the camp, for the places of a chapter that is played here. Its packs are <see cref="CampLook.Wide"/>.</summary>
     public static Mountains Range => new(Mountains.Camp, new(-340, -330, 180, 190), camp: true);
@@ -295,7 +298,7 @@ internal sealed class CampGround : Place
 
     private Maker Signs()
     {
-        var m = new Maker(); foreach (var pole in _night && !_after ? Plan.Poles.Concat(Plan.Trail[..^3]) : Plan.Poles) { var at = On(pole); if (_after && Maker.Hash((int)pole.X, 3) < .3f) { m.Beam(Finish.Timber, at + new Vector3(0, .05f, 0), at + new Vector3(.8f, .12f, 1.7f), .035f, .035f, Pole); continue; } m.Beam(Finish.Timber, at - new Vector3(0, .3f, 0), at + new Vector3(.05f, 2.1f, .03f), .035f, .035f, Pole).Sheet(Finish.Tarp, (u, v) => at + new Vector3(.05f + u * .1f, 2.05f - v * .24f * (1 - u * .3f), .03f + u * .42f), new(.45f, .25f), 8, 5, Maker.Tone(0x9c2a20), (u, v) => u * 2.2f); }
+        var m = new Maker(); foreach (var pole in _night && !_after ? Plan.Poles.Concat(Plan.Flags) : Plan.Poles) { var at = On(pole); if (_after && Maker.Hash((int)pole.X, 3) < .3f) { m.Beam(Finish.Timber, at + new Vector3(0, .05f, 0), at + new Vector3(.8f, .12f, 1.7f), .035f, .035f, Pole); continue; } m.Beam(Finish.Timber, at - new Vector3(0, .3f, 0), at + new Vector3(.05f, 2.1f, .03f), .035f, .035f, Pole).Sheet(Finish.Tarp, (u, v) => at + new Vector3(.05f + u * .1f, 2.05f - v * .24f * (1 - u * .3f), .03f + u * .42f), new(.45f, .25f), 8, 5, Maker.Tone(0x9c2a20), (u, v) => u * 2.2f); }
         // The mast of the wireless, with its wire to the mess tent.
         var foot = On(Plan.Wireless) + new Vector3(-2.4f, 0, .4f); var head = foot + new Vector3(0, 8.5f, 0); m.Beam(Finish.Timber, foot - new Vector3(0, .4f, 0), head, .1f, .1f, Pole).Rope(head - new Vector3(0, .3f, 0), On(Plan.Mess) + new Vector3(4.6f, TentPlan.Ridge + .4f, 0), .9f, .006f, 0x302820); foreach (var way in (ReadOnlySpan<Vector3>)[new(-3, 0, 2), new(3, 0, 3), new(0, 0, -4)]) m.Rope(head - new Vector3(0, 1, 0), foot + way, .1f, .008f);
         return m;
@@ -308,7 +311,7 @@ internal sealed class CampGround : Place
     public bool Marked { get; set; }
     /// <summary>Lake was dragged out through the wall, and what he lost lies in the hole.</summary>
     public bool Taken { get; set; }
-    private (Finish Finish, Mesh Mesh)[]? _boot, _saw;
+    private (Finish Finish, Mesh Mesh)[]? _boot, _saw; private Batch[]? _glasses;
     /// <summary>How brightly the lamps in Lake's tent burn.</summary>
     public float Glow { get; set; } = 1;
     /// <summary>The lamps that are out, by the names of their tents.</summary>
@@ -318,11 +321,11 @@ internal sealed class CampGround : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (_lantern.Length > 0 && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 60) { Instance[] at = [new(LabTent.Swing(sight.Seconds) * Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; Instance[] still = [new(Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; foreach (var (finish, mesh) in _lamps) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, still) { Id = $"camp-lamps-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); foreach (var (finish, mesh) in _lantern) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, at) { Id = $"camp-lantern-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); }
-        for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(On(Plan.Plane(i)), 0), Looks(i));
+        for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Stands(i), 0), Looks(i));
         if (Shut) LabTent.Steam(scene, On(Plan.Lab), sight);
         if (Taken)
         {
-            _boot ??= Relics.Boot().Done(false, inside: true); var there = On(Plan.Lab); foreach (var (finish, mesh) in _boot) scene.Batches.Add(new(mesh, [new(Relics.BootAt * Matrix4x4.CreateTranslation(there), Vector4.One)]) { Id = $"camp-boot-{finish}" }); foreach (var batch in Keepsakes.Glasses(Relics.GlassesAt * Matrix4x4.CreateTranslation(there))) scene.Batches.Add(batch);
+            _boot ??= Relics.Boot().Done(false, inside: true); var there = On(Plan.Lab); foreach (var (finish, mesh) in _boot) scene.Batches.Add(new(mesh, [new(Relics.BootAt * Matrix4x4.CreateTranslation(there), Vector4.One)]) { Id = $"camp-boot-{finish}" }); scene.Batches.AddRange(_glasses ??= [.. Keepsakes.Glasses(Relics.GlassesAt * Matrix4x4.CreateTranslation(there), plain: true)]);
         }
         if (Shut) scene.Batches.Add(new(_flap ??= Flap(), Still) { Id = "camp-flap" });
         _standing.AppendTo(scene); (Marked ? _marked : _clean).AppendTo(scene); foreach (var (name, sheet) in _sheets) if (sheet.Looks != null && sheet.State != Cloth.Gone) scene.Batches.Add(new(sheet.Looks[(int)sheet.State], Still) { Id = "camp-" + name });

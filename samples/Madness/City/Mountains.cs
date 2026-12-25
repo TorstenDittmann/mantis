@@ -54,7 +54,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     // Build the next four squares that a complete picture for this eye still lacks. True when it lacks none.
     private bool Whole(Vector3 eye) { int before = _squares.Count; (_left, _loading) = (4, true); Choose(eye, false, null); _loading = false; return _squares.Count == before; }
     // How many squares may still be built for this picture. The browser has one thread, which draws as well.
-    private int _left; private bool _loading; private static readonly bool s_alone = OperatingSystem.IsBrowser();
+    private int _left; private bool _loading; private static readonly bool s_alone = Work.Alone;
     private bool Ready(int l, int i, int j, bool now, out Square square)
     {
         square = null!; if (s_alone && !now) { if (!_squares.ContainsKey((l, i, j)) && (l < Levels - 1 || _loading) && _left-- <= 0) return false; now = true; }
@@ -96,14 +96,14 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         Prepare(); yield return .1f; foreach (float done in RangeLight.Steps()) yield return .1f + .2f * done; var eye = world.Beat.Feet + new Vector3(0, 20, 0);
         // One thread builds a few squares at a time, so that the page of the notebook goes on moving.
         if (s_alone) for (int built = 0; !Whole(eye); built++) yield return .3f + .5f * built / (built + 60f);
-        Choose(eye, true, null); yield return .8f; if (wide && _casters == null) Cast(); s_last = (which, _squares, _casters, _look!); yield return 1;
+        Choose(eye, true, null); yield return .8f; if (wide && _casters == null) foreach (float done in Cast()) yield return .8f + .2f * done; s_last = (which, _squares, _casters, _look!); yield return 1;
     }
 
     // Coarse land for the sun alone, a little below what is drawn.
-    private void Cast()
+    private IEnumerable<float> Cast()
     {
         const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
-        _casters = Work.Each(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; });
+        var made = new Batch[list.Count]; foreach (float done in Work.Steps(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; }, made)) yield return done; _casters = made;
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -111,7 +111,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         // Behind canvas, and in snow that hides them to the last hundredth, they cost nothing.
         if (world.Air.Deep > .5f || Gale.Thick(world.Air, .6f) > .0025f) return;
         Prepare(); _left = 1; Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
-        if (wide && world.Air.Deep < .5f) { if (_casters == null) Cast(); scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
+        if (wide && world.Air.Deep < .5f) { if (_casters == null) foreach (float _ in Cast()) { } scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
         // The highest quarter stands in cloud. Blown snow hides the clouds with the mountains, or these would be a grey shape before a clear sky.
         if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f * MathF.Min(1, clear * 1.6f), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
         if (_squares.Count > 1400) Forget(sight.Eye);
