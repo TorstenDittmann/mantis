@@ -18,7 +18,8 @@ string folder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Source())
 Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, stage =>
 {
     var watch = Stopwatch.StartNew(); var world = new World(); var journey = new Journey(world); var lines = new List<string>(); string? wrong = null;
-    try { journey.Reset(stage); } catch (Exception e) { lock (stages) { Console.WriteLine($"{stage} cannot begin: {e}"); failed = true; } return; }
+    // The first chapter begins at the title, as a new game does.
+    try { if (stage != "south") journey.Reset(stage); else { journey.Reset(); journey.Start(false); while (journey.Phase == Phase.Page) { journey.Tick(journey.Guide()); Thread.Yield(); } } } catch (Exception e) { lock (stages) { Console.WriteLine($"{stage} cannot begin: {e}"); failed = true; } return; }
     int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0, stood = 0; string dullAt = ""; var men = new Dictionary<string, string[]>(); var packs = Outfit.Packs(number).ToHashSet(); var shelves = Shelves.For(number).Concat(Shelves.Later(number)).ToHashSet(); var ear = new Soundscape(new AudioMixer()); var sounds = Takes.Asked = []; var heard = new HashSet<string>(); var amiss = new SortedSet<string>(); string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; var place = was; lines.Add($"{number,2} {world.Chapter.Title}");
     try
     {
