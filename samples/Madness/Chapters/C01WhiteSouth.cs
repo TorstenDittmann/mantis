@@ -63,7 +63,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         yield return () => Along() > .7f; var near = _sea.Floes.Where(f => !f.Held && f.Radius is > 2 and < 7 && Dot(f.At - boat.At, boat.Ahead) > 2).OrderBy(f => Length(f.At - boat.At)).FirstOrDefault(); int since = w.Tick;
         yield return () => { if (near is { Gone: false }) { var to = boat.Out(new(near.At.X > boat.At.X ? 1.2f + near.Radius : -1.2f - near.Radius, 0, -1)); _sea.Drive(near, to, .8f); if (Sea.Gap(near, boat.At) < 1.7f && w.Tick % 40 == 0) w.Say("strain", near.At, Vector3.UnitY, .6f, "floe"); } return Along() > 1.6f || w.Tick - since > 60 * 12; };
         // Then something goes along below, from the stern to the bow. Nobody has said the word whale yet.
-        float under = 0; bool knocked = false; w.Speak(Lines01.Gate); _sea.Press = .8f; yield return () => { under += World.Dt; var way = boat.Ahead; _sea.Bulk = .15f; _sea.Below = (boat.At + Scale(way, -16 + under * 6) with { Y = -2.1f }, way); if (!knocked && under > 2.6f) { knocked = true; boat.Slam(w, boat.Out(new(.3f, -.2f, -1)), new(.2f, 1, 0), .35f); } return under > 6.5f; };
+        float under = 0; bool knocked = false; _sea.Press = .8f; yield return () => { under += World.Dt; var way = boat.Ahead; _sea.Bulk = .15f; _sea.Below = (boat.At + Scale(way, -16 + under * 6) with { Y = -2.1f }, way); if (!knocked && under > 2.6f) { knocked = true; boat.Slam(w, boat.Out(new(.3f, -.2f, -1)), new(.2f, 1, 0), .35f); w.Speak(Lines01.Bump, Lines01.Gate); } return under > 6.5f; };
         _sea.Below = null; _sea.Bulk = 1; yield return () => Along() > 2.6f; w.Aim("Oars in, and through the gap", South.Landing); _sea.Press = 1; yield return () => Along() > 3.2f; w.Speak(Lines01.Song);
         // All the seals go at once. Nobody has frightened them.
         yield return () => Along() > 4.0f; w.Say("flee", South.At(6), what: "seals"); foreach (var being in w.Beings) if (being is Seal) being.Act("flee"); w.Speak(Lines01.Seals);
@@ -130,12 +130,14 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private IEnumerable<Func<bool>> Beach(World w)
     {
         foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -4.5f, -34), ("gedney", -11, -34), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Put(w.Level.On(x, z), MathF.PI); man.Act("stand"); }
-        var at = new Vector3(-10.5f, 0, -20); w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
-        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0; bool any = true;
+        var at = new Vector3(-10.5f, 0, -20); w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); _cargo.Gather(w); _sea.Press = 0; w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
+        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0; bool any = true, told = false; int shut = 0;
         yield return () =>
         {
             float t = (w.Tick - start) / 60f; // The ice drifts apart. When no way leads to a load any more, nobody has to wait for it.
-            if (w.Tick % 30 == 0) any = _cargo.Open() || _sea.Under(w.Hero.Feet) != null || w.Hero.Feet.Z > -30;
+            if (w.Tick % 30 == 0) shut = _cargo.Open() || _sea.Under(w.Hero.Feet) != null || w.Hero.Feet.Z > -30 ? 0 : shut + 1; any = shut < 12; // A swell opens a gap for a moment and closes it again.
+            // Whoever picks up the first of them hears whose it is.
+            if (!told && _cargo.Loads.Any(l => l.Now == Cargo.State.Hands)) { told = true; w.Speak(Lines01.Load); }
             // Gedney runs along the edge to be where the player is, Lake stays.
             if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
             int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
@@ -148,7 +150,14 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
             }
             return !any || t > 130;
         };
-        fish.Leave(); _sea.Below = null; _sea.Bulk = 1; w.Play("", 0); int kept = _cargo.Loads.Count(l => l.Now == Cargo.State.Saved); if (kept == _cargo.Loads.Count) w.Know("load.all"); w.Be(new Walk()); w.Speak(kept > 3 ? Lines01.Kept : Lines01.Sunk); if (w.Find<Person>("gedney") is { } g) g.Go(3.4f, w.Level.On(3, -54)); w.Aim("Go to the sledge", Sled); yield return w.Near(Sled, 3);
+        fish.Leave(); _sea.Below = null; _sea.Bulk = 1; w.Play("", 0); int kept = _cargo.Loads.Count(l => l.Now == Cargo.State.Saved); if (kept == _cargo.Loads.Count) w.Know("load.all"); w.Be(new Walk()); w.Speak(kept > 3 ? Lines01.Kept : Lines01.Sunk); if (w.Find<Person>("gedney") is { } g) g.Go(3.4f, w.Level.On(3, -54)); w.Aim("Go to the sledge", Sled); yield return w.Near(Sled, 11);
+        // While he puts her into the traces he hears whose dog she is, and where the tune comes from. The whole story hangs on these six lines, so nothing talks over them.
+        w.Speak(Lines01.Juno); if (w.Find<Dog>("juno") is { } juno)
+        {
+            w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Put Juno into the traces") { Hold = 1.6f, Reach = 2.4f, Grip = "tie", Fine = true }); w.Aim("Put Juno into the traces", handle: "juno"); yield return w.Done("juno");
+            if (w.Find<Dog>("dog-1") is { } next) { w.Level.Add(new("team", next.Feet + new Vector3(0, .55f, 0), "Put the others behind her") { Hold = 2.6f, Reach = 2.4f, Grip = "tie", Fine = true }); w.Aim("Put the others behind her", handle: "team"); yield return w.Done("team"); }
+        }
+        w.Aim("Take your place at the sledge", Sled); yield return w.Near(Sled, 3);
     }
 
     // ---- Up through the barrier
@@ -157,7 +166,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private static string[] Lashed(World w) => ["tents", "wireless", .. Cargo.Plan.Select(p => p.Name).Where(n => w.Facts.Contains($"load.{n}")).Reverse()];
     private IEnumerable<Func<bool>> Barrier(World w)
     {
-        w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
+        if (w.Talk.Hushed) w.Speak(Lines01.Barrier); var sledge = new Sledge(Top, 7) { From = (Sled, 0), Loads = Lashed(w), Course = _fall.Course, Lost = (x, load) => x.Facts.Remove($"load.{load}"), Soft = p => p.Z < -270 && p.Z > -318 && p.X > Collapse.Island.X + 3 ? .7f : 0 };
         w.Be(sledge); w.Aim("Drive the dogs up the barrier", Top); w.Play("awe", .5f); yield return () => sledge.Team.At.Z < -136; w.Say("calve", new(0, 20, -120), Vector3.UnitZ, 3, "barrier"); _fall.Begin(-104); w.Play("danger", .9f); w.Speak(Lines01.Gully); yield return w.Walking(); w.Play("awe", .5f);
     }
 
