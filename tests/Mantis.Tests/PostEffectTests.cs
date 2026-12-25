@@ -46,6 +46,7 @@ public sealed class PostEffectTests
             s => s.Grading = new ColorGrading { Gamma = new(1, 0, 1) },
             s => s.Grading = new ColorGrading { Gain = new(5) },
             s => s.Grading = new ColorGrading { Lift = new(0, -2, 0) },
+            s => s.Grading = new ColorGrading { DarkHue = 1.1f },
             s => s.DepthOfField = new DepthOfField(FocusDistance: 0),
             s => s.DepthOfField = new DepthOfField(FocusRange: -1),
             s => s.DepthOfField = new DepthOfField(Radius: .2f),

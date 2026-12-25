@@ -57,6 +57,7 @@ public sealed partial class ProjectGame
                 return Scene;
             }
             _land.Draw(_canvas, game);
+            Homestead.Draw(_canvas, game);
             Great.ApeBreath.Draw(_canvas, game);
             if (!studio) Lamp(feet, front, right, time);
             if (!title && !studio && Air.Dark(game)) Arms.Light(_canvas, game, pose.Eye, right, up, front);

@@ -18,7 +18,7 @@ namespace Mantis.Probe;
 internal sealed record Quad(float[] Bounds, float Depth, float[] Radiance, bool Mover);
 internal sealed record Auto(float MinStops, float MaxStops, float LightAdaptation, float DarkAdaptation);
 internal sealed record Grade(float Temperature, float Tint, float Contrast, float Saturation, float[] Lift,
-    float[] Gamma, float[] Gain);
+    float[] Gamma, float[] Gain, float DarkHue = 0);
 internal sealed record Focus(float FocusDistance, float FocusRange, float Radius);
 internal sealed record Shot(string Name, int Width, int Height, float Stops, float Light, float Time, int CameraShot,
     float CameraX, float MoverX, Auto? Auto, Grade? Grade, Focus? Focus, float? Shutter, bool Temporal, bool Bloom,
@@ -89,7 +89,7 @@ internal static partial class Program
         World.Grading = shot.Grade is { } g ? new ColorGrading(g.Temperature, g.Tint, g.Contrast, g.Saturation)
         {
             Lift = new(g.Lift[0], g.Lift[1], g.Lift[2]), Gamma = new(g.Gamma[0], g.Gamma[1], g.Gamma[2]),
-            Gain = new(g.Gain[0], g.Gain[1], g.Gain[2])
+            Gain = new(g.Gain[0], g.Gain[1], g.Gain[2]), DarkHue = g.DarkHue
         } : null;
         World.DepthOfField = shot.Focus is { } f ? new DepthOfField(f.FocusDistance, f.FocusRange, f.Radius) : null;
         World.MotionBlur = shot.Shutter is { } s ? new MotionBlur(s) : null;
