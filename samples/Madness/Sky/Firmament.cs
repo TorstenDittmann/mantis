@@ -19,6 +19,12 @@ internal readonly record struct Firmament(Vector3 Sun, Vector3 Zenith, Vector3 H
         var (sw, cw) = SinCos(air.SunWay * PI / 180); var (sh, ch) = SinCos(Max(air.SunHeight, .6f) * PI / 180); return new(sw * ch, sh, -cw * ch);
     }
 
+    /// <summary>The same way, moved to the nearest whole step of so many degrees.</summary>
+    public static Vector3 Stepped(Vector3 way, float degrees)
+    {
+        float step = degrees * PI / 180, side = Round(Atan2(way.X, -way.Z) / step) * step, up = Round(Asin(Math.Clamp(way.Y, -1, 1)) / step) * step; var (sw, cw) = SinCos(side); var (sh, ch) = SinCos(up); return new(sw * ch, sh, -cw * ch);
+    }
+
     public static Firmament At(in Air air)
     {
         float height = Max(air.SunHeight, .6f), up = Sin(height * PI / 180);

@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 string[] modes = ["empty", "mesh", "impostor"];
-string[] woods = ["wood-mesh", "wood-simple", "wood-card"];
+string[] woods = ["wood-mesh", "wood-simple", "wood-card", "wood-simple-early", "wood-card-early"];
 string[] views = ["front", "back", "above", "snow", "night", "sway"];
 
 return await Check.Run(async () =>
@@ -23,11 +23,19 @@ return await Check.Run(async () =>
     var lines = ByMode(modes, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), modes)));
     // A wood of 2,400 trees. Times vary between machines, so only the triangles are checked.
     var wood = ByMode(woods, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), woods))).ToDictionary(m => m.Key, m => m.Value[0]);
+    var stands = new Dictionary<string, Rgb>();
     foreach (var (mode, report) in wood)
     {
         Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles, {(double)report["ms"]!:0.0} ms on {report["driver"]}");
-        RenderProbe.Frame(report, false, Path.Combine(native, $"{mode}.png"), output, mode);
+        stands[mode] = RenderProbe.Frame(report, false, Path.Combine(native, $"{mode}.png"), output, mode);
     }
+    // With the camera depth drawn first, a tree behind another one costs no light. That must not change the picture.
+    foreach (var mode in (string[])["wood-simple", "wood-card"])
+    {
+        int changed = stands[mode].CountPixelsDifferingBy(stands[mode + "-early"], 0);
+        Check.That(changed == 0, (mode, "drawing the depth first changed the picture", changed));
+    }
+    Check.That((int)wood["wood-simple-early"]["compares"]! > 0, "the leaves behind the depth pass still write depth");
     Check.That(Triangles(wood["wood-card"]) * 10 < Triangles(wood["wood-simple"]), "expected a tenth of the simplest meshes' triangles");
     Moves(lines["mesh"][10]["motion"]!.AsArray(), lines["impostor"][10]["motion"]!.AsArray());
     Verify(lines, false);
@@ -81,6 +89,12 @@ return await Check.Run(async () =>
             }
         Console.WriteLine($"{host} hedge: the share of each tree in {blocks} blocks differs by {mix / blocks:P1}");
         Check.That(blocks > 40 && mix / blocks < .07, (host, "the crowns cut each other", blocks, mix / blocks));
+        foreach (var mode in (string[])["mesh", "impostor"])
+        {
+            int changed = shots[mode][13].CountPixelsDifferingBy(shots[mode][17], 0);
+            Console.WriteLine($"{host} {mode} hedge: {changed} pixels change when its depth is drawn first");
+            Check.That(changed == 0, (host, mode, "drawing the depth first changed the hedge", changed));
+        }
         // An averaged normal can look as level as the ground, but water does not stand on a crown. The leaves of this mesh have
         // no surface function that says so, which shows that the puddles are there.
         int pools = shots["impostor"][15].CountPixelsDifferingBy(shots["impostor"][16], 0), leaves = shots["mesh"][15].CountPixelsDifferingBy(shots["mesh"][16], 8);
