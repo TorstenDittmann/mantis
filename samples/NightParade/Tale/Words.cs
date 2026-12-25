@@ -37,7 +37,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .38f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
         // Between the street and the forest lies the way there, behind a curtain. One hears the bearers before one sees anything.
-        if (MathF.Max(Evening.Lid(game, 1), Pass.Nobody.Lid(game, 1)) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
+        if (MathF.Max(Evening.Lid(game, 1), Pass.Winter.Lid(game, 1)) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
         if (game.Chapter == Chapter.Litter && game.Since < 110) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((110 - game.Since) / 70f, 0, 1)));
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
@@ -100,7 +100,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>The three endings, side by side, and none of them first.</summary>
     private float Ends(float w, float l)
     {
-        (string Do, string Then)[] all = Pass.Nobody.Choices(game) ?? game.Running?.Choices(game) ?? [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
+        (string Do, string Then)[] all = Pass.Winter.Choices(game) ?? game.Running?.Choices(game) ?? [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
         bool small_ = all.All(a => a.Then == ""); float each = 118, top = l - (small_ ? 25 : 37), x = w / 2 - each * all.Length / 2; _ink.Pool(w / 2, top + 11, each * 1.9f, 34, .5f);
         foreach (var (act, then) in all)
         {

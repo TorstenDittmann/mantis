@@ -77,7 +77,7 @@ internal sealed class ColdWater : Hunt
     /// <summary>Where a mouth is, for whoever hears it say this.</summary>
     public static Vector3? Voice(ProjectGame w, string text)
     {
-        if ((Neighbours.Mouth(w, text) ?? ShutGate.Mouth(w, text) ?? Nobody.Mouth(w, text)) is { } known) return known; if (!Night(w)) return null; var n = Of(w); if (text.Contains("says Yasu") || text.Contains("sang")) return n.Yasu + new Vector3(0, 1.45f, 0); if (text.Contains("Koyuki")) return n.Child + new Vector3(0, 1.05f, 0);
+        if ((Neighbours.Mouth(w, text) ?? Winter.Mouth(w, text)) is { } known) return known; if (!Night(w)) return null; var n = Of(w); if (text.Contains("says Yasu") || text.Contains("sang")) return n.Yasu + new Vector3(0, 1.45f, 0); if (text.Contains("Koyuki")) return n.Child + new Vector3(0, 1.05f, 0);
         return text.Contains('“') ? n.Guest?.Head ?? Her + new Vector3(0, 1.5f, 0) : null;
     }
     internal static readonly Vector2 Seat = new(-6.05f, -8.3f), Gate = new(-1.7f, -1.45f);

@@ -57,6 +57,11 @@ internal sealed class Skiff
     // ---------------------------------------------------------------- who stands in it
 
     public bool Aboard { get; private set; } public bool Tied { get; private set; } = true; public static bool Lent(ProjectGame w) => w.Fact("coast.boat") != "";
+    /// <summary>Where the hunter stands in it.</summary>
+    public Vector3 Where => _at;
+    public void Pour(float volume) => _hull?.Pour(0, volume);
+    /// <summary>Somebody knocks on it or leans on it. Both are in the numbers of the boat.</summary>
+    public void Pushed(Vector3 impulse, Vector3 at) => _world?.ApplyImpulse(_body, Vector3.Transform(impulse, _world[_body].Orientation), To(at));
     private Vector3 _at, _from; private int _steps, _pulls, _bails, _creaks, _held = 240; private bool _out, _low; private float _lean;
     /// <summary>What the hands of the player do: how far they are in one pull or one throw, from 0 to 1.</summary>
     public float Pulling => _pulls / (float)Pulls; public float Bailing => _bails / (float)Bails;
@@ -76,7 +81,7 @@ internal sealed class Skiff
     /// <summary>The boat moves first, and whoever stands in it afterwards.</summary>
     public void Tick(ProjectGame w)
     {
-        var h = w.Hunter; if (!Lent(w) || w.Chapter != Chapter.Free || Far(h.Feet, Post) > 130) { if (_world != null) Leave(w); return; }
+        Morning(w); Knocks.Of(w).Tick(w, this); var h = w.Hunter; if (!Lent(w) || w.Chapter != Chapter.Free || Far(h.Feet, Post) > 130) { if (_world != null) Leave(w); return; }
         if (_world == null) { Launch(); Staged(w); }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); float heads = Heading; var ring = To(Ring);
         if (Aboard) world.ApplyForce(_body, new(0, -Hunter * G, 0), Stands);
@@ -90,7 +95,7 @@ internal sealed class Skiff
         }
         else
         {
-            var tide = Amagaura.On(3.5f, 0, 40) - Amagaura.On(0, 0, 0); world.ApplyForce(_body, Scale(Unit(tide), .15f * Easing.Smooth(Math.Clamp((Rope + 2 - far) / 6, 0, 1))) - Scale(flat, .05f), To(new(0, .3f, -.6f)));
+            var tide = Amagaura.On(3.5f, 0, 40) - Amagaura.On(0, 0, 0); world.ApplyForce(_body, Scale(Unit(tide), .15f * Easing.Smooth(Math.Clamp((Rope + 2 - far) / 6, 0, 1))) - Scale(flat, .05f + .40f * Knocks.Of(w).Holds), To(new(0, .3f, -.6f)));
             // A rope only pulls, and only when it is tight.
             if (far > Rope) world.ApplyForce(_body, Scale(Unit(away), -MathF.Min(.9f, (far - Rope) * 1.1f) - .5f * MathF.Max(0, Dot(flat, Unit(away)))), ring);
             if (_pulls > 0) { float u = 1 - Pulling, how = MathF.Max(0, (float)Math.Sin(u * Math.PI)); world.ApplyForce(_body, Scale(Unit(away), -.95f * how), ring); if (--_pulls == 0 && far < Close) Tie(w); }
@@ -126,7 +131,13 @@ internal sealed class Skiff
     private void Sinks(ProjectGame w)
     {
         // The rope is still there, and whoever holds on to it comes ashore: wet, cold and without a boat for the moment.
-        var h = w.Hunter; Leave(w); h.Feet = h.FeetBefore = Landing; h.Bitten(26, Amagaura.On(0, 0, 9), "sea"); w.Cue("splash", Landing, 1.2f); w.Speak("The boat goes down under you. The rope is still in your hand.", 260);
+        var h = w.Hunter; Leave(w); h.Feet = h.FeetBefore = Landing; h.Bitten(26, Amagaura.On(0, 0, 9), "sea"); w.Cue("splash", Landing, 1.2f); w.Speak("The boat goes down under you. The rope is still in your hand.", 260); w.Facts.Remove("coast.boat"); w.Facts["coast.sunk"] = Night(w) ? "night" : "day"; Knocks.Of(w).Reset();
+    }
+    private static bool Night(ProjectGame w) => w.Hour is > 18.6f or < 4.6f;
+    /// <summary>A sunk boat is gone until the next morning. Then they have found it and pulled it up, and nobody says anything about it.</summary>
+    private static void Morning(ProjectGame w)
+    {
+        string sunk = w.Fact("coast.sunk"); if (sunk == "day" && Night(w)) w.Facts["coast.sunk"] = "night"; else if (sunk == "night" && w.Hour is >= 6 and < 18) { w.Facts.Remove("coast.sunk"); w.Facts["coast.boat"] = "lent"; }
     }
     private void Listens(ProjectGame w, Vector3 spins)
     {
@@ -140,13 +151,16 @@ internal sealed class Skiff
     private void Staged(ProjectGame w)
     {
         if (w.Fact("coast.boat") is not ("out" or "wet" or "pull" or "bail") || w.Hunter.Deck != null) return; _shows = w.Fact("coast.boat") is "pull" or "bail" ? w.Fact("coast.boat") : ""; bool wet = w.Fact("coast.boat") is "wet" or "bail"; w.Facts["coast.boat"] = "lent"; Tied = false; float heads = Amagaura.Turn + MathF.PI + .5f;
-        _world!.SetPose(_body, Amagaura.On(2.6f, -Pier.High - .16f, 14), Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads)); if (wet) _hull!.Pour(0, _hull.Capacity * .30f); Board(w); _steps = 0; w.Hunter.Feet = w.Hunter.FeetBefore = Stands; w.Hunter.Face(Post); (_was, _turned) = (_world[_body].Position, _world[_body].Orientation);
+        _world!.SetPose(_body, Amagaura.On(2.6f, -Pier.High - .16f, 14), Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads)); if (wet) _hull!.Pour(0, _hull.Capacity * .30f); if (Knocks.Ladle(w) == "pours") Knocks.Of(w).Shown(w); Board(w); _steps = 0; w.Hunter.Feet = w.Hunter.FeetBefore = Stands; w.Hunter.Face(Post); (_was, _turned) = (_world[_body].Position, _world[_body].Orientation);
     }
 
     // ---------------------------------------------------------------- what the hands can do
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
+        // Nami has the boat of her father to give away, and gives it as if it were nothing.
+        if (w.Fact("coast.lent") == "" && w.Chapter == Chapter.Free && Neighbours.Of(w)["nami"] is { Settled: true } nami && Far(nami.Feet, w.Hunter.Feet) < 4)
+            yield return new("skiff.ask", nami.Feet + new Vector3(0, nami.At!.Sits ? .75f : 1.2f, 0), "Ask Nami for a boat", g => { g.Facts["coast.lent"] = "1"; g.Facts["coast.boat"] = "lent"; g.Speak("“Take the small one,” says Nami. “It was my father’s spare. Tie the long rope. Nobody goes further than the rope.”", 420); }) { Reach = 3 };
         var n = Of(w); if (!Lent(w) || n._world == null || n._steps > 0) yield break;
         if (!n.Aboard) { if (n.Tied && n._held > 150) yield return new("skiff.in", n.To(new(0, .7f, -.3f)), "Step into the boat", g => Of(g).Board(g)) { Reach = 3.1f }; else if (n.Out > Close) yield return new("skiff.fetch", Post, "Pull the boat in", g => Of(g).Pull(g)); yield break; }
         if (n.Busy) yield break;
@@ -161,6 +175,7 @@ internal sealed class Skiff
     // ---------------------------------------------------------------- the picture
 
     private static readonly House Made = new("coast-skiff", (m, fine, _) => { Boat.Build(m, fine, 0, false, scoop: false); Boat.Floor(m); }, 3.6f) { Plain = 40 };
+    public static Matrix4x4 At(Skiff n, float blend) { if (n._world == null) return Matrix4x4.Identity; var (at, turn) = n.Shown(blend); return Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at); }
     private static readonly Lazy<Mesh> Strand = new(() =>
     {
         var at = new List<Vertex>(); var ix = new List<uint>(); for (int j = 0; j <= 6; j++) for (int i = 0; i <= 7; i++) { float a = i / 7f * MathF.Tau; var n = new Vector3(MathF.Cos(a), MathF.Sin(a), 0); float twist = .72f + .28f * MathF.Sin(a * 2 + j * MathF.PI * 2 / 3); at.Add(new(n * (.0125f + .0015f * twist) + new Vector3(0, 0, j / 6f), n, new(new Vector3(.21f, .155f, .095f) * twist, 1), new(i / 7f, j))); }
@@ -178,7 +193,7 @@ internal sealed class Skiff
     /// <summary>The ring in the bow in the picture, and the side over which water is thrown.</summary>
     internal Vector3 Bow(float blend) { var (at, turn) = Shown(blend); return at + Vector3.Transform(Ring, turn); }
     internal Vector3 Side => Vector3.Transform(Vector3.UnitX, _world![_body].Orientation);
-    public static bool Ahead() => Made.Beside();
+    public static bool Ahead() => Made.Beside() || Knocks.Ahead();
 
     private (Vector3 At, Quaternion Turn) Shown(float blend) { var b = _world![_body]; return (Vector3.Lerp(_was, b.Position, blend), Quaternion.Slerp(_turned, b.Orientation, blend)); }
     public void Draw(Canvas canvas, ProjectGame w)

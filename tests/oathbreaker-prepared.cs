@@ -1,7 +1,7 @@
 // Make Oathbreaker's assets, which stay out of Git, and check the whole game on the CPU: its replay, its motion between
 // ticks, a start from every place, and a player's way from the title to both endings.
 // Usage: dotnet run tests/oathbreaker-prepared.cs
-// CI motion (Oathbreaker): Prepare Oathbreaker, verify its replay and play it from the title to both endings
+// CI games (Oathbreaker): Prepare Oathbreaker, verify its replay and play it from the title to both endings
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using Mantis.TestSupport;

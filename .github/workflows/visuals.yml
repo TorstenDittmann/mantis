@@ -59,8 +59,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-26.04
-    # Shards take 14 to 34 minutes, and the same shard can take half as long again on a slower runner.
-    timeout-minutes: 45
+    # Shards take 14 to 34 minutes, and the same shard can take half as long again on a slower runner. The games play for
+    # hours in half an hour.
+    timeout-minutes: ${{ matrix.shard == 'games' && 75 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +71,7 @@ jobs:
         #   Spanbreaker's race.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
         # motion: fire and smoke, poses, skinning, animation, hair, cloth and games replayed in WebAssembly.
+        # games: whole games that make their own assets first and are then played from start to end on the CPU.
         # physics: rigid and soft bodies, solids, cuts, wall impacts and Deepglow's digs in WebAssembly.
         # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
@@ -104,7 +106,7 @@ jobs:
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
       - name: Install Pillow and numpy for the photo scan and the JPEG textures of Hush
-        if: matrix.shard == 'geometry' || matrix.shard == 'motion'
+        if: matrix.shard == 'geometry' || matrix.shard == 'games'
         run: |
           sudo apt-get install -y python3-pil python3-numpy
           python3 -I -c "import PIL, numpy"

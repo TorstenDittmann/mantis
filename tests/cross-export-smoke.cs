@@ -63,6 +63,7 @@ return await Check.Run(() =>
     File.WriteAllText(csproj, File.ReadAllText(csproj).Replace("</PropertyGroup>", """
             <Product>Lantern Run</Product>
             <Version>1.2.3-beta</Version>
+            <MantisDirectXCompiler>true</MantisDirectXCompiler>
             <MantisBundleId>dev.example.lantern</MantisBundleId>
             <MantisIcon>icon.png</MantisIcon>
             <MantisSignHook>sign.sh</MantisSignHook>
@@ -170,6 +171,11 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
         string root = name + "/";
         Check.Equal(0x8664, Pe(zip[root + name + ".exe"].Data));
         Check.Equal(0x8664, Pe(zip[root + "runtimes/win-x64/native/wgpu_native.dll"].Data));
+        // Only the first game asks for Microsoft's shader compiler.
+        bool compiler = host == "Desktop";
+        Check.Equal(compiler, zip.ContainsKey(root + "dxcompiler.dll"));
+        Check.Equal(compiler, zip.ContainsKey(root + "licenses/directx-shader-compiler.txt"));
+        if (compiler) Check.Equal(0x8664, Pe(zip[root + "dxcompiler.dll"].Data));
         Check.Equal("win-x64", System.Text.Encoding.UTF8.GetString(zip[root + "store_api.dll"].Data));
         Check.That(zip.ContainsKey(root + "licenses/DOTNET.txt") && zip.ContainsKey(root + "licenses/wgpu-native.txt"), zip.Keys);
         Packs(p => zip[root + p].Data, target);

@@ -482,6 +482,8 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
         uv.y = 1. - uv.y;
         float d = textureLod(sceneDepth, uv, 0.).r;
         if (d <= ndc.z) continue;
+        // The hands of a first-person view hang before the world and do not touch it. neardepth.frag.wgsl marks their depth.
+        if (drawLayers.w > .5 && (floatBitsToUint(d) & 1u) != 0u) continue;
         // Rasterized depth is affine over a triangle even after clipping. Reject
         // its own samples before unprojection can magnify depth rounding errors.
         vec2 offset = uv * size - gl_FragCoord.xy;
@@ -739,15 +741,28 @@ float snowCover = 0.;
 // settles on upward faces. Lightning arrives as a flash of light from the sky.
 void applyWeather(inout vec3 base, inout float metallic, inout float roughness, inout float ao, inout vec3 n,
                   vec3 geometric) {
-    float boxes = shelterCover(world);
-    float cover = max(boxes, mapCover(world, geometric, 0));
+    float boxes = shelterCover(world), cover = boxes;
+    // Only water asks what keeps the rain off.
+    if (WEATHER_OPEN.x + WEATHER_COVER.x + WEATHER_OPEN.y + WEATHER_RIPPLES > 0.)
+        cover = max(boxes, mapCover(world, geometric, 0));
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover) * keptWet;
+    float up = clamp(geometric.y, 0., 1.);
+#ifdef IMPOSTOR
+    // The average of many leaves faces up less than the leaves that catch the snow.
+    float level = smoothstep(.1, .7, up);
+#else
+    float level = smoothstep(.35, .8, up);
+#endif
+    // Scales the tracks too, so they leave no dents where no snow lies.
+    level *= keptSnow;
     float snow = 0.;
-    if (keptSnow > 0. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+    // Walls hold none, so they look nothing up.
+    if (level > 0. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
         snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
     float puddles = keptPuddles > 0. ? WEATHER_OPEN.y * (1. - cover) : 0.;
     float rings = WEATHER_RIPPLES * (1. - cover);
-    float up = clamp(geometric.y, 0., 1.);
+    // Dry walls and ground below a roof need no pattern.
+    if (max(max(wet, snow), puddles) <= 0.) return;
     vec2 xz = world.xz / max(WEATHER_WIND.w, .001);
     float pattern = .62 * noise2(xz) + .26 * noise2(xz * 2.7 + 3.1) + .12 * noise2(xz * 7.3 + 1.7);
     if (wet > 0.) {
@@ -775,14 +790,6 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
     }
     if (snow > 0.) {
-#ifdef IMPOSTOR
-        // The average of many leaves faces up less than the leaves that catch the snow.
-        float level = smoothstep(.1, .7, up);
-#else
-        float level = smoothstep(.35, .8, up);
-#endif
-        // Scales the tracks too, so they leave no dents where no snow lies.
-        level *= keptSnow;
         vec3 track = snowTracks[1].w > .5 ? snowTrack(world) : vec3(0.);
         float thickness = snow * snowTracks[1].z;
         // A deep track shows the ground. A shallower one leaves pressed snow.
@@ -1863,6 +1870,15 @@ vec4 physicalColor() {
     if (isSoft) {
         lightDepth = drawScatter.w;
         shadowOffset = smoothNormal * drawScatter.w;
+        // The plane of a facet that the light only grazes says little about the round skin around it, and its edge would
+        // show in the shadow. Keep the steps across the light, and give them the depth of the smooth surface, none where
+        // it turns away.
+        vec3 toSun = unitOr(sun.xyz, vec3(0.));
+        float slant = dot(smoothNormal, toSun), lean = slant / (slant * slant + .03);
+        dpdx -= toSun * dot(dpdx, toSun);
+        dpdy -= toSun * dot(dpdy, toSun);
+        dpdx -= toSun * dot(dpdx, smoothNormal) * lean;
+        dpdy -= toSun * dot(dpdy, smoothNormal) * lean;
     }
     if (isStrand) {
         isSoft = false;

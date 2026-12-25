@@ -49,6 +49,10 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 ### Whole games made with it
 
+[![A dead city of cones and towers in the snow, seen from a plane that comes through the pass, with a dry river that runs to the horizon](docs/madness.jpg)](samples/Madness)
+
+[At the Mountains of Madness](samples/Madness) is the whole of Lovecraft's story as a first-person horror and action game in fourteen chapters. You row, drill, fly, climb and run from Ross Island to the city behind the mountains and back. Its city, creatures and movement are made by code in this repository, and most of its sounds begin with public domain recordings.
+
 [![A knight in a red cape faces a crowned lord, whose cloak opens like wings under a rose window](docs/oathbreaker.jpg)](samples/Oathbreaker)
 
 [Oathbreaker](samples/Oathbreaker) is a third-person sword fighting game in a vampire's castle, with two ways in, a hall that comes down around you and two endings. Its armour, castle, cloth, movement, sounds and music are all made by code in this repository.

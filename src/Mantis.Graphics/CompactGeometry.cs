@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using Vertex = Mantis.Rendering.Vertex;
@@ -34,15 +35,25 @@ public partial class GpuHost
     private GeometryForm FormOf(GeometryStore<Vertex> store) => new(
         !CompactGeometry || store.Precision == GeometryPrecision.Full || store.Revision != 0 ? GPUVertexLayout.Full
             : store.Precision == GeometryPrecision.Data ? CompactVertices.LayoutsOf(store).Data : CompactVertices.LayoutsOf(store).Color, false);
-    private GeometryForm FormOf(GeometryStore<uint> store) => new(default, CompactGeometry && CompactVertices.FitsShort(store));
+    private GeometryForm FormOf(GeometryStore<uint> store) => new(default, CompactGeometry && !store.Computed && CompactVertices.FitsShort(store));
+    private GeometryForm FormOf(GeometryStore store) => store switch
+    {
+        GeometryStore<Vertex> vertices => FormOf(vertices),
+        GeometryStore<uint> indices => FormOf(indices),
+        _ => default
+    };
 
-    private static int BytesOf(GeometryStore store, GeometryForm form) => store is GeometryStore<Vertex>
-        ? checked(store.Length * GPUVertexSize(form.Layout))
-        : form.Short ? checked(store.Length * 2 + 3) & ~3 : checked(store.Length * sizeof(uint));
+    private static int BytesOf(GeometryStore store, GeometryForm form) => store switch
+    {
+        GeometryStore<Vertex> => checked(store.Length * GPUVertexSize(form.Layout)),
+        GeometryStore<SkinWeights> => checked(store.Length * Unsafe.SizeOf<SkinWeights>()),
+        _ => form.Short ? checked(store.Length * 2 + 3) & ~3 : checked(store.Length * sizeof(uint))
+    };
 
     private static void Encode(GeometryStore store, GeometryForm form, uint[]? order, Span<byte> destination)
     {
         if (store is GeometryStore<Vertex> vertices) CompactVertices.Pack(vertices.Load(), form.Layout, destination);
+        else if (store is GeometryStore<SkinWeights> weights) MemoryMarshal.AsBytes(weights.Load().AsSpan()).CopyTo(destination);
         else CompactVertices.Pack(order ?? ((GeometryStore<uint>)store).Load(), form.Short, destination);
     }
 

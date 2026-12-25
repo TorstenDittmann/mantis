@@ -1,6 +1,6 @@
 // Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
 import { install, openDevice, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState,
-    deviceLost, deviceGeneration, restored, currentDevice } from './gpu.js';
+    deviceLost, deviceGone, deviceGeneration, restored, currentDevice } from './gpu.js';
 
 const unavailable = 'WebGPU is unavailable. Use a browser with WebGPU enabled.';
 
@@ -136,6 +136,8 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         get held() { return deviceLost() || compileState().held; },
         /** How often the page opened another device after a lost one. */
         get restores() { return deviceGeneration(); },
+        /** True once a lost device was given up. */
+        get gone() { return deviceGone(); },
         /** Hear about each lost device once another one is open, so a still picture can draw again. */
         restored: action => { redraw = action; },
         /** Lose the device on purpose, as a restarting graphics driver does, to test a page. */
