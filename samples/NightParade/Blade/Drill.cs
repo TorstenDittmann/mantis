@@ -42,7 +42,7 @@ internal sealed class Straw(ProjectGame game) : Foe(1)
     public override void Tick()
     {
         Before[0] = Body[0]; Body[0] = new(Feet + new Vector3(0, .5f, 0), Feet + new Vector3(0, 1.62f, 0), .075f);
-        var (name, t) = Drill.At(game.Tick); if (name is "parry" or "block" && t == 14) game.Hunter.Struck(8, Feet, true, "hook"); if (name == "flick" && t == 0) game.Hunter.Flick(); if (name == "bow" && t == 0 && !game.Hunter.Bow.Owned) game.Hunter.Bow.Give(); if (name == "charm" && t == 0) game.Paper = new(this, "Hihi", () => game.Paper!.Right = true);
+        var (name, t) = Drill.At(game.Tick); if (name is "parry" or "block" && t == 14) game.Hunter.Struck(8, Feet, true, "hook"); if (name == "thrown" && t == 0) game.Hunter.Throw(Scale(game.Hunter.Ahead, -3.5f), .35f, 5); if (name == "flick" && t == 0) game.Hunter.Flick(); if (name == "bow" && t == 0 && !game.Hunter.Bow.Owned) game.Hunter.Bow.Give(); if (name == "charm" && t == 0) game.Paper = new(this, "Hihi", () => game.Paper!.Right = true);
     }
     public override float Wound(int part, float force, Vector3 at, string how) { Hurt[part] += force; return force; }
     public override void Draw(Canvas canvas) { canvas.Limb(Feet, Body[0].A, .03f, Canvas.Wood); canvas.Limb(Body[0].A, Body[0].B, .075f, Canvas.Paper); }

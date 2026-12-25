@@ -52,6 +52,8 @@ internal sealed class Bow(ProjectGame game)
     public bool Ready => Out && Change == 0 && Arrows > 0 && Since >= Nocks;
 
     public void Reset() { (Out, Change, Drawn, DrawnBefore, Since, _let) = (false, 0, 0, 0, 999, false); Arrows = Owned ? Quiver : 0; Flown.Clear(); Hits.Clear(); }
+    /// <summary>A blow knocks the arrow off the string.</summary>
+    public void Drop() => (Drawn, Change) = (0, 0);
     public void Give() { game.Facts["bow"] = "1"; Arrows = Quiver; }
     /// <summary>Nothing moves in this tick.</summary>
     public void Stand() { DrawnBefore = Drawn; foreach (var a in Flown) (a.Before, a.WayBefore) = (a.At, a.Way); }
