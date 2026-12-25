@@ -21,6 +21,7 @@ static class Tongue
         new("c11.home", "no lamp", 1.9, .6, -2.4, .7), new("c11.home.2", "no voice", 1.9, .6, -4.8, .7), new("c11.home.3", "ice. up to the third floor", 1.4, .5, -4.8, .6), new("c11.house", "this was a door. someone lived here who sang", 1.4, .4, 0, .6), new("c11.deep", "the last wall says where they went", 1.25, .4, 0, .6), new("c11.deep.2", "down. to the water", 1.6, .4, -4.8, .6),
         new("c11.names", "the small ones counted us", 1.3, .4, 0, .4), new("c11.names.2", "we have names", 1.7, .3, 2.4, .5), new("c11.voice.2", "there. someone calls", 1.1, .5, 2.4, .5), new("c11.voice.3", "someone is alive", 1, .4, 4.8, .5), new("c11.false", "it has our voice", 1.3, .8, -2.4, .4), new("c11.false.2", "it has no one's face", 1.5, .8, -4.8, .4),
         new("c11.fallen", "the roof has come down here", 1.3, .4, -2.4, .5), new("c11.fallen.2", "that stops only what has bones", 1.3, .4, -4.8, .5), new("c11.echo", "that was our own voice", 1.45, .5, -2.4, .5), new("c11.young", "they left in order. the young ones first", 1.35, .4, 0, .5), new("c11.lights", "they took their lamp with them", 1.3, .4, 0, .5), new("c11.lights.2", "they meant to light them again", 1.55, .5, -4.8, .5),
+        new("c11.image", "someone stands in the ice", 1.35, .4, 0, .4), new("c11.image.2", "so that is what they saw", 1.5, .5, -4.8, .4),
         new("c11.lost", "we made you", 1.5, .2, 4.8, .9, -14),
     ];
     private static readonly double[] Scale = [-4.8, -2.4, 0, 2.4, 4.8, 7.2, 9.6];

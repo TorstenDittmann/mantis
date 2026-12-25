@@ -546,6 +546,8 @@ internal static class Lengths
         ["c11.home.3"] = 8.74575f,
         ["c11.home"] = 6.7871666f,
         ["c11.house"] = 10.772729f,
+        ["c11.image.2"] = 7.874229f,
+        ["c11.image"] = 7.8107915f,
         ["c11.kin.2"] = 7.0398335f,
         ["c11.kin"] = 5.953833f,
         ["c11.lamp.2"] = 6.7587914f,
@@ -692,6 +694,8 @@ internal static class Lengths
         ["call.danforth.load.1"] = 2.5507188f,
         ["call.danforth.right.0"] = 2.8852813f,
         ["call.danforth.thanks.0"] = 4.823625f,
+        ["call.danforth.way.0"] = 2.0205624f,
+        ["call.danforth.way.1"] = 2.1261876f,
         ["call.man.empty.0"] = 2.3185625f,
         ["call.man.foe.0"] = 2.1108124f,
         ["call.man.foe.1"] = 2.8965626f,
@@ -701,6 +705,8 @@ internal static class Lengths
         ["call.man.load.0"] = 1.6497188f,
         ["call.man.right.0"] = 1.87825f,
         ["call.man.thanks.0"] = 3.503f,
+        ["call.man.way.0"] = 1.7993125f,
+        ["call.man.way.1"] = 3.204125f,
     };
 
     public static float? Of(string id) => All.TryGetValue(id, out float seconds) ? seconds : null;

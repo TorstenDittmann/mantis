@@ -643,5 +643,9 @@
   "c01.foot": { "how": "a sailor to a gentleman, low, dry, careful, over cold water", "says": "Not too near her, sir. ... She pulls." },
   "c02.marks": { "how": "low, puzzled, turning a stone in his hands", "says": "There's something in it." },
   "c02.marks.2": { "how": "flat, friendly, quite sure, a mechanic who has seen it a hundred times", "says": "The bit does that, sir. They all come up scratched." },
-  "c13.slime.4": { "how": "screaming, a young man in pure terror, no words, his voice breaking", "says": "Aaaah! ... Aaaaaah!" }
+  "c13.slime.4": { "how": "screaming, a young man in pure terror, no words, his voice breaking", "says": "Aaaah! ... Aaaaaah!" },
+  "call.danforth.way.0": { "how": "calling over his shoulder, a little breathless, he has seen the way", "says": "This way, Professor!" },
+  "call.danforth.way.1": { "how": "calling, unsure, looking for the way", "says": "Over here, I think!" },
+  "call.man.way.0": { "how": "calling over wind, short, busy", "says": "This way!" },
+  "call.man.way.1": { "how": "calling over wind, pointing", "says": "Over there!" }
 }
