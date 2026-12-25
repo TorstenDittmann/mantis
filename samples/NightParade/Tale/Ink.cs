@@ -81,6 +81,7 @@ internal sealed class Ink
 
     private static List<List<Piece>> Break(string text, float size, float width)
     {
+        if (Pad) text = text.Replace(" or [guard-key]", ""); // The second key for the guard is only for a mouse with one button.
         var rows = new List<List<Piece>> { new() }; float x = 0, gap = size * .30f;
         foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -188,7 +189,7 @@ internal static class Strokes
 {
     private static float Noise(float x, float y, uint seed) => SeededNoise.Value(new Vector2(x, y), seed);
     private static float Step(float a, float b, float at) { at = Math.Clamp((at - a) / (b - a), 0, 1); return at * at * (3 - 2 * at); }
-    private static UiTexture Paint(int wide, int high, Func<float, float, float> cover)
+    internal static UiTexture Paint(int wide, int high, Func<float, float, float> cover)
     {
         var all = new byte[wide * high * 4];
         for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) { int i = (y * wide + x) * 4; all[i] = all[i + 1] = all[i + 2] = 255; all[i + 3] = (byte)(Math.Clamp(cover((x + .5f) / wide, (y + .5f) / high), 0, 1) * 255 + SeededNoise.Hash(x, y) % 100 / 100f); }
@@ -212,6 +213,12 @@ internal static class Strokes
     {
         float x = u * 2 - 1, y = v * 2 - 1, far = MathF.Sqrt(x * x + y * y), turn = (MathF.Atan2(y, x) / MathF.Tau + 1.32f) % 1, wide = .085f * (.55f + .45f * MathF.Sin(turn * 5.2f + .4f)) * Step(1, .90f, turn) * Step(0, .02f, turn) + .012f, at = .82f + .05f * turn + .02f * MathF.Sin(turn * 9);
         return Step(wide + .022f, wide - .022f, MathF.Abs(far - at)) * (1 - .75f * Step(.45f, .7f, Noise(turn * 26, (far - at) * 60, 71)) * Step(.35f, .95f, turn)) * Step(.985f, .94f, turn);
+    });
+    /// <summary>A patch of ink with a worn edge.</summary>
+    public static readonly UiTexture Night = Paint(264, 208, (u, v) =>
+    {
+        float x = MathF.Abs(u * 2 - 1), y = MathF.Abs(v * 2 - 1), rough = (Noise(u * 9, v * 7, 51) - .5f) * .10f + (Noise(u * 40, v * 30, 52) - .5f) * .05f;
+        return Step(.98f, .90f, MathF.Pow(MathF.Pow(x, 9) + MathF.Pow(y, 9), 1 / 9f) + rough);
     });
     public static readonly UiTexture Dot = Paint(32, 32, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(.92f, .66f, MathF.Sqrt(x * x + y * y) + .22f * (Noise(u * 4, v * 4, 81) - .5f)); });
     /// <summary>What paper is made of: long fibres in all directions, bright and dark, and here and there a knot. Grey is nothing.</summary>
