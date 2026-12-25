@@ -99,7 +99,19 @@ if (args is ["breath"])
     New(); h.Throw(Exact.Scale(h.Ahead, -3), .35f, 5); Go(Hunter.Flies + 10); Go(2, PlayerButtons.Jump, PlayerButtons.Jump, 1); Is("a roll is quicker", h.Act == Act.Ready && h.Dodging);
     New(); for (int i = 0; i < 4; i++) { w.Ape.Go(Mood.Rest); Go(3, PlayerButtons.Jump, PlayerButtons.Jump, 1); h.Struck(20, w.Ape.Feet, true, "hook"); Go(60); } Is("a blow that passed you twice is known", h.Knows("hook") && !h.Knows("slam"));
     New(); w.Ape.Go(Mood.Stalk); for (int i = 0; i < 12; i++) { w.Ape.Go(Mood.Fall); Go(16, PlayerButtons.Fire, PlayerButtons.Fire); Go(16); } Is("hacking without a pause takes your breath", h.Guard < 40);
-    w.Ape.Go(Mood.Rest); Go(200); Is("it comes back", h.Guard > 90); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+    w.Ape.Go(Mood.Rest); Go(200); Is("it comes back", h.Guard > 90);
+    // Knee-deep water. The ape rests, so that nothing else moves you. The world is new for each depth.
+    (float Far, float Stepped, float Breath, int Heavy, int Thrust) Wades(float depth)
+    {
+        void Wet(int ticks, PlayerButtons held = 0, PlayerButtons pressed = 0, double y = 0, double x = 0) { for (int i = 0; i < ticks; i++) { w.Ape.Go(Mood.Rest); h.Wade(depth); w.StepCommand(new(MoveX: x, MoveY: y, Held: held | (i == 0 ? pressed : 0), Pressed: i == 0 ? pressed : 0)); } }
+        int Until(PlayerButtons held, double y) { int n = 0; Wet(1, held, PlayerButtons.Fire, y); while (h.Act != Act.Recover && n++ < 200) Wet(1, h.Heavy ? 0 : held, 0, y); return n; }
+        New(); Wet(40); var a = h.Feet; Wet(60, PlayerButtons.Sprint, 0, 1); float far = Exact.Far(a, h.Feet);
+        New(); Wet(40); a = h.Feet; Wet(24, 0, PlayerButtons.Jump, 0, 1); float stepped = Exact.Far(a, h.Feet); Wet(40); h.Guard = 40; Wet(120); float breath = h.Guard;
+        New(); Wet(40); int heavy = Until(PlayerButtons.Fire, 0); New(); Wet(40); int thrust = Until(0, 1); return (far, stepped, breath, heavy, thrust);
+    }
+    var dry = Wades(0); var wet = Wades(.4f); Console.WriteLine($"dry {dry}, wet {wet}");
+    Is("water takes the run", wet.Far < dry.Far * .5f); Is("a step aside carries half as far", wet.Stepped < dry.Stepped * .7f && wet.Stepped > dry.Stepped * .4f); Is("breath comes back only on dry ground", dry.Breath > 90 && wet.Breath <= 40);
+    Is("a heavy cut takes longer", wet.Heavy >= dry.Heavy + 10); Is("a thrust stays quick", wet.Thrust == dry.Thrust); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["walker"])
 {
