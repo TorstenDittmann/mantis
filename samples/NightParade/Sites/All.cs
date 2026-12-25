@@ -28,6 +28,7 @@ internal static partial class All
         Smithy,
         Tea,
         Temple,
+        Travellers,
         Umbrellas,
         Watch,
         WetWoman,
