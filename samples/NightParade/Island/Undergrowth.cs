@@ -1,0 +1,209 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+using static System.MathF;
+
+namespace MantisProject.Island;
+
+/// <summary>What grows and lies below the cedars: ferns, bamboo grass, sprays that fell, stones with moss.</summary>
+internal static class Undergrowth
+{
+    private static readonly Vector4 Frond = new(.02f, .245f, .515f, .985f), Dead = new(.325f, .52f, .70f, .985f), Cane = new(.555f, .965f, .53f, .985f);
+
+    /// <summary>A rosette of fronds that rise, arch over and end near the ground. The two halves of a frond stand at an angle.</summary>
+    public static Mesh Fern(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(41); int fronds = level == 0 ? 11 : 7, bits = level == 0 ? 6 : 3;
+        for (int k = 0; k < fronds; k++)
+        {
+            float a = k * 2.39996f + .4f * dice.Around(), l = dice.Between(.62f, .98f) * (k > 7 ? .7f : 1), lift = dice.Between(.95f, 1.35f) + (k > 7 ? .2f : 0); var outward = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); float wide = l * (Frond.Y - Frond.X) / (Frond.W - Frond.Z) * .5f; uint[] before = []; var at = outward * .02f + new Vector3(0, -.03f, 0);
+            for (int j = 0; j <= bits; j++)
+            {
+                float t = (float)j / bits, lean = lift - t * (lift + .28f); var way = outward * Cos(lean) + new Vector3(0, Sin(lean), 0); if (j > 0) at += way * l / bits; var up = Vector3.Normalize(Vector3.Cross(side, way)); if (up.Y < 0) up = -up;
+                float v = float.Lerp(Frond.W, Frond.Z, t), open = .35f + .65f * t, w = wide * (t < .1f ? .5f : 1), fold = .26f * w; var n = Vector3.Normalize(up + new Vector3(0, .5f, 0)); Vector4 c = new(open, open, open, 1);
+                uint[] now = [shape.Point(at - side * w + up * fold, Vector3.Normalize(n + side * .3f), c, new(Frond.X, v)), shape.Point(at, n, c * new Vector4(.85f, .85f, .85f, 1), new((Frond.X + Frond.Y) / 2 + .004f, v)), shape.Point(at + side * w + up * fold, Vector3.Normalize(n - side * .3f), c, new(Frond.Y, v))];
+                if (j > 0) for (int q = 0; q < 2; q++) { shape.Face(before[q], before[q + 1], now[q]); shape.Face(before[q + 1], now[q + 1], now[q]); } before = now;
+            }
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>Bamboo grass, knee high: canes that lean apart, each with its fans of leaves.</summary>
+    public static Mesh Sasa(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(83); int canes = level == 0 ? 9 : 5;
+        for (int k = 0; k < canes; k++)
+        {
+            float a = k * 2.39996f, far = .30f * Sqrt((k + .5f) / canes), turn = dice.Next() * Tau, l = dice.Between(.52f, .86f); var root = new Vector3(Cos(a) * far, -.04f, Sin(a) * far); var way = Vector3.Normalize(new(Cos(a) * .38f, 1, Sin(a) * .38f));
+            Cedar.Card(shape, root, way, Vector3.Normalize(Vector3.Cross(way, new(Cos(turn), .2f, Sin(turn)))), l, Cane, level == 0 ? 2 : 1, .08f, p => (Vector3.Normalize(new(p.X * .6f, .8f, p.Z * .6f)), Math.Clamp(.30f + p.Y * 1.1f, .3f, 1)));
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>A tuft of grass. Every blade is a shape of its own, bends over and ends in a point.</summary>
+    public static Mesh Grass(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        // One bright spot on the sheet. The tint gives the colour.
+        var shape = new Shape(); var dice = new Dice(97); var spot = new Vector2(.223f, .968f); int blades = level switch { 0 => 22, 1 => 11, _ => 5 }, bits = level switch { 0 => 3, 1 => 2, _ => 1 };
+        for (int k = 0; k < blades; k++)
+        {
+            float a = k * 2.39996f + dice.Around() * .5f, far = .16f * Sqrt((k + .5f) / blades), l = dice.Between(.24f, .52f), lean = dice.Between(.12f, .55f), bow = dice.Between(.3f, 1.1f), wide = dice.Between(.0035f, .0065f) * level switch { 0 => 1, 1 => 1.8f, _ => 4 }, turn = a + dice.Around(), tone = dice.Between(.7f, 1.15f);
+            var outward = new Vector3(Cos(turn), 0, Sin(turn)); var side = new Vector3(-Sin(turn), 0, Cos(turn)); var at = new Vector3(Cos(a) * far, -.02f, Sin(a) * far); uint p = 0, q = 0;
+            for (int j = 0; j <= bits; j++)
+            {
+                float t = (float)j / bits, angle = lean + bow * t * t; var way = outward * Sin(angle) + new Vector3(0, Cos(angle), 0); if (j > 0) at += way * l / bits; float w = wide * (1 - .55f * t), open = (.38f + .42f * t) * tone; var n = Vector3.Normalize(Vector3.Cross(side, way) * .5f + new Vector3(0, 1, 0)); Vector4 c = new(open, open, open, 1);
+                if (j == bits) { uint tip = shape.Point(at, n, c, spot); shape.Face(p, q, tip); }
+                else { uint r = shape.Point(at - side * w, n, c, spot), s = shape.Point(at + side * w, n, c, spot); if (j > 0) { shape.Face(p, q, r); shape.Face(q, s, r); } (p, q) = (r, s); }
+            }
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>One bright spot on the sheet of the boughs. The tint and the colour of a point do the rest.</summary>
+    private static readonly Vector2 Spot = new(.223f, .968f);
+
+    /// <summary>A straw or a blade: a strip that may bend down, as wide at its end as this share.</summary>
+    private static void Straw(Shape shape, Vector3 from, Vector3 way, float l, float wide, float drop, int bits, Vector4 color, float end = .5f, Vector3? light = null)
+    {
+        var side = Vector3.Normalize(Vector3.Cross(way, new(.31f, .22f, .93f))) * wide; var at = from; uint p = 0, q = 0;
+        for (int j = 0; j <= bits; j++)
+        {
+            float t = (float)j / bits; if (j > 0) { way = Vector3.Normalize(way - new Vector3(0, drop / bits, 0)); at += way * l / bits; } float w = 1 - (1 - end) * t; var n = light ?? Vector3.Normalize(Vector3.Cross(side, way) + new Vector3(0, wide * 1.5f, 0)); var c = color * (.72f + .4f * t); c.W = 1;
+            uint r = shape.Point(at - side * w, n, c, Spot), s = shape.Point(at + side * w, n, c, Spot); if (j > 0) { shape.Face(p, q, r); shape.Face(q, s, r); } (p, q) = (r, s);
+        }
+    }
+
+    /// <summary>What is left of rice: a square of 1.2 m with four rows of short cut tufts.</summary>
+    public static Mesh Stubble(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(211); int straws = level switch { 0 => 6, 1 => 2, _ => 1 };
+        for (int row = 0; row < 4; row++) for (int k = 0; k < 5; k++)
+        {
+            var at = new Vector3((row - 1.5f) * .30f + dice.Around() * .02f, -.02f, (k - 2) * .24f + dice.Around() * .05f); float tall = dice.Between(.10f, .17f), tone = dice.Between(.7f, 1.1f);
+            for (int i = 0; i < straws; i++) { float a = i * Tau / straws + dice.Next(); var way = Vector3.Normalize(new(Cos(a) * .28f, 1, Sin(a) * .28f)); Straw(shape, at + new Vector3(Cos(a), 0, Sin(a)) * (level == 0 ? .025f : 0), way, tall * dice.Between(.85f, 1.1f), level switch { 0 => .0055f, 1 => .017f, _ => .036f }, 0, 1, new(tone, tone, tone, 1), .9f, Vector3.Normalize(new(way.X, 1.6f, way.Z))); }
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>Sheaves of rice that hang over a bar to dry, their ears down. The bar runs along X.</summary>
+    public static Mesh Sheaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(223); int many = level == 0 ? 26 : 13, straws = level == 0 ? 15 : 5;
+        for (int k = 0; k < many; k++) for (int s = -1; s <= 1; s += 2)
+        {
+            float x = (k + .5f) / many * 4.9f - 2.45f + dice.Around() * .04f, tone = dice.Between(.68f, 1.08f), sag = dice.Between(.76f, .98f);
+            for (int i = 0; i < straws; i++)
+            {
+                float u = straws == 1 ? 0 : (float)i / (straws - 1) * 2 - 1, bright = tone * dice.Between(.78f, 1.15f); var from = new Vector3(x + u * .035f, 1.47f + dice.Around() * .02f, s * .02f); var way = Vector3.Normalize(new(u * .55f + dice.Around() * .12f, .35f, s * dice.Between(.55f, 1.0f)));
+                Straw(shape, from, way, sag * dice.Between(.85f, 1.1f), level == 0 ? .011f : .042f, 6.5f, level == 0 ? 5 : 3, new(bright, bright, bright * .95f, 1), level == 0 ? 1.5f : 1.8f, Vector3.Normalize(new(u * .7f, .45f, s)));
+            }
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>The bar of a rack and its three pairs of legs.</summary>
+    public static Mesh Rack(ShaderMaterial bark, int level)
+    {
+        var shape = new Shape(); int sides = level == 0 ? 7 : 4; var tone = new Vector4(.85f, .1f, .4f, 1); Cedar.Tube(shape, [new(-2.75f, 1.47f, 0), new(0, 1.44f, .01f), new(2.75f, 1.48f, 0)], [.036f, .034f, .030f], sides, tone, 1.7f);
+        foreach (float x in (float[])[-2.2f, 0, 2.2f]) for (int s = -1; s <= 1; s += 2) Cedar.Tube(shape, [new(x + s * .03f, -.15f, s * .52f), new(x, .75f, s * .22f), new(x - s * .03f, 1.68f, -s * .09f)], [.030f, .027f, .022f], sides, tone, 1.7f);
+        return shape.Done(bark);
+    }
+
+    /// <summary>Straw stacked round a pole, layer on layer, with a cap that sheds the rain.</summary>
+    public static Mesh Stack(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(227); int sides = level == 0 ? 22 : 9; ReadOnlySpan<(float Y, float R)> form = [(-.1f, .78f), (.5f, .80f), (1.0f, .74f), (1.45f, .70f), (1.52f, .86f), (1.95f, .42f), (2.35f, .05f)]; var rows = form.ToArray();
+        shape.Grid(sides, rows.Length - 1, true, (i, j) => { float a = i % sides * Tau / sides, r = rows[j].R * (1 + .05f * Sin(a * 3 + j)); float dark = j == 3 ? .30f : .52f; return (new Vector3(Cos(a) * r, rows[j].Y, Sin(a) * r), new Vector4(dark, dark, dark, 1), Spot); });
+        int many = level == 0 ? 430 : 70;
+        for (int k = 0; k < many; k++)
+        {
+            float a = k * 2.39996f + dice.Around() * .1f, t = (k + .5f) / many; bool cap = t > .55f; float y = cap ? 1.5f + (t - .55f) / .45f * .85f : .28f + t / .55f * 1.2f, r = cap ? .84f * (1 - (y - 1.5f) / .87f) + .03f : .80f, tone = dice.Between(.62f, 1.12f); var out_ = new Vector3(Cos(a), 0, Sin(a));
+            Straw(shape, out_ * r + new Vector3(0, y, 0), Vector3.Normalize(out_ * (cap ? .95f : .30f) + new Vector3(-out_.Z, 0, out_.X) * dice.Around() * .18f - new Vector3(0, 1, 0)), dice.Between(.30f, .46f), level == 0 ? .010f : .045f, .4f, level == 0 ? 2 : 1, new(tone, tone, tone, 1), .7f, Vector3.Normalize(out_ + new Vector3(0, cap ? 1 : .35f, 0)));
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>Sprays that a storm has thrown down. Each lies on its tips and its broken end, and its middle stands free of the ground.</summary>
+    public static Mesh Fallen(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(17); int bits = level == 0 ? 4 : 2;
+        for (int k = 0; k < 2; k++)
+        {
+            float a = k * 2.2f + dice.Next(), size = dice.Between(.30f, .46f), lift = dice.Between(.22f, .38f), roll = .5f * dice.Around(); var way = Vector3.Normalize(new(Cos(a), lift, Sin(a)));
+            Cedar.Card(shape, new(dice.Around() * .16f, .004f, dice.Around() * .16f), way, Vector3.Normalize(new(-Sin(a), roll, Cos(a))), size, Dead, bits, size * lift * .95f, _ => (Vector3.UnitY, .9f));
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>A dead branch as long as an arm, with the stumps and twigs that are left of it, and small ones around it.</summary>
+    public static Mesh Twigs(ShaderMaterial bark, uint seed, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(seed); int sides = level == 0 ? 5 : 3;
+        void Stick(Vector3 from, float turn, float l, float r, int deep)
+        {
+            int bits = level == 0 && deep == 0 ? 6 : 2; var line = new Vector3[bits + 1]; var wide = new float[bits + 1]; float rise = deep == 0 ? 0 : dice.Between(-.05f, .5f), bend = dice.Around() * .5f, wave = dice.Next() * 6;
+            for (int j = 0; j <= bits; j++)
+            {
+                float t = (float)j / bits, a = turn + 1.6f * bend * (t - .5f) + .28f * Sin(t * 9 + wave); if (j == 0) line[0] = from; else line[j] = line[j - 1] + new Vector3(Cos(a), rise * (1 - t), Sin(a)) * l / bits; if (deep == 0) line[j].Y = r * .8f + .025f * Sin(t * PI) * l; wide[j] = r * (1 - .6f * t);
+                if (level == 0 && deep == 0 && j is > 1 && j < bits && dice.Next() < .75f) Stick(line[j], a + (j % 2 == 0 ? 1 : -1) * dice.Between(.5f, 1.0f), l * dice.Between(.14f, .34f), r * .5f, 1);
+            }
+            float grey = dice.Between(.75f, 1.1f); Cedar.Tube(shape, line, wide, deep == 0 ? sides : 3, new(grey, .10f, .5f, 1), 1.8f);
+        }
+        Stick(new(-.38f, .01f, 0), dice.Around() * .2f, dice.Between(.45f, .85f), dice.Between(.009f, .016f), 0);
+        for (int k = 0; k < (level == 0 ? 5 : 2); k++) { float a = dice.Next() * Tau, far = dice.Between(.1f, .55f); Stick(new(Cos(a) * far, .008f, Sin(a) * far), dice.Next() * Tau, dice.Between(.10f, .28f), dice.Between(.004f, .008f), 0); }
+        return shape.Done(bark);
+    }
+
+    /// <summary>Small green that covers the ground between the ferns: young fronds, a hand high, that lie close to the moss.</summary>
+    public static Mesh Sprouts(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(67); int many = level == 0 ? 4 : 2, fronds = level == 0 ? 5 : 3;
+        for (int m = 0; m < many; m++)
+        {
+            float b = m * 2.39996f, off = .19f * Sqrt(m); var root = new Vector3(Cos(b) * off, -.01f, Sin(b) * off); float big = dice.Between(.11f, .20f);
+            for (int k = 0; k < fronds; k++) { float a = k * Tau / fronds + dice.Around() * .5f; var way = Vector3.Normalize(new(Cos(a), dice.Between(.35f, .95f), Sin(a))); Cedar.Card(shape, root, way, new(-Sin(a), 0, Cos(a)), big * dice.Between(.8f, 1.15f), Frond, level == 0 ? 2 : 1, big * .45f, _ => (Vector3.UnitY, dice.Between(.7f, 1))); }
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>Leaves of a maple that came down one by one. Some lie flat, some stand on their points.</summary>
+    public static Mesh Shed(ShaderMaterial leaf, SurfaceMaps maps, int many, float large = 1)
+    {
+        var shape = new Shape(); var dice = new Dice(53); ReadOnlySpan<Vector4> cuts = [new(.004f, .052f, .944f, .9925f), new(.199f, .247f, .944f, .9925f)];
+        for (int k = 0; k < many; k++)
+        {
+            float a = dice.Next() * Tau, far = .75f * Sqrt(dice.Next()), size = large * dice.Between(.055f, .088f); var way = Vector3.Normalize(new(Cos(a), .25f * dice.Around(), Sin(a))); var at = new Vector3(far * Cos(k * 2.4f), .012f + .018f * dice.Next(), far * Sin(k * 2.4f));
+            Cedar.Card(shape, at, way, Vector3.Normalize(new(-Sin(a), .45f * dice.Around(), Cos(a))), size, cuts[k % 2], 1, 0, _ => (Vector3.UnitY, dice.Between(.75f, 1)));
+        }
+        return shape.Done(leaf, maps);
+    }
+
+    /// <summary>A young trunk that fell long ago: moss on its back, a torn end, and its thick end a little in the ground.</summary>
+    public static Mesh Log(ShaderMaterial bark, uint seed, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(seed); float l = dice.Between(4.5f, 7.5f), r = dice.Between(.15f, .22f), bend = dice.Between(-.25f, .25f); int sides = level == 0 ? 16 : 7, rows = level == 0 ? 18 : 5;
+        shape.Grid(sides, rows + 1, true, (i, j) =>
+        {
+            float t = Math.Min((float)j / rows, 1), a = i % sides * Tau / sides, thick = j > rows ? .01f : r * (1 - .45f * t) * (1 + .07f * Sin(a * 3 + t * 9 + seed) + .10f * Exp(-t * 14)), x = (t - .5f) * l + (t is 0 or 1 ? .10f * Sin(a * 2 + seed) : 0);
+            var at = new Vector3(x, r * .55f + thick * Sin(a), bend * (4 * t * (1 - t)) + thick * Cos(a)); return (at, new Vector4(Math.Clamp(.55f + .45f * Sin(a), .25f, 1), .30f + .75f * Max(Sin(a), 0), .3f, 1), new Vector2((float)i / sides, t * l / 1.8f));
+        });
+        for (int k = 0; k < 7; k++)
+        {
+            float t = dice.Between(.15f, .95f), a = dice.Between(-.3f, 3.4f), w = r * .13f, far = dice.Between(.10f, .5f); var from = new Vector3((t - .5f) * l, r * .55f, bend * (4 * t * (1 - t))); var way = Vector3.Normalize(new(.45f, Sin(a), Cos(a))); if (level == 0) Cedar.Tube(shape, [from, from + way * (r + far * .5f), from + way * (r + far) - new Vector3(0, .05f, 0)], [w * 1.5f, w, w * .5f], 5, new(.8f, .5f, .4f, 1), 1.8f);
+        }
+        return shape.Done(bark);
+    }
+
+    /// <summary>A stone that has lain here for a long time: a ball of many small faces, pushed in and out, flat where it broke.</summary>
+    public static Mesh Stone(ShaderMaterial shading, uint seed, int columns)
+    {
+        int rows = columns * 2 / 3; var shape = new Shape(); var dice = new Dice(seed); var cuts = Enumerable.Range(0, 7).Select(_ => (Way: Vector3.Normalize(new(dice.Around(), dice.Around() * .7f + .15f, dice.Around())), Far: dice.Between(.62f, .92f))).ToArray();
+        shape.Grid(columns, rows, true, (i, j) =>
+        {
+            float a = i % columns * Tau / columns, b = (float)j / rows * PI; var d = new Vector3(Cos(a) * Sin(b), -Cos(b), Sin(a) * Sin(b)); float r = 1;
+            foreach (var (way, far) in cuts) { float along = Vector3.Dot(d, way); if (along > .05f) { float cut = far / along; float k = Math.Clamp((r - cut) / .14f + .5f, 0, 1); r = float.Lerp(r, Min(r, cut), k); } }
+            r *= 1 + .16f * (SeededNoise.Value(d * 1.7f, seed) - .5f) + .09f * (SeededNoise.Value(d * 4.1f, seed + 5) - .5f) + .035f * (SeededNoise.Value(d * 9.7f, seed + 9) - .5f); var at = d * r; float open = Math.Clamp(.45f + .55f * (at.Y + .45f) / .5f, .35f, 1); return (at, new Vector4(open, 1, 1, 1), new Vector2(0, 0));
+        });
+        return shape.Done(shading);
+    }
+}

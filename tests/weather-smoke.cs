@@ -12,7 +12,7 @@ using Mantis.TestSupport;
 const int Width = 240, Height = 160, Pixels = Width * Height;
 const int DryV = 0, WetV = 1, PuddlesV = 2, SnowV = 3, FlashV = 4, RainV = 5, ClearV = 6, SnowfallV = 7, DrivenV = 8,
     TimelineV = 9, PorchV = 10, PorchClearV = 11, RipplesV = 12, OwnDropsV = 13, BlackDropsV = 14, BrightDropsV = 15,
-    RingsOnlyV = 16, OwnFlakesV = 17;
+    RingsOnlyV = 16, OwnFlakesV = 17, DownpourV = 18, FlurryV = 19;
 // variant, tick, wind along X, height of the eye above its usual place
 int[][] frames =
 [
@@ -23,6 +23,7 @@ int[][] frames =
     [PorchV, 0, 0], [PorchClearV, 0, 0], [RipplesV, 0, 0], [RipplesV, 20, 0],
     [OwnDropsV, 0, 3], [BlackDropsV, 0, 3], [BrightDropsV, 0, 3], [RingsOnlyV, 0, 3], [OwnFlakesV, 0, 0],
     [RainV, 0, 9], [OwnDropsV, 0, 9], [RainV, 0, 9, 40], [OwnDropsV, 0, 9, 40],
+    [DownpourV, 0, 3], [FlurryV, 0, 0], [FlurryV, 30, 0],
 ];
 // The frames that each check reads, by their place in the list above.
 const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Driven = 11;
@@ -282,6 +283,13 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     Check.That(brighter > 1.4, (name, "drop color", brighter));
     var hazed = Enumerable.Range(0, Pixels).Where(p => r.Sky[p]).Average(p => Math.Abs(lum[22][p] - lum[5][p]));
     Check.That(hazed > .3, (name, "haze without streaks", hazed));
+    // A streak weight adds light to the same rain. Varied flakes have soft edges beside sharp ones, and still fall.
+    var heavier = lum[31].Zip(lum[22], (x, y) => x - y).Sum() / added.Sum();
+    Check.That(heavier > 1.4, (name, "streak weight", heavier));
+    var varied = Fine([.. lum[32].Zip(lum[3], (x, y) => x - y)]).Count(v => v > 6);
+    var variedLater = Change(a[33], a[32]).Count(v => v > 6);
+    Check.That(varied > 150 && variedLater > 100 && !a[32].SameAs(a[9]), (name, "flake variety", varied, variedLater));
+    report.Add($"streak weight 1 adds {heavier:0.0}x the light, {varied} px of varied flakes");
     // Rings without rain: puddles move against the clear frame and everything else keeps its color.
     var ringed = Change(ringsOnly, a[5]);
     var alone = Enumerable.Range(0, Pixels).Count(p => ringed[p] > 3);
@@ -328,7 +336,7 @@ void Parity(List<Rgb> sdl, List<Rgb> web)
     {
         var over = sdl[n].CountPixelsDifferingBy(web[n], 6);
         // The rasterizers differ (lavapipe and SwiftShader): thin streaks round to different pixels.
-        var limit = Pixels / (frames[n][0] is RainV or SnowfallV or TimelineV or RipplesV or BrightDropsV ? 25 : 100);
+        var limit = Pixels / (frames[n][0] is RainV or SnowfallV or TimelineV or RipplesV or BrightDropsV or DownpourV or FlurryV ? 25 : 100);
         Check.That(over <= limit, ("SDL vs web", n, string.Join(",", frames[n]), over, sdl[n].MaxChannelDifference(web[n])));
         worst = Math.Max(worst, over);
     }

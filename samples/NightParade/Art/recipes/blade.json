@@ -1,0 +1,40 @@
+{
+  "make": {
+    "blade/arm.glb": "blade/sculpt.cs",
+    "blade/katana.glb": "blade/sculpt.cs",
+    "blade/scabbard.glb": "blade/sculpt.cs",
+    "blade/skin.jpg": "blade/skins.cs",
+    "blade/skin-relief.jpg": "blade/skins.cs",
+    "blade/hemp.jpg": "blade/skins.cs",
+    "blade/hemp-relief.jpg": "blade/skins.cs"
+  },
+  "scenes": {
+    "blade_skins": "blade/skins.gltf"
+  },
+  "rigs": {
+    "blade_arm": "blade/arm.glb",
+    "blade_katana": "blade/katana.glb",
+    "blade_scabbard": "blade/scabbard.glb"
+  },
+  "surfaces": {
+    "blade_skin": {"source": "blade/arm.glsl", "defines": ["SKIN"], "textures": {"weave": "color", "relief": "2d"}},
+    "blade_cloth": {"source": "blade/arm.glsl", "defines": ["CLOTH"], "textures": {"weave": "color", "relief": "2d"}},
+    "blade_coat": {"source": "blade/arm.glsl", "defines": ["CLOTH", "COAT"], "textures": {"weave": "color", "relief": "2d"}},
+    "blade_cord": {"source": "blade/arm.glsl", "defines": ["CORD"]},
+    "blade_beads": {"source": "blade/arm.glsl", "defines": ["BEADS"]},
+    "blade_iron": {"source": "blade/arm.glsl", "defines": ["IRON"]},
+    "blade_steel": {"source": "blade/katana.glsl", "defines": ["STEEL"]},
+    "blade_brass": {"source": "blade/katana.glsl", "defines": ["BRASS"]},
+    "blade_tsuba": {"source": "blade/katana.glsl", "defines": ["IRON"]},
+    "blade_wrap": {"source": "blade/katana.glsl", "defines": ["WRAP"]},
+    "blade_lacquer": {"source": "blade/katana.glsl", "defines": ["LACQUER"]},
+    "blade_horn": {"source": "blade/katana.glsl", "defines": ["HORN"]},
+    "blade_paper": {"source": "blade/paper.glsl"}
+  },
+  "licenses": {
+    "blade/hemp.jpg": "Made for this game with Art/blade/skins.cs",
+    "blade/hemp-relief.jpg": "Made for this game with Art/blade/skins.cs",
+    "blade/skin.jpg": "Made for this game with Art/blade/skins.cs",
+    "blade/skin-relief.jpg": "Made for this game with Art/blade/skins.cs"
+  }
+}
