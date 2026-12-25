@@ -6,9 +6,13 @@ var worldDepth: texture_2d<f32>;
 // Batch.FirstPerson draws keep the depths from this one to 1. Matches GpuHost.FirstPersonDepth.
 const nearRange: f32 = 0.9;
 
-// The depth of where the surface really is.
+// The depth of where the surface really is. The lowest bit says whether a Batch.FirstPerson draw holds it, because
+// contact shadows on the world leave those out. Matches lit.frag.
 fn placed(depth: f32) -> f32 {
-    return select(depth, (depth - nearRange) / (1.0 - nearRange), depth > nearRange);
+    if (depth > nearRange) {
+        return bitcast<f32>(bitcast<u32>((depth - nearRange) / (1.0 - nearRange)) | 1u);
+    }
+    return bitcast<f32>(bitcast<u32>(depth) & 0xfffffffeu);
 }
 
 @fragment

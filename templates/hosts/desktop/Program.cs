@@ -579,7 +579,7 @@ try
                 }
             }
             var now = timer.Elapsed;
-            int steps = clock.Advance(now - previous);
+            int steps = game.Waiting ? 0 : clock.Advance(now - previous);
             previous = now;
             host.Trace.Enter(FramePhase.Simulation);
             int stepped = 0;
@@ -592,7 +592,7 @@ try
                     host.ResetHistory();
                     continue;
                 }
-                if (session.Finished) break;
+                if (session.Finished || game.Waiting) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
                     : controls != null ? controls.Step(session, editing)

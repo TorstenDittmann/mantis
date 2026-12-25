@@ -17,6 +17,8 @@ public static class AssetFiles
     /// <summary>Longest side of a texture preview in texels. Smaller textures ship whole.</summary>
     public const int PreviewSize = 256;
     private const string FileExtension = ".bin";
+    /// <summary>The name in the index of the lines that shaders share. No asset can have it.</summary>
+    internal const string LinesPath = ":lines";
 
     private static AssetSite? _site;
 
@@ -51,10 +53,26 @@ public static class AssetFiles
         Directory.CreateDirectory(output);
         var written = new HashSet<string>(StringComparer.Ordinal);
         var entries = new AssetFileEntry[paths.Length];
+        // Shaders share a file with all their lines, which the page loads at the start.
+        string[] shaders = [.. paths.Where(AssetLines.Holds)];
+        Dictionary<string, byte[]> parts = [];
+        if (shaders.Length > 1)
+        {
+            var (shared, files) = AssetLines.Split([.. shaders.AsParallel().AsOrdered().Select(path => AssetLines.Tidy(File.ReadAllBytes(Path.Combine(root, path))))]);
+            for (int i = 0; i < files.Length; i++) parts.Add(shaders[i], files[i]);
+            var (file, bytes, gzip) = Store(shared);
+            entries = [.. entries, new(LinesPath, AssetGroups.Core, file, shared.Length, bytes, gzip, null)];
+        }
         Parallel.For(0, paths.Length, i =>
         {
             string path = paths[i];
             if (!AssetPack.ValidPath(path)) throw new InvalidDataException($"Invalid asset path '{path}'.");
+            if (parts.TryGetValue(path, out byte[]? part))
+            {
+                var (name, size, small) = Store(part);
+                entries[i] = new(path, groups.GroupOf(path), name, part.Length, size, small, null, Lines: true);
+                return;
+            }
             byte[] data = File.ReadAllBytes(Path.Combine(root, path));
             var detail = Streams(path) ? Split(ref data) : null;
             // Models and environments pack better in another order. The game puts them back when it opens them.
@@ -79,6 +97,7 @@ public static class AssetFiles
                 if (entry.Group != AssetGroups.Core) json.WriteString("group", entry.Group);
                 WriteFile(entry.File, entry.Size, entry.Bytes, entry.Gzip);
                 if (entry.Planar) json.WriteBoolean("planar", true);
+                if (entry.Lines) json.WriteBoolean("lines", true);
                 if (entry.Detail is { } detail)
                 {
                     json.WriteStartObject("detail");
@@ -91,6 +110,7 @@ public static class AssetFiles
                         json.WriteNumber("format", (int)encoding.Format);
                         WriteFile(encoding.File, encoding.Size, encoding.Bytes, encoding.Gzip);
                         if (encoding.Planar) json.WriteBoolean("planar", true);
+                        if (encoding.Pressed) json.WriteBoolean("pressed", true);
                         json.WriteEndObject();
                     }
                     json.WriteEndArray();
@@ -131,7 +151,7 @@ public static class AssetFiles
         AssetFileDetail? Split(ref byte[] data)
         {
             PreparedTexture source;
-            using (var stream = new MemoryStream(data, false)) source = PreparedTexture.Load(stream);
+            using (var stream = new MemoryStream(data, false)) source = PreparedTexture.Load(stream, pressed: true);
             int skip = 0;
             while (Math.Max(source.Width, source.Height) >> skip > PreviewSize) skip++;
             if (skip == 0) return null;
@@ -145,6 +165,13 @@ public static class AssetFiles
             }
             return new(source.Width, source.Height, [.. source.Chains.Select(chain =>
             {
+                // The page makes BC blocks from the pressed levels.
+                if (source.Pressed is { } pressed && chain.Format is TextureFormat.Bc7 or TextureFormat.Bc5)
+                {
+                    string name = Name(pressed) + FileExtension;
+                    lock (written) if (written.Add(name)) File.WriteAllBytes(Path.Combine(output, name), pressed);
+                    return new(chain.Format, name, pressed.Length, pressed.Length, false, false, Pressed: true);
+                }
                 byte[] levels = chain.Data[..chain.Offset(skip)], planes = Interleave(levels, split: true);
                 byte[] straight = Compress(levels), planar = Compress(planes);
                 bool better = planar.Length < straight.Length;
@@ -196,7 +223,7 @@ public static class AssetFiles
                 f.TryGetProperty("detail", out var d) ? new(d.GetProperty("width").GetInt32(), d.GetProperty("height").GetInt32(),
                     [.. d.GetProperty("encodings").EnumerateArray().Select(e => new AssetFileEncoding(
                         (TextureFormat)e.GetProperty("format").GetInt32(), e.GetProperty("file").GetString()!,
-                        e.GetProperty("size").GetInt32(), e.GetProperty("bytes").GetInt32(), Gzip(e), Flag(e, "planar")))]) : null, Flag(f, "planar")))];
+                        e.GetProperty("size").GetInt32(), e.GetProperty("bytes").GetInt32(), Gzip(e), Flag(e, "planar"), Flag(e, "pressed")))]) : null, Flag(f, "planar"), Flag(f, "lines")))];
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
@@ -215,6 +242,8 @@ public interface IAssetDownloads
     /// <summary>A downloaded file by its name in the index, or null when its group is not there.</summary>
     byte[]? Read(string file);
     void Release(string group);
+    /// <summary>Put a group's files into the browser's cache when nothing else is downloading, without keeping them in memory.</summary>
+    void Ahead(string group) { }
 }
 
 /// <summary>A texture that shows its preview until the host adds the sharper levels in one encoding.</summary>
@@ -232,16 +261,18 @@ public sealed class TextureDetail
     public int Height => _detail.Height;
     /// <summary>Encodings in order of preference.</summary>
     public IReadOnlyList<TextureFormat> Formats => [.. _detail.Encodings.Select(e => e.Format)];
+    /// <summary>Whether the file of an encoding holds what <see cref="TexturePress"/> wrote.</summary>
+    public bool Pressed(TextureFormat format) => _detail.Encodings.First(e => e.Format == format).Pressed;
     /// <summary>The file that holds the levels of an encoding.</summary>
     public string File(TextureFormat format) => _detail.Encodings.First(e => e.Format == format).File;
-    /// <summary>The levels above the preview, from the content of <see cref="File"/>.</summary>
+    /// <summary>The levels above the preview, from the content of <see cref="File"/>. A host first restores the blocks of a pressed one.</summary>
     public byte[] Levels(TextureFormat format, byte[] content) =>
         _detail.Encodings.First(e => e.Format == format).Planar ? AssetFiles.Interleave(content, split: false) : content;
 }
 
-internal sealed record AssetFileEntry(string Path, string Group, string File, int Size, int Bytes, bool Gzip, AssetFileDetail? Detail, bool Planar = false);
+internal sealed record AssetFileEntry(string Path, string Group, string File, int Size, int Bytes, bool Gzip, AssetFileDetail? Detail, bool Planar = false, bool Lines = false);
 internal sealed record AssetFileDetail(int Width, int Height, AssetFileEncoding[] Encodings);
-internal sealed record AssetFileEncoding(TextureFormat Format, string File, int Size, int Bytes, bool Gzip, bool Planar);
+internal sealed record AssetFileEncoding(TextureFormat Format, string File, int Size, int Bytes, bool Gzip, bool Planar, bool Pressed = false);
 
 /// <summary>
 /// A downloaded file that knows whether it is a preview, also when a game passes it on to its own Assets.
@@ -260,12 +291,14 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
 {
     private readonly Dictionary<string, AssetFileEntry> _files = files.ToDictionary(f => f.Path, StringComparer.Ordinal);
     private readonly List<TextureDetail> _details = [];
+    private AssetLines? _lines;
 
     public override string Kind => "files";
     public override bool Remote => true;
     public override Stream? Open(string path) =>
         _files.TryGetValue(path, out var entry) && downloads.Read(entry.File) is { } bytes
-            ? new AssetStream(entry.Planar ? AssetPlanes.Join(path, bytes) : bytes, entry.Detail is { } detail ? image => Add(new(path, image, detail)) : null) : null;
+            ? new AssetStream(entry.Planar ? AssetPlanes.Join(path, bytes) : entry.Lines ? Lines().Join(bytes) : bytes, entry.Detail is { } detail ? image => Add(new(path, image, detail)) : null) : null;
+    private AssetLines Lines() => _lines ??= new(downloads.Read(_files[AssetFiles.LinesPath].File) ?? throw new InvalidDataException("The export lacks the lines of its shaders."));
     public override double Weight(string path) => _files.TryGetValue(path, out var entry) ? entry.Size : 0;
     public override Task FetchAsync(string group, Action<double> progress, CancellationToken token) =>
         downloads.FetchAsync(group, progress, token);
@@ -273,6 +306,7 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
     {
         if (group != AssetGroups.Core) downloads.Release(group);
     }
+    public override void Ahead(string group) => downloads.Ahead(group);
 
     private void Add(TextureDetail detail)
     {

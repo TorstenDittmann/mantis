@@ -229,7 +229,7 @@ internal static class ReviewPage
                 .Where(file => Path.GetExtension(file) is ".bin" or ".json" or AssetPack.Extension)
                 .Select(file => AssetPacks.Folder + "/" + Path.GetFileName(file)));
         }
-        string[] notices = ["assets.js", "commands.js", "page.js", "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+        string[] notices = ["assets.js", "textures.js", "commands.js", "page.js", "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
         var includedNotices = notices.Where(name => File.Exists(Path.Combine(folder, name)));
         foreach (string relative in entry.Concat(includedNotices).Concat(runtime.Order(StringComparer.Ordinal)))
         {

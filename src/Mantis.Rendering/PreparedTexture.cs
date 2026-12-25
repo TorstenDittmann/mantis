@@ -54,7 +54,8 @@ public sealed class PreparedTexture
 {
     public const int MaxSize = 8192, MaxChains = 4;
     private const uint Magic = 0x5845544d; // "MTEX"
-    private const ushort Version = 1;
+    // Version 2 ends with the pressed form of the sharp levels.
+    private const ushort Version = 1, PressedVersion = 2;
     private TextureChain? _fallback;
 
     public PreparedTexture(int width, int height, TextureRole role, int anisotropy, IReadOnlyList<TextureChain> chains)
@@ -82,6 +83,11 @@ public sealed class PreparedTexture
     /// <summary>Requested maximum anisotropy for mip-filtered samplers, 1 to 16.</summary>
     public int Anisotropy { get; }
     public IReadOnlyList<TextureChain> Chains { get; }
+    /// <summary>
+    /// The levels above a web export's preview as <see cref="TexturePress"/> wrote them from the original pixels, or null.
+    /// Web exports send these instead of BC blocks. Hosts never read them, so <see cref="Load"/> leaves them out unless asked.
+    /// </summary>
+    public byte[]? Pressed { get; init; }
 
     /// <summary>The RGBA8 chain a host uploads when it supports none of the prepared encodings.</summary>
     public TextureChain Fallback => _fallback ??=
@@ -177,7 +183,7 @@ public sealed class PreparedTexture
     {
         Span<byte> header = stackalloc byte[20];
         BinaryPrimitives.WriteUInt32LittleEndian(header, Magic);
-        BinaryPrimitives.WriteUInt16LittleEndian(header[4..], Version);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[4..], Pressed != null ? PressedVersion : Version);
         header[6] = (byte)Role;
         header[7] = (byte)Anisotropy;
         BinaryPrimitives.WriteInt32LittleEndian(header[8..], Width);
@@ -194,15 +200,21 @@ public sealed class PreparedTexture
             destination.Write(entry);
         }
         foreach (var chain in Chains) destination.Write(chain.Data);
+        if (Pressed is not { } pressed) return;
+        BinaryPrimitives.WriteInt32LittleEndian(entry, pressed.Length);
+        destination.Write(entry[..4]);
+        destination.Write(pressed);
     }
 
     /// <summary>Read a prepared texture. The budget limits the total encoded bytes accepted.</summary>
-    public static PreparedTexture Load(Stream source, long budget = 1L << 30)
+    /// <param name="pressed">Also read <see cref="Pressed"/>, for tools that export the texture.</param>
+    public static PreparedTexture Load(Stream source, long budget = 1L << 30, bool pressed = false)
     {
         Span<byte> header = stackalloc byte[20];
         source.ReadExactly(header);
-        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Magic || BinaryPrimitives.ReadUInt16LittleEndian(header[4..]) != Version)
-            throw new InvalidDataException("Expected a version 1 Mantis texture.");
+        int version = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Magic || version is not (Version or PressedVersion))
+            throw new InvalidDataException("Expected a version 1 or 2 Mantis texture.");
         int width = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
         int height = BinaryPrimitives.ReadInt32LittleEndian(header[12..]);
         int count = header[17];
@@ -230,8 +242,17 @@ public sealed class PreparedTexture
             source.ReadExactly(data);
             chains[i] = new TextureChain(formats[i].Format, width, height, data);
         }
-        if (source.ReadByte() != -1) throw new InvalidDataException("Unexpected data after the Mantis texture.");
-        try { return new PreparedTexture(width, height, (TextureRole)header[6], header[7], chains); }
+        byte[]? press = null;
+        if (version == PressedVersion && pressed)
+        {
+            source.ReadExactly(entry[..4]);
+            int bytes = BinaryPrimitives.ReadInt32LittleEndian(entry);
+            if (bytes < 1 || (budget -= bytes) < 0) throw new InvalidDataException("Invalid pressed levels in a Mantis texture.");
+            press = new byte[bytes];
+            source.ReadExactly(press);
+        }
+        if ((version == Version || pressed) && source.ReadByte() != -1) throw new InvalidDataException("Unexpected data after the Mantis texture.");
+        try { return new PreparedTexture(width, height, (TextureRole)header[6], header[7], chains) { Pressed = press }; }
         catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
     }
 }
