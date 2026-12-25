@@ -95,6 +95,8 @@ internal static class Layers
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
+        // Blades without an edge, which the wind moves against each other.
+        On("blades-touch", new Layer("steel_parry", .30f, 3, 42) { Pitch = 1.32f, Vary = .12f, Dull = 4200 });
         On("steel", new Layer("steel_sheathe", .7f) { Close = true });
         On("thud", new Layer("back_down", 1) { Close = true, Priority = 5, Hush = .9f, Alone = .45f }, new Layer("sub", .5f) { Close = true, Alone = .45f, Priority = 4 }, new Layer("leaves", .5f) { Close = true, After = .03f, Alone = .45f }, new Layer("hurt", .75f) { Close = true, After = .05f, Pitch = .94f, Alone = .45f });
         On("string", new Layer("string", .8f) { Close = true, Priority = 4, Vary = .03f }); On("bow-draw", new Layer("bow_draw", .7f) { Close = true });
