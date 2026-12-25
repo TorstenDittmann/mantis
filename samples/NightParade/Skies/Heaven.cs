@@ -31,6 +31,7 @@ internal sealed class Heaven
     // The compass of the sky is turned, so that the moon of the first hunt stands ahead of whoever follows the trail north, the sun
     // rises behind the ridge above the den, and the moon goes down over the dark mountain.
     private const float Turn = 1.3f;
+    private const float Glade = 2.7f;
     // One moon for all nights, a little past full. It stands in the east when it gets dark and in the west at dawn.
     private static readonly float[] Days = [300, 20, 100, 195];
     private readonly DaySky?[] _skies = new DaySky?[4];
@@ -124,6 +125,8 @@ internal sealed class Heaven
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops - .45f * wet - .85f * white);
+        // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
+        if (sky.Moonlit) { scene.SunLight *= Glade * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2.9f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White))) };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
