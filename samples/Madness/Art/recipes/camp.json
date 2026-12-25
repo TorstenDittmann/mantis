@@ -65,6 +65,22 @@
           0
         ]
       }
+    },
+    "camp_lime": {
+      "source": "camp/lime.glsl",
+      "textures": {
+        "grit": "color",
+        "gritdata": "2d"
+      }
+    },
+    "camp_bone": {
+      "source": "camp/bone.glsl"
+    },
+    "camp_ice": {
+      "source": "camp/ice.glsl"
+    },
+    "camp_shaft": {
+      "source": "camp/shaft.glsl"
     }
   },
   "packs": {
