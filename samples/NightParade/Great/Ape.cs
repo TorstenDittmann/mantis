@@ -397,7 +397,7 @@ internal sealed class Ape : Foe
         if (_thrown >= 4 && Ticks % beat == 4) { Lift = MathF.Max(0, Lift); Go(Mood.Attack); (Blow, _landed) = (Blow.Leap, false); _thrown = 0; _game.Cue("roar", Head); }
     }
 
-    private void Tumble(int ticks)
+    internal void Tumble(int ticks)
     {
         var way = Unit(Flat(Valley.Den - Feet));
         Feet = Ground.Walk(Feet + Scale(way, 5.5f), default, Radius);
@@ -448,7 +448,7 @@ internal sealed class Ape : Foe
         // A thrust goes in behind the first hair, and the mane around the steel soaks it up.
         if (how != "stone") Motion.Open(part, deep ? at + Scale(Hunter.Sight, .12f) : at, d, how == "blade" && _game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : default); if (deep) { (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.29f, 120); Motion.Open(part, at - Scale(Hunter.Sight, .06f), d); (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.24f, 60); }
         Health = MathF.Max(Floor, Health - d);
-        _game.Cue(how == "stab" ? "stab" : "flesh", at, MathF.Min(1.3f, .6f + d / 20));
+        _game.Cue(how is "stab" or "arrow" ? how : "flesh", at, MathF.Min(1.3f, .6f + d / 20));
         if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");
         else if (!right && Maimed(true) || !left && Maimed(false)) _game.Once("That arm hangs. Its blows come slower from there.");
         if (Mood == Mood.Rest) { Down(90); return d; }

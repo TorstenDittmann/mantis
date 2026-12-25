@@ -44,7 +44,22 @@ File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new Jso
 void Make(string made, string tool)
 {
     string file = Path.Combine(here, made), stamp = file + ".stamp", now = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. Sources(Path.Combine(here, tool)).SelectMany(File.ReadAllBytes)])); if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp) == now) return;
-    if (ran.Add(tool)) { using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", "-c", "Release", "--file", Path.Combine(here, tool)]))!; run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidDataException($"{tool} failed."); }
+    // What a tool made once is kept in MANTIS_FOUNDRY_CACHE, so that a fresh clone does not make it again.
+    string? store = Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") is { Length: > 0 } dir ? Path.Combine(dir, "made", $"{tool.Replace('/', '-')}-{now[..16]}") : null, folder = Path.Combine(here, Path.GetDirectoryName(tool)!);
+    if (store != null && Directory.Exists(store) && !ran.Contains(tool))
+    {
+        ran.Add(tool); foreach (string kept in Directory.GetFiles(store, "*", SearchOption.AllDirectories)) { string to = Path.Combine(folder, Path.GetRelativePath(store, kept)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(kept, to, true); }
+    }
+    if (ran.Add(tool))
+    {
+        var start = DateTime.UtcNow.AddSeconds(-1); using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", "-c", "Release", "--file", Path.Combine(here, tool)]))!; run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidDataException($"{tool} failed.");
+        if (store != null)
+        {
+            // Copied under another name first, because others may look at the same moment.
+            string half = store + "." + Environment.ProcessId; foreach (string file2 in Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => File.GetLastWriteTimeUtc(f) >= start && !f.EndsWith(".stamp") && !f.EndsWith(".generated.glsl"))) { string to = Path.Combine(half, Path.GetRelativePath(folder, file2)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(file2, to, true); }
+            if (Directory.Exists(half) && !Directory.Exists(store)) try { Directory.Move(half, store); } catch (IOException) { Directory.Delete(half, true); }
+        }
+    }
     if (!File.Exists(file)) throw new InvalidDataException($"{tool} did not make {made}."); File.WriteAllText(stamp, now);
 }
 
