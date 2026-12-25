@@ -120,7 +120,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
-        Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
+        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
@@ -171,7 +171,8 @@ public sealed partial class ProjectGame : MenuGame
         Shaking.Tick();
         var look = Look(input);
         Paint();
-        if (Reading) { Hunter.Look(0, 0); Leaf(input); }
+        // The press that rolls it up belongs to the scroll, or the same press would open it again.
+        bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
         if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
@@ -180,9 +181,9 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
-        input = Hunter.Lamp.Tick(Reading ? default : input);
-        Hunter.Tick(Reading ? default : Still(input));
-        if (!Reading && _down == 0) Hands(input);
+        input = Hunter.Lamp.Tick(read ? default : input);
+        Hunter.Tick(read ? default : Still(input));
+        if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
         Dog.Tick();

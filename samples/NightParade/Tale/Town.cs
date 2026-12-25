@@ -155,7 +155,7 @@ internal sealed class Homecoming : Hunt
 /// <summary>Homes builds the board under the eave of the teahouse and the old strips on it. The papers that somebody can take away hang in the gap between them.</summary>
 internal static class TownPicture
 {
-    private static Mesh? _paper, _nail, _ink;
+    private static Mesh? _paper, _nail; private static Mesh[]? _ink;
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 90)) return;
@@ -163,9 +163,9 @@ internal static class TownPicture
         void Paper(float x, float up, float lean)
         {
             _paper ??= Matter.Dress(Solid.RoundedBox(new(.150f, .34f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.15f, .3f) { Tint = new(.95f, .88f, .70f, .9f) })); _nail ??= Matter.Dress(Solid.Sphere(.006f, 10, 8).Mesh, Matter.Of("castiron", new Wear(.6f, .5f)));
-            _ink ??= Solid.Text("水車", Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .085f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f));
+            _ink ??= [.. "水車".Select(c => Solid.Text(c.ToString(), Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .078f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f)))];
             var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X), sway = lean + .010f * MathF.Sin(canvas.Time * 1.9f + x * 20); var at = Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)); void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]));
-            Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); if (lean > 0) Put(_ink, Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .02f, -.0014f));
+            Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); if (lean > 0) for (int i = 0; i < 2; i++) Put(_ink[i], Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .065f - .088f * i, -.0014f));
         }
     }
 }
