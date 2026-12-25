@@ -119,6 +119,22 @@ if (args is ["tokowa"])
     return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+// The castle in the ice on foot: over the dam, through the gate, to each of the four and up to the door. What one takes out of the air, and who sits at the fire afterwards.
+if (args is ["castle"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } string said = ""; var o = Isle.Of("castle").At; Vector3 At(float x, float z) => Ground.On(o + new Vector3(x, 0, z));
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); string now = (g.VoiceTicks > 0 ? g.Voice : "") + (g.LineTicks > 0 ? " / " + g.Line : ""); if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; } }
+    Vector3 Goes(string what, params Vector3[] way) { var p = Ground.On(way[0]); foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 2500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 2500) { Is($"{what}: stuck at {p - o:F2} on the way to {to - o:F2}", false); return p; } } Is($"{what}, at height {p.Y:F1}", true); return p; }
+    void Use(ProjectGame g, string id, Vector3 from) { g.Hunter.Feet = g.Hunter.FeetBefore = from; Step(g, 3); var h = MantisProject.Pass.Castle.Handles(g).FirstOrDefault(h => h.Id == id); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"{id} from {far:0.0} m: {h?.Text}", h != null && far < h.Reach); if (h == null) return; h.Use(g); Step(g, 90); }
+    Vector3 gate = At(-29, 16.9f); Goes("over the dam and through the gate", At(-64, -5), At(-52, 15), At(-44, 16), At(-37, 16.9f), gate); var captain = Goes("to the captain", gate, At(-24, 16.2f), At(-18.6f, 12.4f)); var man = Goes("to the two", captain, At(-12.5f, 17.0f), At(-9.0f, 17.0f)); var carrier = Goes("to the one who carries", captain, At(-14.5f, 11), At(-11.8f, 5.6f)); var door = Goes("up to the door", carrier, At(-6, 6.6f), At(-1.5f, 4.2f), At(1.5f, 7.2f), At(4, 5.4f), At(4, .65f)); Is("the door is four metres over the road", door.Y > 36); Goes("round the keep", carrier, At(-18, 0), At(-24, -20), At(-20, -41), At(4, -41.6f), At(26, -40), At(28, -10), At(26, 12), At(24, 30), At(-20, 31), gate); Goes("over the ice of the moat and up again", At(-53, 0), At(-44, -10), At(-53, -4));
+    foreach (string way in (string[])["nothing", "spear", "all"])
+    {
+        Console.WriteLine($"-- {way}"); var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{gate.X:0.0},{gate.Z:0.0},90@12") }; g.Reset(); Step(g, 150); Is("one hears that nobody has fallen", g.Fact("castle.met") != ""); if (way == "nothing") { Step(g, 900); Is("they breathe", g.Fact("castle.breath") != ""); Use(g, "castle.door", door); }
+        if (way != "nothing") { Use(g, "castle.spear", man); Is("one can see the knife now", MantisProject.Pass.Castle.Handles(g).Any(h => h.Id == "castle.look")); } if (way == "all") { Use(g, "castle.look", man); Use(g, "castle.knife", man); Use(g, "castle.arrow", captain); Use(g, "castle.stone", carrier); }
+        Console.WriteLine("    " + MantisProject.Pass.Castle.Thought(g)); g.Facts["castle.end"] = "thaw"; g.Hunter.Feet = g.Hunter.FeetBefore = At(-10.5f, 17.6f); Step(g, 5); var left = MantisProject.Pass.Castle.Handles(g).ToArray(); int fire = left.Count(h => h.Id.StartsWith("talk.")); Is($"{fire} at the fire, {left.Length - fire} under mats", fire == way switch { "all" => 4, _ => 1 } && left.Length == 4); foreach (var h in left) for (int i = 0; i < 2; i++) { h.Use(g); Step(g, 330); } Console.WriteLine("    " + MantisProject.Pass.Castle.Thought(g));
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["watch"])
 {
     // The last watchman, a night with him: one lies to him, says no, tells the truth, or goes down and answers from the tower. And what is left the evening after.
