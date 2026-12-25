@@ -162,7 +162,7 @@ internal static class Rooms
         Made("yunomori-dressing", Bath, Dressing, new() { House = null!, At = Bath.House.At.At, Turn = Bath.House.At.Turn, Lamps = [(Lamp + new Vector3(0, -.08f, 0), new Vector3(1, .58f, .27f) * .42f, 9, true), (Stones + new Vector3(0, .62f, 0), new Vector3(1, .42f, .14f) * .12f, 4, false), (new(0, 1.55f, -1.9f), new Vector3(1, .60f, .30f) * .22f, 5, false), (new(-Bath.X + 1.15f, Raised + .75f, 1.55f), new Vector3(1, .60f, .30f) * .20f, 5, false)] }),
         Made("yunomori-fishers", Isaku, Fishers, new() { House = null!, At = Isaku.House.At.At, Turn = Isaku.House.At.Turn, Hearth = Fire + new Vector3(0, -.08f, 0), Lamps = [(Fire + new Vector3(.02f, .42f, .02f), new Vector3(1, .50f, .20f) * .95f, 10, true), (new(-2.92f, Raised + 1.02f, -.22f), new Vector3(1, .60f, .28f) * .26f, 7, false)] })
     ];
-    public static void Ahead() { foreach (var home in All) while (home.House.Ahead()) { } _ = Tub_.Value; }
+    public static void Ahead() { foreach (var home in All) while (home.House.Ahead()) { } _ = Tub_.Value; foreach (var thing in (House[])[Over, Hare, Hangs]) while (thing.Ahead()) { } }
     public static void Solids(Plan plan)
     {
         foreach (var plot in (Plot[])[Bath, Isaku]) Solids(plot, plan); var at = Bath.House.At; float x = Bath.X; at.Solid(plan, 0, Screen - .12f, x * 2, .30f, Raised, Top); at.Solid(plan, -x + .24f, .75f, .50f, 2.5f, Raised, 2.0f); at.Solid(plan, x - .62f, 1.42f, 1.1f, .9f, Raised, 1.6f); at.Solid(plan, Stones.X, Stones.Z, 1.0f, .75f, Raised, .95f); at.Solid(plan, 2.0f, Screen + .24f, 1.3f, .32f, Raised, 1.1f);

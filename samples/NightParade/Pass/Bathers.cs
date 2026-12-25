@@ -21,6 +21,7 @@ internal static class Bathers
         new("toyo", PI * 1.53f, .60f, -.55f), new("tokuji", PI * 1.70f, .68f, .75f), // these two talk about fish and about the dead
         new("roku", PI * .74f, .78f, PI) // asleep on the edge since noon
     ];
+    public static IEnumerable<string> Names => Seats.Select(s => s.Id);
     private static (Vector2 At, Vector2 Way) Place(Seat s) { var edge = BathYard.Edge_(s.Edge); var into = Vector2.Normalize(BathYard.Pool - edge); return (edge + into * s.In, Vector2.TransformNormal(into, Matrix3x2.CreateRotation(s.Turned))); }
 
     /// <summary>The two logs in the water: one behind the back of the woodcutter, who brought it, and one below the arms of the sleeper.</summary>
@@ -32,7 +33,7 @@ internal static class Bathers
         }
     }
 
-    private static readonly House Paper = new("yunomori-pool-lamp", (m, _, _) => Dress.Lantern(m, default, .135f, Looks.Lit, .16f), 1);
+    internal static readonly House Paper = new("yunomori-pool-lamp", (m, _, _) => Dress.Lantern(m, default, .135f, Looks.Lit, .16f), 1);
     private static Vector2 Pole(float out_) { var edge = BathYard.Edge_(PI * 1.615f); return edge - Vector2.Normalize(BathYard.Pool - edge) * out_; }
     private static Vector3 Hangs => BathYard.On(Pole(.10f).X, Pole(.10f).Y, 1.30f);
     /// <summary>A bent cane at the edge, on which a lamp hangs over those who talk.</summary>
