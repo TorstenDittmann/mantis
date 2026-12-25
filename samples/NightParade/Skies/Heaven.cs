@@ -142,7 +142,9 @@ internal sealed class Heaven
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        float fill = sky.Moonlit ? 2.9f - 1.0f * plain : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        // Once the last of the day has gone, eyes are used to the dark: the ground in the shade of the moon shows path and slope. Rooms have a light of their own.
+        float gone = Easing.Smooth((sight.Hour < 12 ? 3.4f - sight.Hour : sight.Hour - 19.6f) / .9f);
+        float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White), gone) : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
