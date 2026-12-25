@@ -43,7 +43,7 @@ internal sealed class Wake : Hunt
     /// <summary>What one game remembers of a step that runs.</summary>
     internal sealed class Now
     {
-        public Guest? Chiyo; public Guest[] Guests = []; public readonly HashSet<string> Heard = []; public int Quiet = -1, Ticks, Ate = -9999, Ask = -1, Wait, Asking = -1, Last, Left = 4, Pick = -1, Stuck, Aside; public int Boy = -1; public bool Lit, Asked, Done; public string Answer = ""; public Vector3 Was;
+        public Guest? Chiyo; public Guest[] Guests = [], Street = []; public readonly HashSet<string> Heard = []; public int Quiet = -1, Ticks, Ate = -9999, Ask = -1, Wait, Asking = -1, Last, Left = 4, Pick = -1, Stuck, Aside; public int Boy = -1; public bool Lit, Asked, Done; public string Answer = ""; public Vector3 Was;
         public int Eyes => Guests.Count(g => g.Knows && g.Id is not ("kichi" or "suma"));
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -142,11 +142,28 @@ internal sealed class Wake : Hunt
         new("kichi", 1.9f, -1.2f, true), new("wife", 2.4f, 2.75f, true, .15f), new("tadasuke", 4.7f, 1.0f, false, .3f), new("oyuki", -6.6f, 4.3f, false)
     ];
 
+    /// <summary>
+    /// Not everybody was asked. One sweeps leaves under the maple, one stands at his door and does nothing, and one has just come down the road with his box.
+    /// They do their work slowly, and when it gets quiet at the tables, they are quiet too.
+    /// </summary>
+    private static Guest[] Uninvited() => [new("sada/broom", 12.5f, 2.2f, false), new("gonta/door", 12.4f, -1.9f, false), new("shichi", 33, .2f, false)];
+    private static void Street(ProjectGame w, Now n)
+    {
+        for (int i = 0; i < n.Street.Length; i++)
+        {
+            var g = n.Street[i]; g.Tick(); bool hush = n.Quiet >= 0 && n.Ticks > n.Quiet + 50 + i * 35 && !n.Done; if (hush) { g.Goal = null; g.Look = On(2, 0); continue; }
+            int k = n.Ticks + i * 210, turn = k / 460;
+            if (i == 0) { g.Hurry = .5f; g.Goal = On(12.5f + turn % 3 * 1.3f, 2.2f - turn % 2 * .7f); g.Look = g.Goal.Value + Scale(Along, turn % 2 == 0 ? .6f : -.6f) + Scale(Right(Along), -.5f); }
+            else if (i == 1) g.Look = turn % 3 == 0 ? On(2, 0) : n.Street[0].Feet;
+            else { g.Hurry = .62f; g.Goal = On(14.2f, -1.2f); g.Look = n.Street[1].Feet; if (Far(g.Feet, g.Goal.Value) < 1) g.Goal = null; }
+        }
+    }
+
     private static IEnumerable<Func<bool>> Feast(ProjectGame w)
     {
-        var n = Of(w); n.Guests = Everybody(); foreach (var g in n.Guests) { g.Feet = g.Before = On(g.U, g.V); g.Look = Table(g); g.Ahead = Unit(Flat(g.Look - g.Feet)); }
+        var n = Of(w); n.Guests = Everybody(); n.Street = Uninvited(); foreach (var g in n.Street) { g.Feet = g.Before = On(g.U, g.V); g.Look = On(2, 0); g.Ahead = Scale(Along, -1); } foreach (var g in n.Guests) { g.Feet = g.Before = On(g.U, g.V); g.Look = Table(g); g.Ahead = Unit(Flat(g.Look - g.Feet)); }
         // "hunt:wake:wake:home" is for pictures of the end: everybody goes home at once.
-        if (Show.Stage?.StartsWith("hunt:wake:wake:home") == true) { foreach (var g in n.Guests) { Leave(g); Leaving(w).Add(g); } n.Guests = []; yield return () => false; }
+        if (Show.Stage?.StartsWith("hunt:wake:wake:home") == true) { foreach (var g in n.Guests.Concat(n.Street)) { Leave(g); Leaving(w).Add(g); } n.Guests = []; n.Street = []; yield return () => false; }
         yield return () => n.Quiet >= 0 || Far(w.Hunter.Feet, On(0, 0)) < 13;
         w.Dog.Visit(On(-7.4f, -.6f), On(0, 0));
         yield return () => n.Quiet >= 0; w.Speak("", 0); foreach (var g in n.Guests) if (!g.Knows && g.Id != "jinbei") g.Told = n.Ticks + 10 + g.Id.Length * 9;
@@ -172,7 +189,7 @@ internal sealed class Wake : Hunt
         w.Dog.Leave(); n.Done = true;
         t = 0; yield return () => ++t > 260 || Far(w.Hunter.Feet, On(0, 0)) > 40;
         // It is over. One after the other gets up and goes through a door, and in the end somebody stands there who has none.
-        var rest = Leaving(w); rest.Clear(); foreach (var g in n.Guests) { g.Goal = null; Leave(g); rest.Add(g); } if (n.Chiyo is { } girl) { girl.Goal = null; Leave(girl); rest.Add(girl); } n.Guests = []; n.Chiyo = null;
+        var rest = Leaving(w); rest.Clear(); foreach (var g in n.Guests.Concat(n.Street)) { g.Goal = null; g.Hurry = 1; Leave(g); rest.Add(g); } n.Street = []; if (n.Chiyo is { } girl) { girl.Goal = null; Leave(girl); rest.Add(girl); } n.Guests = []; n.Chiyo = null;
         t = 0; yield return () => ++t > 420 || Far(w.Hunter.Feet, On(0, 0)) > 40; w.Finish(Verdict.None);
     }
     /// <summary>Who is still on the way home from the wake. They go on walking when the contract has ended.</summary>
@@ -181,7 +198,7 @@ internal sealed class Wake : Hunt
     internal static Vector3 Alone => On(9.4f, -1.0f);
     private static void Leave(Guest g)
     {
-        float side = g.Feet is var at && Dot(at - On(0, 0), Right(Along)) < 0 ? -1 : 1; (int House, int Order) = g.Id switch { "gonta" => (14, 0), "sada" => (14, 1), "jinbei" => (24, 2), "wife" => (24, 3), "kichi" => (24, 4), "genzo" => (22, 1), "otama" => (15, 0), "suma" => (23, 5), "oyuki" => (0, 1), _ => (31, g.Id == "chiyo" ? 6 : 5) }; g.Stays = 20 + Order * 55;
+        float side = g.Feet is var at && Dot(at - On(0, 0), Right(Along)) < 0 ? -1 : 1; (int House, int Order) = g.Id switch { "gonta" => (14, 0), "sada" => (14, 1), "jinbei" => (24, 2), "wife" => (24, 3), "kichi" => (24, 4), "genzo" => (22, 1), "otama" => (15, 0), "suma" => (23, 5), "oyuki" => (0, 1), "sada/broom" => (13, 2), "gonta/door" => (22, 0), "shichi" => (15, 6), _ => (31, g.Id == "chiyo" ? 6 : 5) }; g.Stays = 20 + Order * 55;
         float u = Dot(g.Feet - On(0, 0), Along); g.Home.Enqueue(On(u, side * 3.15f)); if (House == 0) { g.Home.Clear(); g.Home.Enqueue(On(u, side * 3.15f)); g.Home.Enqueue(On(8.6f, side * 3.15f)); g.Home.Enqueue(Alone); return; }
         var door = House == 31 ? (At: Town.Head, Out: Town.Out(false)) : House == 23 ? (At: Town.Suma, Out: Town.Out(true)) : Homes.Momiji.Doors.First(d => d.House == House) is var d ? (d.At, d.Out) : default; float to = Dot(door.At - On(0, 0), Along), across = Dot(door.At - On(0, 0), Right(Along));
         // Round the end of the tables, if the door is on the other side.
@@ -226,7 +243,7 @@ internal sealed class Wake : Hunt
     {
         // Who goes to the mill instead has missed it. They did not wait.
         if (w.Hunter.Feet is var here && Far(here, Isle.Of("mill").At) < 40) { w.Finish(Verdict.None); return; }
-        var n = Of(w); n.Ticks++; if (n.Ticks == n.Boy) { w.Speak(Boy, 230); foreach (var g in n.Guests) g.Look = g.Id == "kichi" ? w.Hunter.Feet : n.Guests.First(k => k.Id == "kichi").Feet; n.Last = n.Ticks; } n.Chiyo?.Tick(); foreach (var g in n.Guests) g.Tick(); Murmur(w, n); if (n.Guests.Length == 0 || n.Quiet >= 0) { foreach (var g in n.Guests) if (g.Told == n.Ticks && !g.Knows) { g.Saw = n.Ticks; g.Look = w.Hunter.Feet; } else if (g.Knows && n.Ask < 0 && n.Quiet + 700 > n.Ticks) g.Look = w.Hunter.Feet; return; }
+        var n = Of(w); n.Ticks++; if (n.Ticks == n.Boy) { w.Speak(Boy, 230); foreach (var g in n.Guests) g.Look = g.Id == "kichi" ? w.Hunter.Feet : n.Guests.First(k => k.Id == "kichi").Feet; n.Last = n.Ticks; } n.Chiyo?.Tick(); foreach (var g in n.Guests) g.Tick(); Street(w, n); Murmur(w, n); if (n.Guests.Length == 0 || n.Quiet >= 0) { foreach (var g in n.Guests) if (g.Told == n.Ticks && !g.Knows) { g.Saw = n.Ticks; g.Look = w.Hunter.Feet; } else if (g.Knows && n.Ask < 0 && n.Quiet + 700 > n.Ticks) g.Look = w.Hunter.Feet; return; }
         var h = w.Hunter; float eats = n.Ticks - n.Ate < 1100 ? .30f : 1, moves = (h.Crouched ? .4f : h.Noise > .7f ? 2.6f : h.Noise > .3f ? 1.25f : .8f) * (w.Fact("sandals") != "" ? .6f : 1);
         foreach (var g in n.Guests)
         {
