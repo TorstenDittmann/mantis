@@ -75,7 +75,10 @@ internal sealed class Homestead
             if (home.Room != default)
             {
                 var (s, c) = MathF.SinCos(home.Turn); var to = canvas.Eye - home.On(0, 0, 0); float deep = MathF.Min(home.Room.X + .3f - MathF.Abs(to.X * c - to.Z * s), home.Room.Z + .3f - MathF.Abs(to.X * s + to.Z * c)), day = Smooth(5.2f, 7.5f, game.Hour) * (1 - Smooth(17.2f, 19.4f, game.Hour));
-                if (to.Y is > 0 and < 5) canvas.Scene.HdrExposure += 2.8f * day * Smooth(-1.2f, 1.6f, deep);
+                if (to.Y is > 0 and < 5) {
+                    // By night they get used to the fire instead: whoever steps in from the dark sees the room, and not a white hearth.
+                    float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
+                }
                 if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128));
             }
             if (far < 20 && home.Hearth is { } hearth) foreach (var fire in home._fire ??= [new(EffectLibrary.Flames(.17f), 3, home.On(hearth.X, hearth.Y, hearth.Z), 0), new(EffectLibrary.Embers(.16f), 5, home.On(hearth.X, hearth.Y + .04f, hearth.Z), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
