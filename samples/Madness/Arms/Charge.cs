@@ -50,9 +50,17 @@ internal static class Charge
     /// <summary>Where a stick is that flies or lies: it turns over in the air and rolls to a stop on its side.</summary>
     public static Matrix4x4 Thrown(Missile it, float blend)
     {
-        float age = it.Age - 1 + blend, way = MathF.Atan2(it.Speed.X, -it.Speed.Z); bool rolls = it.Lies || MathF.Abs(it.Speed.Y) < .9f && it.Age > 20; var at = Vector3.Lerp(it.Before, it.At, it.Lies ? 1 : blend);
-        var turn = rolls ? Matrix4x4.CreateRotationZ(MathF.PI / 2) * Matrix4x4.CreateRotationY(it.At.X * 3 + 1) : Matrix4x4.CreateRotationX(-age * .24f) * Matrix4x4.CreateRotationZ(.4f) * Matrix4x4.CreateRotationY(-way);
-        return turn * Matrix4x4.CreateTranslation(at + new Vector3(0, rolls ? Round * .6f - .02f : 0, 0));
+        float flat = it.WasFlat + (it.Flat - it.WasFlat) * blend; var at = Vector3.Lerp(it.Before, it.At, it.Lies ? 1 : blend);
+        return Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(it.WasTurned, it.Turned, blend)) * Matrix4x4.CreateTranslation(at + new Vector3(0, (Round * .6f - .02f) * flat, 0));
+    }
+    /// <summary>One tick of turning. It is only for the picture: end over end in the air, and on the ground it topples on its side.</summary>
+    public static void Tumble(Missile it)
+    {
+        if (it.Age == 1) it.Turned = Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .4f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.Atan2(it.Speed.X, -it.Speed.Z)));
+        (it.WasTurned, it.WasFlat) = (it.Turned, it.Flat);
+        if (!it.Lies && (MathF.Abs(it.Speed.Y) >= .9f || it.Age <= 20)) { it.Flat = MathF.Max(0, it.Flat - .2f); it.Turned = Quaternion.Normalize(Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.24f), it.Turned)); return; }
+        it.Flat = MathF.Min(1, it.Flat + .2f); var up = Vector3.Transform(Vector3.UnitY, it.Turned); var level = up with { Y = 0 }; level = level.LengthSquared() < .001f ? Vector3.UnitX : Vector3.Normalize(level);
+        var axis = Vector3.Cross(up, level); float sine = axis.Length(); if (sine < .001f) return; it.Turned = Quaternion.Normalize(Quaternion.Concatenate(it.Turned, Quaternion.CreateFromAxisAngle(axis / sine, MathF.Min(.24f, MathF.Atan2(sine, Vector3.Dot(up, level)) * .35f))));
     }
 
     /// <summary>All of it once, for the shaders.</summary>

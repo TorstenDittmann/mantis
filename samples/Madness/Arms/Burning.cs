@@ -7,7 +7,7 @@ namespace MantisProject;
 internal sealed class Burning
 {
     private static readonly Mesh Core = Round(new PbrMaterial(Vector4.One, 0, .8f, Emissive: new(60, 13, 7)));
-    private static readonly Mesh Ice = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .25f) };
+    private static Mesh? _ice;
     private static readonly Vector3 Red = new(1, .085f, .035f);
 
     public void Draw(Scene scene, World world, in Sight sight)
@@ -31,7 +31,7 @@ internal sealed class Burning
                 case "lamp": Lantern.Draw(scene, at, 1, (it.Age + sight.Blend) * .12f, new((it.Age + sight.Blend) * .15f, 0), 0, false); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .55f, .22f) * (7 * beat), 9)); break;
                 case "dynamite":
                     var lies = Charge.Thrown(it, sight.Blend); float fuse = it.Left / (float)Arms.Fuse; Charge.Draw(scene, lies, fuse, true, .1f); Charge.Glow(sight, Vector3.Transform(Charge.Tip(fuse), lies) + new Vector3(0, .12f, 0), 2.6f); break;
-                case "block": Put(Ice, new(.13f, .10f, .16f), new(.62f, .78f, .86f, 1), (it.Age + sight.Blend) * .16f); break;
+                case "block": Put(_ice ??= Lump(), new(.17f, .13f, .20f), new(0, 0, 0, 1), (it.Age + sight.Blend) * .16f); break;
             }
         }
         // Lamplight falls through the canvas onto the snow around a tent. It jumps while somebody pulls at the lamp, and goes out with it.
@@ -49,6 +49,23 @@ internal sealed class Burning
             float age = (world.Tick - fire.Since) / 60f, left = (fire.Until - world.Tick) / 60f, how = MathF.Min(1, age * 4) * Math.Clamp(left / 2, 0, 1), a = s + fire.Id * 3.7f, beat = .82f + .12f * MathF.Sin(a * 13) + .10f * MathF.Sin(a * 21.7f) * MathF.Sin(a * 5.3f); if (how <= 0) continue;
             sight.Lights.Add(LocalLight.Point(fire.At + new Vector3(.12f * MathF.Sin(a * 9), .75f + .08f * MathF.Sin(a * 15), .12f * MathF.Sin(a * 11 + 1)), new Vector3(1, .44f, .13f) * (26 * how * beat * MathF.Min(1.5f, fire.Wide)), 17) with { Shadows = true });
         }
+    }
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Turntable() => Show.Add("lump", (scene, tick) => { for (int k = 0; k < 3; k++) scene.Batches.Add(new(_ice ??= Lump(), [new(Matrix4x4.CreateScale(.34f, .26f, .40f) * Matrix4x4.CreateFromYawPitchRoll(tick * .02f + k * 2, k * 1.9f, k) * Matrix4x4.CreateTranslation((k - 1) * .45f, .22f, 0), new Vector4(0, 0, 0, 1))]) { Id = "lump", Passes = RenderPass.Color | RenderPass.Shadow }); }, .7f);
+    /// <summary>A lump of ice, broken along twelve planes. The edges between them are worn a little. It is half a metre in radius, like the ball below.</summary>
+    private static Mesh Lump()
+    {
+        const int Up = 30, Around = 44; var planes = new (Vector3 Way, float Far)[12];
+        for (int k = 0; k < planes.Length; k++) { float y = 1 - 2 * (k + .5f) / planes.Length, a = k * 2.39996f + .7f * MathF.Sin(k * 5.3f), r = MathF.Sqrt(1 - y * y); planes[k] = (new(MathF.Cos(a) * r, y, MathF.Sin(a) * r), .72f + .24f * MathF.Abs(MathF.Sin(k * 7.7f + 1))); }
+        var v = new List<Vertex>(); var o = new List<uint>();
+        for (int y = 0; y <= Up; y++) for (int x = 0; x <= Around; x++)
+        {
+            float a = MathF.PI * y / Up, b = MathF.Tau * x / Around; var way = new Vector3(MathF.Sin(a) * MathF.Cos(b), MathF.Cos(a), MathF.Sin(a) * MathF.Sin(b)); float sum = 0; var n = Vector3.Zero;
+            foreach (var (to, far) in planes) { float w = MathF.Max(0, Vector3.Dot(way, to) / far); w = MathF.Pow(w, 26); sum += w; n += to * (w / far); }
+            var at = way * MathF.Pow(sum, -1 / 26f); v.Add(new(at * .5f, Vector3.Normalize(n), new(Vector3.Clamp(at * .5f + new Vector3(.5f), Vector3.Zero, Vector3.One), 1), default));
+        }
+        for (uint y = 0; y < Up; y++) for (uint x = 0; x < Around; x++) { uint a = y * (Around + 1) + x, b = a + Around + 1; o.AddRange([a, a + 1, b, a + 1, b + 1, b]); }
+        return new Mesh([.. v], [.. o]) { Shading = Stock.Core.Surface("arms_lump").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f), new MaterialState { Blend = MaterialBlend.Opaque }) }.Drawn();
     }
     /// <summary>A ball half a metre in radius, so that it scales like the cube.</summary>
     private static Mesh Round(PbrMaterial material)
