@@ -229,10 +229,3 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         w.Rest(); w.Speak(Lines08.Quiet); int still = 0; yield return () => (still = w.Hero.Speed < .2f ? still + 1 : 0) > 40; w.Say("hush", w.Hero.Feet, Vector3.UnitY, 5); for (int i = 0; i < 4; i++) { w.Say("step", City(43 + i * 1.5f, 165, 9), Vector3.UnitY, 1 - i * .1f, "nobody", "stone"); yield return w.After(.7f); } yield return w.Hush(); w.Aim("Look for an open door", Arch); yield return w.Near(Arch, 5); w.Speak(Lines08.Arch); w.Level.Add(new("paper", Arch + new Vector3(-1.4f, 1.1f, 0), "Drop a piece of paper", x => x.Needs.Paper--) { Grip = "write" }); w.Aim("Drop a piece of paper", handle: "paper"); yield return w.Done("paper"); w.Aim("Go in", City(50, 174), way: [City(50, 161.8f)]); yield return w.Near(City(50, 174), 2); w.Rest();
     }
 }
-
-/// <summary>The plane that brought them, on its skis at the edge of the city. It is not there while somebody flies it.</summary>
-internal sealed class Parked(Vector2 at) : Place
-{
-    public override void Lay(World world, Level level) { }
-    public override void Draw(Scene scene, World world, in Sight sight) { if (world.Role is not Fly && Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), at) < 400) Planes.Draw(scene, Planes.Standing(world.Level.On(at.X, at.Y), 0), PlaneLook.Light); }
-}

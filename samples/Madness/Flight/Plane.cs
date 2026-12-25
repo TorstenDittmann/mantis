@@ -54,6 +54,8 @@ internal sealed class Plane(Airfoil wing, Aloft air)
     public float[] Scars { get; } = [0, 0];
     /// <summary>What hard snow has done to the left and the right ski, from 0 to 1. A bent ski brakes and pulls to its side. It stays.</summary>
     public float[] Skis { get; } = [0, 0];
+    /// <summary>The ski that has broken off, 0 left or 1 right, or -1. The stump of its leg ploughs through the snow.</summary>
+    public int Gone { get; set; } = -1;
     /// <summary>The height of the snow where it is known better than the ground of the level knows it.</summary>
     public Func<float, float, float>? Snow { get; set; }
     public float High(Terrain ground, float x, float z) => Snow?.Invoke(x, z) ?? ground.Height(x, z);
@@ -126,13 +128,15 @@ internal sealed class Plane(Airfoil wing, Aloft air)
             Over = At.Y - High(ground, At.X, At.Z);
             if (Over < 14) for (int i = 0; i < 3; i++)
             {
-                var arm = Exact.Rotate(Feet[i], Turn); var foot = At + arm; float deep = High(ground, foot.X, foot.Z) - foot.Y; if (deep <= 0) continue;
+                var arm = Exact.Rotate(i == Gone ? Feet[i] + new Vector3(0, .85f, 0) : Feet[i], Turn); var foot = At + arm; float deep = High(ground, foot.X, foot.Z) - foot.Y; if (deep <= 0) continue;
                 var turn = Exact.Rotate(Spin, Turn); var moves = Velocity + Cross(turn, arm); float dx = (High(ground, foot.X + 1, foot.Z) - High(ground, foot.X - 1, foot.Z)) / 2, dz = (High(ground, foot.X, foot.Z + 1) - High(ground, foot.X, foot.Z - 1)) / 2, n = 1 / MathF.Sqrt(1 + dx * dx + dz * dz); var normal = new Vector3(-dx * n, n, -dz * n);
                 float into = -Exact.Dot(moves, normal); if (!touched) Knock = MathF.Max(Knock, into); float share = i == 2 ? .16f : .42f, press1 = Math.Clamp(share * G * deep / .22f + share * 11 * into, 0, share * G * 14); Grounded = true; if (i < 2) Skis[i] = MathF.Min(1, Skis[i] + MathF.Max(0, press1 / (share * G) - 2.4f) * .9f * dt);
                 // Skis glide forward and hold sideways. Without power the snow brakes.
-                float along = Exact.Dot(moves, ahead), side = Exact.Dot(moves, right), rub = (Throttle < .08f ? .24f : .07f) * (i < 2 ? 1 + 1.2f * Skis[i] : 1) * press1; var push = Exact.Scale(normal, press1) + Exact.Scale(ahead, -Math.Clamp(along * 3, -rub, rub)) + Exact.Scale(right, -Math.Clamp(side * 3, -.7f * press1, .7f * press1));
+                float along = Exact.Dot(moves, ahead), side = Exact.Dot(moves, right), rub = (i == Gone ? .75f : (Throttle < .08f ? .24f : .07f) * (i < 2 ? 1 + 1.2f * Skis[i] : 1)) * press1; var push = Exact.Scale(normal, press1) + Exact.Scale(ahead, -Math.Clamp(along * 3, -rub, rub)) + Exact.Scale(right, -Math.Clamp(side * 3, -.7f * press1, .7f * press1));
                 force += push; var lever = Exact.Rotate(Cross(arm, push), Exact.Back(Turn)); spin += new Vector3(lever.X / 19, lever.Y / 30, lever.Z / 22) * dt;
             }
+            // On one ski the belly ploughs through the snow, and a wing that hangs does not carry.
+            if (Gone >= 0 && Over < 5) force -= new Vector3(Velocity.X * .36f, MathF.Max(0, Velocity.Y) * 2 + 4, Velocity.Z * .36f);
             if (Grounded) { spin = new(spin.X * .97f, spin.Y * .97f, spin.Z * .95f); spin.Y -= Bank * Math.Clamp(Exact.Length(Velocity) / 12, 0, 1) * 1.1f * dt + Bank * Give * .35f * dt; }
         }
 

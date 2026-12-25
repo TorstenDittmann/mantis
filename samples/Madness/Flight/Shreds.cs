@@ -30,26 +30,38 @@ internal sealed class Shreds
         Throw(0, 1, .92f, 5, 1.6f, .34f); Throw(1, 4, .80f, 7, 1.5f, .11f); Throw(2, 6, .88f, 9, .35f, .5f); Throw(3, 2, .84f, 4, 1.3f, 1.5f);
     }
 
+    /// <summary>Ice that lets go of the nose and the wings: plates of it fly past the glass, and dust behind them.</summary>
+    /// <param name="much">How much of all that the wings can carry.</param>
+    public void Break(Plane plane, float much)
+    {
+        Vector3 On(Vector3 v) => Exact.Rotate(v, plane.Turn); int count = 10 + (int)(much * 90); for (int k = 0; k < count; k++)
+        {
+            bool nose = k % 3 == 0; float side = Roll() * 2 - 1; var from = nose ? new Vector3(side * .75f, .35f + .3f * Roll(), -6.9f) : new Vector3(MathF.CopySign(1.6f + 10 * Roll(), side), 1.5f, -2.6f); var at = plane.At + On(from);
+            _bits[_next] = new() { Kind = k % 7 == 6 ? 3 : 4, At = at, Was = at, Way = plane.Velocity * (.86f + .1f * Roll()) + On(new Vector3(side * 3, nose ? 3.5f + 3 * Roll() : 1.5f, 0)) + Ball() * 1.5f, Axis = Vector3.Normalize(Ball() + new Vector3(0, .01f, 0)), Life = 1.1f + Roll(), Size = nose ? .08f + .16f * Roll() : .12f + .34f * Roll(), Spin = 5 + 15 * Roll() }; _next = (_next + 1) % Most;
+        }
+    }
+
     public void Tick()
     {
         for (int i = 0; i < Most; i++)
         {
             ref var b = ref _bits[i]; if (b.Age >= b.Life) continue; b.Age += World.Dt; b.Was = b.At;
-            float slows = b.Kind == 1 ? .5f : b.Kind == 2 ? .8f : Drag; b.Way *= MathF.Max(0, 1 - slows * World.Dt); b.Way.Y -= (b.Kind switch { 1 => 9.8f, 0 => 4, 2 => 6, _ => 1 }) * World.Dt; b.At += b.Way * World.Dt;
+            float slows = b.Kind is 1 or 4 ? .5f : b.Kind == 2 ? .8f : Drag; b.Way *= MathF.Max(0, 1 - slows * World.Dt); b.Way.Y -= (b.Kind switch { 1 or 4 => 9.8f, 0 => 4, 2 => 6, _ => 1 }) * World.Dt; b.At += b.Way * World.Dt;
         }
     }
 
     public void Draw(Scene scene, in Sight sight)
     {
-        if (scene.Lighting is not { } light) return; float now = light.EyeTime.W; List<Instance> skin = [], stone = [], sparks = []; _snow.Clear();
+        if (scene.Lighting is not { } light) return; float now = light.EyeTime.W; List<Instance> skin = [], stone = [], ice = [], sparks = []; _snow.Clear();
         // What a touch needs is made ready with the first picture of the flight, a grain of each far below, so that the first touch does not stop the picture.
-        if (_shown < 3) { _shown++; var grain = new Instance(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(sight.Eye - Vector3.UnitY * 40), Vector4.One); skin.Add(grain); stone.Add(grain); sparks.Add(grain); _snow.Add(new(sight.Eye - Vector3.UnitY * 40, .01f, Vector3.One, .02f)); }
+        if (_shown < 3) { _shown++; var grain = new Instance(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(sight.Eye - Vector3.UnitY * 40), Vector4.One); skin.Add(grain); stone.Add(grain); ice.Add(grain); sparks.Add(grain); _snow.Add(new(sight.Eye - Vector3.UnitY * 40, .01f, Vector3.One, .02f)); }
         foreach (var b in _bits)
         {
             if (b.Life <= 0 || b.Age >= b.Life) continue; var at = Vector3.Lerp(b.Was, b.At, sight.Blend); float left = 1 - b.Age / b.Life, small = b.Size * MathF.Min(1, left * 4);
             var turn = Matrix4x4.CreateFromAxisAngle(b.Axis, b.Spin * b.Age);
             if (b.Kind == 0) skin.Add(new(Matrix4x4.CreateScale(small * 2.2f, small * .9f, small) * turn * Matrix4x4.CreateTranslation(at), Vector4.One));
             else if (b.Kind == 1) stone.Add(new(Matrix4x4.CreateScale(small, small * .7f, small * 1.2f) * turn * Matrix4x4.CreateTranslation(at), Vector4.One));
+            else if (b.Kind == 4) ice.Add(new(Matrix4x4.CreateScale(small * 1.5f, small * .32f, small) * turn * Matrix4x4.CreateTranslation(at), Vector4.One));
             else if (b.Kind == 2)
             {
                 // A spark is a line as long as its way in a sixtieth of a second, seen from the plane that flies along.
@@ -58,7 +70,7 @@ internal sealed class Shreds
             }
             else { float grown = b.Size * (1 + 3.5f * (1 - left)); _snow.Add(new(at, grown, new(.84f, .88f, .95f), .42f * left * MathF.Min(1, b.Age * 14), b.Spin / 34, Wear: .3f + .5f * (1 - left), Start: now - b.Age - b.Spin, Height: grown * .8f)); }
         }
-        if (skin.Count > 0) scene.Batches.Add(new(Strip, [.. skin]) { Id = "shreds" }); if (stone.Count > 0) scene.Batches.Add(new(Chip, [.. stone]) { Id = "shreds" }); if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "shreds", Passes = RenderPass.Color }); if (_snow.Count > 0) _snow.Draw(scene);
+        if (skin.Count > 0) scene.Batches.Add(new(Strip, [.. skin]) { Id = "shreds" }); if (stone.Count > 0) scene.Batches.Add(new(Chip, [.. stone]) { Id = "shreds" }); if (ice.Count > 0) scene.Batches.Add(new(Plate, [.. ice]) { Id = "shreds" }); if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "shreds", Passes = RenderPass.Color }); if (_snow.Count > 0) _snow.Draw(scene);
     }
 
     /// <summary>A strip of sheet metal, bent and torn at its ends, seen from both sides.</summary>
@@ -73,5 +85,6 @@ internal sealed class Shreds
         return new([.. v], [.. n]) { Material = new PbrMaterial(new(.50f, .52f, .54f, 1), .85f, .42f) };
     }
     private static readonly Mesh Strip = Bent(), Chip = Geometry.Hull(ConvexHull.FromPoints([new(-.6f, 0, -.2f), new(.1f, .5f, -.4f), new(.6f, .1f, .1f), new(0, -.5f, .1f), new(-.2f, .2f, .6f), new(.3f, -.2f, -.6f), new(.2f, .3f, .4f)]), new PbrMaterial(new(.09f, .09f, .10f, 1), 0, .9f)),
+        Plate = Geometry.Hull(ConvexHull.FromPoints([new(-.6f, 0, -.3f), new(.2f, .4f, -.5f), new(.6f, .1f, .2f), new(0, -.4f, .1f), new(-.3f, .2f, .6f), new(.4f, -.3f, -.5f), new(.3f, .3f, .5f), new(-.4f, -.3f, .3f)]), new PbrMaterial(new(.78f, .86f, .93f, 1), 0, .22f)),
         Spark = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(1, .6f, .25f, 1), 0, 1, Emissive: new(20, 7, 1.1f)) };
 }
