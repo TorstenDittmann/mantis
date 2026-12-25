@@ -128,7 +128,7 @@ internal sealed class Heaven
         var lanterns = Isle.Of("lanterns").At; float road = dark * (1 - Easing.Smooth((Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), new(lanterns.X, lanterns.Z)) - 45) / 50));
         scene.Atmosphere = new Atmosphere
         {
-            Density = MathF.Max(tone.Fog * wood, .0056f * road) * (.6f + .8f * air.Mist) + .0018f * air.Rain + .15f * air.Thick, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts * (1 - .4f * dark * den), Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
+            Density = MathF.Max(tone.Fog * wood, .0056f * road) * (.6f + .8f * air.Mist) + .0018f * air.Rain + .15f * air.Thick, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts * (1 - .4f * dark * den), Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 20, LocalLights = .4f,
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
             Mist = new MistLayer(Mist) { Density = (tone.Mist * (1 + .8f * road) + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain) + .9f * road, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
@@ -168,7 +168,7 @@ internal sealed class Heaven
     {
         foreach (string t in Tries)
         {
-            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s20" => air with { Steps = 20 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
+            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s40" => air with { Steps = 40 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
             if (t == "upscale") scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
             if (t == "temporal") scene.Temporal = null;
             if (t == "blur") scene.MotionBlur = null; if (t == "bloom") scene.Bloom = null; if (t == "mirror") scene.Reflections = null; if (t == "corners") scene.AmbientOcclusion = null;
