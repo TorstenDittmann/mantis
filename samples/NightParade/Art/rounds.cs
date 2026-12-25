@@ -325,7 +325,7 @@ if (args is ["between", ..])
         if (have && now.CameraShot == cut)
         {
             // Where a point ten metres ahead lands on the screen, in pixels of a screen 1080 high.
-            Matrix4x4.Invert(view, out var back); float most = 0; foreach (var corner in new[] { new Vector4(0, 0, .99f, 1), new(.7f, .7f, .99f, 1), new(-.7f, -.7f, .99f, 1) }) { var p = Vector4.Transform(corner, back); p /= p.W; var q = Vector4.Transform(p, now.ViewProjection); most = MathF.Max(most, 540 * new Vector2(q.X / q.W - corner.X, q.Y / q.W - corner.Y).Length()); }
+            Matrix4x4.Invert(view, out var back); float most = 0; foreach (var corner in new[] { new Vector4(0, 0, .99f, 1), new(.7f, .7f, .99f, 1), new(-.7f, -.7f, .99f, 1) }) { var p = Vector4.Transform(corner, back); p /= p.W; var q = Vector4.Transform(p, now.ViewProjection); /* Far from the middle of the world the way there and back is not exact, so the old view is asked the same. */ var o = Vector4.Transform(p, view); most = MathF.Max(most, 540 * new Vector2(q.X / q.W - o.X / o.W, q.Y / q.W - o.Y / o.W).Length()); }
             if (most > 1.5f) Jump($"THE VIEW in {g.Chapter} {g.Hunter.Act}, pixels", most, g.Tick);
             var byMesh = new Dictionary<Mantis.Rendering.Mesh, int>(ReferenceEqualityComparer.Instance); var before = were.GroupBy(w => w.Mesh, ReferenceEqualityComparer.Instance).ToDictionary(w => w.Key!, w => w.ToList(), ReferenceEqualityComparer.Instance);
             foreach (var b in now.Batches)
