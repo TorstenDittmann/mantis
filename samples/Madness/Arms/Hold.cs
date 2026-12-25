@@ -76,7 +76,15 @@ internal sealed class Hold
         if (!alarm) foreach (var cue in world.Cues) if (cue.Who != "hero" && cue.Strength > .15f && Alarms.Contains(cue.Name) && Vector3.DistanceSquared(cue.At, world.Hero.Eye) < 70 * 70) { alarm = true; break; }
         _aside = Math.Clamp(_aside + (Spares(world) && !alarm ? .05f : -.12f), 0, 1); if (world.Cut) _wasAside = _aside = Spares(world) && !alarm ? 1 : 0;
         _calm = alarm ? 0 : _calm + 1; if (_arms.Act == Act.Fire) _low = MathF.Min(_low, .2f); _low = world.Cut ? alarm ? 0 : 1 : Math.Clamp(_low + (_calm > Patience ? .022f : -.10f), 0, 1); if (world.Cut) _wasLow = _low;
+        // An act can end in the middle: a blow throws the axe aside, or a hand that loads has to let go. The weapon glides from where it was to where the next act wants it.
+        _still = _arms.Act == _act && _arms.Since == _since ? _still + 1 : 0;
+        bool known = _arms.Now == _had && world.Tick == _tick + 1 && !world.Cut; _faded++;
+        if (!known) _gap = default; else if (_arms.Act != _act || _arms.Since < _since || _arms.Bit != _bit) { var from = Posed(0); _gap = new(_end.At - from.At, _end.Turn - from.Turn); _faded = 0; }
+        (_had, _tick, _act, _since, _bit) = (_arms.Now, world.Tick, _arms.Act, _arms.Since, _arms.Bit); _end = Where(1);
     }
+    // The last one counts the ticks that the axe has been stuck in something.
+    private const float Fade = 7; private Weapon? _had; private int _tick, _since, _faded, _still; private Act _act; private bool _bit; private Pose _gap, _end;
+    private Pose Where(float blend) { var pose = Posed(blend); float left = 1 - Smooth(0, Fade, _faded + blend); return left <= 0 ? pose : new(pose.At + _gap.At * left, pose.Turn + _gap.Turn * left); }
     // No gun points at a friend or at a dead man: while the player bends down to one or stands over him, it hangs beside the leg, out of the picture.
     private float _aside, _wasAside, _aim, _wasAim;
     private static readonly Pose Aside = P(.34f, -.60f, -.16f, -66, -10, 8);
@@ -89,7 +97,7 @@ internal sealed class Hold
     private static Pose? Lowered(Weapon weapon) => weapon.Id switch { "revolver" or "flare" => P(.232f, -.267f, -.42f, -36, -6, 6), "rifle" => P(.13f, -.265f, -.29f, -20, -32, -16), _ => null };
 
     /// <summary>How far the act is, from 0 to 1, and its age in ticks.</summary>
-    private (float Share, float Age) Time(float blend) { float age = Math.Max(0, _arms.Since - 1 + (_arms.Sticks > 0 ? 1 : blend)); return (_arms.Long > 0 ? Math.Clamp(age / _arms.Long, 0, 1) : 0, age); }
+    private (float Share, float Age) Time(float blend) { float age = Math.Max(0, _arms.Since - 1 + (_still > 0 ? 1 : blend)); return (_arms.Long > 0 ? Math.Clamp(age / _arms.Long, 0, 1) : 0, age); }
 
     /// <summary>The weapon in the space of the eyes.</summary>
     public Matrix4x4 Weapon(float blend)
@@ -97,7 +105,7 @@ internal sealed class Hold
         var pose = Where(blend); var turn = Quaternion.CreateFromYawPitchRoll(pose.Turn.Y * -1, pose.Turn.X, pose.Turn.Z); return Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(pose.At);
     }
 
-    private Pose Where(float blend)
+    private Pose Posed(float blend)
     {
         var weapon = _arms.Now!; var (hip, sights, load) = Places(weapon); var (t, age) = Time(blend); float aim = _wasAim + (_aim - _wasAim) * blend; aim = aim * aim * (3 - 2 * aim); var rest = weapon.Holds == 0 ? hip : Pose.Mix(hip, sights, aim); if (Lowered(weapon) is { } hangs) rest = Pose.Mix(rest, hangs, Smooth(0, 1, _wasLow + (_low - _wasLow) * blend)); if (_wasAside + _aside > 0) rest = Pose.Mix(rest, Aside, Smooth(0, 1, _wasAside + (_aside - _wasAside) * blend)); bool shells = weapon.Id is "revolver" or "flare";
         switch (_arms.Act)
@@ -118,7 +126,7 @@ internal sealed class Hold
                 bool heavy = _arms.Act == Act.Heavy, left = !_arms.Left; float hit = heavy ? .41f : .37f; var from = heavy ? Over : left ? Low : High;
                 // The head of the axe arrives in the middle of the picture. What it hits holds it for a moment; if it hits nothing, it goes on down.
                 var meets = heavy ? P(.05f, -.27f, -.47f, -64, -6, 3) : left ? P(-.14f, -.25f, -.48f, -58, 36, -14) : P(.24f, -.25f, -.48f, -58, -34, 18); var ends = heavy ? P(.02f, -.42f, -.46f, -88, 0, 0) : left ? P(.32f, -.34f, -.40f, -70, 62, -40) : P(-.16f, -.36f, -.42f, -78, -58, 40);
-                float pull = _arms.Sticks > 0 ? MathF.Sin(_arms.Sticks * 1.9f) : 0; if (_arms.Bit) ends = meets + P(.02f, .03f, .10f, 14, 0, 0); if (pull != 0) meets += P(0, 0, .004f * pull, 1.4f * pull, 0, 1.8f * pull);
+                float pull = _still > 0 ? MathF.Sin((_arms.Sticks + 1 - blend) * 1.9f) * (_still == 1 ? blend : 1) : 0; if (_arms.Bit) ends = meets + P(.02f, .03f, .10f, 14, 0, 0); if (pull != 0) meets += P(0, 0, .004f * pull, 1.4f * pull, 0, 1.8f * pull);
                 return Along([new(0, from), new(hit * .45f, from + P(0, .02f, .03f, 8)), new(hit, meets), new(hit + .20f, ends), new(1, hip)], t);
             case Act.Guard: return Pose.Mix(hip, sights, Smooth(0, 8, age));
             case Act.Light when weapon.Id is "dynamite" or "bottle": return Pose.Mix(rest, weapon.Id == "bottle" ? Kindles : Lights, Smooth(0, .4f, t));
@@ -143,8 +151,8 @@ internal sealed class Hold
         {
             case Act.Fire when weapon.Id == "rifle": return new(Bump(.42f, .56f, .74f, t) is var o && t is > .5f and < .6f ? 1 : o, 0, Smooth(.32f, .42f, t) * (1 - Smooth(.74f, .84f, t)), 0, Bump(-.01f, .02f, .12f, t), -1);
             // The hammer falls, and the thumb cocks it again while the cylinder turns.
-            case Act.Fire: float cock = Smooth(.45f, .9f, t); return new(0, 0, spent - 1 + cock, cock, 1 - Smooth(.15f, .4f, t), -1);
-            case Act.Open: return new(Smooth(.38f, .68f, t), Bump(.55f, .72f, 1.1f, t), weapon.Id == "rifle" ? Smooth(.3f, .5f, t) : spent, 0, 0, -1);
+            case Act.Fire: float cock = Smooth(.45f, .9f, t); return new(0, 0, spent - 1 + cock, _arms.Rounds.In == 0 ? 0 : cock, 1 - Smooth(.15f, .4f, t), -1);
+            case Act.Open: return new(Smooth(.38f, .68f, t), Bump(.55f, .72f, 1.1f, t), weapon.Id == "rifle" ? Smooth(.3f, .5f, t) : spent, _arms.Rounds.In == 0 ? 0 : 1 - Smooth(0, .2f, t), 0, -1);
             case Act.Insert: return new(1, 0, weapon.Id == "rifle" ? 1 : _arms.Rounds.In + Smooth(.8f, 1, t), 0, 0, Smooth(.12f, .74f, t));
             case Act.Close: return new(1 - Smooth(.05f, .32f, t), 0, weapon.Id == "rifle" ? 1 - Smooth(.32f, .5f, t) : 0, Smooth(.7f, 1, t), 0, -1);
             default: return new(0, 0, weapon.Id == "rifle" ? 0 : spent, weapon.Holds > 0 && _arms.Rounds.In == 0 ? 0 : 1, 0, -1);
