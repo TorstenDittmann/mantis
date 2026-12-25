@@ -289,6 +289,34 @@
   "mosuke": {
    "how": "A stretcher bearer of thirty-five, flat gentle low male voice, exhausted, speaks to the ground, a slight Japanese accent, like an actor in a serious film",
    "says": "One takes the feet and one takes the shoulders. You count to three, and then you walk, and you do not talk."
+  },
+  "suga": {
+   "how": "A woman of sixty, hard dry clipped voice, stubborn, out of breath from work, never admits anything, a slight Japanese accent, like an actor in a serious film",
+   "says": "The sun is out, so I rake. When it rains, I boil. Nobody has to tell me what to do, and nobody does."
+  },
+  "masa": {
+   "how": "A woman of sixty-one, broad low warm hoarse voice, grumbling, proud, laughs at her own bitterness, a slight Japanese accent, like an actor in a serious film",
+   "says": "Salt does not spoil. That is the good thing about it. Everything else here spoils, and most of it is my fault."
+  },
+  "kasaji": {
+   "how": "An umbrella maker of sixty-two, soft high thin male voice, gentle, absent-minded, talks to his umbrellas more than to people, a slight Japanese accent, like an actor in a serious film",
+   "says": "Bamboo in the winter, paper in the spring, oil in the summer. In the autumn they are ready, and then one only has to wait for the rain."
+  },
+  "pieter": {
+   "how": "A Dutch sailor of forty, deep calm friendly male voice, strong Dutch accent, shipwrecked in a foreign country, speaks slowly, hardly knows the language, like an actor in a serious film",
+   "says": "Goed volk. Welcome. Pieter. That is my name. I have been here for a long time now."
+  },
+  "west-roof": {
+   "how": "An old stubborn mountain farmer of seventy, dry cracked low male voice, offended for seven years, tender underneath, a slight Japanese accent, like an actor in a serious film",
+   "says": "I do not look over there. I only look at the weather, and the weather comes from over there."
+  },
+  "east-roof": {
+   "how": "An old mountain woman of sixty-eight, sharp quick dark voice, scolding, warm underneath, a cook, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sit down and do not stand in my light. The rice is ready when it is ready, and not when somebody is hungry."
+  },
+  "roll": {
+   "how": "A dead woman who reads names from a long list, very low flat cold whispering female voice, polite, without any breath, slow, close to the ear, like an actor in a serious film",
+   "says": "Stand still when the others stand. Walk when they walk. Somebody will ask you, and then you say it once."
   }
  }
 }
