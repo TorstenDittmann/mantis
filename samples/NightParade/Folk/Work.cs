@@ -6,8 +6,8 @@ namespace MantisProject.Folk;
 
 using Bone = Mantis.Rendering.Bone;
 
-/// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Wets throws water upwards from a bucket, once for each whole number. Broom is a slow stroke with a long broom. Heels, on the heels with a straight back, and Beads, sitting or standing, are for monks. Edge sits on the edge of a veranda, with Feet on the edge of the boards, and does not take Sits. Hush lays a finger on the lips. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Forges, Whisks, Sips, Pastes, Wets, Broom, Heels, Edge, Beads, Hush }
+/// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Wets throws water upwards from a bucket, once for each whole number. Broom is a slow stroke with a long broom. Heels, on the heels with a straight back, and Beads, sitting or standing, are for monks. Straps holds the bands of what is on the back, and Shoulders with the right hand a pole that lies on the shoulder: both walk. Edge sits on the edge of a veranda, with Feet on the edge of the boards, and does not take Sits. Hush lays a finger on the lips. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Forges, Whisks, Sips, Pastes, Wets, Broom, Heels, Edge, Beads, Hush, Straps, Shoulders }
 
 internal sealed partial class Likeness
 {
@@ -110,6 +110,8 @@ internal sealed partial class Likeness
                 float pull = Smooth(.15f, .55f, turn) * (1 - Smooth(.70f, 1, turn)); Hold(true, new(.075f, 1.045f, .245f), new(-.55f, .55f, .62f), new(-.55f, -.10f, .80f), .85f, .5f); Hold(false, new Vector3(-.045f, 1.030f, .255f) + new Vector3(-.026f, -.016f, .004f) * pull, new(.55f, .55f, .62f), new(.55f, -.10f, .80f), .85f, .5f); break;
             }
             case Work.Hush: _right = .10f; Reach(false, new(.012f, 1.216f, .160f), new(.05f, .97f, -.10f), new(1, 0, -.10f), .35f); break;
+            case Work.Straps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1; Hold(left, new(s * .108f, 1.135f, .158f), new(s * .10f, .98f, .02f), new(-s * .55f, -.05f, -.80f), .95f, .55f); } break;
+            case Work.Shoulders: Hold(false, new(-.128f, 1.215f, .235f), new(.03f, -.20f, .97f), new(.80f, .55f, .10f), 1, .55f); break;
             // One hand on the other, at the end of a staff that carries more than it did.
             case Work.Rakes: { var (_, up, grip) = Strokes.Rake(turn); Hold(true, grip - up * .17f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip + up * .17f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Stirs: { var (_, up, grip) = Strokes.Stir(turn); Hold(true, grip + up * .13f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .13f, up, new(.30f, 0, .95f), 1, .75f); break; }

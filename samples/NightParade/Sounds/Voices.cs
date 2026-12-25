@@ -40,6 +40,7 @@ internal static class Voices
         if (Coast.Ferry.Voice(w, text) is { } poles) return poles;
         if (Island.Driftwood.Voice(w, text) is { } sorts) return sorts;
         if (White.TeaHut.Mouth(w, text) is { } host) return host;
+        if (Pass.Castle.Mouth(w, text) is { } still) return still;
         if (Island.Graves.Voice(w, text) is { } digs) return digs;
         if (Island.Terraces.Voice(w, text) is { } plants) return plants;
         if (Island.Hushed.Voice(w, text) is { } stem) return stem;
