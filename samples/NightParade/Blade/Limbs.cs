@@ -13,7 +13,7 @@ internal sealed class Limbs
 {
     // The blade bends back from its grip, so the line from the hand to the point leaves the grip at a small angle.
     private const float Lean = .0812f, Below = -.128f, Upper = .28f, Fore = .26f;
-    private static readonly Vector3 Palm = new(.002f, -.016f, -.060f);
+    internal static readonly Vector3 Palm = new(.002f, -.016f, -.060f);
     private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
 
     /// <summary>One arm, kept as if it were a right one. The left one is drawn in a mirror.</summary>
