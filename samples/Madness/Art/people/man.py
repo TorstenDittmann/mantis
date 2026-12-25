@@ -3,7 +3,7 @@
 Runs inside Blender 4.5 with the MPFB extension. See ASSETS.md for the downloads and the full command:
   blender -b --python man.py -- PACKS WORK
 
-Writes WORK/man.blend. acts.py adds the clips and exports the rig, and heads.py builds the faces on the same body.
+Writes WORK/man.blend. acts.py adds the clips and exports the rig, and faces.py builds the faces on the same skeleton.
 Parka, trousers and hood start from the body's own surface and settle with a cloth simulation. Boots and mittens are grown as one skin around
 the bones. Blender units are metres, Z up, and he faces -Y. Every UV is in metres, so one weave fits all.
 """

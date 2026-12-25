@@ -10,7 +10,7 @@ namespace MantisProject;
 /// <summary>What grows on a man's face.</summary>
 internal enum Beard { None, Stubble, Moustache, Walrus, Short, Full }
 
-/// <summary>Who wears what. Faces are in Art/people/heads.py.</summary>
+/// <summary>Who wears what. Faces are in Art/people/form.py and faces.py.</summary>
 /// <param name="Coat">Colour of the canvas, in linear light.</param>
 internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
 {
@@ -38,8 +38,8 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
     /// <summary>He carries a rucksack with a blanket, a rope and an axe. Its canvas and its blanket have these colours.</summary>
     public (Vector3 Canvas, Vector3 Blanket)? Pack { get; init; }
 
-    private static readonly Vector3 Sand = new(.225f, .165f, .098f), Olive = new(.098f, .098f, .055f), Rust = new(.190f, .080f, .040f), Slate = new(.075f, .092f, .110f), Bone = new(.330f, .285f, .215f), Brown = new(.115f, .070f, .042f),
-        Red = new(.145f, .034f, .024f), Blue = new(.040f, .054f, .084f), Oat = new(.360f, .285f, .190f), Green = new(.050f, .066f, .043f), Coal = new(.040f, .038f, .038f), Mustard = new(.200f, .128f, .046f), Umber = new(.058f, .037f, .023f), Ochre = new(.150f, .078f, .020f);
+    private static readonly Vector3 Sand = new(.225f, .165f, .098f), Olive = new(.098f, .098f, .055f), Rust = new(.152f, .072f, .042f), Slate = new(.075f, .092f, .110f), Bone = new(.330f, .285f, .215f), Brown = new(.115f, .070f, .042f),
+        Red = new(.145f, .034f, .024f), Blue = new(.040f, .054f, .084f), Oat = new(.360f, .285f, .190f), Green = new(.050f, .066f, .043f), Coal = new(.040f, .038f, .038f), Mustard = new(.200f, .128f, .046f), Umber = new(.056f, .031f, .020f), Ochre = new(.150f, .078f, .020f);
 
     private static readonly Dictionary<string, Outfit> All = new()
     {
@@ -73,7 +73,10 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
     public static Outfit Of(string id)
     {
         if (All.TryGetValue(id, out var own)) return own; uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; int number = id.Length > 0 && char.IsDigit(id[^1]) ? id[^1] - '0' : (int)(h % 7);
-        string[] faces = ["broad", "lean", "old", "dark", "pabodie", "gedney"]; Vector3[] coats = [Olive, Brown, Slate, Sand, Coal, Rust], wools = [Blue, Oat, Coal, Red, Green, Mustard]; Vector3[] hairs = [new(.10f, .055f, .03f), new(.20f, .13f, .07f), new(.22f, .20f, .18f), new(.018f, .014f, .012f), new(.045f, .03f, .02f), new(.24f, .09f, .03f)];
+        string[] faces = ["broad", "lean", "old", "dark", "pabodie", "gedney"]; Vector3[] coats = [Olive, Brown, Slate, Sand, Coal, Rust], wools = [Blue, Oat, Coal, Red, Green, Mustard];
+        // Oilskin that was yellow once: soot, oil and salt.
+        if (id.StartsWith("sailor", StringComparison.Ordinal)) { coats = [new(.128f, .092f, .052f), Coal, new(.108f, .074f, .044f), Slate, new(.140f, .104f, .062f), new(.090f, .066f, .042f)]; wools = [Blue, new(.200f, .165f, .118f), Coal, new(.095f, .030f, .024f), Green, Slate]; }
+        Vector3[] hairs = [new(.10f, .055f, .03f), new(.20f, .13f, .07f), new(.22f, .20f, .18f), new(.018f, .014f, .012f), new(.045f, .03f, .02f), new(.24f, .09f, .03f)];
         int k = number % 6; return new(faces[k], coats[(k + (int)(h % 5)) % 6], wools[(k * 5 + 1) % 6]) { Head = k is 0 or 3 or 4 ? "cap" : "hood", Glass = k == 1 ? "up" : null, Hair = hairs[k], Beard = (Beard)(1 + (k * 2 + 3) % 5), Grey = k == 2 ? .7f : 0, Tall = .97f + .012f * k, Eyes = k % 2 == 0 ? "blue" : "brown", Worn = .9f, Gloves = k is 1 or 4 };
     }
 }
@@ -209,9 +212,11 @@ internal static class Wardrobe
             // The fur of a ruff lies outward and a little back from the face, and all of it leans one way. On cuffs and mittens it lies towards the hand or the foot.
             var lean = Vector3.Cross(Vector3.UnitZ, n) is var l && l.LengthSquared() > .01f ? Vector3.Normalize(l) : Vector3.UnitX; float wave = Noise(root.Position * 34) - .5f;
             var way = ruff ? Vector3.Normalize(n * .8f + stray * .22f + lean * (.55f + 1.2f * wave) + new Vector3(0, -.12f, v.Position.Z > .05f ? .15f : -.25f)) : Vector3.Normalize(n * (size > .35f ? .55f : .35f) + down * .75f + lean * (.7f * wave) + stray * .25f); int joints = ruff ? 5 : 3; var points = new Vector3[joints + 1];
+            // Breath freezes on the hairs around the mouth, and on the others there is hardly any rime.
+            float rime = ruff ? .22f * z + 1.1f * Smooth((.165f - Vector3.Distance(root.Position, new(0, 1.60f, .15f))) / .09f) : .35f;
             // It rises from the skin, bends over and curls in at its tip.
             for (int k = 0; k <= joints; k++) { float t = k / (float)joints; points[k] = root.Position - n * .002f + way * (length * t) + (lean * (.30f + .5f * wave) + down * (ruff ? .22f : .30f) - n * .30f + stray * .10f) * (length * t * t); }
-            strands.Add(new(points, (ruff ? .00046f : .00046f) * (.7f + .6f * z)) { Root = new(r, .15f, ruff ? 1 : .35f), Tip = new(r, 1, ruff ? 1 : .35f) }); of.Add(at);
+            strands.Add(new(points, (ruff ? .00046f : .00046f) * (.7f + .6f * z)) { Root = new(r, 0, ruff ? 1 : .35f), Tip = new(r, rime, ruff ? 1 : .35f) }); of.Add(at);
         }
         yield return 0; Clump(strands, .0105f, .80f); yield return 0; var made = Hair("fur", strands, of, source, level, 0); Furs[key] = new(made); to.Add(made); yield return 0;
     }
@@ -286,6 +291,26 @@ internal static class Wardrobe
         int Nearest(Vector2 uv) { int best = 0; for (int i = 1; i < from.Length; i++) if (Vector2.DistanceSquared(from[i].UV, uv) < Vector2.DistanceSquared(from[best].UV, uv)) best = i; return best; }
     }
 
+    // Hats have one size and skulls do not. The skull under a hat gives way to it, where nobody sees it.
+    private static Mesh Under(Mesh skin, string? hat)
+    {
+        const int Around = 40, Up = 16; if (hat == null || Man.Parts.FirstOrDefault(p => p.Name == hat) is not { } felt) return skin;
+        var points = felt.Mesh.Vertices; float top = points.Max(v => v.Position.Y); var middle = new Vector3(0, top - .125f, points.Average(v => v.Position.Z)); var room = new float[Around, Up]; var edge = new float[Around]; Array.Fill(edge, 9f);
+        for (int i = 0; i < Around; i++) for (int j = 0; j < Up; j++) room[i, j] = 9;
+        (int, int, float) Way(Vector3 p) { var d = p - middle; float r = d.Length(); return ((int)((Atan2(d.X, d.Z) / Tau + 1) * Around) % Around, Math.Clamp((int)((Asin(Math.Clamp(d.Y / Max(r, 1e-5f), -1, 1)) / PI + .5f) * Up), 0, Up - 1), r); }
+        foreach (var v in points) { var (a, b, r) = Way(v.Position); room[a, b] = Min(room[a, b], r); edge[a] = Min(edge[a], v.Position.Y); }
+        // The edge runs evenly from one direction to the next, on the side of the higher one, so that it draws no step on the temple.
+        var high = new float[Around]; for (int i = 0; i < Around; i++) high[i] = Max(edge[i], Max(edge[(i + 1) % Around], edge[(i + Around - 1) % Around]));
+        float Edge(Vector3 p) { float t = (Atan2(p.X - middle.X, p.Z - middle.Z) / Tau + 1) * Around - .5f; int k = (int)Floor(t); return float.Lerp(high[k % Around], high[(k + 1) % Around], t - k); }
+        var all = (Vertex[])skin.Vertices.Clone();
+        for (int i = 0; i < all.Length; i++)
+        {
+            var p = all[i].Position; var (a, b, r) = Way(p); if (r < .05f || Edge(p) is var from && p.Y < from) continue; float free = 9; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) free = Min(free, room[(a + x + Around) % Around, Math.Clamp(b + y, 0, Up - 1)]);
+            float much = r - (free - .004f); if (much > 0) all[i] = all[i] with { Position = p - (p - middle) / r * (much * Smooth((p.Y - from) / .022f)) };
+        }
+        return new(all, skin.Indices);
+    }
+
     // The hair that shows under a cap or a helmet, or inside a hood: combed back from the brow, and down around the ears and at the nape.
     private static void Cut(List<HairStrand> strands, List<int> of, Mesh skin, bool[] scalp, string[] hats)
     {
@@ -294,9 +319,16 @@ internal static class Wardrobe
         var edge = new float[48]; Array.Fill(edge, 9f); int Way(Vector3 p) => (int)((Atan2(p.X - middle.X, p.Z - middle.Z) / Tau + 1) * 48) % 48; foreach (string hat in hats) foreach (var v in Man.Parts.First(p => p.Name == hat).Mesh.Vertices) { int a = Way(v.Position); edge[a] = Min(edge[a], v.Position.Y); }
         foreach (var root in HairStrands.Scatter(skin, 9000, 5, v => v.Color.W < .5f ? 1 : 0))
         {
-            var p = root.Position; if (!hood && p.Y > edge[Way(p)] + .006f || hood && p.Z < middle.Z + .01f) continue; var n = root.Normal; float r = root.Random, q = Part(r * 91.7f), z = Part(r * 37.3f), y = Part(r * 13.9f); var stray = new Vector3(q - .5f, z - .5f, y - .5f);
+            var p = root.Position; if (!hood && p.Y > edge[Way(p)] + .006f || hood && p.Z < middle.Z + .01f || !hood && p.Z > middle.Z + .062f) continue; var n = root.Normal; float r = root.Random, q = Part(r * 91.7f), z = Part(r * 37.3f), y = Part(r * 13.9f); var stray = new Vector3(q - .5f, z - .5f, y - .5f);
             float length = (hood ? .034f : .017f) * (.6f + .6f * q); var way = Vector3.Normalize(n * .16f + (hood ? new Vector3(Math.Sign(p.X) * .45f, .15f, -1) : new Vector3(0, -.75f, -.65f)) + stray * .35f); way = Vector3.Normalize(way - n * Min(0, Vector3.Dot(way, n) - .12f)); var points = new Vector3[4];
-            for (int k = 0; k < 4; k++) { float t = k / 3f; points[k] = p - n * .0006f + way * (length * t) - n * (length * t * t * .10f); } strands.Add(new(points, .00030f * (.75f + .6f * z)) { Root = new(r, .02f, .12f), Tip = new(r, .15f, .12f) }); of.Add(near.At(p));
+            for (int k = 0; k < 4; k++)
+            {
+                float t = k / 3f; var at = p - n * .0006f + way * (length * t) - n * (length * t * t * .10f);
+                // It lies on the skin, also where the temple falls away below it.
+                if (k > 0 && !hood) { var on = skin.Vertices[near.At(at)]; float off = Vector3.Dot(at - on.Position, on.Normal), lift = .0007f + .0022f * t * (.3f + q); at -= on.Normal * (off - Math.Clamp(off, .0004f, lift)); }
+                points[k] = at;
+            }
+            strands.Add(new(points, .00030f * (.75f + .6f * z)) { Root = new(r, .02f, .12f), Tip = new(r, .15f, .12f) }); of.Add(near.At(p));
         }
     }
     // A bare head: hair of a hand's breadth, parted on his left and pushed back by his fingers. Each strand runs along the skull and then falls.
@@ -344,8 +376,8 @@ internal static class Wardrobe
         foreach (int side in (int[])[-1, 1])
         {
             Vector3 low = new(9), high = new(-9); foreach (var v in eyes.Vertices) if (v.Position.X * side > 0) { low = Vector3.Min(low, v.Position); high = Vector3.Max(high, v.Position); }
-            var c = (low + high) / 2; float ball = (high.Y - low.Y) / 2; var rim = new Vector2[N]; Array.Fill(rim, new(9, 0));
-            foreach (var v in skin.Vertices) { var d = v.Position - c; float off = new Vector2(d.X, d.Y).Length(); if (d.Z < ball * .35f || off > .021f || d.Length() < ball) continue; int k = (int)Floor((MathF.Atan2(d.Y, d.X * side) / MathF.Tau + 1) % 1 * N); if (off < rim[k].X) rim[k] = new(off, d.Z); }
+            float ball = (high.Y - low.Y) / 2; var c = ((low + high) / 2) with { Z = high.Z - ball }; var rim = new Vector2[N]; Array.Fill(rim, new(9, 0));
+            foreach (var v in skin.Vertices) { var d = v.Position - c; float off = new Vector2(d.X, d.Y).Length(); if (d.Z < ball * .35f || off > .021f || d.Length() < ball * .97f) continue; int k = (int)Floor((MathF.Atan2(d.Y, d.X * side) / MathF.Tau + 1) % 1 * N); if (off < rim[k].X) rim[k] = new(off, d.Z); }
             for (int k = 0; k < N; k++) if (rim[k].X > 1) { int a = k, b = k; while (rim[a].X > 1) a = (a + N - 1) % N; while (rim[b].X > 1) b = (b + 1) % N; rim[k] = (rim[a] + rim[b]) / 2; }
             var even = new Vector2[N]; for (int k = 0; k < N; k++) even[k] = (rim[(k + N - 1) % N] + rim[k] * 2 + rim[(k + 1) % N]) / 4;
             for (int i = 0; i < 230; i++)
@@ -442,9 +474,10 @@ internal static class Wardrobe
         SkinPart Of(string name) => Join(name, (head, name)); parts.Add(Same("cloth") ?? With(level == 0 ? Around(fabric!, Of("skin").Mesh) : fabric!, cloth)); yield return 0;
         {
             bool away = level == 2; var face = Of("skin"); var (painted, scalp) = Hairy(face.Mesh, head); yield return 0; var fit = away ? [] : Fit(face.Mesh); yield return 0; var shapes = level == 0 ? fit : [.. fit.Where(s => s.Name is "jawOpen" or "eyeBlinkLeft" or "eyeBlinkRight" or "mouthPucker" or "mouthFunnel")]; int[] bones = [.. face.Palette]; Matrix4x4[] undo = [.. bones.Select(b => Undo(Bind[b]))];
-            if (away) parts.Add(With(Join("skin", (head, "far")), skin));
+            string? hat = man.Head is "cap" or "helmet" ? man.Head : null;
+            if (away) { var far = Join("skin", (head, "far")); parts.Add(new("skin", With(Under(far.Mesh, hat), skin), [.. far.Palette], [.. far.Palette.Select(b => Undo(Bind[b]))], [.. far.Influences])); }
             else if (Same("skin") is { } whole) parts.Add(whole);
-            else { var turn = Turning(painted); yield return 0; var targets = new List<MorphTarget>(); foreach (var (name, moves) in shapes) { targets.Add(new(name, moves, turn(moves))); if (targets.Count % 12 == 0) yield return 0; } yield return 0; parts.Add(new("skin", With(painted, skin), bones, undo, [.. face.Influences], [.. targets])); }
+            else { var turn = Turning(painted); yield return 0; var targets = new List<MorphTarget>(); foreach (var (name, moves) in shapes) { targets.Add(new(name, moves, turn(moves))); if (targets.Count % 12 == 0) yield return 0; } yield return 0; parts.Add(new("skin", With(Under(painted, hat), skin), bones, undo, [.. face.Influences], [.. targets])); }
             yield return 0;
             var eye = core.Surface("people_eyes").CreateMaterial(new PbrMaterial(Vector4.One, 0, .06f), opaque).With("ball", Looks["eyes_" + man.Eyes].BaseColor!);
             // Everybody's eyes turn around their own middle.
@@ -488,11 +521,11 @@ internal static class Wardrobe
     // Wool around a neck gives way to his jaw, which is broader on one man than on another.
     private static SkinPart Around(SkinPart cloth, Mesh face)
     {
-        var points = (Vertex[])cloth.Mesh.Vertices.Clone(); var near = new Near(face.Vertices); float nose = face.Vertices.MaxBy(v => v.Position.Z).Position.Y;
+        var points = (Vertex[])cloth.Mesh.Vertices.Clone(); var outer = face.Vertices.Where(v => v.UV.X > .5f).ToArray() /* without the inside of his mouth */; var near = new Near(outer); float nose = face.Vertices.MaxBy(v => v.Position.Z).Position.Y;
         for (int i = 0; i < points.Length; i++)
         {
-            var p = points[i].Position; if (p.Y > nose - .005f || p.Y < nose - .15f || Abs(p.X) > .12f || near.At(p) is not (>= 0 and var k)) continue; var skin = face.Vertices[k];
-            float off = Vector3.Dot(p - skin.Position, skin.Normal); if ((p - skin.Position).LengthSquared() < .0016f && off < .005f) points[i] = points[i] with { Position = p + skin.Normal * (.005f - off) };
+            var p = points[i].Position; if (p.Y > nose - .005f || p.Y < nose - .15f || Abs(p.X) > .12f || near.At(p) is not (>= 0 and var k)) continue; var skin = outer[k];
+            float off = Vector3.Dot(p - skin.Position, skin.Normal); if ((p - skin.Position).LengthSquared() < .0016f && off < .005f) points[i] = points[i] with { Position = p + skin.Normal * ((.005f - off) * Smooth((off + .014f) / .008f)) }; // What lies deep in the jaw stays there, where nobody sees it.
         }
         return new(cloth.Name, new Mesh(points, cloth.Mesh.Indices), [.. cloth.Palette], [.. cloth.Palette.Select(j => Undo(Bind[j]))], [.. cloth.Influences]);
     }
