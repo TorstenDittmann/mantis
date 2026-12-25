@@ -90,14 +90,14 @@ internal static class HoundBody
         var sip = new Sip(); (Vector3[] At, Vector3[] Normal, uint[] Faces) hide = default, chin = default;
         static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At); var clay = Clay(); var chops = Chops(); foreach (var _ in clay.Skin(cell, sip, s => hide = s)) yield return null; foreach (var _ in chops.Skin(cell * .6f, sip, s => chin = s)) yield return null; if (hairs == 0) for (int i = 0; i < hide.At!.Length; i++) hide.At[i] += hide.Normal![i] * Fur(hide.At[i], hide.Normal[i]) * (hide.At[i].Z > .40f && hide.At[i].Y > .52f ? .12f : .32f); var body = new ElderFlesh(); var coat = new ElderFlesh();
         // z of the color is what it is: 0 skin under fur, 1 nose and pads, 2 eye, 3 tongue, 4 teeth. x below 0 is the inside of the mouth, w at 0 the dark rim of an eye.
-        foreach (var _ in body.Clay(clay, hide, (p, n) => { bool nose = p.Z < -.735f && p.Y > .750f, pad = p.Y < .012f, gum = p.Z < -.575f && p.Y < .74f && n.Y < -.35f && Abs(p.X) < .036f; var c = Coat(p); return new(gum ? -1 : c.X, c.Y, nose || pad ? 1 : 0, Grain.Smooth(.0175f, .0235f, Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)))); }, null, sip)) yield return null;
+        foreach (var _ in body.Clay(clay, hide, (p, n) => { bool nose = p.Z < -.735f && p.Y > .750f, pad = p.Y < .012f, gum = p.Z < -.575f && p.Y < .74f && n.Y < -.35f && Abs(p.X) < .036f; var c = Coat(p); return new(gum ? -1 : c.X, c.Y, nose || pad ? 1 : 0, Grain.Smooth(.0165f, .0205f, Rim(p))); }, null, sip)) yield return null;
         body.Clay(chops, chin, (p, n) => { return new(p.Z < -.56f && n.Y > .45f ? -1 : 0, 0, 0, 1); });
         for (int s = 0; s < 2; s++)
         {
             int side = s; Vector3 S(Vector3 v) => Side(v, side); if (hairs == 0) { body.Sheet(4, 3, false, (u, v) => Leaf(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => new(1, side == 0 ? 1 : .5f, 0, 1), new(.05f, .09f), side == 0); body.Sheet(4, 3, false, (u, v) => Leaf(side, u, v, 1), (_, _) => new(Ear + side, 1), (_, _, _) => new(.25f, .1f, 0, .55f), new(.05f, .09f), side == 1); continue; }
-            Ball(S(EyeAt), .0134f, Skull, 2);
+            Eyeball(S(EyeAt), .0134f);
             // One nose with two holes in it.
-            if (side == 0) body.Sheet(24, 16, true, (u, v) => { var (s2, c2) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); float x = c2 * b, y = s2 * b; return new Vector3(x * .0185f * (1 + .22f * y), .7625f + y * .0135f, -.7375f + a * .0125f - .0025f * (1 - x * x)); }, (_, _) => new(Skull, 1), (u, v, p) => new(p.X / .0185f * .5f + .5f, (p.Y - .7625f) / .0135f * .5f + .5f, 1, 2), new(.03f, .03f), true);
+            if (side == 0) body.Sheet(24, 16, true, (u, v) => { var (s2, c2) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); float x = c2 * b, y = s2 * b; x = MathF.CopySign(Pow(Abs(x), .82f), x); y = MathF.CopySign(Pow(Abs(y), .88f), y); return new Vector3(x * .0190f * (1 + .24f * y), .7625f + y * .0135f, -.7375f + a * .0098f - .0020f * (1 - x * x) + .0022f * Exp(-x * x * 90) * b); }, (_, _) => new(Skull, 1), (u, v, p) => new(p.X / .0185f * .5f + .5f, (p.Y - .7625f) / .0135f * .5f + .5f, 1, 2), new(.03f, .03f), true);
             // The lower lid does not move.
             var low = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.50f); body.Sheet(12, 6, false, (u, v) => { var (sin, cos) = SinCos(PI * (u * 1.10f - .05f)); var (up, flat) = SinCos(v * PI * .5f); return S(EyeAt) + Vector3.Transform(new Vector3(cos * flat * (side == 0 ? 1 : -1), -up, -sin * flat), low) * .0148f; }, (_, _) => new(Skull, 1), (u, v, p) => new(Coat(S(EyeAt) with { Y = EyeAt.Y + .012f }).X, side == 0 ? 1 : 0, 0, Grain.Smooth(.2f, .5f, v)), new(.03f, .02f), side == 0);
             // A lid is the upper half of a shell around the eye. It turns down to shut it.
@@ -114,7 +114,7 @@ internal static class HoundBody
             foreach (var (p, n, dice) in Sculpt.Scatter(on, count))
             {
                 if (sip.Full) yield return true;
-                if (face && (p.Z > -.49f || p.Y < .68f && !under || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || p.Z < -.733f || p.Z < -.56f && p.Y < .742f && (under ? n.Y > .30f : Abs(n.Y) > .35f)) continue; if (Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)) < (face ? .0178f : .0185f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
+                if (face && (p.Z > -.49f || p.Y < .68f && !under || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || p.Z < -.733f || p.Z < -.56f && p.Y < .742f && (under ? n.Y > .30f : Abs(n.Y) > .35f)) continue; if (Rim(p) < (face ? .0165f : .0172f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
                 var stray = new Vector3(Grain.At(p * 60) - .5f, Grain.At(p * 60 + new Vector3(9, 0, 0)) - .5f, Grain.At(p * 60 + new Vector3(0, 9, 0)) - .5f) * 1.1f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .5f; float length = Math.Min(Fur(p, n), under ? .012f : 1) * (.75f + .5f * (dice * 13 % 1)), lift = face ? .46f : p.Z > .40f && p.Y > .55f ? .75f : length < .022f ? .62f : .48f; var c = Coat(p);
                 var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = face ? p - n * .0005f : p - n * .002f; var b = a + one * length * .5f; tufts.Add(([a, b, b + two * length * .5f], width * (face ? .42f : length < .022f ? .62f : 1), new(c.X, c.Y, length < .022f ? dice + 2 : dice, 0), hold));
             }
@@ -128,8 +128,17 @@ internal static class HoundBody
         for (int i = 0; i < tufts.Count; i += 2000) { coat.Hairs(tufts.Skip(i).Take(2000)); if (sip.Full) yield return null; }
         var one_ = body.Part("body", skin, At); yield return null; var two_ = coat.Part("fur", fur, At); yield return null; yield return new([one_, two_], Rest, []);
 
-        void Ball(Vector3 at, float r, int bone, int kind) => body.Sheet(16, 12, true, (u, v) => { var (s, c) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); return at + new Vector3(c * b, s * b, a) * r; }, (_, _) => new(bone, 1), (u, v, p) => new((p.X - at.X) / r * .5f + .5f, (p.Y - at.Y) / r * .5f + .5f, kind, at.X < 0 ? 0 : 1), new(.03f, .03f), true);
+        // The color of an eye is where a point lies as one looks into it: x towards the outer corner, y up.
+        void Eyeball(Vector3 at, float r) => body.Sheet(24, 18, true, (u, v) => { var (s, c) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); return at + new Vector3(c * b, s * b, a) * r; }, (_, _) => new(Skull, 1), (u, v, p) => { var d = (p - at) / r; return new(Vector3.Dot(d, Corner(at.X)) * .5f + .5f, d.Y * .5f + .5f, 2, at.X < 0 ? 0 : 1); }, new(.03f, .03f), true);
         void Tooth(Vector3 at, float high, int bone) => body.Sheet(5, 2, true, (u, v) => { var (s, c) = SinCos(-u * Tau); float r = .0034f * (1 - v); return at + new Vector3(c * r, v * high, s * r); }, (_, _) => new(bone, 1), (_, _, _) => new(0, 0, 4, 1), new(.01f, .01f), high < 0);
+    }
+    /// <summary>The way from the inner to the outer corner of an eye. It runs outwards and back, because the eyes stand at an angle.</summary>
+    private static Vector3 Corner(float x) => new(x > 0 ? .80f : -.80f, 0, .60f);
+    /// <summary>How far a point is from the middle of the nearer eye, measured so that a line around it is an almond that rises to its outer corner.</summary>
+    private static float Rim(Vector3 p)
+    {
+        var way = Corner(p.X); var d = p - Side(EyeAt, p.X > 0 ? 1 : 0); float along = Vector3.Dot(d, way), rise = d.Y - .26f * along; var deep = d - way * along; deep.Y = 0;
+        return Sqrt(along * along * .72f + rise * rise * 1.45f + deep.LengthSquared());
     }
     private static Vector3 Leaf(int side, float u, float v, int inside)
     {
