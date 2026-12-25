@@ -79,7 +79,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (Drill.On) return Drill.Press(game.Tick);
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
         if (Show.Stage?.StartsWith("whiteout:") == true) return (_white ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
-        if (Show.Stage?.StartsWith("road:") == true) return (_lost ??= new(Show.Stage[5..].Split('@')[0] switch { "drill" or "follow" => "teach", "post" => "walk", var other => other })).Press(game);
+        if (Show.Stage?.StartsWith("longroads:") == true) return (_lost ??= new(Show.Stage[10..].Split('@')[0] switch { "drill" or "follow" => "teach", "post" => "walk", var other => other })).Press(game);
         if (Show.Stage?.StartsWith("marsh:fight") == true || Show.Stage?.StartsWith("marsh:walk") == true || Show.Stage?.StartsWith("marsh:seek") == true) return (_marsh ??= new(Show.Stage.Split('@')[0].Split(':') is [_, "fight", var side] ? side : Show.Stage.StartsWith("marsh:walk") ? "walk" : "gong")).Press(game);
         if (Show.Stage?.StartsWith("coldfire:") == true) return (_cold ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("vixen:") == true) return (_snow ??= new(Show.Stage[6..].Split('@')[0])).Press(game);

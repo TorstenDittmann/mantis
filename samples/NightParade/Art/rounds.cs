@@ -556,7 +556,7 @@ if (args is ["road", ..])
     Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
     {
         string how = (k % 6) switch { 0 => "walk", 1 => "home", 2 => "post", 3 or 4 => "fight", _ => "teach" }; float skill = how == "fight" ? k % 12 < 6 ? .4f : .85f : .8f + .02f * (k % 7);
-        var w = new ProjectGame { Staged = (how == "home" ? "road:walk" : "road:drill") + "@20.5" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.RoadGuide(how, skill, k); int met = 0, over = 0; string moods = ""; var was = MantisProject.Blade.Alone.Away; var m = MantisProject.Blade.Nights.Of(w).Lost; long from = -1, taught = -1; float near = 999;
+        var w = new ProjectGame { Staged = (how == "home" ? "longroads:walk" : "longroads:drill") + "@20.5" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.RoadGuide(how, skill, k); int met = 0, over = 0; string moods = ""; var was = MantisProject.Blade.Alone.Away; var m = MantisProject.Blade.Nights.Of(w).Lost; long from = -1, taught = -1; float near = 999;
         while (w.Tick < 60 * (how == "home" ? 900 : 240) && over < 240)
         {
             w.StepCommand(guide.Press(w)); m = MantisProject.Blade.Nights.Of(w).Lost; if (m.Mood != was) { if (was == MantisProject.Blade.Alone.Away) { met++; from = w.Tick; } was = m.Mood; if (!moods.EndsWith(m.Mood.ToString())) moods += " " + m.Mood; } if (m.Mood == MantisProject.Blade.Alone.Listens && taught < 0) taught = w.Tick - from; if (m.Stands) near = MathF.Min(near, Vector3.Distance(m.Feet, w.Hunter.Feet));
