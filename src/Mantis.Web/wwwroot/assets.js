@@ -10,6 +10,31 @@ async function inflate(bytes, size) {
     return data;
 }
 
+// Pressed textures become GPU blocks in workers, so that the game goes on meanwhile. They start with the first one.
+function openPress() {
+    const workers = [], waiting = new Map();
+    let next = 0, last = 0;
+    return function restore(bytes, format) {
+        if (!workers.length) for (let i = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 2)); i > 0; i--) {
+            const worker = new Worker(new URL('./textures.js', import.meta.url), { type: 'module' });
+            worker.onmessage = ({ data: { id, blocks, error } }) => {
+                const { resolve, reject } = waiting.get(id);
+                waiting.delete(id);
+                if (error) reject(new Error(error)); else resolve(blocks);
+            };
+            worker.onerror = event => {
+                for (const { reject } of waiting.values()) reject(new Error(event.message || 'The worker for textures does not start.'));
+                waiting.clear();
+            };
+            workers.push(worker);
+        }
+        return new Promise((resolve, reject) => {
+            waiting.set(++last, { resolve, reject });
+            workers[next++ % workers.length].postMessage({ id: last, bytes, format }, [bytes.buffer]);
+        });
+    };
+}
+
 async function check(bytes, file) {
     if (!globalThis.crypto?.subtle) return;
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -95,7 +120,7 @@ function openStores(address) {
  */
 export function openAssets(site, count, lent) {
     const status = { files: 0, bytes: 0, textures: { expected: 0, applied: 0, missed: 0 } };
-    const stores = lent && openStores(lent);
+    const stores = lent && openStores(lent), restore = openPress();
 
     // A damaged or missing download gets one more try past the cache.
     async function download(entry, name, { received, signal, priority } = {}) {
@@ -184,7 +209,8 @@ export function openAssets(site, count, lent) {
         let loaded = 0;
         await each(list, paced ? parallelDetails : parallel, async ({ id, entry }) => {
             try {
-                const data = await download(entry, entry.path, { priority: paced ? 'low' : 'auto' });
+                let data = await download(entry, entry.path, { priority: paced ? 'low' : 'auto' });
+                if (entry.pressed) data = await restore(data, entry.format);
                 progress?.(loaded += entry.bytes, total);
                 await (turn = turn.catch(() => {}).then(async () => {
                     if (paced) await nextFrame();
