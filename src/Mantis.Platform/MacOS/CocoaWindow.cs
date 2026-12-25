@@ -27,7 +27,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     [LibraryImport("/usr/lib/libSystem.B.dylib")]
     private static partial int pthread_main_np();
 
-    [LibraryImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+    [LibraryImport(MacLibraries.Graphics)]
     private static partial int CGAssociateMouseAndMouseCursorPosition(byte connected);
 
     public CocoaWindow(string title, int width, int height, bool resizable)

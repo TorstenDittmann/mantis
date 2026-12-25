@@ -56,7 +56,7 @@ public sealed class ResidentScene
 
     internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap,
-        int Layers);
+        int Layers, bool ReceiveSunShadow);
     internal sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
         LodRange? Parent, RangeMetric Metric, bool Blend = false, float[]? Reaches = null);
     internal sealed class Page(Key key)
@@ -221,7 +221,7 @@ public sealed class ResidentScene
         if (!Valid(distanceBox ?? box)) throw new ArgumentException("Expected finite ordered bounds.");
         var blocks = InstanceBlocks.Of(batch);
         var key = new Key(batch.Mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
-            batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates, batch.Layers);
+            batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates, batch.Layers, batch.ReceiveSunShadow);
         var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent, metric, blend, reaches);
         // Validate first. An invalid replacement must leave the old registration intact.
         Settle();
@@ -394,7 +394,7 @@ public sealed class ResidentScene
         var packed = new Batch(key.Mesh, instances)
         {
             Data = data, Passes = key.Passes, ShadowCascades = key.Cascades, Id = key.Id, StaticTransforms = true,
-            ShadowMotion = key.Motion, Layers = key.Layers, Lightmap = charts == null ? null : new(key.Baked!, key.Lightmap!, charts)
+            ShadowMotion = key.Motion, Layers = key.Layers, ReceiveSunShadow = key.ReceiveSunShadow, Lightmap = charts == null ? null : new(key.Baked!, key.Lightmap!, charts)
         };
         return packed with
         {
@@ -499,7 +499,7 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         ReferenceEquals(a.Mesh, b.Mesh) && ReferenceEquals(a.Instances, b.Instances) && a.Passes == b.Passes &&
         ReferenceEquals(a.Data, b.Data) && a.Id == b.Id && a.Layers == b.Layers && a.ShadowCascades == b.ShadowCascades &&
         ReferenceEquals(a.Lightmap, b.Lightmap) && a.StaticTransforms == b.StaticTransforms && a.ShadowMotion == b.ShadowMotion &&
-        a.SoftDistance == b.SoftDistance && a.Bounds == b.Bounds && a.FirstPerson == b.FirstPerson && a.FreeValue == b.FreeValue &&
+        a.SoftDistance == b.SoftDistance && a.Bounds == b.Bounds && a.FirstPerson == b.FirstPerson && a.ReceiveSunShadow == b.ReceiveSunShadow && a.FreeValue == b.FreeValue &&
         a.HeightError == b.HeightError && ReferenceEquals(a.Shown, b.Shown) && ReferenceEquals(a.Clusters, b.Clusters);
 
     /// <summary>What the scene used when RenderGraph.ForScene last found nothing wrong with this page.</summary>

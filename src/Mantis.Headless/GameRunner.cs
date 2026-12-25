@@ -26,6 +26,8 @@ public static class GameRunner
                 return GeometryCommand.Run(options, game, output);
             if (args is ["pick", .. var picking])
                 return PickCommand.Run(picking, game, assets, output);
+            if (args is ["playtest", .. var playing])
+                return PlaytestCommand.Run(playing, game, output);
             if (args is ["bake", .. var baking])
             {
                 _ = new GameSession(game);
@@ -158,7 +160,7 @@ public static class GameRunner
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
-                throw new ArgumentException("Expected check, audit, pick, bake, benchmark --headless, or run [options].");
+                throw new ArgumentException("Expected check, audit, pick, bake, playtest, benchmark --headless, or run [options].");
             return Run(args, game, create, output, Console.Error);
         }
         catch (Exception ex)

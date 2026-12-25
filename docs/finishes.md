@@ -35,11 +35,12 @@ Finish IDs use up to 32 lowercase letters, digits and hyphens. Each finish produ
 | --- | --- | --- | --- |
 | `desktop` | `size`, default 4,096 | BC7 and BC5 | About 335 MB |
 | `web` | At most 1,024 | BC and ASTC | About 42 MB |
+| `phone` | At most 1,024 | ASTC | About 21 MB |
 
-`mantis play`, `capture`, `sequence` and `benchmark` bake the desktop maps when they are missing or stale. `mantis export web` and `export desktop` bake for their target. The first 4K bake of five finishes takes about a minute on four cores. Later builds reuse the files until the recipe, target or engine filter changes. Override the defaults for one target with a `"web"` or `"desktop"` object holding `size` and `formats`. To bake by hand, run:
+`mantis play`, `capture`, `sequence` and `benchmark` bake the desktop maps when they are missing or stale. `mantis export` bakes for its target. The first 4K bake of five finishes takes about a minute on four cores. Later builds reuse the files until the recipe, target or engine filter changes. Override the defaults for one target with a `"web"`, `"desktop"` or `"phone"` object holding `size` and `formats`. To bake by hand, run:
 
 ```sh
-mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
+mantis finishes --project DIR [--target desktop|web|phone] [--size N] [--check]
 ```
 
 `--check` returns 1 when the files are stale and writes nothing. Outputs go to `Assets/Finishes/`, so the game embeds them like other assets. Add `Assets/Finishes/` to the project's `.gitignore`.

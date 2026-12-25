@@ -1,14 +1,14 @@
 #:property PublishAot=false
 // dotnet run samples/Madness/Web/split.cs -- SITE OUT [LIST]   Share the site out over folders that a host takes.
 // dotnet run samples/Madness/Web/split.cs -- OUT URL...        Say where the stores went, in their order.
-// Yeet takes 100 MB at once, and large uploads can bring its server down, so this stays well below that. OUT/game is the
+// Yeet takes 100 MB at once, and uploads that are large or hold many files can bring its server down, so this stays well below that. OUT/game is the
 // site without the files that do not fit, and OUT/store-1, store-2 and so on hold those. Publish the stores first, run
 // the second command with their addresses, then publish OUT/game. LIST is the stores.json of an earlier release: files
 // have the names of their content, so what those stores hold need not go up again.
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-const long Most = 55_000_000;
+const long Most = 50_000_000; const int Files = 256;
 if (args.Length < 2) throw new ArgumentException("Supply a site and an output directory, or the output directory and the addresses of its stores.");
 if (args[1].StartsWith("http", StringComparison.Ordinal))
 {
@@ -49,7 +49,7 @@ long full = Most;
 foreach (var asset in assets.Where(a => !kept.Contains(a.Name)).OrderBy(a => !early.Contains(a.Name)).ThenBy(a => a.Name, StringComparer.Ordinal))
 {
     if (held + asset.Length <= Most) { held += asset.Length; Put(asset.FullName, "game", "assets/" + asset.Name); continue; }
-    if (full + asset.Length > Most) { lent.Add([]); full = 0; }
+    if (full + asset.Length > Most || lent[^1].Count >= Files) { lent.Add([]); full = 0; }
     full += asset.Length;
     lent[^1].Add(asset.Name);
     Put(asset.FullName, $"store-{lent.Count}", asset.Name);

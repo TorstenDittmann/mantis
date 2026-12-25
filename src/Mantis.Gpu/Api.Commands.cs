@@ -13,13 +13,15 @@ public static unsafe partial class Api
     // A slot pushed with fewer bytes than its block still binds this many, zero-filled.
     private const int UniformFloor = 256;
 
+    private static readonly bool MetalPacing = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
+
     public static nint AcquireGPUCommandBuffer(nint device)
     {
         var owner = Get<Device>(device);
         // Metal may return no drawable for a covered window. In that case acquisition
         // provides no back pressure, yet every frame still submits its world passes.
         // Wait only for the oldest of three submissions, leaving the others in flight.
-        if (OperatingSystem.IsMacOS() && owner.WindowSubmissions.Count >= 3)
+        if (MetalPacing && owner.WindowSubmissions.Count >= 3)
         {
             ulong oldest = owner.WindowSubmissions.Dequeue();
             N.Wgpu.DevicePoll(owner.Handle, 1, &oldest);
@@ -81,7 +83,7 @@ public static unsafe partial class Api
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
             {
-                if (OperatingSystem.IsMacOS() && commands.WindowFrame)
+                if (MetalPacing && commands.WindowFrame)
                     device.WindowSubmissions.Enqueue(N.Wgpu.QueueSubmitForIndex(device.Queue, 1, &finished));
                 else W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);

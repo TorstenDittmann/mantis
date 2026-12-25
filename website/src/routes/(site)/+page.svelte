@@ -7,7 +7,7 @@
   // Footage under the headline. Each entry is a clip, its poster and the sample it shows.
   const reel = [
     ["tornado", "tornado", "touchdown"],
-    ["duel", "ob-duel", "oathbreaker"],
+    ["castle", "ob-castle", "oathbreaker"],
     ["race", "spanbreaker", "spanbreaker"],
     ["Pelagic", "pelagic", "pelagic"],
     ["year", "year-autumn", "ridgeway"],
@@ -31,6 +31,9 @@
     "wilderness",
   ].map((id) => G[id]);
 
+  // The two films play in full, the others for nine seconds.
+  const lengths: Record<string, number> = { tornado: 28300, castle: 15000 };
+
   let shown = $state(0);
   let chosen = $state(false);
   const now = $derived(reel[shown]);
@@ -38,10 +41,9 @@
   $effect(() => {
     if (chosen || matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
-    // Touchdown plays in full, the others for nine seconds.
     const timer = setTimeout(
       () => (shown = (shown + 1) % reel.length),
-      shown === 0 ? 28300 : 9000,
+      lengths[now.clip] ?? 9000,
     );
     return () => clearTimeout(timer);
   });

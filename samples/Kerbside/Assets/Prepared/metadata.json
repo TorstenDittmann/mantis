@@ -1,0 +1,73 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "ba63e8721acda38039c9e3162ae2b0775aa2d00f3618e2cc872f0b3e3c08e459",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions for Kerbside and The Metropolis, MIT",
+  "dependencies": {
+    "cars.glsl": {
+      "sha256": "a35591cd5ae9cfb6de1c1408cc7ceb99657b2c2844670b12e6f0bad94e4fdb87",
+      "bytes": 3050,
+      "license": null
+    },
+    "city.glsl": {
+      "sha256": "8501baac9b2b0ee29a2a63f2cdd48c475525ef8a3f20ed9fb643e59c95b109d7",
+      "bytes": 2014,
+      "license": null
+    },
+    "glass.glsl": {
+      "sha256": "43b994e8a0dbcd3421037c766a0418fe11fafdc3939580476c8eb0d6d5590be1",
+      "bytes": 3720,
+      "license": null
+    },
+    "ground.glsl": {
+      "sha256": "c25f3e54cd44001ef0df0de94d2f614869a8d6402d860ff2c6e83b1f34f7b06c",
+      "bytes": 2655,
+      "license": null
+    },
+    "people-move.glsl": {
+      "sha256": "d4c347d0df64f46211f3d096983ff1ead65631a9c2576ea553ab2ad6f7abda0d",
+      "bytes": 2973,
+      "license": null
+    },
+    "people.glsl": {
+      "sha256": "ee48613e3e1a3499fe8677e18b66b2526055653ba591910e15237c088319bccd",
+      "bytes": 873,
+      "license": null
+    },
+    "plain.glsl": {
+      "sha256": "8db66bf40922b2965c4d3d12a554b7e8cfcd3cda5a1f67be6c08b85bc47de24f",
+      "bytes": 810,
+      "license": null
+    },
+    "signs.glsl": {
+      "sha256": "f5af9d5945f73f4b855fd7e5ce97a1b430dce66c1617e2530740da09fe03f3cd",
+      "bytes": 1618,
+      "license": null
+    },
+    "stone.glsl": {
+      "sha256": "380f9fe4a6e98d98f3faa141529cf1d51d3bd9045c2eb9d237f91764e6f7e97d",
+      "bytes": 1803,
+      "license": null
+    },
+    "wall.glsl": {
+      "sha256": "533588473e6141e085a731878c93c885c9b056bee139b1b7d1f544b3b3ef7ae3",
+      "bytes": 2021,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/19ae35aa5f87f3d28dd40b2156411a201759c313313599e3cc8294dd84c34b03.surface": "a62d6e5b053402e92f533c734c40610e2d711da491efff98f858279a4a4fbaab",
+    "Prepared/3470b43246a91a894d7a7bb3790f2d5439fd9b652ccf0dd204cfe47c5e3fa957.surface": "57876734e353920e5dafedbd2eef9b81bbd90f566cf74998df04c09d597f448d",
+    "Prepared/3ffbf27885417d7782369b01a94b103d807aae8c9d60dacc979e75ca1180f0ea.surface": "006b4f1648f07511455ffcab4df9b34db3af322953be40cc8ebd44bee90c37c0",
+    "Prepared/613a07e3242a4f27b04777e2da846af8a542f048db67bea88a12c91e0019cd93.surface": "69e64199d120784c804f38d7748d22b67f7905a7c836b10585232721b2c4b40e",
+    "Prepared/71a9a7bf8fdf26c8e002c7c0ae7843e3815c1f543dda5573af27b1a92a2e6f6e.surface": "0143cee445286dca0a913d065aa2d678878d6f57a473a969000110c5240a2910",
+    "Prepared/b6ac53258c0c9c0fe01fd48e7f70b296cf738711055da1926964fd76d3c819f3.surface": "9d9fa35371fe70c9244ec1af757951037f5eee27c0baee64e6e7435d8d2ef185",
+    "Prepared/c4a65d92c433f884c2bf0f9fb1ccaa307234561512e11c6e3c27460d44a4d2a5.surface": "c81bbfbb3f06cb798e2490f2e139c0ac7a56ec6cb0e67f5f2a6810f8766fb63d",
+    "Prepared/e145ceeb10a933ce0b1a0f4d7cee70b38d8e5fde72dffa19c03322a4f67a6ede.surface": "1248d6f3f0c57321953fa8548600174a1acd638aaf11ea8970239ec2b3ddaa26",
+    "Prepared/e8afdb441e006d8793037deee024d7484bfa7311e415f9afbd71815b273f6a86.surface": "dca13e3f17062c7ff8ed3657fab98e667285976101b277bfbdda7647fe5dcbd6",
+    "manifest.json": "be313136ee64ed16c404a36fe664b3007f9926a60d26caac230008ec80ebd4cc"
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}

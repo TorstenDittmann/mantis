@@ -2,15 +2,17 @@ using System.Runtime.InteropServices;
 
 namespace Mantis.Platform;
 
-public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer }
+public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer, AndroidWindow }
 
-/// <summary>Native handles for a GPU surface: X11 Display and Window, Win32 HINSTANCE and HWND, or a CAMetalLayer.</summary>
+/// <summary>
+/// Native handles for a GPU surface: X11 Display and Window, Win32 HINSTANCE and HWND, a CAMetalLayer or an ANativeWindow.
+/// </summary>
 public readonly record struct NativeSurface(SurfaceKind Kind, nint Display, nint Handle);
 
 /// <summary>
 /// A top-level window with a high-density drawable. Create, poll and dispose it on one thread; on macOS
 /// that must be the main thread. Linux uses X11 (XWayland on Wayland desktops) or native Wayland, Windows uses
-/// Win32 and macOS uses Cocoa with a CAMetalLayer.
+/// Win32 and macOS uses Cocoa with a CAMetalLayer. On Android and iOS it is the whole screen of the app, see <see cref="Phone"/>.
 /// </summary>
 public sealed class Window : IDisposable
 {
@@ -45,7 +47,8 @@ public sealed class Window : IDisposable
             throw new ArgumentException("A display mode needs exclusive fullscreen.", nameof(options));
         WindowBackend backend;
         bool resizable = options.Resizable;
-        if (OperatingSystem.IsWindows()) backend = new Windows.Win32Window(title, width, height, resizable);
+        if (Phone.Enabled) backend = new PhoneWindow();
+        else if (OperatingSystem.IsWindows()) backend = new Windows.Win32Window(title, width, height, resizable);
         else if (OperatingSystem.IsMacOS()) backend = new MacOS.CocoaWindow(title, width, height, resizable);
         else backend = LinuxDriver() == "wayland"
             ? new Linux.WaylandWindow(title, width, height, resizable)
@@ -55,7 +58,7 @@ public sealed class Window : IDisposable
         {
             Windows.Add(window);
             // Like SDL, turn SIGINT and SIGTERM into a quit event while a window is open.
-            if (!OperatingSystem.IsWindows() && _signals == null)
+            if (!OperatingSystem.IsWindows() && !Phone.Enabled && _signals == null)
                 _signals = [PosixSignalRegistration.Create(PosixSignal.SIGINT, Interrupt),
                     PosixSignalRegistration.Create(PosixSignal.SIGTERM, Interrupt)];
         }
@@ -119,7 +122,7 @@ public sealed class Window : IDisposable
     public bool Disposed { get; private set; }
     public bool Resizable { get; private init; }
 
-    /// <summary>The window system in use: win32, cocoa, x11 or wayland.</summary>
+    /// <summary>The window system in use: win32, cocoa, x11, wayland, android or ios.</summary>
     public string Driver => Backend.Driver;
 
     public string Title

@@ -34,6 +34,12 @@ Shot[] shots =
     down with { Name = "hdr-again", Tick = 21, Hdr = true },
     down with { Name = "screen-first", Tick = 21, Hdr = true, Screen = true, Temporal = true },
     down with { Name = "screen", Tick = 21, Hdr = true, Screen = true, Temporal = true },
+    // The mirror of the floor instead of the probe.
+    toward with { Name = "mirror", Tick = 20, Mirror = true },
+    down with { Name = "mirror-away", Tick = 21, Mirror = true },
+    down with { Name = "mirror-hdr", Tick = 21, Mirror = true, Hdr = true },
+    // The jitter of TAA is all that moves here.
+    .. Enumerable.Range(0, 24).Select(t => down with { Name = $"mirror-still{t}", Tick = 21, Mirror = true, Hdr = true, Screen = true, Temporal = true }),
 ];
 var study = new JsonObject { ["Width"] = Width, ["Height"] = Height, ["Shots"] = new JsonArray([.. shots.Select(s => s.Json())]) };
 
@@ -95,7 +101,8 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
     // The pair is reflected where the mirrored world has it, also when nobody sees the pair itself.
     Check.That(!Red(images["away-off"]).Contains(true) && !Green(images["away-off"]).Contains(true), (name, "the pair is out of the picture"));
     var overlaps = new List<double>();
-    foreach (var (live, truth, least) in new[] { ("play20", "truth", .7), ("away", "away-truth", .5), ("hdr", "away-truth", .5), ("screen", "away-truth", .5) })
+    foreach (var (live, truth, least) in new[] { ("mirror", "truth", .75), ("mirror-away", "away-truth", .75), ("mirror-hdr", "away-truth", .75), ("mirror-still23", "away-truth", .75),
+        ("play20", "truth", .7), ("away", "away-truth", .5), ("hdr", "away-truth", .5), ("screen", "away-truth", .5) })
         foreach (var mask in new Func<Rgb, bool[]>[] { Red, Green })
         {
             var (shown, wanted) = (mask(images[live]), mask(images[truth]));
@@ -105,6 +112,11 @@ Dictionary<string, Rgb> Verify(Frame[] frames, string name, string? output)
             Check.That(Math.Abs(x - wantedX) <= 6 && Math.Abs(y - wantedY) <= 8, (name, live, x, y, wantedX, wantedY));
             overlaps.Add(overlap);
         }
+
+    // Each mirror draws one picture, and nothing in it moves while the world stands.
+    Check.That(S("mirror", "faces") == 2 && S("mirror", "age") == 0, (name, status["mirror"]!.ToJsonString()));
+    var still = Enumerable.Range(17, 6).SelectMany(t => Differences(images[$"mirror-still{t}"], images[$"mirror-still{t + 1}"])).ToArray();
+    Check.That(Quantile(still, .999) <= 6, (name, "still", Quantile(still, .999), still.Max()));
 
     // A seek draws the frame that playing drew, and the next frame does not change it.
     var seek = Differences(images["away"], images["away-seek"]).ToArray();
@@ -153,14 +165,15 @@ static double Quantile(IEnumerable<double> values, double q)
 static IEnumerable<double> Differences(Rgb a, Rgb b) => a.Pixels.Zip(b.Pixels, (x, y) => (double)Math.Abs(x - y));
 
 record Shot(string Name, double[] Eye, double[] Target, double Tick = 0, bool Live = true, int Budget = 6, bool Truth = false,
-    bool Car = true, bool Walker = true, bool Post = true, bool Hdr = false, bool Seek = false, bool Screen = false, bool Temporal = false)
+    bool Car = true, bool Walker = true, bool Post = true, bool Hdr = false, bool Seek = false, bool Screen = false, bool Temporal = false,
+    bool Mirror = false)
 {
     public JsonNode Json() => new JsonObject
     {
         ["Name"] = Name, ["Eye"] = new JsonArray([.. Eye.Select(v => JsonValue.Create(v))]),
         ["Target"] = new JsonArray([.. Target.Select(v => JsonValue.Create(v))]), ["Tick"] = Tick, ["Live"] = Live, ["Budget"] = Budget,
         ["Truth"] = Truth, ["Car"] = Car, ["Walker"] = Walker, ["Post"] = Post, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Screen"] = Screen,
-        ["Temporal"] = Temporal
+        ["Temporal"] = Temporal, ["Mirror"] = Mirror
     };
 }
 
