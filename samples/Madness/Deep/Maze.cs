@@ -21,7 +21,7 @@ internal sealed class Maze : Place
     public static Vector3[] Long => [Crossing, Far, Turn, Behind];
     public static Vector3[] Short => [Crossing, Rotten, Behind];
 
-    private readonly Loose _slabs = new(); private readonly List<(Vector3 At, Vector3 Out, int Number)> _signs = []; private readonly List<Vector3> _left = []; private int _stood; private Vector3? _laid; private int _count;
+    private readonly Loose _slabs = new(); private readonly List<(Vector3 At, Vector3 Out, int Number)> _signs = []; private readonly List<Vector3> _left = []; private int _stood; private bool _taken; private Vector3? _laid; private int _count;
 
     public Maze(Halls halls, Room from, Room to)
     {
@@ -54,9 +54,12 @@ internal sealed class Maze : Place
     /// <summary>Whether it went only behind the player, who ran.</summary>
     public bool Crossed { get; private set; }
     public int Left => _left.Count;
-    public override void Lay(World world, Level level) { (_stood, Broken, Crossed, _laid, _count) = (0, false, false, null, 0); _left.Clear(); foreach (var p in _slabs.Pieces) (p.Falls, p.Hit) = (false, false); _slabs.Lay(world, level); }
+    public override void Lay(World world, Level level) { (_stood, Broken, Crossed, _laid, _count, _taken) = (0, false, false, null, 0, false); _left.Clear(); foreach (var p in _slabs.Pieces) (p.Falls, p.Hit) = (false, false); _slabs.Lay(world, level); }
     /// <summary>Handles for the paper, one in each room.</summary>
-    public void Offer(World world) { for (int i = 0; i < Rooms.Length; i++) { var at = Rooms[i] + new Vector3(.35f, .03f, .30f); world.Level.Add(new($"scrap-{i}", at, "Leave a scrap of paper", w => { _left.Add(at); w.Say("page", at, Vector3.UnitY, .6f, "hero"); }) { Hold = .35f, Reach = 2.7f, Grip = "take", When = _ => _laid == null }); } }
+    public void Offer(World world) { for (int i = 0; i < Rooms.Length; i++) { var at = Rooms[i] + new Vector3(.35f, .03f, .30f); world.Level.Add(new($"scrap-{i}", at, "Leave a scrap of paper", w => { _left.Add(at); w.Say("page", at, Vector3.UnitY, .6f, "hero"); }) { Hold = .35f, Reach = 2.7f, Grip = "take", When = _ => _laid == null }); }
+        // In the round that leads nowhere somebody has set out what he found in the camp, and counted that too.
+        world.Level.Add(new("rounds", Round + new Vector3(0, .05f, 0), "Take the cartridges", w => { _taken = true; w.Arms.Give(Weapon.Revolver, 10); w.Say("take", Round, Vector3.UnitY, .7f, "hero"); w.Know("walls.rounds"); }) { Hold = .4f, Reach = 2.7f, Grip = "take" });
+    }
     /// <summary>Somebody has picked them up and laid them here, as many as there were. Two if there were none, one for each of the men.</summary>
     public void Count(Vector3 at) { if (_laid != null) return; _count = Left == 0 ? 2 : Math.Min(5, Left); _laid = at; _left.Clear(); }
 
@@ -73,10 +76,11 @@ internal sealed class Maze : Place
 
     // ---- How it looks
 
-    private Mesh? _slab, _sign, _dot, _scrap;
+    private Mesh? _round, _slab, _sign, _dot, _scrap;
     public override IEnumerable<float> Load(World world)
     {
         var stone = DeepFinish.Stone(new(.1f, .2f, .5f, 0), .3f); _slab = Matter.Dress(Solid.RoundedBox(new(.84f, .42f, 1.26f), .05f, 2).Mesh, stone, 3); yield return .3f; _sign = Matter.Dress(Keepsakes.Turned(null, [new(.44f, 0), new(.44f, .045f), new(.41f, .062f), new(.0001f, .062f)], 5), stone, 5); yield return .6f; _dot = Matter.Dress(Solid.Sphere(.068f, 18, 12).Mesh, stone, 7); yield return .8f;
+        var brass = Keepsakes.Turned(null, [new(.0066f, 0), new(.0069f, .0012f), new(.0060f, .0022f), new(.0060f, .0205f), new(.0056f, .0212f), new(.0055f, .0290f), new(.0036f, .0345f), new(.0001f, .0362f)], 16); _round = new(brass.Vertices, brass.Indices) { Material = new PbrMaterial(new(.80f, .52f, .19f, 1), .3f, .38f) }; yield return .9f;
         // A piece torn out of the notebook: no edge of it is straight, and it does not lie flat.
         var v = new List<Vertex>(); var ids = new List<uint>(); const int n = 10; for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { float a = i / (float)n - .5f, b = j / (float)n - .5f, rag = 1 + .16f * Sin(a * 17 + b * 5) * (Abs(b) * 2) + .12f * Sin(b * 23 + 1) * (Abs(a) * 2); v.Add(new(new(a * .15f * rag, .004f + .016f * a * a * 4 + .010f * Sin(b * 7 + a * 3), b * .11f * rag), Vector3.Normalize(new(-a * .5f, 1, -.4f * Cos(b * 7 + a * 3))), Vector4.One, new(a, b))); if (i < n && j < n) { uint o = (uint)(j * (n + 1) + i); ids.AddRange([o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2]); } }
         _scrap = new([.. v], [.. ids]) { Material = new PbrMaterial(new(.50f, .46f, .36f, 1), 0, .9f) }; yield return 1;
@@ -92,6 +96,7 @@ internal sealed class Maze : Place
             for (int k = 0; k < number; k++) { var (x, y) = Spot(k, number); dots.Add(new(Matrix4x4.CreateTranslation(at + side * x + new Vector3(0, y, 0) + out_ * .066f), new Vector4(.035f, .037f, .04f, 1))); }
         }
         scene.Batches.Add(new(_sign!, [.. plates]) { Id = "maze-signs" }); scene.Batches.Add(new(_dot!, [.. dots]) { Id = "maze-dots" });
+        if (!_taken) { var rounds = new List<Instance>(); for (int g = 0; g < 2; g++) for (int k = 0; k < 5; k++) { var (x, y) = Spot(k, 5); rounds.Add(new(Matrix4x4.CreateTranslation(Round + new Vector3((g - .5f) * .34f + x * .55f, .004f, -y * .55f)), Vector4.One)); } scene.Batches.Add(new(_round!, [.. rounds]) { Id = "maze-rounds" }); }
         var paper = _left.Select((p, i) => new Instance(Matrix4x4.CreateRotationY(i * 2.1f) * Matrix4x4.CreateTranslation(p), Vector4.One)).ToList(); if (_laid is { } here) for (int k = 0; k < _count; k++) { var (x, y) = Spot(k, _count); paper.Add(new(Matrix4x4.CreateRotationY(_count == 1 ? 0 : -k * Tau / _count) * Matrix4x4.CreateTranslation(here + new Vector3(x * 2f, .006f, -y * 2f)), Vector4.One)); }
         if (paper.Count > 0) scene.Batches.Add(new(_scrap!, [.. paper]) { Id = "maze-paper" });
     }
