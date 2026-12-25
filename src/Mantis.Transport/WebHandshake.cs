@@ -14,7 +14,8 @@ internal static class WebHandshake
 
     internal enum Result { Accepted, Malformed, ForbiddenOrigin }
 
-    internal static async Task<Result> AcceptAsync(Stream stream, IReadOnlySet<string> origins, CancellationToken token)
+    /// <summary>Answers one upgrade request. <paramref name="refused"/> runs before the peer hears of a refusal.</summary>
+    internal static async Task<Result> AcceptAsync(Stream stream, IReadOnlySet<string> origins, Action<Result> refused, CancellationToken token)
     {
         var buffer = new byte[MaxRequest];
         int count = 0, end;
@@ -23,6 +24,7 @@ internal static class WebHandshake
             int read = count == buffer.Length ? 0 : await stream.ReadAsync(buffer.AsMemory(count), token).ConfigureAwait(false);
             if (read == 0)
             {
+                refused(Result.Malformed);
                 if (count == buffer.Length)
                 {
                     await RefuseAsync(stream, "431 Request Header Fields Too Large", token).ConfigureAwait(false);
@@ -43,6 +45,7 @@ internal static class WebHandshake
             !Lists(headers, "sec-websocket-version", "13") || !Lists(headers, "sec-websocket-protocol", Protocol) ||
             !headers.TryGetValue("sec-websocket-key", out var key) || !IsNonce(key))
         {
+            refused(Result.Malformed);
             await RefuseAsync(stream, "400 Bad Request", token).ConfigureAwait(false);
             return Result.Malformed;
         }
@@ -50,6 +53,7 @@ internal static class WebHandshake
         // This keeps other sites from using a player's browser. The ticket is what admits a player.
         if (headers.TryGetValue("origin", out var origin) && !origins.Contains(origin))
         {
+            refused(Result.ForbiddenOrigin);
             await RefuseAsync(stream, "403 Forbidden", token).ConfigureAwait(false);
             return Result.ForbiddenOrigin;
         }

@@ -389,6 +389,18 @@ public sealed class WebRoomTests
         Assert.Equal(0, table.Room.Stats.Connected);
     }
 
+    // A visitor who has read the refusal must find it in the statistics, however fast he looks.
+    [Fact]
+    public async Task RefusalsAreCountedBeforeTheyAreAnswered()
+    {
+        await using var table = new Table(run: false);
+        for (int i = 1; i <= 60; i++)
+        {
+            Assert.StartsWith("HTTP/1.1 400 ", await Request(table, "GET / HTTP/1.0\r\n\r\n"));
+            Assert.Equal(i, table.Room.Stats.ProtocolRejected);
+        }
+    }
+
     private static async Task<string> Request(Table table, string text)
     {
         using var tcp = new TcpClient();
