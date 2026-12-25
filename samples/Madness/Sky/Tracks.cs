@@ -19,7 +19,8 @@ internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float D
 /// </summary>
 internal sealed class Tracks
 {
-    public const int Size = 4096, Square = 128, Side = Size / Square; public const float Texel = .00625f, Span = Size * Texel, Patch = Square * Texel;
+    // On a page the pictures are half as fine, which saves 50 MB of its memory.
+    public const int Side = 32; public static readonly int Size = MantisProject.Work.Light ? 2048 : 4096, Square = Size / Side; public const float Patch = .8f, Span = Side * Patch; public static readonly float Texel = Span / Size;
     private Atlas Picture => field ??= new(Size, Size, new byte[Size * Size * 4]);
     private readonly Dictionary<(int, int), Plot> _plots = [];
     private readonly (int X, int Z)[] _shown = new (int, int)[Side * Side]; private readonly bool[] _marked = new bool[Side * Side];
