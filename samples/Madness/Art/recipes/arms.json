@@ -139,6 +139,18 @@
         "CORD"
       ]
     },
+    "arms_rag": {
+      "source": "arms/flask.glsl",
+      "defines": [
+        "RAG"
+      ]
+    },
+    "arms_label": {
+      "source": "arms/flask.glsl",
+      "defines": [
+        "LABEL"
+      ]
+    },
     "arms_mark": {
       "source": "arms/mark.glsl"
     }
