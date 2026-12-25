@@ -46,13 +46,13 @@ internal sealed class Land
         return h - 1;
     }
 
-    private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.6f, .63f, .68f), new(.1f, .1f, .11f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
+    private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.6f, .63f, .68f), new(.062f, .060f, .064f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
 
     /// <summary>The colour of a season at a point. The regions flow into each other where they meet.</summary>
     private static Vector3 Of(Vector3[] colors, Vector3 p)
     {
         float wave = (SeededNoise.Value(new Vector2(p.X / 40, p.Z / 40), 33) - .5f) * 80;
-        float east = Math.Clamp((p.X - Isle.Middle.X + wave) / 120 + .5f, 0, 1), north = Math.Clamp((Isle.Middle.Z - p.Z + wave) / 120 + .5f, 0, 1), dark = Math.Clamp((320 - Far(p, Isle.Middle) + wave * .4f) / 60, 0, 1);
+        float east = Math.Clamp((p.X - Isle.Middle.X + wave) / 120 + .5f, 0, 1), north = Math.Clamp((Isle.Middle.Z - p.Z + wave) / 120 + .5f, 0, 1), dark = Math.Clamp((430 - Far(p, Isle.Middle) + wave * .9f) / 110, 0, 1);
         return Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(colors[2], colors[1], east), Vector3.Lerp(colors[3], colors[0], east), north), colors[4], dark);
     }
 
@@ -79,7 +79,6 @@ internal sealed class Land
         else _near.Stream(at, Close, whole ? int.MaxValue : 1);
         _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
         _farShape.AppendVisible(scene, 1280, 720);
-       
         // Leaves move with the wind, and their motion is written where their depth is, so that nothing is drawn twice for it.
         scene.Wind ??= WindField.Steady(new(3, 1.5f), .7f, canvas.Time);
         scene.Details ??= _details; scene.LodPixelError = 1.5f;

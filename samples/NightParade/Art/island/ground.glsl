@@ -7,11 +7,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()), far = smoothstep(6., 45., away); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
     // The path is trodden earth with what the wind has blown on it.
-    float crumbs = texture(shingle, p.zx / .9).a; vec4 e = vec4(mix(vec3(.050, .034, .022), vec3(.095, .068, .045), fine) * (.75 + .5 * crumbs), .30 + .25 * crumbs); e = mix(e, vec4(a.rgb * .8, a.a), smoothstep(.55, .85, a.a + .5 * (wide - .5)) * .8);
+    float crumbs = .5 * (texture(shingle, p.zx / 1.3).a + texture(shingle, turned(p.xz) / 3.1).a); vec4 e = vec4(mix(vec3(.150, .108, .074), vec3(.235, .176, .122), .5 * fine + .5 * wide) * (.70 + .5 * crumbs), .30 + .25 * crumbs); e = mix(e, vec4(a.rgb * .8, a.a), smoothstep(.55, .85, a.a + .5 * (wide - .5)) * .8);
     vec4 rise = (vec4(a.a, b.a * .9 + .1, e.a, d.a) * .6 + share) * step(.004, share); float top = max(max(rise.x, rise.y), max(rise.z, rise.w)); vec4 blend = max(rise - top + mix(.16, .5, far), 0.); blend /= blend.x + blend.y + blend.z + blend.w;
     a.rgb *= mix(vec3(.62, .60, .60), vec3(1.15, 1.05, .95), wide); b.rgb *= mix(vec3(.45, .52, .42), vec3(.82, .76, .55), fine);
     s.baseColor = a.rgb * blend.x + b.rgb * blend.y + e.rgb * blend.z + d.rgb * blend.w;
-    float high = dot(blend, vec4(a.a, b.a, e.a, d.a));
+    float high = dot(blend, vec4(a.a, b.a, .55 + e.a, d.a));
     // The slope of the heights bends the light. A few steps beside the place are smoother than the difference between two pixels.
     if (far < .99) {
         const float q = .0045; vec2 x = vec2(q, 0.), z = vec2(0., q);
