@@ -38,6 +38,8 @@ public sealed partial class ProjectGame : MenuGame
     internal Foe? Rival { get; private set; }
     internal Dog Dog = null!;
     internal Trail Trail = null!;
+    /// <summary>Whom one meets between the signs.</summary>
+    internal Asides Asides = null!;
     internal Nature Nature = null!;
     internal Chapter Chapter;
     internal Verdict Verdict;
@@ -118,7 +120,7 @@ public sealed partial class ProjectGame : MenuGame
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
@@ -450,6 +452,7 @@ public sealed partial class ProjectGame : MenuGame
 
     private void Story()
     {
+        Asides.Tick(); Offer = Rival == null ? Reach() : null;
         switch (Chapter)
         {
             case Chapter.Clearing:
