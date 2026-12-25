@@ -85,7 +85,7 @@ internal sealed class Lies(ProjectGame game, Trail trail)
         // Where the trails part, the moon lies on the first of the double prints.
         foreach (float t in (float[])[.16f, .42f])
         {
-            var on = Ground.On(Mix(Valley.Way[8], Valley.DeadEnd, t)); float near = Grain.Smooth(34, 22, Vector3.Distance(on, canvas.Eye)); if (near > 0 && game.Chapter is Chapter.Trail or Chapter.Ambush) canvas.Lights.Add(LocalLight.Spot(on + new Vector3(3.5f, 7, 3), new Vector3(.50f, .68f, 1) * (17 * near), 13, Vector3.Normalize(new(-3.5f, -7, -3)), .20f, .40f));
+            var on = Ground.On(Mix(Valley.Way[8], Valley.DeadEnd, t)); float near = Grain.Smooth(34, 22, Vector3.Distance(on, canvas.Eye)); if (near > 0 && game.Chapter is (Chapter.Trail or Chapter.Ambush)) canvas.Lights.Add(LocalLight.Spot(on + new Vector3(3.2f, 9.5f, -7.5f), new Vector3(.50f, .68f, 1) * (1.05f * near), 20, Vector3.Normalize(new(-3.2f, -9.5f, 7.5f)), .07f, .19f) with { Falloff = 0, Scatter = .5f });
         }
         if (_at != default && _stone >= Lifts || _paid) if (canvas.Sees(_at, 1, 60))
         {
