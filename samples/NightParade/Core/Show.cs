@@ -1,0 +1,34 @@
+using System.Globalization;
+using System.Numerics;
+
+namespace MantisProject;
+
+/// <summary>
+/// The studio, for pictures of one thing or one place. NIGHT_STAGE chooses it, and a shipped game never sets it:
+/// "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north,
+/// "hunt:ID:STEP" begins a step, "walker:let", "walker:bow" and "walker:chased" go down the mill road with somebody behind, "back" is the road from the pond at night, "read:LEAF" opens the scroll, and "show:NAME" or "show:NAME@11" puts one thing on a turntable. NIGHT_EYE="x,y,z:x,y,z:degrees" moves the camera.
+/// </summary>
+internal static class Show
+{
+    public static readonly string? Stage = Environment.GetEnvironmentVariable("NIGHT_STAGE");
+    private static readonly Dictionary<string, Action<Canvas>> Things = [];
+
+    /// <summary>Put a thing on the turntable at the point (0, 0, 0). It is asked to draw itself in every picture.</summary>
+    public static void Add(string name, Action<Canvas> draw) => Things[name] = draw;
+    public static Action<Canvas>? Thing => Stage?.StartsWith("show:") == true ? Things.GetValueOrDefault(Stage[5..].Split('@')[0]) ?? throw new ArgumentException($"There is no show {Stage[5..]}. Known: {string.Join(", ", Things.Keys)}") : null;
+
+    public static float Number(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+    private static Vector3 Point(string s) { var p = s.Split(','); return new(Number(p[0]), Number(p[1]), Number(p[2])); }
+    public static (Vector3 Eye, Vector3 Target, float Degrees)? Eye { get; } = Environment.GetEnvironmentVariable("NIGHT_EYE")?.Split(':') is { Length: 3 } e ? (Point(e[0]), Point(e[1]), Number(e[2])) : null;
+
+    static Show()
+    {
+        // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
+        Folk.Likeness.Shows();
+        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Yokai.LongNeckShow.Add();
+        Homes.Matter.Shown();
+        DogShape.Shows();
+        Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
+        Great.ApeShow.Show();
+    }
+}
