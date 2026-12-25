@@ -24,6 +24,8 @@ public static unsafe partial class Wgpu
         string file = OperatingSystem.IsWindows() ? "wgpu_native.dll"
             : OperatingSystem.IsMacOS() ? "libwgpu_native.dylib" : "libwgpu_native.so";
         string root = AppContext.BaseDirectory;
+        // wgpu looks for this one by its name alone, which misses the game's folder when dotnet.exe runs it.
+        if (OperatingSystem.IsWindows()) NativeLibrary.TryLoad(Path.Combine(root, "dxcompiler.dll"), out _);
         foreach (var candidate in new[]
                  {
                      Path.Combine(root, "runtimes", $"{os}-{arch}", "native", file),

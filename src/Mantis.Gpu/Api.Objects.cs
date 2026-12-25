@@ -9,6 +9,8 @@ public static unsafe partial class Api
     private sealed class Device
     {
         public nint Instance, Adapter, Handle, Queue;
+        // Render passes that ended, ready for the next ones.
+        public readonly Stack<RenderPass> IdlePasses = [];
         public readonly Queue<ulong> WindowSubmissions = new();
         public string Backend = "unknown", Name = "unknown", Description = "";
         public uint UniformAlignment = 256;
@@ -264,6 +266,22 @@ public static unsafe partial class Api
         public uint BaseIndex, BaseInstance;
         // The bind groups in place, with their dynamic offsets. A stage has at most four uniform slots.
         public readonly (nint Group, uint A, uint B, uint C, uint D)[] BoundGroups = new (nint, uint, uint, uint, uint)[4];
+
+        // As new, for the next pass to use. A frame has dozens, and each would leave its arrays to the collector.
+        public void Reset()
+        {
+            (Commands, Handle, Pipeline, Variant) = (null!, 0, null, null);
+            Array.Clear(FragmentTextures);
+            Array.Clear(VertexTextures);
+            Array.Clear(BoundVertexBuffers);
+            Array.Clear(VertexBuffers);
+            Array.Clear(BoundGroups);
+            (BoundIndexBuffer, IndexBuffer) = (default, default);
+            (TexturesDirty, BuffersDirty, BuffersDirect) = (true, true, false);
+            (VertexVersion, FragmentVersion) = (-1, -1);
+            (SampleCount, Layout, BuffersStart) = (0, default, default);
+            (BaseVertex, BaseIndex, BaseInstance) = (0, 0, 0);
+        }
     }
 
     private sealed class CopyPass

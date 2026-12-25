@@ -16,6 +16,8 @@
        adds them, the runtime notices and the universal macOS launcher, as for a game-owned host. -->
   <PropertyGroup>
     <MantisNativeDir>$(MSBuildThisFileDirectory)../../../Native</MantisNativeDir>
+    <!-- The game sets this in its own project file, which a reference does not hand over. -->
+    <MantisDirectXCompiler Condition="'$(MantisDirectXCompiler)' == '' and $([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Game.csproj').Contains('&lt;MantisDirectXCompiler&gt;true&lt;/MantisDirectXCompiler&gt;'))">true</MantisDirectXCompiler>
   </PropertyGroup>
   <Import Project="$(MantisRoot)/src/Mantis.Gpu/Mantis.Gpu.targets" />
 </Project>
