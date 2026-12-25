@@ -30,7 +30,7 @@ public sealed partial class ProjectGame
     internal Place? Arrived { get; private set; }
     internal long ArrivedAt { get; private set; }
     /// <summary>Whether something kneels and waits for its ending.</summary>
-    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Pass.Winter.Asks(this);
+    internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Sites.All.Asks(this);
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
     private int _stage;
@@ -82,16 +82,15 @@ public sealed partial class ProjectGame
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Homes.Outlying.Step(this);
-        Mountain.Gate.Step(this);
-        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
+        Sites.All.Tick(this);
+        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
         Tale.Remains.Tick(this);
         Tale.Count.Tick(this);
         Tale.Tablet.Tick(this);
-        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this); Pass.Winter.Tick(this);
+        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Roadside.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this);
         White.Tokowa.Tick(this);
         if (Since % 10 == 0)
@@ -120,7 +119,7 @@ public sealed partial class ProjectGame
         if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
         foreach (var h in Island.Wayside.Handles(this)) Try(h);
-        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.Winter.Handles(this)) Try(h); foreach (var h in Island.Orchard.Handles(this)) Try(h);
+        foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Sites.All.Handles(this)) Try(h);
         foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h); foreach (var h in Coast.Ferry.Handles(this)) Try(h);
         foreach (var h in White.Neighbours.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
@@ -235,8 +234,6 @@ public sealed partial class ProjectGame
             case "ferry": bool over = words[1] == "far"; at = Coast.Ferry.Landing(over); var lake = Coast.Landings.West.On(0, 0, 30) - at; if (over) { lake = Coast.Landings.East.On(0, 0, 30) - at; Facts["ferry.at"] = "east"; } yaw = Math.Atan2(-lake.X, -lake.Z); if (words[1] == "gone") Facts["ferry"] = "gone"; Facts["ferry.stage"] = words[1]; Facts["mon"] = "20"; break;
             // hermit:door before the hut, hermit:post at the years, hermit:cut when the last is made, hermit:tidy when one comes back, hermit:pegs, hermit:rope and hermit:fire.
             case "hermit": (at, var there) = Mountain.Hermit.From(words[1]); yaw = Math.Atan2(at.X - there.X, at.Z - there.Z); if (words[1] is "cut" or "tidy") Facts["hermit.stroke"] = "1"; if (words[1] == "tidy") Facts["hermit.tidy"] = "1"; break;
-            // gate:road from below, gate:rack, gate:shelf, gate:beam, gate:back from the mountain, gate:sorted. gate:seal has turned them all, gate:hunter comes after the ape, gate:soon the day before it.
-            case "gate": (at, var seen) = Mountain.Gate.From(words[1]); yaw = Math.Atan2(at.X - seen.X, at.Z - seen.Z); if (words[1] == "seal") for (int i = 0; i < 3; i++) Facts["gate.turned." + i] = "1"; if (words[1] == "hunter") Facts["hunt.ape"] = "settled"; if (words[1] == "soon") Facts["ape.terms"] = "1"; break;
             case "whiteout": at = Hounds.WhiteoutGuide.Start; yaw = Hounds.WhiteoutGuide.Yaw; Hounds.WhiteoutGuide.Facts(this, words[1]); break;
             case "coldfire": at = Hounds.ColdfireGuide.Start; yaw = Hounds.ColdfireGuide.Yaw; Hounds.ColdfireGuide.Facts(this, words[1]); break;
             case "vixen": at = Hounds.KuzuhaGuide.Start; yaw = Hounds.KuzuhaGuide.Yaw; Facts["fox"] = "met"; break;
@@ -251,6 +248,7 @@ public sealed partial class ProjectGame
             // read:LEAF opens the scroll, with a few things in it.
             case "read": at = Isle.Of("momiji").At + new Vector3(30, 0, 60); foreach (string id in new[] { "litter", "den", "ridge", "lanterns", "momiji", "mill" }) Facts["seen." + id] = "1"; (Facts["hunt.ape"], Facts["ape.name"]) = ("bound", "Hihi"); if (words[1] == "1") (Facts["mill.terms"], Facts["asked.genzo"], Facts["asked.tadasuke"], Facts["asked.kichi"], Facts["asked.gonta"]) = ("quiet", "1", "1", "1", "1");  else if (words[1] == "0") { contract = "mill"; (Facts["hunt.mill"], Facts["mill.sign.steps"], Facts["mill.sign.gift"], Facts["mill.sign.wheel"], Facts["mill.name"]) = ("signs", "1", "1", "1", "kappa"); } else if (words[1] != "1") Facts["hunt.mill"] = "settled"; break;
             case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
+            case var id when Sites.All.Of(id)?.Stage is { } own: (at, yaw) = own(this, words); break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
         }
         return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["y"] = (double)at.Y, ["yaw"] = Math.Round(yaw, 4), ["contract"] = contract };

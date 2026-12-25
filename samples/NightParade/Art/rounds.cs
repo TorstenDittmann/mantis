@@ -67,7 +67,7 @@ if (args is ["byway"]) { float end = MantisProject.Yokai.Walker.On(Isle.Of("mill
 if (args is ["gate"])
 {
     // Walk up to the first gate, turn the tablets, take the sealed one, hang it back, and look behind the tree.
-    var g = new ProjectGame { Staged = "gate:road@15" }; g.Reset(); int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
+    var g = new ProjectGame { Staged = "firstgate:road@15" }; g.Reset(); int wrong = 0; void Is(string what, bool so) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; }
     for (int i = 0; i < 700; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 0 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default);
     bool Walk(params (float X, float Z)[] way) { foreach (var (x, z) in way) { var to = MantisProject.Mountain.Gate.On(x, 0, z); int n = 0; while (Exact.Far(g.Hunter.Feet, to) > .3f && n++ < 1500) { g.Hunter.FeetBefore = g.Hunter.Feet; g.Hunter.Feet = Ground.Walk(g.Hunter.Feet, Exact.Scale(Exact.Unit(Exact.Flat(to - g.Hunter.Feet)), .06f), .34f); g.StepCommand(default); } if (n >= 1500) { Console.WriteLine($"stuck at {g.Hunter.Feet:F2} on the way to {to:F2}"); return false; } } return true; }
     Handle? At(string id) => Isle.Of("firstgate").Plan.Handles.FirstOrDefault(h => h.Id == "gate." + id); bool Use(string id) { var h = At(id); if (h == null || h.When?.Invoke(g) == false || Vector3Far(h.At) > h.Reach + 1.2f) { Console.WriteLine($"{id}: {(h == null ? "none" : Vector3Far(h.At).ToString("F1"))}"); return false; } h.Use(g); return true; }
