@@ -166,6 +166,9 @@ public static unsafe partial class Api
         bool wait = double.IsPositiveInfinity(budgetMs);
         long start = Stopwatch.GetTimestamp();
         double before = counters.WarmMs;
+        int usual = builder.Limit;
+        // Nothing else runs while the caller waits, and it builds too.
+        if (wait) builder.Allow(Math.Max(usual, Environment.ProcessorCount - 1));
         foreach (var job in builder.Warming.Values.Where(j => j.Done).ToArray()) FinishWarm(owner, cache, job);
         while ((wait || builder.Warming.Count < 4 * builder.Limit) && cache.Pending.TryDequeue(out var key))
         {
@@ -192,6 +195,7 @@ public static unsafe partial class Api
                 job.Finish();
                 FinishWarm(owner, cache, job);
             }
+            builder.Allow(usual);
             // Several threads worked on it, so report what the caller waited.
             counters.WarmMs = before + Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }

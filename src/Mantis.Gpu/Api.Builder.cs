@@ -135,7 +135,9 @@ public static unsafe partial class Api
     private sealed class PipelineBuilder
     {
         // Leave half of the machine to the game and the driver's own threads.
-        public readonly int Limit = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        public static readonly int Default = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        // How many threads may build at once. Only the drawing thread changes it.
+        public int Limit { get; private set; } = Default;
         // Jobs whose results the drawing thread has not taken yet. Only that thread uses these.
         public readonly Dictionary<string, PipelineJob> Warming = [];
         public readonly Dictionary<(Pipeline, ulong, ulong), PipelineJob> Planned = [];
@@ -149,11 +151,27 @@ public static unsafe partial class Api
             lock (_jobs)
             {
                 _jobs.Enqueue(job);
-                if (_threads == Limit) return;
+                if (_threads >= Limit) return;
                 _threads++;
             }
-            new Thread(Work) { IsBackground = true, Name = "Mantis pipelines", Priority = ThreadPriority.BelowNormal }.Start();
+            Begin();
         }
+
+        // More threads join waiting jobs at once. With fewer, a thread leaves after the job it is at.
+        public void Allow(int threads)
+        {
+            int more;
+            lock (_jobs)
+            {
+                Limit = threads;
+                more = Math.Clamp(Limit - _threads, 0, _jobs.Count);
+                _threads += more;
+            }
+            for (int i = 0; i < more; i++) Begin();
+        }
+
+        private void Begin() =>
+            new Thread(Work) { IsBackground = true, Name = "Mantis pipelines", Priority = ThreadPriority.BelowNormal }.Start();
 
         // A thread ends with the queue, so an idle game keeps none.
         private void Work()
@@ -162,7 +180,7 @@ public static unsafe partial class Api
             {
                 PipelineJob? job;
                 lock (_jobs)
-                    if (!_jobs.TryDequeue(out job))
+                    if (_threads > Limit || !_jobs.TryDequeue(out job))
                     {
                         _threads--;
                         return;
