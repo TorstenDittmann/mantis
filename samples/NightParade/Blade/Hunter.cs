@@ -31,6 +31,7 @@ internal sealed class Hunter(ProjectGame game)
     public readonly Gait Gait = new();
     /// <summary>Your lantern, see <see cref="MantisProject.HandLamp"/>.</summary>
     public readonly HandLamp Lamp = new(game);
+    public readonly Bow Bow = new(game);
     /// <summary>How much blood is on the steel.</summary>
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
@@ -75,7 +76,7 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; Stand(); Lamp.Reset();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; Stand(); Lamp.Reset(); Bow.Reset();
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -208,8 +209,8 @@ internal sealed class Hunter(ProjectGame game)
     {
         if (Seated) { Eye = 1.02f; return; }
         Crouched = (input.Held & Crouch) != 0 && _dodge == 0;
-        bool run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready;
-        float speed = Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;
+        bool aims = Bow.Drawn > 0, run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready;
+        float speed = aims ? 1.5f : Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;
         if (_broken > 0) speed = 1.4f;
         if (move.Z < 0) speed *= .8f;
         var by = Scale(Right(Ahead), move.X * speed / 60) + Scale(Ahead, move.Z * speed / 60);
@@ -275,7 +276,7 @@ internal sealed class Hunter(ProjectGame game)
             return;
         }
         // Held up against the beast, carried low on the trail and when it is over.
-        bool up = game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
+        bool up = !Bow.Out && Bow.Change == 0 && game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
         var (to, quick) = Guarding ? (Strokes.Guard, .62f)
             : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, .42f)
             : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)

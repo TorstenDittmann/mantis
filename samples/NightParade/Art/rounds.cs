@@ -52,6 +52,23 @@ if (args is ["lamp"])
     Is("left behind, the dog brings it", lamp.Where == LampAt.Hip);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["bow"])
+{
+    // The bow: out, drawn, shot at a straw mat, let down, an arrow taken back, and the sword again.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest@16"); int bad = 0; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) w.StepCommand(default); var bow = w.Hunter.Bow; var mat = w.Foes[^1];
+    void Go(int ticks, PlayerButtons held = 0, PlayerButtons pressed = 0, double y = 0, double look = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(MoveX: 0, MoveY: y, LookY: look, Held: held | (i == 0 ? pressed : 0), Pressed: i == 0 ? pressed : 0)); }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what} | out {bow.Out}, drawn {bow.Drawn}, arrows {bow.Arrows}, mat {mat.Hurt[0]:F1}, {string.Join(" ", bow.Flown.Select(a => $"{a.At:F1}{(a.Sticks ? "!" : "")}"))} you {w.Hunter.Feet:F1} {w.Hunter.Act}"); }
+    Go(2, Bow.Key, Bow.Key); Go(40); Is("without one the key opens the scroll", !bow.Out && w.Reading); Go(2, Bow.Key, Bow.Key); Go(40); bow.Give();
+    Go(2, Bow.Key, Bow.Key); Go(40); Is("it is in your hands", bow.Out);
+    Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Is("drawn, and nothing is cut", bow.Drawn > Bow.Full && w.Hunter.Act == Act.Ready); Go(12); Is("the arrow sticks in the mat", bow.Arrows == 6 && mat.Hurt[0] > 10 && bow.Flown is [{ Sticks: true, In: not null }]);
+    Go(40); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(2, PlayerButtons.Fire | PlayerButtons.Aim, PlayerButtons.Aim); Go(40, PlayerButtons.Fire); Go(20); Is("let down, no arrow is lost", bow.Arrows == 6 && bow.Out);
+    for (int i = 0; i < 30; i++) w.StepCommand(new(LookX: .05)); Go(20, 0, 0, 0, -.03); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(40); Is("one shot at the ground sticks there", bow.Arrows == 5 && bow.Flown.Count(a => a.Sticks && a.In == null) == 1);
+    if (bow.Flown.Find(a => a.In == null) is { } lost) { for (int i = 0; i < 400 && bow.Flown.Contains(lost); i++) w.StepCommand(new(MoveY: Exact.Dot(lost.At - w.Hunter.Feet, w.Hunter.Ahead) > 0 ? 1 : -1)); }
+    Is("you take it up again", bow.Arrows == 6);
+    Go(20, 0, 0, 0, .040); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(300); var far = bow.Flown.MaxBy(a => Exact.Far(a.At, w.Hunter.Feet))!; Is($"high up it flies far ({Exact.Far(far.At, w.Hunter.Feet):F0} m)", Exact.Far(far.At, w.Hunter.Feet) > 25 && far.Sticks);
+    Go(2, PlayerButtons.Aim, PlayerButtons.Aim); Go(30); Is("the sword is back", !bow.Out); Go(4, PlayerButtons.Fire, PlayerButtons.Fire); Is("and it cuts", w.Hunter.Act != Act.Ready);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["walker"])
 {
     // Somebody behind you on the mill road: let it pass, bow to it, strike at it, or take no notice.
