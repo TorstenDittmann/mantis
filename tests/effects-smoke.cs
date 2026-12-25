@@ -30,6 +30,7 @@ Quad[] quads =
 ];
 var auto = new AutoExposure(-6, 6, 3, 1);
 var warm = new Grade(.6, 0, 1.3, 1.4, [0, 0, 0], [1, 1, 1], [1, 1, 1]);
+var night = new Grade(.1, 0, 1.1, .9, [.002, .006, .013], [1, 1, 1], [1, 1, 1], .8);
 var faded = new Grade(-.4, -.3, .8, .3, [.05, 0, -.02], [1.2, 1, .9], [1.1, .95, 1]);
 static Focus FocusAt(double distance, double band = 0, double radius = .08) => new(distance, band, radius);
 
@@ -38,6 +39,7 @@ Shot[] shots =
     new("base"),
     new("grade-warm", Grade: warm),
     new("grade-faded", Grade: faded),
+    new("grade-night", Stops: -3, Grade: night),
     // Walk from a bright exterior into a dim room, adapt, compensate, step out and cut.
     new("outside", Light: 8, Time: 10, Auto: auto),
     new("inside-0", Light: .25, Time: 10.25, Auto: auto),
@@ -347,10 +349,14 @@ static double[] GradeImage(double[] x, Grade? grade)
             (r, g, b) = (Saturate(r), Saturate(g), Saturate(b));
         }
         double[] rgb = [r, g, b];
+        var strongest = Math.Max(rgb.Max(), 1e-6);
+        var t = Math.Clamp((strongest - .05) / .45, 0, 1);
+        var keep = (grade?.DarkHue ?? 0) * (1 - t * t * (3 - 2 * t));
         for (var c = 0; c < 3; c++)
         {
             var v = rgb[c];
-            var mapped = Math.Clamp(v * (2.51 * v + .03) / (v * (2.43 * v + .59) + .14), 0, 1);
+            double Curve(double v) => Math.Clamp(v * (2.51 * v + .03) / (v * (2.43 * v + .59) + .14), 0, 1);
+            var mapped = Curve(v) * (1 - keep) + v * Curve(strongest) / strongest * keep;
             if (grade is not null)
             {
                 mapped = Math.Clamp(mapped * grade.Gain[c] + grade.Lift[c] * (1 - mapped), 0, 1);
@@ -511,7 +517,7 @@ record Quad((double Left, double Top, double Right, double Bottom) Bounds, doubl
 
 record AutoExposure(double MinStops, double MaxStops, double LightAdaptation, double DarkAdaptation);
 
-record Grade(double Temperature, double Tint, double Contrast, double Saturation, double[] Lift, double[] Gamma, double[] Gain);
+record Grade(double Temperature, double Tint, double Contrast, double Saturation, double[] Lift, double[] Gamma, double[] Gain, double DarkHue = 0);
 
 record Focus(double FocusDistance, double FocusRange, double Radius);
 
@@ -533,7 +539,7 @@ record Shot(string Name, double Stops = 0, double Light = 1, double Time = 0, in
         ["Grade"] = Grade is null ? null : new JsonObject
         {
             ["Temperature"] = Grade.Temperature, ["Tint"] = Grade.Tint, ["Contrast"] = Grade.Contrast,
-            ["Saturation"] = Grade.Saturation, ["Lift"] = Array(Grade.Lift), ["Gamma"] = Array(Grade.Gamma), ["Gain"] = Array(Grade.Gain),
+            ["Saturation"] = Grade.Saturation, ["Lift"] = Array(Grade.Lift), ["Gamma"] = Array(Grade.Gamma), ["Gain"] = Array(Grade.Gain), ["DarkHue"] = Grade.DarkHue,
         },
         ["Focus"] = Focus is null ? null : new JsonObject
         {

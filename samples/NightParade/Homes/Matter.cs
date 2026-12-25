@@ -79,7 +79,7 @@ internal static class Matter
 
     /// <summary>Give a shape UV in metres: every triangle takes the picture from the side it looks at. <paramref name="turn"/> lays the grain along Y or Z instead of X, and
     /// <paramref name="seed"/> moves the picture, so that two boards from one shape differ.</summary>
-    public static Mesh Dress(Mesh source, ShaderMaterial material, int seed = 0, bool turn = false)
+    public static Mesh Dress(Mesh source, ShaderMaterial? material, int seed = 0, bool turn = false)
     {
         var points = new List<Vertex>(source.Vertices.Length); var known = new Dictionary<(uint, int), uint>(); var corners = new uint[source.Indices.Length]; var shift = new Vector2(seed * .7391f % 1, seed * .3177f % 1) * 3;
         for (int t = 0; t + 2 < corners.Length; t += 3)
@@ -105,6 +105,8 @@ internal static class Matter
     // A ball and a bevelled block of each on the turntable, show:cedar, in three states from left to right: clean, used, wet and mossy.
     internal static void Shown()
     {
+        var farm = Farmhouse.Made; Show.Add("farmhouse", c => farm.Draw(c, Matrix4x4.Identity));
+        Litter.Show();
         foreach (string name in All.Keys)
         {
             List<(Mesh Ball, Mesh Block)>? made = null;

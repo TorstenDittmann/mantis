@@ -449,8 +449,8 @@ internal sealed class Ape : Foe
         if (how != "stone") Motion.Open(part, deep ? at + Scale(Hunter.Sight, .12f) : at, d); if (deep) { (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.29f, 120); Motion.Open(part, at - Scale(Hunter.Sight, .06f), d); (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.24f, 60); }
         Health = MathF.Max(Floor, Health - d);
         _game.Cue("flesh", at, MathF.Min(1.3f, .6f + d / 20));
-        if (!lame && Lame) _game.Tell("Its leg gives. It will not leap any more.");
-        else if (!right && Maimed(true) || !left && Maimed(false)) _game.Tell("That arm hangs. Its blows come slower from there.");
+        if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");
+        else if (!right && Maimed(true) || !left && Maimed(false)) _game.Once("That arm hangs. Its blows come slower from there.");
         if (Mood == Mood.Rest) { Down(90); return d; }
         bool strong = force >= 9;
         if (Mood is Mood.Reel or Mood.Fall or Mood.Stuck or Mood.Laugh or Mood.Harried)
@@ -461,7 +461,7 @@ internal sealed class Ape : Foe
             return d;
         }
         if (_steady == 0) Balance += d * (part == Part.Head ? 2.4f : 1.7f);
-        if (Mood == Mood.Attack && Blow == Blow.Grab && Ticks < Wind(Blow) + 2) { _game.Tell("Caught in mid-reach."); _game.Cue("pain", Head); Go(Mood.Reel, 60); }
+        if (Mood == Mood.Attack && Blow == Blow.Grab && Ticks < Wind(Blow) + 2) { _game.Cue("pain", Head); Go(Mood.Reel, 60); }
         else if (Balance >= 58 && Mood is not (Mood.Fall or Mood.Stuck or Mood.Hold or Mood.Perch or Mood.Climb or Mood.Prowl)) { _game.Cue("pain", Head); Down(120); }
         else if (Mood is Mood.Stalk or Mood.Approach) { _game.Cue("pain", Head, .7f); if (strong) Go(Mood.Reel, 26); else if (Ticks < _wait - 10) _wait = Ticks + 10; }
         else if (strong) _game.Cue("pain", Head, .8f);

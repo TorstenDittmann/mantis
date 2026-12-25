@@ -48,7 +48,7 @@ internal sealed class Hunter(ProjectGame game)
     private bool _cut, _next, _wide, _stuck;
     private float _stride;
     // How long it has been quiet, and how far you are in shaking the blood off, or -1.
-    private int _calm, _flick = -1;
+    private int _calm, _flick = -1, _put = -1;
     // Where in the world the blade sticks in something that lives.
     private Vector3 _sticks;
 
@@ -67,7 +67,7 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); Stand();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; Stand();
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -135,9 +135,9 @@ internal sealed class Hunter(ProjectGame game)
 
         Moving(input, move);
         // When it is over, you shake the blood off the steel. Whatever you do next goes first.
-        if (_flick < 0 && _calm > 80 && Blood > .12f) Flick();
-        if (Act != Act.Ready || Guarding || _dodge > 0 || Seated) _flick = -1;
-        Loose = Math.Clamp(Loose + (_flick is >= 0 and < Strokes.Lift + Strokes.Snap + 18 ? .10f : -.09f), 0, 1);
+        if (_flick < 0 && _put < 0 && _calm > 80 && Blood > .12f) Flick(); else if (_calm == 80 && Blood > 0) Put();
+        if (Act != Act.Ready || Guarding || _dodge > 0 || Seated || _put >= 0 && game.Rival != null && !Drill.On) _flick = _put = -1;
+        Loose = Math.Clamp(Loose + (_flick >= 0 || _put >= 0 ? .10f : -.09f), 0, 1);
         Settle();
     }
 
@@ -149,6 +149,11 @@ internal sealed class Hunter(ProjectGame game)
         var (h, _) = Blade(Hilt, Point); Shed = new(game.Tick, _sticks, Unit(Unit(h - _sticks) + new Vector3(0, .5f, 0)), 3, true); Blood = 1;
         Go(Act.Reel); Knock(new(new(.02f, .03f, -.07f), new(.06f, .10f, 0), default));
     }
+
+    /// <summary>How far you are in putting the sword away, or -1.</summary>
+    internal int Putting => _put;
+    /// <summary>Put the sword into its scabbard.</summary>
+    internal void Put() { if (Act == Act.Ready && !Guarding && _dodge == 0 && !Seated) (_put, _flick, _from) = (0, -1, Sword); }
 
     /// <summary>Shake the blood off the steel.</summary>
     internal void Flick() { if (Act == Act.Ready && !Guarding && _dodge == 0) (_flick, _from) = (0, Sword); }
@@ -247,7 +252,16 @@ internal sealed class Hunter(ProjectGame game)
                 var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point);
                 Shed = new(game.Tick, Mix(h, t, .75f), Unit(Unit(t - was) + new Vector3(0, -.35f, 0)), 2, false); Blood *= .22f;
             }
-            if (_flick >= Strokes.Lift + Strokes.Snap + Strokes.Stands) _flick = -1;
+            if (_flick >= Strokes.Lift + Strokes.Snap + Strokes.Stands) { _flick = -1; Put(); }
+            return;
+        }
+        if (_put >= 0)
+        {
+            _put++; Sword = Strokes.Put(_from, _put); _speed = default;
+            if (_put == Strokes.Seeks) game.Cue("steel", Eyes, .4f);
+            if (_put == Strokes.Clicks) game.Cue("wood", Eyes, .3f);
+            // From here on it is out of sight at the hip.
+            if (_put >= Strokes.Clicks + 14) (_put, Sword, Blood) = (-1, Strokes.Low, 0);
             return;
         }
         // Held up against the beast, carried low on the trail and when it is over.
@@ -303,7 +317,7 @@ internal sealed class Hunter(ProjectGame game)
                 SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
-                if (how != "stone") game.Tell("Turned away. Now.", 50);
+                if (how != "stone") game.Once("Turned away. Now.", 70);
                 return Answer.Parried;
             }
             Guard -= parry ? damage * 1.35f : 100;
@@ -331,7 +345,7 @@ internal sealed class Hunter(ProjectGame game)
     }
 
     public void Bitten(float damage, Vector3 from) => Wound(damage, Unit(Flat(from - Feet)));
-    public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("Stab! [fire]", 90); }
+    public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("[fire] Stab", 90); }
     public void Freed(Vector3 way) { if (Act != Act.Held) return; Go(Act.Reel); _push = Scale(way, .16f); _dodge = 8; }
     public void Shove(Vector3 by) => Feet = Ground.Walk(Feet, by, .34f);
 

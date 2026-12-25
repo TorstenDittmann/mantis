@@ -56,6 +56,22 @@ internal static class Strokes
         float back = after * MathF.Max(0, 1 - after / 14) * .010f; return Carry.Upright(c with { Point = c.Point + new Vector3(-.4f * back, 1.6f * back, 0), Hilt = c.Hilt + new Vector3(0, .25f * back, 0) });
     }
 
+    // The scabbard at the left hip: its mouth, the way into it, and the sword with its edge up as it finds the mouth and as it is home.
+    private static readonly Vector3 Mouth = new(-.17f, -.36f, .24f), Into = Unit(new(-.80f, -.34f, -.50f));
+    private static readonly Carry Finds = Carry.Upright(new(Mouth - Scale(Into, .80f), Into, new(0, 1, 0)));
+    /// <summary>The sword in its scabbard.</summary>
+    public static readonly Carry Home = Carry.Upright(new(Mouth - Scale(Into, .06f), Into, new(0, 1, 0)));
+    /// <summary>Ticks until the point has found the scabbard, until the quick part of the way in is done, and until the guard touches the mouth.</summary>
+    public const int Seeks = 26, Slides = 38, Clicks = 62;
+    /// <summary>The sword at one tick of being put away: quick at first, and slow over the last hand's width.</summary>
+    public static Carry Put(in Carry from, int tick)
+    {
+        if (tick <= Seeks) { float t = tick / (float)Seeks; t = t * t * (3 - 2 * t); var c = Carry.Between(from, Finds, t); return c with { Hilt = c.Hilt + new Vector3(0, .10f * t * (1 - t), .16f * t * (1 - t)) }; }
+        float u = tick <= Slides ? .62f * Smooth((tick - Seeks) / (float)(Slides - Seeks)) : .62f + .38f * Smooth(MathF.Min(1, (tick - Slides) / (float)(Clicks - Slides)));
+        return Finds with { Hilt = Mix(Finds.Hilt, Home.Hilt, u) };
+        static float Smooth(float t) => t * t * (3 - 2 * t);
+    }
+
     private static readonly float[] Times = [0, .3f, .55f, 1, 1.5f];
     private static readonly Carry[] FromRight =
     [
