@@ -186,6 +186,8 @@ public sealed partial class ProjectGame
     {
         if ((Staged ?? Show.Stage) is not { } stage) return null;
         var parts = stage.Split('@'); if (parts.Length > 1) Hour = Show.Number(parts[1]);
+        // at:0,0,90@16@shore.end=hung,shore.board=1: with what has happened before.
+        if (parts.Length > 2) foreach (string fact in parts[2].Split(',')) if (fact.Split('=') is [var name, var value]) Facts[name] = value;
         var words = parts[0].Split(':');
         Vector3 at; double yaw = 0; string? contract = null;
         switch (words[0])

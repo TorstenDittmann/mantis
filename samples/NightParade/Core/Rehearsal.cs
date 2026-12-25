@@ -24,6 +24,8 @@ public sealed partial class ProjectGame
         ("at:-85,-376,0@9", false, [20]),
         ("at:2,-284,90@9", false, [20]),
         ("at:90,-290,90@9", false, [20]),
+        ("at:-747,-303,250@9", false, [20]),
+        ("at:-243,-549,30@18.9", false, [20]),
         ("mikoshi:up@6.6", true, [520, 690]),
         ("beans:still@10", true, [1000]),
         ("place:momiji@9", false, [20]),
@@ -97,7 +99,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 119, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 121, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {
