@@ -43,7 +43,7 @@ internal sealed class Night
         bool gone = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && far > 9; if (gone) { _insects += (2.4f - _insects) * .006f; _bells += (2.2f - _bells) * .005f; }
         else { To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); } To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
         _coast.Tick(w); Now.AddRange(_coast.Now); _wilds.Quiet = _coast.Still; _wilds.Tick(w, MathF.Min(1, _insects) * (1 - .9f * _coast.Still)); Now.AddRange(_wilds.Now); _streets.Tick(w); Now.AddRange(_streets.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); _day.Tick(w, Math.Clamp((far - 12) / 12, 0, 1)); Now.AddRange(_day.Now); _bearers.Tick(w); Now.AddRange(_bearers.Now); bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
-        if (Hounds.Whiteout.Blows(w) > .3f || Pass.ColdWater.Calm(w) > .3f) calm = wild = false;
+        if (Hounds.Whiteout.Blows(w) > .3f || Pass.ColdWater.Calm(w) > .3f || Stands(w) > .3f) calm = wild = false;
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(1300, 2900); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
         if (wild && --_twig <= 0) { _twig = _dice.Next(500, 1300); if (calm || w.Hunter.Seated) Now.Add(("twig", Around(w, 7, 18, 0), _dice.Range(.4f, 1))); }
@@ -56,9 +56,12 @@ internal sealed class Night
         if (_marsh > .04f) Now.Clear();
     }
 
+    /// <summary>In the court of the castle the night has stood still, and the air with it. One hears one's own feet, and every forty seconds all the others. Once the ice has gone, there is wind again.</summary>
+    private static float Stands(ProjectGame w) => Pass.Castle.Thawed(w) ? 0 : Pass.Castle.Still(w.Hunter.Feet);
+
     public void Loops(ProjectGame w, AudioLoops loops, Rooms rooms)
     {
-        float open = 1 - rooms.Shelter, frozen = 1 - .85f * Pass.ColdWater.Calm(w), quiet = (1 - .85f * w.Hushed) * frozen; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
+        float open = 1 - rooms.Shelter, frozen = (1 - .85f * Pass.ColdWater.Calm(w)) * (1 - .88f * Stands(w)), quiet = (1 - .85f * w.Hushed) * frozen; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
         float world = w.Aloud * w.Aloud * (1 - w.Table.Held) * (1 - _marsh);
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Named(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
