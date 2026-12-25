@@ -12,21 +12,23 @@ internal static class Later
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     // What everybody wears comes first, then the people, and the pond last.
     private static readonly string[] Order = [.. Files.Groups.OrderBy(g => g is "folk_looks" ? 0 : g.StartsWith("folk_wear") ? 1 : g.StartsWith("folk") ? 2 : 3).ThenBy(g => g, StringComparer.Ordinal)];
-    private static AssetLoad? _running; private static int _next; private static long _rest;
+    private static readonly List<string> Open = [.. Order]; private static readonly List<AssetLoad> Coming = []; private static long _rest;
 
-    /// <summary>Once in each picture: begin with the next group when the last one is there. A group that did not arrive is asked for again after a while.</summary>
+    /// <summary>Once in each picture: take in what has arrived, and ask for the next. What did not arrive is asked for again after a while.</summary>
     public static void Come(ProjectGame game)
     {
-        // The first pictures of a new game belong to the litter alone, and nothing is unpacked in a fight. Whoever goes on from a saved game needs the people at once.
-        if (_next >= Order.Length || game.Stage == Stage.Title || game.Rival != null && game.Chapter is Chapter.Clearing or Chapter.Ambush or Chapter.Den or Chapter.Judge || Environment.TickCount64 < _rest) return;
-        if (_running == null) { _running = Files.LoadGroup(Order[_next]); return; }
-        if (_running.IsCompleted) { _running = null; _next++; _rest = Environment.TickCount64 + (game.Chapter == Chapter.Free ? 50 : 600); }
-        else if (_running.Task.IsCompleted) { _running = null; _rest = Environment.TickCount64 + 5000; }
+        if (Open.Count == 0) return;
+        // Nothing is unpacked in a fight of the first hunt. Whoever goes on from a saved game needs the people at once.
+        bool free = game.Chapter == Chapter.Free; if (game.Rival != null && !free && game.Chapter is not (Chapter.Litter or Chapter.Trail)) return;
+        long now = Environment.TickCount64;
+        foreach (var load in Coming.Where(l => l.Task.IsCompleted).ToArray()) { Coming.Remove(load); if (load.IsCompleted) { Open.Remove(load.Group); _rest = free ? 0 : now + 600; } else _rest = now + 5000; }
+        if (now < _rest) return;
+        foreach (string group in Open.Where(g => Coming.All(l => l.Group != g)).Take((free ? 4 : 1) - Coming.Count).ToArray()) Coming.Add(Files.LoadGroup(group));
     }
 
     private static string? Group(string asset) => Order.Where(g => asset == g || asset.StartsWith(g + "_", StringComparison.Ordinal)).MaxBy(g => g.Length);
     /// <summary>Whether all assets whose names begin like this can be used now. On a computer always.</summary>
-    public static bool Here(string begin) => !OperatingSystem.IsBrowser() || _next >= Order.Length || !Order.Skip(_next).Any(g => g.StartsWith(begin, StringComparison.Ordinal));
+    public static bool Here(string begin) => !OperatingSystem.IsBrowser() || !Open.Any(g => g.StartsWith(begin, StringComparison.Ordinal));
     /// <summary>The files among which an asset is.</summary>
     public static Assets Of(string asset)
     {
