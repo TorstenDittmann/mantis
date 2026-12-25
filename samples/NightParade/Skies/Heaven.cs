@@ -46,14 +46,15 @@ internal sealed class Heaven
     /// </summary>
     public static GroundMist Lay(Func<float, float, float> height, Vector2 corner, float spacing, int side, float sea = -1e6f)
     {
-        var pools = GroundMist.Over(height, corner, spacing, side, 46, .9f);
+        // The bottom of a bay is no hollow: its mist lies on the water, and thin, or one would not see what the water shows.
+        var pools = GroundMist.Over((x, z) => MathF.Max(height(x, z), sea), corner, spacing, side, 46, .9f);
         return new(corner, spacing, side, p =>
         {
             float land = MathF.Max(height(p.X, p.Y), sea), pool = pools.At(p.X, p.Y).Surface; if (pool == 0) pool = land;
             float x = height(p.X + 3, p.Y) - height(p.X - 3, p.Y), z = height(p.X, p.Y + 3) - height(p.X, p.Y - 3), steep = MathF.Sqrt(x * x + z * z) / 6;
             // Its top stays below the eyes of whoever stands in it, but for a few deep hollows like the den. At dawn it rises over them.
             float deep = pool - land;
-            return (land + Math.Clamp(deep, .7f, 1.35f) + Math.Clamp(1.4f * (deep - 4.5f), 0, 6), 1 - .8f * Easing.Smooth((steep - .3f) / .4f));
+            return (land + Math.Clamp(deep, .7f, 1.35f) + Math.Clamp(1.4f * (deep - 4.5f), 0, 6), (1 - .8f * Easing.Smooth((steep - .3f) / .4f)) * (1 - .8f * Easing.Smooth((sea - height(p.X, p.Y)) / 1.5f)));
         });
     }
 
