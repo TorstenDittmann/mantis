@@ -41,11 +41,11 @@ vec2 bed(vec2 p) {
             float id = hash21(c + g + 29.), turn = id * 40., lift = .55 * hash21(c + g + 5.) - .5 * float(layer);
             d = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * d;
             float h;
-            // A third of all places holds nothing but earth.
-            if (id < .34) h = -1.;
-            else if (id < .78) { // A bone with two knobs.
+            // Most places hold nothing but earth.
+            if (id < .60) h = -1.;
+            else if (id < .88) { // A bone with two knobs.
                 float reach = .28 + .42 * r.y, thick = .06 + .06 * r.x, end = smoothstep(.65, 1., abs(d.x) / reach);
-                float a = length(vec2(max(abs(d.x) - reach, 0.), d.y)) / (thick * (1. + (.15 + .7 * r.x) * end * step(.45, id)));
+                float a = length(vec2(max(abs(d.x) - reach, 0.), d.y)) / (thick * (1. + (.15 + .7 * r.x) * end * step(.68, id)));
                 h = a < 1. ? lift + sqrt(1. - a * a) * .55 : -1.;
             } else { // A shell.
                 float a = length(d * vec2(1., 1.25)) / (.20 + .24 * r.y);
@@ -104,13 +104,13 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // A bed of bones and shells, brown as tea in the hollows and pale on top.
     if (bones > .01) {
-        vec2 q = p.xz * 13.; vec2 h = bed(q);
-        if (close > .01) { float e = step_ * 13., hx = bed(q + vec2(e, 0.)).x, hz = bed(q + vec2(0., e)).x; bump = mix(bump, -vec3(hx - h.x, 0., hz - h.x) / e * .75 * close, bones); }
+        vec2 q = p.xz * 19.; vec2 h = bed(q);
+        if (close > .01) { float e = step_ * 19., hx = bed(q + vec2(e, 0.)).x, hz = bed(q + vec2(0., e)).x; bump = mix(bump, -vec3(hx - h.x, 0., hz - h.x) / e * .75 * close, bones); }
         float deep = smoothstep(-.45, .95, h.x), earth = smoothstep(-.55, -.95, h.x);
         vec4 g = texture(grit, p.xz * 1.9);
-        vec3 c = mix(vec3(.62, .54, .40), vec3(.38, .27, .15), hash21(vec2(h.y * 91., 3.))) * mix(.03, .95, deep * deep) * (.75 + .5 * noise2(q * 6.));
+        vec3 c = mix(vec3(.66, .60, .48), vec3(.44, .36, .25), hash21(vec2(h.y * 91., 3.))) * mix(.22, .95, deep * deep) * (.75 + .5 * noise2(q * 6.));
         // Between them lies what the rest has become: brown earth and lime.
-        c = mix(c * .8, vec3(.17, .125, .08) * (.35 + 1.5 * g.a * g.a) * (.7 + .6 * cloud(p.xz * 2.3)), earth);
+        c = mix(c * .8, vec3(.235, .20, .145) * (.45 + 1.4 * g.a * g.a) * (.7 + .6 * cloud(p.xz * 2.3)), earth);
         color = mix(color, c, bones); rough = mix(rough, .62 - .2 * hash21(vec2(h.y * 17., 1.)), bones); s.occlusion *= mix(1., mix(.5, 1., max(deep, earth)), bones);
     }
     color = mix(color, vec3(.62, .60, .55) * (.7 + .5 * fine), smoothstep(.3, .7, fresh));
