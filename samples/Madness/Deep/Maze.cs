@@ -64,6 +64,9 @@ internal sealed class Maze : Place
     /// <summary>Somebody has picked them up and laid them here, as many as there were. Two if there were none, one for each of the men.</summary>
     public void Count(Vector3 at) { if (_laid != null) return; _count = Left == 0 ? 2 : Math.Min(5, Left); _laid = at; _left.Clear(); }
 
+    /// <summary>He has picked up what was laid down.</summary>
+    public void Gather() => _count = 0;
+
     public override void Tick(World world)
     {
         _slabs.Tick(world); var feet = world.Hero.Feet; if (!Broken && feet.Y is < -1 and > Low - 1 && Abs(feet.X - Rotten.X) < 1.8f && Abs(feet.Z - Rotten.Z) < 1.3f) { Broken = true; return; }

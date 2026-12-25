@@ -39,6 +39,8 @@ internal readonly record struct Air()
     public float Lid { get; init; }
     /// <summary>How thin the air is: 0 at the sea, 1 at seven thousand metres, where the sky turns nearly black overhead and shadows are deep.</summary>
     public float Thin { get; init; }
+    /// <summary>How low <see cref="Mist"/> lies: 0 it reaches higher than one can see, 1 it is a few metres of smoke on the sea or the ground.</summary>
+    public float Low { get; init; }
     /// <summary>Degrees Celsius.</summary>
     public float Cold { get; init; } = -15;
     /// <summary>1 deep inside, where no light of the sky arrives.</summary>
@@ -50,7 +52,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Lit = L(a.Lit, b.Lit), Lid = L(a.Lid, b.Lid), Thin = L(a.Thin, b.Thin), Low = L(a.Low, b.Low), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }
