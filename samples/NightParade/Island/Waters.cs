@@ -25,7 +25,7 @@ internal sealed class Waters
         const float ledge = Valley.Ledge + .05f; float z = Valley.Stream(ledge), high = Valley.Level(ledge) - .22f;
         var upper = new River(Bed(Valley.Spring, ledge), 1.6f, .5f) { Margin = .5f };
         var stream = new River(Bed(Valley.Ledge - .2f, Valley.Sink), 1.5f, .5f, [.. Valley.Rocks().Select(r => new Vector3(r.At.X, r.At.Z, r.Radius))]) { Margin = .5f };
-        _water = new(Isle.Sea, new WaterWaves(new(.5f, 1), 15, .4f), bed, upper, stream);
+        _water = new(Isle.Sea, new WaterWaves(new(.5f, 1), 15, .4f), bed, upper, stream) { Ripples = new(128, .125f) { Fade = 1.3f, WaveSpeed = 1.3f } };
         // Whoever looks down the stream has the south at the left hand.
         _water.PourInto(_water, new(ledge, high, z + 1.9f), new(ledge, high, z - 1.9f));
         _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f) };
@@ -38,7 +38,7 @@ internal sealed class Waters
         var sorted = scene.Batches.GetRange(from, scene.Batches.Count - from).OrderBy(b => b.Mesh.Shading?.State.Order ?? 0).ToArray(); scene.Batches.RemoveRange(from, sorted.Length); scene.Batches.AddRange(sorted);
     }
 
-    public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null)
+    public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null, Action<WaterRipples>? stirs = null)
     {
         if (calm)
         {
@@ -46,7 +46,7 @@ internal sealed class Waters
             if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
         }
         // It only has to move on, not to know everything that happened.
-        if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) _water.Step();
+        if (tick < _tick || tick > _tick + 8) _tick = tick - 1; stirs?.Invoke(_water.Ripples!); for (; _tick < tick; _tick++) _water.Step();
         _shown.Append(scene, blend);
     }
 }

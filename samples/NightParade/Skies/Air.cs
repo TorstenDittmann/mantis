@@ -48,7 +48,7 @@ internal sealed class Air
             Region.Red => Spell.Clear,
             Region.Rain => Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, wave),
             Region.Shut => Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
-            Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => new(.8f, .9f, 0, 0, 0, new(1.1f, .4f))
+            Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), Mountain.Cloud.Above(at))
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
         here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);

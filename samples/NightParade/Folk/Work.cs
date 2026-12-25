@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What hands do besides lying in the lap. Mends and Carves are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans }
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers }
 
 internal sealed partial class Likeness
 {
@@ -39,9 +39,10 @@ internal sealed partial class Likeness
             bones[hips] = bones[hips] with { Translation = bones[hips].Translation + new Vector3(-.012f, -.014f - .012f * lean, -.015f + .045f * lean) }; foreach (var (side, step) in new[] { (".L", -.15f), (".R", .13f) }) { int thigh = model.FindBone("thigh" + side), knee = model.FindBone("knee" + side), foot = model.FindBone("foot" + side); float bent = side == ".L" ? .16f + .12f * lean : .12f; bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, step - .05f * lean - bent * .4f) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, bent) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Sandals.Flat - step + .05f * lean - bent * .6f) }; }
             Turn += new Vector3(.26f + .24f * lean, .10f + .34f * lean, 0); Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
         }
-        if (Does is Work.Sweeps or Work.Leans && !sits)
+        if (Does is Work.Sweeps or Work.Leans or Work.Rakes or Work.Stirs && !sits)
         {
             int spine = model.FindBone("spine"), chest = model.FindBone("chest"); if (Does == Work.Sweeps) { var way = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .13f * Strokes.Side(turn)); bones[spine] = bones[spine] with { Rotation = way * bones[spine].Rotation }; bones[chest] = bones[chest] with { Rotation = way * bones[chest].Rotation }; }
+            if (Does == Work.Rakes) { var over = Quaternion.CreateFromAxisAngle(Vector3.UnitX, .13f - .19f * Strokes.Drawn(turn)); bones[spine] = bones[spine] with { Rotation = bones[spine].Rotation * over }; bones[chest] = bones[chest] with { Rotation = bones[chest].Rotation * over }; }
             Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
         }
         // Up slowly, a moment of rest, and down much faster than up.
@@ -86,8 +87,10 @@ internal sealed partial class Likeness
             }
             case Work.Sweeps: { var (_, up, grip) = Strokes.At(turn); Hold(true, grip + up * .16f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .16f, up, new(.30f, 0, .95f), 1, .75f); break; }
             // One hand on the other, at the end of a staff that carries more than it did.
+            case Work.Rakes: { var (_, up, grip) = Strokes.Rake(turn); Hold(true, grip - up * .17f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip + up * .17f, up, new(.30f, 0, .95f), 1, .75f); break; }
+            case Work.Stirs: { var (_, up, grip) = Strokes.Stir(turn); Hold(true, grip + up * .13f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .13f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Leans: { var (_, up, grip) = Strokes.Staff; Hold(true, grip + up * .048f, up, new(-.35f, 0, .94f), 1, .75f); Hold(false, grip - up * .048f, up, new(.30f, 0, .95f), 1, .75f); break; }
-            case Work.Claps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
+            case Work.Claps: case Work.Clappers: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
             // The right palm lies against the side of the shell, the left one carries it from below.
             case Work.Blows: (_left, _right) = (.45f, .40f); Reach(false, new(-.022f, 1.262f, .150f), new(.35f, .32f, .85f), new(.85f, .30f, -.25f), .9f); Reach(true, new(.118f, 1.207f, .195f), new(-.55f, .12f, .80f), new(-.25f, .95f, .10f), .9f); break;
         }
@@ -113,6 +116,19 @@ internal static class Strokes
     public static (Vector3 Foot, Vector3 Up, Vector3 Grip) At(float turn)
     {
         float s = Side(turn), air = turn > .56f ? Sin(Ease(.56f, .98f, turn) * PI) : 0; var foot = new Vector3(-.12f + .34f * s, .055f * air, .56f - .07f * s * s + .04f * air); var grip = new Vector3(-.035f + .055f * s, .945f + .02f * air, .285f); return (foot, Vector3.Normalize(grip - foot), grip);
+    }
+    /// <summary>How near a rake has been drawn, from 0 to 1.</summary>
+    public static float Drawn(float turn) => Ease(.04f, .62f, turn) * (1 - Ease(.66f, .98f, turn));
+    /// <summary>A rake is set down far ahead, drawn toward the feet until .62, and goes out again through the air.</summary>
+    public static (Vector3 Foot, Vector3 Up, Vector3 Grip) Rake(float turn)
+    {
+        // The rake keeps its length, so the hands go up and back while the head comes nearer. What is missing to a long stroke comes out of the back.
+        float near = Drawn(turn), air = turn > .64f ? Sin(Ease(.64f, .98f, turn) * PI) : 0; var grip = new Vector3(.01f, .83f + .15f * near + .03f * air, .43f - .215f * near); float y = .07f * air, far = Sqrt(1.32f * 1.32f - (grip.Y - y) * (grip.Y - y)); var foot = new Vector3(-.02f, y, grip.Z + far); return (foot, Vector3.Normalize(grip - foot), grip);
+    }
+    /// <summary>A paddle goes round in a pan as high as the knees, once in each turn.</summary>
+    public static (Vector3 Foot, Vector3 Up, Vector3 Grip) Stir(float turn)
+    {
+        float a = turn * Tau; var foot = new Vector3(-.21f * Sin(a), .385f, .80f + .15f * Cos(a)); var grip = new Vector3(.02f - .055f * Sin(a), .985f, .315f + .035f * Cos(a)); return (foot, Vector3.Normalize(grip - foot), grip);
     }
     public static (Vector3 Foot, Vector3 Up, Vector3 Grip) Staff { get { var foot = new Vector3(.03f, 0, .47f); var grip = new Vector3(.010f, .905f, .315f); return (foot, Vector3.Normalize(grip - foot), grip); } }
 }
@@ -220,6 +236,14 @@ internal static class Works
         }),
         // A staff of a young oak, black where two hands have lain on it for forty years.
         Stave = new(() => new Shape().Rod(default, V(0, 0, 1.0f), v => (v is < .002f or > .998f ? 0 : 1) * (.0135f + .0035f * v + .0016f * Sin(v * 23) + .0012f * Sin(v * 41 + 1) + .006f * Smooth(.95f, .985f, v)), (u, v) => Vector3.Lerp(Grain(V(.24f, .165f, .095f), u, v, 16), V(.055f, .036f, .022f), .85f * Smooth(.80f, .90f, v)) * (v < .03f ? .5f : 1), 11, 70).Done(.42f)),
+        // A rake for salt sand: a board as wide as an arm is long, with pegs of oak, bleached by the sun.
+        Rake = new(() =>
+        {
+            var wood = V(.40f, .34f, .26f); var s = new Shape().Rod(V(0, 0, .0f), V(0, 0, 1.55f), v => (v is < .002f or > .998f ? 0 : 1) * (.0135f - .002f * v + .0007f * Sin(v * 31)), (u, v) => Grain(wood, u, v, 40) * (v is > .55f and < .9f ? .72f : 1), 10, 40);
+            s.Rod(V(-.33f, 0, .035f), V(.33f, 0, .035f), v => (v is < .002f or > .998f ? 0 : 1) * .034f, (u, v) => Grain(wood * .9f, u, v, 30), 12, 24, .45f); for (int i = 0; i < 13; i++) { float x = -.30f + i * .05f; s.Rod(V(x, -.004f, .045f), V(x, -.018f, -.045f), v => .0062f * (1 - .4f * v), (_, v) => wood * (.8f - .3f * v), 6, 3); } foreach (int k in (int[])[-1, 1]) s.Rod(V(k * .20f, .006f, .05f), V(0, .012f, .30f), _ => .0065f, (_, _) => wood * .8f, 6, 3); return s.Done(.8f);
+        }),
+        // A paddle for brine: white and furry where the salt has dried on it.
+        Paddle = new(() => new Shape().Rod(V(0, 0, .20f), V(0, 0, 1.17f), v => (v is < .002f or > .998f ? 0 : 1) * (.0140f - .001f * v), (u, v) => Vector3.Lerp(V(.62f, .60f, .55f), Grain(V(.27f, .19f, .12f), u, v, 30), Smooth(.05f, .22f, v + .04f * Dice((int)(u * 10), 7))), 10, 36).Rod(V(0, 0, -.10f), V(0, 0, .26f), v => .055f * Pow(MathF.Max(0, Sin(PI * Math.Clamp(.06f + .90f * v, 0, 1))), .38f) * (1 - .35f * v), (u, v) => V(.55f, .52f, .46f) * (.75f + .3f * Dice((int)(u * 16), (int)(v * 20))), 14, 18, .20f).Done(.7f)),
         // A kimono for somebody who is two spans long. It lies over the knees, one sleeve in the hand that holds it.
         Small = new(() =>
         {
@@ -230,6 +254,8 @@ internal static class Works
             s.Sheet(6, 26, (u, v) => { float a = v * Tau * .5f; return Lies(.045f * Cos(a), .20f + .055f * Sin(a)) + V(0, .006f + .004f * Sin(u * PI), .008f * (u - .5f)); }, (_, _) => V(.62f, .54f, .42f)); return s.Done(.9f, true);
         }),
         Thread = new(() => new Shape().Rod(default, Vector3.UnitZ, _ => .0011f, (_, _) => V(.14f, .09f, .055f), 4, 1).Done(.9f));
+    /// <summary>One of two pieces of hard wood that a night watchman strikes against each other.</summary>
+    private static readonly Lazy<Mesh> Block = new(() => new Shape().Rod(V(0, -.004f, -.085f), V(0, -.004f, .125f), v => .0175f * (v is < .01f or > .99f ? 0 : 1), (u, v) => V(.20f, .105f, .058f) * (.75f + .35f * Sin(v * 40 + u * 5) * .3f), 14, 24).Done(.7f));
     private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
@@ -254,10 +280,13 @@ internal static class Works
                 canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
             case Work.Sweeps: Put(Broom, Along(Strokes.At(beat - Floor(beat))) * body); break;
+            case Work.Rakes: Put(Rake, Along(Strokes.Rake(beat - Floor(beat))) * body); break;
+            case Work.Stirs: Put(Paddle, Along(Strokes.Stir(beat - Floor(beat))) * body); break;
             case Work.Leans: Put(Stave, Along(Strokes.Staff) * body); break;
             case Work.Sews: Put(Small, body); Put(Needle, Matrix4x4.CreateScale(.32f, .32f, .55f) * right); break;
             case Work.Carves: Put(Ladle, left); Put(Knife, right); break;
             case Work.Drums: Put(Stick, left); Put(Stick, right); Put(Drum, body); break;
+            case Work.Clappers: Put(Block, left); Put(Block, right); break;
             case Work.Beats: Put(Stick, right); Put(Pot, Matrix4x4.CreateRotationY(Atan2(body.M31, body.M33)) * Matrix4x4.CreateTranslation(left.Translation)); break;
         }
     }

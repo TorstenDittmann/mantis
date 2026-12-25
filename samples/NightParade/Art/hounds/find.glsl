@@ -40,7 +40,7 @@ void surface(inout Surface s, SurfaceInput i) {
     else {
         // A black feather: fine barbs that run out from the quill, and a shine of violet and blue-green that goes round with the light.
         float barb = noise2(vec2((p.y - abs(p.x) * 1.1) * 900., own * 40.)), quill = smoothstep(.0012, .0004, abs(p.x)), lean = clamp(dot(n, i.view), 0., 1.);
-        c = mix(vec3(.0075, .0070, .0100), mix(vec3(.030, .014, .055), vec3(.008, .034, .044), smoothstep(.35, .85, lean + own * .3)), pow(1. - abs(lean - .55), 3.) * .8 * age) * (.65 + .7 * barb) + quill * .012; rough = mix(.62, .30, age) + .12 * barb;
+        c = mix(vec3(.0080, .0076, .0082), mix(vec3(.030, .014, .055), vec3(.008, .034, .044), smoothstep(.35, .85, lean + own * .3)), pow(1. - abs(lean - .55), 9.) * .42 * age) * (.65 + .7 * barb) + quill * .012; rough = mix(.62, .30, age) + .12 * barb;
     }
     s.baseColor = c * mix(.30, 1., clamp(groove, 0., 1.)); s.roughness = rough; s.metallic = metal; s.normal = n; s.alpha = 1.; s.occlusion = mix(.4, 1., clamp(groove, 0., 1.));
 }
