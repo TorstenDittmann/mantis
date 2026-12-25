@@ -44,7 +44,7 @@ internal static class DryBed
         var all = Along(Way, .30f).ToArray(); int n = all.Length / 2; var part = half == 0 ? all[..n] : all[n..]; var o = Land(Way[half == 0 ? 1 : 3]); int k = half * 1000;
         foreach (var (at, ahead) in part)
         {
-            var side = new Vector2(-ahead.Y, ahead.X); k++;
+            var side = new Vector2(-ahead.Y, ahead.X); k++; if (Vector2.Distance(at, Spring) < 2.1f) continue;
             foreach (int s in (int[])[-1, 1]) if (Dice(k * 7 + s) < .80f) m.Stone(Looks.Field, Land(at + side * (s * (.62f + .30f * Dice(k * 7 + s + 2)))) - o, new Vector3(.42f, .27f, .34f) * (.45f + .85f * Dice(k * 7 + s + 4) * Dice(k * 11 + s)), k * 2.1f + s, .65f, new Vector3(.62f, .60f, .54f) * (.7f + .5f * Dice(k * 13 + s)), 12);
             for (int i = 0; i < 4; i++) { float c = -.48f + .96f * Dice(k * 17 + i), size = .09f + .13f * Dice(k * 19 + i); m.Slab(Looks.Loam, Land(at + side * c + ahead * (.3f * Dice(k * 23 + i)), .010f + .012f * Dice(k * 29 + i)) - o, new(size * 1.3f, .022f, size), Dice(k * 31 + i) * 3, new Vector3(1.25f, 1.16f, 1) * (.72f + .4f * Dice(k * 37 + i)), 3.2f); }
         }
@@ -56,14 +56,14 @@ internal static class DryBed
     {
         var o = Land(Spring); float H(Vector2 p, float a, float r)
         {
-            float rim = .20f * Exp(-Pow((r - 1.45f) / .28f, 2)) * (.45f + .75f * Maker.Wave(Cos(a) * 1.8f + 3, Sin(a) * 1.8f, 611) + .5f);
+            float heap = .5f + .5f * Maker.Wave(Cos(a) * 2.3f + 3, Sin(a) * 2.3f, 611), rim = .30f * Exp(-Pow((r - 1.50f - .16f * heap) / (.18f + .16f * heap), 2)) * heap * heap; float clods = (.030f * Abs(Maker.Wave(p.X * 9, p.Y * 9, 617)) + .016f * Abs(Maker.Wave(p.X * 21, p.Y * 21, 618))) * Smooth(1.10f, 1.45f, r);
             // Hands pulled the clay up in strokes, four grooves side by side.
             float stroke = a * 13 / Tau, id = Floor(stroke), f = stroke - id, inside = Smooth(1.42f, 1.05f, r) * Smooth(.22f, .42f, r), long_ = Smooth(.35f + .5f * Dice((int)id + 40), .30f + .5f * Dice((int)id + 40) + .1f, r);
-            float grooves = f is > .15f and < .85f ? -.034f * Pow(Abs(Sin((f - .15f) / .70f * 4 * PI)), .7f) : .012f; return Ground.Height(MillPond.Middle.X + p.X, MillPond.Middle.Z + p.Y) - o.Y + .055f + rim + grooves * inside * long_ + .018f * Maker.Wave(p.X * 5, p.Y * 5, 612);
+            float grooves = f is > .15f and < .85f ? -.034f * Pow(Abs(Sin((f - .15f) / .70f * 4 * PI)), .7f) : .012f; return Ground.Height(MillPond.Middle.X + p.X, MillPond.Middle.Z + p.Y) - o.Y + .055f + rim + clods + grooves * inside * long_ + .018f * Maker.Wave(p.X * 5, p.Y * 5, 612);
         }
-        m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau, r = 2.05f * v; var p = Spring + new Vector2(Cos(a), Sin(a)) * r; float h = H(p, a, r); return new(p.X - Spring.X, h - .09f * Smooth(1.75f, 2.05f, r), p.Y - Spring.Y); }, 260, 46, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * 2, (_, v) => { float wet = Smooth(.55f, .15f, v); return new(Vector3.Lerp(new(1.18f, 1.02f, .86f), new(.50f, .43f, .36f), wet), 1); });
+        m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau, r = 2.05f * v; var p = Spring + new Vector2(Cos(a), Sin(a)) * r; float h = H(p, a, r); return new(p.X - Spring.X, h - .09f * Smooth(1.75f, 2.05f, r), p.Y - Spring.Y); }, 260, 46, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * 2, (_, v) => { float wet = Smooth(.55f, .15f, v); return new(Vector3.Lerp(new Vector3(.66f, .60f, .55f) * (1 - .28f * Smooth(.8f, 1, v)), new(.27f, .24f, .22f), wet), 1); });
         m.Sheet(Looks.Water, (u, v) => new(Cos(u * Tau) * v * .24f, .075f, Sin(u * Tau) * v * .19f), 22, 2, Vector3.UnitY, (_, _) => default);
-        for (int i = 0; i < 26; i++) { float a = Dice(i + 60) * Tau, r = 1.35f + .75f * Dice(i + 90); m.Stone(Looks.Loam, Land(Spring + new Vector2(Cos(a), Sin(a)) * r, .10f) - o, new Vector3(.26f, .17f, .22f) * (.4f + .8f * Dice(i + 120)), i * 1.7f, .35f, new Vector3(1.0f, .88f, .76f) * (.8f + .35f * Dice(i + 150)), 10); }
+        for (int i = 0; i < 70; i++) { float a = Dice(i + 60) * Tau, r = 1.30f + .95f * Dice(i + 90); m.Stone(Looks.Loam, Land(Spring + new Vector2(Cos(a), Sin(a)) * r, .10f) - o, new Vector3(.26f, .17f, .22f) * (.25f + .85f * Dice(i + 120) * Dice(i + 260)), i * 1.7f, .35f, new Vector3(.62f, .56f, .51f) * (.8f + .35f * Dice(i + 150)), 10); }
     }, 3);
 
     // Four toes, and skin between them. The mud has kept them, so they are only pressed in and dark.

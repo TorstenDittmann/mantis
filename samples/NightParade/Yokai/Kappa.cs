@@ -153,7 +153,7 @@ internal sealed class Kappa : Foe
     private void Stand()
     {
         // In the deep it hangs in the water, and only the eyes and the dish are above it.
-        float water = MillPond.Level + Risen, ground = Ground.Floor(Feet); float y = Mood == KappaMood.Lurk ? Math.Max(ground, water - .535f) : Mood == KappaMood.Under ? Math.Max(ground - .12f, water - .43f) : Mood is KappaMood.Rise or KappaMood.Drag or KappaMood.Flood ? Math.Max(ground, water - .40f) : Math.Max(ground, water - .55f);
+        float water = MillPond.Level + Risen, ground = Ground.Floor(Feet); float y = Mood == KappaMood.Lurk ? Math.Max(ground, water - .535f) : Mood == KappaMood.Under ? Math.Max(ground - .05f, water - .30f) : Mood is KappaMood.Rise or KappaMood.Drag or KappaMood.Flood ? Math.Max(ground, water - .40f) : Math.Max(ground, water - .55f);
         if (Mood == KappaMood.Leap && Ticks is > 25 and < 53) { float t = (Ticks - 25) / 28f; y += 4 * t * (1 - t) * .75f; }
         Feet.Y = Ticks == 0 && Age == 0 ? y : Mix(Feet.Y, y, Mood == KappaMood.Leap ? .8f : .12f); var (act, since) = Pose(); float low = Feet.Y;
         Motion.Tick(Feet, Ahead, act, since, Mood is KappaMood.Dead or KappaMood.Bow or KappaMood.Dip ? null : Eyes ?? _w.Hunter.Eyes, p => Math.Max(Ground.Height(p.X, p.Z), low - .12f));
