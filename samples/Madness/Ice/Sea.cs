@@ -15,6 +15,9 @@ internal class Adrift(int body, RigidWorld rigid)
     public void Follow(RigidWorld rigid) { var now = rigid[Body]; (_at, _turn, At, Turn) = (At, Turn, now.Position, now.Orientation); }
     public Matrix4x4 Pose(float blend) => Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(Quaternion.Slerp(_turn, Turn, blend))) * Matrix4x4.CreateTranslation(Vector3.Lerp(_at, At, blend));
     public (Vector3 At, Quaternion Turn) Place(float blend) => (Vector3.Lerp(_at, At, blend), Quaternion.Normalize(Quaternion.Slerp(_turn, Turn, blend)));
+    /// <summary>The same as In and Out, where it is drawn between two ticks.</summary>
+    public Vector3 In(Vector3 world, float blend) { var (at, turn) = Place(blend); return Rotate(world - at, Back(turn)); }
+    public Vector3 Out(Vector3 local, float blend) { var (at, turn) = Place(blend); return at + Rotate(local, turn); }
     public Vector3 Out(Vector3 local) => At + Rotate(local, Turn);
     public Vector3 In(Vector3 world) => Rotate(world - At, Back(Turn));
 }
@@ -224,7 +227,9 @@ internal sealed class Sea : Place
         if (Surf) foreach (var boat in Boats) if (boat.At.Z is < 0 and > Shore && !_crests.Exists(c => MathF.Abs(c - boat.At.Z) < 6)) _rigid.ApplyForce(boat.Body, new(0, 0, _rigid[boat.Body].Mass * .62f));
     }
 
-    public float Height(Vector3 at) => Water.Sample(at.X, at.Z, out var here) ? here.Height : 0;
+    public float Height(Vector3 at) => Height(at, 1);
+    /// <summary>The same between the last tick (0) and this one (1).</summary>
+    public float Height(Vector3 at, float blend) => Water.Sample(at.X, at.Z, out var here) ? here.Height - here.Wave.Y * World.Dt * (1 - blend) : 0;
 
     /// <summary>What passes below: the middle of it and the way it goes.</summary>
     public (Vector3 At, Vector3 Way)? Below { get; set { _wasBelow = value == null ? null : field ?? value; field = value; } }

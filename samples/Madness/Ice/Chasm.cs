@@ -25,7 +25,7 @@ internal sealed class Chasm : Place
     public float Want { get; set; }
     private float _was; private readonly int[] _thinFell = [-1, -1, -1]; private int _gave = -1;
     /// <summary>The lower end of the rope that hangs from the south edge, or null while somebody is on it or before it is there.</summary>
-    public Vector3? Line { get; set; }
+    public Vector3? Line { get; set; } private Vector3? _wasLine, _line;
     /// <summary>Nobody is on the rope, so it swings. And where it runs over the edge, on X.</summary>
     public bool Swings { get; set; } public float Over { get; set; } = RopeX;
     /// <summary>Where that rope runs over the edge.</summary>
@@ -77,7 +77,7 @@ internal sealed class Chasm : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Broke = -1; (Gap, _was, Want, Line) = (0, 0, 0, null); _puffs.Clear(); _dust.Clear(); Array.Fill(_thinFell, -1); _gave = -1; _shed = -1;
+        _level = level; Broke = -1; (Gap, _was, Want, Line) = (0, 0, 0, null); _wasLine = _line = null; _puffs.Clear(); _dust.Clear(); Array.Fill(_thinFell, -1); _gave = -1; _shed = -1;
         // The rim and what can be touched of the walls.
         for (int side = 0; side < 2; side++) { bool south = side == 0; var (points, corners) = Cap(south, Range(-116, 182, 1.5f), true); level.Solid([RigidShape.Triangles(new TriangleMesh(points, corners))], default, null, Stuff.Snow); (points, corners) = Face(south, Range(14, 54, .5f), Range(.35f, 24, .55f)); level.Solid([RigidShape.Triangles(new TriangleMesh(points, corners))], default, null, Stuff.Ice); }
         { var p = new List<Vector3>(); var c = new List<int>(); const int n = 14; for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { float x = West + (East - West) * i / n, z = Upland.Middle(x) + (j / (float)n * 2 - 1) * (Upland.Half(x) + .7f); p.Add(new(x, Crown(new(x, z)), z)); } for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { int a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; c.AddRange([a, d, e, a, e, b]); } _over = level.Solid([RigidShape.Triangles(new TriangleMesh([.. p], [.. c]))], default, null, Stuff.Snow); }
@@ -163,7 +163,7 @@ internal sealed class Chasm : Place
     public void Give(World world) { if (_gave >= 0) return; Thin(world, 0); _gave = world.Tick; foreach (int id in (int[])[.. _shelf, .. _fallen]) _level.Rigid.SetEnabled(id, false); var at = OnShelf(37, 0); world.Say("collapse", at, -Vector3.UnitY, 1.6f, "shelf"); for (int i = -1; i <= 1; i++) Puff(world, Powder, at + new Vector3(i * 2.6f, 0, 0)); }
     public bool Given => _gave >= 0;
 
-    public override void Tick(World world) { _was = Gap; if (Gap < Want) { Gap = MathF.Min(Want, Gap + .32f * World.Dt); if (world.Tick % 16 == 0) world.Say("rumble", new(world.Hero.Feet.X, Upland.High - 20, Upland.Bridge.Y - 3), Vector3.UnitY, 1.2f, "ice"); } if (world.Hero.Feet.Y < Upland.High - 4 && world.Tick % 170 == 20) { float x = world.Hero.Feet.X + 7 * SeededNoise.At(world.Tick, 3, 0, 869) - 2.5f; Puff(world, Sift, new(x, Upland.High - 6, Upland.Middle(x) + (SeededNoise.At(world.Tick, 4, 0, 869) > .5f ? 1.7f : -1.7f))); if (world.Tick % 510 == 20) world.Say("snowfall", new(x, Upland.High - 6, Upland.Bridge.Y), -Vector3.UnitY, .3f, "wall"); }
+    public override void Tick(World world) { _was = Gap; (_wasLine, _line) = (_line, Line); if (Gap < Want) { Gap = MathF.Min(Want, Gap + .32f * World.Dt); if (world.Tick % 16 == 0) world.Say("rumble", new(world.Hero.Feet.X, Upland.High - 20, Upland.Bridge.Y - 3), Vector3.UnitY, 1.2f, "ice"); } if (world.Hero.Feet.Y < Upland.High - 4 && world.Tick % 170 == 20) { float x = world.Hero.Feet.X + 7 * SeededNoise.At(world.Tick, 3, 0, 869) - 2.5f; Puff(world, Sift, new(x, Upland.High - 6, Upland.Middle(x) + (SeededNoise.At(world.Tick, 4, 0, 869) > .5f ? 1.7f : -1.7f))); if (world.Tick % 510 == 20) world.Say("snowfall", new(x, Upland.High - 6, Upland.Bridge.Y), -Vector3.UnitY, .3f, "wall"); }
         if (_puffs.Count > 24) _puffs.RemoveRange(0, 8); }
 
     // ---- The picture
@@ -227,7 +227,7 @@ internal sealed class Chasm : Place
         }
         // Down there the day is a strip far above. It gives everybody a soft shadow under the feet.
         float under = Smooth(3, 11, Upland.High - sight.Eye.Y); if (under > 0) { float x = Math.Clamp(sight.Eye.X + 2.6f, 35, 43.5f); sight.Lights.Add(LocalLight.Point(new(x, Upland.High - 5.2f, Upland.Middle(x) + .4f), new Vector3(.62f, .82f, 1) * (Daylight * under), 19) with { Shadows = true, Specular = .5f }); }
-        if (Line is { } end) { var knot = Lip(Over) + new Vector3(0, 0, -.12f); // As long as nobody is on it, it swings in the draught of the crack, and the loop at its end turns.
+        if (Line is { } end) { if (_wasLine is { } from && _line is { } to && Vector3.Distance(from, to) < 1) end = Vector3.Lerp(from, to, sight.Blend); var knot = Lip(Over) + new Vector3(0, 0, -.12f); // As long as nobody is on it, it swings in the draught of the crack, and the loop at its end turns.
             var line = new List<Vector3> { Upland.Way(Over - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0) }; if (!Swings) line.Add(end); else { float clock = sight.Seconds; Vector3 Hang(float t) => Vector3.Lerp(knot, end, t) + new Vector3(.62f * t * MathF.Sin(clock * 1.05f - 1.1f * t) + .10f * t * MathF.Sin(clock * 2.7f - 4 * t), .05f * t * t, .16f * t * (MathF.Sin(clock * .8f + 1 - t) - .6f)); for (int i = 1; i <= 14; i++) line.Add(Hang(i / 14f)); var low = line[^1]; float spin = .9f * MathF.Sin(clock * .6f); for (int i = 1; i <= 12; i++) { var (sin, cos) = MathF.SinCos(i * MathF.Tau / 12); line.Add(low + new Vector3(sin * .15f * MathF.Cos(spin), (cos - 1) * .20f, sin * .15f * MathF.Sin(spin))); } }
             Cord.Draw(scene, line, .0105f, end.Y); }
         for (int i = _puffs.Count - 1; i >= 0; i--) { var (effect, at, tick) = _puffs[i]; float age = now - tick; if (age < 0) continue; if (age < 200) _dust.Add(new(effect, (uint)(tick + at.X * 7), at, sight.Seconds - age / 60)); _puffs.RemoveAt(i); } foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
