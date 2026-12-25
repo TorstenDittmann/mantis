@@ -12,8 +12,8 @@ internal sealed class PondPicture
     private static readonly ConditionalWeakTable<ProjectGame, PondPicture> All = [];
     public static PondPicture Of(ProjectGame w) => All.GetValue(w, _ => new());
 
-    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.6f, 1.05f, 1.9f), Scatter = new(.008f, .014f, .005f), Turbidity = 7, Foam = 0 };
-    private readonly Water _water; private readonly WaterGeometry _drawn; private long _tick = -1; private Vector3 _hunter, _kappa;
+    private static readonly WaterLook Brown = WaterLook.River with { Absorption = new(1.6f, 1.05f, 1.9f), Scatter = new(.008f, .014f, .005f), Turbidity = 7, Foam = 0 }, Stirred = Brown with { Foam = .15f };
+    private readonly Water _water; private readonly WaterGeometry _drawn; private long _tick = -1; private Vector3 _hunter, _kappa; private float _strode; private int _foot; private readonly PondDrift _drift = new();
     private readonly (Vector2 At, float Turn, float Size, float Tint)[] _leaves;
 
     private PondPicture()
@@ -21,7 +21,7 @@ internal sealed class PondPicture
         var m = MillPond.Middle; _water = new(MillPond.Level, bed: new WaterBed(new(m.X - 20, m.Z - 20), 40, (x, z) => Exact.Far(new(x, 0, z), m) > MillPond.Yard + 1.6f ? MillPond.Level + 2 : Ground.Height(x, z), 161)) { Ripples = new(224, .10f) { Fade = 1.6f, WaveSpeed = 1.5f, Focus = new(m.X, m.Z) } };
         _drawn = new(_water) { Sea = Brown, Rivers = Brown, Distance = 40, Spray = false };
         // The wind has pushed them together at the northern side.
-        _leaves = [.. Enumerable.Range(0, 340).Select(i => { float a = Noise.Dice(i, 1, 5) * Tau, r = MillPond.Wide * Pow(Noise.Dice(i, 2, 5), .42f); var at = new Vector2(m.X + Sin(a) * r, m.Z + Cos(a) * r * .95f - .8f * Noise.Dice(i, 6, 5)); return (at, Noise.Dice(i, 3, 5) * Tau, .035f + .035f * Noise.Dice(i, 4, 5), Noise.Dice(i, 5, 5)); }).Where(l => MillPond.Depth(new(l.at.X, 0, l.at.Y), 0) > .02f)];
+        _leaves = [.. Enumerable.Range(0, 340).Select(i => { float a = Noise.Dice(i, 1, 5) * Tau, r = MillPond.Wide * Pow(Noise.Dice(i, 2, 5), .42f); var at = new Vector2(m.X + Sin(a) * r, m.Z + Cos(a) * r * .95f - .8f * Noise.Dice(i, 6, 5)); return (at, Noise.Dice(i, 3, 5) * Tau, .035f + .035f * Noise.Dice(i, 4, 5), Noise.Dice(i, 5, 5)); }).Where(l => MillPond.Depth(new(l.at.X, 0, l.at.Y), 0) > .02f), .. Enumerable.Range(0, 260).Select(i => { float a = Noise.Dice(i, 7, 5) * Tau, r = 8 + 8.5f * Noise.Dice(i, 8, 5); return (new Vector2(m.X + Sin(a) * r, m.Z + Cos(a) * r), Noise.Dice(i, 9, 5) * Tau, .035f + .035f * Noise.Dice(i, 10, 5), Noise.Dice(i, 11, 5)); })];
     }
 
     public void Draw(Canvas canvas, ProjectGame w, Kappa? k)
@@ -29,8 +29,14 @@ internal sealed class PondPicture
         if (_tick < 0 || w.Tick < _tick) _tick = w.Tick - 1;
         for (int n = (int)Math.Min(4, w.Tick - _tick); n > 0; n--)
         {
-            _water.Level = MillPond.Level + (k?.Risen ?? 0); Wade(w.Hunter.Feet, ref _hunter, .20f, .10f);
-            if (k is { Here: true }) { Wade(k.Feet, ref _kappa, .22f, .10f); if (k.Mood == KappaMood.Under && k.Age % 5 == 0) Splash(k.Feet + k.Ahead * .35f, .34f, .13f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
+            float up = k?.Risen ?? 0; _water.Level = MillPond.Level + up; var h = w.Hunter;
+            // The rings lie on a square around the pond. In the flood it goes with the hunter, since the yard is wider than the square.
+            _water.Ripples!.Focus = up > .1f ? new(h.Feet.X, h.Feet.Z) : new(MillPond.Middle.X, MillPond.Middle.Z);
+            Legs(h);
+            if (k is { Here: true }) { Fall(k); Wade(k.Feet, ref _kappa, .22f, .12f); if (k.Mood == KappaMood.Under && k.Age % 5 == 0) Splash(k.Feet + k.Ahead * .35f, .34f, .13f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
+            // Water that runs in is never still, and only moving water carries the moon to the eye.
+            if (up > .05f && up < MillPond.Flood + .1f) { long t = w.Tick - n; if (t % (k is { Stopped: true } ? 26 : 9) == 0) { float a = Noise.Dice((int)t, 1, 71) * Tau, r = 1.5f + 9 * Noise.Dice((int)t, 2, 71); Splash(h.Feet + new Vector3(Sin(a) * r, 0, Cos(a) * r), .30f + .3f * Noise.Dice((int)t, 3, 71), .035f); } }
+            _drift.Step(_water.Level, at => Splash(at, .15f, .03f));
             _water.Step();
         }
         // Still water is a mirror of what stands around it: without the trees in it, it would only be a hole full of sky.
@@ -42,12 +48,35 @@ internal sealed class PondPicture
             canvas.Lights.Add(LocalLight.Point(shell - toward * .9f + new Vector3(0, 1.5f, 0), pale * .55f, 3.8f, false) with { Falloff = 1.3f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(Ground.On(MillPond.Knoll) + new Vector3(-.7f, 2.4f, -.8f), pale * .26f, 5, false) with { Falloff = 1.3f, Scatter = 0 });
         }
         var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); float risen = _water.Level - MillPond.Level; if (risen < .02f && _tick < 1) _soaked = false; if (risen > MillPond.Flood - .06f) _soaked = true; canvas.Scene.Batches.Add(new(_soaked ? WetHigh : Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
+        _drift.Things(canvas, _water, risen); _drift.Draw(canvas);
+        // Only the flood churns. By day the pond is still, and foam on it would look like spilt milk.
+        var look = risen > .05f ? Stirred : Brown; if (_drawn.Sea != look) _drawn.Sea = _drawn.Rivers = look;
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];
-        for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = (s.Depth > 0 ? s.Height : MillPond.Level) - (i % 3 == 2 ? .10f * size : 0); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
+        for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = (s.Depth > 0 ? s.Height : Math.Max(MillPond.Level, Ground.Height(x, z) + .02f)) - (i % 3 == 2 ? .10f * size : 0); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
         canvas.Scene.Batches.Add(risen > MillPond.Flood - .01f ? new(Drowned, [new(here, Vector4.One)]) : new(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])); for (int kind = 0; kind < 3; kind++) { int of = kind; canvas.Scene.Batches.Add(new(Leaves[kind], [.. list.Where((_, i) => i % 3 == of)])); } canvas.Scene.SortTransparent(canvas.Eye);
     }
     private void Wade(Vector3 at, ref Vector3 was, float radius, float depth) { float went = Exact.Far(at, was); was = at; if (went is > .008f and < .5f && MillPond.Depth(at, _water.Level - MillPond.Level) > .05f) Splash(at, radius, depth * Math.Min(1, went * 18)); }
-    private void Splash(Vector3 at, float radius, float depth) { if (Exact.Far(at, MillPond.Middle) < 11) _water.Ripples!.Splash(new(at.X, at.Z), radius, depth); }
+    private void Splash(Vector3 at, float radius, float depth) => _water.Ripples!.Splash(new(at.X, at.Z), radius, depth);
+    private bool Under(Vector3 at, float least) => MillPond.Depth(at, _water.Level - MillPond.Level) > least;
+
+    /// <summary>One leg after the other goes through the water: a hollow, a ring, drops at every step, and a sheet of them when the hunter jumps aside.</summary>
+    private void Legs(Blade.Hunter h)
+    {
+        var pace = h.Feet - _hunter; pace.Y = 0; float went = pace.Length(); _hunter = h.Feet; if (went > .5f || !Under(h.Feet, .05f)) return; var top = h.Feet with { Y = _water.Level };
+        if (went < .006f) { if (_still++ % 44 == 0) Splash(h.Feet, .24f, .045f); return; }
+        var ahead = pace / went; var side = new Vector3(-ahead.Z, 0, ahead.X) * .11f; _strode += went; Splash(top + side * (_foot == 0 ? 1 : -1) + ahead * .12f, .19f, .13f * Math.Min(1, went * 18));
+        if (went > .10f) { _drift.Throw(top + ahead * .2f, pace * 14, 9, .22f, 2.6f); Splash(top, .42f, .10f); _strode = 0; }
+        else if (_strode > .55f) { _strode = 0; _foot ^= 1; var foot = top + side * (_foot == 0 ? 1 : -1) + ahead * .25f; Splash(foot, .26f, .20f); _drift.Throw(foot, pace * 22, 10, .10f, 1.7f); }
+    }
+    private int _still; private (KappaMood Mood, int Ticks) _last;
+    /// <summary>The kappa comes down out of its leap, or up out of the water.</summary>
+    private void Fall(Kappa k)
+    {
+        // A slow screen shows one tick in two or three, so what counts is that a moment has passed since the last look.
+        var (mood, ticks) = _last; _last = (k.Mood, k.Ticks); if (mood != k.Mood) ticks = 0; bool Now(int tick) => ticks < tick && k.Ticks >= tick && k.Ticks < tick + 6; bool leaps = k.Mood == KappaMood.Leap;
+        int at = leaps && Now(53) ? 2 : leaps && Now(25) || k.Mood is KappaMood.Reach or KappaMood.Swipe && Now(2) ? 1 : 0; if (at == 0 || !Under(k.Feet, .06f)) return;
+        var top = k.Feet with { Y = _water.Level }; Splash(top, .35f + .25f * at, .15f * at); _drift.Throw(top, k.Ahead * .5f * at, 38 * at, .20f * at, 1.8f + .9f * at);
+    }
 
     /// <summary>
     /// A hand below the surface the pond is only mud. That hides what stands in it, as in a real mill pond.

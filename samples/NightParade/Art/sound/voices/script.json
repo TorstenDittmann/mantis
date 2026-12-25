@@ -7,6 +7,19 @@
   "how": "dry, turning something small in her hand"
  },
  {
+  "id": "4481d82d",
+  "who": "oyuki",
+  "says": "That is not what I saw.",
+  "text": "“That is not what I saw,” says Oyuki.",
+  "how": "whispering without voice, very close to somebody's ear"
+ },
+ {
+  "id": "af73522c",
+  "who": "oyuki",
+  "says": "They paid me with a comb. Where does one go with a comb?",
+  "text": "“They paid me with a comb,” she says. “Where does one go with a comb?”"
+ },
+ {
   "id": "e4564224",
   "who": "-",
   "says": "And the soup is good, and nobody asked what it cost.",
@@ -421,12 +434,6 @@
   "text": "He holds it to his ear afterwards, and nods. “Now it says one thing at a time.”"
  },
  {
-  "id": "af73522c",
-  "who": "oyuki",
-  "says": "They paid me with a comb. Where does one go with a comb?",
-  "text": "“They paid me with a comb,” she says. “Where does one go with a comb?”"
- },
- {
   "id": "7d6321e8",
   "who": "oyuki",
   "says": "It never understood the one with the two monks. It laughed all the same.",
@@ -832,13 +839,6 @@
   "who": "chiyo",
   "says": "I asked. I got no answer.",
   "text": "“I asked,” says Chiyo. “I got no answer.”"
- },
- {
-  "id": "4481d82d",
-  "who": "oyuki",
-  "says": "That is not what I saw.",
-  "text": "“That is not what I saw,” says Oyuki.",
-  "how": "whispering without voice, very close to somebody's ear"
  },
  {
   "id": "67227222",
