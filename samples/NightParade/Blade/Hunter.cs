@@ -331,7 +331,7 @@ internal sealed class Hunter(ProjectGame game)
         if (game.Tick % 12 == 0) { Slippery = Slick.At(game, Feet) * (1 - Wet); _white = Skies.Air.Over(game, Feet).White > .5f && !Slick.Covered(game, Feet) ? 1 : 0; } if (_dodge == 9 && Slippery > 0) Slip(_dash, Glides * Slippery);
         float speed = aims ? 1.5f : Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;
         if (_broken > 0) speed = 1.4f;
-        if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet; speed *= Sinks();
+        if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet; speed *= Sinks() * Tale.Parade.Close(game, run);
         var by = Scale(Right(Ahead), move.X * speed / 60) + Scale(Ahead, move.Z * speed / 60);
         if (_dodge > 9) by = Scale(_dash, .235f * (1 - .45f * Wet) * Easing.OutQuad((_dodge - 9) / 15f));
         by += _push + _slide; _push = Scale(_push, .8f); _slide = Length(_slide) < .004f ? default : Scale(_slide, Holds);
@@ -466,7 +466,7 @@ internal sealed class Hunter(ProjectGame game)
                 Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
-                if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
+                if (how == "drill") { } else if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
                 return Answer.Parried;
             }
             Guard -= parry ? damage * 1.35f : 100;

@@ -202,13 +202,13 @@ internal sealed class Woods
     }
 
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
-    internal static float Moss(float x, float z) => (1 - Blade.Marsh.Mud(x, z)) * Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z) + White.Yard.Lawn(x, z) + Mountain.Hermit.Moss(x, z) + Mountain.Gate.Moss(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Moss(float x, float z) => (1 - Blade.Marsh.Mud(x, z)) * Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z) + White.Yard.Lawn(x, z) + Mountain.Hermit.Moss(x, z) + Mountain.Gate.Moss(x, z) + Mountain.Hall.Moss(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
     /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
     private static float Worn(float x, float z)
     {
         if (Blade.Marsh.Mud(x, z) is > 0 and var mud) return .72f * mud;
-        if (Fields.In(x, z) is > 0 and var field) return .62f * field; var p = new Vector3(x, 0, z); if (Path(x, z) > 3 && Graves.Bare(p) <= 0 && Stranger.Bare(p) <= 0) return 0; float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = Max(.60f * Math.Clamp(1 - Town(p) / 3, 0, 1), .62f * Smooth(0, .7f, Math.Max(Graves.Bare(p), Stranger.Bare(p))));
+        if (Fields.In(x, z) is > 0 and var field) return .62f * field; var p = new Vector3(x, 0, z); if (Path(x, z) > 3 && Graves.Bare(p) <= 0 && Stranger.Bare(p) <= 0 && TwoRoofs.Worn(p) <= 0) return 0; float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = Max(.60f * Math.Clamp(1 - Town(p) / 3, 0, 1), .62f * Smooth(0, .7f, Math.Max(TwoRoofs.Worn(p), Math.Max(Graves.Bare(p), Stranger.Bare(p)))));
         float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .50f * Math.Clamp(1 - Valley.Near(p).Off / 1.7f, 0, 1) : 0; return Max(Max(road, Square.Worn(x, z)), Max(town, trail));
     }
     internal static float Shingle(float x, float z) => Max(Max(1 - Smooth(0, 1.1f, White.Brook.Edge(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f))), Beach(x, z));
@@ -230,7 +230,7 @@ internal sealed class Woods
         if (Sites.All.Bare(p)) return 0;
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
         if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
-        foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Id == "hermit" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
+        foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 

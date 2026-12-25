@@ -70,15 +70,15 @@ internal sealed class Homestead
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         if (game.Wetted) Sheet.Ready(canvas);
-        Sites.All.Draw(canvas, game);
-        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game); Pass.Coming.Come(canvas); Pass.Yunomori.Draw(canvas, game); Pass.Fishing.Draw(canvas, game); Pass.Forty.Draw(canvas, game); Pass.Wolves.Draw(canvas, game); Pass.Tunnel.Draw(canvas, game); Pass.Cold.Breath(canvas, game); Pass.Breath.Draw(canvas, game);
-        White.Tokowa.Draw(canvas, game);
-        Mountain.Hermit.Draw(canvas, game);
-        canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas, game);
-        Coast.Ferry.Of(game).Draw(canvas, game);
+        Sites.All.Draw(canvas, game); Weight.Part("All", canvas.Scene);
+        Momiji.Draw(canvas, game); Weight.Part("Momiji", canvas.Scene); Watermill.Draw(canvas, game); Weight.Part("Watermill", canvas.Scene); Ruin.Draw(canvas, game); Weight.Part("Ruin", canvas.Scene); Seven.Draw(canvas, game); Weight.Part("Seven", canvas.Scene); Ridge.Draw(canvas, game); Weight.Part("Ridge", canvas.Scene); FoxGate.Draw(canvas, game); Weight.Part("FoxGate", canvas.Scene); Great.Fireside.Place(canvas, game); Weight.Part("Fireside", canvas.Scene); Pass.Coming.Come(canvas); Pass.Yunomori.Draw(canvas, game); Weight.Part("Yunomori", canvas.Scene); Pass.Fishing.Draw(canvas, game); Weight.Part("Fishing", canvas.Scene); Pass.Forty.Draw(canvas, game); Weight.Part("Forty", canvas.Scene); Pass.Wolves.Draw(canvas, game); Weight.Part("Wolves", canvas.Scene); Pass.Tunnel.Draw(canvas, game); Weight.Part("Tunnel", canvas.Scene); Pass.Cold.Breath(canvas, game); Pass.Breath.Draw(canvas, game); Weight.Part("Breath", canvas.Scene);
+        White.Tokowa.Draw(canvas, game); Weight.Part("Tokowa", canvas.Scene);
+        Mountain.Hermit.Draw(canvas, game); Weight.Part("Hermit", canvas.Scene);
+        canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas, game); Weight.Part("Amagaura", canvas.Scene);
+        Coast.Ferry.Of(game).Draw(canvas, game); Weight.Part("Ferry", canvas.Scene);
         foreach (var home in All)
         {
-            if (home == Yokai.SilkHouse.Home && !Yokai.SilkPicture.Stands(canvas) || home == Coast.Isa.Home && !Coast.Amagaura.Stands || home == Mountain.Hermit.Home && !Mountain.Hermit.Stands(canvas) || home == Pass.Castle.Room && !Pass.Castle.Shows(canvas, game)) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
+            if (home == Yokai.SilkHouse.Home && !Yokai.SilkPicture.Stands(canvas) || home == Coast.Isa.Home && !Coast.Amagaura.Stands || home == Mountain.Hermit.Home && !Mountain.Hermit.Stands(canvas) || home == Pass.Castle.Room && !Pass.Castle.Shows(canvas, game)) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Yokai.SilkHouse.Home) Yokai.SilkHouse.Draw(canvas, Yokai.Silk.Of(game).Torn); else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
             if (home.Walls != null && far < home.Near && (home != Kitchen.Home || canvas.Eye.Y < home.On(0, 2.6f, 0).Y)) canvas.Scene.LiveLight = home.Light;
             // Eyes that come in from the day open to the dark. By night they are open already.
             if (home.Room != default)

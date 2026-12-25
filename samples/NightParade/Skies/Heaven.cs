@@ -23,8 +23,10 @@ internal readonly record struct Spell(float Clouds, float Mist, float Rain, floa
     public float Wet { get; init; } public float White { get; init; } public float Flash { get; init; }
     /// <summary>A storm of snow: one sees a few steps far, the wind carries it under the trees too, and no moon throws a shadow.</summary>
     public float Thick { get; init; }
+    /// <summary>The mist of the parade: it lies knee-high on the road, and what is two rows away is only dark before a light.</summary>
+    public float Row { get; init; }
     public static readonly Spell Clear = new(.25f, .6f, 0, 0, 0, new(.7f, .3f));
-    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t), Thick = float.Lerp(a.Thick, b.Thick, t) };
+    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t), Row = float.Lerp(a.Row, b.Row, t), Thick = float.Lerp(a.Thick, b.Thick, t) };
 }
 
 /// <summary>Sun, moon, sky, mist and the finish of the picture, for every hour. One for the whole game.</summary>
@@ -61,7 +63,16 @@ internal sealed class Heaven
     }
 
     /// <param name="white">How much snow lies, from 0 to 3. The ground throws the light of the sky back from below: soil hardly any and brown, snow nearly all of it.</param>
-    private DaySky Of(int season, int white) => _skies[season + 4 * white] ??= new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
+    private DaySky Of(int season, int white, double hour, SkyWeather weather)
+    {
+        int which = season + 4 * white; if (Volatile.Read(ref _skies[which]) is { } made) { _last = made; return made; }
+        // One walks from the red leaves into the snow, and no picture waits for the new sky: the old one stays until it is there.
+        if (_last == null || Show.Still || OperatingSystem.IsBrowser()) return _last = _skies[which] = New(season, white);
+        if (_coming[which] is not { } task) _coming[which] = Task.Run(() => { var sky = New(season, white); sky.At(hour, weather); Volatile.Write(ref _skies[which], sky); }); else if (task.IsFaulted) task.GetAwaiter().GetResult();
+        return _last;
+    }
+    private DaySky? _last; private readonly Task?[] _coming = new Task?[16];
+    private static DaySky New(int season, int white) => new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
 
     /// <summary>The look of an hour. They are blended around the clock.</summary>
     private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
@@ -104,7 +115,8 @@ internal sealed class Heaven
         // The sun of autumn is up when a hunt ends, and then it takes its time: the ridge, the road of lanterns and the town lie in one light.
         float late = (sight.Hour - 17.2f) / .8f, slow = sight.Hour is < 4.6f or > 9.5f ? sight.Hour : sight.Hour < 6 ? float.Lerp(4.6f, 6.84f, (sight.Hour - 4.6f) / 1.4f) : sight.Hour < 7.8f ? float.Lerp(6.84f, 7.36f, (sight.Hour - 6) / 1.8f) : float.Lerp(7.36f, 9.5f, (sight.Hour - 7.8f) / 1.7f);
         double hour = Math.Floor((slow - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
-        var sky = Of((int)MathF.Round(sight.Season) % 4, (int)MathF.Round(Math.Clamp(air.White * 1.1f, 0, 1) * 3)).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .15f * air.Rain) { Storm = air.Storm });
+        var weather = new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .15f * air.Rain) { Storm = air.Storm };
+        var sky = Of((int)MathF.Round(sight.Season) % 4, (int)MathF.Round(Math.Clamp(air.White * 1.1f, 0, 1) * 3), hour, weather).At(hour, weather);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.LocalShadowSize = 512;
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
@@ -136,6 +148,7 @@ internal sealed class Heaven
         // The dark mountain wears a cloud. One walks into it behind the first gate and climbs out of it before the hut, and then it lies there like a sea.
         float cloud = Mountain.Cloud.Near(sight.Eye), inside = Mountain.Cloud.Inside(sight.Eye), above = Mountain.Cloud.Above(sight.Eye);
         if (cloud > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = MathF.Max(o.Density, Mountain.Cloud.Density(sight.Eye)), Height = float.Lerp(o.Height, Mountain.Cloud.Top, cloud), Falloff = float.Lerp(o.Falloff, Mountain.Cloud.Thins, cloud), Distance = float.Lerp(float.Lerp(o.Distance, 220, inside), MathF.Max(o.Distance, 1100), above), Albedo = Vector3.Lerp(o.Albedo, new(.76f, .92f, .93f), inside), SunIntensity = o.SunIntensity * (1 - .8f * inside), LocalLights = float.Lerp(o.LocalLights, 1, inside) }; }
+        if (air.Row > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .42f, air.Row), Height = float.Lerp(o.Height, sight.Eye.Y - 1.45f, air.Row), Falloff = float.Lerp(o.Falloff, 1.05f, air.Row), Distance = float.Lerp(o.Distance, 60, air.Row), LocalLights = float.Lerp(o.LocalLights, .75f, air.Row), SunIntensity = o.SunIntensity * (1 - .6f * air.Row), Ambient = Vector3.Lerp(o.Ambient, o.Ambient * .5f, air.Row) }; }
         // Long enough for the crowns on the other side of a pond.
         scene.Reflections = new ScreenReflections(MaxDistance: 70, Thickness: .8f) { VarySteps = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
