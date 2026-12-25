@@ -97,6 +97,21 @@ public sealed class Mesh
     }
     /// <summary>The views that this card shows, or null for an ordinary mesh. See <see cref="Rendering.Impostor"/>.</summary>
     public Impostor? Impostor { get; internal init; }
+    /// <summary>
+    /// This mesh with the triangles of another one over the same vertices, such as a coarser level of it. Surface, material,
+    /// maps and skin stay, and the vertices are shared in memory and on the GPU. It works after <see cref="DropCpuCopy"/> too.
+    /// </summary>
+    /// <param name="shape">A mesh that wraps the same vertex array.</param>
+    public Mesh WithTriangles(Mesh shape)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        if (Stored != null || !ReferenceEquals(shape._vertices, _vertices)) throw new ArgumentException("Only a mesh over the same vertex array can lend its triangles.", nameof(shape));
+        return new(_vertices, shape.IndexStore) { Surface = Surface, Material = _material, Shading = Shading, Ui = Ui, Maps = Maps, Uv1 = Uv1, Skin = Skin };
+    }
+    /// <summary>The same object for all meshes that wrap the same vertex array, also when the array is gone.</summary>
+    public object VertexIdentity => _vertices;
+    /// <summary>The same object for all meshes that wrap the same index array, also when the array is gone. Null without indices.</summary>
+    public object? IndexIdentity => _indices;
     /// <summary>The vertices. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
     public Vertex[] Vertices => _vertices.Dropped == null ? _vertices.Load() : Read("Something needs").Vertices;
     /// <summary>The indices, three per triangle. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
