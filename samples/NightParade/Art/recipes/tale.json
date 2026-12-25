@@ -2,5 +2,10 @@
   "fonts": {
     "mincho": "tale/mincho.woff2",
     "brush": "tale/brush.woff2"
+  },
+  "sprites": {
+    "tale_map": "tale/map.png",
+    "tale_hihi": "tale/pictures/hihi.png",
+    "tale_kappa": "tale/pictures/kappa.png"
   }
 }
