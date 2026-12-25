@@ -47,7 +47,7 @@ internal static class Planes
     private static (Mesh Body, Mesh Glass) Build(PlaneLook look, bool far = false)
     {
         if (!far && Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose, wreck = !left || !nose;
-        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); if (!far) Airframe.Fittings(smith, Stock.Core.Font("story_text")); if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); if (!far) Airframe.Fittings(smith, Stock.Core.Font("story_text")); if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
         Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); if (far) Airframe.Plain(smith, e > 0, (.1f + e * .13f) * MathF.Tau); else Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; }
         var made = (smith.Done(Skin(look switch { PlaneLook.Flown => new(.12f, 0, .1f, 0), PlaneLook.Buried => new(.9f, 1, .2f, 0), _ when wreck => new(.35f, .8f, 1, 0), _ => new(.35f, .35f, .15f, 0) }, new(.3f, .954f, wreck ? .2f : .45f, 0))), Airframe.Glass(Glass(new(look == PlaneLook.Flown ? .3f : .8f, 0, 1, 0)), wreck)); if (!far) Built[look] = made; return made;
     }
@@ -59,6 +59,7 @@ internal static class Planes
     public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null, float[]? rates = null, bool panes = true, float[]? scars = null, float time = 0, Vector3? eye = null)
     {
         if (eye is { } from && Vector3.Distance(from, at.Translation) > Afar) { scene.Batches.Add(new(Far(look), [new(at, Vector4.One)]) { Id = "plane" }); if (panes) scene.Batches.Add(new(Build(look).Glass, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" }); return; }
+        if (look == PlaneLook.WreckLeft) scene.Batches.Add(new(Lost(), [new(Torn * at, Vector4.One)]) { Id = "plane" }); at = Fallen(look) * at;
         if (look == PlaneLook.Flown) Span(scene, at, scars, time);
         var (body, glass) = Build(look); scene.Batches.Add(new(body, [new(at, Vector4.One)]) { Id = "plane" });
         var blades = Part("propeller", Airframe.Propeller, Skin(new(.1f, 0, .2f, 0), new(.3f, .954f, .2f, 0))); var spin = new List<Instance>(); var blur = new List<Instance>(); for (int i = 0; i < 3; i++) if ((look != PlaneLook.WreckNose || i > 0) && (look != PlaneLook.WreckLeft || i != 1)) if (rates?[i] > 5) blur.Add(new(Matrix4x4.CreateRotationZ((float)(turns![i] * .13 * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, new(Math.Clamp((rates[i] - 4) / 8, 0, 1), rates[i], 0, 1))); else spin.Add(new(Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, Vector4.One));
@@ -103,11 +104,36 @@ internal static class Planes
     /// <param name="yaw">Radians to the right of north.</param>
     public static Matrix4x4 Standing(Vector3 snow, float yaw) => Matrix4x4.CreateRotationX(Plane.Standing) * Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(snow + new Vector3(0, 2.35f, 0));
 
+    // How a storm has left it, in the frame of a plane that stands. One without its left leg lies on that side, and one that lost its nose stands on what is left of it.
+    private static Matrix4x4 Fallen(PlaneLook look) => look switch
+    {
+        PlaneLook.WreckLeft => About(new(2.1f, -2.3f, 0), Matrix4x4.CreateFromYawPitchRoll(.12f, 0, .33f), new(0, -.10f, 0)), PlaneLook.WreckNose => About(new(0, -2.3f, -1.6f), Matrix4x4.CreateFromYawPitchRoll(-.08f, -.40f, -.07f), new(0, -.15f, 0)), _ => Matrix4x4.Identity
+    };
+    private static Matrix4x4 About(Vector3 point, Matrix4x4 turn, Vector3 then) => Matrix4x4.CreateRotationX(Plane.Standing) * Matrix4x4.CreateTranslation(-point) * turn * Matrix4x4.CreateTranslation(point + then) * Matrix4x4.CreateRotationX(-Plane.Standing);
+    // The wing it lost lies behind it, with the inner end and the engine deep in the snow.
+    private static readonly Matrix4x4 Torn = Matrix4x4.CreateTranslation(8, -1.35f, 1.4f) * Matrix4x4.CreateFromYawPitchRoll(.75f, .22f, -.30f) * Matrix4x4.CreateTranslation(-10, -.75f, 9) * Matrix4x4.CreateRotationX(-Plane.Standing);
+    private static Mesh Lost() => Part("lost", s =>
+    {
+        Airframe.Wing(s, -1, -.2f); Airframe.Bearers(s, -1); s.At = Matrix4x4.CreateTranslation(Propellers[1] + new Vector3(0, 0, .12f)); Airframe.Engine(s, true); s.At = Matrix4x4.Identity;
+    }, Skin(new(.7f, .8f, 1, 0), new(.3f, .954f, .2f, 0)));
+
+    /// <summary>How high the snow has drifted against a plane after the storm, in metres, at a place seen from the plane: x to its right, z to its tail.</summary>
+    public static float Drift(PlaneLook look, float x, float z)
+    {
+        float Hill(float cx, float cz, float wide, float along) { float b = (z - cz) / (z < cz ? along * .55f : along * 1.6f), a = (x - cx + 1.3f * Aloft.Noise(z * .16f, cx, 3)) / (wide * (1 - .45f * MathF.Max(0, b))), d = a * a + b * b; return d >= 1 ? 0 : MathF.Pow(1 - MathF.Sqrt(d), 1.35f) * (.85f + .25f * Aloft.Noise(x * .35f + z * .12f, z * .10f, 7)); }
+        return look switch
+        {
+            PlaneLook.Buried => 2.6f * Hill(2.6f, -1, 6.5f, 12) + 1.0f * Hill(-2.6f, 3, 4.5f, 9), PlaneLook.WreckLeft => 1.5f * Hill(-2.5f, -2, 5, 9) + 1.4f * Hill(-6, 7, 6, 7), PlaneLook.WreckNose => 1.9f * Hill(.4f, -5.6f, 5, 6), _ => 0
+        };
+    }
+
     /// <summary>The solids of a plane that stands or lies on the snow, for bodies to bump into. Inside it is open.</summary>
     public static void Lay(Level level, Vector3 snow, float yaw, PlaneLook look)
     {
         var turn = Exact.Mul(Exact.Turn(Vector3.UnitY, -yaw), Exact.Turn(Vector3.UnitX, Plane.Standing)); var middle = snow + new Vector3(0, 2.35f, 0);
-        foreach (var (low, high, _) in Hull) { if (look == PlaneLook.WreckLeft && high.X < -1.7f || look == PlaneLook.WreckNose && high.Z < -5.4f) continue; var half = Exact.Scale(high - low, .5f); level.Solid([RigidShape.Box(half)], middle + Exact.Rotate(Exact.Scale(low + high, .5f), turn), turn, Stuff.Metal); }
+        if (look == PlaneLook.WreckLeft && Matrix4x4.Decompose(Torn, out _, out var lies, out var off)) { var all = Exact.Mul(turn, lies); level.Solid([RigidShape.Box(new(5.3f, .17f, 1.7f))], middle + Exact.Rotate(off, turn) + Exact.Rotate(new Vector3(-8.1f, 1.3f, -1.3f), all), all, Stuff.Metal); }
+        if (Matrix4x4.Decompose(Fallen(look), out _, out var fell, out var moved)) { middle += Exact.Rotate(moved, turn); turn = Exact.Mul(turn, fell); }
+        foreach (var (begins, high, _) in Hull) { var low = look == PlaneLook.WreckLeft && begins.X < -5 && high.X > 5 ? begins with { X = -2.5f } : begins; if (look == PlaneLook.WreckLeft && high.X < -1.7f || look == PlaneLook.WreckNose && high.Z < -5.4f) continue; var half = Exact.Scale(high - low, .5f); level.Solid([RigidShape.Box(half)], middle + Exact.Rotate(Exact.Scale(low + high, .5f), turn), turn, Stuff.Metal); }
     }
 
     [ModuleInitializer]

@@ -1,6 +1,7 @@
 // Everything the men wear, in one draw. The alpha of a vertex names the fabric in eighths: canvas, twill, wool, leather, hide, fur, metal, glass.
 // Red is how open a place is to the sky, green where snow clings, and blue where edges wear. A sheet holds the light and dark of each weave
-// around a middle grey, and the tints give the colours. The instance carries the wind in xyz and the frost in w.
+// around a middle grey, and the tints give the colours. The instance carries the wind in xyz and the frost in w,
+// and one more for the dead.
 
 vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
     vec3 a = dFdx(p), b = dFdy(p);
@@ -20,7 +21,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 thread = textureGrad(weaves, at, dx, dy).rgb / .32, form = textureGrad(reliefs, at, dx, dy).rgb;
 
     float broad = noise2(i.uv * 7.) * .5 + noise2(i.uv * 19. + 3.) * .3 + noise2(i.uv * 53.) * .2, fine = noise2(i.uv * 170.) * .6 + noise2(i.uv * 410.) * .4;
-    vec3 color = kind == 0 ? coat.rgb : kind == 1 ? legs.rgb : kind == 2 ? wool.rgb : kind == 3 ? vec3(.070, .032, .016) : kind == 4 ? vec3(.235, .165, .105) : kind == 5 ? pelt.rgb : kind == 6 ? vec3(.33, .27, .18) : vec3(.012, .016, .018);
+    vec3 color = kind == 0 ? coat.rgb : kind == 1 ? legs.rgb : kind == 2 ? wool.rgb : kind == 3 ? vec3(.070, .032, .016) : kind == 4 ? vec3(.235, .165, .105) * (1. - legs.w) : kind == 5 ? pelt.rgb : kind == 6 ? vec3(.33, .27, .18) : vec3(.012, .016, .018);
     color *= mix(.70, 1.22, broad) * mix(vec3(1.), thread, kind < 6 ? .85 : .3) * mix(.62, 1.08, form.b);
     float worn = smoothstep(.18, .55, i.color.b + (fine - .5) * .3);
     color = mix(color, color * 1.5 + vec3(.022, .018, .013), worn * (kind == 5 ? 0. : .65));
@@ -34,7 +35,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Snow sits on shoulders, brows of folds, boots and knees, and rime grows on fur and wool.
     float grain = noise2(i.position.xz * 90. + i.position.y * 60.) * .5 + noise2(i.uv * 300.) * .5;
     float lies = smoothstep(.35, .95, i.normal.y) * .75 + i.color.g * .55 + (kind == 2 || kind == 5 ? .30 : 0.) + (broad - .5) * .9 + (grain - .5) * .7 + form.b * .2;
-    float frost = i.instance.w, white = kind == 7 ? 0. : smoothstep(1.25 - 1.15 * frost, 1.75 - 1.15 * frost, lies + .35) * step(.001, frost) * mix(.4, 1., open);
+    float frost = min(i.instance.w, 1.), white = kind == 7 ? 0. : smoothstep(1.25 - 1.15 * frost, 1.75 - 1.15 * frost, lies + .35) * step(.001, frost) * mix(.4, 1., open);
     color = mix(color, vec3(.78, .82, .87) * mix(.8, 1.05, grain), white * .92);
     rough = mix(rough, .88, white);
 

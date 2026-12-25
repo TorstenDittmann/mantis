@@ -18,7 +18,7 @@ internal sealed class Trunk
         float far = (float)Math.IEEERemainder(goal - _yaw, Math.Tau); _turns = speed > .3f || (_turns ? MathF.Abs(far) > .06f : MathF.Abs(far) > .75f); if (_turns) _yaw += far * .12f; else if (MathF.Abs(far) > 1.1f) _yaw += far - MathF.Sign(far) * 1.1f;
         // He sees through his own eyes, so the body stands a little behind them. It bows when he looks at his boots.
         _bow = Math.Clamp((float)-hero.Pitch - .5f, 0, 1); var (n, m) = MathF.SinCos(_yaw); _at = new Vector3(hero.Eye.X, hero.Feet.Y, hero.Eye.Z) - new Vector3(n, 0, -m) * (.16f + .22f * _bow); if (world.Cut) (_wasYaw, _wasAt, _wasBow) = (_yaw, _at, _bow);
-        if (!_shown) return; _seen = hero.Posture is Posture.Stand or Posture.Crouch; string? act = hero.Posture switch { Posture.Crawl or Posture.Squeeze => "crawl", Posture.Crouch when speed < .3f => "crouch", _ => null };
+        if (!_shown) return; _seen = hero.Stoop < .02f && hero.Posture is (Posture.Stand or Posture.Crouch); string? act = hero.Posture switch { Posture.Crawl or Posture.Squeeze => "crawl", Posture.Crouch when speed < .3f => "crouch", _ => null };
         _body ??= new(who); _body.March = hero.Feel.Stride; var wind = hero.Feel.Wind; _body.Tick(new(_at, _yaw, hero.Grounded ? hero.Speed : 0, act, 0, null, new(wind.X * c + wind.Y * s, 0, wind.X * s - wind.Y * c), 1, 0, null, 0, 0, null, 0, .22f * Math.Clamp((-world.Air.Cold - 6) / 14, 0, 1) * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), false));
     }
 

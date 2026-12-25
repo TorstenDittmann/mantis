@@ -35,6 +35,13 @@ internal sealed class Cavern : Place
     public Rubble Rubble { get; } = new(); private readonly List<Lining> _lining = [];
     private SculptedGround _rock = null!; private SculptedGeometry? _look; private readonly List<Batch> _drawn = [];
 
+    /// <summary>The hall below the vault. Whoever comes down walks through it without a thought, and whoever flees looks back in it, in chapter 13.</summary>
+    private LastHall? _hall; private const float HallAt = -85.4f; private LastHall Hall => _hall ??= Between();
+    private LastHall Between()
+    {
+        int n = (int)((M.Z - End) / 4); var up = new Path([.. Enumerable.Range(0, n + 1).Select(i => Way(End + (M.Z - End) * i / n))]); return new(up, up.Near(Way(HallAt)).S - LastHall.Middle, p => { float high = p.Y - Floor(p); return MathF.Max(Space(p, high, 0), -high); }, false);
+    }
+
     // ---- The shape of the rock
 
     // The distance to the walls of a passage with upright sides and a round roof.
@@ -55,7 +62,7 @@ internal sealed class Cavern : Place
     private float Space(Vector3 p, float up, float uneven)
     {
         float space = 99;
-        if (p.Z > End - 3) { var way = Way(p.Z); float raw = Ease((Lined + 5 - p.Z) / 7); space = Arch(p.X - way.X, up) - (raw < 1e-4f ? .14f : .14f + raw * (.10f + uneven * .55f)); space = MathF.Max(space, End - 2.5f - p.Z); }
+        if (p.Z > End - 3) { var way = Way(p.Z); float raw = Ease((Lined + 5 - p.Z) / 7); space = Arch(p.X - way.X, up) - (raw < 1e-4f ? .14f : .14f + raw * (.10f + uneven * .55f)); space = MathF.Max(space, End - 2.5f - p.Z); if (MathF.Abs(p.Z - HallAt) < 9) space = MathF.Min(space, Hall.Field(p) - uneven * .25f); }
         if (p.Z < End + 9)
         {
             var q = new Vector3(p.X - P.X, p.Y - P.Y - 1.5f, p.Z - P.Z); var a = new Vector3(q.X / 8, q.Y / 5.6f, q.Z / 11.8f); var b = new Vector3(q.X / 64, q.Y / 31.36f, q.Z / 139.24f); float k = Exact.Length(a), cave = k < .05f ? -5 : k * (k - 1) / Exact.Length(b); space = Soft(space, cave - uneven * .7f, 1.6f);
@@ -94,7 +101,7 @@ internal sealed class Cavern : Place
             // Seen from inside: the left hand of somebody who looks at the wall is where the tunnel comes from on one side only, so all rows run round the arch.
             float at = 0; for (int k = 0; k < stones; k++)
             {
-                float share = k is 0 or 8 ? (i % 2 == 0 ? 1.15f : 1.55f) : (round - (i % 2 == 0 ? 2.3f : 3.1f)) / 7, next = k == stones - 1 ? round : at + share; var (a, b) = (Rim(at), Rim(next)); at = next; float chance = mason.Next(), sunk = mason.Next(); if (chance < gone * (k is 0 or 8 ? .45f : 1)) continue;
+                float share = k is 0 or 8 ? (i % 2 == 0 ? 1.15f : 1.55f) : (round - (i % 2 == 0 ? 2.3f : 3.1f)) / 7, next = k == stones - 1 ? round : at + share; var (a, b) = (Rim(at), Rim(next)); at = next; float chance = mason.Next(), sunk = mason.Next(); if (z < HallAt + 6.2f && z > HallAt - 5.0f || chance < gone * (k is 0 or 8 ? .45f : 1)) continue;
                 var right = new Vector3(b.X - a.X, b.Y - a.Y, 0); float wide = Exact.Length(right); _lining.Add(new(from + new Vector3(a.X, a.Y, 0), Exact.Scale(right, 1 / wide), ahead, wide, 1, (sunk - .5f) * .03f, false));
             }
             float cut = mason.Next(1.5f, 3.1f); if (i < rings - 3) foreach (var (low, high) in (ReadOnlySpan<(float, float)>)[(0, cut), (cut, Half * 2)]) _lining.Add(new(from + new Vector3(low - Half, 0, 0), Vector3.UnitX, ahead, high - low, 1, 0, true));
@@ -105,7 +112,7 @@ internal sealed class Cavern : Place
 
     public override void Lay(World world, Level level)
     {
-        Line(); _rock = Sculpt();
+        Line(); _rock = Sculpt(); Hall.Lay(level);
         level.Later.Enqueue(() => { int id = level.Rigid.AddGround(_rock, .7f); level.Made(id, at => Litter(at) > .45f ? Stuff.Gravel : at.Y < Floor(at) + .3f ? Stuff.Polished : Stuff.Rock); });
         level.Later.Enqueue(() =>
         {
@@ -136,7 +143,7 @@ internal sealed class Cavern : Place
         {
             var face = s.Floor ? new Face(s.At, s.Right, s.Up) : new Face(s.At + s.Right * s.Wide, -s.Right, s.Up); (s.Floor ? floor : walls).Stone(face, [new(0, 0), new(s.Wide, 0), new(s.Wide, s.High), new(0, s.High)], tone, s.Sunk, s.Floor ? 2.2f : 1.3f, s.Floor ? .006f : .016f, .05f);
         }
-        yield return .1f;
+        foreach (float part in Hall.Load()) yield return part * .1f;
         foreach (float z in Arches) for (int i = 0; i < Ring; i++)
         {
             var (a, b, c, d) = Wedge(z, i); var deep = new Vector3(0, 0, -.9f); float slip = walls.Next(-.02f, .02f); Side(b, a, a + deep, b + deep); Side(a, b, c, d); Side(b + deep, a + deep, d + deep, c + deep);
@@ -151,6 +158,6 @@ internal sealed class Cavern : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_look == null || sight.Eye.Z > M.Z + 34) return; foreach (var batch in _drawn) scene.Batches.Add(batch); Rubble.Draw(scene, () => DeepFinish.Stone(new(0, .6f, .3f, 0), 0, 0, "slate")); _look.AppendVisible(scene, 1920, 1080);
+        if (_look == null || sight.Eye.Z > M.Z + 34) return; foreach (var batch in _drawn) scene.Batches.Add(batch); Rubble.Draw(scene, () => DeepFinish.Stone(new(0, .6f, .3f, 0), 0, 0, "slate")); _look.AppendVisible(scene, 1920, 1080); Hall.Draw(scene, world, sight, Burrows.Rock);
     }
 }
