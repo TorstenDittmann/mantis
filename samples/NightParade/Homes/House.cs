@@ -34,6 +34,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public bool Throws { get; init; } = true;
     /// <summary>For what glows by itself: the lamps that stand for its light leave this layer out, or they would burn it white from close by.</summary>
     public int Layers { get; init; } = 1;
+    /// <summary>A layer of its own for small things and for the room, for a house that stands before a mirror.</summary>
+    public int Within { get; init; }
     /// <summary>The layer of its fine things, when they shall stay out of the mirror inside the room. Zero for the layer of the house.</summary>
     public int FineLayer { get; init; }
     /// <summary>Makes one of its parts that is still missing, so that a place can be made in steps while one is far away. False when nothing is missing.</summary>
@@ -45,6 +47,14 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
 
     /// <summary>Many of it at once, each with its own light, for lanterns and other small things. They throw no shadow.</summary>
     public void Many(Canvas canvas, Instance[] at, string name) { if (at.Length > 0) foreach (var (mesh, i) in Made.Shell.Select((m, i) => (m, i))) canvas.Scene.Batches.Add(new(mesh, at) { Passes = RenderPass.Color, Layers = Layers, Id = $"home-{id}-{name}-shell{i}" }); }
+
+    private Task? _coming;
+    /// <summary>Has all of it made beside the game, so that no picture waits for it. True while something is missing. A browser has no second thread and makes one part in each picture.</summary>
+    public bool Beside()
+    {
+        if (OperatingSystem.IsBrowser()) return Ahead();
+        _coming ??= Task.Run(() => { while (Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
+    }
 
     /// <param name="copy">Tells several of one kind apart.</param>
     /// <param name="light">How bright its lit paper is.</param>
@@ -58,11 +68,11 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         // While one stands outside, no lamp throws the shadow of bowls and shelves: it would draw the whole room for each of its sides.
         int still = far > radius + 1 && Layers == 1 ? Shades.Fine : 0;
         if (copied) { bool one = far > Joined || far <= Plain; Add(one ? Simple.Shell : Looks.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && Plain > radius + 10) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
-        var (shell, fine, inside) = !copied && far > Joined ? Whole : Made; if (far <= Plain) Add(shell, "shell", copied ? RenderPass.Color : RenderPass.Both);
+        var (shell, fine, inside) = !copied && far > Joined ? Whole : Made; if (far <= Plain) Add(shell, "shell", copied ? RenderPass.Color : RenderPass.Both, layers: Within != 0 && far < radius ? Shades.Around : 0);
         // From some steps away the plain copy of small things and of the room looks the same, for a quarter of the triangles.
-        if (copied && far >= radius + 3 && far < radius + 45) Add(far > Joined ? Simple.Fine : Looks.Fine, "far-fine", RenderPass.Color); if (copied && far >= radius + 2 && far < radius + 28) Add(far > Joined ? Simple.Inside : Looks.Inside, "far-inside", RenderPass.Color);
-        if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011, FineLayer);
-        if (far < radius + (copied ? 2 : 28)) Add(inside, "inside", copied ? RenderPass.Color : RenderPass.Both, 0b0011);
+        if (copied && far >= radius + 3 && far < radius + 45) Add(far > Joined ? Simple.Fine : Looks.Fine, "far-fine", RenderPass.Color, layers: Within); if (copied && far >= radius + 2 && far < radius + 28) Add(far > Joined ? Simple.Inside : Looks.Inside, "far-inside", RenderPass.Color, layers: Within);
+        if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011, Within != 0 ? Within : FineLayer);
+        if (far < radius + (copied ? 2 : 28)) Add(inside, "inside", copied ? RenderPass.Color : RenderPass.Both, 0b0011, Within);
     }
 }
 

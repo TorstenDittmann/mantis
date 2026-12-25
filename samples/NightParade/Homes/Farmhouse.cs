@@ -138,7 +138,7 @@ internal static partial class Farmhouse
     public static readonly Vector3[] Vents = [new(-4.7f, 6.9f, 0), new(4.7f, 6.9f, 0)];
 
     /// <summary>A frame with paper on it. X and y are its lower left corner, z how far out it stands.</summary>
-    private static void Paper(Maker m, Bay b, float x, float y, float wide, float high, float z, int across, int down, float board, int seed)
+    internal static void Paper(Maker m, Bay b, float x, float y, float wide, float high, float z, int across, int down, float board, int seed)
     {
         if (Glowing is { } lit) { float low = Max(board, .03f); lit.Sheet(Looks.Lit, (u, v) => b.On(x + .032f + u * (wide - .064f), y + low + v * (high - .045f - low), z - .0045f), 5, 6, b.Out, (u, v) => new(u * wide, v * high), (u, v) => { float d = (u - .5f) * (u - .5f) * 1.6f + (v - .25f) * (v - .25f) * 1.4f, near = Exp(-Pow((b.On(x, 0).X - Fire.X) / 4.2f, 2)); return new(new Vector3(1, .92f, .84f) * (.25f + .85f * near) * (.35f + .7f * Exp(-d * 2.6f)), 1); }); return; }
         Vector3 On(float u, float v, float o = 0) => b.On(x + u, y + v, z + o); var wood = new Vector3(.80f, .68f, .56f) * (.8f + .3f * Maker.Dice(seed, 3)); const float s = .032f, t = .028f;
@@ -203,13 +203,13 @@ internal static partial class Farmhouse
 
     /// <summary>Round rafters tied with straw rope, and canes across them that hold the reed. One sees them from inside and under the eaves.</summary>
     /// <param name="inside">Gets the laths and cords that nobody sees from the yard.</param>
-    private static void Rafters(Maker m, Maker inside)
+    internal static void Rafters(Maker m, Maker inside, ThatchRoof Roof, float X, float Z)
     {
         for (int z = -1; z <= 1; z += 2)
         {
-            for (float x = -X + .3f; x <= X; x += .9f) { if (Abs(x) > 5.0f) { float end = (Roof.Long - .22f - Abs(x)) * 2.5f; var a = new Vector3(x, Roof.Under(x, Z + .95f) - .085f, z * (Z + .95f)); float top = Z + .95f - Math.Clamp(end * .8f, .8f, 3); m.Log(Looks.Smoked, a, new(x, Roof.Under(0, top) - .09f, z * top), .055f, .045f, default, null, .05f, 9); continue; } m.Log(Looks.Smoked, new(x, Roof.Under(0, Z + .95f) - .085f, z * (Z + .95f)), new(x, Roof.Under(0, .06f) - .13f, z * .06f), .068f, .048f, default, null, .05f, 9); }
+            for (float x = -X + .3f; x <= X; x += .9f) { if (Abs(x) > X - 1.3f) { float end = (Roof.Long - .22f - Abs(x)) * 2.5f; var a = new Vector3(x, Roof.Under(x, Z + .95f) - .085f, z * (Z + .95f)); float top = Z + .95f - Math.Clamp(end * .8f, .8f, 3); m.Log(Looks.Smoked, a, new(x, Roof.Under(0, top) - .09f, z * top), .055f, .045f, default, null, .05f, 9); continue; } m.Log(Looks.Smoked, new(x, Roof.Under(0, Z + .95f) - .085f, z * (Z + .95f)), new(x, Roof.Under(0, .06f) - .13f, z * .06f), .068f, .048f, default, null, .05f, 9); }
             for (float d = Z + .88f; d > .2f; d -= .36f) { float y = Roof.Under(0, d) - .022f, reach = Min(Roof.Long - .35f, Roof.Top - .5f + (Roof.Gable - Roof.Eave + .001f > (Roof.Deep - .22f - d) * 1.1f ? (1 - (y - Roof.Eave + Roof.Thick) / (Roof.Gable - Roof.Eave)) * (Roof.Long - Roof.Top) : 0)); (d < Z - .1f ? inside : m).Bamboo(Looks.Cane, new(-reach, y, z * d), new(reach, y, z * d), .018f, null, 7); }
-            for (float x = -X + .3f; x <= 5; x += .9f) if (Abs(x) <= 5) foreach (float d in (float[])[Z + .02f, Z + .88f, 2.0f, .92f]) (d < Z ? inside : m).Lash(Looks.Rope, new(x, Roof.Under(0, d) - .07f, z * d), Vector3.Normalize(new(0, 1.05f, -z)), .060f, .007f, 3, d < Z + .5f);
+            for (float x = -X + .3f; x <= X - 1.3f; x += .9f) if (Abs(x) <= X - 1.3f) foreach (float d in (float[])[Z + .02f, Z + .88f, 2.0f, .92f]) (d < Z ? inside : m).Lash(Looks.Rope, new(x, Roof.Under(0, d) - .07f, z * d), Vector3.Normalize(new(0, 1.05f, -z)), .060f, .007f, 3, d < Z + .5f);
         }
         for (int x = -1; x <= 1; x += 2)
         {

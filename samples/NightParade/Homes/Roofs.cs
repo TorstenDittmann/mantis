@@ -14,6 +14,8 @@ internal sealed class ThatchRoof
     /// <summary>Half the length of the ridge.</summary>
     public required float Top;
     public float Thick = .50f;
+    /// <summary>What it is covered with.</summary>
+    public Look Straw = Looks.Thatch;
     private const float Middle = .24f, In = .22f;
 
     private float Tan => (Ridge - Eave) / (Deep - Middle);
@@ -45,7 +47,7 @@ internal sealed class ThatchRoof
         foreach (int z in (int[])[-1, 1])
         {
             var out_ = Vector3.Normalize(new(0, 1, z * Tan));
-            shell.Sheet(Looks.Thatch, (u, v) => Slope(z, u * 2 - 1, v), 84, 56, out_, (u, v) => new((u * 2 - 1) * Wide(float.Lerp(Eave, Ridge, v)), (1 - v) * length), (u, v) => Shade(Slope(z, u * 2 - 1, v), z),
+            shell.Sheet(Straw, (u, v) => Slope(z, u * 2 - 1, v), 84, 56, out_, (u, v) => new((u * 2 - 1) * Wide(float.Lerp(Eave, Ridge, v)), (1 - v) * length), (u, v) => Shade(Slope(z, u * 2 - 1, v), z),
                 (u, v, n) => { float t = u * 2 - 1, y = float.Lerp(Eave, Ridge, v), k = y < Gable ? .5f * Exp(-(1 - Abs(t)) * Wide(y) / .30f) : 0; return Vector3.Normalize(Vector3.Lerp(n, new(Sign(t) * hipUp.X, hipUp.Y, 0), k)); });
             // The verge above the smoke gable, cut like the eaves.
             foreach (int x in (int[])[-1, 1]) shell.Sheet(Looks.Ends, (u, v) => { var p = Slope(z, x, float.Lerp((Gable - Eave) / (Ridge - Eave) - .015f, 1, u)); return p + new Vector3(-x * (.10f * v - .03f * Sin(PI * v)), -Thick * v * .95f, 0); }, 16, 4, new(x, 0, 0), (u, v) => new(u * 2.6f, v * Thick), (u, v) => new(Vector3.One * (1 - .45f * v), 1));
@@ -56,13 +58,13 @@ internal sealed class ThatchRoof
         foreach (int x in (int[])[-1, 1])
         {
             var out_ = new Vector3(x * hipUp.X, hipUp.Y, 0); float run = Vector2.Distance(new(Long, Eave), new(Top, Gable));
-            shell.Sheet(Looks.Thatch, (u, v) => Hip(x, u * 2 - 1, v), 48, 38, out_, (u, v) => new((u * 2 - 1) * Far(float.Lerp(Eave, Gable, v)), (1 - v) * run), (u, v) => Shade(Hip(x, u * 2 - 1, v), 1),
+            shell.Sheet(Straw, (u, v) => Hip(x, u * 2 - 1, v), 48, 38, out_, (u, v) => new((u * 2 - 1) * Far(float.Lerp(Eave, Gable, v)), (1 - v) * run), (u, v) => Shade(Hip(x, u * 2 - 1, v), 1),
                 (u, v, n) => { float t = u * 2 - 1, k = .5f * Exp(-(1 - Abs(t)) * Far(float.Lerp(Eave, Gable, v)) / .30f) * Math.Clamp((1 - v) * 5, 0, 1); return Vector3.Normalize(Vector3.Lerp(n, Vector3.Normalize(new(0, 1, Sign(t) * Tan)), k)); });
             Edge(shell, u => Hip(x, u * 2 - 1, 0), new(x, 0, 0), Deep * 2, 40);
             shell.Sheet(Looks.Reed, (u, v) => { float y = float.Lerp(Eave, Gable, v); return new(x * (float.Lerp(Long, Top, v) - In), y - Thick, (u * 2 - 1) * (Far(y) - In + .06f)); }, 16, 8, -out_, (u, v) => new((u * 2 - 1) * Deep, (1 - v) * run));
             // The small gable: a sill of thatch, a lattice of slats and black behind them. Soot runs down from it.
             float half = Far(Gable), back = Top - .42f;
-            shell.Sheet(Looks.Thatch, (u, v) => { var p = Hip(x, u * 2 - 1, 1); return Vector3.Lerp(p, new(x * back, Gable + .16f, p.Z * .96f), v); }, 24, 3, new(0, 1, 0), (u, v) => new((u * 2 - 1) * half, v * .5f), (_, _) => new(.42f, .38f, .34f, .5f));
+            shell.Sheet(Straw, (u, v) => { var p = Hip(x, u * 2 - 1, 1); return Vector3.Lerp(p, new(x * back, Gable + .16f, p.Z * .96f), v); }, 24, 3, new(0, 1, 0), (u, v) => new((u * 2 - 1) * half, v * .5f), (_, _) => new(.42f, .38f, .34f, .5f));
             shell.Sheet(Looks.Dark, (u, v) => new(x * (back - .06f), float.Lerp(Gable, Ridge - .1f, v), (u * 2 - 1) * half * (1 - v)), 2, 2, new(x, 0, 0), (u, v) => new(u, v));
             float high = Ridge - Thick * .8f - Gable;
             for (float q = -half + .12f; q < half - .1f; q += .115f) { float top = Gable + .12f + high * (1 - Abs(q) / half) - .05f; if (top > Gable + .22f) shell.Timber(Looks.Cedar, new(x * back, Gable + .08f, q), new(x * back, top, q), .045f, .03f, Vector3.UnitZ, new(.55f, .5f, .45f), .002f); }
