@@ -113,10 +113,12 @@ internal sealed class Heaven
         float over = Easing.Smooth((sight.Eye.Y - 24) / 16) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f);
         // The thick haze of midnight belongs to the wood of the first hunt. Over open land the night is clear, and one sees from the ridge to the mountain.
         float wood = 1 - Easing.Smooth((new Vector2(sight.Eye.X, sight.Eye.Z + 115).Length() - 150) / 60) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f) * .82f;
+        // On the plain between the wood and the village no lamp burns but one's own. The night there is as dark as from the ridge, so that it counts.
+        float dark = Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7.6f) / 1.2f), plain = dark * (1 - wood) / .82f * (1 - over) * (.35f + .65f * Easing.Smooth((new Vector2(sight.Eye.X + 331, sight.Eye.Z + 300).Length() - 30) / 45));
         scene.Atmosphere = new Atmosphere
         {
             Density = tone.Fog * wood * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
-            Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f : .012f, Towers = .25f, Wind = air.Wind * 9 },
+            Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
             Mist = new MistLayer(Mist) { Density = (tone.Mist + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain), Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
         // Long enough for the crowns on the other side of a pond.
@@ -125,18 +127,18 @@ internal sealed class Heaven
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
         // Weather has its own colours by day: rain is dark and green, snow is blue and leaves room for its white.
         float day = Easing.Smooth((6.5f - MathF.Abs(sight.Hour - 12)) / 2), wet = day * air.Rain, white = day * air.White, gray = MathF.Max(air.Rain, air.Snow);
-        scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .05f * wet, 0, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * gray) * (1 - .30f * over))
+        scene.Grading = new ColorGrading(tone.Warm * (1 - .8f * white) - .05f * wet, 0, tone.Contrast + .12f * wet + .10f * white, tone.Colour * (1 - .3f * gray) * (1 - .30f * over - .12f * plain))
         {
             DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
         };
         scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
-        sky.Apply(scene, tone.Stops - 1.15f * over - .45f * wet - .85f * white);
+        sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white);
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
-        if (sky.Moonlit) { scene.SunLight *= Glade * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
+        if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        float fill = sky.Moonlit ? 2.9f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        float fill = sky.Moonlit ? 2.9f - 1.0f * plain : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
